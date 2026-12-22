@@ -38,7 +38,7 @@ function thornswoodBooks(env) {
   var PERMS = ['Read', 'Speak', 'Prices', 'Invite', 'Roles', 'Coffer', 'Gold', 'Storage', 'Board', 'Events', 'Look'];
   var MAX_SHORT = 16, MAX_MOTTO = 80;
   var TAKING = ['invite', 'ask', 'closed'];
-  var LOOK = { short: '', motto: '', letter: '', sigil: '', colours: ['#d9b25f', '#3c5a3a', '#1b1712'] };
+  var LOOK = { short: '', motto: '', letter: '', sigil: '', colours: ['#d9b25f', '#8a6a34', '#1b1408'] };
   var store = [];
   var ledgers = {};
   var leftAt = {};

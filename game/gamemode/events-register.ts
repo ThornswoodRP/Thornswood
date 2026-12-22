@@ -22,8 +22,12 @@
   function validEvent(row) {
     return row && validId(row.id) && validPid(row.owner) && str(row.host, 120) && str(row.title, 70) && str(row.place, 100) && str(row.details, 340) && validDate(row.when) &&
       Number.isSafeInteger(row.revision) && row.revision >= 0 && ['pending', 'open', 'closed', 'cancelled'].includes(row.state) && Array.isArray(row.members) && row.members.length <= 80 &&
-      row.members.every(function (m) { return m && validPid(m.pid) && str(m.name, 120) && validReward(m.reward); }) && new Set(row.members.map(function (m) {return m.pid;})).size === row.members.length;
+      row.members.every(function (m) { return m && validPid(m.pid) && str(m.name, 120) && validReward(m.reward); }) && new Set(row.members.map(function (m) {return m.pid;})).size === row.members.length &&
+      (row.group===undefined?row.only===undefined:/^[a-z]{1,20}:[A-Za-z0-9_-]{1,100}$/.test(row.group) && typeof row.only==='boolean');
   }
+  /* An event of a business, faction or court (office.ts): group is its key, and only says it is for the group alone. */
+  function inGroup(e,pid,perm) { var office=g.__thornswoodOffice; return !!(e.group && office && office.can(e.group,pid,perm||'Read')); }
+  function mayCancel(e,pid) { return e.group ? inGroup(e,pid,'Events') : e.owner===pid && canHost(pid); }
   function load() {
     try {
       var data = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
@@ -61,12 +65,14 @@
     var roles=g.__thornswoodCommandRoles;
     var allowed=!!(g.__thornswoodPassTrusts?g.__thornswoodPassTrusts(pid):roles&&roles.playtester(pid));
     var staff=allowed&&isStaff(pid),host=allowed&&canHost(pid);
-    var visible=store.events.filter(function(e){return allowed&&(e.state==='open'||staff||e.owner===pid||e.members.some(function(m){return m.pid===pid;}));});
+    var visible=store.events.filter(function(e){return allowed&&((e.state==='open'&&!e.only)||staff||inGroup(e,pid)||e.owner===pid||e.members.some(function(m){return m.pid===pid;}));});
     var active=visible.filter(function(e){return e.state==='open'||e.state==='pending';});
     var previous=visible.filter(function(e){return e.state==='closed'||e.state==='cancelled';});
     return { at: ++stamp, profile:pid, staff: staff, canHost: host, error: error, rows:active.concat(previous.slice(-30)).slice(0,100).map(function (e) {
       var member = e.members.find(function(m){return m.pid===pid;});
-      var row = {id:e.id,revision:e.revision,title:e.title,place:e.place,details:e.details,when:e.when,host:e.host,state:e.state,mine:e.owner===pid,joined:!!member,count:e.members.length};
+      var row = {id:e.id,revision:e.revision,title:e.title,place:e.place,details:e.details,when:e.when,host:e.host,state:e.state,mine:e.group?mayCancel(e,pid):e.owner===pid,joined:!!member,count:e.members.length};
+      // Only the group's own people and staff are told whose it is: to anybody else it is by the one who made it.
+      if (e.group && (staff||inGroup(e,pid))) { row.group=e.group; row.only=e.only; row.host=g.__thornswoodOffice.nameOf(e.group)||e.host; }
       if (member && member.reward) row.myReward = member.reward.state === 'paid' ? member.reward.name + ' × ' + member.reward.count : 'Awaiting reward';
       if (staff) row.members = e.members.map(function(m){return {pid:m.pid,name:m.name,reward:m.reward&&{name:m.reward.name,count:m.reward.count,state:m.reward.state}};});
       return row;
@@ -147,20 +153,22 @@
     if (verb==='view') {viewers[actor]=pid;show(actor,pid);return;}
     if (error) {tell(pid,error);show(actor,pid);return;}
     if (verb==='create') {
-      var title=payload[1],place=payload[2],details=payload[3],when=payload[4];
-      if (!canHost(pid)||!str(title,70)||!str(place,100)||!str(details,340)||!validDate(when)||when<=Date.now()||when>Date.now()+366*86400000) return tell(pid,'Choose a valid future event, name, meeting place and details.');
+      var title=payload[1],place=payload[2],details=payload[3],when=payload[4],group=payload[5];
+      if (group!==undefined&&(!inGroup({group:group},pid,'Events')||typeof payload[6]!=='boolean')) return tell(pid,'Your role may not make events for that group.');
+      if (!(group||canHost(pid))||!str(title,70)||!str(place,100)||!str(details,340)||!validDate(when)||when<=Date.now()||when>Date.now()+366*86400000) return tell(pid,'Choose a valid future event, name, meeting place and details.');
       if(next.events.some(function(row){return row.owner===pid&&row.title===title&&row.place===place&&row.details===details&&row.when===when&&['open','pending'].includes(row.state);}))return tell(pid,'That event has already been submitted.');
       if (next.events.filter(function(row){return row.owner===pid&&['pending','open'].includes(row.state);}).length>=10 || next.events.length>=5000) return tell(pid,'The event register has no room for another event.');
       e={id:'e'+crypto.randomBytes(12).toString('hex'),owner:pid,host:actorName(actor),title:title,place:place,details:details,when:when,revision:0,state:staff?'open':'pending',members:[]};
+      if (group) {e.group=group;e.only=payload[6];}
       next.events.push(e); answer=staff?'Event published.':'Event sent for staff approval.';
     } else {
       e=next.events.find(function(row){return row.id===payload[1];});
       if (!e || !Number.isSafeInteger(payload[2]) || e.revision!==payload[2]) {tell(pid,'The event has changed. Refresh and try again.');show(actor,pid);return;}
       var member=e.members.find(function(m){return m.pid===pid;});
-      if (verb==='signup' && e.state==='open' && e.when>Date.now() && !member && e.members.length<80) {e.members.push({pid:pid,name:actorName(actor),reward:null});answer='You signed up.';}
+      if (verb==='signup' && e.state==='open' && (!e.only||staff||inGroup(e,pid)) && e.when>Date.now() && !member && e.members.length<80) {e.members.push({pid:pid,name:actorName(actor),reward:null});answer='You signed up.';}
       else if (verb==='withdraw' && e.state==='open' && member && !member.reward) {e.members=e.members.filter(function(m){return m.pid!==pid;});answer='You withdrew from the event.';}
       else if (verb==='approve' && staff && e.state==='pending' && e.when>Date.now()) {e.state='open';answer='Event approved and published.';}
-      else if (verb==='cancel' && (staff || (e.owner===pid&&canHost(pid))) && ['pending','open'].includes(e.state) && !e.members.some(function(m){return !!m.reward;})) {e.state='cancelled';answer='Event cancelled.';}
+      else if (verb==='cancel' && (staff || mayCancel(e,pid)) && ['pending','open'].includes(e.state) && !e.members.some(function(m){return !!m.reward;})) {e.state='cancelled';answer='Event cancelled.';}
       else if (verb==='close' && staff && e.state==='open') {e.state='closed';answer='Event closed.';}
       else if (verb==='items' && staff) { var look=g.__thornswoodLookups;var v=makeView(pid);v.items=look&&look.searchThings?look.searchThings(String(payload[3]||'').slice(0,80)).filter(function(row){return !!rewardItem(row.desc);}):[];mp.set(actor,VIEW,v);return; }
       else if (verb==='reward' && staff) {answer=reward(actor,pid,cmd,e,e.members.find(function(m){return m.pid===payload[3];}),payload[4],payload[5]);tell(pid,answer);refresh();return;}

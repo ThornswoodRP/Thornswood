@@ -1,17 +1,14 @@
 // test-1630-journal-gui.js
 //
-// #1630. Journals and group books are J only. Patrick, 4 Oct: "no more
-// commands for things [people] do, only for dev and staff commands;
-// everything else takes buttons and GUI". The J panel sends every /journal
-// and /book line, and the server keeps answering them, but nobody is told to
-// type them: they are out of the list of words named to everybody, out of
-// /help people, out of the server's own answers and out of the pages.
+// #1630. Journals are J only, and groups are the Esc menu's Office pages only.
+// Patrick, 4 Oct: "no more commands for things [people] do, only for dev and
+// staff commands; everything else takes buttons and GUI". The panels send
+// every /journal and /book line, and the server keeps answering them, but
+// nobody is told to type them: they are out of the list of words named to
+// everybody, out of the server's own answers and out of the pages.
 //
-// What J lacked, and has now, is run here: Invite for the person in front of
-// you (the plugin hands the panel who the look prompt was drawn for as J
-// opens), each role's permissions as buttons, Rename role, and Remove for
-// whoever holds Invite. The server half is the real thornswoodBooks() and the
-// real social offer, taken out of game/gamemode.js.
+// The server half is the real groups part and the real social offer, taken
+// out of game/gamemode.js. The Office pages are test-office-group-browser.js.
 //
 // Read only.
 const REPO_DIR = require('path').join(__dirname, '..');
@@ -76,9 +73,8 @@ function list(name) {
 
   // The help is a panel since #1633: its People topic, as a fresh install reads it.
   const people = helpTopic('people');
-  yes('A3: the help panel\'s People names J and its buttons for a group book, and no /book line',
-      !!people && /J opens your journals/.test(people) && /New business and New faction/.test(people) &&
-      /Leave there/.test(people) && !/\/book/.test(people) && !/\/journal/.test(people));
+  yes('A3: the help panel\'s People names J for journals and Office for groups, and no /book line',
+      !!people && /J opens your journals/.test(people) && /Office/.test(people) && /New group/.test(people) && !/\/book/.test(people) && !/\/journal/.test(people));
 
   const jc = slice(gm, '  function journalCommand(soc, actorId, profileId, parts, text) {', '\n  }\n');
   let empty = '';
@@ -107,9 +103,9 @@ function list(name) {
   const naming = Object.keys(pages).filter(function (p) { return /\/journal\b|\/book\b/.test(pages[p]); });
   yes('A6: the pages and the site\'s help name neither' + (naming.length ? ' (' + naming.join(', ') + ')' : ''),
       naming.length === 0);
-  yes('A7: factions.md says the person in front of you is invited on J, and the P prompt names the book',
-      /Open J while\s+looking at them/.test(pages['docs/systems/factions.md']) &&
-      /P\s+prompt, which names the book/.test(pages['docs/systems/factions.md']));
+  yes('A7: factions.md says somebody near you is invited on People, and the P prompt names the group',
+      /Invite somebody near you/.test(pages['docs/systems/factions.md']) &&
+      /P\s+prompt, which names the group/.test(pages['docs/systems/factions.md']));
 }
 
 // -------------------------------------------- B. the books block, as J uses it
@@ -147,7 +143,7 @@ function makeBooks(dir) {
   box.globalThis = box;
   vm.createContext(box);
   vm.runInContext(block + '\nthis.api = thornswoodBooks(env);', box, { filename: 'books.js' });
-  return box.api;
+  return require('./fixtures/books-driver')(box.api);
 }
 function parts(line) { return line.trim().split(/\s+/); }
 
@@ -155,13 +151,14 @@ if (block) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-1630-'));
   const api = makeBooks(dir);
   function say(pid, line) { return api.command({ actorId: pid, profileId: pid, parts: parts(line) }); }
-  yes('B1: New business on J founds one', say(1, '/book new business The Bee') === 'Founded The Bee.');
+  yes('B1: New business founds one', say(1, '/book new business The Bee') === 'Founded The Bee.');
   const bee = api.books()[0];
 
   const ownerView = api.view(1, {});
   const ob = ownerView.books[0];
-  yes('B2: the view names the five permissions, for the role buttons',
-      JSON.stringify(ownerView.permNames) === '["Read","Prices","Invite","Roles","Speak"]');
+  yes('B2: the owner may grant every permission, for the role buttons',
+      ['Read', 'Speak', 'Prices', 'Invite', 'Roles', 'Coffer', 'Gold', 'Storage', 'Board', 'Events', 'Look']
+        .every(function (p) { return ob.grant.indexOf(p) !== -1; }));
   yes('B3: and whoever sets roles gets each role with what it may do',
       JSON.stringify(ob.roles) === '[{"name":"Member","perms":["Read","Speak"],"locked":false}]');
 
@@ -192,9 +189,8 @@ if (block) {
       say(1, '/book role ' + bee.id + ' rename | Clerk | Steward') === 'Renamed Clerk to Steward.');
   yes('B14: a member cannot switch a role\'s permissions',
       /cannot set roles/.test(say(4, '/book role ' + bee.id + ' perm | Member | Read Roles')));
-  const unknown = say(1, '/book');
-  yes('B15: a line the book does not know points at J, and teaches no /book line',
-      unknown === 'The group book is on J.');
+  const unknown = api.command({ actorId: 1, profileId: 1, parts: ['/book', 'submit'] });
+  yes('B15: a line the server does not know teaches no /book line: ' + unknown, !!unknown && !/\/book/.test(unknown));
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { }
 }
 
@@ -221,46 +217,6 @@ if (block) {
       /offers: incomingOffers,/.test(gm));
   yes('C3: the books block hands the social offer the book (#1591)',
       /soc\.offer\('book', actorId, hit\.actorId, about\)/.test(block));
-}
-
-// -------------------------------------- D. the plugin tells J who is in front
-{
-  const src = slice(front, "  sp.on('browserMessage', guard('journal facing', (event) => {", '\n  }));\n');
-  yes('D0: the plugin has a listener of its own for J opening', !!src);
-  const handlers = [];
-  const page = { got: [] };
-  page.thornswoodJournal = { setFacing: function (f) { page.got.push(f); } };
-  const T = { js: function (c) { new Function('window', c)(page); return true; } };
-  const near = { ff000004: { n: 'Bjorn' } };
-  // The handler reads the look prompt's own lookingAt, kept here in its scope.
-  let setLooking = function () { };
-  try {
-    setLooking = new Function('sp', 'guard', 'nearList', 'T',
-      "var lookingAt = '';\n" + src + '\nreturn function (v) { lookingAt = v; };')(
-      { on: function (what, fn) { handlers.push({ what: what, fn: fn }); } },
-      function (name, fn) { return fn; },
-      function () { return near; }, T);
-  } catch (e) { console.log('     ' + e.message); }
-  const h = handlers[0] && handlers[0].what === 'browserMessage' && handlers[0].fn;
-  if (h) {
-    setLooking('ff000004');
-    h({ arguments: ['thornswood-front', 'party:opened'] });
-    yes('D1: another panel opening tells J nothing', page.got.length === 0);
-    h({ arguments: ['thornswood-front', 'journal:opened'] });
-    yes('D2: J opening while somebody is under the crosshair hands J their id and name',
-        page.got.length === 1 && page.got[0] && page.got[0].id === 'ff000004' && page.got[0].name === 'Bjorn');
-    setLooking('');
-    h({ arguments: ['thornswood-front', 'journal:opened'] });
-    yes('D3: nobody in front clears it', page.got.length === 2 && page.got[1] === null);
-    setLooking('ff000009');
-    h({ arguments: ['thornswood-front', 'journal:opened'] });
-    yes('D4: something not on the server\'s near list is nobody', page.got.length === 3 && page.got[2] === null);
-  } else {
-    yes('D1: the listener runs', false);
-  }
-  yes('D5: the J key handling is not where this lives (#1016)',
-      !!src && front.indexOf("guard('journal facing'") > front.indexOf('function sleepPress()') &&
-      front.indexOf("guard('journal facing'") < front.indexOf('J is our journal alone'));
 }
 
 // ---------------------------------------------- E. the J panel, pressed
@@ -339,115 +295,16 @@ function parse(html) {
   new Function('window', 'document', journalSrc)(win, doc);
   const J = win.thornswoodJournal;
   const root = doc.body.children[0];
-  yes('E0: the journal runs and has setFacing for the plugin', !!J && typeof J.setFacing === 'function');
-
-  const PERMS = ['Read', 'Prices', 'Invite', 'Roles', 'Speak'];
-  function view(book) {
-    return {
-      journals: [], shared: [], friends: [],
-      group: { show: true, canBusiness: true, canFaction: false, permNames: PERMS, books: [book] }
-    };
-  }
-  const owned = {
-    id: 'g1', name: 'The Bee', kind: 'business', read: true, speak: true, canPrices: true,
-    invite: true, canRoles: true, owner: true, staff: false, leave: false,
-    people: [{ name: 'Ada', role: 'Owner', on: true, left: 0 }], chat: [], priceList: [], submitted: [],
-    roles: [{ name: 'Member', perms: ['Read', 'Speak'], locked: false }, { name: 'The "Hand"', perms: [], locked: false }],
-    grant: PERMS.slice()
-  };
-  J.setData(view(owned));
+  yes('E0: the journal runs', !!J);
   J.open();
-  const g = root.querySelector('#ts-journal-side').querySelectorAll('button[data-group]')[0];
-  if (g) { g.onclick.call(g); }
-  yes('E0a: containment accepts the current group button, rejects the detached prior button and an outside node',
-      root.contains(root.querySelector('#ts-journal-side').querySelectorAll('button[data-group]')[0]) &&
-      !root.contains(g) && !root.contains(doc.head.children[0]));
   function main() { return root.querySelector('#ts-journal-main'); }
-  function buttons(verb) {
-    return main().querySelectorAll('button[data-g]').filter(function (b) { return b.getAttribute('data-g') === verb; });
-  }
   function press(b) { if (!b) { return null; } b.onclick.call(b); return sent[sent.length - 1]; }
 
-  yes('E1: with nobody in front there is no Invite-them button, and the name field is there',
-      buttons('invitefacing').length === 0 && buttons('invite').length === 1 && !!root.querySelector('#ts-journal-ginvite'));
-  J.setFacing({ id: 'ff000004', name: 'Bjorn <Ox>' });
-  const facingBtn = buttons('invitefacing')[0];
-  yes('E2: with somebody in front, Invite names them, escaped',
-      !!facingBtn && facingBtn.textContent === 'Invite Bjorn <Ox>' && /Invite Bjorn &lt;Ox&gt;/.test(main().innerHTML));
-  yes('E3: and it sends /book invite with their form id', press(facingBtn) === '/book invite g1 ff000004');
-  root.querySelector('#ts-journal-ginvite').value = 'Sera';
-  yes('E4: the name field still invites by name', press(buttons('invite')[0]) === '/book invite g1 Sera');
-  J.setFacing(null);
-  yes('E5: nobody in front again takes the button away', buttons('invitefacing').length === 0);
-
-  const perm = function (role, p) {
-    return buttons('perm').filter(function (b) { return b.getAttribute('data-role') === role && b.getAttribute('data-perm') === p; })[0];
-  };
-  yes('E6: each role has a button for each of the five permissions',
-      buttons('perm').length === 10 && PERMS.every(function (p) { return !!perm('Member', p); }));
-  yes('E7: a permission the role holds is lit, one it does not is not',
-      /\bgo\b/.test(perm('Member', 'Read').className) && !/\bgo\b/.test(perm('Member', 'Prices').className));
-  yes('E8: pressing one it lacks sends the list with it added',
-      press(perm('Member', 'Prices')) === '/book role g1 perm | Member | Read Speak Prices');
-  yes('E9: pressing one it holds sends the list without it',
-      press(perm('Member', 'Read')) === '/book role g1 perm | Member | Speak');
-  yes('E10: a role name with a quote in it stays whole in the button and the line',
-      press(perm('The "Hand"', 'Invite')) === '/book role g1 perm | The "Hand" | Invite' &&
-      /data-role="The &quot;Hand&quot;"/.test(main().innerHTML));
-  root.querySelector('#ts-journal-grold').value = 'The "Hand"';
-  root.querySelector('#ts-journal-grnew').value = 'Steward';
-  yes('E11: Rename role sends the old name and the new one',
-      press(buttons('rolerename')[0]) === '/book role g1 rename | The "Hand" | Steward');
-  root.querySelector('#ts-journal-grole').value = 'Clerk';
-  yes('E12: New role is still there', press(buttons('rolenew')[0]) === '/book role g1 new | Clerk');
-
-  const verbs = main().querySelectorAll('button[data-g]').map(function (b) { return b.getAttribute('data-g'); });
-  const wanted = ['say', 'invite', 'perm', 'rolenew', 'rolerename', 'setrole', 'remove', 'rename', 'disband', 'price'];
-  const missing = wanted.filter(function (v) { return verbs.indexOf(v) === -1; });
-  yes('E13: every verb the owner has on factions.md has a button' + (missing.length ? ' (not: ' + missing.join(', ') + ')' : ''),
-      missing.length === 0);
-
-  // #4304: a Roles holder without Prices, beside a role that holds Prices.
-  const steward = Object.assign({}, owned, {
-    owner: false, canPrices: false, leave: true, grant: ['Read', 'Roles', 'Speak'],
-    roles: [{ name: 'Member', perms: ['Read', 'Speak'], locked: false },
-            { name: 'Clerk', perms: ['Read', 'Prices', 'Speak'], locked: true }]
-  });
-  J.setData(view(steward));
-  yes('E13a: a permission the Roles holder lacks is a shut button on every role',
-      perm('Member', 'Prices').getAttribute('disabled') !== null && perm('Member', 'Invite').getAttribute('disabled') !== null &&
-      perm('Member', 'Roles').getAttribute('disabled') === null && perm('Member', 'Read').getAttribute('disabled') === null);
-  yes('E13b: and a role holding one is shut whole',
-      PERMS.every(function (p) { return perm('Clerk', p).getAttribute('disabled') !== null; }));
-  J.setData(view(owned));
-  yes('E13c: the owner has no shut permission button',
-      buttons('perm').every(function (b) { return b.getAttribute('disabled') === null; }));
-
-  // Someone whose role holds Invite and not Roles.
-  const inviter = Object.assign({}, owned, { canRoles: false, owner: false, canPrices: false, leave: true, roles: [] });
-  J.setData(view(inviter));
-  yes('E14: Invite without Roles has Remove and no Set role and no role buttons',
-      buttons('remove').length === 1 && buttons('setrole').length === 0 && buttons('perm').length === 0 &&
-      buttons('rolenew').length === 0);
-  root.querySelector('#ts-journal-gwho').value = 'M5';
-  const beforeMemberRemoval = sent.length;
-  press(buttons('remove')[0]);
-  yes('E15a: Remove first names its target and sends nothing', sent.length === beforeMemberRemoval && /again/.test(buttons('remove')[0].textContent));
-  yes('E15: and Remove names who', press(buttons('remove')[0]) === '/book member g1 remove | M5');
-  yes('E16: a member can leave on the tab', press(buttons('leave')[0]) === '/book leave g1');
-
-  // A plain member: nothing to invite or remove with.
-  J.setData(view(Object.assign({}, owned, { invite: false, canRoles: false, owner: false, canPrices: false, leave: true, roles: [] })));
-  const gb = root.querySelector('#ts-journal-side').querySelectorAll('button[data-group]')[0];
-  if (gb) { gb.onclick.call(gb); }
-  yes('E17: a member without Invite has no Invite and no Remove',
-      buttons('invite').length === 0 && buttons('remove').length === 0 && buttons('invitefacing').length === 0);
-
-  // The journal half, every verb journal.md names.
+  // Every verb journal.md names.
   J.setData({ journals: [{ id: 'b1', title: 'Road', pages: [{ id: 'p1', title: 'Day', text: '' }] }],
-              shared: [], friends: [{ name: 'Sera', p: 7 }], group: { show: false } });
+              shared: [], friends: [{ name: 'Sera', p: 7 }], group: { show: true, canBusiness: true, books: [{ id: 'g1', name: 'The Bee', kind: 'business' }] } });
   const side = root.querySelector('#ts-journal-side');
-  yes('E18: the group tab is absent when the server says so', side.querySelectorAll('button[data-group]').length === 0);
+  yes('E18: a group is not on J, its pages are in the menu', !/The Bee|New business/.test(root.innerHTML + side.innerHTML));
   const nb = side.querySelectorAll('button[data-new]')[0];
   yes('E19: New journal is a button', press(nb) === '/journal new Journal');
   const b1 = side.querySelectorAll('button[data-book]')[0];

@@ -6,13 +6,12 @@ function rig(){
  const state={journals:[{id:'j1',title:'First',pages:[{id:'p1',title:'One',text:'SAVED-ONE'},{id:'p2',title:'Two',text:'SAVED-TWO'}]},
   {id:'j2',title:'Second',pages:[{id:'p3',title:'Three',text:'SAVED-THREE'}]}],
   shared:[{title:'Shared book',from:'Corvin',pages:[{id:'s1',title:'Shared',text:'SHARED'}]}],
-  group:{show:true,books:[{id:'g1',name:'Group book',kind:'business',read:true,people:[],roles:[]}]},
   boards:{list:[{hold:'windhelm',where:'Windhelm'}]}};
  const p=editor({journalId:'j1',pageId:'p1',view:()=>JSON.parse(JSON.stringify(state))});
  p.state=state;p.button=id=>p.doc.getElementById('ts-journal-'+id);p.choose=selector=>{const n=p.doc.querySelector(selector);if(n)n.click();return !!n;};
  p.type('DRAFT TITLE','DRAFT\n  literal\\n :: words');return p;
 }
-const moves=[['page','[data-page="p2"]'],['book','[data-book="j2"]'],['shared','[data-shared="0"]'],['group','[data-group="g1"]'],['board','[data-board="windhelm"]']];
+const moves=[['page','[data-page="p2"]'],['book','[data-book="j2"]'],['shared','[data-shared="0"]'],['board','[data-board="windhelm"]']];
 for(const [name,selector]of moves){
  const p=rig(),before=p.sent.length;yes(name+' real navigation control exists',p.choose(selector));
  yes(name+' navigation asks before replacing an unsaved owned page',!!p.button('leave-choice')&&!p.button('leave-choice').hidden&&p.field('text')&&p.field('text').value==='DRAFT\n  literal\\n :: words');

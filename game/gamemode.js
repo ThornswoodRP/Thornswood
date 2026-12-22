@@ -57537,7 +57537,7 @@ function thornswoodBooks(env) {
   var PERMS = ['Read', 'Speak', 'Prices', 'Invite', 'Roles', 'Coffer', 'Gold', 'Storage', 'Board', 'Events', 'Look'];
   var MAX_SHORT = 16, MAX_MOTTO = 80;
   var TAKING = ['invite', 'ask', 'closed'];
-  var LOOK = { short: '', motto: '', letter: '', sigil: '', colours: ['#d9b25f', '#3c5a3a', '#1b1712'] };
+  var LOOK = { short: '', motto: '', letter: '', sigil: '', colours: ['#d9b25f', '#8a6a34', '#1b1408'] };
   var store = [];
   var ledgers = {};
   var leftAt = {};
@@ -58982,7 +58982,8 @@ function thornswoodBooks(env) {
       belongs(key, pid)   whether they are in it
       kind(key)           its channel in the chat box
       can(key, pid, perm, plain)
-                          'Read', 'Speak', 'Coffer', 'Gold', 'Storage', 'Board'.
+                          'Read', 'Speak', 'Coffer', 'Gold', 'Storage', 'Board',
+                          'Events'.
                           Staff may do anything unless plain; 'Gold' and
                           'Storage' never go by a staff role
       picks(key, pid)     whether they choose the coffer's chest
@@ -59391,8 +59392,11 @@ function thornswoodOffice(env) {
     return { saved: true, counts: counts };
   }
 
+  /* A group's name, or '' when it is gone. */
+  function nameOf(key) { var p = providerOf(key); return p ? p.name(key) : ''; }
+
   return {
-    provide: provide, command: command, view: view, refresh: refresh, forget: forget, release: release,
+    provide: provide, nameOf: nameOf, command: command, view: view, refresh: refresh, forget: forget, release: release,
     cofferAt: cofferAt, can: can, refuseTake: refuseTake, moved: moved, lockOpened: lockOpened, lockTurned: lockTurned,
     hallNotes: hallNotes
   };
@@ -59404,6 +59408,7 @@ function thornswoodOffice(env) {
   var VIEW = 'thornswoodOfficeView';
   var fs = require('fs'), path = require('path');
   var stamp = Date.now(), sent = Object.create(null), watchers = Object.create(null);
+  var answers = Object.create(null);   // what this person's last press was told, for the foot of the menu
   function pidOf(actorId) { return Number(mp.get(actorId, 'profileId')) || 0; }
   function online() {
     return (mp.get(0, 'onlinePlayers') || []).map(function (actor) { return { actor: actor, pid: pidOf(actor) }; })
@@ -59413,7 +59418,9 @@ function thornswoodOffice(env) {
   function show(actorId, asked) {
     if (asked) { watchers[actorId] = pidOf(actorId); }
     try {
-      var v = api.view(actorId), sig = JSON.stringify(v);
+      var v = api.view(actorId);
+      if (answers[actorId]) { v.said = answers[actorId]; }
+      var sig = JSON.stringify(v);
       if (!asked && sent[actorId] === sig) { return; }
       v.at = ++stamp;
       mp.set(actorId, VIEW, v);
@@ -59446,9 +59453,17 @@ function thornswoodOffice(env) {
   g.__thornswoodOfficeTimer = setInterval(function () {
     var here = Object.create(null);
     online().forEach(function (o) { here[o.actor] = o.pid; show(o.actor); });
-    [sent, watchers].forEach(function (map) { for (var a in map) { if (!here[a]) { delete map[a]; } } });
+    [sent, watchers, answers].forEach(function (map) { for (var a in map) { if (!here[a]) { delete map[a]; } } });
   }, 5000);
-  g.__thornswoodOffice = api;
+  g.__thornswoodOffice = Object.assign({}, api, {
+    /* A press on the pages. Its answer goes to the pages as well as the chat box, which is behind the menu. */
+    command: function (actorId, pid, line) {
+      var said = api.command(actorId, pid, line);
+      answers[actorId] = { n: ++stamp, text: said };
+      show(actorId);
+      return said;
+    }
+  });
   if (g.__thornswoodBooks) { api.provide('book', g.__thornswoodBooks.provider); }
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('office', api.release); }
 })();
@@ -95779,8 +95794,12 @@ function questItemBlocked(baseId) {
   function validEvent(row) {
     return row && validId(row.id) && validPid(row.owner) && str(row.host, 120) && str(row.title, 70) && str(row.place, 100) && str(row.details, 340) && validDate(row.when) &&
       Number.isSafeInteger(row.revision) && row.revision >= 0 && ['pending', 'open', 'closed', 'cancelled'].includes(row.state) && Array.isArray(row.members) && row.members.length <= 80 &&
-      row.members.every(function (m) { return m && validPid(m.pid) && str(m.name, 120) && validReward(m.reward); }) && new Set(row.members.map(function (m) {return m.pid;})).size === row.members.length;
+      row.members.every(function (m) { return m && validPid(m.pid) && str(m.name, 120) && validReward(m.reward); }) && new Set(row.members.map(function (m) {return m.pid;})).size === row.members.length &&
+      (row.group===undefined?row.only===undefined:/^[a-z]{1,20}:[A-Za-z0-9_-]{1,100}$/.test(row.group) && typeof row.only==='boolean');
   }
+  /* An event of a business, faction or court (office.ts): group is its key, and only says it is for the group alone. */
+  function inGroup(e,pid,perm) { var office=g.__thornswoodOffice; return !!(e.group && office && office.can(e.group,pid,perm||'Read')); }
+  function mayCancel(e,pid) { return e.group ? inGroup(e,pid,'Events') : e.owner===pid && canHost(pid); }
   function load() {
     try {
       var data = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
@@ -95818,12 +95837,14 @@ function questItemBlocked(baseId) {
     var roles=g.__thornswoodCommandRoles;
     var allowed=!!(g.__thornswoodPassTrusts?g.__thornswoodPassTrusts(pid):roles&&roles.playtester(pid));
     var staff=allowed&&isStaff(pid),host=allowed&&canHost(pid);
-    var visible=store.events.filter(function(e){return allowed&&(e.state==='open'||staff||e.owner===pid||e.members.some(function(m){return m.pid===pid;}));});
+    var visible=store.events.filter(function(e){return allowed&&((e.state==='open'&&!e.only)||staff||inGroup(e,pid)||e.owner===pid||e.members.some(function(m){return m.pid===pid;}));});
     var active=visible.filter(function(e){return e.state==='open'||e.state==='pending';});
     var previous=visible.filter(function(e){return e.state==='closed'||e.state==='cancelled';});
     return { at: ++stamp, profile:pid, staff: staff, canHost: host, error: error, rows:active.concat(previous.slice(-30)).slice(0,100).map(function (e) {
       var member = e.members.find(function(m){return m.pid===pid;});
-      var row = {id:e.id,revision:e.revision,title:e.title,place:e.place,details:e.details,when:e.when,host:e.host,state:e.state,mine:e.owner===pid,joined:!!member,count:e.members.length};
+      var row = {id:e.id,revision:e.revision,title:e.title,place:e.place,details:e.details,when:e.when,host:e.host,state:e.state,mine:e.group?mayCancel(e,pid):e.owner===pid,joined:!!member,count:e.members.length};
+      // Only the group's own people and staff are told whose it is: to anybody else it is by the one who made it.
+      if (e.group && (staff||inGroup(e,pid))) { row.group=e.group; row.only=e.only; row.host=g.__thornswoodOffice.nameOf(e.group)||e.host; }
       if (member && member.reward) row.myReward = member.reward.state === 'paid' ? member.reward.name + ' × ' + member.reward.count : 'Awaiting reward';
       if (staff) row.members = e.members.map(function(m){return {pid:m.pid,name:m.name,reward:m.reward&&{name:m.reward.name,count:m.reward.count,state:m.reward.state}};});
       return row;
@@ -95904,20 +95925,22 @@ function questItemBlocked(baseId) {
     if (verb==='view') {viewers[actor]=pid;show(actor,pid);return;}
     if (error) {tell(pid,error);show(actor,pid);return;}
     if (verb==='create') {
-      var title=payload[1],place=payload[2],details=payload[3],when=payload[4];
-      if (!canHost(pid)||!str(title,70)||!str(place,100)||!str(details,340)||!validDate(when)||when<=Date.now()||when>Date.now()+366*86400000) return tell(pid,'Choose a valid future event, name, meeting place and details.');
+      var title=payload[1],place=payload[2],details=payload[3],when=payload[4],group=payload[5];
+      if (group!==undefined&&(!inGroup({group:group},pid,'Events')||typeof payload[6]!=='boolean')) return tell(pid,'Your role may not make events for that group.');
+      if (!(group||canHost(pid))||!str(title,70)||!str(place,100)||!str(details,340)||!validDate(when)||when<=Date.now()||when>Date.now()+366*86400000) return tell(pid,'Choose a valid future event, name, meeting place and details.');
       if(next.events.some(function(row){return row.owner===pid&&row.title===title&&row.place===place&&row.details===details&&row.when===when&&['open','pending'].includes(row.state);}))return tell(pid,'That event has already been submitted.');
       if (next.events.filter(function(row){return row.owner===pid&&['pending','open'].includes(row.state);}).length>=10 || next.events.length>=5000) return tell(pid,'The event register has no room for another event.');
       e={id:'e'+crypto.randomBytes(12).toString('hex'),owner:pid,host:actorName(actor),title:title,place:place,details:details,when:when,revision:0,state:staff?'open':'pending',members:[]};
+      if (group) {e.group=group;e.only=payload[6];}
       next.events.push(e); answer=staff?'Event published.':'Event sent for staff approval.';
     } else {
       e=next.events.find(function(row){return row.id===payload[1];});
       if (!e || !Number.isSafeInteger(payload[2]) || e.revision!==payload[2]) {tell(pid,'The event has changed. Refresh and try again.');show(actor,pid);return;}
       var member=e.members.find(function(m){return m.pid===pid;});
-      if (verb==='signup' && e.state==='open' && e.when>Date.now() && !member && e.members.length<80) {e.members.push({pid:pid,name:actorName(actor),reward:null});answer='You signed up.';}
+      if (verb==='signup' && e.state==='open' && (!e.only||staff||inGroup(e,pid)) && e.when>Date.now() && !member && e.members.length<80) {e.members.push({pid:pid,name:actorName(actor),reward:null});answer='You signed up.';}
       else if (verb==='withdraw' && e.state==='open' && member && !member.reward) {e.members=e.members.filter(function(m){return m.pid!==pid;});answer='You withdrew from the event.';}
       else if (verb==='approve' && staff && e.state==='pending' && e.when>Date.now()) {e.state='open';answer='Event approved and published.';}
-      else if (verb==='cancel' && (staff || (e.owner===pid&&canHost(pid))) && ['pending','open'].includes(e.state) && !e.members.some(function(m){return !!m.reward;})) {e.state='cancelled';answer='Event cancelled.';}
+      else if (verb==='cancel' && (staff || mayCancel(e,pid)) && ['pending','open'].includes(e.state) && !e.members.some(function(m){return !!m.reward;})) {e.state='cancelled';answer='Event cancelled.';}
       else if (verb==='close' && staff && e.state==='open') {e.state='closed';answer='Event closed.';}
       else if (verb==='items' && staff) { var look=g.__thornswoodLookups;var v=makeView(pid);v.items=look&&look.searchThings?look.searchThings(String(payload[3]||'').slice(0,80)).filter(function(row){return !!rewardItem(row.desc);}):[];mp.set(actor,VIEW,v);return; }
       else if (verb==='reward' && staff) {answer=reward(actor,pid,cmd,e,e.members.find(function(m){return m.pid===payload[3];}),payload[4],payload[5]);tell(pid,answer);refresh();return;}

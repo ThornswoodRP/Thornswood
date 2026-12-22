@@ -30,6 +30,9 @@
     F  Who sees what: somebody in no group is sent no group; a member whose
        role may not see the coffer is sent no balance and no history.
     G  A restart: everything is as it was.
+    J  An event: a role that may make them makes one for the group alone,
+       staff approve it, members sign up, and nobody outside sees it. One for
+       everybody is by its maker to somebody outside the group.
     H  The register cannot be saved: nothing is pinned, and the balance is the
        chest's own all the same.
     I  Disbanding: the gold stays in the chest and the chest is hers again.
@@ -44,10 +47,10 @@ const standIn = require('../../tests/stand-in-server.js');
 const t = standIn.checks();
 const yes = t.yes;
 
-const w = standIn.world({ name: 'office', settings: {}, files: { 'private/allowed.json': {
-  profiles: [1000, 1001, 1002, 1003],
-  accounts: { 1000: 'acct-ysolda', 1001: 'acct-kodlak', 1002: 'acct-vilkas', 1003: 'acct-aela' },
-  businessOwnerProfiles: [1000], factionLeaderProfiles: { 'Companions Leader': [1001] }, staffRoleProfiles: []
+const w = standIn.world({ name: 'office', settings: { thornswoodDevs: [1009] }, files: { 'private/allowed.json': {
+  profiles: [1000, 1001, 1002, 1003, 1009],
+  accounts: { 1000: 'acct-ysolda', 1001: 'acct-kodlak', 1002: 'acct-vilkas', 1003: 'acct-aela', 1009: 'acct-sam' },
+  businessOwnerProfiles: [1000], factionLeaderProfiles: { 'Companions Leader': [1001] }, staffRoleProfiles: [1009]
 } } });
 const CITY = '1a26f:Skyrim.esm', GOLD = 0xf, HONEY = w.idOf('10394d:Skyrim.esm');
 const CHEST_BASE = '1a6f3:Skyrim.esm';
@@ -63,7 +66,8 @@ const YSOLDA = w.person(0xff001600, Object.assign({ profileId: 1000, name: 'Ysol
 const KODLAK = w.person(0xff001601, Object.assign({ profileId: 1001, name: 'Kodlak', cell: CITY, pos: at(2060) }, purse(10)));
 const VILKAS = w.person(0xff001602, Object.assign({ profileId: 1002, name: 'Vilkas', cell: CITY, pos: at(120) }, purse(50)));
 const AELA = w.person(0xff001603, Object.assign({ profileId: 1003, name: 'Aela', cell: CITY, pos: at(0, 90) }, purse(0)));
-const ALL = [YSOLDA, KODLAK, VILKAS, AELA];
+const SAM = w.person(0xff001604, Object.assign({ profileId: 1009, name: 'Sam', cell: CITY, pos: at(9000) }, purse(0)));
+const ALL = [YSOLDA, KODLAK, VILKAS, AELA, SAM];
 ALL.forEach(function (a) { w.row(a).thornswoodNeeds = { food: 90, drink: 90, rest: 90, temp: 50, at: w.now() }; });
 
 yes('P0 the whole gamemode loads over the stand-in', w.boot());
@@ -193,6 +197,25 @@ yes('G1 the server restarts', w.restart().loaded);
 ALL.forEach(w.arrive);
 w.run(30000);
 yes('G2 the coffer, its history and the board are as they were', JSON.stringify(w.readPrivate('office.json')) === kept && JSON.stringify(row(YSOLDA).coffer) === before);
+
+// ------------------------------------------------------------- J. events --
+function event(a) { w.say(a, '/event-v1 ' + JSON.stringify(Array.prototype.slice.call(arguments, 1))); return (LAST = w.heard(a).slice(-1)[0]); }
+function eventRows(a) { event(a, 'view'); return (w.prop(a, 'thornswoodEventsView') || { rows: [] }).rows; }
+const later = w.now() + 86400000;
+yes('J1 a role without Events makes none for the group (' + event(VILKAS, 'create', 'Honey fair', 'The square', 'Honey.', later, KEY, true) + ')', LAST === 'Your role may not make events for that group.');
+yes('J2 the owner makes one for the group alone (' + event(YSOLDA, 'create', 'Tasting', 'The hall', 'Mead.', later, KEY, true) + ')', LAST === 'Event sent for staff approval.');
+let ev = eventRows(VILKAS)[0] || {};
+yes('J3 a member sees it waiting, by the group (' + ev.host + ')', ev.group === KEY && ev.state === 'pending' && ev.host === 'The Bee' && !ev.mine);
+yes('J4 staff approve it', event(SAM, 'approve', ev.id, ev.revision) === 'Event approved and published.');
+ev = eventRows(VILKAS)[0] || {};
+yes('J5 the member signs up', event(VILKAS, 'signup', ev.id, ev.revision) === 'You signed up.');
+yes('J6 Kodlak is not sent it, and cannot sign up by its number (' + event(KODLAK, 'signup', ev.id, ev.revision + 1) + ')', eventRows(KODLAK).length === 0 && !/signed up/.test(w.heard(KODLAK).slice(-1)[0]));
+event(YSOLDA, 'create', 'Honey fair', 'The square', 'Honey for all.', later, KEY, false);
+ev = eventRows(SAM).find(function (e) { return e.title === 'Honey fair'; }) || {};
+event(SAM, 'approve', ev.id, ev.revision);
+const open = eventRows(KODLAK);
+yes('J7 one for everybody reaches Kodlak, by Ysolda and with no group named (' + JSON.stringify(open[0]) + ')',
+    open.length === 1 && open[0].host === 'Ysolda' && !/Bee|book:/.test(JSON.stringify(open)));
 
 // --------------------------------------------------------- H. a bad save --
 const whole = w.mp().writeFileWhole;

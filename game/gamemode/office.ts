@@ -14,7 +14,8 @@
       belongs(key, pid)   whether they are in it
       kind(key)           its channel in the chat box
       can(key, pid, perm, plain)
-                          'Read', 'Speak', 'Coffer', 'Gold', 'Storage', 'Board'.
+                          'Read', 'Speak', 'Coffer', 'Gold', 'Storage', 'Board',
+                          'Events'.
                           Staff may do anything unless plain; 'Gold' and
                           'Storage' never go by a staff role
       picks(key, pid)     whether they choose the coffer's chest
@@ -423,8 +424,11 @@ function thornswoodOffice(env) {
     return { saved: true, counts: counts };
   }
 
+  /* A group's name, or '' when it is gone. */
+  function nameOf(key) { var p = providerOf(key); return p ? p.name(key) : ''; }
+
   return {
-    provide: provide, command: command, view: view, refresh: refresh, forget: forget, release: release,
+    provide: provide, nameOf: nameOf, command: command, view: view, refresh: refresh, forget: forget, release: release,
     cofferAt: cofferAt, can: can, refuseTake: refuseTake, moved: moved, lockOpened: lockOpened, lockTurned: lockTurned,
     hallNotes: hallNotes
   };
@@ -436,6 +440,7 @@ function thornswoodOffice(env) {
   var VIEW = 'thornswoodOfficeView';
   var fs = require('fs'), path = require('path');
   var stamp = Date.now(), sent = Object.create(null), watchers = Object.create(null);
+  var answers = Object.create(null);   // what this person's last press was told, for the foot of the menu
   function pidOf(actorId) { return Number(mp.get(actorId, 'profileId')) || 0; }
   function online() {
     return (mp.get(0, 'onlinePlayers') || []).map(function (actor) { return { actor: actor, pid: pidOf(actor) }; })
@@ -445,7 +450,9 @@ function thornswoodOffice(env) {
   function show(actorId, asked) {
     if (asked) { watchers[actorId] = pidOf(actorId); }
     try {
-      var v = api.view(actorId), sig = JSON.stringify(v);
+      var v = api.view(actorId);
+      if (answers[actorId]) { v.said = answers[actorId]; }
+      var sig = JSON.stringify(v);
       if (!asked && sent[actorId] === sig) { return; }
       v.at = ++stamp;
       mp.set(actorId, VIEW, v);
@@ -478,9 +485,17 @@ function thornswoodOffice(env) {
   g.__thornswoodOfficeTimer = setInterval(function () {
     var here = Object.create(null);
     online().forEach(function (o) { here[o.actor] = o.pid; show(o.actor); });
-    [sent, watchers].forEach(function (map) { for (var a in map) { if (!here[a]) { delete map[a]; } } });
+    [sent, watchers, answers].forEach(function (map) { for (var a in map) { if (!here[a]) { delete map[a]; } } });
   }, 5000);
-  g.__thornswoodOffice = api;
+  g.__thornswoodOffice = Object.assign({}, api, {
+    /* A press on the pages. Its answer goes to the pages as well as the chat box, which is behind the menu. */
+    command: function (actorId, pid, line) {
+      var said = api.command(actorId, pid, line);
+      answers[actorId] = { n: ++stamp, text: said };
+      show(actorId);
+      return said;
+    }
+  });
   if (g.__thornswoodBooks) { api.provide('book', g.__thornswoodBooks.provider); }
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('office', api.release); }
 })();

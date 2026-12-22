@@ -36,7 +36,16 @@
         add('journal','Journal','People','People','journal','journal');
         if (S.character.activeQuests) add('quests','Quests','People','People','quests','');
         if (journalSections.indexOf('boards') >= 0) add('boards','Boards','People','People','journal','boards');
-        if (journalSections.indexOf('books') >= 0) add('books','Books and ledgers','Office','Office','journal','books');
+      }
+      /* A section of Office for each business, faction or court this character is in. */
+      var G = K.groups, mine = G.view();
+      if (mine) {
+        G.rows(false).forEach(function (row) {
+          G.tabsOf(row).forEach(function (t) {
+            out.push({key:'group-'+row.key+'-'+t.name,label:t.label,group:'Office',section:G.sectionOf(row),source:'group',sub:t.name,row:row.key,ready:true});
+          });
+        });
+        if (mine.can && (mine.can.business || mine.can.faction)) out.push({key:'group-new',label:'New group',group:'Office',section:'New group',source:'group-new',ready:true});
       }
       if (window.thornswoodHelp) add('help','Help','Help','Help','help','');
       if (available.indexOf('guides') >= 0) add('skill-guides','Guides','Help','Help','skills','guides');
@@ -44,6 +53,7 @@
       if(S.character.staffWorld){[['time','Time and weather'],['economy','Economy'],['spawns','Spawns'],['announcements','Announcements'],['patrols','Patrols']].forEach(function(row){add('staff-'+row[0],row[1],'Staff','World','staff-world',row[0]);});}
       if(S.character.staffWorldRules===undefined?S.character.staffWorld:S.character.staffWorldRules)add('staff-npcs','World NPCs','Staff','Rules','staff-world','npcs');
       if (S.character.contracts && Array.isArray(S.character.contracts.all)) add('staff-contracts','Contracts','Staff','People','contracts','');
+      if (G.rows(true).length) add('staff-groups','Businesses and factions','Staff','People','group-staff','');
       if (window.thornswoodParty && window.thornswoodParty.staffOnline && window.thornswoodParty.staffOnline()) {
         add('staff-online','Online','Staff','People','party','staff-online');
       }

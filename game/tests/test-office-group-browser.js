@@ -1,0 +1,190 @@
+'use strict';
+// The Office pages of a business and a faction (game/ui/thornswood-menu-group.js
+// and thornswood-menu-business.js), pressed in a real browser: who has which
+// tab, the line each button sends, what is typed kept while a view arrives, and
+// staff's own page. The server's half is test-scenario-office.js.
+const path = require('path');
+const C = require('../../tests/chrome-audio');
+const scripts = ['skills', 'party', 'journal', 'help', 'settings'].map((name) => path.join(__dirname, '../ui/thornswood-' + name + '.js'))
+  .concat(require('../../tests/fixtures/esc-menu').paths).map(C.fileUrl);
+const browser = C.find();
+if (!browser) { console.log('SKIP no Chrome'); process.exitCode = 0; return; }
+const expression = C.readText + ';(' + (function (sources) {
+  var lines = [], results = [];
+  function yes(test, ok) { results.push([test, !!ok]); }
+  window.skyrimPlatform = { sendMessage: function () { } };
+  window.thornswoodNet = { say: function (line) { lines.push(line); return true; } };
+  sources.forEach(function (url) { (0, eval)(readText(url)); });
+  var menu = window.thornswoodMenu, H = 3600000, now = Date.now();
+  var ALL = ['Read', 'Speak', 'Prices', 'Invite', 'Roles', 'Coffer', 'Gold', 'Storage', 'Board', 'Events', 'Look'];
+  function bee(over) {
+    return Object.assign({ key: 'book:a', id: 'a', kind: 'business', name: 'The Bee', town: 'Riften', hall: 'Bee', hallCell: 'c1',
+      halls: [{ cell: 'c1', name: 'Bee', town: 'Riften' }], taking: 'invite', follows: false,
+      look: { short: '', motto: 'Mead', letter: 'B', sigil: '', colours: ['#d9b25f', '#8a6a34', '#1b1408'] },
+      read: true, speak: true, canPrices: true, frozen: false, invite: true, canRemove: true, canRoles: true, canLook: true, canEvents: true,
+      owner: true, ownerName: 'Ada', role: 'Owner', leave: false, pinner: true, picks: true, sees: true, atBoard: false,
+      people: [{ pid: 41, name: 'Ada', role: 'Owner', owner: true, on: true }, { pid: 42, name: 'Bjorn', role: 'Member', on: false, left: now - 2 * H }],
+      priceList: [{ name: 'Mead', buy: 5, sell: 9 }, { name: 'Honey', buy: 2, sell: null }], submitted: ['riften'],
+      roles: [{ name: 'Clerk', perms: ['Read', 'Prices'], locked: false }, { name: 'Member', perms: ['Read', 'Speak'], locked: false }], grant: ALL,
+      near: [{ id: 'ff000004', name: 'Sera <x>' }], asked: [{ pid: 44, name: 'Dro', at: now - 20000 }],
+      notes: [{ id: 'n1', title: 'Shut', text: 'Closed Sundas', name: 'Ada', at: now - H, hall: true, mine: true }],
+      chat: [{ at: now - H, name: 'Bjorn', text: 'more honey' }],
+      coffer: { place: 'a chest in Bee', here: true, takes: true, near: [{ pid: 42, name: 'Bjorn' }], sees: true, gold: 1440, into: 200, out: 60, items: 3, locked: true,
+        history: [{ at: now - H, what: 'Paid in', who: 'Bjorn', gold: 200 }, { at: now - 2 * H, what: 'Gold missing', who: '', gold: -60 }] } }, over);
+  }
+  // A plain member of a faction whose coffer they may not see.
+  var guild = bee({ key: 'book:b', id: 'b', kind: 'faction', name: 'The Night Hand', owner: false, ownerName: 'Vex', role: 'Footpad', leave: true,
+    canPrices: false, invite: false, canRemove: false, canRoles: false, canLook: false, canEvents: false, pinner: false, picks: false, sees: false,
+    coffer: null, near: [], asked: [], roles: [], grant: [], priceList: [], submitted: [],
+    people: [{ pid: 7, name: 'Vex', role: 'Owner', owner: true, on: true }, { pid: 41, name: 'Ada', role: 'Footpad', on: true }] });
+  function view(rows, can, more) { menu.setGroups(Object.assign({ profile: 41, error: '', rows: rows, can: can || {}, at: Date.now() }, more)); }
+  var root;
+  function all(sel) { return Array.prototype.slice.call(root.querySelectorAll(sel)); }
+  function named(text, sel) { return all(sel || 'button').filter(function (b) { return b.textContent === text; })[0]; }
+  function press(text, sel) { var b = named(text, sel); if (!b) throw Error('no button ' + text + ' in ' + root.textContent.slice(0, 600)); b.click(); }
+  function field(label) { var b = all('[aria-label]').filter(function (x) { return x.getAttribute('aria-label') === label; })[0]; if (!b) throw Error('no field ' + label); return b; }
+  function type(label, text) { var b = field(label); b.value = text; b.dispatchEvent(new Event(b.tagName === 'SELECT' ? 'change' : 'input')); return b; }
+  function agree() { root.querySelector('.menu-leave .primary').click(); }
+  function last() { return lines[lines.length - 1]; }
+  function sent(verb) { return '/group-v1 ' + JSON.stringify([verb].concat(Array.prototype.slice.call(arguments, 1))); }
+  function tabs(key) { return menu.availableTabs().filter(function (t) { return t.key.indexOf('group-' + key) === 0; }).map(function (t) { return t.label; }).join(' '); }
+
+  menu.setCharacter({ creating: false, identity: { name: 'Ada', profile: 41 } });
+  menu.open();
+  root = document.getElementById('ts-menu');
+
+  // ---- who sees what
+  yes('opening the menu asks for the groups', lines.indexOf('/group-v1 ["view"]') !== -1);
+  view([]);
+  yes('nobody outside a group has an Office for one', !tabs('') && !root.querySelector('[data-group=Office]'));
+  view([bee()], {}, { profile: 99 });
+  yes('a view for another character draws nothing', !tabs(''));
+  view([bee(), guild], { business: true });
+  yes('an owner has every tab', tabs('book:a') === 'Overview People Roles Prices Coffer Board Events Chat');
+  yes('a plain member has only what their role opens', tabs('book:b') === 'People Prices Board Events Chat');
+  yes('each is a section under its own name', !!named('The Bee') || !!(menu.openTab('group-book:a-people'), named('The Bee') && named('The Night Hand')));
+  yes('whoever may found one has New group', tabs('new') === 'New group' && !menu.availableTabs().some(function (t) { return t.key === 'staff-groups'; }));
+
+  // ---- Overview
+  menu.openTab('group-book:a-overview');
+  type('Name', 'The Busy Bee'); type('Motto', 'Mead for all');
+  yes('the preview follows what is typed', /The Busy Bee/.test(root.querySelector('.g-cols').lastChild.textContent) && /Mead for all/.test(root.querySelector('.g-cols').lastChild.textContent));
+  press('Pick a sigil'); field('Moon').click(); press('Anybody may ask'); press('Save');
+  yes('Save sends the look, the hall and who is taken', last() === sent('look', 'book:a', { name: 'The Busy Bee', short: '', motto: 'Mead for all', letter: 'B', sigil: 'moon',
+    colours: ['#d9b25f', '#8a6a34', '#1b1408'], hall: 'c1', taking: 'ask' }));
+  press('Disband');
+  var before = lines.length; agree();
+  yes('Disband asks first, then sends', lines.length === before + 1 && last() === sent('disband', 'book:a'));
+
+  // ---- People
+  menu.openTab('group-book:a-people');
+  press('Invite somebody near you'); press('Sera <x>');
+  yes('Invite sends the person near by their id', last() === sent('invite', 'book:a', 'ff000004'));
+  type('Role of Bjorn', 'Clerk');
+  yes('a role is picked from a list', last() === sent('role', 'book:a', 42, 'Clerk'));
+  press('Remove'); agree();
+  yes('Remove asks first, then sends the person', last() === sent('remove', 'book:a', 42));
+  press('Take back');
+  yes('an invite can be taken back', last() === sent('unask', 'book:a', 44));
+  yes('an owner has no Leave and no Remove beside them', !named('Leave') && all('table')[0].querySelectorAll('button').length === 1);
+
+  // ---- Roles
+  menu.openTab('group-book:a-roles');
+  field('Clerk, Take gold').click();
+  yes('a permission switched on is added to the role', last() === sent('perms', 'book:a', 'Clerk', ['Read', 'Prices', 'Gold']));
+  field('Member, Speak').click();
+  yes('one switched off is taken out', last() === sent('perms', 'book:a', 'Member', ['Read']));
+  press('New role'); type('Name of the role', 'Runner'); press('Make it');
+  yes('New role sends its name', last() === sent('newrole', 'book:a', 'Runner'));
+  press('Rename'); type('Name of the role', 'Scribe'); press('Rename', '.g-form button');
+  yes('Rename sends both names', last() === sent('renamerole', 'book:a', 'Clerk', 'Scribe'));
+  view([bee({ owner: false, grant: ['Read', 'Speak', 'Roles'], roles: [{ name: 'Clerk', perms: ['Read', 'Prices'], locked: true }, { name: 'Member', perms: ['Read'], locked: false }] })]);
+  yes('a permission they lack and a role above them are shut', field('Member, Take gold').disabled && !field('Member, Speak').disabled && field('Clerk, Speak').disabled);
+
+  // ---- Prices
+  view([bee()]);
+  menu.openTab('group-book:a-prices');
+  type('We sell Mead at', '12'); press('Save');
+  yes('Save sends only the line that changed', last() === sent('price', 'book:a', 'Mead', '5', '12') && lines.filter(function (l) { return l.indexOf('"price"') > 0; }).length === 1);
+  type('We buy Mead at', '1.5'); before = lines.length; press('Save');
+  yes('part of a gold is refused before it is sent', lines.length === before && /whole number/.test(root.textContent));
+  type('We buy Mead at', '5');
+  press('Add a line'); type('Item', 'Wax'); type('We buy at', '3'); press('Add');
+  yes('a line may have one price', last() === sent('price', 'book:a', 'Wax', '3', '-'));
+  yes('the list is handed in only at a board', named('Submit at a hold\'s box').disabled);
+  view([bee({ atBoard: true })]); press('Submit at a hold\'s box');
+  yes('at one it is', last() === sent('submit', 'book:a'));
+  view([bee({ frozen: true, atBoard: true })]);
+  yes('frozen by staff, the prices are only read', !named('Save') && !named('Add a line') && !root.querySelector('.g-t input') && /frozen by staff/.test(root.textContent));
+
+  // ---- Coffer
+  view([bee()]);
+  menu.openTab('group-book:a-coffer');
+  yes('the coffer shows its gold and what went missing, with nobody named', /1,440 gold/.test(root.textContent) && /Gold missing-60/.test(root.textContent.replace(/\s+/g, ' ')));
+  press('Pay in'); type('How much gold', '50'); press('Pay in', '.g-form button');
+  yes('Pay in', last() === sent('payin', 'book:a', 50));
+  press('Take out'); type('How much gold', '20'); press('Take out', '.g-form button');
+  yes('Take out', last() === sent('takeout', 'book:a', 20));
+  press('Pay out'); type('How much gold', '30'); press('Pay out', '.g-form button');
+  yes('Pay out names who is paid', last() === sent('payout', 'book:a', 42, 30));
+  press('Pay in'); type('How much gold', '0'); before = lines.length; press('Pay in', '.g-form button');
+  yes('no gold sends nothing', lines.length === before);
+  var away = bee(); away.coffer.here = false; view([away]);
+  yes('away from the chest there is nothing to press but the chest itself', !named('Pay in') && !named('Take out') && !named('Pay out') && /1,440 gold/.test(root.textContent));
+
+  // ---- Board
+  menu.openTab('group-book:a-board');
+  press('Pin a note'); type('Title', 'Dues'); type('What it says', 'Fifty a week');
+  yes('the hall\'s board is ticked to begin with', field('On the board in the hall too').getAttribute('aria-checked') === 'true');
+  field('On the board in the hall too').click(); press('Pin it');
+  yes('Pin it sends the note and the tick', last() === sent('pin', 'book:a', 'Dues', 'Fifty a week', false));
+  press('Take down'); agree();
+  yes('Take down asks first', last() === sent('unpin', 'book:a', 'n1'));
+
+  // ---- Events
+  menu.setEvents({ profile: 41, rows: [{ id: 'e1', revision: 3, title: 'Tasting', when: now + 5 * H, place: 'Bee', state: 'open', count: 6, group: 'book:a', only: true },
+    { id: 'e2', revision: 1, title: 'Fair', when: now + 5 * H, place: 'Whiterun', state: 'open', count: 2 }] });
+  menu.openTab('group-book:a-events');
+  yes('only the group\'s events are here', /Tasting/.test(root.querySelector('.g-t').textContent) && !/Fair/.test(root.querySelector('.g-t').textContent));
+  press('Going');
+  yes('Going signs up', last() === '/event-v1 ["signup","e1",3]');
+  press('New event'); type('Event', 'Hunt'); type('Where', 'Falkreath'); type('What happens', 'We hunt');
+  var at = new Date(now + 48 * H); at.setSeconds(0, 0);
+  type('When', new Date(at.getTime() - at.getTimezoneOffset() * 60000).toISOString().slice(0, 16));
+  press('Only the group'); press('Send to staff');
+  yes('a group\'s event names its group and who may see it', last() === '/event-v1 ' + JSON.stringify(['create', 'Hunt', 'Falkreath', 'We hunt', at.getTime(), 'book:a', true]));
+
+  // ---- Chat, and a view that arrives while somebody types
+  menu.openTab('group-book:a-chat');
+  var box = type('Message', 'on my w'); box.focus(); box.setSelectionRange(3, 3);
+  view([bee({ chat: [{ at: now, name: 'Bjorn', text: 'where are you' }] })]);
+  box = field('Message');
+  yes('a new line arrives without taking the cursor or the words', /where are you/.test(root.textContent) && box.value === 'on my w' && document.activeElement === box && box.selectionStart === 3);
+  type('Message', 'on my way'); press('Send');
+  yes('Send says it', last() === sent('say', 'book:a', 'on my way') && field('Message').value === '');
+  view([bee({ chat: [{ at: now, name: '<b>x</b>', text: '<img src=x>' }] })]);
+  yes('names and words are text, never page', !root.querySelector('.g-page b') && !root.querySelector('.g-page img'));
+  view([]);
+  yes('out of the group, its pages go', !tabs('book:a') && !root.querySelector('.g-chat'));
+
+  // ---- a member leaves
+  view([guild]); menu.openTab('group-book:b-people'); press('Leave'); agree();
+  yes('a member leaves from their own line', last() === sent('leave', 'book:b'));
+  yes('and has nothing else to press there', !named('Remove') && !named('Invite somebody near you') && !root.querySelector('.g-t select'));
+
+  // ---- New group
+  view([], { business: true, faction: true }); menu.openTab('group-new');
+  type('Name', 'Third House'); press('Faction'); press('Start it');
+  yes('New group sends its kind and name', last() === '/group-v1 ["found","faction","Third House"]');
+
+  // ---- staff
+  view([bee({ staff: true, owner: false })], {}); menu.openTab('staff-groups');
+  yes('staff have the list under Staff, not an Office of their own', !tabs('book:a') && /The Bee/.test(root.querySelector('.g-t').textContent));
+  press('Open'); press('People', '.g-chip'); press('Make owner'); agree();
+  yes('and hand a business on from it', last() === sent('hand', 'book:a', 42));
+  return results;
+}).toString() + ')(' + JSON.stringify(scripts) + ')';
+C.evaluate(browser, expression, 45000).then(function (rows) {
+  rows.forEach(function (r) { console.log((r[1] ? 'PASS ' : 'FAIL ') + r[0]); });
+  process.exitCode = rows.every((r) => r[1]) ? 0 : 1;
+}).catch(function (e) { console.error(e); process.exitCode = 1; });

@@ -100,10 +100,10 @@
           'on its prompt.',
         k.party + ' opens your friends and party. Work done with your party in the same ' +
           'place counts for more.',
-        k.journal + ' opens your journals, and a group book beside them when this character ' +
-          'is in one or the Discord account may found one. A Dev may found one of each. ' +
-          'New business and New faction on that tab start one, and Leave there drops this ' +
-          'character.'
+        k.journal + ' opens your journals.',
+        'A business or faction you belong to is under Office in the Esc menu, by its name: ' +
+          'its people, prices, coffer, board, events and chat. New group there starts one, and ' +
+          'Leave beside your own name on its People page takes this character out.'
       ];
     } },
     { id: 'living', title: 'Living', text: function (k) {

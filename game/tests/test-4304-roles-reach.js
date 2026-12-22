@@ -162,7 +162,7 @@ if (block) {
   yes('staff can set any role', say(9, '/book role ' + id + ' perm | Member | Read Speak Invite') === 'Set Member.');
 
   // The front half: the Roles page shuts what the server would refuse.
-  const page = fs.readFileSync(path.join(ROOT, 'game', 'ui', 'thornswood-menu-group.js'), 'utf8');
+  const page = fs.readFileSync(path.join(ROOT, 'game', 'ui', 'thornswood-menu-business.js'), 'utf8');
   yes('the Roles page reads grant and locked and shuts those switches',
       /\.grant/.test(page) && /\.locked/.test(page) && /disabled/.test(page));
 
