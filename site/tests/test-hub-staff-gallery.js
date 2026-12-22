@@ -50,6 +50,7 @@ const http = require('http');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const siteFiles = require('../../tests/site-files');
+const hubPage = require('../../tests/fixtures/hub-page');
 
 const ROOT = path.join(__dirname, '..', '..');
 const APP = path.join(ROOT, 'site');
@@ -91,12 +92,20 @@ yes('the hub page knows a staff page from an admin one',
     /if \(S\.level\[k\] === 'staff'\) return !!\(S\.me\.dev \|\| S\.me\.admin\);/.test(HUB));
 yes('and has one answer for who the hub opens for at all',
     /function inHub\(\) \{ return !!\(S\.me\.admin \|\| S\.me\.dev \|\| S\.me\.sharedLive\); \}/.test(HUB));
-yes('the home cards are drawn for staff, not for admins alone',
-    /if \(inHub\(\)\) \{\s*\n\s*out \+= '<div class="cards">'/.test(HUB));
-yes('the corner says signed in for staff rather than offering them a sign in',
-    /el\('whoami'\)\.innerHTML = inHub\(\)/.test(HUB));
-yes('a tab, a card and a page heading say which level they are',
-    (HUB.match(/levelTag\(/g) || []).length >= 4);
+async function hubAsStaff() {
+  const hub = await hubPage({ path: '/hub', me: { member: false, dev: true, admin: false, name: 'Lydia' },
+    level: { uploads: 'staff', live: 'staff', linked: 'admin', sessions: 'admin', inbox: 'admin', economy: 'admin', ledger: 'admin' } }).ready();
+  const tabs = hub.all('a.tab').map((t) => t.textContent.trim()), tiles = hub.all('a.tile').map((t) => t.querySelector('b').textContent.trim());
+  yes('staff who are not an admin get Home\'s tiles, for the staff pages and no admin one (' + tiles.join(', ') + ')',
+      tiles.length === 2 && tiles.every((t) => /^(Gallery|Live) *staff$/.test(t)));
+  yes('and the same tabs, each saying it is a staff page (' + tabs.join(', ') + ')',
+      tabs.length === 3 && tabs.filter((t) => /staff$/.test(t)).length === 2);
+  yes('the corner says signed in for staff rather than offering them a sign in',
+      /Signed in as Lydia *staff/.test(hub.text('whoami')) && !!hub.id('out'));
+  const admin = await hubPage({ path: '/hub' }).ready();
+  yes('an admin\'s pages say which level they are too', ['staff', 'admin'].every((l) =>
+      admin.all('a.tab').some((t) => new RegExp(l + '$').test(t.textContent.trim()))) && admin.all('a.tile').length === 7);
+}
 yes('nothing in the hub page says admin where the server said staff',
     !/S\.level\[k\] === 'admin' \? '<span/.test(HUB) &&
     !/S\.level\[S\.at\] === 'admin' \?/.test(HUB));
@@ -262,6 +271,7 @@ function ask(method, where, headers, body) {
 const asJson = { 'content-type': 'application/json' };
 
 (async () => {
+  await hubAsStaff();
   PORT = 0;
   const srv = spawn(process.execPath, ['-r', path.join(dir, 'stub.js'), 'server.js'], {
     cwd: dir,

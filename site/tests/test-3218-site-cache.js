@@ -11,8 +11,7 @@
 //      page names every file of public/ with its hash, and a file asked for
 //      with the hash it has now is immutable for a year. With no hash, or an
 //      old one, it is the hour, as before. home.css names its fonts with
-//      their hashes too (the faces moved there from fonts.css, #4334), the
-//      preloads in home.html name the same addresses,
+//      their hashes too (the faces moved there from fonts.css, #4334),
 //      and a stylesheet's own hash moves when a font it names does.
 //   2. Every public page and /api/public went out no-store, which keeps a
 //      page out of the browser's back and forward cache. They are no-cache
@@ -194,10 +193,12 @@ function named(html) {
         }));
     yes('home.css\'s own hash is of what it serves, font hashes in it', fontsRef === '/home.css?v=' + hash(fonts.buf));
     const preloads = (home.body.match(/<link rel="preload"[^>]*>/g) || []);
-    yes('the front page preloads two fonts, as fonts', preloads.length === 2 &&
-        preloads.every((l) => /as="font"/.test(l) && /type="font\/woff2"/.test(l) && /crossorigin/.test(l)));
-    yes('at exactly the addresses home.css names, so nothing is fetched twice',
-        preloads.every((l) => fontUrls.indexOf((l.match(/href="([^"]+)"/) || [])[1]) >= 0));
+    // The headings are in Palatino and the words in the system's own face
+    // (#9206). Spectral only stands in where a machine has no Palatino, so a
+    // preload would send it to everybody who never shows it.
+    yes('the front page asks for no font ahead of the stylesheet', preloads.length === 0);
+    yes('its headings ask the machine\'s own faces before Spectral, and its words name no font of ours',
+        /--carve:"Palatino Linotype",Palatino,"Book Antiqua",Spectral,/.test(fonts.body) && /--sans:(?![^;]*(?:Spectral|Cinzel))[^;]+;/.test(fonts.body));
     const font = await ask(run.port, fontUrls[0]);
     yes('a font asked for that way is kept a year', font.headers['cache-control'] === 'public, max-age=31536000, immutable');
 

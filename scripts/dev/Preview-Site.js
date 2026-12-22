@@ -1,17 +1,19 @@
 'use strict';
 
 // Run an isolated review copy of this checkout's website.
-// Usage: node scripts/dev/Preview-Site.js public|admin|staff [port]
-// The synthetic staff profiles have no connection to production accounts.
+// Usage: node scripts/dev/Preview-Site.js public|member|admin|staff [port]
+// public is signed out; the other three are signed in as somebody invented.
+// Every page has invented data on it (preview-fixtures.js). What is pressed
+// changes only the scratch copy, which goes when the preview stops.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { execFileSync, spawn } = require('child_process');
 
 const role = process.argv[2] || 'public';
-const port = Number(process.argv[3] || {public:43932, admin:43933, staff:43934}[role]);
-if (!['public','admin','staff'].includes(role) || !Number.isInteger(port) || port < 1024 || port > 65535) {
-  throw new Error('Choose public, admin or staff and an unused port between 1024 and 65535.');
+const port = Number(process.argv[3] || {public:43932, admin:43933, staff:43934, member:43935}[role]);
+if (!['public','member','admin','staff'].includes(role) || !Number.isInteger(port) || port < 1024 || port > 65535) {
+  throw new Error('Choose public, member, admin or staff and an unused port between 1024 and 65535.');
 }
 
 if (process.argv[4] !== '--isolated-child') {
@@ -40,6 +42,7 @@ if (process.argv[4] !== '--isolated-child') {
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);
   child.once('exit', (code, signal) => {
+    fs.rmSync(folder, {recursive:true, force:true});
     if (typeof code === 'number') process.exitCode = code;
     else if (signal !== 'SIGTERM' && signal !== 'SIGINT') process.exitCode = 1;
   });
@@ -56,8 +59,13 @@ if (process.argv[4] !== '--isolated-child') {
   const fixture = path.join(root,'fixtures');
   fs.mkdirSync(fixture,{recursive:true});
   const secret = crypto.randomBytes(32).toString('hex');
-  const id = role === 'admin' ? '100000000000000001' : '100000000000000002';
-  const name = role === 'admin' ? 'Preview Administrator' : 'Preview Staff';
+  // Something for the site to find where the game server would be.
+  const gamePort = port + 100;
+  require('net').createServer((s) => s.destroy()).listen(gamePort,'127.0.0.1').unref();
+  const fixtures = require('./preview-fixtures.js');
+  fixtures.fill(root, fixture, Date.now());
+  const id = {admin:'100000000000000001', staff:'100000000000000002'}[role] || '200000000000000001';
+  const name = {admin:'Halvard', staff:'Edda'}[role] || 'Corvus';
   const guild = '100000000000000009';
   Object.assign(process.env, {
     THORNSWOOD_DOCS_PORT:String(port), THORNSWOOD_DOCS_LOCAL:'1', THORNSWOOD_DOCS_EXPOSE:'0',
@@ -69,8 +77,8 @@ if (process.argv[4] !== '--isolated-child') {
   });
   fs.writeFileSync(path.join(root,'config.json'), JSON.stringify({
     password:crypto.randomBytes(32).toString('hex'),secret,passKey:crypto.randomBytes(32).toString('hex'),
-    gameCheckPort:1,onlineFile:path.join(fixture,'online.json'),open:false,botKey:'',admins:[],
-    discord:role === 'public' ? {} : {clientId:'fixture',clientSecret:'fixture',botToken:'fixture',guildId:guild,invite:''}
+    gameCheckPort:gamePort,onlineFile:path.join(fixture,'online.json'),open:false,botKey:'',admins:[],
+    discord:role === 'public' ? {invite:'https://discord.gg/preview'} : {clientId:'fixture',clientSecret:'fixture',botToken:'fixture',guildId:guild,invite:'https://discord.gg/preview'}
   }));
 
   // Keep external service calls inside the fixture. The site still performs
@@ -79,21 +87,25 @@ if (process.argv[4] !== '--isolated-child') {
   const http = require('http'), https = require('https');
   const base = '/api/v10/guilds/' + guild;
   const member = { nick:name,roles:[role],user:{id,username:name,global_name:name} };
-  function offlineRequest(options, callback) {
+  // Asked as (options, answer), or as (address, options, answer).
+  function offlineRequest(options, ...rest) {
+    const callback = rest.pop();
+    if (typeof options === 'string') options = { hostname:new URL(options).hostname, path:new URL(options).pathname };
     const request = new EventEmitter();
     request.setTimeout = () => request;
     request.destroy = () => {};
     request.write = () => true;
     request.end = () => setImmediate(() => {
       const p = options.path;
-      const data = role === 'public' || options.hostname !== 'discord.com' ? null
+      const data = options.hostname !== 'discord.com' ? fixtures.github(p)
+        : role === 'public' ? null
         : p === base ? {id:guild,name:'Fixture guild'}
-        : p === base + '/roles' ? [{id:'admin',name:'Owner'},{id:'staff',name:'Gamemaster'}]
+        : p === base + '/roles' ? [{id:'admin',name:'Owner'},{id:'staff',name:'Gamemaster'},{id:'member',name:'Playtester'}]
         : p === base + '/members?limit=1000' ? [member]
         : p === base + '/members/' + id ? member : null;
-      if (data === null) return request.emit('error',new Error('External service disabled for preview'));
+      if (data === null || data === undefined) return request.emit('error',new Error('External service disabled for preview'));
       const res = new EventEmitter();
-      Object.assign(res,{statusCode:200,headers:{},complete:true,setEncoding:()=>{},resume:()=>{}});
+      Object.assign(res,{statusCode:data.moved ? 302 : 200,headers:data.moved ? {location:data.moved} : {},complete:true,setEncoding:()=>{},resume:()=>{}});
       callback(res);
       res.emit('data',Buffer.from(JSON.stringify(data)));
       res.emit('end');
@@ -101,7 +113,7 @@ if (process.argv[4] !== '--isolated-child') {
     return request;
   }
   https.request = offlineRequest;
-  https.get = (options, callback) => {const req=offlineRequest(options,callback);req.end();return req;};
+  https.get = (...asked) => {const req=offlineRequest(...asked);req.end();return req;};
   http.request = offlineRequest;
   http.get = https.get;
   globalThis.fetch = async function () { throw new Error('External fetch disabled for preview'); };
@@ -114,12 +126,12 @@ if (process.argv[4] !== '--isolated-child') {
     const url = new URL(req.url,'http://127.0.0.1:' + port);
     const route = url.pathname;
     const page = /^\/(?:$|world$|rules$|classes$|roadmap$|gallery$|news$|downloads$|join$|known$|help$|privacy$|terms$|cookies$|credits$|report$|[\w.-]+\.(?:js|css|webp|mp4|jpg|png|woff2|ico|webm|svg|txt)$)/.test(route);
-    const publicApi = /^\/api\/(?:hello|public(?:\/status)?|downloads|gallery(?:\/who)?|roadmap|page\/[a-z-]+)$/.test(route);
-    const fixturePage = role !== 'public' && /^\/(?:hub|uploads|linked|sessions|inbox|economy|ledger|live)$/.test(route);
-    const fixtureApi = role !== 'public' && /^\/api\/(?:all|gallery\/(?:pending|reports|mine)|economy|ledger|staff\/(?:live|records|takeback))$/.test(route);
-    if (!local || !['GET','HEAD'].includes(req.method) || !(page || publicApi || fixturePage || fixtureApi)) {
+    const publicApi = /^\/api\/(?:hello|public(?:\/status)?|downloads|gallery(?:\/who)?|roadmap|releases|report\/form|page\/[a-z-]+)$/.test(route) || /^\/shot\/[a-z0-9._-]+$/.test(route);
+    const fixturePage = route === '/hub' || role !== 'public' && /^\/(?:hub|uploads|linked|sessions|inbox|economy|ledger|live|up\/[a-z0-9._-]+)$/.test(route);
+    const fixtureApi = role !== 'public' && /^\/api\/(?:all|economy|ledger|staff\/[a-z-]+|inbox(?:\/reply)?|session-(?:logs|keep|looked)|gallery\/[a-z\/]+|report|logout)$/.test(route);
+    if (!local || !(['GET','HEAD'].includes(req.method) || fixtureApi) || !(page || publicApi || fixturePage || fixtureApi)) {
       res.writeHead(403,{'content-type':'text/plain','cache-control':'no-store'});
-      res.end('Read-only isolated website preview. No live account or write is available.');
+      res.end('This preview has no such address.');
       return;
     }
     delete req.headers.authorization;
@@ -133,4 +145,5 @@ if (process.argv[4] !== '--isolated-child') {
     return listener(req,res);
   });
   require(path.join(root,'server.js'));
+  fixtures.world(require(path.join(root,'lib','live.js')));
 }

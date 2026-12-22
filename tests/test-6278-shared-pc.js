@@ -224,7 +224,8 @@ const PC_A = pcOf('aaaa-1'), PC_B = pcOf('bbbb-2');
 
   // ---- the hub and the privacy page -----------------------------------------------
   yes('the Linked page says which accounts played from the same PC, by name', /function pcLine\(u\)/.test(HUB) &&
-      /out \+= pcLine\(u\);/.test(HUB) && /Played from the same PC as /.test(HUB));
+      /out \+= pcLine\(u\);/.test(HUB) && /Same PC, last 30 days/.test(HUB) &&
+      /esc\(\(o && \(o\.name \|\| o\.handle\)\) \|\| 'not linked now'\)/.test(HUB));
   yes('the privacy page says what is sent, how it is scrambled, who sees it and why',
       /\*\*This PC\.\*\*/.test(PRIVACY) && /the id itself never leaves your PC/.test(PRIVACY) && /a key only it holds/.test(PRIVACY));
   yes('  that it is kept for 30 days', /\*\*This PC\*\*, the scrambled id above, is kept for 30 days/.test(PRIVACY));

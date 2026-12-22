@@ -52,7 +52,9 @@ async function main() {
     assert(graph.some(n=>n['@type']==='WebPage' && n.url==='https://thornswood.net'+route), 'page schema '+route);
     if(route!=='/') {
       assert(graph.some(n=>n['@type']==='BreadcrumbList'), 'breadcrumb schema '+route);
-      assert(r.body.includes('aria-label="Breadcrumb"'), 'visible breadcrumbs '+route);
+      // The bar is the way about since #9206 (the page that is open is marked
+      // in it, #4127), so each page needs the bar and its way home.
+      assert(/<a class="mark" href="\/">/.test(r.body) && r.body.includes('<nav class="top" id="nav" aria-label="Main navigation">'), 'the bar and the way home '+route);
       assert(!r.body.includes('poster="/banner.jpg"'), 'no hidden home video '+route);
     }
     assert(!/\bVite\b|React App|lorem ipsum|DISCORD_URL/.test(r.body), 'no template defaults '+route);

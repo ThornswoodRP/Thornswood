@@ -47,6 +47,11 @@ const home = read('site/public/home.js');
 const start = home.indexOf("} else if (here === '/roadmap') {");
 const end = home.indexOf("} else if (here === '/news') {");
 yes('home.js has its /roadmap branch', start > 0 && end > start);
+// The page's drawing is a function of its own since the page follows the
+// board while it is open (#9206), so it is lifted with the branch.
+const drawer = (/\nfunction drawRoadmap\(b\) \{\n[\s\S]*?\n\}\n/.exec(home) || [''])[0];
+yes('home.js has its roadmap drawing', !!drawer);
+let followed = '';
 function draw(answer) {
   let drawn = '';
   if (start > 0 && end > start) {
@@ -56,13 +61,15 @@ function draw(answer) {
     const ctx = {
       here: '/roadmap', esc,
       request: () => thenable({ json: () => answer }),
+      keepUp: url => { followed = url; },
       show: html => { drawn = html; }
     };
-    vm.runInNewContext(branch + '}', ctx);
+    vm.runInNewContext(drawer + branch + '}', ctx);
   }
   return drawn;
 }
 const drawn = draw(rm);
+yes('home.js follows the roadmap while the page is open', followed === '/api/roadmap');
 yes('home.js draws a Done lane', /<h2>Done<\/h2>/.test(drawn));
 yes('home.js draws "Thinning the crowd"', drawn.includes('Thinning the crowd'));
 yes('home.js draws Done after Later', drawn.indexOf('<h2>Later</h2>') >= 0 && drawn.indexOf('<h2>Done</h2>') > drawn.indexOf('<h2>Later</h2>'));

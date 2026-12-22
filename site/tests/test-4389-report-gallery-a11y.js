@@ -10,25 +10,27 @@
   too faint; and the rules and world pages lost their section nesting. This
   holds each of the five:
 
-    A  HINTS. site\public\home.js run in a stand-in page at /report and at
-       /gallery: every field with a hint names it with aria-describedby, and
-       each id it names is on the page with words in it.
+    A  LABELS AND HINTS. site\public\home.js run in a stand-in page at
+       /report and at /gallery: every field has a label of its own on the
+       page, and one with a hint beside it (Choose pictures, the box for a
+       report about a person) names it with aria-describedby.
     B  THE FIRST MESSAGE. The result line on each page (rSaid, galSaid) is
        a live region that is on the page from the start, not hidden: a live
        region shown and filled in the same moment is not in the
        accessibility tree when its words arrive, so they are not read. And
        pressing Send (an empty gallery send, a report) fills it without
        ever setting hidden on it.
-    C  THE REPORT BUTTONS. Each gallery card's Report button has a name of
-       its own that names its picture, and no two are the same, the cards a
-       "Load more" adds included.
+    C  THE CARDS' BUTTONS. Each gallery card's Open button has a name of its
+       own that names its picture, and no two are the same, the cards a
+       "Load more" adds included. Report is in the popup it opens, which is
+       named by the picture's title.
     D  THE PLACEHOLDER. The gallery form's placeholder colour, read out of
        site\public\home.css, is 4.5 to 1 or more on its field's background.
     E  THE SECTIONS. /rules and /world served by a copy of the site have one
        h1 and never skip a heading level, a rule in the world part of the
        rules sits under "In the World", an article of the Accord sits under
-       its heading; and the page script's own show(), which draws a page
-       fetched after load, nests the same way.
+       its heading; and the same page fetched after load nests the same
+       way.
 
   Nothing leaves the machine. The scratch folder is removed at the end.
 */
@@ -161,6 +163,11 @@ function described(html, fieldId) {
   const ids = describedBy(tagOf(html, fieldId));
   return ids.length > 0 && ids.every((h) => wordsOf(html, h).length > 0);
 }
+// The words of the label that is for this field.
+function labelled(html, fieldId) {
+  const m = new RegExp('<label\\b[^>]*\\bfor="' + fieldId + '"[^>]*>([\\s\\S]*?)</label>').exec(html);
+  return m ? textOf(m[1]) : '';
+}
 
 /* ---- contrast ------------------------------------------------------------ */
 function lum(hex) {
@@ -214,9 +221,10 @@ function get(port, where) {
   const repHtml = String((rep.el('pagebody') || { p_innerHTML: '' }).p_innerHTML || '');
   yes('and draws the report form', /id="rep"/.test(repHtml));
   for (const f of ['rTitle', 'rDetail', 'rBy', 'rWho']) {
-    yes('A1 report: ' + f + ' names its hint with aria-describedby (' + (describedBy(tagOf(repHtml, f)).join(' ') || 'none') + ')',
-      described(repHtml, f), tagOf(repHtml, f));
+    yes('A1 report: ' + f + ' has a label (' + labelled(repHtml, f) + ')', !!labelled(repHtml, f), tagOf(repHtml, f));
   }
+  yes('A1 report: the box for a report about a person names the sign in it needs',
+    describedBy(tagOf(repHtml, 'rPerson')).join() === 'rSign,rNo' && /Needs a sign in/.test(wordsOf(repHtml, 'rSign')), tagOf(repHtml, 'rPerson'));
   const rSaid = tagOf(repHtml, 'rSaid');
   yes('B1 report: the result line is a live region on the page from the start, not hidden',
     /aria-live="polite"/.test(rSaid) && /role="status"/.test(rSaid) && !/\bhidden\b/.test(rSaid), rSaid);
@@ -230,17 +238,15 @@ function get(port, where) {
   // ---- A, B, C: the gallery page ------------------------------------------
   const shot = (n, by) => ({ name: n + '.png', url: '/shot/' + n + '.png', by: by });
   const gal = await runPage('/gallery', {
-    '/api/gallery/who': { signed: true, canSubmit: true, staff: false, admin: false, name: 'Ama', asked: true },
+    '/api/gallery/who': { signed: true, canSubmit: true, credits: ['Ama', 'Lydia'], staff: false, admin: false, name: 'Ama', asked: true },
     '/api/public?galleryLimit=24': { gallery: [shot('a', 'Ama'), shot('b', 'Ama'), shot('c', 'Bo')], galleryNext: 3 },
     '/api/gallery?offset=3&order=newest': { gallery: [shot('d', 'Ama')], next: null }
   });
   yes('home.js runs at /gallery in the stand-in page' + (gal.threw ? ' (' + gal.threw.message + ')' : ''), !gal.threw);
   const galHtml = String((gal.el('pagebody') || { p_innerHTML: '' }).p_innerHTML || '');
-  yes('and draws the send form and three cards', /id="galSend"/.test(galHtml) && (galHtml.match(/data-galreport=/g) || []).length === 3);
-  for (const f of ['galPick', 'galBy', 'galNote']) {
-    yes('A2 gallery: ' + f + ' names its hint with aria-describedby (' + (describedBy(tagOf(galHtml, f)).join(' ') || 'none') + ')',
-      described(galHtml, f), tagOf(galHtml, f));
-  }
+  yes('and draws the send form and three cards', /id="galSend"/.test(galHtml) && (galHtml.match(/<div class="shot">/g) || []).length === 3);
+  yes('A2 gallery: Choose pictures names what it takes and what is chosen', described(galHtml, 'galPick'), tagOf(galHtml, 'galPick'));
+  for (const f of ['galBy', 'galNote']) yes('A2 gallery: ' + f + ' has a label (' + labelled(galHtml, f) + ')', !!labelled(galHtml, f), tagOf(galHtml, f));
   const gSaid = tagOf(galHtml, 'galSaid');
   yes('B3 gallery: the result line is a live region on the page from the start, not hidden',
     /aria-live="polite"/.test(gSaid) && /role="status"/.test(gSaid) && !/\bhidden\b/.test(gSaid), gSaid);
@@ -251,11 +257,11 @@ function get(port, where) {
     !!sendClick && gs.writes.some((w) => w[0] === 'textContent' && /Choose a picture/.test(String(w[1]))) && !gs.writes.some((w) => w[0] === 'hidden'),
     JSON.stringify(gs.writes));
 
-  const buttons = (html) => (html.match(/<button\b[^>]*data-galreport="[^"]*"[^>]*>/g) || []);
+  const buttons = (html) => (html.match(/<button\b[^>]*class="lnk"[^>]*data-galopen="[^"]*"[^>]*>/g) || []);
   const label = (b) => (/\baria-label="([^"]*)"/.exec(b) || [])[1] || '';
   const first = buttons(galHtml);
-  yes('C1 every Report button has a name of its own beyond "Report" (' + first.map(label).join(' | ') + ')',
-    first.length === 3 && first.every((b) => /^Report\b/.test(label(b)) && label(b).length > 'Report'.length));
+  yes('C1 every Open button has a name of its own beyond "Open" (' + first.map(label).join(' | ') + ')',
+    first.length === 3 && first.every((b) => /^Open\b/.test(label(b)) && label(b).length > 'Open'.length));
   yes('C2 the name says which picture: whose it is', first.every((b, i) => label(b).indexOf(['Ama', 'Ama', 'Bo'][i]) >= 0));
   const moreClick = ((gal.els.galMore || { listeners: {} }).listeners.click || []).slice(-1)[0];
   if (moreClick) { try { moreClick({}); } catch (e) { yes('Load more ran (' + e.message + ')', false); } }
@@ -263,21 +269,26 @@ function get(port, where) {
   const added = buttons(String((gal.els.galleryCards || {}).added || ''));
   const all = first.concat(added).map(label);
   yes('C3 and no two are the same, the card Load more adds included (' + all.join(' | ') + ')',
-    added.length === 1 && new Set(all).size === all.length && all.every((l) => l.length > 'Report'.length));
+    added.length === 1 && new Set(all).size === all.length && all.every((l) => l.length > 'Open'.length));
+
+  yes('C4 the popup with Report in it is named by the picture\'s title',
+    /aria-labelledby="shotTitle"/.test(tagOf(galHtml, 'shotBox')) && /id="shotReport"/.test(galHtml) && !!labelled(galHtml, 'shotReason'));
 
   // ---- D: the placeholder -------------------------------------------------
-  const vars = {};
-  for (const m of HOME_CSS.matchAll(/--([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})/g)) vars[m[1]] = m[2];
-  const colourOf = (v) => { const m = /var\(--([a-z0-9-]+)\)/.exec(v || ''); return m ? vars[m[1]] : (/^#[0-9a-f]{6}$/i.test(v || '') ? v : null); };
-  const rule = (sel) => { const at = HOME_CSS.indexOf(sel + '{'); return at < 0 ? '' : HOME_CSS.slice(at + sel.length + 1, HOME_CSS.indexOf('}', at)); };
-  const field = rule('.gal-box .form input[type=text],.gal-box .form select');
-  const ph = rule('.gal-box .form input[type=text]::placeholder');
-  const fg = colourOf((/(?:^|;)\s*color:\s*([^;]+)/.exec(ph) || [])[1]);
-  const bgs = [(/background:\s*([^;]+)/.exec(field) || [])[1], (/background:\s*([^;]+)/.exec(rule('.gal-box .form input[type=text]:hover,.gal-box .form select:hover')) || [])[1],
-    (/background:\s*([^;]+)/.exec(rule('.gal-box .form input[type=text]:focus,.gal-box .form select:focus')) || [])[1]].map(colourOf).filter(Boolean);
-  const worst = fg && bgs.length ? Math.min.apply(null, bgs.map((b) => ratio(fg, b))) : 0;
-  yes('D1 the gallery placeholder (' + fg + ') is 4.5 to 1 or more on its field at rest, hovered and focused (' + worst.toFixed(2) + ' to 1)',
-    !!fg && bgs.length === 3 && worst >= 4.5);
+  const rule = (sel) => { const at = HOME_CSS.indexOf('\n' + sel + '{'); return at < 0 ? '' : HOME_CSS.slice(at + sel.length + 2, HOME_CSS.indexOf('}', at)); };
+  const ph = rule('.in::placeholder'), field = rule('.in');
+  // Every colour is a wash over the page's darkest ground, so each is laid on what is under it.
+  const rgba = (v) => { v = String(v || '').trim(); const h = /^#([0-9a-f]{6})$/i.exec(v), m = /^rgba\(([\d.]+),([\d.]+),([\d.]+),([\d.]+)\)$/.exec(v);
+    return h ? [0, 2, 4].map((i) => parseInt(h[1].slice(i, i + 2), 16)).concat(1) : m ? m.slice(1).map(Number) : null; };
+  const named = (v) => { const m = /var\(--([a-z0-9-]+)\)/.exec(v || ''); return rgba(m ? (new RegExp('--' + m[1] + ':([^;]+);').exec(HOME_CSS) || [])[1] : v); };
+  const lay = (top, on) => top.slice(0, 3).map((v, i) => v * top[3] + on[i] * (1 - top[3])).concat(1);
+  const hex = (c) => '#' + c.slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+  const fg = named((/(?:^|;)\s*color:\s*([^;]+)/.exec(ph) || [])[1]), wash = named((/background:\s*([^;]+)/.exec(field) || [])[1]);
+  const page = ['pine', 'pine2', 'pine3'].map((n) => named('var(--' + n + ')')), card = named('var(--card)');
+  const read = !!fg && !!wash && !!card && page.every(Boolean);
+  const worst = !read ? 0 : Math.min.apply(null, page.concat(page.map((g) => lay(card, g))).map((g) => lay(wash, g)).map((g) => ratio(hex(lay(fg, g)), hex(g))));
+  yes('D1 the placeholder is 4.5 to 1 or more on its field, on every ground of the page and on a card (' + worst.toFixed(2) + ' to 1)',
+    read && worst >= 4.5 && /opacity:\s*1/.test(ph));
 
   // ---- E: the sections ----------------------------------------------------
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-4389-'));
@@ -309,11 +320,11 @@ function get(port, where) {
     await siteFiles.listening(srv).catch(() => {});
     yes('a copy of the site starts', siteFiles.saidPort(out) > 0, out);
     port = siteFiles.saidPort(out);
-    const body = (t) => ((/<div class="wrap" id="pagebody">([\s\S]*?)<\/div><\/div>/.exec(t) || [])[1] || '');
+    const body = (t) => ((/<div class="pgw" id="pagebody">([\s\S]*?)<\/div><\/div>/.exec(t) || [])[1] || '');
     const rules = body((await get(port, '/rules')).text);
     const rh = nests(rules, 'E1 /rules');
     yes('E2 /rules: "In the World" is a section of the page (h2)', (rh.find((h) => h.text === 'In the World') || {}).n === 2);
-    const p1 = parentOf(rh, '1. Your character knows what your character knows');
+    const p1 = parentOf(rh, 'Your character knows what your character knows');
     yes('E3 /rules: its rule 1 sits under "In the World" (' + (p1 ? p1.text : 'nothing') + ')', !!p1 && p1.text === 'In the World');
     const world = body((await get(port, '/world')).text);
     const wh = nests(world, 'E4 /world');
@@ -323,16 +334,15 @@ function get(port, where) {
     const war = parentOf(wh, 'The Civil War');
     yes('E6 /world: the history keeps its place under the page title', !!war && war.n === 1);
 
-    // The page script's show(), for a page fetched after load.
+    // The same page asked for after load, which the page script puts in as it comes.
     const page = await runPage('/gallery', {});
     let shown = '';
     try {
-      page.ctx.show(rules.replace(/<h2\b/g, '<h1').replace(/<\/h2>/g, '</h1>').replace(/<h3\b/g, '<h2').replace(/<\/h3>/g, '</h2>')
-        .replace(/<h4\b/g, '<h3').replace(/<\/h4>/g, '</h3>'));
+      page.ctx.show(JSON.parse((await get(port, '/api/page/rules')).text).html);
       shown = String(page.el('pagebody').p_innerHTML || '');
     } catch (e) { shown = ''; }
-    const sh = nests(shown, 'E7 the page script\'s show(), given the rules as written (every section an h1)');
-    const sp = parentOf(sh, '1. Your character knows what your character knows');
+    const sh = nests(shown, 'E7 the rules fetched after load');
+    const sp = parentOf(sh, 'Your character knows what your character knows');
     yes('E8 and its rule 1 sits under "In the World" there too', !!sp && sp.text === 'In the World');
   } finally {
     if (srv) await new Promise((ok) => { srv.on('exit', ok); try { srv.kill(); } catch (e) { ok(); } setTimeout(ok, 3000).unref(); });

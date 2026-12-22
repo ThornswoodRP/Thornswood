@@ -161,11 +161,11 @@ Yes 'the site''s public answer carries the revision main''s Release names' ($ser
     $server.Contains("collection: base && revision > 0 ? base + '/revisions/' + revision : base,") -and $server.Contains('collectionRevision: revision,'))
 # The Downloads page is written by the site since #4330 (site\lib\downloads.js).
 $homeJs = [IO.File]::ReadAllText((Join-Path $repo 'site\lib\downloads.js'))
-Yes 'the Downloads button names the revision and says not to take a newer one' ($homeJs.Contains("'Open revision ' + esc(String(d.collectionRevision))") -and $homeJs.Contains('Nexus may show first.'))
+Yes 'the Downloads button names the revision and says not to take a newer one' ($homeJs.Contains("'The collection on Nexus, revision ' + esc(String(d.collectionRevision))") -and $homeJs.Contains("', revision ' + esc(String(d.collectionRevision)) + ' and not a newer one'"))
 # The link adds a second collection beside one already installed (#5546), so
 # the step says to press Update in Vortex instead.
 $homeFlat = $homeJs -replace "'\s*\+\s*'", '' -replace '\s+', ' '
-Yes 'the Downloads step tells a copy that has the collection to press Update in Vortex, not the link' ($homeFlat.Contains('Already have the collection? Do not use this link: open Collections in Vortex and press Update on the Thornswood collection.'))
+Yes 'the Downloads step tells a copy that has the collection to press Update in Vortex, not the link' ($homeFlat.Contains('First install only') -and $homeFlat.Contains('Already have it: Vortex, Collections, Update.'))
 $join = [IO.File]::ReadAllText((Join-Path $repo 'site\data\site\join.md')) -replace '\s+', ' '
 Yes 'join.md step 3 names the server''s revision' ($join.Contains('opens the revision of the collection the server was built against'))
 $help = [IO.File]::ReadAllText((Join-Path $repo 'site\data\help.md')) -replace '\s+', ' '

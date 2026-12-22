@@ -16,13 +16,12 @@ const crypto = require('crypto');
 const { FILES, PUBLIC, ROOT, UP } = require('./base');
 const { andList, cfg, forMode, notAcceptedYet } = require('./config');
 const { AGE_PAGES, BLURB, DOCS, escAttr, fillCreditsCommits, fillCreditsSupporters, fillLoreLine,
-  fillPage, LEVEL, MD_PAGES, pageHtml, pageMarkdown, PUBLIC_EDGE_SECONDS,
+  fillPage, LEVEL, MD_PAGES, pageMarkdown, PUBLIC_EDGE_SECONDS,
   PUBLIC_PAGES, readLines, roadmapBoard, supporterRoles } = require('./pages');
 const { assetLocation, feedFile, feedSettings, feedView, nativePublished, nativeTag, newestSetup, releaseAsset, releaseCopy,
   releaseList, setupChannel } = require('./feed');
-const { creditsFacts, findPageVersion, PAGES, pageSha256, PUBLIC_ORIGIN,
-  publicAssetBody, publicAssetVersion, publicDiscovery, publicPageBody,
-  singlePageHeading } = require('./public');
+const { creditsFacts, findPageVersion, pageBodyHtml, PAGES, pageSha256, PUBLIC_ORIGIN,
+  publicAssetBody, publicAssetVersion, publicDiscovery, publicPageBody } = require('./public');
 const { gameStatus, mostOnlineFallback, seatsFull, worldFull } = require('./game');
 const { docVersion, INBOX, PRAYERS, jsonFile, noteRules, putJson, readDoc,
   readLists, RESULTS, RULES_OK, writeDoc } = require('./store');
@@ -764,7 +763,7 @@ async function handle(req, res) {
           md = fillCreditsSupporters(md, byRole);
         }
         if (md === null) return send(res, 404, notFoundPage(), TYPES['.html']);
-        html = fillPage(html, singlePageHeading(pageHtml(md), blurb[0]));
+        html = fillPage(html, pageBodyHtml(route, md));
       } else if (route === '/downloads') {
         // The steps, for a browser that gave its age statement (#4330). Its
         // title is publicDiscovery's, below, from BLURB.
@@ -1513,12 +1512,8 @@ async function handle(req, res) {
   }
 
   if (route === '/api/roadmap' && req.method === 'GET') {
-    // Built from the issue board by the bot (#3140). The intro is markdown,
-    // and it is rendered here like the written pages so the front page needs
-    // no markdown library of its own.
-    const rm = roadmapBoard(readLists());
-    return sendJson(res, 200, Object.assign({}, rm,
-      { introHtml: rm.intro ? pageHtml(rm.intro) : '' }));
+    // Built from the issue board by the bot (#3140).
+    return sendJson(res, 200, roadmapBoard(readLists()));
   }
 
   if (route === '/api/releases' && req.method === 'GET') {
@@ -1562,7 +1557,7 @@ async function handle(req, res) {
     const sha = pageSha256(md);
     const ver = findPageVersion(sha);
     return sendJson(res, 200, {
-      md: md, html: pageHtml(md), sha256: sha, changed: ver ? ver.changed : null
+      md: md, html: pageBodyHtml('/' + pg[1], md), sha256: sha, changed: ver ? ver.changed : null
     });
   }
 
@@ -1613,7 +1608,11 @@ async function handle(req, res) {
   // ---------------------------------------------------------------- static
   if (req.method === 'GET' &&
       (p === '/index.html' || Object.prototype.hasOwnProperty.call(PAGES, route))) {
-    try { return send(res, 200, fs.readFileSync(path.join(PUBLIC, 'index.html')), TYPES['.html']); }
+    // The hub's footer is the public one, so its invite link is filled the same way.
+    try {
+      return send(res, 200, fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8')
+        .split('DISCORD_URL').join(cfg.discord.invite || '/join'), TYPES['.html']);
+    }
     catch (e) { return errorAnswer(req, res, 500, 'no index.html'); }
   }
   if (req.method === 'GET' && /^\/[A-Za-z0-9._-]+$/.test(p)) {
@@ -2898,6 +2897,9 @@ async function handle(req, res) {
       devBuild: !!st.devBuild,
       roles: st.roles,
       slots: slotsFor(st),
+      // The highest Patreon tier the account holds, '' for none: the character
+      // screen names it on its extra slots and in the line.
+      tier: st.tier || '',
       // Whether the profile id sent is now against this account. False when
       // none was sent, and when another account already holds it, in which
       // case it was left off this one and the door still said yes.
@@ -3257,7 +3259,7 @@ async function handle(req, res) {
   if ((route === '/api/economy' || route === '/dev/api/economy') && req.method === 'POST') {
     if (!cfg.botKey) return sendJson(res, 404, { error: 'not set up' });
     let o = {};
-    try { o = await bodyObject(req, 4 * 1024 * 1024); } catch (e) { passBodyFailure(e); }
+    try { o = await bodyObject(req, 12 * 1024 * 1024); } catch (e) { passBodyFailure(e); }
     if (!sameSecret(o.key, String(cfg.botKey))) return sendJson(res, 401, { error: 'no' });
     const srv = (String(o.server || '') === 'dev' || route.indexOf('/dev/') === 0) ? 'dev' : 'main';
     const now = Date.now();
@@ -3877,6 +3879,7 @@ async function handle(req, res) {
         'The site could not record your characters just now. Try again later, and tell staff if it keeps happening.' });
     }
     const out = chars.answer(linked, d, srv, slots);
+    out.tier = st.tier || '';
     out.said = said;
     if (refused) { out.ok = false; out.why = 'refused'; out.message = refused; }
     return sendJson(res, 200, out);

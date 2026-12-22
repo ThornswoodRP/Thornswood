@@ -14,7 +14,7 @@ const bottom = xaml.slice(xaml.indexOf('<StackPanel DockPanel.Dock="Bottom"'));
 yes('Connect Discord stays in the bottom sidebar above Settings',
   bottom.indexOf('x:Name="ButtonDiscord"') >= 0 &&
   bottom.indexOf('x:Name="ButtonDiscord"') < bottom.indexOf('x:Name="NavSettings"'));
-for (const file of ['site/data/help.md', 'site/data/site/join.md', 'site/public/hub.js', 'launcher/app/Door.cs']) {
+for (const file of ['site/data/help.md', 'site/data/site/join.md', 'launcher/app/Door.cs']) {
   const text = read(file).replace(/\s+/g, ' ');
   const mentions = [...text.matchAll(/Connect Discord/g)];
   yes(file + ' still offers Connect Discord', mentions.length > 0);

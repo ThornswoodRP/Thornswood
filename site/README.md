@@ -141,19 +141,6 @@ then open http://127.0.0.1:3101. Left unset it listens on 127.0.0.1:3001, this
 machine only (#2185). Only `THORNSWOOD_DOCS_EXPOSE=1` opens it on every
 address, as plain HTTP, with a warning at every start, and
 `THORNSWOOD_DOCS_LOCAL=1` keeps it on 127.0.0.1 even then (`lib\base.js`).
-### Isolated design review
-
-From the repository root, start one of the local copies using
-`node scripts/dev/Preview-Site.js public`, `admin`, or `staff`. Default
-ports are 43932, 43933 and 43934. A second argument overrides the port.
-The script copies only tracked application files and written documents
-into a new folder under the repository’s scratch directory. It blocks all writes, real authentication,
-forwarded traffic and outgoing service calls, and uses invented identities
-for the admin and ordinary staff views. It never reads live site data.
-Stop it with Control-C. Its scratch location is printed for later removal.
-These are localhost design-review copies. A hosted copy would need a dedicated
-hostname and a staff-authenticated ingress, separate from production's site,
-update feeds, game API and private records.
 
 Without a `config.json` it runs on the defaults written in `lib\config.js`,
 makes a random member password, prints it once, and keeps it in the
@@ -169,6 +156,21 @@ token, which Releases hold the setup programs and the move program.
 127.0.0.1; every harness that starts a copy sets it to `http://127.0.0.1:1`,
 where nothing answers, so what its copy serves never depends on the live
 Releases (#5547).
+
+### A copy with invented data
+
+```
+node scripts/dev/Preview-Site.js public
+```
+
+`public` is signed out (port 43932), `admin` (43933), `staff` (43934) and
+`member` (43935) are signed in as somebody invented; a second argument is
+another port. It copies only tracked application files and written documents
+into a new folder in the ignored `temp`, and fills it with invented data
+(`scripts/dev/preview-fixtures.js`), so every page and popup has something on
+it. What is pressed changes that copy and nothing else: real sign in and every
+call out to another service are off, and it never reads live site data.
+Control-C stops it and takes the folder away.
 
 ### Settings for where it listens and what it reads
 
