@@ -51,8 +51,8 @@ namespace Thornswood
     /// folder (#906); and the four boxes that lock Install (#1009). Its
     /// colours are the launcher's Forge (#2851), so it holds no colour of its
     /// own. The steps are InstallSteps, on a thread of their own, every line
-    /// of them in the window and in Profile\setup-log.txt, with the bar on the
-    /// bytes copied.
+    /// of them in the window and in Profile\setup-log.txt (their bookkeeping
+    /// in the log only, #4738), with the bar on the bytes copied.
     /// </summary>
     sealed class InstallWindow : Window
     {
@@ -1453,10 +1453,10 @@ namespace Thornswood
                 InstallAgreements.Record(profile, acceptedAt, Line);
 
                 var steps = new InstallSteps(choice, Line, Progress, q => Dispatcher.UIThread.InvokeAsync(() => Ask.YesNoAsync(q, Title_, Ask.Icon.Warning, true, "Move folder", "Not now")).GetAwaiter().GetResult(),
-                                             () => stopAsked, OnStep);
+                                             () => stopAsked, OnStep, Log);
                 steps.Run();
                 if (steps.Bad > 0)
-                    why = steps.Bad + " check" + (steps.Bad == 1 ? "" : "s") + " failed. Send staff a screenshot of this window in " + Failure.StaffDiscord + ".";
+                    why = steps.Failed;
                 else
                     InstallPlace.Record(choice.Root, recordFile ?? InstallPlace.RecordFile);
             }

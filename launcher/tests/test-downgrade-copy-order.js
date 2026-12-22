@@ -69,10 +69,11 @@ const gameBranch = /\n\s*else if \(c\.Key == "Game 1\.6\.1170"\)\s*\{([\s\S]*?)\
 yes('F1: the build check has a branch for a wrong Game 1.6.1170', !!gameBranch);
 const branchText = gameBranch ? gameBranch[1] : '';
 yes('F1: a wrong build is counted as next, not a miss', /Later\+\+/.test(branchText) && !/Bad\+\+/.test(branchText));
-yes('F1: it says the launcher\'s Downgrade button fixes this', /"  \[next\] " \+ c\.Key \+ "  the launcher's Downgrade button fixes this"/.test(branchText));
+yes('F1: it says the launcher\'s Downgrade button fixes this', /Say\(CheckWords\(c\.Key, Check\.Later\)\);/.test(branchText) &&
+    /case "Game 1\.6\.1170":[\s\S]*?The launcher's Downgrade button fixes this\./.test(SETUP));
 // The MISS branch that adds to Bad is the one after it, so the two do not
 // collapse into one: a real miss still fails the install.
-yes('F1: a real miss still counts against the install', /\n\s*else\s*\{\s*Say\("  \[MISS\] " \+ c\.Key\);\s*Bad\+\+;/.test(SETUP));
+yes('F1: a real miss still counts against the install', /\n\s*else\s*\{\s*Say\(CheckWords\(c\.Key, Check\.Missing\)\);\s*missing\.Add\(c\.Key\);\s*Bad\+\+;/.test(SETUP));
 
 // The notice above the check points at the launcher's Downgrade button, not at
 // Steam's Betas list, which is where it used to send people.

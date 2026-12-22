@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Reflection;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -96,6 +97,13 @@ namespace Thornswood.Tests
                         Require(window.IsVisible && !done.IsCompleted && opens == 0, "setup did not wait for Close");
                         string body = ((TextBlock)Field("txtBody")).Text;
                         string log = ((TextBox)Field("txtLog")).Text;
+                        // What the window shows holds no check codes and none
+                        // of the install's bookkeeping, which goes to the log
+                        // file only (#4738).
+                        Require(!Regex.IsMatch(log, @"\[(ok|next|MISS)\]"), "a check code reached the window: " + log);
+                        Require(!log.Contains("installing the mods, ", StringComparison.Ordinal), "the copy's timing reached the window: " + log);
+                        Require(File.ReadAllText(Path.Combine(root, "Profile", "setup-log.txt")).Contains("  installing the mods, ", StringComparison.Ordinal),
+                                "the copy's timing is not in setup-log.txt");
                         if (success)
                         {
                             Require(body == root && ((StackPanel)Field("followUp")).IsVisible && ((StackPanel)Field("followUp")).Children.Count >= 4 && !((TextBox)Field("txtLog")).IsVisible && log.Contains("Next, in Thornswood:", StringComparison.Ordinal), "the next steps are not shown: " + body);
@@ -109,7 +117,8 @@ namespace Thornswood.Tests
                         }
                         else
                         {
-                            Require(body.StartsWith("1 check failed.", StringComparison.Ordinal) && log.Contains("[MISS] Multiplayer"), "the failed check is not explained: " + body);
+                            Require(body.StartsWith("Thornswood is installed but not ready to play: Thornswood's online client is missing. Send staff a screenshot", StringComparison.Ordinal)
+                                    && log.Contains("  Thornswood's online client is missing.", StringComparison.Ordinal), "the failed check is not explained: " + body);
                             Require(!File.Exists(record), "a refused install wrote the root record");
                         }
                         Bytes(game, "Data/Skyrim.esm", "original Steam bytes");

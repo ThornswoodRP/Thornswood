@@ -36,9 +36,10 @@ What this holds:
       * the profile folders, SOURCE CODE.txt, the licence texts, and
         licences/ replaced whole (#421, #3099), and no applied.txt, which
         nothing reads since #5796 (#7234);
-      * the checks at the end: the script extender and the address library
-        are [next], a wrong build is [next] for the Downgrade button, a
-        missing multiplayer client is a [MISS] that fails the install;
+      * the checks at the end, in plain words (#4738): the script extender
+        and the address library come with the collection, a wrong build is
+        the Downgrade button's, a missing online client fails the install
+        and the last line names it;
       * the bar ends full;
   - the agreements: Install is on for exactly one of the sixteen ways the
     four boxes can be ticked; Profile/accepted.json has the time, each page's
@@ -72,6 +73,22 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 APP = ROOT / 'launcher' / 'app'
+
+# What the checks at the end say (InstallSteps.CheckWords and FailedWords, #4738).
+GAME_LATER = "  Skyrim is on another build than 1.6.1170, the one the server runs. The launcher's Downgrade button fixes this."
+SKSE_LATER = '  The script extender, which lets Skyrim load Thornswood, is not here yet. The mod collection brings it.'
+ADDR_LATER = '  The address library, which the script extender needs, is not here yet. The mod collection brings it.'
+CLIENT_OK = "  Thornswood's online client is in place."
+CLIENT_MISS = "  Thornswood's online client is missing."
+LOAD_OK = "  Skyrim's list of mods to load is in place."
+LOAD_LATER = "  Skyrim's list of mods to load is not here yet. Vortex writes it when it installs the mod collection."
+LOAD_MISS = "  Skyrim's list of mods to load is missing. Vortex writes it when it deploys the mod collection."
+CLIENT_FAILED = ("Thornswood is installed but not ready to play: Thornswood's online client is missing. "
+                 'Send staff a screenshot of this window in the Thornswood Discord (join it at thornswood.net/discord).')
+COLLECTION_STEP = ('  2. Install the Thornswood mod collection, the set of mods the server runs, from the card the launcher shows. '
+                   'It installs with Vortex, a free mod manager from Nexus Mods and a separate program: if you do not have it yet, '
+                   'download it from nexusmods.com/site/mods/1 first. Then switch Vortex to the profile the collection makes. '
+                   'The script extender and the address library come with it.')
 
 passed = 0
 failed = 0
@@ -483,20 +500,20 @@ else:
         check('the load order comes from Vortex when the package has none', '  Load order comes from Vortex, nothing to install here.' in r['lines'])
         check('a wrong build is said up front and is the Downgrade button\'s at the end',
               '  This Skyrim is not build 1.6.1170, which is the one the server runs.' in r['lines']
-              and "  [next] Game 1.6.1170  the launcher's Downgrade button fixes this" in r['lines'])
+              and GAME_LATER in r['lines'])
         check('the script extender and the address library are the collection\'s, next',
-              '  [next] Script Extender  the collection installs this' in r['lines']
-              and '  [next] Address library  the collection installs this' in r['lines'] and r['later'] == (3 if load_order else 4),
+              SKSE_LATER in r['lines']
+              and ADDR_LATER in r['lines'] and r['later'] == (3 if load_order else 4),
               r['lines'] + ['later: ' + str(r['later'])])
-        check('the multiplayer client and the load order are checked', '  [ok]   Multiplayer' in r['lines']
-              and ('  [ok]   Load order' if load_order else '  [next] Load order  the collection installs this') in r['lines'], r['lines'])
+        check('the online client and the load order are checked', CLIENT_OK in r['lines']
+              and (LOAD_OK if load_order else LOAD_LATER) in r['lines'], r['lines'])
         check('it ends with the launcher\'s steps in the launcher\'s order, Downgrade first for a wrong build (#4496)',
               # What the first Play or the made folder builds is said after
               # the steps (#6339), so they are read from "Installed." on.
               'Installed.' in r['lines']
               and r['lines'][r['lines'].index('Installed.'):][:8] == ['Installed.', '', 'Next, in Thornswood:',
                                     '  1. Press Downgrade on the front page. Skyrim is not build 1.6.1170, and Steam downloads that build under your account.',
-                                    '  2. Install the collection in Vortex from the card the launcher shows, and switch to the profile it makes. The script extender and the address library come with it.',
+                                    COLLECTION_STEP,
                                     '  3. Press Connect Discord at the bottom of the left sidebar.',
                                     '  4. Press Play.', '']
               and r['lines'][-1] == 'Opening Thornswood now.')
@@ -525,7 +542,7 @@ else:
         check('chosen: MakeOwnGame and the Vortex folder go into config.json',
               cfg.get('MakeOwnGame') is True and cfg.get('VortexGame') == str(vortex))
         check('chosen: the launcher reads it as making the folder without asking', run('config', root / 'config.json')['makeOwnGame'] is True)
-        check('chosen: the multiplayer client is read from Profile/Payload', '  [ok]   Multiplayer' in r['lines'])
+        check('chosen: the online client is read from Profile/Payload', CLIENT_OK in r['lines'])
         check('chosen: it says nothing was written into the Steam copy', 'Nothing was written into your Steam copy of Skyrim.' in r['lines'])
 
         root, pkg, steam, game = fixture('badvortex')
@@ -550,7 +567,7 @@ else:
             # Once the own folder is made, Vortex has deployed, so no plugin
             # list is a broken install (#4680).
             check('made, with no load order on this PC: that is a failed check, said, and not called installed',
-                  '  [MISS] Load order' in r['lines'] and r['bad'] == 1 and 'Installed.' not in r['lines'], r['lines'])
+                  LOAD_MISS in r['lines'] and r['bad'] == 1 and 'Installed.' not in r['lines'], r['lines'])
 
         # -- replace two linked names in a made folder, with and without a copy error
         def linked_replacement(name):
@@ -621,9 +638,9 @@ else:
         # -- a missing client fails the install with a screenshot line
         root, pkg, steam, game = fixture('nomp', mp=False)
         r = run('install', root, pkg, steam, game, '0', '')
-        check('a missing multiplayer client is a [MISS] that fails it',
-              r['bad'] == 1 and '  [MISS] Multiplayer' in r['lines']
-              and '1 check failed. Send staff a screenshot of this window in the Thornswood Discord (join it at thornswood.net/discord).' in r['lines'])
+        check('a missing online client fails it, and the last line names it',
+              r['bad'] == 1 and CLIENT_MISS in r['lines']
+              and CLIENT_FAILED in r['lines'], r['lines'])
 
         # -- the agreements
         a = run('agree')
