@@ -91,6 +91,7 @@
         sigil: now('sigil', look.sigil), colours: colours, hall: now('hall', row.hallCell || ''), taking: now('taking', row.taking) });
       f.v = {};
     });
+    if (row.frozen) S.elBody.appendChild(el('p', 'g-bad', 'Frozen, the owner no longer holds Business Owner in Discord.'));
     add(left, G.heading('Name and look'), G.kv(facts), bar(save, el('span', 'g-sp'), row.owner ? button('Disband', 'bad', function () {
       K.confirmChoice('Disband ' + row.name, 'Everybody in it is let go. The coffer\'s chest keeps what is in it.', function () { G.send('disband', row); });
     }) : null));

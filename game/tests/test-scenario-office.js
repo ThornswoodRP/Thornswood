@@ -2,7 +2,7 @@
 /*
   test-scenario-office.js
 
-  Scenario: systems/factions.md, "The coffer" and "The board"
+  Scenario: systems/factions.md
 
   What every group on the Office pages shares (game/gamemode/office.ts), end
   to end: the WHOLE of game/gamemode.js over the stand-in server

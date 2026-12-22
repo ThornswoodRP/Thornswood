@@ -162,7 +162,10 @@ const expression = C.readText + ';(' + (function (sources) {
   view([bee({ atBoard: true })]); press('Submit at a hold\'s box');
   yes('at one it is', last() === sent('submit', 'book:a'));
   view([bee({ frozen: true, atBoard: true })]);
-  yes('frozen by staff, the prices are only read', !named('Save') && !named('Add a line') && !root.querySelector('.g-t input') && /frozen by staff/.test(root.textContent));
+  yes('while it is frozen the prices are only read, and the page says why', !named('Save') && !named('Add a line') && !root.querySelector('.g-t input') && /frozen, the owner no longer holds Business Owner/.test(root.textContent));
+  menu.openTab('group-book:a-overview');
+  yes('and so does Overview, where the owner lands', /Frozen, the owner no longer holds Business Owner/.test(root.textContent));
+  menu.openTab('group-book:a-prices');
 
   // ---- Coffer
   view([bee()]);
