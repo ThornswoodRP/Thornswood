@@ -27,6 +27,7 @@ const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
 const FRONT = fs.readFileSync(path.join(REPO_DIR, 'game', 'plugins', 'thornswood-front.js'), 'utf8');
+const MENU = require('../../tests/fixtures/esc-menu.js').source();
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -62,6 +63,7 @@ function world() {
   const g = {};
 
   const mp = {
+    getActorRuntimeIdentity: function(id){return String(id);},
     makeProperty: function (name, config) { properties[name] = config; },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') {
@@ -155,6 +157,17 @@ function world() {
 if (social && trade) {
   const GOLD = 0x0000000F;
 
+  {
+    const w=world();
+    const A=w.person(0xff000001,'Staff',101),B=w.person(0xff000002,'Other',102);
+    w.g.__thornswoodCommandRoles={staff:p=>p===101,admin:p=>p===101};
+    w.g.__thornswoodStaffRoleFacts=(viewer,target)=>viewer===101&&target===102?{roles:['Guard of Riften'],patron:'Milk Drinker',account:'12345',discordName:'Snow Wolf'}:null;
+    w.g.__thornswoodStaff={silencedFor:p=>p===102?5:0};
+    const staffRow=w.soc.view(A).staffOnline.find(r=>r.p===102), other=w.soc.view(B);
+    yes('only staff roster lists account facts and server-derived tags',staffRow.account==='12345'&&staffRow.discordName==='Snow Wolf'&&staffRow.tags.includes('Guard')&&staffRow.tags.includes('Muted'));
+    yes('ordinary roster receives neither staff roster nor Discord account facts',other.staffOnline===null&&!JSON.stringify(other.online).includes('12345'));
+  }
+
   // --------------------------------------------- who is near, which is the loop
   {
     const w = world();
@@ -190,8 +203,7 @@ if (social && trade) {
     yes('the three verbs are sent as ordinary commands',
         /lookVerb\('friend'\)/.test(FRONT) && /lookVerb\('trade'\)/.test(FRONT) &&
         /lookVerb\('mute'\)/.test(FRONT));
-    yes('P and J open their panels', /thornswoodParty&&window\.thornswoodParty\.toggle/.test(FRONT) &&
-        /thornswoodJournal&&window\.thornswoodJournal\.toggle/.test(FRONT));
+    yes('the party and the journal are pages of the Esc menu', /thornswoodParty/.test(MENU) && /thornswoodJournal/.test(MENU));
     yes('and the three panels are actually loaded',
         /thornswood-party\.js/.test(FRONT) && /thornswood-journal\.js/.test(FRONT) &&
         /thornswood-trade\.js/.test(FRONT));
@@ -272,35 +284,31 @@ if (social && trade) {
     yes('and it is only yours', !w.soc.stateOf(B).muted[101]);
     yes('pressing again turns it off', w.soc.toggleMute(A, 102, 'Sera') === false);
 
-    // The page is where the silence actually happens.
+    // The launcher's mixer is where the silence happens (tests/test-voice-mute.js
+    // runs it). The game's page takes the list, hands it on, and hides the mark.
     const voice = fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-voice.js'), 'utf8');
     yes('the voice page takes a mute list', /setMuted: function/.test(voice));
-    const placeSource = voice.match(/  function place\(\) \{[\s\S]*?\n  \}/);
-    if (!placeSource) { throw new Error('voice placement function missing'); }
-    const rec = { profileId: 102, gain: {}, panner: {}, mode: 'local' };
+    const marksSource = voice.match(/  function publishMarks\(\) \{[\s\S]*?\n  \}/);
+    if (!marksSource) { throw new Error('voice marks function missing'); }
+    const modes = new Function('return ' + /var MODES = (\{[\s\S]*?\});/.exec(voice)[1])();
+    const sent = [];
     const muted = { 102: true }, hushed = {};
     const who = {
-      101: { pos: [0, 0, 0], cell: 'Whiterun', angleZ: 0 },
-      102: { pos: [100, 0, 0], cell: 'Whiterun' }
+      101: { pos: [0, 0, 0], cell: 'Whiterun' },
+      102: { pos: [100, 0, 0], cell: 'Whiterun', talk: 1, actor: 0xff000002, mode: 'local' }
     };
-    const place = new Function('lastWho', 'cfg', 'ctx', 'conns', 'muted', 'hushed',
-      'setGain', 'hear', 'setPos', 'levelFor', 'draw', 'UNITS_PER_METRE',
-      placeSource[0] + '\nreturn place;')(
-        who, { profileId: 101 }, {}, new Map([[102, rec]]), muted, hushed,
-        (node, value) => { node.value = value; },
-        (connection, value) => { connection.hearing = value; },
-        () => {}, () => 0.75, () => {}, 70);
-    place();
-    yes('and applies it to the gain node it already had',
-        rec.gain.value === 0 && rec.hearing === false);
+    const marks = new Function('lastWho', 'cfg', 'muted', 'hushed', 'MODES', 'UNITS_PER_METRE', 'window',
+      'var markSig = "";\n' + marksSource[0] + '\nreturn publishMarks;')(
+        who, { profileId: 101 }, muted, hushed, modes, 70,
+        { skyrimPlatform: { sendMessage: (to, m) => { sent.push(m); } } });
+    marks();
+    yes('and a muted person speaking has no mark', sent.at(-1) === 'marks:[]');
     delete muted[102];
-    place();
-    yes('unmuting restores the existing connection volume',
-        rec.gain.value === 0.75 && rec.hearing === true);
+    marks();
+    yes('unmuting brings their mark back', /4278190082/.test(sent.at(-1)));
     hushed[102] = true;
-    place();
-    yes('staff silence also closes that connection',
-        rec.gain.value === 0 && rec.hearing === false);
+    marks();
+    yes('staff silence also takes the mark away', sent.at(-1) === 'marks:[]');
   }
 
   // --------------------------------------------------------------- parties
@@ -396,6 +404,10 @@ if (social && trade) {
     const book = w.soc.findJournal(w.soc.stateOf(A), jid);
     yes('and it is in the journal', book.pages.length === 1 && book.pages[0].text === 'It rained.');
     const pid = book.pages[0].id;
+    w.g.__thornswoodMapLocation=(cell,pos)=>({world:cell,pos,name:'Measured room'});
+    yes('owner pins the server-measured current location',/pinned/.test(w.soc.pinJournal(A,jid,pid,false))&&w.soc.findJournal(w.soc.stateOf(A),jid).pages[0].pin.cell==='town:X.esm');
+    yes('owner map view is derived only at read and never saved on the page',w.soc.journalView(A).journals[0].pages[0].pin.map.name==='Measured room'&&!w.soc.findJournal(w.soc.stateOf(A),jid).pages[0].pin.map);
+    yes('a non-owner cannot replace the pin',/not one of your pages|journal is unavailable/.test(w.soc.pinJournal(B,jid,pid,false)));
     w.soc.writePage(A, jid, pid, 'Day one', 'It rained all week.');
     yes('writing the same page again edits it rather than adding one',
         w.soc.findJournal(w.soc.stateOf(A), jid).pages.length === 1);
@@ -409,7 +421,32 @@ if (social && trade) {
     yes('it turns up on their side', mineB.length === 1 && mineB[0].from === 'Bjorn');
     yes('with the page in it', mineB[0].pages.length === 1);
     yes('and it is not a copy: they read what it says now',
-        mineB[0].pages[0].text === 'It rained all week.');
+        mineB[0].pages[0].text === 'It rained all week.' && mineB[0].pages[0].pin.cell==='town:X.esm');
+
+    yes('read access includes the verified map frame',mineB[0].pages[0].pin.map.name==='Measured room');
+    w.soc.share(A,jid,'',102,'write');
+    var blind=w.soc.sharedWithMe(B)[0];
+    yes('write only never exposes page text/title',blind.pages[0].text===undefined&&blind.pages[0].title==='Write an entry'&&blind.pages[0].pin===undefined);
+    yes('write only appends without allowing replacement',w.soc.writePageExact(B,'shared_101_'+jid,pid,'Ignored title','A new entry')===''&&w.soc.findJournal(w.soc.stateOf(A),jid).pages[0].text==='It rained all week.\nA new entry');
+    w.soc.share(A,jid,'',102,'edit');
+    yes('read and write edits the authoritative page',w.soc.writePageExact(B,'shared_101_'+jid,pid,'Day two','Edited')===''&&w.soc.findJournal(w.soc.stateOf(A),jid).pages[0].text==='Edited');
+    w.soc.share(A,jid,'',102,'read');
+    yes('read-only shared edit is refused server side',/no permission/.test(w.soc.writePageExact(B,'shared_101_'+jid,pid,'Day three','No')));
+    const C=w.person(0xff000003,'C',103,'town:X.esm',[200,0,0]);
+    w.soc.addFriend(B,C);
+    w.soc.share(A,jid,'',102,'share');
+    yes('delegate can grant a friend a read share',w.soc.delegateJournalShare(B,101,jid,pid,103,'read')===''&&w.soc.sharedWithMe(C).length===1);
+    w.soc.share(A,jid,'',102,'read');
+    yes('read access cannot re-share',/cannot share/.test(w.soc.delegateJournalShare(B,101,jid,pid,103,'edit')));
+
+    let officeMembers=[101,103];
+    w.g.__thornswoodBooks={journalOffices:pid=>officeMembers.includes(pid)?[{id:'guild1',name:'Guild'}]:[]};
+    let officeBook=w.soc.newJournal(A,'Office notes').journal;
+    w.soc.writePage(A,officeBook.id,'','Office','Group secret');
+    yes('share with a live office membership',w.soc.share(A,officeBook.id,'','office:guild1','read')==='');
+    yes('office member receives the share',w.soc.sharedWithMe(C).some(b=>b.id===officeBook.id));
+    officeMembers=[101,102];
+    yes('office role removal and addition changes access without editing the journal',!w.soc.sharedWithMe(C).some(b=>b.id===officeBook.id)&&w.soc.sharedWithMe(B).some(b=>b.id===officeBook.id));
 
     // One page rather than the whole book.
     const w2 = world();
@@ -685,6 +722,8 @@ if (social && trade) {
     const friend = w.soc.view(B).offer;
     command(w, C, '/trade ff000004');
     const trade = w.soc.view(B).offer;
+    yes('request view carries stable expiry and the server duration',
+        friend.expiresAt > w.clock.now && friend.durationMs === w.soc.SOCIAL.offerFor);
     const waiting = w.soc.view(B).offers || [];
     yes('concurrent friend and trade offers have distinct recipient-owned IDs',
         friend.id && trade.id && friend.id !== trade.id && waiting.length === 2 && waiting[1].id === friend.id &&
@@ -830,17 +869,15 @@ if (social && trade) {
   const ready=FR.indexOf("    if (what === 'party:ready' || what === 'journal:ready' || what === 'trade:ready'", start);
   const end=FR.indexOf("\n    }\n", ready) + 7;
   yes('D5: the lifted handler holds the unavailable notice, the opened events and the ready block',
-    start>=0 && ready>start && end>ready && /party:opened/.test(FR.slice(start,ready)) && /setKey/.test(FR.slice(ready,end)));
+    start>=0 && ready>start && end>ready && /party:opened/.test(FR.slice(start,ready)) && /requestKeysToPage/.test(FR.slice(ready,end)));
   const lines=[],focus=[],notes=[],pageJs=[];
-  // PARTY_NAME: the P panel is told its key when it is ready (#1919), and
-  // the J panel its own, as Settings in the game has it (#3126).
-  const event=new Function('what','T','tellServer','log','note','PARTY_NAME','keyName','JOURNAL_KEY','requestKeysToPage',FR.slice(start,end));
-  const keyName=code=>(code===36?'J':'#'+code);
+  // The party overlay is told which keys answer a request when it is ready (#3126).
+  let told=0;
+  const event=new Function('what','T','tellServer','log','note','requestKeysToPage',FR.slice(start,end));
   for(const what of ['party:ready','journal:ready','party:opened','journal:opened']) {
-    event(what,{claimFocus(name,value){focus.push([name,value]);},js(code){pageJs.push(code);}},line=>lines.push(line),()=>{},text=>notes.push(text),'P',keyName,36,()=>{});
+    event(what,{claimFocus(name,value){focus.push([name,value]);},js(code){pageJs.push(code);}},line=>lines.push(line),()=>{},text=>notes.push(text),()=>{told++;});
   }
-  yes('D5: a ready P panel is told its key, a ready J panel its own, and no other panel is', pageJs.length===2&&
-    pageJs[0].indexOf('thornswoodParty.setKey("P")')>=0&&pageJs[1].indexOf('thornswoodJournal.setKey("J")')>=0);
+  yes('D5: a ready party overlay is told the keys that answer a request, and no other panel is', told===1&&pageJs.length===0);
   yes('D5: mounting and opening social panels request an owner refresh', lines.length===4&&lines.every(x=>x==='/party refresh'));
   event('trade:ready',{},line=>lines.push(line),()=>{},()=>{});
   yes('D5: a ready trade panel requests its own current session',lines[4]==='/trade refresh');

@@ -1070,7 +1070,11 @@
       plot they sowed themselves; a row somebody else planted and walked away
       from pays what is on it and no more.
     */
-    if(!grant && addItem(actorId, crop.produce, 1))economyGathered(actorId, crop.produce, 1);
+    if(!grant && addItem(actorId, crop.produce, 1)) {
+      economyGathered(actorId, crop.produce, 1);
+      globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'crops',1);
+    }
+    if(grant&&grant.current())globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'crops',1);
     if(grant && !grant.current())return "The orchard work has changed.";
     touchClaim(ground, mine);
     if(grant && !grant.current())return 'The orchard work has changed.';
@@ -1311,7 +1315,11 @@
       keeping the plot's state off whoever is looking at it: a Master walking a
       Novice's row brings in a Novice's crop.
     */
-    if(!grant && addItem(actorId, crop.produce, n))economyGathered(actorId, crop.produce, n);
+    if(!grant && addItem(actorId, crop.produce, n)) {
+      economyGathered(actorId, crop.produce, n);
+      globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'crops',n);
+    }
+    if(grant&&grant.current())globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'crops',n);
     if(grant && !grant.current())return 'The orchard work has changed.';
     touchClaim(ground, mine);
     if(grant && !grant.current())return 'The orchard work has changed.';
@@ -1717,12 +1725,21 @@
     next one off, and it is kept in the claims file rather than in this process,
     because a restart must not be a way to ask again.
   */
+  function startingSeedCrops() {
+    return tuning().startingCrops.filter(function (d) { return P.has(CROPS, d); });
+  }
+
+  function startingSeedGoods() {
+    var t = tuning();
+    return startingSeedCrops().map(function (d) {
+      return { item: CROPS[d].produce, name: CROPS[d].name, count: t.startingSeeds };
+    });
+  }
+
   function giveSeeds(actorId) {
     var t = tuning();
     var given = [];
-    for (var i = 0; i < t.startingCrops.length; i++) {
-      var d = t.startingCrops[i];
-      if (!P.has(CROPS, d)) { continue; }
+    for (var d of startingSeedCrops()) {
       if (addItem(actorId, CROPS[d].produce, t.startingSeeds)) {
         given.push(t.startingSeeds + ' ' + CROPS[d].name);
       }
@@ -1904,7 +1921,7 @@
     // The look of the sown plots, looked at again (#7472): the timer's work,
     // for a harness to run without waiting on it.
     lookAgain: lookAgain,
-    activate: press, harvestQuest:press, sowQuest:sowAt, command: command, giveSeeds: giveSeeds,
+    activate: press, harvestQuest:press, sowQuest:sowAt, command: command, giveSeeds: giveSeeds, startingSeedGoods: startingSeedGoods,
     readPlot: readPlot, claimCovering: claimCovering, groundOf: groundOf,
     farmOf: farmOf,
     // For the property block's /claim (#2250): is this id a crop plot, and is

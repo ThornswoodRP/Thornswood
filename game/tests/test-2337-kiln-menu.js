@@ -127,8 +127,8 @@ function world() {
   }
 
   const names = ['benchGate', 'notify', 'say', 'globalThis', 'mp', 'noteCameIn', 'log',
-    'kindIsContainer', 'STATIONS', 'mineSalt', 'burnCharcoal', 'isChoppingBlock', 'chopWood',
-    'SHRINES', 'bless', 'isCrop', 'farmActivate', 'isFish', 'fish', 'ALLOW', 'floraHanded',
+    'kindIsContainer', 'STATIONS', 'mineSalt', 'burnCharcoal', 'isChoppingBlock', 'chopWood', 'isSawmill', 'sawLog',
+    'SHRINES', 'FACTION_ALTARS', 'bless', 'isCrop', 'farmActivate', 'isFish', 'fish', 'ALLOW', 'floraHanded',
     'putBack', 'isGame', 'game', 'isChickenNest', 'collectEgg', 'isChurn', 'churn', 'isHive',
     'hive', 'isPlant', 'harvest', 'isVein', 'mineOre', 'milk', 'loot',
     'isWorldProduce', 'worldProduce'];
@@ -139,8 +139,8 @@ function world() {
     function () { },
     {},
     mp, function () { }, function () { },
-    never, STATIONS, tag('mineSalt'), burn || tag('burnCharcoal'), never, tag('chopWood'),
-    {}, tag('bless'), never, tag('farmActivate'), never, tag('fish'), { thornswoodAllow: true },
+    never, STATIONS, tag('mineSalt'), burn || tag('burnCharcoal'), never, tag('chopWood'), never, tag('sawLog'),
+    {}, {}, tag('bless'), never, tag('farmActivate'), never, tag('fish'), { thornswoodAllow: true },
     never, function () { }, never, tag('game'), never, tag('collectEgg'), never, tag('churn'),
     never, tag('hive'), never, tag('harvest'), never, tag('mineOre'), nothing,
     function () { rec.branch.push('loot'); return null; },
@@ -184,8 +184,9 @@ function engine(answer) {
 yes('there is no burnCharcoal and no armed window in the gamemode',
     !/function burnCharcoal\b/.test(src) && src.indexOf('KILN_ARMED') < 0 && src.indexOf('KILN_ARM_MS') < 0);
 yes('onActivate has no kiln branch', handler.indexOf('charcoalKiln') < 0);
-const basesList = take('(function publishServerBases() {', '\n})();\n');
-yes('the kiln is off the list of bases the server answers', !!basesList && basesList.indexOf('charcoalKiln') < 0);
+// The front presses nothing a second time (#9022), so there is no list of
+// bases the server answers for the kiln to be left off.
+yes('no list of bases the server answers is published, so the kiln is on none', src.indexOf('publishServerBases') < 0);
 
 // ------------------------------------------------------- the menu has rows --
 const KILN_ROWS = {

@@ -16,11 +16,16 @@ A kill of something that is not a person. An animal, a draugr, a
 bandit the world placed. The killer has to be a person, and not
 themselves. A fall or a fire is not a fight.
 
+Only what the world placed counts. A creature staff made with
+/spawn counts for nothing, kept or not. Something the world placed
+counts again each time it is back, and it comes back no sooner than
+its own return time, the same as a vein or a herb.
+
 A person killing a person counts for nothing. See [Death](../death.md).
 
 A block, a hit taken and the armour you wear count for nothing either.
 The Bulwark is the half of shields and heavy armour, but it climbs on
-kills like the Berserker. The K panel says so under each bar.
+kills like the Berserker. The Esc menu says so under each bar.
 
 No other profession is credited for a kill. Killing is not a way to
 become a tailor.
@@ -85,6 +90,21 @@ conjures, from any of the magic mods, is 1: the world never places one.
 Every race in the load order is on one of these three tables. A race a
 new plugin brings is 1 until it is placed here.
 
+## What a Dwemer machine leaves you
+
+A Warrior who brings down a Dwemer machine pulls its scrap out of the
+wreck: Large Dwemer Plate Metal, one plate for every two pieces the
+kill is worth. It goes into your pack as the machine falls.
+
+- A dwarven spider: 1 plate.
+- A dwarven sphere or a dwarven ballista: 2 plates.
+- A dwarven centurion: 4 plates.
+
+Anybody else who brings one down takes nothing off it. A Smith smelts
+the plate into a Dwarven Metal Ingot, or draws dwarven oil from it at
+the smelter. A Miner at expert breaks the same scrap off the wreckage
+in the Dwemer ruins (see [Miner](../classes/miner.md)).
+
 ## What you are handed
 
 The profession places 1 in Vitality (+10 health) and 1 in Might
@@ -111,8 +131,9 @@ trade is the same: the novice row, and no further.
 You have the rows at your rank and below, on your half. Stamina is
 spent when the maneuver starts. If you do not have it, nothing happens.
 
-The maneuver key opens a small panel with yours, and says whether each
-one's wait is over. It is 9 unless you change it on Settings in the
+The maneuver key opens a small panel with yours, showing stamina, duration,
+and the seconds left before each is ready. Active maneuvers appear on your
+HUD until they expire or their hit is spent. It is 9 unless you change it on Settings in the
 game. Press a maneuver's number, or click it, and it starts.
 The key again, or Escape, closes the panel. Nobody types a maneuver
 (Patrick, 4 Oct: no chat commands for what people do). A pick reaches
@@ -121,8 +142,8 @@ second or two, and the answer comes back in the chat.
 
 Set, Plant, Cover, Wall, Rush and Heavy last as long as the row says.
 Break and Wreck wait 8 seconds for the blow they name, the window Heavy
-has (Patrick, 4 Oct). Cover is for the one member of your party
-nearest you, within 3 metres, when you start it. Somebody outside your
+has (Patrick, 4 Oct). Cover asks which party member within 3 metres you wish to protect. Choose
+one from the maneuver panel or the party menu. Somebody outside your
 party never gets it, so the person you are fighting is never made
 harder to hurt (issue #4840). With nobody from your party that near,
 or no party, Cover says so and does not start, and no stamina is spent.
@@ -138,8 +159,8 @@ somebody's own machine:
 | Wall | You, and your party within 3 metres of you, get a fifth of what each hit took back | A hit that kills outright is not softened |
 | Rush | +4 speed, through the same hand that puts your skill tree on your character | Nothing |
 | Heavy | The power attack takes a quarter again of what it took | Nothing |
-| Break | The hit staggers a person | Staggering a creature |
-| Wreck | The power attack takes a half again of what it took, and staggers a person | Staggering a creature |
+| Break | The hit staggers a person or a creature with the server NPC stagger capability | Nothing |
+| Wreck | The power attack takes a half again of what it took, and staggers a person or a creature with the same capability | Nothing |
 
 A block costs stamina (Patrick, 12 Oct). It is the game's own rule:
 a quarter of the damage the block stopped. A blocked blow lets a tenth
@@ -159,7 +180,7 @@ cold take off it (Patrick, 4 Oct). So 15 stamina is 15 off the bar you
 see. Stamina a potion or a piece of enchanted gear adds is not counted,
 because the server does not see it. The waits are kept in memory, so a
 restart of the server clears them. A restart ends a running Rush too, and
-when you come back into the world the server sends your K panel as it
+when you come back into the world the server sends your Esc menu as it
 stands at that moment, so the speed is not left on you (issue #1642).
 
 ## Warlord
@@ -178,7 +199,7 @@ The profession, the two halves, the placed points, the strength
 table with every body placed, and the maneuver table are in the
 server, and the maneuver key and its panel are in the game. A chicken
 is 1 piece and a dragon is 16. A kill between people counts for
-nothing. The stamina scales with the skill tree. What the game still
+nothing. A Dwemer machine gives its Warrior its scrap. The stamina scales with the skill tree. What the game still
 has to do for the maneuvers is the second table under Maneuvers. A
 sister half's novice maneuver opens when a Master of that half takes
 you on, and stays once that half is past novice.

@@ -66,9 +66,10 @@ const SITES = {
   "bed ? '/rest bed' : '/rest sit'": { n: 1, kind: 'report', lines: ['/rest bed', '/rest sit'] },
   "'/rest up'": { n: 1, kind: 'report', lines: ['/rest up'] },
   "'/chopped'": { n: 1, kind: 'report', lines: ['/chopped'] },
-  "'/tspicks ' + n": { n: 1, kind: 'report', lines: ['/tspicks 1', '/tspicks 20'] },
-  "'/tspicked ' + id.toString(16)": { n: 1, kind: 'report', lines: ['/tspicked 1a2b3'] },
+  "'/mapfound ' + desc": { n: 1, kind: 'report', lines: ['/mapfound 1c4f2:Skyrim.esm', '/mapfound 812:Thornswood Light.esl'] },
   "'/racemenu'": { n: 1, kind: 'report', lines: ['/racemenu'] },
+  // the favourites that changed in a menu, in lines (#9059)
+  "favsLine": { n: 2, kind: 'report', lines: ['/favs +1a2b3%3ASkyrim.esm -812%3AThornswood%20Light.esl', '/favs -e4%3ADawnguard.esm'] },
   "'/racedown'": { n: 1, kind: 'report', lines: ['/racedown'] },
   "'/face done' + height": { n: 1, kind: 'report', lines: ['/face done', '/face done 0.25', '/face done 1.17', '/face done 2.00'] },
   // /place: kind, the weather's id or -, night, roof, height to 500, fire to 25 or -
@@ -84,7 +85,8 @@ const SITES = {
   // The ask at a chest, for its storage line (#7471): the plugin's own, on a look.
   "'/storagelook ' + hex": { n: 1, kind: 'report', lines: ['/storagelook ff00a1b2'] },
   // the lock key and the mold key at a forge
-  "'/' + sig": { n: 2, kind: 'kept', lines: ['/lock ff001234', '/unlock ff001234', '/claim ff001234', '/key ff001234 master'] },
+  "'/' + sig": { n: 2, kind: 'kept', lines: ['/lock ff001234', '/unlock ff001234', '/claim ff001234', '/key ff001234 master',
+                                       '/storage claim ff001234', '/storage lock ff001234', '/storage unlock ff001234'] },
   "'/repair'": { n: 1, kind: 'kept', lines: ['/repair'] },
   "'/treat'": { n: 1, kind: 'kept', lines: ['/treat'] },
   // the preserving panel, from the friend key in the inventory (#3163)
@@ -93,26 +95,28 @@ const SITES = {
   "'/furniture look'": { n: 1, kind: 'report', lines: ['/furniture look'] },
   "'/furniture'": { n: 1, kind: 'kept', lines: ['/furniture'] },
   "'/furniture ' + line": { n: 1, kind: 'kept', lines: ['/furniture down', '/furniture turn', '/furniture move ff00a1b2', '/furniture pick ff00a1b2'] },
-  // the mod settings menu's values that changed
-  "lines[i]": { n: 1, kind: 'report', lines: ['/modset chfshVAMenuHotkey=50', '/modset ATLAS_USKPDetected=1 DelayDragonMin=-2.5'] },
   "'/ride e ' + hex": { n: 1, kind: 'kept', lines: ['/ride e ff00beef'] },
   "'/merchant e ' + hex": { n: 1, kind: 'kept', lines: ['/merchant e ff00cafe'] },
   "''": { n: 1, kind: 'none', lines: [] },
   "'/party refresh'": { n: 1, kind: 'report', lines: ['/party refresh'] },
   "what === 'trade:ready' ? '/trade refresh' : '/party refresh'": { n: 1, kind: 'report', lines: ['/trade refresh', '/party refresh'] },
-  "'/pick refresh'": { n: 1, kind: 'report', lines: ['/pick refresh'] },
+  "'/pick refresh'": { n: 3, kind: 'report', lines: ['/pick refresh'] },
   "'/pick halldoor return'": { n: 1, kind: 'kept', lines: ['/pick halldoor return'] },
   "'/pick ' + rest": { n: 1, kind: 'kept', lines: ['/pick spell Ice Spike', '/pick perk 12'] },
   "word + ' ' + total + ' ' + from + ' ' + marks.slice(from, from + LOAD_ORDER_CHUNK).join('')":
     { n: 1, kind: 'report', lines: ['/loadorder 3 0 0a1b23c4d5e6f7a', '/loadorder 130 64 ' + 'abc12'.repeat(64),
                                     '/loadorderlight 2 0 9f8e7d6c5b'] },
   "'/joinpass ' + raw": { n: 1, kind: 'report', lines: ['/joinpass jp1.eyJwIjo3MDF9.Zm9vYmFy_-x'] },
-  // Send under Report a problem on the help panel (#3155), written like a typed /report
+  // Send under Report a problem on Help (#3155), written like a typed /report
   "'/problem ' + text": { n: 1, kind: 'kept', lines: ['/problem The door to the inn will not open'] },
+  // Its other two kinds, which go to staff alone.
+  "(about ? '/report ' : '/helpme ') + text": { n: 1, kind: 'kept', lines: ['/report #2041 took my horse', '/helpme I am stuck under the stairs'] },
   "'/shrine-prayer ' + what.slice('help:prayer '.length)": { n: 1, kind: 'private',
     lines: ['/shrine-prayer bbbbccccdddd1111bbbbccccdddd1111 Help me find my way'] },
   "'/shrine-blessing ' + what.slice('help:blessing '.length)": { n: 1, kind: 'kept',
     lines: ['/shrine-blessing bbbbccccdddd1111bbbbccccdddd1111'] },
+  "'/shrine-study ' + what.slice('help:study '.length)": { n: 1, kind: 'kept',
+    lines: ['/shrine-study bbbbccccdddd1111bbbbccccdddd1111'] },
   // thornswoodNet.say written into the page (a press, quiet or not, since #2732)
   "' + JSON.stringify('/line hand ' + id) + '": { n: 1, kind: 'line', lines: ['/line hand 777'] },
   "' + JSON.stringify('/joinpass ' + pass) + '": { n: 1, kind: 'report', lines: ['/joinpass jp1.eyJwIjo3MDF9.YmFyYmF6'] },
@@ -274,11 +278,11 @@ async function person(profileId, name) {
     ws.onmessage = (ev) => {
       let m;
       try { m = JSON.parse(ev.data); } catch (e) { return; }
-      if (m.t === 'welcome') { clearTimeout(late); resolve(me); }
+      if (m.t === 'welcome') { resolve(me); }
       if (m.t === 'pong') { const p = me.pongs.shift(); if (p) { p(); } }
     };
     ws.onerror = () => reject(new Error('socket error joining as ' + name));
-    const late = setTimeout(() => reject(new Error('no welcome for ' + name + ' in four seconds')), 4000);
+    ws.addEventListener('close', (ev) => reject(new Error('the socket closed (code ' + ev.code + ') before its welcome')));
   });
 }
 /* As the front plugin says it: through say, so press: true (#2251, #2732). */
@@ -301,9 +305,24 @@ function shut(p) {
     p.ws.close();
   });
 }
-/* What is queued for the game server, as the gamemode reads it without ack. */
-async function commands() {
-  return (await (await fetch('http://127.0.0.1:' + PORT + '/commands')).json()).commands;
+/* One connection holds at most its share of the queue (#4528), and the
+   gamemode takes the queue every second and a half and acknowledges what it
+   ran. So the lines go a share at a time, and after each share what is
+   queued is taken and acknowledged, as the gamemode does. Returns every
+   command taken. */
+const SHARE = Number((/const COMMAND_SHARE = (\d+);/.exec(fs.readFileSync(path.join(REPO_DIR, 'voice', 'voice-server.js'), 'utf8')) || [])[1]) || 200;
+async function sendAll(p, lines, how) {
+  const taken = [];
+  for (let i = 0; i < lines.length; i += SHARE) {
+    for (const t of lines.slice(i, i + SHARE)) how(p, t);
+    await settle(p);
+    const got = (await (await fetch('http://127.0.0.1:' + PORT + '/commands?ack=1')).json()).commands || [];
+    taken.push(...got);
+    await fetch('http://127.0.0.1:' + PORT + '/commands/ack', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids: got.map((c) => c.id) }),
+    });
+  }
+  return taken;
 }
 /* Every line in the chat log so far, from every day's file. */
 function chatLog() {
@@ -326,9 +345,7 @@ const queuedOf = (q, pid, text) => q.filter((c) => c.profileId === pid && c.text
 
   // ---- the plugin's reports, as it sends them ---------------------------------
   const a = await person(711, 'Client');
-  for (const t of REPORTS) said(a, t);
-  await settle(a);
-  let q = await commands();
+  let q = await sendAll(a, REPORTS, said);
   const notQueued = REPORTS.filter((t) => queuedOf(q, 711, t) < REPORTS.filter((x) => x === t).length);
   yes('B1 all ' + REPORTS.length + ' of the plugin\'s report lines are queued for the game server' +
       (notQueued.length ? '; not: ' + notQueued.join(' | ') : ''), notQueued.length === 0);
@@ -340,19 +357,18 @@ const queuedOf = (q, pid, text) => q.filter((c) => c.profileId === pid && c.text
 
   // ---- the lines the plugin sends for a key, E, a pick or a button ------------
   const b = await person(712, 'Presser');
-  for (const t of KEPT) said(b, t);
-  await settle(b);
-  q = await commands();
+  q = await sendAll(b, KEPT, said);
   yes('B4 all ' + KEPT.length + ' key, E, pick and button lines are queued', KEPT.every((t) => queuedOf(q, 712, t) === 1));
-  const missing = KEPT.filter((t) => { const l = linesOf(712, t); return !(l.length === 1 && l[0].kind === 'command' && l[0].via === 'press'); });
+  // What a report says is for staff alone: the log has only that one was sent (commandLogText).
+  const PRIVATE_REPORT = /return '(\/report \[[^']*\])';/.exec(fs.readFileSync(path.join(REPO_DIR, 'voice', 'voice-server.js'), 'utf8'))[1];
+  const logged = (t) => (/^\/report /.test(t) ? PRIVATE_REPORT : t);
+  const missing = KEPT.filter((t) => { const l = linesOf(712, logged(t)); return !(l.length === 1 && l[0].kind === 'command' && l[0].via === 'press'); });
   yes('B5 and each is written once, as a command with via: press' + (missing.length ? '; not: ' + missing.join(' | ') : ''),
       missing.length === 0);
 
   // ---- the same report shapes typed into the chat box -------------------------
   const c = await person(713, 'Typist');
-  for (const t of REPORTS) typed(c, t);
-  await settle(c);
-  q = await commands();
+  q = await sendAll(c, REPORTS, typed);
   yes('B6 typed, every report shape is queued too', REPORTS.every((t) => queuedOf(q, 713, t) >= 1));
   const typedOut = REPORTS.map((t) => (/^\/joinpass\b/.test(t) ? '/joinpass [pass]' : t));
   const want = {};
@@ -382,9 +398,7 @@ const queuedOf = (q, pid, text) => q.filter((c) => c.profileId === pid && c.text
 
   const petitioner = await person(715, 'Petitioner');
   const prayer = of('private')[0];
-  said(petitioner, prayer);
-  await settle(petitioner);
-  q = await commands();
+  q = await sendAll(petitioner, [prayer], said);
   yes('the private prayer reaches the game in full and the chat log hides the prayer and draft id',
     queuedOf(q, 715, prayer) === 1 && linesOf(715, prayer).length === 0 &&
     linesOf(715, '/shrine-prayer [private prayer]').length === 1);

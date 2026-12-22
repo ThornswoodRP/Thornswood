@@ -13,9 +13,9 @@ People cannot join. Exact guild relocation remains separate. These are source co
 | Eastmarch | Woodworker | Windhelm | 1b123:Skyrim.esm | windhelm | 512 |
 | Falkreath | Alchemist | Falkreath | 3a19b:Skyrim.esm | falkreath | 512 |
 | Falkreath | Cook | Falkreath | 3a198:Skyrim.esm | falkreath | 512 |
-| Falkreath | Enchanter | The Estates' Edge | 72c89:North Keep.esp | falkreath | 1536 |
+| Falkreath | Enchanter | Falkreath | 19820:Skyrim.esm | falkreath | 512 |
 | Falkreath | Smith | Falkreath | 3a19f:Skyrim.esm | falkreath | 512 |
-| Falkreath | Tailor | Granite Hill | 1939ba:aaaGraniteHill.esp | falkreath | 512 |
+| Falkreath | Tailor | Falkreath | 19819:Skyrim.esm | falkreath | 512 |
 | Falkreath | Woodworker | Falkreath | 1981e:Skyrim.esm | falkreath | 512 |
 | Haafingar | Alchemist | Solitude | 198d2:Skyrim.esm | solitude | 512 |
 | Haafingar | Cook | Solitude | 198a0:Skyrim.esm | solitude | 512 |
@@ -26,9 +26,9 @@ People cannot join. Exact guild relocation remains separate. These are source co
 | Hjaalmarch | Alchemist | Morthal | 1aa61:Skyrim.esm | morthal | 512 |
 | Hjaalmarch | Cook | Morthal | 1aa62:Skyrim.esm | morthal | 512 |
 | Hjaalmarch | Enchanter | Morthal | 1aa5e:Skyrim.esm | morthal | 512 |
-| Hjaalmarch | Smith | Morthal | e24:JKs Skyrim.esp | morthal | 512 |
-| Hjaalmarch | Tailor | Markarth Side | 13c008:Arena - Markarth Side.esp | morthal | 512 |
-| Hjaalmarch | Woodworker | Markarth Side | b818d:Arena - Markarth Side.esp | morthal | 512 |
+| Hjaalmarch | Smith | Morthal | 1aa65:Skyrim.esm | morthal | 512 |
+| Hjaalmarch | Tailor | Morthal | 1aa6b:Skyrim.esm | morthal | 512 |
+| Hjaalmarch | Woodworker | Morthal | 1aa60:Skyrim.esm | morthal | 512 |
 | Solstheim | Alchemist | Raven Rock | 182a2:Dragonborn.esm | ravenrock | 512 |
 | Solstheim | Cook | Raven Rock | 18291:Dragonborn.esm | ravenrock | 512 |
 | Solstheim | Enchanter | Tel Mithryn | 177da:Dragonborn.esm | ravenrock | 1536 |
@@ -46,13 +46,13 @@ People cannot join. Exact guild relocation remains separate. These are source co
 | Winterhold | Enchanter | Winterhold | 1e7d6:Skyrim.esm | winterhold | 512 |
 | Winterhold | Smith | Winterhold | 1c18c:Skyrim.esm | winterhold | 512 |
 | Winterhold | Tailor | Winterhold | 1c18e:Skyrim.esm | winterhold | 512 |
-| Winterhold | Woodworker | Winterhold | b4a3:Populated Cities Towns Villages Legendary.esp | winterhold | 512 |
+| Winterhold | Woodworker | Winterhold | 1c190:Skyrim.esm | winterhold | 512 |
 | the Pale | Alchemist | Dawnstar | 1a6b5:Skyrim.esm | dawnstar | 512 |
-| the Pale | Cook | Dawnstar | 3a22:JKs Skyrim.esp | dawnstar | 512 |
+| the Pale | Cook | Dawnstar | 1a6c8:Skyrim.esm | dawnstar | 512 |
 | the Pale | Enchanter | Dawnstar | 1a6c3:Skyrim.esm | dawnstar | 512 |
 | the Pale | Smith | Dawnstar | 1a6be:Skyrim.esm | dawnstar | 512 |
 | the Pale | Tailor | Dawnstar | 1a6bf:Skyrim.esm | dawnstar | 512 |
-| the Pale | Woodworker | Dawnstar | 33a2:JKs Skyrim.esp | dawnstar | 512 |
+| the Pale | Woodworker | Dawnstar | 1a6bd:Skyrim.esm | dawnstar | 512 |
 | the Reach | Alchemist | Markarth | 198f7:Skyrim.esm | markarth | 512 |
 | the Reach | Cook | Markarth | 1990a:Skyrim.esm | markarth | 512 |
 | the Reach | Enchanter | Markarth | 19908:Skyrim.esm | markarth | 512 |
@@ -63,11 +63,11 @@ People cannot join. Exact guild relocation remains separate. These are source co
 | the Rift | Cook | Riften | 19e14:Skyrim.esm | riften | 512 |
 | the Rift | Enchanter | Riften | 19df0:Skyrim.esm | riften | 512 |
 | the Rift | Smith | Riften | 19df1:Skyrim.esm | riften | 512 |
-| the Rift | Tailor | Riften | 31efc3:Riften Expansion.esp | riften | 512 |
+| the Rift | Tailor | Riften | 4e0b3:Skyrim.esm | riften | 512 |
 | the Rift | Woodworker | Riften | 19dd0:Skyrim.esm | riften | 512 |
 
 Total: 60
 
 Each authored identity returns after 360 minutes.
-The Home radius column is how far, in units, each one strays from its place: 57 keep 512 and 3 keep 1536.
+The Home radius column is how far, in units, each one strays from its place: 58 keep 512 and 2 keep 1536.
 Exact coordinates and the shared population rules are in [NPC spawns](../../game/data/NPC-SPAWNS.csv).

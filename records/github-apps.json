@@ -161,7 +161,7 @@
   {
    "slug": "thornswood-pin-robot",
    "id": 5562975,
-   "for": "the engine pin robot (.github/workflows/engine-pin.yml, #5148, #5256): pushes engine-pin/next and opens the pin's pull request; and auto-merge.yml, which turns auto-merge on for every ready pull request (q-automerge-app-token, 2 Nov 2026)",
+   "for": "the engine pin robot (.github/workflows/engine-pin.yml, #5148, #5256): pushes engine-pin/next and opens the pin's pull request; and auto-merge.yml, which turns auto-merge on for every ready pull request (q-automerge-app-token, 2 Nov 2026); and merge-release.yml's name-content job, which names the newest kept content builds in the repository variable CONTENT_DEV_NEWEST (#8283)",
    "held_by": "the engine-pin environment of Thornswood, main only (PIN_APP_KEY)",
    "installed_on": [
     "ThornswoodRP/Thornswood"
@@ -172,6 +172,7 @@
     "ThornswoodRP/Thornswood-Hermes"
    ],
    "permissions": {
+    "actions_variables": "write",
     "contents": "write",
     "issues": "write",
     "metadata": "read",
@@ -179,6 +180,7 @@
    },
    "events": [],
    "why": {
+    "actions_variables": "Writes the one repository variable CONTENT_DEV_NEWEST, the 50 newest content builds the merge releases kept, each with its run's commit, from merge-release.yml's name-content job (Set-NewestContent.ps1). A check receives it with its own start, so no check lists the builds partway through: one HTTP 502 on that list dropped a queued pull request on 26 Nov and 7 Dec 2026 (#8283). It writes no other variable.",
     "contents": "Force pushes the one branch engine-pin/next, which changes only the pin's paths, never a workflow; and turning auto-merge on, which GitHub holds to contents write.",
     "issues": "Closes the issues a pull request it put in the merge queue names with Closes, Fixes or Resolves: GitHub closes them at the queue's merge as whoever queued it, and without this it closed none (#6957; six of six left open on 26 Nov 2026). It writes no comment, label or issue.",
     "metadata": "Every App holds it; GitHub gives it read and nothing else.",

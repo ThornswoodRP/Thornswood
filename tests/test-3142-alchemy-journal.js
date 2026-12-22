@@ -229,8 +229,8 @@ yes('J5 an ingredient whose record is gone stays on the page, with effects null,
 {
   const alch = read('docs/systems/professions/alchemist.md');
   const classes = read('site/data/site/classes.md');
-  yes('D1 the Alchemist page says where the journal is', /Alchemy journal page of the K panel/.test(alch) && /#3142/.test(alch));
-  yes('D2 the classes page on the site says it too', /Alchemy journal page of the K panel/.test(classes));
+  yes('D1 the Alchemist page says where the journal is', /Alchemy journal page of the Esc menu/.test(alch) && /#3142/.test(alch));
+  yes('D2 the classes page on the site says it too', /Alchemy journal page of the Esc menu/.test(classes));
 }
 
 done();

@@ -22,6 +22,10 @@
 //     nothing else holds it
 //   - staffHeal stands them up and clears the wounds and the sickness, and
 //     leaves an agreed loss
+//   - everybody else's game plays the pose on a downed body once, and once
+//     more each time that body is loaded near them, and ends it when they
+//     are up (#8992: the pose reached others only as the last animation
+//     event, which the next event the body took replaced)
 //
 // Run it on main and the hand up, Give up, the crawl, the blow and staffHeal
 // fail there.
@@ -371,6 +375,54 @@ if (HURT_SRC && DYING_SRC) {
   }
 }
 
+// ------------------------------------- everybody else's machine (#8992) --
+// The real neighbour script over a fake body near somebody else: the pose
+// is played once when the record says down, once more each time that body
+// is loaded again, never every frame, and ended once when the record says up.
+{
+  const nscript = (r0 => (r0.made.thornswoodDown && r0.made.thornswoodDown.updateNeighbor) || '')(rig());
+  if (nscript) {
+    const log = [];
+    const body = { loaded: true, is3DLoaded: function () { return body.loaded; } };
+    const sp = {
+      printConsole: function (s) { log.push('console ' + s); },
+      Actor: { from: function (r) { return r === 'refr' ? body : null; } },
+      Debug: { sendAnimationEvent: function (who, e) { log.push((who === body ? 'body ' : 'other ') + e); } }
+    };
+    const st = {};
+    const frame = function (value) { new Function('ctx', nscript)({ sp: sp, state: st, value: value, refr: 'refr' }); };
+    frame({ down: false, at: 1 });
+    yes('N1 somebody up nearby: nothing is played on their body', log.length === 0);
+    frame({ down: true, at: 2 });
+    yes('N2 down: the pose is played on their body here', log.length === 1 && log[0] === 'body BleedoutStart');
+    frame({ down: true, at: 2 });
+    frame({ down: true, at: 2 });
+    yes('N2 ...once, not every frame', log.length === 1);
+    body.loaded = false;
+    frame({ down: true, at: 2 });
+    yes('N3 their body unloaded: nothing is played on it', log.length === 1);
+    body.loaded = true;
+    frame({ down: true, at: 2 });
+    yes('N3 ...loaded again (coming near, a load): the pose is played on the new body once', log.length === 2 && log[1] === 'body BleedoutStart');
+    frame({ down: true, at: 2 });
+    yes('N3 ...and not again while it stays loaded', log.length === 2);
+    frame({ down: false, at: 3 });
+    yes('N4 up: the pose is ended on their body, once', log.length === 3 && log[2] === 'body BleedoutStop');
+    frame({ down: false, at: 3 });
+    yes('N4 ...and nothing more while they stay up', log.length === 3);
+    const fresh = [];
+    const st2 = {};
+    const sp2 = Object.assign({}, sp, { Debug: { sendAnimationEvent: function (who, e) { fresh.push(e); } } });
+    new Function('ctx', nscript)({ sp: sp2, state: st2, value: { down: false, at: 9 }, refr: 'refr' });
+    yes('N5 a game that never drew them down ends no pose when it first sees them up', fresh.length === 0);
+    frame({ down: true, at: 4 });
+    yes('N6 down again later: the pose again', log.length === 4 && log[3] === 'body BleedoutStart');
+    yes('N7 nothing went wrong on the way', !log.some(function (l) { return l.startsWith('console'); }));
+  } else {
+    yes('N0 the down property has a neighbour script, so others see the pose (#8992)', false);
+  }
+}
+
 // ------------------------------------- the front plugin holds them down --
 // The real block between its markers, over a fake skyrimPlatform: what the
 // down script says in sp.storage, a frame, and the hook on their own
@@ -381,7 +433,8 @@ if (HURT_SRC && DYING_SRC) {
   const b = FR.indexOf('  // <<< held down: end <<<');
   yes('F0 the front plugin has the held down block', a >= 0 && b > a);
   if (a >= 0 && b > a) {
-    const hooks = [], updates = [], said = [];
+    const hook = require(path.join(REPO_DIR, 'tests', 'hook-scripts.js')).newHook(); // the fork's hook scripts (#9057)
+    const updates = [], said = [];
     const sp = {
       // Skyrim Platform returns a callable sentinel for unset storage keys.
       storage: new Proxy({}, {
@@ -390,17 +443,19 @@ if (HURT_SRC && DYING_SRC) {
           return function () { throw new Error('Unset storage key ' + key); };
         }
       }),
-      hooks: { sendAnimationEvent: { add: function (h, from, to, pattern) { hooks.push({ h: h, from: from, to: to, pattern: pattern }); } } },
+      hooks: { sendAnimationEvent: hook.target },
+      hooksStorage: hook.storage,
       on: function (ev, fn) { if (ev === 'update') { updates.push(fn); } }
     };
     new Function('sp', 'guard', 'say', 'log', FR.slice(a, b))(
       sp, function (n, fn) { return fn; }, function (t) { said.push(String(t)); },
       function () { said.push(Array.prototype.slice.call(arguments).join(' ')); });
     const frame = function () { updates.forEach(function (f) { f(); }); };
-    const send = function (name) { const ctx = { animEventName: name, selfId: 0x14 }; hooks[0].h.enter(ctx); return ctx.animEventName; };
+    const send = function (name) { return hook.send(0x14, name, true); };
     const UP = ['staggerStart', 'recoilStart', 'recoilLargeStart', 'JumpStandingStart', 'JumpDirectionalStart',
                 'SprintStart', 'SneakStart', 'SneakStop', 'IdleForceDefaultState', 'IdleStop'];
-    yes('F1 one hook, on their own character and nobody else\'s', hooks.length === 1 && hooks[0].from === 0x14 && hooks[0].to === 0x14);
+    yes('F1 one hook, on their own character and nobody else\'s', hook.adds.length === 1 && hook.adds[0].first === 0x14 && hook.adds[0].last === 0x14);
+    yes('F1 ...a hook script, run on the game thread where the event is', typeof hook.adds[0].what === 'string');
     frame();
     yes('F2 a never-downed character can jump, sprint, and reset when storage returns its unset-key sentinel',
       typeof sp.storage.thornswoodDown === 'function' && UP.every(function (n) { return send(n) === n; }));
@@ -412,11 +467,19 @@ if (HURT_SRC && DYING_SRC) {
     yes('F3 ...the pose itself and walking in it pass', send('BleedoutStart') === 'BleedoutStart' &&
       send('BleedoutStop') === 'BleedoutStop' && send('FootLeft') === 'FootLeft');
     send('staggerStart');
+    frame();
+    frame();
     yes('F4 each refused name is said once', said.filter(function (l) { return l === 'held down: refused staggerStart'; }).length === 1 &&
       said.some(function (l) { return l === 'held down: let FootLeft through'; }));
     sp.storage.thornswoodDown = false;
     frame();
     yes('F5 up again: everything plays', UP.every(function (n) { return send(n) === n; }));
+    sp.storage.thornswoodDown = true;
+    frame();
+    send('staggerStart');
+    frame();
+    yes('F6 a second down says its refusals again', said.filter(function (l) { return l === 'held down: refused staggerStart'; }).length === 2);
+    yes('F6 ...and the hook script never threw', hook.errors.length === 0);
   }
 }
 

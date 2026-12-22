@@ -29,11 +29,11 @@ based not account based"): the server keeps which one character on the
 account holds each office, and only that character acts in it. Every other
 character on the account is ordinary.
 
-- The Jarl names a character on the Office page, and the role is set on
+- The Jarl names a character on the Office tab, and the role is set on
   that character's account; that character holds the office.
 - A role given anywhere else (the bot's office panel, or staff for a
   Jarl) names only an account. Each of its characters sees the office on
-  the Office page of K, and the one that presses Hold it here holds it.
+  the Office tab of the Esc menu, and the one that presses Hold it here holds it.
   Pressing it on another character moves the office there.
 - Without the role there is no office: a role taken away in Discord ends
   the office at once, and the record of which character held it is
@@ -58,12 +58,12 @@ character on the account is ordinary.
 The Jarl of a hold gives and takes its Court, Steward and Guard roles, for
 their own hold only, two ways: in Discord, from the office panel in
 #choose-your-hold, with Add and Remove beside each office, and in the
-game, with Name and Remove on the Office page of the K panel. In the game
+game, with Name and Remove on the Office tab of the Esc menu. In the game
 the server asks the site, and the bot's account sets the role in Discord.
 Every change is said in the staff channel with who changed what, and
 Discord's audit log keeps it with the reason. Staff hold no office by
 being staff. They do end claims and set rent at any building, in any
-hold or none, with the same buttons on the Office page of K, which says
+hold or none, with the same buttons on the Office tab of the Esc menu, which says
 they act as staff there, and every press is in the staff log (Patrick,
 17 October, #2551; [Property](property.md)). All of it is buttons, and
 nothing is typed. See
@@ -90,11 +90,12 @@ and the seam is on [Miner](classes/miner.md).
 
 A guard is a person in a guard's office, of one hold. There are no NPC
 guards (Patrick, 11 October, #502). A guard of a hold has the cells of
-that hold's jail, and no other hold's: in their own game every cell
-there is open to them, and at a cell door the lock key locks or unlocks
-that cell for everybody else. A cell a guard has locked opens for that
-hold's guards only; anybody else has to pick the lock. A cell no guard
-has turned is as the game ships it.
+that hold's jail, and no other hold's: at a cell door, or looking at
+one from outside the cell, the lock key locks or unlocks that cell. A
+cell's lock is the same for everybody (#9062): locked, it is locked for
+the hold's guards too until one of them unlocks it, and anybody else has
+to pick the lock, which opens it for everybody. A cell has no latch on
+the inside. A cell no guard has turned is as the game ships it.
 
 Each hold's jail is read from the world: Dragonsreach Dungeon, Castle
 Dour Dungeon, Riften Jail, Windhelm Barracks, Cidhna Mine, Falkreath
@@ -127,12 +128,20 @@ officer at that hold's drop box. See [Notice boards](noticeboards.md).
 
 A guard holds the hold's "Guard of <Hold>" role, which its Jarl gives
 and takes (Patrick, 15 October, #2551), from the office panel in Discord
-or with Name and Remove on the Office page of K. A Jarl names and removes
+or with Name and Remove on the Office tab of the Esc menu. A Jarl names and removes
 only their own hold's guards, themselves included.
 
-The Guard role is also to give handcuff access. There are no handcuffs
-in the game yet; what they do is a question for Patrick on #2551, and the
-role is what will open them.
+The Guard role is also what puts handcuffs on (#2573). A guard of a hold
+binds the person in front of them by putting on the Prisoner's Cuffs from
+their own pack, facing that person, in a place of that hold. Bound, they
+cannot fight, draw a weapon or take the cuffs off, and they still walk,
+talk, open doors and use menus. They stay bound through a logout, a
+restart and a death, until any guard of any hold frees them the same way;
+the pair goes back to that guard. Anybody else who puts the cuffs on is
+told only a hold's guards can. A guard who carries no pair is given one,
+at most once a real day. Nothing in the game moves a cuffed person into a
+cell: one who will not walk in is a matter for the guards, in roleplay
+(Patrick, 21 Dec 2026, #9747).
 
 ## Ambassador
 
@@ -184,7 +193,7 @@ Discord role (`bot\Apply-Discord.py` makes them, never hoisted, and never
 deletes them), which the site reads with the other roles and hands the
 game server for each profile (`/api/allowed`); the game reads every
 office through one function, `officeOf` in the property block. They are
-the Office page of the K panel, which only somebody who holds an office
+the Office tab of the Esc menu, which only somebody who holds an office
 sees. The Jarl of a hold sees its Court, its Steward and its Guards:
 who holds each, by the character that holds it (named when in the world,
 and by profile with its name when not), or an account none of whose

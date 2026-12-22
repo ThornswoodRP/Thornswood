@@ -54,7 +54,7 @@ const CITY = '1691d:Skyrim.esm';
 const BREAD = '65c98:Skyrim.esm';               // Bread, an ALCH in the prepared group: 15
 const POTION = 'f84b0:Skyrim.esm';              // a potion, by the food table
 const EMPTY = 'f2012:Skyrim.esm';               // an empty wine bottle
-const FULL = '13f598:WindhelmSSE.esp';          // a bottle of water
+const FULL = '18042:Thornswood-Content.esp';          // a bottle of water
 const BUCKET = '18030:Thornswood-Content.esp';  // the well bucket the content plugin stands by a well
 w.record(BREAD, 'ALCH');
 w.record(POTION, 'ALCH');
