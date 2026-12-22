@@ -559,6 +559,22 @@ mp.onRespawn = guard('onRespawn', function (actorId) {
     Then removeSpawned takes it out of the world, on the next turn of the
     event loop because the engine is still inside the event here.
   */
+  /*
+    A WORLD EVENT'S MEMBER KILLED STAYS GONE FOR ITS RUN (#9721). The world
+    events block puts its slot on the dead list and takes it out of the world,
+    the same way as a temporary spawn below.
+  */
+  try {
+    var worldEvents = globalThis.__thornswoodWorldEvents;
+    if (!(Number(mp.get(actorId, 'profileId')) > 0) && worldEvents && worldEvents.memberFallen && worldEvents.memberFallen(actorId)) {
+      try {
+        var eventBody = globalThis.__thornswoodDungeonLoot;
+        if (eventBody && eventBody.onStand) eventBody.onStand(actorId);
+      } catch (eEventBody) { /* the body's loot record goes with the body either way */ }
+      log('respawn', actorId, 'refused: a world event member, gone for its run');
+      return false;
+    }
+  } catch (eEvent) { log('onRespawn', actorId.toString(16), 'could not check for a world event member:', eEvent); }
   let temporary = false;
   try { temporary = !(Number(mp.get(actorId, 'profileId')) > 0) && isTemporarySpawn(actorId); }
   catch (eTemp) { log('onRespawn', actorId.toString(16), 'could not check for a temporary spawn:', eTemp); }

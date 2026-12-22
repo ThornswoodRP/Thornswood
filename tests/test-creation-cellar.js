@@ -116,12 +116,25 @@ function room({ state = { stage: 'choosing' }, cell = hall.desc, refCell = hall.
     __thornswoodCharacter: { beginCreation(actor) { opened.push(actor); } },
     log() {}
   });
-  for (const name of ['chargenOf', 'setChargen', 'openCreation', 'hallDoorForms', 'hallDoorView', 'setHallDoorWalk', 'doorTownOf', 'activateInHall']) {
+  for (const name of ['chargenOf', 'setChargen', 'openCreation', 'hallDoorForms', 'hallDoorView', 'setHallDoorWalk', 'doorTownOf', 'heldTown', 'activateInHall']) {
     const match = chargen.match(new RegExp(`^function ${name}\\([^\\n]*\\{[\\s\\S]*?^}`, 'm'));
     if (!match) throw new Error(`${name} is not in the creation module`);
     vm.runInContext(match[0], env);
   }
   return { env, places, opened, state: () => properties.get('thornswoodChargen') };
+}
+
+// A held city's door stays shut while its world event is on (#9722).
+{
+  const h = room();
+  vm.runInContext("var said = []; function say(actor, text) { said.push(text); }\n" +
+    "globalThis.__thornswoodWorldEvents = { heldBy: function (town) { return town === 'whiterun' ? 'Whiterun held by its court' : null; } };", h.env);
+  h.env.setHallDoorWalk(1, true);
+  ok('a held city\'s door says it is shut and chooses nothing',
+    h.env.activateInHall(100, 1, 'base0') === true && h.env.doorTownOf(1) === '' && h.opened.length === 0 &&
+    /This door is shut: Whiterun held by its court/.test(h.env.said.join('\n')));
+  ok('the next door, not held, still chooses its hold',
+    h.env.activateInHall(101, 1, 'base1') === true && h.env.doorTownOf(1) === townKeys[1]);
 }
 
 const r = room();

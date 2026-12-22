@@ -352,6 +352,18 @@ const TOWN_BY_KEY = (function () {
   return m;
 })();
 
+/*
+  A HELD CITY IS NOT A START (#9722). Patrick, 21 Dec, on q-uprising-starts:
+  while a world event holds a city, its door in the creation cellar is shut
+  and says the city is held, and freeing the city opens it. The world events
+  block answers which event holds a town's city (heldBy), or null. Answers
+  the event's name, or null when the town is free to start in.
+*/
+function heldTown(townKey) {
+  const events = globalThis.__thornswoodWorldEvents;
+  return events && typeof events.heldBy === 'function' ? events.heldBy(String(townKey || '').toLowerCase()) : null;
+}
+
 /** The town list as the panel shows it: key and name, in the table's order. */
 function townsForPanel() {
   const out = [];
@@ -359,7 +371,7 @@ function townsForPanel() {
     const t = PASSAGES[desc];
     // The start spot is what a pick leads to since #2622, and the hold is
     // what the panel shows under the town, the same name the welcome says.
-    if (t && t.start) { out.push({ key: t.key, name: t.town, hold: t.hold || '' }); }
+    if (t && t.start && !heldTown(t.key)) { out.push({ key: t.key, name: t.town, hold: t.hold || '' }); }
   }
   return out;
 }
@@ -469,6 +481,12 @@ function activateInHall(refrId, actorId, baseDesc) {
   const a = mp.get(actorId, 'pos');
   const b = mp.get(refrId, 'pos');
   if (Array.isArray(a) && Array.isArray(b) && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= 240) {
+    // A held city's door stays shut (#9722).
+    const held = heldTown(door.town);
+    if (held) {
+      say(actorId, 'This door is shut: ' + held + '. Pick another door until it is freed.');
+      return true;
+    }
     const state = chargenOf(actorId);
     state.doorTown = door.town;
     state.doorChoice = (state.doorChoice || 0) + 1;
@@ -748,6 +766,13 @@ function arriveAt(actorId, townKey) {
     log('chargen', actorId.toString(16), 'no such town', townKey, '- staying in the hall');
     return false;
   }
+  // The pick may have been made before the city was taken (#9722).
+  const held = heldTown(entry.key);
+  if (held) {
+    log('chargen', actorId.toString(16), entry.key, 'is held by', held, '- staying in the hall');
+    say(actorId, entry.town + ' is held: ' + held + '. Pick another town until it is freed.');
+    return false;
+  }
   /*
     A NEW CHARACTER ARRIVES AT THE TOWN'S START SPOT, NOT IN ITS INN (#2622).
     Djinn, 17 October: inns are the busiest rooms in the game, so a stranger
@@ -958,6 +983,7 @@ globalThis.__thornswoodChargen = {
   activateInHall: activateInHall,
   doorTownOf: doorTownOf,
   hasTown: function (key) { return !!TOWN_BY_KEY[String(key || '').toLowerCase()]; },
+  heldBy: heldTown,
   isChoosing: function (actorId) {
     const st = chargenOf(actorId);
     return !!(st && st.stage === 'choosing');

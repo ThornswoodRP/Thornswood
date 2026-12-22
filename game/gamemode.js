@@ -36,7 +36,8 @@ const STAFF_DATA = {
 "mod-settings.json":{"version":1,"about":["Mod settings, set by the server for everybody (#9209). Staff settings, naming nobody.","Nobody, staff included, opens a mod settings menu or changes these in the game (Patrick, 16 December 2026).","values: a setting's name, from MOD_GLOBALS in game/gamemode/mod-settings.ts, and the number every character gets. A name that is not there, or a value that is not a plain number, is dropped and logged.","A setting not named here is the mod's own default.","After a change, run node scripts/dev/Build-StaffData.js, which carries this file inside gamemode.js (the server has no game/data beside it, #2873), commit both and deploy the gamemode. Everybody in the world gets the new values within a few seconds of the gamemode loading."],"values":{}},
 "pets.json":{"version":1,"about":["Pets (#8109, docs/systems/pets.md). Staff data, naming nobody. Patrick, 6 Dec 2026: no NPC followers, but pets, found and tamed in a few tier 4 and tier 5 dungeons under set conditions.","kinds: what can be tamed. base is the creature record it is made from (Special Edition records only, never a uniquely named one). eats is how many pieces of its food taming takes, any mix of the food listed; each food is an item and the name the panel says.","dens: where a stray waits. place is a place in dungeon-tiers.json, tier the tier of it that offers the den (4 or 5), room the room as Skyrim has it (one of the place's cells), pos and rot the spot in that room. A tier the place has as it stands is that room; a higher tier is its copy of the room.","restMinutes: how long a den stays empty after its stray is tamed or dies. backMinutes: how long a pet that died takes to come back to its owner.","After a change, run node scripts/dev/Build-StaffData.js, which carries this file inside gamemode.js, commit both and deploy the gamemode. It takes effect at the next start or gamemode reload."],"restMinutes":360,"backMinutes":30,"kinds":{"dog":{"name":"Dog","base":"23a92:Skyrim.esm","eats":3,"food":[["65c99:Skyrim.esm","Raw Beef"],["669a2:Skyrim.esm","Venison"],["65c9c:Skyrim.esm","Horse Meat"],["65c9e:Skyrim.esm","Raw Rabbit Leg"],["f2011:Skyrim.esm","Chicken Breast"],["65c9d:Skyrim.esm","Pheasant Breast"]]},"husky":{"name":"Husky","base":"cef3:Dawnguard.esm","eats":3,"food":[["65c99:Skyrim.esm","Raw Beef"],["669a2:Skyrim.esm","Venison"],["65c9c:Skyrim.esm","Horse Meat"],["65c9b:Skyrim.esm","Horker Meat"],["669a4:Skyrim.esm","Mammoth Snout"]]},"wolf":{"name":"Wolf","base":"23abe:Skyrim.esm","eats":5,"food":[["65c99:Skyrim.esm","Raw Beef"],["669a2:Skyrim.esm","Venison"],["65c9c:Skyrim.esm","Horse Meat"],["65c9e:Skyrim.esm","Raw Rabbit Leg"],["669a4:Skyrim.esm","Mammoth Snout"]]}},"dens":[{"key":"bleak-falls-dog","place":"Bleak Falls Barrow","tier":4,"room":"371de:Skyrim.esm","from":"the spot of the kept Draugr 1d219:Skyrim.esm, deepest in the sanctum","pos":[1208.54,-10974.39,-2660.88],"rot":[0,0,107.14],"kind":"dog"},{"key":"labyrinthian-husky","place":"Labyrinthian","tier":5,"room":"91872:Skyrim.esm","from":"the spot of the switched-off Fire Spirit f82bd:Skyrim.esm","pos":[1141.16,5352.99,117.23],"rot":[0,0,258.54],"kind":"husky"},{"key":"ysgramors-tomb-wolf","place":"Ysgramor's Tomb","tier":5,"room":"15254:Skyrim.esm","from":"the spot of the switched-off Wolf Spirit f608d:Skyrim.esm, by Ysgramor's own chamber","pos":[973.57,-1070.99,-1600.61],"rot":[0,0,182.38],"kind":"wolf"}]},
 "property-word.json":{"_about":"Word to a property holder when their door's lock is picked or their deed is presented (#2680). Staff data: change the numbers here, never in gamemode.js. Minutes and days are real time. A key that is missing or the wrong type keeps the default in the property block's WORD_DEFAULTS, and the server log says which.","pick":{"on":true,"delayMinutes":20,"describe":true,"samePickerMinutes":360},"deed":{"on":true,"delayMinutes":10,"describe":true},"bundle":true,"perHolderPerDay":6,"maxPending":20,"keepDays":14,"everySeconds":30},
-"thalmor-patrols.json":{"version":1,"about":["Thalmor patrols (#1390, docs/systems/thalmor.md). Staff settings, naming nobody.","on: whether any patrol is out at all. Off until staff turn it on.","most: the most roads with a patrol in the province at once (the page says 3).","stageMost: a cap for a world stage, by its id in war-stages.json, e.g. {\"peace\": 1}. With no stage, or none for the current one, most holds.","returnMinutes: how long a dead member takes to come back at its point. leash: how far one strays from its point.","tier: the difficulty tier the members fight at, or null for none.","roads: one patrol each. A road is refused if it is not in Tamriel, has fewer than 2 or more than 4 points, or a point is near a walled town.","Each point is one member, made from the base at the same place in bases. A road may set its own returnMinutes and leash.","After a change, run node scripts/dev/Build-StaffData.js, which carries this file inside gamemode.js (the server has no game/data beside it, #2873), commit both and deploy the gamemode. It takes effect at the next start or gamemode reload. A road turned off loses its members then."],"on":false,"most":3,"stageMost":{},"returnMinutes":45,"leash":1536,"tier":null,"roads":[{"id":"pale","name":"the Pale road","on":true,"world":"3c:Skyrim.esm","from":"where Immersive Patrols II stood its Justiciars in the Pale (that mod left the collection on 20 Dec 2026, #9569); the members are Skyrim's own Thalmor Soldier and Thalmor Wizard","bases":["a845f:Skyrim.esm","a845f:Skyrim.esm","a845f:Skyrim.esm","a8460:Skyrim.esm"],"points":[[42204.65,61535.45,-7697.89],[42792.77,58992.17,-7899.64],[42415.52,60846.96,-7642.09],[41325.44,59586.77,-7582.31]]},{"id":"haafingar","name":"the Haafingar road","on":true,"world":"3c:Skyrim.esm","from":"where Immersive Patrols II stood its Justiciars in Haafingar (that mod left the collection on 20 Dec 2026, #9569); the members are Skyrim's own Thalmor Soldier and Thalmor Wizard","bases":["a845f:Skyrim.esm","a845f:Skyrim.esm","a845f:Skyrim.esm","a8460:Skyrim.esm"],"points":[[-96155.64,90703.16,-10613],[-96411.34,90665.63,-10628.01],[-96272.46,90564.34,-10628.63],[-96112.45,90458.13,-10628.67]]},{"id":"hjaalmarch","name":"the Hjaalmarch road","on":true,"world":"3c:Skyrim.esm","from":"where Immersive Patrols II stood its Justiciars in Hjaalmarch (that mod left the collection on 20 Dec 2026, #9569); the members are Skyrim's own Thalmor Soldier and Thalmor Wizard","bases":["a845f:Skyrim.esm","a845f:Skyrim.esm","a845f:Skyrim.esm","a8460:Skyrim.esm"],"points":[[-54940.8,60060.26,-13541.87],[-55096.18,60241.4,-13532.52],[-55182.89,60086.05,-13502.88],[-55383.89,60339.38,-13504.62]]}]}
+"thalmor-patrols.json":{"version":1,"about":["Thalmor patrols (#1390, docs/systems/thalmor.md). Staff settings, naming nobody.","on: whether any patrol is out at all. Off until staff turn it on.","most: the most roads with a patrol in the province at once (the page says 3).","stageMost: a cap for a world stage, by its id in war-stages.json, e.g. {\"peace\": 1}. With no stage, or none for the current one, most holds.","returnMinutes: how long a dead member takes to come back at its point. leash: how far one strays from its point.","tier: the difficulty tier the members fight at, or null for none.","roads: one patrol each. A road is refused if it is not in Tamriel, has fewer than 2 or more than 4 points, or a point is near a walled town.","Each point is one member, made from the base at the same place in bases. A road may set its own returnMinutes and leash.","After a change, run node scripts/dev/Build-StaffData.js, which carries this file inside gamemode.js (the server has no game/data beside it, #2873), commit both and deploy the gamemode. It takes effect at the next start or gamemode reload. A road turned off loses its members then."],"on":false,"most":3,"stageMost":{},"returnMinutes":45,"leash":1536,"tier":null,"roads":[{"id":"pale","name":"the Pale road","on":true,"world":"3c:Skyrim.esm","from":"where Immersive Patrols II stood its Justiciars in the Pale (that mod left the collection on 20 Dec 2026, #9569); the members are Skyrim's own Thalmor Soldier and Thalmor Wizard","bases":["a845f:Skyrim.esm","a845f:Skyrim.esm","a845f:Skyrim.esm","a8460:Skyrim.esm"],"points":[[42204.65,61535.45,-7697.89],[42792.77,58992.17,-7899.64],[42415.52,60846.96,-7642.09],[41325.44,59586.77,-7582.31]]},{"id":"haafingar","name":"the Haafingar road","on":true,"world":"3c:Skyrim.esm","from":"where Immersive Patrols II stood its Justiciars in Haafingar (that mod left the collection on 20 Dec 2026, #9569); the members are Skyrim's own Thalmor Soldier and Thalmor Wizard","bases":["a845f:Skyrim.esm","a845f:Skyrim.esm","a845f:Skyrim.esm","a8460:Skyrim.esm"],"points":[[-96155.64,90703.16,-10613],[-96411.34,90665.63,-10628.01],[-96272.46,90564.34,-10628.63],[-96112.45,90458.13,-10628.67]]},{"id":"hjaalmarch","name":"the Hjaalmarch road","on":true,"world":"3c:Skyrim.esm","from":"where Immersive Patrols II stood its Justiciars in Hjaalmarch (that mod left the collection on 20 Dec 2026, #9569); the members are Skyrim's own Thalmor Soldier and Thalmor Wizard","bases":["a845f:Skyrim.esm","a845f:Skyrim.esm","a845f:Skyrim.esm","a8460:Skyrim.esm"],"points":[[-54940.8,60060.26,-13541.87],[-55096.18,60241.4,-13532.52],[-55182.89,60086.05,-13502.88],[-55383.89,60339.38,-13504.62]]}]},
+"world-events.json":{"version":1,"about":"World events staff switch on and off on the Events tab of Staff World (#9721, #9722), one at a time or every one at once. Every event starts off, on Main and on Dev. While one is on, its groups stand at their points and its buildings and held cities cannot be claimed; switched off, its members are taken out of the world and the locks lift. A member killed stays gone until the event is switched off and on again. A held city's own people die when it is taken and stay dead when it is freed. Points were measured from Skyrim's own records (docs/systems/world-events.md says how). game/gamemode/world-events.ts reads this file and says how.","events":[{"id":"undead-uprising","name":"The undead uprising","about":"The remnants of the First Undead Uprising gather at the doors of Skyrim's dungeons in Hjaalmarch, west Whiterun hold, on the Pale and Winterhold border and in Falkreath hold, as Patrick's map shows them. A killed one is gone for the run.","leash":1024,"tier":2,"bodyMinutes":5,"groups":[{"id":"movarths-lair","name":"Movarth's Lair (Hjaalmarch)","world":"3c:Skyrim.esm","from":"four points round where the game puts anybody leaving Movarth's Lair by its door 15de9:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up","points":[[-31376.8,77289.1,-13680.6],[-31696.8,77289.1,-13680.6],[-31536.8,77449.1,-13680.6],[-31536.8,77129.1,-13680.6]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm","551b0:Skyrim.esm"]},{"id":"dead-mens-respite","name":"Dead Men's Respite (Hjaalmarch)","world":"3c:Skyrim.esm","from":"four points round where the game puts anybody leaving Dead Men's Respite by its door 62ed6:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up","points":[[-67104,54400,-10520],[-67424,54400,-10520],[-67264,54560,-10520],[-67264,54240,-10520]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm","38922:Skyrim.esm"]},{"id":"ustengrav","name":"Ustengrav (Hjaalmarch)","world":"3c:Skyrim.esm","from":"four points round where the game puts anybody leaving Ustengrav by its door 15d7b:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up","points":[[-22669.3,87983.8,-13732.8],[-22989.3,87983.8,-13732.8],[-22829.3,88143.8,-13732.8],[-22829.3,87823.8,-13732.8]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm","551b9:Skyrim.esm"]},{"id":"mzinchaleft","name":"Mzinchaleft (Hjaalmarch)","world":"3c:Skyrim.esm","from":"four points round where the game puts anybody leaving Mzinchaleft by its door 15e51:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up","points":[[5224.7,85783.6,-12836.2],[4904.7,85783.6,-12836.2],[5064.7,85943.6,-12836.2],[5064.7,85623.6,-12836.2]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm","551b0:Skyrim.esm"]},{"id":"folgunthur","name":"Folgunthur (Hjaalmarch)","world":"3c:Skyrim.esm","from":"four points round where the game puts anybody leaving Folgunthur by its door 15dc9:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up","points":[[-47890.9,92159.9,-13335.1],[-48210.9,92159.9,-13335.1],[-48050.9,92319.9,-13335.1],[-48050.9,91999.9,-13335.1]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm","38922:Skyrim.esm"]},{"id":"broken-fang-cave","name":"Broken Fang Cave (west Whiterun hold)","world":"3c:Skyrim.esm","from":"four points round where the game puts anybody leaving Broken Fang Cave by its door 15d6d:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up","points":[[-50999.6,-15236.7,-5668.2],[-51319.6,-15236.7,-5668.2],[-51159.6,-15076.7,-5668.2],[-51159.6,-15396.7,-5668.2]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm","551b9:Skyrim.esm"]},{"id":"rannveigs-fast","name":"Rannveig's Fast (west Whiterun hold)","world":"3c:Skyrim.esm","from":"four points round where the game puts anybody leaving Rannveig's Fast by its door 15e71:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up","points":[[-45086.1,27098.9,-4094.1],[-45406.1,27098.9,-4094.1],[-45246.1,27258.9,-4094.1],[-45246.1,26938.9,-4094.1]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm","551b0:Skyrim.esm"]},{"id":"dustmans-cairn","name":"Dustman's Cairn (west Whiterun hold)","world":"3c:Skyrim.esm","from":"four points round where the game puts anybody leaving Dustman's Cairn by its door f5b80:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up","points":[[-16979,18297,-6580],[-17299,18297,-6580],[-17139,18457,-6580],[-17139,18137,-6580]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm","38922:Skyrim.esm"]},{"id":"serpents-bluff","name":"Serpent's Bluff Redoubt (west Whiterun hold)","world":"3c:Skyrim.esm","from":"four points round where the game puts anybody leaving Serpent's Bluff Redoubt by its door 5ce60:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up","points":[[-98583.4,-5502.8,1435.4],[-98903.4,-5502.8,1435.4],[-98743.4,-5342.8,1435.4],[-98743.4,-5662.8,1435.4]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm","551b9:Skyrim.esm"]},{"id":"moldering-ruins","name":"Moldering Ruins (west Whiterun hold)","world":"3c:Skyrim.esm","from":"four points round where the game puts anybody leaving Moldering Ruins by its door 2801:Dawnguard.esm (the XTEL of its inside door), 160 units out and 48 up","points":[[-101662.1,4868.2,175.9],[-101982.1,4868.2,175.9],[-101822.1,5028.2,175.9],[-101822.1,4708.2,175.9]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm","551b0:Skyrim.esm"]},{"id":"yngvild","name":"Yngvild (the Pale and Winterhold border)","world":"3c:Skyrim.esm","from":"four points round where the game puts anybody leaving Yngvild by its door 15edc:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up","points":[[57997.1,116712.1,-12086.7],[57677.1,116712.1,-12086.7],[57837.1,116872.1,-12086.7],[57837.1,116552.1,-12086.7]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm","38922:Skyrim.esm"]},{"id":"hobs-fall-cave","name":"Hob's Fall Cave (the Pale and Winterhold border)","world":"3c:Skyrim.esm","from":"four points round where the game puts anybody leaving Hob's Fall Cave by its door 15e09:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up","points":[[68779.5,96097,-12120],[68459.5,96097,-12120],[68619.5,96257,-12120],[68619.5,95937,-12120]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm","551b9:Skyrim.esm"]},{"id":"ironbind-barrow","name":"Ironbind Barrow (the Pale and Winterhold border)","world":"3c:Skyrim.esm","from":"four points round where the game puts anybody leaving Ironbind Barrow by its door 3ed72:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up","points":[[71790.3,57765.1,-3771.5],[71470.3,57765.1,-3771.5],[71630.3,57925.1,-3771.5],[71630.3,57605.1,-3771.5]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm","551b0:Skyrim.esm"]},{"id":"silverdrift-lair","name":"Silverdrift Lair (the Pale and Winterhold border)","world":"3c:Skyrim.esm","from":"four points round where the game puts anybody leaving Silverdrift Lair by its door 15ea2:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up","points":[[59337.1,54983,-7819.6],[59017.1,54983,-7819.6],[59177.1,55143,-7819.6],[59177.1,54823,-7819.6]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm","38922:Skyrim.esm"]},{"id":"saarthal","name":"Saarthal (the Pale and Winterhold border)","world":"3c:Skyrim.esm","from":"four points round where the game puts anybody leaving Saarthal by its door 15e82:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up","points":[[92162.2,92059.1,-12727.7],[91842.2,92059.1,-12727.7],[92002.2,92219.1,-12727.7],[92002.2,91899.1,-12727.7]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm","551b9:Skyrim.esm"]},{"id":"halldirs-cairn","name":"Halldir's Cairn (Falkreath hold)","world":"3c:Skyrim.esm","from":"four points round where the game puts anybody leaving Halldir's Cairn by its door 15dfd:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up","points":[[-42888.4,-96300.2,37.2],[-43208.4,-96300.2,37.2],[-43048.4,-96140.2,37.2],[-43048.4,-96460.2,37.2]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm","551b0:Skyrim.esm"]},{"id":"shriekwind-bastion","name":"Shriekwind Bastion (Falkreath hold)","world":"3c:Skyrim.esm","from":"four points round where the game puts anybody leaving Shriekwind Bastion by its door a8128:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up","points":[[-27491.9,-72299.1,1203.7],[-27811.9,-72299.1,1203.7],[-27651.9,-72139.1,1203.7],[-27651.9,-72459.1,1203.7]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm","38922:Skyrim.esm"]},{"id":"ilinaltas-deep","name":"Ilinalta's Deep (Falkreath hold)","world":"3c:Skyrim.esm","from":"four points round where the game puts anybody leaving Ilinalta's Deep by its door 15e11:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up","points":[[-30942.6,-49247.3,728.9],[-31262.6,-49247.3,728.9],[-31102.6,-49087.3,728.9],[-31102.6,-49407.3,728.9]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm","551b9:Skyrim.esm"]},{"id":"bloodlet-throne","name":"Bloodlet Throne (Falkreath hold)","world":"3c:Skyrim.esm","from":"four points round where the game puts anybody leaving Bloodlet Throne by its door 16eb1:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up","points":[[714.3,-110495.6,15432],[394.3,-110495.6,15432],[554.3,-110335.6,15432],[554.3,-110655.6,15432]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm","551b0:Skyrim.esm"]},{"id":"north-skybound-watch","name":"Skybound Watch (Falkreath hold)","world":"3c:Skyrim.esm","from":"four points round where the game puts anybody leaving Skybound Watch by its door 49056:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up","points":[[32424.9,-59613,12646.7],[32104.9,-59613,12646.7],[32264.9,-59453,12646.7],[32264.9,-59773,12646.7]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm","38922:Skyrim.esm"]}],"locks":{"buildings":[],"holds":[]}},{"id":"undead-dungeon-doors","name":"The undead at the dungeon doors","about":"The dead walk out of Skyrim's other crypts and lairs: a few stand outside every dungeon Skyrim marks as a draugr crypt, a dragon priest's, vampire's or warlock's lair. A killed one is gone for the run.","leash":1024,"tier":2,"bodyMinutes":5,"groups":[{"id":"angarvunde","name":"Angarvunde","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Angarvunde by its door 15d50:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDraugrCrypt","points":[[113163.6,-97577.5,13673.6],[112923.6,-97438.9,13673.6],[112923.6,-97716.1,13673.6]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"ansilvund","name":"Ansilvund","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Ansilvund by its door 15d54:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeWarlockLair","points":[[174783.6,-35167.4,17.4],[174543.6,-35028.8,17.4],[174543.6,-35306,17.4]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"bleak-falls-barrow","name":"Bleak Falls Barrow","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Bleak Falls Barrow by its door 15da5:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDraugrCrypt","points":[[-2806.2,-43330.7,6189.1],[-3046.2,-43192.1,6189.1],[-3046.2,-43469.3,6189.1]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm"]},{"id":"boulderfall-cave","name":"Boulderfall Cave","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Boulderfall Cave by its door f52c2:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeWarlockLair","points":[[145759.6,-68599.1,10857.3],[145519.6,-68460.5,10857.3],[145519.6,-68737.7,10857.3]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"brittleshin-pass","name":"Brittleshin Pass","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Brittleshin Pass by its door 821c0:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeWarlockLair","points":[[-22967.7,-35516.3,-4089.5],[-23207.7,-35377.7,-4089.5],[-23207.7,-35654.9,-4089.5]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"cragwallow-slope","name":"Cragwallow Slope","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Cragwallow Slope by its door 15d8b:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeWarlockLair","points":[[156256,-2204.8,-6579.2],[156016,-2066.2,-6579.2],[156016,-2343.4,-6579.2]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm"]},{"id":"dimhollow-crypt","name":"Dimhollow Crypt","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Dimhollow Crypt by its door 2f6e:Dawnguard.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDraugrCrypt","points":[[5730.5,64870.3,-4903.9],[5490.5,65008.9,-4903.9],[5490.5,64731.7,-4903.9]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"redwater-den","name":"Redwater Den","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Redwater Den by its door 5eb4:Dawnguard.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeVampireLair","points":[[135621.5,-75689.1,11376.3],[135381.5,-75550.5,11376.3],[135381.5,-75827.7,11376.3]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"ruunvald","name":"Ruunvald","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Ruunvald by its door 13821:Dawnguard.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeWarlockLair","points":[[179798.9,-51567.7,4150.4],[179558.9,-51429.1,4150.4],[179558.9,-51706.3,4150.4]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm"]},{"id":"darklight-tower","name":"Darklight Tower","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Darklight Tower by its door 15d91:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeWarlockLair","points":[[148898.8,-116505,12825.1],[148658.8,-116366.4,12825.1],[148658.8,-116643.6,12825.1]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"fellglow-keep","name":"Fellglow Keep","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Fellglow Keep by its door 71aa3:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeWarlockLair","points":[[62536.8,8782.8,-1238.4],[62296.8,8921.4,-1238.4],[62296.8,8644.2,-1238.4]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"forelhost","name":"Forelhost","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Forelhost by its door 15dcb:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDragonPriestLair","points":[[183131.2,-113764.4,17910.3],[182891.2,-113625.8,17910.3],[182891.2,-113903,17910.3]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm"]},{"id":"forsaken-cave","name":"Forsaken Cave","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Forsaken Cave by its door 15dcd:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDraugrCrypt","points":[[87638.7,50781.9,-6327.7],[87398.7,50920.5,-6327.7],[87398.7,50643.3,-6327.7]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"geirmunds-hall","name":"Geirmund's Hall","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Geirmund's Hall by its door 15de7:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDraugrCrypt","points":[[89738.8,-64509.1,11049.3],[89498.8,-64370.5,11049.3],[89498.8,-64647.7,11049.3]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"haemars-shame","name":"Haemar's Shame","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Haemar's Shame by its door 52537:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeVampireLair","points":[[55173.9,-81474.9,15433.7],[54933.9,-81336.3,15433.7],[54933.9,-81613.5,15433.7]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm"]},{"id":"harmugstahl","name":"Harmugstahl","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Harmugstahl by its door 15e01:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeWarlockLair","points":[[-137063.3,55399.5,-7894.3],[-137303.3,55538.1,-7894.3],[-137303.3,55260.9,-7894.3]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"high-gate-ruins","name":"High Gate Ruins","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving High Gate Ruins by its door 15e03:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDragonPriestLair","points":[[-18677.9,105907.4,-12683],[-18917.9,106046,-12683],[-18917.9,105768.8,-12683]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"hillgrunds-tomb","name":"Hillgrund's Tomb","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Hillgrund's Tomb by its door 15ece:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDraugrCrypt","points":[[80567.6,-17761.1,-6782.8],[80327.6,-17622.5,-6782.8],[80327.6,-17899.7,-6782.8]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm"]},{"id":"kilkreath-ruins","name":"Kilkreath Ruins","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Kilkreath Ruins by its door 26cfa:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDragonPriestLair","points":[[-89963.7,99799.8,-7978.3],[-90203.7,99938.4,-7978.3],[-90203.7,99661.2,-7978.3]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"korvanjund","name":"Korvanjund","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Korvanjund by its door 15d85:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDraugrCrypt","points":[[55855.6,31732.9,-8539.6],[55615.6,31871.5,-8539.6],[55615.6,31594.3,-8539.6]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"maras-eye-pond","name":"Mara's Eye Pond","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Mara's Eye Pond by its door dbf4d:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeVampireLair","points":[[109118.9,9583.1,-9470.7],[108878.9,9721.7,-9470.7],[108878.9,9444.5,-9470.7]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm"]},{"id":"morvunskar","name":"Morvunskar","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Morvunskar by its door 15e4b:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeWarlockLair","points":[[119151.7,19795.6,-10205.2],[118911.7,19934.2,-10205.2],[118911.7,19657,-10205.2]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"nightcaller-temple","name":"Nightcaller Temple","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Nightcaller Temple by its door 17081:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeWarlockLair","points":[[40685.8,100425.2,-7147.3],[40445.8,100563.8,-7147.3],[40445.8,100286.6,-7147.3]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"northwatch-keep","name":"Northwatch Keep","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Northwatch Keep by its door 15e5b:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeWarlockLair","points":[[-145103.9,116978.5,-13634.9],[-145343.9,117117.1,-13634.9],[-145343.9,116839.9,-13634.9]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm"]},{"id":"pinemoon-cave","name":"Pinemoon Cave","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Pinemoon Cave by its door 15e61:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeVampireLair","points":[[-116184.5,92840.2,-7123.5],[-116424.5,92978.8,-7123.5],[-116424.5,92701.6,-7123.5]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"potemas-catacombs","name":"Potema's Catacombs","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Potema's Catacombs by its door 988dd:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeVampireLair","points":[[-60354.3,120777.3,-9164],[-60594.3,120915.9,-9164],[-60594.3,120638.7,-9164]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"ragnvald","name":"Ragnvald","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Ragnvald by its door 15e6f:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDragonPriestLair","points":[[-176228.8,27740.8,476.5],[-176468.8,27879.4,476.5],[-176468.8,27602.2,476.5]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm"]},{"id":"reachcliff-cave","name":"Reachcliff Cave","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Reachcliff Cave by its door 15ee0:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDraugrCrypt","points":[[-134200.8,-11681.4,-5229.5],[-134440.8,-11542.8,-5229.5],[-134440.8,-11820,-5229.5]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"reachwater-rock","name":"Reachwater Rock","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Reachwater Rock by its door 15e75:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDraugrCrypt","points":[[-140776,-3536,-7211],[-141016,-3397.4,-7211],[-141016,-3674.6,-7211]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"shroud-hearth-barrow","name":"Shroud Hearth Barrow","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Shroud Hearth Barrow by its door 6ccbc:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDraugrCrypt","points":[[79984,-62032,11232],[79744,-61893.4,11232],[79744,-62170.6,11232]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm"]},{"id":"snow-veil-sanctum","name":"Snow Veil Sanctum","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Snow Veil Sanctum by its door 20a87:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDraugrCrypt","points":[[137500,76615.2,-11009],[137260,76753.8,-11009],[137260,76476.6,-11009]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"soljunds-sinkhole","name":"Soljund's Sinkhole","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Soljund's Sinkhole by its door 15eae:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDraugrCrypt","points":[[-117645.5,6016.7,-5493.3],[-117885.5,6155.3,-5493.3],[-117885.5,5878.1,-5493.3]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"sunderstone-gorge","name":"Sunderstone Gorge","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Sunderstone Gorge by its door f5ea7:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeWarlockLair","points":[[-60238.1,-38308.1,-679.6],[-60478.1,-38169.5,-679.6],[-60478.1,-38446.7,-679.6]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm"]},{"id":"valthume","name":"Valthume","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Valthume by its door 8d5ca:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDragonPriestLair","points":[[-115055.4,-32866,489.1],[-115295.4,-32727.4,489.1],[-115295.4,-33004.6,489.1]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"volskygge","name":"Volskygge","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Volskygge by its door 15ecc:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDragonPriestLair","points":[[-132370.6,91964,-6941.9],[-132610.6,92102.6,-6941.9],[-132610.6,91825.4,-6941.9]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"volunruud","name":"Volunruud","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Volunruud by its door 15e05:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDraugrCrypt","points":[[10017.6,31705.3,-1530.2],[9777.6,31843.9,-1530.2],[9777.6,31566.7,-1530.2]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm"]},{"id":"wolfskull-cave","name":"Wolfskull Cave","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Wolfskull Cave by its door 15ed8:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeWarlockLair","points":[[-96656,107384.7,-6074.5],[-96896,107523.3,-6074.5],[-96896,107246.1,-6074.5]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"yngol-barrow","name":"Yngol Barrow","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Yngol Barrow by its door 15e1d:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDraugrCrypt","points":[[158609.7,47160.3,-13554.7],[158369.7,47298.9,-13554.7],[158369.7,47021.7,-13554.7]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"ysgramors-tomb","name":"Ysgramor's Tomb","world":"3c:Skyrim.esm","from":"three points round where the game puts anybody leaving Ysgramor's Tomb by its door 197f0:Skyrim.esm (the XTEL of its inside door), 160 units out and 48 up; Skyrim marks it LocTypeDraugrCrypt","points":[[94989.5,120776.2,-13471.4],[94749.5,120914.8,-13471.4],[94749.5,120637.6,-13471.4]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm"]}],"locks":{"buildings":[],"holds":[]}},{"id":"undead-roads","name":"The undead on the roads","about":"Small groups of the dead wander the roads and hillsides, five in each hold, where Skyrim's own wandering creatures would be. A killed one is gone for the run.","leash":1024,"tier":2,"bodyMinutes":5,"groups":[{"id":"roads-eastmarch-1","name":"On the roads of Eastmarch, 1","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[133928.3,-19179.6,-10470.2],[133703.3,-19049.7,-10470.2],[133703.3,-19309.5,-10470.2]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"roads-eastmarch-2","name":"On the roads of Eastmarch, 2","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[170947.9,48935.7,-13438.2],[170722.9,49065.6,-13438.2],[170722.9,48805.8,-13438.2]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"roads-eastmarch-3","name":"On the roads of Eastmarch, 3","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[193147.7,-35578.2,12286.6],[192922.7,-35448.3,12286.6],[192922.7,-35708.1,12286.6]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm"]},{"id":"roads-eastmarch-4","name":"On the roads of Eastmarch, 4","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[98857.7,19281.9,-6482.7],[98632.7,19411.8,-6482.7],[98632.7,19152,-6482.7]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"roads-eastmarch-5","name":"On the roads of Eastmarch, 5","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[92546.1,-33496.4,-2860.9],[92321.1,-33366.5,-2860.9],[92321.1,-33626.3,-2860.9]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"roads-falkreath-1","name":"On the roads of Falkreath hold, 1","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[-31938.7,-44928,911.4],[-32163.7,-44798.1,911.4],[-32163.7,-45057.9,911.4]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm"]},{"id":"roads-falkreath-2","name":"On the roads of Falkreath hold, 2","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[58335.3,-76198,12916.1],[58110.3,-76068.1,12916.1],[58110.3,-76327.9,12916.1]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"roads-falkreath-3","name":"On the roads of Falkreath hold, 3","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[2594.3,-114392.8,14964],[2369.3,-114262.9,14964],[2369.3,-114522.7,14964]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"roads-falkreath-4","name":"On the roads of Falkreath hold, 4","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[-46376.4,-95516.8,633.2],[-46601.4,-95386.9,633.2],[-46601.4,-95646.7,633.2]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm"]},{"id":"roads-falkreath-5","name":"On the roads of Falkreath hold, 5","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[16702.2,-59527.6,4744.5],[16477.2,-59397.7,4744.5],[16477.2,-59657.5,4744.5]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"roads-haafingar-1","name":"On the roads of Haafingar, 1","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[-88739.9,115583.7,-4489.5],[-88964.9,115713.6,-4489.5],[-88964.9,115453.8,-4489.5]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"roads-haafingar-2","name":"On the roads of Haafingar, 2","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[-145941,121020.6,-13675.2],[-146166,121150.5,-13675.2],[-146166,120890.7,-13675.2]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm"]},{"id":"roads-haafingar-3","name":"On the roads of Haafingar, 3","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[-85519.2,59806.2,-11375.6],[-85744.2,59936.1,-11375.6],[-85744.2,59676.3,-11375.6]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"roads-haafingar-4","name":"On the roads of Haafingar, 4","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[-42064.5,119541.9,-13895.7],[-42289.5,119671.8,-13895.7],[-42289.5,119412,-13895.7]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"roads-haafingar-5","name":"On the roads of Haafingar, 5","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[-68001.2,149155.8,-13874.2],[-68226.2,149285.7,-13874.2],[-68226.2,149025.9,-13874.2]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm"]},{"id":"roads-hjaalmarch-1","name":"On the roads of Hjaalmarch, 1","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[-61800.9,26492.5,-6640.7],[-62025.9,26622.4,-6640.7],[-62025.9,26362.6,-6640.7]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"roads-hjaalmarch-2","name":"On the roads of Hjaalmarch, 2","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[-27458.8,100176,-13746.1],[-27683.8,100305.9,-13746.1],[-27683.8,100046.1,-13746.1]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"roads-hjaalmarch-3","name":"On the roads of Hjaalmarch, 3","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[-88979.2,80906.4,-12793.8],[-89204.2,81036.3,-12793.8],[-89204.2,80776.5,-12793.8]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm"]},{"id":"roads-hjaalmarch-4","name":"On the roads of Hjaalmarch, 4","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[-9326.1,40482.7,-2672.3],[-9551.1,40612.6,-2672.3],[-9551.1,40352.8,-2672.3]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"roads-hjaalmarch-5","name":"On the roads of Hjaalmarch, 5","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[-46478.3,59793,-11874.9],[-46703.3,59922.9,-11874.9],[-46703.3,59663.1,-11874.9]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"roads-pale-1","name":"On the roads of the Pale, 1","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[43517.3,54332.6,-9278.6],[43292.3,54462.5,-9278.6],[43292.3,54202.7,-9278.6]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm"]},{"id":"roads-pale-2","name":"On the roads of the Pale, 2","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[112434.9,36036,-11170.9],[112209.9,36165.9,-11170.9],[112209.9,35906.1,-11170.9]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"roads-pale-3","name":"On the roads of the Pale, 3","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[-4153.8,103865.4,-11319.8],[-4378.8,103995.3,-11319.8],[-4378.8,103735.5,-11319.8]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"roads-pale-4","name":"On the roads of the Pale, 4","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[42249.9,110082.2,-12070.6],[42024.9,110212.1,-12070.6],[42024.9,109952.3,-12070.6]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm"]},{"id":"roads-pale-5","name":"On the roads of the Pale, 5","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[76099.8,18374.1,1412.5],[75874.8,18504,1412.5],[75874.8,18244.2,1412.5]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"roads-reach-1","name":"On the roads of the Reach, 1","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[-131834.6,-19888.5,1516],[-132059.6,-19758.6,1516],[-132059.6,-20018.4,1516]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"roads-reach-2","name":"On the roads of the Reach, 2","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[-8549.6,17899,-6655.3],[-8774.6,18028.9,-6655.3],[-8774.6,17769.1,-6655.3]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm"]},{"id":"roads-reach-3","name":"On the roads of the Reach, 3","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[-154007.2,74088.1,-4910.6],[-154232.2,74218,-4910.6],[-154232.2,73958.2,-4910.6]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"roads-reach-4","name":"On the roads of the Reach, 4","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[-98965,27114.6,-2839.9],[-99190,27244.5,-2839.9],[-99190,26984.7,-2839.9]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"roads-reach-5","name":"On the roads of the Reach, 5","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[-111131.5,70130.8,-10851.1],[-111356.5,70260.7,-10851.1],[-111356.5,70000.9,-10851.1]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm"]},{"id":"roads-rift-1","name":"On the roads of the Rift, 1","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[140965.7,-76774.5,11070],[140740.7,-76644.6,11070],[140740.7,-76904.4,11070]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"roads-rift-2","name":"On the roads of the Rift, 2","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[207917.7,-118041,12242.8],[207692.7,-117911.1,12242.8],[207692.7,-118170.9,12242.8]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"roads-rift-3","name":"On the roads of the Rift, 3","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[79751.9,-93953.8,16288.3],[79526.9,-93823.9,16288.3],[79526.9,-94083.7,16288.3]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm"]},{"id":"roads-rift-4","name":"On the roads of the Rift, 4","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[103419.3,-34553.3,-5653.9],[103194.3,-34423.4,-5653.9],[103194.3,-34683.2,-5653.9]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"roads-rift-5","name":"On the roads of the Rift, 5","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[183164.5,-52479.9,7300.8],[182939.5,-52350,7300.8],[182939.5,-52609.8,7300.8]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"roads-whiterun-1","name":"On the roads of Whiterun hold, 1","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[-14417,3801.4,-6884.7],[-14642,3931.3,-6884.7],[-14642,3671.5,-6884.7]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm"]},{"id":"roads-whiterun-2","name":"On the roads of Whiterun hold, 2","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[65308.7,4504.4,-938.9],[65083.7,4634.3,-938.9],[65083.7,4374.5,-938.9]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"roads-whiterun-3","name":"On the roads of Whiterun hold, 3","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[-93233.5,13394.3,-1506],[-93458.5,13524.2,-1506],[-93458.5,13264.4,-1506]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"roads-whiterun-4","name":"On the roads of Whiterun hold, 4","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[33693.7,-27065.9,-1234.6],[33468.7,-26936,-1234.6],[33468.7,-27195.8,-1234.6]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm"]},{"id":"roads-whiterun-5","name":"On the roads of Whiterun hold, 5","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[22992.3,20632.7,-3899.4],[22767.3,20762.6,-3899.4],[22767.3,20502.8,-3899.4]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"roads-winterhold-1","name":"On the roads of Winterhold hold, 1","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[124287.2,60363.5,-3332.8],[124062.2,60493.4,-3332.8],[124062.2,60233.6,-3332.8]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"roads-winterhold-2","name":"On the roads of Winterhold hold, 2","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[119748.9,131198.9,-13843.6],[119523.9,131328.8,-13843.6],[119523.9,131069,-13843.6]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm"]},{"id":"roads-winterhold-3","name":"On the roads of Winterhold hold, 3","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[70470.2,71128.1,-2586.2],[70245.2,71258,-2586.2],[70245.2,70998.2,-2586.2]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"roads-winterhold-4","name":"On the roads of Winterhold hold, 4","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[177469.1,66117.6,-13853.6],[177244.1,66247.5,-13853.6],[177244.1,65987.7,-13853.6]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","b1f96:Skyrim.esm"]},{"id":"roads-winterhold-5","name":"On the roads of Winterhold hold, 5","world":"3c:Skyrim.esm","from":"three points round a spot where Skyrim stands its wandering creatures (LvlAmbientCreatures), picked five a hold as far apart as they go, 150 units out and 48 up","points":[[150314.5,93611.1,-13896],[150089.5,93741,-13896],[150089.5,93481.2,-13896]],"bases":["5593f:Skyrim.esm","2d1e0:Skyrim.esm","2d1fc:Skyrim.esm"]}],"locks":{"buildings":[],"holds":[]}},{"id":"held-markarth","name":"Markarth held by the Forsworn","about":"The Forsworn took Markarth after the uprising and hold its streets and Understone Keep. Its own people are dead.","leash":768,"tier":2,"bodyMinutes":5,"town":{"worlds":["16d71:Skyrim.esm"],"squares":{"3c:Skyrim.esm":["-39,0","-39,2","-40,0","-41,1","-42,0","-42,1","-43,0","-43,1"]}},"groups":[{"id":"streets-1","name":"The streets, 1","world":"16d71:Skyrim.esm","from":"where the city guards of the game stood (their placed actors, cut by the catalogue)","points":[[-178116.1,3680.6,-2234.9],[-177944.5,3851.7,-2398.9],[-177874.5,3652.7,-2398.9],[-177830.9,3367.9,-2393.1]],"bases":["ad7b4:Skyrim.esm","43bde:Skyrim.esm","ad7b5:Skyrim.esm","43be4:Skyrim.esm"]},{"id":"streets-2","name":"The streets, 2","world":"16d71:Skyrim.esm","from":"where the city guards of the game stood (their placed actors, cut by the catalogue)","points":[[-178583.5,5298.9,-2169.6],[-178751.5,5128.3,-2168.3],[-178521.3,5049.9,-2176.8],[-178267.4,5107.8,-2158.3]],"bases":["43bde:Skyrim.esm","ad7b5:Skyrim.esm","43be4:Skyrim.esm","43bdd:Skyrim.esm"]},{"id":"streets-3","name":"The streets, 3","world":"16d71:Skyrim.esm","from":"where the city guards of the game stood (their placed actors, cut by the catalogue)","points":[[-177671.4,4779,-2706.4],[-177744.8,4647.9,-2640.5],[-177968.8,4588.4,-2492],[-177567.8,4046.6,-2635.2]],"bases":["ad7b5:Skyrim.esm","43be4:Skyrim.esm","43bdd:Skyrim.esm","f9616:Skyrim.esm"]},{"id":"markarthunderstonekeep","name":"Understone Keep","world":"16df2:Skyrim.esm","from":"where the game's own people of Understone Keep stood","points":[[-4416,1952,6896],[270.3,2007.4,6898.6],[-3434.5,2669.8,6883.2],[-3037,2662.7,6882.3]],"bases":["43bde:Skyrim.esm","ad7b5:Skyrim.esm","43be4:Skyrim.esm","43bdd:Skyrim.esm"]},{"id":"markarthsilverbloodinn","name":"The Silver-Blood Inn","world":"16dfe:Skyrim.esm","from":"where the game's own people of the Silver-Blood Inn stood","points":[[-4383.1,-985.4,144],[-5614,-1259.8,-8],[-4019.7,-1594.5,178.4],[-6858.6,-1032.6,144]],"bases":["43bde:Skyrim.esm","ad7b5:Skyrim.esm","43be4:Skyrim.esm","43bdd:Skyrim.esm"]},{"id":"markarthtempleofdibella","name":"The Temple of Dibella","world":"16df3:Skyrim.esm","from":"where the game's own people of the Temple of Dibella stood","points":[[-1833.8,-59.6,77.2],[-1756.4,70.3,76],[-1989.3,-6.5,72.3]],"bases":["43bde:Skyrim.esm","ad7b5:Skyrim.esm","43be4:Skyrim.esm"]}],"locks":{"buildings":["15237:Skyrim.esm","161ed:Skyrim.esm","16203:Skyrim.esm","16d72:Skyrim.esm","16df2:Skyrim.esm","16df3:Skyrim.esm","16df4:Skyrim.esm","16df5:Skyrim.esm","16df6:Skyrim.esm","16df7:Skyrim.esm","16dfa:Skyrim.esm","16dfb:Skyrim.esm","16dfc:Skyrim.esm","16dfd:Skyrim.esm","16dfe:Skyrim.esm","16dff:Skyrim.esm","16e00:Skyrim.esm","18be9:Skyrim.esm","1c389:Skyrim.esm","200a:JKs Skyrim.esp","23fd4:Skyrim.esm","2429d:Populated Cities Towns Villages Legendary.esp","30313:Skyrim.esm","36a72:Skyrim.esm","3ea9d:Skyrim.esm","46ff9:Skyrim.esm","473ca:Skyrim.esm","4740e:Skyrim.esm","49f:JK's Markarth Outskirts.esp","4a1:JK's Markarth Outskirts.esp","4bbac:SkyrimSewers.esp","4be:JK's Markarth Outskirts.esp","4d322:SkyrimSewers.esp","547f0:Skyrim.esm","597d4:Skyrim.esm","8ba:JK's Markarth Outskirts.esp","8e906:Skyrim.esm","961:JK's Markarth Outskirts.esp","980:JK's Markarth Outskirts.esp","981:JK's Markarth Outskirts.esp","991:JK's Markarth Outskirts.esp","99b:JK's Markarth Outskirts.esp"],"holds":["markarth"]}},{"id":"held-riften","name":"Riften held by the Black-Briar group","about":"The Black-Briar group holds Riften with hired muscle in its streets, Mistveil Keep and the Bee and Barb. Its own people are dead.","leash":768,"tier":2,"bodyMinutes":5,"town":{"worlds":["16bb4:Skyrim.esm"],"squares":{"3c:Skyrim.esm":["41,-23","41,-24","42,-20","42,-21","42,-22","42,-23","43,-20","43,-21","43,-23","48,-24","48,-25"]}},"groups":[{"id":"streets-1","name":"The streets, 1","world":"16bb4:Skyrim.esm","from":"where the city guards of the game stood (their placed actors, cut by the catalogue)","points":[[176508.5,-99903.2,11202.7],[176285.6,-99857.6,11211.4],[176454.4,-99628,11200.3],[176222.1,-99658,11203.4]],"bases":["39cf9:Skyrim.esm","1bcd8:Skyrim.esm","39d01:Skyrim.esm","37c02:Skyrim.esm"]},{"id":"streets-2","name":"The streets, 2","world":"16bb4:Skyrim.esm","from":"where the city guards of the game stood (their placed actors, cut by the catalogue)","points":[[177014.1,-98692.1,11187.5],[176833.3,-98923,11195.3],[177053.6,-99109.2,11204.2],[176667.5,-99020,11187.6]],"bases":["1bcd8:Skyrim.esm","39d01:Skyrim.esm","37c02:Skyrim.esm","39d68:Skyrim.esm"]},{"id":"streets-3","name":"The streets, 3","world":"16bb4:Skyrim.esm","from":"where the city guards of the game stood (their placed actors, cut by the catalogue)","points":[[176216.1,-99098.3,11193.3],[176548.6,-99196.8,11190.1],[176169.1,-99462.4,11196.3],[176639.5,-99351.9,11191.6]],"bases":["39d01:Skyrim.esm","37c02:Skyrim.esm","39d68:Skyrim.esm","39cff:Skyrim.esm"]},{"id":"riftenmistveilkeep","name":"Mistveil Keep","world":"16bd2:Skyrim.esm","from":"where the game's own people of Mistveil Keep stood","points":[[-1695.7,999.7,128],[-1337.4,926.7,128],[-1226.4,1024,128],[-1414.2,795.5,128]],"bases":["1bcd8:Skyrim.esm","39d01:Skyrim.esm","37c02:Skyrim.esm","39d68:Skyrim.esm"]},{"id":"riftenbeeandbarb","name":"The Bee and Barb","world":"16bdf:Skyrim.esm","from":"where the game's own people of the Bee and Barb stood","points":[[22.6,-692.7,63],[268.9,316,64],[693.5,-15.7,64],[657.9,-214.7,64]],"bases":["1bcd8:Skyrim.esm","39d01:Skyrim.esm","37c02:Skyrim.esm","39d68:Skyrim.esm"]},{"id":"riftentempleofmara","name":"The Temple of Mara","world":"16bd7:Skyrim.esm","from":"where the game's own people of the Temple of Mara stood","points":[[-1717.2,104.9,64],[-1717.2,232.9,64],[-1717.2,-23.1,64]],"bases":["1bcd8:Skyrim.esm","39d01:Skyrim.esm","37c02:Skyrim.esm"]}],"locks":{"buildings":["1017e9:Skyrim.esm","104ba5:Skyrim.esm","109d6d:Riften Expansion.esp","14c095:Riften Expansion.esp","16bce:Skyrim.esm","16bcf:Skyrim.esm","16bd0:Skyrim.esm","16bd1:Skyrim.esm","16bd2:Skyrim.esm","16bd3:Skyrim.esm","16bd4:Skyrim.esm","16bd5:Skyrim.esm","16bd6:Skyrim.esm","16bd7:Skyrim.esm","16bd8:Skyrim.esm","16bd9:Skyrim.esm","16bda:Skyrim.esm","16bdb:Skyrim.esm","16bdc:Skyrim.esm","16bdd:Skyrim.esm","16bde:Skyrim.esm","16bdf:Skyrim.esm","18be0:Skyrim.esm","1bc206:Riften Expansion.esp","1c64aa:Riften Expansion.esp","1c64ab:Riften Expansion.esp","1c64ac:Riften Expansion.esp","1cbc:JKs Skyrim.esp","1e9e2b:Riften Expansion.esp","23896:JKs Skyrim.esp","2389e:JKs Skyrim.esp","238d5:JKs Skyrim.esp","24174:Populated Cities Towns Villages Legendary.esp","2f1663:Riften Expansion.esp","37cc6:Skyrim.esm","38e652:Riften Expansion.esp","3b696:Skyrim.esm","3b698:Skyrim.esm","3b87d:Skyrim.esm","422ac:Skyrim.esm","45a1d:Skyrim.esm","4d18e:Riften Expansion.esp","53081:Skyrim.esm","78eda:Skyrim.esm","827:JK's Riften Outskirts.esp","89d51:Skyrim.esm","8a04c:Riften Expansion.esp","8c0:JK's Riften Outskirts.esp","98e6f:Skyrim.esm","98e71:Skyrim.esm","9933d:Skyrim.esm","9934f:Skyrim.esm","9ccdd:Skyrim.esm","9ccde:Skyrim.esm","9ccdf:Skyrim.esm","9e578:Skyrim.esm","9e57a:Skyrim.esm","9e580:Skyrim.esm","a1bfd:Skyrim.esm","a37a0:Riften Expansion.esp","a6d8e:Skyrim.esm","a8b23:Skyrim.esm","a8b24:Skyrim.esm","aac5:Riften Expansion.esp","b7373:Skyrim.esm","b8f39:Skyrim.esm","cc3f6:Riften Expansion.esp","cc527:Skyrim.esm","cc530:Skyrim.esm","cc531:Skyrim.esm","cc616:Riften Expansion.esp","e5dd9:Riften Expansion.esp","e6114:Riften Expansion.esp","e6a:JKs Skyrim.esp","f9046:Skyrim.esm","gate:riften-main"],"holds":["riften"]}},{"id":"held-falkreath","name":"Falkreath held by the undead","about":"The undead and the Black Worm cult hold Falkreath, the city of graves. Its own people are dead.","leash":768,"tier":2,"bodyMinutes":5,"town":{"worlds":[],"squares":{"3c:Skyrim.esm":["-10,-23","-6,-21","-7,-21","-7,-22","-8,-21","-8,-22","-8,-23","-9,-21","-9,-22","-9,-23"]}},"groups":[{"id":"streets-1","name":"The streets, 1","world":"3c:Skyrim.esm","from":"where the city guards of the game stood (their placed actors, cut by the catalogue)","points":[[-33994.2,-89201.9,-3052.1],[-33839.2,-89215.3,-3059],[-34190.3,-89247.1,-3056.9],[-33877.2,-89385.8,-3050.9]],"bases":["551b0:Skyrim.esm","2d1fd:Skyrim.esm","5593e:Skyrim.esm","2d1de:Skyrim.esm"]},{"id":"streets-2","name":"The streets, 2","world":"3c:Skyrim.esm","from":"where the city guards of the game stood (their placed actors, cut by the catalogue)","points":[[-34253.6,-89534.7,-3021],[-34098.9,-89544.4,-3034.8],[-34357.5,-89367.4,-3052.1],[-33634.9,-89359.9,-3063.2]],"bases":["2d1fd:Skyrim.esm","5593e:Skyrim.esm","2d1de:Skyrim.esm","551b9:Skyrim.esm"]},{"id":"falkreathjarlslonghouse","name":"The Jarl's Longhouse","world":"13a79:Skyrim.esm","from":"where the game's own people of the Jarl's Longhouse stood","points":[[-632.2,113.6,0]],"bases":["2d1fd:Skyrim.esm"]},{"id":"falkreathdeadmansdrink","name":"Dead Man's Drink","world":"3a184:Skyrim.esm","from":"where the game's own people of Dead Man's Drink stood","points":[[1134.4,-260.3,0],[8.6,-49.4,0],[-348.8,-99.9,0]],"bases":["2d1fd:Skyrim.esm","5593e:Skyrim.esm","2d1de:Skyrim.esm"]}],"locks":{"buildings":["13a71:Skyrim.esm","13a72:Skyrim.esm","13a73:Skyrim.esm","13a76:Skyrim.esm","13a78:Skyrim.esm","13a79:Skyrim.esm","1a07:JKs Skyrim.esp","1a43:JKs Skyrim.esp","1a75:JKs Skyrim.esp","23cd0:Populated Cities Towns Villages Legendary.esp","23de4:JKs Skyrim.esp","23de5:JKs Skyrim.esp","23df5:JKs Skyrim.esp","23dff:JKs Skyrim.esp","23f12:JKs Skyrim.esp","3a183:Skyrim.esm","3a184:Skyrim.esm","ef324:Skyrim.esm","ef325:Skyrim.esm"],"holds":["falkreath"]}},{"id":"held-winterhold","name":"Winterhold held by necromancers","about":"Necromancers and warlocks hold Winterhold and its College. Their own people are dead.","leash":768,"tier":2,"bodyMinutes":5,"town":{"worlds":[],"squares":{"3c:Skyrim.esm":["26,23","26,24","26,25","26,26","27,23","27,24","27,25","27,26","27,27","28,23","28,26","28,27","29,27"]}},"groups":[{"id":"streets-1","name":"The streets, 1","world":"3c:Skyrim.esm","from":"where the city guards of the game stood (their placed actors, cut by the catalogue)","points":[[110290.4,100463.1,-9032],[110471,100546.1,-9032],[110079.1,100343,-9032]],"bases":["551b0:Skyrim.esm","551b8:Skyrim.esm","551bb:Skyrim.esm"]},{"id":"winterholdjarlslonghouse","name":"The Jarl's Longhouse","world":"13818:Skyrim.esm","from":"where the game's own people of the Jarl's Longhouse stood","points":[[573.8,1047.6,263],[-30.3,914,0],[-213.8,521.1,0]],"bases":["551b8:Skyrim.esm","551bb:Skyrim.esm","551b9:Skyrim.esm"]},{"id":"winterholdthefrozenhearth","name":"The Frozen Hearth","world":"13814:Skyrim.esm","from":"where the game's own people of the Frozen Hearth stood","points":[[1944.8,696.5,0],[1986.1,-209.8,0],[1470.5,17.3,0],[1912.5,-37.1,2.8]],"bases":["551b8:Skyrim.esm","551bb:Skyrim.esm","551b9:Skyrim.esm","44cdf:Skyrim.esm"]},{"id":"winterholdcollegehallofcountenan","name":"The College's Hall of Countenance","world":"1380f:Skyrim.esm","from":"where the game's own people of the College's Hall of Countenance stood","points":[[530.3,30.1,6.8],[-600.2,109.6,28.6],[-376.5,394.6,-384],[403.2,-356.7,-384]],"bases":["551b8:Skyrim.esm","551bb:Skyrim.esm","551b9:Skyrim.esm","44cdf:Skyrim.esm"]},{"id":"winterholdcollegehallofattainmen","name":"The College's Hall of Attainment","world":"cab91:Skyrim.esm","from":"where the game's own people of the College's Hall of Attainment stood","points":[[413.9,349,0],[-334.6,426.5,0],[361.4,-506.4,0],[-529.6,12.8,-384]],"bases":["551b8:Skyrim.esm","551bb:Skyrim.esm","551b9:Skyrim.esm","44cdf:Skyrim.esm"]}],"locks":{"buildings":["1380e:Skyrim.esm","1380f:Skyrim.esm","13810:Skyrim.esm","13812:Skyrim.esm","13813:Skyrim.esm","13814:Skyrim.esm","13818:Skyrim.esm","27ea3:Populated Cities Towns Villages Legendary.esp","2bcd7:Skyrim.esm","37a7d:Skyrim.esm","5d01d:Skyrim.esm","7743:JKs Skyrim.esp","774d:JKs Skyrim.esp","774e:JKs Skyrim.esp","77d4:JKs Skyrim.esp","7e4b:JKs Skyrim.esp","8f51:JKs Skyrim.esp","ae783:Skyrim.esm","cab91:Skyrim.esm","cab92:Skyrim.esm"],"holds":["winterhold"]}},{"id":"held-whiterun","name":"Whiterun held by its corrupt court","about":"Something corrupts the court of Whiterun. The undead walk its streets and necromancers keep Dragonsreach. Its own people are dead.","leash":768,"tier":2,"bodyMinutes":5,"town":{"worlds":["1a26f:Skyrim.esm","46033:Skyrim.esm"],"squares":{"3c:Skyrim.esm":["3,-1","3,-2","3,-3","3,-4","4,-1","4,-2","4,-3","4,-4","5,-1","5,-2","5,-3","5,-4","5,-5","6,-1","6,-2","6,-3","6,-5","6,-6","6,0","7,-1","7,-5","7,0","8,-5"]}},"groups":[{"id":"streets-1","name":"The streets, 1","world":"1a26f:Skyrim.esm","from":"where the city guards of the game stood (their placed actors, cut by the catalogue)","points":[[27182.5,1654.8,-1324.6],[26964.7,1648.7,-1427],[26996.9,1847.4,-1319.8],[26832.6,1515.9,-1461.9]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","38906:Skyrim.esm","2d1de:Skyrim.esm"]},{"id":"streets-2","name":"The streets, 2","world":"1a26f:Skyrim.esm","from":"where the city guards of the game stood (their placed actors, cut by the catalogue)","points":[[28599.5,-600.5,-1360.5],[28408.7,-578.6,-1360.5],[28407,-395.7,-1360.5],[28248.4,-400.3,-1360.5]],"bases":["2d1fd:Skyrim.esm","38906:Skyrim.esm","2d1de:Skyrim.esm","5593f:Skyrim.esm"]},{"id":"streets-3","name":"The streets, 3","world":"1a26f:Skyrim.esm","from":"where the city guards of the game stood (their placed actors, cut by the catalogue)","points":[[26079.1,1905.5,-1434.6],[26234.4,1909.1,-1434.6],[26230.2,1747.6,-1434.6],[26441.9,2134.4,-1371.6]],"bases":["38906:Skyrim.esm","2d1de:Skyrim.esm","5593f:Skyrim.esm","2d1e0:Skyrim.esm"]},{"id":"whiterundragonsreach","name":"Dragonsreach","world":"165a3:Skyrim.esm","from":"where the game's own people of Dragonsreach stood","points":[[-289.8,2852.1,10.1],[-901.9,-68.9,-317.2],[1083.3,2025.5,-80],[-304,1616,-80]],"bases":["551b9:Skyrim.esm","551bb:Skyrim.esm","551b8:Skyrim.esm","551b0:Skyrim.esm"]},{"id":"whiterunbanneredmare","name":"The Bannered Mare","world":"1605e:Skyrim.esm","from":"where the game's own people of the Bannered Mare stood","points":[[-122,-55.4,64],[-136.2,-699.6,69.2],[44.1,27.8,68],[66.3,-580,67.6]],"bases":["2d1fd:Skyrim.esm","38906:Skyrim.esm","2d1de:Skyrim.esm","5593f:Skyrim.esm"]},{"id":"whiteruntempleofkynareth","name":"The Temple of Kynareth","world":"165a7:Skyrim.esm","from":"where the game's own people of the Temple of Kynareth stood","points":[[353.9,-62.5,64],[562,49,63],[514.5,292.7,64],[231.1,76.6,54]],"bases":["2d1fd:Skyrim.esm","38906:Skyrim.esm","2d1de:Skyrim.esm","5593f:Skyrim.esm"]}],"locks":{"buildings":["10c00f:Skyrim.esm","10c010:Skyrim.esm","114df:JKs Skyrim.esp","114f4:JKs Skyrim.esp","11fe2:JKs Skyrim.esp","125e7:JKs Skyrim.esp","127a24:JK's Whiterun's Outskirts.esp","135a:JKs Skyrim.esp","135b:JKs Skyrim.esp","14b2bd:JK's Whiterun's Outskirts.esp","14b2e9:JK's Whiterun's Outskirts.esp","14d44:JK's Whiterun's Outskirts.esp","14d5a:JK's Whiterun's Outskirts.esp","14d86:JKs Skyrim.esp","15207:Skyrim.esm","15a667:JK's Whiterun's Outskirts.esp","1605e:Skyrim.esm","165a0:Skyrim.esm","165a3:Skyrim.esm","165a6:Skyrim.esm","165a7:Skyrim.esm","165a8:Skyrim.esm","165aa:Skyrim.esm","165ab:Skyrim.esm","165ac:Skyrim.esm","165ad:Skyrim.esm","165ae:Skyrim.esm","165af:Skyrim.esm","165b1:Skyrim.esm","165b2:Skyrim.esm","165b3:Skyrim.esm","165b5:Skyrim.esm","165b6:Skyrim.esm","165b7:Skyrim.esm","17dfef:JK's Whiterun's Outskirts.esp","183132:JK's Whiterun's Outskirts.esp","188383:JK's Whiterun's Outskirts.esp","1883a0:JK's Whiterun's Outskirts.esp","1884aa:JK's Whiterun's Outskirts.esp","190ab:JKs Skyrim.esp","190cd:JKs Skyrim.esp","190fd:JKs Skyrim.esp","1db4e:Skyrim.esm","1eb8:JKs Skyrim.esp","1eb9:JKs Skyrim.esp","23df9:Populated Cities Towns Villages Legendary.esp","2554:JKs Skyrim.esp","2802a:Populated Cities Towns Villages Legendary.esp","3073:JKs Skyrim.esp","334ab:JK's Whiterun's Outskirts.esp","334ac:JK's Whiterun's Outskirts.esp","334b1:JK's Whiterun's Outskirts.esp","334b2:JK's Whiterun's Outskirts.esp","351ec:Skyrim.esm","3678a:SkyrimSewers.esp","3683:JKs Skyrim.esp","36ed5:Skyrim.esm","36ed6:Skyrim.esm","36f3:JKs Skyrim.esp","36fc:JKs Skyrim.esp","36fd:JKs Skyrim.esp","36ff:JKs Skyrim.esp","38632:JK's Whiterun's Outskirts.esp","38633:JK's Whiterun's Outskirts.esp","3863a:JK's Whiterun's Outskirts.esp","3865e:JK's Whiterun's Outskirts.esp","38665:JK's Whiterun's Outskirts.esp","38f3a:SkyrimSewers.esp","3b21f:SkyrimSewers.esp","3bf9f:SkyrimSewers.esp","3d35a:Skyrim.esm","3d61b:SkyrimSewers.esp","479d5:JK's Whiterun's Outskirts.esp","47aac:JK's Whiterun's Outskirts.esp","480ff:SkyrimSewers.esp","4a376:Skyrim.esm","51d8c:JK's Whiterun's Outskirts.esp","56ed3:JK's Whiterun's Outskirts.esp","56ef9:JK's Whiterun's Outskirts.esp","580a2:Skyrim.esm","7207d:Skyrim.esm","72080:Skyrim.esm","7947a:Skyrim.esm","80c6a:Skyrim.esm","918d3:Skyrim.esm","94bab:Skyrim.esm","aa96:JK's Whiterun's Outskirts.esp","aa9c:JK's Whiterun's Outskirts.esp","aa9f:JK's Whiterun's Outskirts.esp","aaa0:JK's Whiterun's Outskirts.esp","b9bb3:Skyrim.esm","b9bb4:Skyrim.esm","c5aa0:Skyrim.esm","d78:JKs Skyrim.esp","de4:JKs Skyrim.esp","e214:JKs Skyrim.esp","f349:JKs Skyrim.esp","f34b:JKs Skyrim.esp","fc27:JK's Whiterun's Outskirts.esp","fc8ad:Skyrim.esm","fc8d8:Skyrim.esm","fea9:JKs Skyrim.esp","fee74:JK's Whiterun's Outskirts.esp","gate:whiterun-main"],"holds":["whiterun"]}},{"id":"held-morthal","name":"Morthal held by the undead","about":"Kroseth's undead wiped out Morthal and still hold it. Its own people are dead.","leash":768,"tier":2,"bodyMinutes":5,"town":{"worlds":[],"squares":{"3c:Skyrim.esm":["-10,15","-10,16","-10,17","-10,18","-11,15","-11,16","-8,15","-9,15","-9,16"]}},"groups":[{"id":"streets-1","name":"The streets, 1","world":"3c:Skyrim.esm","from":"where the city guards of the game stood (their placed actors, cut by the catalogue)","points":[[-37899.6,62696.1,-13883.1],[-37726.1,62598.3,-13866.5],[-37977.1,62931.7,-13895.9],[-37653.2,62747.6,-13871.1]],"bases":["5593e:Skyrim.esm","2d1fd:Skyrim.esm","b1f96:Skyrim.esm","38922:Skyrim.esm"]},{"id":"streets-2","name":"The streets, 2","world":"3c:Skyrim.esm","from":"where the city guards of the game stood (their placed actors, cut by the catalogue)","points":[[-38149.1,63112.5,-13921.2],[-38205.3,62965.8,-13913.7],[-38125.8,62829.9,-13899.1],[-37793.3,62927.7,-13892.1]],"bases":["2d1fd:Skyrim.esm","b1f96:Skyrim.esm","38922:Skyrim.esm","2d1de:Skyrim.esm"]},{"id":"morthalhighmoonhall","name":"Highmoon Hall","world":"138cc:Skyrim.esm","from":"where the game's own people of Highmoon Hall stood","points":[[-88.7,1296.9,1.3],[609.3,1089.7,263],[-868.2,1155.3,262],[516.2,1280.2,18.6]],"bases":["2d1fd:Skyrim.esm","b1f96:Skyrim.esm","38922:Skyrim.esm","2d1de:Skyrim.esm"]},{"id":"morthalmoorsideinn","name":"The Moorside Inn","world":"138ce:Skyrim.esm","from":"where the game's own people of the Moorside Inn stood","points":[[794.5,-143.3,11],[1176.2,-36.7,0]],"bases":["2d1fd:Skyrim.esm","b1f96:Skyrim.esm"]}],"locks":{"buildings":["10ceea:Skyrim.esm","138ca:Skyrim.esm","138cb:Skyrim.esm","138cc:Skyrim.esm","138cd:Skyrim.esm","138ce:Skyrim.esm","138cf:Skyrim.esm","138d0:Skyrim.esm","138e1:Skyrim.esm","241f2:JKs Skyrim.esp","241f8:JKs Skyrim.esp","242f3:JKs Skyrim.esp","243b3:JKs Skyrim.esp","2440e:JKs Skyrim.esp","2440f:JKs Skyrim.esp","244a2:JKs Skyrim.esp","244ea:JKs Skyrim.esp","244ef:Populated Cities Towns Villages Legendary.esp","24514:JKs Skyrim.esp","5d010:Skyrim.esm"],"holds":["morthal"]}}]}
 };
 
 /*
@@ -5074,6 +5075,18 @@ const TOWN_BY_KEY = (function () {
   return m;
 })();
 
+/*
+  A HELD CITY IS NOT A START (#9722). Patrick, 21 Dec, on q-uprising-starts:
+  while a world event holds a city, its door in the creation cellar is shut
+  and says the city is held, and freeing the city opens it. The world events
+  block answers which event holds a town's city (heldBy), or null. Answers
+  the event's name, or null when the town is free to start in.
+*/
+function heldTown(townKey) {
+  const events = globalThis.__thornswoodWorldEvents;
+  return events && typeof events.heldBy === 'function' ? events.heldBy(String(townKey || '').toLowerCase()) : null;
+}
+
 /** The town list as the panel shows it: key and name, in the table's order. */
 function townsForPanel() {
   const out = [];
@@ -5081,7 +5094,7 @@ function townsForPanel() {
     const t = PASSAGES[desc];
     // The start spot is what a pick leads to since #2622, and the hold is
     // what the panel shows under the town, the same name the welcome says.
-    if (t && t.start) { out.push({ key: t.key, name: t.town, hold: t.hold || '' }); }
+    if (t && t.start && !heldTown(t.key)) { out.push({ key: t.key, name: t.town, hold: t.hold || '' }); }
   }
   return out;
 }
@@ -5191,6 +5204,12 @@ function activateInHall(refrId, actorId, baseDesc) {
   const a = mp.get(actorId, 'pos');
   const b = mp.get(refrId, 'pos');
   if (Array.isArray(a) && Array.isArray(b) && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= 240) {
+    // A held city's door stays shut (#9722).
+    const held = heldTown(door.town);
+    if (held) {
+      say(actorId, 'This door is shut: ' + held + '. Pick another door until it is freed.');
+      return true;
+    }
     const state = chargenOf(actorId);
     state.doorTown = door.town;
     state.doorChoice = (state.doorChoice || 0) + 1;
@@ -5470,6 +5489,13 @@ function arriveAt(actorId, townKey) {
     log('chargen', actorId.toString(16), 'no such town', townKey, '- staying in the hall');
     return false;
   }
+  // The pick may have been made before the city was taken (#9722).
+  const held = heldTown(entry.key);
+  if (held) {
+    log('chargen', actorId.toString(16), entry.key, 'is held by', held, '- staying in the hall');
+    say(actorId, entry.town + ' is held: ' + held + '. Pick another town until it is freed.');
+    return false;
+  }
   /*
     A NEW CHARACTER ARRIVES AT THE TOWN'S START SPOT, NOT IN ITS INN (#2622).
     Djinn, 17 October: inns are the busiest rooms in the game, so a stranger
@@ -5680,6 +5706,7 @@ globalThis.__thornswoodChargen = {
   activateInHall: activateInHall,
   doorTownOf: doorTownOf,
   hasTown: function (key) { return !!TOWN_BY_KEY[String(key || '').toLowerCase()]; },
+  heldBy: heldTown,
   isChoosing: function (actorId) {
     const st = chargenOf(actorId);
     return !!(st && st.stage === 'choosing');
@@ -7328,6 +7355,22 @@ mp.onRespawn = guard('onRespawn', function (actorId) {
     Then removeSpawned takes it out of the world, on the next turn of the
     event loop because the engine is still inside the event here.
   */
+  /*
+    A WORLD EVENT'S MEMBER KILLED STAYS GONE FOR ITS RUN (#9721). The world
+    events block puts its slot on the dead list and takes it out of the world,
+    the same way as a temporary spawn below.
+  */
+  try {
+    var worldEvents = globalThis.__thornswoodWorldEvents;
+    if (!(Number(mp.get(actorId, 'profileId')) > 0) && worldEvents && worldEvents.memberFallen && worldEvents.memberFallen(actorId)) {
+      try {
+        var eventBody = globalThis.__thornswoodDungeonLoot;
+        if (eventBody && eventBody.onStand) eventBody.onStand(actorId);
+      } catch (eEventBody) { /* the body's loot record goes with the body either way */ }
+      log('respawn', actorId, 'refused: a world event member, gone for its run');
+      return false;
+    }
+  } catch (eEvent) { log('onRespawn', actorId.toString(16), 'could not check for a world event member:', eEvent); }
   let temporary = false;
   try { temporary = !(Number(mp.get(actorId, 'profileId')) > 0) && isTemporarySpawn(actorId); }
   catch (eTemp) { log('onRespawn', actorId.toString(16), 'could not check for a temporary spawn:', eTemp); }
@@ -27240,6 +27283,19 @@ module.exports = {
   var PUBLIC_DUNGEON_CLAIM = 'This dungeon is open to visitors and cannot be claimed.';
 
   /*
+    A WORLD EVENT LOCKS ITS BUILDINGS (#9721). Patrick, 21 Dec 2026: while an
+    event is on "buildings and stuff be unclaimable", and switched off they can
+    be claimed again. The world events block answers which event, if any,
+    holds a building now; nobody claims it and no steward grants it until
+    staff switch that event off.
+  */
+  function eventLock(building) {
+    var events = g.__thornswoodWorldEvents;
+    try { return events && events.claimRefusal ? events.claimRefusal(building) : null; }
+    catch (e) { plog('world events lock check failed:', e); return 'The world events could not be read, so nothing is claimed now. Ask staff to check them.'; }
+  }
+
+  /*
     WHOSE HOLD A BUILDING IS IN (#2551). Patrick, 16 October, answer C: a
     Steward evicts and sets rent only in their own hold, by a table giving
     every claimable building the hold its door opens onto.
@@ -27803,6 +27859,11 @@ module.exports = {
       toProfile(profileId, PUBLIC_DUNGEON_CLAIM);
       return true;
     }
+    var locked = eventLock(building);
+    if (locked) {
+      toProfile(profileId, locked);
+      return true;
+    }
     var held = holderOf(building);
     if (held && held.by === profileId) {
       toProfile(profileId, 'You already hold ' + nameOf(building) + '.');
@@ -27942,6 +28003,11 @@ module.exports = {
       return true;
     }
     var whoName = personName(them);
+    var lockedGrant = eventLock(building);
+    if (lockedGrant) {
+      toProfile(profileId, lockedGrant);
+      return true;
+    }
     var held = holderOf(building);
     if (held) {
       toProfile(profileId, nameOf(building) + ' is held by ' + held.name + '. End that claim first to grant it.');
@@ -52050,6 +52116,8 @@ return module.exports;
           r = { ok: false, why: 'your home is already chosen' };
         } else if (!chargen.hasTown(town)) {
           r = { ok: false, why: 'no such town' };
+        } else if (chargen.heldBy && chargen.heldBy(town)) {
+          r = { ok: false, why: 'it is held (' + chargen.heldBy(town) + ') until it is freed' };
         } else if (!chargen.doorTownOf || chargen.doorTownOf(actorId) !== town) {
           // Where to start is chosen by the cellar door gone through, and
           // nowhere else (Patrick, 20 Dec 2026: "remove the Panel's Hold
@@ -88647,6 +88715,8 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
   // keeper before admission. Never the commanded marker: a patrol is not a
   // staff spawn, and it never joins a natural habitat bucket either.
   api.makeProperty('thornswoodNpcPatrol',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
+  // A world event's group member (#9721): {event, group, slot, run}.
+  api.makeProperty('thornswoodWorldEvent',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
   // A pet or a stray waiting to be tamed (#8109) carries {run, owner}
   // ({run, owner, stay} when told to stay, which follows nobody) or
   // {run, den} beside the spawn command's {run} marker, set by the pets block
@@ -88682,6 +88752,36 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     return {cell:resolve(THALMOR_PATROL_WORLD,call),patrol:key,bucket:'patrol:'+road.id,
       row:[null,road.bases[mark.slot],THALMOR_PATROL_WORLD,road.points[mark.slot].slice(),road.leash,
         road.returnMinutes,'enemy','road',road.tier,road.points.length,'patrol:'+road.id,0,'highelf']};
+  }
+  /*
+    A WORLD EVENT'S GROUP MEMBER (#9721) carries {event, group, slot, run},
+    set by the world events block before admission. Its rule is a patrol
+    member's in all but the table: a slot only one form fills, its home its
+    own point, never a natural habitat bucket and never a staff spawn, so it
+    shares the patrol's slot map (patrolSlots) under keys of its own
+    ("event:<event>/<group>#<slot>"). The table (options.events) holds only
+    the events switched on, each with the run it was switched on for: a member
+    of an event that is off, of an earlier run, of a group or slot the table
+    no longer has, or made from another record than its slot's is 'discard',
+    taken out of the world. With no readable table nothing is decided: it
+    stays switched off and nothing is deleted. row[5] is the time its body
+    lies before mp.onRespawn takes it away for the rest of the run.
+  */
+  function eventRule(id,mark,base,call) {
+    const table=options && typeof options.events==='function' ? options.events() : null;
+    if(!table || !Array.isArray(table.events)) return null;
+    const ev=table.events.find(e=>e.id===mark.event);
+    if(!ev || mark.run!==ev.run) return 'discard';
+    const group=ev.groups.find(r=>r.id===mark.group);
+    if(!group || !Number.isInteger(mark.slot) || mark.slot<0 || mark.slot>=group.points.length) return 'discard';
+    let wanted=0;
+    try {wanted=resolve(group.bases[mark.slot],call);} catch(e) {return null;}
+    if(wanted!==base) return 'discard';
+    const bucket='event:'+ev.id+'/'+group.id,key=bucket+'#'+mark.slot,holder=patrolSlots.get(key);
+    if(holder!==undefined && holder!==id) return 'discard';
+    return {cell:resolve(group.world,call),patrol:key,bucket,
+      row:[null,group.bases[mark.slot],group.world,group.points[mark.slot].slice(),ev.leash,
+        ev.bodyMinutes,'enemy','event',ev.tier,group.points.length,bucket,0,null]};
   }
   // KEPT PLACEMENTS THE SERVER MAKES (#8886). Thornswood-Last.esp switches
   // every kept placed actor off at the record too, the way it does the cut
@@ -88743,12 +88843,14 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       const validHome=savedCell>0 && Array.isArray(saved.home) &&
         saved.home.length===3 && saved.home.every(Number.isFinite);
       const anchor=validHome ? saved.home : state.pos,cell=validHome ? savedCell : state.cellOrWorld;
-      // A Thalmor patrol member (#1390): its road and slot decide, never a
+      // A Thalmor patrol member (#1390), or a world event's group member (#9721): its road (or event) and slot decide, never a
       // habitat row or the spawn command's marker.
       const patrolMark=call('get',id,'thornswoodNpcPatrol');
-      const patrolled=!!patrolMark && typeof patrolMark==='object' && typeof patrolMark.road==='string';
+      const eventMark=patrolMark ? null : call('get',id,'thornswoodWorldEvent');
+      const evented=!!eventMark && typeof eventMark==='object' && typeof eventMark.event==='string';
+      const patrolled=evented || !!patrolMark && typeof patrolMark==='object' && typeof patrolMark.road==='string';
       if(patrolled) {
-        const verdict=patrolRule(id,patrolMark,base,call);
+        const verdict=evented ? eventRule(id,eventMark,base,call) : patrolRule(id,patrolMark,base,call);
         if(verdict==='discard') {
           if(options && typeof options.discard==='function') options.discard(id);
           return null;
@@ -94989,6 +95091,8 @@ function questItemBlocked(baseId) {
     if(tab==='spawns'){r.spawns=spawnRows(select);var policy=g.__thornswoodStaffPermissions;r.canGo=policy?policy.allows(pid,'movement','staff'):true;}
     if(tab==='patrols'){var patrol=g.__thornswoodPatrolSettings;r.patrols=patrol&&patrol.view?patrol.view(pid):null;}
     if(tab==='npcs'){var npc=g.__thornswoodNpcPopulation;r.npcs=npc&&npc.staffNpcView?npc.staffNpcView():null;}
+    // World events (#9721): each event, on or off, what stands and what it locks.
+    if(tab==='events'){var events=g.__thornswoodWorldEvents;r.events=events&&events.view?events.view():{error:'World events are unavailable.',rows:[]};}
     return r;
   }
   function show(actor,pid,tab,said,select,offset,discord,relay){
@@ -95058,7 +95162,7 @@ function questItemBlocked(baseId) {
   }
   function command(cmd,word,parts,pid,actor){
     var staff=g.__thornswoodStaff,tab=String(parts[1]||'');
-    if(['announcements','time','economy','spawns','npcs','patrols'].indexOf(tab)<0)return;
+    if(['announcements','time','economy','spawns','npcs','patrols','events'].indexOf(tab)<0)return;
     if(!staff||staff.authorizeTool(cmd,pid,actor,'staff')||!permit(pid,'staff',tab)){
       if(staff&&staff.tell)staff.tell(pid,'Staff world access is unavailable.');return;
     }
@@ -95159,6 +95263,30 @@ function questItemBlocked(baseId) {
           if(!patrol||!patrol.change||!patrol.change(pid,actor,Number(parts[3]),change))said='Patrol settings could not be saved. Refresh and check the road.';
           else{if(['global','road','point','draftsave'].includes(change[0]))staff.record('patrolrules',pid,name(actor),0,'',String(change[0])+' '+String(change[1]||''),0,{from:'game',realm:realm()});said='Patrol settings saved or draft updated.';}
         }
+      }else if(tab==='events'&&action==='switch'){
+        // An admin's on or off, on the revision the view showed (#9721).
+        if(!permit(pid,'admin',tab))said='Only an authorized admin may switch a world event.';
+        else{
+          var worldEvents=g.__thornswoodWorldEvents,eventId=String(parts[4]||''),wanted=parts[5]==='on'?true:parts[5]==='off'?false:null;
+          if(!worldEvents||!worldEvents.setOn||wanted===null||!worldEvents.setOn(Number(parts[3]),eventId,wanted))said='The event could not be switched. Refresh first.';
+          else{staff.record('worldevent',pid,name(actor),0,'',eventId+' '+(wanted?'on':'off'),0,{from:'game',realm:realm()});said='The event is '+(wanted?'on':'off')+'.';}
+        }
+      }else if(tab==='events'&&action==='all'){
+        // Every event at once (Patrick: "both actually please").
+        if(!permit(pid,'admin',tab))said='Only an authorized admin may switch the world events.';
+        else{
+          var allEvents=g.__thornswoodWorldEvents,allOn=parts[4]==='on'?true:parts[4]==='off'?false:null;
+          if(!allEvents||!allEvents.setAll||allOn===null||!allEvents.setAll(Number(parts[3]),allOn))said='The events could not be switched. Refresh first.';
+          else{staff.record('worldevent',pid,name(actor),0,'','every event '+(allOn?'on':'off'),0,{from:'game',realm:realm()});said='Every event is '+(allOn?'on':'off')+'.';}
+        }
+      }else if(tab==='events'&&action==='people'){
+        // A freed city's people brought back, while its event is off.
+        if(!permit(pid,'admin',tab))said='Only an authorized admin may bring a city\'s people back.';
+        else{
+          var peopleEvents=g.__thornswoodWorldEvents,peopleId=String(parts[4]||'');
+          if(!peopleEvents||!peopleEvents.bringBack||!peopleEvents.bringBack(Number(parts[3]),peopleId))said='Its people could not be brought back. The event must be off; refresh first.';
+          else{staff.record('worldevent',pid,name(actor),0,'',peopleId+' people back',0,{from:'game',realm:realm()});said='Its people are back.';}
+        }
       }else if(tab==='npcs'&&(action==='save'||action==='reset')){
         if(!permit(pid,'admin',tab))said='Only an authorized admin may edit World NPC rules.';
         else{
@@ -95187,7 +95315,7 @@ function questItemBlocked(baseId) {
   mp.makeProperty('thornswoodAnnouncement',{isVisibleByOwner:true,isVisibleByNeighbors:false,updateOwner:'(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||d.until<=Date.now()||st.staffAnnouncement===d.id)return;st.staffAnnouncement=d.id;ctx.sp.browser.executeJavaScript("if(window.thornswoodMenu)window.thornswoodMenu.showAnnouncement("+JSON.stringify(d)+")");}catch(e){ctx.sp.printConsole("Announcement display failed: "+e);}})();',updateNeighbor:''});
   mp.makeProperty(VIEW,{isVisibleByOwner:true,isVisibleByNeighbors:false,updateOwner:'(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||st.staffWorldAt===d.at)return;st.staffWorldAt=d.at;ctx.sp.browser.executeJavaScript("if(window.thornswoodMenu)window.thornswoodMenu.setStaffWorld("+JSON.stringify(d)+")");}catch(e){ctx.sp.printConsole("Staff world view delivery failed: "+e);}})();',updateNeighbor:''});
   Object.assign(moduleRef,{permitted:permit,describe:describe,command:command,announcementCapability:function(){return announceUsable;},receiveRemote:receiveRemote,remoteReceipts:remoteReceipts});g.__thornswoodStaffWorld=moduleRef;
-  g.__thornswoodCommandTools.register('staff-world-panels',{command:command,help:[{word:'/staffworld',role:'staff',syntax:'/staffworld <announcements|time|economy|spawns|npcs|patrols> view',text:'Open an authorized world management view.'}]});
+  g.__thornswoodCommandTools.register('staff-world-panels',{command:command,help:[{word:'/staffworld',role:'staff',syntax:'/staffworld <announcements|time|economy|spawns|npcs|patrols|events> view',text:'Open an authorized world management view.'}]});
 })();
 // ==== end thornswood staff world controls ====
 /* Durable, server-local roleplay events. Only the approved public event fields
@@ -95510,6 +95638,8 @@ try {
       run:serverRunId(),discard:id=>setTimeout(()=>removeSpawned(id),0),
       // #1390: the staff's patrol roads, as the patrol keeper below read them.
       patrols:()=>globalThis.__thornswoodThalmorPatrols,
+      // #9721: the world events switched on, as the world events block below read them.
+      events:()=>globalThis.__thornswoodWorldEventTable,
       // #6620: each coach driver's seat on his carriage, from the carriages block.
       seats:()=>globalThis.__thornswoodCarriages && globalThis.__thornswoodCarriages.DRIVER_SEATS,
       // #3296: what the previous load decided, and the key the next one checks.
@@ -98062,3 +98192,389 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
   };
 })();
 // ==== end thornswood pets ====
+// ==== thornswood world events ====
+/*
+  WORLD EVENTS: THE UNDEAD UPRISING AND THE HELD CITIES (#9721, #9722).
+
+  Patrick, 21 Dec 2026: the overworld undead and the content people must
+  clear ship to Main in full, but stay off "as an event in the staff panel
+  for when we are ready for that, also to be able to switch it on and off in
+  the Dev server", and "While On the mobs should be there and buildings and
+  stuff be unclaimable as planned, but once switched off it should clear all
+  of the related mobs and allow for the claiming of the buildings".
+
+  WHAT AN EVENT IS. game/data/world-events.json, read through STAFF_DATA like
+  the patrol file: each event has an id, a name, its groups and its locks.
+  A group is up to eight points in one world, each with the record a member
+  is made from. Its locks are buildings nobody can claim while it is on
+  (locks.buildings, in the property block's building keys) and holds whose
+  city is held while it is on (locks.holds, in the offices' town keys), which
+  the creation cellar's doors ask through isHeld. Code names no event, no
+  group and no building.
+
+  ON AND OFF ARE STAFF'S. Every event starts off, on Main and on Dev. An
+  admin switches it on and off on the Events tab of Staff World; each switch
+  is in the staff log. The state is private/world-events.json, written whole,
+  so a restart keeps it: { version, revision, events: { <id>: { on, run,
+  since, peopleGone } }, slots: { <slot key>: <form id in hex> }, dead: [<slot key>] }.
+  It names nobody.
+
+  A RUN. Switching an event on starts a run with an id of its own. Each slot
+  of each group gets a member, marked {event, group, slot, run} before the
+  NPC population admits it (eventRule in the policy gives it its point, the
+  event's leash and tier, and its body time). A member killed lies its body
+  time, and mp.onRespawn then refuses to stand it up and takes it out of the
+  world (memberFallen, below): its slot is dead for the rest of the run, as
+  the designer asked ("once they die, they're gone permanently").
+
+  SWITCHING OFF takes every member of the event out of the world
+  (removeSpawned) and forgets its slots and its dead, and its locks lift at
+  once. A member the policy meets from a run that is over, or of an event
+  that is off, is discarded the same way, so nothing of an old run stands
+  after a restart.
+
+  A HELD CITY'S OWN PEOPLE DIED (Patrick, 21 Dec, on q-uprising-people:
+  "They died dude, this is RP, players will than take over the city"). An
+  event that holds a city names its ground (town: the worldspaces that are
+  the city throughout, and the squares of a shared worldspace that are its,
+  measured from the game's own town line). Its people are the kept placed
+  actors of the NPC catalogue (NPC_POPULATION_DATA keep) that trade, drive a
+  carriage or live in the city as town animals, on that ground or in one of
+  its locked buildings. Switching the event on takes them out of the world
+  (isDisabled, with a mark of what they were before), and switching it off
+  does not bring them back: people take the city over. An admin can bring
+  them back on the Events tab only while the event is off, for Dev to test
+  again (peopleGone in the state).
+
+  EVERYTHING AT ONCE (Patrick, "both actually please", on whether staff get
+  one switch for each city or one for everything): setAll switches every
+  event on or off in one press, beside each event's own switch.
+
+  WHAT IT NEVER DOES. With the data or the state file unreadable it stands
+  nobody up, takes nobody down, writes nothing and locks nothing, and the
+  Events tab says why. It sets no timer. It tells nobody what to do.
+*/
+(function () {
+  'use strict';
+  var g = globalThis, fs = require('fs'), path = require('path'), crypto = require('crypto');
+  var STATE = 'world-events.json', MARK = 'thornswoodWorldEvent';
+  var ID = /^[a-z0-9-]{1,32}$/, DESC = /^[0-9a-f]{1,8}:[^:\\/]+\.es[mpl]$/i, HEX = /^[0-9a-f]{1,8}$/;
+  var HOLDS = ['whiterun', 'solitude', 'riften', 'markarth', 'windhelm', 'falkreath', 'morthal', 'dawnstar', 'winterhold', 'ravenrock'];
+
+  function wlog() { var a = Array.prototype.slice.call(arguments); a.unshift('[world events]'); console.log(a.join(' ')); }
+  function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  function privateDir() {
+    try { var cfg = mp.getServerSettings(); if (cfg && cfg.privDir) return String(cfg.privDir); } catch (e) { wlog('the server settings would not read, so the state is in private:', e && e.message); }
+    return 'private';
+  }
+
+  // The staff's file, checked whole: a file with anything wrong is not used.
+  function worldEventsTable(doc) {
+    var whole = function (v, lo, hi) { return Number.isInteger(v) && v >= lo && v <= hi; };
+    var text = function (v, max) { return typeof v === 'string' && v.trim() === v && v.length > 0 && v.length <= max; };
+    if (!doc || doc.version !== 1 || !Array.isArray(doc.events) || doc.events.length > 40) throw new Error('world-events.json needs version 1 and events');
+    var ids = new Set();
+    doc.events.forEach(function (e) {
+      if (!e || !ID.test(e.id) || ids.has(e.id) || !text(e.name, 60) || !text(e.about, 400)) throw new Error('an event needs a new id, a name and about');
+      ids.add(e.id);
+      if (!whole(e.leash, 256, 8192) || !whole(e.tier, 0, 5) || !whole(e.bodyMinutes, 1, 60)) throw new Error(e.id + ': leash, tier or bodyMinutes out of range');
+      if (!Array.isArray(e.groups) || e.groups.length > 100) throw new Error(e.id + ': groups');
+      var groups = new Set();
+      e.groups.forEach(function (gr) {
+        if (!gr || !ID.test(gr.id) || groups.has(gr.id) || !text(gr.name, 80) || typeof gr.world !== 'string' || !DESC.test(gr.world)) throw new Error(e.id + ': a group needs a new id, a name and its world');
+        groups.add(gr.id);
+        if (!Array.isArray(gr.points) || gr.points.length < 1 || gr.points.length > 8 || !Array.isArray(gr.bases) || gr.bases.length !== gr.points.length) throw new Error(e.id + '/' + gr.id + ': 1 to 8 points, one record each');
+        gr.points.forEach(function (p) { if (!Array.isArray(p) || p.length !== 3 || !p.every(Number.isFinite)) throw new Error(e.id + '/' + gr.id + ': a point is x, y, z'); });
+        gr.bases.forEach(function (b) { if (typeof b !== 'string' || !DESC.test(b)) throw new Error(e.id + '/' + gr.id + ': a record is id:plugin'); });
+      });
+      var locks = e.locks;
+      if (!locks || !Array.isArray(locks.buildings) || !Array.isArray(locks.holds) ||
+          !locks.buildings.every(function (b) { return typeof b === 'string' && b.length > 0 && b.length <= 120; }) ||
+          !locks.holds.every(function (h) { return HOLDS.indexOf(h) >= 0; })) throw new Error(e.id + ': locks needs buildings and holds');
+      // A held city's ground, where its people are found. Required when the
+      // event holds a city, and nowhere else.
+      if (locks.holds.length || e.town !== undefined) {
+        var t = e.town;
+        if (!t || !Array.isArray(t.worlds) || !t.worlds.every(function (w) { return typeof w === 'string' && DESC.test(w); }) ||
+            !t.squares || typeof t.squares !== 'object' || Array.isArray(t.squares) ||
+            !Object.keys(t.squares).every(function (w) { return DESC.test(w) && Array.isArray(t.squares[w]) && t.squares[w].every(function (q) { return typeof q === 'string' && /^-?\d{1,3},-?\d{1,3}$/.test(q); }); }) ||
+            !locks.holds.length) throw new Error(e.id + ': a held city needs its holds and its town ground');
+      }
+    });
+    return doc;
+  }
+
+  var data = null, dataError = '';
+  try {
+    // Carried inside gamemode.js (the server has no game/data beside it, #2873);
+    // the copy beside the gamemode is what a harness or a checkout reads.
+    data = worldEventsTable(typeof STAFF_DATA !== 'undefined' && STAFF_DATA['world-events.json']
+      ? JSON.parse(JSON.stringify(STAFF_DATA['world-events.json']))
+      : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'world-events.json'), 'utf8').replace(/^\uFEFF/, '')));
+  } catch (e) { dataError = String((e && e.message) || e); data = null; wlog('the events file would not read, so no event is kept:', dataError); }
+
+  function slotKey(ev, gr, slot) { return ev + '/' + gr + '#' + slot; }
+  function parseKey(key) { var m = /^([a-z0-9-]{1,32})\/([a-z0-9-]{1,32})#([0-7])$/.exec(key); return m ? { event: m[1], group: m[2], slot: Number(m[3]) } : null; }
+
+  // No file yet is every event off. A file that is there and will not read is null.
+  function readState() {
+    var raw;
+    try { raw = fs.readFileSync(path.join(privateDir(), STATE), 'utf8'); }
+    catch (e) { if (e && e.code === 'ENOENT') return { version: 1, revision: 0, events: {}, slots: {}, dead: [] }; return null; }
+    try {
+      var doc = JSON.parse(String(raw).replace(/^\uFEFF/, ''));
+      if (!doc || doc.version !== 1 || !Number.isSafeInteger(doc.revision) || doc.revision < 0 || !doc.events || typeof doc.events !== 'object' || Array.isArray(doc.events) ||
+          !doc.slots || typeof doc.slots !== 'object' || Array.isArray(doc.slots) || !Array.isArray(doc.dead)) return null;
+      var okEvents = Object.keys(doc.events).every(function (k) { var e = doc.events[k]; return ID.test(k) && e && typeof e.on === 'boolean' && typeof e.peopleGone === 'boolean' && (e.run === null || /^[0-9a-f]{16}$/.test(e.run)) && Number.isSafeInteger(e.since) && e.since >= 0; });
+      var okSlots = Object.keys(doc.slots).every(function (k) { return parseKey(k) && typeof doc.slots[k] === 'string' && HEX.test(doc.slots[k]); });
+      if (!okEvents || !okSlots || !doc.dead.every(function (k) { return typeof k === 'string' && parseKey(k); })) return null;
+      return doc;
+    } catch (e) { return null; }
+  }
+  function writeState(next) {
+    var dir = privateDir();
+    fs.mkdirSync(dir, { recursive: true });
+    mp.writeFileWhole(path.join(dir, STATE), JSON.stringify(next, null, 2) + '\n');
+  }
+
+  var state = readState(), stateError = state ? '' : 'private/' + STATE + ' would not read';
+  if (!state) wlog(stateError + ', so no event is stood up, taken down or locked');
+
+  function eventOf(id) { return data && data.events.find(function (e) { return e.id === id; }) || null; }
+  function isOn(id) { return !!(state && data && eventOf(id) && state.events[id] && state.events[id].on === true); }
+
+  // The table the NPC population reads (eventRule): only events that are on.
+  function publishTable() {
+    g.__thornswoodWorldEventTable = state && data ? {
+      events: data.events.filter(function (e) { return isOn(e.id); }).map(function (e) {
+        return { id: e.id, run: state.events[e.id].run, leash: e.leash, tier: e.tier, bodyMinutes: e.bodyMinutes, groups: e.groups };
+      })
+    } : null;
+  }
+  publishTable();
+
+  /*
+    THE PEOPLE OF A HELD CITY: the catalogue's kept actors that trade, drive or
+    live in the town (role trader or transport, or habitat city) on its ground
+    or in one of its locked buildings. Read once per event.
+  */
+  var PEOPLE = 'thornswoodWorldEventGone', peopleCache = {};
+  // Kept with the actor, seen by nobody: the event that took it and whether
+  // it was out of the world before.
+  try { mp.makeProperty('thornswoodWorldEventGone', { isVisibleByOwner: false, isVisibleByNeighbors: false, updateOwner: '', updateNeighbor: '' }); }
+  catch (e) { wlog('the people mark could not be made:', e && e.message); }
+  function peopleOf(ev) {
+    if (!ev.town) return [];
+    if (peopleCache[ev.id]) return peopleCache[ev.id];
+    var keepRows = typeof NPC_POPULATION_DATA !== 'undefined' && NPC_POPULATION_DATA && Array.isArray(NPC_POPULATION_DATA.keep) ? NPC_POPULATION_DATA.keep : null;
+    if (!keepRows) throw new Error('the NPC catalogue is not on this server, so the city\'s people are not known');
+    var worlds = new Set(ev.town.worlds), buildings = new Set(ev.locks.buildings), out = [];
+    keepRows.forEach(function (row) {
+      if (!(row[6] === 'trader' || row[6] === 'transport' || row[7] === 'city')) return;
+      var cell = row[2], pos = row[3], square = Math.floor(pos[0] / 4096) + ',' + Math.floor(pos[1] / 4096);
+      if (worlds.has(cell) || buildings.has(cell) || (own(ev.town.squares, cell) && ev.town.squares[cell].indexOf(square) >= 0)) out.push(row[0]);
+    });
+    peopleCache[ev.id] = out;
+    return out;
+  }
+  // Out of the world while the event's people are gone, back as they were
+  // once an admin brings them back. Answers how many it changed.
+  function keepPeople(next) {
+    var changed = 0;
+    data.events.forEach(function (ev) {
+      if (!ev.town) return;
+      var gone = !!(next.events[ev.id] && next.events[ev.id].peopleGone), list;
+      try { list = peopleOf(ev); } catch (e) { wlog(ev.id + ':', e && e.message); return; }
+      list.forEach(function (desc) {
+        var id = 0, mark = null;
+        try { id = mp.getIdFromDesc(desc); mark = mp.get(id, PEOPLE) || null; } catch (e) { wlog(ev.id + ': ' + desc + ' could not be read:', e && e.message); return; }
+        if (gone && !mark) {
+          mp.set(id, PEOPLE, { event: ev.id, disabled: mp.get(id, 'isDisabled') === true });
+          mp.set(id, 'isDisabled', true); changed++;
+        } else if (!gone && mark && mark.event === ev.id) {
+          mp.set(id, 'isDisabled', mark.disabled === true);
+          mp.set(id, PEOPLE, null); changed++;
+        }
+      });
+    });
+    return changed;
+  }
+
+  // The form is still there and still this slot's member of this run.
+  function holds(id, ev, key) {
+    try {
+      var mark = mp.get(id, MARK), k = parseKey(key);
+      return !!(mark && k && mark.event === k.event && mark.group === k.group && mark.slot === k.slot && state.events[ev] && mark.run === state.events[ev].run);
+    } catch (e) { return false; }
+  }
+
+  function place(ev, gr, slot, population, runtime) {
+    var ref = 0;
+    try {
+      ref = mp.place(mp.getIdFromDesc(gr.bases[slot]));
+      mp.set(ref, 'locationalData', { cellOrWorldDesc: gr.world, pos: gr.points[slot].slice(), rot: [0, 0, 0] });
+      // Before admission, so the population reads it (eventRule).
+      mp.set(ref, MARK, { event: ev.id, group: gr.id, slot: slot, run: state.events[ev.id].run });
+      if (!population.admit(ref, mp.getNpcAIState(ref))) throw new Error('the NPC population did not admit it');
+      if (runtime && typeof runtime.enroll === 'function') runtime.enroll(ref);
+      return ref;
+    } catch (e) {
+      wlog(slotKey(ev.id, gr.id, slot), 'could not be stood up:', e && e.message);
+      if (ref) { try { mp.destroyActor(ref); } catch (e2) { wlog('and it could not be taken out again:', e2 && e2.message); } try { population.release(ref); } catch (e3) { wlog('and the population could not let it go:', e3 && e3.message); } }
+      return 0;
+    }
+  }
+
+  // Stands up every missing live slot of the events that are on, and takes
+  // out every member of an event that is off. Answers the next state; the
+  // caller writes it.
+  function keep(next) {
+    var population = g.__thornswoodNpcPopulation, runtime = g.__thornswoodNpcRuntime, made = 0, gone = 0;
+    Object.keys(next.slots).forEach(function (key) {
+      var k = parseKey(key), id = parseInt(next.slots[key], 16) >>> 0, ev = eventOf(k.event);
+      var gr = ev && ev.groups.find(function (r) { return r.id === k.group; });
+      if (ev && isOnIn(next, ev.id) && gr && k.slot < gr.points.length && holds(id, ev.id, key)) return;
+      if (holds(id, k.event, key) || (function () { try { return !!mp.get(id, MARK); } catch (e) { return false; } })()) { removeSpawned(id); gone++; }
+      delete next.slots[key];
+    });
+    next.dead = next.dead.filter(function (key) { var k = parseKey(key); return isOnIn(next, k.event); });
+    var people = keepPeople(next);
+    if (!population || typeof population.admit !== 'function') { wlog('no NPC population on this server, so no member is stood up'); return { made: made, gone: gone, people: people }; }
+    data.events.forEach(function (ev) {
+      if (!isOnIn(next, ev.id)) return;
+      ev.groups.forEach(function (gr) {
+        for (var slot = 0; slot < gr.points.length; slot++) {
+          var key = slotKey(ev.id, gr.id, slot);
+          if (next.slots[key] || next.dead.indexOf(key) >= 0) continue;
+          var ref = place(ev, gr, slot, population, runtime);
+          if (ref) { next.slots[key] = (ref >>> 0).toString(16); made++; }
+        }
+      });
+    });
+    return { made: made, gone: gone, people: people };
+  }
+  function isOnIn(doc, id) { return !!(eventOf(id) && doc.events[id] && doc.events[id].on === true); }
+
+  function commit(next) {
+    try { writeState(next); } catch (e) { wlog('the state could not be written:', e && e.message); return false; }
+    state = next; publishTable(); return true;
+  }
+
+  // At start and on a gamemode reload, once, with no timer.
+  function startUp() {
+    if (!state || !data) return;
+    var next = JSON.parse(JSON.stringify(state));
+    var counts = keep(next);
+    if (counts.made || counts.gone || JSON.stringify(next) !== JSON.stringify(state)) commit(next);
+    wlog(data.events.filter(function (e) { return isOn(e.id); }).length + ' of ' + data.events.length + ' event(s) on;', counts.made, 'stood up,', counts.gone, 'taken down');
+  }
+
+  /*
+    SWITCH. An admin's press on the Events tab. revision is the state the
+    press was made on, so two staff pressing at once cannot undo each other.
+    On starts a new run; off ends it. The state is written before anything
+    is stood up, with the new run, so the population's table already names
+    it, then written again with the slots that were filled.
+  */
+  function setOn(revision, id, on) {
+    if (!state || !data || !eventOf(id) || typeof on !== 'boolean' || revision !== state.revision || state.revision >= Number.MAX_SAFE_INTEGER) return false;
+    if (isOn(id) === on) return false;
+    return apply(revision, [id], on);
+  }
+  // Every event at once, on or off; false when there is nothing to switch.
+  function setAll(revision, on) {
+    if (!state || !data || typeof on !== 'boolean' || revision !== state.revision || state.revision >= Number.MAX_SAFE_INTEGER) return false;
+    var ids = data.events.filter(function (e) { return isOn(e.id) !== on; }).map(function (e) { return e.id; });
+    return ids.length ? apply(revision, ids, on) : false;
+  }
+  function apply(revision, ids, on) {
+    var next = JSON.parse(JSON.stringify(state));
+    next.revision++;
+    ids.forEach(function (id) {
+      var was = next.events[id], ev = eventOf(id);
+      // A held city's people die when it is taken, and stay dead when it is freed.
+      next.events[id] = { on: on, run: on ? crypto.randomBytes(8).toString('hex') : null, since: Date.now(),
+        peopleGone: !!ev.town && (on || !!(was && was.peopleGone)) };
+      if (!on) next.dead = next.dead.filter(function (key) { return parseKey(key).event !== id; });
+    });
+    if (!commit(next)) return false;
+    var filled = JSON.parse(JSON.stringify(state)), counts = keep(filled);
+    commit(filled);
+    wlog(ids.join(', '), on ? 'switched on:' : 'switched off:', counts.made, 'stood up,', counts.gone, 'taken down,', counts.people, 'of their people changed');
+    return true;
+  }
+  // An admin brings a freed city's people back (Dev, to test again). Only
+  // while the event is off and its people are gone.
+  function bringBack(revision, id) {
+    var ev = eventOf(id);
+    if (!state || !ev || !ev.town || isOn(id) || revision !== state.revision || state.revision >= Number.MAX_SAFE_INTEGER ||
+        !state.events[id] || !state.events[id].peopleGone) return false;
+    var next = JSON.parse(JSON.stringify(state));
+    next.revision++;
+    next.events[id].peopleGone = false;
+    if (!commit(next)) return false;
+    var filled = JSON.parse(JSON.stringify(state)), counts = keep(filled);
+    commit(filled);
+    wlog(id + ': its people brought back,', counts.people, 'changed');
+    return true;
+  }
+
+  /*
+    A MEMBER KILLED STAYS GONE FOR THE RUN. mp.onRespawn asks here when the
+    engine would stand a dead actor up. A member of a run that is on is
+    refused, its slot goes on the dead list and it is taken out of the world
+    on the next turn of the event loop. Answers true when it was a member.
+  */
+  function memberFallen(actorId) {
+    var mark = null;
+    try { mark = mp.get(actorId, MARK); } catch (e) { return false; }
+    if (!mark || typeof mark !== 'object' || typeof mark.event !== 'string') return false;
+    var key = slotKey(mark.event, mark.group, mark.slot);
+    if (state && parseKey(key) && isOn(mark.event) && state.events[mark.event].run === mark.run && state.slots[key] === (actorId >>> 0).toString(16)) {
+      var next = JSON.parse(JSON.stringify(state));
+      delete next.slots[key];
+      if (next.dead.indexOf(key) < 0) next.dead.push(key);
+      commit(next);
+    }
+    setTimeout(function () { removeSpawned(actorId); }, 0);
+    return true;
+  }
+
+  // The event that keeps a building from being claimed, or null.
+  function lockOf(building) {
+    if (!data || !state) return null;
+    return data.events.find(function (e) { return isOn(e.id) && e.locks.buildings.indexOf(building) >= 0; }) || null;
+  }
+  function claimRefusal(building) {
+    var ev = lockOf(building);
+    return ev ? ev.name + ': nobody can claim this until it is over.' : null;
+  }
+  // The event holding a hold's city, or null (the creation cellar's doors).
+  function heldBy(hold) {
+    if (!data || !state) return null;
+    var ev = data.events.find(function (e) { return isOn(e.id) && e.locks.holds.indexOf(String(hold).toLowerCase()) >= 0; });
+    return ev ? ev.name : null;
+  }
+
+  function view() {
+    if (!data || !state) return { error: dataError || stateError, rows: [] };
+    return {
+      revision: state.revision, error: '', rows: data.events.map(function (e) {
+        var slots = 0, standing = 0;
+        e.groups.forEach(function (gr) { slots += gr.points.length; });
+        Object.keys(state.slots).forEach(function (key) {
+          if (parseKey(key).event !== e.id) return;
+          try { var s = mp.getNpcAIState(parseInt(state.slots[key], 16) >>> 0); if (s && !s.isDead && !s.isDisabled) standing++; } catch (err) { /* a form that is gone is not standing: the count is all this reads */ }
+        });
+        var row = state.events[e.id];
+        var people = null; try { people = peopleOf(e).length; } catch (err) { people = null; }
+        return { id: e.id, people: people, peopleGone: !!(row && row.peopleGone), name: e.name, about: e.about, on: isOn(e.id), since: row ? row.since : 0, groups: e.groups.length, slots: slots, standing: standing,
+          fallen: state.dead.filter(function (k) { return parseKey(k).event === e.id; }).length, buildings: e.locks.buildings.length, holds: e.locks.holds.slice() };
+      })
+    };
+  }
+
+  g.__thornswoodWorldEvents = { view: view, setOn: setOn, setAll: setAll, bringBack: bringBack, memberFallen: memberFallen, claimRefusal: claimRefusal, heldBy: heldBy, isOn: isOn, worldEventsTable: worldEventsTable };
+  try { startUp(); } catch (e) { wlog('the events keeper failed:', e && e.message); }
+})();
+// ==== end thornswood world events ====

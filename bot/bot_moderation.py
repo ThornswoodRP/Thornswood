@@ -74,6 +74,8 @@ _MOD_DID = {
     'merchantcontribution': 'submitted a funded merchant contribution',
     'dungeonpopulation': 'changed a dungeon population',
     'patrolrules': 'changed the patrol settings',
+    # A world event switched on or off (#9721); the event and on or off are in why.
+    'worldevent': 'switched a world event',
     'give': 'gave %s',
     'spawn': 'spawned beside %s',
     # The creature is named in why, not in the character fields.

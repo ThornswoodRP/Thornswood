@@ -2571,6 +2571,8 @@
           r = { ok: false, why: 'your home is already chosen' };
         } else if (!chargen.hasTown(town)) {
           r = { ok: false, why: 'no such town' };
+        } else if (chargen.heldBy && chargen.heldBy(town)) {
+          r = { ok: false, why: 'it is held (' + chargen.heldBy(town) + ') until it is freed' };
         } else if (!chargen.doorTownOf || chargen.doorTownOf(actorId) !== town) {
           // Where to start is chosen by the cellar door gone through, and
           // nowhere else (Patrick, 20 Dec 2026: "remove the Panel's Hold

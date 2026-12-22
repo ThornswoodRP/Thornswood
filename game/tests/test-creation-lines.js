@@ -72,6 +72,7 @@ const FNS = {
   mintedEntry: fnOf('function mintedEntry(entry) {'),
   beginChoosing: fnOf('function beginChoosing(actorId, state, why) {'),
   openCreation: fnOf('function openCreation(actorId) {'),
+  heldTown: fnOf('function heldTown(townKey) {'),
   arriveAt: fnOf('function arriveAt(actorId, townKey) {'),
   chargenTick: fnOf('function chargenTick() {'),
 };

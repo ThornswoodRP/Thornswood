@@ -113,12 +113,12 @@ function world(opts) {
       mp, CHARGEN_PROPERTY);
     new Function('globalThis', 'mp', 'Date', 'chargenOf', 'setChargen', 'log', 'townsForPanel',
                  'TOWN_BY_KEY', 'CHOOSE_LATER_MS', 'arriveAt', 'HALL', 'CHARGEN_ENABLED',
-                 'hallDoorView', 'setHallDoorWalk', 'activateInHall', 'doorTownOf', 'startingBasics',
+                  'hallDoorView', 'setHallDoorWalk', 'activateInHall', 'doorTownOf', 'startingBasics', 'heldTown',
                  HAS_STORED + PUBLISHED + '\n' + CHARGEN_GLOBAL)(
       g, mp, FakeDate, chargenOf,
       function (id, st) { mp.set(id, CHARGEN_PROPERTY, st); },
       function () { }, function () { return []; }, {}, 600000, function () { return false; },
-      HALL, opts.enabled !== false, () => null, () => false, () => false, () => '', () => []);
+      HALL, opts.enabled !== false, () => null, () => false, () => false, () => '', () => [], () => null);
   }
 
   const api = new Function(

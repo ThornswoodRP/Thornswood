@@ -98,6 +98,8 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodNpcHome` | npc-population-policy.ts | descriptor (the cell), since #6245 | state |
 | `thornswoodNpcCommanded` | npc-population-policy.ts | no form id | state |
 | `thornswoodNpcPatrol` | npc-population-policy.ts | no form id | state |
+| `thornswoodWorldEvent` | npc-population-policy.ts | no form id | state |
+| `thornswoodWorldEventGone` | world-events.ts | no form id | state |
 | `thornswoodNpcPet` | npc-population-policy.ts | server-made id (the owner's character); gone at a restart with the pet | state |
 | `thornswoodPet` | pets.ts | no form id (the kind of pet, its dungeon, when) | state |
 | `thornswoodPetView` | pets.ts | no form id | view |
