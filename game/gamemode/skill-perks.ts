@@ -1042,5 +1042,8 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
   var mult = 1;
   try { mult = (pk && pk.cast) ? pk.cast(casterId, spell, asked) : 1; } catch (e) { log('perks: the cast threw:', e); }
   if (mult !== 1) { mp.set(casterId, 'spellCastDurationMult', mult); }
+  // A summoning cast makes its creature on the server (summons.ts, #9538).
+  var sm = globalThis.__thornswoodSummons;
+  if (sm) { try { sm.cast(casterId, spell); } catch (e) { log('summons: the cast threw:', e); } }
 });
 
