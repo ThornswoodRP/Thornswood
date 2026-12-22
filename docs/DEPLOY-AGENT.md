@@ -577,11 +577,13 @@ Once a Deployment's success is on GitHub, the agent reads its Release again
 and writes the tag, name and notes to
 `C:\Thornswood-Deploys\for-bot\news-<environment>.json`, a folder only
 SYSTEM, Administrators and the bot's account read. The bot
-(`watch_release_news` in `bot/bot_news.py`) posts each tag once: a merge's release
-in #staff-news, a main release in #updates (#news until 28 Nov 2026), each
-by its id. A release
-whose notes start "Nothing people would notice" (merge-release.yml's line for
-a merge whose pull requests say none), and one deployed over a day ago, are
+(`watch_release_news` in `bot/bot_news.py`) posts each tag once: a release
+the dev server runs in #staff-news, a main release in #updates (#news until
+28 Nov 2026), each by its id. A build only the site or the bot runs is
+neither server's news; its site and bot changes are said in #updates as Main
+Server changes. A post has the notes of every build since the one that server
+ran before, so a build dev refused is in the next dev post, and notes too
+long for a post go with it as a text file. One deployed over a day ago is
 written down without a post. A rollback by tag is not news and leaves none.
 
 ## Restart notices
