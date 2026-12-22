@@ -177,10 +177,9 @@ several of these files and check them.
 ## Where it runs
 
 In `Data\Platform\UI` in every person's game folder, drawn by the browser
-Skyrim Platform runs over the game. The files reach people in a release pack
-the same way as the plugins: Ship runs Go.ps1 into the shipping machine's game
-folder, Publish-Update packs what changed (and puts this `index.html` back
-first if another server's menu has replaced it), and each launcher unpacks the
-pack, keeps a copy and holds the files read only while the game runs. Every
-change goes to the dev build first, with
-`.\scripts\release\Ship.ps1 -Channel dev "what changed"`.
+Skyrim Platform runs over the game. The files reach people the same way as the
+plugins: the merge of a change here builds the game files and packs them with
+the launcher as dev's next release (`merge-release.yml`), and main gets the same
+files when the promotion is approved. Each launcher takes them from
+GitHub, keeps a copy and holds the files read only while the game runs.
+[Release to dev](../../docs/guide/release-to-dev.md) has the whole path.

@@ -689,7 +689,8 @@ CHANGES = {
         ('2026-12-15', "Step 6 now says Thornswood's animation, body and outfit files are built once by the team, so your computer builds nothing: once you are signed in with Discord, Play fetches them from https://thornswood.net before the game starts.", 'a42eda470953'),
         ('2026-12-20', 'Crash Logger\'s old symbol file, which Nexus has archived, leaves the collection on the way to Crash Logger\'s newest version, bringing it to 119 files from 112 mods.', '775550cfa58f'),
         ('2026-12-20', 'A new character now wakes in the creation cellar, with nine doors, one for each hold. Where you start is the door you open: press Go to the doors on the Review page, open the door of the hold you want, and Begin.', 'e9b8066e6d2b'),
-        ('2026-12-21', 'Your rank, recipe book and skill tree are in the Esc menu now: press Escape, not K.', '970df273c7f8'),
+        ('2026-12-22', 'The collection drops the towns, arenas and estates it added and the mods nothing in the game used, and adds Hunterborn and Bowgasm, bringing it to 86 files from 81 mods.', 'c2263281c120'),
+        ('2026-12-22', 'Your rank, recipe book and skill tree are in the Esc menu now: press Escape, not K.', 'c3cfe7ca6cf7'),
     ],
     'NEWS': [
         ('2026-10-22', 'The changelog starts here; earlier changes are in the repository history.', '90be4dab837f'),

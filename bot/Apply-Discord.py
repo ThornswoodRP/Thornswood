@@ -540,15 +540,6 @@ for _name in FACTION_OFFICE_ROLES:
 # reads and nothing creates is the Banned mistake below.
 ROLES.append(('Business Owner', 0xA08C6A, False, NONE))
 
-# SEE EVERY FACTION AND HOLD (Patrick, 29 Nov 2026, A on the Discord
-# organization cards, #7535): a role a staff member turns on for themselves
-# from the button in #staff-updates (bot_see_all.py), and off again, to see
-# every hold and faction category besides the ones their rank already opens.
-# No permissions of its own; HOLD_STAFF and FACTION_STAFF name it. Not
-# hoisted, so it never shows as a group in the member list.
-SEE_ALL = 'See Every Faction and Hold'
-ROLES.append((SEE_ALL, 0x8D9682, False, NONE))
-
 # Joined, and answered the rules and age questions (#3317). Member applies,
 # opens tickets and asks in #travelers-questions; Playtester opens the rest.
 # Member has its own group in the member list: it was set by hand, and the
@@ -587,15 +578,13 @@ NOT_MADE = ('Server Booster', 'Patreon') + PING_ROLES
 
 # Who sees every hold. The gamemaster ranks and the Loremasters run things in
 # the holds, Moderators keep the talk there civil, and the council sees
-# everything. SEE_ALL is any other staff member who turned it on (#7535).
+# everything.
 HOLD_STAFF = COUNCIL_ROLES + ('Dev', 'Gamemaster', 'Trial Gamemaster',
-                              'Loremaster', 'Moderator', SEE_ALL)
+                              'Loremaster', 'Moderator')
 
 # Who sees every faction's channel (#3317): the council, the gamemaster ranks
-# and the Loremasters, who run and watch the stories the factions are in, and
-# SEE_ALL (#7535).
-FACTION_STAFF = COUNCIL_ROLES + ('Gamemaster', 'Trial Gamemaster', 'Loremaster',
-                                 SEE_ALL)
+# and the Loremasters, who run and watch the stories the factions are in.
+FACTION_STAFF = COUNCIL_ROLES + ('Gamemaster', 'Trial Gamemaster', 'Loremaster')
 
 # --------------------------------------------------------------- channels --
 # mode:  public       anybody talks, including somebody who has no role yet
@@ -3766,8 +3755,6 @@ for _f, _n in zip(FACTIONS, FACTION_MEMBERS):
                                   'sits in its leadership. Follows the Discord '
                                   'Officer tick on a role in its book in the game.' % _f)
 ROLE_DOES['Business Owner'] = 'Owns a business book in the game. Support gives it.'
-ROLE_DOES[SEE_ALL] = ('Opens every hold and faction to a staff member who turned it on '
-                      'with the button in #staff-updates (bot_see_all.py).')
 
 # The named permission sets, so a role's line says which and the sets are
 # spelled out once.

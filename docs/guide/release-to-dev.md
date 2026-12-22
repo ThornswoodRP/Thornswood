@@ -2,7 +2,19 @@
 
 Part of the [Developer Guide](../../Developer-Guide.md), the index of every page and section.
 
-Everything goes to the dev build first, including a small change. A dev release can run from any branch on any developer's machine. There is one dev feed and one dev server, and the last dev Ship wins, so a Dev says in #dev-coordination before taking the dev feed. The Lead Dev does not have to.
+Everything goes to the dev build first, including a small change.
+
+## A merge releases itself
+
+Every merge to main that changes what ships makes one signed Release and puts it on dev, with nobody running anything: [After a pull request is merged](after-a-merge.md) says what does it. The note people read is the pull request's `Release note:` line ([Say so, then write the note](#say-so-then-write-the-note)), and the bot posts it once the Deployment has gone in. To put dev back, or to put one Release on it again, run `Deploy-Release` with its tag:
+
+```powershell
+pwsh scripts/vps/Box-Run.ps1 -Line 'Deploy-Release -Environment dev -Tag build-1.3.<n>'
+```
+
+The rest of this page is the release by hand with `Ship.ps1`, from before that path. A Ship writes the update feed, which no launcher has read since #5608, and #7877 takes it out. Until then it is used for one thing a merge does not carry: a change to the locked animation, body and outfit files (#4571).
+
+A Ship to dev can run from any branch on any developer's machine. There is one dev feed and one dev server, and the last dev Ship wins, so a Dev says in #dev-coordination before taking the dev feed. The Lead Dev does not have to.
 
 The machine that runs `Ship.ps1` still has to sign the build. [Setting up a machine](set-up-a-machine.md#setting-up-a-machine) and [Shipping from another machine](set-up-a-machine.md#shipping-from-another-machine) are how a PC gets there.
 
@@ -35,7 +47,7 @@ Release note: The forge shows the price before you pay
 - The forge window lists each metal a piece takes and how much.
 ```
 
-At release time the note is joined from every pull request merged since the last dev release, in merge order, and printed ready for Ship:
+The merge's Release takes its notes from there by itself. For a Ship by hand, this joins the notes of every pull request merged since the last dev release, in merge order, and prints them ready for it:
 
 ```powershell
 pwsh -NoProfile -File scripts/release/Collect-ReleaseNotes.ps1 -OutFile $env:TEMP\note.txt
@@ -92,13 +104,13 @@ The machine that runs `Ship.ps1` still has to sign the build. `records\signing\s
 
 | Job | Command | Where it shows up |
 | --- | --- | --- |
-| Dev release | `.\scripts\release\Ship.ps1 -Channel dev` plus the note | Dev feed, dev launcher News tab, #staff-news in Discord |
-| Main release | `.\scripts\release\Ship.ps1` plus the note | Live feed, launcher News tab, the site news page, Discord #updates |
+| Dev release | None: the merge makes it. By hand, `.\scripts\release\Ship.ps1 -Channel dev` plus the note | Dev launcher and its News tab, #staff-news in Discord |
+| Main release | None: Patrick approves the promotion on GitHub ([Release to main](release-to-main.md)) | Main launcher and its News tab, the site news page, Discord #updates |
 | Discord news | Ship posts it. To post the current feed again: `.\scripts\ops\Publish-Discord.ps1` or `.\scripts\ops\Publish-Discord.ps1 -Dev` | #updates for main, #staff-news for dev |
 | Game news | The same note. The launcher News tab reads the build Releases its channel's Deployment reached. The site writes its News page itself from the build Releases at or before main's within a minute of a promotion (#5801); nothing is run | Launcher News tab, and https://thornswood.net for main |
 | Docs site | The merge's Release, put in by the box deploy agent: the app and the public pages. `.\scripts\deploy\Deploy-Docs.ps1` for the documents, the boards and the password | https://thornswood.net |
-| Dev gamemode | `.\scripts\deploy\Deploy-DevGamemode.ps1` | Dev server only |
-| Live gamemode | `.\scripts\deploy\Deploy-Server.ps1 -GamemodeOnly`, from any machine, needs no server build | Live server |
+| Dev gamemode | Goes with the merge. By hand, `.\scripts\deploy\Deploy-DevGamemode.ps1` | Dev server only |
+| Live gamemode | Goes with the promotion. By hand, `.\scripts\deploy\Deploy-Server.ps1 -GamemodeOnly`, from any machine, needs no server build | Live server |
 | Live server build, or the live settings Deploy-Gamemode writes | `.\scripts\deploy\Deploy-Gamemode.ps1`, then `.\scripts\deploy\Deploy-Server.ps1`, from a machine with the fork built | Live server |
 | The server build your commit records, already in the store on the box, with the gamemode | `.\scripts\deploy\Deploy-Server.ps1 -FromStore` for live, `.\scripts\release\Publish-Server.ps1 -Channel dev -FromStore` for dev, from any machine | Live or dev server |
 
