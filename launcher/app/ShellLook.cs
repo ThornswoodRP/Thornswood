@@ -126,7 +126,8 @@ namespace Thornswood
         /// <summary>The first letter of the Discord name on the picture until the picture itself has loaded.</summary>
         static void SayDiscordInitial(string who, bool pictureUp)
         {
-            TextBlock t = win?.TxtDiscordInitial;
+            if (win == null) return;
+            TextBlock t = win.TxtDiscordInitial;
             if (t == null) return;
             string letter = pictureUp ? "" : !string.IsNullOrEmpty(who) ? who.Substring(0, 1).ToUpperInvariant() : "?";
             if (t.Text != letter) t.Text = letter;
