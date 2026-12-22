@@ -12,10 +12,12 @@
       scripts/vps/vps-harden.ps1's $BoxTimeZone, the clock staff give times
       in), as its offset from UTC in minutes and its short name;
     - which clock the game hour is on (#9741): 'utc' while the realm's game
-      clock is the plain one, which the engine runs on UTC (GameClock.h,
-      RealmClock::AtRealMs, a realMs of 0), 'staff' once staff set an hour
-      or a rate on the staff panel (staff-world.ts), '' when the engine
-      cannot say. The front shows the game hour from the game itself and
+      clock is the real one in UTC, 'staff' once staff set an hour or a rate
+      on the staff panel (staff-world.ts), '' when the engine cannot say.
+      The engine answers with the time now as realMs, the game's time at that
+      moment as gameMs, and the rate (ScampServer::GetRealmClock). It never
+      hands back the anchor staff set, so the clock is the plain one exactly
+      when the two times are the same and the rate is 1. The front shows the game hour from the game itself and
       this word after it, so the game's hour next to the server clock and
       yours no longer reads as a third clock that disagrees.
 
@@ -65,8 +67,8 @@
     try {
       if (typeof mp.getRealmClock !== 'function') { return 'utc'; }
       var c = mp.getRealmClock();
-      if (!c || typeof c.realMs !== 'number') { return ''; }
-      return c.realMs === 0 ? 'utc' : 'staff';
+      if (!c || typeof c.realMs !== 'number' || typeof c.gameMs !== 'number' || typeof c.rate !== 'number') { return ''; }
+      return c.gameMs === c.realMs && c.rate === 1 ? 'utc' : 'staff';
     } catch (e) {
       return '';
     }
