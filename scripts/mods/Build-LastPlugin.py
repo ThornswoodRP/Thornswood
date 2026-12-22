@@ -534,6 +534,7 @@ MANIFEST = os.path.join(ROOT, 'game', 'data', 'last-plugin.json')
 RECOST = os.path.join(ROOT, 'game', 'data', 'recost.json')
 RECIPES = os.path.join(ROOT, 'game', 'data', 'recipes.json')
 FOOD_GROUPS = os.path.join(ROOT, 'game', 'data', 'food-groups.json')
+MOD_TOMES = os.path.join(ROOT, 'game', 'data', 'mod-tomes.json')
 # The charcoal and the handle each forge, skyforge and smelter recipe takes
 # (#1398, #6726): FUEL_BY_RECIPE, recipe desc -> [grade, metal, bench, 1 when
 # it takes a handle], written into game/data/fuel-by-recipe.json by
@@ -1605,6 +1606,58 @@ def seasoned_recipe_pairs(row, plugins, rn, strings):
         out.insert(at, (b'CNTO', struct.pack('<Ii', extra, 1)))
     count = sum(1 for tag, _ in out if tag == b'CNTO')
     return [(tag, struct.pack('<I', count) if tag == b'COCT' else body) for tag, body in out]
+
+
+# THE TOMES OF A MOD'S SPELLS (#9612). Thornswood-Content.esp keeps its five
+# masters, so a tome of a mod's spell (game/data/mod-tomes.json, Odin's on
+# Patrick's page of 20 December 2026) is a shell there that makes nothing.
+# This plugin, which can name the mod, gives each shell what the College
+# tomes' recipes are in the content plugin (Add-ContentRecords.py,
+# writing_desk_records): a Roll of Paper, an Inkwell and the soul gem of the
+# spell's rank, at the writing desk, making the tome. Build-RecipeTable.ps1
+# reads the shells the same way (Use-ModTomeRecipes) before this is built.
+MOD_TOME_PAPER = ('skyrim.esm', 0x033761)       # Roll of Paper
+MOD_TOME_INK = ('skyrim.esm', 0x04C3C6)         # Inkwell
+MOD_TOME_GEM = {'novice': ('skyrim.esm', 0x02E4E2), 'advanced': ('skyrim.esm', 0x02E4E4),
+                'expert': ('skyrim.esm', 0x02E4F4), 'master': ('skyrim.esm', 0x02E4FC)}
+MOD_TOME_DESK = ('thornswood-content.esp', 0x024000)    # ThornswoodCraftingWritingDesk
+
+
+def mod_tome_entries(doc, plugins, win):
+    """Each row of game/data/mod-tomes.json bound to its disabled Content
+    shell and the live tome it makes. A shell that is not the plain disabled
+    one Add-ContentRecords.py writes, or a tome the load order does not have,
+    stops the build: a recipe is never pointed at something else."""
+    rows = []
+    for row in doc['tomes']:
+        if (not re.fullmatch(r'[0-9a-f]{1,6}:Thornswood-Content\.esp', row['recipe']) or
+                row['rank'] not in MOD_TOME_GEM):
+            raise ValueError('mod tome row is not a Content recipe of a rank: %s' % row['recipe'])
+        shell = win.get((b'COBJ', ref_key(row['recipe'])))
+        tome = win.get((b'BOOK', ref_key(row['tome'])))
+        if shell is None or tome is None or shell.flags & DELETED or tome.flags & DELETED:
+            raise ValueError('mod tome recipe has no live shell and tome: %s' % row['recipe'])
+        own = plugins[shell.pi]
+        pairs = subrecords(own.data(shell))
+        fields = dict(pairs)
+        if (own.name.lower() != CONTENT.lower() or fields.get(b'EDID') != row['editorId'].encode() + b'\0' or
+                struct.unpack('<I', fields[b'CNAM'])[0] != 0 or struct.unpack('<I', fields[b'BNAM'])[0] != 0 or
+                (b'CTDA', NEVER_TRUE) not in pairs or any(t == b'CNTO' for t, _ in pairs)):
+            raise ValueError('mod tome shell is not disabled or has changed: %s' % row['recipe'])
+        rows.append({'recipe': row['recipe'], 'tome': row['tome'], 'rank': row['rank'],
+                     'editorId': fields[b'EDID'], 'shellEntry': shell})
+    return rows
+
+
+def mod_tome_pairs(row, rn):
+    """The shell as the College tomes' recipes are: paper, ink and the rank's
+    soul gem in, the tome out, one, at the writing desk. No condition."""
+    inputs = (MOD_TOME_PAPER, MOD_TOME_INK, MOD_TOME_GEM[row['rank']])
+    return ([(b'EDID', row['editorId']), (b'COCT', struct.pack('<I', len(inputs)))] +
+            [(b'CNTO', struct.pack('<Ii', rn.gid(g), 1)) for g in inputs] +
+            [(b'CNAM', struct.pack('<I', rn.gid(ref_key(row['tome'])))),
+             (b'BNAM', struct.pack('<I', rn.gid(MOD_TOME_DESK))),
+             (b'NAM1', struct.pack('<H', 1))])
 
 
 def food_effects(src, entry, what):
@@ -3573,12 +3626,18 @@ def build(data_dir, tables_dir=None):
     # Stable five-master Content shells acquire their real, full-load-order
     # inputs only here. Their source row is the kept recipe, never an upgrade
     # or cut duplicate. The same source plan is applied by Build-RecipeTable.
-    recipe_catalogue = json.load(open(RECIPES, encoding='utf-8'))['recipes']
+    with open(RECIPES, encoding='utf-8') as f:
+        recipe_catalogue = json.load(f)['recipes']
+    with open(FOOD_GROUPS, encoding='utf-8') as f:
+        food_groups = json.load(f)
+    with open(MOD_TOMES, encoding='utf-8') as f:
+        mod_tome_list = json.load(f)
     cut_sources = {ref_key(key) for key, row in recipe_catalogue.items() if row.get('book') == 'cut'}
-    seasoned = seasoned_recipe_entries(json.load(open(FOOD_GROUPS, encoding='utf-8')), plugins, win, cut_sources)
+    seasoned = seasoned_recipe_entries(food_groups, plugins, win, cut_sources)
     for row in seasoned:
         if plugins[row['sourceEntry'].pi].name.lower() in blocked:
             raise SystemExit('STOP. a seasoned recipe copies a prohibited source. Nothing was written.')
+    mod_tomes = mod_tome_entries(mod_tome_list, plugins, win)
 
     # 6. Nothing is copied out of a plugin the policy never copies from
     # (notCopiedFrom, above) but what it carries; anything else it would
@@ -3862,6 +3921,11 @@ def build(data_dir, tables_dir=None):
             # source entry so the recipe copies that author's bytes locally.
             out['cobj'].append((rn.gid(ref_key(row['recipe'])), row['shellEntry'].flags & ~COMPRESSED,
                                 pack_subrecords(pairs), e))
+        for row in mod_tomes:
+            # The shell is Content's, so the copy's provenance is the shell:
+            # every byte the override adds is Thornswood's own numbers.
+            out['cobj'].append((rn.gid(ref_key(row['recipe'])), row['shellEntry'].flags & ~COMPRESSED,
+                                pack_subrecords(mod_tome_pairs(row, rn)), row['shellEntry']))
         return out
 
     copies()
@@ -4099,6 +4163,8 @@ def build(data_dir, tables_dir=None):
     }
     manifest['seasonedRecipes'] = [{key: row[key] for key in ('recipe', 'source', 'item', 'extra')} for row in seasoned]
     manifest['counts']['seasonedRecipes'] = len(seasoned)
+    manifest['modTomeRecipes'] = [{key: row[key] for key in ('recipe', 'tome', 'rank')} for row in mod_tomes]
+    manifest['counts']['modTomeRecipes'] = len(mod_tomes)
     manifest['armourMaterials'] = [{'armour': row['armour'], 'editorId': edid_of(plugins, e), 'name': row.get('name', ''),
                                     'wonBy': plugins[e.pi].name, 'keyword': row['keyword'],
                                     'keywordId': desc_of(kw, canon)} for e, row, kw in armours]
@@ -4835,12 +4901,26 @@ def verify(data_dir, plugin_bytes, manifest):
             fails.append('kept actor %s is not switched off by the plugin' % k)
         elif b'XESP' in dict(subrecords(last.data(e))):
             fails.append('kept actor %s still has an enable parent' % k)
-    source_catalogue = json.load(open(RECIPES, encoding='utf-8'))['recipes']
+    with open(RECIPES, encoding='utf-8') as f:
+        source_catalogue = json.load(f)['recipes']
+    with open(FOOD_GROUPS, encoding='utf-8') as f:
+        source_food_groups = json.load(f)
+    with open(MOD_TOMES, encoding='utf-8') as f:
+        source_mod_tomes = json.load(f)
     cut_sources = {ref_key(key) for key, row in source_catalogue.items() if row.get('book') == 'cut'}
-    expected_seasoned = seasoned_recipe_entries(json.load(open(FOOD_GROUPS, encoding='utf-8')), source_plugins, source_win, cut_sources)
+    expected_seasoned = seasoned_recipe_entries(source_food_groups, source_plugins, source_win, cut_sources)
     expected_ids = {row['recipe'] for row in expected_seasoned}
     if {row['recipe'] for row in manifest.get('seasonedRecipes', [])} != expected_ids:
         fails.append('seasoned recipe manifest does not cover the complete source plan')
+    expected_tomes = mod_tome_entries(source_mod_tomes, source_plugins, source_win)
+    if [row['recipe'] for row in manifest.get('modTomeRecipes', [])] != [row['recipe'] for row in expected_tomes]:
+        fails.append('mod tome recipe manifest does not cover game/data/mod-tomes.json')
+    for row in expected_tomes:
+        actual = win.get((b'COBJ', ref_key(row['recipe'])))
+        if actual is None or actual.pi != last.index:
+            fails.append('mod tome recipe %s has no final Last override' % row['recipe'])
+        elif subrecords(last.data(actual)) != mod_tome_pairs(row, rn):
+            fails.append('mod tome recipe %s is not paper, ink and its soul gem at the writing desk' % row['recipe'])
     elysium = manifest.get('elysiumEstate') or {}
     displays = elysium_displays(source_plugins, source_win)
     if elysium.get('displaysOff') != [desc_of(key, canon) for key, _, _ in displays]:
