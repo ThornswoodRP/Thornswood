@@ -116,6 +116,7 @@ rest) and the `test-*.js` harnesses are not in this list.
 | [dev/Install-HarnessTools.ps1](dev/Install-HarnessTools.ps1) | What a few harnesses need on a CI runner that the runner does not have, put where they look for it, for every job that runs harnesses (#7114). |
 | [dev/Install-Serena.ps1](dev/Install-Serena.ps1) | Installs Serena once, at the version in scripts\dev\serena-version.txt, and points Claude Code on this machine at the installed program, so a session start runs Serena straight away instead of resolving it first. |
 | [dev/Install-Thornswood.ps1](dev/Install-Thornswood.ps1) | Everything the client needs, in one run, in the order it has to happen in. |
+| [dev/Install-Tsc.ps1](dev/Install-Tsc.ps1) | Puts typescript 7.0.2 in a folder on a CI runner, unless it runs from there already, for scripts\dev\Check-GamemodeTypes.js and tests\test-5346-gamemode-types.js (#5346), which refuse any other version. scripts\dev\Install-HarnessTools.ps1 runs it. |
 | [dev/Launcher-Reach.ps1](dev/Launcher-Reach.ps1) | Says whether a pull request's change reaches the job "Launcher builds" (#5292): launcher=true or launcher=false, to the step's outputs. |
 | [dev/Leftovers.ps1](dev/Leftovers.ps1) | What Clean-Leftovers.ps1 -Go removes, in one place, for it and for Audit-Leftovers.ps1 (#4256). |
 | [dev/Lint.ps1](dev/Lint.ps1) | Reports ruff, eslint and PSScriptAnalyzer findings, warnings only, over the files it is given or the whole tree, with each pinned tool fetched once per machine. |
