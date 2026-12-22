@@ -99,7 +99,9 @@ WHAT IT PUTS IN THE PLUGIN
      way: the collection's mods' own gate, door and arrival talk (Patrick,
      12 October, decision 8 on #2468). A quest with such talk that the policy
      neither stops nor keeps stops the build, so a new one is decided, not
-     missed.
+     missed. Every quest of ccBGSSSE001-Fish.esm is on that list too (#9902):
+     it is the game's own, its story is out, and a press on fishing supplies
+     is answered by game/gamemode/fishing.ts and never by its system quest.
 
   4. The places on Tamriel's ground that Skyrim and the collection's mods put
      in no hold get one (Patrick, 17 October 2026, decision 2 = B on #2551),
