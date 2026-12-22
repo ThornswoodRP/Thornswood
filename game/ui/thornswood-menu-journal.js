@@ -1,0 +1,499 @@
+'use strict';
+/*
+  The Esc menu (thornswood-menu.js has the frame, thornswood-menu-kit.js what
+  every page shares).
+
+  People, Journal: your journals and the ones shared with you, the page that is
+  open with its tools, and who may read or write in it. thornswood-journal.js
+  holds what the server sent. A page is saved by itself when the writing stops,
+  and before anything else is opened.
+
+  HOW A PAGE IS KEPT. As text, a line to a line, with its look in single
+  characters from Unicode's private range, which nobody can type:
+
+    at the start of a line   U+E200 + block (BLOCKS), then U+E210 + side (SIDES)
+    inside it                U+E100 + n turns style n of STYLES on, U+E110 + n off
+                             U+E120 + ink, U+E130 + size, U+E140 + font from there on
+                             U+E150 is the page's map pin
+
+  Every line starts plain again. So a page written before there were tools is
+  the text it always was, and what somebody shares can only ever become the
+  handful of elements made here, never markup of their own.
+*/
+(function () {
+  var K = window.thornswoodMenuKit, S = K.state;
+  var el = K.el, net = K.net, draw = K.draw;
+
+  var BLOCKS = ['p', 'h2', 'h3', 'ul', 'ol', 'blockquote', 'hr'], SIDES = ['', 'center', 'right'];
+  var STYLES = [['b', 'B', 'strong'], ['i', 'I', 'em'], ['u', 'U'], ['s', 'STRIKE', 'del']];
+  var INKS = [['#2b2010', 'Ink'], ['#8a2a1a', 'Red'], ['#1f4f80', 'Blue'], ['#2f6a2a', 'Green'], ['#8a5a12', 'Gold']];
+  var SIZES = [[3, 'Normal'], [2, 'Small'], [5, 'Large'], [6, 'Heading']];
+  var FONTS = [['Georgia', 'Book'], ['Segoe Script', 'Hand'], ['Arial', 'Plain']];
+  var ACCESS = [['write', 'Write only'], ['read', 'Read'], ['edit', 'Read and write'], ['share', 'Read, write and share']];
+  var PIN = '\uE150', SAVE_AFTER = 1500;
+
+  var list = 'mine', bookId = '', pageId = '', reading = false;
+  var paper = null, paperOf = '', titleBox = null;   // the page on the screen, and whose it is
+  var saved = '', theirs = '';                       // what of it is saved, and the server's own copy
+  var hadPaper = false;
+  var timer = 0, sent = null, trouble = '', wanted = null, held = null;
+
+  // -- the page as text, and as elements
+  function mark(base, n) { return String.fromCharCode(base + n); }
+  function letters(text) { return text.replace(/[\uE000-\uF8FF\n]/g, '').length; }
+  function rgb(hex) { return 'rgb(' + [1, 3, 5].map(function (i) { return parseInt(hex.slice(i, i + 2), 16); }).join(', ') + ')'; }
+
+  function lineOf(text) {
+    var made = document.createDocumentFragment(), on = {}, ink = 0, size = 0, font = 0, run = '';
+    function flush() {
+      if (!run) return;
+      var node = document.createTextNode(run), wrap;
+      STYLES.forEach(function (s, i) { if (on[i]) { wrap = el(s[0]); wrap.appendChild(node); node = wrap; } });
+      if (ink || size || font) {
+        wrap = el('font');
+        if (ink) wrap.color = INKS[ink][0];
+        if (size) wrap.size = SIZES[size][0];
+        if (font) wrap.face = FONTS[font][0];
+        wrap.appendChild(node); node = wrap;
+      }
+      made.appendChild(node); run = '';
+    }
+    Array.from(text).forEach(function (c) {
+      var n = c.charCodeAt(0);
+      if (n < 0xE000 || n > 0xF8FF) { run += c; return; }
+      flush();
+      if (c === PIN) made.appendChild(pinTag());
+      else if (n >= 0xE100 && n < 0xE104) on[n - 0xE100] = true;
+      else if (n >= 0xE110 && n < 0xE114) on[n - 0xE110] = false;
+      else if (n >= 0xE120 && n < 0xE120 + INKS.length) ink = n - 0xE120;
+      else if (n >= 0xE130 && n < 0xE130 + SIZES.length) size = n - 0xE130;
+      else if (n >= 0xE140 && n < 0xE140 + FONTS.length) font = n - 0xE140;
+    });
+    flush();
+    if (!made.childNodes.length) made.appendChild(el('br'));
+    return made;
+  }
+  function fill(host, text) {
+    host.textContent = '';
+    var into = null;
+    text.split('\n').forEach(function (line) {
+      var n = line.charCodeAt(0), kind = 'p', side = '';
+      if (n >= 0xE200 && n < 0xE200 + BLOCKS.length) { kind = BLOCKS[n - 0xE200]; line = line.slice(1); n = line.charCodeAt(0); }
+      if (n > 0xE210 && n < 0xE210 + SIDES.length) { side = SIDES[n - 0xE210]; line = line.slice(1); }
+      if (kind === 'hr') { host.appendChild(el('hr')); into = null; return; }
+      var block = el(kind === 'ul' || kind === 'ol' ? 'li' : kind);
+      if (side) block.style.textAlign = side;
+      block.appendChild(lineOf(line));
+      if (block.tagName !== 'LI') { host.appendChild(block); into = null; return; }
+      if (!into || into.tagName !== kind.toUpperCase()) { into = el(kind); host.appendChild(into); }
+      into.appendChild(block);
+    });
+  }
+  /* What stands on the paper, back to text. It is read by what each part looks like, so whatever the
+     browser's own editing left behind comes out as one of the few things a page can hold. */
+  function textOf(host) {
+    var lines = [], line = null, was;
+    function start(kind, side) {
+      line = {kind: kind, side: side, text: ''}; lines.push(line);
+      was = {on: [false, false, false, false], ink: 0, size: 0, font: 0};
+    }
+    function look(node, kind) {
+      var now = {on: [false, false, false, false], ink: 0, size: 0, font: 0};
+      for (var up = node.parentNode; up && up !== host; up = up.parentNode) {
+        STYLES.forEach(function (s, i) { if (s.indexOf(up.tagName) >= 0 || s[0] === up.tagName.toLowerCase() || s[2] === up.tagName.toLowerCase()) now.on[i] = true; });
+        if (up.tagName !== 'FONT') continue;
+        INKS.forEach(function (x, i) { if (!now.ink && (up.color || '').toLowerCase() === x[0]) now.ink = i; });
+        SIZES.forEach(function (x, i) { if (!now.size && Number(up.size) === x[0]) now.size = i; });
+        FONTS.forEach(function (x, i) { if (!now.font && up.face === x[0]) now.font = i; });
+      }
+      return now;
+    }
+    function write(node, text) {
+      if (!line) start('p', '');
+      var now = look(node), marks = '';
+      STYLES.forEach(function (s, i) { if (now.on[i] !== was.on[i]) marks += mark(now.on[i] ? 0xE100 : 0xE110, i); });
+      if (now.ink !== was.ink) marks += mark(0xE120, now.ink);
+      if (now.size !== was.size) marks += mark(0xE130, now.size);
+      if (now.font !== was.font) marks += mark(0xE140, now.font);
+      line.text += marks + text; was = now;
+    }
+    function walk(node, kind, side) {
+      Array.from(node.childNodes).forEach(function (child) {
+        if (child.nodeType === 3) {
+          var words = child.data.replace(/[\u0000-\u001f\u007f\uE000-\uF8FF]/g, ' ');
+          if (words) write(child, words);
+          return;
+        }
+        if (child.nodeType !== 1) return;
+        var tag = child.tagName, to = (child.style && child.style.textAlign) || child.align || side;
+        if (child.hasAttribute('data-pin')) { write(child.firstChild || child, PIN); return; }
+        if (tag === 'BR') { if (child.nextSibling && line) start(line.kind, line.side); else if (!line) { start(kind, side); } return; }
+        if (tag === 'HR') { start('hr', ''); line = null; return; }
+        if (tag === 'UL' || tag === 'OL') { walk(child, tag.toLowerCase(), to); line = null; return; }
+        if (/^(P|DIV|H[1-6]|BLOCKQUOTE|LI)$/.test(tag)) {
+          var own = tag === 'LI' ? (kind === 'ol' ? 'ol' : 'ul') : tag === 'H2' || tag === 'H3' || tag === 'BLOCKQUOTE' ? tag.toLowerCase() : kind;
+          // The browser can nest a line in a line. The outer one is only there if it has words of its own.
+          var blockIn = child.querySelector('p,div,h2,h3,li,blockquote');
+          if (!blockIn) start(own, to);
+          walk(child, own, to); line = null; return;
+        }
+        walk(child, kind, side);
+      });
+    }
+    walk(host, 'p', '');
+    return lines.map(function (l) {
+      var k = BLOCKS.indexOf(l.kind), s = SIDES.indexOf(l.side);
+      return (k > 0 || s > 0 ? mark(0xE200, k) : '') + (s > 0 ? mark(0xE210, s) : '') + (l.kind === 'hr' ? '' : l.text);
+    }).join('\n');
+  }
+
+  // -- what there is
+  function facts() { return (window.thornswoodJournal && window.thornswoodJournal.journals()) || null; }
+  function books() {
+    var j = facts();
+    if (!j) return [];
+    if (list === 'shared') return (j.shared || []).map(function (b) { return Object.assign({}, b, {key: 'shared_' + b.owner + '_' + b.id, mine: false, may: b.access}); });
+    return (j.journals || []).map(function (b) { return Object.assign({}, b, {key: b.id, mine: true, may: 'share'}); });
+  }
+  function bookNow() { var all = books(); return all.find(function (b) { return b.key === bookId; }) || all[0] || null; }
+  function pageNow(book) { return book && (book.pages.find(function (p) { return p.id === pageId; }) || book.pages[0]) || null; }
+  function accessOf(book, page) { return book.mine ? 'share' : page ? page.access : book.may; }
+  function mayWrite(book, page) { return ['write', 'edit', 'share'].indexOf(accessOf(book, page)) >= 0; }
+  function wordsOf(access) { return (ACCESS.find(function (a) { return a[0] === access; }) || ACCESS[1])[1]; }
+  function limits() { return (facts() && facts().limits) || {journals: 12, pages: 60, chars: 4000}; }
+  function isShared(book) {
+    function any(flags) { return Object.keys(flags || {}).length > 0; }
+    return any(book.shared) || book.pages.some(function (p) { return any(p.shared); });
+  }
+
+  // -- saving
+  function titleNow() { return titleBox && titleBox.value.trim() || 'Page'; }
+  function unsaved() { return !!paper && paper.isContentEditable && paperOf !== '' && JSON.stringify([titleNow(), textOf(paper)]) !== saved; }
+  function save() {
+    clearTimeout(timer); timer = 0;
+    if (!unsaved()) return true;
+    var text = textOf(paper), title = titleNow(), at = paperOf.split(' ');
+    if (letters(text) > limits().chars) { trouble = 'Too long to save'; foot(); return false; }
+    if (sent && sent.of === paperOf && sent.title === title && sent.text === text) return true;
+    sent = {of: paperOf, title: title, text: text};
+    if (!net('/journal-write-v1 ' + JSON.stringify([at[0], at[1], title, text]))) { sent = null; trouble = 'Not saved'; foot(); return false; }
+    trouble = ''; foot();
+    return true;
+  }
+  function soon() { clearTimeout(timer); timer = setTimeout(save, SAVE_AFTER); trouble = ''; foot(); }
+  /* The server's answer to the last save, and what somebody else wrote on the page meanwhile. */
+  function answered() {
+    var a = facts() && facts().journalSave;
+    if (!a || !sent || a.journalId + ' ' + a.pageId !== sent.of || a.title !== sent.title || a.text !== sent.text) return;
+    if (a.status === 'saved') { saved = theirs = JSON.stringify([sent.title, sent.text]); trouble = ''; }
+    else trouble = 'Not saved';
+    sent = null;
+  }
+  function leave(run) { if (save()) run(); else K.whenLeave(run); }
+
+  // -- the tools
+  function command(name, value) {
+    putBack();
+    document.execCommand('styleWithCSS', false, false);
+    document.execCommand(name, false, value === undefined ? null : value);
+    keepPlace(); soon();
+  }
+  /* Where the caret is, as the places themselves: a Range follows the page out when the paper is taken off
+     the screen to be drawn again, and then points at nothing on it. */
+  function keepPlace() {
+    var s = getSelection(), r = paper && s.rangeCount && paper.contains(s.anchorNode) ? s.getRangeAt(0) : null;
+    if (r) held = [r.startContainer, r.startOffset, r.endContainer, r.endOffset];
+  }
+  function heldRange() {
+    if (!held || !paper.contains(held[0]) || !paper.contains(held[2])) return null;
+    var r = document.createRange();
+    r.setStart(held[0], held[1]); r.setEnd(held[2], held[3]);
+    return r;
+  }
+  function putBack() {
+    var r = heldRange(), s;
+    paper.focus();
+    if (r) { s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+  }
+  function tool(words, name, value, look) {
+    var b = el('button', 'jt' + (look && look.sw ? ' sw' : ''), words);
+    if (look && look.css) b.style.cssText = look.css;
+    if (look && look.sw) { b.style.background = look.sw; b.setAttribute('aria-label', look.name); }
+    // The paper keeps the caret: a press would take it.
+    b.onmousedown = function (ev) { ev.preventDefault(); };
+    b.onclick = function () { if (typeof name === 'function') name(); else command(name, value); };
+    return b;
+  }
+  function picker(words, options, run) {
+    var s = el('select', 'jpick');
+    s.setAttribute('aria-label', words);
+    options.forEach(function (o, i) { var c = el('option', '', o[1]); c.value = String(i); s.appendChild(c); });
+    s.onchange = function () { run(options[Number(s.value)][0]); };
+    return s;
+  }
+  function separator() { return el('span', 'jsep'); }
+  function tools(book, page) {
+    return K.box('jtools', [
+      tool('B', 'bold', undefined, {css: 'font-weight:700'}), tool('I', 'italic', undefined, {css: 'font-style:italic'}),
+      tool('U', 'underline', undefined, {css: 'text-decoration:underline'}), tool('S', 'strikeThrough', undefined, {css: 'text-decoration:line-through'}),
+      tool('H1', 'formatBlock', '<h2>'), tool('H2', 'formatBlock', '<h3>'), tool('Text', 'formatBlock', '<p>'),
+      tool('\u2022 List', 'insertUnorderedList'), tool('1. List', 'insertOrderedList'), tool('\u2610 Box', 'insertText', '\u2610 '),
+      tool('Quote', 'formatBlock', '<blockquote>'), tool('Line', 'insertHorizontalRule'),
+      tool('Left', 'justifyLeft'), tool('Centre', 'justifyCenter'), tool('Right', 'justifyRight'), separator()
+    ].concat(INKS.map(function (i) { return tool('', 'foreColor', i[0], {sw: i[0], name: i[1]}); }), [
+      picker('Size', SIZES, function (n) { command('fontSize', n); }), picker('Font', FONTS, function (n) { command('fontName', n); }), separator(),
+      book.mine ? tool('Map pin', function () { pinHere(book, page); }) : null,
+      tool('Date', function () { K.tell('game-date'); })
+    ]));
+  }
+
+  // -- the map pin
+  var pin = null;
+  function pinTag() {
+    var b = el('span', 'pinref', '\u26B2 ' + (pin ? pin.name || (pin.map && pin.map.name) || 'Map pin' : 'Map pin'));
+    b.contentEditable = 'false'; b.setAttribute('data-pin', '1'); b.setAttribute('role', 'button'); b.tabIndex = 0;
+    b.onclick = showPin;
+    b.onkeydown = function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); showPin(); } };
+    return b;
+  }
+  /* Where you stand goes on the page, by the server's own reading of it. */
+  function pinHere(book, page) {
+    if (!paper.querySelector('[data-pin]')) {
+      paper.focus();
+      var range = heldRange(), tag = pinTag();
+      if (range) { range.collapse(false); range.insertNode(tag); }
+      else paper.appendChild(K.box('', tag, 'p'));
+      var after = document.createTextNode(' '); tag.after(after); held = [after, 1, after, 1];
+    }
+    net('/journal pin ' + book.id + ' ' + page.id);
+    soon();
+  }
+  function showPin() {
+    if (!pin || !Array.isArray(pin.pos)) return;
+    var book = bookNow(), page = pageNow(book), row = {title: page.title, cell: pin.cell, pos: pin.pos, map: pin.map};
+    var map = el('div', 'pinmap'), at = pin.map && pin.map.pos || pin.pos, marks = (pin.map && pin.map.landmarks) || [];
+    // The nearest places round it, drawn where they are.
+    var near = marks.map(function (m) { return {name: m.name, x: m.pos[0] - at[0], y: m.pos[1] - at[1]}; })
+      .sort(function (a, b) { return Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y); }).slice(0, 4);
+    var reach = near.reduce(function (far, m) { return Math.max(far, Math.abs(m.x), Math.abs(m.y)); }, 1);
+    function put(cls, words, x, y) { var d = el('span', cls, words); d.style.left = x + '%'; d.style.top = y + '%'; map.appendChild(d); }
+    near.forEach(function (m) { put('place', m.name, 50 + m.x / reach * 34, 50 - m.y / reach * 36); });
+    put('here', pin.name || 'Here', 50, 50);
+    popup('Map pin', [map, K.line(K.press('Open the world map here', function () { shutPopup(); K.showOnMap(row); }),
+      K.press('Leave a marker', function () { shutPopup(); K.mark(row, 'map'); K.mark(row, 'compass'); }, 'primary'), null, K.press('Close', shutPopup))]);
+  }
+
+  // -- a box over the page
+  var popupNow = null;
+  function shutPopup() { if (popupNow) { popupNow.remove(); popupNow = null; } }
+  function popup(title, parts) {
+    shutPopup();
+    popupNow = el('div', 'menu-leave');
+    var card = K.box('card jpop', [el('div', 'name', title)].concat(parts));
+    card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', title);
+    popupNow.appendChild(card); S.root.appendChild(popupNow);
+    popupNow.onmousedown = function (ev) { if (ev.target === popupNow) shutPopup(); };
+    var first = card.querySelector('button,select'); if (first) first.focus();
+  }
+  var shareOf = 'book', shareShown = '';
+  function accessPick(words, now, options, run) {
+    var s = el('select'); s.setAttribute('aria-label', words);
+    options.forEach(function (o) { var c = el('option', '', o[1]); c.value = o[0]; s.appendChild(c); });
+    s.value = now; s.onchange = function () { run(s.value); };
+    return s;
+  }
+  function drawShare() {
+    var book = bookNow(), page = pageNow(book), j = facts();
+    if (!book || !(book.mine || book.may === 'share')) { shutPopup(); shareShown = ''; return; }
+    var friends = window.thornswoodJournal.friends(), whole = shareOf === 'book' || !page, flags = (whole ? book.shared : page.shared) || {}, at = whole ? '-' : page.id;
+    var levels = whole ? ACCESS : ACCESS.slice(1), who = null, what = 'read', parts = [];
+    function send(target, access) {
+      if (book.mine) net(access ? '/journal shareaccess ' + book.id + ' ' + at + ' ' + access + ' ' + target : '/journal unshare ' + book.id + ' ' + at + ' ' + target);
+      else net('/journal delegate ' + book.owner + ' ' + book.id + ' ' + at + ' ' + access + ' ' + target);
+    }
+    if (page) parts.push(K.chips([['book', 'Whole journal'], ['page', 'This page']], whole ? 'book' : 'page', function (k) { shareOf = k; drawShare(); }));
+    if (book.mine) {
+      var people = Object.keys(flags).filter(function (k) { return k.indexOf('office:') !== 0; });
+      if (people.length) parts.push(K.table(['Who', 'Can', {end: true}], people.map(function (p) {
+        var f = friends.find(function (one) { return String(one.p) === p; }), name = f ? f.name : '#' + p;
+        return [name, accessPick(name + ' can', flags[p] === true ? 'read' : flags[p], levels, function (a) { send(p, a); }), K.press('Take away', function () { send(p, ''); }, 'bad')];
+      })));
+      if ((j.offices || []).length) parts.push(K.table(['Office', 'Can', {end: true}], j.offices.map(function (o) {
+        var key = 'office:' + o.id, now = flags[key] === true ? 'read' : flags[key] || '';
+        return [[o.name + ' ', el('span', 'faint', o.kind + ', ' + o.now + ' now')], accessPick(o.name + ' can', now, [['', 'Nobody']].concat(levels), function (a) { send(key, a); }), ''];
+      })));
+    }
+    var left = friends.filter(function (f) { return !flags[f.p] && f.p !== book.owner; });
+    if (left.length) {
+      who = left[0].p;
+      parts.push(K.line(accessPick('A friend', String(who), left.map(function (f) { return [String(f.p), f.name]; }), function (p) { who = p; }),
+        accessPick('Access', what, levels, function (a) { what = a; }), K.press('Add', function () { send(who, what); }, 'primary')));
+    } else if (parts.length < 2) parts.push(K.none('No friends to share with'));
+    parts.push(K.line(null, K.press('Done', function () { shareShown = ''; shutPopup(); })));
+    shareShown = JSON.stringify([book.key, flags, j.offices, friends.map(function (f) { return f.p; })]);
+    popup('Share "' + book.title + '"', parts);
+  }
+
+  // -- the page
+  function sideRow(words, on, pick, small) {
+    var b = el('button', on ? 'on' : '');
+    K.box('', words).childNodes.forEach(function (n) { b.appendChild(n.cloneNode(true)); });
+    if (small) b.appendChild(el('span', 'faint' + (small === ' shared' ? '' : ' under'), small));
+    b.onclick = function () { if (!on) leave(pick); };
+    return b;
+  }
+  /* The name of what is open is written where it stands in the list. */
+  function nameRow(before, value, words, typed) {
+    var row = el('label', 'on'), box = el('input');
+    if (before) row.appendChild(document.createTextNode(before));
+    box.value = value; box.maxLength = 60; box.setAttribute('aria-label', words);
+    typed(box); row.appendChild(box);
+    return row;
+  }
+  function foot() {
+    var at = S.elBody && S.elBody.querySelector('[data-jfoot]');
+    if (!at || !paper) return;
+    at.textContent = '';
+    if (!paper.isContentEditable) { at.appendChild(document.createTextNode('Read only')); return; }
+    var n = letters(textOf(paper)), over = n > limits().chars;
+    at.appendChild(el('span', over ? 'bad' : '', K.number(n)));
+    at.appendChild(document.createTextNode(' of ' + K.number(limits().chars) + ' letters'));
+    if (trouble || over) at.appendChild(el('span', 'bad', ' \u00b7 ' + (trouble || 'Too long to save')));
+  }
+  function setPaper(book, page, write) {
+    var of = book.key + ' ' + page.id, now = JSON.stringify([page.title, page.text || '']);
+    pin = page.pin || null;
+    if (paper && paperOf === of && paper.isContentEditable === write && (now === theirs || unsaved() || sent)) {
+      paper.querySelectorAll('[data-pin]').forEach(function (old) { old.replaceWith(pinTag()); });
+      return;
+    }
+    paper = el('div', 'jpaper' + (write ? '' : ' ro'));
+    paperOf = of; theirs = now; held = null; sent = null; trouble = '';
+    fill(paper, page.text || '');
+    if (pin && !paper.querySelector('[data-pin]')) paper.appendChild(K.box('', pinTag(), 'p'));
+    titleBox = null; saved = JSON.stringify([page.title || 'Page', textOf(paper)]);
+    if (!write) return;
+    paper.contentEditable = 'true'; paper.setAttribute('role', 'textbox'); paper.setAttribute('aria-multiline', 'true'); paper.setAttribute('aria-label', 'Page');
+    paper.oninput = soon;
+    paper.onkeyup = paper.onmouseup = keepPlace;
+    paper.onfocus = function () { document.execCommand('defaultParagraphSeparator', false, 'p'); };
+    paper.onblur = function () { if (S.shown) save(); };
+    paper.onpaste = function (ev) { ev.preventDefault(); document.execCommand('insertText', false, ev.clipboardData.getData('text/plain')); };
+    paper.ondrop = function (ev) { ev.preventDefault(); };
+    paper.onclick = function (ev) {
+      // A box is ticked by a press on it.
+      var s = getSelection(), n = s.anchorNode, o = s.anchorOffset;
+      if (!n || n.nodeType !== 3 || !s.isCollapsed || ev.detail !== 1) return;
+      for (var i = Math.max(0, o - 1); i <= o; i++) {
+        var c = n.data.charAt(i);
+        if (c !== '\u2610' && c !== '\u2611') continue;
+        n.replaceData(i, 1, c === '\u2610' ? '\u2611' : '\u2610'); soon(); return;
+      }
+    };
+  }
+  function view() {
+    var j = facts();
+    if (!j) { K.show(K.none('Waiting for the server.')); return; }
+    answered();
+    var all = books();
+    if (wanted && all.length > wanted.books) { bookId = all[all.length - 1].key; pageId = ''; wanted = null; }
+    var book = bookNow(), page;
+    if (wanted && book && book.key === wanted.book && book.pages.length > wanted.pages) { pageId = book.pages[book.pages.length - 1].id; wanted = null; }
+    page = pageNow(book);
+    bookId = book ? book.key : ''; pageId = page ? page.id : '';
+    var can = !!book && mayWrite(book, page), write = can && !reading, max = limits();
+    function pickList(k) { leave(function () { list = k; bookId = pageId = ''; reading = false; draw(true); }); }
+    var bar = K.line(K.chips([['mine', 'My journals, ' + (j.journals || []).length + ' of ' + max.journals], ['shared', 'Shared with me, ' + (j.shared || []).length]], list, pickList), null,
+      book && !book.mine ? K.dot('gold', wordsOf(book.whole ? book.may : accessOf(book, page))) : null,
+      can && page ? K.chips([['ro', reading ? 'Reading' : 'Read only view']], reading ? 'ro' : '', function () { leave(function () { reading = !reading; draw(true); }); }) : null,
+      book && (book.mine || book.may === 'share') ? K.press('Share', function () { shareOf = 'book'; drawShare(); }) : null,
+      !book ? null : book.mine ? K.press('Delete', function () {
+        K.ask('Delete: ' + book.title + '?', book.pages.length === 1 ? 'Its page goes with it.' : 'Its ' + book.pages.length + ' pages go with it.', 'Delete', function () {
+          paper = null; paperOf = ''; net('/journal drop ' + book.id); bookId = pageId = '';
+        });
+      }, 'bad') : book.mayLeave ? K.twice('Leave this journal', 'Press again to leave', function () { net('/journal leave ' + book.owner + ' ' + book.id); bookId = pageId = ''; }) : null);
+
+    var side = K.box('side', all.map(function (b) {
+      var on = !!book && b.key === book.key;
+      if (on && b.mine && !reading) return nameRow('', b.title, 'Journal name', function (box) {
+        box.onchange = function () { if (box.value.trim() && box.value.trim() !== b.title) net('/journal title ' + b.id + ' ' + box.value.trim()); };
+      });
+      return sideRow(b.title, on, function () { bookId = b.key; pageId = ''; reading = false; draw(true); }, b.mine ? isShared(b) ? ' shared' : '' : b.from + ', ' + wordsOf(b.may).toLowerCase());
+    }).concat(list === 'mine' && all.length < max.journals ? [sideRow('+ New journal', false, function () { wanted = {books: all.length}; net('/journal new Journal'); })] : []));
+    if (!book) { paper = null; paperOf = ''; K.show(bar, K.beside({fixed: 190, parts: [side]}, [K.none(list === 'mine' ? 'No journals yet' : 'Nobody has shared one')])); return; }
+
+    if (page) setPaper(book, page, write); else { paper = null; paperOf = ''; titleBox = null; }
+    var pages = K.box('side', book.pages.map(function (p, i) {
+      if (p === page && write) return nameRow((i + 1) + '. ', titleBox && titleBox.of === paperOf ? titleBox.value : p.title, 'Page name', function (box) {
+        box.of = paperOf; titleBox = box; box.oninput = soon; box.onblur = function () { if (S.shown) save(); };
+      });
+      return sideRow((i + 1) + '. ' + p.title, p === page, function () { pageId = p.id; draw(true); });
+    }).concat(book.others ? [el('div', 'lbl', book.others + (book.others === 1 ? ' page by others' : ' pages by others'))] : [],
+      (book.mine || book.whole && mayWrite(book, null)) && book.pages.length + (book.others || 0) < max.pages ? [sideRow('+ New page', false, function () {
+        wanted = {book: book.key, pages: book.pages.length}; net('/journal-write-v1 ' + JSON.stringify([book.key, '', 'New page', '']));
+      })] : []));
+    var bottom = el('span', 'faint'); bottom.setAttribute('data-jfoot', '');
+    K.show(bar, K.beside({fixed: 190, parts: [side]}, {fixed: 170, parts: [pages]}, page ? [write ? tools(book, page) : null, paper,
+      K.line(bottom, null, el('span', 'faint', 'Page ' + (book.pages.indexOf(page) + 1) + ' of ' + book.pages.length + ' \u00b7 ' + max.pages + ' at most'))] : [K.none('No pages yet')]));
+    if (hadPaper && paper) putBack();
+    hadPaper = false;
+    foot();
+    if (shareShown) {
+      var again = JSON.stringify([book.key, ((shareOf === 'book' || !page ? book.shared : page.shared) || {}), j.offices, window.thornswoodJournal.friends().map(function (f) { return f.p; })]);
+      if (again !== shareShown) drawShare();
+    }
+  }
+
+  K.css(['.side{display:flex;flex-direction:column;gap:2px}',
+    '.side>button,.side>label{display:block;box-sizing:border-box;width:100%;margin:0;padding:6px 10px;border:0;border-radius:var(--round);background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}',
+    '.side>.on{background:var(--accsoft);color:var(--bright);box-shadow:inset 2px 0 0 var(--acc)}', '.side>label.on{display:flex;align-items:center;gap:4px;cursor:text}',
+    '.side>label input{flex:1;width:0;min-width:0;min-height:0;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit}', '.side .faint{font-size:12px}', '.side .under{display:block}', '.side .lbl{padding:8px 10px 2px}',
+    '.jtools{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px;border:1px solid var(--line2);border-radius:var(--round);background:var(--panel)}',
+    '.jt{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:26px;margin:0;padding:0 7px;border:1px solid var(--line);border-radius:4px;background:none;color:var(--bright);font:12px var(--font);cursor:pointer}',
+    '.jt.sw{min-width:20px;width:20px;height:20px;padding:0;border-radius:50%}', '.jsep{width:1px;height:20px;margin:0 4px;background:var(--line2)}', '.jpick{width:auto;min-height:26px;height:26px;padding:0 6px;font-size:12px}',
+    '.jpaper{box-sizing:border-box;min-height:300px;margin:8px 0;padding:16px 20px;border:1px solid rgba(110,80,35,.4);border-radius:var(--round);background:#efe3c3;color:#2b2010;font:14px/1.5 Georgia,serif;white-space:pre-wrap;outline:none;overflow-wrap:anywhere}',
+    '.jpaper.ro{background:#e8dcbc;cursor:default}', '.jpaper p{margin:0 0 8px;color:inherit;font-size:inherit}', '.jpaper h2{margin:0 0 8px;color:inherit;font:400 20px/1.3 Georgia,serif}', '.jpaper h3{margin:0 0 6px;color:inherit;font:700 16px/1.3 Georgia,serif}',
+    '.jpaper ul,.jpaper ol{margin:0 0 8px 22px;padding:0}', '.jpaper li{display:list-item;margin:0;list-style:inherit}', '.jpaper ul{list-style:disc}', '.jpaper ol{list-style:decimal}',
+    '.jpaper blockquote{margin:0 0 8px;padding-left:10px;border-left:3px solid #8a5a12;color:#5a4526}', '.jpaper hr{height:0;margin:8px 0;border:0;border-top:1px solid rgba(110,80,35,.4)}',
+    '.jpaper b{font-weight:700}', '.jpaper i{font-style:italic}',
+    '.pinref{padding:0 5px;border-radius:3px;background:rgba(138,90,18,.15);cursor:pointer}',
+    '.jpop{width:480px;max-width:90%}', '.jpop select{width:auto}',
+    '.pinmap{position:relative;height:220px;border:1px solid var(--line);border-radius:6px;background:#2c2a22;overflow:hidden}',
+    '.pinmap span{position:absolute;transform:translate(-50%,-50%);color:#c1b9a3;font:12px Georgia,serif;white-space:nowrap}', '.pinmap .here{color:#f6e9c8;font-size:14px}',
+    '.pinmap span::before{content:"";display:block;width:8px;height:8px;margin:0 auto 3px;border-radius:50%;background:#8d7955}', '.pinmap .here::before{width:14px;height:14px;background:#e9d19b}'
+  ].map(function (rule) {
+    var at = rule.indexOf('{');
+    return rule.slice(0, at).split(',').map(function (s) { return '#' + K.ID + ' ' + s; }).join(',') + rule.slice(at);
+  }).join('\n'));
+
+  function shut() { clearTimeout(timer); timer = 0; shutPopup(); shareShown = ''; }
+  K.page({
+    name: 'journal', views: {'from:journal': view},
+    drawnFrom: function (t) {
+      if (t.source !== 'journal') return null;
+      var j = facts();
+      return {data: j && [j.journals, j.shared, j.offices, j.limits, j.journalSave, window.thornswoodJournal.friends()]};
+    },
+    chosen: function (t) { if (t.source === 'journal') net('/party refresh'); return false; },
+    opened: function (t) { if (t && t.source === 'journal') net('/party refresh'); return false; },
+    dirty: function () { return unsaved() && !save(); },
+    discard: function () { paper = null; paperOf = ''; },
+    left: function (t) { if (t.source === 'journal') shut(); },
+    unmount: function () { keepPlace(); hadPaper = !!paper && !!held && paper === document.activeElement; },
+    closed: function () { save(); shut(); paper = null; paperOf = ''; titleBox = null; reading = false; },
+    keydown: function (ev) {
+      if (ev.key !== 'Escape' || !popupNow) return false;
+      ev.preventDefault(); shareShown = ''; shutPopup(); return true;
+    },
+    character: function (now, before) {
+      if (!now || now.creating || !before || (now.identity && before.identity && now.identity.profile !== before.identity.profile)) {
+        shut(); paper = null; paperOf = ''; bookId = pageId = ''; list = 'mine'; sent = null; wanted = null;
+      }
+    },
+    api: {
+      journalShown: function () { return !!S.shown && S.tab === 'journal'; },
+      // The game's own date, asked for by the Date tool.
+      setGameDate: function (words) { if (paper && paper.isContentEditable && words) { command('insertHTML', '<i>' + K.box('', String(words)).innerHTML + '</i>&nbsp;'); } }
+    }
+  });
+})();

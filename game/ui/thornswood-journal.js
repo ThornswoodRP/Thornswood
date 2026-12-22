@@ -1,38 +1,18 @@
 'use strict';
 /*
-  Journals, behind J.
-
-  Patrick, 22 September: "J for Journal... This would open the journal menu,
-  which would allow you to have multiple journals with multiple pages, and
-  share your journal or specific pages of your journal with friends."
-
-  All four of those are here: more than one journal, pages inside each, sharing
-  a whole journal, and sharing one page. Sharing is with a FRIEND and not with
-  anybody, which is the server's rule and is refused there rather than hidden
-  here, so the refusal says why.
-
-  WHAT SHARING MEANS. It is not a copy. The page stays yours, and the person
-  you shared it with reads what it says NOW: correct a page and they see the
-  correction. That also means a shared page only shows up while its owner is
-  online, which is a real limit and is written on the panel where somebody
-  would look for it rather than left to be discovered.
+  What J reads: the journals the server sent, for the Esc menu's Journal page
+  (thornswood-menu-journal.js draws it), and the two lists drawn here inside the
+  menu: a group's book, for who is in one, and every town's board, for staff.
 
   THE CONTRACT with thornswood-front.js:
     window.thornswoodJournal = {
- open, close, toggle, isOpen, setData, setFacing }
-    page -> plugin  'journal:ready' | 'journal:opened' | 'journal:closed'
-    plugin -> page  setFacing({ id, name }) or setFacing(null) as it opens:
-                    who the look prompt was drawn for when J opened
+      open, close, toggle, isOpen, setData, setJournals, journals, setFacing }
+    page -> plugin  'journal:ready'
+    plugin -> page  setFacing({ id, name }) or setFacing(null): who the look
+                    prompt was drawn for
 
-  Most actions use /journal; exact page saves use /journal-write-v1 with a
-  JSON [journalId,pageId,title,text] payload. See the journalCommand note
-  in gamemode.js. Those lines are the panel's: J is the only way in, nobody is
-  told to type them, and no help names them (Patrick, 4 Oct: buttons, not
-  commands; #1630).
-
-  A faction or a business is a separate tab on this same panel, drawn only
-  when the server says this character may see it. Those lines go out as /book,
-  the same way.
+  A book's lines go out as /book. Nobody is told to type them, and no help
+  names them (Patrick, 4 Oct: buttons, not commands; #1630).
 */
 (function () {
   if (window.thornswoodJournal) { return; }
@@ -43,74 +23,26 @@
     The journals: what this person owns, what is shared with them and the
     answer to their last save. The server sends them on a property of their
     own (thornswoodSocialJournals) when they change or the panel opens, not
-    in the P and J panel it sends every time anything on it moves (#4485);
-    setJournals takes them. Until it has, they are read off the panel.
+    in the P and J panel it sends every time anything on it moves (#4485).
   */
   var journalData = null;
-  function jd() { return journalData || data; }
   var shown = false, escHost = null;
   var root = null;
-  var openBook = '';     // which journal is being read
-  var openPage = '';     // which page inside it
-  var editing = false;
-  var pageDraft = null; // only the currently selected owned page
-  var pendingLeave = null, leaveChoice = null, lastEdit = 'text', leaveNotice = '';
   var destructiveArm = null, destructiveTimer = 0, destructiveHeld = '';
   var groupFieldError = null;
   var DESTRUCTIVE_ARM_MS = 5000; // The same second-press window as Office.
-  var readingShared = -1, sharedDraft=null;
   var openGroup = '';
-  var escSection = 'journal';
-  var onBoards = false;  // the Boards tab is what the right side shows (issue 1627)
+  var escSection = 'books';
   // Who was in front of you when J opened, { id, name }, or null. The plugin
   // hands it over from the look prompt (#1630); see setFacing.
   var facing = null;
-  // ONE CLICK, ONE JOURNAL (#2037). When New was pressed, and how many journals
-  // there were then. Further presses are ignored until the server's view shows
-  // the new one (setData) or NEW_WAIT_MS passes with no answer.
-  var newAt = 0;
-  var newFrom = -1;
-  var NEW_WAIT_MS = 3000;
-  // The press is still in the chat's queue, waiting for the socket (#2135).
-  // The 3 s wait is for an answer to a line that has gone, so it starts when
-  // the line leaves, not when it was queued: until #2135 it ran out while the
-  // line was still queued, the next press queued another, and the welcome
-  // sent the server one journal per 3 s somebody had been waiting.
-  var newQueued = false;
-
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'journal:' + what); }
     catch (e) { }
   }
 
-  /* 'sent', 'queued' (the chat holds it until it joins), or '' (it went
-     nowhere). say answers true only for a line on the socket. */
-  /*
-    HOW MUCH A PAGE HOLDS (#2563). The same numbers as SOCIAL.pageChars and
-    writePage's title cut in game/gamemode.js; the chat socket's COMMAND_CHARS
-    in voice/voice-server.js is sized to carry a page this long whole.
-    tests/test-2563-journal-length.js holds the three together.
-  */
-  var PAGE_CHARS = 4000;
-  function pageLimit() {
-    var view = jd();
-    return view && view.limits && Number.isInteger(view.limits.chars) ? Math.max(1, Math.min(4000,view.limits.chars)) : PAGE_CHARS;
-  }
-  var TITLE_CHARS = 60;
-
   function net(line) {
-    try {
-      var n = window.thornswoodNet;
-      if (n && n.say) {
-        var before = queued();
-        if (n.say(line) === true) { return 'sent'; }
-        return queued() > before ? 'queued' : '';
-      }
-    } catch (e) { }
-    return '';
-  }
-  function queued() {
-    try { return Number(window.thornswoodNet.state().queued) || 0; } catch (e) { return 0; }
+    try { return !!(window.thornswoodNet && window.thornswoodNet.say(line)); } catch (e) { return false; }
   }
 
   /*
@@ -204,41 +136,6 @@
     '#' + ID + ' ::-webkit-scrollbar-corner{background:transparent}'
   ].join('\n');
 
-  /*
-    SCALED TO THE SCREEN, THE K PANEL'S WAY. Issue 958.
-
-    Patrick on dev, 28 September: "it doesn't scale the menu size for bigger
-    screens or is just too small". The panel is a fixed 1040 by 660 box in
-    CSS pixels, and the game's browser is the size of the screen, so at his
-    3440 by 1440 it filled under a third of the width, and at 3840 by 2160 a
-    quarter. It is laid out for 1920 by 1080 and scaled up from there by the
-    smaller of the two ratios, exactly as fit() in thornswood-skills.js does:
-    1920 by 1080 draws it as is, 2560 by 1440 at 1.333, 3440 by 1440 at
-    1.333, 3840 by 2160 at 2. Never below 1, where max-width and max-height
-    already keep it on a smaller screen, and never above 2.4.
-    game/tests/test-journal-scale.js holds it at those sizes.
-  */
-  var BASE_W = 1920, BASE_H = 1080, MAX_SCALE = 2.4;
-
-  function scaleFor(w, h) {
-    // The one rule every panel scales by, with the text size (#4474), when
-    // the page has it; the journal's own otherwise.
-    if (window.thornswoodScale) { return window.thornswoodScale.scaleFor(w, h, 1040, 660); }
-    var s = Math.min(w / BASE_W, h / BASE_H);
-    if (!isFinite(s) || s < 1) { s = 1; }
-    return Math.min(s, MAX_SCALE);
-  }
-
-  function fit() {
-    if (escHost) return;
-    try {
-      var panel = root && root.querySelector('.panel');
-      if (!panel) { return; }
-      panel.style.transformOrigin = 'center center';
-      panel.style.transform = 'scale(' + scaleFor(window.innerWidth, window.innerHeight).toFixed(3) + ')';
-    } catch (e) { }
-  }
-
   function build() {
     if (root) { return root; }
     var style = document.createElement('style');
@@ -248,25 +145,13 @@
     root.id = ID;
     root.innerHTML =
       '<div class="panel">' +
-      '<h2>Journals</h2>' +
-      '<div id="' + ID + '-leave-choice" hidden role="group" aria-labelledby="' + ID + '-leave-title" style="padding:12px 18px;border:1px solid var(--acc,#c6aa6d);margin:8px 0">' +
-      '<p id="' + ID + '-leave-title">Discard unsaved page changes before leaving this page?</p>' +
-      '<button type="button" id="' + ID + '-keep">Keep editing</button>' +
-      '<button type="button" id="' + ID + '-discard">Discard and continue</button></div>' +
       '<div class="cols">' +
       '<div class="side" id="' + ID + '-side"></div>' +
       '<div class="main" id="' + ID + '-main"></div>' +
       '</div>' +
       '<p id="' + ID + '-field-reason" role="status" aria-live="polite" style="display:none;margin:0;padding:0 18px"></p>' +
-      '<div class="foot"><span id="' + ID + '-foot"></span><span style="flex:1"></span>' +
-      '<button id="' + ID + '-help">Help</button>' +
-      '<button id="' + ID + '-settings">Settings</button>' +
-      '<button id="' + ID + '-close">Close</button></div>' +
       '</div>';
     document.body.appendChild(root);
-    leaveChoice = root.querySelector('#' + ID + '-leave-choice'); leaveChoice.hidden = true;
-    root.addEventListener('focusin', rememberEditor);
-    root.addEventListener('focusout', rememberEditor);
     root.addEventListener('input', resetDestructive);
     root.addEventListener('input', function (ev) {
       if (groupFieldError && ev.target === groupFieldError.field) clearGroupFieldError();
@@ -280,9 +165,7 @@
       }
       var button = ev.target;
       if (!shown || !button || button.tagName !== 'BUTTON' ||
-          (button.getAttribute('data-do') !== 'dropbook' && button.getAttribute('data-g') !== 'disband' &&
-           button.getAttribute('data-g') !== 'remove' &&
-           button.id !== ID + '-discard') || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+          (button.getAttribute('data-g') !== 'disband' && button.getAttribute('data-g') !== 'remove') || (ev.key !== 'Enter' && ev.key !== ' ')) return;
       ev.preventDefault(); ev.stopPropagation();
       if (ev.repeat || destructiveHeld) return;
       destructiveHeld = ev.key;
@@ -292,42 +175,8 @@
       if (ev.key === destructiveHeld) { destructiveHeld = ''; ev.preventDefault(); }
     });
     window.addEventListener('blur', function () { destructiveHeld = ''; resetDestructive(); });
-    root.querySelector('#' + ID + '-close').onclick = close;
-    // Help, beside Close (#1633): the help panel on its People topic, which
-    // has journals and group books, and this one put down; the help opens
-    // first, so the keyboard is never let go between the two.
-    root.querySelector('#' + ID + '-help').onclick = function () {
-      try { if (window.thornswoodHelp) { window.thornswoodHelp.open('people'); } } catch (e) { }
-      close();
-    };
-    // Settings beside it (#3126): the Settings panel, the same way.
-    root.querySelector('#' + ID + '-settings').onclick = function () {
-      try { if (window.thornswoodSettings) { window.thornswoodSettings.open(); } } catch (e) { }
-      close();
-    };
-    fit();
-    window.addEventListener('resize', fit);
-    // The page answers its own Escape, and its own J; no plugin can see a key
-    // while the browser holds the keyboard. See thornswood-bridge.js. The
-    // footer has said "Escape or J closes this" since #288, and J reached
-    // neither the game nor the plugin while this panel held the keyboard, so
-    // it did nothing (#530). J closes only when the caret is not in a title
-    // or a page, where it is a letter somebody is writing.
     document.addEventListener('keydown', function (ev) {
-      if (!shown) { return; }
-      if (escHost) {
-        if (ev.key === 'Escape' && !ev.repeat && (pendingLeave || destructiveArm)) {
-          ev.preventDefault();
-          if (pendingLeave) cancelLeave(true); else resetDestructive();
-        }
-        return;
-      }
-      if (ev.key === 'Escape') {
-        ev.preventDefault();
-        if (ev.repeat) return;
-        if (destructiveArm) { resetDestructive(); return; }
-        if (pendingLeave) cancelLeave(true); else close();
-      }
+      if (shown && ev.key === 'Escape' && !ev.repeat && destructiveArm) { ev.preventDefault(); resetDestructive(); }
     });
     return root;
   }
@@ -344,48 +193,6 @@
   function esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  }
-
-  function books() { var d = jd(); return (d && d.journals) || []; }
-  function bookOf(id) {
-    var b = books();
-    for (var i = 0; i < b.length; i++) { if (b[i].id === id) { return b[i]; } }
-    return null;
-  }
-  function pageOf(book, id) {
-    var p = (book && book.pages) || [];
-    for (var i = 0; i < p.length; i++) { if (p[i].id === id) { return p[i]; } }
-    return null;
-  }
-
-  function newJournal() {
-    openGroup = '';
-    var now = Date.now();
-    if (newQueued) {
-      if (queued() > 0) { return false; }
-      // It has left since the last press: wait for its answer from now.
-      newQueued = false;
-      newAt = now;
-      return false;
-    }
-    if (newAt && now - newAt < NEW_WAIT_MS) { return false; }
-    newAt = now;
-    newFrom = books().length;
-    var went = net('/journal new Journal');
-    if (went === 'queued') { newQueued = true; }
-    else if (!went) { newAt = 0; }
-    return !!went;
-  }
-
-  function rememberEditor(ev) {
-    var field = ev.target;
-    if (!field || !root.contains(field) || (field.id !== ID + '-ptitle' && field.id !== ID + '-text')) return;
-    lastEdit = field.id === ID + '-ptitle' ? 'ptitle' : 'text';
-    if (pendingLeave && pageDraft === pendingLeave.draft) {
-      pendingLeave.editor = lastEdit;
-      pendingLeave.selection = typeof field.selectionStart === 'number' ?
-        {start:field.selectionStart,end:field.selectionEnd,direction:field.selectionDirection} : null;
-    }
   }
 
   function resetDestructive() {
@@ -414,95 +221,17 @@
     }, DESTRUCTIVE_ARM_MS);
   }
 
-  function cancelLeave(focus) {
-    var intent = pendingLeave;
-    pendingLeave = null;
-    if (leaveChoice) {
-      leaveChoice.hidden = true;
-      root.querySelector('#' + ID + '-keep').onclick = null;
-      root.querySelector('#' + ID + '-discard').onclick = null;
-    }
-    if (focus) {
-      var field = root.querySelector('#' + ID + '-' + (intent && intent.editor || lastEdit));
-      if (field) {
-        field.focus();
-        if (intent && pageDraft === intent.draft && intent.selection && typeof field.setSelectionRange === 'function') {
-          field.setSelectionRange(intent.selection.start, intent.selection.end, intent.selection.direction);
-        }
-      }
-    }
-  }
-
-  function leavePage(run, valid, submit, destructiveTitle) {
-    leaveNotice = '';
-    if (!pageDraft) {
-      if ((!valid || valid()) && (!submit || submit()) && run) run();
-      return;
-    }
-    var field = root.querySelector('#' + ID + '-' + lastEdit);
-    var selection = field && typeof field.selectionStart === 'number' ?
-      {start:field.selectionStart,end:field.selectionEnd,direction:field.selectionDirection} : null;
-    var intent = {draft:pageDraft,run:run,valid:valid,editor:lastEdit,selection:selection};
-    pendingLeave = intent; leaveChoice.hidden = false;
-    var keep = root.querySelector('#' + ID + '-keep'), discard = root.querySelector('#' + ID + '-discard');
-    root.querySelector('#' + ID + '-leave-title').textContent = destructiveTitle ?
-      'Throw away "' + destructiveTitle + '" and its unsaved changes?' : 'Discard unsaved page changes before leaving this page?';
-    discard.textContent = destructiveTitle ? 'Throw away journal and unsaved changes' : 'Discard and continue';
-    keep.onclick = function () { if (pendingLeave === intent) cancelLeave(true); };
-    discard.onclick = function () {
-      if (pendingLeave !== intent || pageDraft !== intent.draft) return;
-      if (intent.valid && !intent.valid()) {
-        cancelLeave(true); leaveNotice = 'That destination changed. Your unsaved page is still here. '; drawJournalFoot(); return;
-      }
-      if (submit && !submit()) {
-        cancelLeave(true); leaveNotice = 'Could not continue yet. Your unsaved page is still here. '; drawJournalFoot(); return;
-      }
-      cancelLeave(false); pageDraft = null; draw();
-      if (intent.run) intent.run();
-      if (shown) {
-        var target = root.querySelector('#' + ID + '-' + lastEdit) || root.querySelector('button[data-page]') || root.querySelector('#' + ID + '-main');
-        if (target) { if (!typing(target) && target.tagName !== 'BUTTON') target.tabIndex = -1; target.focus(); }
-      }
-    };
-    keep.focus();
-  }
-
   function escSections() {
-    var result = ['journal'];
+    var result = [];
     if (data && data.boards && (data.boards.list || []).length) result.push('boards');
     if (data && data.group && data.group.show) result.push('books');
     return result;
   }
   function drawSide() {
     var side = root.querySelector('#' + ID + '-side');
-    var html = '<h3>Yours</h3>';
-    var b = books();
-    if (!b.length) {
-      html += '<div class="none">Nothing yet.</div>';
-    } else {
-      for (var i = 0; i < b.length; i++) {
-        html += '<button class="item' + (b[i].id === openBook && readingShared < 0 ? ' sel' : '') +
-                '" data-book="' + esc(b[i].id) + '">' + esc(b[i].title) +
-                '<span class="c">' + b[i].pages.length + '</span></button>';
-      }
-    }
-    html += '<button class="item go" data-new="1" style="margin-top:8px">New journal</button>';
-
-    var shared = (jd() && jd().shared) || [];
-    html += '<h3>Shared with you</h3>';
-    if (!shared.length) {
-      html += '<div class="none">Nothing. A page only shows here while the person who wrote it is online.</div>';
-    } else {
-      for (var j = 0; j < shared.length; j++) {
-        html += '<button class="item' + (readingShared === j ? ' sel' : '') +
-                '" data-shared="' + j + '">' + esc(shared[j].title) +
-                '<span class="c">' + shared[j].pages.length + '</span>' +
-                '<div style="color:var(--dim,rgba(217,207,180,.7));font-size:12px;font-style:italic">from ' + esc(shared[j].from) + '</div></button>';
-      }
-    }
-    if (escHost && escSection !== 'journal') html = '';
+    var html = '';
     var group = data && data.group;
-    if (group && group.show && (!escHost || escSection === 'books')) {
+    if (group && group.show && escSection === 'books') {
       html += '<h3>Group</h3>';
       var gb = group.books || [];
       if (!gb.length) { html += '<div class="none">No book yet.</div>'; }
@@ -521,38 +250,9 @@
         }
       }
     }
-    if (!escHost || escSection === 'boards') html += boardsSide();
+    if (escSection === 'boards') html += boardsSide();
     put(side, html, 'side');
 
-    var items = side.querySelectorAll('button[data-book],button[data-new],button[data-shared]');
-    for (var k = 0; k < items.length; k++) {
-      items[k].onclick = function () {
-        if (this.getAttribute('data-new')) {
-          /*
-            No window.prompt. A browser modal inside the game is a dialog
-            nothing can dismiss: the page owns the keyboard while it is up and
-            no plugin can reach it. So a journal is made with a plain name and
-            renamed on the panel, which is one more click and cannot strand
-            anybody.
-          */
-          leavePage(null, null, newJournal);
-          return;
-        }
-        if (this.getAttribute('data-shared') !== null) {
-          var index = Number(this.getAttribute('data-shared'));
-          var sharedSnapshot = JSON.stringify(((jd() && jd().shared) || [])[index]);
-          leavePage(function () {
-            readingShared = index; openBook = ''; openPage = ''; editing = false; openGroup = ''; draw();
-          }, function () { return sharedSnapshot !== undefined && JSON.stringify(((jd() && jd().shared) || [])[index]) === sharedSnapshot; });
-          return;
-        }
-        var bookId = this.getAttribute('data-book');
-        if (bookId === openBook && pageOf(bookOf(openBook), openPage)) return;
-        leavePage(function () {
-          openBook = bookId; readingShared = -1; openPage = ''; editing = false; openGroup = ''; draw();
-        }, function () { return !!bookOf(bookId); });
-      };
-    }
     var groupBtns = side.querySelectorAll('button[data-group],button[data-found]');
     for (var gbi = 0; gbi < groupBtns.length; gbi++) {
       groupBtns[gbi].onclick = function () {
@@ -567,19 +267,14 @@
           return;
         }
         var groupId = this.getAttribute('data-group');
-        leavePage(function () {
-          openGroup = groupId; openBook = ''; readingShared = -1; openPage = ''; editing = false; draw();
-        }, function () { return !!(data && data.group && data.group.show && (data.group.books || []).some(function (book) { return book.id === groupId; })); });
+        openGroup = groupId; draw();
       };
     }
     var boardBtns = side.querySelectorAll('button[data-board]');
     for (var bb = 0; bb < boardBtns.length; bb++) {
       boardBtns[bb].onclick = function () {
         var hold = this.getAttribute('data-board');
-        leavePage(function () {
-          onBoards = true; openBook = ''; readingShared = -1; openPage = ''; editing = false; openGroup = '';
-          net('/board ' + hold); draw();
-        }, function () { return !!(data && data.boards && (data.boards.list || []).some(function (board) { return board.hold === hold; })); });
+        net('/board ' + hold); draw();
       };
     }
   }
@@ -593,10 +288,6 @@
     lit is the server's answer, not a guess here, so after a restart none is.
     Posting, taking and handing back stay at the board itself, on its panel.
   */
-  function boardsShown() {
-    return onBoards && !openBook && !openGroup && readingShared < 0;
-  }
-
   function boardsSide() {
     var bv = data && data.boards;
     var towns = (bv && bv.list) || [];
@@ -604,7 +295,7 @@
     var reading = (bv.read && bv.read.hold) || '';
     var html = '<h3>Boards</h3>';
     for (var i = 0; i < towns.length; i++) {
-      html += '<button class="item' + (boardsShown() && towns[i].hold === reading ? ' sel' : '') +
+      html += '<button class="item' + (towns[i].hold === reading ? ' sel' : '') +
               '" data-board="' + esc(towns[i].hold) + '">' + esc(towns[i].where || towns[i].hold) + '</button>';
     }
     return html;
@@ -983,291 +674,9 @@
 
   function drawMain() {
     var main = root.querySelector('#' + ID + '-main');
-    // Losing the source view is not permission to erase its private local draft.
-    // Keep the mounted editor for copying, but retire its former write controls.
-    if (draftSourceMissing()) {
-      var stale = main.querySelectorAll('button,select');
-      for (var si = 0; si < stale.length; si++) stale[si].disabled = true;
-      return;
-    }
-
-
-    if (openGroup) { drawGroup(main); return; }
-
-    if (readingShared >= 0) {
-      var sh = ((jd() && jd().shared) || [])[readingShared];
-      if (!sh) { put(main, '<div class="none">Gone.</div>'); return; }
-      var out = '<div class="from">' + esc(sh.title) + ', from ' + esc(sh.from) +
-                (sh.whole ? ' (the whole journal)' : ' (shared pages)') + '</div>';
-      function level(mode){return {write:'Write only',edit:'Read and write',share:'Read, write and share',read:'Read'}[mode]||'Read';}
-      function mayWrite(mode){return ['write','edit','share'].indexOf(mode)>=0;}
-      var receipt=jd()&&jd().journalSave;
-      for(var i=0;i<sh.pages.length;i++){
-        var p=sh.pages[i], mode=p.access||'read';
-        out+='<div style="margin-bottom:22px"><b>'+esc(p.title)+'</b> <span>'+level(mode)+'</span>';
-        if(mode!=='write'){out+='<div class="read">'+esc(p.text)+'</div>';if(p.pin)out+='<button data-shared-map="'+esc(p.id)+'">Map pin</button>';}
-        if(mayWrite(mode))out+='<button data-shared-edit="'+esc(p.id)+'" data-mode="'+esc(mode)+'">'+(mode==='write'?'Add entry':'Edit page')+'</button>';
-        if(mode==='share')out+='<button data-shared-delegate="'+esc(p.id)+'">Share page</button>';
-        out+='</div>';
-      }
-      if(sh.whole&&mayWrite(sh.access))out+='<button data-shared-edit="" data-mode="'+esc(sh.access)+'">New entry</button>';
-      if(sh.whole&&sh.access==='share')out+='<button data-shared-delegate="">Share journal</button>';
-      if(receipt&&receipt.journalId==='shared_'+sh.owner+'_'+sh.id)out+='<div class="from">'+(receipt.status==='saved'?'Entry saved.':'Save uncertain. Keep your entry and check with its owner.')+'</div>';
-      out+='<div id="'+ID+'-shared-editor"></div>';
-      put(main,out);
-      var pins=main.querySelectorAll('button[data-shared-map]');
-      for(var pm=0;pm<pins.length;pm++)pins[pm].onclick=function(){var page=sh.pages.find(p=>p.id===this.getAttribute('data-shared-map'));if(page&&page.pin)showJournalPin(page,false);};
-      var editor=main.querySelector('#'+ID+'-shared-editor');
-      var actions=main.querySelectorAll('button[data-shared-edit]');
-      for(var a=0;a<actions.length;a++)actions[a].onclick=function(){
-        var id=this.getAttribute('data-shared-edit'),mode=this.getAttribute('data-mode');
-        var page=sh.pages.filter(function(x){return x.id===id;})[0];
-        sharedDraft={book:sh.owner+'_'+sh.id,id:id,mode:mode,title:page&&mode!=='write'?page.title:'Entry',text:page&&mode!=='write'?page.text:''};
-        renderSharedEditor();
-      };
-      function renderSharedEditor(){
-        if(!sharedDraft||sharedDraft.book!==sh.owner+'_'+sh.id)return;
-        var currentPage=sh.pages.filter(function(p){return p.id===sharedDraft.id;})[0];
-        if(sharedDraft.id?!currentPage||!mayWrite(currentPage.access):!sh.whole||!mayWrite(sh.access))return;
-        var id=sharedDraft.id,mode=sharedDraft.mode;
-        editor.innerHTML='<input aria-label="Entry title" id="'+ID+'-shared-title" maxlength="60" value="'+esc(sharedDraft.title)+'"><textarea aria-label="Entry text" id="'+ID+'-shared-text" maxlength="'+pageLimit()+'">'+esc(sharedDraft.text)+'</textarea><button id="'+ID+'-shared-save">Save entry</button>';
-        var titleField=editor.querySelector('#'+ID+'-shared-title'),textField=editor.querySelector('#'+ID+'-shared-text');
-        titleField.oninput=function(){sharedDraft.title=titleField.value;};
-        textField.oninput=function(){sharedDraft.text=textField.value;};
-        editor.querySelector('#'+ID+'-shared-save').onclick=function(){
-          var title=editor.querySelector('#'+ID+'-shared-title').value,text=editor.querySelector('#'+ID+'-shared-text').value;
-          sharedDraft.title=title;sharedDraft.text=text;sharedDraft.pending=true;
-          net('/journal-write-v1 '+JSON.stringify(['shared_'+sh.owner+'_'+sh.id,id,title,text]));
-        };
-      }
-      if(sharedDraft&&sharedDraft.pending&&receipt&&receipt.status==='saved'&&receipt.journalId==='shared_'+sharedDraft.book&&receipt.pageId===sharedDraft.id&&receipt.title===sharedDraft.title&&receipt.text===sharedDraft.text)sharedDraft=null;
-      renderSharedEditor();
-      var delegates=main.querySelectorAll('button[data-shared-delegate]');
-      for(var d=0;d<delegates.length;d++)delegates[d].onclick=function(){
-        var id=this.getAttribute('data-shared-delegate');
-        var opts=((data&&data.friends)||[]).map(function(f){return '<option value="'+esc(f.p)+'">'+esc(f.name)+'</option>';}).join('');
-        editor.innerHTML='<select aria-label="Friend" id="'+ID+'-shared-who">'+opts+'</select>'+accessSelect('shared-access')+'<button id="'+ID+'-shared-share">Share</button>';
-        editor.querySelector('#'+ID+'-shared-share').onclick=function(){
-          net('/journal delegate '+sh.owner+' '+sh.id+' '+(id||'-')+' '+editor.querySelector('#'+ID+'-shared-access').value+' '+editor.querySelector('#'+ID+'-shared-who').value);
-        };
-      };
-      return;
-    }
-
-    var book = bookOf(openBook);
-    if (!book) {
-      if (boardsShown()) { drawBoards(main); return; }
-      put(main, '<div class="none">' + (escHost && escSection === 'books' ? 'Choose a book or start a group.' :
-        'Pick a journal on the left, or start one.') + '</div>');
-      return;
-    }
-
-    var friends = ((data && data.friends) || []).filter(function (f) { return true; });
-    var pick = '<select id="' + ID + '-who" aria-label="Friend to share with"><option value="">a friend...</option>';
-    for (var f = 0; f < friends.length; f++) {
-      var whoId = friends[f].p != null && friends[f].p !== '' ? String(friends[f].p) : friends[f].name;
-      pick += '<option value="' + esc(whoId) + '">' + esc(friends[f].name) + '</option>';
-    }
-    ((jd()&&jd().offices)||[]).forEach(function(o){pick+='<option value="office:'+esc(o.id)+'">'+esc(o.name)+' (office)</option>';});
-    pick += '</select>'+accessSelect('access');
-
-    var html =
-      '<div class="bar">' +
-      '<input id="' + ID + '-title" aria-label="Journal title" value="' + esc(book.title) + '" style="max-width:360px">' +
-      '<button data-do="rename">Rename</button>' +
-      '<span class="grow"></span>' +
-      '<button data-do="dropbook">Throw away</button>' +
-      '</div>' +
-      '<div class="bar">' +
-      '<span style="color:var(--acc,rgba(198,170,109,.85));font-size:13px;letter-spacing:.18em;text-transform:uppercase">Share with</span>' +
-      pick +
-      '<button data-do="sharebook">Whole journal</button>' +
-      '<button data-do="unsharebook">Stop sharing</button>' +
-      '</div>';
-
-    html += '<div class="bar">';
-    for (var p = 0; p < book.pages.length; p++) {
-      html += '<button data-page="' + esc(book.pages[p].id) + '"' +
-              (book.pages[p].id === openPage ? ' class="go"' : '') + '>' +
-              esc(book.pages[p].title) + '</button>';
-    }
-    html += '<button class="go" data-do="newpage">New page</button></div>';
-
-    var page = pageOf(book, openPage);
-    if (pageDraft && (pageDraft.journalId !== book.id || pageDraft.pageId !== openPage)) pageDraft = null;
-    if (!page) {
-      html += '<div class="none">' + (book.pages.length ? 'Pick a page.' : 'No pages yet.') + '</div>';
-    } else {
-      html +=
-        '<div class="bar">' +
-        '<input id="' + ID + '-ptitle" aria-label="Page title" maxlength="' + TITLE_CHARS + '" value="' + esc(pageDraft ? pageDraft.title : page.title) + '" style="max-width:320px">' +
-        '<span class="grow"></span>' +
-        '<button data-do="map-pin">Map pin</button>' +
-        '<button data-do="sharepage">Share this page</button>' +
-        '<button data-do="unsharepage">Stop sharing it</button>' +
-        '<button class="go" data-do="save">Save</button>' +
-        '</div>' +
-        '<textarea id="' + ID + '-text" aria-label="Page text" maxlength="' + pageLimit() + '">' + esc(pageDraft ? pageDraft.text : (page.text || '')) + '</textarea>';
-    }
-
-    put(main, html);
-
-    var pages = main.querySelectorAll('button[data-page]');
-    for (var q = 0; q < pages.length; q++) {
-      pages[q].onclick = function () {
-        var pageId = this.getAttribute('data-page');
-        if (pageId === openPage) return;
-        leavePage(function () { openPage = pageId; draw(); }, function () { return !!pageOf(bookOf(book.id), pageId); });
-      };
-    }
-    var acts = main.querySelectorAll('button[data-do]');
-    for (var r = 0; r < acts.length; r++) {
-      acts[r].onclick = function () { act(this.getAttribute('data-do'), book, this); };
-    }
-    if (page) {
-      var titleField = root.querySelector('#' + ID + '-ptitle');
-      var textField = root.querySelector('#' + ID + '-text');
-      if (titleField) { titleField.value = pageDraft ? pageDraft.title : page.title; titleField.oninput = function () { captureDraft(book); }; }
-      if (textField) { textField.value = pageDraft ? pageDraft.text : (page.text || ''); textField.oninput = function () { captureDraft(book); }; }
-    }
-  }
-
-  function draftSourceMissing() {
-    var source = pageDraft && bookOf(pageDraft.journalId);
-    return !!pageDraft && (!source || !pageOf(source, pageDraft.pageId));
-  }
-
-  function captureDraft(book) {
-    cancelLeave(false); leaveNotice = '';
-    var active = document.activeElement;
-    if (active && (active.id === ID + '-ptitle' || active.id === ID + '-text')) lastEdit = active.id === ID + '-ptitle' ? 'ptitle' : 'text';
-    pageDraft = {journalId:book.id,pageId:openPage,title:val('ptitle'),text:val('text')};
-    drawJournalFoot();
-  }
-
-  function reconcileDraft() {
-    if (!pageDraft || !jd()) return;
-    var answer = jd().journalSave;
-    var book = bookOf(pageDraft.journalId), page = book && pageOf(book, pageDraft.pageId);
-    if (answer && answer.status === 'saved' && answer.journalId === pageDraft.journalId &&
-        answer.pageId === pageDraft.pageId && answer.title === pageDraft.title && answer.text === pageDraft.text &&
-        page && page.title === pageDraft.title && page.text === pageDraft.text) {
-      if (pendingLeave) cancelLeave(leaveChoice.contains(document.activeElement));
-      pageDraft = null;
-      if (shown) drawJournalFoot();
-    }
-  }
-
-  function drawJournalFoot() {
-    var foot = root && root.querySelector('#' + ID + '-foot');
-    if (foot) foot.textContent = (draftSourceMissing() ? 'This page is no longer available. Your unsaved text is kept here for copying. ' : '') + leaveNotice + (pageDraft ? 'Unsaved changes. ' : '') +
-      'Escape closes this. Sharing needs them to be a friend.';
-  }
-
-  function accessSelect(id){return '<select id="'+ID+'-'+id+'" aria-label="Share access"><option value="read">Read</option><option value="edit">Read and write</option><option value="share">Read, write and share</option><option value="write">Write only</option></select>';}
-
-  function sayNeedFriend() {
-    var foot = root && root.querySelector('#' + ID + '-foot');
-    if (foot) { foot.textContent = 'Pick a friend first. Sharing only works with somebody on your list.'; }
-  }
-
-  function val(id) {
-    var el = root.querySelector('#' + ID + '-' + id);
-    return el ? String(el.value || '') : '';
-  }
-
-  function showJournalPin(page,owner,book){
-    var old=root.querySelector('#'+ID+'-map-pin');if(old&&old.remove)old.remove();
-    var panel=document.createElement('div');panel.id=ID+'-map-pin';panel.className='read';
-    var caption=document.createElement('div');caption.textContent=page.title||'Map pin';panel.appendChild(caption);
-    var info=document.createElement('div');info.textContent=page.pin?'Saved location · '+String(page.pin.map&&page.pin.map.name||page.pin.cell):'No location saved';panel.appendChild(info);
-    function add(text,run){var b=document.createElement('button');b.textContent=text;b.onclick=run;panel.appendChild(b);}
-    if(page.pin&&Array.isArray(page.pin.pos)){
-      var map=document.createElement('div');map.style.cssText='position:relative;width:190px;height:136px;border:1px solid rgba(198,170,109,.42);background:repeating-linear-gradient(0deg,transparent 0 29px,rgba(198,170,109,.22) 30px),repeating-linear-gradient(90deg,rgba(11,10,8,.94) 0 29px,rgba(198,170,109,.22) 30px)';
-      var here=jd()&&jd().myLocation;
-      function dot(label,x,y,color){var d=document.createElement('div');d.textContent=label;d.style.cssText='position:absolute;top:'+y+'%;left:'+x+'%;transform:translate(-50%,-50%);color:'+color;map.appendChild(d);}
-      if(here&&here.cell===page.pin.cell&&Array.isArray(here.pos)){
-        var dx=page.pin.pos[0]-here.pos[0],dy=page.pin.pos[1]-here.pos[1];
-        var scale=Math.max(Math.abs(dx),Math.abs(dy),70);
-        dot('◆',50+dx/scale*38,50-dy/scale*38,'#c6aa6d');dot('●',50,50,'#f6e9c8');
-        info.textContent='Pin · '+Math.round(Math.hypot(dx,dy)/70)+' m from your last position';
-      }else{dot('◆',50,50,'#c6aa6d');info.textContent='Saved location · '+String(page.pin.map&&page.pin.map.name||page.pin.cell);}
-      panel.appendChild(map);
-      add('Open the world map here',function(){
-        leavePage(function(){tell('map-pin '+JSON.stringify({title:page.title,cell:page.pin.cell,pos:page.pin.pos,map:page.pin.map,openMap:true}));close();});
-      });
-      add('Leave a marker',function(){tell('map-pin '+JSON.stringify({title:page.title,cell:page.pin.cell,pos:page.pin.pos,map:page.pin.map}));});
-    }
-    if(owner){add(page.pin?'Pin my location again':'Pin my location',function(){net('/journal pin '+book.id+' '+page.id);});if(page.pin)add('Remove pin',function(){net('/journal unpin '+book.id+' '+page.id);});}
-    add('Close',function(){panel.remove();});
-    var main=root.querySelector('#'+ID+'-main');if(main)main.appendChild(panel);
-  }
-
-  function act(verb, book, button) {
-    book = book && bookOf(book.id);
-    if (!book || (verb === 'save' && !pageOf(book, openPage))) { drawJournalFoot(); return; }
-
-    var who = val('who');
-    if(verb==='map-pin'){var page=pageOf(book,openPage);if(page)showJournalPin(page,true,book);return;}
-    if (verb === 'rename') {
-      net('/journal title ' + book.id + ' ' + val('title'));
-      return;
-    }
-    if (verb === 'newpage') {
-      leavePage(null, function () { return !!bookOf(book.id); },
-        function () { return !!net('/journal-write-v1 ' + JSON.stringify([book.id, '', 'New page', ''])); });
-      return;
-    }
-    if (verb === 'save') {
-      captureDraft(book);
-      var raw = val('text');
-      if (raw.length > pageLimit()) {
-        var foot = root.querySelector('#' + ID + '-foot');
-        if (foot) { foot.textContent = 'That page is ' + raw.length + ' characters long and a page holds ' + pageLimit() + '. Shorten it to save.'; }
-        return;
-      }
-      var title = val('ptitle');
-      var line = '/journal-write-v1 ' + JSON.stringify([book.id, openPage || '', title, raw]);
-      if (title.length > TITLE_CHARS || line.length > 25000) {
-        var titleFoot = root.querySelector('#' + ID + '-foot');
-        if (titleFoot) titleFoot.textContent = 'That page request is too long. Nothing was sent; your draft is unsaved.';
-        return;
-      }
-      net(line);
-      return;
-    }
-    if (verb === 'dropbook') {
-      if (!shown || !root.contains(button)) return;
-      var snapshot = JSON.stringify(book);
-      var current = function () { return openBook === book.id ? bookOf(book.id) : null; };
-      var send = function () { return !!net('/journal drop ' + book.id); };
-      if (pageDraft) {
-        resetDestructive();
-        leavePage(function () { openBook = ''; draw(); }, function () { return JSON.stringify(current()) === snapshot; },
-          send, book.title);
-      } else {
-        confirmDestructive(button, current, 'throw away "' + book.title + '"', function () {
-          if (send()) { openBook = ''; draw(); }
-        });
-      }
-      return;
-    }
-    if (verb === 'sharebook') {
-      if (!who) { sayNeedFriend(); return; }
-      net('/journal shareaccess ' + book.id + ' - ' + (val('access')||'read') + ' ' + who);
-      return;
-    }
-    if (verb === 'unsharebook') { net('/journal unshare ' + book.id + ' -'); return; }
-    if (verb === 'sharepage') {
-      if (!openPage) { return; }
-      if (!who) { sayNeedFriend(); return; }
-      net('/journal shareaccess ' + book.id + ' ' + openPage + ' ' + (val('access')||'read') + ' ' + who);
-      return;
-    }
-    if (verb === 'unsharepage') {
-      if (!openPage) { return; }
-      net('/journal unshare ' + book.id + ' ' + openPage);
-    }
+    if (openGroup) drawGroup(main);
+    else if (escSection === 'boards') drawBoards(main);
+    else put(main, '<div class="none">Choose a book or start a group.</div>');
   }
 
   // In place, so what is being typed and its focus outlast the update (#4475).
@@ -1275,7 +684,7 @@
   function put(host, html, subject) {
     if (subject === undefined) {
       var bv = data && data.boards;
-      subject = JSON.stringify([openGroup, readingShared, openBook, openPage, bv && bv.read && bv.read.hold]);
+      subject = JSON.stringify([openGroup, bv && bv.read && bv.read.hold]);
     }
     if (window.thornswoodDialog) { window.thornswoodDialog.patch(host, html, subject); } else { host.innerHTML = html; }
   }
@@ -1286,45 +695,20 @@
     resetDestructive();
     drawSide();
     drawMain();
-    drawJournalFoot();
   }
 
-  function open() {
-    if (!escHost && window.thornswoodMenu && window.thornswoodMenu.openExisting) { if (window.thornswoodMenu.openExisting('journal')) return; }
-    build();
-    if (shown) { return; }
-    shown = true;
-    root.className = 'on';
-    fit();
-    draw();
-    if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
-    tell('opened');
-  }
-
-  function close() {
-    if (escHost && window.thornswoodMenu) { window.thornswoodMenu.requestClose(); return; }
-    if (!shown) { return; }
-    resetDestructive(); destructiveHeld = '';
-    clearGroupFieldError();
-    shown = false; cancelLeave(false);
-    if (root) { root.className = ''; }
-    tell('closed');
-  }
-
-  function toggle() { if (shown) { close(); } else { open(); } }
+  /* J opens the Journal page of the Esc menu, and shuts it. */
+  function onPage() { return !!(window.thornswoodMenu && window.thornswoodMenu.journalShown && window.thornswoodMenu.journalShown()); }
+  function open() { if (window.thornswoodMenu && window.thornswoodMenu.openExisting) window.thornswoodMenu.openExisting('journal'); }
+  function close() { if (window.thornswoodMenu) window.thornswoodMenu.requestClose(); }
 
   window.thornswoodJournal = {
     escSections: escSections,
     attachEsc: function (host, key) {
       build();
-      var previous = escSection;
-      escSection = key || 'journal';
-      if (escSection !== previous || (!escHost && escSection !== 'journal')) {
-        openBook = ''; openGroup = ''; openPage = ''; readingShared = -1; editing = false;
-        onBoards = escSection === 'boards';
-        if (escSection === 'books' && data && data.group && data.group.books && data.group.books[0]) {
-          openGroup = data.group.books[0].id;
-        }
+      if (key !== escSection || !escHost) {
+        escSection = key || 'books'; openGroup = '';
+        if (escSection === 'books' && data && data.group && data.group.books && data.group.books[0]) openGroup = data.group.books[0].id;
       }
       escHost = host; host.appendChild(root); shown = true; root.className = 'on esc-embedded';
       draw(); return true;
@@ -1332,64 +716,39 @@
     detachEsc: function () {
       if (!escHost) return;
       escHost = null; shown = false; document.body.appendChild(root); root.className = '';
-      resetDestructive(); destructiveHeld = ''; cancelLeave(false);
+      clearGroupFieldError(); resetDestructive(); destructiveHeld = '';
     },
-    beforeEscLeave: function (next) { leavePage(next); },
     open: open,
     close: close,
-    toggle: toggle,
-    isOpen: function () { return shown; },
-    scaleFor: scaleFor,
-    fit: fit,
-    /*
-      Who was in front of you as J opened, from the look prompt
-      (thornswood-front.js, the journal facing handler), or null for nobody.
-      The group tab offers Invite with their name only while there is
-      somebody. Not redrawn under somebody typing, the same as setData.
-    */
+    toggle: function () { if (onPage()) close(); else open(); },
+    isOpen: function () { return shown || onPage(); },
+    /* Who was in front of you, from the look prompt, or null for nobody: a book's Invite names them. */
     setFacing: function (f) {
       facing = (f && f.id) ? { id: String(f.id), name: String(f.name || 'them') } : null;
-      if (!shown) { return; }
-      var el = document.activeElement;
-      if (el && root && root.contains && root.contains(el) && typing(el)) { return; }
-      draw();
+      redraw();
     },
     setData: function (d) {
-      took(function () { data = d || null; });
-      if (window.thornswoodMenu && window.thornswoodMenu.refreshTabs) window.thornswoodMenu.refreshTabs();
+      resetDestructive();
+      data = d || null;
+      redraw();
+      refreshMenu();
     },
-    // The journals, from their own property (#4485): see journalData.
-    setJournals: function (j) { took(function () { journalData = j || null; }); }
+    /* The journals, from their own property (#4485), and the friends they can be shared with. */
+    setJournals: function (j) { journalData = j || null; refreshMenu(); },
+    journals: function () { return journalData; },
+    friends: function () { return (data && data.friends) || []; }
   };
-
-  // What setData and setJournals do once their part is in.
-  function took(put) {
-    resetDestructive();
-    var sourceWasMissing = draftSourceMissing();
-    put();
-    reconcileDraft();
-    // The new journal has arrived, so New answers the next press again.
-    if ((newAt || newQueued) && books().length !== newFrom) { newAt = 0; newFrom = -1; newQueued = false; }
-    /*
-      Redrawn on every push, and that is a real cost: typing into a page and
-      having a friend log in would otherwise rebuild the textarea under the
-      cursor. So a draw that would replace the text box leaves it alone
-      while it has focus.
-    */
-    if (!shown) { return; }
-    if (sourceWasMissing || draftSourceMissing()) { draw(); return; }
+  function refreshMenu() { if (window.thornswoodMenu && window.thornswoodMenu.refreshTabs) window.thornswoodMenu.refreshTabs(); }
+  // Not under somebody typing: that would take the field away from them.
+  function redraw() {
     var el = document.activeElement;
-    if (el && root && root.contains && root.contains(el) && typing(el)) { return; }
+    if (!shown || (el && root.contains(el) && typing(el))) return;
     draw();
   }
 
   build();
   // Owner updates can precede this asynchronously loaded script (#1275).
-  if (window.thornswoodSocialView) {
-    window.thornswoodJournal.setData(window.thornswoodSocialView);
-  }
-  if (window.thornswoodJournalView) {
-    window.thornswoodJournal.setJournals(window.thornswoodJournalView);
-  }
+  if (window.thornswoodSocialView) window.thornswoodJournal.setData(window.thornswoodSocialView);
+  if (window.thornswoodJournalView) window.thornswoodJournal.setJournals(window.thornswoodJournalView);
   tell('ready');
 })();

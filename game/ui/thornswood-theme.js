@@ -48,7 +48,7 @@
 
   /* The panels a look can go on, in the order the bits of "off" have them, and what each is on the page. */
   var PANELS = [
-    { name: 'The menu', roots: ['#ts-menu', '#ts-settings', '#ts-help'] },
+    { name: 'The menu', roots: ['#ts-menu', '#ts-creation', '#ts-settings', '#ts-help'] },
     { name: 'Look prompt', roots: ['#ts-look'] },
     { name: 'Trade', roots: ['#ts-trade'] },
     { name: 'Notice board and drop box', roots: ['#ts-board', '#ts-box'] },

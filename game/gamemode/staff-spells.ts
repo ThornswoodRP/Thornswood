@@ -1677,7 +1677,7 @@ function thornswoodBooks(env) {
     decline: function (pid) { if (active) { decline(pid); } },
     view: view,
     journalOffices: function(pid) {
-      return active?store.filter(function(b){return !!memberOf(b,pid)&&hasPerm(b,pid,'Read');}).map(function(b){return {id:b.id,name:b.name||b.title||b.id};}):[];
+      return active?store.filter(function(b){return !!memberOf(b,pid)&&hasPerm(b,pid,'Read');}).map(function(b){return {id:b.id,name:b.name||b.title||b.id,kind:b.kind};}):[];
     },
     noteTick: noteTick,
     shutdown: function () { active = false; pending = {}; },

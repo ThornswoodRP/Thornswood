@@ -1097,6 +1097,7 @@
       return '';
     }
 
+    if (verb === 'leave') { return soc.leaveJournal(actorId, Number(parts[2]), String(parts[3] || '')); }
     if(verb==='delegate') {
       if(parts.length!==7)return 'Choose a shared journal, page, friend and access level.';
       return soc.delegateJournalShare(actorId,Number(parts[2]),parts[3],parts[4]==='-'?'':parts[4],parts[6],parts[5])||'Share access saved.';
@@ -1110,6 +1111,7 @@
       if (!book) { return 'No such journal.'; }
 
       if (verb === 'unshare') {
+        if (parts.length === 5) { return soc.takeShare(actorId, jid2, pid2 === '-' ? '' : pid2, parts[4]); }
         if (pid2 === '-') { book.shared = {}; }
         else {
           for (var p = 0; p < book.pages.length; p++) {
@@ -1295,8 +1297,8 @@
       if (!journalPayload || !journalPayload.every(function (x) { return typeof x === 'string'; }) ||
           !/^[a-zA-Z0-9_-]{1,80}$/.test(journalPayload[0]) ||
           !(journalPayload[1] === '' || /^[a-zA-Z0-9_-]{1,80}$/.test(journalPayload[1])) ||
-          journalPayload[2].length > 60 || journalPayload[3].length > 4000) {
-        toProfile(profileId, 'That page could not be saved: the request is invalid or too long. Your draft is still in J.');
+          journalPayload[2].length > 60) {
+        toProfile(profileId, 'That page could not be saved: the request is invalid or too long. Your draft is still on the page.');
         return;
       }
       if (!journals || !journals.writePageExact) {

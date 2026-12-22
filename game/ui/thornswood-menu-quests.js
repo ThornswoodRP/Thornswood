@@ -11,15 +11,14 @@
   var tell = K.tell, net = K.net, el = K.el, drawFoot = K.drawFoot, officeButton = K.officeButton,
       officeRow = K.officeRow, draw = K.draw, whenLeave = K.whenLeave, close = K.close;
 
-  var questFilter='All';
-  var questClockTimer=0;
+  var questFilter='All', questQuery='';
   var questRefreshTimer=0;
   var questCompass=null;
   function setQuestBearing(label){
     if(!label){if(questCompass)questCompass.style.display='none';return;}
     if(!questCompass){
       questCompass=el('div','','');questCompass.id='ts-quest-compass';
-      questCompass.style.cssText='position:fixed;left:50%;top:12%;transform:translateX(-50%);pointer-events:none;z-index:4;color:#e9d19b;text-shadow:1px 1px 3px #000;font-size:16px;font-family:serif';
+      questCompass.style.cssText='position:fixed;left:50%;top:12%;transform:translateX(-50%);pointer-events:none;z-index:4;color:#e9d19b;text-shadow:1px 1px 3px #000;font-size:16px;font-family:serif;white-space:pre;text-align:center';
       document.body.appendChild(questCompass);
     }
     questCompass.style.display='block';questCompass.textContent=String(label);
@@ -61,47 +60,71 @@
     action('−',function(){scale=Math.max(.5,scale/1.5);drawMap();});
     action('+',function(){scale=Math.min(8,scale*1.5);drawMap();});
     action('Center',function(){scale=1;drawMap();});
-    action('Clear marker',function(){tell('quest-marker clear');closeDestinationMap();});
+    action('Clear marker',function(){mark(row,'map',false);mark(row,'compass',false);closeDestinationMap();});
     var closeButton=action('Close',closeDestinationMap);
     layer.appendChild(panel);document.body.appendChild(layer);drawMap();
     if(closeButton.focus)closeButton.focus();
     tell('map opened');
   }
-  function questsView(){
-    var data=S.character.activeQuests||{}, wrap=el('div','cards'), chips=el('div','row');
-    ['All','Board','Guild'].forEach(function(kind){var b=el('button','tsbtn '+(kind===questFilter?'primary':''),kind);b.onclick=function(){questFilter=kind;draw(true);};chips.appendChild(b);});
-    var clear=el('button','tsbtn','Clear marker');clear.onclick=function(){tell('quest-marker clear');};chips.appendChild(clear);
-    wrap.appendChild(chips);
-    var board=(data.board||[]).map(function(r){return {source:'Board',title:r.title||(r.letter?'Letter':r.haul?'Haul':'Job'),id:r.n,location:r.where,check:r.text,gold:r.reward,active:r.active!==false,waitUntil:r.waitUntil,hold:r.hold,position:r.position,cell:r.cell,map:r.map};});
-    var rows=board.concat(data.guild||[]).filter(function(r){return questFilter==='All'||r.source===questFilter;});
-    var clocks=[];
-    rows.forEach(function(r){
-      var card=el('div','card');card.appendChild(el('div','name',r.title));
-      card.appendChild(el('div','desc',r.source+(r.kind?' · '+r.kind:'')+(r.location?' · '+r.location:'')+(r.gold?' · '+r.gold+' gold':'')+(r.progress?' · '+r.progress:'')));
-      if(r.check)card.appendChild(el('p','desc',r.check));
-      if(r.waitUntil){var clock=el('div','desc','');clocks.push({element:clock,until:r.waitUntil});card.appendChild(clock);}
-      if(r.source==='Guild'&&r.active&&r.canLeave){
-        var leave=officeButton('Hand it back',function(){return '/myquests leave '+r.id+(r.token?' '+r.token:'');},'Press again to hand back '+r.title);
-        card.appendChild(leave);
-      }
-      if(r.source==='Board'&&r.active){
-        card.appendChild(officeButton('Hand it back',function(){return '/myquests board-leave '+r.hold+' '+r.id;},'Press again to hand back '+r.title));
-        card.appendChild(el('div','desc','Return to its notice board first.'));
-      }
-      ['Map','Compass'].forEach(function(label){
-        var button=el('button','tsbtn',label);
-        button.disabled=!Array.isArray(r.position)||!r.cell;
-        if(button.disabled)button.title='This work has no verified marker location.';
-        else button.onclick=function(){whenLeave(function(){close('');tell('quest-marker '+JSON.stringify({title:r.title,cell:r.cell,pos:r.position,map:r.map,compass:label==='Compass',openMap:label==='Map'}));});};
-        card.appendChild(button);
-      });
-      wrap.appendChild(card);
+  /* A place marked on the world map ('map') or under the compass: { title, cell, pos, map, quest }. */
+  var marks=[];
+  function marked(row, how) {
+    return marks.some(function (m) { return m[how] && m.cell === row.cell && m.title === row.title && String(m.pos) === String(row.pos); });
+  }
+  function mark(row, how, on) {
+    tell('quest-marker ' + JSON.stringify({title: row.title, cell: row.cell, pos: row.pos, map: row.map, quest: row.quest || '', compass: how === 'compass', on: on !== false}));
+  }
+  /* The menu closes and the world map opens there, with the mark on it. */
+  function showOnMap(row) {
+    whenLeave(function () {
+      close('');
+      tell('quest-marker ' + JSON.stringify({title: row.title, cell: row.cell, pos: row.pos, map: row.map, openMap: true}));
     });
-    if(!rows.length)wrap.appendChild(el('div','desc','No quests in this view.'));
-    function tick(){clocks.forEach(function(c){var left=Math.max(0,Math.ceil((c.until-Date.now())/1000));c.element.textContent=left?'Take again in '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'Available again';});}
-    tick();if(questClockTimer&&typeof clearInterval==='function')clearInterval(questClockTimer);if(clocks.length&&typeof setInterval==='function')questClockTimer=setInterval(tick,1000);
-    if(!questRefreshTimer&&typeof setInterval==='function')questRefreshTimer=setInterval(function(){if(!S.officeArmed)net('/myquests');},10000);
-    S.elBody.appendChild(wrap);
+  }
+  function markButton(words, row, how) {
+    var on = marked(row, how), b = K.press(words, function () { mark(row, how, !on); }, on ? 'primary' : '');
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.disabled = !row.cell || !Array.isArray(row.pos);
+    return b;
+  }
+
+  /* The work taken on, off a board and from the guilds, as one list. */
+  function work(){
+    var data=(S.character&&S.character.activeQuests)||{};
+    return (data.board||[]).map(function(r){
+      return {source:'Board',kind:r.wanted?'Bounty':r.haul?'Haul':r.parcel?'Parcel':r.letter?'Letter':'Job',title:r.title||r.text,from:r.name,gold:r.reward,active:r.active!==false,
+        waitUntil:r.waitUntil,cell:r.cell,pos:r.position,map:r.map,quest:'Board '+r.hold+' '+r.at,back:'/myquests board-leave '+r.hold+' '+r.n+' '+r.at,canLeave:true};
+    }).concat((data.guild||[]).map(function(r){
+      return {source:'Guild',kind:'Guild work',title:r.title,from:r.from,gold:r.gold,progress:r.progress,active:r.active,waitUntil:r.waitUntil,cell:r.cell,pos:r.position,map:r.map,
+        quest:'Guild '+r.id,back:'/myquests leave '+r.id+(r.token?' '+r.token:''),canLeave:r.canLeave};
+    }));
+  }
+  function progress(words){
+    var parts=/^(\d+) \/ (\d+)$/.exec(words||'');
+    return parts?[K.meter(100*parts[1]/parts[2]),parts[1]+' of '+parts[2]]:K.none('\u2014');
+  }
+  function kindOf(r){return K.dot(r.source==='Guild'?'violet':'gold',r.source);}
+  function questsView(){
+    var all=work(), words=questQuery.trim().toLowerCase(), finished=(S.character.activeQuests||{}).finished||[];
+    function fits(r){return (questFilter==='All'||r.source===questFilter)&&(!words||(r.title+' '+(r.from||'')+' '+(r.kind||'')).toLowerCase().indexOf(words)>=0);}
+    var open=all.filter(function(r){return r.active;}), rows=open.filter(fits), back=all.filter(function(r){return !r.active&&r.waitUntil;}).filter(fits), past=finished.filter(fits);
+    function count(source){return open.filter(function(r){return r.source===source;}).length;}
+    K.show(K.line(K.chips([['All','All, '+open.length],['Board','Board, '+count('Board')],['Guild','Guild, '+count('Guild')]],questFilter,function(k){questFilter=k;draw(true);}),null,
+      K.search('Find a quest',questQuery,function(q){questQuery=q;draw(true);})),
+    rows.length?K.table(['','Kind','What','Progress','From','Pays',{end:true}],rows.map(function(r){
+      var buttons=[markButton('Map',r,'map'),markButton('Compass',r,'compass')];
+      if(r.canLeave)buttons.push(K.press('Hand it back',function(){
+        K.ask('Hand back: '+r.title+'?','You can take it again after the wait.','Hand it back',function(){mark(r,'map',false);mark(r,'compass',false);net(r.back);});
+      },'bad'));
+      return [kindOf(r),r.kind,r.title,progress(r.progress),el('span','dim',r.from||''),r.gold?K.number(r.gold):'',buttons];
+    })):K.none('Nothing taken on'),
+    back.length?[K.heading('Handed back'),K.table(['','What','From','Take again in'],back.map(function(r){
+      return [kindOf(r),r.title,r.from||'',K.left(r.waitUntil,'now')];
+    }))]:null,
+    past.length?[K.heading('Finished'),K.table(['','Kind','What','From','Paid','When','Kept for'],past.map(function(r){
+      return [kindOf(r),r.kind,r.title,r.from||'',r.paid?K.number(r.paid):'',K.day(r.at),K.left(r.keptTo,'')];
+    }))]:null);
+    if(!questRefreshTimer)questRefreshTimer=setInterval(function(){net('/myquests');},10000);
   }
   function questSettings(wrap,model) {
     if (!model) return;
@@ -144,22 +167,31 @@
   }
 
   function stopClocks() {
-    if(questClockTimer&&typeof clearInterval==='function')clearInterval(questClockTimer);questClockTimer=0;
-    if(questRefreshTimer&&typeof clearInterval==='function')clearInterval(questRefreshTimer);questRefreshTimer=0;
+    clearInterval(questRefreshTimer);questRefreshTimer=0;
   }
+  K.share({mark: mark, showOnMap: showOnMap, marked: marked, markButton: markButton});
   K.page({
     name: 'quests', views: {'from:quests': questsView},
     tools: {quests: function (wrap, o) { questSettings(wrap,o.quests); }},
-    drawnFrom: function (t) { return t.source === 'quests' ? {data: S.character} : null; },
+    drawnFrom: function (t) { return t.source === 'quests' ? {data: [S.character && S.character.activeQuests, marks]} : null; },
     left: stopClocks,
     chosen: function (t) { if (t.source === 'quests') net('/myquests'); return false; },
-    closed: function (wasShown) { stopClocks(); if (!wasShown) closeDestinationMap(); },
+    // A mark goes with the work it was for.
+    character: function (now) {
+      if (!now || !now.activeQuests) return;
+      var held = work().filter(function (r) { return r.active; }).map(function (r) { return r.quest; });
+      marks.forEach(function (m) {
+        if (!m.quest || held.indexOf(m.quest) >= 0) return;
+        ['map', 'compass'].forEach(function (how) { if (m[how]) mark(m, how, false); });
+      });
+    },
+    closed: function (wasShown) { stopClocks(); questQuery = ''; if (!wasShown) closeDestinationMap(); },
     isOpen: function () { return !!destinationPanel; },
     // The destination map stands alone over the world, so its Escape is heard with the menu shut too.
     keydownAlways: function (ev) {
       if (!destinationPanel || ev.key !== 'Escape') return false;
       ev.preventDefault(); closeDestinationMap(); return true;
     },
-    api: {setQuestBearing: setQuestBearing, showDestinationMap: showDestinationMap, closeDestinationMap: closeDestinationMap}
+    api: {setQuestMarks: function (list) { marks = list || []; K.refresh(false); }, setQuestBearing: setQuestBearing, showDestinationMap: showDestinationMap, closeDestinationMap: closeDestinationMap}
   });
 })();

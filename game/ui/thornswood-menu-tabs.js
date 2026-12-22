@@ -12,34 +12,38 @@
 
   /* The tabs this person has: the Office tab when the K view carries one, then the server's. */
   function tabs() {
-    var out = [];
+    var out = [], o = officePage();
     if (S.character && !S.character.creating) {
-      var skills = window.thornswoodSkills;
-      var available = skills && skills.escSections ? skills.escSections() : [];
+      var c = S.character;
       function add(key, label, group, section, source, sub) {
         out.push({key:key,label:label,group:group,section:section,source:source,sub:sub,ready:true});
       }
-      if (available.indexOf('start') >= 0) add('start','First steps','You','You','skills','start');
-      if (S.character.identity) add('identity','Character','You','You','identity','');
-      if (S.character.records) add('records','Records','You','You','records','');
-      if(S.character.purse)add('purse','Purse','You','You','purse','');
-      var skillTabs = [['profession','Profession','Skills'],['class','Class','Skills'],['tree','Skill tree','Skills'],['spells','Spells','Skills'],['recipes','Recipes','Skills'],['staff','Staff spells','Skills'],['college','College','Skills'],['alchemy','Alchemy journal','Skills'],['body','Needs','Body'],['apprentice','Masters','Work and land'],['contracts','Contracts','Work and land'],['property','Claims','Work and land']];
-      skillTabs.forEach(function (r) { if (available.indexOf(r[0]) >= 0) add('skill-' + r[0],r[1],'You',r[2],'skills',r[0]); });
-      if (Array.isArray(S.character.health)) add('health','Health','You','Body','health','');
-      if (available.indexOf('hairdye') >= 0) add('skill-hairdye','Hair dye','You','Body','skills','hairdye');
-      if (window.thornswoodParty) { add('online','Online','People','People','party','online'); add('party','Party','People','People','party','party'); add('friends','Friends','People','People','party','friends'); }
-      add('events','Events','People','People','events','');
+      if (c.firstSteps) add('start','First steps','You','You','start','');
+      if (c.identity) add('identity','Character','You','You','identity','');
+      if (c.purse) add('purse','Purse','You','You','purse','');
+      if (c.records) add('records','Records','You','You','records','');
+      add('skill-class','Class and profession','You','Skills','class','');
+      add('skill-tree','Skill tree','You','Skills','tree','');
+      if (K.learningParts().length) add('skill-spells','Spells and recipes','You','Skills','learning','');
+      if (c.alchemy) add('skill-alchemy','Alchemy journal','You','Skills','alchemy','');
+      if (c.apprentice) add('skill-apprentice','Masters and apprentices','You','Skills','masters','');
+      if (c.body) { add('skill-body','Needs','You','Body','needs',''); add('health','Health','You','Body','health',''); }
+      if (c.hairDye) add('skill-hairdye','Hair dye','You','Body','dye','');
+      add('skill-contracts','Contracts','You','Work and land','contracts','');
+      if (Array.isArray(c.property)) add('skill-property','Claims','You','Work and land','claims','');
+      if (window.thornswoodParty) { add('online','Online','People','People','online',''); add('party','Party','People','People','party-page',''); add('friends','Friends','People','People','friends',''); }
       if(S.character.dungeonStaff&&window.thornswoodDungeons)add('staff-dungeons','Dungeons','Staff','World','dungeons','');
       if(S.events&&S.events.staff)add('staff-events','Events','Staff','World','staff-events','');
       if (window.thornswoodJournal) {
-        var journalSections = window.thornswoodJournal.escSections ? window.thornswoodJournal.escSections() : ['journal'];
-        add('journal','Journal','People','People','journal','journal');
-        if (S.character.activeQuests) add('quests','Quests','People','People','quests','');
-        if (journalSections.indexOf('boards') >= 0) add('boards','Boards','People','People','journal','boards');
-        if (journalSections.indexOf('books') >= 0) add('books','Books and ledgers','Office','Office','journal','books');
+        var ledgers = window.thornswoodJournal.escSections();
+        add('journal','Journal','People','People','journal','');
+        if (o && o.staff && ledgers.indexOf('boards') >= 0) add('boards','Boards','People','People','ledgers','boards');
+        if (ledgers.indexOf('books') >= 0) add('books','Books and ledgers','Office','Office','ledgers','books');
       }
+      if (c.activeQuests) add('quests','Quests','People','People','quests','');
+      add('events','Events','People','People','events','');
       if (window.thornswoodHelp) add('help','Help','Help','Help','help','');
-      if (available.indexOf('guides') >= 0) add('skill-guides','Guides','Help','Help','skills','guides');
+      add('skill-guides','Guides','Help','Help','guides','');
       if (window.thornswoodSettings) add('settings','Settings','Help','Help','settings','');
       if(S.character.staffWorld){[['time','Time and weather'],['economy','Economy'],['spawns','Spawns'],['announcements','Announcements'],['patrols','Patrols']].forEach(function(row){add('staff-'+row[0],row[1],'Staff','World','staff-world',row[0]);});}
       if(S.character.staffWorldRules===undefined?S.character.staffWorld:S.character.staffWorldRules)add('staff-npcs','World NPCs','Staff','Rules','staff-world','npcs');
@@ -48,7 +52,6 @@
         add('staff-online','Online','Staff','People','party','staff-online');
       }
     }
-    var o = officePage();
     if (o) {
       var hasOffice = !o.staff || ['jarls','toHold','clash','stewardOf','courtOf','guardOf'].some(function (k) {
         return Array.isArray(o[k]) && o[k].length > 0;

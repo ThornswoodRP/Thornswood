@@ -939,7 +939,8 @@
       // home is chosen this flips and the panel closes.
       creating: !!creating,
       towns: (creating && chargen) ? chargen.towns() : [],
-      hallDoors: creating ? chargen?.hallDoorView?.(actorId) : undefined
+      hallDoors: creating ? chargen?.hallDoorView?.(actorId) : undefined,
+      picks: creating ? chargen?.picksOf?.(actorId) : undefined
     };
     // And a running skill perk on top of all of that (#1385): see withPerks.
     view.effects = withPerks(actorId, view.effects);
@@ -2365,6 +2366,23 @@
     return { basics: basics, gold: gold, classes: classes, professions: professions };
   }
 
+  /* The marks as the panel sends them, down to the ones the rulebook knows, or null. */
+  function marksOf(text) {
+    var got = null;
+    if (text.length > 600) { return null; }
+    try { got = JSON.parse(text); } catch (e) { return null; }
+    if (!got || typeof got !== 'object') { return null; }
+    var prof = Object.prototype.hasOwnProperty.call(P.TABLE.professions, got.profession) ? got.profession : '';
+    var may = prof ? (prof === 'mage' ? P.TABLE.schools : P.halvesOf(prof)) : [];
+    var subs = (Array.isArray(got.subs) ? got.subs : []).filter(function (k, i, all) { return may.indexOf(k) >= 0 && all.indexOf(k) === i; });
+    return {
+      profession: prof, subs: subs.slice(0, prof === 'mage' ? 2 : 1),
+      'class': Object.prototype.hasOwnProperty.call(P.TABLE.classes, got['class']) ? got['class'] : '',
+      spells: (prof === 'mage' && Array.isArray(got.spells) ? got.spells : []).filter(function (n) { return typeof n === 'string' && !!P.spellAt(n); }).slice(0, 2),
+      later: (Array.isArray(got.later) ? got.later : []).filter(function (k, i, all) { return ['profession', 'class', 'spells'].indexOf(k) >= 0 && all.indexOf(k) === i; })
+    };
+  }
+
   function command(word, parts, actorId, profileId, toProfile, cmd) {
     /*
       THE FARMING WORDS, handed straight on.
@@ -2468,6 +2486,12 @@
         if (creating && (action === 'walk' || action === 'return') && chargen.setHallDoorWalk(actorId, action === 'walk')) {
           writeState(actorId, s, true);
         }
+        return true;
+      }
+      if (what === 'marks') {
+        // The panel's marks while creating, kept for next time. The panel has them already, so nothing is sent.
+        var marks = creating ? marksOf(parts.slice(2).join(' ')) : null;
+        if (marks) { chargen.savePicks(actorId, marks); }
         return true;
       }
       if (what === 'refresh') {

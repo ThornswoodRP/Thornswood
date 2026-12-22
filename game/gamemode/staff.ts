@@ -1183,6 +1183,15 @@
     return sendStaffPerson({actorId:actorId,pid:pid,name:me},dest,key,pid,me,'to');
   }
 
+  /* A spot a staff page names, like where an event is. The same rules as /to. */
+  function goToSpot(cmd, pid, actorId, dest, label) {
+    var refusal = authorizeTool(cmd, pid, actorId, 'staff'), policy = g.__thornswoodStaffPermissions;
+    if (refusal || (policy && !policy.allows(pid, 'movement', 'staff'))) { tell(pid, refusal || REFUSED); return false; }
+    if (!canMoveSelf(pid, actorId)) return false;
+    var me = nameOf(actorId);
+    return sendStaffPerson({ actorId: actorId, pid: pid, name: me }, dest, label, pid, me, 'to');
+  }
+
   function toCommand(cmd, words, pid, actorId, look) {
     var refused = authorizeTool(cmd, pid, actorId, 'staff');
     if (refused) { tell(pid, refused); return true; }
@@ -1915,7 +1924,7 @@
 
   g.__thornswoodStaff = {
     command: command, find: find, takePerson: takePerson, unproven: unproven, record: record, fromSite: fromSite,
-    authorizeTool: authorizeTool, goToHabitat: goToHabitat, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);}, announcementCall:function(row,done){siteCall('announcements',row,done);},
+    authorizeTool: authorizeTool, goToHabitat: goToHabitat, goToSpot: goToSpot, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);}, announcementCall:function(row,done){siteCall('announcements',row,done);},
     tradeLogCall:function(row,done){siteCall('trade-log',row,done);},
     freezeTick: freezeTick, pushSilenced: pushSilenced, silencedFor: silencedFor,
     restraintAdmission: function (pid) { return restraintReady() && !(state.frozen[pid] && state.frozen[pid].pending); },

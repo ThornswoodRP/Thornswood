@@ -207,21 +207,6 @@
     '& .role-always{color:var(--ok);font-size:12px}',
     '@media(max-width:850px){& .role-layout{grid-template-columns:minmax(0,1fr)}}',
 
-    '&.portrait-live{background:rgba(0,0,0,.16)}',
-    '&.portrait-live>.panel{background:none;box-shadow:none}',
-    '&.portrait-live>.panel>h2,&.portrait-live .group-nav,&.portrait-live .section-nav,&.portrait-live>.panel>.nav{background:var(--bg1);box-shadow:0 0 0 12px var(--bg1);clip-path:inset(0 -12px)}',
-    '& .identity-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;height:100%;min-height:0}',
-    '& .identity-picture{display:none;min-height:240px;border:1px solid var(--line);border-radius:var(--round);cursor:grab;touch-action:none;user-select:none}',
-    '& .identity-picture:active{cursor:grabbing}',
-    '&.portrait-live .identity-layout{grid-template-columns:minmax(0,40%) minmax(0,1fr)}',
-    '&.portrait-live .identity-picture{display:block}',
-    '& .identity-facts{min-height:0;overflow:auto}',
-    '&.portrait-live .identity-facts{padding:14px;border-radius:var(--round);background:linear-gradient(180deg,var(--bg1),var(--bg2))}',
-    '& .identity-facts>.name{color:var(--bright);font:26px var(--head)}',
-    '& .identity-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}',
-    '& .identity-tiles .card{min-height:62px;overflow-wrap:anywhere}',
-    '@media(max-width:790px){& .identity-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}',
-
     /* A panel of its own standing in the menu: its box is the page, and its title, foot and close button are the menu's. */
     '& .embedded-body{overflow:hidden}',
     '& .esc-embedded{position:relative!important;inset:auto!important;z-index:auto!important;display:block!important;width:100%!important;height:100%!important;min-height:0;background:none!important;color:var(--text);font:var(--size)/1.45 var(--font)}',
