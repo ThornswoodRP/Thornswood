@@ -458,7 +458,7 @@
     }
   }
 
-  K.css(['.side{display:flex;flex-direction:column;gap:2px}',
+  K.css(['.side{width:auto;display:flex;flex-direction:column;gap:2px}',
     '.side>button,.side>label{display:block;box-sizing:border-box;width:100%;margin:0;padding:6px 10px;border:0;border-radius:var(--round);background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}',
     '.side>.on{background:var(--accsoft);color:var(--bright);box-shadow:inset 2px 0 0 var(--acc)}', '.side>label.on{display:flex;align-items:center;gap:4px;cursor:text}',
     '.side>label input{flex:1;width:0;min-width:0;min-height:0;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit}', '.side .faint{font-size:12px}', '.side .under{display:block}', '.side .lbl{padding:8px 10px 2px}',
