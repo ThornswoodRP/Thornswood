@@ -39,6 +39,10 @@
                                           character, or what they carry (#1383;
                                           the injury and disease block says what)
 
+  /banish <person> <realm> <how long> <why> and /unbanish <person> hold one
+  character in the Misty Grove or Pelagius' Mind for a set time (#9812). The
+  banish block (banish.ts) says how; its rows are in this block's book.
+
   One character or the whole account, and PK, are Patrick's of 28 September
   (#1010). A PK is not a ban: the character is kept rather than deleted, the
   account can make a new character in the slot it freed, and it is quiet:
@@ -96,7 +100,7 @@
 
   var WORDS_STAFF = ['/kick', '/freeze', '/unfreeze', '/bring', '/goto', '/to',
                      '/silence', '/unsilence', '/warn', '/spawnat',
-                     '/ban', '/unban', '/note', '/banaccount', '/unbanaccount', '/pk', '/unpk',
+                     '/ban', '/unban', '/note', '/banaccount', '/unbanaccount', '/pk', '/unpk', '/banish', '/unbanish',
                      '/hurt', '/despawn', '/craftstaff', '/downstaff', '/unclaim',
                      '/menustaff'];
   var DESPAWN_REACH = 1500;         // units: about 21 m, the creature beside or near you
@@ -121,7 +125,7 @@
   var SILENCE_PUSH_MS = 30000;      // the voice service is told again this often
 
   // On globalThis, so a hot reload keeps who is frozen and who is silenced.
-  if (!g.__thornswoodStaffState) { g.__thornswoodStaffState = { frozen: {}, silenced: {} }; }
+  if (!g.__thornswoodStaffState) { g.__thornswoodStaffState = { frozen: {}, silenced: {}, banished: {} }; }
   var state = g.__thornswoodStaffState;
   var restraintGeneration = (g.__thornswoodRestraintGeneration || 0) + 1;
   g.__thornswoodRestraintGeneration = restraintGeneration;
@@ -159,13 +163,32 @@
     }
     return out;
   }
+  /* Somebody held in a realm (#9812, banish.ts): which one, until when (0 is
+     for good), who by, why, and where they go back to, null until taken there. */
+  function banishment(v) {
+    if (!object(v) || typeof v.realm !== 'string' || !v.realm || v.realm.length > 100 ||
+        !Number.isSafeInteger(v.until) || v.until < 0 || !Number.isSafeInteger(v.by) || !(v.by > 0) ||
+        typeof v.why !== 'string' || !v.why || v.why.length > 300) { throw new Error('invalid banishment'); }
+    var from = v.from;
+    if (from !== null && (!object(from) || typeof from.desc !== 'string' || !from.desc || from.desc.length > 512 ||
+        !vector(from.pos) || !vector(from.rot))) { throw new Error('invalid way back from a banishment'); }
+    return { realm: v.realm, until: v.until, by: v.by, why: v.why,
+             from: from ? { desc: from.desc, pos: from.pos.slice(), rot: from.rot.slice() } : null };
+  }
   function restraintDocument(v) {
     if (!object(v) || v.version !== 1 || !Number.isSafeInteger(v.revision) || v.revision < 0 ||
         !object(v.frozen) || !object(v.silenced)) { throw new Error('invalid restraint book'); }
     var wipes = v.clearedWipes === undefined ? [] : v.clearedWipes;
     if (!Array.isArray(wipes) || wipes.some(function (id) { return typeof id !== 'string' || !/^[0-9a-f]{32}$/.test(id); }) ||
         new Set(wipes).size !== wipes.length) { throw new Error('invalid freeze-wipe receipts'); }
-    var out = { version: 1, revision: v.revision, frozen: {}, silenced: {}, clearedWipes: wipes.slice() };
+    // A book written before anybody could be banished names nobody.
+    var banished = v.banished === undefined ? {} : v.banished;
+    if (!object(banished)) { throw new Error('invalid banishments'); }
+    var out = { version: 1, revision: v.revision, frozen: {}, silenced: {}, banished: {}, clearedWipes: wipes.slice() };
+    Object.keys(banished).forEach(function (k) {
+      if (!profileKey(k)) { throw new Error('invalid banished profile'); }
+      out.banished[k] = banishment(banished[k]);
+    });
     Object.keys(v.frozen).forEach(function (k) {
       if (!profileKey(k)) { throw new Error('invalid frozen profile'); }
       out.frozen[k] = anchor(v.frozen[k]);
@@ -201,7 +224,7 @@
     return bytes;
   }
   function acceptRestraints(doc, bytes) {
-    state.frozen = doc.frozen; state.silenced = doc.silenced;
+    state.frozen = doc.frozen; state.silenced = doc.silenced; state.banished = doc.banished;
     restraintRevision = doc.revision; restraintBytes = bytes; restraintsReady = true;
     g.__thornswoodRestraintBookKnown = restraintFile;
     restraintWipes = doc.clearedWipes;
@@ -231,7 +254,7 @@
     if (!restraintReady()) { return false; }
     try {
       if (readRestraintBytes() !== restraintBytes) { throw new Error('restraint book changed outside its current writer'); }
-      var doc = restraintDocument({ version: 1, revision: restraintRevision + 1, frozen: state.frozen, silenced: state.silenced, clearedWipes: restraintWipes });
+      var doc = restraintDocument({ version: 1, revision: restraintRevision + 1, frozen: state.frozen, silenced: state.silenced, banished: state.banished, clearedWipes: restraintWipes });
       change(doc);
       doc = restraintDocument(doc);
       var next = encodeRestraints(doc);
@@ -268,15 +291,18 @@
       var unseen = wipes.filter(function (id) { return restraintWipes.indexOf(id) === -1; });
       var freezes = Object.keys(state.frozen).filter(function (pid) { return unseen.length || who.profile(pid); });
       var silences = Object.keys(state.silenced).filter(function (pid) { return who.profile(pid); });
+      // A way back is a place, so a banishment goes with the freezes at a wipe.
+      var banished = Object.keys(state.banished).filter(function (pid) { return unseen.length || who.profile(pid); });
       var saved = true;
-      if (freezes.length || silences.length || unseen.length) {
+      if (freezes.length || silences.length || banished.length || unseen.length) {
         saved = saveRestraints(function (doc) {
           freezes.forEach(function (pid) { delete doc.frozen[pid]; });
           silences.forEach(function (pid) { delete doc.silenced[pid]; });
+          banished.forEach(function (pid) { delete doc.banished[pid]; });
           doc.clearedWipes = doc.clearedWipes.concat(unseen);
         });
       }
-      return { saved: saved, counts: { freezes: freezes.length, silences: silences.length, wipes: unseen.length } };
+      return { saved: saved, counts: { freezes: freezes.length, silences: silences.length, banished: banished.length, wipes: unseen.length } };
     });
   }
   // Bans made here, until the door's next list carries them; and who is
@@ -805,10 +831,11 @@
   function moveStaffPerson(mover, movedPid, dest, caller) {
     var frozen, who;
     if (!currentRestraints()) { sayTo(caller, 'The staff module was reloaded. Use the current command again.'); return false; }
-    // The dead for good stay in the Soul Cairn (#7475); the living may be brought in.
-    var cairn = g.__thornswoodSoulCairn;
-    var dead = cairn && cairn.refuseMove ? cairn.refuseMove(movedPid, dest.desc) : '';
-    if (dead) { sayTo(caller, dead + ' No movement was requested.'); return false; }
+    // The dead for good stay in the Soul Cairn (#7475) and the banished in
+    // their realm (#9812); anybody else may be brought in.
+    var banish = g.__thornswoodBanish;
+    var bound = banish ? banish.refuseMove(movedPid, dest.desc) : '';
+    if (bound) { sayTo(caller, bound + ' No movement was requested.'); return false; }
     if (!restraintReady()) { sayTo(caller, 'Staff restraint authority is unavailable. No movement was requested.'); return false; }
     frozen = state.frozen[movedPid];
     if (frozen) {
@@ -1699,7 +1726,7 @@
     }
 
     var me = actorId ? nameOf(actorId) : ('profile ' + pid);
-    if (['/freeze', '/unfreeze', '/silence', '/unsilence'].indexOf(word) !== -1 && !restraintReady()) {
+    if (['/freeze', '/unfreeze', '/silence', '/unsilence', '/banish', '/unbanish'].indexOf(word) !== -1 && !restraintReady()) {
       tell(pid, 'Staff restraint authority is unavailable. The private restraint book must be repaired before changing it.');
       return true;
     }
@@ -1817,6 +1844,11 @@
         word === '/banaccount' || word === '/unbanaccount' || word === '/pk') {
       return banOrNote(word, words, pid, me, takePerson(words));
     }
+    // Held in a realm for a set time (#9812): the banish block answers it.
+    if (word === '/banish' || word === '/unbanish') {
+      if (!g.__thornswoodBanish) { tell(pid, 'Banishing is not running on this server right now. Nothing was done.'); return true; }
+      return g.__thornswoodBanish.command(word, pid, me, takePerson(words));
+    }
     var them = gotoPerson || takePerson(words);
     if (gotoPerson && gotoPerson.actorId && gotoPerson.rest.length) {
       tell(pid, 'Use a single character number for the destination.');
@@ -1925,6 +1957,7 @@
   g.__thornswoodStaff = {
     command: command, find: find, takePerson: takePerson, unproven: unproven, record: record, fromSite: fromSite,
     authorizeTool: authorizeTool, goToHabitat: goToHabitat, goToSpot: goToSpot, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);}, announcementCall:function(row,done){siteCall('announcements',row,done);},
+    noteCall: function (row, done) { siteCall('note', row, done); }, restraintSaveWhy: restraintSaveWhy, samePerson: samePerson, untilText: untilText,
     tradeLogCall:function(row,done){siteCall('trade-log',row,done);},
     freezeTick: freezeTick, pushSilenced: pushSilenced, silencedFor: silencedFor,
     restraintAdmission: function (pid) { return restraintReady() && !(state.frozen[pid] && state.frozen[pid].pending); },
