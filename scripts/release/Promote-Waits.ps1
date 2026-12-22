@@ -12,7 +12,8 @@
            issue labelled "notice: main approval" is opened (or reopened)
            and gets a comment naming the build and linking the run, and the
            standing draft pull request with that label gets the same
-           comment.
+           comment. With HOTFIX_OF set (#9810) the comment says it is a
+           hotfix, and on which build.
   decided  once the wait is over: a comment says how it ended (approved,
            rejected, or cancelled by a newer build's promotion) on both, and
            the issue is closed. The pull request stays open.
@@ -48,7 +49,9 @@ param(
     [string]$State = '',
     # The promote job's result: success, failure, cancelled or skipped.
     [string]$Outcome = $env:OUTCOME,
-    [string]$Tag = $env:TAG
+    [string]$Tag = $env:TAG,
+    # The build a hotfix stands on (#9810), empty for any other build.
+    [string]$HotfixOf = $env:HOTFIX_OF
 )
 
 $ErrorActionPreference = 'Stop'
@@ -132,7 +135,7 @@ function Get-WaitsPull {
 
 # What the job does. Returns one line saying what it did.
 function Update-WaitsIssue {
-    param([ValidateSet('waiting', 'decided')][string]$State, [string]$Run, [string]$Tag, [string]$Outcome = '')
+    param([ValidateSet('waiting', 'decided')][string]$State, [string]$Run, [string]$Tag, [string]$Outcome = '', [string]$HotfixOf = '')
     $said = @()
     if ($State -eq 'waiting' -and (Confirm-WaitsLabel)) { $said += "made the label $script:WaitsLabel" }
     $labelled = @(Get-WaitsLabelled)
@@ -146,7 +149,9 @@ function Update-WaitsIssue {
     }
 
     if ($State -eq 'waiting') {
-        $line = "**$Tag** waits for Patrick's approval to go on main: $Run`n`nOn the run: Review deployments, tick Main, then Approve and deploy."
+        # Said here because this comment is what his report page is written from.
+        $what = $(if ($HotfixOf) { "`n`nIt is a hotfix: **$HotfixOf**, which Main runs now, plus the fix and nothing else. It passed on a copy of the live server; Dev does not run it." } else { '' })
+        $line = "**$Tag** waits for Patrick's approval to go on main: $Run$what`n`nOn the run: Review deployments, tick Main, then Approve and deploy."
         if ($null -eq $keep) {
             $body = "Open while a promotion to main waits for Patrick's approval; promote-main.yml opens it when a run starts waiting in the Main environment and closes it when the wait is over. Each wait is a comment with its run.`n`n$line`n`nDone when: the run is approved, rejected or replaced by a newer build's promotion, which closes this by itself."
             $i = Invoke-WaitsApi 'POST' 'issues' @{ title = $script:WaitsTitle; body = $body; labels = @($script:WaitsLabel) }
@@ -189,5 +194,5 @@ if ($State) {
         if (-not [Environment]::GetEnvironmentVariable($n)) { throw "$n is not set. promote-main.yml sets it." }
     }
     if (-not $Tag) { throw 'TAG is not set. promote-main.yml sets it.' }
-    Write-Host (Update-WaitsIssue -State $State -Run $env:RUN -Tag $Tag -Outcome $Outcome)
+    Write-Host (Update-WaitsIssue -State $State -Run $env:RUN -Tag $Tag -Outcome $Outcome -HotfixOf $HotfixOf)
 }

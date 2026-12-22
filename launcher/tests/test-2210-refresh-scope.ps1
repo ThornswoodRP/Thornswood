@@ -260,7 +260,6 @@ namespace Thornswood
             Paths.Replaced = Path.Combine(Paths.ProfileDir, "Replaced");
             Paths.StateFile = Path.Combine(Paths.ProfileDir, "swap.json");
             Paths.PlayedFile = Path.Combine(Paths.ProfileDir, "played.flag");
-            Paths.AppliedFile = Path.Combine(Paths.ProfileDir, "applied.txt");
             Paths.PacksDir = Path.Combine(Paths.ProfileDir, "Packs");
             Paths.LogFile = Path.Combine(Paths.ProfileDir, "launcher.log");
             Paths.CfgFile = Path.Combine(s.Ts, "config.json");

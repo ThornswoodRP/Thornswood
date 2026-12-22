@@ -44,6 +44,8 @@ function yes(what, cond) {
 // help page are checked against the same rule rather than against each other.
 const RULE_SKYRIM = 'a name that belongs in Skyrim';
 const RULE_SHAPE = 'a first name and a family name or a byname';
+// The card has room for one line (#9224): the shape, not your own, and that it
+// stays. The site's help has the whole rule.
 const RULE_NOT_OWN = 'not your own';
 
 // ---------------------------------------------------------------- the card
@@ -51,10 +53,10 @@ const RULE_NOT_OWN = 'not your own';
 // so the StackPanel has to survive whatever happens to the words inside it.
 // Found by its name alone: the tag has since gained a Margin, and whatever
 // else it gains is not what this is about.
-const a = xaml.search(/<StackPanel x:Name="FirstRunCard"[\s>]/);
+const a = xaml.search(/<Border x:Name="FirstRunCard"[\s>]/);
 const b = a < 0 ? -1 : xaml.indexOf('</Border>', a);
 const card = (a >= 0 && b > a) ? xaml.slice(a, b) : '';
-yes('the window still has the FirstRunCard StackPanel', card !== '');
+yes('the window still has the FirstRunCard', card !== '');
 yes('Shell.cs still finds the card by that name',
     shell.indexOf('firstRunCard = win.FirstRunCard;') >= 0);
 
@@ -68,11 +70,10 @@ yes('the card no longer says to name the character after yourself',
     !/after yourself/i.test(cardText));
 yes('the card no longer says to save before connecting',
     !/\bsav(e|ed|ing)\b/i.test(cardText) && !/unsaved/i.test(cardText));
-yes('the card gives the rule: ' + RULE_SKYRIM, cardText.indexOf(RULE_SKYRIM) >= 0);
 yes('the card gives the rule: ' + RULE_SHAPE, cardText.indexOf(RULE_SHAPE) >= 0);
-yes('the card gives the rule: ' + RULE_NOT_OWN, cardText.indexOf(RULE_NOT_OWN) >= 0);
+yes('the card gives the rule: ' + RULE_NOT_OWN, cardText.toLowerCase().indexOf(RULE_NOT_OWN) >= 0);
 yes('the card still says the name cannot be changed later',
-    /cannot be changed later/.test(cardText));
+    /cannot be changed later/i.test(cardText));
 yes('the separator that stood between the two lines went with the save line',
     card.indexOf('<Rectangle') < 0);
 

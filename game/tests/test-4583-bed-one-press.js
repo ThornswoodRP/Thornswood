@@ -103,10 +103,10 @@ function rig(here) {
     ObjectReference: { from: function (f) { return f || null; } }
   };
   const fn = new Function(
-    'sp', 'guard', 'say', 'serverBases', 'lastForced', 'lastLogged', 'Date',
-    'let reActivating = false;\n' + beds + '\n' + onPress + '\nreturn {};');
+    'sp', 'guard', 'say', 'lastLogged', 'Date',
+    beds + '\n' + onPress + '\nreturn {};');
   fn(sp, function (n, f) { return f; }, function (l) { said.push(l); },
-     {}, {}, {}, { now: function () { return 5000000; } });
+     {}, { now: function () { return 5000000; } });
   return { load: handlers.objectLoaded, cellLoaded: handlers.cellFullyLoaded,
            press: handlers.activate, said: said,
            update: function () { firstFrame.splice(0).forEach(function (f) { f(); }); } };

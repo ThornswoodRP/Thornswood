@@ -10,7 +10,7 @@
   content build"). GitHub's runner has no game data, so it takes them from
   there.
 
-      pwsh scripts/release/Get-ContentBuild.ps1 [-Ask]
+      pwsh scripts/release/Get-ContentBuild.ps1 [-Ask [-Hotfix]]
       pwsh scripts/release/Get-ContentBuild.ps1 -Take
 
   FIND (the default). Works out the key of this checkout's commit
@@ -19,7 +19,16 @@
   KEY <key>, then FOUND <tag> or MISSING. With -Ask, a missing build makes a
   Deployment to Content asking the agent for it; its status starts the
   merge release again (merge-release.yml, on deployment_status). Writes
-  key= and found=yes|no to -Output (the step's GITHUB_OUTPUT).
+  key= and found=yes|no to -Output (the step's GITHUB_OUTPUT), and asked= with
+  the Deployment it made.
+
+  With -Hotfix the commit is a hotfix's (hotfix.yml, #9810), which is on no
+  branch: the Deployment says so, the box builds that commit and no other
+  (Build-ContentOnBox.ps1, A HOTFIX), and its status starts no merge release;
+  hotfix.yml waits on it itself. That build is on a draft of its own,
+  content-hotfix-<server>-<key>, so no merge's release takes it. FIND and TAKE
+  with -Hotfix read main's draft of the key first, since a fix that changes no
+  content input has the live build's key, then the hotfix's.
 
   TAKE. Downloads the draft's two files, holds content-build.json to the key
   and the server, and every file in the zip to the sha256 it names (none
@@ -40,7 +49,9 @@
   or OTHER KEY when the checkout changed one (a source, a builder, a script
   a builder loads), and writes same=yes|no, commit= (the commit the build
   was made of) and key= to -Output. Run-Gate.ps1's pick reads them (its
-  -Content says why). -Keep keeps the two files it took, which the pick
+  -Content says why). Over OTHER KEY, scripts/release/Rebuild-RunnerTables.ps1
+  then builds the tables that need no game from the checkout's own sources
+  (#9629), as the gate's shares do after they lay the build. -Keep keeps the two files it took, which the pick
   hands to the gate's shares, so every share of one run lays the build its
   pick measured, even when a merge release keeps a newer one meanwhile, and
   no share holds a token. -BuildKey holds the build to that key, as the
@@ -50,6 +61,17 @@
   step, never this script's: .github/actions/lay-content runs -Newest -Find,
   which names the newest kept build and writes artifact= and run= to -Output,
   then actions/download-artifact takes it, and -Newest -ArtifactDir lays it.
+  -Find asks GitHub nothing (#8283): -Builds is the repository variable
+  CONTENT_<SERVER>_NEWEST, the 50 newest builds the merge releases kept,
+  newest first, each with the commit it was built of (Set-NewestContent.ps1
+  writes it), which a job receives with its own start. Until #8283 -Find
+  listed the artifacts in the middle of the check, and one HTTP 502 on that
+  list (26 Nov and 7 Dec 2026) stopped the check and the merge queue dropped
+  its pull request. Only a merge release on main writes the variable, with
+  the pin robot's token, so its builds need no WHOSE BUILD check, and the
+  history check below is git's alone: the job checks out the whole history
+  (fetch-depth: 0), and -Find stops in a shallow checkout rather than ask
+  GitHub to compare.
   On 16 Nov 2026 the script's own single request to GitHub's artifact store
   (an Azure storage account many of GitHub's customers share) was answered
   503 "Egress is over the account limit" twice, while every job that took the
@@ -57,7 +79,7 @@
   refuses to download a build itself; its own download is for a developer's
   or a cloud session's checkout.
 
-      pwsh scripts/release/Get-ContentBuild.ps1 -Newest -Find
+      pwsh scripts/release/Get-ContentBuild.ps1 -Newest -Find -Builds <the variable's value>
 
   -Keep <folder> keeps the two files TAKE took there, for the artifact.
 
@@ -67,6 +89,18 @@
   build.json the same way. A box verb that sends a built file lays it so.
 
       pwsh scripts/release/Get-ContentBuild.ps1 -Take -Kept C:\Thornswood-ContentBuilds
+
+  THE CUT DECISIONS (#6330). content-tables.json's "committed" names the few
+  files the chain writes that are sources as well: the cut decisions, which
+  Write-CutItems.js starts from and adds to when a plugin brings recipe rows
+  neither file holds. Those rows are decided inside the box's build, where
+  the whole load order is, so a build's copy can hold decisions git's does
+  not. Every lay compares each of those files with this checkout's copy
+  before it writes, and for each that differs prints DECIDED <path> with the
+  rows the build holds that this checkout's copy lacks, the rows it lacks,
+  and the rows whose mark changed, names them all in the run's summary and
+  a warning, and writes decided=<paths> to -Output. Committing the build's
+  copy puts those decisions in git, where a person can read and change them.
 
   THE LAID RECORD. Every lay (TAKE, KEPT, NEWEST) writes temp\content-laid.json
   in this checkout: the build's server, key and commit, and each file it wrote
@@ -84,8 +118,24 @@
   with why. Tested-Tree.js and Gate-Map.ps1 hold the runs they pick the same
   way.
 
+  IN THIS CHECKOUT'S HISTORY (#7799). A build is laid over a checkout to
+  be read with it, and the merchant role check (Check-MerchantRoleCandidate.py)
+  reads the sources the build was made from against the checkout's own, so
+  the build's commit has to be in the checkout's history. A pull request's
+  re-run keeps the merge commit of its first attempt, and a branch can be
+  cut before main's newest build, so the newest build can be of a later main:
+  on 30 Nov the re-runs of #7627, #7629 and #7635 laid the build of 1ab6342,
+  which none of their merge commits held, and each failed Tree checks with
+  a traceback. So -Newest also passes over a build whose run's commit is not
+  -Commit or behind it, saying so, and takes the newest one that is. git
+  answers in a full checkout; a shallow one (the gate's pick) asks GitHub to
+  compare the two commits. With none, it stops and says to merge main in.
+
   A test hands -ArtifactsFile (the list of artifacts) and -RunsFile (the
-  runs GitHub would answer for them) or -ArtifactDir (the two files) for
+  runs GitHub would answer for them, each with its head_sha; a shallow
+  checkout's comparison asks gh, which a test stands in for), and with
+  -Find they name what a checkout's -Newest would take from that list, or
+  -ArtifactDir (the two files) for
   -Newest, -ReleasesFile (the list of Releases) and -AssetDir (the two
   files) for GitHub, and -DeploymentFile, where -Ask writes what it would
   send.
@@ -96,6 +146,7 @@ param(
     [ValidateSet('dev', 'main')][string]$Server = 'dev',
     [switch]$Take,
     [switch]$Ask,
+    [switch]$Hotfix,
     [switch]$Newest,
     [switch]$Find,
     [string]$Keep = '',
@@ -110,7 +161,8 @@ param(
     [string]$RunsFile = '',
     [string]$ArtifactDir = '',
     [string]$BuildKey = '',
-    [string]$Kept = ''
+    [string]$Kept = '',
+    [string]$Builds = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -124,6 +176,77 @@ if (-not $GitHubRepo) { $GitHubRepo = 'ThornswoodRP/Thornswood' }
 function Stop-Take([string]$Why) { Write-Host ('::error::' + $Why); Write-Host ('STOP. ' + $Why); exit 1 }
 function Say-Output([string]$Line) { if ($Output) { Add-Content -LiteralPath $Output -Value $Line } }
 function Get-Sha256Bytes([byte[]]$B) { return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($B)).ToLowerInvariant() }
+
+# THE CUT DECISIONS (#6330): the rows of a decision file, by id. A list of
+# ids (cut-kept.json) is a row per id; a list of items (cut-items.json) is a
+# row per item's id, marked by its disposition. $null when the bytes are not
+# such a file, so only "differs" can be said of them.
+function Get-DecidedRows([byte[]]$Bytes) {
+    if ($null -eq $Bytes) { return @{} }
+    try { $doc = [Text.Encoding]::UTF8.GetString($Bytes) | ConvertFrom-Json -AsHashtable -NoEnumerate } catch { return $null }
+    if (-not ($doc -is [Collections.IDictionary])) { return $null }
+    $rows = @{}
+    if ($doc['ids'] -is [Collections.IList]) {
+        foreach ($i in $doc['ids']) { $rows[[string]$i] = 'kept' }
+        return $rows
+    }
+    if ($doc['items'] -is [Collections.IList]) {
+        foreach ($i in $doc['items']) { if ($i -is [Collections.IDictionary] -and $i['id']) { $rows[[string]$i['id']] = [string]$i['disposition'] } }
+        return $rows
+    }
+    return $null
+}
+
+# Says which of the committed sources a build writes differ from this
+# checkout's copy, with the rows, before the lay writes over them. Returns
+# the paths that differ.
+function Show-DecidedSources([Collections.IDictionary]$Got, [string]$From, [string]$Commit) {
+    $tables = Join-Path $Repo 'scripts/mods/content-tables.json'
+    if (-not (Test-Path -LiteralPath $tables)) { return @() }
+    $doc = [IO.File]::ReadAllText($tables) | ConvertFrom-Json -AsHashtable
+    if (-not $doc['committed']) { return @() }
+    $differ = New-Object 'Collections.Generic.List[string]'
+    $summary = New-Object 'Collections.Generic.List[string]'
+    foreach ($n in @($doc['committed'].Keys | Sort-Object)) {
+        if (-not $Got.Contains($n)) { continue }
+        $at = Join-Path $Repo $n
+        $mine = if (Test-Path -LiteralPath $at) { [IO.File]::ReadAllBytes($at) } else { $null }
+        if ($null -ne $mine -and (Get-Sha256Bytes $mine) -ceq (Get-Sha256Bytes $Got[$n])) { continue }
+        $differ.Add($n)
+        $theirs = Get-DecidedRows $Got[$n]
+        $ours = Get-DecidedRows $mine
+        if ($null -eq $theirs -or $null -eq $ours) {
+            Write-Host "DECIDED ${n}: the build's copy differs from this checkout's"
+            $summary.Add("- ``$n``: the build's copy differs from this checkout's.")
+            continue
+        }
+        $more = @($theirs.Keys | Where-Object { -not $ours.ContainsKey($_) } | Sort-Object)
+        $less = @($ours.Keys | Where-Object { -not $theirs.ContainsKey($_) } | Sort-Object)
+        $moved = @($theirs.Keys | Where-Object { $ours.ContainsKey($_) -and $ours[$_] -cne $theirs[$_] } | Sort-Object)
+        $few = { param($L) (@($L | Select-Object -First 5) -join ', ') + $(if ($L.Count -gt 5) { ', ...' } else { '' }) }
+        $line = "DECIDED ${n}: the build holds $($more.Count) row(s) this checkout's copy lacks"
+        if ($more.Count) { $line += ' (' + (& $few $more) + ')' }
+        $line += ", lacks $($less.Count)"
+        if ($less.Count) { $line += ' (' + (& $few $less) + ')' }
+        $line += ", and marks $($moved.Count) another way"
+        if ($moved.Count) { $line += ' (' + (& $few @($moved | ForEach-Object { "$_ $($ours[$_]) to $($theirs[$_])" })) + ')' }
+        Write-Host $line
+        $summary.Add("- ``$n``: $($more.Count) row(s) the build holds and this checkout's copy lacks, $($less.Count) it lacks, $($moved.Count) marked another way.")
+        if ($more.Count) { $summary.Add('  - holds: ' + ($more -join ', ')) }
+        if ($less.Count) { $summary.Add('  - lacks: ' + ($less -join ', ')) }
+        if ($moved.Count) { $summary.Add('  - marked: ' + (@($moved | ForEach-Object { "$_ $($ours[$_]) to $($theirs[$_])" }) -join ', ')) }
+    }
+    if ($differ.Count) {
+        $why = "the build of $Commit decided cut rows git does not hold yet, in " + ($differ -join ', ') + ': commit the build''s copies so they are in git (#6330)'
+        Write-Host ('::warning title=Cut decisions to commit::' + $why)
+        Write-Host ('DECIDED: ' + $why)
+        if ($env:GITHUB_STEP_SUMMARY) {
+            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value (@("The build from $From decided cut rows that git does not hold yet (#6330). Commit the build's copies of these files:") + $summary.ToArray())
+        }
+    }
+    Say-Output ('decided=' + ($differ -join ','))
+    return , $differ.ToArray()
+}
 
 # Holds content-build.json (to the server, and to the key when one is given)
 # and every file in content.zip to the sha256 it names, none more and none
@@ -183,6 +306,9 @@ function Use-ContentFiles([string]$Work, [string]$Key, [string]$From, [string[]]
         foreach ($n in $left) { $got.Remove($n) }
         if ($left.Count) { Write-Host ("left $($left.Count) file(s) of the build that this checkout's chain does not write: " + (@($left | Select-Object -First 5) -join ', ') + $(if ($left.Count -gt 5) { ', ...' } else { '' })) }
     }
+    # Before the lay writes over them: the cut decisions this build made
+    # that this checkout's copy does not hold (#6330, THE CUT DECISIONS).
+    $null = Show-DecidedSources $got $From ([string]$rec.commit)
     foreach ($n in $got.Keys) {
         $to = Join-Path $Repo $n
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to) | Out-Null
@@ -227,22 +353,81 @@ function Get-ContentRun([string]$Id) {
     return ($json | ConvertFrom-Json)
 }
 
+# Null when commit -Sha is -Head or behind it, or why it is not (IN THIS
+# CHECKOUT'S HISTORY, above). git says so where it holds both and the whole
+# history between them; a shallow checkout asks GitHub.
+function Get-HistoryRefusal([string]$Sha, [string]$Head, [switch]$GitOnly) {
+    if ($Sha -cnotmatch '^[0-9a-f]{40}$') { return 'GitHub names no commit for its run' }
+    if ($Sha -ceq $Head) { return $null }
+    $short = $Sha.Substring(0, 10) + ' is not in the history of this checkout''s ' + $Head.Substring(0, 10)
+    $null = & git -C $Repo merge-base --is-ancestor $Sha $Head 2>$null
+    $code = $LASTEXITCODE
+    if ($code -eq 0) { return $null }
+    # A whole history holds every ancestor of -Head, so a commit git does not
+    # know (exit 128) is not one of them either.
+    if ($GitOnly) { return "its commit $short" }
+    $shallow = ((& git -C $Repo rev-parse --is-shallow-repository 2>$null) -join '') -ceq 'true'
+    if ($code -eq 1 -and -not $shallow) { return "its commit $short" }
+    # ${Head} in braces: PowerShell reads $Head? as a variable named Head?.
+    $status = (gh api "repos/$GitHubRepo/compare/$Sha...${Head}?per_page=1" --jq '.status' 2>$null) -join ''
+    if ($LASTEXITCODE -ne 0) { Stop-Take "GitHub did not compare commit $Sha with this checkout's $Head" }
+    if (@('ahead', 'identical') -ccontains $status) { return $null }
+    return "its commit $short (GitHub compares them: $status)"
+}
+
 function Get-NewestContentArtifact {
+    $head = (& git -C $Repo rev-parse --verify ($Commit + '^{commit}') 2>$null) -join ''
+    if ($LASTEXITCODE -ne 0 -or $head -cnotmatch '^[0-9a-f]{40}$') { Stop-Take "there is no commit $Commit in $Repo" }
     $json = if ($ArtifactsFile) { [IO.File]::ReadAllText($ArtifactsFile) } else { (gh api "repos/$GitHubRepo/actions/artifacts?name=content-$Server&per_page=50") -join "`n" }
     if (-not $ArtifactsFile -and $LASTEXITCODE -ne 0) { Stop-Take "GitHub did not list the artifacts named content-$Server" }
     $list = @(($json | ConvertFrom-Json).artifacts | Where-Object { -not $_.expired -and [string]$_.workflow_run.head_branch -ceq 'main' } | Sort-Object { [DateTimeOffset]$_.created_at } -Descending)
     if (-not $list.Count) { Stop-Take "no merge release on main has kept a content-$Server build yet (merge-release.yml, Keep what was taken)" }
+    $later = 0
     foreach ($a in $list) {
-        $why = Get-ContentRunRefusal (Get-ContentRun ([string]$a.workflow_run.id))
+        $run = Get-ContentRun ([string]$a.workflow_run.id)
+        $why = Get-ContentRunRefusal $run
+        if (-not $why) {
+            $why = Get-HistoryRefusal ([string]$run.head_sha) $head
+            if ($why -and [string]$run.head_sha -cmatch '^[0-9a-f]{40}$') { $later++ }
+        }
         if (-not $why) { return $a }
         Write-Host "Passed over artifact $($a.id) of run $($a.workflow_run.id): $why."
     }
+    if ($later) { Stop-Take "every content-$Server build a merge release kept is of a commit this checkout's $($head.Substring(0, 10)) does not hold ($later passed over for that), so none can be read with it: merge main into the branch, or push again, and its build runs on a commit that holds one" }
     Stop-Take "no content-$Server build on main was kept by $($script:MergeReleaseWorkflow) of $GitHubRepo from a push or a Content Deployment's status (merge-release.yml, Keep what was taken)"
+}
+
+# The newest of the builds -Builds names whose commit this checkout's
+# history holds (IN A WORKFLOW and IN THIS CHECKOUT'S HISTORY, above), with
+# git alone: no list, no run, no comparison is asked of GitHub.
+function Get-NamedContentArtifact {
+    $var = 'CONTENT_' + $Server.ToUpperInvariant() + '_NEWEST'
+    $head = (& git -C $Repo rev-parse --verify ($Commit + '^{commit}') 2>$null) -join ''
+    if ($LASTEXITCODE -ne 0 -or $head -cnotmatch '^[0-9a-f]{40}$') { Stop-Take "there is no commit $Commit in $Repo" }
+    if (-not $Builds.Trim()) { Stop-Take "-Builds is empty: the repository variable $var names no build yet, so no merge release on main has named the build it kept (merge-release.yml, name-content)" }
+    $list = $null
+    try { $list = ConvertFrom-Json -InputObject $Builds -AsHashtable -NoEnumerate } catch { $list = $null }
+    if ($list -isnot [Collections.IList] -or -not $list.Count) { Stop-Take "-Builds is not a list of builds, so $var is not what Set-NewestContent.ps1 writes: $Builds" }
+    if (((& git -C $Repo rev-parse --is-shallow-repository 2>$null) -join '') -ceq 'true') {
+        Stop-Take "this checkout is shallow, so git cannot say which build's commit it holds: check out the whole history (actions/checkout with fetch-depth: 0) before .github/actions/lay-content"
+    }
+    $later = 0
+    foreach ($e in $list) {
+        if (-not ($e -is [Collections.IDictionary] -and [string]$e.artifact -cmatch '^[1-9][0-9]{0,18}$' -and [string]$e.run -cmatch '^[1-9][0-9]{0,18}$' -and [string]$e.commit -cmatch '^[0-9a-f]{40}$')) {
+            Stop-Take ("$var holds an entry that is not an artifact, a run and a commit, which Set-NewestContent.ps1 never writes: " + (ConvertTo-Json -InputObject $e -Compress -Depth 3))
+        }
+        $why = Get-HistoryRefusal ([string]$e.commit) $head -GitOnly
+        if (-not $why) { return @{ id = [string]$e.artifact; workflow_run = @{ id = [string]$e.run } } }
+        $later++
+        Write-Host "Passed over artifact $($e.artifact) of run $($e.run): $why."
+    }
+    Stop-Take "every content-$Server build $var names is of a commit this checkout's $($head.Substring(0, 10)) does not hold ($later passed over for that), so none can be read with it: merge main into the branch, or push again, and its build runs on a commit that holds one"
 }
 
 if ($Find) {
     if (-not $Newest -or $Take -or $Ask -or $Kept -or $ArtifactDir -or $Keep -or $BuildKey) { Stop-Take '-Find goes with -Newest alone: it names the newest kept build for actions/download-artifact and lays nothing' }
-    $a = Get-NewestContentArtifact
+    if ($Builds -and $ArtifactsFile) { Stop-Take '-Find takes -Builds, or for a test -ArtifactsFile, not both' }
+    $a = if ($ArtifactsFile) { Get-NewestContentArtifact } else { Get-NamedContentArtifact }
     Write-Host "NEWEST artifact $($a.id) of run $($a.workflow_run.id)"
     Say-Output "artifact=$($a.id)"
     Say-Output "run=$($a.workflow_run.id)"
@@ -302,7 +487,9 @@ if ($LASTEXITCODE -ne 0 -or $sha -cnotmatch '^[0-9a-f]{40}$') { Stop-Take "there
 $paths = (Get-ThornswoodContentPaths -Repo $Repo -Tool 'scripts/mods/Add-ContentRecords.py').Paths
 try { $k = Get-ThornswoodContentKey -Repo $Repo -Commit $sha -Server $Server -Paths $paths } catch { Stop-Take $_.Exception.Message }
 $key = $k.Key
-$tag = "content-$Server-$key"
+# With -Hotfix, main's draft of these inputs or the hotfix's own.
+$tags = @("content-$Server-$key") + $(if ($Hotfix) { @("content-hotfix-$Server-$key") } else { @() })
+$tag = $tags[0]
 Write-Host "KEY $key"
 Write-Host "inputs: $($k.Files) files at $sha, against the $Server server's plugins"
 Say-Output "key=$key"
@@ -324,14 +511,19 @@ if ($Kept) {
 }
 
 try { $rels = @(Get-MergeReleaseList -Repo $GitHubRepo -ReleasesFile $ReleasesFile) } catch { Stop-Take $_.Exception.Message }
-$draft = @($rels | Where-Object { $_.draft -and [string]$_.tag_name -ceq $tag } | Select-Object -First 1)
-$zipAsset = if ($draft.Count) { @($draft[0].assets | Where-Object { $_.name -ceq 'content.zip' } | Select-Object -First 1) } else { @() }
-$recAsset = if ($draft.Count) { @($draft[0].assets | Where-Object { $_.name -ceq 'content-build.json' } | Select-Object -First 1) } else { @() }
+$zipAsset = @(); $recAsset = @()
+foreach ($t in $tags) {
+    $draft = @($rels | Where-Object { $_.draft -and [string]$_.tag_name -ceq $t } | Select-Object -First 1)
+    if (-not $draft.Count) { continue }
+    $zipAsset = @($draft[0].assets | Where-Object { $_.name -ceq 'content.zip' } | Select-Object -First 1)
+    $recAsset = @($draft[0].assets | Where-Object { $_.name -ceq 'content-build.json' } | Select-Object -First 1)
+    if ($zipAsset.Count -and $recAsset.Count) { $tag = $t; break }
+}
 
 if (-not ($zipAsset.Count -and $recAsset.Count)) {
     Write-Host 'MISSING'
     Say-Output 'found=no'
-    if ($Take) { Stop-Take "there is no whole draft $tag to take" }
+    if ($Take) { Stop-Take "there is no whole draft $($tags -join ' or ') to take" }
     if ($Ask) {
         # To main, not the commit: the agent builds main as it is, and a
         # Deployment made with a branch keeps github.ref main for the run
@@ -343,10 +535,11 @@ if (-not ($zipAsset.Count -and $recAsset.Count)) {
             auto_merge             = $false
             required_contexts      = @()
             payload                = [ordered]@{ content = $key; server = $Server; commit = $sha }
-            description            = "Build the content plugin and tables for $($sha.Substring(0, 7)) on the box"
+            description            = "Build the content plugin and tables for $(if ($Hotfix) { 'the hotfix ' })$($sha.Substring(0, 7)) on the box"
             production_environment = $false
             transient_environment  = $false
         }
+        if ($Hotfix) { $body.payload['hotfix'] = $true }
         $json = $body | ConvertTo-Json -Depth 4 -Compress
         if ($DeploymentFile) { [IO.File]::WriteAllText($DeploymentFile, $json); Write-Host "ASKED (written to $DeploymentFile)"; exit 0 }
         $f = New-TemporaryFile
@@ -356,7 +549,8 @@ if (-not ($zipAsset.Count -and $recAsset.Count)) {
             if ($LASTEXITCODE -ne 0 -or -not $id) { Stop-Take 'the Deployment to Content could not be made' }
         } finally { Remove-Item -LiteralPath $f.FullName -Force }
         Write-Host "ASKED deployment $id"
-        if ($env:GITHUB_STEP_SUMMARY) { Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "The box has no content build for these inputs yet ($($key.Substring(0, 12))), so Deployment $id asks the deploy agent for one; its status starts this release again." }
+        Say-Output "asked=$id"
+        if ($env:GITHUB_STEP_SUMMARY) { Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "The box has no content build for these inputs yet ($($key.Substring(0, 12))), so Deployment $id asks the deploy agent for one; $(if ($Hotfix) { 'this run waits for it' } else { 'its status starts this release again' })." }
     }
     exit 0
 }

@@ -75,11 +75,11 @@ function Body([string]$src, [string]$head) {
 $shell = Read 'launcher/app/Shell.cs'
 $un = Read 'launcher/app/Uninstall.cs'
 
-$du = Body $shell 'static void DoUninstall()'
+$du = Body $shell 'static async void DoUninstall()'
 Yes 'DoUninstall is found' ($du.Length -gt 0)
 Yes 'DoUninstall does no uninstall work on the window''s thread: no Begin, RemoveNow or Finish in it' (
     $du.Length -gt 0 -and $du -notmatch 'Uninstall\.(Begin|RemoveNow|Finish|Run)\(')
-Yes 'it starts RunUninstall once both questions are answered' ($du -match '(?s)if \(!r2\) return;\s*Begin\(RunUninstall\(dropMods\)\);')
+Yes 'it starts RunUninstall once the question is answered' ($du -match '(?s)if \(!uninstall\) return;\s*Begin\(RunUninstall\(dropMods\)\);')
 
 $ru = Body $shell 'static async System.Threading.Tasks.Task RunUninstall(bool dropMods)'
 Yes 'RunUninstall runs Uninstall.Run, the closing of the game among it, through OffThread' ($ru -match 'await OffThread\(delegate \{ done = Uninstall\.Run\(cfg, dropMods, say, runningFrom\); \}\);')
