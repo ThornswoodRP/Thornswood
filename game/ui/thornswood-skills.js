@@ -1546,6 +1546,26 @@
   }
 
   function rows() { return DATA[section] ? DATA[section].rows : []; }
+  /*
+    A branch of the server's tree (#9823) as this page's rows: a group is a
+    column, a skill a row, its words the drawing's. A perk that is not in the
+    game yet says so; why is the server's reason a point cannot go in.
+  */
+  function serverBranchRows(name) {
+    var all = mine && mine.treeBranches;
+    if (!all || !all.length) return null;
+    var b = null;
+    for (var i = 0; i < all.length; i++) if (all[i] && all[i].name === name) b = all[i];
+    if (!b || !b.groups || !b.groups.length) return null;
+    return b.groups.map(function (gr) {
+      return { key: gr.key, name: gr.name, subs: (gr.skills || []).map(function (k) {
+        var perk = k.perk || {};
+        return { key: k.key, name: k.name, desc: k.perPoint + ' a point',
+                 perk: perk.name + ': ' + perk.does + (perk.inGame === false ? ' (not in the game yet)' : '') + '.',
+                 why: k.why || '' };
+      }) };
+    });
+  }
   function titleOf(sec) { return DATA[sec] ? DATA[sec].title : cap(sec); }
   function rowOf(sec, key) {
     var rs = DATA[sec] ? DATA[sec].rows : [];
@@ -3455,19 +3475,21 @@
       });
       elBody.appendChild(tabs);
       if(treeTab==='Unlocks'){drawUnlocks();return;}
-      if(treeTab!=='Body') {
-        var groupKeys={Combat:['dual','saddle'],Magic:[],Stealth:['locks','rob','sneak']}[treeTab];
-        if(groupKeys.length) (mine.unlocks||[]).filter(function(u){return groupKeys.indexOf(u.id)>=0;}).forEach(function(u){
-          elBody.appendChild(el('p','lead',u.name+' · '+(u.owned?'Unlocked':'Locked')));
-        });
-        else elBody.appendChild(el('p','lead','Spell training is in the Spell book.'));
-        return;
-      }
+    }
+    /*
+      Combat, Magic and Stealth (#9823) are the server's: treeBranches in the
+      view has every skill, the drawing's words and why a point cannot go in.
+      Body keeps this page's own rows and words.
+    */
+    var branchRows = treeTab !== 'Body' ? serverBranchRows(treeTab) : null;
+    if (treeTab !== 'Body' && !branchRows) {
+      elBody.appendChild(el('p','lead','The server has not sent the '+treeTab+' skills yet.'));
+      return;
     }
     // The work towards the next rank, when the server has sent it, above the
     // fifteen skills: they are the two things a person came here to read.
     var prog = progressLines();
-    if (prog.length) {
+    if (prog.length && !branchRows) {
       var pw = el('div', 'progress');
       prog.forEach(function (p) {
         var prow = el('div', 'prow');
@@ -3492,7 +3514,7 @@
     var tree = (mine && mine.tree) || {};
     var pending = pendingPlaced();
     var flat = [];
-    rows().forEach(function (attr) {
+    (branchRows || rows()).forEach(function (attr) {
       var col = el('div', 'col');
       col.appendChild(el('div', 'colhead', attr.name));
       (attr.subs || []).forEach(function (s) {
@@ -3529,8 +3551,8 @@
           minus.onclick = function (ev) { ev.stopPropagation(); refundPoint(s.key); };
           pips.appendChild(minus);
         }
-        var plus = el('button', 'plus' + ((pts > 0 && !full && !pickInFlight('tree')) ? '' : ' off'), '+');
-        plus.title = (full && allPlaced) ? s.name + ' came with what you chose.'
+        var plus = el('button', 'plus' + ((pts > 0 && !full && !s.why && !pickInFlight('tree')) ? '' : ' off'), '+');
+        plus.title = s.why ? s.why : (full && allPlaced) ? s.name + ' came with what you chose.'
                    : 'Put a point in ' + s.name +
                      (given ? '. ' + given + ' of these came with what you chose and do not move.' : '');
         if (/ off$/.test(plus.className)) { plus.setAttribute('aria-disabled', 'true'); plus.disabled = true; }
@@ -3553,6 +3575,7 @@
           tests/test-2262-strength-weapons.js.
         */
         if (s.gate) row.appendChild(el('div', 'sd gate', gateLine(s.gate, have)));
+        if (s.why && !full) row.appendChild(el('div', 'sd gate', s.why + '.'));
         row.onclick = function () { rowAt = idx; draw(); };
         col.appendChild(row);
       });
