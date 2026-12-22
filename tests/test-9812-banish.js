@@ -204,7 +204,7 @@ yes('and says so when there is nothing to end', /is not banished/.test(w.to(1001
 console.log('\nwho is not standing in the world:');
 w = rig();
 w.g.__thornswoodAccountOf = () => 'acct';
-let away = w.world[BJORN]; delete w.world[BJORN];
+const away = w.world[BJORN]; delete w.world[BJORN];
 w.type('/banish ' + HIM + ' misty grove 2h left before we could talk');
 yes('somebody who has left is banished and staff are told when it takes them', w.book()['2002'].from === null && /when that character next comes into the world/.test(w.to(1001)));
 w.world[BJORN] = away; w.creating[BJORN] = true; w.banish.tick();
@@ -215,7 +215,7 @@ delete w.dead[BJORN]; w.banish.tick();
 yes('then they are taken there, and the way back is saved', w.at() === GROVE && w.book()['2002'].from.desc === TAMRIEL);
 w = rig();
 w.g.__thornswoodAccountOf = () => 'acct';
-away = w.world[BJORN]; delete w.world[BJORN];
+delete w.world[BJORN];
 w.type('/banish ' + HIM + ' misty grove 2h never came back');
 w.clock += 3 * HOUR; w.banish.tick();
 yes('one that ran out before they were ever taken there is simply gone', !w.book()['2002']);
