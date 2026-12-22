@@ -623,6 +623,11 @@ function standIn(root, break_, shipsLocked) {
 
 // The voice files the bot part carries, as merge-release.yml puts them in.
 const VOICE = path.join(ROOT, 'voice');
+// The voice service's start is a process coming up, as slow as the runner
+// is busy: a gate share's 4 cores at 100% once took it past the 4 s step
+// clock these cases use for what they break (the queue run of 22 Dec,
+// 06:50 UTC). Its wait ends at its listening line; this only bounds a hang.
+const VOICE_MS = 60000;
 const NO_VOICE = path.join(TMP, 'a bot part with no voice');
 fs.mkdirSync(NO_VOICE);
 
@@ -630,7 +635,7 @@ async function run(name, break_, settings) {
   const root = await folder(name, settings);
   const s = standIn(root, break_);
   const said = [];
-  const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, log: (l) => said.push(l),
+  const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, voiceMs: VOICE_MS, log: (l) => said.push(l),
                                  voiceFrom: break_ === 'no voice' ? NO_VOICE : VOICE });
   const one = { name, r, s, said, root, voiceDir: path.join(path.dirname(root), 'voice') };
   ran.push(one);
@@ -838,7 +843,7 @@ function failedAt(r, step) {
     const root = await folder('noledger');
     fs.rmSync(path.join(root, 'private', 'merchant-ledger.initialized'));
     const s = standIn(root, null);
-    const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, log: () => {}, voiceFrom: VOICE });
+    const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, voiceMs: VOICE_MS, log: () => {}, voiceFrom: VOICE });
     yes('a copy with no merchant ledger mark: FAIL on merchants, naming the file and who copies it, before any door is pressed',
       failedAt(r, 'merchants') && /no merchant-ledger\.initialized in its private folder, so the NPC runtime does not start; the deploy agent copies them/.test(r.lines.find((l) => !l.ok).detail) &&
       !s.sent.some((m) => m.t === 20 && m.worldOrCell === 0x3a184));
@@ -884,7 +889,7 @@ function failedAt(r, step) {
     // unlocked across the restart.
     const root = await folder('shippedlocked');
     const s = standIn(root, null, true);
-    const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, log: () => {}, voiceFrom: VOICE });
+    const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, voiceMs: VOICE_MS, log: () => {}, voiceFrom: VOICE });
     yes('a cell door the plugins place locked passes too, leaving it unlocked across restart',
       r.ok === true && s.state.commands.join(',') === '/joinpass,/pick,/needs,/claim,/lock,/pick,/office,/doorlook,/unlock,/lock,/unlock,/joinpass,/doorlook,/deeds' &&
       botPass.cellOn(root, {}) === false &&
