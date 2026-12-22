@@ -378,6 +378,16 @@ function main() {
   if (!spoils.item || !Object.keys(spoils.byRace || {}).length) { die('game/gamemode.js WARRIOR_SPOILS names no item or no race'); }
   note(spoils.item, spoils.name);
   add(spoils.item, { kind: 'gathered', by: 'warrior', rank: '', table: 'game/gamemode.js WARRIOR_SPOILS, off a Dwemer machine a Warrior destroys' });
+  // A Fisher's catch at a fishing spot (FISHING_CATCHES in game/gamemode.js,
+  // #9902), at any rank. The fish are the free Creation Club plugin's records.
+  const fishPlugin = (/const FISHING_PLUGIN = '([^']+)'/.exec(GM) || [])[1];
+  const catches = literalAfter('const FISHING_CATCHES = ');
+  if (!fishPlugin || !catches.length) { die('game/gamemode.js names no fishing plugin or no FISHING_CATCHES'); }
+  catches.forEach(function (c) {
+    const fish = c.id.toString(16) + ':' + fishPlugin;
+    note(fish, c.name, c.kind);
+    add(fish, { kind: 'gathered', by: 'fisher', rank: '', table: 'game/gamemode.js FISHING_CATCHES, off the line at a fishing spot' });
+  });
   Object.keys(ores.ores || {}).sort().forEach(function (ref) {
     const o = ores.ores[ref];
     note(o.ore, o.name);

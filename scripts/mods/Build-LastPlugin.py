@@ -951,16 +951,18 @@ FLOOR_TYPES = (b'WEAP', b'ARMO', b'AMMO', b'MISC', b'ALCH', b'INGR', b'BOOK', b'
 LIGHT_FLAGS_AT = 12
 LIGHT_CARRIED = 0x2
 # The coin purses are flora, not items, and lie on the floor all the same.
-# These six are every FLOR in the load order whose produce is coin
+# These seven are every FLOR in the load order whose produce is coin
 # (game/data/harvests.json 'unranked'; tests/test-3077-floor-items.js holds the
-# two together): the three purses and the Thieves Guild's three. Every other
+# two together): the three purses, the Thieves Guild's three and the fishing
+# plugin's one in the Winking Skeever (#9902). Every other
 # flora is a harvestable (plants, fish, hanging game) and stays.
 COIN_PURSES = (('skyrim.esm', 0x0D790C),   # CoinPurseSmall
                ('skyrim.esm', 0x0D8E7F),   # CoinPurseMedium
                ('skyrim.esm', 0x0D8E80),   # CoinPurseLarge
                ('skyrim.esm', 0x0D8E8A),   # TGCoinPurseLargeNEW
                ('skyrim.esm', 0x0D8E8B),   # TGCoinPurseMediumNEW
-               ('skyrim.esm', 0x0D8E8C))   # TGCoinPurseSmallNEW
+               ('skyrim.esm', 0x0D8E8C),   # TGCoinPurseSmallNEW
+               ('ccbgssse001-fish.esm', 0x000E62))   # ccBGSSSE001_MiscSolitude_CoinPurseLarge
 
 
 # ------------------------------------------------- what holds a form id

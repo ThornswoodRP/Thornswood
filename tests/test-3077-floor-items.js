@@ -122,15 +122,16 @@ yes('T2 no flora or tree is a floor type: plants, fish and hanging game stay',
 yes('T3 a light is a floor item only when it can be carried', /LIGHT_CARRIED = 0x2\b/.test(tool) &&
     /if tag == b'LIGH':[\s\S]{0,300}LIGHT_CARRIED/.test(tool));
 const pursesAt = /COIN_PURSES = \(([\s\S]*?\))\)\s/.exec(tool);
-const purses = pursesAt ? (pursesAt[1].match(/\('skyrim\.esm', 0x([0-9A-Fa-f]+)\)/g) || [])
-  .map((t) => parseInt(/0x([0-9A-Fa-f]+)/.exec(t)[1], 16).toString(16) + ':Skyrim.esm') : [];
+const purses = pursesAt ? (pursesAt[1].match(/\('[^']+', 0x[0-9A-Fa-f]+\)/g) || [])
+  .map((t) => /\('([^']+)', 0x([0-9A-Fa-f]+)\)/.exec(t))
+  .map((m) => parseInt(m[2], 16).toString(16) + ':' + m[1]) : [];
 const un = JSON.parse(fs.readFileSync(HARVESTS, 'utf8')).unranked || {};
 const coin = Object.keys(un).filter((k) => {
   const r = un[k] || {};
   return /coin/i.test(r.name || '') || /gold/i.test(r.produceName || '') || /purse/i.test(r.editorId || '');
 }).sort();
 yes('T4 the coin purses are every coin-giving flora in harvests.json (' + coin.length + ')',
-    coin.length === 6 && JSON.stringify(purses.slice().sort()) === JSON.stringify(coin));
+    coin.length === 7 && JSON.stringify(purses.slice().sort()) === JSON.stringify(coin.map((k) => k.toLowerCase()).sort()));
 
 // ---------------------------------------------------------------- M
 const fl = manifest.floorItems || null;

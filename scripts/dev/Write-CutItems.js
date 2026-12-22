@@ -238,6 +238,27 @@ const MOD_POLE = 'The fishing mod\'s pole. The fisher page plans Thornswood-Cont
 // the first pass kept its four Skyforge pieces as the set's one recipe each.
 const BURIAL_SET = 'The Ancient Nord burial set, found in the barrows and never made (Patrick, 26 October 2026, ' +
   'issue #4676). Not made. The reference stays here so it can come back for an event.';
+// The free Creation Club fishing plugin came into the load order on 22 December
+// 2026 (#9874) with its own recipes. Our three poles are the ones that fish
+// (Patrick, 21 December 2026, on the fishing cards: its rods stay out), and a
+// dish is made only of a fish or a meat somebody can come by.
+const FISH_ESM = ':ccBGSSSE001-Fish.esm';
+const PLUGIN_ROD = 'The fishing plugin\'s rod. Only Thornswood-Content.esp\'s three poles fish, and the ' +
+  'plugin\'s rods stay out (Patrick, 21 December 2026, issue #9809). Not found and not made.';
+// What each cut dish asks for that nothing here gives: no spot, no water and
+// no animal. A dish comes back when its fish gets a source.
+const PLUGIN_DISHES = {
+  'Vampire Fish': ['8a7', 'f86'],
+  'Pogfish': ['8a8', 'f87'],
+  'Glass Catfish': ['8b8', 'f90'],
+  'Scorpion Fish': ['8b3', 'f83'],
+  'Arctic Grayling': ['8ad', 'f7e'],
+  'Pygmy Sunfish': ['8bb', 'f8c'],
+  'Angler Larvae': ['8bc', 'f7c'],
+  'Lyretail Anthias': ['8ba', 'f8d'],
+  'Slaughterfish': ['f26', 'f89'],
+  'Crab Meat': ['f01', 'f03', 'f05', 'f0d', 'f0e', 'f0f', 'f79', 'f7a', 'f7b']
+};
 const CUT_SINCE = {
   '1f24f:FishingInSkyrim.esp': MOD_POLE,
   '2180d:FishingInSkyrim.esp': MOD_POLE,
@@ -247,6 +268,13 @@ const CUT_SINCE = {
   'f46cf:Skyrim.esm': BURIAL_SET,
   'f46d0:Skyrim.esm': BURIAL_SET
 };
+['e94', 'e95', 'e96', 'ae5'].forEach(function (id) { CUT_SINCE[id + FISH_ESM] = PLUGIN_ROD; });
+Object.keys(PLUGIN_DISHES).forEach(function (what) {
+  PLUGIN_DISHES[what].forEach(function (id) {
+    CUT_SINCE[id + FISH_ESM] = 'The fishing plugin\'s dish of ' + what + ', which nothing here gives: no fishing spot, ' +
+      'no water and no animal (issue #9902). Not made until something does.';
+  });
+});
 
 // PLUGINS ADDED FOR WHAT THEY ADD (#9569, #9203). The first pass thinned the
 // book to one piece per material and type, so it cut the shapes and suits
