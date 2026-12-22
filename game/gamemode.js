@@ -6184,11 +6184,13 @@ function chargenTick() {
             pos: mp.get(actorId, 'pos'),
             cameIn: cameInOf(actorId),
           };
-          // The dead for good wake in the Soul Cairn (#7475).
-          const cairn = globalThis.__thornswoodSoulCairn;
+          // The dead for good wake in the Soul Cairn (#7475), the banished in
+          // their realm (#9812).
           let pidBack = 0;
           try { pidBack = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pidBack = 0; }
-          const back = (cairn && cairn.holds(pidBack)) ? cairn.wake() : resolveArrival(where);
+          const boundTo = globalThis.__thornswoodBoundTo;
+          const bound = boundTo ? boundTo(pidBack) : null;
+          const back = bound ? bound.wake() : resolveArrival(where);
           if (back) {
             mp.set(actorId, 'spawnPoint', {
               cellOrWorldDesc: back.desc, pos: back.pos, rot: back.rot,
@@ -7294,9 +7296,11 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
     const economyDeath=globalThis.__thornswoodEconomy;
     globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'deaths',1,economyDeath&&economyDeath.holdOf?economyDeath.holdOf(actorId):'');
   } catch(eRecord) { log('could not read death location for record:',eRecord); }
-  // The dead for good wake in the Soul Cairn, wherever they fell (#7475).
-  const cairn = globalThis.__thornswoodSoulCairn;
-  const arrival = (cairn && cairn.holds(pid)) ? cairn.wake() : resolveArrival(site);
+  // The dead for good wake in the Soul Cairn (#7475) and the banished in their
+  // realm (#9812), wherever they fell.
+  const boundTo = globalThis.__thornswoodBoundTo;
+  const bound = boundTo ? boundTo(pid) : null;
+  const arrival = bound ? bound.wake() : resolveArrival(site);
   if (!arrival) {
     log('onDeath', actorId, 'no arrival resolved for', site.desc, '- leaving default spawn point');
     return;
@@ -9817,6 +9821,10 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   // the creation block (activateInHall in character-creation.ts).
   const chargen = globalThis.__thornswoodChargen;
   if (chargen && chargen.activateInHall && chargen.activateInHall(refrId, casterRefrId, baseDesc)) return false;
+  // The way out of a realm somebody is banished to (banish.ts, #9812).
+  const banish = globalThis.__thornswoodBanish;
+  const shutTo = banish ? banish.refuseDoor(refrId, casterRefrId) : '';
+  if (shutTo) { say(casterRefrId, shutTo); return false; }
 
   /*
     A RING OR A KEYHOLE OF A CLAW DOOR, A PUZZLE PILLAR OR ITS LEVER (#8106).
@@ -16099,6 +16107,7 @@ log('gamemode loaded:',
     '/freeze':'movement','/unfreeze':'movement','/fly':'movement','/phase':'movement','/godmode':'movement',
     '/invisible':'visibility','/spectate':'visibility','/kick':'kick',
     '/ban':'ban','/unban':'ban','/banaccount':'ban','/unbanaccount':'ban','/pk':'ban','/unpk':'ban',
+    '/banish':'ban','/unbanish':'ban',
     '/warn':'reports','/silence':'reports','/unsilence':'reports','/note':'record',
     '/unclaim':'claims','/heal':'progression','/hurt':'progression','/repairgear':'progression',
     '/setneeds':'progression','/cleareffects':'progression','/rankup':'progression','/setclass':'progression',
@@ -18820,25 +18829,118 @@ log('gamemode loaded:',
   };
 
   var TREE = {
-    health:  { name: 'Health',  skills: {
+    health:  { name: 'Health', branch: 'Body', skills: {
       vitality:   { name: 'Vitality',   perk: 'cheatdeath' },
       fortitude:  { name: 'Fortitude',  perk: 'trollsblood' },
       might:      { name: 'Might',      perk: 'devastatingblow' },
       resilience: { name: 'Resilience', perk: 'unshakeable' },
       toughness:  { name: 'Toughness',  perk: 'purifiedblood' } } },
-    magicka: { name: 'Magicka', skills: {
+    magicka: { name: 'Magicka', branch: 'Body', skills: {
       capacity:   { name: 'Capacity',   perk: 'archmagesvessel' },
       clarity:    { name: 'Clarity',    perk: 'leylineattunement' },
       potency:    { name: 'Potency',    perk: 'overcharge' },
       ward:       { name: 'Ward',       perk: 'spellbreaker' },
       efficiency: { name: 'Efficiency', perk: 'fontofmagic' } } },
-    stamina: { name: 'Stamina', skills: {
+    stamina: { name: 'Stamina', branch: 'Body', skills: {
       endurance:  { name: 'Endurance',  perk: 'tireless' },
       vigor:      { name: 'Vigor',      perk: 'secondwind' },
       agility:    { name: 'Agility',    perk: 'windwalker' },
       burden:     { name: 'Burden',     perk: 'packmule' },
-      precision:  { name: 'Precision',  perk: 'lethalaim' } } }
+      precision:  { name: 'Precision',  perk: 'lethalaim' } } },
+    /*
+      COMBAT, MAGIC AND STEALTH (#9823). Patrick approved the tree as drawn on
+      16 Dec (the UI redesign's round four, "The skill tree as drawn": Yes),
+      and on 18 Dec that these branches take 5 points a skill like Body. The
+      drawing is the table: each skill's name, its perk and what a point in it
+      gives are the drawing's, word for word, in docs/systems/skill-tree.md.
+
+      Each skill here can say what it needs before a point goes in:
+        unlock   one of UNLOCKS below, bought first ("Unlock: Pick locks")
+        school   a school this character holds (schoolsOf), the drawing's
+                 "Hold the school"
+        waits    why no point can go in yet: what a point gives needs a part
+                 of the game that is not built, and the words say which. A
+                 skill that waits is drawn and takes no point, the way an
+                 unlock that is not available yet is.
+      What a point gives is TUNING.perPoint, under the engine's own name for
+      the value, so the server's hits (valueAdds, #8416) and the client both
+      read it. A perk is the drawing's; perkIn: false marks one that is not in
+      the game yet. perks() leaves those out, so nothing counts them held.
+    */
+    weapons: { name: 'Weapons', branch: 'Combat', skills: {
+      onehanded:   { name: 'One-handed',   perk: 'riposte',   perkIn: false },
+      twohanded:   { name: 'Two-handed',   perk: 'cleave',    perkIn: false },
+      archery:     { name: 'Archery',      perk: 'deadeye',   perkIn: false },
+      dualwield:   { name: 'Dual wield',   perk: 'flurry',    perkIn: false, unlock: 'dual',
+                     waits: 'A point in Dual wield is attack speed with two weapons, and the game does not set that yet' } } },
+    defence: { name: 'Defence', branch: 'Combat', skills: {
+      block:       { name: 'Block',        perk: 'shieldwall', perkIn: false },
+      lightarmour: { name: 'Light armour', perk: 'fleetfoot',  perkIn: false },
+      heavyarmour: { name: 'Heavy armour', perk: 'juggernaut', perkIn: false } } },
+    brawling: { name: 'Brawling', branch: 'Combat', skills: {
+      unarmed:     { name: 'Unarmed',      perk: 'ironfist',  perkIn: false },
+      mounted:     { name: 'Mounted',      perk: 'charge',    perkIn: false, unlock: 'saddle',
+                     waits: 'Mounted waits for fighting from the saddle, which is not in the game yet' } } },
+    schools: { name: 'Schools', branch: 'Magic', skills: {
+      destruction: { name: 'Destruction',  perk: 'overload',  perkIn: false, school: 'destruction' },
+      restoration: { name: 'Restoration',  perk: 'mender',    perkIn: false, school: 'restoration' },
+      alteration:  { name: 'Alteration',   perk: 'stoneskin', perkIn: false, school: 'alteration',
+                     waits: 'A point in Alteration makes its spells last longer, and the game does not set that yet' },
+      conjuration: { name: 'Conjuration',  perk: 'binder',    perkIn: false, school: 'conjuration',
+                     waits: 'A point in Conjuration makes a summon last longer, and the game does not set that yet' },
+      illusion:    { name: 'Illusion',     perk: 'quietcasting', perkIn: false, school: 'illusion' } } },
+    thieving: { name: 'Thieving', branch: 'Stealth', skills: {
+      sneak:       { name: 'Sneak',        perk: 'lightstep', perkIn: false },
+      lockpicking: { name: 'Lockpicking',  perk: 'locksmith', perkIn: false, unlock: 'locks' },
+      pickpocket:  { name: 'Pickpocket',   perk: 'lightfingers', perkIn: false, unlock: 'rob' },
+      backstab:    { name: 'Backstab',     perk: 'assassin',  perkIn: false, unlock: 'sneak',
+                     waits: 'A point in Backstab is sneak attack damage, and the server does not count that yet' } } }
   };
+
+  /*
+    The drawing's words for every skill (#9823): what a point gives and what
+    the perk does, as the approved drawing says them, so the menu draws what
+    the server has and nothing of its own. Body's are the page's, from
+    docs/systems/skill-tree.md.
+  */
+  var TREE_WORDS = {
+    vitality:    ['+10 health', 'Cheat Death', 'Once a day, a killing blow leaves you at 1 health'],
+    fortitude:   ['+10% health recovery', 'Troll\'s Blood', 'In a fight, health returns at 2 a second'],
+    might:       ['+0.05 melee damage', 'Devastating Blow', 'A power attack deals 25% more'],
+    resilience:  ['+10 armour', 'Unshakeable', 'Nothing staggers you while you block'],
+    toughness:   ['+10 poison and disease resistance', 'Purified Blood', 'Disease does not take; poison deals 25%'],
+    capacity:    ['+10 magicka', 'Archmage\'s Vessel', 'Under a tenth, magicka returns to half, once a day'],
+    clarity:     ['+10% magicka recovery', 'Leyline Attunement', 'Magicka returns while you cast, at half'],
+    potency:     ['+5 spell power in your schools', 'Overcharge', 'One spell in five deals double'],
+    ward:        ['+5 magic resistance', 'Spellbreaker', '20% of a spell that hits you is added to your magicka'],
+    efficiency:  ['-3 spell cost in your schools', 'Font of Magic', 'Once a day, 15 seconds of free spells'],
+    endurance:   ['+10 stamina', 'Tireless', 'Sprint, power attack and bash cost half'],
+    vigor:       ['+10% stamina recovery', 'Second Wind', 'At 0 stamina it fills, once every 5 minutes'],
+    agility:     ['+2 speed', 'Windwalker', '+4 speed, and falls deal no damage'],
+    burden:      ['+15 carry weight', 'Pack Mule', 'Being overloaded does not slow you'],
+    precision:   ['+2 critical chance', 'Lethal Aim', 'An arrow ignores half the armour it hits'],
+    onehanded:   ['+5% one-handed damage', 'Riposte', 'A hit straight after a block deals 30% more'],
+    twohanded:   ['+5% two-handed damage', 'Cleave', 'A power attack hits everyone in front of you'],
+    archery:     ['+5% bow and crossbow damage', 'Deadeye', 'A fully drawn arrow deals 25% more'],
+    dualwield:   ['+5% attack speed with two weapons', 'Flurry', 'Every fourth swing costs no stamina'],
+    block:       ['+5% damage blocked', 'Shield Wall', 'Blocking stops arrows and bolts entirely'],
+    lightarmour: ['+5% armour from light pieces', 'Fleet Foot', 'All light pieces: no speed lost to weight'],
+    heavyarmour: ['+5% armour from heavy pieces', 'Juggernaut', 'All heavy pieces: 10% less damage taken'],
+    unarmed:     ['+3 fist damage', 'Iron Fist', 'A power punch staggers'],
+    mounted:     ['+5% damage from the saddle', 'Charge', 'A hit at a gallop knocks people down'],
+    destruction: ['+5% destruction power', 'Overload', 'A fire, frost or shock spell can stagger'],
+    restoration: ['+5% healing', 'Mender', 'Healing another heals you for a quarter'],
+    alteration:  ['+5% alteration length', 'Stoneskin', 'Armour spells add 20 more'],
+    conjuration: ['+5% summon length', 'Binder', 'A second summon at once'],
+    illusion:    ['+5% illusion power', 'Quiet Casting', 'Your spells make no sound'],
+    sneak:       ['+5% harder to notice', 'Light Step', 'Crouched, your steps make no sound'],
+    lockpicking: ['Picks break 10% less', 'Locksmith', 'Expert locks open like Advanced ones'],
+    pickpocket:  ['+5% chance', 'Light Fingers', 'Take a worn ring or necklace'],
+    backstab:    ['+10% sneak attack damage', 'Assassin', 'A sneak attack with a dagger deals triple']
+  };
+
+  // The drawing's tabs, in its order. Unlocks is the fifth and is UNLOCKS.
+  var TREE_BRANCHES = ['Body', 'Combat', 'Magic', 'Stealth'];
 
   /*
     Numbers the rulebook gives, and one it does not.
@@ -19319,7 +19421,35 @@ log('gamemode loaded:',
       vigor:      { staminaRateMult: 10 },
       agility:    { speedMult: 2 },
       burden:     { carryWeight: 15 },
-      precision:  { critChance: 2 }
+      precision:  { critChance: 2 },
+      /*
+        COMBAT, MAGIC AND STEALTH (#9823), by the engine's own names
+        (libespm ActorValue.h), which valueAdds and the client both take.
+        Each is the value the game's own Fortify enchantments and potions
+        raise, and the two hidden perks every person holds turn into what the
+        drawing says (PerkEntryPoints in the engine fork, #8432): a weapon
+        skill's Mod multiplies a blow with it by 1 + value / 100, BlockMod
+        what a block stops, LightArmorMod and HeavyArmorMod the rating of
+        those pieces, a school's PowerMod that school's magnitude. UnarmedDamage
+        adds to a fist (TES5DamageFormula, CalcUnarmedDamage). SneakMod,
+        LockpickingMod and PickPocketMod are worked out on your own machine by
+        the game, where the client sets them. Dual wield, Mounted,
+        Alteration, Conjuration and Backstab have no value the game sets, so
+        they are not here and take no point yet (waits, in TREE).
+      */
+      onehanded:   { OneHandedMod: 5 },
+      twohanded:   { TwoHandedMod: 5 },
+      archery:     { MarksmanMod: 5 },
+      block:       { BlockMod: 5 },
+      lightarmour: { LightArmorMod: 5 },
+      heavyarmour: { HeavyArmorMod: 5 },
+      unarmed:     { UnarmedDamage: 3 },
+      destruction: { DestructionPowerMod: 5 },
+      restoration: { RestorationPowerMod: 5 },
+      illusion:    { IllusionPowerMod: 5 },
+      sneak:       { SneakMod: 5 },
+      lockpicking: { LockpickingMod: 10 },
+      pickpocket:  { PickPocketMod: 5 }
     },
 
     /*
@@ -20552,6 +20682,68 @@ log('gamemode loaded:',
     point being moved: placed points are in tree, they count against the cap
     like any other, and there is no door here that takes one back out.
   */
+  /*
+    WHY A POINT CANNOT GO IN THIS SKILL, or '' when it can (#9823). A skill
+    that waits for a part of the game takes none; one that needs an unlock
+    takes none until it is bought; a school takes none from somebody who does
+    not hold it. Points already in a skill stay, and still count.
+  */
+  function skillShut(state, skill) {
+    var k = treeSkill(skill);
+    if (!k) { return 'no such sub-skill'; }
+    if (k.waits) { return k.waits; }
+    if (k.unlock && !(state && state.unlocks && own(state.unlocks, k.unlock) && state.unlocks[k.unlock])) {
+      return k.name + ' needs ' + UNLOCKS[k.unlock].name + ' first, on the Unlocks tab';
+    }
+    if (k.school && schoolsOf(state).indexOf(k.school) < 0) {
+      return k.name + ' is for somebody who holds the ' + k.name + ' school';
+    }
+    return '';
+  }
+
+  /*
+    THE TREE AS THE MENU DRAWS IT (#9823): every branch in the drawing's
+    order, its groups and skills, what a point gives and what the perk does in
+    the drawing's words, and for this character the points in each, the part
+    of them placed by a pick, and whether a point can go in and why not. The
+    menu draws this and keeps no table of its own, so a skill added here is
+    on the page with nothing changed there.
+
+      [{ name: 'Combat', groups: [{ key: 'weapons', name: 'Weapons',
+         skills: [{ key: 'onehanded', name: 'One-handed', points: 2,
+                    placed: 0, cap: 5, perPoint: '+5% one-handed damage',
+                    gives: { OneHandedMod: 5 },
+                    perk: { key: 'riposte', name: 'Riposte', does: '...',
+                            inGame: false, held: false },
+                    open: true, why: '' }] }] }]
+  */
+  function treeBranches(state) {
+    var s = state || fresh();
+    return TREE_BRANCHES.map(function (branch) {
+      var groups = [];
+      for (var gk in TREE) {
+        if (!own(TREE, gk) || TREE[gk].branch !== branch) { continue; }
+        var skills = [];
+        for (var key in TREE[gk].skills) {
+          if (!own(TREE[gk].skills, key)) { continue; }
+          var k = TREE[gk].skills[key], words = own(TREE_WORDS, key) ? TREE_WORDS[key] : ['', '', ''];
+          var points = (s.tree && own(s.tree, key) && Number(s.tree[key])) || 0;
+          var why = skillShut(s, key);
+          skills.push({ key: key, name: k.name, points: points, placed: placedIn(s, key),
+            cap: LIMITS.skillCap, perPoint: words[0],
+            gives: own(TUNING.perPoint, key) ? TUNING.perPoint[key] : {},
+            perk: { key: k.perk, name: words[1], does: words[2], inGame: k.perkIn !== false,
+                    held: k.perkIn !== false && points >= LIMITS.skillCap },
+            needs: k.unlock ? { unlock: k.unlock, name: UNLOCKS[k.unlock].name }
+                 : k.school ? { school: k.school } : null,
+            open: !why && points < LIMITS.skillCap, why: why });
+        }
+        groups.push({ key: gk, name: TREE[gk].name, skills: skills });
+      }
+      return { name: branch, groups: groups };
+    });
+  }
+
   function spendPoint(state, skill, amount) {
     var s = clone(state);
     var found = treeSkill(skill);
@@ -20559,6 +20751,8 @@ log('gamemode loaded:',
     if (amount !== undefined && amount !== null && Number(amount) !== 1) {
       return no('a point goes in one at a time, and a point already placed cannot be moved');
     }
+    var shut = skillShut(s, skill);
+    if (shut) { return no(shut); }
     if (s.points <= 0) { return no('no points to spend'); }
     var have = own(s.tree, skill) ? (s.tree[skill] || 0) : 0;
     if (have >= LIMITS.skillCap) { return no('that one is full'); }
@@ -21239,6 +21433,7 @@ log('gamemode loaded:',
     }
     for (var attr in TREE) {
       for (var k in TREE[attr].skills) {
+        if (TREE[attr].skills[k].perkIn === false) { continue; }
         if ((s.tree && own(s.tree, k) && s.tree[k]) >= LIMITS.skillCap) { out.push(TREE[attr].skills[k].perk); }
       }
     }
@@ -21275,6 +21470,7 @@ log('gamemode loaded:',
     creationPoints: creationPoints, refundCreationPoints: refundCreationPoints,
     pointOrigins:pointOrigins, unlockChoices:unlockChoices, buyUnlock:buyUnlock, UNLOCKS:UNLOCKS,
     perks: perks, canWork: canWork, canDo: canDo,
+    treeBranches: treeBranches, skillShut: skillShut, TREE_BRANCHES: TREE_BRANCHES,
     halvesOf: halvesOf, sisterOf: sisterOf, classFor: classFor,
     creditWork: creditWork, workDone: workDone, workNeeded: workNeeded,
     xpGroupOf: xpGroupOf, xpMultiplier: xpMultiplier, CLASSES: CLASSES, PROFESSIONS: PROFESSIONS,
@@ -40349,6 +40545,12 @@ module.exports = {
     if (!give(actorId, rolled)) return null;
     // The chest at the end says so, apart from every other chest there (#8606).
     var line = heldLine(rolled, cabinReward ? 'cupboard' : boss ? 'end chest of this dungeon' : 'chest');
+    if (run && run.kind === 'new') {
+      // The chest that starts a tier 1 run holds a clue to a deeper place (#8113).
+      var page = '';
+      try { page = g.__thornswoodDungeonRumours ? g.__thornswoodDungeonRumours.clue(cell, run.runs.length + 1) : ''; } catch (e8) { page = ''; }
+      if (page) line = (line ? line + ' ' : '') + page;
+    }
     if (unique) line = (line ? line + ' ' : '') + 'There is only one ' + unique.name + ' in the world, and nobody will find another.';
     if (line) {
       try { say(actorId, line); } catch (e6) { /* the pile is already in the pack */ }
@@ -44262,6 +44464,192 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
        '; engine natives: reward ' + ENGINE.reward() + ', combat ' + ENGINE.combat() + ', fences ' + ENGINE.fences() + ', geometry ' + ENGINE.geometry());
 })();
 // ==== end thornswood dungeons ====
+// ==== thornswood dungeon rumours ====
+/*
+  CLUES AND RUMOURS: HOW A PLACE IS FOUND (#8113).
+
+  Patrick's dungeon design, 6 Dec 2026: places are discovered through the
+  world, by rumours from the Merchant's Guild traders, books and maps,
+  notices, faction missions, written expedition reports, and clues in a lower
+  tier that lead to a higher one. No new kind of NPC: the rumours are the
+  guild traders' (his answer of 6 Dec). Until this, a place with a pick of
+  tiers could only be found by somebody who already knew where it was.
+
+  Two ways in, both about the places with a pick of tiers (dungeon-tiers.json,
+  through the dungeon loot block's TIER_PLACES):
+
+  - A RUMOUR. A guild trader's panel says what talk in the shop is of: one
+    place in the trader's own hold, or, in a hold with none, one of the two
+    nearest its guild town. Which one turns over each day, so the traders of a
+    hold do not all say the same thing on the same day.
+  - A CLUE. The chest that starts a character's tier 1 run (#8103) also holds
+    a torn page of an expedition report naming a place that goes down to tier
+    3 or deeper, the nearest first, a different one each run. Said with the
+    chest's line; nothing more is kept of it.
+
+  Each says where the place is: the way from its hold's guild town and
+  roughly how far, worked out from the door outside it (its doors are in
+  BUILDING_BY_DOOR; the one in Tamriel is read from the world, the way /tp
+  finds a building, teleport.ts namedPlace) and the town's notice board
+  (MERCHANT_GUILD_SITES). A place whose outside door the server cannot read
+  is said to be in its hold.
+
+  What a clue does at the door: nothing more. Patrick's answer on the
+  report page (7 Dec 2026): a clue only points, and every tier stays
+  offered to everybody; the page names the place, says where it is and how
+  deep it goes.
+*/
+(function () {
+  'use strict';
+  var g = (typeof globalThis !== 'undefined') ? globalThis : this;
+  var TAMRIEL = '3c:skyrim.esm';
+  // Skyrim's x grows to the east and its y to the north.
+  var WAYS = ['east', 'north-east', 'north', 'north-west', 'west', 'south-west', 'south', 'south-east'];
+  var NEAR = 25000, FAR = 60000;
+  var DAY_MS = 24 * 60 * 60 * 1000;
+
+  function lower(s) { return String(s || '').toLowerCase(); }
+  function rlog(what) { console.log('[dungeon rumours] ' + what); }
+
+  function places() {
+    var loot = g.__thornswoodDungeonLoot;
+    return (loot && Array.isArray(loot.TIER_PLACES)) ? loot.TIER_PLACES : [];
+  }
+  function deepest(place) {
+    var t = (place.tiers || []).map(Number);
+    return t.length ? Math.max.apply(null, t) : 0;
+  }
+  var guildTowns = null;
+  function townOf(hold) {
+    if (!guildTowns) {
+      guildTowns = {};
+      var sites = [];
+      try { sites = table('MERCHANT_GUILD_SITES'); } catch (e) { rlog('no guild sites: ' + e); sites = []; }
+      for (var i = 0; i < sites.length; i++) { guildTowns[sites[i].hold] = sites[i]; }
+    }
+    return guildTowns[hold] || null;
+  }
+  var traders = null;
+  function traderHold(merchantRef) {
+    if (!traders) {
+      try { traders = table('MERCHANT_TRADERS').byRef || {}; } catch (e) { rlog('no trader catalogue: ' + e); traders = {}; }
+    }
+    var key = lower(merchantRef);
+    for (var ref in traders) {
+      if (Object.prototype.hasOwnProperty.call(traders, ref) && lower(ref) === key) return traders[ref].hold || '';
+    }
+    return '';
+  }
+
+  // The outside door of each place, read once it can be read.
+  var spots = {};
+  function spotOf(place) {
+    if (Object.prototype.hasOwnProperty.call(spots, place.name)) return spots[place.name];
+    var doors = typeof BUILDING_BY_DOOR !== 'undefined' ? BUILDING_BY_DOOR : {};
+    var rooms = {};
+    (place.cells || []).forEach(function (c) { rooms[lower(c)] = true; });
+    for (var door in doors) {
+      if (!Object.prototype.hasOwnProperty.call(doors, door) || !rooms[lower(doors[door])]) continue;
+      var id = 0, pos = null, where = '';
+      try { id = idOf(door); } catch (e) { rlog('door ' + door + ' of ' + place.name + ' has no id: ' + e); id = 0; }
+      if (!id) continue;
+      try { where = lower(mp.get(id, 'worldOrCellDesc')); pos = mp.get(id, 'pos'); } catch (e2) { rlog('door ' + door + ' of ' + place.name + ' cannot be read: ' + e2); continue; }
+      if (where !== TAMRIEL || !pos) continue;
+      spots[place.name] = { x: Number(pos[0]), y: Number(pos[1]) };
+      return spots[place.name];
+    }
+    return null;
+  }
+  /* A guild town's notice board as a point in Tamriel; one indoors (Raven Rock's inn) is none. */
+  function pointOf(town) {
+    return town && !town.cell ? { x: Number(town.x), y: Number(town.y) } : null;
+  }
+  function holdWords(hold) {
+    return /^the /.test(hold) ? hold : hold + ' hold';
+  }
+  /* Where a place is, in words: the way from its hold's guild town and how far. */
+  function whereIs(place) {
+    var town = townOf(place.hold), at = pointOf(town), spot = spotOf(place);
+    if (!at || !spot) return 'somewhere in ' + holdWords(place.hold);
+    var dx = spot.x - at.x, dy = spot.y - at.y;
+    var far = Math.sqrt(dx * dx + dy * dy);
+    var way = WAYS[((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) % 8) + 8) % 8];
+    if (far < NEAR) return 'a short way ' + way + ' of ' + town.place;
+    if (far < FAR) return way + ' of ' + town.place;
+    return 'far to the ' + way + ' of ' + town.place;
+  }
+  function tiersWords(place) {
+    var t = (place.tiers || []).map(Number);
+    if (t.length === 1) return 'Its door offers tier ' + t[0] + ' only.';
+    return 'Its door offers tiers ' + t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1] + '.';
+  }
+  function placeOfRoom(cell) {
+    var key = lower(cell), all = places();
+    for (var i = 0; i < all.length; i++) {
+      var p = all[i];
+      if ((p.cells || []).some(function (c) { return lower(c) === key; })) return p;
+      for (var t in (p.copies || {})) {
+        var cells = p.copies[t].cells || {};
+        for (var c in cells) { if (lower(cells[c]) === key) return p; }
+      }
+    }
+    return null;
+  }
+  /* How far a place's outside door is from a point; a place the server cannot place is farthest. */
+  function distance(point, place) {
+    var s = spotOf(place);
+    if (!point || !s) return Infinity;
+    return Math.sqrt((point.x - s.x) * (point.x - s.x) + (point.y - s.y) * (point.y - s.y));
+  }
+  function byNearness(point, list) {
+    return list.map(function (p) { return { p: p, d: distance(point, p) }; }).sort(function (a, b) {
+      if (a.d !== b.d) return a.d < b.d ? -1 : 1;
+      return a.p.name < b.p.name ? -1 : a.p.name > b.p.name ? 1 : 0;
+    }).map(function (row) { return row.p; });
+  }
+  function turn(text) {
+    var n = 0;
+    for (var i = 0; i < text.length; i++) n = (n * 31 + text.charCodeAt(i)) >>> 0;
+    return n;
+  }
+
+  /*
+    The rumour a guild trader tells today, or '' when there is no place to
+    tell of. A place in the trader's own hold; in a hold with none, one of the
+    two nearest its guild town.
+  */
+  function rumour(merchantRef, now) {
+    var hold = traderHold(merchantRef);
+    if (!hold) return '';
+    var all = places();
+    var here = all.filter(function (p) { return p.hold === hold; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
+    // A hold with no such place hears of the two nearest its town; Solstheim,
+    // over the sea, of the first two by name.
+    if (!here.length) here = byNearness(pointOf(townOf(hold)), all).slice(0, 2);
+    if (!here.length) return '';
+    var day = Math.floor((now === undefined ? Date.now() : now) / DAY_MS);
+    var place = here[(day + turn(lower(merchantRef))) % here.length];
+    return 'Talk in the shop is of ' + place.name + ', ' + whereIs(place) + '. ' + tiersWords(place);
+  }
+
+  /*
+    The clue in the chest that starts a tier 1 run: a place that goes to tier
+    3 or deeper, the nearest to this one first, a different one each run.
+  */
+  function clue(cell, run) {
+    var from = placeOfRoom(cell);
+    if (!from) return '';
+    var deep = places().filter(function (p) { return p.name !== from.name && deepest(p) >= 3; });
+    if (!deep.length) return '';
+    var list = byNearness(spotOf(from), deep);
+    var place = list[(Math.max(1, Number(run) || 1) - 1) % list.length];
+    return 'Tucked in it is a torn page of an expedition report. It names ' + place.name + ', ' + whereIs(place) +
+      ', and says its halls go down to tier ' + deepest(place) + '.';
+  }
+
+  g.__thornswoodDungeonRumours = { rumour: rumour, clue: clue, whereIs: whereIs };
+})();
+// ==== end thornswood dungeon rumours ====
 // ==== thornswood trade ships ====
 /*
   TRADE SHIPS ON THE SERVER (#511), ON WHEREVER THE GAMEMODE RUNS (#5558).
@@ -49924,6 +50312,12 @@ return module.exports;
       skillCap:P.TABLE&&P.TABLE.limits&&P.TABLE.limits.skillCap,
       pointEffects:P.TUNING&&P.TUNING.perPoint,
       unlocks: P.unlockChoices ? P.unlockChoices(s) : undefined,
+      /*
+        The whole tree as the menu draws it (#9823): every branch, group and
+        skill with the drawing's words, this character's points, and whether a
+        point can go in and why not. See treeBranches in progression.
+      */
+      treeBranches: P.treeBranches ? P.treeBranches(s) : undefined,
       changeChoices: !creating && P.changeCost ? {
         class: {used:P.changeCount(s,'class'),cost:P.changeCost(s,'class')},
         profession: {used:P.changeCount(s,'profession'),cost:P.changeCost(s,'profession')}
@@ -58675,6 +59069,8 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
                '/banaccount', '/unbanaccount', '/pk',
                // An admin undoing a PK made by mistake (#1010, 29 September).
                '/unpk',
+               // One character held in a realm for a set time (#9812).
+               '/banish', '/unbanish',
                // A wound, a disease or an agreed loss written onto somebody
                // by staff (#1383). See the injury and disease block.
                '/hurt',
@@ -59057,7 +59453,8 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
   // The words handle() refuses to anybody on no list (isPlaytester covers dev,
   // staff and admin too), before it ever asks for a character.
   var GATED_WORDS = ['/give', '/spawn', '/tp', '/goto', '/to', '/where', '/kick', '/freeze',
-    '/unfreeze', '/bring', '/silence', '/unsilence', '/warn', '/spawnat', '/ban', '/unban', '/pk'];
+    '/unfreeze', '/bring', '/silence', '/unsilence', '/warn', '/spawnat', '/ban', '/unban', '/pk',
+    '/banish', '/unbanish'];
 
   /* With thornswoodRequirePass on, no pass shown yet for this profile (#410). */
   function passHeld(profileId) {
@@ -59254,6 +59651,12 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       out['soul cairn'] = { desc: cairn.ARRIVAL.desc, pos: cairn.ARRIVAL.pos.slice(), rot: cairn.ARRIVAL.rot.slice(),
                             town: 'the Soul Cairn' };
     }
+    // The realms only a quest carries somebody into (#9767).
+    for (var q = 0; q < REALMS.length; q++) {
+      var spot = realmSpot(REALMS[q]);
+      if (!spot) { continue; }
+      out[REALMS[q].key] = { desc: REALMS[q].desc, pos: spot.pos, rot: spot.rot, town: REALMS[q].name, part: true };
+    }
     /*
       EVERY CARRIAGE AND FERRY STOP, BY ITS NAME (#7172). "/tp Mixwater Mill"
       found nothing: a village is no building, so BUILDING_NAME has no row for
@@ -59275,6 +59678,40 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     }
     return out;
   }
+
+  /*
+    THE REALMS A QUEST CARRIES SOMEBODY INTO (#9767). /tp knows a building by
+    the door on its street and stands people in front of it. Two of the
+    Daedric princes' realms have no such door. The Misty Grove's one way in is
+    a door in Morvunskar that Skyrim.esm starts switched off until Sanguine's
+    quest, so /tp stood people in Morvunskar, on the wrong side of a door
+    nobody can see. Pelagius' Mind is a world of its own that no door in
+    Skyrim leads to: Sheogorath's quest moves the person there. The server
+    runs neither quest.
+
+    So each is a place here, on the spot the game itself puts somebody who
+    arrives, read out of the records the server loaded: where the Misty
+    Grove's door puts whoever walks through it (its teleport, XTEL), and in
+    Pelagius' Mind the heading marker made with the quest's teleport trigger
+    (85c53, beside 85c54 and 85c55), where it is placed (DATA). Both are only reached by somebody who may use /tp, or by whoever
+    staff send. Nothing opens a door to either.
+  */
+  var REALMS = [
+    { key: 'misty grove', name: 'the Misty Grove', desc: '3d62b:Skyrim.esm', door: '3dc45:Skyrim.esm' },
+    { key: "pelagius' mind", name: "Pelagius' Mind", desc: '34240:Skyrim.esm', marker: '85c53:Skyrim.esm' }
+  ];
+
+  /** Where somebody arrives in a realm, or null when the records do not say. */
+  function realmSpot(realm) {
+    var id = 0;
+    try { id = idOf(realm.door || realm.marker); } catch (e) { id = 0; }
+    if (!id) { return null; }
+    if (realm.door) { return teleportOf(id); }
+    var f = fieldOf(id, 'DATA', 24);
+    return f ? spotIn(f.view, 0) : null;
+  }
+  // For /banish (banish.ts, #9812), which holds people in one of them.
+  if (typeof globalThis !== 'undefined') { globalThis.__thornswoodRealms = { list: REALMS, spot: realmSpot }; }
 
   /** The carriages block's stops, or none while it is not loaded. */
   function rideStops() {
@@ -59367,6 +59804,8 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         // the name Bleak Falls Barrow; the real place is the Temple, which
         // is given that name too below (#8558).
         if (building === BLEAK_FALLS_DEMO) { continue; }
+        // A realm is in places(), at the spot inside it (#9767).
+        if (REALMS.some(function (r) { return r.desc === building; })) { continue; }
         if (!BUILDING_NAME[building]) { continue; }
         if (!byBuilding[building]) { byBuilding[building] = []; }
         if (byBuilding[building].length < 6) { byBuilding[building].push(door); }
@@ -59742,25 +60181,37 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     door there.
   */
   function teleportOf(id) {
+    var f = fieldOf(id, 'XTEL', 28);
+    if (!f) { return null; }
+    var to = 0;
+    try { to = Number(f.toGlobal(f.view.getUint32(0, true))) >>> 0; } catch (e) { return null; }
+    if (!to) { return null; }
+    var spot = spotIn(f.view, 4);
+    return { to: to, pos: spot.pos, rot: spot.rot };
+  }
+
+  /* One field of a placed reference's record, at least that many bytes long, or null. */
+  function fieldOf(id, type, least) {
     var found = null;
     try { found = mp.lookupEspmRecordById(id >>> 0); } catch (e) { return null; }
     var rec = found && found.record;
     if (!rec || String(rec.type) !== 'REFR' || !rec.fields) { return null; }
     for (var i = 0; i < rec.fields.length; i++) {
       var f = rec.fields[i];
-      if (!f || f.type !== 'XTEL' || !f.data || f.data.length < 28) { continue; }
-      var v = new DataView(f.data.buffer, f.data.byteOffset, f.data.length);
-      var to = 0;
-      try { to = Number(found.toGlobalRecordId(v.getUint32(0, true))) >>> 0; } catch (e) { return null; }
-      if (!to) { return null; }
-      var deg = 180 / Math.PI;
-      return {
-        to: to,
-        pos: [v.getFloat32(4, true), v.getFloat32(8, true), v.getFloat32(12, true)],
-        rot: [v.getFloat32(16, true) * deg, v.getFloat32(20, true) * deg, v.getFloat32(24, true) * deg]
-      };
+      if (!f || f.type !== type || !f.data || f.data.length < least) { continue; }
+      return { view: new DataView(f.data.buffer, f.data.byteOffset, f.data.length),
+               toGlobal: function (x) { return found.toGlobalRecordId(x); } };
     }
     return null;
+  }
+
+  /* A position and a facing as a record holds them, six floats, the facing in degrees. */
+  function spotIn(v, at) {
+    var deg = 180 / Math.PI;
+    return {
+      pos: [v.getFloat32(at, true), v.getFloat32(at + 4, true), v.getFloat32(at + 8, true)],
+      rot: [v.getFloat32(at + 12, true) * deg, v.getFloat32(at + 16, true) * deg, v.getFloat32(at + 20, true) * deg]
+    };
   }
 
   /* The door's cell, and the spot in front of it, or { none } when it has none. */
@@ -59820,10 +60271,10 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
                    : { why: named[want].name + ' is in the load order but the server ' +
                             'cannot find a door into it, so there is nowhere to stand.' };
     }
-    // Part of a stop's name (#7172) counts as part of a building's does.
+    // Part of a stop's name (#7172) or a realm's (#9767) counts as part of a building's does.
     var hits = [];
     for (var sk in table) {
-      if (!Object.prototype.hasOwnProperty.call(table, sk) || !table[sk].stop) { continue; }
+      if (!Object.prototype.hasOwnProperty.call(table, sk) || !(table[sk].stop || table[sk].part)) { continue; }
       if (sk.indexOf(want) !== -1) { hits.push({ stop: sk, name: table[sk].town }); }
     }
     for (var key in named) {
@@ -61198,10 +61649,10 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         toProfile(profileId, 'Staff have you frozen in place, so you cannot teleport yourself. Ask another staff member to move or release you.');
         return;
       }
-      // The dead for good stay in the Soul Cairn (#7475).
-      var cairnTp = globalThis.__thornswoodSoulCairn;
-      var deadTp = cairnTp && cairnTp.refuseMove ? cairnTp.refuseMove(profileId, where.desc) : '';
-      if (deadTp) { toProfile(profileId, deadTp); return; }
+      // The dead for good stay in the Soul Cairn (#7475), the banished in their realm (#9812).
+      var banishTp = globalThis.__thornswoodBanish;
+      var boundTp = banishTp ? banishTp.refuseMove(profileId, where.desc) : '';
+      if (boundTp) { toProfile(profileId, boundTp); return; }
       try {
         mp.set(actorId, 'locationalData', {
           cellOrWorldDesc: where.desc, pos: where.pos, rot: where.rot
@@ -81424,15 +81875,15 @@ module.exports = {
     }
     var back = backSpot(actorId, here);
     var dest, how, templeName = '';
-    // The dead for good stay in the Soul Cairn (#7475): back a few steps only
-    // when those steps are in it, else where the dead arrive.
-    var cairn = g.__thornswoodSoulCairn;
-    var bound = !!(cairn && cairn.holds(pid));
-    if (bound && back && !cairn.inIt(back.desc)) { back = null; }
+    // The dead for good stay in the Soul Cairn (#7475) and the banished in
+    // their realm (#9812): back a few steps only when those steps are in it,
+    // else where they arrive.
+    var bound = g.__thornswoodBoundTo ? g.__thornswoodBoundTo(pid) : null;
+    if (bound && back && !bound.inIt(back.desc)) { back = null; }
     if (bound && !back) {
-      dest = { desc: cairn.ARRIVAL.desc, pos: cairn.ARRIVAL.pos.slice(), rot: cairn.ARRIVAL.rot.slice() };
-      how = 'soul cairn';
-      templeName = 'where the dead arrive in the Soul Cairn';
+      dest = { desc: bound.arrival.desc, pos: bound.arrival.pos.slice(), rot: bound.arrival.rot.slice() };
+      how = bound.how;
+      templeName = bound.name;
     } else if (back) {
       dest = { desc: back.desc, pos: back.pos.slice(), rot: (back.rot || [0, 0, 0]).slice() };
       how = 'trail';
@@ -81676,6 +82127,7 @@ module.exports = {
     { role: 'staff', syntax: '/warn <person> <why>, /kick <person> [why]', text: 'Warn someone or end their session.' },
     { role: 'staff', syntax: '/ban <person> <length> <why>, /banaccount <person> <length> <why>', text: 'Ban one character or their account.' },
     { role: 'staff', syntax: '/unban <person>, /unbanaccount <person>, /note <person> <text>', text: 'Lift a ban or keep a staff note.' },
+    { role: 'staff', syntax: '/banish <person> <realm> <length> <why>, /unbanish <person>', text: 'Hold one character in the Misty Grove or Pelagius\' Mind for a set time, or end it.' },
     { role: 'staff', syntax: '/pk <person> <why>', text: 'Kill a character for good; its owner plays it only in the Soul Cairn.' },
     { role: 'staff', syntax: '/hurt <person> [what], /despawn', text: 'Inspect or set a scene injury, or remove a spawned creature.' },
     { role: 'admin', syntax: '/unpk <person or character> <why>', text: 'Undo a permanent death made by mistake.' },
@@ -81832,6 +82284,10 @@ module.exports = {
                                           character, or what they carry (#1383;
                                           the injury and disease block says what)
 
+  /banish <person> <realm> <how long> <why> and /unbanish <person> hold one
+  character in the Misty Grove or Pelagius' Mind for a set time (#9812). The
+  banish block (banish.ts) says how; its rows are in this block's book.
+
   One character or the whole account, and PK, are Patrick's of 28 September
   (#1010). A PK is not a ban: the character is kept rather than deleted, the
   account can make a new character in the slot it freed, and it is quiet:
@@ -81889,7 +82345,7 @@ module.exports = {
 
   var WORDS_STAFF = ['/kick', '/freeze', '/unfreeze', '/bring', '/goto', '/to',
                      '/silence', '/unsilence', '/warn', '/spawnat',
-                     '/ban', '/unban', '/note', '/banaccount', '/unbanaccount', '/pk', '/unpk',
+                     '/ban', '/unban', '/note', '/banaccount', '/unbanaccount', '/pk', '/unpk', '/banish', '/unbanish',
                      '/hurt', '/despawn', '/craftstaff', '/downstaff', '/unclaim',
                      '/menustaff'];
   var DESPAWN_REACH = 1500;         // units: about 21 m, the creature beside or near you
@@ -81914,7 +82370,7 @@ module.exports = {
   var SILENCE_PUSH_MS = 30000;      // the voice service is told again this often
 
   // On globalThis, so a hot reload keeps who is frozen and who is silenced.
-  if (!g.__thornswoodStaffState) { g.__thornswoodStaffState = { frozen: {}, silenced: {} }; }
+  if (!g.__thornswoodStaffState) { g.__thornswoodStaffState = { frozen: {}, silenced: {}, banished: {} }; }
   var state = g.__thornswoodStaffState;
   var restraintGeneration = (g.__thornswoodRestraintGeneration || 0) + 1;
   g.__thornswoodRestraintGeneration = restraintGeneration;
@@ -81952,13 +82408,32 @@ module.exports = {
     }
     return out;
   }
+  /* Somebody held in a realm (#9812, banish.ts): which one, until when (0 is
+     for good), who by, why, and where they go back to, null until taken there. */
+  function banishment(v) {
+    if (!object(v) || typeof v.realm !== 'string' || !v.realm || v.realm.length > 100 ||
+        !Number.isSafeInteger(v.until) || v.until < 0 || !Number.isSafeInteger(v.by) || !(v.by > 0) ||
+        typeof v.why !== 'string' || !v.why || v.why.length > 300) { throw new Error('invalid banishment'); }
+    var from = v.from;
+    if (from !== null && (!object(from) || typeof from.desc !== 'string' || !from.desc || from.desc.length > 512 ||
+        !vector(from.pos) || !vector(from.rot))) { throw new Error('invalid way back from a banishment'); }
+    return { realm: v.realm, until: v.until, by: v.by, why: v.why,
+             from: from ? { desc: from.desc, pos: from.pos.slice(), rot: from.rot.slice() } : null };
+  }
   function restraintDocument(v) {
     if (!object(v) || v.version !== 1 || !Number.isSafeInteger(v.revision) || v.revision < 0 ||
         !object(v.frozen) || !object(v.silenced)) { throw new Error('invalid restraint book'); }
     var wipes = v.clearedWipes === undefined ? [] : v.clearedWipes;
     if (!Array.isArray(wipes) || wipes.some(function (id) { return typeof id !== 'string' || !/^[0-9a-f]{32}$/.test(id); }) ||
         new Set(wipes).size !== wipes.length) { throw new Error('invalid freeze-wipe receipts'); }
-    var out = { version: 1, revision: v.revision, frozen: {}, silenced: {}, clearedWipes: wipes.slice() };
+    // A book written before anybody could be banished names nobody.
+    var banished = v.banished === undefined ? {} : v.banished;
+    if (!object(banished)) { throw new Error('invalid banishments'); }
+    var out = { version: 1, revision: v.revision, frozen: {}, silenced: {}, banished: {}, clearedWipes: wipes.slice() };
+    Object.keys(banished).forEach(function (k) {
+      if (!profileKey(k)) { throw new Error('invalid banished profile'); }
+      out.banished[k] = banishment(banished[k]);
+    });
     Object.keys(v.frozen).forEach(function (k) {
       if (!profileKey(k)) { throw new Error('invalid frozen profile'); }
       out.frozen[k] = anchor(v.frozen[k]);
@@ -81994,7 +82469,7 @@ module.exports = {
     return bytes;
   }
   function acceptRestraints(doc, bytes) {
-    state.frozen = doc.frozen; state.silenced = doc.silenced;
+    state.frozen = doc.frozen; state.silenced = doc.silenced; state.banished = doc.banished;
     restraintRevision = doc.revision; restraintBytes = bytes; restraintsReady = true;
     g.__thornswoodRestraintBookKnown = restraintFile;
     restraintWipes = doc.clearedWipes;
@@ -82024,7 +82499,7 @@ module.exports = {
     if (!restraintReady()) { return false; }
     try {
       if (readRestraintBytes() !== restraintBytes) { throw new Error('restraint book changed outside its current writer'); }
-      var doc = restraintDocument({ version: 1, revision: restraintRevision + 1, frozen: state.frozen, silenced: state.silenced, clearedWipes: restraintWipes });
+      var doc = restraintDocument({ version: 1, revision: restraintRevision + 1, frozen: state.frozen, silenced: state.silenced, banished: state.banished, clearedWipes: restraintWipes });
       change(doc);
       doc = restraintDocument(doc);
       var next = encodeRestraints(doc);
@@ -82061,15 +82536,18 @@ module.exports = {
       var unseen = wipes.filter(function (id) { return restraintWipes.indexOf(id) === -1; });
       var freezes = Object.keys(state.frozen).filter(function (pid) { return unseen.length || who.profile(pid); });
       var silences = Object.keys(state.silenced).filter(function (pid) { return who.profile(pid); });
+      // A way back is a place, so a banishment goes with the freezes at a wipe.
+      var banished = Object.keys(state.banished).filter(function (pid) { return unseen.length || who.profile(pid); });
       var saved = true;
-      if (freezes.length || silences.length || unseen.length) {
+      if (freezes.length || silences.length || banished.length || unseen.length) {
         saved = saveRestraints(function (doc) {
           freezes.forEach(function (pid) { delete doc.frozen[pid]; });
           silences.forEach(function (pid) { delete doc.silenced[pid]; });
+          banished.forEach(function (pid) { delete doc.banished[pid]; });
           doc.clearedWipes = doc.clearedWipes.concat(unseen);
         });
       }
-      return { saved: saved, counts: { freezes: freezes.length, silences: silences.length, wipes: unseen.length } };
+      return { saved: saved, counts: { freezes: freezes.length, silences: silences.length, banished: banished.length, wipes: unseen.length } };
     });
   }
   // Bans made here, until the door's next list carries them; and who is
@@ -82598,10 +83076,11 @@ module.exports = {
   function moveStaffPerson(mover, movedPid, dest, caller) {
     var frozen, who;
     if (!currentRestraints()) { sayTo(caller, 'The staff module was reloaded. Use the current command again.'); return false; }
-    // The dead for good stay in the Soul Cairn (#7475); the living may be brought in.
-    var cairn = g.__thornswoodSoulCairn;
-    var dead = cairn && cairn.refuseMove ? cairn.refuseMove(movedPid, dest.desc) : '';
-    if (dead) { sayTo(caller, dead + ' No movement was requested.'); return false; }
+    // The dead for good stay in the Soul Cairn (#7475) and the banished in
+    // their realm (#9812); anybody else may be brought in.
+    var banish = g.__thornswoodBanish;
+    var bound = banish ? banish.refuseMove(movedPid, dest.desc) : '';
+    if (bound) { sayTo(caller, bound + ' No movement was requested.'); return false; }
     if (!restraintReady()) { sayTo(caller, 'Staff restraint authority is unavailable. No movement was requested.'); return false; }
     frozen = state.frozen[movedPid];
     if (frozen) {
@@ -83483,7 +83962,7 @@ module.exports = {
     }
 
     var me = actorId ? nameOf(actorId) : ('profile ' + pid);
-    if (['/freeze', '/unfreeze', '/silence', '/unsilence'].indexOf(word) !== -1 && !restraintReady()) {
+    if (['/freeze', '/unfreeze', '/silence', '/unsilence', '/banish', '/unbanish'].indexOf(word) !== -1 && !restraintReady()) {
       tell(pid, 'Staff restraint authority is unavailable. The private restraint book must be repaired before changing it.');
       return true;
     }
@@ -83601,6 +84080,11 @@ module.exports = {
         word === '/banaccount' || word === '/unbanaccount' || word === '/pk') {
       return banOrNote(word, words, pid, me, takePerson(words));
     }
+    // Held in a realm for a set time (#9812): the banish block answers it.
+    if (word === '/banish' || word === '/unbanish') {
+      if (!g.__thornswoodBanish) { tell(pid, 'Banishing is not running on this server right now. Nothing was done.'); return true; }
+      return g.__thornswoodBanish.command(word, pid, me, takePerson(words));
+    }
     var them = gotoPerson || takePerson(words);
     if (gotoPerson && gotoPerson.actorId && gotoPerson.rest.length) {
       tell(pid, 'Use a single character number for the destination.');
@@ -83709,6 +84193,7 @@ module.exports = {
   g.__thornswoodStaff = {
     command: command, find: find, takePerson: takePerson, unproven: unproven, record: record, fromSite: fromSite,
     authorizeTool: authorizeTool, goToHabitat: goToHabitat, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);}, announcementCall:function(row,done){siteCall('announcements',row,done);},
+    noteCall: function (row, done) { siteCall('note', row, done); }, restraintSaveWhy: restraintSaveWhy, samePerson: samePerson, untilText: untilText,
     tradeLogCall:function(row,done){siteCall('trade-log',row,done);},
     freezeTick: freezeTick, pushSilenced: pushSilenced, silencedFor: silencedFor,
     restraintAdmission: function (pid) { return restraintReady() && !(state.frozen[pid] && state.frozen[pid].pending); },
@@ -83961,6 +84446,324 @@ module.exports = {
   slog('ready: the dead for good arrive at ' + ARRIVAL.desc + ' ' + ARRIVAL.pos.map(Math.round).join(','));
 })();
 // ==== end thornswood soul cairn ====
+// ---------------------------------------------------------------------------
+// /BANISH: HELD IN A REALM FOR A SET TIME, INSTEAD OF A BAN (#9812).
+//
+//    /banish <person> <realm> <how long> <why>   this one character: into the
+//                                  Misty Grove or Pelagius' Mind, for 30m, 2h,
+//                                  3d, 1w or forever
+//    /unbanish <person>            ends it now, also for somebody who has left
+//
+// Patrick, 21 Dec 2026 (q-9767-realm-sentence, A): staff hold somebody in one
+// of the realms only a quest leads into (REALMS in teleport.ts, #9767), timed
+// on the real clock like /ban. It is on the one character; the account's
+// others can still play. When it ends they go back to where they were taken
+// from.
+//
+// WHERE IT IS KEPT: in the staff block's restraint book, beside the freezes
+// and the silences (staff.ts), so a restart, a hot reload and logging out
+// change nothing, and staff are told nothing was done when it could not be
+// saved. One row a character: { realm, until (0 is for good), by, why, from },
+// from being where they go back to, or null while they have not been taken
+// yet (banished while away, or still making the character). Somebody who
+// already stood in the realm when it began goes back to where a death there
+// would wake them, since going back to the realm would leave them in it.
+//
+// HOW IT KEEPS THEM THERE is how the Soul Cairn keeps the dead for good
+// (#7475): by what moves people, not by noticing them outside and moving them
+// back.
+//   - the first time this session a held one is seen in the world outside the
+//     realm, it is taken to the arrival, once;
+//   - dying, dead at login, /stuck, /tp, /tpto and every staff move ask
+//     __thornswoodBoundTo below, which answers for the dead for good first and
+//     for the banished after;
+//   - the realm's own door out (EXITS) refuses their press (refuseDoor).
+//   One the tick finds outside after its arrival was moved by something that
+//   does not ask: the log says where it stood, once, and nothing moves it, so
+//   the cause is found and fixed there.
+//
+// A freeze or a PK outranks it: somebody frozen is not banished until staff
+// let them go, and one that ends meanwhile waits for the same.
+// ---------------------------------------------------------------------------
+// ==== thornswood banish ====
+(function () {
+  'use strict';
+  var g = globalThis;
+  var TICK_MS = 1000;
+  var WHY_MOST = 300;
+  var LAST_DATE = 8.64e15;          // the last moment a Date holds
+
+  /* What people call each realm, and the doors that lead out of it: the
+     Misty Grove's own door to Morvunskar, which Skyrim.esm leaves switched on.
+     No door leads out of Pelagius' Mind. */
+  var WORDS = {
+    'misty grove': ['misty grove', 'the misty grove', 'misty', 'grove'],
+    "pelagius' mind": ['pelagius mind', 'pelagiuss mind', 'mind of pelagius', 'pelagius']
+  };
+  var EXITS = { 'misty grove': ['3dc3f:Skyrim.esm'], "pelagius' mind": [] };
+
+  /* By actor, kept across a hot reload: who has been placed this session, who
+     was said to stand outside, and whose end could not be done or saved, which
+     waits for their next session or a reload rather than being tried again
+     every second. */
+  var state = g.__thornswoodBanishState || (g.__thornswoodBanishState = {});
+  ['placed', 'saidOutside'].forEach(function (m) { if (!state[m]) { state[m] = {}; } });
+  state.unfinished = {};
+  var pruneFailed = false;
+
+  function blog(text) { log('banish: ' + text); }
+  function lower(s) { return String(s || '').toLowerCase(); }
+  function staff() { return g.__thornswoodStaff || null; }
+  function book() { var s = staff(); return (s && s.state && s.state.banished) || {}; }
+  function tell(pid, text) { var s = staff(); if (s && pid) { s.tell(pid, text); } }
+
+  function realmOf(key) {
+    var r = g.__thornswoodRealms, list = (r && r.list) || [];
+    for (var i = 0; i < list.length; i++) { if (list[i].key === key) { return list[i]; } }
+    return null;
+  }
+  /* The spot somebody arrives on, or null when the load order does not say. */
+  function arrivalOf(key) {
+    var realm = realmOf(key), spot = realm ? g.__thornswoodRealms.spot(realm) : null;
+    return spot ? { desc: realm.desc, pos: spot.pos.slice(), rot: spot.rot.slice() } : null;
+  }
+  function nameOf(key) { var r = realmOf(key); return r ? r.name : key; }
+  function inRealm(key, desc) { var r = realmOf(key); return !!r && lower(r.desc) === lower(desc); }
+
+  /* The row that holds this character now, or null: over, or never banished. */
+  function rowOf(pid, now) {
+    var b = book(), n = Number(pid) || 0;
+    if (!(n > 0) || !Object.prototype.hasOwnProperty.call(b, n)) { return null; }
+    return (b[n].until === 0 || b[n].until > now) ? b[n] : null;
+  }
+  function untilText(row) { return staff().untilText(row.until); }
+
+  // --------------------------------------------- who may not leave, and where --
+  /*
+    WHERE SOMEBODY IS BOUND, for everything that moves people: null for nearly
+    everybody, else { name, arrival, inIt(desc), refusal, wake() }. The dead
+    for good are the Soul Cairn block's; the banished are this one's.
+  */
+  function boundTo(pid) {
+    var cairn = g.__thornswoodSoulCairn;
+    if (cairn && cairn.holds(pid)) {
+      return { name: 'where the dead arrive in the Soul Cairn', how: 'soul cairn', arrival: cairn.ARRIVAL,
+               inIt: cairn.inIt, refusal: cairn.REFUSED, wake: cairn.wake };
+    }
+    var row = rowOf(pid, Date.now());
+    var arrival = row ? arrivalOf(row.realm) : null;
+    if (!arrival) { return null; }
+    return {
+      name: 'the way into ' + nameOf(row.realm), how: 'banished', arrival: arrival,
+      inIt: function (desc) { return inRealm(row.realm, desc); },
+      refusal: 'That character is banished to ' + nameOf(row.realm) + ' ' + untilText(row) + ', and stays there until then or until staff end it.',
+      wake: function () {
+        return { destination: nameOf(row.realm), slot: 'arrival', cell: arrival.desc, desc: arrival.desc,
+                 pos: arrival.pos.slice(), rot: arrival.rot.slice(), hold: null, crimeFaction: null,
+                 reason: 'banished', via: 'banish' };
+      }
+    };
+  }
+  /* '' when this profile may be moved to desc, else the sentence that says why not. */
+  function refuseMove(pid, desc) {
+    var bound = boundTo(pid);
+    return (!bound || bound.inIt(desc)) ? '' : bound.refusal;
+  }
+  /* A press on the realm's own way out by somebody held in it: the line that
+     refuses it, or '' to let the press through. */
+  function refuseDoor(refrId, actorId) {
+    var b = book(), any = false;
+    for (var k in b) { if (Object.prototype.hasOwnProperty.call(b, k)) { any = true; break; } }
+    if (!any) { return ''; }
+    var pid = 0;
+    try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return ''; }
+    var row = rowOf(pid, Date.now());
+    if (!row || !(EXITS[row.realm] || []).some(function (d) { return idOf(d) === Number(refrId); })) { return ''; }
+    return 'You are banished to ' + nameOf(row.realm) + ' ' + untilText(row) + '. This way does not open for you.';
+  }
+
+  // ------------------------------------------------------- taken, and back --
+  function placeOf(actorId) {
+    try {
+      var desc = mp.get(actorId, 'worldOrCellDesc'), pos = mp.get(actorId, 'pos'), rot = mp.get(actorId, 'angle');
+      if (typeof desc !== 'string' || !desc || !vector(pos) || !vector(rot)) { return null; }
+      return { desc: desc, pos: pos.slice(), rot: rot.slice() };
+    } catch (e) { return null; }
+  }
+  function vector(v) { return Array.isArray(v) && v.length === 3 && v.every(function (n) { return typeof n === 'number' && isFinite(n); }); }
+  function moveTo(actorId, where) {
+    mp.set(actorId, 'locationalData', { cellOrWorldDesc: where.desc, pos: where.pos.slice(), rot: where.rot.slice() });
+    var stuck = g.__thornswoodStuck;
+    if (stuck && stuck.resetTrail) { stuck.resetTrail(actorId); }
+  }
+  /* Where they go back to when it ends: where they stand, or, for one already
+     in the realm, where a death there wakes. */
+  function wayBack(key, here, actorId) {
+    if (!inRealm(key, here.desc)) { return here; }
+    var a = resolveArrival({ desc: here.desc, pos: here.pos, cameIn: cameInOf(actorId) });
+    return a ? { desc: a.desc, pos: a.pos.slice(), rot: a.rot.slice() } : null;
+  }
+  function creating(actorId) {
+    var cc = g.__thornswoodChargen;
+    try { return !!(cc && typeof cc.inCreation === 'function' && cc.inCreation(actorId)); } catch (e) { return false; }
+  }
+  function dead(actorId) { try { return !!mp.get(actorId, 'isDead'); } catch (e) { return false; } }
+
+  /* The first time this session a held one is seen in the world, once. */
+  function arrive(pid, actorId, row) {
+    var here = placeOf(actorId);
+    if (!here) { return; }
+    state.placed[actorId] = pid;
+    var arrival = arrivalOf(row.realm);
+    if (!arrival) { blog('profile ' + pid + ' is banished to ' + nameOf(row.realm) + ', which this load order does not hold; nothing moved'); return; }
+    if (!row.from) {
+      // Where they were taken from, saved before the move, so the end finds it.
+      var back = wayBack(row.realm, here, actorId);
+      var why = staff().restraintSaveWhy(function (doc) { doc.banished[pid].from = back; });
+      if (why) { blog('profile ' + pid + ' was not taken to ' + nameOf(row.realm) + ': ' + why); return; }
+    }
+    if (!inRealm(row.realm, here.desc)) {
+      try { moveTo(actorId, arrival); }
+      catch (e) { blog('profile ' + pid + ' could not be taken to ' + nameOf(row.realm) + ': ' + e); return; }
+      blog('profile ' + pid + ' taken from ' + here.desc + ' ' + here.pos.map(Math.round).join(',') + ' to ' + nameOf(row.realm));
+    }
+    tell(pid, 'Staff have banished this character to ' + nameOf(row.realm) + ' ' + untilText(row) + ': ' + row.why + '. ' +
+              'Dying or /stuck does not get you out, and /helpme still reaches staff. When it ends you are taken back. ' +
+              'You can still play your other characters.');
+  }
+
+  /* It is over: back, then the row goes. Moved first, so a row that could not
+     be taken out finds them outside the realm next time and only goes. */
+  function finish(pid, actorId, row) {
+    var here = placeOf(actorId);
+    if (!here || state.unfinished[actorId]) { return; }
+    state.unfinished[actorId] = true;
+    var moved = !!row.from && inRealm(row.realm, here.desc);
+    if (moved) {
+      try { moveTo(actorId, row.from); }
+      catch (e) { blog('profile ' + pid + ' could not be taken back from ' + nameOf(row.realm) + ': ' + e); return; }
+    }
+    delete state.placed[actorId];
+    delete state.saidOutside[actorId];
+    var why = staff().restraintSaveWhy(function (doc) { delete doc.banished[pid]; });
+    if (why) { blog('profile ' + pid + ' is no longer banished, and the row stays for now: ' + why); return; }
+    delete state.unfinished[actorId];
+    tell(pid, 'Your banishment to ' + nameOf(row.realm) + ' is over.' + (moved ? ' You have been taken back.' : ''));
+    blog('profile ' + pid + ' is no longer banished to ' + nameOf(row.realm) +
+         (moved ? ': back to ' + row.from.desc + ' ' + row.from.pos.map(Math.round).join(',') : ''));
+  }
+
+  /* Once a second, and nothing at all while nobody is banished. */
+  function tick() {
+    var b = book(), held = Object.keys(b);
+    if (!held.length) { return; }
+    var s = staff(), now = Date.now(), all = [], here = {};
+    try { all = mp.get(0, 'onlinePlayers') || []; } catch (e) { return; }
+    var cairn = g.__thornswoodSoulCairn;
+    all.forEach(function (a) {
+      here[a] = true;
+      var pid = 0;
+      try { pid = Number(mp.get(a, 'profileId')) || 0; } catch (e) { pid = 0; }
+      if (!Object.prototype.hasOwnProperty.call(b, pid) || !(pid > 0)) { return; }
+      // Not in the world yet, dead and about to wake, held by a freeze, or
+      // dead for good: each has its own place until it is done.
+      if (creating(a) || dead(a) || s.state.frozen[pid] || (cairn && cairn.holds(pid))) { return; }
+      var row = rowOf(pid, now);
+      if (!row) { finish(pid, a, b[pid]); return; }
+      if (state.placed[a] !== pid) { arrive(pid, a, row); return; }
+      if (state.saidOutside[a]) { return; }
+      var at = placeOf(a);
+      if (at && !inRealm(row.realm, at.desc)) {
+        state.saidOutside[a] = true;
+        blog('profile ' + pid + ' is banished to ' + nameOf(row.realm) + ' and stands outside it at ' + at.desc + ' ' +
+             at.pos.map(Math.round).join(',') + ', moved there by something that does not ask where it is bound');
+      }
+    });
+    ['placed', 'saidOutside', 'unfinished'].forEach(function (m) {
+      for (var k in state[m]) { if (!here[k]) { delete state[m][k]; } }
+    });
+    // Over before they were ever taken there: nothing to take back.
+    if (pruneFailed) { return; }
+    var never = Object.keys(book()).filter(function (k) { return !book()[k].from && !rowOf(k, now); });
+    if (never.length) { pruneFailed = !!s.restraintSaveWhy(function (doc) { never.forEach(function (k) { delete doc.banished[k]; }); }); }
+  }
+
+  // ------------------------------------------------------------- commands --
+  /* The realm at the front of these words, and what is left of them. */
+  function takeRealm(words) {
+    function plain(ws) { return ws.join(' ').toLowerCase().replace(/['\u2019]/g, '').trim(); }
+    for (var n = Math.min(3, words.length); n >= 1; n--) {
+      var said = plain(words.slice(0, n));
+      for (var key in WORDS) {
+        if (WORDS[key].indexOf(said) !== -1) { return { key: key, rest: words.slice(n) }; }
+      }
+    }
+    return { key: '', rest: words };
+  }
+
+  /* From the staff block, after it checked the role, the proof and the book. */
+  function command(word, pid, me, them) {
+    var s = staff();
+    if (!them.pid) { tell(pid, them.why); return true; }
+    if (s.samePerson(pid, them.pid)) { tell(pid, 'That is you.'); return true; }
+    var now = Date.now(), old = book()[them.pid];
+    if (word === '/unbanish') {
+      if (!rowOf(them.pid, now)) { tell(pid, them.name + ' is not banished.'); return true; }
+      var where = nameOf(old.realm);
+      var whyU = s.restraintSaveWhy(function (doc) { doc.banished[them.pid].until = now; });
+      if (whyU) { tell(pid, whyU); return true; }
+      tell(pid, them.name + ' is no longer banished. ' + (them.actorId
+        ? 'They are being taken back to where they were.'
+        : 'They are taken back to where they were when that character next comes into the world.'));
+      s.record('unbanish', pid, me, them.pid, them.name, 'from ' + where, 0);
+      tick();
+      return true;
+    }
+    var realm = takeRealm(them.rest || []);
+    var minutes = s.banLength(realm.rest[0]);
+    var why = realm.rest.slice(1).join(' ').trim().slice(0, WHY_MOST);
+    if (!realm.key || minutes < 0 || !why) {
+      tell(pid, 'Say where, how long and why: /banish ' + them.name + ' misty grove 3d spamming the market. ' +
+                'Where is misty grove or pelagius\' mind. How long is 30m, 2h, 3d, 1w or forever.');
+      return true;
+    }
+    if (!arrivalOf(realm.key)) { tell(pid, 'This server\'s load order does not say where somebody arrives in ' + nameOf(realm.key) + ', so nothing was done.'); return true; }
+    if (s.state.frozen[them.pid]) { tell(pid, them.name + ' is frozen in place. /unfreeze ' + them.name + ' first.'); return true; }
+    var cairn = g.__thornswoodSoulCairn;
+    if (cairn && cairn.holds(them.pid)) { tell(pid, cairn.REFUSED); return true; }
+    var until = minutes ? now + minutes * 60000 : 0;
+    if (until > LAST_DATE) { tell(pid, 'That is longer than a date can say. Use forever. Nothing was done.'); return true; }
+    // Banished again: the new realm, length and reason, and still back to
+    // where they were first taken from.
+    var from = (old && old.from) || null;
+    if (!from && them.actorId && !creating(them.actorId)) {
+      var here = placeOf(them.actorId);
+      from = here ? wayBack(realm.key, here, them.actorId) : null;
+    }
+    var row = { realm: realm.key, until: until, by: pid, why: why, from: from };
+    var no = s.restraintSaveWhy(function (doc) { doc.banished[them.pid] = row; });
+    if (no) { tell(pid, no); return true; }
+    if (them.actorId) { delete state.placed[them.actorId]; delete state.saidOutside[them.actorId]; }
+    tell(pid, 'Banished ' + them.name + ' to ' + nameOf(realm.key) + ' ' + s.untilText(until) + '. ' +
+              (them.actorId ? '' : 'They are taken there when that character next comes into the world. ') +
+              'Their other characters can still play. /unbanish ' + them.name + ' ends it sooner.');
+    var said = 'to ' + nameOf(realm.key) + ' ' + s.untilText(until) + ': ' + why;
+    s.record('banish', pid, me, them.pid, them.name, said, 0);
+    s.noteCall({ profileId: them.pid, name: them.name, byProfileId: pid, byName: me, text: 'Banished ' + said }, function (ok, v) {
+      if (!ok) { tell(pid, 'They are banished, but the site did not keep the note of it on their record: ' + v + '.'); }
+    });
+    tick();
+    return true;
+  }
+
+  if (g.__thornswoodBanishTimer) { clearInterval(g.__thornswoodBanishTimer); }
+  g.__thornswoodBanishTimer = setInterval(guard('banishTick', tick), TICK_MS);
+
+  g.__thornswoodBoundTo = boundTo;
+  g.__thornswoodBanish = { command: command, refuseMove: refuseMove, refuseDoor: refuseDoor, tick: tick, takeRealm: takeRealm, EXITS: EXITS, state: state };
+  blog('ready: ' + Object.keys(WORDS).map(nameOf).join(' and '));
+})();
+// ==== end thornswood banish ====
 // ==== thornswood equipment testing repair ====
 (function () {
   'use strict';
@@ -88020,9 +88823,9 @@ function createNpcMerchantPurses(api,data,storage,engine) {
       }
       if(cuffs.cuffedBy(actor)){staff.tell(pid,'You are cuffed, so you cannot teleport yourself.');return true;}
       if(property.lockedJailHere(actor,pid)){staff.tell(pid,'A guard has a cell locked here, so you cannot teleport out of this jail.');return true;}
-      // The dead for good stay in the Soul Cairn (#7475).
-      var cairn=g.__thornswoodSoulCairn,dead=cairn&&cairn.refuseMove?cairn.refuseMove(pid,to.desc):'';
-      if(dead){staff.tell(pid,dead);return true;}
+      // The dead for good stay in the Soul Cairn (#7475), the banished in their realm (#9812).
+      var banish=g.__thornswoodBanish,bound=banish?banish.refuseMove(pid,to.desc):'';
+      if(bound){staff.tell(pid,bound);return true;}
       mp.set(actor,'locationalData',{cellOrWorldDesc:to.desc,pos:to.pos,rot:to.rot});
       var confirmed=place(actor);
       if(confirmed.desc!==to.desc||confirmed.pos.some(function(n,i){return n!==to.pos[i];})){
@@ -93173,6 +93976,11 @@ function createMerchantTrading(deps) {
     return JSON.stringify([human.desc,human.profileId,human.lifeGeneration,human.runtimeIdentity]);
   }
 
+  function rumourFor(reference) {
+    var rumours=typeof deps.rumours==='function' && deps.rumours();
+    try { return rumours && typeof rumours.rumour==='function' ? String(rumours.rumour(reference) || '') : ''; } catch (error) { return ''; }
+  }
+
   function questView(actorId,merchantId) {
     var quests=typeof deps.quests==='function' && deps.quests();
     return (quests ? quests.describe(actorId,merchantId) : []).concat(commissions.view(actorId,merchantId));
@@ -93318,6 +94126,8 @@ function createMerchantTrading(deps) {
       keptNote: kept.length ? 'Traders buy and sell only plain pieces. These stay in your pack: ' + listed(kept) + '.' : '',
       supply: supply,
       quests: questView(actorId,merchantId),
+      // What talk in the shop is of today (#8113, dungeon-rumours.ts).
+      rumour: rumourFor(state.reference),
       note: note || (settlement.available() ? '' : 'Buying and selling wait on the native transfer. Nothing has moved.')
     };
     var currentIdentity = viewIdentity ? sessionIdentity(world.actor(actorId)) : null;
@@ -93331,6 +94141,8 @@ function createMerchantTrading(deps) {
     var copy = Object.assign({}, view);
     delete copy.at;
     delete copy.note;
+    // The day's rumour turning over is not a change to the trade.
+    delete copy.rumour;
     return JSON.stringify(copy);
   }
 
@@ -93971,6 +94783,7 @@ function installMerchantTrading(env) {
     },
     suspended: env.suspended,
     quests: function () { return g.__thornswoodQuests; },
+    rumours: function () { return g.__thornswoodDungeonRumours; },
     resolve: function (name) {
       var fn = g.__thornswoodResolveItem;
       if (typeof fn !== 'function') return null;

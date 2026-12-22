@@ -928,10 +928,26 @@ $STATION_VERBS = @(
        What = 'the placed hive, dbf8b3:Thornswood-Content.esp, which is a farmer''s verb: classGate(actorId, ''farm''), one Honeycomb, no rank gate' }
 )
 
-# WHERE THE STATIONS ARE READ FROM. What the parts in game\gamemode build, the
-# gamemode the server runs, made by scripts\dev\Build-Gamemode.js --built
-# rather than read from a built copy on disk (#5348), so what the index
-# believes and what the server does are one source and not two.
+# WHERE THE STATIONS ARE READ FROM. The parts of the gamemode that hold what is
+# read, types stripped as the server's build has them, made by
+# scripts\dev\Build-Gamemode.js --built --parts rather than read from a built
+# copy on disk (#5348), so what the index believes and what the server does
+# are one source and not two.
+#
+# ONLY THESE PARTS: ITEMS is in header.ts, RANK_LADDER in gathering-stations.ts
+# and the verbs in the other two. Until 22 Dec 2026 all of game\gamemode was
+# read, so every change to any part made every table of the content build one
+# of older inputs, and the gate and the merge queue then left out every
+# harness that reads a table, the scenario harnesses with them (#9804 merged
+# that way with all of them failing, #9824). content-tables.json names the same
+# parts. A verb that moves to another part is named here and there:
+# game\tests\test-churn-producer.ps1 fails on the pull request that moves it.
+$GAMEMODE_READ = @(
+    'game/gamemode/header.ts',
+    'game/gamemode/gathering-stations.ts',
+    'game/gamemode/scripted-activators.ts',
+    'game/gamemode/the-three-starting-tools.ts'
+)
 $GAMEMODE_PARTS = Join-Path $PSScriptRoot '..\..\game\gamemode'
 $BUILD_GAMEMODE = Join-Path $PSScriptRoot 'Build-Gamemode.js'
 
@@ -2379,7 +2395,7 @@ function RememberProducer([string]$desc, [string]$rank, [int]$at, [string]$who, 
 # a station that silently reads as producing nothing is the exact fault this
 # replaced: an input nothing in the world hands out, and no line anywhere saying
 # the reader lost it.
-function ReadStationVerbs([string]$parts, [string]$builder, [string]$scratchHelper) {
+function ReadStationVerbs([string]$parts, [string[]]$read, [string]$builder, [string]$scratchHelper) {
     $out = New-Object 'System.Collections.Generic.List[object]'
     $bad = New-Object 'System.Collections.Generic.List[string]'
     $res = [pscustomobject]@{ Rows = $out; Bad = $bad; Ladder = @() }
@@ -2390,7 +2406,7 @@ function ReadStationVerbs([string]$parts, [string]$builder, [string]$scratchHelp
     }
     $built = & $scratchHelper ('recipe-table-' + [Guid]::NewGuid().ToString('N') + '.js')
     try {
-        $said = @(& node $builder --source $parts --built $built 2>&1 | ForEach-Object { "$_" })
+        $said = @(& node $builder --source $parts --built $built --parts (($read | ForEach-Object { $_.Split('/')[-1] }) -join ',') 2>&1 | ForEach-Object { "$_" })
         if ($LASTEXITCODE -ne 0) {
             $bad.Add(("the gamemode in {0} did not build (exit {1}): {2}" -f $parts, $LASTEXITCODE, ($said -join ' ')))
             return $res
@@ -4551,7 +4567,7 @@ foreach ($t in $PRODUCER_TABLES) {
 # The stations this repository put in the world, which are in no json table at
 # all. Read out of the gamemode by ReadStationVerbs above rather than
 # copied into a list here, argued for at STATION_VERBS.
-$stationRead = ReadStationVerbs $GAMEMODE_PARTS $BUILD_GAMEMODE (Join-Path $PSScriptRoot '..\release\Get-ScratchDir.ps1')
+$stationRead = ReadStationVerbs $GAMEMODE_PARTS $GAMEMODE_READ $BUILD_GAMEMODE (Join-Path $PSScriptRoot '..\release\Get-ScratchDir.ps1')
 foreach ($b in $stationRead.Bad) { Bad $b }
 
 # The two ladders have to be the same ladder or every rankStep index read above

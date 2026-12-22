@@ -231,7 +231,9 @@ pass refusal's wait, for a game that does not close itself. Somebody off the
 list because they are banned (the `bans` in the same `allowed.json`) is left
 to the staff block's ban sweep, which ends the session with the ban and its
 reason. A character dead for good (`pk`) stays on the list and is kept in the
-Soul Cairn by the Soul Cairn block (`soul-cairn.ts`, #7475).
+Soul Cairn by the Soul Cairn block (`soul-cairn.ts`, #7475). Somebody staff
+`/banish` is kept in a realm for a set time the same way (`banish.ts`, #9812);
+its `__thornswoodBoundTo` is what everything that moves people asks for both.
 
 ## Professions, benches and BENCH_ACCESS
 

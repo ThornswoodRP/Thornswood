@@ -40,6 +40,14 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
     /// <summary>The environment the steps after a Deployment run for: the dev
     /// server, the one Deploy-DevGamemode.ps1 deploys to.</summary>
     public const string DevEnv = "dev";
+    /// <summary>The live server's environment, and GitHub's name for the one a
+    /// hotfix is tried in before Patrick is asked (#9810, PassHotfix).</summary>
+    public const string MainEnv = "main";
+    public const string HotfixEnvironment = "Hotfix";
+    const string HotfixTurn = "hotfix";
+    /// <summary>One bot pass at a time: dev's Deployments and a hotfix's try
+    /// use one folder and one task (BotPass), each from a loop of its own.</summary>
+    readonly SemaphoreSlim passTurn = new(1, 1);
     /// <summary>The files a dev server's load order and plugins are made from
     /// (Deploy-DevGamemode.ps1 -LoadOrder -FromRecord, #4069): the ones the
     /// box's content build reads its order from (ContentPaths.ps1,
@@ -86,9 +94,11 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
     /// the server build it goes onto (#5196). Writes the record on success.
     /// With after, the Release's steps after a deploy (its part "after",
     /// #5186) are read into it, for the Deployment to run once the Release is
-    /// in. Every line goes to log, and what a game server's own log said to
-    /// quote (#5268).</summary>
-    public async Task<Outcome> ApplyRelease(string env, string tag, string expectCommit, string workName, Action<string> logf, Quote quote, CancellationToken ct, bool botPass = false, Dictionary<string, byte[]>? after = null)
+    /// in. With tryOnly, a hotfix's try (#9810): the bot pass runs on a copy
+    /// of this server, in that environment's folder and task, and nothing goes
+    /// in whatever it says. Every line goes to log, and what a game server's
+    /// own log said to quote (#5268).</summary>
+    public async Task<Outcome> ApplyRelease(string env, string tag, string expectCommit, string workName, Action<string> logf, Quote quote, CancellationToken ct, bool botPass = false, Dictionary<string, byte[]>? after = null, EnvConfig? tryOnly = null)
     {
         if (Apps.ContainsKey(env)) return await ApplyAppRelease(env, tag, expectCommit, workName, logf, ct);
         if (!servers.TryGetValue(env, out var srv)) return new Outcome("failure", $"not applied: this agent does not look after {env}");
@@ -101,7 +111,8 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         try
         {
             Fetched f;
-            var pass = botPass && srv.Env.BotPassRoot != "";
+            var passEnv = tryOnly ?? srv.Env;
+            var pass = botPass && passEnv.BotPassRoot != "";
             string[] parts = pass ? ["gamemode", "bot"] : ["gamemode"];
             // The server build's zip is fetched only when dev does not run it
             // already: most Releases change the gamemode alone.
@@ -121,6 +132,13 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                 return new Outcome("failure", $"not applied: the Release was built from {m.Repo}, not {cfg.Repo}");
             if (expectCommit != "" && m.Commit != expectCommit)
                 return new Outcome("failure", $"not applied: the Release is commit {Short(m.Commit)} and the Deployment is {Short(expectCommit)}");
+            if (tryOnly != null)
+            {
+                if (m.Hotfix == null) return new Outcome("failure", $"not tried: {tag}'s signed manifest does not say it is a hotfix");
+                var runs = await Runs(cfg.Environments[env].GitHubEnvironment, ct);
+                if (m.Hotfix.Of != runs) return new Outcome("failure", $"not tried: {tag} is a hotfix on {m.Hotfix.Of}, and {env} runs {(runs == "" ? "no Release GitHub knows of" : runs)}");
+                logf($"{tag} is a hotfix on {m.Hotfix.Of}, which {env} runs, with {string.Join(", ", m.Hotfix.Fixes.Select(Short))}; it is tried on a copy, and {env} is not touched");
+            }
             var others = m.Parts.Keys.Where(k => !parts.Contains(k) && k != "server" && k != AfterDeploy.Part && k != ServerPlugins.Part && !(k == AppKinds.Voice && Voices.ContainsKey(env))).OrderBy(k => k, StringComparer.Ordinal).ToList();
             if (others.Count > 0) logf($"the Release also carries {string.Join(", ", others)}, which this agent does not apply yet; left alone");
             if (m.Parts.TryGetValue(AfterDeploy.Part, out var afterPart))
@@ -286,10 +304,15 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             {
                 logf(swapZip == null ? "the bot pass first, on a throwaway copy of the server with this gamemode (#5196)"
                                      : "the bot pass first, on a throwaway copy of the server with this gamemode and the new server build (#5196)");
-                var bp = await (MakeBotPass?.Invoke(srv.Env) ?? new BotPass(srv.Env, Tasks)).Run(f.Files, m.Parts["bot"].Select(x => x.Name).ToList(), logf, quote, ct, swapZip, workName, plugins, order?.Entries, scripts);
+                Outcome bp;
+                await passTurn.WaitAsync(ct);
+                try { bp = await (MakeBotPass?.Invoke(passEnv) ?? new BotPass(passEnv, Tasks)).Run(f.Files, m.Parts["bot"].Select(x => x.Name).ToList(), logf, quote, ct, swapZip, workName, plugins, order?.Entries, scripts); }
+                finally { passTurn.Release(); }
+                if (tryOnly != null) return bp.State != "success" ? bp : bp with { Summary = $"{tag} on a copy of {env}: {bp.Summary}" };
                 if (bp.State != "success") return bp;
                 logf(bp.Summary);
             }
+            else if (tryOnly != null) return new Outcome("failure", "not tried: no bot pass is set up on this box (Install-DeployAgent.ps1 sets it up)");
             else if (botPass)
             {
                 logf("no bot pass: it is not set up on this box yet (Install-DeployAgent.ps1 sets it up)");
@@ -542,6 +565,9 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         await Start(ct);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var envs = cfg.Environments.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList();
+        // A hotfix's try has a loop of its own (#9810): Dev's and Main's
+        // Deployments never wait behind it, nor an urgent fix behind them.
+        if (TriesHotfixes) envs.Add(HotfixTurn);
         var turns = envs.ToDictionary(e => e, _ => new SemaphoreSlim(1, 1));
         var loops = envs.Select(e => Loop(e, turns[e], stop.Token)).Append(UpdateLoop(turns.Values.ToList(), stop.Token)).ToList();
         if (servers.Count > 0) loops.Add(WindowsRestartLoop(stop.Token));
@@ -570,7 +596,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             try { await turn.WaitAsync(ct); } catch (OperationCanceledException) { return; }
             try
             {
-                await Pass(env, ct);
+                await (env == HotfixTurn ? PassHotfix(ct) : Pass(env, ct));
                 if (servers.TryGetValue(env, out var server)) await server.StaffRestart(log, ct);
                 said = "";
             }
@@ -657,10 +683,76 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         await Apply(env, newest, ct);
     }
 
+    // ---- a hotfix, tried before Patrick is asked (#9810) ---------------------------
+
+    /// <summary>Whether this agent tries hotfixes: it looks after the live
+    /// server, and has a bot pass (dev's) to play on a copy of it. Nothing in
+    /// agent.json says so by itself.</summary>
+    public bool TriesHotfixes => servers.ContainsKey(MainEnv) && servers.TryGetValue(DevEnv, out var dev) && dev.Env.BotPassRoot != "";
+
+    /// <summary>The newest Deployment to Hotfix, tried when nobody has said
+    /// anything on it yet: the bot pass dev's Deployments wait on, on a
+    /// throwaway copy of the live server with the hotfix in it. Dev runs main's
+    /// builds, which is not what the hotfix goes onto, so it is no test of it.
+    /// The live server is read and never changed, whatever the pass says. Its
+    /// success is what promote-on-dev.yml starts the promotion on and what
+    /// NotApproved asks for in the place of dev's. Older ones nobody answered
+    /// are marked inactive, as Pass marks them.</summary>
+    public async Task PassHotfix(CancellationToken ct)
+    {
+        var deps = await gh.Deployments(HotfixEnvironment, 10, ct);
+        if (deps.Count == 0) return;
+        var d = deps[0];
+        if ((await gh.Statuses(d.Id, ct)).Count > 0) return;
+        foreach (var o in deps.Skip(1))
+        {
+            if ((await gh.Statuses(o.Id, ct)).Count > 0) continue;
+            await gh.SetStatus(o.Id, "inactive", $"not tried: deployment {d.Id} came after it and is tried instead", "", ct);
+        }
+        var lines = new List<string>();
+        void Logf(string s) { lines.Add($"{DateTime.Now:h:mm:ss tt}  {s}"); log($"{HotfixTurn} deployment {d.Id}: {s}"); }
+        var quoted = new List<string>();
+        var quote = Quoter(d.Id.ToString(), quoted, Logf);
+        Files.WriteWhole(StatePath(HotfixTurn), JsonSerializer.SerializeToUtf8Bytes(new Working(d.Id.ToString(), HotfixTurn, Records.UtcNow())));
+        try
+        {
+            await gh.SetStatus(d.Id, "in_progress", "the deploy agent on the box is trying this on a copy of the live server", "", ct);
+            Logf($"deploy agent {version} on {Host}, deployment {d.Id} of {Short(d.Sha)} by {d.Creator?.Name}");
+            Outcome outc;
+            try
+            {
+                outc = await ApplyRelease(MainEnv, PayloadRelease(d.Payload), d.Sha, $"deployment-{d.Id}", Logf, quote, ct, botPass: true,
+                    tryOnly: servers[MainEnv].Env.WithBotPassOf(servers[DevEnv].Env));
+            }
+            catch (Exception e) when (e is InvalidDataException or JsonException) { outc = new Outcome("failure", "not tried: " + e.Message); }
+            Logf(outc.State.ToUpperInvariant() + ": " + outc.Summary);
+            KeepQuotes(DevEnv, d.Id.ToString(), quoted, Logf);
+            // On dev's page of deploy logs: the live server's folder is not
+            // written to by a try.
+            var url = PublishLog(DevEnv, d.Id.ToString(), lines);
+            await gh.SetStatus(d.Id, outc.State, outc.Summary, url, ct);
+        }
+        finally { File.Delete(StatePath(HotfixTurn)); }
+    }
+
+    /// <summary>The Release an environment runs, by its newest Deployment that
+    /// ended in success, or "".</summary>
+    async Task<string> Runs(string environment, CancellationToken ct)
+    {
+        foreach (var d in await gh.Deployments(environment, 30, ct))
+        {
+            string t;
+            try { t = PayloadRelease(d.Payload); } catch (Exception e) when (e is InvalidDataException or JsonException) { continue; }
+            if ((await gh.Statuses(d.Id, ct)).Any(s => s.State == "success")) return t;
+        }
+        return "";
+    }
+
     /// <summary>The content build's asks (#6879). The newest ask for main's
     /// build stands for every older one, which are marked inactive: the gate
-    /// builds main as it is. Each ask for a queued merge is its own, since
-    /// each merge group waits on its own commit's build. The oldest ask left
+    /// builds main as it is. Each ask for a queued merge or a hotfix is its
+    /// own, since each merge group and each hotfix (#9810) waits on its own
+    /// commit's build. The oldest ask left
     /// unanswered is applied, one a pass.</summary>
     async Task PassContent(string env, CancellationToken ct)
     {
@@ -669,8 +761,8 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         foreach (var d in deps) if ((await gh.Statuses(d.Id, ct)).Count == 0) open.Add(d);
         if (open.Count == 0) return;
         // Newest first, as GitHub lists them, answered or not.
-        var newestMain = deps.FirstOrDefault(d => !ContentBuild.IsQueued(d.Payload));
-        foreach (var d in open.Where(d => !ContentBuild.IsQueued(d.Payload) && d.Id != newestMain!.Id).ToList())
+        var newestMain = deps.FirstOrDefault(d => !ContentBuild.IsOwnCommit(d.Payload));
+        foreach (var d in open.Where(d => !ContentBuild.IsOwnCommit(d.Payload) && d.Id != newestMain!.Id).ToList())
         {
             await gh.SetStatus(d.Id, "inactive", $"not applied: deployment {newestMain!.Id} came after it and builds main as it is", "", ct);
             log($"{env}: deployment {d.Id} is older than {newestMain!.Id} and was never applied; marked inactive");
@@ -911,7 +1003,9 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
     ///  - the run's wait on Main was approved, and nobody rejected it;
     ///  - no other Deployment came from the same run (main-runs.txt);
     ///  - dev applied this same Release, by a Deployment to Dev that ended in
-    ///    success, so main takes the signed files dev ran.</summary>
+    ///    success, so main takes the signed files dev ran; or it is a hotfix,
+    ///    which dev never runs, and a Deployment of it to Hotfix did: the bot
+    ///    pass passed with it on a copy of the live server (PassHotfix).</summary>
     public async Task<string> NotApproved(Deployment d, string tag, Action<string> logf, CancellationToken ct)
     {
         if (d.Creator?.Name != "github-actions[bot]") return $"a Main Deployment is made by promote-main.yml, and this one was made by {d.Creator?.Name ?? "nobody named"}";
@@ -941,19 +1035,23 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         var used = File.Exists(RunsUsedPath) ? File.ReadAllLines(RunsUsedPath) : [];
         if (used.Contains(run.ToString())) return $"run {run} already made a Main Deployment that was applied or refused";
         var devEnv = cfg.Environments.TryGetValue("dev", out var de) ? de.GitHubEnvironment : "Dev";
-        var ran = false;
-        foreach (var dd in await gh.Deployments(devEnv, 100, ct))
+        async Task<bool> Ran(string environment)
         {
-            string t;
-            try { t = PayloadRelease(dd.Payload); } catch (Exception e) when (e is InvalidDataException or JsonException) { continue; }
-            if (t != tag) continue;
-            var st = await gh.Statuses(dd.Id, ct);
-            if (st.Any(x => x.State == "success")) { ran = true; break; }
+            foreach (var dd in await gh.Deployments(environment, 100, ct))
+            {
+                string t;
+                try { t = PayloadRelease(dd.Payload); } catch (Exception e) when (e is InvalidDataException or JsonException) { continue; }
+                if (t != tag) continue;
+                var st = await gh.Statuses(dd.Id, ct);
+                if (st.Any(x => x.State == "success")) return true;
+            }
+            return false;
         }
-        if (!ran) return $"dev has not run {tag}: no Deployment of it to {devEnv} ended in success";
+        var onDev = await Ran(devEnv);
+        if (!onDev && !await Ran(HotfixEnvironment)) return $"dev has not run {tag}: no Deployment of it to {devEnv} ended in success, nor one to {HotfixEnvironment}";
         Directory.CreateDirectory(Path.GetDirectoryName(RunsUsedPath)!);
         File.AppendAllText(RunsUsedPath, run + "\r\n");
-        logf($"approved by {yes.User?.Name} in run {run} of promote-main.yml; dev ran {tag}");
+        logf($"approved by {yes.User?.Name} in run {run} of promote-main.yml; {(onDev ? $"dev ran {tag}" : $"{tag}, a hotfix, passed on a copy of the live server")}");
         return "";
     }
 

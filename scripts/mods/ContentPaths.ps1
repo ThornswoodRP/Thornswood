@@ -43,18 +43,23 @@ if (Test-Path -LiteralPath $script:ThornswoodCreationLib) { . $script:Thornswood
 
   Writes: every path a step of the chain says it writes, in the chain's
   order, each once.
+
+  -Without names steps to leave out of Paths, by their tool: what only they
+  read is then not in it (Get-ThornswoodStaleInputs).
 #>
 function Get-ThornswoodContentPaths {
     param(
         [Parameter(Mandatory = $true)][string]$Repo,
-        [string]$Tool = ''
+        [string]$Tool = '',
+        [string[]]$Without = @()
     )
     # As hashtables, read by key: a step names only the lists it has (reads,
     # readsBack, uses, writes), and a missing key reads as nothing even under
     # Set-StrictMode, which Ship.ps1 runs with (#5191).
     $chain = [IO.File]::ReadAllText((Join-Path $Repo 'scripts/mods/content-tables.json')) | ConvertFrom-Json -AsHashtable
     $paths = @('scripts/mods', 'scripts/dev', 'game/content', 'game/data', 'records', 'layout.json')
-    foreach ($s in @($chain['steps'])) {
+    $kept = @(@($chain['steps']) | Where-Object { $Without -cnotcontains [string]$_['tool'] })
+    foreach ($s in $kept) {
         foreach ($p in @(@($s['reads']) + @($s['readsBack']) + @($s['uses']) + @($s['writes']) | Where-Object { $_ })) {
             $p = [string]$p
             if (-not @($paths | Where-Object { $p -eq $_ -or $p.StartsWith($_ + '/') }).Count) { $paths += $p }
@@ -70,7 +75,7 @@ function Get-ThornswoodContentPaths {
     $load = New-Object 'Collections.Generic.Queue[string]'
     # This reader also runs inside the packed checkout. Its own transitive
     # helpers must travel even when the requested tool is the plugin builder.
-    $tools = @('scripts/mods/ContentPaths.ps1') + @(@($chain['steps'] | ForEach-Object { [string]$_['tool'] }) + @($chain['steps'] | ForEach-Object { @($_['uses']) } | Where-Object { $_ -like '*.js' -or $_ -like '*.ps1' }))
+    $tools = @('scripts/mods/ContentPaths.ps1') + @(@($kept | ForEach-Object { [string]$_['tool'] }) + @($kept | ForEach-Object { @($_['uses']) } | Where-Object { $_ -like '*.js' -or $_ -like '*.ps1' }))
     if ($Tool) { $tools += $Tool }
     foreach ($t in $tools) { $load.Enqueue([string]$t) }
     $seen = @{}
@@ -198,6 +203,73 @@ function Get-ThornswoodRunnerSteps($Chain) {
         if (-not $read) { $out += , $s }
     }
     return , $out
+}
+
+<#
+  Which of the runner's own steps can run over a build of other inputs, given
+  -Changed, the chain's inputs changed since that build's commit. A game
+  step's table is the box's, of the old source, when its tool or a file it
+  reads is among them; a runner's step that reads such a table is left as the
+  build's, and so is each after it that reads what a left one writes. Run is
+  the steps to run, in chain order; Left is each other step's tool and why.
+  Rebuild-RunnerTables.ps1 runs Run, and Get-ThornswoodStaleInputs counts on
+  it, so the two cannot disagree.
+#>
+function Get-ThornswoodRunnerPlan($Chain, [string[]]$Changed) {
+    $meets = { param([string]$A, [string]$B) $A -ceq $B -or $A.StartsWith($B + '/') -or $B.StartsWith($A + '/') }
+    $names = { param($Step, [string[]]$Keys) @($Keys | ForEach-Object { @($Step[$_]) } | Where-Object { $_ } | ForEach-Object { [string]$_ }) }
+    $stale = [ordered]@{}
+    foreach ($b in @(@($Chain['steps']) | Where-Object { $_['data'] -or $_['plugins'] })) {
+        $hit = $null
+        foreach ($src in @([string]$b['tool']) + (& $names $b @('reads', 'readsBack', 'uses'))) {
+            foreach ($c in $Changed) { if (& $meets $src $c) { $hit = $c; break } }
+            if ($hit) { break }
+        }
+        if (-not $hit) { continue }
+        foreach ($w in (& $names $b @('writes'))) {
+            if (-not $stale.Contains($w)) { $stale[$w] = '{0}, which {1} builds on the box from {2}' -f $w, [string]$b['tool'], $hit }
+        }
+    }
+    $run = @(); $left = [ordered]@{}
+    foreach ($s in (Get-ThornswoodRunnerSteps $Chain)) {
+        $why = $null
+        foreach ($n in (& $names $s @('reads', 'readsBack', 'uses'))) {
+            foreach ($k in $stale.Keys) { if (& $meets $n $k) { $why = $stale[$k]; break } }
+            if ($why) { break }
+        }
+        if (-not $why) { $run += , $s; continue }
+        $left[[string]$s['tool']] = $why
+        foreach ($w in (& $names $s @('writes'))) {
+            if (-not $stale.Contains($w)) { $stale[$w] = '{0}, which {1} was left to build from' -f $w, [string]$s['tool'] }
+        }
+    }
+    return [pscustomobject]@{ Run = $run; Left = $left }
+}
+
+# The chain's inputs (-Paths) that differ between commit -Built and HEAD.
+function Get-ThornswoodChangedInputs([string]$Repo, [string]$Built, [string[]]$Paths) {
+    $was = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    try { $diff = @(& git -C $Repo diff --name-only $Built HEAD -- @Paths 2>&1 | ForEach-Object { "$_" }); $code = $LASTEXITCODE } finally { $ErrorActionPreference = $was }
+    if ($code -ne 0) { throw ("git could not compare the build's commit $Built with HEAD, so there is no telling which game tables are of an older source: " + ($diff -join ' ')) }
+    return , [string[]]@($diff | Where-Object { $_ })
+}
+
+<#
+  The inputs whose change leaves a table of the build -Built (a commit) of an
+  older source on a gate runner: the chain's, less what only the steps the
+  runner builds again itself read (Rebuild-RunnerTables.ps1, run by every
+  share before its harnesses). Those tables are this checkout's by then, so a
+  harness that reads them and a changed source holds the one to the other
+  rightly. On 22 Dec 2026 (#9824) #9804 changed one gamemode part, which the merchant
+  tables' builder reads and the runner had built again, and 386 harnesses
+  were left out of its pull request and its merge queue run for it.
+#>
+function Get-ThornswoodStaleInputs([string]$Repo, [string]$Tool, [string]$Built) {
+    $all = (Get-ThornswoodContentPaths -Repo $Repo -Tool $Tool).Paths
+    $chain = [IO.File]::ReadAllText((Join-Path $Repo 'scripts/mods/content-tables.json')) | ConvertFrom-Json -AsHashtable
+    $plan = Get-ThornswoodRunnerPlan $chain (Get-ThornswoodChangedInputs $Repo $Built $all)
+    $again = [string[]]@($plan.Run | ForEach-Object { [string]$_['tool'] })
+    return , [string[]]@((Get-ThornswoodContentPaths -Repo $Repo -Tool $Tool -Without $again).Paths)
 }
 
 function Assert-ThornswoodTableOrder([string]$Repo, [string]$Path, [string]$Expected) {
