@@ -14,6 +14,10 @@ to List-CellRefs.py that came with it:
       texture is listed; a hidden node says it is hidden;
   M6  a drawn shape's bounding sphere is placed in the model with its
       parents' turn, scale and move, its radius scaled ("sphere");
+  R1  a part turned a quarter to the left goes to the left in both readers,
+      this one and List-ToolRecords.py's box of a carried item (#9933: both
+      turned every part the other way, so a trap's trigger on a turned part
+      lay where nothing was);
   M3  of two archives holding a model, the later plugin's is read, and a
       loose file under meshes wins over both; every holder is named;
   M4  a model in no archive says NOT FOUND and the run exits 1;
@@ -103,6 +107,20 @@ def forge_nif(mark):
     return nif.bytes()
 
 
+def tool_nif():
+    """A part turned a quarter to the left, with a flat shape under it from
+    the middle to (10, 1, 0) and a node at its end, (10, 0, 0)."""
+    nif = FX.Nif()
+    root, part, end, shape = nif.add('BSFadeNode'), nif.add('NiNode'), nif.add('NiNode'), nif.add('BSTriShape')
+    nif.node(root, 'BSFadeNode', 'Tool', 0, (0.0, 0.0, 0.0), IDENT, 1.0, [part])
+    nif.node(part, 'NiNode', 'Part', 0, (0.0, 0.0, 0.0), FX.turn(0, 0, 90), 1.0, [end, shape])
+    nif.node(end, 'NiNode', 'End', 0, (10.0, 0.0, 0.0), IDENT, 1.0, [])
+    corners = b''.join(struct.pack('<4f', x, y, 0.0, 0.0) for x, y in ((0.0, 0.0), (10.0, 0.0), (10.0, 1.0)))
+    nif.blocks[shape] = ['BSTriShape', nif.av('Handle', 0, (0.0, 0.0, 0.0), IDENT, 1.0) + bytes(16) + struct.pack('<3i', -1, -1, -1) +
+                         struct.pack('<QHHI', 4 | 0x401 << 44, 1, 3, 54) + corners + struct.pack('<3H', 0, 1, 2) + bytes(4)]
+    return nif.bytes()
+
+
 def plate_nif():
     """A plate: a node holding a collision object whose body is on the
     TRIGGER layer, its shape a box 0.4 by 0.3 by 0.1 Havok units across."""
@@ -150,17 +168,15 @@ with tempfile.TemporaryDirectory(prefix='tw-7483-') as tmp:
     yes('the run exits 0 when the model is read (%d)' % code, code == 0)
 
     fire, embers = byname.get('ForgeFire', {}), byname.get('Embers', {})
-    # The nine floats of a nif's rotation are the turn's columns (nif.xml
-    # Matrix33, the reading scripts/mods/Build-NoticeBoard.py takes, M = the
-    # floats' rows turned over), so FX.turn(0, 0, 90) written as rows turns
-    # x to -y. Root at (100, 0, 0): ForgeFire at (10, 0, 5) lands at
-    # (100, -10, 5). Embers at (0, 3, 1) inside ForgeFire, scale 2, is
-    # (10, 6, 7) in the root, turned (6, -10, 7), so (106, -10, 7).
+    # The nine floats of a nif's rotation are the turn's rows (#9933), so
+    # FX.turn(0, 0, 90) turns x to y. Root at (100, 0, 0): ForgeFire at
+    # (10, 0, 5) lands at (100, 10, 5). Embers at (0, 3, 1) inside ForgeFire,
+    # scale 2, is (10, 6, 7) in the root, turned (-6, 10, 7), so (94, 10, 7).
     yes('M1 ForgeFire\'s own translation is "at" (%s)' % fire.get('at'), fire.get('at') == [10.0, 0.0, 5.0])
     yes('M1 ForgeFire is placed with the root\'s turn and move (%s)' % fire.get('inModel'),
-        fire.get('inModel') == [100.0, -10.0, 5.0])
+        fire.get('inModel') == [100.0, 10.0, 5.0])
     yes('M1 Embers is placed through two parents, turned and scaled (%s)' % embers.get('inModel'),
-        embers.get('inModel') == [106.0, -10.0, 7.0])
+        embers.get('inModel') == [94.0, 10.0, 7.0])
     yes('M1 each names its parent block', fire.get('parent') == 0 and embers.get('parent') == 1)
     shader = next((r for r in rows if r.get('type') == 'BSEffectShaderProperty'), {})
     yes('M2 the particle system says so and names its shader (%s)' % embers.get('shader'),
@@ -171,11 +187,21 @@ with tempfile.TemporaryDirectory(prefix='tw-7483-') as tmp:
         byname.get('Unlit', {}).get('hidden') is True and fire.get('hidden') is False)
 
     flames = byname.get('Flames', {})
-    # Flames sits at ForgeFire's own place, (100, -10, 5) in the model, its
-    # sphere 10 up and 30 round inside a node of scale 2: (100, -10, 25), 60.
+    # Flames sits at ForgeFire's own place, (100, 10, 5) in the model, its
+    # sphere 10 up and 30 round inside a node of scale 2: (100, 10, 25), 60.
     yes('M6 a shape\'s bounding sphere is placed and scaled in the model (%s)' % flames.get('sphere'),
-        flames.get('sphere') == [100.0, -10.0, 25.0, 60.0])
+        flames.get('sphere') == [100.0, 10.0, 25.0, 60.0])
     yes('M6 a node and a particle system carry no sphere', 'sphere' not in fire and 'sphere' not in embers)
+
+    # A handle 10 along x with nothing round it, on a part turned a quarter to
+    # the left: it has to end 10 along y.
+    nodes, tools = module('list_model_nodes_7483', LISTER), module('list_tool_records_7483', os.path.join('scripts', 'dev', 'List-ToolRecords.py'))
+    turned = nodes.nodes(tool_nif())
+    end = next((r for r in turned if r.get('name') == 'End'), {})
+    yes('R1 List-ModelNodes.py puts the end of a part turned left on the left (%s)' % end.get('inModel'),
+        end.get('inModel') == [0.0, 10.0, 0.0])
+    facts = tools.mesh_facts(tool_nif())
+    yes('R1 so does List-ToolRecords.py\'s box (%s)' % facts, 'box (-1, 0, 0, 0, 10, 0)' in facts)
 
     seat = next((r for r in rows if r.get('type') == 'BSFurnitureMarkerNode'), {})
     yes('M7 a furniture marker lists each position, heading in degrees, animation and entry (%s)' % seat.get('markers'),

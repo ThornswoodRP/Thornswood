@@ -50,10 +50,12 @@ yes('A6: without the browser\'s picture-in-picture and cast buttons', attr('disa
 yes('A7: and with no fallback text for a reader to find', vm1 && noComments(vm1[1].replace(/<source\b[^>]*>/g, '')).trim() === '');
 yes('A8: it has no accessible name, which a hidden decoration should not', !/\saria-label(ledby)?=/.test(tag) && !/\stitle=/.test(tag));
 
-const bm = /<button\b[^>]*\bid="bannerMotion"[^>]*>([^<]*)<\/button>/.exec(HTML);
+const bm = /<button\b[^>]*\bid="bannerMotion"[^>]*>([\s\S]*?)<\/button>/.exec(HTML);
 yes('A9: the motion control is a <button type="button">', !!bm && /\stype="button"/.test(bm[0]));
-yes('A10: in the tab order (no tabindex -1) and not aria-hidden', !!bm && !/tabindex="-1"/.test(bm[0]) && !/aria-hidden/.test(bm[0]));
-yes('A11: labelled by its own text before the script runs', !!bm && bm[1].trim() === 'Play background animation');
+yes('A10: in the tab order (no tabindex -1) and not aria-hidden', !!bm && !/tabindex="-1"/.test(bm[0]) && !/aria-hidden/.test(bm[0].slice(0, bm[0].indexOf('>'))));
+// It shows a play or pause mark (#9206), which a screen reader is not read.
+yes('A11: named before the script runs, and its mark is not read out', !!bm && /\saria-label="Play background animation"/.test(bm[0]) &&
+    /^<span aria-hidden="true">[^<]*<\/span>$/.test(bm[1].trim()));
 // Nothing that holds it hides it from assistive technology.
 const before = bm ? HTML.slice(0, bm.index) : '';
 const open = [];
@@ -72,7 +74,8 @@ function page(reduce) {
     play() { this.plays++; this.paused = false; (handlers.play || []).forEach((f) => f()); return Promise.resolve(); },
     pause() { this.pauses++; this.paused = true; (handlers.pause || []).forEach((f) => f()); },
   };
-  const button = { hidden: true, textContent: 'Play background animation', clicks: [],
+  const button = { hidden: true, name: 'Play background animation', innerHTML: '', clicks: [],
+    setAttribute(k, v) { if (k === 'aria-label') { this.name = v; } },
     addEventListener(ev, fn) { if (ev === 'click') { this.clicks.push(fn); } } };
   const docHandlers = {};
   const document = {
@@ -98,13 +101,13 @@ const flush = () => new Promise((ok) => setImmediate(ok));
   await flush();
   yes('B1: the button is shown once the script runs', p.button.hidden === false);
   yes('B2: with reduced motion asked for, nothing plays', p.video.plays === 0 && p.video.paused);
-  yes('B3: and the button offers to play it: ' + p.button.textContent, p.button.textContent === 'Play background animation');
+  yes('B3: and the button offers to play it: ' + p.button.name, p.button.name === 'Play background animation');
   p.press(); await flush();
-  yes('B4: a press plays it, and the button now offers to pause: ' + p.button.textContent,
-      p.video.plays === 1 && !p.video.paused && p.button.textContent === 'Pause background animation');
+  yes('B4: a press plays it, and the button now offers to pause: ' + p.button.name,
+      p.video.plays === 1 && !p.video.paused && p.button.name === 'Pause background animation');
   p.press(); await flush();
-  yes('B5: a second press pauses it, and the label goes back: ' + p.button.textContent,
-      p.video.paused && p.button.textContent === 'Play background animation');
+  yes('B5: a second press pauses it, and the label goes back: ' + p.button.name,
+      p.video.paused && p.button.name === 'Play background animation');
 
   p.load(); await flush();
   yes('B5a: and the page loading does not start it either', p.video.plays === 1 && p.video.paused);
@@ -114,7 +117,7 @@ const flush = () => new Promise((ok) => setImmediate(ok));
   yes('B6a: without reduced motion it waits for the page to load, so the still has the line (#2777)', p.video.plays === 0 && p.video.paused);
   p.load(); await flush();
   yes('B6: then it starts by itself', p.video.plays === 1 && !p.video.paused);
-  yes('B7: and the button offers to pause it: ' + p.button.textContent, p.button.textContent === 'Pause background animation');
+  yes('B7: and the button offers to pause it: ' + p.button.name, p.button.name === 'Pause background animation');
 
   p = page(false);
   p.press(); await flush();
