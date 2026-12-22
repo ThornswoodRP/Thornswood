@@ -401,6 +401,7 @@ each. Exit 1 on any refusal.
 import argparse
 import collections
 import decimal
+import fnmatch
 import hashlib
 import math
 import io
@@ -2877,8 +2878,8 @@ def build(data_dir, tables_dir=None):
     policy = json.load(open(POLICY, encoding='utf-8'))
     order, canon, plugins = load(data_dir, catalogue)
     win = winners(plugins, {b'ACHR', b'REFR', b'CELL', b'WRLD', b'QUST', b'LCTN', b'FLOR', b'COBJ',
-                            b'DOOR', b'ACTI', b'FURN', b'LIGH', b'MESG', b'LVLN'} | set(FLOOR_TYPES) | CORPSE_TYPES |
-                  {b'NPC_'})
+                            b'DOOR', b'ACTI', b'FURN', b'LIGH', b'MESG', b'LVLN', b'GLOB'} | set(FLOOR_TYPES) |
+                  CORPSE_TYPES | {b'NPC_'})
     elysium_off = elysium_displays(plugins, win)
     chest_light_cell, chest_light_pos = harmugstahl_chest_light(win, plugins)
     daynas_cell, daynas_source_pos, ivory_claw = ivory_claw_source(plugins, win)
@@ -3563,6 +3564,14 @@ def build(data_dir, tables_dir=None):
     # 9. The recipes freed of Skyrim's perks (#4826).
     perk_recipes, perk_stats = perk_entries(plugins, win, canon, blocked, perks_off)
 
+    # 9a. The recipes freed of the globals only a mod's own script sets, or
+    # that no plugin here has (recipeGlobalsOff, #9215): Hunterborn asks
+    # whether its script has started and what level its script has counted,
+    # and our client never runs that script, so a Hunter's rank is the gate.
+    global_offs = globals_off(policy, plugins, win, canon)
+    global_recipes, global_stats = global_entries(plugins, win, canon, blocked, global_offs,
+                                                  recipes_freed(policy))
+
     # 11. The recipes the policy hides (#4509): PlayFluteLuteDrum.esp's three
     # that turn Skyrim's instruments into its weapons. That plugin loads after
     # Thornswood-Content.esp, so only a copy here can keep them off a bench.
@@ -3837,10 +3846,15 @@ def build(data_dir, tables_dir=None):
             cobjs.setdefault((e.pi, e.fid), [e, None, None, False, False, None])[4] = True
         for e, add, desc in fuels:
             cobjs.setdefault((e.pi, e.fid), [e, None, None, False, False, None])[5] = add
+        freed = {(e.pi, e.fid) for e in global_recipes}
+        for e in global_recipes:
+            cobjs.setdefault((e.pi, e.fid), [e, None, None, False, False, None])
         for e, cost, kw, perks, hide, add in cobjs.values():
             src = plugins[e.pi]
             what = '%s COBJ 0x%08X' % (src.name, e.fid)
             pairs = copy_record(src, e, rn, strings, what)
+            if (e.pi, e.fid) in freed:
+                pairs = without_globals(pairs, subrecords(src.data(e)), src, global_offs, canon, what)
             if cost is not None:
                 pairs = recount(pairs, cost)
             if kw is not None:
@@ -3914,7 +3928,8 @@ def build(data_dir, tables_dir=None):
                    'placeLocations': len(made['lctn']), 'placeRooms': len(hold_cells),
                    'recipesRecosted': len(recipes), 'recipesMoved': len(moves),
                    'recipesMovedInGame': len(moved_in_game), 'questScriptProperties': len(qprops),
-                   'recipesPerksOff': len(perk_recipes), 'recipesFueled': len(fuels),
+                   'recipesPerksOff': len(perk_recipes), 'recipesGlobalsOff': len(global_recipes),
+                   'recipesFueled': len(fuels),
                    'recipesFueledInGame': len(fueled_in_game),
                    **{name: len(rows) for name, rows in authored_summary.items()}},
         'refs': {k: sorted(v, key=ref_key) for k, v in refs.items()},
@@ -3975,6 +3990,7 @@ def build(data_dir, tables_dir=None):
         # the plugin whose record each copy is, which perks were tested and
         # how often, and the recipes a never-copied plugin keeps behind them.
         'perks': perk_stats,
+        'globals': global_stats,
         # The floor items switched off (#3077), counted rather than listed
         # (there are tens of thousands); refsSha256 is the sha256 of every one,
         # 'object id:plugin' sorted and joined by newlines, which
@@ -4198,6 +4214,148 @@ def without_perks(pairs, what):
         drop = False
         out.append((t, b))
     return out
+
+
+GET_GLOBAL_VALUE = 74
+
+
+def globals_off(policy, plugins, win, canon):
+    """The globals whose GetGlobalValue tests come off every recipe
+    (recipeGlobalsOff, #9215), as lower-case descriptors. A row names a
+    global its mod's own script sets, which our client never runs, so the
+    test asks a state nobody can reach: it must be the GLOB the row names.
+    A row marked absent names a global a recipe tests and no plugin in the
+    load order has (a Creation Club setting the Special Edition's
+    Update.esm does not carry), so the test can never pass: it must be
+    missing. Either way the build stops if the record says otherwise. A
+    row's withFunctions are condition functions that belong to that
+    global's setting (the night hours of a night-only setting) and come off
+    a recipe with it. Returns {descriptor: withFunctions}."""
+    out = {}
+    for row in policy.get('recipeGlobalsOff', {}).get('globals', []):
+        desc, edid = row['global'], row['edid']
+        key = ref_key(desc)
+        e = win.get((b'GLOB', key))
+        if row.get('absent') is True:
+            if e is not None and not e.flags & DELETED:
+                raise SystemExit('STOP. the policy takes %s %s off as missing, and the load order has it. '
+                                 'Nothing was written.' % (desc, edid))
+        else:
+            if e is None or e.flags & DELETED:
+                raise SystemExit('STOP. the policy takes the global %s %s off and no plugin has it. '
+                                 'Nothing was written.' % (desc, edid))
+            got = dict(subrecords(plugins[e.pi].data(e))).get(b'EDID', b'').rstrip(b'\x00').decode('latin1')
+            if got != edid:
+                raise SystemExit('STOP. %s is %s, not the global the policy takes off (%s). Nothing was written.'
+                                 % (desc, got, edid))
+        out[desc.lower()] = frozenset(row.get('withFunctions', []))
+    return out
+
+
+def is_global_off(src, b, offs, canon):
+    """Whether a CTDA's bytes are a GetGlobalValue test of one of offs."""
+    if len(b) < 16 or struct.unpack_from('<H', b, 8)[0] != GET_GLOBAL_VALUE:
+        return False
+    g = src.gid(struct.unpack_from('<I', b, 12)[0])
+    return ('%x:%s' % (g[1], canon.get(g[0], g[0]))).lower() in offs
+
+
+def drops_where(pairs, test):
+    """The indexes of the conditions in every OR group that holds a
+    condition test() passes, whole: such a condition counts as passed, and
+    so does its group (perk_drops says why)."""
+    groups, cur = [], []
+    for i, (t, b) in enumerate(pairs):
+        if t != b'CTDA':
+            continue
+        cur.append(i)
+        if not (len(b) > 0 and b[0] & CTDA_OR):
+            groups.append(cur)
+            cur = []
+    if cur:
+        groups.append(cur)
+    return [i for g in groups if any(test(pairs[j][1]) for j in g) for i in g]
+
+
+def global_drops(source, src, offs, canon):
+    """The indexes of the conditions that come off a freed recipe: every OR
+    group holding a test of one of offs, and every OR group holding a
+    function one of the globals it tests names in withFunctions."""
+    tested = set()
+    for t, b in source:
+        if t == b'CTDA' and is_global_off(src, b, offs, canon):
+            g = src.gid(struct.unpack_from('<I', b, 12)[0])
+            tested |= offs[('%x:%s' % (g[1], canon.get(g[0], g[0]))).lower()]
+    funcs = frozenset(tested)
+    return drops_where(source, lambda b: is_global_off(src, b, offs, canon) or
+                       (len(b) >= 10 and struct.unpack_from('<H', b, 8)[0] in funcs))
+
+
+def recipes_freed(policy):
+    """Which recipes recipeGlobalsOff frees: the plugin it names, and its
+    editor id globs."""
+    row = policy.get('recipeGlobalsOff', {}).get('recipes') or {}
+    return (row.get('plugin', '').lower(), tuple(row.get('editorIds', [])))
+
+
+def is_freed(src, e, gid, freed):
+    plugin, globs = freed
+    if not plugin or gid[0] != plugin:
+        return False
+    edid = dict(subrecords(src.data(e))).get(b'EDID', b'').rstrip(b'\x00').decode('latin1')
+    return any(fnmatch.fnmatchcase(edid, g) for g in globs)
+
+
+def without_globals(pairs, source, src, offs, canon, what):
+    """The copied recipe (pairs) with every OR group that tests one of offs
+    taken out, with the CIS1 and CIS2 after each of those conditions, and
+    nothing else. Which conditions those are is read off the source's own
+    bytes (source), before they were renumbered, which copy_record gives
+    back one for one."""
+    if [t for t, _ in pairs] != [t for t, _ in source]:
+        raise SystemExit('STOP. %s did not copy one subrecord for one. Nothing was written.' % what)
+    at = set(global_drops(source, src, offs, canon))
+    if not at:
+        raise SystemExit('STOP. %s tests none of the globals the policy takes off. Nothing was written.' % what)
+    out, drop = [], False
+    for i, (t, b) in enumerate(pairs):
+        if i in at:
+            drop = True
+            continue
+        if drop and t in CTDA_TRAILERS:
+            continue
+        drop = False
+        out.append((t, b))
+    return out
+
+
+def global_entries(plugins, win, canon, blocked, offs, freed):
+    """Every winning recipe that tests one of the globals the policy takes
+    off (#9215), copied here to take the tests out, and what the manifest
+    says of them: only the recipes recipes_freed names. One a never-copied
+    plugin has or wins keeps its tests and is only counted."""
+    here, by_plugin, tested, not_copied = [], collections.Counter(), collections.Counter(), collections.Counter()
+    if not offs:
+        return here, {'recipes': 0}
+    for (tag, gid), e in sorted(win.items()):
+        if tag != b'COBJ' or e.flags & DELETED:
+            continue
+        src = plugins[e.pi]
+        pairs = subrecords(src.data(e))
+        hits = [b for t, b in pairs if t == b'CTDA' and is_global_off(src, b, offs, canon)]
+        if not hits or not is_freed(src, e, gid, freed):
+            continue
+        if src.name.lower() in blocked or gid[0] in blocked:
+            not_copied[src.name] += 1
+            continue
+        here.append(e)
+        by_plugin[src.name] += 1
+        for b in hits:
+            g = src.gid(struct.unpack_from('<I', b, 12)[0])
+            tested['%x:%s' % (g[1], canon.get(g[0], g[0]))] += 1
+    return here, {'recipes': len(here), 'byWinner': dict(sorted(by_plugin.items())),
+                  'tested': dict(sorted(tested.items(), key=lambda kv: (-kv[1], kv[0]))),
+                  'notCopied': dict(sorted(not_copied.items()))}
 
 
 def perk_recipes_copied(policy):
@@ -4989,6 +5147,27 @@ def verify(data_dir, plugin_bytes, manifest):
     if 'perks' in manifest and kept != sum(manifest['perks']['notCopied'].values()):
         fails.append('%d recipes of never-copied plugins test a perk, and the manifest says %d'
                      % (kept, sum(manifest['perks']['notCopied'].values())))
+    # No winning recipe tests a global the policy takes off (#9215), but one
+    # a never-copied plugin has or wins, which the manifest counts.
+    offs = {row['global'].lower(): frozenset(row.get('withFunctions', []))
+            for row in policy.get('recipeGlobalsOff', {}).get('globals', [])}
+    freed = recipes_freed(policy)
+    kept = 0
+    for (tag, gid), e in win.items():
+        if tag != b'COBJ' or e.flags & DELETED or not offs:
+            continue
+        if not any(t == b'CTDA' and is_global_off(plugins[e.pi], b, offs, canon)
+                   for t, b in subrecords(plugins[e.pi].data(e))):
+            continue
+        if not is_freed(plugins[e.pi], e, gid, freed):
+            continue
+        if plugins[e.pi].name.lower() in blocked or gid[0] in blocked:
+            kept += 1
+        else:
+            fails.append('recipe %s still tests a global the policy takes off' % desc_of(gid, canon))
+    if 'globals' in manifest and kept != sum(manifest['globals'].get('notCopied', {}).values()):
+        fails.append('%d recipes of never-copied plugins test a global the policy takes off, and the '
+                     'manifest says %d' % (kept, sum(manifest['globals'].get('notCopied', {}).values())))
     # Every script property the policy sets (#3101) is on the winning quest,
     # with the policy's value.
     for row in (json.load(open(POLICY, encoding='utf-8')).get('questScriptProperties') or {}).get('quests', []):

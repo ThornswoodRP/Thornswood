@@ -147,14 +147,18 @@ rank:
 
 | Rank | What you can make |
 | --- | --- |
-| Novice | Bone Bits from bones, antlers, teeth, claws, horns and tusks; crude bone arrows; knucklebones; the Lucky, Jagged, Thorned and Smoothed bone rings |
-| Advanced | Honed and Hunter's bone arrows; the bone axe, bone sword, mammoth-bone club and bone bow; the silver bone ring; the moon amulets |
+| Novice | Bone Bits from bones, antlers, teeth, claws, horns and tusks; crude bone arrows; knucklebones; the Jagged, Thorned and Smoothed bone rings; the bone and stone hunting knives |
+| Advanced | Honed and Hunter's bone arrows; the bone axe, bone sword, mammoth-bone club and bone bow; nine of the moon amulets |
 | Expert | Stalker's bone arrows; the masterwork bone axe, sword and club |
 | Master | Perfect bone arrows; the masterwork bone bow |
 
-The engraved bones, the divining knife, the war horn and the Heartwood
-bow are not made here: each needs something that does not work on our
-server.
+The engraved bones, the divining knife, the war horn, the Heartwood bow,
+the Lucky and silver bone rings, and the Full, Harvest, Pink and Long
+Nights moon amulets are not made here: each needs something that does not
+work on our server.
+
+Hunterborn's own levels play no part. A recipe asks only your Hunter rank,
+and nothing has to be learned first.
 
 ## Hanging game
 

@@ -660,6 +660,26 @@ foreach ($row in @($lastPolicy.notCopiedFrom)) {
 $HIDDEN_RECIPES = @{}
 foreach ($row in $lastPolicy.recipesHidden.recipes) { $HIDDEN_RECIPES[[string]$row.recipe] = [string]$row.edid }
 
+# THE GLOBALS COME OFF too, for the recipes recipeGlobalsOff names (#9215;
+# Patrick, 21 Dec 2026, A on q-9215-hb-bonelearn). Hunterborn's bone, knife
+# and pelt recipes ask GetGlobalValue of globals only its own script sets,
+# which our client never runs, or of settings Anniversary Edition's
+# Update.esm has and ours does not, and Build-LastPlugin.py takes those
+# tests off (global_drops there), with each one's whole OR group and the
+# functions a row names under withFunctions. So on those recipes they are
+# not needs here either. Other recipes that ask them keep them as needs.
+$CONDITION_GET_GLOBAL = 74
+$GLOBALS_OFF = @{}
+foreach ($row in @($lastPolicy.recipeGlobalsOff.globals)) {
+    if ($row -and $row.global) { $GLOBALS_OFF[([string]$row.global).ToLowerInvariant()] = @($row.withFunctions | ForEach-Object { [int]$_ }) }
+}
+$GLOBALS_FREED_PLUGIN = ''
+$GLOBALS_FREED_EDIDS = @()
+if ($lastPolicy.recipeGlobalsOff -and $lastPolicy.recipeGlobalsOff.recipes) {
+    $GLOBALS_FREED_PLUGIN = ([string]$lastPolicy.recipeGlobalsOff.recipes.plugin).ToLowerInvariant()
+    $GLOBALS_FREED_EDIDS = @($lastPolicy.recipeGlobalsOff.recipes.editorIds | ForEach-Object { [string]$_ })
+}
+
 # HOW A CONDITION IS READ OUT LOUD. The operator is the top three bits of the
 # CTDA's first byte, and these six are the enum in
 # libespm/include/libespm/CTDA.h.
@@ -3632,6 +3652,40 @@ function PerkDropsOf($r) {
     return $drop
 }
 
+# Which of a recipe's conditions Build-LastPlugin.py takes off as globals
+# (#9215): on a recipe recipeGlobalsOff names, every OR group holding a
+# GetGlobalValue of one of its globals, and every OR group holding a
+# function a global the recipe tests names under withFunctions.
+function GlobalDropsOf($r, [string]$desc) {
+    $drop = @{}
+    if (-not $GLOBALS_FREED_PLUGIN -or -not $desc.ToLowerInvariant().EndsWith(':' + $GLOBALS_FREED_PLUGIN)) { return $drop }
+    $named = $false
+    foreach ($g in $GLOBALS_FREED_EDIDS) { if ($r.Edid -clike $g) { $named = $true } }
+    if (-not $named) { return $drop }
+    $conds = @($r.Conditions)
+    $isOff = @{}
+    $funcs = @{}
+    for ($i = 0; $i -lt $conds.Count; $i++) {
+        if ($conds[$i].Func -ne $CONDITION_GET_GLOBAL) { continue }
+        $g = (DescOf ([uint32]$conds[$i].Param1) $r.CondMasters $r.CondIn).ToLowerInvariant()
+        if ($GLOBALS_OFF.ContainsKey($g)) {
+            $isOff[$i] = $true
+            foreach ($f in $GLOBALS_OFF[$g]) { $funcs[[int]$f] = $true }
+        }
+    }
+    $group = New-Object 'System.Collections.Generic.List[int]'
+    $hit = $false
+    for ($i = 0; $i -lt $conds.Count; $i++) {
+        $group.Add($i)
+        if ($isOff.ContainsKey($i) -or $funcs.ContainsKey([int]$conds[$i].Func)) { $hit = $true }
+        if (-not $conds[$i].Or -or $i -eq $conds.Count - 1) {
+            if ($hit) { foreach ($j in $group) { $drop[$j] = $true } }
+            $group.Clear(); $hit = $false
+        }
+    }
+    return $drop
+}
+
 # A row's needs in their OR groups (#4224). A condition with its OR flag set
 # is joined to the next one by OR, so a run of them, ended by one without the
 # flag, is one group, and the groups are joined by AND: "this race or that
@@ -4053,10 +4107,12 @@ foreach ($desc in $recipes.Keys) {
     $needs = New-Object 'System.Collections.Generic.List[object]'
     $perksOff = PerksComeOff $r
     $perkDrops = if ($perksOff) { PerkDropsOf $r } else { @{} }
+    $globalDrops = GlobalDropsOf $r $desc
     $ci = 0
     foreach ($c in $r.Conditions) {
         $at = $ci; $ci++
         if ($perkDrops.ContainsKey($at)) { continue }
+        if ($globalDrops.ContainsKey($at)) { continue }
         $needs.Add((ConditionRead $c $r.CondMasters $r.CondIn))
     }
     $behindPerk = NeedsAreBehindPerk $needs
