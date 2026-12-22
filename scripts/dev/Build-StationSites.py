@@ -152,6 +152,9 @@ if HERE not in sys.path:
 import gamemode_source  # noqa: E402
 import own_plugins  # noqa: E402
 
+sys.path.insert(1, os.path.join(HERE, '..', 'mods'))
+import content_ids  # noqa: E402
+
 
 def _module(name, path):
     spec = importlib.util.spec_from_file_location(name, path)
@@ -300,10 +303,20 @@ RULES = {
             'injury.md).'),
 }
 
+def site_ref(name, site):
+    """The placement's form id: the one the row was given, or its name's. A
+    site the server stands is no placement of the plugin's and has none."""
+    if site.get('stand') == 'server':
+        return None
+    held = content_ids.own_id('site ' + name) & 0xFFFFFF
+    return '%x:%s' % (site.get('ref', held), CONTENT)
+
+
 # THE SITES. kind, where, anchor (the reference the spot is measured from),
 # the space it stands in (a worldspace, or the interior cell), ref: the
 # placement's form id in Thornswood-Content.esp, which never changes once
-# given. point: what the rule measures the anchor against (a kiln's town
+# given. A new site leaves ref out and gets the one its name works out to
+# (site_ref, scripts\mods\content_ids.py), so nobody picks the next number. point: what the rule measures the anchor against (a kiln's town
 # forge, a quarry's town forge or anvil, a hive's farm point).
 SITES = {
     # Kilns: the chopping block nearest the town's forge, 1,000 units or more from its bench.
@@ -1138,7 +1151,7 @@ def main():
         row = {
             'kind': s['kind'],
             'where': s['where'],
-            'ref': '%x:%s' % (s['ref'], CONTENT) if s.get('ref') is not None else None,
+            'ref': site_ref(site, s),
             'base': '%x:%s' % (KINDS[s['kind']]['base'], KINDS[s['kind']].get('plugin', CONTENT)),
             'anchor': world.desc(k),
             'anchorEdid': b[1] if b else '',
