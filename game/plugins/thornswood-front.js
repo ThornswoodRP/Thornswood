@@ -101,7 +101,7 @@
                     'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js',
                     'thornswood-dungeons.js', 'thornswood-carcass.js', 'thornswood-pet.js',
                     // The Esc menu: what its pages share, a file for each page, and the frame last.
-                    'thornswood-menu-kit.js', 'thornswood-menu-rules.js', 'thornswood-menu-race-base.js',
+                    'thornswood-menu-kit.js', 'thornswood-menu-parts.js', 'thornswood-menu-rules.js', 'thornswood-menu-race-base.js',
                     'thornswood-menu-combat.js', 'thornswood-menu-fees.js', 'thornswood-menu-roles.js',
                     'thornswood-menu-server.js', 'thornswood-menu-trades.js', 'thornswood-menu-engine.js',
                     'thornswood-menu-company.js', 'thornswood-menu-down.js', 'thornswood-menu-craft.js',
