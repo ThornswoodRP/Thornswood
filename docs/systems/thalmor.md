@@ -19,14 +19,14 @@ The Empire's house in Solitude is not theirs. See
 ## A person who is Thalmor
 
 It is a life, not a class and not a profession. You still pick those
-on K. The robes are not a race lock. An Altmer, a Bosmer, or anyone
+in the Esc menu. The robes are not a race lock. An Altmer, a Bosmer, or anyone
 else the race page allows can wear them. Wearing them does not change
 your race.
 
 Thalmor robes, Thalmor armour, and Justiciar weapons are not found in
 the world. They are not in a chest and not on a body. A person on the
 remnant roll may craft them. The roll is an application, the same
-kind as a Jarl, not a button on K. The references are on
+kind as a Jarl, not a button in the Esc menu. The references are on
 [Cut items](cut-items.md), marked thalmor, so they can come back for
 an event.
 

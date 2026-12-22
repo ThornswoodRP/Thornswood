@@ -47,7 +47,7 @@ function yes(what, ok, why) {
 // A: the door's own rule.
 const benches = read('game/gamemode/the-benches.ts');
 yes('A  benchGate opens a bench for any of its rows craftAnswer allows',
-  /craftRow\(bench\.rows\[i\]\);\s*if \(row && !craftAnswer\(actorId, row\)\.refusal && toolFree\(benchToolKey\(row\)\)\) \{ return null; \}/.test(benches));
+  /craftRow\(bench\.rows\[i\]\);\s*if \(!row \|\| \(withoutStations && isStationRow\(row\)\) \|\| craftAnswer\(actorId, row\)\.refusal\) \{ continue; \}\s*if \(withoutStations\) \{ return null; \}\s*if \(!toolFree\(benchToolKey\(row\)\)\) \{ continue; \}/.test(benches));
 yes('A  and a menu station for any half that may work at its rank',
   /if \(P\.canWork\(s, half, halves\[half\]\) && toolFree\(professionOfHalf\(half\)\)\) \{ return null; \}/.test(benches));
 yes('A  craftAnswer allows the sister half at novice', /your sister half at novice/.test(flat(benches)));

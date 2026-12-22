@@ -158,41 +158,36 @@ namespace Thornswood
             // ---- which Skyrim actually ran
             string ran = Checks.LastRunFrom();
             if (ran.Length == 0)
-                l.Add(new Reading(1, "The game has not run from here yet",
-                    "Nothing to read. This fills in the first time you press Play and quit."));
+                l.Add(new Reading(1, "Not run from here yet", ""));
             else if (Checks.RanFromBuild())
-                l.Add(new Reading(0, "The last session ran this build",
-                    ran + ". That is the folder this launcher manages, which is what you want."));
+                l.Add(new Reading(0, "Last session ran this build", ran));
             else
-                l.Add(new Reading(2, "The last session ran a different Skyrim",
-                    "It ran from " + ran + ", so none of this build's mods were loaded and none of its settings applied. " +
-                    "Start the game from this launcher rather than from Steam or a desktop shortcut."));
+                l.Add(new Reading(2, "Last session ran a different Skyrim", ran + ". Start it with Play."));
 
             // ---- mod list
             int blocking = 0, total = 0;
             try { foreach (Issue i in Verify.Run()) { total++; if (i.Blocking) blocking++; } } catch (Exception ex) { Swallow.Note("Diag.Readings, Verify.Run", ex); }
             if (blocking > 0)
                 l.Add(new Reading(2, blocking == 1 ? "1 problem with your mod list" : blocking + " problems with your mod list",
-                    "The server compares your plugin list against the one this build shipped with and will refuse the connection. Press Fix above."));
+                    "The server will refuse the connection. Press Fix."));
             else if (total > 0)
                 l.Add(new Reading(1, total == 1 ? "1 note about your mod list" : total + " notes about your mod list",
-                    "Nothing that stops you connecting. Press Scan above to read them."));
+                    "You can still connect."));
             else
-                l.Add(new Reading(0, "Your mod list matches the server", Checks.EnabledPlugins() + " plugins, in the order it expects."));
+                l.Add(new Reading(0, "Mod list matches the server", Checks.EnabledPlugins() + " plugins, in order"));
 
             // ---- crash
             Entry crash = null;
             try { crash = Files.NewestCrash(); } catch (Exception ex) { Swallow.Note("Diag.Readings, NewestCrash", ex); }
             if (crash == null)
-                l.Add(new Reading(0, "No crash logs", "Nothing has fallen over on this machine."));
+                l.Add(new Reading(0, "No crash logs", ""));
             else
             {
                 string who = CrashCulprit();
                 string dmp = CrashDump.Beside(crash.FullPath);
                 l.Add(new Reading(1, "Newest crash: " + crash.Name,
-                    (who.Length > 0 ? "The log points at " + who + ". " : "") +
-                    "Send the report below rather than reading it yourself." +
-                    (dmp != null ? " Its full crash snapshot is " + dmp + ". The report leaves it out: it holds what was in the game's memory, so it stays on this PC." : "")));
+                    (who.Length > 0 ? "Points at " + who : "") +
+                    (dmp != null ? (who.Length > 0 ? "\n" : "") + "Snapshot, kept on this PC: " + dmp : "")));
             }
 
             // ---- server
@@ -201,30 +196,29 @@ namespace Thornswood
                     "Windows could not turn " + reach.Host + " into an address (" + reach.LookupWhy + "), so the server was never asked. " +
                     Reach.NoNameAdvice));
             else if (serverUp && serverServing)
-                l.Add(new Reading(0, "The server answers", "round trip " + pingText + "."));
+                l.Add(new Reading(0, "The server answers", pingText + " round trip"));
             else if (serverUp)
                 l.Add(new Reading(1, "The server's machine answers, but the server is not listening",
-                    "Round trip " + pingText + ". The server is probably not running. It is not something on this PC."));
+                    pingText + " round trip. Nothing on this PC."));
             else if (reach != null)
                 l.Add(new Reading(1, "The server did not answer",
                     reach.Host + " is " + reach.Address + ", and nothing there answered on port " + port + " or to a ping. " +
                     Reach.NoAnswerAdvice));
             else
-                l.Add(new Reading(1, "The server has not been tested yet", "The launcher tests it every half minute or so while it is open."));
+                l.Add(new Reading(1, "The server has not been tested yet", ""));
 
             // ---- voice
             if (voiceUp == true)
                 l.Add(new Reading(0, "Voice answers",
-                    "The server's voice service is running. Keep this launcher open while you play: voice runs in it." +
-                    (string.IsNullOrEmpty(talkKey) ? "" : " Hold " + talkKey + " to talk.")));
+                    string.IsNullOrEmpty(talkKey) ? "" : "Hold " + talkKey + " to talk"));
             else if (voiceUp == false)
                 l.Add(new Reading(1, "Voice did not answer",
-                    "The server's voice service is not running, so nobody will hear anybody until it is. It is not something on this PC."));
+                    "Nobody can be heard until it does. Nothing on this PC."));
 
             // ---- steam
             l.Add(Checks.SteamRunning()
-                ? new Reading(0, "Steam is running", "Skyrim still checks ownership through it, even though this build sits outside your Steam folder.")
-                : new Reading(2, "Steam is not running", "Start Steam and sign in. The game will not launch without it."));
+                ? new Reading(0, "Steam is running", "")
+                : new Reading(2, "Steam is not running", "Start it and sign in."));
 
             // ---- disk
             try
@@ -232,17 +226,17 @@ namespace Thornswood
                 var d = new DriveInfo(Path.GetPathRoot(Paths.Root));
                 long free = d.AvailableFreeSpace;
                 l.Add(free < 3L * 1024 * 1024 * 1024
-                    ? new Reading(2, "Almost no disk space left", Size(free) + " free on " + d.Name + ". Saves and updates both need room.")
-                    : new Reading(0, "Disk space is fine", Size(free) + " free on " + d.Name + "."));
+                    ? new Reading(2, "Almost no disk space left", Size(free) + " free on " + d.Name)
+                    : new Reading(0, "Disk space", Size(free) + " free on " + d.Name));
             }
             catch (Exception ex) { Swallow.Note("Diag.Readings, disk space", ex); }
 
             // ---- leftovers
             if (Checks.GameRunning())
-                l.Add(new Reading(2, "Skyrim is running right now",
+                l.Add(new Reading(2, "Skyrim is running now",
                     Checks.GameVisible()
-                        ? "There is a window for it somewhere."
-                        : "With no window anywhere. It is left over from a crash. Press Play and the launcher will clear it."));
+                        ? ""
+                        : "No window: left over from a crash. Play clears it."));
 
             return l;
         }

@@ -575,10 +575,11 @@
       "why": "the journal's helpers, the journals the character had before the run, and the journal shut, so the run can tell its own journals from the character's"
     },
     {
-      "do": "key",
-      "code": 36,
+      "do": "page",
+      "js": "(function(){var M=window.thornswoodMenu;return M&&M.openTab('journal')?'open':'';})()",
+      "timeout": 10000,
       "task": 2135,
-      "why": "J"
+      "why": "the menu opens on the journal"
     },
     {
       "do": "page",
@@ -695,10 +696,11 @@
       "why": "the journal's helpers, the journals the character had before the run, and the journal shut, then a scratch page"
     },
     {
-      "do": "key",
-      "code": 36,
+      "do": "page",
+      "js": "(function(){var M=window.thornswoodMenu;return M&&M.openTab('journal')?'open':'';})()",
+      "timeout": 10000,
       "task": 5429,
-      "why": "J"
+      "why": "the menu opens on the journal"
     },
     {
       "do": "page",
@@ -729,9 +731,9 @@
     },
     {
       "do": "key",
-      "code": 36,
+      "code": 1,
       "task": 5429,
-      "why": "J again shuts it"
+      "why": "Escape shuts it"
     },
     {
       "do": "page",
@@ -740,10 +742,11 @@
       "task": 5429
     },
     {
-      "do": "key",
-      "code": 36,
+      "do": "page",
+      "js": "(function(){var M=window.thornswoodMenu;return M&&M.openTab('journal')?'open':'';})()",
+      "timeout": 10000,
       "task": 5429,
-      "why": "and J opens it again"
+      "why": "the menu opens on the journal again"
     },
     {
       "do": "page",
@@ -827,10 +830,11 @@
       "why": "the journal's helpers, the journals the character had before the run, and the journal shut, then a scratch page"
     },
     {
-      "do": "key",
-      "code": 36,
+      "do": "page",
+      "js": "(function(){var M=window.thornswoodMenu;return M&&M.openTab('journal')?'open':'';})()",
+      "timeout": 10000,
       "task": 2563,
-      "why": "J"
+      "why": "the menu opens on the journal"
     },
     {
       "do": "page",
@@ -861,9 +865,9 @@
     },
     {
       "do": "key",
-      "code": 36,
+      "code": 1,
       "task": 2563,
-      "why": "J again shuts it"
+      "why": "Escape shuts it"
     },
     {
       "do": "page",
@@ -872,10 +876,11 @@
       "task": 2563
     },
     {
-      "do": "key",
-      "code": 36,
+      "do": "page",
+      "js": "(function(){var M=window.thornswoodMenu;return M&&M.openTab('journal')?'open':'';})()",
+      "timeout": 10000,
       "task": 2563,
-      "why": "and J opens it again"
+      "why": "the menu opens on the journal again"
     },
     {
       "do": "page",

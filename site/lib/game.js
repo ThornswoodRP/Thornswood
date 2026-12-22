@@ -89,7 +89,7 @@ function pollGame() {
   catch (e) { finish(false); }
 }
 pollGame();
-setInterval(pollGame, 10000).unref?.();
+setInterval(pollGame, 5000).unref?.();
 
 /*
   Whether somebody pressing Play now would wait for a seat, and what they are

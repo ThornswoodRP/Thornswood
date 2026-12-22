@@ -19,6 +19,8 @@ Site Deployment refused was still announced once Dev took the build. Now:
   - a change still waiting is not lost when a newer build's news replaces its
     own (the agent leaves the newest news only), and goes when its
     Deployment catches up, at that Deployment's time;
+  - a build dev refused still has its changes said by the site's or the bot's
+    news (#9784), and Main's news, a hotfix's too, says none of them live;
   - one whose Deployment went in over a day ago is written down, not posted.
 
 The real bot module is imported. Never connects to anything.
@@ -85,7 +87,10 @@ def titles(w):
 
 
 # ---- which Deployment a file rides ------------------------------------------
-part = open(os.path.join(os.path.dirname(HERE), 'scripts', 'release', 'App-Part.ps1'), encoding='utf-8').read()
+with open(os.path.join(os.path.dirname(HERE), 'scripts', 'release', 'App-Part.ps1'), encoding='utf-8') as f:
+    part = f.read()
+with open(os.path.join(os.path.dirname(HERE), 'scripts', 'deploy', 'Bot-Code.ps1'), encoding='utf-8') as f:
+    bot_code = f.read()
 mods = bot.bot_modules()
 yes('the bot\'s modules are read from bot.py\'s imports (%d)' % len(mods),
     'bot_news.py' in mods and 'bot_core.py' in mods and 'harness_bot.py' not in mods)
@@ -106,8 +111,7 @@ yes('  the same lists App-Part.ps1 puts in each part',
     all(("'%s'" % p.split('/', 1)[1].rstrip('/')) in part for p in bot.SITE_PART)
     and all(("'%s'" % f) in part for f in ('staff-channel.txt', 'dev-channel.txt', 'news-channel.txt',
                                            'requirements.txt', 'factions.json', 'bot/assets/join-card.png'))
-    and all(f in part or f in open(os.path.join(os.path.dirname(HERE), 'scripts', 'deploy', 'Bot-Code.ps1'),
-                                   encoding='utf-8').read()
+    and all(f in part or f in bot_code
             for f in ("'bot.py', '_pyguard.py', 'trust.py', 'card.py'",)))
 yes('a change\'s Deployments are each part once, sorted',
     bot.deployments_of(['site/lib/a.js', 'bot/bot_news.py', 'site/server.js', 'docs/x.md']) == ['discord', 'site']
@@ -170,6 +174,24 @@ run(state, w, [doc('site', 'build-1.3.80', NOW - 60)], TABLE3)
 yes('a change riding the site and the bot waits for the bot too', titles(w) == [])
 run(state, w, [doc('site', 'build-1.3.80', NOW - 60), doc('discord', 'build-1.3.81', NOW - 5)], TABLE3)
 yes('  and goes when both have it', titles(w) == ['Both'])
+
+# Only the Dev Deployment is dev news (#9784). A build dev refused reaches the
+# site all the same, and its site change is live there.
+state, w = {}, World()
+TABLE5 = {'build-1.3.63': {'areas': [], 'live': [SITE_CHANGE, BOT_CHANGE]}}
+run(state, w, [doc('dev', 'build-1.3.62', NOW - 90), doc('site', 'build-1.3.63', NOW - 30)],
+    dict(TABLE5, **{'build-1.3.62': {'areas': [], 'live': []}}))
+yes('a build dev refused has its site change said once the site has it, and not the bot\'s',
+    titles(w) == ['The map shows every hold'] and 'build-1.3.63' not in state['said']['dev']
+    and 'build-1.3.63' in state['said']['live-wait'])
+
+# Main's own release, a hotfix with a later number here, runs neither app.
+state, w = {}, World()
+run(state, w, [doc('dev', 'build-1.3.63', NOW - 60)], TABLE5)
+run(state, w, [doc('dev', 'build-1.3.63', NOW - 60), doc('main', 'build-1.3.64', NOW - 10)], TABLE5)
+yes('Main running a later build says no site or bot change live',
+    'build-1.3.64' in state['said']['main'] and not state['said']['live-pr']
+    and set(state['said']['live-wait']) == {'build-1.3.63'})
 
 # A change touching only what nobody sees beside docs goes with its build's news.
 state, w = {}, World()

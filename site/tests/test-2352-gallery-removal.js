@@ -45,6 +45,7 @@ const http = require('http');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const siteFiles = require('../../tests/site-files');
+const hubPage = require('../../tests/fixtures/hub-page');
 
 const APP = path.join(__dirname, '..', '..', 'site');
 const SITE_SRC = process.argv[2] || path.join(APP, 'server.js');
@@ -305,14 +306,18 @@ function blockDelete(name) {
     yes('  and still deletes a file it can (' + r.status + ')', r.status === 200 && !fs.existsSync(path.join(UPDIR, f)) && !meta()[f]);
 
     // ---- the hub's words ------------------------------------------------------
-    const hub = fs.readFileSync(path.join(APP, 'public', 'hub.js'), 'utf8');
-    yes('the hub asks one question, and no longer offers to keep the file',
-        hub.indexOf('deleteFile') < 0 && hub.indexOf('Cancel keeps the file') < 0 &&
-        hub.indexOf('Delete the file from the site as well?') < 0);
-    yes('  and says the file is deleted, and kept out of sight for 30 days when somebody reported it',
-        /Its file is deleted from the site\. If somebody reported it, the site keeps the file out of sight for 30 days for staff, then deletes it\./.test(hub));
-    yes('and shows the site\'s error when the file could not be deleted',
-        /if \(!a \|\| !a\.ok\) alert\(\(a && a\.error\)/.test(hub));
+    const page = await hubPage({ path: '/uploads', answer: (at, o) =>
+      at === '/api/public' ? { status: 200, body: { gallery: [{ name: 'a.png', url: '/shot/a.png', by: 'Aela' }] } } :
+      at === '/api/gallery/pending' ? { status: 200, body: { pending: [] } } :
+      at === '/api/gallery/approved' && o.method === 'DELETE' ? { status: 500, body: { error: 'That file is held open, so it was not deleted.' } } : undefined }).ready();
+    page.press('[data-galdel="a.png"]');
+    yes('the hub asks one question, says the file is deleted, and kept out of sight for 30 days when somebody reported it',
+        /its file is deleted; a reported one is kept out of sight for 30 days/.test(page.popup().textContent) &&
+        !page.popup().querySelector('input') && !page.sent('/api/gallery/approved').length);
+    page.press('#boxgo'); await page.settle();
+    yes('  and it sends only the picture\'s name', JSON.stringify(page.sent('/api/gallery/approved').map((c) => [c.method, c.body])) === '[["DELETE",{"name":"a.png"}]]');
+    yes('and shows the site\'s error when the file could not be deleted', !!page.popup() &&
+        page.text('boxsaid') === 'That file is held open, so it was not deleted.');
   } catch (err) {
     fail++;
     console.log('FAIL  the harness itself threw: ' + String(err && err.stack ? err.stack : err).replace(/\n/g, '\n      '));

@@ -196,10 +196,13 @@ const used = new Set();
 let u;
 const bRe = /\bB\((?:[^;]*?)\)/g;
 while ((u = bRe.exec(boot))) (u[0].match(/"(\w+)"/g) || []).forEach((q) => used.add(q.replace(/"/g, '')));
+// Words a B(...) pick compares with, not colours: a button's style and state.
+for (const w of ['Focused', 'chosen', 'bar']) used.delete(w);
 const cRe = /colour = "(\w+)"/g;
 while ((u = cRe.exec(place))) used.add(u[1]);
 const recipes = /LookRecipes = new string\[\] \{([\s\S]*?)\};/.exec(themes)?.[1] || "";
-const derived = [...recipes.matchAll(/^\s*"(\w+)",/gm)].map(m => m[1]);
+const setup = pairs((/SetupColours = new string\[\] \{([\s\S]*?)\};/.exec(themes)?.[1] || "").replace(/",\s+"/g, '","'));
+const derived = [...recipes.matchAll(/^\s*"(\w+)",/gm)].map(m => m[1]).concat(Object.keys(setup));
 const unknown = Array.from(used).filter((n) => !NAMES.includes(n) && !derived.includes(n));
 yes('every colour it names is a base or derived brush in Themes.cs (' + used.size + ' used)' + (unknown.length ? ' (not: ' + unknown.join(', ') + ')' : ''),
   used.size >= 10 && unknown.length === 0);
@@ -217,6 +220,25 @@ if (forge) {
   yes('Forge\'s Accent, which the setup window writes in, is 4.5 to 1 or more on every surface' + (lowAccent.length ? ' (not on ' + lowAccent.join(', ') + ')' : ''),
     lowAccent.length === 0);
 }
+
+// Its leather and vellum are the setup window's own (#9224), so the text pairs
+// it draws are measured here: writing on the page, on a card and on a lit
+// card, on the spine, on a dark button, and what is pressed into the wax.
+const PAIRS = [
+  ['VellumInk', ['Vellum', 'VellumDeep', 'VellumCard', 'VellumLit', 'VellumWarn']],
+  ['VellumMuted', ['Vellum', 'VellumDeep', 'VellumCard', 'VellumLit']],
+  ['VellumOk', ['Vellum', 'VellumCard', 'VellumLit']],
+  ['VellumBad', ['Vellum', 'VellumCard', 'VellumLit', 'VellumWarn']],
+  ['Gilt', ['Leather', 'LeatherHi']], ['GiltMuted', ['Leather', 'LeatherHi']], ['GiltLit', ['Leather', 'LeatherHi', 'Seal']],
+  ['SealInk', ['Seal', 'SealDeep', 'SealHi']], ['SealStop', ['Leather', 'SealDeep']]
+];
+const faint = [];
+for (const [t, on] of PAIRS) for (const s of on) {
+  if (!setup[t] || !setup[s]) { faint.push(t + ' on ' + s + ' is missing'); continue; }
+  const r = contrast(rgba(setup[t]), rgba(setup[s]));
+  if (r < MIN) faint.push(t + ' on ' + s + ' ' + r.toFixed(2));
+}
+yes('the setup window\'s own text pairs are 4.5 to 1 or more' + (faint.length ? ' (' + faint.join(', ') + ')' : ''), faint.length === 0);
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
