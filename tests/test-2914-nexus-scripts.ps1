@@ -1230,7 +1230,7 @@ YesR '  a plugin path that leaves the archive is refused' ($r.Code -eq 1 -and $r
 $mm = Join-Path $T 'moviemod'
 New-Item -ItemType Directory -Force -Path (Join-Path $mm 'interface') | Out-Null
 $pyExe = @(Get-Command python3, python -ErrorAction SilentlyContinue | Select-Object -First 1)[0].Source
-& $pyExe (Join-Path $PSScriptRoot 'movie-actions-cases.py') --write (Join-Path $mm 'interface/colors.swf')
+& $pyExe (Join-Path $PSScriptRoot 'test-9531-movie-actions.py') --write (Join-Path $mm 'interface/colors.swf')
 Plugin (Join-Path $mm 'Colors.esp') 0
 $movieArc = Join-Path $T 'moviemod.7z'
 Push-Location $mm; & $sz a -t7z -y $movieArc '*' | Out-Null; Pop-Location

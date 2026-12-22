@@ -1,11 +1,10 @@
 """
-movie-actions-cases.py
+test-9531-movie-actions.py
 
-    python tests/movie-actions-cases.py
-    python tests/movie-actions-cases.py --write <file.swf>    the made-up movie alone
+    python tests/test-9531-movie-actions.py
+    python tests/test-9531-movie-actions.py --write <file.swf>    the made-up movie alone
 
-The cases of tests/test-9531-movie-actions.js (#9531). List-MovieActions.py
-says what the functions of a menu movie do, so the edit the launcher makes to
+Issue #9531. List-MovieActions.py says what the functions of a menu movie do, so the edit the launcher makes to
 RaceMenu's menu can be read against RaceMenu's own movie. This puts a small
 movie together byte by byte, with nothing of anybody else's in it: a class
 with a constant pool, a DefineFunction2 with registers, a function inside it,
