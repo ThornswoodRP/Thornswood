@@ -243,6 +243,7 @@ jobs:
       trace: ${{ steps.pick.outputs.trace }}
       base: ${{ steps.pick.outputs.base }}
       launcher: ${{ steps.reach.outputs.launcher }}
+      added: ${{ steps.added.outputs.added }}
     steps:
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -340,6 +341,24 @@ jobs:
         run: |
           ./scripts/dev/Launcher-Reach.ps1 -Base $env:BASE
           exit $LASTEXITCODE
+      # THE NEW HARNESSES (#9702), for the job "homes". HEAD is GitHub's merge
+      # of the pull request, or the queue's, so its first parent is the main
+      # it would land on, and what tests/ gains between them is the change's
+      # own. A run by hand and main's own have no such parent, and what is on
+      # main is held by gate-map.yml.
+      - name: Name the harnesses the change adds to tests/
+        id: added
+        if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
+        shell: pwsh
+        env:
+          PLAN: ${{ steps.pick.outputs.plan }}
+        run: |
+          $plan = Join-Path $env:RUNNER_TEMP 'gate-plan.json'
+          [IO.File]::WriteAllText($plan, $env:PLAN)
+          $added = @(node scripts/dev/Harness-Home.js --added HEAD~1 $plan)
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Write-Host ('{0} gate harness(es) new in tests/: {1}' -f $added.Count, ($added -join ' '))
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ('added=' + ($added -join ' '))
 
   # BOT HARNESSES (#5958). Run the entire suite on every change, alongside
   # the existing gate. Nightly uses the same runner; no path-selection skip.
@@ -671,6 +690,90 @@ jobs:
           # nothing after it.
           retention-days: 1
 
+
+  # A NEW HARNESS IN THE RIGHT FOLDER (#9702). A harness that reads only one
+  # product belongs in that product's tests folder (#6107), and only a trace
+  # says what a harness reads. gate-map.yml judged new ones by main's map, so
+  # one in the wrong folder was named only once it had landed, and main's map
+  # run was red until somebody moved it. This traces the harnesses the change
+  # adds to tests/, those alone and one at a time, as gate-map.yml's shares
+  # trace the gate, and judges them by the same rule (Harness-Home.js) before
+  # the change can merge. About one merge in six adds one; any other change
+  # skips this job and starts no runner for it. windows-2022 as the traced
+  # shares are: on Windows Server 2025 the trace misses node's stats (#5183).
+  # The queue runs it again, on the main the harness lands on. A trace that
+  # fails here fails the job: an unread harness is not one in the right place.
+  homes:
+    name: New harnesses are in the right folder
+    needs: [tested, pick]
+    if: ${{ !cancelled() && needs.tested.outputs.run == '' && needs.pick.result == 'success' && needs.pick.outputs.added != '' }}
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      # As the gate's shares check out, lay the content build, set up their
+      # tools and build the tables; the job "gate" says why of each.
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: Fetch the content build the pick laid
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: content-laid
+          path: ${{ runner.temp }}/content-laid
+      - name: Lay the content build the pick laid
+        shell: pwsh
+        run: |
+          ./scripts/release/Get-ContentBuild.ps1 -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-laid')
+          exit $LASTEXITCODE
+      - name: Set up what the harnesses need
+        uses: ./.github/actions/harness-tools
+      - name: Build the tables that need no game from this checkout
+        shell: pwsh
+        run: |
+          ./scripts/release/Rebuild-RunnerTables.ps1
+          exit $LASTEXITCODE
+      - name: Start the trace
+        shell: pwsh
+        run: |
+          # A probe whose file work is known runs under a trace of its own;
+          # every open must come back, or nothing this runner says is trusted.
+          .\scripts\dev\Trace-Gate-Here.ps1 -Mode selftest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\scripts\dev\Trace-Gate-Here.ps1 -Mode start
+          exit $LASTEXITCODE
+      - name: Run the new harnesses under it
+        shell: pwsh
+        env:
+          ADDED: ${{ needs.pick.outputs.added }}
+        run: |
+          # Its exit code is not this step's: one that fails is red in its
+          # share of the gate, and its trace says so to the last step here.
+          $keep = Join-Path $env:RUNNER_TEMP 'gate-trace'
+          $null = New-Item -ItemType Directory -Force -Path $keep
+          .\scripts\dev\Nightly-Harnesses.ps1 -Only $env:ADDED -Throttle 1 -BudgetSeconds 900 -StartLog (Join-Path $keep 'starts.jsonl')
+          exit 0
+      - name: Stop the trace and read it
+        shell: pwsh
+        run: |
+          $keep = Join-Path $env:RUNNER_TEMP 'gate-trace'
+          .\scripts\dev\Trace-Gate-Here.ps1 -Mode stop
+          if ($LASTEXITCODE -ne 0) { .\scripts\dev\Trace-Gate-Here.ps1 -Mode clean; exit 1 }
+          .\scripts\dev\Trace-Gate-Here.ps1 -Mode read -Starts (Join-Path $keep 'starts.jsonl') -Workspace (Get-Location).Path -OutFile (Join-Path $keep 'traces.jsonl.gz')
+          exit $LASTEXITCODE
+      - name: Hold the new harnesses in tests/ to their product's tests folder
+        shell: pwsh
+        env:
+          ADDED: ${{ needs.pick.outputs.added }}
+        run: |
+          $keep = Join-Path $env:RUNNER_TEMP 'gate-trace'
+          $map = Join-Path $keep 'added.map.json'
+          node scripts/dev/Affected-Harnesses.js build (Join-Path $keep 'traces.jsonl.gz') $map (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/dev/Harness-Home.js --judge $map @($env:ADDED -split ' ')
+          exit $LASTEXITCODE
 
   # THE QUEUE'S MAP (#5961, Patrick's pick of 7 Dec 2026). A pull request's
   # pick measures its change from the commit its map was traced on, and with

@@ -101,7 +101,7 @@ const PAGE = {
   "Dawnguard bench": "DLC1CraftingDawnguard", "Forge": "CraftingSmithingForge",
   "Tanning rack": "CraftingTanningRack", "Loom": "MCE_CraftingLoom",
   "Armour table": "CraftingSmithingArmorTable", "Aetherium forge": "DLC1LD_CraftingForgeAetherium",
-  "Smelter": "CraftingSmelter",
+  "Smelter": "CraftingSmelter", "Soul gem bench": "ThornswoodCraftingSoulGem",
   // The Mage's bench (#4672), named on the page since #9109.
   "Writing desk": "ThornswoodCraftingWritingDesk"
 };

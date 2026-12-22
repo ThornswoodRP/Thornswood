@@ -314,7 +314,17 @@ function Get-ThornswoodContentOrder {
             $drop = @(@($dd.dropped) | ForEach-Object { [string]$_.name } | Where-Object { $_ })
         }
     }
-    $names = Get-ThornswoodServerOrder $record $recorded $drop
+    # Only what the published revision installs. records\collection.json can
+    # already name a plugin a merged change adds before that change is
+    # published and laid on the servers; ordering it in then named a plugin
+    # no server holds, and every lister and content build on both servers
+    # stopped on Hunterborn.esp and Bowgasm.esp from the merge of #9787 on.
+    # The plugin joins the order in the pull request that records its
+    # published revision, as WHEN says.
+    $published = @{}
+    foreach ($p in @($plugins.plugins)) { $published[([string]$p.name).ToLowerInvariant()] = $true }
+    $installed = [pscustomobject]@{ plugins = @(@($record.plugins) | Where-Object { $published.ContainsKey(([string]$_.name).ToLowerInvariant()) }) }
+    $names = Get-ThornswoodServerOrder $installed $recorded $drop
     # The Skyrim.ccc plugins records\creation-plugins.json names, in that
     # record's order (Skyrim.ccc's own), straight after the five masters,
     # where the game loads them whatever any list says. Every plugin after

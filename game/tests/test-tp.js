@@ -61,8 +61,11 @@ yes('and the doors that lead into them', BYDOOR !== null);
 */
 function rig(opts) {
   opts = opts || {};
-  const a = src.indexOf('  function places() {');
-  const b = src.indexOf('\n  function round1(', a);
+  // The teleport block's lookup: its places() is the last one before its
+  // round1(). Other blocks have a places() of their own (the dungeon
+  // rumours, #8113), so the first one in the file is not always teleport's.
+  const b = src.indexOf('\n  function round1(v)');
+  const a = b >= 0 ? src.lastIndexOf('  function places() {', b) : -1;
   const block = (a >= 0 && b >= 0) ? src.slice(a, b) : null;
   if (!block) { return null; }
 
