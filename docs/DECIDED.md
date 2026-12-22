@@ -523,6 +523,11 @@ link, and the old line goes.
   profession's recipes and spells go with it; your outside trades stay as
   they are.** 16 Dec 2026, Patrick's answers on the UI questions (U32, U33,
   U34), [#9573](https://github.com/ThornswoodRP/Thornswood/issues/9573).
+- **A profession change cannot be into a profession that owns one of your
+  outside trades; a Master can still end an outside trade they taught;
+  changing back to a profession gives back only the spell points still
+  unspent.** 22 Dec 2026, Patrick's answers on his report page,
+  [#9573](https://github.com/ThornswoodRP/Thornswood/issues/9573#issuecomment-7935811920).
 - **A Master takes the sister half to Advanced and no further, teaches up to
   two halves of other professions at novice, and teaches one other class at
   novice. Nothing else is taught past novice.** 20 Dec 2026, Patrick's
