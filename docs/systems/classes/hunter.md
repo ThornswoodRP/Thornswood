@@ -136,6 +136,24 @@ refused, and one taking of the work dresses three at most. The other
 mammoths are dressed the ordinary way, at master. The
 [quests page](../quests.md) lists the work.
 
+## Bone goods at the Scrimshaw
+
+Each of the nine towns has a Scrimshaw beside its tanning rack: a
+workbench where a Hunter carves bone, horn, antler and tusk. Only a
+Hunter can use it, and what you can make there depends on your Hunter
+rank:
+
+| Rank | What you can make |
+| --- | --- |
+| Novice | Bone Bits from bones, antlers, teeth, claws, horns and tusks; crude bone arrows; knucklebones; the Lucky, Jagged, Thorned and Smoothed bone rings |
+| Advanced | Honed and Hunter's bone arrows; the bone axe, bone sword, mammoth-bone club and bone bow; the silver bone ring; the moon amulets |
+| Expert | Stalker's bone arrows; the masterwork bone axe, sword and club |
+| Master | Perfect bone arrows; the masterwork bone bow |
+
+The engraved bones, the divining knife, the war horn and the Heartwood
+bow are not made here: each needs something that does not work on our
+server.
+
 ## Hanging game
 
 A pheasant on a hook is not a corpse. It is a plant-shaped record in
