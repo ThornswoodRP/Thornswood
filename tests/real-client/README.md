@@ -95,21 +95,23 @@ and then closes the launcher's window as a person does. A launcher ended by
 force puts nothing back. If either folder still points at the build after
 the run, the run fails and names it.
 
-## After each dev release, by itself
+## Only when asked
 
 On One, `pwsh scripts\dev\Watch-RealClient.ps1 -Install`, run once from
 `C:\Thornswood-Repo` as the person signed in, makes a task that looks every
-five minutes. It starts one run for the newest Dev Deployment that has
-succeeded and has no "Real game run:" line yet, from that Deployment's own
-commit, when no launcher or game is open, the PC is not on the lock screen
-and nobody has used the keyboard or mouse for ten minutes. Each Deployment is
-run once, pass or fail. The task runs the script from
-`worktrees\real-client-watcher`, which `-Install` makes and each look moves
-to origin/main first, so it never runs a stale copy from the shared clone.
-Every look is a line in `temp\real-client\watch.log` of the clone;
-`-Uninstall` takes the task and that worktree off. To run the newest
-Deployment at once, without the ten idle minutes, run
-`pwsh worktrees\real-client-watcher\scripts\dev\Watch-RealClient.ps1 -Now -Root C:\Thornswood`
+five minutes. A look starts a run only when somebody asked for one with
+`-Now`, since the game starts on One only after Patrick's tick for that run
+(his answer A on q-one-standing-rule, 21 Dec). Until 22 Dec it also started
+one by itself after each Dev release; with nothing asked, a look now stops
+without reading GitHub or writing a line. An asked-for run is made from the
+newest successful Dev Deployment's own commit, when no launcher or game is
+open, the PC is not on the lock screen and no run of its own is going;
+otherwise watch.log says why not and the next look tries again. The task
+runs the script from `worktrees\real-client-watcher`, which `-Install` makes
+and each look moves to origin/main first, so it never runs a stale copy from
+the shared clone. `-Uninstall` takes the task and that worktree off. To ask
+for a run, run
+`pwsh worktrees\real-client-watcher\scripts\dev\Watch-RealClient.ps1 -Now -Steps tests\real-client\<file>.json`
 from the clone and keep off the keyboard and mouse while it runs.
 
 ## How a step is written
@@ -149,7 +151,7 @@ first step that fails, after a screenshot named `fail-<step>`.
 | `{"do":"refs","refs":["bbf6a:CFTO.esp"],"near":96,"up":132}` | as a refs step, and each row also gets the actor nearest the reference's spot raised `up` units, within `near` units: its id (one from ff000000 up is a copy this game spawned, not a placed reference), base, spot, how far off that spot, and what the game says it is doing: sit state (0 not sitting, 2 wants to sit, 3 sitting, 4 wants to stand), the furniture it uses, its AI package, its linked reference and whether its AI is on. A reference that is an actor gets those of its own as well. `driver-seat.json` reads Bjorlam's seat this way (#8934). |
 | `{"do":"face","what":"crop","forms":["bcf48:Skyrim.esm"]}` | as a face step, before the nearest placed reference within 4000 units of any of those bases, a crop plot (#7472). With `"other": true` it passes over a plot an earlier face step stood before. |
 | `{"do":"watch","what":"activate","ms":2500,"form":"64b3f:Skyrim.esm","label":"..."}` | a measurement of the press since the step before (its key) on the plot the last crop face step stood before: whether this game sent the activation for it, whether the game holds it picked, what is under the crosshair, and how many of `form` are in the pack, written as a `{"t":"watch","what":"activate",...}` line. It passes either way, and fails only with no crop faced. |
-| `{"do":"watch","what":"bones","race":"Falmer","from":"NPC Pelvis [Pelv]","nodes":["NPC LoinCloth_F_04"],"above":-10,"jump":15,"every":1000,"shots":3,"ms":60000}` | a measurement of the creatures of that race in the character's cell for `ms` (#8603, `falmer-skirts.json`): on every update each named node against the `from` node, how far above it (`up`), ahead of it (`fwd`) and to its right (`side`) in the creature's own heading. A node that rises above `above` or moves more than `jump` units in one update writes a `{"t":"bones-event",...}` line with the creature's animation state and the last animation events the game sent for it, and the first `shots` of those ask for a picture, two seconds apart. Each creature gets a `bones-sample` line every `every` ms and one `bones` line at the end with the lowest, highest and mean height of each node. It passes either way. |
+| `{"do":"watch","what":"bones","race":"Falmer","from":"NPC Pelvis [Pelv]","nodes":["NPC LoinCloth_F_04"],"above":-10,"jump":15,"every":1000,"shots":3,"ms":60000}` | a measurement of the creatures of that race in the character's cell for `ms` (#8603, `falmer-skirts.json`): on every update each named node against the `from` node, how far above it (`up`), ahead of it (`fwd`) and to its right (`side`) in the creature's own heading. A node that rises above `above` or moves more than `jump` units in one update writes a `{"t":"bones-event",...}` line with the creature's animation state and the last animation events the game sent for it, and the first `shots` of those ask for a picture, two seconds apart. Each creature gets a `bones-sample` line every `every` ms and one `bones` line at the end with the lowest, highest and mean height of each node. It passes either way. An empty `race` reads every actor in the cell, and only the character's own cell is read: `driver-seat.json` stands inside Bjorlam's cell for it (#8934). |
 | `{"do":"wait","for":"running","ms":10000}` | the game kept sending updates for that long with no gap of a second, so the world was not paused (a menu that should leave the world running, #6408). |
 | `{"do":"wait","for":"time","ms":1500}` | that long has gone by. Only before a shot of something the game shows for a moment and gives no event for, like its message when a bed refuses. |
 | `{"do":"end"}` | always; the runner closes the game. |
