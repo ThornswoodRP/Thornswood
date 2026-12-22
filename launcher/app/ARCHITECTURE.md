@@ -862,7 +862,7 @@ copy now.
 Play is never held on it.
 
 **The settings Play writes every time.** Enforce.cs (
-`OpenAnimationReplacer.ini`, which that mod rewrites on exit; `SKSEMenuFramework.ini`'s
+`SKSEMenuFramework.ini`'s
 keyboard and gamepad toggles off, so no mod settings window opens (#9209); `SkyrimPlatform.ini`'s
 log level and text window; the actor draw distance in `SkyrimPrefs.ini`), ThornIni.cs
 (`Thornswood.ini` from the template when missing), Mics.cs (the microphone
@@ -1112,7 +1112,7 @@ Written or rewritten, when anything needed changing:
   put back, `thornswood-session.txt`, `thornswood-characters.json`,
   `UI\thornswood-characters.js`.
 - `Game\Data\SKSE\Plugins`: `SkyrimPlatform.ini`,
-  `SSEDisplayTweaks.ini`, `OpenAnimationReplacer.ini`,
+  `SSEDisplayTweaks.ini`,
   `SKSEMenuFramework.ini`, `Thornswood.ini`.
 - The files made from the game and the collection's mods (MadeFromGame),
   the behavior files, bodies and outfits the release carries, built on the
