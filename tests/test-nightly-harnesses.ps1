@@ -262,7 +262,7 @@ try {
     $sl = Join-Path $work 'unjudged-starts.jsonl'
     $r = Run $b @('-Only', 'test-1-pass.js test-2-fail.ps1', '-Unjudged', 'test-2-fail.ps1', '-StartLog', $sl)
     $ends = @(Get-Content -LiteralPath $sl | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.PSObject.Properties['end'] })
-    Yes "-Unjudged: a failure of one named is a warning, the run is green, and it says so (exit $($r.Code))" ($r.Code -eq 0 -and $r.Said -match "::warning file=[^:]*test-2-fail\.ps1::harness failed \(exit 1\) over a content build that is not of this checkout's inputs" -and
+    Yes "-Unjudged: a failure of one named is a warning, the run is green, and it says so (exit $($r.Code))" ($r.Code -eq 0 -and $r.Said -match "::warning file=[^\r\n]*?test-2-fail\.ps1::harness failed \(exit 1\) over a content build that is not of this checkout's inputs" -and
         $r.Said -match "(?m)^1 content check\(s\) failed over a content build that is not of this checkout's inputs, not judged here: test-2-fail\.ps1\s*$" -and $r.Said -notmatch 'harness\(es\) failed' -and $r.Said -match 'every harness judged here passed')
     Yes '  it still ran, and the start log keeps its exit for the trace' (@(Ran $r.Said) -contains 'test-2-fail.ps1' -and @($ends | Where-Object { $_.name -eq 'test-2-fail.ps1' -and $_.code -eq 1 }).Count -eq 1)
     $r = Run $b @('-Only', 'test-1-pass.js test-2-fail.ps1', '-Unjudged', 'test-1-pass.js')
