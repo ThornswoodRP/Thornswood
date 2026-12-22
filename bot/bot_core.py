@@ -349,8 +349,6 @@ class Thornswood(TrustedClient):
         from bot_holds import HoldPanel
         from bot_pings import PingPanel
         from bot_see_all import SeeAllPanel
-        from bot_offices import OfficePanel
-        from bot_factions import FactionPanel
         from bot_problems import ProblemPanel
         # First, so a site that is slow to answer below cannot delay it.
         asyncio.create_task(heartbeat())      # for the watchdog, #449
@@ -370,8 +368,6 @@ class Thornswood(TrustedClient):
         self.add_view(HoldPanel())            # and the hold buttons
         self.add_view(PingPanel())            # and the ping buttons in #welcome
         self.add_view(SeeAllPanel())          # and staff's see-all button (#7535)
-        self.add_view(OfficePanel())          # and a Jarl's office buttons (#2551)
-        self.add_view(FactionPanel())         # and a faction Leader's member buttons (#3317)
         self.add_view(ProblemPanel())         # and Report a problem in #test-findings (#3155)
 
 

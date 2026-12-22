@@ -147,11 +147,11 @@ def talks(spec, catname):
 
 yes('R2 it sees every hold and faction channel (%d and %d of them)'
     % (len(hold_specs), len(faction_specs)),
-    len(hold_specs) == 5 * len(B.HOLDS) and len(faction_specs) == 5 * len(B.FACTIONS)
+    len(hold_specs) == 5 * len(B.HOLDS) and len(faction_specs) == 4 * len(B.FACTIONS)
     and all(sees(s, c) for c, s in hold_specs + faction_specs))
 yes('R2 it talks in every hall, court, guard, faction chat and leadership, and only reads '
-    'the announcements and the seats',
-    all(talks(s, c) == (s['mode'] not in ('holdread', 'factionread', 'factionseats'))
+    'the announcements',
+    all(talks(s, c) == (s['mode'] not in ('holdread', 'factionread'))
         for c, s in hold_specs + faction_specs))
 yes('R2 it opens no staff space, staff channel or public channel',
     not any(sees(s, c) for c, s in others))

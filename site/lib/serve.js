@@ -3485,8 +3485,7 @@ async function handle(req, res) {
     /* THE FACTION BOOKS (#3317): each faction's Leader role and the profiles
        of the account that holds it. One Leader a faction, like one Jarl a
        hold: a Leader role two accounts hold goes to neither, so the book
-       stays with nobody new until staff fix it, and the bot's faction panel
-       refuses both the same way (bot.py leader_held_twice). */
+       stays with nobody new until staff fix it. */
     for (const [role, accounts] of leaderAccounts) {
       if (accounts.size > 1) { out.factionLeaderClash.push(role); continue; }
       for (const pl of accounts.values()) out.factionLeaderProfiles[role] = pl.slice();
