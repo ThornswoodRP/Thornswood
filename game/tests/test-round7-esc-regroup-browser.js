@@ -13,7 +13,7 @@ const expression = C.readText + ';(' + (function (sources) {
   sources.forEach(function (url) {(0,eval)(readText(url));});
   var menu = window.thornswoodMenu;
   var skills = window.thornswoodSkills;
-  skills.setData(null, {panel:{creating:false,profession:'smith',half:'weaponsmith',class:'warrior',changeChoices:{class:{used:0,cost:0},profession:{used:0,cost:0}},identity:{name:'Ada',profile:41,race:'Nord',created:Date.now()-2*86400000,trackedMs:5400000,memberships:[{kind:'faction',name:'Rangers',rank:'Member'}],offices:['Guard of Riften'],discord:{roles:['Milk Drinker','Playtester'],patron:'Milk Drinker'}},records:{fish:17,ore:8,crops:21,carcasses:4,deaths:2,lastDeath:'riften',holds:{riften:7200000}},health:['Broken leg'],body:{survivalPaused:true,temp:42,tempBand:'fine',currentEffects:{staminaRateMult:-20}}}});
+  skills.setData(null, {panel:{creating:false,profession:'smith',half:'weaponsmith',class:'warrior',changeChoices:{class:{used:0,cost:0},profession:{used:0,cost:0}},identity:{name:'Ada',profile:41,race:'Nord',created:Date.now()-2*86400000,trackedMs:5400000,memberships:[{kind:'faction',name:'Rangers',rank:'Member'}],offices:['Guard of Riften'],discord:{roles:['Milk Drinker','Playtester'],patron:'Milk Drinker'}},records:{fish:17,ore:8,crops:21,carcasses:4,deaths:2,lastDeath:'riften',holds:{riften:7200000}},body:{survivalPaused:true,needs:{temp:{value:42,word:'Comfortable',band:'fine',costs:{staminaRateMult:-20},fills:[]}},on:[],hurt:{wounds:[{where:'Left leg',what:'Broken',treated:'',risk:0}],ills:[]}}}});
   window.thornswoodParty.setData({me:41,online:[{me:true,p:41,name:'Ada',nearest:0},{p:42,name:'Stranger',nearest:2},{p:43,name:'Bjorn',nearest:1}],
     near:[{p:43,id:'ff000043',name:'Bjorn',friend:true}]});
   menu.open();
@@ -100,9 +100,9 @@ const expression = C.readText + ';(' + (function (sources) {
   Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Clear it').click();root.querySelector('.menu-leave .primary').click();yes('dungeon suspension posts exact run without marking a defeat',lines.includes('/staffworld spawns dungeon ["barrow",3,"run-one",5,"clear",null]'));
   menu.setStaffWorld({profile:41,tab:'spawns',allowed:false});yes('revoked World view removes World tabs but retains independently granted Rules',!menu.availableTabs().some(t=>t.key==='staff-spawns')&&menu.availableTabs().some(t=>t.key==='staff-npcs'));
   menu.setStaffWorld({profile:41,tab:'npcs',allowed:false});yes('revoked Rules removes NPC editor independently',!menu.availableTabs().some(t=>t.key==='staff-npcs'));
-  skills.setData(null, {panel:{creating:false,profession:'smith',half:'weaponsmith',class:'warrior',changeChoices:{class:{used:0,cost:0},profession:{used:0,cost:0}},identity:{name:'Ada',profile:41,race:'Nord',created:Date.now()-2*86400000,trackedMs:5400000,memberships:[{kind:'faction',name:'Rangers',rank:'Member'}],offices:['Guard of Riften'],discord:{roles:['Milk Drinker','Playtester'],patron:'Milk Drinker'}},records:{fish:17,ore:8,crops:21,carcasses:4,deaths:2,lastDeath:'riften',holds:{riften:7200000}},health:['Broken leg'],body:{survivalPaused:true,temp:42,tempBand:'fine',currentEffects:{staminaRateMult:-20}}}});
+  skills.setData(null, {panel:{creating:false,profession:'smith',half:'weaponsmith',class:'warrior',changeChoices:{class:{used:0,cost:0},profession:{used:0,cost:0}},identity:{name:'Ada',profile:41,race:'Nord',created:Date.now()-2*86400000,trackedMs:5400000,memberships:[{kind:'faction',name:'Rangers',rank:'Member'}],offices:['Guard of Riften'],discord:{roles:['Milk Drinker','Playtester'],patron:'Milk Drinker'}},records:{fish:17,ore:8,crops:21,carcasses:4,deaths:2,lastDeath:'riften',holds:{riften:7200000}},body:{survivalPaused:true,needs:{temp:{value:42,word:'Comfortable',band:'fine',costs:{staminaRateMult:-20},fills:[]}},on:[],hurt:{wounds:[{where:'Left leg',what:'Broken',treated:'',risk:0}],ills:[]}}}});
 
-  yes('opening Character requests its own local portrait',messages.some(function(m){return m[1]==='menu:portrait open 41';}));
+  yes('opening Character requests its own local portrait',messages.some(function(m){return /^menu:portrait open 41( [01]\.\d{4}){4}$/.test(m[1]);}));
   menu.setPortrait(42,true);yes('stale other character camera response cannot change the page',!root.classList.contains('portrait-live'));
   menu.setPortrait(41,true);yes('verified camera opens a transparent drag portrait beside its facts',root.classList.contains('portrait-live')&&root.querySelector('.identity-picture').tabIndex===0);
   var picture=root.querySelector('.identity-picture');picture.setPointerCapture=function(){};
@@ -114,35 +114,34 @@ const expression = C.readText + ';(' + (function (sources) {
   menu.openTab('records');yes('leaving Character closes the camera and restores opaque menus',messages.some(m=>m[1]==='menu:portrait close')&&!root.classList.contains('portrait-live'));
   menu.openTab('identity');menu.setPortrait(41,false);yes('unavailable old client still shows actual facts with no fake portrait',!root.classList.contains('portrait-live')&&root.textContent.includes('Ada'));
 
-  yes('character opens for ordinary character',root.textContent.indexOf('Ada') >= 0 && root.textContent.indexOf('#41') >= 0);
-  yes('owner facts display real membership, creation age, tracked time, offices and Discord tiers', ['Rangers · Member','days since creation','1.5 h','Guard of Riften','Patron tier','Milk Drinker'].every(function(t){return root.textContent.includes(t);}));
-  menu.openTab('records');yes('private gameplay record shows actual counters and measured hold time',root.textContent.includes('Caught from the water')&&root.textContent.includes('17')&&root.textContent.includes('Last in The Rift')&&root.textContent.includes('2.0 hours'));menu.openTab('identity');
+  yes('character opens for ordinary character',root.textContent.indexOf('Ada') >= 0 && root.textContent.indexOf('41 \u00b7 Nord') >= 0);
+  yes('owner facts display real membership, creation age, tracked time, offices and Discord tiers', ['Rangers · Member','made ','hours played','Guard of Riften','Patron','Milk Drinker'].every(function(t){return root.textContent.includes(t);}));
+  menu.openTab('records');yes('private gameplay record shows actual counters and measured hold time',root.textContent.includes('Fish caught17')&&root.textContent.includes('2 \u00b7 last in The Rift')&&root.textContent.includes('2 h'));menu.openTab('identity');
   yes('unprivileged groups omit Office and Staff',!root.querySelector('[data-group=Staff]') && !root.querySelector('[data-group=Office]'));
   click('[data-section=Skills]');
-  yes('actual skills module mounts in Esc',root.querySelector('#ts-skills.esc-embedded') !== null);
+  yes('the skill pages are the menu\'s own, with no panel inside it',!root.querySelector('.esc-embedded'));
   click('[data-tab=skill-class]');
-  yes('class view stays in the one menu',root.querySelector('#ts-skills.esc-embedded') !== null);
-  var alternatives=Array.from(root.querySelectorAll('#ts-skills .card')).filter(function(card){return !card.classList.contains('mine');});
-  alternatives[0].click();
-  var changeButton=root.querySelector('#ts-skills [data-act=confirm]');
-  changeButton.click();
-  yes('changing class warns about the old ranks and cost before sending',root.querySelector('.menu-leave') &&
-    root.querySelector('.menu-leave').textContent.indexOf('Cost: 0')>=0);
+  Array.from(root.querySelectorAll('button')).find(function(b){return /^Change class/.test(b.textContent);}).click();
+  yes('changing class says what goes before anything is sent',!!root.querySelector('.menu-leave')&&!lines.some(function(l){return l.indexOf('/pick changeclass')===0;}));
+  Array.from(root.querySelectorAll('.menu-leave button')).find(function(b){return b.textContent.indexOf('Hunter')===0;}).click();
   click('.menu-leave .primary');
-  yes('confirmed class change uses the new authenticated pick path',messages.some(function(m){return String(m[1]).indexOf('skills:pick changeclass ')===0;}));
+  yes('and confirmed goes as the pick the server takes',lines.indexOf('/pick changeclass hunter')>=0);
   click('[data-section=Body]');
-  yes('paused survival meters are omitted and temperature uses a bar',
-    !root.querySelector('[aria-label=Hunger]') && !!root.querySelector('[aria-label=Temperature][aria-valuenow="42"]'));
+  yes('needs that are off are left out and temperature has its bar',root.textContent.indexOf('Hunger')<0&&root.textContent.indexOf('Warmth')>=0&&!!root.querySelector('.meter'));
   yes('current effect displays its real percentage',root.textContent.indexOf('Stamina recovery -20%') >= 0);
   click('[data-tab=health]');
-  yes('health draws the owner injury summary',root.textContent.indexOf('Broken leg') >= 0);
+  yes('health draws the owner injury summary',root.textContent.indexOf('Left leg') >= 0);
   click('[data-group=People]');
-  yes('actual party module mounts and skills detach',root.querySelector('#ts-party.esc-embedded') !== null && !root.querySelector('#ts-skills'));
-  yes('online roster only enables direct trade for a person in reach',
-    !root.querySelector('button[data-do=trade][data-who="42"]') && !!root.querySelector('button[data-do=trade][data-who=ff000043]'));
-  click('button[data-do=sortnear]');
-  yes('roster can sort by relative proximity',root.querySelector('#ts-party').textContent.indexOf('Bjorn') < root.querySelector('#ts-party').textContent.indexOf('Stranger'));
-  root.querySelector('[data-do=report][data-who="43"]').click();var report=root.querySelector('textarea[aria-label=Reason]');report.value='Testing the report from the roster';report.dispatchEvent(new Event('input'));root.querySelector('.menu-leave .primary').click();yes('Report sends the exact displayed character number through the existing private command',lines.includes('/report #43 Testing the report from the roster'));
+  yes('Online is the menu\'s own page, with nobody\'s panel inside it',!root.querySelector('.esc-embedded') && root.textContent.includes('3 people are on'));
+  function row(name) { return Array.from(root.querySelectorAll('tr')).find(function (r) {return r.textContent.indexOf(name)===0;}); }
+  function inRow(name,words) { return Array.from(row(name).querySelectorAll('button')).find(function (b) {return b.textContent.indexOf(words)===0;}); }
+  function pressIn(name,words) { var b=inRow(name,words); if (!b) throw Error('no '+words+' for '+name+': '+row(name).textContent); b.click(); }
+  yes('only somebody in reach can be traded with',!inRow('Stranger','Trade') && !!inRow('Bjorn','Trade'));
+  Array.from(root.querySelectorAll('button')).find(function (b) {return b.textContent==='Near me';}).click();
+  yes('and Near me leaves the others out',!row('Stranger') && !!row('Bjorn'));
+  pressIn('Bjorn','More');
+  Array.from(root.querySelectorAll('button')).find(function (b) {return b.textContent==='Report';}).click();
+  var report=root.querySelector('textarea[aria-label=Reason]');report.value='Testing the report from the roster';report.dispatchEvent(new Event('input'));root.querySelector('.menu-leave .primary').click();yes('Report sends the exact displayed character number through the existing private command',lines.includes('/report #43 Testing the report from the roster'));
   window.thornswoodParty.setData({me:41,offers:[{id:'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',kind:'friend',from:42,name:'Stranger'}]});
   yes('inbox button displays pending request count',root.querySelector('[aria-label=Inbox] .menu-badge').textContent==='1');
   click('[aria-label=Inbox]');
@@ -153,13 +152,13 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('search results use available tabs',root.querySelector('.tab-search-results button').textContent.indexOf('Journal') === 0);
   click('.tab-search-results button');
 
-  yes('actual journal mounts',root.querySelector('#ts-journal.esc-embedded') !== null);
+  yes('the journal is the menu\'s own page, with no panel inside it',menu.isOpen()&&root.querySelector('[data-tab=journal]').className.indexOf('on')>=0&&!root.querySelector('.esc-embedded'));
   window.thornswoodJournal.setData({group:{show:true,books:[],canBusiness:true},boards:{list:[{hold:'rift',where:'Riften'}]}});
   yes('books expose Office only when the authenticated social view grants it',!!root.querySelector('[data-group=Office]'));
   menu.setCharacter({creating:false,identity:{name:'Ada',profile:41},activeQuests:{board:[],guild:[]}});
-  yes('owned quests never hide the distinct Notice Boards tab',!!root.querySelector('[data-tab=quests]')&&!!root.querySelector('[data-tab=boards]'));
+  yes('the boards page is staff\'s, and Quests is everybody\'s',!!root.querySelector('[data-tab=quests]')&&!root.querySelector('[data-tab=boards]'));
   var destination={title:'Hidden supply',cell:'800:Dragonborn.esm',position:[-70,40,8],map:{world:'800:Dragonborn.esm',name:'Solstheim',pos:[-70,40,8],landmarks:[{name:'Harbour',pos:[30,0]}]}};
-  menu.setCharacter({creating:false,identity:{name:'Ada',profile:41},activeQuests:{board:[],guild:[Object.assign({source:'Guild'},destination)]}});
+  menu.setCharacter({creating:false,identity:{name:'Ada',profile:41},activeQuests:{board:[],guild:[Object.assign({source:'Guild',id:'supply',active:true},destination)]}});
   click('[data-tab=quests]');
   Array.from(root.querySelectorAll('button')).find(function(b){return b.textContent==='Map';}).click();
   var command=messages.find(function(m){return m[1].indexOf('menu:quest-marker {')===0;});
@@ -170,8 +169,11 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('real destination diagram draws recorded landmark and target',diagram&&diagram.textContent.includes('Solstheim')&&diagram.textContent.includes('Harbour')&&diagram.textContent.includes('Hidden supply'));
   var closeMap=Array.from(diagram.querySelectorAll('button')).find(function(b){return b.textContent==='Close';});closeMap.click();
   yes('closing remote destination releases its focus',!document.querySelector('.destination-map')&&messages.some(function(m){return m[1]==='menu:map closed';}));
+  menu.setOffice({staff:true});
   menu.openTab('boards');
   yes('boards have their own existing navigation surface',!!root.querySelector('#ts-journal [data-board=rift]') && !root.querySelector('#ts-journal [data-new]'));
+  menu.setOffice(null);
+  yes('and it goes with the staff role',!root.querySelector('[data-tab=boards]'));
   click('[data-group=Office]');
   yes('books and ledgers move out of personal journals',!!root.querySelector('#ts-journal [data-found=business]') && !root.querySelector('#ts-journal [data-board]'));
   window.thornswoodJournal.setData(null);
@@ -268,15 +270,26 @@ const expression = C.readText + ';(' + (function (sources) {
   menu.openTab('server-health');
   yes('Council server health shows actual snapshot and transport values',root.textContent.includes('400 MB')&&root.textContent.includes('42 ms')&&root.textContent.includes('3% packet loss'));
   menu.openTab('events');yes('People events opens and requests actual owner view',lines.includes('/event-v1 ["view"]'));
-  var eventRow={id:'e123456789012345678901234',title:'Whiterun gathering',host:'Brenna',place:'At the gate',details:'Meet for a story',state:'open',count:1,revision:2,when:Date.now()+60000,mine:false,joined:false};
-  menu.setEvents({profile:41,staff:false,canHost:false,at:1,rows:[eventRow]});
-  var joinEvent=Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Sign up');joinEvent.click();
+  var eventRow={id:'e123456789012345678901234',title:'Whiterun gathering',host:'Brenna',place:'At the gate',details:'Meet for a story',state:'open',count:1,places:20,gold:0,item:null,spot:null,revision:2,when:Date.now()+60000,until:Date.now()+3600000,mine:false,joined:false};
+  function events(staff,row) { menu.setEvents({profile:41,staff:staff,hosts:[],error:'',rows:[row]}); }
+  function pressed(words) { return Array.from(root.querySelectorAll('button')).find(function (b) {return b.textContent===words;}); }
+  events(false,eventRow);
+  pressed('Sign up').click();
   yes('event signup sends the exact event identity and revision',lines.includes('/event-v1 '+JSON.stringify(['signup',eventRow.id,2])));
-  menu.setEvents({profile:41,staff:true,canHost:true,at:2,rows:[Object.assign({},eventRow,{state:'pending'})]});menu.openTab('staff-events');
-  var approveEvent=Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Approve');approveEvent.click();yes('approved staff can publish a pending event',lines.includes('/event-v1 '+JSON.stringify(['approve',eventRow.id,2])));
-  menu.setEvents({profile:41,staff:true,canHost:true,at:3,rows:[Object.assign({},eventRow,{state:'closed',when:Date.now()-1000,members:[{pid:43,name:'Bjorn'}]})]});
-  yes('staff events renders the authenticated signup list with reward controls',root.textContent.includes('Bjorn #43')&&Array.from(root.querySelectorAll('button')).some(b=>b.textContent==='Reward'));
-  menu.setEvents({profile:41,staff:false,canHost:false,at:4,rows:[eventRow]});yes('role revocation removes staff Event page and signup identities',!root.querySelector('[data-tab=staff-events]')&&!root.textContent.includes('Bjorn #43'));
+  events(true,Object.assign({},eventRow,{state:'pending',members:[],mayApprove:false}));menu.openTab('staff-events');
+  yes('staff who may not approve are not offered it',!!pressed('Edit')&&!pressed('Approve'));
+  events(true,Object.assign({},eventRow,{state:'pending',members:[],mayApprove:true}));
+  pressed('Approve').click();yes('approved staff can publish a pending event',lines.includes('/event-v1 '+JSON.stringify(['approve',eventRow.id,2])));
+  events(true,Object.assign({},eventRow,{gold:25,when:Date.now()-1000,members:[{pid:43,name:'Bjorn',came:false,place:0}]}));
+  pressed('Running, 1').click();
+  yes('a running event shows staff who signed up',root.textContent.includes('Bjorn #43'));
+  pressed('Give the rewards').click();
+  root.querySelector('input[aria-label="Bjorn came"]').click();
+  pressed('Give the rewards').click();
+  yes('nothing is paid before the question is answered',!lines.some(function (l) {return l.indexOf('/event-v1 ["reward"')===0;}));
+  root.querySelector('.menu-leave .primary').click();
+  yes('the rewards go to the people ticked and nobody else',lines.includes('/event-v1 '+JSON.stringify(['reward',eventRow.id,2,[[43,0]]])));
+  events(false,eventRow);yes('role revocation removes staff Event page and signup identities',!root.querySelector('[data-tab=staff-events]')&&!root.textContent.includes('Bjorn #43'));
   var recordTabs=[{key:'staff-record',label:'Record',ready:true,via:'record'}];
   menu.setData({at:10.1,tabs:recordTabs});menu.openTab('staff-record');
   yes('staff record requests the selected period',lines.includes('/menustaff record 7'));
@@ -289,8 +302,7 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('staff requests an exact online character number for personal records',lines.includes('/menustaff characterrecord #43'));
   menu.setData({at:10.3,tabs:recordTabs,personalRecord:{name:'Bjorn',profile:43,data:{fish:45,ore:2,crops:3,carcasses:4,potions:2,sold:5,saleGold:30,stallSold:8,stallGold:60,deaths:1,holds:{riften:7200000}}}});
   yes('staff sees owner gameplay counters only when server responds',root.textContent.includes('Bjorn #43')&&root.textContent.includes('45'));
-  yes('the actual native counters show private sales and potion output',root.textContent.includes('Things sold directly')&&root.textContent.includes('30 gold received')&&root.textContent.includes('Potions and poisons made'));
-  yes('private stall sale earnings remain independently labelled',root.textContent.includes('Things sold from stalls')&&root.textContent.includes('60 gold earned'));
+  yes('sales by hand and from the stall are one count, with the potions made',root.textContent.includes('Things sold13 \u00b7 90 gold')&&root.textContent.includes('Potions made2'));
   var reportsTab=[{key:'staff-reports',label:'Reports',ready:true,via:'reports'}];menu.setData({at:10.4,tabs:reportsTab});menu.openTab('staff-reports');yes('Staff Reports requests private authorized case view',lines.includes('/menustaff reports view'));
   menu.setData({at:10.5,tabs:reportsTab,reports:{rows:[{id:'ireport',kind:'report',state:'new',name:'Brenna',profile:43,title:'Agreed test report',target:'Bjorn',targetProfile:99,cell:'Riften',pos:[1,2,3],at:Date.now(),revision:0,nearbyChat:[{at:Date.now(),name:'Bjorn',profile:99,text:'Evidence from relay'}]}]}});
   root.querySelectorAll('button').forEach(btn=>{if(btn.textContent==='Take it')btn.click();});yes('taking a report sends exact id and revision',lines.includes('/menustaff reports claim ireport 0')&&root.textContent.includes('Evidence from relay'));
@@ -379,7 +391,7 @@ const expression = C.readText + ';(' + (function (sources) {
   document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',cancelable:true}));
   yes('Escape releases the only menu claim',!menu.isOpen() && messages.some(function (m) {return m[1]==='menu:escape';}));
   window.thornswoodParty.open();
-  yes('old party hotkey opens the grouped pane',menu.isOpen() && root.querySelector('#ts-party.esc-embedded'));
+  yes('old party hotkey opens the grouped pane',menu.isOpen() && root.querySelector('[data-group=People]').className==='on');
   menu.close();
   yes('screen modules are detached and hidden after forced close',!root.querySelector('.esc-embedded') && !window.thornswoodParty.isOpen());
   return results;

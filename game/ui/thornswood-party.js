@@ -954,7 +954,7 @@
   }
 
   function open() {
-    if (!escHost && window.thornswoodMenu && window.thornswoodMenu.openExisting) { if (window.thornswoodMenu.openExisting('party')) return; }
+    if (!escHost && window.thornswoodMenu && window.thornswoodMenu.openExisting) { if (window.thornswoodMenu.openExisting('online')) return; }
     build();
     if (shown) { return; }
     shown = true;
