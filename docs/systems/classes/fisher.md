@@ -22,7 +22,8 @@ Let the bar run empty and it escapes. A cast has a minute.
   Master pole. It is faster in the water and gives twice the fishing XP.
 - **A treasure chest on 8 casts in 100.** Keep the zone on the chest
   until it opens, and land the fish too. It holds 5 to 15 gold, an
-  iron ingot or a piece of firewood.
+  iron ingot or a piece of firewood. The gold is new gold
+  ([Gold](../gold.md)).
 
 A cast ends if you walk off, go down or leave. The spot loses nothing.
 
@@ -84,16 +85,21 @@ The pearl bed and the longfin water give a pole their catch, because
 their work counts what comes out of them. They ask for the Fisher
 class, the rank and the pole they always did.
 
-The eight longfin markers on Haafingar's northern coast are the
-[longfin work](../merchant-longfin-work.md), which the Haafingar
-Alchemist offers a Master Fisher with a suitable pole. The three
-oysters on the Raven Rock coast are the
-[pearl-bed work](../merchant-pearl-bed.md), which the Solstheim
-Enchanter offers an Expert Fisher with a suitable pole. A press before
-the work is taken is refused, and the [quests page](../quests.md)
-lists both.
+Abecean longfin is not ordinary water. Its eight markers on Haafingar's
+northern coast are the [longfin work](../merchant-longfin-work.md),
+which the Haafingar Alchemist offers a Master Fisher with a suitable
+pole. A cast there is refused until that work is taken, and the
+[quests page](../quests.md) lists it.
 
-One press gives one, and the season does not move it. The wait is the
+The pearl bed is not ordinary water either. Its three oysters on the
+Raven Rock coast give a pearl only while you hold the
+[pearl-bed work](../merchant-pearl-bed.md), which the Solstheim
+Enchanter offers an Expert Fisher with a suitable pole. One press
+gives one pearl, and one taking of the work gives three at most. A
+press there before the work is taken is refused, and the
+[quests page](../quests.md) lists it.
+
+The season does not move what either gives. The wait is the
 table's under The trap waters. It is kept on the water, not on you:
 once it is fished, it is fished for everyone until the wait is over. A
 restart does not clear it ([People who are not people](../npcs.md)).
@@ -101,9 +107,13 @@ restart does not clear it ([People who are not people](../npcs.md)).
 ## Fish traps
 
 A fish trap is how a Fisher works the other waters: the salmon, the
-clams and the rest. The server has 21 water records, and the
+clams and the rest. The server has 21 water records. The
 [fisher's list](../lists/fisher.md) shows each catch, its rank and how
-many records give it. A pole takes nothing there. A woodwright makes
+many records give it. Six of the records are the new water. Of those,
+only the Abecean longfin stands in the world, at eight spots on
+Haafingar's northern coast. Histcarp, river betty, slaughterfish
+scales, silverside perch and Cyrodilic spadetail have their records
+and no spot yet. A pole takes nothing at a trap's water. A woodwright makes
 the trap at novice. Set it in water of your rank or under.
 Up to 3 at once. The wait is that water's rank. Collecting it is a
 catch of that water. Setting it and collecting it are each one piece
@@ -191,8 +201,7 @@ unlocks in `game/gamemode/progression.ts`, the page is
 in `game/gamemode/scripted-activators.ts`. A quest water's wait and a
 spot's count are kept on the reference and kept through a restart (#1413).
 
-The eight longfin spots are placed as quest sites in
-Thornswood-Content.esp. Histcarp, river betty, slaughterfish scales,
-silverside perch and Cyrodilic spadetail have their records there and
-no spot. The poles and the trap are Woodwright recipes at the ranks
+Of the new water, the eight longfin spots are placed, as quest sites in
+Thornswood-Content.esp, and the other five catches are records with no
+placement. The poles and the trap are Woodwright recipes at the ranks
 above.

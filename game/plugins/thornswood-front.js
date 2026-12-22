@@ -3809,7 +3809,8 @@
     if (critters && critters.activate(e.target)) { return; }
 
     // Fishing supplies: the server casts the line, and the rod is stood where they are.
-    if (fishingRod.pressed(target, base)) { return; }
+    const fishing = globalThis.Thornswood && globalThis.Thornswood.fishingRod;
+    if (fishing && fishing.pressed(target, base)) { return; }
 
     // The server already answers for this one, and the client forwards the
     // re-activation too, so asking again is what made every press count twice.
@@ -9909,6 +9910,7 @@
 
     return { pressed: pressed, view: view, stop: stop };
   })();
+  T.fishingRod = fishingRod;
   T.fishingView = guard('fishing view', fishingRod.view);
   // <<< fishing rod: end <<<
 

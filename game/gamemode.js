@@ -8823,7 +8823,7 @@ function collectFishTrap(actorId, refrId) {
   if (refusal) { return { ok: false, line: refusal }; }
 
   // The catch is the fisher's rank's pair for this water, with the season's
-  // share (#3144), as a cast at it is.
+  // share (#3144).
   const step = rankStep(actorId, 'fisher');
   const pair = FISH_TUNING.yieldByStep[step] || FISH_TUNING.yieldByStep[0];
   let got = caught ? randInt(pair[0], pair[1]) : 0;
@@ -11062,7 +11062,11 @@ const FISHING_CATCHES = [
   { id: 0x89e, edid: 'ccBGSSSE001_FoodTripodFish', kind: 'ALCH', name: 'Tripod Spiderfish', rare: true, lb: [0.5, 4] }
 ];
 
-/* What a treasure chest on the line holds: one row of these, each as likely. */
+/*
+  What a treasure chest on the line holds: one row of these, each as likely.
+  Its gold, Shimmering Pouch's and Secrets of the Deep's are new gold
+  (docs/systems/gold.md); tests/test-one-mint.js holds the amounts.
+*/
 const FISHING_CHEST = [
   { item: 'f:Skyrim.esm', name: 'gold', min: 5, max: 15 },
   { item: '5ace4:Skyrim.esm', name: 'Iron Ingot', min: 1, max: 1 },
