@@ -179,17 +179,12 @@
   /*
     ------------------------------------------------------ THE PARTY STRIP
 
-    Patrick asked to "see them on the map and compass". The map is the
-    plugin's: one MapMarker per member, moved to wherever the server says they
-    are. The COMPASS is this, and it is deliberately not Skyrim's.
+    Patrick asked to "see them on the map and compass". Both are the plugin's:
+    one MapMarker per member, moved to wherever the server says they are, and
+    a dot per member on Skyrim's own compass (#9816). This strip, under the
+    compass, says what neither can: who it is and how far.
 
-    WHY NOT SKYRIM'S. That compass draws quest targets and map markers and
-    nothing a plugin can add an arrow to. Putting a party on it properly needs
-    a quest with one alias per member inside an esp, which is a Creation Kit
-    change, a plugin rebuild and a new master for everybody. This is a strip of
-    our own, under the game's compass, saying the same thing.
-
-    AND IT IS FRESHER THAN THE SERVER'S OWN PARTY PUSH. Voice already receives
+    IT IS FRESHER THAN THE SERVER'S OWN PARTY PUSH. Voice already receives
     everybody's position five times a second, because proximity voice needs it,
     and thornswood-voice.js hands that table out through who(). The server's
     party list is on a tick and a half. So membership comes from the server,

@@ -8,8 +8,7 @@
 // something a browser overlay can draw: a name tag is the client's own text,
 // and the compass and map belong to the game.
 //
-// TWO OF THE THREE TURNED OUT TO BE REACHABLE and the third is answered a
-// different way, which is what this file pins down:
+// HOW EACH IS DONE is what this file pins down:
 //
 //   the name   skymp5-client draws it with createText and then hands the id
 //              straight back out. SweetTaffyNicknamesService writes every one
@@ -19,10 +18,10 @@
 //   the map    MapMarker is STAT 0x00000010 in Skyrim.esm, read out of the
 //              file. One per member, named, added with fast travel off, moved
 //              to wherever the server last said they were.
-//   the compass  NOT Skyrim's. That one draws quest targets and map markers
-//              and nothing a plugin can add to. A strip of our own is drawn
-//              instead, off the voice feed, which is fifteen times fresher
-//              than the server's own party push.
+//   the compass  Skyrim's own, through setCompassDots in our engine (#9816):
+//              a dot per member, turned by the camera. The strip under it is
+//              ours, off the voice feed, which is fifteen times fresher than
+//              the server's own party push, and says who and how far.
 //
 // The bearing maths is the half that is easy to get silently wrong: it only
 // shows up once somebody turns away from north. So it is RUN here rather than
@@ -177,6 +176,66 @@ function code(s) {
   yes('moved to where the server said they were', /ref\.setPosition\(/.test(c));
   yes('and taken back out when they leave',
       /function dropMarker/.test(c) && /ref\.disable\(false\)/.test(c) && /ref\.delete\(\)/.test(c));
+}
+
+// ------------------------------------------------- the dots on the compass
+{
+  const from = front.indexOf('  const DOT_INDOORS = 0x9fcf92;');
+  const to = front.indexOf('  /*', from);
+  yes('the party dots were found', from >= 0 && to > from);
+  const SERA = 0xff000816, BJORN = 0xff000900;
+  const refs = {};
+  let party = [], indoors = false, here = '3c:Skyrim.esm', cell = true;
+  let ticks = [], sent = [];
+  function start(withCall) {
+    ticks = []; sent = [];
+    const sp = {
+      on: function (event, f) { if (event === 'update') { ticks.push(f); } },
+      Game: { getPlayer: function () {
+        return { getParentCell: function () { return cell ? { isInterior: function () { return indoors; } } : null; } };
+      } }
+    };
+    if (withCall) { sp.setCompassDots = function (d) { sent.push(d); }; }
+    new Function('sp', 'guard', 'partyList', 'localRef', 'questWorld', front.slice(from, to))(
+      sp, function (n, f) { return f; }, function () { return party; },
+      function (id) { return refs[id] || null; }, function () { return here; });
+  }
+  function standing(x, y, drawn) {
+    return { is3DLoaded: function () { return drawn; }, getPositionX: function () { return x; }, getPositionY: function () { return y; } };
+  }
+  const frame = function () { ticks[0](); return sent[sent.length - 1]; };
+
+  start(true);
+  yes('the dots are looked at every frame, with nothing kept from before', ticks.length === 1 && JSON.stringify(frame()) === '[]');
+  frame();
+  yes('and nobody in a party costs one call, not one a frame', sent.length === 1);
+
+  party = [{ a: SERA.toString(16), p: [90000, 5000, 0], c: '3c:Skyrim.esm' }];
+  yes('a member too far to be drawn is where the server said, in the outdoor gold',
+      JSON.stringify(frame()) === JSON.stringify([{ x: 90000, y: 5000, color: 0xe9d19b }]));
+  frame();
+  yes('and is not sent again while they stand still', sent.length === 2);
+  refs[SERA] = standing(89950.4, 5010.6, true);
+  yes('one the game draws is where it draws them',
+      JSON.stringify(frame()) === JSON.stringify([{ x: 89950, y: 5011, color: 0xe9d19b }]));
+  refs[SERA] = standing(1, 2, false);
+  yes('and not where a body the game stopped drawing was left', frame()[0].x === 90000);
+
+  party.push({ a: BJORN.toString(16), p: [10, 20, 0], c: '138d0:Skyrim.esm' });
+  yes('somebody in another place has no dot, and the others keep theirs', frame().length === 1 && frame()[0].x === 90000);
+  indoors = true; here = '138D0:Skyrim.esm';
+  yes('the same room indoors is the strip\'s green',
+      JSON.stringify(frame()) === JSON.stringify([{ x: 10, y: 20, color: 0x9fcf92 }]));
+  cell = false;
+  yes('between two places there is no dot', frame().length === 0);
+  cell = true; frame();
+  party = [];
+  yes('leaving the party takes them off', frame().length === 0);
+
+  start(false);
+  party = [{ a: SERA.toString(16), p: [1, 2, 0], c: here }];
+  ticks[0]();
+  yes('an engine without the call is left alone', sent.length === 0);
 }
 
 // --------------------------------------------------------------- the strip

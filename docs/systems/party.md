@@ -67,16 +67,18 @@ the current party and confirm again. Nothing is retried for you.
 ## Finding them
 
 A party member's name is green above their head. They have a marker
-on your map, and an arrow on the strip under the compass with how far
-away they are. Indoors in the same place, the strip says "same room"
-after the distance and the name is green. Everywhere else it is gold.
-Somebody in another place is "elsewhere", with no arrow and no
-distance, because places inside have their own coordinates. The strip
-is this server's, not Skyrim's compass. Settings hides it
-(`PartyStrip = 0` in Thornswood.ini).
+on your map, a dot on the compass, and an arrow on the strip under the
+compass with how far away they are. The dot turns with the view, and
+shows while they are in the part of the horizon the compass shows.
+Indoors in the same place, the strip says "same room" after the
+distance and the name is green. Everywhere else it is gold.
+The dot has the same two colours. Somebody in another place is
+"elsewhere", with no dot, no arrow and no distance, because places
+inside have their own coordinates. Settings hides the strip
+(`PartyStrip = 0` in Thornswood.ini). The dots stay.
 
 Hiding their name, on [Voice](voice.md), hides the green name. The
-marker and the arrow stay.
+marker, the dot and the arrow stay.
 
 A speaking mark uses the colors on [Voice](voice.md), and it sits
 above the green name.

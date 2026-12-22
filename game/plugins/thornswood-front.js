@@ -8339,14 +8339,10 @@
     server last said they were. It is taken out of the world the moment they
     leave the party, because a marker nobody owns is worse than no marker.
 
-    THE COMPASS is NOT here and is not the game's compass. Skyrim's compass
-    draws quest targets and map markers and nothing a plugin can add to
-    directly; putting a party on it properly needs a quest with an alias per
-    member inside an esp, which is a Creation Kit change and a plugin rebuild.
-    What is drawn instead is a strip of our own, in thornswood-party.js, out of
-    positions the overlay already has five times a second. It says the same
-    thing the compass would say, in a place this server controls, and it
-    updates three times as often.
+    THE COMPASS is Skyrim's own (#9816). setCompassDots, in our engine, puts a
+    dot on it for each place it is given, every frame, turned by the camera.
+    "party dots" below says who has one and in what colour. The strip under
+    it, in thornswood-party.js, is ours, and says the name and how far.
   */
   const MAP_MARKER_BASE = 0x00000010;    // STAT MapMarker, Skyrim.esm
   const PARTY_EVERY = 1200;
@@ -8843,6 +8839,49 @@
       T.js('try{window.thornswoodParty&&window.thornswoodParty.setWhere&&' +
            'window.thornswoodParty.setWhere(' + JSON.stringify(list) + ',' + indoors + ');}catch(e){}');
     }
+  }));
+
+  /*
+    A DOT ON THE COMPASS FOR EVERYBODY IN YOUR PARTY (#9816), in the strip's
+    two colours: green for the same room indoors, gold under the open sky.
+    Somebody in another place has none, because their position is in that
+    place's own coordinates (#9542).
+
+    Somebody this game is drawing is where it draws them, each frame. Anybody
+    further off is where the server last said, which is as good as a compass
+    needs at that distance.
+  */
+  const DOT_INDOORS = 0x9fcf92;
+  const DOT_OUTDOORS = 0xe9d19b;
+  let dotsSaid = null;
+
+  function partyDots(list) {
+    if (!list.length) { return []; }
+    const pc = sp.Game.getPlayer();
+    const cell = pc ? pc.getParentCell() : null;
+    if (!cell) { return []; }
+    const color = cell.isInterior() ? DOT_INDOORS : DOT_OUTDOORS;
+    const here = String(questWorld()).toLowerCase();
+    const dots = [];
+    for (const row of list) {
+      if (!row || !row.a) { continue; }
+      const ref = localRef(parseInt(row.a, 16));
+      if (ref && ref.is3DLoaded()) {
+        dots.push({ x: Math.round(ref.getPositionX()), y: Math.round(ref.getPositionY()), color });
+      } else if (Array.isArray(row.p) && String(row.c).toLowerCase() === here) {
+        dots.push({ x: Math.round(Number(row.p[0]) || 0), y: Math.round(Number(row.p[1]) || 0), color });
+      }
+    }
+    return dots;
+  }
+
+  sp.on('update', guard('party dots', () => {
+    if (typeof sp.setCompassDots !== 'function') { return; }
+    const dots = partyDots(partyList());
+    const said = JSON.stringify(dots);
+    if (said === dotsSaid) { return; }
+    dotsSaid = said;
+    sp.setCompassDots(dots);
   }));
 
   /*
