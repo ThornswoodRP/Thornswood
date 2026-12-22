@@ -42,8 +42,6 @@
   */
   var TOP_TIER = 5;
   var RETURN_MIN = { 1: 30, 2: 45, 3: 60, 4: 90, 5: 120 };
-  var GOLD_SPAN = { 1: [5, 15], 2: [12, 35], 3: [25, 70], 4: [50, 120], 5: [100, 250] };
-  var GOODS_CHANCE = { 1: 0.85, 2: 0.80, 3: 0.75, 4: 0.70, 5: 0.65 };
   var TOME_CHANCE = { 1: 0, 2: 0, 3: 0.08, 4: 0.13, 5: 0.20 };
   var EXCL_CHANCE = { 1: 0.05, 2: 0.09, 3: 0.14, 4: 0.22, 5: 0.30 };
   var RANK_WEIGHT = {
@@ -53,6 +51,45 @@
     4: [['novice', 70], ['master', 30]],
     5: [['novice', 50], ['master', 50]]
   };
+  /*
+    THE DESIGNER'S PILES (#8854). The designer's Bleak Falls Barrow tables
+    (10 Dec 2026) are the template for every dungeon: Patrick, "I actually
+    really like this, and I can use this as a baseline for the others", and
+    on 13 Dec, "It's meant to be a template for all the dungeons". Each of
+    tiers 1 to 4 has three piles: an urn, a chest and the chest at the end.
+    Ordinary containers give modest rewards, an urn holds alchemy
+    ingredients and mostly bone meal, a chest small items from its place's
+    theme (#8104), and the equipment is kept for the end chest: one low
+    quality iron weapon or light armour, medium quality at tier 4. The end
+    chest pays its own tier's end pile; it no longer pays the tier above
+    (#510): the end pile is that.
+    Tier 5 has no table from the designer, and Patrick's answer on 13 Dec
+    was "Use a similar scaling": each number steps up from tier 4 about as
+    tier 4 stepped up from tier 3, the end chest's 100 to 250 gold is the
+    tier 5 span it had before, and its gear is high quality (orcish to
+    glass and ebony).
+    What the tables do not say keeps Patrick's earlier rules: a tome and a
+    burial piece keep their chances by tier, and the end chest holds one of
+    them for certain (#510), which already gives tier 4 more than the
+    designer's 1 in 5 rare piece, so that is not rolled again; a tier 5 end
+    chest rolls the burial piece a second time, as it did.
+  */
+  var PILES = {
+    1: { urn: { gold: [1, 2], items: [1, 2] }, chest: { gold: [2, 5], items: [1, 3] },
+      end: { gold: [5, 10], items: [1, 2], gear: 'low' } },
+    2: { urn: { gold: [2, 3], items: [1, 2] }, chest: { gold: [3, 6], items: [2, 3] },
+      end: { gold: [10, 20], items: [1, 2], gear: 'low' } },
+    3: { urn: { gold: [4, 6], items: [1, 2] }, chest: { gold: [5, 10], items: [3, 5] },
+      end: { gold: [20, 40], items: [2, 3], gear: 'low' } },
+    4: { urn: { gold: [4, 10], items: [1, 3] }, chest: { gold: [10, 20], items: [4, 6] },
+      end: { gold: [50, 100], items: [2, 3], gear: 'medium' } },
+    5: { urn: { gold: [6, 15], items: [2, 3] }, chest: { gold: [20, 40], items: [5, 7] },
+      end: { gold: [100, 250], items: [3, 4], gear: 'high' } }
+  };
+  // The most gold one pile can hold, which the ledger checks a saved pile against.
+  var MOST_GOLD = PILES[TOP_TIER].end.gold[1];
+  // A body: up to 6 gold anywhere (rollBody), a bandit in a dungeon its tier's urn gold (rollDrop).
+  var BODY_MOST_GOLD = PILES[TOP_TIER].urn.gold[1] > 6 ? PILES[TOP_TIER].urn.gold[1] : 6;
   /*
     TIER 1 IS FOR GETTING STARTED (#8103). Patrick settled on 6 Dec 2026
     that a character gets a few tier 1 runs and then moves on, and on 10 Dec
@@ -113,7 +150,7 @@
         if(!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(key)) throw new Error('Invalid dungeon reward identity');
         if(saved && saved.kind==='body') {
           if(!Number.isSafeInteger(saved.at) || saved.at<=0 || typeof saved.taken!=='boolean' ||
-            !Number.isInteger(saved.gold) || saved.gold<0 || saved.gold>6 ||
+            !Number.isInteger(saved.gold) || saved.gold<0 || saved.gold>BODY_MOST_GOLD ||
             !Array.isArray(saved.items)) throw new Error('Invalid body reward reservation');
           continue;
         }
@@ -121,7 +158,7 @@
         if(!saved ||
           !Number.isSafeInteger(saved.at) || saved.at<=0 || !Number.isInteger(saved.actor) || saved.actor<0 ||
           !Number.isInteger(saved.tier) || saved.tier<1 || saved.tier>TOP_TIER ||
-          !Number.isInteger(saved.gold) || saved.gold<GOLD_SPAN[saved.tier][0] || saved.gold>GOLD_SPAN[saved.tier][1] ||
+          !Number.isInteger(saved.gold) || saved.gold<0 || saved.gold>MOST_GOLD ||
           !Array.isArray(saved.items)) throw new Error('Invalid dungeon reward reservation');
       }
     }
@@ -140,30 +177,30 @@
   var NOT_SKIP = new RegExp('knapsack', 'ig');
   var NOT_LOOT = new RegExp('burnt|journal', 'ig');
   /*
-    THE CHEST AT THE END PAYS ONE TIER ABOVE THE PLACE (#510).
-    Decided by Patrick on 12 October 2026: "the 33 boss chests pay one tier
-    higher than the other chests there". Skyrim marks the chest at the end
-    of a place in its name, and only those: measured over the 895
-    containers the dev load order's winning records name, 33 have "boss"
-    in the editor id (TreasDraugrChestBoss, TreasBanditChestBossEMPTY,
-    DLC2TreasRieklingChestBoss, DLC2RR02BossChest, MorvunskarBossChest
-    and the rest), every one of them a chest, and no other container does.
-    The pile (gold, goods, tome, exclusive) is the next tier's. A tier 5
-    place has no tier above it (#8102; tier 4 was the top until then), so
-    its boss chest stays a tier 5 pile and
-    rolls the burial piece a second time instead, and every boss chest
-    holds a tome or a burial piece for certain (see roll, below).
-    The rest is still the place's, because the rest is how long that
-    place takes to fill again, not what the chest holds.
+    THE CHEST AT THE END (#510). Skyrim marks the chest at the end of a
+    place in its name, and only those: measured over the 895 containers the
+    dev load order's winning records name, 33 have "boss" in the editor id
+    (TreasDraugrChestBoss, TreasBanditChestBossEMPTY,
+    DLC2TreasRieklingChestBoss, DLC2RR02BossChest, MorvunskarBossChest and
+    the rest), every one of them a chest, and no other container does. It
+    pays its tier's end pile (#8854) and waits for its room's boss (#8105).
+    Until the designer's tables it paid the tier above (Patrick, 12 Oct
+    2026); the end pile took that over.
   */
   var BOSS_WORD = new RegExp('boss', 'i');
   var KILKREATH_CELLS = new Set(['15255:skyrim.esm', '27d1c:skyrim.esm', '4624f:skyrim.esm']);
-  function payTierFor(tier, name) {
-    tier = clampTier(tier);
-    if (!BOSS_WORD.test(String(name || ''))) return tier;
-    return tier < TOP_TIER ? tier + 1 : TOP_TIER;
-  }
-
+  /*
+    A CHEST OUTSIDE ITS ROOMS (#8628). A chest pays by the room it belongs
+    to, which is the room of the person who opens it, save where Skyrim
+    stands a place's chest out in a worldspace: Kilkreath's end chest
+    (f8b48, a TreasDraugrChestBoss) is on the balcony in Tamriel, reached
+    through Kilkreath Temple's second door (27eee to 27eef), so it took
+    Tamriel's tier, which is none, and paid nothing (Dev, 9 Dec). Each such
+    chest names its room here, and pays that room's tier and its rest like
+    any chest inside it; another chest of the same base out in the world
+    still pays nothing.
+  */
+  var CHEST_ROOMS = { 'f8b48:skyrim.esm': '15255:skyrim.esm' };
   var CELLS = {
     '10a8b:dawnguard.esm': 2,
     '1382e:skyrim.esm': 1,
@@ -926,38 +963,80 @@
     return true;
   }
 
-  function roll(tier, rng, boss, theme) {
+  // What an urn holds: alchemy ingredients, mostly bone meal (the weights).
+  var URN_WEIGHT = {
+    'bone meal': 20, 'salt pile': 2, 'imp stool': 1, 'deathbell': 1, 'nightshade': 1, 'garlic': 1,
+    'lavender': 1, 'blue mountain flower': 1, 'red mountain flower': 1, 'purple mountain flower': 1,
+    'swamp fungal pod': 1, 'glowing mushroom': 1
+  };
+  // The end chest's gear, by quality: low is an iron weapon or light armour,
+  // medium adds steel and leather.
+  var LOW_GEAR = ['iron sword', 'iron war axe', 'iron dagger', 'iron greatsword', 'iron mace', 'hunting bow',
+    'hide armor', 'hide helmet', 'hide boots', 'hide bracers', 'fur armor', 'fur boots', 'fur bracers', 'fur helmet'];
+  var MEDIUM_GEAR = LOW_GEAR.concat(['steel sword', 'steel war axe', 'steel dagger', 'steel helmet', 'steel armor',
+    'steel shield', 'leather armor', 'leather helmet']);
+  // High, at tier 5: the better metals, from orcish to glass and ebony.
+  var HIGH_GEAR = ['steel sword', 'steel war axe', 'steel armor', 'orcish sword', 'dwarven sword', 'elven sword',
+    'glass sword', 'ebony sword', 'glass armor', 'ebony armor'];
+  function gearNamed(names) {
+    return names.map(function (name) {
+      for (var i = 0; i < GOODS.length; i++) {
+        if (GOODS[i].kind === 'gear' && GOODS[i].name === name) return GOODS[i];
+      }
+      throw new Error('the end chest gear ' + name + ' is not a dungeon good');
+    });
+  }
+  var END_GEAR = { low: gearNamed(LOW_GEAR), medium: gearNamed(MEDIUM_GEAR), high: gearNamed(HIGH_GEAR) };
+  function urnPile(tier) {
+    return GOODS.filter(function (row) {
+      return row.kind !== 'gear' && row.tier <= tier && Object.prototype.hasOwnProperty.call(URN_WEIGHT, row.name);
+    }).map(function (row) {
+      return { desc: row.desc, name: row.name, plural: row.plural, count: row.count, weight: URN_WEIGHT[row.name] };
+    });
+  }
+  function smallPile(tier, theme) {
+    return goodsFor(tier, theme).filter(function (row) { return row.kind !== 'gear'; });
+  }
+  /* Which pile a container pays: the end chest, an urn, or a chest. */
+  function pileKind(name, boss) {
+    if (boss) return 'end';
+    return /urn/i.test(String(name || '').replace(NOT_LOOT, '')) ? 'urn' : 'chest';
+  }
+  function between(span, rng) { return span[0] + Math.floor(rng() * (span[1] - span[0] + 1)); }
+  function rollPile(tier, kind, rng, theme) {
     tier = clampTier(tier);
     if (typeof rng !== 'function') rng = Math.random;
-    var span = GOLD_SPAN[tier];
-    var gold = span[0] + Math.floor(rng() * (span[1] - span[0] + 1));
+    var table = PILES[tier] && PILES[tier][kind];
+    if (!table) return null;
+    var gold = between(table.gold, rng);
     var items = [];
-    var pool = goodsFor(tier, theme);
-    var draw;
-    for (draw = 0; draw < 2; draw++) {
-      if (rng() < GOODS_CHANCE[tier]) {
-        var good = pickWeighted(pool, rng);
-        if (good) {
-          items.push({
-            desc: good.desc, name: good.name, plural: good.plural,
-            count: good.count, exclusive: false
-          });
-        }
-      }
+    var pool = kind === 'urn' ? urnPile(tier) : smallPile(tier, theme);
+    var n = between(table.items, rng);
+    for (var k = 0; k < n; k++) {
+      var good = pickWeighted(pool, rng);
+      if (good) items.push({ desc: good.desc, name: good.name, plural: good.plural, count: good.count, exclusive: false });
     }
-    var tome = false, burial = false;
-    var tomeChance = boss && boss.placeTier > 0 && boss.placeTier < 3 ? 0 : TOME_CHANCE[tier];
-    if (rng() < tomeChance) tome = addTome(items, tier, rng);
-    if (rng() < EXCL_CHANCE[tier]) burial = addExclusive(items, tier, rng);
-    if (boss && boss.secondExclusive && rng() < EXCL_CHANCE[tier]) {
-      burial = addExclusive(items, tier, rng) || burial;
+    if (table.gear) {
+      var gear = END_GEAR[table.gear];
+      var piece = gear[Math.floor(rng() * gear.length)];
+      items.push({ desc: piece.desc, name: piece.name, plural: piece.plural, count: 1, exclusive: false });
     }
-    if (boss && !tome && !burial) addExclusive(items, tier, rng);
+    // The tome and the burial piece keep their chances, and an end chest
+    // holds one of them for certain (#510); the designer's tables leave
+    // both out, and the sure one is more than their tier 4 rare chance.
+    var tome = rng() < TOME_CHANCE[tier] ? addTome(items, tier, rng) : false;
+    var burial = rng() < EXCL_CHANCE[tier] ? addExclusive(items, tier, rng) : false;
+    if (kind === 'end' && tier === TOP_TIER && rng() < EXCL_CHANCE[tier]) burial = addExclusive(items, tier, rng) || burial;
+    if (kind === 'end' && !tome && !burial) addExclusive(items, tier, rng);
     return { tier: tier, gold: gold, items: mergeItems(items) };
   }
 
-  function article(label) {
+  // A good that is its own plural (bone meal, iron ore, black robes) is
+  // "some", not "a": "You take some bone meal off the body." A tome or a
+  // burial piece is one named thing, so it is never "some".
+  function article(label, plural) {
     if (/^[0-9]/.test(label)) return label;
+    if (plural && plural === label) return 'some ' + label;
     return (/^[aeiou]/i.test(label) ? 'an ' : 'a ') + label;
   }
 
@@ -969,7 +1048,7 @@
       var it = items[i];
       if (it.count > 1) bits.push(it.count + ' ' + (it.plural || it.name));
       else if (it.say) bits.push(it.say);
-      else bits.push(article(it.name));
+      else bits.push(article(it.name, it.exclusive || it.rank ? '' : it.plural));
     }
     if (!bits.length) return '';
     var body = bits.length === 1
@@ -1180,8 +1259,13 @@
       if(!actorState || (!actorState.isHuman && !(actorState.profileId>0)) || actorState.isDead ||
         actorState.isDisabled || !withinResourceReach(actorId,refrId)) return null;
     } catch(error) {return null;}
+    var reference='';
+    try {reference=mp.getDescFromId(refrId);} catch(error) {return null;}
+    if(typeof reference!=='string' || !/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(reference)) return null;
     var cell = '';
     try { cell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { return null; }
+    // A chest that stands outside its rooms pays as its room (#8628).
+    if (Object.prototype.hasOwnProperty.call(CHEST_ROOMS, reference.toLowerCase())) cell = CHEST_ROOMS[reference.toLowerCase()];
     var director=g.__thornswoodDungeons, managed=director&&director.entryState&&director.entryState(cell);
     if(managed && managed.status==='cooldown')return null;
     var tier=managed&&managed.runId?managed.tier:tierOf(cell);
@@ -1191,9 +1275,6 @@
     var baseId = 0;
     try { baseId = idOf(baseDesc); } catch (e3) { return null; }
     if (!baseId) return null;
-    var reference='';
-    try {reference=mp.getDescFromId(refrId);} catch(error) {return null;}
-    if(typeof reference!=='string' || !/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(reference)) return null;
     var cabinReward = reference.toLowerCase() === PINEWATCH_CUPBOARD;
     var baseName = edidOf(baseId);
     if (KILKREATH_CELLS.has(cell.toLowerCase()) && /empty$/i.test(baseName)) return null;
@@ -1233,8 +1314,7 @@
     }
     var rolled = cabinReward
       ? { tier: 1, gold: 5, items: [{ desc: '65c98:Skyrim.esm', name: 'Bread', count: 1 }] }
-      : roll(payTierFor(tier, baseName), Math.random,
-        boss ? { placeTier: tier, secondExclusive: tier === TOP_TIER } : null, themeOf(cell));
+      : rollPile(tier, pileKind(baseName, boss), Math.random, themeOf(cell));
     // The end chest makes its place's one-of-a-kind item, once (#8114).
     var unique = boss && !cabinReward ? uniqueFor(cell, tier) : null;
     if (unique) {
@@ -1264,8 +1344,7 @@
       try { say(actorId, line); } catch (e6) { /* the pile is already in the pack */ }
     }
     try {
-      console.log('[dungeon] tier ' + tier + (rolled.tier !== tier ? ' boss chest paid tier ' + rolled.tier + ',' : '') +
-        ' paid ' + rolled.gold + ' gold from ' + cell + (unique ? ' and made ' + unique.name + ' (' + unique.desc + ') for actor ' + actorId : ''));
+      console.log('[dungeon] tier ' + tier + ' paid ' + rolled.gold + ' gold from ' + cell + (unique ? ' and made ' + unique.name + ' (' + unique.desc + ') for actor ' + actorId : ''));
     } catch (e7) { /* logging is not the pay */ }
     return rolled;
   }
@@ -1404,6 +1483,66 @@
     return { gold: gold, items: mergeItems(items), camp: !!camp };
   }
 
+  /*
+    WHAT A DUNGEON ENEMY CARRIES (#8854). The designer's tables give each
+    enemy in a dungeon "1 thematic, racial or faction item": bone meal from
+    a skeleton, draugr things from a draugr, bandit gold and gear from a
+    bandit (Patrick's answer A on 13 Dec). A skeleton or a draugr is known
+    by its race, a bandit by its base record's editor id, which Skyrim names
+    for bandits (LvlBanditMelee1H, EncBandit01Boss and the rest). Draugr
+    things are what a barrow's piles hold besides gear: bone meal most
+    often, then the burial gems, silver and salts the tier reaches. A
+    bandit carries its tier's urn gold and one thing from a bandit hideout's
+    pile, gear among it. Any other body, and every body outside a room with
+    a tier, keeps rollBody, so no body is ever empty (#6715).
+  */
+  var BONE_MEAL = '34cdd:Skyrim.esm';
+  function enemyKind(raceEdid, baseName) {
+    var race = String(raceEdid || '');
+    if (/skeleton/i.test(race)) return 'skeleton';
+    if (/draugr/i.test(race)) return 'draugr';
+    if (/bandit/i.test(String(baseName || ''))) return 'bandit';
+    return '';
+  }
+  // Bone meal weighs as much as all the rest together, so it is half of what draugr carry.
+  function draugrPile(tier) {
+    var rows = GOODS.filter(function (row) {
+      return row.kind !== 'gear' && row.tier <= tier && row.desc !== BONE_MEAL &&
+        Array.isArray(row.themes) && row.themes.indexOf('barrow') >= 0;
+    });
+    var rest = 0;
+    var out = rows.map(function (row) {
+      rest += row.weight;
+      return { desc: row.desc, name: row.name, plural: row.plural, count: 1, weight: row.weight };
+    });
+    out.unshift({ desc: BONE_MEAL, name: 'bone meal', plural: 'bone meal', count: 1, weight: rest || 1 });
+    return out;
+  }
+  function rollDrop(kind, tier, rng) {
+    tier = clampTier(tier);
+    if (typeof rng !== 'function') rng = Math.random;
+    var gold = 0;
+    var items = [];
+    if (kind === 'skeleton') {
+      pushPick(items, draugrPile(1)[0]);
+    } else if (kind === 'draugr') {
+      pushPick(items, pickWeighted(draugrPile(tier), rng));
+    } else if (kind === 'bandit') {
+      gold = between(PILES[tier].urn.gold, rng);
+      pushPick(items, pickWeighted(goodsFor(tier, 'bandit'), rng));
+    } else {
+      return null;
+    }
+    return { gold: gold, items: mergeItems(items), camp: false };
+  }
+  function kindOf(actorId, baseDesc) {
+    var race = '';
+    try { race = raceEdidOf(actorId); } catch (e) { race = ''; }
+    var baseName = '';
+    try { baseName = edidOf(idOf(baseDesc)); } catch (e2) { baseName = ''; }
+    return enemyKind(race, baseName);
+  }
+
   function bodyLine(rolled) {
     var bits = [];
     if (rolled.gold) bits.push(rolled.gold + ' gold');
@@ -1411,7 +1550,7 @@
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
       if (it.count > 1) bits.push(it.count + ' ' + (it.plural || it.name));
-      else bits.push(article(it.name));
+      else bits.push(article(it.name, it.exclusive || it.rank ? '' : it.plural));
     }
     if (!bits.length) return '';
     var body = bits.length === 1
@@ -1439,7 +1578,11 @@
     if (!reference || ledger.entries[reference]) return;
     var placement = placeOf(actorId);
     var camp = isCampEnemy(placement);
-    var rolled = rollBody(camp, Math.random, placement && placement.tier);
+    var deathCell = '';
+    try { deathCell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e3) { deathCell = ''; }
+    var dungeonTier = tierOf(deathCell);
+    var kind = dungeonTier ? kindOf(actorId, baseDesc) : '';
+    var rolled = (kind && rollDrop(kind, dungeonTier, Math.random)) || rollBody(camp, Math.random, placement && placement.tier);
     var next = JSON.parse(JSON.stringify(ledger));
     next.entries[reference] = {
       kind: 'body', at: Date.now(), taken: false,
@@ -1605,7 +1748,6 @@
   g.__thornswoodDungeonLoot = {
     release: release,
     shutdown:function(){active=false;},
-    roll: roll,
     rollBody: rollBody,
     onChest: onChest,
     bossesIn: bossesIn,
@@ -1622,7 +1764,6 @@
     runsLine: runsLine,canEnterManaged:canEnterManaged,reserveManaged:reserveManaged,
     runsRemaining: function (actorId) { return active && ledger ? Math.max(0, TIER1_RUNS - runsOf(actorId).length) : null; },
     TIER1_RUNS: TIER1_RUNS,
-    payTierFor: payTierFor,
     ranksFor: ranksFor,
     goodsFor: goodsFor,
     themeOf: themeOf,
@@ -1631,11 +1772,15 @@
     tomesFor: tomesFor,
     heldLine: heldLine,
     RETURN_MIN: RETURN_MIN,
-    GOLD_SPAN: GOLD_SPAN,
+    PILES: PILES,
+    CHEST_ROOMS: CHEST_ROOMS,
+    rollPile: rollPile,
+    pileKind: pileKind,
+    rollDrop: rollDrop,
+    enemyKind: enemyKind,
     GOLD_DESC: GOLD_DESC,
     TOME_CHANCE: TOME_CHANCE,
     EXCL_CHANCE: EXCL_CHANCE,
-    GOODS_CHANCE: GOODS_CHANCE,
     TOP_TIER: TOP_TIER
   };
 })();
