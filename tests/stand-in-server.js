@@ -1679,6 +1679,8 @@ function world(opts) {
     if (allowed) {
       moved = name === 'onPutItem' ? moveItems(actorId, ref, baseId, count, stackName) : moveItems(ref, actorId, baseId, count, stackName);
       if (!moved) { fault(name + ' allowed ' + count + ' of ' + baseId.toString(16) + ' that was not there'); }
+      // The engine says so once the take is done (TakeItemEvent.cpp, OnFireSuccess).
+      if (moved && name === 'onTakeItem') { fire('onLootTaken', [actorId, ref, baseId, count]); }
     }
     return { sent: true, allowed: allowed, moved: moved };
   }

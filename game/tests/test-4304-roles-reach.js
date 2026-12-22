@@ -22,6 +22,8 @@ const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..', '..');
 const GM = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
+// Every permission a role can hold, in the order the Roles page shows them.
+const EVERY = ['Read', 'Speak', 'Prices', 'Invite', 'Roles', 'Coffer', 'Gold', 'Storage', 'Board', 'Events', 'Look'];
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(GM, 'utf8').split(CR).join('');
 const start = src.indexOf('/* BOOKS-START */');
@@ -72,7 +74,7 @@ function make(dir) {
   box.globalThis = box;
   vm.createContext(box);
   vm.runInContext(block + '\nthis.api = thornswoodBooks(env);', box, { filename: 'books.js' });
-  return box.api;
+  return require('../../tests/fixtures/books-driver')(box.api);
 }
 
 function parts(line) { return line.trim().split(/\s+/); }
@@ -107,7 +109,7 @@ if (block) {
   // The report: light Prices on your own role.
   const ownPrices = say(4, '/book role ' + id + ' perm | Steward | Read Roles Speak Prices');
   yes('a Roles holder cannot light Prices on their own role, and is told why',
-      /do not hold Prices/.test(ownPrices) && JSON.stringify(role('Steward').perms) === '["Read","Roles","Speak"]');
+      /do not hold Prices/.test(ownPrices) && JSON.stringify(role('Steward').perms) === '["Read","Speak","Roles"]');
   yes('nor Invite on Member',
       /do not hold Invite/.test(say(4, '/book role ' + id + ' perm | Member | Read Speak Invite')) &&
       JSON.stringify(role('Member').perms) === '["Read","Speak"]');
@@ -123,7 +125,7 @@ if (block) {
       /Clerk holds Prices/.test(say(4, '/book member ' + id + ' role | M5 | Member')) && roleOf('M5') === 'Clerk');
   yes('nor take Prices off it',
       /Clerk holds Prices/.test(say(4, '/book role ' + id + ' perm | Clerk | Read Speak')) &&
-      JSON.stringify(role('Clerk').perms) === '["Read","Prices","Speak"]');
+      JSON.stringify(role('Clerk').perms) === '["Read","Speak","Prices"]');
   yes('nor rename it',
       /Clerk holds Prices/.test(say(4, '/book role ' + id + ' rename | Clerk | Member Two')) && !!role('Clerk'));
 
@@ -141,12 +143,12 @@ if (block) {
   const locked = {};
   bjornBook.roles.forEach(function (r) { locked[r.name] = r.locked; });
   yes('the view tells the Roles holder which permissions they can give',
-      JSON.stringify(bjornBook.grant) === '["Read","Roles","Speak"]');
+      JSON.stringify(bjornBook.grant) === '["Read","Speak","Roles"]');
   yes('and that Clerk is out of their reach and the rest are not',
       locked.Clerk === true && locked.Member === false && locked.Steward === false && locked.Porter === false);
   const adaBook = api.view(1, {}).books[0];
   yes('the owner can give every permission and no role is locked to them',
-      JSON.stringify(adaBook.grant) === '["Read","Prices","Invite","Roles","Speak"]' &&
+      JSON.stringify(adaBook.grant) === JSON.stringify(EVERY) &&
       adaBook.roles.every(function (r) { return r.locked === false; }));
   const memberBook = api.view(6, {}).books[0];
   yes('somebody without Roles is sent no roles and nothing to give',
@@ -159,10 +161,10 @@ if (block) {
       say(4, '/book member ' + id + ' role | M6 | Clerk') === 'M6 is Clerk.');
   yes('staff can set any role', say(9, '/book role ' + id + ' perm | Member | Read Speak Invite') === 'Set Member.');
 
-  // The front half: J shuts what the server would refuse.
-  const journal = fs.readFileSync(path.join(ROOT, 'game', 'ui', 'thornswood-journal.js'), 'utf8');
-  yes('J reads grant and locked and draws those permission buttons disabled',
-      /book\.grant/.test(journal) && /\.locked/.test(journal) && /' disabled'/.test(journal));
+  // The front half: the Roles page shuts what the server would refuse.
+  const page = fs.readFileSync(path.join(ROOT, 'game', 'ui', 'thornswood-menu-group.js'), 'utf8');
+  yes('the Roles page reads grant and locked and shuts those switches',
+      /\.grant/.test(page) && /\.locked/.test(page) && /disabled/.test(page));
 
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { }
 }

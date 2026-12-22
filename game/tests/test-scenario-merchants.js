@@ -110,15 +110,16 @@ w.activate(SMITH, BRENNA);
 w.run(500);
 yes('A1 the Smith\'s panel opens on its 250 gold purse (' + last(BRENNA) + ')', /^Trading with Smith in Windhelm\. Purse 250\./.test(last(BRENNA)) && view().open === true);
 yes('A2 before any list is submitted the trader has no buy prices (' + view().sellReason + ')', view().sellReason === 'This trader has no submitted buy prices.');
-w.say(CORVIN, '/book new business Corvin\'s Cloth');
+w.say(CORVIN, '/group-v1 ' + JSON.stringify(['found', 'business', 'Corvin\'s Cloth']));
 yes('A3 Corvin, without Business Owner, cannot found a business (' + last(CORVIN) + ')', last(CORVIN) === 'Your Discord account does not hold Business Owner.');
-yes('A4 Brenna founds one', say('/book new business Brenna\'s Forge') === 'Founded Brenna\'s Forge.');
-yes('A5 and prices Iron Ingot', say('/book price Brenna\'s Forge Iron Ingot | 7 | 10') === 'Set Iron Ingot in Brenna\'s Forge.');
-answer = say('/book submit Brenna\'s Forge');
+yes('A4 Brenna founds one', say('/group-v1 ' + JSON.stringify(['found', 'business', 'Brenna\'s Forge'])) === 'Founded Brenna\'s Forge.');
+const FORGE = w.readPrivate('books.json').books[0].id;
+yes('A5 and prices Iron Ingot', say('/group-v1 ' + JSON.stringify(['price', 'book:' + FORGE, 'Iron Ingot', '7', '10'])) === 'Set Iron Ingot in Brenna\'s Forge.');
+answer = say('/book submit ' + FORGE);
 yes('A6 submitting away from the hold\'s board is refused (' + answer + ')', answer === 'Stand at the hold\'s notice board, then submit the list.');
 w.moveTo(BRENNA, BOARD.cell, BOARD.pos);
 w.run(2000);
-answer = say('/book submit Brenna\'s Forge');
+answer = say('/book submit ' + FORGE);
 yes('A7 at Windhelm\'s board it is accepted (' + answer + ')', /^Submitted Brenna's Forge to windhelm's box\./.test(answer));
 w.moveTo(BRENNA, SHOP, AT_SMITH);
 w.run(2000);
@@ -216,11 +217,11 @@ yes('H3 and she can trade on: buying 1 settles', say('/merchant buy 1 Iron Ingot
 const BOOTS = 0xa6d7f, BRACERS = 0x86983;        // Fur Boots, Stormcloak Officer Bracers: the novice parcel's goods
 const PARCEL = 'q-windhelm-smith-novice-pack';
 function parcel() { return (view().quests || []).find(function (q) { return q.id === PARCEL; }) || {}; }
-say('/book price Brenna\'s Forge Fur Boots | 12 | 15');   // both sides: a one-sided line prices no trader (#4530)
-say('/book price Brenna\'s Forge Stormcloak Officer Bracers | 9 | 12');
+say('/group-v1 ' + JSON.stringify(['price', 'book:' + FORGE, 'Fur Boots', '12', '15']));   // both sides: a one-sided line prices no trader (#4530)
+say('/group-v1 ' + JSON.stringify(['price', 'book:' + FORGE, 'Stormcloak Officer Bracers', '9', '12']));
 w.moveTo(BRENNA, BOARD.cell, BOARD.pos);
 w.run(2000);
-say('/book submit Brenna\'s Forge');
+say('/book submit ' + FORGE);
 w.moveTo(BRENNA, SHOP, AT_SMITH);
 w.give(BRENNA, BOOTS, 1);
 w.give(BRENNA, BRACERS, 1);

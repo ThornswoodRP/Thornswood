@@ -33,6 +33,8 @@
     private\embassy.json     the embassy and remnant rolls, by character.
     private\books.json       the faction and business books: owners, members,
                              their chat and the prices they sent the guild.
+    private\office.json      each group's coffer chest, its history and its
+                             board, for the books that go with it.
     private\last-left.json   when each character last left the world.
     private\take-limit.json  how much each character has taken from each
                              container lately.
@@ -123,7 +125,7 @@
   writes) naming every character in the world it set aside, by form id only,
   since a profile keeps its id through a wipe and is never named. The parts
   whose registers were just set aside ($WipeDone: farms, property, embassy,
-  dungeon, cargo, stalls, carts, books) are marked done in it. 'saves', the
+  dungeon, cargo, stalls, carts, books, office) are marked done in it. 'saves', the
   gamemode's last part (the characters themselves, #9567), is not among
   them; it takes only what a profile holds, so Release-List marks it done when the list names
   no profile, which is so unless a deletion still waiting was carried over.
@@ -292,7 +294,7 @@ function Remote($script) {
 $stamp = (Get-Date).ToString('yyyyMMdd-HHmmss')
 # What a wipe moves aside, in each server folder: the header says why each one.
 $Moves = @('world', 'private\characters.json', 'private\property.json', 'private\furniture.json', 'private\farm-claims.json',
-           'private\law.json', 'private\beds.json', 'private\embassy.json', 'private\books.json',
+           'private\law.json', 'private\beds.json', 'private\embassy.json', 'private\books.json', 'private\office.json',
            'private\last-left.json', 'private\take-limit.json', 'private\trade-cargo.json', 'private\market-stalls.json',
            'private\trade-carts.json', 'private\contracts.json', 'private\hold-economy.json',
            'private\orchard-plots.json', 'private\orchard-plots.json.initialized', 'private\thalmor-patrol-slots.json', 'private\cargo-pack-debits.json',
@@ -306,7 +308,7 @@ $Moves = @('world', 'private\characters.json', 'private\property.json', 'private
 # done for a list that names no profile, the only thing that part acts on. Nor
 # 'social' (#7835): it keeps no register file, its records are on the
 # characters in 'world', and on the fresh world it runs and finds nothing.
-$WipeDone = @('farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books')
+$WipeDone = @('farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office')
 # Both lists go across as literals. A single quote inside either would end the
 # string early on the far side, so it is doubled first.
 function Lit($a) { return (($a | ForEach-Object { "'" + ($_ -replace "'", "''") + "'" }) -join ',') }

@@ -22997,7 +22997,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
 (function () {
   'use strict';
   var g = (typeof globalThis !== 'undefined' ? globalThis : this);
-  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'social', 'restraints', 'merchants', 'events'];
+  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'social', 'restraints', 'merchants', 'events'];
   var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
   // Into thornswood.log with the rest of the gamemode's own lines (log, at the top of the file).
   function rlog(line) {
@@ -29454,9 +29454,10 @@ module.exports = {
         at = mp.get(id, 'pos');
       } catch (e) { continue; }
       if (its !== cell || !at || !kindIsContainer(base)) { continue; }
-      // Storage somebody else claimed in this building is theirs, not the bench's (#7471).
+      // Storage somebody else claimed in this building is theirs, not the bench's (#7471),
+      // and a group's coffer is the group's.
       var claimedBy = storageHolder(containerDesc(id));
-      if (claimedBy && claimedBy.by !== pid) { continue; }
+      if ((claimedBy && claimedBy.by !== pid) || cofferOf(containerDesc(id))) { continue; }
       var dx = at[0] - pos[0], dy = at[1] - pos[1], dz = at[2] - pos[2];
       found.push({ id: id, d: dx * dx + dy * dy + dz * dz });
     }
@@ -35319,6 +35320,7 @@ module.exports = {
   */
   mp.onLockOpened = guard('onLockOpened', function (refrId, actorId, how) {
     picked(refrId, actorId, how);
+    if (g.__thornswoodOffice) { g.__thornswoodOffice.lockOpened(refrId, how); }
     return true;
   });
 
@@ -36057,6 +36059,10 @@ module.exports = {
       out.why = 'A chest in a dungeon is open to whoever comes next, so it is nobody\'s storage.';
       return out;
     }
+    if (cofferOf(desc)) {
+      out.why = 'Somebody has claimed this already.';
+      return out;
+    }
     var crates = [g.__thornswoodTradeShips, g.__thornswoodTradeCarts];
     for (var i = 0; i < crates.length; i++) {
       var isCrate = false;
@@ -36103,7 +36109,15 @@ module.exports = {
     var far = at ? distanceTo(actorId, refrId) : -1;
     if (at && far >= 0 && far <= STORAGE_REACH) {
       var held = at.why ? null : storageHolder(at.desc);
-      if (at.why) {
+      var coffer = cofferOf(at.desc);
+      if (coffer) {
+        // Only to whoever may turn its lock: a coffer is not said to be one to anybody else.
+        if (mayTurnCoffer(coffer, profileId)) {
+          line.v = lockedNow(at.desc) ? 'unlock' : 'lock';
+          line.t = 'The coffer of ' + coffer.name + (line.v === 'unlock' ? ', locked.' : ', unlocked.');
+          line.x = line.v === 'unlock' ? 'Unlock the coffer' : 'Lock the coffer';
+        }
+      } else if (at.why) {
         // Only a reason worth reading: an ordinary chest in somebody's house says nothing.
         line.t = '';
       } else if (held && held.by === profileId) {
@@ -36215,6 +36229,8 @@ module.exports = {
     var refrId = /^[0-9a-f]{1,8}$/.test(raw) ? parseInt(raw, 16) : 0;
     var desc = refrId ? containerDesc(refrId) : '';
     var held = desc ? storageHolder(desc) : null;
+    var coffer = desc ? cofferOf(desc) : null;
+    if (coffer && mayTurnCoffer(coffer, profileId)) { return cofferLock(actorId, profileId, toProfile, on, refrId, desc, coffer); }
     if (!held || !profileId || held.by !== profileId) {
       toProfile(profileId, 'Only whoever claimed this storage locks and unlocks it.');
       return true;
@@ -36251,6 +36267,8 @@ module.exports = {
   */
   function storageOpened(actorId, refrId) {
     var desc = containerDesc(refrId);
+    // A coffer's own lock is what keeps people out of it, in a held building too.
+    if (desc && cofferOf(desc)) { return ''; }
     if (!desc || !Object.prototype.hasOwnProperty.call(storage, desc)) { return heldBuildingStorage(actorId, refrId); }
     var c = storageHolder(desc);
     if (!c) { return ''; }
@@ -36287,6 +36305,95 @@ module.exports = {
     if (pid && held.by === pid) { return ''; }
     if (holdsKey(actorId, cell) || holdsDeed(actorId, cell) || holdsMasterKey(actorId, cell)) { return ''; }
     return 'This is in ' + nameOf(cell) + ', which somebody holds, and only they and whoever has its key open it.';
+  }
+
+  /*
+    A GROUP'S COFFER (docs/systems/factions.md, "The coffer"; the office block
+    keeps which chest it is). It is one of the world's own chests, picked by
+    the group's owner: one they claimed as their storage, or one standing in a
+    building they hold. From then on it is the group's: it leaves the owner's
+    own claims, stays the coffer when the building changes hands (Patrick,
+    21 Dec 2026: its chest opens for the new Leader, even in the old Leader's
+    building), and its lock is turned by whoever the group lets at its storage.
+    Anybody else has to pick the lock, in a held building too, so it can be
+    robbed like any other chest.
+  */
+  function cofferOf(desc) {
+    var office = g.__thornswoodOffice;
+    return office ? office.cofferAt(desc) : null;
+  }
+  function mayTurnCoffer(coffer, profileId) { return !!profileId && g.__thornswoodOffice.can(coffer.key, profileId, 'Storage'); }
+
+  function cofferLock(actorId, profileId, toProfile, on, refrId, desc, coffer) {
+    var far = distanceTo(actorId, refrId);
+    if (far < 0 || far > STORAGE_REACH) { toProfile(profileId, 'Stand at the coffer to ' + (on ? 'lock' : 'unlock') + ' it.'); return true; }
+    if (lockedNow(desc) === !!on) { toProfile(profileId, 'The coffer is already ' + (on ? 'locked' : 'unlocked') + '.'); return true; }
+    if (!turnLock(desc, on)) { toProfile(profileId, 'The lock did not turn, so nothing changed. Ask staff to check it.'); return true; }
+    g.__thornswoodOffice.lockTurned(desc);
+    plog(personName(actorId), on ? 'locked' : 'unlocked', 'the coffer of', coffer.name, '(' + desc + ')');
+    toProfile(profileId, on ? 'You lock the coffer.' : 'You unlock the coffer. Anybody can open it until it is locked again.');
+    return true;
+  }
+
+  /* Whether this person stands at the container with this plugin form. */
+  function standsAt(actorId, desc) {
+    var id = idOf(desc), far = id ? distanceTo(actorId, id) : -1;
+    return far >= 0 && far <= STORAGE_REACH;
+  }
+
+  /* The nearest chest within reach that may be the coffer of a group this profile owns: { desc, place }, or { why }. */
+  function chestFor(actorId, ownerId) {
+    var cell = '', pos = null, near = [], best = null, why = 'Stand at the chest you want as the coffer.';
+    try {
+      cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
+      pos = mp.get(actorId, 'pos');
+      near = (cell && pos && mp.getNeighborsByPosition(cell, pos)) || [];
+    } catch (e) { return { why: why }; }
+    near.forEach(function (id) {
+      var far = distanceTo(actorId, id);
+      if (far < 0 || far > STORAGE_REACH || (best && best.far <= far)) { return; }
+      var at = storageAt(id, ownerId);
+      if (at) { best = { far: far, at: at }; }
+    });
+    if (!best) { return { why: why }; }
+    var at = best.at, claimed = storageHolder(at.desc), house = holderOf(at.cell);
+    if (cofferOf(at.desc)) { return { desc: at.desc, place: '' }; }
+    var ours = (claimed && claimed.by === ownerId) || (house && house.by === ownerId && !/^ff/i.test(at.desc) && at.desc.indexOf(':') > 0);
+    if (!ours || isPublicDungeonStorage(at.cell)) {
+      return { why: 'The coffer is a chest the group\'s owner has claimed, or one of the house\'s own chests in a building they hold.' };
+    }
+    return { desc: at.desc, place: 'a chest in ' + storagePlace(at.cell) };
+  }
+
+  /* The chest is a coffer now: no longer its owner's own storage, and locked. */
+  function cofferTaken(desc) {
+    if (storageHolder(desc)) {
+      delete storage[desc];
+      save();
+    }
+    if (!turnLock(desc, true)) { plog('the lock of the coffer', desc, 'did not turn'); }
+    pushAll();
+  }
+
+  /*
+    The chest is a coffer no longer, with what is in it left in it. In a held
+    building it is the building's again; anywhere else it is the owner's
+    storage when they hold none, and nobody's when they do. Its lock was the
+    group's, so it goes with it, except on storage, which stays locked.
+  */
+  function cofferLeft(desc, owner) {
+    var id = idOf(desc), cell = '';
+    try { cell = id ? String(mp.get(id, 'worldOrCellDesc') || '') : ''; } catch (e) { cell = ''; }
+    var kept = false;
+    if (cell && owner.pid && !holderOf(cell) && !storageHeldBy(owner.pid).length) {
+      var now = Date.now();
+      storage[desc] = { by: owner.pid, name: owner.name, at: now, touched: now, cell: cell, label: 'Storage in ' + storagePlace(cell) };
+      kept = save();
+      if (!kept) { delete storage[desc]; }
+    }
+    if (!kept) { turnLock(desc, false); }
+    plog('the chest', desc, 'is a coffer no longer', kept ? 'and its owner\'s storage again' : 'and is unlocked');
+    pushAll();
   }
 
   /*
@@ -36918,7 +37025,7 @@ module.exports = {
   g.__thornswoodProperty = {
     command: command, touched: touched, here: here, claim: claim, deeds: deeds,
     doorLine: doorLine, DOOR_LINE_PROPERTY: DOOR_LINE_PROPERTY,
-    holderOf: holderOf, buildingOf: buildingOf, nameOf: nameOf, giveDeed: giveDeed,
+    holderOf: holderOf, buildingOf: buildingOf, holdOfBuilding: holdOfBuilding, nameOf: nameOf, giveDeed: giveDeed,
     setLock: setLock, mold: mold, cutKey: cutKey, mayPass: mayPass, mayLock: mayLock,
     holdsKey: holdsKey, holdsMold: holdsMold, holdsDeed: holdsDeed,
     // The live mold (#4837). See A MOLD CUTS KEYS ONLY FOR THE CLAIM IT WAS PRESSED FOR.
@@ -36989,6 +37096,8 @@ module.exports = {
     storageOf: storageOf, storageHolder: storageHolder, storageOpened: storageOpened,
     storageLine: storageLine, storageClaim: storageClaim, storageLock: storageLock, unclaimFor: unclaimFor, STORAGE_LINE_PROPERTY: STORAGE_LINE_PROPERTY,
     storage: function () { return storage; },
+    // A group's coffer. See A GROUP'S COFFER.
+    standsAt: standsAt, chestFor: chestFor, cofferTaken: cofferTaken, cofferLeft: cofferLeft,
     // Rent still owed on a place by somebody who no longer holds it (#3893).
     arrears: function () { return arrears; },
     notices: function () { return notices; }, takedown: takedown, unpin: unpin,
@@ -57390,6 +57499,25 @@ mp.onReadBook = guard('onReadBook', function (actorId, bookBaseId) {
 
 /* BOOKS-START */
 /*
+  A LINE SAID TO A GROUP, to each of the readers in the world, on the group's
+  own channel in the chat box. Somebody who turned off the writer's words does
+  not get it, and it carries the name each reader knows the writer by; staff
+  (isStaff) read the writer's own.
+*/
+function groupLine(name, kind, actorId, pid, text, readers, isStaff) {
+  var g = globalThis, soc = g.__thornswoodSocial;
+  if (typeof g.__thornswoodToProfile !== 'function' || !soc) { return; }
+  readers.forEach(function (reader) {
+    var readerActor = soc.actorForProfile(reader);
+    if (!readerActor) { return; }
+    var record = soc.read(readerActor);
+    if (!record || (record.textOff && record.textOff[pid])) { return; }
+    var named = isStaff(reader) ? soc.nameOfPerson(actorId) || 'somebody' : soc.nameSeenBy(readerActor, actorId);
+    g.__thornswoodToProfile(reader, '[' + name + '] ' + named + ': ' + text, kind);
+  });
+}
+
+/*
   A faction or a business book, kept here for the group. Not a page in a
   personal journal, and not stored on one character. docs/systems/factions.md.
 */
@@ -57406,7 +57534,10 @@ function thornswoodBooks(env) {
   var MAX_CHAT = 50;
   var MAX_LINE = 300;
   var MAX_NAME = 60;
-  var PERMS = ['Read', 'Prices', 'Invite', 'Roles', 'Speak'];
+  var PERMS = ['Read', 'Speak', 'Prices', 'Invite', 'Roles', 'Coffer', 'Gold', 'Storage', 'Board', 'Events', 'Look'];
+  var MAX_SHORT = 16, MAX_MOTTO = 80;
+  var TAKING = ['invite', 'ask', 'closed'];
+  var LOOK = { short: '', motto: '', letter: '', sigil: '', colours: ['#d9b25f', '#3c5a3a', '#1b1712'] };
   var store = [];
   var ledgers = {};
   var leftAt = {};
@@ -57518,8 +57649,11 @@ function thornswoodBooks(env) {
     return out;
   }
 
+  function office() { return globalThis.__thornswoodOffice || null; }
+
   function refresh() {
     if (env.refresh) { env.refresh(); return; }
+    if (office()) { office().refresh(''); }
     var soc = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodSocial;
     var mp = (typeof globalThis !== 'undefined' ? globalThis : this).mp;
     if (!soc || !soc.push || !mp || !mp.get) { return; }
@@ -57582,6 +57716,8 @@ function thornswoodBooks(env) {
           !Array.isArray(book.members) || book.members.length > MAX_MEMBERS ||
           !Array.isArray(book.roles) || !Array.isArray(book.chat) || book.chat.length > MAX_CHAT ||
           !validPrices(book.prices)) { throw new Error('Saved book entries cannot be verified'); }
+      if ((book.look !== undefined && !validLook(book.look)) || (book.hall !== undefined && typeof book.hall !== 'string') ||
+          (book.taking !== undefined && TAKING.indexOf(book.taking) < 0)) { throw new Error('Saved book looks cannot be verified'); }
       bookIds[book.id] = book;
       var members = Object.create(null);
       for (var mi = 0; mi < book.members.length; mi++) {
@@ -57789,9 +57925,10 @@ function thornswoodBooks(env) {
     return null;
   }
 
-  function isOwner(book, pid) {
+  /* plain leaves the staff roles out: what this character is to the group, whoever runs them. */
+  function isOwner(book, pid, plain) {
     var r = rolesOf(pid);
-    if (r.staff) { return true; }
+    if (r.staff && !plain) { return true; }
     if (book.leader) { return leads(book, pid); }
     if (r.account && book.account === r.account) { return true; }
     return Number(book.owner) === Number(pid);
@@ -57822,9 +57959,9 @@ function thornswoodBooks(env) {
            'Its prices come back when the role does.';
   }
 
-  function hasPerm(book, pid, perm) {
+  function hasPerm(book, pid, perm, plain) {
     if (perm === 'Prices' && frozen(book)) { return false; }
-    return permOf(book, pid, perm);
+    return permOf(book, pid, perm, plain);
   }
 
   // The permission a role gives, frozen or not: the price commands find a
@@ -57834,8 +57971,8 @@ function thornswoodBooks(env) {
     return frozen(book) && permOf(book, pid, 'Prices');
   }
 
-  function permOf(book, pid, perm) {
-    if (isOwner(book, pid)) { return true; }
+  function permOf(book, pid, perm, plain) {
+    if (isOwner(book, pid, plain)) { return true; }
     var m = memberOf(book, pid);
     if (!m) { return false; }
     var role = roleByName(book, m.role);
@@ -57847,16 +57984,16 @@ function thornswoodBooks(env) {
      the right to arrange the roles that sit within your own, so it never
      gives a permission its holder does not hold, the holder's own role
      included. */
-  function permsOf(book, pid) {
-    if (isOwner(book, pid)) { return PERMS.slice(); }
+  function permsOf(book, pid, plain) {
+    if (isOwner(book, pid, plain)) { return PERMS.slice(); }
     var m = memberOf(book, pid);
     var role = m ? roleByName(book, m.role) : null;
     return role && role.perms ? role.perms.slice() : [];
   }
 
   // The permissions in a list that this person does not hold.
-  function beyond(book, pid, perms) {
-    var held = permsOf(book, pid);
+  function beyond(book, pid, perms, plain) {
+    var held = permsOf(book, pid, plain);
     var out = [];
     for (var i = 0; i < (perms || []).length; i++) {
       if (held.indexOf(perms[i]) === -1) { out.push(perms[i]); }
@@ -57866,33 +58003,33 @@ function thornswoodBooks(env) {
 
   /* A role that holds a permission this person lacks is out of their reach:
      they cannot change it, rename it, or move anyone onto it or off it. */
-  function outOfReach(book, pid, role) {
-    var past = beyond(book, pid, role.perms);
+  function outOfReach(book, pid, role, plain) {
+    var past = beyond(book, pid, role.perms, plain);
     if (!past.length) { return ''; }
     return role.name + ' holds ' + past.join(', ') + ', which you do not hold, ' +
            'so the owner changes it.';
   }
 
-  function canSee(book, pid) {
-    var r = rolesOf(pid);
-    if (r.staff) { return true; }
+  /* In the group: a member, or a character of whoever owns it. */
+  function belongs(book, pid) {
     if (memberOf(book, pid)) { return true; }
     if (book.leader) { return leads(book, pid); }
+    var r = rolesOf(pid);
     return !!(r.account && book.account === r.account);
   }
 
-  function visible(pid) {
-    var out = [];
-    for (var i = 0; i < store.length; i++) {
-      if (canSee(store[i], pid)) { out.push(store[i]); }
-    }
-    return out;
-  }
+  function canSee(book, pid) { return rolesOf(pid).staff || belongs(book, pid); }
 
-  function showTab(pid) {
-    var r = rolesOf(pid);
-    if (r.staff || r.business || r.leads.length) { return true; }
-    return visible(pid).length > 0;
+  /*
+    ONE BUSINESS AND ONE FACTION TO A CHARACTER (Patrick, 21 Dec 2026): the
+    one of this kind they are in already, or null. It is asked when somebody
+    founds or joins one, so a character in two from before keeps both.
+  */
+  function already(pid, kind, but) {
+    for (var i = 0; i < store.length; i++) {
+      if (store[i] !== but && store[i].kind === kind && belongs(store[i], pid)) { return store[i]; }
+    }
+    return null;
   }
 
   function clipName(name) {
@@ -57916,6 +58053,7 @@ function thornswoodBooks(env) {
     if (kind === 'business' && ownsKind(r.account, kind)) {
       return 'This account already has a business.';
     }
+    if (kind === 'business' && already(pid, kind)) { return 'You are in a business already. Leave it first.'; }
     // A faction's book is its Leader's (#3317), one per faction.
     var leader = '';
     if (kind === 'faction') {
@@ -57927,6 +58065,7 @@ function thornswoodBooks(env) {
         if (!bookOfLeader(r.leads[li])) { leader = r.leads[li]; }
       }
       if (!leader) { return 'Your faction already has its book.'; }
+      if (already(pid, kind)) { return 'You are in a faction already. Leave it first.'; }
     }
     seq += 1;
     var book = {
@@ -57947,107 +58086,38 @@ function thornswoodBooks(env) {
     return 'Founded ' + book.name + '.';
   }
 
-  function booksWhere(pid, pred) {
-    var all = visible(pid);
-    var out = [];
-    for (var i = 0; i < all.length; i++) {
-      if (!pred || pred(all[i], pid)) { out.push(all[i]); }
-    }
-    return out;
-  }
-
-  function splitBook(pid, words, pred) {
-    words = words || [];
-    var candidates = booksWhere(pid, pred);
-    if (words.length) {
-      var idHit = byId(words[0]);
-      /* An id they can see is that book, even when this command is one their
-         role cannot run. The command then says which permission is missing,
-         instead of pretending they are not in it. */
-      if (idHit && canSee(idHit, pid)) {
-        return { book: idHit, rest: words.slice(1).join(' '), why: '' };
-      }
-    }
-    var joined = words.join(' ');
-    var best = null;
-    for (var i = 0; i < candidates.length; i++) {
-      var n = String(candidates[i].name || '');
-      var low = joined.toLowerCase();
-      var nl = n.toLowerCase();
-      if (low === nl || low.indexOf(nl + ' ') === 0) {
-        if (!best || n.length > best.name.length) { best = candidates[i]; }
-      }
-    }
-    if (best) {
-      return { book: best, rest: joined.slice(best.name.length).trim(), why: '' };
-    }
-    if (candidates.length === 1) {
-      return { book: candidates[0], rest: joined, why: '' };
-    }
-    if (!candidates.length) { return { book: null, rest: '', why: 'You are not in a book.' }; }
-    return { book: null, rest: '', why: 'Which book? Name it.' };
-  }
-
-  function memberByName(book, who, staff) {
-    var low = String(who || '').trim().toLowerCase();
-    if (!low) { return { member: null, why: 'Who?' }; }
-    var exact = [], part = [];
-    var rows = book.members || [];
-    var number = staff ? characterNumberFromToken(low) : null;
-    if (number !== null) {
-      if (!number) { return { member: null, why: 'Use a character number like #123456789.' }; }
-      var members = rows.filter(function (row) { return Number(row.pid) === number; });
-      return members.length === 1 ? { member: members[0], why: '' }
-        : { member: null, why: 'No single member of the book is character #' + number + '.' };
-    }
-    for (var i = 0; i < rows.length; i++) {
-      var n = String(rows[i].name || '').toLowerCase();
-      if (n === low) { exact.push(rows[i]); }
-      else if (n.indexOf(low) === 0) { part.push(rows[i]); }
-    }
-    var hit = exact.length ? exact : part;
-    if (hit.length === 1) { return { member: hit[0], why: '' }; }
-    if (hit.length > 1) { return { member: null, why: 'More than one person in the book by that name.' }; }
-    return { member: null, why: 'They are not in that book.' };
-  }
-
   function ownsAccount(book, pid) {
     var r = rolesOf(pid);
     if (book.leader) { return leads(book, pid) || Number(book.owner) === Number(pid); }
     return Number(book.owner) === Number(pid) || (!!r.account && book.account === r.account);
   }
 
-  function leave(pid, words) {
-    var taken = splitBook(pid, words, function (b, p) { return !!memberOf(b, p); });
-    if (!taken.book) { return taken.why; }
-    if (ownsAccount(taken.book, pid)) {
-      return 'The owner disbands a book. A member can leave.';
-    }
-    if (!memberOf(taken.book, pid)) { return 'You are not in that book.'; }
-    var name = taken.book.name;
-    var keep = [];
-    for (var i = 0; i < taken.book.members.length; i++) {
-      if (Number(taken.book.members[i].pid) !== Number(pid)) { keep.push(taken.book.members[i]); }
-    }
-    taken.book.members = keep;
+  function leave(book, pid) {
+    if (!memberOf(book, pid)) { return 'You are not in that book.'; }
+    if (ownsAccount(book, pid)) { return 'The owner disbands a book. A member can leave.'; }
+    book.members = book.members.filter(function (m) { return Number(m.pid) !== Number(pid); });
     save();
     refresh();
-    return 'You left ' + name + '.';
+    return 'You left ' + book.name + '.';
   }
 
-  function invite(actorId, pid, words) {
-    var taken = splitBook(pid, words, function (b, p) { return hasPerm(b, p, 'Invite'); });
-    if (!taken.book) { return taken.why; }
-    if (!hasPerm(taken.book, pid, 'Invite')) { return 'You cannot invite someone to that book.'; }
-    var who = String(taken.rest || '').trim();
+  /* Who may bring somebody in: roles with Invite, and every member while anybody may ask to join. */
+  function mayInvite(book, pid, plain) {
+    return book.taking !== 'closed' && (hasPerm(book, pid, 'Invite', plain) || (book.taking === 'ask' && !!memberOf(book, pid)));
+  }
+
+  /* who is somebody near them, by the form id the look prompt names them by. */
+  function invite(actorId, pid, book, who) {
+    if (book.taking === 'closed') { return book.name + ' is not taking people.'; }
+    if (!mayInvite(book, pid)) { return 'You cannot invite someone to that book.'; }
     if (!who) { return 'Invite whom?'; }
-    if (taken.book.members.length >= MAX_MEMBERS) { return taken.book.name + ' is full.'; }
+    if (book.members.length >= MAX_MEMBERS) { return book.name + ' is full.'; }
     var hit = findWho(actorId, who);
     if (!hit.pid) { return hit.why || 'Nobody here by that name.'; }
     if (Number(hit.pid) === Number(pid)) { return 'That is you.'; }
-    if (memberOf(taken.book, hit.pid)) { return 'They are already in it.'; }
+    if (memberOf(book, hit.pid)) { return 'They are already in it.'; }
     // The P prompt says which book it is, "the business The Bee" (#1591).
-    var about = 'the ' + taken.book.kind + ' ' + taken.book.name;
+    var about = 'the ' + book.kind + ' ' + book.name;
     var asked = '';
     if (env.offer) { asked = env.offer(actorId, hit.actorId, about) || ''; }
     else {
@@ -58055,7 +58125,7 @@ function thornswoodBooks(env) {
       if (soc && soc.offer && hit.actorId) { asked = soc.offer('book', actorId, hit.actorId, about) || ''; }
     }
     if (asked) { return asked; }
-    pending[hit.pid] = { bookId: taken.book.id, from: Number(pid), at: now() };
+    pending[hit.pid] = { bookId: book.id, from: Number(pid), at: now(), name: hit.name || 'somebody' };
     refresh();
     return 'You asked ' + (hit.name || 'them') + '. They have 45 seconds.';
   }
@@ -58070,6 +58140,10 @@ function thornswoodBooks(env) {
     delete pending[pid];
     if (!book) { return { ok: false, text: 'That book is gone.' }; }
     if (memberOf(book, pid)) { return { ok: false, text: 'You are already in ' + book.name + '.' }; }
+    // Said to them and not to whoever asked: which group somebody is in is theirs to tell.
+    if (already(pid, book.kind, book)) {
+      return { ok: false, text: 'You are in a ' + book.kind + ' already. Leave it first.' };
+    }
     if (book.members.length >= MAX_MEMBERS) {
       return { ok: false, text: book.name + ' is full.' };
     }
@@ -58081,41 +58155,27 @@ function thornswoodBooks(env) {
 
   function decline(pid) { delete pending[pid]; }
 
-  function sayLine(pid, actorId, words) {
-    var taken = splitBook(pid, words, function (b, p) { return hasPerm(b, p, 'Speak'); });
-    if (!taken.book) { return taken.why; }
-    if (!hasPerm(taken.book, pid, 'Speak')) { return 'You cannot write in that book.'; }
+  function sayLine(pid, actorId, book, line) {
+    if (!hasPerm(book, pid, 'Speak')) { return 'You cannot write in that book.'; }
     if (silenced(pid)) { return 'You are silenced, so this book takes no line.'; }
-    var text = String(taken.rest || '').replace(/\s+/g, ' ').trim();
+    var text = String(line == null ? '' : line).replace(/\s+/g, ' ').trim();
     if (!text) { return 'Say what?'; }
     if (text.length > MAX_LINE) { text = text.slice(0, MAX_LINE); }
-    taken.book.chat = taken.book.chat || [];
-    taken.book.chat.push({
+    book.chat = book.chat || [];
+    book.chat.push({
       at: now(), pid: Number(pid), name: myName(actorId, pid), text: text
     });
-    if (taken.book.chat.length > MAX_CHAT) {
-      taken.book.chat = taken.book.chat.slice(taken.book.chat.length - MAX_CHAT);
+    if (book.chat.length > MAX_CHAT) {
+      book.chat = book.chat.slice(book.chat.length - MAX_CHAT);
     }
     save();
     refresh();
     // The same Read-authorized recipients as the journal, with personal
     // boundaries honored and a server-controlled channel for the chat box.
-    var g = typeof globalThis !== 'undefined' ? globalThis : this;
-    if (typeof g.__thornswoodToProfile === 'function' && g.__thornswoodSocial) {
-      var soc = g.__thornswoodSocial;
-      var online = onlineMap();
-      Object.keys(online).forEach(function (key) {
-        var reader = Number(key);
-        if (!canSee(taken.book, reader) || !hasPerm(taken.book, reader, 'Read')) return;
-        var readerActor = soc.actorForProfile(reader);
-        if (!readerActor) return;
-        var record = soc.read(readerActor);
-        if (!record || (record.textOff && record.textOff[pid])) return;
-        var named = rolesOf(reader).staff ? myName(actorId, pid) : soc.nameSeenBy(readerActor, actorId);
-        g.__thornswoodToProfile(reader, '[' + taken.book.name + '] ' + named + ': ' + text, taken.book.kind);
-      });
-    }
-    return 'Said in ' + taken.book.name + '.';
+    groupLine(book.name, book.kind, actorId, pid, text, Object.keys(onlineMap()).map(Number).filter(function (reader) {
+      return canSee(book, reader) && hasPerm(book, reader, 'Read');
+    }), function (reader) { return rolesOf(reader).staff; });
+    return '';
   }
 
   function parseGold(raw) {
@@ -58168,160 +58228,72 @@ function thornswoodBooks(env) {
     book.prices = keep;
     save();
     refresh();
-    return 'Removed ' + item.trim() + '.';
+    return 'Removed ' + String(item).trim() + '.';
   }
 
-  function pipes(rest) {
-    var bits = String(rest || '').split('|');
-    var out = [];
-    for (var i = 0; i < bits.length; i++) {
-      var t = bits[i].trim();
-      if (t) { out.push(t); }
-    }
-    return out;
+  function newRole(book, name) {
+    var title = clipName(name);
+    if (!title.name) { return title.why; }
+    if (roleByName(book, title.name)) { return 'That role is already there.'; }
+    book.roles.push({ name: title.name, perms: [] });
+    save();
+    refresh();
+    return 'Made the role ' + title.name + '.';
   }
 
-  function knownPerms(text) {
-    var want = String(text || '').split(/[\s,]+/);
-    var out = [];
-    for (var i = 0; i < want.length; i++) {
-      for (var j = 0; j < PERMS.length; j++) {
-        if (want[i].toLowerCase() === PERMS[j].toLowerCase() && out.indexOf(PERMS[j]) < 0) {
-          out.push(PERMS[j]);
-        }
-      }
-    }
-    return out;
+  function renameRole(book, pid, was, name) {
+    var role = roleByName(book, was);
+    if (!role) { return 'No role by that name.'; }
+    if (role.name === 'Member') { return 'Member stays, so a new person has a role to land on.'; }
+    var no = outOfReach(book, pid, role);
+    if (no) { return no; }
+    var next = clipName(name);
+    if (!next.name) { return next.why; }
+    if (roleByName(book, next.name) && roleByName(book, next.name) !== role) { return 'That role is already there.'; }
+    var old = role.name;
+    role.name = next.name;
+    book.members.forEach(function (m) { if (m.role === old) { m.role = next.name; } });
+    save();
+    refresh();
+    return 'Renamed ' + old + ' to ' + next.name + '.';
   }
 
-  function editRoles(book, pid, rest) {
-    var bits = pipes(rest);
-    var verb = String(bits[0] || '').toLowerCase();
-    if (verb === 'new') {
-      var title = clipName(bits[1] || '');
-      if (!title.name) { return title.why; }
-      if (roleByName(book, title.name)) { return 'That role is already there.'; }
-      book.roles.push({ name: title.name, perms: [] });
-      save();
-      refresh();
-      return 'Made the role ' + title.name + '.';
+  function setPerms(book, pid, name, perms) {
+    var role = roleByName(book, name);
+    if (!role) { return 'No role by that name.'; }
+    var no = outOfReach(book, pid, role);
+    if (no) { return no; }
+    var wanted = PERMS.filter(function (p) { return Array.isArray(perms) && perms.indexOf(p) >= 0; });
+    var notHeld = beyond(book, pid, wanted);
+    if (notHeld.length) {
+      return 'You can give only a permission you hold yourself, and you do not hold ' + notHeld.join(', ') + '.';
     }
-    if (verb === 'rename') {
-      var role = roleByName(book, bits[1] || '');
-      if (!role) { return 'No role by that name.'; }
-      if (role.name === 'Member') { return 'Member stays, so a new person has a role to land on.'; }
-      var renameReach = outOfReach(book, pid, role);
-      if (renameReach) { return renameReach; }
-      var next = clipName(bits[2] || '');
-      if (!next.name) { return next.why; }
-      if (roleByName(book, next.name) && roleByName(book, next.name) !== role) {
-        return 'That role is already there.';
-      }
-      var old = role.name;
-      role.name = next.name;
-      var members = book.members || [];
-      for (var i = 0; i < members.length; i++) {
-        if (members[i].role === old) { members[i].role = next.name; }
-      }
-      save();
-      refresh();
-      return 'Renamed ' + old + ' to ' + next.name + '.';
-    }
-    if (verb === 'perm') {
-      var held = roleByName(book, bits[1] || '');
-      if (!held) { return 'No role by that name.'; }
-      var permReach = outOfReach(book, pid, held);
-      if (permReach) { return permReach; }
-      var wanted = knownPerms(bits[2] || '');
-      var notHeld = beyond(book, pid, wanted);
-      if (notHeld.length) {
-        return 'You can give only a permission you hold yourself, and you do not hold ' +
-               notHeld.join(', ') + '.';
-      }
-      held.perms = wanted;
-      save();
-      refresh();
-      return 'Set ' + held.name + '.';
-    }
-    return 'A role is new, rename, or perm.';
+    role.perms = wanted;
+    save();
+    refresh();
+    return 'Set ' + role.name + '.';
   }
 
-  function editMember(book, pid, rest) {
-    var bits = pipes(rest);
-    var verb = String(bits[0] || '').toLowerCase();
-    var staff = rolesOf(pid).staff;
-    if (verb === 'remove') {
-      if (!hasPerm(book, pid, 'Invite') && !staff) {
-        return 'You cannot remove someone from that book.';
-      }
-      var who = memberByName(book, bits.slice(1).join(' '), staff);
-      if (!who.member) { return who.why; }
-      if (Number(who.member.pid) === Number(book.owner)) {
-        return 'The owner stays until the book is disbanded or handed on.';
-      }
-      var keep = [];
-      for (var i = 0; i < book.members.length; i++) {
-        if (book.members[i] !== who.member) { keep.push(book.members[i]); }
-      }
-      book.members = keep;
-      save();
-      refresh();
-      return 'Removed ' + who.member.name + '.';
-    }
-    if (verb === 'role') {
-      if (!hasPerm(book, pid, 'Roles')) { return 'You cannot set roles in that book.'; }
-      var person = memberByName(book, bits[1] || '', staff);
-      if (!person.member) { return person.why; }
-      if (Number(person.member.pid) === Number(book.owner)) {
-        return 'The owner is not put on a role.';
-      }
-      var role = roleByName(book, bits[2] || '');
-      if (!role) { return 'No role by that name.'; }
-      var current = roleByName(book, person.member.role);
-      var fromReach = current ? outOfReach(book, pid, current) : '';
-      if (fromReach) { return fromReach; }
-      var toReach = outOfReach(book, pid, role);
-      if (toReach) { return toReach; }
-      person.member.role = role.name;
-      save();
-      refresh();
-      return person.member.name + ' is ' + role.name + '.';
-    }
-    return 'Say role or remove.';
-  }
-
-  function hand(book, pid, rest) {
+  function handTo(book, pid, member) {
     if (!rolesOf(pid).staff) { return 'Staff hand a book on.'; }
     if (book.leader) {
       return 'This book moves with the ' + book.leader + ' role in Discord, not by hand.';
     }
-    var who = memberByName(book, pipes(rest).join(' '), true);
-    if (!who.member) { return who.why; }
-    if (Number(who.member.pid) === Number(book.owner)) { return 'They already own it.'; }
+    if (Number(member.pid) === Number(book.owner)) { return 'They already own it.'; }
     // One business to a Discord account, as founding holds it (#4889): a
     // hand-on to an account that already owns another business is refused.
     // Another character on the owner's own account still owns just this one.
-    var toAccount = rolesOf(who.member.pid).account;
-    var already = book.kind === 'business' ? ownsKind(toAccount, 'business') : null;
-    if (already && already !== book) {
-      return who.member.name + '\'s Discord account already has a business, ' + already.name +
+    var toAccount = rolesOf(member.pid).account;
+    var other = book.kind === 'business' ? ownsKind(toAccount, 'business') : null;
+    if (other && other !== book) {
+      return member.name + '\'s Discord account already has a business, ' + other.name +
              ', and an account has one. It stays with its owner.';
     }
-    book.owner = Number(who.member.pid);
+    book.owner = Number(member.pid);
     book.account = toAccount;
     save();
     refresh();
-    return who.member.name + ' owns ' + book.name + ' now.';
-  }
-
-  function rename(book, pid, rest) {
-    if (!isOwner(book, pid)) { return 'The owner renames a book.'; }
-    var named = clipName(rest);
-    if (!named.name) { return named.why; }
-    book.name = named.name;
-    save();
-    refresh();
-    return 'Renamed to ' + book.name + '.';
+    return member.name + ' owns ' + book.name + ' now.';
   }
 
   function disband(book, pid) {
@@ -58334,8 +58306,19 @@ function thornswoodBooks(env) {
     store = keep;
     forgetLedger(book.id);
     save();
+    letGo(book);
     refresh();
     return 'Disbanded ' + name + '.';
+  }
+
+  /* The coffer and the notes of a group that is over (the office block). */
+  function letGo(book) {
+    var no = office() ? office().forget('book:' + book.id, ownerOf(book)) : '';
+    if (no) { log('books: the coffer of', book.name, 'was not let go:', no); }
+  }
+  function ownerOf(book) {
+    var m = memberOf(book, book.owner);
+    return { pid: Number(book.owner) || 0, name: (m && m.name) || 'somebody' };
   }
 
   function standingHold(actorId) {
@@ -58535,24 +58518,21 @@ function thornswoodBooks(env) {
     return itemPrice(name, itemKey(item));
   }
 
-  function submit(actorId, pid, words) {
-    var taken = splitBook(pid, words, function (b, p) { return hasPerm(b, p, 'Prices') || frozenFor(b, p); });
-    if (!taken.book) { return taken.why; }
-    if (frozenFor(taken.book, pid)) { return frozenWhy(taken.book); }
-    if (!hasPerm(taken.book, pid, 'Prices')) { return 'You cannot set prices in that book.'; }
-    if (taken.rest) { return 'Name the book to submit at the hold box.'; }
+  function submit(actorId, pid, book) {
+    if (frozenFor(book, pid)) { return frozenWhy(book); }
+    if (!hasPerm(book, pid, 'Prices')) { return 'You cannot set prices in that book.'; }
     var hold = standingHold(actorId).toLowerCase();
     if (!validHold(hold)) { return 'Stand at the hold\'s notice board, then submit the list.'; }
-    if (!validPrices(taken.book.prices)) { return 'That price list cannot be verified.'; }
+    if (!validPrices(book.prices)) { return 'That price list cannot be verified.'; }
     var previous = ledgers;
     var next = JSON.parse(JSON.stringify(ledgers));
     if (!Object.prototype.hasOwnProperty.call(next, hold)) { next[hold] = {}; }
-    next[hold][taken.book.id] = {
-      book: taken.book.id,
-      name: taken.book.name,
-      kind: taken.book.kind,
+    next[hold][book.id] = {
+      book: book.id,
+      name: book.name,
+      kind: book.kind,
       at: now(),
-      prices: copyPrices(taken.book)
+      prices: copyPrices(book)
     };
     ledgers = next;
     try { save(); }
@@ -58561,161 +58541,252 @@ function thornswoodBooks(env) {
       return 'The server could not save the list. Nothing was submitted.';
     }
     refresh();
-    return 'Submitted ' + taken.book.name + ' to ' + hold + '\'s box. The list stays in the book.';
+    return 'Submitted ' + book.name + ' to ' + hold + '\'s box. The list stays in the book.';
   }
 
+  /* /book submit <id>, from the notice board's panel, and /book reward, staff's. */
   function command(ctx) {
     var parts = (ctx && ctx.parts) || [];
     var sub = String(parts[1] || '').toLowerCase();
     var pid = Number(ctx && ctx.profileId) || 0;
-    var actorId = ctx && ctx.actorId;
-    var words = parts.slice(2);
     if (!pid) { return 'You are not in the world yet.'; }
-    if (sub === 'new') {
-      return found(actorId, pid, String(parts[2] || '').toLowerCase(), parts.slice(3).join(' '));
-    }
+    if (sub === 'reward') { return reward(pid, parts.slice(2)); }
     if (sub === 'submit') {
-      var said = submit(actorId, pid, words);
-      if (String(said).indexOf('Submitted ') === 0) {
-        try {
-          var soc = g.__thornswoodSocial;
-          if (soc && soc.push && actorId) { soc.push(actorId, true); }
-        } catch (eSubmit) { }
-      }
-      return said;
+      var book = byId(parts[2]);
+      if (!book || parts.length !== 3 || !canSee(book, pid)) { return 'You are not in that book.'; }
+      return submit(ctx.actorId, pid, book);
     }
-    if (sub === 'reward') { return reward(pid, words); }
-    if (sub === 'leave') { return leave(pid, words); }
-    if (sub === 'invite') { return invite(actorId, pid, words); }
-    if (sub === 'say') { return sayLine(pid, actorId, words); }
-    if (sub === 'rename' || sub === 'disband' || sub === 'price' || sub === 'role' ||
-        sub === 'member' || sub === 'give') {
-      var pred = null;
-      if (sub === 'price') { pred = function (b, p) { return hasPerm(b, p, 'Prices') || frozenFor(b, p); }; }
-      if (sub === 'role' || sub === 'member') { pred = function (b, p) { return hasPerm(b, p, 'Roles') || hasPerm(b, p, 'Invite'); }; }
-      if (sub === 'give' || sub === 'rename' || sub === 'disband') {
-        pred = function (b, p) { return isOwner(b, p); };
-      }
-      var taken = splitBook(pid, words, pred);
-      if (!taken.book) { return taken.why; }
-      if (sub === 'rename') { return rename(taken.book, pid, taken.rest); }
-      if (sub === 'disband') { return disband(taken.book, pid); }
-      if (sub === 'give') { return hand(taken.book, pid, taken.rest); }
-      if (sub === 'role') {
-        if (!hasPerm(taken.book, pid, 'Roles')) { return 'You cannot set roles in that book.'; }
-        return editRoles(taken.book, pid, taken.rest);
-      }
-      if (sub === 'member') { return editMember(taken.book, pid, taken.rest); }
-      if (frozenFor(taken.book, pid)) { return frozenWhy(taken.book); }
-      if (!hasPerm(taken.book, pid, 'Prices')) { return 'You cannot set prices in that book.'; }
-      var bits = pipes(taken.rest);
-      if (String(bits[0] || '').toLowerCase() === 'drop' && bits.length < 3) {
-        return dropPrice(taken.book, bits.slice(1).join(' '));
-      }
-      // Prices are positional. The shared role parser removes blank fields.
-      bits = String(taken.rest || '').split('|').map(function (s) { return s.trim(); });
-      if (!bits[0] && bits.length > 1) { bits.shift(); }
-      if (!bits[0] || bits.length > 3) { return 'Name the line, then the buy and the sell. A blank is -.'; }
-      return setPrice(taken.book, bits[0], bits[1], bits[2]);
-    }
-    return 'The group book is on J.';
+    return 'Your groups are on the Office pages of the Esc menu.';
   }
 
-  function view(pid, textOff) {
-    if (!active) { return { show: false }; }
-    var off = textOff || {};
-    var r = rolesOf(pid);
-    if (!showTab(pid)) { return { show: false }; }
-    var here = onlineMap();
-    var books = [];
-    // The Leader role changed hands in Discord since the book last saw its
-    // holder: the book goes to them now, the first time they open it.
-    var moved = false;
+  /* The Leader role changed hands in Discord since the book last saw its holder: it goes to them now (#3317). */
+  function follow(pid) {
+    var here = null, moved = false;
     for (var s = 0; s < store.length; s++) {
+      if (!store[s].leader) { continue; }
+      here = here || onlineMap();
       if (followLeader(store[s], pid, here[pid] || here[String(pid)])) { moved = true; }
     }
     // The role decides who owns it, so a save that fails here loses nothing:
     // the next save of the book writes the same owner.
-    if (moved) { try { save(); } catch (e) { } }
-    var rows = visible(pid);
-    for (var i = 0; i < rows.length; i++) {
-      var b = rows[i];
-      var read = hasPerm(b, pid, 'Read');
-      var people = [];
-      var chat = [];
-      var prices = [];
-      if (read) {
-        var members = b.members || [];
-        for (var m = 0; m < members.length; m++) {
-          var row = members[m];
-          var on = !!here[row.pid] || !!here[String(row.pid)];
-          var when = Number(leftAt[row.pid] || leftAt[String(row.pid)] || 0);
-          people.push({
-            name: row.name,
-            role: Number(row.pid) === Number(b.owner) ? 'Owner' : row.role,
-            on: on,
-            left: on ? 0 : when
-          });
-        }
-        var lines = b.chat || [];
-        for (var c = 0; c < lines.length; c++) {
-          var line = lines[c];
-          if (off[line.pid] || off[String(line.pid)]) { continue; }
-          chat.push({ name: line.name, text: line.text, at: line.at });
-        }
-        var list = b.prices || [];
-        for (var p = 0; p < list.length; p++) {
-          prices.push({ name: list[p].name, buy: list[p].buy, sell: list[p].sell });
-        }
-      }
-      var roleNames = [];
-      var roleRows = [];
-      var grant = [];
-      if (hasPerm(b, pid, 'Roles')) {
-        grant = permsOf(b, pid);
-        var roles = b.roles || [];
-        for (var rr = 0; rr < roles.length; rr++) {
-          roleNames.push(roles[rr].name);
-          // What each role may do, so J switches a permission on and off
-          // rather than anybody typing the list (#1630). A role holding a
-          // permission this person lacks is locked to them (#4304).
-          roleRows.push({
-            name: roles[rr].name,
-            perms: (roles[rr].perms || []).slice(),
-            locked: !!outOfReach(b, pid, roles[rr])
-          });
-        }
-      }
-      books.push({
-        id: b.id,
-        kind: b.kind,
-        name: b.name,
-        read: read,
-        speak: hasPerm(b, pid, 'Speak'),
-        canPrices: hasPerm(b, pid, 'Prices'),
-        frozen: frozen(b),
-        invite: hasPerm(b, pid, 'Invite'),
-        canRoles: hasPerm(b, pid, 'Roles'),
-        owner: isOwner(b, pid),
-        staff: !!r.staff,
-        leave: !!(memberOf(b, pid) && !ownsAccount(b, pid)),
-        people: people,
-        chat: chat,
-        priceList: prices,
-        submitted: read ? submittedHolds(b.id) : [],
-        roleNames: roleNames,
-        roles: roleRows,
-        grant: grant
+    if (moved) { try { save(); } catch (e) { log('books: a new Leader was not saved:', e); } }
+  }
+
+  /* One book as this person sees it. plain leaves their staff roles out. */
+  function bookView(b, pid, plain, off) {
+    var here = onlineMap();
+    var read = hasPerm(b, pid, 'Read', plain);
+    var people = [], chat = [], prices = [];
+    var mine = memberOf(b, pid);
+    if (read) {
+      (b.members || []).forEach(function (row) {
+        var on = !!here[row.pid];
+        people.push({
+          pid: Number(row.pid),
+          name: row.name,
+          role: Number(row.pid) === Number(b.owner) ? 'Owner' : row.role,
+          owner: Number(row.pid) === Number(b.owner),
+          on: on,
+          left: on ? 0 : Number(leftAt[row.pid] || 0)
+        });
+      });
+      (b.chat || []).forEach(function (line) {
+        if (!off[line.pid]) { chat.push({ name: line.name, text: line.text, at: line.at }); }
+      });
+      prices = copyPrices(b);
+    }
+    var grant = [], roles = [];
+    if (hasPerm(b, pid, 'Roles', plain)) {
+      grant = permsOf(b, pid, plain);
+      // What each role may do. A role holding a permission this person lacks
+      // is locked to them (#4304).
+      roles = (b.roles || []).map(function (role) {
+        return { name: role.name, perms: (role.perms || []).slice(), locked: !!outOfReach(b, pid, role, plain) };
       });
     }
     return {
-      show: true,
-      canBusiness: !!((r.business || r.dev) && !ownsKind(r.account, 'business')),
-      canFaction: r.leads.some(function (role) { return !bookOfLeader(role); }),
-      permNames: PERMS.slice(),
-      books: books
+      id: b.id,
+      kind: b.kind,
+      name: b.name,
+      look: lookOf(b),
+      taking: b.taking || 'invite',
+      read: read,
+      speak: hasPerm(b, pid, 'Speak', plain),
+      canPrices: hasPerm(b, pid, 'Prices', plain),
+      frozen: frozen(b),
+      invite: mayInvite(b, pid, plain),
+      canRemove: hasPerm(b, pid, 'Invite', plain),
+      canRoles: hasPerm(b, pid, 'Roles', plain),
+      canLook: hasPerm(b, pid, 'Look', plain),
+      canEvents: hasPerm(b, pid, 'Events', plain),
+      owner: isOwner(b, pid, plain),
+      ownerName: ownerOf(b).name,
+      role: Number(b.owner) === Number(pid) ? 'Owner' : mine ? mine.role : '',
+      leave: !!(mine && !ownsAccount(b, pid)),
+      follows: !!b.leader,
+      people: people,
+      chat: chat,
+      priceList: prices,
+      submitted: read ? submittedHolds(b.id) : [],
+      roles: roles,
+      grant: grant
     };
   }
+
+  function mayFound(pid) {
+    var r = rolesOf(pid);
+    return {
+      business: !!((r.business || r.dev) && !ownsKind(r.account, 'business') && !already(pid, 'business')),
+      faction: r.leads.some(function (role) { return !bookOfLeader(role); }) && !already(pid, 'faction')
+    };
+  }
+
+  // ----------------------------------------------------- the name and look --
+  function validLook(look) {
+    return !!look && typeof look === 'object' &&
+      typeof look.short === 'string' && look.short.length <= MAX_SHORT &&
+      typeof look.motto === 'string' && look.motto.length <= MAX_MOTTO &&
+      typeof look.letter === 'string' && look.letter.length <= 2 &&
+      typeof look.sigil === 'string' && /^[a-z]{0,20}$/.test(look.sigil) &&
+      Array.isArray(look.colours) && look.colours.length === 3 && look.colours.every(function (c) { return /^#[0-9a-f]{6}$/.test(c); });
+  }
+  function lookOf(book) {
+    var look = Object.assign({}, LOOK, book.look || {});
+    if (!look.letter) { look.letter = book.name.charAt(0).toUpperCase(); }
+    return look;
+  }
+  function setLook(book, pid, next) {
+    if (!hasPerm(book, pid, 'Look')) { return 'Your role may not change the name and look.'; }
+    var named = clipName(next && next.name);
+    if (!named.name) { return named.why; }
+    var look = { colours: next.colours, sigil: next.sigil };
+    [['short', MAX_SHORT], ['motto', MAX_MOTTO], ['letter', 1]].forEach(function (f) {
+      look[f[0]] = Array.from(String(next[f[0]] || '').replace(/\s+/g, ' ').trim()).slice(0, f[1]).join('');
+    });
+    if (!validLook(look) || TAKING.indexOf(next.taking) < 0) { return 'That look is not one.'; }
+    if (next.hall !== '' && next.hall !== book.hall && hallsOf(book).every(function (h) { return h.cell !== next.hall; })) {
+      return 'The hall is a building somebody in the group holds.';
+    }
+    book.name = named.name;
+    book.look = look;
+    book.hall = next.hall;
+    book.taking = next.taking;
+    save();
+    refresh();
+    return 'Saved.';
+  }
+
+  /* The buildings the owner holds, which the hall is picked from: [{ cell, name, town }]. */
+  function hallsOf(book) {
+    return env.halls ? env.halls(Number(book.owner)) : [];
+  }
+  function hallOf(book) {
+    return (book.hall && env.hall && env.hall(book.hall, book.members.map(function (m) { return Number(m.pid); }))) || null;
+  }
+
+  /*
+    THE GROUPS AS THE OFFICE BLOCK SEES THEM (office.ts, "provide"). A group's
+    key is 'book:' and its id. A person's own groups are drawn as what their
+    character is to them; staff look after every group from the Staff pages,
+    where they count as its owner. The coffer's gold and lock never go by a
+    staff role: they are moved in the world, by a character.
+  */
+  function bookAt(key) { return String(key).indexOf('book:') === 0 ? byId(String(key).slice(5)) : null; }
+  function removeMember(book, pid, member) {
+    if (!hasPerm(book, pid, 'Invite')) { return 'You cannot remove someone from that book.'; }
+    if (Number(member.pid) === Number(book.owner)) { return 'The owner stays until the book is disbanded or handed on.'; }
+    book.members = book.members.filter(function (m) { return m !== member; });
+    save();
+    refresh();
+    return 'Removed ' + member.name + '.';
+  }
+  function setMemberRole(book, pid, member, name) {
+    if (!hasPerm(book, pid, 'Roles')) { return 'You cannot set roles in that book.'; }
+    if (Number(member.pid) === Number(book.owner)) { return 'The owner is not put on a role.'; }
+    var role = roleByName(book, name);
+    if (!role) { return 'No role by that name.'; }
+    var current = roleByName(book, member.role);
+    var no = (current && outOfReach(book, pid, current)) || outOfReach(book, pid, role);
+    if (no) { return no; }
+    member.role = role.name;
+    save();
+    refresh();
+    return member.name + ' is ' + role.name + '.';
+  }
+  function groupCommand(verb, book, args, who) {
+    var pid = who.pid;
+    if (verb === 'remove' || verb === 'role' || verb === 'hand') {
+      var member = memberOf(book, args[0]);
+      if (!member) { return 'They are not in that book.'; }
+      return verb === 'remove' ? removeMember(book, pid, member)
+        : verb === 'role' ? setMemberRole(book, pid, member, args[1]) : handTo(book, pid, member);
+    }
+    if (verb === 'invite') { return invite(who.actorId, pid, book, args[0]); }
+    if (verb === 'unask') {
+      var asked = pending[args[0]];
+      if (asked && asked.bookId === book.id && mayInvite(book, pid)) { delete pending[args[0]]; }
+      return '';
+    }
+    if (verb === 'say') { return sayLine(pid, who.actorId, book, args[0]); }
+    if (verb === 'leave') { return leave(book, pid); }
+    if (verb === 'disband') { return disband(book, pid); }
+    if (verb === 'submit') { return submit(who.actorId, pid, book); }
+    if (verb === 'look') { return setLook(book, pid, args[0] || {}); }
+    if (verb === 'price' || verb === 'unprice') {
+      if (frozenFor(book, pid)) { return frozenWhy(book); }
+      if (!hasPerm(book, pid, 'Prices')) { return 'You cannot set prices in that book.'; }
+      return verb === 'price' ? setPrice(book, args[0], args[1], args[2]) : dropPrice(book, args[0]);
+    }
+    if (verb === 'newrole' || verb === 'renamerole' || verb === 'perms') {
+      if (!hasPerm(book, pid, 'Roles')) { return 'You cannot set roles in that book.'; }
+      return verb === 'newrole' ? newRole(book, args[0])
+        : verb === 'perms' ? setPerms(book, pid, args[0], args[1]) : renameRole(book, pid, args[0], args[1]);
+    }
+    return undefined;
+  }
+
+  var provider = {
+    exists: function (key) { return active && !!bookAt(key); },
+    name: function (key) { return bookAt(key).name; },
+    kind: function (key) { return bookAt(key).kind; },
+    members: function (key) { return bookAt(key).members.map(function (m) { return Number(m.pid); }); },
+    belongs: function (key, pid) { return belongs(bookAt(key), pid); },
+    owner: function (key) { return ownerOf(bookAt(key)); },
+    picks: function (key, pid) { return isOwner(bookAt(key), pid, true); },
+    can: function (key, pid, perm, plain) {
+      return hasPerm(bookAt(key), pid, perm, plain || perm === 'Gold' || perm === 'Storage');
+    },
+    keys: function (pid) {
+      if (!active) { return []; }
+      follow(pid);
+      return store.filter(function (b) { return belongs(b, pid); }).map(function (b) { return 'book:' + b.id; });
+    },
+    staffKeys: function (pid) {
+      return active && rolesOf(pid).staff ? store.map(function (b) { return 'book:' + b.id; }) : [];
+    },
+    /* found(who, kind, name) starts a group: ["found", "business" or "faction", its name]. */
+    found: function (who, kind, name) { return mutate(function () { return found(who.actorId, who.pid, kind, name); }, false); },
+    may: function (pid) { return active ? mayFound(pid) : {}; },
+    say: true,
+    row: function (key, pid, actorId, plain, off) {
+      var b = bookAt(key), v = bookView(b, pid, plain, off || {}), hall = hallOf(b);
+      v.town = hall ? hall.town : '';
+      v.hall = hall ? hall.name : '';
+      if (v.canLook) { v.hallCell = hall ? b.hall : ''; v.halls = hallsOf(b); }
+      if (v.invite) {
+        v.near = (env.near ? env.near(actorId) : []).filter(function (o) { return !memberOf(b, o.pid); }).map(function (o) { return { id: o.id, name: o.name }; });
+        v.asked = Object.keys(pending).filter(function (p) { return pending[p].bookId === b.id && now() - pending[p].at <= OFFER_MS; }).map(function (p) {
+          return { pid: Number(p), name: pending[p].name, at: pending[p].at };
+        });
+      }
+      if (v.canPrices) { v.atBoard = validHold(standingHold(actorId).toLowerCase()); }
+      return v;
+    },
+    command: function (verb, key, args, who) {
+      var said = mutate(function () { return { said: groupCommand(verb, bookAt(key), args, who) }; }, false);
+      return typeof said === 'string' ? said : said.said;
+    }
+  };
 
   function noteTick() {
     if (!active) { return; }
@@ -58776,10 +58847,10 @@ function thornswoodBooks(env) {
     var c = { books: 0, members: 0, lines: 0, left: 0 };
     if (!active) { return { counts: c, saved: false }; }
     var before = JSON.parse(JSON.stringify({ store: store, ledgers: ledgers, leftAt: leftAt }));
-    var keep = [];
+    var keep = [], over = [];
     for (var i = 0; i < store.length; i++) {
       var book = store[i];
-      if (who.profile(book.owner) && !book.leader) { forgetLedger(book.id); c.books++; continue; }
+      if (who.profile(book.owner) && !book.leader) { forgetLedger(book.id); over.push(book); c.books++; continue; }
       var m = book.members.length, l = book.chat.length;
       if (book.leader && who.profile(book.owner)) { book.owner = 0; book.account = ''; }
       book.members = book.members.filter(function (x) { return !who.profile(x.pid); });
@@ -58805,16 +58876,18 @@ function thornswoodBooks(env) {
       leftAt = before.leftAt;
       return { counts: c, saved: false };
     }
+    // Nobody is left to be given the chest: the owner is the one who is gone.
+    over.forEach(function (gone) { gone.owner = 0; letGo(gone); });
     refresh();
     return { counts: c, saved: true };
   }
 
   return {
+    provider: provider,
     release: release,
     command: function (ctx) { return mutate(function () { return command(ctx); }, false); },
     accept: function (pid, name) { return mutate(function () { return accept(pid, name); }, true); },
     decline: function (pid) { if (active) { decline(pid); } },
-    view: view,
     journalOffices: function(pid) {
       return active?store.filter(function(b){return !!memberOf(b,pid)&&hasPerm(b,pid,'Read');}).map(function(b){return {id:b.id,name:b.name||b.title||b.id};}):[];
     },
@@ -58864,7 +58937,24 @@ function thornswoodBooks(env) {
       var cfg = JSON.parse(fs.readFileSync('server-settings.json', 'utf8'));
       if (cfg && cfg.privDir) { privDir = String(cfg.privDir); }
     } catch (e) { }
-    var api = thornswoodBooks({ fs: fs, path: path, privDir: privDir, rewardPrices: table('COMMISSION_REWARD_PRICES') });
+    var building = function (cell) {
+      var P = g.__thornswoodProperty;
+      return { cell: cell, name: P.nameOf(cell), town: P.HOLD_TOWN[P.holdOfBuilding(cell)] || '' };
+    };
+    var api = thornswoodBooks({
+      fs: fs, path: path, privDir: privDir, rewardPrices: table('COMMISSION_REWARD_PRICES'),
+      halls: function (pid) { return g.__thornswoodProperty.ownedBy(pid).map(building); },
+      // The hall stands while anybody in the group holds the building.
+      hall: function (cell, members) {
+        var held = g.__thornswoodProperty.holderOf(cell);
+        return held && members.indexOf(Number(held.by)) >= 0 ? building(cell) : null;
+      },
+      // Who the look prompt could name, by the same list and the same names.
+      near: function (actorId) {
+        var list = mp.get(actorId, 'thornswoodNear'), who = (list && list.w) || {};
+        return Object.keys(who).map(function (hex) { return { id: hex, pid: Number(who[hex].p) || 0, name: String(who[hex].n || 'somebody') }; });
+      }
+    });
     g.__thornswoodBooks = api;
     if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('books', api.release); }
     g.__thornswoodBooksTimer = setInterval(function () {
@@ -58876,6 +58966,492 @@ function thornswoodBooks(env) {
 })();
 
 
+/* OFFICE-START */
+/*
+  WHAT EVERY GROUP ON THE OFFICE PAGES SHARES (docs/systems/factions.md, "The
+  coffer" and "The board"): a coffer, a board of notes and the view the Esc
+  menu draws. A business, a faction and a hold's court are each a group.
+
+  A group is known here by its key, '<kind of register>:<id>'. The register
+  that holds it says who is in it and what each may do, through one provider:
+
+    provide('book', {
+      keys(pid)           the groups this character is in
+      staffKeys(pid)      the ones they only look after as staff
+      exists(key), name(key), members(key)
+      belongs(key, pid)   whether they are in it
+      kind(key)           its channel in the chat box
+      can(key, pid, perm, plain)
+                          'Read', 'Speak', 'Coffer', 'Gold', 'Storage', 'Board'.
+                          Staff may do anything unless plain; 'Gold' and
+                          'Storage' never go by a staff role
+      picks(key, pid)     whether they choose the coffer's chest
+      owner(key)          whose claimed chest it may be: { pid, name }
+      row(key, pid, actorId, plain, off)
+                          what the provider adds to the view; off is whose words
+                          this person turned off
+      command(verb, key, args, who)   its own lines; undefined when not its
+    })
+
+  THE COFFER IS THE GOLD IN ONE CHEST. Nothing here counts it: the balance is
+  read off the chest, so gold somebody robs is gone from it, and gold somebody
+  puts in by hand is in it. What is kept is which chest it is, the history,
+  and what went in and out each day.
+
+  private/office.json: { version, groups: { <key>: { coffer, history, days,
+  notes, chat } } }.
+*/
+function thornswoodOffice(env) {
+  var fs = env.fs, path = env.path, mp = env.mp;
+  var file = path.join(env.privDir, 'office.json');
+  var GOLD = 0xF;
+  var DAY = 86400000;
+  var MAX_HISTORY = 60, MAX_NOTES = 30, MAX_TITLE = 60, MAX_TEXT = 400, MAX_CHAT = 50, MAX_LINE = 300;
+  var STACK = 4294967295;
+  var providers = Object.create(null);
+  var groups = Object.create(null);
+  var byChest = Object.create(null);   // the coffer's chest, by its plugin form: the key
+  var forced = Object.create(null);    // coffers whose lock was picked and not turned since
+  var error = '';
+
+  function now() { return env.now ? env.now() : Date.now(); }
+  function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  function whole(n, max) { return Number.isSafeInteger(n) && n >= 0 && n <= max; }
+  function text(v, max) { return typeof v === 'string' && v.length > 0 && v.length <= max; }
+
+  // ------------------------------------------------------------ the store --
+  function validKey(key) { return typeof key === 'string' && /^[a-z]{1,20}:[A-Za-z0-9_-]{1,100}$/.test(key); }
+  function validGroup(row) {
+    return !!row && typeof row === 'object' &&
+      (row.coffer === null || (!!row.coffer && text(row.coffer.desc, 200) && /^[0-9a-f]{1,8}:.+$/i.test(row.coffer.desc) &&
+        text(row.coffer.place, 200) && whole(row.coffer.at, 8.64e15))) &&
+      Array.isArray(row.history) && row.history.length <= MAX_HISTORY && row.history.every(function (h) {
+        return h && whole(h.at, 8.64e15) && text(h.what, 120) && typeof h.who === 'string' && whole(h.pid, 2147483647) && Number.isSafeInteger(h.gold);
+      }) &&
+      !!row.days && typeof row.days === 'object' && !Array.isArray(row.days) && Object.keys(row.days).every(function (d) {
+        return /^\d{1,7}$/.test(d) && row.days[d] && Number.isSafeInteger(row.days[d].i) && Number.isSafeInteger(row.days[d].o);
+      }) &&
+      Array.isArray(row.notes) && row.notes.length <= MAX_NOTES && row.notes.every(function (n) {
+        return n && text(n.id, 40) && whole(n.at, 8.64e15) && whole(n.pid, 2147483647) && typeof n.name === 'string' &&
+          text(n.title, MAX_TITLE) && text(n.text, MAX_TEXT) && typeof n.hall === 'boolean';
+      }) &&
+      Array.isArray(row.chat) && row.chat.length <= MAX_CHAT && row.chat.every(function (c) {
+        return c && whole(c.at, 8.64e15) && whole(c.pid, 2147483647) && typeof c.name === 'string' && text(c.text, MAX_LINE);
+      });
+  }
+  (function load() {
+    var raw;
+    try { raw = fs.readFileSync(file, 'utf8'); }
+    catch (e) { if (e.code === 'ENOENT') { return; } error = 'The office register cannot be read. Tell staff with /helpme.'; env.log('office: ' + e); return; }
+    try {
+      var doc = JSON.parse(raw.replace(/^\uFEFF/, ''));
+      if (!doc || doc.version !== 1 || !doc.groups || typeof doc.groups !== 'object') { throw new Error('not an office register'); }
+      for (var key in doc.groups) {
+        if (!own(doc.groups, key)) { continue; }
+        if (!validKey(key) || !validGroup(doc.groups[key])) { throw new Error('the row of ' + key + ' is not one'); }
+        groups[key] = doc.groups[key];
+        if (groups[key].coffer) {
+          if (byChest[groups[key].coffer.desc]) { throw new Error('two groups have the coffer ' + groups[key].coffer.desc); }
+          byChest[groups[key].coffer.desc] = key;
+        }
+      }
+    } catch (e2) {
+      groups = Object.create(null); byChest = Object.create(null);
+      error = 'The office register cannot be read. Tell staff with /helpme.';
+      env.log('office: ' + e2);
+    }
+  })();
+  function blank() { return { coffer: null, history: [], days: {}, notes: [], chat: [] }; }
+  function rowOf(key) { return groups[key] || blank(); }
+  /* One change, saved before it counts: change gets a copy, and nothing moves when the write fails. */
+  function edit(key, change) {
+    if (error) { return error; }
+    var next = JSON.parse(JSON.stringify(rowOf(key)));
+    change(next);
+    var doc = { version: 1, groups: Object.assign({}, groups) };
+    doc.groups[key] = next;
+    var no = write(doc);
+    if (no) { return no; }
+    groups[key] = next;
+    return '';
+  }
+  function write(doc) {
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      mp.writeFileWhole(file, JSON.stringify(doc));
+      return '';
+    } catch (e) {
+      env.log('office: could not save: ' + e);
+      return 'The server could not save that. Nothing changed.';
+    }
+  }
+
+  // -------------------------------------------------------- who and what --
+  /* A register is in. A group it no longer has, disbanded as the server went down or let go before this block ran, is let go here. */
+  function provide(kind, api) {
+    providers[kind] = api;
+    Object.keys(groups).forEach(function (key) { if (key.split(':')[0] === kind && !api.exists(key)) { forget(key, { pid: 0, name: '' }); } });
+  }
+  function providerOf(key) {
+    var kind = String(key || '').split(':')[0];
+    var p = validKey(key) && providers[kind];
+    return p && p.exists(key) ? p : null;
+  }
+  function can(key, pid, perm) { var p = providerOf(key); return !!(p && p.can(key, pid, perm)); }
+  function inGroup(key, pid) { var p = providerOf(key); return !!(p && p.belongs(key, pid)); }
+
+  // ---------------------------------------------------------- the coffer --
+  function goldOf(entries) {
+    var n = 0;
+    (entries || []).forEach(function (e) { if (e && Number(e.baseId) === GOLD) { n += Number(e.count) || 0; } });
+    return n;
+  }
+  function entriesOf(id) { var inv = mp.get(id, 'inventory'); return JSON.parse(JSON.stringify((inv && inv.entries) || [])); }
+  function chestId(coffer) { return coffer ? Number(mp.getIdFromDesc(coffer.desc)) || 0 : 0; }
+  function atChest(actorId, coffer) { return !!coffer && env.property().standsAt(actorId, coffer.desc); }
+
+  /* The same gold off one and onto the other, in one engine call: both are set or neither is. */
+  function moveGold(from, to, n) {
+    var out = entriesOf(from), into = entriesOf(to);
+    if (goldOf(out) < n) { return 'There is not that much gold.'; }
+    if (goldOf(into) + n > STACK) { return 'That is more gold than fits.'; }
+    var left = n;
+    out = out.filter(function (e) {
+      if (Number(e.baseId) !== GOLD || !left) { return true; }
+      var take = Math.min(left, e.count);
+      e.count -= take; left -= take;
+      return e.count > 0;
+    });
+    var stack = into.filter(function (e) { return Number(e.baseId) === GOLD; })[0];
+    if (stack) { stack.count += n; } else { into.push({ baseId: GOLD, count: n }); }
+    try {
+      if (mp.setInventoriesTogether(from, { entries: out }, to, { entries: into }) === true) { return ''; }
+    } catch (e) { env.log('office: gold not moved: ' + e); }
+    return 'The gold did not move. Try again.';
+  }
+
+  function note(key, what, who, pid, gold) {
+    var at = now(), day = String(Math.floor(at / DAY));
+    return edit(key, function (row) {
+      row.history.push({ at: at, what: what, who: who, pid: Number(pid) || 0, gold: gold });
+      row.history = row.history.slice(-MAX_HISTORY);
+      var d = row.days[day] || { i: 0, o: 0 };
+      if (gold > 0) { d.i += gold; } else { d.o -= gold; }
+      row.days[day] = d;
+      for (var k in row.days) { if (Number(k) < Number(day) - 6) { delete row.days[k]; } }
+    });
+  }
+  function week(row) {
+    var first = Math.floor(now() / DAY) - 6, sum = { i: 0, o: 0 };
+    for (var d in row.days) { if (Number(d) >= first) { sum.i += row.days[d].i; sum.o += row.days[d].o; } }
+    return sum;
+  }
+
+  /* The coffer this chest is, for the property block: { key, name }, or null. */
+  function cofferAt(desc) {
+    var key = byChest[String(desc || '')];
+    var p = key && providerOf(key);
+    return p ? { key: key, name: p.name(key) } : null;
+  }
+  function chestKey(refrId) {
+    var desc = '';
+    try { desc = String(mp.getDescFromId(Number(refrId) >>> 0) || ''); } catch (e) { return ''; }
+    return cofferAt(desc) ? byChest[desc] : '';
+  }
+
+  /*
+    GOLD MOVED BY HAND, with the chest open. A member's goes down under their
+    name. Gold taken by anybody else, or by a member whose role may not take
+    it once the lock is picked, goes down as missing with no name: the
+    history says what the group could see, not what the server knows.
+  */
+  function refuseTake(refrId, actorId, baseId) {
+    if (Number(baseId) !== GOLD) { return ''; }
+    var key = chestKey(refrId);
+    if (!key) { return ''; }
+    var pid = env.pidOf(actorId);
+    if (inGroup(key, pid) && !can(key, pid, 'Gold') && !forced[rowOf(key).coffer.desc]) {
+      return 'Your role may not take gold from this coffer.';
+    }
+    return '';
+  }
+  function moved(how, refrId, actorId, baseId, count) {
+    if (Number(baseId) !== GOLD || !(count > 0)) { return; }
+    var key = chestKey(refrId);
+    if (!key) { return; }
+    var pid = env.pidOf(actorId), member = inGroup(key, pid);
+    if (how === 'put') { note(key, 'Paid in', member ? env.nameOf(actorId) : '', member ? pid : 0, count); }
+    else if (can(key, pid, 'Gold')) { note(key, 'Taken out', env.nameOf(actorId), pid, -count); }
+    else { note(key, 'Gold missing', '', 0, -count); }
+    refresh(key);
+  }
+  function lockOpened(refrId, how) {
+    var key = chestKey(refrId);
+    if (key && String(how) === 'lockpick') { forced[rowOf(key).coffer.desc] = true; }
+  }
+  function lockTurned(desc) { delete forced[String(desc)]; }
+
+  /* The chest this person is at becomes the coffer. What is in the old one stays there. */
+  function setChest(key, actorId, pid) {
+    if (!providerOf(key).picks(key, pid)) { return 'You do not choose this coffer.'; }
+    var found = env.property().chestFor(actorId, providerOf(key).owner(key).pid);
+    if (found.why) { return found.why; }
+    if (byChest[found.desc]) { return byChest[found.desc] === key ? 'This is the coffer already.' : 'Another group has this chest.'; }
+    var old = rowOf(key).coffer;
+    var no = edit(key, function (row) { row.coffer = { desc: found.desc, place: found.place, at: now() }; });
+    if (no) { return no; }
+    if (old) { delete byChest[old.desc]; delete forced[old.desc]; }
+    byChest[found.desc] = key;
+    env.property().cofferTaken(found.desc);
+    if (old) { env.property().cofferLeft(old.desc, providerOf(key).owner(key)); }
+    return 'The coffer is ' + found.place + '.';
+  }
+
+  function cofferMove(verb, key, args, actorId, pid) {
+    var coffer = rowOf(key).coffer, chest = chestId(coffer);
+    if (!chest) { return 'There is no coffer yet.'; }
+    if (!atChest(actorId, coffer)) { return 'Stand at the coffer.'; }
+    var n = args[verb === 'payout' ? 1 : 0];
+    if (!whole(n, STACK) || n < 1) { return 'Say how much gold.'; }
+    if (verb === 'payin') {
+      if (!inGroup(key, pid)) { return 'You are not in this group.'; }
+      return moveGold(actorId, chest, n) || paid('put', actorId, n, chest, note(key, 'Paid in', env.nameOf(actorId), pid, n));
+    }
+    if (!can(key, pid, 'Gold')) { return 'Your role may not take gold from this coffer.'; }
+    if (verb === 'takeout') {
+      return moveGold(chest, actorId, n) || paid('take', actorId, n, chest, note(key, 'Taken out', env.nameOf(actorId), pid, -n));
+    }
+    var them = near(key, coffer).filter(function (p) { return p.pid === args[0]; })[0];
+    if (!them) { return 'They are not at the coffer.'; }
+    return moveGold(chest, them.actor, n) ||
+      paid('take', them.actor, n, chest, note(key, 'Wages', them.name, them.pid, -n)) ||
+      env.tell(them.pid, 'You are paid ' + n + ' gold from ' + providerOf(key).name(key) + '\'s coffer.') || '';
+  }
+  /* The server's gold and trade log hears of it like gold moved by hand. A history that would not save is said, for the gold did move. */
+  function paid(how, actorId, n, chest, unsaved) {
+    env.ledger(how, actorId, GOLD, n, chest);
+    return unsaved ? 'The gold moved, but the history could not be saved.' : '';
+  }
+  /* The members standing at the coffer. */
+  function near(key, coffer) {
+    var p = providerOf(key), out = [];
+    var members = p.members(key).map(Number);
+    env.online().forEach(function (o) {
+      if (members.indexOf(o.pid) >= 0 && atChest(o.actor, coffer)) { out.push({ pid: o.pid, actor: o.actor, name: env.nameOf(o.actor) }); }
+    });
+    return out;
+  }
+
+  // ----------------------------------------------------- the board, talk --
+  function clip(v, max) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max); }
+  function pin(key, args, actorId, pid) {
+    if (!can(key, pid, 'Board')) { return 'Your role may not pin notes.'; }
+    if (env.silenced(pid)) { return 'You are silenced.'; }
+    var title = clip(args[0], MAX_TITLE), body = clip(args[1], MAX_TEXT);
+    if (!title || !body) { return 'A note needs a title and a text.'; }
+    if (rowOf(key).notes.length >= MAX_NOTES) { return 'The board is full. Take a note down first.'; }
+    return edit(key, function (row) {
+      row.notes.push({ id: env.id(), at: now(), pid: pid, name: env.nameOf(actorId), title: title, text: body, hall: args[2] !== false });
+    });
+  }
+  function unpin(key, args, pid) {
+    var hit = rowOf(key).notes.filter(function (n) { return n.id === args[0]; })[0];
+    if (!hit) { return 'That note is down already.'; }
+    if (hit.pid !== pid && !can(key, pid, 'Board')) { return 'Your role may not take that down.'; }
+    return edit(key, function (row) { row.notes = row.notes.filter(function (n) { return n.id !== args[0]; }); });
+  }
+  /* The notes anybody may read off the board in the group's hall. */
+  function hallNotes(key) {
+    return rowOf(key).notes.filter(function (n) { return n.hall; }).map(function (n) {
+      return { title: n.title, text: n.text, name: n.name, at: n.at };
+    });
+  }
+  function say(key, args, actorId, pid) {
+    if (!can(key, pid, 'Speak')) { return 'Your role may not speak here.'; }
+    if (env.silenced(pid)) { return 'You are silenced.'; }
+    var line = clip(args[0], MAX_LINE);
+    if (!line) { return 'Say what?'; }
+    var no = edit(key, function (row) {
+      row.chat.push({ at: now(), pid: pid, name: env.nameOf(actorId), text: line });
+      row.chat = row.chat.slice(-MAX_CHAT);
+    });
+    if (!no) { env.spread(key, providerOf(key), actorId, pid, line); }
+    return no;
+  }
+
+  // ------------------------------------------------------------ the view --
+  function viewOf(key, actorId, pid, asStaff) {
+    var p = providerOf(key), row = rowOf(key), coffer = row.coffer;
+    var plain = !asStaff, off = env.off(actorId);
+    var v = Object.assign({ key: key, kind: p.kind(key), name: p.name(key) }, p.row(key, pid, actorId, plain, off));
+    if (asStaff) { v.staff = true; }
+    if (!p.can(key, pid, 'Read', plain)) { return v; }
+    v.pinner = p.can(key, pid, 'Board', plain);
+    v.notes = row.notes.map(function (n) {
+      return { id: n.id, title: n.title, text: n.text, name: n.name, at: n.at, hall: n.hall, mine: n.pid === pid };
+    }).reverse();
+    if (!v.chat) {
+      v.chat = row.chat.filter(function (c) { return !off[c.pid]; }).map(function (c) { return { at: c.at, name: c.name, text: c.text }; });
+    }
+    v.coffer = null;
+    var sees = p.can(key, pid, 'Coffer', plain), here = atChest(actorId, coffer), takes = p.can(key, pid, 'Gold');
+    v.picks = plain && !!p.picks(key, pid);
+    if (coffer && (sees || here)) {
+      var chest = chestId(coffer), entries = chest ? entriesOf(chest) : [], sums = week(row);
+      v.coffer = { place: coffer.place, here: here, takes: takes, near: here && takes ? near(key, coffer).map(function (o) { return { pid: o.pid, name: o.name }; }) : [] };
+      if (sees) {
+        Object.assign(v.coffer, {
+          sees: true, gold: goldOf(entries), into: sums.i, out: sums.o,
+          items: entries.reduce(function (n, e) { return n + (Number(e.baseId) === GOLD ? 0 : Number(e.count) || 0); }, 0),
+          locked: env.property().lockedNow(coffer.desc),
+          history: row.history.slice().reverse().map(function (h) { return { at: h.at, what: h.what, who: h.who, gold: h.gold }; })
+        });
+      }
+    }
+    v.sees = sees;
+    return v;
+  }
+  function view(actorId) {
+    var pid = env.pidOf(actorId), out = { profile: pid, error: error, rows: [], can: {} };
+    if (!pid) { return out; }
+    for (var kind in providers) {
+      var p = providers[kind];
+      p.keys(pid, actorId).forEach(function (key) { out.rows.push(viewOf(key, actorId, pid, false)); });
+      if (p.staffKeys) { p.staffKeys(pid).forEach(function (key) { out.rows.push(viewOf(key, actorId, pid, true)); }); }
+      if (p.may) { Object.assign(out.can, p.may(pid)); }
+    }
+    return out;
+  }
+  /* Everybody in the group who is in the world, and whoever is looking at it as staff. */
+  function refresh(key) {
+    env.online().forEach(function (o) {
+      if (!key || inGroup(key, o.pid) || env.watching(o.actor)) { env.show(o.actor); }
+    });
+  }
+
+  // --------------------------------------------------------- the one line --
+  /* /group-v1 ["verb", key, ...], from the menu. Answers what to say, or ''. */
+  function command(actorId, pid, line) {
+    var args;
+    try { args = JSON.parse(String(line).replace(/^\S+\s*/, '')); } catch (e) { return 'That line is not one.'; }
+    if (!Array.isArray(args) || typeof args[0] !== 'string' || String(line).length > 4000) { return 'That line is not one.'; }
+    var verb = args[0], key = args[1], rest = args.slice(2);
+    if (verb === 'view') { env.show(actorId, true); return ''; }
+    if (error) { return error; }
+    if (verb === 'found') {
+      var made = providers.book ? providers.book.found({ actorId: actorId, pid: pid }, String(args[1]), args[2]) : 'Groups are not running on this server.';
+      env.show(actorId, true);
+      return made;
+    }
+    var p = providerOf(key);
+    // The same words for a group that is not there and one they are not in.
+    if (!p || !(inGroup(key, pid) || p.can(key, pid, 'Read'))) { return 'You are not in that group.'; }
+    var said;
+    if (verb === 'chest') { said = setChest(key, actorId, pid); }
+    else if (verb === 'payin' || verb === 'takeout' || verb === 'payout') { said = cofferMove(verb, key, rest, actorId, pid); }
+    else if (verb === 'pin') { said = pin(key, rest, actorId, pid); }
+    else if (verb === 'unpin') { said = unpin(key, rest, pid); }
+    else if (verb === 'say' && !p.say) { said = say(key, rest, actorId, pid); }
+    else { said = p.command ? p.command(verb, key, rest, { actorId: actorId, pid: pid }) : undefined; }
+    if (said === undefined) { return 'That is not something a group does.'; }
+    refresh(key);
+    return said;
+  }
+
+  /* A group that is over: its notes go, and its chest is let go with what is in it. */
+  function forget(key, owner) {
+    if (!groups[key]) { return ''; }
+    if (error) { return error; }
+    var doc = { version: 1, groups: Object.assign({}, groups) };
+    delete doc.groups[key];
+    var no = write(doc);
+    if (no) { return no; }
+    var coffer = groups[key].coffer;
+    delete groups[key];
+    if (coffer) { delete byChest[coffer.desc]; delete forced[coffer.desc]; env.property().cofferLeft(coffer.desc, owner); }
+    return '';
+  }
+
+  /* A deleted character out of the notes, the talk and the names in a history (#2351). */
+  function release(who) {
+    var counts = { notes: 0, lines: 0, names: 0 };
+    if (error) { return { saved: false, counts: counts }; }
+    var next = {};
+    for (var key in groups) {
+      var row = JSON.parse(JSON.stringify(groups[key])), n = row.notes.length, c = row.chat.length;
+      row.notes = row.notes.filter(function (x) { return !who.profile(x.pid); });
+      row.chat = row.chat.filter(function (x) { return !who.profile(x.pid); });
+      row.history.forEach(function (h) { if (h.pid && who.profile(h.pid)) { h.pid = 0; h.who = ''; counts.names++; } });
+      counts.notes += n - row.notes.length; counts.lines += c - row.chat.length;
+      next[key] = row;
+    }
+    if (!counts.notes && !counts.lines && !counts.names) { return { saved: true, counts: counts }; }
+    if (write({ version: 1, groups: next })) { return { saved: false, counts: counts }; }
+    for (var k in next) { groups[k] = next[k]; }
+    return { saved: true, counts: counts };
+  }
+
+  return {
+    provide: provide, command: command, view: view, refresh: refresh, forget: forget, release: release,
+    cofferAt: cofferAt, can: can, refuseTake: refuseTake, moved: moved, lockOpened: lockOpened, lockTurned: lockTurned,
+    hallNotes: hallNotes
+  };
+}
+/* OFFICE-END */
+
+(function () {
+  var g = globalThis;
+  var VIEW = 'thornswoodOfficeView';
+  var fs = require('fs'), path = require('path');
+  var stamp = Date.now(), sent = Object.create(null), watchers = Object.create(null);
+  function pidOf(actorId) { return Number(mp.get(actorId, 'profileId')) || 0; }
+  function online() {
+    return (mp.get(0, 'onlinePlayers') || []).map(function (actor) { return { actor: actor, pid: pidOf(actor) }; })
+      .filter(function (o) { return o.pid > 0; });
+  }
+  function nameOf(actorId) { return String(g.__thornswoodSocial.nameOfPerson(actorId) || 'somebody'); }
+  function show(actorId, asked) {
+    if (asked) { watchers[actorId] = pidOf(actorId); }
+    try {
+      var v = api.view(actorId), sig = JSON.stringify(v);
+      if (!asked && sent[actorId] === sig) { return; }
+      v.at = ++stamp;
+      mp.set(actorId, VIEW, v);
+      sent[actorId] = sig;
+    } catch (e) { log('office: no view for ' + Number(actorId).toString(16) + ': ' + e); }
+  }
+  var api = thornswoodOffice({
+    fs: fs, path: path, mp: mp, log: log,
+    privDir: (mp.getServerSettings() || {}).privDir || 'private',
+    pidOf: pidOf, online: online, nameOf: nameOf, show: show,
+    watching: function (actorId) { return watchers[actorId] === pidOf(actorId); },
+    id: function () { return require('crypto').randomBytes(9).toString('hex'); },
+    property: function () { return g.__thornswoodProperty; },
+    tell: function (pid, line) { if (g.__thornswoodToProfile) { g.__thornswoodToProfile(pid, line); } },
+    ledger: function (how, actorId, baseId, n, chest) { if (g.__thornswoodLedger) { g.__thornswoodLedger.gold(how, actorId, baseId, n, chest); } },
+    silenced: function (pid) { var st = g.__thornswoodStaff; return !!(st && st.silencedFor && st.silencedFor(pid)); },
+    off: function (actorId) { var record = g.__thornswoodSocial.read(actorId); return (record && record.textOff) || {}; },
+    spread: function (key, p, actorId, pid, line) {
+      groupLine(p.name(key), p.kind(key), actorId, pid, line, online().map(function (o) { return o.pid; }).filter(function (reader) {
+        return p.can(key, reader, 'Read');
+      }), function () { return false; });
+    }
+  });
+  try {
+    mp.makeProperty(VIEW, { isVisibleByOwner: true, isVisibleByNeighbors: false, updateNeighbor: '', updateOwner:
+      '(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||st.thornswoodOfficeAt===d.at)return;st.thornswoodOfficeAt=d.at;ctx.sp.browser.executeJavaScript("if(window.thornswoodMenu)window.thornswoodMenu.setGroups("+JSON.stringify(d)+")");}catch(e){ctx.sp.printConsole("Office view delivery failed: "+e);}})();' });
+  } catch (e) { log('office: view property: ' + e); }
+  if (g.__thornswoodOfficeTimer) { clearInterval(g.__thornswoodOfficeTimer); }
+  /* Who came in, who left, whose role changed in Discord and what the chest holds have no event of their own here. */
+  g.__thornswoodOfficeTimer = setInterval(function () {
+    var here = Object.create(null);
+    online().forEach(function (o) { here[o.actor] = o.pid; show(o.actor); });
+    [sent, watchers].forEach(function (map) { for (var a in map) { if (!here[a]) { delete map[a]; } } });
+  }, 5000);
+  g.__thornswoodOffice = api;
+  if (g.__thornswoodBooks) { api.provide('book', g.__thornswoodBooks.provider); }
+  if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('office', api.release); }
+})();
 // Atomic active spell membership for characters with preserved spell history.
 (function () {
   'use strict';
@@ -58954,7 +59530,7 @@ function thornswoodBooks(env) {
   server answers' would make that list wrong in the one place somebody would go
   to check.
 */
-const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
+const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // A dev's and a tester's tool: the cell, the position and the
                // angle you stand at. Answered for them alone, the way /tp is,
                // and not in PLAYER_WORDS (#1633).
@@ -60483,6 +61059,14 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       if (!needCharacter()) return;
       var events = g.__thornswoodEvents;
       if (events) events.command(actorId, profileId, cmd);
+      return;
+    }
+
+    // The Office pages of a business, a faction or a court: the office block.
+    if (word === '/group-v1') {
+      if (!needCharacter()) return;
+      var officeSaid = g.__thornswoodOffice.command(actorId, profileId, String(cmd.text || ''));
+      if (officeSaid) toProfile(profileId, officeSaid);
       return;
     }
 
@@ -63457,6 +64041,9 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
     try { ledgerPut.gold('put', actorId, baseId, count, containerRefrId); }
     catch (e) { console.log('[thornswood] the gold and trade log would not take a put: ' + String((e && e.message) || e)); }
   }
+  // Gold into a group's coffer, for its history (the office block).
+  var officePut = globalThis.__thornswoodOffice;
+  if (officePut) { officePut.moved('put', containerRefrId, actorId, baseId, count); }
   return;
 });
 
@@ -63826,6 +64413,10 @@ mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, cou
         'from', auditSource(sourceRefrId), 'in', auditCell(actorId), '(' + no + ')');
     return false;
   }
+  // Gold out of a group's coffer, by a member whose role may not take it (the office block).
+  var officeTake = globalThis.__thornswoodOffice;
+  var officeNo = officeTake ? officeTake.refuseTake(sourceRefrId, actorId, baseId) : '';
+  if (officeNo) { say(actorId, officeNo); return false; }
   log('take:', auditPerson(actorId), 'took', Number(count) || 0, auditItem(baseId),
       'from', auditSource(sourceRefrId), 'in', auditCell(actorId));
   // Gold into the gold and trade log (#6270), which keeps it by account.
@@ -63865,6 +64456,8 @@ mp.onDropItem = guard('onDropItem', function (actorId, baseId, count) {
 mp.onLootTaken = guard('onLootTaken', function (actorId, sourceId, baseId, count) {
   if (actorId === sourceId || !Number.isSafeInteger(count) || count < 1) return;
   if (typeof lootNotice === 'function') lootNotice(actorId, [{baseId: baseId, count: count}]);
+  const office = globalThis.__thornswoodOffice;
+  if (office) office.moved('take', sourceId, actorId, baseId, count);
   const dungeons = globalThis.__thornswoodDungeons;
   if (dungeons && typeof dungeons.noteLoot === 'function') dungeons.noteLoot(actorId, sourceId, baseId, count);
 });
@@ -78629,13 +79222,6 @@ module.exports = {
         } catch (eDyes) { return []; }
       })(),
       muted: effectiveMute(actorId,s,'muted'),
-      group: (function () {
-        try {
-          var booksView = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodBooks;
-          if (!booksView || !booksView.view) { return { show: false }; }
-          return booksView.view(mine, (s && s.textOff) || {});
-        } catch (e) { return { show: false }; }
-      })(),
       board: (function () {
         try {
           var prop = g.__thornswoodProperty;

@@ -126,7 +126,7 @@ function makeBooks(dir, useGlobal) {
   vm.createContext(box);
   const parseNumber = require('./fixtures/character-number-source')(gm);
   vm.runInContext(parseNumber + '\n' + block + '\nthis.api = thornswoodBooks(env);', box, { filename: 'books.js' });
-  return box.api;
+  return require('./fixtures/books-driver')(box.api);
 }
 function parts(line) { return line.trim().split(/\s+/); }
 
