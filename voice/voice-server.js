@@ -274,7 +274,7 @@ const COMMAND_REFUSED_EVERY_MS = 10000;
 /*
   HOW LONG ONE LINE MAY BE (#2554). A line said to the room is cut at 400
   characters, the cap it always had. A slash line for the game server may be
-  longer: the notice board's Pin a note sends a title of up to 60
+  longer: the notice board's Make a post sends a title of up to 60
   characters and a body of up to 600 on one line, with a newline in the body
   and a backslash sent as two characters each and a colon in the title as
   two, so a job at its longest is about 1,350. A command cut at 400 lost
