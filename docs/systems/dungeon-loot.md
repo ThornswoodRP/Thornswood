@@ -103,6 +103,35 @@ chambers, so the cap is the whole place's, or each copy's own, shared
 over its rooms by how many enemies Skyrim put in each. A place never
 holds more than Skyrim placed there.
 
+Who stands in each tier follows the same template (Patrick's answers A
+on 13 December 2026). Each tier holds only the kinds it names in the
+table, the place as Skyrim has it too, which the content build writes
+over for its lowest tier: in a barrow, skeletons at tier 1, draugr and
+skeletons at tier 2,
+and bandits as well at tiers 3 and 4. Every other place has its own kinds
+the same way, such as Falmer and skeevers in Chillwind Depths at tier 2.
+An enemy of a kind its tier does not hold becomes one that it does, in
+turn, fighting the same way (with one or two hands, a bow or magic) and
+still lying in its coffin if it waited in one. The dead and the people of
+a quest stay as they are.
+
+The boss of the end chest's room is the tier's own: a draugr lord at
+tier 2 in a barrow, and a bandit leader at tiers 3 and 4. Where Skyrim's
+named boss is not in the game (Sigdis in Geirmund's Hall, Mikrul in
+Folgunthur, the warlock of Harmugstahl), a boss of the same kind stands
+in its place, and Ysgramor's Tomb, whose boss only a quest switched on,
+has a draugr lord. Malkoran, whom Skyrim never marks as Kilkreath's boss,
+is its boss in tiers 2 and 3. The end chest of every tier with a boss has a
+lock that rises with the tier: Novice at tier 2, Apprentice at tier 3, Adept
+at tier 4 and Expert at tier 5, so bring a lockpick. At tier 1 the end chest
+opens with no lockpick, as the template has it. The door's panel says all
+three for each tier: who stands there, who guards the end chest, and its
+lock.
+
+Labyrinthian's tier 5 takes out the ward before Morokei's chamber in the
+Tribune, which only a quest of Skyrim's would drop, so Morokei and the chest
+behind him can be reached.
+
 ## Three tier 1 runs
 
 Tier 1 is for getting started. Each character gets three tier 1 runs,

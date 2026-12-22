@@ -33,10 +33,139 @@ const STAFF_DATA = {
 "dungeon-tiers.json":{
   "issue": 8100,
   "decided": "Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).",
-  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick.",
+  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick.",
   "copyIds": {
     "first": "200000",
     "step": "4000"
+  },
+  "enemies": {
+    "about": "Who stands in each tier (#8854, Patrick's answers A on q-dungeon-01-enemies and q-dungeon-05-bosses, 13 Dec 2026, and his word that the designer's Bleak Falls Barrow tables are \"a template for all the dungeons\"). The template: tier 1 holds only the weakest kind (skeletons, one hit), tier 2 the place's own kind beside it with that kind's lord as the boss, tiers 3 and 4 a rival kind as well, led by the rival's leader. Each actor of a room is read by its base's editor id: the first pattern of kinds that matches names its kind, and people matches who is left as they are (the dead, the people of a quest). An actor of a kind its tier does not hold takes a kind the tier holds, in turn, keeping its role (melee1h, melee2h, missile, magic, read from its editor id by roles) and, where the kind has one, its ambush. The actor Skyrim marks as a room's boss takes the tier's boss. A place whose boss Skyrim does not mark names it as bossRef, and in each tier with a boss it is marked and takes the tier's boss the same way. An actor no pattern names stops the build.",
+    "people": "^TreasCorpse|Corpse|Adventurer|Prisoner|^MS13Arvel$|^DA03Barbas$|^Rhorlak$|^dunFolgunthurDaynas$",
+    "kinds": {
+      "draugr": "draugr|^dunGeirmundSigdis$|^dunFolgunthur_MikrulGauldurson$",
+      "skeleton": "skeleton",
+      "bandit": "bandit",
+      "falmer": "falmer",
+      "chaurus": "chaurus",
+      "spider": "spider",
+      "skeever": "skeever",
+      "troll": "troll",
+      "vampire": "vampire",
+      "forsworn": "forsworn",
+      "hagraven": "hagraven",
+      "ghost": "ghost",
+      "warlock": "warlock|necro|magi"
+    },
+    "roles": {
+      "missile": "missile|archer",
+      "magic": "warlock|wizard|mage|magic|shaman|conjurer|spellsword",
+      "melee2h": "2h|berserker",
+      "ambush": "ambush"
+    },
+    "bases": {
+      "skeleton": {
+        "word": "skeletons",
+        "melee1h": "2d1de:Skyrim.esm",
+        "melee2h": "2d1e0:Skyrim.esm",
+        "missile": "2d1fc:Skyrim.esm",
+        "magic": "2d1fd:Skyrim.esm",
+        "ambush": {
+          "melee1h": "524e5:Skyrim.esm",
+          "melee2h": "52543:Skyrim.esm",
+          "missile": "da07b:Skyrim.esm",
+          "magic": "da06b:Skyrim.esm"
+        }
+      },
+      "draugr": {
+        "word": "draugr",
+        "melee1h": "55953:Skyrim.esm",
+        "melee2h": "1e7ad:Skyrim.esm",
+        "missile": "a6851:Skyrim.esm",
+        "magic": "1e7ac:Skyrim.esm",
+        "ambush": {
+          "melee1h": "567c8:Skyrim.esm",
+          "melee2h": "4a04e:Skyrim.esm",
+          "missile": "a6850:Skyrim.esm",
+          "magic": "6f83e:Skyrim.esm"
+        }
+      },
+      "bandit": {
+        "word": "bandits",
+        "melee1h": "3decb:Skyrim.esm",
+        "melee2h": "3decc:Skyrim.esm",
+        "missile": "1e79e:Skyrim.esm",
+        "magic": "1e79f:Skyrim.esm"
+      },
+      "skeever": {
+        "word": "skeevers",
+        "melee1h": "23ab7:Skyrim.esm",
+        "melee2h": "23ab7:Skyrim.esm",
+        "missile": "23ab7:Skyrim.esm",
+        "magic": "23ab7:Skyrim.esm"
+      },
+      "spider": {
+        "word": "frostbite spiders",
+        "melee1h": "41fb5:Skyrim.esm",
+        "melee2h": "41fb5:Skyrim.esm",
+        "missile": "41fb5:Skyrim.esm",
+        "magic": "41fb5:Skyrim.esm"
+      },
+      "falmer": {
+        "word": "Falmer",
+        "melee1h": "1e7b2:Skyrim.esm",
+        "melee2h": "1e7b2:Skyrim.esm",
+        "missile": "1e7b3:Skyrim.esm",
+        "magic": "1e7b4:Skyrim.esm",
+        "ambush": {
+          "melee1h": "bdfae:Skyrim.esm",
+          "melee2h": "bdfae:Skyrim.esm",
+          "missile": "76249:Skyrim.esm",
+          "magic": "f5610:Skyrim.esm"
+        }
+      },
+      "vampire": {
+        "word": "vampires",
+        "melee1h": "2ed6e:Skyrim.esm",
+        "melee2h": "2ed6e:Skyrim.esm",
+        "missile": "2eedc:Skyrim.esm",
+        "magic": "2f9e1:Skyrim.esm"
+      },
+      "forsworn": {
+        "word": "Forsworn",
+        "melee1h": "1e7b5:Skyrim.esm",
+        "melee2h": "3e085:Skyrim.esm",
+        "missile": "1e7b7:Skyrim.esm",
+        "magic": "1e7b8:Skyrim.esm",
+        "ambush": {
+          "melee1h": "9ff74:Skyrim.esm",
+          "melee2h": "a064c:Skyrim.esm",
+          "missile": "9ff83:Skyrim.esm",
+          "magic": "9ff88:Skyrim.esm"
+        }
+      },
+      "ghost": {
+        "word": "ghosts",
+        "melee1h": "9cb62:Skyrim.esm",
+        "melee2h": "9cb62:Skyrim.esm",
+        "missile": "e77da:Skyrim.esm",
+        "magic": "e77da:Skyrim.esm"
+      },
+      "warlock": {
+        "word": "warlocks",
+        "melee1h": "1e7c9:Skyrim.esm",
+        "melee2h": "1e7c9:Skyrim.esm",
+        "missile": "1e7cd:Skyrim.esm",
+        "magic": "1e7c9:Skyrim.esm"
+      }
+    },
+    "endChestLock": {
+      "about": "The lock on the end chest of each tier (Patrick's answer A on q-dungeon-04-lock, 13 Dec 2026: \"a lockpick for the final chest\" from tier 2): Skyrim's lock levels, Novice 1, Apprentice 25, Adept 50, Expert 75. Tier 1 is 0, no lock: the template's tier 1 wins by opening the final chest, so a lock Skyrim puts on it comes off.",
+      "1": 0,
+      "2": 1,
+      "3": 25,
+      "4": 50,
+      "5": 75
+    }
   },
   "places": [
     {
@@ -72,6 +201,15 @@ const STAFF_DATA = {
             "1382e:Skyrim.esm": "200000:Thornswood-Content.esp"
           }
         }
+      },
+      "enemies": {
+        "1": [
+          "skeever"
+        ],
+        "2": [
+          "spider",
+          "skeever"
+        ]
       }
     },
     {
@@ -108,6 +246,22 @@ const STAFF_DATA = {
             "1522f:Skyrim.esm": "204000:Thornswood-Content.esp",
             "1f359:Skyrim.esm": "204001:Thornswood-Content.esp"
           }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeever"
+        ],
+        "2": [
+          "bandit",
+          "skeever"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a bandit chief",
+          "base": "3df17:Skyrim.esm",
+          "ambush": "f31e2:Skyrim.esm"
         }
       }
     },
@@ -146,6 +300,22 @@ const STAFF_DATA = {
             "ab531:Skyrim.esm": "208001:Thornswood-Content.esp"
           }
         }
+      },
+      "enemies": {
+        "1": [
+          "skeleton"
+        ],
+        "2": [
+          "draugr",
+          "skeleton"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm"
+        }
       }
     },
     {
@@ -181,6 +351,22 @@ const STAFF_DATA = {
             "3e908:Skyrim.esm": "20c000:Thornswood-Content.esp"
           }
         }
+      },
+      "enemies": {
+        "1": [
+          "skeever"
+        ],
+        "2": [
+          "falmer",
+          "skeever"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a Falmer chief",
+          "base": "3e082:Skyrim.esm",
+          "ambush": "d6c20:Skyrim.esm"
+        }
       }
     },
     {
@@ -215,6 +401,22 @@ const STAFF_DATA = {
           "cells": {
             "5f536:Skyrim.esm": "210000:Thornswood-Content.esp"
           }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeever"
+        ],
+        "2": [
+          "spider",
+          "skeever"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a warlock",
+          "base": "e0ffe:Skyrim.esm",
+          "ambush": "e221b:Skyrim.esm"
         }
       }
     },
@@ -263,6 +465,21 @@ const STAFF_DATA = {
           "cells": {
             "151fa:Skyrim.esm": "214000:Thornswood-Content.esp"
           }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeever"
+        ],
+        "2": [
+          "forsworn",
+          "skeever"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a hagraven",
+          "base": "23ab0:Skyrim.esm"
         }
       }
     },
@@ -314,6 +531,21 @@ const STAFF_DATA = {
             "15268:Skyrim.esm": "218001:Thornswood-Content.esp"
           }
         }
+      },
+      "enemies": {
+        "1": [
+          "skeleton"
+        ],
+        "2": [
+          "vampire",
+          "skeleton"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a master vampire",
+          "base": "2f9e2:Skyrim.esm"
+        }
       }
     },
     {
@@ -355,6 +587,32 @@ const STAFF_DATA = {
           "cells": {
             "a5a71:Skyrim.esm": "220000:Thornswood-Content.esp"
           }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton"
+        ],
+        "2": [
+          "draugr",
+          "skeleton"
+        ],
+        "3": [
+          "draugr",
+          "skeleton",
+          "bandit"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm"
+        },
+        "3": {
+          "word": "a bandit leader",
+          "base": "3df17:Skyrim.esm",
+          "ambush": "f31e2:Skyrim.esm"
         }
       }
     },
@@ -400,6 +658,31 @@ const STAFF_DATA = {
             "4624f:Skyrim.esm": "228000:Thornswood-Content.esp",
             "27d1c:Skyrim.esm": "228001:Thornswood-Content.esp"
           }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton"
+        ],
+        "2": [
+          "ghost",
+          "skeleton"
+        ],
+        "3": [
+          "ghost",
+          "skeleton",
+          "warlock"
+        ]
+      },
+      "bossRef": "29d87:Skyrim.esm",
+      "bosses": {
+        "2": {
+          "word": "Malkoran",
+          "base": "9cb66:Skyrim.esm"
+        },
+        "3": {
+          "word": "Malkoran",
+          "base": "9cb66:Skyrim.esm"
         }
       }
     },
@@ -460,6 +743,42 @@ const STAFF_DATA = {
           "room": "371dd:Skyrim.esm",
           "why": "The way out at the top, straight into the sanctum past the Golden Claw's door; a way out only, so no tier pick skips the claw (Patrick's answer A on 13 Dec 2026)."
         }
+      },
+      "enemies": {
+        "1": [
+          "skeleton"
+        ],
+        "2": [
+          "draugr",
+          "skeleton"
+        ],
+        "3": [
+          "draugr",
+          "skeleton",
+          "bandit"
+        ],
+        "4": [
+          "draugr",
+          "skeleton",
+          "bandit"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm"
+        },
+        "3": {
+          "word": "a bandit leader",
+          "base": "3df17:Skyrim.esm",
+          "ambush": "f31e2:Skyrim.esm"
+        },
+        "4": {
+          "word": "a bandit leader",
+          "base": "3df17:Skyrim.esm",
+          "ambush": "f31e2:Skyrim.esm"
+        }
       }
     },
     {
@@ -474,7 +793,10 @@ const STAFF_DATA = {
         "91872:Skyrim.esm",
         "f2cab:Skyrim.esm"
       ],
-      "copies": {}
+      "copies": {},
+      "takenOut": {
+        "f496a:Skyrim.esm": "The ward before Morokei's chamber in the Tribune (MG07LabyrinthianMorokeiBarrier, with the six collision markers it is the enable parent of), which only a quest of Skyrim's drops; taken out so tier 5 can reach Morokei and the chest behind him (Patrick's answer A on 13 Dec 2026, #8854)."
+      }
     },
     {
       "name": "Ysgramor's Tomb",
@@ -486,7 +808,14 @@ const STAFF_DATA = {
       "cells": [
         "15254:Skyrim.esm"
       ],
-      "copies": {}
+      "copies": {},
+      "bosses": {
+        "5": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm"
+        }
+      }
     }
   ]
 },

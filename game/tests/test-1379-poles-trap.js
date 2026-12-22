@@ -117,8 +117,8 @@ yes('TOOLS.fisher.accept lists at least the handout pole',
           'classGate', 'rankStep', 'rankWord', 'RANK_LADDER', 'addItem', 'addItemsAtomic',
           'creditWork', 'cooldownLeft', 'stampCooldown', 'waitWord', 'randInt',
           'FISH_BY_BASE', 'FISH_TUNING', 'isFish', 'toolGate', 'withinResourceReach',
-          'wearTool',
-          'function economyGathered() { }\n' + fishFn + '\nreturn fish;'
+          'wearTool', 'LONGFIN_WATER', 'log',
+          fishFn + '\nreturn fish;'
         )(
           function (actorId, verb) {
             trail.push('classGate:' + verb);
@@ -147,7 +147,9 @@ yes('TOOLS.fisher.accept lists at least the handout pole',
             return POLE_NO;
           },
           function () { return true; },
-          function () { return null; }
+          function () { return null; },
+          '154a5:Thornswood-Content.esp',
+          function () { }
         );
       }
 
@@ -170,8 +172,15 @@ yes('TOOLS.fisher.accept lists at least the handout pole',
 
       const withPole = makeFish({ hasPole: true });
       const ok = withPole(1, 0x10, fishBase);
-      yes('with pole => fish() hands a You take toast', /^You take /.test(ok || ''));
-      yes('with pole => produce was given', given.length >= 1);
+      yes('with pole => ordinary water is a trap\'s and gives a pole nothing (fishing.ts has the catch)',
+          ok === null && given.length === 0);
+      globalThis.__thornswoodQuestFishingRefs = { 0x10: fishBase };
+      globalThis.__thornswoodQuests = { fishScarce: function (a) { given.push([a, 'quest', 1]); return { ok: true, count: 1 }; } };
+      const drawn = withPole(1, 0x10, fishBase);
+      yes('with pole => a quest\'s water hands a You take toast', /^You take 1 /.test(drawn || ''));
+      yes('with pole => its quest gave the catch', given.length === 1);
+      delete globalThis.__thornswoodQuestFishingRefs;
+      delete globalThis.__thornswoodQuests;
     }
   } else {
     yes('TODO scaffold: fish() does not yet call toolGate(actorId, \'fisher\')', false);
@@ -239,10 +248,10 @@ yes('TOOLS.fisher.accept lists at least the handout pole',
 
   // Source: fish() should wear the pole after a successful catch.
   const wearAt = fishFn ? fishFn.indexOf("wearTool(actorId, 'fisher')") : -1;
-  const takeAt = fishFn ? fishFn.indexOf('stock.take') : -1;
+  const takeAt = fishFn ? fishFn.indexOf('result=draw(') : -1;
   yes('fish() calls wearTool(actorId, \'fisher\') after work (planned)',
       wearAt >= 0);
-  yes('fish() wears the pole after stock.take (use counted after work)',
+  yes('fish() wears the pole after the quest\'s draw (use counted after work)',
       wearAt >= 0 && takeAt >= 0 && wearAt > takeAt);
 }
 

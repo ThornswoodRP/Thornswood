@@ -1226,6 +1226,10 @@
     var parts = commandParts(cmd.text);
     var word = parts[0].toLowerCase();
     var arg = (parts[1] || '').toLowerCase();
+    var observation=g.__thornswoodObservation;
+    // Relay commands bypass the native gameplay packet fence. The spectator
+    // menu can only close locally via its exact native session receipt.
+    if(observation&&observation.active(actorOf(profileId))){return;}
 
     // The plugin, not a person: the race menu just closed on this client.
     // Answered with nothing, whatever the state, and never echoed.
@@ -1687,6 +1691,30 @@
       if (!actorId) { toProfile(profileId, 'You are not in the world yet.'); return true; }
       var trapSaid = trapsApi.command(parts, actorId);
       if (trapSaid) { toProfile(profileId, trapSaid); }
+      return true;
+    }
+
+    /*
+      Fishing (fishing.ts): /fishing is the catch game's page and the rod's
+      plugin, never typed. /fishingspot places, takes away and lists the spots,
+      for staff.
+    */
+    if (word === '/fishing') {
+      var fishingApi = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodFishing;
+      if (!fishingApi) { toProfile(profileId, 'Fishing is not running on this server.'); return true; }
+      if (!actorId) { toProfile(profileId, 'You are not in the world yet.'); return true; }
+      var fishingSaid = fishingApi.command(parts, actorId);
+      if (fishingSaid) { toProfile(profileId, fishingSaid); }
+      return true;
+    }
+    if (word === '/fishingspot') {
+      var spotsG = typeof globalThis !== 'undefined' ? globalThis : this, spotRoles = spotsG.__thornswoodCommandRoles;
+      var spotStaff = spotsG.__thornswoodStaffPermissions ? spotsG.__thornswoodStaffPermissions.allows(profileId, 'world', 'staff')
+        : !!(spotRoles && spotRoles.staff && spotRoles.staff(profileId));
+      if (!spotStaff) { toProfile(profileId, 'Fishing spots are placed by staff.'); return true; }
+      if (!spotsG.__thornswoodFishingSpots) { toProfile(profileId, 'Fishing is not running on this server.'); return true; }
+      if (!actorId) { toProfile(profileId, 'You are not in the world yet.'); return true; }
+      spotsG.__thornswoodFishingSpots.command(parts, actorId).forEach(function (line) { toProfile(profileId, line); });
       return true;
     }
 
@@ -2999,7 +3027,7 @@
     the same "Which one" and "No place called that".
   */
   g.__thornswoodLookups = { findThing: findThing, searchThings:searchThings, findBeast: findBeast, byFormId: byFormId,
-                            findPlace: findPlace, beastName: beastName };
+                            findPlace: findPlace, beastName: beastName, doorAt: doorAt };
 
   /*
     WHO MAY ADD keep TO /spawn (#2623). Djinn, 17 October: "testers and
