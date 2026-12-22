@@ -26,7 +26,9 @@
         revision installs off its list: YES; the kept file named by the Dev
         collection's own revision number: NO
     P3  a mod carried as two files taken out whole: NO in the publisher's
-        words; one of its two files taken out: YES
+        words while the change set takes it out by its number, YES with both
+        entries out once it goes file by file (#9905); one of its two files
+        taken out: YES
     P4  a kept file of another revision than the record: NO
     P5  no kept file: YES, saying the change was not run on it
     W   Publish-CollectionRecord.ps1 writes the kept file with the records
@@ -175,10 +177,18 @@ try {
     $r = Invoke-Check (New-Fixture 'p2-numbered' { param($c) Add-Delta $c @('U.esp', 'Thornswood-Content.esp'); $c.Kept.revision = 6 } -Dev)
     Yes 'P2b a kept file named by the Dev collection''s own revision number: NO' ($r.Code -eq 1 -and $r.Out -match 'collection-published\.json is revision 6 of 7essxf, and the record follows revision 18') $r.Out
 
-    # 3. A mod carried as two files, taken out whole, goes by its number,
-    # and the publisher takes out one entry for a number.
+    # 3. A mod carried as two files, taken out whole. Until #9905 the change
+    # set took it out by its number, and the publisher takes out one entry
+    # for a number, so the publish stopped; since #9905 it goes file by file.
+    # Either way the check says what the publish does.
+    $gone = New-Record; $gone.mods = @(@($gone.mods) | Where-Object { $_.modId -ne 500 })
+    $byNumber = @((Get-CollectionChangeSet $gone ([pscustomobject](New-Kept (New-Record) | ConvertTo-Json -Depth 12 | ConvertFrom-Json)).published).Remove) -contains 500
     $r = Invoke-Check (New-Fixture 'p3-whole' { param($c) $c.Record.mods = @(@($c.Record.mods) | Where-Object { $_.modId -ne 500 }) })
-    Yes 'P3 a mod carried as two files taken out whole: NO, as the publisher says it' ($r.Code -eq 1 -and $r.Out -match 'The revision has 2 entries for Nexus mod 500, so there is no one entry to take out') $r.Out
+    if ($byNumber) {
+        Yes 'P3 a mod carried as two files taken out whole, by its number: NO, as the publisher says it' ($r.Code -eq 1 -and $r.Out -match 'The revision has 2 entries for Nexus mod 500, so there is no one entry to take out') $r.Out
+    } else {
+        Yes 'P3 a mod carried as two files taken out whole, file by file: YES, and the publisher takes both entries out' ($r.Code -eq 0 -and $r.Out -match 'Epsilon Preloader, removed' -and $r.Out -match 'Epsilon, removed') $r.Out
+    }
     $r = Invoke-Check (New-Fixture 'p3-one' { param($c) $c.Record.mods = @(@($c.Record.mods) | Where-Object { $_.fileId -ne 5000 }) })
     Yes 'P3b one of its two files taken out: YES, and the publisher takes that entry out' ($r.Code -eq 0 -and $r.Out -match 'Epsilon Preloader, removed') $r.Out
 
