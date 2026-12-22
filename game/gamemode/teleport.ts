@@ -469,15 +469,43 @@
     capitals table, and both spellings are offered: "hall of the dead" now
     lists the seven, and "hall of the dead (whiterun)" goes straight there.
   */
+  /*
+    A DUNGEON'S TIER COPIES ARE NOT PLACES OF THEIR OWN (#8100, #8101). Each
+    room of a tier copy is a cell of Thornswood-Content.esp with its original
+    room's name and doors of its own, so the door table holds it as a
+    building. Indexed here, every copied room shared its name with the
+    original, which turned "/tp redbelly" into a pick between Redbelly Mine
+    and its copy, whose only door stands inside it. A copy is reached through
+    its place's door, at the tier picked there.
+  */
+  function tierCopyRooms() {
+    var out = {};
+    var l = g.__thornswoodDungeonLoot;
+    var list = (l && l.TIER_PLACES) || [];
+    for (var i = 0; i < list.length; i++) {
+      var copies = list[i].copies || {};
+      for (var t in copies) {
+        if (!Object.prototype.hasOwnProperty.call(copies, t)) { continue; }
+        var cells = (copies[t] && copies[t].cells) || {};
+        for (var c in cells) {
+          if (Object.prototype.hasOwnProperty.call(cells, c)) { out[String(cells[c]).toLowerCase()] = true; }
+        }
+      }
+    }
+    return out;
+  }
+
   function buildNamedDoors() {
     if (namedDoors) { return namedDoors; }
     namedDoors = {};
     try {
+      var copyRoom = tierCopyRooms();
       // One entry per BUILDING first, so two buildings with one name stay two.
       var byBuilding = {};
       for (var door in BUILDING_BY_DOOR) {
         if (!Object.prototype.hasOwnProperty.call(BUILDING_BY_DOOR, door)) { continue; }
         var building = BUILDING_BY_DOOR[door];
+        if (copyRoom[String(building).toLowerCase()]) { continue; }
         // Skyrim.esm's unused demo interior (E3demoBleakFallsBarrow) carries
         // the name Bleak Falls Barrow; the real place is the Temple, which
         // is given that name too below (#8558).

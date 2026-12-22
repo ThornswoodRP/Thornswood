@@ -7,7 +7,7 @@ const row=(id,kind,habitat,species)=>[id+':Skyrim.esm','a:Skyrim.esm','3c:Skyrim
 const data={version:1,plugins:['Skyrim.esm'],keep:[row('1','enemy','wilderness','nord'),row('2','enemy','dungeon','nord'),row('3','animal','wilderness','fox'),row('4','trader','city','nord')]};
 const writes=[],properties=new Map();let saved=null,fail=false;
 const store={read:()=>saved,write:x=>{if(fail)return false;saved=JSON.parse(JSON.stringify(x));return true;}};
-const api={makeProperty(){},getIdFromDesc:d=>parseInt(String(d).split(':')[0],16),getDescFromId:id=>id.toString(16)+':Skyrim.esm',
+const api={makeProperty(){},setServerMadeNpcPlacements(){},getIdFromDesc:d=>parseInt(String(d).split(':')[0],16),getDescFromId:id=>id.toString(16)+':Skyrim.esm',
   get:(id,key)=>key==='baseDesc'?'a:Skyrim.esm':properties.get(id+':'+key),set:(id,key,value)=>properties.set(id+':'+key,value),
   setNpcDifficultyTier:(id,n)=>writes.push([id,'tier',n]),setNpcCombatStats:(id,s)=>writes.push([id,'stats',s&&JSON.parse(s)]),setNpcServerControlled(){}};
 const options={staffRules:store};const policy=context.createNpcPopulation(api,data,data.plugins,null,options);

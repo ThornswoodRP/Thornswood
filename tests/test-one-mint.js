@@ -419,7 +419,7 @@ const WRITERS = {
   'outer/takeItem': [1, 'only takes things away'],
   'outer/takeItemById': [1, 'only takes things away'],
   'outer/wearTool': [1, 'writes back the pack it has just read with one tool of a stack renamed for its uses left, or taken away when it breaks. No base is added and no count grows (test-scenario-4906-tool-wear.js)'],
-  'needs/boilCarried': [1, 'a finished boil turns the River Water a pack holds into the same count of Glacier Water (#4790): bottles of water, never gold'],
+  'needs/boilCarried': [1, 'a finished boil turns the River Water a pack holds into the same count of Clean Water (#4790): bottles of water, never gold'],
   'outer/giveShift': [1, 'the shift, out of CHARGEN.shift'],
   'outer/rieklingShift': [1, 'a new riekling\'s shift taken back and its own plain clothes, out of CHARGEN.rieklingShift, put in (#614): clothing descriptors, never gold'],
   'outer/giveItems': [1, 'descriptor pairs, and nothing calls it (checked below)'],
@@ -612,8 +612,10 @@ for (const at of Object.keys(WRITERS)) {
   // A fish trap taken up hands back the trap and its water's catch, a
   // FISH_BY_BASE row, in one write (#4655). A body's parts come off one step
   // of the carcass panel at a time, each step one write (carcassPart, #9215).
-  yes('atomic item bundles are limited to the dungeon reward, harvests, the fish trap, and starter supplies',
-      callers.join(',') === 'character/command,dungeon loot/give,outer/beginAppearance,outer/carcassPart,outer/collectFishTrap,outer/fish,outer/game');
+  // A warrior who destroys a Dwemer machine takes its plates as scrap, in one
+  // write (warriorSpoilsFor, #8415).
+  yes('atomic item bundles are limited to the dungeon reward, harvests, the fish trap, a destroyed machine\'s scrap and starter supplies',
+      callers.join(',') === 'character/command,dungeon loot/give,outer/beginAppearance,outer/carcassPart,outer/collectFishTrap,outer/fish,outer/game,outer/warriorSpoilsFor');
   const reward=bodyOf('dungeon loot/give') || '';
   yes('the dungeon reward bundles its fixed gold and rolled goods into one inventory write',
       /if\(rolled\.gold>0\) goods\.push\(\{item:GOLD_DESC,count:rolled\.gold\}\)/.test(reward) &&
@@ -1043,7 +1045,7 @@ function goldDescriptors(text) {
     'place.item': 'the unbound scene container good on the place row; not a coin',
     'row.out': 'Grand Chef\'s second batch, the output of a Cook row of RECIPES_BY_ID (#1398), and section 5 says no recipe makes gold',
     'KEY_INGOT': 'puts back the iron ingot a key at a forge took a line before, when the key could not be handed over (#1637); an iron ingot, not a coin',
-    'NEEDS.waterItems.full': 'a bottle of water for the empty bottle a well took a line before, a constant of the needs block (#1382); Glacier Water, not a coin',
+    'NEEDS.waterItems.full': 'a bottle of water for the empty bottle a well took a line before, a constant of the needs block (#1382); Clean Water, not a coin',
     'fullDesc': 'the bottle of water fillBottle hands over for the empty bottle it took a line before, NEEDS.waterItems.full at a well or NEEDS.waterItems.river at the water bucket (#4790); water, not a coin',
     'NEEDS.waterItems.empty': 'puts back the empty bottle a well took, when the water could not be handed over (#1382); not a coin',
     'CUFFS_DESC': 'one pair of Prisoner\'s Cuffs (10e039:Skyrim.esm, clothing), a constant of the cuffs block (#2573): issued to a guard with none at most once a day, or moved from guard to prisoner and back, never gold'
