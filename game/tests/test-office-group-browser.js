@@ -76,7 +76,29 @@ const expression = C.readText + ';(' + (function (sources) {
   var before = lines.length; agree();
   yes('Disband asks first, then sends', lines.length === before + 1 && last() === sent('disband', 'book:a'));
 
+  // ---- the logo's picture
+  var PIC = 'data:image/webp;base64,UklGRg==', pics = function () { return root.querySelectorAll('.g-logo img').length; };
+  view([bee({ logo: { state: '', has: false } })]); menu.openTab('group-book:a-overview');
+  yes('with no picture there is one button, and the letter is the logo', !!named('Send a picture') && !named('Send another') && !named('Remove') && pics() === 0);
+  press('Send a picture');
+  yes('it asks the server', last() === sent('logo', 'book:a'));
+  view([bee({ logo: { state: 'asked', has: false } })]);
+  yes('then it says where the picture goes', /Send it with \/logo in Discord/.test(root.textContent) && !!named('Remove'));
+  view([bee({ logo: { state: 'sent', has: false } })]);
+  yes('and that staff have it', /Staff have it/.test(root.textContent));
+  view([bee({ logo: { state: 'refused', has: false } })]);
+  yes('or refused it, and it can be sent again', /Staff refused it/.test(root.textContent) && !!named('Send another') && !named('Remove'));
+  view([bee({ logo: { state: '', has: true } })]);
+  type('Motto', 'Kept'); menu.setLogos({ 'book:a': PIC });
+  yes('an approved picture is the logo everywhere on the page, and nothing typed is lost', pics() === 2 && field('Motto').value === 'Kept' && root.querySelector('.g-logo img').src === PIC);
+  press('Remove');
+  yes('Remove takes it off', last() === sent('logooff', 'book:a'));
+  menu.setLogos({});
+  yes('and the letter is back', pics() === 0);
+  type('Motto', bee().look.motto);
+
   // ---- People
+  view([bee(), guild], { business: true });
   menu.openTab('group-book:a-people');
   press('Invite somebody near you'); press('Sera <x>');
   yes('Invite sends the person near by their id', last() === sent('invite', 'book:a', 'ff000004'));

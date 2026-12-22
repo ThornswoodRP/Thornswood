@@ -344,6 +344,7 @@ game\gamemode\event-handlers.ts 1
 game\gamemode\farming.ts 4
 game\gamemode\furniture.ts 5
 game\gamemode\gathering-stations.ts 2
+game\gamemode\groups.ts 7
 game\gamemode\hair-dye.ts 5
 game\gamemode\hold-economy.ts 5
 game\gamemode\idle.ts 2
@@ -364,7 +365,7 @@ game\gamemode\social.ts 18
 game\gamemode\spoilage.ts 10
 game\gamemode\spoils.ts 1
 game\gamemode\staff-crafting.ts 1
-game\gamemode\staff-spells.ts 11
+game\gamemode\staff-spells.ts 2
 game\gamemode\staff.ts 9
 game\gamemode\strength-weapons.ts 1
 game\gamemode\stuck.ts 7
@@ -380,7 +381,7 @@ game\gamemode\warrior-maneuvers.ts 3
 game\gamemode\world-stage.ts 7
 game\merchant-trading.js 6
 game\plugins\thornswood-emotes.js 5
-game\plugins\thornswood-front.js 177
+game\plugins\thornswood-front.js 176
 game\plugins\thornswood-mark.js 3
 game\plugins\thornswood-test.js 3
 game\plugins\thornswood-voice.js 4

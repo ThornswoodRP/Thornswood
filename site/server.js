@@ -76,6 +76,7 @@ require('./lib/ledger');
 require('./lib/takeback');
 require('./lib/live');
 require('./lib/pcs');
+require('./lib/logos');
 require('./lib/sessions');
 const { retentionSweep } = require('./lib/retention');
 const { rereadTrouble } = require('./lib/trouble');

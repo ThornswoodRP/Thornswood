@@ -109,6 +109,7 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodStorageLine` | property.ts | descriptor (the container), since #7471 | view |
 | `thornswoodBoxView` | property.ts | no form id | view |
 | `thornswoodOfficeView` | office.ts | no form id | view |
+| `thornswoodLogos` | office.ts | no form id | view |
 | `thornswoodHallBoard` | office.ts | no form id | view |
 | `thornswoodShrinePrayer` | asking-staff.ts | no form id | order |
 | `thornswoodBoardOpen` | property.ts | no form id | order |

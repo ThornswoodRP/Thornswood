@@ -174,6 +174,14 @@ in `site/lib/members.js`). The seats channels the Leaders' buttons were in are
 retired: the bot takes the buttons down when it starts (`bot_panels_down.py`)
 and `-Prune` deletes the channels.
 
+`/logo` sends the logo picture of somebody's business, faction or hold
+(`bot_logos.py`, #9838), after they press Send a picture on its Overview page
+in the game. The bot cuts it to 128 pixels square and posts it in
+`#staff-updates` with Approve and Refuse, which only staff may press. The site
+holds whose turn it is and the approved picture until the game takes it
+(`site/lib/logos.js`). Anybody may run `/logo`; with no picture asked for, it
+says where to press.
+
 ### Testing
 
 The Playtesters category (Testing until #3317): `#test-tasks` (a forum),

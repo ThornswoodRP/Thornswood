@@ -87,6 +87,13 @@ buildings the owner holds, and who is taken in: by invite, anybody may ask,
 or closed. A role with Look sets all of it. Rename and Disband are the
 owner's; Disband asks first.
 
+A picture can stand in for the letter or the sigil. Send a picture says to
+send it in the Thornswood Discord with `/logo`, from the account the
+character is on. The bot cuts it to a square and puts it in #staff-updates,
+where staff press Approve or Refuse, and the page says which it is at. An
+approved one shows within five minutes, to the group only. Remove takes it
+off, and the letter or the sigil is back.
+
 ## Roles
 
 The owner makes the roles and says what each may do, on a table: a row for

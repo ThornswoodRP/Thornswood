@@ -303,7 +303,7 @@ const VIEWS = ['thornswoodCharacter', 'thornswoodNeeds', 'thornswoodNear', 'thor
 // the favourites go out the same way so the menus mark them again (#9059).
 // So do their groups' pages (#9838).
 const CLOCKS = ['thornswoodAlchemyLearn', 'thornswoodSpoilPack', 'thornswoodDown', 'thornswoodMapMarkersShow',
-                'thornswoodFavoritesShow', 'thornswoodOfficeView'];
+                'thornswoodFavoritesShow', 'thornswoodOfficeView', 'thornswoodLogos'];
 function unstamped(v) {
   if (!v || typeof v !== 'object') { return v; }
   const o = Object.assign({}, v); delete o.at; return o;

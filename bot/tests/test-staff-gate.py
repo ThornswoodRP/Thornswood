@@ -89,6 +89,9 @@ COMMANDS = {
     # Read-only. The real callback's permitted and refused viewers are
     # exercised alongside forum setup in test-testing-channels.py.
     'test-queue': FORUM,
+    # Anybody; the site says whether they pressed Send a picture in the game.
+    # test-group-logos.py runs it and its two staff buttons.
+    'logo': ANYBODY,
 }
 
 # Persistent buttons and menus, by their custom_id. One ending in a colon is

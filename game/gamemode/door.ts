@@ -1123,6 +1123,8 @@
             if(events&&events.refresh)try{events.refresh();}catch(e){note('the events menu could not refresh roles: '+e);}
             var groups=globalThis.__thornswoodBooks;
             if(groups&&groups.siteRead)try{var read=load();groups.siteRead(function(pid){return read&&read.ownerFacts[pid]?read.ownerFacts[pid].roles:null;});}catch(e){note('the factions could not tell the site who is in them: '+e);}
+            var office=globalThis.__thornswoodOffice;
+            if(office)try{office.logosRead(doc.logos);}catch(e){note('the groups could not read what became of their logo pictures: '+e);}
             tell(true);
           } catch (e) {
             note('could not write ' + FILE + ': ' + e);
@@ -1151,7 +1153,8 @@
     ASK THE SITE TO DO SOMETHING (#2551): a POST of JSON to the site the door
     names, with the door's key in the X-Thornswood-Key header, the way the
     list is fetched. Asked today: a Jarl's office change (/api/office) and
-    who is in a faction (/api/faction, groups.ts). done(why, doc): why is '' when the site answered with JSON,
+    who is in a faction (/api/faction, groups.ts) and a group's logo picture
+    (/api/logo, office.ts). done(why, doc): why is '' when the site answered with JSON,
     and otherwise says what went wrong in words; doc is the site's answer.
     Never retried here: an office that did not go through is the Jarl's to
     press again, told why.
