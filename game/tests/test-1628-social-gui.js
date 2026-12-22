@@ -36,24 +36,7 @@ function read(...bits) {
   return fs.readFileSync(path.join(REPO_DIR, ...bits), 'utf8').split(CR).join('');
 }
 const src = read('game', 'gamemode.js');
-/*
-  One topic of the help panel (#1633), as a fresh install reads it: /help's
-  topics moved out of the gamemode into game/ui/thornswood-help.js, each a
-  list of paragraphs made from the key names.
-*/
-function helpTopic(id) {
-  const page = fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-help.js'), 'utf8')
-    .split(String.fromCharCode(13)).join('');
-  const a = page.indexOf('  var TOPICS = [');
-  const b = a < 0 ? -1 : page.indexOf('\n  ];\n', a);
-  const k = /var keys = (\{[\s\S]*?\});/.exec(page);
-  if (a < 0 || b < 0 || !k) { return ''; }
-  try {
-    const topics = new Function('return ' + page.slice(page.indexOf('[', a), b + 4))();
-    const t = topics.filter(function (x) { return x.id === id; })[0];
-    return t ? t.text(new Function('return ' + k[1])()).join(' ') : '';
-  } catch (e) { return ''; }
-}
+const helpTopic = require('../../tests/fixtures/help-topics.js');
 const panelSrc = read('game', 'ui', 'thornswood-party.js');
 
 let pass = 0, fail = 0;
@@ -102,8 +85,8 @@ if (helpBlock) {
   yes('/help names none of the six' + (named.length ? ' (names: ' + named.join(', ') + ')' : ''), named.length === 0);
   // The help is a panel since #1633: its People topic, as a fresh install reads it.
   const people = helpTopic('people');
-  yes('the help panel\'s People names none of the six, and says a request is answered with Accept or Refuse on its prompt',
-      namesAny(people).length === 0 && /Answer a request with Accept or Refuse on its prompt\./.test(people));
+  yes('the help panel\'s People names none of the six, and the key for each',
+      namesAny(people).length === 0 && /H trade\nP invite to your party\nY add as a friend\nL mute/.test(people));
 }
 
 /*
@@ -205,6 +188,34 @@ if (social && trade && commands) {
     w.person(D, 'Far', 104, [90000, 0, 0]);
     w.soc.nearTick();
     const v = w.soc.view(A);
+    yes('the online roster includes self first, and only Stranger names for unknown characters',
+        v.online[0].me && v.online[0].name === 'Bjorn' && v.online.length === 4 &&
+        v.online.slice(1).every(function (row) { return row.name === 'Stranger'; }));
+    yes('relative nearest order carries no coordinates, and uses same-cell distance',
+        v.online.find(function (row) { return row.p === 102; }).nearest <
+        v.online.find(function (row) { return row.p === 104; }).nearest &&
+        v.online.every(function (row) { return !row.pos && !row.cell; }));
+    w.g.__thornswoodStaffTools = { isInvisible: function (id) { return id === D; } };
+    yes('the online roster omits invisible staff', !w.soc.view(A).online.some(function (row) { return row.p === 104; }));
+    yes('an invisible character can still see their own roster entry', w.soc.view(D).online[0].me);
+    w.g.__thornswoodCommandRoles = {staff:function(pid){return pid===101;},admin:function(pid){return pid===101;}};
+    yes('staff roster is privileged, including exact character names',
+        w.soc.view(A).staffOnline.some(function(r){return r.p===104 && r.name==='Far';}) &&
+        w.soc.view(A).staffAdmin && w.soc.view(B).staffOnline===null);
+    delete w.g.__thornswoodCommandRoles;
+    delete w.g.__thornswoodStaffTools;
+    yes('blocking cancels standing social offers and starts the personal mute switches',
+        !w.soc.offer('friend',B,A) && w.soc.setBlocked(A,102,'Stranger',true) && !w.soc.standingOffer(101) &&
+        w.soc.stateOf(A).muted[102] && w.soc.stateOf(A).textOff[102]);
+    yes('a blocked person cannot make requests in either direction',
+        !!w.soc.offer('party',B,A) && !!w.soc.offer('trade',A,B));
+    yes('the blocked peer receives the reciprocal audio mute',!!w.soc.view(B).muted[101]);
+    yes('the blocker can toggle their own mute without making themselves audible to the blocked person',
+        !w.soc.toggleMute(A,102,'Stranger') && !!w.soc.view(B).muted[101]);
+    w.soc.setBlocked(A,102,'Stranger',false);
+    yes('unblock clears the reciprocal restriction but preserves personal text switches',
+        !w.soc.view(B).muted[101] && !!w.soc.stateOf(A).textOff[102] && !w.soc.offer('friend',B,A));
+    w.soc.takeOffer(101); w.soc.toggleText(A,102,'Stranger');
     const ids = (v.near || []).map(function (r) { return r.id; });
     yes('N1 Near you is the look prompt\'s near list: the two standing close',
         ids.length === 2 && ids.indexOf(hexB) !== -1 && ids.indexOf(hexC) !== -1);

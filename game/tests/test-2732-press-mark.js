@@ -174,23 +174,28 @@ const PANELS = {
   'thornswood-furniture.js': { say: 1 },
   'thornswood-box.js': { say: 1 },
   'thornswood-bridge.js': { typed: 2 },
+  'thornswood-carcass.js': { say: 1 },
+  'thornswood-fishing.js': { say: 1 },
   'thornswood-journal.js': { say: 1 },
   'thornswood-maneuvers.js': { say: 1 },
+  'thornswood-menu-kit.js': { say: 2 },
   'thornswood-merchant.js': { say: 1 },
   'thornswood-party.js': { say: 1 },
   'thornswood-preserve.js': { say: 1 },
   'thornswood-repair.js': { say: 1 },
   'thornswood-ride.js': { say: 1 },
   'thornswood-dungeon.js': { say: 1 },
+  'thornswood-dungeons.js': { say: 1 },
+  'thornswood-pet.js': { say: 1 },
   'thornswood-ship.js': { say: 1 },
-  'thornswood-skills.js': { say: 5 },
+  'thornswood-skills.js': { say: 4 },
   'thornswood-stall.js': { say: 1 },
   'thornswood-trade.js': { say: 1 },
   'thornswood-treat.js': { say: 1 }
 };
 /* What the free names in a call stand for when it is run. */
 const SAMPLE = {
-  line: '/party leave', text: '/me waves',
+  line: '/party leave', text: '/me waves', key: 'shove',
   r: { key: 'shove', b: 'b1' }, gst: { pid: 5 },
   h: { text: '/me waves', at: Date.now() },
   target: { line: '/board-unpin-v1 ["windhelm",1,1000]' }
@@ -228,8 +233,8 @@ for (const s of sites) {
   const c = chatPage();
   const run = function () {
     const held = ['/me waves'];
-    return new Function('window', 'n', 'line', 'text', 'held', 'r', 'gst', 'target', 'h', 'return ' + s.callee + '.' + s.kind + '(' + s.args + ');')(
-      c.win, c.net, SAMPLE.line, SAMPLE.text, held, SAMPLE.r, SAMPLE.gst, SAMPLE.target, SAMPLE.h);
+    return new Function('window', 'n', 'line', 'text', 'held', 'r', 'gst', 'target', 'h', 'key', 'return ' + s.callee + '.' + s.kind + '(' + s.args + ');')(
+      c.win, c.net, SAMPLE.line, SAMPLE.text, held, SAMPLE.r, SAMPLE.gst, SAMPLE.target, SAMPLE.h, SAMPLE.key);
   };
   let threw = '';
   try { run(); } catch (e) { threw = String(e && e.message); }

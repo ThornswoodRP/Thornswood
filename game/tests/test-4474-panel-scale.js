@@ -70,7 +70,13 @@ const PANELS = {
   'thornswood-journal.js': 'thornswoodJournal.open()',
   'thornswood-skills.js': 'thornswoodSkills.open()',
   // The door into a dungeon (#8088).
-  'thornswood-dungeon.js': "thornswoodDungeon.setData({ open: true, name: 'Bleak Falls Barrow', tier: 2, tierWord: 'Tier 2', of: 4, enemies: 'Its enemies have a quarter more health and hit a tenth harder.', chests: 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.', inside: '2 other people are inside now, 1 of them from your party.', people: 2, party: 1, note: '' })"
+  'thornswood-dungeon.js': "thornswoodDungeon.setData({ open: true, name: 'Bleak Falls Barrow', tier: 2, tierWord: 'Tier 2', of: 4, enemies: 'Its enemies have a quarter more health and hit a tenth harder.', chests: 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.', inside: '2 other people are inside now, 1 of them from your party.', people: 2, party: 1, note: '' })",
+  // The fishing panel: a catch, with its two buttons.
+  'thornswood-fishing.js': "thornswoodFishing.setData({ open: true, stage: 'result', token: 'a', caught: true, text: 'Salmon \u00b7 9 lb \u00b7 +15 XP' })",
+  // The carcass panel (#9215).
+  'thornswood-carcass.js': "thornswoodCarcass.setData({ open: true, name: 'Sabre Cat', note: 'You field dress the Sabre Cat.', steps: [{ step: 'dress', label: 'Field dress', parts: [], done: true, empty: false, can: false }, { step: 'skin', label: 'Skin', parts: ['Sabre Cat Pelt'], done: false, empty: false, can: false, busy: true, ms: 2000, of: 4000 }, { step: 'harvest', label: 'Harvest', parts: ['Sabre Cat Tooth', 'Eye of Sabre Cat'], done: false, empty: false, can: false }, { step: 'butcher', label: 'Butcher', parts: [], done: false, empty: true, can: false }] })",
+  // A stray in its den (#8109).
+  'thornswood-pet.js': "thornswoodPet.setData({ open: true, title: 'A stray dog', lines: ['A stray dog has made its den here. It watches you, wary but not hostile.'], meets: [{ ok: true, text: 'You found it in tier 4 of Bleak Falls Barrow.' }, { ok: false, text: 'You carry 1 of the 3 pieces it wants.' }], note: '', buttons: [{ do: 'close', label: 'Leave' }, { do: 'tame', label: 'Tame', go: true, off: true }] })"
 };
 const SIZES = [[1920, 1080], [2560, 1440], [3440, 1440], [3840, 2160]];
 
@@ -79,6 +85,7 @@ const scalePath = path.join(UI, 'thornswood-scale.js');
 // nothing read from disk goes over the DevTools socket, CodeQL alert 334).
 const sources = {
   bridge: C.fileUrl(path.join(UI, 'thornswood-bridge.js')),
+  theme: C.fileUrl(path.join(UI, 'thornswood-theme.js')),
   scale: fs.existsSync(scalePath) ? C.fileUrl(scalePath) : '',
   panels: {}
 };
@@ -88,7 +95,7 @@ for (const f of Object.keys(PANELS)) { sources.panels[f] = C.fileUrl(path.join(U
    frame of its own, measured once drawn. */
 function expression() {
   return C.readText + ';\n(' + (async function (AT, PANELS, SIZES) {
-    var S = { bridge: readText(AT.bridge), scale: AT.scale ? readText(AT.scale) : '', panels: {} };
+    var S = { bridge: readText(AT.bridge), theme: readText(AT.theme), scale: AT.scale ? readText(AT.scale) : '', panels: {} };
     Object.keys(AT.panels).forEach(function (f) { S.panels[f] = readText(AT.panels[f]); });
     function frame(w, h) {
       return new Promise(function (ok) {
@@ -114,6 +121,7 @@ function expression() {
             win.skyrimPlatform = { sendMessage: function () {} };
             win.THORNSWOOD = { textSize: text };
             win.eval(S.bridge);
+            win.eval(S.theme);
             if (S.scale) { win.eval(S.scale); }
             win.eval(S.panels[files[i]]);
             win.eval(PANELS[files[i]]);
@@ -180,12 +188,12 @@ async function main() {
   const settings = read(path.join(UI, 'thornswood-settings.js'));
   const front = read(path.join(ROOT, 'game', 'plugins', 'thornswood-front.js'));
   yes('E the Settings panel offers the text sizes and asks the front to set TextSize',
-      /data-text="/.test(settings) && /tell\('set TextSize ' \+/.test(settings) && /state\.textChoices/.test(settings));
+      /chips\('TextSize', state\.textChoices\.map\(/.test(settings) && /tell\('set ' \+ what\)/.test(settings));
   yes('E the front offers 100, 115, 130 and 150, reads TextSize, and anything else is 100',
-      /const TEXT_SIZE_CHOICES = \[100, 115, 130, 150\];/.test(front) && /TextSize\\s\*=/.test(front) &&
+      /const TEXT_SIZE_CHOICES = \[100, 115, 130, 150\];/.test(front) && /iniNumber\(text, 'TextSize', 100\)/.test(front) &&
       /TEXT_SIZE_CHOICES\.indexOf\(v\) >= 0 \? v : 100/.test(front));
   yes('E the front writes TextSize from the panel, 100 taking its line out',
-      /name === 'TextSize'/.test(front) && /value = v === 100 \? null : String\(v\);/.test(front));
+      /name === 'TextSize'/.test(front) && /changes = \[\[name, v === 100 \? null : String\(v\)\]\];/.test(front));
   yes('E the front hands the page textSize and has every panel fitted again',
       /c\.textSize=' \+ TEXT_SIZE/.test(front) && /window\.thornswoodScale\.settings\(\)/.test(front) &&
       (front.match(/textSize: TEXT_SIZE/g) || []).length === 3);

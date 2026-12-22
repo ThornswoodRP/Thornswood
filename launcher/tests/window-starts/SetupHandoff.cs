@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -7,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace Thornswood.Tests
 {
@@ -39,7 +41,6 @@ namespace Thornswood.Tests
                 Put(package, "Game/" + plugin, "packaged plugin");
                 if (success) Put(package, "Game/" + client, "packaged client");
                 Put(package, "config.json", "{\"Channel\":\"dev\"}");
-                Put(package, "applied.txt", "fixture-pack\n");
 
                 Type choiceType = TypeOf("InstallChoice");
                 object choice = Activator.CreateInstance(choiceType, true);
@@ -70,36 +71,42 @@ namespace Thornswood.Tests
                     try
                     {
                         ((CheckBox)Field("chkOwn")).IsChecked = true;
+                        windowType.GetMethod("ShowReady", Instance).Invoke(window, null);
                         ((CheckBox)Field("chkAge")).IsChecked = true;
                         foreach (var box in (CheckBox[])Field("agree")) box.IsChecked = true;
                         var install = (Button)Field("btnGo");
                         Require(install.IsEffectivelyEnabled && install.IsEffectivelyVisible, "Install is not available");
                         var close = (Button)Field("btnClose");
+                        // The button is Stop for the whole install (#5272), so
+                        // the install has finished when it says Open Thornswood,
+                        // and has not when it says Close.
                         close.PropertyChanged += (_, e) =>
                         {
-                            if (e.Property == Button.IsEnabledProperty && close.IsEnabled)
+                            if (e.Property == Button.ContentProperty && (Equals(close.Content, "Open Thornswood") || Equals(close.Content, "Close")))
                                 Dispatcher.UIThread.Post(VerifyAndClose);
                         };
                         install.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                        Require(!close.IsEnabled && ((TextBox)Field("txtLog")).IsVisible, "the Install button did not start the worker");
+                        Require(close.IsEnabled && Equals(close.Content, "Stop") && ((Button)Field("btnLog")).IsVisible && !((TextBox)Field("txtLog")).IsVisible, "the Install button did not start the worker with Stop on and the log optional");
                     }
-                    catch (Exception e) { fault = e; window.Close(); }
+                    catch (Exception e) { fault = e; Shut(); }
                 }
 
                 void VerifyAndClose()
                 {
                     try
                     {
-                        Require((bool)Field("finished"), "Close was enabled before the worker finished");
+                        Require((bool)Field("finished"), "the last button showed before the worker finished");
+                        Require(Equals(((Button)Field("btnClose")).Content, success ? "Open Thornswood" : "Close"), "the last button says " + ((Button)Field("btnClose")).Content);
                         Require(window.IsVisible && !done.IsCompleted && opens == 0, "setup did not wait for Close");
-                        string body = ((TextBlock)Field("txtBody")).Text;
                         string log = ((TextBox)Field("txtLog")).Text;
                         if (success)
                         {
-                            Require(body.StartsWith("Installed.", StringComparison.Ordinal) && log.Contains("Next, in Thornswood:", StringComparison.Ordinal), "the next steps are not shown: " + body);
+                            var page = (StackPanel)Field("followUp");
+                            string shown = string.Join("\n", page.GetVisualDescendants().OfType<TextBlock>().Select(b => b.Text));
+                            Require(page.IsVisible && shown.Contains("1. ") && shown.Contains("Play") && shown.Contains("Unchanged") && shown.Contains("Made after Vortex deploys") && !((TextBox)Field("txtLog")).IsVisible, "the next steps are not shown: " + shown);
                             Require(File.ReadAllText(record) == root + "\r\n", "the install record does not name the scratch root");
                             Require(File.Exists(Path.Combine(root, "Profile/accepted.json")), "the agreements were not recorded");
-                            Bytes(root, "Profile/applied.txt", "fixture-pack\n");
+                            Require(!File.Exists(Path.Combine(root, "Profile/applied.txt")), "setup still lays down applied.txt, which nothing reads (#7234)");
                             Bytes(root, "Profile/Payload/" + plugin, "packaged plugin");
                             Bytes(root, "Profile/Payload/" + client, "packaged client");
                             using var config = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "config.json")));
@@ -107,7 +114,8 @@ namespace Thornswood.Tests
                         }
                         else
                         {
-                            Require(body.StartsWith("1 check failed.", StringComparison.Ordinal) && log.Contains("[MISS] Multiplayer"), "the failed check is not explained: " + body);
+                            string why = ((TextBlock)Field("txtWhy")).Text;
+                            Require(why.StartsWith("1 check failed.", StringComparison.Ordinal) && log.Contains("[MISS] Multiplayer"), "the failed check is not explained: " + why);
                             Require(!File.Exists(record), "a refused install wrote the root record");
                         }
                         Bytes(game, "Data/Skyrim.esm", "original Steam bytes");
@@ -119,11 +127,19 @@ namespace Thornswood.Tests
                         if (!(bool)Field("installing"))
                         {
                             var close = (Button)Field("btnClose");
-                            if (close.IsEffectivelyEnabled && Equals(close.Content, "Close"))
+                            if (close.IsEffectivelyEnabled && (bool)Field("finished"))
                                 close.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                            else window.Close();
+                            else Shut();
                         }
                     }
+                }
+
+                // Past the window's own question about closing, which nobody
+                // here would answer.
+                void Shut()
+                {
+                    windowType.GetField("finished", Instance).SetValue(window, true);
+                    window.Close();
                 }
 
                 object Field(string name) => windowType.GetField(name, Instance).GetValue(window);

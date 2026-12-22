@@ -6,10 +6,10 @@ const os = require('os');
 const path = require('path');
 const lc = require('./launcher-csc');
 const root = path.resolve(__dirname, '..');
-const files = ['VoiceSession', 'VoiceGameProcess', 'VoiceLoop', 'VoicePeer', 'VoiceStun', 'VoiceMix', 'VoiceMeter', 'VoiceHrtf', 'Swallow', 'Failure']
+const files = ['VoiceSession', 'VoiceCaptions', 'VoiceGameProcess', 'VoiceLoop', 'VoicePeer', 'VoiceOpusIn', 'VoiceForward', 'VoiceStun', 'VoiceMix', 'VoiceMeter', 'VoiceHrtf', 'Swallow', 'Failure']
   .map((n) => path.join(root, 'launcher', 'app', n + '.cs'));
 files.push(path.join(__dirname, 'voice-launcher', 'StandIns.cs'), path.join(__dirname, 'voice-launcher', 'Driver.cs'), path.join(__dirname, 'voice-launcher', 'HrtfTool.cs'),
-  path.join(__dirname, 'voice-launcher', 'ShutdownCases.cs'),
+  path.join(__dirname, 'voice-launcher', 'ShutdownCases.cs'), path.join(__dirname, 'voice-launcher', 'CaptionCases.cs'),
   path.join(__dirname, 'voice-pair-restart', 'PairRestartCases.cs'));
 const ice = fs.readFileSync(path.join(root, 'launcher', 'app', 'VoiceIce.cs'), 'utf8');
 const binding = 'bound = DefaultLocal();';

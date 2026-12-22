@@ -4,6 +4,7 @@
 //     node game/tests/test-4419-k-panel-keyboard.js
 //
 // #4419. The K panel's actions (the Office page's Stop, Remove, Name,
+// which are the Esc menu's Office tab since 14 Dec 2026 and checked there,
 // Confirm, Drop and Propose, the apprentice Take on and End, Dye my hair and
 // Offer to dye, Use on Font of Magic, Read again on Needs, the profession
 // guide tabs, the weave choice, the footer's Change character, Help,
@@ -27,6 +28,7 @@ const makePage = require('../../tests/fixtures/panel-page');
 const root = path.join(__dirname, '../..');
 const source = fs.readFileSync(process.env.SKILLS_UI || path.join(root, 'game/ui/thornswood-skills.js'), 'utf8')
   .split(String.fromCharCode(13)).join('');
+const menuSource = require('../../tests/fixtures/esc-menu').source();
 let pass = 0, fail = 0;
 function yes(label, ok) { console.log((ok ? 'PASS ' : 'FAIL ') + label); ok ? pass++ : fail++; }
 
@@ -40,7 +42,7 @@ function yes(label, ok) { console.log((ok ? 'PASS ' : 'FAIL ') + label); ok ? pa
     const name = m[1];
     if (/^el[A-Z]/.test(name)) continue;   // the footer: checked in its markup below
     const before = source.slice(Math.max(0, m.index - 4000), m.index);
-    const made = [...before.matchAll(new RegExp('var ' + name + " = el\\('(\\w+)',\\s*'([^']*)", 'g'))].pop();
+    const made = [...before.matchAll(new RegExp('var ' + name + "\\s*=\\s*el\\('(\\w+)',\\s*'([^']*)", 'g'))].pop();
     if (!made) { bad.push(name + ' (no el() found)'); continue; }
     const tag = made[1], cls = made[2];
     seen.push(name + ':' + tag + '.' + (cls.split(' ')[0] || ''));
@@ -55,8 +57,27 @@ function yes(label, ok) { console.log((ok ? 'PASS ' : 'FAIL ') + label); ok ? pa
   for (const label of ['Read again', 'Take on', 'Dye my hair', 'Offer to dye', 'Put this away']) {
     yes('S "' + label + '" is made as a button', new RegExp("el\\('button', 'act', '" + label + "'\\)").test(source));
   }
-  yes('S the Office page\'s actions (Stop, and Remove, Name, Confirm, Drop, Propose through officeButton) are buttons',
-      /var stop = el\('button', 'stop', 'Stop'\)/.test(source) && /function officeButton[\s\S]{0,80}el\('button', 'stop', text\)/.test(source));
+  yes('S Stop, and the Esc menu\'s Office tab actions (Remove, Name, Confirm, Drop, Propose through officeButton), are buttons',
+      /var stop = el\('button', 'stop', 'Stop'\)/.test(source) && /function officeButton[\s\S]{0,80}el\('button', 'stop', text\)/.test(menuSource));
+  {
+    // The Esc menu: every element it gives a click handler is a button too, or
+    // a table row that Tab reaches and Enter picks (K.table).
+    const mbad = [], mseen = [];
+    const mre = /(\w+)\.onclick\s*=/g;
+    let mm;
+    while ((mm = mre.exec(menuSource))) {
+      const before = menuSource.slice(Math.max(0, mm.index - 4000), mm.index);
+      const made = [...before.matchAll(new RegExp("\\b" + mm[1] + "\\s*=\\s*el\\('(\\w+)'", 'g'))].pop();
+      if (!made) { mbad.push(mm[1] + ' (no el() found)'); continue; }
+      mseen.push(mm[1]);
+      const near = menuSource.slice(Math.max(0, mm.index - 300), mm.index + 400);
+      if (made[1] === 'tr' && new RegExp('\\b' + mm[1] + '\\.tabIndex = 0').test(near) &&
+          new RegExp('\\b' + mm[1] + "\\.onkeydown = [^\\n]*'Enter'").test(near)) continue;
+      if (made[1] !== 'button') mbad.push(mm[1] + ' is a ' + made[1]);
+    }
+    yes('S every action on the Esc menu is a button, or a row Tab and Enter work (' + mseen.length + ' read' + (mbad.length ? '; not: ' + mbad.join(', ') : '') + ')',
+        mseen.length >= 7 && mbad.length === 0);
+  }
   yes('S the guide tabs and the weave choice are buttons',
       /var tab = el\('button', 'half'/.test(source) && (source.match(/var h = el\('button', 'half'/g) || []).length === 2);
   yes('S Use on Font of Magic and the skill plus are buttons',

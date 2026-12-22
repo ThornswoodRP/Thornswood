@@ -32,7 +32,7 @@ It moves both ways, toward whatever the place is worth.
 | Up to 85 | Hot |
 | Above 85 | Burning |
 
-The Body page on K says the reading, whether you are warming or
+The Body page in the Esc menu says the reading, whether you are warming or
 cooling, the target, the roof, the night, the fire, what weather and
 height are worth, what your clothes are worth against everyday clothes,
 and every worn piece it can see, with what each is worth.
@@ -182,7 +182,7 @@ both blow at 85 and both are rain. The names can: `SkyrimStormRain`
 and `SkyrimStormSnow` are storms, and `SkyrimOvercastRain` and
 `SkyrimOvercastSnow` are not. Of the skies the season rolls, the
 storms are Cathedral's storm rain and its three storm snows, so about
-half of rain and over half of snow is a storm. The Body page on K says
+half of rain and over half of snow is a storm. The Body page in the Esc menu says
 so when you are in one. The slowdown is on the person, and that covers
 all travel there is: nobody can ride a horse here (a press on a horse
 goes to the server, which answers it with nothing), so you cross a
@@ -228,6 +228,24 @@ and the high mountains are the snowy climates. A mild climate moves 5
 from snow onto clear, and snow may land on 0. Whiterun, the Rift, and
 Falkreath are the mild climates. Every other climate uses the table
 as it is written.
+
+### Where one climate ends and the next begins
+
+Each square of the map, 4,096 units a side, has one climate (Patrick,
+20 Dec 2026, A on q-8984-climate-edges; #8984). A square is the high
+mountains when most of its land is above 6,000 units, the same height
+the table above uses. Any other square of Tamriel has the climate of
+the hold capital nearest the square's middle, and any other square of
+Solstheim has Solstheim's own. The walled cities lie in Tamriel's
+squares. So the sky changes only when you walk into a square of
+another climate, never with a step up or down a slope. Before, the
+climate was your own height and the capital nearest your step, read
+every second and a half, and a walk along a slope near 6,000 units
+changed the sky three times in three seconds. `scripts/dev/Build-ClimateCells.py`
+reads the mountain squares out of the land in the plugins.
+
+A new climate under the sky you already have forces nothing: the sky
+on screen is already that one.
 
 One roll is one climate, and everybody standing in it has that sky.
 It lasts 20 to 60 real minutes, a whole number of minutes, each
@@ -328,7 +346,7 @@ time that fire was active. Time logged out gains no warmth from it.
 
 The Body page names a fire on you separately from a nearby fire and its
 distance. Its current reading, target and worn pieces are the server's
-snapshot when K opens or you press Read again.
+snapshot when Needs opens or you press Read again.
 
 The server takes "I am on fire" only from someone it measures in a flame's
 coals, or who caught fire from someone else (#4722). Anyone else saying it
@@ -455,7 +473,7 @@ heals. The server is not told where the fire touched, and the flames
 cover the whole body, so it is everything worn and not one part.
 
 The server reads equipment. A piece handed to the client inside its own
-game and never seen by the server cannot count. The Body page on K
+game and never seen by the server cannot count. The Body page in the Esc menu
 says so.
 
 ## A meal
@@ -480,7 +498,7 @@ The place targets, the weather numbers, the fire of 34 at 300 units,
 the water classes, the clothing table, the 60 degrees a whole person
 is worth, the cap of 0.80, the quarter past 50, everyday clothes' 10,
 the weight of what you wear, the settle times, the fire and the tents
-measured every second, the on-fire damage, the spread, and the Body page on K are in
+measured every second, the on-fire damage, the spread, and the Body page in the Esc menu are in
 the server. The bar on screen runs the server's curve between records
 and measures the fire every frame from the fires the server sends.
 

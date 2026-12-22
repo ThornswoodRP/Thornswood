@@ -263,6 +263,32 @@ yes('onTakeItem, onPutItem, onDropItem and onPickUpItem log gold', /ledgerTake\.
     yes('a ledger that throws still leaves the answer true', hctx.mp.onPickUpItem(1, 2, 0xf, 3, 0) === true);
   }
 }
+// The confirmed native loot event must deliver only the exact amount to the owner.
+{
+  const notice = slice(GM, 'function lootNotice(actorId, goods) {', '\n}');
+  const handler = slice(GM, "mp.onLootTaken = guard('onLootTaken', function", '\n});');
+  const sent = [], dungeonReceipts = [];
+  let ready = true;
+  const fixture = {
+    mp: {get: () => 101}, guard: (_, f) => f,
+    chargenOf: () => ({stage:ready ? 'done' : 'race'}),
+    __thornswoodProperty: {itemName: entry => entry.baseId === 7 ? 'Wolf pelt' : 'something unknown'},
+    __thornswoodToProfile: (...args) => sent.push(args),
+    __thornswoodDungeons: {noteLoot: (...args) => dungeonReceipts.push(args)}
+  };
+  fixture.globalThis = fixture;
+  vm.runInNewContext(notice + '\n' + handler, fixture);
+  fixture.mp.onLootTaken(1, 50, 7, 5);
+  fixture.mp.onLootTaken(1, 1, 7, 1);
+  fixture.mp.onLootTaken(1, 50, 8, 5);
+  fixture.mp.onLootTaken(1, 50, 7, 0);
+  ready = false;
+  fixture.mp.onLootTaken(1, 50, 7, 1);
+  yes('confirmed loot is delivered only to the ready owner with the exact item count',
+    JSON.stringify(sent) === JSON.stringify([[101, 'Wolf pelt × 5', 'loot']]));
+  yes('dungeons receive only committed positive container receipts, including raw item IDs',
+    JSON.stringify(dungeonReceipts) === JSON.stringify([[1, 50, 7, 5], [1, 50, 8, 5], [1, 50, 7, 1]]));
+}
 yes('the privacy page says what the log keeps, who sees it and its 90 days',
     /\*\*Gold and trades\.\*\*/.test(PRIVACY) && /\*\*Gold and trades\*\*, each one above, are kept for 90 days/.test(PRIVACY) &&
     /the gold and trade log and the\s+gallery queue/.test(PRIVACY));
@@ -401,7 +427,10 @@ const dayOf = (t) => { const d = new Date(t); const two = (n) => (n < 10 ? '0' :
         kept.length === 2 && fs.existsSync(path.join(sdir, 'data', 'ledger', 'dev-' + dayOf(now) + '.jsonl')) &&
         !/"key"|"extra"|not kept/.test(read(mainFile)) && kept[0].from.account === '111111111111111111');
 
-    const staff = { cookie: cookieFor(LORE_ID, 'Lore') };
+    const ordinary = { cookie: cookieFor(LORE_ID, 'Lore') };
+    r = await ask('GET', '/api/ledger?server=main', ordinary);
+    yes('ordinary staff cannot read the admin ledger', r.status === 403);
+    const staff = { cookie: cookieFor(OWNER_ID, 'Owner') };
     r = await ask('GET', '/api/ledger?server=main&q=111111111111111111', staff);
     yes('staff find a row by the Discord account on either side (' + r.status + ')',
         r.status === 200 && r.json.rows.length === 1 && r.json.rows[0].gold === 5000 && r.json.keepDays === 90);
@@ -420,7 +449,7 @@ const dayOf = (t) => { const d = new Date(t); const two = (n) => (n < 10 ? '0' :
     r = await ask('GET', '/api/ledger?server=main');
     yes('and nor can nobody at all (' + r.status + ')', r.status === 401);
     r = await ask('GET', '/api/all', staff);
-    yes('the hub tells staff the Gold and trades page is a staff page', r.json && r.json.level && r.json.level.ledger === 'staff');
+    yes('the hub tells staff the Gold and trades page is an admin page', r.json && r.json.level && r.json.level.ledger === 'admin');
     r = await ask('GET', '/ledger', {});
     yes('and /ledger is the hub page (' + r.status + ')', r.status === 200 && /<script src="\/hub\.js"><\/script>/.test(r.body));
   } finally {

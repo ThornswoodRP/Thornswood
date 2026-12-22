@@ -50,6 +50,7 @@ const http = require('http');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const siteFiles = require('../../tests/site-files');
+const hubPage = require('../../tests/fixtures/hub-page');
 
 const ROOT = path.join(__dirname, '..', '..');
 const APP = path.join(ROOT, 'site');
@@ -70,13 +71,13 @@ function yes(what, cond) {
 // ---- what the files say ----------------------------------------------------
 // Linked accounts became a staff page with #1010: every staff role bans and
 // PKs there. Sessions and the inbox stay admin.
-yes('the hub Gallery and Linked accounts pages are staff pages and the other two stay admin',
-    /uploads: 'staff', linked: 'staff', sessions: 'admin', inbox: 'admin'/.test(SERVER));
+yes('the hub Gallery is a staff page and Linked accounts, Sessions and Inbox are admin',
+    /uploads: 'staff', linked: 'admin', sessions: 'admin', inbox: 'admin'/.test(SERVER));
 yes('the page gate reads admin as the admin pair and staff as w.dev',
     /LEVEL\[key\] === 'admin' \? !!w\.admin/.test(SERVER) &&
     /LEVEL\[key\] === 'staff' \? !!w\.dev/.test(SERVER));
 yes('the hub api gate lets staff in as well as a member',
-    /if \(!w\.member && !w\.dev\) return sendJson\(res, 401, \{ error: 'sign in first' \}\);/.test(SERVER));
+    /if \(!w\.member && !w\.dev && !\(sharedLive && p === '\/api\/all'\).*sign in first/.test(SERVER));
 yes('the test marks stay a member door under it',
     /if \(!w\.member\) return sendJson\(res, 403, \{ error: 'hub members only' \}\);/.test(SERVER));
 yes('the member lists in /api/all are held back from staff who are not members',
@@ -84,19 +85,27 @@ yes('the member lists in /api/all are held back from staff who are not members',
     /uploads: w\.member \?/.test(SERVER));
 
 yes('the uploads door sends a waiting shot through the one staff gate, not a second check of its own',
-    /const gs = waiting \? await galleryStaff\(url, w\) : null;/.test(SERVER) &&
-    (SERVER.match(/await galleryStaff\(url, w\)/g) || []).length === 6);
+    /const gs = waiting \? await galleryStaff\(req, url, w\) : null;/.test(SERVER) &&
+    (SERVER.match(/await galleryStaff\(req, url, w\)/g) || []).length === 6);
 
 yes('the hub page knows a staff page from an admin one',
     /if \(S\.level\[k\] === 'staff'\) return !!\(S\.me\.dev \|\| S\.me\.admin\);/.test(HUB));
 yes('and has one answer for who the hub opens for at all',
-    /function inHub\(\) \{ return !!\(S\.me\.admin \|\| S\.me\.dev\); \}/.test(HUB));
-yes('the home cards are drawn for staff, not for admins alone',
-    /if \(inHub\(\)\) \{\s*\n\s*out \+= '<div class="cards">'/.test(HUB));
-yes('the corner says signed in for staff rather than offering them a sign in',
-    /el\('whoami'\)\.innerHTML = inHub\(\)/.test(HUB));
-yes('a tab, a card and a page heading say which level they are',
-    (HUB.match(/levelTag\(/g) || []).length >= 4);
+    /function inHub\(\) \{ return !!\(S\.me\.admin \|\| S\.me\.dev \|\| S\.me\.sharedLive\); \}/.test(HUB));
+async function hubAsStaff() {
+  const hub = await hubPage({ path: '/hub', me: { member: false, dev: true, admin: false, name: 'Lydia' },
+    level: { uploads: 'staff', live: 'staff', linked: 'admin', sessions: 'admin', inbox: 'admin', economy: 'admin', ledger: 'admin' } }).ready();
+  const tabs = hub.all('a.tab').map((t) => t.textContent.trim()), tiles = hub.all('a.tile').map((t) => t.querySelector('b').textContent.trim());
+  yes('staff who are not an admin get Home\'s tiles, for the staff pages and no admin one (' + tiles.join(', ') + ')',
+      tiles.length === 2 && tiles.every((t) => /^(Gallery|Live) *staff$/.test(t)));
+  yes('and the same tabs, each saying it is a staff page (' + tabs.join(', ') + ')',
+      tabs.length === 3 && tabs.filter((t) => /staff$/.test(t)).length === 2);
+  yes('the corner says signed in for staff rather than offering them a sign in',
+      /Signed in as Lydia *staff/.test(hub.text('whoami')) && !!hub.id('out'));
+  const admin = await hubPage({ path: '/hub' }).ready();
+  yes('an admin\'s pages say which level they are too', ['staff', 'admin'].every((l) =>
+      admin.all('a.tab').some((t) => new RegExp(l + '$').test(t.textContent.trim()))) && admin.all('a.tile').length === 7);
+}
 yes('nothing in the hub page says admin where the server said staff',
     !/S\.level\[k\] === 'admin' \? '<span/.test(HUB) &&
     !/S\.level\[S\.at\] === 'admin' \?/.test(HUB));
@@ -108,6 +117,7 @@ yes('no em dash in the site the hub page is written with',
 // ---- the scratch site ------------------------------------------------------
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-hub-staff-'));
 const SECRET = crypto.randomBytes(32).toString('hex');
+const BOTKEY = crypto.randomBytes(16).toString('hex');
 const GUILD = '900000000000000000';
 const OWNER_ID = '111111111111111111';
 const LORE_ID = '222222222222222222';
@@ -127,7 +137,7 @@ fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({
   password: crypto.randomBytes(12).toString('hex'),
   discord: { clientId: 'harness-client', clientSecret: 'harness-secret',
              botToken: 'harness-bot', guildId: GUILD, invite: '' },
-  botKey: crypto.randomBytes(16).toString('hex'),
+  botKey: BOTKEY,
   admins: [],
   secret: SECRET,
   gameCheckPort: 1,
@@ -143,6 +153,7 @@ fs.writeFileSync(path.join(dir, 'uploads', 'uploads.json'), JSON.stringify({
   'a-shot.png': { orig: 'a-shot.png', by: 'Djinn', note: '', at: Date.now() },
   'a-log.txt': { orig: 'launcher.log', by: 'Djinn', note: '', at: Date.now() }
 }));
+fs.writeFileSync(path.join(dir, 'data', 'inbox.json'), JSON.stringify([{ id: 'report-test', kind: 'bug', title: 'Test report', at: Date.now(), state: 'new', discordId: TESTER_ID }]));
 fs.writeFileSync(path.join(dir, 'data', 'gallery-pending.json'), JSON.stringify([
   { name: 'a-shot.png', by: 'Djinn', note: '', alt: 'A test picture', at: Date.now(), from: 'web' }
 ]));
@@ -168,7 +179,9 @@ function stub() {
     // In the Discord with no role yet (#4878).
     member(process.env.TS_STUB_GUEST, 'Guest', [])
   ];
-  function answer(where) {
+  function answer(where, data) {
+    if (where === '/api/v10/users/@me/channels' && data.recipient_id === process.env.TS_STUB_TESTER) return { id: '828282828282828282' };
+    if (where === '/api/v10/channels/828282828282828282/messages' && data.content.includes('Staff response') && data.enforce_nonce && data.allowed_mentions.parse.length === 0) return { id: '818181818181818181' };
     // The startup check, the roles and the whole member list: the three the
     // site asks for with a bot token set.
     if (where === '/api/v10/guilds/' + GUILD) return { id: GUILD, name: 'Thornswood (harness)' };
@@ -189,11 +202,11 @@ function stub() {
     req.setTimeout = () => req;
     req.destroy = () => { };
     req.write = () => true;
-    req.end = () => {
+    req.end = (data) => {
       if (ended) return;
       ended = true;
       // GitHub is not asked here: the copy asks it at 127.0.0.1:1 (#5547).
-      const body = host === 'discord.com' ? answer(where) : null;
+      const body = host === 'discord.com' ? answer(where, data ? JSON.parse(data) : {}) : null;
       say((body ? 'STUBBED ' : 'OUTBOUND ') + host + where);
       setImmediate(() => {
         if (!body) { req.emit('error', new Error('the harness lets no request leave this machine')); return; }
@@ -258,6 +271,7 @@ function ask(method, where, headers, body) {
 const asJson = { 'content-type': 'application/json' };
 
 (async () => {
+  await hubAsStaff();
   PORT = 0;
   const srv = spawn(process.execPath, ['-r', path.join(dir, 'stub.js'), 'server.js'], {
     cwd: dir,
@@ -290,14 +304,64 @@ const asJson = { 'content-type': 'application/json' };
     yes('the stub stands in for Discord: a Loremaster cookie reads as staff and not as an admin',
         r.json && r.json.dev === true && r.json.admin === false && r.json.play === true);
 
+    const linkedPath = path.join(dir, 'data', 'linked.json');
+    const rosterPath = path.join(dir, 'data', 'roster.json');
+    fs.writeFileSync(linkedPath, JSON.stringify({
+      [TESTER_ID]: { chars: [{id: 7000}], dev: {chars: [{id: 7001}]} },
+      [LORE_ID]: { chars: [{id: 7002}] },
+      [OWNER_ID]: { chars: [{id: 7003}], profiles: [7003] }
+    }));
+    fs.writeFileSync(rosterPath, JSON.stringify({books: {main: {7000: {name: 'Main Character'}, 7002: {name: 'Someone Else'}}, dev: {7001: {name: 'Dev Character'}}}}));
+    r = await ask('GET', '/api/gallery/who', { cookie: cookieFor(TESTER_ID, 'Tester') });
+    yes('the signed-in reporter has their Discord name as credit', r.status === 200 && JSON.stringify(r.json.credits) === JSON.stringify(['Tester', 'Main Character', 'Dev Character']));
+    r = await ask('POST', '/api/gallery/submit?by=Other&alt=Scene', { cookie: cookieFor(TESTER_ID, 'Tester') }, 'bad');
+    yes('a web sender cannot claim another identity', r.status === 400 && r.json.why === 'credit');
+    const testerBearer = {authorization:'Bearer ' + ticket(TESTER_ID, 'Tester')};
+    r = await ask('GET', '/api/gallery/who', testerBearer);
+    yes('launcher ticket receives the same gallery credit choices', r.status === 200 && JSON.stringify(r.json.credits) === JSON.stringify(['Tester', 'Main Character', 'Dev Character']));
+    r = await ask('POST', '/api/gallery/submit?credit=1&by=Other&alt=Scene', testerBearer, 'bad');
+    yes('strict launcher credit rejects any other name', r.status === 400 && r.json.why === 'credit');
+    const legacy = await ask('POST', '/api/gallery/submit?by=Original%20Caption&alt=Scene', testerBearer, 'bad');
+    yes('legacy clients retain their freeform credit and reach file validation', legacy.status === 415 && legacy.json.why !== 'credit');
+    const selected = await ask('POST', '/api/gallery/submit?credit=1&by=Main%20Character&alt=Scene', testerBearer, 'bad');
+    yes('a selected owned character credit reaches file validation', selected.status === 415 && selected.json.why !== 'credit');
+    const forbidden = await ask('POST', '/api/gallery/submit?credit=1&by=Someone%20Else&alt=Scene', testerBearer, 'bad');
+    yes('another account’s character is not a permitted credit', forbidden.status === 400 && forbidden.json.why === 'credit');
+    const waitingName = 'tester-waiting.png';
+    const pendingPath = path.join(dir, 'data', 'gallery-pending.json');
+    const existing = JSON.parse(fs.readFileSync(pendingPath, 'utf8'));
+    existing.push({name:waitingName, discordId:TESTER_ID, by:'Tester', alt:'Scene', at:Date.now()});
+    fs.writeFileSync(pendingPath, JSON.stringify(existing));
+    fs.writeFileSync(path.join(dir, 'uploads', waitingName), 'sample');
+    r = await ask('GET', '/api/gallery/mine', testerBearer);
+    yes('launcher sees only own waiting submission', r.status === 200 && r.json.pending.length === 1 && r.json.pending[0].name === waitingName && !r.json.pending[0].discordId);
+    r = await ask('POST', '/api/gallery/withdraw', {authorization:'Bearer ' + ticket(LORE_ID, 'Lore'), ...asJson}, JSON.stringify({name:waitingName}));
+    yes('other account including staff cannot withdraw from own pending route', r.status === 404);
+    r = await ask('POST', '/api/gallery/withdraw', {...testerBearer, ...asJson}, JSON.stringify({name:waitingName}));
+    yes('owner withdraw removes waiting entry and file', r.status === 200 && !fs.existsSync(path.join(dir, 'uploads', waitingName)) &&
+      !JSON.parse(fs.readFileSync(pendingPath, 'utf8')).some(x => x.name === waitingName));
+    const reportFile = path.join(dir, 'data', 'for-bot', 'inbox.json');
+    const reportRows = JSON.parse(fs.readFileSync(reportFile, 'utf8'));
+    reportRows.push({id:'private-owner-report',kind:'report',title:'Private claim',at:Date.now(),state:'new',discordId:TESTER_ID,aboutProfileId:7003});
+    fs.writeFileSync(reportFile, JSON.stringify(reportRows));
+    const privateReply = JSON.stringify({id:'private-owner-report', reply:'Staff response'});
+    r = await ask('POST', '/api/inbox/reply', Object.assign({cookie:cookieFor(OWNER_ID,'Owner')},asJson), privateReply);
+    yes('the reported account cannot send a direct reply to its own case', r.status === 400 && !r.json.inbox);
+    const reply = JSON.stringify({id:'report-test', reply:'Staff response'});
+    r = await ask('POST', '/api/inbox/reply', Object.assign({ cookie: cookieFor(LORE_ID, 'Lore') }, asJson), reply);
+    yes('ordinary staff cannot send an admin inbox reply', r.status === 403);
+    r = await ask('POST', '/api/inbox/reply', Object.assign({ cookie: cookieFor(OWNER_ID, 'Owner') }, asJson), reply);
+    yes('admin reply records the stubbed Discord delivery receipt', r.status === 200 && r.json.inbox.find(x=>x.id === 'report-test').replies[0].messageId === '818181818181818181');
+    yes('reply outcome does not disclose a case about the requesting staff account', !r.json.inbox.some(x=>x.id === 'private-owner-report'));
+
     // ---- the hub gate (#742) -------------------------------------------------
     r = await ask('GET', '/api/all', { cookie: cookieFor(LORE_ID, 'Lore') });
     const lore = r.json || {};
     yes('a Loremaster opens the hub api (' + r.status + ')', r.status === 200);
     yes('and is told the Gallery page is a staff page',
         lore.level && lore.level.uploads === 'staff');
-    yes('and that Linked accounts is a staff page too (#1010), and the other two are admin',
-        lore.level && lore.level.linked === 'staff' && lore.level.sessions === 'admin' &&
+    yes('and that Linked accounts, Sessions and Inbox are admin',
+        lore.level && lore.level.linked === 'admin' && lore.level.sessions === 'admin' &&
         lore.level.inbox === 'admin');
     yes('and is handed who the server says they are, staff and not admin',
         lore.me && lore.me.dev === true && lore.me.admin === false);
@@ -308,11 +372,12 @@ const asJson = { 'content-type': 'application/json' };
     yes('and none of the admin material either',
         Array.isArray(lore.sessions) && lore.sessions.length === 0 &&
         Array.isArray(lore.inbox) && lore.inbox.length === 0);
-    yes('but the linked accounts and the staff records, bans, PKs and notes, do come to a Loremaster (#1010)',
-        Array.isArray(lore.linked) && lore.records && typeof lore.records.bans === 'object' &&
-        typeof lore.records.pk === 'object' && typeof lore.records.notes === 'object');
+    yes('the linked accounts, bans, PKs and notes are withheld from a Loremaster',
+        Array.isArray(lore.linked) && lore.linked.length === 0 && lore.records &&
+        Object.keys(lore.records.bans).length === 0 && Object.keys(lore.records.pk).length === 0 &&
+        Object.keys(lore.records.notes).length === 0);
     r = await ask('GET', '/api/staff/records', { cookie: cookieFor(LORE_ID, 'Lore') });
-    yes('and a Loremaster reads the records directly (' + r.status + ')', r.status === 200 && r.json && !!r.json.notes);
+    yes('and a Loremaster cannot read the records directly (' + r.status + ')', r.status === 403);
     r = await ask('GET', '/api/staff/records', { cookie: cookieFor(TESTER_ID, 'Tester') });
     yes('a Playtester cannot read the records, notes included (' + r.status + ')', r.status === 401 || r.status === 403);
     yes('and no document or board is sent to them',
@@ -441,6 +506,246 @@ const asJson = { 'content-type': 'application/json' };
                   JSON.stringify({ name: 'a-shot.png' }));
     yes('a Loremaster ticket can (' + r.status + ')', r.status === 200 && r.json && r.json.removed === 1);
 
+    // The actual keyed game-door reply supplies the role catalogue and age.
+    fs.writeFileSync(linkedPath, JSON.stringify({
+      [TESTER_ID]: { profiles: [7000], chars: [{id:7000}] },
+      [LORE_ID]: { profiles: [7002], chars: [{id:7002}] }
+    }));
+    const serverKey = {'x-thornswood-key': BOTKEY, ...asJson};
+    r = await ask('GET', '/api/allowed', {});
+    yes('role catalogue is not public', r.status === 401);
+    r = await ask('GET', '/api/allowed', serverKey);
+    const roles = r.json.staffRoleNames;
+    const catalogAt = siteFiles.source().indexOf('function staffRoleCatalog(access) {');
+    const catalogEnd = siteFiles.source().indexOf('function holdsStaffRole', catalogAt);
+    const catalogFn = new Function(siteFiles.source().slice(catalogAt,catalogEnd) + '\nreturn staffRoleCatalog;')();
+    const futureRoles = catalogFn({play:['Lead Community','Co Owner','Owner assistant','Member']});
+    yes('every configured Lead and exact Co Owner belong to Council without promoting near-match names',
+      futureRoles.some(r=>r.name==='Lead Community'&&r.council) && futureRoles.some(r=>r.name==='Co Owner'&&r.council) && !futureRoles.some(r=>r.name==='Owner assistant'));
+    yes('role catalogue contains configured staff but omits ordinary playtester and patrons', r.status === 200 &&
+      roles.some(x=>x.name === 'Owner' && x.tier === 'admin' && x.council) &&
+      roles.some(x=>x.name === 'Loremaster' && x.tier === 'staff' && !x.council) &&
+      roles.some(x=>x.name === 'Support' && x.tier === 'member') && !roles.some(x=>x.name === 'Playtester'));
+    yes('role evidence time comes from the actual Discord read and is current', r.json.people.some(x=>x.id === LORE_ID &&
+      x.roles.includes('Loremaster') && Number.isSafeInteger(x.roleCheckedAt) && Date.now()-x.roleCheckedAt < 30000));
+    const snapshot = {version:1,revision:1,roles,overrides:{Loremaster:{items:false,progression:true,record:false,trade:false,ban:false,reports:false},RetiredRole:{online:true}}};
+    const turn = (server, rolePolicy) => ask('POST', (server==='dev'?'/dev':'')+'/api/live', serverKey,
+      JSON.stringify({people:[],done:[],rolePolicy}));
+    r = await turn('main', snapshot);
+    yes('the actual keyed Main snapshot can install policy', r.status === 200);
+    const liveAsk = (server, act, who=LORE_ID) => ask('POST','/api/staff/live',{...asJson,cookie:cookieFor(who,'Staff')},
+      JSON.stringify({server,act,pid:7000,item:'iron ingot',count:1}));
+    r = await liveAsk('main','give');
+    yes('an explicit Main items denial blocks a direct forged site request', r.status===403);
+    r = await liveAsk('dev','give');
+    yes('Main policy does not affect the independent Dev legacy route', r.status===200);
+    r = await liveAsk('main','heal');
+    yes('explicit progression grant allows the site request, subject to game authority', r.status===200);
+    r = await liveAsk('main','give',OWNER_ID);
+    yes('Council retains access', r.status===200);
+    r = await liveAsk('main','give',TESTER_ID);
+    yes('ordinary Playtester never gains staff rights', r.status===403 || r.status===401);
+    r = await ask('GET','/api/staff/records',{cookie:cookieFor(LORE_ID,'Lore')});
+    yes('record denial applies to direct staff records API', r.status===403);
+    r = await ask('POST','/api/staff/game/ban',serverKey,JSON.stringify({byProfileId:7002,profileId:7000,why:'test',minutes:1}));
+    yes('the keyed in-game ban route checks role policy using its real profile account', r.status===403);
+    r = await ask('POST','/api/staff/game/reports',serverKey,JSON.stringify({byProfileId:7002,act:'view'}));
+    yes('the keyed in-game reports route also checks role policy', r.status===403);
+    r = await ask('POST','/api/staff/game/note',serverKey,JSON.stringify({byProfileId:7002,profileId:7000,why:'test'}));
+    yes('the keyed in-game note route applies record denial', r.status===403);
+    r = await ask('GET','/api/ledger?server=main',{cookie:cookieFor(LORE_ID,'Lore')});
+    yes('trade denial applies to Main ledger read', r.status===403);
+    const rewritten = {...snapshot,overrides:{Loremaster:{items:true,progression:true,record:false,trade:false,ban:false,reports:false},RetiredRole:{online:true}}};
+    r = await turn('main',rewritten);
+    r = await liveAsk('main','give');
+    yes('a repeated revision cannot overwrite a Council decision', r.status===403);
+    r = await turn('main',snapshot);
+    const corrupt = {...snapshot,revision:2,roles:roles.concat([{name:'Playtester',tier:'admin',council:true}])};
+    r = await turn('main',corrupt);
+    r = await liveAsk('main','heal');
+    yes('malformed or escalated policy closes access rather than reviving legacy rights', r.status===403);
+    r = await turn('main',snapshot);
+    r = await liveAsk('main','heal');
+    yes('a valid authoritative heartbeat restores access', r.status===200);
+    r = await ask('POST','/api/live',serverKey,JSON.stringify({people:[],done:[]}));
+    r = await liveAsk('main','heal');
+    yes('omitted policy after installation is fail-closed', r.status===403);
+    fs.writeFileSync(linkedPath, JSON.stringify({
+      [TESTER_ID]: {profiles:[7000],dev:{chars:[{id:7000,slot:1}]}},
+      [LORE_ID]: {profiles:[7002],chars:[{id:7002,slot:1}]},
+      [OWNER_ID]: {profiles:[7003,7004],dev:{chars:[{id:7003,slot:1}]},chars:[{id:7004,slot:1}]}
+    }));
+    const copy = (body, headers=serverKey, route='/dev/api/staff/game/role-policy-copy') => ask('POST',route,headers,JSON.stringify(body));
+    const withReceipt = (rolePolicy, policyCopyDone) => ask('POST','/api/live',serverKey,JSON.stringify({people:[],done:[],rolePolicy,policyCopyDone}));
+    r = await turn('main',snapshot);
+    r = await copy({byProfileId:7003,revision:1});
+    yes('copy waits for a current source and target policy', r.status===403 || r.status===409);
+    r = await turn('dev',rewritten);
+    r = await copy({byProfileId:7003,revision:1},asJson);
+    yes('copy needs the authenticated game door', r.status===401);
+    r = await copy({byProfileId:7000,revision:1});
+    yes('Dev member without Council is denied', r.status===403);
+    r = await copy({byProfileId:7004,revision:1});
+    yes('an account cannot request a Dev copy from its Main character',r.status===403);
+    r = await copy({byProfileId:7003,revision:0});
+    yes('stale source revision is denied',r.status===409);
+    r = await copy({byProfileId:7003,revision:1});
+    const id = r.json?.id;
+    yes('real Dev Council creates immutable copy with exact Main revision',r.status===200 && r.json.state==='waiting' && r.json.mainRevision===1 && /^[a-f0-9]{32}$/.test(id));
+    r = await copy({byProfileId:7003,revision:1});
+    yes('retry returns the same pending id',r.status===200 && r.json.id===id);
+    r = await turn('dev',rewritten);
+    yes('Dev heartbeat receives no Main mutation',r.status===200 && r.json.policyCopy===null);
+    r = await turn('main',snapshot);
+    yes('only Main authenticated heartbeat receives immutable choices',r.status===200 && r.json.policyCopy?.id===id &&
+      r.json.policyCopy?.byId===OWNER_ID && r.json.policyCopy?.expectedRevision===1 && r.json.policyCopy?.overrides.Loremaster.items===true);
+    r = await withReceipt(snapshot,{id,ok:true,revision:2});
+    r = await copy({byProfileId:7003,id});
+    yes('claimed success without matching applied revision is withheld',r.status===200 && r.json.state==='waiting');
+    r = await withReceipt({...rewritten,revision:2},{id,ok:true,revision:2});
+    yes('a matching authenticated Main receipt retires the request',r.status===200 && r.json.policyCopy===null);
+    r = await copy({byProfileId:7003,id});
+    yes('Dev Council reads the proven actual applied revision', r.status===200 && r.json.state==='done' && r.json.revision===2);
+    r = await withReceipt({...rewritten,revision:2},{id,ok:false,why:'late duplicate'});
+    r = await copy({byProfileId:7003,id});
+    yes('late duplicate receipt does not alter a finished request',r.status===200 && r.json.state==='done');
+    r = await turn('dev',{...snapshot,revision:2});
+    r = await copy({byProfileId:7003,revision:2});
+    const changedId = r.json?.id;
+    yes('a second Council request can follow a finished one',r.status===200 && changedId!==id);
+    r = await turn('main',{...rewritten,revision:3,overrides:{Loremaster:{movement:false}}});
+    r = await copy({byProfileId:7003,id:changedId});
+    yes('an independent Main revision change refuses the outdated copy',r.status===200 && r.json.state==='failed');
+
+
+    // Only fixture state is written. The bot is never contacted or run here.
+    fs.writeFileSync(linkedPath,JSON.stringify({
+      [TESTER_ID]:{profiles:[7000],chars:[{id:7000,slot:1}]},
+      [LORE_ID]:{profiles:[7002],chars:[{id:7002,slot:1}]},
+      [OWNER_ID]:{profiles:[7003,7004],chars:[{id:7003,slot:1}],dev:{chars:[{id:7004,slot:1}]}}
+    }));
+    const askLedger = (realm, body, headers=serverKey) => ask('POST',(realm==='dev'?'/dev':'')+'/api/staff/game/trade-log',headers,JSON.stringify(body));
+    const pushLedger = (realm, n, flagged, kind='trade', at=Date.now(), things=[]) => ask('POST',(realm==='dev'?'/dev':'')+'/api/ledger',asJson,JSON.stringify({key:BOTKEY,rows:[{
+      at,kind,from:{pid:7000,name:'Fixture A'},to:{pid:7002,name:'Fixture B'},gold:n,things,flagged
+    }]}));
+    r = await pushLedger('main',23,true);
+    yes('Main fixture ledger accepted',r.status===200);
+    r = await pushLedger('main',24,false);
+    r = await pushLedger('dev',27,true);
+    await pushLedger('dev',28,true,'sale',Date.now()-3*86400000,[{n:'Iron Ingot',desc:'1234:Skyrim.esm',c:2}]);
+    yes('Dev fixture ledger accepted',r.status===200);
+    r = await turn('main',{...snapshot,revision:4});
+    r = await turn('dev',{...snapshot,revision:3});
+    r = await askLedger('main',{byProfileId:7003},asJson);
+    yes('game trade log cannot be read without the game key',r.status===401);
+    r = await askLedger('main',{byProfileId:7000});
+    yes('ordinary character denied by actual staff authority',r.status===403);
+    r = await askLedger('main',{byProfileId:7002});
+    yes('a trade denial applies to the game read',r.status===403);
+    r = await askLedger('dev',{byProfileId:7003});
+    yes('Dev refuses a Main-only profile even when it belongs to Council',r.status===403);
+    r = await askLedger('main',{byProfileId:7003,limit:101});
+    yes('unbounded game search is denied',r.status===400);
+    r = await askLedger('main',{byProfileId:7003,q:'#7000',flagged:true,limit:1,server:'dev'});
+    yes('game query returns only selected flags and the actual authenticated realm',r.status===200 && r.json.ok && r.json.rows.length===1 && r.json.rows[0].gold===23 && r.json.rows[0].server==='main');
+    r = await askLedger('main',{byProfileId:7003});
+    yes('rapid per-account searches are bounded',r.status===429);
+    r = await askLedger('dev',{byProfileId:7004,limit:1,days:1,kind:'trade'});
+    yes('Dev independently returns only current-day actual Dev trades',r.status===200 && r.json.rows.length===1 && r.json.rows[0].gold===27 && r.json.rows[0].server==='dev' && !r.json.more);
+    await wait(1100);
+    r=await askLedger('dev',{byProfileId:7004,q:'Iron Ingot',days:7,kind:'sale'});
+    yes('item-name search combines with time and category filters',r.status===200 && r.json.rows.length===1 && r.json.rows[0].gold===28);
+    r = await turn('main',{...snapshot,revision:5,overrides:{Loremaster:{trade:true}}});
+    r = await askLedger('main',{byProfileId:7002,limit:1});
+    yes('Council trade grant allows a lower staff rank, and the page sees more matches',r.status===200 && r.json.rows.length===1 && r.json.more===true);
+    r = await turn('main',{...snapshot,revision:6});
+    r = await askLedger('main',{byProfileId:7002});
+    yes('revoked trade permission wins before rate status',r.status===403);
+
+    const announce=(realm,body,headers=serverKey)=>ask('POST',(realm==='dev'?'/dev':'')+'/api/staff/game/announcements',headers,JSON.stringify(body));
+    r=await turn('main',{...snapshot,revision:7});
+    r=await turn('dev',{...snapshot,revision:4});
+    r=await announce('main',{act:'list',byProfileId:7003},asJson);
+    yes('game announcement read requires game key',r.status===401);
+    r=await announce('main',{act:'list',byProfileId:7000});
+    yes('ordinary character cannot read announcements',r.status===403);
+    r=await announce('dev',{act:'list',byProfileId:7003});
+    yes('wrong realm staff character cannot act',r.status===403);
+    r=await announce('dev',{act:'list',byProfileId:7004,target:'moon'});
+    yes('unknown target is rejected',r.status===400);
+    r=await announce('dev',{act:'list',byProfileId:7003,target:'main'});
+    yes('target cannot override authenticated origin character',r.status===403);
+    r=await announce('dev',{act:'list',byProfileId:7004});
+    yes('authorized Council sees both eligible destinations while still on Dev',r.status===200&&r.json.target==='dev'&&r.json.targets.includes('main'));
+    const cross={act:'queue',byProfileId:7004,target:'main',id:'fixture-cross-route',text:'Explicit fixture destination',when:Date.now()+60000};
+    r=await announce('dev',cross);
+    yes('explicit cross realm request queues Main with exact channel and stable id',r.status===200&&r.json.target==='main'&&r.json.channel==='#announcements'&&r.json.id===cross.id);
+    r=await announce('dev',{act:'status',byProfileId:7004,id:cross.id});
+    yes('same id is isolated from other destination',r.status===404);
+    r=await announce('main',{act:'list',byProfileId:7003});
+    yes('destination queue includes the authorized cross realm request',r.json.rows.some(x=>x.id===cross.id));
+    r=await announce('dev',{act:'cancel',byProfileId:7004,target:'main',id:cross.id});
+    yes('explicit cross realm cancellation preserves its target receipt',r.status===200&&r.json.state==='cancelled'&&r.json.target==='main');
+    const schedule={act:'queue',byProfileId:7003,id:'fixture-announcement-1',text:'Fixture only',when:Date.now()+60000};
+    r=await announce('main',schedule);
+    yes('Main schedule gives a queued receipt with exact channel',r.status===200 && r.json.state==='queued' && r.json.canCancel && r.json.channel==='#announcements');
+    r=await announce('main',schedule);
+    yes('request retry is idempotent',r.status===200 && r.json.id===schedule.id);
+    r=await announce('main',{...schedule,text:'Changed fixture'});
+    yes('existing event id cannot be reused with new text',r.status===409);
+    r=await announce('dev',{act:'list',byProfileId:7004});
+    yes('Dev listing never reads Main messages',r.status===200 && r.json.rows.length===0);
+    r=await announce('main',{act:'cancel',byProfileId:7002,id:schedule.id});
+    yes('other non-admin staff cannot cancel a scheduled announcement',r.status===409);
+    r=await announce('main',{act:'cancel',byProfileId:7003,id:schedule.id});
+    yes('owner can cancel a future schedule',r.status===200 && r.json.state==='cancelled');
+    const instant={act:'queue',byProfileId:7004,id:'fixture-announcement-2',text:'Fixture only',when:0};
+    r=await announce('dev',instant);
+    yes('Dev send now queues only staff updates with no early cancellation',r.status===200 && r.json.state==='queued' && !r.json.canCancel && r.json.channel==='#staff-updates');
+    const receipts=path.join(dir,'data','from-bot','staff-announcement-receipts.json');
+    fs.mkdirSync(path.dirname(receipts),{recursive:true});
+    fs.writeFileSync(receipts,JSON.stringify({['dev:'+instant.id]:{state:'sent',message:'12345',sentAt:Date.now()}}));
+    r=await announce('dev',{act:'status',byProfileId:7004,id:instant.id});
+    yes('only the bot receipt confirms a sent announcement',r.status===200 && r.json.state==='sent' && r.json.sentAt>0);
+    r=await turn('main',{...snapshot,revision:8,overrides:{Loremaster:{world:false}}});
+    r=await announce('main',{act:'list',byProfileId:7002});
+    yes('world permission revocation stops private announcement requests',r.status===403);
+    const gameTurn=(realm,revision,capability,announcementReceipts=[])=>ask('POST',(realm==='dev'?'/dev':'')+'/api/live',serverKey,JSON.stringify({people:[],done:[],rolePolicy:{...snapshot,revision},announcementCapability:capability,announcementReceipts}));
+    const event={medium:'game',act:'queue',byProfileId:7004,target:'main',id:'a'.repeat(32),text:'Local fixture cross-game banner',when:0,banner:true};
+    r=await announce('dev',event);
+    yes('old destination game cannot receive a relay announcement',r.status===503);
+    r=await gameTurn('main',9,true);r=await gameTurn('dev',5,true);
+    r=await announce('dev',event);
+    yes('authorized explicit relay queues only game, with both real capabilities',r.status===200&&r.json.target==='main'&&r.json.state==='queued'&&r.json.gameTargets.includes('dev'));
+    r=await announce('dev',event);
+    yes('retrying the exact game event does not add a second queue item',r.status===200&&r.json.id===event.id);
+    r=await gameTurn('dev',5,true,[{id:event.id,state:'sent',targeted:1,dispatched:1}]);
+    yes('wrong destination poll cannot receive or acknowledge target game event',!r.json.announcements.some(x=>x.id===event.id));
+    r=await gameTurn('main',9,true);
+    yes('authenticated destination receives exact stable event only when due',r.json.announcements.some(x=>x.id===event.id&&x.banner&&x.text===event.text));
+    r=await gameTurn('main',9,true);
+    yes('uncertain transport replays the same stable delivery id',r.json.announcements.some(x=>x.id===event.id));
+    r=await gameTurn('main',9,true,[{id:event.id,state:'sent',targeted:2,dispatched:1}]);
+    yes('inconsistent game delivery receipt leaves the event waiting',r.json.announcements.some(x=>x.id===event.id));
+    r=await gameTurn('main',9,true,[{id:event.id,state:'sent',targeted:2,dispatched:2}]);
+    yes('confirmed destination receipt removes it from the dispatch list',!r.json.announcements.some(x=>x.id===event.id));
+    r=await announce('dev',{medium:'game',act:'list',target:'main',byProfileId:7004});
+    yes('actual game publication counts are displayed from the saved receipt',r.json.rows.some(x=>x.id===event.id&&x.state==='sent'&&x.targeted===2&&x.dispatched===2));
+    const futureGame={...event,id:'b'.repeat(32),when:Date.now()+60000};
+    r=await announce('dev',futureGame);
+    yes('future relay schedule is cancellable',r.status===200&&r.json.canCancel);
+    r=await announce('dev',{medium:'game',act:'cancel',target:'main',byProfileId:7004,id:futureGame.id});
+    yes('future relay cancellation persists',r.status===200&&r.json.state==='cancelled');
+    r=await gameTurn('main',9,true);
+    yes('cancelled and future events are never published early',!r.json.announcements.length);
+    fs.writeFileSync(linkedPath,JSON.stringify({
+      [TESTER_ID]:{profiles:[7000],chars:[{id:7000,slot:1}]},
+      [LORE_ID]:{profiles:[7002,7005],chars:[{id:7002,slot:1}],dev:{chars:[{id:7005,slot:1}]}},
+      [OWNER_ID]:{profiles:[7003,7004],chars:[{id:7003,slot:1}],dev:{chars:[{id:7004,slot:1}]}}
+    }));
+    r=await turn('main',{...snapshot,revision:10,overrides:{Loremaster:{world:false}}});
+    r=await announce('dev',{act:'list',byProfileId:7005,target:'main'});
+    yes('source staff permission cannot override revoked destination permission',r.status===403);
     // ---- nothing left the machine -------------------------------------------
     let log = '';
     try { log = fs.readFileSync(OUTBOUND, 'utf8'); } catch (e) { }

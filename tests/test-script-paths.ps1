@@ -47,7 +47,6 @@ $notInGit = @{
     'version.json'                  = 'a channel''s feed, received into this machine''s working copy of the feed store (Feed-Store.ps1, #907); the scripts that name it are pointed at that folder'
     'local'                         = 'what one machine keeps and git ignores; Audit-Mods.ps1 writes mod-audit.json there'
     'out'                           = 'the build output, which git ignores; Build-Launcher and Update-ShipRoot build under it'
-    'out/dist'                      = 'the release output, under out, which git ignores (docs/guide/settled-design.md, "Settled design, not up for a quiet rewrite")'
     'records/signing/signing.json'  = 'a machine''s signing settings, ignored by git'
     'records/signing/client'        = 'Microsoft''s signing client, fetched from NuGet by Setup-ShipMachine.ps1 and ignored by git (#458)'
     'local/backup-key.txt'          = 'the backup passphrase, a secret kept out of git'

@@ -18,7 +18,7 @@ try{
   e.restart();const restored=h.boot(dir,e);h.settle(dir,restored);h.settle(dir,restored);
   const doc=h.register(dir),rows=doc.notices[h.HOLD]||[],cost=kind==='letter'?35:60;
   if(stage==='before-pack-save')yes(kind+' crash before saved debit cannot create result notice or fee',receipt(restored).length===0&&rows.length===0&&e.count(h.ALICE.a,h.GOLD)===500&&doc.debits.length===0);
-  else yes(kind+' '+stage+' recovers exactly its saved notice metadata and fee once',receipt(restored).length===1&&receipt(restored)[0].id===id&&rows.length===1&&e.count(h.ALICE.a,h.GOLD)===500-cost&&doc.funds[h.HOLD]===cost&&e.writes===1);
+  else yes(kind+' '+stage+' recovers exactly its saved notice metadata and fee once',receipt(restored).length===1&&receipt(restored)[0].id===id&&rows.length===1&&e.count(h.ALICE.a,h.GOLD)===500-cost&&doc.funds[h.HOLD]===(kind==='letter'?15:50)&&doc.dropbox[h.HOLD].items.find(x=>x.kind==='board-fee').count===(kind==='letter'?10:5)&&e.writes===1);
  }
 }finally{
  const temp=path.resolve(os.tmpdir());for(const dir of h.temps){const owned=path.resolve(dir);assert(owned.startsWith(temp+path.sep+'ts-4901-')&&owned!==temp);fs.rmSync(owned,{recursive:true,force:true});}

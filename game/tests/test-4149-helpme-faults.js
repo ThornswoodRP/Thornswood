@@ -62,6 +62,7 @@ const STAFF_ONLY = [
   ['game/gamemode/staff.ts', 'Property is not running on this server right now', '/unclaim, a staff command'],
   ['game/gamemode/staff-crafting.ts', 'The staff crafting tools are not running', 'the staff crafting command'],
   ['game/gamemode/staff.ts', 'The staff down tools are not running', '/downstaff, a staff command'],
+  ['game/gamemode/staff.ts', 'settings are not running on this server', '/menustaff, a staff command from the Esc menu'],
   ['game/gamemode/staff-down.ts', 'The staff down tools are not running', 'the staff down command'],
   ['game/gamemode/embassy-and-remnant.ts', 'changes until it is put right', '/embassy and /remnant, admin commands'],
   ['game/gamemode/embassy-and-remnant.ts', 'The roll could not be written', '/embassy and /remnant, admin commands'],
@@ -70,9 +71,8 @@ const STAFF_ONLY = [
   ['game/gamemode/market-stalls-bundle.ts', 'no staff press is taken', 'a staff press'],
   ['game/gamemode/property.ts', 'no staff press is taken', 'a staff press'],
   ['game/gamemode/world-stage.ts', 'no staff press is taken', 'a staff press'],
-  ['game/gamemode/property.ts', 'The world stage is not running', 'the world card on the Office page, for staff'],
-  ['game/gamemode/property.ts', 'terms are not running on this server', 'the company terms card on the Office page, for staff'],
-  ['game/ui/thornswood-skills.js', 'say in the dev channel what changed for them', 'the staff crafting card on the Office page']
+  ['game/gamemode/property.ts', 'The world stage is not running', 'the world card on the Esc menu\'s Office tab, for staff'],
+  ['game/gamemode/property.ts', 'terms are not running on this server', 'the company terms card on the Esc menu\'s Office tab, for staff']
 ];
 function staffOnly(f, lit) {
   return STAFF_ONLY.some(function (s) { return s[0] === f && lit.indexOf(s[1]) >= 0; });

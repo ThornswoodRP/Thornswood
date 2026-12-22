@@ -544,6 +544,7 @@ function Install([string]$zip, [string[]]$more) {
 # root, with its output going to server.log through cmd.
 $stubJs = @'
 const fs = require('fs');
+const path = require('path');
 const dgram = require('dgram');
 const net = require('net');
 const root = process.cwd();
@@ -555,7 +556,18 @@ const udp = dgram.createSocket('udp4');
 udp.bind(s.port, '127.0.0.1');
 const tcp = gm.indexOf('udp-only') < 0 ? net.createServer(function (c) { c.end(); }).listen(res, '127.0.0.1') : null;
 console.log('listening on ' + s.port);
-setTimeout(function () { udp.close(); if (tcp) tcp.close(); }, 600000);
+// Asked to stop the way skymp5-server is (#9056): stop.json in its data
+// folder names this pid; it takes the file away and ends with 0, every save
+// written, before the task is ended.
+function askedToStop() {
+  const f = path.join(root, s.dataDir || 'data', 'stop.json');
+  try { if (JSON.parse(fs.readFileSync(f, 'utf8')).pid !== process.pid) { return false; } } catch (e) { return false; }
+  fs.rmSync(f, { force: true });
+  return true;
+}
+function end() { clearInterval(watch); clearTimeout(life); udp.close(); if (tcp) tcp.close(); }
+const watch = setInterval(function () { if (askedToStop()) { end(); } }, 250);
+const life = setTimeout(end, 600000);
 '@
 
 $script:zipN = 0
@@ -1000,7 +1012,14 @@ try {
     if ($D -gt 0) {
         $devRoot = Join-Path $box 'Thornswood-Server-Dev'
         $dist = Join-Path $work 'dist'
-        Put (Join-Path $dist 'server-settings.json') ((@{ port = 7777; name = 'Thornswood'; loadOrder = @('c:/x/Skyrim.esm') }) | ConvertTo-Json)
+        # A built server's settings, as Publish-Server reads them before it
+        # sends: Thornswood-Content.esp is a full plugin of the order and new
+        # characters start in its creation cellar, or the publish stops at
+        # "Where new characters start" (#9614). The start is ServerOrder.ps1's
+        # own, so the two cannot drift apart.
+        . (Join-Path $Here 'scripts\deploy\ServerOrder.ps1')
+        Put (Join-Path $dist 'server-settings.json') ((@{ port = 7777; name = 'Thornswood'; loadOrder = @('c:/x/Skyrim.esm', 'c:/x/Thornswood-Content.esp')
+                                                          startPoints = @(Get-ThornswoodCreationStart 1) }) | ConvertTo-Json -Depth 8)
         Put (Join-Path $dist 'gamemode.js') '// the dist copy'
         $global:TsScpFail = ''
 
@@ -1067,13 +1086,61 @@ try {
         Put (Join-Path $box 'Thornswood-Docs\server.js') '// the site'
         $deploys = Join-Path $box 'Thornswood-Deploys'
         $siteBuild = Join-Path $box 'Thornswood-Docs\data\deployed-build.json'
-        # The gamemode artifact this checkout makes, which Publish-Server
+        # The checkout the publishes below run from (#8879): this one's
+        # scripts, records and gamemode, committed in a scratch repository,
+        # with the content build laid over this checkout laid over it as the
+        # dev build of that commit's own inputs, the way
+        # test-459-publish-dist.ps1 lays one. Publish-Server takes only a
+        # build of its commit's inputs, and the gate lays the newest build the
+        # box kept, which is of older inputs whenever a change to them has
+        # not been built yet. Run from this checkout then, the publish went
+        # to GitHub's Releases for a build of these inputs, which a harness
+        # has no token for and the install it tests does not need.
+        $pubRepo = Join-Path $work 'checkout'
+        $laidHere = & {
+            . (Join-Path $Here 'scripts/mods/ContentPaths.ps1')
+            $at = Get-ThornswoodLaidBuildFile $Here
+            if (-not (Test-Path -LiteralPath $at -PathType Leaf)) { throw "no content build is laid over $Here (there is no temp\content-laid.json); pwsh scripts/release/Get-ContentBuild.ps1 -Newest lays the newest the box kept" }
+            , [string[]]@(([IO.File]::ReadAllText($at) | ConvertFrom-Json -AsHashtable).files.Keys)
+        }
+        $null = New-Item -ItemType Directory -Force -Path (Join-Path $pubRepo 'game')
+        foreach ($n in 'scripts', 'records') { Copy-Item -LiteralPath (Join-Path $Here $n) -Destination $pubRepo -Recurse -Force }
+        foreach ($n in 'layout.json', '.gitignore', 'game/gamemode.js') { Copy-Item -LiteralPath (Join-Path $Here $n) -Destination (Join-Path $pubRepo $n) -Force }
+        # And the parts the artifact builds gamemode.js from (#5348).
+        Copy-Item -LiteralPath (Join-Path $Here 'game/gamemode') -Destination (Join-Path $pubRepo 'game') -Recurse -Force
+        $laidThere = [ordered]@{}
+        foreach ($n in $laidHere) {
+            $from = Join-Path $Here $n
+            if (-not (Test-Path -LiteralPath $from -PathType Leaf)) { throw "the content build laid over $Here names $n, which is not there; pwsh scripts/release/Get-ContentBuild.ps1 -Newest lays it again" }
+            $to = Join-Path $pubRepo $n
+            $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to)
+            Copy-Item -LiteralPath $from -Destination $to -Force
+            $laidThere[$n] = (Get-FileHash -LiteralPath $to -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
+        $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+        try {
+            $null = & git -C $pubRepo init -q 2>&1
+            $null = & git -C $pubRepo -c core.autocrlf=false add -A 2>&1
+            $null = & git -C $pubRepo -c user.name=harness -c user.email=harness@harness.invalid -c commit.gpgsign=false commit -q -m 'the publishes'' checkout' 2>&1
+            $committed = ($LASTEXITCODE -eq 0)
+        } finally { $ErrorActionPreference = $eap }
+        if (-not $committed) { throw "the publishes' checkout at $pubRepo could not be committed" }
+        $pubLaid = & {
+            . (Join-Path $pubRepo 'scripts/mods/ContentPaths.ps1')
+            $head = (& git -C $pubRepo rev-parse HEAD) -join ''
+            $key = (Get-ThornswoodContentKey -Repo $pubRepo -Commit $head -Server dev -Paths (Get-ThornswoodContentPaths -Repo $pubRepo -Tool 'scripts/mods/Add-ContentRecords.py').Paths).Key
+            Save-ThornswoodLaidBuild -Repo $pubRepo -Server dev -Key $key -Commit $head -From 'the harness' -Files $laidThere
+            Get-ThornswoodLaidBuild -Repo $pubRepo -Server dev
+        }
+        Yes ('the publishes run from a committed copy of this checkout, the content build laid over it as its own ({0} files, #8879)' -f $laidThere.Count) (
+            $laidThere.Count -gt 0 -and $pubLaid.Files.Count -eq $laidThere.Count -and -not @(& git -C $pubRepo ls-files -- game/gamemode-tables).Count)
+        $publish = [IO.Path]::GetFullPath((Join-Path $pubRepo 'scripts\release\Publish-Server.ps1'))
+        # The gamemode artifact that checkout makes, which Publish-Server
         # builds and holds the payload to (#459).
         $art = & {
-            . (Join-Path $Here 'scripts/mods/ContentPaths.ps1')
-            . (Join-Path $Here 'scripts/deploy/Artifact.ps1')
-            $null = Use-ThornswoodContentBuild -Repo $Here -Server dev
-            New-ThornswoodArtifact -Component gamemode -RepoDir $Here -Paths 'game/gamemode.js', 'game/gamemode-tables' -Content dev
+            . (Join-Path $pubRepo 'scripts/mods/ContentPaths.ps1')
+            . (Join-Path $pubRepo 'scripts/deploy/Artifact.ps1')
+            New-ThornswoodArtifact -Component gamemode -RepoDir $pubRepo -Paths 'game/gamemode.js', 'game/gamemode-tables' -Content dev
         }
         $artGm = Join-Path $art.Folder 'game\gamemode.js'
         $script:PayloadGamemodeFrom = $artGm

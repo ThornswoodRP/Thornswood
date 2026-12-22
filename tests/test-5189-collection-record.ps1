@@ -150,6 +150,19 @@ try {
     $r = Invoke-Check (New-Fixture 'missing' { param($c) (Find $c 'C.esp').after = @('Nowhere.esp') })
     Yes 'C2 a rule naming a plugin the record does not install: NO' ($r.Code -eq 1 -and $r.Out -match 'C\.esp is to load after Nowhere\.esp, which the record does not install') $r.Out
 
+    # #9569: a plugin the published revision does not have yet is added by
+    # the publisher, which refuses one with no load-after rule; #9787 merged
+    # Bowgasm.esp so and its publish stopped after the merge.
+    $newPlugin = { param($c, [string[]]$after)
+            $p = @($c.Record.plugins)
+            $c.Record.plugins = @($p) + @([pscustomobject][ordered]@{ name = 'N.esp'; master = $false; light = $false; masters = @('Skyrim.esm'); after = $after })
+            @($c.Record.mods)[2].plugins = @('C.esp', 'N.esp')
+            $c.Permissions.mods[2].plugins = @('C.esp', 'N.esp') }
+    $r = Invoke-Check (New-Fixture 'new-no-after' { param($c) & $newPlugin $c @() })
+    Yes 'C2g a plugin new to the collection with no load-after rule: NO' ($r.Code -eq 1 -and $r.Out -match 'N\.esp is new to the collection and says nothing to load after') $r.Out
+    $r = Invoke-Check (New-Fixture 'new-after' { param($c) & $newPlugin $c @('Thornswood-Content.esp') })
+    Yes 'C2g   and with one: YES' ($r.Code -eq 0 -and $r.Out -match 'YES') $r.Out
+
     # Revision 6's shape: its own list leaves a plugin out, so it is installed
     # switched off, and the servers load it, as the launcher's plugin list
     # switches it on. A rule may name it, and it is not taken out. $cAfter is
@@ -325,6 +338,26 @@ try {
     $cs5 = Get-CollectionChangeSet ([pscustomobject]@{ mods = @($rec4.mods | Where-Object { $_.modId -ne 2 }); plugins = $rec.plugins }) $pubJson
     Yes 'S13 a kept file''s choices that say the published ones again ask for nothing' (-not @($cs5.Problems | Where-Object { $_ -match 'choices' }).Count -and -not @($cs5.Answers).Count) (@($cs5.Problems) -join ' | ')
     $pubJson.mods[0].PSObject.Properties.Remove('choices')
+    # #9569: a kept file whose entry lists its files, and whose line no
+    # longer names one of its plugins, takes that plugin off its list; the
+    # check, which reads the base record, sees the same from its plugins.
+    $pubJson.mods[0] | Add-Member -NotePropertyName hashes -NotePropertyValue @([pscustomobject]@{ path = 'A.esm'; md5 = ('1' * 32) }, [pscustomobject]@{ path = 'A - Patch.esp'; md5 = ('2' * 32) }, [pscustomobject]@{ path = 'meshes\a.nif'; md5 = ('3' * 32) })
+    $cs6 = Get-CollectionChangeSet $rec $pubJson
+    Yes 'S16 a plugin a listed kept file no longer brings comes off its list, and its other files stay' (@($cs6.DropPlugin).Count -eq 1 -and $cs6.DropPlugin[0].modId -eq 1 -and $cs6.DropPlugin[0].fileId -eq 10 -and $cs6.DropPlugin[0].name -eq 'A - Patch.esp' -and -not $cs6.Empty -and (@(Format-CollectionChangeSet $cs6) -join "`n") -match 'take A - Patch\.esp off the files mod 1 file 10 lists') ((@($cs6.Problems) + @(Format-CollectionChangeSet $cs6)) -join ' | ')
+    $pubJson.mods[0].PSObject.Properties.Remove('hashes')
+    $pubJson.mods[0] | Add-Member -NotePropertyName plugins -NotePropertyValue @('A.esm', 'A - Patch.esp')
+    $cs7 = Get-CollectionChangeSet $rec $pubJson
+    Yes '    and the check reads it from the base record''s plugins' (@($cs7.DropPlugin).Count -eq 1 -and $cs7.DropPlugin[0].name -eq 'A - Patch.esp')
+    $pubJson.mods[0].PSObject.Properties.Remove('plugins')
+    Yes '    and a file with neither asks for nothing' (-not @((Get-CollectionChangeSet $rec $pubJson).DropPlugin).Count)
+    # #9569: a mod carried as two files, one moving to a new file: the file
+    # both keep is matched, so the move names the file it leaves.
+    $pub2 = [pscustomobject]@{ mods = @(
+        [pscustomobject]@{ name = 'cloth plugin'; source = [pscustomobject]@{ type = 'nexus'; modId = 9; fileId = 91 } },
+        [pscustomobject]@{ name = 'cloth textures'; source = [pscustomobject]@{ type = 'nexus'; modId = 9; fileId = 90 } }) }
+    $rec2 = [pscustomobject]@{ mods = @([pscustomobject]@{ modId = 9; fileId = 92; name = 'cloth plugin'; plugins = @('C.esp') }, [pscustomobject]@{ modId = 9; fileId = 90; name = 'cloth textures'; plugins = @() }); plugins = @([pscustomobject]@{ name = 'C.esp'; after = @('Skyrim.esm') }) }
+    $cs8 = Get-CollectionChangeSet $rec2 $pub2
+    Yes 'S17 a mod with two files moves the one the record changes, naming the file it leaves' (-not @($cs8.Problems).Count -and @($cs8.Move).Count -eq 1 -and $cs8.Move[0].fileId -eq 92 -and $cs8.Move[0].from -eq 91 -and (@(Format-CollectionChangeSet $cs8) -join "`n") -match 'move mod 9 from file 91 to file 92') ((@($cs8.Problems) + @(Format-CollectionChangeSet $cs8)) -join ' | ')
     $rr5 = [pscustomobject]@{ version = 1; issue = 5189; what = 'w'; collection = '7essxf'; game = 'skyrimspecialedition'; revision = 6; mods = @([pscustomobject]@{ modId = 5; fileId = 50; name = 'five'; plugins = @('E.esp'); choices = $ch }); plugins = @([pscustomobject]@{ name = 'E.esp'; master = $false; light = $false; masters = @(); after = @('Skyrim.esm') }); dropped = @() }
     $t5 = ConvertTo-CollectionRecordText $rr5
     Yes 'S14 the record writes a mod''s choices on its line, and they read back the same' ($t5 -match '"choices": \{ "type": "fomod", "options": \[\{ "name": "Options", "groups": \[\{ "name": "Add-ons", "choices": \[\{ "name": "Dawnguard", "idx": 0 \}\] \}\] \}\] \}' -and (ConvertTo-CollectionRecordText ($t5 | ConvertFrom-Json)) -ceq $t5 -and -not @(Get-CollectionRecordShapeProblems ($t5 | ConvertFrom-Json)).Count) (@(Get-CollectionRecordShapeProblems ($t5 | ConvertFrom-Json)) -join ' | ')

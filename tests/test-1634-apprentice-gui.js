@@ -31,24 +31,7 @@ const REPO = path.join(__dirname, '..');
 const SRC = process.env.GM || path.join(REPO, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = require('./gamemode-tables.js').joined(fs.readFileSync(SRC, 'utf8')).split(CR).join('');
-/*
-  One topic of the help panel (#1633), as a fresh install reads it: /help's
-  topics moved out of the gamemode into game/ui/thornswood-help.js, each a
-  list of paragraphs made from the key names.
-*/
-function helpTopic(id) {
-  const page = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-help.js'), 'utf8')
-    .split(String.fromCharCode(13)).join('');
-  const a = page.indexOf('  var TOPICS = [');
-  const b = a < 0 ? -1 : page.indexOf('\n  ];\n', a);
-  const k = /var keys = (\{[\s\S]*?\});/.exec(page);
-  if (a < 0 || b < 0 || !k) { return ''; }
-  try {
-    const topics = new Function('return ' + page.slice(page.indexOf('[', a), b + 4))();
-    const t = topics.filter(function (x) { return x.id === id; })[0];
-    return t ? t.text(new Function('return ' + k[1])()).join(' ') : '';
-  } catch (e) { return ''; }
-}
+const helpTopic = require('./fixtures/help-topics.js');
 function read(...bits) { return fs.readFileSync(path.join(REPO, ...bits), 'utf8').split(CR).join(''); }
 const ui = read('game', 'ui', 'thornswood-skills.js');
 const front = read('game', 'plugins', 'thornswood-front.js');
@@ -229,8 +212,8 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
   const w = srv.near(EORLUND);
   yes('C1: the row is gone from the look prompt once she is his apprentice', !w[hex(LINA)].a);
   lines = heard(srv.send(EORLUND, '/apprentice end'));
-  yes('C1: End with nobody named points at K, and ends nothing (' + lines.join(' ') + ')',
-      /K lists the people you took on, each with End/.test(lines.join(' ')) && st(EORLUND).apprentices.length === 1);
+  yes('C1: End with nobody named points at Masters, and ends nothing (' + lines.join(' ') + ')',
+      /Masters in the Esc menu lists the people you took on, each with End/.test(lines.join(' ')) && st(EORLUND).apprentices.length === 1);
 
   v = view(EORLUND).apprentice;
   yes('B2: K lists her on his side, by form id and half, as her sister half (' + JSON.stringify(v.took) + ')',
@@ -259,7 +242,10 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
   yes('C2: and past it the count waits at the next threshold again', P.rankOf(st(LINA), 'platewright') === 'advanced');
   lines = heard(srv.send(LINA, '/apprentice leave platewright'));
   yes('C2: ending it again is refused, nothing to end (' + lines.join(' ') + ')', /Nobody has taken you on in that/.test(lines.join(' ')));
-  yes('C2: the row is back on his look prompt now she has no Master in it', !!srv.near(EORLUND)[hex(LINA)].a);
+  // #9574 (Patrick, 20 Dec 2026): a Master takes a sister half to Advanced and no further,
+  // so at Advanced there is nothing left to take her on in.
+  yes('C2: the row does not come back on his look prompt, she is at Advanced, as far as a Master takes a sister half',
+      !srv.near(EORLUND)[hex(LINA)].a);
 
   // An outside trade, ended by the apprentice: it stays counted.
   heard(srv.send(HROKI, '/apprentice ' + hex(SVEN) + ' hearthcook'));
@@ -315,7 +301,7 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
   yes('C7: a Master of two halves asked without the half is pointed at the prompt (' + lines.join(' ') + ')',
       /could take Stranger on in Hearthcook or Confectioner/.test(lines.join(' ')) && /press the key the prompt names/.test(lines.join(' ')));
   lines = heard(srv.send(LINA, '/apprentice'));
-  yes('C7: and the line on its own points at K (' + lines.join(' ') + ')', /K lists all of it under Masters and apprentices/.test(lines.join(' ')));
+  yes('C7: and the line on its own points at Masters (' + lines.join(' ') + ')', /Masters in the Esc menu lists all of it, each with End/.test(lines.join(' ')));
 
   yes('C8: nothing the server said in all of this tells anybody to type /apprentice (' + everySaid.length + ' lines)',
       everySaid.length > 20 && everySaid.every(function (t) { return !/\/apprentice/.test(t); }));
@@ -483,15 +469,14 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
 
 // ---------------------------------------------- E. the look prompt, in front --
 {
-  yes('E1: the row is on K, the skills key, and not a new key', /(?:const|let) APPRENTICE_KEY = SKILLS_KEY;/.test(front) &&
-      !/iniNumber\(ini, 'Apprentice/.test(front));
+  yes('E1: the row has its own key on the look prompt, K on a fresh install', /const LOOK_ACTIONS = \{[^}]*Apprentice:37\b/.test(front.replace(/: /g, ':')));
   const dp = between(front, '  function drawPrompt(row) {', '\n  }\n');
   const htmlEscape = between(front, '  function escapeHtml(s) {', '\n  }\n');
   yes('E2: the prompt uses its actual shared HTML helper', !!htmlEscape);
-  let drawn = [];
-  const draw = dp && new Function('T', 'FRIEND_NAME', 'TRADE_NAME', 'MUTE_NAME', 'PARTY_NAME', 'SLEEP_NAME', 'APPRENTICE_NAME', 'CONTRACT_NAME', 'LOOK_CSS',
-    'var lookingSig = "";\n' + htmlEscape + '\n  }\n' + dp + '\n  }\nreturn drawPrompt;')(
-    { js: function (s) { drawn.push(s); return true; } }, 'Y', 'H', 'L', 'P', 'U', 'K', 'K', '');
+  let drawn = [], hidden = {};
+  const draw = dp && new Function('T', 'FRIEND_NAME', 'TRADE_NAME', 'MUTE_NAME', 'PARTY_NAME', 'SLEEP_NAME', 'APPRENTICE_NAME', 'CONTRACT_NAME', 'LOOK_CSS', 'lookActionShown', 'lookKey',
+    require('./fixtures/look-actions.js')(front).labels + 'var lookingSig = "";\n' + htmlEscape + '\n  }\n' + dp + '\n  }\nreturn drawPrompt;')(
+    { js: function (s) { drawn.push(s); return true; } }, 'Y', 'H', 'L', 'P', 'U', 'K', 'K', '', id=>!hidden[id], id=>({Apprentice:'K',Hair:'Shift+K',Contract:'Ctrl+K'})[id]||id);
   yes('E2: drawPrompt is in the front plugin and runs', typeof draw === 'function');
   if (draw) {
     draw({ n: 'Lina', f: 0, m: 0, y: 0, s: 0 });
@@ -499,6 +484,12 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
     draw({ n: 'Lina', f: 0, m: 0, y: 0, s: 0, a: [{ h: 'platewright', k: 'sister' }] });
     yes('E2: with a, the row names K: Take on as apprentice, and the prompt redraws for it',
         drawn.length === 2 && /K<\/span><span[^>]*>Take on as apprentice/.test(drawn[1]));
+    draw({ n:'Lina', a:[{h:'platewright'}],hd:1,ct:1 });
+    yes('E2 independent apprentice, hair dye and contract actions are visible together', /Take on as apprentice/.test(drawn[2])&&/Shift\+K/.test(drawn[2])&&/Ctrl\+K/.test(drawn[2]));
+    hidden.Hair=true;
+    draw({ n:'Lina',a:[{h:'platewright'}],hd:1,ct:0 });
+    yes('E2 hiding hair dye keeps other applicable rows', /Offer hair dye/.test(drawn[2])&&!/Offer hair dye/.test(drawn[3])&&/Write a contract/.test(drawn[3]));
+
   }
   const ap = between(front, '  function apprenticePress() {', '\n  }\n');
   const calls = [];
@@ -526,15 +517,11 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
         press({ lookingAt: hex(LINA), near: near, busy: true }) === false && calls.length === 0);
     yes('E3: and the key handler asks it before K opens or shuts the panel',
         // The hair dye's K (#2675) and the contract's (#4561) may come between: each is asked after this one.
-        /if \(e\.code === APPRENTICE_KEY && apprenticePress\(\)\) \{ return; \}\n(?:    \/\/[^\n]*\n    if \(e\.code === HAIR_DYE_KEY && hairDyePress\(\)\) \{ return; \}\n)?(?:    \/\/[^\n]*\n    if \(e\.code === CONTRACT_KEY && contractPress\(\)\) \{ return; \}\n)?    if \(e\.code === SKILLS_KEY\) \{/.test(front));
+        /lookMatches\('Apprentice',e\) && apprenticePress\(\)/.test(front));
   }
   // The row on Settings in the game (#3126), where the Controls page's was.
   const settingsPage = read('game', 'ui', 'thornswood-settings.js');
-  const ini = read('launcher', 'Thornswood.ini');
-  const skillsRow = (/\{ ini: 'SkillsKey', def: 37,[^}]*\}/.exec(settingsPage) || [''])[0];
-  yes('E4: the Settings row and the ini say what K does on a person a Master could take on',
-      !!skillsRow && /could take on as an apprentice sees this key named under the crosshair/.test(skillsRow) &&
-      /could take on as an apprentice sees this key named under the crosshair/.test(ini.replace(/\n; /g, ' ')));
+  yes('E4: Settings has the row\'s key, in the prompt\'s own words', /\['Apprentice', 'Take on as apprentice'\]/.test(settingsPage));
 }
 
 // ------------------------------------------------------------ F. the words --
@@ -547,8 +534,8 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
   yes('F1: and it is not in the list named to everybody', PW.indexOf('/helpme') !== -1 && PW.indexOf('/apprentice') === -1);
   // The help is a panel since #1633: its Work topic, as a fresh install reads it.
   const help = helpTopic('work');
-  yes('F1: the help panel\'s Work says a Master takes you on from the prompt and K lists it, with no /apprentice',
-      !!help && !/\/apprentice/.test(help) && /presses K when the prompt names it/.test(help) && /either of you can end it there/.test(help));
+  yes('F1: the help panel\'s Work names the key that takes an apprentice on, with no /apprentice',
+      !!help && !/\/apprentice/.test(help) && /K takes on the apprentice you look at\./.test(help));
   const gate = between(src, 'function craftAnswer(actorId, row) {', '\n}\n') || '';
   yes('F1: the craft gate says where a Master takes you on, with no /apprentice',
       /can take you on, from the prompt they see when they look at you/.test(gate) && !/\/apprentice/.test(gate));
@@ -566,7 +553,7 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
   yes('F2: the pages say how studying is reached: E at a study desk in the College halls (#1387)',
       /walk up to\s+one and press E/.test(pages.magic) && /a study desk hands them 1 spell point/.test(pages.appr));
   yes('F2: the overview, professions, warrior and the site say either can end it, with no command',
-      /either\s+of you can end it/.test(pages.systems) && /either of them ends it on\s+the K panel/.test(pages.prof) &&
+      /either\s+of you can end it/.test(pages.systems) && /either of them ends it on\s+the Esc menu/.test(pages.prof) &&
       /takes\s+you on, and stays/.test(pages.warrior) && /either of you can end it/.test(pages.site));
   const cmds = doc('commands.md');
   const crow = cmds.split('\n').filter(function (l) { return /^\| `\/apprentice/.test(l); })[0] || '';

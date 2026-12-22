@@ -1,6 +1,6 @@
 'use strict';
 /*
-  The party menu, behind P.
+  Friends, who is online and the party: People on the Esc menu.
 
   Patrick, 22 September: "Friend/Party System & Journals - P for the Party
   menu. This menu would allow people to see who their friends are, if they are
@@ -20,9 +20,11 @@
   THE CONTRACT with thornswood-front.js, the same shape thornswood-skills.js
   uses and for the same reasons:
 
-    window.thornswoodParty = { open, close, toggle, isOpen, setData, setKey }
+    window.thornswoodParty = {
+ open, close, toggle, isOpen, setData, requests, answer, find, choices, choose }
     page -> plugin  'party:ready' | 'party:opened' | 'party:closed'
-    setKey(name)    PartyKey's name, P unless it is bound elsewhere (#1919)
+    choices()       { names, share, see }: whether names over people and voice as words show
+    choose(which, on)  changes one of the three
 
   Everything this panel DOES it does by sending the server the lines its
   commands were, through window.thornswoodNet.say: /friend, /trade, /party,
@@ -35,15 +37,14 @@
 
   var ID = 'ts-party';
   var data = null;
-  var shown = false;
+  var shown = false, escHost = null, escSection = 'party', onlineSort = 'name';
   var root = null;
   var askEl = null;
   var shownRequest = '', askHtml = '';
+  var receivedAt = 0, requestTick = null;
   var requestAnswers = Object.create(null);
   var acceptKey = '', refuseKey = '';
   var destructiveArm = null, destructiveTimer = 0, destructiveHeld = '';
-  // PartyKey as bound. P until the front says otherwise.
-  var keyName = 'P';
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'party:' + what); }
@@ -99,68 +100,70 @@
   var CSS = [
     '#' + ID + '{position:fixed;inset:0;z-index:2147483000;display:none;',
     '  background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%);',
-    '  font-family:"Palatino Linotype",Palatino,Georgia,serif;color:#d9cfb4}',
+    '  font-family:"Palatino Linotype",Palatino,Georgia,serif;color:var(--text,#d9cfb4)}',
     '#' + ID + '.on{display:grid;place-items:center}',
     '#' + ID + ' .panel{width:880px;max-width:calc(100vw - 48px);height:620px;',
     '  max-height:calc(100vh - 48px);display:grid;grid-template-rows:auto 1fr auto;',
-    '  background:rgba(11,10,8,.94);border:1px solid rgba(198,170,109,.42);',
-    '  outline:1px solid rgba(198,170,109,.14);outline-offset:4px;',
+    '  background:rgba(11,10,8,.94);border:1px solid var(--edge,rgba(198,170,109,.42));',
+    '  outline:1px solid var(--line,rgba(198,170,109,.14));outline-offset:4px;',
     '  box-shadow:0 24px 80px rgba(0,0,0,.7);overflow:hidden}',
     '#' + ID + ' h2{margin:0;padding:18px 24px 14px;font-size:26px;font-weight:normal;line-height:1.1;',
-    '  color:#f6e9c8;border-bottom:1px solid rgba(198,170,109,.22);display:flex;align-items:baseline;gap:14px}',
-    '#' + ID + ' h2 .sub{font-size:14px;color:rgba(217,207,180,.7);font-style:italic}',
+    '  color:var(--bright,#f6e9c8);border-bottom:1px solid var(--line,rgba(198,170,109,.22));display:flex;align-items:baseline;gap:14px}',
+    '#' + ID + ' h2 .sub{font-size:14px;color:var(--dim,rgba(217,207,180,.7));font-style:italic}',
     '#' + ID + ' .body{overflow:auto;padding:16px 24px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px;',
     '  align-content:start;font-size:16px}',
-    '#' + ID + ' .foot{padding:12px 24px;border-top:1px solid rgba(198,170,109,.22);',
-    '  display:flex;gap:10px;align-items:center;font-size:13.5px;font-style:italic;color:rgba(217,207,180,.7)}',
+    '#' + ID + ' .foot{padding:12px 24px;border-top:1px solid var(--line,rgba(198,170,109,.22));',
+    '  display:flex;gap:10px;align-items:center;font-size:13.5px;font-style:italic;color:var(--dim,rgba(217,207,180,.7))}',
     '#' + ID + ' h3{margin:0 0 8px;padding-bottom:6px;font-size:12px;letter-spacing:.24em;text-transform:uppercase;',
-    '  color:rgba(198,170,109,.85);font-weight:normal;border-bottom:1px solid rgba(198,170,109,.22)}',
+    '  color:var(--acc,rgba(198,170,109,.85));font-weight:normal;border-bottom:1px solid var(--line,rgba(198,170,109,.22))}',
     '#' + ID + ' .row{display:flex;align-items:center;gap:10px;padding:10px 12px;flex-wrap:wrap;',
-    '  border:1px solid rgba(198,170,109,.30);background:rgba(0,0,0,.20);margin-bottom:8px}',
+    '  border:1px solid var(--line,rgba(198,170,109,.30));background:var(--panel,rgba(0,0,0,.20));margin-bottom:8px}',
     '#' + ID + ' .row .nm{flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px}',
     '#' + ID + ' .tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;flex:1 1 220px;min-width:0}',
     '#' + ID + ' .kicker{display:block;font-size:12px;letter-spacing:.24em;text-transform:uppercase;',
-    '  color:rgba(198,170,109,.85);margin-bottom:4px}',
+    '  color:var(--acc,rgba(198,170,109,.85));margin-bottom:4px}',
     // online or not, drawn as the K panel draws a pip: a square with a gold
     // hairline, lit green (the K panel's colour for what is yours) when on
-    '#' + ID + ' .dot{width:9px;height:9px;border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.2);flex:none}',
-    '#' + ID + ' .dot.on{background:#7fb877;border-color:#9fcf92}',
+    '#' + ID + ' .dot{width:9px;height:9px;border:1px solid var(--edge,rgba(198,170,109,.55));background:var(--panel,rgba(0,0,0,.2));flex:none}',
+    '#' + ID + ' .dot.on{background:var(--ok,#7fb877);border-color:var(--ok,#9fcf92)}',
     '#' + ID + ' button{font-family:inherit;font-style:normal;font-weight:normal;cursor:pointer;',
-    '  border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);color:#e9d19b;',
+    '  border:1px solid var(--edge,rgba(198,170,109,.55));background:var(--panel,rgba(0,0,0,.25));color:var(--acc,#e9d19b);',
     '  padding:6px 12px;font-size:15px;line-height:20px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}',
     '#' + ID + ' button[data-confirm]{max-width:100%;white-space:normal;overflow-wrap:anywhere}',
-    '#' + ID + ' button.go{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
-    '#' + ID + ' .none{color:rgba(217,207,180,.7);font-style:italic;padding:6px 2px}',
-    '#' + ID + ' .ask{border:1px solid #e9d19b;background:rgba(201,162,75,.16);',
+    '#' + ID + ' button.go{background:var(--acc,#c6aa6d);border-color:var(--acc,#e9d19b);color:var(--acc-ink,#1b1205)}',
+    '#' + ID + ' .none{color:var(--dim,rgba(217,207,180,.7));font-style:italic;padding:6px 2px}',
+    '#' + ID + ' .ask{border:1px solid var(--acc,#e9d19b);background:var(--accsoft,rgba(201,162,75,.16));',
     '  padding:14px 16px;display:flex;gap:12px;align-items:center}',
-    '#ts-ask{position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:2147483200;',
-    '  pointer-events:none;font-family:"Palatino Linotype",Palatino,Georgia,serif;color:#d9cfb4}',
+    '#ts-ask{position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:2147483200;',
+    '  pointer-events:none;font-family:"Palatino Linotype",Palatino,Georgia,serif;color:var(--text,#d9cfb4)}',
     '#ts-ask .card{pointer-events:auto;min-width:420px;max-width:calc(100vw - 48px);',
-    '  background:rgba(11,10,8,.94);border:1px solid rgba(198,170,109,.42);',
-    '  outline:1px solid rgba(198,170,109,.14);outline-offset:4px;',
+    '  background:rgba(11,10,8,.94);border:1px solid var(--edge,rgba(198,170,109,.42));',
+    '  outline:1px solid var(--line,rgba(198,170,109,.14));outline-offset:4px;',
     '  box-shadow:0 24px 80px rgba(0,0,0,.7);padding:22px 26px;display:flex;gap:16px;align-items:center}',
     '#ts-ask .who{flex:1;font-size:20px;line-height:1.35;color:#f6e9c8}',
     '#ts-ask .kicker{display:block;font-size:12px;letter-spacing:.24em;text-transform:uppercase;',
-    '  color:rgba(198,170,109,.85);margin-bottom:6px}',
+    '  color:var(--acc,rgba(198,170,109,.85));margin-bottom:6px}',
     '#ts-ask button{font-family:inherit;font-style:normal;font-weight:normal;cursor:pointer;',
-    '  border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);color:#e9d19b;',
+    '  border:1px solid var(--edge,rgba(198,170,109,.55));background:var(--panel,rgba(0,0,0,.25));color:var(--acc,#e9d19b);',
     '  padding:8px 18px;font-size:16px;line-height:22px;letter-spacing:.14em;text-transform:uppercase}',
     '#ts-ask kbd{display:block;font-family:inherit;font-size:12px;line-height:1.3;letter-spacing:normal;text-transform:none;margin-top:4px}',
     '#ts-ask button.go{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
+    '#ts-ask .request-clock,#' + ID + ' .request-clock{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:#d9cfb4}',
+    '#ts-ask progress,#' + ID + ' progress{width:100%;height:5px;accent-color:#c6aa6d}',
     '#' + ID + ' .ask .who{flex:1}',
-    '#' + ID + ' .ask b{font-weight:normal;font-size:16.5px;color:#f6e9c8}',
-    '#' + ID + ' .note{color:rgba(217,207,180,.7);font-size:12.5px;line-height:1.5}',
+    '#' + ID + ' .ask b{font-weight:normal;font-size:16.5px;color:var(--bright,#f6e9c8)}',
+    '#' + ID + ' .note{color:var(--dim,rgba(217,207,180,.7));font-size:12.5px;line-height:1.5}',
     '#' + ID + ' .tag{font-size:12px;letter-spacing:.2em;text-transform:uppercase;white-space:nowrap;',
-    '  border:1px solid rgba(198,170,109,.30);padding:1px 6px;color:rgba(217,207,180,.7)}',
-    '#' + ID + ' .tag.p{border-color:rgba(160,205,150,.85);color:#9fcf92}',
-    '#' + ID + ' .tag.m{border-color:#d9a27a;color:#d9a27a}',
+    '  border:1px solid var(--line,rgba(198,170,109,.30));padding:1px 6px;color:var(--dim,rgba(217,207,180,.7))}',
+    '#' + ID + ' .tag.p{border-color:var(--ok,rgba(160,205,150,.85));color:var(--ok,#9fcf92)}',
+    '#' + ID + ' .tag.m{border-color:var(--bad,#d9a27a);color:var(--bad,#d9a27a)}',
     // The K panel's scrollbars, the same rules scoped to this panel, so it
     // has them whether or not the K panel's page loaded first.
     '#' + ID + ' ::-webkit-scrollbar{width:10px;height:10px}',
-    '#' + ID + ' ::-webkit-scrollbar-track{background:rgba(0,0,0,.25)}',
-    '#' + ID + ' ::-webkit-scrollbar-thumb{background:rgba(198,170,109,.35);border:2px solid transparent;',
+    '#' + ID + ' ::-webkit-scrollbar-track{background:var(--panel,rgba(0,0,0,.25))}',
+    '#' + ID + ' ::-webkit-scrollbar-thumb{background:var(--line,rgba(198,170,109,.35));border:2px solid transparent;',
     '  background-clip:padding-box;border-radius:6px}',
-    '#' + ID + ' ::-webkit-scrollbar-thumb:active{background:rgba(233,209,155,.55);background-clip:padding-box}',
+    '#' + ID + ' ::-webkit-scrollbar-thumb:active{background:var(--edge,rgba(233,209,155,.55));background-clip:padding-box}',
     '#' + ID + ' ::-webkit-scrollbar-corner{background:transparent}'
   ].join('\n');
 
@@ -202,7 +205,7 @@
     'position:fixed;left:50%;top:76px;transform:translateX(-50%);' +
     'z-index:2147483400;pointer-events:none;' +
     'font-family:"Palatino Linotype",Palatino,Georgia,serif;' +
-    'font-size:15px;letter-spacing:.03em;color:#d9cfb4;' +
+    'font-size:15px;letter-spacing:.03em;color:var(--text,#d9cfb4);' +
     'text-shadow:0 2px 4px rgba(0,0,0,.95);white-space:nowrap;display:none';
 
   function esc2(s) {
@@ -247,28 +250,28 @@
       var row = where[i];
       var name = esc2(row.n || 'somebody');
 
-      /*
-        Match the server's row to the voice feed's by NAME, because the two
-        are keyed differently: the server's party list carries the form id the
-        plugin needs for the map marker, and the voice feed is keyed by
-        profile id. Names on this server are unique per character and the
-        alternative is a third table nobody needs.
-
-        Somebody the voice feed has not seen yet gets a name and no arrow,
-        which is honest: it says they are in your party and does not pretend
-        to know where.
-      */
-      var them = null;
-      for (var pid in byProfile) {
-        if (!Object.prototype.hasOwnProperty.call(byProfile, pid)) { continue; }
-        if (String(byProfile[pid].name || '') === String(row.n || '')) {
-          them = byProfile[pid];
-          break;
-        }
-      }
+      // The authenticated party row and position feed share the profile ID.
+      // Names are display strings and multiple members may be Stranger.
+      // An old server's row can still provide its own marker position.
+      var them = byProfile[row.id] || { pos: row.p, cell: row.c };
 
       if (!them || !them.pos || !mine || !mine.pos) {
         bits.push('<span style="margin:0 14px;color:' + STRIP_MUTED + '">' + name + '</span>');
+        continue;
+      }
+
+      /*
+        ANOTHER PLACE HAS NO DISTANCE (#9542). A position is only a position
+        inside its own cell or worldspace: every interior has its own
+        coordinates, which have nothing to do with Tamriel's or with the next
+        room's. In Ysgramor's Tomb the tester was inside and Alva was still
+        on the far side of the door, and the strip took one place's numbers
+        from the other's and said 2 km. Somebody in another place is named,
+        in the gold, as somewhere else, with no arrow and no distance.
+      */
+      if (String(them.cell) !== String(mine.cell)) {
+        bits.push('<span style="margin:0 14px;color:#e9d19b">' + name +
+          ' <span style="color:' + STRIP_MUTED + ';font-size:13px">elsewhere</span></span>');
         continue;
       }
 
@@ -286,12 +289,10 @@
       var far = metres >= 1000;
       var reads = far ? (Math.round(metres / 100) / 10) + ' km'
                       : Math.round(metres) + ' m';
-      var sameRoom = String(them.cell) === String(mine.cell);
-
       bits.push(
-        '<span style="margin:0 14px;color:' + (sameRoom ? '#9fcf92' : '#e9d19b') + '">' +
+        '<span style="margin:0 14px;color:var(--ok,#9fcf92)">' +
         '<span style="font-size:18px">' + arrowFor(rel) + '</span> ' +
-        name + ' <span style="color:' + STRIP_MUTED + ';font-size:13px">' + reads + (sameRoom ? ', same room' : '') + '</span>' +
+        name + ' <span style="color:' + STRIP_MUTED + ';font-size:13px">' + reads + ', same room</span>' +
         '</span>');
     }
 
@@ -321,6 +322,7 @@
       at all for this.
     */
     stripTimer = setInterval(function () {
+      updateSpeaking();
       try { if (where.length) { drawStrip(); } } catch (e) { }
     }, 200);
   }
@@ -373,56 +375,25 @@
     root.querySelector('#' + ID + '-settings').onclick = settings;
 
     /*
-      Escape and P close it, and the page has to handle both itself.
+      Escape closes it, and the page has to handle that itself.
 
       While the browser holds the keyboard no plugin can see a key: focus
       raises DInputHook::ChromeFocus and buttonEvent goes deaf. That is
       written out at length in thornswood-bridge.js and is the reason every
-      panel on this server answers its own Escape. The front's P branch,
-      which toggles this panel, waits for a buttonEvent that does not come
-      while the panel is up, so the footer said "Escape or P closes this"
-      and P did nothing (#1919, the same as J on the journal, #530).
-
-      P is PartyKey as bound, which the front hands over with setKey. A
-      repeat is not a press, and a key with Ctrl, Alt or the Windows key
-      held is not P.
-
-      The tap of P that opens the panel cannot also close it: the fork reads
-      the keyboard for this page in the same call that hands the game P going
-      down, or an earlier one, so by the time the front hears P and the panel
-      takes the keyboard, P is already down there and this page hears at
-      most P coming up (the note over LETTERS in
-      game/plugins/thornswood-emotes.js has the code path, #1852).
+      panel on this server answers its own Escape.
     */
     document.addEventListener('keydown', function (ev) {
-      if (!shown) { return; }
+      if (!shown || escHost) { return; }
       if (ev.key === 'Escape') {
         ev.preventDefault();
         if (ev.repeat) return;
         if (destructiveArm) resetDestructive(); else close();
-        return;
-      }
-      if (ev.repeat || ev.ctrlKey || ev.altKey || ev.metaKey || typing(ev.target)) { return; }
-      if (keyName && String(ev.key || '').toUpperCase() === keyName.toUpperCase()) {
-        ev.preventDefault();
-        close();
       }
     });
     return root;
   }
 
-  // True when a key would go into a text field. The panel has none today; a
-  // box added later keeps its letters.
-  function typing(el) {
-    if (!el || !el.tagName) { return false; }
-    var t = String(el.tagName).toUpperCase();
-    return t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT' || !!el.isContentEditable;
-  }
-
-  // What the footer names, Escape and the key when it is one the page hears.
-  function closesLine() {
-    return keyName ? 'Escape or ' + keyName + ' closes this.' : 'Escape closes this.';
-  }
+  function closesLine() { return 'Escape closes this.'; }
 
   // The double quote too, since a request's key goes in an attribute, which
   // is double quoted (#4475), and a group book's name can hold one.
@@ -437,6 +408,16 @@
     if (window.thornswoodDialog) { window.thornswoodDialog.patch(host, html, subject); } else { host.innerHTML = html; }
   }
 
+  function updateSpeaking() {
+    if (!shown || !escHost || escSection !== 'online' || !root) return;
+    var voice = window.thornswoodVoice;
+    var who = voice && voice.who ? voice.who() : {};
+    Array.prototype.forEach.call(root.querySelectorAll('[data-speaking]'), function (node) {
+      var pid = Number(node.getAttribute('data-speaking'));
+      var person = who[pid];
+      node.hidden = !(person && person.talk && !person.hush && !(voice.isMuted && voice.isMuted(pid)));
+    });
+  }
   function draw() {
     resetDestructive();
     if (!root) { return; }
@@ -466,7 +447,7 @@
       }
     }
 
-    html += '<div><h3>Your party</h3>';
+    html += '<div data-esc-part="party"><h3>Your party</h3>';
     if (!data.party || !data.party.length) {
       html += '<div class="none">Not in a party. Look at somebody and press the party key to ' +
               'ask them, or press Ask to party beside a friend below.</div>';
@@ -477,6 +458,8 @@
         html += '<div class="row"><span class="dot' + (m.on ? ' on' : '') + '"></span>' +
                 '<span class="nm">' + esc(m.name) + (m.me ? ' (you)' : '') + '</span>' +
                 (m.leader ? '<span class="tag p">leader</span>' : '') +
+                (!m.me && m.on && window.thornswoodManeuvers && window.thornswoodManeuvers.canCover && window.thornswoodManeuvers.canCover()
+                  ? '<span class="tools"><button data-do="cover" data-who="' + esc(whoId) + '">Cover</button></span>' : '') +
                 (!m.me && iLead
                   ? '<span class="tools"><button data-do="kick" data-who="' + esc(whoId) + '">Kick</button>' +
                     '<button data-do="lead" data-who="' + esc(whoId) + '">Lead</button></span>'
@@ -494,7 +477,7 @@
     }
     html += '</div>';
 
-    html += '<div><h3>Friends</h3>';
+    html += '<div data-esc-part="friends"><h3>Friends</h3>';
     if (!data.friends || !data.friends.length) {
       html += '<div class="none">Nobody yet. Look at somebody and press the friend key.</div>';
     } else {
@@ -555,7 +538,34 @@
       }
       return b;
     }
-    html += '<div><h3>Near you</h3>';
+    if (escHost && Array.isArray(data.online)) {
+      html += '<div data-esc-part="online"><h3>Online (' + data.online.length + ')</h3>' +
+        '<div class="row"><span class="nm">Sort</span><span class="tools">' +
+        '<button data-do="sortname"' + (onlineSort === 'name' ? ' disabled' : '') + '>Name</button>' +
+        '<button data-do="sortnear"' + (onlineSort === 'near' ? ' disabled' : '') + '>Nearest</button></span></div>';
+      var roster = data.online.slice().sort(function (a,b) {
+        return Number(b.me) - Number(a.me) ||
+          (onlineSort === 'near' ? Number(a.nearest) - Number(b.nearest) : String(a.name).localeCompare(String(b.name))) ||
+          Number(a.p) - Number(b.p);
+      });
+      roster.forEach(function (person) {
+        var nearby = (data.near || []).filter(function (n) { return n.p === person.p; })[0];
+        html += '<div class="row"><span class="dot on"></span><span class="nm">' + esc(person.name) +
+          ' <small>#' + esc(person.p) + '</small> <small data-speaking="' + esc(person.p) + '" hidden>Speaking</small></span>' +
+          (person.me ? '<span class="tag">You</span>' : '<span class="tools">' +
+            (nearby ? '<button data-do="trade" data-who="' + esc(nearby.id) + '">Trade</button>' +
+            (nearby.party ? '' : '<button data-do="ask" data-who="' + esc(nearby.id) + '">Invite</button>') +
+            (nearby.friend ? '' : '<button data-do="befriend" data-who="' + esc(nearby.id) + '">Add friend</button>') +
+            (nearby.cart ? '<button data-do="raid" data-who="' + esc(nearby.id) + '">Raid cart</button>' : '') +
+            dyeButtons(nearby.id) : '') +
+            switches(person) + '<button data-do="' + (person.blocked ? 'unblock' : 'block') + '" data-who="' +
+            esc(person.p) + '">' + (person.blocked ? 'Unblock' : 'Block') + '</button>' +
+            '<button data-do="report" data-who="'+esc(person.p)+'">Report</button></span>') + '</div>';
+      });
+      html += '</div>';
+    }
+    if (!escHost || !Array.isArray(data.online)) {
+    html += '<div data-esc-part="online"><h3>Near you</h3>';
     if (!data.near || !data.near.length) {
       html += '<div class="none">Nobody close enough to look at.</div>';
     } else {
@@ -575,8 +585,26 @@
       }
     }
     html += '</div>';
+    }
 
-    html += '<div><h3>Muted and hidden</h3>';
+    /*
+      A cart its driver left on the road, standing where they left it (#4677):
+      anybody this close may raid it until the driver comes back. Only shown
+      when there is one.
+    */
+    if (Array.isArray(data.leftCarts) && data.leftCarts.length) {
+      html += '<div><h3>Carts left on the road</h3>';
+      for (var li2 = 0; li2 < data.leftCarts.length; li2++) {
+        var lc = data.leftCarts[li2];
+        if (!lc || typeof lc.id !== 'string' || !/^[0-9a-f]{1,8}$/.test(lc.id)) { continue; }
+        html += '<div class="row"><span class="nm">' + esc(lc.name || 'somebody') + '\'s cart' +
+                (lc.to ? ', bound for ' + esc(lc.to) : '') + '</span>' +
+                '<span class="tools"><button data-do="raid" data-who="' + esc(lc.id) + '">Raid cart</button></span></div>';
+      }
+      html += '</div>';
+    }
+
+    html += '<div data-esc-part="online"><h3>Muted and hidden</h3>';
     if (!data.hidden || !data.hidden.length) {
       html += '<div class="none">Nobody. Mute stops their voice, Text their lines in the chat, ' +
               'and Name the name above their head, for you alone.</div>';
@@ -603,14 +631,14 @@
     */
     /*
       VOICE AS WORDS (#7845). Your own voice shown as words above your head
-      starts off, other people's start on (decided on #2475 and #4605). Each
+      starts on, other people's start on (decided on #2475 and #4605). Each
       button sends the state it names, so a second press before the server
-      answers cannot flip it back. A server too old to say them is read as
-      the two starting states.
+      answers cannot flip it back. An older server that does not send a choice keeps sharing off
+      until it sends the character’s saved preference.
     */
     var cap = data.captions || {};
     var capShare = cap.share === true, capSee = cap.see !== false;
-    html += '<div><h3>Voice as words</h3>' +
+    html += '<div data-esc-part="online"><h3>Voice as words</h3>' +
             '<div class="row"><span class="nm">Show my voice as words: ' + (capShare ? 'on' : 'off') +
             '</span><span class="tools"><button data-do="capshare" data-who="' + (capShare ? 'off' : 'on') + '">' +
             (capShare ? 'Turn off' : 'Turn on') + '</button></span></div>' +
@@ -619,7 +647,7 @@
             (capSee ? 'Turn off' : 'Turn on') + '</button></span></div>' +
             '</div>';
 
-    html += '<div><h3>Finding each other</h3><div class="note">' +
+    html += '<div data-esc-part="party"><h3>Finding each other</h3><div class="note">' +
             'Everybody in your party has their name in green above their head, ' +
             'a marker on your map, and an arrow on the strip under your compass ' +
             'with how far away they are. Green on the strip means the same room ' +
@@ -630,6 +658,8 @@
             '</div></div>';
 
     put(body, html);
+    updateSpeaking();
+    Array.prototype.forEach.call(body.querySelectorAll('[data-esc-part]'), function (part) { part.hidden = !!escHost && part.getAttribute('data-esc-part') !== escSection; });
     sub.textContent = (data.friends ? data.friends.length : 0) + ' friend' +
                       ((data.friends && data.friends.length === 1) ? '' : 's');
     foot.textContent = closesLine();
@@ -646,10 +676,21 @@
           if (!shown || !root.contains(this)) return;
           answerRequest(verb, this.getAttribute('data-offer') || '');
         }
+        else if (verb === 'sortname' || verb === 'sortnear') { onlineSort = verb === 'sortnear' ? 'near' : 'name'; draw(); }
         else if (verb === 'leave') { net('/party leave'); }
+        else if (verb === 'cover') { window.thornswoodManeuvers.cover(Number(who)); close(); }
         else if (verb === 'lead') { net('/party lead ' + who); }
         else if (verb === 'ask') { net('/party ' + who); }
         else if (verb === 'mute') { net('/mute ' + who); }
+        else if (verb === 'block' || verb === 'unblock') { net('/mute ' + verb + ' ' + who); }
+        else if(verb==='report') {
+          var pid=Number(who),target=(data.online||[]).find(function(row){return row.p===pid&&!row.me;});
+          if(!target||!Number.isSafeInteger(pid)||pid<=0||!window.thornswoodMenu)return;
+          var reporter=data.me;
+          window.thornswoodMenu.reasonAction('Report '+target.name+' #'+pid,function(reason){
+            if(data&&data.me===reporter)net('/report #'+pid+' '+reason);
+          },'Send a private report to staff with recent nearby text and the reported character’s location if online. Describe what happened.');
+        }
         else if (verb === 'mtext') { net('/mute text ' + who); }
         else if (verb === 'mname') { net('/hidename ' + who); }
         else if (verb === 'nameall') { net('/hidename all'); }
@@ -730,9 +771,9 @@
     if (kind === 'party') { return 'is asking you to join their party.'; }
     if (kind === 'apprentice') { return 'offers to take you on as an apprentice.'; }
     // A hair dye (#2675): nothing is used and nothing written until Accept.
-    if (kind === 'dye') { return 'offers to dye your hair with ' + esc(about || 'a hair dye') + '.'; }
+    if (kind === 'dye') { return 'offers to dye your hair with ' + (about || 'a hair dye') + '.'; }
     // A group book invite, "the business The Bee" (#1591). Accept joins it.
-    if (kind === 'book') { return 'invites you into ' + esc(about || 'a group book') + '.'; }
+    if (kind === 'book') { return 'invites you into ' + (about || 'a group book') + '.'; }
     return 'is offering to trade.';
   }
 
@@ -745,13 +786,19 @@
     return data.offer ? [data.offer] : [];
   }
 
+  function requestLeft(offer) {
+    return Number.isFinite(offer.expiresAt) && Number.isFinite(data.at) ?
+      Math.max(0, offer.expiresAt - data.at - (Date.now() - receivedAt)) : null;
+  }
+
   function requestCard(offer, hotkeys, more) {
     var id = offer.id ? ' data-offer="' + esc(offer.id) + '"' : '';
     var accept = hotkeys && acceptKey ? '<kbd>' + esc(acceptKey) + '</kbd>' : '';
     var refuse = hotkeys && refuseKey ? '<kbd>' + esc(refuseKey) + '</kbd>' : '';
-    var additional = more ? ' · ' + more + ' more on ' + esc(keyName || 'Friends and party') : '';
+    var additional = more ? ' · ' + more + ' more in your inbox' : '';
     return '<span class="who"><span class="kicker">Request' + additional + '</span><b>' + esc(offer.name) + '</b> ' +
-      offerWords(offer.kind, offer.about) + '</span>' +
+      esc(offerWords(offer.kind, offer.about)) + (Number.isFinite(offer.expiresAt) && Number.isFinite(data.at) ?
+        '<span class="request-clock" data-clock="' + esc(offer.id) + '"><progress value="' + Math.max(0, offer.durationMs || 45000) + '" max="' + Math.max(1, offer.durationMs || 45000) + '" aria-label="Time remaining"></progress><span></span></span>' : '') + '</span>' +
       '<button class="go" data-do="yes"' + id + '>Accept' + accept + '</button>' +
       '<button data-do="no"' + id + '>Refuse' + refuse + '</button>';
   }
@@ -763,13 +810,14 @@
       if (!id && offers.length) net('/' + verb);
       return;
     }
-    if (!id || requestAnswers[id] || !offers.some(function (o) { return o.id === id; })) return;
+    if (!id || requestAnswers[id] || !offers.some(function (o) { return o.id === id && requestLeft(o) !== 0; })) return;
     if (net('/request-answer-v1 ' + verb + ' ' + id)) requestAnswers[id] = true;
   }
 
   function drawAsk() {
     if (!askEl) return;
-    var offers = shown ? [] : incomingOffers();
+    // With the Esc menu open its inbox has them.
+    var offers = shown || (window.thornswoodMenu && window.thornswoodMenu.isOpen()) ? [] : incomingOffers().filter(function (o) { return requestLeft(o) !== 0; });
     // Keep the prompt stable when another request arrives. The P panel lists
     // every request and can answer them in any order.
     var offer = offers.find(function (o) { return o.id === shownRequest; }) || offers[0];
@@ -793,18 +841,60 @@
     tell('request ' + (id || 'none'));
   }
 
+  function tickRequests() {
+    if (!data) return;
+    var offers = incomingOffers();
+    if (!offers.length || offers.every(function (o) { return requestLeft(o) === null; })) {
+      if (requestTick) { clearInterval(requestTick); requestTick = null; }
+      return;
+    }
+    var clocks = document.querySelectorAll ? document.querySelectorAll('.request-clock') : [];
+    for (var i = 0; i < clocks.length; i++) {
+      var clock = clocks[i];
+      var offer = offers.find(function (o) { return o.id === clock.getAttribute('data-clock'); });
+      if (!offer) continue;
+      var left = requestLeft(offer);
+      var progress = clock.querySelector('progress');
+      var words = clock.querySelector('span');
+      if (progress) progress.value = left;
+      if (words) words.textContent = left ? Math.ceil(left / 1000) + 's' : 'Expired';
+      if (!left && clock.closest) {
+        var card = clock.closest('.ask');
+        if (card) Array.prototype.forEach.call(card.querySelectorAll('button[data-do]'), function (button) { button.disabled = true; });
+      }
+    }
+    drawAsk();
+    if (window.thornswoodMenu && window.thornswoodMenu.drawInbox) window.thornswoodMenu.drawInbox();
+    if (!shown) {
+      var current = offers.find(function (o) { return o.id === shownRequest; });
+      var clock = askEl && askEl.querySelector('.request-clock');
+      if (current && clock) {
+        var progress = clock.querySelector('progress'), words = clock.querySelector('span');
+        var left = requestLeft(current);
+        if (progress) progress.value = left;
+        if (words) words.textContent = Math.ceil(left / 1000) + 's';
+      }
+    }
+    if (offers.every(function (o) { return requestLeft(o) === 0; }) && requestTick) {
+      clearInterval(requestTick); requestTick = null;
+    }
+  }
+
   function open() {
+    if (!escHost && window.thornswoodMenu && window.thornswoodMenu.openExisting) { if (window.thornswoodMenu.openExisting('party')) return; }
     build();
     if (shown) { return; }
     shown = true;
     root.className = 'on';
     drawAsk();
     draw();
+    tickRequests();
     if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
     tell('opened');
   }
 
   function close() {
+    if (escHost && window.thornswoodMenu) { window.thornswoodMenu.requestClose(); return; }
     if (!shown) { return; }
     resetDestructive(); destructiveHeld = '';
     shown = false;
@@ -815,6 +905,7 @@
       root.className = '';
     }
     drawAsk();
+    tickRequests();
     tell('closed');
   }
 
@@ -838,19 +929,50 @@
   }
 
   window.thornswoodParty = {
+    /* For the Esc menu's inbox: what waits for an answer, each with the time left (null when the server gave none). */
+    requests: function () {
+      return incomingOffers().filter(function (o) { return requestLeft(o) !== 0 && !requestAnswers[o.id]; }).map(function (o) {
+        return { id: o.id || '', name: o.name, words: offerWords(o.kind, o.about), left: requestLeft(o), lasts: o.durationMs || 45000 };
+      });
+    },
+    answer: answerRequest,
+    /* For the Esc menu's search: the people on, by name or number. */
+    find: function (query) {
+      return ((data && data.online) || []).filter(function (r) {
+        return (r.name + ' ' + r.p).toLowerCase().indexOf(query) >= 0;
+      }).map(function (r) {
+        return { label: r.name, where: String(r.p), go: function () { window.thornswoodMenu.openTab('online'); } };
+      });
+    },
+    /* For staff's Online page (thornswood-menu-staff-online.js): who is on, and what this staff member may do. Null for anybody else. */
+    staffOnline: function () {
+      if (!data || !Array.isArray(data.staffOnline)) return null;
+      var muted = {};
+      (data.online || []).forEach(function (r) { muted[r.p] = !!r.muted; });
+      return { rows: data.staffOnline.map(function (r) { return Object.assign({ muted: !!muted[r.p] }, r); }), may: data.staffPermissions || {} };
+    },
+    attachEsc: function (host, key) {
+      build(); escHost = host; host.appendChild(root); shown = true; root.className = 'on esc-embedded';
+      escSection = key || 'party'; drawAsk();
+      draw(); return true;
+    },
+    detachEsc: function () {
+      if (!escHost) return;
+      escHost = null; shown = false; document.body.appendChild(root); root.className = '';
+      resetDestructive(); destructiveHeld = ''; drawAsk();
+    },
     open: open,
     close: close,
     toggle: toggle,
-    /*
-      PartyKey's name, handed over by the front when this page says it is
-      ready. A key the front has no name for (#57, say) is not one this page
-      can hear, so nothing but Escape closes it then.
-    */
-    setKey: function (name) {
-      var n = String(name == null ? '' : name);
-      keyName = n.charAt(0) === '#' ? '' : n;
-      drawAsk();
-      if (shown) { draw(); }
+    drawPrompt: drawAsk,
+    /* Names over people and voice as words, for Settings. */
+    choices: function () {
+      var cap = (data && data.captions) || {};
+      return { names: !(data && data.namesAll), share: cap.share === true, see: cap.see !== false };
+    },
+    choose: function (which, on) {
+      if (which === 'names') { if (!!on !== this.choices().names) net('/hidename all'); return; }
+      net('/captions ' + (which === 'share' ? 'share ' : 'see ') + (on ? 'on' : 'off'));
     },
     isOpen: function () { return shown; },
     setRequestKeys: function (accept, refuse) {
@@ -863,14 +985,19 @@
     },
     setData: function (d) {
       if (!d || !data || d.me !== data.me) requestAnswers = Object.create(null);
+      if (!data || !d || data.me !== d.me || data.at !== d.at) receivedAt = Date.now();
       data = d || null;
+      if (window.thornswoodMenu && window.thornswoodMenu.refreshTabs) window.thornswoodMenu.refreshTabs();
       var active = incomingOffers();
+      if (active.some(function (o) { return requestLeft(o) > 0; }) && !requestTick) requestTick = setInterval(tickRequests, 250);
+      if (!active.length && requestTick) { clearInterval(requestTick); requestTick = null; }
       Object.keys(requestAnswers).forEach(function (id) {
         if (!active.some(function (o) { return o.id === id; })) delete requestAnswers[id];
       });
       build();
       drawAsk();
       if (shown) { draw(); }
+      tickRequests();
     },
 
     /*

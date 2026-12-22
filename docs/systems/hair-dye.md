@@ -11,9 +11,10 @@ using one is anybody's.
 
 - **Who makes one.** A Tailor, either half, Haberdasher or Liverywright,
   from novice. That is the list's `who`, in the benches' shape, the same
-  two halves the loom names. Anybody else who presses E at the cooking spot
-  with a dye's inputs is told it is a Haberdasher's or Liverywright's work,
-  and nothing is taken. Their water still boils.
+  two halves the loom names. For anybody else, E at the cooking spot is
+  cooking only: no steep starts, nothing is taken and nothing is said about
+  dye, because the inputs are things a cook carries anyway (#9499). Their
+  water still boils.
 - **Making one.** At a cooking spot (the same bench keyword water boils at),
   carrying a bottle of water and one dye's inputs, a dye steeps for
   `steepSeconds`, a minute in the list as it ships. Press E on the cooking
@@ -54,10 +55,10 @@ using one is anybody's.
 - **Washing out.** A dye marked `wash` has no colour of its own. It goes
   `strength` of the way back to the colour that character was made with,
   which the server keeps from their first dye on.
-- **Using one.** Your own hair from the Hair dye page of the K panel,
+- **Using one.** Your own hair from the Hair dye page of the Esc menu,
   anywhere. Somebody else's either from that page with them in front of you
-  (look at them and press K, "Dye their hair"), or from Dye hair beside them
-  under Near you on the P panel. That is an offer: they press Accept or
+  (look at them and press the key beside Offer hair dye), or from Dye hair beside them
+  on Online in the Esc menu. That is an offer: they press Accept or
   Refuse on their own prompt, and nothing is used and nothing changes until
   they press Accept. You have to stand within `reach` of them when you offer
   and again when they accept. Either way the dye is used up.
@@ -90,9 +91,9 @@ less of the same things.
   `HAIR_DYES` markers. After changing either file, run
   `node scripts/dev/Build-HairDyeGamemode.js`;
   `game/tests/test-2675-hair-dye-wiring.js` fails until the two match.
-- The Hair dye page of K: `game/ui/thornswood-skills.js`. Dye hair under Near
+- The Hair dye page: `game/ui/thornswood-skills.js`. Dye hair under Near
   you and the offer's words: `game/ui/thornswood-party.js`. The look prompt's
-  "Dye their hair": `game/plugins/thornswood-front.js`.
+  "Offer hair dye": `game/plugins/thornswood-front.js`.
 - The redraw on your own screen: the engine fork's client calls the game's
   `UpdateHairColor` whenever it applies your appearance
   (`skymp5-client/src/sync/appearance.ts` in ThornswoodRP/skymp, #2867), so

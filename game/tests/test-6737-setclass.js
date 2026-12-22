@@ -28,6 +28,70 @@ for (const server of ['dev', 'main']) {
     C.writeState(actor, s, true);
   }
   [tester, staff, admin, other].forEach(seed);
+  let changes = P.pickClass(P.fresh(), 'miner').state;
+  changes.points=12; changes.ranks.miner='expert';
+  let firstChange=P.changeChoice(changes,'class','hunter');
+  // #9573 (Patrick, 20 Dec 2026, q-prof-change-points-2 A): the old pick's placed
+  // points come back as free points, and the new pick places none of its own.
+  yes(server + ': ordinary class change is free once, loses old standing and frees the Miner\'s placed Might',
+    firstChange.ok && firstChange.state.points===13 && firstChange.state.ranks.hunter==='novice' &&
+    !firstChange.state.ranks.miner && P.changeCost(firstChange.state,'class')===5 &&
+    !firstChange.state.tree.might && !firstChange.state.tree.precision && !Object.keys(firstChange.state.placed).length);
+  let secondChange=P.changeChoice(firstChange.state,'class','gatherer');
+  yes(server + ': second class change costs five and raises the next cost to ten',
+    secondChange.ok && secondChange.state.points===8 && P.changeCost(secondChange.state,'class')===10 &&
+    !secondChange.state.tree.burden);
+  yes(server + ': insufficient points refuse a further class change without altering state',
+    !P.changeChoice(secondChange.state,'class','miner').ok && secondChange.state.cls==='gatherer');
+  let craft = P.pickProfession(P.fresh(),'warrior','berserker').state;
+  craft.points=8;
+  let profChange=P.changeChoice(craft,'profession','warrior','bulwark');
+  yes(server + ': profession choice has its own independent free change, and frees the three points Warrior and Berserker placed',
+    profChange.ok && profChange.state.points===11 && P.changeCost(profChange.state,'profession')===5 &&
+    P.changeCost(profChange.state,'class')===0 && !profChange.state.tree.resilience && !profChange.state.tree.might &&
+    !profChange.state.tree.vitality);
+  let both = P.pickProfession(P.pickClass(P.fresh(),'miner').state,'smith','platewright').state;
+  both.tree.might += 1; both.points = 0;
+  let keepProf = P.changeChoice(both,'class','fisher');
+  yes(server + ': a class change frees only the class\'s point; the profession\'s placed points and points spent from ranks stay',
+    keepProf.ok && keepProf.state.points===1 && keepProf.state.tree.might===2 && keepProf.state.placed.might===1 &&
+    keepProf.state.placed.burden===1 && keepProf.state.placed.resilience===1 && !keepProf.state.tree.vigor);
+
+  // Patrick, 16 Dec 2026, U33 ("Secondary professions": "No Change"): a
+  // change leaves the outside trades, their Masters and their count, and a
+  // profession that owns one cannot be the new one. The staff test command
+  // still asks for the teaching to end first.
+  let master = P.pickProfession(P.fresh(), 'cook', 'hearthcook').state; master.ranks.hearthcook = 'master';
+  let learner = P.pickProfession(P.fresh(), 'warrior', 'berserker').state;
+  learner = P.teach(learner, master, 'hearthcook', { id: 7, name: 'Hilde', at: 1 }).state;
+  let kept = P.changeChoice(learner, 'profession', 'smith', 'platewright');
+  yes(server + ': a profession change keeps the outside trade, its Master and its count',
+    kept.ok && kept.state.prof === 'smith' && kept.state.taught.join() === 'hearthcook' &&
+    kept.state.ranks.hearthcook === 'novice' && kept.state.masters.hearthcook.id === 7 && !kept.state.ranks.berserker);
+  let clash = P.changeChoice(learner, 'profession', 'cook', 'confectioner');
+  yes(server + ': a profession that owns one of the outside trades cannot be the new one',
+    !clash.ok && /Hearthcook is one of your outside trades/.test(clash.why));
+  yes(server + ': the staff test command still asks for the teaching to end first',
+    !P.setProfessionForTesting(learner, 'smith', 'platewright').ok);
+  // U34 ("Recipes and spells from the old one": "Gone with it"): the old
+  // profession's spells leave the kept history, a tome's stay, and its
+  // unspent spell points wait for a change back as before.
+  let oldMage = P.pickProfession(P.fresh(), 'mage', ['destruction', 'restoration']).state;
+  oldMage.spells.known = ['Flames', 'Firebolt', 'Healing']; oldMage.spells.points = 2;
+  oldMage.spellHistory = { spells: [], staffSpells: [], points: {}, otherSpells: ['Skyrim.esm:0x1234'] };
+  let away = P.changeChoice(oldMage, 'profession', 'warrior', 'berserker');
+  yes(server + ': changing away from Mage takes its spells out of the history and keeps the tome\'s',
+    away.ok && away.state.spellHistory.spells.length === 0 && away.state.spellHistory.otherSpells.join() === 'Skyrim.esm:0x1234');
+  away.state.points = 5;
+  let back = P.changeChoice(away.state, 'profession', 'mage', ['destruction', 'alteration']);
+  yes(server + ': changing back brings no old spell back, and the old unspent points, not new ones',
+    back.ok && back.state.spellHistory.spells.length === 0 && back.state.spells.points === 2);
+  let swap = P.changeChoice(oldMage, 'profession', 'mage', ['destruction', 'alteration']);
+  yes(server + ': a Mage who swaps a school loses only that school\'s spells',
+    swap.ok && swap.state.spellHistory.spells.join() === 'Flames,Firebolt');
+  yes(server + ': the staff test command keeps the whole history',
+    P.setProfessionForTesting(oldMage, 'warrior', 'berserker').state.spellHistory.spells.length === 3);
+
   function state(actor) { return w.prop(actor, 'thornswoodCharacter'); }
   function rules(actor) { const s = state(actor); delete s.panel; delete s.asked; return JSON.stringify(s); }
   function records() {
@@ -40,6 +104,17 @@ for (const server of ['dev', 'main']) {
     command(actor, text);
     return before === rules(target) && records().length === n;
   }
+  const freeState=P.clone(C.stateOf(other)); freeState.choiceChanges={class:3,profession:2};
+  C.writeState(other,freeState,true);
+  command(admin,'/resetprogression class #1006');
+  yes(server + ': an admin can restore free class change without touching profession',P.changeCount(state(other),'class')===0 &&
+    P.changeCount(state(other),'profession')===2);
+  yes(server + ': ordinary characters cannot reset progression',denied(tester,'/resetprogression tree #1006',other));
+  const bought=P.clone(C.stateOf(other)); bought.tree.might=(bought.placed.might||0)+2; bought.points=3;
+  C.writeState(other,bought,true);
+  command(admin,'/resetprogression tree #1006');
+  yes(server + ': admin tree reset returns spent points but preserves placed ones',state(other).points===5 &&
+    state(other).tree.might===state(other).placed.might);
   const inventory = JSON.stringify(w.row(tester).inventory);
   const original = state(tester);
   command(tester, '/setclass hunter');

@@ -8,9 +8,10 @@
   out (on, false as shipped), the province cap (most), and for each road its
   points (one member each, 2 to 4), the record each member is made from, how
   long a dead one takes to come back and how far one strays. The three roads
-  it ships with are the cut Immersive Patrols II Justiciar placements in the
-  Pale, Haafingar and Hjaalmarch, at their own positions: candidates, all on,
-  under the file's own on. thalmorPatrolTable (the NPC population policy)
+  it ships with stand where Immersive Patrols II placed its Justiciars in
+  the Pale, Haafingar and Hjaalmarch (that mod left the collection on 20
+  Dec 2026, #9569), made from Skyrim's own Thalmor Soldier and Wizard:
+  candidates, all on, under the file's own on. thalmorPatrolTable (the NPC population policy)
   checks the file; nothing in code names a road, a number of members or a
   time.
 
@@ -105,18 +106,85 @@
     return keys.filter(function (k) { return !Object.prototype.hasOwnProperty.call(known, k); });
   }
 
+  var SETTINGS='thalmor-patrol-settings.json',staffDoc=null,staffRevision=0,activeRevision=null,staffError='',staffReady=false,roadDrafts=new Map();
+  function copy(value){return JSON.parse(JSON.stringify(value));}
+  function authoredDoc(){
+    return typeof STAFF_DATA!=='undefined' && STAFF_DATA['thalmor-patrols.json']
+      ? JSON.parse(JSON.stringify(STAFF_DATA['thalmor-patrols.json']))
+      : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'thalmor-patrols.json'), 'utf8').replace(/^\uFEFF/,''));
+  }
+  function validDoc(doc){
+    try{
+      thalmorPatrolTable(doc,NPC_POPULATION_DATA.keep,null);
+      if(!Array.isArray(doc.roads)||doc.roads.length>100)return false;
+      var seen=new Set(),permittedBases=new Set(authoredDoc().roads.flatMap(r=>r.bases));
+      return doc.roads.every(function(road){
+        if(!road||seen.has(road.id)||typeof road.name!=='string'||!road.name.trim()||road.name.length>80||typeof road.on!=='boolean'||!Array.isArray(road.bases)||!road.bases.every(b=>permittedBases.has(b)))return false;
+        seen.add(road.id);var candidate=copy(doc);candidate.on=true;candidate.most=1;candidate.stageMost={};candidate.roads=[{...copy(road),on:true}];
+        return thalmorPatrolTable(candidate,NPC_POPULATION_DATA.keep,null).roads.length===1;
+      });
+    }catch(error){tlog('staff patrol settings validation failed:',error);return false;}
+  }
+  function readStaffDoc(){
+    staffDoc=authoredDoc();
+    try{var saved=JSON.parse(fs.readFileSync(path.join(privateDir(),SETTINGS),'utf8'));
+      if(!saved||saved.version!==1||!Number.isSafeInteger(saved.revision)||saved.revision<0||!validDoc(saved.settings))throw Error('Invalid saved patrol settings');
+      staffDoc=saved.settings;staffRevision=saved.revision;
+    }catch(error){if(error.code!=='ENOENT'){staffError=String(error.message||error);staffDoc=null;return;}}
+    staffReady=!!staffDoc&&typeof mp.writeFileWhole==='function';
+  }
+  function storeStaff(next){
+    if(!staffReady||staffRevision>=Number.MAX_SAFE_INTEGER||!validDoc(next))return false;
+    try{fs.mkdirSync(privateDir(),{recursive:true});mp.writeFileWhole(path.join(privateDir(),SETTINGS),JSON.stringify({version:1,revision:staffRevision+1,settings:next}));staffDoc=next;staffRevision++;return true;}
+    catch(error){tlog('staff patrol settings could not be saved:',error);return false;}
+  }
+  function staffView(pid){
+    var reg=readRegister(),standing=g.__thornswoodThalmorPatrols,stage=currentStage(stageRegister()),draft=roadDrafts.get(pid)?.road,doc=staffDoc;
+    if(!doc)return {editable:false,error:staffError,revision:staffRevision,activeRevision};
+    var current=new Map((standing&&standing.roads||[]).map(r=>[r.id,r]));
+    var rows=doc.roads.map(function(road){var slots=reg&&reg.roads[road.id],active=current.get(road.id),members=0;
+      if(slots&&active)Object.keys(slots).forEach(key=>{var id=parseInt(slots[key],16)>>>0,slot=Number(key);if(slot<active.bases.length&&holds(id,active.id,slot,active.bases[slot])){try{var state=mp.getNpcAIState(id);if(state&&!state.isDisabled&&!state.isDead)members++;}catch(error){tlog('could not inspect a current patrol member:',error);}}});
+      return {id:road.id,name:road.name,on:road.on,points:road.points.length,members:reg?members:null,active:!!active,returnMinutes:road.returnMinutes||doc.returnMinutes||45,leash:road.leash||doc.leash||1536};});
+    var stages=stageRegister(),list=stages&&stages.stages?stages.stages():[];
+    return {editable:staffReady,revision:staffRevision,activeRevision,stage:stage.id,activeCap:standing&&!standing.hold?thalmorPatrolCap(standing):null,on:doc.on,most:doc.most||0,returnMinutes:doc.returnMinutes||45,leash:doc.leash||1536,tier:doc.tier===undefined?null:doc.tier,stageMost:doc.stageMost||{},stages:list.map(s=>({id:s.id,name:s.name||s.id})),roads:rows,draft:draft?{id:draft.id,name:draft.name,points:draft.points.length}:null};
+  }
+  function pointFor(actor){try{if(String(mp.get(actor,'worldOrCellDesc')).toLowerCase()!==THALMOR_PATROL_WORLD.toLowerCase())return null;var pos=mp.get(actor,'pos');return Array.isArray(pos)&&pos.length===3&&pos.every(Number.isFinite)?pos.slice():null;}catch(error){tlog('could not read a draft point:',error);return null;}}
+  function staffChange(pid,actor,revision,change){
+    if(!staffReady||revision!==staffRevision||!Array.isArray(change)||!change.length)return false;
+    var operation=change[0],next=copy(staffDoc),road,point,draft;
+    if(operation==='global'){
+      var v=change[1];if(!v||typeof v.on!=='boolean')return false;
+      var knownStages=stageRegister(),list=knownStages&&knownStages.stages?knownStages.stages():[];
+      if(!v.stageMost||typeof v.stageMost!=='object'||Array.isArray(v.stageMost)||Object.keys(v.stageMost).some(id=>!list.some(s=>s.id===id)&&!Object.prototype.hasOwnProperty.call(next.stageMost||{},id)))return false;
+      next.on=v.on;next.most=v.most;next.returnMinutes=v.returnMinutes;next.leash=v.leash;next.tier=v.tier;next.stageMost=v.stageMost;
+    }else if(operation==='road'){
+      road=next.roads.find(r=>r.id===change[1]);var settings=change[2];if(!road||!settings||typeof settings.on!=='boolean')return false;
+      road.on=settings.on;road.returnMinutes=settings.returnMinutes;road.leash=settings.leash;
+    }else if(operation==='point'){
+      road=next.roads.find(r=>r.id===change[1]);point=pointFor(actor);if(!road||!point||road.points.length>=4)return false;
+      if(road.points.some(p=>Math.hypot(...p.map((x,i)=>x-point[i]))<10))return false;
+      road.points.push(point);road.bases.push(road.bases[0]);
+    }else if(operation==='draft'){
+      if(!/^[a-z0-9-]{1,32}$/.test(change[1])||typeof change[2]!=='string'||!change[2].trim()||change[2].length>80||next.roads.some(r=>r.id===change[1]))return false;
+      var base=authoredDoc().roads[0]?.bases[0];point=pointFor(actor);if(!base||!point)return false;
+      var runtime=typeof mp.getActorRuntimeIdentity==='function'?mp.getActorRuntimeIdentity(actor):String(actor);
+      draft={id:change[1],name:change[2],on:false,world:THALMOR_PATROL_WORLD,points:[point],bases:[base]};roadDrafts.set(pid,{runtime,road:draft});return true;
+    }else if(operation==='draftpoint'){
+      var held=roadDrafts.get(pid),identity=typeof mp.getActorRuntimeIdentity==='function'?mp.getActorRuntimeIdentity(actor):String(actor);draft=held&&held.runtime===identity?held.road:null;point=pointFor(actor);if(!draft||!point||draft.points.length>=4)return false;
+      if(draft.points.some(p=>Math.hypot(...p.map((x,i)=>x-point[i]))<10))return false;
+      draft.points.push(point);draft.bases.push(draft.bases[0]);return true;
+    }else if(operation==='draftsave'){
+      var held=roadDrafts.get(pid),identity=typeof mp.getActorRuntimeIdentity==='function'?mp.getActorRuntimeIdentity(actor):String(actor);draft=held&&held.runtime===identity?held.road:null;if(!draft)return false;next.roads.push(copy(draft));if(!storeStaff(next))return false;roadDrafts.delete(pid);return true;
+    }else if(operation==='draftcancel'){roadDrafts.delete(pid);return true;}
+    else return false;
+    return storeStaff(next);
+  }
+  try{readStaffDoc();}catch(error){staffError=String(error.message||error);staffReady=false;}
+  g.__thornswoodPatrolSettings={view:staffView,change:staffChange,usesStage:id=>!!(staffDoc&&staffDoc.stageMost&&Object.prototype.hasOwnProperty.call(staffDoc.stageMost,id))};
   // The staff's file, checked. null when it cannot be used at all.
   function readTable(stage) {
-    var doc = null;
-    try {
-      // #2873: on a server the file is not beside this one; STAFF_DATA carries it.
-      doc = typeof STAFF_DATA !== 'undefined' && STAFF_DATA['thalmor-patrols.json']
-        ? JSON.parse(JSON.stringify(STAFF_DATA['thalmor-patrols.json']))
-        : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'thalmor-patrols.json'), 'utf8').replace(/^\uFEFF/, ''));
-    } catch (e) {
-      tlog('game/data/thalmor-patrols.json would not read, so no patrol is stood up or taken down:', e && e.message);
-      return null;
-    }
+    var doc=staffDoc;
+    if(!doc){tlog('The patrol settings would not read, so no patrol is stood up or taken down:',staffError);return null;}
     try {
       return thalmorPatrolTable(doc, NPC_POPULATION_DATA.keep, stage.id);
     } catch (e2) {
@@ -261,6 +329,7 @@
     if (changed) {
       try { writeRegister(reg); } catch (e) { tlog('the register could not be written:', e && e.message); }
     }
+    activeRevision=staffRevision;
     tlog(table.on ? 'on' : 'off', '- stage', table.stage || '(none)', 'cap', thalmorPatrolCap(table), '-', table.roads.length, 'road(s) may stand;', made, 'stood up,', kept, 'already there,', gone, 'taken down');
   }
 
