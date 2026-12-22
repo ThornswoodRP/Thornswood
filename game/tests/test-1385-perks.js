@@ -839,7 +839,7 @@ yes('the log says it once a cast', logged('Leyline Attunement') === 1);
     JSON.stringify(K.clocks(AIM, states.get(AIM))) === '{"archmagesvessel":{"ready":0}}' && K.clocks(NONE, states.get(NONE)) === null);
   yes('the point that fills Efficiency says where Font of Magic is started: a button, never a command',
     K.spendLine(filled(['efficiency']), 'efficiency') ===
-    'Efficiency is full. Font of Magic: Once a day, 15 seconds where a spell costs nothing. Press Use beside it on the K panel to start it.');
+    'Efficiency is full. Font of Magic: Once a day, 15 seconds where a spell costs nothing. Press Use beside it on Skill tree in the Esc menu to start it.');
   yes('holds() answers any block, fresh', K.holds(VIT, 'cheatdeath') === true && K.holds(NONE, 'cheatdeath') === false &&
     K.holds(WOLF, 'cheatdeath') === false);
   const critStrings = (perks.match(/'(?:[^'\\\n]|\\.)*'/g) || []).filter(function (q) { return /critical/i.test(q); });

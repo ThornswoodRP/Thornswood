@@ -256,9 +256,9 @@ yes('the K panel\'s stylesheet was read out of thornswood-skills.js', !!K['#ts-s
       j(' button[data-page].go', 'border-color') === k(' .half.on', 'border-color'));
   const field = JR['#ts-journal input,#ts-journal textarea,#ts-journal select'] || {};
   yes('a text box has a gold hairline and square corners',
-      /^1px solid rgba\(198,170,109,/.test(field.border || '') && !field['border-radius']);
+      /^1px solid var\(--line,/.test(field.border || '') && !field['border-radius']);
   yes('the list a select drops down is a solid dark, not see-through',
-      /^#[0-9a-f]{6}$/i.test(j(' option', 'background') || ''));
+      /^var\(--field,#[0-9a-f]{6}\)$/i.test(j(' option', 'background') || ''));
   const moving = Object.keys(JR).filter(function (s) { return /:hover/.test(s) || JR[s].transition; });
   yes('no :hover and no transitions, the K panel\'s rule' +
       (moving.length ? ' (' + moving.join('; ') + ')' : ''), moving.length === 0);
@@ -359,28 +359,25 @@ yes('the K panel\'s stylesheet was read out of thornswood-skills.js', !!K['#ts-s
       /Snow\./.test(root.querySelector('#ts-journal-main').innerHTML));
 
   yes('the foot still says how to close it',
-      /Escape or J closes this/.test(root.querySelector('#ts-journal-foot').textContent));
+      /^Escape closes this\./.test(root.querySelector('#ts-journal-foot').textContent));
   keys.keydown({ key: 'Escape', preventDefault() { } });
   yes('Escape closes it and tells the plugin', root.className === '' &&
       told.indexOf('thornswood-front journal:closed') >= 0);
 
-  // J, as the foot says (#530). While the page holds the keyboard the plugin
-  // hears no key at all, so the page has to close itself on J. Not while
-  // somebody is typing a j into a page or a title, and not Ctrl+J.
+  // J is a letter here. The key somebody puts on the journal is the Esc
+  // menu's to answer (test-1919-menu-key-close.js), so a j pressed in a page,
+  // a title or beside them closes nothing.
   const shutWas = told.filter(function (t) { return t === 'thornswood-front journal:closed'; }).length;
   J.open();
   keys.keydown({ key: 'j', target: makeEl('textarea'), preventDefault() { } });
   yes('J typed into the page text leaves it open', J.isOpen());
   keys.keydown({ key: 'j', target: makeEl('input'), preventDefault() { } });
   yes('J typed into a title or a name leaves it open', J.isOpen());
-  keys.keydown({ key: 'j', ctrlKey: true, target: doc.body, preventDefault() { } });
-  yes('Ctrl+J leaves it open', J.isOpen());
   keys.keydown({ key: 'j', target: doc.body, preventDefault() { } });
-  yes('J anywhere else closes it and tells the plugin', !J.isOpen() && root.className === '' &&
+  yes('and so does J pressed beside them', J.isOpen());
+  keys.keydown({ key: 'Escape', target: doc.body, preventDefault() { } });
+  yes('Escape closes it again and says so once', !J.isOpen() && root.className === '' &&
       told.filter(function (t) { return t === 'thornswood-front journal:closed'; }).length === shutWas + 1);
-  J.open();
-  keys.keydown({ key: 'J', target: doc.body, preventDefault() { } });
-  yes('and so does Shift+J', !J.isOpen());
 }
 
 console.log('');

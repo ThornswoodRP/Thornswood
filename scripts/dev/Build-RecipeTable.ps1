@@ -2098,6 +2098,36 @@ if ($RECIPE_NAMES.PSObject.Properties['class']) {
     }
 }
 
+# THE FURNITURE (#2679, #9255). Every row of game\data\furniture.json is a
+# recipe named ThornswoodRecipeFurniture<the piece>, and the file says whose
+# work it is, because the output is a MISC that says nothing of it. Patrick,
+# 17 and 18 Dec 2026: "professions craft the pieces with the package's material
+# costs". A category names its maker's half, the Woodwright for wood, the
+# Liverywright for cloth and the Platewright for metal and stone, and its rank,
+# novice. A crafting station names its own maker, the trade that works at it,
+# and is a master's work.
+#
+# THREE THINGS THIS FILE DOES FOR EVERY OTHER ROW IT DOES NOT DO FOR THESE.
+# They are not counted in the shares that rank a half by price: the catalog
+# says their rank, and 300 chairs in the Woodwright's share would move bows
+# between ranks. They are not moved to their trade's home bench: every station
+# is made at the forge, whoever's work it is, with a Smith there
+# (stationSmith in game\gamemode\the-benches.ts). And their family in the recipe book is their
+# category.
+$FURNITURE_FILE = Join-Path $PSScriptRoot '..\..\game\data\furniture.json'
+$FURNITURE = [ordered]@{}
+$furnitureDoc = [IO.File]::ReadAllText($FURNITURE_FILE) | ConvertFrom-Json -AsHashtable
+foreach ($piece in $furnitureDoc.pieces) {
+    $cat = $furnitureDoc.categories[$piece.category]
+    $half = [string]$(if ($piece.maker) { $piece.maker } else { $cat.maker })
+    $trade = @($PROFESSIONS.Keys | Where-Object { $PROFESSIONS[$_] -contains $half })
+    if ($trade.Count -ne 1) { throw "game\data\furniture.json gives $($piece.key) to $half, which is no half of a profession" }
+    $FURNITURE[$piece.edid.Replace('ThornswoodFurniture', 'ThornswoodRecipeFurniture')] = @{
+        Owner = $trade[0]; Half = $half; Rank = [string]$cat.rank; Family = [string]$piece.category
+        Why = "game\data\furniture.json: $($piece.category) are the $half's work"
+    }
+}
+
 $BENCH_OWNER = [ordered]@{
     'CraftingCookpot'         = @{ Owner = 'Cook';       Why = 'a cooking pot' }
     'BYOHCraftingOven'        = @{ Owner = 'Cook';       Why = 'the HearthFires oven' }
@@ -3917,6 +3947,12 @@ foreach ($desc in $recipes.Keys) {
         $half = $named.Half
         $reason = $named.Why
     }
+    elseif ($FURNITURE.Contains($r.Edid)) {
+        $named = $FURNITURE[$r.Edid]
+        $ownerName = $named.Owner
+        $half = $named.Half
+        $reason = $named.Why
+    }
     elseif ($benchOwner -and $benchOwner.ContainsKey('Half')) {
         $ownerName = $benchOwner.Owner
         $half = $benchOwner.Half
@@ -4122,13 +4158,17 @@ foreach ($desc in $recipes.Keys) {
     if ($RECIPE_OWNER.Contains($r.Edid) -and $RECIPE_OWNER[$r.Edid].ContainsKey('Family')) {
         $famRead = @([string]$RECIPE_OWNER[$r.Edid].Family, 'named in RECIPE_OWNER', 'named')
     }
+    if ($FURNITURE.Contains($r.Edid)) {
+        $famRead = @([string]$FURNITURE[$r.Edid].Family, 'its category in game\data\furniture.json', 'named')
+    }
 
     # Whose race made it. See $RACE_LOCK_WORDS: the word looked for is the one
     # the item is named with, Riekling or Bosmer, and the word recorded is the
     # one the RACE record uses, riekling or woodelf, because that is what the
     # gamemode has to compare the person against.
     $raceWord = ''
-    if ($RACE_LOCKED) {
+    # A piece of furniture is named for its style, not for who may make it.
+    if ($RACE_LOCKED -and -not $FURNITURE.Contains($r.Edid)) {
         foreach ($w in $RACE_LOCK_WORDS.Keys) {
             if ((MatchesWord $o.Edid @($w)) -or (MatchesWord $o.Name @($w))) {
                 $raceWord = [string]$RACE_LOCK_WORDS[$w]
@@ -5047,7 +5087,7 @@ foreach ($p in $PROFESSIONS.Keys) {
         $key = $p + '/' + $h
         $mine = New-Object 'System.Collections.Generic.List[object]'
         foreach ($desc in $owned.Keys) {
-            if (-not $seasonedBases.ContainsKey($desc) -and ($owned[$desc].Owner + '/' + $owned[$desc].Half) -eq $key) {
+            if (-not $seasonedBases.ContainsKey($desc) -and -not $FURNITURE.Contains($owned[$desc].Edid) -and ($owned[$desc].Owner + '/' + $owned[$desc].Half) -eq $key) {
                 $mine.Add($desc)
             }
         }
@@ -5285,6 +5325,41 @@ foreach ($p in $PROFESSIONS.Keys) {
                     $key, $n, $lo, $hi, $counts['novice'], $counts['advanced'], $counts['expert'], $counts['master'], `
                     $rankedByInputs[$key], $rankedByValue[$key], $heldByPrice[$key])
     }
+}
+# The furniture's rank is its category's (THE FURNITURE above), so it is set
+# here, after the shares it is not counted in, and counted on its half's rungs.
+$furnitureRanked = 0
+foreach ($desc in $owned.Keys) {
+    $row = $owned[$desc]
+    if (-not $FURNITURE.Contains($row.Edid)) { continue }
+    $rank = $FURNITURE[$row.Edid].Rank
+    if ($RANKS -notcontains $rank) {
+        Bad ("game\data\furniture.json ranks {0} '{1}', which is not one of the four ranks" -f $row.Edid, $rank)
+        continue
+    }
+    $row.Rank = $rank
+    $row.RankFrom = 'its category in game\data\furniture.json'
+    $row.RankWhy = ($FURNITURE[$row.Edid].Why + ', at ' + $rank)
+    $row.Pinned = $true
+    $row.InputsUnplaced = @($row.InputList | Where-Object { -not $supply.ContainsKey($_.Desc) }).Count
+    $priced = @($row.InputList | Where-Object { $supply.ContainsKey($_.Desc) } |
+        ForEach-Object { $supply[$_.Desc] } | Sort-Object At -Descending:$INPUT_RANK_IS_THE_DEAREST)
+    if ($RANK_FROM_INPUT_COST -and $priced.Count) {
+        $row.InputRank = $RANKS[$priced[0].At]
+        $row.InputRankWho = $priced[0].Who
+    }
+    $key = $row.Owner + '/' + $row.Half
+    if (-not $rankRows.ContainsKey($key)) {
+        $rankRows[$key] = CountRungs @()
+        $rankedByInputs[$key] = 0; $rankedByValue[$key] = 0; $heldByPrice[$key] = 0
+    }
+    $rankRows[$key][$rank]++
+    $furnitureRanked++
+}
+if ($furnitureRanked -ne $FURNITURE.Count) {
+    Bad ("{0} of the {1} pieces of game\data\furniture.json have a recipe here. Thornswood-Content.esp and the file disagree" -f $furnitureRanked, $FURNITURE.Count)
+} else {
+    Ok ("{0} pieces of furniture, each its category's maker and rank" -f $furnitureRanked)
 }
 foreach ($desc in $seasonedBases.Keys) {
     $row = $owned[$desc]
@@ -5802,6 +5877,7 @@ $movedCount = @{}
 foreach ($desc in $owned.Keys) {
     $r = $owned[$desc]
     if (-not $r.Fires) { continue }
+    if ($FURNITURE.Contains($r.Edid)) { continue }   # made where its category says (THE FURNITURE above)
     if (-not $TRADE_BENCHES.Contains($r.Owner)) {
         Bad ("{0} ({1}) is owned by {2}, which names no benches in TRADE_BENCHES" -f $r.Edid, $desc, $r.Owner)
         continue

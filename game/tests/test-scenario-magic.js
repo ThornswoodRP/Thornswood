@@ -6,7 +6,7 @@
 
   #5198. Magic and the College, end to end: the WHOLE of game/gamemode.js
   over the stand-in server (tests/stand-in-server.js), every step a message
-  the engine sends in the order it sends them. The spell book on K sends its
+  the engine sends in the order it sends them. The menu's spell book sends its
   /pick line; a tome is read as the engine reads a book (onReadBook, then the
   engine teaches the spell and spends the tome unless the server said no);
   a semester is E at a study desk (onActivate); a reanimate spell on a body
@@ -18,7 +18,7 @@
   Destruction. Aldis has no magic at all. They stand in the Arcanaeum, by
   its study desk.
 
-    A  The three gates on K: Mira picks Flames, and the point is spent and
+    A  The three gates in the menu: Mira picks Flames, and the point is spent and
        the spell is on her character. Firebolt, Advanced, is above her
        rank; Fire Storm, Master, too. Nothing is spent by a refusal.
     B  A tome: Firebolt's is refused, the line names the gate, and the tome
@@ -116,8 +116,8 @@ function known(a) { return (ch(a).spells && ch(a).spells.known) || []; }
 function holds(a, spell) { return w.spellsOf(a).indexOf(w.idOf(spell)) !== -1; }
 function read(a, book) { const m = w.heard(a).length; const r = w.readBook(a, book); r.line = w.heardSince(a, m).join(' | '); return r; }
 
-// ------------------------------------------------------- A. the gates on K --
-yes('A1 Mira picks Flames on K (' + say(MIRA, '/pick spell Flames') + ')',
+// ------------------------------------------------------- A. the gates in the menu --
+yes('A1 Mira picks Flames in the menu (' + say(MIRA, '/pick spell Flames') + ')',
     known(MIRA).indexOf('Flames') !== -1 && points(MIRA) === 1 && holds(MIRA, SP.flames));
 yes('A2 Firebolt, Advanced, is above her rank, and nothing is spent (' + say(MIRA, '/pick spell Firebolt') + ')',
     known(MIRA).indexOf('Firebolt') === -1 && points(MIRA) === 1 && !holds(MIRA, SP.firebolt) && /above your rank/.test(last(MIRA)));
