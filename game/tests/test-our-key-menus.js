@@ -112,7 +112,7 @@ function rig(opts) {
   const api = new Function('sp', 'T', 'Date', 'guard', 'say', 'w',
     "'use strict';\nlet ini = " + JSON.stringify(opts.ini || '') + ';\n' + names.table + names.read + names.name + names.second + decls + '\n' +
     'let lookingAt = ' + JSON.stringify(opts.looking ? 'fixture' : '') + '; function nearList() { return { fixture: {} }; }\n' +
-    'let skillsCreating = ' + !!opts.creating + ', keysSeen = 0, sawAnyKey = true;\n' +
+    'let OWN_NAME = true, skillsCreating = ' + !!opts.creating + ', keysSeen = 0, sawAnyKey = true;\n' +
     'function log() { } function rememberKey() { } function settingsToPage() { } function returnFromHallWalk() { return false; } function giveUpPress() { return false; }\n' +
     'function lookVerb(v) { w.asked.push(v); return true; } function partyPress() { return lookVerb("party"); }\n' +
     ['deliver', 'rob', 'sleep', 'treat', 'apprentice', 'hairDye', 'contract', 'driver', 'merchant', 'furniture', 'arrange', 'mold',

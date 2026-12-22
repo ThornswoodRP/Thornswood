@@ -729,6 +729,9 @@
   let NEEDS_BARS = needsBarsOf(ini);
   let PARTY_MARKERS = partyMarkersOf(ini);
   let PARTY_STRIP = partyStripOf(ini);
+  // Your own name over your own head (#9832), from the same panel; see ownNameToClient.
+  function ownNameOf(text) { return !/^\s*OwnName\s*=\s*0\s*$/im.test(text); }
+  let OWN_NAME = ownNameOf(ini);
   /*
     How big every panel's words are, in percent (#4474), from the Settings
     panel in the game (TextSize in Thornswood.ini). It goes to the page as
@@ -886,6 +889,7 @@
     NEEDS_BARS = needsBarsOf(ini);
     PARTY_MARKERS = partyMarkersOf(ini);
     PARTY_STRIP = partyStripOf(ini);
+    OWN_NAME = ownNameOf(ini);
     TEXT_SIZE = textSizeOf(ini);
     FRIEND_KEY = iniNumber(ini, 'FriendKey', SETTINGS_KEYS.FriendKey);
     TRADE_KEY = iniNumber(ini, 'TradeWithKey', SETTINGS_KEYS.TradeWithKey);
@@ -2920,6 +2924,7 @@
   T.claimFocus = function (who, on) {
     if (!!claims[who] === !!on) return;
     claims[who] = !!on;
+    ownNameToClient();
     // Logged every time, because a claim that goes up and does not come down is
     // indistinguishable from the game freezing: focus withholds DirectInput,
     // so the keyboard stops reaching the game AND stops reaching every plugin
@@ -2931,6 +2936,20 @@
     applyFocus();
   };
   T.hasFocus = function (who) { return !!claims[who]; };
+
+  /*
+    YOUR OWN NAME OVER YOUR OWN HEAD (#9832). The game client draws it
+    (ownNameTag.ts in the engine fork) unless __thornswoodOwnName is false.
+    Settings, Screen hides it (OwnName in Thornswood.ini). So does any window
+    of ours that has the mouse: a name is drawn over the page, and your
+    character stands in the middle of the screen, behind the window. The chat
+    box is at the side and covers nobody, so typing leaves the name up.
+  */
+  function ownNameToClient() {
+    const windowOpen = Object.keys(claims).some(function (who) { return who !== 'chat' && claims[who]; });
+    globalThis.__thornswoodOwnName = OWN_NAME && !windowOpen;
+  }
+  ownNameToClient();
 
   /*
     A PANEL THAT HOLDS THE KEYBOARD HAS A CURSOR (#958) is the fork's job,
@@ -13299,7 +13318,7 @@
     // Voice. VoiceStarts is 0 whisper, 1 local, 2 yell.
     VoicePush: [0, 1, 1], VoiceStarts: [0, 2, 1], VoiceMarks: [0, 1, 1], VoiceVolume: [0, 100, 80], VoiceNoise: [0, 1, 1],
     // Screen
-    NeedsBars: [0, 1, 1],
+    NeedsBars: [0, 1, 1], OwnName: [0, 1, 1],
     PartyMarkers: [0, 1, 1], PartyStrip: [0, 1, 1]
   };
   function setNumber(name) {
@@ -13346,7 +13365,7 @@
     for (const id in LOOK_ACTIONS) { lookKeys[id] = [look.keys[id], look.others[id]]; }
     return {
       fov: { value: wantedFov || FOV_DEFAULT, min: FOV_MIN, max: FOV_MAX, def: FOV_DEFAULT },
-      needsBars: NEEDS_BARS, partyStrip: PARTY_STRIP, textSize: TEXT_SIZE, textChoices: TEXT_SIZE_CHOICES,
+      needsBars: NEEDS_BARS, ownName: OWN_NAME, partyStrip: PARTY_STRIP, textSize: TEXT_SIZE, textChoices: TEXT_SIZE_CHOICES,
       keys: keys, look: { keys: lookKeys, visible: look.visible }, menuTabs: menuTabBindings(),
       menuLook: menuLookSettings(), opensAt: menuOpensAt(), chat: chatSettings(), voice: voiceSettings(),
       mods: modKeys(), said: said || '', bad: !!bad, taken: taken || null, ping: pingNow
@@ -13576,6 +13595,7 @@
       moldShown = false;
     }
     const fovApplied = fovChanged(text);
+    ownNameToClient();
     chatSettingsToPage();
     helpToPage();
     maneuversToPage();

@@ -68,6 +68,8 @@ const aa = front.indexOf(ARB_HEAD);
 const ab = front.indexOf(ARB_TAIL, aa);
 const held = ab > 0 ? lift(front.slice(ab), ARB_TAIL) : null;
 const claimFocus = lift(front, '  T.claimFocus = function (who, on) {');
+// Your own name over your head follows the claims (#9832).
+const ownName = lift(front, '  function ownNameToClient() {');
 const menuChose = lift(front, '  function menuChose(id) {');
 yes('the focus arbiter, claimFocus and menuChose are in thornswood-front.js where this expects them',
   aa >= 0 && ab > aa && !!held && !!claimFocus && !!menuChose);
@@ -115,7 +117,7 @@ function world() {
     menuAgain: null, lineId: 0, lineSince: 0,
   };
   vm.createContext(ctx);
-  vm.runInContext(arbiter + '\n' + claimFocus + '\n' + menuChose +
+  vm.runInContext('let OWN_NAME = true;\n' + arbiter + '\n' + ownName + '\n' + claimFocus + '\n' + menuChose +
     '\nG.menuChose = menuChose; G.claims = claims;', ctx);
   G.run = (code) => vm.runInContext(code, ctx);
   return G;
