@@ -155,7 +155,7 @@ function makePage(extra) {
   function parse(html) {
     const out = [];
     const open = [];
-    const tag = /<(\/?)([a-z0-9]+)((?:\s+[a-z-]+(?:="[^"]*")?)*)\s*(\/?)>/gi;
+    const tag = /<!--[\s\S]*?-->|<(\/?)([a-z0-9]+)((?:\s+[a-z-]+(?:="[^"]*")?)*)\s*(\/?)>/gi;
     let m, end = 0;
     function words(text) {
       if (!text) return;
@@ -165,6 +165,7 @@ function makePage(extra) {
     }
     while ((m = tag.exec(html))) {
       words(html.slice(end, m.index)); end = tag.lastIndex;
+      if (!m[2]) continue;   // a comment draws nothing
       const name = m[2].toLowerCase();
       if (m[1]) {
         for (let i = open.length - 1; i >= 0; i--) {

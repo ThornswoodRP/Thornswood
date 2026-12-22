@@ -63,7 +63,7 @@ function hubPage(o) {
   o = o || {};
   const p = makePage(more), box = p.win, doc = p.doc;
   const html = read('index.html');
-  doc.body.innerHTML = html.slice(html.indexOf('<body>') + 6, html.indexOf('</body>')).replace(/<!--[\s\S]*?-->/g, '');
+  doc.body.innerHTML = html.slice(html.indexOf('<body>') + 6, html.indexOf('</body>'));
   // What had the focus and was taken out of the page leaves it on the body.
   let on = doc.body;
   // Every piece of HTML the hub hands the page, when the caller keeps a list.
