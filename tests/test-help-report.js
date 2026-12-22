@@ -478,6 +478,87 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
     ask.submitPrayer(actor, 14, newVisit.id, 'A second prayer.', toProfile);
     yes('the new visit grants the blessing only once and sends no prayer', shrineBlessings === 1 &&
       prayerViews.get(actor).choice === 'blessing' && JSON.parse(fs.readFileSync(prayerFile, 'utf8')).length === 1);
+    {
+      // A faction's semester at its shrine (#8583): offered to its members
+      // only, beside the blessing and the prayer, once a visit.
+      const member = {};
+      const studied = [];
+      g.__thornswoodProgression = { TRADITIONS: { daedric: { name: 'the Daedric Cults' } } };
+      g.__thornswoodCollege = {
+        traditionsOf: (id) => (member[id] || []).slice(),
+        traditionStudy: (id, key, where) => { studied.push([id, key, where]); return 'A semester with the Daedric Cults, ' + where + ': 2 spell points.'; }
+      };
+      ask.offerPrayer(actor, 23, 'Azura', 'azura:Test.esp', 'daedric');
+      yes('a Daedric shrine offers no semester to somebody outside the Daedric Cults',
+        prayerViews.get(actor).study === '' && ask.atFactionPlace(actor, 'daedric') === false);
+      ask.studyAtShrine(actor, 14, prayerViews.get(actor).id, toProfile);
+      yes('and a study line from them takes no semester', studied.length === 0 &&
+        toProfile.to(14).some((line) => line.includes('Nobody studies at this shrine')));
+      member[actor] = ['daedric'];
+      ask.offerPrayer(actor, 23, 'Azura', 'azura:Test.esp', 'daedric');
+      const visit = prayerViews.get(actor);
+      yes('a member is offered the Daedric Cults\' semester at it', visit.study === 'the Daedric Cults' && visit.studied === false);
+      yes('and stands at their faction\'s place there, which is no other faction\'s',
+        ask.atFactionPlace(actor, 'daedric') === true && ask.atFactionPlace(actor, 'volkihar') === false);
+      ask.studyAtShrine(actor, 14, visit.id, toProfile);
+      ask.studyAtShrine(actor, 14, visit.id, toProfile);
+      yes('Study takes the semester once a visit, named by the shrine', studied.length === 1 &&
+        studied[0][1] === 'daedric' && studied[0][2] === 'at the shrine of Azura' &&
+        prayerViews.get(actor).studied === true && /A semester with the Daedric Cults/.test(prayerViews.get(actor).studyLine));
+      shrineInReach = false;
+      yes('walking away leaves the place', ask.atFactionPlace(actor, 'daedric') === false);
+      shrineInReach = true;
+      ask.offerPrayer(actor, 22, 'Kyne', 'shrine:Test.esp', '');
+      yes('a shrine of the Nine offers no faction semester', prayerViews.get(actor).study === '' &&
+        ask.atFactionPlace(actor, 'daedric') === false);
+      const acts = fs.readFileSync(path.join(__dirname, '..', 'game', 'gamemode', 'scripted-activators.ts'), 'utf8');
+      const daedric = (acts.match(/who: '(\w+)'[^\n]*tradition: 'daedric'/g) || []).map((m) => /who: '(\w+)'/.exec(m)[1]).sort();
+      yes('the four Daedric shrines the server answers are the Daedric Cults\' places, and no shrine of the Nine (' + daedric.join(', ') + ')',
+        daedric.join(',') === 'Azura,Boethiah,Mephala,Nocturnal' &&
+        /offerPrayer\(casterRefrId, refrId, SHRINES\[baseDesc\]\.who, baseDesc, SHRINES\[baseDesc\]\.tradition \|\| ''\)/.test(acts));
+      const helpUi = fs.readFileSync(path.join(__dirname, '..', 'game', 'ui', 'thornswood-help.js'), 'utf8');
+      const front = fs.readFileSync(path.join(__dirname, '..', 'game', 'plugins', 'thornswood-front.js'), 'utf8');
+      const route = fs.readFileSync(path.join(__dirname, '..', 'game', 'gamemode', 'teleport.ts'), 'utf8');
+      yes('Study on the shrine panel reaches studyAtShrine: the page, the front plugin and the command',
+        /tell\('study ' \+ prayerView\.id\)/.test(helpUi) &&
+        /tellServer\('\/shrine-study ' \+ what\.slice\('help:study '\.length\)\)/.test(front) &&
+        /word === '\/shrine-study'\) \{\s*prayers\.studyAtShrine\(actorId, profileId, parts\[1\], toProfile\)/.test(route));
+
+      // A faction's altar (#8583): the Volkihar Clan's Blood Chalice. Its
+      // window holds Study alone, for members only, and no blessing or prayer.
+      g.__thornswoodProgression.TRADITIONS.volkihar = { name: 'the Volkihar Clan' };
+      studied.length = 0;
+      const shown = prayerViews.get(actor);
+      const no = ask.offerAltar(actor, 24, 'The Blood Chalice', 'chalice:Test.esp', 'volkihar');
+      yes('an altar refuses somebody outside its faction with a line and opens no window (' + no + ')',
+        no === 'No: only members of the Volkihar Clan study here.' && prayerViews.get(actor) === shown &&
+        ask.atFactionPlace(actor, 'volkihar') === false);
+      member[actor] = ['volkihar'];
+      const yesLine = ask.offerAltar(actor, 24, 'The Blood Chalice', 'chalice:Test.esp', 'volkihar');
+      const altar = prayerViews.get(actor);
+      yes('a member gets the altar\'s window: Study, headed with its name, marked an altar',
+        yesLine === '' && altar.altar === true && altar.deity === 'The Blood Chalice' &&
+        altar.study === 'the Volkihar Clan' && ask.atFactionPlace(actor, 'volkihar') === true);
+      const blessedBefore = shrineBlessings;
+      ask.takeShrineBlessing(actor, 14, altar.id, toProfile);
+      ask.submitPrayer(actor, 14, altar.id, 'To the blood.', toProfile);
+      yes('an altar gives no blessing and sends no prayer', shrineBlessings === blessedBefore &&
+        prayerViews.get(actor).choice === '' && JSON.parse(fs.readFileSync(prayerFile, 'utf8')).length === 1);
+      ask.studyAtShrine(actor, 14, altar.id, toProfile);
+      ask.studyAtShrine(actor, 14, altar.id, toProfile);
+      yes('Study at the altar takes the clan\'s semester once, named by the altar (' + (studied[0] || []).join(' | ') + ')',
+        studied.length === 1 && studied[0][1] === 'volkihar' && studied[0][2] === 'at the Blood Chalice' &&
+        prayerViews.get(actor).studied === true);
+      yes('the Blood Chalice in Volkihar Keep is the Volkihar Clan\'s altar, its press answered by offerAltar, and the client is told its bases',
+        /'1419f:Dawnguard\.esm': \{ title: 'The Blood Chalice', tradition: 'volkihar' \}/.test(acts) &&
+        /altars\.offerAltar\(casterRefrId, refrId, altar\.title, baseDesc, altar\.tradition\)/.test(acts) &&
+        /for \(var altar in FACTION_ALTARS\) \{ add\(altar\); \}/.test(acts));
+      yes('the panel draws an altar as its name and the Study row, with no blessing or prayer',
+        /prayerView\.altar \? prayerView\.deity : 'Shrine of ' \+ prayerView\.deity/.test(helpUi) &&
+        /if \(prayerView && prayerView\.altar\) \{[^}]*body\.innerHTML = '';[^}]*\} else \{\s*drawPrayerChoice\(body, foot\);/.test(helpUi));
+      delete g.__thornswoodProgression;
+      delete g.__thornswoodCollege;
+    }
     const denied = await request(port, 'POST', '/dev/api/prayer/game', { 'X-Thornswood-Key': 'wrong' }, {});
     yes('the prayer endpoint requires the game server key', denied.status === 401);
   } catch (e) {

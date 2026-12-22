@@ -146,33 +146,33 @@
   var SPELLS = {
     destruction: {
       novice: ['Flames', 'Frostbite', 'Sparks'],
-      advanced: ['Firebolt', 'Ice Spike', 'Lightning Bolt', 'Fireball', 'Ice Storm', 'Chain Lightning', 'Flame Cloak', 'Frost Cloak', 'Lightning Cloak'],
-      expert: ['Incinerate', 'Icy Spear', 'Thunderbolt', 'Wall of Flames', 'Wall of Frost', 'Wall of Storms'],
-      master: ['Fire Storm', 'Blizzard', 'Lightning Storm']
+      advanced: ['Firebolt', 'Ice Spike', 'Lightning Bolt', 'Fire Rune', 'Frost Rune', 'Lightning Rune', 'Fireball', 'Ice Storm', 'Chain Lightning', 'Flame Cloak', 'Frost Cloak', 'Lightning Cloak', 'Arctic Blast', 'Lightning Grasp', 'Taldam\'s Scorcher', 'Blazing Strikes', 'Charged Storm', 'Firehand', 'Flame Darts', 'Freezing Strikes', 'Frosthand', 'Ice Shards', 'Shocking Strikes', 'Stormhand'],
+      expert: ['Incinerate', 'Icy Spear', 'Thunderbolt', 'Wall of Flames', 'Wall of Frost', 'Wall of Storms', 'Arctic Frost', 'Firebloom', 'Frostbloom', 'Shockbloom', 'Thundering Grasp', 'Wildfire'],
+      master: ['Fire Storm', 'Blizzard', 'Lightning Storm', 'Black Winter', 'Flame Tempest', 'Lightning Fury']
     },
     restoration: {
-      novice: ['Healing', 'Lesser Ward'],
-      advanced: ['Healing Hands', 'Fast Healing', 'Steadfast Ward', 'Turn Undead', 'Close Wounds', 'Heal Other', 'Greater Ward', 'Repel Lesser Undead'],
-      expert: ['Grand Healing', 'Circle of Protection', 'Repel Undead', 'Turn Greater Undead'],
-      master: ['Guardian Circle', 'Bane of the Undead']
+      novice: ['Healing', 'Lesser Ward', 'Spider Touch'],
+      advanced: ['Healing Hands', 'Fast Healing', 'Steadfast Ward', 'Turn Lesser Undead', 'Turn Undead', 'Close Wounds', 'Heal Other', 'Greater Ward', 'Repel Lesser Undead', 'Shield of Daybreak', 'Troll\'s Blood', 'Destroy Living', 'Hallowed Strikes', 'Poison Strikes', 'Rilm\'s Cure', 'Solar Rune', 'Sunhand', 'Viperblast'],
+      expert: ['Grand Healing', 'Circle of Protection', 'Repel Undead', 'Turn Greater Undead', 'Accelerated Decay', 'Circle of Ash', 'Energy Leech', 'Radiant Beam', 'Radiate Energies', 'Shield of Sanctuary', 'Strength Leech', 'Sun Storm'],
+      master: ['Guardian Circle', 'Bane of the Undead', 'Poison Nova', 'Purifying Dawn', 'Splendor']
     },
     alteration: {
-      novice: ['Candlelight', 'Oakflesh'],
-      advanced: ['Magelight', 'Stoneflesh', 'Detect Life', 'Ironflesh', 'Telekinesis', 'Waterbreathing'],
-      expert: ['Ebonyflesh', 'Paralyze', 'Detect Dead'],
-      master: ['Dragonhide', 'Mass Paralysis']
+      novice: ['Candlelight', 'Oakflesh', 'Feet of Notorgo'],
+      advanced: ['Magelight', 'Stoneflesh', 'Detect Life', 'Ironflesh', 'Telekinesis', 'Waterbreathing', 'Alter Body', 'Ease Burden', 'Gonar\'s Greed', 'Haste Mount', 'Latch Crack', 'Ondusi\'s Opening', 'Slowfall', 'Barricade', 'Corrosion', 'Early Warning', 'Haste', 'Lighten Load', 'Ondusi\'s Unhinging', 'Orc Strength', 'Resist Elements', 'Vulnerability', 'Web', 'Enfeeble', 'Force Bolt'],
+      expert: ['Ebonyflesh', 'Paralyze', 'Detect Dead', 'Daynar\'s Relief', 'Ekash\'s Locksplitter', 'Greater Haste', 'Ocato\'s Spell Trigger', 'Selyn\'s Mist Slippers', 'Dazzling Flash', 'Dire Corrosion', 'Dire Vulnerability'],
+      master: ['Dragonhide', 'Mass Paralysis', 'Mass Haste']
     },
     conjuration: {
-      novice: ['Conjure Familiar', 'Raise Zombie', 'Bound Sword'],
-      advanced: ['Conjure Flame Atronach', 'Reanimate Corpse', 'Bound Battleaxe', 'Soul Trap', 'Conjure Frost Atronach', 'Banish Daedra', 'Revenant', 'Bound Bow'],
-      expert: ['Conjure Storm Atronach', 'Dread Zombie', 'Conjure Dremora Lord', 'Expel Daedra', 'Command Daedra'],
-      master: ['Dead Thrall', 'Flame Thrall', 'Frost Thrall', 'Storm Thrall']
+      novice: ['Conjure Familiar', 'Raise Zombie', 'Bound Sword', 'Bound Mace', 'Bound War Axe'],
+      advanced: ['Conjure Flame Atronach', 'Reanimate Corpse', 'Bound Battleaxe', 'Soul Trap', 'Conjure Frost Atronach', 'Banish Daedra', 'Revenant', 'Bound Bow', 'Bound Greatsword', 'Bound Warhammer', 'Entropic Life', 'Conjure Feline Familiar', 'Conjure Gloom Wraith', 'Entropic Armor', 'Soul Harvest', 'Exhume Wolf', 'Conjure Sanctified Wraith'],
+      expert: ['Conjure Storm Atronach', 'Dread Zombie', 'Conjure Dremora Lord', 'Expel Daedra', 'Command Daedra', 'Conjure Dread Shade', 'Conjure Houndmaster', 'Conjure Ursine Familiar', 'Entropic Power', 'Soul Shroud'],
+      master: ['Dead Thrall', 'Flame Thrall', 'Frost Thrall', 'Storm Thrall', 'Daedric Thrall']
     },
     illusion: {
-      novice: ['Courage', 'Clairvoyance', 'Fury'],
-      advanced: ['Calm', 'Fear', 'Muffle', 'Frenzy', 'Rally', 'Invisibility'],
-      expert: ['Pacify', 'Rout', 'Call to Arms'],
-      master: ['Harmony', 'Hysteria', 'Mayhem']
+      novice: ['Courage', 'Clairvoyance', 'Fury', 'Crying Eye'],
+      advanced: ['Calm', 'Fear', 'Muffle', 'Frenzy', 'Rally', 'Invisibility', 'Hush', 'Simulacrum', 'Discordant Wail', 'Expose Weakness', 'Greater Simulacrum', 'Mute', 'Panic', 'Soothe', 'Tevral\'s Sensor', 'Calming Rune', 'Fear Rune'],
+      expert: ['Pacify', 'Rout', 'Call to Arms', 'Bravery', 'Cloak Other', 'Dirge', 'Expose Spirit', 'Purge Magic', 'Rage', 'Shadow Legion', 'Wizard Rend'],
+      master: ['Harmony', 'Hysteria', 'Mayhem', 'Death Howl', 'Elevram\'s Sty', 'Shadow Weave']
     }
   };
 
@@ -191,6 +191,155 @@
     treats a name that is not in it as "not yet".
   */
   var SPELL_IDS = table('SPELL_IDS');
+
+  /*
+    MAGIC OUTSIDE THE COLLEGE (#8583). Patrick, 13 December 2026, on his
+    page: q-8583-spells A, three short lists of a tradition's own spells,
+    taken from spells already in the load order that the College's book does
+    not list; q-8583-daedric B, the Daedric list belongs to a Daedric Cults
+    faction with a Leader role. docs/systems/magic.md, "Magic outside the
+    College".
+
+    A tradition spell is learned under the same three gates as the book's
+    (a spell point, the rank in its school, a spell of that school one rank
+    down), and only by a member of that faction's book on J, which the
+    faction's Leader keeps. The College never teaches one, and dungeon loot
+    never drops their tomes (the loot block hands out only the Skyrim tomes
+    it lists).
+
+    Each spell is named here with the tome that teaches it, a form id desc
+    read out of the load order's records by Build-ItemNameTable
+    (game/gamemode-tables/ADMIN_ITEMS.json, "Spell Tome: <name>"). The spell
+    itself, its form id, school and rank, are read out of that tome's record
+    when the server first asks (setTraditionReader, from the spell tomes
+    block), the same reading a tome gets when somebody reads it, so no form
+    id here is typed from memory. A spell whose tome cannot be read is not
+    offered and not granted, and the log says which.
+
+    The names are the spells' own, the ones their tomes carry, because a
+    Dawnguard spell's record keeps its name in a string table the server does
+    not read. leader is the faction's Leader role in Discord (bot/factions.json
+    and Apply-Discord's faction_roles): the faction book on J that role owns
+    is the membership list.
+  */
+  var TRADITIONS = {
+    volkihar: {
+      name: 'the Volkihar Clan', leader: 'Volkihar Clan Leader',
+      tomes: {
+        'Welling Blood': '3eb7d:Apocalypse - Magic of Skyrim.esp',
+        'Necroplague': '3eb81:Apocalypse - Magic of Skyrim.esp',
+        'Horrid Wilting': '3eb85:Apocalypse - Magic of Skyrim.esp',
+        'Black Hand': 'a2725:Skyrim.esm',
+        'Shadowbond': '3e60a:Apocalypse - Magic of Skyrim.esp',
+        'Poisoned Chalice': '15e723:Apocalypse - Magic of Skyrim.esp',
+        'Enervate': '3eb87:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Boneman': '45b0:Dawnguard.esm',
+        'Conjure Mistman': '45b1:Dawnguard.esm',
+        'Conjure Wrathman': '45b2:Dawnguard.esm'
+      }
+    },
+    forsworn: {
+      name: 'the Forsworn', leader: 'Forsworn Leader',
+      tomes: {
+        'Leech Seed': '3eb7f:Apocalypse - Magic of Skyrim.esp',
+        'Viperbolt': '2611fa:Odin - Skyrim Magic Overhaul.esp',
+        'Creeping Cold': '3db22:Apocalypse - Magic of Skyrim.esp',
+        'Dragon\'s Teeth': '3db21:Apocalypse - Magic of Skyrim.esp',
+        'Wither': '3c51e:Apocalypse - Magic of Skyrim.esp',
+        'Nature\'s Balance': '3eb8c:Apocalypse - Magic of Skyrim.esp',
+        'Entomb': '3f65b:Apocalypse - Magic of Skyrim.esp',
+        'Bramble Growth': '41ec88:Triumvirate - Mage Archetypes.esp',
+        'Spirit of Thornbriar': '41ec87:Triumvirate - Mage Archetypes.esp',
+        'Call Raven': '41ec80:Triumvirate - Mage Archetypes.esp',
+        'Impenetrable Grove': '41ec7e:Triumvirate - Mage Archetypes.esp'
+      }
+    },
+    daedric: {
+      name: 'the Daedric Cults', leader: 'Daedric Cults Leader',
+      tomes: {
+        'Conjure Dremora Churl': '3d045:Apocalypse - Magic of Skyrim.esp',
+        'Conjure Dremora Pit Fighter': '3d049:Apocalypse - Magic of Skyrim.esp',
+        'Conjure Clannfear': '1afd19:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Daedroth': '1afd1a:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Xivilai Sorcerer': '3d04b:Apocalypse - Magic of Skyrim.esp',
+        'Conjure Dremora Champion': '3d5b1:Apocalypse - Magic of Skyrim.esp',
+        'Conjure Dremora Honor Guard': '3d5b2:Apocalypse - Magic of Skyrim.esp',
+        'Conjure Xivilai Lord': '3d5b4:Apocalypse - Magic of Skyrim.esp'
+      }
+    }
+  };
+
+  /*
+    tomeDesc -> { desc, school, rank } of the spell that tome teaches, or
+    null. The spell tomes block sets it, because it owns the record readers.
+    Each tome is read once, the first time a spell of it is asked about, and
+    the answer kept: the server's records are open before a person can ask.
+  */
+  var traditionReader = null;
+  var traditionRead = {};
+  function setTraditionReader(fn) {
+    traditionReader = (typeof fn === 'function') ? fn : null;
+    traditionRead = {};
+  }
+
+  /** The tradition key and the spell's own name for a name somebody gave, or null. */
+  function traditionName(name) {
+    var want = String(name || '').trim().toLowerCase();
+    if (!want) { return null; }
+    for (var key in TRADITIONS) {
+      if (!own(TRADITIONS, key)) { continue; }
+      var tomes = TRADITIONS[key].tomes;
+      for (var spell in tomes) {
+        if (own(tomes, spell) && spell.toLowerCase() === want) { return { tradition: key, name: spell }; }
+      }
+    }
+    return null;
+  }
+
+  /** A tradition spell as the rules want it, { name, school, rank, desc, tradition, tome }, or null. */
+  function traditionSpell(name) {
+    var t = traditionName(name);
+    if (!t) { return null; }
+    var tome = TRADITIONS[t.tradition].tomes[t.name];
+    if (!own(traditionRead, t.name)) {
+      if (!traditionReader) { return null; }
+      var got = null;
+      try { got = traditionReader(tome) || null; } catch (e) { got = null; }
+      if (!got || !got.desc || SCHOOLS.indexOf(got.school) === -1 || RANKS.indexOf(got.rank) === -1) { got = null; }
+      // A record never changes under a running server, so a tome read once,
+      // or found unreadable once, is answered from here after that.
+      traditionRead[t.name] = got;
+    }
+    var got2 = traditionRead[t.name];
+    if (!got2) { return null; }
+    var got = got2;
+    return { name: t.name, school: got.school, rank: got.rank, desc: got.desc, tradition: t.tradition, tome: tome };
+  }
+
+  /** Every spell of a tradition that could be read, in the order its list gives them. */
+  function traditionSpells(key) {
+    var out = [];
+    if (!own(TRADITIONS, key)) { return out; }
+    var tomes = TRADITIONS[key].tomes;
+    for (var spell in tomes) {
+      if (!own(tomes, spell)) { continue; }
+      var got = traditionSpell(spell);
+      if (got) { out.push(got); }
+    }
+    return out;
+  }
+
+  /** A member of that tradition, by the list of keys the caller read off the faction books. */
+  function memberOf(member, key) {
+    return Array.isArray(member) && member.indexOf(key) !== -1;
+  }
+
+  function notMember(spell) {
+    var r = no(spell.name + ' is a spell of ' + TRADITIONS[spell.tradition].name +
+               ', and only its members learn it');
+    r.notMember = true;
+    return r;
+  }
 
   /*
     HOW MUCH WORK A RANK TAKES, AND WHAT A RANK GIVES. The tuning knob.
@@ -1611,7 +1760,8 @@
         }
       }
     }
-    return null;
+    // A tradition's own spell (#8583), when its tome can be read.
+    return traditionSpell(want);
   }
 
   /**
@@ -1622,12 +1772,11 @@
   function knowsRank(state, school, rank) {
     var s = state || fresh();
     var known = (s.spells && s.spells.known) || [];
-    var book = own(SPELLS, school) ? SPELLS[school] : {};
-    var names = (own(book, rank) && book[rank]) || [];
     for (var i = 0; i < known.length; i++) {
-      for (var j = 0; j < names.length; j++) {
-        if (known[i] === names[j]) { return true; }
-      }
+      // A tradition spell (#8583) is a spell of its school like any other,
+      // so it opens the rank above it in that school.
+      var spell = spellAt(known[i]);
+      if (spell && spell.school === school && spell.rank === rank) { return true; }
     }
     return false;
   }
@@ -1715,13 +1864,17 @@
         return MASTER_TOMES[key];
       }
     }
-    return '';
+    var t = traditionName(want);
+    return t ? TRADITIONS[t.tradition].tomes[t.name] : '';
   }
 
-  function pickSpell(state, name, holdsTome) {
+  function pickSpell(state, name, holdsTome, member) {
     var s = clone(state);
     var spell = spellAt(name);
     if (!spell) { return no('no such spell'); }
+    // A tradition's spell is its members' (#8583): member is the list of
+    // traditions whose faction book holds this character.
+    if (spell.tradition && !memberOf(member, spell.tradition)) { return notMember(spell); }
 
     var mine = schoolsOf(s);
     if (!mine.length) {
@@ -1852,7 +2005,22 @@
         return spellAt(name);
       }
     }
+    for (var key in TRADITIONS) {
+      if (!own(TRADITIONS, key)) { continue; }
+      for (var spell in TRADITIONS[key].tomes) {
+        if (!own(TRADITIONS[key].tomes, spell)) { continue; }
+        var t = traditionSpell(spell);
+        if (t && String(t.desc).toLowerCase() === want) { return t; }
+      }
+    }
     return null;
+  }
+
+  /** The form id desc a spell is put on a character with: the book's (SPELL_IDS), or a tradition's, or ''. */
+  function spellDesc(name) {
+    if (own(SPELL_IDS, name) && SPELL_IDS[name]) { return String(SPELL_IDS[name]); }
+    var t = traditionSpell(name);
+    return t ? t.desc : '';
   }
 
   function word(key) { return String(key).charAt(0).toUpperCase() + String(key).slice(1); }
@@ -1895,7 +2063,7 @@
     three that stands in the way. A spell already in the book is a no with
     why 'you already know that one' and nothing missing.
   */
-  function learnFromTome(state, spell) {
+  function learnFromTome(state, spell, member) {
     if (!spell || !spell.name || SCHOOLS.indexOf(spell.school) === -1 || rankIndex(spell.rank) < 0) {
       return no('that tome\'s spell has no school and rank the rules can read');
     }
@@ -1907,6 +2075,7 @@
       off.offBook = true;
       return off;
     }
+    if (listed.tradition && !memberOf(member, listed.tradition)) { return notMember(listed); }
     var missing = tomeMissing(s, spell);
     if (missing.length) {
       var r = no('missing ' + missing.map(function (m) { return m.what; }).join(', '));
@@ -1931,7 +2100,9 @@
     var known = (s.spells && s.spells.known) || [];
     var keep = [], gone = [];
     for (var i = 0; i < known.length; i++) {
-      if (spellAt(known[i])) { keep.push(known[i]); } else { gone.push(known[i]); }
+      // A tradition spell (#8583) stays by its name, so a record that could
+      // not be read this once never takes a learned spell back.
+      if (spellAt(known[i]) || traditionName(known[i])) { keep.push(known[i]); } else { gone.push(known[i]); }
     }
     var out = yes(s);
     out.removed = gone;
@@ -1977,13 +2148,13 @@
     return parts.join(' and ');
   }
 
-  function study(state, now) {
+  function study(state, now, giver) {
     var s = clone(state);
     var t = Number(now) || 0;
     var mage = s.prof === 'mage';
     if (mage && !(s.schools || []).length) { return no('pick your schools first'); }
     if (!mage && !schoolsOf(s).length) {
-      return no('the College hands spell points to a mage, or to somebody a Master mage has taken on, and magic is not yours yet');
+      return no((giver || 'the College') + ' hands spell points to a mage, or to somebody a Master mage has taken on, and magic is not yours yet');
     }
     var opens = semesterOpens(s);
     if (opens && t < opens) {
@@ -2232,7 +2403,9 @@
     placedIn: placedIn, has: own,
     pickSpell: pickSpell, masterTomeDesc: masterTomeDesc, spellAt: spellAt, spellPoints: spellPoints,
     knowsSpell: knowsSpell, schoolsOf: schoolsOf,
-    rankForLevel: rankForLevel, spellByDesc: spellByDesc,
+    rankForLevel: rankForLevel, spellByDesc: spellByDesc, spellDesc: spellDesc,
+    TRADITIONS: TRADITIONS, setTraditionReader: setTraditionReader, traditionSpell: traditionSpell,
+    traditionSpells: traditionSpells, traditionName: traditionName,
     tomeMissing: tomeMissing, learnFromTome: learnFromTome,
     study: study, bookClean: bookClean, semesterOpens: semesterOpens, hoursAndMinutes: hoursAndMinutes,
     placesLeft: placesLeft, OFF_BOOK: OFF_BOOK,

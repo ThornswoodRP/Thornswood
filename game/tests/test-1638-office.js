@@ -252,6 +252,8 @@ function server() {
     'function plog() { }',
     ['deeds', 'setLock', 'mold', 'moldHere', 'cutKey', 'claim', 'sleepHere', 'post', 'take', 'jobs',
      'dropJob', 'unpin', 'postLetter', 'deliver', 'haulCmd', 'haulText', 'dropboxCmd', 'jobDone', 'claimAway',
+     // The claim's lock goes with it (#9062): the shared lock is test-scenario-property.js's.
+     'claimEnded',
      'doorLine', 'doorOfId',
      // The server stands the board where a steward moves it (#2516): test-2516-server-boards.js.
      'standBoard']

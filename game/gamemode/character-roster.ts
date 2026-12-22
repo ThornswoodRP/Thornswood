@@ -324,7 +324,11 @@
       if (why !== writeFailed) { console.log('[thornswood] could not write ' + FILE + ': ' + why); }
       writeFailed = why;
     }
-    push();
+    // A change is posted once (#4362). Before, every write posted, and a
+    // write that failed was tried again every EVERY_MS with dirty still set,
+    // so the same book went to the site every four seconds until the disk
+    // took it.
+    if (unsent) { unsent = false; push(); }
     return wrote;
   }
 
@@ -391,6 +395,22 @@
     return { checked: ids, held: held };
   }
 
+  /*
+    The held report is measured on its own timer (#4362): once before the
+    first post and every HELD_EVERY_MS, not on every post. Every post carries
+    the last one measured, because the site reads held on each post when it
+    clears its deletion marks (#3677): a post with no held list would count
+    as this server holding none of them.
+  */
+  var heldLast = null;
+  var heldMeasured = false;
+  function measureHeld() {
+    heldLast = heldReport();
+    heldMeasured = true;
+  }
+
+  var unsent = false;
+
   var pushSaid = false;
   function push() {
     var conf;
@@ -403,7 +423,8 @@
     var u;
     try { u = new URL(String(conf.site).replace(/\/+$/, '') + '/api/roster'); } catch (e) { return; }
     var msg = { key: String(conf.key), who: book, server: serverName };
-    var rep = heldReport();
+    if (!heldMeasured) measureHeld();
+    var rep = heldLast;
     if (rep) { msg.checked = rep.checked; msg.held = rep.held; }
     var body = JSON.stringify(msg);
     try {
@@ -427,13 +448,14 @@
       req.end(body);
     } catch (e) { }
   }
-  setTimeout(push, 15000);
+  function pushHeld() { measureHeld(); push(); }
+  setTimeout(pushHeld, 15000);
   // The held report goes again every five minutes, a new character included.
   // Stored so a hot reload replaces it rather than adding another.
   if (globalThis.__thornswoodHeldPush) {
     try { clearInterval(globalThis.__thornswoodHeldPush); } catch (e) { }
   }
-  globalThis.__thornswoodHeldPush = setInterval(push, HELD_EVERY_MS);
+  globalThis.__thornswoodHeldPush = setInterval(pushHeld, HELD_EVERY_MS);
 
   var dirty = false;
 
@@ -516,6 +538,7 @@
             was.town !== row.town || was.where !== row.where || was.preview !== row.preview) {
           book[String(pid)] = row;
           dirty = true;
+          unsent = true;
         }
       } catch (e) { }
     }
@@ -523,6 +546,23 @@
     // Still dirty when the write was refused: the file is behind the book.
     if (dirty) { dirty = !write(); }
   }
+  /*
+    A deleted character's row goes from the book at once (#9567): the
+    release block's releaseNow, as server-log.js takes it out of
+    characters.json at a start; write() sends the site the book without it.
+    True once the file no longer has the row.
+  */
+  globalThis.__thornswoodRosterForget = function (pid) {
+    var key = String(Number(pid) || 0);
+    var had = Object.prototype.hasOwnProperty.call(book, key);
+    // Not in the book, and the file is not behind it: nothing to write.
+    if (!had && !dirty) { return true; }
+    delete book[key];
+    // A changed book is posted once, by write() (#4362).
+    unsent = true;
+    dirty = !write();
+    return !dirty;
+  };
   globalThis.__thornswoodRefreshRoster = refresh;
   // A place's name and its hold, for the words a claimed storage goes by (#7471).
   globalThis.__thornswoodPlaceName = placeName;

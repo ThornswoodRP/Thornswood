@@ -17,10 +17,10 @@
 //    the way a bench asks; anybody else is told whose work it is, nothing is
 //    taken, and their boil still runs. Using a dye stays anybody's.
 // W: THE WATER. Where a bottle's water came from is its own record (#4790):
-//    a dye takes a bottle of Glacier Water as its inputs say, and nothing
+//    a dye takes a bottle of Clean Water as its inputs say, and nothing
 //    is counted on the person. With a dye and a boil on one press the dye
 //    takes its bottle first and the boil turns the River Water carried into
-//    Glacier Water; a boil left with nothing to turn says nothing; a drink
+//    Clean Water; a boil left with nothing to turn says nothing; a drink
 //    settles the fire the same way.
 // O: THE OFFER. Somebody else's hair is an offer of kind 'dye'. Nothing is
 //    taken or written on the offer; on Accept it is all checked again (the
@@ -105,7 +105,7 @@ else {
 const IDS = {};
 let nextId = 0x5000;
 function idFor(desc) { if (!IDS[desc]) { IDS[desc] = nextId++; } return IDS[desc]; }
-const WATER = '13f598:WindhelmSSE.esp', RIVER_WATER = '18040:Thornswood-Content.esp';
+const WATER = '18042:Thornswood-Content.esp', RIVER_WATER = '18040:Thornswood-Content.esp';
 const COOK = DATA.steepAt;
 
 function world() {
@@ -300,7 +300,7 @@ const BOWL = idFor(DATA.item);
   W.clock += DATA.steepSeconds * 1000;
   W.said.length = 0;
   W.ctx.boilSay(A, W.ctx.read(A));
-  // T3's boil turned its River Water into Glacier Water, which is still carried.
+  // T3's boil turned its River Water into Clean Water, which is still carried.
   yes('T7 a steep whose maker is no longer a tailor when it is done takes nothing', W.said.some((s) => s[1] === NOT) &&
       JSON.stringify(W.mp.get(A, 'inventory').entries) === JSON.stringify(packWith(brown, [{ baseId: idFor(WATER), count: 1 }])));
   W.mp.set(A, 'inventory', { entries: [{ baseId: BOWL, count: 1, name: 'Brown Hair Dye' }] });
@@ -316,7 +316,7 @@ const BOWL = idFor(DATA.item);
 // -------------------------------------------------------- W: the water
 {
   const W = world(); people(W);
-  // Two bottles of River Water and one of Glacier Water. A boil and a dye on one press.
+  // Two bottles of River Water and one of Clean Water. A boil and a dye on one press.
   W.mp.set(A, 'inventory', { entries: packWith(brown, [{ baseId: idFor(RIVER_WATER), count: 2 }]) });
   const clean = count(W.mp.get(A, 'inventory').entries, idFor(WATER));
   W.needs[A] = { fire: 10, boilFrom: W.clock, boilFire: true };
@@ -325,7 +325,7 @@ const BOWL = idFor(DATA.item);
   W.said.length = 0;
   W.ctx.boilSay(A, W.ctx.read(A));
   const after = W.mp.get(A, 'inventory').entries;
-  yes('W1 the dye takes a bottle of Glacier Water, as its inputs say, and the boil turns both River Water (#4790)',
+  yes('W1 the dye takes a bottle of Clean Water, as its inputs say, and the boil turns both River Water (#4790)',
       count(after, idFor(RIVER_WATER)) === 0 && count(after, idFor(WATER)) === clean - 1 + 2, JSON.stringify(after));
   yes('W2 nothing is counted on the person (#4790)', !('water' in W.needs[A]), JSON.stringify(W.needs[A]));
   yes('W3 both are said, the dye first', W.said.length === 2 && /steeped/.test(W.said[0][1]) && /The water has boiled/.test(W.said[1][1]),

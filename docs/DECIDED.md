@@ -128,6 +128,10 @@ link, and the old line goes.
 - **No fine or sentence system;** guards and Jarls roleplay fines and jail
   time, and coin changes hands by trade. 22 Oct 2026,
   [#502](https://github.com/EvilPatrick06/Thornswood/issues/502#issuecomment-6335277275).
+- **Nothing in the game moves a cuffed person into a cell; one who will not
+  walk in is a matter for the guards, in roleplay.**
+  (dec_UUihJhAcPYssDHOfMyUjpg) 21 Dec 2026,
+  [#9747](https://github.com/ThornswoodRP/Thornswood/issues/9747#issuecomment-7923825905).
 - **Only people the Trading Company has taken on may charter a ship's hold**
   by default (a staff setting). 22 Oct 2026,
   [#512](https://github.com/EvilPatrick06/Thornswood/issues/512#issuecomment-6335277509).
@@ -178,6 +182,12 @@ link, and the old line goes.
 - **Records whose author does not allow us to hand them out are rebuilt as
   our own**, so places keep their look. 22 Oct 2026,
   [#2791](https://github.com/EvilPatrick06/Thornswood/issues/2791#issuecomment-6335266988).
+- **Thornswood-Last.esp goes out only as a recipe;** each machine builds
+  the plugin from the plugins it already has, so no other author's records
+  are handed out by us, and the rebuild above has nothing left to cover
+  there. 26 Oct 2026,
+  [#2791](https://github.com/EvilPatrick06/Thornswood/issues/2791#issuecomment-6429350941)
+  (#3721).
 - **Every file we ship from Nexus has its author and terms recorded;** any
   with no permission is rebuilt as ours. 22 Oct 2026,
   [#2793](https://github.com/EvilPatrick06/Thornswood/issues/2793#issuecomment-6335267215).
@@ -263,6 +273,12 @@ link, and the old line goes.
 
 ## The box
 
+- **A deleted character is let go of at once**, in the running world,
+  whether its owner deleted it at the character choice or staff deleted the
+  person: its save, claims, offices, stalls, friends and every other
+  register, within seconds of the delete and with no restart. A character
+  somebody is in the world as goes once they leave. 20 Dec 2026,
+  [#9567](https://github.com/ThornswoodRP/Thornswood/issues/9567).
 - **The site's contact is Discord only.** It names no street address,
   business email or company, and nothing is invented to fill one. 27 Sep 2026,
   [#718](https://github.com/EvilPatrick06/Thornswood/issues/718).
@@ -371,6 +387,9 @@ link, and the old line goes.
 - **Djinn's one-line crash log (fork #89) rides the next engine pin.** 22
   Oct 2026,
   [#2025](https://github.com/EvilPatrick06/Thornswood/issues/2025#issuecomment-6335269045).
+
+### The launcher, the tunnel and the Hermes runner
+
 - **The launcher and the installer are rebuilt on Avalonia and .NET 10**
   (#4063). 26 Oct 2026,
   [#3209](https://github.com/EvilPatrick06/Thornswood/issues/3209#issuecomment-6434829911).
@@ -1026,6 +1045,10 @@ issue where the card did.
   package from GitHub through Velopack, game files included; no second copy
   of the launcher is made for dev (q-dev-build-no-feed, answer B). 11 Nov
   2026, [#5608](https://github.com/ThornswoodRP/Thornswood/issues/5608).
+- **The launcher stack study's WinUI 3 and Electron rows are measured on One,
+  by Patrick, with the study's own script.** (dec_Dz1z3YKf7Cm_I35xNjM46Q)
+  21 Dec 2026,
+  [#9746](https://github.com/ThornswoodRP/Thornswood/issues/9746#issuecomment-7923772541).
 
 ### The site, the bot and voice
 
@@ -1102,6 +1125,10 @@ issue where the card did.
   Patrick changes the setting, and Ops merges resume only at heads whose
   checks are all green.** (dec_ueRLq25Lkc1yXeV5RH35nw) 29 Nov 2026,
   [#7584](https://github.com/ThornswoodRP/Thornswood/issues/7584#issuecomment-7261194985).
+- **Cloud threads wait on events instead of polling GitHub, and their reads
+  stay on Patrick's account, since the cloud proxy sends his token on every
+  request to api.github.com.** (dec_rNHtz1ReDDuIDqJBFhmWmQ) 21 Dec 2026,
+  [#9775](https://github.com/ThornswoodRP/Thornswood/issues/9775#issuecomment-7932547234).
 
 ### Runners
 
@@ -1166,6 +1193,10 @@ issue where the card did.
 - **The copilot environment, which nothing here uses and no record names, is
   deleted from GitHub.** (dec_a2t6MxKp4_Am-hS0XCGn3A) 30 Nov 2026,
   [#7928](https://github.com/ThornswoodRP/Thornswood/issues/7928#issuecomment-7295721491).
+- **Patrick dismisses the stale Dependabot alerts on the removed
+  tools/discord himself, and no App gets access to Dependabot alerts.**
+  (dec_0TUWOa2xDRYU5TK7U97qsA) 20 Dec 2026,
+  [#9644](https://github.com/ThornswoodRP/Thornswood/issues/9644#issuecomment-7896954937).
 
 ### Turned down
 
@@ -1249,3 +1280,6 @@ removal again:
   never shipped.** SkyUI's and SkyHUD's page terms (patches that need the
   original file, credit for changes) change nothing. 26 Oct 2026,
   [#3800](https://github.com/EvilPatrick06/Thornswood/issues/3800#issuecomment-6431656924).
+- **The staff announcement channel stays #staff-news; it is not renamed
+  #staff-announcements.** (dec_bew3zKJs2XsY9OzZHCdnTg) 20 Dec 2026,
+  [#9488](https://github.com/ThornswoodRP/Thornswood/issues/9488#issuecomment-7891181320).

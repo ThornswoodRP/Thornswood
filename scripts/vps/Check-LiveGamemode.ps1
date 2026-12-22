@@ -80,12 +80,15 @@ Head 'There'
 # command. Deploy-Server.ps1 has done it this way since 17 September.
 # $ProgressPreference or PowerShell wraps the answer in CLIXML progress records.
 # The tables' tree is worked out there by GamemodeId.ps1's own function, sent
-# with the question, so both ends count it the same way.
+# with the question, so both ends count it the same way. It goes with every
+# function it calls (Get-ThornswoodFunctionText, Send-Script.ps1): sent alone,
+# its call to Get-ThornswoodGamemodeBlob had nothing behind it on the box
+# (#9668).
 $remoteTables = Join-Path (Split-Path -Parent $Remote) 'gamemode-tables'
 $remoteStamp = Join-Path (Split-Path -Parent $Remote) 'thornswood-build.json'
-# Only the function, not the file's comments, so the line ssh carries stays
+# Only the functions, not the file's comments, so the line ssh carries stays
 # short of cmd.exe's 8191 characters.
-$script = 'function Get-ThornswoodTablesTree {' + "`n" + (Get-Command Get-ThornswoodTablesTree).Definition + "`n}`n" + @"
+$script = (Get-ThornswoodFunctionText 'Get-ThornswoodTablesTree') + @"
 `$ProgressPreference = 'SilentlyContinue'
 `$tree = Get-ThornswoodTablesTree '$remoteTables'
 `$stamp = '||'

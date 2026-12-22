@@ -389,7 +389,8 @@ yes('and the page says they are Platewright work, not anybody\'s',
 
 // No profession: nothing that is somebody's work gets made (#1037).
 const newcomer = P.fresh();
-const sample = rows.filter(function (r) { return !r.race && !r.nobody; });
+// A class's own row (#4675) is gated by the class, with its own sentence.
+const sample = rows.filter(function (r) { return !r.race && !r.nobody && !r.cls; });
 const refusedAll = sample.every(function (r) {
   return gates(newcomer).craftAnswer(1, r).refusal === NO_PROFESSION;
 });
@@ -481,8 +482,8 @@ const ends = slice(gm, 'if (creating && st.home) {', '\n      }\n');
 yes('the town is the pick that ends creation',
     ends !== null && /chargen\.arrive\(actorId, st\.home\)/.test(ends) && !/st\.cls|st\.prof/.test(ends.split('clog(')[0]));
 [['classes.md', text], ['join.md', flat(join)]].forEach(function (p) {
-  yes(p[0] + ' says only the town has to be chosen, and class and profession can wait',
-      /Only the town has to be chosen before you leave the hall/i.test(p[1]) &&
+  yes(p[0] + ' says the door you open is where you start, and class and profession can wait',
+      /Where you start is the cellar door you open/i.test(p[1]) &&
       /class and (your )?profession can wait/i.test(p[1]));
   yes(p[0] + ' no longer says the picks go in any order with the last one ending it',
       !/any order/i.test(p[1]) && !/the (third|last) one sends you/i.test(p[1]));
