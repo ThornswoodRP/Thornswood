@@ -141,7 +141,7 @@ The Cook is the start town's guild Cook, from the trader list
 | Markarth | Understone Keep |
 | Falkreath | Dead Man's Drink |
 | Morthal | Moorside Inn |
-| Dawnstar | Northern Star Goods |
+| Dawnstar | Windpeak Inn |
 | Winterhold | The Frozen Hearth |
 
 The first time, the Cook gives the errand: find the notice board, do a piece

@@ -53,36 +53,10 @@
   /*
     Written out of Audit-ModMenus.js on 28 September against the shipping
     load order: 31 + 40 + 98 + 6 + 1 = 176. Atlas Map Markers' 98 came out
-    with it (#3649): 31 + 40 + 6 + 1 = 78.
+    with it (#3649): 31 + 40 + 6 + 1 = 78. Apocalypse's 31 left with that
+    mod on 20 December (#9569): 40 + 6 + 1 = 47.
   */
   var MOD_GLOBALS = {
-    'Apocalypse - Magic of Skyrim.esp': {
-      WB_Alteration_ThrummingStone_Global_Delay: 0xa6ec1,
-      WB_Alteration_TranasasReversal_Global_XP: 0x98ff9,
-      WB_Alteration_Undermine_Global_Mult: 0x98ffc, WB_Alteration_Undermine_Global_XP: 0x98ffb,
-      WB_Conjuration_AtronachMark_Global_XP: 0x3ba29,
-      WB_Conjuration_ConjureAvengingWraith_Global_Mult: 0x17aaf,
-      WB_Conjuration_ConjureDremoraAssassin_Global_Health: 0x1a60d,
-      WB_Conjuration_ConjureLich_Global_Cost: 0x1b649,
-      WB_Conjuration_ConjureLich_Global_Cost_DualCast: 0x1b64a,
-      WB_Destruction_ShockScythe_Global_Threshold: 0x24e48,
-      WB_Destruction_Shockbloom_Global_Percentage: 0x2283f,
-      WB_Destruction_Shockbloom_Global_XP: 0x3996f, WB_General_Global_XP: 0x43cef,
-      WB_Illusion_Counterspell_Global_Percentage: 0x207bd,
-      WB_Illusion_EmpathicAgony_Global_XP: 0x321bd, WB_Illusion_Global_AllowNNPC: 0x40bef,
-      WB_Illusion_HarrowingDirge_Global_Percentage: 0x20d36,
-      WB_Illusion_HarrowingDirge_Global_XP: 0x30c19, WB_Illusion_Lobotomize_Global_Mult2: 0x73b52,
-      WB_Illusion_Lobotomize_Global_XP: 0x71ad2, WB_Illusion_MagickaVoid_Global_XP: 0x71ad5,
-      WB_Illusion_MimicsCloak_Global_XP: 0x30c1f, WB_Illusion_PaleMoon_Global_Drain: 0x32c8f,
-      WB_Illusion_ScreamOfPain_Global_XP: 0x321b9,
-      WB_Restoration_Bloodseeker_Global_Mult: 0x71ad7,
-      WB_Restoration_Bloodseeker_Global_XP: 0x71ad6,
-      WB_Restoration_CullingRune_Global_Threshold: 0x3527a,
-      WB_Restoration_CullingRune_Global_XP: 0x35279,
-      WB_Restoration_FingerOfDeath_Global_Percentage: 0x1e196,
-      WB_Restoration_KingsHeart_Global_EnableCraftingSkills: 0xba90a,
-      WB_Restoration_WellingBlood_Global_Threshold: 0x1fcd4
-    },
     'AHZmoreHUD.esp': {
       AHZActivationMode: 0x145b4, AHZBottomWidgetRightAligned: 0x10513,
       AHZBottomWidgetScale: 0x1b15b, AHZBottomWidgetXPercent: 0xdf5e,

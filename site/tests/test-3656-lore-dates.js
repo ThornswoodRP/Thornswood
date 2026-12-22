@@ -52,4 +52,13 @@ assert.match(home, /href="\/world#accord"/);
 
 assert.doesNotMatch(currentWorld + home + discord[0], /4E 252|4E 229|fifty years ago/);
 
+// The Thalmor never signed the Accord, so there is a war to have (decided
+// 11 Oct). Every page that tells the Accord says so.
+assert.match(currentWorld, /Aldmeri Dominion sent nobody to Dawnstar and never signed the Accord/);
+assert.match(flatten(accord), /The Dominion is named in the Accord only as the enemy of both, and it never signed/);
+assert.match(flatten(factions), /The Dominion itself never signed the Accord and has made no peace with Skyrim/);
+assert.match(flatten(read('lore/accord.md')), /The Aldmeri Dominion never signed it/);
+assert.match(flatten(read('docs/systems/thalmor.md')), /The Aldmeri Dominion never signed the White Harbour Accord/);
+assert.match(discord[0], /The Aldmeri Dominion never signed the Accord and has made no peace with Skyrim/);
+
 console.log('Public lore, succession, character guidance and the Accord agree.');

@@ -988,12 +988,14 @@ for (const field of ['life','runtime']) {
                  fSprintStaminaDrainMult: 7, fStaminaAttackWeaponBase: 20, fStaminaAttackWeaponMult: 1,
                  fStaminaBashBase: 35, fStaminaPowerBashBase: 55 };
   function front(settings, storage) {
-    const g = { settings: settings, storage: storage, hooks: [], updates: [], said: [], sets: [], blocking: false, carry: [], casts: [] };
+    const hook = require(path.join(root, 'tests', 'hook-scripts.js')).newHook(); // the fork's hook scripts (#9057)
+    const g = { settings: settings, storage: storage, hook: hook, updates: [], said: [], sets: [], blocking: false, carry: [], casts: [] };
     const sp = {
       storage: storage,
       setOverEncumberedIgnored: function (formId, ignored) { g.carry.push(formId + '=' + ignored); },
       setCastDurationEvery: function (formId, every, mult) { g.casts.push(formId + ',' + every + ',' + mult); },
-      hooks: { sendAnimationEvent: { add: function (h, from, to, pattern) { g.hooks.push({ h: h, from: from, to: to, pattern: pattern }); } } },
+      hooks: { sendAnimationEvent: hook.target },
+      hooksStorage: hook.storage,
       on: function (ev, fn) { if (ev === 'update') { g.updates.push(fn); } },
       Game: {
         getGameSettingFloat: function (n) { return Object.prototype.hasOwnProperty.call(settings, n) ? settings[n] : 0; },
@@ -1008,10 +1010,9 @@ for (const field of ['life','runtime']) {
     g.view = function (perks) { api.fromView(JSON.stringify({ v: 1, panel: perks === undefined ? { tree: {} } : { perks: perks } })); };
     g.frame = function () { g.updates.forEach(function (f) { f(); }); };
     g.stagger = function () {
-      const ctx = { animEventName: 'staggerStart', selfId: 0x14 };
-      g.hooks[0].h.enter(ctx);
+      const out = hook.send(0x14, 'staggerStart', true);
       g.frame();
-      return ctx.animEventName;
+      return out;
     };
     return g;
   }
@@ -1020,7 +1021,9 @@ for (const field of ['life','runtime']) {
     const storage = {};
     const f = front(settings, storage);
     yes('Unshakeable hooks staggerStart on your own character and nobody else\'s',
-      f.hooks.length === 1 && f.hooks[0].from === 0x14 && f.hooks[0].to === 0x14 && f.hooks[0].pattern === 'staggerStart');
+      f.hook.adds.length === 1 && f.hook.adds[0].first === 0x14 && f.hook.adds[0].last === 0x14 &&
+      f.hook.adds[0].pattern === 'staggerStart');
+    yes('...as a hook script, run on the game thread where the event is', typeof f.hook.adds[0].what === 'string');
     f.frame();
     yes('before any view says what is held, no game setting is touched', f.sets.length === 0);
     f.blocking = true; f.frame();
@@ -1036,6 +1039,8 @@ for (const field of ['life','runtime']) {
     yes('Unshakeable changes no game setting', f.sets.length === 0);
     f.view(['trollsblood']); f.frame();
     yes('once the view stops listing it, a stagger plays with the block up', f.stagger() === 'staggerStart');
+    yes('another character\'s stagger is never this file\'s', f.hook.send(0x15, 'staggerStart', true) === 'staggerStart');
+    yes('the hook script never threw', f.hook.errors.length === 0);
 
     f.view(['windwalker']); f.frame();
     yes('Windwalker: the fall\'s multiplier is 0, so a fall comes to nothing', settings.fJumpFallHeightMult === 0 &&
