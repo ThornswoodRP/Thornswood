@@ -47,3 +47,10 @@ whoever fights them, never its caster and never a person who has not
 struck it. It goes when its time is up, when it falls, and when its
 caster falls or leaves. No game makes a creature of its own for the
 spell.
+
+A few spells make their creature by a script of their own: the illusory
+copies of Simulacrum, Greater Simulacrum and Shadow Legion, and the dead
+wolf of Exhume Wolf. Those are the server's too. The spell decides where
+each one is and how many there are, none of them sends a summoned
+creature away, and a body lies for the spell's time with nothing to find
+on it. No copy is made of a person.

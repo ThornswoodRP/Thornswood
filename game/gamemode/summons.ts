@@ -39,6 +39,25 @@
   leaves, and is moved beside its caster when its caster goes through a
   door or further than its leash, as the game's own summon follows. One a caster:
   the game's own limit without its Twin Souls perk, which nobody here holds.
+
+  CREATURES AN EFFECT'S SCRIPT PLACES (#9889). Some effects name no creature
+  because their script makes it: Odin's Simulacrum copies whoever it hits,
+  Exhume Wolf digs up a dead one, Dawnguard's werewolf howl calls two ice
+  wolves. Nobody's game runs those scripts, so the server does, and the
+  engine says what one placed (mp.onEffectPlacedActor, placedByEffect
+  below) before anybody sees it. It is made its caster's the way a conjured
+  one is, with three differences:
+
+  - as many as the script places: Shadow Legion copies everybody it reaches,
+    and none of them sends a conjured creature away;
+  - it stays where the script put it;
+  - one that is dead stays until the effect ends, since Exhume Wolf's is a
+    body to raise. event-handlers.ts gives the body that long (bodySeconds)
+    and no loot (isSummon).
+
+  Its script takes it away when the effect ends, whatever ended it. The
+  sweep then lets go of it, and sends it away itself when its caster fell or
+  left or its time is up.
 */
 (function () {
   'use strict';
@@ -59,6 +78,10 @@
   // gamemode reload keeps the summons standing and still sends them away.
   var byCaster = g.__thornswoodSummonsByCaster || new Map();
   g.__thornswoodSummonsByCaster = byCaster;
+  // What effects' scripts placed (#9889): creature id -> { id, caster, until
+  // (ms) }. Kept through a reload the same way.
+  var placed = g.__thornswoodSummonsPlaced || new Map();
+  g.__thornswoodSummonsPlaced = placed;
   var creatureOfEffect = new Map();
 
   function slog() {
@@ -152,6 +175,19 @@
     };
   }
 
+  /**
+    Makes ref a temporary commanded actor of casterId's, or of nobody's when
+    casterId is 0, and hands it to the NPC runtime. Throws when it cannot.
+  */
+  function own(ref, casterId) {
+    var population = g.__thornswoodNpcPopulation;
+    if (!population) { throw new Error('the NPC population is not running'); }
+    mp.set(ref, 'thornswoodNpcCommanded', { run: serverRunId() });
+    if (casterId) { mp.set(ref, MARK, { caster: casterId }); }
+    if (!population.admit(ref, mp.getNpcAIState(ref))) { throw new Error('the NPC population refused it'); }
+    if (g.__thornswoodNpcRuntime) { g.__thornswoodNpcRuntime.enroll(ref); }
+  }
+
   /** Places creature beside casterId for ms; returns its id, or 0 and why. */
   function place(casterId, creature, ms) {
     var at = whereIs(casterId);
@@ -160,12 +196,7 @@
     try {
       ref = mp.place(creature);
       mp.set(ref, 'locationalData', besideOf(at));
-      var population = g.__thornswoodNpcPopulation;
-      if (!population) { throw new Error('the NPC population is not running'); }
-      mp.set(ref, 'thornswoodNpcCommanded', { run: serverRunId() });
-      mp.set(ref, MARK, { caster: casterId });
-      if (!population.admit(ref, mp.getNpcAIState(ref))) { throw new Error('the NPC population refused it'); }
-      if (g.__thornswoodNpcRuntime) { g.__thornswoodNpcRuntime.enroll(ref); }
+      own(ref, casterId);
     } catch (e) {
       if (ref) { try { removeSpawned(ref); } catch (e2) { /* removeSpawned logs its own failures */ } }
       return { id: 0, why: String(e && e.message ? e.message : e) };
@@ -188,6 +219,56 @@
     slog(hex(casterId), 'cast', hex(spellId), 'and summoned', hex(summon.creature), 'as', hex(made.id), 'for', summon.seconds, 's');
   }
 
+  /** An effect's script placed ref (#9889), from mp.onEffectPlacedActor. */
+  function placedByEffect(ref, casterId, targetId, effectId, seconds) {
+    var lasts = seconds > 0 ? seconds : USUAL_SECONDS;
+    try { own(ref, isOnline(casterId) ? casterId : 0); }
+    catch (e) {
+      slog('what the script of', hex(effectId), 'cast by', hex(casterId), 'placed could not be kept:', e && e.message ? e.message : e);
+      removeSpawned(ref);
+      return;
+    }
+    placed.set(ref, { id: ref, caster: casterId, until: Date.now() + lasts * 1000 });
+    slog('the script of', hex(effectId), 'cast by', hex(casterId), 'on', hex(targetId), 'placed', hex(ref), 'for', lasts, 's');
+  }
+
+  function letGo(s, why) {
+    placed.delete(s.id);
+    if (!removeSpawned(s.id)) {
+      slog('the creature', hex(s.id), 'of', hex(s.caster), 'could not be sent away (' + why + '); the log above says why');
+      return;
+    }
+    slog('sent away', hex(s.id), 'of', hex(s.caster) + ':', why);
+  }
+
+  /** How long the body of what an effect's script placed still lies, or 0. */
+  function bodySeconds(actorId) {
+    var s = placed.get(actorId);
+    return s ? Math.max(1, Math.ceil((s.until - Date.now()) / 1000)) : 0;
+  }
+
+  /** Whether an actor is a person's summoned creature, of either kind. */
+  function isSummon(actorId) {
+    try { var mark = mp.get(actorId, MARK); return !!mark && typeof mark === 'object'; }
+    catch (e) { return false; }
+  }
+
+  function casterGone(casterId) {
+    if (!isOnline(casterId)) { return true; }
+    try { return mp.get(casterId, 'isDead') === true; } catch (e) { return true; }
+  }
+
+  function sweepPlaced() {
+    placed.forEach(function (s) {
+      var deleted = false;
+      try { deleted = mp.get(s.id, 'isDeleted') === true; }
+      catch (e) { placed.delete(s.id); slog(hex(s.id), 'of', hex(s.caster), 'is gone:', e); return; }
+      if (deleted) { letGo(s, 'its effect ended'); return; }
+      if (Date.now() >= s.until) { letGo(s, 'its time is up'); return; }
+      if (isSummon(s.id) && casterGone(s.caster)) { letGo(s, 'its caster fell or left'); }
+    });
+  }
+
   /*
     Once a second: each summon whose time is up, that died, or whose caster
     fell or left is sent away; one whose caster went through a door or out
@@ -201,9 +282,7 @@
       try { dead = mp.get(s.id, 'isDead') === true; } catch (e) { byCaster.delete(casterId); slog(hex(s.id), 'of', hex(casterId), 'is gone:', e); return; }
       if (dead) { dismiss(casterId, 'it fell'); return; }
       if (now >= s.until) { dismiss(casterId, 'its time is up'); return; }
-      var casterDead = false;
-      try { casterDead = mp.get(casterId, 'isDead') === true; } catch (e) { casterDead = true; }
-      if (!isOnline(casterId) || casterDead) { dismiss(casterId, 'its caster fell or left'); return; }
+      if (casterGone(casterId)) { dismiss(casterId, 'its caster fell or left'); return; }
       var at = whereIs(casterId), mine = whereIs(s.id);
       if (!at || !mine) { return; }
       var far = at.cell !== mine.cell ||
@@ -216,10 +295,22 @@
       s.cell = at.cell;
       slog('moved', hex(s.id), 'to', hex(casterId), 'in', at.cell);
     });
+    sweepPlaced();
   }
 
   if (g.__thornswoodSummonsSweep) { try { clearInterval(g.__thornswoodSummonsSweep); } catch (e) { /* the old load's timer is gone */ } }
   g.__thornswoodSummonsSweep = setInterval(guard('summons sweep', sweep), 1000);
 
-  g.__thornswoodSummons = { cast: cast, summonOf: summonOf, dismiss: dismiss, sweep: sweep, byCaster: byCaster };
+  g.__thornswoodSummons = { cast: cast, summonOf: summonOf, dismiss: dismiss, sweep: sweep, byCaster: byCaster,
+    placedByEffect: placedByEffect, placed: placed, bodySeconds: bodySeconds, isSummon: isSummon };
 })();
+
+/*
+  The script of a magic effect placed an actor (EffectPlacedActorEvent.h in
+  the fork): which, who cast the effect and on whom, the effect, and how many
+  seconds it lasts. The actor is in the world and nobody has been told of it
+  yet, so what is set here is in the first message about it.
+*/
+mp.onEffectPlacedActor = guard('onEffectPlacedActor', function (actorId, casterId, targetId, effectId, seconds) {
+  globalThis.__thornswoodSummons.placedByEffect(actorId, casterId, targetId, effectId, seconds);
+});
