@@ -10,7 +10,7 @@
   content build"). GitHub's runner has no game data, so it takes them from
   there.
 
-      pwsh scripts/release/Get-ContentBuild.ps1 [-Ask]
+      pwsh scripts/release/Get-ContentBuild.ps1 [-Ask [-Hotfix]]
       pwsh scripts/release/Get-ContentBuild.ps1 -Take
 
   FIND (the default). Works out the key of this checkout's commit
@@ -19,7 +19,16 @@
   KEY <key>, then FOUND <tag> or MISSING. With -Ask, a missing build makes a
   Deployment to Content asking the agent for it; its status starts the
   merge release again (merge-release.yml, on deployment_status). Writes
-  key= and found=yes|no to -Output (the step's GITHUB_OUTPUT).
+  key= and found=yes|no to -Output (the step's GITHUB_OUTPUT), and asked= with
+  the Deployment it made.
+
+  With -Hotfix the commit is a hotfix's (hotfix.yml, #9810), which is on no
+  branch: the Deployment says so, the box builds that commit and no other
+  (Build-ContentOnBox.ps1, A HOTFIX), and its status starts no merge release;
+  hotfix.yml waits on it itself. That build is on a draft of its own,
+  content-hotfix-<server>-<key>, so no merge's release takes it. FIND and TAKE
+  with -Hotfix read main's draft of the key first, since a fix that changes no
+  content input has the live build's key, then the hotfix's.
 
   TAKE. Downloads the draft's two files, holds content-build.json to the key
   and the server, and every file in the zip to the sha256 it names (none
@@ -160,6 +169,7 @@ param(
     [ValidateSet('dev', 'main')][string]$Server = 'dev',
     [switch]$Take,
     [switch]$Ask,
+    [switch]$Hotfix,
     [switch]$Newest,
     [switch]$Find,
     [string]$Keep = '',
@@ -561,15 +571,17 @@ if ($LASTEXITCODE -ne 0 -or $sha -cnotmatch '^[0-9a-f]{40}$') { Stop-Take "there
 $paths = (Get-ThornswoodContentPaths -Repo $Repo -Tool 'scripts/mods/Add-ContentRecords.py').Paths
 try { $k = Get-ThornswoodContentKey -Repo $Repo -Commit $sha -Server $Server -Paths $paths } catch { Stop-Take $_.Exception.Message }
 $key = $k.Key
-$tag = "content-$Server-$key"
-# A queued merge's build is main's draft of the same key or the queue's own
-# (A MERGE THE QUEUE HOLDS, above), and it is of the merge itself.
-$tags = @($tag)
+# With -Hotfix, main's draft of these inputs or the hotfix's own. A queued
+# merge's build is main's draft of the same key or the queue's own (A MERGE
+# THE QUEUE HOLDS, above), and it is of the merge itself.
+$tags = @("content-$Server-$key") + $(if ($Hotfix) { @("content-hotfix-$Server-$key") } else { @() })
 if ($Queued) {
     if ($Kept -or $Newest) { Stop-Take '-Queued finds, asks for or takes the draft of a queued merge, so it goes without -Kept, and -Newest only with -Find' }
+    if ($Hotfix) { Stop-Take '-Queued is a merge the queue holds and -Hotfix a fix for Main: one or the other' }
     if ($sha -cne $Queued) { Stop-Take "-Queued $Queued is the queued merge, and -Commit names ${sha}: the build is of the merge itself" }
     $tags += "content-queue-$Server-$key"
 }
+$tag = $tags[0]
 Write-Host "KEY $key"
 Write-Host "inputs: $($k.Files) files at $sha, against the $Server server's plugins"
 Say-Output "key=$key"
@@ -591,16 +603,19 @@ if ($Kept) {
 }
 
 try { $rels = @(Get-MergeReleaseList -Repo $GitHubRepo -ReleasesFile $ReleasesFile) } catch { Stop-Take $_.Exception.Message }
-$whole = { param($R) $R.draft -and @($R.assets | Where-Object { $_.name -ceq 'content.zip' }).Count -and @($R.assets | Where-Object { $_.name -ceq 'content-build.json' }).Count }
-$draft = @(foreach ($t in $tags) { $rels | Where-Object { [string]$_.tag_name -ceq $t -and (& $whole $_) } | Select-Object -First 1 })
-if ($draft.Count) { $tag = [string]$draft[0].tag_name }
-$zipAsset = if ($draft.Count) { @($draft[0].assets | Where-Object { $_.name -ceq 'content.zip' } | Select-Object -First 1) } else { @() }
-$recAsset = if ($draft.Count) { @($draft[0].assets | Where-Object { $_.name -ceq 'content-build.json' } | Select-Object -First 1) } else { @() }
+$zipAsset = @(); $recAsset = @()
+foreach ($t in $tags) {
+    $draft = @($rels | Where-Object { $_.draft -and [string]$_.tag_name -ceq $t } | Select-Object -First 1)
+    if (-not $draft.Count) { continue }
+    $zipAsset = @($draft[0].assets | Where-Object { $_.name -ceq 'content.zip' } | Select-Object -First 1)
+    $recAsset = @($draft[0].assets | Where-Object { $_.name -ceq 'content-build.json' } | Select-Object -First 1)
+    if ($zipAsset.Count -and $recAsset.Count) { $tag = $t; break }
+}
 
 if (-not ($zipAsset.Count -and $recAsset.Count)) {
     Write-Host 'MISSING'
     Say-Output 'found=no'
-    if ($Take) { Stop-Take "there is no whole draft $tag to take" }
+    if ($Take) { Stop-Take "there is no whole draft $($tags -join ' or ') to take" }
     if ($Ask) {
         # To main, not the commit: the agent builds main as it is, and a
         # Deployment made with a branch keeps github.ref main for the run
@@ -612,10 +627,11 @@ if (-not ($zipAsset.Count -and $recAsset.Count)) {
             auto_merge             = $false
             required_contexts      = @()
             payload                = $(if ($Queued) { [ordered]@{ content = $key; server = $Server; commit = $sha; queued = $Queued } } else { [ordered]@{ content = $key; server = $Server; commit = $sha } })
-            description            = $(if ($Queued) { "Build the content plugin and tables of the queued merge $($sha.Substring(0, 7)) on the box" } else { "Build the content plugin and tables for $($sha.Substring(0, 7)) on the box" })
+            description            = $(if ($Queued) { "Build the content plugin and tables of the queued merge $($sha.Substring(0, 7)) on the box" } else { "Build the content plugin and tables for $(if ($Hotfix) { 'the hotfix ' })$($sha.Substring(0, 7)) on the box" })
             production_environment = $false
             transient_environment  = $false
         }
+        if ($Hotfix) { $body.payload['hotfix'] = $true }
         $json = $body | ConvertTo-Json -Depth 4 -Compress
         if ($DeploymentFile) { [IO.File]::WriteAllText($DeploymentFile, $json); Write-Host "ASKED (written to $DeploymentFile)"; exit 0 }
         $f = New-TemporaryFile
@@ -626,7 +642,7 @@ if (-not ($zipAsset.Count -and $recAsset.Count)) {
         } finally { Remove-Item -LiteralPath $f.FullName -Force }
         Write-Host "ASKED deployment $id"
         Say-Output "asked=$id"
-        if ($env:GITHUB_STEP_SUMMARY) { Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "The box has no content build for these inputs yet ($($key.Substring(0, 12))), so Deployment $id asks the deploy agent for one; its status starts this release again." }
+        if ($env:GITHUB_STEP_SUMMARY) { Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "The box has no content build for these inputs yet ($($key.Substring(0, 12))), so Deployment $id asks the deploy agent for one; $(if ($Hotfix) { 'this run waits for it' } else { 'its status starts this release again' })." }
     }
     exit 0
 }

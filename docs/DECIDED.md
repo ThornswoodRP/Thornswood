@@ -885,7 +885,8 @@ issue where the card did.
 
 - **A hotfix gets a path of its own in the new releases:** the live build plus
   the one fix, with Patrick's approval, and nothing else goes along
-  (q-hotfix-path). 21 Dec 2026,
+  (q-hotfix-path). Dev does not run it: the box tries it on a copy of the
+  live server (q-9810-hotfix-dev). 21 Dec 2026,
   [#9810](https://github.com/ThornswoodRP/Thornswood/issues/9810).
 - **The version comes from the build** (the date and the run), so there are no
   number pull requests (q-p07-build-version). 31 Oct 2026,
