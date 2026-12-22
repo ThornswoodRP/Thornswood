@@ -20,6 +20,8 @@
       .\Get-Logs.ps1 -Days 0        every rolled generation the box keeps
       .\Get-Logs.ps1 -Match "Loading character,chargen"
                                     only the lines holding any of those words, the last -Lines of them
+      .\Get-Logs.ps1 -Deployment 8767913085
+                                    one Deployment's log and nothing else, whole
       .\Get-Logs.ps1 -All           pull the whole thing, however big it is
 
   What comes back:
@@ -37,6 +39,14 @@
       deploy-<id>.server.log  what the game server's log said during each of
                     them, which the agent keeps in the server's private
                     folder and out of the log it serves (#5268)
+
+  -Deployment <id> brings what the box holds of one Deployment instead, by
+  the number GitHub gives it (#9705): a content build's log, which the box
+  deploy agent keeps in its own folder and serves to nobody, or a server's
+  deploy-<id>.log and deploy-<id>.server.log, live's or dev's. A failed
+  content build's status ends with that line. The log comes whole unless
+  -Lines is given, -Match picks lines out of it, and a Deployment the box
+  holds no log of ends this with exit 1.
 
   For every log that rolls (server, thornswood, voice, site, bot), its
   rolled generations come down too, under the same names: the box is asked
@@ -103,6 +113,10 @@ param(
       last -Lines of them, and only those come down. Empty is every line.
     #>
     [string]$Match = '',
+    # One Deployment's log and nothing else (#9705), by its id on GitHub, or
+    # by <tag>-<stamp> for a deploy by tag. The header says where each is.
+    [ValidatePattern('^([A-Za-z0-9][A-Za-z0-9._-]{0,79})?$')]
+    [string]$Deployment = '',
     [switch]$NoPause
 )
 
@@ -139,7 +153,7 @@ $voiceRoot = if ($Dev) { 'C:\Thornswood-Voice-Dev' }  else { 'C:\Thornswood-Voic
 # server both talk to the same site, so these two do not move with -Dev.
 $docsRoot  = 'C:\Thornswood-Docs'
 $botRoot   = 'C:\Thornswood-Bot'
-Say ("  reading the {0} server at {1}" -f $(if ($Dev) { 'DEV' } else { 'live' }), $srvRoot) 'DarkGray'
+if (-not $Deployment) { Say ("  reading the {0} server at {1}" -f $(if ($Dev) { 'DEV' } else { 'live' }), $srvRoot) 'DarkGray' }
 
 $logs = @(
     # Rolls: the box keeps older copies beside it as Name.1, Name.2 and on
@@ -215,6 +229,26 @@ $quoteDir = "$srvRoot\private"
 $quoteLeaf = '^deploy-[A-Za-z0-9._-]+\.server\.log$'
 
 <#
+  ONE DEPLOYMENT (#9705).
+
+  A failed content build said why in its Deployment's status alone, which
+  GitHub cuts at 140 characters, and no read brought the rest: the builds of
+  21 Dec 2026 had to be run again to be read. The deploy agent keeps each
+  build's lines as deploy-<id>.log in its own logs folder, which only SYSTEM
+  and Administrators read (tools/DeployAgent/ContentBuild.cs, THE LOG).
+
+  An id names one Deployment, so every place a log of it can be is asked for
+  by its whole path, and -Dev is not needed.
+#>
+$oneDeployment = @(if ($Deployment) {
+    "C:\Thornswood-Agent\logs\deploy-$Deployment.log"
+    foreach ($r in 'C:\Thornswood-Server-Dev', 'C:\Thornswood-Server') {
+        "$r\data\deploy-$Deployment.log"
+        "$r\private\deploy-$Deployment.server.log"
+    }
+})
+
+<#
   WHAT THE BOX HAS, asked once (#1605).
 
   This used to make up the names: every log that rolls got .1 through .5
@@ -256,6 +290,9 @@ if (Test-Path -LiteralPath 'QUOTEDIR' -PathType Container) {
 }
 '@.Replace('DEPLOYDIR', $deployDir.Replace("'", "''")).Replace('DEPLOYLEAF', $deployLeaf)
 $listing = $listing.Replace('QUOTEDIR', $quoteDir.Replace("'", "''")).Replace('QUOTELEAF', $quoteLeaf)
+if ($Deployment) {
+    $listing = "foreach (`$p in @('" + ($oneDeployment -join "', '") + "')) { if (Test-Path -LiteralPath `$p -PathType Leaf) { Get-ChildItem -LiteralPath `$p -File | ForEach-Object { `$_.FullName } } }"
+}
 
 <#
   One question to the box. Any failure there stops that question with exit 1
@@ -281,7 +318,7 @@ $words = @(([string]$Match).Split(',') | ForEach-Object { $_.Trim() } | Where-Ob
 $matching = if ($words.Count) { "@(" + (($words | ForEach-Object { "'" + $_.Replace("'", "''") + "'" }) -join ', ') + ")" } else { '' }
 
 Head 'Pulling'
-Say ("  {0}{1}" -f $(if ($window) { "the rolled generations written in the last $window day(s)" } else { 'every rolled generation the box keeps' }),
+Say ("  {0}{1}" -f $(if ($Deployment) { "Deployment $Deployment alone" } elseif ($window) { "the rolled generations written in the last $window day(s)" } else { 'every rolled generation the box keeps' }),
      $(if ($words.Count) { ', only the lines holding ' + ($words -join ' or ') } else { '' })) 'DarkGray'
 
 # Every log file this pull writes, by its name here, so what it did not
@@ -295,14 +332,21 @@ if ($box.Code -ne 0) {
 } else {
     $onBox = @($box.Answer | ForEach-Object { $_.Trim() } | Where-Object { $_ })
     # The deploy agent's logs ride the same loop as one more "log" whose
-    # files are exactly the ones the box named, newest first.
+    # files are exactly the ones the box named, newest first. The folder is
+    # matched as text: off Windows, Split-Path answers a C:\ path with
+    # forward slashes, and a pull from a cloud thread left these logs out
+    # without a word.
     $deployLogs = @($onBox | Where-Object {
-        (Split-Path -Parent $_) -ieq $deployDir -and (Split-Path -Leaf $_) -match $deployLeaf
+        $_.StartsWith("$deployDir\", [StringComparison]::OrdinalIgnoreCase) -and $_.Substring($deployDir.Length + 1) -match $deployLeaf
     } | Sort-Object -Descending)
     $deployQuotes = @($onBox | Where-Object {
-        (Split-Path -Parent $_) -ieq $quoteDir -and (Split-Path -Leaf $_) -match $quoteLeaf
+        $_.StartsWith("$quoteDir\", [StringComparison]::OrdinalIgnoreCase) -and $_.Substring($quoteDir.Length + 1) -match $quoteLeaf
     } | Sort-Object -Descending)
-    $sets = @($logs) + @(@{ Deploy = $deployLogs })
+    if ($Deployment) {
+        $deployLogs = @($onBox | Where-Object { $_ -notlike '*.server.log' })
+        $deployQuotes = @($onBox | Where-Object { $_ -like '*.server.log' })
+    }
+    $sets = @(if (-not $Deployment) { $logs }) + @(@{ Deploy = $deployLogs })
     foreach ($base in $sets) {
         $files = New-Object System.Collections.Generic.List[object]
         if ($base.ContainsKey('Deploy')) {
@@ -348,7 +392,8 @@ if ($box.Code -ne 0) {
               -Raw is deliberately not used. The point is a line count, and -Raw would
               hand back one enormous string with the tail applied to nothing.
             #>
-            $tail = if ($All) { '' } else { " -Tail $Lines" }
+            $whole = $All -or ($Deployment -and -not $PSBoundParameters.ContainsKey('Lines'))
+            $tail = if ($whole) { '' } else { " -Tail $Lines" }
             $at = $f.Path.Replace("'", "''")
             <#
               With -Match the box picks the lines (Select-String reads the file
@@ -356,7 +401,7 @@ if ($box.Code -ne 0) {
               cross; a file with none comes down empty.
             #>
             $ask = if ($matching) {
-                $last = if ($All) { '' } else { " | Select-Object -Last $Lines" }
+                $last = if ($whole) { '' } else { " | Select-Object -Last $Lines" }
                 "@(Select-String -LiteralPath '{0}' -SimpleMatch -Pattern {1} | ForEach-Object {{ `$_.Line }}){2}" -f $at, $matching, $last
             } else {
                 "Get-Content -LiteralPath '{0}'{1}" -f $at, $tail
@@ -403,9 +448,9 @@ if ($box.Code -ne 0) {
   would read as current. It is taken out and said. A copy that will not go
   is said too, as still being the earlier pull's.
 #>
-$ours = @(foreach ($base in $logs) {
+$ours = @(if ($Deployment) { '^deploy-' + [regex]::Escape($Deployment) + '(\.server)?\.log$' } else { foreach ($base in $logs) {
     '^' + [regex]::Escape($base.Name) + $(if ($base.ContainsKey('Rolls') -and $base.Rolls) { '(\.\d{1,18})?$' } else { '$' })
-}) + @($deployLeaf, $quoteLeaf)
+}; $deployLeaf; $quoteLeaf })
 $stale = @(Get-ChildItem -LiteralPath $Out -File -Force | Where-Object {
     $n = $_.Name
     -not $wrote.Contains($n) -and @($ours | Where-Object { $n -match $_ }).Count
@@ -417,6 +462,18 @@ foreach ($old in $stale) {
     } catch {
         Say ("  {0,-14} is an earlier pull's copy, not read this time, and could not be taken out: {1}" -f $old.Name, $_.Exception.Message) 'Red'
     }
+}
+
+if ($Deployment) {
+    if ($wrote.Count) {
+        Head 'Where they are'
+        Say "  $Out" 'White'
+    } elseif ($box.Code -eq 0 -and -not $onBox.Count) {
+        Say "  the box holds no log of Deployment $Deployment. It keeps the newest 10 of each server and 100 content builds, and none from before it began to." 'Red'
+    }
+    Write-Host ''
+    if (-not $NoPause) { [void](Read-Host 'Enter to close') }
+    exit $(if ($wrote.Count) { 0 } else { 1 })
 }
 
 <#

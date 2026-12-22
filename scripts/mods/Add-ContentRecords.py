@@ -1310,14 +1310,12 @@ HAGRAVEN_ALTAR_BOUNDS = (-37, -15, -5, 17, 15, 115)
 # order made any of the 76 college tomes the dungeon loot hands out
 # (game\gamemode\dungeon-loot.ts TOMES), and Skyrim's writing table
 # (WriteTableStanding, FURN 0xEA33B) is furniture that makes nothing: its
-# workbench type is none. So the desk is that table's mesh, bounds, keywords
-# and flags, made a bench that makes things from a recipe list under
-# Thornswood's own keyword, the way the woodworking bench is Hearthfire's
-# carpenter bench. Read off Skyrim.esm on 7 December 2026: bounds
-# (-26, -28, -11, 26, 90, 66), keywords FurnitureSpecial, isWritingTable and
-# RaceToScale, flags 0x0002, markers 0x40000001. The isWritingTable keyword
-# is kept for the writing animation; no recipe in the load order names it,
-# so the bench table finds the desk by Thornswood's keyword alone.
+# workbench type is none (read off Skyrim.esm on 7 December 2026). So the desk
+# is Skyrim's writing furniture made a bench that makes things from a recipe
+# list under Thornswood's own keyword, the way the woodworking bench is
+# Hearthfire's carpenter bench; which furniture, below. No recipe in the load
+# order names its writing keyword, so the bench table finds the desk by
+# Thornswood's keyword alone.
 #
 # Each tome is one Roll of Paper, one Inkwell and one soul gem, the gem a size
 # up with the spell's rank: Petty for novice, Lesser for advanced, Greater for
@@ -1329,12 +1327,27 @@ HAGRAVEN_ALTAR_BOUNDS = (-37, -15, -5, 17, 15, 115)
 # game\gamemode\spell-tomes.ts reads them: its half cost perk.
 # game\tests\test-4672-mage-tomes.js holds the three tables together.
 # Form ids 0x5024000 on, a range no version of this plugin used.
+#
+# The desk somebody writes at is Skyrim's writing chair (14 and 22 December
+# 2026). WriteTableStanding.nif turned out to be an editor marker with nothing
+# drawn, which Skyrim stands against a static table, so a bench wearing it
+# could be neither seen nor pressed. Skyrim's writer sits instead in
+# CommonWritingChair01LR (FURN 0xEAA4C) set at a desk, read on the box on 22
+# December 2026: the mesh Furniture\Common\CommonChair01.nif, bounds
+# (-62, -20, 0, 62, 64, 98), keywords isWritingChair (the writing animation),
+# FurnitureSpecial and RaceToScale, no flags, markers 0x40000001, one marker
+# of type sit entered from the front, left and right (FNPR 1, 0x0D) with its
+# front switched off (marker 0, NAM0 0x0001), as the desk stands there. The
+# desk is that chair made a bench, and scripts\dev\Build-StationSites.py
+# sets it at the study desk of each College hall where Skyrim sets this chair
+# at its NobleDesk01.
 WRITING_DESK_KEYWORD = 0x5024000
 WRITING_DESK = 0x5024001
-WRITING_DESK_MODEL = 'Furniture\\WriteTableStanding.nif'
-WRITING_DESK_BOUNDS = (-26, -28, -11, 26, 90, 66)
-WRITING_DESK_FLAGS = 0x0002
-IS_WRITING_TABLE = 0x000EA33C   # isWritingTable, Skyrim's writing table's
+WRITING_DESK_MODEL = 'Furniture\\Common\\CommonChair01.nif'
+WRITING_DESK_BOUNDS = (-62, -20, 0, 62, 64, 98)
+IS_WRITING_CHAIR = 0x000EAA4B   # isWritingChair, Skyrim's writing chair's
+WRITING_DESK_ENTRY = bytes([1, 0, 0x0D, 0])   # sit; front, right and left
+WRITING_DESK_FRONT_OFF = struct.pack('<HH', 0, 0x0001)   # NAM0: its front
 PAPER = 0x00033761              # Skyrim's Roll of Paper (PaperRoll)
 INKWELL = 0x0004C3C6            # Skyrim's Inkwell (Inkwell01)
 # PAPER AND INK (#8423). Patrick, 7 December 2026, A on #8423: a Haberdasher
@@ -1837,13 +1850,17 @@ def acti(fid, edid, box, name, model):
                                      (b'FULL', zstr(name)), (b'MODL', zstr(model))])
 
 
-def bench(fid, edid, box, name, model, kws, flags=0, skill=0xFF):
-    """A bench that makes things from a recipe list, used by people."""
+def bench(fid, edid, box, name, model, kws, flags=0, skill=0xFF, entry=BENCH_ENTRY, off=None):
+    """A bench that makes things from a recipe list, used by people. entry:
+    its marker's type and the sides it is entered from (FNPR); off: the
+    sides of marker 0 switched off (ENAM and NAM0), as Skyrim's furniture
+    carries them."""
+    marker = [(b'ENAM', struct.pack('<i', 0)), (b'NAM0', off)] if off is not None else []
     return own_record(b'FURN', fid, [
         (b'EDID', zstr(edid)), (b'OBND', bounds(box)), (b'FULL', zstr(name)),
         (b'MODL', zstr(model))] + keywords(kws) + [
         (b'FNAM', struct.pack('<H', flags)), (b'KNAM', struct.pack('<I', ACTOR_TYPE_NPC)),
-        (b'MNAM', BENCH_MARKERS), (b'WBDT', bytes([1, skill])), (b'FNPR', BENCH_ENTRY)])
+        (b'MNAM', BENCH_MARKERS), (b'WBDT', bytes([1, skill]))] + marker + [(b'FNPR', entry)])
 
 
 def vein_script(ore):
@@ -1871,8 +1888,8 @@ def writing_desk_records():
     out = [
         kywd(WRITING_DESK_KEYWORD, 'ThornswoodCraftingWritingDesk'),
         bench(WRITING_DESK, 'ThornswoodCraftingWritingDeskWorkbench', WRITING_DESK_BOUNDS, 'Writing Desk',
-              WRITING_DESK_MODEL, (FURNITURE_SPECIAL, IS_WRITING_TABLE, RACE_TO_SCALE, WRITING_DESK_KEYWORD),
-              flags=WRITING_DESK_FLAGS),
+              WRITING_DESK_MODEL, (IS_WRITING_CHAIR, FURNITURE_SPECIAL, RACE_TO_SCALE, WRITING_DESK_KEYWORD),
+              entry=WRITING_DESK_ENTRY, off=WRITING_DESK_FRONT_OFF),
     ]
     for fid, edid, tome, rank in TOME_RECIPES:
         out.append(cobj(fid, edid, [(PAPER, 1), (INKWELL, 1), (TOME_SOUL_GEM[rank], 1)], tome,
@@ -2625,12 +2642,19 @@ def orphan_groups(kids, prev=None):
     return bad
 
 
-def bethesdas_world_records(masters_dir, plugin_masters, wanted):
+# A worldspace's persistent cell, where put_cell puts it: first among the
+# worldspace's children, before its blocks.
+PERSISTENT_CELL = 'persistent'
+
+
+def bethesdas_world_records(masters_dir, plugin_masters, wanted, persistent=False):
     """{(tag, fid): data} for the CELL and WRLD records in wanted, each the
     winning master's own record, every form id in this plugin's numbering and
     every localised name written in plain. Read with Build-LastPlugin.py's
     reader and copier, the ones Thornswood-Last.esp is made with. None when
-    the masters are not in masters_dir."""
+    the masters are not in masters_dir. persistent: a worldspace's persistent
+    cell may be among them, placed as PERSISTENT_CELL (a thing a dungeon tier
+    takes out of the world, #8854); the stations never stand in one."""
     paths = [os.path.join(masters_dir, m) for m in plugin_masters]
     if not all(os.path.isfile(p) for p in paths):
         return None
@@ -2668,11 +2692,14 @@ def bethesdas_world_records(masters_dir, plugin_masters, wanted):
         # file because they come from the cell's grid or its object id.
         ctx = None
         if t == b'CELL':
-            world, block, sub, persistent = e.ctx
-            if persistent or block is None or sub is None:
+            world, block, sub, is_persistent = e.ctx
+            if is_persistent and persistent and world is not None:
+                ctx = PERSISTENT_CELL
+            elif is_persistent or block is None or sub is None:
                 raise SystemExit('STOP. %s is a worldspace\'s persistent cell, which this does not place in. '
                                  'Nothing was written.' % what)
-            ctx = (block, sub, world is not None)
+            else:
+                ctx = (block, sub, world is not None)
         out[(t, f)] = (e.flags & ~COMPRESSED,
                        last.pack_subrecords(last.copy_record(src, e, rn, strings, what)), src.name, ctx)
     return out
@@ -3162,6 +3189,12 @@ def put_world(tree, rec, stamp):
 
 
 def put_cell(tree, rec, ctx, world, stamp):
+    if ctx == PERSISTENT_CELL:
+        kids, i = find_world(tree, world)
+        parent = children_of(kids, i, 1, stamp).kids
+        parent.insert(0, rec)
+        children_of(parent, 0, 6, stamp)
+        return
     (bgt, blabel), (sgt, slabel), exterior = ctx
     if exterior:
         kids, i = find_world(tree, world)
@@ -3175,13 +3208,17 @@ def put_cell(tree, rec, ctx, world, stamp):
     children_of(sub.kids, at, 6, stamp)
 
 
-def put_placement(tree, rec, cell, stamp):
+def put_placement(tree, rec, cell, stamp, persistent=False):
     kids, i = find_cell(tree, cell)
     children = children_of(kids, i, 6, stamp)
-    temp = next((k for k in children.kids if isinstance(k, Grup) and group_type(k) == 9), None)
+    gtype = 8 if persistent else 9
+    temp = next((k for k in children.kids if isinstance(k, Grup) and group_type(k) == gtype), None)
     if temp is None:
-        temp = new_group(struct.pack('<I', cell), 9, stamp)
-        children.kids.append(temp)
+        temp = new_group(struct.pack('<I', cell), gtype, stamp)
+        if persistent:
+            children.kids.insert(0, temp)
+        else:
+            children.kids.append(temp)
     at = next((j for j, k in enumerate(temp.kids) if isinstance(k, Rec) and k.fid > rec.fid), len(temp.kids))
     temp.kids.insert(at, rec)
 
@@ -3881,7 +3918,9 @@ def main():
             raise ValueError("Village driver's marker crosses its measured cell: " + row['key'])
 
     # THE DUNGEON TIER COPIES (#8100): every room of each tier a place offers
-    # past its lowest, with what stands in it. See scripts\mods\dungeon_copies.py.
+    # past its lowest, with what stands in it, and the rooms of the places as
+    # Skyrim has them that their lowest tier changes (#8854). See
+    # scripts\mods\dungeon_copies.py.
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import dungeon_copies
     try:
@@ -3899,11 +3938,48 @@ def main():
         tier_records += [Rec(tag, flags, fid, FORM_TAIL, data) for fid, tag, flags, data, _ in kids]
     if tier_navi:
         tier_records.append(Rec(b'NAVI', tier_navi[1], tier_navi[0], FORM_TAIL, tier_navi[2]))
+    # A room of a place as Skyrim has it that its lowest tier writes over
+    # (dungeon_copies.originals) is written whole by put_tier_copies, so no
+    # station may stand in one too.
+    shared = {c for (c, _, _), _ in tier_cells if (c >> 24) < own_index} & set(want_cell.values())
+    if shared:
+        print('')
+        print('STOP. a station stands in 0x%07X, a dungeon room its lowest tier writes over. Nothing was written.'
+              % min(shared))
+        return 1
     clash = {r.fid for r in tier_records} & ({r.fid for r in records} | ferry_cell_ids | set(want))
     if clash:
         print('')
         print('STOP. the dungeon tier copies take 0x%07X, which this plugin writes already. Nothing was written.'
               % min(clash))
+        return 1
+
+    # THINGS OUTSIDE A DUNGEON'S ROOMS ITS TIERS TAKE OUT (#8854): each the
+    # winning master's record flagged Initially Disabled, in the worldspace
+    # and cell it stands in, which are copied in when the stations have not
+    # copied them already. See scripts\mods\dungeon_copies.py.
+    try:
+        tier_outside = dungeon_copies.outside(last_plugin_module(), args.masters, plugin_masters,
+                                              lambda d: local_fid(d, plugin_masters, PLUGIN))
+    except ValueError as e:
+        print('')
+        print('STOP. the dungeon tier copies (game\\data\\dungeon-tiers.json): %s. Nothing was written.' % e)
+        return 1
+    outside_records = [Rec(tag, flags, f, FORM_TAIL, data)
+                       for _, _, _, kids in tier_outside for f, tag, flags, data in kids]
+    outside_world = {}
+    for w, c, _, _ in tier_outside:
+        outside_world[c] = w
+    outside_need = sorted({(b'WRLD', w) for w in outside_world.values()} | {(b'CELL', c) for c in outside_world}
+                          - set(copies or {}))
+    outside_cells = (bethesdas_world_records(args.masters, plugin_masters, outside_need, persistent=True)
+                     if outside_need else {})
+    clash = {r.fid for r in outside_records} & ({r.fid for r in records} | ferry_cell_ids | set(want) |
+                                                {r.fid for r in tier_records})
+    if clash:
+        print('')
+        print('STOP. a dungeon takes 0x%07X out of the world, which this plugin writes already. Nothing was '
+              'written.' % min(clash))
         return 1
 
     # THE FILE. The top groups in their order, each record in the order this
@@ -3922,6 +3998,8 @@ def main():
         tags += [t for t in (b'CELL', b'WRLD') if t not in tags]
     if tier_cells:
         tags += [t for t in (b'CELL',) if t not in tags]
+    if tier_outside:
+        tags += [t for t in (b'CELL', b'WRLD') if t not in tags]
     if tier_navi:
         tags.append(b'NAVI')
     tree = [Grup(t + b'\x00' * 8 + GROUP_STAMP, []) for t in GROUP_ORDER if t in tags]
@@ -3941,6 +4019,15 @@ def main():
     for f in sorted(want):
         put_placement(tree, want[f], want_cell[f], GROUP_STAMP)
     put_tier_copies(tree, tier_cells, tier_navi, GROUP_STAMP)
+    for (tag, fid), (flags, data, src, ctx) in sorted(outside_cells.items(), key=lambda x: (x[0][0] != b'WRLD', x[0][1])):
+        rec = Rec(tag, flags, fid, FORM_TAIL, data)
+        if tag == b'WRLD':
+            put_world(tree, rec, GROUP_STAMP)
+        else:
+            put_cell(tree, rec, ctx, outside_world[fid], GROUP_STAMP)
+    for w, c, persistent, kids in tier_outside:
+        for f, tag, flags, data in kids:
+            put_placement(tree, Rec(tag, flags, f, FORM_TAIL, data), c, GROUP_STAMP, persistent)
 
     # The description names what the plugin holds (#2993): its records, and
     # the cells and worlds copied in for the stations.
@@ -3956,6 +4043,8 @@ def main():
     keys += ['%s ' % tag.decode() for tag, _ in copies]
     keys += ['DUNGEON ' for _ in tier_cells[:1]]
     keys += ['%s %s' % (r.tag.decode(), r.editor_id()) for r in tier_records]
+    keys += ['%s ' % tag.decode() for tag, _ in outside_cells]
+    keys += ['%s %s' % (r.tag.decode(), r.editor_id()) for r in outside_records]
     description, unnamed = description_of(keys)
     if unnamed:
         print('')
@@ -3980,7 +4069,7 @@ def main():
             print('STOP. %s %s 0x%07X is not among claimed_ids().' % (r.tag.decode(), r.editor_id(), r.fid))
         print('Nothing was written.')
         return 1
-    built = len(holds) + len(copies) + len(tier_records)
+    built = len(holds) + len(copies) + len(tier_records) + len(outside_cells) + len(outside_records)
     head = header(description, header_count(tree))
     out = head + b''.join(k.bytes() for k in tree)
 
@@ -4005,8 +4094,13 @@ def main():
     print('  %d rooms of its own (the ferry cabins and the creation cellar), %d placements in them, '
           '%d creation cellar doors' % (len(ferry_cells), len(ferry_refs), len(cellar_doors)))
     print('  %d cell and worldspace records they stand in, each its winning master\'s' % len(copies))
-    print('  %d dungeon tier copies (#8100): %d rooms, %d records in all%s'
-          % (len(tier_plan), len(tier_cells), len(tier_records), ', and their navmesh info' if tier_navi else ''))
+    over = [c for (c, _, _), _ in tier_cells if (c >> 24) < own_index]
+    print('  %d dungeon tier copies (#8100): %d rooms, %d records in all%s, and %d of Skyrim\'s dungeon rooms '
+          'written over for who stands in their lowest tier (#8854)'
+          % (len(tier_plan), len(tier_cells) - len(over), len(tier_records),
+             ', and their navmesh info' if tier_navi else '', len(over)))
+    print('  %d things outside a dungeon\'s rooms its tiers take out of the world (#8854), and %d worldspace and '
+          'cell records they stand in' % (len(outside_records), len(outside_cells)))
     print('  the header\'s description: %s' % description.decode('ascii'))
 
     print('')

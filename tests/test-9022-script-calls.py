@@ -23,6 +23,8 @@ them in a Data\\Scripts folder, runs the lister over it and checks:
   S6  a script in no archive or loose file is named, and the exit is 1;
       with all found the exit is 0
   S7  a folder with no scripts at all stops with exit 1
+  S9  a property the script gives a value of its own is listed with it, and
+      one it gives none without (#9928)
 
 Runs anywhere with Python 3. Writes only into a temp folder of its own.
 """
@@ -56,6 +58,7 @@ class Pex(object):
         self.strings = ['']
         self.name, self.parent = name, parent
         self.states = {}
+        self.props = []
 
     def s(self, text):
         if text not in self.strings:
@@ -95,13 +98,21 @@ class Pex(object):
                     for a in args:
                         if a[0] in ('id', 'str'):
                             self.s(a[1])
+        for name, kind, start in self.props:
+            for text in (name, kind, '::%s_var' % name) + ((start[1],) if start[0] in ('id', 'str') else ()):
+                self.s(text)
         self.s(self.name)
         self.s(self.parent)
         self.s('None')
         obj = struct.pack('>H', self.s(self.name)) + struct.pack('>I', 0)
         obj += struct.pack('>HHIH', self.s(self.parent), 0, 0, 0)
-        obj += struct.pack('>H', 0)  # variables
-        obj += struct.pack('>H', 0)  # properties
+        # Each property is an auto one, kept in a variable that holds its value.
+        obj += struct.pack('>H', len(self.props))
+        for name, kind, start in self.props:
+            obj += struct.pack('>HHI', self.s('::%s_var' % name), self.s(kind), 0) + self._val(start)
+        obj += struct.pack('>H', len(self.props))
+        for name, kind, _start in self.props:
+            obj += struct.pack('>HHHIBH', self.s(name), self.s(kind), 0, 0, 7, self.s('::%s_var' % name))
         obj += struct.pack('>H', len(self.states))
         for state, fns in self.states.items():
             obj += struct.pack('>HH', self.s(state), len(fns))
@@ -148,6 +159,8 @@ def write(folder):
     base = Pex('PuzzleBase', 'ObjectReference')
     base.fn('', 'Turn', 0, code=[call('PlayAnimation', 'self', ('str', 'Trigger01'))])
     piece = Pex('PuzzlePiece', 'PuzzleBase')
+    piece.props = [('EndingHeight', 'Int', ('int', -5)), ('Keyhole', 'ObjectReference', ('none', None)),
+                   ('FireAnim', 'String', ('str', 'down05'))]
     piece.fn('', 'OnActivate', 0, params=[('akActionRef', 'ObjectReference')],
              code=[call('Turn', 'self'), call('TranslateToRef', 'akActionRef', ('id', 'akActionRef')),
                    static('Utility', 'Wait', ('int', 1))])
@@ -191,6 +204,8 @@ try:
     yes('S4 a script function is not counted as an engine function', 'TranslateToRef' not in tail and 'Turn ' not in tail)
     yes('S8 every function\'s instructions are listed, numbered, a jump with the number it goes to',
         any(' '.join(l.split()) == '| 0 jmpf abUp -> 2' for l in lines) and any(' '.join(l.split()).startswith('| 1 callmethod Turn self') for l in lines))
+    yes('S9 a property is listed with the value the script gives it, and without one when it gives none',
+        all(('   property ' + p) in lines for p in ("Int EndingHeight = -5", "String FireAnim = 'down05'", 'ObjectReference Keyhole')))
     yes('S6 all found: exit 0', code == 0)
     code, out = run(work, 'PuzzlePiece,NoSuchScript')
     yes('S6 a script found nowhere is named, exit 1', code == 1 and 'NOT FOUND in any archive or loose file: NoSuchScript' in out)

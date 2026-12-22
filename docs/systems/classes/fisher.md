@@ -63,6 +63,10 @@ A spot is a set of fishing supplies: the ones the free Creation Club
 plugin `ccBGSSSE001-Fish.esm` stands by the water, and the ones staff
 place with `/fishingspot`. The plugin's own fishing quest never runs.
 
+Staff set what a spot holds, when it is full again, the wait for a bite,
+and the chances of a rare fish and of a second one, on the Fishing page of
+the Esc menu's Staff part. The gold a chest or a skill gives is not there.
+
 Nothing of that plugin is in this repository or in any download of
 ours. The launcher copies it from the person's own Skyrim folder
 ([Load order move](../../LOAD-ORDER-MOVE.md)). A server without it

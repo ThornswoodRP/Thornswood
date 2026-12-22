@@ -541,7 +541,8 @@ try {
 const PIECES_GM = {
   idOf: liftFrom(gm, 'function idOf(descriptor) {', ''),
   holdsNamed: liftFrom(gm, 'function holdsNamed(actorId, baseDesc, label) {', '  '),
-  keyLabel: liftLine(gm, 'function keyLabel(building) {'),
+  lockCuts: 'var lockCuts = {}, givenNames = {};\n',
+  keyLabel: liftFrom(gm, 'function keyLabel(building) {', '  '),
   moldLabel: liftLine(gm, 'function moldLabel(building, no) {'),
   liveMold: liftFrom(gm, 'function liveMold(building) {', '  '),
   pressedMold: liftFrom(gm, 'function pressedMold(building, no) {', '  '),
@@ -555,6 +556,8 @@ const PIECES_GM = {
   blankMoldAfter: liftFrom(gm, 'function blankMoldAfter(inv) {', '  '),
   holderOf: liftFrom(gm, 'function holderOf(building) {', '  '),
   nameOf: liftFrom(gm, 'function nameOf(building) {', '  '),
+  lapsesAt: liftFrom(gm, 'function lapsesAt(c) {', '  '),
+  shippedName: liftFrom(gm, 'function shippedName(building) {', '  '),
   placeOf: liftFrom(gm, 'function placeOf(building) {', '  '),
   holdOfBuilding: liftFrom(gm, 'function holdOfBuilding(building) {', '  '),
   buildingOf: liftFrom(gm, 'function buildingOf(doorDesc) {', '  '),
