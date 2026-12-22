@@ -119,7 +119,10 @@ if ($OnTheBox) {
         Write-ThornswoodPrivateFile -Path $keyFile -Text ($keyText.Replace("`r`n", "`n").TrimEnd() + "`n")
         $keyText = $null
         # The box's own sshd, its host keys held to the checkout's vps.json
-        # pins in a known_hosts of this run's own.
+        # pins in a known_hosts of this run's own. Written from vps.json with
+        # no connection: until #9789 each run asked sshd for them first, and
+        # three runs at once were enough for sshd to turn 127.0.0.1 away
+        # (Vps.ps1, hostKeyLines).
         $pinned = Get-ThornswoodVpsCommitted
         $knownHosts = Join-Path $work 'known_hosts'
         try { $null = Add-ThornswoodKnownHost -Address '127.0.0.1' -KnownHosts $knownHosts -Pinned @($pinned.hostKeys) }
