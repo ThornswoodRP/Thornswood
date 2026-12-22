@@ -275,6 +275,19 @@ def havok_transform(m):
     return {'turn': turn, 'move': [round(m[12 + k] * HAVOK, 2) for k in range(3)]}
 
 
+def body_transform(b, at):
+    """Where a bhkRigidBodyT holds its shape under its node, as
+    havok_transform gives it: a move of four floats 52 bytes in, then the turn
+    as a quaternion, x, y, z, w. A plain bhkRigidBody has the same fields and
+    the game does not use them."""
+    x, y, z, w = struct.unpack_from('<4f', b, at + 68)
+    turn = [[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+            [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+            [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]
+    return {'turn': [[round(v, 4) for v in t] for t in turn],
+            'move': [round(v * HAVOK, 2) for v in struct.unpack_from('<3f', b, at + 52)]}
+
+
 def collision(b, blocks, names):
     """One dict a Havok block (bhk...): a collision object's node and body,
     a body's layer and shape, a shape's size in Skyrim's units, and the
@@ -300,6 +313,8 @@ def collision(b, blocks, names):
                     m = struct.unpack_from('<16f', b, at + 28 + 8)
                     row['transformHex'] = [round(v, 4) for v in m]
                     row['transform'] = havok_transform(m)
+                elif kind == 'bhkRigidBodyT':
+                    row['transform'] = body_transform(b, at)
             elif kind == 'bhkBoxShape':
                 hx, hy, hz = struct.unpack_from('<3f', b, at + 16)
                 row['halfExtents'] = [round(v * HAVOK, 1) for v in (hx, hy, hz)]
