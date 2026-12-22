@@ -219,7 +219,7 @@
   var STRIP_MUTED = 'rgba(217,207,180,.7)';
   var STRIP_CSS =
     'position:fixed;left:50%;top:' + U(76) + ';transform:translateX(-50%);' +
-    'z-index:2147483400;pointer-events:none;' +
+    'z-index:2147482900;pointer-events:none;' +
     'font-family:"Palatino Linotype",Palatino,Georgia,serif;' +
     'font-size:' + WORDS(15) + ';letter-spacing:.03em;color:#d9cfb4;' +
     'text-shadow:0 2px 4px rgba(0,0,0,.95);white-space:nowrap;display:none';

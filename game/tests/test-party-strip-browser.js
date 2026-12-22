@@ -14,6 +14,7 @@
     C  Online and Party mark whoever is talking, and nobody who is muted.
     D  Mute all strangers sends the state its button names.
     E  nothing under 12 pixels.
+    F  the strip and the microphone are beneath an open panel, not over it.
 
       node game\tests\test-party-strip-browser.js
 
@@ -23,9 +24,11 @@ const path = require('path');
 const C = require('../../tests/chrome-audio');
 const browser = C.find();
 if (!browser) { console.log('SKIP no Chrome'); process.exitCode = 0; return; }
-const files = ['party'].map((n) => C.fileUrl(path.join(__dirname, '../ui/thornswood-' + n + '.js')));
+const page = (n) => C.fileUrl(path.join(__dirname, '../ui/thornswood-' + n + '.js'));
+const files = ['party'].map(page);
+const voice = page('voice');
 
-const expression = C.readText + ';(' + (async function (files) {
+const expression = C.readText + ';(' + (async function (files, voice) {
   const results = [], yes = (what, ok, got) => results.push([what + (got === undefined ? '' : ' (' + JSON.stringify(got) + ')'), !!ok]);
   const f = await new Promise((ok) => {
     const fr = document.createElement('iframe');
@@ -108,8 +111,18 @@ const expression = C.readText + ';(' + (async function (files) {
   P.detachEsc(); P.attachEsc(host, 'party');
   yes('C3 Party marks the member who is talking', talking() === '1001', talking());
   yes('C4 the party heading says how many and what being together is worth', /^Your party \(2\) · \+10% experience$/.test(host.querySelector('[data-esc-part="party"] h3').textContent), host.querySelector('[data-esc-part="party"] h3').textContent);
+
+  /* F */
+  P.setWhere(mates, false);
+  delete win.thornswoodVoice;   // section C's stand-in
+  win.eval(readText(voice));
+  win.thornswoodVoice.setLauncherStatus(true, 0, false, 'local', false);
+  const layer = (id) => Number(win.getComputedStyle($(id)).zIndex);
+  yes('F1 the microphone is drawn', /LOCAL/.test($('thornswood-mic').textContent), $('thornswood-mic').textContent);
+  ['ts-party-strip', 'thornswood-mic'].forEach((id) =>
+    yes('F2 #' + id + ' is beneath an open panel', layer(id) > 0 && layer(id) < layer('ts-party'), [layer(id), layer('ts-party')]));
   return results;
-}).toString() + ')(' + JSON.stringify(files) + ')';
+}).toString() + ')(' + JSON.stringify(files) + ',' + JSON.stringify(voice) + ')';
 
 C.evaluate(browser, expression, 45000).then((rows) => {
   rows.forEach((r) => console.log((r[1] ? 'PASS ' : 'FAIL ') + r[0]));

@@ -268,7 +268,7 @@
     if (!host && lootRows.length) {
       host = document.createElement('div');
       host.id = 'ts-corner-loot';
-      host.style.cssText = '--p:min(calc(100vw / 1280),calc(100vh / 720));position:fixed;left:calc(28 * var(--p));top:calc(70 * var(--p));max-width:33%;z-index:2147483400;pointer-events:none;display:flex;flex-direction:column;align-items:flex-start;gap:calc(3 * var(--p));font:max(12px,calc(14 * var(--p))) Georgia,serif;color:#efe4cb;text-shadow:0 1px 3px #000';
+      host.style.cssText = '--p:min(calc(100vw / 1280),calc(100vh / 720));position:fixed;left:calc(28 * var(--p));top:calc(70 * var(--p));max-width:33%;z-index:2147482900;pointer-events:none;display:flex;flex-direction:column;align-items:flex-start;gap:calc(3 * var(--p));font:max(12px,calc(14 * var(--p))) Georgia,serif;color:#efe4cb;text-shadow:0 1px 3px #000';
       document.body.appendChild(host);
     }
     if (host) {

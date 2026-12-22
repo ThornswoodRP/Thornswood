@@ -151,6 +151,7 @@ const expression = C.readText + ';(' + (async function (files) {
   /* F */
   server('Wolf Pelt × 2', 'loot'); server('Iron Ore × 1', 'loot'); server('Wolf Pelt × 3', 'loot');
   const loot = $('ts-corner-loot');
+  yes('the pickup list is beneath an open panel (2147483000)', Number(win.getComputedStyle(loot).zIndex) < 2147483000, win.getComputedStyle(loot).zIndex);
   yes('F1 newest first, one row a thing', [...loot.children].map((d) => d.textContent).join() === 'Wolf Pelt × 5,Iron Ore × 1', [...loot.children].map((d) => d.textContent));
   yes('F2 on the left, clear of the top', Math.abs(at(loot).left - 28) < 1 && Math.abs(at(loot).top - 70) < 1, [at(loot).left, at(loot).top]);
   yes('F3 the older fainter', Number(loot.children[1].style.opacity) < Number(loot.children[0].style.opacity));
