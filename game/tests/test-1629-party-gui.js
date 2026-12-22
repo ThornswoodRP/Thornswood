@@ -137,14 +137,13 @@ function rig(opts) {
     'function maneuverKeyPressed() { }\n' +
     'function commandKeyPressed() { }\n' +
     'function busyMenuOpen() { for (const n of KEYBOARD_MENUS) { if (sp.Ui.isMenuOpen(n)) { return n; } } return ""; }\n' +
-    'let lookingAt = ' + JSON.stringify(opts.looking || '') + ';\n' +
     'function nearList() { return near; }\n' +
     'function anyClaim(){return Object.keys(claims).some(k=>claims[k]);}\n' +
     'function busyMenuOpenNow(except){return KEYBOARD_MENUS.find(n=>n!==except&&sp.Ui.isMenuOpen(n))||"";}\n' +
     'function note(t) { notes.push(t); }\n' +
     lookVerb + partyPress;
-  new Function('sp', 'T', 'claims', 'say', 'guard', 'near', 'notes', prelude + keys)(
-    sp, T, claims, function (t) { w.logs.push(String(t)); }, guard, near, w.notes);
+  new Function('sp', 'T', 'claims', 'say', 'guard', 'near', 'notes', 'lookingAt', prelude + keys)(
+    sp, T, claims, function (t) { w.logs.push(String(t)); }, guard, near, w.notes, opts.looking || '');
   w.press = function (c) {
     (w.handlers.buttonEvent || []).forEach(function (f) { f({ code: c, isDown: true, isUp: false }); });
   };
