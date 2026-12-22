@@ -22,6 +22,8 @@ since #8980. This holds both new rules over a made-up navmesh:
       than the search reaches is looked for round that offset, as
       Whiterun's, 668 units out, has to be (#9902)
   W6  what is solid is read as far out as the search can put a bench
+  W7  a bench whose only clear ground is by the forge, past the wanted
+      offset's reach, stands there, as Falkreath's has to (#9902)
   L1  indoors a lab with navmesh behind its back is refused: its back is
       not against a wall
   L2  the same lab with the navmesh stopping behind it is clear
@@ -123,6 +125,15 @@ yes('W5 a bench wanted on a road beyond the forge\'s 640 units stands at the cle
 
 yes('W6 what is solid and the navmesh are read as far as any site\'s search reaches',
     wb.AROUND >= max(math.hypot(*s['offset']) for s in wb.SITES.values()) + wb.SEARCH + wb.VOLUME)
+
+# Falkreath's: the ground within the search's reach of the wanted spot is all
+# road, and the yard on the other side of the forge is clear.
+verts, tris = square_mesh(-1400, -1400, 1400, 1400, 0.0, 50, lambda cx, cy: cx < 250)
+site = wb.Site(FakeWorld(), forge, {}, {'nav': ('W', verts, tris)})
+got = wb.spot(site, forge, 0.0, {'offset': [-380, 80], 'turn': 0})
+yes('W7 a bench with clear ground only on the forge\'s other side stands there, by the forge',
+    got[0] is not None and math.hypot(got[0][0] + 380, got[0][1] - 80) > wb.SEARCH
+    and math.hypot(*got[0]) <= wb.SEARCH, repr(got[:2]))
 
 # --------------------------------------------------------------- the lab --
 lab = st.KINDS['lab']

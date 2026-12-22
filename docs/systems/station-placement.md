@@ -227,9 +227,9 @@ No bench, and why, measured over the same load order:
 
 Never at the charcoal kiln (#2337): the harness refuses any bench within 1,000 units of one.
 
-Never on a road or street (#9501, 22 Dec 2026): no part of a bench or the place its woodworker stands lies on a triangle the navmesh marks as a preferred path, the roads and streets Bethesda sets so people walk them, the same rule the stations keep (#8980). Dawnstar's bench stood on the boards people walk past Rustleif's forge. A town's offset and turn in SITES are where its bench is wanted; when that spot breaks a rule, the bench stands at the clear spot nearest it, a turn costing as much as 60 units, within 640 units of the spot it wants, and the table records the offset it wanted and why it moved.
+Never on a road or street (#9501, 22 Dec 2026): no part of a bench or the place its woodworker stands lies on a triangle the navmesh marks as a preferred path, the roads and streets Bethesda sets so people walk them, the same rule the stations keep (#8980). Dawnstar's bench stood on the boards people walk past Rustleif's forge. A town's offset and turn in SITES are where its bench is wanted; when that spot breaks a rule, the bench stands at the clear spot nearest it, a turn costing as much as 60 units, within 640 units of the forge or of the spot it wants, and the table records the offset it wanted and why it moved. Measured 22 Dec 2026, Whiterun's, Riften's and Falkreath's benches move this way, so their rows above say where they were wanted; `game/data/woodworking-benches.json` says where they stand.
 
-To move one: `python scripts/dev/Build-WoodworkingBenches.py --search <town>` lists the clear spots round its forge, nearest first. Change the town's offset or turn in SITES, run the builder without `--search`, and run the harness.
+To move one: `python scripts/dev/Build-WoodworkingBenches.py --search <town>` lists the clear spots the build picks from, nearest the forge first. Change the town's offset or turn in SITES, run the builder without `--search`, and run the harness.
 
 ### Still to do
 
