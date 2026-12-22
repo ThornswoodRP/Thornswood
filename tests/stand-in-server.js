@@ -1086,6 +1086,10 @@ function world(opts) {
     getActorPos: function (a) { const r = store.get(a >>> 0); return r ? copy(r.pos) : [0, 0, 0]; },
     getActorCellOrWorld: function (a) { const r = store.get(a >>> 0); return r ? r.worldOrCellDesc : ''; },
     getActorName: function (a) { const r = store.get(a >>> 0); return r && r.appearance ? r.appearance.name : ''; },
+    // ScampServer::GetAllForms: the forms of one file (0xff: the ones the server made), as a Uint32Array.
+    getAllForms: function (modIndex) {
+      return Uint32Array.from(Array.from(store.keys()).filter(function (id) { return id >>> 24 === modIndex; }));
+    },
     getNeighborsByPosition: function (cell, pos) {
       /*
         What WorldState::GetNeighborsByPosition hands back: the forms around

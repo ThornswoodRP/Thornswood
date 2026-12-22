@@ -991,6 +991,17 @@
                   (hits.length > 10 ? ', and more' : '') + '.' };
   }
 
+  /* Every place whose name has the words in it, by name, for the quest editor. */
+  function searchPlaces(want) {
+    var q = String(want || '').trim().toLowerCase().slice(0, 80), names = {};
+    if (!q) { return []; }
+    var table = places(), named = buildNamedDoors(), key;
+    for (key in table) { if (table[key].stop || key.indexOf(' inn') < 0) { names[key] = table[key].town; } }
+    for (key in named) { if (!names[key]) { names[key] = named[key].name; } }
+    return Object.keys(names).filter(function (k) { return k.indexOf(q) !== -1; }).sort().slice(0, 40)
+      .map(function (k) { return { key: k, name: names[k] }; });
+  }
+
   function round1(v) { return Math.round(Number(v) * 10) / 10; }
 
   /*
@@ -2944,7 +2955,7 @@
     the same "Which one" and "No place called that".
   */
   g.__thornswoodLookups = { findThing: findThing, searchThings:searchThings, findBeast: findBeast, byFormId: byFormId,
-                            findPlace: findPlace, beastName: beastName };
+                            findPlace: findPlace, searchPlaces: searchPlaces, beastName: beastName };
 
   /*
     WHO MAY ADD keep TO /spawn (#2623). Djinn, 17 October: "testers and

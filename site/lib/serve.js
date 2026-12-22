@@ -1274,7 +1274,7 @@ async function handle(req, res) {
     const days = o.days == null ? 90 : o.days;
     const kind = o.kind == null ? '' : o.kind;
     if (!Number.isSafeInteger(limit) || limit<1 || limit>100 || ![1,7,30,90].includes(days) ||
-        !['','trade','sale','take','drop','put','takeback'].includes(kind) || (o.q!=null && typeof o.q!=='string') ||
+        !['','trade','sale','take','drop','put','takeback','staff'].includes(kind) || (o.q!=null && typeof o.q!=='string') ||
         (o.flagged!=null && typeof o.flagged!=='boolean')) return sendJson(res,400,{error:'Invalid ledger filters.'});
     for (const [key, at] of staffLedgerReads) if(now-at>=1000) staffLedgerReads.delete(key);
     const readKey = srv+':'+id;

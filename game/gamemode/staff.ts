@@ -1178,9 +1178,15 @@
     var dungeons=g.__thornswoodDungeons;
     if(!dest&&key.startsWith('dungeon:')&&dungeons&&dungeons.staffPopulationDestination)dest=dungeons.staffPopulationDestination(key.slice(8));
     if(!dest){tell(pid,'This habitat has no recorded outdoor destination.');return false;}
+    return goToPlace(cmd,pid,actorId,dest,key);
+  }
+  // A staff page's Go to: the staff member themselves, to a place it named.
+  function goToPlace(cmd,pid,actorId,dest,destName) {
+    var refusal=authorizeTool(cmd,pid,actorId,'staff'),policy=g.__thornswoodStaffPermissions;
+    if(refusal||(policy&&!policy.allows(pid,'movement','staff'))){tell(pid,refusal||REFUSED);return false;}
     if(!canMoveSelf(pid,actorId))return false;
     var me=nameOf(actorId);
-    return sendStaffPerson({actorId:actorId,pid:pid,name:me},dest,key,pid,me,'to');
+    return sendStaffPerson({actorId:actorId,pid:pid,name:me},dest,destName,pid,me,'to');
   }
 
   function toCommand(cmd, words, pid, actorId, look) {
@@ -1915,7 +1921,7 @@
 
   g.__thornswoodStaff = {
     command: command, find: find, takePerson: takePerson, unproven: unproven, record: record, fromSite: fromSite,
-    authorizeTool: authorizeTool, goToHabitat: goToHabitat, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);}, announcementCall:function(row,done){siteCall('announcements',row,done);},
+    authorizeTool: authorizeTool, goToHabitat: goToHabitat, goToPlace: goToPlace, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);}, announcementCall:function(row,done){siteCall('announcements',row,done);},
     tradeLogCall:function(row,done){siteCall('trade-log',row,done);},
     freezeTick: freezeTick, pushSilenced: pushSilenced, silencedFor: silencedFor,
     restraintAdmission: function (pid) { return restraintReady() && !(state.frozen[pid] && state.frozen[pid].pending); },

@@ -235,6 +235,26 @@
                  source: 'staff' + (byName ? ': ' + byName : ''), where: cellOf(actorId), flagged: false });
   }
 
+  /*
+    What staff put in a guild trader or took out of it (Patrick, round four,
+    U20: "Made new, in the trade log"). where says which trader. gold is how
+    much went in, or, under zero, came out; moved is [{ baseId, name, count }]
+    the same way. What went in and what came out are a row each.
+  */
+  function trader(actorId, where, gold, moved) {
+    [1, -1].forEach(function (way) {
+      var coins = Math.max(0, (Number(gold) || 0) * way);
+      var things = thingsOf((moved || []).map(function (m) { return { id: m.baseId, n: m.name, c: m.count * way }; }));
+      if (!coins && !things.length) { return; }
+      var row = add({ kind: 'staff', from: person(actorId), to: null, gold: coins, things: things,
+                      source: (way > 0 ? 'Put in the ' : 'Taken out of the ') + where, where: cellOf(actorId), flagged: coins >= FLAG_GOLD });
+      if (row.flagged) {
+        sayFlag(row, who(row.from) + (way > 0 ? ' put ' + goldWords(coins) + ' in the ' : ' took ' + goldWords(coins) + ' out of the ') + where +
+          '\'s purse. It is on the hub\'s Gold and trades page.');
+      }
+    });
+  }
+
   /* To the site: door.json names it and the key, the dev server's with /dev. */
   /*
     A server with no site to send to: the load test's copy of dev (#4623,
@@ -296,7 +316,7 @@
   state.sending = false;
   g.__thornswoodLedgerPush = setInterval(push, EVERY_MS);
 
-  g.__thornswoodLedger = { trade: trade, gold: gold, takeBack: takeBack, push: push, FLAG_GOLD: FLAG_GOLD, EVERY_MS: EVERY_MS,
+  g.__thornswoodLedger = { trade: trade, gold: gold, takeBack: takeBack, trader: trader, push: push, FLAG_GOLD: FLAG_GOLD, EVERY_MS: EVERY_MS,
                            pending: function () { return state.rows.length; } };
   llog('ready: trades and gold moves go to the site every', EVERY_MS / 1000, 's, and', FLAG_GOLD, 'gold or more is flagged');
 })();

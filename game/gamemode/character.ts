@@ -1353,15 +1353,10 @@
       var staffWorld=g.__thornswoodStaffWorld;
       view.staffWorld=!!(staffWorld&&staffWorld.permitted(pid,'staff','time'));
       view.staffWorldRules=!!(staffWorld&&staffWorld.permitted(pid,'staff','npcs'));
+      view.staffQuests=!!(g.__thornswoodStaffPermissions&&g.__thornswoodStaffPermissions.allows(pid,'quests','staff'));
       var W = g.__thornswoodProperty;
       var desk = (W && W.officeView) ? W.officeView(actorId, pid) : null;
       if (desk) {
-        var questRules = g.__thornswoodQuests, role = g.__thornswoodCommandRoles;
-        try {
-          if (desk.staff && (g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'quests','admin'):role&&role.admin&&role.admin(pid)) && questRules && questRules.staffSettings) {
-            desk.quests=questRules.staffSettings();
-          }
-        } catch(eQuestRules) { /* the individual tool may be unavailable; other office views are still valid */ }
         view.officePage = desk;
         var offices=[];
         ['jarls','courtOf','stewardOf','guardOf'].forEach(function(key,index){(desk[key]||[]).forEach(function(row){offices.push(['Jarl','Court','Steward','Guard'][index]+' of '+(row.where||row.hold));});});

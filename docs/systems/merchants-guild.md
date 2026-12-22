@@ -53,15 +53,26 @@ submit its own uses that, so two holds can differ.
 An item whose only lines are one-sided, anywhere, is not traded by the
 guild until someone submits a line with both.
 
+Staff can set what one trader buys and sells an item at (Patrick,
+21 Dec 2026). That price has both sides, the buy never above the sell,
+and holds at that trader alone until the next price list is submitted
+to its hold's box, which puts every trader of that hold back on the
+lists. Emptying both prices puts the item back at once.
+
 ## The trader's purse
 
 Each guild trader starts with 250 gold. It is once, when that trader
 is first stood up. After that the purse
-changes through trading and explicit contributions from an authorized staff character's own carried gold.
-They do not mint. They do not receive the starting 40. An empty
-purse refuses a buy. An empty shelf refuses a sale.
+changes through trading, and through gold an admin puts in or takes out
+on the Merchant's Guild page. It never refills by itself. They do not
+receive the starting 40. An empty purse refuses a buy. An empty shelf
+refuses a sale.
 
-They start with gold and no goods. Stock is what they have bought or received from an authorized staff character's pack. Staff contributions use the same saved inventory receipt as trade, keep the hold price ledger and commission reservations intact, and require the contributor to stand within trade range.
+They start with gold and no goods. Stock is what they have bought, and
+what an admin puts on the shelf. The gold and goods an admin adds are
+made new, what an admin takes is gone, and each change is in the trade
+log and the staff record (Patrick, 21 Dec 2026). Nobody's pack is
+touched, and a trader who is finishing a trade is changed only after it.
 The quests they give are on [Custom quests](quests.md). A supply
 quest pays out of this same purse. A scene quest does not. Its gold
 is created, at the amount written on that quest, and it does not
@@ -76,6 +87,24 @@ out of the menu. If there is no new work, the trader says they have nothing
 for the person at the moment. Accepted work keeps its return and leave
 controls, including work that needs recovery. The server checks every
 request again; hiding an offer does not change who can accept it.
+
+## The staff page
+
+Esc, Staff, Economy, Merchant's Guild, for whoever has the Rules
+permission. It lists the 60 traders with their town, hold, purse and
+wares, by hold, by trade or by name. A picked trader shows where its
+prices come from, each ware with how many it has and what it buys and
+sells it at, and the quests it gives. Staff change the prices; only an
+admin changes the purse and the wares. Everything typed is saved
+together with Save, on the shelf as the page showed it: when the trader
+traded meanwhile, the server refuses it and shows the shelf again.
+
+Guild work pay, on the same page, is what guild commissions pay for each
+good (`/book reward`). Quests opens [the quest editor](quests.md#quests-staff-write).
+
+The server's half is `game/gamemode/staff-guild.ts`, the page
+`game/ui/thornswood-menu-guild.js`. The prices staff set are in the
+books' own file, beside the submitted lists.
 
 ## Guild sites
 

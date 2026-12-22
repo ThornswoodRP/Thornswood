@@ -24,7 +24,7 @@
     q.setAttribute('aria-label','Search trade log');q.oninput=function(){tradeFilters.q=q.value;};
     var period=el('select'),kind=el('select'),flag=el('input');period.setAttribute('aria-label','Trade log period');kind.setAttribute('aria-label','Trade log category');flag.type='checkbox';flag.checked=tradeFilters.flagged;
     [[1,'Last 24 hours'],[7,'Last 7 days'],[30,'Last 30 days'],[90,'Last 90 days']].forEach(function(p){var o=el('option','',p[1]);o.value=p[0];period.appendChild(o);});
-    [['','Everything'],['trade','Player trades'],['sale','Company sales'],['take','Taken or picked up'],['drop','Dropped'],['put','Stored'],['takeback','Taken back']].forEach(function(p){var o=el('option','',p[1]);o.value=p[0];kind.appendChild(o);});
+    [['','Everything'],['trade','Player trades'],['sale','Company sales'],['take','Taken or picked up'],['drop','Dropped'],['put','Stored'],['takeback','Taken back'],['staff','Guild traders, by staff']].forEach(function(p){var o=el('option','',p[1]);o.value=p[0];kind.appendChild(o);});
     period.value=String(tradeFilters.days);kind.value=tradeFilters.kind;
     period.onchange=function(){tradeFilters.days=Number(period.value);};kind.onchange=function(){tradeFilters.kind=kind.value;};flag.onchange=function(){tradeFilters.flagged=flag.checked;};
     var flagged=el('label','','Flagged only ');flagged.appendChild(flag);

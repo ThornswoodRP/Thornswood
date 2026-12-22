@@ -737,7 +737,7 @@
       var query;
       try{query=JSON.parse(decodeURIComponent(words[1]||''));}catch(e){query=null;}
       if(words.length!==2||!query||typeof query.q!=='string'||query.q.length>64||typeof query.flagged!=='boolean'||
-         ![1,7,30,90].includes(query.days)||typeof query.kind!=='string'||!['','trade','sale','take','drop','put','takeback'].includes(query.kind)) {
+         ![1,7,30,90].includes(query.days)||typeof query.kind!=='string'||!['','trade','sale','take','drop','put','takeback','staff'].includes(query.kind)) {
         show(actorId,pid,'Invalid trade log filters.',false);return true;
       }
       var prior=tradeRequests[pid], now=Date.now();

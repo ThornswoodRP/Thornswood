@@ -80,7 +80,7 @@ yes('S3 merchants is a part of the release', /var PARTS = \[[^\]]*'merchants'[^\
 const waitAt = gm.indexOf('globalThis.__thornswoodReleaseWaiting();');
 yes('S4 the parts still waiting are said once, after the NPC startup',
     waitAt > gm.indexOf('// NPC SERVER STARTUP END') && gm.indexOf('globalThis.__thornswoodReleaseWaiting();', waitAt + 1) < 0);
-yes('S5 the purse service answers release beside compareAndCommit', /return \{prepare,read,commit,compareAndCommit,pendingRecords,ledgerStates,staffLedgerView,release,/.test(purseSrc));
+yes('S5 the purse service answers release beside compareAndCommit', /return \{prepare,read,commit,compareAndCommit,pendingRecords,ledgerStates,staffLedgerView,staffRoster,release,/.test(purseSrc));
 const dp = fs.readFileSync(path.join(REPO, 'scripts', 'vps', 'Delete-Person.ps1'), 'utf8');
 const released = /const RELEASED = \/([^\n]+)\/i;/.exec(dp);
 const releasedFile = released && new RegExp(released[1], 'i');

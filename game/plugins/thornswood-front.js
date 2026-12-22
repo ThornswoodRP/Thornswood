@@ -101,7 +101,7 @@
                     'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js',
                     'thornswood-dungeons.js', 'thornswood-carcass.js', 'thornswood-pet.js',
                     // The Esc menu: what its pages share, a file for each page, and the frame last.
-                    'thornswood-menu-kit.js', 'thornswood-menu-parts.js', 'thornswood-menu-rules.js', 'thornswood-menu-race-base.js',
+                    'thornswood-menu-kit.js', 'thornswood-menu-parts.js', 'thornswood-menu-choices.js', 'thornswood-menu-rules.js', 'thornswood-menu-race-base.js',
                     'thornswood-menu-combat.js', 'thornswood-menu-fees.js', 'thornswood-menu-roles.js',
                     'thornswood-menu-server.js', 'thornswood-menu-trades.js', 'thornswood-menu-engine.js',
                     'thornswood-menu-company.js', 'thornswood-menu-down.js', 'thornswood-menu-craft.js',
@@ -110,6 +110,7 @@
                     'thornswood-menu-quests.js', 'thornswood-menu-reports.js', 'thornswood-menu-records.js',
                     'thornswood-menu-contracts.js', 'thornswood-menu-health.js', 'thornswood-menu-purse.js',
                     'thornswood-menu-character.js', 'thornswood-menu-world.js', 'thornswood-menu-events.js',
+                    'thornswood-menu-guild.js', 'thornswood-menu-quest-editor.js',
                     'thornswood-menu-tabs.js', 'thornswood-menu.js'];
   const LOG_FILE = 'Data/Platform/thornswood-front.log';
   const OUTFIT_FILE = 'Data/Platform/thornswood-outfit.log';
@@ -13472,7 +13473,7 @@
   const MENU_TAB_KEYS = ['identity','start','skill-profession','skill-class','skill-tree','skill-spells','skill-recipes',
     'skill-staff','skill-college','skill-alchemy','skill-body','health','skill-hairdye','skill-apprentice','skill-contracts',
     'skill-property','skill-guides','online','party','friends','inbox','journal','quests','boards','books','help','settings','office',
-    'staff-online','staff-contracts','staff-quests','staff-door','staff-craft','staff-down','staff-company','staff-world','staff-ships','staff-carts','staff-time','staff-economy','staff-spawns','staff-announcements','staff-npcs','staff-patrols','staff-dungeons',
+    'staff-online','staff-contracts','staff-quests','staff-guild','staff-door','staff-craft','staff-down','staff-company','staff-world','staff-ships','staff-carts','staff-time','staff-economy','staff-spawns','staff-announcements','staff-npcs','staff-patrols','staff-dungeons',
     'gameplay','exhaustion','fishing','crafting','equipment','spellDamage','journals'];
   let menuAvailableTabs = [];
   let menuBindingsCache = null, menuBindingsIni = null;

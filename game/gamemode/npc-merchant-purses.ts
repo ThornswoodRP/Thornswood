@@ -315,6 +315,17 @@ function createNpcMerchantPurses(api,data,storage,engine) {
     });
     return {reference,purse:state.purse,revision:state.revision||0,pending:!!state.pending,stock};
   }
+  // Every active trader's purse and how many kinds of goods it has, for the
+  // staff list, which looks once a second: nothing is copied.
+  function staffRoster() {
+    assertOwner();
+    const out=[];
+    for(const identity of catalogue.values()) {
+      const state=identity.active ? ledger.entries[identity.reference] : null;
+      if(state) out.push({reference:identity.reference,purse:state.purse,wares:state.stock.length});
+    }
+    return out;
+  }
   function ledgerStates() {
     assertOwner();
     // Include inactive historical identities and null entries: a later roster
@@ -455,7 +466,7 @@ function createNpcMerchantPurses(api,data,storage,engine) {
     });
   }
   const activeCount=Array.from(catalogue.values()).filter(identity=>identity.active).length;
-  return {prepare,read,commit,compareAndCommit,pendingRecords,ledgerStates,staffLedgerView,release,callerGuard:true,durable:storage.durable===true,namespace:storage.namespace,shutdown:()=>{active=false;},stats:()=>({catalogue:activeCount,retired:catalogue.size-activeCount,verified:verified.size,initialized})};
+  return {prepare,read,commit,compareAndCommit,pendingRecords,ledgerStates,staffLedgerView,staffRoster,release,callerGuard:true,durable:storage.durable===true,namespace:storage.namespace,shutdown:()=>{active=false;},stats:()=>({catalogue:activeCount,retired:catalogue.size-activeCount,verified:verified.size,initialized})};
   } finally {lease.busy=false;}
 }
 // NPC MERCHANT PURSES END

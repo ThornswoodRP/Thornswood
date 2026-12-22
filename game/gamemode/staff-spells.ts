@@ -221,6 +221,12 @@
 */
 mp.onReadBook = guard('onReadBook', function (actorId, bookBaseId) {
   const tomes = globalThis.__thornswoodTomes;
+  // A staff-written quest's "use an item" step.
+  const written = globalThis.__thornswoodWrittenQuests;
+  if (written) {
+    try { written.used(actorId, mp.getDescFromId(Number(bookBaseId) || 0)); }
+    catch (e) { log('a quest step could not read ' + Number(bookBaseId).toString(16) + ': ' + String(e)); }
+  }
   let r;
   try { r = tomes ? tomes.read(actorId, bookBaseId) : null; }
   catch (e) {
@@ -270,6 +276,8 @@ function thornswoodBooks(env) {
   var PERMS = ['Read', 'Prices', 'Invite', 'Roles', 'Speak'];
   var store = [];
   var ledgers = {};
+  // What staff set one trader to charge: { its reference: { hold, prices } }.
+  var staffPrices = {};
   var leftAt = {};
   var seen = {};
   var seeded = false;
@@ -496,12 +504,19 @@ function thornswoodBooks(env) {
         }
       }
     }
+    staffPrices = (doc && doc.staffPrices !== undefined) ? doc.staffPrices : {};
+    if (!staffPrices || typeof staffPrices !== 'object' || Array.isArray(staffPrices) ||
+        Object.keys(staffPrices).some(function (ref) {
+          var row = staffPrices[ref];
+          return !isTraderRef(ref) || !row || !validHold(row.hold) || !validPrices(row.prices) ||
+            !row.prices.length || !row.prices.every(pricesBoth);
+        })) { throw new Error('Saved staff prices cannot be verified'); }
     var left = readJson(leftFile(), null);
     leftAt = (left && typeof left === 'object' && !Array.isArray(left)) ? left : {};
   }
 
   function save() {
-    try { writeJson(booksFile(), { books: store, ledgers: ledgers }); }
+    try { writeJson(booksFile(), { books: store, ledgers: ledgers, staffPrices: staffPrices }); }
     catch (e) {
       var failure = new Error('The server could not save the book. Nothing changed.');
       failure.bookSaveFailed = true;
@@ -590,6 +605,19 @@ function thornswoodBooks(env) {
     return hit;
   }
 
+  // A good's reward price, or null for its starting one. Answers '' or why not.
+  function setReward(desc, gold) {
+    var key = String(desc || '').toLowerCase();
+    if (!active || !Object.prototype.hasOwnProperty.call(rewardStart, key)) { return 'Guild work does not ask for that.'; }
+    if (!validGold(gold)) { return 'That is not a price in gold.'; }
+    var next = JSON.parse(JSON.stringify(rewardSet));
+    if (gold === null || gold === rewardStart[key].gold) { delete next[key]; } else { next[key] = gold; }
+    try { writeJson(rewardsFile(), { version: 1, items: next }); }
+    catch (e) { return 'The server could not save the reward price. Nothing changed.'; }
+    rewardSet = next;
+    return '';
+  }
+
   function reward(pid, words) {
     var r = rolesOf(pid);
     if (!r.staff && !r.dev) { return 'Only staff set what guild work pays.'; }
@@ -606,13 +634,8 @@ function thornswoodBooks(env) {
       var now = rewardPrice(key);
       return good.name + ' pays ' + now.gold + ' gold each in guild work (it started at ' + now.start + ').';
     }
-    var gold = last === 'start' ? null : Number(last);
-    if (gold !== null && !validGold(gold)) { return 'That is not a price in gold.'; }
-    var next = JSON.parse(JSON.stringify(rewardSet));
-    if (gold === null || gold === good.gold) { delete next[key]; } else { next[key] = gold; }
-    try { writeJson(rewardsFile(), { version: 1, items: next }); }
-    catch (e) { return 'The server could not save the reward price. Nothing changed.'; }
-    rewardSet = next;
+    var why = setReward(key, last === 'start' ? null : Number(last));
+    if (why) { return why; }
     return good.name + ' now pays ' + rewardPrice(key).gold + ' gold each in guild work. ' +
            'Work already taken keeps the pay it was taken at.';
   }
@@ -1353,7 +1376,74 @@ function thornswoodBooks(env) {
     return { buy: meanGold(buys), sell: meanGold(sells) };
   }
 
-  function catalog(hold) {
+  /*
+    A PRICE STAFF SET ON ONE TRADER (Patrick, round four, U19: it "holds until
+    the next price list"). It is kept beside the lists, by the trader's
+    reference, and stands in front of the lists for that trader alone. The next
+    list put in its hold's box clears it, in the same save (submit). It has both
+    sides, the buy not above the sell, as every price a trader uses does.
+  */
+  function isTraderRef(ref) {
+    return typeof ref === 'string' && /^[0-9a-f]{1,8}:[^:]{1,100}$/i.test(ref);
+  }
+
+  function staffPair(hold, key, trader) {
+    var set = isTraderRef(trader) && Object.prototype.hasOwnProperty.call(staffPrices, trader) ? staffPrices[trader] : null;
+    if (!set || set.hold !== hold) { return null; }
+    for (var i = 0; i < set.prices.length; i++) {
+      if (itemKey(set.prices[i].name) === key) { return { buy: set.prices[i].buy, sell: set.prices[i].sell }; }
+    }
+    return null;
+  }
+
+  // changes: [{ name, buy, sell }]; both null puts the item back on the lists.
+  // Every change is saved, or none is. Answers '' or why not.
+  function setTraderPrices(trader, hold, changes) {
+    var name = String(hold || '').toLowerCase();
+    if (!active) { return 'The books are unavailable while their saved state is checked.'; }
+    if (!isTraderRef(trader) || !validHold(name) || !Array.isArray(changes)) { return 'That trader cannot be priced.'; }
+    var had = Object.prototype.hasOwnProperty.call(staffPrices, trader) && staffPrices[trader].hold === name ? staffPrices[trader].prices : [];
+    var rows = had.map(function (row) { return { name: row.name, buy: row.buy, sell: row.sell }; });
+    for (var i = 0; i < changes.length; i++) {
+      var c = changes[i] || {}, label = String(c.name || '').trim(), key = itemKey(label);
+      if (!label || label.length > MAX_NAME) { return 'That item cannot be priced.'; }
+      rows = rows.filter(function (row) { return itemKey(row.name) !== key; });
+      if (c.buy === null && c.sell === null) { continue; }
+      if (c.buy === null || c.sell === null || !validGold(c.buy) || !validGold(c.sell)) {
+        return label + ' needs both prices, each a whole number of gold.';
+      }
+      if (c.buy > c.sell) { return label + ': it cannot buy for more than it sells for.'; }
+      rows.push({ name: label, buy: c.buy, sell: c.sell });
+    }
+    if (rows.length > MAX_PRICES) { return 'A trader holds at most ' + MAX_PRICES + ' staff prices.'; }
+    var before = staffPrices, next = JSON.parse(JSON.stringify(staffPrices));
+    if (rows.length) { next[trader] = { hold: name, prices: rows }; } else { delete next[trader]; }
+    staffPrices = next;
+    try { save(); }
+    catch (e) { staffPrices = before; return 'The server could not save the prices. Nothing changed.'; }
+    return '';
+  }
+
+  // The price of an item at one trader, and where it comes from: 'staff',
+  // 'hold' (its own hold's lists), 'others' (the other holds'), or ''.
+  function priceAt(hold, item, trader) {
+    var name = String(hold || '').toLowerCase(), key = itemKey(item);
+    if (!active || !validHold(name)) { return { buy: null, sell: null, from: '' }; }
+    var set = staffPair(name, key, trader);
+    if (set) { return { buy: set.buy, sell: set.sell, from: 'staff' }; }
+    var price = itemPrice(name, key);
+    return { buy: price.buy, sell: price.sell, from: price.buy === null ? '' : holdPair(name, key) ? 'hold' : 'others' };
+  }
+
+  function listsIn(hold) {
+    var name = String(hold || '').toLowerCase(), n = 0;
+    for (var id in (active && ledgers[name]) || {}) {
+      if (Object.prototype.hasOwnProperty.call(ledgers[name], id) && counts(id)) { n++; }
+    }
+    return n;
+  }
+
+  function catalog(hold, trader) {
     var name = String(hold || '').toLowerCase();
     if (!active || !validHold(name)) { return []; }
     var seen = Object.create(null);
@@ -1367,6 +1457,9 @@ function thornswoodBooks(env) {
         seen[key] = label;
         order.push(key);
       }
+    }
+    if (isTraderRef(trader) && Object.prototype.hasOwnProperty.call(staffPrices, trader) && staffPrices[trader].hold === name) {
+      take(staffPrices[trader].prices);
     }
     var bag = ledgers[name];
     if (bag) {
@@ -1383,17 +1476,16 @@ function thornswoodBooks(env) {
     }
     var out = [];
     for (var k = 0; k < order.length; k++) {
-      var price = itemPrice(name, order[k]);
+      var price = staffPair(name, order[k], trader) || itemPrice(name, order[k]);
       if (price.buy === null) { continue; }
       out.push({ name: seen[order[k]], buy: price.buy, sell: price.sell });
     }
     return out;
   }
 
-  function guildPrice(hold, item) {
-    var name = String(hold || '').toLowerCase();
-    if (!active || !validHold(name)) { return { buy: null, sell: null }; }
-    return itemPrice(name, itemKey(item));
+  function guildPrice(hold, item, trader) {
+    var price = priceAt(hold, item, trader);
+    return { buy: price.buy, sell: price.sell };
   }
 
   function submit(actorId, pid, words) {
@@ -1416,9 +1508,14 @@ function thornswoodBooks(env) {
       prices: copyPrices(taken.book)
     };
     ledgers = next;
+    // A new list ends every price staff set on this hold's traders (U19).
+    var previousStaff = staffPrices;
+    staffPrices = JSON.parse(JSON.stringify(staffPrices));
+    Object.keys(staffPrices).forEach(function (ref) { if (staffPrices[ref].hold === hold) { delete staffPrices[ref]; } });
     try { save(); }
     catch (e) {
       ledgers = previous;
+      staffPrices = previousStaff;
       return 'The server could not save the list. Nothing was submitted.';
     }
     refresh();
@@ -1606,12 +1703,13 @@ function thornswoodBooks(env) {
   function mutate(action, structured) {
     var unavailable = 'The books are unavailable while their saved state is checked.';
     if (!active) { return structured ? { ok: false, text: unavailable } : unavailable; }
-    var before = JSON.parse(JSON.stringify({ store: store, ledgers: ledgers, pending: pending, seq: seq }));
+    var before = JSON.parse(JSON.stringify({ store: store, ledgers: ledgers, staffPrices: staffPrices, pending: pending, seq: seq }));
     try { return action(); }
     catch (e) {
       if (!e || !e.bookSaveFailed) { throw e; }
       store = before.store;
       ledgers = before.ledgers;
+      staffPrices = before.staffPrices;
       pending = before.pending;
       seq = before.seq;
       return structured ? { ok: false, text: e.message } : e.message;
@@ -1700,8 +1798,19 @@ function thornswoodBooks(env) {
       return out;
     },
     guildPrice: guildPrice,
+    priceAt: priceAt,
+    setTraderPrices: setTraderPrices,
+    // The prices staff set on one trader, for the Merchant's Guild page.
+    staffPrices: function (trader) {
+      var set = active && isTraderRef(trader) && Object.prototype.hasOwnProperty.call(staffPrices, trader) ? staffPrices[trader] : null;
+      return set ? JSON.parse(JSON.stringify(set.prices)) : [];
+    },
+    setReward: setReward,
+    listsIn: listsIn,
     catalog: catalog,
     rewardPrice: rewardPrice,
+    // Every good guild work asks for, with its reward price and the one it started at.
+    rewards: function () { return active ? rewardOrder.map(rewardPrice) : []; },
     ledgers: function () { return active ? JSON.parse(JSON.stringify(ledgers)) : {}; }
   };
 }

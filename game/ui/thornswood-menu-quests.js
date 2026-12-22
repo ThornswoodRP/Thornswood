@@ -3,13 +3,12 @@
   The Esc menu (thornswood-menu.js has the frame, thornswood-menu-kit.js what
   every page shares).
 
-  People, Quests: the work taken on, its map and its compass mark; and staff's
-  quest wait and rewards.
+  People, Quests: the work taken on, its map and its compass mark.
 */
 (function () {
   var K = window.thornswoodMenuKit, S = K.state;
-  var tell = K.tell, net = K.net, el = K.el, drawFoot = K.drawFoot, officeButton = K.officeButton,
-      officeRow = K.officeRow, draw = K.draw, whenLeave = K.whenLeave, close = K.close;
+  var tell = K.tell, net = K.net, el = K.el, officeButton = K.officeButton,
+      draw = K.draw, whenLeave = K.whenLeave, close = K.close;
 
   var questFilter='All';
   var questClockTimer=0;
@@ -77,7 +76,7 @@
     var clocks=[];
     rows.forEach(function(r){
       var card=el('div','card');card.appendChild(el('div','name',r.title));
-      card.appendChild(el('div','desc',r.source+(r.kind?' · '+r.kind:'')+(r.location?' · '+r.location:'')+(r.gold?' · '+r.gold+' gold':'')+(r.progress?' · '+r.progress:'')));
+      card.appendChild(el('div','desc',r.source+(r.kind?' · '+r.kind:'')+(r.location?' · '+r.location:'')+(r.gold?' · '+r.gold+' gold':'')+(r.items||[]).map(function(i){return ' · '+i.count+' '+i.name;}).join('')+(r.progress?' · '+r.progress:'')));
       if(r.check)card.appendChild(el('p','desc',r.check));
       if(r.waitUntil){var clock=el('div','desc','');clocks.push({element:clock,until:r.waitUntil});card.appendChild(clock);}
       if(r.source==='Guild'&&r.active&&r.canLeave){
@@ -89,6 +88,7 @@
         card.appendChild(el('div','desc','Return to its notice board first.'));
       }
       ['Map','Compass'].forEach(function(label){
+        if(r['no'+label])return;
         var button=el('button','tsbtn',label);
         button.disabled=!Array.isArray(r.position)||!r.cell;
         if(button.disabled)button.title='This work has no verified marker location.';
@@ -103,45 +103,6 @@
     if(!questRefreshTimer&&typeof setInterval==='function')questRefreshTimer=setInterval(function(){if(!S.officeArmed)net('/myquests');},10000);
     S.elBody.appendChild(wrap);
   }
-  function questSettings(wrap,model) {
-    if (!model) return;
-    var card=el('div','card'); card.appendChild(el('div','name','Quest withdrawal'));
-    var mins=document.createElement('input'),hours=document.createElement('input');
-    var duration=Number(model.leaveSeconds)||0;
-    [hours,mins].forEach(function(box){box.type='number';box.min='0';box.step='1';});
-    hours.value=String(Math.floor(duration/3600));mins.value=String(Math.floor(duration/60)%60);mins.max='59';
-    hours.setAttribute('aria-label','Quest wait hours');mins.setAttribute('aria-label','Quest wait minutes');
-    var save=officeButton('Save',function(){
-      var h=Number(hours.value),m=Number(mins.value);
-      if(!Number.isSafeInteger(h)||h<0||!Number.isSafeInteger(m)||m<0||m>59||hours.value===''||mins.value===''){
-        S.status='Use whole hours and minutes from 0 to 59.';S.statusKind='no';drawFoot();return '';
-      }
-      return '/questsettings leave '+(h*3600+m*60);
-    });
-    officeRow(card,'Wait after leaving work','',[hours,mins,save]);wrap.appendChild(card);
-    var rewards=el('div','card'); rewards.appendChild(el('div','name','Guild quest rewards'));
-    (Array.isArray(model.rows)?model.rows:[]).forEach(function(q){
-      var id=String(q.id||'');if(!/^[a-z0-9_.-]+$/i.test(id))return;
-      var gold=document.createElement('input'); gold.type='number';gold.min=String(q.min||0);
-      if(Number.isFinite(q.max))gold.max=String(q.max);
-      gold.step='1';gold.value=String(q.gold);
-      gold.setAttribute('aria-label',String(q.name)+' gold');
-      var mode=document.createElement('select');mode.setAttribute('aria-label',String(q.name)+' reward scope');
-      [['new','New takers only'],['live','Everyone, live']].forEach(function(entry){
-        var option=el('option','',entry[1]);option.value=entry[0];mode.appendChild(option);
-      });
-      mode.value=q.mode==='live'?'live':'new';
-      var commit=officeButton('Save',function(){
-        var n=Number(gold.value);
-        if(gold.value===''||!Number.isSafeInteger(n)||n<Number(q.min||0)||(Number.isFinite(q.max)&&n>q.max)){
-          S.status='Enter a whole reward within the allowed range.';S.statusKind='no';drawFoot();return '';
-        }
-        return '/questsettings pay '+id+' '+n+' '+mode.value;
-      });
-      officeRow(rewards,String(q.name||id),'',[gold,mode,commit]);
-    });
-    wrap.appendChild(rewards);
-  }
 
   function stopClocks() {
     if(questClockTimer&&typeof clearInterval==='function')clearInterval(questClockTimer);questClockTimer=0;
@@ -149,7 +110,6 @@
   }
   K.page({
     name: 'quests', views: {'from:quests': questsView},
-    tools: {quests: function (wrap, o) { questSettings(wrap,o.quests); }},
     drawnFrom: function (t) { return t.source === 'quests' ? {data: S.character} : null; },
     left: stopClocks,
     chosen: function (t) { if (t.source === 'quests') net('/myquests'); return false; },

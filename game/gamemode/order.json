@@ -107,6 +107,9 @@
     "events-register.ts",
     "npc-server-startup.ts",
     "custom-quests.ts",
+    "written-quests.ts",
+    "staff-guild.ts",
+    "staff-quests.ts",
     "thalmor-patrols.ts",
     "pets.ts"
   ]

@@ -53,7 +53,9 @@ and section each stands in. Each page between them is a file of its own:
 | `thornswood-menu-purse.js` | You, Purse |
 | `thornswood-menu-records.js` | You, Records, and staff's Record |
 | `thornswood-menu-health.js` | Health |
-| `thornswood-menu-quests.js` | People, Quests, the destination map, the compass mark, and staff's quest settings |
+| `thornswood-menu-quests.js` | People, Quests, the destination map and the compass mark |
+| `thornswood-menu-quest-editor.js` | Staff's Quests: every guild job, and the editor for the ones staff write |
+| `thornswood-menu-guild.js` | Staff's Merchant's Guild: the traders, their purses, wares and prices, and what guild work pays |
 | `thornswood-menu-events.js` | Events, and staff's page for them |
 | `thornswood-menu-office.js` | Office: the offices this character holds |
 | `thornswood-menu-doors.js` | Claims: the door just opened, a hold's buildings, the stalls |

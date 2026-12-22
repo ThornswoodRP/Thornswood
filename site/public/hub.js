@@ -2372,7 +2372,7 @@ function ledgerWhat(gold, things) {
 }
 var LEDGER_KIND = { trade: 'Trade', sale: 'Sale to the company',
                     take: 'Took gold', drop: 'Dropped gold', put: 'Put gold away',
-                    takeback: 'Taken back by staff' };
+                    takeback: 'Taken back by staff', staff: 'Guild trader, by staff' };
 
 function loadLedger() {
   LEDG = { loading: true };
