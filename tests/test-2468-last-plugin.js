@@ -426,7 +426,7 @@ yes('Q6 the Whiterun gate guard\'s quest, DialogueWhiterunGuardGateStop, is stop
 
 // ---------------------------------------------------------------- G
 const arrive = manifest.arrivalTalk;
-const stoppedSet = new Set(stoppedQuests.map((q) => q.quest)), keptSet = new Set(kept.map((q) => q.quest));
+const stoppedSet = new Set(stoppedQuests.map((q) => q.quest));
 yes('G1 every quest with gate, door or arrival talk (' + arrive.length + ', vanilla and the mods\') is stopped',
     arrive.length > 0 && arrive.every((r) => stoppedSet.has(r.quest)));
 const wr = manifest.arrivalTalk.find((r) => r.quest === 'd1984:Skyrim.esm');
