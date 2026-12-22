@@ -18,8 +18,7 @@
 //      ingot for a staff's cap), each under a form id of the plugin's own.
 //   D  the plugin's description still names every record it writes, inside
 //      its 512 bytes.
-//   W  Check-Makers.waiting.json no longer lists the five as waiting for a
-//      maker.
+//   W  none of the five has a file in scripts/dev/makers-waiting any more.
 //   T  the recipe table, built on the box from that plugin, has each as a
 //      novice Woodwright recipe at the woodworking bench, in the open book,
 //      and every staff the Bladebinder keeps that asks for one of the three
@@ -107,9 +106,9 @@ yes('D1 the plugin\'s description names every record and stays inside its bytes 
   !!got && got.unnamed.length === 0 && got.description <= got.most);
 
 // ------------------------------------------------------------------ W
-const waiting = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'dev', 'Check-Makers.waiting.json'), 'utf8')).items;
+const waiting = require('../scripts/dev/Check-Makers.js').waitingList(ROOT).items;
 for (const m of MADE) {
-  yes('W1 ' + m.name + ' no longer waits for a maker in Check-Makers.waiting.json',
+  yes('W1 ' + m.name + ' no longer waits for a maker',
     !waiting.some((r) => r.desc === desc(m.out)));
 }
 

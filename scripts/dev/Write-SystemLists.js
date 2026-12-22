@@ -63,7 +63,7 @@ const sources = JSON.parse(fs.readFileSync(SOURCES, 'utf8'));
 const roles = JSON.parse(fs.readFileSync(ROLES, 'utf8'));
 
 fs.mkdirSync(OUT, { recursive: true });
-// The audit also reads Check-Makers.waiting.json, this step's unchanged gap policy.
+// The audit also reads scripts/dev/makers-waiting, which no step writes.
 const makers = require('./Check-Makers.js').run(ROOT, true);
 if (makers.problems.length) { throw new Error(makers.problems.join('\n')); }
 

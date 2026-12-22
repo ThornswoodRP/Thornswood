@@ -24,7 +24,7 @@
 //      ids no other site uses, and the content plugin may place it.
 //   4. Every record keeps its own form id, the plugin's description names them
 //      inside its 512 bytes, and nothing waits on #4673 in
-//      Check-Makers.waiting.json.
+//      scripts/dev/makers-waiting.
 //   5. The laid tables name the rows asking for a common gem (seven Tribunal
 //      rows on 7 Dec, 25 rows of the armour compilation on 22 Dec), and
 //      once a content build carries this change the common gem has a maker
@@ -155,8 +155,8 @@ yes('3 the content plugin may place the bench', !!got && got.stationBases.indexO
 yes('4 every record keeps its own form id', !!got && got.ids === got.count);
 yes('4 the plugin\'s description names every record and stays inside its bytes (' + (got ? got.description + ' of ' + got.most : '?') + ')',
   !!got && got.unnamed.length === 0 && got.description <= got.most);
-const waiting = JSON.parse(read('scripts', 'dev', 'Check-Makers.waiting.json')).items;
-yes('4 nothing in Check-Makers.waiting.json waits on #4673', !waiting.some((r) => r.issue === '#4673'));
+const waiting = require('../scripts/dev/Check-Makers.js').waitingList(ROOT).items;
+yes('4 nothing waits for a maker on #4673', !waiting.some((r) => r.issue === '#4673'));
 const guides = read('scripts', 'dev', 'Build-ProfessionGuides.js');
 yes('4 the K panel\'s guide and the bench table call it the soul gem bench',
   /\n\s+ThornswoodCraftingSoulGem: 'Soul gem bench',/.test(guides) &&

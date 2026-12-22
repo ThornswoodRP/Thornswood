@@ -32,7 +32,7 @@ try {
   for (const rel of [generator, ...reads, ...(uses || []), 'scripts/dev/Check-Makers.js', 'scripts/dev/DocSections.js', 'scripts/dev/GamemodeTables.js', 'game/gamemode-tables/SPELL_IDS.json']) {
     const destination = path.join(scratch, rel);
     fs.mkdirSync(path.dirname(destination), { recursive: true });
-    fs.copyFileSync(path.join(root, rel), destination);
+    fs.cpSync(path.join(root, rel), destination, { recursive: true });
   }
   execFileSync(process.execPath, [path.join(scratch, generator)], { timeout: 120_000 });
   list = read('docs/systems/lists/fisher.md', scratch);

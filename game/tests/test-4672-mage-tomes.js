@@ -270,13 +270,13 @@ a = craftAnswer(4, row('ThornswoodRecipeTomeFlames'));
 yes('3 nobody with no profession writes one', a.refusal === 'no profession');
 
 // ----------------------------------------------------- 4. the makers list
-const waiting = JSON.parse(read('scripts/dev/Check-Makers.waiting.json'));
+const waiting = require('../../scripts/dev/Check-Makers.js').waitingList(path.join(__dirname, '..', '..'));
 yes('4 nothing on the makers waiting list waits on #4672 any more',
     waiting.items.every(function (e) { return e.issue !== '#4672'; }));
 function waits(desc) { return waiting.items.filter(function (e) { return e.desc === desc; })[0]; }
 yes('4 the Roll of Paper and the Inkwell wait on nothing: a Haberdasher and a Charburner make them since #8423',
     !waits('33761:Skyrim.esm') && !waits('4c3c6:Skyrim.esm'));
-yes('4 the Lesser, Greater and Grand soul gems still wait on the Wardweaver (#4673)',
-    ['2e4e4:Skyrim.esm', '2e4f4:Skyrim.esm', '2e4fc:Skyrim.esm'].every(function (d) { return (waits(d) || {}).issue === '#4673'; }));
+yes('4 the Lesser, Greater and Grand soul gems wait on nothing: the soul gem bench makes them since #4673',
+    ['2e4e4:Skyrim.esm', '2e4f4:Skyrim.esm', '2e4fc:Skyrim.esm'].every(function (d) { return !waits(d); }));
 
 done();
