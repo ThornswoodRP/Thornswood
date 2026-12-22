@@ -93,18 +93,35 @@ def master():
 
 
 def one_handed():
+    """The people's attack, as the game's 1HM_Behavior lays it out: the
+    attack state plays a selector driven by iRightHandType (fists, then a
+    sword's machine), the sword's attack machine has its right swing (a
+    standing and a walking form of the same timing, at the weapon's speed,
+    over an arm layer with no blow) and, entered from it by attackStart, the
+    combo's left swing."""
     p = H.Pack()
-    H.string_data(p, ['attackStop', 'attackStart'], ['iAttackVariant'])
+    H.string_data(p, ['attackStop', 'attackStart'], ['iRightHandType', 'weaponSpeedMult', 'iIsPlayer'])
     root = H.machine(p, '1HM_Behavior')
     H.graph(p, root)
-    pick = p.add('hkbManualSelectorGenerator', 96)
-    p.string(pick, 56, 'AttackPick')
-    p.pointer(pick, 16, H.bindings(p, [('selectedGeneratorIndex', 0)]))
-    p.pointer(pick, 64, H.clip(p, '1HM_AttackA'))
-    p.pointer(pick, 72, H.clip(p, '1HM_AttackB'))
+    hand = p.add('hkbManualSelectorGenerator', 96)
+    p.string(hand, 56, 'AttackRightMSG')
+    p.pointer(hand, 16, H.bindings(p, [('selectedGeneratorIndex', 0)]))
+    p.pointer(hand, 64, H.clip(p, 'H2H_Hook'))
+    sword = H.machine(p, '1HM_AttackBehavior')
+    p.pointer(hand, 72, sword)
+    right = p.add('hkbBlenderGenerator', 96)
+    p.string(right, 56, 'AttackRight_Blend')
+    for k, name in enumerate(['1HM_AttackRight', '1HM_WalkAttackRight']):
+        c = H.clip(p, name)
+        p.pointer(c, 16, H.bindings(p, [('playbackSpeed', 1)]))
+        p.pointer(right, 64 + 8 * k, c)
+    p.pointer(right, 80, H.clip(p, 'ArmLayer'))
+    combo = H.transitions(p, [(1, 1, None, 0)])
+    H.state(p, sword, 0, 'AttackRight_State', 0, right, combo)
+    H.state(p, sword, 1, 'AttackLeft_State', 1, H.clip(p, '1HM_AttackLeft'))
     out = H.transitions(p, [(1, 1, None, 0)])
     H.state(p, root, 0, 'Idle1HM', 0, H.clip(p, 'Idle1HM'), out)
-    H.state(p, root, 1, 'AttackState', 1, pick)
+    H.state(p, root, 1, 'AttackState', 1, hand)
     return p.build()
 
 
@@ -117,10 +134,16 @@ ADS = '\r\n'.join([
     # its motion data: each animation's length
     '10', '0', '1.166667', '0', '0', '', '1', '1.5', '0', '0', '',
     # DefaultMale.txt
-    '23', '1', '3', 'Behaviors\\0_Master.hkx', 'Behaviors\\1HM_Behavior.hkx', 'Characters\\DefaultMale.hkx', '1',
+    '65', '1', '3', 'Behaviors\\0_Master.hkx', 'Behaviors\\1HM_Behavior.hkx', 'Characters\\DefaultMale.hkx', '1',
     '1HM_AttackA', '0', '1', '0', '0', '1', 'HitFrame:0.5', '',
     '1HM_AttackB', '1', '1', '0', '0', '2', 'HitFrame:0.4', 'HitFrame:0.8', '',
-    '10', '0', '1.2', '0', '0', '', '1', '1.4', '0', '0', '',
+    'H2H_Hook', '2', '1', '0', '0', '2', 'HitFrame:0.533333', 'attackStop:1.033333', '',
+    '1HM_AttackRight', '3', '1', '0', '0', '2', 'HitFrame:0.366667', 'attackStop:1.286667', '',
+    '1HM_WalkAttackRight', '4', '1', '0', '0', '2', 'HitFrame:0.366667', 'attackStop:1.3', '',
+    'ArmLayer', '5', '1', '0', '0', '0', '',
+    '1HM_AttackLeft', '6', '1', '0', '0', '1', 'HitFrame:0.2', '',
+    '35', '0', '1.2', '0', '0', '', '1', '1.4', '0', '0', '', '2', '1.133333', '0', '0', '',
+    '3', '1.3', '0', '0', '', '4', '1.3', '0', '0', '', '5', '2', '0', '0', '', '6', '1', '0', '0', '',
     # BucketProject.txt: no data
     '4', '1', '1', 'Behaviors\\Bucket.hkx', '0',
     ''])
@@ -163,12 +186,12 @@ with tempfile.TemporaryDirectory() as tmp:
     yes('A4 a disabled transition plays nothing', not any(' attackStart_Old ' in l for l in out))
     master_file = 'meshes\\actors\\character\\behaviors\\0_master.hkx'
     hm_file = 'meshes\\actors\\character\\behaviors\\1hm_behavior.hkx'
-    yes('A5 the master\'s attackStart follows the reference into 1HM_Behavior',
-        'EVENT DefaultMale.txt %s attackStart 1HM_AttackA|1HM_AttackB via MasterBehavior/WeaponState by iAttackVariant'
-        % master_file in out)
+    yes('A5 the master\'s attackStart follows the reference into 1HM_Behavior and names every clip it can reach',
+        'EVENT DefaultMale.txt %s attackStart 1HM_AttackLeft|1HM_AttackRight|1HM_WalkAttackRight|ArmLayer|H2H_Hook '
+        'via MasterBehavior/WeaponState by iRightHandType' % master_file in out)
     yes('A5 the 1HM file\'s own attackStart, with the variable that picks',
-        'EVENT DefaultMale.txt %s attackStart 1HM_AttackA|1HM_AttackB via 1HM_Behavior/AttackState by iAttackVariant'
-        % hm_file in out)
+        'EVENT DefaultMale.txt %s attackStart 1HM_AttackRight|1HM_WalkAttackRight|ArmLayer|H2H_Hook '
+        'via 1HM_Behavior/AttackState by iRightHandType' % hm_file in out)
     clips = [l for l in out if l.startswith('CLIP ')]
     yes('A6 a clip at speed 1 with no crop: its length and hit frame',
         any(l.startswith('CLIP FrostbiteSpiderProject.txt Attack_BiteHigh length 1.1667 hits 0.6333 stop - ')
@@ -176,18 +199,51 @@ with tempfile.TemporaryDirectory() as tmp:
     yes('A6 crops and speed: (1.5 - 0.1 - 0.2) / 2 long, hit at (0.9 - 0.1) / 2, stop at (1.3 - 0.1) / 2',
         any(l.startswith('CLIP FrostbiteSpiderProject.txt Attack_BiteLow length 0.6 hits 0.4 stop 0.6 ')
             for l in clips))
-    yes('A6 two hit frames', any(l.startswith('CLIP DefaultMale.txt 1HM_AttackB length 1.4 hits 0.4,0.8 ')
-                                 for l in clips))
+    yes('A6 a stop', any(l.startswith('CLIP DefaultMale.txt 1HM_AttackRight length 1.3 hits 0.3667 stop 1.2867 ')
+                         for l in clips))
     yes('A6 a clip no event plays is not listed', not any(' Idle ' in l for l in clips))
-    yes('A7 the file where an event found two clips is dumped whole',
-        any(l.startswith('HKX %s ' % hm_file) for l in out) and
-        any(l.startswith('HKX %s ' % master_file) for l in out))
-    yes('A7 the spider, where each event found one clip, is not', not any(l.startswith('HKX ' + spider_file) for l in out))
+    yes('A7 a creature\'s swing is the same for every hand, at its clip\'s own speed',
+        'SWING FrostbiteSpiderProject.txt attackStart_Bite1 any length 1.1667 hits 0.6333 speed clip '
+        'clips Attack_BiteHigh' in out)
+    yes('A7 its stop ends a swing before its clip does',
+        'SWING FrostbiteSpiderProject.txt attackStart_Bite2 any length 0.6 hits 0.4 speed clip clips Attack_BiteLow' in out)
+    yes('A7 the people\'s attackStart with fists plays the hook the selector picks for iRightHandType 0',
+        'SWING DefaultMale.txt attackStart fists length 1.0333 hits 0.5333 speed clip clips H2H_Hook' in out)
+    yes('A7 with a sword: both forms of the right swing, over when the later is, at the weapon\'s speed; '
+        'not the arm layer, which strikes no blow, nor the combo\'s left swing',
+        'SWING DefaultMale.txt attackStart sword length 1.3 hits 0.3667 speed weapon '
+        'clips 1HM_AttackRight|1HM_WalkAttackRight' in out)
+    yes('A7 a hand the selector has no generator for plays nothing, and the hands alike are one line',
+        'UNTIMED DefaultMale.txt attackStart dagger,waraxe,mace,greatsword,battleaxe,bow,staff,crossbow '
+        'no clip with a blow among nothing' in out)
+    yes('A7 the whole dumps are gone', not any(l.startswith(('HKX ', 'HEX ')) for l in out))
     empty = os.path.join(tmp, 'Empty')
     os.makedirs(empty)
     FX.archive(os.path.join(empty, 'Skyrim - Meshes0.bsa'), [('meshes\\clutter', 'bucket.nif', b'x')])
     code, out, err = run(empty)
     yes('A8 no animation data says NONE and exits 0', code == 0 and any(l.startswith('NONE ') for l in out))
+
+AT = module('attack_timings8986', 'scripts', 'dev', 'attack_timings.py')
+
+
+def made(hits, stop=None, length=1.0):
+    triggers = [('HitFrame', h) for h in hits] + ([('attackStop', stop)] if stop is not None else [])
+    return [{'index': 0, 'speed': 1.0, 'cropStart': 0.0, 'cropEnd': 0.0, 'triggers': triggers, 'duration': length}]
+
+
+CLIPS = {'A': made([0.5]), 'B': made([0.52], 0.9), 'C': made([0.6]), 'D': made([0.3, 0.6]), 'L': made([])}
+got = AT.swing([('A', None), ('B', None), ('L', None)], CLIPS)
+yes('A9 hit frames within a frame agree; the swing is over at the later end; a clip with no blow is a layer (%s)' % got,
+    got == {'length': 1.0, 'hits': [0.5], 'speed': 'clip', 'clips': ['A', 'B']})
+yes('A9 hit frames more than a frame apart disagree',
+    str(AT.swing([('A', None), ('C', None)], CLIPS)).startswith('blows disagree: '))
+yes('A9 a different number of blows disagrees',
+    str(AT.swing([('A', None), ('D', None)], CLIPS)).startswith('blows disagree: '))
+yes('A9 one form at the weapon\'s speed and one at its own is no timing',
+    AT.swing([('A', 'weaponSpeedMult'), ('B', None)], CLIPS) == 'played at its own speed and weaponSpeedMult')
+yes('A9 a speed bound to anything but the weapon\'s is no timing',
+    AT.swing([('A', 'fWerewolfAttackSpeed')], CLIPS) == 'played at fWerewolfAttackSpeed')
+yes('A9 no clip with a blow', AT.swing([('L', None)], CLIPS) == 'no clip with a blow among L')
 
 print('')
 print('%d passed, %d failed' % (passed, failed))
