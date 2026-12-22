@@ -33,6 +33,16 @@ since #8980. This holds both new rules over a made-up navmesh:
   L4  a lab is tried every 15 degrees, so a room built at any angle to its
       anchor has a wall to give it, and every other kind in eight turns (#9902)
   L5  a cobweb is not in the way (#9902)
+
+#4672. The writing desk is Skyrim's writing chair, set at the study desk of
+the same hall the way Skyrim sets one at its NobleDesk01:
+
+  C1  the chair stands 9 units left of the study desk's origin and 89 in
+      front of it, turned the desk's way, whichever way the desk faces
+  C2  the study desk it sits at is not in its way, but any other station
+      there is
+  C3  something beside the chair, where the writer steps in, is refused,
+      and says what it touches
 """
 import importlib.util
 import math
@@ -184,6 +194,73 @@ def placed(base):
 
 got = st.things_round(RoomWorld(), {'r1': placed('crate'), 'r2': placed('web')}, ('cell', 'C'), 0.0, 0.0, 500.0, set())
 yes('L5 a crate is in the way and a cobweb is not', [t['edid'] for t in got] == ['CrateSmall01'], repr(got))
+
+# ------------------------------------------------------ the writing chair --
+class FakeScan(object):
+    def __init__(self, navms):
+        self.navms = navms
+        self.refs = {}
+        self.cellinfo = {}
+
+
+class FakeGate(object):
+    def judge(self, tag, key):
+        return True, 'the content plugin carries it'
+
+
+write = st.KINDS['write']
+chair_ob = (-62.0, -20.0, 0.0, 62.0, 64.0, 98.0)
+hall = ('cell', 'C')
+vs, ts = square_mesh(-800, -800, 800, 800, 0.0, 25, lambda cx, cy: False)
+
+
+def box_thing(name, x0, y0, x1, y1):
+    return st.thing(name, name, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], -40.0, 300.0, True)
+
+
+# The study desk as the run records it once placed at the origin facing +y:
+# its outline is its bounds and the place somebody stands at its front.
+DESK = box_thing('the study desk', -60.0, -110.0, 60.0, 12.0)
+
+
+def chair_at(desk_x, desk_y, desk_a, stuff):
+    desk = {'pos': (desk_x, desk_y, 0.0), 'rot': (0.0, 0.0, desk_a), 'space': hall, 'thing': DESK}
+    taken = {hall: [DESK] + list(stuff)}
+    return st.search({'kind': 'write'}, write, desk, FakeWorld(), FakeScan({'nav': (hall, vs, ts)}), FakeGate(),
+                     {}, {}, st.taken_but(taken, desk), chair_ob, set())
+
+
+ok = True
+for dx, dy, a in ((0.0, 0.0, 0.0), (100.0, -50.0, math.pi / 2), (-30.0, 60.0, 2.5)):
+    got = chair_at(dx, dy, a, [])
+    if isinstance(got, str):
+        ok = False
+        detail = got
+        break
+    ex, ey = wb.turn_xy(-9, -89, a)
+    if abs(got[0] - (dx + ex)) > 0.01 or abs(got[1] - (dy + ey)) > 0.01 or abs(got[3] - a) > 1e-9:
+        ok = False
+        detail = repr(got[:4])
+        break
+else:
+    detail = ''
+yes('C1 the chair stands 9 left and 89 in front of the study desk, turned its way', ok, detail)
+
+got = chair_at(0.0, 0.0, 0.0, [])
+yes('C2 the study desk it sits at is not in its way', not isinstance(got, str), str(got))
+desk = {'pos': (0.0, 0.0, 0.0), 'rot': (0.0, 0.0, 0.0), 'space': hall, 'thing': DESK}
+got = st.search({'kind': 'write'}, write, desk, FakeWorld(), FakeScan({'nav': (hall, vs, ts)}), FakeGate(),
+                {}, {}, {hall: [DESK]}, chair_ob, set())
+yes('C2 counted, that desk would be: it is left out only because the chair is set at it',
+    isinstance(got, str) and 'touches' in got, str(got))
+other = box_thing('another station', -80.0, -160.0, 80.0, -100.0)
+got = chair_at(0.0, 0.0, 0.0, [other])
+yes('C2 another station where the writer sits is in its way', isinstance(got, str) and 'touches' in got, str(got))
+
+shelf = box_thing('a bookshelf', 40.0, -130.0, 90.0, -70.0)
+got = chair_at(0.0, 0.0, 0.0, [shelf])
+yes('C3 a bookshelf beside the chair, where the writer steps in, is refused and named',
+    isinstance(got, str) and 'touches' in got, str(got))
 
 print('')
 print('%d passed, %d failed' % (passed, failed))

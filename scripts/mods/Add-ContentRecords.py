@@ -1314,14 +1314,12 @@ HAGRAVEN_ALTAR_BOUNDS = (-24, -24, -6, 24, 24, 68)
 # order made any of the 76 college tomes the dungeon loot hands out
 # (game\gamemode\dungeon-loot.ts TOMES), and Skyrim's writing table
 # (WriteTableStanding, FURN 0xEA33B) is furniture that makes nothing: its
-# workbench type is none. So the desk is that table's mesh, bounds, keywords
-# and flags, made a bench that makes things from a recipe list under
-# Thornswood's own keyword, the way the woodworking bench is Hearthfire's
-# carpenter bench. Read off Skyrim.esm on 7 December 2026: bounds
-# (-26, -28, -11, 26, 90, 66), keywords FurnitureSpecial, isWritingTable and
-# RaceToScale, flags 0x0002, markers 0x40000001. The isWritingTable keyword
-# is kept for the writing animation; no recipe in the load order names it,
-# so the bench table finds the desk by Thornswood's keyword alone.
+# workbench type is none (read off Skyrim.esm on 7 December 2026). So the desk
+# is Skyrim's writing furniture made a bench that makes things from a recipe
+# list under Thornswood's own keyword, the way the woodworking bench is
+# Hearthfire's carpenter bench; which furniture, below. No recipe in the load
+# order names its writing keyword, so the bench table finds the desk by
+# Thornswood's keyword alone.
 #
 # Each tome is one Roll of Paper, one Inkwell and one soul gem, the gem a size
 # up with the spell's rank: Petty for novice, Lesser for advanced, Greater for
@@ -1333,12 +1331,27 @@ HAGRAVEN_ALTAR_BOUNDS = (-24, -24, -6, 24, 24, 68)
 # game\gamemode\spell-tomes.ts reads them: its half cost perk.
 # game\tests\test-4672-mage-tomes.js holds the three tables together.
 # Form ids 0x5024000 on, a range no version of this plugin used.
+#
+# The desk somebody writes at is Skyrim's writing chair (14 and 22 December
+# 2026). WriteTableStanding.nif turned out to be an editor marker with nothing
+# drawn, which Skyrim stands against a static table, so a bench wearing it
+# could be neither seen nor pressed. Skyrim's writer sits instead in
+# CommonWritingChair01LR (FURN 0xEAA4C) set at a desk, read on the box on 22
+# December 2026: the mesh Furniture\Common\CommonChair01.nif, bounds
+# (-62, -20, 0, 62, 64, 98), keywords isWritingChair (the writing animation),
+# FurnitureSpecial and RaceToScale, no flags, markers 0x40000001, one marker
+# of type sit entered from the front, left and right (FNPR 1, 0x0D) with its
+# front switched off (marker 0, NAM0 0x0001), as the desk stands there. The
+# desk is that chair made a bench, and scripts\dev\Build-StationSites.py
+# sets it at the study desk of each College hall where Skyrim sets this chair
+# at its NobleDesk01.
 WRITING_DESK_KEYWORD = 0x5024000
 WRITING_DESK = 0x5024001
-WRITING_DESK_MODEL = 'Furniture\\WriteTableStanding.nif'
-WRITING_DESK_BOUNDS = (-26, -28, -11, 26, 90, 66)
-WRITING_DESK_FLAGS = 0x0002
-IS_WRITING_TABLE = 0x000EA33C   # isWritingTable, Skyrim's writing table's
+WRITING_DESK_MODEL = 'Furniture\\Common\\CommonChair01.nif'
+WRITING_DESK_BOUNDS = (-62, -20, 0, 62, 64, 98)
+IS_WRITING_CHAIR = 0x000EAA4B   # isWritingChair, Skyrim's writing chair's
+WRITING_DESK_ENTRY = bytes([1, 0, 0x0D, 0])   # sit; front, right and left
+WRITING_DESK_FRONT_OFF = struct.pack('<HH', 0, 0x0001)   # NAM0: its front
 PAPER = 0x00033761              # Skyrim's Roll of Paper (PaperRoll)
 INKWELL = 0x0004C3C6            # Skyrim's Inkwell (Inkwell01)
 # PAPER AND INK (#8423). Patrick, 7 December 2026, A on #8423: a Haberdasher
@@ -1841,13 +1854,17 @@ def acti(fid, edid, box, name, model):
                                      (b'FULL', zstr(name)), (b'MODL', zstr(model))])
 
 
-def bench(fid, edid, box, name, model, kws, flags=0, skill=0xFF):
-    """A bench that makes things from a recipe list, used by people."""
+def bench(fid, edid, box, name, model, kws, flags=0, skill=0xFF, entry=BENCH_ENTRY, off=None):
+    """A bench that makes things from a recipe list, used by people. entry:
+    its marker's type and the sides it is entered from (FNPR); off: the
+    sides of marker 0 switched off (ENAM and NAM0), as Skyrim's furniture
+    carries them."""
+    marker = [(b'ENAM', struct.pack('<i', 0)), (b'NAM0', off)] if off is not None else []
     return own_record(b'FURN', fid, [
         (b'EDID', zstr(edid)), (b'OBND', bounds(box)), (b'FULL', zstr(name)),
         (b'MODL', zstr(model))] + keywords(kws) + [
         (b'FNAM', struct.pack('<H', flags)), (b'KNAM', struct.pack('<I', ACTOR_TYPE_NPC)),
-        (b'MNAM', BENCH_MARKERS), (b'WBDT', bytes([1, skill])), (b'FNPR', BENCH_ENTRY)])
+        (b'MNAM', BENCH_MARKERS), (b'WBDT', bytes([1, skill]))] + marker + [(b'FNPR', entry)])
 
 
 def vein_script(ore):
@@ -1875,8 +1892,8 @@ def writing_desk_records():
     out = [
         kywd(WRITING_DESK_KEYWORD, 'ThornswoodCraftingWritingDesk'),
         bench(WRITING_DESK, 'ThornswoodCraftingWritingDeskWorkbench', WRITING_DESK_BOUNDS, 'Writing Desk',
-              WRITING_DESK_MODEL, (FURNITURE_SPECIAL, IS_WRITING_TABLE, RACE_TO_SCALE, WRITING_DESK_KEYWORD),
-              flags=WRITING_DESK_FLAGS),
+              WRITING_DESK_MODEL, (IS_WRITING_CHAIR, FURNITURE_SPECIAL, RACE_TO_SCALE, WRITING_DESK_KEYWORD),
+              entry=WRITING_DESK_ENTRY, off=WRITING_DESK_FRONT_OFF),
     ]
     for fid, edid, tome, rank in TOME_RECIPES:
         out.append(cobj(fid, edid, [(PAPER, 1), (INKWELL, 1), (TOME_SOUL_GEM[rank], 1)], tome,
