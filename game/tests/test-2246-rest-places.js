@@ -179,11 +179,13 @@ function needsRig() {
     set: function (id, key, v) { if (key === 'thornswoodNeeds') { store[id] = JSON.parse(JSON.stringify(v)); } }
   };
   const fn = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'idOf', 'FIRE_SPOTS', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
+    'guard', 'notify', 'say', 'idOf', 'FIRE_SPOTS', 'WORLDSPACES', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
   const timers = [];
   const api = fn(g, fake, FakeDate, { log: function () { } },
                  function (f, ms) { timers.push({ f: f, ms: ms }); return timers.length; }, function () { },
-                 function (n, f) { return f; }, function () { }, function () { }, idOf, FIRE_SPOTS);
+                 function (n, f) { return f; }, function () { }, function () { }, idOf, FIRE_SPOTS,
+                 // The load order's worldspaces (#7805): Tamriel, the tundra.
+                 new Set([TUNDRA]));
   api.store = store;
   api.tick = (timers.filter(function (t) { return t.ms === 20000; })[0] || {}).f;
   return api;
@@ -212,7 +214,7 @@ function boot(needs) {
   const box = {
     console: { log: function () { logged.push([].slice.call(arguments).join(' ')); } },
     require: require, mp: mp, Date: FakeDate,
-    BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_NAME: BUILDING_NAME, WAY_OUT: {},
+    BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_CODE: {}, BUILDING_NAME: BUILDING_NAME, WAY_OUT: {},
     idOf: idOf, notify: function () { }, say: function () { },
     guard: function (n, f) { return f; },
     setInterval: function () { return 0; }, clearInterval: function () { },
@@ -533,9 +535,9 @@ function r1(v) { return Math.round(v * 10) / 10; }
   needs.settle(NEW);
   needs.resting(NEW, 'common');
   yes('W3 and the view the K panel reads carries them', needs.view(NEW).away === needs.awayWords('common'));
-  const help = read('game', 'ui', 'thornswood-help.js');
+  const help = require('../../tests/fixtures/help-topics.js')('living');
   yes('W4 the help panel\'s Living page says where to log out (#2246)',
-      /inn or temple bed/.test(help) && /log out/i.test(help) && /half/.test(help));
+      /Log out in a bed indoors and nothing runs down while you are away\./.test(help));
 }
 
 done();

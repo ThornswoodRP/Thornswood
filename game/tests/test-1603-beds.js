@@ -260,9 +260,10 @@ function needsRig() {
     set: function (id, key, v) { store[id] = v; }
   };
   const fn = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'FIRE_SPOTS', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
+    'guard', 'notify', 'say', 'FIRE_SPOTS', 'WORLDSPACES', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
+  // The load order's worldspaces (#7805): Tamriel, the tundra.
   return fn(g, fake, FakeDate, { log: function () { } }, function () { return 0; }, function () { },
-            function (n, f) { return f; }, function () { }, function () { }, FIRE_SPOTS);
+            function (n, f) { return f; }, function () { }, function () { }, FIRE_SPOTS, new Set([TUNDRA]));
 }
 
 function boot(needs) {
@@ -283,7 +284,7 @@ function boot(needs) {
   };
   const box = {
     console: { log: function () { } }, require: require, mp: mp, Date: FakeDate,
-    BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_NAME: BUILDING_NAME, WAY_OUT: {},
+    BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_CODE: {}, BUILDING_NAME: BUILDING_NAME, WAY_OUT: {},
     idOf: idOf,
     notify: function () { },
     say: function (id, text) { told.push({ id: id, text: text }); },
@@ -767,10 +768,10 @@ function up(p) { return rest(p, 'up'); }
 // ------------------------------------------------------- the client --
 
 {
-  yes('X1 the sleep key is the mold\'s key, armed only on a person', /(?:const|let) SLEEP_KEY {3}= MOLD_KEY;/.test(front) &&
-      /if \(e\.code === MOLD_KEY && moldPress\(\)\) \{ return; \}\n(\s*\/\/[^\n]*\n)*\s*if \(e\.code === SLEEP_KEY && sleepPress\(\)\) \{ return; \}/.test(front));
+  yes('X1 the sleep key is Shift and the mold\'s key, armed only on a person', /Mold:22, Sleep:1046\b/.test(front) &&
+      /lookMatches\('Sleep',e\) && sleepPress\(\)/.test(front));
   yes('X1 the prompt draws Let sleep here or Stop letting sleep here from the server\'s mark',
-      /\(row\.s \? keyRow\(SLEEP_NAME, row\.s === 2 \? 'Stop letting sleep here' : 'Let sleep here',/.test(front) &&
+      /\(row\.s \? keyRow\('Sleep', row\.s === 2 \? 'Stop letting sleep here' : LOOK_LABELS\.Sleep,/.test(front) &&
       /row\.y \+ '\|' \+ \(row\.s \|\| 0\)/.test(front));
   const sp = liftFrom(front, 'function sleepPress() {', '  ');
   yes('X2 the key\'s press is in the plugin', !!sp);

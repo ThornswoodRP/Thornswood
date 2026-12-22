@@ -46,7 +46,6 @@ function yes(what, cond, more) {
 // Read on 16 Oct over HTTP from One, shapes only, on both ports.
 const PUBLIC = {
   'thornswood-log.json': 'whether the gamemode log works and when: { ok, at }',
-  'server-bases.json': 'the server handled base form ids for the client: { at, bases }',
   'online.json': 'how many are on and the queue: { now, at, restarting, max, line, full }, no names (the names go to private, #520)',
   'manifest.json': 'the load order the client checks against',
   'api': 'api/servers/thornswood: the published manifest and Thornswood\'s own plugins, nothing about anybody',
@@ -59,6 +58,9 @@ const SHIPPED = {
   'guild-sites.json': 'the ten guild sites, from the repository',
   'merchant-traders.json': 'the merchant table, from the repository',
   'furniture.json': 'the furniture catalog and its staff numbers, from the repository (#2679)',
+  'dungeon-tiers.json': 'the dungeons with a pick of tiers, their rooms and copies, from the repository (#8101), naming nobody',
+  'pets.json': 'the pets that can be tamed and the dens they wait in (#8109), from the repository, naming nobody. On a server STAFF_DATA carries it; this read is the fallback beside the gamemode',
+  'mod-settings.json': 'mod settings the server sets for everybody (#9209): setting names and numbers, naming nobody. On a server STAFF_DATA carries it; this read is the fallback beside the gamemode',
 };
 
 function scan(text) {

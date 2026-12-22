@@ -2,7 +2,7 @@
 
 What Thornswood keeps about you, why, and how to have it deleted.
 
-Last changed: 30 November 2026.
+Last changed: on the day this wording reaches main.
 
 Thornswood is a free fan project run by a small team in their own time. It is
 not a company. This page is written plainly rather than legally, and it is
@@ -76,8 +76,17 @@ to read it, do not type it.
 **Reports and calls for help.** /helpme and /report in the game, and a report
 about a person on the site's report page, keep who sent it, who it is about,
 what they wrote and where they were standing, so staff can act on it. Only
-staff read them, the person reported is not told, and nothing else from
-the chat is copied into them.
+staff read them, and the person reported is not told. In-game reports also
+include where the reported character stood if online and up to 20 nearby
+text messages delivered to your authenticated connection during the previous
+two minutes. This evidence stays inside the private report for staff to read.
+
+**Launcher support tickets.** If you review and explicitly send diagnostic
+text from the launcher, staff receive the saved ticket number, your Discord
+identity, the subject and up to 8,000 characters of scrubbed diagnostic
+text. These tickets remain in the private staff inbox and are never posted
+to the public issue board automatically. The inbox keeps tickets for up to
+one year, subject to its 2,000-ticket limit.
 
 **Using /stuck.** Each use keeps your character, your profile, your Discord
 account, where you were and where it sent you, and when, so staff can see it
@@ -135,6 +144,12 @@ report or a ban about that session rests on:
   report of it, which can name your Windows version, processor, graphics card
   and memory, what the game was doing when it went down and the mods it had
   loaded. The full crash snapshot beside it stays on your PC.
+- **thornswood-outfit.log**, how the game put your character's pack and
+  clothes on at each login and character switch: every step of that check,
+  your character's position, place and race as numbers, the place the server
+  put them, and, while the check was still waiting, which pieces of the pack
+  or which worn pieces it was waiting for, by their number in the game's
+  data and how many, never a name.
 - **thornswood-front.log**, the game's menus and panels: your profile and
   character names, the server it connected to, the names of things you
   looked at or used, what you pressed in its panels, any error, and lines
@@ -211,6 +226,13 @@ Honesty about the things a page does by existing:
 
 - **Discord** is where sign-in happens, so signing in tells Discord that you
   signed in here.
+- **Thornswood's issue board on GitHub** is public, so anybody can read what
+  goes on it. Report a problem, in the game or in the Discord, puts what you
+  wrote there, with the server and the time; who sent it stays with staff.
+  Marking a test task passed or failed in the Discord puts your Discord name
+  there, with your role, the time and the server, and a failed mark also puts
+  what was written in that test task's post, each reply with its writer's
+  Discord name.
 - **Launcher updates and the installer** are asked for at Thornswood's own
   site. Since the code went public on 30 October 2026, every file of a
   release is also published on GitHub, where Thornswood's code is kept, and
@@ -335,6 +357,14 @@ until 24 September 2026, and both are served from here now.
   one an admin undid is kept for 365 days after it was undone, then deleted.
   A staff note is kept for 365 days from when it was written. The site
   checks every hour.
+- **Staff Discord announcements.** The site keeps an authorized staff account,
+  scheduled text, realm, and private delivery receipt for 30 days after the
+  scheduled time. The bot retains an unresolved delivery marker until it can
+  prove whether a message was sent, to prevent accidental duplicate notices.
+- **Council policy copies.** A requested permission copy keeps the Council
+  member's account, the two permission revisions and its outcome in a private
+  receipt. The request expires after two minutes; at most 20 receipts are kept
+  for no longer than 30 days. The site checks every hour.
 - **Gold and trades**, each one above, are kept for 90 days, then dropped.
   The site checks every hour.
 - **The game server's door log** keeps each line, a character connecting

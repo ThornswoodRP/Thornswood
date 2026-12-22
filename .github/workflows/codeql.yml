@@ -17,8 +17,10 @@
 # runs only when the event says the repository is not private, and until the
 # flip every run shows as skipped instead of failing on an upload that cannot
 # succeed. The same commit starts scanning the first push after the flip,
-# with no second change. No schedule trigger, because a scheduled run's event
-# carries no repository to read that from; every push to main and every pull
+# with no second change. A scheduled run's event carries no repository to
+# read that from, and the guard then reads true; only the sweep runs on the
+# schedule, and it reads code scanning, which a private repository refuses,
+# so it would fail red, never upload. Every push to main and every pull
 # request is scanned, which is when the code changes.
 #
 # GITHUB'S RUNNERS ONLY. This runs pull request code, and once the repository
@@ -86,9 +88,9 @@
 #
 # The sweep finds those pull requests and scans them ONE AT A TIME. It walks
 # a queue of pull request numbers (every open one, when it starts), skips
-# each that is closed or already has a result for every category main has,
-# on refs/pull/N/merge or refs/pull/N/head, and starts the run above for the
-# first that misses one, handing it the rest of the queue. That run, once its
+# each that is closed or already has every category main has at its head
+# (A SCAN GITHUB NEVER STARTED says how that is read), and starts the run
+# above for the first that misses one, handing it the rest of the queue. That run, once its
 # scan is done, walks the rest the same way. So a sweep holds at most the
 # four CodeQL jobs of one pull request at a time, never a share of the org's
 # 60 hosted runners large enough to starve the merge queue: measured 7 Dec,
@@ -98,24 +100,51 @@
 # group, so two sweeps never run side by side; a newer one replaces the
 # older's next step, and starts from every open pull request again.
 #
-# The sweep starts by itself on the push to main that changes this file,
-# after main's own scan, so a language added here reaches every open pull
-# request with no push; and by hand with sweep set. It holds actions: write,
-# which starting a run needs, and checks nothing out.
+# A SCAN GITHUB NEVER STARTED. A result counts only for the commit at the
+# pull request's head, and GitHub sometimes never starts a pull request's
+# scan for a push: measured 22 Dec 2026, during GitHub's incident "Missing
+# Code Scanning/Quality runs on some PRs", #9653, #9854 and #9657 each had
+# their other pull request checks at their head and no CodeQL run at all,
+# so the rule held them until somebody pushed again. That is outside this
+# repository's control, so the sweep reads each open pull request at its
+# head: a language counts when the pull request's own CodeQL job at that
+# commit passed or is still running, or when a scan this job started
+# uploaded a result at that commit. A pull request whose scan GitHub has
+# queued but not given jobs yet is passed over, and so is one in conflict
+# with main, which cannot merge and whose settling push is scanned. This job
+# starts the scan of a head once: a dispatched run is named "CodeQL scan of
+# #N at <commit>", and a head that still misses a language after it gets a
+# warning with that run's link, not a second scan.
+#
+# The sweep starts by itself every hour, at minute 17 to keep off the hour's
+# crowd, so a lost scan is made within the hour with no push; on the push to
+# main that changes this file, after main's own scan, so a language added
+# here reaches every open pull request; and by hand with sweep set. A pull
+# request with every result costs one read, its check runs. It holds
+# actions: write, which starting a run needs, and checks nothing out.
 #
 # Every action here is named by a full length commit SHA with its tag in the
 # comment, for the reason build.yml gives.
 name: CodeQL
+# A scan the sweep started is named for its pull request and head (the
+# header, A SCAN GITHUB NEVER STARTED); every other run keeps GitHub's name.
+run-name: ${{ inputs.pr && format('CodeQL scan of #{0} at {1}', inputs.pr, inputs.head) || '' }}
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    - cron: '17 * * * *'
   workflow_dispatch:
     inputs:
       pr:
         description: Scan this open pull request's head in every language (the header, A PULL REQUEST SCANNED BEFORE A LANGUAGE WAS ADDED)
         type: number
+        required: false
+      head:
+        description: The commit the sweep found at the pull request's head, which names the run
+        type: string
         required: false
       queue:
         description: Then walk these pull request numbers, one at a time (the sweep fills it)
@@ -135,12 +164,12 @@ permissions:
 # every scan it starts share one group (the header, A PULL REQUEST SCANNED
 # BEFORE A LANGUAGE WAS ADDED).
 concurrency:
-  group: codeql-${{ (inputs.sweep || inputs.pr) && 'sweep' || github.ref }}
+  group: codeql-${{ (inputs.sweep || inputs.pr || github.event_name == 'schedule') && 'sweep' || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   analyze:
     name: CodeQL (${{ matrix.language }})
-    if: ${{ github.event.repository.private == false && !inputs.sweep }}
+    if: ${{ github.event.repository.private == false && !inputs.sweep && github.event_name != 'schedule' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -165,7 +194,7 @@ jobs:
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Set up CodeQL
-        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         env:
           CODEQL_OVERLAY_DATABASE_MODE: ${{ inputs.pr && 'none' || '' }}
         with:
@@ -177,7 +206,7 @@ jobs:
               - site/public/marked-12.0.2.min.js
 
       - name: Analyze with CodeQL
-        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         env:
           CODEQL_OVERLAY_DATABASE_MODE: ${{ inputs.pr && 'none' || '' }}
         with:
@@ -228,15 +257,17 @@ jobs:
           foreach ($c in $odd) { Write-Host "::warning::left alone, its key is not the shape this job knows: $($c.key)" }
           Write-Host ("{0} kept, {1} deleted, {2:N0} MB freed" -f $kept, $gone, ($freed / 1MB))
 
-  # The header, A PULL REQUEST SCANNED BEFORE A LANGUAGE WAS ADDED.
+  # The header, A PULL REQUEST SCANNED BEFORE A LANGUAGE WAS ADDED, and A
+  # SCAN GITHUB NEVER STARTED.
   sweep:
     name: Scan the next pull request that misses a language
     needs: analyze
-    if: ${{ !cancelled() && github.event.repository.private == false && (inputs.sweep || inputs.pr && inputs.queue || github.event_name == 'push' && needs.analyze.result == 'success' && contains(toJSON(github.event.commits.*.modified), '.github/workflows/codeql.yml')) }}
+    if: ${{ !cancelled() && github.event.repository.private == false && (inputs.sweep || inputs.pr && inputs.queue || github.event_name == 'schedule' || github.event_name == 'push' && needs.analyze.result == 'success' && contains(toJSON(github.event.commits.*.modified), '.github/workflows/codeql.yml')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       actions: write
+      checks: read
       pull-requests: read
       security-events: read
     steps:
@@ -260,34 +291,62 @@ jobs:
           $want = @(Get-Json "repos/$env:REPO/code-scanning/analyses" @('ref=refs/heads/main', 'tool_name=CodeQL', 'per_page=100') | ForEach-Object { $_.category } | Sort-Object -Unique)
           if (-not $want.Count) { Write-Host "::error::main has no CodeQL result, so there is nothing to hold a pull request to"; exit 1 }
           Write-Host ("main has: {0}" -f ($want -join ', '))
+          # Every open pull request into main, with the commit at its head: a
+          # result counts only for the head it was made at.
+          $heads = @{}
+          $order = New-Object System.Collections.Generic.List[string]
+          for ($page = 1; ; $page++) {
+            $got = @(Get-Json "repos/$env:REPO/pulls" @('state=open', 'base=main', 'per_page=100', "page=$page"))
+            foreach ($x in $got) { $k = [string][int]$x.number; $heads[$k] = [string]$x.head.sha; $order.Add($k) }
+            if ($got.Count -lt 100) { break }
+          }
           # The queue a run of the chain was handed, or every open pull request.
           $queue = @("$env:QUEUE" -split '\s+' | Where-Object { $_ })
-          if (-not $queue.Count) {
-            $all = New-Object System.Collections.Generic.List[string]
-            for ($page = 1; ; $page++) {
-              $got = @(Get-Json "repos/$env:REPO/pulls" @('state=open', 'per_page=100', "page=$page"))
-              foreach ($x in $got) { $all.Add([string][int]$x.number) }
-              if ($got.Count -lt 100) { break }
-            }
-            $queue = $all.ToArray()
-            Write-Host ("{0} open pull requests to walk" -f $queue.Count)
-          }
+          if (-not $queue.Count) { $queue = $order.ToArray(); Write-Host ("{0} open pull requests to walk" -f $queue.Count) }
           $bad = @($queue | Where-Object { $_ -notmatch '^[1-9][0-9]*$' })
           if ($bad.Count) { Write-Host "::error::the queue holds what is not a pull request number: $($bad -join ' ')"; exit 1 }
           for ($i = 0; $i -lt $queue.Count; $i++) {
-            $n = [int]$queue[$i]
-            $pr = @(Get-Json "repos/$env:REPO/pulls/$n" @())[0]
-            if ($pr.state -ne 'open') { Write-Host "#$n is $($pr.state): passed over"; continue }
+            $n = [string][int]$queue[$i]
+            if (-not $heads.ContainsKey($n)) { Write-Host "#$n is not open into main: passed over"; continue }
+            $head = $heads[$n]
             $have = New-Object System.Collections.Generic.HashSet[string]
-            foreach ($ref in "refs/pull/$n/merge", "refs/pull/$n/head") {
-              foreach ($a in @(Get-Json "repos/$env:REPO/code-scanning/analyses" @("ref=$ref", 'tool_name=CodeQL', 'per_page=100'))) { [void]$have.Add($a.category) }
+            # The pull request's own scan at this head: each language whose
+            # job passed or is still running.
+            for ($page = 1; ; $page++) {
+              $runs = @(@(Get-Json "repos/$env:REPO/commits/$head/check-runs" @('filter=latest', 'per_page=100', "page=$page"))[0].check_runs)
+              foreach ($c in $runs) {
+                if ($c.name -match '^CodeQL \((?<lang>[a-z-]+)\)$' -and ($c.status -ne 'completed' -or $c.conclusion -eq 'success')) { [void]$have.Add("/language:$($Matches['lang'])") }
+              }
+              if ($runs.Count -lt 100) { break }
+            }
+            # A scan this job started, which uploads to the head ref at the head.
+            if (@($want | Where-Object { -not $have.Contains($_) }).Count) {
+              foreach ($a in @(Get-Json "repos/$env:REPO/code-scanning/analyses" @("ref=refs/pull/$n/head", "sha=$head", 'tool_name=CodeQL', 'per_page=100'))) {
+                if ($a.commit_sha -eq $head) { [void]$have.Add($a.category) }
+              }
             }
             $missing = @($want | Where-Object { -not $have.Contains($_) })
-            if (-not $missing.Count) { Write-Host "#$n has every result: passed over"; continue }
+            if (-not $missing.Count) { Write-Host "#$n has every result at $($head.Substring(0, 8)): passed over"; continue }
+            # A scan GitHub has started but not yet given jobs is coming.
+            $started = @(Get-Json "repos/$env:REPO/actions/workflows/codeql.yml/runs" @("head_sha=$head", 'event=pull_request', 'per_page=100'))[0]
+            if (@($started.workflow_runs | Where-Object { $_.status -ne 'completed' }).Count) { Write-Host "#$n has its scan at $($head.Substring(0, 8)) still to start: passed over"; continue }
+            # Once this job has scanned a head, it never starts that scan again:
+            # a second miss is a fault for somebody to read, not to run past.
+            $title = "CodeQL scan of #$n at $head"
+            $ours = @(@(Get-Json "repos/$env:REPO/actions/workflows/codeql.yml/runs" @('event=workflow_dispatch', 'per_page=100'))[0].workflow_runs | Where-Object { $_.display_title -eq $title })
+            if ($ours.Count) {
+              if (@($ours | Where-Object { $_.status -ne 'completed' }).Count) { Write-Host "#$n is being scanned at $($head.Substring(0, 8)): passed over"; continue }
+              Write-Host ("::warning::#{0} still misses {1} at {2} after this job scanned it: {3}" -f $n, ($missing -join ', '), $head.Substring(0, 8), $ours[0].html_url)
+              continue
+            }
+            # A pull request in conflict with main cannot merge, and the push
+            # that settles it is scanned.
+            $pr = @(Get-Json "repos/$env:REPO/pulls/$n" @())[0]
+            if ($pr.mergeable -eq $false) { Write-Host "#$n conflicts with main, and the push that settles it is scanned: passed over"; continue }
             $rest = @($queue | Select-Object -Skip ($i + 1)) -join ' '
-            gh api -X POST "repos/$env:REPO/actions/workflows/codeql.yml/dispatches" -f ref=$env:REF -f "inputs[pr]=$n" -f "inputs[queue]=$rest" | Out-Null
+            gh api -X POST "repos/$env:REPO/actions/workflows/codeql.yml/dispatches" -f ref=$env:REF -f "inputs[pr]=$n" -f "inputs[head]=$head" -f "inputs[queue]=$rest" | Out-Null
             if ($LASTEXITCODE -ne 0) { Write-Host "::error::GitHub refused to start the scan of #$n (gh exit $LASTEXITCODE)"; exit 1 }
-            Write-Host ("#{0} misses {1}: scan started, {2} left in the queue after it" -f $n, ($missing -join ', '), @($queue | Select-Object -Skip ($i + 1)).Count)
+            Write-Host ("#{0} misses {1} at {2}: scan started, {3} left in the queue after it" -f $n, ($missing -join ', '), $head.Substring(0, 8), @($queue | Select-Object -Skip ($i + 1)).Count)
             exit 0
           }
           Write-Host "every pull request in the queue has every result"

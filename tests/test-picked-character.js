@@ -83,6 +83,7 @@ const FNS = {
   tellOnce: fnOf('function tellOnce(actorId, step, text) {'),
   sendToHall: fnOf('function sendToHall(actorId) {'),
   beginAppearance: fnOf('function beginAppearance(actorId) {'),
+  startingProvisions: fnOf('function startingProvisions() {'),
   giveShift: fnOf('function giveShift(actorId) {'),
   addItemsAtomic: fnOf('function addItemsAtomic(actorId,goods) {'),
   mintedEntry: fnOf('function mintedEntry(entry) {'),
@@ -98,7 +99,8 @@ for (const n of NUMS) { K[n] = num(n); }
 const PROP = (/\nconst CHARGEN_PROPERTY = '([^']+)';/.exec(src) || [])[1] || null;
 // The login steps chargenTick runs read it (#3080), so it is the real one too.
 const PICKED = (/\nconst PICKED_PROPERTY = '([^']+)';/.exec(src) || [])[1] || null;
-const HALL_SRC = (/\nconst HALL = (\{[\s\S]*?\n\});/.exec(src) || [])[1] || null;
+// The cellar is chargen.json's hall, read through the CHARGEN table.
+const HALL_SRC = /\nconst HALL = CHARGEN\.hall;\n/.test(src) ? 'CHARGEN.hall' : null;
 let CHARGEN = null;
 {
   const m = /\nconst CHARGEN = (\{.*\});\n/.exec(src);
@@ -113,7 +115,7 @@ yes('the chargen tick and everything it calls are in gamemode.js' +
     (missing.length ? ' (missing: ' + missing.join(', ') + ')' : ''), missing.length === 0);
 if (missing.length) { done(); return; }
 
-const HALL = new Function('return ' + HALL_SRC)();
+const HALL = CHARGEN.hall;
 const TOWN_BY_KEY = {};
 for (const desc in CHARGEN.towns) { TOWN_BY_KEY[CHARGEN.towns[desc].key] = desc; }
 const TICK = K.CHARGEN_TICK_MS;
@@ -186,7 +188,7 @@ function server() {
   return S;
 }
 const SETTLE_TICKS = Math.ceil(K.SETTLE_MS / TICK) + 4;
-const CREATION = /creation hall|-> appearance|-> choosing|is new/;
+const CREATION = /creation cellar|-> appearance|-> choosing|is new/;
 
 // A finished record, in every place and state that could look new.
 const CASES = [
@@ -222,7 +224,7 @@ for (const c of CASES) {
   S.load();
   S.run(SETTLE_TICKS);
   const pack = S.mp.get(ME, 'inventory').entries;
-  const provisions = ['65c98:Skyrim.esm', '13f598:WindhelmSSE.esp'];
+  const provisions = ['65c98:Skyrim.esm', '18042:Thornswood-Content.esp'];
   yes('the new character gets two bread and two clean water, once even across a reload',
       provisions.every((form) => pack.filter((entry) => entry.baseId === S.idOf(form))
         .reduce((total, entry) => total + entry.count, 0) === 2));
@@ -452,8 +454,8 @@ function partD() {
       /Roster\.Gone\(r\.Id, r\.Played\)/.test(charsCs) && /,\\"gone\\":true/.test(charsCs));
   yes('the card says the server no longer has it and that playing makes a new character',
       /not on this server/.test(page) &&
-      /The server no longer has this character\. Playing this slot makes a new character in the creation hall\./.test(page));
-  yes('and the status line says creation hall, not "Joining as"',
+      /The server no longer has this character\. Playing this slot makes a new character in the creation cellar\./.test(page));
+  yes('and the status line says creation cellar, not "Joining as"',
       /e\.c && !e\.c\.gone \? 'Joining as '/.test(page));
   const words = page.match(/'[^']*no longer has[^']*'/g) || [];
   yes('the new words carry no "player" and no em dash',

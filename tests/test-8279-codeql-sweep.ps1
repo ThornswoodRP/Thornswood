@@ -4,23 +4,32 @@
       pwsh -NoProfile -File .\tests\test-8279-codeql-sweep.ps1
 
   Issue #8279. Main's ruleset holds a pull request until it has a CodeQL
-  result for every category main has, and CodeQL reads a pull request only
-  when it is pushed. codeql.yml's sweep job walks a queue of pull request
-  numbers and starts the scan of the first that misses one, handing it the
-  rest of the queue, so a sweep holds one pull request's four jobs at a time.
-  Its first version read the whole list as one item ("#System.Object[]"),
-  and its second started all 55 scans at once, which held the org's hosted
-  runners and the merge queue behind them for over half an hour.
+  result for every category main has at the commit at its head, and CodeQL
+  reads a pull request only when it is pushed, and only when GitHub starts
+  the scan: on 22 Dec 2026 GitHub started none for three pushes. codeql.yml's
+  sweep job, every hour, walks a queue of pull request numbers and starts the
+  scan of the first that misses one at its head, handing it the rest of the
+  queue, so a sweep holds one pull request's four jobs at a time. Its first
+  version read the whole list as one item ("#System.Object[]"), its second
+  started all 55 scans at once, which held the org's hosted runners and the
+  merge queue behind them for over half an hour, and its third counted a
+  result made at an older head.
 
   This runs the sweep step's own script, taken from codeql.yml, against a
   stand-in gh that answers from a planted GitHub, and holds:
     1. with no queue it walks every open pull request (more than 100, so a
-       second page), passes over those with every category, and starts
-       exactly one scan, for the first that misses one, at the run's ref,
-       handing it the rest of the queue;
-    2. results on either refs/pull/N/merge or refs/pull/N/head count;
-    3. with a queue it walks that queue, passes over a closed pull request,
-       and with nothing left to scan it starts nothing and says so;
+       second page), passes over those with every category at their head,
+       and starts exactly one scan, for the first that misses one, at the
+       run's ref, naming its head and handing it the rest of the queue;
+    2. a language counts when the pull request's own CodeQL job at its head
+       passed or is still running (more than 100 check runs, so a second
+       page), or when a scan at its head was uploaded to its head ref; a
+       result at an older head and a failed job do not count;
+    3. with a queue it walks that queue, passing over a pull request that is
+       not open, one whose scan GitHub queued but has not started, one in
+       conflict with main, and one this job is scanning or already scanned
+       at that head (that last with a warning and its run's link); with
+       nothing left to scan it starts nothing and says so;
     4. a queue holding what is not a pull request number stops it, red;
     5. GitHub refusing a call stops it, red, naming what was refused.
 
@@ -68,22 +77,32 @@ function gh {
     $f = @{}
     for ($i = 0; $i -lt $a.Count; $i++) { if ($a[$i] -eq '-f') { $k, $v = $a[$i + 1] -split '=', 2; $f[$k] = $v } }
     if ($a[2] -eq 'POST') { return '' }
-    if ($path -like '*/pulls' -and $f['state'] -eq 'open') {
-        $page = [int]$f['page']; $per = [int]$f['per_page']
+    $page = [int]$f['page']; if (-not $page) { $page = 1 }
+    $per = [int]$f['per_page']
+    if ($path -like '*/pulls' -and $f['state'] -eq 'open' -and $f['base'] -eq 'main') {
         $all = @($global:World.prs | Where-Object { $_.state -eq 'open' })
-        return (ConvertTo-Json -Compress -Depth 4 -InputObject @($all | Select-Object -Skip (($page - 1) * $per) -First $per | ForEach-Object { @{ number = $_.number } }))
+        return (ConvertTo-Json -Compress -Depth 4 -InputObject @($all | Select-Object -Skip (($page - 1) * $per) -First $per | ForEach-Object { @{ number = $_.number; head = @{ sha = $_.sha } } }))
     }
     if ($path -match '/pulls/(\d+)$') {
         $one = @($global:World.prs | Where-Object { $_.number -eq [int]$Matches[1] })
         if (-not $one.Count) { $global:LASTEXITCODE = 1; return }
-        return (ConvertTo-Json -Compress -InputObject @{ number = $one[0].number; state = $one[0].state })
+        return (ConvertTo-Json -Compress -InputObject @{ number = $one[0].number; state = $one[0].state; mergeable = $one[0].mergeable })
+    }
+    if ($path -match '/commits/(\w+)/check-runs$' -and $f['filter'] -eq 'latest') {
+        $sha = $Matches[1]
+        $runs = @($global:World.checks | Where-Object { $_.sha -eq $sha } | ForEach-Object { @($_.runs) })
+        return (ConvertTo-Json -Compress -Depth 4 -InputObject @{ total_count = $runs.Count; check_runs = @($runs | Select-Object -Skip (($page - 1) * $per) -First $per) })
     }
     if ($path -like '*/code-scanning/analyses') {
-        $ref = $f['ref']
-        $cats = @()
-        $hit = @($global:World.analyses | Where-Object { $_.ref -eq $ref })
-        if ($hit.Count) { $cats = @($hit[0].categories) }
-        return (ConvertTo-Json -Compress -Depth 4 -InputObject @($cats | ForEach-Object { @{ category = $_ } }))
+        # Answers every analysis on the ref, whatever sha it is asked for.
+        $hit = @($global:World.analyses | Where-Object { $_.ref -eq $f['ref'] })
+        return (ConvertTo-Json -Compress -Depth 4 -InputObject @($hit | ForEach-Object { @{ category = $_.category; commit_sha = $_.sha } }))
+    }
+    if ($path -like '*/actions/workflows/codeql.yml/runs') {
+        if ($f['head_sha'] -and $f['event'] -eq 'pull_request') { $runs = @($global:World.prRuns | Where-Object { $_.head_sha -eq $f['head_sha'] }) }
+        elseif ($f['event'] -eq 'workflow_dispatch') { $runs = @($global:World.ours) }
+        else { $global:LASTEXITCODE = 1; return }
+        return (ConvertTo-Json -Compress -Depth 4 -InputObject @{ total_count = $runs.Count; workflow_runs = $runs })
     }
     $global:LASTEXITCODE = 1
 }
@@ -107,47 +126,79 @@ function gh {
 }
 
 $four = @('/language:actions', '/language:csharp', '/language:javascript-typescript', '/language:python')
+$langs = @('actions', 'csharp', 'javascript-typescript', 'python')
+function Sha([int]$n) { ('{0}' -f $n).PadLeft(40, 'a') }
+function Jobs([string[]]$states) {
+    # One CodeQL job per language, in the state given for it, beside the
+    # pull request's other checks.
+    @(@{ name = 'Build check result'; status = 'completed'; conclusion = 'success' }) + @(for ($i = 0; $i -lt 4; $i++) {
+        $s = $states[$i]
+        if ($s -eq 'none') { continue }
+        if ($s -eq 'running') { @{ name = "CodeQL ($($langs[$i]))"; status = 'in_progress'; conclusion = $null } }
+        else { @{ name = "CodeQL ($($langs[$i]))"; status = 'completed'; conclusion = $s } }
+    })
+}
+$ok = @('success', 'success', 'success', 'success')
 # 130 open pull requests, so the list runs to a second page, and one closed.
-# 1001 to 1120 have all four on their merge ref, 1121 on its head ref, 1122
-# two on each, 1123 one (the first that misses one), the rest none.
-$prs = @(1..130 | ForEach-Object { @{ number = 1000 + $_; state = 'open' } }) + @(@{ number = 999; state = 'closed' })
-$analyses = @(@{ ref = 'refs/heads/main'; categories = $four }) +
-    @(1001..1120 | ForEach-Object { @{ ref = "refs/pull/$_/merge"; categories = $four } }) + @(
-    @{ ref = 'refs/pull/1121/head'; categories = $four },
-    @{ ref = 'refs/pull/1122/merge'; categories = @($four[0], $four[1]) },
-    @{ ref = 'refs/pull/1122/head'; categories = @($four[2], $four[3]) },
-    @{ ref = 'refs/pull/1123/merge'; categories = @($four[2]) }
+# 1001 to 1119 passed all four at their head; 1120 too, past 100 other check
+# runs; 1121 has two passed and two running; 1122 two passed and two that
+# this job uploaded at its head; 1123 has all four only at an older head
+# (the first that misses one); 1124's scan is queued with no jobs yet; 1125
+# conflicts with main; 1126 this job already scanned at its head and 1127 it
+# is scanning; 1128 has a failed job; 1129 and 1130 have nothing.
+$prs = @(1..130 | ForEach-Object { $n = 1000 + $_; @{ number = $n; state = 'open'; sha = (Sha $n); mergeable = ($n -ne 1125) } }) + @(@{ number = 999; state = 'closed'; sha = (Sha 999); mergeable = $true })
+$checks = @(1001..1119 | ForEach-Object { @{ sha = (Sha $_); runs = (Jobs $ok) } }) + @(
+    @{ sha = (Sha 1120); runs = @(@(1..120 | ForEach-Object { @{ name = "Harness $_"; status = 'completed'; conclusion = 'success' } }) + @(Jobs $ok)) },
+    @{ sha = (Sha 1121); runs = (Jobs @('success', 'running', 'success', 'running')) },
+    @{ sha = (Sha 1122); runs = (Jobs @('success', 'success', 'none', 'none')) },
+    @{ sha = (Sha 1128); runs = (Jobs @('success', 'success', 'failure', 'success')) }
 )
-$world = @{ prs = $prs; analyses = $analyses }
+$analyses = @($four | ForEach-Object { @{ ref = 'refs/heads/main'; category = $_; sha = (Sha 1) } }) +
+    @($four[2], $four[3] | ForEach-Object { @{ ref = 'refs/pull/1122/head'; category = $_; sha = (Sha 1122) } }) +
+    @($four | ForEach-Object { @{ ref = 'refs/pull/1123/head'; category = $_; sha = (Sha 5) } })
+$prRuns = @(@{ head_sha = (Sha 1124); status = 'queued' }, @{ head_sha = (Sha 1129); status = 'completed' })
+$ours = @(
+    @{ display_title = "CodeQL scan of #1126 at $(Sha 1126)"; status = 'completed'; html_url = 'https://github.invalid/runs/1126' },
+    @{ display_title = "CodeQL scan of #1127 at $(Sha 1127)"; status = 'in_progress'; html_url = 'https://github.invalid/runs/1127' },
+    @{ display_title = "CodeQL scan of #1128 at $(Sha 5)"; status = 'completed'; html_url = 'https://github.invalid/runs/old' }
+)
+$world = @{ prs = $prs; checks = $checks; analyses = $analyses; prRuns = $prRuns; ours = $ours }
 function Posts($r) { @($r.Calls | Where-Object { $_ -like 'api -X POST *' }) }
+function Start-Line([int]$n, [string]$rest) { "api -X POST repos/ThornswoodRP/Thornswood/actions/workflows/codeql.yml/dispatches -f ref=refs/heads/main -f inputs[pr]=$n -f inputs[head]=$(Sha $n) -f inputs[queue]=$rest" }
 
 $r = Invoke-Sweep $world
 $p = @(Posts $r)
-$rest = (1124..1130) -join ' '
 Yes '1. it exits 0' ($r.Code -eq 0)
 Yes '1. it starts exactly one scan' ($p.Count -eq 1)
-Yes '1. for the first open pull request that misses a category, on codeql.yml at the run''s ref, with the rest of the queue' (
-    $p.Count -eq 1 -and $p[0] -eq "api -X POST repos/ThornswoodRP/Thornswood/actions/workflows/codeql.yml/dispatches -f ref=refs/heads/main -f inputs[pr]=1123 -f inputs[queue]=$rest")
-Yes '1. it read the second page of open pull requests' (@($r.Calls -match 'page=2').Count -ge 1)
-Yes '2. results on the merge ref or the head ref count, and halves on each make a whole' ($r.Out -match '#1121 has every result' -and $r.Out -match '#1122 has every result')
+Yes '1. for the first open pull request that misses a category at its head, on codeql.yml at the run''s ref, naming the head, with the rest of the queue' (
+    $p.Count -eq 1 -and $p[0] -eq (Start-Line 1123 ((1124..1130) -join ' ')))
+Yes '1. it read the second page of open pull requests' (@($r.Calls | Where-Object { $_ -like '*/pulls *' -and $_ -like '*page=2*' }).Count -eq 1)
+Yes '1. a pull request with every result costs one read' (@($r.Calls | Where-Object { $_ -like "*$(Sha 1050)*" -or $_ -like '*/1050/*' }).Count -eq 1)
+Yes '2. its own job passed or still running counts, past a second page of check runs' ($r.Out -match '#1120 has every result' -and $r.Out -match '#1121 has every result')
+Yes '2. a scan this job uploaded at its head counts beside its own jobs' ($r.Out -match '#1122 has every result')
+Yes '2. a result at an older head does not count' ($r.Out -match '#1123 misses /language:actions, /language:csharp, /language:javascript-typescript, /language:python at aaaaaaaa')
 
-$r = Invoke-Sweep $world -Queue '999 1001 1124 1125'
+$r = Invoke-Sweep $world -Queue '999 1124 1125 1126 1127 1128 1129'
 $p = @(Posts $r)
-Yes '3. with a queue it walks that queue, passing over a closed pull request' (
-    $r.Code -eq 0 -and $r.Out -match '#999 is closed' -and $p.Count -eq 1 -and $p[0] -like '*inputs`[pr`]=1124 -f inputs`[queue`]=1125')
-$r = Invoke-Sweep $world -Queue '1124'
+Yes '3. with a queue it walks that queue, passing over one not open' ($r.Code -eq 0 -and $r.Out -match '#999 is not open')
+Yes '3. it passes over a scan GitHub queued but has not started' ($r.Out -match '#1124 has its scan at \w+ still to start')
+Yes '3. it passes over one in conflict with main' ($r.Out -match '#1125 conflicts with main')
+Yes '3. it never scans one head twice, and warns with the run''s link' ($r.Out -match '::warning::#1126 still misses .* https://github\.invalid/runs/1126' -and $r.Out -match '#1127 is being scanned')
+Yes '2. a failed job does not count, and a scan of an older head is not this one' ($p.Count -eq 1 -and $p[0] -eq (Start-Line 1128 '1129'))
+$r = Invoke-Sweep $world -Queue '1129'
 $p = @(Posts $r)
-Yes '3. the last in the queue is handed an empty rest, which ends the chain' ($p.Count -eq 1 -and $p[0] -like '*inputs`[pr`]=1124 -f inputs`[queue`]=')
+Yes '3. the last in the queue is handed an empty rest, which ends the chain' ($p.Count -eq 1 -and $p[0] -eq (Start-Line 1129 ''))
 $r = Invoke-Sweep $world -Queue '999 1001 1002'
 Yes '3. with nothing left to scan it starts nothing and says so' ($r.Code -eq 0 -and @(Posts $r).Count -eq 0 -and $r.Out -match 'every pull request in the queue has every result')
 $r = Invoke-Sweep $world -Queue '1001 1124; rm'
 Yes '4. a queue holding what is not a number stops it, red, before any scan' ($r.Code -ne 0 -and @(Posts $r).Count -eq 0 -and $r.Out -match 'not a pull request number')
 
-$r = Invoke-Sweep $world -Refuse 'ref=refs/pull/1005/head'
-Yes '5. GitHub refusing a read stops it, red, naming the ref' ($r.Code -ne 0 -and $r.Out -match 'refused .*ref=refs/pull/1005/head')
+$r = Invoke-Sweep $world -Refuse "commits/$(Sha 1005)/check-runs"
+Yes '5. GitHub refusing a read stops it, red, naming what it read' ($r.Code -ne 0 -and @(Posts $r).Count -eq 0 -and $r.Out -match "refused .*$(Sha 1005)/check-runs")
 $r = Invoke-Sweep $world -Refuse 'inputs[pr]=1123'
 Yes '5. GitHub refusing a scan stops it, red, naming the pull request' ($r.Code -ne 0 -and $r.Out -match 'refused to start the scan of #1123')
-$r = Invoke-Sweep @{ prs = $prs; analyses = @() }
+$w2 = @{} + $world; $w2.analyses = @()
+$r = Invoke-Sweep $w2
 Yes '5. main with no result stops it, red' ($r.Code -ne 0 -and $r.Out -match 'main has no CodeQL result')
 
 Write-Host ""

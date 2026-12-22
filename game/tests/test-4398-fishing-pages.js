@@ -28,8 +28,8 @@ yes('the harvest data contains placed fishing water', waterCount > 0);
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-4398-'));
 let list;
 try {
-  const { reads } = steps.find(step => step.tool === generator);
-  for (const rel of [generator, ...reads, 'scripts/dev/Check-Makers.js', 'scripts/dev/GamemodeTables.js', 'game/gamemode-tables/SPELL_IDS.json']) {
+  const { reads, uses } = steps.find(step => step.tool === generator);
+  for (const rel of [generator, ...reads, ...(uses || []), 'scripts/dev/Check-Makers.js', 'scripts/dev/DocSections.js', 'scripts/dev/GamemodeTables.js', 'game/gamemode-tables/SPELL_IDS.json']) {
     const destination = path.join(scratch, rel);
     fs.mkdirSync(path.dirname(destination), { recursive: true });
     fs.copyFileSync(path.join(root, rel), destination);
@@ -48,7 +48,7 @@ for (const rel of pages) {
   const waterText = rel === fisherPage ? text.replace(handCatch, '') : text;
   yes(rel + ' does not say fishing needs no pole', !noPole.test(waterText));
 }
-yes('the generated fisher list asks for a fishing pole', /with a fishing pole in your pack/i.test(list) && !noPole.test(list));
+yes('the generated fisher list says its waters are a fish trap\'s', /What a fish trap takes out of the water; a pole fishes at a set of fishing supplies instead/.test(list) && !noPole.test(list));
 
 const gamemode = read('game/gamemode.js');
 const fish = /^function fish\([^\n]*\n([\s\S]*?)^}/m.exec(gamemode);

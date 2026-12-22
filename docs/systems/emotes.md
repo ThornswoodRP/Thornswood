@@ -1,18 +1,25 @@
 # Emotes
 
 The wheel of animations. G opens it and G closes it. It does not open
-in the creation hall. You are picking a face, not waving.
+in the creation cellar. You are picking a face, not waving.
 
-The middle of the wheel is eight quick slots. Click a slot to play
-it, or press its number, 1 to 8, while the wheel is open. With the
+The wheel has sixteen quick slots on two rings. Click a slot to play it,
+or press a number 1 to 8 for the inner ring, Shift and that number for
+the outer ring, while the wheel is open. With the
 wheel shut, 1 to 8 are Skyrim's own favourites hotkeys, the ones
 the Q menu sets, and they play no emote. Djinn, 6 Oct: a slot on
 the same keys equipped the favourite and played the emote on one
 press. To put
 an emote on a slot, open the wheel, click that slot's number beside
-the list, then click the name. The eight are remembered on the
-machine. A fresh install starts as Wave, Bow, Laugh, Point, Pray,
-Dance, Lute, Drink.
+the list, then click the name. The sixteen are remembered on the machine. The inner ring starts with
+Wave, Bow, Laugh, Point, Pray, Dance, Lute and Drink. The outer ring starts
+with Sit, Salute, Cheer, Kneel, Read, Eat, Sing and Applaud.
+
+Wave is also a lesser power that every character holds, so it can go
+on the Q menu like any power and on one of those favourites keys.
+Casting it plays Wave the way the wheel does, and it does nothing
+else. Which other emotes become powers is each person's pick, once
+this one has been seen in the game (Patrick, 22 Oct).
 
 On the right is every emote, in alphabetical order, and a search.
 Tab moves to the search, then through the slot buttons and the names;
@@ -26,6 +33,8 @@ it. There are no categories.
 
 N stands you up. The middle of the wheel, marked STOP, stands you
 up and closes the wheel. Escape closes it without playing anything.
+Walking ends an emote too, the same as a jump or an attack: the
+first step with the movement keys or the stick stands you up.
 
 Sixty emotes.
 
@@ -42,14 +51,15 @@ Chop wood, Drink, Eat, Drink potion, and Hoe on the wheel do not
 perform the woodcutter's verb, a meal, a drink, or a potion. Those
 are the presses and the items. The wheel is the animation.
 
-The lute, the flute, the drum, and Sing are the bard. Playing one of
+The lute, the flute, the drum, the horn, and Sing are the bard. Playing one of
 them helps everybody resting in the same place, on
 [People beside you](people.md). Patrick, 4 Oct: "if they do an emote
 with an instrument have that count as /bard, and also add a singing
-emote for people that are only singing". Each of the three
+emote for people that are only singing". Each of the four
 instruments plays only when that instrument is in your inventory.
 The wheel will not start one you do not have, and the server counts
 it only while the instrument is in the pack. Sing needs nothing.
+The BARD badge appears while the performance is playing.
 None of the wheel's idles start on their own when you load in or
 walk through a door.
 
@@ -74,7 +84,7 @@ a drink, or a meal.
 
 ## Where this is
 
-The wheel, the sixty emotes, the eight quick slots, the search,
+The wheel, the sixty emotes, the sixteen quick slots, the search,
 the alphabetical list, and the number keys inside the open wheel
 are in the server. The
 lute, the flute, and the drum play only with that instrument in the

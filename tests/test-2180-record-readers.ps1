@@ -47,7 +47,12 @@ $i = At $sc 'Get-ThornswoodRecordProblems -Doc $rec -Kind client-build'
 Yes 'Sync-Client holds client-build.json to its shape right after it parses, and stops on a problem' ($i -gt (At $sc '$rec = $recText | ConvertFrom-Json') -and $sc.Contains('if ($recBad.Count) { Stop-Here'))
 Yes '  before any file is copied' ($i -lt (At $sc 'Copy-Item'))
 $ep = Src 'scripts\release\Export-ServerPayload.ps1'
-Yes 'Export-ServerPayload holds server-build.json to its shape before packing' ((At $ep 'Get-ThornswoodRecordProblems -Doc $rec -Kind server-build') -gt (At $ep '$rec = [IO.File]::ReadAllText($Record)') -and $ep.Contains("Nothing was packed.') }"))
+# Its first checks are Assert-ThornswoodPayloadBuild's since #9635, which
+# Publish-Server.ps1 makes too, before it builds the gamemode artifact.
+$pb = Src 'scripts\release\PayloadBuild.ps1'
+Yes 'Export-ServerPayload holds server-build.json to its shape before packing' ((At $pb 'Get-ThornswoodRecordProblems -Doc $rec -Kind server-build') -gt (At $pb '$rec = [IO.File]::ReadAllText($Record)') -and $pb.Contains("Nothing was packed.') }") -and
+    (At $ep '$rec = Assert-ThornswoodPayloadBuild -Dist $Dist -Record $Record -Channel $Channel') -gt 0 -and
+    (At $ep '$rec = Assert-ThornswoodPayloadBuild') -lt (At $ep 'Copy-Item'))
 
 # ---- MaxOnline: an unknown version stops; missing data still says why
 . (Join-Path $repo 'scripts\deploy\MaxOnline.ps1')

@@ -19,7 +19,8 @@
 //
 // THE KINDS
 //
-//   crafted   made at a bench by a profession, or by anybody where no
+//   crafted   made at a bench by a profession, by a class where the recipe
+//             is a class's work (recipes.json classWork, #4675), or by anybody where no
 //             profession owns the recipe (smelting, tanning, jewellery
 //             today), and the cook's fine and burnt dishes and the tailor's
 //             hair dye, which the server makes in place of a recipe's output
@@ -58,7 +59,8 @@
 // nothing hands out shows up with no sources at all, under noSource.
 //
 // Read only apart from game/data/item-sources.json. It reads the checked-in
-// tables and game/gamemode.js as text and runs none of the gamemode.
+// tables and the gamemode as text, built from its source in game/gamemode
+// (scripts/dev/gamemode-source.js, #5348), and runs none of it.
 //
 // Usage:
 //   node scripts/dev/Build-ItemSources.js           writes the table
@@ -82,6 +84,7 @@ const INPUTS = [
   'game/data/recipes.json',
   'game/data/cut-items.json',
   'game/data/food-groups.json',
+  'game/data/cooked-dishes.json',
   'game/data/hair-dyes.json',
   'game/data/harvests.json',
   'game/data/hunts.json',
@@ -98,7 +101,7 @@ const INPUTS = [
   'game/gamemode-tables/ITEM_NAMES.json',
   'game/gamemode-tables/ADMIN_ITEMS.json',
   'game/gamemode-tables/ADMIN_ACTORS.json',
-  'game/gamemode.js'
+  'game/gamemode'
 ];
 const KINDS = ['crafted', 'race', 'company', 'faction', 'quest', 'gathered', 'found', 'start'];
 const GOLD = 'f:skyrim.esm';
@@ -112,15 +115,18 @@ function main() {
 
   // ------------------------------------------------------------ the gamemode
   // The dungeon pile, the starting tools, the farmer's first seeds and the rare
-  // seams are written into game/gamemode.js as plain literals. Each is read
+  // seams are written into the gamemode as plain literals. Each is read
   // between the brackets that follow its declaration and evaluated on its own,
   // with nothing else of the file in scope, so only a literal can be read
   // (or a literal naming another literal read the same way, given as scope).
-  const GM = read('game/gamemode.js').split('\r').join('');
+  // The text is what the parts in game/gamemode build, the file the server
+  // runs, made in memory: no game/gamemode.js on disk is needed (#5348).
+  const SOURCE = require(path.join(ROOT, 'scripts', 'dev', 'gamemode-source.js'));
+  const GM = SOURCE.build(path.join(ROOT, 'game', 'gamemode')).split('\r').join('');
 
   function literalAfter(marker, from, scope) {
     const at = GM.indexOf(marker, from || 0);
-    if (at < 0) { die('game/gamemode.js no longer declares ' + marker.trim()); }
+    if (at < 0) { die('the gamemode no longer declares ' + marker.trim()); }
     let i = at + marker.length;
     while (i < GM.length && GM[i] !== '{' && GM[i] !== '[') { i++; }
     const open = i;
@@ -142,15 +148,16 @@ function main() {
         if (depth === 0) { return vm.runInNewContext('(' + GM.slice(open, i + 1) + ')', Object.assign(Object.create(null), scope || {})); }
       }
     }
-    return die('the literal after ' + marker.trim() + ' in game/gamemode.js does not close');
+    return die('the literal after ' + marker.trim() + ' in the gamemode does not close');
   }
 
   const DUNGEON = GM.indexOf('// ==== thornswood dungeon loot ====');
   const QUESTS = GM.indexOf('// ==== thornswood custom quests ====');
-  if (DUNGEON < 0 || QUESTS < 0) { die('game/gamemode.js lost its dungeon loot or custom quests block'); }
+  if (DUNGEON < 0 || QUESTS < 0) { die('the gamemode lost its dungeon loot or custom quests block'); }
   const dungeonGoods = literalAfter('var GOODS = ', DUNGEON);
   const dungeonTomes = literalAfter('var TOMES = ', DUNGEON);
   const dungeonExclusive = literalAfter('var EXCLUSIVE = ', DUNGEON);
+  const dungeonUniques = literalAfter('var UNIQUES = ', DUNGEON);
   const tools = literalAfter('const TOOLS = ');
   const rareSeams = literalAfter('var RARE = ', QUESTS);
   // Who works each scarce draw: its gate, as the trader offers it.
@@ -159,12 +166,12 @@ function main() {
     scarceWork[row.id] = { by: row.gate.classKey || row.gate.profession, rank: row.gate.rank || '' };
   });
   function worker(quest) {
-    if (!scarceWork[quest]) { die('the scarce work ' + quest + ' is not in SCARCE in game/gamemode.js'); }
+    if (!scarceWork[quest]) { die('the scarce work ' + quest + ' is not in SCARCE in the gamemode'); }
     return scarceWork[quest];
   }
   const seeds = (function () {
     const m = /startingSeeds:\s*(\d+),\s*startingCrops:\s*(\[[^\]]*\])/.exec(GM);
-    if (!m) { die('game/gamemode.js no longer says startingSeeds and startingCrops together'); }
+    if (!m) { die('the gamemode no longer says startingSeeds and startingCrops together'); }
     return { count: Number(m[1]), crops: vm.runInNewContext('(' + m[2] + ')', Object.create(null)) };
   })();
 
@@ -250,7 +257,7 @@ function main() {
   const cutRecipes = {};
   const cutItems = {};
   cuts.items.forEach(function (c) {
-    if (recipes.recipes[c.id] || (recipes.unowned || {})[c.id] || (recipes.refused || {})[c.id]) {
+    if (recipes.recipes[c.id] || (recipes.unowned || {})[c.id] || (recipes.refused || {})[c.id] || (recipes.classWork || {})[c.id]) {
       // An embassy or thalmor recipe reference is the faction row itself.
       if (c.disposition === 'cut') { cutRecipes[c.id] = true; }
     } else {
@@ -295,8 +302,20 @@ function main() {
     (r.inputItems || []).forEach(function (it) { asked(it.item, it.name, it.type, id); });
   });
 
-  // What the server makes in place of a recipe's output: the cook's fine and
-  // burnt dishes (food-groups.json quality, #2906) and the tailor's hair dye
+  // Recipes one class makes (recipes.json "classWork", #4675): the bone meal a
+  // Hunter grinds at the grain mill. Made at a bench, so crafted, by the class
+  // the row names at its rank, and what it asks for is asked like any input.
+  Object.keys(recipes.classWork || {}).sort().forEach(function (id) {
+    const r = recipes.classWork[id];
+    if (!live(id, r)) { return; }
+    note(r.out, r.name, r.type);
+    const cls = String(r.cls || '');
+    add(r.out, { kind: 'crafted', by: cls.charAt(0).toUpperCase() + cls.slice(1), rank: r.rank, recipe: id });
+    (r.inputItems || []).forEach(function (it) { asked(it.item, it.name, it.type, id); });
+  });
+
+  // What the server makes in place of a recipe's output: the Cook's dishes
+  // (food-groups.json quality) and the tailor's hair dye
   // (hair-dyes.json, #2675).
   const outOwner = {};
   Object.keys(recipes.recipes).forEach(function (id) {
@@ -307,6 +326,12 @@ function main() {
   Object.keys(quality.fine || {}).sort().forEach(function (base) {
     if (!outOwner[base]) { return; }
     add(quality.fine[base], { kind: 'crafted', by: outOwner[base], rank: '', table: 'food-groups.json quality fine', of: base });
+  });
+  const cooked = json('game/data/cooked-dishes.json');
+  Object.keys(cooked).sort().forEach(function (base) {
+    if (!outOwner[base]) { return; }
+    add(cooked[base].toString(16) + ':Thornswood-Content.esp',
+      { kind: 'crafted', by: outOwner[base], rank: '', table: 'cooked-dishes.json', of: base });
   });
   if (quality.burnt) { add(quality.burnt, { kind: 'crafted', by: 'Cook', rank: '', table: 'food-groups.json quality burnt' }); }
   // A dye is carried on a plain vanilla record that nothing else in game\ may
@@ -347,11 +372,17 @@ function main() {
       add(part.item, { kind: 'gathered', by: 'hunter', rank: h.rank || '', table: 'hunts.json', records: 1 });
     });
   });
+  // A Warrior's spoils: the scrap a Dwemer machine gives the Warrior who
+  // brings it down (WARRIOR_SPOILS in game/gamemode.js, #8415), at any rank.
+  const spoils = literalAfter('const WARRIOR_SPOILS = ');
+  if (!spoils.item || !Object.keys(spoils.byRace || {}).length) { die('game/gamemode.js WARRIOR_SPOILS names no item or no race'); }
+  note(spoils.item, spoils.name);
+  add(spoils.item, { kind: 'gathered', by: 'warrior', rank: '', table: 'game/gamemode.js WARRIOR_SPOILS, off a Dwemer machine a Warrior destroys' });
   Object.keys(ores.ores || {}).sort().forEach(function (ref) {
     const o = ores.ores[ref];
     note(o.ore, o.name);
     if (Object.prototype.hasOwnProperty.call(rareSeams, o.name)) {
-      add(o.ore, { kind: 'quest', quest: rareSeams[o.name], by: 'miner', rank: o.rank || '', table: 'ores.json, the rare seams of game/gamemode.js custom quests', records: 1 });
+      add(o.ore, { kind: 'quest', quest: rareSeams[o.name], by: 'miner', rank: o.rank || '', table: 'ores.json, the rare seams of the gamemode\'s custom quests', records: 1 });
     } else {
       add(o.ore, { kind: 'gathered', by: 'miner', rank: o.rank || '', table: 'ores.json', records: 1 });
     }
@@ -373,9 +404,9 @@ function main() {
   // bucket's is River Water, which a boil turns into the well's (#4790).
   const water = literalAfter('waterItems: ');
   asked(water.empty, '', '', 'NEEDS.waterItems');
-  add(water.full, { kind: 'gathered', by: 'anybody', rank: '', table: 'game/gamemode.js NEEDS.waterItems, an empty bottle filled at a well, or River Water boiled at a cook fire' });
-  if (!water.river) { die('game/gamemode.js NEEDS.waterItems names no river water'); }
-  add(water.river, { kind: 'gathered', by: 'anybody', rank: '', table: 'game/gamemode.js NEEDS.waterItems, an empty bottle filled at the water bucket' });
+  add(water.full, { kind: 'gathered', by: 'anybody', rank: '', table: 'the gamemode\'s NEEDS.waterItems, an empty bottle filled at a well, or River Water boiled at a cook fire' });
+  if (!water.river) { die('the gamemode\'s NEEDS.waterItems names no river water'); }
+  add(water.river, { kind: 'gathered', by: 'anybody', rank: '', table: 'the gamemode\'s NEEDS.waterItems, an empty bottle filled at the water bucket' });
 
   // Quests. The scarce work draws (each file names its item), the longfin
   // markers, the mammoth ground (the hunting table's mammoth, dd641, which
@@ -418,19 +449,24 @@ function main() {
     low(x.desc, x.name);
     add(x.desc, { kind: 'found', table: 'dungeon exclusive', tier: x.tier });
   });
+  // One of a kind (#8114): made once, by its place's end chest at its tier.
+  dungeonUniques.forEach(function (x) {
+    low(x.desc, x.name);
+    add(x.desc, { kind: 'found', table: 'dungeon one of a kind', tier: x.tier });
+  });
 
   // A new character: the first clothes (chargen.json), a starting class's tool
-  // (TOOLS in game/gamemode.js) and a farmer's first seeds.
+  // (TOOLS in the gamemode) and a farmer's first seeds.
   (chargen.shift || []).forEach(function (s) { add(s[0], { kind: 'start', table: 'chargen.json shift' }); });
   (chargen.rieklingShift || []).forEach(function (s) { add(s[0], { kind: 'start', table: 'chargen.json rieklingShift' }); });
   Object.keys(tools).sort().forEach(function (cls) {
     low(tools[cls].give, tools[cls].name);
-    add(tools[cls].give, { kind: 'start', table: 'game/gamemode.js TOOLS', by: cls });
+    add(tools[cls].give, { kind: 'start', table: 'the gamemode\'s TOOLS', by: cls });
   });
   seeds.crops.forEach(function (ref) {
     const crop = (harvests.crops || {})[ref];
     if (!crop) { die('a starting crop, ' + ref + ', is not in harvests.json crops'); }
-    add(crop.produce, { kind: 'start', table: 'game/gamemode.js startingCrops', by: 'farmer', count: seeds.count });
+    add(crop.produce, { kind: 'start', table: 'the gamemode\'s startingCrops', by: 'farmer', count: seeds.count });
   });
 
   // ------------------------------------------------------------ what is wrong
@@ -478,16 +514,16 @@ function main() {
   });
 
   // What it read, by name and not by hash: the table itself is what --check
-  // compares, so a change to game/gamemode.js that moves no source leaves it
+  // compares, so a change to the gamemode that moves no source leaves it
   // current rather than stale.
-  const readFrom = INPUTS.concat(['scripts/dev/MerchantScarceLongfinSources.js', 'scripts/dev/GamemodeTables.js']);
+  const readFrom = INPUTS.concat(['scripts/dev/MerchantScarceLongfinSources.js', 'scripts/dev/GamemodeTables.js', 'scripts/dev/gamemode-source.js']);
 
   const head = {
     builtBy: 'scripts/dev/Build-ItemSources.js',
     issue: 3145,
     about: 'Every item somebody can come to hold and every way it comes into the world. sources is the kinds, in this order; via is each source with where it was read; askedBy is every live recipe (by id), hair dye (hair-dye:<id>) or the water bottle (NEEDS.waterItems) that asks for it. An item with no sources is one something asks for and nothing hands out. Balance is what a thing takes to make or get plus its stats, never gold (Patrick, 22 Oct 2026, #3135).',
     kinds: {
-      crafted: 'made at a bench by a profession, by anybody where no profession owns the recipe, or made by the server in place of a recipe\'s output (fine and burnt dishes, hair dye)',
+      crafted: 'made at a bench by a profession, by a class where the recipe is a class\'s work (bone meal, the Hunter), by anybody where no profession owns the recipe, or made by the server in place of a recipe\'s output (fine and burnt dishes, hair dye)',
       race: 'a recipe only the named race may make',
       company: 'a Free Skyrim Trading Company ware (cut-items.json rieklingKept)',
       faction: 'a recipe only the embassy roll or the remnant roll may make',

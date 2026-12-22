@@ -6,7 +6,6 @@ using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
-using System.Threading.Channels;
 using System.Threading.Tasks;
 using Concentus;
 using Concentus.Enums;
@@ -86,6 +85,11 @@ namespace Thornswood
         readonly IOpusEncoder encoder;
         readonly byte[] packet = new byte[1275];
         VoiceAudio audio;
+        VoiceCaptions captions;
+        volatile VoiceCaptions captionInput;
+        bool captionAllowed;
+        long captionTailUntil;
+        int captionEpoch;
         long audioSince;
         int closing;
         bool Closing => Volatile.Read(ref closing) != 0;
@@ -144,14 +148,22 @@ namespace Thornswood
             public string Socket = "";
         }
 
+        const int StablePairMilliseconds = 30000;
+
         sealed class Rec
         {
             public VoicePeer Pc;
+            // With forward, what the service hands on from this person
+            // (VoiceForward); made at their first packet. Null otherwise.
+            public VoiceOpusIn In;
+            public bool HeardFrom;
             public long ProfileId;
             public string Name = "";
             public string Mode = "local";
             public bool Initiator;
             public int Restarts;
+            public bool IceConnected;
+            public long? HealthySince;
             public ITimer RestartWait;
         }
 
@@ -199,6 +211,13 @@ namespace Thornswood
         volatile bool micLive;
         volatile VoicePeer[] live = new VoicePeer[0];
         long frames;
+        // With forward (#7887): the roster of this connection said so, and no
+        // VoicePeer is opened on it. audioTo is the socket the microphone's
+        // packets go up on, read by the microphone's thread; upSeq is that
+        // thread's own count of them.
+        bool forward;
+        volatile Sock audioTo;
+        ushort upSeq;
         // The microphone's thread only (#6470).
         readonly MicSilence micSilence = new MicSilence();
 
@@ -213,9 +232,47 @@ namespace Thornswood
         void ApplyMicTrack()
         {
             bool now = MicLive();
+            bool permitted = !Closing && !mix.Silent && myPeer > 0 && captionAllowed && !hushed.Contains(myProfile);
+            if (!permitted) ResetCaptions();
+            else
+            {
+                if (captions == null && now)
+                {
+                    int epoch = captionEpoch;
+                    captions = new VoiceCaptions(text => Post(() => Caption(epoch, text)),
+                        why => Post(() => { if (epoch == captionEpoch) Quiet(why); }));
+                }
+                if (captions != null)
+                {
+                    if (now) captionInput = captions;
+                    else
+                    {
+                        captionInput = null;
+                        if (micLive) captionTailUntil = Now() + 2000;
+                    }
+                    captions.Talking(now);
+                }
+            }
             if (now && !micLive) foreach (VoicePeer p in live) p.NewSpurt();
             micLive = now;
             Host("talking", now ? "1" : "0");
+        }
+
+        void ResetCaptions()
+        {
+            captionInput = null;
+            captionTailUntil = 0;
+            if (captions == null) return;
+            captionEpoch++;
+            captions.Dispose();
+            captions = null;
+        }
+
+        void Caption(int epoch, string text)
+        {
+            if (Closing || mix.Silent || !captionAllowed || myPeer <= 0 || captionEpoch != epoch ||
+                hushed.Contains(myProfile) || (!talking && Now() > captionTailUntil)) return;
+            Send(w => { w.WriteString("t", "caption"); w.WriteString("text", text); });
         }
 
         // ----------------------------------------------------------- ranges
@@ -294,12 +351,25 @@ namespace Thornswood
 
         void OpenMic()
         {
-            if (Closing || audio != null) return;
+            if (Closing || mix.Silent || audio != null) return;
             audio = new VoiceAudio(mix, conf);
             audio.OnEvent = delegate (string kind, string text) { Post(delegate { Host(kind, text); }); };
             audio.OnFrame = Frame;
+            audio.Filter(noiseFilter);
             audio.Start();
         }
+
+        bool noiseFilter = true;
+
+        /// <summary>How loud everybody is and whether the microphone is filtered, from the game's Settings.</summary>
+        public void Choices(float gain, bool filter)
+        {
+            mix.SetVolume(gain);
+            Post(delegate { noiseFilter = filter; audio?.Filter(filter); });
+        }
+
+        /// <summary>The microphone in the launcher's settings is another one.</summary>
+        public void MicrophoneChosen() { Post(delegate { audio?.MicrophoneChosen(); }); }
 
         /// <summary>
         /// A 20 ms frame from the microphone, on its thread. Encoded once and
@@ -309,14 +379,27 @@ namespace Thornswood
         /// </summary>
         void Frame(float[] pcm)
         {
-            if (Closing) return;
+            if (Closing || mix.Silent) return;
             mix.Meter.Capture(pcm, micLive);
             long n = Interlocked.Increment(ref frames);
             if (!micLive) return;
+            captionInput?.Frame(pcm);
             // Before the peers: somebody alone is told their microphone is
             // silent too, before anybody is near enough to not hear them.
             int silence = micSilence.Held(pcm);
             if (silence != 0) Post(delegate { Host("micsilent", silence > 0 ? "1" : "0"); });
+            // Through the service (#7887): every packet goes up once, and the
+            // service decides who hears it, so it is sent with nobody near.
+            Sock up = audioTo;
+            if (up != null)
+            {
+                int n2 = encoder.Encode(pcm, VoiceMix.Frame, packet, packet.Length);
+                if (n2 <= 0) return;
+                mix.Meter.Encoded(n2);
+                if (up.Out.Audio(VoiceForward.Up(upSeq++, new ReadOnlySpan<byte>(packet, 0, n2))))
+                    Interlocked.Increment(ref up.AudioQueued);
+                return;
+            }
             VoicePeer[] to = live;
             if (to.Length == 0) return;
             int len = encoder.Encode(pcm, VoiceMix.Frame, packet, packet.Length);
@@ -335,18 +418,23 @@ namespace Thornswood
             // still waiting.
             public WebSocket Ws;
             public readonly CancellationTokenSource Stop = new CancellationTokenSource();
-            public readonly Channel<string> Out = Channel.CreateUnbounded<string>();
+            // The service's JSON messages and, with forward, this
+            // microphone's packets (VoiceForward.Up), written one at a time
+            // because a WebSocket takes one send at a time: every message,
+            // before any packet, and only the newest packets (VoiceOutbox).
+            public readonly VoiceOutbox Out = new VoiceOutbox();
             public bool Open;
             public long StartedAt, ReceivedAt, WrittenAt;
             public int Peer, PingQueued, PongRx, RxMessages, RxReceives, Queued, Written;
+            public int AudioQueued, AudioWritten, AudioIn;
             public Task Sending;
             public string WriteError = "";
             public bool Reported;
         }
 
-        void Send(Action<Utf8JsonWriter> write, bool ping = false)
+        bool Send(Action<Utf8JsonWriter> write, bool ping = false)
         {
-            if (ws == null || !ws.Open) return;
+            if (ws == null || !ws.Open) return false;
             var ms = new MemoryStream();
             using (var w = new Utf8JsonWriter(ms))
             {
@@ -354,11 +442,10 @@ namespace Thornswood
                 write(w);
                 w.WriteEndObject();
             }
-            if (ws.Out.Writer.TryWrite(Encoding.UTF8.GetString(ms.ToArray())))
-            {
-                ws.Queued++;
-                if (ping) ws.PingQueued++;
-            }
+            if (!ws.Out.Text(Encoding.UTF8.GetString(ms.ToArray()))) return false;
+            ws.Queued++;
+            if (ping) ws.PingQueued++;
+            return true;
         }
 
         /*
@@ -475,8 +562,12 @@ namespace Thornswood
         void Lost()
         {
             Host("status", "disconnected");
+            audioTo = null;
+            forward = false;
             foreach (int id in new List<int>(conns.Keys)) Drop(id);
             myPeer = 0;
+            captionAllowed = false;
+            ResetCaptions();
             Later(RetryIn());
         }
 
@@ -508,6 +599,9 @@ namespace Thornswood
                     w.WriteNumber("rxMessages", s.RxMessages); w.WriteNumber("queued", s.Queued);
                     w.WriteNumber("rxReceives", s.RxReceives); w.WriteString("sendState", sendState);
                     w.WriteNumber("written", s.Written); w.WriteNumber("unwritten", s.Queued - s.Written);
+                    w.WriteNumber("audioUp", s.AudioWritten); w.WriteNumber("audioDropped", s.Out.AudioDropped);
+                    w.WriteNumber("audioUnwritten", Volatile.Read(ref s.AudioQueued) - s.AudioWritten - s.Out.AudioDropped);
+                    w.WriteNumber("audioDown", s.AudioIn);
                     w.WriteString("writeError", writeError); w.WriteNumber("closeCode", closeCode);
                     w.WriteString("error", error); w.WriteEndObject();
                 }
@@ -518,7 +612,7 @@ namespace Thornswood
         void Close(Sock s, string reason = "closed")
         {
             SocketSummary(s, reason);
-            s.Out.Writer.TryComplete();
+            s.Out.Complete();
             s.Stop.Cancel();
             if (s.Ws == null) return;
             s.Ws.Abort();
@@ -585,9 +679,13 @@ namespace Thornswood
             {
                 Sock old = ws;
                 ws = null;
+                audioTo = null;
+                forward = false;
                 Close(old);
                 foreach (int id in new List<int>(conns.Keys)) Drop(id);
                 myPeer = 0;
+                captionAllowed = false;
+                ResetCaptions();
             }
 
             // No token of its own yet: ask, and the answer calls this again.
@@ -659,6 +757,14 @@ namespace Thornswood
                     s.ReceivedAt = Now(); s.RxReceives++;
                     acc.Write(buf, 0, r.Count);
                     if (!r.EndOfMessage) continue;
+                    if (r.MessageType == WebSocketMessageType.Binary)
+                    {
+                        // A speaker's packet, handed on by the service (#7887).
+                        // Never read as text: it is not JSON.
+                        if (ws == s) Heard(s, acc.GetBuffer(), (int)acc.Length);
+                        acc.SetLength(0);
+                        continue;
+                    }
                     string text = Encoding.UTF8.GetString(acc.GetBuffer(), 0, (int)acc.Length);
                     acc.SetLength(0);
                     if (ws == s)
@@ -691,23 +797,31 @@ namespace Thornswood
         {
             try
             {
-                while (await s.Out.Reader.WaitToReadAsync())
+                while (await s.Out.WaitToReadAsync())
                 {
-                    string m;
-                    while (s.Out.Reader.TryRead(out m))
+                    object m;
+                    while (s.Out.TryRead(out m))
                     {
+                        byte[] audio = m as byte[];
                         s.Sending = null;
-                        s.Sending = s.Ws.SendAsync(new ArraySegment<byte>(Encoding.UTF8.GetBytes(m)),
-                            WebSocketMessageType.Text, true, CancellationToken.None);
+                        s.Sending = audio != null
+                            ? s.Ws.SendAsync(new ArraySegment<byte>(audio), WebSocketMessageType.Binary, true, CancellationToken.None)
+                            : s.Ws.SendAsync(new ArraySegment<byte>(Encoding.UTF8.GetBytes((string)m)), WebSocketMessageType.Text, true, CancellationToken.None);
                         await s.Sending;
-                        s.Written++; s.WrittenAt = Now();
+                        if (audio != null) s.AudioWritten++; else s.Written++;
+                        s.WrittenAt = Now();
                     }
                 }
             }
             catch (Exception e)
             {
                 s.WriteError = e is WebSocketException we ? we.WebSocketErrorCode.ToString() : e.GetType().Name;
-                if (ws == s) Quiet("could not write to the voice server (" + Failure.Plain(e, "the voice server") + ")");
+                if (ws != s) return;
+                Quiet("could not write to the voice server (" + Failure.Plain(e, "the voice server") + ")");
+                // The reader can still receive while no writer is left to send a retry.
+                ws = null;
+                Close(s, "send");
+                Lost();
             }
         }
 
@@ -784,6 +898,11 @@ namespace Thornswood
                 }
                 if (t == "peers")
                 {
+                    // forward is read once when the service starts and is on
+                    // every roster it sends, so it holds for this connection
+                    // (#4665): a change is a restart, and a new connection.
+                    forward = Truthy(m, "forward");
+                    audioTo = forward ? ws : null;
                     JsonElement ice, peers;
                     if (m.TryGetProperty("iceServers", out ice)) TakeIce(ice);
                     OnPeers(m.TryGetProperty("peers", out peers) && peers.ValueKind == JsonValueKind.Array ? peers : default(JsonElement));
@@ -800,6 +919,12 @@ namespace Thornswood
                     if (m.TryGetProperty("gone", out gone) && gone.ValueKind == JsonValueKind.Array)
                         foreach (JsonElement g in gone.EnumerateArray()) places.Remove(g.ValueKind == JsonValueKind.String ? g.GetString() : g.GetRawText());
                     Placed();
+                    ApplyMicTrack();
+                    return;
+                }
+                if (t == "captions")
+                {
+                    captionAllowed = Truthy(m, "on") && Truthy(m, "share");
                     ApplyMicTrack();
                     return;
                 }
@@ -874,11 +999,11 @@ namespace Thornswood
                 {
                     int peer = (int)Num(p, "peer");
                     if (peer == myPeer) continue;
-                    // A game chat socket whose launcher holds the audio says it
-                    // carries no voice. Its overlay answers nothing, so a
-                    // connection to it waited on its offer for good and counted
-                    // in the peers reported. None is built, and one that was is
-                    // dropped below as if they had left (#1925).
+                    // A game's chat socket says it carries no voice on every
+                    // join (#7002): it answers nothing, so a connection to it
+                    // would wait on its offer for good and count in the peers
+                    // reported. None is built, and one that was is dropped
+                    // below as if they had left (#1925).
                     JsonElement voice;
                     if (p.TryGetProperty("voice", out voice) && voice.ValueKind == JsonValueKind.False) continue;
                     seen.Add(peer);
@@ -916,7 +1041,9 @@ namespace Thornswood
             // muted starts silent instead: the next position is up to a fifth
             // of a second away.
             mix.Add(id, muted.Contains(profileId) || hushed.Contains(profileId));
-            Build(id, rec);
+            // Through the service, nobody is connected to directly: their
+            // packets come down the socket (Heard) into the same mixer.
+            if (!forward) Build(id, rec);
             Placed();
         }
 
@@ -927,6 +1054,8 @@ namespace Thornswood
         void Build(int id, Rec rec)
         {
             CancelRestartWait(rec);
+            rec.IceConnected = false;
+            rec.HealthySince = null;
             if (rec.Pc != null) rec.Pc.Dispose();
             var pc = new VoicePeer(id, rec.Initiator, mix);
             rec.Pc = pc;
@@ -950,6 +1079,7 @@ namespace Thornswood
                 });
             };
             pc.OnState = delegate (string st) { Post(delegate { IceState(id, rec, pc, st); }); };
+            pc.OnSecured = delegate { Post(delegate { MarkPairHealthy(rec, pc); }); };
             pc.OnAudio = delegate { Post(delegate { if (rec.Pc == pc) Say("receiving from " + Who(rec)); }); };
             Live();
             pc.Gather(ICE);
@@ -982,14 +1112,39 @@ namespace Thornswood
             live = l.ToArray();
         }
 
+        void MarkPairHealthy(Rec rec, VoicePeer pc)
+        {
+            if (rec.Pc == pc && rec.IceConnected && pc.HasSessionKeys && !rec.HealthySince.HasValue)
+                rec.HealthySince = Now();
+        }
+
+        void RenewPairRetry(Rec rec)
+        {
+            // A later interruption can have one recovery of its own once
+            // the previous pair was secured and stable. Repeated failures
+            // during a single outage still spend only one retry.
+            if (rec.HealthySince.HasValue && Now() - rec.HealthySince.Value >= StablePairMilliseconds)
+                rec.Restarts = 0;
+        }
+
         void IceState(int id, Rec rec, VoicePeer pc, string st)
         {
             Rec current;
             if (!conns.TryGetValue(id, out current) || current != rec || rec.Pc != pc) return;
             Quiet("peer " + id + " (" + (rec.Name.Length > 0 ? rec.Name : "no name yet") + ") is " + st);
+            if (st == "connected")
+            {
+                rec.IceConnected = true;
+                MarkPairHealthy(rec, pc);
+                return;
+            }
+            RenewPairRetry(rec);
+            rec.IceConnected = false;
+            rec.HealthySince = null;
             if (st != "failed") return;
             if (rec.Restarts >= 1)
             {
+                Quiet("peer " + id + " pair retry budget exhausted after ICE failure");
                 // The launcher puts "Voice: " on the front of anything this sends.
                 Say("could not reach " + Who(rec) + ".");
                 return;
@@ -1005,7 +1160,12 @@ namespace Thornswood
             // hear our consent checks while we hear nothing. Ask it to spend
             // its existing retry, naming precisely the offer we failed on.
             string ufrag = pc.RemoteUfrag;
-            if (!ValidUfrag(ufrag)) { Say("could not reach " + Who(rec) + "."); return; }
+            if (!ValidUfrag(ufrag))
+            {
+                Quiet("peer " + id + " pair retry not queued: no current offer");
+                Say("could not reach " + Who(rec) + ".");
+                return;
+            }
             ITimer waiting = null;
             waiting = world.Time.CreateTimer(delegate
             {
@@ -1017,16 +1177,18 @@ namespace Thornswood
                     waiting.Dispose();
                     // An older peer or service ignores this optional request.
                     // End that wait honestly; never reconnect the whole room.
+                    Quiet("peer " + id + " pair retry timed out waiting for a new offer");
                     Say("could not reach " + Who(rec) + ".");
                 });
             }, null, TimeSpan.FromSeconds(30), Timeout.InfiniteTimeSpan);
             rec.RestartWait = waiting;
-            Send(delegate (Utf8JsonWriter w)
+            bool queued = Send(delegate (Utf8JsonWriter w)
             {
                 w.WriteString("t", "voice-restart");
                 w.WriteNumber("to", id);
                 w.WriteString("ufrag", ufrag);
             });
+            Quiet("peer " + id + (queued ? " pair retry queued for the offerer" : " pair retry could not enter the signaling queue"));
         }
 
         static void CancelRestartWait(Rec rec)
@@ -1059,7 +1221,18 @@ namespace Thornswood
                 !m.TryGetProperty("ufrag", out fragment) || fragment.ValueKind != JsonValueKind.String) return;
             string ufrag = fragment.GetString();
             Rec rec;
-            if (!ValidUfrag(ufrag) || !conns.TryGetValue(id, out rec) || !rec.Initiator || rec.Pc == null || rec.Pc.LocalUfrag != ufrag || rec.Restarts >= 1) return;
+            if (!ValidUfrag(ufrag) || !conns.TryGetValue(id, out rec) || !rec.Initiator || rec.Pc == null) return;
+            if (rec.Pc.LocalUfrag != ufrag)
+            {
+                Quiet("peer " + id + " pair retry ignored: the offer has changed");
+                return;
+            }
+            RenewPairRetry(rec);
+            if (rec.Restarts >= 1)
+            {
+                Quiet("peer " + id + " pair retry ignored: budget already spent");
+                return;
+            }
             // The voice loop serializes this with local failure callbacks.
             // A simultaneous local retry changes Pc and ufrag, so neither a
             // stale request nor a duplicate can create a second generation.
@@ -1089,6 +1262,9 @@ namespace Thornswood
             // (#1925).
             int from = (int)Num(m, "from");
             if (!conns.TryGetValue(from, out rec)) return;
+            // Through the service (#7887) nobody has a connection of their own
+            // here, so there is nothing to negotiate.
+            if (rec.Pc == null) return;
             JsonElement d;
             if (!m.TryGetProperty("sdp", out d) || d.ValueKind != JsonValueKind.Object) return;
             string type = Str(d, "type");
@@ -1097,22 +1273,12 @@ namespace Thornswood
             {
                 if (type == "offer")
                 {
-                    if (rec.Initiator)
-                    {
-                        // Perfect negotiation, as the overlay holds it too:
-                        // the side that offers first is impolite. While its
-                        // own offer waits for an answer, an offer from the
-                        // other side crossed it, and is ignored; the polite
-                        // side rolls its back and answers this one. Once the
-                        // answer is in, the connection is stable, and an
-                        // offer is the next negotiation (an overlay whose
-                        // microphone opened after it answered), which is
-                        // answered as Chromium answers it (#5375).
-                        if (rec.Pc.RemoteUfrag.Length == 0) return;
-                        rec.Pc.Renegotiate(sdp);
-                        SendSdp(from, "answer", rec.Pc.Answer());
-                        return;
-                    }
+                    // Only the lower peer id offers (OnPeers), and every
+                    // other end is a launcher that keeps that rule, so the
+                    // side that offered is never sent one. The game's own
+                    // client, whose offers came the other way (#5375), went
+                    // with #7002.
+                    if (rec.Initiator) return;
                     string ufrag = UfragOf(sdp);
                     if (rec.Pc.RemoteUfrag.Length > 0 && rec.Pc.RemoteUfrag != ufrag) Build(from, rec);
                     if (rec.Pc.RemoteUfrag != ufrag) rec.Pc.SetRemote(sdp);
@@ -1133,10 +1299,36 @@ namespace Thornswood
             Rec rec;
             // As in OnSdp: never a peer still to be opened.
             if (!conns.TryGetValue((int)Num(m, "from"), out rec)) return;
+            if (rec.Pc == null) return;   // through the service: no connection (#7887)
             JsonElement c;
             if (!m.TryGetProperty("candidate", out c) || c.ValueKind != JsonValueKind.Object) return;
             string ufrag = Str(c, "usernameFragment");
             rec.Pc.AddCandidate(Str(c, "candidate"), ufrag.Length > 0 ? ufrag : null);
+        }
+
+        /// <summary>
+        /// A packet the service handed down the socket (#7887): into that
+        /// speaker's mixer source, where LevelFor and the placement set its
+        /// level and direction as they do for a connection of their own. Only
+        /// with forward, and only from somebody on this connection's roster:
+        /// the service sends nobody's packets before the roster that names
+        /// them, so one from anybody else is from somebody who has just left.
+        /// </summary>
+        void Heard(Sock s, byte[] frame, int length)
+        {
+            heard = Now();
+            s.AudioIn++;
+            int from, at;
+            ushort seq;
+            if (!forward || !VoiceForward.Down(new ReadOnlySpan<byte>(frame, 0, length), out from, out seq, out at)) return;
+            Rec rec;
+            if (!conns.TryGetValue(from, out rec)) return;
+            if (rec.In == null) rec.In = new VoiceOpusIn(from, mix);
+            if (rec.In.Packet(seq, new ReadOnlySpan<byte>(frame, at, length - at)) && !rec.HeardFrom)
+            {
+                rec.HeardFrom = true;
+                Say("receiving from " + Who(rec) + " through the voice server");
+            }
         }
 
         void Drop(int id)
@@ -1146,6 +1338,7 @@ namespace Thornswood
             conns.Remove(id);
             CancelRestartWait(rec);
             if (rec.Pc != null) rec.Pc.Dispose();
+            if (rec.In != null) rec.In.Dispose();
             mix.Remove(id);
             lastMode.Remove(id);
             Live();
@@ -1217,6 +1410,9 @@ namespace Thornswood
         {
             Post(delegate
             {
+                asking = false;
+                captionAllowed = false;
+                ResetCaptions();
                 cfg = new Cfg { ProfileId = profileId, Name = name ?? "", Token = token ?? "", Base = vbase ?? "", Socket = vsocket ?? "" };
                 myProfile = cfg.ProfileId;
                 Say("configured as profile " + cfg.ProfileId + (cfg.Token.Length > 0 ? "" : ", with no join token"));
@@ -1291,8 +1487,11 @@ namespace Thornswood
             });
         }
 
+        public void Silence() { mix.Silence(); captionInput = null; }
+
         public void Dispose()
         {
+            Silence();
             if (Interlocked.Exchange(ref closing, 1) != 0) return;
             pinger.Dispose();
             // Startup and cleanup are ordered on the same loop. If Windows
@@ -1300,6 +1499,7 @@ namespace Thornswood
             // the outstanding workers and their encoder until they return.
             loop.Finish(delegate
             {
+                ResetCaptions();
                 audio?.Dispose();
                 try
                 {

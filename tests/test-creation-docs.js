@@ -168,17 +168,18 @@ yes('Help has no Things that are normal here section to repeat it in',
     !/## Things that are normal here/.test(help));
 yes('nothing says nothing in the hall is a choice',
     !/nothing in the creation hall is a choice/i.test(help + known));
-yes('Help says only the town has to be chosen to leave, and the class and profession can wait',
+yes('Help says the door you open is where you start, and the class and profession can wait',
     homeMustBe && classCanWait && profCanWait &&
-    /Only the town has to be chosen before you leave the hall\. Your class and\s+profession can wait/.test(help));
+    /Where you start is the door you open\./.test(help) &&
+    /Your class and profession can wait/.test(help.replace(/\s+/g, ' ')));
 
 // Help: the first character, in the order it happens.
 const first = slice(help, '## Your first character', '\n## ');
 yes('Help still has a section on the first character', first !== null);
 const f1 = first || '';
-yes('it says the panel on K opens by itself once the face is made',
+yes('it says the panel opens by itself once the face is made',
     choosing !== null && /\brace menu\b/i.test(f1) && /\bpanel\b/i.test(f1) &&
-    /\bK\b/.test(f1) && /\b(by itself|on its own)\b/i.test(f1));
+    /\b(by itself|on its own)\b/i.test(f1));
 yes('it says only the town has to be chosen before leaving the hall',
     homeMustBe && /\btown\b/i.test(f1) && /\b(can wait|later)\b/i.test(f1));
 yes('it no longer promises the tools of every trade',

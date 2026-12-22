@@ -109,7 +109,17 @@ if (-not (Test-Path -LiteralPath $Backup)) { Die "There is no file at $Backup" }
 $Backup = (Resolve-Path -LiteralPath $Backup).Path
 $name = Split-Path -Leaf $Backup
 # The nightly shape only. Backup-Server.ps1's thornswood-backup-<stamp>.zip.enc
-# names the dev server game-2; Restore-Server.ps1 reads game and game-dev.
+# names the game servers game and game-dev as the nightly does (#4209), but it
+# takes neither the record of deletion requests (#2351) nor the site's uploads
+# and the feed's store (#454), which only vps-nightly-backup.ps1 takes. Put
+# back, it would bring back everybody who asked to be deleted, since a new box
+# has no record of its own to remove them by, and the site would come up
+# without its pictures and feed (#6367).
+if ($name -match '^thornswood-backup-\d{8}-\d{4}\.zip\.enc$') {
+  Die ("$name is a Backup-Server.ps1 backup. It has no record of deletion requests, so everybody who " +
+       'asked to be deleted would come back, and none of the site''s uploads or the feed''s store. Take a ' +
+       'nightly backup with Install-Backup.ps1 -RunNow and bring it down with Fetch-Backups.ps1.')
+}
 if ($name -notmatch '^thornswood-\d{8}-\d{6}\.zip\.enc$') {
   Die ("$name is not a nightly backup (thornswood-<date>-<time>.zip.enc). Take one with " +
        'Install-Backup.ps1 -RunNow and bring it down with Fetch-Backups.ps1.')

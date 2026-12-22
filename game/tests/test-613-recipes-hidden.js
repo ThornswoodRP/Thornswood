@@ -240,6 +240,21 @@ const COOK = person(0xff000205, 0x13746, 'cook', 'hearthcook');
   srv.rolls.embassy.push(PLATE);
   srv.gate.handRecipesHidden(PLATE);
   yes('B3: going onto the embassy roll lists the embassy\'s plate', srv.sets.length === 1 && !hidden(PLATE)[ROW.embassy]);
+
+  const stateOf = srv.C.stateOf;
+  const reads = [];
+  srv.C.stateOf = function (id) { reads.push(id); return stateOf(id); };
+  try {
+    srv.gate.recipesRefused(NONE);
+    yes('B4: a visibility pass reads the character once', reads.length === 1 && reads[0] === NONE);
+    srv.gate.recipesRefused(PLATE);
+    srv.gate.recipesRefused(PLATE);
+    yes('B4: each pass for a smith reads their current character once',
+        reads.length === 3 && reads[1] === PLATE && reads[2] === PLATE);
+  } finally {
+    srv.C.stateOf = stateOf;
+  }
+
   // The processor time this process spent, not the wall clock: the gate runs
   // several harnesses to a core, and a wall clock there counts the time this
   // one waited for a core as the call's cost (42 ms and 31 ms in the queue on

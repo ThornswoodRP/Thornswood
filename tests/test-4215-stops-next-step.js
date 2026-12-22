@@ -92,7 +92,7 @@ yes('S1 and says a mod the revision does not carry goes in with -Add', /goes in 
 r = run('s2', [swap(20)]);
 yes('S2 -Mod with two entries stops, as before', r.code === 1 && /The revision has 2 entries for Nexus mod 20/.test(r.said), r.said);
 yes('S2 and names both entries', /Twin One/.test(r.said) && /Twin Two/.test(r.said), r.said);
-yes('S2 and says that revision is made in Vortex on One', /in Vortex on One/.test(r.said), r.said);
+yes('S2 and says to name the file that moves (#9569)', /-Mod 20:<its file id>/.test(r.said), r.said);
 
 r = run('r1', [{ remove: true, modId: 99 }]);
 yes('R1 -Remove with no entry stops, as before', r.code === 1 && /The revision has 0 entries for Nexus mod 99/.test(r.said), r.said);
