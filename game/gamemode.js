@@ -15344,7 +15344,7 @@ log('gamemode loaded:',
   var fs = null, path = null;
   try { fs = require('fs'); path = require('path'); } catch (e) { return; }
 
-  var KEEP_DAYS = 30;
+  var KEEP_DAYS = 90;
   var SAVE_AFTER_MS = 60000;
   var PUSH_EVERY_MS = 300000;
   var MOST = 1000000000;
