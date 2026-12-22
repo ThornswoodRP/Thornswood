@@ -5,13 +5,13 @@
       node site/tests/test-3164-hold-economy.js
 
   #3164, staff's view of what each hold gathers, crafts and trades. Patrick,
-  22 Oct 2026, on his report page: it is a staff page on the hub. Items have
+  22 Oct 2026, on his report page: it is an admin page on the hub. Items have
   no gold price here, so it counts pieces.
 
   Three halves, each the real code:
     - the hold economy block in game\gamemode.js, run over a pretend engine:
       which hold a yield, a craft, a trade and a haul is counted in, the item
-      named off the generated name tables, the file it keeps (30 days, the
+      named off the generated name tables, the file it keeps (90 days, the
       shape held on the way in), a reload that keeps the counts, and the push
       to the site the roster's way, the dev server's to /dev;
     - by reading the files, that every yield beside a creditWork counts
@@ -136,7 +136,7 @@ function makeContext(server, site) {
   };
 }
 
-const old = new Date(Date.now() - 45 * 86400000);
+const old = new Date(Date.now() - 95 * 86400000);
 fs.writeFileSync(path.join(priv, 'hold-economy.json'), JSON.stringify({
   days: {
     [dayOf(old.getTime())]: { whiterun: { gathered: { 'iron ore': 9 } } },
@@ -160,10 +160,10 @@ yes('the block puts its calls on globalThis', !!E && typeof E.note === 'function
     typeof E.traded === 'function' && typeof E.hauled === 'function' && typeof E.holdOf === 'function');
 
 let snap = E.snapshot();
-yes('the file it reads is held to its shape: a day past the 30 kept, a bad count, a kind or a hold nobody has and a day that is no date are left out',
+yes('the file it reads is held to its shape: a day past the 90 kept, a bad count, a kind or a hold nobody has and a day that is no date are left out',
     JSON.stringify(Object.keys(snap.days)) === JSON.stringify([TODAY]) &&
     JSON.stringify(snap.days[TODAY]) === JSON.stringify({ whiterun: { gathered: { wheat: 2 } } }));
-yes('and it keeps 30 days', snap.keepDays === 30);
+yes('and it keeps 90 days', snap.keepDays === 90);
 
 // Where each is counted.
 yes('a room is the hold holdAt names', E.holdOf(1) === 'whiterun');
@@ -231,7 +231,7 @@ fire(save[0]);
 let onDisk = null;
 try { onDisk = JSON.parse(fs.readFileSync(path.join(priv, 'hold-economy.json'), 'utf8')); } catch (e) { onDisk = null; }
 yes('the save writes the counts whole into the private folder',
-    onDisk && onDisk.keepDays === 30 && onDisk.days[TODAY].whiterun.gathered['iron ore'] === 5 &&
+    onDisk && onDisk.keepDays === 90 && onDisk.days[TODAY].whiterun.gathered['iron ore'] === 5 &&
     onDisk.names['iron ore'] === 'Iron Ore');
 yes('and nothing about anybody is in it: no profile, no account, no name of a person',
     !/profile|account|discord/i.test(JSON.stringify(onDisk)));
@@ -316,13 +316,13 @@ yes('no em dash in anything this change wrote',
 
 // ---- the hub page, by reading it ---------------------------------------------
 yes('the Hold economy page has its own address and is a staff page',
-    /'\/economy':\s*'economy'/.test(SERVER) && /economy: 'staff'/.test(SERVER) &&
+    /'\/economy':\s*'economy'/.test(SERVER) && /economy: 'admin'/.test(SERVER) &&
     /'\/economy':'economy'/.test(HUB));
 yes('it is in the hub\'s tabs, on its home cards and drawn by its own function',
-    /keys:\['live','uploads','sessions','linked','inbox','economy','ledger'\]/.test(HUB) && /card\('economy'\)/.test(HUB) &&
-    /if \(S\.at === 'economy'\) return drawEconomy\(\);/.test(HUB));
+    /keys:\['live','uploads','sessions','linked','inbox','economy','ledger'\]/.test(HUB) && /GROUPS\[1\]\.keys\.map\(card\)/.test(HUB) &&
+    /if \(S\.at === 'economy'\)\s+return drawEconomy\(\);/.test(HUB));
 yes('it reads the counts when it opens, and a read that fails is said rather than shown as nothing counted',
-    /api\('\/api\/economy'\)/.test(HUB) && /The counts could not be read: /.test(HUB));
+    /readJson\('\/api\/economy'\)/.test(HUB) && /The counts could not be read: /.test(HUB));
 yes('the README lists the game servers\' new door', /`\/api\/economy`, `\/dev\/api\/economy` \| POST/.test(README));
 
 // ---- the site, live ---------------------------------------------------------
@@ -449,9 +449,9 @@ const asJson = { 'content-type': 'application/json' };
     try { PORT = (await siteFiles.listening(srv)).port; up = true; } catch (e) { /* it stopped first, and out says why */ }
     if (!up) throw new Error('the scratch site never came up:\n' + out);
 
-    const oldDay = dayOf(Date.now() - 40 * 86400000);
+    const oldDay = dayOf(Date.now() - 95 * 86400000);
     const count = {
-      key: BOTKEY, server: 'main', keepDays: 30, today: TODAY,
+      key: BOTKEY, server: 'main', keepDays: 90, today: TODAY,
       days: {
         [TODAY]: { whiterun: { gathered: { 'iron ore': 5 }, hauled: { riften: 2 } },
                    riften: { sold: { 'iron ingot': 7 }, bought: { 'free salt': 1, bad: -1 } },
@@ -474,14 +474,16 @@ const asJson = { 'content-type': 'application/json' };
         kept && kept.servers && kept.servers.main && kept.servers.dev &&
         kept.servers.main.days[TODAY].whiterun.gathered['iron ore'] === 5 &&
         kept.servers.dev.days[TODAY].morthal.crafted['iron ingot'] === 1);
-    yes('what is kept is held to its shape: a day past 30, a hold nobody has and a bad count are left out, and no key is kept',
+    yes('what is kept is held to its shape: a day past 90, a hold nobody has and a bad count are left out, and no key is kept',
         kept && !kept.servers.main.days[oldDay] && !kept.servers.main.days[TODAY].atlantis &&
         !Object.prototype.hasOwnProperty.call(kept.servers.main.days[TODAY].riften.bought, 'bad') &&
         !/"key"/.test(JSON.stringify(kept)) && kept.servers.main.at > 0);
 
     r = await ask('GET', '/api/economy', { cookie: cookieFor(LORE_ID, 'Lore') });
-    yes('a Loremaster, staff, reads every server\'s count (' + r.status + ')',
-        r.status === 200 && r.json && r.json.keepDays === 30 &&
+    yes('ordinary staff cannot read the admin economy page', r.status === 403);
+    r = await ask('GET', '/api/economy', { cookie: cookieFor(OWNER_ID, 'Owner') });
+    yes('the Owner reads every server\'s count (' + r.status + ')',
+        r.status === 200 && r.json && r.json.keepDays === 90 &&
         r.json.servers.main.days[TODAY].riften.sold['iron ingot'] === 7 &&
         r.json.servers.main.names['iron ore'] === 'Iron Ore' && r.json.servers.dev.today === TODAY);
     r = await ask('GET', '/api/economy', { cookie: cookieFor(TESTER_ID, 'Tester') });
@@ -489,7 +491,7 @@ const asJson = { 'content-type': 'application/json' };
     r = await ask('GET', '/api/economy');
     yes('and nor can nobody at all (' + r.status + ')', r.status === 401);
     r = await ask('GET', '/api/all', { cookie: cookieFor(LORE_ID, 'Lore') });
-    yes('the hub tells staff the Hold economy page is a staff page', r.json && r.json.level && r.json.level.economy === 'staff');
+    yes('the hub tells staff the Hold economy page is a staff page', r.json && r.json.level && r.json.level.economy === 'admin');
     r = await ask('GET', '/economy', {});
     yes('and /economy is the hub page, like the other hub addresses (' + r.status + ')',
         r.status === 200 && /<script src="\/hub\.js"><\/script>/.test(r.body));

@@ -2107,14 +2107,15 @@ function milk(actorId, refrId, baseDesc) {
            without a second set of thresholds standing beside it to disagree,
            and is the same convention ORES_BY_BASE uses. rank above is what the
            refusal says out loud and the pair is what decides it.
-    gives  what the death item list holds for certain, each with the item
-           record, its name, and the count the list carries. The seed follows
-           no sublist at all: DeathItemDeerNew points at LItemAntlersLarge50
-           and DeathItemGoat at BYOHLItemHornGoat50, and a list with a chance
-           of giving nothing in it is a chance and not a yield. The built table
-           follows a sublist only while that sublist's LVLD is zero, which is
-           the same rule read properly, and it is what keeps the coin purse
-           list every one of these bodies also carries out of the table.
+    gives  what the death item list gives, each with the item record, its
+           name, and the count the list carries. A sublist that may give
+           nothing is followed only when everything in it is part of a body
+           (BODY_PART_KEYWORDS in Build-HuntTable.ps1), which keeps the coin
+           purse list every one of these bodies also carries out of the table
+           and keeps the antlers in LItemAntlersLarge50 and the goat's horn in
+           BYOHLItemHornGoat50 (#4649). A thing not every body has carries
+           chance, in hundredths, and carcass.ts rolls it when its step is
+           worked.
 */
 var HUNTS_BY_BASE = table('HUNTS_BY_BASE');
 
@@ -2736,18 +2737,21 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     NOTHING IS SPAWNED IN THE WORLD. See the spoils block.
 
     Before every branch below it, because a container is emptied on the press
-    that opens it, before anything else gets a chance to answer for it. It
-    refuses nothing: nothing a plugin placed lies on the floor any more
-    (#3077). It does nothing at all for the other million presses in the
-    world, which is why it is one lookup and a memo.
+    that opens it, before anything else gets a chance to answer for it.
+    Nothing a plugin placed lies on the floor any more (#3077). It refuses
+    only the press on a dungeon chest whose list it showed (#8989), and does
+    nothing at all for the other million presses in the world, which is why
+    it is one lookup and a memo.
   */
   const spoils = globalThis.__thornswoodSpoils;
   if (spoils && spoils.activate) {
+    let listed = null;
     try {
-      spoils.activate(casterRefrId, refrId, baseDesc);
+      listed = spoils.activate(casterRefrId, refrId, baseDesc);
     } catch (e) {
       log('the spoils rule threw, so the press goes on:', e);
     }
+    if (listed === false) { return false; }
   }
 
   /*

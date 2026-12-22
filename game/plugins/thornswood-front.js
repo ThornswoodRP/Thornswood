@@ -99,16 +99,18 @@
                     'thornswood-repair.js', 'thornswood-treat.js', 'thornswood-maneuvers.js', 'thornswood-ride.js',
                     'thornswood-help.js', 'thornswood-settings.js', 'thornswood-afk.js', 'thornswood-box.js', 'thornswood-ship.js',
                     'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js',
-                    'thornswood-dungeons.js', 'thornswood-carcass.js', 'thornswood-pet.js', 'thornswood-fishing.js',
+                    'thornswood-loot.js', 'thornswood-dungeons.js', 'thornswood-carcass.js', 'thornswood-pet.js', 'thornswood-fishing.js',
                     // The Esc menu: what its pages share, a file for each page, and the frame last.
-                    'thornswood-menu-kit.js', 'thornswood-menu-rules.js', 'thornswood-menu-race-base.js',
+                    'thornswood-menu-kit.js', 'thornswood-menu-parts.js', 'thornswood-menu-staff-pages.js', 'thornswood-menu-rules.js', 'thornswood-menu-race-base.js',
                     'thornswood-menu-combat.js', 'thornswood-menu-fees.js', 'thornswood-menu-roles.js',
-                    'thornswood-menu-server.js', 'thornswood-menu-trades.js', 'thornswood-menu-engine.js',
-                    'thornswood-menu-company.js', 'thornswood-menu-down.js', 'thornswood-menu-craft.js',
+                    'thornswood-menu-server.js', 'thornswood-menu-staff-trades.js', 'thornswood-menu-engine.js',
+                    'thornswood-menu-company.js', 'thornswood-menu-down.js', 'thornswood-menu-staff-online.js',
+                    'thornswood-menu-staff-claims.js', 'thornswood-menu-staff-rents.js', 'thornswood-menu-staff-progression.js',
+                    'thornswood-menu-staff-give.js', 'thornswood-menu-staff-record.js',
                     'thornswood-menu-transport.js', 'thornswood-menu-doors.js', 'thornswood-menu-war.js',
-                    'thornswood-menu-boards.js', 'thornswood-menu-jail.js', 'thornswood-menu-office.js',
-                    'thornswood-menu-quests.js', 'thornswood-menu-reports.js', 'thornswood-menu-records.js',
-                    'thornswood-menu-contracts.js', 'thornswood-menu-health.js', 'thornswood-menu-purse.js',
+                    'thornswood-menu-boards.js', 'thornswood-menu-staff-boards.js', 'thornswood-menu-jail.js', 'thornswood-menu-office.js',
+                    'thornswood-menu-quests.js', 'thornswood-menu-staff-reports.js', 'thornswood-menu-records.js',
+                    'thornswood-menu-staff-contracts.js', 'thornswood-menu-health.js', 'thornswood-menu-purse.js',
                     'thornswood-menu-character.js', 'thornswood-menu-world.js', 'thornswood-menu-events.js',
                     'thornswood-menu-tabs.js', 'thornswood-menu.js'];
   const LOG_FILE = 'Data/Platform/thornswood-front.log';
@@ -191,6 +193,42 @@
     for (const record of taken) { text += '[outfit] ' + clock() + ' ' + record + '\n'; }
     try { outfitFs.appendFileSync(OUTFIT_FILE, text); }
     catch (e) { outfitFs = null; log('the outfit check log could not be written, so it stops here:', e); }
+  }
+
+  /*
+    WHAT THE GAME CHANGED THAT A VIEW PUT BACK (#8486). Every server form's
+    view puts the server's state back over the game's own on three clocks
+    (a door's open state every 133 ms, switched on and harvested every
+    666 ms, an actor another game hosts back to its place every 2 s), and
+    nobody has measured what the game changes that they put back, so they
+    cannot yet be taken out at a cause. The engine notes each kind it puts
+    back once a reference (storage.viewStateCorrections, the last 20, each
+    with its n) and counts every one (storage.viewStateCorrectionCount).
+    The front writes each new note once, and the count every pulse it moved.
+  */
+  let lastViewCorrection = 0;
+  let lastViewCorrectionList = null;
+  // No catch: it runs inside the pulse's guard(), which logs what throws.
+  function logViewCorrections() {
+    const list = sp.storage && sp.storage.viewStateCorrections;
+    if (!Array.isArray(list) || list === lastViewCorrectionList) { return; }
+    lastViewCorrectionList = list;
+    for (let i = 0; i < list.length; i++) {
+      if (typeof list[i] !== 'string') { continue; }
+      let n = 0;
+      try { n = JSON.parse(list[i]).n; } catch (e) { continue; }
+      if (typeof n !== 'number' || n <= lastViewCorrection) { continue; }
+      lastViewCorrection = n;
+      log('view put back:', list[i]);
+    }
+  }
+
+  let lastViewCorrectionCount = 0;
+  function logViewCorrectionCount() {
+    const count = sp.storage && sp.storage.viewStateCorrectionCount;
+    if (typeof count !== 'number' || count === lastViewCorrectionCount) { return; }
+    lastViewCorrectionCount = count;
+    log('views put back so far:', count);
   }
 
   let lastOwnerOutfitNote = '';
@@ -2859,7 +2897,7 @@
     trade: 'thornswoodTrade', merchant: 'thornswoodMerchant', select: 'thornswoodSelect', wheel: 'thornswoodEmotes',
     afk: 'thornswoodAfk', maneuvers: 'thornswoodManeuvers', ride: 'thornswoodRide',
     help: 'thornswoodHelp', settings: 'thornswoodSettings', box: 'thornswoodBox', ship: 'thornswoodShip', stall: 'thornswoodStall',
-    furniture: 'thornswoodFurniture', dungeon: 'thornswoodDungeon', menu: 'thornswoodMenu', dungeons: 'thornswoodDungeons',
+    furniture: 'thornswoodFurniture', dungeon: 'thornswoodDungeon', loot: 'thornswoodLoot', menu: 'thornswoodMenu', dungeons: 'thornswoodDungeons',
     carcass: 'thornswoodCarcass', pet: 'thornswoodPet', fishing: 'thornswoodFishing'
   };
 
@@ -3799,6 +3837,7 @@
     two are separate answers in thornswood-chat.js (TWO ANSWERS, over send).
   */
   function tellServer(line) {
+    if (globalThis.__thornswoodObservationStage) { toServer.length=0; return; }
     if (line) { toServer.push(line); }
     if (toServer.length > 20) { toServer.splice(0, toServer.length - 20); }
     if (!T.ready) { return; }
@@ -5842,6 +5881,7 @@
   sp.on('preLoadGame', guard('Bleak Falls bats before load', () => sanctumBatsPlayed.clear()));
 
   sp.on('update', guard('place', () => {
+    if (globalThis.__thornswoodObservationStage) { placeSaid=''; return; }
     if (!globalThis.__thornswoodInWorld) { return; }
     const now = Date.now();
     // Fast only when a fire is close enough to be about to burn somebody.
@@ -9877,6 +9917,7 @@
     logOwnerOutfitTransition();
     logOwnerOutfitChecks();
     logCleanerRemoval();
+    logViewCorrections();
     // One pass through the handlers is one frame. See frameWent above.
     frameWent();
 
@@ -9885,6 +9926,7 @@
     if (!lastPulse) { lastPulse = now; return; }
     if (now - lastPulse < 5000) { return; }
     lastPulse = now;
+    logViewCorrectionCount();
 
     let focused = 'unknown';
     try { focused = sp.browser.isFocused() ? 'yes' : 'no'; } catch (e) { }
@@ -11543,6 +11585,11 @@
     if (what === 'dungeon:opened') { T.claimFocus('dungeon', true); return; }
     if (what === 'dungeon:closed') { T.claimFocus('dungeon', false); return; }
     if (what === 'dungeon:ready') { log('the dungeon door panel is in'); return; }
+    // What a dungeon container or body holds (#8989): the server's list, sent
+    // when E on it is held back; Take, Take all and Close go to the server.
+    if (what === 'loot:opened') { T.claimFocus('loot', true); return; }
+    if (what === 'loot:closed') { T.claimFocus('loot', false); return; }
+    if (what === 'loot:ready') { log('the dungeon loot list is in'); return; }
     // Built dungeons (the Server Mechanics package, 14 Dec 2026): /dungeons
     // opens the panel from the server's view; its buttons go to the server.
     // The zone title on the same page never takes the keyboard.
