@@ -1296,14 +1296,17 @@ STUDY_DESK_BOUNDS = (-44, -49, 0, 44, 12, 63)
 # the like), and nothing in Druadach Redoubt Cave can be pressed but its
 # chests, its Shrine of Arkay and a map. Skyrim's hagraven dressing is all
 # statics. So the plugin stands an activator wearing Skyrim's
-# HagravenDeadSpriggan01 (STAT 0xACB01: a spriggan's carcass bound to a pole,
-# the hagravens' own fetish) and its bounds in the cave, where
+# HagravenBloodbowl01 (STAT 0xACAFC: the stone bowl on a stand of branches
+# the hagravens set out at Hag's End and 125 more places, read off Skyrim.esm
+# on 22 December) and its bounds in the cave, where
 # game\data\station-sites.json, kind altar, measures (Build-StationSites.py).
 # Pressing it is the Forsworn's study window (FACTION_ALTARS in
-# game\gamemode\scripted-activators.ts).
+# game\gamemode\scripted-activators.ts). It wears no body: every placed prop
+# with a body model goes (Patrick, 10 December, #8646), and the last plugin's
+# builder stops on one of ours. It wore a spriggan's carcass until #9902.
 HAGRAVEN_ALTAR = 0x5018033
-HAGRAVEN_ALTAR_MODEL = 'Clutter\\Hagraven\\HagravenDeadSpriggan01.nif'
-HAGRAVEN_ALTAR_BOUNDS = (-37, -15, -5, 17, 15, 115)
+HAGRAVEN_ALTAR_MODEL = 'Clutter\\Hagraven\\HagravenBloodbowl01.nif'
+HAGRAVEN_ALTAR_BOUNDS = (-24, -24, -6, 24, 24, 68)
 # THE WRITING DESK AND THE SPELL TOMES (#4672). Patrick, 26 October 2026, A on
 # #4672: a Mage writes tomes of their own school at a writing desk from paper,
 # ink and a soul gem, up to their rank in that school. No recipe in the load

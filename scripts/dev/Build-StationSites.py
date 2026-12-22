@@ -265,9 +265,9 @@ KINDS = {
     # the way the smelter's and the lab's were: the cook stands where the lab's
     # user does.
     # The Forsworn's hagraven altar (#8583) is an activator wearing Skyrim's
-    # HagravenDeadSpriggan01, a carcass bound to a pole (bounds x -37 to 17,
-    # y -15 to 15): somebody stands in front of it, inside the game's reach of
-    # it, to press it, as at the study desk.
+    # HagravenBloodbowl01, a stone bowl on a stand of branches (bounds 24 units
+    # each way, 68 tall): somebody stands in front of it, inside the game's
+    # reach of it, to press it, as at the study desk.
     'altar': {'base': 0x18033, 'edid': 'ThornswoodActivatorHagravenAltar', 'name': 'hagraven altar',
               'user': (-30.0, -85.0, 30.0, -25.0), 'flat': 8.0, 'reach': 900, 'step': 16},
     'cook': {'base': 0x1010B3, 'plugin': 'Skyrim.esm', 'edid': 'CraftingCookingPotSm', 'name': 'cooking pot',
