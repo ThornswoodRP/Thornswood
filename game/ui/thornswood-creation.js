@@ -373,7 +373,7 @@
     '& h2 .dim{font:max(12px,calc(var(--size) - .5px)) var(--font)}',
     '& .middle{display:flex;gap:18px;flex:1;min-height:0;padding:16px 18px}',
     '& .side{width:190px;overflow:auto}', '& .side button{overflow:hidden}',
-    '& .side small{display:block;color:var(--faint);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}', '& .side small.ok{color:var(--ok)}',
+    '& .side small{display:block;color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}', '& .side small.ok{color:var(--ok)}', '& .side .on small{color:var(--text)}',
     '& .content{flex:1;min-width:0;overflow:auto;padding-right:4px;display:flex;flex-direction:column;gap:14px}', '& .content>*{flex:none}',
     '& .foot{flex:none;display:flex;align-items:center;gap:8px;padding:12px 18px;border-top:1px solid var(--line)}',
     '& .foot .tsbtn{min-height:30px;padding:0 13px}',

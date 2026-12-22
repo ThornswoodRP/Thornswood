@@ -162,7 +162,7 @@
     });
     return d;
   }
-  function none(words) { return el('div', 'faint', words); }
+  function none(words) { return el('div', 'dim', words); }
 
   function ask(title, parts, words, run) {
     K.cancelLeave();
@@ -263,7 +263,7 @@
   var RULES = [
     '.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}',
     '.tile{display:flex;flex-direction:column;gap:6px;box-sizing:border-box;min-height:62px;padding:10px 12px;border:1px solid var(--line2);border-radius:var(--round);background:var(--panel);overflow-wrap:anywhere}',
-    '.tile>b{color:var(--faint);font:600 max(12px,calc(var(--size) - 1px)) var(--font);letter-spacing:.08em;text-transform:uppercase}',
+    '.card th{color:var(--dim)}', '.tile>b{color:var(--dim);font:600 max(12px,calc(var(--size) - 1px)) var(--font);letter-spacing:.08em;text-transform:uppercase}',
     '.big{color:var(--bright);font:calc(var(--size) * 2) var(--head)}',
     '.tag.dot{gap:5px;margin:0 0 0 6px;vertical-align:middle}',
     '.tag.dot::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--dim)}',
