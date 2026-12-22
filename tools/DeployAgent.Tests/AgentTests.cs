@@ -2332,19 +2332,20 @@ public sealed partial class AgentTests : IDisposable
         e.Store = Temp();
         e.TurnSeconds = 10;
         e.Watch = Temp();
-        File.WriteAllText(Path.Combine(live.Root, "scam_native.node"), "the live engine");
-        File.WriteAllText(Path.Combine(live.Root, "server-settings.json"), """
+        File.WriteAllText(Path.Join(live.Root, "scam_native.node"), "the live engine");
+        File.WriteAllText(Path.Join(live.Root, "server-settings.json"), """
             {"port":7777,"dataDir":"data","name":"Thornswood Live","password":"live-secret","loadOrder":["Skyrim.esm"],
              "discordAuth":{"botToken":"LIVE-TOKEN"},"masterKey":"LIVE-KEY","thornswoodRequirePass":true,"offlineMode":false}
             """);
-        File.WriteAllText(Path.Combine(live.Root, "data", "Skyrim.esm"), "the live plugin");
+        File.WriteAllText(Path.Join(live.Root, "data", "Skyrim.esm"), "the live plugin");
         cfg.Environments["main"] = e;
         var http = new HttpClient(gh);
+        owned.Add(http);
         var servers = new Dictionary<string, Server> { ["dev"] = new(cfg.Environments["dev"], http), ["main"] = new(e, http) };
-        BotPass? made = null;
-        var tasks = new FakeTasks(() => work(made!));
+        BotPass? pass = null;
+        var tasks = new FakeTasks(() => work(pass!));
         var a = new Agent(cfg, new GitHub(FakeGitHub.Api, "O/R", new StaticToken("t"), http), new FakeVerifier(), servers, "1.0.0", "", l => { lock (said) said.Add(l); }) { Host = "box", Tasks = tasks };
-        a.MakeBotPass = env => made = new BotPass(env, tasks) { Tick = TimeSpan.FromMilliseconds(20), InUse = () => (new(), new()) };
+        a.MakeBotPass = env => pass = new BotPass(env, tasks) { Tick = TimeSpan.FromMilliseconds(20), InUse = () => (new(), new()) };
         var ran = gh.AddDeployment("Main", Commit, "{\"release\":\"build-1\",\"run\":1}");
         gh.StatusesById[ran] = new() { new JsonObject { ["state"] = "success", ["description"] = "x" } };
         return (a, gh, dev, live, new BotPass(cfg.Environments["dev"], tasks));
@@ -2359,9 +2360,9 @@ public sealed partial class AgentTests : IDisposable
         string? engine = null, gamemode = null;
         var (a, gh, dev, live, bp) = MakeBoth(bp =>
         {
-            seen = JsonNode.Parse(File.ReadAllText(Path.Combine(bp.ServerDir, "server-settings.json")))!.AsObject();
-            engine = File.ReadAllText(Path.Combine(bp.ServerDir, "scam_native.node"));
-            gamemode = File.ReadAllText(Path.Combine(bp.ServerDir, "gamemode.js"));
+            seen = JsonNode.Parse(File.ReadAllText(Path.Join(bp.ServerDir, "server-settings.json")))!.AsObject();
+            engine = File.ReadAllText(Path.Join(bp.ServerDir, "scam_native.node"));
+            gamemode = File.ReadAllText(Path.Join(bp.ServerDir, "gamemode.js"));
             return WriteResult(bp, true);
         });
         Assert.True(a.TriesHotfixes);
@@ -2379,7 +2380,7 @@ public sealed partial class AgentTests : IDisposable
         Assert.DoesNotContain("live-secret", seen.ToJsonString());
         Assert.Equal(before, live.Read("gamemode.js"));
         Assert.Equal(devBefore, dev.Read("gamemode.js"));
-        Assert.Empty(Directory.GetFiles(Path.Combine(live.Root, "data"), "deploy-*.log"));
+        Assert.Empty(Directory.GetFiles(Path.Join(live.Root, "data"), "deploy-*.log"));
         // Answered once.
         await a.PassHotfix(default);
         HasStates(gh, dev, id, "in_progress,success");
@@ -2445,7 +2446,7 @@ public sealed partial class AgentTests : IDisposable
         string? copyTree = null;
         var (a, gh, s, bp) = MakeWithPass(bp =>
         {
-            seen = JsonNode.Parse(File.ReadAllText(Path.Combine(bp.ServerDir, "server-settings.json")))!.AsObject();
+            seen = JsonNode.Parse(File.ReadAllText(Path.Join(bp.ServerDir, "server-settings.json")))!.AsObject();
             copyTree = string.Join("\n", Directory.GetFiles(bp.RunDir, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(bp.RunDir, f).Replace('\\', '/')).Order(StringComparer.Ordinal));
             return WriteResult(bp, true);
         });

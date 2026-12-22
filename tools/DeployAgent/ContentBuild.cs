@@ -127,7 +127,7 @@ public sealed class ContentBuild(EnvConfig env, GitHub writer, IGate gate, strin
             return new Outcome("failure", $"not put up: Build-Content built {key[..12]} from {Short(commit)}, not the hotfix {Short(hotfix)}'s {asked[..12]}");
 
         var own = queued != "" ? "queue-" : hotfix != "" ? "hotfix-" : "";
-        var dir = Path.Combine(env.Root, own + server, key);
+        var dir = Path.Join(env.Root, own + server, key);
         var (files, why) = Read(dir, key, server);
         if (files == null) return new Outcome("failure", $"not put up: the build kept as {key[..12]} {why}");
         logf($"build {key[..12]} of {Short(commit)}: {files.Count} files, held to its build.json");
