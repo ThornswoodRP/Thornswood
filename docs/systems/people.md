@@ -38,6 +38,11 @@ P, for a friend or anybody near you. Hide every name, in the Esc menu, hides
 every name. A staff silence is everybody's,
 and the person cannot lift it.
 
+In third person your own name is over your own head too, as other people
+see it: it goes while you sneak and under an outfit that hides who you
+are. It also goes while a window is open over you. Your own name, on
+Settings, Screen in the Esc menu, hides it for you alone (#9832).
+
 Skyrim's sneak eye does not answer to other people (#8596). It opens
 for an NPC that has spotted you, never for a person turning your way.
 Whether somebody noticed you sneaking is theirs to play. Each person near
