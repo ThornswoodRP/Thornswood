@@ -3271,6 +3271,38 @@ function Use-SeasonedRecipes($recipes, $seasoning) {
 }
 Ok ("{0} seasoned recipes take their exact source inputs and conditions before Last is built" -f (Use-SeasonedRecipes $recipes $seasoning))
 
+# #9612: the tomes of a mod's spells (game\data\mod-tomes.json, Odin's on
+# Patrick's page of 20 December 2026) are shells in Content too, because
+# Content keeps its five masters and cannot name the mod's tome. Last gives
+# each the tome, a Roll of Paper, an Inkwell and the soul gem of its rank at
+# the writing desk (Build-LastPlugin.py, mod_tome_pairs), the same recipe the
+# College's tomes have in Content, and this reads it that way before Last is
+# built. Set whole, so a pass with Last already in the order reads the same.
+$modTomesPath = Join-Path $PSScriptRoot '..\..\game\data\mod-tomes.json'
+$modTomes = ([IO.File]::ReadAllText($modTomesPath) | ConvertFrom-Json -AsHashtable).tomes
+$MOD_TOME_GEM = @{ novice = '2e4e2:Skyrim.esm'; advanced = '2e4e4:Skyrim.esm'; expert = '2e4f4:Skyrim.esm'; master = '2e4fc:Skyrim.esm' }
+function Use-ModTomeRecipes($recipes, $modTomes) {
+    $applied = 0
+    foreach ($row in $modTomes) {
+        $target = [string]$row.recipe
+        if (-not $recipes.Contains($target) -or $recipes[$target].Edid -ne [string]$row.editorId -or
+            -not $MOD_TOME_GEM.ContainsKey([string]$row.rank)) {
+            throw ("mod tome recipe {0} ({1}) is not in the load order as that shell, or its rank is not one" -f $target, $row.editorId)
+        }
+        $own = $recipes[$target]
+        $inputs = @(
+            [pscustomobject]@{ Desc = '33761:Skyrim.esm'; Count = 1 },
+            [pscustomobject]@{ Desc = '4c3c6:Skyrim.esm'; Count = 1 },
+            [pscustomobject]@{ Desc = $MOD_TOME_GEM[[string]$row.rank]; Count = 1 })
+        $own.InputList = $inputs; $own.Inputs = $inputs.Count; $own.Coct = $inputs.Count
+        $own.OutDesc = [string]$row.tome; $own.Count = 1; $own.BenchDesc = '24000:Thornswood-Content.esp'
+        $own.Conditions = @()
+        $applied++
+    }
+    return $applied
+}
+Ok ("{0} tomes of a mod's spells take paper, ink and their soul gem at the writing desk before Last is built" -f (Use-ModTomeRecipes $recipes $modTomes))
+
 # ------------------------------------------------- the re-costed counts --
 #
 # THE RE-COSTED COUNTS (#613, #5191). Thornswood-Last.esp carries each recipe
