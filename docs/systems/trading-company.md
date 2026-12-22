@@ -116,7 +116,7 @@ well as race locked. They are named on [Cut items](cut-items.md).
 ## Its pages
 
 The company's group has two pages no other faction has, in the Esc menu
-under the company's name, for a member whose role may read (Patrick, 21
+under the company's name, for a member whose role may read (Patrick, 16
 Dec 2026).
 
 - **Hauls**: every haul on every hold's board, with its cargo, where it
