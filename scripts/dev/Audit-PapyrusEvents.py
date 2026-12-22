@@ -823,7 +823,10 @@ def server_storage(rule, data_dir, stats, index=None):
 # ---------------------------------------------------------------------------
 # The audit
 
-def audit(data_dir, plugins_txt, rule):
+def audit(data_dir, plugins_txt, rule, stopped_quests=()):
+    """stopped_quests, as (plugin in lower case, form id), are quests the
+    caller knows never start: the server sends their scripts and their
+    aliases' nothing (#8866). Without it every quest counts as started."""
     stats = defaultdict(int)
     stats['unreadable archives'] = []
     stats['unreadable server archives'] = []
@@ -912,9 +915,10 @@ def audit(data_dir, plugins_txt, rule):
                     slot = if_loaded.setdefault(e, {'plugins': set(), 'scripts': set()})
                     slot['plugins'].add(plugin)
                     slot['scripts'].add((plugin, got['name'].lower()))
+                idle = kinds[k] == 'QUST' and k[:2] in stopped_quests
                 if name.lower() not in on_server or name.lower() in rule.drops:
                     server['notLoaded'].add(name)
-                elif sent:
+                elif sent and not idle:
                     server['fires'].setdefault(got['name'], set()).update(sent)
                 else:
                     server['loadedNeverSent'].add(name)

@@ -699,6 +699,109 @@ yes('and a recorded one that is no longer missing is named for taking out of the
     /1 script\(s\) missing-listed\.json lists as missing are here now/.test(goesOn.stdout));
 
 // ---------------------------------------------------------------------------
+// The crime table judges a piece of a quest by its quest (#8866): it said no
+// quest's script runs at all, while the server runs the stages of a quest
+// that starts with the game. Six quests, each with a piece that adds a bounty:
+// one starts with the game, one Thornswood-Last.esp stops, one only a script
+// or the Story Manager starts, and a line of dialogue, a scene and a perk.
+
+(function () {
+  const CRIME = path.join(ROOT, 'crime');
+  fs.mkdirSync(path.join(CRIME, 'Scripts'), { recursive: true });
+  fs.copyFileSync(path.join(DATA, 'Scripts', 'Form.pex'), path.join(CRIME, 'Scripts', 'Form.pex'));
+  fs.copyFileSync(path.join(DATA, 'Scripts', 'Quest.pex'), path.join(CRIME, 'Scripts', 'Quest.pex'));
+  for (const m of ['Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm']) {
+    fs.writeFileSync(path.join(CRIME, m), plugin([], [], true));
+  }
+  ['QF_Starts', 'QF_Stopped', 'QF_Waits', 'TIF_Stopped', 'TIF_Starts', 'TIF_Nowhere', 'SF_Stopped', 'PRKF_Free'].forEach(function (n) {
+    fs.writeFileSync(path.join(CRIME, 'Scripts', n + '.pex'), script(n, '', { Fragment_0: handler([callOn('::temp0', 'ModCrimeGold', [op.int(5)])]) }));
+  });
+  ['QS_Starts', 'QS_Stopped'].forEach(function (n) {
+    fs.writeFileSync(path.join(CRIME, 'Scripts', n + '.pex'), script(n, 'Quest', { OnInit: handler([callOn('::temp0', 'SetCrimeGold', [op.int(5)])]) }));
+  });
+  const dnam = function (on) { return sub('DNAM', cat([u16le(on ? 0x111 : 0x110), Buffer.alloc(10)])); };
+  const next = function () { return sub('NEXT', Buffer.alloc(0)); };
+  // What Build-LastPlugin.py puts first among a stopped quest's conditions.
+  const lastPy = py(['-c', 'import importlib.util, sys\n' +
+    's = importlib.util.spec_from_file_location("last", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)\n' +
+    's = importlib.util.spec_from_file_location("crime", sys.argv[2]); c = importlib.util.module_from_spec(s); s.loader.exec_module(c)\n' +
+    'print(m.NEVER_TRUE.hex(), c.NEVER_TRUE == m.NEVER_TRUE and c.START_GAME_ENABLED == m.START_GAME_ENABLED)',
+    path.join(REPO, 'scripts', 'mods', 'Build-LastPlugin.py'), path.join(REPO, 'scripts', 'dev', 'Build-CrimeTable.py')]);
+  const [neverHex, sameStop] = String(lastPy.stdout).trim().split(' ');
+  yes('the crime table knows a stopped quest by what Build-LastPlugin.py writes', sameStop === 'True');
+  if (sameStop !== 'True') { console.log(String(lastPy.stdout) + String(lastPy.stderr)); }
+  const never = sub('CTDA', Buffer.from(neverHex || '', 'hex'));
+  const other = sub('CTDA', Buffer.alloc(32));
+  const questRec = function (fid, name, on, file, scripts, conditions) {
+    return rec('QUST', fid, [edid(name), vmad(scripts, questTail(file, [])), dnam(on), next()].concat(conditions || []));
+  };
+  fs.writeFileSync(path.join(CRIME, 'Story.esp'), plugin(['Skyrim.esm'], [
+    grup('QUST', [
+      questRec(0x01000800, 'StartsQuest', true, 'QF_Starts', ['QS_Starts']),
+      questRec(0x01000801, 'StoppedQuest', true, 'QF_Stopped', ['QS_Stopped'], [other]),
+      questRec(0x01000802, 'WaitsQuest', false, 'QF_Waits', [], [other]),
+    ]),
+    grup('DIAL', [
+      rec('DIAL', 0x01000810, [edid('StoppedTopic'), sub('QNAM', u32le(0x01000801))]),
+      grup(0x01000810, [rec('INFO', 0x01000811, [vmad([], infoTail('TIF_Stopped'))])], 7),
+      rec('DIAL', 0x01000812, [edid('StartsTopic'), sub('QNAM', u32le(0x01000800))]),
+      grup(0x01000812, [rec('INFO', 0x01000813, [vmad([], infoTail('TIF_Starts'))])], 7),
+    ]),
+    grup('SCEN', [rec('SCEN', 0x01000820, [edid('StoppedScene'), vmad([], scenTail('SF_Stopped')), sub('PNAM', u32le(0x01000801))])]),
+    grup('PERK', [rec('PERK', 0x01000830, [edid('FreePerk'), vmad([], perkTail('PRKF_Free'))])]),
+  ]));
+  fs.writeFileSync(path.join(CRIME, 'Thornswood-Last.esp'), plugin(['Skyrim.esm', 'Story.esp'], [
+    grup('QUST', [questRec(0x01000801, 'StoppedQuest', false, 'QF_Stopped', ['QS_Stopped'], [never, other])]),
+  ]));
+  const crimeList = path.join(ROOT, 'crime-plugins.txt');
+  fs.writeFileSync(crimeList, '*Story.esp\r\n*Thornswood-Last.esp\r\n');
+  const crimeRead = function (name, recordFile) {
+    const out = path.join(ROOT, name + '.json');
+    const args = [path.join(REPO, 'scripts', 'dev', 'Build-CrimeTable.py'), '--check', '--json', out,
+      '--data', CRIME, '--plugins', crimeList, '--known-missing', none];
+    const ran = py(recordFile ? args.concat(['--record', recordFile]) : args);
+    let t = null;
+    try { t = JSON.parse(fs.readFileSync(out, 'utf8')).scripts.scripts; } catch (e) { t = null; }
+    if (!t) { console.log(String(ran.stdout) + String(ran.stderr)); }
+    return t || {};
+  };
+  const T = crimeRead('crime-read');
+  const at = function (t, n) { return t[n] || { canFire: [], server: [], serverHas: [], quests: [], why: '' }; };
+  yes('a stage piece of a quest that starts with the game can run, in a person\'s game and on the server',
+      same(at(T, 'QF_Starts').canFire, ['a stage of StartsQuest, which starts with the game']) &&
+      same(at(T, 'QF_Starts').server, ['a stage of StartsQuest, which starts with the game']));
+  yes('one of a quest Thornswood-Last.esp stops cannot, on either, and the table names the quest and what stops it',
+      at(T, 'QF_Stopped').canFire.length === 0 && at(T, 'QF_Stopped').server.length === 0 &&
+      at(T, 'QF_Stopped').why === 'a stage of StoppedQuest, which Thornswood-Last.esp stops' &&
+      same(at(T, 'QF_Stopped').quests, [{ edid: 'StoppedQuest', from: 'Thornswood-Last.esp', quest: '801:Story.esp', starts: 'stopped' }]));
+  yes('one of a quest that waits to be started counts as able to run: nothing here stops it',
+      same(at(T, 'QF_Waits').canFire, ['a stage of WaitsQuest, which starts when something starts it']));
+  yes('a line of dialogue and a scene are judged by the quest they belong to, and the server runs neither',
+      at(T, 'TIF_Stopped').canFire.length === 0 && at(T, 'SF_Stopped').canFire.length === 0 &&
+      same(at(T, 'TIF_Starts').canFire, ['a dialogue line of StartsQuest, which starts with the game']) &&
+      at(T, 'TIF_Starts').server.length === 0);
+  yes('a perk\'s piece, which no quest owns, counts as able to run', same(at(T, 'PRKF_Free').canFire, ['a perk no quest owns']));
+  yes('a piece no record carries says so', at(T, 'TIF_Nowhere').canFire.length === 0 &&
+      at(T, 'TIF_Nowhere').why === 'no record in the load order carries it');
+  yes('a quest\'s own script runs on the server when the quest starts with the game, and not when it is stopped',
+      same(at(T, 'QS_Starts').server, ['OnInit']) && at(T, 'QS_Stopped').server.length === 0);
+  yes('and the server has none of the functions they call, which the table says',
+      Object.keys(T).length === 10 && Object.keys(T).every(function (n) { return T[n].serverHas.length === 0; }) &&
+      /has none of the functions/.test(at(T, 'QF_Starts').why));
+  const withGold = JSON.parse(fs.readFileSync(path.join(REPO, 'records', 'papyrus-events.json'), 'utf8'));
+  withGold.server.bountyNatives.registered = ['ModCrimeGold'];
+  const goldRecord = path.join(ROOT, 'with-gold.json');
+  fs.writeFileSync(goldRecord, JSON.stringify(withGold));
+  const G = crimeRead('crime-gold', goldRecord);
+  yes('a server that had ModCrimeGold is named on each script that calls it',
+      same(at(G, 'QF_Starts').serverHas, ['modcrimegold']) && at(G, 'QS_Starts').serverHas.length === 0);
+  withGold.server.attachesTo = ['references'];
+  fs.writeFileSync(goldRecord, JSON.stringify(withGold));
+  yes('a server that attached nothing to quests would run no stage',
+      at(crimeRead('crime-old', goldRecord), 'QF_Starts').server.length === 0);
+})();
+
+// ---------------------------------------------------------------------------
 // bsa.lz4_frame on frames built by hand.
 
 const CODE = [

@@ -10,13 +10,25 @@ authored work; they are no longer a restriction against adding quests.
 Guild work offered by each trader has Offered and Taken tabs. Completed work shows its live return wait. Leaving work starts a configurable wait (one hour by default); any longer supply interval or outstanding-goods obligation is still enforced. Admins can set each kill reward for new takers or current takers through Staff Rules, Quests. New payments are minted when work is verified, within the existing shared account allowance for expanded work.
 The expanded roster and quest catalogue are not released yet.
 
-Quests this server runs. Papyrus quests do not run, so a vanilla
+Quests this server runs. The vanilla quests are stopped, so a vanilla
 quest journal does not open. The offer, the turn-in, and the unlock
 are the server's. The vanilla quests themselves, and the gate, door and
 arrival talk in them, are stopped from starting in each person's game by
 `Thornswood-Last.esp` (#2468), except the creature voices; so are the
 collection's own mod quests with that kind of talk
 (`game/data/last-plugin-policy.json`).
+
+The server runs the scripts of a game quest too, since the engine
+change of 7 December 2026 (#8191, #8192): the quest's own, its
+aliases' and its stage pieces. It runs them for a quest that starts
+with the game, for one a script on the server starts, and for one that
+was running when the server last saved. With the vanilla quests
+stopped, that leaves the creature voices and the collection's mod
+quests that start with the game and are not stopped. Dialogue, scenes,
+packages and perks run nothing on the server. Which scripts it can run
+is `records/papyrus-events.json`, and the crime table
+([People who are not people](npcs.md)) judges each quest piece by the
+quest it belongs to (#8866).
 
 A trader of that hold's [Merchant's Guild](merchants-guild.md) gives
 them. Staff do not. A supply quest comes from any trader who buys the
@@ -198,8 +210,7 @@ over them and their quest steps are refused until it is put right.
 The remaining scarce places and scene objects have been selected in
 [Custom quest places](quest-locations.md), with exact source references,
 counts, cooldowns and the distinction between existing sources and the
-dedicated markers now authored in Content. The existing Farmer orchard interaction is bound in source; availability still requires the merged sections to be delivered. A dragon is not a bounty. Papyrus
-quests do not run.
+dedicated markers now authored in Content. The existing Farmer orchard interaction is bound in source; availability still requires the merged sections to be delivered. A dragon is not a bounty.
 
 The [crimson work](merchant-crimson-work.md) now connects its eight existing Blackreach plants to the Winterhold Alchemist, using the original Gatherer rules, shared ten-minute returns, ask 3/cap 8 and 12-hour personal rest. No orchard planting or cultivation mechanics are included. Source activation still requires a release.
 
