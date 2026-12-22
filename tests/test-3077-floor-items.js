@@ -23,7 +23,8 @@
 
     T  the builder's floor types are the item types the engine reloots
        (forbiddenReloot in both deploy scripts), and its coin purses are every
-       coin-giving flora in game/data/harvests.json, no more
+       coin-giving flora in game/data/harvests.json, no more, each asked for
+       only where its own plugin is read (#9902)
     M  the manifest counts the floor items it switched off, and its counts
        agree with each other
     P  every placed reference in the plugin but the three town gates and the
@@ -49,6 +50,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { spawnSync } = require('child_process');
 const zlib = require('zlib');
 const ROOT = path.join(__dirname, '..');
 const { made: makeLast, declaredReferenceEdits } = require('./last-plugin-made.js');
@@ -63,6 +65,14 @@ const COMPRESSED = 0x00040000, DISABLED = 0x800, DELETED = 0x20;
 
 let pass = 0, fail = 0;
 function yes(w, c) { if (c) { pass++; console.log('PASS  ' + w); } else { fail++; console.log('FAIL  ' + w); } }
+/** What python printed, or null when it stopped, with why. */
+function python(args) {
+  for (const exe of ['python', 'py', 'python3']) {
+    const p = spawnSync(exe, args, { encoding: 'utf8', cwd: ROOT });
+    if (!p.error) { if (p.status) { console.log(p.stderr); } return p.status ? null : p.stdout; }
+  }
+  return null;
+}
 // A check that reads the plugin's records, only where it was made.
 function yesR(w, c) { if (made.buf) { yes(w, c()); } }
 
@@ -132,6 +142,23 @@ const coin = Object.keys(un).filter((k) => {
 }).sort();
 yes('T4 the coin purses are every coin-giving flora in harvests.json (' + coin.length + ')',
     coin.length === 7 && JSON.stringify(purses.slice().sort()) === JSON.stringify(coin.map((k) => k.toLowerCase()).sort()));
+// The copies of the game's own places ask floor_bases over the five masters
+// alone, where the fishing plugin is not read (#9902).
+const rule = python(['-I', '-c', `
+import importlib.util, json
+from types import SimpleNamespace
+spec = importlib.util.spec_from_file_location('last', 'scripts/mods/Build-LastPlugin.py')
+L = importlib.util.module_from_spec(spec); spec.loader.exec_module(L)
+names = sorted({g[0] for g in L.COIN_PURSES} | {'skyrim.esm'})
+def ask(read, gone=None):
+    win = {(b'FLOR', g): SimpleNamespace(flags=0, pi=0) for g in L.COIN_PURSES if g[0] in read and g != gone}
+    try: return len(L.floor_bases([], win, {n: n for n in read}))
+    except SystemExit: return 'stop'
+print(json.dumps([ask(names), ask(['skyrim.esm']), [ask(names, g) for g in L.COIN_PURSES]]))
+`]);
+const got = rule ? JSON.parse(rule) : [];
+yes('T5 every purse is asked for in the whole load order, and in the game\'s own files their six', got[0] === 7 && got[1] === 6);
+yes('T6 a purse its own plugin does not hold stops the build', !!got[2] && got[2].every((r) => r === 'stop'));
 
 // ---------------------------------------------------------------- M
 const fl = manifest.floorItems || null;

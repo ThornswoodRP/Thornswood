@@ -2061,7 +2061,12 @@ def quest_satchels(plugins, win, rn, blocked):
 def floor_bases(plugins, win, canon):
     """{base: what it is} for every base whose placed references may not lie in
     the world (#3077): the item types, a light only when it can be carried,
-    and the coin purses. win has to hold FLOOR_TYPES and FLOR."""
+    and the coin purses. win has to hold FLOOR_TYPES and FLOR.
+
+    The copies of the game's own places (dungeon_copies.py) ask this over the
+    five masters alone, where the fishing plugin and its purse are not read
+    (#9902). So a purse is owed by the plugin it belongs to: when that plugin
+    is read and has no such purse, the list is wrong and the build stops."""
     out = {}
     for (tag, gid), e in win.items():
         if tag not in FLOOR_TYPES or e.flags & DELETED:
@@ -2072,6 +2077,8 @@ def floor_bases(plugins, win, canon):
                 continue
         out[gid] = tag.decode()
     for g in COIN_PURSES:
+        if g[0] not in canon:
+            continue
         if (b'FLOR', g) not in win:
             raise SystemExit('STOP. no plugin has the coin purse %s. Read game/data/harvests.json again '
                              'and change COIN_PURSES. Nothing was written.' % desc_of(g, canon))
