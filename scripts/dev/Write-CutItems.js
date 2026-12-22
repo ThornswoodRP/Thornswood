@@ -238,7 +238,24 @@ const MOD_POLE = 'The fishing mod\'s pole. The fisher page plans Thornswood-Cont
 // the first pass kept its four Skyforge pieces as the set's one recipe each.
 const BURIAL_SET = 'The Ancient Nord burial set, found in the barrows and never made (Patrick, 26 October 2026, ' +
   'issue #4676). Not made. The reference stays here so it can come back for an event.';
+// Two inputs nobody here has, and so no recipe that asks for them is made
+// (Patrick, 22 December 2026, A on q-9760-missing-ingredients, issue #9760):
+// no person's heart is taken, and no dragon is in the world to give scales
+// (dragons are cut, above). The rows came back with their plugins (#9569),
+// and nothing makes either input.
+const HUMAN_HEART = 'Asks for a Human Heart, and no person\'s heart is taken here (Patrick, 22 December 2026, ' +
+  'issue #9760). Not found and not made. The reference stays here so it can come back for an event.';
+const DRAGON_SCALES = 'Asks for Dragon Scales, and no dragon is in the world to give them (Patrick, 22 December 2026, ' +
+  'issue #9760). Not found and not made. The reference stays here so it can come back for an event.';
 const CUT_SINCE = {
+  '21479:Hothtrooper44_ArmorCompilation.esp': HUMAN_HEART,
+  '2147d:Hothtrooper44_ArmorCompilation.esp': HUMAN_HEART,
+  '272fc:Immersive Weapons.esp': HUMAN_HEART,
+  '272fd:Immersive Weapons.esp': HUMAN_HEART,
+  '478d2:Immersive Weapons.esp': HUMAN_HEART,
+  '23914:Hothtrooper44_ArmorCompilation.esp': DRAGON_SCALES,
+  '23916:Hothtrooper44_ArmorCompilation.esp': DRAGON_SCALES,
+  '23917:Hothtrooper44_ArmorCompilation.esp': DRAGON_SCALES,
   '1f24f:FishingInSkyrim.esp': MOD_POLE,
   '2180d:FishingInSkyrim.esp': MOD_POLE,
   '1f252:FishingInSkyrim.esp': MOD_POLE + ' It also asked for dragon bone, which is cut.',

@@ -71,6 +71,14 @@ way, from the same paper, ink and soul gems, at the rank of their tome's
 level: Patrick put Odin's spells in the book on 20 December 2026 (issue
 9612).
 
+## The Daedra Heart
+
+A Conjuration mage at master writes a Daedra Heart at the writing desk,
+from an empty grand soul gem, void salts and fire salts. No dremora
+stands in the world to give one, and the Edgewright's Daedric blades
+and the Daedric staves ask for it (Patrick, 22 December 2026, issue
+9760).
+
 ## How the schools climb
 
 Casting is not counted. Three things are.
