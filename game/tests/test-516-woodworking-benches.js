@@ -237,10 +237,13 @@ for (const [id, rank, materials] of [
     recipe.makes === 24 && recipe.book !== 'cut' && recipe.inputItems.every(row => row.count === 1) &&
     JSON.stringify(recipe.inputItems.map(row => row.item).sort()) === JSON.stringify(materials));
 }
-// And the furniture (#2679): one recipe for each row of game/data/furniture.json
-// whose type is on, written by Add-ContentRecords.py at the same bench.
+// And the furniture (#2679, #9255): one recipe for each row of
+// game/data/furniture.json whose type is on and whose category is made here.
+// The crafting stations are made at the forge, whoever's work they are.
 const furnitureDoc = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'furniture.json'), 'utf8').replace(/^\uFEFF/, ''));
-const furnitureOuts = furnitureDoc.pieces.filter((p) => furnitureDoc.limits.types[p.type])
+const furnitureOn = furnitureDoc.pieces.filter((p) => furnitureDoc.limits.types[p.type]);
+const furnitureStations = furnitureOn.filter((p) => furnitureDoc.categories[p.category].smith).map((p) => p.item + ':Thornswood-Content.esp');
+const furnitureOuts = furnitureOn.filter((p) => furnitureDoc.categories[p.category].bench === 'woodworking')
   .map((p) => p.item + ':Thornswood-Content.esp');
 // And the Woodwright's forge rows #3120 moved to its home bench (movedFrom
 // keeps the forge their mod put them at), and the cook's wooden ladle
@@ -259,7 +262,7 @@ const benchMoved = atBench.filter((r) => r.movedFrom).length;
 const madeMoved = atBench.filter((r) => r.movedFrom && r.book !== 'cut').length;
 const leftAtForge = Object.keys(recipes.recipes || {}).concat(Object.keys(recipes.unowned || {}), Object.keys(recipes.refused || {}))
   .map((k) => (recipes.recipes[k] || (recipes.unowned || {})[k] || (recipes.refused || {})[k]))
-  .filter((r) => r && FORGES.indexOf(r.benchName) >= 0 && r.owner === 'Woodworker');
+  .filter((r) => r && FORGES.indexOf(r.benchName) >= 0 && r.owner === 'Woodworker' && furnitureStations.indexOf(r.out) < 0);
 const ladles = atBench.filter((r) => r.editorId === 'ThornswoodRecipeToolLadle');
 // #5731 adds exactly three native MISC instruments and #7167 the war horn;
 // all four are authored at the woodworking bench. The horn's horker tusk is an advanced hunter's,

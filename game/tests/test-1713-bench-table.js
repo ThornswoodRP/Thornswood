@@ -75,7 +75,7 @@ yes("a bench with no rows and no halves is shut for everybody before the charact
   /if \(!\(Array\.isArray\(bench\.rows\) && bench\.rows\.length\) && !Object\.keys\(halves\)\.length\) \{\s*return 'There is nothing anybody can make here\.';/.test(gm) &&
   gm.indexOf("There is nothing anybody can make here.") < gm.indexOf("const C = globalThis.__thornswoodCharacter;", gm.indexOf("function benchGate(")));
 yes("benchGate asks craftAnswer of the bench's rows, and the row's trade tool (#3162)",
-  /if \(Array\.isArray\(bench\.rows\)\) \{[\s\S]{0,200}craftRow\(bench\.rows\[i\]\)[\s\S]{0,100}!craftAnswer\(actorId, row\)\.refusal && toolFree\(benchToolKey\(row\)\)\) \{ return null; \}/.test(gm));
+  /if \(Array\.isArray\(bench\.rows\)\) \{[\s\S]{0,200}craftRow\(bench\.rows\[i\]\)[\s\S]{0,120}craftAnswer\(actorId, row\)\.refusal\) \{ continue; \}[\s\S]{0,80}if \(!toolFree\(benchToolKey\(row\)\)\) \{ continue; \}/.test(gm));
 
 // The page's bench table: | Bench | Who |.
 const rows = {};
