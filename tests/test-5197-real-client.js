@@ -1553,7 +1553,7 @@ foreach ($scan in @(1,23,36)) {
   yes('  the trip to the inn is skipped when the character is in it already', bed > 0 && dev[bed - 1].for === 'cell' && dev[bed - 1].in === false && dev[bed - 1].skip === 3 &&
       dev[bed + 1].menu === 'Loading Menu' && dev[bed + 1].skip === 1 && dev[bed + 2].for === 'world' && dev[bed + 3].for === 'cell' && dev[bed + 3].in !== false);
   const jShut = dev.findIndex(function (x, i) { return i > cut && x.do === 'page' && /isOpen\(\)\?'shut'/.test(x.js || ''); });
-  yes('  and J shutting our journal is checked, not only the game\'s', jShut > cut && dev[jShut - 1].code === 36);
+  yes('  and Escape shutting our journal is checked, not only the game\'s', jShut > cut && dev[jShut - 1].code === 1);
 }
 // Mining (#4549): equip gives the pickaxe once when the pack has none, then
 // equips and draws it; a held key goes as { code, hold, with }; the watches
@@ -1943,8 +1943,8 @@ foreach ($scan in @(1,23,36)) {
   yes('  and every step after that carries its test task, but the tidy steps and the end', tt.slice(cut + 1, tasksEnd).every(function (x) { return x.task !== undefined; }) &&
       tt.slice(tasksEnd, -1).every(function (x) { return x.tidy === true && x.task === undefined; }) && tt[tt.length - 1].do === 'end');
   // The journal tasks (2135, 5429, 2563) press what the panel draws, so
-  // every id and button they name is one thornswood-journal.js makes, J is
-  // the front's journal key, and the limits they check are the panel's.
+  // every id and button they name is one thornswood-journal.js makes, they
+  // reach it through the Esc menu, and the limits they check are the panel's.
   const jsOf = function (task) { return tt.filter(function (x) { return x.task === task && x.do === 'page'; }).map(function (x) { return x.js; }).join('\n'); };
   const jr = read(path.join('game', 'ui', 'thornswood-journal.js'));
   const front = read(path.join('game', 'plugins', 'thornswood-front.js'));
@@ -1955,8 +1955,11 @@ foreach ($scan in @(1,23,36)) {
   const verbs = (jAll.match(/act\('[a-z]+'\)/g) || []).map(function (v) { return v.slice(5, -2); });
   yes('  and only its buttons', verbs.length >= 3 && verbs.every(function (v) { return jr.indexOf('data-do="' + v + '"') >= 0; }) &&
       /data-new="1"/.test(jr) && /data-book="/.test(jr) && /data-page="/.test(jr));
-  yes('  J is the journal key they press', tt.filter(function (x) { return [2135, 5429, 2563].indexOf(x.task) >= 0 && x.do === 'key' && !x.ifMenu; }).every(function (x) { return x.code === 36; }) &&
-      /iniNumber\(ini, 'JournalKey', 36\)/.test(front));
+  const opens = function (x) { return x.do === 'page' && /thornswoodMenu;return M&&M\.openTab\('journal'\)/.test(x.js); };
+  yes('  they open the menu on the journal and shut it with Escape, for no key is the journal\'s until somebody picks one',
+      [2135, 5429, 2563].every(function (n) { return tt.some(function (x) { return x.task === n && opens(x); }); }) &&
+      tt.concat(dev).filter(function (x) { return [2135, 5429, 2563, 1016].indexOf(x.task) >= 0 && x.do === 'key'; }).every(function (x) { return x.code === 1; }) &&
+      !/JournalKey/.test(front) && /openTab: function \(key\)/.test(read(path.join('game', 'ui', 'thornswood-menu.js'))));
   yes('  a page holds 4,000 characters, as the long-page task checks', /var PAGE_CHARS = 4000;/.test(jr) && /maxLength!==4000/.test(jsOf(2563)));
   yes('  and the presses of New are judged after the panel\'s wait for an answer', /var NEW_WAIT_MS = 3000;/.test(jr) &&
       tt.filter(function (x) { return x.task === 2135 && x.for === 'time'; }).every(function (x) { return x.ms > 3000; }));

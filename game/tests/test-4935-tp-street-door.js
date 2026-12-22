@@ -68,8 +68,10 @@ Object.keys(IDS).forEach(function (d) {
 });
 
 function rig(globals) {
-  const a = src.indexOf('  function places() {');
-  const b = src.indexOf('\n  function round1(', a);
+  // The teleport block's places() is the last one before its round1(v): the
+  // dungeon rumours (#8113) have a places() of their own earlier in the file.
+  const b = src.indexOf('\n  function round1(v)');
+  const a = b >= 0 ? src.lastIndexOf('  function places() {', b) : -1;
   if (a < 0 || b < 0) { return null; }
   const fn = new Function(
     'PASSAGES', 'HALL', 'BUILDING_BY_DOOR', 'BUILDING_NAME', 'BUILDING_CODE', 'DATA', 'g', 'idOf', 'mp', 'log', 'Object', 'String',

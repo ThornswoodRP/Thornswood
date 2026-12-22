@@ -14,8 +14,10 @@
 //    A relog in the middle keeps the steep, as it keeps a boil (#5047): the
 //    first fire report after the return makes the dye or loses it.
 // T: A TAILOR'S JOB (Patrick, 18 Oct). Only the list's halves may steep, asked
-//    the way a bench asks; anybody else is told whose work it is, nothing is
-//    taken, and their boil still runs. Using a dye stays anybody's.
+//    the way a bench asks; anybody else's press only cooks: nothing about dye
+//    is said (#9499), nothing is taken, and their boil still runs. A steep
+//    whose maker is no longer a tailor when it is done says whose work it is.
+//    Using a dye stays anybody's.
 // W: THE WATER. Where a bottle's water came from is its own record (#4790):
 //    a dye takes a bottle of Clean Water as its inputs say, and nothing
 //    is counted on the person. With a dye and a boil on one press the dye
@@ -282,7 +284,7 @@ const BOWL = idFor(DATA.item);
   W.mp.set(A, 'inventory', { entries: packWith(brown, [{ baseId: idFor(RIVER_WATER), count: 1 }]) });
   W.needs[A] = { fire: 10, boilFrom: W.clock, boilFire: true };
   const line = W.HD.pressed(A, COOK);
-  yes('T1 somebody who is not a tailor pressing E with a dye\'s inputs is told whose work it is', line === NOT, line);
+  yes('T1 somebody who is not a tailor pressing E with a dye\'s inputs is told nothing about dye (#9499)', line === '', line);
   yes('T2 ...no steep starts and nothing is taken', !Object.prototype.hasOwnProperty.call(W.HD.steeps, A) &&
       JSON.stringify(W.mp.get(A, 'inventory').entries) === JSON.stringify(packWith(brown, [{ baseId: idFor(RIVER_WATER), count: 1 }])));
   W.clock += 61000; W.said.length = 0;
@@ -308,7 +310,8 @@ const BOWL = idFor(DATA.item);
   const W2 = world(); people(W2);
   delete W2.g.__thornswoodProgression;
   W2.mp.set(A, 'inventory', { entries: packWith(brown) });
-  yes('T9 without the progression block nobody may steep: the list is closed, not open', W2.HD.pressed(A, COOK) === NOT);
+  yes('T9 without the progression block nobody may steep: the list is closed, not open',
+      W2.HD.pressed(A, COOK) === '' && !Object.prototype.hasOwnProperty.call(W2.HD.steeps, A));
   yes('T10 the line names no half in code: it is built from the list', !/haberdasher|liverywright|tailor'/i.test(
       blockSrc.replace(lift('  // ==== HAIR_DYES ====', '  // ==== end HAIR_DYES ====', blockSrc), '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '')));
 }
@@ -527,9 +530,9 @@ const BOWL = idFor(DATA.item);
   yes('U3 K takes the look prompt\'s person through dyeFor', /dyeFor: function \(who\)/.test(SK) && /dyeTarget = null;   \/\/ and the same/.test(SK));
   yes('U4 P has Dye hair only with dyes, and its words', /dyeButtons\(nr\.id\)/.test(PA) && /verb === 'dye'\) \{ net\('\/hairdye offer '/.test(PA) &&
       /kind === 'dye'\) \{ return 'offers to dye your hair with '/.test(PA));
-  yes('U5 the look prompt offers Dye their hair independently of apprentice eligibility', /row\.hd \? keyRow\('Hair',/.test(FR) &&
+  yes('U5 the look prompt offers Offer hair dye independently of apprentice eligibility', /row\.hd \? keyRow\('Hair',/.test(FR) &&
       /'\|' \+ \(row\.hd \|\| 0\) \+/.test(FR) &&
-      FR.indexOf("lookMatches('Apprentice',e) && apprenticePress()") < FR.indexOf("lookMatches('Hair',e) && hairDyePress()") && /(?:const|let) HAIR_DYE_KEY = SKILLS_KEY;/.test(FR));
+      FR.indexOf("lookMatches('Apprentice',e) && apprenticePress()") < FR.indexOf("lookMatches('Hair',e) && hairDyePress()") && /const LOOK_ACTIONS = \{[^}]*\bHair:1061\b/.test(FR));
   yes('U6 the front does not poll the hair colour: the redraw belongs to the engine fork', !/guard\('hair colour'/.test(FR) &&
       !/hairReadAt|hairSeen/.test(FR));
   // The panels run in a browser; make sure what was added parses.

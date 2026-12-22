@@ -20,8 +20,10 @@ Press Enter to open the game's chat box. Type `/help` or `/commands` to see the 
 - [Buildings, stalls and carts](#buildings-stalls-and-carts)
 - [Built dungeons](#built-dungeons)
 - [The world and the company](#the-world-and-the-company)
+- [Fishing spots](#fishing-spots)
 - [Test progression](#test-progression)
 - [Guild work](#guild-work)
+- [Watching, and the staff pages](#watching-and-the-staff-pages)
 - [Crafting](#crafting)
 - [Somebody down](#somebody-down)
 - [Keeping order](#keeping-order)
@@ -86,7 +88,7 @@ The other needs first account for their elapsed time. The selected value is then
 | `/rankup class`, `/rankup profession [school]` | Advance your current class, or the chosen half or school of your profession, by one rank. Admins may add `for <person>`. See [Test progression](#test-progression) |
 | `/setclass <class>`, `/setprofession <profession> <half or school,school>` | Replace your gathering class or your profession at Novice. Admins may add `for <person>` |
 | `/tp` | Lists the towns you can name |
-| `/tp <place>`, `/goto <place>` | Moves you to a town, a carriage or ferry stop (where the ride puts you down), or any inn, keep, shop or house by its name. Part of the name is enough: `/tp bannered mare`, `/tp mixwater`. A building puts you in front of its street door, on the spot the game puts somebody walking out of it (#8306); a room reached only through another building, like a cellar, in front of that building's street door. Inside only when no street door can be found and you may pass its doors, so a locked house stays locked (#4935) |
+| `/tp <place>`, `/goto <place>` | Moves you to a town, a carriage or ferry stop (where the ride puts you down), or any inn, keep, shop or house by its name. Part of the name is enough: `/tp bannered mare`, `/tp mixwater`. A building puts you in front of its street door, on the spot the game puts somebody walking out of it (#8306); a room reached only through another building, like a cellar, in front of that building's street door. Inside only when no street door can be found and you may pass its doors, so a locked house stays locked (#4935). `/tp misty grove` and `/tp pelagius' mind` go into the two realms no open door leads to, where the game puts somebody who arrives; `/tp <person> <place>` sends somebody there or back out (#9767) |
 | `/give <item> [count]` | Puts it in your pack. Any named item in the load order, gold included, or a form id: `/give iron ore 5`, `/give 12eb7:Skyrim.esm`. Up to 100,000 |
 | `/spawn <creature> [count] [keep]` | Puts it a few steps in front of you, several spread round you. Any named actor, or a form id: `/spawn troll`, `/spawn skeleton 3`, `/spawn 23aba`. Up to 40. It is temporary unless the line ends in `keep`: when it dies its body lies the usual time and then it is gone, and a restart takes it too. `/spawn troll keep` stays (#2623) |
 | `/where` | Your cell, position and facing, for a bug report or a new place. Refused to anybody who is not a tester (#1633) |
@@ -137,7 +139,7 @@ Staff, on a proven connection with a join pass (#7471).
 | Command | What it does |
 | --- | --- |
 | `/unclaim <person>` | Says what that character holds: their buildings, their farm and their storage |
-| `/unclaim <person> property`, `farm`, `storage` or `all` | Ends that part of it, from anywhere, the way they would give it up on K. A building's doors unlock and what is inside stays, and rent they owed stays owed; a farm's ground is anybody's to claim; storage opens for anybody, with what is in it left in it. They are told when they are in the world, and each claim ended is a line in the staff log |
+| `/unclaim <person> property`, `farm`, `storage` or `all` | Ends that part of it, from anywhere, the way they would give it up in the Esc menu. A building's doors unlock and what is inside stays, and rent they owed stays owed; a farm's ground is anybody's to claim; storage opens for anybody, with what is in it left in it. They are told when they are in the world, and each claim ended is a line in the staff log |
 
 A profile number reaches somebody who is not in the world. At a door, Evict
 on the Office tab of the Esc menu still ends the claim on that building, as before.
@@ -179,6 +181,7 @@ A steward runs `/evict`, `/rent` and `/stall end` in their own hold only; staff 
 | Command | What it does |
 | --- | --- |
 | `/evict`, `/rent <gold>`, `/rent -`, `/rent paid <profile> <gold>` | Ends the claim on the door opened in the last minute, sets its rent, takes the rent off, or marks rent paid, at any building. Logged for staff (#2551). Evict, Set rent, No rent and Rent paid on the Office tab of the Esc menu send them |
+| `/furniture` and its presses | Arranges the furniture in a held building somebody else holds, from inside it, and picks up anybody's bedroll left out of doors. X in the inventory opens the panel, and its buttons send the rest. Each change is proved and logged (#2679) |
 | `/stall end` | Ends somebody's keeping of a market stall, logged. End this claim on the stall's panel sends it (#3160) |
 | `/cart staff`, `/cart draft`, `/cart confirm <base>`, `/cart add <stop>`, `/cart bring <cart>` | The cart stops and roads: opens them, drafts and confirms a change, puts a new cart at a stop, and brings in a cart on the road. Cart stops and roads on the Office tab of the Esc menu opens them (#3158) |
 | `/ship staff`, `/ship draft`, `/ship confirm <base>`, `/ship add <port>`, `/ship move <ship> <port>`, `/ship settle <ship> <piece> have\|back` | The ports and routes of the trade ships: opens them, drafts and confirms a change, puts a new hold at a port, and moves a ship to another port (one at sea is sent there instead, its cargo and time to arrive kept), so a port with a ship at it can be removed. A piece a server stop or a failed write left being handed out keeps its ship from sailing; it is listed under Being handed out, and staff look in the person's pack, then press They have it or Put it back aboard. Ports and routes on the Office tab of the Esc menu opens them (#2700, #4686, #4885) |
@@ -203,6 +206,14 @@ Two cards on the Office tab of the Esc menu are staff's: the world's stage in th
 | `/world propose <stage>`, `/world confirm <stage> <when>`, `/world drop <when>` | Proposes moving the whole province to another war stage, confirms the move, or drops it |
 | `/companyterms propose <terms>`, `/companyterms confirm <when>`, `/companyterms drop <when>` | Proposes a change to the company's terms, confirms it, or drops it |
 
+## Fishing spots
+
+Staff. Typed in chat.
+
+| Command | What it does |
+| --- | --- |
+| `/fishingspot add <name>`, `/fishingspot remove <name>`, `/fishingspot list` | Stands a set of fishing supplies where you are and names it, takes one away, or lists them. Only a Fisher can fish there |
+
 ## Test progression
 
 `/rankup`, `/setclass` and `/setprofession` change ranks, a class or a profession through the same rules play uses. Playtesters use them on themselves on Dev and Main; admins add `for <person>`. Examples are on [Testing progression](../systems/testing-progression.md).
@@ -217,13 +228,22 @@ Staff. Typed in chat.
 | `/questsettings leave <seconds>`, `/questsettings pay <quest-id> <gold> <new or live>` | Admins set the wait after leaving guild work and the reward for a kill job. `new` preserves existing terms; `live` changes current and future agreements within their reward caps. |
 | `/event-v1` | Staff manage approved events, review signups, close registration and award exact catalogue items from the Events panel. Sent by the panel, never typed. |
 
+## Watching, and the staff pages
+
+Staff.
+
+| Command | What it does |
+| --- | --- |
+| `/spectate #<character number>` | Watches a character from their own view, with your microphone and chat shut until you press Stop spectating or close the menu. Also a button on Staff, People, Online |
+| `/staffpage` | How the pages under Staff, People, and World, Notice boards, ask the server for what they show and make their changes. Sent by those pages, never typed |
+
 ## Crafting
 
 Staff.
 
 | Command | What it does |
 | --- | --- |
-| `/craftstaff pick`, `raise`, `recipe`, `recipes`, `give` | The crafting card on the Office tab of the Esc menu (#3167): picks somebody in the world, raises one of their ranks one step, checks why an owned recipe or kept smelt is stuck for them (unowned recipes are outside the check), and gives back an item with a count and a reason. Never on yourself for `raise` and `give`. Sent by the card's buttons, never typed |
+| `/craftstaff pick`, `raise`, `recipe`, `recipes`, `give` | Behind Staff, People, Progression and Give back on the Esc menu (#3167): raises one of somebody's ranks one step, checks why an owned recipe or kept smelt is stuck for them (unowned recipes are outside the check), and gives back an item with a count and a reason. Never on yourself for `raise` and `give`. Over the limit (1,000 gold, which the Council changes on Give back) a gift waits for a yes from the Council. Sent by the pages' buttons, never typed |
 
 ## Somebody down
 
@@ -252,7 +272,7 @@ A freeze and a silence are on the person, not only the character staff named (#4
 
 Moving a frozen character with `/bring` or `/tp` saves the new frozen position. If a move or its save cannot be confirmed, staff are told it may already have happened. Only that character's session is ended and its next login is refused until staff repair the storage problem and explicitly `/unfreeze <profile>`. The server does not retry the move or return them to the old position.
 
-The private `staff-restraints.json` is the control authority. An unreadable or invalid book refuses new logins and restraint changes; a reload keeps the last validated controls for people already online. Repair that book rather than replacing it with an empty file. Normal character resets keep profile controls. Person deletion removes the target's active controls; a world wipe clears frozen positions while retaining timed silences. Opaque wipe receipts stay in the same book to prevent an unacknowledged old wipe from clearing a newer freeze. Historical moderation records are unchanged.
+The private `staff-restraints.json` is the control authority. An unreadable or invalid book refuses new logins and restraint changes; a reload keeps the last validated controls for people already online. Repair that book rather than replacing it with an empty file. Normal character resets keep profile controls. Person deletion removes the target's active controls; a world wipe clears frozen positions and banishments while retaining timed silences. Opaque wipe receipts stay in the same book to prevent an unacknowledged old wipe from clearing a newer freeze. Historical moderation records are unchanged.
 
 ## Rename a character
 
@@ -277,7 +297,11 @@ Staff, apart from `/unpk`. These are kept on the site, on the staff pages at htt
 | `/unbanaccount <person>` | Lifts the ban on the account |
 | `/pk <person> <why>` | The character dies for good. Its owner can play it only in the Soul Cairn, where it is taken at once if it is in the world; the account can make a new one, and nobody but you and its owner is told |
 | `/unpk <person or character> <why>` | Admins only. Undoes a PK made by mistake: a profile number, the start of the dead character's name, or its owner. It comes back into a free slot on the account, and back from the Soul Cairn to where it was taken from; with no slot free, the site says so and nothing changes. The PK stays on the record with your reason |
+| `/banish <person> <realm> <how long> <why>` | Holds this character in the Misty Grove or Pelagius' Mind, on the real clock and with `/ban`'s lengths: `/banish Aela misty grove 3d spamming the market`. Dying and `/stuck` leave them there, the way out does not open for them, and nobody can move them out. Their other characters can still play. When it ends they go back to where they were taken from. The reason goes on their record |
+| `/unbanish <person>` | Ends it now; somebody who has left is taken back when that character next joins |
 | `/note <person> <text>` | Keeps a note against them, for staff to read on the site |
+
+A banishment is saved before the command reports success and holds across logging out, reloads and server restarts; for somebody who has left, it starts counting at once and they are taken there when they next join. `/banish` again on the same person sets a new realm, length and reason. Somebody frozen has to be let go first, and a character dead for good stays in the Soul Cairn.
 
 When several bans apply, the message uses an account ban first. Among bans of the same kind, it uses the longest one, with forever lasting longest.
 

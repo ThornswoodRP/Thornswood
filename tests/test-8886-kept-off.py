@@ -17,7 +17,12 @@ copy on records made here, without the game:
   3  a leveled spot (1b) loses its enable parent the same way;
   4  the build switches the copy off and checks it: step 1c writes the
      DISABLED flag on both kinds of override, and the plugin check fails a
-     kept actor that is not switched off or keeps an enable parent.
+     kept actor that is not switched off or keeps an enable parent;
+  5  a kept actor standing in a cell a never-copied plugin wins is switched
+     off like any other, its cell taken from the plugin below and checked by
+     step 6 (the giant aedc7 in Immersive Armors' 1520a stopped the content
+     build when step 1c refused it); one that plugin itself places still
+     stops the build.
 
     python tests/test-8886-kept-off.py
 
@@ -157,6 +162,15 @@ yes('4 both kept overrides (leveled spots and the rest) are written DISABLED thr
 yes('4 the plugin check fails a kept actor left on or with an enable parent',
     "is not switched off by the plugin" in text and "still has an enable parent" in text)
 yes('4 the manifest lists the kept actors it switched off', "'keptOff': {'refs'" in text)
+
+# 5
+step = text[text.index('# 1c. The kept actors'):text.index('placed_overrides = actors')]
+yes('5 step 1c does not refuse a kept actor for the cell or world it stands in',
+    'in_blocked_place' not in step)
+yes('5 step 1c still stops on a kept actor a never-copied plugin places',
+    "if plugins[e.pi].name.lower() in blocked:" in step and 'SystemExit' in step)
+yes('5 the kept actor\'s cell goes through stand(), whose never-copied cells step 6 swaps and checks',
+    'kept_cells = {stand(e) for e in kept}' in text and 'swapped.append((kind, g, e, prev))' in text)
 
 print('\n%d passed, %d failed' % (passed, failed))
 sys.exit(1 if failed else 0)

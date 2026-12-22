@@ -1,16 +1,16 @@
 'use strict';
 const path = require('path');
 const C = require('../../tests/chrome-audio');
-const file = C.fileUrl(path.join(__dirname, '../ui/thornswood-menu.js'));
+const files = require('../../tests/fixtures/esc-menu').paths.map(function (f) { return C.fileUrl(f); });
 const browser = C.find();
 if (!browser) { console.log('SKIP no Chrome'); process.exitCode = 0; return; }
-const expression = C.readText + ';(' + (async function (source) {
+const expression = C.readText + ';(' + (async function (sources) {
   var sent = [], results = [];
   function yes(test, ok) { results.push([test, !!ok]); }
   function relay(type, request) { sent.push([type,request]); }
   window.skyrimPlatform = { sendMessage: relay };
   window.thornswoodNet = { say: function () {} };
-  (0,eval)(readText(source));
+  sources.forEach(function (source) { (0,eval)(readText(source)); });
   var tabs = [{key:'spellDamage',label:'Spell damage',ready:true,via:'panel'}, {key:'equipment',label:'Weapon damage',ready:true,via:'panel'}, {key:'crafting',label:'Recipes',ready:true,via:'panel'}];
   var menu = window.thornswoodMenu;
   function reply(type, body) { window.dispatchEvent(new CustomEvent(type,{detail:body})); }
@@ -44,5 +44,5 @@ const expression = C.readText + ';(' + (async function (source) {
   var rs=last('ownerPanelCraftingSave'); yes('recipe editor sends edited output count and exact record version',rs && rs[1].session==='c' && rs[1].expectedRevision===4 && rs[1].value.count===2);
   menu.close(); yes('closing the Esc menu unmounts its engine editors',!menu.isOpen());
   return results;
-}).toString() + ')(' + JSON.stringify(file) + ')';
+}).toString() + ')(' + JSON.stringify(files) + ')';
 C.evaluate(browser,expression,30000).then(function(rows) { for(const [what,ok] of rows) console.log((ok?'PASS ':'FAIL ')+what); process.exitCode=rows.every(r=>r[1])?0:1; }).catch(function(e){console.error(e);process.exitCode=1;});
