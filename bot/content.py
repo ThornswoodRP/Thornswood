@@ -724,6 +724,7 @@ CHANGES = {
         ('2026-12-04', 'The faction guide describes Skyrim in 4E 205 and helps you place a character in the aftermath of the Civil War and the Dragon Crisis.', '955fee8444d5'),
         ('2026-12-04', 'The faction guide includes the Company and its carriers, embassy law, and the Remnant after the Civil War.', '9c59b3de9426'),
         ('2026-12-21', 'The Thalmor: the Dominion never signed the Accord and has made no peace with Skyrim, so the war with the Thalmor is not over.', '5e997d4c04a1'),
+        ('2026-12-21', 'A Leader takes people into their faction and lets them go in the game, and Discord follows.', 'cfa7ec0acf6b'),
     ],
 }
 
