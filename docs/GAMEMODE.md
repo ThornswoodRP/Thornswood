@@ -518,6 +518,14 @@ game are beside it in `game\tests\`; the ones that read the game and another
 product as well, the launcher or the site, are in `tests\`. These read
 `gamemode.js`, most by running one block against a stubbed `mp`.
 
+A harness gets its `mp` from `tests\stand-in-engine.js`: it writes the calls
+it is about, and every other call the engine has answers quietly. A pull
+request that has the gamemode use a new engine call, or that moves the engine
+pin to one, adds the call's name and its quiet answer to the list there, and
+nowhere else. `game\tests\test-9753-stand-in-engine.js` is red, naming the
+call, until it does (#9753). The harnesses written before it are being moved
+over; one that still makes its own `mp` moves when it is next changed.
+
 | Area | Tests |
 |---|---|
 | Logging and identity | `test-thornswood-log.js`, `test-gamemode-id.js`, `test-build-stamp.ps1` |

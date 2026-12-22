@@ -157,6 +157,9 @@ jobs:
           if ($LASTEXITCODE -ne 0 -and $code -eq 0) { $code = $LASTEXITCODE }
           node scripts\tests\test-3078-containers-empty.js
           if ($LASTEXITCODE -ne 0 -and $code -eq 0) { $code = $LASTEXITCODE }
+          # #9753: the stand-in engine's list against the engine's own calls.
+          node game\tests\test-9753-stand-in-engine.js
+          if ($LASTEXITCODE -ne 0 -and $code -eq 0) { $code = $LASTEXITCODE }
           # #6065: the source offer's licences and file to folder pairs, read
           # off the fork at the recorded commits, which every build runner
           # skips for want of the fork. Its own process: it ends with exit.

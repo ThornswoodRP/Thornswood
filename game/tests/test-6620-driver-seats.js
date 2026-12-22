@@ -17,6 +17,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const gm = fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
@@ -39,7 +40,7 @@ const block = slice(gm, '// ==== thornswood carriages ====', '// ==== end thorns
 yes('the carriages block is in the gamemode', block !== null);
 let C = null;
 try {
-  const box = { mp: {}, console: { log: function () { } }, Date: Date };
+  const box = { mp: standInEngine({}), console: { log: function () { } }, Date: Date };
   box.globalThis = box;
   vm.runInNewContext(block, box);
   C = box.__thornswoodCarriages;
@@ -97,7 +98,7 @@ if (pb >= 0 && pe > pb) {
   vm.runInContext(gm.slice(pb, pe), context);
   function policyWith(seats) {
     const props = new Map();
-    const api = {
+    const api = standInEngine({
       makeProperty: function () { },
       setServerMadeNpcPlacements: function () { },
       getIdFromDesc: function (d) { return d === 'bbf6d:CFTO.esp' ? 7 : d === '3c:Skyrim.esm' ? 60 : parseInt(String(d).split(':')[0], 16); },
@@ -105,7 +106,7 @@ if (pb >= 0 && pe > pb) {
       get: function (id, p) { return props.get(id + ':' + p); },
       set: function (id, p, v) { props.set(id + ':' + p, v); },
       callPapyrusFunction: function () { }
-    };
+    });
     const data = { version: 1, plugins: ['Skyrim.esm'], keep: [
       ['bbf6d:CFTO.esp', '6ae98:CFTO.esp', '3c:Skyrim.esm', [17527.8, -12395.6, -4753.2], 512, 45, 'transport', 'city', null, 4, null, 0, 'nord', 'Coach Driver']] };
     const p = context.createNpcPopulation(api, data, ['Skyrim.esm'], null, { seats: function () { return seats; } });
