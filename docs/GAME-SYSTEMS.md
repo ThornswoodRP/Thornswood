@@ -54,7 +54,8 @@ of these:
 - the prompt that answers an offer with Accept and Refuse, and the P
   panel of friends and the party;
 - a panel: K for the profession, the class, the skill tree and the
-  body, J for journals, group books and every town's notice board, the
+  body, J for journals and every town's notice board, the Esc menu for a
+  group's own pages, the
   notice board itself, the trade window, a trader's wares, and the help,
   on F7 and on Help on the K, P and J panels (#1633);
 - activating the thing itself in the world: E on a board, its drop box, a driver or

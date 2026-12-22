@@ -379,7 +379,7 @@ decided on 15 Oct to retire it (#2298): a chest that was marked is an ordinary
 container again, and Skyrim decides what goes in it.
 
 A price list is not dropped in as an item. Someone with the Prices
-permission on a faction or business book stands at the board and
+permission in a faction or a business stands at the board and
 submits the list. The guild of that hold keeps the copy. The rules
 are on [Factions and businesses](factions.md) and
 [Merchant's Guild](merchants-guild.md).
@@ -716,7 +716,7 @@ what a haul holds for somebody away. The four house parts are
 already refused. The drop box stands on the notice board's post, and
 E on it opens its own panel (#2298). Standing at the board and clicking
 it opens the board's panel. A price list is left from that
-panel. The book stays in the journal. The guild average of those
+panel or from the group's Prices page. The guild average of those
 copies is kept.
 
 Word to the holder (#2680) is the property block's word section. The

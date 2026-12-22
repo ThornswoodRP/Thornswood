@@ -29,10 +29,9 @@ based not account based"): the server keeps which one character on the
 account holds each office, and only that character acts in it. Every other
 character on the account is ordinary.
 
-- The Jarl names a character on the Office tab, and the role is set on
-  that character's account; that character holds the office.
-- A role given anywhere else (the bot's office panel, or staff for a
-  Jarl) names only an account. Each of its characters sees the office on
+- The Jarl, or staff, name a character in the Esc menu, and the role is
+  set on that character's account; that character holds the office.
+- A role given in Discord (staff, for a Jarl) names only an account. Each of its characters sees the office on
   the Office tab of the Esc menu, and the one that presses Hold it here holds it.
   Pressing it on another character moves the office there.
 - Without the role there is no office: a role taken away in Discord ends
@@ -55,11 +54,12 @@ character on the account is ordinary.
   hold its doors open onto ([Property](property.md), Where this is).
 - **The Guards** of a hold hold its "Guard of <Hold>" role (below).
 
-The Jarl of a hold gives and takes its Court, Steward and Guard roles, for
-their own hold only, two ways: in Discord, from the office panel in
-#choose-your-hold, with Add and Remove beside each office, and in the
-game, with Name and Remove on the Office tab of the Esc menu. In the game
-the server asks the site, and the bot's account sets the role in Discord.
+A hold's Court, Steward and Guards are named in the game, and nowhere else
+(Patrick, 21 Dec 2026): by its Jarl, for their own hold only, with Name and
+Remove on the Office tab of the Esc menu, and by staff, for any hold, on
+Hold offices under Staff, which has the same buttons once the hold is
+picked. The server asks the site, and the bot's account sets the role in
+Discord.
 Every change is said in the staff channel with who changed what, and
 Discord's audit log keeps it with the reason. Staff hold no office by
 being staff. They do end claims and set rent at any building, in any
@@ -127,9 +127,9 @@ and on no other hold's board, and so does that hold's Jarl. A guard is an
 officer at that hold's drop box. See [Notice boards](noticeboards.md).
 
 A guard holds the hold's "Guard of <Hold>" role, which its Jarl gives
-and takes (Patrick, 15 October, #2551), from the office panel in Discord
-or with Name and Remove on the Office tab of the Esc menu. A Jarl names and removes
-only their own hold's guards, themselves included.
+and takes (Patrick, 15 October, #2551) with Name and Remove on the Office
+tab of the Esc menu, and so do staff on Hold offices. A Jarl names and
+removes only their own hold's guards, themselves included.
 
 The Guard role is also what puts handcuffs on (#2573). A guard of a hold
 binds the person in front of them by putting on the Prisoner's Cuffs from
@@ -203,10 +203,9 @@ account that already holds the role moves the office there, and Discord
 is not asked. Anybody whose account holds a role that this character does
 not hold sees it with Hold it here, which asks twice. A row shows the profile beside the name, so two
 characters with one name are told apart. Name and Remove send the change
-to the site (`/api/office`), which checks the Jarl's role again and sets
-the role in Discord with the bot's token; the game reads the roles back
-at once and writes the page again. In Discord the same Jarl has the office
-panel in #choose-your-hold (`bot\bot.py`). A steward sees the door they
+to the site (`/api/office`), which checks the Jarl's role, or the staff
+role, again and sets the role in Discord with the bot's token; the game
+reads the roles back at once and writes the page again. A steward sees the door they
 opened in the last minute, who holds it and the rent owed there, with
 Evict, Set rent and No rent, and Rent paid beside each person who owes
 there, the holder or somebody who held it before (#3893, #3895); and their own hold's board, moved to where

@@ -207,6 +207,13 @@ Two cards on the Office tab of the Esc menu are staff's: the world's stage in th
 
 `/rankup`, `/setclass` and `/setprofession` change ranks, a class or a profession through the same rules play uses. Playtesters use them on themselves on Dev and Main; admins add `for <person>`. Examples are on [Testing progression](../systems/testing-progression.md).
 
+## Groups and hold offices
+
+Nothing is typed. In the Esc menu under Staff, Groups has every business and
+faction with their own pages, and Hold offices names or removes a hold's
+Court, Steward and Guards ([Factions](../systems/factions.md),
+[Offices](../systems/offices.md)).
+
 ## Guild work
 
 Staff. Typed in chat.

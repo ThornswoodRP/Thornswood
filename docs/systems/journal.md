@@ -70,22 +70,9 @@ leave, it waits until you are back.
 
 ## Factions and businesses
 
-J has a second tab for a group book: prices, members, and a chat for
-when the group is not standing together. The tab is absent until the
-Discord account holds Business Owner or a faction's Leader role, or
-the role named Dev, or this character has accepted an invite, or the
-account is staff. The book itself is on [Factions and businesses](factions.md).
-It does not use one of the 12 journals. Someone with Prices stands
-at that hold's notice board, which is the drop box, and leaves a
-copy from the board's panel. The list stays in the book.
-
-The owner's Disband also names the group and needs a second fresh press
-within five seconds. A changed book or ownership cancels that confirmation.
-
-Remove also names the person and group before acting. Press it again within
-five seconds to confirm. Editing the name, a changed book, closing the panel
-or pressing Escape cancels it. Someone with Invite can still remove a member
-without Read; the server keeps its usual name matching and permission checks.
+A group's pages are not on J. They are in the Esc menu under the group's
+name: see [Factions and businesses](factions.md). A group does not use one
+of the 12 journals.
 
 ## Boards
 
@@ -102,9 +89,7 @@ for each button; nobody is told to type it, and no help names it
 (#1630). A friend who is offline can be named, and the share is
 kept. The page still only appears
 while the person who wrote it is online. A journal survives a
-restart. It is not a quest. The group tab is on the same panel. A price list is left from the
-notice board's panel, while you are standing at it, and the list
-stays in the book.
+restart. It is not a quest.
 
 ### Shared access
 

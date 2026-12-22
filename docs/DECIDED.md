@@ -1269,6 +1269,17 @@ issue where the card did.
   logging back in keep it there, and /unpk brings it back.**
   (q-7475-soul-cairn-pk) 29 Nov 2026,
   [#7475](https://github.com/ThornswoodRP/Thornswood/issues/7475#issuecomment-7269799250).
+- **A group's bank is called the coffer, whatever the group. It is one chest
+  in the world: gold is paid in and taken out only there, and picking its lock
+  robs it. The history says gold went missing, never who took it.** 21 Dec
+  2026, [#9838](https://github.com/ThornswoodRP/Thornswood/issues/9838).
+- **People join and leave a faction in the game only, and a hold's Court,
+  Steward and Guards are named in the game only, by the Jarl or by staff. The
+  bot sets the Discord roles, and the buttons for both in Discord are gone.**
+  21 Dec 2026, [#9838](https://github.com/ThornswoodRP/Thornswood/issues/9838).
+- **One business and one faction to a character, and nobody outside a group is
+  shown that it exists.** 21 Dec 2026,
+  [#9838](https://github.com/ThornswoodRP/Thornswood/issues/9838).
 
 ## Kept, after being asked
 

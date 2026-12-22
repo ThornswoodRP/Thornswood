@@ -41,8 +41,8 @@ price is the average of the sell prices on the same lines, so a trader
 never pays more for an item than it sells it for. 0 is free, and it
 counts. The average is rounded to the nearest gold. A half rounds up.
 
-A line with one side blank stays in the book and still shows in J,
-but no trader uses it. A book line cannot buy above its own sell: the
+A line with one side blank stays on the group's Prices page, but no
+trader uses it. A book line cannot buy above its own sell: the
 book refuses it when the price is set. Two names for the same item,
 such as Iron Ingot and Iron Ingots, are one item.
 
