@@ -22,7 +22,11 @@
 //      wait ends with false rather than hanging;
 //   4. a writer that takes 20 ms per send, against a packet every 2 ms and a
 //      message every 25 packets, never has more than AudioBacklog packets
-//      waiting, and each message waits for at most the one send under way;
+//      waiting, and each message waits for at most the one send under way:
+//      no packet is taken between the message being queued and read. It is
+//      counted under one lock with the taking, not timed, since a busy
+//      runner's thread pool and timers stretch every send past 20 ms
+//      (#9778: 301 and 410 ms on gate shares whose 4 cores were at 100%);
 //   5. a writer waiting on the voice loop is woken in the same step of the
 //      loop that queued the message or packet, by a job posted from the
 //      loop's own thread, never from a pool thread after the step has ended.
@@ -133,25 +137,34 @@ namespace Thornswood
             // 4. a slow writer against the microphone.
             var o4 = new VoiceOutbox();
             int maxWaiting = 0, queuedAudio = 0, written = 0;
-            var queuedAt = new Dictionary<string, long>();
-            long worst = 0;
-            var clock = Stopwatch.StartNew();
+            // Packets the writer has taken, and how many it had taken when
+            // each message was queued. One lock orders the taking and the
+            // queueing, so each count is exact; the packet already taken is
+            // the send under way, and none may be taken after it.
+            var gate = new object();
+            var takenAt = new Dictionary<string, int>();
+            int mostAhead = 0;
             Task writer = Task.Run(async delegate
             {
                 while (await o4.WaitToReadAsync())
                 {
-                    object next;
-                    while (o4.TryRead(out next))
+                    while (true)
                     {
-                        string s = next as string;
-                        if (s != null)
+                        object next;
+                        bool got;
+                        int ahead = 0;
+                        lock (gate)
                         {
-                            long at;
-                            lock (queuedAt) at = queuedAt[s];
-                            long waited = clock.ElapsedMilliseconds - at;
-                            if (waited > worst) worst = waited;
+                            got = o4.TryRead(out next);
+                            if (got)
+                            {
+                                string s = next as string;
+                                if (s != null) ahead = written - takenAt[s];
+                                else written++;
+                            }
                         }
-                        else Interlocked.Increment(ref written);
+                        if (!got) break;
+                        if (ahead > mostAhead) mostAhead = ahead;
                         await Task.Delay(20);
                     }
                 }
@@ -160,13 +173,13 @@ namespace Thornswood
             {
                 o4.Audio(Packet(i));
                 queuedAudio++;
-                int now = queuedAudio - Volatile.Read(ref written) - o4.AudioDropped;
+                int now;
+                lock (gate) now = queuedAudio - written - o4.AudioDropped;
                 if (now > maxWaiting) maxWaiting = now;
                 if (i % 25 == 0)
                 {
                     string key = "msg" + i;
-                    lock (queuedAt) queuedAt[key] = clock.ElapsedMilliseconds;
-                    o4.Text(key);
+                    lock (gate) { takenAt[key] = written; o4.Text(key); }
                 }
                 Thread.Sleep(2);
             }
@@ -176,7 +189,7 @@ namespace Thornswood
             // One may be in the writer's hands, between TryRead and its count.
             Yes("4. at most " + most + " packets wait at once (" + maxWaiting + ")", maxWaiting <= most + 1);
             Yes("4. packets were let go rather than kept (" + o4.AudioDropped + " of 400)", o4.AudioDropped > 0);
-            Yes("4. each message waits for at most the send under way, about 20 ms (worst " + worst + " ms)", worst < 250);
+            Yes("4. each message waits for at most the send under way: no packet is taken between its queueing and its reading (" + mostAhead + ")", mostAhead == 0);
 
             // 5. the voice loop, stepped as tests\voice-launcher steps it.
             var loop = new StepLoop();

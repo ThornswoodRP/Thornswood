@@ -117,6 +117,29 @@
   (scripts\release\Rebuild-RunnerTables.ps1, #9629), so the code a pull
   request changes is not held to main's copies of those.
 
+.PARAMETER Stale
+  Runs no harness: names the content checks of the whole gate that the
+  laid content build cannot judge (#8873), as the pick leaves them out
+  above, from main's nightly map, and writes them to the step's output
+  stale= (names split by spaces), none when CONTENT_SAME is yes.
+  gate-map.yml's job "prepare" asks it once and hands the names to each
+  trace share as -Unjudged.
+
+  THE TRACE OVER AN OLDER BUILD (#8873). The trace runs every harness,
+  since one left out has no reads in the map and runs on every pull request.
+  After a merge that changed content inputs the newest build is of older
+  ones, and the content checks that hold this checkout's inputs to that
+  build failed under the trace: run 48960623234 (12 Dec 2026, OTHER KEY)
+  failed test-install-server.ps1, which looked for this commit's build and
+  found none, and so did runs 48926035094 and 48827035822, while the same
+  share passed it over a build of its own inputs (run 49054904945). Main's
+  own gate leaves those checks out over such a build, so the trace runs them
+  for their reads and does not judge them.
+
+.PARAMETER Unjudged
+  Names, split by spaces, that this share runs but does not judge, as
+  Nightly-Harnesses.ps1 -Unjudged takes them: -Stale's, in gate-map.yml.
+
 .PARAMETER Throttle
   The most harnesses at once, as Nightly-Harnesses.ps1 takes it.
 
@@ -146,6 +169,8 @@ param(
     [int]$Pick = 0,
     [int]$LinuxShares = 0,
     [switch]$Content,
+    [switch]$Stale,
+    [string]$Unjudged = '',
     [int]$Throttle = 6,
     [int]$BudgetSeconds = 1800,
     [string]$StartLog = '',
@@ -382,6 +407,25 @@ $whole = $true
 # content checks as the merge queue's run of the same tree, so it built
 # again for nothing after every merge; scripts\dev\Tested-Tree.js reads
 # this from the shares' names and takes a queue run that left out only those.
+# -Stale (#8873): the content checks the laid build cannot judge, for the
+# whole gate, by main's map as the pick measures them; none when the build
+# is of this checkout's inputs.
+if ($Stale) {
+    $names = @()
+    if ([string]$env:CONTENT_SAME -eq 'no') {
+        try { $names = [string[]](Get-ContentList -Stale) }
+        catch { Write-Host ('::error::' + $_.Exception.Message); exit 1 }
+        Say ('{0} content checks the gate''s runs do not judge: the content build laid is not of this checkout''s inputs, and each reads one it changed (named above). They still run, so their reads are measured.' -f $names.Count)
+    } elseif ([string]$env:CONTENT_SAME -eq 'yes') {
+        Say 'The content build laid is of this checkout''s inputs, so the gate''s runs judge every content check.'
+    } else {
+        Write-Host '::error::CONTENT_SAME is neither yes nor no, so there is no telling whether the content build laid is of this checkout''s inputs'
+        exit 1
+    }
+    Set-StepOutput 'stale' ($names -join ' ')
+    exit 0
+}
+
 $left = ''
 if ($Pick -gt 0) {
     # THE PICK (#5183): one job before the shares picks and splits, so every
@@ -440,9 +484,9 @@ if ($Pick -gt 0) {
             $whole = $list.Count -ge $gate.Count
             Say ('The content checks: ' + $list.Count + ' of the gate''s ' + $gate.Count + ' harnesses, each to run over the content build this run took.')
         } elseif ([string]$env:CONTENT_SAME -eq 'no') {
-            $stale = Get-ContentList -Stale
+            $leftOut = Get-ContentList -Stale
             $before = $list.Count
-            $list = @($list | Where-Object { $stale -notcontains $_ })
+            $list = @($list | Where-Object { $leftOut -notcontains $_ })
             if ($list.Count -lt $before) {
                 $whole = $false
                 if (-not $left) { $left = 'content' }
@@ -562,9 +606,9 @@ if ($Of -gt 1 -or $planText) {
         # build they say nothing of the change, and every one that boots
         # the gamemode stopped on a table the change adds (#8984).
         if ([string]$env:CONTENT_SAME -eq 'no') {
-            try { $stale = Get-ContentList -Stale } catch { Write-Host ('::error::' + $_.Exception.Message); exit 1 }
+            try { $leftOut = Get-ContentList -Stale } catch { Write-Host ('::error::' + $_.Exception.Message); exit 1 }
             $before = @($run).Count
-            $run = @($run | Where-Object { $stale -notcontains $_ })
+            $run = @($run | Where-Object { $leftOut -notcontains $_ })
             if ($run.Count -lt $before) {
                 $whole = $false; $left = 'content'
                 Say ('{0} content checks of this share do not run here: the newest content build is not of this checkout''s inputs, and each reads one it changed (named above). The merge release runs every content check over the merge''s own build before anything carries it.' -f ($before - $run.Count))
@@ -598,6 +642,7 @@ Write-Host (Get-RunnerSaid ($(if ($Platform -eq 'Linux') { 'Linux ' } else { '' 
 if ($run.Count) {
     $with = @{ Only = ($run -join ' '); Throttle = $Throttle; Share = $share; BudgetSeconds = $BudgetSeconds }
     if ($StartLog) { $with.StartLog = $StartLog }
+    if ($Unjudged.Trim()) { $with.Unjudged = $Unjudged }
     if ($Report) { $with.Report = $Report }
     if ($Summary) { $with.Summary = $Summary; $with.Title = $title }
     & (Join-Path $Here 'Nightly-Harnesses.ps1') @with
