@@ -407,6 +407,18 @@ function Get-CollectionRecordProblems($R, $Ctx) {
         if ([int]$Ctx.Plugins.revision -ne [int]$R.revision) { $out.Add("the record follows revision $($R.revision), and collection-plugins.json is revision $($Ctx.Plugins.revision): they move together, in the records that follow a publish") }
     }
     foreach ($x in @($Ctx.Refusals)) { if ($null -ne $x) { $out.Add("mod $($x.modId)$(if ($x.name) { ' (' + $x.name + ')' }): $($x.why)") } }
+    # A plugin the published revision does not have yet is added by the
+    # publisher, which refuses one with no load-after rule (nexus-collection.js,
+    # "says nothing to load after"). #9787 merged with Bowgasm.esp so, and its
+    # publish stopped after the merge; the check says it before.
+    if ($null -ne $Ctx.Plugins) {
+        $had = @{}
+        foreach ($p in @($Ctx.Plugins.plugins)) { $had[([string]$p.name).ToLowerInvariant()] = $true }
+        foreach ($p in @($R.plugins)) {
+            if ($p.enabled -eq $false -or $had.ContainsKey(([string]$p.name).ToLowerInvariant()) -or (Test-CollectionName $script:CollectionOurs $p.name)) { continue }
+            if (-not @(@($p.after) | Where-Object { $_ }).Count) { $out.Add("$($p.name) is new to the collection and says nothing to load after, which the publisher refuses: give it ""after"" naming the plugin above it") }
+        }
+    }
 
     if ($null -ne $Ctx.Last -and $null -ne $Ctx.Plugins) {
         $recPlugins = @{}

@@ -150,6 +150,19 @@ try {
     $r = Invoke-Check (New-Fixture 'missing' { param($c) (Find $c 'C.esp').after = @('Nowhere.esp') })
     Yes 'C2 a rule naming a plugin the record does not install: NO' ($r.Code -eq 1 -and $r.Out -match 'C\.esp is to load after Nowhere\.esp, which the record does not install') $r.Out
 
+    # #9569: a plugin the published revision does not have yet is added by
+    # the publisher, which refuses one with no load-after rule; #9787 merged
+    # Bowgasm.esp so and its publish stopped after the merge.
+    $newPlugin = { param($c, [string[]]$after)
+            $p = @($c.Record.plugins)
+            $c.Record.plugins = @($p) + @([pscustomobject][ordered]@{ name = 'N.esp'; master = $false; light = $false; masters = @('Skyrim.esm'); after = $after })
+            @($c.Record.mods)[2].plugins = @('C.esp', 'N.esp')
+            $c.Permissions.mods[2].plugins = @('C.esp', 'N.esp') }
+    $r = Invoke-Check (New-Fixture 'new-no-after' { param($c) & $newPlugin $c @() })
+    Yes 'C2g a plugin new to the collection with no load-after rule: NO' ($r.Code -eq 1 -and $r.Out -match 'N\.esp is new to the collection and says nothing to load after') $r.Out
+    $r = Invoke-Check (New-Fixture 'new-after' { param($c) & $newPlugin $c @('Thornswood-Content.esp') })
+    Yes 'C2g   and with one: YES' ($r.Code -eq 0 -and $r.Out -match 'YES') $r.Out
+
     # Revision 6's shape: its own list leaves a plugin out, so it is installed
     # switched off, and the servers load it, as the launcher's plugin list
     # switches it on. A rule may name it, and it is not taken out. $cAfter is

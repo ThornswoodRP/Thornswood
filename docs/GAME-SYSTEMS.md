@@ -289,12 +289,13 @@ starts with 250, once. A scene quest creates the gold written on it,
 on that quest's cooldown. A company sale can take some coin out of
 the world. It does not buy a rank.
 
-[Dungeon loot](systems/dungeon-loot.md). A chest in a dungeon, a cave,
-or a sewer pays gold, ordinary goods, and sometimes a novice or master
-spell tome, from the tier of that place. The boss chest at the end
-pays one tier higher. A few burial goods are found
-only this way. A dead body can be searched too, and anything good on
-it is rare.
+[Dungeon loot](systems/dungeon-loot.md). An urn or a chest in a dungeon,
+a cave, or a sewer pays gold, ordinary goods, and sometimes a novice or
+master spell tome, from the tier of that place. The chest at the end
+holds that tier's largest pile and one piece of gear. A few burial goods
+are found only this way. A dead body can be searched too: an enemy in a
+dungeon carries one thing that fits it, and anything good on any other
+body is rare.
 
 [Pets](systems/pets.md). No NPC followers. A few tier 4 and tier 5
 dungeons have a stray in a den, tamed with the food it eats. A character
