@@ -885,6 +885,7 @@
       skillCap:P.TABLE&&P.TABLE.limits&&P.TABLE.limits.skillCap,
       pointEffects:P.TUNING&&P.TUNING.perPoint,
       unlocks: P.unlockChoices ? P.unlockChoices(s) : undefined,
+      fishingLevel: s.fishingPolicy === 1 ? s.fishingLevel : undefined,
       changeChoices: !creating && P.changeCost ? {
         class: {used:P.changeCount(s,'class'),cost:P.changeCost(s,'class')},
         profession: {used:P.changeCount(s,'profession'),cost:P.changeCost(s,'profession')}
@@ -1151,7 +1152,19 @@
     out.lastDeath=typeof raw.lastDeath==='string'?raw.lastDeath.slice(0,100):'';
     out.holds={};
     RECORD_HOLDS.forEach(function(k){var n=Number(raw.holds&&raw.holds[k]);if(Number.isSafeInteger(n)&&n>0)out.holds[k]=n;});
+    var big=raw.bigFish;
+    if(big&&typeof big.name==='string'&&Number(big.weight)>0)out.bigFish={name:big.name.slice(0,60),weight:Number(big.weight)};
     return out;
+  }
+  /* The biggest fish this character has caught at a fishing spot, in pounds. */
+  function recordBigFish(actorId,name,weight) {
+    try {
+      if(!(Number(mp.get(actorId,'profileId'))>0)||!(weight>0))return false;
+      var doc=recordValue(actorId);
+      if(doc.bigFish&&doc.bigFish.weight>=weight)return false;
+      doc.bigFish={name:String(name).slice(0,60),weight:weight};
+      mp.set(actorId,RECORD_PROPERTY,doc);return true;
+    }catch(e){clog('could not record the biggest fish',e);return false;}
   }
   function recordActivity(actorId,key,count,detail) {
     if(RECORD_KEYS.indexOf(key)<0||!Number.isSafeInteger(count)||count<1)return false;
@@ -1314,6 +1327,10 @@
       catch (eSwim) { /* Capability must be positively confirmed. */ }
     }
     mountedPolicy(actorId, s);
+    // The fishing skills are for sale while the fish are in the load order.
+    var angling = g.__thornswoodFishing;
+    s.fishingPolicy = angling && angling.ready() ? 1 : 0;
+    s.fishingLevel = angling ? angling.level(s.fishingXp) : 0;
     // forPanel is what the client sees; the rules state is what is stored.
     // Both travel in the one property so the panel never sees a half state.
     var chargen = g.__thornswoodChargen;
@@ -1524,7 +1541,7 @@
   */
   var VERB_REFUSAL = {
     loot: 'Only a hunter can take anything off a carcass. Ask one.',
-    fish: 'Only a fisher can fish. Ask one.',
+    fish: 'Only a fisher can work this water. Ask one.',
     harvest: 'Only a gatherer can pull that out of the ground. Ask one.',
     mine: 'Only a miner can work a seam. Ask one.',
     farm: 'Only a farmer can bring a crop in. Ask one.'
@@ -2984,7 +3001,7 @@
       return writeState(actorId, next, false, true);
     },
     writeSucceeded: function (actorId) { return writeResults[actorId] === true; },
-    forPanel: forPanel, mapHalf: mapHalf, command: command, skirmishTick: skirmishTick, playedTick: playedTick, recordsFor:recordsFor, recordActivity:recordActivity,
+    forPanel: forPanel, mapHalf: mapHalf, command: command, skirmishTick: skirmishTick, playedTick: playedTick, recordsFor:recordsFor, recordActivity:recordActivity, recordBigFish:recordBigFish,
     beginCreation: beginCreation, arrival: arrival, refreshPlayerBase: refreshPlayerBase, supportsPlayerBaseMovement: true, updateOwnerScript: updateOwnerScript,
     gate: gate, gateHalf: gateHalf, credit: credit,
     grantSpell: grantSpell, grantKnown: grantKnown, nameOf: nameOf, raiseLines: raiseLines,

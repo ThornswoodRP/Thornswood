@@ -62,7 +62,7 @@ Cook, an alembic for an Alchemist and a rune knife for an Enchanter. The
 tool has 50 uses. It works from the pack, and using or equipping it there
 does nothing, so the line that hands it over says so and names the press:
 E on an ore vein or a salt seam, a chopping block, an empty farm plot, or a
-salmon or a clam in the water, and for a bench tool that every piece of the
+set of fishing supplies by the water, and for a bench tool that every piece of the
 trade made at a bench asks for it (#7478).
 
 | Choice | Additional supplies |

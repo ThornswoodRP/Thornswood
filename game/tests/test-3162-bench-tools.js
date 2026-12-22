@@ -407,8 +407,8 @@ attempt('the pick', function () {
         typeof TOOLS[k].use === 'string' && TOOLS[k].use.length > 20 &&
         line.indexOf('It works from your pack, so there is nothing to equip or use. ' + TOOLS[k].use) > 0);
   });
-  yes('P5 the crude fishing pole names the press and that plain water has nothing',
-      /Press E on a salmon or a clam in the water/.test(TOOLS.fisher.use) && /Plain water has nothing/.test(TOOLS.fisher.use));
+  yes('P5 the crude fishing pole names the press and where to cast',
+      /Press E on a set of fishing supplies by the water/.test(TOOLS.fisher.use));
 });
 
 done();

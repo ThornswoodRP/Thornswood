@@ -31,7 +31,7 @@ function setup() {
  };
  const w=h.boot(into),gm=require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(__dirname,'../../game/gamemode.js'),'utf8'));
  const at=gm.indexOf('function fish(actorId'),end=gm.indexOf('\n}',at)+2;
- Object.assign(w.ctx,{isFish:()=>true,FISH_BY_BASE:{[doc.sources[0].base]:{produce:item,name:'Pearl',from:'Pearl Oyster',rank:'expert'}},
+ Object.assign(w.ctx,{isFish:()=>true,LONGFIN_WATER:'154a5:Thornswood-Content.esp',FISH_BY_BASE:{[doc.sources[0].base]:{produce:item,name:'Pearl',from:'Pearl Oyster',rank:'expert'}},
   withinResourceReach:()=>true,FISH_TUNING:{cooldownMs:{expert:3600000},yieldByStep:{2:[3,3]}},
   RANK_LADDER:['novice','advanced','expert','master'],rankStep:()=>standing==='expert'?2:0,rankWord:v=>v,
   waitWord:v=>String(v),randInt:()=>3,addItemsAtomic:()=>{normalGrants++;return true;},
@@ -97,11 +97,8 @@ console.log('PASS pearl-bed actual fishing path: exact new offer, rank/pole, sha
  const s=setup(),ordinary=6005;
  s.w.ctx.MERCHANT_TRADING.scarceFishing=()=>{throw new Error('source service unavailable');};
  s.w.ctx.mp.getDescFromId=()=>{throw new Error('source lookup unavailable');};
- assert.match(s.w.ctx.fish(500,ordinary,doc.sources[0].base),/3 Pearl/);
- assert.equal(s.counts().normalGrants,1,'ordinary sources do not depend on the quest service');
+ assert.equal(s.w.ctx.fish(500,ordinary,doc.sources[0].base),null);
+ assert.equal(s.stock.left(ordinary),0,'an ordinary bed gives a pole nothing and is not fished out');
  s.w.ctx.__thornswoodQuests=null;assert.match(s.fish(),/unavailable/);
- assert.equal(s.counts().normalGrants,1,'selected sources remain shut');
- s.deadlines.delete(ordinary);
- s.stock.take=()=>{throw new Error('ordinary stock failure');};
- assert.throws(()=>s.w.ctx.fish(500,ordinary,doc.sources[0].base),/ordinary stock failure/);
+ assert.equal(s.counts().normalGrants,0,'selected sources remain shut');
 }

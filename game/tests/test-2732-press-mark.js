@@ -175,6 +175,7 @@ const PANELS = {
   'thornswood-box.js': { say: 1 },
   'thornswood-bridge.js': { typed: 2 },
   'thornswood-carcass.js': { say: 1 },
+  'thornswood-fishing.js': { say: 1 },
   'thornswood-journal.js': { say: 1 },
   'thornswood-maneuvers.js': { say: 1 },
   'thornswood-menu.js': { say: 2 },
