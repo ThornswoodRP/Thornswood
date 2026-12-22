@@ -118,11 +118,14 @@ if (firstBlock && blocksLine) {
   yes('S7 back after leaving is a connection of its own, and is sent it', sent.length === 4 && sent[3].u === 7);
 }
 
-const publishedBases = cut('(function publishServerBases() {', '\n})();\n');
-// thornswood-front.js re-activates activators only (type 24), and a hold door
-// is a DOOR, so the front's list has no reason to name one either.
-yes('Neither list names a hold door: a DOOR already waits for the server and is never re-activated',
-    !!publishedBases && !/hallDoors/.test(publishedBases) && !!firstBlock && !/hallDoors/.test(firstBlock));
+// The front once pressed every activator a second time and read a list of
+// bases to skip. It presses nothing twice now that the server runs the
+// game's scripts (#9022), so no such list is published (test-resource-port B1
+// runs the front and sees it ask for none). A hold door is a DOOR, which
+// already waits for the server, so the list of bases that wait names none.
+yes('S8 no list of bases to skip is published, and the list that waits names no hold door',
+    src.indexOf('publishServerBases') < 0 && src.indexOf('server-bases.json') < 0 &&
+    !!firstBlock && !/hallDoors/.test(firstBlock));
 
 // ------------------------------------------------------------------ C
 if (chopWoodSrc) {

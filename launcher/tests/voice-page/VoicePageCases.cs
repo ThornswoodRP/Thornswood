@@ -19,6 +19,7 @@ namespace Thornswood
         static int Main(string[] args)
         {
             Files();
+            Sharing(args[0]);
             Loudness();
             Picking();
             Channel(args[0]);
@@ -65,6 +66,27 @@ namespace Thornswood
                 if (frame >= 50) peak = Math.Max(peak, ears.Max(Math.Abs));
             }
             return peak;
+        }
+
+        // The game writes a line once, so a write that fails is a line lost.
+        static void Sharing(string root)
+        {
+            string file = Path.Combine(root, "voice-ptt.txt");
+            File.WriteAllText(file, "0 local");
+            int refused = 0, reads = 0;
+            bool stop = false;
+            var launcher = new Thread(() => { while (!Volatile.Read(ref stop)) { Voice.ReadShared(file); Interlocked.Increment(ref reads); } });
+            launcher.Start();
+            for (int i = 0; i < 2000 || (Volatile.Read(ref reads) < 2000 && launcher.IsAlive); i++)
+            {
+                try { File.WriteAllText(file, i % 2 == 0 ? "1 local" : "0 local"); }
+                catch (IOException) { refused++; }
+            }
+            Volatile.Write(ref stop, true);
+            launcher.Join();
+            Check("the game's writes go through while the launcher reads the same file (" + refused + " refused)", refused == 0);
+            using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete)) Voice.WriteShared(file, "1 yell");
+            Check("the launcher's own write goes through while the game has the file open", Voice.ReadShared(file) == "1 yell");
         }
 
         static void Loudness()
@@ -118,7 +140,7 @@ namespace Thornswood
             Directory.CreateDirectory(asNamed);
             Directory.CreateDirectory(Paths.ProfileDir);
             string settings = Path.Combine(asNamed, "voice-settings.txt"), mics = Path.Combine(asNamed, "voice-mics.txt");
-            string Mics() { try { return File.Exists(mics) ? File.ReadAllText(mics) : ""; } catch (IOException) { return ""; } }
+            string Mics() { return File.Exists(mics) ? Voice.ReadShared(mics) : ""; }
             void Game(string text) { File.WriteAllText(settings, text); }
 
             File.WriteAllText(settings, "volume=60\nnoise=1\nmicrophone=Old pick\npick=1\n");

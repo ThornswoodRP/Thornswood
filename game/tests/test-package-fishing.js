@@ -371,7 +371,8 @@ function rig(opts) {
   // ------------------------------------------------------------ F. the wiring --
   const front = read('game/plugins/thornswood-front.js');
   yes('F1 the page is loaded, and closed with the world', front.indexOf("'thornswood-fishing.js'") > 0 && /fishing: 'thornswoodFishing'/.test(front));
-  yes('F2 the press is ours before the game\'s second press', front.indexOf('fishingRod.pressed(target, base)') < front.indexOf("' to run its own script'"));
+  yes('F2 the rod is stood from the one press, and nothing presses the supplies a second time',
+    /const fishing = [^\n]*\.fishingRod;\s*if \(fishing\) \{ fishing\.pressed\(target, base\); \}/.test(front) && !/e\.target\.activate\(/.test(front));
   yes('F3 the supplies wait for the server', /FISHING_SPOT_BASES\.length; i\+\+\) \{ add\(/.test(gm));
   yes('F4 /fishing and /fishingspot are routed', gm.indexOf("word === '/fishing'") > 0 && gm.indexOf("word === '/fishingspot'") > 0 && /'\/fishing', '\/fishingspot'/.test(gm));
   yes('F5 nothing of the plugin is in the repository', !fs.readdirSync(path.join(ROOT, 'game')).some((n) => /^ccBGSSSE/i.test(n)));

@@ -170,9 +170,9 @@ const posesOf = (calls, id) => calls.filter(c => c.fn === 'PlayAnimation' && c.s
 // ===================================================================== C
 {
   const order = JSON.parse(read('game/gamemode/order.json')).parts;
-  yes('C: the block loads right after the pressure plates block',
-    order.indexOf('start-poses.ts') === order.indexOf('pressure-plates.ts') + 1 &&
-    order.indexOf('pressure-plates.ts') > order.indexOf('dungeon-puzzles.ts'));
+  yes('C: the block loads after the dungeon puzzles block, whose record readers it uses',
+    order.indexOf('start-poses.ts') > order.indexOf('dungeon-puzzles.ts') &&
+    order.indexOf('dungeon-puzzles.ts') >= 0);
 }
 
 done();

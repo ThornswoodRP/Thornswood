@@ -11,6 +11,7 @@
     "Dawnguard.esm",
     "HearthFires.esm",
     "Dragonborn.esm",
+    "ccBGSSSE001-Fish.esm",
     "_ResourcePack.esl",
     "cheddars_mashups.esl",
     "Water for ENB.esm",
@@ -111,8 +112,6 @@
     "KS_Hairdo's_Lite_NoNPCs.esp",
     "Water for ENB - Patch - Generic Landscape Patch.esp",
     "Improved Eyes Skyrim.esp",
-    "Hunterborn.esp",
-    "Bowgasm.esp",
     "Thornswood-Last.esp"
   ]
 }

@@ -1,6 +1,6 @@
 // test-9538-summons.js
 //
-//     node tests/test-9538-summons.js
+//     node game/tests/test-9538-summons.js
 //
 // #9538: a dremora summoned with the Sanguine Rose flashed and went. A
 // summon was only ever each game's own, and the engine's world cleaner takes
@@ -19,7 +19,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const ROOT = path.join(__dirname, '..');
+const ROOT = path.join(__dirname, '..', '..');
 let pass = 0, fail = 0;
 function yes(what, cond, why) {
   if (cond) { pass++; console.log('PASS  ' + what); }
