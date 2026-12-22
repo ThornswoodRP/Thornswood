@@ -83,6 +83,13 @@ fish. The pole that counts is the one the catch wears, the more worn
 one first. The two quest waters below still ask
 for the pole of their rank: Fine through expert, Master for all of it.
 
+## The outfit and the fish tanks
+
+A tailor makes the plugin's fishing hat, clothes and boots at the loom, for
+thread and leather, and a smith its two fish tanks at the forge, as
+[furniture](../property.md#furniture) for a home. Its own rods can't be made
+or found: the three poles above are the ones that fish.
+
 ## The quest waters
 
 The pearl bed and the longfin water give a pole their catch, because
