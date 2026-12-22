@@ -56395,7 +56395,7 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
 
   function wlog() {
     var line = 'werewolf: ' + Array.prototype.slice.call(arguments).join(' ');
-    if (typeof log === 'function') { log(line); } else { console.log('[thornswood] ' + line); }
+    log(line);
   }
   function has(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
   function hex(id) { return (Number(id) >>> 0).toString(16); }
@@ -56425,13 +56425,13 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
   /* Is this body a werewolf the server runs. The race is asked once a base. */
   function isWolf(id, life) {
     if (!life) { return false; }
-    var person = true;
+    var person;
     try { person = JSON.parse(life).profileId > 0; } catch (e) { person = true; }
     if (person) { return false; }
     var base = '';
     try { base = String(mp.get(id, 'baseDesc') || ''); } catch (e) { base = ''; }
     if (base && has(ST.races, base)) { return ST.races[base]; }
-    var race = typeof raceEdidOf === 'function' ? raceEdidOf(id) : '';
+    var race = raceEdidOf(id);
     var yes = String(race).toLowerCase() === RULE.race.toLowerCase();
     if (base && race) { ST.races[base] = yes; }
     return yes;
