@@ -434,27 +434,18 @@ the way out of Geirmund's Hall (#8607). The lever beside a cave wall,
 between the boss and the entrance, opens that wall, and it stays open.
 
 The round plate on the altar in Serpent's Bluff Redoubt holds the small
-gate behind it open (#8589). The server checks the plate once a second:
-while somebody stands on it, or something dropped lies on it, the plate
-sinks and the gate opens for everybody. Once the plate is clear again the
-gate shuts. A thing dropped counts where it was dropped, at the feet of
-whoever dropped it. So to hold the gate, drop it while standing on the
-plate. After a restart the gate is shut until somebody steps on the plate.
+gate behind it open (#8589). Skyrim's own script for the plate runs on the
+server: once a second it counts what stands on the plate, and while
+somebody does, the plate sinks and the gate opens for everybody. Once the
+plate is clear again the gate shuts. After a restart the gate is shut until
+somebody steps on the plate.
 
-Folgunthur's claw keyholes and controls are run the same way (#8594).
-With the Ivory Dragon Claw in the pack, a keyhole turns, and three seconds
-later it opens what it is wired to, for everybody. The claw stays in the
-pack. Without it, the keyhole says what it takes.
-
-- In the pillar room past the entrance, the two gates stand open, as
-  Skyrim places them. Their chains and keyholes leave them open. One
-  keyhole, or the pull bar beside it, opens the small secret door.
-- In the lower halls, two keyholes each sink the gate of poles beside
-  them.
-- Beside the shaft, either of two levers turns the two rotating doors:
-  the open one shuts and the shut one opens.
-
-What opens stays open, and after a restart it is put back as it was.
+Folgunthur's puzzles are run by Skyrim's own scripts on the server (#8994,
+#9022): its claw keyholes, the bridge pedestal, the pillar room, the
+catacomb levers, the shaft's pull bars and the rotating doors. Each moves
+for everybody, as Skyrim has it. A keyhole needs the Ivory Dragon Claw
+in the pack, and the claw stays there. After a server restart Folgunthur
+stands as Skyrim places it again.
 
 A gate that Skyrim places open stands open (#8778). In Skyrim, a game
 script stands each gate in its start pose as the room loads, and that
