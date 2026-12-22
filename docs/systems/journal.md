@@ -9,7 +9,7 @@ quest log. Vanilla quests do not run.
 page title is 60 characters. Save refuses a page or title past its
 limit instead of cutting it short. The unsaved draft stays in the editor.
 
-J opens the panel, and everything on this page is done there. New
+Journal in the Esc menu opens it, and everything on this page is done there. New
 journal starts one, and Rename gives it its title. Nothing here is
 typed into the chat.
 
@@ -70,7 +70,7 @@ leave, it waits until you are back.
 
 ## Factions and businesses
 
-J has a second tab for a group book: prices, members, and a chat for
+The Esc menu has a second tab for a group book: prices, members, and a chat for
 when the group is not standing together. The tab is absent until the
 Discord account holds Business Owner or a faction's Leader role, or
 the role named Dev, or this character has accepted an invite, or the
@@ -89,7 +89,7 @@ without Read; the server keeps its usual name matching and permission checks.
 
 ## Boards
 
-J also has Boards: the ten towns, and the notice board of the one you
+It also has Boards: the ten towns, and the notice board of the one you
 pick, read only, from anywhere, with the jobs you have taken under it.
 Posting and taking stay at the board itself. See
 [Notice boards](noticeboards.md).
@@ -105,3 +105,7 @@ while the person who wrote it is online. A journal survives a
 restart. It is not a quest. The group tab is on the same panel. A price list is left from the
 notice board's panel, while you are standing at it, and the list
 stays in the book.
+
+### Shared access
+
+The share selector offers Read, Read and write, Read, write and share, and Write only. A Write only reader can add an entry without seeing the existing page. Read and write can edit a shared page or add a page to a whole shared journal. Read, write and share can also grant a friend access. A business or faction office appears in the recipient selector when you belong to it. Access follows its current membership. The owner must be in the world for a shared journal to be available.

@@ -26,7 +26,7 @@ At master. Clothing they make carries hidden armour, or keeps the
 weather off, and still weighs what clothing weighs.
 
 The tailor picks one per garment, warmth or armour, never both
-(Patrick, 4 Oct). The pick is on K: a Master Weaver's own profession
+(Patrick, 4 Oct). The pick is in the Esc menu: a Master Weaver's own profession
 card has Warmth and Armour under the perk, and the lit one is what
 every garment they make from then on carries, until they press the
 other. It starts on Warmth. Nothing is typed.
@@ -45,8 +45,9 @@ Like the Wall, a blow that kills outright is not softened, because
 the engine applies it before anything can be given back.
 
 The mark is the start of the garment's name, so a garment keeps it in
-a trade and at any condition. A piece named that at the enchanting
-table is not woven. A drop loses it for now: the engine places a
+a trade, at any condition and through enchanting. A name typed at the
+enchanting table is not a mark: the server names what is worn as it
+named it, never as typed, so a piece named that there is not woven. A drop loses it for now: the engine places a
 dropped piece without its name (#1719), and the garment comes back
 without its mark until that is fixed in the fork.
 
@@ -58,6 +59,6 @@ schools you hold). The half places one more.
 ## Where this is
 
 The recipe gates are in the server. Master Weaver is, both halves:
-the pick on K, the weather half in the warmth, and the armour half on
+the pick in the Esc menu, the weather half in the warmth, and the armour half on
 the same path as the Wall. A dropped woven garment loses its mark
 until #1719.

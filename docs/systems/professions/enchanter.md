@@ -6,10 +6,13 @@ Weapons and armour, as magic rather than as metal.
   spells a staff can bind. See the [Bladebinder recipe list](../lists/enchanter-bladebinder.md).
 - [Wardweaver](enchanter/wardweaver.md) enchants armour and clothing.
   The effects that are allowed are [Enchantments](../enchantments.md).
-  There is no recipe row for them.
+  There is no recipe row for them. The Wardweaver also makes soul gems,
+  two of one size into the next, at the soul gem bench beside each
+  capital's arcane enchanter.
 
 The arcane enchanter is closed. Either half, from novice. The staff
-enchanter is Bladebinder work, from novice. A Wardweaver holds
+enchanter is Bladebinder work, from novice. The soul gem bench is
+Wardweaver work, from novice. A Wardweaver holds
 Bladebinder as the sister half at novice, so makes the novice staves,
 and goes past novice only when a Master Bladebinder takes them on.
 
@@ -52,9 +55,8 @@ half places one more.
 The bench gates, the staff list, the staff points, and the unlock
 rules are in the server. Twin Souls is in the menu: a master is
 handed the game's Extra Effect perk, put back on every spawn. The
-enchantments list is in the server, and it is asked once the engine
-says what went on a piece, which it does not yet (see
-[Enchantments](../enchantments.md)). Soul gems and the disenchant
-menu are the game's, and the server does not keep a list of learned
-enchantments beyond the staff spells, because it is never told about
-a disenchant.
+enchantments list is in the server, and it is asked for every piece
+enchanted (see [Enchantments](../enchantments.md)). Soul gems and the
+disenchant menu are the game's. A disenchant is told to the server,
+which keeps what it taught on the character, so a learned enchantment
+stays learned across a relog.

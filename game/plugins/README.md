@@ -10,8 +10,9 @@ here is built or bundled: the file in the repo is the file that runs.
 `thornswood-front.js` is the one plugin that owns the game's browser: it loads
 the page from `game\ui` once, mounts the overlays into it and does most of
 the client's own work. `thornswood-emotes.js` is the game side of the emote
-wheel, `thornswood-voice.js` the game side of proximity voice (who you are,
-where to call, push to talk), and `thornswood-mark.js` writes down the spot
+wheel, `thornswood-voice.js` the game side of proximity voice (who you are, push
+to talk, the mute list and the launcher's voice status through files the
+launcher reads and writes), and `thornswood-mark.js` writes down the spot
 you stand on for `Mark-Spot.ps1`, and `thornswood-test.js` walks the game
 through a list of steps for `Run-RealClient.ps1` on a dev's PC and does
 nothing anywhere else (`tests\real-client\README.md`). Every one of them
@@ -57,9 +58,9 @@ the `tests\test-*.js` harnesses read these files and check them.
 ## Where it runs
 
 In `Data\Platform\Plugins` in every person's game folder, the `Game` folder
-beside their launcher. A release takes them there: Ship runs Go.ps1 into the
-shipping machine's game folder and stops if a plugin there is not byte for
-byte the one in this folder, Publish-Update packs the ones that changed, and
-each launcher unpacks the pack into its game folder, keeps a copy of our files
-(Keep) and holds them read only while the game runs (Hold). Every change goes
-to the dev build first, with `.\scripts\release\Ship.ps1 -Channel dev "what changed"`.
+beside their launcher. The merge of a change here takes them there: it builds
+the game files and packs them with the launcher as dev's next release
+(`merge-release.yml`), and main gets the same files when the promotion is
+approved. Each launcher takes them from GitHub into its game folder, keeps a
+copy of our files (Keep) and holds them read only while the game runs (Hold).
+[Release to dev](../../docs/guide/release-to-dev.md) has the whole path.

@@ -17,17 +17,17 @@ everything outside that is another person.
 
 ## Where you choose
 
-A new character wakes in the creation hall and makes a face. Then the panel
-behind K opens on its own, with your class, your profession and the half of it
-you will make your own, and the town you start in. Only the town has to be
-chosen before you leave the hall, and choosing it sends you to that town. Your
-class and your profession can wait: leave them for later and pick them in the
-world, from the same panel. What waiting means is further down.
+A new character wakes in the creation cellar and makes a face. Then the panel
+to make your character opens on its own, with your class and your profession and the half of
+it you will make your own. Where you start is the cellar door you open, one for
+each hold, and opening it asks whether you are ready to go. Your class and your
+profession can wait: leave them for later and pick them in the world, from the
+same panel. What waiting means is further down.
 
-The same panel, on K, is where you spend skill points for the rest of your
+The same pages, under You in the Esc menu, are where you spend skill points for the rest of your
 character's life, and where the recipe book tells you what your half can make
-at the rank you have reached. A new character gets forty gold once, and the
-clothes they stand in: what else you carry, you earn, make, buy or are given.
+at the rank you have reached. A new character gets forty gold once (as many characters
+as your account has slots), and the clothes they stand in: what else you carry, you earn, make, buy or are given.
 
 ## Professions
 
@@ -68,7 +68,7 @@ They are not open to anybody else. One row per ingot stays, and the duplicate
 rows are cut.
 
 Until you pick a profession, you cannot make anything that is somebody's work.
-Every bench tells you so and to press K and choose one. Picking a profession is
+Every bench tells you so, and to press Escape and choose one. Picking a profession is
 what gives you a half, a rank to climb in it and work that is yours, and from
 then on the three answers below are the rule.
 
@@ -84,9 +84,9 @@ Your sister half past novice, or any half that is not yours at all. It does not
 get made, and you are told whose work it is and what rank it asks for, so you
 know who to go and find.
 
-### The recipe book, on K
+### The recipe book, in the menu
 
-You do not have to find the wall the hard way. Press K and there is a **Recipe
+You do not have to find the wall the hard way. Press Escape and there is a **Recipe
 book** beside the other sections, and it says what you can make right now: one
 column for your own half, one for your sister half, and one for each half a
 Master of another profession has taught you. Each column carries the rank you
@@ -120,14 +120,14 @@ An **alchemy lab** works for an Alchemist, either a **Blightbrewer** or a
 **Physicker**. An **arcane enchanter** works for an Enchanter, either a
 **Bladebinder** or a **Wardweaver**. Anybody else is turned away at the bench.
 Somebody who has not chosen a profession yet can use neither, and is told to
-press K and choose one.
+press Escape and choose one.
 
 An ingredient goes in a brew only once your character has eaten one. A brew
 with an ingredient you have never eaten is refused, and the ingredients stay in
 your pack. Once you have brewed a mix, your character remembers it at any
 alchemy lab, with every effect it showed you, and the alchemy menu shows them
 again every time you come into the world.
-The Alchemy journal page of the K panel lists every mix you have brewed and
+The Alchemy journal page of the Esc menu lists every mix you have brewed and
 every ingredient you have eaten, with the effects you know of each.
 
 ### Tempering and repair
@@ -141,6 +141,13 @@ the repair panel. The half that makes a kit can mend with it to 120%, past new:
 an Edgewright with a Weapon Kit and a Platewright with an Armor Kit once they
 are Master, and a Haberdasher with a Sewing Kit at any rank. Anybody else, a
 smith below Master and the sister half included, mends to 100%.
+
+A piece is mended by the profession that makes it, at the bench it is made
+at: smiths mend weapons and armour at the forge, tailors mend clothing at the
+loom, a woodworker mends a bow at the woodworking bench. Either half of that
+profession may mend it. A piece nobody makes, a unique or a dungeon find, is
+mended where its kit is made, by the trade that makes the kit. Anywhere else,
+the repair says where the piece is mended and by whom, and nothing is used.
 
 Gear wears with use. Each hit takes 1% off the armour and clothing of the
 person hit and off the weapon that landed it, and a piece at 0% can break. Its
@@ -198,7 +205,7 @@ If any of the three is missing, nothing is learned, you keep the tome, and the
 line in chat says which ones. What a staff binds is not learned this way: see
 Staff spells, below.
 
-A semester is the **Study** button on the College page of the K panel, pressed
+A semester is the **Study** button on the College page of the Esc menu, pressed
 inside the College. Its day is kept on your character, so logging out does not
 start it over.
 
@@ -217,7 +224,7 @@ mage learns spells, with points of their own and no tome:
 - **A staff spell from the rank below**, already unlocked. A Novice one needs
   none.
 
-Press K and open **Staff spells**, mark the ones you want, and press Unlock.
+Press Escape and open **Staff spells**, mark the ones you want, and press Unlock.
 If one of the three is missing, nothing is spent and the line says which.
 
 Somebody who is not an Enchanter can only have staff spells the way a
@@ -249,12 +256,12 @@ game telling you to go and meet people.
 
 Waiting on a class is the other way round from waiting on a profession. Until
 you pick one, none of the five is yours: every seam, carcass, plant, fishing
-spot and crop turns you away and tells you to press K and choose.
+spot and crop turns you away and tells you to press Escape and choose.
 
 ## Roleplay only (not Class or Profession)
 
 Five names from the old flat list of trades are **not** a Class and **not** a
-Profession. You may roleplay as any of them. You do not pick them on K, and
+Profession. You may roleplay as any of them. You do not pick them in the menu, and
 they grant no exclusive verb, craft half, or other class or profession
 privilege.
 
@@ -409,7 +416,7 @@ rank is worth the years rather than just a word over your head.
 | **Cook** | **Grand Chef.** Every batch yields two instead of one |
 | **Smith** | **Mastercraft.** Your own half's kit mends a piece to 120%, past new. Below Master it mends to 100% |
 | **Enchanter** | **Twin Souls.** Two enchantments on one item |
-| **Tailor** | **Master Weaver.** Each garment you make carries hidden armour, which gives back a tenth of every hit, or keeps the weather off; you pick which on K. It still weighs what clothing weighs |
+| **Tailor** | **Master Weaver.** Each garment you make carries hidden armour, which gives back a tenth of every hit, or keeps the weather off; you pick which on Profession in the menu. It still weighs what clothing weighs |
 | **Woodworker** | **Master Carver.** Fires and kilns you work give the most warmth there is |
 
 ### Taking an apprentice
@@ -444,18 +451,19 @@ The master decides who, and either of you can end it. Nobody is owed an
 apprenticeship and nobody is stuck in one. A Master looks at somebody and picks
 **Take on as apprentice** on the look prompt; that person gets Accept and
 Refuse, and nothing is recorded until they accept. The **Masters and
-apprentices** page on K lists who is whose, with End beside each.
+apprentices** page in the Esc menu lists who is whose, with End beside each.
 
 ## The skill tree
 
-Your profession is what you make. This is what your body and your magicka can
-take, and it is separate from all of it. Everybody has the same fifteen, and
-nobody fills more than a few of them.
+Your profession is what you make. This is what your body, your weapons, your
+magic and your quiet hands can do, and it is separate from all of it.
+Everybody has the same tree, and nobody fills more than a few of it.
 
-Points go into fifteen sub-skills under three headings. Five points fill one
-and give you its perk, and those are the ones worth planning around. Your
-picks place a few points to start with, and every rank you reach gives you one
-more to put anywhere that is not full.
+It is on the **Skill tree** page of the Esc menu, in four tabs: Body (Health,
+Magicka and Stamina), Combat (Weapons, Defence and Brawling), Magic (Schools)
+and Stealth (Thieving), and a fifth for the unlocks. Five points fill a sub-skill and give you its perk, and those are
+the ones worth planning around. Your picks place a few points to start with,
+and every rank you reach gives you one more to put anywhere that is not full.
 
 ### Health
 
@@ -494,12 +502,67 @@ twice about if magic is not yours.
 | **Precision** | Bows | **Lethal Aim.** Arrows go through half of whatever armour is in the way |
 
 A day, for Cheat Death, Archmage's Vessel and Font of Magic, is 24 real hours
-from when it fired, and the K panel says beside each one whether it is ready.
+from when it fired, and the skill tree says beside each one whether it is ready.
 Font of Magic is the one you start yourself, with the Use button beside it.
 
 Precision also raises the critical chance on your character sheet, and that
 number does nothing here: the server works out every blow, and none of them is
 a critical hit.
+
+### Weapons
+
+| Sub-skill | What it raises | Filled |
+|---|---|---|
+| **One-handed** | One-handed damage, 5% a point | **Riposte.** A hit straight after a block deals 30% more |
+| **Two-handed** | Two-handed damage, 5% a point | **Cleave.** A power attack hits everyone in front of you |
+| **Archery** | Bow and crossbow damage, 5% a point | **Deadeye.** A fully drawn arrow deals 25% more |
+| **Dual wield** | Attack speed with two weapons, 5% a point | **Flurry.** Every fourth swing costs no stamina |
+
+Dual wield opens once you have bought the Dual wield unlock.
+
+### Defence
+
+| Sub-skill | What it raises | Filled |
+|---|---|---|
+| **Block** | Damage blocked, 5% a point | **Shield Wall.** Blocking stops arrows and bolts entirely |
+| **Light armour** | Armour from light pieces, 5% a point | **Fleet Foot.** Wearing only light pieces, you lose no speed to their weight |
+| **Heavy armour** | Armour from heavy pieces, 5% a point | **Juggernaut.** Wearing only heavy pieces, you take 10% less damage |
+
+### Brawling
+
+| Sub-skill | What it raises | Filled |
+|---|---|---|
+| **Unarmed** | Fist damage, 3 a point | **Iron Fist.** A power punch staggers |
+| **Mounted** | Damage from the saddle, 5% a point | **Charge.** A hit at a gallop knocks people down |
+
+Mounted needs the Fight from the saddle unlock first.
+
+### Schools
+
+| Sub-skill | What it raises | Filled |
+|---|---|---|
+| **Destruction** | Destruction power, 5% a point | **Overload.** A fire, frost or shock spell can stagger |
+| **Restoration** | Healing, 5% a point | **Mender.** Healing somebody else heals you for a quarter of it |
+| **Alteration** | How long alteration spells last, 5% a point | **Stoneskin.** Armour spells add 20 more |
+| **Conjuration** | How long a summon lasts, 5% a point | **Binder.** Two summons at once |
+| **Illusion** | Illusion power, 5% a point | **Quiet Casting.** Your spells make no sound |
+
+Each opens only for somebody who holds that school.
+
+### Thieving
+
+| Sub-skill | What it raises | Filled |
+|---|---|---|
+| **Sneak** | Harder to notice, 5% a point | **Light Step.** Crouched, your steps make no sound |
+| **Lockpicking** | Picks break 10% less a point | **Locksmith.** Expert locks open like Advanced ones |
+| **Pickpocket** | Your chance, 5% a point | **Light Fingers.** You can take a worn ring or necklace |
+| **Backstab** | Sneak attack damage, 10% a point | **Assassin.** A sneak attack with a dagger deals triple |
+
+Lockpicking, Pickpocket and Backstab open once you have bought Pick locks, Pickpocket and Sneak attacks on the Unlocks tab.
+
+The page says beside every sub-skill and every perk in Combat, Magic and
+Stealth whether it is in play on the server today, and a sub-skill that is not takes
+no points.
 
 ## None of this is for sale
 

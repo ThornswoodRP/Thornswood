@@ -228,6 +228,14 @@ Yes "with no pull request and its branch gone, the run fails and names the branc
 $m = @(Mine)
 Yes '  after the issue was told, so the record is there' ($m.Count -eq 1 -and $m[0].comments[0] -match 'build-1\.3\.185')
 
+# ---- a hotfix (#9810) ---------------------------------------------------------------------
+Reset-Fake
+[void](Update-WaitsIssue -State waiting -Run ($run + '8') -Tag 'build-1.3.187' -HotfixOf 'build-1.3.180')
+[void](Update-WaitsIssue -State waiting -Run ($run + '9') -Tag 'build-1.3.188')
+$told = @(@(Standing)[0].comments)
+Yes 'a hotfix that waits says it is one, what it stands on and that Dev does not run it, and no other build does' ($told.Count -eq 2 -and
+    $told[0] -match 'It is a hotfix: \*\*build-1\.3\.180\*\*, which Main runs now, plus the fix and nothing else' -and $told[1] -notmatch 'hotfix')
+
 # ---- 7. the workflow runs it --------------------------------------------------------------
 $y = [IO.File]::ReadAllText((Join-Path $repo '.github\workflows\promote-main.yml')) -replace "`r`n", "`n"
 function Get-JobBlock([string]$Id) {
@@ -242,7 +250,8 @@ $decided = Get-JobBlock 'decided'
 $promote = Get-JobBlock 'promote'
 Yes 'promote-main.yml: the waits job needs only the check, so it runs while the promote job waits' ($waits -match '(?m)^    needs: check\s*$' -and $promote -match '(?m)^    needs: check\s*$' -and $promote -match '(?m)^    environment: Main\s*$')
 Yes '  and runs Promote-Waits.ps1 -State waiting with the token, the repository, the run and the tag' ($waits.Contains('./scripts/release/Promote-Waits.ps1 -State waiting') -and $waits.Contains('GH_TOKEN: ${{ github.token }}') -and
-    $waits.Contains('REPO: ${{ github.repository }}') -and $waits.Contains('RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}') -and $waits.Contains('TAG: ${{ inputs.tag }}'))
+    $waits.Contains('REPO: ${{ github.repository }}') -and $waits.Contains('RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}') -and $waits.Contains('TAG: ${{ inputs.tag }}') -and
+    $waits.Contains('HOTFIX_OF: ${{ needs.check.outputs.hotfix_of }}'))
 Yes '  the decided job comes after the wait and the waits job, even when the run was cancelled, once the check passed' ($decided -match '(?m)^    needs: \[check, promote, waits\]\s*$' -and $decided.Contains("if: `${{ always() && needs.check.result == 'success' }}"))
 Yes '  and hands on how the wait ended' ($decided.Contains('./scripts/release/Promote-Waits.ps1 -State decided') -and $decided.Contains('OUTCOME: ${{ needs.promote.result }}') -and $decided.Contains('TAG: ${{ inputs.tag }}'))
 $perm = '(?m)^    permissions:\s*\n      contents: read\s*\n      issues: write\s*\n      pull-requests: write\s*\n    steps:'

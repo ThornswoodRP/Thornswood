@@ -102,10 +102,12 @@ function needsRig() {
     }
   };
   const fn = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'idOf', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
+    'guard', 'notify', 'say', 'idOf', 'WORLDSPACES', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
+  // The load order's worldspaces (#7805): the inn and the hall here are
+  // rooms, cells that are not one of them.
   return fn(g, fake, FakeDate, { log: function () { } },
             function () { return 0; }, function () { },
-            function (n, f) { return f; }, function () { }, function () { }, idOf);
+            function (n, f) { return f; }, function () { }, function () { }, idOf, new Set(['3c:Skyrim.esm']));
 }
 
 /* The /needs branch, run as handle() runs it. */
@@ -130,7 +132,7 @@ function typed(N, word, actorId) {
   yes('B1 a fresh character is told all four bars in one line: "' + (first[0] || '') + '"',
       first.length === 1 &&
       /^Hunger 100% \(fine\), Thirst 100% \(fine\), Rest 100% \(fine\), Temp Fine 50\. /.test(first[0]));
-  yes('B1 and the line names the Body page on K for what sets each one', /Body page on K/.test(first[0] || ''));
+  yes('B1 and the line says where what sets each one is', /Needs in the Esc menu says what sets each one\./.test(first[0] || ''));
   yes('B1 /need is the same word', JSON.stringify(typed(N, '/need', A)) === JSON.stringify(first));
 
   // 70 minutes on, with nothing eaten or drunk: thirst is bad (under 25 from
@@ -202,13 +204,9 @@ function typed(N, word, actorId) {
 
 // ======================================== D. where people are told
 {
-  const help = read('game', 'ui', 'thornswood-help.js');
+  const help = require('../../tests/fixtures/help-topics.js')('living');
   yes('D1 the help panel\'s Living names /needs for the bars as text',
-      /\/needs in the chat says all four as a line of text/.test(help));
-  // The needs bars are shown or hidden on Settings in the game since #3126.
-  const settingsPage = read('game', 'ui', 'thornswood-settings.js');
-  yes('D3 the line under the needs bars on Settings in the game names it',
-      /data-bars="0"[\s\S]{0,400}\/needs in the chat says them as a line of text\./.test(settingsPage));
+      /\/needs says them in the chat\./.test(help));
   const systems = read('docs', 'GAME-SYSTEMS.md');
   const buttons = slice(systems, '## Buttons, not commands', '\n## ') || '';
   yes('D4 docs/GAME-SYSTEMS.md "Buttons, not commands" says /needs stays a command, and why',
@@ -223,7 +221,7 @@ function typed(N, word, actorId) {
   const commands = read('docs', 'systems', 'commands.md');
   yes('D6 docs/systems/commands.md has its row: anybody, on the list, stays a command',
       /^\| `\/needs`, `\/need` \| Anybody \|[^\n]*\| The list;[^\n]*\| Stays a command[^\n]*\| #2267 \|$/m.test(commands));
-  const all = [help, settingsPage, buttons, rule].join('\n');
+  const all = [help, buttons, rule].join('\n');
   yes('D7 none of it says the word the house rules forbid, or has an em dash',
       !/\bplayers?\b/i.test(textOf(branch) + textOf(slice(needsBlock, '  function textView(actorId) {', '\n  }\n') || '')) &&
       all.indexOf(String.fromCharCode(0x2014)) === -1);

@@ -185,9 +185,9 @@ try {
     $realProof = (Get-Content -LiteralPath (Join-Path $Repo 'scripts/mods/content-tables.json') -Raw | ConvertFrom-Json).orderProof
     $expectedProofs = @('hunts', 'ores', 'harvests', 'races', 'food', 'spells', 'warmth', 'waters', 'weather', 'recipes')
     $actualProofs = @($realProof.PSObject.Properties.Name)
-    Yes 'the listed tables have order proofs, with a five-master scope only for spells' (
+    Yes 'the listed tables have order proofs, each the order of its own phase (spells too, since Odin''s spells went into the book)' (
         $actualProofs.Count -eq $expectedProofs.Count -and @($expectedProofs | Where-Object {
-            $realProof.PSObject.Properties["game/data/$_.json"].Value -ne $(if ($_ -eq 'spells') { 'masters' } else { 'phase' })
+            $realProof.PSObject.Properties["game/data/$_.json"].Value -ne 'phase'
         }).Count -eq 0)
 
     $c = New-Sandbox

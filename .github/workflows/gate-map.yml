@@ -86,6 +86,7 @@ on:
     paths:
       - .github/workflows/build.yml
       - .github/workflows/build-pr.yml
+      - .github/actions/harness-tools/action.yml
       - scripts/dev/Run-Gate.ps1
       - scripts/dev/Gate-Map.ps1
       - scripts/dev/Nightly-Harnesses.ps1
@@ -110,7 +111,6 @@ on:
       - '*/tests/*.py'
       - '*/tests/*.c'
       - '!*/tests/test-*'
-      - 'records/*-runners.json'
       - .gitattributes
       - .gitmodules
   pull_request:
@@ -120,6 +120,7 @@ on:
       - scripts/dev/Trace-Gate-Box.ps1
       - scripts/dev/Affected-Harnesses.js
       - scripts/dev/Nightly-Harnesses.ps1
+      - .github/actions/harness-tools/action.yml
 permissions:
   contents: read
 concurrency:
@@ -142,15 +143,22 @@ jobs:
       actions: read
     outputs:
       shares: ${{ steps.shares.outputs.shares }}
+      # The content checks the build cannot judge (#8873), for the shares.
+      stale: ${{ steps.stale.outputs.stale }}
     steps:
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The whole history: lay-content asks git which named build's
+          # commit this checkout holds, never GitHub (#8283).
+          fetch-depth: 0
       - name: Lay the newest content build
+        id: content
         uses: ./.github/actions/lay-content
         with:
           keep: ${{ runner.temp }}/content-laid
+          builds: ${{ vars.CONTENT_DEV_NEWEST }}
       - name: Hand the build to the gate's runs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -161,6 +169,26 @@ jobs:
           if-no-files-found: error
           # Read by this run's jobs, minutes later, and by nothing after it.
           retention-days: 1
+      # THE TRACE OVER AN OLDER BUILD (#8873). When the build is not of this
+      # checkout's content inputs, the content checks that read an input it
+      # changed say nothing of this commit, and main's own gate leaves them
+      # out (build.yml's pick). The shares still run them, for their reads,
+      # and judge the rest: Run-Gate.ps1 -Stale says why. Named once, here,
+      # from main's map, so every share leaves out the same ones.
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Name the content checks the build cannot judge
+        id: stale
+        shell: pwsh
+        env:
+          CONTENT_SAME: ${{ steps.content.outputs.same }}
+          CONTENT_COMMIT: ${{ steps.content.outputs.commit }}
+          GATE_MAP_TOKEN: ${{ github.token }}
+        run: |
+          ./scripts/dev/Run-Gate.ps1 -Stale
+          exit $LASTEXITCODE
       - name: Say how many shares trace the gate
         id: shares
         shell: pwsh
@@ -214,18 +242,25 @@ jobs:
           name: content-laid
           path: ${{ runner.temp }}/content-laid
       - name: Lay the content build
+        id: content
         shell: pwsh
         run: |
           ./scripts/release/Get-ContentBuild.ps1 -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-laid')
           exit $LASTEXITCODE
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
+      # Node, Python, .NET, eslint and the bot's libraries, set up as every
+      # job that runs harnesses sets them up (the action says why, #8259).
+      - name: Set up what the harnesses need
+        uses: ./.github/actions/harness-tools
+      # THE TABLES THAT NEED NO GAME (#9629). The build laid above is of
+      # main's inputs; a change to a source of the chain would otherwise be
+      # tested against main's tables. The chain's steps that read nothing of
+      # the game run here from this checkout, over that build, and say which
+      # tables now differ from the box's (Rebuild-RunnerTables.ps1 says why).
+      - name: Build the tables that need no game from this checkout
+        shell: pwsh
+        run: |
+          ./scripts/release/Rebuild-RunnerTables.ps1
+          exit $LASTEXITCODE
 
       - name: Check the trace sees what it should, on this runner
         shell: pwsh
@@ -249,6 +284,17 @@ jobs:
         env:
           SHARE: ${{ matrix.share }}
           OF: ${{ strategy.job-total }}
+          # A pull request's trial over a build of other inputs leaves out
+          # the content checks that read what it changed, as its own checks
+          # do (Run-Gate.ps1, CONTENT_SAME no): over the old build they say
+          # nothing of the change, and one that boots the gamemode stops on
+          # a table the change adds (#8984: every scenario, on
+          # "CLIMATE_CELLS.json is not there"). Main's own runs trace every
+          # harness, whatever the build, so its map names them all, and judge
+          # all but the content checks the job "prepare" named (#8873).
+          CONTENT_SAME: ${{ github.event_name == 'pull_request' && steps.content.outputs.same || '' }}
+          CONTENT_COMMIT: ${{ github.event_name == 'pull_request' && steps.content.outputs.commit || '' }}
+          UNJUDGED: ${{ github.event_name != 'pull_request' && needs.prepare.outputs.stale || '' }}
         run: |
           # This share's part of build.yml's gate. Its exit code is kept for
           # the last step, and this step ends 0, so the trace is read either
@@ -256,7 +302,7 @@ jobs:
           # steps after it would not run (run 41261695410, one harness red).
           $keep = Join-Path $env:RUNNER_TEMP 'gate-trace'
           $null = New-Item -ItemType Directory -Force -Path $keep
-          .\scripts\dev\Run-Gate.ps1 -Shard $env:SHARE -Of $env:OF -Throttle 6 -BudgetSeconds 2700 -StartLog (Join-Path $keep 'starts.jsonl')
+          .\scripts\dev\Run-Gate.ps1 -Shard $env:SHARE -Of $env:OF -Unjudged "$env:UNJUDGED" -Throttle 6 -BudgetSeconds 2700 -StartLog (Join-Path $keep 'starts.jsonl')
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ('code=' + $LASTEXITCODE)
           exit 0
 
@@ -311,10 +357,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # The traced commit, and its tree, which the map is measured from.
+      # The traced commit, and its tree, which the map is measured from; and
+      # its history, from which Harness-Home.js tells which harnesses in
+      # tests/ are new (#6107). Every commit and tree, no old file contents.
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -390,6 +440,20 @@ jobs:
           retention-days: 3
           if-no-files-found: error
 
+      # A harness added to tests/ that reads only one product, by this map,
+      # belongs in that product's tests folder (#6107). A pull request's new
+      # harness is held to this before it merges, on a trace of its own
+      # (build.yml's job "homes", #9702). This holds the ones already here,
+      # whose reads a later change can narrow to one product. It is after the
+      # map is kept, so a wrong one makes this run red and never costs the map.
+      - name: Hold new harnesses in tests/ to their product's tests folder
+        shell: pwsh
+        run: |
+          $map = Join-Path $env:RUNNER_TEMP 'gate-map'
+          $l = Get-Content -Raw -LiteralPath (Join-Path $map 'latest.json') | ConvertFrom-Json
+          node scripts/dev/Harness-Home.js (Join-Path $map ([string]$l.key + '.map.json'))
+          exit $LASTEXITCODE
+
   # The whole gate on Linux, beside the trace (#5293). Nothing is traced: it
   # only says which harnesses passed and what each said, for the job below.
   linux:
@@ -416,14 +480,20 @@ jobs:
         run: |
           ./scripts/release/Get-ContentBuild.ps1 -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-laid')
           exit $LASTEXITCODE
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
+      # Node, Python, .NET, eslint and the bot's libraries, set up as every
+      # job that runs harnesses sets them up (the action says why, #8259).
+      - name: Set up what the harnesses need
+        uses: ./.github/actions/harness-tools
+      # THE TABLES THAT NEED NO GAME (#9629). The build laid above is of
+      # main's inputs; a change to a source of the chain would otherwise be
+      # tested against main's tables. The chain's steps that read nothing of
+      # the game run here from this checkout, over that build, and say which
+      # tables now differ from the box's (Rebuild-RunnerTables.ps1 says why).
+      - name: Build the tables that need no game from this checkout
+        shell: pwsh
+        run: |
+          ./scripts/release/Rebuild-RunnerTables.ps1
+          exit $LASTEXITCODE
 
       - name: Run the whole gate, saying what each harness said
         id: gate

@@ -357,7 +357,6 @@ namespace Thornswood
             Paths.Replaced = Path.Combine(Paths.ProfileDir, "Replaced");
             Paths.StateFile = Path.Combine(Paths.ProfileDir, "swap.json");
             Paths.PlayedFile = Path.Combine(Paths.ProfileDir, "played.flag");
-            Paths.AppliedFile = Path.Combine(Paths.ProfileDir, "applied.txt");
             Paths.PacksDir = Path.Combine(Paths.ProfileDir, "Packs");
             Paths.LogFile = Path.Combine(Paths.ProfileDir, "launcher.log");
             Paths.CfgFile = Path.Combine(s.Ts, "config.json");
@@ -1140,7 +1139,7 @@ Yes 'Play checks the shared archives before anything else is read, and stops whe
 Yes 'after the Downgrade, the folder is made from the download, and Steam''s updates are not asked about' `
     (($shell -match 'if \(ok && Paths\.Collection && Downgrade\.Downloaded\(cfg\) != null\) StartOwnGame\(true, true\);') -and
      ($shell -notmatch 'if \(ok\) AskToHoldSteamUpdates\(\);'))
-Yes 'the Downgrade question says the Steam copy is not changed' ($shell -match 'Your Steam copy of Skyrim is not changed and can stay on any build')
+Yes 'the Downgrade question says the Steam copy is not changed' ($shell -match 'Your Steam copy is not changed')
 $kinds = & $read 'OwnGameKinds.cs'
 
 # ---- 6: only the three kinds, by a real list (#1232) ---------------------------

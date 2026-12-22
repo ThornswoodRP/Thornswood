@@ -45,6 +45,8 @@
 //      keyword is in two of our headers or two groups of one header;
 //   3. every group is inside one of our headers, and each header's icon is a
 //      frame SkyUI's item icons have;
+//      and the furniture header's groups are the furniture catalog's own
+//      categories (#9255);
 //   4. every label key has exactly one English line, and the file is the
 //      UTF-16 with a byte order mark the game reads, with no line for a key
 //      nothing uses and no banned word;
@@ -163,8 +165,17 @@ const bad = audit(cfg, labels);
 yes('weapons, armour and arrows each have a header, every group is inside one, and every label has one English line' + (bad.length ? ': ' + bad.join('; ') : ''), bad.length === 0);
 const secs = Object.keys(cfg.sections);
 const groupsOf = (s) => Object.keys(cfg.categories).filter((c) => cfg.categories[c].section === s);
-yes('there are three headers, and weapons and armour each hold their material groups (' + secs.map((s) => s + ' ' + groupsOf(s).length).join(', ') + ')',
-  secs.length === 3 && groupsOf('$TW_WEAPONS').length >= 10 && groupsOf('$TW_ARMOUR').length >= 10);
+yes('there are four headers, and weapons and armour each hold their material groups (' + secs.map((s) => s + ' ' + groupsOf(s).length).join(', ') + ')',
+  secs.length === 4 && groupsOf('$TW_WEAPONS').length >= 10 && groupsOf('$TW_ARMOUR').length >= 10);
+// #9255: a piece of furniture carries the header's keyword and its category's
+// (scripts/mods/content_records/furniture.py), so the menu's groups are the
+// catalog's categories, each under the catalog's own name.
+const furniture = JSON.parse(read('game/data/furniture.json').toString('utf8'));
+const keywordOf = (name) => 'ThornswoodCategory' + name.split(' ').map((w) => w[0].toUpperCase() + w.slice(1)).join('');
+const wanted = Object.keys(furniture.categories || {}).map((name) => keywordOf(name) + ' ' + name).sort();
+const drawn = groupsOf('$TW_FURNITURE').map((c) => cfg.categories[c].keywords.join('+') + ' ' + labels.get(c)).sort();
+yes('furniture has a header whose groups are the catalog\'s ' + wanted.length + ' categories, each by its own name',
+  wanted.length > 0 && String(cfg.sections.$TW_FURNITURE.keywords) === 'ThornswoodCategoryFurniture' && String(wanted) === String(drawn));
 const iak = [].concat.apply([], groupsOf('$TW_ARMOUR').map((c) => cfg.categories[c].keywords)).filter((k) => /^IAKMaterial/.test(k));
 yes('Immersive Armors\' material keywords are in armour groups (' + iak.length + ')', iak.length >= 14);
 // #4650: the read of 7 Dec 2026 (scripts/dev/List-ArmourMaterials.py over the
