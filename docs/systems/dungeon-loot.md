@@ -88,6 +88,21 @@ two rooms of one place never asks, and neither does the way out. A
 locked door says it is locked and asks nothing. When you are no longer
 at the door by the time you press Enter, you are told to press it again.
 
+A few doors from outside only lead out of the higher tiers, and offer no
+pick: from outside they open the place as Skyrim has it. Bleak Falls
+Barrow's door at the top opens straight into the sanctum, past the Golden
+Claw's door, so no tier is entered there (Patrick's answer A on 13
+December 2026). The table lists these as `waysOut`.
+
+Each tier caps how many enemies a place keeps, from the designer's Bleak
+Falls Barrow tables, the template for every dungeon: at most 14 at tier
+1 (1 or 2 a chamber), 28 at tier 2 (2 to 4), 35 at tier 3 (3 to 5) and
+42 at tier 4 (4 to 6). Tier 5 takes the same step again: 49, 5 to 7 a
+chamber (Patrick, 13 December 2026). A room in Skyrim holds several
+chambers, so the cap is the whole place's, or each copy's own, shared
+over its rooms by how many enemies Skyrim put in each. A place never
+holds more than Skyrim placed there.
+
 ## Three tier 1 runs
 
 Tier 1 is for getting started. Each character gets three tier 1 runs,

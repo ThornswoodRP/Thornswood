@@ -7879,10 +7879,11 @@
 
     Setting a chair, a bed or a chest down, moving it and picking it up again,
     with keys and a panel and nothing typed (Patrick, 4 October). The server
-    decides who may (the holder, or whoever carries the deed or the master
-    key) and writes what these lines need on thornswoodFurnitureLine: may,
+    decides who may (the holder, and whoever the holder put on the building's
+    list) and writes what these lines need on thornswoodFurnitureLine: may,
     the building's name, every piece of it you may touch as the server's id
-    in hex, and the piece in your hands with how long it stays there. This
+    in hex, where the ones the crosshair never names stand, and the piece in
+    your hands with how long it stays there. This
     file only draws the lines and sends what a key means; the furniture
     block in game/gamemode.js checks everything again.
 
@@ -8116,7 +8117,7 @@
     if (!v || !v.may || !Array.isArray(v.p) || !v.p.length) { return ''; }
     let ref = null;
     try { ref = sp.Game.getCurrentCrosshairRef(); } catch (e) { ref = null; }
-    if (!ref) { return ''; }
+    if (!ref) { return staticLookedAt(v.s); }
     let hex = '';
     // Every piece is a reference the server placed, so its local id is not the server's (#1275).
     try {
@@ -8125,6 +8126,33 @@
       if (serverId) { hex = (serverId >>> 0).toString(16); }
     } catch (e) { hex = ''; }
     return hex && v.p.indexOf(hex) !== -1 ? hex : '';
+  }
+
+  /*
+    A table, a shelf or a rug is a static, and the game's crosshair names only
+    what can be used, so a static under it reads as nothing. The server says
+    where each one stands (s: { r, p, h }, h the middle of the piece above its
+    own origin), and the one drawn nearest the middle of the screen within
+    reach is the one looked at.
+  */
+  const STATIC_REACH = 400;
+  const STATIC_AIM = 0.09;
+  function staticLookedAt(list) {
+    if (!Array.isArray(list) || !list.length) { return ''; }
+    const pc = sp.Game.getPlayer();
+    if (!pc) { return ''; }
+    const at = [pc.getPositionX(), pc.getPositionY(), pc.getPositionZ()];
+    const close = list.filter((s) => s && Array.isArray(s.p) &&
+      Math.hypot(s.p[0] - at[0], s.p[1] - at[1], s.p[2] - at[2]) <= STATIC_REACH);
+    if (!close.length) { return ''; }
+    const points = sp.worldPointToScreenPoint(...close.map((s) => [s.p[0], s.p[1], s.p[2] + (Number(s.h) || 0)]));
+    let best = '', least = STATIC_AIM;
+    points.forEach((q, i) => {
+      if (!q || !(q[2] > 0)) { return; }
+      const off = Math.hypot(q[0] - 0.5, q[1] - 0.5);
+      if (off < least) { least = off; best = String(close[i].r); }
+    });
+    return best;
   }
 
   /** What the two keys do in the world right now: { hand, hex, rows }, or null. */

@@ -178,7 +178,8 @@ const SPELLS = (first.S && first.S.STAFF_SPELLS) || {};
 const spellKeys = Object.keys(SPELLS);
 yes('the staff spells block exports its table (' + spellKeys.length + ' spells)', spellKeys.length > 100);
 
-const staffRows = Object.keys(TABLE).filter(function (k) { return TABLE[k].half === 'Bladebinder'; });
+// Not the staff enchanter, the crafting station a Bladebinder makes for a home (#9255).
+const staffRows = Object.keys(TABLE).filter(function (k) { return TABLE[k].half === 'Bladebinder' && TABLE[k].family !== 'Crafting stations'; });
 const withSpell = staffRows.filter(function (k) { return !!TABLE[k].spell; });
 // The craft book was cut on 2 October (#1511): thirteen staves stay Bladebinder
 // work and the rest became nobody's, so the count is the table's, not a fixed
