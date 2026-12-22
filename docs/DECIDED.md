@@ -445,8 +445,12 @@ link, and the old line goes.
   water; our fish traps stay.** Only Fishers fish, and nobody else can buy a
   fishing skill. A Fisher holds the first for nothing. The spots are the
   plugin's and the ones staff place, and the fishing levels come at about 10,
-  30, 60 and 100 catches. 21 Dec 2026, Patrick's answers on the report page
-  (q-ui-fishing, q-fish-spots, q-fish-fisher-free, q-fish-levels),
+  30, 60 and 100 catches. A better pole brings up more rare fish, and a change
+  of class takes the skills and gives their points back. Crafters can make the
+  plugin's fishing outfit and fish tanks; its own rods can't be made or found,
+  and its woman in Riften isn't there. 21 Dec 2026, Patrick's answers on the
+  report page (q-ui-fishing, q-fish-spots, q-fish-fisher-free, q-fish-levels,
+  q-fish-poles, q-fish-skills-change, q-fish-plugin-extras),
   [#9809](https://github.com/ThornswoodRP/Thornswood/issues/9809).
 - **An apprentice ranks 1.5 times as fast while the master is within 10 m.**
   22 Oct 2026,
