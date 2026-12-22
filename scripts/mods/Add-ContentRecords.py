@@ -2116,6 +2116,7 @@ def quality_wanted(plugin_masters, plugin_name, names):
         names.setdefault('%x:%s' % (item & 0xFFFFFF, plugin_name), name)
     out = [(local_fid(quality['burnt'], plugin_masters, plugin_name), BURNT_MEAL_EDID, BURNT_MEAL_NAME,
             BURNT_MEAL_LOOK, BURNT_EFFECT)]
+    edids = set()
     for plain, fine in sorted(quality.get('fine', {}).items(), key=lambda kv: kv[1]):
         if plain in seasoned:
             row = seasoned[plain]
@@ -2132,6 +2133,11 @@ def quality_wanted(plugin_masters, plugin_name, names):
         edid = 'ThornswoodFoodFine' + ''.join(w[:1].upper() + w[1:] for w in
                                                ''.join(c if c.isalnum() else ' '
                                                        for c in name.replace("'", '')).split())
+        # Two dishes of one name, a salmon steak of the salmon meat and one of
+        # the whole salmon, are two records: the later one carries its id too.
+        if edid in edids:
+            edid += plain.split(':')[0]
+        edids.add(edid)
         out.append((local_fid(fine, plugin_masters, plugin_name), edid, 'Fine ' + name, plain, FINE_EFFECT))
     cooked = cooked_dishes()
     if set(cooked) != set(quality['fine']):

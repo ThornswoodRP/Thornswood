@@ -276,6 +276,15 @@ Object.keys(PLUGIN_DISHES).forEach(function (what) {
   });
 });
 
+// The plugin gives each cooked fish two recipes with the same fish and salt,
+// one for the cooking pot and one for a campfire, and both are at our cooking
+// pot (#9902). The campfire's is the second row of the same dish.
+const PLUGIN_CAMPFIRE = 'The fishing plugin\'s campfire recipe of a fish its cooking pot recipe makes from the ' +
+  'same things. Both are at the cooking pot here, so the dish is there once (issue #9902).';
+['f7d', 'f7f', 'f80', 'f81', 'f82', 'f84', 'f88', 'f8a', 'f8b', 'f8e', 'f8f', 'f91', 'f92', 'f93', 'f94'].forEach(function (id) {
+  CUT_SINCE[id + FISH_ESM] = PLUGIN_CAMPFIRE;
+});
+
 // PLUGINS ADDED FOR WHAT THEY ADD (#9569, #9203). The first pass thinned the
 // book to one piece per material and type, so it cut the shapes and suits
 // these plugins are in the collection for. Patrick, 20 December 2026, on the
