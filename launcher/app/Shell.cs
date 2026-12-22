@@ -877,7 +877,7 @@ namespace Thornswood
               the Discord account and the display settings that need a restart.
               Everything else moved into the game or was cut:
               - Controls went into the game as Settings (#3126).
-              - Help is F7 in the game and help.md on the site. The rail's Help
+              - Help is in the Esc menu in the game and help.md on the site. The rail's Help
                 opens the site's page; it is not a page here (Wire).
               - Server, Mods, What is installed, Saves and Logs had been off
                 the rail since #599 and were kept as collapsed Grids, because
@@ -2646,7 +2646,7 @@ namespace Thornswood
                 int k = i;
                 navButtons[i].Click += delegate { ShowPage(k); };
             }
-            // Help is the site's, in the browser: the game has it on F7, and a
+            // Help is the site's, in the browser: the game has it in the Esc menu, and a
             // third copy here is the one that goes stale (#3146).
             Button navHelp = win.NavHelp;
             if (navHelp != null) navHelp.Click += delegate { Open(cfg.SiteUrl.TrimEnd('/') + "/help"); };
@@ -4057,21 +4057,20 @@ namespace Thornswood
 
             // Read out of Thornswood.ini rather than typed here, so a row
             // appears only if its binding is really there, and it shows the
-            // key it is really bound to. The six that matter first for
-            // somebody joining the server: the emote wheel, and the five keys
-            // that only make sense here, trade, party, friend, journal and character.
+            // key it is really bound to. The five that matter first for
+            // somebody joining the server: the menu, the emote wheel, and what
+            // the look prompt offers with somebody, trade, party and friend.
             // Settings in the game shows the rest and changes every one
             // (#3126); the launcher only reads them.
             List<Keys.Binding> keys;
             try { keys = Keys.All(); }
             catch (Exception ex) { Swallow.Note("Shell.BuildSideCard, reading the keys", ex); keys = new List<Keys.Binding>(); }
 
+            AddKeyFor(keys, "menu",       "The menu");
             AddKeyFor(keys, "emotewheel", "Emote wheel");
             AddKeyFor(keys, "tradewith",  "Trade");
-            AddKeyFor(keys, "party",      "Friends and party");
+            AddKeyFor(keys, "party",      "Invite to your party");
             AddKeyFor(keys, "friendkey",  "Add a friend");
-            AddKeyFor(keys, "journal",    "Journals");
-            AddKeyFor(keys, "skills",     "Character");
         }
 
         static void AddKeyFor(List<Keys.Binding> all, string id, string what)

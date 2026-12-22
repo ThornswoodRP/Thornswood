@@ -913,11 +913,7 @@
     '::-webkit-scrollbar-thumb{background:var(--line,rgba(198,170,109,.35));border:2px solid transparent;',
     'background-clip:padding-box;border-radius:6px}',
     '::-webkit-scrollbar-thumb:active{background:var(--edge,rgba(233,209,155,.55));background-clip:padding-box}',
-    '::-webkit-scrollbar-corner{background:transparent}',
-    // the K, drawn as a key cap beside Close
-    '#ts-skills .key{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;',
-    'border:1px solid var(--edge,rgba(233,209,155,.55));border-bottom-width:2px;border-radius:3px;background:var(--field,rgba(0,0,0,.35));',
-    'font-size:12px;letter-spacing:0;line-height:1;color:var(--acc,#e9d19b)}'
+    '::-webkit-scrollbar-corner{background:transparent}'
   ].join('');
 
   var style = document.createElement('style');
@@ -941,7 +937,7 @@
         '<button type="button" class="tsbtn ghost" data-act="settings">Settings</button>' +
         '<button type="button" class="tsbtn ghost" data-act="back">Back</button>' +
         '<button type="button" class="tsbtn ghost" data-act="next">Next</button>' +
-        '<button type="button" class="tsbtn ghost" data-act="close"><span>Close</span><span class="key">K</span></button>' +
+        '<button type="button" class="tsbtn ghost" data-act="close"><span>Close</span></button>' +
         '<button type="button" class="tsbtn primary" data-act="confirm">Confirm</button>' +
       '</div></div>' +
     '</div>';
@@ -967,11 +963,8 @@
   // Settings beside it (#3126), and never while creating either.
   var elSettings = root.querySelector('[data-act="settings"]');
   // The word inside the Close button, so drawFoot can say Close Skyrim while
-  // creating without rebuilding the button or losing its key cap.
+  // creating without rebuilding the button.
   var elCloseLabel = elClose.querySelector('span');
-  // And its K key cap, which is hidden while creating: there the button
-  // closes Skyrim, and K never does. See closeButton.
-  var elCloseKey = elClose.querySelector('.key');
   var elPanel = root.querySelector('.panel');
 
   /*

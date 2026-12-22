@@ -107,8 +107,10 @@ const SITES = {
     { n: 1, kind: 'report', lines: ['/loadorder 3 0 0a1b23c4d5e6f7a', '/loadorder 130 64 ' + 'abc12'.repeat(64),
                                     '/loadorderlight 2 0 9f8e7d6c5b'] },
   "'/joinpass ' + raw": { n: 1, kind: 'report', lines: ['/joinpass jp1.eyJwIjo3MDF9.Zm9vYmFy_-x'] },
-  // Send under Report a problem on the help panel (#3155), written like a typed /report
+  // Send under Report a problem on Help (#3155), written like a typed /report
   "'/problem ' + text": { n: 1, kind: 'kept', lines: ['/problem The door to the inn will not open'] },
+  // Its other two kinds, which go to staff alone.
+  "(about ? '/report ' : '/helpme ') + text": { n: 1, kind: 'kept', lines: ['/report #2041 took my horse', '/helpme I am stuck under the stairs'] },
   "'/shrine-prayer ' + what.slice('help:prayer '.length)": { n: 1, kind: 'private',
     lines: ['/shrine-prayer bbbbccccdddd1111bbbbccccdddd1111 Help me find my way'] },
   "'/shrine-blessing ' + what.slice('help:blessing '.length)": { n: 1, kind: 'kept',
@@ -346,7 +348,10 @@ const queuedOf = (q, pid, text) => q.filter((c) => c.profileId === pid && c.text
   await settle(b);
   q = await commands();
   yes('B4 all ' + KEPT.length + ' key, E, pick and button lines are queued', KEPT.every((t) => queuedOf(q, 712, t) === 1));
-  const missing = KEPT.filter((t) => { const l = linesOf(712, t); return !(l.length === 1 && l[0].kind === 'command' && l[0].via === 'press'); });
+  // What a report says is for staff alone: the log has only that one was sent (commandLogText).
+  const PRIVATE_REPORT = /return '(\/report \[[^']*\])';/.exec(fs.readFileSync(path.join(REPO_DIR, 'voice', 'voice-server.js'), 'utf8'))[1];
+  const logged = (t) => (/^\/report /.test(t) ? PRIVATE_REPORT : t);
+  const missing = KEPT.filter((t) => { const l = linesOf(712, logged(t)); return !(l.length === 1 && l[0].kind === 'command' && l[0].via === 'press'); });
   yes('B5 and each is written once, as a command with via: press' + (missing.length ? '; not: ' + missing.join(' | ') : ''),
       missing.length === 0);
 

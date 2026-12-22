@@ -405,13 +405,13 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
         n.pay === 15 && n.text === WORDS);
     yes('P4 only the 10 deleted fee leaves circulation', total(w, s) === start - 10);
 
-    // The wall, on J and on the panel.
+    // The wall, in the Esc menu and on the panel.
     const where = s.say(CYRUS, '/board');
     yes('P5 /board on its own puts nothing in the chat but where the boards are',
-        /J, under Boards/.test(where) && where.indexOf('Lydia') === -1);
+        /Boards in the Esc menu/.test(where) && where.indexOf('Lydia') === -1);
     const quiet = s.say(CYRUS, '/board whiterun');
     const onJ = s.boardsView(CYRUS.pid);
-    yes('P5 J\'s Boards tab says it is a letter and who it is for, and not the words',
+    yes('P5 the menu\'s Boards page says it is a letter and who it is for, and not the words',
         quiet === '' && onJ.read.hold === 'whiterun' && onJ.read.wall.length === 1 &&
         onJ.read.wall[0].letter === true && onJ.read.wall[0].name === 'Alice' &&
         onJ.read.wall[0].text === 'A sealed letter for Lydia Stormblade' && JSON.stringify(onJ).indexOf('Drunken') === -1);

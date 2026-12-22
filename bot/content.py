@@ -528,7 +528,7 @@ ECONOMY = """
 
 **Your choices.** Take one gathering class and one profession, then a
 sub-profession. They are independent: a Miner who is a Smith can gather
-ore; a Smith who is a Hunter needs somebody else's ore. Press K for your
+ore; a Smith who is a Hunter needs somebody else's ore. Press Escape for your
 choices, progress and recipe book. Gathering supplies materials;
 professions turn them into goods. Trade for what you cannot gather or
 make.

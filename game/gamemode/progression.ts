@@ -1276,7 +1276,7 @@
     if (!checked.ok) { return checked; }
     var s = captureKnowledge(state);
     if ((s.taught || []).length || Object.keys(s.masters || {}).length || (s.apprentices || []).length) {
-      return no('end the current teaching relationships on K before changing profession');
+      return no('end the current teaching relationships, on Masters in the Esc menu, before changing profession');
     }
     if (s.prof === prof && s.half === checked.state.half &&
         JSON.stringify((s.schools || []).slice().sort()) === JSON.stringify(checked.state.schools.slice().sort())) {
@@ -1893,7 +1893,7 @@
     */
     if (s.prof !== 'mage') {
       return no('read the tome of ' + spell.name + ' to learn it, because somebody a Master mage taught ' +
-                'learns spells from their tomes and only a Mage picks them on K');
+                'learns spells from their tomes and only a Mage picks them in the Esc menu');
     }
     if (mine.indexOf(spell.school) === -1) {
       return no(spell.school + ' is not one of your schools');
@@ -2130,7 +2130,7 @@
     stands is the college block's to say, not a rule: this is handed the
     time and answers from the state alone.
 
-    Nothing here is typed. The College page on K sends it (Patrick, 4 Oct:
+    Nothing here is typed. The College page in the Esc menu sends it (Patrick, 4 Oct:
     no commands for things people do).
   */
   function semesterOpens(state) {
@@ -2336,7 +2336,7 @@
     var s = clone(state);
     if (!staffTaught(s)) {
       return no(isEnchanter(s)
-        ? 'an Enchanter unlocks staff spells on K, with no tome'
+        ? 'an Enchanter unlocks staff spells in the Esc menu, with no tome'
         : 'staff spells are an Enchanter\'s, or taught by a Master Enchanter');
     }
     if (knowsStaff(s, spell.desc)) { return no('you have already unlocked ' + spell.name + ' for staves'); }

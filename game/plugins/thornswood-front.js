@@ -632,18 +632,34 @@
     return fallback;
   }
 
+  /* Every Thornswood key on Settings, by its name in Thornswood.ini, with what
+     a fresh install has it on, and the words that name it. A key kept for one
+     place only says which in KEY_PLACES: two keys of two such places are
+     never both listened to, so they may be the same one. */
+  const SETTINGS_KEYS = {
+    ChatKey: 28, CommandKey: 53, PushToTalk: 47, VoiceModeKey: 48, VoiceLockKey: 24, WheelKey: 34,
+    ManeuverKey: 10, StopKey: 49, AcceptRequestKey: 201, RefuseRequestKey: 209,
+    LockKey: 45, MoldKey: 22, FriendKey: 21, TradeWithKey: 35,
+    PageKey: 15, CloseKey: 1, CloseGameKey: 68
+  };
+  const SETTINGS_LABELS = {
+    ChatKey: 'Chat', CommandKey: 'Type a command', PushToTalk: 'Talk', VoiceModeKey: 'Voice distance',
+    VoiceLockKey: 'Open microphone', WheelKey: 'Emote wheel', ManeuverKey: 'Maneuvers', StopKey: 'Stop an idle',
+    AcceptRequestKey: 'Accept a request', RefuseRequestKey: 'Refuse a request',
+    LockKey: 'Claim, lock or pick up', MoldKey: 'Furniture, master keys and repair', FriendKey: 'Preserve food',
+    TradeWithKey: 'Tend your own wounds', PageKey: 'Search the wheel', CloseKey: 'Close the wheel',
+    CloseGameKey: 'Close Skyrim while making a character'
+  };
+  const KEY_PLACES = { LockKey: 'things', MoldKey: 'things', FriendKey: 'things', TradeWithKey: 'things',
+                       PageKey: 'wheel', CloseKey: 'wheel' };
+  /* Heard by the emote wheel's own page, or only while a face is being made: one key each. */
+  const ONE_KEY_ONLY = { PageKey: true, CloseKey: true, CloseGameKey: true };
+
   let ini = readText(INI);
   let CHAT_KEY = iniNumber(ini, 'ChatKey', 28);       // Enter
   // Opens the chat with a slash already in it, ready for a command. /, which
   // is the game's Quick Stats; see STATS_MENU below for why that stays shut.
   let COMMAND_KEY = iniNumber(ini, 'CommandKey', 53);  // /
-  /*
-    Profession, Class and Skill Tree. K, which was the minimap's settings
-    panel until 20 September; that moved to F10 in Keys.cs and this took the
-    letter, because a panel somebody opens once is worth less than the menu
-    the whole progression system lives in.
-  */
-  let SKILLS_KEY = iniNumber(ini, 'SkillsKey', 37);   // K
   const VOICE_PORT = iniNumber(ini, 'VoicePort', 7778);
   /*
     How long the chat stays up after its last line, and whether the needs bars
@@ -651,16 +667,15 @@
     Thornswood.ini, #3126). Both go to the page in window.THORNSWOOD, which is
     where the chat and the bars live, at load and again whenever the panel
     changes one (chatSettingsToPage). 0 is a real answer here: it is the
-    chat staying up for good, and iniNumber keeps it. Anything that is not
-    one of the panel's choices is ten.
+    chat staying up for good, and iniNumber keeps it. Anything past
+    CHAT_FADE_MOST is ten.
   */
+  const CHAT_FADE_MOST = 120;
   function chatFadeOf(text) {
     const v = iniNumber(text, 'ChatFade', 10);
-    return CHAT_FADE_CHOICES.indexOf(v) >= 0 ? v : 10;
+    return v >= 0 && v <= CHAT_FADE_MOST ? v : 10;
   }
   function needsBarsOf(text) { return !/^\s*NeedsBars\s*=\s*0\s*$/im.test(text); }
-  // In the order the Settings panel offers them; 0 is never.
-  const CHAT_FADE_CHOICES = [5, 10, 15, 20, 0];
   let CHAT_FADE = chatFadeOf(ini);
   let NEEDS_BARS = needsBarsOf(ini);
   /*
@@ -693,30 +708,18 @@
     return m ? String(m[1]) : '';
   })();
   /*
-    The four social keys, and P and J are Patrick's own choices:
-    "P for the Party menu... J for Journal".
+    Two keys for things in the inventory, by the names they were first given:
+    Y salts and smokes food (preservePress), H tends your own wounds
+    (treatSelfPress). What is done to a person under the crosshair has a key
+    each of its own, in LOOK_ACTIONS below.
 
-    DirectInput scan codes, the same as ChatKey and SkillsKey above, because
-    that is what buttonEvent hands back. Y, H and L do nothing in vanilla
-    Skyrim and are only armed while somebody is under the crosshair, so even a
-    mod that wanted one of them would keep it the rest of the time.
+    DirectInput scan codes, the same as ChatKey above, because that is what
+    buttonEvent hands back.
   */
-  let PARTY_KEY   = iniNumber(ini, 'PartyKey', 25);      // P
-  let JOURNAL_KEY = iniNumber(ini, 'JournalKey', 36);    // J
   let FRIEND_KEY  = iniNumber(ini, 'FriendKey', 21);     // Y, not G: G is the emote wheel (#529)
   let TRADE_KEY   = iniNumber(ini, 'TradeWithKey', 35);  // H
   let ACCEPT_REQUEST_KEY = iniNumber(ini, 'AcceptRequestKey', 201); // Page up
   let REFUSE_REQUEST_KEY = iniNumber(ini, 'RefuseRequestKey', 209); // Page down
-  /*
-    MuteThemKey, NOT MuteKey. MuteKey is already in this same file and is the
-    microphone's, once a row on the Controls page with nothing reading it
-    (it went in #529). Reusing the name would have made one launcher row set
-    two different things.
-
-    L rather than G, B or N: WheelKey is G, VoiceModeKey is B and StopKey is
-    N, all of them in this file already.
-  */
-  let MUTE_KEY    = iniNumber(ini, 'MuteThemKey', 38);   // L
   /*
     The key mold, pressed into the lock of the door under the crosshair.
     Patrick, 24 September: "actually can we make it a different key that is
@@ -731,53 +734,6 @@
   */
   let MOLD_KEY    = iniNumber(ini, 'MoldKey', 22);       // U
   let LOCK_KEY    = iniNumber(ini, 'LockKey', 45);       // X
-  /*
-    The holder's sleep key on the look prompt (#1603). Patrick: the holder
-    names who may sleep there "with buttons and GUI, not commands". THE MOLD'S
-    KEY, U, and not a new one: every letter is already Skyrim's or ours, and
-    test-thornswood-keys.js holds no two of ours on one default. The two never
-    meet: the mold is armed only while a door is under the crosshair, and this
-    only while a person is, inside a building you hold. Rebinding MoldKey moves
-    both, and its row on Settings says so.
-  */
-  let SLEEP_KEY   = MOLD_KEY;
-  /*
-    A Master's "Take on as apprentice" on the look prompt (#1634). K, THE
-    SKILLS KEY, and not a new one: every letter is already Skyrim's or ours,
-    and what it does is open the K panel anyway, on its Masters and
-    apprentices page with the person under the crosshair and a Take on for
-    each half the server says could be meant. Only while the server's near
-    list puts the row there; the rest of the time K is K. See
-    apprenticePress.
-  */
-  let APPRENTICE_KEY = SKILLS_KEY;
-  /*
-    "Dye their hair" on the look prompt (#2675). K again, for the same
-    reason: it opens the K panel, on its Hair dye page with the person under
-    the crosshair and an Offer to dye on each dye you carry. Only while the
-    server's near list says you carry one (hd). A Master's Take on wins the
-    key when both apply; Dye hair under Near you on P is there either way.
-    See hairDyePress.
-  */
-  let HAIR_DYE_KEY = SKILLS_KEY;
-  /*
-    "Write a contract" on the look prompt (#4561). K again: it opens the K
-    panel on Contracts with the person under the crosshair and a box to write
-    one with them, and anything they wrote you waiting to sign. It reads
-    "Read their contract" while the server's near list says they wrote you
-    one (ct). Take on and Dye their hair win the key when they apply;
-    Contracts on K is there either way. See contractPress.
-  */
-  let CONTRACT_KEY = SKILLS_KEY;
-  /*
-    "Tend their wounds" on the look prompt (#1383). THE LOCK KEY, X, and not
-    a new one: every letter is already Skyrim's or ours. The two never meet:
-    the lock key answers only with a door, a crop or a forge under the
-    crosshair (lockKeyNow), and this only with a person the server's near
-    list says has a wound to tend. Rebinding LockKey moves both, and its
-    row on Settings says so. See treatPress.
-  */
-  let TREAT_KEY = LOCK_KEY;
   /*
     "Tend your wounds" in the inventory (#1383). THE TRADE KEY, H: in the
     inventory the social keys refuse to act, Skyrim's controlmap.txt binds
@@ -801,18 +757,6 @@
     the wheel is open), and every letter is already one of ours or the game's.
   */
   let MANEUVER_KEY = iniNumber(ini, 'ManeuverKey', 10);  // 9
-  /*
-    The help panel (#1633): what /help said, as keys and panels, opened
-    without the chat. Patrick's answer on #1633: its own key, on the
-    launcher's Controls page then and on Settings in the game since #3126,
-    and Help on the K, P and J panels. F7, scan code 65:
-    every letter is already Skyrim's or ours, F1 to F4 are SkyUI's
-    favourite groups (F1 and F2 the client's as well), F5 and F9 save and
-    load, F6 is the client's, F8 the mark and F10 closing Skyrim at
-    creation; tests/test-1633-help-panel.js checks it the way
-    test-mold-key.js checks U.
-  */
-  let HELP_KEY = iniNumber(ini, 'HelpKey', 65);          // F7
   /*
     Five keys the help panel names that are read by the voice and emote
     plugins and not used here: the help says the key as this machine has it.
@@ -844,23 +788,33 @@
       41: '`', 43: '\\', 51: ',', 52: '.', 54: 'Right Shift', 58: 'Caps Lock', 69: 'Num Lock',
       70: 'Scroll Lock', 157: 'Right Ctrl', 184: 'Right Alt', 197: 'Pause', 199: 'Home',
       201: 'Page up', 207: 'End', 209: 'Page down', 210: 'Insert', 211: 'Delete',
-      259: 'Mouse 4', 260: 'Mouse 5'
+      258: 'Mouse 3', 259: 'Mouse 4', 260: 'Mouse 5'
     };
+    if (!(code > 0)) { return 'not set'; }
     return letters[code] || ('#' + code);
   }
-  let PARTY_NAME = keyName(PARTY_KEY);
-  let FRIEND_NAME = keyName(FRIEND_KEY);
-  let TRADE_NAME = keyName(TRADE_KEY);
-  let MUTE_NAME = keyName(MUTE_KEY);
+  /*
+    A SECOND KEY FOR THE SAME THING. Each key on Settings can have another
+    beside it, kept as its name with a 2 after it (WheelKey2). A press of the
+    second is read as a press of the first, here and in every plugin that
+    asks T.mainKey, so nothing past the first line of a key handler knows
+    there are two.
+  */
+  let otherKeys = otherKeysOf(ini);
+  function otherKeysOf(text) {
+    const out = {};
+    Object.keys(SETTINGS_KEYS).forEach(function (name) {
+      const other = iniNumber(text, name + '2', 0);
+      const main = iniNumber(text, name, SETTINGS_KEYS[name]);
+      if (other > 0 && main > 0) { out[other] = main; }
+    });
+    return out;
+  }
+  function mainKey(code) { return otherKeys[code] || code; }
+  T.mainKey = mainKey;
   let MOLD_NAME = keyName(MOLD_KEY);
-  let SLEEP_NAME = keyName(SLEEP_KEY);
-  let APPRENTICE_NAME = keyName(APPRENTICE_KEY);
-  let HAIR_DYE_NAME = keyName(HAIR_DYE_KEY);
-  let CONTRACT_NAME = keyName(CONTRACT_KEY);
   let LOCK_NAME = keyName(LOCK_KEY);
   let MANEUVER_NAME = keyName(MANEUVER_KEY);
-  let HELP_NAME = keyName(HELP_KEY);
-  let TREAT_NAME = keyName(TREAT_KEY);
   let TREAT_SELF_NAME = keyName(TREAT_SELF_KEY);
   let PRESERVE_NAME = keyName(PRESERVE_KEY);
 
@@ -874,48 +828,29 @@
   */
   function readKeys(text) {
     ini = text;
+    otherKeys = otherKeysOf(ini);
     CHAT_KEY = iniNumber(ini, 'ChatKey', SETTINGS_KEYS.ChatKey);
     COMMAND_KEY = iniNumber(ini, 'CommandKey', SETTINGS_KEYS.CommandKey);
-    SKILLS_KEY = iniNumber(ini, 'SkillsKey', SETTINGS_KEYS.SkillsKey);
     CHAT_FADE = chatFadeOf(ini);
     NEEDS_BARS = needsBarsOf(ini);
     TEXT_SIZE = textSizeOf(ini);
-    PARTY_KEY = iniNumber(ini, 'PartyKey', SETTINGS_KEYS.PartyKey);
-    JOURNAL_KEY = iniNumber(ini, 'JournalKey', SETTINGS_KEYS.JournalKey);
     FRIEND_KEY = iniNumber(ini, 'FriendKey', SETTINGS_KEYS.FriendKey);
     TRADE_KEY = iniNumber(ini, 'TradeWithKey', SETTINGS_KEYS.TradeWithKey);
     ACCEPT_REQUEST_KEY = iniNumber(ini, 'AcceptRequestKey', SETTINGS_KEYS.AcceptRequestKey);
     REFUSE_REQUEST_KEY = iniNumber(ini, 'RefuseRequestKey', SETTINGS_KEYS.RefuseRequestKey);
-    MUTE_KEY = iniNumber(ini, 'MuteThemKey', SETTINGS_KEYS.MuteThemKey);
     MOLD_KEY = iniNumber(ini, 'MoldKey', SETTINGS_KEYS.MoldKey);
     LOCK_KEY = iniNumber(ini, 'LockKey', SETTINGS_KEYS.LockKey);
-    SLEEP_KEY = MOLD_KEY;
-    APPRENTICE_KEY = SKILLS_KEY;
-    HAIR_DYE_KEY = SKILLS_KEY;
-    CONTRACT_KEY = SKILLS_KEY;
-    TREAT_KEY = LOCK_KEY;
     TREAT_SELF_KEY = TRADE_KEY;
     PRESERVE_KEY = FRIEND_KEY;
     MANEUVER_KEY = iniNumber(ini, 'ManeuverKey', SETTINGS_KEYS.ManeuverKey);
-    HELP_KEY = iniNumber(ini, 'HelpKey', SETTINGS_KEYS.HelpKey);
     TALK_KEY = iniNumber(ini, 'PushToTalk', SETTINGS_KEYS.PushToTalk);
     VOICE_MODE_KEY = iniNumber(ini, 'VoiceModeKey', SETTINGS_KEYS.VoiceModeKey);
     WHEEL_KEY = iniNumber(ini, 'WheelKey', SETTINGS_KEYS.WheelKey);
     STOP_KEY = iniNumber(ini, 'StopKey', SETTINGS_KEYS.StopKey);
     VOICE_LOCK_KEY = iniNumber(ini, 'VoiceLockKey', SETTINGS_KEYS.VoiceLockKey);
-    PARTY_NAME = keyName(PARTY_KEY);
-    FRIEND_NAME = keyName(FRIEND_KEY);
-    TRADE_NAME = keyName(TRADE_KEY);
-    MUTE_NAME = keyName(MUTE_KEY);
     MOLD_NAME = keyName(MOLD_KEY);
-    SLEEP_NAME = keyName(SLEEP_KEY);
-    APPRENTICE_NAME = keyName(APPRENTICE_KEY);
-    HAIR_DYE_NAME = keyName(HAIR_DYE_KEY);
-    CONTRACT_NAME = keyName(CONTRACT_KEY);
     LOCK_NAME = keyName(LOCK_KEY);
     MANEUVER_NAME = keyName(MANEUVER_KEY);
-    HELP_NAME = keyName(HELP_KEY);
-    TREAT_NAME = keyName(TREAT_KEY);
     TREAT_SELF_NAME = keyName(TREAT_SELF_KEY);
     PRESERVE_NAME = keyName(PRESERVE_KEY);
     CLOSE_GAME_KEY = iniNumber(ini, 'CloseGameKey', SETTINGS_KEYS.CloseGameKey);
@@ -1878,7 +1813,7 @@
     // Idempotent, so a page the silence watch reloaded gets all of it back.
     T.js('try{if(!window.thornswoodNet){window.THORNSWOOD=' + JSON.stringify({
       host: HOST, port: VOICE_PORT, profileId: lineId, name: '', token: tok, base: VOICE_URL, socket: VOICE_SOCKET_URL,
-      chatFade: CHAT_FADE, needsBars: NEEDS_BARS, textSize: TEXT_SIZE
+      chatFade: CHAT_FADE, chat: chatSettings(), needsBars: NEEDS_BARS, textSize: TEXT_SIZE
     }) + ';}}catch(e){}');
     inject('thornswood-chat.js');
     // rejoinAs only takes the token while the connection is already this
@@ -2646,12 +2581,9 @@
   let menuCachedAt = 0;
   let menuCached = '';
 
-  // except: a menu our own key just opened, which is being shut for it
-  // (ourKeyMenu below), and so is not in the way.
-  function busyMenuOpenNow(except) {
+  function busyMenuOpenNow() {
     let asked = false;
     for (const name of KEYBOARD_MENUS) {
-      if (except && name === except) { asked = true; continue; }
       try {
         if (sp.Ui.isMenuOpen(name)) { return name; }
         asked = true;
@@ -6432,28 +6364,27 @@
   let lookingCamera = -1;  // the camera mode last recorded for that person
   let lookingSig = '';     // what the prompt says, so it is not redrawn per poll
 
-  // Each context action is independent of the panel and inventory keys.
+  // A key each for what is done to the person, or the lock, under the crosshair.
   const LOOK_ACTIONS = {
     Trade:35, Invite:25, Friend:21, Mute:38, Treat:45, Letter:18, Rob:1042,
     Apprentice:37, Hair:1061, Contract:2085, Mold:22, Sleep:1046
   };
+  const LOOK_LABELS = {
+    Trade: 'Trade', Invite: 'Invite to party', Friend: 'Add friend', Mute: 'Mute', Treat: 'Treat',
+    Letter: 'Hand over a letter', Rob: 'Rob', Apprentice: 'Take on as apprentice', Hair: 'Offer hair dye',
+    Contract: 'Write a contract', Mold: 'Cut a key from a mold', Sleep: 'Let sleep here'
+  };
   let lookActionsIni = null, lookActionsCache = null;
   function lookActionState() {
     if (lookActionsCache && lookActionsIni === ini) return lookActionsCache;
-    const defaults = Object.assign({}, LOOK_ACTIONS);
-    const legacy = {Trade:'TradeWithKey', Invite:'PartyKey', Friend:'FriendKey', Mute:'MuteThemKey',
-      Treat:'LockKey', Apprentice:'SkillsKey', Hair:'SkillsKey', Contract:'SkillsKey', Mold:'MoldKey', Sleep:'MoldKey'};
-    Object.keys(legacy).forEach(function(id){
-      const modifier = defaults[id] - defaults[id] % 1024;
-      defaults[id] = iniNumber(ini,legacy[id],defaults[id] % 1024) + modifier;
-    });
-    const keys = {}, visible = {};
+    const keys = {}, others = {}, visible = {};
     Object.keys(LOOK_ACTIONS).forEach(function (id) {
-      keys[id] = iniNumber(ini, 'LookAction' + id, defaults[id]);
+      keys[id] = iniNumber(ini, 'LookAction' + id, LOOK_ACTIONS[id]);
+      others[id] = iniNumber(ini, 'LookAction' + id + '2', 0);
       visible[id] = iniNumber(ini, 'LookShow' + id, 1) !== 0;
     });
     lookActionsIni = ini;
-    lookActionsCache = {keys:keys,visible:visible,defaults:defaults};
+    lookActionsCache = {keys:keys,others:others,visible:visible};
     return lookActionsCache;
   }
   function actionChord(e) {
@@ -6463,14 +6394,16 @@
     return e.code + (held(42)||held(54)?1024:0) + (held(29)||held(157)?2048:0) + (held(56)||held(184)?4096:0);
   }
   function lookMatches(id,e) {
-    return !!e && !e.isHeld && !e.isRepeating && lookActionState().keys[id] === actionChord(e);
+    if (!e || e.isHeld || e.isRepeating) return false;
+    const chord = actionChord(e), state = lookActionState();
+    return state.keys[id] === chord || state.others[id] === chord;
   }
   function lookActionShown(id) { return lookActionState().visible[id]; }
-  function lookKey(id) {
-    const code = lookActionState().keys[id], base = code % 1024;
-    return (code & 2048 ? 'Ctrl+' : '') + (code & 4096 ? 'Alt+' : '') + (code & 1024 ? 'Shift+' : '') +
-      (base === 258 ? 'Middle mouse' : keyName(base));
+  /* A key as it is read out, with what is held with it: Shift+E. */
+  function chordName(code) {
+    return (code & 2048 ? 'Ctrl+' : '') + (code & 4096 ? 'Alt+' : '') + (code & 1024 ? 'Shift+' : '') + keyName(code % 1024);
   }
+  function lookKey(id) { return chordName(lookActionState().keys[id]); }
 
   function nearList() {
     try {
@@ -6516,16 +6449,16 @@
       (row.c ? '<div style="font-size:16px;font-style:italic;color:#c9b99a;margin-bottom:4px;' +
                'max-width:420px;white-space:normal">' + String(row.c).replace(/[<>&"]/g, '') + '</div>' : '') +
       keyRow('Friend', row.f ? 'Remove friend' : 'Add friend', !!row.f) +
-      keyRow('Trade', 'Trade', false) +
+      keyRow('Trade', LOOK_LABELS.Trade, false) +
       keyRow('Mute', row.m ? 'Unmute' : 'Mute', !!row.m) +
-      keyRow('Invite', row.y ? 'Party menu' : 'Ask to party', !!row.y) +
-      (row.s ? keyRow('Sleep', row.s === 2 ? 'Stop letting sleep here' : 'Let sleep here', row.s === 2) : '') +
-      (row.d ? keyRow('Letter', 'Hand over the letter', false) : '') +
-      (row.rb ? keyRow('Rob', row.dn ? 'Open their pack' : 'Rob', false) : '') +
-      (Array.isArray(row.a) && row.a.length ? keyRow('Apprentice', 'Take on as apprentice', false) : '') +
-      (row.hd ? keyRow('Hair', 'Dye their hair', false) : '') +
-      keyRow('Contract', row.ct ? 'Read their contract' : 'Write a contract', !!row.ct) +
-      (row.t ? keyRow('Treat', 'Tend their wounds', false) : '');
+      (row.y ? '' : keyRow('Invite', LOOK_LABELS.Invite, false)) +
+      (row.s ? keyRow('Sleep', row.s === 2 ? 'Stop letting sleep here' : LOOK_LABELS.Sleep, row.s === 2) : '') +
+      (row.d ? keyRow('Letter', LOOK_LABELS.Letter, false) : '') +
+      (row.rb ? keyRow('Rob', row.dn ? 'Open their pack' : LOOK_LABELS.Rob, false) : '') +
+      (Array.isArray(row.a) && row.a.length ? keyRow('Apprentice', LOOK_LABELS.Apprentice, false) : '') +
+      (row.hd ? keyRow('Hair', LOOK_LABELS.Hair, false) : '') +
+      keyRow('Contract', row.ct ? 'Read their contract' : LOOK_LABELS.Contract, !!row.ct) +
+      (row.t ? keyRow('Treat', LOOK_LABELS.Treat, false) : '');
 
     T.js('(function(){try{' +
          'var d=document.getElementById("ts-look");' +
@@ -6928,10 +6861,8 @@
     the only thing that arms these: with nobody in front of you the key falls
     through to whatever else wants it.
 
-    P and J are Patrick's own choices and are the exception: those two open
-    their panels whether or not anybody is being looked at, because a party
-    menu you can only open by staring at a friend is not a menu. P on
-    somebody who is not in your party asks them in instead (partyPress).
+    Each has a key of its own on Settings (LOOK_ACTIONS), and none of them
+    opens a panel.
   */
   function lookVerb(cmd) {
     if (!lookingAt) { return false; }
@@ -7031,13 +6962,11 @@
 
   /*
     Write a contract with the person under the crosshair, or read the one
-    they wrote you (#4561). Only while the prompt offers it: somebody there,
-    and neither Take on nor Dye their hair has the key. Nothing is sent from
-    here: the K panel opens on Contracts with that person, and its Sign and
-    give button sends the line, so the terms are written before anything
-    goes. The server asks every rule again when it arrives, the reach among
-    them. Answers whether it was used, so K falls through to opening or
-    closing the panel when it was not.
+    they wrote you (#4561). Only while the prompt offers it: somebody there.
+    Nothing is sent from here: the menu opens on Contracts with that person,
+    and its Sign and give button sends the line, so the terms are written
+    before anything goes. The server asks every rule again when it arrives,
+    the reach among them. Answers whether it was used.
   */
   function contractPress() {
     if (!lookingAt) { return false; }
@@ -7074,16 +7003,13 @@
 
   /*
     P on somebody who is not in your party asks them in (#1629), the way Y
-    sends /friend: the prompt says "Ask to party" for exactly them, from the
-    near list's y flag. On a party member the prompt says "Party menu", and
-    with nobody looked at there is no prompt; either way this answers false
-    and the key opens the panel. Nobody types /party any more (Patrick,
-    4 Oct: buttons, not commands); this and the P panel are what send it,
-    and the server checks the ask again when it arrives.
+    sends /friend: the prompt says "Invite to party" for exactly them, from
+    the near list's y flag. On a party member there is no such row, and the
+    key does nothing. Nobody types /party any more (Patrick, 4 Oct: buttons,
+    not commands); this and Party in the Esc menu are what send it, and the
+    server checks the ask again when it arrives.
 
-    No menu check here. The key handler has already made it for P, and the
-    game's Quick Magic, which this same press opened, is let through there
-    and shut by magicOnP; asking busyMenuOpenNow would refuse every press.
+    No menu check here: lookActionPress has made it.
   */
   function partyPress() {
     if (!lookingAt) { return false; }
@@ -7094,18 +7020,19 @@
   }
 
   /*
-    Who is in front of you, for the group book on J (#1630). factions.md: "You
-    invite the character in front of you, or by name". The J panel cannot see
-    the crosshair, so as it opens it is told who the look prompt is drawn
-    for: the same form id Y, H and L send, and the name the server put on the
-    near list. Its group tab then offers Invite with that name, and the line
-    it sends is /book invite with the id, which the server checks again.
+    Who is in front of you, for the group book (#1630). factions.md: "You
+    invite the character in front of you, or by name". The page cannot see the
+    crosshair, so as the Esc menu opens it is told who the look prompt is
+    drawn for: the form id the prompt's keys send, and the name the server put
+    on the near list. Books and ledgers then offers Invite with that name, and
+    the line it sends is /book invite with the id, which the server checks
+    again. The menu's opening and not the journal's: inside the menu the
+    journal is put in its place and never says it opened.
     Nobody in front clears it, so the button is there only while it applies.
-    A listener of its own, so the J key handling (#1016) is left alone.
   */
   sp.on('browserMessage', guard('journal facing', (event) => {
     const a = event && event.arguments;
-    if (!a || a[0] !== 'thornswood-front' || a[1] !== 'journal:opened') { return; }
+    if (!a || a[0] !== 'thornswood-front' || a[1] !== 'menu:opened') { return; }
     const near = nearList();
     const row = (lookingAt && near && Object.prototype.hasOwnProperty.call(near, lookingAt)) ? near[lookingAt] : null;
     const facing = row ? { id: lookingAt, name: String(row.n || '') } : null;
@@ -7863,7 +7790,7 @@
     THE KEY IS THE MOLD KEY, U. Every letter is taken by Skyrim or by us, and
     U only means anything while its own line is up. The mold's line needs
     the world with no menu open and a door under the crosshair, and the
-    sleep key's (SLEEP_KEY, the same U) a person under it with no menu open;
+    sleep key's (Let sleep here, on the look prompt) a person under it with no menu open;
     this one needs the inventory open. None of them is up with another, and
     moldPress and sleepPress have already said no before this is asked.
 
@@ -9236,6 +9163,7 @@
       let list = null;
       try { list = JSON.parse(what.slice(6)); } catch (e) { list = null; }
       if (!Array.isArray(list)) { return true; }
+      if (!setNumber('VoiceMarks')) { list = []; }
       const want = {};
       for (let i = 0; i < list.length; i++) {
         const row = list[i];
@@ -10043,13 +9971,12 @@
     any plugin hears the key. So while the menu has a tab, Escape as 'Pause'
     is on the client's list of keys the menu opener does not see
     (setMenuOpenKeyBlocked, the fork's MenuOpenKeyBlocks, #1016), the same
-    list J is on, and never while one of the game's own menus is up
+    list a panel's own key is on, and never while one of the game's own menus is up
     (KEYBOARD_MENUS): there Escape closes that menu as always.
 
-    SKYRIM'S OWN MENU IS ONE PRESS AWAY. Escape inside the menu closes it,
-    and so does its Skyrim's menu button; either says so ('menu:escape',
-    'menu:skyrim'), and for ESC_PASS_MS after it the key is let go, so the
-    next Escape opens the System page (settings, quit) the game's own way.
+    SKYRIM'S OWN MENU IS ONE PRESS AWAY. Escape inside the menu closes it
+    and says so ('menu:escape'), and for ESC_PASS_MS after it the key is let
+    go, so the next Escape opens the System page (settings, quit) the game's own way.
     The press that uses the pass ends it.
 
     Not while a panel of ours holds the keyboard (it has Escape itself), the
@@ -10142,7 +10069,7 @@
   }
 
   sp.on('update', guard('esc menu key kept', () => {
-    keepEscKey(escMenuIn && escMenuHas && !!T.ready && Date.now() >= escPassUntil);
+    keepEscKey(((escMenuIn && escMenuHas) || skillsCreating) && !!T.ready && Date.now() >= escPassUntil);
   }));
 
   sp.on('browserMessage', guard('esc menu', (event) => {
@@ -10160,14 +10087,14 @@
     }
     if (what.indexOf('menu:tabs ') === 0) {
       menuAvailableTabs = what.slice('menu:tabs '.length).split(',').filter(function (key) {
-        return MENU_TAB_KEYS.indexOf(key) >= 0;
+        return isTabKey(key);
       });
       return;
     }
     if (what === 'menu:settings') { settingsToPage(''); return; }
     if (what === 'menu:opened' || what === 'menu:map opened') { T.claimFocus('menu', true); return; }
     if (what === 'menu:closed' || what === 'menu:map closed') { T.claimFocus('menu', false); return; }
-    if (what === 'menu:escape' || what === 'menu:skyrim') { escPassUntil = Date.now() + ESC_PASS_MS; return; }
+    if (what === 'menu:escape') { escPassUntil = Date.now() + ESC_PASS_MS; return; }
   }));
 
   // From the key handler, for Escape: true when it opened the menu.
@@ -10181,420 +10108,106 @@
     T.js('try{window.thornswoodMenu&&window.thornswoodMenu.open();}catch(e){window.skyrimPlatform.sendMessage("thornswood-front","esc menu did not open: "+e);}');
     return true;
   }
+  /*
+    Escape while the character is still being made: the creation panel, if it
+    is not up already. It has no close of its own then, so this is for one that
+    went away with its page.
+  */
+  function creationPress() {
+    if (!skillsCreating || anyClaim() || manualFocusSince || busyMenuOpenNow()) { return false; }
+    T.js('try{window.thornswoodSkills&&window.thornswoodSkills.open();}catch(e){}');
+    return true;
+  }
   // <<< esc menu: end <<<
 
-  // ------------------------------------------------ J is our journal alone --
+  // ----------------------------------------- Skyrim's menus on our keys --
   /*
-    J OPENS OUR JOURNAL AND NOTHING ELSE.
+    A KEY OF OURS IS OURS ALONE. / is Skyrim's Quick Stats, P its Quick Magic
+    and J its Journal, and a person can put any of our panels on any of its
+    menu keys (Settings, Panel keys). The game's own menu opener has the same
+    press before any plugin hears it, so its menu was drawn for a frame or two
+    and then shut (#957, #958, Patrick on #1016: "Don't accept the flash make
+    the game client change").
 
-    Patrick, 24 September: "also can you make it so when you press j to open
-    your journal it only opens our journal and not the vanilla skyrim jounral
-    in the background of our journal". J is Skyrim's own Journal key as well
-    as ours, so one press opened both: our panel, and the game's Journal Menu
-    at its Quests page behind it.
+    So the client keeps a list of presses the opener does not see, by the key
+    and the name the game gives it (setMenuOpenKeyBlocked, MenuOpenKeyBlocks in
+    the fork), and this puts our keys on it while each one is ours to use:
 
-    THE CLIENT KEEPS J FROM THE GAME (issue 1016, keepJournalKey below). A
-    plugin cannot: buttonEvent is not a gate, the fork's EventHandler.cpp
-    copies each key into an update task and returns kContinue, so the game's
-    own MenuControls has the same key untouched and has already asked for its
-    menu by the time this file hears J. So the fork's client has a list of
-    keys its menu opener does not see (setMenuOpenKeyBlocked), and J goes on
-    it while our panel is in. The shut described below is what is left for a
-    book that opens anyway, and its log line says when one does.
+      the keys for the world, / among them     once the overlays are ready
+      a panel's keys                           while the Esc menu has that tab
+      the look prompt's keys                   while somebody is under the crosshair
 
-    And the game's journal cannot be switched off as a whole, because the
-    Journal Menu is also what Escape opens, at its System page, which is where
-    people change settings and quit (#3127 took saving off it). The journal flag on
-    DisablePlayerControls is documented as leaving only the System page of
-    the book, which takes the quest log mods still write to away from Escape
-    as well.
+    The list knows a key and not what is held with it, and Skyrim's opener
+    takes J with Shift as it takes J. So a panel's key and the look prompt's are
+    on it only while exactly what they are set with is held: Shift+J is ours
+    from Shift going down to Shift coming up, and plain J stays Skyrim's. Not
+    while one of the game's own menus is up (KEYBOARD_MENUS): there every key is
+    the game's.
+    Escape is keepEscKey's, above, since it is the game's again on the second
+    press.
 
-    So the book is shut the moment it opens, when J opened it, with the same
-    TESModPlatform.closeMenu that shuts the console.
-
-    J IS TOLD FROM ESCAPE BY THE GAME'S OWN NAME FOR THE KEY. Every key
-    arrives carrying the control it went down as: J is 'Journal' and Escape is
-    'Pause' (RE::UserEvents in CommonLibSSE). Only a press of our key that the
-    game also took as 'Journal' arms this. Any other key going down disarms
-    it, so an Escape pressed after J is Escape's. An Escape that went down in
-    the same breath just before J stops J arming at all, because the book
-    that opens next may be the System page. Either way the System page is
-    never the book that gets shut.
-
-    The name carries a rebind too. Somebody who moved the game's journal off
-    J keeps it on their own key, untouched, and somebody who moved ours off J
-    (the Journals row in the launcher's keys, JournalKey in Thornswood.ini)
-    gets the game's journal on J as before.
-
-    Only while our own panel is in. If thornswood-journal.js never mounted, J
-    opens the game's journal the way it always did rather than nothing.
-
-    The quest log is still there: Escape opens the same book, and its Quests
-    page is one of the tabs beside System.
-
-    tools\test-journal-key.js runs this block and the key handler below
-    against a pretend game kept in the fork's order of events.
+    Looked at every frame against what the last answer was made from, and the
+    client is told only what changed.
   */
-  const JOURNAL_MENU = 'Journal Menu';
-  // The book opens in the same frame as J or the next; the rest is room for
-  // a slow frame. Any key going down in between ends it sooner.
-  const JOURNAL_PRESS_MS = 1000;
-  // An Escape this close before J went down with it.
-  const JOURNAL_PAUSE_MS = 150;
-  // A book still up this long after it was shut is asked once more, and one
-  // still up after the second is given up on and said in the log.
-  const JOURNAL_AGAIN_MS = 1000;
-  const JOURNAL_WATCH_MS = 2000;
-  let journalPanelIn = false;
-  let journalPressAt = 0;
-  let journalPauseAt = 0;
-  let journalShutAt = 0;
-  let journalLag = 0;
-  let journalAsked = 0;
-  let journalGone = false;
-  // When the book's menuOpen came (0 once its menuClose has), and whether it
-  // was up already when J was heard. See the note on shutJournalForJ below.
-  let journalOpenAt = 0;
-  let journalUpAtPress = false;
+  const GAME_MENU_CONTROLS = ['Journal', 'Quick Stats', 'Quick Magic', 'Quick Inventory', 'Quick Map', 'Tween Menu', 'Wait'];
+  let menuKeysKept = null;     // the keys on the client's list, or null before the first look
+  let menuKeysFrom = [];       // what they were worked out from
+  let menuKeysSaid = false;
+  const MODIFIER_KEYS = [42, 54, 29, 157, 56, 184];   // Shift, Ctrl and Alt, both of each
+  let modifiersHeld = 0;       // what actionChord adds to a key pressed now
 
-  // The key code is the fallback for an event that arrives without a name,
-  // the same as the jump and sprint probe.
-  function gameJournalPress(e) {
-    if (e.userEventName) { return e.userEventName === 'Journal'; }
-    try { return sp.Input.getMappedKey('Journal', 0) === e.code; } catch (err) { return false; }
-  }
-
-  // Every key that goes down, J included, from the key handler below.
-  function journalKeyDown(e) {
-    journalPressAt = 0;
-    journalUpAtPress = false;
-    journalShutAt = 0;
-    if (e.userEventName === 'Pause' || (!e.userEventName && e.code === ESC)) {
-      journalPauseAt = Date.now();
+  function ourMenuKeys() {
+    const out = {};
+    if (!T.ready) { return out; }
+    const add = function (code) { if (code > ESC && code < 256) { out[code] = true; } };
+    const chord = function (code) { if (code - code % 1024 === modifiersHeld) { add(code % 1024); } };
+    Object.keys(SETTINGS_KEYS).forEach(function (name) {
+      if (KEY_PLACES[name] || name === 'CloseGameKey') { return; }
+      add(iniNumber(ini, name, SETTINGS_KEYS[name]));
+      add(iniNumber(ini, name + '2', 0));
+    });
+    if (escMenuIn && escMenuHas) {
+      const tabs = menuTabBindings();
+      menuAvailableTabs.forEach(function (key) { (tabs[key] || []).forEach(chord); });
     }
-  }
-
-  // Our J, after journalKeyDown: the game took this same press as its own
-  // journal, so the book that opens next is shut.
-  function journalKeyPressed(e) {
-    if (!journalPanelIn || !gameJournalPress(e)) { return; }
-    if (Date.now() - journalPauseAt < JOURNAL_PAUSE_MS) { return; }
-    journalPressAt = Date.now();
-    // Up already, and new: this J opened it. Shut in the next update (#958,
-    // the note on shutJournalForJ below).
-    let up = false;
-    try { up = !!sp.Ui.isMenuOpen(JOURNAL_MENU); } catch (err) { up = false; }
-    journalUpAtPress = up && (!journalOpenAt || Date.now() - journalOpenAt < JOURNAL_PRESS_MS);
-  }
-
-  function shutJournal() {
-    journalAsked++;
-    try { sp.TESModPlatform.closeMenu(JOURNAL_MENU); return true; }
-    catch (err) { say('J: closeMenu threw on the game\'s journal: ' + err); return false; }
-  }
-
-  sp.on('browserMessage', guard('journal panel', (event) => {
-    const a = event && event.arguments;
-    if (!a || a[0] !== 'thornswood-front') { return; }
-    // The panel opening says it is in as well, for this file coming back
-    // after the page had already said ready.
-    if (a[1] === 'journal:ready' || a[1] === 'journal:opened') { journalPanelIn = true; }
-    // A page that reloads has lost the panel until it is put back.
-    if (a[1] === 'bridge is up') { journalPanelIn = false; }
-  }));
-
-  /*
-    J NEVER REACHES THE GAME'S JOURNAL. Issue 1016.
-
-    Patrick, 28 September, after #958 shut the book in the next update: "Don't
-    accept the flash make the game client change." The book was still drawn
-    for a frame or two, because the game opens it on the press before any
-    plugin hears J.
-
-    The fork's client keeps a list of keys the game's menu opener does not
-    see (MenuOpenKeyBlocks in platform_lib, hooked into MenuOpenHandler in
-    MenuOpenKeyBlockHook.cpp). While our panel is in and the overlays are
-    ready, our key going down as the game's 'Journal' control is on it, so
-    the game never asks for its book and nothing is drawn. This file still
-    hears J in buttonEvent.
-
-    Only as 'Journal': Escape goes down as 'Pause' and opens the System page
-    as always. Somebody who moved the game's journal off J keeps it on their
-    key, and somebody who moved ours off J gets the game's journal on J.
-
-    Not while one of the game's own menus is up (KEYBOARD_MENUS, the Journal
-    Menu among them): there J is the game's as it always was, which is also
-    when the key handler below leaves ours shut. So J in the inventory still
-    opens the game's quest log, and J on the System page closes it.
-
-    Checked every frame against a boolean, and the client is told only when
-    it changes. null at load, so a reloaded plugin sets the client's list
-    whatever an earlier copy left in it.
-  */
-  let journalKeyKept = null;
-  let journalKeySaid = false;
-  function keepJournalKey(on) {
-    if (journalKeyKept === on) { return; }
-    journalKeyKept = on;
-    try { sp.setMenuOpenKeyBlocked('Journal', JOURNAL_KEY, on, KEYBOARD_MENUS); }
-    catch (err) {
-      if (!journalKeySaid) { journalKeySaid = true; say('J: the client could not keep J from the game: ' + err); }
+    if (lookingAt) {
+      const look = lookActionState();
+      Object.keys(LOOK_ACTIONS).forEach(function (id) { chord(look.keys[id]); chord(look.others[id]); });
     }
+    return out;
   }
 
-  sp.on('update', guard('journal key kept', () => {
-    keepJournalKey(journalPanelIn && !!T.ready);
-  }));
-
-  /*
-    SHUT AS SOON AS IT IS UP, NOT WHEN ITS menuOpen COMES. Issue 958.
-
-    Patrick on dev, 28 September: "J now opens the vanilla journal first".
-    His log from that session: "J: the game's journal opened 37ms after the
-    press and was gone 41ms after it was shut". The book is in the game's
-    menu stack well before its menuOpen reaches this file (P found the magic
-    menu already up at the press in the same log), so waiting for the event
-    kept the book on screen for 37ms that did not need to be. So a book that
-    is up already when J is heard is shut in the next update, which still
-    lets an Escape that went down in the same frame end J's claim first.
-    menuOpen stays the path for a book that is not up at the press: one that
-    turns up between frames may be Escape's, whose key has not been heard
-    yet, and its menuOpen comes after that key does. A book whose menuOpen
-    came longer ago than JOURNAL_PRESS_MS was up before J, and is left alone.
-
-    This makes the book's time on screen shorter, not nothing: the game opens
-    its book on the same press before any plugin hears it. Since issue 1016
-    the client keeps J from the game (keepJournalKey above), so this is only
-    for a book that opens anyway.
-  */
-  // upAlready: the book was up when J was heard, so it opened with the press.
-  function shutJournalForJ(upAlready) {
-    journalLag = upAlready ? 0 : Date.now() - journalPressAt;
-    journalPressAt = 0;
-    journalUpAtPress = false;
-    journalAsked = 0;
-    journalGone = false;
-    if (shutJournal()) { journalShutAt = Date.now(); }
-  }
-
-  sp.on('menuOpen', guard('journal shut', (e) => {
-    if (!e || e.name !== JOURNAL_MENU) { return; }
-    journalOpenAt = Date.now();
-    if (hallDoorEscapeAt && journalOpenAt - hallDoorEscapeAt < JOURNAL_PRESS_MS) {
-      hallDoorEscapeAt = 0;
-      shutJournal();
-      return;
-    }
-    if (!journalPressAt) { return; }
-    if (Date.now() - journalPressAt > JOURNAL_PRESS_MS) { journalPressAt = 0; return; }
-    shutJournalForJ();
-  }));
-
-  sp.on('menuClose', guard('journal closed', (e) => {
-    if (e && e.name === JOURNAL_MENU) { journalOpenAt = 0; }
-  }));
-
-  sp.on('update', guard('journal up', () => {
-    if (!journalPressAt || !journalUpAtPress) { return; }
-    journalUpAtPress = false;
-    let up = false;
-    try { up = !!sp.Ui.isMenuOpen(JOURNAL_MENU); } catch (err) { up = false; }
-    if (up) { shutJournalForJ(true); }
-  }));
-
-  /*
-    AFTER THE SHUT: THE BOOK WENT, AND THE CURSOR STAYED WITH OURS.
-
-    Watched for two seconds after a shut and at no other time.
-
-    The book going is measured, not assumed: one line in the log says how
-    long after J it opened and how long after the shut it was gone, which is
-    the flash somebody might see. A book still up a second after the shut is
-    asked once more, because a book left open behind ours is the thing this
-    block is for, and one still up after two seconds is said in the log.
-
-    The cursor is not this block's business any more (#2384). The book
-    taking the Cursor Menu down with it as it closes, under a panel of ours
-    that holds focus, is answered in the fork, from the Cursor Menu's close
-    event (BrowserApiTilted.cpp, CursorFocus.h).
-  */
-  sp.on('update', guard('journal after', () => {
-    if (!journalShutAt) { return; }
-    const since = Date.now() - journalShutAt;
-    try {
-      if (sp.Ui.isMenuOpen(JOURNAL_MENU)) {
-        if (since > JOURNAL_WATCH_MS) {
-          journalShutAt = 0;
-          say('J: the game\'s journal is still open ' + since + 'ms after it was shut, asked ' +
-              journalAsked + ' times');
-        } else if (since > JOURNAL_AGAIN_MS && journalAsked < 2) {
-          shutJournal();
+  function keepMenuKeys() {
+    // Asked for only while one is held: the key handler below hears it go down.
+    if (modifiersHeld) { modifiersHeld = actionChord({ code: 0 }); }
+    const from = [!!T.ready, escMenuIn && escMenuHas, menuAvailableTabs, !!lookingAt, ini, modifiersHeld];
+    if (menuKeysKept && from.every(function (v, n) { return v === menuKeysFrom[n]; })) { return; }
+    menuKeysFrom = from;
+    const want = ourMenuKeys();
+    const had = menuKeysKept || {};
+    const tell = function (code, on) {
+      GAME_MENU_CONTROLS.forEach(function (control) {
+        try { sp.setMenuOpenKeyBlocked(control, code, on, KEYBOARD_MENUS); }
+        catch (err) {
+          if (!menuKeysSaid) { menuKeysSaid = true; say('the client could not keep our keys from the game\'s menus: ' + err); }
         }
-        return;
-      }
-      if (!journalGone) {
-        journalGone = true;
-        say('J: the game\'s journal opened ' + journalLag + 'ms after the press and was gone ' +
-            since + 'ms after it was shut');
-      }
-      journalShutAt = 0;
-    } catch (err) { journalShutAt = 0; }
-  }));
-
-  /*
-    / OPENS THE CHAT WITH A SLASH IN IT, AND ONLY THE CHAT.
-
-    Patrick, 27 September: "can we also make / pull up the text chat and enter
-    slash and not the vanilla skyrims skill tree thingg and only the chat".
-
-    / is the game's Quick Stats, the skill tree. The native client keeps
-    that control from its menu opener while our overlays are ready, before
-    the game can request StatsMenu. This file still hears the key and opens
-    chat with / typed. A separate rebound Quick Stats key stays available.
-    The shared watcher below remains a fallback for menus opened otherwise.
-
-    A tree that was already up before / went down is left alone, and so is
-    the /: in the tree, / is the game's key for closing it. The shutting is
-    ourKeyMenu's, below, which P uses for the magic menu the same way.
-  */
-  // ------------------------------------ the game's menu on one of our keys --
-  /*
-    A GAME MENU THAT OUR KEY OPENED IS SHUT. Issues 957 and 958.
-
-    P is the game's Quick Magic, and its menu is shut when this press opened
-    it. The same watcher handles a skill tree opened outside the native slash
-    block below. It follows the game's name for the press, so somebody who
-    moved Quick Stats or Quick Magic to another key keeps it there untouched.
-
-    WHAT WENT WRONG ON DEV, 28 September (Patrick's front log):
-      20:37:41.881 / seen, but StatsMenu is open
-      20:38:37.659 key 25 seen, but MagicMenu is open
-    The game has its menu in the stack by the time this file hears the key,
-    and the menuOpen event that says so comes later: the J block's line from
-    the same session measures it, "the game's journal opened 37ms after the
-    press". The / code asked isMenuOpen at the press, found the tree up, had
-    no menuOpen yet to say it was new, and took it for a tree that was up
-    before /. P had no shutting at all, so the magic menu it opened made the
-    menu check refuse the party window.
-
-    So a menu counts as opened by this press when it is up and its menuOpen
-    has not come yet, or came within PRESS_MS. One that opened longer ago was
-    up before the press, and the key is the game's.
-
-    A menu up at the press is shut in the next update rather than inside the
-    key handler, so any other key that went down in the same frame (Escape
-    above all) still ends the claim first. A menu not up at the press is shut
-    at its menuOpen, never by asking in an update: a menu that turns up in
-    the stack between frames may be Escape's, whose key this file has not
-    heard yet, and the menuOpen comes after that key does.
-
-    A menu still up a second after the shut is asked once more, and one still
-    up after two is said in the log and left.
-  */
-  const OUR_KEY_PRESS_MS = 1000;
-
-  function ourKeyMenu(menu, control, key, what) {
-    let openAt = 0;     // when its menuOpen came, 0 once its menuClose has
-    let pressAt = 0;    // our key went down and the game took it as control
-    let upAtPress = false;  // and the menu was already up when it did
-    let shutAt = 0;
-    let asked = 0;
-
-    function took(e) {
-      if (e.userEventName) { return e.userEventName === control; }
-      try { return sp.Input.getMappedKey(control, 0) === e.code; } catch (err) { return false; }
-    }
-    function up() {
-      try { return !!sp.Ui.isMenuOpen(menu); } catch (err) { return false; }
-    }
-    function fresh() { return !openAt || Date.now() - openAt < OUR_KEY_PRESS_MS; }
-    function shut() {
-      pressAt = 0;
-      upAtPress = false;
-      asked++;
-      // The clock runs from the first ask, so asking again does not restart it.
-      if (asked === 1) { shutAt = Date.now(); }
-      try { sp.TESModPlatform.closeMenu(menu); }
-      catch (err) { say(key + ': closeMenu threw on ' + what + ': ' + err); shutAt = 0; }
-    }
-
-    sp.on('menuOpen', guard(key + ' menu open', (e) => {
-      if (!e || e.name !== menu) { return; }
-      openAt = Date.now();
-      if (!pressAt) { return; }
-      const lag = openAt - pressAt;
-      pressAt = 0;
-      if (lag > OUR_KEY_PRESS_MS) { return; }
-      asked = 0;
-      shut();
-    }));
-    sp.on('menuClose', guard(key + ' menu close', (e) => {
-      if (e && e.name === menu) { openAt = 0; }
-    }));
-    sp.on('update', guard(key + ' menu after', () => {
-      if (pressAt && upAtPress) {
-        upAtPress = false;
-        if (up()) { asked = 0; shut(); }
-      }
-      if (!shutAt) { return; }
-      const since = Date.now() - shutAt;
-      if (!up()) { shutAt = 0; return; }
-      if (since > 2000) {
-        shutAt = 0;
-        say(key + ': ' + what + ' is still open ' + since + 'ms after it was shut, asked ' + asked + ' times');
-      } else if (since > 1000 && asked < 2) {
-        shut();
-      }
-    }));
-
-    return {
-      // The menu's name when this press has it up already, so the menu
-      // check lets ours open over it; '' otherwise.
-      openedBy: function (e) { return took(e) && up() && fresh() ? menu : ''; },
-      // Ours opens on this press: the game's menu goes, now or when it opens.
-      shutFor: function (e) {
-        if (!took(e)) { return; }
-        pressAt = Date.now();
-        upAtPress = up() && fresh();
-      },
-      // Any key going down ends the last press's claim.
-      keyDown: function () { pressAt = 0; upAtPress = false; }
+      });
     };
+    // An earlier copy of this file may have left any of them on the list.
+    if (!menuKeysKept) { for (const code in SETTINGS_OFFERED) { if (code < 256 && !want[code]) { tell(Number(code), false); } } }
+    for (const code in had) { if (!want[code]) { tell(Number(code), false); } }
+    for (const code in want) { if (!had[code]) { tell(Number(code), true); } }
+    menuKeysKept = want;
   }
-
-  const STATS_MENU = 'StatsMenu';
-  // The native MenuOpenHandler hook rejects this control before Skyrim asks
-  // for StatsMenu. Closing a menu after buttonEvent cannot prevent a flash.
-  // Both names and codes must match, so a separate rebound skill key remains
-  // the game's. Existing game menus retain their own keyboard handling.
-  let commandKeyKept = null;
-  let commandKeySaid = false;
-  function keepCommandKey(on) {
-    if (commandKeyKept === on) { return; }
-    commandKeyKept = on;
-    try {
-      sp.setMenuOpenKeyBlocked('Quick Stats', COMMAND_KEY, on, KEYBOARD_MENUS);
-    } catch (err) {
-      if (!commandKeySaid) {
-        commandKeySaid = true;
-        say('/: the client could not keep the skill key from the game: ' + err);
-      }
-    }
-  }
-  // Reset an earlier plugin copy's entry, and track overlay availability.
-  keepCommandKey(!!T.ready);
-  sp.on('update', guard('command key kept', () => {
-    keepCommandKey(!!T.ready);
+  sp.on('update', guard('our keys kept from the game\'s menus', keepMenuKeys));
+  sp.on('buttonEvent', guard('shift, ctrl and alt', (e) => {
+    if (e.isDown && MODIFIER_KEYS.indexOf(e.code) >= 0) { modifiersHeld = actionChord({ code: 0 }); keepMenuKeys(); }
   }));
 
-  const statsOnSlash = ourKeyMenu(STATS_MENU, 'Quick Stats', '/', 'the skill tree');
-  const magicOnP = ourKeyMenu('MagicMenu', 'Quick Magic', 'P', 'the magic menu');
-
-  function commandKeyPressed(e) {
+  function commandKeyPressed() {
     if (claims.chat) { return; }
-    const busy = busyMenuOpenNow(statsOnSlash.openedBy(e));
+    const busy = busyMenuOpenNow();
     if (busy) { say('/ seen, but ' + busy + ' is open'); return; }
-    statsOnSlash.shutFor(e);
     say('/ seen, opening the chat with a slash in it');
     wantTyping(true, '/');
   }
@@ -10953,10 +10566,8 @@
   let shownPartyRequest = '';
 
   function requestKeysToPage() {
-    const labels = [
-      keyRefusal('AcceptRequestKey', ACCEPT_REQUEST_KEY) ? '' : keyName(ACCEPT_REQUEST_KEY),
-      keyRefusal('RefuseRequestKey', REFUSE_REQUEST_KEY) ? '' : keyName(REFUSE_REQUEST_KEY)
-    ];
+    const labels = [ACCEPT_REQUEST_KEY > 0 ? keyName(ACCEPT_REQUEST_KEY) : '',
+                    REFUSE_REQUEST_KEY > 0 ? keyName(REFUSE_REQUEST_KEY) : ''];
     T.js('if(window.thornswoodParty&&window.thornswoodParty.setRequestKeys)' +
          'window.thornswoodParty.setRequestKeys.apply(null,' + JSON.stringify(labels) + ');');
   }
@@ -10965,10 +10576,11 @@
     const id = shownPartyRequest;
     if (!id || !T.ready || (e.device !== 0 && e.device !== 1) ||
         !e.isDown || e.isUp || e.isHeld || e.isRepeating) return;
-    const name = e.code === ACCEPT_REQUEST_KEY ? 'AcceptRequestKey' :
-                 e.code === REFUSE_REQUEST_KEY ? 'RefuseRequestKey' : '';
+    const code = mainKey(e.code);
+    const name = code === ACCEPT_REQUEST_KEY ? 'AcceptRequestKey' :
+                 code === REFUSE_REQUEST_KEY ? 'RefuseRequestKey' : '';
     if (!name || anyClaim() || manualFocusSince || busyMenuOpenNow() ||
-        sp.browser.isFocused() || !sp.browser.isVisible() || keyRefusal(name, e.code)) return;
+        sp.browser.isFocused() || !sp.browser.isVisible()) return;
     const verb = name === 'AcceptRequestKey' ? 'yes' : 'no';
     T.js('if(window.thornswoodParty&&window.thornswoodParty.answerPrompt)' +
          'window.thornswoodParty.answerPrompt(' + JSON.stringify(verb) + ',' + JSON.stringify(id) + ');');
@@ -10978,18 +10590,13 @@
     if (anyClaim() || !lookingAt) return false;
     const near = nearList(), row = near && near[lookingAt];
     if (!row) return false;
-    const opened = lookMatches('Invite',e) ? magicOnP.openedBy(e) : '';
-    if (busyMenuOpenNow(opened)) return false;
+    if (busyMenuOpenNow()) return false;
     if (lookMatches('Letter',e) && deliverPress(e)) return true;
     if (lookMatches('Rob',e) && robPress(e)) return true;
     if (lookMatches('Trade',e)) return lookVerb('trade');
     if (lookMatches('Friend',e)) return lookVerb('friend');
     if (lookMatches('Mute',e)) return lookVerb('mute');
-    if (lookMatches('Invite',e)) {
-      if (!partyPress()) T.js('try{window.thornswoodParty&&window.thornswoodParty.toggle();}catch(e){console.error("Party action failed",e);}');
-      magicOnP.shutFor(e);
-      return true;
-    }
+    if (lookMatches('Invite',e) && partyPress()) return true;
     if (lookMatches('Sleep',e) && sleepPress()) return true;
     if (lookMatches('Treat',e) && treatPress()) return true;
     if (lookMatches('Apprentice',e) && apprenticePress()) return true;
@@ -11008,13 +10615,6 @@
     }
 
     rememberKey(e.code);
-    // Any key going down ends J's claim on the next Journal Menu, Escape
-    // above all. See JOURNAL_MENU above.
-    journalKeyDown(e);
-    // And any key ends a / or P press's claim on the next skill tree or magic
-    // menu. See ourKeyMenu above.
-    statsOnSlash.keyDown();
-    magicOnP.keyDown();
 
     if (!sawAnyKey) {
       sawAnyKey = true;
@@ -11035,106 +10635,37 @@
 
     // Escape in the world opens the Esc menu for somebody it has a tab for (escMenuPress).
     if (e.code === ESC && typeof escMenuPress === 'function' && escMenuPress(e)) { return; }
+    if (e.code === ESC && creationPress()) { return; }
     // Reachable only while focus is down, which is the only time it is needed.
     if (e.code === ESC) { wantTyping(false); return; }
     if (typeof menuTabKeyPress === 'function' && menuTabKeyPress(e)) return;
 
-    /*
-      The skills panel. Not while the chat has the keyboard, because the key
-      would be a letter somebody is typing, and not while a real menu is up.
-      The panel is asked to toggle; whether it actually opened comes back as
-      a browserMessage, and that is what moves the focus claim. The page can
-      close itself on Escape, so it is the one that knows.
-    */
-    /*
-      The social keys. The three verbs need somebody under the crosshair and
-      say nothing when there is not; P and J open their panels regardless,
-      except that P on somebody not in your party asks them in.
-    */
+    // Each of our keys from here on may have a second one beside it.
+    const code = mainKey(e.code);
+
     // The mold key, and only while a door is under the crosshair and a Key
     // Mold is in the pack. Otherwise it is not used and goes on down the list.
     // A piece of furniture in hand or under the crosshair, in a building you
     // may arrange (#2679): the mold key moves or sets it down, the lock key
     // picks it up or turns it. In the inventory the lock key is Arrange
     // furniture. See furniturePress and arrangePress.
-    if ((e.code === MOLD_KEY || e.code === LOCK_KEY) && furniturePress(e.code)) { return; }
-    if (e.code === LOCK_KEY && arrangePress()) { return; }
+    if ((code === MOLD_KEY || code === LOCK_KEY) && furniturePress(code)) { return; }
+    if (code === LOCK_KEY && arrangePress()) { return; }
     if (lookMatches('Mold',e) && moldPress()) { return; }
     // The same key in the inventory, with a repair kit in the pack (#1384).
-    if (e.code === MOLD_KEY && repairPress()) { return; }
+    if (code === MOLD_KEY && repairPress()) { return; }
     // The same key at a forge with a stamped mold: the master key (#2254).
-    if (e.code === MOLD_KEY && masterPress()) { return; }
-    if (e.code === LOCK_KEY && lockPress()) { return; }
-    // The trade key in the inventory, with a wound to tend (#1383). See TREAT_SELF_KEY.
-    if (e.code === TREAT_SELF_KEY && treatSelfPress()) { return; }
-    // The friend key in the inventory, for a cook with raw food (#3163). See PRESERVE_KEY.
-    if (e.code === PRESERVE_KEY && preservePress()) { return; }
-    /*
-      The five social keys work in the open world, and P and J can always
-      close their own panel. Djinn on dev, 24 September: "The party menu
-      actually opens when hitting shift P during character creation while
-      naming your character." Unlike K below, these had no guard at all, so
-      a letter typed into the name box, or pressed over the inventory or the
-      map, opened one of our panels on top of the game's menu.
+    if (code === MOLD_KEY && masterPress()) { return; }
+    if (code === LOCK_KEY && lockPress()) { return; }
+    // In the inventory, with a wound to tend (#1383). See TREAT_SELF_KEY.
+    if (code === TREAT_SELF_KEY && treatSelfPress()) { return; }
+    // In the inventory, for a cook with raw food (#3163). See PRESERVE_KEY.
+    if (code === PRESERVE_KEY && preservePress()) { return; }
 
-      Asked of the game at the press rather than through busyMenuOpen's
-      quarter second cache, so a menu that closed a moment ago cannot
-      swallow the key. The Journal Menu does not count against J: J is the
-      game's own journal key as well, the game may have opened its book
-      before this runs, and shutting that book is the J block's job
-      (JOURNAL_MENU above). The magic menu does not count against P when
-      this same press opened it, for the same reason: P is the game's Quick
-      Magic, and ourKeyMenu above shuts what it opened (issue 957).
-    */
-    if (e.code === FRIEND_KEY || e.code === TRADE_KEY || e.code === MUTE_KEY ||
-        e.code === PARTY_KEY || e.code === JOURNAL_KEY) {
-      if (claims.chat) { return; }
-      const closing = (e.code === PARTY_KEY && T.hasFocus('party')) ||
-                      (e.code === JOURNAL_KEY && T.hasFocus('journal'));
-      const pOpened = e.code === PARTY_KEY ? magicOnP.openedBy(e) : '';
-      if (!closing) {
-        for (const name of KEYBOARD_MENUS) {
-          if (e.code === JOURNAL_KEY && name === JOURNAL_MENU) { continue; }
-          if (name === pOpened) { continue; }
-          let up = false;
-          try { up = !!sp.Ui.isMenuOpen(name); } catch (err) { up = false; }
-          if (up) { say('key ' + e.code + ' seen, but ' + name + ' is open'); return; }
-        }
-      }
-    }
-    if (e.code === PARTY_KEY) {
-      // Open the party panel when the separate invitation action did not consume the press.
-      T.js('try{window.thornswoodParty&&window.thornswoodParty.toggle();}catch(e){}');
-      // The game took this same press as its Quick Magic: shut that menu,
-      // whichever of the two P did.
-      magicOnP.shutFor(e);
-      return;
-    }
-    if (e.code === JOURNAL_KEY) {
-      T.js('try{window.thornswoodJournal&&window.thornswoodJournal.toggle();}catch(e){}');
-      // The game took this same press as its own journal: shut that one
-      // when it opens. See JOURNAL_MENU above.
-      journalKeyPressed(e);
-      return;
-    }
+    if (code === MANEUVER_KEY) { maneuverKeyPressed(); return; }
+    if (code === COMMAND_KEY) { commandKeyPressed(); return; }
 
-    if (e.code === MANEUVER_KEY) { maneuverKeyPressed(); return; }
-    if (e.code === HELP_KEY) { helpKeyPressed(); return; }
-
-    if (e.code === SKILLS_KEY) {
-      if (claims.chat) { return; }
-      const busyNow = busyMenuOpen();
-      if (!T.hasFocus('skills') && busyNow) {
-        say('skills key seen, but ' + busyNow + ' is open');
-        return;
-      }
-      T.js('try{window.thornswoodSkills&&window.thornswoodSkills.toggle();}catch(e){}');
-      return;
-    }
-
-    if (e.code === COMMAND_KEY) { commandKeyPressed(e); return; }
-
-    if (e.code !== CHAT_KEY) return;
+    if (code !== CHAT_KEY) return;
 
     // Not while a real menu is up: Enter means something to every one of them.
     const busy = busyMenuOpen();
@@ -11345,7 +10876,7 @@
       T.js('window.THORNSWOOD=' + JSON.stringify({
         host: HOST, port: VOICE_PORT, profileId: PROFILE, name: sentName,
         token: '', base: VOICE_URL, socket: VOICE_SOCKET_URL,
-        chatFade: CHAT_FADE, needsBars: NEEDS_BARS, textSize: TEXT_SIZE
+        chatFade: CHAT_FADE, chat: chatSettings(), needsBars: NEEDS_BARS, textSize: TEXT_SIZE
       }) + ';');
       OVERLAYS.forEach(inject);
       // The token itself is never logged. It is what somebody would need to
@@ -11358,7 +10889,6 @@
     if (phase === 2 && now - at > 600) {
       phase = 3; at = now;
       T.ready = true;
-      keepCommandKey(true);
       T.js('try{window.thornswoodChat&&window.thornswoodChat.show();}catch(e){}');
       log('ready');
       // Anything queued for the server before ready, which is always the
@@ -11799,18 +11329,10 @@
   */
   let skillsCreating = false;
   let skillsHallWalking = false;
-  let hallDoorEscapeAt = 0;
+  // Escape is kept from the game the whole time a character is being made
+  // (keepEscKey), so nothing of Skyrim's opens over the walk back.
   function returnFromHallWalk(e) {
-    if (!skillsHallWalking || claims.chat || (e.code !== SKILLS_KEY && e.code !== ESC)) return false;
-    if (e.code === ESC) {
-      hallDoorEscapeAt = Date.now();
-      try {
-        if (sp.Ui.isMenuOpen(JOURNAL_MENU)) {
-          hallDoorEscapeAt = 0;
-          shutJournal();
-        }
-      } catch (error) { log('Could not check the hall exit key menu:', error); }
-    }
+    if (!skillsHallWalking || claims.chat || e.code !== ESC) return false;
     tellServer('/pick halldoor return');
     return true;
   }
@@ -11824,7 +11346,7 @@
       const startedWalking = walking && !skillsHallWalking;
       skillsHallWalking = walking;
       if (startedWalking) {
-        sp.Debug.notification('Open the door of the hold you want to start in. Press ' + keyName(SKILLS_KEY) + ' or Escape to return.');
+        sp.Debug.notification('Open the door of the hold you want to start in. Press Escape to return.');
       }
     } catch (e) { }
   }
@@ -12108,16 +11630,31 @@
       if (text) { log('help: a problem report sent,', text.length, 'characters'); tellServer('/problem ' + text); }
       return;
     }
-    // The Settings panel (#3126): opened from Settings on the help, K, P and
-    // J panels; every change it asks for is checked and written here.
+    // Report a problem's other two kinds, which go to staff alone: about a person, and somebody stuck.
+    if (what.indexOf('help:report ') === 0 || what.indexOf('help:staff ') === 0) {
+      const about = what.indexOf('help:report ') === 0;
+      const text = what.slice(about ? 12 : 11).replace(/\s+/g, ' ').trim().slice(0, 1000);
+      if (text) { log('help: staff asked', about ? 'about a person' : 'for help'); tellServer((about ? '/report ' : '/helpme ') + text); }
+      return;
+    }
+    // The Settings panel (#3126): every change it asks for is checked and written here.
     if (what === 'settings:opened') { settingsShown = true; T.claimFocus('settings', true); settingsToPage(''); return; }
     if (what === 'settings:closed') { settingsShown = false; T.claimFocus('settings', false); return; }
     // How fast the page is (#9081), from thornswood-bridge.js every 30 s.
     if (what.indexOf('page:speed ') === 0) { heardPageSpeed(what.slice('page:speed '.length)); return; }
     if (what === 'settings:ready') { log('the settings panel is in'); settingsToPage(''); return; }
-    if (what.indexOf('settings:set ') === 0) {
+    // A tab of the Esc menu now, which has the keyboard's claim itself.
+    if (what === 'settings:up' || what === 'settings:down') { settingsShown = what === 'settings:up'; return; }
+    if (what.indexOf('settings:set ') === 0 || what.indexOf('settings:use ') === 0) {
       const bits = what.slice('settings:set '.length).trim().split(/\s+/);
-      setSetting(bits[0], bits[1]);
+      setSetting(bits[0], bits[1], what.indexOf('settings:use ') === 0);
+      return;
+    }
+    if (what.indexOf('settings:many ') === 0) { setNumbers(what.slice('settings:many '.length)); return; }
+    if (what.indexOf('settings:reset ') === 0) { resetSettings(what.slice('settings:reset '.length)); return; }
+    // The microphone's name as the launcher spells it, spaces and all, '' for the default one.
+    if (what.indexOf('settings:microphone ') === 0) {
+      if (typeof T.pickMicrophone === 'function') { T.pickMicrophone(JSON.parse(what.slice('settings:microphone '.length))); }
       return;
     }
     if (what === 'trade:opened') { T.claimFocus('trade', true); return; }
@@ -12158,18 +11695,7 @@
     }
     if (what === 'ride:ready') { log('the ride panel is in'); return; }
     if (what === 'party:ready' || what === 'journal:ready' || what === 'trade:ready' || what === 'board:ready') {
-      // The P panel closes on P itself while it holds the keyboard, so it
-      // is told which key P is (#1919).
-      if (what === 'party:ready') {
-        T.js('try{window.thornswoodParty&&window.thornswoodParty.setKey&&window.thornswoodParty.setKey(' +
-             JSON.stringify(PARTY_NAME) + ');}catch(e){}');
-        requestKeysToPage();
-      }
-      // And the J panel on J, wherever the Settings panel has put it (#3126).
-      if (what === 'journal:ready') {
-        T.js('try{window.thornswoodJournal&&window.thornswoodJournal.setKey&&window.thornswoodJournal.setKey(' +
-             JSON.stringify(keyName(JOURNAL_KEY)) + ');}catch(e){}');
-      }
+      if (what === 'party:ready') { requestKeysToPage(); }
       tellServer(what === 'trade:ready' ? '/trade refresh' : '/party refresh');
       log('the ' + what.split(':')[0] + ' panel is in');
       return;
@@ -12198,10 +11724,6 @@
     if (what === 'skills:ready' || what === 'skills:refresh') {
       if (what === 'skills:ready') {
         log('the skills panel is in');
-        // The K panel closes on K itself while it holds the keyboard, so it
-        // is told which key K is (#1919).
-        T.js('try{window.thornswoodSkills&&window.thornswoodSkills.setKey&&window.thornswoodSkills.setKey(' +
-             JSON.stringify(keyName(SKILLS_KEY)) + ');}catch(e){}');
       }
       // The panel mounts after the first property write of the session, so
       // it asks the server to say again what this character already is, and
@@ -12314,7 +11836,6 @@
         boxReady = false;
         T.ready = false;
         shownPartyRequest = '';
-        keepCommandKey(false);
         // Every window went with the page, so every claim on one goes too
         // (#9529): a claim left up here holds the keyboard for a window
         // nobody can see or close.
@@ -13284,21 +12805,20 @@
   // ------------------------------------------------------------ the help --
   /*
     #1633. Patrick, 4 October: no chat commands for anything people do, and
-    /help was a menu typed into the chat. The help key (HelpKey in
-    Thornswood.ini, F7 by default) opens game/ui/thornswood-help.js, and so
-    does Help on the K, P and J panels, which the page does on its own. The
-    page holds the topics; this hands it the name of every key it mentions,
+    /help was a menu typed into the chat. It is game/ui/thornswood-help.js, a
+    tab of the Esc menu, and the shrine's window. The page holds the topics; this hands it the name of every key it mentions,
     as this machine has them bound, so a rebind on Settings is what the help
     says, at once (helpToPage runs again on every change). E is the game's Activate, wherever that is bound.
 
     The panel holds the keyboard while it is up, under the 'help' claim, and
-    says when it opens and closes like every other panel. With the panel up the page hears this key
-    and Escape and closes itself.
+    says when it opens and closes like every other panel. With the panel up the
+    page hears Escape and closes itself.
   */
   function helpKeys() {
     return {
-      help: HELP_NAME, chat: keyName(CHAT_KEY), command: keyName(COMMAND_KEY),
-      skills: keyName(SKILLS_KEY), party: PARTY_NAME, journal: keyName(JOURNAL_KEY),
+      chat: keyName(CHAT_KEY), command: keyName(COMMAND_KEY),
+      invite: lookKey('Invite'), treat: lookKey('Treat'), apprentice: lookKey('Apprentice'), sleep: lookKey('Sleep'),
+      letter: lookKey('Letter'), tend: keyName(TRADE_KEY), repair: MOLD_NAME,
       friend: lookKey('Friend'), trade: lookKey('Trade'), mute: lookKey('Mute'), mold: lookKey('Mold'),
       lock: LOCK_NAME, maneuver: MANEUVER_NAME, talk: keyName(TALK_KEY),
       voiceMode: keyName(VOICE_MODE_KEY), wheel: keyName(WHEEL_KEY), activate: deliverName(),
@@ -13311,64 +12831,30 @@
          JSON.stringify(helpKeys()) + ');}catch(e){}');
   }
 
-  /* The help key. With the panel up the page hears it and closes itself, so
-     this sees it only when the panel holds no keyboard; it closes it then
-     too. Not while the chat has the keyboard or one of the game's own menus
-     is up, the same as K. */
-  function helpKeyPressed() {
-    if (claims.chat) { return; }
-    if (T.hasFocus('help')) {
-      T.js('try{window.thornswoodHelp&&window.thornswoodHelp.close();}catch(e){}');
-      return;
-    }
-    const busyNow = busyMenuOpen();
-    if (busyNow) { say('help key seen, but ' + busyNow + ' is open'); return; }
-    helpToPage();
-    T.js('try{window.thornswoodHelp&&window.thornswoodHelp.open();}catch(e){}');
-  }
-
   // -------------------------------------------------------- the settings --
   /*
     #3126. Patrick: every setting in the launcher that is really an in-game
     setting is in the game's own settings, every key binding included; and on
     #3146, the launcher keeps Play, news, update, diagnostics, account and
     the display settings that need a restart. The Settings panel
-    (game/ui/thornswood-settings.js) is opened from Settings on the help
-    panel and on the K, P and J panels. The page never touches a file: it
-    sends 'settings:set <Name> <value>', and this checks the value, writes
-    Thornswood.ini in place, reads it back, and applies it at once:
+    (game/ui/thornswood-settings.js) is a tab of the Esc menu. The page never
+    touches a file: it sends 'settings:set <Name> <value>', and this checks the
+    value, writes Thornswood.ini in place, reads it back, and applies it at
+    once:
 
-      - a key: readKeys above, the menu key blocks moved to the new key, the
-        names the help, P, J, K and maneuver panels show, and every other
-        plugin that reads Thornswood.ini, through T.settingsListeners;
+      - a key: readKeys above, the names the help and maneuver panels show, and
+        every other plugin that reads Thornswood.ini, through
+        T.settingsListeners. One that is something else already is answered
+        with what has it, and 'settings:use <Name> <value>' takes it anyway;
       - the field of view: fovChanged;
-      - how long the chat stays up and whether the needs bars are drawn:
-        window.THORNSWOOD, which the chat page reads (chatSettingsToPage).
+      - the look: thornswood-theme.js, on every panel it goes on;
+      - the chat and the needs bars: window.THORNSWOOD, which the chat page
+        reads (chatSettingsToPage).
 
-    The panel's state always comes back from the file, with a line saying
-    what was done or why not, so what it shows is what is set.
+    'settings:reset keys', 'look' or 'rows' puts one page back. The panel's
+    state always comes back from the file, with a line saying what was done or
+    why not, so what it shows is what is set.
   */
-
-  /* Every Thornswood key the panel offers, by its name in Thornswood.ini.
-     The same list as KEYS in thornswood-settings.js (the harness checks). */
-  const SETTINGS_KEYS = {
-    ChatKey: 28, CommandKey: 53, HelpKey: 65, SkillsKey: 37, PartyKey: 25, JournalKey: 36,
-    ManeuverKey: 10, FriendKey: 21, TradeWithKey: 35, AcceptRequestKey: 201, RefuseRequestKey: 209,
-    MuteThemKey: 38, MoldKey: 22, LockKey: 45,
-    WheelKey: 34, PageKey: 15, CloseKey: 1, StopKey: 49,
-    PushToTalk: 47, VoiceModeKey: 48, VoiceLockKey: 24, CloseGameKey: 68
-  };
-  const SETTINGS_LABELS = {
-    ChatKey: 'Talk in chat', CommandKey: 'Type a command', HelpKey: 'Help',
-    SkillsKey: 'the character panel', PartyKey: 'Friends and party', JournalKey: 'Journals',
-    ManeuverKey: 'a warrior\'s maneuvers', FriendKey: 'Add or remove a friend',
-    TradeWithKey: 'Offer a trade', AcceptRequestKey: 'Accept a request', RefuseRequestKey: 'Refuse a request',
-    MuteThemKey: 'Mute somebody', MoldKey: 'Press a key mold into a lock',
-    LockKey: 'Claim, lock or unlock a door', WheelKey: 'the emote wheel', PageKey: 'Search the wheel',
-    CloseKey: 'Close the wheel', StopKey: 'Stand up', PushToTalk: 'Hold to talk',
-    VoiceModeKey: 'Whisper, talk or yell', VoiceLockKey: 'Keep talking',
-    CloseGameKey: 'Close Skyrim while making a character'
-  };
 
   /*
     The keys the panel can catch: the ones the launcher's Controls page
@@ -13382,26 +12868,24 @@
     for (let c = 2; c <= 13; c++) { add(c); }          // 1 to 0, - and =
     for (let c = 14; c <= 28; c++) { add(c); }         // Backspace, Tab, Q to P, [ ], Enter
     for (let c = 30; c <= 41; c++) { add(c); }         // A to L, ; ' `
-    for (let c = 43; c <= 54; c++) { add(c); }         // \ Z to M , . / Right Shift
+    for (let c = 43; c <= 53; c++) { add(c); }         // \ Z to M , . /
+    add(54);                                           // Right Shift
     for (let c = 58; c <= 70; c++) { add(c); }         // Caps Lock, F1 to F10, Num and Scroll Lock
-    [87, 88, 157, 184, 197, 199, 201, 207, 209, 210, 211, 259, 260].forEach(add);
+    [87, 88, 157, 184, 197, 199, 201, 207, 209, 210, 211, 258, 259, 260].forEach(add);
     return out;
   })();
 
   /* The game client's own, compiled in: names over heads, its overlay, its focus. */
-  const CLIENT_KEYS = { 59: 'F1 shows and hides the names over heads', 60: 'F2 hides the game client\'s overlay',
-                        64: 'F6 is the game client\'s' };
+  const CLIENT_KEYS = { 59: 'the names over heads', 60: 'the game client\'s overlay', 64: 'the game client\'s' };
 
   /*
-    Skyrim's own controls that a Thornswood key on top would take away:
-    moving, acting and the menus that are not ours to shadow. Journal, Quick
-    Stats, Quick Magic and Tween Menu are not here: J, / and P take the first
-    three on purpose, and Tab is the wheel's search only while it is open.
+    Skyrim's own controls that a Thornswood key on top would share or take
+    away, by the names the game gives them.
   */
   const GAME_CONTROLS = ['Forward', 'Back', 'Strafe Left', 'Strafe Right', 'Activate', 'Jump',
     'Sprint', 'Sneak', 'Run', 'Toggle Always Run', 'Auto-Move', 'Ready Weapon', 'Shout',
-    'Toggle POV', 'Wait', 'Favorites', 'Quick Inventory', 'Quick Map', 'Left Attack/Block',
-    'Right Attack/Block'];
+    'Toggle POV', 'Wait', 'Favorites', 'Quick Inventory', 'Quick Map', 'Quick Magic', 'Quick Stats',
+    'Journal', 'Left Attack/Block', 'Right Attack/Block'];
 
   function gameControlOn(code) {
     for (let n = 0; n < GAME_CONTROLS.length; n++) {
@@ -13435,6 +12919,9 @@
     ['cycleup', 'BetterThirdPersonSelection', 'iCycleUpKey', 264],
     ['cycledown', 'BetterThirdPersonSelection', 'iCycleDownKey', 265]
   ];
+
+  // The ones heard in the world: the rest only mean anything in Skyrim's own menus.
+  const WORLD_MOD_KEYS = /^(?:favhot|lock|cycle)/;
 
   function iniValue(text, key) {
     const lines = String(text || '').split(/\r?\n/);
@@ -13470,71 +12957,126 @@
     return out;
   }
 
-  const MENU_TAB_KEYS = ['identity','start','skill-profession','skill-class','skill-tree','skill-spells','skill-recipes',
-    'skill-staff','skill-college','skill-alchemy','skill-body','health','skill-hairdye','skill-apprentice','skill-contracts',
-    'skill-property','skill-guides','online','party','friends','inbox','journal','quests','boards','books','help','settings','office',
-    'staff-online','staff-contracts','staff-quests','staff-guild','staff-door','staff-craft','staff-down','staff-company','staff-world','staff-ships','staff-carts','staff-time','staff-economy','staff-spawns','staff-announcements','staff-npcs','staff-patrols','staff-dungeons',
-    'gameplay','exhaustion','fishing','crafting','equipment','spellDamage','journals'];
+  /*
+    WHICH TABS CAN HAVE A KEY is what the menu says this person has
+    ('menu:tabs'), so a page added to the menu can have one from its first day.
+  */
   let menuAvailableTabs = [];
-  let menuBindingsCache = null, menuBindingsIni = null;
-  function menuLookSettings() {
-    return {
-      theme: iniNumber(ini,'MenuTheme',0), text: iniNumber(ini,'MenuTextSize',13),
-      opacity: iniNumber(ini,'MenuOpacity',100), corners: iniNumber(ini,'MenuCorners',8),
-      width: iniNumber(ini,'MenuWidth',1180)
-    };
-  }
+  let menuBindingsCache = null, menuBindingsIni = null, menuBindingsTabs = null;
+  function isTabKey(key) { return /^[A-Za-z0-9-]{1,40}$/.test(key); }
   function menuTabSetting(name) {
-    const hit = /^MenuTab_(.+)_([12])$/.exec(String(name || ''));
-    return hit && MENU_TAB_KEYS.indexOf(hit[1].replace(/_/g, '-')) >= 0 ? hit[1].replace(/_/g, '-') : '';
+    const hit = /^MenuTab_([A-Za-z0-9_]{1,40})_([12])$/.exec(String(name || ''));
+    const key = hit ? hit[1].replace(/_/g, '-') : '';
+    return key && menuAvailableTabs.indexOf(key) >= 0 ? key : '';
   }
   function menuTabIni(key, slot) { return 'MenuTab_' + key.replace(/-/g, '_') + '_' + slot; }
   function menuTabBindings() {
-    if (menuBindingsCache && menuBindingsIni === ini) return menuBindingsCache;
+    if (menuBindingsCache && menuBindingsIni === ini && menuBindingsTabs === menuAvailableTabs) return menuBindingsCache;
     const out = {};
-    MENU_TAB_KEYS.forEach(function (key) {
+    menuAvailableTabs.forEach(function (key) {
       out[key] = [iniNumber(ini, menuTabIni(key, 1), 0), iniNumber(ini, menuTabIni(key, 2), 0)];
     });
-    menuBindingsIni = ini; menuBindingsCache = out;
+    menuBindingsIni = ini; menuBindingsTabs = menuAvailableTabs; menuBindingsCache = out;
     return out;
   }
   function menuTabKeyPress(e) {
     if (!escMenuIn || !escMenuHas || !menuAvailableTabs.length || anyClaim() || manualFocusSince || busyMenuOpenNow() ||
         e.isHeld || e.isRepeating || !(e.code > 0)) return false;
     const bindings = menuTabBindings();
-    const held = function (code) {
-      try { return !!(sp.Input.isKeyPressed && sp.Input.isKeyPressed(code)); }
-      catch (e) { return false; }
-    };
-    const chord = e.code + (held(42) || held(54) ? 1024 : 0) + (held(29) || held(157) ? 2048 : 0) +
-      (held(56) || held(184) ? 4096 : 0);
+    const chord = actionChord(e);
     const tab = menuAvailableTabs.find(function (key) { return bindings[key] && bindings[key].indexOf(chord) >= 0; });
     if (!tab) return false;
     T.js('if(window.thornswoodMenu)window.thornswoodMenu.openTab(' + JSON.stringify(tab) + ');');
     return true;
   }
-  function settingsState(said) {
-    const keys = {};
-    for (const k in SETTINGS_KEYS) { keys[k] = iniNumber(ini, k, SETTINGS_KEYS[k]); }
+
+  /*
+    THE SETTINGS THAT ARE A WHOLE NUMBER: the lowest, the highest and what a
+    fresh install has. A switch is 0 or 1 and a colour 0xRRGGBB. One at its
+    default has no line in the file.
+  */
+  const COLOUR = 0xffffff;
+  const NUMBER_SETTINGS = {
+    // Look (thornswood-theme.js says what each is)
+    MenuTheme: [0, 3, 0], MenuTextSize: [12, 20, 13], MenuOpacity: [70, 100, 95], MenuCorners: [0, 16, 8],
+    MenuWidth: [900, 1600, 1180], MenuFont: [0, 8, 0], MenuHead: [0, 8, 5], MenuLookOff: [0, 255, 0],
+    MenuAccent: [0, COLOUR, 0xd9b25f], MenuBackground: [0, COLOUR, 0x1b1712], MenuInk: [0, COLOUR, 0xe4d8bd],
+    MenuGood: [0, COLOUR, 0x94c98a], MenuWarning: [0, COLOUR, 0xe59a77],
+    // Chat. A colour of -1 is the chat's own.
+    ChatShow: [0, 1, 1], ChatFade: [0, CHAT_FADE_MOST, 10], ChatTimes: [0, 1, 0], ChatLines: [50, 500, 200],
+    ChatOoc: [0, 1, 1], ChatGroups: [0, 1, 1], ChatStaff: [0, 1, 1],
+    ChatColourLocal: [-1, COLOUR, -1], ChatColourParty: [-1, COLOUR, -1], ChatColourFaction: [-1, COLOUR, -1],
+    ChatColourBusiness: [-1, COLOUR, -1], ChatColourOoc: [-1, COLOUR, -1], ChatColourStaff: [-1, COLOUR, -1],
+    // Voice. VoiceStarts is 0 whisper, 1 local, 2 yell.
+    VoicePush: [0, 1, 1], VoiceStarts: [0, 2, 1], VoiceMarks: [0, 1, 1], VoiceVolume: [0, 100, 80], VoiceNoise: [0, 1, 1],
+    // Screen
+    NeedsBars: [0, 1, 1]
+  };
+  function setNumber(name) {
+    const r = NUMBER_SETTINGS[name], v = iniNumber(ini, name, r[2]);
+    return v >= r[0] && v <= r[1] ? v : r[2];
+  }
+  function menuLookSettings() {
+    return {
+      theme: setNumber('MenuTheme'), text: setNumber('MenuTextSize'), opacity: setNumber('MenuOpacity'),
+      corners: setNumber('MenuCorners'), width: setNumber('MenuWidth'), font: setNumber('MenuFont'),
+      head: setNumber('MenuHead'), off: setNumber('MenuLookOff'), accent: setNumber('MenuAccent'),
+      background: setNumber('MenuBackground'), ink: setNumber('MenuInk'), good: setNumber('MenuGood'),
+      warning: setNumber('MenuWarning')
+    };
+  }
+  function menuOpensAt() {
+    const key = String(iniValue(ini, 'MenuOpens') || '');
+    return isTabKey(key) ? key : '';
+  }
+  function chatSettings() {
+    const colour = function (name) {
+      const v = setNumber('ChatColour' + name);
+      return v < 0 ? '' : '#' + ('00000' + v.toString(16)).slice(-6);
+    };
+    return {
+      show: !!setNumber('ChatShow'), fade: setNumber('ChatFade'), times: !!setNumber('ChatTimes'), lines: setNumber('ChatLines'),
+      ooc: !!setNumber('ChatOoc'), groups: !!setNumber('ChatGroups'), staff: !!setNumber('ChatStaff'),
+      colours: { local: colour('Local'), party: colour('Party'), faction: colour('Faction'),
+                 business: colour('Business'), ooc: colour('Ooc'), staff: colour('Staff') }
+    };
+  }
+  /* The voice page, with what the launcher says it follows and the microphones it sees (thornswood-voice.js). */
+  function voiceSettings() {
+    const theirs = typeof T.voiceDevices === 'function' ? T.voiceDevices() : { takes: [], microphone: '', names: [] };
+    return { push: !!setNumber('VoicePush'), starts: setNumber('VoiceStarts'), marks: !!setNumber('VoiceMarks'),
+             volume: setNumber('VoiceVolume'), noise: !!setNumber('VoiceNoise'),
+             takes: theirs.takes, microphone: theirs.microphone, microphones: theirs.names };
+  }
+
+  /* said is a line about the last change, bad when it was refused, and taken a key that is something else already. */
+  function settingsState(said, bad, taken) {
+    const keys = {}, look = lookActionState(), lookKeys = {};
+    for (const k in SETTINGS_KEYS) { keys[k] = [iniNumber(ini, k, SETTINGS_KEYS[k]), iniNumber(ini, k + '2', 0)]; }
+    for (const id in LOOK_ACTIONS) { lookKeys[id] = [look.keys[id], look.others[id]]; }
     return {
       fov: { value: wantedFov || FOV_DEFAULT, min: FOV_MIN, max: FOV_MAX, def: FOV_DEFAULT },
-      chatFade: CHAT_FADE, chatChoices: CHAT_FADE_CHOICES, needsBars: NEEDS_BARS,
-      textSize: TEXT_SIZE, textChoices: TEXT_SIZE_CHOICES,
-      keys: keys, lookActions: lookActionState(), menuTabs: menuTabBindings(), menuLook: menuLookSettings(), mods: modKeys(), said: said || '',
-      ping: pingNow
+      needsBars: NEEDS_BARS, textSize: TEXT_SIZE, textChoices: TEXT_SIZE_CHOICES,
+      keys: keys, look: { keys: lookKeys, visible: look.visible }, menuTabs: menuTabBindings(),
+      menuLook: menuLookSettings(), opensAt: menuOpensAt(), chat: chatSettings(), voice: voiceSettings(),
+      mods: modKeys(), said: said || '', bad: !!bad, taken: taken || null, ping: pingNow
     };
   }
 
-  function settingsToPage(said) {
-    T.js('try{window.thornswoodMenu&&window.thornswoodMenu.setLook&&window.thornswoodMenu.setLook(' +
-         JSON.stringify(menuLookSettings()) + ');window.thornswoodSettings&&window.thornswoodSettings.setState(' +
-         JSON.stringify(settingsState(said)) + ');}catch(e){}');
+  function settingsToPage(said, bad, taken) {
+    T.js('try{window.thornswoodTheme&&window.thornswoodTheme.set(' + JSON.stringify(menuLookSettings()) + ');' +
+         'window.thornswoodMenu&&window.thornswoodMenu.opensAt(' + JSON.stringify(menuOpensAt()) + ');' +
+         'window.thornswoodSettings&&window.thornswoodSettings.setState(' +
+         JSON.stringify(settingsState(said, bad, taken)) + ');}catch(e){console.error("Settings did not draw",e);}');
   }
+  // The voice plugin calls this when the launcher's list of microphones changes.
+  T.voiceDevicesChanged = function () { settingsToPage(''); };
 
-  /* How long the chat stays up and whether the needs bars are drawn, to the
-     chat page, which reads them off window.THORNSWOOD. */
+  /* The chat's settings and whether the needs bars are drawn, to the page,
+     which reads them off window.THORNSWOOD. */
   function chatSettingsToPage() {
     T.js('try{var c=window.THORNSWOOD=window.THORNSWOOD||{};c.chatFade=' + CHAT_FADE +
+         ';c.chat=' + JSON.stringify(chatSettings()) +
          ';c.needsBars=' + NEEDS_BARS + ';c.textSize=' + TEXT_SIZE +
          ';window.thornswoodChat&&window.thornswoodChat.settings&&' +
          'window.thornswoodChat.settings();window.thornswoodScale&&window.thornswoodScale.settings&&' +
@@ -13572,117 +13114,162 @@
     return joined;
   }
 
-  /* Why a key cannot go where it was asked, or '' when it can. */
-  function keyRefusal(name, code) {
-    const keyN = keyName(code);
-    if (!SETTINGS_OFFERED[code] && code !== SETTINGS_KEYS[name]) { return 'That key cannot be used here. Try a function key, a letter, a number, or something like Insert.'; }
-    if (CLIENT_KEYS[code]) { return CLIENT_KEYS[code] + ', so it cannot be ' + SETTINGS_LABELS[name].toLowerCase() + ' as well.'; }
-    for (const other in SETTINGS_KEYS) {
-      if (other === name) { continue; }
-      if (iniNumber(ini, other, SETTINGS_KEYS[other]) === code) {
-        return keyN + ' is already ' + SETTINGS_LABELS[other].toLowerCase() + '. Move that one first.';
-      }
-    }
-    const control = gameControlOn(code);
-    if (control) { return keyN + ' is Skyrim\'s ' + control + '. Move it under Settings, Controls in the pause menu first.'; }
-    return '';
+  /*
+    EVERY PLACE A KEY CAN BE PUT, each with the key on it now: our own keys and
+    the look prompt's, two apiece, and two for each tab of the menu. place is
+    where the key is listened to: two places that are never listened to at once
+    may share a key, as H is Trade on a person and tends your own wounds in the
+    inventory.
+  */
+  function keySlots() {
+    const out = [];
+    Object.keys(SETTINGS_KEYS).forEach(function (name) {
+      const base = { label: SETTINGS_LABELS[name], place: KEY_PLACES[name] || 'world', of: name };
+      out.push(Object.assign({ name: name, first: name, def: SETTINGS_KEYS[name], code: iniNumber(ini, name, SETTINGS_KEYS[name]) }, base));
+      if (!ONE_KEY_ONLY[name]) { out.push(Object.assign({ name: name + '2', first: name, def: 0, code: iniNumber(ini, name + '2', 0) }, base)); }
+    });
+    const look = lookActionState();
+    Object.keys(LOOK_ACTIONS).forEach(function (id) {
+      const name = 'LookAction' + id, base = { label: LOOK_LABELS[id], place: 'person', of: name, chords: true };
+      out.push(Object.assign({ name: name, first: name, def: LOOK_ACTIONS[id], code: look.keys[id] }, base));
+      out.push(Object.assign({ name: name + '2', first: name, def: 0, code: look.others[id] }, base));
+    });
+    const tabs = menuTabBindings();
+    menuAvailableTabs.forEach(function (key) {
+      const base = { label: '', tab: key, place: 'world', of: key, chords: true, first: menuTabIni(key, 1), def: 0 };
+      out.push(Object.assign({}, base, { name: menuTabIni(key, 1), code: tabs[key][0] }));
+      out.push(Object.assign({}, base, { name: menuTabIni(key, 2), code: tabs[key][1] }));
+    });
+    return out;
+  }
+  function placesMeet(a, b) {
+    if (a === b) { return true; }
+    return a !== 'wheel' && b !== 'wheel' && (a === 'world' || b === 'world');
   }
 
-  /* The page asked for one change. Checked, written, read back, applied. */
-  function setSetting(name, raw) {
-    let value;
-    let said;
-    if (name === 'Fov') {
+  /*
+    WHAT IS ON A KEY ALREADY, or null: { name, code, by, tab, mod, can }. by is
+    what has it, or tab the menu's tab or mod a row of MOD_KEYS, whose words
+    are the page's. can is whether it may be used anyway: one of ours moves
+    over, Skyrim's control and another mod's do both, and the game client's own
+    cannot be moved or shared.
+  */
+  function keyTaken(slot, code) {
+    const base = code % 1024;
+    const say = function (what) { return Object.assign({ name: slot.name, code: code, by: '', tab: '', mod: '', can: true }, what); };
+    if (CLIENT_KEYS[base]) { return say({ by: CLIENT_KEYS[base], can: false }); }
+    const ours = keySlots().filter(function (o) { return o.of !== slot.of && o.code === code && placesMeet(o.place, slot.place); });
+    if (ours.length) { return say(ours[0].tab ? { tab: ours[0].tab } : { by: ours.map(function (o) { return o.label; }).reverse().join(' and ') }); }
+    if (code === slot.def || slot.place === 'wheel') { return null; }
+    const control = gameControlOn(base);
+    if (control) { return say({ by: control }); }
+    const mods = modKeys();
+    for (const id in mods) { if (mods[id] === base && WORLD_MOD_KEYS.test(id)) { return say({ mod: id }); } }
+    return null;
+  }
+
+  /*
+    The changes that put a key in a slot, as [name, value] for the file. A key
+    that was in another slot leaves it, and an action whose first key left has
+    its second one moved up, so a prompt always has the key to name.
+  */
+  function keyChanges(slot, code) {
+    const all = keySlots(), now = {}, was = {};
+    all.forEach(function (o) { now[o.name] = was[o.name] = o.code; });
+    if (code) {
+      all.forEach(function (o) {
+        if (o.name !== slot.name && now[o.name] === code && (o.of === slot.of || placesMeet(o.place, slot.place))) { now[o.name] = 0; }
+      });
+    }
+    now[slot.name] = code;
+    all.forEach(function (o) {
+      if (o.name !== o.first) { if (now[o.name] && !now[o.first]) { now[o.first] = now[o.name]; now[o.name] = 0; } }
+    });
+    return all.filter(function (o) { return now[o.name] !== was[o.name]; }).map(function (o) {
+      return [o.name, now[o.name] === o.def ? null : String(now[o.name])];
+    });
+  }
+
+  /* The changes, written to the file in one go, read back and applied. True when they were saved. */
+  function saveSettings(changes) {
+    let text = readText(INI);
+    changes.forEach(function (c) { text = iniWith(text, c[0], c[1]); });
+    try { require('fs').writeFileSync(INI, text); }
+    catch (e) {
+      log('settings: could not write', INI, e);
+      settingsToPage('Could not save that. Thornswood.ini could not be written.', true);
+      return false;
+    }
+    log('settings:', changes.map(function (c) { return c[0] + ' ' + (c[1] === null ? '(default)' : c[1]); }).join(', '));
+    return true;
+  }
+
+  /* The page asked for one change. Checked, written, read back, applied. anyway is a key it was told is taken. */
+  function setSetting(name, raw, anyway) {
+    const refuse = function (why) { settingsToPage(why, true); };
+    let changes = null, said = 'Saved.';
+    const slot = keySlots().filter(function (o) { return o.name === name; })[0];
+    if (slot) {
+      const code = Number(raw), base = code % 1024;
+      if (!Number.isInteger(code) || code < 0 || code >= 8192 || (code > 1023 && !slot.chords) ||
+          (code !== 0 && code !== slot.def && !SETTINGS_OFFERED[base])) {
+        refuse('That key cannot be used here.'); return;
+      }
+      if (code === slot.code) { settingsToPage(''); return; }
+      const taken = code ? keyTaken(slot, code) : null;
+      if (taken && !(anyway && taken.can)) { settingsToPage('', false, taken); return; }
+      changes = keyChanges(slot, code);
+      said = code ? chordName(code) + ' is set.' : 'Cleared.';
+    } else if (name === 'Fov') {
       const v = Math.round(Number(raw));
-      if (!(v >= FOV_MIN && v <= FOV_MAX)) { settingsToPage('The field of view goes from ' + FOV_MIN + ' to ' + FOV_MAX + '.'); return; }
-      value = v === FOV_DEFAULT ? null : String(v);
-      said = v === FOV_DEFAULT ? 'Field of view back to Skyrim\'s own, ' + FOV_DEFAULT + '.' : 'Field of view set to ' + v + '.';
-    } else if (name === 'ChatFade') {
-      const v = Number(raw);
-      if (CHAT_FADE_CHOICES.indexOf(v) < 0) { settingsToPage('That is not one of the choices.'); return; }
-      value = v === 10 ? null : String(v);
-      said = v === 0 ? 'The chat stays on screen all the time.' : 'The chat hides ' + v + ' seconds after its last line.';
+      if (!(v >= FOV_MIN && v <= FOV_MAX)) { refuse('The field of view goes from ' + FOV_MIN + ' to ' + FOV_MAX + '.'); return; }
+      changes = [[name, v === FOV_DEFAULT ? null : String(v)]];
     } else if (name === 'TextSize') {
       const v = Number(raw);
-      if (TEXT_SIZE_CHOICES.indexOf(v) < 0) { settingsToPage('That is not one of the choices.'); return; }
-      value = v === 100 ? null : String(v);
-      said = v === 100 ? 'Text at its usual size.' : 'Text at ' + v + ' percent.';
-    } else if (name === 'NeedsBars') {
-      const shown = String(raw) !== '0';
-      value = shown ? null : '0';
-      said = shown ? 'The needs bars are shown.' : 'The needs bars are hidden. The Body page on ' + keyName(SKILLS_KEY) + ' shows them.';
-    } else if (['MenuTheme','MenuTextSize','MenuOpacity','MenuCorners','MenuWidth'].indexOf(name) >= 0) {
-      const number = Number(raw);
-      const bounds = {MenuTheme:[0,3,0],MenuTextSize:[11,22,13],MenuOpacity:[70,100,100],
-        MenuCorners:[0,16,8],MenuWidth:[900,1600,1180]};
-      const range = bounds[name];
-      if (!Number.isInteger(number) || number < range[0] || number > range[1]) {
-        settingsToPage('That value is outside the available range.'); return;
-      }
-      value = number === range[2] ? null : String(number);
-      said = 'Menu appearance saved.';
-    } else if (/^Look(?:Action|Show)/.test(name)) {
-      const id = name.replace(/^Look(?:Action|Show)/,'');
-      if (!Object.prototype.hasOwnProperty.call(LOOK_ACTIONS,id)) return;
-      const state = lookActionState(), code = Number(raw), base = code % 1024;
-      if (name.indexOf('LookShow') === 0) {
-        if (code !== 0 && code !== 1) return;
-        value = code ? null : '0';
-        said = code ? 'Prompt shown.' : 'Prompt hidden. Its action key still works.';
-      } else {
-        if (!Number.isInteger(code) || code <= 0 || code >= 8192 ||
-            ((!SETTINGS_OFFERED[base] && base !== 258) || [42,54,29,157,56,184].indexOf(base) >= 0)) {
-          settingsToPage('That key cannot be used here.'); return;
-        }
-        value = String(code);
-        const clashes = Object.keys(state.keys).filter(function(other){return other !== id && state.keys[other] === code;});
-        said = clashes.length ? 'Action key saved. Shared with ' + clashes.join(', ') + '.' : 'Action key saved.';
-      }
-    } else if (/^MenuTab_/.test(name) && menuTabSetting(name)) {
-      const code = Number(raw);
-      const base = code % 1024;
-      if (!Number.isInteger(code) || code < 0 || code >= 8192 || (code !== 0 &&
-          ((!SETTINGS_OFFERED[base] && base !== 258) || [42,54,29,157,56,184].indexOf(base) >= 0))) {
-        settingsToPage('That key cannot be used here.'); return;
-      }
-      const warning = code ? Object.keys(SETTINGS_KEYS).filter(function (k) {
-        return iniNumber(ini, k, SETTINGS_KEYS[k]) === base;
-      }).map(function (k) { return SETTINGS_LABELS[k]; }) : [];
-      if (code && CLIENT_KEYS[base]) warning.push(CLIENT_KEYS[base]);
-      const control = base ? gameControlOn(base) : '';
-      if (control) warning.push('Skyrim ' + control);
-      const all = menuTabBindings();
-      Object.keys(all).forEach(function (key) {
-        if (key !== menuTabSetting(name) && code && all[key].indexOf(code) >= 0) warning.push(key);
-      });
-      value = code ? String(code) : null;
-      const key = (code & 2048 ? 'Ctrl+' : '') + (code & 4096 ? 'Alt+' : '') + (code & 1024 ? 'Shift+' : '') + keyName(base);
-      said = code ? 'Tab key set to ' + key + '.' : 'Tab key cleared.';
-      if (warning.length) said += ' Also used for ' + warning.join(', ') + '.';
-    } else if (Object.prototype.hasOwnProperty.call(SETTINGS_KEYS, name)) {
-      const code = Math.round(Number(raw));
-      if (code === iniNumber(ini, name, SETTINGS_KEYS[name])) { settingsToPage('It is ' + keyName(code) + ' already.'); return; }
-      const why = keyRefusal(name, code);
-      if (why) { settingsToPage(why); return; }
-      value = String(code);
-      said = SETTINGS_LABELS[name].charAt(0).toUpperCase() + SETTINGS_LABELS[name].slice(1) + ' is now ' + keyName(code) + '.';
+      if (TEXT_SIZE_CHOICES.indexOf(v) < 0) { refuse('That is not one of the choices.'); return; }
+      changes = [[name, v === 100 ? null : String(v)]];
+    } else if (name === 'MenuOpens') {
+      const key = String(raw || '');
+      if (key !== 'last' && menuAvailableTabs.indexOf(key) < 0) { refuse('That is not one of the choices.'); return; }
+      changes = [[name, key === 'last' ? null : key]];
+    } else if (Object.prototype.hasOwnProperty.call(NUMBER_SETTINGS, name)) {
+      const r = NUMBER_SETTINGS[name], v = raw === undefined || raw === '' ? NaN : Number(raw);
+      if (!Number.isInteger(v) || v < r[0] || v > r[1]) { refuse('Between ' + r[0] + ' and ' + r[1] + '.'); return; }
+      changes = [[name, v === r[2] ? null : String(v)]];
+    } else if (/^LookShow/.test(name) && Object.prototype.hasOwnProperty.call(LOOK_ACTIONS, name.slice(8))) {
+      if (raw !== '0' && raw !== '1') { return; }
+      changes = [[name, raw === '1' ? null : '0']];
     } else {
       log('settings: the page asked for', name, 'which is not a setting');
       return;
     }
-
-    const before = readText(INI);
-    const after = iniWith(before, name, value);
-    try { require('fs').writeFileSync(INI, after); }
-    catch (e) {
-      log('settings: could not write', INI, e);
-      settingsToPage('Could not save that. Thornswood.ini could not be written.');
-      return;
-    }
+    if (!saveSettings(changes)) { return; }
     const fovApplied = applySettings(readText(INI));
-    if (name === 'Fov' && !fovApplied) { said = 'Field of view saved. The camera could not be updated.'; }
-    log('settings:', name, value === null ? '(default)' : value);
+    if (name === 'Fov' && !fovApplied) { said = 'Saved. The camera could not be updated.'; }
     settingsToPage(said);
+  }
+
+  /* Whole numbers that change together, '<Name>=<value> ...': the first colour somebody picks takes the theme's others with it. */
+  function setNumbers(list) {
+    const changes = list.trim().split(/\s+/).map(function (one) {
+      const bits = one.split('='), r = Object.prototype.hasOwnProperty.call(NUMBER_SETTINGS, bits[0]) ? NUMBER_SETTINGS[bits[0]] : null, v = Number(bits[1]);
+      return r && bits[1] && Number.isInteger(v) && v >= r[0] && v <= r[1] ? [bits[0], v === r[2] ? null : String(v)] : null;
+    });
+    if (changes.indexOf(null) >= 0) { settingsToPage('That is not one of the choices.', true); return; }
+    if (!saveSettings(changes)) { return; }
+    applySettings(readText(INI));
+    settingsToPage('Saved.');
+  }
+
+  /* One of Settings' buttons that puts a whole page back: every key, the look, or every row of the look prompt. */
+  function resetSettings(what) {
+    let names = [];
+    if (what === 'keys') { names = keySlots().filter(function (o) { return !o.tab; }).map(function (o) { return o.name; }); }
+    if (what === 'look') { names = Object.keys(NUMBER_SETTINGS).filter(function (n) { return n.indexOf('Menu') === 0; }).concat('MenuOpens'); }
+    if (what === 'rows') { names = Object.keys(LOOK_ACTIONS).map(function (id) { return 'LookShow' + id; }); }
+    if (!names.length || !saveSettings(names.map(function (n) { return [n, null]; }))) { return; }
+    applySettings(readText(INI));
+    settingsToPage(what === 'keys' ? 'Every key is back.' : 'Saved.');
   }
 
   /*
@@ -13690,8 +13277,6 @@
     every panel and plugin that names or reads one, from the file as it is now.
   */
   function applySettings(text) {
-    const journalWas = JOURNAL_KEY;
-    const commandWas = COMMAND_KEY;
     readKeys(text);
     // Both prompt caches must be cleared even if the looked-at reference remains the same.
     if (typeof lookingSig !== 'undefined') lookingSig = '';
@@ -13699,27 +13284,11 @@
       T.js('try{var d=document.getElementById("ts-mold");if(d){d.style.display="none";}}catch(e){console.error("Mold prompt refresh failed",e);}');
       moldShown = false;
     }
-    // The game's menu opener ignores our key while it is blocked, so the old
-    // key is let go and the new one held on the next frame.
-    if (journalWas !== JOURNAL_KEY && journalKeyKept) {
-      try { sp.setMenuOpenKeyBlocked('Journal', journalWas, false, KEYBOARD_MENUS); } catch (e) { }
-      journalKeyKept = null;
-    }
-    if (commandWas !== COMMAND_KEY && commandKeyKept) {
-      try { sp.setMenuOpenKeyBlocked('Quick Stats', commandWas, false, KEYBOARD_MENUS); } catch (e) { }
-      commandKeyKept = null;
-    }
     const fovApplied = fovChanged(text);
     chatSettingsToPage();
     helpToPage();
     maneuversToPage();
     requestKeysToPage();
-    T.js('try{window.thornswoodParty&&window.thornswoodParty.setKey&&window.thornswoodParty.setKey(' +
-         JSON.stringify(PARTY_NAME) + ');' +
-         'window.thornswoodJournal&&window.thornswoodJournal.setKey&&window.thornswoodJournal.setKey(' +
-         JSON.stringify(keyName(JOURNAL_KEY)) + ');' +
-         'window.thornswoodSkills&&window.thornswoodSkills.setKey&&window.thornswoodSkills.setKey(' +
-         JSON.stringify(keyName(SKILLS_KEY)) + ');}catch(e){}');
     const others = T.settingsListeners || [];
     for (let n = 0; n < others.length; n++) {
       try { others[n](text); } catch (e) { log('settings: a plugin threw reading the new settings:', e); }

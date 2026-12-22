@@ -768,10 +768,10 @@ function up(p) { return rest(p, 'up'); }
 // ------------------------------------------------------- the client --
 
 {
-  yes('X1 the sleep key is the mold\'s key, armed only on a person', /(?:const|let) SLEEP_KEY {3}= MOLD_KEY;/.test(front) &&
+  yes('X1 the sleep key is Shift and the mold\'s key, armed only on a person', /Mold:22, Sleep:1046\b/.test(front) &&
       /lookMatches\('Sleep',e\) && sleepPress\(\)/.test(front));
   yes('X1 the prompt draws Let sleep here or Stop letting sleep here from the server\'s mark',
-      /\(row\.s \? keyRow\('Sleep', row\.s === 2 \? 'Stop letting sleep here' : 'Let sleep here',/.test(front) &&
+      /\(row\.s \? keyRow\('Sleep', row\.s === 2 \? 'Stop letting sleep here' : LOOK_LABELS\.Sleep,/.test(front) &&
       /row\.y \+ '\|' \+ \(row\.s \|\| 0\)/.test(front));
   const sp = liftFrom(front, 'function sleepPress() {', '  ');
   yes('X2 the key\'s press is in the plugin', !!sp);
