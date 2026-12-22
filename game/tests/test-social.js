@@ -845,9 +845,9 @@ if (social && trade) {
   // send is what say and typed share since #2732; the methods are lifted with it.
   const fa = chat.indexOf('  function send(text, press, notice, since) {'), fb = chat.indexOf('  window.thornswoodNet = {', fa);
   const sa = chat.indexOf('    say: function (text, how)'), sb = chat.indexOf('    state: function', sa);
-  const offline = new Function('note',
+  const offline = new Function('note', 'window',
     'var ws=null, joined=false, queue=[]; const ROLL=/^\\/roll /, C_WARN="warn"; ' + chat.slice(fa,fb) +
-    'return {net:{' + chat.slice(sa,sb) + '},queue};')(text=>notices.push(text));
+    'return {net:{' + chat.slice(sa,sb) + '},queue};')(text=>notices.push(text), {});
   page.thornswoodNet = offline.net;
   verb('friend');
   yes('D3: an offline deliberate action is queued once, marked as a press, and visibly acknowledged',

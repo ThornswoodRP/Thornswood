@@ -275,6 +275,8 @@ function load(w) {
     if (P.canWork(s, half, row.rank || 'novice')) { return { refusal: null }; }
     return { refusal: row.name + ' is ' + row.half + ' work at ' + row.rank + '.' };
   };
+  // A gift under the Council's limit goes straight through: test-staff-people-pages.js holds the limit itself.
+  box.__thornswoodStaffGifts = { hold: function () { return ''; } };
   vm.runInContext(HIDDEN, box, { filename: 'gamemode.js (recipe list)' });
   vm.runInContext(PLACE_ACTORS + '\n' +
                   COMMANDS.split('const WORDS').join('var WORDS').split('const PLAYER_WORDS').join('var PLAYER_WORDS') +

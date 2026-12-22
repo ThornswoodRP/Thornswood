@@ -98,7 +98,7 @@
                      '/silence', '/unsilence', '/warn', '/spawnat',
                      '/ban', '/unban', '/note', '/banaccount', '/unbanaccount', '/pk', '/unpk',
                      '/hurt', '/despawn', '/craftstaff', '/downstaff', '/unclaim',
-                     '/menustaff'];
+                     '/menustaff', '/staffpage'];
   var DESPAWN_REACH = 1500;         // units: about 21 m, the creature beside or near you
   var BAN_SWEEP_MS = 10000;        // how often online people are checked against bans
   var SITE_WAIT_MS = 8000;
@@ -1092,7 +1092,11 @@
     var hit = look.findThing(want);
     if (!hit.desc && look.byFormId) { hit = look.byFormId(want) || hit; }
     if (!hit.desc) { sayTo(caller, hit.why); return false; }
-    var n = Math.min(count, GIVE_MOST);
+    var n = Math.min(count, GIVE_MOST), gifts = g.__thornswoodStaffGifts;
+    if (!gifts) { sayTo(caller, 'Giving is not running on this server right now. Nothing was given.'); return false; }
+    var waits = gifts.hold({ by: pid, byName: me, account: String((extra && extra.byId) || ''), pid: them.pid, name: them.name,
+                             item: hit.name, desc: hit.desc, count: n, why: '', back: false });
+    if (waits) { sayTo(caller, waits); return true; }
     if (!addItem(them.actorId, hit.desc, n)) {
       sayTo(caller, hit.name + ' is named in this server\'s tables but its plugin is not in the load order, so there is nothing to give.');
       return false;
@@ -1633,6 +1637,7 @@
     var policy=g.__thornswoodStaffPermissions, permission=policy&&policy.forCommand(word,parts);
     try { staff = permission?policy.allows(pid,permission,'staff'):!!isStaff(pid); } catch (e) { staff = false; }
     var words = parts.slice(1);
+    if(policy&&word==='/staffpage')staff=policy.canStaff(pid);
     if(policy&&word==='/craftstaff'&&String(words[0]).toLowerCase()==='pick')staff=policy.allows(pid,'progression','staff')||policy.allows(pid,'items','staff');
 
     // /give, /spawn and /tp at a person are staff's; anything else is left.
@@ -1755,6 +1760,15 @@
         return true;
       }
       return menu.command(words, pid, actorId, me, cmd);
+    }
+    // The people pages under Staff on the Esc menu: the staff pages block answers it.
+    if (word === '/staffpage') {
+      var pages = g.__thornswoodStaffPeople;
+      if (!pages || !pages.command) {
+        tell(pid, 'The staff pages are not running on this server.');
+        return true;
+      }
+      return pages.command(words, pid, actorId, me);
     }
     if (!words.length) {
       tell(pid, word + ' who? ' + word + ' <name or #character number>.');
@@ -1917,6 +1931,7 @@
     command: command, find: find, takePerson: takePerson, unproven: unproven, record: record, fromSite: fromSite,
     authorizeTool: authorizeTool, goToHabitat: goToHabitat, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);}, announcementCall:function(row,done){siteCall('announcements',row,done);},
     tradeLogCall:function(row,done){siteCall('trade-log',row,done);},
+    movePerson: moveStaffPerson, samePerson: samePerson, recordFile: recordFile,
     freezeTick: freezeTick, pushSilenced: pushSilenced, silencedFor: silencedFor,
     restraintAdmission: function (pid) { return restraintReady() && !(state.frozen[pid] && state.frozen[pid].pending); },
     banSweep: banSweep, banLength: banLength, bansNow: bansNow, pkNow: pkNow,

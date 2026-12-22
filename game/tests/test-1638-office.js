@@ -103,7 +103,7 @@ const NAMES = ['officeView', 'officeBuildings', 'officeHolders', 'officeRedraw',
                'rolesRead', 'officesOfProfile', 'holdsOffice', 'isJarlOf', 'jarlHoldsOf', 'isJarl', 'isCourtOf',
                'isStewardOf', 'stewardHoldsOf', 'isSteward', 'isGuard', 'guardHoldsOf', 'jarlClashOf', 'officeOf',
                'evict', 'rentCmd', 'moveBoard', 'board', 'command', 'holderOf', 'here', 'buildingOf',
-               'rentDue', 'nameOf', 'profileOf', 'onlineActorOf', 'redrawPanel', 'personName',
+               'rentDue', 'nameOf', 'shippedName', 'lapsesAt', 'profileOf', 'onlineActorOf', 'redrawPanel', 'personName',
                'boardHere', 'holdOfBuilding', 'notStewardHere', 'isCityEntrance', 'isPublicDungeon',
                // A palace is the Steward's to claim, as a city entrance is (#5969).
                'isPalace', 'isStewardsClaim',
@@ -242,6 +242,7 @@ function server() {
     'function saveLaw() { reg.lawSaves = (reg.lawSaves || 0) + 1; }',
     'var BUILDING_BY_DOOR = {}; BUILDING_BY_DOOR[' + JSON.stringify(DOOR) + '] = ' + JSON.stringify(HOUSE) + ';',
     'var BUILDING_NAME = { breezehome: "Breezehome" };',
+    'var givenNames = {}; var lockCuts = {};',
     // The building's hold (#2551), the way scripts/dev/Build-BuildingHolds.py writes it.
     'var BUILDING_HOLD = { breezehome: "whiterun" };',
     // The palaces (#5969), the way scripts/dev/Build-PalaceTable.py writes them: none here.

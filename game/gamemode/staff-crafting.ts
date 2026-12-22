@@ -57,7 +57,7 @@
   var PEOPLE_MAX = 40;          // people the card offers to pick from
   var CHECK_MAX = 8;            // recipe rows one check lists
   var ASK_MOST = 60;            // characters of a recipe check kept
-  var GIVE_MOST = 1000;         // the most of one thing given back in one press
+  var GIVE_MOST = 100000;       // the most of one thing given back in one press, the staff block's own cap
   var WHY_MOST = 200;           // characters of a reason kept in the log
 
   // On globalThis, so a hot reload keeps who each staff member picked and
@@ -321,6 +321,10 @@
       if (!hit.desc && look && look.byFormId) { hit = look.byFormId(thing) || hit; }
       if(hit.desc&&look&&look.searchThings){var match=look.searchThings(hit.desc).find(function(row){return row.desc===hit.desc;});if(match)hit=match;}
       if (!hit.desc) { tell(pid, String(hit.why || 'Nothing is called that.') + ' Nothing changed.'); return true; }
+      var gifts = g.__thornswoodStaffGifts;
+      if (!gifts) { tell(pid, 'Giving is not running on this server right now. Nothing changed.'); return true; }
+      var waits = gifts.hold({ by: pid, byName: me, account: '', pid: whoPid, name: name, item: hit.name, desc: hit.desc, count: count, why: why, back: true });
+      if (waits) { tell(pid, waits); redraw(actorId); return true; }
       if (!addItem(them, hit.desc, count)) {
         tell(pid, hit.name + '\'s plugin is not in this load order, so there is nothing to give back.');
         return true;
