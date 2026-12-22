@@ -281,6 +281,17 @@ if (HURT_SRC && DYING_SRC) {
       r.downProp(ME).down === false && !r.rec(ME).down && !r.pack[HELPER][BANDAGE]);
   }
   {
+    // #9546: the look prompt's Open their pack reads lookOf's down.
+    const r = rig();
+    r.actor(ME, { pid: 7, health: 0.3 });
+    r.actor(HELPER, { pid: 9 });
+    yes('L1 a person who is up is not down to the look prompt', r.H.lookOf(ME).down === false);
+    r.hitToNothing(ME, 0);
+    yes('L2 once down, the look prompt is told so', r.H.lookOf(ME).down === true);
+    r.H.hit(ME, HELPER, { desc: 'heal-other' });
+    yes('L3 and back on their feet, it is not', r.H.lookOf(ME).down === false);
+  }
+  {
     const r = rig();
     r.actor(ME, { pid: 7, health: 0.3 });
     r.actor(HELPER, { pid: 9 });

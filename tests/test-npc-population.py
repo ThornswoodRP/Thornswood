@@ -133,14 +133,14 @@ class RedbellyPopulationTests(unittest.TestCase):
 class PublishedQuestPopulationTests(unittest.TestCase):
     def test_two_published_targets_in_one_room_share_the_dungeon_cap(self):
         population = load_module("quest_test_population", "Build-NpcPopulation.py")
-        location = "460a6:SkyrimSewers.esp"
-        target_room = "3678a:SkyrimSewers.esp"
-        targets = {"3e2b5:SkyrimSewers.esp", "3e2b6:SkyrimSewers.esp"}
+        location = "1914d:Skyrim.esm"
+        target_room = "152b1:Skyrim.esm"
+        targets = {"267b1:Skyrim.esm", "267b2:Skyrim.esm"}
         self.assertLessEqual(targets, population.published_target_kinds().keys())
         room_refs = [(target_room, ref) for ref in sorted(targets)]
         room_refs += [(desc(i), desc(0x40000 + i)) for i in range(1, 8)]
         rows = [{"ref": ref, "cell": cell, "location": location, "keep": True,
-                 "habitat": "sewer", "role": "animal", "species": "mudcrab", "tier": 1}
+                 "habitat": "cave", "role": "enemy", "species": "skeleton", "tier": 1}
                 for cell, ref in room_refs]
         reordered = list(reversed(copy.deepcopy(rows)))
         for fixture in (rows, reordered):

@@ -9,7 +9,7 @@ function fixture(){
   const writes=[],props=new Map(),excluded=[];
   // A descriptor this fake was not given is the Skyrim.esm form it names, as
   // getDescFromId below writes it (a home's cell, #6245).
-  const api={makeProperty(){},getIdFromDesc:d=>descriptors.has(d)?descriptors.get(d):parseInt(String(d).split(':')[0],16),
+  const api={makeProperty(){},setServerMadeNpcPlacements(){},getIdFromDesc:d=>descriptors.has(d)?descriptors.get(d):parseInt(String(d).split(':')[0],16),
     getDescFromId:id=>id.toString(16)+':Skyrim.esm',
     setNpcPlacementExclusions:ids=>excluded.push(...ids),
     get:(id,p)=>p==='baseDesc' ? 'a:Skyrim.esm' : props.get(id+':'+p),

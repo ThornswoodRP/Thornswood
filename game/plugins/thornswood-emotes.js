@@ -573,9 +573,10 @@ function setOpen(v) {
 const queued = [];
 /* The one idle drain() is about to send. Anything else from this list, on
    this character, is the game or a load or a door, and is dropped. */
-let permit = '';
+let permitId = 0;
 let inFlight = null;
 let consumeUntil = 0;
+let consumeActivity = 0;
 /*
   WALKING ENDS AN EMOTE (#9502). A jump or an attack is a move of its own in
   Skyrim's behaviour graph, so it leaves an idle by itself; walking is not,
@@ -586,23 +587,50 @@ let consumeUntil = 0;
   way N does. A jump, an attack, N and STOP end it without a second stop.
 */
 let emoteOn = false;
+/* tw.emoteLeaves when the emote was taken: a jump or an attack the hook
+   script counts after it left the idle by itself. */
+let emoteOnAt = 0;
 const MOVE_CONTROLS = new Set(['Forward', 'Back', 'Strafe Left', 'Strafe Right']);
+/* Whether the wheel emote still plays: a jump or an attack the hook script
+   counted since it was taken left the idle by itself. */
+function emoteStillOn() {
+  if (emoteOn && (sp.hooksStorage.get('tw.emoteLeaves') || 0) > emoteOnAt) { emoteOn = false; }
+  return emoteOn;
+}
 function walkedOff(why) {
-  if (!emoteOn) { return; }
+  if (!emoteStillOn()) { return; }
   emoteOn = false;
   log('moved (' + why + '), so the emote ends');
   play(STOP);
 }
-let bardEvent = '', bardDirty = false, bardPosition = null, bardCheckAt = 0;
+let bardEvent = '', bardDirty = false, bardPosition = null, bardCheckAt = 0, bardStopsAt = 0;
 // The wheel emote being measured (#9548), from watchStart until watchEnd.
 let emoteWatch = null;
 const bardNames = new Set(['Lute', 'Flute', 'Drum', 'Horn', 'Sing']);
-function showBard(next) {
+function showBard(next, stopsAt) {
   if (bardEvent === next) return;
   bardEvent = next;
+  bardStopsAt = stopsAt || 0;
   bardPosition = null;
   bardCheckAt = 0;
   bardDirty = true;
+}
+
+function clearPermit() {
+  sp.hooksStorage.erase('tw.emotePermit');
+}
+
+/* The hook's answer for the request in flight, if it has come. */
+function readAnswer() {
+  const answer = sp.hooksStorage.get('tw.emoteAnswer');
+  if (typeof answer !== 'string') { return; }
+  const parts = answer.split(':');
+  if (Number(parts[0]) !== inFlight.permitId) { return; }
+  sp.hooksStorage.erase('tw.emoteAnswer');
+  inFlight.accepted = parts[1] === '1';
+  inFlight.activity = Number(parts[2]) || 0;
+  inFlight.bardStops = Number(parts[3]) || 0;
+  inFlight.leaves = Number(parts[4]) || 0;
 }
 
 /*
@@ -641,9 +669,9 @@ function watchTick() {
   log(emoteWatch.event, ms + 'ms:', changed.map((k) => k + ' ' + emoteWatch.last[k] + ' to ' + now[k]).join(', '));
   emoteWatch.last = now;
 }
-function watchEnd(why) {
+function watchEnd(why, when) {
   if (!emoteWatch) { return; }
-  log('stopped watching', emoteWatch.event, 'after', (Date.now() - emoteWatch.at) + 'ms,', why);
+  log('stopped watching', emoteWatch.event, 'after', ((when || Date.now()) - emoteWatch.at) + 'ms,', why);
   emoteWatch = null;
 }
 
@@ -678,20 +706,24 @@ function canPlayAnimation() {
  */
 function drain() {
   if (inFlight) {
+    if (inFlight.accepted === undefined) { readAnswer(); }
     if (inFlight.accepted === undefined && Date.now() < inFlight.until) { return; }
     if (inFlight.accepted) {
       if (inFlight.name) { sayEmote(inFlight.name); }
-      showBard(bardNames.has(inFlight.name) ? inFlight.event : '');
-      if (inFlight.consumed && inFlight.event !== 'IdleDrinkPotion') { consumeUntil = Date.now() + 3500; }
+      showBard(bardNames.has(inFlight.name) ? inFlight.event : '', inFlight.bardStops);
+      if (inFlight.consumed && inFlight.event !== 'IdleDrinkPotion') {
+        consumeUntil = Date.now() + 3500;
+        consumeActivity = inFlight.activity;
+      }
       log('played', inFlight.event);
-      if (inFlight.name && !inFlight.consumed) { emoteOn = true; }
+      if (inFlight.name && !inFlight.consumed) { emoteOn = true; emoteOnAt = inFlight.leaves; }
       emoteWatch = inFlight.name ? watchStart(inFlight.event) : null;
     } else {
       log('animation graph refused or did not acknowledge', inFlight.event);
       if (!inFlight.consumed) { sp.Debug.notification('That gesture could not start.'); }
     }
     inFlight = null;
-    permit = '';
+    clearPermit();
   }
   if (!queued.length) { return; }
   if (!canPlayAnimation()) { queued.length = 0; return; }
@@ -739,7 +771,9 @@ function drain() {
   }
 
   try {
-    permit = event === STOP ? '' : event;
+    request.permitId = ++permitId;
+    sp.hooksStorage.set('tw.emotePermitId', request.permitId);
+    if (event === STOP) { clearPermit(); } else { sp.hooksStorage.set('tw.emotePermit', event.toLowerCase()); }
     inFlight = request;
     request.until = Date.now() + 2000;
     // The native dispatch runs after this JS update. Keep the permit until
@@ -747,7 +781,7 @@ function drain() {
     sp.Debug.sendAnimationEvent(pc, event);
   } catch (e) {
     inFlight = null;
-    permit = '';
+    clearPermit();
     log('sendAnimationEvent threw on', event + ':', e);
   }
 }
@@ -759,6 +793,16 @@ function drain() {
 
   A potion, a meal, a chop and a hoe use the same names as four of the wheel's
   rows, and the game sends those for the real action, so they are left alone.
+
+  This is a hook script (#9057): it runs on the game's own thread, where the
+  event is, and sees only hooksStorage, not this file. drain() puts the
+  permit there (tw.emotePermit, the idle's name in lower case, and
+  tw.emotePermitId, which request it is for); the script answers in
+  tw.emoteAnswer, "<id>:<1 played, 0 refused>:<activity>". tw.emoteActivity
+  counts the idles, attacks, jumps, sprints, blocks and ragdolls the graph
+  took on this character, so a timed exit from a meal or a drink is dropped
+  when something else has already taken the body out of it, whichever of the
+  two this file reads first.
 */
 const emoteEvent = {};
 for (let i = 0; i < EMOTES.length; i++) {
@@ -770,43 +814,66 @@ const gameplayEvent = {
   idlewoodchopstart: true,
   idlehoe: true
 };
+const EMOTE_HOOK = [
+  'var emoteEvent = ' + JSON.stringify(emoteEvent) + ';',
+  'var gameplayEvent = ' + JSON.stringify(gameplayEvent) + ';',
+  'var TAKES_THE_BODY = /^(idle|attack|jump|sprint|block|ragdoll)/i;',
+  // Ends a bard's playing: anything that takes the body, or moves it, other
+  // than the bard emote's own event played again.
+  'var ENDS_THE_BARD = /^(idle|attack|jump|sprint|block|ragdoll|move|walk|run)/i;',
+  // A move of its own in the graph, which leaves an idle by itself (#9502).
+  'var LEAVES_THE_IDLE = /^(attack|jump|sprint|block|ragdoll)/i;',
+  'function enter(ctx) {',
+  '  var low = String(ctx.animEventName || "").toLowerCase();',
+  '  var permit = hooksStorage.get("tw.emotePermit");',
+  '  if (permit && permit === low) {',
+  '    ctx.storage.set("permit", hooksStorage.get("tw.emotePermitId"));',
+  '    return;',
+  '  }',
+  '  if (!emoteEvent[low] || gameplayEvent[low]) { return; }',
+  '  ctx.animEventName = "";',
+  '}',
+  'function leave(ctx) {',
+  '  if (ctx.animationSucceeded && TAKES_THE_BODY.test(ctx.animEventName)) {',
+  '    hooksStorage.add("tw.emoteActivity", 1);',
+  '  }',
+  '  var low = String(ctx.animEventName || "").toLowerCase();',
+  '  if (ctx.animationSucceeded && ENDS_THE_BARD.test(low) && low !== hooksStorage.get("tw.emoteLast")) {',
+  '    hooksStorage.add("tw.bardStops", 1);',
+  '  }',
+  '  if (ctx.animationSucceeded && LEAVES_THE_IDLE.test(low)) {',
+  '    hooksStorage.add("tw.emoteLeaves", 1);',
+  '  }',
+  '  var id = ctx.storage.get("permit");',
+  '  if (id === undefined || hooksStorage.get("tw.emotePermitId") !== id) { return; }',
+  '  hooksStorage.erase("tw.emotePermit");',
+  '  if (ctx.animationSucceeded) { hooksStorage.set("tw.emoteLast", low); }',
+  '  hooksStorage.set("tw.emoteAnswer", id + ":" + (ctx.animationSucceeded ? 1 : 0) + ":" +',
+  '    (hooksStorage.get("tw.emoteActivity") || 0) + ":" + (hooksStorage.get("tw.bardStops") || 0) + ":" +',
+  '    (hooksStorage.get("tw.emoteLeaves") || 0));',
+  '}'
+].join('\n');
 try {
-  sp.hooks.sendAnimationEvent.add({
-    enter: (ctx) => {
-      try {
-        if (ctx.selfId !== 0x14) { return; }
-        const low = String(ctx.animEventName || '').toLowerCase();
-        if (permit && inFlight && permit.toLowerCase() === low) {
-          ctx.storage.set('thornswoodEmoteRequest', inFlight);
-          return;
-        }
-        if (!emoteEvent[low] || gameplayEvent[low]) { return; }
-        ctx.animEventName = '';
-      } catch (e) { }
-    },
-    leave: (ctx) => {
-      if (ctx.selfId !== 0x14) { return; }
-      if (inFlight && ctx.storage.get('thornswoodEmoteRequest') === inFlight) {
-        inFlight.accepted = !!ctx.animationSucceeded;
-        permit = '';
-      }
-      if (ctx.animationSucceeded && bardEvent && /^(idle|attack|jump|sprint|block|ragdoll|move|walk|run)/i.test(ctx.animEventName) && String(ctx.animEventName).toLowerCase() !== bardEvent.toLowerCase()) showBard('');
-      if (ctx.animationSucceeded && /^(idle|attack|jump|sprint|block|ragdoll)/i.test(ctx.animEventName)) {
-        consumeUntil = 0;
-      }
-      // Another idle, a jump or an attack took the measured emote's place (#9548).
-      if (ctx.animationSucceeded && emoteWatch && /^(idle|attack|jump|sprint|block|ragdoll)/i.test(ctx.animEventName) &&
-          String(ctx.animEventName).toLowerCase() !== emoteWatch.event.toLowerCase()) {
-        watchEnd('the game played ' + ctx.animEventName);
-      }
-      // A jump or an attack left the idle by itself (#9502).
-      if (ctx.animationSucceeded && /^(attack|jump|sprint|block|ragdoll)/i.test(ctx.animEventName)) {
-        emoteOn = false;
-      }
-    }
-  });
+  sp.hooks.sendAnimationEvent.add(EMOTE_HOOK, 0x14, 0x14);
 } catch (e) {
   log('could not watch emote idles:', e);
+}
+try {
+  // Another idle, a jump or an attack took the measured emote's place
+  // (#9548). Told a frame later, on this thread (#9057): time is when the
+  // game played it, and what it played before the watch began is not this.
+  sp.hooks.sendAnimationEvent.add({
+    enter: () => { },
+    leave: (ctx) => {
+      if (!emoteWatch || !ctx.animationSucceeded || ctx.time < emoteWatch.at) { return; }
+      const name = String(ctx.animEventName || '');
+      if (/^(idle|attack|jump|sprint|block|ragdoll)/i.test(name) && name.toLowerCase() !== emoteWatch.event.toLowerCase()) {
+        watchEnd('the game played ' + name, ctx.time);
+      }
+    }
+  }, 0x14, 0x14);
+} catch (e) {
+  log('could not watch what ends a measured emote:', e);
 }
 
 /*
@@ -877,8 +944,9 @@ const TALK_NOISE = {
 /* What starts a pose that holds the character. */
 const TALK_HOLDS = /^(idle|offset|bleedout)/i;
 /* How long an asked idle waits for the hook to say whether it played. The
-   hook answers in the same frame's native call; this is only the end of
-   the wait when no answer comes, and it is treated as turned down. */
+   hook is told the frame after the game's native call (#9057); this is only
+   the end of the wait when no answer comes, and it is treated as turned
+   down. */
 const TALK_ANSWER_MS = 2000;
 
 let talkWanted = false;     // the voice page says this person is speaking
@@ -908,11 +976,11 @@ function talkNoteAnimation(name, succeeded) {
 try {
   sp.hooks.sendAnimationEvent.add({
     enter: () => { },
+    // Told a frame after the game sent it, on this thread (#9057), with the
+    // name the hook scripts left; a throw here is said on the console.
     leave: (ctx) => {
-      try {
-        if (ctx.selfId !== 0x14) { return; }
-        talkNoteAnimation(ctx.animEventName, !!ctx.animationSucceeded);
-      } catch (e) { /* inside the game's own animation call: a throw here would reach skymp5-client's hook; nothing to undo */ }
+      if (ctx.selfId !== 0x14) { return; }
+      talkNoteAnimation(ctx.animEventName, !!ctx.animationSucceeded);
     }
   }, 0x14, 0x14);
 } catch (e) {
@@ -1015,18 +1083,22 @@ sp.on('update', guard('hold', () => {
   }
   if (!T.ready || gameIsBusy()) { showBard(''); }
   if (!T.ready) { consumeUntil = 0; }
+  // Something else took the body out of the meal or the drink: no timed exit.
+  if (consumeUntil && (sp.hooksStorage.get('tw.emoteActivity') || 0) > consumeActivity) { consumeUntil = 0; }
   if (consumeUntil && Date.now() >= consumeUntil && canPlayAnimation()) {
     consumeUntil = 0;
     const pc = player();
     if (pc) { sp.Debug.sendAnimationEvent(pc, STOP); }
   }
-  if (emoteOn && canPlayAnimation()) {
+  if (emoteStillOn() && canPlayAnimation()) {
     // The graph's own Speed, the same "moving" the front plugin reads, so a
     // stick or an autorun walks off too, not only the keys below.
     const pc = player();
     if (pc && pc.getAnimationVariableFloat('Speed') > 1) { walkedOff('Speed'); }
   }
   drain();
+  // Something took the body out of the bard's playing since it started.
+  if (bardEvent && (sp.hooksStorage.get('tw.bardStops') || 0) > bardStopsAt) { showBard(''); }
   watchTick();
   talkStep(Date.now());
   if (bardEvent && Date.now() >= bardCheckAt) {
