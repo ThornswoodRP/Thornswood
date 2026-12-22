@@ -874,6 +874,14 @@ $r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-Remove', '1111', '-C
 YesR '-Remove -WhatIf builds the revision without the mod, with the same files, and writes nothing' ($r.Code -eq 0 -and $r.Out -match 'A Hashed Mod, removed: file 2222' -and $r.Out -match 'the same 5 files and folders as revision 2' -and @(Writes @(Since $n0)).Count -eq 0) $r
 Yes '#4191 and it reads the file name on Nexus of the file it takes out, as a moved file''s is read' (@((Since $n0) | Where-Object { $_.method -eq 'GET' -and $_.path -eq '/v1/games/skyrimspecialedition/mods/1111/files/2222.json' }).Count -eq 1)
 YesR '#4191 and says the masters come from the record' ($r.Code -eq 0 -and $r.Out -match 'the plugins'' masters, by the record: 1 plugin') $r
+# #9569: a Dev collection's revision is the records' less dev.offset
+# (#7193), and the record that follows it gives the masters and the plugins
+# installed off the list as the main collection's does. (The run then stops
+# on the page, which this planted page gives no Dev name.)
+$devRecord = Join-Path $T 'collection-record-dev.json'
+Put $devRecord '{"version":1,"collection":"main00","game":"skyrimspecialedition","revision":14,"dev":{"collection":"7essxf","offset":12},"mods":[],"plugins":[{"name":"a.esp","master":false,"light":false,"masters":["Skyrim.esm"],"after":[]},{"name":"Off.esp","enabled":false,"master":false,"light":false,"masters":["Skyrim.esm"],"after":[]}]}'
+$r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-Remove', '1111', '-CollectionRecord', $devRecord, '-WhatIf')
+YesR '#9569 a record that follows the Dev collection by its offset gives the masters and the plugins off the list' ($r.Out -match 'the plugins'' masters, by the record: 2 plugins' -and $r.Out -match 'installed off the list, by the record: Off\.esp') $r
 $r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-Remove', '192001', '-WhatIf')
 YesR '-Remove of a mod with patches is refused, saying so' ($r.Code -eq 1 -and $r.Out -match 'Thornswood Content carries patches') $r
 $r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-Remove', 'x', '-WhatIf')

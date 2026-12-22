@@ -284,11 +284,24 @@ the tables left the file for `game\gamemode-tables` (#5191):
   `gamemodeSha256` in `thornswood-build.json` are the build's bytes. The parts
   have to be committed for the deploy to start. The blob id proof hashes the
   copy the artifact unpacked, so it already proves the built file.
-- **The record.** `tests\test-2181-gamemode-source.js` holds all of this, and
-  `tests\test-deploy-artifact.ps1` holds the artifact's part.
+- **The type check (#5346, 7 Dec 2026).** `scripts\dev\Check-GamemodeTypes.js`
+  runs TypeScript 7.0.2, pinned, with `tsc --noEmit` over every part in
+  `order.json` order as one program of global scripts. On the gate,
+  `tests\test-5346-gamemode-types.js` runs it, and
+  `scripts\dev\Install-HarnessTools.ps1` installs that compiler on the
+  runner. It fails on any error that exists because of a type written in a
+  part: it runs tsc over the parts and again over them stripped as the build
+  strips them, and an error both runs report needs no written type. No
+  tsconfig could be looser: on 7 Dec no part carried a type, and tsc with
+  every strictness off still reported 3,576 errors over them, all of them
+  rules for TypeScript applied to the plain JavaScript the parts are written
+  in (a function that reads `arguments`, a property set on `{}`, the
+  server's own names such as `mp`). Types may be written in a part now.
+- **The record.** `tests\test-2181-gamemode-source.js` holds all of this,
+  `tests\test-deploy-artifact.ps1` holds the artifact's part, and
+  `tests\test-5346-gamemode-types.js` the type check's.
 
-Left, each its own issue: type checking the parts with `tsc` (#5346; no
-types are written until it runs), the tables built and not committed
+Left, each its own issue: the tables built and not committed
 (#5191), the rest of stages 4 and 5 (#5348: the harnesses on the build,
 `gamemodeId` logging the sha256 and git no longer holding the file), and
 regrouping parts by system once nothing outside a part uses its names.

@@ -4,14 +4,13 @@
   every page shares).
 
   You, Contracts: the ones to sign, sent and signed, the picked one in full,
-  and a new one with the person in front of you. Staff, People, Contracts:
-  everybody's.
+  and a new one with the person in front of you.
 */
 (function () {
   var K = window.thornswoodMenuKit, S = K.state;
   var el = K.el;
 
-  var part = 'all', typed = '', picked = 0, staffTyped = '', staffPicked = 0, terms = '';
+  var part = 'all', typed = '', picked = 0, terms = '';
   function list(v) { return Array.isArray(v) ? v : []; }
   function chars() { return Number((S.character.contracts || {}).chars) || 1000; }
   function said(c, words) { return !words || [c.from, c.to, c.terms].join(' ').toLowerCase().indexOf(words.toLowerCase()) >= 0; }
@@ -78,20 +77,9 @@
       write(Number(book.next) || 1)]}, on ? sheet(on) : []));
   }
 
-  /* Staff read everybody's, signed or waiting. */
-  function staffView() {
-    var book = S.character.contracts || {}, all = list(book.signed).concat(list(book.waiting), list(book.sent), list(book.all));
-    var rows = all.filter(function (c) { return said(c, staffTyped); }).sort(function (a, b) { return b.at - a.at; });
-    var on = rows.filter(function (c) { return c.n === staffPicked; })[0] || rows[0];
-    K.show(K.line(K.search('Find a name or word', staffTyped, function (v) { staffTyped = v; K.draw(true); }), null, K.stat(all.length + (all.length === 1 ? ' contract' : ' contracts'))),
-      K.beside({wide: 1.3, parts: rows.length ? K.table(['Between', 'No.', 'When', 'State'], rows.map(function (c) {
-        return {on: c === on, pick: function () { staffPicked = c.n; K.draw(true); }, cells: [c.from + ' and ' + c.to, c.n, K.day(c.at), c.signedAt ? [el('span', 'ok', 'signed'), marks(c)] : el('span', 'faint', 'waiting')]};
-      })) : K.none('No contracts')}, on ? K.sheet(on.from + ' and ' + on.to, 'no. ' + on.n, page(on.terms)) : []));
-  }
-
   K.css('#ts-menu .page.terms{flex:none;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--line2);border-radius:var(--round);background:var(--panel)}#ts-menu .terms-box{box-sizing:border-box;width:100%;height:84px;resize:vertical}');
   K.page({
-    name: 'contracts', views: {'from:contracts': function (t) { if (t.key === 'staff-contracts') staffView(); else view(); }},
+    name: 'contracts', views: {'from:contracts': view},
     inFront: function (who, tab) { if (tab === 'skill-contracts') { part = 'all'; typed = ''; } },
     dirty: function () { return S.tab === 'skill-contracts' && !!terms.trim(); },
     discard: function (tab) { if (tab === 'skill-contracts') terms = ''; },

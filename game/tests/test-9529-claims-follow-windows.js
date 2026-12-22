@@ -1,6 +1,6 @@
 // test-9529-claims-follow-windows.js
 //
-//     node tests/test-9529-claims-follow-windows.js
+//     node game/tests/test-9529-claims-follow-windows.js
 //
 // WHY THIS EXISTS. Issue #9529: the Esc menu shut itself while somebody was
 // reading it. A Main session on 18 December logged "the menu claim has held
@@ -29,7 +29,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 
-const repo = path.join(__dirname, '..');
+const repo = path.join(__dirname, '..', '..');
 let pass = 0, fail = 0;
 function yes(what, ok) {
   if (ok) { pass++; console.log('PASS  ' + what); } else { fail++; console.log('FAIL  ' + what); }

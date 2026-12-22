@@ -66,6 +66,7 @@ namespace Thornswood
             if (btnScan != null) btnScan.IsEnabled = false;
             if (btnFix != null) btnFix.IsEnabled = false;
             if (txtVerifyTitle != null) txtVerifyTitle.Text = "Scanning";
+            if (win != null) { win.TxtVerifyCount.Text = ""; dotVerify.Stroke = Res("Accent"); }
             List<Issue> plugins = null;
             try { await OffThread(delegate
             {
@@ -152,7 +153,6 @@ namespace Thornswood
             }
             var colour = Res(all.Count == 0 ? "Ok" : blocking > 0 ? "Bad" : "Warn");
             dotVerify.Stroke = colour;
-            win.TxtVerifyCount.Foreground = colour;
             win.TxtVerifyCount.Text = all.Count == 0 ? "✓" : all.Count.ToString();
             bool iconOld = Has(Upkeep.LastIssues, IssueKind.Icon);
             win.DotIcon.Fill = Res(iconOld ? "Warn" : "Ok");
@@ -470,9 +470,8 @@ namespace Thornswood
             if (Has(Upkeep.LastIssues, IssueKind.Icon) && Has(found, IssueKind.Icon))
             {
                 bool yes = await Ask.YesNoAsync(
-                    "The shortcut icon is still out of date after pointing the shortcuts at the current icon.\n\n" +
-                    "Fix can throw away the pictures Windows has remembered for the shortcuts and redraw them. The desktop and taskbar blink once while Explorer restarts. Nothing is lost.\n\nGo ahead?",
-                    "Thornswood", Ask.Icon.Question, yes: "Refresh icons", no: "Not now");
+                    "The desktop and taskbar blink once while Explorer restarts.",
+                    "Redraw the shortcut icon?", Ask.Icon.Question, yes: "Redraw it", no: "Not now");
                 if (yes)
                 {
                     string repaired = null;

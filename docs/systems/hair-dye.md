@@ -11,9 +11,10 @@ using one is anybody's.
 
 - **Who makes one.** A Tailor, either half, Haberdasher or Liverywright,
   from novice. That is the list's `who`, in the benches' shape, the same
-  two halves the loom names. Anybody else who presses E at the cooking spot
-  with a dye's inputs is told it is a Haberdasher's or Liverywright's work,
-  and nothing is taken. Their water still boils.
+  two halves the loom names. For anybody else, E at the cooking spot is
+  cooking only: no steep starts, nothing is taken and nothing is said about
+  dye, because the inputs are things a cook carries anyway (#9499). Their
+  water still boils.
 - **Making one.** At a cooking spot (the same bench keyword water boils at),
   carrying a bottle of water and one dye's inputs, a dye steeps for
   `steepSeconds`, a minute in the list as it ships. Press E on the cooking

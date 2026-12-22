@@ -165,6 +165,7 @@ person(LINA, 'Lina', 202, 'smith', 'edgewright');
 person(HROKI, 'Hroki', 203, 'cook', 'hearthcook', function (s) { s.ranks.hearthcook = 'master'; s.ranks.confectioner = 'master'; });
 person(SVEN, 'Sven', 204, 'smith', 'edgewright');
 person(NOBODY, 'Ysolda', 205, null, null);
+srv.C.writeState(NOBODY, P.fresh());
 person(TOLFDIR, 'Tolfdir', 206, 'mage', ['destruction', 'alteration'], function (s) { s.ranks.destruction = 'master'; });
 person(ONMUND, 'Onmund', 207, 'mage', ['restoration', 'illusion']);
 person(GERD, 'Gerd', 208, 'smith', 'platewright');
@@ -175,7 +176,7 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
   let w = srv.near(EORLUND);
   yes('A1: a Master Platewright looking at an Edgewright gets the row, for her sister half (' + JSON.stringify(w[hex(LINA)] && w[hex(LINA)].a) + ')',
       !!w[hex(LINA)] && JSON.stringify(w[hex(LINA)].a) === JSON.stringify([{ h: 'platewright', k: 'sister' }]));
-  yes('A1: and none for a Platewright, whose own half it is, or for somebody with no profession',
+  yes('A1: and none for a Platewright, whose own half it is, or for somebody with no class and no profession',
       !!w[hex(GERD)] && !w[hex(GERD)].a && !!w[hex(NOBODY)] && !w[hex(NOBODY)].a);
   yes('A1: and none for a Cook: a Master Platewright could only teach a Cook plate, and the row says so',
       JSON.stringify(w[hex(HROKI)].a) === JSON.stringify([{ h: 'platewright', k: 'outside' }]));
@@ -241,7 +242,10 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
   yes('C2: and past it the count waits at the next threshold again', P.rankOf(st(LINA), 'platewright') === 'advanced');
   lines = heard(srv.send(LINA, '/apprentice leave platewright'));
   yes('C2: ending it again is refused, nothing to end (' + lines.join(' ') + ')', /Nobody has taken you on in that/.test(lines.join(' ')));
-  yes('C2: the row is back on his look prompt now she has no Master in it', !!srv.near(EORLUND)[hex(LINA)].a);
+  // #9574 (Patrick, 20 Dec 2026): a Master takes a sister half to Advanced and no further,
+  // so at Advanced there is nothing left to take her on in.
+  yes('C2: the row does not come back on his look prompt, she is at Advanced, as far as a Master takes a sister half',
+      !srv.near(EORLUND)[hex(LINA)].a);
 
   // An outside trade, ended by the apprentice: it stays counted.
   heard(srv.send(HROKI, '/apprentice ' + hex(SVEN) + ' hearthcook'));
@@ -314,18 +318,18 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
   function front(id, name, halves) { m.menu.inFront({ id: id, name: name, halves: halves }, TAB); }
   function sent() { return m.lines.splice(0).map(function (l) { return typeof l === 'string' ? l : l.text; }); }
 
-  m.feed(view(LINA));
+  m.feed(view(GERD));
   m.open(TAB); sent();
   yes('D1: somebody with a profession has Masters and apprentices', m.tabs().indexOf(TAB) !== -1);
   yes('D1: whose sister half waits for a Master, with nobody teaching it (' + m.text() + ')', /waiting for a Master/.test(m.text()));
   m.feed(view(NOBODY));
-  yes('D1: and somebody with no profession has not', m.tabs().indexOf(TAB) === -1);
+  yes('D1: and somebody with no class and no profession has not', m.tabs().indexOf(TAB) === -1);
 
   // Hroki presses the prompt's key looking at Lina: two halves he could teach her.
   m.feed(view(HROKI));
   front(hex(LINA), 'Lina', [{ h: 'hearthcook', k: 'outside' }, { h: 'confectioner', k: 'outside' }]);
   yes('D2: the page opens on who he teaches, with Lina in front of him and a Take on for each half (' + m.text() + ')',
-      m.S.shown && m.S.tab === TAB && /In front of youWhoHalfKindLinaHearthcookOutside tradeTake onLinaConfectionerOutside tradeTake on/.test(m.text()));
+      m.S.shown && m.S.tab === TAB && /In front of youWhoTradeKindLinaHearthcookOutside tradeTake onLinaConfectionerOutside tradeTake on/.test(m.text()));
   sent();
   m.press('Take on', 1);
   let went = sent();
@@ -366,6 +370,24 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
   m.feed(view(TOLFDIR)); m.open(TAB); m.press(/^Teaching/);
   yes('D7: a Master with nobody in front of them is offered nobody (' + m.text() + ')', /In front of youNobody/.test(m.text()) && !m.button('Take on'));
   yes('D8: and no page tells anybody to type a line', !/\/apprentice/.test(m.text()));
+
+  // A class, which a Master of it teaches at novice (#9574), on the same page.
+  const HANA = person(0xff00020a, 'Hana', 210, 'smith', 'platewright', function (s) { s.ranks.miner = 'master'; });
+  const ORLA = person(0xff00020b, 'Orla', 211, null, null);
+  const own = srv.P.pickClass(srv.P.fresh(), 'hunter').state;
+  srv.C.writeState(ORLA, own);
+  const offered = srv.near(HANA)[hex(ORLA)].a;
+  m.feed(view(HANA)); front(hex(ORLA), 'Orla', offered); sent();
+  yes('D9: a Master Miner with a Hunter in front of them is offered a second class to teach (' + m.text() + ')', /In front of youWhoTradeKindOrlaMinerSecond classTake on/.test(m.text()));
+  m.press('Take on');
+  went = sent();
+  heard(srv.send(HANA, went[0]));
+  heard(srv.answer(ORLA, '/yes'));
+  m.feed(view(HANA));
+  yes('D9: and lists it once taught', /You teach.*OrlaMinerSecond class.*End$/.test(m.text()));
+  m.menu.inFront(null);
+  m.feed(view(ORLA)); m.open('skill-class');
+  yes('D10: the class page has it beside their own class (' + m.text() + ')', /Second classMiner \u00b7 Novice, taught by Hana/.test(m.text()));
 }
 
 // ---------------------------------------------- E. the look prompt, in front --

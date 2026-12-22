@@ -106,6 +106,12 @@ The server's half is `game/gamemode/staff-guild.ts`, the page
 `game/ui/thornswood-menu-guild.js`. The prices staff set are in the
 books' own file, beside the submitted lists.
 
+## Talk in the shop
+
+A trader's panel also says what talk in the shop is of that day: a
+dungeon with a pick of tiers, where it is, and which tiers its door
+offers. See [Dungeon loot](dungeon-loot.md#how-a-place-is-found) (#8113).
+
 ## Guild sites
 
 One spot a hold, taken from the notice-board seeds. Raven Rock's board

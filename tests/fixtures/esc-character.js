@@ -47,7 +47,7 @@ module.exports = function (now) {
       burden: { carryWeight: 20 }, precision: { critChance: 2 } },
     unlocks: [['ride', 'Ride a horse', 1, false], ['locks', 'Pick locks', 2, true], ['rob', 'Pickpocket', 2, false], ['sneak', 'Sneak attacks', 2, false], ['dual', 'Dual wield', 1, false],
       ['saddle', 'Fight from the saddle', 2, false], ['swim', 'Swim in heavy armour', 1, false], ['bow', 'Carry a second bow', 1, false]].map(function (u) {
-      return { id: u[0], name: u[1], cost: u[2], owned: u[3], available: true, needs: u[0] === 'saddle' ? 'ride' : '', reason: '', blocked: u[0] === 'saddle' ? 'Ride a horse' : '' };
+      return { id: u[0], name: u[1], cost: u[2], owned: u[3], available: true, needs: u[0] === 'saddle' ? ['ride'] : [], reason: '', blocked: u[0] === 'saddle' ? 'Ride a horse' : '' };
     }),
     book: { halves: [{ key: 'physicker', how: 'sister', rank: 'novice' }, { key: 'hearthcook', how: 'taught', rank: 'novice' }], none: null },
     spells: { Healing: true, 'Fast Healing': true, Oakflesh: true, Candlelight: true }, spellPoints: 1,

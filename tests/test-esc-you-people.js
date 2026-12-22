@@ -84,6 +84,8 @@ function yes(what, ok, saw) {
   yes('C  and an empty one says so', /0 gold/.test(words) && !/undefined|NaN/.test(words), words);
   words = m.show('records');
   yes('C  Records has the distance walked, the biggest fish and where the time went', has(words, ['Walked48 km', 'biggest 9.4 lb Salmon', 'The Rift4 days']), words);
+  words = m.show('records', { records: { sold: 5, saleGold: 30, stallSold: 8, stallGold: 60, potions: 2, holds: { elsewhere: 7200000 } } });
+  yes('C  sales by hand and from the stall are one count there', has(words, ['Potions made2', 'Things sold13 \u00b7 90 gold', 'Elsewhere2 h']), words);
   words = m.show('skill-body');
   yes('C  Needs has each need, what it costs now, and what is on them', has(words, ['Fed · 64', 'Thirsty · 41', 'Magicka -20', 'Melee damage +5%', 'Warm meal']), words);
   words = m.show('health');
@@ -125,6 +127,16 @@ function yes(what, ok, saw) {
   yes('C  Delete asks for a second press', last() === '/board letter', last());
   inbox.press('Press again to delete');
   yes('C  and then says which', last() === '/board forget rift:3:9', last());
+
+  m.show('skill-tree', { fishingLevel: 2, unlocks: [
+    { id: 'fisher_1', name: 'Apprentice Angler', cost: 1, owned: true, given: true, available: true, needs: [], reason: '', blocked: '' },
+    { id: 'fisher_3', name: 'Wide Net', cost: 1, owned: false, given: false, available: true, needs: ['fisher_1'], reason: '', blocked: '' },
+    { id: 'fisher_6', name: 'Still Waters', cost: 1, owned: false, given: false, available: true, needs: ['fisher_3', 'fisher_1'], reason: '', blocked: 'Wide Net and fishing level 3' }] });
+  m.press('Unlocks');
+  yes('C  a Fisher has the fishing skills beside the unlocks, their own first one free, and their level',
+    has(m.text(), ['Apprentice AnglerFish at a fishing spotfreeUnlocked', 'Wide NetA wider zoneApprentice Angler1 pointUnlock', 'Wide Net and Apprentice Angler1 pointneeds Wide Net and fishing level 3', 'Fishing level 2']), m.text());
+  m.press('Unlock');
+  yes('C  and buys one by its name to the server', /unlock fisher_3/.test(JSON.stringify(m.lines.concat(m.told))), JSON.stringify(m.lines.slice(-2).concat(m.told.slice(-2))));
 
   words = m.show('quests');
   yes('C  Quests has the work taken, what was handed back, and what is finished', has(words, ['A Khajiit with a stolen ledger, alive', '7 of 10', 'Handed back', 'Finished', 'Five bear peltsFralia Gray-Mane90']), words);

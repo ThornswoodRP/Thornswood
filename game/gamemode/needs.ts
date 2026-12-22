@@ -1081,7 +1081,10 @@
         The symptom was the meter looking exactly like it did before any of it
         was written, which is the most expensive kind of bug there is.
       */
-      sky: String(v.sky || ''),
+      // The weather by its plugin (#9874), "817:Cathedral Weathers.esp". A bare
+      // number is no weather: it says nothing without the load order it was
+      // read under, and the next /place or tick names the sky again.
+      sky: (typeof v.sky === 'string' && v.sky.indexOf(':') > 0) ? v.sky : '',
       night: !!v.night,
       roof: !!v.roof,
       // Inside a placed tent, as tentHere last measured it (#6479).
@@ -2049,8 +2052,8 @@
   */
   var skyIndex = null;
 
-  function weatherRow(hexId) {
-    if (!hexId) { return null; }
+  function weatherRow(desc) {
+    if (!desc) { return null; }
     if (!skyIndex) {
       skyIndex = {};
       var table = null;
@@ -2064,12 +2067,12 @@
           if (!Object.prototype.hasOwnProperty.call(table, d)) { continue; }
           var id = 0;
           try { id = idOf(d); } catch (e) { id = 0; }
-          if (id) { skyIndex[id.toString(16)] = table[d]; n++; }
+          if (id) { skyIndex[descOfForm(id).toLowerCase()] = table[d]; n++; }
         }
       }
       nlog('weather: ' + n + ' resolved in this load order');
     }
-    return skyIndex[String(hexId).toLowerCase()] || null;
+    return skyIndex[String(desc).toLowerCase()] || null;
   }
 
   /*
@@ -3524,7 +3527,9 @@
       to the whole time they were standing somewhere else.
     */
     var n = settle(actorId);
-    var sky = (skyHex && skyHex !== '-') ? String(skyHex).toLowerCase() : '';
+    // The client's id is this load order's; what is kept is the weather's
+    // plugin and its number in it (#9874).
+    var sky = /^[0-9a-f]{1,8}$/i.test(String(skyHex || '')) ? descOfForm(parseInt(skyHex, 16)) : '';
     var isNight = String(night) === '1';
     var at = whereNow(actorId);
     var hasRoof = indoorsHere(at);

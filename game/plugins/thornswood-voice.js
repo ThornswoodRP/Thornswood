@@ -83,7 +83,8 @@ function iniNumber(text, key, fallback) {
 
   voice-status.txt   written by the launcher   "<mic> <peers> <talking> <mode> <silent>"
   voice-ptt.txt      written by us             "<on> <mode>"
-  voice-muted.txt    written by us             "<profileId> <profileId> ..."
+  voice-muted.txt    written by us             "<profileId> <profileId> ...", ended by
+                                               a new line, also when it is empty
 */
 const STATUS_FILE = 'voice-status.txt';
 const PTT_FILE    = 'voice-ptt.txt';
@@ -445,7 +446,24 @@ let pttHeld = false;
 // The lock. Talking is the key held OR the lock on, so letting go of V while
 // it is locked leaves the microphone open, and the lock key is what shuts it.
 let voiceLocked = !voiceSet.push;
-function talkingNow() { return pttHeld || voiceLocked; }
+function observing() { return !!(sp.storage && sp.storage.thornswoodObservationActive); }
+function talkingNow() { return !observing() && (pttHeld || voiceLocked); }
+/*
+  Staff watching somebody (thornswood-front.js, the watch strip) only look:
+  their microphone shuts when it starts, and is as Settings has it when it ends,
+  so nothing locked open before comes back on by itself. Answers whether they watch.
+*/
+let watching = false;
+function watch() {
+  const on = observing();
+  if (on !== watching) {
+    watching = on;
+    pttHeld = false;
+    voiceLocked = !on && !voiceSet.push;
+    if (ready) { sendTalking(); }
+  }
+  return on;
+}
 let lastPttWritten = '';
 
 function writePtt(on) {
@@ -467,6 +485,7 @@ function readStatusFile() {
 }
 
 sp.on('update', guard('status', () => {
+  watch();
   const now = Date.now();
   // The file is asked for every 400 ms, as before. What came back is looked
   // at every frame, which is one string compared with another, so a new line
@@ -508,6 +527,7 @@ function once(what, line) {
 }
 
 sp.on('buttonEvent', guard('keys', (e) => {
+  if (watch()) { return; }
   // A key's second one (Settings, Keys) is read as the first.
   const front = globalThis.Thornswood;
   const code = front && front.mainKey ? front.mainKey(e.code) : e.code;
@@ -642,7 +662,7 @@ function writeMuted(raw) {
   lastMutedWritten = line;
   const n = line ? line.split(' ').length : 0;
   log('mute list for the launcher: ' + n + (n === 1 ? ' person' : ' people') +
-      (writeChannel(MUTED_FILE, line) ? '' : ', but the file could not be written'));
+      (writeChannel(MUTED_FILE, line + '\n') ? '' : ', but the file could not be written'));
 }
 
 sp.on('browserMessage', guard('browserMessage', (event) => {

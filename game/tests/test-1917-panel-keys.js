@@ -132,6 +132,8 @@ const OPEN = {
   } },
   // The door into a dungeon (#8088): the server's view, with open, opens it.
   'thornswood-dungeon.js': { name: 'thornswoodDungeon', open(p) { p.win.thornswoodDungeon.setData({ open: true, name: 'Bleak Falls Barrow', tier: 2, tierWord: 'Tier 2', of: 4, enemies: 'Its enemies have a quarter more health and hit a tenth harder.', chests: 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.', inside: '2 other people are inside now, 1 of them from your party.', people: 2, party: 1, note: '' }); } },
+  // The fishing panel: a catch, with its two buttons.
+  'thornswood-fishing.js': { name: 'thornswoodFishing', open(p) { p.win.thornswoodFishing.setData({ open: true, stage: 'result', token: 'a', caught: true, text: 'Salmon \u00b7 9 lb \u00b7 +15 XP' }); } },
   // The carcass panel (#9215).
   'thornswood-carcass.js': { name: 'thornswoodCarcass', open(p) { p.win.thornswoodCarcass.setData({ open: true, name: 'Deer', note: '', steps: [{ step: 'dress', label: 'Field dress', parts: [], done: false, empty: false, can: true }, { step: 'skin', label: 'Skin', parts: ['Deer Hide'], done: false, empty: false, can: false }, { step: 'harvest', label: 'Harvest', parts: [], done: false, empty: true, can: false }, { step: 'butcher', label: 'Butcher', parts: ['Venison'], done: false, empty: false, can: false }] }); } },
   // The Esc menu (#9168): an Office page gives it a tab, and open shows it.

@@ -220,8 +220,8 @@ function hand(race, gives) {
     !rows.some(function (r) { return markarth.indexOf(r.cell.toLowerCase()) >= 0; }));
 
   const content = read('scripts/mods/Add-ContentRecords.py');
-  yes('A8 the content plugin\'s description names the wreckage',
-    content.indexOf("ACTI ThornswoodActivatorDwemerWreckage$', 'own', 'quarries and wreckage')") >= 0 &&
+  yes('A8 the content plugin writes the wreckage, and its description has words for it',
+    /^    \('ACTI', 'things to use'\),$/m.test(content) &&
     content.indexOf('out.append(dwemer_wreckage_record())') >= 0);
 
   const page = read('docs/systems/classes/miner.md');

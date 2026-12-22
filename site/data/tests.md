@@ -112,10 +112,10 @@ Grab `thornswood-front.log`.
 ## TEST 5. Spells stay equipped
 
 1. Read a spell tome your character can learn: a Mage with a spell point, and a
-   Novice spell of one of their two schools. Prefer Odin, Apocalypse or
-   Triumvirate over vanilla. A tome you cannot learn stays in your pack and chat
-   says which of the three you are missing (a spell point, the rank, a spell of
-   the rank below); that is the rule working, not a failure.
+   Novice spell of one of their two schools. Prefer Odin over vanilla. A tome
+   you cannot learn stays in your pack and chat says which of the three you
+   are missing (a spell point, the rank, a spell of the rank below); that is
+   the rule working, not a failure.
 2. Equip the spell.
 3. Cast it.
 4. Wait ten seconds and check it is still in your hand.
@@ -251,4 +251,4 @@ without end is for people who are still being shown the scroll.
 
 ## Do not report these
 
-Typing in another window still moves your character. Mod settings menus keep what you set between sessions: QuickLoot, SkyUI's favourite groups and unequip options, moreHUD, Skyrim Unbound and chfshVariousActions keep theirs, so report one of those if it forgets. NPCs keep moving when nobody is near them now, and what comes next for them is on the roadmap, so report an NPC only if it stands still or does something the Known Issues page does not already describe. You cannot save.
+Typing in another window still moves your character. Mod settings menus keep what you set between sessions: QuickLoot, SkyUI's favourite groups and unequip options, moreHUD and chfshVariousActions keep theirs, so report one of those if it forgets. NPCs keep moving when nobody is near them now, and what comes next for them is on the roadmap, so report an NPC only if it stands still or does something the Known Issues page does not already describe. You cannot save.

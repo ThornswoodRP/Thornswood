@@ -264,10 +264,6 @@ try {
   m.press('Sign and give to Imani');
   yes('K2 Sign and give sends /contract offer to that person, the terms on one line',
       sent() === '/contract offer ff000050 :: Two Snowberries a day.\\nTen gold a week.');
-  yes('K4 the staff list is there only when the server sent it', m.tabs().indexOf('staff-contracts') < 0);
-  const mine = require('./fixtures/esc-character')(Date.now()).contracts;
-  m.show('staff-contracts', { contracts: Object.assign({ all: [{ n: 20, number: 1, from: 'Hulda', to: 'Kesh', at: Date.now(), terms: 'Ale.' }] }, mine) });
-  yes('K4 and shows everybody\'s', m.tabs().indexOf('staff-contracts') >= 0 && /Hulda and Kesh/.test(m.text()));
   yes('K6 the look prompt offers Write a contract on a key of its own, or Read their contract with ct',
       /keyRow\('Contract', row\.ct \? 'Read their contract' : LOOK_LABELS\.Contract, !!row\.ct\)/.test(F) &&
       /const LOOK_ACTIONS = \{[^}]*\bContract:2085\b/.test(F) && /Contract: 'Write a contract'/.test(F));

@@ -78,6 +78,9 @@ namespace Thornswood
             changed.Set();
         }
 
+        /// <summary>Wakes the wait for something other than a file. Never blocks.</summary>
+        public void Wake() { changed.Set(); }
+
         /// <summary>
         /// Returns when a watched file changed (true) or when <paramref name="ms"/>
         /// has gone by (false). With no watcher it sleeps the old 100 ms and

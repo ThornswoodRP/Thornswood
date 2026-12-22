@@ -209,10 +209,19 @@ holds. Until then it was one sentence typed into this script, and nothing held
 it to the plugin: on 21 October it still listed the skill manuals, which left
 on 21 September, and named neither the woodworking bench, the furniture, the
 teas, the well and water buckets nor the burnt and fine meals, all added since.
-Now each kind of record has a row in CONTENTS with the words that name it. A
-row whose records have all left drops out of the description by itself, and a
-record no row names stops the tool, so whoever adds a new kind of record says
-in the same change how the header names it.
+Until 22 December each kind of record had a row of words of its own, so every
+pull request that added one wrote in the same few lines and spent some of the
+same 512 bytes: two that each fitted alone did not fit together (#8455). Now
+the words belong to the record types, which are few and do not grow with what
+is added (KINDS). A new record is in the description by being in the plugin.
+
+A RECORD OF A NEW TOPIC GOES IN A FILE OF ITS OWN
+
+scripts\\mods\\content_records holds a file per topic, and this tool writes the
+records of every file it finds there, so two pull requests that add two topics
+touch no line in common. Its README says what a file has. A new record takes
+own_id('<its editor id>') for its form id (scripts\\mods\\content_ids.py), and
+this tool stops on an id that two things take or that somebody picked by hand.
 
 If something ever does point at the base record, the tool keeps the base,
 takes only its script off as before, says what points at it, and still takes
@@ -436,7 +445,9 @@ import sys
 import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from character_colors import HAIR_COLORS, SCALE_COLORS  # noqa: E402
+import content_ids  # noqa: E402
+
+own_id = content_ids.own_id  # the topics' and the tests' too
 
 COMPRESSED = 0x00040000
 
@@ -456,109 +467,88 @@ OTHER_SERVER_NAME = bytes([107, 101, 105, 122, 97, 97, 108])
 OTHER_SERVER_SHORT = bytes([107, 122, 108])
 OTHER_SERVER_LONGER = bytes([111, 108, 105, 118, 97, 114])
 
-# What the header says the plugin is (SNAM), written by this tool (#400), built
-# from the records the plugin holds (#2993, THE HEADER'S DESCRIPTION at the top).
-# Each row: a pattern on "TAG EditorId", whose records it names, whose they are
-# (Thornswood's own, or Bethesda's records this plugin changes), and the words
-# that name them. A record takes the first row it matches. A record that
-# matches none stops the tool; a row that matches nothing is left out.
+# What the plugin holds, a row for each type of record: the type, and the words
+# the header's description (SNAM, #400, #2993) has for it, or None where another
+# type's words say it already (a keyword, an effect) or it only stands in the
+# world. The rows are in the order the plugin's groups stand in (GROUP_ORDER).
+# Types that share words name them once. A record of a type with no row stops
+# the tool. The rows past CLFM are types no record has yet, here so that the
+# first one of them needs no change to this table. Every row's words together
+# fit the description (longest_description, tests/test-content-form-ids.py), so
+# no set of records can run it over.
 DESCRIPTION_LEAD = "Thornswood's content: "
 DESCRIPTION_BETHESDA = " Changes to Skyrim's: "
 # The file format gives the header's description 512 bytes at most, its closing
 # zero included (UESP, Skyrim Mod:Mod File Format/TES4, SNAM), which is what the
 # Creation Kit and the mod tools expect to read.
 DESCRIPTION_MOST = 512
-CONTENTS = (
-    (r'(KYWD|FURN) ThornswoodCraftingCharcoalKiln', 'own', 'charcoal kilns'),
-    (r'(KYWD|FURN) ThornswoodCraftingAlchemy', 'own', 'alchemy labs'),
-    (r'(KYWD|FURN) ThornswoodCraftingWoodworking', 'own', 'woodwork'),
-    # The salt quarry and the Dwemer wreckage (#8415) are both seams a Miner
-    # works, and one row, because the description has 512 bytes; for the
-    # same reason the tools row below says tools, which takes in the handles.
-    (r'FURN ThornswoodFurnitureSaltMine$|ACTI ThornswoodActivatorDwemerWreckage$', 'own', 'quarries and wreckage'),
-    (r'FLOR ThornswoodFloraBeehive$', 'own', 'beehives'),
-    # Both buckets give water. With every row's words the description must fit
-    # its 512 (test-8100): this row's lost word (#8100), "dungeons" and
-    # "screen looks" are what let the dungeon copies and the drivers fit.
-    (r'ACTI ThornswoodActivator(Well|Water)Bucket$', 'own', 'buckets'),
-    # The study desks, the writing desk and the tomes written at it (#4672) are
-    # one row, because the description has 512 bytes. The Forsworn's hagraven
-    # altar (#8583) is a place a semester is taken, as a study desk is, so it
-    # is this row too: the description is 510 bytes and has no room for a word.
-    (r'ACTI ThornswoodActivator(StudyDesk|HagravenAltar)$|(KYWD|FURN) ThornswoodCraftingWritingDesk|'
-     r'COBJ ThornswoodRecipeTome\w+$',
-     'own', 'desks and tomes'),
-    # The placements, and the cells and worlds they stand in, are the stations
-    # above and the quest sites below put in the world (the tool refuses any
-    # other placement), so those rows' words already say them.
-    # The ferry cabins and the creation cellar with its doors are one row,
-    # because the description has 512 bytes.
-    (r'CELL Thornswood(FerryCabin|CreationCellar)|DOOR ThornswoodCreationDoor[A-Z][a-z]+$', 'own', 'rooms'),
-    (r'(REFR|CELL|WRLD) ', 'own', None),
-    # The dungeon tier copies (#8100): the rooms the words name, and the
-    # things placed in them and their navmeshes, which those words say too.
-    (r'DUNGEON ', 'own', 'dungeons'),
-    (r'ACHR ThornswoodCoach\w+$', 'own', 'drivers'),
-    (r'(ACHR|NAVM|NAVI) ', 'own', None),
-    (r'ACTI ThornswoodMessageBoard$', 'own', 'notice boards'),
-    (r'ACTI ThornswoodDropBox$', 'own', 'drop boxes'),
-    (r'(MISC ThornswoodCharcoalTier|COBJ ThornswoodRecipeCharcoalTier)\d$|COBJ ThornswoodRecipeInkwell$', 'own', 'charcoal'),
-    # The handles are tools too, and "tools" alone is what lets bone meal and
-    # dwarven oil (#4675) fit the description's 512 bytes.
-    (r'(MISC ThornswoodMiscTool(Handle|Shears|Alembic|RuneKnife)|'
-     r'COBJ ThornswoodRecipe(Tool(Handle|Shovel|Hammer|Shears|Alembic|RuneKnife|Ladle)|WeaponPickaxe|WeaponAxe|Lockpick))$',
-     'own', 'tools'),
-    (r'COBJ ThornswoodRecipeInstrument(Flute|Lute|Drum|Horn)$', 'own', 'instruments'),
-    (r'BOOK ThornswoodBookDeed$', 'own', 'deeds'),
-    (r'(KEYM ThornswoodMisc(Master)?Key|MISC ThornswoodMiscKeyMold|COBJ ThornswoodRecipeKey(Mold)?)$', 'own', 'keys and molds'),
-    (r'(MISC ThornswoodMisc(Pole\w+|FishTrap)|FLOR ThornswoodFish\w+|COBJ ThornswoodRecipe(Pole\w+|FishTrap))$',
-     'own', 'fishing'),
-    (r'(MISC ThornswoodMisc|COBJ ThornswoodRecipe)(Weapon|Armor|Sewing)Kit$', 'own', 'repair kits'),
-    (r'COBJ ThornswoodRecipe(LinenWrap|RollOfPaper)$', 'own', 'linen'),
-    # Bone meal and dwarven oil (#4675) are materials other recipes ask for,
-    # under the materials group (#8465).
-    (r'COBJ ThornswoodRecipe(BoneMeal|DwarvenOil)$', 'own', 'materials'),
-    # The treatments and the Physicker's potion recipes (#3470) are one word,
-    # because the description has 512 bytes and a row of its own ran over.
-    (r'(MISC ThornswoodMisc|COBJ ThornswoodRecipe)(Bandage|Splint|Poultice|Remedy)$|COBJ ThornswoodRecipePotion\w+$',
-     'own', 'medicine'),
-    (r'(MISC ThornswoodFurniture|COBJ ThornswoodRecipeFurniture)\w+$', 'own', 'furniture'),
-    # The teas, the burnt, fine and spoiled food (#3163) and the festival
-    # feasts and brews (#3152) share one row, which keeps the description
-    # under its 512.
-    (r'(ALCH ThornswoodFood|COBJ ThornswoodRecipe)(Tea|Feast|Brew|Seasoned|Staple)\w+$'
-     r'|ALCH Thornswood(FoodBurntMeal|Food(Fine\w+|Cooked[0-9a-f]+)|FoodSpoiled|FoodRiverWater|DrinkCleanWater)$'
-     r'|COBJ ThornswoodRecipeEmptyBottleFromMilk|MGEF Thornswood(TeaSteep|Burnt|Fine|Cooked|Feast|Brew|Spoiled|RiverWater|CleanWater)Effect$'
-     r'|MGEF ThornswoodSeasoned(Guard|Stamina)$',
-     'own', 'food and drink'),
-    (r'(MISC ThornswoodQuest\w+|ACTI ThornswoodQuestLedgerSource)$', 'own', 'quest items'),
-    (r'IMAD Thornswood(Drunk|High|Hangover|Withdrawal)Imod$', 'own', 'screen looks'),
-    (r'CLFM Thornswood(Hair|Scales)\w+$', 'own', 'character colors'),
-    (r'BOOK ThornswoodPassage\w+$', 'own', 'passages'),
-    (r'BOOK ThornswoodWelcome$', 'own', 'welcome letter'),
-    (r'COBJ (DLC[12])?Recipe(Weapon\w+Bow|Arrow\w+|TechBolt\w+)$', 'bethesda',
-     'bows, arrows and bolts to the woodworking bench'),
-    (r'COBJ BYOHRecipe(Nails|Hinge|Lock|Fittings)$', 'bethesda', 'house parts off the forge'),
-    (r'COBJ RecipeIngotDwarvenScrap\w+$', 'bethesda', 'Dwarven scrap to one recipe'),
+KINDS = (
+    ('KYWD', None),
+    ('ACTI', 'things to use'),
+    ('BOOK', 'books'),
+    ('DOOR', 'doors'),
+    ('MISC', 'goods'),
+    ('KEYM', 'keys'),
+    ('FLOR', 'harvests'),
+    ('FURN', 'workbenches'),
+    ('COBJ', 'recipes'),
+    ('NAVI', None),
+    ('CELL', 'rooms'),
+    ('WRLD', None),
+    ('MGEF', None),
+    ('ALCH', 'food and drink'),
+    ('IMAD', 'screen looks'),
+    ('CLFM', 'character colors'),
+    ('SPEL', 'powers'),
+    ('INGR', 'ingredients'),
+    ('SLGM', 'soul gems'),
+    ('WEAP', 'weapons'),
+    ('AMMO', 'arrows'),
+    ('ARMO', 'armor'),
+    ('CONT', 'containers'),
+    ('STAT', 'scenery'),
+    ('LIGH', 'lights'),
 )
+# What stands in a cell, in no group of its own: the coach drivers are the only
+# people the plugin places by a name of Thornswood's. DUNGEON is the dungeon
+# tier copies (#8100), named once for all of them.
+PLACED = (('ACHR', 'coach drivers'), ('REFR', None), ('NAVM', None), ('DUNGEON', 'dungeons'))
+# Bethesda's own cells and worlds are copied in only for what stands in them,
+# and a tier copy keeps its room's editor id, so neither is a change to name.
+STANDS = ('CELL', 'WRLD', 'NAVI', 'ACHR', 'REFR', 'NAVM')
+
+
+def description_text(own, theirs):
+    text = DESCRIPTION_LEAD + ', '.join(own[:-1]) + (', and ' if len(own) > 1 else '') + ''.join(own[-1:]) + '.'
+    if theirs:
+        text += DESCRIPTION_BETHESDA + ', '.join(theirs) + '.'
+    return text.encode('ascii')
+
+
+def longest_description():
+    """The description with every word in it, which no plugin's is longer than."""
+    return description_text([w for _, w in KINDS + PLACED if w],
+                            [w for t, w in KINDS if w and t not in STANDS])
 
 
 def description_of(keys):
     """The header's description for a plugin whose records are keys, each
-    "TAG EditorId", and the keys no row of CONTENTS names."""
-    used, unnamed = set(), []
+    "TAG EditorId", and the keys whose type no row names. A record of
+    Thornswood's has an editor id that starts with Thornswood (claimed_ids
+    holds them to it); any other is one of Bethesda's this plugin changes."""
+    words = dict(KINDS + PLACED)
+    own, theirs, unnamed = set(), set(), []
     for key in keys:
-        row = next((i for i, (pattern, _, _) in enumerate(CONTENTS) if re.match(pattern, key)), None)
-        if row is None:
+        tag, _, edid = key.partition(' ')
+        if tag not in words:
             unnamed.append(key)
-        else:
-            used.add(row)
-    own = [words for i, (_, whose, words) in enumerate(CONTENTS) if i in used and whose == 'own' and words]
-    theirs = [words for i, (_, whose, words) in enumerate(CONTENTS) if i in used and whose == 'bethesda']
-    text = DESCRIPTION_LEAD + ', '.join(own[:-1]) + (', and ' if len(own) > 1 else '') + own[-1] + '.'
-    if theirs:
-        text += DESCRIPTION_BETHESDA + '; '.join(theirs) + '.'
-    return text.encode('ascii'), unnamed
+        elif words[tag] and (edid.startswith('Thornswood') or tag == 'DUNGEON'):
+            own.add(words[tag])
+        elif words[tag] and tag not in STANDS:
+            theirs.add(words[tag])
+    order = [w for _, w in KINDS + PLACED if w]
+    return description_text([w for w in order if w in own], [w for w in order if w in theirs]), unnamed
+
 
 # Thornswood's own records that nothing shows or names any more, by object id
 # in this plugin's own numbering, type and editor id (THE CREATION MENUS, TAKEN
@@ -1802,16 +1792,6 @@ def own_record(tag, fid, pairs):
     return Rec(tag, 0, fid, FORM_TAIL, pack_subrecords(pairs))
 
 
-def character_color_records():
-    own_index = len(PLUGIN_MASTERS) << 24
-    return [own_record(b'CLFM', own_index | fid, [
-        (b'EDID', zstr('Thornswood' + editor_id)),
-        (b'FULL', zstr(name)),
-        (b'CNAM', bytes((*rgb, 0))),
-        (b'FNAM', struct.pack('<I', 1)),
-    ]) for fid, editor_id, name, rgb in HAIR_COLORS + SCALE_COLORS]
-
-
 def bounds(b):
     return struct.pack('<6h', *b)
 
@@ -1898,6 +1878,48 @@ def writing_desk_records():
         out.append(cobj(fid, edid, [(PAPER, 1), (INKWELL, 1), (TOME_SOUL_GEM[rank], 1)], tome,
                         WRITING_DESK_KEYWORD))
     return out
+
+
+# THE TOMES OF A MOD'S SPELLS (#9612). Patrick, 20 December 2026, on his page:
+# Odin's own spells are in the College book at their tome's level, and their
+# tomes are written at the writing desk and found in the dungeon pile like the
+# base game's. This plugin keeps its five masters, so it cannot name Odin's
+# tomes: each recipe here is a shell that makes nothing (no inputs, no bench,
+# the condition that is never true), and Thornswood-Last.esp, which can name
+# any plugin of the load order, gives it the tome, a Roll of Paper, an Inkwell
+# and the soul gem of its rank at the writing desk (Build-LastPlugin.py,
+# mod_tome_pairs). The seasoned dishes' shells are the same (#4610).
+# game\data\mod-tomes.json is the list; the form ids follow paper and ink.
+MOD_TOMES = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
+                                          'game', 'data', 'mod-tomes.json'))
+MOD_TOME_RANGE = (0x5024052, 0x50240FF)
+
+
+def mod_tome_rows(path=MOD_TOMES):
+    """The list's rows, each checked: its shell a form id of this plugin in
+    the range kept for them, named ThornswoodRecipeTome..., once each."""
+    rows, seen, edids = [], set(), set()
+    with open(path, encoding='utf-8') as f:
+        listed = json.load(f)['tomes']
+    for row in listed:
+        obj, _, owner = row['recipe'].partition(':')
+        fid = 0x5000000 | int(obj, 16)
+        edid = row['editorId']
+        if (owner != PLUGIN or not MOD_TOME_RANGE[0] <= fid <= MOD_TOME_RANGE[1] or fid in seen or
+                not re.fullmatch(r'ThornswoodRecipeTome\w+', edid) or edid in edids or
+                row['rank'] not in TOME_SOUL_GEM):
+            raise SystemExit('STOP. game\\data\\mod-tomes.json row %s: its recipe is not one of this plugin\'s '
+                             '0x%07X-0x%07X, is taken twice, or its editor id or rank is not a tome\'s. '
+                             'Nothing was written.' % (edid, MOD_TOME_RANGE[0], MOD_TOME_RANGE[1]))
+        seen.add(fid)
+        edids.add(edid)
+        rows.append((fid, edid))
+    return rows
+
+
+def mod_tome_shells():
+    """The shells Thornswood-Last.esp fills (THE TOMES OF A MOD'S SPELLS above)."""
+    return [cobj(fid, edid, [], 0, 0, conditions=(NEVER_TRUE,)) for fid, edid in mod_tome_rows()]
 
 
 def paper_and_ink_records():
@@ -2553,64 +2575,14 @@ def thornswood_records(clam, scrap):
     ]
     # Tea, its recipes and the screen looks (#1382, #3153).
     out += needs_records()
-    # Placeable furniture (#2679), one MISC and one woodworking recipe a row.
-    out += furniture_records()
     out += quest_records()
     # The writing desk and the spell tomes (#4672).
     out += writing_desk_records()
     out += paper_and_ink_records()
+    # And the shells of a mod's tomes, which Last fills (#9612).
+    out += mod_tome_shells()
     # The Dwemer wreckage a Miner breaks scrap off (#8415).
     out.append(dwemer_wreckage_record())
-    return out
-
-
-# THE FURNITURE (#2679). game\data\furniture.json is staff data: each row is
-# a piece a holder sets down in a building they may arrange, the MISC that
-# carries it in a pack and the woodworking recipe that makes it. A row is
-# written only while its type is on in limits.types, so a static (STAT, off
-# until a dev check shows the server keeps a placed one) is never a thing
-# somebody can make and not set down. The form ids are the row's own, so
-# turning a type on or off renumbers nothing. The item is the charcoal stick in
-# a pack, as every crafted MISC of this plugin is: the piece is what stands.
-FURNITURE_CATALOG = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
-                                                 'game', 'data', 'furniture.json'))
-FURNITURE_RANGE = (0x5016000, 0x5016FFF)
-
-
-def furniture_rows(path=FURNITURE_CATALOG):
-    """The catalog's rows whose type is on, each checked: its ids in the range
-    this plugin keeps for furniture, its inputs Skyrim.esm records."""
-    doc = json.load(open(path, encoding='utf-8'))
-    types = (doc.get('limits') or {}).get('types') or {}
-    rows, seen = [], set()
-    for row in doc.get('pieces') or []:
-        if not types.get(row.get('type')):
-            continue
-        item = 0x5000000 | int(row['item'], 16)
-        recipe = 0x5000000 | int(row['recipe'], 16)
-        for fid in (item, recipe):
-            if not FURNITURE_RANGE[0] <= fid <= FURNITURE_RANGE[1] or fid in seen:
-                raise SystemExit('STOP. furniture row %s: 0x%07X is outside 0x%07X-0x%07X or taken twice. '
-                                 'Nothing was written.' % (row.get('key'), fid, FURNITURE_RANGE[0],
-                                                           FURNITURE_RANGE[1]))
-            seen.add(fid)
-        inputs = []
-        for desc, count in row['inputs']:
-            local, _, master = desc.partition(':')
-            if master.lower() != 'skyrim.esm' or int(count) < 1:
-                raise SystemExit('STOP. furniture row %s takes %s x%s; an input is a Skyrim.esm record, '
-                                 'one or more. Nothing was written.' % (row.get('key'), desc, count))
-            inputs.append((int(local, 16), int(count)))
-        rows.append((item, recipe, row['edid'], row['name'], int(row['value']), float(row['weight']), inputs))
-    return rows
-
-
-def furniture_records():
-    out = []
-    for item, recipe, edid, name, value, weight, inputs in furniture_rows():
-        out.append(misc(item, edid, name, CHARCOAL_MODEL, CHARCOAL_BOUNDS, value, weight))
-        out.append(cobj(recipe, edid.replace('ThornswoodFurniture', 'ThornswoodRecipeFurniture'),
-                        inputs, item, WOODWORKING_KEYWORD))
     return out
 
 
@@ -2718,6 +2690,50 @@ STATION_NAMES = {KILN: 'charcoal kilns', SALT_QUARRY: 'salt quarries', BEEHIVE: 
                  ALCHEMY_LAB: 'alchemy labs', WELL_BUCKET: 'well buckets', RIVER_BUCKET: 'water buckets',
                  STUDY_DESK: 'study desks', INN_COOKPOT: 'inn cooking pots', WRITING_DESK: 'writing desks',
                  HAGRAVEN_ALTAR: 'hagraven altars'}
+
+
+# THE TOPICS: a file each in scripts\mods\content_records, whose README says
+# what one has. They are read in the order of their names, so the same files
+# make the same plugin.
+CONTENT_RECORDS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'content_records')
+_TOPICS = None
+
+
+def topics():
+    """{file name without .py: the file, loaded}, in the names' order."""
+    global _TOPICS
+    if _TOPICS is None:
+        import importlib.util
+        _TOPICS = {}
+        for name in sorted(os.listdir(CONTENT_RECORDS)):
+            if name.endswith('.py'):
+                spec = importlib.util.spec_from_file_location('content_records_' + name[:-3],
+                                                              os.path.join(CONTENT_RECORDS, name))
+                module = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(module)
+                _TOPICS[name[:-3]] = module
+    return _TOPICS
+
+
+def helpers():
+    """This file, as a topic's functions are given it: c.misc, c.cobj, ..."""
+    import types
+    return types.SimpleNamespace(**globals())
+
+
+def topic_records():
+    """The records of every topic, made from its own numbers."""
+    return [r for t in topics().values() if hasattr(t, 'records') for r in t.records(helpers())]
+
+
+def topic_master_records(masters_dir, plugin_masters):
+    """The records of every topic that copies them from the game's masters."""
+    return [r for t in topics().values() if hasattr(t, 'master_records')
+            for r in t.master_records(helpers(), masters_dir, plugin_masters)]
+
+
+for _topic in topics().values():
+    STATION_NAMES.update({own_id(edid): words for edid, words in getattr(_topic, 'STATIONS', {}).items()})
 STATION_BASES = set(STATION_NAMES)
 QUEST_CONTENT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
                                              'game', 'data', 'quest-content.json'))
@@ -3001,6 +3017,59 @@ def village_drivers():
     if len({r['base'] for r in rows}) != len(rows):
         raise ValueError('Village drivers must have distinct NPC bases')
     return rows
+
+
+def tier_copies_end():
+    """The first object id past the dungeon tier copies (dungeon_copies.plan)."""
+    import dungeon_copies
+    doc = dungeon_copies.load()
+    copies = sum(len(place['tiers']) - 1 for place in doc['places'])
+    return int(doc['copyIds']['first'], 16) + copies * int(doc['copyIds']['step'], 16)
+
+
+def claimed_ids():
+    """[(form id, name)] for everything this plugin gives a form id of its own
+    but the dungeon tier copies, from the sources alone: no game is read, so a
+    pull request's build and the merge queue's can ask it. The name is the
+    editor id, or for what has none in the sources, its table and its key.
+    content_ids.problems() says what is wrong with them."""
+    def fid(desc):
+        return local_fid(desc, PLUGIN_MASTERS, PLUGIN)
+
+    out = []
+    for r in thornswood_records(clam01(), []) + seasonal_records() + topic_records():
+        if r.fid >> 24 == len(PLUGIN_MASTERS):
+            if not r.editor_id().startswith('Thornswood'):
+                raise SystemExit('STOP. %s 0x%07X is %r. An editor id of Thornswood\'s starts with Thornswood. '
+                                 'Nothing was written.' % (r.tag.decode(), r.fid, r.editor_id()))
+            out.append((r.fid, r.editor_id()))
+    for t in topics().values():
+        out += [(own_id(edid), edid) for edid in getattr(t, 'MASTER_RECORDS', ())]
+    out += [(RIVER_WATER, RIVER_WATER_EDID), (RIVER_WATER_EFFECT, 'ThornswoodRiverWaterEffect'),
+            (CLEAN_WATER, CLEAN_WATER_EDID), (CLEAN_WATER_EFFECT, 'ThornswoodCleanWaterEffect')]
+    quality = quality_table()
+    out.append((fid(quality['burnt']), BURNT_MEAL_EDID))
+    out += [(fid(ref), 'fine ' + dish) for dish, ref in quality['fine'].items()]
+    out += [(fid(ref), 'cooked ' + dish) for dish, ref in cooked_dishes().items()]
+    for item, row in food_groups()['season']['dishes'].items():
+        if 'recipe' in row:
+            out.append((fid(item), 'seasoned %s with %s' % (row['of'], row['extra'])))
+            out.append((fid(row['recipe']), 'recipe seasoned %s with %s' % (row['of'], row['extra'])))
+    with open(STATION_SITES, encoding='utf-8') as f:
+        sites = json.load(f)['sites']
+    out += [(fid(row['ref']), 'site ' + name) for name, row in sites.items() if row.get('standBy') != 'server']
+    out += [(fid(row['ref']), 'quest site ' + name) for name, row in quest_content()['sites'].items()]
+    out += [(fid(row['ref']), 'driver ' + row['key']) for row in village_drivers()]
+    cells, refs = ferry_cabins(PLUGIN_MASTERS)
+    out += [(r.fid, r.editor_id()) for r in cells]
+    out += [(ref.fid, ref.editor_id()) for ref, _ in refs.values()]
+    doc, doors, _ = creation_cellar_plan()
+    out.append((fid(doc['cell']), 'ThornswoodCreationCellar'))
+    out += [(n, 'creation cellar placements') for n in range(fid(doc['refs']), fid(doc['refsEnd']))]
+    for town, door in doors.items():
+        out.append((fid(door['base']), 'ThornswoodCreationDoor' + town.title()))
+        out.append((fid(door['ref']), 'creation cellar door ' + town))
+    return out
 
 
 def group_type(g):
@@ -3427,8 +3496,7 @@ PLUGIN_MASTERS = ('Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm'
 PLUGIN_AUTHOR = 'Thornswood'
 HEDR_VERSION = 1.71
 NEXT_OBJECT_ID = 0x00E8005A
-GROUP_ORDER = (b'KYWD', b'ACTI', b'BOOK', b'DOOR', b'MISC', b'KEYM', b'FLOR', b'FURN', b'COBJ', b'NAVI', b'CELL', b'WRLD',
-               b'MGEF', b'ALCH', b'IMAD', b'CLFM')
+GROUP_ORDER = tuple(tag.encode('ascii') for tag, _ in KINDS)
 # A group header ends in eight bytes the game does not read: a date and
 # version control numbers in the Creation Kit's files. This writes them as
 # nothing; GROUP_STAMP is the last four, which new_group() takes.
@@ -3573,6 +3641,16 @@ def main():
         return 1
     plugin_masters = list(PLUGIN_MASTERS)
 
+    # THE FORM IDS, before anything is made: scripts\mods\content_ids.py.
+    claims = claimed_ids()
+    wrong = content_ids.problems(claims, tier_copies_end())
+    if wrong:
+        print('')
+        for line in wrong:
+            print('STOP. %s.' % line)
+        print('Nothing was written.')
+        return 1
+
     # THE SALVAGED REGISTER (#2553). See read_register().
     try:
         register = read_register(plugin_masters)
@@ -3600,7 +3678,7 @@ def main():
             return 1
         scrap.append(Rec(r.tag, r.flags, r.fid, r.extra, pack_subrecords([(t, b) for t, b in pairs if t != b'BNAM'])))
     own = thornswood_records(clam, scrap)
-    own += seasonal_records() + character_color_records()
+    own += seasonal_records() + topic_records()
     if len({r.fid for r in own}) != len(own):
         raise ValueError('Two authored records share a form ID')
     unmade = sorted(remade - set(r.fid for r in own))
@@ -3672,7 +3750,15 @@ def main():
         print('STOP. the creation cellar cannot be copied: %s. Nothing was written.' % e)
         return 1
 
-    records = own + house + wood + quality_made + seasoned_made + water_made + cellar_doors
+    # The topics' copies of the masters' records.
+    try:
+        topic_made = topic_master_records(args.masters, plugin_masters)
+    except (KeyError, ValueError) as e:
+        print('')
+        print('STOP. a record of scripts\\mods\\content_records cannot be copied: %s. Nothing was written.' % e)
+        return 1
+
+    records = own + house + wood + quality_made + seasoned_made + water_made + cellar_doors + topic_made
     by_edid = {}
     for r in records:
         other = by_edid.get(r.editor_id())
@@ -3827,7 +3913,7 @@ def main():
     for r in records:
         if r.tag not in GROUP_ORDER:
             print('')
-            print('STOP. %s %s is a %s, and GROUP_ORDER gives that type no place in the plugin. Give it one. '
+            print('STOP. %s %s is a %s, and KINDS gives that type no place in the plugin. Give it a row. '
                   'Nothing was written.' % (r.tag.decode(), r.editor_id(), r.tag.decode()))
             return 1
         if r.tag not in tags:
@@ -3873,16 +3959,26 @@ def main():
     description, unnamed = description_of(keys)
     if unnamed:
         print('')
-        print('STOP. %d record(s) the plugin would hold are named by no row of CONTENTS, so the header '
-              'could not say they are here (#2993). Add a row for them. Nothing was written.' % len(unnamed))
+        print('STOP. %d record(s) the plugin would hold are of a type with no row in KINDS, so the header '
+              'could not say they are here (#2993). Give the type a row. Nothing was written.' % len(unnamed))
         for key in unnamed:
             print('  %s' % key)
         return 1
     if len(description) + 1 > DESCRIPTION_MOST:
         print('')
         print('STOP. the header\'s description would be %d bytes with its end, and mod tools hold %d '
-              '(#2993). Shorten the words in CONTENTS. Nothing was written.'
+              '(#2993). Shorten the words in KINDS. Nothing was written.'
               % (len(description) + 1, DESCRIPTION_MOST))
+        return 1
+    # Every record of Thornswood's was among the ids checked at the start: one
+    # that was not is one the pull requests' own check cannot see either.
+    said = {fid for fid, _ in claims}
+    unsaid = [r for r in holds if r.fid >> 24 == own_index and r.fid not in said]
+    if unsaid:
+        print('')
+        for r in unsaid:
+            print('STOP. %s %s 0x%07X is not among claimed_ids().' % (r.tag.decode(), r.editor_id(), r.fid))
+        print('Nothing was written.')
         return 1
     built = len(holds) + len(copies) + len(tier_records)
     head = header(description, header_count(tree))
@@ -3898,6 +3994,7 @@ def main():
     print('  %d cooking quality records (#2906)' % len(quality_made))
     print('  %d seasoned dish and recipe records (#4610)' % len(seasoned_made))
     print('  %d river water records (#4790)' % len(water_made))
+    print('  %d records copied by the topics of scripts\\mods\\content_records' % len(topic_made))
     kinds = {}
     for r in want.values():
         b = struct.unpack_from('<I', dict(subrecords(r.data))[b'NAME'])[0]

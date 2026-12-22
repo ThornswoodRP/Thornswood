@@ -69,6 +69,11 @@
   Whether the release carries a merge is asked of git in -RepoDir, the checkout
   the Ship built from, so a shallow checkout, which cannot answer, is refused.
 
+  A HOTFIX (#9810) is the build Main ran plus one fix, a commit of its own
+  beside main's, so git says it holds what that build held and not the fix's
+  merge. Its commits say which merges they are (HotfixCommit.ps1), and those
+  are carried too.
+
   A DEV RELEASE (-Dev, #5199). A Dev test task is for developers, and goes
   up as soon as a dev release carries the fix (Patrick, 22 Oct), which was a
   hand step: done-on-merge.yml asked whoever saw the release to write it,
@@ -276,6 +281,18 @@ if ($g.Code -ne 0 -or -not $g.First) { Stop-Here "commit $Commit is not in $Repo
 $shipped = $g.First
 Say ("  the release was built from {0}" -f $shipped.Substring(0, 12)) 'DarkGray'
 
+# What a hotfix carries besides what it stands on, and the commit of main
+# under it (A HOTFIX, above).
+$fixes = @()
+$onMainAt = $shipped
+. (Join-Path $Here 'HotfixCommit.ps1')
+if (Read-HotfixStep $RepoDir $shipped) {
+    try { $hotfix = Read-HotfixCommit -Commit $shipped -RepoDir $RepoDir } catch { Stop-Here $_.Exception.Message }
+    $fixes = @($hotfix.Fixes)
+    $onMainAt = $hotfix.Base
+    Say ("  a hotfix on {0}, with {1}" -f $hotfix.Live.Substring(0, 12), (@($fixes | ForEach-Object { $_.Substring(0, 12) }) -join ', ')) 'DarkGray'
+}
+
 if (($Dev -and $DevDeployment -gt 0) -or (-not $Dev -and $MainDeployment -gt 0)) {
     $channel = if ($Dev) { 'Dev' } else { 'Main' }
     $deploymentId = if ($Dev) { $DevDeployment } else { $MainDeployment }
@@ -462,11 +479,12 @@ foreach ($card in $done) {
 
     $a = Invoke-Git @('merge-base', '--is-ancestor', $merge, $shipped)
     $held = (Invoke-Git @('rev-parse', '--verify', '--quiet', ($merge + '^{commit}'))).Code -eq 0
+    $carried = $a.Code -eq 0 -or $fixes -ccontains (Invoke-Git @('rev-parse', '--verify', '--quiet', ($merge + '^{commit}'))).First
     if ($a.Code -ne 0 -and $held -and $a.Code -ne 1) {
         Say ("  #{0}: git could not say whether {1} carries {2}: {3}" -f $n, $shipped.Substring(0, 12), $merge, (($a.Lines | Select-Object -Last 1) -join '')) 'Red'
         $trouble.Add("#$n"); continue
     }
-    if ($a.Code -ne 0) {
+    if (-not $carried) {
         # Not in this release. That is only "not yet" when the merge is on
         # main: after the shipped commit in this checkout, or else on main as
         # GitHub has it (a merge newer than this checkout's fetch, or a
@@ -475,7 +493,7 @@ foreach ($card in $done) {
         # ever without a word: the 21 issues in Done whose comments named
         # merge ids from before main's history was rewritten (#3684) did
         # exactly that through the main Ship of 31 Oct. Said as a stop instead.
-        $onMain = $held -and (Invoke-Git @('merge-base', '--is-ancestor', $shipped, $merge)).Code -eq 0
+        $onMain = $held -and (Invoke-Git @('merge-base', '--is-ancestor', $onMainAt, $merge)).Code -eq 0
         $why = ''
         if (-not $onMain) {
             try {
