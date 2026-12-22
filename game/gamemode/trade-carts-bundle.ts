@@ -187,7 +187,7 @@ function stopView(input) {
       if (h.sailing.to === stop.key) {
         var mine = same(h.sailing.driver, me);
         var left = Math.max(0, Math.ceil((h.sailing.arriveAt - now) / MINUTE));
-        incoming.push({ id: id, from: nameOfStop(reg.routes, h.sailing.from), dueIn: left,
+        incoming.push({ id: id, from: nameOfStop(reg.routes, h.sailing.from), driver: h.sailing.driver ? (mine ? 'You' : nameOf(h.sailing.driver) || 'Somebody') : '', dueIn: left,
                         dueMs: Math.max(0,h.sailing.arriveAt-now), mine: mine, canPullIn: mine && left === 0 });
       }
       return;
@@ -250,13 +250,14 @@ function raidView(input) {
 }
 
 /* The carts on the road, for the staff panel: where from and to, how long left, and whether a driver is still named. */
-function onRoad(reg, now) {
+function onRoad(reg, now, nameOf) {
   var out = [];
   Object.keys(reg.state.holds).sort().forEach(function (id) {
     var s = reg.state.holds[id].sailing;
     if (!s) { return; }
     out.push({ id: id, from: nameOfStop(reg.routes, s.from), to: nameOfStop(reg.routes, s.to),
                dueIn: Math.max(0, Math.ceil((s.arriveAt - now) / MINUTE)), dueMs:Math.max(0,s.arriveAt-now), driver: !!s.driver,
+               driverName: s.driver && nameOf ? nameOf(s.driver) || 'Somebody' : '',
                raids: reg.state.holds[id].outs.filter(function(o){ return o.how==='taken' && o.receipt!==null && o.at>=s.at; }).length });
   });
   return out;
@@ -525,7 +526,7 @@ return module.exports;
     function pushRaid(actorId, said) {
       var s = sessions[actorId];
       var v = TRADE_CARTS.raidView({ reg: reg, cart: s.cart, driverName: H.nameOf(H.partyOf(s.driver)), itemName: H.itemName });
-      if (v.open) { v.note = said || ''; return push(actorId, v); }
+      if (v.open) { v.note = said || ''; v.taken = (s.taken || []).slice(); return push(actorId, v); }
       sessions[actorId] = null;
       if (said) { tell(actorId, said); }
       return push(actorId, { open: false, kind: 'cart', word: TRADE_CARTS.WORD });
@@ -535,7 +536,7 @@ return module.exports;
                                    { nameOf: H.nameOf, itemName: H.itemName });
       v.kind = 'cart';
       v.word = TRADE_CARTS.WORD;
-      v.onRoad = TRADE_CARTS.onRoad(reg, Date.now());
+      v.onRoad = TRADE_CARTS.onRoad(reg, Date.now(), H.nameOf);
       var counts = reg.ships.roadRaidCounts(reg.state);
       v.inForce.routes.forEach(function (r) { r.raids = counts[r.from + '>' + r.to] || 0; });
       v.note = said || '';
@@ -655,6 +656,7 @@ return module.exports;
       var cart = raidable(actorId, s.driver);
       if (cart !== s.cart) { throw new Error('That is not the cart you were at.'); }
       var took = handOut(actorId, cart, w.line, w.count, 'taken');
+      (s.taken = s.taken || []).push(took.entry.count + ' ' + H.itemName(took.entry));
       if (online(s.driver)) {
         tellDriver(s.driver, cart, took);
         clog('a cart on the road was raided');

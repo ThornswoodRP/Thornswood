@@ -247,6 +247,7 @@ Staff.
 | `/silence <person> [length] [why]` | Stops their voice, what they type, the words above their head and the speaking mark. Takes minutes or the same length forms as `/ban`, such as `30m`, `2h` or `1d`, capped at one day. Defaults to 30 minutes when no length is given; invalid or permanent lengths are refused. Their name stays |
 | `/unsilence <person>` | Lets them speak again |
 | `/kick <person> [why]` | Tells them, then ends their session four seconds later |
+| `/watchtrade <person>` | Admins, or a role given Trade log: opens the trade they are in, to read only, and follows it until it ends or you press Close. The two are not told. Each watch is on the staff record with both names (Patrick, 21 Dec) |
 
 A freeze and a silence are on the person, not only the character staff named (#4640). A silence covers every character of their account on this server. While one of their characters is frozen, any other character of theirs that comes into the world has its session ended with a line telling them to come back on the frozen one and wait. `/unfreeze` or `/unsilence` on any of their characters lifts it, and nobody can lift one on themselves from another of their own characters. Freezes and timed silences are saved before a command reports success. A restart does not renew a silence: its original deadline still applies. A profile number works for `/unfreeze` and `/unsilence` while that person is offline; you cannot release your own restraint.
 

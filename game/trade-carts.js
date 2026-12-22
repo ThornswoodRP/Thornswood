@@ -183,7 +183,7 @@ function stopView(input) {
       if (h.sailing.to === stop.key) {
         var mine = same(h.sailing.driver, me);
         var left = Math.max(0, Math.ceil((h.sailing.arriveAt - now) / MINUTE));
-        incoming.push({ id: id, from: nameOfStop(reg.routes, h.sailing.from), dueIn: left,
+        incoming.push({ id: id, from: nameOfStop(reg.routes, h.sailing.from), driver: h.sailing.driver ? (mine ? 'You' : nameOf(h.sailing.driver) || 'Somebody') : '', dueIn: left,
                         dueMs: Math.max(0,h.sailing.arriveAt-now), mine: mine, canPullIn: mine && left === 0 });
       }
       return;
@@ -246,13 +246,14 @@ function raidView(input) {
 }
 
 /* The carts on the road, for the staff panel: where from and to, how long left, and whether a driver is still named. */
-function onRoad(reg, now) {
+function onRoad(reg, now, nameOf) {
   var out = [];
   Object.keys(reg.state.holds).sort().forEach(function (id) {
     var s = reg.state.holds[id].sailing;
     if (!s) { return; }
     out.push({ id: id, from: nameOfStop(reg.routes, s.from), to: nameOfStop(reg.routes, s.to),
                dueIn: Math.max(0, Math.ceil((s.arriveAt - now) / MINUTE)), dueMs:Math.max(0,s.arriveAt-now), driver: !!s.driver,
+               driverName: s.driver && nameOf ? nameOf(s.driver) || 'Somebody' : '',
                raids: reg.state.holds[id].outs.filter(function(o){ return o.how==='taken' && o.receipt!==null && o.at>=s.at; }).length });
   });
   return out;

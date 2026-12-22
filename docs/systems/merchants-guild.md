@@ -185,7 +185,13 @@ ordinary NPC property is a projection of the private ledger and cannot
 replace it as the authority.
 
 Exact counts and places are in [Merchant trader counts](merchant-traders.md).
-Pressing E on a trader opens the panel. The two CWGuardTemplates
+Pressing E on a trader opens the panel. It opens on the guild's work, or on
+the trade where that trader has no work, with the trader's purse at the
+top for everybody. Each price says whose list it is off, this hold's own
+or the mean of the others'. Food shows the days it has left. Somebody on
+staff who may read the trade log has a Sales record there too: that
+trader's last 40 finished trades and paid commissions, who, what and how
+much, kept in `private/merchant-sales.json`. The two CWGuardTemplates
 quartermasters are priced: the Imperial one as Haafingar, the Stormcloak
 one as Eastmarch. Their cell is not in a hold. The guild site for each
 hold is below. A later walk can move a spot. Traders are not moved by it.

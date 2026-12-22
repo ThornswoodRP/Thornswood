@@ -342,8 +342,8 @@ function staffView(cargo, reg, draft, crate, names) {
     var h = reg.state.holds[id];
     (holdsAt[h.port] = holdsAt[h.port] || []).push({ id: id, sailing: !!h.sailing });
     // Every ship, where it stands or where it is bound, for staff to move (#4686).
-    ships.push(h.sailing ? { id: id, from: placeName(h.sailing.from), to: placeName(h.sailing.to), bound: h.sailing.to, left: h.sailing.from }
-                         : { id: id, at: placeName(h.port), port: h.port });
+    ships.push(Object.assign({ used: reg.ships.used(reg.state, id), max: reg.ships.MAX_LINES }, h.sailing ? { id: id, from: placeName(h.sailing.from), to: placeName(h.sailing.to), bound: h.sailing.to, left: h.sailing.from }
+                         : { id: id, at: placeName(h.port), port: h.port }));
   });
   return {
     open: true, mode: 'staff',
@@ -377,7 +377,7 @@ function staffView(cargo, reg, draft, crate, names) {
     itemName  function (entry) -> the name of a piece
     now       the time
   Everything aboard a docked hold is shown to whoever opened it, because
-  anyone there can take it (Patrick's A). Who a line is for is shown only to
+  anyone there can take it (Patrick's A). Who a line is for, and who loaded it, is shown only to
   whoever it concerns: the one it is for, the one who loaded it, and staff
   (input.staff). Anybody else reads someone else.
 */
@@ -413,6 +413,7 @@ function dockView(input) {
       return {
         line: l.line, item: itemName(l.entry), count: l.entry.count,
         forName: !l.for ? 'nobody now' : (mine ? 'you' : (concerns ? (nameOf(l.for) || 'someone') : 'someone else')),
+        byName: !l.by ? 'nobody now' : (loaded ? 'you' : (concerns ? (nameOf(l.by) || 'someone') : 'someone else')),
         canCollect: canCollect,
         canReturn: canReturn,
         canTake: !canCollect && !canReturn,

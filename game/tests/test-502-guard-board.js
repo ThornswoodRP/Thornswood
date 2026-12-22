@@ -185,23 +185,23 @@ function drawn(view, profileId) {
   p.win.thornswoodBoard.setData({ me: profileId, board: view });
   p.win.thornswoodBoard.open();
   const root = p.doc.getElementById('ts-board');
-  const buttons = root.querySelectorAll('[data-do="unpin"]');
-  const button = buttons[0];
-  const ev = p.fire(button, 'click', '');
-  if (!ev.defaultPrevented && button.onclick) button.onclick.call(button, ev);
-  yes('mounted Take down controls need a fresh confirming press for profile ' + profileId,
-    buttons.length > 0 && buttons.every(b => root.contains(b) && typeof b.onclick === 'function') &&
-    p.sent.length === 0 && /again/i.test(button.textContent));
-  return root.querySelector('.body').innerHTML;
+  // Each paper is read on its own sheet, and that is where it comes down.
+  let offered = 0, armed = true;
+  view.wall.forEach(function (row) {
+    p.doc.querySelector('[data-read="w' + row.n + '"]').click();
+    const button = root.querySelector('[data-do="unpin"]');
+    if (button) { offered++; button.click(); armed = armed && p.sent.length === 0 && /again/i.test(button.textContent); }
+    p.doc.querySelector('[data-do="back"]').click();
+  });
+  yes('Take it down needs a second press for profile ' + profileId, offered > 0 && armed);
+  return offered;
 }
-let html = '';
-try { html = drawn(pW, GUARD_W.pid); } catch (e) { console.log('      threw: ' + e); }
-const downs = (html.match(/data-do="unpin"/g) || []).length;
-yes('B3 the board page draws Take down on every post for the guard (' + downs + ' of ' + pW.wall.length + ')',
+let downs = 0;
+try { downs = drawn(pW, GUARD_W.pid); } catch (e) { console.log('      threw: ' + e); }
+yes('B3 the board page offers Take it down on every paper for the guard (' + downs + ' of ' + pW.wall.length + ')',
     pW.wall.length === 5 && downs === 5);
-let htmlA = '';
-try { htmlA = drawn(pA, ALICE.pid); } catch (e) { console.log('      threw: ' + e); }
-const downsA = (htmlA.match(/data-do="unpin"/g) || []).length;
+let downsA = 0;
+try { downsA = drawn(pA, ALICE.pid); } catch (e) { console.log('      threw: ' + e); }
 yes('B4 and for anybody else only on what is theirs to take down (' + downsA + ' for Alice)', downsA === 3);
 
 // --------------------------------------------------- a guard of another hold

@@ -164,7 +164,7 @@ try {
   // ================================================================== V
   const ui = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-ship.js'), 'utf8');
   yes('V1 the panel has They have it and Put it back aboard, each sending /ship settle with its piece',
-      /btn\('They have it', 'data-act="settle" data-how="have"/.test(ui) && /btn\('Put it back aboard', 'data-act="settle" data-how="back"/.test(ui) &&
+      /button\('They have it', '', 'data-act="settle" data-how="have"/.test(ui) && /button\('Put it back aboard', '', 'data-act="settle" data-how="back"/.test(ui) &&
       /'settle ' \+ h \+ ' ' \+ el\.getAttribute\('data-out'\)/.test(ui));
   const cmds = fs.readFileSync(path.join(REPO, 'docs', 'guide', 'staff-commands.md'), 'utf8');
   const list = fs.readFileSync(path.join(REPO, 'docs', 'systems', 'commands.md'), 'utf8');

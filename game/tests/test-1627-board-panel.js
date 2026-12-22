@@ -94,7 +94,7 @@ function fn(name) {
 const NAMES = ['payHeld', 'sealed', 'letterAddressee', 'letterAddressees', 'letterToPid', 'validLetterWords',
                'submitBoard', 'boardOwnerMatches', 'boardSubmissionCut', 'postWords', 'post', 'board', 'take',
                'jobsOf', 'dropJob', 'takedown', 'unpin', 'postLetter', 'deliver', 'letterReach',
-               'boardHere', 'nearestBoard', 'wallOf', 'boardPanel', 'boardsView', 'moveBoard', 'command',
+               'boardHere', 'nearestBoard', 'boardPlace', 'boardTakings', 'postedOf', 'haulsOnRoad', 'postsFor', 'wallOf', 'boardPanel', 'boardsView', 'moveBoard', 'command',
                'haulTenth', 'haulText',
                // Who is in the world, for the tick that pays what is owed into a pack (#4258).
                'profileOf', 'onlineActorOf'];
@@ -321,8 +321,8 @@ attempt('J\'s Boards tab', function () {
       quiet === '' && s.pushed.length === pushedBefore + 1 && s.pushed[s.pushed.length - 1] === CYRUS.actor);
   yes('J4 J reads Whiterun\'s wall from anywhere', !!v.read && v.read.hold === 'whiterun' && v.read.where === 'Whiterun');
   const ns = v.read.wall.map(function (r) { return r.n; }).join(',');
-  yes('J5 the wall is the newest ten still up, numbered by their real place, with the gap kept',
-      ns === '12,10,9,8,7,6,5,4,3,2' && v.read.older === 1);
+  yes('J5 the wall is everything still up, newest first, numbered by its real place, with the gap kept',
+      ns === '12,10,9,8,7,6,5,4,3,2,1' && v.read.older === 0);
   yes('J6 a job shows Taken without exposing names', v.read.wall[0].job === true && v.read.wall[0].taken === 'Taken' &&
       v.read.wall[0].title === 'Clear the cellar' && v.read.wall[0].text === 'Rats, and a lot of them.' &&
       v.read.wall[0].reward === 5 && v.read.wall[0].name === 'Alice');
@@ -367,7 +367,7 @@ attempt('the board panel', function () {
   const s = boot({}, w);
   s.say(ALICE, '/job 5 Fetch firewood :: Ten logs, split.');
   s.say(BOB, '/take 1');
-  for (let i = 1; i <= 11; i++) { s.say(ALICE, '/notice Notice ' + i + ' :: Notice number ' + i + '.'); }
+  for (let i = 1; i <= 41; i++) { s.say(ALICE, '/notice Notice ' + i + ' :: Notice number ' + i + '.'); }
   w.move(ALICE, RIFTEN_WORLD, s.boards.riften.pos);
   s.say(ALICE, '/job 5 Guard the gate :: Until the bells.');
   w.move(BOB, RIFTEN_WORLD, s.boards.riften.pos);
@@ -375,8 +375,8 @@ attempt('the board panel', function () {
   w.move(BOB, WHITERUN_WORLD, WHITERUN);
 
   const panel = s.boardPanel(BOB.actor, BOB.pid);
-  yes('P1 the job Bob took is older than the newest ten, so it is not on the wall',
-      panel.wall.length === 10 && panel.wall.every(function (r) { return r.n !== 1; }) && panel.older === 2);
+  yes('P1 the job Bob took is older than the newest forty, so it is not on the wall',
+      panel.wall.length === 40 && panel.wall.every(function (r) { return r.n !== 1; }) && panel.older === 2);
   const mine = panel.jobs.map(function (j) { return j.hold + ' ' + j.n; }).sort().join(',');
   yes('P2 Your jobs on the panel still has it, and Riften\'s too, with where each one is',
       mine === 'riften 1,whiterun 1' &&
@@ -407,18 +407,46 @@ attempt('the panels', function () {
   let parses = true;
   try { new vm.Script(page); new vm.Script(journal); } catch (e) { parses = false; }
   yes('U1 both pages parse', parses);
-  yes('U2 the board panel has Your jobs, with Put it back only on this board\'s rows',
-      page.includes('Your jobs</h3>') &&
-      /if \(mine\.hold === b\.hold\) \{\s*out \+= '<button data-do="drop" data-n="'/.test(page) &&
-      page.indexOf("if (verb === 'drop' && n) { net('/dropjob ' + n); return; }") !== -1);
-  yes('U3 and the line that counts the older ones', /var older = Number\(b\.older\) \|\| 0;/.test(page) &&
-      /older ones are/.test(page));
-  yes('U4 the panel still posts, takes and takes down with its buttons',
-      page.indexOf("var line = '/board-post-v1 ' + JSON.stringify([draft.kind, rewardValue, title, text, b.hold]);") !== -1 &&
-      page.indexOf('rewardValue = Number(reward);') !== -1 && page.indexOf('net(line);') !== -1 &&
-      page.indexOf("net('/take ") !== -1 &&
-      page.indexOf("if (verb === 'unpin' && n) { confirmTakedown(this, n); return; }") !== -1 &&
-      page.indexOf("line: '/board-unpin-v1 ' + JSON.stringify([b.hold, row.n, row.at])") !== -1);
+  // The board's own page, run: what is on it and what each button sends.
+  const board = require('../../tests/fixtures/panel-page')();
+  board.run('board', page);
+  const paper = function (n, more) {
+    return Object.assign({ n: n, at: 1000 + n, name: 'Alice', title: 'Paper ' + n, text: 'Words ' + n, reward: 0, taken: '' }, more || {});
+  };
+  board.win.thornswoodBoard.setData({ me: 7, board: { here: true, hold: 'whiterun', where: 'Whiterun', x: 1, y: 2, z: 3, older: 3,
+    wall: [paper(5, { job: true, reward: 9 }), paper(4, { mine: true })], dests: [], arrivals: [], submit: [],
+    jobs: [{ hold: 'whiterun', where: 'Whiterun', n: 2, title: 'Near', text: 'Here', name: 'Alice', reward: 5 },
+      { hold: 'riften', where: 'Riften', n: 1, title: 'Far', text: 'There', name: 'Alice', reward: 5 }] } });
+  board.win.thornswoodBoard.open();
+  const at = function (sel) { return board.doc.querySelector(sel); };
+  const lastSent = function () { return board.sent[board.sent.length - 1]; };
+  yes('U3 the wall counts the older ones it does not show', /3 older/.test(board.doc.body.textContent));
+  at('[data-section="jobs"]').click();
+  const handBack = board.doc.querySelectorAll('[data-do="drop"]');
+  yes('U2 My jobs lists every job taken, with Hand it back only on this board\'s rows',
+      handBack.length === 1 && handBack[0].getAttribute('data-n') === '2' && /At Riften/.test(board.doc.body.textContent));
+  handBack[0].click();
+  yes('U2 and it hands that one back', lastSent() === '/dropjob 2');
+  at('[data-do="back"]').click();
+  at('[data-read="w5"]').click();
+  at('[data-do="take"]').click();
+  yes('U4 a job is read and taken on its own paper', lastSent() === '/take 5');
+  at('[data-read="w4"]').click();
+  at('[data-do="unpin"]').click();
+  const once = lastSent();
+  at('[data-do="unpin"]').click();
+  yes('U4 a paper of your own comes down on the second press, by its hold, number and time',
+      once === '/take 5' && lastSent() === '/board-unpin-v1 ' + JSON.stringify(['whiterun', 4, 1004]));
+  at('[data-do="back"]').click();
+  at('[data-do="compose"]').click();
+  at('[data-kind="job"]').click();
+  [['title', 'Chop wood'], ['text', 'Ten logs.'], ['reward', '12']].forEach(function (f) {
+    const box = board.doc.getElementById('ts-board-' + f[0]);
+    box.value = f[1]; board.fire(box, 'input');
+  });
+  at('[data-do="send"]').click();
+  yes('U4 a job is pinned with its pay, title, words and board',
+      lastSent() === '/board-post-v1 ' + JSON.stringify(['job', 12, 'Chop wood', 'Ten logs.', 'whiterun']));
   const boardView = { journals: [{ id: 'j', title: 'Journal', pages: [{ id: 'p', title: 'Page', text: 'Saved' }] }],
     boards: { list: [{ hold: 'whiterun', where: 'Whiterun' }] } };
   const editor = require('../../tests/fixtures/journal-editor')({ journalId: 'j', pageId: 'p', view: () => boardView });

@@ -122,12 +122,12 @@ const OPEN = {
 };
 // Where each script is, for the page to read itself (tests/chrome-audio.js:
 // nothing read from disk goes over the DevTools socket, CodeQL alert 334).
-const sources = { bridge: C.fileUrl(path.join(UI, 'thornswood-bridge.js')), panels: {} };
+const sources = { bridge: C.fileUrl(path.join(UI, 'thornswood-bridge.js')), kit: C.fileUrl(path.join(UI, 'thornswood-kit.js')), panels: {} };
 for (const k of Object.keys(OPEN)) { const f = k.split(' ')[0]; sources.panels[f] = C.fileUrl(path.join(UI, f)); }
 
 function expression() {
   return C.readText + ';\n(' + (async function (AT, OPEN) {
-    var S = { bridge: readText(AT.bridge), panels: {} };
+    var S = { bridge: readText(AT.bridge), kit: readText(AT.kit), panels: {} };
     Object.keys(AT.panels).forEach(function (f) { S.panels[f] = readText(AT.panels[f]); });
     function frame() {
       return new Promise(function (ok) {
@@ -159,6 +159,7 @@ function expression() {
         win.skyrimPlatform = { sendMessage: function () {} };
         win.THORNSWOOD = {};
         win.eval(S.bridge);
+        win.eval(S.kit);
         win.eval(S.panels[keys[k].split(' ')[0]]);
         win.eval(OPEN[keys[k]]);
         await tick(win);

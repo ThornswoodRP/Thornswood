@@ -1395,6 +1395,11 @@ function thornswoodBooks(env) {
     if (!active || !validHold(name)) { return { buy: null, sell: null }; }
     return itemPrice(name, itemKey(item));
   }
+  // 'hold' when this hold's own lists price it, 'others' when it is the mean of the other holds'.
+  function priceFrom(hold, item) {
+    var name = String(hold || '').toLowerCase();
+    return active && validHold(name) && holdPair(name, itemKey(item)) ? 'hold' : 'others';
+  }
 
   function submit(actorId, pid, words) {
     var taken = splitBook(pid, words, function (b, p) { return hasPerm(b, p, 'Prices') || frozenFor(b, p); });
@@ -1425,6 +1430,34 @@ function thornswoodBooks(env) {
     return 'Submitted ' + taken.book.name + ' to ' + hold + '\'s box. The list stays in the book.';
   }
 
+  /*
+    PIN THE PRICE LIST, off the notice board: every changed price and the list
+    onto the hold's board in one press, or none of it. The list is JSON, each
+    line [item, buy, sell]; an item it does not name keeps its price.
+  */
+  function pinPrices(actorId, pid, words) {
+    var book = byId(words[0]), lines;
+    try { lines = JSON.parse(words.slice(1).join(' ')); } catch (e) { lines = null; }
+    if (!book || !canSee(book, pid) || !Array.isArray(lines) || lines.length > MAX_PRICES) { return 'That price list cannot be read. Nothing was pinned.'; }
+    if (frozenFor(book, pid)) { return frozenWhy(book); }
+    if (!hasPerm(book, pid, 'Prices')) { return 'You cannot set prices in that book.'; }
+    var next = copyPrices(book), why = '';
+    lines.forEach(function (line) {
+      var row = Array.isArray(line) && next.filter(function (p) { return p.name === line[0]; })[0];
+      var buy = parseGold(line && line[1]), sell = parseGold(line && line[2]);
+      if (!row) { why = why || 'The price list changed. Look at it again.'; return; }
+      if (!buy.ok || !sell.ok) { why = why || 'A price is a whole number of gold, or a blank.'; return; }
+      if (buy.n !== null && sell.n !== null && buy.n > sell.n) { why = why || row.name + ': the buy price cannot be above the sell price.'; return; }
+      row.buy = buy.n; row.sell = sell.n;
+    });
+    if (why) { return why; }
+    var had = book.prices;
+    book.prices = next;
+    var said = submit(actorId, pid, [book.id]);
+    if (String(said).indexOf('Submitted ') !== 0) { book.prices = had; }
+    return said;
+  }
+
   function command(ctx) {
     var parts = (ctx && ctx.parts) || [];
     var sub = String(parts[1] || '').toLowerCase();
@@ -1435,8 +1468,8 @@ function thornswoodBooks(env) {
     if (sub === 'new') {
       return found(actorId, pid, String(parts[2] || '').toLowerCase(), parts.slice(3).join(' '));
     }
-    if (sub === 'submit') {
-      var said = submit(actorId, pid, words);
+    if (sub === 'submit' || sub === 'pin') {
+      var said = sub === 'pin' ? pinPrices(actorId, pid, words) : submit(actorId, pid, words);
       if (String(said).indexOf('Submitted ') === 0) {
         try {
           var soc = g.__thornswoodSocial;
@@ -1700,6 +1733,7 @@ function thornswoodBooks(env) {
       return out;
     },
     guildPrice: guildPrice,
+    priceFrom: priceFrom,
     catalog: catalog,
     rewardPrice: rewardPrice,
     ledgers: function () { return active ? JSON.parse(JSON.stringify(ledgers)) : {}; }

@@ -17,6 +17,11 @@
   game/gamemode.js) and sends one back. Nobody is told to type that line:
   no chat commands for what people do (Patrick, 4 October).
 
+  With mode staff or steward it is the fares instead, opened from the Office
+  page: a Steward's own hold beside the default, and for staff every default,
+  every hold, and each driver with Stop, Start and Go to ('/to <stop>', the
+  staff command that already takes a stop's name).
+
   setData with open set asks the plugin for the panel ('ride:wants') rather
   than opening it. A server-confirmed driver ID lets the plugin resolve the
   correct local reference and close the obsolete conversation. The plugin opens it, and
@@ -30,7 +35,7 @@
   var ID = 'ts-ride';
   var data = null;
   var shown = false;
-  var root = null, voyageHud = null, voyageClock = 0, departClock = 0;
+  var root = null, voyageHud = null, voyageClock = 0;
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'ride:' + what); }
@@ -47,167 +52,148 @@
     return false;
   }
 
-  function esc(s) {
-    return String(s == null ? '' : s)
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
+  var K = window.thornswoodKit, esc = K.esc;
+  /* A carriage leaves every two minutes: once the count runs out it starts again. */
+  var LEAVES_MS = 120000;
+  var tab = 'all', armed = '', stop = null, leavesAt = 0;
 
-  /*
-    THE LOOK IS THE NOTICE BOARD'S, which is the party panel's. Every colour
-    below is one that panel already uses. No :hover and no transitions.
-  */
-  var CSS = [
-    '#' + ID + '{position:fixed;inset:0;z-index:2147483000;display:none;',
-    '  background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%);',
-    '  font-family:"Palatino Linotype",Palatino,Georgia,serif;color:#d9cfb4}',
-    '#' + ID + '.on{display:grid;place-items:center}',
+  // The look is thornswood-kit.js's; these are the few things only this panel has.
+  var CSS = K.css(ID, 760) + '\n' + [
     '#ts-ride-voyage{position:fixed;right:35px;bottom:130px;width:260px;padding:10px;color:#f6e9c8;background:#17120d;border:1px solid #c6aa6d;z-index:2147482000;font:16px Georgia,serif;pointer-events:none}',
     '#ts-ride-voyage i{display:block;height:4px;background:#e9d19b;margin-top:7px}',
-    '#' + ID + ' .panel{width:560px;max-width:calc(100vw - 48px);max-height:calc(100vh - 48px);',
-    '  display:grid;grid-template-rows:auto 1fr auto;',
-    '  background:rgba(11,10,8,.94);border:1px solid rgba(198,170,109,.42);',
-    '  outline:1px solid rgba(198,170,109,.14);outline-offset:4px;',
-    '  box-shadow:0 24px 80px rgba(0,0,0,.7);overflow:hidden}',
-    '#' + ID + ' h2{margin:0;padding:18px 24px 14px;font-size:26px;font-weight:normal;line-height:1.1;',
-    '  color:#f6e9c8;border-bottom:1px solid rgba(198,170,109,.22);display:flex;align-items:baseline;gap:14px}',
-    '#' + ID + ' h2 .sub{font-size:14px;color:rgba(217,207,180,.7);font-style:italic}',
-    '#' + ID + ' .body{overflow:auto;padding:16px 24px;display:block;font-size:16px}',
-    '#' + ID + ' .foot{padding:12px 24px;border-top:1px solid rgba(198,170,109,.22);',
-    '  display:flex;gap:10px;align-items:center;justify-content:flex-end}',
-    '#' + ID + ' .row{display:flex;align-items:center;gap:10px;padding:10px 12px;flex-wrap:wrap;',
-    '  border:1px solid rgba(198,170,109,.30);background:rgba(0,0,0,.20);margin-bottom:8px}',
-    '#' + ID + ' .row .nm{flex:1;min-width:160px;font-size:16px;line-height:1.35}',
-    '#' + ID + ' h3{font-size:14px;color:#c6aa6d;letter-spacing:.08em;margin:14px 0 7px}',
-    '#' + ID + ' input[type=number]{max-width:68px;padding:6px;color:#f6e9c8;background:#18130e;border:1px solid #b29a65;font:15px Georgia,serif}',
-    '#' + ID + ' .row .fare{color:#e9d19b;white-space:nowrap}',
-    '#' + ID + ' button{font-family:inherit;font-style:normal;font-weight:normal;cursor:pointer;',
-    '  border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);color:#e9d19b;',
-    '  padding:6px 12px;font-size:15px;line-height:20px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}',
-    '#' + ID + ' button.go{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
-    '#' + ID + ' button:disabled{opacity:.45}',
-    '#' + ID + ' .said{color:#f6e9c8;padding:8px 12px;margin-bottom:12px;',
-    '  border:1px solid rgba(198,170,109,.42);background:rgba(0,0,0,.30)}',
-    '#' + ID + ' .none{color:rgba(217,207,180,.7);font-style:italic;padding:6px 2px}',
-    '#' + ID + ' .note{color:rgba(217,207,180,.7);font-size:12.5px;line-height:1.5;margin-top:8px}',
-    '#' + ID + ' ::-webkit-scrollbar{width:10px;height:10px}',
-    '#' + ID + ' ::-webkit-scrollbar-track{background:rgba(0,0,0,.25)}',
-    '#' + ID + ' ::-webkit-scrollbar-thumb{background:rgba(198,170,109,.35);border:2px solid transparent;',
-    '  background-clip:padding-box;border-radius:6px}',
-    '#' + ID + ' ::-webkit-scrollbar-corner{background:transparent}'
+    '#' + ID + ' .purse{font:18px/1.2 var(--head);color:var(--bright)}',
+    '#' + ID + ' tr.grp td{font:14px/1.4 var(--head);color:var(--acc);padding-top:12px}',
+    '#' + ID + ' .fare{font-weight:600;color:var(--acc);white-space:nowrap}'
   ].join('\n');
 
   function build() {
     if (root) { return; }
-    var style = document.createElement('style');
-    style.textContent = CSS;
-    document.head.appendChild(style);
-    root = document.createElement('div');
-    root.id = ID;
-    root.innerHTML =
-      '<div class="panel"><h2>Driver</h2><div class="body"></div>' +
-      '<div class="foot"><button data-do="close">Step back</button></div></div>';
-    document.body.appendChild(root);
-    root.addEventListener('click', function (e) {
-      if (e.target === root) { close(); }
-    });
-    var foot = root.querySelector('.foot button');
-    if (foot) { foot.onclick = function () { close(); }; }
+    root = K.mount(ID, 'Driver', CSS, close);
   }
 
   // In place, so the focused control outlasts the update (#4475).
   function put(host, html, subject) {
     if (window.thornswoodDialog) { window.thornswoodDialog.patch(host, html, subject); } else { host.innerHTML = html; }
   }
+  function part(name) { return root.querySelector('#' + ID + '-' + name); }
+  function tabs(list) {
+    return '<div class="tabs">' + list.map(function (t) {
+      return '<button type="button" data-tab="' + t[0] + '" aria-pressed="' + (tab === t[0]) + '"' + (tab === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>';
+    }).join('') + '</div>';
+  }
+  /* A row's name against what is typed in the find box. */
+  function hides(name) {
+    var box = document.getElementById(ID + '-find');
+    return String(name).toLowerCase().indexOf(String((box && box.value) || '').trim().toLowerCase()) < 0 ? ' hidden' : '';
+  }
+  function wire(body) {
+    var list = body.querySelectorAll('[data-tab]');
+    for (var t = 0; t < list.length; t++) { list[t].onclick = function () { tab = this.getAttribute('data-tab'); armed = ''; draw(); }; }
+    var box = document.getElementById(ID + '-find');
+    if (box) { box.oninput = draw; }
+  }
 
   function draw() {
     if (!root) { return; }
-    var title = root.querySelector('h2');
-    var body = root.querySelector('.body');
-    var d = data || {};
-    if (d.mode === 'staff' || d.mode === 'steward') { drawControl(title,body,d); return; }
-    title.innerHTML = esc(d.driver || 'Driver') +
-      ' <span class="sub">' + esc((d.what || '') + (d.from ? ' from ' + d.from : '')) + '</span>';
-    var out = '';
-    if (d.note) { out += '<div class="said">' + esc(d.note) + '</div>'; }
-    if (d.leavesMs) out+='<div class="said" id="ts-ride-leaves">Leaves soon</div>';
-    var stops = (d.stops || []).slice().sort(function(a,b) {
-      return Number(b.key===d.last)-Number(a.key===d.last) || String(a.hold||'').localeCompare(String(b.hold||'')) || (a.hold ? a.name.localeCompare(b.name) : 0);
+    var body = part('body'), d = data || {};
+    part('close').textContent = d.mode ? 'Close' : 'Walk away';
+    if (d.mode === 'staff' || d.mode === 'steward') { drawControl(body, d); return; }
+    part('title').textContent = d.driver || 'Driver';
+    part('sub').textContent = String(d.what || '') + (d.from ? ' from ' + d.from : '');
+    while (leavesAt && leavesAt <= Date.now()) { leavesAt += LEAVES_MS; }
+    put(part('extra'), (leavesAt ? '<span class="dim">Leaves in ' + K.until(leavesAt - Date.now(), 'ms') + '</span>' : '') +
+      (d.gold == null ? '' : '<span class="dim">You carry</span><span class="purse">' + esc(d.gold) + '</span><span class="dim">gold</span>'), '');
+    var all = d.stops || [];
+    var here = function (stop) { return stop.hold === d.hold; };
+    var stops = all.filter(function (stop) { return tab === 'all' || (tab === 'near') === here(stop); }).sort(function (a, b) {
+      return Number(b.key === d.last) - Number(a.key === d.last) || Number(here(b)) - Number(here(a)) ||
+        String(a.hold || '').localeCompare(String(b.hold || '')) || a.name.localeCompare(b.name);
     });
-    if (!stops.length) { out += '<div class="none">This driver goes nowhere from here.</div>'; }
-    var group = '';
-    for (var i = 0; i < stops.length; i++) {
-      var stop = stops[i], label = stop.key && stop.key===d.last?'Your last stop':stop.hold || '';
-      if (label !== group) { group=label; out += '<h3>'+esc(label)+'</h3>'; }
-      out += '<div class="row" data-row-key="' + esc(stop.name) + '"><span class="nm">' + esc(stop.name) +
-        (stop.driver ? '<br><small>'+esc(stop.driver)+'</small>' : '') + '</span>' +
-        (stop.minutes ? '<span>'+esc(stop.minutes)+' min</span>' : '') +
-        '<span class="fare">' + esc(stop.fare) + ' gold</span>' +
-        '<button class="go" data-focus-key="' + esc(stop.name) + '" data-n="' + (d.stops || []).indexOf(stop) + '">' + (d.ferry?'Pay and sail':'Ride') + '</button></div>';
-    }
-    out += '<div class="note">The fare is shared by the departing and receiving courts; the remaining share is removed. ' +
-      'If the gold is not in your pack, you do not move and nothing is taken.</div>';
-    put(body, out, d.driver || '');
-    if (departClock) { clearInterval(departClock); departClock=0; }
-    if (d.leavesMs && typeof setInterval==='function') {
-      var due=Date.now()+d.leavesMs, label=body.querySelector && body.querySelector('#ts-ride-leaves');
-      function tick(){
-        var seconds=Math.ceil(Math.max(0,due-Date.now())/1000);
-        if(label) label.textContent='Leaves in '+Math.floor(seconds/60)+'m '+seconds%60+'s';
-        if (!seconds) due+=120000;
-      }
-      departClock=setInterval(tick,1000);tick();
-    }
+    var timed = all.some(function (stop) { return stop.minutes; }), wide = timed ? 6 : 5;
+    var out = d.note ? '<div class="err" role="status">' + esc(d.note) + '</div>' : '';
+    out += '<div class="row">' + tabs([['all', 'All stops'], ['near', 'This hold'], ['far', 'Other holds']]) + '<span class="sp"></span>' +
+      '<input class="in" id="' + ID + '-find" aria-label="Find a stop" placeholder="Find a stop"></div>' +
+      '<table><thead><tr><th>Stop</th><th>Hold</th><th>Driver there</th>' + (timed ? '<th class="r">Crossing</th>' : '') + '<th class="r">Fare</th><th></th></tr></thead><tbody>';
+    var group = '', seen = 0;
+    stops.forEach(function (stop) {
+      if (hides(stop.name + ' ' + (stop.hold || ''))) { return; }
+      seen++;
+      var last = stop.key && stop.key === d.last, label = last ? 'Your last stop' : stop.hold || '';
+      if (label !== group) { group = label; out += '<tr class="grp" data-row-key="group:' + esc(label) + '"><td colspan="' + wide + '">' + esc(label) + '</td></tr>'; }
+      out += '<tr data-row-key="' + esc(stop.name) + '"' + (last ? ' class="pick"' : '') + '><td>' + esc(stop.name) + '</td><td class="dim">' + esc(stop.hold) + '</td>' +
+        '<td class="dim">' + esc(stop.driver || 'none') + '</td>' + (timed ? '<td class="r dim">' + esc(stop.minutes) + ' min</td>' : '') +
+        '<td class="r fare">' + esc(stop.fare) + ' gold</td><td class="r"><button type="button" class="btn small' + (d.gold == null || d.gold >= stop.fare ? ' main' : '') +
+        '" data-focus-key="' + esc(stop.name) + '" data-n="' + all.indexOf(stop) + '">' + (d.ferry ? 'Pay and sail' : 'Ride') + '</button></td></tr>';
+    });
+    if (!seen) { out += '<tr><td colspan="' + wide + '" class="dim">No stops</td></tr>'; }
+    put(body, out + '</tbody></table>', d.driver || '');
+    part('count').textContent = seen + (seen === 1 ? ' stop' : ' stops');
+    wire(body);
     var buttons = body.querySelectorAll('button[data-n]');
-    for (var b = 0; b < buttons.length; b++) { buttons[b].onclick = onRide; }
+    for (var b = 0; b < buttons.length; b++) { buttons[b].disabled = false; buttons[b].onclick = onRide; }
   }
 
-  function drawControl(title,body,d) {
-    title.textContent=d.title || 'Ride controls';
-    var out=d.note?'<div class="said">'+esc(d.note)+'</div>':'';
-    var values=d.rules;
-    function num(v,name) { return '<input type="number" min="0" max="1000000" step="1" value="'+Number(v)+'" aria-label="'+esc(name)+'">'; }
-    if (!values) { put(body,out,d.mode); return; }
-    if (d.mode==='steward') {
-      var rates=values.holds[d.hold] || [values.fares.within,values.fares.between];
-      out+='<h3>Your hold</h3><div class="row">'+num(rates[0],'Same hold fare')+num(rates[1],'Another hold fare')+
-        '<button data-control="fares">Save fares</button><button data-control="default">Use default</button></div>';
+  function box(v, name) { return '<input class="in num" type="number" min="0" max="1000000" step="1" value="' + Number(v) + '" aria-label="' + esc(name) + '">'; }
+  function control(op, words, key, kind) {
+    var id = op + (key || '');
+    return '<button type="button" class="btn small' + (kind ? ' ' + kind : '') + '" data-focus-key="' + esc(id) + '" data-control="' + op + '"' + (key ? ' data-key="' + esc(key) + '"' : '') + '>' +
+      (armed === id ? 'Press again: ' + words.toLowerCase() : words) + '</button>';
+  }
+
+  function drawControl(body, d) {
+    var values = d.rules, staff = d.mode === 'staff', drivers = d.drivers || [];
+    part('title').textContent = d.title || 'Fares';
+    part('sub').textContent = staff ? drivers.length + (drivers.length === 1 ? ' driver' : ' drivers') : 'Steward';
+    part('extra').innerHTML = '';
+    part('count').textContent = '';
+    var out = d.note ? '<div class="said" role="status">' + esc(d.note) + '</div>' : '';
+    if (!values) { put(body, out, d.mode); return; }
+    if (!staff) {
+      var rates = values.holds[d.hold] || [values.fares.within, values.fares.between];
+      out += '<table><thead><tr><th>Ride</th><th>Fare</th><th>Default</th></tr></thead><tbody>' +
+        '<tr><td>Same hold</td><td>' + box(rates[0], 'Same hold fare') + ' gold</td><td class="dim">' + esc(values.fares.within) + ' gold</td></tr>' +
+        '<tr><td>Another hold</td><td>' + box(rates[1], 'Another hold fare') + ' gold</td><td class="dim">' + esc(values.fares.between) + ' gold</td></tr></tbody></table>' +
+        '<div class="row"><span class="sp"></span>' + (values.holds[d.hold] ? control('default', 'Use the default') : '') + control('fares', 'Save', '', 'main') + '</div>';
     } else {
-      out+='<h3>Default fares and shares</h3><p class="note">Fare, removed %, leaving court %, receiving court %.</p>';
-      var names={within:'Within hold',between:'Between holds',ferry:'Ferry',crossing:'Northern Maiden'};
-      Object.keys(names).forEach(function(k){
-        var share=values.shares[k] || [33,33,34];
-        out+='<div class="row"><span class="nm">'+names[k]+'</span>'+num(values.fares[k],'Fare')+num(share[0],'Removed percent')+
-          num(share[1],'Leaving court percent')+num(share[2],'Receiving court percent')+
-          '<button data-control="fares" data-key="'+k+'">Save</button></div>';
-      });
-      out+='<h3>Hold fare overrides</h3>';
-      var holds=d.holdNames || {};
-      Object.keys(holds).forEach(function(k){
-        var override=values.holds[k], rate=override || [values.fares.within,values.fares.between];
-        out+='<div class="row"><span class="nm">'+esc(holds[k])+(override?'':' · Default')+'</span>'+
-          num(rate[0],'Same hold fare')+num(rate[1],'Another hold fare')+
-          '<button data-control="hold-fares" data-key="'+esc(k)+'">Save</button>'+
-          (override?'<button data-control="hold-default" data-key="'+esc(k)+'">Use default</button>':'')+'</div>';
-      });
-      out+='<h3>Drivers</h3>';
-      (d.drivers || []).forEach(function(driver){
-        out+='<div class="row"><span class="nm">'+esc(driver.driver)+' · '+esc(driver.name)+'</span>'+
-          '<span>'+ (driver.stopped?'Stopped by staff':'Running') +'</span><button data-control="'+(driver.stopped?'start':'stop')+
-          '" data-key="'+esc(driver.key)+'">'+(driver.stopped?'Start':'Stop')+'</button></div>';
-      });
+      if (tab !== 'drivers') { tab = 'fares'; }
+      out += '<div class="row">' + tabs([['fares', 'Fares'], ['drivers', 'Drivers']]) + '<span class="sp"></span>' +
+        (tab === 'drivers' ? '<input class="in" id="' + ID + '-find" aria-label="Find a driver" placeholder="Find a driver">' : '') + '</div>';
+      if (tab === 'fares') {
+        var names = { within: 'Same hold', between: 'Another hold', ferry: 'Ferry', crossing: 'Northern Maiden' };
+        out += '<table data-row-key="defaults"><thead><tr><th>Default</th><th>Fare</th><th>Deleted</th><th>Court it leaves</th><th>Court it reaches</th><th></th></tr></thead><tbody>' + Object.keys(names).map(function (k) {
+          var share = values.shares[k] || [33, 33, 34];
+          return '<tr data-row-key="' + k + '"><td>' + names[k] + '</td><td>' + box(values.fares[k], names[k] + ' fare') + '</td><td>' + box(share[0], names[k] + ' deleted percent') + ' %</td><td>' +
+            box(share[1], names[k] + ' leaving court percent') + ' %</td><td>' + box(share[2], names[k] + ' receiving court percent') + ' %</td><td class="r">' + control('fares', 'Save', k) + '</td></tr>';
+        }).join('') + '</tbody></table><h3>Set by each court</h3><table data-row-key="holds"><thead><tr><th>Hold</th><th>Same hold</th><th>Another hold</th><th></th></tr></thead><tbody>' + Object.keys(d.holdNames || {}).map(function (k) {
+          var own = values.holds[k], rate = own || [values.fares.within, values.fares.between], name = d.holdNames[k];
+          return '<tr data-row-key="hold:' + esc(k) + '"><td>' + esc(name) + (own ? '' : ' <span class="tag">Default</span>') + '</td><td>' + box(rate[0], name + ', same hold fare') + '</td><td>' + box(rate[1], name + ', another hold fare') +
+            '</td><td class="r nw">' + (own ? control('hold-default', 'Use the default', k) + ' ' : '') + control('hold-fares', 'Save', k) + '</td></tr>';
+        }).join('') + '</tbody></table>';
+      } else {
+        out += '<table data-row-key="drivers"><thead><tr><th>Driver</th><th>Stop</th><th>Hold</th><th>Status</th><th></th></tr></thead><tbody>' + drivers.map(function (driver) {
+          return '<tr data-row-key="' + esc(driver.key) + '"' + hides(driver.driver + ' ' + driver.name + ' ' + (driver.hold || '')) + '><td>' + esc(driver.driver) + '</td><td>' + esc(driver.name) + '</td><td class="dim">' + esc(driver.hold) + '</td>' +
+            '<td class="' + (driver.stopped ? 'bad">Stopped by staff' : 'ok">Running') + '</td><td class="r nw"><button type="button" class="btn small" data-focus-key="goto" data-goto="' + esc(driver.name) + '">Go to</button> ' +
+            (driver.stopped ? control('start', 'Start', driver.key) : control('stop', 'Stop', driver.key, 'bad')) + '</td></tr>';
+        }).join('') + '</tbody></table>';
+      }
     }
-    put(body,out,d.mode);
-    Array.prototype.forEach.call(body.querySelectorAll('button[data-control]'),function(b){
-      b.onclick=function(){
-        var op=b.getAttribute('data-control'), key=b.getAttribute('data-key') || '';
-        var prefix='/ride '+d.mode+' '+(d.hold || 'all')+' '+op;
-        var inputs=b.parentNode.querySelectorAll('input');
-        var nums=Array.prototype.map.call(inputs,function(input){return input.value;});
-        if (op==='stop' || op==='start') {
-          if (b.getAttribute('data-confirm')!=='yes') { b.setAttribute('data-confirm','yes'); b.textContent='Confirm '+op; return; }
+    put(body, out, d.mode);
+    wire(body);
+    Array.prototype.forEach.call(body.querySelectorAll('[data-goto]'), function (b) {
+      b.onclick = function () { net('/to ' + b.getAttribute('data-goto')); close(); };
+    });
+    Array.prototype.forEach.call(body.querySelectorAll('button[data-control]'), function (b) {
+      b.onclick = function () {
+        var op = b.getAttribute('data-control'), key = b.getAttribute('data-key') || '';
+        // A stopped driver takes nobody anywhere, so stopping and starting are pressed twice.
+        if ((op === 'stop' || op === 'start') && armed !== op + key) { armed = op + key; draw(); return; }
+        armed = '';
+        var nums = [];
+        if (op === 'fares' || op === 'hold-fares') {
+          var row = staff ? b.closest('tr') : body;
+          nums = Array.prototype.map.call(row.querySelectorAll('input'), function (input) { return input.value; });
         }
-        net(prefix+(key?' '+key:'')+(nums.length && (op==='fares' || op==='hold-fares')?' '+nums.join(' '):''));
+        net('/ride ' + d.mode + ' ' + (d.hold || 'all') + ' ' + op + (key ? ' ' + key : '') + (nums.length ? ' ' + nums.join(' ') : ''));
       };
     });
   }
@@ -244,6 +230,7 @@
     if (shown) { return; }
     shown = true;
     root.className = 'on';
+    stop = K.live(root, draw);
     if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
     tell('opened');
   }
@@ -251,7 +238,8 @@
   function close() {
     if (!shown) { return; }
     shown = false;
-    if (departClock) { clearInterval(departClock);departClock=0; }
+    if (stop) { stop(); stop = null; }
+    tab = 'all'; armed = '';
     if (root) { root.className = ''; }
     tell('closed');
   }
@@ -269,6 +257,7 @@
       data = d || null;
       if (data && (data.voyage || data.voyageEnded)) voyage(data.voyage);
       if (!data || !data.open) { close(); return; }
+      leavesAt = data.leavesMs ? Date.now() + Number(data.leavesMs) : 0;
       var showingControl = data.mode === 'staff' || data.mode === 'steward';
       if (shown) { draw(); return; }
       if(showingControl && window.thornswoodMenu && window.thornswoodMenu.isOpen()) window.thornswoodMenu.close();

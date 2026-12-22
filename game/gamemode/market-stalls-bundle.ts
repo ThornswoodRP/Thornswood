@@ -478,7 +478,7 @@ function countsOf(state) {
     /stall claim                                Claim this stall
     /stall lay <base> <nth> <count> gold <n>    Lay it out, at n gold a piece
     /stall lay <base> <nth> <count> goods <base> <n>   at n of those a piece
-    /stall price <line> gold <n> | goods <base> <n>
+    /stall price <line,line,...> gold <n> | goods <base> <n>
     /stall back <line> <count>                  Take back
     /stall buy <line> <count>                   Buy
     /stall find <words ...>                     what a goods price can name
@@ -521,8 +521,8 @@ function parse(parts) {
     return l;
   }
   if (verb === 'price') {
-    var r = { verb: 'price', line: n(p[2]), price: price(3) };
-    if (!whole(r.line)) { return { why: 'That cannot be read.' }; }
+    var r = { verb: 'price', lines: String(p[2] || '').split(',').map(n), price: price(3) };
+    if (r.lines.length > MAX_LINES || !r.lines.every(whole)) { return { why: 'That cannot be read.' }; }
     if (!priced(r.price)) { return { why: 'Say a price: a number of gold, or a number of something.' }; }
     return r;
   }
@@ -540,8 +540,9 @@ function parse(parts) {
 /*
   What the panel shows this person at this stall. Worked out here, never in
   the page: the keeper's own controls only to the keeper, End this claim
-  only to an officer, and the wares to everybody. The keeper is never named:
-  whoever stands at the stall is who sells there.
+  only to an officer, and the wares to everybody. The keeper is named to an
+  officer of the hold and nobody else: whoever stands at the stall is who
+  sells there.
 
     input: { stall, state, viewer, keeperHere, officer, pack, packGold,
              itemName, found, said }
@@ -566,11 +567,13 @@ function stallView(input) {
     v.found = (input.found || []).map(function (f) { return { base: f.base.toString(16), name: f.name }; });
     v.lapseDays = LAPSE_DAYS;
     v.activity = (r.activity || []).map(function (a) {
-      return { at: a.at, name: input.seenName ? input.seenName(a.who) : 'Stranger', text: a.text };
+      return { at: a.at, name: input.seenName ? input.seenName(a.who) : 'Stranger', text: a.text, sale: a.text !== 'Visited' };
     });
   }
   if (r && keeper && (mineToo || v.steward)) { v.due = r.due; v.now = input.now;v.givenBy=r.givenBy||''; }
-  if (!mineToo && keeper) { v.packGold = Number(input.packGold) || 0; }
+  if (r && keeper && (mineToo || v.officer)) { v.last = r.last; v.until = r.last + LAPSE_DAYS * DAY; }
+  if (v.officer && input.nameOf) { v.keeper = String(input.nameOf(keeper.actor) || ''); }
+  if (keeper) { v.packGold = Number(input.packGold) || 0; }
   return v;
 }
 
@@ -1283,7 +1286,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
       now: Date.now(), countOf: function (base) { return entriesOf(actorId).reduce(function (n, e) { return n + (e.baseId === base && !e.worn && !e.wornLeft ? Number(e.count) || 0 : 0); }, 0); },
       seenName: function (who) { var social = g.__thornswoodSocial; return social && profileOf(who.actor) === who.profile ? social.nameSeenBy(actorId, who.actor) : 'Stranger'; },
       pack: BOOK.keeps(state, s.id, me) ? packList(actorId) : [], packGold: goldOf(actorId),
-      itemName: itemName, found: s.found || [], said: said || ''
+      itemName: itemName, nameOf: nameOfActor, found: s.found || [], said: said || ''
     });
     view.refresh = !!refresh;
     push(actorId, view);
@@ -1454,7 +1457,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     var said = '';
     try {
       if (w.verb === 'claim') {
-        throw new Error('This stall is given by its hold�s Steward.');
+        throw new Error('This stall is given by its hold\'s Steward.');
       } else if (w.verb === 'give') {
         if (officer(profileId, stalls[s.id]) !== 'steward') { throw new Error('Only the Steward of this hold can give a stall.'); }
         var resolver = g.__thornswoodStaff;
@@ -1481,8 +1484,8 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
         said = lay(w, actorId);
       } else if (w.verb === 'price') {
         var me2 = partyOf(actorId), price = priceFor(w.price);
-        change(function (next) { BOOK.setPrice(next, s.id, me2, w.line, price); });
-        said = 'The price is ' + BOOK.priceWords(BOOK.priceOf(price)) + ' a piece.';
+        change(function (next) { w.lines.forEach(function (n) { BOOK.setPrice(next, s.id, me2, n, price); }); });
+        said = (w.lines.length > 1 ? w.lines.length + ' prices set to ' : 'The price is ') + BOOK.priceWords(BOOK.priceOf(price)) + ' a piece.';
       } else if (w.verb === 'back') {
         said = takeBack(w, actorId);
       } else if (w.verb === 'buy') {

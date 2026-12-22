@@ -8,20 +8,24 @@
 
     window.thornswoodStall = { open, close, isOpen, setData }
     page -> plugin  'stall:ready' | 'stall:opened' | 'stall:closed'
-    page -> server  '/stall claim', '/stall lay <base> <nth> <count> gold <n>',
+    page -> server  '/stall lay <base> <nth> <count> gold <n>',
                     '/stall lay <base> <nth> <count> goods <base> <n>',
-                    '/stall price <line> gold <n>' or '... goods <base> <n>',
+                    '/stall price <line,line,...> gold <n>' or '... goods <base> <n>',
+                    '/stall give <name>', '/stall rent <n>', '/stall payrent',
                     '/stall back <line> <count>', '/stall buy <line> <count>',
                     '/stall find <words>', '/stall letgo', '/stall end',
                     '/stall close', through window.thornswoodNet.say; nobody
                     is told to type them (Patrick, 4 Oct: no chat commands
                     for what people do).
 
-  WHAT IT SHOWS IS WHAT THE SERVER SENT. A free stall is assigned by the hold Steward. Its
-  keeper lays out what they carry at a price, in gold or in goods, changes a
-  price, takes goods back and lets the stall go. Anybody else sees the wares
-  and buys while the keeper is away or present. A steward of the hold, or staff, also gets End
-  this claim. The server decides who sees what; this page draws it.
+  WHAT IT SHOWS IS WHAT THE SERVER SENT. A free stall is given by the hold's
+  Steward. Its keeper lays out what they carry at a price, in gold or in
+  goods, changes one price or several at once, takes goods back, sees who
+  looked and what sold, pays the rent once it is due and lets the stall go.
+  Anybody else sees the wares and buys, whether the keeper is there or not. An
+  officer of the hold also sees who keeps it, and until when, and gets End
+  this claim; its Steward sets the rent and gives a free one. The server
+  decides who sees what; this page draws it.
 */
 (function () {
   if (window.thornswoodStall) { return; }
@@ -30,8 +34,7 @@
   var data = null;
   var shown = false;
   var root = null;
-  var tab = 'wares';
-  var clock = null;
+  var tab = 'on', armed = '', stop = null;
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'stall:' + what); }
@@ -48,77 +51,26 @@
     return false;
   }
 
-  function esc(s) {
-    return String(s == null ? '' : s)
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
+  var K = window.thornswoodKit, esc = K.esc;
 
   function num(s) { return String(s || '').replace(/[^0-9]/g, ''); }
   function hex(s) { return String(s || '').replace(/[^0-9a-fA-F]/g, ''); }
 
-  /* THE LOOK IS THE DROP BOX'S, which is the notice board's. No :hover, no transitions. */
-  var CSS = [
-    '#' + ID + '{position:fixed;inset:0;z-index:2147483000;display:none;',
-    '  background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%);',
-    '  font-family:"Palatino Linotype",Palatino,Georgia,serif;color:#d9cfb4}',
-    '#' + ID + '.on{display:grid;place-items:center}',
-    '#' + ID + ' .panel{width:860px;max-width:calc(100vw - 48px);height:640px;',
-    '  max-height:calc(100vh - 48px);display:grid;grid-template-rows:auto 1fr auto;',
-    '  background:#18140f;border-radius:9px;border:1px solid rgba(198,170,109,.42);',
-    '  outline:1px solid rgba(198,170,109,.14);outline-offset:-6px;box-shadow:0 24px 80px rgba(0,0,0,.7)}',
-    '#' + ID + ' h2{margin:0;padding:18px 24px 14px;font-size:26px;font-weight:normal;line-height:1.1;',
-    '  color:#f6e9c8;border-bottom:1px solid rgba(198,170,109,.22);display:flex;align-items:baseline;gap:14px}',
-    '#' + ID + ' h2 .sub{font-size:14px;color:rgba(217,207,180,.7);font-style:italic}',
-    '#' + ID + ' .body{overflow-y:auto;padding:6px 24px 18px;font-size:16px}',
-    '#' + ID + ' .foot{display:flex;justify-content:flex-end;gap:10px;padding:12px 24px;',
-    '  border-top:1px solid rgba(198,170,109,.22)}',
-    '#' + ID + ' h3{margin:16px 0 8px;padding-bottom:6px;font-size:12px;letter-spacing:.24em;text-transform:uppercase;',
-    '  color:rgba(198,170,109,.85);font-weight:normal;border-bottom:1px solid rgba(198,170,109,.22)}',
-    '#' + ID + ' .row{display:flex;align-items:center;gap:12px;padding:8px 10px;flex-wrap:wrap;',
-    '  border:1px solid rgba(198,170,109,.30);background:rgba(0,0,0,.20);margin-bottom:8px}',
-    '#' + ID + ' .row .nm{flex:1;min-width:160px;font-size:16px;line-height:1.35}',
-    '#' + ID + ' .row .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}',
-    '#' + ID + ' .line{display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap}',
-    '#' + ID + ' button{font-family:inherit;font-style:normal;font-weight:normal;cursor:pointer;',
-    '  border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);color:#e9d19b;',
-    '  padding:6px 12px;font-size:15px;line-height:20px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}',
-    '#' + ID + ' button.go{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
-    '#' + ID + ' button[disabled]{opacity:.45;cursor:default}',
-    '#' + ID + ' .none{color:rgba(217,207,180,.7);font-style:italic;padding:6px 2px}',
-    '#' + ID + ' .tabs{display:flex;gap:7px;margin:12px 0}',
-    '#' + ID + ' .tabs .selected{background:#534127;color:#f3d596}',
-    '#' + ID + ' .note{color:rgba(217,207,180,.7);font-size:12.5px;line-height:1.5;margin-top:8px}',
-    '#' + ID + ' .said{border:1px solid rgba(198,170,109,.30);background:rgba(0,0,0,.20);padding:8px 10px;margin:10px 0}',
-    '#' + ID + ' input{font-family:inherit;font-size:16px;color:#d9cfb4;background:rgba(0,0,0,.25);',
-    '  border:1px solid rgba(198,170,109,.30);padding:6px 8px}',
-    '#' + ID + ' input:focus,#' + ID + ' select:focus{outline:2px solid #e9d19b;outline-offset:2px}',
-    '#' + ID + ' input.n{width:80px}',
-    '#' + ID + ' input.find{flex:1;min-width:160px}',
-    '#' + ID + ' select{font-family:inherit;font-size:16px;color:#d9cfb4;background:rgba(11,10,8,.94);',
-    '  border:1px solid rgba(198,170,109,.30);padding:6px 8px;max-width:260px}',
-    '#' + ID + ' ::-webkit-scrollbar{width:10px}',
-    '#' + ID + ' ::-webkit-scrollbar-track{background:rgba(0,0,0,.25)}',
-    '#' + ID + ' ::-webkit-scrollbar-thumb{background:rgba(198,170,109,.35);border:2px solid transparent;',
-    '  background-clip:padding-box;border-radius:6px}'
+  // The look is thornswood-kit.js's; these are the few things only this panel has.
+  var CSS = K.css(ID, 900) + '\n' + [
+    '#' + ID + ' .cnt{width:62px}', '#' + ID + ' .amt{width:70px}',
+    '#' + ID + ' select.in{max-width:210px}',
+    '#' + ID + ' .st{display:inline-flex;align-items:center;gap:6px}',
+    '#' + ID + ' .st i{width:9px;height:9px;border-radius:50%;background:var(--ok)}',
+    '#' + ID + ' .st.away i{background:var(--bad)}', '#' + ID + ' .st.free i{background:var(--faint)}',
+    '#' + ID + ' .tabs em{font-style:normal;color:var(--faint);margin-left:4px}',
+    '#' + ID + ' .lay{display:grid;grid-template-columns:110px 1fr;gap:8px 12px;align-items:center;max-width:620px}',
+    '#' + ID + ' td .row{gap:4px;flex-wrap:nowrap}',
+    '#' + ID + ' .pick{width:15px;height:15px;accent-color:var(--acc)}'
   ].join('\n');
 
   function build() {
-    if (root) { return; }
-    var style = document.createElement('style');
-    style.textContent = CSS;
-    document.head.appendChild(style);
-    root = document.createElement('div');
-    root.id = ID;
-    root.innerHTML =
-      '<div class="panel"><h2>Market stall</h2><div class="body"></div>' +
-      '<div class="foot"><button data-do="close">Close</button></div></div>';
-    document.body.appendChild(root);
-    root.addEventListener('click', function (e) {
-      if (e.target === root) { close(); }
-    });
-    var foot = root.querySelector('.foot button');
-    if (foot) { foot.onclick = function () { close(); }; }
+    if (!root) { root = K.mount(ID, 'Market stall', CSS, close); }
   }
 
   function field(id) {
@@ -126,14 +78,16 @@
     return el ? String(el.value || '').trim() : '';
   }
 
-  /* The price picker: gold, or one of the goods the find box turned up, with a number. */
-  function pricePicker(prefix, found) {
-    var opts = '<option value="gold">gold</option>';
-    for (var i = 0; i < found.length; i++) {
-      opts += '<option value="' + esc(found[i].base) + '">' + esc(found[i].name) + '</option>';
-    }
-    return '<input class="n" id="' + prefix + '-amt" aria-label="Price per item" placeholder="price">' +
-      '<select id="' + prefix + '-kind" aria-label="Paid in">' + opts + '</select>';
+  /* The price picker: gold, or one of the goods the find box turned up, with a number. price is the one it has now. */
+  function pricePicker(prefix, found, price) {
+    var goods = price && price.goods;
+    var kinds = goods ? [{ base: goods.base, name: goods.name }] : [];
+    found.forEach(function (f) { if (!goods || f.base !== goods.base) { kinds.push(f); } });
+    return '<input class="in amt num" id="' + prefix + '-amt" type="number" min="1" aria-label="Price per item" placeholder="price" value="' +
+        esc(price ? (goods ? goods.count : price.gold) : '') + '">' +
+      '<select class="in" id="' + prefix + '-kind" aria-label="Paid in"><option value="gold">gold</option>' + kinds.map(function (k) {
+        return '<option value="' + esc(k.base) + '"' + (goods && k.base === goods.base ? ' selected' : '') + '>' + esc(k.name) + '</option>';
+      }).join('') + '</select>';
   }
   function priceWords(prefix) {
     var amt = num(field(prefix + '-amt'));
@@ -143,102 +97,127 @@
     return 'goods ' + hex(kind) + ' ' + amt;
   }
 
+  function day(at) { return new Date(Number(at) || 0).toLocaleDateString([], { day: 'numeric', month: 'short' }); }
+  function when(at) { return new Date(Number(at) || 0).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); }
+  function button(verb, words, kind, more) {
+    return '<button type="button" class="btn' + (kind ? ' ' + kind : '') + '" data-focus-key="' + verb + '" data-do="' + verb + '"' + (more || '') + '>' + words + '</button>';
+  }
+  function twice(verb, words, sure) { return button(verb, armed === verb ? 'Press again to ' + sure : words, 'bad'); }
+  function kv(pairs) { return '<div class="kv">' + pairs.map(function (p) { return '<b>' + p[0] + '</b><span>' + p[1] + '</span>'; }).join('') + '</div>'; }
+  function due(d) { return Number(d.due) > Date.now() ? K.until(Number(d.due) - Date.now(), 'dhms') : '<span class="bad">Due now</span>'; }
+  function tabs(list) {
+    return '<div class="tabs">' + list.map(function (t) {
+      return '<button type="button" data-do="tab" data-tab="' + t[0] + '" aria-pressed="' + (tab === t[0]) + '"' + (tab === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>';
+    }).join('') + '</div>';
+  }
+
+  /* The wares as anybody but the keeper sees them. */
+  function wares(d) {
+    var lines = d.lines || [];
+    if (!lines.length) { return '<div class="dim">Nothing laid out.</div>'; }
+    var out = '<table><thead><tr><th>Item</th><th class="r">Price each</th><th class="r">On stall</th><th>Count</th><th></th></tr></thead><tbody>';
+    lines.forEach(function (w) {
+      var goods = w.price && w.price.goods;
+      out += '<tr data-row-key="line:' + esc(w.n) + '" data-find="' + esc(String(w.what).toLowerCase()) + '"' + (matches(w.what) ? '' : ' hidden') + '><td>' + esc(w.what) + '</td>' +
+        '<td class="r">' + esc(w.words) + (goods && Number(w.carried) < goods.count ? '<div class="bad">You carry ' + esc(w.carried || 0) + '</div>' : '') + '</td>' +
+        '<td class="r">' + esc(w.count) + '</td>' +
+        '<td><input class="in num cnt" id="' + ID + '-buy-' + esc(w.n) + '" type="number" min="1" max="' + esc(w.count) + '" value="1" aria-label="Count to buy"></td>' +
+        '<td class="r">' + button('buy', 'Buy', 'small main', ' data-n="' + esc(w.n) + '"') + '</td></tr>';
+    });
+    return out + '</tbody></table>';
+  }
+  function matches(name) { return String(name).toLowerCase().indexOf(field(ID + '-search').toLowerCase()) >= 0; }
+
+  function keeperPage(d) {
+    var lines = d.lines || [], found = d.found || [], pack = d.pack || [], activity = (d.activity || []).slice().reverse();
+    if (tab === 'on') {
+      if (!lines.length) { return '<div class="dim">Nothing laid out.</div>'; }
+      return '<div class="row"><span class="lbl">Checked</span>' + pricePicker(ID + '-many', found) + button('prices', 'Set price for checked', 'small') + '</div>' +
+        '<table><thead><tr><th></th><th>Item</th><th class="r">On stall</th><th>Price each</th><th>Take back</th></tr></thead><tbody>' + lines.map(function (l) {
+          var n = esc(l.n);
+          return '<tr data-row-key="line:' + n + '"><td><input type="checkbox" class="pick" data-pick="' + n + '" aria-label="Pick ' + esc(l.what) + '"></td><td>' + esc(l.what) + '</td>' +
+            '<td class="r">' + esc(l.count) + '</td><td><div class="row">' + pricePicker(ID + '-p' + l.n, found, l.price) + button('price', 'Set price', 'small', ' data-n="' + n + '"') + '</div></td>' +
+            '<td><div class="row"><input class="in num cnt" id="' + ID + '-back-' + n + '" type="number" min="1" max="' + esc(l.count) + '" value="' + esc(l.count) + '" aria-label="Count to take back">' +
+            button('back', 'Take back', 'small', ' data-n="' + n + '"') + '</div></td></tr>';
+        }).join('') + '</tbody></table>';
+    }
+    if (tab === 'lay') {
+      if (!pack.length) { return '<div class="dim">Nothing in your pack to lay out.</div>'; }
+      return '<div class="lay"><span class="dim">Item</span><span><select class="in" id="' + ID + '-slot" aria-label="Item to lay out">' + pack.map(function (x) {
+          return '<option value="' + esc(x.base + ' ' + x.nth) + '">' + esc(x.what) + (x.count > 1 ? ' (' + esc(x.count) + ')' : '') + '</option>';
+        }).join('') + '</select></span>' +
+        '<span class="dim">Count</span><span><input class="in num cnt" id="' + ID + '-count" type="number" min="1" value="1" aria-label="Count to lay out"></span>' +
+        '<span class="dim">Price each</span><div class="row">' + pricePicker(ID + '-lay', found) + '</div>' +
+        '<span class="dim">Ask for goods</span><div class="row"><input class="in" id="' + ID + '-find" aria-label="Goods wanted in return" placeholder="Name of the goods">' + button('find', 'Find', 'small') +
+          found.map(function (f) { return '<span class="tag">' + esc(f.name) + '</span>'; }).join(' ') + '</div>' +
+        '<span></span><span>' + button('lay', 'Lay it out', 'main') + '</span></div>';
+    }
+    if (tab === 'visitors') {
+      var list = function (sale, none) {
+        var rows = activity.filter(function (a) { return !!a.sale === sale; });
+        return '<table><tbody>' + (rows.length ? rows.map(function (a) {
+          return '<tr><td>' + esc(a.name) + '</td>' + (sale ? '<td>' + esc(a.text) + '</td>' : '') + '<td class="r dim nw">' + esc(when(a.at)) + '</td></tr>';
+        }).join('') : '<tr><td class="dim">' + none + '</td></tr>') + '</tbody></table>';
+      };
+      return '<div class="cols"><div><h3>Looked</h3>' + list(false, 'Nobody yet.') + '</div><div><h3>Sold</h3>' + list(true, 'Nothing sold yet.') + '</div></div>';
+    }
+    return kv([['Place', esc(d.place)], ['Lines', lines.length + ' / ' + esc(d.max || 24)], ['Given by', esc(d.givenBy || 'the Steward')], ['Last opened', day(d.last)], ['Kept until', day(d.until)],
+      ['Rent', d.rent ? esc(d.rent) + ' gold a week' : 'None']].concat(d.rent ? [['Rent due in', due(d)]] : [])) +
+      '<div class="row">' + (d.rent && Number(d.due) <= Date.now() ? button('payrent', 'Pay ' + esc(d.rent) + ' gold', 'main') : '') + twice('letgo', 'Let the stall go', 'let it go') + '</div>';
+  }
+
+  function officerPage(d) {
+    var out = '';
+    if (d.officer) {
+      out += '<h3>' + (d.steward ? 'For the hold' : 'Staff') + '</h3>' + kv([['Keeper', esc(d.keeper || 'Unknown')], ['Lines', (d.lines || []).length + ' / ' + esc(d.max || 24)], ['Kept until', day(d.until)]]
+        .concat(d.steward && d.rent ? [['Rent due in', due(d)]] : []));
+    }
+    if (d.steward) {
+      if (d.free) { out += '<h3>Give this stall</h3><div class="row"><input id="' + ID + '-who" class="in wide" aria-label="Character name" placeholder="Name">' + button('give', 'Give', 'main') + '</div>'; }
+      out += '<div class="row"><span class="lbl">Rent</span><input id="' + ID + '-rent" class="in num" type="number" min="0" value="' + esc(d.rent || 0) + '" aria-label="Weekly gold rent"><span>gold a week</span>' + button('setrent', 'Set rent', 'small') + '</div>';
+    }
+    return out + (d.officer ? '<div class="row">' + twice('end', 'End this claim', 'end it') + '</div>' : '');
+  }
+
   function draw() {
     if (!root) { return; }
-    var title = root.querySelector('h2');
-    var body = root.querySelector('.body');
-    var d = data || {};
-    var sub = d.free ? 'nobody keeps it' : (d.mine ? 'your stall' : (d.keeperHere ? 'its keeper is here' : 'its keeper is away'));
-    title.innerHTML = esc(d.place || 'Market stall') + ' <span class="sub">' + esc(sub) + '</span>';
+    var body = root.querySelector('#' + ID + '-body');
+    var d = data || {}, lines = d.lines || [];
     var out = '';
-    if (d.said) { out += '<div class="said">' + esc(d.said) + '</div>'; }
-    var lines = d.lines || [];
-
-    if (d.free) {
-      out += '<h3>A free stall</h3>';
-      out += '<div class="note">Given by the Steward.</div>';
-    } else if (d.mine) {
-      out += '<div class="tabs"><button data-do="tab" data-tab="wares" class="'+(tab==='wares'?'selected':'')+'">On your stall</button><button data-do="tab" data-tab="visitors" class="'+(tab==='visitors'?'selected':'')+'">Visitors and sales</button><button data-do="tab" data-tab="rent" class="'+(tab==='rent'?'selected':'')+'">The stall</button></div>';
-      if (tab === 'visitors') {
-        (d.activity || []).slice().reverse().forEach(function (a) { out += '<div class="row"><span class="nm">'+esc(a.name)+' · '+esc(a.text)+'</span><span>'+esc(new Date(a.at).toLocaleString())+'</span></div>'; });
-        if (!(d.activity || []).length) { out += '<p class="none">No visits or sales yet.</p>'; }
-      } else if (tab === 'rent') {
-        out += '<h3>The stall</h3><div class="note">Given by '+esc(d.givenBy||'the Steward (name unavailable)')+'</div><div class="row">Rent '+esc(d.rent || 0)+' gold a week<span class="nm" data-clock></span>'+(d.rent ? '<button data-do="payrent">Pay rent</button>' : '')+'</div>';
-        out += '<button data-do="letgo">Let the stall go</button>';
-      } else {
-      out += '<h3>On your stall (' + esc(String(lines.length)) + ' of ' + esc(String(d.max || 24)) + ' lines)</h3>';
-      if (!lines.length) { out += '<div class="none">Nothing laid out.</div>'; }
-      var found = d.found || [];
-      for (var i = 0; i < lines.length; i++) {
-        var l = lines[i];
-        var p = ID + '-p' + l.n;
-        out += '<div class="row" data-row-key="line:' + esc(l.n) + '"><span class="nm">' + esc(l.count > 1 ? l.count + ' ' : '') + esc(l.what) +
-          ', ' + esc(l.words) + ' a piece</span><span class="tools">' + pricePicker(p, found) +
-          '<button data-do="price" data-n="' + esc(l.n) + '">Set price</button>' +
-          '<input class="n" id="' + ID + '-back-' + esc(l.n) + '" aria-label="Count to take back" placeholder="' + (l.count > 1 ? 'all' : '1') + '">' +
-          '<button data-do="back" data-n="' + esc(l.n) + '" data-all="' + esc(l.count) + '">Take back</button></span></div>';
-      }
-      out += '<h3>Lay out from your pack</h3>';
-      var pack = d.pack || [];
-      if (!pack.length) {
-        out += '<div class="none">Nothing in your pack to lay out.</div>';
-      } else {
-        var opts = '';
-        for (var k = 0; k < pack.length; k++) {
-          opts += '<option value="' + esc(pack[k].base + ' ' + pack[k].nth) + '">' + esc(pack[k].what) +
-            (pack[k].count > 1 ? ' (' + esc(pack[k].count) + ')' : '') + '</option>';
-        }
-        out += '<div class="line"><select id="' + ID + '-slot" aria-label="Item to lay out">' + opts + '</select>' +
-          '<input class="n" id="' + ID + '-count" aria-label="Count to lay out" placeholder="1"></div>';
-        out += '<div class="line">' + pricePicker(ID + '-lay', found) +
-          '<span class="note">a piece</span><button class="go" data-do="lay">Lay it out</button></div>';
-      }
-      out += '<h3>Ask for goods instead of gold</h3>';
-      out += '<div class="line"><input class="find" id="' + ID + '-find" aria-label="Goods wanted in return" placeholder="the name of what you want in return">' +
-        '<button data-do="find">Find</button></div>';
-      out += '<div class="note">What you find joins the list beside each price, so a piece can cost, say, 2 Iron Ingot ' +
-        'instead of gold.</div>';
-      out += '<h3>The stall</h3>';
-      out += '<div class="line"><button data-do="letgo">Let the stall go</button></div>';
-      out += '<div class="note">Your stall can sell while you are away. Being here keeps it yours; ' +
-        'it lapses after ' + esc(String(d.lapseDays || 14)) + ' days away, and what is on it goes to the ' +
-        'hold\'s drop box for you, as it does when you let it go.</div>';
-      }
+    root.querySelector('#' + ID + '-sub').textContent = String(d.place || '');
+    root.querySelector('#' + ID + '-extra').innerHTML = '<span class="st' + (d.free ? ' free' : d.keeperHere || d.mine ? '' : ' away') + '"><i></i><span>' +
+      (d.free ? 'Free' : d.mine ? 'Your stall' : d.keeperHere ? 'Keeper here' : 'Keeper away') + '</span></span>';
+    if (d.said) { out += '<div class="said" role="status">' + esc(d.said) + '</div>'; }
+    if (d.mine) {
+      if (d.until - Date.now() < 2 * 86400000) { out += '<div class="err">Lapses ' + esc(day(d.until)) + '</div>'; }
+      out += tabs([['on', 'On your stall<em>' + lines.length + ' / ' + esc(d.max || 24) + '</em>'], ['lay', 'Lay out'], ['visitors', 'Visitors and sales'], ['stall', 'The stall']]);
+      out += '<div class="stack" data-row-key="tab:' + tab + '">' + keeperPage(d) + '</div>';
     } else {
-      out += '<h3>The wares</h3>';
-      if (!lines.length) { out += '<div class="none">Nothing laid out.</div>'; }
-      for (var j = 0; j < lines.length; j++) {
-        var w = lines[j];
-        out += '<div class="row" data-row-key="line:' + esc(w.n) + '"><span class="nm">' + esc(w.count > 1 ? w.count + ' ' : '') + esc(w.what) +
-          ', ' + esc(w.words) + ' a piece' + (w.price && w.price.goods ? ' · You carry ' + esc(w.carried || 0) : '') + '</span><span class="tools">' +
-          (w.count > 1 ? '<input class="n" id="' + ID + '-buy-' + esc(w.n) + '" aria-label="Count to buy" placeholder="1">' : '') +
-          '<button class="go" data-do="buy" data-n="' + esc(w.n) + '"' + '' + '>Buy</button>' +
-          '</span></div>';
-      }
-      out += '<div class="note">You carry ' + esc(String(d.packGold || 0)) + ' gold. What you pay goes to the keeper.</div>';
-      if (d.officer) {
-        out += '<h3>For the hold</h3>';
-        out += '<div class="line"><button data-do="end">End this claim</button></div>';
-        out += '<div class="note">The stall is free at once, and what is on it goes to the hold\'s drop box ' +
-          'for its keeper.</div>';
-      }
-    }
-
-    if (d.steward) {
-      out += '<h3>Steward</h3><div class="line"><input id="'+ID+'-rent" class="n" type="number" min="0" value="'+esc(d.rent || 0)+'" aria-label="Weekly gold rent"><button data-do="setrent">Set rent</button></div>';
-      if (d.free) { out += '<div class="line"><input id="'+ID+'-who" aria-label="Character name" placeholder="Character name"><button data-do="give">Give</button></div>'; }
+      if (d.free) { out += '<div class="row"><span class="dim">Free</span> <span class="tag">Given by the Steward</span></div>'; }
+      else { out += (lines.length > 5 ? '<input class="in" id="' + ID + '-search" aria-label="Find on the stall" placeholder="Find">' : '') + wares(d); }
+      out += officerPage(d);
     }
     // In place, so what is being typed and its focus outlast the update (#4475).
-    if (window.thornswoodDialog) { window.thornswoodDialog.patch(body, out, (d.place || '') + (d.free ? ' free' : d.mine ? ' mine' : ' wares')); } else { body.innerHTML = out; }
-    tick();
+    if (window.thornswoodDialog) { window.thornswoodDialog.patch(body, out, (d.id || d.place || '') + (d.free ? ' free' : d.mine ? ' mine' : ' wares')); } else { body.innerHTML = out; }
+    var carry = {};
+    lines.forEach(function (l) { if (l.price && l.price.goods && !d.mine) { carry[l.price.goods.name] = Number(l.carried) || 0; } });
+    root.querySelector('#' + ID + '-count').textContent = d.packGold == null ? '' : 'You carry ' + d.packGold + ' gold' +
+      Object.keys(carry).map(function (name) { return ', ' + carry[name] + ' ' + name; }).join('');
     var buttons = body.querySelectorAll('button[data-do]');
     for (var b = 0; b < buttons.length; b++) { buttons[b].onclick = onDo; }
+    var search = document.getElementById(ID + '-search');
+    if (search) { search.oninput = function () {
+      var rows = body.querySelectorAll('[data-find]');
+      for (var i = 0; i < rows.length; i++) { rows[i].hidden = !matches(rows[i].getAttribute('data-find')); }
+    }; }
   }
 
   function onDo() {
     var verb = this.getAttribute('data-do');
     var n = num(this.getAttribute('data-n'));
-    if (verb === 'tab') { tab = this.getAttribute('data-tab'); draw(); return; }
+    if (verb === 'tab') { tab = this.getAttribute('data-tab'); armed = ''; draw(); return; }
+    if ((verb === 'letgo' || verb === 'end') && armed !== verb) { armed = verb; draw(); return; }
+    armed = '';
     if (verb === 'give') { var who = field(ID+'-who'); if (who && !/[\r\n]/.test(who)) net('/stall give '+who); return; }
     if (verb === 'setrent') { var rent = field(ID+'-rent'); if (/^\d+$/.test(rent)) net('/stall rent '+rent); return; }
     if (verb === 'payrent' || verb === 'letgo' || verb === 'end') { net('/stall ' + verb); return; }
@@ -254,13 +233,19 @@
       if (slot.length === 2 && price) { net('/stall lay ' + hex(slot[0]) + ' ' + num(slot[1]) + ' ' + count + ' ' + price); }
       return;
     }
+    if (verb === 'prices') {
+      var many = priceWords(ID + '-many'), picks = root.querySelectorAll('[data-pick]'), picked = [];
+      for (var i = 0; i < picks.length; i++) { if (picks[i].checked) { picked.push(num(picks[i].getAttribute('data-pick'))); } }
+      if (many && picked.length) { net('/stall price ' + picked.join(',') + ' ' + many); }
+      return;
+    }
     if (verb === 'price' && n) {
       var pr = priceWords(ID + '-p' + n);
       if (pr) { net('/stall price ' + n + ' ' + pr); }
       return;
     }
     if (verb === 'back' && n) {
-      var some = num(field(ID + '-back-' + n)) || this.getAttribute('data-all') || '1';
+      var some = num(field(ID + '-back-' + n)) || '1';
       net('/stall back ' + n + ' ' + num(some));
       return;
     }
@@ -269,28 +254,22 @@
     }
   }
 
-  function tick() {
-    if (!root || !data) { return; }
-    var item = root.querySelector('[data-clock]');
-    if (!item || !data.rent) { return; }
-    var seconds = Math.max(0, Math.ceil((Number(data.due) - Date.now()) / 1000));
-    item.textContent = seconds ? 'Due in '+ Math.floor(seconds/86400)+'d '+Math.floor(seconds%86400/3600)+'h '+Math.floor(seconds%3600/60)+'m '+seconds%60+'s' : 'Rent due';
-  }
   function open() {
     build();
     if (shown) { draw(); return; }
     shown = true;
     root.className = 'on';
     draw();
+    stop = K.live(root, draw);
+    if (window.thornswoodDialog) { window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2')); }
     tell('opened');
-    clock = setInterval(tick, 1000);
   }
 
   function close(fromServer) {
     if (!shown) { return; }
     shown = false;
-    if (clock) { clearInterval(clock); clock = null; }
-    tab = 'wares';
+    if (stop) { stop(); stop = null; }
+    tab = 'on'; armed = '';
     if (root) { root.className = ''; }
     if (!fromServer) { net('/stall close'); }
     tell('closed');
@@ -307,6 +286,7 @@
     isOpen: function () { return shown; },
     setData: function (d) {
       if (d && d.refresh && (!shown || !data || data.id !== d.id)) { return; }
+      if (d && d.refresh && !d.said) { d.said = data.said; }
       data = d || null;
       if (!data || data.open === false) {
         close(true);

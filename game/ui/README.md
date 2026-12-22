@@ -62,6 +62,17 @@ attributes.
 
 Call it only when a panel changes from closed to open.
 
+### One look for the panels in the world (#9817)
+
+`thornswood-kit.js` is in the page before every panel. The board, the box, the
+stall, the trade, the trader, rides, ships and carts, repair, preserving and
+the wounds panel take their frame, colours, buttons and tables from its
+`css(id, width)` and `frame(...)`, and `esc` for every word that came from
+somebody. The colours are CSS variables on the panel's root, so a page theme
+sets them there. `until(ms)` writes a time left and `live(root, due)` counts
+every one of them down, turns off the `data-lapses` buttons of a row that has
+run out, and asks the server once what is so now.
+
 ### Updates change what changed (#4475)
 
 A panel puts each update from the server in with

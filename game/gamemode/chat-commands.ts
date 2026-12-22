@@ -98,7 +98,7 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
                // (#512, #2695): propose, confirm and drop. Sent by the page,
                // never typed, and so NOT in PLAYER_WORDS.
                '/companyterms',
-               // A haul (#1393). Sent by the board panel's Send a haul and
+               // A haul (#1393). Sent by the board panel's Ask for a haul and
                // Confirm buttons, never typed, and so deliberately NOT in
                // PLAYER_WORDS. See the property block.
                '/haul',
@@ -114,7 +114,7 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
                // Staff's, gated on the staff roles and left out of
                // PLAYER_WORDS for the same reason. See the staff block.
                '/kick', '/freeze', '/unfreeze', '/bring', '/to', '/silence',
-               '/unsilence', '/warn', '/spawnat', '/ban', '/unban', '/note',
+               '/unsilence', '/warn', '/spawnat', '/ban', '/unban', '/note', '/watchtrade',
                // One character or the whole account, and a character killed
                // for good (#1010).
                '/banaccount', '/unbanaccount', '/pk',

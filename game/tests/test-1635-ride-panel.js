@@ -306,7 +306,7 @@ if (R0) {
   const gold = read('docs/systems/gold.md');
   const cmds = read('docs/systems/commands.md');
   yes('carriages.md no longer names /ride, and says E on the driver opens the panel',
-    page1.indexOf('/ride') < 0 && /press E on them\. A panel names every stop that driver goes to and\s+its fare, with a Ride button beside each/.test(page1));
+    page1.indexOf('/ride') < 0 && /press E on them\. A panel names every stop that driver goes to, its\s+hold and its fare, with a Ride button beside each/.test(page1));
   yes('carriages.md has Patrick\'s fares: ferry 10, carriage 10 in a hold and 20 between, 40 only the crossing',
     /\| A ferry, one stop to another on its water, Solstheim's own ferry included \| 10 \|/.test(page1) &&
     /\| A carriage to a stop in the same hold \| 10 \|/.test(page1) &&
@@ -325,55 +325,13 @@ if (R0) {
 
 // ===================================================================== the page
 function pageRig() {
-  const told = [], sent = [], keys = [];
-  let root = null;
-  function node(tag) {
-    return { tag: tag, children: [], innerHTML: '', className: '', id: '', listeners: {}, textContent: '',
-      appendChild: function (c) { this.children.push(c); return c; },
-      addEventListener: function (ev, fn) { this.listeners[ev] = fn; } };
-  }
-  const h2 = node('h2'), body = node('div'), foot = node('button');
-  let buttons = [];
-  function ridesDrawn() {
-    buttons = [];
-    const re = /<button class="go" data-focus-key="([^"]+)" data-n="(\d+)">Ride<\/button>/g;
-    let m;
-    while ((m = re.exec(body.innerHTML))) {
-      const n = m[2];
-      buttons.push({ disabled: false, onclick: null, getAttribute: function () { return n; } });
-    }
-    return buttons;
-  }
-  body.querySelectorAll = function () { return ridesDrawn(); };
-  const win = {
-    skyrimPlatform: { sendMessage: function (a, b) { told.push(a + ' ' + b); } },
-    thornswoodNet: { say: function (l) { sent.push(l); } }
-  };
-  const doc = {
-    head: node('head'), body: node('body'),
-    createElement: function (t) {
-      const n = node(t);
-      if (t === 'div' && !root) {
-        root = n;
-        n.querySelector = function (sel) {
-          if (sel === 'h2') { return h2; }
-          if (sel === '.body') { return body; }
-          if (sel === '.foot button') { return foot; }
-          return null;
-        };
-        n.querySelectorAll = function () { return buttons; };
-      }
-      return n;
-    },
-    addEventListener: function (ev, fn) { if (ev === 'keydown') { keys.push(fn); } }
-  };
-  const box = { window: win, document: doc, String: String, Number: Number };
-  vm.createContext(box);
-  vm.runInContext(page, box);
-  return { win: win, told: told, sent: sent, keys: keys, h2: h2, body: body, foot: foot,
-           rides: function () { return buttons; }, root: function () { return root; } };
+  const P = require('../../tests/fixtures/panel-page.js')();
+  P.run('thornswood-ride.js', page);
+  P.at = function (id) { return P.doc.getElementById('ts-ride-' + id); };
+  P.root = function () { return P.doc.getElementById('ts-ride'); };
+  P.rides = function () { return P.doc.querySelectorAll('#ts-ride-body button[data-n]'); };
+  return P;
 }
-
 {
   const P = pageRig();
   const api = P.win.thornswoodRide;
@@ -387,21 +345,18 @@ function pageRig() {
   api.open();
   yes('the front\'s open opens it and says so', api.isOpen() && P.told.indexOf('thornswood-front ride:opened') >= 0 &&
     P.root().className === 'on');
-  yes('the title is the driver, his line and his stop', /^Bjorlam <span class="sub">the carriage from Whiterun<\/span>$/.test(P.h2.innerHTML));
-  yes('each stop is a row with its fare and a Ride button', P.rides().length === 2 &&
-    /Solitude<\/span><span class="fare">20 gold<\/span><button class="go" data-focus-key="Solitude" data-n="0">Ride<\/button>/.test(P.body.innerHTML) &&
-    /Riverwood<\/span><span class="fare">10 gold<\/span>/.test(P.body.innerHTML));
-  yes('and it says where the fare goes and what a short pack means',
-    /The fare is shared by the departing and receiving courts; the remaining share is removed\. If the gold is not in your pack, you do not move and nothing is taken\./.test(P.body.innerHTML));
-  yes('the words on it are clean', clean(P.body.innerHTML) && clean(P.h2.innerHTML) && clean(page));
-  const b = P.rides()[0];
-  b.onclick.call(b);
+  yes('the title is the driver, his line and his stop', P.at('title').textContent === 'Bjorlam' && P.at('sub').textContent === 'the carriage from Whiterun');
+  yes('each stop is a row with its fare and a Ride button, by name', P.rides().length === 2 &&
+    /<td>Riverwood<\/td>[\s\S]*10 gold<\/td>[\s\S]*data-focus-key="Riverwood" data-n="1">Ride<\/button>[\s\S]*<td>Solitude<\/td>[\s\S]*20 gold<\/td>[\s\S]*data-n="0">Ride/.test(P.at('body').innerHTML));
+  yes('and it counts the stops', P.at('count').textContent === '2 stops');
+  yes('the words on it are clean', clean(P.root().innerHTML) && clean(page));
+  P.rides()[1].click();
   yes('Ride sends the stop to the server as the one line, and nothing is typed', P.sent.length === 1 && P.sent[0] === '/ride Solitude');
   yes('and every Ride button waits for the answer', P.rides().every(function (x) { return x.disabled; }));
   const wantsBefore = P.told.filter(function (t) { return t === 'thornswood-front ride:wants'; }).length;
   api.setData(Object.assign({}, view, { note: 'The ride to Solitude is 20 gold and you do not have it. Nothing was taken.', at: 2 }));
   yes('a refusal is drawn on the open panel, which stays open', api.isOpen() &&
-    /<div class="said">The ride to Solitude is 20 gold and you do not have it\. Nothing was taken\.<\/div>/.test(P.body.innerHTML) &&
+    /class="(said|err)[^>]*>The ride to Solitude is 20 gold and you do not have it\. Nothing was taken\./.test(P.at('body').innerHTML) &&
     P.told.filter(function (t) { return t === 'thornswood-front ride:wants'; }).length === wantsBefore);
   yes('and its Ride buttons are live again', P.rides().length === 2 && P.rides().every(function (x) { return !x.disabled; }));
   api.setData({ open: false, at: 3 });
@@ -411,11 +366,11 @@ function pageRig() {
   api.setData(Object.assign({}, view, { at: 4, driverId:0x250332f6 }));
   yes('server-confirmed driver is sent to the front as a remote ID',P.told.includes('thornswood-front ride:wants-driver '+0x250332f6));
   api.open();
-  P.keys[0]({ key: 'Escape' });
+  P.fire(P.doc.body, 'keydown', 'Escape');
   yes('Escape closes it', !api.isOpen());
   api.open();
-  P.foot.onclick();
-  yes('and so does Step back', !api.isOpen() && /<button data-do="close">Step back<\/button>/.test(P.root().innerHTML));
+  P.at('close').click();
+  yes('and so does Walk away', !api.isOpen() && P.at('close').textContent === 'Walk away');
 }
 
 // ===================================================================== the front plugin

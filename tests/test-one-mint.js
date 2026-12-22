@@ -666,8 +666,8 @@ for (const at of Object.keys(WRITERS)) {
   const leave = bodyOf('property/boxLeave') || '';
   const landLeft = bodyOf('property/landBoxLeft') || '';
   yes('goldCut\'s seven callers take only the posting and delivery fees, the drop box deposit and its 20 gold item fee, and a fare',
-      cuts.slice().sort().join(',') === '20,cost,cost,cost,cost,n,n' &&
-      /goldCut\(20,/.test(leave) && /fee:\s*20/.test(leave) &&
+      cuts.slice().sort().join(',') === 'BOX_LEAVE_FEE,cost,cost,cost,cost,n,n' && /\bvar BOX_LEAVE_FEE = 20;/.test(code) &&
+      /goldCut\(BOX_LEAVE_FEE,/.test(leave) && /fee: BOX_LEAVE_FEE/.test(leave) &&
       /if \(row\.data\.fee\) funds\[hold\] = \(Number\(funds\[hold\]\) \|\| 0\) \+ row\.data\.fee;/.test(landLeft) &&
       /var n = Math\.floor\(Number\(amount\)\);\s*\n\s*if \(!\(n > 0\)/.test(code) &&
       /\bvar fee = isJob \? boardFee\(hold, 'job', JOB_FEE\) : boardFee\(hold, 'notice', NOTICE_FEE\);\s*\n\s*var cost = fee \+ \(wanted \? 0 : reward\);/.test(code) &&

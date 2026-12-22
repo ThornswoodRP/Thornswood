@@ -340,30 +340,19 @@ yes('S14 she takes a sword back into her pack', count(ALICE, SWORD) === 2 && !r.
 
 // -------------------------------------------------------- the panel on its own
 function drawn(view) {
-  function el() {
-    return { innerHTML: '', className: '', style: {}, children: [], value: '', id: '',
-             appendChild: function (c) { this.children.push(c); return c; },
-             addEventListener: function () { },
-             querySelector: function (q) { if (!this._q) { this._q = {}; } if (!this._q[q]) { this._q[q] = el(); } return this._q[q]; },
-             querySelectorAll: function () { return []; },
-             getAttribute: function () { return null; } };
-  }
-  const doc = { head: el(), body: el(), createElement: function () { return el(); },
-                getElementById: function () { return null; }, addEventListener: function () { } };
-  const sent = [];
-  const win = { skyrimPlatform: { sendMessage: function () { } }, thornswoodNet: { say: function (l) { sent.push(l); } } };
-  vm.runInNewContext(page, { window: win, document: doc, console: console, JSON: JSON, Date: Date, setInterval: function(){return 1;}, clearInterval: function(){} });
-  win.thornswoodStall.setData(view);
-  const p = doc.body.children[0];
-  return { html: p ? p.querySelector('.body').innerHTML : '', title: p ? p.querySelector('h2').innerHTML : '', win: win, sent: sent };
+  const p = require('./fixtures/panel-page.js')();
+  p.run('thornswood-stall.js', page);
+  p.win.thornswoodStall.setData(view);
+  return { html: p.doc.getElementById('ts-stall').innerHTML, win: p.win, sent: p.sent, page: p };
 }
 const pk = drawn(stall(ALICE, ['open', 'whiterun-1']).view);
+pk.tab = function (name) { pk.page.doc.querySelector('[data-tab="' + name + '"]').click(); return pk.page.doc.getElementById('ts-stall').innerHTML; };
 yes('S15 the keeper\'s panel has her lines, Set price, Take back, Lay it out, Find and Let the stall go',
-    /Salt Pile/.test(pk.html) && /data-do="price"/.test(pk.html) && /data-do="back"/.test(pk.html) &&
-    /data-do="lay"/.test(pk.html) && /data-do="find"/.test(pk.html) && /data-do="letgo"/.test(pk.html) && /your stall/.test(pk.title));
+    /Salt Pile/.test(pk.html) && /data-do="price"/.test(pk.html) && /data-do="back"/.test(pk.html) && /Your stall/.test(pk.html) &&
+    /data-do="lay"/.test(pk.tab('lay')) && /data-do="find"/.test(pk.tab('lay')) && /data-do="letgo"/.test(pk.tab('stall')));
 const pb = drawn(stall(BOB, ['open', 'whiterun-1']).view);
 yes('  Bob\'s has the wares and Buy, and nothing of hers to change', /data-do="buy"/.test(pb.html) && !/data-do="price"/.test(pb.html) &&
-    !/data-do="end"/.test(pb.html) && /its keeper is here/.test(pb.title));
+    !/data-do="end"/.test(pb.html) && /Keeper here/.test(pb.html));
 standAt(ALICE, 'away');
 const pa = drawn(stall(BOB, ['open', 'whiterun-1']).view);
 yes('  and with her away, Buy remains available', /data-do="buy"/.test(pa.html) && !/disabled/.test(pa.html));
@@ -372,7 +361,7 @@ const ps = drawn(stall(STEWARD, ['open', 'whiterun-1']).view);
 yes('  Whiterun\'s steward gets End this claim', /data-do="end"/.test(ps.html));
 standAt(STEWARD, 'riften');
 const pr = drawn(stall(STEWARD, ['open', 'riften-1']).view);
-yes('  a free stall is allocated by the Steward', /Given by the Steward/.test(pr.html) && !/data-do="claim"/.test(pr.html) && /nobody keeps it/.test(pr.title));
+yes('  a free stall is allocated by the Steward', /Given by the Steward/.test(pr.html) && !/data-do="claim"/.test(pr.html) && /<span>Free<\/span>/.test(pr.html));
 standAt(STEWARD, 'stall');
 pk.win.thornswoodStall.close();
 yes('  closing the panel tells the server', pk.sent.indexOf('/stall close') >= 0 && !pk.win.thornswoodStall.isOpen());

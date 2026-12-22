@@ -1,5 +1,7 @@
 'use strict';
 // Browser-order stand-in shared by the real page regressions.
+const fs = require('fs');
+const path = require('path');
 const vm = require('vm');
 
 function makePage() {
@@ -179,7 +181,22 @@ function makePage() {
       if (!m[4] && VOID.indexOf(name) < 0) { open.push(el); }
     }
     words(html.slice(end));
+    out.forEach(fillIn);
     return out;
+  }
+
+  // A box drawn with something in it holds that, as in a browser.
+  function fillIn(el) {
+    if (el.nodeType !== 1) { return; }
+    if (el.tagName === 'INPUT') { el.value = el.attrs.value || ''; return; }
+    if (el.tagName === 'TEXTAREA') { el.value = el.textContent; return; }
+    if (el.tagName === 'SELECT') {
+      const options = el.querySelectorAll('option');
+      const picked = options.filter(function (o) { return o.hasAttribute('selected'); })[0] || options[0];
+      el.value = !picked ? '' : picked.hasAttribute('value') ? picked.getAttribute('value') : picked.textContent;
+      return;
+    }
+    el.kids.forEach(fillIn);
   }
 
   const win = {
@@ -272,6 +289,8 @@ function makePage() {
         l.heard++;
         l.fn.call(node, ev);
       }
+      // A box's own handler, as the browser calls it for typing and picking.
+      if ((type === 'input' || type === 'change') && (atTarget || !capture) && !ev.now && typeof node['on' + type] === 'function') { node['on' + type](ev); }
     }
     for (let i = pathUp.length - 1; i >= 1 && !ev.stopped; i--) { run(pathUp[i], true, false); }
     if (!ev.stopped) { run(pathUp[0], false, true); }
@@ -284,6 +303,8 @@ function makePage() {
     const press = k.length === 1 || k === 'Enter' ? pg.fire(t, 'keypress', k) : null;
     return { down: down, press: press };
   };
+  // What index.html loads before any panel, and every world panel draws with.
+  pg.run('thornswood-kit.js', fs.readFileSync(path.join(__dirname, '../../game/ui/thornswood-kit.js'), 'utf8'));
   return pg;
 }
 

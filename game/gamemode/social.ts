@@ -1867,6 +1867,11 @@
         var prop = g.__thornswoodProperty;
         return prop && prop.boardSubmissions ? prop.boardSubmissions(actorId, mine) : null;
       })(),
+      // The letters they were handed, for the inbox: lettersView in the property block.
+      letters: (function () {
+        var prop = g.__thornswoodProperty;
+        return prop && prop.lettersView ? prop.lettersView(mine) : null;
+      })(),
       // J's Boards tab: the ten towns, the board picked there, read only,
       // and your jobs under it (#1627).
       boards: (function () {

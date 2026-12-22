@@ -46,7 +46,8 @@ character on the account is ordinary.
   as Jarl until staff take it from all but one, and staff are told which
   accounts, in the staff channel.
 - **The Court** of a hold is everybody holding its "<Hold> Court" role.
-  They are officers at that hold's drop box.
+  They take its rent gold and the court's share of the board's fees out of
+  that hold's drop box.
 - **The Steward** of a hold holds its "Steward of <Hold>" role. A steward
   is the only one in the world who evicts and sets rent (staff evict and
   set rent too, below), and moves
@@ -122,9 +123,11 @@ remain separate (#502):
   and Falkreath, which have none of their own, the nearest temple or
   hall of the dead ([Death](death.md)).
 
-A guard of a hold also takes down any post on that hold's notice board,
-and on no other hold's board, and so does that hold's Jarl. A guard is an
-officer at that hold's drop box. See [Notice boards](noticeboards.md).
+A guard of a hold also takes down any post but a proclamation on that
+hold's notice board, and on no other hold's board, and so does that hold's
+Jarl. Only a guard pins a wanted poster there. At the hold's drop box a
+guard is anybody: what they put in and what is left for them (Patrick,
+21 Dec). See [Notice boards](noticeboards.md).
 
 A guard holds the hold's "Guard of <Hold>" role, which its Jarl gives
 and takes (Patrick, 15 October, #2551), from the office panel in Discord

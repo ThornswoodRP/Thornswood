@@ -44,6 +44,9 @@ const trader = { open: true, sessionId: 'm1', trader: 'Smith', place: 'Whiterun'
            { name: 'Steel Ingot', buy: 8, sell: 16, maxSell: 2, carried: 2, stock: 6 }] };
 {
   const p = page('merchant', 'Merchant', trader);
+  // It opens on guild work: Trade is on its head, and Sell and Buy are tabs of it.
+  const to = side => { const trade = p.doc.querySelector('[data-mode="trade"]'); if (trade) trade.click(); p.doc.querySelector('[data-page="' + side + '"]').click(); };
+  to('sell');
   const field = p.byLabel('Sell count for Steel Ingot');
   p.type(field, '2');
   p.feed(v => { v.purse = 90; });
@@ -53,6 +56,7 @@ const trader = { open: true, sessionId: 'm1', trader: 'Smith', place: 'Whiterun'
   p.feed(v => { v.offers.shift(); });
   yes('trader: when a line above it goes, the count stays with its item', p.byLabel('Sell count for Steel Ingot') === field && field.value === '2' && p.doc.activeElement === field);
   const sell = p.doc.querySelector('[data-verb="sell"]');
+  yes('trader: the button is the one of the line that is left', sell.getAttribute('data-name') === 'Steel Ingot');
   field.max = field.getAttribute('max'); field.setCustomValidity = () => { }; field.reportValidity = () => { };
   sell.click();
   yes('trader: Sell sends the count typed for that item', p.sent.at(-1) === '/merchant sell 2 @8 Steel Ingot');
@@ -61,8 +65,10 @@ const trader = { open: true, sessionId: 'm1', trader: 'Smith', place: 'Whiterun'
   const dialog = p.doc.querySelector('[role="dialog"]');
   yes('trader: a focused button whose line is gone hands focus to the dialog, not to another line', p.doc.activeElement === dialog);
   p.feed(v => { v.offers = copy(trader.offers); });
+  to('buy');
   p.type(p.byLabel('Buy count for Iron Ingot'), '4');
   p.feed(v => { v.sessionId = 'm2'; });
+  to('buy');
   const fresh = p.byLabel('Buy count for Iron Ingot');
   yes('trader: another session gets new fields, with nothing typed for the last one', !!fresh && fresh.value !== '4');
 }
@@ -85,26 +91,32 @@ const trader = { open: true, sessionId: 'm1', trader: 'Smith', place: 'Whiterun'
     rows: [{ n: 1, count: 3, what: 'Bread', mine: true }, { n: 2, count: 4, what: 'Apple', mine: true }],
     pack: [{ slot: 1, what: 'Leek', count: 2 }, { slot: 2, what: 'Salt', count: 5 }] };
   const p = page('box', 'Box', box);
-  const take = p.doc.getElementById('ts-box-take-2');
-  p.type(take, '3');
+  const row = key => p.doc.querySelector('[data-row-key="' + key + '"]');
+  const press = verb => p.doc.querySelector('[data-do="' + verb + '"]').click();
+  const apple = row('row:2');
+  apple.click(); press('act');
+  const count = p.doc.getElementById('ts-box-n');
+  p.type(count, '3');
   p.feed(v => { v.rows.shift(); });
-  yes('drop box: a row\'s count is kept when the row above it is taken', p.doc.getElementById('ts-box-take-2') === take && take.value === '3' && p.doc.activeElement === take);
-  const pick = p.doc.getElementById('ts-box-slot');
-  const salt = pick.querySelectorAll('option').find(o => o.getAttribute('value') === '2');
+  yes('drop box: a count being typed is kept when the row above it is taken', p.doc.getElementById('ts-box-n') === count && count.value === '3' && p.doc.activeElement === count && row('row:2') === apple);
+  press('take');
+  yes('drop box: and Take sends it for its own row', p.sent.at(-1) === '/dropbox take 2 3');
+  row('item:1:Salt').click(); press('act');
+  p.type(p.doc.getElementById('ts-box-for'), 'Hulda');
   p.feed(v => { v.pack.shift(); });
-  yes('drop box: a pick in the list is the same option when the pack above it changes', pick.querySelectorAll('option').length === 1 && pick.querySelectorAll('option')[0] === salt);
+  yes('drop box: who it is for is kept when the pack above it changes', p.doc.getElementById('ts-box-for').value === 'Hulda');
+  press('leave');
+  yes('drop box: and it leaves the thing that was picked', p.sent.at(-1) === '/dropbox leave 2 5 Hulda');
   p.feed(v => { v.hold = 'windhelm'; v.where = 'Windhelm'; });
-  yes('drop box: another hold\'s box gets new fields', p.doc.getElementById('ts-box-take-2') !== take);
-  p.feed(v => { v.steward = true; v.records = [{ at: 1000, act: 'in', by: 'Carriage and ferry fares', count: 5 }];
+  yes('drop box: another hold\'s box gets new rows', row('row:2') !== apple);
+  p.feed(v => { v.steward = true; v.officer = true; v.records = [{ at: 1000, act: 'in', by: 'Carriage and ferry fares', count: 5 }];
     v.fareGroups = [{ key: 'carriage:whiterun', driver: 'Bjorlam', total: 5, rows: [{ at: 1000, route: 'Whiterun to Riverwood', count: 5 }] }]; });
-  p.doc.querySelector('[data-do="records"]').click();
-  p.feed();
-  const group = p.doc.querySelector('[data-do="faregroup"]');
-  yes('drop box: a driver has an expandable running fare row', group && group.getAttribute('aria-expanded') === 'false');
-  group.click();
-  yes('drop box: the selected driver remains expanded through a live refresh', p.doc.querySelector('[data-do="faregroup"]').getAttribute('aria-expanded') === 'true');
+  const group = () => row('fare:carriage:whiterun');
+  yes('drop box: a driver has an expandable running fare row', group() && group().getAttribute('aria-expanded') === 'false');
+  group().click();
+  yes('drop box: the driver\'s row opens to its fares', group().getAttribute('aria-expanded') === 'true' && /Whiterun to Riverwood/.test(p.doc.getElementById('ts-box-body').innerHTML));
   p.feed(v => { v.fareGroups[0].total = 9; });
-  yes('drop box: refresh retains the selected driver', p.doc.querySelector('[data-do="faregroup"]').getAttribute('aria-expanded') === 'true');
+  yes('drop box: a refresh keeps the driver open, with the new total', group().getAttribute('aria-expanded') === 'true' && /9 gold/.test(group().textContent));
 }
 
 // ------------------------------------------------------ a market stall --

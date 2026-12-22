@@ -22,12 +22,13 @@ function audit(p,label,minimum){
   yes(label+' keeps every name after typing removes the hint',list.every(n=>named(p,n)));
 }
 {
-  const p=page('box');p.win.thornswoodBox.setData({open:true,where:'Whiterun',rows:[{n:1,what:'Bread',count:3,mine:true}],pack:[{slot:1,what:'Bread',count:4}],packGold:50});p.win.thornswoodBox.open();audit(p,'drop box',4);
+  const p=page('box');p.win.thornswoodBox.setData({open:true,where:'Whiterun',rows:[{n:1,what:'Bread',count:3,mine:true}],pack:[{slot:1,what:'Bread',count:4}],packGold:50});p.win.thornswoodBox.open();audit(p,'drop box',2);
+  p.doc.querySelector('[data-row-key="item:1:Bread"]').click();p.doc.querySelector('[data-do="act"]').click();audit(p,'drop box, leaving something',4);
 }
 {
   const p=page('stall'),api=p.win.thornswoodStall;
   const data={mine:true,keeperHere:true,lines:[{n:1,what:'Bread',count:3,words:'2 gold'}],pack:[{base:12,nth:0,what:'Bread',count:4}],found:[]};
-  api.setData(data);api.open();audit(p,'keeper stall',5);
+  api.setData(data);api.open();audit(p,'keeper stall',2);p.doc.querySelector('[data-tab="lay"]').click();audit(p,'keeper stall, laying out',2);
   api.setData({...data,mine:false,pack:[]});audit(p,'buyer stall',1);
 }
 {
@@ -48,7 +49,8 @@ function audit(p,label,minimum){
 }
 {
   const p=page('board'),api=p.win.thornswoodBoard;
-  api.setData({board:{here:true,hold:'whiterun',where:'Whiterun',steward:true,dests:[{hold:'riften',where:'Riften'}],x:0,y:0,z:0,letterTo:[{pid:12,name:'Brenna'}]},rows:[],mine:[]});api.open();audit(p,'notice board letters and hauling',3);// a letter's reader is a pick of friends, not a text field (#4834)
+  api.setData({board:{here:true,hold:'whiterun',where:'Whiterun',steward:true,dests:[{hold:'riften',where:'Riften'}],x:0,y:0,z:0,letterTo:[{pid:12,name:'Brenna'}],pack:[{slot:1,baseId:12,what:'Bread',count:4}]},rows:[],mine:[]});api.open();audit(p,'notice board',1);
+  for(const [sheet,least] of [['letter',2],['parcel',2],['haul',2],['fees',6]]){const b=p.doc.querySelector('[data-section="'+sheet+'"]');yes('the real board opens '+sheet,!!b);if(b){b.click();audit(p,'notice board '+sheet,least);p.doc.querySelector('[data-do="back"]').click();}}// a letter's reader is a pick of friends, not a text field (#4834)
   const make=p.doc.querySelector('[data-do="compose"]');
   yes('the real board exposes its post form action',!!make);if(make){make.click();audit(p,'notice board post form',3);}
 }
@@ -69,7 +71,7 @@ function audit(p,label,minimum){
 }
 for(const name of ['box','stall']){
   const source=fs.readFileSync(path.join(uiRoot,'thornswood-'+name+'.js'),'utf8');
-  yes(name+' fields retain a visible keyboard focus treatment',!source.includes('outline:none')||/input:focus[^}]*outline:/.test(source));
+  yes(name+' fields retain a visible keyboard focus treatment',!source.includes('outline:none')||/input:focus[^}]*outline:/.test(source)||/\['\.in:focus', 'outline:2px/.test(fs.readFileSync(path.join(uiRoot,'thornswood-kit.js'),'utf8'))&&/thornswoodKit/.test(source));
 }
 yes('actual conditional pages expose at least forty distinct text fields',seen.size>=40);
 {

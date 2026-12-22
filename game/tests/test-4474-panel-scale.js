@@ -84,6 +84,7 @@ const scalePath = path.join(UI, 'thornswood-scale.js');
 const sources = {
   bridge: C.fileUrl(path.join(UI, 'thornswood-bridge.js')),
   scale: fs.existsSync(scalePath) ? C.fileUrl(scalePath) : '',
+  kit: C.fileUrl(path.join(UI, 'thornswood-kit.js')),
   panels: {}
 };
 for (const f of Object.keys(PANELS)) { sources.panels[f] = C.fileUrl(path.join(UI, f)); }
@@ -92,7 +93,7 @@ for (const f of Object.keys(PANELS)) { sources.panels[f] = C.fileUrl(path.join(U
    frame of its own, measured once drawn. */
 function expression() {
   return C.readText + ';\n(' + (async function (AT, PANELS, SIZES) {
-    var S = { bridge: readText(AT.bridge), scale: AT.scale ? readText(AT.scale) : '', panels: {} };
+    var S = { bridge: readText(AT.bridge), scale: AT.scale ? readText(AT.scale) : '', kit: readText(AT.kit), panels: {} };
     Object.keys(AT.panels).forEach(function (f) { S.panels[f] = readText(AT.panels[f]); });
     function frame(w, h) {
       return new Promise(function (ok) {
@@ -119,6 +120,7 @@ function expression() {
             win.THORNSWOOD = { textSize: text };
             win.eval(S.bridge);
             if (S.scale) { win.eval(S.scale); }
+            win.eval(S.kit);
             win.eval(S.panels[files[i]]);
             win.eval(PANELS[files[i]]);
             await tick(win);

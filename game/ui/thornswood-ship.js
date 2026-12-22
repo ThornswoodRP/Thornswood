@@ -32,9 +32,10 @@
   if (window.thornswoodShip) { return; }
 
   var ID = 'ts-ship';
-  var data = null, staffTab='routes';
+  var data = null, tab = '', armed = '', crewOpen = '';
   var shown = false;
   var root = null;
+  var K = window.thornswoodKit, esc = K.esc;
   // trade-cargo.js ID_RE: the first character is a letter or digit too.
   var KEY_RULE = 'Start with a lowercase letter or digit. Use 1 to 64 lowercase letters, digits, : _ . or - with no spaces.';
 
@@ -52,11 +53,7 @@
     } catch (e) { }
     return false;
   }
-  function esc(s) {
-    return String(s == null ? '' : s)
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  }
-  var clock = 0, receivedAt = 0, roadHud=null, roadTimer=0;
+  var stop = null, receivedAt = 0, roadHud=null, roadTimer=0;
   function setJourney(journey) {
     if (roadTimer) {clearInterval(roadTimer);roadTimer=0;}
     if (!journey) {if (roadHud) roadHud.style.display='none';return;}
@@ -77,74 +74,31 @@
     var mins=Math.floor(seconds/60)%60, sec=seconds%60;
     return (days?days+'d ':'')+(hours?hours+'h ':'')+mins+'m '+sec+'s';
   }
-  function countdown(ms, fallback) {
-    if (ms===null || ms===undefined) return fallback || '';
-    return '<span data-due="'+Math.round(receivedAt+Math.max(0,Number(ms)))+'">'+duration(ms)+'</span>';
-  }
-  function progress(ms, total) {
-    if (!(total>0)) return '';
-    var pct=Math.min(100,Math.max(0,100*(1-ms/total)));
-    return '<div class="voyage-bar" role="progressbar" aria-label="Journey progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(pct)+'" data-journey="'+Math.round(receivedAt+ms)+'" data-duration="'+Math.round(total)+'"><i style="width:'+pct+'%"></i></div>';
-  }
-  function clockTick() {
-    if (!shown || !root || !root.querySelectorAll) return;
-    Array.prototype.forEach.call(root.querySelectorAll('[data-due]'),function(node) {
-      node.textContent=duration(Number(node.getAttribute('data-due'))-Date.now());
-    });
-    Array.prototype.forEach.call(root.querySelectorAll('[data-journey]'),function(node) {
-      var pct=Math.min(100,Math.max(0,100*(1-(Number(node.getAttribute('data-journey'))-Date.now())/Number(node.getAttribute('data-duration')))));
-      node.setAttribute('aria-valuenow',Math.round(pct));
-      if(node.firstElementChild) node.firstElementChild.style.width=pct+'%';
-    });
-    Array.prototype.forEach.call(root.querySelectorAll('button[data-pull-at]'),function(node) {
-      node.disabled=Date.now()<Number(node.getAttribute('data-pull-at'));
-    });
+  // A time that counts down in place, and a bar that fills as it passes.
+  function countdown(ms) { return ms === null || ms === undefined ? '' : K.until(ms - (Date.now() - receivedAt), 'dhms'); }
+  function journey(words, ms, total) {
+    return '<div class="voy"><div class="row"><b>' + words + '</b><span class="sp"></span><span>' + countdown(ms) + ' left</span></div>' + K.untilBar(ms - (Date.now() - receivedAt), total) + '</div>';
   }
   function plain(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
 
-  var CSS = [
+  // The look is thornswood-kit.js's; these are the few things only this panel has.
+  var CSS = K.css(ID, 900) + '\n' + [
     '#ts-cart-road{position:fixed;right:35px;bottom:195px;width:260px;padding:10px;background:#17120d;color:#f6e9c8;border:1px solid #c6aa6d;z-index:2147482000;font:16px Georgia,serif;pointer-events:none}',
     '#ts-cart-road i{display:block;height:4px;background:#e9d19b;margin-top:7px}',
-    '#' + ID + '{position:fixed;inset:0;z-index:2147483000;display:none;',
-    '  background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%);',
-    '  font-family:"Palatino Linotype",Palatino,Georgia,serif;color:#d9cfb4}',
-    '#' + ID + '.on{display:grid;place-items:center}',
-    '#' + ID + ' .panel{width:760px;max-width:calc(100vw - 48px);max-height:calc(100vh - 48px);',
-    '  display:grid;grid-template-rows:auto 1fr auto;background:rgba(11,10,8,.94);',
-    '  border:1px solid rgba(198,170,109,.42);outline:1px solid rgba(198,170,109,.14);',
-    '  outline-offset:-6px;box-shadow:0 24px 80px rgba(0,0,0,.7);overflow:hidden}',
-    '#' + ID + ' h2{margin:0;padding:18px 24px 14px;font-size:26px;font-weight:normal;',
-    '  color:#f6e9c8;border-bottom:1px solid rgba(198,170,109,.22)}',
-    '#' + ID + ' h3{font-size:19px;font-weight:normal;color:#f6e9c8;margin:16px 0 8px}',
-    '#' + ID + ' .body{overflow:auto;padding:12px 20px;font-size:16px}',
-    '#' + ID + ' .note{color:rgba(217,207,180,.8);font-style:italic;margin:0 0 10px}',
-    '#' + ID + ' .voyage-bar{height:5px;flex-basis:100%;background:#382c1d;border:1px solid #685332}',
-    '#' + ID + ' .voyage-bar i{height:100%;background:#c6aa6d;display:block}',
-    '#' + ID + ' .line{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;',
-    '  border:1px solid rgba(198,170,109,.30);background:rgba(0,0,0,.20);margin-bottom:6px}',
-    '#' + ID + ' .nm{flex:1;min-width:160px;overflow-wrap:anywhere}',
-    '#' + ID + ' select,#' + ID + ' input{font:inherit;color:#f6e9c8;background:#17140f;border:1px solid #ac9564;padding:5px}',
-    '#' + ID + ' input[type=number]{width:5em}',
-    '#' + ID + ' button{font-family:inherit;cursor:pointer;border:1px solid rgba(198,170,109,.55);',
-    '  background:rgba(0,0,0,.25);color:#e9d19b;padding:5px 10px;font-size:14px;letter-spacing:.12em;text-transform:uppercase}',
-    '#' + ID + ' .foot{padding:12px 20px;border-top:1px solid rgba(198,170,109,.22);display:flex;gap:12px;justify-content:flex-end}'
+    '#' + ID + ' .voy{border:1px solid rgba(143,178,222,.4);background:rgba(143,178,222,.07);border-radius:8px;padding:10px 14px;display:flex;flex-direction:column;gap:8px}',
+    '#' + ID + ' .voy .meter{width:100%;margin:0}', '#' + ID + ' .sea{color:var(--blue)}',
+    '#' + ID + ' .cnt{width:70px}', '#' + ID + ' td .row{gap:6px;flex-wrap:nowrap;justify-content:flex-end}',
+    '#' + ID + ' .hold{display:flex;align-items:baseline;gap:12px}', '#' + ID + ' .hold h3{flex:1}'
   ].join('\n');
 
+  function away() { net(word() + ' close'); close(); }
   function build() {
     if (root) { return root; }
-    var style = document.createElement('style');
-    style.textContent = CSS;
-    document.head.appendChild(style);
-    root = document.createElement('div');
-    root.id = ID;
-    root.innerHTML = '<div class="panel" role="dialog" aria-modal="true" aria-labelledby="' + ID + '-title">' +
-      '<h2 id="' + ID + '-title">Ship</h2><div class="body" id="' + ID + '-body"></div>' +
-      '<div class="foot"><button id="' + ID + '-close">Step back</button></div></div>';
-    document.body.appendChild(root);
-    root.querySelector('#' + ID + '-close').onclick = function () { net(word() + ' close'); close(); };
+    root = K.mount(ID, 'Ship', CSS, away);
+    root.querySelector('#' + ID + '-close').textContent = 'Step back';
     root.addEventListener('click', onClick);
     root.addEventListener('input', clearValidity);
-    root.addEventListener('change', clearValidity);
+    root.addEventListener('change', onChange);
     return root;
   }
 
@@ -155,6 +109,14 @@
       var to = document.getElementById(ID + '-rto');
       if (to && to.setCustomValidity) { to.setCustomValidity(''); }
     }
+  }
+  /* A number in the staff's draft goes to the server as it is left, so the draft on the page is the draft there. */
+  function onChange(ev) {
+    clearValidity(ev);
+    var el = ev.target, what = el.getAttribute && el.getAttribute('data-draft');
+    if (!what) { return; }
+    var n = count(el.id);
+    if (n) { net(word() + ' draft ' + what + ' ' + n); }
   }
   function refuse(id, reason) {
     var field = document.getElementById(id);
@@ -182,9 +144,15 @@
     while (el && el !== root && !(el.getAttribute && el.getAttribute('data-act'))) { el = el.parentNode; }
     if (!el || el === root) { return; }
     var a = el.getAttribute('data-act'), h = el.getAttribute('data-hold') || '', k = el.getAttribute('data-key') || '';
-    var n;
+    var n, was = armed;
+    armed = '';
+    if (a === 'tab') { tab = k; if (el.getAttribute('data-line')) { net(el.getAttribute('data-line')); } else { draw(); } return; }
+    if (a === 'crew-open') { crewOpen = crewOpen === k ? '' : k; draw(); return; }
+    // What cannot be put back is pressed twice: a take, a sail, a drive.
+    var sure = el.getAttribute('data-twice');
+    if (sure && was !== sure) { armed = sure; draw(); return; }
+    if (was) { draw(); }
     if (a === 'say') { net(el.getAttribute('data-line')); return; }
-    if(a==='staff-tab'){staffTab=el.getAttribute('data-key');draw();return;}
     if(a==='confirm'){
       var reason=val(ID+'-reason').trim();if(!reason){refuse(ID+'-reason','Give a reason for this change.');return;}
       net(word()+' confirm '+data.base+' '+reason.replace(/\s+/g,' ').slice(0,200));return;
@@ -196,8 +164,9 @@
       return;
     }
     if (a === 'load') {
-      var piece = val(ID + '-piece-' + h).split(':'), to = val(ID + '-for-' + h);
-      n = count(ID + '-count-' + h);
+      h = h || val(ID + '-vehicle');
+      var piece = val(ID + '-piece').split(':'), to = val(ID + '-for');
+      n = count(ID + '-count');
       if (piece.length === 2 && to && n) { net(w + 'load ' + h + ' ' + piece[0] + ' ' + piece[1] + ' ' + n + ' ' + to); }
       return;
     }
@@ -214,20 +183,10 @@
       if (m) { net(w + 'draft route ' + from + ' ' + to + ' ' + m); }
       return;
     }
-    if (a === 'minutes') {
-      var mm = count(el.getAttribute('data-count'));
-      if (mm) { net(w + 'draft route ' + k + ' ' + mm); }
-      return;
-    }
     if (a === 'crew') {
       var crew = val(el.getAttribute('data-count')).split(/\s+/).filter(Boolean);
       if (crew.some(function (ref) { return !/^[0-9a-f]{1,8}:[^:\s][^:\s]{0,95}$/i.test(ref); })) { refuse(el.getAttribute('data-count'), 'Use full record references.'); return; }
       net(w + 'draft crew ' + k + (crew.length ? ' ' + crew.join(' ') : ''));
-      return;
-    }
-    if (a === 'days') {
-      var dd = count(ID + '-days');
-      if (dd) { net(w + 'draft days ' + dd); }
       return;
     }
     if (a === 'move') {
@@ -243,291 +202,241 @@
     }
   }
 
-  // A key keeps a line's count box the same element across an update (#4475).
-  function line(inner, key) { return '<div class="line"' + (key ? ' data-row-key="' + esc(key) + '"' : '') + '>' + inner + '</div>'; }
-  function btn(text, attrs) { return '<button ' + attrs + '>' + esc(text) + '</button>'; }
-  function say(text, l) { return btn(text, 'data-act="say" data-line="' + esc(l) + '"'); }
+  function button(words, kind, attrs) { return '<button type="button" class="btn small' + (kind ? ' ' + kind : '') + '" ' + attrs + '>' + esc(words) + '</button>'; }
+  function say(words, l, kind) { return button(words, kind, 'data-act="say" data-line="' + esc(l) + '"'); }
+  function twice(words, sure, key, kind, attrs) { return button(armed === key ? 'Press again to ' + sure : words, kind, attrs + ' data-focus-key="' + esc(key) + '" data-twice="' + esc(key) + '"'); }
   function options(list, valueOf, textOf, selected) {
     return list.map(function (x) { return '<option value="' + esc(valueOf(x)) + '"' +
       (selected !== undefined && valueOf(x) === selected ? ' selected' : '') + '>' + esc(textOf(x)) + '</option>'; }).join('');
   }
+  function same(x) { return x; }
+  function dim(words) { return '<div class="dim">' + esc(words) + '</div>'; }
+  /* heads: '>' before a name puts that column to the right. rows: [key, cell, cell ...], a cell starting '>' the same. */
+  function table(heads, rows, none) {
+    if (!rows.length) { return dim(none); }
+    return '<table><thead><tr>' + heads.map(function (h) { return h.charAt(0) === '>' ? '<th class="r">' + h.slice(1) + '</th>' : '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      rows.map(function (r) {
+        return '<tr' + (r[0] ? ' data-row-key="' + esc(r[0]) + '"' : '') + '>' + r.slice(1).map(function (c) {
+          c = String(c); return c.charAt(0) === '>' ? '<td class="r">' + c.slice(1) + '</td>' : '<td>' + c + '</td>';
+        }).join('') + '</tr>';
+      }).join('') + '</tbody></table>';
+  }
+  function tabs(list) {
+    if (!list.some(function (t) { return t[0] === tab; })) { tab = list[0][0]; }
+    return '<div class="tabs">' + list.map(function (t) {
+      return '<button type="button" data-act="tab" data-key="' + t[0] + '"' + (t[2] ? ' data-line="' + t[2] + '"' : '') + ' aria-pressed="' + (tab === t[0]) + '"' + (tab === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>';
+    }).join('') + '</div>';
+  }
+  function section(html) { return '<div class="stack" data-row-key="tab:' + tab + '">' + html + '</div>'; }
+  function said() { return data.note ? '<div class="said" role="status">' + esc(data.note) + '</div>' : ''; }
+
+  /* The count box and the button at the end of a cargo row. */
+  function moves(act, holdId, l) {
+    var id = ID + '-c-' + holdId + '-' + l.line;
+    var attrs = 'data-act="' + act + '" data-hold="' + esc(holdId) + '" data-line="' + esc(l.line) + '" data-count="' + id + '"';
+    return ['><input class="in num cnt" id="' + id + '" type="number" min="1" max="' + esc(l.count) + '" step="1" value="' + esc(l.count) + '" aria-label="Count">',
+      '>' + (act === 'collect' ? button('Collect', 'main', attrs) : act === 'return' ? button('Take back', '', attrs) :
+        twice('Take', 'take', 'take:' + holdId + ':' + l.line, 'bad', attrs))];
+  }
+  function capital(words) { return String(words).charAt(0).toUpperCase() + String(words).slice(1); }
+  function loadForm(list) {
+    var can = list.filter(function (h) { return h.canLoad; }), pack = data.pack || [], people = data.people || [];
+    if (data.charter && !data.charter.may) { return '<div class="err">' + esc(data.charter.why) + '</div>'; }
+    if (!list.length) { return dim(isCart() ? 'No cart is at this stop.' : 'No ship is at this dock.'); }
+    if (!can.length) { return '<div class="err">' + (isCart() ? 'The cart is full.' : 'The hold is full.') + '</div>'; }
+    if (!pack.length) { return dim('Nothing in your pack to load.'); }
+    return '<div class="row"><select class="in" id="' + ID + '-piece" aria-label="What to load">' +
+      options(pack, function (p) { return p.base + ':' + p.nth; }, function (p) { return p.name + ' (' + p.count + ')'; }) + '</select>' +
+      '<input class="in num cnt" id="' + ID + '-count" type="number" min="1" step="1" value="1" aria-label="Count"><span class="dim">for</span>' +
+      '<select class="in" id="' + ID + '-for" aria-label="Who it is for">' + options(people, function (p) { return p.actor; }, function (p) { return p.name; }) + '</select>' +
+      (can.length > 1 ? '<span class="dim">on</span><select class="in" id="' + ID + '-vehicle" aria-label="Which one to load">' + options(can, function (h) { return h.id; }, function (h) { return h.id; }) + '</select>' : '') +
+      '<button type="button" class="btn main" data-act="load"' + (can.length > 1 ? '' : ' data-hold="' + esc(can[0].id) + '"') + '>Load</button></div>' +
+      table(['In your pack', '>Count'], pack.map(function (p) { return ['pack:' + p.base + ':' + p.nth, esc(p.name), '>' + esc(p.count)]; }), '');
+  }
 
   function drawDock() {
-    var b = '';
-    if (data.note) { b += '<p class="note" role="status">' + esc(data.note) + '</p>'; }
-    if (data.charter && !data.charter.may) { b += '<p class="note">' + esc(data.charter.why) + '</p>'; }
-    var holds = data.holds || [];
-    if (!holds.length) { b += '<p class="note">No ship is at this dock.</p>'; }
-    holds.forEach(function (h) {
-      var hid = esc(h.id);
-      b += '<h3>' + hid + ', ' + esc(h.used) + ' of ' + esc(h.max) + ' lines</h3>';
-      (h.lines || []).forEach(function (l) {
-        var cid = ID + '-c-' + hid + '-' + l.line;
-        var out = '<span class="nm">' + esc(l.count) + ' ' + esc(l.item) + ', for ' + esc(l.forName) + '</span>';
-        if (l.expiresMs !== undefined && l.expiresMs!==null) out+='<span class="note">Drop box in '+countdown(l.expiresMs)+'</span>';
-        if (l.canTake) out+='<span class="note">Staff are told if you take this.</span>';
-        var act = l.canCollect ? ['collect', 'Collect'] : (l.canReturn ? ['return', 'Take back'] : (l.canTake ? ['take', 'Take'] : null));
-        if (act) {
-          out += '<input id="' + cid + '" type="number" min="1" max="' + esc(l.count) + '" step="1" value="' + esc(l.count) + '" aria-label="Count">';
-          out += btn(act[1], 'data-act="' + act[0] + '" data-hold="' + hid + '" data-line="' + esc(l.line) + '" data-count="' + cid + '"');
-        }
-        b += line(out, 'cargo:' + h.id + ':' + l.line);
-      });
-      if (h.canLoad && (data.pack || []).length && (data.people || []).length) {
-        b += line('<select id="' + ID + '-piece-' + hid + '" aria-label="What to load">' +
-          options(data.pack, function (p) { return p.base + ':' + p.nth; }, function (p) { return p.name + ' (' + p.count + ')'; }) + '</select>' +
-          '<input id="' + ID + '-count-' + hid + '" type="number" min="1" step="1" value="1" aria-label="Count">' +
-          '<label>for</label><select id="' + ID + '-for-' + hid + '" aria-label="Who it is for">' +
-          options(data.people, function (p) { return p.actor; }, function (p) { return p.name; }) + '</select>' +
-          btn('Load', 'data-act="load" data-hold="' + hid + '"'));
-      }
-      (h.sail || []).forEach(function (s) {
-        b += line('<span class="nm">To ' + esc(s.name) + ', ' + esc(s.minutes) + ' minutes at sea' + (s.crew===undefined?'':', crew of '+esc(s.crew)) + '</span>' +
-          say('Sail', '/ship sail ' + h.id + ' ' + s.to));
-      });
-    });
-    (data.outbound || []).forEach(function(s){
-      b+=line('<span class="nm">'+esc(s.id)+' is at sea to '+esc(s.to)+'</span>'+countdown(s.dueMs)+progress(s.dueMs,s.voyageMs));
-    });
-    var inc = data.incoming || [];
-    if (inc.length) {
-      b += '<h3>Bound here</h3>';
-      inc.forEach(function (s) { b += line('<span class="nm">' + esc(s.id) + ' from ' + esc(s.from) + ', due in ' + countdown(s.dueMs,esc(s.dueIn)+' minutes') + '</span>'+progress(s.dueMs,s.voyageMs)); });
+    var holds = data.holds || [], inc = data.incoming || [];
+    var b = said() + (data.outbound || []).map(function (s) { return journey(esc(s.id) + ' at sea to ' + esc(s.to), s.dueMs, s.voyageMs); }).join('');
+    b += tabs([['hold', 'Hold'], ['load', 'Load'], ['sail', 'Sail'], ['bound', 'Bound here']]);
+    if (tab === 'hold') {
+      if (!holds.length) { return b + section(dim('No ship is at this dock.')); }
+      return b + section(holds.map(function (h) {
+        return '<div class="hold"><h3>' + esc(h.id) + ', ' + esc(h.used) + ' of ' + esc(h.max) + ' lines</h3></div>' +
+          table(['>Count', 'What', 'For', 'Loaded by', 'Drop box in', '>Take', ''], (h.lines || []).map(function (l) {
+            var act = l.canCollect ? 'collect' : l.canReturn ? 'return' : l.canTake ? 'take' : '';
+            return ['cargo:' + h.id + ':' + l.line, '>' + esc(l.count), esc(l.item), esc(capital(l.forName)), '<span class="dim">' + esc(capital(l.byName || '')) + '</span>', '<span class="dim">' + countdown(l.expiresMs) + '</span>']
+              .concat(act ? moves(act, h.id, l) : ['', '']);
+          }), 'The hold is empty.');
+      }).join(''));
     }
-    return b;
+    if (tab === 'load') { return b + section(loadForm(holds)); }
+    if (tab === 'sail') {
+      if (data.charter && !data.charter.may) { return b + section('<div class="err">' + esc(data.charter.why) + '</div>'); }
+      var sails = [];
+      holds.forEach(function (h) { (h.sail || []).forEach(function (r) {
+        sails.push(['sail:' + h.id + ':' + r.to, esc(h.id), esc(r.name), '>' + esc(r.minutes), '>' + esc(r.crew),
+          '>' + twice('Sail', 'sail', 'sail:' + h.id + ':' + r.to, 'main', 'data-act="say" data-line="' + esc('/ship sail ' + h.id + ' ' + r.to) + '"')]);
+      }); });
+      return b + section(table(['Ship', 'To', '>Minutes at sea', '>Crew', ''], sails, holds.length ? 'No route from this dock.' : 'No ship is at this dock.'));
+    }
+    return b + section(table(['Ship', 'From', '>Due in'], inc.map(function (s) { return ['in:' + s.id, esc(s.id), esc(s.from), '>' + countdown(s.dueMs)]; }), 'No ship is bound here.'));
+  }
+
+  /* A cart stop (#3158): the carts standing here, a load, the roads out, and the carts on their way in. */
+  function drawStop() {
+    var carts = data.carts || [], inc = data.incoming || [], d = data.driving;
+    var b = said() + (d ? journey('You drive ' + esc(d.id) + ' to ' + esc(d.to), d.dueMs, d.voyageMs) : '');
+    b += tabs([['here', 'Carts here'], ['load', 'Load'], ['drive', 'Drive'], ['coming', 'On the way here']]);
+    if (tab === 'here') {
+      if (!carts.length) { return b + section(dim('No cart is at this stop.')); }
+      return b + section(carts.map(function (c) {
+        return '<div class="hold"><h3>' + esc(c.id) + ', ' + esc(c.used) + ' of ' + esc(c.max) + ' lines</h3>' + (c.others ? '<span class="dim">' + esc(c.others) + ' more for other people</span>' : '') + '</div>' +
+          table(['>Count', 'What', 'For', '>Take', ''], (c.lines || []).map(function (l) {
+            var act = l.canCollect ? 'collect' : l.canReturn ? 'return' : '';
+            return ['cargo:' + c.id + ':' + l.line, '>' + esc(l.count), esc(l.item), esc(capital(l.forName))].concat(act ? moves(act, c.id, l) : ['', '']);
+          }), c.others ? 'Nothing on it for you.' : 'The cart is empty.');
+      }).join(''));
+    }
+    if (tab === 'load') { return b + section(loadForm(carts)); }
+    if (tab === 'drive') {
+      var roads = [];
+      carts.forEach(function (c) { (c.drive || []).forEach(function (r) {
+        roads.push(['drive:' + c.id + ':' + r.to, esc(c.id), esc(r.name), '>' + esc(r.minutes),
+          '>' + twice('Drive', 'drive', 'drive:' + c.id + ':' + r.to, 'main', 'data-act="say" data-line="' + esc('/cart drive ' + c.id + ' ' + r.to) + '"')]);
+      }); });
+      return b + section(table(['Cart', 'Road to', '>Least minutes', ''], roads, d ? 'You already drive a cart.' : !carts.length ? 'No cart is at this stop.' : 'No cart here is yours to drive.'));
+    }
+    return b + section(table(['Cart', 'From', 'Driver', '>Soonest in', ''], inc.map(function (c) {
+      return ['in:' + c.id, esc(c.id), esc(c.from), esc(c.driver || ''), '>' + (c.dueMs > 0 ? countdown(c.dueMs) : 'Ready'),
+        '>' + (c.mine ? button('Pull in', 'main', 'data-act="say" data-line="/cart pullin ' + esc(c.id) + '"' + (c.dueMs > Date.now() - receivedAt ? ' disabled' : '')) : '')];
+    }), 'No cart is on the way here.'));
+  }
+
+  /* A raid on a cart on the road (#3158): every piece aboard, and Take. */
+  function drawRaid() {
+    var road = data.road || {}, taken = data.taken || [];
+    return said() + '<div class="kv"><b>Driver</b><span>' + esc(data.driver) + '</span><b>Road</b><span>' + esc(road.from) + ' to ' + esc(road.to) + '</span>' +
+      '<b>Taken so far</b><span>' + (taken.length ? esc(taken.join(', ')) : 'Nothing') + '</span></div>' +
+      table(['>Count', 'What', '>Take', ''], (data.lines || []).map(function (l) {
+        return ['cargo:' + data.cart + ':' + l.line, '>' + esc(l.count), esc(l.item)].concat(moves('take', data.cart, l));
+      }), 'Nothing left on it.');
   }
 
   /* The words staff read for a ship's places, or a cart's. */
   function places() {
     return isCart()
-      ? { place: 'stop', places: 'stops', crate: 'cart stop', at: 'at a cart stop', route: 'road', none: 'No cart stops. A world with no carts.',
-          vehicle: 'cart', put: 'Put a cart here', minutes: 'least minutes on the road' }
-      : { place: 'port', places: 'ports', crate: 'dock', at: 'at a dock', route: 'route', none: 'No ports. A world with no ships.',
-          vehicle: 'ship', put: 'Put a ship here', minutes: 'minutes' };
+      ? { place: 'stop', Place: 'Stop', places: 'stops', at: 'a cart stop', route: 'road', put: 'Put a cart here', minutes: 'Least minutes', list: 'stops' }
+      : { place: 'port', Place: 'Port', places: 'ports', at: 'a dock', route: 'route', put: 'Put a ship here', minutes: 'Minutes', list: 'ports' };
   }
+  function when(at) { return at ? new Date(at).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : ''; }
+  function placeOf(list, key) { var hit = list.filter(function (p) { return p.key === key; })[0]; return hit ? hit.name : key; }
 
+  /* Ports, routes and ships, and the carts' stops and roads: two registers, one set of tabs. The other's tabs ask the server for it. */
   function drawStaff() {
-    var b = '', P = places(), w = word() + ' ';
-    if (data.note) { b += '<p class="note" role="status">' + esc(data.note) + '</p>'; }
-    var inForce = data.inForce || { ports: [], routes: [] }, draft = data.draft || { ports: [], routes: [] };
-    var tabs=isCart()?[['routes','Roads'],['move','Carts']]:[['routes','Routes'],['move','Move a ship'],['crew','Crew']];
-    if(!tabs.some(function(row){return row[0]===staffTab;}))staffTab='routes';
-    b+=line(tabs.map(function(row){return btn(row[1],'data-act="staff-tab" data-key="'+row[0]+'" aria-pressed="'+(staffTab===row[0])+'"');}).join(''));
-    if(staffTab==='routes'){
-    b += '<h3>In force</h3>';
-    if (!inForce.ports.length) { b += '<p class="note">' + esc(P.none) + '</p>'; }
-    inForce.ports.forEach(function (p) {
-      b += line('<span class="nm">' + esc(p.name) + ' (' + esc(p.key) + ', ' + esc(p.hold) + ')' + (p.crate ? '' : ', no crate yet') +
-        ', ' + (p.ships || []).length + ' ' + P.vehicle + '(s)</span>' + say(P.put, w + 'add ' + p.key));
-    });
-    inForce.routes.forEach(function (r) {
-      b += line('<span class="nm">' + esc(r.from) + ' to ' + esc(r.to) + ', ' + esc(r.minutes) + ' ' + P.minutes +
-        (isCart() ? ', ' + esc(r.raids || 0) + ' total recorded raids' : ', crew of ' + esc(r.crew)) + '</span>');
-    });
-    if (!isCart() && inForce.days) {
-      b += line('<span class="nm">Cargo nobody collects goes to the hold\'s drop box after ' + esc(inForce.days) + ' days at the dock</span>');
-    }
-    // Every ship, and where staff can send it, so a port with a ship at it
-    // can come off the list (#4686). A cart is brought in instead, below.
-    }
-    var fleet = isCart() ? [] : (data.ships || []);
-    if(staffTab==='move'){
-    if (fleet.length) {
-      b += '<h3>Ships</h3>';
-      fleet.forEach(function (s) {
-        var here = s.bound || s.port;
+    var P = places(), w = word() + ' ', cart = isCart();
+    var force = data.inForce || { ports: [], routes: [] }, draft = data.draft || { ports: [], routes: [] };
+    // A tab of the other register shows once that one has come.
+    if (cart ? ['stops', 'roads', 'taken'].indexOf(tab) < 0 : tab === 'stops' || tab === 'roads') { tab = cart ? 'stops' : 'ports'; }
+    var b = said() + tabs([['ports', 'Ports', cart ? '/ship staff' : ''], ['routes', 'Routes', cart ? '/ship staff' : ''], ['ships', 'Ships', cart ? '/ship staff' : ''], ['out', 'Being handed out', cart ? '/ship staff' : ''],
+      ['stops', 'Cart stops', cart ? '' : '/cart staff'], ['roads', 'Cart roads', cart ? '' : '/cart staff'], ['taken', 'Taken']]);
+    if (tab === 'ports' || tab === 'stops') { b += section(staffPlaces(P, w, force, draft)); }
+    else if (tab === 'routes' || tab === 'roads') { b += section(staffRoutes(P, w, force, draft, cart)); }
+    else if (tab === 'ships') {
+      b += section(table(['Ship', 'Where', 'Lines', 'Move to', ''], (data.ships || []).map(function (s) {
         // A ship at sea is never sent back where it left (trade-cargo's amend).
-        var others = inForce.ports.filter(function (p) { return p.key !== here && p.key !== s.left; });
-        var mid = ID + '-mv-' + s.id;
-        b += line('<span class="nm">' + esc(s.id) + (s.to ? ', at sea from ' + esc(s.from) + ' to ' + esc(s.to) : ', at ' + esc(s.at)) + '</span>' +
-          (others.length
-            ? '<select id="' + esc(mid) + '" aria-label="' + (s.to ? 'Send it to' : 'Move it to') + '">' +
-              options(others, function (p) { return p.key; }, function (p) { return p.name; }) + '</select>' +
-              btn(s.to ? 'Send it there' : 'Move it there', 'data-act="move" data-hold="' + esc(s.id) + '"')
-            : ''), 'ship:' + s.id);
-      });
-    }
-    // What a stop or a failed write left being handed out (#4885). The ship
-    // cannot sail until each is settled; staff look in the person's pack
-    // first, then press the one that is true.
-    var waiting = isCart() ? [] : (data.waiting || []);
-    if (waiting.length) {
-      b += '<h3>Being handed out</h3>';
-      waiting.forEach(function (p) {
+        var here = s.bound || s.port, others = force.ports.filter(function (p) { return p.key !== here && p.key !== s.left; });
+        return ['ship:' + s.id, esc(s.id), s.to ? '<span class="sea">At sea from ' + esc(s.from) + ' to ' + esc(s.to) + '</span>' : esc(s.at), s.max ? esc(s.used) + ' of ' + esc(s.max) : ''].concat(others.length
+          ? ['<select class="in" id="' + ID + '-mv-' + esc(s.id) + '" aria-label="' + (s.to ? 'Send it to' : 'Move it to') + '">' + options(others, function (p) { return p.key; }, function (p) { return p.name; }) + '</select>',
+            '>' + button(s.to ? 'Send it there' : 'Move it there', '', 'data-act="move" data-hold="' + esc(s.id) + '"')] : ['', '']);
+      }), 'No ships.'));
+    } else if (tab === 'out') {
+      // What a stop or a failed write left being handed out (#4885). The ship
+      // cannot sail until each is settled; staff look in the person's pack
+      // first, then press the one that is true.
+      b += section(table(['What', 'From', 'To', 'When', ''], (data.waiting || []).map(function (p) {
         var at = 'data-hold="' + esc(p.hold) + '" data-out="' + esc(p.out) + '"';
-        b += line('<span class="nm">' + esc(p.count) + ' ' + esc(p.item) + ' from ' + esc(p.hold) + ' to ' + esc(p.to) +
-          (p.at ? ', ' + esc(new Date(p.at).toLocaleString()) : '') + '</span>' +
-          btn('They have it', 'data-act="settle" data-how="have" ' + at) +
-          btn('Put it back aboard', 'data-act="settle" data-how="back" ' + at), 'out:' + p.hold + ':' + p.out);
-      });
-    }
-    var taken = data.taken || [];
-    if (taken.length) {
-      b += '<h3>Taken lately</h3>';
-      taken.forEach(function (t) {
-        b += line('<span class="nm">' + esc(t.count) + ' ' + esc(t.item) + ' from ' + esc(t.hold) + ', by ' + esc(t.by) +
-          (t.at ? ', ' + esc(new Date(t.at).toLocaleString()) : '') + '</span>');
-      });
-    }
-    if (isCart()) {
-      var road = data.onRoad || [];
-      b += '<h3>On the road</h3>';
-      if (!road.length) { b += '<p class="note">No cart is on the road.</p>'; }
-      road.forEach(function (c) {
-        b += line('<span class="nm">' + esc(c.id) + ', ' + esc(c.from) + ' to ' + esc(c.to) +
-          (c.dueIn ? ', ' + countdown(c.dueMs,esc(c.dueIn)+' minutes') + ' left' : ', the road is done') + (c.driver ? '' : ', its driver is gone') + ', '+esc(c.raids || 0)+' cargo raids this journey</span>' +
-          say('Bring it in', w + 'bring ' + c.id));
-      });
-    }
-    } else if(staffTab==='crew'){
-      b+='<h3>Route crew</h3>';
-      draft.routes.forEach(function(r){
-        var id=ID+'-crew-'+r.from+'-'+r.to;
-        var crew=r.crewRefs||[];
-        b+=line('<span class="nm">'+esc(r.from)+' to '+esc(r.to)+'</span>'+
-          '<input id="'+esc(id)+'" type="text" maxlength="6208" aria-label="Crew record references" value="'+esc(crew.join(' '))+'">'+
-          btn('Set crew','data-act="crew" data-key="'+esc(r.from+' '+r.to)+'" data-count="'+esc(id)+'"'), 'crew:'+r.from+' '+r.to);
-        crew.forEach(function(ref){
-          b+=line('<span class="nm">'+esc(ref)+'</span>'+say('Remove',w+'draft crew '+r.from+' '+r.to+' '+crew.filter(function(x){return x!==ref;}).join(' ')));
-        });
-      });
+        return ['out:' + p.hold + ':' + p.out, esc(p.count) + ' ' + esc(p.item), esc(p.hold), esc(p.to), '<span class="dim">' + esc(when(p.at)) + '</span>',
+          '><div class="row">' + button('They have it', '', 'data-act="settle" data-how="have" ' + at) + button('Put it back aboard', '', 'data-act="settle" data-how="back" ' + at) + '</div>'];
+      }), 'Nothing is being handed out.'));
     } else {
-    b += '<h3>Your draft</h3>';
-    if (data.crate && data.crate.here) {
-      b += data.crate.dockOf
-        ? '<p class="note">The container you just opened is the ' + esc(P.crate) + ' of ' + esc(data.crate.dockOf) + '.</p>'
-        : line('<span class="nm">The container you just opened, as a new ' + esc(P.place) + ':</span>' +
-          '<input id="' + ID + '-pkey" type="text" maxlength="64" placeholder="key" aria-label="Key" aria-describedby="' + ID + '-key-rule">' +
-          '<select id="' + ID + '-phold" aria-label="Hold">' + options(data.holdKeys || [], function (x) { return x; }, function (x) { return x; }) + '</select>' +
-          '<input id="' + ID + '-pname" type="text" maxlength="64" placeholder="name people read" aria-label="Name">' +
-          btn('Add ' + P.place, 'data-act="port"')) +
-          '<p class="note" id="' + ID + '-key-rule">' + esc(KEY_RULE) + '</p>';
-    } else {
-      b += '<p class="note">Open a crate ' + esc(P.at) + ', then this page within a minute, to make it a ' + esc(P.place) +
-        ' or move a ' + esc(P.place) + '\'s crate.</p>';
+      b += section(table(['What', 'From', 'By', 'When'], (data.taken || []).map(function (t) {
+        return ['', esc(t.count) + ' ' + esc(t.item), esc(t.hold), esc(t.by), '<span class="dim">' + esc(when(t.at)) + '</span>'];
+      }), 'Nothing taken.'));
     }
-    draft.ports.forEach(function (p) {
-      b += line('<span class="nm">' + esc(p.name) + ' (' + esc(p.key) + ')</span>' +
-        (data.crate && data.crate.here && !data.crate.dockOf ? say('Its crate is the one I opened', w + 'draft crate ' + p.key) : '') +
-        say('Remove', w + 'draft unport ' + p.key));
-    });
+    if (tab !== 'ports' && tab !== 'stops' && tab !== 'routes' && tab !== 'roads') { return b; }
+    var changes = data.changes || [], strands = data.strands || [];
+    if (changes.length) { b += '<div><div class="lbl">Changes in the draft</div>' + changes.map(function (c) { return '<div class="acc">' + esc(c) + '</div>'; }).join('') + '</div>'; }
+    if (strands.length) { b += '<div class="err">' + strands.map(esc).join('<br>') + '</div>'; }
+    return b + '<div class="row"><span class="' + (changes.length ? 'acc' : 'dim') + '">' + (changes.length ? 'Draft not confirmed, ' + changes.length + (changes.length === 1 ? ' change' : ' changes') : 'No changes') + '</span><span class="sp"></span>' +
+      (data.canConfirm ? '<input class="in wide" id="' + ID + '-reason" type="text" maxlength="200" placeholder="Reason" aria-label="Reason for the change">' : '') +
+      '<button type="button" class="btn" data-act="say" data-line="' + w + 'draft reset"' + (changes.length ? '' : ' disabled') + '>Undo</button>' +
+      '<button type="button" class="btn main" data-act="confirm"' + (data.canConfirm ? '' : ' disabled') + '>Confirm draft</button></div>';
+  }
+  function staffPlaces(P, w, force, draft) {
+    var crate = data.crate && data.crate.here ? data.crate : null, free = crate && !crate.dockOf;
+    return table([P.Place, 'Key', 'Hold', 'Crate', '>' + (isCart() ? 'Carts' : 'Ships'), ''], draft.ports.map(function (p) {
+      var live = force.ports.filter(function (f) { return f.key === p.key; })[0];
+      return ['port:' + p.key, esc(p.name), '<span class="dim">' + esc(p.key) + '</span>', esc(p.hold), p.crate ? '<span class="ok">Set</span>' : '<span class="bad">No crate yet</span>', '>' + (live ? (live.ships || []).length : 0),
+        '><div class="row">' + (free ? say('Use the opened crate', w + 'draft crate ' + p.key) : '') + (live ? say(P.put, w + 'add ' + p.key) : '') + say('Remove', w + 'draft unport ' + p.key, 'bad') + '</div>'];
+    }), 'No ' + P.places + '.') +
+      (free ? '<div class="row"><input class="in" id="' + ID + '-pkey" type="text" maxlength="64" placeholder="key" aria-label="Key" style="width:130px">' +
+        '<select class="in" id="' + ID + '-phold" aria-label="Hold">' + options(data.holdKeys || [], same, same) + '</select>' +
+        '<input class="in wide" id="' + ID + '-pname" type="text" maxlength="64" placeholder="Name people read" aria-label="Name"><button type="button" class="btn" data-act="port">Add ' + P.place + '</button></div>'
+        : '<div class="row"><span class="lbl">Opened crate</span><span class="' + (crate ? '' : 'bad') + '">' + (crate ? esc(placeOf(draft.ports, crate.dockOf)) : 'None in the last minute. Open one at ' + P.at + ' to add a ' + P.place + '.') + '</span></div>');
+  }
+  function staffRoutes(P, w, force, draft, cart) {
+    var keys = draft.ports.map(function (p) { return p.key; });
+    var rows = [];
     draft.routes.forEach(function (r) {
-      var cid = ID + '-m-' + r.from + '-' + r.to, crewId = ID + '-crew-' + r.from + '-' + r.to;
-      b += line('<span class="nm">' + esc(r.from) + ' to ' + esc(r.to) + '</span>' +
-        '<input id="' + esc(cid) + '" type="number" min="1" max="10080" step="1" value="' + esc(r.minutes) + '" aria-label="Minutes">' +
-        btn('Set minutes', 'data-act="minutes" data-key="' + esc(r.from + ' ' + r.to) + '" data-count="' + esc(cid) + '"') +
-        (!isCart() ? '<input id="' + esc(crewId) + '" type="text" maxlength="6208" aria-label="Crew record references" placeholder="Crew references" value="' + esc((r.crewRefs || []).join(' ')) + '">' +
-          btn('Set crew', 'data-act="crew" data-key="' + esc(r.from + ' ' + r.to) + '" data-count="' + esc(crewId) + '"') : '') +
-        say('Remove', w + 'draft unroute ' + r.from + ' ' + r.to), 'route:' + r.from + ' ' + r.to);
+      var pair = r.from + ' ' + r.to, id = ID + '-m-' + r.from + '-' + r.to, live = force.routes.filter(function (f) { return f.from === r.from && f.to === r.to; })[0] || {};
+      rows.push(['route:' + pair, esc(placeOf(draft.ports, r.from)), esc(placeOf(draft.ports, r.to)),
+        '><input class="in num cnt" id="' + esc(id) + '" type="number" min="1" max="10080" step="1" value="' + esc(r.minutes) + '" aria-label="Minutes" data-draft="route ' + esc(pair) + '">',
+        '>' + (cart ? esc(live.raids || 0) : button(String(r.crew), crewOpen === pair ? 'on' : '', 'data-act="crew-open" data-key="' + esc(pair) + '" data-focus-key="crew:' + esc(pair) + '" aria-label="Crew, ' + esc(r.crew) + '"')),
+        '>' + say('Remove', w + 'draft unroute ' + pair, 'bad')]);
     });
-    if (!isCart()) {
-      b += line('<span class="nm">Days cargo waits at the dock before the drop box</span>' +
-        '<input id="' + ID + '-days" type="number" min="1" max="60" step="1" value="' + esc(draft.days || 7) + '" aria-label="Days">' +
-        btn('Set days', 'data-act="days"'));
+    var open = draft.routes.filter(function (r) { return !cart && r.from + ' ' + r.to === crewOpen; })[0];
+    var out = table(['From', 'To', '>' + P.minutes, cart ? '>Raids' : '>Crew', ''], rows, 'No ' + P.route + 's.');
+    if (open) {
+      var crewId = ID + '-crew-' + open.from + '-' + open.to, refs = open.crewRefs || [];
+      out += '<div class="card" data-row-key="crew"><div class="lbl">Crew, ' + esc(placeOf(draft.ports, open.from)) + ' to ' + esc(placeOf(draft.ports, open.to)) + '</div>' +
+        refs.map(function (ref) { return '<div class="row"><span>' + esc(ref) + '</span>' + say('Remove', w + 'draft crew ' + open.from + ' ' + open.to + ' ' + refs.filter(function (x) { return x !== ref; }).join(' '), 'bad') + '</div>'; }).join('') +
+        '<div class="row"><input class="in" style="flex:1" id="' + esc(crewId) + '" type="text" maxlength="6208" placeholder="Crew references" aria-label="Crew record references" value="' + esc(refs.join(' ')) + '">' +
+        button('Set crew', '', 'data-act="crew" data-key="' + esc(open.from + ' ' + open.to) + '" data-count="' + esc(crewId) + '"') + '</div></div>';
     }
-    if (draft.ports.length > 1) {
-      var keys = draft.ports.map(function (p) { return p.key; });
-      b += line('<span class="nm">A new ' + esc(P.route) + '</span>' +
-        '<select id="' + ID + '-rfrom" aria-label="From">' + options(keys, function (x) { return x; }, function (x) { return x; }) + '</select>' +
-        '<select id="' + ID + '-rto" aria-label="To">' + options(keys, function (x) { return x; }, function (x) { return x; }, keys[1]) + '</select>' +
-        '<input id="' + ID + '-rmin" type="number" min="1" max="10080" step="1" value="60" aria-label="Minutes">' +
-        btn('Add ' + P.route, 'data-act="route"'));
-    } else {
-      b += '<p class="note">A ' + esc(P.route) + ' needs two different ' + esc(P.places) + '.</p>';
+    if (keys.length > 1) {
+      out += '<div class="row"><select class="in" id="' + ID + '-rfrom" aria-label="From">' + options(draft.ports, function (p) { return p.key; }, function (p) { return p.name; }) + '</select><span class="dim">to</span>' +
+        '<select class="in" id="' + ID + '-rto" aria-label="To">' + options(draft.ports, function (p) { return p.key; }, function (p) { return p.name; }, keys[1]) + '</select>' +
+        '<input class="in num cnt" id="' + ID + '-rmin" type="number" min="1" max="10080" step="1" value="60" aria-label="Minutes"><span class="dim">min</span><button type="button" class="btn" data-act="route">Add ' + P.route + '</button></div>';
     }
+    if (!cart) {
+      return out + '<div class="row"><span>Cargo nobody collects goes to the drop box after</span><input class="in num cnt" id="' + ID + '-days" type="number" min="1" max="60" step="1" value="' + esc(draft.days || 7) + '" aria-label="Days" data-draft="days"><span class="dim">days</span></div>';
     }
-    b += '<h3>If you confirm</h3>';
-    var ch = data.changes || [], st = data.strands || [];
-    if (!ch.length) { b += '<p class="note">The draft is the list in force.</p>'; }
-    ch.forEach(function (c) { b += line('<span class="nm">' + esc(c) + '</span>'); });
-    st.forEach(function (s) { b += line('<span class="nm">Refused: ' + esc(s) + '</span>'); });
-    b += line((data.canConfirm ? '<input id="'+ID+'-reason" type="text" maxlength="200" placeholder="Reason" aria-label="Reason for route change">'+btn('Confirm','data-act="confirm"') : '') + say('Back to the list in force', w + 'draft reset'));
-    return b;
-  }
-
-  /* A line aboard with a count box and one button that sends it, for collect, return and take. */
-  function countLine(text, act, holdId, l) {
-    var cid = ID + '-c-' + holdId + '-' + l.line;
-    return '<span class="nm">' + text + '</span>' +
-      '<input id="' + cid + '" type="number" min="1" max="' + esc(l.count) + '" step="1" value="' + esc(l.count) + '" aria-label="Count">' +
-      btn(act === 'collect' ? 'Collect' : (act === 'return' ? 'Take back' : 'Take'),
-        'data-act="' + act + '" data-hold="' + esc(holdId) + '" data-line="' + esc(l.line) + '" data-count="' + cid + '"');
-  }
-
-  /* A cart stop (#3158): the carts standing here, a load, the roads out, and the carts on their way in. */
-  function drawStop() {
-    var b = '';
-    if (data.note) { b += '<p class="note" role="status">' + esc(data.note) + '</p>'; }
-    if (data.driving) {
-      b += '<p class="note">You are driving ' + esc(data.driving.id) + ' to ' + esc(data.driving.to) + '. Road time left '+countdown(data.driving.dueMs)+'. It comes in at that stop\'s crate.</p>'+progress(data.driving.dueMs,data.driving.voyageMs);
-    }
-    var carts = data.carts || [];
-    if (!carts.length) { b += '<p class="note">No cart is at this stop.</p>'; }
-    carts.forEach(function (c) {
-      var cid = esc(c.id);
-      b += '<h3>' + cid + ', ' + esc(c.used) + ' of ' + esc(c.max) + ' lines</h3>';
-      (c.lines || []).forEach(function (l) {
-        var text = esc(l.count) + ' ' + esc(l.item) + ', for ' + esc(l.forName);
-        var lineKey = 'cargo:' + c.id + ':' + l.line;
-        if (l.canCollect) { b += line(countLine(text, 'collect', c.id, l), lineKey); }
-        else if (l.canReturn) { b += line(countLine(text, 'return', c.id, l), lineKey); }
-        else { b += line('<span class="nm">' + text + '</span>', lineKey); }
-      });
-      if (c.others) { b += '<p class="note">' + esc(c.others) + ' more line(s) on it for other people.</p>'; }
-      if (c.canLoad && (data.pack || []).length && (data.people || []).length) {
-        b += line('<select id="' + ID + '-piece-' + cid + '" aria-label="What to load">' +
-          options(data.pack, function (p) { return p.base + ':' + p.nth; }, function (p) { return p.name + ' (' + p.count + ')'; }) + '</select>' +
-          '<input id="' + ID + '-count-' + cid + '" type="number" min="1" step="1" value="1" aria-label="Count">' +
-          '<label>for</label><select id="' + ID + '-for-' + cid + '" aria-label="Who it is for">' +
-          options(data.people, function (p) { return p.actor; }, function (p) { return p.name; }) + '</select>' +
-          btn('Load', 'data-act="load" data-hold="' + cid + '"'));
-      }
-      (c.drive || []).forEach(function (d) {
-        b += line('<span class="nm">To ' + esc(d.name) + ', at least ' + esc(d.minutes) + ' minutes on the road</span>' +
-          say('Drive', '/cart drive ' + c.id + ' ' + d.to));
-      });
-    });
-    var inc = data.incoming || [];
-    if (inc.length) {
-      b += '<h3>On the way here</h3>';
-      inc.forEach(function (c) {
-        b += line('<span class="nm">' + esc(c.id) + ' from ' + esc(c.from) +
-          (c.dueIn ? ', in ' + countdown(c.dueMs,esc(c.dueIn)+' minutes') + ' at the soonest' : '') + (c.mine ? ', which you drive' : '') + '</span>' +
-          (c.mine && c.dueMs!==undefined ? btn('Pull in','data-act="say" data-line="/cart pullin '+esc(c.id)+'" data-pull-at="'+Math.round(receivedAt+c.dueMs)+'"'+(c.dueMs>0?' disabled':'')) : c.canPullIn ? say('Pull in','/cart pullin '+c.id) : ''));
-      });
-    }
-    return b;
-  }
-
-  /* A raid on a cart on the road (#3158): every piece aboard, and Take. */
-  function drawRaid() {
-    var b = '';
-    if (data.note) { b += '<p class="note" role="status">' + esc(data.note) + '</p>'; }
-    b += '<p class="note">' + esc(data.driver) + '\'s cart, on the road from ' + esc(data.road && data.road.from) +
-      ' to ' + esc(data.road && data.road.to) + '. Whatever you take is written down as taken by you.</p>';
-    var lines = data.lines || [];
-    if (!lines.length) { b += '<p class="note">Nothing is left on it.</p>'; }
-    lines.forEach(function (l) { b += line(countLine(esc(l.count) + ' ' + esc(l.item), 'take', data.cart, l), 'cargo:' + data.cart + ':' + l.line); });
-    return b;
+    return out + '<h3>On the road</h3>' + table(['Cart', 'Road', 'Driver', '>Raids', '>Left', ''], (data.onRoad || []).map(function (c) {
+      return ['road:' + c.id, esc(c.id), esc(c.from) + ' to ' + esc(c.to), c.driver ? esc(c.driverName || 'Somebody') : '<span class="bad">Gone</span>', '>' + esc(c.raids || 0), '>' + (c.dueMs > 0 ? countdown(c.dueMs) : 'Road done'),
+        '>' + twice('Bring it in', 'bring it in', 'bring:' + c.id, '', 'data-act="say" data-line="' + w + 'bring ' + esc(c.id) + '"')];
+    }), 'No cart is on the road.');
   }
 
   function draw() {
     build();
     if (!data || data.open !== true) { close(); return; }
     root.className = 'on';
-    var was = shown;
+    var was = shown, mode = data.mode;
     shown = true;
-    root.querySelector('#' + ID + '-title').textContent = data.mode === 'staff' ? (isCart() ? 'Cart stops and roads' : 'Ports and routes') :
-      data.mode === 'raid' ? 'A cart on the road' :
-      data.mode === 'stop' ? ((data.stop && data.stop.name) || 'The cart stop') :
-      ((data.port && data.port.name) || 'The dock');
-    var html = data.mode === 'staff' ? drawStaff() :
-      data.mode === 'stop' ? drawStop() : data.mode === 'raid' ? drawRaid() : drawDock();
+    var place = (mode === 'stop' ? data.stop : data.port) || {}, force = data.inForce || { ports: [], routes: [] };
+    root.querySelector('#' + ID + '-title').textContent = mode === 'staff' ? (isCart() ? 'Cart stops and roads' : 'Ports and routes') :
+      mode === 'raid' ? 'A cart on the road' : place.name || (mode === 'stop' ? 'The cart stop' : 'The dock');
+    root.querySelector('#' + ID + '-sub').textContent = mode === 'staff' ? force.ports.length + (isCart() ? ' stops, ' : ' ports, ') + force.routes.length + (isCart() ? ' roads' : ' routes') :
+      mode === 'raid' ? data.driver + "'s cart" : 'Trading Company';
+    var html = mode === 'staff' ? drawStaff() : mode === 'stop' ? drawStop() : mode === 'raid' ? drawRaid() : drawDock();
     // In place, so a count being typed and its focus outlast the update (#4475).
     var host = root.querySelector('#' + ID + '-body');
-    if (window.thornswoodDialog) window.thornswoodDialog.patch(host, html, JSON.stringify([data.mode, data.port && data.port.name, data.stop && data.stop.name, data.cart])); else host.innerHTML = html;
-    if (!clock && typeof setInterval==='function') clock=setInterval(clockTick,1000);
-    clockTick();
+    if (window.thornswoodDialog) window.thornswoodDialog.patch(host, html, JSON.stringify([mode, data.kind, place.name, data.cart])); else host.innerHTML = html;
+    var here = (data.holds || []).map(function (h) { return h.id + ' docked'; }).concat((data.outbound || []).map(function (s) { return s.id + ' at sea'; }));
+    root.querySelector('#' + ID + '-count').textContent = mode === 'raid' ? (data.lines || []).length + ' lines aboard' :
+      mode === 'stop' ? (data.driving ? 'You drive ' + data.driving.id : 'Not driving') : mode === 'dock' ? here.join(', ') : '';
+    // A cart may pull in once its road is done, so the page is drawn again then.
+    if (!stop) { stop = K.live(root, draw); }
     if (!was) {
       if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
       tell('opened');
@@ -539,7 +448,8 @@
     if (root) { root.className = ''; }
     if (shown) { tell('closed'); }
     shown = false;
-    if(clock){clearInterval(clock);clock=0;}
+    armed = ''; crewOpen = '';
+    if (stop) { stop(); stop = null; }
   }
   function setData(next) {
     receivedAt = Date.now();
@@ -549,7 +459,7 @@
 
   document.addEventListener('keydown', function (ev) {
     if (!shown) { return; }
-    if (ev.key === 'Escape') { ev.preventDefault(); net(word() + ' close'); close(); }
+    if (ev.key === 'Escape') { ev.preventDefault(); away(); }
   });
 
   window.thornswoodShip = {

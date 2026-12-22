@@ -59,6 +59,7 @@ _MOD_DID = {
     'silence': 'silenced %s',
     'unsilence': 'let %s speak again',
     'warn': 'warned %s',
+    'watchtrade': 'watched a trade %s was in',
     # From the site's live page (#9079): a line to one person, and one to
     # everybody in the world, said in why. Kick, warn, silence and unsilence
     # from there are the rows above, marked from the site.
