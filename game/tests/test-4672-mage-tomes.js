@@ -8,7 +8,9 @@
 // This proves:
 //
 //   1. the content builder writes a writing desk bench under Thornswood's own
-//      keyword, on Skyrim's writing table's mesh, and one recipe at it for
+//      keyword, on Skyrim's writing chair (its mesh, bounds, writing keyword
+//      and the sides it is sat in from, read on the box on 22 December: the
+//      standing writing table's mesh is an editor marker), and one recipe at it for
 //      each of the loot's 76 tomes, each a Roll of Paper, an Inkwell and the
 //      soul gem of its rank, and the plugin's description still names every
 //      record and fits its 512 bytes;
@@ -21,7 +23,8 @@
 //      rank, and refuses a higher one, another school's, anybody who is not a
 //      Mage, and somebody a Master mage taught the school;
 //   4. the makers waiting list no longer waits on #4672, nor on #8423 for
-//      paper and ink, which a Haberdasher and a Charburner make since then.
+//      paper and ink, which a Haberdasher and a Charburner make since then,
+//      nor on #4673 for the soul gems, which the Wardweaver makes.
 //
 // Read only.
 'use strict';
@@ -66,7 +69,7 @@ const dump = python(['-I', '-c', [
   '                  "most": c.DESCRIPTION_MOST, "tomes": [[t[0], t[1], t[2], t[3]] for t in c.TOME_RECIPES],',
   '                  "gems": c.TOME_SOUL_GEM, "paper": c.PAPER, "ink": c.INKWELL, "kw": c.WRITING_DESK_KEYWORD,',
   '                  "desk": c.WRITING_DESK, "stations": {str(k): v for k, v in c.STATION_NAMES.items()},',
-  '                  "special": c.FURNITURE_SPECIAL, "scale": c.RACE_TO_SCALE, "writing": c.IS_WRITING_TABLE}))'
+  '                  "special": c.FURNITURE_SPECIAL, "scale": c.RACE_TO_SCALE, "writing": c.IS_WRITING_CHAIR}))'
 ].join('\n'), path.join(REPO, 'scripts', 'mods', 'Add-ContentRecords.py')]);
 let C = null;
 try { C = JSON.parse(dump.stdout); } catch (e) { C = null; }
@@ -89,9 +92,13 @@ yes('1 the keyword is ThornswoodCraftingWritingDesk at its form id',
     kw[0].edid === 'ThornswoodCraftingWritingDesk' && kw[0].fid === C.kw);
 const desk = furn[0];
 const deskKws = u32s(desk.f.KWDA[0]);
-yes('1 the bench is the Writing Desk on Skyrim\'s writing table',
-    desk.fid === C.desk && zstr(desk.f.FULL[0]) === 'Writing Desk' && zstr(desk.f.MODL[0]) === 'Furniture\\WriteTableStanding.nif');
-yes('1 it carries the writing table\'s keywords and ours, ours last, which is the one the bench table reads',
+yes('1 the bench is the Writing Desk on Skyrim\'s writing chair, at its bounds',
+    desk.fid === C.desk && zstr(desk.f.FULL[0]) === 'Writing Desk' &&
+    zstr(desk.f.MODL[0]) === 'Furniture\\Common\\CommonChair01.nif' && desk.f.OBND[0] === 'c2ffecff00003e0040006200');
+yes('1 it is sat in from the left and right, its front switched off, as Skyrim\'s writing chair is',
+    desk.f.FNPR[0] === '01000d00' && desk.f.ENAM[0] === '00000000' && desk.f.NAM0[0] === '00000100' &&
+    desk.f.MNAM[0] === '01000040');
+yes('1 it carries the writing chair\'s keywords and ours, ours last, which is the one the bench table reads',
     deskKws.length === 4 && deskKws.indexOf(C.special) >= 0 && deskKws.indexOf(C.writing) >= 0 &&
     deskKws.indexOf(C.scale) >= 0 && deskKws[3] === C.kw);
 yes('1 it is a bench that makes things from a recipe list (workbench type 1)',
@@ -276,7 +283,7 @@ yes('4 nothing on the makers waiting list waits on #4672 any more',
 function waits(desc) { return waiting.items.filter(function (e) { return e.desc === desc; })[0]; }
 yes('4 the Roll of Paper and the Inkwell wait on nothing: a Haberdasher and a Charburner make them since #8423',
     !waits('33761:Skyrim.esm') && !waits('4c3c6:Skyrim.esm'));
-yes('4 the Lesser, Greater and Grand soul gems wait on nothing: the soul gem bench makes them since #4673',
+yes('4 the Lesser, Greater and Grand soul gems wait on nothing: the Wardweaver makes them since #4673',
     ['2e4e4:Skyrim.esm', '2e4f4:Skyrim.esm', '2e4fc:Skyrim.esm'].every(function (d) { return !waits(d); }));
 
 done();

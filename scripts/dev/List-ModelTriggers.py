@@ -142,12 +142,19 @@ def triggers(rows):
             continue
         coll = owner.get(r['block'], {})
         node = by.get(coll.get('node'), {})
-        # Node, then the body's own transform, then any transform shapes.
+        # Node, then a bhkRigidBodyT's own transform, then any transform
+        # shapes. A phantom's transform is its node's place in the model
+        # written a second time, and the game moves the phantom with its node,
+        # so applying both put the gas traps' boxes twice as far out (#9933).
+        # "bodyApart" names one that is not its node's, so it can be read.
         turn = node.get('turnInModel', IDENT)
         move = list(node.get('inModel', [0, 0, 0]))
         scale = node.get('scaleInModel', 1.0)
         own = r.get('transform')
-        if own:
+        apart = own and r['type'] == 'bhkSimpleShapePhantom' and (
+            any(abs(own['move'][k] - move[k]) > 0.1 for k in range(3)) or
+            any(abs(own['turn'][i][j] - turn[i][j]) > 0.01 for i in range(3) for j in range(3)))
+        if own and r['type'] == 'bhkRigidBodyT':
             move = [move[k] + scale * v for k, v in enumerate(apply(turn, own['move']))]
             turn = mul(turn, own['turn'])
         shape = by.get(r.get('shape'))
@@ -159,6 +166,8 @@ def triggers(rows):
             shape = by.get(shape.get('shape'))
         row = {'body': r['type'], 'layer': r['layer'], 'layerName': r.get('layerName'),
                'node': coll.get('nodeName', '')}
+        if apart:
+            row['bodyApart'] = own
         turned = any(abs(turn[i][j] - IDENT[i][j]) > 0.001 for i in range(3) for j in range(3))
         kind = shape.get('type') if shape else None
         if kind == 'bhkBoxShape':

@@ -111,6 +111,14 @@ into another place, so a day with those in it waits on the engine. No AI
 package of the game runs for a kept NPC, except the one that seats a coach
 driver.
 
+A visitor is not a trespasser. In Skyrim a shop or a house is opened to
+visitors by its keeper's day, and with no such day here the game took
+everybody inside one for a trespasser: its people warned them twice, then
+drew their weapons. Every owned place is now a public one in the game's own
+records (`scripts/mods/Build-LastPlugin.py`, step 13; #9515), so who may be
+inside is said by the server's locks and claims alone. Breaking a lock in
+front of somebody still turns them on you.
+
 Thalmor patrols. 2 to 4, on the roads, at most 3 patrols, no coin.
 See [The Thalmor](thalmor.md).
 

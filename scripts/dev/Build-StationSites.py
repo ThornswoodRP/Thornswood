@@ -66,6 +66,12 @@ against its rule and stops on one that does not follow it.
            Forsworn and hagraven den, beside the hagravens' own dressing
            there that SITES names. No record in the load order is a
            hagraven's altar, so the plugin stands one (Add-ContentRecords.py).
+  write    docs\\systems\\professions\\mage.md: a Mage writes the spell tomes
+           of their school at a writing desk (Patrick, 26 October 2026, A
+           on #4672), and the College is where a mage studies. So one
+           writing desk in each of the same four halls: Skyrim's writing
+           chair, set at the study desk there the way Skyrim sets it at a
+           desk.
 
 NO COORDINATE IN HERE IS TYPED FROM THE GAME. Each site's rule gives its
 anchors, nearest first: the chopping blocks or boats nearest its town (within
@@ -242,6 +248,19 @@ KINDS = {
     # inside the game's reach of it, to press it.
     'study': {'base': 0x18032, 'edid': 'ThornswoodActivatorStudyDesk', 'name': 'study desk',
               'user': (-35.0, -110.0, 35.0, -50.0), 'flat': 8.0, 'reach': 900, 'step': 16},
+    # The writing desk (#4672) is the content plugin's furniture wearing
+    # Skyrim's writing chair, CommonWritingChair01LR (FURN eaa4c): its mesh
+    # Furniture\\Common\\CommonChair01.nif, bounds -62 to 62 across and -20 to
+    # 64 deep, one marker facing +y, entered from its left and right but not
+    # its front (FNPR points 0x0d, NAM0 0x0001), read on the box on 22
+    # December 2026. Skyrim sets this chair at a desk for somebody to sit and
+    # write at, so it stands at the study desk of the same hall, where Skyrim
+    # stands one at its NobleDesk01: 9 units left of the desk's origin and 89
+    # in front of it, turned the desk's way (at). Its outline reaches 64 units
+    # forward, under the desk, so the desk itself does not count against it;
+    # where the writer sits and steps in from either side (user) must be clear.
+    'write': {'base': 0x24001, 'edid': 'ThornswoodCraftingWritingDeskWorkbench', 'name': 'writing desk',
+              'user': (-62.0, -20.0, 62.0, 40.0), 'flat': 8.0, 'reach': 0, 'step': 16, 'at': (-9, -89)},
     # The inn's cooking pot (#6893) is Skyrim's own CraftingCookingPotSm, the
     # pot every inn's cook already uses (the bench table maps it to
     # CraftingCookpot), not a record of the content plugin. Its mesh,
@@ -301,6 +320,10 @@ RULES = {
               'master spells without their tomes, and the Forsworn\'s is a hagraven altar (Patrick, 13 December '
               '2026, A on q-8583-teachers, #8583; magic.md). No record in the load order is one, so the content '
               'plugin stands it.'),
+    'write': ('One in each of the four halls of the College of Winterhold, a writing chair at the study desk '
+              'there, where Skyrim sets one at that desk, with its seat and both its sides clear: a Mage writes '
+              'the spell tomes of their school at a writing desk (Patrick, 26 October 2026, A on #4672; '
+              'mage.md).'),
     'cook': ('One in each inn that has no cooking station of its own (#6893): a room the game counts as an inn '
              '(its location carries LocTypeInn) with no pot, spit or oven anybody can cook at. It stands beside '
              'the room\'s own cooking scenery, or its fireplace where it has none, so a keeper can hire a cook '
@@ -428,6 +451,15 @@ SITES = {
     'study-elements': {'kind': 'study', 'where': 'the Hall of the Elements, the College of Winterhold',
                        'hall': '1380e:Skyrim.esm',
                        'anchors': ['10cea6:Skyrim.esm', '10cea9:Skyrim.esm', '10ceaa:Skyrim.esm'], 'ref': 0x18153},
+    # Writing desks (#4672): at the study desk of each hall of the College.
+    'write-arcanaeum': {'kind': 'write', 'where': 'the Arcanaeum, the College of Winterhold',
+                        'desk': 'study-arcanaeum'},
+    'write-attainment': {'kind': 'write', 'where': 'the Hall of Attainment, the College of Winterhold',
+                         'desk': 'study-attainment'},
+    'write-countenance': {'kind': 'write', 'where': 'the Hall of Countenance, the College of Winterhold',
+                          'desk': 'study-countenance'},
+    'write-elements': {'kind': 'write', 'where': 'the Hall of the Elements, the College of Winterhold',
+                       'desk': 'study-elements'},
     # Water buckets (#1382): on the river shore nearest each town's forge, and on
     # Lake Honrich at Riften. lake: a town Skyrim's own map sets on a lake, whose
     # deep water is that lake. Every other deep water is the sea or a marsh's.
@@ -1016,6 +1048,8 @@ def main():
     passage = lo_doc.get('cisternPassage') or {}
     door_edits.update(passage.get('enabled') or [])
     door_edits.update(passage.get('disabled') or [])
+    # The markers that hold the ash over Kolbjorn Barrow's entrance (#9740).
+    door_edits.update(ref for refs in (lo_doc.get('kolbjornDig') or {}).values() for ref in refs)
     # Elysium Estate's displays are switched off too since #8759.
     floor_off = (int((lo_doc.get('floorItems') or {}).get('off') or 0) + len((lo_doc.get('holdOnly') or {}).get('off') or [])
                  + len((lo_doc.get('elysiumEstate') or {}).get('displaysOff') or []))
@@ -1176,6 +1210,7 @@ def main():
 
     rows = {}
     taken = {}   # space -> the stations already chosen
+    placed = {}   # site -> where it stands, as an anchor for a site set at it
     buckets = []   # (space, x, y, site) of each well bucket already chosen
     for site in sorted(candidates):
         s = SITES[site]
@@ -1198,6 +1233,22 @@ def main():
                 skipped[site] = {'kind': s['kind'], 'where': s['where'], 'triedAnchors': [], 'why': why}
                 print(say + 'LEFT OUT. ' + why)
                 continue
+        if s.get('desk'):
+            # A writing chair stands at the study desk this run placed in its
+            # hall (sorted, 'study' comes before 'write'), and that desk is
+            # not in its way: the chair's outline runs under it.
+            r = placed.get(s['desk'])
+            if not r:
+                why = 'the study desk it stands at, %s, is left out' % s['desk']
+                skipped[site] = {'kind': s['kind'], 'where': s['where'], 'triedAnchors': [], 'why': why}
+                print(say + 'LEFT OUT. ' + why)
+                continue
+            got = search(s, kind, r, world, scan, gate, benches, boards, taken_but(taken, r), bases[s['kind']][2],
+                         skip)
+            if isinstance(got, str):
+                passed.append({'anchor': r['label'], 'why': got})
+            else:
+                found = (None, r, got)
         for k, r in candidates[site]:
             r = scan.refs.get(k, r)
             got = search(s, kind, r, world, scan, gate, benches, boards, taken, bases[s['kind']][2], skip)
@@ -1217,8 +1268,13 @@ def main():
         k, r, (x, y, z, a, glo, ghi, dist, near, dx, dy, t, ck, words, outline) = found
         b = world.bases.get(r['base'])
         space = r['space']
-        taken.setdefault(space, []).append(
-            thing('the %s at %s' % (kind['name'], s['where']), 'another station (#2553)', outline, z - 40, z + 300, True))
+        mine = thing('the %s at %s' % (kind['name'], s['where']), 'another station (#2553)', outline, z - 40, z + 300,
+                     True)
+        taken.setdefault(space, []).append(mine)
+        placed[site] = {'pos': (x, y, z), 'rot': (0.0, 0.0, a), 'space': space, 'thing': mine,
+                        'base': (KINDS[s['kind']].get('plugin', CONTENT).lower(), KINDS[s['kind']]['base']),
+                        'by': KINDS[s['kind']].get('plugin', CONTENT), 'touched': [],
+                        'label': site_ref(site, s)}
         if s['kind'] == 'well':
             buckets.append((space, x, y, site))
         cinfo = scan.cellinfo.get((b'CELL', ck), {})
@@ -1227,7 +1283,7 @@ def main():
             'where': s['where'],
             'ref': site_ref(site, s),
             'base': '%x:%s' % (KINDS[s['kind']]['base'], KINDS[s['kind']].get('plugin', CONTENT)),
-            'anchor': world.desc(k),
+            'anchor': world.desc(k) if k else r['label'],
             'anchorEdid': b[1] if b else '',
             'anchorRecordFrom': r['by'],
             'anchorTouchedBy': r['touched'],
@@ -1447,6 +1503,9 @@ def anchors_for(site, s, world, first, benches):
                 return 'the anchor %s is not in the room %s' % (a, s['room'])
             out.append((key_of(a), r))
         return out
+    if kind == 'write':
+        # Its anchor is the study desk this run places in that hall (search).
+        return []
     if kind == 'study':
         out = []
         for a in s['anchors']:
@@ -1537,6 +1596,14 @@ def anchors_for(site, s, world, first, benches):
     return 'no rule for %s' % kind
 
 
+def taken_but(taken, r):
+    """The stations already chosen, but the one placed at r, which a station
+    set at it stands against (a writing chair under its study desk)."""
+    out = dict(taken)
+    out[r['space']] = [t for t in taken.get(r['space'], []) if t is not r['thing']]
+    return out
+
+
 def search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip):
     """The nearest clear spot beside one anchor, or why there is none."""
     space = r['space']
@@ -1567,7 +1634,10 @@ def search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip):
     fa = r['rot'][2]
     tries = []
     step = kind['step']
-    for t in TURNS:
+    if kind.get('at'):
+        # Set at its anchor the one way Skyrim sets it there (a writing chair).
+        tries.append((0.0, 0, kind['at'][0], kind['at'][1]))
+    for t in (() if kind.get('at') else TURNS):
         for dx in range(-reach, reach + 1, step):
             for dy in range(-reach, reach + 1, step):
                 d = math.hypot(dx, dy)

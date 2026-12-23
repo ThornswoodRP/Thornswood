@@ -21,8 +21,11 @@ lists no recipe, so the gems are made at this bench beside it.
 | Greater Soul Gem | 2 Common Soul Gems | expert |
 | Grand Soul Gem | 2 Greater Soul Gems | master |
 | Black Soul Gem | 2 Grand Soul Gems | master |
+| Black Soul Gem, filled | 1 empty Black Soul Gem | master |
 
-Every gem made is empty. The petty gems at the bottom come from the
+Every gem made is empty but the last: a master Wardweaver also puts a
+soul in an empty black gem, the filled black gem the finest armour and
+weapon recipes ask for. The petty gems at the bottom come from the
 Enchanter's geode work in Blackreach, and the dungeons pay every size.
 Bladebinder is the sister half, so a Bladebinder makes the lesser gem
 at novice and no other.

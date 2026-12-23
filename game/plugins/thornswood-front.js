@@ -99,7 +99,7 @@
                     'thornswood-repair.js', 'thornswood-treat.js', 'thornswood-maneuvers.js', 'thornswood-ride.js',
                     'thornswood-help.js', 'thornswood-settings.js', 'thornswood-afk.js', 'thornswood-box.js', 'thornswood-ship.js',
                     'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js',
-                    'thornswood-dungeons.js', 'thornswood-carcass.js', 'thornswood-pet.js', 'thornswood-fishing.js',
+                    'thornswood-loot.js', 'thornswood-dungeons.js', 'thornswood-carcass.js', 'thornswood-pet.js', 'thornswood-fishing.js',
                     // The Esc menu: what its pages share, a file for each page, and the frame last.
                     'thornswood-menu-kit.js', 'thornswood-menu-parts.js', 'thornswood-menu-staff-pages.js', 'thornswood-menu-rules.js', 'thornswood-menu-race-base.js',
                     'thornswood-menu-combat.js', 'thornswood-menu-fees.js', 'thornswood-menu-roles.js',
@@ -2897,7 +2897,7 @@
     trade: 'thornswoodTrade', merchant: 'thornswoodMerchant', select: 'thornswoodSelect', wheel: 'thornswoodEmotes',
     afk: 'thornswoodAfk', maneuvers: 'thornswoodManeuvers', ride: 'thornswoodRide',
     help: 'thornswoodHelp', settings: 'thornswoodSettings', box: 'thornswoodBox', ship: 'thornswoodShip', stall: 'thornswoodStall',
-    furniture: 'thornswoodFurniture', dungeon: 'thornswoodDungeon', menu: 'thornswoodMenu', dungeons: 'thornswoodDungeons',
+    furniture: 'thornswoodFurniture', dungeon: 'thornswoodDungeon', loot: 'thornswoodLoot', menu: 'thornswoodMenu', dungeons: 'thornswoodDungeons',
     carcass: 'thornswoodCarcass', pet: 'thornswoodPet', fishing: 'thornswoodFishing'
   };
 
@@ -9401,6 +9401,21 @@
     blanked on 0x14, your own character, so the game never starts them.
     BleedoutStart and BleedoutStop are the script's own and always pass.
 
+    WHAT IS REFUSED IS WHAT LEAVES THE POSE (#9717). The list was the events
+    people had been seen using, and it missed swimming: on Main on 16 Dec a
+    person went down at the edge of the water in Windhelm's sewers, walked
+    in, and SwimStart took the graph to Swim_State; swimStop then took it to
+    Default_State, and they walked about upright until the clock ran out. So
+    the list is now every event the human graph (meshes\actors\character,
+    Skyrim - Animations.bsa, read on the box on 22 Dec) has leading out of
+    BleedOut_State: its parent state machine's transitions from any state
+    and Master_Behavior's above it. Swimming, every jump, fall and landing, a
+    ward break, a horse or a dragon, the scene idles, a feed or a kill move
+    on you, and a werewolf or vampire lord change. Left through on purpose:
+    Ragdoll, RagdollInstant, DeathAnim and Dismount_ATR, the death itself,
+    which arrives while the down is still set; and bleedOut_TransOutEnd,
+    the end of the script's own BleedoutStop.
+
     The blanking is a hook script (#9057), run on the game's own thread, so
     the flag is copied out of sp.storage once a frame in update into
     hooksStorage as tw.heldDown, the number of this down. Each name refused
@@ -9412,7 +9427,13 @@
     game/tests/test-7705-down-way-out.js, which drives it against a fake
     skyrimPlatform. Moving the markers moves the test.
   */
-  const DOWN_REFUSED = /^(stagger|recoil|JumpStandingStart|JumpDirectionalStart|SprintStart|SneakStart|SneakStop|IdleForceDefaultState|IdleStop|IdleStopInstant)/i;
+  const DOWN_REFUSED = new RegExp('^(' + [
+    'stagger', 'recoil', 'WardBreak', 'Jump', 'Swim', 'Horse', 'DragonMount',
+    'SprintStart', 'SneakStart', 'SneakStop',
+    'IdleForceDefaultState', 'IdleStop', 'IdleHandCut', 'IdlePresentSkeletonKey', 'IdleReadElderScroll',
+    'IdleMesmerize', 'IdleWerewolfTransformation', 'IdleVampireLordTransformation', 'IdleWalkingCameraStart',
+    'IdleDLC2TentacleWarpBook', 'pa_', 'KillMove', 'VampireFeedStanding', 'VampireLordChangePlayer', 'DLC01WalkForward'
+  ].join('|') + ')', 'i');
   let heldDown = false;
   let downs = 0;
 
@@ -11585,6 +11606,11 @@
     if (what === 'dungeon:opened') { T.claimFocus('dungeon', true); return; }
     if (what === 'dungeon:closed') { T.claimFocus('dungeon', false); return; }
     if (what === 'dungeon:ready') { log('the dungeon door panel is in'); return; }
+    // What a dungeon container or body holds (#8989): the server's list, sent
+    // when E on it is held back; Take, Take all and Close go to the server.
+    if (what === 'loot:opened') { T.claimFocus('loot', true); return; }
+    if (what === 'loot:closed') { T.claimFocus('loot', false); return; }
+    if (what === 'loot:ready') { log('the dungeon loot list is in'); return; }
     // Built dungeons (the Server Mechanics package, 14 Dec 2026): /dungeons
     // opens the panel from the server's view; its buttons go to the server.
     // The zone title on the same page never takes the keyboard.
