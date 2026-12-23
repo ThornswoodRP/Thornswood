@@ -65,10 +65,10 @@ public static class Program
         var problems = PrNote.Problems(body, author);
         if (filesFrom is not null)
         {
-            var site = Path.Combine(root!, "site", "public");
+            var site = Path.Join(root!, "site", "public");
             if (!Directory.Exists(site)) { o.WriteLine($"STOP  no site/public under {root}"); return 2; }
             problems = [.. problems, .. NotePictures.Problems(body, File.ReadAllLines(filesFrom).Select(f => f.Trim().Replace('\\', '/')), number,
-                name => new FileInfo(Path.Combine(site, name)) is { Exists: true } f ? f.Length : -1)];
+                name => new FileInfo(Path.Join(site, name)) is { Exists: true } f ? f.Length : -1)];
         }
         if (problems.Length > 0)
         {
