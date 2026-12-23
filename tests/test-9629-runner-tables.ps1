@@ -36,7 +36,10 @@
        read, and hold the source of a game step and of each left step;
     8. on this checkout, a change to a gamemode part no game step names
        leaves no table stale (#9804 changed one, and every scenario harness
-       was left out of its merge, #9824), and one to a part a game step names does.
+       was left out of its merge, #9824), and one to a part a game step names does;
+    9. every workflow a pull request starts that lays the build also builds
+       these tables, and the load test does it before it copies them to its
+       server (PR 10013 added a table, and its load server started without it).
 
   Writes only under its own folder in TEMP, which it removes. Exit 1 when
   any check fails.
@@ -210,6 +213,17 @@ if (process.env.TEST_9629_FAIL) {
 } finally {
     if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
 }
+
+# 9. The workflows a pull request starts.
+$laying = @(Get-ChildItem -LiteralPath (Join-Path $root '.github/workflows') -Filter '*.yml' | ForEach-Object {
+    $text = [IO.File]::ReadAllText($_.FullName) -replace "`r`n", "`n"
+    if ($text -match '(?m)^  (pull_request|merge_group):' -and $text -match '(?m)^\s+uses: \./\.github/actions/lay-content') { [pscustomobject]@{ Name = $_.Name; Text = $text } }
+})
+Check "there are such workflows ($(($laying | ForEach-Object Name) -join ', '))" ($laying.Count -ge 2 -and @($laying | Where-Object Name -EQ 'load-test.yml').Count -eq 1)
+foreach ($w in $laying) { Check "$($w.Name) builds the tables that need no game" ($w.Text -match '(?m)^\s+\./scripts/release/Rebuild-RunnerTables\.ps1$') }
+$load = [string](@($laying | Where-Object Name -EQ 'load-test.yml') | ForEach-Object Text)
+$steps = @('uses: ./.github/actions/lay-content', './scripts/release/Rebuild-RunnerTables.ps1', 'node scripts/bot/New-LoadServer.js' | ForEach-Object { $load.IndexOf($_, [StringComparison]::Ordinal) })
+Check 'load-test.yml does it after laying the build and before laying out the server' ($steps[0] -ge 0 -and $steps[0] -lt $steps[1] -and $steps[1] -lt $steps[2])
 
 Write-Host ''
 Write-Host "$pass passed, $fail failed"
