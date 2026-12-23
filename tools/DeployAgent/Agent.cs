@@ -249,6 +249,28 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                                 return new Outcome("error", $"the Release commit's {ServerOrder.DroppedRecord} could not be read: " + e.Message);
                             }
                             var mayDrop = ServerOrder.MayDrop(droppedDoc, record);
+                            // The way back (#10059): a Release from before a plugin
+                            // came in has no record that takes it out, so what the
+                            // running build added since is read from the two builds'
+                            // own records. Anything else stays refused.
+                            HashSet<string>? since = null;
+                            var running = Records.Running(srv);
+                            if (running != "" && ServerOrder.Dropped(entries, want).Any(x => !mayDrop.Contains(x)))
+                            {
+                                try
+                                {
+                                    async Task<HashSet<string>> Named(string at) => ServerOrder.Named(await gh.FileAt(ServerOrder.OrderRecord, at, ct), await gh.FileAt(ServerOrder.Record, at, ct));
+                                    if (await gh.MergeBase(running, m.Commit, ct) is { } parted && parted != running)
+                                    {
+                                        since = await Named(running);
+                                        since.ExceptWith(await Named(parted));
+                                    }
+                                }
+                                catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException)
+                                {
+                                    return new Outcome("error", $"what the running build {Short(running)} added since this Release could not be read: " + e.Message);
+                                }
+                            }
                             // The Skyrim.ccc plugins the commit names (docs/LOAD-ORDER-MOVE.md):
                             // files of Skyrim itself, from the box's game archive store, held to
                             // these records. No record is no such plugin.
@@ -267,7 +289,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                                 return new Outcome("error", $"the Release commit's {ServerOrder.CreationRecord}, {ServerOrder.SkyrimFiles} or {ServerOrder.Chargen} could not be read: " + e.Message);
                             }
                             var creation = ServerOrder.ReadCreation(creationDoc, skyrimDoc);
-                            order = ServerOrder.Stage(srv.Env.Root, want, record, cfg.CollectionStore, Path.Combine(f.Dir, "order-stage"), [ServerPlugins.Content, ServerPlugins.Last], logf, mayDrop, creation, srv.Env.GameData, ServerOrder.ReadStart(chargenDoc));
+                            order = ServerOrder.Stage(srv.Env.Root, want, record, cfg.CollectionStore, Path.Combine(f.Dir, "order-stage"), [ServerPlugins.Content, ServerPlugins.Last], logf, mayDrop, creation, srv.Env.GameData, ServerOrder.ReadStart(chargenDoc), since);
                             logf("load order: " + (order.Added.Count > 0 ? $"{string.Join(", ", order.Added)} added, " : "") + $"{order.Entries.Count} plugins, collection {record.Slug} revision {record.Revision}");
                             plugins ??= new Dictionary<string, string>(StringComparer.Ordinal);
                             foreach (var (at, path) in order.Files) plugins[at] = path;

@@ -42,6 +42,18 @@ public static class Records
         return leaf.ToLowerInvariant();
     }
 
+    /// <summary>The commit of the Release the server runs, from the record
+    /// beside it, or "" when there is none to read.</summary>
+    public static string Running(Server s)
+    {
+        try
+        {
+            var c = JsonSerializer.Deserialize<DeployRecord>(File.ReadAllBytes(Path.Combine(s.DataDir(), "thornswood-deploy.json")))?.Commit ?? "";
+            return Regex.IsMatch(c, "^[0-9a-f]{40}$") ? c : "";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or JsonException) { return ""; }
+    }
+
     /// <summary>Leaves the record beside what the server runs, in the store's
     /// current\&lt;part&gt;.json and a line in history.log. The server already runs
     /// the new gamemode by then, so a record that cannot be written is said in
