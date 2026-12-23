@@ -2490,8 +2490,10 @@
     and the front plugin refuses, while sp.storage.thornswoodDown is set,
     the animation events that take the body out of the pose: a jump, a
     sprint, a change of stance, a stagger and a forced return to the default
-    state (thornswood-front.js, "held down"). It logs each one it refuses
-    once, so the session logs say which one people were using.
+    state, and since #9717 every other event the human graph has leading
+    out of the bleedout state, swimming among them (thornswood-front.js,
+    "held down"). It logs each one it refuses once, so the session logs say
+    which one people were using.
 
     The pose is played again only after a load: a new interior cell or a
     new worldspace. Crossing from one outdoor cell to the next is no load,

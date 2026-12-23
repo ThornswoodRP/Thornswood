@@ -26,6 +26,11 @@
 //     more each time that body is loaded near them, and ends it when they
 //     are up (#8992: the pose reached others only as the last animation
 //     event, which the next event the body took replaced)
+//   - every event the human graph has leading out of the bleedout state is
+//     refused while down, swimming, falling and landing among them, and the
+//     death's own events still pass (#9717: on Main on 16 Dec SwimStart
+//     took a downed person into the water's state and swimStop stood them
+//     up, and they walked about until the clock ran out)
 //
 // Run it on main and the hand up, Give up, the crawl, the blow and staffHeal
 // fail there.
@@ -475,6 +480,20 @@ if (HURT_SRC && DYING_SRC) {
       UP.every(function (n) { return send(n) === ''; }));
     yes('F3 ...the pose itself and walking in it pass', send('BleedoutStart') === 'BleedoutStart' &&
       send('BleedoutStop') === 'BleedoutStop' && send('FootLeft') === 'FootLeft');
+    // Every event BleedOut_State's way out names in the human graph (0_master.hkx,
+    // read on the box on 22 Dec 2026), besides the death's and the script's own.
+    const OUT = ['SwimStart', 'SwimStartFromRagdoll', 'swimStop', 'WardBreak', 'HorseEnterInstant', 'HorseEnterSwim',
+                 'DragonMountEnter', 'DragonMountEnterInstant', 'JumpFall', 'JumpFallDirectional', 'JumpLand',
+                 'JumpLandDirectional', 'JumpLandEnd', 'IdleHandCut', 'IdlePresentSkeletonKey', 'IdleReadElderScroll',
+                 'IdleReadElderScrollLonger', 'IdleMesmerize', 'IdleWerewolfTransformation', 'IdleVampireLordTransformation',
+                 'IdleWalkingCameraStart', 'IdleDLC2TentacleWarpBook', 'pa_VampireFeedStanding_Front',
+                 'pa_KillMoveDLC02RipHeartOut', 'KillMoveVampireLordFeedFront', 'VampireFeedStanding_Back',
+                 'VampireLordChangePlayer', 'DLC01WalkForward'];
+    yes('F3 ...swimming, a fall, a landing and every other way out of the pose are refused (#9717)',
+      OUT.every(function (n) { return send(n) === ''; }));
+    yes('F3 ...the death goes through, and so does the end of the script\'s own stand up',
+      ['Ragdoll', 'RagdollInstant', 'DeathAnim', 'Dismount_ATR', 'bleedOut_TransOutEnd', 'moveStart', 'TurnLeft']
+        .every(function (n) { return send(n) === n; }));
     send('staggerStart');
     frame();
     frame();
@@ -482,7 +501,8 @@ if (HURT_SRC && DYING_SRC) {
       said.some(function (l) { return l === 'held down: let FootLeft through'; }));
     sp.storage.thornswoodDown = false;
     frame();
-    yes('F5 up again: everything plays', UP.every(function (n) { return send(n) === n; }));
+    yes('F5 up again: everything plays', UP.every(function (n) { return send(n) === n; }) &&
+      send('SwimStart') === 'SwimStart' && send('JumpFall') === 'JumpFall');
     sp.storage.thornswoodDown = true;
     frame();
     send('staggerStart');

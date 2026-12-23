@@ -2196,9 +2196,14 @@ function createQuestMammothSources(mp,population) {
   if(id!==parseInt(ref,16)||call('getDescFromId',id)!==ref)fail();
   byId.set(id,row);
  }
+ // Thornswood-Last.esp places every NPC and animal the catalogue keeps
+ // initially disabled (0x800), so no person's own game draws one, and the
+ // server makes them all the same (#8886). So the placement of a kept mammoth
+ // is refused only when it is deleted (0x20); whether its body is on is asked
+ // of the server's copy in read() (#9850).
  function placement(id,row) {
   const lookup=call('lookupEspmRecordById',id),record=lookup&&lookup.record;
-  if(!record||record.type!=='ACHR'||record.id!==id||!Number.isInteger(record.flags)||record.flags<0||record.flags>0xffffffff||record.flags&0x820||
+  if(!record||record.type!=='ACHR'||record.id!==id||!Number.isInteger(record.flags)||record.flags<0||record.flags>0xffffffff||record.flags&0x20||
     typeof lookup.toGlobalRecordId!=='function')return false;
   const fields=record.fields||[],names=fields.filter(f=>f.type==='NAME'),transforms=fields.filter(f=>f.type==='DATA');
   if(names.length!==1||transforms.length!==1||!(names[0].data instanceof Uint8Array)||names[0].data.byteLength!==4||

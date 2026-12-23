@@ -68,6 +68,11 @@ on the Merchant's Guild page. It never refills by itself. They do not
 receive the starting 40. An empty purse refuses a buy. An empty shelf
 refuses a sale.
 
+Nothing caps what a trader pays (Patrick, 6 Dec 2026, #4815). A price
+list that is the only one at a hold for an item sets that hold's price,
+so one high line can empty a trader's purse in a single sale. Other
+books' lists for the same item at that hold average it down.
+
 They start with gold and no goods. Stock is what they have bought, and
 what an admin puts on the shelf. The gold and goods an admin adds are
 made new, what an admin takes is gone, and each change is in the trade

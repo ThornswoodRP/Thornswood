@@ -9462,6 +9462,21 @@
     blanked on 0x14, your own character, so the game never starts them.
     BleedoutStart and BleedoutStop are the script's own and always pass.
 
+    WHAT IS REFUSED IS WHAT LEAVES THE POSE (#9717). The list was the events
+    people had been seen using, and it missed swimming: on Main on 16 Dec a
+    person went down at the edge of the water in Windhelm's sewers, walked
+    in, and SwimStart took the graph to Swim_State; swimStop then took it to
+    Default_State, and they walked about upright until the clock ran out. So
+    the list is now every event the human graph (meshes\actors\character,
+    Skyrim - Animations.bsa, read on the box on 22 Dec) has leading out of
+    BleedOut_State: its parent state machine's transitions from any state
+    and Master_Behavior's above it. Swimming, every jump, fall and landing, a
+    ward break, a horse or a dragon, the scene idles, a feed or a kill move
+    on you, and a werewolf or vampire lord change. Left through on purpose:
+    Ragdoll, RagdollInstant, DeathAnim and Dismount_ATR, the death itself,
+    which arrives while the down is still set; and bleedOut_TransOutEnd,
+    the end of the script's own BleedoutStop.
+
     The blanking is a hook script (#9057), run on the game's own thread, so
     the flag is copied out of sp.storage once a frame in update into
     hooksStorage as tw.heldDown, the number of this down. Each name refused
@@ -9473,7 +9488,13 @@
     game/tests/test-7705-down-way-out.js, which drives it against a fake
     skyrimPlatform. Moving the markers moves the test.
   */
-  const DOWN_REFUSED = /^(stagger|recoil|JumpStandingStart|JumpDirectionalStart|SprintStart|SneakStart|SneakStop|IdleForceDefaultState|IdleStop|IdleStopInstant)/i;
+  const DOWN_REFUSED = new RegExp('^(' + [
+    'stagger', 'recoil', 'WardBreak', 'Jump', 'Swim', 'Horse', 'DragonMount',
+    'SprintStart', 'SneakStart', 'SneakStop',
+    'IdleForceDefaultState', 'IdleStop', 'IdleHandCut', 'IdlePresentSkeletonKey', 'IdleReadElderScroll',
+    'IdleMesmerize', 'IdleWerewolfTransformation', 'IdleVampireLordTransformation', 'IdleWalkingCameraStart',
+    'IdleDLC2TentacleWarpBook', 'pa_', 'KillMove', 'VampireFeedStanding', 'VampireLordChangePlayer', 'DLC01WalkForward'
+  ].join('|') + ')', 'i');
   let heldDown = false;
   let downs = 0;
 
