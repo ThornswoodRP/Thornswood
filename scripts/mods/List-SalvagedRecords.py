@@ -39,35 +39,28 @@ every distinct version, read from every commit of the plugin up to
 SALVAGED_THROUGH, the last main commit before the remake.
 
 Usage:
-    python scripts/mods/List-SalvagedRecords.py           brings the list up to the three tables below
+    python scripts/mods/List-SalvagedRecords.py           writes the list
     python scripts/mods/List-SalvagedRecords.py --check   exit 1 if it differs
-    --history                 rebuild the whole list from the plugin's history
     --masters <Data folder>   where Skyrim.esm and the DLC are read from
                               (default C:\\Thornswood\\Game\\Data)
 
-WHAT CAN STILL CHANGE (#4354)
+It needs the repository's full history (the 13 September and 25 September
+copies are on their own roots) and the five masters, to say what each override
+of Skyrim's own placements did and for the masters' own hash of each cell and
+worldspace. Read only apart from the list.
 
-Everything the history gives is fixed at SALVAGED_THROUGH: which records were
+NOTHING HERE CHANGES WITH THE WORLD (#4354, #10086)
+
+Everything in the list is fixed at SALVAGED_THROUGH: which records were
 salvaged, every version's hash, what each override did, what was remade and
-what names it. One thing moves after #2553, which salvaged cell or worldspace
-Thornswood has something in: a station or village driver it places
-(game\\data\\station-sites.json and game\\data\\village-drivers.json), or a
-dungeon it gives tiers (game\\data\\dungeon-tiers.json, #10078). Such a cell
-stays as Bethesda's, and an unused one is dropped. The study desk in the Hall
-of the Elements (#1387) was the first station to stand in a cell the list had
-dropped, and Morvunskar the first dungeon.
-
-So by default this reads what the history gave from the committed list and
-sets each salvaged cell and worldspace from those three tables, by the same
-rule the history build uses (world_rule). It needs no history, so it runs on
-the box, which is sent a commit's files and no history (Run-OnBox.ps1). It
-reads the masters only for a cell or worldspace that newly stays, for the
-winning master's own hash, and stops without them.
-
---history rebuilds the whole list as #2553 first did. That needs the
-repository's full history (the 13 September and 25 September copies are on
-their own roots) and the five masters, to say what each override of Skyrim's
-own placements did. Read only apart from the list.
+what names it. A salvaged cell or worldspace is Skyrim's own, and the plugin
+carries it while Thornswood has something in it: a station, a coach driver, a
+dungeon's tier. The list used to say which of them that was, a copy of three
+tables that had to be written again, on a PC with the game, whenever one of
+them named another room. Now it says of all of them what holds whenever one is
+in the plugin: it is the winning master's own record, by that record's hash.
+The plugin itself says which are there, and test-2553-salvaged-gone.js holds
+each to the hash and to a placement of Thornswood's in it.
 """
 
 import argparse
@@ -134,73 +127,7 @@ SAME_BY_DESIGN = {
 STATIONS = {0x5042E69: 'alchemy lab', 0x501547E: 'charcoal kiln', 0x5DBF8B3: 'beehive',
             0x5DDE4EF: 'salt quarry'}
 STATION_COUNTS = {'alchemy lab': 25, 'charcoal kiln': 8, 'beehive': 13, 'salt quarry': 11}
-STATION_SITES = os.path.join(ROOT, 'game', 'data', 'station-sites.json')
-VILLAGE_DRIVERS = os.path.join(ROOT, 'game', 'data', 'village-drivers.json')
-DUNGEON_TIERS = os.path.join(ROOT, 'game', 'data', 'dungeon-tiers.json')
-
 COMPRESSED = 0x00040000
-
-
-def station_cells():
-    """Every cell, and every worldspace of an outdoor site, a station
-    Thornswood places stands in, as (object id, plugin name in lower case)."""
-    out = set()
-    for row in json.load(open(STATION_SITES, encoding='utf-8'))['sites'].values():
-        if row.get('standBy') == 'server':
-            # The server stands it (#6893): the plugin places nothing in that cell.
-            continue
-        for field in ('cell',) + (() if row['interior'] else ('space',)):
-            obj, owner = row[field].split(':', 1)
-            out.add((int(obj, 16), owner.lower()))
-    return out
-
-
-def village_cells():
-    """The original master cells and world of authored village coach drivers."""
-    out = set()
-    for row in json.load(open(VILLAGE_DRIVERS, encoding='utf-8'))['drivers']:
-        for field in ('cell', 'world'):
-            obj, owner = row[field].split(':', 1)
-            out.add((int(obj, 16), owner.lower()))
-    return out
-
-
-def tier_cells():
-    """The rooms, as Skyrim has them, of every dungeon Thornswood gives tiers
-    (#10078): the lowest tier may write over what stands in one
-    (dungeon_copies.originals)."""
-    out = set()
-    for place in json.load(open(DUNGEON_TIERS, encoding='utf-8'))['places']:
-        for d in place['cells']:
-            obj, owner = d.split(':', 1)
-            out.add((int(obj, 16), owner.lower()))
-    return out
-
-
-def world_holders():
-    """{(object id, plugin name in lower case): why it stays} for every cell
-    and worldspace Thornswood has something in. A station's reason goes before
-    a coach driver's, and both before a dungeon's."""
-    out = {}
-    for places, why in (
-            (tier_cells(), 'a dungeon with tiers has it as a room (game/data/dungeon-tiers.json), so where the lowest '
-                           'tier writes over what stands in it, the tool writes it from the winning master\'s own record'),
-            (village_cells(), 'an authored village coach driver stands in it (game/data/village-drivers.json), so '
-                              'it stays, written by the tool from the winning master\'s own record'),
-            (station_cells(), 'a station Thornswood places stands in it (game/data/station-sites.json), so '
-                              'it stays, written by the tool from the winning master\'s own record')):
-        out.update((place, why) for place in places)
-    return out
-
-
-def world_rule(why):
-    """What becomes of a salvaged cell or worldspace (#2553): it stays as
-    Bethesda's while Thornswood has something in it (why, from
-    world_holders), and is dropped once it does not (None). The history build
-    and update() both say it here."""
-    if why:
-        return ("Bethesda's", why)
-    return ('dropped', 'nothing of Thornswood\'s is placed in it once the placements above go')
 
 
 def git(*args, binary=False):
@@ -375,9 +302,7 @@ def build(masters_dir):
     final = {f for (t, fl, f, d, w, c) in records(vers[-1][2])}
     last = records(vers[-1][2])
 
-    # The other server's placements of the stations, and the cells and
-    # worldspaces Thornswood's own placements stand in, which the plugin
-    # carries as Bethesda's records.
+    # The other server's placements of the stations.
     stations = set()
     for (t, fl, f, d, w, c) in last:
         if t != 'REFR' or f not in salvaged_ids:
@@ -385,11 +310,6 @@ def build(masters_dir):
         base = next(struct.unpack('<I', b)[0] for tt, b in subrecords(d) if tt == b'NAME')
         if base in STATIONS and not fl & 0x800:
             stations.add(f)
-    low = [n.lower() for n in names]
-    cells = world_holders()
-    holders = {f: cells[(f & 0xFFFFFF, low[f >> 24])] for (t, fl, f, d, w, c) in last
-               if t in ('CELL', 'WRLD') and f in salvaged_ids and f >> 24 < len(low) and
-               (f & 0xFFFFFF, low[f >> 24]) in cells}
     overrides = [f for (t, fl, f, d, w, c) in last
                  if t == 'REFR' and f in salvaged_ids and f >> 24 != 5]
     bethesda = bethesda_placements(masters_dir, names, overrides)
@@ -431,7 +351,9 @@ def build(masters_dir):
                 else:
                     row['why'] = 'an object of Skyrim\'s placed where the other server chose; no Thornswood design asks for it'
         elif t in ('CELL', 'WRLD'):
-            row['disposition'], row['why'] = world_rule(holders.get(f))
+            row['disposition'] = "Bethesda's"
+            row['why'] = ('Skyrim\'s own; the plugin carries it only while Thornswood has something in it, written by '
+                          'the tool from the winning master\'s own record')
         elif f in REMADE:
             row['disposition'] = 'remade'
             row['why'] = REMADE[f]
@@ -445,21 +367,20 @@ def build(masters_dir):
         row['dataSha256'] = hashes[f]
         rows.append(row)
 
-    # A cell or worldspace kept as Bethesda's is written by Add-ContentRecords.py
-    # from the winning master's own record. Where the salvaged copy was those
-    # very bytes (RiftenWorld, since a well bucket stands in it, #1382), the
+    # A cell or worldspace is written by Add-ContentRecords.py from the winning
+    # master's own record. Some salvaged copies were those very bytes
+    # (RiftenWorld, since a well bucket stands in it, #1382), and then the
     # plugin's record is Bethesda's and not the other server's, so the master's
-    # own hash is kept beside it: the tool and the harness hold the record to
-    # it with no game to read.
+    # own hash is kept beside each: the tool and the harness hold the record
+    # to it with no game to read.
     kept = [(r, (r['type'].encode('ascii'), localise(r['formId'], names))) for r in rows
             if r['disposition'] == "Bethesda's"]
-    if kept:
-        own = content_tool().bethesdas_world_records(masters_dir, names, [k for _, k in kept])
-        if own is None:
-            raise SystemExit('STOP. the masters are not in %s, and the cells and worldspaces kept as '
-                             "Bethesda's are hashed from them. Give --masters the game's Data folder." % masters_dir)
-        for r, k in kept:
-            r['bethesdaSha256'] = body_hash(own[k][1])
+    own = content_tool().bethesdas_world_records(masters_dir, names, [k for _, k in kept], persistent=True)
+    if own is None:
+        raise SystemExit('STOP. the masters are not in %s, and the cells and worldspaces are hashed from them. '
+                         "Give --masters the game's Data folder." % masters_dir)
+    for r, k in kept:
+        r['bethesdaSha256'] = body_hash(own[k][1])
 
     counts = count(rows)
     return {
@@ -487,72 +408,23 @@ def count(rows):
     return counts
 
 
-def update(masters_dir):
-    """The committed list with each salvaged cell and worldspace set from
-    the three tables by world_rule, everything else as the history gave
-    it (WHAT CAN STILL CHANGE, above). No history is read; the masters only
-    for a row that newly stays."""
-    if not os.path.isfile(OUT):
-        raise SystemExit('STOP. %s is not here, and only --history on a full clone can write it from '
-                         'nothing.' % OUT)
-    reg = json.load(open(OUT, encoding='utf-8'))
-    cells = world_holders()
-    rows, new = [], []
-    for r in reg['records']:
-        if r['type'] not in ('CELL', 'WRLD') or r['disposition'] == 'gone before #2553':
-            rows.append(r)
-            continue
-        obj, owner = r['formId'].split(':', 1)
-        held = cells.get((int(obj, 16), owner.lower()))
-        row = {'formId': r['formId'], 'type': r['type'], 'editorId': r['editorId']}
-        row['disposition'], row['why'] = world_rule(held)
-        row['dataSha256'] = r['dataSha256']
-        if held and r.get('bethesdaSha256') and r['disposition'] == "Bethesda's":
-            row['bethesdaSha256'] = r['bethesdaSha256']
-        elif held:
-            new.append(row)
-        rows.append(row)
-    if new:
-        # A row that newly stays is written by Add-ContentRecords.py from the
-        # winning master's own record, so the list keeps that record's hash,
-        # as the history build does.
-        tool = content_tool()
-        names = list(tool.PLUGIN_MASTERS)
-        keys = [(r['type'].encode('ascii'), localise(r['formId'], names)) for r in new]
-        own = tool.bethesdas_world_records(masters_dir, names, keys)
-        if own is None:
-            raise SystemExit('STOP. Thornswood now has something in %s, which the list drops. It stays as Bethesda\'s, '
-                             'written from the winning master\'s own record, so the list keeps that record\'s '
-                             'hash, and the masters are not in %s. Give --masters the game\'s Data folder. '
-                             'Nothing was written.'
-                             % (', '.join('%s %s' % (r['type'], r['formId']) for r in new), masters_dir))
-        for r, k in zip(new, keys):
-            r['bethesdaSha256'] = body_hash(own[k][1])
-    reg['counts'] = dict(sorted(count(rows).items()))
-    reg['records'] = rows
-    return reg
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--check', action='store_true')
-    ap.add_argument('--history', action='store_true',
-                    help='rebuild the whole list from the plugin\'s history, on a full clone')
     ap.add_argument('--masters', default=r'C:\Thornswood\Game\Data',
                     help="the game's Data folder: Skyrim's own placements, to say what each override did")
     args = ap.parse_args()
-    if args.history and subprocess.run(['git', '-C', ROOT, 'cat-file', '-e', FIRST[0] + '^{commit}'],
-                                       capture_output=True).returncode != 0:
-        raise SystemExit('STOP. --history reads the plugin\'s whole history, and this checkout does not have it '
-                         '(no git, or a shallow clone). Run it on a full clone, or run this without --history.')
-    text = json.dumps(build(args.masters) if args.history else update(args.masters), indent=1, ensure_ascii=True) + '\n'
+    if subprocess.run(['git', '-C', ROOT, 'cat-file', '-e', FIRST[0] + '^{commit}'],
+                      capture_output=True).returncode != 0:
+        raise SystemExit('STOP. this reads the plugin\'s whole history, and this checkout does not have it '
+                         '(no git, or a shallow clone). Run it on a full clone.')
+    text = json.dumps(build(args.masters), indent=1, ensure_ascii=True) + '\n'
     if args.check:
         have = open(OUT, encoding='utf-8').read() if os.path.isfile(OUT) else ''
         if have != text:
-            print('content-salvaged.json is not what the %s gives. Run this without --check.'
-                  % ('history' if args.history else 'tables of what Thornswood places'))
+            print('content-salvaged.json is not what the history gives. Run this without --check.')
             return 1
-        print('ok    content-salvaged.json is what the %s gives' % ('history' if args.history else 'tables of what Thornswood places'))
+        print('ok    content-salvaged.json is what the history gives')
         return 0
     open(OUT, 'w', encoding='utf-8', newline='\n').write(text)
     print('wrote %s' % OUT)

@@ -224,25 +224,25 @@ yes('2 the other server\'s 57 placements of the four stations are among what goe
 const remade = reg.records.filter(r => r.disposition === 'remade');
 yes('2 every record the register says is remade is there, the same type (' + remade.length + ')',
     remade.every(r => here.has(localFid(r.formId)) && here.get(localFid(r.formId)).tag === r.type));
-// A room of a dungeon with tiers (#10078) is there only where its lowest tier
-// writes over something that stands in it.
-const tierRooms = new Set(JSON.parse(fs.readFileSync(path.join(ROOT, 'game/data/dungeon-tiers.json'), 'utf8')).places
-  .flatMap(p => p.cells).map(localFid));
-const asIs = reg.records.filter(r => r.disposition === "Bethesda's" && !here.has(localFid(r.formId)) &&
-                                     tierRooms.has(localFid(r.formId)) && /dungeon-tiers\.json/.test(r.why));
-const bethesdas = reg.records.filter(r => r.disposition === "Bethesda's" && !asIs.includes(r));
-yes('2 every cell and world the register keeps is there and holds a placement (' + bethesdas.length + ', and ' +
-    asIs.length + ' dungeon room(s) whose lowest tier changes nothing)',
-    bethesdas.every(r => here.has(localFid(r.formId)) && plugin.records.some(x => (x.tag === 'REFR' || x.tag === 'ACHR') &&
-      x.groups.some(g => g[0] === localFid(r.formId) && (g[1] === 1 || g[1] === 6 || g[1] === 8 || g[1] === 9)))));
-yes('2 every kept cell and world is the recorded winning master record',
-    bethesdas.every(r => r.bethesdaSha256 && here.has(localFid(r.formId)) && bodyHash(here.get(localFid(r.formId))) === r.bethesdaSha256));
+// The cells and worldspaces are Skyrim's own. One is in the plugin only while
+// Thornswood has something in it, and part 3 holds every placement to what
+// Thornswood declares, so no table of rooms has to be kept in step here.
+const worlds = reg.records.filter(r => (r.type === 'CELL' || r.type === 'WRLD') && r.disposition !== 'gone before #2553');
+yes('2 the register has the winning master\'s own hash of every cell and worldspace (' + worlds.length + ')',
+    worlds.length > 100 && worlds.every(r => r.disposition === "Bethesda's" && /^[0-9a-f]{64}$/.test(r.bethesdaSha256 || '')));
+const there = worlds.filter(r => here.has(localFid(r.formId)));
+const empty = there.filter(r => !plugin.records.some(x => (x.tag === 'REFR' || x.tag === 'ACHR') &&
+  x.groups.some(g => g[0] === localFid(r.formId) && (g[1] === 1 || g[1] === 6 || g[1] === 8 || g[1] === 9))));
+yes('2 each of them the plugin carries holds a placement (' + there.length + ')', there.length > 0 && empty.length === 0);
+for (const r of empty) { console.log('      ' + r.type + ' ' + r.formId); }
+const altered = there.filter(r => bodyHash(here.get(localFid(r.formId))) !== r.bethesdaSha256);
+yes('2 and is the winning master\'s own record', altered.length === 0);
+for (const r of altered) { console.log('      ' + r.type + ' ' + r.formId); }
 const villageDrivers = JSON.parse(fs.readFileSync(path.join(ROOT, 'game/data/village-drivers.json'), 'utf8')).drivers;
-const villageCells = bethesdas.filter(r => /authored village coach driver/.test(r.why));
-yes('2 each newly held village cell contains the authored coach placement with its own id',
-    villageCells.every(r => villageDrivers.some(d => d.cell === r.formId && plugin.records.some(x =>
-      x.tag === 'ACHR' && x.fid === localFid(d.ref) && x.subs.some(s => s.tag === 'NAME' && s.body.readUInt32LE(0) === localFid(d.base)) &&
-      x.groups.some(g => g[0] === localFid(r.formId) && (g[1] === 8 || g[1] === 9))))));
+yes('2 every village coach driver stands in its cell with its own id (' + villageDrivers.length + ')',
+  villageDrivers.length > 0 && villageDrivers.every(d => plugin.records.some(x =>
+    x.tag === 'ACHR' && x.fid === localFid(d.ref) && x.subs.some(s => s.tag === 'NAME' && s.body.readUInt32LE(0) === localFid(d.base)) &&
+    x.groups.some(g => g[0] === localFid(d.cell) && (g[1] === 8 || g[1] === 9)))));
 
 // ------------------------------- 3. the placements are Thornswood's own --
 // Every placement is one game/data/station-sites.json measures (written by
@@ -384,7 +384,7 @@ try {
   const git = (args, enc) => spawnSync('git', ['-C', ROOT].concat(args), { encoding: enc || 'utf8', maxBuffer: 1 << 28 });
   const have = reg.sources.every(s => git(['cat-file', '-e', s.commit + ':' + s.path]).status === 0);
   if (!have) {
-    console.log('SKIP  5: this clone does not have the plugin\'s history (a shallow clone); List-SalvagedRecords.py --history --check on a full one');
+    console.log('SKIP  5: this clone does not have the plugin\'s history (a shallow clone); List-SalvagedRecords.py --check on a full one');
   } else {
     const blobs = reg.sources.map(s => git(['show', s.commit + ':' + s.path], 'buffer').stdout);
     yes('5 every source in the register is that commit\'s plugin, byte for byte (' + blobs.length + ')',
