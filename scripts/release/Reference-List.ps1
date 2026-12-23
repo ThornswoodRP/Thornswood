@@ -59,7 +59,8 @@ function Get-ThornswoodReferencePlugins([string]$RepoDir) {
     if (-not $order.PSObject.Properties['loadOrder']) { throw "$orderPath has no loadOrder." }
     if (-not $coll.PSObject.Properties['plugins']) { throw "$collPath has no plugins." }
     $theirs = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
-    foreach ($p in @($coll.plugins) + @($coll.dropped)) { if ($p -and $p.name) { [void]$theirs.Add([string]$p.name) } }
+    $dropped = if ($coll.PSObject.Properties['dropped']) { @($coll.dropped) } else { @() }
+    foreach ($p in @($coll.plugins) + $dropped) { if ($p -and $p.PSObject.Properties['name'] -and $p.name) { [void]$theirs.Add([string]$p.name) } }
     # The servers' order: the published revision's plugins in the record's
     # order, less what collection-dropped.json lets the servers stop loading.
     $serverOrder = @((Get-ThornswoodContentOrder -Repo $RepoDir).Names)

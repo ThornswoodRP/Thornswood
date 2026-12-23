@@ -144,14 +144,16 @@ function Get-ThornswoodServerOrder($Record, [string[]]$Order, [string[]]$Drop = 
     foreach ($d in @($Drop)) { if ($d) { $gone[([string]$d).ToLowerInvariant()] = $true } }
     $list = New-Object 'Collections.Generic.List[string]'
     $loads = @{}
-    foreach ($n in @(@($Order) + @(@($Record.plugins) | Where-Object { $_.enabled -ne $false } | ForEach-Object { [string]$_.name }))) {
+    # A row says enabled only when it is switched off, so ask for it the
+    # way Set-StrictMode allows: Build-SetupFiles.ps1 runs strict (#9569).
+    foreach ($n in @(@($Order) + @(@($Record.plugins) | Where-Object { -not ($_.PSObject.Properties['enabled'] -and $_.enabled -eq $false) } | ForEach-Object { [string]$_.name }))) {
         if (-not $n) { continue }
         $k = ([string]$n).ToLowerInvariant()
         if ($loads.ContainsKey($k) -or $gone.ContainsKey($k)) { continue }
         $loads[$k] = $true
         $list.Add([string]$n)
     }
-    $isMaster = { param($n) $k = $n.ToLowerInvariant(); if ($byKey.ContainsKey($k)) { [bool]$byKey[$k].master } else { $n -match '\.(esm|esl)$' } }
+    $isMaster = { param($n) $k = $n.ToLowerInvariant(); if ($byKey.ContainsKey($k) -and $byKey[$k].PSObject.Properties['master']) { [bool]$byKey[$k].master } elseif ($byKey.ContainsKey($k)) { $false } else { $n -match '\.(esm|esl)$' } }
     $rest = @($list | Where-Object { $_ -ine 'Thornswood-Last.esp' })
     return [string[]]@(@($rest | Where-Object { & $isMaster $_ }) + @($rest | Where-Object { -not (& $isMaster $_) }) + @($list | Where-Object { $_ -ieq 'Thornswood-Last.esp' }))
 }
