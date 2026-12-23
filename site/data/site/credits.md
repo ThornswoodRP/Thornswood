@@ -206,8 +206,10 @@ Microsoft's property. The mod's README says what those terms ask of you.
 **The main menu's interface file**, `Data\Interface\startmenu.swf`, is
 Skyrim's own, edited so the menu shows no logo and no button list. The notice
 board and drop box meshes are put together from pieces of Skyrim's own meshes
-with the game's own textures. Thornswood ships none of the three: the launcher
-makes them on your computer from your own copy of the game.
+with the game's own textures. The one-handed weapons that hang from a belt
+loop are Skyrim's own models with that loop put in a second time, turned over
+for the left hip. Thornswood ships none of these: the launcher makes them on
+your computer from your own copy of the game.
 
 **The animation files** in `Data\meshes\actors\character` (its `behaviors`
 and `characters` folders) and `Data\meshes\animationdatasinglefile.txt` and

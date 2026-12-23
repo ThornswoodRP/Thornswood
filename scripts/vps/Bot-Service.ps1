@@ -231,7 +231,10 @@ function Get-ThornswoodBotOwned {
 function Remove-ThornswoodBotLoop([string]$Root, [string]$Task) {
   $t = Get-ScheduledTask -TaskName $Task -EA SilentlyContinue
   if ($t) {
-    Stop-ScheduledTask -TaskName $Task -EA SilentlyContinue
+    # A refusal is said with Windows' answer; it is taken off either way, and
+    # Stop-ThornswoodBotStrays below ends whatever it ran (#9712).
+    try { Stop-ScheduledTask -TaskName $Task -ErrorAction Stop }
+    catch { 'the old scheduled task ' + $Task + ' would not stop: ' + $_.Exception.Message }
     Unregister-ScheduledTask -TaskName $Task -Confirm:$false -EA SilentlyContinue
     if (Get-ScheduledTask -TaskName $Task -EA SilentlyContinue) { 'COULD NOT REMOVE the old scheduled task ' + $Task }
     else { 'removed the old scheduled task ' + $Task + ', which ran the bot as SYSTEM' }

@@ -120,15 +120,19 @@ try {
     Yes '   and DIFFERS, exit 1, for a recipe it did not write' ($differs.Rc -eq 1 -and @($differs.Out | Where-Object { $_ -match 'DIFFERS' }).Count -eq 1)
 
     # ---- 3. Check-FromGame.ps1 --------------------------------------------------------
-    # The launcher's own FromGame code, every file but the three recipes; the
-    # made-up game's recipes in their place, under their shipped names.
-    $recipes = 'FromGameMenu.cs', 'FromGameBoard.cs', 'FromGameModMenus.cs'
+    # The launcher's own FromGame code, every file but the recipes; the
+    # made-up game's recipes in their place, under their shipped names. It has
+    # no weapons, so its list of them is empty (tests\test-9742-launcher-loops.ps1
+    # has some).
+    $recipes = 'FromGameMenu.cs', 'FromGameBoard.cs', 'FromGameModMenus.cs', 'FromGameLoopList.cs'
     $code = @(Get-ChildItem -LiteralPath $App -Filter 'FromGame*.cs' -File | Where-Object { $recipes -notcontains $_.Name })
     foreach ($f in $code) { Copy-Item -LiteralPath $f.FullName -Destination $copyApp }
     $fx2827 = [IO.Path]::Combine($Repo, 'tests', 'fixtures', '2827')
     Copy-Item -LiteralPath (Join-Path $fx2827 'FixtureMenu.cs') -Destination (Join-Path $copyApp 'FromGameMenu.cs')
     Copy-Item -LiteralPath (Join-Path $fx2827 'FixtureBoard.cs') -Destination (Join-Path $copyApp 'FromGameBoard.cs')
     Copy-Item -LiteralPath ([IO.Path]::Combine($Repo, 'tests', 'fixtures', '6134', 'FromGameShipped.cs')) -Destination $copyApp
+    $noLoops = [regex]::Replace([IO.File]::ReadAllText((Join-Path $App 'FromGameLoopList.cs')), '(?m)^\s+@"[^"]*",\r?\n', '')
+    [IO.File]::WriteAllText((Join-Path $copyApp 'FromGameLoopList.cs'), $noLoops)
     Copy-Item -LiteralPath ([IO.Path]::Combine($Repo, 'scripts', 'mods', 'Check-FromGame.ps1')) -Destination $copyMods
     Yes ('3. the scratch copy has the launcher''s FromGame code ({0}) and the made-up recipes' -f (($code | ForEach-Object Name) -join ', ')) (
         $code.Count -ge 4 -and @($code | Where-Object Name -eq 'FromGame.cs').Count -eq 1)

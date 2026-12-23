@@ -39,7 +39,7 @@ const STAFF_DATA = {
     "step": "4000"
   },
   "enemies": {
-    "about": "Who stands in each tier (#8854, Patrick's answers A on q-dungeon-01-enemies and q-dungeon-05-bosses, 13 Dec 2026, and his word that the designer's Bleak Falls Barrow tables are \"a template for all the dungeons\"). The template: tier 1 holds only the weakest kind (skeletons, one hit), tier 2 the place's own kind beside it with that kind's lord as the boss, tiers 3 and 4 a rival kind as well, led by the rival's leader. Each actor of a room is read by its base's editor id: the first pattern of kinds that matches names its kind, and people matches who is left as they are (the dead, the people of a quest); the NPC catalogue cuts every named one of those people in every tier, copies included, as it does in Skyrim's own place, so nobody Patrick did not ask for stands in any tier (his word on q-9587-dimhollow, 22 Dec 2026). An actor of a kind its tier does not hold takes a kind the tier holds, in turn, keeping its role (melee1h, melee2h, missile, magic, read from its editor id by roles) and, where the kind has one, its ambush. The actor Skyrim marks as a room's boss takes the tier's boss. A place whose boss Skyrim does not mark names it as bossRef, and in each tier with a boss it is marked and takes the tier's boss the same way. An actor no pattern names stops the build. A place carrying design follows the designer's own list for it (the hold lists of 15 to 17 Dec 2026, #9582 to #9585), which can put more than one kind in tier 1; where the list gives one set of kinds for several tiers, tier 1 holds the weakest of them, tier 2 adds the place's own kind and tiers 3 and up hold them all.",
+    "about": "Who stands in each tier (#8854, Patrick's answers A on q-dungeon-01-enemies and q-dungeon-05-bosses, 13 Dec 2026, and his word that the designer's Bleak Falls Barrow tables are \"a template for all the dungeons\"). The template: tier 1 holds only the weakest kind (skeletons, one hit), tier 2 the place's own kind beside it with that kind's lord as the boss, tiers 3 and 4 a rival kind as well, led by the rival's leader. Each actor of a room is read by its base's editor id: the first pattern of kinds that matches names its kind, and people matches who is left as they are (the dead, the people of a quest); the NPC catalogue cuts every named one of those people in every tier, copies included, as it does in Skyrim's own place, so nobody Patrick did not ask for stands in any tier (his word on q-9587-dimhollow, 22 Dec 2026). An actor of a kind its tier does not hold takes a kind the tier holds, in turn, keeping its role (melee1h, melee2h, missile, magic, read from its editor id by roles) and, where the kind has one, its ambush. The actor Skyrim marks as a room's boss takes the tier's boss. A boss row's species is the one creature its boss may draw, where its base is a leveled list that draws others too: the draugr lords' list also draws dragon priests (scripts/dev/Build-NpcPopulation.py, dungeon_boss_kinds). A place whose boss Skyrim does not mark names it as bossRef, and in each tier with a boss it is marked and takes the tier's boss the same way. An actor no pattern names stops the build. A place carrying design follows the designer's own list for it (the hold lists of 15 to 17 Dec 2026, #9582 to #9585), which can put more than one kind in tier 1; where the list gives one set of kinds for several tiers, tier 1 holds the weakest of them, tier 2 adds the place's own kind and tiers 3 and up hold them all.",
     "people": "^TreasCorpse|Corpse|Adventurer|Prisoner|^MS13Arvel$|^DA03Barbas$|^Rhorlak$|^dunFolgunthurDaynas$|^Urwa$|^MS05_dunDeadMensRespite_Svaknir$|^EncWolfDead$|^Enc(Elk|Deer)$|^MG07Dog$|^DLC1Serana$|^DLC1VigilantAdalvald$",
     "kinds": {
       "draugr": "draugr|^dunGeirmundSigdis$|^dunFolgunthur_MikrulGauldurson$",
@@ -397,7 +397,8 @@ const STAFF_DATA = {
         "2": {
           "word": "a draugr lord",
           "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm"
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
         }
       }
     },
@@ -690,7 +691,8 @@ const STAFF_DATA = {
         "2": {
           "word": "a draugr lord",
           "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm"
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
         },
         "3": {
           "word": "a bandit leader",
@@ -850,7 +852,8 @@ const STAFF_DATA = {
         "2": {
           "word": "a draugr lord",
           "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm"
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
         },
         "3": {
           "word": "a bandit leader",
@@ -879,7 +882,8 @@ const STAFF_DATA = {
         "5": {
           "word": "a draugr lord",
           "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm"
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
         }
       }
     },
@@ -1162,12 +1166,14 @@ const STAFF_DATA = {
         "2": {
           "word": "a draugr lord",
           "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm"
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
         },
         "3": {
           "word": "a draugr lord",
           "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm"
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
         }
       }
     },
@@ -1498,17 +1504,20 @@ const STAFF_DATA = {
         "2": {
           "word": "a draugr lord",
           "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm"
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
         },
         "3": {
           "word": "a draugr lord",
           "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm"
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
         },
         "4": {
           "word": "a draugr lord",
           "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm"
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
         }
       }
     },
@@ -1801,17 +1810,20 @@ const STAFF_DATA = {
         "2": {
           "word": "a draugr lord",
           "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm"
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
         },
         "3": {
           "word": "a draugr lord",
           "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm"
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
         },
         "4": {
           "word": "a draugr lord",
           "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm"
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
         }
       }
     },
@@ -2009,12 +2021,14 @@ const STAFF_DATA = {
         "2": {
           "word": "a draugr lord",
           "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm"
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
         },
         "3": {
           "word": "a draugr lord",
           "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm"
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
         }
       }
     },
@@ -2256,7 +2270,8 @@ const STAFF_DATA = {
         "2": {
           "word": "a draugr lord",
           "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm"
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
         },
         "3": {
           "word": "a master vampire",

@@ -27,6 +27,9 @@ link, and the old line goes.
 - **Guards are people, never NPCs.** The Jarl of each hold names that hold's
   guards. 12 Oct 2026,
   [#502](https://github.com/EvilPatrick06/Thornswood/issues/502#issuecomment-6132845221).
+- **NPCs don't speak.** No greeting, idle talk, talk with each other or
+  shouted line, on Dev and Main. Creatures keep their sounds.
+  22 Dec 2026, [#9995](https://github.com/ThornswoodRP/Thornswood/issues/9995).
 - **No bounty system.** Nothing gives a bounty: killing, attacking, theft,
   pickpocketing or trespass. 12 Oct 2026,
   [#502](https://github.com/EvilPatrick06/Thornswood/issues/502#issuecomment-6132845221).
@@ -1267,6 +1270,10 @@ issue where the card did.
   still waits for Patrick's approval on its Main Deployment.**
   (dec_uo8pYszN29ELpg9kkw1V7w) 8 Nov 2026,
   [#4825](https://github.com/ThornswoodRP/Thornswood/issues/4825#issuecomment-6730901662).
+- **The git broker lets Bramble start the read-only GitHub settings check,
+  github-admin.yml in Thornswood-Ops with ask = settings, and refuses that
+  workflow's every other ask.** (dec_xZoYLCCVNzpyKOk65b9iDQ) 22 Dec 2026,
+  [Ops #1412](https://github.com/ThornswoodRP/Thornswood-Ops/issues/1412#issuecomment-7967210971).
 - **The workers' App may read the engine fork's Dependabot alerts, and
   nothing more.** (dec_uWk5Bz9O8YsALZe30W_4UQ) 9 Nov 2026,
   [#5015](https://github.com/ThornswoodRP/Thornswood/issues/5015#issuecomment-6758872577).
@@ -1281,6 +1288,10 @@ issue where the card did.
 - **The copilot environment, which nothing here uses and no record names, is
   deleted from GitHub.** (dec_a2t6MxKp4_Am-hS0XCGn3A) 30 Nov 2026,
   [#7928](https://github.com/ThornswoodRP/Thornswood/issues/7928#issuecomment-7295721491).
+- **The account that posted a download-and-run lure on #8384 is blocked from
+  the ThornswoodRP organization; Patrick makes the block.**
+  (dec_dPbWLMaO8QThJFXzukXc0g) 13 Dec 2026,
+  [#9090](https://github.com/ThornswoodRP/Thornswood/issues/9090#issuecomment-7686719659).
 - **Patrick dismisses the stale Dependabot alerts on the removed
   tools/discord himself, and no App gets access to Dependabot alerts.**
   (dec_0TUWOa2xDRYU5TK7U97qsA) 20 Dec 2026,
