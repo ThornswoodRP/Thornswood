@@ -50,8 +50,10 @@ with tempfile.TemporaryDirectory() as tmp:
     name = line[2] if line else ''
     check(name.startswith('news-a-holds-court-under-office-') and not name.startswith('news-a-hold-s'), 'the name is the caption\'s words, whole', name)
     check(made() == ['records/news-pictures/%s.json' % name[:-5], 'site/public/' + name], 'it writes the picture and its record', made())
-    data = open(os.path.join(tmp, 'site', 'public', name), 'rb').read()
-    record = json.load(open(os.path.join(tmp, 'records', 'news-pictures', name[:-5] + '.json'), encoding='utf-8'))
+    with open(os.path.join(tmp, 'site', 'public', name), 'rb') as f:
+        data = f.read()
+    with open(os.path.join(tmp, 'records', 'news-pictures', name[:-5] + '.json'), encoding='utf-8') as f:
+        record = json.load(f)
     sha = hashlib.sha256(data).hexdigest()
     check(record['sha256'] == sha and sha[:8] in name and record['path'] == 'site/public/' + name, 'the record holds the picture to its hash', record)
     check('no game behind it' in record['source'], 'a page is said to be a page', record['source'])
@@ -65,7 +67,8 @@ with tempfile.TemporaryDirectory() as tmp:
         code, out = run(shot, *args)
         check(code == 1 and 'STOP' in out and made() == before, what + ' is refused and nothing is written', out)
     code, out = run(shot, 'Riften at dusk', '--of', 'game', '--taken', 'Dev build 1.3.280, 24 December 2026')
-    game = json.load(open(os.path.join(tmp, *[p for p in made() if p.endswith('.json') and 'dusk' in p][0].split('/')), encoding='utf-8'))
+    with open(os.path.join(tmp, *[p for p in made() if p.endswith('.json') and 'dusk' in p][0].split('/')), encoding='utf-8') as f:
+        game = json.load(f)
     check(code == 0 and 'Dev build 1.3.280' in game['source'] and 'Bethesda' in game['attribution'], 'a game picture says when it was taken and whose art is in it', game)
 
 print()
