@@ -58,7 +58,7 @@ const tables = (lift('  var OFFICE_KINDS = [', ';') || '') + '\n' + (lift('  var
 const evictBlock = lift('  function evict(actorId, profileId, toProfile, cmd, parts) {', '\n  }\n');
 // A steward ends a claim only in their own hold (#2551): the building's hold, and the rule;
 // staff at any door (settleAs), which test-2551-building-holds.js drives.
-const ownHoldSrc = [fnSrc('holdOfBuilding'), fnSrc('notStewardHere'), fnSrc('isStaffHere'), fnSrc('settleAs'),
+const ownHoldSrc = [fnSrc('holdOfBuilding'), fnSrc('seatTitle'), fnSrc('notStewardHere'), fnSrc('isStaffHere'), fnSrc('settleAs'),
                     fnSrc('settleWhere'), fnSrc('staffRecord')];
 
 yes('the office readers are in the gamemode, each once', readerSrc.every(function (s) { return !!s; }));
