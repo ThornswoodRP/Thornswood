@@ -34,7 +34,9 @@ try {
     # The reference list is the servers' order (Reference-List.ps1, #9569).
     $mods = Join-Path $scratch 'repo/scripts/mods'
     $null = New-Item -ItemType Directory -Force -Path $mods
-    Copy-Item -LiteralPath (Join-Path $release '..\mods\ContentPaths.ps1') -Destination $mods
+    foreach ($name in 'ContentPaths', 'CreationPlugins') {
+        Copy-Item -LiteralPath (Join-Path $release "..\mods\$name.ps1") -Destination $mods
+    }
     $root = Join-Path $scratch 'repo'
     $lic = Join-Path $root 'installer/licences'
     $required = 'Fixture-LICENSE.txt'

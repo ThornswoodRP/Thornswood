@@ -20,10 +20,19 @@
   plugins.txt: the record's header lines (Vortex's), then each plugin of
   the servers' own order (Get-ThornswoodContentOrder, ContentPaths.ps1)
   that the collection puts in Data (records\collection.json "plugins", or
-  its "dropped" while the published revision still installs them) or that
-  is Thornswood's own (RepoPlugins.ps1), in that order, enabled, as Vortex
-  writes it. The game's own masters and the storefront files are not in
-  it, as Vortex leaves them out.
+  its "dropped" while the published revision still installs them), that
+  is Thornswood's own (RepoPlugins.ps1) or that is a Creation Club plugin
+  the servers load (records\creation-plugins.json), in that order, enabled,
+  as Vortex writes it. The game's own masters and the other storefront files
+  are not in it, as Vortex leaves them out.
+
+  The Creation Club ones are in it because the launcher copies such a
+  plugin from the person's own Steam copy only when this list names it
+  (OwnGame.PlaceFreeCreations), and keeps it out of the game folder when it
+  does not (OwnGame.UnwantedCreation). build-1.3.274 was the first Release
+  for a server that loads ccBGSSSE001-Fish.esm, and its list left the plugin
+  out: every launcher stopped at LOAD ORDER ERROR on position 5, with
+  nothing Fix or Vortex could do (#10133).
 
   The servers' order, never records\load-order.json read again here. Until
   23 Dec 2026 this read load-order.json and kept the record's "plugins",
@@ -37,7 +46,8 @@
 
   loadorder.txt: the record's lines, with each plugin the new plugins.txt
   enables and the old list lacks put right after the plugin before it in
-  plugins.txt, so the two lists keep one order.
+  plugins.txt, or after the game's own masters when it is the first, so the
+  two lists keep one order.
 
   Both keep the old files' byte order mark and line endings.
 
@@ -47,6 +57,9 @@
 . (Join-Path $PSScriptRoot 'Read-JsonFile.ps1')
 . (Join-Path $PSScriptRoot 'RepoPlugins.ps1')
 . (Join-Path $PSScriptRoot '..\mods\ContentPaths.ps1')
+
+# The five the game loads before any list (LoadOrder.Masters in the launcher).
+$ThornswoodGameMasters = @('Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm')
 
 function Get-ThornswoodReferencePlugins([string]$RepoDir) {
     $orderPath = Join-Path $RepoDir 'records/load-order.json'
@@ -61,6 +74,7 @@ function Get-ThornswoodReferencePlugins([string]$RepoDir) {
     $theirs = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
     $dropped = if ($coll.PSObject.Properties['dropped']) { @($coll.dropped) } else { @() }
     foreach ($p in @($coll.plugins) + $dropped) { if ($p -and $p.PSObject.Properties['name'] -and $p.name) { [void]$theirs.Add([string]$p.name) } }
+    foreach ($c in @(Read-ThornswoodCreationPlugins $RepoDir)) { [void]$theirs.Add([string]$c.Name) }
     # The servers' order: the published revision's plugins in the record's
     # order, less what collection-dropped.json lets the servers stop loading.
     $serverOrder = @((Get-ThornswoodContentOrder -Repo $RepoDir).Names)
@@ -115,11 +129,13 @@ function Set-ThornswoodReferenceList([string]$ProfileDir, [string]$RepoDir) {
         $at = -1
         for ($k = 0; $k -lt $lines.Count; $k++) { if ([string]::Equals($lines[$k].Trim(), $n, [StringComparison]::OrdinalIgnoreCase)) { $at = $k; break } }
         if ($at -ge 0) { continue }
-        # After the plugin before it in plugins.txt; at the end when none is.
+        # After the plugin before it in plugins.txt, or after the last of the
+        # game's own masters; at the end when the list has none of them.
         $after = -1
         for ($j = $i - 1; $j -ge 0 -and $after -lt 0; $j--) {
             for ($k = 0; $k -lt $lines.Count; $k++) { if ([string]::Equals($lines[$k].Trim(), $names[$j], [StringComparison]::OrdinalIgnoreCase)) { $after = $k; break } }
         }
+        for ($k = $lines.Count - 1; $k -ge 0 -and $after -lt 0; $k--) { if ($ThornswoodGameMasters -icontains $lines[$k].Trim()) { $after = $k } }
         if ($after -lt 0) { $lines.Add($n) } else { $lines.Insert($after + 1, $n) }
     }
     [IO.File]::WriteAllBytes($lPath, (Join-ThornswoodList $lo $lines.ToArray()))
