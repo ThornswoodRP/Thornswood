@@ -175,15 +175,16 @@ p, w = load_order(edits={('jk', (b'STAT', JK | 0x024AE8)): [(b'EDID', z('Somethi
                                                              (b'OBND', FLAT_BOUNDS)]})
 yes('S2 a static whose EDID is not the one measured stops the build',
     'is not the sack XJKlargesackflat' in stops(lambda: blp.scenery_sack_bases(p, w)))
-p, w = load_order(later_extra={(b'CONT', 0x097F68): [(b'EDID', z('MiscSack02LargeFlat')),
-                                                    (b'OBND', FLAT_BOUNDS),
-                                                    (b'MODL', z('Clutter\\Containers\\Barrel01.nif'))]})
+barrel = load_order(later_extra={(b'CONT', 0x097F68): [(b'EDID', z('MiscSack02LargeFlat')),
+                                                      (b'OBND', FLAT_BOUNDS),
+                                                      (b'MODL', z('Clutter\\Containers\\Barrel01.nif'))]})
 yes('S2 a container that draws another mesh than the one measured stops the build',
-    'The sack MiscSack02LargeFlat draws Clutter\\Containers\\Barrel01.nif' in stops(lambda: blp.scenery_sack_bases(p, w)))
-p, w = load_order(edits={('jk', (b'STAT', JK | 0x001BDB)): [(b'EDID', z('XJKcounterweightSack2Snow')),
+    'The sack MiscSack02LargeFlat draws Clutter\\Containers\\Barrel01.nif' in
+    stops(lambda: blp.scenery_sack_bases(*barrel)))
+bare = load_order(edits={('jk', (b'STAT', JK | 0x001BDB)): [(b'EDID', z('XJKcounterweightSack2Snow')),
                                                              (b'OBND', WEIGHT_BOUNDS)]})
 yes('S2 a static that draws no mesh stops the build',
-    'The sack XJKcounterweightSack2Snow draws nothing' in stops(lambda: blp.scenery_sack_bases(p, w)))
+    'The sack XJKcounterweightSack2Snow draws nothing' in stops(lambda: blp.scenery_sack_bases(*bare)))
 
 # ---- S3
 scan = {g: blp.SACK for g in bases}
