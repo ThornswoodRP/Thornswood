@@ -28,10 +28,11 @@ answers its question with Enter, accepts the name with Enter (the name box is
 inside the race menu and says no menu of its own). For a character the server
 has, the race menu never opens, and those steps are skipped. Then a character
 still in the creation cellar, new or made by an earlier run that stopped
-there, chooses where to start the way a person does: Go to the doors on the
-K panel's Review, a face step that stands it inside the cellar before the
-Whiterun door, E to open the door, and Begin on the Review the door brings
-back. Then it waits for the trip to the town. The panel's
+there, goes through creation the way a person does: profession and class left
+for later, the skill points placed, Go to the doors on Review, a face step that
+stands it inside the cellar before the Whiterun door, E to open the door, and
+Confirm on the question the door brings back. Then it waits for the trip to
+the town. The page's
 `thornswoodSkills.isCreating()` says which: a character the server has
 already placed answers `placed`, and the shot and the trip are skipped.
 
@@ -179,8 +180,8 @@ each press and a watch line saying whether the game sent the press.
 A step with `"tidy": true` and no task puts back what the tasks made (the
 journal tasks' scratch journals are thrown away), whether they passed or
 not; it comes after every task, and if it fails the run ends there.
-Its journal steps press the panel's buttons from a page step, as the click
-would, and leave the run's own journals apart from the character's by the
+Its journal steps press the Journal page's buttons and write on its page from
+a page step, as a person would, and leave the run's own journals apart from the character's by the
 ids it had before the first one.
 
 Sitting down and getting up are results lines of their own,

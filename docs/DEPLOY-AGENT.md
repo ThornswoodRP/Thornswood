@@ -351,7 +351,7 @@ a copy of dev that nobody plays on:
    and the gamemode takes the join pass it sends over it), **new** (the
    character comes with the race menu open and creation already open, at
    the face), **face** (a face is sent and creation moves on to choosing a
-   home), **home** (a home picked over the relay, as the K panel picks one,
+   home), **home** (a home picked over the relay, as creation picks one,
    ends creation, and the welcome comes back over the relay), **needs**
    (`/needs` over the relay is answered with the needs line), **claim**
    (the bot presses E on Whiterun Stables' door near the start spot, the

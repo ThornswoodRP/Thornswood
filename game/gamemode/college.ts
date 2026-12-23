@@ -156,6 +156,7 @@
                    : 'You have none to spend: you hold ' + L.outsiderSpells + ' spells, the most anybody who is not a Mage holds.') +
       ' The next semester opens in ' + L.semesterHours + ' hours.';
     clog(hex(actorId), 'studied in', where, '+' + r.gained);
+    taken(r.state, where, r.gained);
     return r;
   }
 
@@ -199,6 +200,7 @@
     var left = P.spellPoints(r.state);
     var got = r.gained + (r.gained === 1 ? ' spell point' : ' spell points');
     r.state.note = null;
+    taken(r.state, t.name, r.gained);
     C.writeState(actorId, r.state);
     clog(hex(actorId), 'studied with', t.name, where, '+' + r.gained);
     return 'A semester with ' + t.name + ', ' + where + ': ' + got +
@@ -206,6 +208,12 @@
       '. ' + (left ? 'You have ' + left + ' to spend.'
                    : 'You have none to spend: you hold ' + L.outsiderSpells + ' spells, the most anybody who is not a Mage holds.') +
       ' The next semester opens in ' + L.semesterHours + ' hours.';
+  }
+
+  /* The last semesters somebody took, newest first, on the character. */
+  var SEMESTERS_KEPT = 10;
+  function taken(s, where, gained) {
+    s.semesters = [{ at: s.studied, where: where, gain: gained }].concat(s.semesters || []).slice(0, SEMESTERS_KEPT);
   }
 
   /** What the College page on K draws, or null for somebody magic is not open to. */
@@ -219,7 +227,9 @@
       school: mage ? null : schools[0],
       opens: P.semesterOpens(s),
       hours: L.semesterHours,
-      halls: HALL_LIST.slice()
+      halls: HALL_LIST.slice(),
+      schools: schools,
+      taken: s.semesters || []
     };
   }
 

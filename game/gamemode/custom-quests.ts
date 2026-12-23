@@ -220,6 +220,29 @@
       rules=next;
       return {ok:true};
     }
+    /*
+      WHO GAVE EACH WORK AND WHEN IT WAS LAST PAID, for the Quests page: one row
+      a work, { from, at, gold }, on the same record. A finished one is shown for
+      thirty days and let go at the next one handed in.
+    */
+    var KEPT_MS=30*24*HOUR;
+    function given(b,id,ref) {
+      var name='';
+      try { name=String(deps.traderName && deps.traderName(ref) || ''); } catch(e) { name=''; }
+      var log=b.log=b.log||{};
+      log[id]=Object.assign({},log[id],{from:name});
+    }
+    function handedIn(b,id,gold) {
+      var log=b.log=b.log||{}, now=deps.now();
+      Object.keys(log).forEach(function(k){if(!own(b.open,k) && !(log[k].at>now-KEPT_MS))delete log[k];});
+      log[id]={from:log[id]&&log[id].from||'',at:now,gold:gold};
+    }
+    function finishedView(actor) {
+      var held=questsOf(actor), log=held&&held.log||{}, since=deps.now()-KEPT_MS;
+      return Object.keys(log).filter(function(id){return own(byId,id) && log[id].at>since;}).map(function(id){
+        return {source:'Guild',kind:'Guild work',title:byId[id].name,from:log[id].from,paid:log[id].gold,at:log[id].at,keptTo:log[id].at+KEPT_MS};
+      });
+    }
     function leaveWait(b,id) {
       var until=deps.now()+rules.leaveSeconds*1000;
       if(rules.leaveSeconds>0 && Number.isSafeInteger(until)) {
@@ -364,6 +387,10 @@
         if(raw.leftUntil[id]===out.cool[id])out.leftUntil[id]=out.cool[id];
       });
       out.before = JSON.parse(JSON.stringify({open: out.open, cool: out.cool, lessons:out.lessons,leftUntil:out.leftUntil}));
+      if(raw.log && typeof raw.log==='object' && !Array.isArray(raw.log)) {
+        out.log=JSON.parse(JSON.stringify(raw.log));
+        out.before.log=JSON.parse(JSON.stringify(raw.log));
+      }
       if(own(raw,'sceneBudget')) {
         out.sceneBudget=JSON.parse(JSON.stringify(raw.sceneBudget));
         out.before.sceneBudget=JSON.parse(JSON.stringify(raw.sceneBudget));
@@ -442,7 +469,7 @@
       try {
         if (!active || deps.available && !deps.available() || deps.identity(actor)!==b.owner) return false;
         var after={open:b.open,cool:b.cool,lessons:b.lessons,leftUntil:b.leftUntil};
-        ['killHistory','killUncertain','sceneBudget','folgunthurIvoryClaw'].forEach(function(key){if(own(b,key))after[key]=b[key];});
+        ['killHistory','killUncertain','sceneBudget','folgunthurIvoryClaw','log'].forEach(function(key){if(own(b,key))after[key]=b[key];});
         var next = recordEdits(b.expected || {v:1,open:{},cool:{}}, b.before, after);
         next.v = 1;
         if(Buffer.byteLength(JSON.stringify(next),'utf8')>16384)return false;
@@ -452,6 +479,7 @@
         // Only the captured callback-free session check follows that read.
         if(eligible)admission=function(){return admitted(original) && eligible() && admitted(finalSession);};
         if(!admitted(admission))return false;
+        if (changes && changes.length && globalThis.__thornswoodPurse) globalThis.__thornswoodPurse.about(actor, 'Guild work', '');
         return deps.commit(actor, b.expected, next, changes || [],admission,abandoned).ok === true;
       } catch (e) {
         note('could not write the quests of', actor + ', so nothing changed:', e);
@@ -538,6 +566,7 @@
       if (!gate.ok) return gate;
       var eligible=function(){return traderFor(row,opts && opts.traderRef) &&
         (row.kind!=='lesson' || lessonAvailable(actor,id,b,true)) && qualify(actor,row,b,true).ok;};
+      given(b,id,opts && opts.traderRef);
       if (row.kind==='kill') {
         if(!kills)return {ok:false,why:'unbound'};
         if(typeof deps.traderRole==='function') {
@@ -893,6 +922,7 @@
         if(!changes)return {ok:false,why:'goods-short'};
         changes.push({item:GOLD_DESC,count:row.gold});
         delete b.open[id];
+        handedIn(b,id,row.gold);
         const eligible=function(){return traderFor(row,traderRef) && qualify(actor,row,b,true).ok;};
         return keep(actor,b,changes,eligible) ? {ok:true,gold:row.gold} : {ok:false,why:'unwritten'};
       }
@@ -908,6 +938,7 @@
         };
         delete b.open[id];
         b.lessons[id]=true;
+        handedIn(b,id,row.gold);
         return keep(actor,b,[{item:GOLD_DESC,count:row.gold}],eligible) ?
           {ok:true,gold:row.gold} : {ok:false,why:'unwritten'};
       }
@@ -964,6 +995,7 @@
       delete b.open[id];
       b.cool[id] = deps.now() + (row.expanded ? open.terms.hours : row.hours) * HOUR;
       delete b.leftUntil[id];
+      handedIn(b,id,row.scarce ? 0 : reward);
       var eligible=retrieval ? function(){return traderFor(row,traderRef,true) && descOf(traderRef)===retrieval.destination && qualify(actor,row,b,true).ok;} : (id==='mammoth'||id==='orchard') ? function(){return traderFor(row,traderRef,true) && qualify(actor,row,b,true).ok;} : undefined;
       if (!keep(actor, b, changes,eligible)) return { ok: false, why: 'unwritten' };
       return { ok: true, gold: row.scarce ? 0 : reward };
@@ -1086,7 +1118,7 @@
         var place=source&&source.place||(typeof mine==='string'?mine:mine&&open&&mine[open.gem])||retrievalPlaces[id]||row.place||(row.kind==='bakery'?'The Bannered Mare in Whiterun':'');
         var marker=markerFor(actor,row,open,source,retrieval);
         var drawn=open?Number(open.drawn)||0:0;
-        return {id:id,title:row.name,kind:row.kind,source:'Guild',active:isOpen,check:row.check||'',
+        return {id:id,title:row.name,kind:row.kind,source:'Guild',active:isOpen,from:held.log&&held.log[id]&&held.log[id].from||'',check:row.check||'',
           progress:row.kind==='kill'?(Number(open&&open.kills)||0)+' / '+row.count:row.ask?drawn+' / '+row.ask:row.kind==='retrieval'?drawn+' / 1':'',
           gold:row.kind==='kill'?payFor(row,open):Number(row.gold)||0,location:place,
           waitUntil:isOpen?0:waitOf(held,others,id),token:token===null?'':'@'+token,
@@ -1237,7 +1269,7 @@
       return noteContainer(actor, refrId, cell, held);
     }
     return {
-      staffSettings:staffSettings,changeSettings:changeSettings,activeView:activeView,abandonFromJournal:abandonFromJournal,leaveSeconds:function(){return rules.leaveSeconds;},
+      staffSettings:staffSettings,changeSettings:changeSettings,activeView:activeView,finishedView:finishedView,abandonFromJournal:abandonFromJournal,leaveSeconds:function(){return rules.leaveSeconds;},
       lineup: lineup, offer: offer, bindPlace: bindPlace, walkAway: walkAway,
       turnIn: turnIn, noteKill: noteKill, noteContainer: noteContainer,
       mineRare: mineRare, dressMammoth:dressMammoth, isRareSeam: function (seam) { return !!RARE[seam && seam.name]; },
@@ -1521,6 +1553,10 @@
             var loc = mp.get(id, 'locationalData');
             return (loc && loc.cellOrWorldDesc) || '';
           } catch (e) { return ''; }
+        },
+        traderName: function (ref) {
+          var merchants=globalThis.__thornswoodMerchantTrade;
+          return merchants && merchants.questName ? merchants.questName(ref) : '';
         },
         traderHold: function (ref) {
           var merchants=globalThis.__thornswoodMerchantTrade;

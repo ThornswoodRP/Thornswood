@@ -215,8 +215,8 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('and closing it gives the keyboard back', told[1] === 'hallboard:closed');
 
   // ---- Events
-  menu.setEvents({ profile: 41, rows: [{ id: 'e1', revision: 3, title: 'Tasting', when: now + 5 * H, place: 'Bee', state: 'open', count: 6, group: 'book:a', only: true },
-    { id: 'e2', revision: 1, title: 'Fair', when: now + 5 * H, place: 'Whiterun', state: 'open', count: 2 }] });
+  menu.setEvents({ profile: 41, rows: [{ id: 'e1', revision: 3, title: 'Tasting', when: now + 5 * H, until: now + 7 * H, place: 'Bee', state: 'open', count: 6, group: 'book:a', only: true },
+    { id: 'e2', revision: 1, title: 'Fair', when: now + 5 * H, until: now + 7 * H, place: 'Whiterun', state: 'open', count: 2 }] });
   menu.openTab('group-book:a-events');
   yes('only the group\'s events are here', /Tasting/.test(root.querySelector('.g-t').textContent) && !/Fair/.test(root.querySelector('.g-t').textContent));
   press('Going');
@@ -225,7 +225,7 @@ const expression = C.readText + ';(' + (function (sources) {
   var at = new Date(now + 48 * H); at.setSeconds(0, 0);
   type('When', new Date(at.getTime() - at.getTimezoneOffset() * 60000).toISOString().slice(0, 16));
   press('Only the group'); press('Send to staff');
-  yes('a group\'s event names its group and who may see it', last() === '/event-v1 ' + JSON.stringify(['create', 'Hunt', 'Falkreath', 'We hunt', at.getTime(), 'book:a', true]));
+  yes('a group\'s event names its group and who may see it', last() === '/event-v1 ' + JSON.stringify(['create', { group: 'book:a', only: true, title: 'Hunt', place: 'Falkreath', details: 'We hunt', when: at.getTime(), until: at.getTime() + 2 * H, gold: 0, places: 80 }]));
 
   // ---- Chat, and a view that arrives while somebody types
   menu.openTab('group-book:a-chat');

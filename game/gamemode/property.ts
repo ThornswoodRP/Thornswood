@@ -2379,6 +2379,19 @@
     them apart. It sits where the builder used to write it into the name
     itself, so the labels of keys already cut are what they were.
   */
+  /* A building for the Claims page: what it is called, its town, and its way in from the road, for the map. */
+  function pageRow(building) {
+    var name = nameOf(building), hold = holdOfBuilding(building);
+    if (Object.prototype.hasOwnProperty.call(BUILDING_CODE, building)) { name += ', site ' + BUILDING_CODE[building]; }
+    if (Object.prototype.hasOwnProperty.call(LABEL_NO, building)) { name += ', no. ' + LABEL_NO[building]; }
+    return { name: name, where: HOLD_TOWN[hold] || '', at: spotOf(building, [0, 0, 0], name) };
+  }
+  /* A place as the map marks it, outdoors, or null when the server knows no way in to it. */
+  function spotOf(cell, pos, title) {
+    var map = g.__thornswoodMapLocation ? g.__thornswoodMapLocation(cell, pos) : null;
+    return map && !map.interior ? { title: title, cell: map.world, pos: map.pos, map: map } : null;
+  }
+
   /** The building as a key, a mold and a deed name it: unique, see above. */
   function placeOf(building) {
     var hold = holdOfBuilding(building);
@@ -7712,6 +7725,7 @@
         return { why: 'The server could not write that down. Nothing was taken.' };
       }
       if (!stillActive()) { return { line: '' }; }
+      if (globalThis.__thornswoodPurse) { globalThis.__thornswoodPurse.about(actorId, kind, data && data.from); }
       try {
         mp.compareAndSetInventoryAndProperty(actorId, { entries: before }, receipt, { entries: out.entries },
           sequence, who.profileId, { name: markerField, expected: previousMarker, replacement: marker,
@@ -7918,6 +7932,15 @@
     return row.data.lines.filter(Boolean).join(' ');
   }
 
+  /* The gold somebody is owed and does not have yet, for their Purse page. */
+  function owedGold(pid) {
+    var list = Object.prototype.hasOwnProperty.call(owing, String(pid)) ? owing[String(pid)] : [];
+    return list.reduce(function (out, row) {
+      row.entries.forEach(function (e) { if (Number(e.baseId) === GOLD_ID) { out.push({ gold: e.count, from: '' }); } });
+      return out;
+    }, []);
+  }
+
   /* Everything owed to somebody in the world, into their pack, one take at a time. */
   function payOwed() {
     if (!packs.ready()) { return; }
@@ -7970,6 +7993,7 @@
     if (!owe(profileOf(actorId), { baseId: GOLD_ID, count: amount }, '')) { return -1; }
     funds[hold] = (Number(funds[hold]) || 0) - amount;
     n.pay = 0;
+    n.paid = amount;
     return amount;
   }
 
@@ -8594,7 +8618,7 @@
         if (active || waitUntil>Date.now()) {
           // A job's title, reward and body (#2554); a letter and a haul keep their one line.
           var plain = !n.letter && !n.haul;
-          out.push({ hold: hold, where: (boards[hold] && boards[hold].where) || hold, n: i + 1,
+          out.push({ hold: hold, where: (boards[hold] && boards[hold].where) || hold, n: i + 1, at: n.at,
                      name: n.name || 'somebody',
                      title: plain ? String(n.title || '') : '',
                      reward: plain ? (Math.floor(Number(n.pay)) || 0) : 0,
@@ -8635,10 +8659,30 @@
     return true;
   }
 
-  /** Hand one back, so it does not sit dead on the board. */
+  /* The board work this person was paid for in the last thirty days, for the Quests page. */
+  function finishedOf(profileId) {
+    var KEPT_MS = 30 * 86400000, out = [];
+    for (var hold in notices) {
+      if (!Object.prototype.hasOwnProperty.call(notices, hold)) { continue; }
+      notices[hold].forEach(function (n) {
+        var at = Number(n.done || n.delivered) || 0;
+        if (!n.job || Number(n.taken) !== Number(profileId) || !(at > Date.now() - KEPT_MS)) { return; }
+        out.push({ source: 'Board', kind: n.wanted ? 'Bounty' : (n.haul ? 'Haul' : (n.parcel ? 'Parcel' : (n.letter ? 'Letter' : 'Job'))),
+                   title: n.letter ? sealed(n) : (n.haul ? haulText(n) : String(n.title || n.text || '')),
+                   from: n.name || 'somebody', paid: Number(n.paid) || 0, at: at, keptTo: at + KEPT_MS });
+      });
+    }
+    return out;
+  }
+
+  /*
+    Hand one back, so it does not sit dead on the board. From the board panel
+    it is the one on the board you stand at; from Quests in the Esc menu it is
+    named by its board and when it went up, from anywhere.
+  */
   function dropJob(parts, actorId, profileId, toProfile) {
-    var hold = boardHere(actorId);
-    if(parts[2] && parts[2]!==hold){toProfile(profileId,'Stand at the board you took it from.');return true;}
+    var named = String((parts && parts[2]) || '');
+    var hold = named ? (Object.prototype.hasOwnProperty.call(notices, named) ? named : '') : boardHere(actorId);
     if (!hold) {
       toProfile(profileId, 'Stand at the board you took it from.');
       return true;
@@ -8650,7 +8694,7 @@
       return true;
     }
     var n = list[at];
-    if (!n.job || n.taken !== profileId || n.down) {
+    if (!n.job || n.taken !== profileId || n.down || (named && Number(parts[3]) !== Number(n.at))) {
       toProfile(profileId, 'That is not one of yours.');
       return true;
     }
@@ -9239,6 +9283,7 @@
     n.down = n.delivered;
     n.downBy = d.courier;
     n.pay = 0;
+    n.paid = pay;
     if (pay > 0) {
       n.owed = pay;
       n.owedTo = d.courier;
@@ -10703,7 +10748,9 @@
     return storageHeldBy(profileId).map(function (d) {
       var c = storage[d];
       var left = days > 0 ? days * 86400000 - (Date.now() - c.touched) : 0;
-      return { s: d, name: c.label, days: Math.max(0, Math.ceil(left / 86400000)) };
+      return { s: d, name: c.label, days: Math.max(0, Math.ceil(left / 86400000)), since: c.at,
+               lapses: days > 0 ? c.touched + days * 86400000 : 0, where: HOLD_TOWN[holdOfBuilding(c.cell)] || '',
+               at: spotOf(c.cell, [0, 0, 0], c.label) };
     });
   }
 
@@ -11973,7 +12020,7 @@
     doorLine: doorLine, DOOR_LINE_PROPERTY: DOOR_LINE_PROPERTY,
     holderOf: holderOf, buildingOf: buildingOf, holdOfBuilding: holdOfBuilding, nameOf: nameOf, giveDeed: giveDeed,
     setLock: setLock, mold: mold, cutKey: cutKey, mayPass: mayPass, mayLock: mayLock,
-    holdsKey: holdsKey, holdsMold: holdsMold, holdsDeed: holdsDeed,
+    holdsKey: holdsKey, holdsMold: holdsMold, holdsDeed: holdsDeed, pageRow: pageRow, spotOf: spotOf,
     // The live mold (#4837). See A MOLD CUTS KEYS ONLY FOR THE CLAIM IT WAS PRESSED FOR.
     liveMold: liveMold,
     // The master key (#2254). See MASTER KEYS in locks and keys.
@@ -12053,7 +12100,7 @@
     // A notice in an office's name, with no fee (#513). See the world stage block.
     officePost: officePost,
     boardRuleRows:boardRuleRows, setBoardRule:setBoardRule,
-    jobsOf:jobsOf, dropJob:dropJob, boards: function () { return boards; }, boardHere: boardHere, boardPanel: boardPanel, postExact: postExact,
+    jobsOf:jobsOf, finishedOf:finishedOf, owedGold:owedGold, dropJob:dropJob, boards: function () { return boards; }, boardHere: boardHere, boardPanel: boardPanel, postExact: postExact,
     submitBoard: submitBoard, boardSubmissions: boardSubmissions,
     hangBoard: hangBoard, boardUp: boardUp, dropBoard: dropBoard,
     standBoard: standBoard, standBoards: standBoards, boardActivated: boardActivated,

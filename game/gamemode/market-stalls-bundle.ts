@@ -943,6 +943,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
         return { why: 'The server could not write that down. Nothing was taken.' };
       }
       if (!stillActive()) { return { line: '' }; }
+      if (globalThis.__thornswoodPurse) { globalThis.__thornswoodPurse.about(actorId, kind, data && data.from); }
       try {
         mp.compareAndSetInventoryAndProperty(actorId, { entries: before }, receipt, { entries: out.entries },
           sequence, who.profileId, { name: markerField, expected: previousMarker, replacement: marker,
@@ -1545,7 +1546,10 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     ownerClaims:function(actorId,pid){
       return Object.keys(stalls).map(function(id){
         var k=BOOK.keeperOf(state,id), row=state.stalls[id],st=stalls[id];
-        return k&&k.actor===actorId&&k.profile===pid?{id:id,hold:st.hold,name:st.place,mine:true,stall:true,givenBy:row.givenBy||'',rent:Number(state.rents[id])||0,due:row.due}:null;
+        if(!k||k.actor!==actorId||k.profile!==pid)return null;
+        var W=g.__thornswoodProperty;
+        return {id:id,hold:st.hold,name:st.place,where:W&&W.HOLD_TOWN&&W.HOLD_TOWN[st.hold]||'',since:row.since,lapses:row.last+BOOK.LAPSE_DAYS*86400000,
+          at:W&&W.spotOf?W.spotOf(st.world,st.pos,st.place):null,mine:true,stall:true,givenBy:row.givenBy||'',rent:Number(state.rents[id])||0,due:row.due};
       }).filter(Boolean);
     },
     claimsView: function(pid) {

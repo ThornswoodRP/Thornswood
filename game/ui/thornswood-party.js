@@ -21,7 +21,7 @@
   uses and for the same reasons:
 
     window.thornswoodParty = {
- open, close, toggle, isOpen, setData, requests, answer, find, choices, choose }
+      open, close, toggle, isOpen, setData, requests, answer, find, choices, choose, view, members, setMembers }
     page -> plugin  'party:ready' | 'party:opened' | 'party:closed'
     choices()       { names, share, see }: whether names over people and voice as words show
     choose(which, on)  changes one of the three
@@ -194,6 +194,7 @@
     so.
   */
   var where = [];            // the server's party list: who, and their form id
+  var members = {};          // your party by profile, yourself too: { w: the place, h: health in percent }
   var stripEl = null;
   var stripTimer = null;
 
@@ -882,7 +883,7 @@
   }
 
   function open() {
-    if (!escHost && window.thornswoodMenu && window.thornswoodMenu.openExisting) { if (window.thornswoodMenu.openExisting('party')) return; }
+    if (!escHost && window.thornswoodMenu && window.thornswoodMenu.openExisting) { if (window.thornswoodMenu.openExisting('online')) return; }
     build();
     if (shown) { return; }
     shown = true;
@@ -930,10 +931,17 @@
   }
 
   window.thornswoodParty = {
+    /* For the Esc menu's Online, Party and Friends pages: the social view as the server sent it, and the party's places and health. */
+    view: function () { return data; },
+    members: function () { return members; },
+    setMembers: function (m) {
+      members = m || {};
+      if (window.thornswoodMenu && window.thornswoodMenu.refreshTabs) window.thornswoodMenu.refreshTabs();
+    },
     /* For the Esc menu's inbox: what waits for an answer, each with the time left (null when the server gave none). */
     requests: function () {
       return incomingOffers().filter(function (o) { return requestLeft(o) !== 0 && !requestAnswers[o.id]; }).map(function (o) {
-        return { id: o.id || '', name: o.name, words: offerWords(o.kind, o.about), left: requestLeft(o), lasts: o.durationMs || 45000 };
+        return { id: o.id || '', kind: o.kind, name: o.name, words: offerWords(o.kind, o.about), left: requestLeft(o), lasts: o.durationMs || 45000 };
       });
     },
     answer: answerRequest,

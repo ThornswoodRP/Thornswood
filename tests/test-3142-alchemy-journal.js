@@ -7,16 +7,14 @@
 // the character (the alchemy block's eaten, known and recipes).
 //
 // J: THE PAGE'S VIEW. The alchemy block's page(actorId) names every eaten
-//    ingredient with how many of its effects are known and the names of the
-//    known ones the mixtures list names, counts the rest, names every mix
-//    brewed with what it made and how many times, and is null while there is
+//    ingredient with its effects in their places, by name where they are
+//    known and empty where they are not, names every mix brewed with what it made and how many times, and is null while there is
 //    nothing on it, for an NPC, and never throws for an ingredient whose
 //    record is gone from the load order.
 // W: THE WIRING. The character block's writeState puts it on the panel as
 //    alchemy, in the world only, beside the Hair dye page.
-// U: THE K PANEL. A page titled Alchemy journal, drawn only from the
-//    server's alchemy, after Body, with no Confirm and no rows, and its draw
-//    run over a stand-in page shows the mixes and the ingredients.
+// U: THE PAGE. The Alchemy journal page of the Esc menu, over the server's own
+//    view, shows the ingredients and the mixes, and finds either by a word.
 // D: THE PAGES a person reads say where the journal is.
 //
 // Read only.
@@ -28,7 +26,6 @@ const REPO = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
 const read = (p) => fs.readFileSync(path.join(REPO, p), 'utf8').split(CR).join('');
 const gm = require('./gamemode-tables.js').joined(read('game/gamemode.js'));
-const SK = read('game/ui/thornswood-skills.js');
 
 let pass = 0, fail = 0;
 function yes(what, cond, why) {
@@ -126,14 +123,13 @@ let p = s.A.page(PERSON);
 yes('J2 a first taste puts the page up, with the ingredient by name',
     !!p && p.eaten.length === 1 && p.eaten[0].name === 'Nightshade' && p.recipes.length === 0);
 yes('J2 eating teaches the first effect: 1 of 4 known, named Damage Health',
-    !!p && p.eaten[0].known === 1 && p.eaten[0].of === 4 && JSON.stringify(p.eaten[0].effects) === '["Damage Health"]' &&
-    p.eaten[0].other === 0, JSON.stringify(p));
+    !!p && p.eaten[0].of === 4 && p.eaten[0].slots.join('|') === 'Damage Health|||', JSON.stringify(p));
 
 s.A.ate(PERSON, ROOT);
 p = s.A.page(PERSON);
 const root = p && p.eaten.filter(function (r) { return r.name === 'Test Root'; })[0];
-yes('J3 a known effect the mixtures list does not name is counted, not named as a desc',
-    !!root && root.known === 1 && root.effects.length === 0 && root.other === 1 &&
+yes('J3 a known effect the mixtures list does not name says so, and is not named as a desc',
+    !!root && root.slots.join('|') === 'No mix uses it|||' &&
     JSON.stringify(p).indexOf(':Skyrim.esm') === -1, JSON.stringify(root));
 yes('J3 eaten is in name order', !!p && p.eaten.map(function (r) { return r.name; }).join('|') === 'Nightshade|Test Root');
 
@@ -149,8 +145,7 @@ yes('J4 every mix brewed, with its ingredients, what it made and how many times'
     p.recipes[1].makes.join('|') === 'Ravage Stamina|Weakness to Poison' && p.recipes[1].times === 1, JSON.stringify(p && p.recipes));
 const bell = p && p.eaten.filter(function (r) { return r.name === 'Deathbell'; })[0];
 yes('J4 a brew\'s effects show on each ingredient: Deathbell knows 3 of 4, all named',
-    !!bell && bell.known === 3 && bell.of === 4 && bell.other === 0 &&
-    bell.effects.join('|') === 'Damage Health|Ravage Stamina|Weakness to Poison', JSON.stringify(bell));
+    !!bell && bell.of === 4 && bell.slots.join('|') === 'Damage Health|Ravage Stamina||Weakness to Poison', JSON.stringify(bell));
 yes('J4 the record itself is not changed by reading the page',
     JSON.stringify(s.A.read(PERSON)) === JSON.stringify(s.A.read(PERSON)) && s.A.read(PERSON).recipes.length === 2);
 
@@ -160,8 +155,8 @@ server(kept).A.ate(PERSON, NIGHTSHADE);
 const s2 = server(kept, { [NIGHTSHADE]: true });
 let lost = null, threw = null;
 try { lost = s2.A.page(PERSON); } catch (e) { threw = e; }
-yes('J5 an ingredient whose record is gone stays on the page, with effects null, and nothing throws',
-    !threw && !!lost && lost.eaten.length === 1 && lost.eaten[0].effects === null && lost.eaten[0].name === 'Nightshade',
+yes('J5 an ingredient whose record is gone stays on the page, with no effects, and nothing throws',
+    !threw && !!lost && lost.eaten.length === 1 && lost.eaten[0].of === 0 && lost.eaten[0].slots.length === 0 && lost.eaten[0].name === 'Nightshade',
     threw ? String(threw) : JSON.stringify(lost));
 
 // ------------------------------------------------------------- W: wiring
@@ -177,52 +172,24 @@ yes('J5 an ingredient whose record is gone stays on the page, with effects null,
       /try \{ alchemyPage = \(AJ && AJ\.page\) \? AJ\.page\(actorId\) : null; \} catch \(eAlch\) \{ alchemyPage = null; \}/.test(world));
 }
 
-// ------------------------------------------------------------ U: the panel
+// ------------------------------------------------------------- U: the page
 {
-  let parsed = true;
-  try { new vm.Script(SK); } catch (e) { parsed = false; }
-  yes('U1 thornswood-skills.js parses', parsed);
-  yes('U2 K has an Alchemy journal page', /alchemy: \{\s*title: 'Alchemy journal'/.test(SK));
-  yes('U3 drawn only from the server\'s alchemy, never while creating, after Body',
-      /if \(!creating\(\) && alchemyView\(\)\) sections\.push\('alchemy'\);/.test(SK) &&
-      SK.indexOf("sections.push('alchemy')") > SK.indexOf("sections.push('body')"));
-  yes('U4 nothing on it is sent: no Confirm and no rows',
-      /section !== 'body' && section !== 'alchemy'(?: && section !== 'college')?(?: && section !== 'contracts')?\);/.test(SK) && /if \(section === 'alchemy'\) return 0;/.test(SK) &&
-      /else if \(section === 'alchemy'\) drawAlchemy\(\);/.test(SK));
-
-  // The draw itself, over a stand-in page.
-  const fns = ['  function alchemyView() {', '  function alchemyList(field) {', '  function drawAlchemy() {', '  function listWords(words) {']
-    .map(function (h) { return lift(h, '\n  }\n', SK); });
-  yes('U5 the page\'s functions are found', fns.every(Boolean));
-  if (fns.every(Boolean)) {
-    function node(tag, cls) {
-      return { tag: tag, className: cls || '', textContent: '', children: [],
-               appendChild: function (c) { this.children.push(c); return c; } };
-    }
-    function text(n) { return [n.textContent].concat(n.children.map(text)).join(' '); }
-    const elBody = node('div');
-    const ctx = {
-      elBody: elBody, mine: { alchemy: p },
-      el: function (tag, cls, t) { const d = node(tag, cls); if (t !== undefined && t !== null) { d.textContent = t; } return d; }
-    };
-    vm.createContext(ctx);
-    vm.runInContext(fns.join('\n') + '\nthis.drawAlchemy = drawAlchemy;', ctx);
-    ctx.drawAlchemy();
-    const all = text(elBody);
-    yes('U6 the page names the mixes, with what they made and how often',
-        /2 mixes brewed, 3 ingredients eaten/.test(all) && /Damage Health/.test(all) && /brewed 2 times/.test(all) &&
-        /Nightshade and Deathbell\./.test(all) && /Ravage Stamina and Weakness to Poison/.test(all) && /brewed once/.test(all), all);
-    yes('U7 and every ingredient with what is known of it',
-        /Deathbell/.test(all) && /3 of 4 known/.test(all) && /Known: Damage Health, Ravage Stamina and Weakness to Poison\./.test(all) &&
-        /One more known effect is not one a brew here makes\./.test(all), all);
-    elBody.children.length = 0;
-    ctx.mine = { alchemy: lost };
-    ctx.drawAlchemy();
-    yes('U8 an ingredient the server cannot find is said plainly', /cannot find this ingredient/.test(text(elBody)), text(elBody));
-  }
-  const page = lift('  function drawAlchemy() {', '\n  }\n', SK) || '';
-  yes('U9 no long dash and no word the house style keeps out on the page',
-      page.indexOf('—') === -1 && !/\bplayers?\b/i.test(page));
+  const m = require('./fixtures/esc-pages')(), TAB = 'skill-alchemy';
+  let words = m.show(TAB, { alchemy: p });
+  yes('U1 every ingredient eaten is a row, with a mark for each effect not known yet',
+      /DeathbellDamage HealthRavage Stamina\?Weakness to Poison/.test(words) && /NightshadeDamage Health\?\?\?/.test(words), words);
+  yes('U2 and every mix, with what it made, of what, and how often',
+      /MakesOfTimesDamage HealthNightshade, Deathbell2Ravage Stamina, Weakness to PoisonDeathbell, Test Root1/.test(words), words);
+  const box = m.all('input')[0];
+  box.value = 'ravage'; box.oninput(); m.at(Date.now() + 1000);
+  words = m.text();
+  yes('U3 the search finds an effect as well as a name', /Deathbell/.test(words) && !/Nightshade/.test(words), words);
+  box.value = ''; box.oninput(); m.at(Date.now() + 2000);
+  words = m.show(TAB, { alchemy: lost });
+  yes('U4 an ingredient the server cannot find still has its row', /Nightshade/.test(words), words);
+  m.feed(Object.assign(require('./fixtures/esc-character')(Date.now()), { alchemy: null }));
+  yes('U5 no page while there is nothing on it', m.tabs().indexOf(TAB) < 0);
+  yes('U6 nothing on it is sent', !m.lines.some(function (l) { return /alchem/i.test(l); }));
 }
 
 // ------------------------------------------------------------- D: the docs

@@ -529,7 +529,7 @@ function bookSchools() {
   if (at < 0) { throw new Error('no DATA.spells in ' + file); }
   const from = js.indexOf('schools: {', at);
   if (from < 0) { throw new Error('could not read the schools out of DATA.spells in ' + file); }
-  const to = js.indexOf('\n    },', from);
+  const to = js.indexOf('\n    }', from);
   if (to < 0) { throw new Error('could not read the end of the schools block in ' + file); }
   return new Function('return ' + js.slice(from + 'schools: '.length, to))();
 }

@@ -80,10 +80,10 @@ function code(s) {
   new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'say', 'notify', 'Math', 'Number', 'String', 'Object', 'Array',
-    'JSON', 'isFinite', 'parseInt', social)(
+    'JSON', 'isFinite', 'parseInt', 'WORLDSPACES', social)(
     g, mp, { now: () => clock.now }, { log: () => { } },
     () => 0, () => { }, (n, f) => f, () => { }, () => { },
-    Math, Number, String, Object, Array, JSON, isFinite, parseInt);
+    Math, Number, String, Object, Array, JSON, isFinite, parseInt, new Set());
   const soc = g.__thornswoodSocial;
 
   function person(id, name, pid, cell, pos) {

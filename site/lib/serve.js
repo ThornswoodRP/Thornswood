@@ -75,7 +75,7 @@ const { searchLedger, takeLedger } = require('./ledger');
 const { askTakeBack, cleanTakeBackAsk, takeBackRows, takeBackTurn } = require('./takeback');
 const { askLive, cleanLiveAsk, liveAsksFor, liveNow, liveTurn, voiceSpeakers } = require('./live');
 const staffPolicy = require('./staff-policy');
-const { staffAnnouncement } = require('./staff-announcements');
+const { staffAnnouncement, eventReminders } = require('./staff-announcements');
 const gameAnnouncements = require('./staff-game-announcements');
 const { requestCopy, copyTurn } = require('./staff-policy-copy');
 
@@ -1109,6 +1109,7 @@ async function handle(req, res) {
     const policyReady = staffPolicy.receivePolicy(srv, o, now);
     const turn = liveTurn(srv, o, now);
     const policyCopy = srv === 'main' && policyReady ? copyTurn(o.policyCopyDone, now) : null;
+    if (!eventReminders(srv, o.eventReminders, now)) return sendJson(res, 500, { error: 'could not save' });
     const announcements = gameAnnouncements.gameTurn(srv, policyReady && o.announcementCapability === true, o.announcementReceipts, now);
     /*
       Characters deleted at the character choice (#9567): this server's

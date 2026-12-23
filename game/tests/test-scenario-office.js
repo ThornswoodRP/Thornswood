@@ -56,7 +56,8 @@ const HALL = '115c21:WindhelmSSE.esp', START = Date.UTC(2026, 9, 26);
 const w = standIn.world({ name: 'office', settings: { thornswoodDevs: [1009] }, files: { 'private/allowed.json': {
   profiles: [1000, 1001, 1002, 1003, 1009],
   accounts: { 1000: 'acct-ysolda', 1001: 'acct-kodlak', 1002: 'acct-vilkas', 1003: 'acct-aela', 1009: 'acct-sam' },
-  businessOwnerProfiles: [1000], factionLeaderProfiles: { 'Companions Leader': [1001] }, staffRoleProfiles: [1009]
+  businessOwnerProfiles: [1000], factionLeaderProfiles: { 'Companions Leader': [1001] }, staffRoleProfiles: [1009],
+  people: [{ id: 'acct-sam', name: 'Sam', profiles: [1009], roles: ['Gamemaster'] }]
 }, 'private/property.json': { claims: { [HALL]: { by: 1000, name: 'Ysolda', at: START - 86400000, touched: START - 86400000, locked: false } } } } });
 const CITY = '1a26f:Skyrim.esm', GOLD = 0xf, HONEY = w.idOf('10394d:Skyrim.esm');
 const CHEST_BASE = '1a6f3:Skyrim.esm';
@@ -243,15 +244,16 @@ yes('K14 the board stands and is read after the restart', stands(board().ref) &&
 function event(a) { w.say(a, '/event-v1 ' + JSON.stringify(Array.prototype.slice.call(arguments, 1))); return (LAST = w.heard(a).slice(-1)[0]); }
 function eventRows(a) { event(a, 'view'); return (w.prop(a, 'thornswoodEventsView') || { rows: [] }).rows; }
 const later = w.now() + 86400000;
-yes('J1 a role without Events makes none for the group (' + event(VILKAS, 'create', 'Honey fair', 'The square', 'Honey.', later, KEY, true) + ')', LAST === 'Your role may not make events for that group.');
-yes('J2 the owner makes one for the group alone (' + event(YSOLDA, 'create', 'Tasting', 'The hall', 'Mead.', later, KEY, true) + ')', LAST === 'Event sent for staff approval.');
+function put(a, title, place, details, only) { return event(a, 'create', { group: KEY, only: only, title: title, place: place, details: details, when: later, until: later + 7200000, gold: 0, places: 80 }); }
+yes('J1 a role without Events makes none for the group (' + put(VILKAS, 'Honey fair', 'The square', 'Honey.', true) + ')', LAST === 'Your role may not make events for that group.');
+yes('J2 the owner makes one for the group alone (' + put(YSOLDA, 'Tasting', 'The hall', 'Mead.', true) + ')', LAST === 'Your event is with staff for approval.');
 let ev = eventRows(VILKAS)[0] || {};
 yes('J3 a member sees it waiting, by the group (' + ev.host + ')', ev.group === KEY && ev.state === 'pending' && ev.host === 'The Bee' && !ev.mine);
-yes('J4 staff approve it', event(SAM, 'approve', ev.id, ev.revision) === 'Event approved and published.');
+yes('J4 Sam, a Gamemaster, approves it', event(SAM, 'approve', ev.id, ev.revision) === 'Approved.');
 ev = eventRows(VILKAS)[0] || {};
-yes('J5 the member signs up', event(VILKAS, 'signup', ev.id, ev.revision) === 'You signed up.');
-yes('J6 Kodlak is not sent it, and cannot sign up by its number (' + event(KODLAK, 'signup', ev.id, ev.revision + 1) + ')', eventRows(KODLAK).length === 0 && !/signed up/.test(w.heard(KODLAK).slice(-1)[0]));
-event(YSOLDA, 'create', 'Honey fair', 'The square', 'Honey for all.', later, KEY, false);
+yes('J5 the member signs up', event(VILKAS, 'signup', ev.id, ev.revision) === 'You are going to Tasting.');
+yes('J6 Kodlak is not sent it, and cannot sign up by its number (' + event(KODLAK, 'signup', ev.id, ev.revision + 1) + ')', eventRows(KODLAK).length === 0 && !/are going/.test(w.heard(KODLAK).slice(-1)[0]));
+put(YSOLDA, 'Honey fair', 'The square', 'Honey for all.', false);
 ev = eventRows(SAM).find(function (e) { return e.title === 'Honey fair'; }) || {};
 event(SAM, 'approve', ev.id, ev.revision);
 const open = eventRows(KODLAK);

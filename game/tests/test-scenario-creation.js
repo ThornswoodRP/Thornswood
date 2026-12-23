@@ -155,33 +155,24 @@ const jobs = Object.entries(rules.TABLE.professions).flatMap(([prof,row]) => pro
   [[prof,'mage','destruction,restoration']] : Object.keys(row.halves).map(half => [prof,half,half]));
 const classes = Object.keys(rules.TABLE.classes);
 let kitProbe = 0;
-const makePage = require('../../tests/fixtures/panel-page.js');
-const projectRoot = standIn.REPO_DIR;
-const ui = fs.readFileSync(path.join(projectRoot, 'game/ui/thornswood-skills.js'), 'utf8');
-const bridge = fs.readFileSync(path.join(projectRoot,'game/ui/thornswood-bridge.js'),'utf8');
+const escPages = require('../../tests/fixtures/esc-pages');
+const made = require('../../tests/fixtures/esc-character').creating;
+/* The real creation panel with these picks marked: what its Review says they start with, against the kit. */
 function review(kit, prof, half, choice, cls) {
-  const p = makePage();
-  p.run('bridge', bridge); p.run('skills', ui);
-  p.win.thornswoodSkills.setData(null, { creating:true, starter:kit, schools:[], ranks:{}, tree:{}, placed:{}, points:5, towns:[] });
-  p.win.thornswoodSkills.open();
-  function nav(label) { p.doc.querySelectorAll('.navrow').find(n => n.querySelector('.k').textContent === label).click(); }
-  function body() { return p.doc.getElementById('ts-skills').querySelector('.body'); }
-  function card(name) { return body().querySelectorAll('.card').find(n => n.querySelector('.name').textContent.indexOf(name) === 0); }
-  function click(n) { n.onclick({ target:n, currentTarget:n, stopPropagation(){}, preventDefault(){} }); }
-  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-  nav('Profession'); click(card(cap(prof)));
-  for (const sub of choice.split(',')) click(body().querySelectorAll('.half').find(n => n.querySelector('.hn').textContent === cap(sub)));
-  nav('Class'); click(card(cap(cls)));
-  nav('Review');
-  const rows = () => body().querySelectorAll('.starterkit li').map(n => n.textContent);
-  const lines = rows();
-  const expected = kit.basics.concat(kit.professions[half],kit.classes[cls])
-    .map(row => row.count + ' × ' + row.name + (row.uses ? ' (' + row.uses + ' uses)' : ''));
-  if (prof === 'mage') expected.push('2 spell points to spend');
-  const same = JSON.stringify(lines) === JSON.stringify(expected);
-  nav('Profession'); click(card('Choose later')); nav('Class'); click(card('Choose later')); nav('Review');
-  const deferred = kit.basics.map(row => row.count + ' × ' + row.name);
-  return same && JSON.stringify(rows()) === JSON.stringify(deferred);
+  const m = escPages();
+  m.feed(Object.assign(made(Date.now()), { starter: kit }));
+  m.win.thornswoodCreation.open();
+  const c = m.creation(), cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const choose = name => c.content.all('.choice').find(n => n.querySelector('b').textContent === name).click();
+  const rows = () => { c.go('Review'); return c.content.all('.kit li').map(n => n.textContent); };
+  const words = list => list.map(row => row.uses ? row.name + ' (' + row.uses + ' uses)' : row.name === 'Gold' ? row.count + ' gold' : row.count + ' ' + row.name);
+  choose(cap(prof));
+  for (const sub of choice.split(',')) choose(cap(sub));
+  c.go('Class'); choose(cap(cls));
+  const expected = words(kit.basics.concat(kit.professions[half])).concat(prof === 'mage' ? '2 spell points' : [], words(kit.classes[cls]));
+  const same = JSON.stringify(rows()) === JSON.stringify(expected);
+  c.go('Profession'); choose('Choose later'); c.go('Class'); choose('Choose later');
+  return same && JSON.stringify(rows()) === JSON.stringify(words(kit.basics));
 }
 for (const [prof, half, choice] of jobs) {
   const cls = classes[kitProbe % classes.length];

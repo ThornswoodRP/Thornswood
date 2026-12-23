@@ -12,7 +12,7 @@
 //   /needs  gone with #1631, and back as a line of text for somebody who
 //           hid the bars (Patrick, 11 Oct, #2267): one of the words people
 //           are told, and game/tests/test-2267-needs-text.js holds what it says.
-//           The four bars, and the Body page on K, still say it all.
+//           The four bars, and Needs in the Esc menu, still say it all.
 //   /eat, /drink  gone. They fed and watered with no item at all; eating and
 //           drinking is the item (/ate). Said on #1382 before it went.
 //   /bard   gone. Patrick's answer on #1631: playing the lute, flute or drum
@@ -21,8 +21,8 @@
 //           the pack itself.
 //
 // The needs block and the property block's beds are run as they stand, over
-// a stand-in mp and a clock turned by hand. The K panel's Body page is lifted
-// out of thornswood-skills.js and drawn into a stand-in page.
+// a stand-in mp and a clock turned by hand. The Esc menu's Needs page is drawn
+// into a stand-in page.
 //
 // Read only, apart from its own temp folder.
 'use strict';
@@ -37,7 +37,6 @@ const read = function () {
 };
 const gm = require('./gamemode-tables.js').joined(read('game', 'gamemode.js'));
 const helpTopic = require('./fixtures/help-topics.js');
-const skills = read('game', 'ui', 'thornswood-skills.js');
 const emotes = read('game', 'plugins', 'thornswood-emotes.js');
 
 let pass = 0, fail = 0;
@@ -392,82 +391,37 @@ function needsRig() {
       resting(TOM) === 'sit' && !B.state.lying[TOM].ground && B.state.lying[TOM].ref === INN_CHAIR);
 }
 
-// ===================================================== D. the Body page on K
+// ===================================================== D. Needs in the Esc menu
 {
   const ws = slice(charBlock, '  function writeState(', '\n  }\n') || '';
   const sigAt = ws.indexOf('var sig = drawn(view);');
-  const bodyAt = ws.indexOf('view.body = N.view(actorId)');
+  const bodyAt = ws.indexOf('view.body = N.page(actorId)');
   const sendAt = ws.indexOf('if (sending) {');
   yes('D1 writeState puts the needs block\'s view on the panel as body, only on a panel that is going',
-      sigAt >= 0 && sendAt > sigAt && bodyAt > sendAt && /!view\.creating && N && N\.view/.test(ws));
+      sigAt >= 0 && sendAt > sigAt && bodyAt > sendAt && /!view\.creating && N && N\.page/.test(ws));
   yes('D1 and the signature is taken before it, so the body\'s numbers alone never send the panel',
       bodyAt > sigAt && !/body/.test(slice(charBlock, '  function drawn(view) {', '\n  }\n') || 'body'));
 
-  yes('D2 K has a Body section in the world, never while creating, with no Confirm',
-      /if \(!creating\(\) && bodyView\(\)\) sections\.push\('body'\);/.test(skills) &&
-      /section !== 'apprentice' && (?:section !== 'hairdye' && )?section !== 'body'(?: && section !== 'alchemy')?(?: && section !== 'college')?(?: && section !== 'contracts')?\);/.test(skills) &&
-      /if \(section === 'body'\) return 0;/.test(skills));
-
-  const parts = ['function bodyView() {', 'function bodyWorries(v) {', 'function tempWord(t) {', 'function drawNeeds() {']
-    .map(function (f) { return lift(skills, f, '  '); });
-  const words = slice(skills, '  var BAND_WORDS = {', '\n  };\n');
-  const rest = ['  var REST_WORDS = {', '  var PLACE_WORDS = {'].map(function (f) { return slice(skills, f, '\n  };\n'); });
-  yes('D3 the Body page\'s functions lift out of the panel', parts.every(Boolean) && !!words && rest.every(Boolean));
-  function node(tag, cls, text) {
-    return { tag: tag, className: cls || '', text: text || '', kids: [], onclick: null,
-             appendChild: function (k) { this.kids.push(k); return k; } };
-  }
-  function textOf(n) { return [n.text].concat(n.kids.map(textOf)).join(' '); }
-  function find(n, text) {
-    if (n.text === text) { return n; }
-    for (let i = 0; i < n.kids.length; i++) { const f = find(n.kids[i], text); if (f) { return f; } }
-    return null;
-  }
-  const told = [];
-  const elBody = node('div');
-  const draw = new Function('mine', 'el', 'elBody', 'tell',
-    [words].concat(rest, parts).join('\n') + '\nreturn { draw: drawNeeds, worries: bodyWorries, view: bodyView };');
-  const view = { food: 64, drink: 22, rest: 80, temp: 44, foodBand: 'fine', drinkBand: 'bad', restBand: 'fine',
-                 tempBand: 'fine', resting: 'campfire', place: 'snow', roof: false, night: true, fireAway: 120,
-                 fireWorth: 30, tempTarget: 58, exposure: -12, clothes: 25, everyday: 10,
-                 worn: [{ name: 'Fur Armor', worth: 31, known: true }, { name: 'Odd Hat', worth: 0, known: false }] };
-  const page = draw({ body: view }, node, elBody, function (w) { told.push(w); });
-  page.draw();
-  const t = textOf(elBody);
-  yes('D4 it shows the meters and their bands', /Hunger/.test(t) && /64 of 100/.test(t) && /Thirst/.test(t) &&
-      /22 of 100/.test(t) && /\bbad\b/.test(t) && /Rest/.test(t));
-  yes('D4 where you are resting', /Resting now, sitting by a fire\./.test(t));
-  yes('D4 the warmth with its target and what sets it',
-      /Warming toward 58/.test(t) && /out in the snow/.test(t) && /with no roof/.test(t) && /at night/.test(t) &&
-      /a fire 120 away, worth 30/.test(t) && /worth -12/.test(t) && /What you are wearing is worth 25; a shirt and boots are worth 10/.test(t));
-  yes('D4 and what is counted as worn, and what the warmth table does not know',
-      /Fur Armor/.test(t) && /worth 31/.test(t) && /Odd Hat/.test(t) && /not in the warmth table/.test(t));
-  const again = find(elBody, 'Read again');
-  if (again && again.onclick) { again.onclick({ stopPropagation: function () { } }); }
-  yes('D5 Read again asks the server for the panel again, the line K sends as it opens',
-      told.length === 1 && told[0] === 'refresh');
-  yes('D6 the section list names what is wrong, in words', page.worries(view).join(',') === 'thirsty');
-  const none = node('div');
-  draw({ body: Object.assign({}, view, { worn: [] }) }, node, none, function () { }).draw();
-  yes('D6 a body the server holds no clothes for says so', /no record of anything on you/.test(textOf(none)));
-  // Wet, moving, a warm drink and a town's walls (#6479).
-  const real = node('div');
-  draw({ body: Object.assign({}, view, { wet: 50, moving: 3, movingBand: 'run', drinkWarm: 4, sheltered: true }) },
-       node, real, function () { }).draw();
-  const rt = textOf(real);
-  yes('D7 it says how wet you are, what moving and a warm drink are worth, and the walls',
-      /worth 25 while you are wet \(50 per cent\)/.test(rt) && /Running is worth 3\./.test(rt) &&
-      /A warm drink is worth 4\./.test(rt) && /town's walls breaking the wind/.test(rt));
-  yes('D7 and none of it while there is nothing to say', !/wet \(|Running|warm drink|walls|tent/.test(t));
-  // A tent over you (#6479).
-  const tented = node('div');
-  draw({ body: Object.assign({}, view, { roof: false, tent: true }) }, node, tented, function () { }).draw();
-  const tt = textOf(tented);
-  yes('D8 in a tent it says so, and what the tent keeps off',
-      /, in a tent/.test(tt) && /tent keeping off the wind, rain and snow/.test(tt) && !/with no roof/.test(tt));
-  const creating = node('div');
-  draw({ creating: true }, node, creating, function () { }).draw();
-  yes('D6 and no body, nothing drawn', creating.kids.length === 0);
+  // The page itself, with the needs block's own view of somebody thirsty and cold.
+  refs = {}; online = [];
+  const N = needsRig(), WHO = 0xff000d01;
+  person(WHO, 'tundra:X.esm');
+  N.settle(WHO);
+  const held = Object.assign({}, refs[WHO].needs, { food: 64, drink: 22, rest: 80, temp: 20 });
+  refs[WHO].needs = held;
+  const m = require('./fixtures/esc-pages')();
+  const body = N.page(WHO);
+  const all = m.show('skill-body', { body: body });
+  yes('D4 it shows each need with its word and value (' + all + ')',
+      /HungerFed \u00b7 64/.test(all) && /ThirstParched \u00b7 22/.test(all) && /RestRested \u00b7 80/.test(all) && /Warmth(Cold|Chilly|Freezing) \u00b7 20/.test(all));
+  const costs = N.bandCosts('drink', 'bad');
+  yes('D4 and what each is doing to them, in the numbers the server takes off',
+      Object.keys(costs).length > 0 && Object.keys(costs).every(function (k) { return all.indexOf(String(costs[k])) >= 0; }));
+  m.button('What fills Thirst').click();
+  yes('D5 Fills it opens what fills that need, off the server\'s own table', body.needs.drink.fills.length > 3 &&
+      body.needs.drink.fills.every(function (f) { return m.text().indexOf(f[0] + f[1]) >= 0; }));
+  m.show('identity', { creating: true });
+  yes('D6 and nobody has the page while creating', m.tabs().indexOf('skill-body') < 0);
 }
 
 // ================================== E. the wheel and the server agree on names

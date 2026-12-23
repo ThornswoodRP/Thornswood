@@ -10,7 +10,7 @@
     K.tile(label, value)            a small box: the label in capitals, the value under it
     K.tiles(list, across)           tiles side by side, three across unless told
     K.dot(kind, words)              a round tag with a dot: 'gold', 'ok', 'bad', 'blue', 'violet' or ''
-    K.meter(percent, colour)        a short bar; 'health', 'magicka', 'stamina', 'warn' or the accent
+    K.meter(percent, colour)        a short bar; 'health', 'magicka', 'stamina', 'low', 'warn' or the accent
     K.pairs([[name, value], ...])   names on the left, values on the right
     K.search(words, value, typed)   a page's own search box; typed(text) on each letter
     K.chips([[key, words], ...], on, pick)   the round choices over a page
@@ -19,14 +19,21 @@
     K.table(heads, rows)            a head { end: true, words } stands on the right. A row is a
                                     list of cells, or { cells, on, pick } for one that is picked
     K.sheet(title, more, parts)     the card beside a table: what is picked, and its buttons
-    K.press(words, run, look)       a small button; look 'primary' or 'bad'
+    K.press(words, run, look)       a small button; look 'primary', 'bad' or 'on'
     K.twice(words, again, run)      a small red button that asks for a second press
     K.swatch(colour)                a colour, small
     K.line(...parts)                parts side by side; null is the gap that pushes the rest right
-    K.beside(...columns)            columns; a column is a list of parts, or { wide, parts }
+    K.beside(...columns)            columns; a column is a list of parts, or { wide, parts }, or
+                                    { fixed, parts } for one of so many pixels
     K.show(...parts)                the page itself, last: where the reader was is kept
+    K.ask(title, parts, words, run) a box over the page with Cancel and the button that does it;
+                                    parts can be a function (ready), which draws them and says
+                                    with ready(true) that the button may be pressed
     K.none(words)                   what stands where there is nothing
-    K.left(until, ended)            the time left until then, counting on its own
+    K.left(until, ended)            the time left until then, by the server's clock, counting on its own
+    K.fading(until, lasts, ended)   [a bar that runs out, the seconds left], by this machine's clock
+    K.more(name, [[words, run], ...])  the button More and the list it opens; name tells it from the others
+    K.toggle(words, on, set)        a switch; set(on) when it is pressed
     K.day(ms)                       'Today 21:20', 'Yesterday', '12 Dec'
     K.lasts(ms)                     '3 h 10 min', '2 days'
     K.number(n)                     1,214
@@ -98,7 +105,7 @@
       ends[i] = !!(h && h.end);
       top.appendChild(el('th', ends[i] ? 'end' : '', h && h.end ? h.words || '' : h));
     });
-    t.appendChild(top);
+    if (heads.some(function (h) { return h && (!h.end || h.words); })) t.appendChild(top);
     rows.forEach(function (row) {
       var cells = Array.isArray(row) ? row : row.cells, tr = el('tr', row.on ? 'picked' : '');
       cells.forEach(function (cell, i) { tr.appendChild(box(ends[i] ? 'end' : '', cell, 'td')); });
@@ -150,11 +157,50 @@
       if (!column) return;
       var c = box('col', column.parts || column);
       if (column.wide) c.style.flexGrow = column.wide;
+      if (column.fixed) { c.style.flex = 'none'; c.style.width = column.fixed + 'px'; }
       d.appendChild(c);
     });
     return d;
   }
-  function none(words) { return el('div', 'faint', words); }
+  function none(words) { return el('div', 'dim', words); }
+
+  function ask(title, parts, words, run) {
+    K.cancelLeave();
+    var layer = S.leaveChoice = el('div', 'menu-leave'), card = el('div', 'card'), row = el('div', 'row');
+    var back = el('button', 'tsbtn', 'Cancel'), go = el('button', 'tsbtn primary', words);
+    card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', title);
+    card.appendChild(el('div', 'name', title));
+    put(card, typeof parts === 'function' ? parts(function (ready) { go.disabled = !ready; }) : box('desc', parts));
+    back.onclick = K.cancelLeave;
+    go.onclick = function () { K.cancelLeave(); run(); };
+    row.appendChild(back); row.appendChild(go); card.appendChild(row); layer.appendChild(card);
+    S.root.appendChild(layer);
+    back.focus();
+  }
+
+  /* The one list open, so a new drawing of the page has it open still. */
+  var opened = '';
+  function shut() { if (opened) { opened = ''; K.draw(true); } }
+  function more(name, choices) {
+    var d = el('span', 'more'), b = press('More \u25be', function () { opened = opened === name ? '' : name; K.draw(true); });
+    b.setAttribute('aria-expanded', opened === name ? 'true' : 'false');
+    d.appendChild(b);
+    if (opened !== name) return d;
+    var list = el('div', 'menu-pop');
+    choices.forEach(function (c) {
+      var one = el('button', '', c[0]);
+      one.onclick = function () { opened = ''; c[1](); K.draw(true); };
+      list.appendChild(one);
+    });
+    d.appendChild(list);
+    return d;
+  }
+  function toggle(words, on, set) {
+    var b = el('button', 'toggle' + (on ? ' on' : ''));
+    b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', on ? 'true' : 'false'); b.setAttribute('aria-label', words);
+    b.onclick = function () { set(!on); };
+    return b;
+  }
 
   // -- time
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -185,28 +231,39 @@
     clocks = clocks.filter(function (c) {
       if (!c.element.isConnected) return false;
       var ms = c.until - Date.now();
-      c.element.textContent = ms > 0 ? clock(ms) : c.ended;
+      if (c.bar) c.bar.style.width = Math.max(0, Math.min(100, 100 * ms / c.lasts)) + '%';
+      c.element.textContent = ms <= 0 ? c.ended : c.bar ? Math.ceil(ms / 1000) + ' s' : clock(ms);
       return ms > 0;
     });
     if (!clocks.length) { clearInterval(timer); timer = 0; }
   }
   function left(until, ended) {
-    var ms = Number(until) - Date.now(), e = el('span', 'clock', ms > 0 ? clock(ms) : ended || '');
-    if (ms > 0) {
-      clocks.push({element: e, until: Number(until), ended: ended || ''});
-      if (!timer) timer = setInterval(tick, 1000);
-    }
+    until = Number(until) + (S.ahead || 0);
+    var ms = until - Date.now(), e = el('span', 'clock', ms > 0 ? clock(ms) : ended || '');
+    if (ms > 0) count({element: e, until: until, ended: ended || ''});
     return e;
+  }
+  function count(clock) {
+    clocks.push(clock);
+    if (!timer) timer = setInterval(tick, 1000);
+  }
+  function fading(until, lasts, ended) {
+    var bar = el('span', 'timebar'), fill = el('i'), ms = until - Date.now(), e = el('span', 'left', ms > 0 ? Math.ceil(ms / 1000) + ' s' : ended);
+    fill.style.width = Math.max(0, Math.min(100, 100 * ms / lasts)) + '%';
+    bar.appendChild(fill);
+    if (ms > 0) count({element: e, until: until, ended: ended, bar: fill, lasts: lasts});
+    return [bar, e];
   }
   function number(n) {
     n = Number(n);
     return isFinite(n) ? String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ',') : '';
   }
 
-  K.css([
+  /* The pieces' own rules, under a root: the menu's, and the creation panel's, which is made of the same ones. */
+  var RULES = [
     '.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}',
     '.tile{display:flex;flex-direction:column;gap:6px;box-sizing:border-box;min-height:62px;padding:10px 12px;border:1px solid var(--line2);border-radius:var(--round);background:var(--panel);overflow-wrap:anywhere}',
-    '.tile>b{color:var(--faint);font:600 max(12px,calc(var(--size) - 1px)) var(--font);letter-spacing:.08em;text-transform:uppercase}',
+    '.card th,.card .lbl{color:var(--dim)}', '.tile>b{color:var(--dim);font:600 max(12px,calc(var(--size) - 1px)) var(--font);letter-spacing:.08em;text-transform:uppercase}',
     '.big{color:var(--bright);font:calc(var(--size) * 2) var(--head)}',
     '.tag.dot{gap:5px;margin:0 0 0 6px;vertical-align:middle}',
     '.tag.dot::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--dim)}',
@@ -218,7 +275,8 @@
     '.meter{display:inline-block;width:72px;height:6px;margin-right:8px;border-radius:999px;background:rgba(127,127,127,.18);vertical-align:middle;overflow:hidden}',
     '.meter i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--acc2),var(--acc))}',
     '.meter.health i{background:#c76a57}', '.meter.magicka i{background:#6f93c9}',
-    '.meter.stamina i{background:#86b979}', '.meter.warn i{background:var(--bad)}',
+    '.meter.stamina i{background:#86b979}', '.meter.warn i{background:var(--bad)}', '.meter.low i{background:#d9a24a}',
+    '.body>.bar,.body>.tiles,.body>.chips,.body>.cols{margin-bottom:10px}', '.col>table,.card>table{margin:0}',
     '.pairs{display:grid;grid-template-columns:120px minmax(0,1fr);gap:7px 12px;align-items:center;font-size:max(12px,calc(var(--size) - .5px))}',
     '.pairs>b{color:var(--dim);font-weight:400}',
     '.pairs>span{overflow-wrap:anywhere}',
@@ -228,14 +286,24 @@
     '.chip.stat .swatch{margin-right:0}',
     '.sheet-name{color:var(--bright);font-size:max(12px,calc(var(--size) + 2px))}',
     '.sheet-name .dim{font-size:max(12px,calc(var(--size) - .5px))}',
-    'th.end{text-align:right}', 'td.end{white-space:nowrap}', 'td.end .tsbtn{margin-left:4px}',
+    'table{color:inherit}', 'th.end{text-align:right}', 'td.end{white-space:nowrap}', 'td.end .tsbtn{margin-left:4px}',
     'tr.pickable{cursor:pointer}',
     'tr.picked td{background:var(--accsoft)}', 'tr.picked td:first-child{box-shadow:inset 2px 0 0 var(--acc)}',
-    '.clock{font-variant-numeric:tabular-nums}'
-  ].map(function (rule) {
-    var at = rule.indexOf('{');
-    return rule.slice(0, at).split(',').map(function (s) { return '#' + K.ID + ' ' + s; }).join(',') + rule.slice(at);
-  }).join('\n'));
+    '.clock{font-variant-numeric:tabular-nums}',
+    '.more{position:relative;display:inline-block}', '.more .menu-pop{top:30px;min-width:170px;text-align:left}',
+    '.more .menu-pop button{display:block;width:100%;margin:0;padding:6px 14px;border:0;background:none;color:var(--bright);font:inherit;text-align:left;cursor:pointer}',
+    '.tsbtn.on{border-color:var(--edge);background:var(--accsoft);color:var(--bright)}',
+    '.toggle{position:relative;width:34px;height:19px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(127,127,127,.3);cursor:pointer}',
+    '.toggle::after{content:"";position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:var(--bright)}',
+    '.toggle.on{background:var(--acc2)}', '.toggle.on::after{left:17px}'
+  ];
+  function css(root) {
+    return RULES.map(function (rule) {
+      var at = rule.indexOf('{');
+      return rule.slice(0, at).split(',').map(function (s) { return root + ' ' + s; }).join(',') + rule.slice(at);
+    }).join('\n');
+  }
+  K.css(css('#' + K.ID));
 
   /*
     A page is drawn anew when what it shows changes, while somebody may be
@@ -270,11 +338,22 @@
     }
     was = null;
   }
-  K.page({name: 'parts', unmount: leaving});
+  K.page({
+    name: 'parts', unmount: leaving,
+    left: function () { opened = ''; }, closed: function () { opened = ''; },
+    keydown: function (ev) {
+      if (ev.key !== 'Escape' || !opened) return false;
+      ev.preventDefault(); shut(); return true;
+    }
+  });
+  document.addEventListener('mousedown', function (ev) {
+    if (opened && S.shown && !(ev.target.closest && ev.target.closest('.more'))) shut();
+  });
 
   K.share({
     tile: tile, tiles: tiles, dot: dot, meter: meter, pairs: pairs, search: search, chips: chips, stat: stat,
     heading: heading, table: table, sheet: sheet, press: press, twice: twice, swatch: swatch, line: line,
-    beside: beside, none: none, left: left, day: day, lasts: lasts, number: number, show: show, box: box
+    beside: beside, ask: ask, none: none, left: left, fading: fading, more: more, toggle: toggle, day: day, lasts: lasts, number: number, show: show, box: box,
+    partCss: css
   });
 })();

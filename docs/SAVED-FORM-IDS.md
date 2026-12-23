@@ -139,6 +139,7 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodPreserveView` | spoilage.ts | descriptor words (each row's item), since #6245 | view |
 | `thornswoodPreserveLine` | spoilage.ts | no form id | view |
 | `thornswoodPurse` | spoils.ts | no form id | state |
+| `thornswoodPurseHistory` | purse.ts | no form id (amounts, times and names) | state |
 | `thornswoodAnnouncement` | staff-world.ts | no form id | view |
 | `thornswoodStaffPeople` | staff-people.ts | descriptors (an item to give, a cell or world a page points at); no transient form ids | view |
 | `thornswoodStaffWorld` | staff-world.ts | descriptors (merchant and habitat identities); no transient form ids | view |

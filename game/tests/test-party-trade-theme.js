@@ -1,25 +1,14 @@
 // test-party-trade-theme.js
 //
-// The party window behind P wears the K panel's theme, as the journal does, and
-// still does what it did. The trade window wore it too until its approved
-// drawing (Patrick, December 2026) gave every panel opened in the world one
-// look of its own, so here it is run and pressed, and not held to the K panel.
-//
-// Patrick, 23 September, about the journal: "the journal menu works but is
-// ugly asf and doesn't match the theme we use with our other menus". The
-// journal was restyled to the K panel's theme by pull request 240 and
-// game/tests/test-journal-theme.js holds it there. The party and trade windows were
-// drawn from the same old template the journal had been: system-ui sans serif,
-// a rounded 12px panel and 7px controls, flat grey #1b1f26 and #212630, and a
-// brass #d9ab52, the To Do List web page's palette rather than the game's.
-// They are the same complaint.
-//
-// So this reads the stylesheets of all four overlays, the K panel's out of
-// thornswood-skills.js and the journal's, party's and trade's by running them,
-// and holds party to the K panel value for value and to the journal where the
-// K panel has no rule of the same kind (section heads, small print). If the K
-// panel's theme moves, this says the party window has not followed. Both, and
-// the journal, are drawn in the colours picked under Settings, Look.
+// The party pages the menu still draws from thornswood-party.js (the requests,
+// and staff's list of who is online): one type, none of the grey template they
+// were first drawn from (Patrick, 23 September, about the journal: "the journal
+// menu works but is ugly asf and doesn't match the theme we use with our other
+// menus"), and every control as big as it was. The K panel they were first held
+// to is gone: You, People and creation are the Esc menu's own pages, and
+// test-4474-text-sizes.js measures those in Chrome. The trade window has its
+// approved drawing (Patrick, December 2026) and the look every panel opened in
+// the world shares, so here it is run and pressed.
 //
 // THE TRADE WINDOW IS WHERE ITEMS CHANGE HANDS. A restyle that shrank or hid a
 // button, a quantity or Agree would be a real defect, so every button's and
@@ -48,7 +37,6 @@ const SRC = {
   trade: read('game', 'ui', 'thornswood-trade.js'),
   journal: read('game', 'ui', 'thornswood-journal.js')
 };
-const skillsSrc = read('game', 'ui', 'thornswood-skills.js');
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -148,7 +136,6 @@ function load(name, initial) {
   const win = {
     skyrimPlatform: { sendMessage(to, what) { page.told.push(to + ' ' + what); } },
     thornswoodNet: { say(line) { page.sent.push(line); return true; } },
-    // The journal is scaled to the screen (test-journal-scale.js holds that).
     innerWidth: 1920, innerHeight: 1080,
     addEventListener() { }
   };
@@ -178,21 +165,11 @@ function rules(css) {
   }
   return out;
 }
-const kMatch = /var css = \[([\s\S]*?)\]\.join\(''\);/.exec(skillsSrc);
-const kCss = kMatch ? new Function('return [' + kMatch[1] + '].join("");')() : '';
-const K = rules(kCss);
-function k(sel, prop) { return (K['#ts-skills' + sel] || {})[prop]; }
-yes('the K panel\'s stylesheet was read out of thornswood-skills.js', !!K['#ts-skills'] && !!K['#ts-skills .panel']);
-
 const journal = load('journal');
 const JR = rules(journal.css);
 function j(sel, prop) { return (JR['#ts-journal' + sel] || {})[prop]; }
 yes('the journal\'s stylesheet is read too', !!JR['#ts-journal'] && !!JR['#ts-journal .panel']);
 
-const COLOUR = /#[0-9a-f]{3,8}\b|rgba?\([^)]*\)/gi;
-function norm(c) { return c.toLowerCase().replace(/\s+/g, ''); }
-const kColours = {};
-(kCss.match(COLOUR) || []).forEach(function (c) { kColours[norm(c)] = true; });
 const OLD_COLOURS = [['#1b1f26', 'flat grey panel'], ['#212630', 'grey list rows'],
   ['#d9ab52', 'To Do List page\'s brass'], ['#3a424e', 'grey borders'], ['#2b313a', 'grey hairlines'],
   ['#79828f', 'grey small print'], ['#98a2ae', 'grey second line'], ['#e9e7e1', 'off white text'],
@@ -208,9 +185,8 @@ function theme(name, ID, W, page, drawn) {
   yes(said + ': its stylesheet is in the page', page.css.length > 0);
 
   // the fonts
-  const stack = k('', 'font-family');
-  yes(said + ' is set in the K panel\'s Palatino stack', /^"Palatino Linotype",Palatino,/.test(stack || '') &&
-      w('', 'font-family') === stack);
+  const stack = w('', 'font-family');
+  yes(said + ' is set in one type off the machine', /^"Palatino Linotype",Palatino,/.test(stack || ''));
   const faces = [];
   Object.keys(W).forEach(function (s) {
     const f = W[s]['font-family'];
@@ -222,12 +198,7 @@ function theme(name, ID, W, page, drawn) {
       !/@font-face|@import|url\(/.test(page.css));
 
   // the colours
-  const stray = {};
-  (look.match(COLOUR) || []).forEach(function (c) { if (!kColours[norm(c)]) { stray[norm(c)] = true; } });
-  const list = Object.keys(stray);
-  yes(said + ': every colour in its stylesheet and its markup is one the K panel uses' +
-      (list.length ? ' (not: ' + list.join(' ') + ')' : ''), list.length === 0);
-  yes(said + ': the text is the K panel\'s parchment', w('', 'color') === k('', 'color'));
+  yes(said + ': it says what colour its text is', !!w('', 'color'));
   OLD_COLOURS.forEach(function (old) {
     yes(said + ': the old template\'s ' + old[1] + ' ' + old[0] + ' is gone',
         look.toLowerCase().indexOf(old[0]) < 0);
@@ -236,62 +207,31 @@ function theme(name, ID, W, page, drawn) {
       src.toLowerCase().indexOf('#1b1f26') < 0 && src.toLowerCase().indexOf('#212630') < 0);
 
   // backdrop, panel, corners
-  yes(said + ': the screen behind is the K panel\'s dark vignette',
-      /radial-gradient/.test(w('', 'background') || '') && w('', 'background') === k('', 'background'));
-  ['background', 'border', 'outline', 'outline-offset', 'box-shadow'].forEach(function (p) {
-    yes(said + ': the panel\'s ' + p + ' is the K panel\'s', !!k(' .panel', p) && w(' .panel', p) === k(' .panel', p));
-  });
+  yes(said + ': the screen behind is darkened', /radial-gradient/.test(w('', 'background') || ''));
   yes(said + ': the panel has no 12px rounded corner', !w(' .panel', 'border-radius') &&
       !/border-radius:\s*12px/.test(src));
   const rounded = [];
   Object.keys(W).forEach(function (s) {
     if (W[s]['border-radius'] && !/::-webkit-scrollbar-thumb$/.test(s)) { rounded.push(s); }
   });
-  yes(said + ': square corners, no rounding but the scrollbar\'s, which the K panel has too' +
+  yes(said + ': square corners, no rounding but the scrollbar\'s' +
       (rounded.length ? ' (' + rounded.join('; ') + ')' : ''), rounded.length === 0);
   yes(said + ': and none in the markup it draws', !/border-radius/.test(drawn));
-  yes(said + ': the title is the K panel\'s title, in size and colour',
-      w(' h2', 'color') === k(' .title', 'color') && w(' h2', 'font-size') === k(' .title', 'font-size'));
-  yes(said + ': the lines across the panel are the K panel\'s gold hairline',
-      w(' h2', 'border-bottom') === k(' .head', 'border-bottom') &&
-      w(' .foot', 'border-top') === k(' .foot', 'border-top'));
-  yes(said + ': the small print at the foot is the K panel\'s status line',
-      w(' .foot', 'color') === k(' .status', 'color') && w(' .foot', 'font-style') === k(' .status', 'font-style'));
-
-  // what the journal has and the K panel has no rule of the same kind for
-  yes(said + ': its section heads suit its approved layout',       ['font-size', 'letter-spacing', 'text-transform', 'color', 'font-weight', 'border-bottom'].every(function (p) {
+  yes(said + ': its section heads suit its approved layout',
+      ['font-size', 'letter-spacing', 'text-transform', 'color', 'font-weight', 'border-bottom'].every(function (p) {
         return !!j(' h3', p) && w(' h3', p) === j(' h3', p);
       }));
   yes(said + ': "nothing here" reads as the journal\'s does',
       w(' .none', 'color') === j(' .none', 'color') && w(' .none', 'font-style') === j(' .none', 'font-style'));
 
   // buttons and boxes
-  yes(said + ': a button is the K panel\'s, uppercase, spaced, gold on dark',
-      w(' button', 'text-transform') === 'uppercase' &&
-      w(' button', 'letter-spacing') === k(' .tsbtn', 'letter-spacing') &&
-      w(' button', 'color') === k(' .tsbtn', 'color') &&
-      w(' button', 'border') === k(' .tsbtn', 'border') &&
-      w(' button', 'background') === k(' .tsbtn', 'background'));
-  yes(said + ': and the primary is the K panel\'s gold one with dark words',
-      w(' button.go', 'background') === k(' .tsbtn.primary', 'background') &&
-      w(' button.go', 'border-color') === k(' .tsbtn.primary', 'border-color') &&
-      w(' button.go', 'color') === k(' .tsbtn.primary', 'color'));
   yes(said + ': a button is the same as the journal\'s',
       ['border', 'background', 'color', 'letter-spacing', 'text-transform'].every(function (p) {
         return w(' button', p) === j(' button', p);
       }));
   const moving = Object.keys(W).filter(function (s) { return /:hover/.test(s) || W[s].transition; });
-  yes(said + ': no :hover and no transitions, the K panel\'s rule' +
+  yes(said + ': no :hover and no transitions' +
       (moving.length ? ' (' + moving.join('; ') + ')' : ''), moving.length === 0);
-
-  // scrollbars
-  const theirs = Object.keys(K).filter(function (s) { return /^::-webkit-scrollbar/.test(s); });
-  yes(said + ': the K panel\'s scrollbar rules were found', theirs.length >= 4);
-  theirs.forEach(function (s) {
-    const mine = W['#' + ID + ' ' + s];
-    yes(said + ' carries ' + s + ' as the K panel writes it',
-        !!mine && JSON.stringify(mine) === JSON.stringify(K[s]));
-  });
 
   // nothing is hidden
   const hides = [];
@@ -376,7 +316,7 @@ const P = rules(party.css);
       (P['#ts-party .panel'] || {}).height === '620px');
   yes('with the title, the body and the foot, in that order',
       (P['#ts-party .panel'] || {})['grid-template-rows'] === 'auto 1fr auto');
-  yes('online is lit in the K panel\'s green for what is yours, and offline is not',
+  yes('online is lit in green for what is yours, and offline is not',
       (P['#ts-party .dot.on'] || {}).background === 'var(--ok,#7fb877)' &&
       (P['#ts-party .dot'] || {}).background !== (P['#ts-party .dot.on'] || {}).background);
 

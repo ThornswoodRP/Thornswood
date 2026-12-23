@@ -3,6 +3,9 @@ const observedOfferVersion = require('./fixtures/trade-version');
 //
 // Authorized coin sources are explicit and bounded. A character gets forty
 // once; dungeon rewards use fixed tier ranges and durable return reservations.
+// An event of staff's own makes the gold it gives, up to 1,000 each without the
+// Council; a group's event is paid out of its host's pack
+// (game/tests/test-events-register.js counts every coin of both).
 // Merchant NPC starting purses are checked by test-npc-merchant-purses.js and
 // test-merchant-ledger-storage.js; receipt-based trading conservation is checked
 // by test-merchant-trading.js and test-merchant-settlement.js.
@@ -983,6 +986,11 @@ function goldDescriptors(text) {
       !/addItem\(actor, GOLD_DESC/.test(sceneQuest) &&
       /if \(!keep\(actor, b, changes,eligible\)\)/.test(sceneQuest) &&
       /var GOLD_DESC = deps\.goldDesc;/.test(sceneQuest));
+  const events = lift('// ==== thornswood events register ====','// ==== end thornswood events register ====') || '';
+  yes('an event names gold as the dungeon reward\'s row, takes a host\'s before it holds it, and pays only what its register owes',
+      goldDescriptors(events).gold.length === 0 && /var GOLD = g\.__thornswoodDungeonLoot\.GOLD_DESC,/.test(events) &&
+      (events.match(/\{ item: GOLD, count: [^}]+\}/g) || []).join('|') === '{ item: GOLD, count: p.gold }|{ item: GOLD, count: -stake }' &&
+      /var stake = own \? 0 : /.test(events));
   yes('the testers\' two tables were found and set aside', !!outside);
   const inside = goldDescriptors(src);
   yes('and they do name gold, so /give gold works for a tester', inside.gold.length > 0);

@@ -8,6 +8,7 @@ None of these is a class or a profession. Each one is its own system.
 | Party | [Party](party.md) |
 | Trade | [Trade](trade.md) |
 | Journals | [Journals](journal.md) |
+| Events | [Events](events.md) |
 | Factions and businesses | [Factions and businesses](factions.md) |
 | Voice | [Voice](voice.md) |
 | Emotes | [Emotes](emotes.md) |
@@ -21,8 +22,8 @@ prompt, with Accept and Refuse, and the offer stands for 45 seconds.
 A journal is yours until you share a page or the whole journal with a
 friend, including one who is not online. They see what you shared while
 you are online. A faction
-or a business is a second tab on that same panel, and most people
-never see it. Voice is how far a spoken word carries, and a colored
+or a business has a book of its own, and most people
+never see one. Voice is how far a spoken word carries, and a colored
 mark above the head while the microphone is open. The wheel is
 animations: eight quick slots in the middle, and every emote in a
 searchable list. Playing one puts its name on the same line as typed
@@ -34,7 +35,7 @@ and an `/ooc` also sit above the head for whoever is close enough to
 read them. Out of character stays in brackets, including there, so a
 scene can see that it stepped out. You can stop hearing one person,
 stop reading them, or hide their name, and only for yourself, from
-P, for a friend or anybody near you. Hide every name, in the Esc menu, hides
+People, Online in the Esc menu, for anybody who is on. Hide every name, in the Esc menu, hides
 every name. A staff silence is everybody's,
 and the person cannot lift it.
 

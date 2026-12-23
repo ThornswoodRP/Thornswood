@@ -347,6 +347,8 @@ the holder, and anybody who held it before and still owes from then.
 A hold may also tax a claimed building by the week. It is counted and paid
 like rent, after the rent, and goes to the court's coffer
 ([Offices](offices.md#a-court-on-the-office-pages)).
+Claims in the Esc menu shows the tax on each place and what is owed to each
+hold.
 
 The server counts the debt. It does not take the gold out of a pack.
 Rent is handed to a steward, or put in the hold's drop box. Gold put in

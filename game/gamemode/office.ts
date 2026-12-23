@@ -158,6 +158,17 @@ function thornswoodOffice(env) {
     return p && p.exists(key) ? p : null;
   }
   function can(key, pid, perm) { var p = providerOf(key); return !!(p && p.can(key, pid, perm)); }
+  /* The groups whose role lets this character do that, staff's own powers left out: [{ key, name }]. */
+  function groupsWith(pid, perm) {
+    var out = [];
+    for (var kind in providers) {
+      providers[kind].keys(pid).forEach(function (key) {
+        var p = providerOf(key);
+        if (p && p.can(key, pid, perm, true)) { out.push({ key: key, name: p.name(key) }); }
+      });
+    }
+    return out;
+  }
   function inGroup(key, pid) { var p = providerOf(key); return !!(p && p.belongs(key, pid)); }
 
   // ---------------------------------------------------------- the coffer --
@@ -571,7 +582,7 @@ function thornswoodOffice(env) {
 
   return {
     provide: provide, nameOf: nameOf, command: command, view: view, refresh: refresh, forget: forget, release: release,
-    cofferAt: cofferAt, can: can, refuseTake: refuseTake, moved: moved, lockOpened: lockOpened, lockTurned: lockTurned,
+    cofferAt: cofferAt, can: can, groupsWith: groupsWith, refuseTake: refuseTake, moved: moved, lockOpened: lockOpened, lockTurned: lockTurned,
     boardAt: boardAt, hallMoved: hallMoved, logosRead: logosRead, logosOf: logosOf, chestOf: chestOf
   };
 }

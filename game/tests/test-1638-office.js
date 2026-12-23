@@ -751,7 +751,7 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
   const win = { innerWidth: 1920, innerHeight: 1080, addEventListener: function () { },
                 skyrimPlatform: { sendMessage: function (to, m) { sent.push(m); } },
                 thornswoodNet: { say: function (l) { lines.push(l); } } };
-  const box = { window: win, document: docu, setTimeout: function () { }, setInterval: function () { return 1; }, clearInterval: function () { }, Date: Date, JSON: JSON, console: console };
+  const box = { window: win, document: docu, setTimeout: function () { }, clearTimeout: function () { }, setInterval: function () { return 1; }, clearInterval: function () { }, Date: Date, JSON: JSON, console: console };
   vm.createContext(box);
   let ran = true;
   try { vm.runInContext(ui, box, { filename: 'thornswood-skills.js' }); } catch (e) { ran = false; console.log(e); }

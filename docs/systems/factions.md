@@ -200,7 +200,9 @@ another hall, loses the building or is disbanded.
 
 A role with Events puts on an event for the group, for everybody or for the
 group only. It goes to staff like any other event, and shows on the Events
-page once a Gamemaster or a Loremaster approves it. An event for the group only is not shown to anybody else.
+page once a Gamemaster or a Loremaster approves it. An event for the group
+only is not shown to anybody else. Its gold is the one's who puts it on: see
+[Events](events.md).
 
 ## The price list
 

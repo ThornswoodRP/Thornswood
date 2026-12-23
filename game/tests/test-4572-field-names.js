@@ -41,9 +41,10 @@ function audit(p,label,minimum){
   const p=page('help');p.win.thornswoodHelp.open('report');audit(p,'help report',1);p.doc.querySelector('[data-kind="person"]').onclick();audit(p,'help report about a person',2);
 }
 {
-  const p=page('journal'),api=p.win.thornswoodJournal;
-  api.setData({journals:[{id:'j1',title:'Notes',pages:[{id:'p1',title:'A day',text:'Words'}]}]});api.open();
-  p.doc.querySelector('[data-book="j1"]').click();p.doc.querySelector('[data-page="p1"]').click();audit(p,'journal editor',2);
+  // The Journal page of the Esc menu.
+  const m=require('../../tests/fixtures/esc-pages')(),p={doc:m.doc,win:m.win};
+  m.show('journal',{});audit(p,'journal page',3);
+  m.press('Share');audit(p,'journal sharing',3);
 }
 {
   const p=page('board'),api=p.win.thornswoodBoard;
@@ -67,8 +68,14 @@ function audit(p,label,minimum){
     for(const [name,least] of staffForms){p.win.thornswoodMenuKit.staffOpen(name,pick);menu.setStaffPeople({at:++at,page:name,pick,data:staffPages[name](pick,null),said:null});audit(p,'Staff '+name+' forms',least);}
     const world=p.doc.querySelectorAll('[data-section]').find(n=>n.getAttribute('data-section')==='World');if(world){world.click();const company=p.doc.querySelectorAll('[data-tab]').find(n=>n.getAttribute('data-tab')==='staff-company');if(company){company.click();audit(p,'Staff company forms',1);}}
   }
-  menu.close();
-  api.contractWith({id:12,name:'Brenna'});audit(p,'contract terms',1);
+}
+{
+  // Every page of the Esc menu with something to type in, as it opens.
+  const m=require('../../tests/fixtures/esc-pages')(),p={doc:m.doc,win:m.win};m.show('identity',{});
+  m.tabs().forEach(tab=>{m.open(tab);if(fields(p).length)audit(p,tab,1);});
+  const making=require('../../tests/fixtures/esc-pages')();
+  making.feed(require('../../tests/fixtures/esc-character').creating(Date.now()));making.win.thornswoodCreation.open();
+  making.creation().steps().forEach(step=>{making.creation().go(step);const q={doc:making.doc,win:making.win};if(fields(q).length)audit(q,'creation, '+step,1);});
 }
 for(const name of ['box','stall']){
   const source=fs.readFileSync(path.join(uiRoot,'thornswood-'+name+'.js'),'utf8');

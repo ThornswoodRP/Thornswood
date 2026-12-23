@@ -37,6 +37,7 @@
     I  A restart: seats, ranks, taxes, gold and what is owed are as they were,
        and the coffer is not filled twice. The shift ended.
     J  Somebody outside is sent no court, and staff are sent all of them.
+       An event of the court's: who makes one, who pays and who is told whose it is.
     K  The register cannot be saved: nothing changes and it says so.
     L  A deleted character's title and rank go with them, and the rest stay.
     Z  No handler threw, no engine call the engine does not have was made, and
@@ -79,7 +80,7 @@ function allowed() {
     if (Object.keys(held).length) { offices[p] = held; }
   });
   return { profiles: Object.keys(PEOPLE).map(Number), people: Object.keys(PEOPLE).map(function (p) {
-    return { id: 'acct-' + PEOPLE[p].name, name: PEOPLE[p].name, profiles: [Number(p)], slots: 3, roles: [], roleCheckedAt: w.now() };
+    return { id: 'acct-' + PEOPLE[p].name, name: PEOPLE[p].name, profiles: [Number(p)], slots: 3, roles: p === '1009' ? ['Gamemaster'] : [], roleCheckedAt: w.now() };
   }), bans: [], accounts: accounts, offices: offices, staffRoleProfiles: [1009] };
 }
 const SHOP = '165b3:Skyrim.esm';                 // Belethor's General Goods
@@ -325,6 +326,24 @@ yes('J1 Nazeem, a Thane, is sent no court', !view(NAZ).rows.length);
 const all = view(SAM).rows.filter(function (x) { return x.staff && /^court:/.test(x.key); });
 yes('J2 staff are sent all ten (' + all.length + ')', all.length === Object.keys(P().HOLD_TOWN).length && all.every(function (x) { return x.names && Array.isArray(x.seats); }));
 yes('J3 and take no gold', send(SAM, 'takeout', KEY, 1) === 'Your role may not take gold from this coffer.' && gold(CHEST) === c0);
+
+// A court makes events like any group, and pays for them (docs/systems/events.md).
+function event(a) { w.say(a, '/event-v1 ' + JSON.stringify(Array.prototype.slice.call(arguments, 1))); return (LAST = w.heard(a).slice(-1)[0]); }
+function events(a) { event(a, 'view'); return (w.prop(a, 'thornswoodEventsView') || { rows: [] }).rows; }
+function feast(a, title, only) {
+  return event(a, 'create', { group: KEY, only: only, title: title, place: 'Dragonsreach', details: 'Meat and mead.', when: w.now() + 7200000, until: w.now() + 14400000, gold: only ? 0 : 10, places: only ? 80 : 3 });
+}
+yes('J4 a guard and a Thane make no event for the court', feast(HRO, 'Drill', true) === 'Your role may not make events for that group.' && feast(NAZ, 'Drill', true) === LAST);
+g0 = gold(PRO);
+feast(PRO, 'War council', true); feast(PRO, 'Harvest feast', false); w.run(3000);
+yes('J5 the Steward makes two, and pays the 30 gold of the one with a reward (' + LAST + ', ' + (g0 - gold(PRO)) + ')', g0 - gold(PRO) === 30 && gold(CHEST) === c0);
+events(SAM).filter(function (e) { return e.state === 'pending'; }).forEach(function (e) { event(SAM, 'approve', e.id, e.revision); });
+const named = function (a) { return events(a).map(function (e) { return e.title + ' by ' + e.host; }).sort().join(', '); };
+yes('J6 a guard has both, by the court (' + named(HRO) + ')', named(HRO) === 'Harvest feast by Whiterun Court, War council by Whiterun Court');
+yes('J6 and somebody outside it has the open one, by the one who sent it in (' + named(NAZ) + ')', named(NAZ) === 'Harvest feast by Proventus');
+const feastRow = events(PRO).find(function (e) { return e.title === 'Harvest feast'; });
+event(JARL, 'cancel', feastRow.id, feastRow.revision); w.run(3000);
+yes('J7 the Jarl calls it off, and the Steward has the 30 gold back (' + LAST + ')', LAST === 'Cancelled.' && gold(PRO) === g0);
 
 // ----------------------------------------------------- K. cannot save --
 const mp = w.mp(), write = mp.writeFileWhole;

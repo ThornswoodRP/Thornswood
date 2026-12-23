@@ -182,6 +182,11 @@
   function trade(kind, a, b, aGave, bGave) {
     if (['trade', 'sale'].indexOf(kind) < 0) { return null; }
     var ga = Math.max(0, Number(aGave && aGave.gold) || 0), gb = Math.max(0, Number(bGave && bGave.gold) || 0);
+    var purse = g.__thornswoodPurse;
+    if (purse) {
+      purse.done(a, kind === 'sale' ? 'Sale' : 'Trade', nameOf(b));
+      purse.done(b, kind === 'sale' ? 'Sale' : 'Trade', nameOf(a));
+    }
     var row = add({ kind: kind, from: person(a), to: person(b),
                     gold: ga, things: thingsOf(aGave && aGave.items),
                     backGold: gb, backThings: thingsOf(bGave && bGave.items),
@@ -215,6 +220,12 @@
       : owner ? 'the body of ' + (owner.name || 'somebody')
       : '0x' + src.toString(16) + (base ? ' (' + base + ')' : '');
     var row;
+    // The engine asks before it moves gold, and tells of a pickup after.
+    var purse = g.__thornswoodPurse;
+    if (purse && me) {
+      if (how === 'pickup') { purse.done(actorId, 'Picked up', ''); }
+      else { purse.about(actorId, how === 'take' ? 'Taken' : how === 'put' ? 'Put away' : 'Dropped', owner ? owner.name : ''); }
+    }
     if (how === 'take') {
       var stashed = !owner && me && state.putBy[src] === me.pid;
       row = add({ kind: 'take', from: owner, to: me, gold: n, things: [], source: source,

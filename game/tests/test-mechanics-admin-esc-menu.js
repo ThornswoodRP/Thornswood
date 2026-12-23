@@ -450,7 +450,7 @@ if (r0) {
   const skills = read('game/ui/thornswood-skills.js');
   yes('K1 the K panel has no Office page left: no section, no drawing, no title',
     !/sections\.push\('office'\)|function drawOffice|section === 'office'|title: 'Office'/.test(skills));
-  yes('K2 it hands the view\'s officePage to the menu as it comes', /window\.thornswoodMenu\.setOffice\(mine\.officePage \|\| null\)/.test(skills));
+  yes('K2 it hands the view\'s officePage to the menu as it comes', /menu\.setOffice\(mine\.officePage \|\| null\)/.test(skills));
   const menu = require('../../tests/fixtures/esc-menu').source();
   yes('K3 every staff card of the old Office page has its page in the menu',
     ['officeWorld', 'officeShips', 'officeCarts', 'officeCompany', 'downClock', 'officeDoor', 'officeBoards']
@@ -463,29 +463,37 @@ if (r0) {
 {
   const front=read('game/plugins/thornswood-front.js');
   const block=slice(front,'  // >>> character portrait: begin >>>','  // <<< character portrait: end <<<');
-  const events={},calls=[],js=[];
-  const sp={on:(name,fn)=>(events[name]||(events[name]=[])).push(fn),setCharacterPortraitCamera:angle=>{calls.push(angle);return angle===null?'closed':'live';}};
+  const events={},calls=[],js=[],holes=[],saves=[];
+  let settled=false;
+  const sp={on:(name,fn)=>(events[name]||(events[name]=[])).push(fn),setCharacterPortraitCamera:(angle,...hole)=>{calls.push(angle);if(hole.length)holes.push(hole);return angle===null?'closed':'live';},saveCharacterPortrait:who=>{saves.push(who);return settled;}};
   let focused=false,busy='',selection=false;
+  const kept={};
   const T={ready:true,hasFocus:()=>focused,js:s=>js.push(s)};
-  const fn=new Function('sp','T','guard','PROFILE','skillsCreating','choiceUp','busyMenuOpen','globalThis',block);
-  fn(sp,T,(name,fn)=>fn,41,false,()=>selection,()=>busy,{__thornswoodInWorld:true});
+  const fn=new Function('sp','T','guard','PROFILE','skillsCreating','choiceUp','busyMenuOpen','globalThis','require',block);
+  fn(sp,T,(name,fn)=>fn,41,false,()=>selection,()=>busy,{__thornswoodInWorld:true},()=>({readFileSync:p=>{if(!kept[p])throw Error('none');return Buffer.from(kept[p]);}}));
   const msg=text=>events.browserMessage[0]({arguments:['thornswood-front',text]});
   const tick=()=>events.update[0]();
-  msg('menu:portrait open 42');tick();yes('portrait refuses a different character number',calls.length===0);
-  msg('menu:portrait open 41');tick();yes('portrait waits for its own menu focus',calls.length===0);
+  msg('menu:portrait open 42 0.16 0.52 0.2 0.45');tick();yes('portrait refuses a different character number',calls.length===0);
+  msg('menu:portrait open 41 0.16 0.52 0.2 0.45');tick();yes('portrait waits for its own menu focus',calls.length===0);
   focused=true;tick();yes('portrait opens the local camera only in update',calls.length===1&&calls[0]===Math.PI&&js.some(s=>s.includes('41,true')));
+  yes('portrait stands the character in the hole of the page',JSON.stringify(holes.at(-1))==='[0.16,0.52,0.2,0.45]');
+  yes('portrait keeps no picture until the engine has them in the hole',saves.length===1);
+  settled=true;tick();tick();tick();yes('portrait keeps one picture an opening',saves.length===2&&saves[1]===41);
+  yes('portrait sends no picture while none is kept',!js.some(s=>s.includes('setPortraitPicture')));
   msg('menu:portrait turn 41 1.25000');tick();yes('portrait sends actual bounded rotation',calls.at(-1)===1.25);
   msg('menu:portrait turn 41 999');tick();yes('portrait ignores an out of range angle',calls.at(-1)===1.25);
   busy='InventoryMenu';tick();yes('portrait ends and restores when an unrelated game menu opens',calls.at(-1)===null&&js.at(-1).includes('41,false'));
-  busy='';msg('menu:portrait open 41');tick();events.preLoadGame[0]();tick();yes('portrait restores before dropping the world',calls.at(-1)===null);
-  msg('menu:portrait open 41');tick();msg('bridge is up');tick();yes('portrait releases on browser reload',calls.at(-1)===null);
+  kept['Data/Platform/thornswood-portrait-41.jpg']='ab';
+  busy='';msg('menu:portrait open 41 0.16 0.52 0.2 0.45');yes('portrait opens with the picture kept from the last time',js.at(-1).includes('setPortraitPicture(41,"data:image/jpeg;base64,YWI=")'));tick();events.preLoadGame[0]();tick();yes('portrait restores before dropping the world',calls.at(-1)===null);
+  { const before=calls.length;msg('menu:portrait open 41');msg('menu:portrait open 41 0.16 2 0.2 0.45');tick();yes('portrait wants a hole that is on the screen',calls.length===before); }
+  msg('menu:portrait open 41 0.16 0.52 0.2 0.45');tick();msg('bridge is up');tick();yes('portrait releases on browser reload',calls.at(-1)===null);
 }
 
 // ------------------------------------------------------------ F: the front plugin
 {
   const front = read('game/plugins/thornswood-front.js');
   const block = slice(front, '  // >>> esc menu: begin >>>', '  // <<< esc menu: end <<<');
-  yes('F1 the menu is one of the overlays', /'thornswood-menu\.js'\]/.test(front));
+  yes('F1 the menu is one of the overlays', /const OVERLAYS = \[[^\]]*'thornswood-menu\.js'[^\]]*\]/.test(front));
   yes('F2 the key handler asks the Esc menu first for Escape', /e\.code === ESC && typeof escMenuPress === 'function' && escMenuPress\(e\)/.test(front));
   yes('F3 the Esc block is in the plugin', !!block);
   if (block) {
@@ -497,10 +505,10 @@ if (r0) {
     };
     const T = { ready: true, js: (s) => h.js.push(s), claimFocus: (who, on) => h.claims.push(who + ':' + on) };
     let now = 1000;
-    const fn = new Function('sp', 'T', 'guard', 'say', 'log', 'ESC', 'KEYBOARD_MENUS', 'anyClaim', 'busyMenuOpenNow', 'Date', 'manualFocusSince', 'settingsToPage', 'MENU_TAB_KEYS', 'menuAvailableTabs', 'skillsCreating',
+    const fn = new Function('sp', 'T', 'guard', 'say', 'log', 'ESC', 'KEYBOARD_MENUS', 'anyClaim', 'busyMenuOpenNow', 'Date', 'manualFocusSince', 'settingsToPage', 'MENU_TAB_KEYS', 'menuAvailableTabs', 'skillsCreating', 'personInFront',
       block + '\nreturn escMenuPress;');
     const press = fn(sp, T, (n, f) => f, (x) => h.said.push(x), () => {}, 1, ['Journal Menu'], () => h.claim, () => h.busy,
-      { now: () => now }, 0, () => {}, [], [], false);
+      { now: () => now }, 0, () => {}, [], [], false, () => null);
     const msg = (w) => h.on.browserMessage.forEach((f) => f({ arguments: ['thornswood-front', w] }));
     const tick = () => h.on.update.forEach((f) => f());
     const lastBlock = () => h.blocked.length ? h.blocked[h.blocked.length - 1] : null;

@@ -397,7 +397,7 @@
   }
 
   // --------------------------------------------------------------- Events --
-  var STATES = { open: ['approved', 'g-ok'], pending: ['waiting', 'g-dim'], closed: ['closed', 'g-dim'], cancelled: ['cancelled', 'g-bad'] };
+  var STATES = { paying: ['taking the gold', 'g-dim'], open: ['approved', 'g-ok'], pending: ['waiting', 'g-dim'], done: ['over', 'g-dim'], cancelled: ['cancelled', 'g-bad'] };
   function eventsOf(row) {
     return ((S.events && S.events.rows) || []).filter(function (e) { return e.group === row.key; }).sort(function (a, b) { return b.when - a.when; });
   }
@@ -412,7 +412,8 @@
         var details = String(value(f, 'details', '')).replace(/\s+/g, ' ').trim();
         if (!title || !place || !details) { S.status = 'An event needs a name, a place and what happens.'; S.statusKind = 'no'; K.drawFoot(); return; }
         if (!isFinite(at) || at <= Date.now()) { S.status = 'Choose a day and time to come.'; S.statusKind = 'no'; K.drawFoot(); return; }
-        eventLine(['create', title, place, details, at, row.key, only]);
+        // The Events page has the end, the gold and the places as well; here it is two hours, open to all and with no reward.
+        eventLine(['create', { group: row.key, only: only, title: title, place: place, details: details, when: at, until: at + 7200000, gold: 0, places: 80 }]);
         shut(row, 'event'); redraw();
       };
       add(card, bar(input(f, 'title', '', 'Event', { width: 260, max: 70, hint: 'Event' }), input(f, 'place', '', 'Where', { width: 220, max: 100, hint: 'Where' }),
@@ -426,7 +427,7 @@
     S.elBody.appendChild(table(['Event', 'When', 'Where', 'Staff', ['Going', 'c'], ['', 'r']], list.map(function (e) {
       var state = STATES[e.state] || STATES.pending, tools = [];
       function tool(text, cls, verb) { tools.push(button(text, 'small' + cls, function () { eventLine([verb, e.id, e.revision]); })); }
-      if (e.state === 'open' && e.when > Date.now()) {
+      if (e.state === 'open' && e.until > Date.now()) {
         if (e.joined) tool('Not going', '', 'withdraw'); else tool('Going', '', 'signup');
       }
       if (e.mine && (e.state === 'open' || e.state === 'pending')) {

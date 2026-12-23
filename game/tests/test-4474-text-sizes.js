@@ -103,9 +103,6 @@ const OPEN = {
   'thornswood-merchant.js': "thornswoodMerchant.setData({ open: true, trader: 'Belethor', offers: [] })",
   'thornswood-repair.js': 'thornswoodRepair.setData({ open: true, items: [] })',
   'thornswood-ride.js': "thornswoodRide.setData({ open: true, name: 'Horse', stable: 'Whiterun' }); thornswoodRide.open()",
-  'thornswood-journal.js': "thornswoodJournal.setData({ journals: [{ id: 'j1', title: 'Notes', pages: [{ id: 'p1', title: 'One', text: 'Words.' }] }], friends: [{ p: 1001, name: 'Sera' }] }); thornswoodJournal.open(); var b = document.querySelector('#ts-journal [data-book]'); if (b) { b.click(); }",
-  'thornswood-skills.js': 'thornswoodSkills.open()',
-  'thornswood-skills.js chosen': "thornswoodSkills.setData(null, { class: 'hunter', profession: 'mage', schools: ['destruction', 'restoration'], ranks: { destruction: 'novice', restoration: 'novice' }, tree: {}, points: 3, creating: false }); thornswoodSkills.open()",
   'thornswood-maneuvers.js': "thornswoodManeuvers.setRows([{ key: 'cover', name: 'Cover', stamina: 20, ready: true }, { key: 'rally', name: 'Rally', stamina: 40, ready: false }], '9'); thornswoodManeuvers.open()",
   'thornswood-treat.js': 'thornswoodTreat.setData({ open: true, needs: [] })',
   'thornswood-preserve.js': 'thornswoodPreserve.setData({ open: true, may: true, salt: 2, wood: 1, fire: true, perWood: 5, rows: [] })',
@@ -126,9 +123,28 @@ const OPEN = {
   'thornswood-loot.js': "thornswoodLoot.setData({ open: true, title: 'Chest', rows: [{ id: 'g', desc: 'f:Skyrim.esm', name: 'Gold', count: 4 }, { id: 'i0', desc: '34cdd:Skyrim.esm', name: 'Bone meal', count: 2 }], note: '' })",
   'thornswood-afk.js': 'thornswoodAfk.ask(60)'
 };
+// Making a character, a step at a time, and every page of the Esc menu a person without staff rights has,
+// each over the files it stands on.
+const WHO = require('../../tests/fixtures/esc-character');
+const MENU = require('../../tests/fixtures/esc-menu').files;
+const show = (view) => 'thornswoodSkills.setData(null, { panel: ' + JSON.stringify(view) + ' });';
+const step = (n) => ";document.querySelectorAll('#ts-creation .side button')[" + n + "].click()";
+[0, 1, 2, 3, 4].forEach((n) => { OPEN['thornswood-creation.js step ' + n] = show(WHO.creating(Date.now())) + 'thornswoodCreation.open()' + step(n); });
+{
+  const view = WHO(Date.now()), m = require('../../tests/fixtures/esc-pages')();
+  m.show('identity', {});
+  const halves = 'var v=' + JSON.stringify({ party: view.party, members: view.members, journal: view.journal, events: view.events }) +
+    ';thornswoodParty.setData(v.party);thornswoodParty.setMembers(v.members);thornswoodJournal.setData({friends:v.party.friends});thornswoodJournal.setJournals(v.journal);thornswoodMenu.setEvents(v.events);';
+  m.tabs().forEach((t) => { OPEN['thornswood-menu.js ' + t] = show(view) + halves + "thornswoodMenu.open();thornswoodMenu.openTab('" + t + "')"; });
+}
+const UNDER = {
+  'thornswood-creation.js': ['thornswood-skills.js'].concat(MENU),
+  'thornswood-menu.js': ['thornswood-skills.js', 'thornswood-party.js', 'thornswood-journal.js', 'thornswood-help.js', 'thornswood-settings.js'].concat(MENU.filter((f) => f !== 'thornswood-menu.js'))
+};
 // Where each script is, for the page to read itself (tests/chrome-audio.js:
 // nothing read from disk goes over the DevTools socket, CodeQL alert 334).
-const sources = { bridge: C.fileUrl(path.join(UI, 'thornswood-bridge.js')), theme: C.fileUrl(path.join(UI, 'thornswood-theme.js')), kit: C.fileUrl(path.join(UI, 'thornswood-kit.js')), panels: {} };
+const sources = { bridge: C.fileUrl(path.join(UI, 'thornswood-bridge.js')), theme: C.fileUrl(path.join(UI, 'thornswood-theme.js')), kit: C.fileUrl(path.join(UI, 'thornswood-kit.js')), panels: {}, under: {} };
+for (const f of Object.keys(UNDER)) { sources.under[f] = UNDER[f].map((u) => C.fileUrl(path.join(UI, u))); }
 for (const k of Object.keys(OPEN)) { const f = k.split(' ')[0]; sources.panels[f] = C.fileUrl(path.join(UI, f)); }
 
 function expression() {
@@ -167,6 +183,7 @@ function expression() {
         win.eval(S.bridge);
         win.eval(S.theme);
         win.eval(S.kit);
+        (AT.under[keys[k].split(' ')[0]] || []).forEach(function (u) { win.eval(readText(u)); });
         win.eval(S.panels[keys[k].split(' ')[0]]);
         win.eval(OPEN[keys[k]]);
         await tick(win);
@@ -195,6 +212,10 @@ function expression() {
             op *= Number(s.opacity);
             var bg = rgba(s.backgroundColor);
             if (bg && bg[3] > 0) { chain.push(bg); }
+            // A window drawn as a gradient: its lightest end, where light words read worst.
+            var ends = (s.backgroundImage.match(/rgba?\([^)]*\)/g) || []).map(rgba).sort(function (x, y) { return lum(y) - lum(x); });
+            if (ends.some(function (c) { return c[3] < 0.8; })) { ends = []; }
+            if (ends.length && s.backgroundSize === 'auto') { chain.push(ends[0]); }
           }
           if (!shown) { continue; }
           var worst = 99;
