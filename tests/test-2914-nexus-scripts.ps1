@@ -79,6 +79,15 @@
   -File gives, and two cases, one passing and one stopping, are run both
   ways and must print the same and end with the same code.
 
+  THE LAUNCHER'S NUMBER is worked out once (#9873). It comes from the whole
+  history of this checkout, two git calls for each run of a script, and the
+  runs all stand at one commit: 112 runs asked the same question, 224 of the
+  742 programs this harness started (counted 23 Dec 2026), and on a slow
+  Windows machine it was stopped at the gate's 300 s with only the last cases
+  left. The first runs still work it out themselves, one in this process and
+  two in a pwsh of their own, and are held to what LauncherVersion.ps1 says;
+  the rest are given it through the stand-in's own setting (Nexus.ps1).
+
   Needs node. The collection part needs 7-Zip and says SKIP without it.
   Everything it writes
   is under its own temp folder, which it removes.
@@ -242,6 +251,7 @@ $env:THORNSWOOD_NEXUS_STANDIN = $base
 $env:THORNSWOOD_NEXUS_STANDIN_KEY = $KEY
 $env:THORNSWOOD_NEXUS_API_KEY = $null
 $env:THORNSWOOD_NEXUS_STANDIN_SINGLE_MAX = $null
+$env:THORNSWOOD_NEXUS_STANDIN_APP_VERSION = $null
 $env:THORNSWOOD_SCRATCH_ROOT = (Join-Path $T 'scratch')
 $realAppData = $env:LOCALAPPDATA
 $script:nexusCache = Join-Path $T 'nexus-cache'
@@ -405,7 +415,9 @@ $r = Run 'Send-NexusFile.ps1' @('-Mod', '192762', '-Archive', $archive, '-Versio
 $got = @(Since $n0)
 YesR '-WhatIf reads the mod and says the upload and the version it would make' ($r.Code -eq 0 -and $r.Out -match ('POST /v3/uploads\s+\{"size_bytes":300000,"filename":"Thornswood Client Runtime-1\.0\.1\.7z","md5":"' + $md5 + '"\}') -and $r.Out -match 'POST /v3/mod-files/file-runtime/versions' -and $r.Out -match '"archive_existing_file":true' -and $r.Out -match 'which archives 1\.0\.0 \(file id 809366\)') $r
 Yes '-WhatIf sends only reads' ($got.Count -ge 3 -and @(Writes $got).Count -eq 0)
-Yes 'every API request carries the key and both Application headers' (@($got | Where-Object { $_.key -ne 'right' -or -not $_.appName -or $_.appVersion -notmatch '^\d+\.\d+' }).Count -eq 0)
+. (Join-Path $rel 'LauncherVersion.ps1')
+$appVersion = Get-LauncherVersion -RepoDir $repo
+Yes 'every API request carries the key and both Application headers, the version being the launcher''s number' ($appVersion -match '^\d+\.\d+\.\d+$' -and @($got | Where-Object { $_.key -ne 'right' -or -not $_.appName -or $_.appVersion -cne $appVersion }).Count -eq 0)
 $p = RunProcess 'Send-NexusFile.ps1' @('-Mod', '192762', '-Archive', $archive, '-Version', '1.0.1', '-WhatIf')
 YesR 'the same -WhatIf as a pwsh of its own prints the same and ends 0 the same (#7654)' (SameRun $r $p) $p
 
@@ -414,6 +426,15 @@ $r = Run 'Send-NexusFile.ps1' @('-Mod', '192762', '-Archive', $archive, '-Versio
 YesR 'a version Nexus refuses stops before anything is asked' ($r.Code -eq 1 -and $r.Out -match 'not a version Nexus takes' -and (Count) -eq $n0) $r
 $p = RunProcess 'Send-NexusFile.ps1' @('-Mod', '192762', '-Archive', $archive, '-Version', 'one point one!')
 YesR '  and as a pwsh of its own it stops with the same lines and the same code (#7654)' (SameRun $r $p) $p
+
+# From here every run is given the number (THE LAUNCHER'S NUMBER), once it is
+# seen that nothing but a run against the stand-in takes it.
+$env:THORNSWOOD_NEXUS_STANDIN_APP_VERSION = '1.2.3'
+Yes 'against the stand-in a run takes the launcher''s number from the harness (#9873)' ((Get-NexusAppVersion) -ceq '1.2.3')
+$env:THORNSWOOD_NEXUS_STANDIN = $null
+Yes '  and without the stand-in it works the number out itself' ((Get-NexusAppVersion) -ceq $appVersion)
+$env:THORNSWOOD_NEXUS_STANDIN = $base
+$env:THORNSWOOD_NEXUS_STANDIN_APP_VERSION = $appVersion
 $r = Run 'Send-NexusFile.ps1' @('-Mod', '192762', '-Archive', $archive, '-Version', '1.0.0')
 YesR 'a version already on the file stops before any write' ($r.Code -eq 1 -and $r.Out -match 'already on that file, as file id 809366' -and @(Writes @(Since $n0)).Count -eq 0) $r
 $r = Run 'Send-NexusFile.ps1' @('-Mod', '192001', '-File', 'nothing of ours', '-Archive', $archive, '-Version', '1.3', '-WhatIf')
