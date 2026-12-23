@@ -151,19 +151,19 @@
   inputs fails, as a red check does. .github/actions/lay-content does both
   with its input queued.
 
-  ONLY A MERGE THAT CHANGES A CONTENT INPUT (#9130). The box builds one
-  merge at a time, so a build asked for every merge group piled up: on 22
-  Dec asks waited up to 12 minutes to start and one key was built 8 times.
-  -Base <commit> names the commit the merge group was made on (its parent:
-  main, or the group ahead of it). With -Queued, the two keys are read from
-  git; when they are the same the merge changes no content input, its
-  checks are its base's, and nothing is found, asked for or taken: it writes
-  changes=no to -Output and stops there with exit 0. Otherwise it writes
-  changes=yes and goes on (with no -Ask, -Take or -Find it stops there).
-  queue-content.yml asks only for a merge that changes one, and the merge
-  group's pick waits only for that build.
+  A merge that changes no content input has its base's key, so its build is
+  its base's, up already or on its way: the ask for it is answered with the
+  build the box keeps for that key (REUSED), not a second one. So the pick
+  waits for every merge the newest build is not of, not only for those that
+  change an input (#9629): over an older build it would leave out each
+  content check that reads an input changed since that build.
 
-      pwsh scripts/release/Get-ContentBuild.ps1 -Queued <commit> -Commit <commit> -Base <its parent>
+  A build of the checkout's own key can be of a commit the checkout does not
+  hold: the queue makes its groups again when one ahead leaves it, and the
+  first group's build then serves the second. Its inputs are the checkout's
+  to the byte, so the laid record and commit= name the checkout's commit
+  instead, which every reader of it can ask git about.
+
       pwsh scripts/release/Get-ContentBuild.ps1 -Newest -Find -Queued <commit> -Minutes 50
       pwsh scripts/release/Get-ContentBuild.ps1 -Newest -ArtifactDir <folder> -Queued <commit>
 
@@ -199,7 +199,6 @@ param(
     [string]$BuildKey = '',
     [string]$Kept = '',
     [string]$Queued = '',
-    [string]$Base = '',
     [int]$Minutes = 0,
     [string]$Builds = ''
 )
@@ -216,26 +215,6 @@ function Stop-Take([string]$Why) { Write-Host ('::error::' + $Why); Write-Host (
 if ($Queued -and $Queued -cnotmatch '^[0-9a-f]{40}$') { Stop-Take "-Queued names the queued merge's commit, 40 hex, not '$Queued'" }
 function Say-Output([string]$Line) { if ($Output) { Add-Content -LiteralPath $Output -Value $Line } }
 function Get-Sha256Bytes([byte[]]$B) { return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($B)).ToLowerInvariant() }
-
-# ONLY A MERGE THAT CHANGES A CONTENT INPUT (#9130, above).
-if ($Base) {
-    if (-not $Queued) { Stop-Take '-Base names the commit a queued merge was made on, so it goes with -Queued' }
-    if ($Base -cnotmatch '^[0-9a-f]{40}$') { Stop-Take "-Base names the queued merge's base commit, 40 hex, not '$Base'" }
-    if ($Newest -or $Kept -or $Hotfix) { Stop-Take '-Base reads whether a queued merge changes a content input, so it goes without -Newest, -Kept and -Hotfix' }
-    $inputs = (Get-ThornswoodContentPaths -Repo $Repo -Tool 'scripts/mods/Add-ContentRecords.py').Paths
-    try {
-        $mergeKey = (Get-ThornswoodContentKey -Repo $Repo -Commit $Queued -Server $Server -Paths $inputs).Key
-        $baseKey = (Get-ThornswoodContentKey -Repo $Repo -Commit $Base -Server $Server -Paths $inputs).Key
-    } catch { Stop-Take ("the content keys of the queued merge and its base could not be read: " + $_.Exception.Message) }
-    if ($mergeKey -ceq $baseKey) {
-        Write-Host "The queued merge $Queued changes no content input of its base $Base (both are key $mergeKey), so the queue needs no build of it."
-        Say-Output 'changes=no'
-        exit 0
-    }
-    Write-Host "The queued merge $Queued changes a content input of its base $Base (key $mergeKey, its base's $baseKey)."
-    Say-Output 'changes=yes'
-    if (-not ($Ask -or $Take -or $Find)) { exit 0 }
-}
 
 # THE CUT DECISIONS (#6330): the rows of a decision file, by id. A list of
 # ids (cut-kept.json) is a row per id; a list of items (cut-items.json) is a
@@ -312,7 +291,10 @@ function Show-DecidedSources([Collections.IDictionary]$Got, [string]$From, [stri
 # and every file in content.zip to the sha256 it names, none more and none
 # fewer, each at a repository path; then writes each over this checkout.
 # Writes nothing unless everything held. -Keep keeps the two files it took.
-function Use-ContentFiles([string]$Work, [string]$Key, [string]$From, [string[]]$Only = $null, [string]$FilesDir = '') {
+# -Mine and -Head are the checkout's own key and commit: a build of that key
+# whose commit the checkout does not hold is laid as the checkout's (A MERGE
+# THE QUEUE HOLDS, above).
+function Use-ContentFiles([string]$Work, [string]$Key, [string]$From, [string[]]$Only = $null, [string]$FilesDir = '', [string]$Mine = '', [string]$Head = '') {
     if ($Keep -and $FilesDir) { Stop-Take '-Keep keeps a draft''s two files; a build kept on the box is kept there already' }
     $recName = if ($FilesDir) { 'build.json' } else { 'content-build.json' }
     try { $rec = [IO.File]::ReadAllText((Join-Path $Work $recName)) | ConvertFrom-Json -AsHashtable } catch { Stop-Take "$recName in $From does not read: $($_.Exception.Message)" }
@@ -378,6 +360,16 @@ function Use-ContentFiles([string]$Work, [string]$Key, [string]$From, [string[]]
     # LAID BUILD): a deploy sends these only while each is still its sha256.
     $laid = [ordered]@{}
     foreach ($n in $got.Keys) { $laid[$n] = [string]$want[$n] }
+    $of = [string]$rec.commit
+    if ($Mine -and [string]$rec.key -ceq $Mine -and $of -cne $Head) {
+        $null = & git -C $Repo cat-file -e ($of + '^{commit}') 2>$null
+        $held = $LASTEXITCODE -eq 0
+        if ($held) { $null = & git -C $Repo merge-base --is-ancestor $of $Head 2>$null; $held = $LASTEXITCODE -eq 0 }
+        if (-not $held) {
+            Write-Host "the build was made of $of, which this checkout does not hold, from the same content inputs as its own commit $Head, so it is laid as $Head's"
+            $rec.commit = $Head
+        }
+    }
     Save-ThornswoodLaidBuild -Repo $Repo -Server $Server -Key ([string]$rec.key) -Commit ([string]$rec.commit) -From $From -Files $laid
     if ($Keep) {
         New-Item -ItemType Directory -Force -Path $Keep | Out-Null
@@ -588,7 +580,7 @@ if ($Newest) {
             }
             $from = "artifact $($a.id) of run $($a.workflow_run.id)"
         }
-        $rec = Use-ContentFiles $work $BuildKey $from $writes
+        $rec = Use-ContentFiles $work $BuildKey $from $writes -Mine $mine -Head $sha
         Say-Output "key=$($rec.key)"
         Say-Output "commit=$($rec.commit)"
         if ($rec.key -ceq $mine) { Write-Host "SAME KEY: the build is of this checkout's content inputs"; Say-Output 'same=yes' }

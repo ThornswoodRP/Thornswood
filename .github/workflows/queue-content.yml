@@ -16,10 +16,7 @@
 # content key is made of. It never runs a line of it.
 #
 # WHAT IT DOES. Works out the merge's content key (ContentPaths.ps1, the key
-# Build-ContentOnBox.ps1 keeps a build by). A merge whose key is its parent's
-# changes no content input and needs no build: it keeps unchanged.txt saying
-# so, and asks the box for nothing (#9130), so the box builds only the
-# merges whose content checks have to wait for it. A build of that key already on a
+# Build-ContentOnBox.ps1 keeps a build by). A build of that key already on a
 # draft, main's or a queued one, is taken as it is: the same inputs make the
 # same build. Otherwise it asks the agent for one (Get-ContentBuild.ps1
 # -Queued -Ask): the gate builds the merge as the box's limited account
@@ -65,9 +62,6 @@ jobs:
           ref: ${{ github.event.workflow_run.head_sha }}
           path: queued
           persist-credentials: false
-          # The merge and its parent, the commit the group was made on, so
-          # the two content keys can be read (#9130).
-          fetch-depth: 2
       # One step, so whatever stops it is said in the artifact: the merge
       # group's pick fails on refused.txt with these words, and a build that
       # never came is a failed merge group, never a pass.
@@ -90,20 +84,6 @@ jobs:
               Set-Content -LiteralPath (Join-Path $env:OUT 'refused.txt') -Value ("No content build of the queued merge $($env:QUEUED): $What failed. $why")
               exit 0
             }
-          }
-          Remove-Item -LiteralPath $said -Force -ErrorAction SilentlyContinue
-          # Only a merge that changes a content input of its base needs a
-          # build (#9130): the box builds one merge at a time, and a build
-          # for every merge group kept the queue waiting.
-          $base = [string]@(git -C $merge rev-parse "$($env:QUEUED)^")[0]
-          if ($base -cnotmatch '^[0-9a-f]{40}$') {
-            Set-Content -LiteralPath (Join-Path $env:OUT 'refused.txt') -Value "No content build of the queued merge $($env:QUEUED): its parent could not be read ('$base')."
-            exit 0
-          }
-          Step 'reading whether it changes a content input' { ./scripts/release/Get-ContentBuild.ps1 -Server dev -Repo $merge -Commit $env:QUEUED -Queued $env:QUEUED -Base $base -Output $said }
-          if (@(Get-Content -LiteralPath $said) -contains 'changes=no') {
-            Set-Content -LiteralPath (Join-Path $env:OUT 'unchanged.txt') -Value "The queued merge $($env:QUEUED) changes no content input of its base $base, so no build of it was asked for."
-            exit 0
           }
           Remove-Item -LiteralPath $said -Force -ErrorAction SilentlyContinue
           Step 'finding its build or asking the box for it' { ./scripts/release/Get-ContentBuild.ps1 -Server dev -Repo $merge -Commit $env:QUEUED -Queued $env:QUEUED -Ask -Output $said }
