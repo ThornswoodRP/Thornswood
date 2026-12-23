@@ -1505,6 +1505,9 @@
     if(managed && managed.status==='cooldown')return null;
     var tier=managed&&managed.runId?managed.tier:tierOf(cell);
     if (!tier) return null;
+    // A resting dungeon is a plain cave: its chests pay nothing (#9570, dungeon-rest.ts).
+    var resting=g.__thornswoodDungeonRest;
+    if (!managed && resting && resting.isActive && !resting.isActive(cell)) return null;
     var baseDesc = '';
     try { baseDesc = String(mp.get(refrId, 'baseDesc') || ''); } catch (e2) { return null; }
     var baseId = 0;
@@ -1598,13 +1601,15 @@
       if (held && held.kind === 'unique' && !(held.actor > 0)) delete next.entries[uniqueKey(d)];
     });
     next.entries[reference]={at:now,actor:actorId,tier:rolled.tier,gold:rolled.gold,items:rolled.items,
-      left:{gold:rolled.gold,items:JSON.parse(JSON.stringify(rolled.items))},takers:[]};
+      left:{gold:rolled.gold,items:JSON.parse(JSON.stringify(rolled.items))},takers:[],cell:cell.toLowerCase()};
     // Made, and nobody holds it until somebody takes it (actor 0).
     if (unique) next.entries[uniqueKey(unique.desc)] = { kind: 'unique', actor: 0, at: now, place: String(cell).toLowerCase() };
     // Reserve durably before anybody can take from it. The ledger is the
     // only record of when a chest rolled, so a fault cannot roll it twice.
     try {storage.save(next);} catch(error) {console.log('[dungeon] reservation failed: '+error);return null;}
     ledger=next;
+    // The end chest rolled: a dungeon with no enemy standing now rests (#9570).
+    if (boss && !managed && resting && resting.notePaid) { try { resting.notePaid(cell, true); } catch (eRest) { console.log('[dungeon] rest threw: ' + eRest); } }
     look.at = now;
     showList(actorId, look, leftOf(next.entries[reference]));
     try {
@@ -2071,6 +2076,26 @@
   }
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('dungeon', release); }
 
+  /*
+    A dungeon turning active again (#9570, dungeon-rest.ts): the chests paid
+    in its rooms are forgotten, so each pays again. A chest's record says
+    its room since #9570; one from before that waits out its rest as it did.
+  */
+  function forgetChests(rooms) {
+    if (!active || !ledger || !rooms) return false;
+    var next = JSON.parse(JSON.stringify(ledger)), gone = 0;
+    Object.keys(next.entries).forEach(function (key) {
+      var e = next.entries[key];
+      if (e && e.kind === undefined && typeof e.cell === 'string' && rooms[e.cell]) { delete next.entries[key]; gone++; }
+    });
+    if (!gone) return true;
+    try { storage.save(next); } catch (error) { console.log('[dungeon] chests not forgotten: ' + error); return false; }
+    ledger = next;
+    return true;
+  }
+  /* Every room with a tier, lower case: the cell table and the tier copies. */
+  function tieredCells() { return Object.keys(CELLS).concat(Object.keys(TIER_ROOMS)); }
+
   g.__thornswoodDungeonLoot = {
     release: release,
     shutdown:function(){active=false;},
@@ -2085,6 +2110,8 @@
     onDeath: onDeath,
     onBody: onBody,
     onStand: onStand,
+    forgetChests: forgetChests,
+    tieredCells: tieredCells,
     onDestructionStage: onDestructionStage,
     trapRestSeconds: trapRestSeconds,
     tierOf: tierOf,

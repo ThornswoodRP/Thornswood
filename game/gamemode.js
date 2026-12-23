@@ -34,6 +34,12 @@ const STAFF_DATA = {
   "issue": 8100,
   "decided": "Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).",
   "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick.",
+  "rest": {
+    "about": "Patrick, 20 Dec 2026 (#9570): a dungeon is active for a while, then rests as a plain cave with no enemies and empty chests, and no door panel. activeMinutes: how long it stays active, counted only while nobody is inside. restMinutes: how long it rests. leftMinutes: how long after the last person leaves a dungeon they did not clear it rests. Patrick picked these three times on 21 Dec 2026 at 8:31 PM (#9570). Read by game/gamemode/dungeon-rest.ts.",
+    "activeMinutes": 60,
+    "restMinutes": 30,
+    "leftMinutes": 5
+  },
   "copyIds": {
     "first": "200000",
     "step": "4000"
@@ -9716,6 +9722,10 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       var bodyLoot = globalThis.__thornswoodDungeonLoot;
       if (bodyLoot && bodyLoot.onDeath) bodyLoot.onDeath(actorId);
     } catch (eBody) { /* a body roll must not block the rest of death */ }
+    try {
+      var dungeonRest = globalThis.__thornswoodDungeonRest;
+      if (dungeonRest && dungeonRest.onDeath) dungeonRest.onDeath(actorId);
+    } catch (eRest) { /* a dungeon's rest must not block the rest of death */ }
     // The last one standing in a tier 5 place clears it (#8111, legends.ts).
     try {
       var legends = globalThis.__thornswoodLegends;
@@ -44658,6 +44668,9 @@ module.exports = {
     if(managed && managed.status==='cooldown')return null;
     var tier=managed&&managed.runId?managed.tier:tierOf(cell);
     if (!tier) return null;
+    // A resting dungeon is a plain cave: its chests pay nothing (#9570, dungeon-rest.ts).
+    var resting=g.__thornswoodDungeonRest;
+    if (!managed && resting && resting.isActive && !resting.isActive(cell)) return null;
     var baseDesc = '';
     try { baseDesc = String(mp.get(refrId, 'baseDesc') || ''); } catch (e2) { return null; }
     var baseId = 0;
@@ -44751,13 +44764,15 @@ module.exports = {
       if (held && held.kind === 'unique' && !(held.actor > 0)) delete next.entries[uniqueKey(d)];
     });
     next.entries[reference]={at:now,actor:actorId,tier:rolled.tier,gold:rolled.gold,items:rolled.items,
-      left:{gold:rolled.gold,items:JSON.parse(JSON.stringify(rolled.items))},takers:[]};
+      left:{gold:rolled.gold,items:JSON.parse(JSON.stringify(rolled.items))},takers:[],cell:cell.toLowerCase()};
     // Made, and nobody holds it until somebody takes it (actor 0).
     if (unique) next.entries[uniqueKey(unique.desc)] = { kind: 'unique', actor: 0, at: now, place: String(cell).toLowerCase() };
     // Reserve durably before anybody can take from it. The ledger is the
     // only record of when a chest rolled, so a fault cannot roll it twice.
     try {storage.save(next);} catch(error) {console.log('[dungeon] reservation failed: '+error);return null;}
     ledger=next;
+    // The end chest rolled: a dungeon with no enemy standing now rests (#9570).
+    if (boss && !managed && resting && resting.notePaid) { try { resting.notePaid(cell, true); } catch (eRest) { console.log('[dungeon] rest threw: ' + eRest); } }
     look.at = now;
     showList(actorId, look, leftOf(next.entries[reference]));
     try {
@@ -45224,6 +45239,26 @@ module.exports = {
   }
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('dungeon', release); }
 
+  /*
+    A dungeon turning active again (#9570, dungeon-rest.ts): the chests paid
+    in its rooms are forgotten, so each pays again. A chest's record says
+    its room since #9570; one from before that waits out its rest as it did.
+  */
+  function forgetChests(rooms) {
+    if (!active || !ledger || !rooms) return false;
+    var next = JSON.parse(JSON.stringify(ledger)), gone = 0;
+    Object.keys(next.entries).forEach(function (key) {
+      var e = next.entries[key];
+      if (e && e.kind === undefined && typeof e.cell === 'string' && rooms[e.cell]) { delete next.entries[key]; gone++; }
+    });
+    if (!gone) return true;
+    try { storage.save(next); } catch (error) { console.log('[dungeon] chests not forgotten: ' + error); return false; }
+    ledger = next;
+    return true;
+  }
+  /* Every room with a tier, lower case: the cell table and the tier copies. */
+  function tieredCells() { return Object.keys(CELLS).concat(Object.keys(TIER_ROOMS)); }
+
   g.__thornswoodDungeonLoot = {
     release: release,
     shutdown:function(){active=false;},
@@ -45238,6 +45273,8 @@ module.exports = {
     onDeath: onDeath,
     onBody: onBody,
     onStand: onStand,
+    forgetChests: forgetChests,
+    tieredCells: tieredCells,
     onDestructionStage: onDestructionStage,
     trapRestSeconds: trapRestSeconds,
     tierOf: tierOf,
@@ -45780,6 +45817,9 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     if (placeOf(cell)[cellOfActor(actorId)]) return '';
     var dungeonState = engineState(cell);
     if (dungeonState && !dungeonState.copies && dungeonState.status === 'cooldown') { return ''; }
+    // A resting dungeon is a plain cave: its door opens as any door does (#9570).
+    var resting = g.__thornswoodDungeonRest;
+    if (!dungeonState && resting && resting.isActive && !resting.isActive(cell)) { return ''; }
     var lowest = offeredAt(cell, wayInOf(doorDesc)).tiers[0];
     state.asked[actorId] = { door: refrId, desc: doorDesc, building: building, at: Date.now(), tier: dungeonState && dungeonState.tier || lowest };
     show(actorId, view(building, actorId, '', doorDesc));
@@ -46027,6 +46067,345 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   };
 })();
 // ==== end thornswood dungeon entry ====
+// ==== thornswood dungeon rest ====
+/*
+  A DUNGEON IS ACTIVE FOR A WHILE, THEN RESTS AS A PLAIN CAVE (#9570).
+
+  Patrick, 20 Dec 2026, answering #9518: a dungeon is active for a while,
+  then cools down. While active it has its enemies and loot, and the door
+  panel shows. Resting, it is a normal cave: its ore and ingredients, no
+  enemies, empty chests, and no panel.
+    - The clock to resting stands still while people are inside.
+    - It rests once people clear it of every enemy and its loot, or a few
+      minutes after the last one leaves with things left behind.
+    - Its enemies and loot come back when it turns active again.
+
+  A PLACE is every room a dungeon has: the rooms the door table joins
+  (dungeon-entry.ts, placeOf), and for a place with a pick of tiers all its
+  tiers' copies too (dungeon-tiers.json), so its copies rest with it. Its
+  name here is its first room. Every room the dungeon loot block gives a
+  tier is a place's room; the places are found a few rooms a tick, because
+  finding one reads its doors.
+
+  THE CLOCK. A place starts active with up to rest.activeMinutes left, each
+  place at its own point of the clock so they do not all rest at once. The
+  clock runs only while nobody is inside. At nothing left the place rests
+  for rest.restMinutes, and then turns active again as soon as nobody is
+  inside, with a full clock. The minutes are staff settings in
+  game/data/dungeon-tiers.json ("rest"), never code.
+
+  CLEARED. A place is cleared when every enemy in it is dead and its end
+  chest has paid this time round; it rests at once. A place whose end chest
+  has not paid, or that has none, rests rest.leftMinutes after the last
+  person leaves it. Nobody inside, nobody has been: the clock alone.
+
+  RESTING. Every enemy the population catalogue keeps in its rooms is
+  switched off, dead or alive, with a private mark saying whether it was off
+  already, and its chests pay nothing (dungeon-loot.ts asks here first).
+  Ore, plants and anything else of the world stand as they were. The door
+  opens as any door does (dungeon-entry.ts asks here first).
+
+  ACTIVE AGAIN. Each enemy that was switched off here comes back where the
+  catalogue puts it, alive, and as it was before (on or off); the chests the
+  loot block remembers for its rooms are forgotten, so they pay again.
+
+  A built dungeon an admin turned on (dungeons.ts) keeps its own cooldown,
+  so a room it runs is left out here.
+
+  Its state is private/dungeon-rest.json, written whole on every change and
+  every few minutes while a clock runs, so a restart carries on.
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+  if (g.__thornswoodDungeonRest && g.__thornswoodDungeonRest.shutdown) { g.__thornswoodDungeonRest.shutdown(); }
+
+  var FILE = 'dungeon-rest.json';
+  var MARK = 'private.thornswoodDungeonRested';
+  var TICK_MS = 15000;
+  var FIND_PER_TICK = 8;
+  var SAVE_EVERY_MS = 5 * 60000;
+
+  function lower(s) { return String(s || '').toLowerCase(); }
+  function dlog() { try { console.log.apply(console, ['[dungeon rest]'].concat([].slice.call(arguments))); } catch (e) { /* logging only */ } }
+
+  var DOC = (function () {
+    if (typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-tiers.json']) return STAFF_DATA['dungeon-tiers.json'];
+    var fs = require('fs'), path = require('path');
+    return JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-tiers.json'), 'utf8').replace(/^\uFEFF/, ''));
+  })();
+  function whole(v, lo, hi) { return Number.isInteger(v) && v >= lo && v <= hi; }
+  var SETTINGS = (function () {
+    var r = DOC && DOC.rest;
+    if (!r || !whole(r.activeMinutes, 1, 1440) || !whole(r.restMinutes, 1, 1440) || !whole(r.leftMinutes, 1, 120)) {
+      throw new Error('dungeon-tiers.json needs rest: activeMinutes and restMinutes 1 to 1440, leftMinutes 1 to 120');
+    }
+    return { activeMs: r.activeMinutes * 60000, restMs: r.restMinutes * 60000, leftMs: r.leftMinutes * 60000 };
+  })();
+
+  function entry() { return g.__thornswoodDungeonEntry || null; }
+  function loot() { return g.__thornswoodDungeonLoot || null; }
+
+  /* The enemies the catalogue keeps, by room: lower-case cell to [{ref, cell, pos}]. */
+  var enemiesByRoom = null;
+  function enemiesIn(room) {
+    if (!enemiesByRoom) {
+      enemiesByRoom = {};
+      var data = null;
+      try { data = typeof NPC_POPULATION_DATA !== 'undefined' ? NPC_POPULATION_DATA : g.NPC_POPULATION_DATA; } catch (e) { data = g.NPC_POPULATION_DATA; }
+      var keep = (data && data.keep) || [];
+      for (var i = 0; i < keep.length; i++) {
+        var row = keep[i];
+        if (!row || row[6] !== 'enemy' || typeof row[0] !== 'string' || typeof row[2] !== 'string' || !Array.isArray(row[3])) continue;
+        var c = lower(row[2]);
+        (enemiesByRoom[c] = enemiesByRoom[c] || []).push({ ref: row[0], cell: row[2], pos: row[3].slice() });
+      }
+    }
+    return enemiesByRoom[lower(room)] || [];
+  }
+
+  /* Every room with a tier: the loot block's table. */
+  function tieredRooms() {
+    var l = loot(), out = [];
+    if (l && typeof l.tieredCells === 'function') out = l.tieredCells();
+    return out.map(lower);
+  }
+
+  /* The place a room is in: { key, rooms: {cell: true} }, or null when it has no tier. */
+  var placeOfRoom = {};
+  var tierPlaceOf = null;
+  function tierPlaceRooms(room) {
+    if (!tierPlaceOf) {
+      tierPlaceOf = {};
+      var l = loot(), places = (l && l.TIER_PLACES) || [];
+      places.forEach(function (p) {
+        var rooms = {};
+        (p.cells || []).forEach(function (c) { rooms[lower(c)] = true; });
+        Object.keys(p.copies || {}).forEach(function (t) {
+          var cells = (p.copies[t] && p.copies[t].cells) || {};
+          Object.keys(cells).forEach(function (c) { rooms[lower(cells[c])] = true; });
+        });
+        Object.keys(rooms).forEach(function (c) { tierPlaceOf[c] = rooms; });
+      });
+    }
+    return tierPlaceOf[lower(room)] || null;
+  }
+  function placeFor(room) {
+    room = lower(room);
+    if (Object.prototype.hasOwnProperty.call(placeOfRoom, room)) return placeOfRoom[room];
+    var rooms = tierPlaceRooms(room), e = entry();
+    if (!rooms && e && typeof e.tierOfCell === 'function' && e.tierOfCell(room)) rooms = e.placeOf(room);
+    if (!rooms || !Object.keys(rooms).length) { placeOfRoom[room] = null; return null; }
+    var place = { key: Object.keys(rooms).sort()[0], rooms: rooms };
+    Object.keys(rooms).forEach(function (c) { placeOfRoom[c] = place; });
+    return place;
+  }
+
+  /* A room a built dungeon runs keeps the director's rule. */
+  function builtRuns(place) {
+    var d = g.__thornswoodDungeons;
+    if (!d || typeof d.entryState !== 'function') return false;
+    return Object.keys(place.rooms).some(function (c) {
+      try { var s = d.entryState(c); return !!(s && s.offered && s.offered.length); } catch (e) { return false; }
+    });
+  }
+
+  // ------------------------------------------------------------ the file --
+  function privFile() {
+    var priv = 'private';
+    try { var st = mp.getServerSettings(); if (st && typeof st.privDir === 'string' && st.privDir) priv = st.privDir; } catch (e) { /* the default folder */ }
+    return priv.replace(/[\\/]+$/, '') + '/' + FILE;
+  }
+  var ok = true, places = {}, lastSave = 0;
+  // The places whose end chest has paid while active: a death reads nothing unless one has.
+  var endPaid = {};
+  function validPlace(p) {
+    return p && typeof p.active === 'boolean' && Number.isSafeInteger(p.left) && p.left >= 0 &&
+      Number.isSafeInteger(p.until) && p.until >= 0 && typeof p.visited === 'boolean' &&
+      Number.isSafeInteger(p.lastOut) && p.lastOut >= 0 && typeof p.endPaid === 'boolean';
+  }
+  (function load() {
+    var fs = null;
+    try { fs = require('fs'); } catch (e) { fs = null; }
+    if (!fs) return;
+    var raw = null;
+    try { raw = fs.readFileSync(privFile(), 'utf8'); } catch (e) {
+      if (!(e && e.code === 'ENOENT')) { ok = false; dlog('could not read', privFile() + ', so dungeons do not rest until it is fixed:', String(e)); }
+      return;
+    }
+    try {
+      var doc = JSON.parse(String(raw).replace(/^\uFEFF/, ''));
+      if (!doc || doc.version !== 1 || !doc.places || typeof doc.places !== 'object' || Array.isArray(doc.places)) throw new Error('not version 1');
+      Object.keys(doc.places).forEach(function (k) {
+        if (!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/.test(k) || !validPlace(doc.places[k])) throw new Error('place ' + k + ' does not read');
+      });
+      places = doc.places;
+      Object.keys(places).forEach(function (k) { if (places[k].active && places[k].endPaid) endPaid[k] = true; });
+    } catch (e2) { ok = false; dlog(privFile(), 'is refused, so dungeons do not rest until it is fixed:', String(e2 && e2.message || e2)); }
+  })();
+  function save(now) {
+    if (!ok) return;
+    var file = privFile();
+    try {
+      var fs = require('fs'), dir = file.slice(0, file.lastIndexOf('/'));
+      if (dir) fs.mkdirSync(dir, { recursive: true });
+      mp.writeFileWhole(file, JSON.stringify({ version: 1, places: places }));
+      lastSave = now;
+    } catch (e) { dlog('could not save', file + ':', String(e)); }
+  }
+
+  /* A place seen for the first time: active, at its own point of the clock. */
+  function stateOf(place) {
+    var s = places[place.key];
+    if (!s) {
+      var h = 0;
+      for (var i = 0; i < place.key.length; i++) h = (h * 31 + place.key.charCodeAt(i)) >>> 0;
+      s = places[place.key] = { active: true, left: 1 + (h % SETTINGS.activeMs), until: 0, visited: false, lastOut: 0, endPaid: false };
+    }
+    return s;
+  }
+
+  // ------------------------------------------------------- rest and wake --
+  function eachEnemy(place, fn) {
+    Object.keys(place.rooms).forEach(function (c) {
+      enemiesIn(c).forEach(function (row) {
+        var id = 0;
+        try { id = mp.getIdFromDesc(row.ref); } catch (e) { id = 0; }
+        if (id) fn(id, row);
+      });
+    });
+  }
+  function rest(place, now, why) {
+    var s = stateOf(place);
+    eachEnemy(place, function (id) {
+      try {
+        if (mp.get(id, MARK)) return;
+        mp.set(id, MARK, { off: mp.get(id, 'isDisabled') === true });
+        mp.set(id, 'isDisabled', true);
+      } catch (e) { dlog('could not switch off', Number(id).toString(16) + ':', String(e)); }
+    });
+    s.active = false; s.until = now + SETTINGS.restMs; s.left = 0; s.visited = false; s.lastOut = 0; s.endPaid = false;
+    delete endPaid[place.key];
+    save(now);
+    dlog(place.key, 'rests:', why);
+  }
+  function wake(place, now) {
+    var s = stateOf(place);
+    eachEnemy(place, function (id, row) {
+      try {
+        var mark = mp.get(id, MARK);
+        if (!mark) return;
+        if (mp.get(id, 'isDead') === true) {
+          mp.set(id, 'isDead', false);
+          mp.set(id, 'locationalData', { cellOrWorldDesc: row.cell, pos: row.pos.slice(), rot: [0, 0, 0] });
+        }
+        mp.set(id, 'isDisabled', mark.off === true);
+        mp.set(id, MARK, null);
+      } catch (e) { dlog('could not bring back', Number(id).toString(16) + ':', String(e)); }
+    });
+    var l = loot();
+    if (l && typeof l.forgetChests === 'function') l.forgetChests(place.rooms);
+    s.active = true; s.left = SETTINGS.activeMs; s.until = 0; s.visited = false; s.lastOut = 0; s.endPaid = false;
+    delete endPaid[place.key];
+    save(now);
+    dlog(place.key, 'is active again');
+  }
+
+  // ------------------------------------------------------------ the tick --
+  var toFind = null, lastTick = 0;
+  function tick(now) {
+    if (!ok) return;
+    if (!toFind) toFind = tieredRooms();
+    for (var n = 0; n < FIND_PER_TICK && toFind.length; n++) {
+      var room = toFind.pop();
+      if (!Object.prototype.hasOwnProperty.call(placeOfRoom, room)) { var p = placeFor(room); if (p) stateOf(p); }
+    }
+    var dt = lastTick ? Math.max(0, now - lastTick) : 0;
+    lastTick = now;
+    var occupied = {}, online = [];
+    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { online = []; }
+    for (var i = 0; i < online.length; i++) {
+      var cell = '';
+      try { cell = lower(mp.get(online[i], 'worldOrCellDesc')); } catch (e2) { continue; }
+      var at = Object.prototype.hasOwnProperty.call(placeOfRoom, cell) ? placeOfRoom[cell] : placeFor(cell);
+      if (at) occupied[at.key] = at;
+    }
+    var changed = false, seen = {};
+    Object.keys(placeOfRoom).forEach(function (c) {
+      var place = placeOfRoom[c];
+      if (!place || seen[place.key]) return;
+      seen[place.key] = true;
+      var s = stateOf(place), here = !!occupied[place.key];
+      if (s.active) {
+        if (here) { if (!s.visited || s.lastOut) changed = true; s.visited = true; s.lastOut = 0; return; }
+        if (s.visited && !s.lastOut) { s.lastOut = now; changed = true; }
+        s.left = Math.max(0, s.left - dt);
+        if (builtRuns(place)) return;
+        if (s.visited && now - s.lastOut >= SETTINGS.leftMs) rest(place, now, 'the last one left ' + Math.round((now - s.lastOut) / 60000) + ' minutes ago');
+        else if (s.left <= 0) rest(place, now, 'its clock ran out');
+      } else if (!here && now >= s.until) {
+        wake(place, now);
+      }
+    });
+    if (changed || now - lastSave >= SAVE_EVERY_MS) save(now);
+  }
+
+  // ---------------------------------------------------- what others ask --
+  /* Whether a room's dungeon is active. A room with no tier, or one not found yet, is. */
+  function isActive(cell) {
+    if (!ok) return true;
+    var place = placeFor(cell);
+    if (!place) return true;
+    var s = places[place.key];
+    return !s || s.active;
+  }
+  /* A death in a room: when it leaves the place with no enemy standing and its end chest paid, it rests. */
+  function onDeath(actorId) {
+    if (!ok) return;
+    var any = false;
+    for (var k in endPaid) { if (Object.prototype.hasOwnProperty.call(endPaid, k)) { any = true; break; } }
+    if (!any) return;
+    var cell = '';
+    try { cell = mp.get(actorId, 'worldOrCellDesc'); } catch (e) { return; }
+    var place = placeFor(cell);
+    if (!place) return;
+    var s = stateOf(place);
+    if (s.active && s.endPaid) cleared(place);
+  }
+  /* The loot block paid a chest in a room; boss says it was the end chest. */
+  function notePaid(cell, boss) {
+    if (!ok || !boss) return;
+    var place = placeFor(cell);
+    if (!place) return;
+    var s = stateOf(place);
+    if (!s.active) return;
+    s.endPaid = true;
+    endPaid[place.key] = true;
+    save(Date.now());
+    cleared(place);
+  }
+  function cleared(place) {
+    if (builtRuns(place)) return;
+    var standing = 0;
+    eachEnemy(place, function (id) {
+      try { if (mp.get(id, 'isDead') !== true && mp.get(id, 'isDisabled') !== true) standing++; } catch (e) { /* not read: not standing */ }
+    });
+    if (!standing) rest(place, Date.now(), 'it was cleared');
+  }
+
+  if (g.__thornswoodDungeonRestTimer) { try { clearInterval(g.__thornswoodDungeonRestTimer); } catch (e) { dlog('the last load\'s clock did not stop:', String(e)); } }
+  g.__thornswoodDungeonRestTimer = setInterval(function () {
+    try { tick(Date.now()); } catch (e) { dlog('tick threw:', String(e)); }
+  }, TICK_MS);
+
+  g.__thornswoodDungeonRest = {
+    isActive: isActive, onDeath: onDeath, notePaid: notePaid, tick: tick, placeFor: placeFor,
+    state: function (cell) { var p = placeFor(cell); return p ? Object.assign({}, stateOf(p)) : null; },
+    SETTINGS: SETTINGS, MARK: MARK,
+    shutdown: function () { ok = false; try { clearInterval(g.__thornswoodDungeonRestTimer); } catch (e) { /* already stopped */ } }
+  };
+})();
+// ==== end thornswood dungeon rest ====
 // ==== thornswood dungeon puzzles ====
 /*
   THE PUZZLES THE SERVER RUNS (#8106).
