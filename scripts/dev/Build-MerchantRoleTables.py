@@ -21,6 +21,17 @@ ITEM_TYPES = ('ALCH', 'AMMO', 'ARMO', 'BOOK', 'INGR', 'KEYM', 'MISC', 'SCRL', 'S
 SOUL_GEMS = {('SoulGem' + size + suffix).lower() for size in
              ('Petty', 'Lesser', 'Common', 'Greater', 'Grand', 'Black') for suffix in ('', 'Filled')}
 STATIONS = ('saltPile', 'fireSalts', 'frostSalts', 'voidSalts', 'chickenEgg', 'honeycomb', 'milk', 'butter')
+# GOODS THE GUILD'S OWN WORK HANDS OUT (#8876). A good no recipe, harvest or
+# hunt makes, which a guild trader gives as the reward for its work, is that
+# trader role's to buy and sell like any other. Patrick, 13 Dec 2026, on the
+# Golden Claw: a person can sell it, a trader sells one only once somebody
+# sold it one, and its price comes from the price book like everything else.
+# The shelf already sells only what it bought, at the hold's price book; this
+# puts the good on the role's list. Each item names its role and the work
+# that gives it (game/gamemode/custom-quests.ts).
+GUILD_REWARDS = {
+    '39647:Skyrim.esm': ('Smith', 'q-bleak-falls-claw'),  # the Golden Claw, the Whiterun Smith's warrior work
+}
 
 
 def load(path):
@@ -111,7 +122,7 @@ def record_of(records, desc, expected=None):
     return row
 
 
-def derive(recipes, harvests, hunts, items, cuts, ores, records):
+def derive(recipes, harvests, hunts, items, cuts, ores, records, rewards=None):
     owned = recipes['recipes']
     rows = {key: row for key, row in owned.items() if public(row)}
     cut_references = {row['id'] for row in cuts['items']}
@@ -180,6 +191,8 @@ def derive(recipes, harvests, hunts, items, cuts, ores, records):
             add('Cook', item, source, supply=True)
     for item in sorted(wearables):
         add('Enchanter', item, 'wardweaver:public-wearable', expected='ARMO')
+    for item, (role, work) in sorted((rewards or {}).items()):
+        add(role, item, 'guild-reward:' + work)
     for item, row in records.items():
         if item.lower().endswith(':skyrim.esm') and row.get('type') == 'SLGM' and row.get('edid', '').lower() in SOUL_GEMS:
             add('Enchanter', item, 'soul-gem:' + row['edid'], supply=True, expected='SLGM')
@@ -294,13 +307,33 @@ def generate(inputs, data, input_hashes):
             needed.update(part['item'] for part in row['inputItems'])
     needed.update(item for item, row in records.items() if item.lower().endswith(':skyrim.esm') and
                   row['type'] == 'SLGM' and row['edid'].lower() in SOUL_GEMS)
+    needed.update(GUILD_REWARDS)
     selected = {item: records[item] for item in sorted(needed) if item in records}
-    tables, evidence = derive(*inputs, selected)
+    tables, evidence = derive(*inputs, selected, rewards_of(GUILD_REWARDS))
     return {'version': 1, 'active': False, 'builtBy': 'scripts/dev/Build-MerchantRoleTables.py',
-            'sources': input_hashes, 'loadOrder': proof,
+            'sources': input_hashes, 'loadOrder': proof, 'guildRewards': rewards_of(GUILD_REWARDS),
             'records': selected, 'tables': tables, 'evidence': evidence,
             'counts': {role: {direction: len(ids) for direction, ids in table.items()}
                        for role, table in tables.items()}}
+
+
+def rewards_of(table):
+    return {item: list(pair) for item, pair in sorted(table.items())}
+
+
+def built_rewards(payload):
+    """The guild rewards a catalogue was built with, held to this builder's.
+
+    A catalogue says which it was built with (guildRewards), as it says which
+    inputs (sources): one built before #8876 names none and is derived with
+    none, so the retained Dev build passes until the first content build
+    after the merge reads the rewards' records and names them.
+    """
+    if 'guildRewards' not in payload:
+        return {}
+    if payload['guildRewards'] != rewards_of(GUILD_REWARDS):
+        raise ValueError('Role-table guild rewards differ from the builder\'s')
+    return {item: tuple(pair) for item, pair in payload['guildRewards'].items()}
 
 
 def validate_provenance(payload):
@@ -345,7 +378,7 @@ def main():
         if payload['version'] != 1 or payload['active'] is not False or not source_hashes_match(payload['sources'], hashes):
             raise ValueError('Role-table source evidence is stale')
         validate_provenance(payload)
-        tables, evidence = derive(*data, payload['records'])
+        tables, evidence = derive(*data, payload['records'], built_rewards(payload))
         if tables != payload['tables'] or evidence != payload['evidence']:
             raise ValueError('Role tables differ from their measured sources')
         if payload['counts'] != {role: {direction: len(ids) for direction, ids in table.items()} for role, table in tables.items()}:

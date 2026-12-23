@@ -170,6 +170,42 @@ function Get-ThornswoodGateNamedCommit($Request) {
     return ''
 }
 
+# What a Build-Content line is to the others in the gate's line (#10053):
+#   trial    -Stations, a measurement somebody asks for by hand, which no
+#            release waits for
+#   queued   -Queued, the build a merge group's checks read
+#   release  any other, main's build or a hotfix's, which a release waits for
+# and '' for a line that is no Build-Content, or is no line at all. It only
+# orders callers: whether a line may run is Test-ThornswoodGateRequest's.
+function Get-ThornswoodGateContentPart([string]$Line) {
+    try { $words = Split-ThornswoodGateLine $Line } catch { return '' }
+    if (-not $words.Count -or $words[0] -cne 'Build-Content') { return '' }
+    if ($words -ccontains '-Stations') { return 'trial' }
+    if ($words -ccontains '-Queued') { return 'queued' }
+    return 'release'
+}
+
+# The Deployments to Content a release may be waiting for, out of GitHub's
+# list of them, newest first as GitHub gives it: the newest ask for main's
+# build, which stands for every older one, and the newest hotfix's. They are
+# told apart as the deploy agent does (tools/DeployAgent, ContentBuild.Payload
+# and Agent.PassContent). An ask the agent would refuse without building is
+# none: no build comes of it.
+function Get-ThornswoodGateReleaseAsks($Deployments) {
+    $main = $null
+    $hotfix = $null
+    foreach ($d in @($Deployments | Where-Object { $_ })) {
+        $p = $d.payload
+        if ($p -is [string]) { try { $p = $p | ConvertFrom-Json } catch { $p = $null } }
+        if ($p -and $p.queued) { continue }
+        $builds = $p -and ([string]$d.task -in '', 'deploy') -and [string]$p.content -cmatch '^[0-9a-f]{64}$' -and [string]$p.server -cin 'dev', 'main'
+        $ask = if ($builds) { $d } else { $false }
+        if ($p -and $p.hotfix -is [bool] -and $p.hotfix) { if ($null -eq $hotfix) { $hotfix = $ask } }
+        elseif ($null -eq $main) { $main = $ask }
+    }
+    return @($main, $hotfix | Where-Object { $_ })
+}
+
 # The words as one Windows command line. No word from a line may hold a
 # double quote or a backslash (Split-ThornswoodGateLine and the patterns
 # already refuse them); the broker's own paths hold backslashes but never end
@@ -181,6 +217,21 @@ function Join-ThornswoodGateArgs([string[]]$Words) {
         if ($w.Contains('"')) { throw ('a word for the command line holds a double quote: ' + $w) }
         if ($w.Contains('\') -and ($w -notmatch '^[A-Za-z]:\\' -or $w.EndsWith('\'))) { throw ('a word for the command line holds a backslash and is not a folder path of the broker''s own: ' + $w) }
         if ($w -eq '' -or $w.Contains(' ')) { $out += ('"' + $w + '"') } else { $out += $w }
+    }
+    return ($out -join ' ')
+}
+
+# A child the broker ran, as its gate.log STEP line names it (#8859): the
+# program without its folder or .exe, then its words, leaving out git's -C
+# and the folder after it, and with every path cut to its last part, so the
+# line says which step it was without the box's folders.
+function Get-ThornswoodGateStepName([string]$File, [string[]]$Words) {
+    $leaf = { param([string]$w) if ($w -match '^(?:[A-Za-z]:[\\/]|file:|/)') { return (($w.TrimEnd('\', '/') -split '[\\/]')[-1]) } else { return $w } }
+    $name = [IO.Path]::GetFileNameWithoutExtension((& $leaf $File))
+    $out = @($name)
+    for ($i = 0; $i -lt $Words.Count; $i++) {
+        if ($Words[$i] -ceq '-C') { $i++; continue }
+        $out += (& $leaf $Words[$i])
     }
     return ($out -join ' ')
 }

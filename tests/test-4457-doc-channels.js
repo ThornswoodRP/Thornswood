@@ -4,15 +4,16 @@
 
       node tests/test-4457-doc-channels.js
 
-  #4457. The factions page sent a Leader to the faction panel "in #seats",
-  and no #seats exists: each faction has its own seats channel. It also said
+  #4457. The factions page sent a Leader to a faction panel "in #seats",
+  and no #seats exists. Since #9838 there is no faction panel and no seats
+  channel: people join and leave in the game. The page also said
   traders did not yet buy and sell from a purse the server tracks, when each
   has one and what they buy is capped by it.
 
     A  every channel a page under docs/systems names (#name in its words, not
        in a code span or a link's address) is one docs/systems/discord.md
        lists as a channel;
-    B  the factions page names a faction's own seats channel, and no #seats;
+    B  the factions page names no seats channel;
     C  the factions page says traders buy and sell from their own purse, and
        links the Merchant's Guild page's section on it, which is there.
 
@@ -67,8 +68,7 @@ yes('and every one is on the Discord page' + (named.length ? ' (not: ' + named.j
 
 // ---- B and C. the factions page --------------------------------------------
 const factions = read(path.join(SYSTEMS, 'factions.md'));
-yes('the factions page names no #seats', !/(?<![\w-])#seats\b/.test(factions));
-yes('and names a faction\'s own seats channel', /#[a-z-]+-seats\b/.test(factions) && /own seats channel/.test(factions));
+yes('the factions page names no seats channel', !/#[a-z-]*seats\b/.test(factions));
 yes('the factions page no longer says traders have no purse', !/do not yet buy and sell/.test(factions));
 yes('it says each trader buys and sells from their own purse', /Each trader buys and sells from\s+their own purse/.test(factions));
 const link = /\]\(merchants-guild\.md#([a-z0-9-]+)\)/.exec(factions);

@@ -20,6 +20,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8')).split(CR).join('');
 const page = fs.readFileSync(path.join(REPO_DIR, 'docs', 'systems', 'classes', 'miner.md'), 'utf8').split(CR).join('');
@@ -27,9 +28,7 @@ const oresJson = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'game', 'data', 
 const buildOre = fs.readFileSync(path.join(REPO_DIR, 'scripts', 'dev', 'Build-OreTable.ps1'), 'utf8');
 const questPage = fs.readFileSync(path.join(REPO_DIR, 'docs', 'systems', 'quests.md'), 'utf8').split(CR).join('');
 const mineBuildings = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'game', 'data', 'mine-buildings.json'), 'utf8'));
-const population = require('../../game/data/npc-population.json');
-const compactPopulation = {keep: population.npcs.filter(r => r.keep).map(r =>
-  [r.ref,r.base,r.world||r.cell,r.pos,r.leash,r.returnMinutes,r.role,r.habitat,r.tier,r.cap,r.populationBucket,0,r.species])};
+const compactPopulation = require('../../tests/gamemode-tables').table('NPC_POPULATION_DATA');
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -58,11 +57,21 @@ function tableAfter(md, head) {
 const oresSrc = slice(gm, '  var ORES_BY_BASE = {', ';\n');
 let ORES = null;
 try { ORES = new Function('return ' + oresSrc.slice('  var ORES_BY_BASE = '.length).replace(/;$/, ''))(); } catch (e) { ORES = null; }
-yes('ORES_BY_BASE reads', !!ORES && Object.keys(ORES).length === 581);
+// 581 veins of the load order, the Dwemer wreckage's (#8415) once the
+// content plugin carries it, and the content plugin's six garnet and diamond
+// geodes (#4674).
+yes('ORES_BY_BASE reads', !!ORES && Object.keys(ORES).length === 581 + (oresJson.ores['18034:Thornswood-Content.esp'] ? 1 : 0) + 6);
+// #4674: Thornswood-Content.esp's garnet and diamond geodes, three shapes each.
+yes('the garnet and diamond geodes are in the table, three of each, master',
+    ['Garnet', 'Diamond'].every(function (n) {
+      return Object.keys(ORES || {}).filter(function (k) {
+        return ORES[k].name === n && /:Thornswood-Content\.esp$/.test(k) && ORES[k].rank === 'master';
+      }).length === 3;
+    }));
 const names = {};
 Object.keys(ORES || {}).forEach(function (k) { names[ORES[k].name] = ORES[k]; });
 
-const RARE = ['Ebony Ore', 'Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Stalhrim', 'Heart Stone'];
+const RARE = ['Ebony Ore', 'Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Garnet', 'Diamond', 'Stalhrim', 'Heart Stone'];
 const RANKS = ['novice', 'advanced', 'expert', 'master'];
 
 yes('every heart stone seam is master in the gamemode', Object.keys(ORES || {}).filter(function (k) {
@@ -106,10 +115,10 @@ function world(opts) {
   const Mathy = Object.create(Math);
   Mathy.random = function () { return rolls.length ? rolls.shift() : 0.99; };
   const stubs = {
-    mp: {
+    mp: standInEngine({
       get: function (id, key) { return store[id + '|' + key]; },
       set: function (id, key, v) { store[id + '|' + key] = v; }
-    },
+    }),
     log: function () {},
     Date: { now: function () { return clock.now; } },
     Math: Mathy,
@@ -124,7 +133,7 @@ function world(opts) {
     mining: function () { return false; },
     stopMining: function () { stopped++; },
     swinging: function () { return false; },
-    MINE_SESSION: {},
+    MINE_SESSION: {}, MINE_NEXT: {},
     MINE_TOOL: {},
     toolIdIn: function () { return 1; },
     miningGone: function () { return false; },
@@ -144,7 +153,9 @@ function world(opts) {
     SWING_MS: 2500,
     SWING_LAND_MS: 900,
     SWING_MINE: 'IdlePickaxeEnter',
-    swing: function (a, anim, done) { done(); }
+    swing: function (a, anim, done) { done(); },
+    // The swing in the air the pick's lift marks (#9512); nothing here reads it.
+    pickUp: function () { }
   };
   const keys = Object.keys(stubs);
   const fn = new Function(keys.join(', '), depositAll + '\n' + mineSrc +
@@ -176,7 +187,16 @@ if (lifted && ORES) {
     });
   });
   yes('every common seam comes back on the page\'s clock (' + checked + ' names' +
-      (wrong.length ? '; wrong: ' + wrong.join(', ') : '') + ')', checked === 11 && wrong.length === 0);
+      (wrong.length ? '; wrong: ' + wrong.join(', ') : '') + ')',
+      checked === Object.keys(names).filter(function (n) { return RARE.indexOf(n) < 0; }).length && checked >= 12 &&
+      wrong.length === 0);
+  // The Dwemer wreckage (#8415; Patrick, 7 Dec 2026, A): its plate is a seam
+  // at expert, in no tier, on the page's thirty minutes.
+  const plate = names['Large Dwemer Plate Metal'];
+  yes('the Dwemer wreckage gives Large Dwemer Plate Metal at expert, on thirty minutes',
+      !!plate && plate.rank === 'expert' && base.backMs('Large Dwemer Plate Metal') === 1800000);
+  yes('and is in no tier: its own seam can give a second plate and nothing else',
+      !!plate && (function () { const p = spread('Large Dwemer Plate Metal', 3); return p.same === 2000 && Object.keys(p.other).length === 0; })());
   yes('iron is fifteen minutes and quicksilver is not silver\'s ten',
       base.backMs('Iron Ore') === 900000 && base.backMs('Quicksilver Ore') === 1800000 &&
       base.backMs('Silver Ore') === 600000);
@@ -401,7 +421,9 @@ const PLACES = [
   { seam: 'Ruby', quest: 'gem', building: 'White Ridge Sanctum' },
   { seam: 'Sapphire', quest: 'gem', building: 'Highpoint Tower' },
   { seam: 'Emerald', quest: 'gem', building: 'Kolbjorn Barrow' },
-  { seam: 'Amethyst', quest: 'gem', building: 'Highpoint Tower' }
+  { seam: 'Amethyst', quest: 'gem', building: 'Highpoint Tower' },
+  { seam: 'Garnet', quest: 'gem', building: 'Fort Frostmoth' },
+  { seam: 'Diamond', quest: 'gem', building: 'White Ridge Barrow' }
 ];
 const ROWS = { ebony: { ask: 4, holds: 12, hours: 24 }, gem: { ask: 2, holds: 6, hours: 24 },
   stalhrim: { ask: 3, holds: 8, hours: 24 }, heartstone: { ask: 3, holds: 8, hours: 24 } };
@@ -411,10 +433,24 @@ Object.keys(mineBuildings.buildings).forEach(function (cell) {
   (buildingCell[b.name] = buildingCell[b.name] || []).push(cell);
 });
 function cellOfBuilding(name) { return (buildingCell[name] || []).length === 1 ? buildingCell[name][0] : null; }
-yes('each of Patrick\'s seven buildings is one building in mine-buildings.json, holding its seam',
+// Garnet and diamond (#4674): Bethesda placed no geode of either. Their
+// places hold Dragonborn's ruby geodes, which mine-buildings.json counts as
+// it measured them, and Thornswood-Last.esp turns every one of those into
+// the place's own gem (its manifest's onePlace.swapped, one row each).
+const lastPlugin = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'game', 'data', 'last-plugin.json'), 'utf8'));
+const turnedTo = {};
+((lastPlugin.onePlace || {}).swapped || []).forEach(function (r) {
+  if (r.was === 'Ruby') { turnedTo[r.is] = (turnedTo[r.is] || 0) + 1; }
+});
+const MADE_BY_LAST = { Garnet: true, Diamond: true };
+yes('each of Patrick\'s ' + PLACES.length + ' buildings is one building in mine-buildings.json, holding its seam ' +
+    '(garnet and diamond: every ruby geode there turned to theirs)',
     PLACES.every(function (p) {
       const cell = cellOfBuilding(p.building);
-      return !!cell && (mineBuildings.buildings[cell].ores[p.seam] || 0) >= 1;
+      if (!cell) { return false; }
+      const ores = mineBuildings.buildings[cell].ores;
+      if ((ores[p.seam] || 0) >= 1) { return true; }
+      return !!MADE_BY_LAST[p.seam] && (ores.Ruby || 0) >= 1 && turnedTo[p.seam] === ores.Ruby;
     }));
 
 const qBlock2 = slice(gm, '// ==== thornswood custom quests ====', '// ==== end thornswood custom quests ====');
@@ -430,7 +466,12 @@ if (ORES && qBlock2) {
   const orchardRows=require('../../game/data/merchant-orchard.json').sources;
   const orchardIds=new Map(orchardRows.map((row,i)=>[row.reference,0x6000000+i]));
   const unusedOrchard=function(){throw new Error('The rare-mine fixture must not work an orchard plot.');};
-  const ctx = { console: console, Map: Map, Set: Set, Math: Math, Number: Number, String: String,
+  // The swings' rolls (#4674's flawless roll), the next one first; with none
+  // left a swing rolls 0.99, the plain gem.
+  const rolls = [];
+  const rollMath = Object.create(Math);
+  rollMath.random = function () { return rolls.length ? rolls.shift() : 0.99; };
+  const ctx = { console: console, Map: Map, Set: Set, Math: rollMath, Number: Number, String: String,
     require: require,
     Buffer: Buffer, JSON: JSON, Object: Object, Array: Array, RegExp: RegExp, Error: Error,
     Date: { now: function () { return clock.now; } },
@@ -454,7 +495,7 @@ if (ORES && qBlock2) {
         }
       };
     }},
-    mp: {
+    mp: standInEngine({
       getServerSettings:()=>({}),
       writeFileWhole:unusedOrchard,
       getIdFromDesc:desc=>orchardIds.get(desc),
@@ -476,7 +517,7 @@ if (ORES && qBlock2) {
         props[id + '|' + key] = JSON.stringify(v);
       },
       getDescFromId: function (id) {return orchardRows[id-0x6000000]?.reference || '';}
-    },
+    }),
     log: function () { logged.push([].slice.call(arguments).join(' ')); },
     idOf: function () { return 0; },
     addItem: function (a, item, n) { inv[a + '|' + item] = (inv[a + '|' + item] || 0) + n; return true; },
@@ -577,12 +618,62 @@ if (ORES && qBlock2) {
       svc.mineRare(s, vein(cellOfBuilding('Raven Rock Mine')), seamOf('Stalhrim')) === 'This place is shut.');
   yes('a vein the server cannot place answers shut', svc.mineRare(s, 0x7fff, seamOf('Stalhrim')) === 'This place is shut.');
   svc.walkAway(s, 'stalhrim');
+
+  // ------------------------------------- the flawless roll (#4674, #9760) --
+  // Done when: "a master Miner can mine garnets and diamonds from their own
+  // geodes, with flawless as the rarer roll." One swing in five (a roll under
+  // 0.2) gives the flawless gem instead of the plain one, at every gem's place
+  // (#9760: the jewellery recipes ask for the other four flawless gems).
+  const FLAWLESS = { Amethyst: '6851e:Skyrim.esm', Emerald: '68520:Skyrim.esm', Ruby: '68522:Skyrim.esm',
+    Sapphire: '68523:Skyrim.esm', Garnet: '68521:Skyrim.esm', Diamond: '6851f:Skyrim.esm' };
+  const GEM_PLACE = { Amethyst: 'Highpoint Tower', Emerald: 'Kolbjorn Barrow', Ruby: 'White Ridge Sanctum',
+    Sapphire: 'Highpoint Tower', Garnet: 'Fort Frostmoth', Diamond: 'White Ridge Barrow' };
+  Object.keys(FLAWLESS).forEach(function (gem) {
+    const cell = cellOfBuilding(GEM_PLACE[gem]);
+    const opts = { gem: gem, traderRef: 9000 };
+    const f = actor++;
+    ranks[f + ':miner'] = 'master';
+    svc.offer(f, 'gem', opts);
+    rolls.push(0.1, 0.5, 0.19, 0.2, 0.99, 0);
+    for (let i = 0; i < 6; i++) { svc.mineRare(f, vein(cell), seamOf(gem)); }
+    yes(gem + ': rolls under 0.2 give the flawless ' + gem.toLowerCase() + ' and the rest the plain one (3 and 3)',
+        inv[f + '|' + FLAWLESS[gem]] === 3 && inv[f + '|' + ore(gem)] === 3);
+    yes(gem + ': turned in, the trader takes the plain ones first',
+        svc.turnIn(f, 'gem', 9000).ok === true && inv[f + '|' + ore(gem)] === 1 && inv[f + '|' + FLAWLESS[gem]] === 3);
+    const w = actor++;
+    ranks[w + ':miner'] = 'master';
+    svc.offer(w, 'gem', opts);
+    rolls.push(0.05, 0.05);
+    svc.mineRare(w, vein(cell), seamOf(gem));
+    svc.mineRare(w, vein(cell), seamOf(gem));
+    yes(gem + ': with only flawless ones drawn, the turn-in takes those',
+        inv[w + '|' + FLAWLESS[gem]] === 2 && svc.turnIn(w, 'gem', 9000).ok === true && inv[w + '|' + FLAWLESS[gem]] === 0);
+    const q = actor++;
+    ranks[q + ':miner'] = 'master';
+    svc.offer(q, 'gem', opts);
+    rolls.push(0.1, 0.1, 0.5);
+    for (let i = 0; i < 3; i++) { svc.mineRare(q, vein(cell), seamOf(gem)); }
+    yes(gem + ': walked away from, the work takes back both the plain and the flawless it gave',
+        inv[q + '|' + FLAWLESS[gem]] === 2 && inv[q + '|' + ore(gem)] === 1 && svc.walkAway(q, 'gem').ok === true &&
+        inv[q + '|' + FLAWLESS[gem]] === 0 && inv[q + '|' + ore(gem)] === 0);
+  });
+  {
+    // Ebony is no gem: no roll, the plain ore on every swing.
+    const e = actor++;
+    ranks[e + ':miner'] = 'master';
+    svc.offer(e, 'ebony', { traderRef: 9000 });
+    rolls.push(0);
+    svc.mineRare(e, vein(cellOfBuilding('Raven Rock Mine')), seamOf('Ebony Ore'));
+    yes('an ebony swing never rolls flawless: only the six gems have one', inv[e + '|' + ore('Ebony Ore')] === 1 &&
+        Object.keys(inv).filter(function (k) { return k.indexOf(e + '|') === 0 && inv[k]; }).length === 1);
+    svc.walkAway(e, 'ebony');
+  }
 }
 
 // ------------------------------------------------------ the pages agree ---
 const placeRows = tableAfter(page, '| Seam | The one place |');
-yes('the miner page names the seven places, as the server binds them',
-    placeRows.length === 7 && PLACES.every(function (p) {
+yes('the miner page names the ' + PLACES.length + ' places, as the server binds them',
+    placeRows.length === PLACES.length && PLACES.every(function (p) {
       return placeRows.some(function (r) {
         return p.seam.toLowerCase().indexOf(r[0].toLowerCase()) === 0 && r[1] === p.building;
       });

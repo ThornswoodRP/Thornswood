@@ -20,6 +20,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 
 const GM = path.join(__dirname, '..', 'game', 'gamemode.js');
 const src = fs.readFileSync(GM, 'utf8').replace(/\r\n/g, '\n');
@@ -56,7 +57,7 @@ function world() {
 }
 
 function load(w) {
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return w.online.slice(); }
       if (key === 'profileId') { return w.pid[id]; }
@@ -77,7 +78,7 @@ function load(w) {
     kick: function () { }, place: function () { return 0; }, makeProperty: function () { },
     callPapyrusFunction: function () { }, getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
     destroyActor: function () { }
-  };
+  });
   const http = {
     request: function (opts, cb) {
       const req = {

@@ -28,8 +28,8 @@ counts, and the item list sit.
 - [Apprentices](#apprentices)
 - [Benches, in one picture](#benches-in-one-picture)
 - [The tool of each trade](#the-tool-of-each-trade)
-- [The book on K](#the-book-on-k)
-- [The guides on K](#the-guides-on-k)
+- [The book in the Esc menu](#the-book-in-the-esc-menu)
+- [The guides in Help](#the-guides-in-help)
 - [Everything has a maker](#everything-has-a-maker)
 - [Names that are not a profession](#names-that-are-not-a-profession)
 - [Staff](#staff)
@@ -54,12 +54,12 @@ that makes two items from one craft is still one piece of work.
 Each rank hands one skill-tree point. See [Skill tree](skill-tree.md).
 
 A rank in a half you make things in also says what it just opened,
-counted the way the recipe book on K counts it: how many recipes sit at
+counted the way the recipe book in the Esc menu counts it: how many recipes sit at
 that rank, their kinds, and how many of them Skyrim lists at the bench
 (Patrick, 26 October 2026, #3149). The rest each carry a condition of
 their own, a spell or something to hold first:
 
-> You are now an Advanced Platewright. 1 skill point to spend, on K.
+> You are now an Advanced Platewright. 1 skill point to spend, in the Esc menu.
 > Advanced Platewright work opens 57 more recipes to you: armoured
 > boots, gauntlets, helmets, body armour, shields and other armour and
 > clothing. Skyrim lists 2 of them at the bench. The other 55 each
@@ -85,7 +85,7 @@ Under 15 rest, crafting is refused. The class verbs still happen, and
 they still cost the rest.
 
 Work done while somebody from your party is with you (the same
-building or cave, or outdoors near enough to be in your Near you
+building or cave, or outdoors near enough to be under your Near me
 list) banks 15% of a piece. At a whole piece it pays one extra. That is every
 seventh piece. Listed on a party and standing somewhere else pays
 nothing. See [People beside you](people.md).
@@ -108,7 +108,8 @@ Your own half, at or under your rank. It is made, and the work counts
 on that half.
 
 Your sister half, up to novice. It is made. It does not climb that
-half past novice unless a master of that half has you as an apprentice.
+half past novice unless a master of that half has you as an apprentice,
+and then only as far as Advanced.
 An Edgewright can beat out novice plate. A steel cuirass is not novice
 plate.
 
@@ -163,13 +164,14 @@ page.
 
 ## Apprentices
 
-The rules, the two arrangements, and what a taught novice can and
+The rules, the three arrangements, and what a taught novice can and
 cannot make are [Masters and apprentices](apprenticeship.md).
 
 A master decides who, and can end it. Nobody is owed one. The sister
-half, past novice, needs a master of that half and does not use one
-of the two outside trades. An outside trade is a novice list, twice
-in a life, and it never climbs.
+half, past novice, needs a master of that half, climbs to Advanced and
+no further, and does not use one of the two outside trades. An outside
+trade is a novice list, twice in a life, and it never climbs. A master
+of a class can also teach that class at novice, once in a life.
 
 ## Benches, in one picture
 
@@ -208,6 +210,7 @@ are made by whoever the bench opens for.
 | Alchemy lab | Blightbrewer or Physicker, from novice |
 | Arcane enchanter | Bladebinder or Wardweaver, from novice |
 | Staff enchanter | Bladebinder or Wardweaver, from novice |
+| Soul gem bench | Wardweaver or Bladebinder, from novice |
 | Sharpening wheel | Shut for everybody. Tempering is cut, and a piece is mended with a repair kit |
 | Skyforge | Platewright, at advanced |
 | Dawnguard bench | Woodwright, at advanced |
@@ -217,6 +220,11 @@ are made by whoever the bench opens for.
 | Armour table | Shut for everybody. Tempering is cut, and a piece is mended with a repair kit |
 | Aetherium forge | Shut for everybody. Nobody works it |
 | Smelter | Platewright or Edgewright, from novice |
+| Writing desk | A Mage, for the spell tomes of their own school, from novice |
+
+The forge also opens for a master of any trade, to make the crafting
+stations of that trade for a home, with a Smith there. [Property](property.md)
+says which.
 
 A cooking spit is a cookpot: the same recipes, so it opens for the
 Hearthcook and nobody else. Boiling water there is not cooking, and
@@ -268,21 +276,21 @@ The hammer is the one thing at a forge that needs no hammer, so a smith
 whose hammer broke can always forge another. Every other tool is
 another trade's work, so the chain always ends at a smith.
 
-## The book on K
+## The book in the Esc menu
 
-Press K. The recipe book has a column for your half, a column for the
+Press Escape, then Recipes under You. The recipe book has a column for your half, a column for the
 sister half, and a column for each half a master has taught you. It
 shows kinds and counts, not every garment. The full item rows are the
 lists linked from each sub-profession.
 
 A mage sees the spell book there instead.
 
-## The guides on K
+## The guides in Help
 
-Press K, Profession guides. Every profession has a page, one tab
-each, and it opens on your own (Patrick, 22 Oct, A on #3165). It is
-there while you create a character too, before Home, so a profession
-can be read before it is picked. A page says three things:
+Press Escape, then Help and Profession guides. Every profession has a page, one tab
+each (Patrick, 22 Oct, A on #3165), drawn as tables since the Esc menu's
+round 7 look. The panel that makes a character has the same facts written
+out, so a profession can be read before it is picked. A page says three things:
 
 - What it makes: each half, the benches it works at and the rank each
   opens at, its families with how many rows sit at each rank, and the
@@ -299,8 +307,8 @@ The facts are read out of `game\data\recipes.json`,
 `game\data\mine-buildings.json`, `game\data\hunts.json` and the
 gamemode's bench table, maneuvers and tuning by
 `scripts\dev\Build-ProfessionGuides.js`, which writes them into a file of
-their own, `game\ui\thornswood-profession-guides.js`, that the K panel
-reads when it draws a page. It is a step of the content chain, so a content
+their own, `game\ui\thornswood-profession-guides.js`, that both
+read when they draw a page. It is a step of the content chain, so a content
 build rebuilds the guides with the tables they come from;
 `game\tests\test-3165-profession-guides.js` fails while the page is behind.
 
@@ -318,14 +326,14 @@ fails when something new is handed out that nobody makes.
 
 ## Names that are not a profession
 
-Bard, merchant, priest, scholar and thief are not picked on K. They
+Bard, merchant, priest, scholar and thief are not picked in the Esc menu. They
 grant no recipe, no verb and no rank. Bardic rest is on
 [People beside you](people.md). The merchant NPCs belong to the
 [Merchant's Guild](merchants-guild.md).
 
 ## Staff
 
-Staff have a crafting card on the Office page of K. They pick somebody
+Staff have a crafting card on the Office tab of the Esc menu. They pick somebody
 in the world and see every class, half and school that person holds, its
 rank, and the work counted toward the next. Raise moves one rank, the
 way the work would: the same ceilings hold, so a taught trade stays at
@@ -355,7 +363,7 @@ ingredients on the recipes (#6726). Smelting is a smith's
 and tanning is the Platewright's, as above, and neither is one of the
 two outside trades. A master takes someone on in the sister half or
 in an outside trade from the look prompt, and either of them ends it on
-the K panel. See [Masters and apprentices](apprenticeship.md).
+the Esc menu. See [Masters and apprentices](apprenticeship.md).
 
 The crafting menu at a bench lists only what the craft gate would let
 you make there: your profession, your half and its rank, the sister

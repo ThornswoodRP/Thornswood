@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Runs, before a push, the gate harnesses this branch's change can reach,
-  from main's nightly map, in a cloud container or on a PC (#5183).
+  from main's newest gate map, in a cloud container or on a PC (#5183).
 
 .DESCRIPTION
       pwsh scripts/dev/Check-Change.ps1
@@ -13,7 +13,8 @@
   learned from the shares, a round trip of six minutes and six Windows jobs
   each time. The same harnesses the shares would run can run here first.
 
-  WHAT IT RUNS. Main's newest nightly map (.github\workflows\gate-map.yml,
+  WHAT IT RUNS. Main's newest gate map (the merge queue's newest build or
+  .github\workflows\gate-map.yml's nightly trace, whichever is newer,
   fetched by scripts\dev\Gate-Map.ps1 -Fetch), the same pick the pull
   request's shares make (scripts\dev\Affected-Harnesses.js pick, from the
   traced tree to this checkout's HEAD), and those harnesses through
@@ -34,13 +35,30 @@
   edits not yet committed are not part of it; it stops when a tracked file
   has any.
 
+  THE CONTENT BUILD (#9745). The content plugin and every table read out of
+  the load order are built on the box and ignored by git (#5191), so a
+  fresh worktree has none of them, and every harness that reads one fails as
+  if the change had broken it: on 21 Dec 2026 a run in a new worktree on One
+  failed 361 harnesses and left 152 not run, for a change to
+  Update-Checkout.ps1. The shares lay main's newest build before they run a
+  harness (scripts\release\Get-ContentBuild.ps1 -Newest) and build the
+  tables that need no game from the checkout over it
+  (scripts\release\Rebuild-RunnerTables.ps1), so this does the same, with
+  the token, before the first harness. When it cannot (no token, or either
+  script fails), it stops with exit 2 and says which, running nothing. A
+  lay can write over a file git keeps (the cut decisions, content-tables.json
+  "committed", which it then names as DECIDED); every such file the lay
+  wrote is put back to HEAD's when this ends, so the checkout is left as it
+  was committed. -List lays nothing.
+
   NO MAP. When no map can be fetched (no token, no nightly run yet, or the
   pick cannot use it) it runs the whole gate, about an hour on four cores,
   and says why first. -List says what it would run without running it.
 
   The token comes from GITHUB_TOKEN, GH_TOKEN, or gh auth token, in that
   order, and only reaches Gate-Map.ps1, through GATE_MAP_TOKEN, which that
-  script takes out of the environment at once; no harness gets it, nor
+  script takes out of the environment at once, and Get-ContentBuild.ps1,
+  through GH_TOKEN for that one call; no harness gets it, nor
   GITHUB_TOKEN or GH_TOKEN, as on GitHub. tests\test-5183-check-change.ps1
   holds all of this.
 
@@ -60,6 +78,26 @@ if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition 
 $Repo = Split-Path -Parent (Split-Path -Parent $Here)
 function Say([string]$m) { Write-Host $m }
 function Stop-Here([string]$m) { Say ('STOP. ' + $m); exit 2 }
+# Every file git keeps that the content build's lay wrote over, put back to
+# HEAD's (THE CONTENT BUILD above). The lay names what it wrote in
+# temp/content-laid.json, and Rebuild-RunnerTables.ps1 what it rebuilt.
+$script:Laying = $false
+function Restore-LaidTracked {
+    if (-not $script:Laying) { return }
+    $script:Laying = $false
+    $rec = Join-Path $Repo 'temp/content-laid.json'
+    if (-not (Test-Path -LiteralPath $rec)) { return }
+    $j = [IO.File]::ReadAllText($rec) | ConvertFrom-Json
+    $names = @()
+    if ($j.files) { $names += @($j.files.PSObject.Properties.Name) }
+    if ($j.rebuilt) { foreach ($step in $j.rebuilt.PSObject.Properties) { $names += @($step.Value | ForEach-Object { [string]$_ }) } }
+    $names = @($names | Where-Object { $_ } | Sort-Object -Unique)
+    if (-not $names.Count) { return }
+    $changed = @(& git -C $Repo diff --name-only HEAD -- @names 2>$null | Where-Object { $_ })
+    if (-not $changed.Count) { return }
+    & git -C $Repo checkout -q HEAD -- @changed
+    Say ('Put back to HEAD''s, after the content build wrote over them: ' + ($changed -join ', ') + '.')
+}
 
 $Tokens = 'GITHUB_TOKEN', 'GH_TOKEN'
 $kept = @{}
@@ -89,6 +127,7 @@ try {
         $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
         try { $token = "$(& gh auth token 2>$null)".Trim() } finally { $ErrorActionPreference = $old }
     }
+    $layToken = $token
     if (-not $token) {
         Say 'The whole gate runs: there is no token to fetch main''s gate map with (GITHUB_TOKEN, GH_TOKEN or gh auth login).'
     } else {
@@ -120,6 +159,23 @@ try {
     Say ''
     Say ('{0} of the gate''s {1} harnesses for {2}.' -f $run.Count, $gate.Count, $head.Substring(0, 12))
     if ($List) { foreach ($n in $run) { Say ('  ' + $n) }; exit 0 }
+
+    # ---- the content build the shares lay (THE CONTENT BUILD above)
+    if (-not $layToken) { Stop-Here 'there is no token to fetch the content build the shares lay with (GITHUB_TOKEN, GH_TOKEN or gh auth login), and without it every harness that reads built content fails as if this change broke it.' }
+    $release = Join-Path (Split-Path -Parent $Here) 'release'
+    Say ''
+    Say 'Laying the content build the shares lay (Get-ContentBuild.ps1 -Newest).'
+    $script:Laying = $true
+    $env:GH_TOKEN = $layToken
+    try {
+        & (Join-Path $release 'Get-ContentBuild.ps1') -Newest 2>&1 | ForEach-Object { Say ([string]$_) }
+        $laidCode = $LASTEXITCODE
+    } finally { Remove-Item -LiteralPath Env:GH_TOKEN -ErrorAction SilentlyContinue }
+    $layToken = $null
+    if ($laidCode -ne 0) { Stop-Here ('the content build the shares lay could not be laid (Get-ContentBuild.ps1 -Newest ended ' + $laidCode + '; the lines above say why), and without it every harness that reads built content fails as if this change broke it.') }
+    & (Join-Path $release 'Rebuild-RunnerTables.ps1') 2>&1 | ForEach-Object { Say ([string]$_) }
+    if ($LASTEXITCODE -ne 0) { Stop-Here ('the tables that need no game could not be built from this checkout over the content build (Rebuild-RunnerTables.ps1 ended ' + $LASTEXITCODE + '; the lines above say why).') }
+    Say ''
 
     $code = 0
     if ($run.Count) {
@@ -171,6 +227,7 @@ try {
     Say 'Everything this change reaches passed. Push it.'
     exit 0
 } finally {
+    Restore-LaidTracked
     Pop-Location
     foreach ($n in $kept.Keys) { [Environment]::SetEnvironmentVariable($n, $kept[$n]) }
 }

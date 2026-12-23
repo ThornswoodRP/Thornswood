@@ -8,9 +8,10 @@
 // Its functions, given before it loads any other module, so a module that
 // needs this one back finds them (a function is there from the top of its
 // file).
-module.exports = { changeOffice, departed, officesForDoor, standing, supportersByRole };
+module.exports = { accountOfProfile, changeFaction, changeOffice, departed, officesForDoor, standing, supportersByRole, staffRoleCatalog };
 
 const { cfg } = require('./config');
+const { supporterRoles } = require('./pages');
 const { jsonFile } = require('./store');
 const { BANS_BROKEN_WHY, bansNow, modLog } = require('./staff');
 const { standCache, standGood, standingCached, within } = require('./auth');
@@ -73,7 +74,7 @@ async function memberOf(discordId) {
   const all = await guildMembers();
   if (all) {
     const hit = all[String(discordId)];
-    if (hit) return { ok: true, status: 200, body: hit };
+    if (hit) return { ok: true, status: 200, body: hit, checkedAt: membersCache.at };
     /* Absent from a COMPLETE list means not in the server, which is a 404 and
        is the one answer callers treat as certain. A list of exactly 1000 is
        the page limit rather than the whole guild, so it proves nothing about
@@ -82,7 +83,9 @@ async function memberOf(discordId) {
       return { ok: false, status: 404, code: 10007, body: null, why: 'not found' };
     }
   }
-  return await discordGet('/guilds/' + cfg.discord.guildId + '/members/' + discordId);
+  const one = await discordGet('/guilds/' + cfg.discord.guildId + '/members/' + discordId);
+  if (one.ok) one.checkedAt = Date.now();
+  return one;
 }
 
 /* What this person is allowed to do, decided by their roles in the Discord and
@@ -90,7 +93,7 @@ async function memberOf(discordId) {
    everything away at once, which is the whole reason for doing it this way. */
 async function standing(discordId) {
   const out = { id: String(discordId), inGuild: false, banned: false,
-                admin: false, play: false, dev: false, roles: [], name: '', avatar: '' };
+                admin: false, play: false, dev: false, roles: [], roleCheckedAt: 0, name: '', avatar: '' };
 
   /*
     THE FILE FIRST, AND BEFORE EVERY OTHER BRANCH.
@@ -133,10 +136,15 @@ async function standing(discordId) {
         if (me.user && me.user.avatar) out.avatar = String(me.user.avatar);
         const names = await roleNames();
         out.roles = (me.roles || []).map((id) => names[id]).filter(Boolean);
+        if (r.checkedAt && names.checkedAt && Array.isArray(me.roles) && me.roles.every((id) => typeof names[id] === 'string')) {
+          out.roleCheckedAt = r.checkedAt;
+        }
         out.staffRole = holdsStaffRole(out.roles);
         out.businessOwner = holdsNamedRole(out.roles, 'Business Owner');
         out.leads = leaderRoles(out.roles);
+        out.factions = factionsHeld(out.roles, names);
         out.devRole = holdsNamedRole(out.roles, 'Dev');
+        out.tier = tierOf(out.roles);
       } else if (r.status !== 404 || r.code !== 10007) {
         out.lookupFailed = r.why || 'Discord did not confirm membership';
       }
@@ -165,6 +173,9 @@ async function standing(discordId) {
   if (m.user && m.user.avatar) out.avatar = String(m.user.avatar);
   const names = await roleNames();
   out.roles = (m.roles || []).map((id) => names[id]).filter(Boolean);
+  if (r.checkedAt && names.checkedAt && Array.isArray(m.roles) && m.roles.every((id) => typeof names[id] === 'string')) {
+    out.roleCheckedAt = r.checkedAt;
+  }
   const has = (list) => (list || []).some((n) => out.roles.indexOf(n) >= 0);
   // The role as well as the file. Either one is a ban, because the role is
   // what a moderator reaches for in Discord and the file is what survives
@@ -183,7 +194,9 @@ async function standing(discordId) {
   out.staffRole = holdsStaffRole(out.roles);
   out.businessOwner = holdsNamedRole(out.roles, 'Business Owner');
   out.leads = leaderRoles(out.roles);
+  out.factions = factionsHeld(out.roles, names);
   out.devRole = holdsNamedRole(out.roles, 'Dev');
+  out.tier = tierOf(out.roles);
   return out;
 }
 
@@ -194,15 +207,60 @@ async function standing(discordId) {
   alone. st.dev is not the same thing: the hand written admins list sets it
   for an account that holds no role at all.
 */
+// Council edits only staff roles the site is configured to recognize.
+function staffRoleCatalog(access) {
+  const admin = new Set(access?.admin || []);
+  const staff = new Set(access?.dev || []);
+  const build = new Set(access?.devBuild || []);
+  const council = (name) => typeof name === 'string' && /^(?:Owner$|Co[- ]Owner$|Lead(?: |$))/i.test(name);
+  const recognized = new Set(['Dev', 'Gamemaster', 'Trial Gamemaster', 'Loremaster',
+    'Moderator', 'Content Creator', 'Support']);
+  const excluded = new Set(['Member', 'Playtester', 'Milk Drinker', 'Talos Worshiper', 'Thalmor Boot-Licker',
+    'Sweetroll Thief', 'Banned', '@everyone']);
+  const configured = new Set([...admin, ...staff, ...build,
+    ...(access?.play || []).filter((name) => council(name) || recognized.has(name))]);
+  return [...configured].filter((name) => typeof name === 'string' && name.length > 0 && name.length <= 100 && !excluded.has(name))
+    .map((name) => ({ name, tier: admin.has(name) ? 'admin' : staff.has(name) ? 'staff' : 'member', council: council(name) }));
+}
 function holdsStaffRole(roles) {
   const mine = Array.isArray(roles) ? roles : [];
   const staff = [].concat(cfg.access.admin || [], cfg.access.dev || []);
   return staff.some((n) => mine.indexOf(n) >= 0);
 }
 
+// The highest Patreon tier these roles give, by its role's name, '' for none.
+function tierOf(roles) {
+  const mine = Array.isArray(roles) ? roles : [];
+  return supporterRoles().find((r) => mine.indexOf(r) >= 0) || '';
+}
 function holdsNamedRole(roles, name) {
   const mine = Array.isArray(roles) ? roles : [];
   return mine.indexOf(name) >= 0;
+}
+
+/*
+  THE FACTIONS AN ACCOUNT IS IN (#8110). A faction's member role is its short
+  name, its Officer role that name and " Officer", and its Leader role that
+  name and " Leader" (bot/Apply-Discord.py FACTION_MEMBERS, bot_factions.py
+  faction_role), so a role is a faction's when the server has a Leader role
+  of the same name: read by that shape, as leaderRoles is, rather than from a
+  second list of the factions. Holding any of the three is being in it. The
+  game reads this through /api/allowed for the tier 5 dungeons only a
+  faction may fight for, and for the base the winner keeps.
+  names: every role name in the server.
+*/
+function factionsHeld(roles, names) {
+  const mine = Array.isArray(roles) ? roles : [];
+  const all = new Set(Object.values(names || {}));
+  const out = [];
+  for (const n of mine) {
+    if (typeof n !== 'string') continue;
+    const m = /^([^\n]{1,96}) (Leader|Officer)$/.exec(n);
+    const faction = m ? m[1] : n;
+    if (!all.has(faction + ' Leader') || out.indexOf(faction) >= 0) continue;
+    out.push(faction);
+  }
+  return out;
 }
 
 /*
@@ -431,8 +489,9 @@ function accountOfProfile(linked, pid) {
   o: { by, byName, who, whoName, office, hold, give } from the game server,
   by and who profiles. Answers { ok, said }: said is the sentence for the
   Jarl, already in plain words. Every rule is checked here again, whatever
-  the game checked: the asker holds that hold's Jarl role, alone, and the
-  office is one of the three a Jarl gives.
+  the game checked: the asker holds that hold's Jarl role, alone, or is
+  staff, who name the offices of any hold (Patrick, R239), and the office is
+  one of the three a Jarl gives.
 */
 async function changeOffice(o, server) {
   const office = String((o && o.office) || '');
@@ -446,16 +505,17 @@ async function changeOffice(o, server) {
   const linked = jsonFile(LINKED, {});
   const byAcct = accountOfProfile(linked, o && o.by);
   const whoAcct = accountOfProfile(linked, o && o.who);
-  if (!byAcct) return { ok: false, said: 'Your character is not linked to a Discord account, so nobody can tell whether you are Jarl.' };
+  if (!byAcct) return { ok: false, said: 'Your character is not linked to a Discord account, so nobody can tell whether you may.' };
   if (!whoAcct) return { ok: false, said: whoName + ' is not linked to a Discord account, so the role has nobody to go to.' };
   // Asked fresh: a Jarl role taken a minute ago is taken now.
   standCache.delete(byAcct);
   const st = await standingCached(byAcct);
   if (st.lookupFailed) return { ok: false, said: 'Discord could not be asked just now. Try again in a minute.' };
-  if (st.banned || officesOf(st.roles).jarl.indexOf(hold) < 0) {
-    return { ok: false, said: 'Only the Jarl of ' + town + ' gives its offices.' };
+  const jarl = officesOf(st.roles).jarl.indexOf(hold) >= 0;
+  if (st.banned || (!jarl && !st.staffRole)) {
+    return { ok: false, said: 'Only the Jarl of ' + town + ' or staff give its offices.' };
   }
-  const holders = await jarlRoleHolders();
+  const holders = st.staffRole ? {} : await jarlRoleHolders();
   const twice = holders ? (holders[hold] ? holders[hold].size > 1 : false)
     : clashLast.some((c) => c.hold === hold);
   if (twice) {
@@ -472,7 +532,7 @@ async function changeOffice(o, server) {
   const has = (m.body.roles || []).map(String).indexOf(String(roleId)) >= 0;
   if (give && has) return { ok: false, said: whoName + ' already holds ' + role + '.' };
   if (!give && !has) return { ok: false, said: whoName + ' does not hold ' + role + '.' };
-  const reason = (give ? 'Given' : 'Taken') + ' by ' + byName + ', Jarl of ' + town + ', in the game';
+  const reason = (give ? 'Given' : 'Taken') + ' by ' + byName + (jarl ? ', Jarl of ' + town : ', staff') + ', in the game';
   const w = await discordWrite(give ? 'PUT' : 'DELETE',
     '/guilds/' + cfg.discord.guildId + '/members/' + whoAcct + '/roles/' + roleId, reason);
   if (!w.ok) {
@@ -484,10 +544,67 @@ async function changeOffice(o, server) {
   standCache.delete(whoAcct);
   standGood.delete(whoAcct);
   membersCache = { at: 0, byId: null };
-  modLog({ did: 'office', from: server || 'main', give, office, hold, role,
+  modLog({ did: 'office', from: server || 'main', give, office, hold, role, staff: !jarl,
            by: Number(o.by) || 0, byName, byAccount: byAcct, who: Number(o.who) || 0, whoName, whoAccount: whoAcct });
   return { ok: true, said: give ? whoName + ' holds ' + role + ' now. The role is set in Discord.'
                                 : whoName + ' no longer holds ' + role + '. The role is taken in Discord.' };
+}
+
+/*
+  WHO IS IN A FACTION, FROM THE GAME. Patrick, 21 Dec 2026: a faction's Leader
+  adds and removes its people in the game only, and the bot sets the Discord
+  role. The faction's book in the game is the truth, and this makes one
+  account's roles what the book says: rank 'member' holds the faction's role
+  ("Companions"), 'officer' its Officer role too ("Companions Officer"), and
+  '' neither.
+
+  o: { leader, who, whoName, rank } from the game server: leader the faction's
+  Leader role, who a profile. Answers { ok, said }. ok means there is nothing
+  left to do, so it is also the answer for somebody with no Discord account
+  here, or not in the Discord any more; the game asks again later for a no.
+
+  Dev and main are two worlds and one Discord, so only main's books set a role:
+  a faction joined on dev is a test.
+
+  A faction's three roles are its name, its name and " Leader", and its name
+  and " Officer" (bot/Apply-Discord.py). All three have to be there, and the
+  two given here have to carry no permission of their own, so no other role
+  that happens to end in Leader is ever a faction's.
+*/
+async function changeFaction(o, server) {
+  const leader = String((o && o.leader) || ''), rank = String((o && o.rank) || '');
+  if (leaderRoles([leader]).length !== 1 || ['', 'member', 'officer'].indexOf(rank) < 0) {
+    return { ok: false, said: 'That is no faction.' };
+  }
+  if (server === 'dev') return { ok: true, said: 'The dev server sets no faction roles.' };
+  const name = leader.slice(0, -' Leader'.length);
+  const whoName = String((o && o.whoName) || '').slice(0, 60) || 'Profile ' + (Number(o && o.who) || 0);
+  const acct = accountOfProfile(jsonFile(LINKED, {}), o && o.who);
+  if (!acct) return { ok: true, said: whoName + ' is not linked to a Discord account.' };
+  const got = await discordGet('/guilds/' + cfg.discord.guildId + '/roles');
+  if (!got.ok || !Array.isArray(got.body)) return { ok: false, said: 'Discord could not be asked: ' + (got.why || 'an unreadable answer') };
+  const named = (n) => got.body.filter((r) => r && r.name === n)[0];
+  const member = named(name), officer = named(name + ' Officer');
+  if (!named(leader) || !member || !officer || String(member.permissions) !== '0' || String(officer.permissions) !== '0') {
+    return { ok: false, said: name + ' has no member and Officer role in the Discord. Staff make them with the Discord builder.' };
+  }
+  // Their roles as they are now, never the member list's of up to a minute ago.
+  const m = await discordGet('/guilds/' + cfg.discord.guildId + '/members/' + acct);
+  if (!m.ok) {
+    return m.status === 404 && m.code === 10007 ? { ok: true, said: whoName + ' is not in the Discord.' }
+      : { ok: false, said: 'Discord could not be asked: ' + (m.why || m.status) };
+  }
+  const held = (m.body.roles || []).map(String);
+  const reason = whoName + (rank ? ' is ' + (rank === 'officer' ? 'an officer' : 'a member') + ' of ' : ' has left ') + name + ' in the game';
+  for (const [role, should] of [[member, !!rank], [officer, rank === 'officer']]) {
+    if ((held.indexOf(String(role.id)) >= 0) === should) continue;
+    const w = await discordWrite(should ? 'PUT' : 'DELETE', '/guilds/' + cfg.discord.guildId + '/members/' + acct + '/roles/' + role.id, reason);
+    if (!w.ok) return { ok: false, said: 'Discord did not take the change to ' + role.name + ': ' + w.why };
+  }
+  standCache.delete(acct);
+  standGood.delete(acct);
+  membersCache = { at: 0, byId: null };
+  return { ok: true, said: reason + '.' };
 }
 
 /*

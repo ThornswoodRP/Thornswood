@@ -27,6 +27,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const SRC = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
@@ -107,7 +108,7 @@ function rig(startAt, g) {
     writeState: function (id) { redrawn.push(id); }
   };
   g.__thornswoodBeds = { off: function (id) { off.push(id); return ''; } };
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return Object.keys(store).map(Number).filter(function (id) { return !gone[id]; }); }
@@ -115,13 +116,14 @@ function rig(startAt, g) {
       return store[id];
     },
     set: function (id, key, v) { store[id] = JSON.parse(JSON.stringify(v)); }
-  };
+  });
   const FakeDate = { now: function () { return clock.now; } };
+  // The load order's worldspaces (#7805): the rig's one cell is out of doors.
   const api = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
+    'guard', 'notify', 'say', 'WORLDSPACES', needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
     g, mp, FakeDate, { log: function () { } }, function () { return 0; }, function () { },
     function (n, f) { named[n] = f; return f; },
-    function () { }, function (id, line) { said.push({ id: id, line: line }); });
+    function () { }, function (id, line) { said.push({ id: id, line: line }); }, new Set(['cell:X.esm']));
   return {
     N: api, g: g, mp: mp, store: store, clock: clock, said: said, redrawn: redrawn, off: off,
     tick: function () { named.needsTick(); },
@@ -377,8 +379,8 @@ const needsG = {};
 const needsStore = {};
 const needsNamed = {};
 const needs = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-  'guard', 'notify', 'say', needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
-  needsG, {
+  'guard', 'notify', 'say', 'WORLDSPACES', needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
+  needsG, standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -386,12 +388,14 @@ const needs = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval',
       return needsStore[id];
     },
     set: function (id, key, v) { needsStore[id] = JSON.parse(JSON.stringify(v)); }
-  }, FakeDate, { log: function () { } }, function () { return 0; }, function () { },
+  }), FakeDate, { log: function () { } }, function () { return 0; }, function () { },
   function (n, f) { needsNamed[n] = f; return f; }, function () { },
-  function (id, text) { told.push({ id: id, text: text }); });
+  function (id, text) { told.push({ id: id, text: text }); },
+  // The load order's worldspaces (#7805): Tamriel, where the tundra is.
+  new Set([TUNDRA]));
 
 function boot() {
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -405,7 +409,7 @@ function boot() {
     },
     getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
     lookupEspmRecordById: function (id) { return RECORDS[id] || null; }
-  };
+  });
   const box = {
     console: { log: function () { } }, require: require, mp: mp, Date: FakeDate,
     BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_NAME: BUILDING_NAME, WAY_OUT: {},

@@ -29,9 +29,16 @@
        the file still verifies and loads again
     K  the books: a book they own is disbanded with its ledger entries, their
        membership and their chat lines go, and when they last left
+    O  the social block (#7835): their profile comes off every other
+       character's friends, muted, textOff and namesOff, and every journal
+       share with them ends; somebody else's stay, and a character holding
+       nothing of theirs is not written
     M  the guild traders' ledger, as the NPC startup reads the purses
        (#2652): their supply waits go and a trade waiting on them is cleared,
        somebody else's stay, and every purse and shelf is the same
+       A trader the guild no longer places is not in the world: they are
+       passed by on the engine's own words for it, the traders after them
+       are still checked, and any other refusal stops the part (#9884)
     L  the log says counts and nothing else
     W  a part that cannot write waits, alone, for the next start; a list that
        is not one releases nothing and is left; settings that will not read
@@ -60,6 +67,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const crypto = require('crypto');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO = path.join(__dirname, '..', '..');
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(REPO, 'game', 'gamemode.js'), 'utf8')).split(String.fromCharCode(13)).join('');
@@ -89,6 +97,7 @@ const parts = {
   stalls: slice('// ==== thornswood market stalls ====', '// ==== end thornswood market stalls ===='),
   carts: slice('// ==== thornswood trade carts ====', '// ==== end thornswood trade carts ===='),
   books: slice('/* BOOKS-START */', '// ==== thornswood chat commands ===='),
+  social: slice('// ==== thornswood social:', '// ==== end thornswood social ====', true),
   // The staff block asks for the restraints part (#6845): freezes and
   // silences of a released character. It loads on the chat commands and the
   // actor placing helpers, as test-4932-no-self-lift.js loads it.
@@ -96,6 +105,7 @@ const parts = {
   commands: slice('const WORDS = [', '// ==== end thornswood chat commands ====', true),
   staff: slice('// ==== thornswood staff ====', '// ==== end thornswood staff ====', true),
   purses: slice('function npcMerchantManifest(', '// NPC MERCHANT PURSES END'),
+  events: slice('// ==== thornswood events register ====', '// ==== end thornswood events register ===='),
   startup: slice('// NPC SERVER STARTUP BEGIN', '// NPC SERVER STARTUP END', true),
   waiting: slice('// NPC SERVER STARTUP END', '// ==== thornswood custom quests ====')
 };
@@ -120,6 +130,12 @@ yes('R2 the trade carts block asks for its part once, as it loads, after the shi
     gm.indexOf('// ==== thornswood trade carts ====') > gm.indexOf('// ==== end thornswood trade ships ====') &&
     gm.indexOf('// ==== end thornswood trade carts ====') < gm.indexOf('/* BOOKS-START */'));
 yes('R2 the books ask for theirs as they start', parts.books.indexOf("g.__thornswoodRelease('books', api.release)") >= 0);
+yes('R2 the social block asks for its part once, as it loads, after the books and before the staff block (#7835)',
+    parts.social.split("g.__thornswoodRelease('social', releaseDeleted)").length === 2 &&
+    gm.indexOf('// ==== thornswood social:') > gm.indexOf('/* BOOKS-START */') &&
+    gm.indexOf('// ==== end thornswood social ====') < gm.indexOf('// ==== thornswood staff ===='));
+yes('R2 and before its tick, which would read a record first', parts.social.indexOf("g.__thornswoodRelease('social', releaseDeleted)") <
+    parts.social.indexOf("g.__thornswoodSocialTimer = setInterval("));
 yes('R3 property lets go before rolesRead, which would name the character in the log',
     parts.property.indexOf("g.__thornswoodRelease('property', release)") < parts.property.lastIndexOf('rolesRead();'));
 yes('R2 the NPC startup asks for the merchants\' part once the purses are read (#2652)',
@@ -128,6 +144,7 @@ yes('R4 and every part waiting is said once, after the NPC startup, the last blo
     parts.waiting.indexOf('__thornswoodReleaseWaiting();') > 0 && parts.books.indexOf('__thornswoodReleaseWaiting();') < 0);
 
 // ------------------------------------------------------------- stand-ins --
+const [CELL_A, CELL_B] = Object.keys(require('../gamemode-tables/JAIL_DOOR.json'));
 const ME = '111111111111111111', YOU = '222222222222222222';
 const P1 = 5001, P2 = 5002, PY = 6001, PZ = 6002;     // P1 and P2 are theirs; PY and PZ are not
 const A1 = 0xff000a01, A2 = 0xff000a02, AY = 0xff000a09;  // form ids: theirs, theirs, yours
@@ -186,7 +203,33 @@ function cartsRegister() {
   return T.saveRegister(reg);
 }
 
+/*
+  The world's characters and what the social block keeps on each (#7835),
+  as the engine holds them: a property comes back as a new copy on every
+  read. AY (PY) has P1 and PZ as friends, mutes P2's voice and PZ's, hides
+  P1's chat and P2's name, and shares a journal with P1 and PZ and a page
+  of it with P2. AZ (PZ) has only PY. AT is a placed thing with no profile.
+  The deleted characters themselves are gone: server-log.js took their
+  saves before the engine started.
+*/
+const AZ = 0xff000a0a, AT = 0xff000b01;
+const worlds = {};
+function world() {
+  const w = {};
+  const put = function (id, props) { w[id] = {}; for (const k of Object.keys(props)) { w[id][k] = JSON.stringify(props[k]); } };
+  put(AY, { profileId: PY, thornswoodSocial: {
+    friends: { [P1]: { name: 'Mine', since: NOW }, [PZ]: { name: 'Theirs', since: NOW } },
+    muted: { [P2]: 'Also mine', [PZ]: 'Theirs' }, textOff: { [P1]: 'Mine' }, namesOff: { [P2]: true }, namesAll: false,
+    journals: [{ id: 'j1', title: 'Days', shared: { [P1]: true, [PZ]: true }, pages: [{ id: 'p1', text: 'one', shared: { [P2]: true, [PZ]: true } }] }],
+    at: NOW } });
+  put(AZ, { profileId: PZ, thornswoodSocial: {
+    friends: { [PY]: { name: 'Yours', since: NOW } }, muted: {}, textOff: {}, namesOff: {}, namesAll: false, journals: [], at: NOW } });
+  put(AT, {});
+  return { props: w, writes: {} };
+}
+
 function registers(dir) {
+  worlds[dir] = world();
   const P = path.join(dir, 'private');
   fs.mkdirSync(P, { recursive: true });
   fs.mkdirSync(path.join(dir, 'data'), { recursive: true });
@@ -246,7 +289,9 @@ function registers(dir) {
       riften: { cell: '3c:Skyrim.esm', pos: [100000, 0, 0], where: 'Riften', placed: true }
     }
   });
-  w('law.json', { cells: {}, held: {
+  w('law.json', { cells: { [CELL_A]: true, [CELL_B]: true },
+    cellBy: { [CELL_A]: { pid: P1, name: 'Mine' }, [CELL_B]: { pid: PY, name: 'Yours' } },
+    cellIn: { [CELL_A]: { side: 1, people: [{ pid: P2, name: 'Also mine' }, { pid: PZ, name: 'Theirs' }] }, [CELL_B]: { side: -1, people: [{ pid: PZ, name: 'Theirs' }] } }, held: {
     'jarl:whiterun': { [ME]: { pid: P1, name: 'Mine', at: NOW } },
     'guard:riften': { [YOU]: { pid: PY, name: 'Yours', at: NOW } },
     'court:solitude': { [ME]: { pid: P2, name: 'Also mine', at: NOW }, [YOU]: { pid: PY, name: 'Yours', at: NOW } }
@@ -274,7 +319,10 @@ function registers(dir) {
   const dungeon = { version: 1, entries: {
     '1a2b3:Skyrim.esm': { at: NOW, actor: A1, tier: 1, gold: 9, items: [] },
     '1a2b4:Skyrim.esm': { at: NOW, actor: AY, tier: 2, gold: 20, items: [] },
-    '1a2b5:Skyrim.esm': { kind: 'body', at: NOW, taken: false, gold: 3, items: [], camp: false }
+    '1a2b5:Skyrim.esm': { kind: 'body', at: NOW, taken: false, gold: 3, items: [], camp: false },
+    // Tier 1 runs (#8103): theirs and yours.
+    ['runs:' + A1.toString(16)]: { kind: 'runs', actor: A1, runs: [{ place: '1382e:skyrim.esm', at: NOW, last: NOW, chests: ['1a2b3:Skyrim.esm'] }] },
+    ['runs:' + AY.toString(16)]: { kind: 'runs', actor: AY, runs: [{ place: '1382e:skyrim.esm', at: NOW, last: NOW, chests: [] }] }
   } };
   fs.writeFileSync(path.join(P, 'dungeon-rewards-ledger.json'), JSON.stringify({ version: dungeon.version, entries: dungeon.entries, sha256: checksum(dungeon) }));
   fs.writeFileSync(path.join(P, 'dungeon-rewards-ledger.initialized'), '1');
@@ -305,7 +353,11 @@ function registers(dir) {
                  previous: { supply: { [MKEY_2]: NOW, [MKEY_Y]: NOW } }, next: { purse: 280, stock: [{ baseId: 4096, count: 3 }], supply: {} } } },
     '8:Skyrim.esm': { version: 1, reference: '8:Skyrim.esm', base: 'a:Skyrim.esm', purse: 300, stock: [], revision: 2, supply: {},
       pending: { version: 3, id: 'dev:8:2', human: { desc: runtimeDesc(AY), profileId: PY }, kind: 'sell', phase: 'debit',
-                 previous: { purse: 300, stock: [], supply: {} }, next: { purse: 290, stock: [{ baseId: 4096, count: 1 }], supply: {} } } }
+                 previous: { purse: 300, stock: [], supply: {} }, next: { purse: 290, stock: [{ baseId: 4096, count: 1 }], supply: {} } } },
+    // Two the guild no longer places, so the world does not hold them (#9884):
+    // one nobody ever traded with, and one with a supply wait of theirs.
+    '7:Skyrim.esm': null,
+    '6:Skyrim.esm': { version: 1, reference: '6:Skyrim.esm', base: 'a:Skyrim.esm', purse: 250, stock: [], revision: 1, supply: { [MKEY_1]: NOW, [MKEY_Y]: NOW } }
   } };
   fs.writeFileSync(path.join(P, 'merchant-ledger.json'), JSON.stringify({ version: merchants.version, entries: merchants.entries, sha256: checksum(merchants) }));
   fs.writeFileSync(path.join(P, 'merchant-ledger.initialized'), '1');
@@ -335,17 +387,26 @@ function registers(dir) {
 function start(dir, opt) {
   opt = opt || {};
   const logged = [];
-  const mp = {
+  const W = worlds[dir];
+  const mp = standInEngine({
     // The engine's pack entry converter (#6245): this fake keeps no load order.
     ...require('../../tests/fixtures/pack-ids-engine'),
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return []; }
+      const f = W.props[id];
+      if (f) { return Object.prototype.hasOwnProperty.call(f, key) ? JSON.parse(f[key]) : undefined; }
       // The engine's own words for a form it does not hold
       // (WorldState::GetFormAt), which the release reads as not held (#5036).
       throw new Error('Form with id 0x' + (Number(id) >>> 0).toString(16) + " doesn't exist");
     },
-    set: function () { },
+    set: function (id, key, value) {
+      if (!W.props[id]) { return; }
+      W.props[id][key] = JSON.stringify(value);
+      W.writes[id + ' ' + key] = (W.writes[id + ' ' + key] || 0) + 1;
+    },
+    // Every form the server made (WorldState::GetAllForms(0xff)).
+    getAllForms: function (modIndex) { return modIndex === 0xff ? Uint32Array.from(Object.keys(W.props).map(Number)) : new Uint32Array(0); },
     getDescFromId: function (id) { return Number(id).toString(16) + ':Skyrim.esm'; },
     getIdFromDesc: function () { return 0; },
     lookupEspmRecordById: function () { return null; },
@@ -356,13 +417,14 @@ function start(dir, opt) {
     writeFileWhole: function (file, text) { fs.writeFileSync(file + '.whole', text); fs.renameSync(file + '.whole', file); },
     getUserByActor: function () { return -1; }, kick: function () { }, place: function () { return 0; },
     destroyActor: function () { }
-  };
+  });
   const tstart = gm.indexOf('    farming: {');
   const tend = gm.indexOf('\n    }', tstart);
   const farmingTuning = eval('({' + gm.slice(tstart, tend + 6) + '})').farming;
   const box = {
+    standInEngine: standInEngine,
     console: { log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); } },
-    require: require, mp: mp, Buffer: Buffer,
+    require: require, mp: mp, Buffer: Buffer, MERCHANT_TRADING: require('../quest-transactions'),
     setInterval: function () { return 1; }, clearInterval: function () { },
     setTimeout: function () { return 1; }, clearTimeout: function () { },
     log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); },
@@ -395,7 +457,9 @@ function start(dir, opt) {
     PASSAGES: {}, DATA: { cellToHold: {}, capitals: {} },
     __thornswoodIsDev: function () { return false; }, __thornswoodIsAdmin: function () { return false; },
     __thornswoodIsAllowed: function () { return true; }, __thornswoodPassSeen: { passes: {}, online: {}, said: {} },
-    __thornswoodSocial: { findPerson: function () { return { actorId: 0, why: 'Nobody here by that name.' }; } }
+    __thornswoodSocial: { findPerson: function () { return { actorId: 0, why: 'Nobody here by that name.' }; } },
+    // What the built gamemode carries for the dungeon block (Build-StaffData.js, #8101).
+    STAFF_DATA: { 'dungeon-tiers.json': JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'dungeon-tiers.json'), 'utf8')) }
   });
   if (opt.before) { opt.before(box); }
   box.globalThis = box;
@@ -405,12 +469,13 @@ function start(dir, opt) {
   const was = process.cwd();
   process.chdir(dir);
   try {
-    for (const k of ['release', 'crops', 'farming', 'property', 'embassy', 'ledger', 'dungeon', 'ships', 'stalls', 'carts', 'books']) {
+    for (const k of ['release', 'crops', 'farming', 'property', 'embassy', 'ledger', 'dungeon', 'ships', 'stalls', 'carts', 'books', 'social']) {
       vm.runInContext(parts[k], box, { filename: 'gamemode.js (' + k + ')' });
     }
     vm.runInContext(parts.places + '\n' + parts.commands.split('const WORDS').join('var WORDS').split('const PLAYER_WORDS').join('var PLAYER_WORDS') +
                     '\n' + require('../../tests/fixtures/character-number-source')(gm) + '\n' + parts.staff, box, { filename: 'gamemode.js (commands and staff)' });
     vm.runInContext(parts.purses, box, { filename: 'gamemode.js (purses)' });
+    vm.runInContext(parts.events, box, { filename: 'gamemode.js (events)' });
     // The NPC startup as far as its part (#2652): the real purse service on
     // the real ledger file, asking as the startup does (R2 checks the line).
     vm.runInContext(MERCHANT_START, box, { filename: 'NPC startup (merchant purses)' });
@@ -421,10 +486,19 @@ function start(dir, opt) {
 
 const MERCHANT_START = '(function () {' +
   "  var cfg = { privDir: 'private', dataDir: 'data', thornswoodServer: 'dev' };" +
-  "  var refs = ['9:Skyrim.esm', '8:Skyrim.esm'];" +
-  "  var api = { makeProperty: function () { }, getIdFromDesc: function (d) { return d === '9:Skyrim.esm' ? 9 : d === '8:Skyrim.esm' ? 8 : 0; }," +
-  "    getNpcAIState: function () { return { isHuman: false }; }, get: function (id, k) { return k === 'baseDesc' ? 'a:Skyrim.esm' : undefined; }, set: function () { } };" +
-  "  var merchants = createNpcMerchantPurses(api, { keep: refs.map(function (r) { return [r, 'a:Skyrim.esm', null, null, null, null, 'trader']; }) }," +
+  // The history's order, the two no longer placed first, so what stops at one
+  // of them never reaches the copy of the trader after it (#9884).
+  "  var refs = ['7:Skyrim.esm', '6:Skyrim.esm', '9:Skyrim.esm', '8:Skyrim.esm'];" +
+  "  var copies = globalThis.__thornswoodTestCopies = globalThis.__thornswoodTestCopies || {};" +
+  "  var api = standInEngine({ getIdFromDesc: function (d) { return parseInt(d, 16); }," +
+  "    getNpcAIState: function () { return { isHuman: false }; }," +
+  "    get: function (id, k) {" +
+  "      if (globalThis.__thornswoodTestRefuse) { throw new Error(globalThis.__thornswoodTestRefuse); }" +
+  "      if (id === 7 || id === 6) { throw new Error('Form with id 0x' + id.toString(16) + \" doesn't exist\"); }" +
+  "      return k === 'baseDesc' ? 'a:Skyrim.esm' : copies[id]; }," +
+  "    set: function (id, k, v) { if (id === 7 || id === 6) { throw new Error('written to a trader who is not in the world'); } copies[id] = v; } });" +
+  "  var merchants = createNpcMerchantPurses(api, { merchantHistory: refs.map(function (r) { return [r, 'a:Skyrim.esm']; })," +
+  "    keep: refs.slice(2).map(function (r) { return [r, 'a:Skyrim.esm', null, null, null, null, 'trader']; }) }," +
   "    createPrivateMerchantLedger(require('fs'), require('path'), cfg, refs, null));" +
   "  globalThis.__thornswoodTestMerchants = merchants;" +
   "  if (typeof globalThis.__thornswoodRelease === 'function') globalThis.__thornswoodRelease('merchants', merchants.release);" +
@@ -453,15 +527,19 @@ try {
   registers(dir);
   const before = {};
   for (const f of fs.readdirSync(path.join(dir, 'private'))) { before[f] = fs.readFileSync(path.join(dir, 'private', f), 'utf8'); }
-  const run = start(dir);
+  // The saved copy of the trader after the two not in the world, from before
+  // the ledger was cleaned.
+  const run = start(dir, { before: function (b) {
+    b.__thornswoodTestCopies = { 9: { supply: { [MKEY_1]: NOW, [MKEY_Y]: NOW } }, 8: { supply: { [MKEY_Y]: NOW } } };
+  } });
   const L = run.logged.filter(function (l) { return /^release: /.test(l); });
 
   yes('R5 the list is read once and every part is let go at this start (' + L.length + ' lines)',
-      L.length === 12 && /a list of 2 profile\(s\) and 2 character\(s\) to let go, at server start/.test(L[0]));
-  yes('R6 in the order the blocks load', ['farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'restraints', 'merchants'].every(function (p, i) {
+      L.length === 16 && /a list of 2 profile\(s\) and 2 character\(s\) to let go$/.test(L[0]));
+  yes('R6 in the order the blocks load', ['farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'social', 'restraints', 'events', 'merchants'].every(function (p, i) {
     return new RegExp('^release: ' + p + ': ').test(L[i + 1]);
   }));
-  yes('R7 and then the list is gone, taken and all (#4920)', /every part is done, and the list is gone/.test(L[11]) &&
+  yes('R7 and then the list is gone, taken and all (#4920)', /every part is done, and the list is gone/.test(L[15]) &&
       !fs.existsSync(path.join(dir, 'private', 'deleted-characters.json')) &&
       !fs.existsSync(path.join(dir, 'private', 'deleted-characters.taken.json')));
 
@@ -469,7 +547,7 @@ try {
   const book = j(dir, 'staff-restraints.json');
   yes('Q1 their freeze and silence are let go, somebody else\'s stay',
       !book.frozen[P1] && !book.silenced[P2] && !!book.frozen[PY] && !!book.silenced[PY] && book.revision === 4);
-  yes('Q2 the log says counts: ' + (L[9] || '').replace('release: restraints: ', ''), L[9] === 'release: restraints: freezes 1, silences 1');
+  yes('Q2 the log says counts: ' + (L[12] || '').replace('release: restraints: ', ''), L[12] === 'release: restraints: freezes 1, silences 1');
 
   // ---- F
   const farm = j(dir, 'farm-claims.json');
@@ -487,6 +565,9 @@ try {
   yes('P4 the offices their characters held are let go, the others\' stay',
       !law.held['jarl:whiterun'] && !!law.held['guard:riften'] && !!law.held['guard:riften'][YOU] &&
       !law.held['court:solitude'][ME] && !!law.held['court:solitude'][YOU]);
+  yes('P4b their name is off the cell they locked and they are in none, the locks and everybody else stay',
+      law.cells[CELL_A] === true && law.cells[CELL_B] === true && !law.cellBy[CELL_A] && law.cellBy[CELL_B].pid === PY &&
+      law.cellIn[CELL_A].people.map(function (p) { return p.pid; }).join() === String(PZ) && law.cellIn[CELL_B].people.length === 1);
   yes('P5 rolesRead found nothing of theirs to end and name', !run.logged.some(function (l) { return /no longer on the account of/.test(l) && /Mine/.test(l); }));
   const wr = prop.notices.whiterun;
   yes('P6 every post keeps its number (the board\'s numbers do not move)', wr.length === 6);
@@ -553,6 +634,8 @@ try {
       raw.entries['1a2b3:Skyrim.esm'].actor === 0 && raw.entries['1a2b3:Skyrim.esm'].gold === 9 && raw.entries['1a2b3:Skyrim.esm'].at === NOW);
   yes('D2 somebody else\'s and a body\'s are as they were',
       raw.entries['1a2b4:Skyrim.esm'].actor === AY && raw.entries['1a2b5:Skyrim.esm'].kind === 'body');
+  yes('D4 their tier 1 runs go with them, and somebody else\'s stay (#8103)',
+      !raw.entries['runs:' + A1.toString(16)] && raw.entries['runs:' + AY.toString(16)].actor === AY);
   yes('D3 the record still verifies', raw.sha256 === checksum(raw));
 
   // ---- K
@@ -579,8 +662,24 @@ try {
       m9.pending === null && m9.purse === 280 && JSON.stringify(m9.stock) === JSON.stringify([{ baseId: 4096, count: 3 }]) && m9.revision === 5);
   yes('M3 a trade waiting on somebody else is as it was',
       JSON.stringify(ml.entries['8:Skyrim.esm']) === JSON.stringify(mWas.entries['8:Skyrim.esm']));
+  const m6 = ml.entries['6:Skyrim.esm'];
+  yes('M3b a trader the guild no longer places is let go in the ledger, and one nobody traded with stays empty (#9884)',
+      JSON.stringify(Object.keys(m6.supply)) === JSON.stringify([MKEY_Y]) && m6.revision === 2 && ml.entries['7:Skyrim.esm'] === null);
+  const copies = run.box.__thornswoodTestCopies;
+  yes('M3c past the traders who are not in the world, the next trader\'s own copy is the ledger\'s, and one naming nobody is left',
+      JSON.stringify(copies[9]) === JSON.stringify(m9) && JSON.stringify(copies[8]) === JSON.stringify({ supply: { [MKEY_Y]: NOW } }) &&
+      copies[7] === undefined && copies[6] === undefined);
   yes('M4 the ledger still verifies', ml.sha256 === checksum(ml));
-  yes('M5 the log says counts: ' + (L[10] || '').replace('release: merchants: ', ''), L[10] === 'release: merchants: merchants 1, supply 2, trades 1');
+  yes('M5 the log says counts: ' + (L[14] || '').replace('release: merchants: ', ''), L[14] === 'release: merchants: merchants 2, supply 3, trades 1, copies 1');
+
+  // Only the engine's own words for a form it does not hold pass a trader by.
+  const dirR = path.join(scratch, 'refused');
+  registers(dirR);
+  const refused = start(dirR, { before: function (b) { b.__thornswoodTestRefuse = 'Form with id 0x9 is not an Actor'; } });
+  const doneR = Object.keys(j(dirR, 'deleted-characters.taken.json').done);
+  yes('M6 any other refusal still stops the traders\' part, which waits on the list with every other part done',
+      refused.logged.some(function (l) { return /^release: merchants/.test(l) && /is not an Actor/.test(l); }) &&
+      doneR.length === 14 && doneR.indexOf('merchants') < 0);
 
   // ---- V (#3160)
   const st = j(dir, 'market-stalls.json').state;
@@ -612,10 +711,24 @@ try {
       tk.sailing.from === 'whiterun' && tk.sailing.to === 'riften' && tk.lines['1'].aboard === 5 && tk.lines['2'].aboard === 4);
   yes('T3 the log says counts: ' + (L[7] || '').replace('release: carts: ', ''), L[7] === 'release: carts: loaders 1, recipients 1, drivers 1');
 
+  // ---- O, the social block (#7835)
+  const sy = JSON.parse(worlds[dir].props[AY].thornswoodSocial);
+  yes('O1 their profiles come off the friends, muted, textOff and namesOff of a character who had them',
+      JSON.stringify(Object.keys(sy.friends)) === JSON.stringify([String(PZ)]) && JSON.stringify(Object.keys(sy.muted)) === JSON.stringify([String(PZ)]) &&
+      JSON.stringify(sy.textOff) === '{}' && JSON.stringify(sy.namesOff) === '{}');
+  yes('O2 and every share with them ends, of the journal and of its page; the share with somebody else stays',
+      JSON.stringify(sy.journals[0].shared) === JSON.stringify({ [PZ]: true }) && JSON.stringify(sy.journals[0].pages[0].shared) === JSON.stringify({ [PZ]: true }) &&
+      sy.journals[0].pages[0].text === 'one' && sy.friends[PZ].name === 'Theirs' && sy.muted[PZ] === 'Theirs');
+  yes('O3 the character who had them is written once, and one holding nothing of theirs, or a thing with no profile, not at all',
+      worlds[dir].writes[AY + ' thornswoodSocial'] === 1 && !worlds[dir].writes[AZ + ' thornswoodSocial'] &&
+      Object.keys(worlds[dir].writes).length === 1);
+  yes('O4 the log says counts: ' + (L[11] || '').replace('release: social: ', ''),
+      L[11] === 'release: social: characters 1, friends 1, muted 1, textOff 1, namesOff 1, shares 2');
+
   // ---- L
   const all = run.logged.join('\n');
   yes('L1 the log says counts: property ' + (L[2] || '').replace('release: property: ', ''),
-      /^release: property: claims 1, masterKeys 1, offices 2, posts 2, handedBack 1, owed 1, lines 5, box 1, boxRecord 2, guests 2, owing 1, arrears 1, words 3$/.test(L[2] || ''));
+      /^release: property: claims 1, masterKeys 1, offices 2, posts 2, handedBack 1, owed 1, lines 5, box 1, boxRecord 2, guests 2, owing 1, arrears 1, words 3, cells 2$/.test(L[2] || ''));
   yes('L2 and never a name, a profile id or a form id of theirs, in any line of this start',
       !/Mine|Also mine|my words/.test(all) &&
       [P1, P2, A1, A2].every(function (n) { return !new RegExp('\\b(' + n + '|' + n.toString(16) + ')\\b', 'i').test(all); }));
@@ -637,10 +750,10 @@ try {
   // The server keeps its marks in the list it took (#4920).
   const list1 = j(dir2, 'deleted-characters.taken.json');
   yes('W1 a roll file that cannot be read keeps the embassy\'s part waiting, said in the log',
-      w1.logged.some(function (l) { return l === 'release: embassy could not write what it let go, so its part waits for the next start'; }) &&
-      w1.logged.some(function (l) { return l === 'release: embassy did not let go at this start, so the list waits for the next one'; }));
+      w1.logged.some(function (l) { return l === 'release: embassy could not write what it let go, so its part runs again on the next turn'; }) &&
+      w1.logged.some(function (l) { return l === 'release: embassy did not let go at this start, so the list runs again on the next turn'; }));
   yes('W2 the list stays with every other part marked done',
-      JSON.stringify(Object.keys(list1.done).sort()) === JSON.stringify(['books', 'cargo', 'carts', 'dungeon', 'farms', 'merchants', 'property', 'restraints', 'saves', 'stalls']) &&
+      JSON.stringify(Object.keys(list1.done).sort()) === JSON.stringify(['books', 'cargo', 'carts', 'courts', 'dungeon', 'events', 'farms', 'merchants', 'office', 'property', 'restraints', 'saves', 'social', 'stalls']) &&
       JSON.stringify(list1.profiles) === JSON.stringify([P1, P2]));
   // A claim made by a listed profile after the first start is not a released one.
   const p2 = j(dir2, 'property.json');
@@ -693,18 +806,70 @@ try {
       u1.logged.some(function (l) { return /^\[carts\] server-settings\.json could not be read \(.+\), so where the carts' register is is not known/.test(l); }) &&
       fs.readFileSync(path.join(dir5, 'private', 'trade-carts.json'), 'utf8') === keep5['trade-carts.json']);
 
-  // ============================================================ S: saves not taken yet
-  // A list whose saves server-log.js has not taken (#2758): the registers go,
-  // and the list stays for the start that takes the saves, said in the log.
-  const dir4 = path.join(scratch, 'saves-wait');
-  registers(dir4);
-  fs.writeFileSync(path.join(dir4, 'private', 'deleted-characters.json'), JSON.stringify({ profiles: [P1, P2], actors: [A1, A2] }));
-  const s1 = start(dir4);
-  const list4 = j(dir4, 'deleted-characters.taken.json');
-  yes('S1 with the saves not taken, every register part is done and the list stays',
-      JSON.stringify(Object.keys(list4.done).sort()) === JSON.stringify(['books', 'cargo', 'carts', 'dungeon', 'embassy', 'farms', 'merchants', 'property', 'restraints', 'stalls']));
-  yes('S2 and the log says the saves wait for the next start',
-      s1.logged.some(function (l) { return l === 'release: saves did not let go at this start, so the list waits for the next one'; }));
+  // The server's folder is its working folder, as start() runs the blocks.
+  const inDir = function (d, f) { const was = process.cwd(); process.chdir(d); try { return f(); } finally { process.chdir(was); } };
+  // ============================================================ S: the saves, here (#9567)
+  // A list Delete-Person.ps1 wrote, its saves not done: the registers go as
+  // the blocks load, then at the end of the start the gamemode lets go of the
+  // characters themselves (until #9567 server-log.js deleted their records
+  // before the engine started).
+  const sMade = function (name, online) {
+    const d = path.join(scratch, name);
+    registers(d);
+    const SW = worlds[d];
+    SW.props[A1] = { profileId: JSON.stringify(P1), thornswoodPurse: JSON.stringify(true) };
+    SW.props[A2] = { profileId: JSON.stringify(P2) };
+    const seen = { gone: [], deleted: [], purses: [], roster: [], takes: [], online: online };
+    const before = function (b) {
+      b.mp.getActorsByProfileId = function (pid) {
+        return Object.keys(SW.props).map(Number).filter(function (id) { const f = SW.props[id]; return f && f.profileId && JSON.parse(f.profileId) === pid; });
+      };
+      const get = b.mp.get;
+      b.mp.get = function (id, key) { return id === 0 && key === 'onlinePlayers' ? seen.online.slice() : get(id, key); };
+      b.mp.callPapyrusFunction = function (kind, cls, fn, self) { if (cls === 'ObjectReference' && fn === 'Delete') { seen.deleted.push(self.desc); } return null; };
+      b.mp.destroyActor = function (id) { seen.gone.push(id); delete SW.props[id]; };
+      b.__thornswoodSpoils = { PURSE_PROPERTY: 'thornswoodPurse', purseGone: function (pids) { seen.purses.push.apply(seen.purses, pids); return true; } };
+      b.__thornswoodRosterForget = function (pid) { seen.roster.push(pid); return true; };
+      b.__thornswoodTakeLimit = { forget: function (pid) { seen.takes.push(pid); return true; } };
+    };
+    return { dir: d, world: SW, seen: seen, before: before };
+  };
+  const s4 = sMade('saves-here', []);
+  fs.writeFileSync(path.join(s4.dir, 'private', 'deleted-characters.json'), JSON.stringify({ profiles: [P1, P2], actors: [A1, A2] }));
+  const s1 = start(s4.dir, { before: s4.before });
+  yes('S1 with the saves not done, every part is let go at this start, the saves last, and the list is gone',
+      s1.logged.some(function (l) { return l === 'release: saves: 2 character form(s) deleted and taken out of the world'; }) &&
+      /every part is done, and the list is gone/.test(s1.logged.filter(function (l) { return /^release: /.test(l); }).pop() || '') &&
+      !fs.existsSync(path.join(s4.dir, 'private', 'deleted-characters.taken.json')));
+  yes('S2 their records are marked deleted and the characters taken out of the world, roster rows, take counts and the purse mark first',
+      JSON.stringify(s4.seen.deleted) === JSON.stringify([A1.toString(16) + ':Skyrim.esm', A2.toString(16) + ':Skyrim.esm']) &&
+      JSON.stringify(s4.seen.gone) === JSON.stringify([A1, A2]) &&
+      JSON.stringify(s4.seen.roster) === JSON.stringify([P1, P2]) && JSON.stringify(s4.seen.takes) === JSON.stringify([P1, P2]) &&
+      JSON.stringify(s4.seen.purses) === JSON.stringify([P1]));
+  // A list written while the server runs is let go on the next live turn,
+  // and waits while one of its characters is in the world.
+  const s5 = sMade('saves-live', [A2]);
+  fs.unlinkSync(path.join(s5.dir, 'private', 'deleted-characters.json'));
+  const s5run = start(s5.dir, { before: s5.before });
+  fs.writeFileSync(path.join(s5.dir, 'private', 'deleted-characters.json'), JSON.stringify({ profiles: [P1, P2], actors: [A1, A2] }));
+  inDir(s5.dir, function () { s5run.box.__thornswoodReleaseList(); });
+  inDir(s5.dir, function () { s5run.box.__thornswoodReleaseList(); });
+  const s5wait = s5run.logged.filter(function (l) { return /a character on the list is in the world/.test(l); }).length;
+  yes('S3 a list written while the server runs waits while one of its characters is in the world, said once',
+      s5wait === 1 && !!j(s5.dir, 'farm-claims.json').claims[P1] && !!s5.world.props[A1]);
+  s5.seen.online = [];
+  inDir(s5.dir, function () { s5run.box.__thornswoodReleaseList(); });
+  yes('S4 and is let go on the first turn after they leave: registers, then the characters, and the list is gone',
+      !j(s5.dir, 'farm-claims.json').claims[P1] && !s5.world.props[A1] && !s5.world.props[A2] &&
+      !fs.existsSync(path.join(s5.dir, 'private', 'deleted-characters.json')) &&
+      !fs.existsSync(path.join(s5.dir, 'private', 'deleted-characters.taken.json')));
+  const s5lines = s5run.logged.filter(function (l) { return /^release: /.test(l); }).length;
+  fs.writeFileSync(path.join(s5.dir, 'private', 'deleted-characters.json'), JSON.stringify({ profiles: [P1], actors: [] }));
+  inDir(s5.dir, function () { s5run.box.__thornswoodReleaseList(); });
+  yes('S5 a later list is taken on the turn after it lands, and finds nothing left of them',
+      !fs.existsSync(path.join(s5.dir, 'private', 'deleted-characters.json')) &&
+      !fs.existsSync(path.join(s5.dir, 'private', 'deleted-characters.taken.json')) &&
+      s5run.logged.filter(function (l) { return /^release: /.test(l); }).length > s5lines);
   // ============================================================ C: characters only (#2668)
   // Reset-Character.ps1 and Wipe-Saves.ps1 name the characters they throw
   // away by form id and never a profile, which keeps its id and what it holds.
@@ -727,7 +892,7 @@ try {
   // As Release-List.ps1 writes it: naming no profile, it has 'saves' done.
   const c = charactersOnly('characters-only', { profiles: [], actors: [A1, A2], done: { saves: NOW } });
   yes('C1 the list of characters only is read and every part runs (' + c.lines.length + ' lines)',
-      /a list of 0 profile\(s\) and 2 character\(s\) to let go, at server start/.test(c.lines[0] || '') &&
+      /a list of 0 profile\(s\) and 2 character\(s\) to let go$/.test(c.lines[0] || '') &&
       /every part is done, and the list is gone/.test(c.lines[c.lines.length - 1] || '') &&
       !fs.existsSync(path.join(c.dir, 'private', 'deleted-characters.json')) &&
       !fs.existsSync(path.join(c.dir, 'private', 'deleted-characters.taken.json')));
@@ -752,8 +917,8 @@ try {
   const profileHeld = ['law.json', 'beds.json', 'farm-claims.json', 'books.json', 'last-left.json'];
   yes('C3 nothing else a profile holds is touched: offices, beds, the farm, books and when they last left, byte for byte',
       profileHeld.every(function (f) { return fs.readFileSync(path.join(c.dir, 'private', f), 'utf8') === c.keep[f]; }));
-  yes('C4 the parts that keep those say they found nothing of the characters\'',
-      ['farms', 'property', 'books'].every(function (p) { return c.lines.indexOf('release: ' + p + ': nothing of theirs') >= 0; }));
+  yes('C4 the parts that keep those say they found nothing of the characters\', and so does the social block, which keeps profiles only',
+      ['farms', 'property', 'books', 'social'].every(function (p) { return c.lines.indexOf('release: ' + p + ': nothing of theirs') >= 0; }));
   const cr = j(c.dir, 'embassy.json');
   yes('C5 an embassy row with no profile goes by its form id; a row a profile holds stays, though its character is named',
       cr.embassy.length === 1 && cr.embassy[0].actor === AY &&
@@ -773,17 +938,98 @@ try {
 
   // ============================================================ X: a wipe's list (#2668)
   const x = charactersOnly('wipe-list', { profiles: [], actors: [A1],
-    done: { saves: NOW, farms: NOW, property: NOW, embassy: NOW, dungeon: NOW, cargo: NOW, stalls: NOW, carts: NOW, books: NOW } });
+    done: { saves: NOW, farms: NOW, property: NOW, embassy: NOW, dungeon: NOW, cargo: NOW, stalls: NOW, carts: NOW, books: NOW, office: NOW, courts: NOW } });
   // Wipe-Saves.ps1 leaves restraints undone (#6845): its part runs and, with
   // no freeze or silence of the character's, writes nothing.
-  yes('X1 only the restraints\' and the merchants\' parts run, and then the list is gone (' + x.lines.join(' / ') + ')',
-      x.lines.length === 4 && x.lines[1] === 'release: restraints: nothing of theirs' && /^release: merchants: /.test(x.lines[2]) && /the list is gone/.test(x.lines[3]) &&
+  // The social block's records are on the characters, in the world the wipe
+  // set aside, so it is not marked done: it runs and finds nothing (#7835).
+  yes('X1 only the social, restraints\', events and merchants\' parts run, and then the list is gone (' + x.lines.join(' / ') + ')',
+      x.lines.length === 6 && x.lines[1] === 'release: social: nothing of theirs' && x.lines[2] === 'release: restraints: nothing of theirs' &&
+      x.lines[3] === 'release: events: nothing of theirs' && /^release: merchants: /.test(x.lines[4]) && /the list is gone/.test(x.lines[5]) &&
       !fs.existsSync(path.join(x.dir, 'private', 'deleted-characters.json')) &&
       !fs.existsSync(path.join(x.dir, 'private', 'deleted-characters.taken.json')));
   yes('X2 only the merchant ledger is written (' + x.changed.join(', ') + ')', JSON.stringify(x.changed) === JSON.stringify(['merchant-ledger.json']));
   const xm9 = j(x.dir, 'merchant-ledger.json').entries['9:Skyrim.esm'];
   yes('X3 the wiped character\'s supply wait and waiting trade go; another character\'s stays',
       xm9.pending === null && !(MKEY_1 in xm9.supply) && (MKEY_2 in xm9.supply) && (MKEY_Y in xm9.supply));
+
+  // ============================================================ N: a delete at the character choice, at once (#9567)
+  /*
+    No list on disk: the server started long ago, every block is running,
+    and the site hands over P1 on the live turn. P1's character A1 is in the
+    world, offline, with a starting purse; P2's A2 is in the world and its
+    person is in it now.
+  */
+  const n = path.join(scratch, 'at-once');
+  registers(n);
+  fs.unlinkSync(path.join(n, 'private', 'deleted-characters.json'));
+  const NW = worlds[n];
+  NW.props[A1] = { profileId: JSON.stringify(P1), thornswoodPurse: JSON.stringify(true) };
+  NW.props[A2] = { profileId: JSON.stringify(P2) };
+  const nGone = [], nDeleted = [], nPurses = [], nRoster = [], nTakes = [];
+  let nOnline = [A2];
+  const nRun = start(n, { before: function (b) {
+    b.mp.getActorsByProfileId = function (pid) {
+      return Object.keys(NW.props).map(Number).filter(function (id) { const f = NW.props[id]; return f && f.profileId && JSON.parse(f.profileId) === pid; });
+    };
+    const get = b.mp.get;
+    b.mp.get = function (id, key) { return id === 0 && key === 'onlinePlayers' ? nOnline.slice() : get(id, key); };
+    b.mp.callPapyrusFunction = function (kind, cls, fn, self) { if (cls === 'ObjectReference' && fn === 'Delete') { nDeleted.push(self.desc); } return null; };
+    b.mp.destroyActor = function (id) { nGone.push(id); delete NW.props[id]; };
+    b.__thornswoodSpoils = { PURSE_PROPERTY: 'thornswoodPurse', purseGone: function (pids) { nPurses.push.apply(nPurses, pids); return true; } };
+    b.__thornswoodRosterForget = function (pid) { nRoster.push(pid); return true; };
+    b.__thornswoodTakeLimit = { forget: function (pid) { nTakes.push(pid); return true; } };
+  } });
+  yes('N0 with no list, nothing is let go as the server starts',
+      !nRun.logged.some(function (l) { return /^release: (farms|property|social): /.test(l); }) && !!j(n, 'farm-claims.json').claims[P1]);
+  const nFirst = inDir(n, function () { return nRun.box.__thornswoodReleaseNow([P1, P2]); });
+  yes('N1 the character nobody is in is let go at once, and the one somebody is in the world as is not (' + JSON.stringify(nFirst) + ')',
+      JSON.stringify(nFirst) === JSON.stringify([P1]));
+  yes('N2 its farm claim and seed and its building are let go in the running world, on disk, somebody else\'s stay',
+      !j(n, 'farm-claims.json').claims[P1] && !j(n, 'farm-claims.json').seeded[P1] && !!j(n, 'farm-claims.json').claims[PY] &&
+      !j(n, 'property.json').claims['b1:Skyrim.esm'] && !!j(n, 'property.json').claims['b3:Skyrim.esm']);
+  yes('N3 its friends and mutes on other characters go, P2\'s stay',
+      !(P1 in JSON.parse(NW.props[AY].thornswoodSocial).friends) && (P2 in JSON.parse(NW.props[AY].thornswoodSocial).muted));
+  const nBook = j(n, 'staff-restraints.json');
+  yes('N4 its freeze is let go, and P2\'s silence stays while P2 is in the world', !nBook.frozen[P1] && !!nBook.silenced[P2]);
+  yes('N5 the book it owned is disbanded, and when it last left is forgotten',
+      !j(n, 'books.json').books.some(function (b) { return b.id === 'b1'; }) && !(P1 in j(n, 'last-left.json')));
+  yes('N6 its roster row and take counts go, and its purse is marked before the character goes',
+      JSON.stringify(nRoster) === JSON.stringify([P1]) && JSON.stringify(nTakes) === JSON.stringify([P1]) && JSON.stringify(nPurses) === JSON.stringify([P1]));
+  yes('N7 the character itself is marked deleted for the next load and taken out of the world',
+      JSON.stringify(nDeleted) === JSON.stringify([A1.toString(16) + ':Skyrim.esm']) &&
+      JSON.stringify(nGone) === JSON.stringify([A1]) && !NW.props[A1] && !!NW.props[A2]);
+  const nWait = nRun.logged.filter(function (l) { return /is in the world, so it is let go once they leave/.test(l); }).length;
+  inDir(n, function () { return nRun.box.__thornswoodReleaseNow([P2]); });
+  yes('N8 the one somebody is in is said once, not on every turn',
+      nWait === 1 && nRun.logged.filter(function (l) { return /is in the world, so it is let go once they leave/.test(l); }).length === 1);
+  nOnline = [];
+  const nSecond = inDir(n, function () { return nRun.box.__thornswoodReleaseNow([P2]); });
+  yes('N9 once they leave, it is let go on the next turn',
+      JSON.stringify(nSecond) === JSON.stringify([P2]) && !NW.props[A2] && !j(n, 'staff-restraints.json').silenced[P2]);
+  yes('N10 the log says counts and nothing else: no profile, form id or name',
+      !nRun.logged.filter(function (l) { return /deleted character/.test(l); }).some(function (l) {
+        return l.indexOf(String(P1)) >= 0 || l.indexOf(String(P2)) >= 0 || /a0[12]/.test(l) || /Mine/.test(l);
+      }));
+  // A part whose block is not running leaves the profile waiting, said once,
+  // and only that part runs on a later turn.
+  const m = path.join(scratch, 'at-once-missing');
+  registers(m);
+  fs.unlinkSync(path.join(m, 'private', 'deleted-characters.json'));
+  let mRoster = false;
+  const mRun = start(m, { before: function (b) {
+    b.mp.getActorsByProfileId = function () { return []; };
+    b.__thornswoodSpoils = { PURSE_PROPERTY: 'thornswoodPurse', purseGone: function () { return true; } };
+    b.__thornswoodTakeLimit = { forget: function () { return true; } };
+  } });
+  const mFirst = inDir(m, function () { return mRun.box.__thornswoodReleaseNow([P1]); });
+  yes('N11 with the roster not running, the delete waits and says on what', mFirst.length === 0 &&
+      mRun.logged.some(function (l) { return /a deleted character waits on the roster$/.test(l); }) && !j(m, 'farm-claims.json').claims[P1]);
+  const farmWrites = fs.statSync(path.join(m, 'private', 'farm-claims.json')).mtimeMs;
+  mRun.box.__thornswoodRosterForget = function () { mRoster = true; return true; };
+  const mSecond = inDir(m, function () { return mRun.box.__thornswoodReleaseNow([P1]); });
+  yes('N12 and once it is, the delete finishes, the parts already done not run again',
+      JSON.stringify(mSecond) === JSON.stringify([P1]) && mRoster && fs.statSync(path.join(m, 'private', 'farm-claims.json')).mtimeMs === farmWrites);
 } catch (e) {
   yes('the harness ran to the end: ' + (e && e.stack || e), false);
 }

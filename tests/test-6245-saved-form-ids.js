@@ -33,6 +33,7 @@
 */
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('./stand-in-engine');
 
 const ROOT = path.join(__dirname, '..');
 let pass = 0, fail = 0;
@@ -94,7 +95,7 @@ yes('and every row is a property the gamemode has' + (stray.length ? ' (not foun
 yes('the names handed in by their callers are rows too (' + Object.keys(handedIn).length + ')',
     ['thornswoodFurnitureDebit', 'thornswoodFurniturePlacement', 'thornswoodPropertyDebit',
      'thornswoodSpoilPack', 'thornswoodSpoilChest', 'thornswoodMerchantView', 'thornswoodMerchant',
-     'thornswoodNpcRoutine', 'thornswoodNpcActivity', 'thornswoodResourceStock'].every((n) => rows.has(n)));
+     'thornswoodNpcActivity', 'thornswoodResourceStock'].every((n) => rows.has(n)));
 
 // ------------------------------------- 2. no script hands on a raw id
 /*
@@ -140,7 +141,7 @@ function engine(full, light) {
     if (l >= 0) { return (0xfe000000 | (l << 12) | n) >>> 0; }
     throw new Error(file + ' not found in loaded files');
   }
-  return { getDescFromId: desc, getIdFromDesc: idOfDesc };
+  return standInEngine({ getDescFromId: desc, getIdFromDesc: idOfDesc });
 }
 function load(mp) {
   return new Function('mp', helpers +
@@ -213,7 +214,7 @@ function stable(full, light, forget) {
     }
     return e.getIdFromDesc(v);
   };
-  return {
+  return standInEngine({
     encodeInventory(inv) {
       return { entries: inv.entries.map((x) => {
         const y = JSON.parse(JSON.stringify(x));
@@ -242,7 +243,7 @@ function stable(full, light, forget) {
       });
       return { entries: kept };
     }
-  };
+  });
 }
 const packed = new Function(helpers + 'return { packIds: packIds, packText: packText, migratePackText: migratePackText };')();
 const oldOrder = [['Skyrim.esm', 'Update.esm', 'Sword.esp'], ['Light.esp']];

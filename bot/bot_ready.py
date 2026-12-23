@@ -14,19 +14,21 @@ from bot_core import (UPPER_STAFF_IDS, WELCOME, _int_env, by_name, client, log,
 from bot_joins import watch_join_numbers
 from bot_holds import ensure_hold_panel
 from bot_pings import ensure_ping_panel
+from bot_see_all import take_down_see_all_panel
 from bot_rules_gate import ensure_rules_gate
 from bot_staff_channel import watch_trouble
 from bot_reports import watch_prayers, watch_reports
 from bot_tickets import watch_closed_tickets
 from bot_ticket_panels import ensure_panel, watch_lines
-from bot_offices import ensure_office_panel, ensure_office_roles
-from bot_factions import ensure_faction_panel
+from bot_offices import ensure_office_roles
+from bot_panels_down import take_down_role_panels
 from bot_github import KNOWN_REPO, github_token_kind
 from bot_roadmap import watch_known_issues
 from bot_notices import watch_staff_notices
 from bot_public_notices import watch_public_notices
 from bot_news import watch_release_news
 from bot_restarts import watch_restarts
+from bot_game_announcements import watch_game_announcements
 from bot_watchdog import watch_services
 from bot_problems import ensure_problem_panel, watch_problems
 from bot_marks import sweep_all_marks
@@ -43,6 +45,7 @@ _watching = False
 # again. Next to the code, because that folder is the bot's own and a deploy
 # that replaces it is a deploy that may have changed the commands anyway.
 STAMP = os.path.join(DATA_DIR, 'commands-synced.json')
+COMMAND_SCHEMA = 1
 
 # Set FORCE_COMMAND_SYNC=1 in bot.env.json to make the next start register them
 # whatever the stamp says. For the case where Discord has them and this file
@@ -97,6 +100,8 @@ def _stamp_read():
     try:
         with open(STAMP) as f:
             d = json.load(f)
+        if d.get('schema') != COMMAND_SCHEMA:
+            return [], []
         return list(d.get('commands') or []), [int(x) for x in (d.get('guilds') or [])]
     except Exception:
         return [], []
@@ -105,7 +110,7 @@ def _stamp_read():
 def _stamp_write(names, guilds):
     try:
         with open(STAMP, 'w') as f:
-            json.dump({'commands': names, 'guilds': sorted(guilds)}, f)
+            json.dump({'commands': names, 'guilds': sorted(guilds), 'schema': COMMAND_SCHEMA}, f)
     except Exception:
         log('could not write ' + STAMP + ', so the commands will be registered '
             'again on the next start:\n' + traceback.format_exc())
@@ -189,6 +194,7 @@ async def on_ready():
         asyncio.create_task(watch_public_notices())
         asyncio.create_task(watch_release_news())
         asyncio.create_task(watch_restarts())
+        asyncio.create_task(watch_game_announcements())
         asyncio.create_task(watch_join_numbers())
         asyncio.create_task(watch_closed_tickets())
         asyncio.create_task(watch_lines())
@@ -203,9 +209,9 @@ async def on_ready():
         await ensure_hold_panel(g)
         await ensure_rules_gate(g)
         await ensure_ping_panel(g)
+        await take_down_see_all_panel(g)
         await ensure_office_roles(g)
-        await ensure_office_panel(g)
-        await ensure_faction_panel(g)
+        await take_down_role_panels(g)
         await ensure_problem_panel(g)
     log('watching %d server(s)' % len(client.guilds))
     # Every connection, not once: a tester's mark made while the bot was not

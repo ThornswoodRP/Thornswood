@@ -27,8 +27,11 @@ function carryKey(populationData) {
   const from=text.indexOf(marker('POPULATION POLICY')),to=text.indexOf(marker('SERVER RUNTIME',true),from);
   const at=text.lastIndexOf(marker('SERVER STARTUP')),until=text.indexOf(marker('SERVER STARTUP',true),at);
   if(from<0 || to<0 || at<0 || until<0) throw new Error('the NPC blocks are not in the loading file');
+  const fs=require('fs'),path=require('path');
+  let patrolSettings='';
+  try{patrolSettings=fs.readFileSync(path.join((mp.getServerSettings()||{}).privDir||'private','thalmor-patrol-settings.json'),'utf8');}catch(error){if(error.code!=='ENOENT')throw error;}
   return require('crypto').createHash('sha256').update(text.slice(from,to)).update(text.slice(at,until))
-    .update(JSON.stringify(populationData)).digest('hex');
+    .update(JSON.stringify(populationData)).update(patrolSettings).digest('hex');
 }
 // Whether this load's NPC start failed, and why (#4777): '' until it does.
 globalThis.__thornswoodNpcStartFailed='';
@@ -105,6 +108,7 @@ try {
         commissions: roleStage.commissions,
         stableForm: function (value) { return packIds(mp, value, 'out', 'a merchant trade\'s terms'); },
         suspended: true,
+        salesFile: require('path').join((mp.getServerSettings() || {}).privDir || 'private', 'merchant-sales.json'),
         log: function (line) { log(line); }
       });
     function ready() {
@@ -121,13 +125,26 @@ try {
       run:serverRunId(),discard:id=>setTimeout(()=>removeSpawned(id),0),
       // #1390: the staff's patrol roads, as the patrol keeper below read them.
       patrols:()=>globalThis.__thornswoodThalmorPatrols,
+      // #6620: each coach driver's seat on his carriage, from the carriages block.
+      seats:()=>globalThis.__thornswoodCarriages && globalThis.__thornswoodCarriages.DRIVER_SEATS,
       // #3296: what the previous load decided, and the key the next one checks.
-      key,carry:carried ? populationCarry : null});
+      key,carry:carried ? populationCarry : null,log,
+      staffSettings:cfgNpc});
+    current();
+    // #8986, #9000, #9553. The engine swings a server NPC only by the attack
+    // its race's behaviour graph plays: the next swing when that attack is
+    // over, each blow at its hit frame. How long each runs and when it
+    // strikes is read out of the game's animations by the content build
+    // (scripts/dev/Build-AttackTimings.py). A table the engine cannot read
+    // throws here, and the NPCs do not start.
+    mp.setAttackTimings(JSON.stringify(ATTACK_TIMINGS));
     current();
     // Each step it schedules is counted on the minute line (#385).
     runtime = startSharedNpcServerRuntime(
       mp, {setTimeout:(fn,delay)=>setTimeout(counted('npc '+(fn.npcRuntimeTask||'task'),fn),delay), clearTimeout},
-      Date.now, text=>log(text),population,{suspended:true,key,carry:carried ? runtimeCarry : null});
+      Date.now, text=>log(text),population,{suspended:true,key,carry:carried ? runtimeCarry : null,
+        // How Skyrim places a gate, for one the server has not moved (#9536).
+        startPose:id=>{const poses=globalThis.__thornswoodStartPoses;return poses && poses.startPose ? poses.startPose(id) : '';}});
     ready();
     // Every fallible constructor and initial timer is staged before this commit attempt.
     population.commit();

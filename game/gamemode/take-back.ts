@@ -87,6 +87,8 @@
     for (var m = 0; m < marks.length; m++) {
       if (marks[m] && marks[m].id === id) { return { id: id, ok: true, took: Number(marks[m].took) || 0, why: 'already done' }; }
     }
+    var policy=g.__thornswoodStaffPermissions;
+    if(policy&&policy.siteActive()&&!policy.siteAllows(String(ask.byId||''),'trade','admin'))return {id:id,ok:false,took:0,why:'Staff authorization changed before delivery.'};
     var baseId = 0;
     try { baseId = Number(mp.getIdFromDesc(String(ask.record || ''))) || 0; } catch (e) { baseId = 0; }
     if (!baseId) { return { id: id, ok: false, took: 0, why: 'this server does not know the record ' + ask.record }; }
@@ -114,6 +116,7 @@
     for (var j = 0; j < entries.length; j++) { if (entries[j] && (Number(entries[j].count) || 0) > 0) { keep.push(entries[j]); } }
     var mark = { id: id, took: took, at: Date.now() };
     var newMarks = marks.concat([mark]).slice(-MARKS_KEPT);
+    if (took > 0 && g.__thornswoodPurse) { g.__thornswoodPurse.about(actorId, 'Taken back', 'Staff'); }
     try {
       if (took > 0) { mp.set(actorId, 'inventory', { entries: keep }); }
       mp.set(actorId, TAKEN_PROPERTY, { asks: newMarks });

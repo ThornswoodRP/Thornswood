@@ -27,14 +27,20 @@
 // Thornswood-Content.esp of ours needs nothing but the five masters. So the
 // world is the vanilla one with Thornswood's content on it.
 //
-// The settings are a load copy's: offline, seats for every bot, the dev
-// server's name for itself, the join pass held as on main, and where new
-// characters are put. The gamemode ends every session that has no valid join
-// pass three minutes in, whatever thornswoodRequirePass says (#937; measured
-// on run 41353332627, where every bot was ended at 180 s), so the load copy
-// has a pass key of its own: 32 random bytes made here, in private\door.json,
+// The settings are a load copy's: offline, seats for every bot, a name of
+// its own for itself ("load"), the join pass held as on main, and where new
+// characters are put. The gamemode starts its NPC runtime and dungeon loot on
+// the servers named main and dev, and there it wants the whole load order and
+// closes the server when it is another one (npc-server-startup.ts). These six
+// plugins are never that load order, so the runner's server is neither. The
+// box's copy has the installed server's whole load order and is named dev.
+// The gamemode ends every session that has no valid join pass three minutes
+// in, whatever thornswoodRequirePass says (#937; measured on run
+// 41353332627, where every bot was ended at 180 s), so the load copy has a
+// pass key of its own: 32 random bytes made here, in private\door.json,
 // that no site or real server has. load-bots.js signs each bot's pass with
-// it, as the site signs a person's, and answers the login challenge with it.
+// it, as the site signs a person's, and answers the login challenge with
+// it.
 // Where new characters are put:
 //   crowd   everybody at one spot outside Whiterun (the engine's own start
 //           point), so everybody is near everybody: the most the server
@@ -160,6 +166,30 @@ function copyGame(out, repo = REPO) {
   copyTree(tables, path.join(out, 'gamemode-tables'));
 }
 
+// The runner's server-settings.json.
+function runnerSettings({ order, seats, port, npcs, shape }) {
+  return {
+    dataDir: 'data',
+    loadOrder: order,
+    master: '',
+    name: 'Thornswood load test',
+    offlineMode: true,
+    port,
+    maxPlayers: seats,
+    npcEnabled: npcs,
+    npcSettings: {},
+    npcAllowCrimeFaction: npcs,
+    npcAllowEssential: npcs,
+    startPoints: startPoints(shape),
+    thornswoodServer: 'load',
+    thornswoodRequirePass: true,
+    thornswoodChargen: false,
+    // The voice service Load-Test.js starts beside it, as the box's is, on
+    // the live voice service's default port.
+    thornswoodVoicePort: 7778
+  };
+}
+
 async function build(o) {
   const shape = o.shape || 'crowd';
   if (!['crowd', 'spread'].includes(shape)) { throw new Error('--shape is crowd or spread, not ' + shape); }
@@ -202,26 +232,7 @@ async function build(o) {
   fs.copyFileSync(path.join(REPO, 'game', 'content', 'Thornswood-Content.esp'), content);
   order.push(content.replace(/\\/g, '/'));
 
-  const settings = {
-    dataDir: 'data',
-    loadOrder: order,
-    master: '',
-    name: 'Thornswood load test',
-    offlineMode: true,
-    port: Number(o.port) || 7777,
-    maxPlayers: seats,
-    npcEnabled: npcs,
-    npcSettings: {},
-    npcAllowCrimeFaction: npcs,
-    npcAllowEssential: npcs,
-    startPoints: startPoints(shape),
-    thornswoodServer: 'dev',
-    thornswoodRequirePass: true,
-    thornswoodChargen: false,
-    // The voice service Load-Test.js starts beside it, as the box's is, on
-    // the live voice service's default port.
-    thornswoodVoicePort: 7778
-  };
+  const settings = runnerSettings({ order, seats, port: Number(o.port) || 7777, npcs, shape });
   fs.writeFileSync(path.join(out, 'server-settings.json'), JSON.stringify(settings, null, 2) + '\n');
   fs.mkdirSync(path.join(out, 'private'), { recursive: true });
   fs.writeFileSync(path.join(out, 'private', 'door.json'), JSON.stringify({ passKey: crypto.randomBytes(32).toString('hex') }) + '\n');
@@ -243,13 +254,13 @@ async function build(o) {
 // server's: its own port, its own voice service on 127.0.0.1, its own world
 // folder, and a pass key made here. Its world starts empty, as the runner's.
 const GAMEPLAY_KEYS = ['thornswoodCalendar', 'thornswoodPlotLine', 'thornswoodLook', 'thornswoodFurnitureLine',
-  'thornswoodDoorLine', 'thornswoodCatchFire', 'thornswoodTradeShips', 'thornswoodTradeCarts', 'thornswoodPreserveLine',
+  'thornswoodDoorLine', 'thornswoodCatchFire', 'thornswoodPreserveLine',
   'thornswoodPartyAt', 'thornswoodNear', 'thornswoodHurtCare', 'thornswoodHideAllNames', 'thornswoodBrokenLimbs',
   'thornswoodBodyReset', 'thornswoodLoadOrderRefuse'];
 const PROGRAM = ['dist_back', 'scam_native.node', 'package.json', 'gamemode.js', 'gamemode-tables'];
 const LEDGER = ['merchant-ledger.json', 'merchant-ledger.initialized'];
 // The hold price lists the factions and businesses submitted at the drop
-// boxes, kept in the books file (staff-spells.ts), which set what a guild
+// boxes, kept in the books file (groups.ts), which set what a guild
 // trader buys and sells, and the reward prices staff set for guild work
 // beside it (#6180), which set what a commission pays; a good staff never
 // changed pays its starting price from the gamemode's tables. The copy once
@@ -412,4 +423,4 @@ if (require.main === module) {
   main().then((c) => { process.exitCode = c; }, (e) => { console.log('NEW LOAD SERVER FAILED: ' + (e && e.message || e)); process.exitCode = 1; });
 }
 
-module.exports = { build, copyGame, fromInstalled, startPoints, checkMaster, MASTERS, WHITERUN, TRADERS_ROOM, GAMEPLAY_KEYS };
+module.exports = { runnerSettings, build, copyGame, fromInstalled, startPoints, checkMaster, MASTERS, WHITERUN, TRADERS_ROOM, GAMEPLAY_KEYS };

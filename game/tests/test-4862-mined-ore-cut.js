@@ -59,6 +59,10 @@ function sandbox(ores) {
   roots.push(root);
   ['scripts/dev', 'game/data', 'docs/systems'].forEach(function (d) { fs.mkdirSync(path.join(root, d), { recursive: true }); });
   fs.copyFileSync(path.join(REPO, 'scripts', 'dev', 'Write-CutItems.js'), path.join(root, 'scripts', 'dev', 'Write-CutItems.js'));
+  // The page's layout (#6103), and the College's book by spell record (#9612). No row here is a staff.
+  ['DocSections.js', 'GamemodeTables.js'].forEach(function (n) { fs.copyFileSync(path.join(REPO, 'scripts', 'dev', n), path.join(root, 'scripts', 'dev', n)); });
+  fs.mkdirSync(path.join(root, 'game', 'gamemode-tables'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'game', 'gamemode-tables', 'SPELL_IDS.json'), '{}\n');
   fs.writeFileSync(path.join(root, 'game', 'data', 'recipes.json'), JSON.stringify(table()));
   fs.writeFileSync(path.join(root, 'game', 'data', 'cut-items.json'), JSON.stringify(cutFile, null, 2) + '\n');
   fs.writeFileSync(path.join(root, 'game', 'data', 'cut-kept.json'), JSON.stringify({ ids: [] }, null, 2) + '\n');

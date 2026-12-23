@@ -107,6 +107,30 @@ def candidate_check(current, manifest, commit, retained_code):
     print('PASS role candidate derived in scratch from verified retained evidence')
 
 
+# What Build-RecipeTable.ps1 ("the cut file") writes on an owned row the cut
+# file names: book cut, or the roll its disposition is (#9760).
+CUT_ROLLS = {'embassy': 'embassy', 'thalmor': 'remnant'}
+
+
+def mark_cuts(recipes, cuts):
+    """The retained recipe table as the content build writes it from this
+    commit's cut list: every owned row the list names is marked as the recipe
+    build marks it. The retained table was built from the old list, so a row
+    this change cuts still reads as an open recipe there, and the derivation
+    then refuses the change for cutting an open recipe (#9760). A row this
+    change puts back keeps its retained marks: only a content build can say
+    who owns it again."""
+    rows = recipes['recipes']
+    for item in cuts['items']:
+        row = rows.get(item['id'])
+        if row is None:
+            continue
+        if item['disposition'] == 'cut':
+            row['book'] = 'cut'
+        elif item['disposition'] in CUT_ROLLS:
+            row['roll'] = CUT_ROLLS[item['disposition']]
+
+
 def pr_sources(roles, manifest, commit):
     """Derive the tables from this commit's own copy of each role input it changed.
 
@@ -131,6 +155,9 @@ def pr_sources(roles, manifest, commit):
         else:
             raw = (ROOT / rel).read_bytes()
         data.append(json.loads(raw.decode('utf-8')))
+    cut_rel, recipes_rel = 'game/data/cut-items.json', 'game/data/recipes.json'
+    if cut_rel in changed and recipes_rel not in changed:
+        mark_cuts(data[roles.INPUTS.index(recipes_rel)], data[roles.INPUTS.index(cut_rel)])
     try:
         roles.derive(*data, copy.deepcopy(catalogue['records']))
     except ValueError as error:
@@ -149,7 +176,14 @@ def check(allow_candidate):
         commit = manifest['commit']
         if manifest['server'] != 'dev' or not isinstance(commit, str) or not re.fullmatch(r'[0-9a-f]{40}', commit):
             raise ValueError('Expected a verified retained Dev content build')
-        git('merge-base', '--is-ancestor', commit, 'HEAD')
+        # Get-ContentBuild.ps1 -Newest lays only a build its run's commit
+        # holds in this checkout's history (#7799); a build of a later main
+        # with the same key can still come, and is refused by name.
+        try:
+            git('merge-base', '--is-ancestor', commit, 'HEAD')
+        except subprocess.CalledProcessError:
+            raise ValueError('The laid content build is of ' + commit + ', which this checkout does not hold, '
+                             'so its role sources cannot be read against this change: merge main into the branch') from None
         pr_sources(roles, manifest, commit)
         original_code = git('show', commit + ':' + BUILDER)
         if original_code != git('show', 'HEAD:' + BUILDER):
@@ -172,4 +206,8 @@ def check(allow_candidate):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--allow-candidate', action='store_true', help='Check a PR derivation against verified retained Dev evidence')
-    check(parser.parse_args().allow_candidate)
+    try:
+        check(parser.parse_args().allow_candidate)
+    except ValueError as error:
+        print('STOP. ' + str(error))
+        sys.exit(1)

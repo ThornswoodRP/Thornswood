@@ -6,6 +6,7 @@ Part of the bot: bot.py loads it (#5357).
 import asyncio
 import datetime
 import os
+import time
 import typing
 
 import discord
@@ -14,6 +15,8 @@ from bot_base import DATA_DIR
 from bot_core import (_int_env, _role_tokens, _state_read, _state_write,
     _who_hits, log, tree)
 from bot_holds import _say
+from bot_test_filters import (TEST_AREAS, HEAD, bound_filters, filter_line, filter_values,
+    matches_filters, message_filters)
 
 
 # Patrick's card of 11 October. The Live smoke checklist that lived in
@@ -110,6 +113,7 @@ TASK_ROLE_NAMES = [r.strip() for r in
 TASK_TITLE_ROOM = 100
 TASK_BODY_ROOM = 2000
 TEST_QUEUE_PAGE_SIZE = 8
+TEST_REQUIREMENTS_CACHE = {}
 TEST_QUEUE_RESULTS = {'\u2705': 'Passed', '\u274c': 'Failed', '\U0001f4cc': 'Partial'}
 
 
@@ -546,6 +550,18 @@ def task_tag_of(forum, tag):
     return None
 
 
+async def ensure_test_area_tags(forum):
+    """Add the approved area tags without changing existing tag IDs."""
+    tags = list(forum.available_tags)
+    missing = [area for area in TEST_AREAS if task_tag_of(forum, area) is None]
+    if not missing:
+        return forum
+    if len(tags) + len(missing) > 20:
+        raise ValueError('Not enough room for test area tags in #%s.' % forum.name)
+    return await forum.edit(available_tags=tags + [discord.ForumTag(name=area) for area in missing],
+                            reason='Add test task area tags')
+
+
 async def post_test_task(guild, title, body, tag=TASK_POST_TAG, path=None):
     """
     One thread, titled and tagged: Main (the default) in the #test-tasks
@@ -565,6 +581,12 @@ async def post_test_task(guild, title, body, tag=TASK_POST_TAG, path=None):
                       % (TASKS_NAME, DEV_TASKS_NAME, tag))
     if not title or not body:
         return None, 'A test task needs a title and a body.'
+    try:
+        values = bound_filters(body)
+        if values is None:
+            raise ValueError('A test task needs a Test filters line with all six fields.')
+    except ValueError as exc:
+        return None, str(exc)
     if len(title) > TASK_TITLE_ROOM:
         return None, 'That title is %d characters; Discord takes %d.' % (
             len(title), TASK_TITLE_ROOM)
@@ -588,12 +610,16 @@ async def post_test_task(guild, title, body, tag=TASK_POST_TAG, path=None):
     if t is None:
         return None, ('#%s has no %s tag. The one-time setup adds it.'
                       % (name, want))
+    area_tag = task_tag_of(forum, values[0])
+    if area_tag is None:
+        forum = await ensure_test_area_tags(forum)
+        area_tag = task_tag_of(forum, values[0])
     for th in list(getattr(forum, 'threads', None) or []):
         if (str(getattr(th, 'name', '')) == title
                 and not getattr(th, 'archived', False)):
             return th, 'Already there: %s' % getattr(th, 'mention', title)
     made = await forum.create_thread(name=title, content=body,
-                                     applied_tags=[t],
+                                     applied_tags=[t, area_tag],
                                      reason='Thornswood test task')
     thread = getattr(made, 'thread', made)
     return thread, 'Posted: %s' % getattr(thread, 'mention', title)
@@ -623,11 +649,19 @@ def task_post_refusal(e, name):
                           'Dev for staff on dev. Owner, Dev, Lead GM.')
 @discord.app_commands.describe(title='The thread title.',
                                body='What to test, as the first post.',
+                               race='Required race or Any.',
+                               profession='Required profession or Any.',
+                               half='Required profession half or Any.',
+                               character_class='Required class or Any.',
+                               hold='Required hold or Any.',
                                tag='Main (the default): testers on main, in '
                                    '#test-tasks. Dev: staff on dev, in '
                                    '#dev-test-tasks.')
 async def test_task_cmd(interaction: discord.Interaction, title: str,
-                        body: str, tag: typing.Literal['Main', 'Dev'] = 'Main'):
+                        body: str,
+                        area: typing.Literal['Launcher', 'Installer', 'Discord', 'Website', 'In-Game'],
+                        race: str, profession: str, half: str, character_class: str, hold: str,
+                        tag: typing.Literal['Main', 'Dev'] = 'Main'):
     if interaction.guild is None:
         await _say(interaction, 'This one works in the server.')
         return
@@ -635,9 +669,16 @@ async def test_task_cmd(interaction: discord.Interaction, title: str,
         await _say(interaction, 'You need a role that can post test tasks. '
                    'Ask staff if you need a task posted.')
         return
+    try:
+        if any(line.startswith(HEAD) for line in body.splitlines()):
+            raise ValueError('Put the requirements in the command options.')
+        values = filter_values((area, race, profession, half, character_class, hold))
+    except ValueError as exc:
+        await _say(interaction, str(exc))
+        return
     await interaction.response.defer(ephemeral=True, thinking=True)
     try:
-        _, said = await post_test_task(interaction.guild, title, body, tag)
+        _, said = await post_test_task(interaction.guild, title, filter_line(values) + '\n\n' + body, tag)
     except discord.HTTPException as e:
         log('test task: Discord refused a post (%s): %s'
             % (getattr(e, 'status', '?'), getattr(e, 'text', e)))
@@ -645,11 +686,12 @@ async def test_task_cmd(interaction: discord.Interaction, title: str,
     await interaction.followup.send(said, ephemeral=True)
 
 
-async def _test_queue_result(thread):
+async def _test_queue_result(thread, starter=None):
     # Read the starter from Discord so a result added just now is visible,
     # even when the cached message is absent or has an older reaction count.
     try:
-        starter = await thread.fetch_message(thread.id)
+        if starter is None:
+            starter = await thread.fetch_message(thread.id)
     except discord.NotFound:
         return None
     except discord.HTTPException:
@@ -671,13 +713,22 @@ async def _test_queue_result(thread):
 @discord.app_commands.describe(
     server='Main playtests or the staff-only Dev queue.',
     search='Words to find in the test title.',
+    area='Where the test takes place.',
+    race='Race you can test with. Any shows unrestricted tests.',
+    profession='Profession you can test with. Any shows unrestricted tests.',
+    half='Profession half you can test with. Any shows unrestricted tests.',
+    character_class='Class you can test with. Any shows unrestricted tests.',
+    hold='Hold you can test in. Any shows unrestricted tests.',
     page='Which page to show.',
     order='Which tests to show first.')
 async def test_queue_cmd(interaction: discord.Interaction,
                          server: typing.Literal['Main', 'Dev'] = 'Main',
                          search: str = '',
                          page: discord.app_commands.Range[int, 1] = 1,
-                         order: typing.Literal['Newest', 'Oldest'] = 'Newest'):
+                         order: typing.Literal['Newest', 'Oldest'] = 'Newest',
+                         area: typing.Literal['Launcher', 'Installer', 'Discord', 'Website', 'In-Game'] | None = None,
+                         race: str = '', profession: str = '', half: str = '',
+                         character_class: str = '', hold: str = ''):
     guild = interaction.guild
     if guild is None:
         await _say(interaction, 'This one works in the server.')
@@ -697,18 +748,62 @@ async def test_queue_cmd(interaction: discord.Interaction,
         (thread for thread in forum.threads if not thread.archived and not thread.locked
          and all(word in thread.name.casefold() for word in words)),
         key=lambda thread: thread.id, reverse=order == 'Newest')
+    requested = tuple((value or '').strip().casefold()
+                      for value in (area, race, profession, half, character_class, hold))
+    # Restrict by the native area tag before fetching any first posts.
+    if area:
+        threads = [thread for thread in threads
+                   if any(tag.name == area for tag in thread.applied_tags)]
+    starters = {}
+    deferred = any(requested[1:]) and bool(threads)
+    unread = 0
+    if deferred:
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        sem = asyncio.Semaphore(8)
+
+        async def match(thread):
+            async with sem:
+                cached = TEST_REQUIREMENTS_CACHE.get(thread.id)
+                if cached and time.monotonic() < cached[0]:
+                    return matches_filters(cached[1], requested)
+                try:
+                    starter = await thread.fetch_message(thread.id)
+                    values = message_filters(starter)
+                    if len(TEST_REQUIREMENTS_CACHE) >= 1024:
+                        TEST_REQUIREMENTS_CACHE.clear()
+                    TEST_REQUIREMENTS_CACHE[thread.id] = (time.monotonic() + 300, values)
+                    if matches_filters(values, requested):
+                        starters[thread.id] = starter
+                        return True
+                    return False
+                except (discord.HTTPException, ValueError):
+                    return None
+
+        found = await asyncio.gather(*(match(thread) for thread in threads))
+        unread = found.count(None)
+        threads = [thread for thread, matches in zip(threads, found) if matches]
+
+    async def result(message):
+        if unread:
+            message += '\nSome test requirements could not be read. Run the command again to refresh.'
+        if deferred:
+            await interaction.followup.send(message, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+        else:
+            await _say(interaction, message)
+
     if not threads:
-        await _say(interaction, 'No active %s tests match.' % server)
+        await result('No active %s tests match.' % server)
         return
     pages = (len(threads) + TEST_QUEUE_PAGE_SIZE - 1) // TEST_QUEUE_PAGE_SIZE
     if page > pages:
-        await _say(interaction, 'There are %d pages of matching %s tests.' % (pages, server))
+        await result('There are %d pages of matching %s tests.' % (pages, server))
         return
 
-    await interaction.response.defer(ephemeral=True, thinking=True)
+    if not deferred:
+        await interaction.response.defer(ephemeral=True, thinking=True)
     start = (page - 1) * TEST_QUEUE_PAGE_SIZE
     shown = threads[start:start + TEST_QUEUE_PAGE_SIZE]
-    results = await asyncio.gather(*(_test_queue_result(thread) for thread in shown))
+    results = await asyncio.gather(*(_test_queue_result(thread, starters.get(thread.id)) for thread in shown))
     # Keep the requested date order within each result group. Tests to run
     # come first on each page, then posts with results or discussion to review.
     rows = [(thread, result) for thread, result in zip(shown, results) if result is not None]
@@ -718,5 +813,7 @@ async def test_queue_cmd(interaction: discord.Interaction,
     lines = ['<#%d> · %s' % (thread.id, result) for thread, result in rows]
     if len(rows) < len(shown):
         lines.append('Some posts went away while this page loaded. Run the command again to refresh.')
+    if unread:
+        lines.append('Some test requirements could not be read.')
     await interaction.followup.send('\n'.join([heading] + lines), ephemeral=True,
                                     allowed_mentions=discord.AllowedMentions.none())

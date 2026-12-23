@@ -10,6 +10,7 @@
 const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
@@ -32,7 +33,7 @@ function rig(startAt) {
   const clock = { now: startAt || 1000000000000 };
   const said = [];
   const g = {};
-  const Fake = {
+  const Fake = standInEngine({
     makeProperty: function () { },
     getDescFromId: function () { return ''; },
     get: function (id, key) {
@@ -44,13 +45,13 @@ function rig(startAt) {
       if (!store[id]) { store[id] = {}; }
       store[id].v = v;
     }
-  };
+  });
   const FakeDate = { now: function () { return clock.now; } };
   const fn = new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite',
     'var FOODS = { items: { "34c5e:Skyrim.esm": { k: "ale" } } }; function idOf(d) { return parseInt(d, 16); }\n' +
-    block + '\nreturn globalThis.__thornswoodNeeds;');
+    'var WORLDSPACES = new Set(["cell:X.esm"]); // the load order\'s worldspaces (#7805)\n' + block + '\nreturn globalThis.__thornswoodNeeds;');
   const api = fn(
     g, Fake, FakeDate, { log: function () { } },
     function () { return 0; }, function () { },

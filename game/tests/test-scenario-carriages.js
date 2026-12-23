@@ -23,16 +23,16 @@
        not move, and the panel stays up with the reason.
     C  Brenna rides to Solitude: 20 gold leave her pack, she is at
        Solitude's carriage in one move, the panel closes, and Whiterun's
-       drop box holds the 20 as fares.
+       court has its six-gold share of the fare.
     D  At Solitude, Thaer's carriage goes to Rorikstead, a village of
        Whiterun's hold, for 20, a stop in another hold, and she rides it.
        Nobody drives from Rorikstead, so a ride from there is refused.
     E  A stop the carriage does not go to is refused and nothing is taken.
        A ride with no driver near is refused and the panel closes.
     F  Corvin takes the Northern Maiden from Windhelm to Raven Rock: the
-       crossing is 40, into Windhelm's drop box. Raven Rock's ferry to Tel
+       crossing is 40, a share to Windhelm's court. Raven Rock's ferry to Tel
        Mithryn is 10.
-    G  A restart: the fares in the drop boxes are as they were.
+    G  A restart: the fares of the courts are as they were.
     Z  No handler threw, no engine call the engine does not have was made,
        and no timer threw.
 
@@ -48,6 +48,8 @@ const t = standIn.checks();
 const yes = t.yes;
 
 const w = standIn.world({ name: 'carriages', settings: { thornswoodAdmins: [1001] } });
+// The generated content plugin owns these five passenger cabin CELLs.
+for(let i=0;i<5;i++)w.record((0x29000+i).toString(16)+':Thornswood-Content.esp','CELL');
 const GOLD = 0xf;
 const TAMRIEL = '3c:Skyrim.esm';
 
@@ -85,11 +87,18 @@ function last(a) { const h = w.heard(a); return h.length ? h[h.length - 1] : '';
 function view(a) { return w.prop(a, 'thornswoodRideView') || {}; }
 function gold(a) { return w.count(a, GOLD); }
 function fares(hold) {
-  const items = ((P().dropbox()[hold] || {}).items) || [];
-  return items.filter(function (it) { return it.kind === 'fare'; }).reduce(function (s, it) { return s + it.count; }, 0);
+  // What the hold's court was given of the fares (test-scenario-courts.js has the coffer it goes into).
+  return P().courtMoney(hold).week.fare;
 }
 function press(a, driver) { w.say(a, '/ride e ' + (driver >>> 0).toString(16)); return view(a); }
 function ride(a, name) { w.say(a, '/ride ' + name); return view(a); }
+function finishJourney(a) {
+  // The scenario reservation commits within a normal turn. Keep the server's
+  // actual clock and timers running through the saved deadline.
+  const trip = P().rideJourney(w.row(a).profileId);
+  if (!trip) throw new Error('Saved ride ticket missing');
+  w.run(Math.max(0, trip.at + trip.durationMs - w.now()) + 1000);
+}
 function fareOf(v, name) { const s = (v.stops || []).filter(function (x) { return x.name === name; })[0]; return s ? s.fare : 0; }
 function atStop(a, s) {
   const r = w.row(a);
@@ -97,6 +106,13 @@ function atStop(a, s) {
 }
 
 // ------------------------------------------------------- A. the panel --
+const driverPosition = w.row(BJORLAM).pos;
+function reportedDistance() {
+  const pos = w.row(BRENNA).pos;
+  return Math.round(Math.hypot(...pos.map((coordinate, axis) => coordinate - driverPosition[axis])));
+}
+w.moveTo(BRENNA, WHITERUN.world, [driverPosition[0] + 900, driverPosition[1], driverPosition[2]]);
+const farDistance = reportedDistance();
 let v = press(BRENNA, BJORLAM);
 yes('A1 E on Bjorlam from across the yard: walk up first, and no panel (' + last(BRENNA) + ')',
     last(BRENNA) === 'Walk up to Bjorlam first.' && !w.prop(BRENNA, 'thornswoodRideView'));
@@ -104,11 +120,12 @@ yes('A1 E on Bjorlam from across the yard: walk up first, and no panel (' + last
 const pressLine = (who, what) => new RegExp('^\\[carriages\\] E on ' + (BJORLAM >>> 0).toString(16) + ' by ' + (who >>> 0).toString(16) + ': ' + what);
 yes('A1 the server says he was out of reach, and where both stood (' + w.logged(/E on /).slice(-1)[0] + ')',
     w.logged(pressLine(BRENNA, 'Bjorlam at carriage:whiterun is out of reach: the person at 3c:Skyrim\\.esm [-0-9,]+, ' +
-                       'the driver at 3c:Skyrim\\.esm [-0-9,]+, 900 apart$')).length === 1);
-w.moveTo(BRENNA, WHITERUN.world, by(WHITERUN, 80));
+                       'the driver at 3c:Skyrim\\.esm [-0-9,]+, ' + farDistance + ' apart$')).length === 1);
+w.moveTo(BRENNA, WHITERUN.world, [driverPosition[0] + 80, driverPosition[1], driverPosition[2]]);
+const nearDistance = reportedDistance();
 v = press(BRENNA, BJORLAM);
 yes('A2 the server says his panel was sent (' + w.logged(/E on /).slice(-1)[0] + ')',
-    w.logged(pressLine(BRENNA, 'Bjorlam at carriage:whiterun, 80 apart: the panel is sent$')).length === 1);
+    w.logged(pressLine(BRENNA, 'Bjorlam at carriage:whiterun, ' + nearDistance + ' apart: the panel is sent$')).length === 1);
 const NOBODY = w.ref(0xff300009, { base: '13698:Skyrim.esm', type: 'NPC_', cell: TAMRIEL, pos: by(WHITERUN, 40) });
 const heardBefore = w.heard(BRENNA).length;
 w.say(BRENNA, '/ride e ' + (NOBODY >>> 0).toString(16));
@@ -122,6 +139,17 @@ yes('A2 with Solitude at 20 and Riverwood, a village of his hold, at 10 (' + far
 yes('A2 and no stop his carriage does not go to: no ferry landing, not Whiterun itself',
     v.stops.every(function (s) { return C.STOPS.some(function (x) { return x.line === 'carriage' && x.name === s.name; }) && s.name !== 'Whiterun'; }) &&
     fareOf(v, 'Raven Rock') === 0);
+
+// Direct engine activation must open the same authoritative panel even if
+// the client did not classify the NPC or send the compatibility command.
+const nativePress = w.activate(BJORLAM,BRENNA);
+yes('native E on carriage blocks vanilla and sends exact driver identity', nativePress.allowed===false && view(BRENNA).driverId===BJORLAM && view(BRENNA).open===true);
+const nativeFerry = w.activate(GJALUND,CORVIN);
+yes('native E on ferry opens its own route and exact driver identity',nativeFerry.allowed===false && view(CORVIN).driverId===GJALUND && view(CORVIN).ferry===true);
+const sameAt=view(CORVIN).at; press(CORVIN,GJALUND);
+yes('native plus compatibility command for one press publishes once',view(CORVIN).at===sameAt);
+w.run(3000); w.say(CORVIN,'/merchant e '+GJALUND.toString(16));
+yes('generic NPC press recovers a ferry missed by client classification',view(CORVIN).at>sameAt&&view(CORVIN).driverId===GJALUND&&view(CORVIN).ferry===true);
 
 // --------------------------------------------------------- B. short --
 press(ALDIS, BJORLAM);
@@ -137,11 +165,13 @@ const box0 = fares('whiterun');
 const did0 = w.did.length;
 v = ride(BRENNA, 'Solitude');
 yes('C1 Brenna rides to Solitude: 20 gold leave her pack (' + last(BRENNA) + ')',
-    last(BRENNA) === 'You pay the 20 gold fare and ride to Solitude.' && gold(BRENNA) === 80);
+    last(BRENNA) === 'Your fare is being recorded. Travel begins when it is saved.' && gold(BRENNA) === 80);
+yes('C1 the paid carriage stays at its departure point before the deadline', !atStop(BRENNA, SOLITUDE));
+finishJourney(BRENNA);
 yes('C1 she is at Solitude\'s carriage, in one move', atStop(BRENNA, SOLITUDE) &&
     w.did.slice(did0).filter(function (d) { return d[1] === BRENNA && d[2] === 'set' && d[3] === 'locationalData'; }).length === 1);
 yes('C1 the panel closes', v.open === false);
-yes('C1 and Whiterun\'s drop box holds the 20 as fares (' + box0 + ' to ' + fares('whiterun') + ')', fares('whiterun') === box0 + 20);
+yes('C1 and Whiterun\'s court has its six-gold share of the fare (' + box0 + ' to ' + fares('whiterun') + ')', fares('whiterun') === box0 + 6 && fares('solitude') === 8);
 
 // ------------------------------------------- D. another hold's village --
 w.moveTo(BRENNA, SOLITUDE.world, by(SOLITUDE, 60));
@@ -149,11 +179,12 @@ v = press(BRENNA, THAER);
 yes('D1 Thaer\'s panel at Solitude has Rorikstead, Whiterun\'s village, at 20 (' + fareOf(v, 'Rorikstead') + ')',
     v.driver === 'Thaer' && fareOf(v, 'Rorikstead') === 20);
 ride(BRENNA, 'Rorikstead');
-yes('D1 she rides there: 20 more, into Solitude\'s box (' + last(BRENNA) + ')',
-    gold(BRENNA) === 60 && atStop(BRENNA, stop('carriage:rorikstead')) && fares('solitude') === 20);
-ride(BRENNA, 'Whiterun');
-yes('D2 nobody drives from Rorikstead, so no ride starts there (' + last(BRENNA) + ')',
-    last(BRENNA) === 'Walk up to a carriage or ferry driver first.' && gold(BRENNA) === 60);
+finishJourney(BRENNA);
+yes('D1 she rides there: 20 more, a share of it to Solitude\'s court (' + last(BRENNA) + ')',
+    gold(BRENNA) === 60 && atStop(BRENNA, stop('carriage:rorikstead')) && fares('solitude') === 14);
+const ERIK = driverOf(stop('carriage:rorikstead'), w.idOf(stop('carriage:rorikstead').ref));
+v = press(BRENNA, ERIK);
+yes('D2 Erik drives from Rorikstead to Whiterun for ten gold', v.driver === 'Erik' && fareOf(v, 'Whiterun') === 10 && gold(BRENNA) === 60);
 
 // --------------------------------------------------- E. refusals --
 w.moveTo(BRENNA, WHITERUN.world, by(WHITERUN, 60));
@@ -171,18 +202,22 @@ v = press(CORVIN, GJALUND);
 yes('F1 the Northern Maiden\'s panel has Raven Rock at 40 (' + fareOf(v, 'Raven Rock') + ')', fareOf(v, 'Raven Rock') === 40);
 const wh0 = fares('windhelm');
 ride(CORVIN, 'Raven Rock');
-yes('F1 Corvin crosses for 40, into Windhelm\'s drop box (' + last(CORVIN) + ')',
-    gold(CORVIN) === 20 && atStop(CORVIN, RAVEN) && fares('windhelm') === wh0 + 40);
+yes('F1 a paid Northern Maiden passage waits for its crossing', !atStop(CORVIN, RAVEN));
+finishJourney(CORVIN);
+yes('F1 Corvin crosses for 40, a share of it to Windhelm\'s court (' + last(CORVIN) + ')',
+    gold(CORVIN) === 20 && atStop(CORVIN, RAVEN) && fares('windhelm') === wh0 + 13);
 w.moveTo(CORVIN, FERRY.world, by(FERRY, 60));
 v = press(CORVIN, MASLYN);
 yes('F2 Raven Rock\'s own ferry goes to Tel Mithryn for 10 (' + fareOf(v, 'Tel Mithryn') + ')', fareOf(v, 'Tel Mithryn') === 10);
 ride(CORVIN, 'Tel Mithryn');
-yes('F2 and he rides it (' + last(CORVIN) + ')', gold(CORVIN) === 10 && atStop(CORVIN, stop('solstheim:telmithryn')) && fares('ravenrock') === 10);
+const ravenFare = fares('ravenrock');
+finishJourney(CORVIN);
+yes('F2 and he rides it (' + last(CORVIN) + ')', gold(CORVIN) === 10 && atStop(CORVIN, stop('solstheim:telmithryn')) && fares('ravenrock') === ravenFare && ravenFare === 17);
 
 // H. A previously opened Ride button cannot bypass current movement restrictions.
 function journeyState() {
   const row = w.row(BRENNA);
-  return JSON.stringify([row.worldOrCellDesc, row.pos, row.inventory, P().dropbox()]);
+  return JSON.stringify([row.worldOrCellDesc, row.pos, row.inventory, P().courtMoney('whiterun')]);
 }
 function rideMoves(since) {
   return w.did.slice(since).filter(row => row[1] === BRENNA && row[2] === 'set' && row[3] === 'locationalData');
@@ -200,8 +235,9 @@ yes('H an ordinary person cannot release the movement restriction', !!w.box().__
 w.say(ALDIS, '/unfreeze Brenna');
 const resumedGold = gold(BRENNA), resumedFare = fares('whiterun');
 ride(BRENNA, 'Solitude');
+finishJourney(BRENNA);
 yes('H a ride works after authorized release, at the unchanged fare',
-  atStop(BRENNA, SOLITUDE) && gold(BRENNA) === resumedGold - 20 && fares('whiterun') === resumedFare + 20);
+  atStop(BRENNA, SOLITUDE) && gold(BRENNA) === resumedGold - 20 && fares('whiterun') === resumedFare + 6);
 w.moveTo(BRENNA, WHITERUN.world, by(WHITERUN, 60));
 press(BRENNA, BJORLAM);
 w.row(BRENNA).isDead = true;
@@ -249,6 +285,20 @@ for (const kind of ['missing-death', 'throws-death', 'wrong-profile', 'runtime-d
   delete w.box().__thornswoodStaffState.frozen[1000];
 }
 
+// Staff controls, actual register write and authorization.
+w.say(BRENNA,'/ride staff all fares between 22 10 45 45');
+yes('I ordinary character cannot change staff fare settings', C.fare(WHITERUN,SOLITUDE)===20);
+w.say(ALDIS,'/ride staff all fares between 22 10 45 45');
+yes('I staff can set default fare and shares', C.fare(WHITERUN,SOLITUDE)===22 && view(ALDIS).rules.shares.between.join(',')==='10,45,45');
+w.say(ALDIS,'/ride staff all hold-fares whiterun 12 18 9');
+yes('I staff can set an explicit hold override', C.fare(WHITERUN,SOLITUDE)===18);
+w.say(ALDIS,'/ride staff all stop carriage:whiterun');
+yes('I stopping the driver removes their routes', C.destinations(WHITERUN).length===0);
+w.say(ALDIS,'/ride staff all start carriage:whiterun');
+yes('I restarting restores fare routes', C.fare(WHITERUN,SOLITUDE)===18);
+w.say(ALDIS,'/ride staff all hold-default whiterun');
+yes('I staff can revert a hold to default', C.fare(WHITERUN,SOLITUDE)===22);
+
 // ---------------------------------------------------------- G. restart --
 const kept = JSON.stringify(['whiterun', 'solitude', 'windhelm', 'ravenrock'].map(fares));
 const r = w.restart();
@@ -256,7 +306,7 @@ yes('G1 the server restarts', r.loaded);
 ALL.forEach(w.arrive);
 w.run(30000);
 const after = JSON.stringify(['whiterun', 'solitude', 'windhelm', 'ravenrock'].map(fares));
-yes('G1 and the fares in the drop boxes are as they were (' + after + ')', after === kept);
+yes('G1 and the fares of the courts are as they were (' + after + ')', after === kept);
 
 // ------------------------------------------------------------- Z. clean --
 yes('Z no handler threw and nothing the engine would refuse was done (' + w.faults.slice(0, 3).join(' | ') + ')', w.faults.length === 0);

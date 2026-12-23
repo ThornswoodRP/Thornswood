@@ -93,13 +93,36 @@
   T.settingsListeners = T.settingsListeners || [];
 
   const UI_PATH = 'Data/Platform/UI/index.html';
-  const OVERLAYS = ['thornswood-chat.js', 'thornswood-emotes.js', 'thornswood-voice.js',
+  const OVERLAYS = ['thornswood-theme.js', 'thornswood-chat.js', 'thornswood-emotes.js', 'thornswood-voice.js',
                     'thornswood-profession-guides.js', 'thornswood-skills.js', 'thornswood-party.js',
                     'thornswood-journal.js', 'thornswood-board.js', 'thornswood-trade.js', 'thornswood-merchant.js',
                     'thornswood-repair.js', 'thornswood-treat.js', 'thornswood-maneuvers.js', 'thornswood-ride.js',
                     'thornswood-help.js', 'thornswood-settings.js', 'thornswood-afk.js', 'thornswood-box.js', 'thornswood-ship.js',
-                    'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js'];
+                    'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js',
+                    'thornswood-loot.js', 'thornswood-dungeons.js', 'thornswood-carcass.js', 'thornswood-pet.js', 'thornswood-fishing.js', 'thornswood-hallboard.js',
+                    // The Esc menu: what its pages share, a file for each page, and the frame last.
+                    'thornswood-menu-kit.js', 'thornswood-menu-parts.js', 'thornswood-menu-choices.js', 'thornswood-menu-staff-pages.js', 'thornswood-menu-rules.js', 'thornswood-menu-race-base.js',
+                    'thornswood-menu-combat.js', 'thornswood-menu-fees.js', 'thornswood-menu-roles.js',
+                    'thornswood-menu-server.js', 'thornswood-menu-staff-trades.js', 'thornswood-menu-engine.js',
+                    'thornswood-menu-company.js', 'thornswood-menu-down.js', 'thornswood-menu-staff-online.js',
+                    'thornswood-menu-staff-claims.js', 'thornswood-menu-staff-rents.js', 'thornswood-menu-staff-progression.js',
+                    'thornswood-menu-staff-give.js', 'thornswood-menu-staff-record.js',
+                    'thornswood-menu-transport.js', 'thornswood-menu-doors.js', 'thornswood-menu-war.js',
+                    'thornswood-menu-boards.js', 'thornswood-menu-staff-boards.js', 'thornswood-menu-staff-loot.js', 'thornswood-menu-jail.js', 'thornswood-menu-office.js',
+                    'thornswood-menu-quests.js', 'thornswood-menu-staff-reports.js', 'thornswood-menu-records.js',
+                    'thornswood-menu-contracts.js', 'thornswood-menu-staff-contracts.js', 'thornswood-menu-health.js', 'thornswood-menu-purse.js',
+                    'thornswood-menu-character.js', 'thornswood-menu-start.js', 'thornswood-menu-class.js',
+                    'thornswood-menu-tree.js', 'thornswood-menu-spells.js', 'thornswood-menu-alchemy.js',
+                    'thornswood-menu-masters.js', 'thornswood-menu-dye.js', 'thornswood-menu-claims.js',
+                    'thornswood-menu-online.js', 'thornswood-menu-party.js', 'thornswood-menu-friends.js',
+                    'thornswood-menu-journal.js', 'thornswood-menu-world.js', 'thornswood-menu-world-time.js', 'thornswood-menu-world-spawns.js',
+                    'thornswood-menu-world-announce.js', 'thornswood-menu-events.js', 'thornswood-menu-letters.js',
+                    'thornswood-menu-group.js', 'thornswood-menu-business.js', 'thornswood-menu-court.js',
+                    'thornswood-menu-guild.js', 'thornswood-menu-quest-editor.js',
+                    'thornswood-menu-tabs.js', 'thornswood-menu.js',
+                    'thornswood-creation.js'];
   const LOG_FILE = 'Data/Platform/thornswood-front.log';
+  const OUTFIT_FILE = 'Data/Platform/thornswood-outfit.log';
   const INI = 'Data/SKSE/Plugins/Thornswood.ini';
   const CLIENT_SETTINGS = 'Data/Platform/Plugins/skymp5-client-settings.txt';
 
@@ -117,6 +140,9 @@
   // there is a plugin reload per line: a black screen and a dead keyboard.
   let fsm = null;
   try { fsm = require('fs'); fsm.writeFileSync(LOG_FILE, ''); } catch (e) { fsm = null; }
+  // The outfit check's own log (#7628), started afresh with this one.
+  let outfitFs = null;
+  try { outfitFs = require('fs'); outfitFs.writeFileSync(OUTFIT_FILE, ''); } catch (e) { outfitFs = null; }
 
   // Every line carries the clock, because a report that the K panel opened
   // late after the face (20 September) had nothing in this log to measure it
@@ -152,6 +178,67 @@
     log('world cleaner removed:', note);
   }
 
+  /*
+    THE OUTFIT CHECK, IN A SMALL LOG OF ITS OWN (#7628). The launcher sends
+    skyrim-platform.log and this plugin's log by their tail, so in a session
+    of half an hour or more the login's outfit check was gone from both, and
+    #6723 was left with a whole session whose failed check nobody could
+    explain. The engine queues every step of each check (the snapshot, the
+    waits, ready or failed, the face menu's), each naming what it was still
+    waiting for, and they go here as they come, whole and nothing else, so
+    the log stays small however long the session runs: about a kilobyte a
+    step, five or six steps a check.
+    The note the engine leaves for the line below holds only its newest
+    record, so two in one frame left that line the second; the queue keeps
+    both.
+  */
+  function logOwnerOutfitChecks() {
+    const queue = sp.storage && sp.storage.ownerOutfitChecks;
+    if (!Array.isArray(queue) || queue.length === 0) { return; }
+    const taken = queue.splice(0, queue.length);
+    if (!outfitFs) { return; }
+    let text = '';
+    for (const record of taken) { text += '[outfit] ' + clock() + ' ' + record + '\n'; }
+    try { outfitFs.appendFileSync(OUTFIT_FILE, text); }
+    catch (e) { outfitFs = null; log('the outfit check log could not be written, so it stops here:', e); }
+  }
+
+  /*
+    WHAT THE GAME CHANGED THAT A VIEW PUT BACK (#8486). Every server form's
+    view puts the server's state back over the game's own on three clocks
+    (a door's open state every 133 ms, switched on and harvested every
+    666 ms, an actor another game hosts back to its place every 2 s), and
+    nobody has measured what the game changes that they put back, so they
+    cannot yet be taken out at a cause. The engine notes each kind it puts
+    back once a reference (storage.viewStateCorrections, the last 20, each
+    with its n) and counts every one (storage.viewStateCorrectionCount).
+    The front writes each new note once, and the count every pulse it moved.
+  */
+  let lastViewCorrection = 0;
+  let lastViewCorrectionList = null;
+  // No catch: it runs inside the pulse's guard(), which logs what throws.
+  function logViewCorrections() {
+    const list = sp.storage && sp.storage.viewStateCorrections;
+    if (!Array.isArray(list) || list === lastViewCorrectionList) { return; }
+    lastViewCorrectionList = list;
+    for (let i = 0; i < list.length; i++) {
+      if (typeof list[i] !== 'string') { continue; }
+      let n = 0;
+      try { n = JSON.parse(list[i]).n; } catch (e) { continue; }
+      if (typeof n !== 'number' || n <= lastViewCorrection) { continue; }
+      lastViewCorrection = n;
+      log('view put back:', list[i]);
+    }
+  }
+
+  let lastViewCorrectionCount = 0;
+  function logViewCorrectionCount() {
+    const count = sp.storage && sp.storage.viewStateCorrectionCount;
+    if (typeof count !== 'number' || count === lastViewCorrectionCount) { return; }
+    lastViewCorrectionCount = count;
+    log('views put back so far:', count);
+  }
+
   let lastOwnerOutfitNote = '';
   function logOwnerOutfitTransition() {
     try {
@@ -173,15 +260,15 @@
     the entry on the list says plainly that nothing should be optimised before
     that answer is known.
 
-    What both servers share is this plugin. Nineteen handlers run on
-    sp.on('update'), which in skymp5-client is EVERY FRAME, and three of them
+    What both servers share is this plugin. Every handler it puts on
+    sp.on('update') runs EVERY FRAME in skymp5-client, and three of them
     used to do real work every frame before they were given a heartbeat: the
     swing, the skills panel and the door locks, the last of those only on
     23 September.
 
     So the frame is measured rather than guessed at. Every handler already
     goes through guard(), so this is the one place that can time all of them
-    without touching nineteen bodies. Two Date.now() calls per handler per
+    without touching each handler's body. Two Date.now() calls per handler per
     frame is a rounding error against what the handlers themselves do, and the
     report is one line every thirty seconds naming the five that cost the most.
 
@@ -345,6 +432,7 @@
         '; longest frame ' + longestFrame + 'ms, ' + hitches + ' over ' + HITCH_MS + 'ms, ' +
         pauses + ' pause(s) of a second or more; ' +
         (menuAsks / Math.max(1, frames)).toFixed(2) + ' menu asks a frame; the client draws ' + drawnByClient());
+    log(readingsLine(now));
 
     for (const k in spent) {
       if (Object.prototype.hasOwnProperty.call(spent, k)) {
@@ -356,6 +444,80 @@
     longestFrame = 0;
     hitches = 0;
     pauses = 0;
+  }
+
+  /*
+    PING AND PAGE SPEED, IN THE SESSION LOG (#9081).
+
+    A lag report said "it lags" and nothing else: no ping was shown anywhere
+    and the page's own speed was never measured. Now this log, which the
+    launcher sends with the session, carries one line every thirty seconds
+    beside the frame line:
+
+      ping      this person's round trip to the game server as the server's
+                transport measured it, handed over by the gamemode every 5 s
+                (thornswoodPing): the newest, the transport's average of its
+                last five, the lowest since joining, and the packets lost
+                since joining
+      page      the panels' page, measured inside it by thornswood-bridge.js
+                and sent here every 30 s: the long tasks (stretches of 50 ms
+                or more when the page could do nothing else, so nothing on
+                it moved or answered a click) in the last 30 s, the longest,
+                how long the page took to load, and its script memory
+
+    READ IT AS: ping high everywhere is the person's link; a page line with
+    long tasks is the panels being slow, not the game or the server. The
+    Settings panel's Connection tab shows the same numbers to the person.
+  */
+  let pingNow = null;          // { last, average, lowest, loss, at } or null
+  let pageSpeed = null;        // the page's last report, or null
+  let settingsShown = false;   // the Settings panel is up, so a new ping goes to it
+
+  globalThis.thornswoodPing = function (v) {
+    if (!v || typeof v !== 'object') { return; }
+    const num = function (x) { const n = Number(x); return isFinite(n) && n >= 0 ? n : null; };
+    const last = num(v.last);
+    if (last === null) { return; }
+    pingNow = { last: last, average: num(v.average), lowest: num(v.lowest), loss: num(v.loss), at: Date.now() };
+    if (settingsShown) { pingToPage(); }
+  };
+
+  function pingToPage() {
+    T.js('window.thornswoodSettings&&window.thornswoodSettings.setPing&&window.thornswoodSettings.setPing(' +
+         JSON.stringify(pingNow) + ');');
+  }
+
+  /* The page's report, as the bridge sends it: 'page:speed {json}'. */
+  function heardPageSpeed(text) {
+    let v = null;
+    try {
+      v = JSON.parse(text);
+    } catch (e) {
+      log('page speed: the page sent what could not be read (' + e + '):', String(text).slice(0, 200));
+      return;
+    }
+    if (!v || typeof v !== 'object') { log('page speed: the page sent what could not be read:', String(text).slice(0, 200)); return; }
+    pageSpeed = v;
+  }
+
+  function readingsLine(now) {
+    const n = function (x) { return typeof x === 'number' && isFinite(x) ? x : null; };
+    let ping = 'ping not measured yet';
+    if (pingNow) {
+      ping = 'ping ' + pingNow.last + 'ms (average ' + pingNow.average + ', lowest ' + pingNow.lowest +
+             ', loss ' + (n(pingNow.loss) === null ? '?' : pingNow.loss.toFixed(1)) + '%, ' +
+             Math.round((now - pingNow.at) / 1000) + 's old)';
+    }
+    let page = 'page speed not reported yet';
+    const p = pageSpeed;
+    if (p) {
+      page = 'page: ' + (p.longTasks === null ? 'long tasks not measured by this browser'
+        : n(p.longTasks) + ' long task(s) in ' + n(p.seconds) + 's, longest ' + n(p.longestMs) + 'ms, ' +
+          n(p.blockedMs) + 'ms in all') +
+        ', loaded in ' + (n(p.loadMs) === null ? '?' : p.loadMs) + 'ms' +
+        (n(p.heapMb) === null ? '' : ', script memory ' + p.heapMb + ' MB');
+    }
+    return 'readings: ' + ping + '; ' + page;
   }
 
   T.log = log;
@@ -438,43 +600,138 @@
     try { return require('fs').readFileSync(p, 'utf8'); } catch (e) { return ''; }
   }
 
-  function iniNumber(text, key, fallback) {
-    const m = text.match(new RegExp('^\\s*' + key + '\\s*=\\s*(\\d+)', 'm'));
-    return m ? (Number(m[1]) || fallback) : fallback;
+  /*
+    READ OFF THE GAME'S THREAD (#4765, #8344).
+
+    Every sp.on('update') and sp.on('tick') handler runs on the game's thread
+    between frames. readText waits there for the disk, and a busy disk
+    (antivirus, a download, the launcher writing beside it) holds the frame
+    with it. That is fine for a read made once, and wrong for one made every
+    second or every few seconds, which is what the join pass sender, the join
+    token watch and the line at the menu did.
+
+    So a handler that reads again and again asks one of these instead.
+    read() hands each path in turn to sp.readFileInBackground, which the
+    fork's SkyrimPlatform reads on a worker thread and answers on a later
+    tick (FileReadApi, BackgroundFileReads.h). Tick fires at the main menu as
+    well as in the world, so the same reader serves both. take() hands the
+    texts over once, trimmed, '' for a file that is not there. One read is
+    out at a time: read() while one is out does nothing, and the handler
+    asks again on its next turn, as it always did.
+
+    Not fs.readFile: that answers through Node's loop, which SkyrimPlatform
+    runs only at the start of an update, so at the menu it never answers.
+  */
+  function backgroundReader(paths) {
+    let out = false;
+    let landed = null;
+    function readFrom(i, texts) {
+      if (i >= paths.length) { out = false; landed = texts; return; }
+      sp.readFileInBackground(paths[i], function (text) {
+        texts.push(typeof text === 'string' ? text.trim() : '');
+        readFrom(i + 1, texts);
+      });
+    }
+    return {
+      read: function () {
+        if (out) { return; }
+        out = true;
+        // A throw here is the call itself refused (a bad path, an engine
+        // without the reader), which the handler's guard logs; it leaves
+        // nothing out.
+        try { readFrom(0, []); } catch (e) { out = false; throw e; }
+      },
+      take: function () {
+        const texts = landed;
+        landed = null;
+        return texts;
+      }
+    };
   }
+
+  /*
+    A whole number out of Thornswood.ini, read the one way every reader of the
+    file reads it (#8518). thornswood-front.js, thornswood-voice.js,
+    thornswood-emotes.js and thornswood-mark.js carry this function word for
+    word, IniNumber in launcher\app\Keys.cs is the same rule, and
+    tests\test-8518-ini-numbers.ps1 runs one set of lines through all of them.
+    The line is the first one outside a ; or # comment whose name is key, A to
+    Z in any case, which is the line the Settings panel rewrites (iniWith in
+    the front). Its value is a whole number, a minus sign and up to nine
+    digits, with or without a ; or # comment after it. A line that does not
+    read that way, or no line, gives the fallback. 0 and -1 are kept as
+    written: no key has either code, so a key set to one is not bound.
+  */
+  function iniNumber(text, key, fallback) {
+    const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
+    const low = function (s) { return s.replace(/[A-Z]+/g, function (c) { return c.toLowerCase(); }); };
+    const name = low(String(key));
+    for (let n = 0; n < lines.length; n++) {
+      const t = lines[n].replace(/^[ \t]+|[ \t]+$/g, '');
+      if (t[0] === ';' || t[0] === '#') { continue; }
+      const at = t.indexOf('=');
+      if (at < 0 || low(t.slice(0, at).replace(/[ \t]+$/, '')) !== name) { continue; }
+      const m = /^[ \t]*(-?[0-9]{1,9})[ \t]*(?:[;#][\s\S]*)?$/.exec(t.slice(at + 1));
+      return m ? Number(m[1]) : fallback;
+    }
+    return fallback;
+  }
+
+  /* Every Thornswood key on Settings, by its name in Thornswood.ini, with what
+     a fresh install has it on, and the words that name it. A key kept for one
+     place only says which in KEY_PLACES: two keys of two such places are
+     never both listened to, so they may be the same one. */
+  const SETTINGS_KEYS = {
+    ChatKey: 28, CommandKey: 53, PushToTalk: 47, VoiceModeKey: 48, VoiceLockKey: 24, WheelKey: 34,
+    ManeuverKey: 10, StopKey: 49, AcceptRequestKey: 201, RefuseRequestKey: 209,
+    LockKey: 45, MoldKey: 22, FriendKey: 21, TradeWithKey: 35,
+    PageKey: 15, CloseKey: 1, CloseGameKey: 68
+  };
+  const SETTINGS_LABELS = {
+    ChatKey: 'Chat', CommandKey: 'Type a command', PushToTalk: 'Talk', VoiceModeKey: 'Voice distance',
+    VoiceLockKey: 'Open microphone', WheelKey: 'Emote wheel', ManeuverKey: 'Maneuvers', StopKey: 'Stop an idle',
+    AcceptRequestKey: 'Accept a request', RefuseRequestKey: 'Refuse a request',
+    LockKey: 'Claim, lock or pick up', MoldKey: 'Furniture, master keys and repair', FriendKey: 'Preserve food',
+    TradeWithKey: 'Tend your own wounds', PageKey: 'Search the wheel', CloseKey: 'Close the wheel',
+    CloseGameKey: 'Close Skyrim while making a character'
+  };
+  const KEY_PLACES = { LockKey: 'things', MoldKey: 'things', FriendKey: 'things', TradeWithKey: 'things',
+                       PageKey: 'wheel', CloseKey: 'wheel' };
+  /* Heard by the emote wheel's own page, or only while a face is being made: one key each. */
+  const ONE_KEY_ONLY = { PageKey: true, CloseKey: true, CloseGameKey: true };
 
   let ini = readText(INI);
   let CHAT_KEY = iniNumber(ini, 'ChatKey', 28);       // Enter
   // Opens the chat with a slash already in it, ready for a command. /, which
   // is the game's Quick Stats; see STATS_MENU below for why that stays shut.
   let COMMAND_KEY = iniNumber(ini, 'CommandKey', 53);  // /
-  /*
-    Profession, Class and Skill Tree. K, which was the minimap's settings
-    panel until 20 September; that moved to F10 in Keys.cs and this took the
-    letter, because a panel somebody opens once is worth less than the menu
-    the whole progression system lives in.
-  */
-  let SKILLS_KEY = iniNumber(ini, 'SkillsKey', 37);   // K
   const VOICE_PORT = iniNumber(ini, 'VoicePort', 7778);
   /*
     How long the chat stays up after its last line, and whether the needs bars
     are drawn, from the Settings panel in the game (ChatFade and NeedsBars in
     Thornswood.ini, #3126). Both go to the page in window.THORNSWOOD, which is
     where the chat and the bars live, at load and again whenever the panel
-    changes one (chatSettingsToPage). Not iniNumber, because 0 is a real
-    answer here: it is the chat staying up for good, and iniNumber turns 0
-    into its fallback. Anything that is not one of the panel's choices is ten.
+    changes one (chatSettingsToPage). 0 is a real answer here: it is the
+    chat staying up for good, and iniNumber keeps it. Anything past
+    CHAT_FADE_MOST is ten.
   */
+  const CHAT_FADE_MOST = 120;
   function chatFadeOf(text) {
-    const m = text.match(/^\s*ChatFade\s*=\s*(\d+)\s*$/im);
-    const v = m ? Number(m[1]) : 10;
-    return CHAT_FADE_CHOICES.indexOf(v) >= 0 ? v : 10;
+    const v = iniNumber(text, 'ChatFade', 10);
+    return v >= 0 && v <= CHAT_FADE_MOST ? v : 10;
   }
   function needsBarsOf(text) { return !/^\s*NeedsBars\s*=\s*0\s*$/im.test(text); }
-  // In the order the Settings panel offers them; 0 is never.
-  const CHAT_FADE_CHOICES = [5, 10, 15, 20, 0];
+  // Your party on the world map, from the menu's Party page; shown unless PartyMarkers = 0.
+  function partyMarkersOf(text) { return !/^\s*PartyMarkers\s*=\s*0\s*$/im.test(text); }
+  // The arrows and distances of your party under the compass, shown unless PartyStrip = 0.
+  function partyStripOf(text) { return !/^\s*PartyStrip\s*=\s*0\s*$/im.test(text); }
   let CHAT_FADE = chatFadeOf(ini);
   let NEEDS_BARS = needsBarsOf(ini);
+  let PARTY_MARKERS = partyMarkersOf(ini);
+  let PARTY_STRIP = partyStripOf(ini);
+  // Your own name over your own head (#9832), from the same panel; see ownNameToClient.
+  function ownNameOf(text) { return !/^\s*OwnName\s*=\s*0\s*$/im.test(text); }
+  let OWN_NAME = ownNameOf(ini);
   /*
     How big every panel's words are, in percent (#4474), from the Settings
     panel in the game (TextSize in Thornswood.ini). It goes to the page as
@@ -484,8 +741,7 @@
   */
   const TEXT_SIZE_CHOICES = [100, 115, 130, 150];
   function textSizeOf(text) {
-    const m = text.match(/^\s*TextSize\s*=\s*(\d+)\s*$/im);
-    const v = m ? Number(m[1]) : 100;
+    const v = iniNumber(text, 'TextSize', 100);
     return TEXT_SIZE_CHOICES.indexOf(v) >= 0 ? v : 100;
   }
   let TEXT_SIZE = textSizeOf(ini);
@@ -506,28 +762,18 @@
     return m ? String(m[1]) : '';
   })();
   /*
-    The four social keys, and P and J are Patrick's own choices:
-    "P for the Party menu... J for Journal".
+    Two keys for things in the inventory, by the names they were first given:
+    Y salts and smokes food (preservePress), H tends your own wounds
+    (treatSelfPress). What is done to a person under the crosshair has a key
+    each of its own, in LOOK_ACTIONS below.
 
-    DirectInput scan codes, the same as ChatKey and SkillsKey above, because
-    that is what buttonEvent hands back. Y, H and L do nothing in vanilla
-    Skyrim and are only armed while somebody is under the crosshair, so even a
-    mod that wanted one of them would keep it the rest of the time.
+    DirectInput scan codes, the same as ChatKey above, because that is what
+    buttonEvent hands back.
   */
-  let PARTY_KEY   = iniNumber(ini, 'PartyKey', 25);      // P
-  let JOURNAL_KEY = iniNumber(ini, 'JournalKey', 36);    // J
   let FRIEND_KEY  = iniNumber(ini, 'FriendKey', 21);     // Y, not G: G is the emote wheel (#529)
   let TRADE_KEY   = iniNumber(ini, 'TradeWithKey', 35);  // H
-  /*
-    MuteThemKey, NOT MuteKey. MuteKey is already in this same file and is the
-    microphone's, once a row on the Controls page with nothing reading it
-    (it went in #529). Reusing the name would have made one launcher row set
-    two different things.
-
-    L rather than G, B or N: WheelKey is G, VoiceModeKey is B and StopKey is
-    N, all of them in this file already.
-  */
-  let MUTE_KEY    = iniNumber(ini, 'MuteThemKey', 38);   // L
+  let ACCEPT_REQUEST_KEY = iniNumber(ini, 'AcceptRequestKey', 201); // Page up
+  let REFUSE_REQUEST_KEY = iniNumber(ini, 'RefuseRequestKey', 209); // Page down
   /*
     The key mold, pressed into the lock of the door under the crosshair.
     Patrick, 24 September: "actually can we make it a different key that is
@@ -542,53 +788,6 @@
   */
   let MOLD_KEY    = iniNumber(ini, 'MoldKey', 22);       // U
   let LOCK_KEY    = iniNumber(ini, 'LockKey', 45);       // X
-  /*
-    The holder's sleep key on the look prompt (#1603). Patrick: the holder
-    names who may sleep there "with buttons and GUI, not commands". THE MOLD'S
-    KEY, U, and not a new one: every letter is already Skyrim's or ours, and
-    test-thornswood-keys.js holds no two of ours on one default. The two never
-    meet: the mold is armed only while a door is under the crosshair, and this
-    only while a person is, inside a building you hold. Rebinding MoldKey moves
-    both, and its row on Settings says so.
-  */
-  let SLEEP_KEY   = MOLD_KEY;
-  /*
-    A Master's "Take on as apprentice" on the look prompt (#1634). K, THE
-    SKILLS KEY, and not a new one: every letter is already Skyrim's or ours,
-    and what it does is open the K panel anyway, on its Masters and
-    apprentices page with the person under the crosshair and a Take on for
-    each half the server says could be meant. Only while the server's near
-    list puts the row there; the rest of the time K is K. See
-    apprenticePress.
-  */
-  let APPRENTICE_KEY = SKILLS_KEY;
-  /*
-    "Dye their hair" on the look prompt (#2675). K again, for the same
-    reason: it opens the K panel, on its Hair dye page with the person under
-    the crosshair and an Offer to dye on each dye you carry. Only while the
-    server's near list says you carry one (hd). A Master's Take on wins the
-    key when both apply; Dye hair under Near you on P is there either way.
-    See hairDyePress.
-  */
-  let HAIR_DYE_KEY = SKILLS_KEY;
-  /*
-    "Write a contract" on the look prompt (#4561). K again: it opens the K
-    panel on Contracts with the person under the crosshair and a box to write
-    one with them, and anything they wrote you waiting to sign. It reads
-    "Read their contract" while the server's near list says they wrote you
-    one (ct). Take on and Dye their hair win the key when they apply;
-    Contracts on K is there either way. See contractPress.
-  */
-  let CONTRACT_KEY = SKILLS_KEY;
-  /*
-    "Tend their wounds" on the look prompt (#1383). THE LOCK KEY, X, and not
-    a new one: every letter is already Skyrim's or ours. The two never meet:
-    the lock key answers only with a door, a crop or a forge under the
-    crosshair (lockKeyNow), and this only with a person the server's near
-    list says has a wound to tend. Rebinding LockKey moves both, and its
-    row on Settings says so. See treatPress.
-  */
-  let TREAT_KEY = LOCK_KEY;
   /*
     "Tend your wounds" in the inventory (#1383). THE TRADE KEY, H: in the
     inventory the social keys refuse to act, Skyrim's controlmap.txt binds
@@ -612,18 +811,6 @@
     the wheel is open), and every letter is already one of ours or the game's.
   */
   let MANEUVER_KEY = iniNumber(ini, 'ManeuverKey', 10);  // 9
-  /*
-    The help panel (#1633): what /help said, as keys and panels, opened
-    without the chat. Patrick's answer on #1633: its own key, on the
-    launcher's Controls page then and on Settings in the game since #3126,
-    and Help on the K, P and J panels. F7, scan code 65:
-    every letter is already Skyrim's or ours, F1 to F4 are SkyUI's
-    favourite groups (F1 and F2 the client's as well), F5 and F9 save and
-    load, F6 is the client's, F8 the mark and F10 closing Skyrim at
-    creation; tests/test-1633-help-panel.js checks it the way
-    test-mold-key.js checks U.
-  */
-  let HELP_KEY = iniNumber(ini, 'HelpKey', 65);          // F7
   /*
     Five keys the help panel names that are read by the voice and emote
     plugins and not used here: the help says the key as this machine has it.
@@ -655,23 +842,33 @@
       41: '`', 43: '\\', 51: ',', 52: '.', 54: 'Right Shift', 58: 'Caps Lock', 69: 'Num Lock',
       70: 'Scroll Lock', 157: 'Right Ctrl', 184: 'Right Alt', 197: 'Pause', 199: 'Home',
       201: 'Page up', 207: 'End', 209: 'Page down', 210: 'Insert', 211: 'Delete',
-      259: 'Mouse 4', 260: 'Mouse 5'
+      258: 'Mouse 3', 259: 'Mouse 4', 260: 'Mouse 5'
     };
+    if (!(code > 0)) { return 'not set'; }
     return letters[code] || ('#' + code);
   }
-  let PARTY_NAME = keyName(PARTY_KEY);
-  let FRIEND_NAME = keyName(FRIEND_KEY);
-  let TRADE_NAME = keyName(TRADE_KEY);
-  let MUTE_NAME = keyName(MUTE_KEY);
+  /*
+    A SECOND KEY FOR THE SAME THING. Each key on Settings can have another
+    beside it, kept as its name with a 2 after it (WheelKey2). A press of the
+    second is read as a press of the first, here and in every plugin that
+    asks T.mainKey, so nothing past the first line of a key handler knows
+    there are two.
+  */
+  let otherKeys = otherKeysOf(ini);
+  function otherKeysOf(text) {
+    const out = {};
+    Object.keys(SETTINGS_KEYS).forEach(function (name) {
+      const other = iniNumber(text, name + '2', 0);
+      const main = iniNumber(text, name, SETTINGS_KEYS[name]);
+      if (other > 0 && main > 0) { out[other] = main; }
+    });
+    return out;
+  }
+  function mainKey(code) { return otherKeys[code] || code; }
+  T.mainKey = mainKey;
   let MOLD_NAME = keyName(MOLD_KEY);
-  let SLEEP_NAME = keyName(SLEEP_KEY);
-  let APPRENTICE_NAME = keyName(APPRENTICE_KEY);
-  let HAIR_DYE_NAME = keyName(HAIR_DYE_KEY);
-  let CONTRACT_NAME = keyName(CONTRACT_KEY);
   let LOCK_NAME = keyName(LOCK_KEY);
   let MANEUVER_NAME = keyName(MANEUVER_KEY);
-  let HELP_NAME = keyName(HELP_KEY);
-  let TREAT_NAME = keyName(TREAT_KEY);
   let TREAT_SELF_NAME = keyName(TREAT_SELF_KEY);
   let PRESERVE_NAME = keyName(PRESERVE_KEY);
 
@@ -685,46 +882,32 @@
   */
   function readKeys(text) {
     ini = text;
+    otherKeys = otherKeysOf(ini);
     CHAT_KEY = iniNumber(ini, 'ChatKey', SETTINGS_KEYS.ChatKey);
     COMMAND_KEY = iniNumber(ini, 'CommandKey', SETTINGS_KEYS.CommandKey);
-    SKILLS_KEY = iniNumber(ini, 'SkillsKey', SETTINGS_KEYS.SkillsKey);
     CHAT_FADE = chatFadeOf(ini);
     NEEDS_BARS = needsBarsOf(ini);
+    PARTY_MARKERS = partyMarkersOf(ini);
+    PARTY_STRIP = partyStripOf(ini);
+    OWN_NAME = ownNameOf(ini);
     TEXT_SIZE = textSizeOf(ini);
-    PARTY_KEY = iniNumber(ini, 'PartyKey', SETTINGS_KEYS.PartyKey);
-    JOURNAL_KEY = iniNumber(ini, 'JournalKey', SETTINGS_KEYS.JournalKey);
     FRIEND_KEY = iniNumber(ini, 'FriendKey', SETTINGS_KEYS.FriendKey);
     TRADE_KEY = iniNumber(ini, 'TradeWithKey', SETTINGS_KEYS.TradeWithKey);
-    MUTE_KEY = iniNumber(ini, 'MuteThemKey', SETTINGS_KEYS.MuteThemKey);
+    ACCEPT_REQUEST_KEY = iniNumber(ini, 'AcceptRequestKey', SETTINGS_KEYS.AcceptRequestKey);
+    REFUSE_REQUEST_KEY = iniNumber(ini, 'RefuseRequestKey', SETTINGS_KEYS.RefuseRequestKey);
     MOLD_KEY = iniNumber(ini, 'MoldKey', SETTINGS_KEYS.MoldKey);
     LOCK_KEY = iniNumber(ini, 'LockKey', SETTINGS_KEYS.LockKey);
-    SLEEP_KEY = MOLD_KEY;
-    APPRENTICE_KEY = SKILLS_KEY;
-    HAIR_DYE_KEY = SKILLS_KEY;
-    CONTRACT_KEY = SKILLS_KEY;
-    TREAT_KEY = LOCK_KEY;
     TREAT_SELF_KEY = TRADE_KEY;
     PRESERVE_KEY = FRIEND_KEY;
     MANEUVER_KEY = iniNumber(ini, 'ManeuverKey', SETTINGS_KEYS.ManeuverKey);
-    HELP_KEY = iniNumber(ini, 'HelpKey', SETTINGS_KEYS.HelpKey);
     TALK_KEY = iniNumber(ini, 'PushToTalk', SETTINGS_KEYS.PushToTalk);
     VOICE_MODE_KEY = iniNumber(ini, 'VoiceModeKey', SETTINGS_KEYS.VoiceModeKey);
     WHEEL_KEY = iniNumber(ini, 'WheelKey', SETTINGS_KEYS.WheelKey);
     STOP_KEY = iniNumber(ini, 'StopKey', SETTINGS_KEYS.StopKey);
     VOICE_LOCK_KEY = iniNumber(ini, 'VoiceLockKey', SETTINGS_KEYS.VoiceLockKey);
-    PARTY_NAME = keyName(PARTY_KEY);
-    FRIEND_NAME = keyName(FRIEND_KEY);
-    TRADE_NAME = keyName(TRADE_KEY);
-    MUTE_NAME = keyName(MUTE_KEY);
     MOLD_NAME = keyName(MOLD_KEY);
-    SLEEP_NAME = keyName(SLEEP_KEY);
-    APPRENTICE_NAME = keyName(APPRENTICE_KEY);
-    HAIR_DYE_NAME = keyName(HAIR_DYE_KEY);
-    CONTRACT_NAME = keyName(CONTRACT_KEY);
     LOCK_NAME = keyName(LOCK_KEY);
     MANEUVER_NAME = keyName(MANEUVER_KEY);
-    HELP_NAME = keyName(HELP_KEY);
-    TREAT_NAME = keyName(TREAT_KEY);
     TREAT_SELF_NAME = keyName(TREAT_SELF_KEY);
     PRESERVE_NAME = keyName(PRESERVE_KEY);
     CLOSE_GAME_KEY = iniNumber(ini, 'CloseGameKey', SETTINGS_KEYS.CloseGameKey);
@@ -759,7 +942,7 @@
 
   /*
     THE SERVER'S OWN RESOURCE PORT, the HTTP beside the game port that serves
-    online.json, server-bases.json and the load order manifest. The rule is
+    online.json and the load order manifest. The rule is
     SkyMp.ResourcePortFor's: 3000 for the main server on 7777, the game port
     plus one for any other, so 7788 for the dev server on 7787.
 
@@ -785,9 +968,16 @@
     Empty is not an error to report here. The service refuses a handshake
     without one, and says so in its own log.
   */
+  const TOKEN_FILES = ['Data/Platform/voice-token.txt', '../Profile/voice-token.txt'];
+  // The first of the files' texts that is not empty: what the launcher left.
+  function firstToken(texts) {
+    for (const t of texts) { if (t) { return t; } }
+    return '';
+  }
+  // On the game's thread, so only where it is once: an ask, a page load.
   function joinToken() {
-    for (const d of ['Data/Platform/', '../Profile/']) {
-      const raw = readText(d + 'voice-token.txt').trim();
+    for (const p of TOKEN_FILES) {
+      const raw = readText(p).trim();
       if (raw) { return raw; }
     }
     return '';
@@ -810,9 +1000,17 @@
   function askToken(id) {
     id = Number(id) || 0;
     if (id <= 0) { return; }
+    askTokenOver(id, tokenWant !== id ? joinToken() : tokenBeforeAsk);
+  }
+  /*
+    The ask itself, with what the token file holds now (onDisk), for a caller
+    that has just read it in the background (the line at the menu, #8344).
+  */
+  function askTokenOver(id, onDisk) {
+    if (id <= 0) { return; }
     // Keep this baseline across retries of the same pending ask: a fetch
     // may have completed just before the next retry writes its request.
-    if (tokenWant !== id) { tokenBeforeAsk = joinToken(); }
+    if (tokenWant !== id) { tokenBeforeAsk = onDisk; }
     tokenWant = id;
     let wrote = false;
     for (const d of ['Data/Platform/', '../Profile/']) {
@@ -973,41 +1171,38 @@
   }
 
   /*
-    KEEP SAYING THE CHOICE UNTIL THE WORLD ACTUALLY LOADS.
+    WATCH THE CHOICE UNTIL THE WORLD LOADS, AND SAY IT ONCE (#8178).
 
-    The page sends its pick to skymp5-client and repeats it every two seconds
-    until something says it heard, because the page is up long before the
-    plugins are: SkyrimPlatform loads index.html at start and runs plugins
-    about fifteen seconds later. That repeat is the only thing covering the
-    gap, and menuChose below was ending it from the wrong side of the room.
+    The page is up long before the plugins are: SkyrimPlatform loads
+    index.html at start and runs plugins about fifteen seconds later. The
+    page sends its pick to skymp5-client, and skymp5-client's AuthService
+    used to act on it only while it waited for one, from authNeeded on. A
+    pick made before that was dropped, the menu went, and the main menu was
+    where you stayed: what a tester reported twice, and what Djinn hit
+    ("click make a new character and then are stuck on the main menu with
+    selector menu gone").
 
-    This plugin is not skymp5-client. Its own browserMessage handler sees the
-    pick, writes the choice file and acks the page, which hides the menu and
-    stops the repeat. skymp5-client's AuthService only acts on that same
-    message while it is waiting for it, and it starts waiting when it gets
-    authNeeded. If the person clicked before that, AuthService's handler
-    returned early, this plugin acked anyway, the page went quiet, and the
-    pick was gone for good. No authAttempt, so no join, so the menu vanishes
-    and the main menu is where you stay. That is what a tester reported twice,
-    and what Djinn hit: "click make a new character and then are stuck on the
-    main menu with selector menu gone".
+    This plugin covered that by saying the pick again every two seconds until
+    the world loaded. A retry over an ordering gap: in a tester's main games
+    of 28 Nov the client took the first one in the same millisecond
+    ("Menu choice received") and every repeat after it fell to the default
+    of AuthService's switch, while each one came back here through menuChose
+    and, until #6713, took the focus from whatever panel was open. AuthService
+    now holds a pick that comes before authNeeded and takes it then (fork
+    pull request 266), so the page's one pick is enough and nothing here
+    says it again.
 
-    So the plugin takes the repeat over rather than ending it. A duplicate
-    costs nothing: once AuthService has taken one it clears its own wait and
-    every later copy falls to `default: break` in its switch.
-
-    __thornswoodInWorld is the flag the tick sets when the world is really
-    there, so arriving is what stops this and not a guess about timing.
+    What is left is the watch: the choice is done when the world is up, when
+    the world loads after the pick (#7098), or when the connection after a
+    return is open (#7473), and those clear the state the pick set. A world
+    that never comes is written down once, with what decides it.
   */
-  const MENU_SAY_EVERY = 2000;
-  const MENU_SAY_FOR = 90000;
+  const MENU_WATCH_FOR = 90000;
   let menuChosenId = 0;
   let menuChosenAt = 0;
-  let menuSaidAt = 0;
-  let menuSaidTimes = 0;
   let menuGiveUpTold = false;
 
-  function keepSayingChoice(now) {
+  function watchChoice(now) {
     let here = false;
     try { here = !!globalThis.__thornswoodInWorld; } catch (e) { here = false; }
     if (here) {
@@ -1052,104 +1247,84 @@
         return;
       }
     }
-    if (now - menuChosenAt > MENU_SAY_FOR) {
-      if (!menuGiveUpTold) {
-        menuGiveUpTold = true;
-        log('menu: said profile', menuChosenId, 'for',
-            Math.round(MENU_SAY_FOR / 1000) + 's and the world never loaded.',
-            'The client never took the choice. Nothing more this can do.');
-      }
-      menuChosenId = 0;
-      return;
-    }
-    if (now - menuSaidAt < MENU_SAY_EVERY) { return; }
-    menuSaidAt = now;
-    menuSaidTimes++;
+    if (now - menuChosenAt < MENU_WATCH_FOR || menuGiveUpTold) { return; }
+    menuGiveUpTold = true;
     /*
-      Said out loud the first time and then every ten, because this log is the
-      only place anybody can see this working. On a machine where the client
-      was ready the choice is taken at once and none of these ever appear, so
-      a run that shows them is a run that would have been stuck before.
+      THE TWO FLAGS ARE THE WHOLE DIAGNOSIS, so they go in the line.
+
+      remoteServer.ts decides whether to load the world with
+      `alreadyInAGame = __thornswoodInWorld || __thornswoodUncausedLoad > 0`,
+      and when that is true it stands down and leaves the moving to the
+      other spawn path. At a real main menu there is no other path, so
+      nothing happens at all and the person sits there.
+
+      21 September: a tester picked a character, the server logged him
+      connected and put him in the creation hall correctly, and his own
+      machine never left the main menu. Everything up to that point was
+      provable from the server log and this one. That decision was not,
+      because nothing wrote either flag down.
+
+      uncaused is the count of game loads SkyrimPlatform did not ask for.
+      Start On Save made one on every launch that had a save to load, until
+      it left the build (issue #394). If it reads above zero here, at a main
+      menu, something else loaded a save, and that guard is why the world
+      never came.
     */
-    if (menuSaidTimes === 1 || menuSaidTimes % 10 === 0) {
+    let inWorld = '?', uncaused = '?';
+    try { inWorld = String(!!globalThis.__thornswoodInWorld); } catch (e) { }
+    try { uncaused = String(Number(globalThis.__thornswoodUncausedLoad) || 0); } catch (e) { }
+
+    /*
+      AND WHAT IS IN THE SAVES FOLDER, which is the question this whole
+      entry now turns on and which nobody can answer without walking to the
+      stuck machine.
+
+      sp.loadGame builds a synthetic save and loads it, and it leaves the
+      file behind. On a machine where this works the folder holds exactly one
+      file, TESMODPLATFORM-<guid>.ess. So:
+
+        EMPTY means loadGame was never called at all, and the fault is above
+        it, in whatever decides to call it or in the message never arriving.
+
+        A TESMODPLATFORM FILE means loadGame ran and Skyrim refused the save,
+        which on a fresh install points at the mod files being incomplete.
+
+      Those two answers go to completely different places, which is exactly
+      why it is worth one line in a log rather than one trip to somebody's
+      house. The launcher redirects My Games into the Thornswood Profile
+      folder, so the path here is the redirected one and not the real
+      Documents.
+
+      Guarded to nothing: a client with no fs, or a folder that is not there
+      yet, says so instead of stopping the watch that is the point of this
+      function.
+    */
+    let saves;
+    try {
+      const fsm2 = require('fs');
       /*
-        THE TWO FLAGS ARE THE WHOLE DIAGNOSIS, so they go in the line.
-
-        remoteServer.ts decides whether to load the world with
-        `alreadyInAGame = __thornswoodInWorld || __thornswoodUncausedLoad > 0`,
-        and when that is true it stands down and leaves the moving to the
-        other spawn path. At a real main menu there is no other path, so
-        nothing happens at all and the person sits there.
-
-        21 September: a tester picked a character, the server logged him
-        connected and put him in the creation hall correctly, and his own
-        machine never left the main menu. Everything up to that point was
-        provable from the server log and this one. That decision was not,
-        because nothing wrote either flag down.
-
-        uncaused is the count of game loads SkyrimPlatform did not ask for.
-        Start On Save made one on every launch that had a save to load, until
-        it left the build (issue #394). If it reads above zero here, at a main
-        menu, something else loaded a save, and that guard is why the world
-        never came.
+        RELATIVE TO THE GAME FOLDER, which is where the process runs: the
+        crash logs record "Working Directory: C:\Thornswood\Game", and the
+        log file this function writes to is 'Data/Platform/...' for the same
+        reason. The Profile folder sits BESIDE Game, not inside it, so this
+        is one level up. Written relative rather than absolute so the dev
+        build, which lives in Thornswood-DevBuild, answers about its own
+        saves and not about the play install's.
       */
-      let inWorld = '?', uncaused = '?';
-      try { inWorld = String(!!globalThis.__thornswoodInWorld); } catch (e) { }
-      try { uncaused = String(Number(globalThis.__thornswoodUncausedLoad) || 0); } catch (e) { }
-
-      /*
-        AND WHAT IS IN THE SAVES FOLDER, which is the question this whole
-        entry now turns on and which nobody can answer without walking to the
-        stuck machine.
-
-        sp.loadGame builds a synthetic save and loads it, and it leaves the
-        file behind. On a machine where this works the folder holds exactly one
-        file, TESMODPLATFORM-<guid>.ess. So:
-
-          EMPTY means loadGame was never called at all, and the fault is above
-          it, in whatever decides to call it or in the message never arriving.
-
-          A TESMODPLATFORM FILE means loadGame ran and Skyrim refused the save,
-          which on a fresh install points at the mod files being incomplete.
-
-        Those two answers go to completely different places, which is exactly
-        why it is worth one line in a log rather than one trip to somebody's
-        house. The launcher redirects My Games into the Thornswood Profile
-        folder, so the path here is the redirected one and not the real
-        Documents.
-
-        Guarded to nothing: a client with no fs, or a folder that is not there
-        yet, says so instead of stopping the retry that is the point of this
-        function.
-      */
-      let saves = 'unknown';
-      try {
-        const fsm2 = require('fs');
-        /*
-          RELATIVE TO THE GAME FOLDER, which is where the process runs: the
-          crash logs record "Working Directory: C:\Thornswood\Game", and the
-          log file this function writes to is 'Data/Platform/...' for the same
-          reason. The Profile folder sits BESIDE Game, not inside it, so this
-          is one level up. Written relative rather than absolute so the dev
-          build, which lives in Thornswood-DevBuild, answers about its own
-          saves and not about the play install's.
-        */
-        const dir = '../Profile/MyGames/Saves';
-        const names = fsm2.readdirSync(dir);
-        const ess = names.filter(function (n) { return /\.ess$/i.test(n); });
-        const plat = ess.filter(function (n) { return /^TESMODPLATFORM/i.test(n); });
-        saves = ess.length + ' save(s), ' + plat.length + ' from loadGame' +
-                (plat.length ? ' (' + plat[0] + ')' : '');
-      } catch (e) {
-        saves = 'could not read the saves folder: ' + ((e && e.message) || e);
-      }
-
-      log('menu: the client has not taken profile', menuChosenId, 'yet, saying it again',
-          '(' + menuSaidTimes + ').',
-          'inWorld=' + inWorld, 'uncausedLoads=' + uncaused, 'saves: ' + saves);
+      const dir = '../Profile/MyGames/Saves';
+      const names = fsm2.readdirSync(dir);
+      const ess = names.filter(function (n) { return /\.ess$/i.test(n); });
+      const plat = ess.filter(function (n) { return /^TESMODPLATFORM/i.test(n); });
+      saves = ess.length + ' save(s), ' + plat.length + ' from loadGame' +
+              (plat.length ? ' (' + plat[0] + ')' : '');
+    } catch (e) {
+      saves = 'could not read the saves folder: ' + ((e && e.message) || e);
     }
-    T.js('try{window.skyrimPlatform.sendMessage("thornswood","select",' +
-         menuChosenId + ');}catch(e){}');
+
+    log('menu: picked profile', menuChosenId,
+        Math.round(MENU_WATCH_FOR / 1000) + 's ago and the world never loaded.',
+        'inWorld=' + inWorld, 'uncausedLoads=' + uncaused, 'saves: ' + saves);
+    menuChosenId = 0;
   }
 
   sp.on('tick', guard('menu', () => {
@@ -1161,6 +1336,9 @@
     // First, so nothing that throws further down can leave it held.
     T.claimFocus('select', choiceUp());
 
+    if (globalThis.__thornswoodPreviewDeferredPick && !globalThis.__thornswoodSelectionBusy) {
+      const id = globalThis.__thornswoodPreviewDeferredPick; globalThis.__thornswoodPreviewDeferredPick = 0; menuChose(id);
+    }
     // The game refused to build the save for the pick (#1994): the choice comes back.
     if (loadRefused()) { return; }
 
@@ -1168,10 +1346,11 @@
     // client's wait open. Both are needed for as long as the choice is up and
     // neither can be left to the page alone: see menuWatch.
     if (choiceUp()) { menuWatch(now); }
+    if (choiceUp()) lineCapacityTick(now);
 
     // Before the phase check, because menuChose parks the phase at 9 and this
     // has to go on running after it.
-    if (menuChosenId) { keepSayingChoice(now); }
+    if (menuChosenId) { watchChoice(now); }
     // The line at the menu while the world is full (#481).
     lineTick(now);
 
@@ -1305,7 +1484,7 @@
     // starts in the place in line this game holds for the character it was.
     // Ended by the server (#1157): the slots, with the server's sentence over
     // them, and no place in line.
-    // Change character on K (#3128): the slots and nothing over them, with
+    // Change character (#3128): the slots and nothing over them, with
     // the character they just left lit and named, since a character made in
     // this game has no name in the list the launcher wrote at its pick.
     if (menuAgain) {
@@ -1334,6 +1513,7 @@
 
   /* The page chose. Called from the browserMessage handler below. */
   function menuChose(id) {
+    if (globalThis.__thornswoodSelectionBusy) { globalThis.__thornswoodPreviewDeferredPick = id; return; }
     PROFILE = id;
     try {
       require('fs').writeFileSync(CHOICE_FILE, id + ' ' + Date.now() + '\n');
@@ -1345,8 +1525,8 @@
       THE FOCUS GOES WHERE THE CLAIMS SAY, NOT DOWN (#6713).
 
       This used to lower the focus itself, after the claim, every time it
-      ran. keepSayingChoice says the pick again every two seconds until the
-      client takes it, the page sends it, and each one comes back here. So
+      ran. keepSayingChoice (gone since #8178) said the pick again every two
+      seconds until the world loaded, and each one came back here. So
       for up to ninety seconds after a pick, whatever panel held the
       keyboard had the focus taken from it every two seconds: the creation
       hall's K panel, F7's help, Settings. A tester's main game on 28 Nov
@@ -1370,13 +1550,14 @@
     // The page repeats its pick every two seconds until this says it heard,
     // because the page can be up long before this plugin is. Acking stops
     // that repeat, so this plugin takes it over in the same breath rather
-    // than leaving nobody saying it: see keepSayingChoice above for what
-    // happened when nobody did.
+    // than leaving nobody saying it. The client holds a pick that comes
+    // before it waits for one (#8178), so one is enough: see watchChoice.
     /*
       ONLY THE FIRST TIME STARTS THE CLOCK, and that is not a detail.
 
-      Every resend asks the page to send its pick again, the page does, and
-      that arrives back here as another call to this function. Setting the
+      A pick said again (this plugin's own resends until #8178, the page's
+      repeat until it is heard) arrives back here as another call to this
+      function. Setting the
       clock on each one meant the ninety second give up could never expire
       while the retry was doing its job: it was reset two seconds before it
       was due, for ever. Exactly the shape of the chargen nudge that sat
@@ -1388,8 +1569,7 @@
     if (menuChosenId !== id) {
       menuChosenId = id;
       menuChosenAt = Date.now();
-      menuSaidAt = Date.now();
-      menuSaidTimes = 0;
+      menuGiveUpTold = false;
       if (menuAgain && menuAgain.id !== id) { sp.storage.thornswoodRaceHeightReset = true; }
     }
     T.js('try{window.thornswoodSelect&&window.thornswoodSelect.acked();}catch(e){}');
@@ -1442,9 +1622,9 @@
     opened again here, to the address the client itself connected to: the
     login it sends on connecting reads the profile from
     storage.authGameData (AuthService.handleConnectionAccepted in the fork),
-    and the world loads as it does after any reconnect. keepSayingChoice says
-    the pick every two seconds, so this goes once while a connection is up or
-    on its way.
+    and the world loads as it does after any reconnect. The page said its
+    pick every two seconds until it was heard, so this goes once while a
+    connection is up or on its way.
   */
   let relogAt = 0;
   // targetIp and targetPort are read by type: a key nobody set in storage is
@@ -1514,6 +1694,7 @@
   let lineId = 0;          // the profile waiting in line, 0 for nobody
   let lineSince = 0;
   let lineTickAt = 0;
+  const lineRead = backgroundReader(TOKEN_FILES.concat([LINE_PASS_FILE]));
   let lineSaidAt = 0;
   let linePassAt = 0;
   let linePassSent = '';
@@ -1521,6 +1702,24 @@
   let lineTokenAt = 0;
   let lineToldLauncher = false;
   let lineAskedAt = 0;
+  let lineCapacityAt = 0;
+  let lineCapacityBusy = false;
+  function lineCapacityTick(now) {
+    if (lineCapacityBusy && now - lineCapacityAt < 15000) return;
+    if (now - lineCapacityAt < 5000 || !lineClient()) return;
+    lineCapacityAt = now;
+    const askedAt = now;
+    lineCapacityBusy = true;
+    try {
+      lineHttp.get('/online.json', undefined, guard('line capacity', (res) => {
+        if (askedAt !== lineCapacityAt) return;
+        lineCapacityBusy = false;
+        let info = null;
+        try { info = res && res.status >= 200 && res.status < 300 ? JSON.parse(String(res.body || '{}')) : null; } catch (e) { log('menu: invalid seat capacity response'); }
+        if (info) T.js('try{window.thornswoodSelect&&window.thornswoodSelect.capacity(' + JSON.stringify(info) + ');}catch(e){console.warn("seat capacity could not be displayed");}');
+      }));
+    } catch (e) { lineCapacityBusy = false; }
+  }
   /* How often the line asks the launcher for this character's token again
      while it has none. The launcher's fetch is a request over the network,
      and one that fails writes nothing, so the ask is repeated rather than
@@ -1574,7 +1773,7 @@
     PROFILE = id;
     try { require('fs').writeFileSync(CHOICE_FILE, id + ' ' + Date.now() + '\n'); }
     catch (e) { log('menu: could not write the choice for the launcher:', e); }
-    T.js('try{window.thornswoodSelect&&window.thornswoodSelect.line(' + JSON.stringify({ id: id }) + ');}catch(e){}');
+    T.js('try{window.thornswoodSelect&&window.thornswoodSelect.line(' + JSON.stringify(Object.assign({ id: id }, o || {})) + ');}catch(e){}');
     if (o) {
       log('menu: the world is full (' + (Number(o.now) || 0) + ' in it, ' + (Number(o.max) || 0) +
           ' seats, ' + (Number(o.line) || 0) + ' waiting), so profile', id, 'waits at the menu for a place in line');
@@ -1608,14 +1807,21 @@
       lineGo(id, 'the server took more than ' + (LINE_ASK_MS / 1000) + 's to say whether there is a seat, ' +
                  'so the pick goes and the server judges it');
     }
-    if (!lineId || now - lineTickAt < 1000) { return; }
-    lineTickAt = now;
+    if (!lineId) { return; }
+    // The token and the pass, read in the background once a second
+    // (backgroundReader, #8344); the rest goes the tick they land.
+    if (now - lineTickAt >= 1000) {
+      lineTickAt = now;
+      lineRead.read();
+    }
+    const texts = lineRead.take();
+    if (!texts) { return; }
 
     // The relay needs this character's own voice join token, which the
     // launcher mints when asked (#1322).
-    const tok = joinToken();
+    const tok = firstToken(texts.slice(0, TOKEN_FILES.length));
     if (!tok || tokenProfile(tok) !== lineId) {
-      if (now - lineAskedAt >= LINE_TOKEN_ASK_MS) { lineAskedAt = now; askToken(lineId); }
+      if (now - lineAskedAt >= LINE_TOKEN_ASK_MS) { lineAskedAt = now; askTokenOver(lineId, tok); }
       if (!lineToldLauncher && now - lineSince > 5000) {
         lineToldLauncher = true;
         T.js('try{window.thornswoodSelect&&window.thornswoodSelect.line(' +
@@ -1641,7 +1847,7 @@
     // Idempotent, so a page the silence watch reloaded gets all of it back.
     T.js('try{if(!window.thornswoodNet){window.THORNSWOOD=' + JSON.stringify({
       host: HOST, port: VOICE_PORT, profileId: lineId, name: '', token: tok, base: VOICE_URL, socket: VOICE_SOCKET_URL,
-      chatFade: CHAT_FADE, needsBars: NEEDS_BARS, textSize: TEXT_SIZE
+      chatFade: CHAT_FADE, chat: chatSettings(), needsBars: NEEDS_BARS, partyMarkers: PARTY_MARKERS, partyStrip: PARTY_STRIP, textSize: TEXT_SIZE
     }) + ';}}catch(e){}');
     inject('thornswood-chat.js');
     // rejoinAs only takes the token while the connection is already this
@@ -1651,7 +1857,7 @@
 
     // The pass when it is new and every minute, as the world does (#937), so
     // a staff role can be seated ahead of the line and a required pass is on hand.
-    const pass = readText(LINE_PASS_FILE).trim();
+    const pass = texts[TOKEN_FILES.length];
     const passOk = /^jp1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(pass) && passProfile(pass) === lineId;
     if (passOk && (early || pass !== linePassSent || now - linePassAt >= LINE_PASS_EVERY_MS)) {
       linePassSent = pass;
@@ -1718,6 +1924,9 @@
   let afkSaidAt = 0;
   let afkSince = false;       // input since the last "/afk active"
   let afkHere = false;        // in the world at the last sample
+  let afkBadgeAt = null;       // last timestamp handed to the browser
+  let afkBadgeSent = 0;
+  let afkBadgePageAt = 0;
   let afkGone = false;        // taken out, until the world is up again
   let afkOutAsked = '';       // afkOut wanted from outside update (the relay), done on the next one
   let sessionEndAsked = '';   // sessionEnded wanted from the relay (#1157), with the server's sentence
@@ -1763,7 +1972,13 @@
     T.js('try{window.THORNSWOOD_AFK_ASK=' + AFK_WINDOW_S + ';' +
          'if(window.thornswoodAfk){window.THORNSWOOD_AFK_ASK=0;window.thornswoodAfk.ask(' + AFK_WINDOW_S + ');}}catch(e){}');
     inject('thornswood-afk.js');
-    T.claimFocus('afk', true);
+    // The keyboard goes to the window once it says it is drawn (afk:shown),
+    // so a page without it leaves the keyboard with the game (#9529).
+  }
+
+  /* The window says it is drawn: now it holds the keyboard, so its button can be clicked. */
+  function afkShown() {
+    if (afkAskAt) { T.claimFocus('afk', true); }
   }
 
   function afkClose() {
@@ -1772,12 +1987,30 @@
     T.claimFocus('afk', false);
   }
 
+  // The front owns the idle clock. The browser renders its timestamp locally,
+  // so a still character needs no per-frame bridge messages.
+  function afkBadge(since) {
+    const now = Date.now();
+    if (afkBadgeAt === since && (!since || now - afkBadgeSent < 5000)) { return; }
+    if (!T.js('try{window.THORNSWOOD_AFK_IDLE=' + since + ';' +
+         'if(window.thornswoodAfk){window.thornswoodAfk.idle(' + since + ');}}catch(e){console.warn("[thornswood AFK] Idle badge update failed", e);}')) { return; }
+    // A browser reload can lose both the page and its last timestamp. The
+    // idempotent injector checks for the script before adding it.
+    if (since > 0 && (!(afkBadgeAt > 0) || now - afkBadgePageAt >= 5000)) {
+      inject('thornswood-afk.js');
+      afkBadgePageAt = now;
+    }
+    afkBadgeAt = since;
+    afkBadgeSent = now;
+  }
+
   /* "I am still here" was pressed. */
   function afkStillHere() {
     if (!afkAskAt) { return; }
     log('idle: "I am still here" pressed after', Math.round((Date.now() - afkAskAt) / 1000) + 's');
     afkClose();
     afkLastInput = Date.now();
+    afkBadge(afkLastInput);
     afkSince = false;
     afkSaidAt = Date.now();
     tellServer('/afk here');
@@ -1787,6 +2020,7 @@
   function afkOut(why) {
     if (afkGone) { return; }
     afkGone = true;
+    afkBadge(0);
     const me = PROFILE;
     const name = myName();
     log('idle: ' + why + ', so out of the world to the character choice as profile', me, '(' + (name || 'no name') + ')');
@@ -1807,9 +2041,14 @@
 
   /* The character choice again, after the world (afkOut, sessionEnded). again is menuAgain. */
   function backToChoice(again) {
+    worldOffScreen();
+    maneuverRows = [];
+    maneuversToPage();
     // The choice the world left behind goes, so the page asks for a fresh one
     // (menuWhere) and the choice comes up again with the list the launcher wrote.
-    T.js('try{var o=window.thornswoodSelect;if(o&&o.close){o.close();}' +
+    T.js('try{if(window.thornswoodShip){window.thornswoodShip.setJourney(null);}' +
+         'window.thornswoodCartJourney=null;if(window.thornswoodRide){window.thornswoodRide.setData({open:false,voyageEnded:true});}' +
+         'var o=window.thornswoodSelect;if(o&&o.close){o.close();}' +
          'var ids=["ts-select","ts-select-css","ts-thornswood-select-js"];' +
          'for(var i=0;i<ids.length;i++){var n=document.getElementById(ids[i]);if(n&&n.parentNode){n.parentNode.removeChild(n);}}' +
          'window.thornswoodSelect=undefined;window.THORNSWOOD_SELECT=undefined;}catch(e){}');
@@ -1830,6 +2069,41 @@
     if (wasInWorld) {
       try { sp.mpClientPlugin.destroyClient(); } catch (e) { log('menu: could not close the old connection:', e); }
     }
+    if (chooseAtMenu && PROFILE > 0) {
+      backToChoice({ id: PROFILE, name: '', switched: true });
+    } else {
+      worldOffScreen();
+    }
+  }
+
+  /*
+    THE WORLD LEAVES THE SCREEN WITH THE CONNECTION (#8932).
+
+    Every way out of the world (Change character, the idle check, a session
+    the server ended, a connection turned away, a save the game could not
+    build, the game's own main menu) closes the connection to the game
+    server and comes here, through backToChoice. What the world drew stays
+    drawn unless this game takes it down: the server closes a trade when a
+    side goes offline, but the window's close is a message on the connection
+    that has just gone, so on 13 Dec a trade window ("Trading with ...") was
+    still open over "Who are you today?", with the other person's name tag
+    above it.
+
+    So every window that belongs to the world (each name in WORLD_WINDOWS but
+    the choice itself) is closed and its hold on the keyboard let go, and the
+    name tags, the marks over heads and the needs bars go. Until #8932 only
+    the main menu path took the tags down, and nothing closed the windows.
+  */
+  function worldOffScreen() {
+    const windows = Object.keys(WORLD_WINDOWS).filter(function (who) { return who !== 'select'; });
+    // One window's close failing must not leave the rest up, so each has its
+    // own catch, and it says which window and why in the page's console.
+    T.js(windows.map(function (who) {
+      const win = WORLD_WINDOWS[who];
+      return 'try{window.' + win + '&&window.' + win + '.close&&window.' + win + '.close();}' +
+        'catch(e){console.error("leaving the world: the ' + who + ' window did not close:",e);}';
+    }).join(''));
+    for (const who of windows) { T.claimFocus(who, false); }
     const tags = nameTags();
     if (tags) {
       for (const id of Object.values(tags)) {
@@ -1840,9 +2114,6 @@
     if (typeof clearCharacterNumberTags === 'function') { clearCharacterNumberTags(); }
     clearOverhead();
     T.js("var oldNeeds=document.getElementById('ts-hud');if(oldNeeds)oldNeeds.remove();");
-    if (chooseAtMenu && PROFILE > 0) {
-      backToChoice({ id: PROFILE, name: '', switched: true });
-    }
   }
   /*
     THE GAME REFUSED TO BUILD THE PICK'S SAVE (#1994).
@@ -1911,6 +2182,7 @@
     try { up = !!sp.mpClientPlugin.isConnected(); } catch (e) { up = false; }
     if (!up) { log('session: the server ended a session this game had already closed'); return; }
     afkGone = true;
+    afkBadge(0);
     const me = PROFILE;
     log('session: the server ended it ("' + sentence + '"), so the connection is closed and the game goes ' +
         'to the character choice as profile', me + '; nothing connects again until a character is picked');
@@ -1951,6 +2223,7 @@
     const sentence = 'The server turned the connection away' + (reason ? ': ' + reason : '.');
     log('session: ' + sentence + ' The game goes to the character choice as profile', me + '; nothing connects again until a character is picked');
     afkGone = true;
+    afkBadge(0);
     afkClose();
     try { globalThis.__thornswoodInWorld = false; } catch (e) { }
     try { sp.mpClientPlugin.destroyClient(); } catch (e) { log('session: could not close the connection to the game server:', e); }
@@ -1994,6 +2267,7 @@
     }
     afkHere = here;
     if (!here || afkGone) {
+      afkBadge(0);
       if (afkAskAt) { afkClose(); }
       return;
     }
@@ -2010,6 +2284,7 @@
       afkLastInput = now;
       afkSince = true;
     }
+    afkBadge(afkLastInput);
     if (afkSince && now - afkSaidAt >= AFK_ACTIVE_EVERY_MS) {
       afkSaidAt = now;
       afkSince = false;
@@ -2026,8 +2301,8 @@
     picks a slot, makes a new character and deletes one. His answer on the
     report page, 22 Oct: any time out of combat, after a 10 s wait in place.
 
-    THE WAY OUT IS THE ONE THE IDLE CHECK TAKES. Change character on the K
-    panel says 'skills:switch'. The character has to be out of combat, and
+    THE WAY OUT IS THE ONE THE IDLE CHECK TAKES. Change character on the
+    Esc menu's Character page says 'menu:switch'. The character has to be out of combat, and
     then stand where it is for SWITCH_WAIT_MS, a line a second saying how long
     is left. Moving more than SWITCH_MOVE_UNITS, getting into combat, losing
     health, dying or leaving the world stops it and says why; the button
@@ -2046,7 +2321,7 @@
     not a way out of a fight.
 
     In update only: quitToMainMenu and the reads of the character are
-    Papyrus, and the K panel's message arrives on tick.
+    Papyrus, and the menu's message arrives on tick.
   */
   const SWITCH_WAIT_MS = 10000;
   const SWITCH_MOVE_UNITS = 32;
@@ -2101,6 +2376,7 @@
     log('change character: ' + SWITCH_WAIT_MS / 1000 + 's in place and out of combat, so out of the world ' +
         'to the character choice as profile', me, '(' + (name || 'no name') + ')');
     afkGone = true;
+    afkBadge(0);
     afkClose();
     try { globalThis.__thornswoodInWorld = false; } catch (e) { }
     try { sp.mpClientPlugin.destroyClient(); } catch (e) { log('change character: could not close the connection to the game server:', e); }
@@ -2339,12 +2615,9 @@
   let menuCachedAt = 0;
   let menuCached = '';
 
-  // except: a menu our own key just opened, which is being shut for it
-  // (ourKeyMenu below), and so is not in the way.
-  function busyMenuOpenNow(except) {
+  function busyMenuOpenNow() {
     let asked = false;
     for (const name of KEYBOARD_MENUS) {
-      if (except && name === except) { asked = true; continue; }
       try {
         if (sp.Ui.isMenuOpen(name)) { return name; }
         asked = true;
@@ -2609,55 +2882,49 @@
   }
 
   /*
-    WHEN EACH CLAIM WENT UP, so the cap below can cover all of them.
+    NO CLOCK ON A CLAIM (#9529). Until 20 December every claim but the chat
+    box's was taken back after two minutes, and its window closed with it:
+    the Esc menu shut itself under somebody reading it (a Main session on
+    18 December shows "the menu claim has held the keyboard for two minutes,
+    closing it and taking it back" at 01:04:37, two minutes to the
+    millisecond after menu:opened).
 
-    Focus withholds DirectInput, so a claim that goes up and never comes down
-    is indistinguishable from the game freezing: the keyboard stops reaching
-    the game AND stops reaching every plugin that would otherwise notice.
-    There were three watchdogs and every one of them tested claims.chat, so the
-    K panel and the emote wheel could each leave somebody with a dead keyboard
-    and nothing would ever take it back. Djinn has twice reported the game
-    going down with no crash log, once on pressing K.
-
-    Found by the audit of 21 September.
+    That cap was written for claims that went up and never came down, so the
+    keyboard stayed with a page that had nothing on it. Each way that
+    happened is now closed where it happens:
+      - every panel claims on its page's own "opened", once its window is
+        drawn and holding focus, so its Escape and its Close can always be
+        reached, and releases on that page's "closed";
+      - the wheel and the away window claim on the page's word that they are
+        drawn (__shown, afk:shown), not before (they claimed first and asked
+        the page after, so a page with no wheel kept the keyboard);
+      - a page that reloads takes every window with it, and every claim goes
+        with them (see 'bridge is up').
+    A panel's time on screen is the person's to choose.
   */
-  const claimedAt = {};
 
   /*
-    WHICH WINDOW EACH CLAIM BELONGS TO, so the cap below closes that one.
-
-    Until 24 September the cap closed something only for the skills claim,
-    and then it closed the party and journal windows along with it. A party,
-    journal or trade claim was released with its window left drawn and no
-    cursor, the same trap the cap was written to end. Found by the review of
-    the J journal.
-
-    The furniture panel claimed the keyboard and had no name here, so the
-    cap released it with the panel left drawn and its Escape and Close out of
-    reach (#4812). Every name that claims the keyboard, the chat box apart
-    (it has its own three watchdogs below), has its window here;
-    tests\test-4812-cap-closes-every-claim.js holds the two lists together.
-
-    The trade window's close hides it and leaves the trade to the server: the
-    next change to either pile draws it again, and so does H, or Trade on the
-    P panel, while the trade stands (#1628), which puts Walk away back. The
-    wheel's name is thornswoodEmotes, and the page's close sends __close so
-    the plugin's open follows (#1918). The select window is only ever capped
-    once its choice is no longer up.
+    EVERY WINDOW THAT BELONGS TO THE WORLD, by the name it claims the
+    keyboard under, so leaving the world closes each one (worldOffScreen,
+    #8932). It was the cap's list until #9529 took the cap away; nothing
+    closes a window from it on a clock. The wheel's name is thornswoodEmotes,
+    and the select window is the choice itself, which leaving the world
+    does not close.
   */
-  const CAP_CLOSES = {
+  const WORLD_WINDOWS = {
     skills: 'thornswoodSkills', party: 'thornswoodParty', journal: 'thornswoodJournal',
     board: 'thornswoodBoard', repair: 'thornswoodRepair', treat: 'thornswoodTreat', preserve: 'thornswoodPreserve',
     trade: 'thornswoodTrade', merchant: 'thornswoodMerchant', select: 'thornswoodSelect', wheel: 'thornswoodEmotes',
     afk: 'thornswoodAfk', maneuvers: 'thornswoodManeuvers', ride: 'thornswoodRide',
     help: 'thornswoodHelp', settings: 'thornswoodSettings', box: 'thornswoodBox', ship: 'thornswoodShip', stall: 'thornswoodStall',
-    furniture: 'thornswoodFurniture', dungeon: 'thornswoodDungeon'
+    furniture: 'thornswoodFurniture', dungeon: 'thornswoodDungeon', loot: 'thornswoodLoot', menu: 'thornswoodMenu', dungeons: 'thornswoodDungeons',
+    carcass: 'thornswoodCarcass', pet: 'thornswoodPet', fishing: 'thornswoodFishing', hallboard: 'thornswoodHallBoard'
   };
 
   T.claimFocus = function (who, on) {
     if (!!claims[who] === !!on) return;
     claims[who] = !!on;
-    claimedAt[who] = on ? Date.now() : 0;
+    ownNameToClient();
     // Logged every time, because a claim that goes up and does not come down is
     // indistinguishable from the game freezing: focus withholds DirectInput,
     // so the keyboard stops reaching the game AND stops reaching every plugin
@@ -2669,6 +2936,20 @@
     applyFocus();
   };
   T.hasFocus = function (who) { return !!claims[who]; };
+
+  /*
+    YOUR OWN NAME OVER YOUR OWN HEAD (#9832). The game client draws it
+    (ownNameTag.ts in the engine fork) unless __thornswoodOwnName is false.
+    Settings, Screen hides it (OwnName in Thornswood.ini). So does any window
+    of ours that has the mouse: a name is drawn over the page, and your
+    character stands in the middle of the screen, behind the window. The chat
+    box is at the side and covers nobody, so typing leaves the name up.
+  */
+  function ownNameToClient() {
+    const windowOpen = Object.keys(claims).some(function (who) { return who !== 'chat' && claims[who]; });
+    globalThis.__thornswoodOwnName = OWN_NAME && !windowOpen;
+  }
+  ownNameToClient();
 
   /*
     A PANEL THAT HOLDS THE KEYBOARD HAS A CURSOR (#958) is the fork's job,
@@ -2714,10 +2995,32 @@
   let heldSince = 0;    // when the keyboard was handed over, for the hard cap
   let boxReady = false; // the page has said, once, that it has a chat box
 
+  // Connected play keeps these menus open without pausing the game.
+  // Suppress chat independently of CEF visibility so inventory kit hints still render.
+  const CHAT_GAME_MENUS = ['InventoryMenu', 'ContainerMenu', 'Lockpicking Menu'];
+  let chatGameMenuOpen = false;
+
+  function syncChatGameMenu(force) {
+    const open = CHAT_GAME_MENUS.some(function (name) {
+      try { return sp.Ui.isMenuOpen(name); } catch (e) { return false; }
+    });
+    if (!force && open === chatGameMenuOpen) { return; }
+    chatGameMenuOpen = open;
+    if (open) { wantTyping(false); }
+    T.js('if(window.thornswoodChat){window.thornswoodChat.setGameMenuOpen(' + open + ');}');
+  }
+
+  function chatGameMenuChanged(e) {
+    if (T.ready && e && CHAT_GAME_MENUS.includes(e.name)) { syncChatGameMenu(false); }
+  }
+
+  sp.on('menuOpen', guard('chat game menu open', chatGameMenuChanged));
+  sp.on('menuClose', guard('chat game menu close', chatGameMenuChanged));
+
   // prefill is typed into an empty box as it opens: '/' from the command key.
   function wantTyping(on, prefill) {
     if (on) {
-      if (claims.chat) return;
+      if (claims.chat || chatGameMenuOpen) return;
       const fill = JSON.stringify(String(prefill || ''));
 
       // Once the page has reported a box, the keyboard goes over immediately
@@ -2911,40 +3214,6 @@
    * activation ran and the Papyrus script behind it did not, which is a
    * different problem in a different place.
    */
-  // Set while we are re-activating something, so our own call does not come
-  // back through this handler and recurse.
-  let reActivating = false;
-  const lastForced = {};
-
-  /*
-    Whether the door rescue runs. It does not, and the long comment in the
-    type 29 branch below is the incident that switched it off on 16 September.
-
-    It has a name now because it was a bare return with thirty-one lines
-    behind it, which reads as a mistake rather than as a decision: anybody
-    tidying the file would have deleted the block, and the next person wanting
-    cage gates to work would have started from nothing. The flag says the code
-    is kept on purpose and says where to turn it on, and turning it on still
-    needs what the comment asks for, which is a signal only a real key press
-    produces.
-  */
-  const DOOR_RESCUE = false;
-
-  /*
-    Bases the server answers for, so they are not activated twice.
-
-    Every ACTI below is re-activated with default processing off, because some
-    vanilla handle and lever scripts never start under SkyMP. The client
-    forwards that second activation too, so anything the server handles ran
-    twice per press: a quarry strike and then "the seam needs 20 more seconds".
-
-    The gamemode writes the list into the same folder this file already probes,
-    as runtime form ids. Until it arrives the set is empty, which is exactly
-    the behaviour this file had before, so a server that has not been deployed
-    yet changes nothing.
-  */
-  const serverBases = {};
-  let serverBasesAsked = 0;
   /* target -> when its activation was last written down. See the log line
      in the activate handler: one per press was one per door in the town. */
   const lastLogged = {};
@@ -3063,8 +3332,7 @@
       if (classKey !== 'gatherer') {
         sp.Debug.notification(classKey ? 'Only a Gatherer can catch torchbugs.' : 'Your character is still loading. Wait before catching torchbugs.');
       }
-      // A qualified insect runs its own original activation, once. It is not
-      // a lever needing the generic ACTI reactivation below.
+      // A qualified insect runs its own original activation, once.
       return true;
     }
     return { setClass, selectProfile, beforeLoad, loaded, unload, observe, scan, scanHere, activate };
@@ -3244,6 +3512,87 @@
           : server === 0 ? 'made here, no server form holds it' : 'server forms not readable'));
   }));
 
+  /*
+    A BODY THAT DOES NOT FALL (#9534). On Main on 17 Dec 2026 a tester
+    killed a Draugr Wight and a Restless Draugr in Bleak Falls Barrow, both
+    run by the server, and neither fell over: each froze standing. The
+    server had them dead (the Restless Draugr's respawn was set 1800 s after
+    it died), and nothing in this game's logs said how its own copy died,
+    so the cause cannot be told yet: a death the game started and never
+    finished, or one it finished with the body held up.
+
+    Two lines for each death near this character. When the game starts the
+    death: the actor, its race, whether the server draws it, the killer,
+    and what it was doing (sitting, sleeping, a kill move, flying, its
+    package, the graph's own animation driven, stagger and attack flags),
+    and how high its pelvis stands over its feet. Three seconds later:
+    whether it is dead, whether the game finished the death, and how high
+    the pelvis is now. A body that fell has its pelvis near the floor; one
+    that froze keeps it where it stood. It only reads; every read is caught
+    on its own, so one the game refuses shows as "?".
+  */
+  const deathsFinished = new Set();
+  const DEATH_NEAR = 4096;
+  function deathRead(fn) {
+    try { return fn(); } catch (e) { return '?'; }
+  }
+  function deathYesNo(v) {
+    return v === true ? 'yes' : v === false ? 'no' : String(v);
+  }
+  function deathPelvisHeight(ac) {
+    const feet = deathRead(() => ac.getPositionZ());
+    let node = deathRead(() => sp.NetImmerse.getNodeWorldPositionZ(ac, 'NPC Pelvis [Pelv]', false));
+    if (typeof node !== 'number' || node === 0) {
+      node = deathRead(() => sp.NetImmerse.getNodeWorldPositionZ(ac, 'NPC Root [Root]', false));
+    }
+    return (typeof node === 'number' && node !== 0 && typeof feet === 'number')
+      ? String(Math.round(node - feet)) : 'none';
+  }
+  sp.on('deathEnd', guard('death finished', (e) => {
+    const ac = e && e.actorDying ? sp.Actor.from(e.actorDying) : null;
+    if (ac) { deathsFinished.add(ac.getFormID() >>> 0); }
+  }));
+  sp.on('deathStart', guard('death start', (e) => {
+    const ac = e && e.actorDying ? sp.Actor.from(e.actorDying) : null;
+    const pc = sp.Game.getPlayer();
+    if (!ac || !pc || ac.getFormID() === pc.getFormID()) { return; }
+    if (deathRead(() => ac.getDistance(pc)) > DEATH_NEAR) { return; }
+    const id = ac.getFormID() >>> 0;
+    deathsFinished.delete(id);
+    const base = ac.getBaseObject();
+    const race = ac.getRace();
+    const server = serverFormOf(id);
+    const killer = e.actorKiller ? (e.actorKiller.getFormID() >>> 0).toString(16) : 'none';
+    const pkg = deathRead(() => ac.getCurrentPackage());
+    const was = deathPelvisHeight(ac);
+    log('death start: ref ' + id.toString(16) +
+        ' base ' + formHex(base) + ' "' + (base ? base.getName() : '') + '"' +
+        ' race ' + formHex(race) + ' "' + (race ? race.getName() : '') + '"' +
+        '; ' + (server > 0 ? 'server form ' + (server >>> 0).toString(16)
+          : server === 0 ? 'made here' : 'server forms not readable') +
+        '; killer ' + killer +
+        '; sit ' + deathRead(() => ac.getSitState()) +
+        ' sleep ' + deathRead(() => ac.getSleepState()) +
+        ' kill move ' + deathYesNo(deathRead(() => ac.isInKillMove())) +
+        ' flying ' + deathRead(() => ac.getFlyingState()) +
+        ' package ' + (pkg && pkg !== '?' ? formHex(pkg) : pkg === '?' ? '?' : 'none') +
+        '; animation driven ' + deathYesNo(deathRead(() => ac.getAnimationVariableBool('bAnimationDriven'))) +
+        ' staggering ' + deathYesNo(deathRead(() => ac.getAnimationVariableBool('IsStaggering'))) +
+        ' attacking ' + deathYesNo(deathRead(() => ac.getAnimationVariableBool('IsAttacking'))) +
+        '; pelvis ' + was + ' over its feet');
+    sp.Utility.wait(3).then(guard('death after', () => {
+      const later = sp.Actor.from(sp.Game.getFormEx(id));
+      if (!later) {
+        log('death after 3 s: ref ' + id.toString(16) + ' is gone from this game');
+        return;
+      }
+      log('death after 3 s: ref ' + id.toString(16) +
+          ' dead ' + deathYesNo(deathRead(() => later.isDead())) +
+          ', the game finished the death ' + deathYesNo(deathsFinished.has(id)) +
+          '; pelvis ' + deathPelvisHeight(later) + ' over its feet (was ' + was + ')');
+    }));
+  }));
+
   sp.on('activate', guard('activate', (e) => {
     // Declared here, once, for the whole handler. It used to be declared
     // further down, after the door block, and a const is not usable
@@ -3286,8 +3635,6 @@
     try { casterId = e.caster ? e.caster.getFormID() : 0; } catch (err) { }
     if (casterId !== 0x14) { return; }
 
-    if (reActivating) { return; }
-
     let target = 0, base = 0, type = -1, blocked = 'unknown', name = '';
     try { target = e.target ? e.target.getFormID() : 0; } catch (err) { }
     try {
@@ -3314,130 +3661,29 @@
     }
 
     /*
-      Activators get one real activation, asked for explicitly.
+      ONE PRESS, ANSWERED BY THE SERVER (#8189, #9022).
 
-      The log settled what was happening and ruled out everything cheap. The
-      event fires, the ref is not blocked, and the handle still does nothing,
-      and no handle or lever script appears anywhere in the Papyrus log. So the
-      game registers the press and the script behind it never starts.
+      Until 13 Dec 2026 the server loaded no game scripts, so an activator
+      (a handle, a lever, a chain, a shrine) did nothing when pressed, and an
+      ACTI here was pressed a second time with default processing off so its
+      script ran on this machine alone; the server's answers were kept off a
+      list it published (server-bases.json), and a door had a rescue that
+      pressed it again after a second and a half. Every deploy now lays the
+      game's scripts out for the server, which runs the thing's own script
+      once, for everybody, on the person's own press. A second press here
+      would run it a second time, so there is none.
 
-      This asks for the activation again with abDefaultProcessingOnly FALSE,
-      which is the argument that says run the attached script rather than only
-      the built in behaviour. If something upstream is consuming the press
-      before the script sees it, this is the press the script gets.
-
-      Only ACTI, because that is what a handle, a lever, a chain and a cage bar
-      are. Doors and containers are left alone: their state is shared and the
-      server owns it, and this would open them twice. Once every two seconds
-      per ref, so holding the key down does not toggle a lever back and forth.
-
-      If a handle starts working, that was it. If a handle now works twice, the
-      script was running all along and the problem is what it is linked to. Both
-      are answers.
+      What is left is the torchbug gate: a torchbug is spawned on this
+      machine alone and the server never hears of it, so its press is
+      answered here.
     */
-    /*
-      A door the server never answers gets activated anyway, eventually.
-
-      Cage Gate came back "type 29 blocked yes". Doors are the one thing still
-      blocked on purpose, because their open state is shared and the server is
-      supposed to be the one that opens them: press, the block holds, an Activate
-      goes up, the server replies, the client activates. That works for a door
-      somebody walks through. It cannot work for a cage gate, because what opens
-      a cage gate is a chain running a Papyrus script, and the server has no
-      scripts, so the reply never comes and the press is simply lost.
-
-      So the server gets first refusal, and then this asks. A second and a half
-      later, if the ref is still there, still within reach, and still in the
-      same open state it was in, nothing answered and the door is activated
-      properly. A load door is gone from under this long before then, and the
-      distance check is the second guard against acting on one.
-    */
-    if (type === 29) {
-      /*
-        The rescue below is OFF, and it has to stay off until it can tell a
-        press from an echo.
-
-        The activate event does not only fire for the person's own press. It
-        also fires when the server answers that press and the client
-        activates the door on its behalf, and for whatever the game activates
-        on its own while a cell loads. This code cannot tell those apart, so
-        on 2026-09-16, the first day it actually ran (a misplaced const had
-        thrown on its first line until then), it saw the server's own
-        activation of the inn door as an unanswered press, waited a second
-        and a half, and activated the door itself. That door is a load door,
-        so the person was sent through it, which fired activate again, and
-        they were pulled through the same door every three seconds for as
-        long as they stood within reach of it: "loads in, loads in again,
-        then keeps flashing".
-
-        Cage gates stay unsolved for now. A rescue for them needs a signal
-        that only a real key press produces, not the activate event.
-      */
-      if (!DOOR_RESCUE) { return; }
-
-      const id = target;
-      let openWas = -1;
-      try { openWas = e.target.getOpenState(); } catch (err) { return; }
-      if (lastForced[id] && now - lastForced[id] < 3000) { return; }
-      lastForced[id] = now;
-
-      sp.Utility.wait(1.5).then(guard('doorrescue', () => {
-        const refr = sp.ObjectReference.from(sp.Game.getFormEx(id));
-        if (!refr) { return; }
-        let openNow = -1;
-        try { openNow = refr.getOpenState(); } catch (err) { return; }
-        if (openNow !== openWas) { return; }
-
-        const pc = sp.Game.getPlayer();
-        if (!pc) { return; }
-        const dx = refr.getPositionX() - pc.getPositionX();
-        const dy = refr.getPositionY() - pc.getPositionY();
-        const dz = refr.getPositionZ() - pc.getPositionZ();
-        if (Math.sqrt(dx * dx + dy * dy + dz * dz) > 400) { return; }
-
-        try {
-          reActivating = true;
-          try { refr.activate(pc, false); } finally { reActivating = false; }
-          say('  nothing answered for ' + (name || 'that door') +
-              ', activated it here instead');
-        } catch (err) {
-          reActivating = false;
-          say('  rescuing ' + (name || 'that door') + ' threw: ' + err);
-        }
-      }));
-      return;
-    }
-
-    // Furniture: beds were cleared and pressed again here. They are cleared
-    // when they load now, and the person's own press is the only one (#4583).
-    if (type === 40) { return; }
-
     if (type !== 24) { return; }
-
     const critters = globalThis.Thornswood && globalThis.Thornswood.localCritterGate;
     if (critters && critters.activate(e.target)) { return; }
 
-    // The server already answers for this one, and the client forwards the
-    // re-activation too, so asking again is what made every press count twice.
-    if (base && serverBases[base]) { return; }
-
-    if (lastForced[target] && now - lastForced[target] < 2000) { return; }
-    lastForced[target] = now;
-
-    try {
-      const pc = sp.Game.getPlayer();
-      if (!pc) { return; }
-      reActivating = true;
-      try {
-        e.target.activate(pc, false);
-        say('  asked ' + (name || 'it') + ' to run its own script');
-      } finally {
-        reActivating = false;
-      }
-    } catch (err) {
-      reActivating = false;
-      say('  re-activating ' + (name || 'it') + ' threw: ' + err);
-    }
+    // Fishing supplies: the server casts the line, and the rod is stood where they are.
+    const fishing = globalThis.Thornswood && globalThis.Thornswood.fishingRod;
+    if (fishing) { fishing.pressed(target, base); }
   }));
 
   /*
@@ -3554,7 +3800,7 @@
     settleOwnCells();
   }
 
-  // The lock script calls this on every change and heartbeat (property.ts).
+  // The own-cells script calls this on every change (ownScript in property.ts).
   globalThis.__thornswoodOwnCells = guard('own cells', wantOwnCells);
   sp.on('cellFullyLoaded', guard('own cells loaded', (e) => {
     settleOwnCells(e && e.cell ? e.cell.getFormID() : 0);
@@ -3566,26 +3812,19 @@
   }));
 
   /*
-    A lock that has just been opened is handed straight back to the server.
+    A lock that has just been opened here.
 
-    While a door or a chest is locked the client deliberately does not block it,
-    so Skyrim runs its own handling and the mini game appears. The bundle does
-    put the block back once the thing is no longer locked, but only the next time
-    it builds a view of that reference, which is long after the pick. In between,
-    the press that finishes the mini game is handled entirely by Skyrim: the chest
-    swings open here and nowhere else, so the server never made this person its
-    occupant and never sent the contents, and every item taken out of it is thrown
-    away on arrival. That is the chest that cannot be looted.
+    Handing the reference back to the server (its activation blocked again
+    the moment the lock opens, so the press that finishes the mini game goes
+    through the server and the chest's contents come from it) is the
+    engine's own now: its ActivationService sets the block again for every
+    lock change, and tells the server the lock opened (#9062), which tells
+    the gamemode who opened it and how (a pick is word for a property's
+    holder, #2680). What is left here is the line saying what the door was
+    doing.
 
-    So the block goes back on the moment the lock opens rather than whenever the
-    view is next made. This is the same flag the bundle would set itself, set
-    earlier, so it is not fighting it.
-
-    Containers and doors only. An unlocked display case is still Skyrim's.
+    Containers and doors only.
   */
-  // When each property door last told the server it opened (#2680), so one
-  // pick is one line.
-  const pickSaid = {};
   sp.on('lockChanged', guard('lockchanged', (e) => {
     const ref = e ? e.lockedObject : null;
     if (!ref) { return; }
@@ -3606,69 +3845,23 @@
 
     /*
       WHAT THE DOOR WAS DOING (#7029, #6475): its open state (1 open,
-      2 opening, 3 closed, 4 closing), its lock level and whether property
-      holds it shut here. This line is what found the hand-back loop: twelve
-      doors, all closed, reported twice a heartbeat because the lock script
-      locked each way in and then unlocked its way out, which in the game is
-      the same lock (property.ts, ONE LOCK FOR BOTH HALVES).
+      2 opening, 3 closed, 4 closing) and its lock level. This line is what
+      found the hand-back loop: twelve doors, all closed, reported twice a
+      heartbeat because each game locked a building's way in and then
+      unlocked its way out, which in the game is the same lock.
     */
     let doing = '';
     if (type === 29) {
-      let openState, level, held;
+      let openState, level;
       // A call that throws puts its error in the line in place of the value.
       try { openState = String(ref.getOpenState()); } catch (err) { openState = '? (' + err + ')'; }
       try { level = String(ref.getLockLevel()); } catch (err) { level = '? (' + err + ')'; }
-      try { const shut = globalThis.__thornswoodPropertyShut; held = shut ? (shut[id] ? 'yes' : 'no') : 'none'; } catch (err) { held = '? (' + err + ')'; }
-      doing = ' (open state ' + openState + ', lock level ' + level + ', held shut here ' + held + ')';
+      doing = ' (open state ' + openState + ', lock level ' + level + ')';
     }
 
-    try {
-      ref.blockActivation(true);
-      say('lock opened on ' + id.toString(16) + doing + ', handed it back to the server');
-    } catch (err) {
-      say('could not hand ' + id.toString(16) + ' back to the server: ' + err);
-    }
-
-    /*
-      A PROPERTY DOOR THAT OPENED HERE IS A PICK (#2680), and the server is
-      told, so its holder can be sent word. The lock script publishes the
-      doors the server shut to this person and takes a door off that list
-      before it opens one itself, so a door still on it that is open now was
-      opened by Skyrim's lockpicking. The server checks it all again.
-    */
-    if (type === 29 && id) {
-      let shutHere = null;
-      try { shutHere = globalThis.__thornswoodPropertyShut; } catch (err) { shutHere = null; }
-      const now = Date.now();
-      if (shutHere && shutHere[id] && !(pickSaid[id] && now - pickSaid[id] < 10000)) {
-        pickSaid[id] = now;
-        say('property door ' + id.toString(16) + ' opened on its lock, telling the server');
-        tellServer('/tspicked ' + id.toString(16));
-      }
-    }
+    say('lock opened on ' + id.toString(16) + doing);
   }));
 
-  /*
-    A lockpick that broke is reported to the server, because the server owns
-    the pack and Skyrim only destroyed it here.
-
-    Breaking a pick is a local event. The server's copy of the inventory still
-    holds it, and the re-apply a few seconds later hands it straight back, so
-    picks never ran out and a lock could be worked forever.
-
-    There is no message for this. All 34 message types in the protocol were
-    read and none of them say an item was destroyed. The only ones that shrink
-    a pack are put, take, drop, craft and a bow shot, and upstream solved the
-    same problem for arrows by adding a message type, which needs a client we
-    do not build. So this rides the one channel that already exists: the chat
-    overlay's socket to the voice service, which queues any line starting with
-    a slash for the gamemode to collect. It arrives a second or two late.
-
-    A destroyed item is the one with no destination. The shipped bundle reads
-    it the same way in its own drop handler, which is where the shape comes
-    from.
-  */
-  const LOCKPICK = 0xa;
   const toServer = [];
 
   /*
@@ -3679,6 +3872,7 @@
     two are separate answers in thornswood-chat.js (TWO ANSWERS, over send).
   */
   function tellServer(line) {
+    if (globalThis.__thornswoodObservationStage) { toServer.length=0; return; }
     if (line) { toServer.push(line); }
     if (toServer.length > 20) { toServer.splice(0, toServer.length - 20); }
     if (!T.ready) { return; }
@@ -3743,6 +3937,73 @@
     say('watching for beds');
   } catch (e) {
     say('could not watch for beds: ' + e);
+  }
+
+  /*
+    WHAT A BED SENDS, MEASURED (#9525, #9514). Others still see somebody
+    lying down after they got up, until a door, and eyes stay shut after a
+    bedroll. Which animation events this character's graph is sent on
+    getting in and out of a bed, and which of them it took, is not in any
+    log, and neither is what another person's actor here is sent when they
+    get up. So: for four seconds after this character gets in or out of
+    furniture, every event its graph is sent is a line, with whether the
+    graph took it; the sit and sleep state is read on getting out and again
+    two seconds later; and an event about furniture sent to another person's
+    actor here is a line, once per name per person in ten seconds.
+  */
+  const FURNITURE_EVENT = /bed|chair|stool|bench|furniture|exit|getup|sleep|wake/i;
+  let furnitureLinesUntil = 0;
+  const remoteFurnitureSaid = {};
+  let furnitureHookFailed = false;
+  function readState(fn) {
+    try { return String(fn()); } catch (err) { return 'threw (' + err + ')'; }
+  }
+  function sitSleep(why) {
+    const pc = sp.Game.getPlayer();
+    say('furniture lines, ' + why + ': sit state ' + readState(() => pc.getSitState()) +
+        ', sleep state ' + readState(() => pc.getSleepState()));
+  }
+  try {
+    sp.on('furnitureEnter', guard('furniturelinesin', (e) => {
+      const actorId = e.actor ? e.actor.getFormID() : 0;
+      if (actorId === 0x14) { furnitureLinesUntil = Date.now() + 4000; }
+    }));
+    sp.on('furnitureExit', guard('furniturelinesout', (e) => {
+      const actorId = e.actor ? e.actor.getFormID() : 0;
+      if (actorId !== 0x14) { return; }
+      furnitureLinesUntil = Date.now() + 4000;
+      sitSleep('on getting out');
+      sp.Utility.wait(2).then(guard('furniturelineslater', () => sitSleep('two seconds after getting out')));
+    }));
+    sp.hooks.sendAnimationEvent.add({
+      enter: () => { },
+      leave: (ctx) => {
+        try {
+          const name = String(ctx.animEventName || '');
+          if (!name) { return; }
+          const id = ctx.selfId >>> 0;
+          if (id === 0x14) {
+            if (Date.now() <= furnitureLinesUntil) {
+              say('furniture lines, this character: ' + name + (ctx.animationSucceeded ? ' played' : ' refused'));
+            }
+            return;
+          }
+          if (id < 0xff000000 || !FURNITURE_EVENT.test(name)) { return; }
+          const k = id.toString(16) + ':' + name;
+          const now = Date.now();
+          if (remoteFurnitureSaid[k] && now - remoteFurnitureSaid[k] < 10000) { return; }
+          for (const old in remoteFurnitureSaid) {
+            if (now - remoteFurnitureSaid[old] >= 10000) { delete remoteFurnitureSaid[old]; }
+          }
+          remoteFurnitureSaid[k] = now;
+          say('furniture lines, person ' + id.toString(16) + ': ' + name + (ctx.animationSucceeded ? ' played' : ' refused'));
+        } catch (err) {
+          if (!furnitureHookFailed) { furnitureHookFailed = true; say('furniture lines stopped reading an event: ' + err); }
+        }
+      }
+    });
+  } catch (e) {
+    say('could not take furniture lines: ' + e);
   }
 
   /*
@@ -3821,13 +4082,15 @@
     }
   }
 
+  // A handler, told on the next frame (#9057): ctx.time is when the game
+  // sent the event, so the swing's timings are the game's, not this frame's.
   try {
     sp.hooks.sendAnimationEvent.add({
       enter: (ctx) => {
         try {
           const name = String(ctx.animEventName || '');
           if (!name) { return; }
-          const now = Date.now();
+          const now = ctx.time;
 
           watchTheSwing(name, now);
           if (!hasWoodChopImpact && (name === 'SoundPlay.NPCHumanWoodChop' ||
@@ -3918,6 +4181,54 @@
     handsLine(name);
   }));
 
+  // Lockpicking combat guard (#8548).
+  // The lockpicking screen can keep the world running. Guard only the local
+  // actor's combat animations, leaving the lockpick controls and world live.
+  const LOCKPICK_MENU = 'Lockpicking Menu';
+  const LOCKPICK_COMBAT = /^(?:weaponDraw|attack(?:Power)?Start|attackRelease|bow(?:Draw|AttackStart)|crossbowAttackStart|bashStart|blockStart|castStart|shoutStart)/i;
+  let lockpicking = false;
+
+  sp.on('menuOpen', guard('lockpicking opens', (e) => {
+    if (!e || e.name !== LOCKPICK_MENU) { return; }
+    lockpicking = true;
+    sp.hooksStorage.set('tw.lockpicking', true);
+    sp.hooksStorage.set('tw.lockCombatUnreported', true);
+  }));
+  sp.on('menuClose', guard('lockpicking closes', (e) => {
+    if (!e || e.name !== LOCKPICK_MENU) { return; }
+    lockpicking = false;
+    sp.hooksStorage.erase('tw.lockpicking');
+  }));
+  sp.on('loadGame', guard('lockpicking resets', () => {
+    lockpicking = false;
+    sp.hooksStorage.erase('tw.lockpicking');
+    sp.hooksStorage.erase('tw.lockCombatEvent');
+  }));
+  sp.on('update', guard('lockpicking combat receipt', () => {
+    const blocked = sp.hooksStorage.pop('tw.lockCombatEvent');
+    if (typeof blocked !== 'string') { return; }
+    say('lockpicking: blocked local combat animation ' + blocked);
+  }));
+
+  // A hook script (#9057): it runs on the game's thread and reads the
+  // lockpicking flag from hooksStorage. The first name it blanks in a
+  // lockpicking is handed back for the log line above.
+  try {
+    sp.hooks.sendAnimationEvent.add([
+      'var COMBAT = ' + LOCKPICK_COMBAT.toString() + ';',
+      'function enter(ctx) {',
+      '  if (hooksStorage.get("tw.lockpicking") !== true) { return; }',
+      '  var name = String(ctx.animEventName || "");',
+      '  if (!COMBAT.test(name)) { return; }',
+      '  ctx.animEventName = "";',
+      '  if (hooksStorage.take("tw.lockCombatUnreported")) { hooksStorage.set("tw.lockCombatEvent", name); }',
+      '}'
+    ].join('\n'), 0x14, 0x14);
+  } catch (e) {
+    say('could not hold combat during lockpicking: ' + e);
+  }
+  // End lockpicking combat guard.
+
   /*
     WHAT THE CHARACTER IS LEFT IN AFTER A MINING SPELL (#2244).
 
@@ -4007,7 +4318,7 @@
         try {
           const name = String(ctx.animEventName || '');
           if (!name) { return; }
-          const now = Date.now();
+          const now = ctx.time;   // a handler, told a frame later (#9057)
           if (MINE_START.test(name)) {
             afterPick = true;
             const before = afterRecent.filter((r) => now - r[1] <= AFTER_BEFORE_MS)
@@ -4058,31 +4369,10 @@
     afterAsked = afterAsked.filter((a) => a[1] > now);
     due.forEach((a) => afterLine(a[0]));
   }));
-  sp.on('containerChanged', guard('picks', (e) => {
-    if (!e) { return; }
-
-    let base = 0;
-    try { base = e.baseObj ? e.baseObj.getFormID() : 0; } catch (err) { return; }
-    if (base !== LOCKPICK) { return; }
-
-    // Nothing received it, so it was destroyed rather than moved.
-    let gone = false;
-    try { gone = !e.newContainer || e.newContainer.getFormID() === 0; } catch (err) { gone = true; }
-    if (!gone) { return; }
-
-    // And it came off this person, not out of a chest somewhere.
-    let mine = 0;
-    try { mine = sp.Game.getPlayer().getFormID(); } catch (err) { return; }
-    let from = 0;
-    try { from = e.oldContainer ? e.oldContainer.getFormID() : 0; } catch (err) { return; }
-    if (!mine || from !== mine) { return; }
-
-    const n = Math.max(1, Math.min(20, Number(e.numItems) || 1));
-    say('lockpick broke x' + n + ', asking the server to spend it');
-    tellServer('/tspicks ' + n);
-  }));
 
   const CONSOLE_MENUS = ['Console Native UI Menu', 'Console'];
+  const consoleBlockedNatively = typeof sp.blockConsoleMenus === 'function' &&
+    sp.blockConsoleMenus();
   let consoleSince = 0;
   /*
     SAY IT ON THE SCREEN, NOT ONLY IN A LOG ON THE VPS.
@@ -4519,6 +4809,8 @@
   }));
 
   sp.on('update', guard('console', () => {
+    // Older native builds still need the menu-close fallback.
+    if (consoleBlockedNatively) { return; }
     let open = '';
     // Every frame, since this is the console's gate: each of its two menus
     // once (#4478 counts them on the frame line).
@@ -5594,7 +5886,37 @@
   // The cell underfoot finished loading after its walk: walk it again (#2590).
   sp.on('cellFullyLoaded', guard('fire cell loaded', fireCellLoaded));
 
+  // Bleak Falls Sanctum's original bat groups. Their Papyrus trigger can be
+  // missed during the multiplayer cell handoff, so cue the local ambience as
+  // the character reaches each group. No actor or projectile is spawned.
+  const SANCTUM_BAT_CELL = 0x371dd;
+  const SANCTUM_BAT_REFS = [0x37b0d, 0x37b0e];
+  const SANCTUM_BAT_RANGE = 750;
+  const sanctumBatsPlayed = new Set();
+  let sanctumBatCheckAt = 0;
+
+  function sanctumBatsTick(now) {
+    if (now < sanctumBatCheckAt) return;
+    sanctumBatCheckAt = now + 300;
+    const player = globalThis.__thornswoodInWorld && sp.Game.getPlayer();
+    const cell = player && player.getParentCell();
+    if (!cell || cell.getFormID() !== SANCTUM_BAT_CELL) {
+      sanctumBatsPlayed.clear();
+      return;
+    }
+    for (const id of SANCTUM_BAT_REFS) {
+      if (sanctumBatsPlayed.has(id)) continue;
+      const bats = sp.ObjectReference.from(sp.Game.getFormEx(id));
+      if (!bats || !bats.is3DLoaded() || player.getDistance(bats) > SANCTUM_BAT_RANGE) continue;
+      if (bats.playAnimation('MothTakeoff')) sanctumBatsPlayed.add(id);
+    }
+  }
+
+  sp.on('update', guard('Bleak Falls bats', () => sanctumBatsTick(Date.now())));
+  sp.on('preLoadGame', guard('Bleak Falls bats before load', () => sanctumBatsPlayed.clear()));
+
   sp.on('update', guard('place', () => {
+    if (globalThis.__thornswoodObservationStage) { placeSaid=''; return; }
     if (!globalThis.__thornswoodInWorld) { return; }
     const now = Date.now();
     // Fast only when a fire is close enough to be about to burn somebody.
@@ -5686,13 +6008,14 @@
       Patrick / Discord close-out #841: day and night for warmth must match
       what people see. SkyMP's TimeService drives the sky from the GameHour
       global (form 0x38), set from UTC (plus optional hoursOffset) every two
-      seconds. Utility.getCurrentGameTime reads GameDaysPassed instead, and
-      TimeService never writes that global, so the fractional day can say
-      afternoon while the sky is night (or the other way). Warmth then cooled
-      people in daylight or skipped the night bite when it was dark.
+      seconds. Utility.getCurrentGameTime reads GameDaysPassed instead.
+      Measured in SkyrimSE.exe on 7 Dec 2026 (#4661): the game's Calendar
+      writes GameDaysPassed every frame as its whole days plus GameHour / 24,
+      and until #4661 those whole days were each game's own count, which
+      TimeService never set.
 
       So night is GameHour itself: under 6 or at/after 20, the same cut the
-      old clock used, but against the value that paints the sky.
+      old clock used, read straight from the value that paints the sky.
 
       HEIGHT is the one environment factor that needs nothing but a number
       already in hand. The tundra sits near zero, High Hrothgar is above
@@ -5953,6 +6276,47 @@
   let lookingCamera = -1;  // the camera mode last recorded for that person
   let lookingSig = '';     // what the prompt says, so it is not redrawn per poll
 
+  // A key each for what is done to the person, or the lock, under the crosshair.
+  const LOOK_ACTIONS = {
+    Trade:35, Invite:25, Friend:21, Mute:38, Treat:45, Letter:18, Rob:1042,
+    Apprentice:37, Hair:1061, Contract:2085, Mold:22, Sleep:1046
+  };
+  const LOOK_LABELS = {
+    Trade: 'Trade', Invite: 'Invite to party', Friend: 'Add friend', Mute: 'Mute', Treat: 'Treat',
+    Letter: 'Hand over a letter', Rob: 'Rob', Apprentice: 'Take on as apprentice', Hair: 'Offer hair dye',
+    Contract: 'Write a contract', Mold: 'Cut a key from a mold', Sleep: 'Let sleep here'
+  };
+  let lookActionsIni = null, lookActionsCache = null;
+  function lookActionState() {
+    if (lookActionsCache && lookActionsIni === ini) return lookActionsCache;
+    const keys = {}, others = {}, visible = {};
+    Object.keys(LOOK_ACTIONS).forEach(function (id) {
+      keys[id] = iniNumber(ini, 'LookAction' + id, LOOK_ACTIONS[id]);
+      others[id] = iniNumber(ini, 'LookAction' + id + '2', 0);
+      visible[id] = iniNumber(ini, 'LookShow' + id, 1) !== 0;
+    });
+    lookActionsIni = ini;
+    lookActionsCache = {keys:keys,others:others,visible:visible};
+    return lookActionsCache;
+  }
+  function actionChord(e) {
+    const held = function(code) {
+      try { return !!sp.Input.isKeyPressed(code); } catch (err) { return false; }
+    };
+    return e.code + (held(42)||held(54)?1024:0) + (held(29)||held(157)?2048:0) + (held(56)||held(184)?4096:0);
+  }
+  function lookMatches(id,e) {
+    if (!e || e.isHeld || e.isRepeating) return false;
+    const chord = actionChord(e), state = lookActionState();
+    return state.keys[id] === chord || state.others[id] === chord;
+  }
+  function lookActionShown(id) { return lookActionState().visible[id]; }
+  /* A key as it is read out, with what is held with it: Shift+E. */
+  function chordName(code) {
+    return (code & 2048 ? 'Ctrl+' : '') + (code & 4096 ? 'Alt+' : '') + (code & 1024 ? 'Shift+' : '') + keyName(code % 1024);
+  }
+  function lookKey(id) { return chordName(lookActionState().keys[id]); }
+
   function nearList() {
     try {
       const w = globalThis.thornswoodNear;
@@ -5964,7 +6328,7 @@
   function drawPrompt(row) {
     const sig = row ? (row.n + '|' + row.f + '|' + row.m + '|' + row.y + '|' + (row.s || 0) + '|' + (row.c || '') +
                        '|' + (row.d || 0) + '|' + (row.a ? JSON.stringify(row.a) : '') + '|' + (row.hd || 0) +
-                       '|' + (row.t || 0)) : '';
+                       '|' + (row.t || 0) + '|' + (row.rb || 0) + '|' + (row.dn || 0) + '|' + (row.ct || 0) + '|' + (row.w || '') + '|' + (row.fm || '')) : '';
     if (sig === lookingSig) { return; }
     lookingSig = sig;
     if (!row) {
@@ -5976,49 +6340,47 @@
       is never asked to have a function for it, so an overlay from before this
       existed still draws it.
     */
-    const keyRow = function (key, what, on) {
-      return '<div style="margin-top:7px;white-space:nowrap">' +
-             '<span style="display:inline-block;min-width:34px;text-align:center;' +
-             'border:2px solid rgba(217,171,82,.75);border-radius:6px;padding:2px 7px;' +
-             'margin-right:12px;color:#d9ab52;font-family:Georgia,serif">' + key + '</span>' +
+    const keyRow = function (id, what, on) {
+      if (!lookActionShown(id)) return '';
+      const key = escapeHtml(lookKey(id));
+      return '<div style="margin-top:calc(7 * var(--u));white-space:nowrap">' +
+             '<span style="display:inline-block;min-width:calc(34 * var(--u));text-align:center;' +
+             'border:calc(2 * var(--u)) solid rgba(217,171,82,.75);border-radius:calc(6 * var(--u));padding:calc(2 * var(--u)) calc(7 * var(--u));' +
+             'margin-right:calc(12 * var(--u));color:#d9ab52;font-family:Georgia,serif">' + key + '</span>' +
              '<span style="color:' + (on ? '#8fb85e' : '#efe4cc') + '">' + what + '</span></div>';
     };
     const html =
-      '<div style="font-size:26px;color:#efe4cc;margin-bottom:4px">' + escapeHtml(row.n) +
-      (row.y ? '<span style="color:#8fb85e;font-size:18px"> &middot; your party</span>' : '') +
+      '<div style="font-size:max(12px,calc(26 * var(--u)));color:#efe4cc;margin-bottom:calc(4 * var(--u))">' + escapeHtml(row.n) +
+      (row.y ? '<span style="color:#8fb85e;font-size:max(12px,calc(18 * var(--u)))"> &middot; your party</span>' : '') +
       '</div>' +
+      // What anybody can see is wrong with them: down, bleeding, a broken limb.
+      (row.w ? '<div style="font-size:max(12px,calc(15 * var(--u)));color:#e0a98f;margin-bottom:calc(4 * var(--u))">' +
+               String(row.w).replace(/[<>&"]/g, '') + '</div>' : '') +
+      /*
+        Their fame (#8111): the titles a tier 5 clear gave them and their
+        renown, from the server's near list, shown to a stranger too. No
+        markup is let through, the same as the scar.
+      */
+      (row.fm ? '<div style="font-size:max(12px,calc(16 * var(--u)));color:#d9ab52;margin-bottom:calc(4 * var(--u));' +
+                'max-width:calc(420 * var(--u));white-space:normal">' + String(row.fm).replace(/[<>&"]/g, '') + '</div>' : '') +
       /*
         A scar they agreed to (#1383): injury.md, "a line other people can be
         told when they look at you". The server writes it with no markup in
         it, and nothing that could be markup is let through here either.
       */
-      (row.c ? '<div style="font-size:16px;font-style:italic;color:#c9b99a;margin-bottom:4px;' +
-               'max-width:420px;white-space:normal">' + String(row.c).replace(/[<>&"]/g, '') + '</div>' : '') +
-      keyRow(FRIEND_NAME, row.f ? 'Remove friend' : 'Add friend', !!row.f) +
-      keyRow(TRADE_NAME, 'Trade', false) +
-      keyRow(MUTE_NAME, row.m ? 'Unmute' : 'Mute', !!row.m) +
-      keyRow(PARTY_NAME, row.y ? 'Party menu' : 'Ask to party', !!row.y) +
-      // Only for a holder looking at somebody inside a building they hold:
-      // the server's near list says so (#1603). See sleepPress.
-      (row.s ? keyRow(SLEEP_NAME, row.s === 2 ? 'Stop letting sleep here' : 'Let sleep here',
-                      row.s === 2) : '') +
-      // Only while you carry a letter for them: the near list's d (#1595).
-      // See deliverPress.
-      (row.d ? keyRow(deliverName(), 'Hand over the letter', false) : '') +
-      // Only for a Master looking at somebody they could take on: the
-      // server's near list says so, with the halves (#1634). See
-      // apprenticePress.
-      (Array.isArray(row.a) && row.a.length ? keyRow(APPRENTICE_NAME, 'Take on as apprentice', false) : '') +
-      // Only while you carry a hair dye, and the key is not Take on's: the
-      // near list's hd (#2675). See hairDyePress.
-      (row.hd && !(Array.isArray(row.a) && row.a.length) ? keyRow(HAIR_DYE_NAME, 'Dye their hair', false) : '') +
-      // K on anybody else writes a contract with them, or reads the one
-      // they wrote you: the near list's ct (#4561). See contractPress.
-      (!(Array.isArray(row.a) && row.a.length) && !row.hd
-        ? keyRow(CONTRACT_NAME, row.ct ? 'Read their contract' : 'Write a contract', !!row.ct) : '') +
-      // Only while they have a wound somebody could tend: the near list's t
-      // (#1383). See treatPress.
-      (row.t ? keyRow(TREAT_NAME, 'Tend their wounds', false) : '');
+      (row.c ? '<div style="font-size:max(12px,calc(16 * var(--u)));font-style:italic;color:#c9b99a;margin-bottom:calc(4 * var(--u));' +
+               'max-width:calc(420 * var(--u));white-space:normal">' + String(row.c).replace(/[<>&"]/g, '') + '</div>' : '') +
+      keyRow('Friend', row.f ? 'Remove friend' : 'Add friend', !!row.f) +
+      keyRow('Trade', LOOK_LABELS.Trade, false) +
+      keyRow('Mute', row.m ? 'Unmute' : 'Mute', !!row.m) +
+      (row.y ? '' : keyRow('Invite', LOOK_LABELS.Invite, false)) +
+      (row.s ? keyRow('Sleep', row.s === 2 ? 'Stop letting sleep here' : LOOK_LABELS.Sleep, row.s === 2) : '') +
+      (row.d ? keyRow('Letter', LOOK_LABELS.Letter, false) : '') +
+      (row.rb ? keyRow('Rob', row.dn ? 'Open their pack' : LOOK_LABELS.Rob, false) : '') +
+      (Array.isArray(row.a) && row.a.length ? keyRow('Apprentice', LOOK_LABELS.Apprentice, false) : '') +
+      (row.hd ? keyRow('Hair', LOOK_LABELS.Hair, false) : '') +
+      keyRow('Contract', row.ct ? 'Read their contract' : LOOK_LABELS.Contract, !!row.ct) +
+      (row.t ? keyRow('Treat', LOOK_LABELS.Treat, false) : '');
 
     T.js('(function(){try{' +
          'var d=document.getElementById("ts-look");' +
@@ -6042,10 +6404,10 @@
     is open (see lookCoveredBy).
   */
   const LOOK_CSS =
-    'position:fixed;left:54%;top:46%;z-index:2147482900;pointer-events:none;' +
-    'font-family:Georgia,serif;font-size:19px;letter-spacing:.03em;' +
-    'background:rgba(12,10,8,.62);border:2px solid rgba(0,0,0,.65);' +
-    'border-radius:9px;padding:11px 16px 14px;' +
+    '--u:min(calc(100vw / 1920),calc(100vh / 1080));position:fixed;left:54%;top:46%;z-index:2147482900;pointer-events:none;' +
+    'font-family:Georgia,serif;font-size:max(12px,calc(19 * var(--u)));letter-spacing:.03em;' +
+    'background:rgba(12,10,8,.62);border:calc(2 * var(--u)) solid rgba(0,0,0,.65);' +
+    'border-radius:calc(9 * var(--u));padding:calc(11 * var(--u)) calc(16 * var(--u)) calc(14 * var(--u));' +
     'text-shadow:0 2px 4px rgba(0,0,0,.95)';
 
   /*
@@ -6059,7 +6421,7 @@
     Tab menu, a container, a trader's barter, a book, the favourites on Q
     and every other menu in KEYBOARD_MENUS; and over our own panels (K, P,
     J, the trade window, a trader's wares, the board, help, the maneuvers,
-    the emote wheel and the rest of CAP_CLOSES) and the chat while it is
+    the emote wheel and every other panel that claims) and the chat while it is
     being typed in, which the page draws beneath it.
 
     So what is open is part of what it is drawn from: nothing that holds
@@ -6142,11 +6504,16 @@
     bits.push('in the air ' + air);
     let cam = -1;
     try { cam = Number(sp.Game.getCameraState()); } catch (e) { cam = -1; }
-    bits.push('camera ' + (cam === 0 ? 'first person' : (cam === 8 || cam === 9) ? 'third person' : String(cam)));
+    bits.push('camera ' + landingCamera(cam));
     let menu = 'unknown';
     try { menu = sp.Utility.isInMenuMode() ? 'yes' : 'no'; } catch (e) { menu = 'unknown'; }
     bits.push('menu ' + menu);
     return bits.join(', ');
+  }
+
+  // SKSE's numbers: 0 first person, 8 and 9 the two third person states.
+  function landingCamera(cam) {
+    return cam === 0 ? 'first person' : (cam === 8 || cam === 9) ? 'third person' : String(cam);
   }
 
   // Where the character is, as a key that changes only on an arrival: the
@@ -6187,11 +6554,74 @@
       arrived = dx * dx + dy * dy + dz * dz > LAND_JUMP * LAND_JUMP;
     }
     landWas = { key: key, x: x, y: y, z: z };
-    if (arrived) { landAt = now; landNext = 0; return; }
+    if (arrived) { landAt = now; landNext = 0; wheelSaid = 0; cameraSaid = 0; return; }
     if (landNext < LAND_AFTER.length && now - landAt >= LAND_AFTER[landNext]) {
       log('landing: ' + LAND_AFTER[landNext] + 'ms after arriving in ' + key + ', ' + landingSaid(pc));
       landNext++;
     }
+  }));
+
+  /*
+    WHAT THE MOUSE WHEEL DID AFTER AN ARRIVAL (#6594).
+
+    The landing lines from 27 and 28 Nov answered the first half: every load
+    the client starts (the hall, a returning character, a pick after a
+    refused seat) arrived in first person, 9 loads out of 9, while a teleport
+    kept whatever camera the person had. They cannot say the second half, the
+    tester's wheel doing nothing at first. The input log has the wheel only
+    for the first 40 reads after the game's data loads, at the main menu.
+
+    So for a minute after each arrival this writes every turn of the wheel
+    the game itself turned into an input event (buttonEvent comes from the
+    game's own input events, so a turn the game never got has no line), with
+    the user event the control map gave it, and every camera change. A turn
+    with no camera change after it, in first person with the camera switch
+    on and no menu up, is the game taking the wheel and not acting on it; no
+    line at all while the person says they turned it is the wheel never
+    reaching the game. Twelve lines of each at most per arrival. Reads only.
+  */
+  const WHEEL_FOR = 60000;
+  const WHEEL_MOST = 12;
+  let wheelSaid = 0;
+  let cameraSaid = 0;
+  function wheelNow() {
+    const bits = [];
+    let cam;
+    try { cam = Number(sp.Game.getCameraState()); } catch (e) { cam = -1; }
+    bits.push('camera ' + landingCamera(cam));
+    let sw;
+    try { sw = sp.Game.isCamSwitchControlsEnabled() ? 'on' : 'off'; } catch (e) { sw = 'unknown'; }
+    bits.push('camera switch ' + sw);
+    let menu;
+    try { menu = sp.Utility.isInMenuMode() ? 'yes' : 'no'; } catch (e) { menu = 'unknown'; }
+    bits.push('menu ' + menu);
+    let page;
+    try { page = sp.browser.isFocused() ? 'yes' : 'no'; } catch (e) { page = 'unknown'; }
+    bits.push('page focus ' + page);
+    return bits.join(', ');
+  }
+  function sinceArrival(now) {
+    return (now - landAt) + 'ms after arriving in ' + (landWas ? landWas.key : '?');
+  }
+  function wheelWindow(now) {
+    return landAt > 0 && now - landAt <= WHEEL_FOR;
+  }
+  // device 1 is the mouse; codes 8 and 9 are its wheel up and down.
+  sp.on('buttonEvent', guard('landing wheel', (e) => {
+    if (!e || e.device !== 1 || (e.code !== 8 && e.code !== 9)) { return; }
+    const now = Date.now();
+    if (!wheelWindow(now) || wheelSaid >= WHEEL_MOST) { return; }
+    wheelSaid++;
+    log('landing wheel: ' + (e.code === 8 ? 'up' : 'down') + ', the game\'s user event "' +
+        String(e.userEventName || '') + '", value ' + e.value + ', ' + sinceArrival(now) + ', ' + wheelNow());
+  }));
+  sp.on('cameraStateChanged', guard('landing camera', (e) => {
+    const now = Date.now();
+    if (!wheelWindow(now) || cameraSaid >= WHEEL_MOST) { return; }
+    cameraSaid++;
+    const from = e && typeof e.oldStateId === 'number' ? landingCamera(e.oldStateId) : 'none';
+    const to = e && typeof e.newStateId === 'number' ? landingCamera(e.newStateId) : 'none';
+    log('landing camera: ' + from + ' to ' + to + ', ' + sinceArrival(now));
   }));
 
   // A claim is a variable read, so it is asked every frame and a panel takes
@@ -6236,7 +6666,95 @@
       if (cover) { say('look prompt down while ' + cover + ' is open'); }
       lookCover = cover;
     }
-    drawPrompt(cover ? null : row);
+    lookingDown = !!row.dn;
+    lookingRob = robReach(ref, lookingDown);
+    drawPrompt(cover ? null : (lookingRob ? Object.assign({}, row, { rb: 1 }) : row));
+  }));
+
+  // Whether the last poll found the person under the crosshair robbable (#8599).
+  let lookingRob = false;
+  // Whether the near list says that person is down (#9546).
+  let lookingDown = false;
+  // The person a Rob press asked for, activated in the next update.
+  let robAsked = '';
+  // Whether they were down when it was pressed (#9546).
+  let robAskedDown = false;
+  globalThis.__thornswoodRobKeys = true;
+
+  /*
+    ROB (#8599). Patrick: robbery is called Rob, it is on this panel when you
+    look at another person, and Skyrim's own Pickpocket prompt goes (the
+    fork's PickpocketPrompt now gives no actor that line). The panel offers
+    it on the people the near list names, while you sneak within the reach
+    the server holds a robbery to (MpActor::MayPickpocket: 256 units, the
+    same cell). The press activates them, which the client sends to the
+    server as an activation, and the server measures all of it again before
+    it opens their pack in Skyrim's steal window. A press that comes too late
+    opens nothing.
+  */
+  /*
+    A PERSON WHO IS DOWN (#9546). Patrick, 20 Dec 2026: "Anyone can open
+    their pack". While the near list marks them down (dn), the same key
+    reads Open their pack, for anybody within the same reach, with no sneak
+    and no rob unlock; the server opens the pack plain, not in the steal
+    window (MpActor::MaySearchDowned).
+  */
+  const ROB_REACH = 256;
+  function robReach(ref, downed) {
+    const unlocks=globalThis.thornswoodPaidUnlocks;
+    if (!downed && unlocks && !unlocks.rob) return false;
+    let pc = null;
+    try { pc = sp.Game.getPlayer(); } catch (e) { pc = null; }
+    if (!pc || !ref) { return false; }
+    try {
+      if (!downed && !pc.isSneaking()) { return false; }
+      if (pc.getParentCell() && ref.getParentCell() &&
+          pc.getParentCell().getFormID() !== ref.getParentCell().getFormID()) { return false; }
+      const dx = pc.getPositionX() - ref.getPositionX();
+      const dy = pc.getPositionY() - ref.getPositionY();
+      const dz = pc.getPositionZ() - ref.getPositionZ();
+      return dx * dx + dy * dy + dz * dz <= ROB_REACH * ROB_REACH;
+    } catch (e) { return false; }
+  }
+
+  /* E while the panel offers Rob. Answers whether it was used, so an E on
+     anybody else goes on to the driver or the trader. Nothing is called on
+     the game here: the activation goes out in the next update. */
+  function robPress(e) {
+    if (!e || !lookingAt || !lookingRob) { return false; }
+    if (!lookMatches('Rob',e)) { return false; }
+    if (claims.chat) { return false; }
+    if (busyMenuOpenNow()) { return false; }
+    robAsked = lookingAt;
+    robAskedDown = lookingDown;
+    return true;
+  }
+
+  sp.on('update', guard('rob', () => {
+    if (!robAsked) { return; }
+    const want = robAsked;
+    const wantDown = robAskedDown;
+    robAsked = '';
+    robAskedDown = false;
+    let ref = null;
+    try { ref = sp.Game.getCurrentCrosshairRef(); } catch (e) { ref = null; }
+    let hex = '';
+    try {
+      const convert = globalThis.thornswoodSocialServerId;
+      const serverId = ref && typeof convert === 'function' ? convert(ref.getFormID() >>> 0) : 0;
+      if (serverId) { hex = (serverId >>> 0).toString(16); }
+    } catch (e) { hex = ''; }
+    if (hex !== want || !robReach(ref, wantDown)) { say('rob on ' + want + ': no longer in reach, nothing sent'); return; }
+    try {
+      const request = globalThis.__thornswoodRequestRobbery;
+      if (typeof request === 'function') {
+        if (!request(ref.getFormID() >>> 0)) return;
+      } else {
+        // An older engine can still perform the explicit action by activation.
+        ref.activate(sp.Game.getPlayer(), false);
+      }
+      say((wantDown ? 'open the pack of ' : 'rob on ') + want + ': asked the server');
+    } catch (e) { log('rob: could not activate', want + ':', e); }
   }));
 
   /*
@@ -6265,10 +6783,8 @@
     the only thing that arms these: with nobody in front of you the key falls
     through to whatever else wants it.
 
-    P and J are Patrick's own choices and are the exception: those two open
-    their panels whether or not anybody is being looked at, because a party
-    menu you can only open by staring at a friend is not a menu. P on
-    somebody who is not in your party asks them in instead (partyPress).
+    Each has a key of its own on Settings (LOOK_ACTIONS), and none of them
+    opens a panel.
   */
   function lookVerb(cmd) {
     if (!lookingAt) { return false; }
@@ -6300,7 +6816,7 @@
   */
   function deliverPress(e) {
     if (!e || !lookingAt) { return false; }
-    if (DELIVER_KEY ? e.code !== DELIVER_KEY : e.userEventName !== 'Activate') { return false; }
+    if (!lookMatches('Letter',e)) { return false; }
     if (claims.chat) { return false; }
     if (busyMenuOpenNow()) { return false; }
     const near = nearList();
@@ -6319,15 +6835,25 @@
     return lookVerb('sleephere');
   }
 
+  /* The person under the crosshair, as the menu's pages take them, or null. */
+  function personInFront() {
+    const near = lookingAt ? nearList() : null;
+    const row = (near && Object.prototype.hasOwnProperty.call(near, lookingAt)) ? near[lookingAt] : null;
+    return row ? { id: lookingAt, name: String(row.n || ''), halves: Array.isArray(row.a) ? row.a : [] } : null;
+  }
+  /* The menu opens on a page about somebody: the person under the crosshair, and that page's tab. */
+  function openOn(who, tab) {
+    T.js('if(window.thornswoodMenu)window.thornswoodMenu.inFront(' + JSON.stringify(who) + ',' + JSON.stringify(tab) + ');');
+  }
+
   /*
     Take the person under the crosshair on as an apprentice (#1634). Only
     while the prompt offers it, which is the server's near list naming the
     halves this Master could take them on in. Nothing is sent from here:
-    the K panel opens on Masters and apprentices with that person and a
+    the Esc menu opens on Masters and apprentices with that person and a
     Take on for each half, and its button sends the line, so the choice of
     half is made before the offer goes. The server asks every rule again
-    when it arrives. Answers whether it was used, so K falls through to
-    opening or closing the panel when it was not.
+    when it arrives. Answers whether it was used.
   */
   function apprenticePress() {
     if (!lookingAt) { return false; }
@@ -6338,8 +6864,7 @@
     const row = (near && Object.prototype.hasOwnProperty.call(near, lookingAt)) ? near[lookingAt] : null;
     if (!row || !Array.isArray(row.a) || !row.a.length) { return false; }
     const who = { id: lookingAt, name: String(row.n || ''), halves: row.a };
-    T.js('try{if(window.thornswoodSkills&&window.thornswoodSkills.takeOn){' +
-         'window.thornswoodSkills.takeOn(' + JSON.stringify(who) + ');}}catch(e){}');
+    openOn(who, 'skill-apprentice');
     say('take on as apprentice: ' + lookingAt);
     return true;
   }
@@ -6347,7 +6872,7 @@
   /*
     Offer to dye the hair of the person under the crosshair (#2675). Only
     while the prompt offers it: the server's near list saying you carry a
-    dye. Nothing is sent from here: the K panel opens on Hair dye with that
+    dye. Nothing is sent from here: the Esc menu opens on Hair dye with that
     person, and its Offer to dye sends the line once the dye is chosen. The
     server checks it all again. Answers whether it was used.
   */
@@ -6360,21 +6885,18 @@
     const row = (near && Object.prototype.hasOwnProperty.call(near, lookingAt)) ? near[lookingAt] : null;
     if (!row || !row.hd) { return false; }
     const who = { id: lookingAt, name: String(row.n || '') };
-    T.js('try{if(window.thornswoodSkills&&window.thornswoodSkills.dyeFor){' +
-         'window.thornswoodSkills.dyeFor(' + JSON.stringify(who) + ');}}catch(e){}');
+    openOn(who, 'skill-hairdye');
     say('dye their hair: ' + lookingAt);
     return true;
   }
 
   /*
     Write a contract with the person under the crosshair, or read the one
-    they wrote you (#4561). Only while the prompt offers it: somebody there,
-    and neither Take on nor Dye their hair has the key. Nothing is sent from
-    here: the K panel opens on Contracts with that person, and its Sign and
-    give button sends the line, so the terms are written before anything
-    goes. The server asks every rule again when it arrives, the reach among
-    them. Answers whether it was used, so K falls through to opening or
-    closing the panel when it was not.
+    they wrote you (#4561). Only while the prompt offers it: somebody there.
+    Nothing is sent from here: the menu opens on Contracts with that person,
+    and its Sign and give button sends the line, so the terms are written
+    before anything goes. The server asks every rule again when it arrives,
+    the reach among them. Answers whether it was used.
   */
   function contractPress() {
     if (!lookingAt) { return false; }
@@ -6383,10 +6905,9 @@
     if (busyMenuOpenNow()) { return false; }
     const near = nearList();
     const row = (near && Object.prototype.hasOwnProperty.call(near, lookingAt)) ? near[lookingAt] : null;
-    if (!row || (Array.isArray(row.a) && row.a.length) || row.hd) { return false; }
+    if (!row) { return false; }
     const who = { id: lookingAt, name: String(row.n || '') };
-    T.js('try{if(window.thornswoodSkills&&window.thornswoodSkills.contractWith){' +
-         'window.thornswoodSkills.contractWith(' + JSON.stringify(who) + ');}}catch(e){}');
+    openOn(who, 'skill-contracts');
     say('contract with: ' + lookingAt);
     return true;
   }
@@ -6411,16 +6932,13 @@
 
   /*
     P on somebody who is not in your party asks them in (#1629), the way Y
-    sends /friend: the prompt says "Ask to party" for exactly them, from the
-    near list's y flag. On a party member the prompt says "Party menu", and
-    with nobody looked at there is no prompt; either way this answers false
-    and the key opens the panel. Nobody types /party any more (Patrick,
-    4 Oct: buttons, not commands); this and the P panel are what send it,
-    and the server checks the ask again when it arrives.
+    sends /friend: the prompt says "Invite to party" for exactly them, from
+    the near list's y flag. On a party member there is no such row, and the
+    key does nothing. Nobody types /party any more (Patrick, 4 Oct: buttons,
+    not commands); this and Party in the Esc menu are what send it, and the
+    server checks the ask again when it arrives.
 
-    No menu check here. The key handler has already made it for P, and the
-    game's Quick Magic, which this same press opened, is let through there
-    and shut by magicOnP; asking busyMenuOpenNow would refuse every press.
+    No menu check here: lookActionPress has made it.
   */
   function partyPress() {
     if (!lookingAt) { return false; }
@@ -6429,26 +6947,6 @@
     if (!row || row.y) { return false; }
     return lookVerb('party');
   }
-
-  /*
-    Who is in front of you, for the group book on J (#1630). factions.md: "You
-    invite the character in front of you, or by name". The J panel cannot see
-    the crosshair, so as it opens it is told who the look prompt is drawn
-    for: the same form id Y, H and L send, and the name the server put on the
-    near list. Its group tab then offers Invite with that name, and the line
-    it sends is /book invite with the id, which the server checks again.
-    Nobody in front clears it, so the button is there only while it applies.
-    A listener of its own, so the J key handling (#1016) is left alone.
-  */
-  sp.on('browserMessage', guard('journal facing', (event) => {
-    const a = event && event.arguments;
-    if (!a || a[0] !== 'thornswood-front' || a[1] !== 'journal:opened') { return; }
-    const near = nearList();
-    const row = (lookingAt && near && Object.prototype.hasOwnProperty.call(near, lookingAt)) ? near[lookingAt] : null;
-    const facing = row ? { id: lookingAt, name: String(row.n || '') } : null;
-    T.js('try{if(window.thornswoodJournal&&window.thornswoodJournal.setFacing){' +
-         'window.thornswoodJournal.setFacing(' + JSON.stringify(facing) + ');}}catch(e){}');
-  }));
 
   /*
     ------------------------------------------ a key mold, into a door's lock
@@ -6591,14 +7089,15 @@
     line is up covers it for the moment before the next look takes it down.
   */
   const MOLD_CSS =
-    'position:fixed;left:50%;top:62%;transform:translateX(-50%);z-index:2147482900;' +
+    '--u:min(calc(100vw / 1920),calc(100vh / 1080));position:fixed;left:50%;top:62%;transform:translateX(-50%);z-index:2147482900;' +
     'pointer-events:none;white-space:nowrap;' +
-    'font-family:"Palatino Linotype",Palatino,Georgia,serif;font-size:19px;letter-spacing:.03em;' +
-    'color:#d9cfb4;background:rgba(11,10,8,.72);border:1px solid rgba(198,170,109,.42);' +
-    'padding:8px 16px 9px;text-shadow:0 2px 4px rgba(0,0,0,.95)';
+    'font-family:"Palatino Linotype",Palatino,Georgia,serif;font-size:max(12px,calc(19 * var(--u)));letter-spacing:.03em;' +
+    'color:#d9cfb4;background:rgba(11,10,8,.72);border:calc(1 * var(--u)) solid rgba(198,170,109,.42);' +
+    'padding:calc(8 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u));text-shadow:0 2px 4px rgba(0,0,0,.95)';
 
   /** The line up or down. Only remembered once the page has taken it. */
   function drawMold(on) {
+    on = !!on && lookActionShown('Mold');
     if (on === moldShown) { return; }
     if (!on) {
       if (T.js('try{var d=document.getElementById("ts-mold");if(d){d.style.display="none";}}catch(e){}')) {
@@ -6607,9 +7106,9 @@
       return;
     }
     const html =
-      '<span style="display:inline-block;min-width:26px;text-align:center;margin-right:12px;' +
-      'padding:1px 7px;border:1px solid rgba(233,209,155,.55);border-bottom-width:2px;' +
-      'border-radius:3px;background:rgba(0,0,0,.35);color:#e9d19b">' + MOLD_NAME + '</span>' +
+      '<span style="display:inline-block;min-width:calc(26 * var(--u));text-align:center;margin-right:calc(12 * var(--u));' +
+      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid rgba(233,209,155,.55);border-bottom-width:calc(2 * var(--u));' +
+      'border-radius:calc(3 * var(--u));background:rgba(0,0,0,.35);color:#e9d19b">' + escapeHtml(lookKey('Mold')) + '</span>' +
       'Press your key mold into this lock';
     if (T.js('(function(){try{' +
              'var d=document.getElementById("ts-mold");' +
@@ -6732,11 +7231,11 @@
   // The mold line's look, a line lower, so the two never sit on each other:
   // a holder carrying a blank who looks at their own door has both.
   const LOCK_CSS =
-    'position:fixed;left:50%;top:67%;transform:translateX(-50%);z-index:2147482900;' +
+    '--u:min(calc(100vw / 1920),calc(100vh / 1080));position:fixed;left:50%;top:67%;transform:translateX(-50%);z-index:2147482900;' +
     'pointer-events:none;white-space:nowrap;' +
-    'font-family:"Palatino Linotype",Palatino,Georgia,serif;font-size:19px;letter-spacing:.03em;' +
-    'color:#d9cfb4;background:rgba(11,10,8,.72);border:1px solid rgba(198,170,109,.42);' +
-    'padding:8px 16px 9px;text-shadow:0 2px 4px rgba(0,0,0,.95)';
+    'font-family:"Palatino Linotype",Palatino,Georgia,serif;font-size:max(12px,calc(19 * var(--u)));letter-spacing:.03em;' +
+    'color:#d9cfb4;background:rgba(11,10,8,.72);border:calc(1 * var(--u)) solid rgba(198,170,109,.42);' +
+    'padding:calc(8 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u));text-shadow:0 2px 4px rgba(0,0,0,.95)';
   const FORGE_BASES = [
     ['Skyrim.esm', 0x1a2ad], ['Skyrim.esm', 0xbf9e1], ['Skyrim.esm', 0xcae0b],
     ['Dragonborn.esm', 0x2b074], ['Dragonborn.esm', 0x3cf6e], ['North Keep.esp', 0x21152]
@@ -6965,7 +7464,8 @@
     if (type === CONTAINER_TYPE) {
       const st = storageLineNow(hex);
       if (!st || (!st.x && !st.t) || busyMenuOpenNow()) { return null; }
-      return { hex: hex, verb: st.x ? 'storage claim' : '', words: st.x, info: st.t };
+      // The verb is the server's: claim, or lock and unlock for its holder (#9062).
+      return { hex: hex, verb: st.x ? 'storage ' + (st.v || 'claim') : '', words: st.x, info: st.t };
     }
     if (!baseId || !forgeIdSet()[baseId]) { return null; }
     const mold = keyMoldNow();
@@ -6986,9 +7486,9 @@
 
   function plainWords(text) { return String(text || '').replace(/[<>&"]/g, ''); }
   function lockRow(key, words) {
-    return '<div style="margin-top:2px"><span style="display:inline-block;min-width:26px;' +
-      'text-align:center;margin-right:12px;padding:1px 7px;border:1px solid rgba(233,209,155,.55);' +
-      'border-bottom-width:2px;border-radius:3px;background:rgba(0,0,0,.35);color:#e9d19b">' +
+    return '<div style="margin-top:calc(2 * var(--u))"><span style="display:inline-block;min-width:calc(26 * var(--u));' +
+      'text-align:center;margin-right:calc(12 * var(--u));padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid rgba(233,209,155,.55);' +
+      'border-bottom-width:calc(2 * var(--u));border-radius:calc(3 * var(--u));background:rgba(0,0,0,.35);color:#e9d19b">' +
       key + '</span>' + plainWords(words) + '</div>';
   }
 
@@ -7004,7 +7504,7 @@
     if (now && now.e) { rows.push(lockRow('E', now.e)); }
     if (now && now.words) { rows.push(lockRow(LOCK_NAME, now.words)); }
     if (now && now.master) { rows.push(lockRow(MOLD_NAME, now.master)); }
-    const html = (info ? '<div style="font-size:16px;color:#c9b99a;margin-bottom:3px">' + info + '</div>' : '') +
+    const html = (info ? '<div style="font-size:max(12px,calc(16 * var(--u)));color:#c9b99a;margin-bottom:calc(3 * var(--u))">' + info + '</div>' : '') +
                  rows.join('');
     if (html === lockShown) { return; }
     if (!html) {
@@ -7198,7 +7698,7 @@
     THE KEY IS THE MOLD KEY, U. Every letter is taken by Skyrim or by us, and
     U only means anything while its own line is up. The mold's line needs
     the world with no menu open and a door under the crosshair, and the
-    sleep key's (SLEEP_KEY, the same U) a person under it with no menu open;
+    sleep key's (Let sleep here, on the look prompt) a person under it with no menu open;
     this one needs the inventory open. None of them is up with another, and
     moldPress and sleepPress have already said no before this is asked.
 
@@ -7255,11 +7755,11 @@
 
   // At the bottom of the inventory, in the mold line's colours.
   const REPAIR_CSS =
-    'position:fixed;left:50%;bottom:12%;transform:translateX(-50%);z-index:2147482900;' +
+    '--u:min(calc(100vw / 1920),calc(100vh / 1080));position:fixed;left:50%;bottom:12%;transform:translateX(-50%);z-index:2147482900;' +
     'pointer-events:none;white-space:nowrap;' +
-    'font-family:"Palatino Linotype",Palatino,Georgia,serif;font-size:19px;letter-spacing:.03em;' +
-    'color:#d9cfb4;background:rgba(11,10,8,.72);border:1px solid rgba(198,170,109,.42);' +
-    'padding:8px 16px 9px;text-shadow:0 2px 4px rgba(0,0,0,.95)';
+    'font-family:"Palatino Linotype",Palatino,Georgia,serif;font-size:max(12px,calc(19 * var(--u)));letter-spacing:.03em;' +
+    'color:#d9cfb4;background:rgba(11,10,8,.72);border:calc(1 * var(--u)) solid rgba(198,170,109,.42);' +
+    'padding:calc(8 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u));text-shadow:0 2px 4px rgba(0,0,0,.95)';
 
   /** The line up or down. Only remembered once the page has taken it. */
   function drawRepairLine(on) {
@@ -7271,9 +7771,9 @@
       return;
     }
     const html =
-      '<span style="display:inline-block;min-width:26px;text-align:center;margin-right:12px;' +
-      'padding:1px 7px;border:1px solid rgba(233,209,155,.55);border-bottom-width:2px;' +
-      'border-radius:3px;background:rgba(0,0,0,.35);color:#e9d19b">' + MOLD_NAME + '</span>' +
+      '<span style="display:inline-block;min-width:calc(26 * var(--u));text-align:center;margin-right:calc(12 * var(--u));' +
+      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid rgba(233,209,155,.55);border-bottom-width:calc(2 * var(--u));' +
+      'border-radius:calc(3 * var(--u));background:rgba(0,0,0,.35);color:#e9d19b">' + MOLD_NAME + '</span>' +
       'Mend a piece with your repair kit';
     if (T.js('(function(){try{' +
              'var d=document.getElementById("ts-repair-line");' +
@@ -7347,9 +7847,9 @@
       return;
     }
     const html =
-      '<span style="display:inline-block;min-width:26px;text-align:center;margin-right:12px;' +
-      'padding:1px 7px;border:1px solid rgba(233,209,155,.55);border-bottom-width:2px;' +
-      'border-radius:3px;background:rgba(0,0,0,.35);color:#e9d19b">' + TREAT_SELF_NAME + '</span>' +
+      '<span style="display:inline-block;min-width:calc(26 * var(--u));text-align:center;margin-right:calc(12 * var(--u));' +
+      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid rgba(233,209,155,.55);border-bottom-width:calc(2 * var(--u));' +
+      'border-radius:calc(3 * var(--u));background:rgba(0,0,0,.35);color:#e9d19b">' + TREAT_SELF_NAME + '</span>' +
       'Tend your wounds';
     if (T.js('(function(){try{' +
              'var d=document.getElementById("ts-treat-line");' +
@@ -7425,9 +7925,9 @@
       return;
     }
     const html =
-      '<span style="display:inline-block;min-width:26px;text-align:center;margin-right:12px;' +
-      'padding:1px 7px;border:1px solid rgba(233,209,155,.55);border-bottom-width:2px;' +
-      'border-radius:3px;background:rgba(0,0,0,.35);color:#e9d19b">' + PRESERVE_NAME + '</span>' +
+      '<span style="display:inline-block;min-width:calc(26 * var(--u));text-align:center;margin-right:calc(12 * var(--u));' +
+      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid rgba(233,209,155,.55);border-bottom-width:calc(2 * var(--u));' +
+      'border-radius:calc(3 * var(--u));background:rgba(0,0,0,.35);color:#e9d19b">' + PRESERVE_NAME + '</span>' +
       'Salt or smoke your food';
     if (T.js('(function(){try{' +
              'var d=document.getElementById("ts-preserve-line");' +
@@ -7474,10 +7974,11 @@
 
     Setting a chair, a bed or a chest down, moving it and picking it up again,
     with keys and a panel and nothing typed (Patrick, 4 October). The server
-    decides who may (the holder, or whoever carries the deed or the master
-    key) and writes what these lines need on thornswoodFurnitureLine: may,
+    decides who may (the holder, and whoever the holder put on the building's
+    list) and writes what these lines need on thornswoodFurnitureLine: may,
     the building's name, every piece of it you may touch as the server's id
-    in hex, and the piece in your hands with how long it stays there. This
+    in hex, where the ones the crosshair never names stand, and the piece in
+    your hands with how long it stays there. This
     file only draws the lines and sends what a key means; the furniture
     block in game/gamemode.js checks everything again.
 
@@ -7506,6 +8007,98 @@
     each time the inventory opens, so a building you just claimed shows the
     line on the next open.
   */
+  // The browser owns its controls. Native camera/scene calls run only in
+  // the update context; a stale page cannot renew or replace the lease.
+  let designer = null;
+  let designerEnd = '';
+  let designerPreview = null;
+  let designerPreviewInFlight = false;
+  function designerPage(method, args) {
+    T.js('if(window.thornswoodFurniture){window.thornswoodFurniture.' + method + '.apply(null,' + JSON.stringify(args) + ')}');
+  }
+  function stopDesigner(token) {
+    if (!designer || (token && token !== designer.token)) return;
+    designerEnd = designer.token;
+    designer = null;
+    designerPreview = null;
+  }
+  function designerMessage(what) {
+    const m = /^furniture:(cameraStart|cameraEnd|cameraInput|preview) (.+)$/.exec(what);
+    if (!m) return false;
+    let d;
+    try { d = JSON.parse(m[2]); } catch(e) { return true; }
+    if (!d || typeof d.token!=='string' || !/^room-[0-9]+$/.test(d.token)) return true;
+    if (m[1]==='cameraStart') {
+      if (!claims.furniture || designer) return true;
+      designer={token:d.token, cell:cellNow(), yaw:(Number(d.facing)||0)*Math.PI/180,pitch:.2,offset:[0,0,100],keys:[],live:false,last:Date.now(),markerAt:0};
+      return true;
+    }
+    if (!designer || designer.token!==d.token) return true;
+    if (m[1]==='cameraEnd') stopDesigner(d.token);
+    else if (m[1]==='cameraInput') {
+      designer.yaw=(designer.yaw+(Math.max(-300,Math.min(300,Number(d.dx)||0))*.004)+Math.PI*2)%(Math.PI*2);
+      designer.pitch=Math.max(-1.45,Math.min(1.45,designer.pitch+(Math.max(-300,Math.min(300,Number(d.dy)||0))*.004)));
+      designer.keys=Array.isArray(d.keys)?d.keys.filter(k=>['w','a','s','d'].includes(k)):[];
+      designer.last=Date.now();
+    } else if (m[1]==='preview') {
+      if (['ray','preview','clear'].includes(d.action) && Array.isArray(d.pos) && d.pos.length===3 && d.pos.every(Number.isFinite) && Array.isArray(d.screen) && d.screen.length===2 && d.screen.every(n=>Number.isFinite(n)&&n>=0&&n<=1) && typeof d.base==='string' && Number.isFinite(d.angle) && Math.abs(d.angle)<=360) designerPreview=d;
+    }
+    return true;
+  }
+  function designerBase(desc) {
+    const m=/^([0-9a-f]+):([^:]+)$/i.exec(desc);
+    if(!m)return 0;
+    const form=sp.Game.getFormFromFile(parseInt(m[1],16),m[2]);
+    return form ? form.getFormID()>>>0 : 0;
+  }
+  sp.on('update', guard('furniture designer camera', () => {
+    if (designerEnd) {
+      try { if(typeof sp.setExperimentalRoomCamera==='function')sp.setExperimentalRoomCamera(designerEnd,'end',0,0,0,0,0); } catch(e) { log('designer camera close:', e); }
+      designerEnd='';
+    }
+    const d=designer;
+    if(!d)return;
+    if(!claims.furniture||cellNow()!==d.cell||Date.now()-d.last>1500||!T.ready) { stopDesigner(); designerPage('close',[]); return; }
+    if (typeof sp.setExperimentalRoomCamera!=='function' || typeof sp.updateRoomPreview!=='function') {
+      designerPage('preview',[{token:d.token,status:'unavailable'}]); stopDesigner();return;
+    }
+    const forward=(d.keys.includes('w')?1:0)-(d.keys.includes('s')?1:0), side=(d.keys.includes('d')?1:0)-(d.keys.includes('a')?1:0);
+    d.offset[0]+=Math.sin(d.yaw)*forward*6+Math.cos(d.yaw)*side*6;
+    d.offset[1]+=Math.cos(d.yaw)*forward*6-Math.sin(d.yaw)*side*6;
+    const length=Math.hypot(...d.offset);if(length>3900)d.offset=d.offset.map(n=>n*3900/length);
+    const result=sp.setExperimentalRoomCamera(d.token,d.live?'frame':'begin',...d.offset,d.yaw,d.pitch);
+    if (result!=='live') { designerPage('preview',[{token:d.token,status:'unavailable'}]);stopDesigner();return; }
+    d.live=true;
+    if (designerPreview && !designerPreviewInFlight) {
+      const req=designerPreview; designerPreview=null;
+      let base=0;
+      try { base=designerBase(req.base); } catch(e) { base=0; }
+      if(req.action!=='clear'&&!(req.action==='ray'&&!req.base)&&!base) {designerPage('preview',[{token:d.token,status:'model-unavailable'}]);return;}
+      designerPreviewInFlight=true;
+      const finish=value=>{ if(designer===d) { if(value.target) value.desc=mapDesc(value.target); designerPage('preview',[Object.assign({token:d.token,revision:req.revision},value)]); }designerPreviewInFlight=false;};
+      try {
+        sp.updateRoomPreview(d.token,req.action,base,req.screen[0],req.screen[1],req.pos,req.angle).then(value=>{
+          if(designer===d&&req.action==='ray'&&value.status==='preview'&&[1,4,8,16].includes(req.grid))value.position=value.position.map((n,i)=>i===2?n:Math.round(n/req.grid)*req.grid);
+          if(designer===d&&req.action==='ray'&&value.status==='preview'&&[1,4,8,16].includes(req.grid)&&!designerPreview){
+            designerPreview=Object.assign({},req,{action:'preview',pos:value.position});
+            designerPreviewInFlight=false;return;
+          }
+          finish(value);
+        },()=>finish({status:'unavailable'}));
+      } catch(e) {finish({status:'unavailable'});}
+    }
+    if(Date.now()-d.markerAt>=200) {
+      d.markerAt=Date.now();
+      const view=globalThis.thornswoodFurnitureView;
+      const pieces=view&&Array.isArray(view.placed)?view.placed.filter(p=>Array.isArray(p.pos)):[];
+      if(pieces.length) {
+        try {
+          const points=sp.worldPointToScreenPoint(...pieces.map(p=>[p.pos[0],p.pos[1],p.pos[2]+30]));
+          designerPage('markers',[d.token,points.map((p,i)=>({id:pieces[i].id,x:p[0],y:1-p[1],z:p[2]})).filter(p=>p.z>0&&p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1)]);
+        }catch(e){ designerPage('markers',[d.token,[]]); }
+      } else designerPage('markers',[d.token,[]]);
+    }
+  }));
   const FURNITURE_CSS = REPAIR_CSS.replace('bottom:12%', 'bottom:22%');
   const PIECE_CSS = LOCK_CSS.replace('top:67%', 'top:72%');
   const FURNITURE_ASK_MS = 1500;
@@ -7516,6 +8109,28 @@
   let pieceAt = 0;
   let pieceSentFor = '';
   let pieceSentAt = 0;
+  let projectedRoom = -1;
+  let projectedOriginals = new Map();
+  function applyFurnitureOriginals(cell, view) {
+    if(cell!==projectedRoom) { projectedRoom=cell;projectedOriginals.clear(); }
+    if(!view||!Array.isArray(view.originals))return;
+    // The owner's replicated line contains only same-room approved static
+    // overrides. Check the local room and base again before any visual change.
+    const pc=sp.Game.getPlayer(), parent=pc&&pc.getParentCell();
+    if(!parent||mapDesc(parent.getFormID()).toLowerCase()!==String(view.b).toLowerCase())return;
+    view.originals.forEach(o=>{
+      if(!o||typeof o.desc!=='string'||typeof o.base!=='string')return;
+      const m=/^([0-9a-f]+):([^:]+)$/i.exec(o.desc); if(!m)return;
+      const ref=sp.ObjectReference.from(sp.Game.getFormFromFile(parseInt(m[1],16),m[2]));
+      if(!ref||!ref.getParentCell()||ref.getParentCell().getFormID()!==cell)return;
+      const base=ref.getBaseObject();if(!base||mapDesc(base.getFormID()).toLowerCase()!==o.base.toLowerCase())return;
+      const disabled=ref.isDisabled();
+      if(disabled===!!o.hidden){projectedOriginals.set(o.desc,!!o.hidden);return;}
+      if(projectedOriginals.get(o.desc)==='pending')return;
+      projectedOriginals.set(o.desc,'pending');
+      Promise.resolve(o.hidden?ref.disable(false):ref.enable(false)).then(()=>projectedOriginals.set(o.desc,!!o.hidden),()=>projectedOriginals.delete(o.desc));
+    });
+  }
 
   function furnitureLine() {
     let v = null;
@@ -7597,7 +8212,7 @@
     if (!v || !v.may || !Array.isArray(v.p) || !v.p.length) { return ''; }
     let ref = null;
     try { ref = sp.Game.getCurrentCrosshairRef(); } catch (e) { ref = null; }
-    if (!ref) { return ''; }
+    if (!ref) { return staticLookedAt(v.s); }
     let hex = '';
     // Every piece is a reference the server placed, so its local id is not the server's (#1275).
     try {
@@ -7606,6 +8221,33 @@
       if (serverId) { hex = (serverId >>> 0).toString(16); }
     } catch (e) { hex = ''; }
     return hex && v.p.indexOf(hex) !== -1 ? hex : '';
+  }
+
+  /*
+    A table, a shelf or a rug is a static, and the game's crosshair names only
+    what can be used, so a static under it reads as nothing. The server says
+    where each one stands (s: { r, p, h }, h the middle of the piece above its
+    own origin), and the one drawn nearest the middle of the screen within
+    reach is the one looked at.
+  */
+  const STATIC_REACH = 400;
+  const STATIC_AIM = 0.09;
+  function staticLookedAt(list) {
+    if (!Array.isArray(list) || !list.length) { return ''; }
+    const pc = sp.Game.getPlayer();
+    if (!pc) { return ''; }
+    const at = [pc.getPositionX(), pc.getPositionY(), pc.getPositionZ()];
+    const close = list.filter((s) => s && Array.isArray(s.p) &&
+      Math.hypot(s.p[0] - at[0], s.p[1] - at[1], s.p[2] - at[2]) <= STATIC_REACH);
+    if (!close.length) { return ''; }
+    const points = sp.worldPointToScreenPoint(...close.map((s) => [s.p[0], s.p[1], s.p[2] + (Number(s.h) || 0)]));
+    let best = '', least = STATIC_AIM;
+    points.forEach((q, i) => {
+      if (!q || !(q[2] > 0)) { return; }
+      const off = Math.hypot(q[0] - 0.5, q[1] - 0.5);
+      if (off < least) { least = off; best = String(close[i].r); }
+    });
+    return best;
   }
 
   /** What the two keys do in the world right now: { hand, hex, rows }, or null. */
@@ -7623,7 +8265,7 @@
   }
 
   function drawPiece(now) {
-    const html = now ? (now.info ? '<div style="font-size:16px;color:#c9b99a;margin-bottom:3px">' +
+    const html = now ? (now.info ? '<div style="font-size:max(12px,calc(16 * var(--u)));color:#c9b99a;margin-bottom:calc(3 * var(--u))">' +
                                    plainWords(now.info) + '</div>' : '') + now.rows.join('') : '';
     if (html === pieceShown) { return; }
     if (!html) {
@@ -7660,6 +8302,7 @@
     if (!T.ready) { pieceShown = ''; arrangeShown = false; return; }
     const cell = cellNow();
     if (cell !== -1 && cell !== furnitureCell) { furnitureCell = cell; askFurniture(true); }
+    try { applyFurnitureOriginals(cell, furnitureLine()); } catch(e) { log('designer original projection:',e); }
     if (inventoryOpen()) {
       const v = furnitureLine();
       drawArrangeLine(!!(v && v.a));
@@ -7720,14 +8363,10 @@
     server last said they were. It is taken out of the world the moment they
     leave the party, because a marker nobody owns is worse than no marker.
 
-    THE COMPASS is NOT here and is not the game's compass. Skyrim's compass
-    draws quest targets and map markers and nothing a plugin can add to
-    directly; putting a party on it properly needs a quest with an alias per
-    member inside an esp, which is a Creation Kit change and a plugin rebuild.
-    What is drawn instead is a strip of our own, in thornswood-party.js, out of
-    positions the overlay already has five times a second. It says the same
-    thing the compass would say, in a place this server controls, and it
-    updates three times as often.
+    THE COMPASS is Skyrim's own (#9816). setCompassDots, in our engine, puts a
+    dot on it for each place it is given, every frame, turned by the camera.
+    "party dots" below says who has one and in what colour. The strip under
+    it, in thornswood-party.js, is ours, and says the name and how far.
   */
   const MAP_MARKER_BASE = 0x00000010;    // STAT MapMarker, Skyrim.esm
   const PARTY_EVERY = 1200;
@@ -7762,11 +8401,79 @@
     the client nor any plugin here calls, starts them again), so a new tag
     never reuses an old id.
   */
+  /*
+    SOMEBODY WHO FLOATS, MEASURED (#9498). After a teleport, another person
+    was seen gliding where they walked instead of walking. Every two seconds
+    each person with a name tag here is read: one who moved more than a
+    hundred units since the last read while their graph's Speed is under
+    one is drawn without walking, and is a line with what their graph says,
+    once in thirty seconds a person. The cause is not known yet; this line
+    is the measurement.
+  */
+  const floatLast = {};
+  function readFloat(ac, name) {
+    try { return { value: ac.getAnimationVariableFloat(name), why: '' }; } catch (e) { return { value: NaN, why: 'threw ' + e }; }
+  }
+  const floatSaid = {};
+  let floatNextAt = 0;
+  sp.on('update', guard('floating people', () => {
+    const now = Date.now();
+    if (now < floatNextAt) { return; }
+    floatNextAt = now + 2000;
+    const tags = nameTags();
+    if (!tags) { return; }
+    const seen = {};
+    for (const key in tags) {
+      if (!Object.prototype.hasOwnProperty.call(tags, key)) { continue; }
+      const id = Number(key);
+      const ac = sp.Actor.from(sp.Game.getFormEx(id));
+      if (!ac) { continue; }
+      const hex = id.toString(16);
+      seen[hex] = true;
+      const at = [ac.getPositionX(), ac.getPositionY(), ac.getPositionZ()];
+      const was = floatLast[hex];
+      floatLast[hex] = at;
+      if (!was) { continue; }
+      const moved = Math.hypot(at[0] - was[0], at[1] - was[1], at[2] - was[2]);
+      if (!(moved > 100)) { continue; }
+      const speedRead = readFloat(ac, 'Speed');
+      const speed = speedRead.value;
+      if (speed >= 1) { continue; }
+      if (floatSaid[hex] && now - floatSaid[hex] < 30000) { continue; }
+      floatSaid[hex] = now;
+      const read = (name, fn) => { try { return name + ' ' + fn(); } catch (e) { return name + ' threw'; } };
+      say('floating: person ' + hex + ' moved ' + Math.round(moved) + ' units in two seconds with graph Speed ' +
+          (Number.isFinite(speed) ? speed.toFixed(1) : 'unknown (' + speedRead.why + ')') + '; ' + [
+            read('3D', () => (ac.is3DLoaded() ? 'yes' : 'no')),
+            read('sit', () => ac.getSitState()),
+            read('sleep', () => ac.getSleepState()),
+            read('bAnimationDriven', () => (ac.getAnimationVariableBool('bAnimationDriven') ? 'yes' : 'no')),
+            read('bIsSynced', () => (ac.getAnimationVariableBool('bIsSynced') ? 'yes' : 'no')),
+            read('IsNPC', () => (ac.getAnimationVariableBool('IsNPC') ? 'yes' : 'no')),
+            read('currentDefaultState', () => ac.getAnimationVariableInt('currentDefaultState')),
+            read('dead', () => (ac.isDead() ? 'yes' : 'no'))
+          ].join(', '));
+    }
+    for (const hex in floatLast) {
+      if (!seen[hex]) { delete floatLast[hex]; delete floatSaid[hex]; }
+    }
+  }));
+
   const tagWrote = {};        // form id hex -> { id: text id, colour: 'party' | 'hidden' | 'plain' }
   const characterNumberTags = {};
   const CHARACTER_NUMBER_COLOUR = [0.72, 0.74, 0.77, 0.84];
-  const CHARACTER_NUMBER_SIZE = 0.32;
-  const CHARACTER_NUMBER_OFFSET = 14;
+  const CHARACTER_NUMBER_SIZE_RATIO = 0.64;
+  /*
+    How far below the name the number's centre sits, per unit of the name's
+    size (#8639). The engine draws a text centred on the box DirectXTK
+    measures for it, and for the Tavern font every one-line text measures
+    67.7 units tall (its line spacing), so the ink sits low in that box:
+    capitals end 52 units down, a g or y 63, and the number's ink starts 15
+    down. At 28 the number touched a name of capitals and ran 6.6 px into one
+    with a g or y, at the near size of 0.5. At 52 there are about 5 px clear
+    under a g or y and 11 under capitals, and the gap shrinks with the name.
+  */
+  const CHARACTER_NUMBER_GAP_PER_SIZE = 52;
   let tagParty = {};          // form id hex -> true: in your party (the server's party list)
   let tagHide = {};           // form id hex -> true: you hid their name (near list or party row h)
 
@@ -7815,16 +8522,24 @@
     // Use the parent's actual position so the number follows the name through
     // camera motion and uses the same line-of-sight and distance checks.
     const [x, nameY] = sp.getTextPos(textId);
-    if (!Number.isFinite(x) || !Number.isFinite(nameY)) {
+    const nameSize = sp.getTextSize(textId);
+    if (!Number.isFinite(x) || !Number.isFinite(nameY) || !(nameSize > 0)) {
       removeCharacterNumberTag(hex);
       return;
     }
-    const y = nameY + CHARACTER_NUMBER_OFFSET;
+    const size = nameSize * CHARACTER_NUMBER_SIZE_RATIO;
+    const y = nameY + Math.round(nameSize * CHARACTER_NUMBER_GAP_PER_SIZE);
     if (!tag) {
       const id = sp.createText(x, y, '#' + profileId, CHARACTER_NUMBER_COLOUR);
-      characterNumberTags[hex] = { id, parent: textId, profileId, x, y };
-      sp.setTextSize(id, CHARACTER_NUMBER_SIZE);
-    } else if (tag.x !== x || tag.y !== y) {
+      characterNumberTags[hex] = { id, parent: textId, profileId, x, y, size };
+      sp.setTextSize(id, size);
+      return;
+    }
+    if (tag.size !== size) {
+      sp.setTextSize(tag.id, size);
+      tag.size = size;
+    }
+    if (tag.x !== x || tag.y !== y) {
       sp.setTextPos(tag.id, x, y);
       tag.x = x;
       tag.y = y;
@@ -7963,6 +8678,155 @@
     } catch (e) { }
   }
 
+  /* Navigation lifecycle lifted out by game/tests/test-9285-destination.js */
+  // >>> quest destination: begin >>>
+  // Marked places last for the selected character. Each can show on the map, under
+  // the compass, or both; only its local reference is removed on crossing a cell.
+  // Browser messages queue intent because the native map and Papyrus calls require
+  // the update tick.
+  let questMarks=[], questBearingAt=0;
+  let questPending=[], questMapPending=null, questOwner=0;
+  function sameMark(a,b){return a.title===b.title&&a.cell===b.cell&&a.pos.join()===b.pos.join();}
+  function removeQuestReference(mark){
+    if(mark.ref){
+      try{mark.ref.disable(false);mark.ref.delete();}catch(e){log('Could not clear quest marker',e);}
+    }
+    mark.ref=null;mark.refWorld='';mark.placed=false;mark.failed=false;
+  }
+  function tellQuestMarks(){
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.setQuestMarks('+JSON.stringify(questMarks.map(m=>({title:m.title,cell:m.cell,pos:m.pos,quest:m.quest,map:m.onMap,compass:m.onCompass})))+')');
+  }
+  function clearQuestMarkers(){
+    questMarks.forEach(removeQuestReference);questMarks=[];questPending=[];questMapPending=null;
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.setQuestBearing("")');
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.closeDestinationMap()');
+    tellQuestMarks();
+  }
+  function questWorld(){
+    const pc=sp.Game.getPlayer();
+    const w=pc&&pc.getWorldSpace();
+    const c=pc&&pc.getParentCell();
+    return mapDesc(w?w.getFormID():c?c.getFormID():0);
+  }
+  function questCoordinates(pos,count){
+    return Array.isArray(pos)&&pos.length===count&&pos.every(v=>Number.isFinite(v)&&Math.abs(v)<=1e7);
+  }
+  function questDesc(desc){return typeof desc==='string'&&/^[a-f0-9]{1,6}:[^:\r\n]{1,128}$/i.test(desc);}
+  function placeQuestMarker(raw){
+    let row;
+    try{row=JSON.parse(raw);}catch(e){log('Could not read quest marker',e);return;}
+    if(!row||!questDesc(row.cell)||!questCoordinates(row.pos,3)||!(PROFILE>0))return;
+    let map=row.map;
+    if(!map||!questDesc(map.world)||!questCoordinates(map.pos,3))map=null;
+    if(map){
+      map={world:map.world,pos:map.pos,name:String(map.name||map.world).slice(0,100),
+        entrance:String(map.entrance||'').slice(0,100),interior:!!map.interior,
+        landmarks:(Array.isArray(map.landmarks)?map.landmarks:[]).filter(m=>m&&questCoordinates(m.pos,2)).slice(0,80)
+          .map(m=>({name:String(m.name||'Entrance').slice(0,100),pos:m.pos}))};
+    }
+    questPending.push({owner:PROFILE,cell:row.cell,pos:row.pos,title:String(row.title||'Quest').slice(0,80),
+      quest:String(row.quest||'').slice(0,80),compass:!!row.compass,on:row.on!==false,openMap:!!row.openMap,map:map});
+  }
+  function destinationDiagram(row){
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.showDestinationMap('+JSON.stringify(row)+')');
+  }
+  function tickQuestMap(now){
+    const work=questMapPending;if(!work)return;
+    if(work.owner!==PROFILE){questMapPending=null;return;}
+    if(anyClaim()||sp.browser.isFocused()){
+      if(now>work.until+5000){questMapPending=null;note('Open the destination map again when the other menu is closed.');}
+      return;
+    }
+    const target=work.row.map;
+    if(work.fallback){
+      if(sp.Ui.isMenuOpen('MapMenu')){if(now>work.until){questMapPending=null;note('Close the map and reopen the destination.');}return;}
+      if(busyMenuOpenNow()){if(now>work.until){questMapPending=null;note('Reopen the destination when you are back in the world.');}return;}
+      questMapPending=null;destinationDiagram(work.row);return;
+    }
+    if(!target||target.interior||typeof sp.centerWorldMap!=='function'||questWorld().toLowerCase()!==target.world.toLowerCase()){
+      work.fallback=true;work.until=now+2500;return;
+    }
+    if(!work.tapped){
+      if(busyMenuOpenNow()&&!sp.Ui.isMenuOpen('MapMenu')){if(now>work.until){questMapPending=null;note('Reopen the destination when you are back in the world.');}return;}
+      const split=target.world.indexOf(':'), form=sp.Game.getFormFromFile(parseInt(target.world.slice(0,split),16),target.world.slice(split+1));
+      const key=Number(sp.Input.getMappedKey('Map',0));
+      if(!form||!Number.isFinite(key)||key<0||key>=256){work.fallback=true;work.until=now+2500;return;}
+      work.worldId=form.getFormID();work.tapped=true;work.until=now+2500;
+      if(!sp.Ui.isMenuOpen('MapMenu'))sp.Input.tapKey(key);
+    }
+    const result=sp.centerWorldMap(work.worldId,target.pos[0],target.pos[1]);
+    if(result==='centered'){questMapPending=null;return;}
+    if(result!=='pending'||now>work.until){
+      work.fallback=true;work.until=now+2500;
+      if(sp.Ui.isMenuOpen('MapMenu'))sp.TESModPlatform.closeMenu('MapMenu');
+    }
+  }
+  function tickQuestMarker(){
+    const now=Date.now();if(now-questBearingAt<250)return;questBearingAt=now;
+    if(questOwner!==PROFILE){questOwner=PROFILE;questPending=questPending.filter(m=>m.owner===PROFILE);const asked=questPending;clearQuestMarkers();questPending=asked;}
+    if(questPending.length){
+      questPending.splice(0).forEach(setQuestMark);
+      tellQuestMarks();
+    }
+    const world=questMarks.length?questWorld():'';
+    if(world)questMarks.forEach(mark=>showQuestMark(mark,world));
+    if(questMapPending)tickQuestMap(now);
+    const labels=world&&!busyMenuOpen()&&!sp.browser.isFocused()?questMarks.filter(m=>m.onCompass).map(m=>questBearing(m,world)):[];
+    if(!labels.length&&!questShown)return;
+    questShown=labels.length>0;
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.setQuestBearing('+JSON.stringify(labels.join('\n'))+')');
+  }
+  let questShown=false;
+  function setQuestMark(next){
+    if(next.owner!==PROFILE)return;
+    let mark=questMarks.find(m=>sameMark(m,next));
+    if(!mark&&next.on){mark={title:next.title,cell:next.cell,pos:next.pos,map:next.map,quest:next.quest,onMap:false,onCompass:false,ref:null,refWorld:'',placed:false,failed:false};questMarks.push(mark);}
+    if(mark){
+      if(next.compass)mark.onCompass=next.on;else mark.onMap=next.on;
+      if(!mark.onMap)removeQuestReference(mark);
+      if(!mark.onMap&&!mark.onCompass)questMarks=questMarks.filter(m=>m!==mark);
+    }
+    if(next.on&&next.openMap)questMapPending={owner:PROFILE,row:next,until:Date.now()+2500,tapped:false};
+  }
+  // Where a mark stands in this world: the place itself, or the way in to it from outside.
+  function questSpot(mark,world){
+    if(world===mark.cell)return mark.pos;
+    return mark.map&&!mark.map.interior&&world===mark.map.world?mark.map.pos:null;
+  }
+  function showQuestMark(mark,world){
+    if(mark.ref&&world!==mark.refWorld)removeQuestReference(mark);
+    const spot=questSpot(mark,world);
+    if(mark.onMap&&spot&&!mark.ref){
+      try{
+        const pc=sp.Game.getPlayer(),base=sp.Form.from(sp.Game.getFormEx(MAP_MARKER_BASE));
+        if(pc&&base){
+          const ref=pc.placeAtMe(base,1,false,false);
+          if(ref){
+            mark.ref=ref;mark.refWorld=world;ref.setDisplayName(mark.title,true);
+            Promise.resolve(ref.setPosition(...spot)).then(function(){
+              if(mark.ref===ref)mark.placed=true;
+            }).catch(function(e){log('Could not place quest marker',e);if(mark.ref===ref)mark.failed=true;});
+          }
+        }
+      }catch(e){log('Could not create quest marker',e);removeQuestReference(mark);}
+    }
+    if(mark.failed)removeQuestReference(mark);
+    if(mark.placed&&mark.ref){mark.placed=false;try{mark.ref.addToMap(false);}catch(e){log('Could not show quest marker',e);removeQuestReference(mark);}}
+  }
+  function questBearing(mark,world){
+    const spot=questSpot(mark,world);
+    if(!spot)return mark.title+' \u00b7 '+(mark.map?mark.map.name:mark.cell);
+    const pc=sp.Game.getPlayer(),dx=spot[0]-pc.getPositionX(),dy=spot[1]-pc.getPositionY(),dz=spot[2]-pc.getPositionZ();
+    const rel=Math.atan2(dx,dy)*180/Math.PI-pc.getAngleZ();
+    const arrows=['↑','↗','→','↘','↓','↙','←','↖'];
+    return arrows[Math.round(((rel%360)+360)%360/45)%8]+' '+mark.title+' '+Math.round(Math.hypot(dx,dy,dz)/70)+' m';
+  }
+  sp.on('loadGame',guard('quest marker load',()=>{
+    questMarks.forEach(m=>{m.ref=null;});clearQuestMarkers();
+  }));
+  sp.on('update',guard('quest marker release',tickQuestMarker));
+  // <<< quest destination: end <<<
+
   sp.on('update', guard('party markers', () => {
     const now = Date.now();
     if (now - partyAt < PARTY_EVERY) { return; }
@@ -7977,12 +8841,13 @@
     }
 
     tagWants(want);
+    const marked = PARTY_MARKERS ? want : {};
 
     // A marker for everybody in the party, moved to where the server last
     // said they were.
-    for (const hex in want) {
-      if (!Object.prototype.hasOwnProperty.call(want, hex)) { continue; }
-      const row = want[hex];
+    for (const hex in marked) {
+      if (!Object.prototype.hasOwnProperty.call(marked, hex)) { continue; }
+      const row = marked[hex];
       const ref = markerFor(hex, String(row.n || 'somebody'));
       if (!ref) { continue; }
       const pos = row.p || [0, 0, 0];
@@ -7996,7 +8861,7 @@
     // And nothing left behind for somebody who has gone.
     for (const hex in partyMarks) {
       if (!Object.prototype.hasOwnProperty.call(partyMarks, hex)) { continue; }
-      if (want[hex]) { continue; }
+      if (marked[hex]) { continue; }
       say('taking the map marker back for ' + hex);
       dropMarker(hex);
     }
@@ -8006,12 +8871,57 @@
       rather than fetched: the page has no way to read a plugin's variables,
       and this is already the one place that knows when the list changed.
     */
-    const sig = JSON.stringify(list);
+    const cell = list.length ? sp.Game.getPlayer().getParentCell() : null;
+    const indoors = !!(cell && cell.isInterior());
+    const sig = JSON.stringify(list) + indoors;
     if (sig !== partySaid) {
       partySaid = sig;
       T.js('try{window.thornswoodParty&&window.thornswoodParty.setWhere&&' +
-           'window.thornswoodParty.setWhere(' + JSON.stringify(list) + ');}catch(e){}');
+           'window.thornswoodParty.setWhere(' + JSON.stringify(list) + ',' + indoors + ');}catch(e){}');
     }
+  }));
+
+  /*
+    A DOT ON THE COMPASS FOR EVERYBODY IN YOUR PARTY (#9816), in the strip's
+    two colours: green for the same room indoors, gold under the open sky.
+    Somebody in another place has none, because their position is in that
+    place's own coordinates (#9542). PartyStrip = 0 hides them with the strip.
+
+    Somebody this game is drawing is where it draws them, each frame. Anybody
+    further off is where the server last said, which is as good as a compass
+    needs at that distance.
+  */
+  const DOT_INDOORS = 0x9fcf92;
+  const DOT_OUTDOORS = 0xe9d19b;
+  let dotsSaid = null;
+
+  function partyDots(list) {
+    if (!list.length) { return []; }
+    const pc = sp.Game.getPlayer();
+    const cell = pc ? pc.getParentCell() : null;
+    if (!cell) { return []; }
+    const color = cell.isInterior() ? DOT_INDOORS : DOT_OUTDOORS;
+    const here = String(questWorld()).toLowerCase();
+    const dots = [];
+    for (const row of list) {
+      if (!row || !row.a) { continue; }
+      const ref = localRef(parseInt(row.a, 16));
+      if (ref && ref.is3DLoaded()) {
+        dots.push({ x: Math.round(ref.getPositionX()), y: Math.round(ref.getPositionY()), color });
+      } else if (Array.isArray(row.p) && String(row.c).toLowerCase() === here) {
+        dots.push({ x: Math.round(Number(row.p[0]) || 0), y: Math.round(Number(row.p[1]) || 0), color });
+      }
+    }
+    return dots;
+  }
+
+  sp.on('update', guard('party dots', () => {
+    if (typeof sp.setCompassDots !== 'function') { return; }
+    const dots = PARTY_STRIP ? partyDots(partyList()) : [];
+    const said = JSON.stringify(dots);
+    if (said === dotsSaid) { return; }
+    dotsSaid = said;
+    sp.setCompassDots(dots);
   }));
 
   /*
@@ -8101,6 +9011,47 @@
       rec.said = '';
     }
   }
+
+  /*
+    NO SNEAK EYE FOR PEOPLE (#8596). Patrick asked for Skyrim's sneak meter
+    to stop answering to other people's characters. On this machine another
+    person is an actor the client placed, so the game counted them like any
+    NPC: the eye opened when one turned towards you, as if they had spotted
+    you. Whether a person noticed you is theirs to roleplay.
+
+    Every two seconds each person the near list names (people online, in
+    your cell, within reach) is marked NotShowOnStealthMeter, the game's own
+    switch for an actor the meter leaves out. Setting it again is cheap and
+    harmless, and doing so every time also catches a character this machine
+    placed again after a loading screen. NPCs are not in the near list, so
+    the eye still answers to them.
+  */
+  const STEALTH_EVERY = 2000;
+  let stealthAt = 0;
+  let stealthMarked = 0;
+  function markPeopleOffStealthMeter(now) {
+    if (now - stealthAt < STEALTH_EVERY) { return 0; }
+    stealthAt = now;
+    const near = nearList();
+    if (!near) { return 0; }
+    let marked = 0;
+    for (const hex in near) {
+      if (!Object.prototype.hasOwnProperty.call(near, hex)) { continue; }
+      const ref = localRef(parseInt(hex, 16));
+      if (!ref) { continue; }
+      let actor = null;
+      try { actor = sp.Actor.from(ref); } catch (e) { actor = null; }
+      if (!actor) { continue; }
+      try { actor.setNotShowOnStealthMeter(true); marked++; }
+      catch (e) { log('stealth meter: could not leave out', hex + ':', e); }
+    }
+    if (marked !== stealthMarked) {
+      say('stealth meter leaves out ' + marked + (marked === 1 ? ' person' : ' people'));
+      stealthMarked = marked;
+    }
+    return marked;
+  }
+  sp.on('update', guard('stealth-people', () => { markPeopleOffStealthMeter(Date.now()); }));
 
   /*
     THE SERVER'S FORM ID IS NOT THIS MACHINE'S (#2474). Words and marks come
@@ -8205,6 +9156,7 @@
       let list = null;
       try { list = JSON.parse(what.slice(6)); } catch (e) { list = null; }
       if (!Array.isArray(list)) { return true; }
+      if (!setNumber('VoiceMarks')) { list = []; }
       const want = {};
       for (let i = 0; i < list.length; i++) {
         const row = list[i];
@@ -8420,29 +9372,24 @@
   }
 
   try {
-    // 0x14 to 0x14 is your own character and nobody else's.
+    // 0x14 to 0x14 is your own character and nobody else's. A handler, told
+    // a frame after the game finished the event (#9057): originalEventName
+    // is what the game sent, animEventName what it got once every hook
+    // script had run ('' when one blanked it), and time is when.
     sp.hooks.sendAnimationEvent.add({
-      enter: function (ctx) {
-        probeHookCalls++;
-        try {
-          const name = String(ctx.animEventName || '');
-          // Empty means a hook before this one already blanked it.
-          if (name === '' || /^Jump/i.test(name) || name === 'SprintStart') {
-            ctx.storage.set('thornswoodProbe', name);
-          }
-        } catch (e) { probeHookErrors++; }
-      },
       leave: function (ctx) {
+        probeHookCalls++;
         try {
           // Every event that passes through, not only the ones kept below: the
           // tally is about whether the flag answers at all.
           if (ctx.animationSucceeded) { probeHookOk++; } else { probeHookNo++; }
-          if (!ctx.storage.has('thornswoodProbe')) { return; }
+          const name = String(ctx.originalEventName || '');
+          if (!/^Jump/i.test(name) && name !== 'SprintStart') { return; }
           probeSeen.push({
-            name: ctx.storage.get('thornswoodProbe'),
+            name: name,
             out: String(ctx.animEventName || ''),
             ok: !!ctx.animationSucceeded,
-            at: Date.now()
+            at: ctx.time
           });
           if (probeSeen.length > 32) { probeSeen.shift(); }
         } catch (e) { probeHookErrors++; }
@@ -8453,7 +9400,6 @@
   }
 
   function probeVerdict(p) {
-    let blanked = false;
     for (const s of probeSeen) {
       if (s.at < p.at - 100 || s.at > p.at + PROBE_WINDOW_MS) { continue; }
       if (probeStart(p.kind, s.name)) {
@@ -8461,9 +9407,7 @@
         if (!s.ok) { return 'refused, ' + s.name + ' went through and the animation graph turned it down'; }
         return 'played ' + s.name;
       }
-      if (s.name === '') { blanked = true; }
     }
-    if (blanked) { return 'cancelled, an animation was blanked before this file saw its name'; }
     return 'no event, the game never sent the ' + p.kind + ' animation';
   }
 
@@ -8545,44 +9489,159 @@
     blanked on 0x14, your own character, so the game never starts them.
     BleedoutStart and BleedoutStop are the script's own and always pass.
 
-    Script functions cannot be called inside a hook, so the flag is copied
-    out of sp.storage once a frame in update. Each name refused is said once
-    a down, and so is each other event the graph took while down, so the
-    session logs say what a downed body did.
+    WHAT IS REFUSED IS WHAT LEAVES THE POSE (#9717). The list was the events
+    people had been seen using, and it missed swimming: on Main on 16 Dec a
+    person went down at the edge of the water in Windhelm's sewers, walked
+    in, and SwimStart took the graph to Swim_State; swimStop then took it to
+    Default_State, and they walked about upright until the clock ran out. So
+    the list is now every event the human graph (meshes\actors\character,
+    Skyrim - Animations.bsa, read on the box on 22 Dec) has leading out of
+    BleedOut_State: its parent state machine's transitions from any state
+    and Master_Behavior's above it. Swimming, every jump, fall and landing, a
+    ward break, a horse or a dragon, the scene idles, a feed or a kill move
+    on you, and a werewolf or vampire lord change. Left through on purpose:
+    Ragdoll, RagdollInstant, DeathAnim and Dismount_ATR, the death itself,
+    which arrives while the down is still set; and bleedOut_TransOutEnd,
+    the end of the script's own BleedoutStop.
+
+    The blanking is a hook script (#9057), run on the game's own thread, so
+    the flag is copied out of sp.storage once a frame in update into
+    hooksStorage as tw.heldDown, the number of this down. Each name refused
+    is said once a down, and so is each other event the graph took while
+    down, so the session logs say what a downed body did: the script hands
+    those lines back in tw.heldDownSaid and update says them.
+
+    The block between the markers is lifted out by
+    game/tests/test-7705-down-way-out.js, which drives it against a fake
+    skyrimPlatform. Moving the markers moves the test.
   */
-  const DOWN_REFUSED = /^(stagger|recoil|JumpStandingStart|JumpDirectionalStart|SprintStart|SneakStart|SneakStop|IdleForceDefaultState|IdleStop|IdleStopInstant)/i;
+  const DOWN_REFUSED = new RegExp('^(' + [
+    'stagger', 'recoil', 'WardBreak', 'Jump', 'Swim', 'Horse', 'DragonMount',
+    'SprintStart', 'SneakStart', 'SneakStop',
+    'IdleForceDefaultState', 'IdleStop', 'IdleHandCut', 'IdlePresentSkeletonKey', 'IdleReadElderScroll',
+    'IdleMesmerize', 'IdleWerewolfTransformation', 'IdleVampireLordTransformation', 'IdleWalkingCameraStart',
+    'IdleDLC2TentacleWarpBook', 'pa_', 'KillMove', 'VampireFeedStanding', 'VampireLordChangePlayer', 'DLC01WalkForward'
+  ].join('|') + ')', 'i');
   let heldDown = false;
-  let downSaid = {};
+  let downs = 0;
 
   sp.on('update', guard('held down', () => {
     // Skyrim Platform returns a callable placeholder for unset storage keys.
     const d = sp.storage.thornswoodDown === true;
     if (d !== heldDown) {
       heldDown = d;
-      downSaid = {};
+      if (d) { sp.hooksStorage.set('tw.heldDown', ++downs); } else { sp.hooksStorage.erase('tw.heldDown'); }
       say('held down: ' + (d ? 'down, refusing what would stand you up' : 'up, nothing refused'));
     }
+    const lines = sp.hooksStorage.pop('tw.heldDownSaid');
+    if (typeof lines !== 'string') { return; }
+    lines.split('\n').forEach((line) => { if (line) { say('held down: ' + line); } });
   }));
 
   try {
-    sp.hooks.sendAnimationEvent.add({
-      enter: function (ctx) {
-        if (!heldDown) { return; }
-        const name = String(ctx.animEventName || '');
-        if (!name || /^Bleedout/i.test(name)) { return; }
-        if (DOWN_REFUSED.test(name)) {
-          ctx.animEventName = '';
-          if (!downSaid[name]) { downSaid[name] = true; say('held down: refused ' + name); }
-          return;
-        }
-        if (!downSaid['+' + name]) { downSaid['+' + name] = true; say('held down: let ' + name + ' through'); }
-      },
-      leave: function () { }
-    }, 0x14, 0x14);
+    sp.hooks.sendAnimationEvent.add([
+      'var REFUSED = ' + DOWN_REFUSED.toString() + ';',
+      'var down = 0;',
+      'var said = {};',
+      'function tell(key, line) {',
+      '  if (said[key]) { return; }',
+      '  said[key] = true;',
+      '  hooksStorage.append("tw.heldDownSaid", line + "\\n");',
+      '}',
+      'function enter(ctx) {',
+      '  var now = hooksStorage.get("tw.heldDown");',
+      '  if (typeof now !== "number") { return; }',
+      '  if (now !== down) { down = now; said = {}; }',
+      '  var name = String(ctx.animEventName || "");',
+      '  if (!name || /^Bleedout/i.test(name)) { return; }',
+      '  if (REFUSED.test(name)) {',
+      '    ctx.animEventName = "";',
+      '    tell(name, "refused " + name);',
+      '    return;',
+      '  }',
+      '  tell("+" + name, "let " + name + " through");',
+      '}'
+    ].join('\n'), 0x14, 0x14);
   } catch (e) {
     log('held down: could not hook animation events, so a stagger can still stand a downed body up:', e);
   }
   // <<< held down: end <<<
+
+  /*
+    THE DOWN SCREEN, the approved HUD drawing: red at the edges, DOWN, the
+    time until the wake and its bar, and the key that gives up, pressed twice
+    (R234). The clock is the server's reading, counted on from when it came
+    (sp.storage.thornswoodDownClock, the thornswoodDown property's script);
+    held by staff it stands still and says whose hand is on it. Your wounds
+    panel has the same clock and button, so this is off the screen while that
+    or any other panel or menu is up.
+  */
+  const GIVE_UP_MS = 4000;
+  let downShown = '';
+  let downDrawnAt = 0;
+  let giveUpUntil = 0;
+
+  function downClock() {
+    if (sp.storage.thornswoodDown !== true) { return null; }
+    const c = sp.storage.thornswoodDownClock;
+    if (!c || typeof c !== 'object' || !(c.of > 0)) { return null; }
+    const left = c.heldBy ? c.left : Math.max(0, c.left - (Date.now() - c.since));
+    return { left: left, of: c.of, heldBy: String(c.heldBy || '') };
+  }
+
+  function drawDown() {
+    const c = downClock();
+    if (!c) { giveUpUntil = 0; }
+    const over = c ? lookCoveredBy() : '';
+    let doc = null;
+    if (c && (!over || over === 'the chat panel')) {
+      const s = Math.ceil(c.left / 1000);
+      doc = { t: Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'), w: Math.min(100, Math.round(c.left / c.of * 1000) / 10),
+              k: lookKey('Treat'), g: Date.now() < giveUpUntil ? 'Press again to give up' : 'Give up', h: c.heldBy ? 'Held by ' + c.heldBy : '' };
+    }
+    const sig = doc ? [doc.t, doc.k, doc.g, doc.h].join('|') : '';
+    if (sig === downShown) { return; }
+    if (T.js('(function(doc){' +
+             'var d=document.getElementById("ts-down");' +
+             'if(!doc){if(d){d.style.display="none";}return;}' +
+             'if(!d){d=document.createElement("div");d.id="ts-down";d.style.cssText=' + JSON.stringify(DOWN_CSS) + ';' +
+             'd.innerHTML=' + JSON.stringify(DOWN_HTML) + ';document.body.appendChild(d);}' +
+             'var put=function(n,w){d.querySelector("[data-d="+n+"]").textContent=w;};' +
+             'put("t",doc.t);put("k",doc.k);put("g",doc.g);put("h",doc.h);' +
+             'd.querySelector("[data-d=w]").style.width=doc.w+"%";d.style.display="";' +
+             '})(' + JSON.stringify(doc) + ');')) { downShown = sig; }
+  }
+  const DOWN_CSS = '--p:min(calc(100vw / 1280),calc(100vh / 720));position:fixed;left:0;top:0;right:0;bottom:0;' +
+    'z-index:2147482800;pointer-events:none;text-align:center;font-family:Georgia,serif;color:#efe4cc;' +
+    'text-shadow:0 2px 4px rgba(0,0,0,.95);background:radial-gradient(ellipse at center,transparent 35%,rgba(110,10,10,.55))';
+  const DOWN_HTML =
+    '<div style="position:absolute;left:50%;top:calc(50vh - 110 * var(--p));transform:translateX(-50%);white-space:nowrap">' +
+    '<div style="font-size:calc(34 * var(--p));color:#e0645a;letter-spacing:.1em">DOWN</div>' +
+    '<div data-d="t" style="font-size:calc(26 * var(--p));font-variant-numeric:tabular-nums"></div>' +
+    '<div style="width:calc(260 * var(--p));height:calc(6 * var(--p));background:rgba(0,0,0,.6);margin:calc(6 * var(--p)) auto">' +
+    '<div data-d="w" style="height:100%;background:#e0645a;transition:width 1s linear"></div></div>' +
+    '<div data-d="h" style="font-size:max(12px,calc(13 * var(--p)));color:#e9d19b"></div>' +
+    '<div style="font-size:max(12px,calc(13 * var(--p)));color:rgba(239,228,204,.85)">' +
+    '<span data-d="k" style="display:inline-block;border:calc(1.5 * var(--p)) solid rgba(217,171,82,.75);border-radius:calc(4 * var(--p));' +
+    'padding:calc(1 * var(--p)) calc(5 * var(--p));margin-right:calc(6 * var(--p));color:#d9ab52;font-size:max(12px,calc(12 * var(--p)))"></span>' +
+    '<span data-d="g"></span></div></div>';
+
+  sp.on('update', guard('down screen', () => {
+    const now = Date.now();
+    if (now - downDrawnAt < 200) { return; }
+    downDrawnAt = now;
+    if (!T.ready) { downShown = ''; return; }
+    drawDown();
+  }));
+
+  /* The treat key while you are down: pressed twice, it gives up. */
+  function giveUpPress(e) {
+    if (!lookMatches('Treat', e) || !downClock() || anyClaim() || busyMenuOpenNow()) { return false; }
+    if (Date.now() < giveUpUntil) { giveUpUntil = 0; tellServer('/treat me giveup'); }
+    else { giveUpUntil = Date.now() + GIVE_UP_MS; }
+    drawDown();
+    return true;
+  }
 
   /**
    * A broken leg holds the sprint gate shut while the sprint key is down
@@ -8740,6 +9799,147 @@
     }
   }));
 
+  // >>> fishing rod: begin >>>
+  /*
+    THE ROD IN THE HAND (the Server Mechanics package's fishingAnimation.ts,
+    21 Dec 2026). The fishing plugin's rod is a thing of its own that stands
+    at the fishing marker and plays the cast, the bite and the catch, with the
+    person stood behind it in first person. The plugin's own quest, which
+    would hand out its own fish, never runs: the server answers the press.
+
+    What the server's view says (T.fishingView, called by the view's script,
+    game/gamemode/fishing.ts) drives it: waiting stands the rod and casts,
+    playing is the bite, a result ends it. That script also holds the body's
+    controls off while the line is out and names them held (#2620); nothing
+    here switches a control. Nothing runs a frame while nobody
+    fishes: each step asks for the next frame itself.
+
+    Every Skyrim Platform object belongs to the frame that asked for it, so
+    what is kept is form ids, and a moveTo's answer only sets a mark.
+
+    The block between the markers is lifted out by
+    game/tests/test-package-fishing.js, so moving the markers moves the test.
+  */
+  const fishingRod = (function () {
+    const PLUGIN = 'ccBGSSSE001-Fish.esm';
+    const SPOTS = [0x806, 0x89f, 0x8a6, 0x8d0, 0x8d1];
+    const STAND_MS = 10000;     // the rod loads in this or the cast is given up
+    const FROM_SUPPLIES = 64;   // a staff spot has no marker: this far in front of it
+    let supplies = 0;           // the supplies last pressed, in this game's own id
+    let scene = null;
+
+    function refOf(id) { return sp.ObjectReference.from(sp.Game.getFormEx(id)); }
+
+    function pressed(target, base) {
+      const local = base & 0xfff;
+      if (SPOTS.indexOf(local) < 0) { return false; }
+      const form = sp.Game.getFormFromFile(local, PLUGIN);
+      if (!form || form.getFormID() !== base) { return false; }
+      supplies = target;
+      return true;
+    }
+
+    /* Why this body cannot fish now, or ''. */
+    function busy(pc) {
+      if (pc.isInCombat()) { return 'You cannot fish while fighting.'; }
+      if (pc.isOnMount()) { return 'You cannot fish from the saddle.'; }
+      if (pc.getSitState() !== 0) { return 'Stand up to fish.'; }
+      return '';
+    }
+
+    function giveUp(why) {
+      stop();
+      if (why) { note(why); }
+      tellServer('/fishing cancel');
+    }
+
+    function start(view) {
+      stop();
+      const pc = sp.Game.getPlayer(), at = supplies ? refOf(supplies) : null;
+      const marker = at && (view.placed ? at : at.getLinkedRef(null));
+      const fx = sp.Game.getFormFromFile(parseInt(view.rod, 16), PLUGIN);
+      if (!pc || !marker || !fx) { log('fishing: no', !pc ? 'body' : !marker ? 'marker at the supplies' : 'rod', 'to cast with'); giveUp('The rod could not be cast here.'); return; }
+      const why = busy(pc);
+      if (why) { giveUp(why); return; }
+      const rod = marker.placeAtMe(fx, 1, false, true);
+      if (!rod) { log('fishing: the rod could not be made'); giveUp('The rod could not be cast here.'); return; }
+      const mine = scene = {
+        token: view.token, rod: rod.getFormID(), stood: false, shown: false, cast: false, failed: '',
+        until: Date.now() + STAND_MS, endAt: 0,
+        first: pc.getAnimationVariableBool('IsFirstPerson')
+      };
+      pc.sheatheWeapon();
+      sp.Game.forceFirstPerson();
+      const yaw = view.placed ? marker.getAngleZ() * Math.PI / 180 : 0, out = view.placed ? FROM_SUPPLIES : 0;
+      const x = out * Math.sin(yaw), y = out * Math.cos(yaw);
+      Promise.all([pc.moveTo(marker, x, y, 0, true), rod.moveTo(marker, x, y, 0, true)])
+        .then(() => { mine.stood = true; }, (e) => { mine.failed = String(e); });
+      sp.once('update', guard('fishing rod', () => step(mine)));
+    }
+
+    function step(mine) {
+      if (scene !== mine) { return; }
+      if (mine.endAt) {
+        if (Date.now() >= mine.endAt) { stop(); return; }
+      } else if (!mine.cast) {
+        if (mine.failed || Date.now() > mine.until) {
+          log('fishing: the rod did not stand:', mine.failed || 'not loaded in ' + STAND_MS + ' ms');
+          giveUp('The rod could not be cast here.');
+          return;
+        }
+        const rod = mine.stood ? refOf(mine.rod) : null;
+        if (rod && !mine.shown) { rod.enableNoWait(false); mine.shown = true; }
+        else if (rod && rod.is3DLoaded()) {
+          rod.setAnimationVariableFloat('iFishPopulation', 3);
+          rod.playAnimation('Reset');
+          if (rod.playAnimation('Cast')) { mine.cast = true; tellServer('/fishing cast ' + mine.token); }
+        }
+      }
+      // Once the line is out, only the end of a catch needs another frame.
+      if (!mine.cast || mine.endAt) { sp.once('update', guard('fishing rod', () => step(mine))); }
+    }
+
+    function bite() {
+      const rod = refOf(scene.rod);
+      if (!rod) { giveUp('The rod is gone.'); return; }
+      rod.setAnimationVariableFloat('iFishBite', 3);
+      rod.playAnimation('BiteFish');
+    }
+
+    function finish(caught) {
+      const mine = scene, rod = refOf(mine.rod);
+      if (rod) { rod.playAnimation(caught ? 'CatchSuccess' : 'CatchFail'); }
+      mine.endAt = Date.now() + 1000;
+      sp.once('update', guard('fishing rod', () => step(mine)));
+    }
+
+    function stop() {
+      const was = scene;
+      if (!was) { return; }
+      scene = null;
+      const rod = refOf(was.rod);
+      if (rod) {
+        rod.playAnimation('FastExit');
+        rod.disableNoWait(false);
+        rod.delete().catch((e) => log('fishing: the rod was not taken away:', e));
+      }
+      if (!was.first) { sp.Game.forceThirdPerson(); }
+    }
+
+    function view(v) {
+      if (!v.open) { stop(); return; }
+      if (v.stage === 'waiting') { start(v); return; }
+      if (!scene || scene.token !== v.token) { return; }
+      if (v.stage === 'playing') { bite(); }
+      else if (v.stage === 'result') { finish(v.caught === true); }
+    }
+
+    return { pressed: pressed, view: view, stop: stop };
+  })();
+  T.fishingRod = fishingRod;
+  T.fishingView = guard('fishing view', fishingRod.view);
+  // <<< fishing rod: end <<<
+
   /*
     ---------------------------------------------------- no bounty for anything
 
@@ -8856,16 +10056,62 @@
     if (e && e.name) { delete pulseMenusUp[e.name]; }
   }));
 
+  // #8574: compare the local engine flag with the tester's compass and music.
+  // Only log changes. A load or an unavailable player leaves the duration unknown.
+  const COMBAT_CUE_SAMPLE_MS = 500;
+  let combatCueSampleAt = null;
+  let combatCueWasActive = null;
+  let combatCueActiveSince = null;
+  function resetCombatCueTrace() {
+    combatCueSampleAt = null;
+    combatCueWasActive = null;
+    combatCueActiveSince = null;
+  }
+  sp.on('loadGame', resetCombatCueTrace);
+  function traceCombatCue(now) {
+    if (!globalThis.__thornswoodInWorld) {
+      if (combatCueSampleAt !== null) { resetCombatCueTrace(); }
+      return;
+    }
+    if (combatCueSampleAt !== null && now < combatCueSampleAt) { resetCombatCueTrace(); }
+    if (combatCueSampleAt !== null && now - combatCueSampleAt < COMBAT_CUE_SAMPLE_MS) { return; }
+    combatCueSampleAt = now;
+
+    let active = null;
+    try {
+      const player = sp.mpClientPlugin.isConnected() && sp.Game.getPlayer();
+      if (player) { active = player.isInCombat(); }
+    } catch (e) { /* The player can be unavailable while the game changes worlds. */ }
+    if (active === combatCueWasActive) { return; }
+
+    if (active === true) {
+      combatCueActiveSince = now;
+      log(combatCueWasActive === null
+        ? 'combat cue: native player combat already active at first sample'
+        : 'combat cue: native player combat entered');
+    } else {
+      if (active === false && combatCueActiveSince !== null) {
+        log('combat cue: native player combat cleared after ' + (now - combatCueActiveSince) + ' ms');
+      }
+      combatCueActiveSince = null;
+    }
+    combatCueWasActive = active;
+  }
+
   sp.on('update', guard('pulse', () => {
     logOwnerOutfitTransition();
+    logOwnerOutfitChecks();
     logCleanerRemoval();
+    logViewCorrections();
     // One pass through the handlers is one frame. See frameWent above.
     frameWent();
 
     const now = Date.now();
+    traceCombatCue(now);
     if (!lastPulse) { lastPulse = now; return; }
     if (now - lastPulse < 5000) { return; }
     lastPulse = now;
+    logViewCorrectionCount();
 
     let focused = 'unknown';
     try { focused = sp.browser.isFocused() ? 'yes' : 'no'; } catch (e) { }
@@ -8942,675 +10188,294 @@
     */
   }));
 
-  // ------------------------------------------------ J is our journal alone --
+  // ------------------------------------------------------- the Esc menu --
   /*
-    J OPENS OUR JOURNAL AND NOTHING ELSE.
+    ESCAPE OPENS THE ESC MENU (the Server Mechanics package's admin panels;
+    Patrick, 14 Dec 2026: "A new Esc menu, as in the package", replacing the
+    K panel's Office page). thornswood-menu.js is the menu; this is how
+    Escape reaches it.
 
-    Patrick, 24 September: "also can you make it so when you press j to open
-    your journal it only opens our journal and not the vanilla skyrim jounral
-    in the background of our journal". J is Skyrim's own Journal key as well
-    as ours, so one press opened both: our panel, and the game's Journal Menu
-    at its Quests page behind it.
+    ONLY FOR SOMEBODY IT HAS A TAB FOR. The page says 'menu:has 1' when it
+    holds a tab (an office of a hold, or staff's) and 'menu:has 0' when not.
+    Everybody else's Escape is Skyrim's, untouched.
 
-    THE CLIENT KEEPS J FROM THE GAME (issue 1016, keepJournalKey below). A
-    plugin cannot: buttonEvent is not a gate, the fork's EventHandler.cpp
-    copies each key into an update task and returns kContinue, so the game's
-    own MenuControls has the same key untouched and has already asked for its
-    menu by the time this file hears J. So the fork's client has a list of
-    keys its menu opener does not see (setMenuOpenKeyBlocked), and J goes on
-    it while our panel is in. The shut described below is what is left for a
-    book that opens anyway, and its log line says when one does.
+    THE GAME NEVER SEES THAT ESCAPE. Escape goes down as the game's 'Pause',
+    which its menu opener turns into the Journal Menu's System page before
+    any plugin hears the key. So while the menu has a tab, Escape as 'Pause'
+    is on the client's list of keys the menu opener does not see
+    (setMenuOpenKeyBlocked, the fork's MenuOpenKeyBlocks, #1016), the same
+    list a panel's own key is on, and never while one of the game's own menus is up
+    (KEYBOARD_MENUS): there Escape closes that menu as always.
 
-    And the game's journal cannot be switched off as a whole, because the
-    Journal Menu is also what Escape opens, at its System page, which is where
-    people change settings and quit (#3127 took saving off it). The journal flag on
-    DisablePlayerControls is documented as leaving only the System page of
-    the book, which takes the quest log mods still write to away from Escape
-    as well.
+    SKYRIM'S OWN MENU IS ONE PRESS AWAY. Escape inside the menu closes it
+    and says so ('menu:escape'), and for ESC_PASS_MS after it the key is let
+    go, so the next Escape opens the System page (settings, quit) the game's own way.
+    The press that uses the pass ends it.
 
-    So the book is shut the moment it opens, when J opened it, with the same
-    TESModPlatform.closeMenu that shuts the console.
+    Not while a panel of ours holds the keyboard (it has Escape itself), the
+    cursor was handed over with F6, or the page has focus.
 
-    J IS TOLD FROM ESCAPE BY THE GAME'S OWN NAME FOR THE KEY. Every key
-    arrives carrying the control it went down as: J is 'Journal' and Escape is
-    'Pause' (RE::UserEvents in CommonLibSSE). Only a press of our key that the
-    game also took as 'Journal' arms this. Any other key going down disarms
-    it, so an Escape pressed after J is Escape's. An Escape that went down in
-    the same breath just before J stops J arming at all, because the book
-    that opens next may be the System page. Either way the System page is
-    never the book that gets shut.
-
-    The name carries a rebind too. Somebody who moved the game's journal off
-    J keeps it on their own key, untouched, and somebody who moved ours off J
-    (the Journals row in the launcher's keys, JournalKey in Thornswood.ini)
-    gets the game's journal on J as before.
-
-    Only while our own panel is in. If thornswood-journal.js never mounted, J
-    opens the game's journal the way it always did rather than nothing.
-
-    The quest log is still there: Escape opens the same book, and its Quests
-    page is one of the tabs beside System.
-
-    tools\test-journal-key.js runs this block and the key handler below
-    against a pretend game kept in the fork's order of events.
+    This block is lifted out by game/tests/test-mechanics-admin-esc-menu.js,
+    which runs it against a pretend game. Moving the markers moves the test.
   */
-  const JOURNAL_MENU = 'Journal Menu';
-  // The book opens in the same frame as J or the next; the rest is room for
-  // a slow frame. Any key going down in between ends it sooner.
-  const JOURNAL_PRESS_MS = 1000;
-  // An Escape this close before J went down with it.
-  const JOURNAL_PAUSE_MS = 150;
-  // A book still up this long after it was shut is asked once more, and one
-  // still up after the second is given up on and said in the log.
-  const JOURNAL_AGAIN_MS = 1000;
-  const JOURNAL_WATCH_MS = 2000;
-  let journalPanelIn = false;
-  let journalPressAt = 0;
-  let journalPauseAt = 0;
-  let journalShutAt = 0;
-  let journalLag = 0;
-  let journalAsked = 0;
-  let journalGone = false;
-  // When the book's menuOpen came (0 once its menuClose has), and whether it
-  // was up already when J was heard. See the note on shutJournalForJ below.
-  let journalOpenAt = 0;
-  let journalUpAtPress = false;
-
-  // The key code is the fallback for an event that arrives without a name,
-  // the same as the jump and sprint probe.
-  function gameJournalPress(e) {
-    if (e.userEventName) { return e.userEventName === 'Journal'; }
-    try { return sp.Input.getMappedKey('Journal', 0) === e.code; } catch (err) { return false; }
+  /* The portrait bridge is lifted out by game/tests/test-mechanics-admin-esc-menu.js */
+  // >>> character portrait: begin >>>
+  // The browser asks only for its own authenticated Character tab. Native
+  // work happens in update, where game calls are available, and keeps a
+  // reversible camera lease. No network movement or actor rotation is sent.
+  let portraitProfile = 0;
+  let portraitAngle = Math.PI;
+  let portraitNative = false;
+  let portraitStatus = '';
+  let portraitHole = [];       // where the page has the hole: its middle, width and height, in shares of the screen
+  let portraitKept = false;    // the picture of this opening is on this machine
+  /* The picture kept from the last time, to the page: nothing here until the first one is. */
+  function sendPortraitPicture(profile) {
+    let picture = null;
+    try { picture = require('fs').readFileSync('Data/Platform/thornswood-portrait-' + profile + '.jpg'); }
+    catch (e) { return; }
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.setPortraitPicture(' + profile + ',"data:image/jpeg;base64,' + picture.toString('base64') + '")');
   }
-
-  // Every key that goes down, J included, from the key handler below.
-  function journalKeyDown(e) {
-    journalPressAt = 0;
-    journalUpAtPress = false;
-    journalShutAt = 0;
-    if (e.userEventName === 'Pause' || (!e.userEventName && e.code === ESC)) {
-      journalPauseAt = Date.now();
+  function portraitPanel(profile, live) {
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.setPortrait('+profile+','+!!live+')');
+  }
+  function stopPortrait() {
+    if (portraitProfile) portraitPanel(portraitProfile,false);
+    portraitProfile=0; portraitStatus='';
+  }
+  function portraitMessage(what) {
+    if (what==='menu:portrait close' || what==='menu:closed' || what==='bridge is up') {
+      stopPortrait(); return;
+    }
+    const bits=what.split(' ');
+    if(bits[0]!=='menu:portrait')return;
+    const profile=Number(bits[2]);
+    if(!Number.isSafeInteger(profile)||profile<1||profile!==PROFILE)return;
+    if(bits[1]==='open' && bits.length===7) {
+      const hole=bits.slice(3).map(Number);
+      if(!hole.every(n=>n>0&&n<1))return;
+      if(profile!==portraitProfile){stopPortrait();portraitProfile=profile;portraitAngle=Math.PI;portraitKept=false;sendPortraitPicture(profile);}
+      portraitHole=hole;
+    } else if(bits[1]==='turn' && bits.length===4 && profile===portraitProfile) {
+      const angle=Number(bits[3]);if(Number.isFinite(angle)&&Math.abs(angle)<=2*Math.PI)portraitAngle=angle;
     }
   }
-
-  // Our J, after journalKeyDown: the game took this same press as its own
-  // journal, so the book that opens next is shut.
-  function journalKeyPressed(e) {
-    if (!journalPanelIn || !gameJournalPress(e)) { return; }
-    if (Date.now() - journalPauseAt < JOURNAL_PAUSE_MS) { return; }
-    journalPressAt = Date.now();
-    // Up already, and new: this J opened it. Shut in the next update (#958,
-    // the note on shutJournalForJ below).
-    let up = false;
-    try { up = !!sp.Ui.isMenuOpen(JOURNAL_MENU); } catch (err) { up = false; }
-    journalUpAtPress = up && (!journalOpenAt || Date.now() - journalOpenAt < JOURNAL_PRESS_MS);
-  }
-
-  function shutJournal() {
-    journalAsked++;
-    try { sp.TESModPlatform.closeMenu(JOURNAL_MENU); return true; }
-    catch (err) { say('J: closeMenu threw on the game\'s journal: ' + err); return false; }
-  }
-
-  sp.on('browserMessage', guard('journal panel', (event) => {
-    const a = event && event.arguments;
-    if (!a || a[0] !== 'thornswood-front') { return; }
-    // The panel opening says it is in as well, for this file coming back
-    // after the page had already said ready.
-    if (a[1] === 'journal:ready' || a[1] === 'journal:opened') { journalPanelIn = true; }
-    // A page that reloads has lost the panel until it is put back.
-    if (a[1] === 'bridge is up') { journalPanelIn = false; }
+  sp.on('browserMessage',guard('portrait message',(event)=>{
+    const args=event&&event.arguments;
+    if(args&&args[0]==='thornswood-front')portraitMessage(String(args[1]||''));
   }));
-
-  /*
-    J NEVER REACHES THE GAME'S JOURNAL. Issue 1016.
-
-    Patrick, 28 September, after #958 shut the book in the next update: "Don't
-    accept the flash make the game client change." The book was still drawn
-    for a frame or two, because the game opens it on the press before any
-    plugin hears J.
-
-    The fork's client keeps a list of keys the game's menu opener does not
-    see (MenuOpenKeyBlocks in platform_lib, hooked into MenuOpenHandler in
-    MenuOpenKeyBlockHook.cpp). While our panel is in and the overlays are
-    ready, our key going down as the game's 'Journal' control is on it, so
-    the game never asks for its book and nothing is drawn. This file still
-    hears J in buttonEvent.
-
-    Only as 'Journal': Escape goes down as 'Pause' and opens the System page
-    as always. Somebody who moved the game's journal off J keeps it on their
-    key, and somebody who moved ours off J gets the game's journal on J.
-
-    Not while one of the game's own menus is up (KEYBOARD_MENUS, the Journal
-    Menu among them): there J is the game's as it always was, which is also
-    when the key handler below leaves ours shut. So J in the inventory still
-    opens the game's quest log, and J on the System page closes it.
-
-    Checked every frame against a boolean, and the client is told only when
-    it changes. null at load, so a reloaded plugin sets the client's list
-    whatever an earlier copy left in it.
-  */
-  let journalKeyKept = null;
-  let journalKeySaid = false;
-  function keepJournalKey(on) {
-    if (journalKeyKept === on) { return; }
-    journalKeyKept = on;
-    try { sp.setMenuOpenKeyBlocked('Journal', JOURNAL_KEY, on, KEYBOARD_MENUS); }
-    catch (err) {
-      if (!journalKeySaid) { journalKeySaid = true; say('J: the client could not keep J from the game: ' + err); }
+  sp.on('update',guard('portrait camera',()=>{
+    if(portraitProfile && (!T.ready||portraitProfile!==PROFILE||skillsCreating||choiceUp()||
+      !globalThis.__thornswoodInWorld||!T.hasFocus('menu')||busyMenuOpen())) {
+      // menu:opened and the initial portrait open are delivered in one page turn;
+      // focus has a frame of latency. Wait until it is acquired before starting.
+      if(portraitNative||portraitStatus==='live'||!T.ready||portraitProfile!==PROFILE||skillsCreating||choiceUp()||!globalThis.__thornswoodInWorld||busyMenuOpen())stopPortrait();
+      else return;
     }
-  }
-
-  sp.on('update', guard('journal key kept', () => {
-    keepJournalKey(journalPanelIn && !!T.ready);
-  }));
-
-  /*
-    SHUT AS SOON AS IT IS UP, NOT WHEN ITS menuOpen COMES. Issue 958.
-
-    Patrick on dev, 28 September: "J now opens the vanilla journal first".
-    His log from that session: "J: the game's journal opened 37ms after the
-    press and was gone 41ms after it was shut". The book is in the game's
-    menu stack well before its menuOpen reaches this file (P found the magic
-    menu already up at the press in the same log), so waiting for the event
-    kept the book on screen for 37ms that did not need to be. So a book that
-    is up already when J is heard is shut in the next update, which still
-    lets an Escape that went down in the same frame end J's claim first.
-    menuOpen stays the path for a book that is not up at the press: one that
-    turns up between frames may be Escape's, whose key has not been heard
-    yet, and its menuOpen comes after that key does. A book whose menuOpen
-    came longer ago than JOURNAL_PRESS_MS was up before J, and is left alone.
-
-    This makes the book's time on screen shorter, not nothing: the game opens
-    its book on the same press before any plugin hears it. Since issue 1016
-    the client keeps J from the game (keepJournalKey above), so this is only
-    for a book that opens anyway.
-  */
-  // upAlready: the book was up when J was heard, so it opened with the press.
-  function shutJournalForJ(upAlready) {
-    journalLag = upAlready ? 0 : Date.now() - journalPressAt;
-    journalPressAt = 0;
-    journalUpAtPress = false;
-    journalAsked = 0;
-    journalGone = false;
-    if (shutJournal()) { journalShutAt = Date.now(); }
-  }
-
-  sp.on('menuOpen', guard('journal shut', (e) => {
-    if (!e || e.name !== JOURNAL_MENU) { return; }
-    journalOpenAt = Date.now();
-    if (hallDoorEscapeAt && journalOpenAt - hallDoorEscapeAt < JOURNAL_PRESS_MS) {
-      hallDoorEscapeAt = 0;
-      shutJournal();
+    // The engine that keeps the picture is the one that can stand the character in the hole.
+    if(typeof sp.saveCharacterPortrait!=='function'){
+      if(portraitProfile&&portraitStatus!=='unavailable'){portraitStatus='unavailable';portraitPanel(portraitProfile,false);}
       return;
     }
-    if (!journalPressAt) { return; }
-    if (Date.now() - journalPressAt > JOURNAL_PRESS_MS) { journalPressAt = 0; return; }
-    shutJournalForJ();
+    if(!portraitProfile){
+      if(portraitNative){try{sp.setCharacterPortraitCamera(null);}finally{portraitNative=false;}}
+      return;
+    }
+    if(portraitStatus==='unavailable')return;
+    let state;
+    try {state=sp.setCharacterPortraitCamera(portraitAngle,...portraitHole);portraitNative=state==='live'||state==='pending';}
+    catch(err){
+      log('Character portrait camera could not be shown:',err);
+      try{sp.setCharacterPortraitCamera(null);}catch(closeError){log('Could not restore portrait camera:',closeError);}
+      portraitNative=false;state='unavailable';
+    }
+    if(state!==portraitStatus){portraitStatus=state;portraitPanel(portraitProfile,state==='live');}
+    // Kept once an opening, facing the camera; the engine answers true once they stand in the hole.
+    if(state==='live'&&!portraitKept&&portraitAngle===Math.PI)portraitKept=sp.saveCharacterPortrait(portraitProfile);
+  }));
+  sp.on('preLoadGame',guard('portrait before load',stopPortrait));
+  sp.on('loadGame',guard('portrait after load',stopPortrait));
+  sp.on('mainMenuOpened',guard('portrait at title',stopPortrait));
+  // <<< character portrait: end <<<
+
+  /* The Esc menu block is lifted out by game/tests/test-mechanics-admin-esc-menu.js */
+  // >>> esc menu: begin >>>
+  const ESC_PASS_MS = 5000;
+  let escMenuIn = false;     // the menu page said ready
+  let escMenuHas = false;    // and that it has a tab for this person
+  let escPassUntil = 0;      // until then, Escape is Skyrim's
+  let escKeyKept = null;
+  let escKeySaid = false;
+
+  function keepEscKey(on) {
+    if (escKeyKept === on) { return; }
+    escKeyKept = on;
+    try { sp.setMenuOpenKeyBlocked('Pause', ESC, on, KEYBOARD_MENUS); }
+    catch (err) {
+      if (!escKeySaid) { escKeySaid = true; say('Esc menu: the client could not keep Escape from the game: ' + err); }
+    }
+  }
+
+  sp.on('update', guard('esc menu key kept', () => {
+    keepEscKey(((escMenuIn && escMenuHas) || skillsCreating) && !!T.ready && Date.now() >= escPassUntil);
   }));
 
-  sp.on('menuClose', guard('journal closed', (e) => {
-    if (e && e.name === JOURNAL_MENU) { journalOpenAt = 0; }
+  sp.on('browserMessage', guard('esc menu', (event) => {
+    const a = event && event.arguments;
+    if (!a || a[0] !== 'thornswood-front') { return; }
+    const what = String(a[1] || '');
+    if (what === 'bridge is up') { escMenuIn = false; escMenuHas = false; menuAvailableTabs = []; return; }
+    if (what === 'menu:ready') { escMenuIn = true; log('the Esc menu is in'); settingsToPage(''); return; }
+    if (what.indexOf('esc menu did not open: ') === 0) { log(what); return; }
+    if (what === 'menu:has 1' || what === 'menu:has 0') {
+      escMenuIn = true;
+      escMenuHas = what === 'menu:has 1';
+      log('Esc menu: ' + (escMenuHas ? 'has a tab, so Escape opens it' : 'no tab, so Escape is Skyrim\'s'));
+      return;
+    }
+    if (what.indexOf('menu:tabs ') === 0) {
+      menuAvailableTabs = what.slice('menu:tabs '.length).split(',').filter(function (key) {
+        return isTabKey(key);
+      });
+      return;
+    }
+    if (what === 'menu:settings') { settingsToPage(''); return; }
+    if (what === 'menu:opened' || what === 'menu:map opened') { T.claimFocus('menu', true); return; }
+    if (what === 'menu:closed' || what === 'menu:map closed') { T.claimFocus('menu', false); return; }
+    // Change character (#3128); the wait itself runs in update.
+    if (what === 'menu:switch') { switchAsked = true; return; }
+    if (what === 'menu:whisper') { wantTyping(true, '/w '); return; }
+    if (what === 'menu:escape') { escPassUntil = Date.now() + ESC_PASS_MS; return; }
   }));
 
-  sp.on('update', guard('journal up', () => {
-    if (!journalPressAt || !journalUpAtPress) { return; }
-    journalUpAtPress = false;
-    let up = false;
-    try { up = !!sp.Ui.isMenuOpen(JOURNAL_MENU); } catch (err) { up = false; }
-    if (up) { shutJournalForJ(true); }
-  }));
-
+  // From the key handler, for Escape: true when it opened the menu.
+  function escMenuPress(e) {
+    if (!escMenuIn || !escMenuHas) { return false; }
+    if (e.userEventName && e.userEventName !== 'Pause') { return false; }
+    if (escPassUntil && Date.now() < escPassUntil) { escPassUntil = 0; return false; }
+    escPassUntil = 0;
+    if (anyClaim() || manualFocusSince || busyMenuOpenNow()) { return false; }
+    try { if (sp.browser.isFocused()) { return false; } } catch (err) { return false; }
+    T.js('try{if(window.thornswoodMenu){window.thornswoodMenu.inFront(' + JSON.stringify(personInFront()) + ');window.thornswoodMenu.open();}}catch(e){window.skyrimPlatform.sendMessage("thornswood-front","esc menu did not open: "+e);}');
+    return true;
+  }
   /*
-    AFTER THE SHUT: THE BOOK WENT, AND THE CURSOR STAYED WITH OURS.
-
-    Watched for two seconds after a shut and at no other time.
-
-    The book going is measured, not assumed: one line in the log says how
-    long after J it opened and how long after the shut it was gone, which is
-    the flash somebody might see. A book still up a second after the shut is
-    asked once more, because a book left open behind ours is the thing this
-    block is for, and one still up after two seconds is said in the log.
-
-    The cursor is not this block's business any more (#2384). The book
-    taking the Cursor Menu down with it as it closes, under a panel of ours
-    that holds focus, is answered in the fork, from the Cursor Menu's close
-    event (BrowserApiTilted.cpp, CursorFocus.h).
+    Escape while the character is still being made: the creation panel, if it
+    is not up already. It has no close of its own then, so this is for one that
+    went away with its page.
   */
-  sp.on('update', guard('journal after', () => {
-    if (!journalShutAt) { return; }
-    const since = Date.now() - journalShutAt;
-    try {
-      if (sp.Ui.isMenuOpen(JOURNAL_MENU)) {
-        if (since > JOURNAL_WATCH_MS) {
-          journalShutAt = 0;
-          say('J: the game\'s journal is still open ' + since + 'ms after it was shut, asked ' +
-              journalAsked + ' times');
-        } else if (since > JOURNAL_AGAIN_MS && journalAsked < 2) {
-          shutJournal();
+  function creationPress() {
+    if (!skillsCreating || anyClaim() || manualFocusSince || busyMenuOpenNow()) { return false; }
+    T.js('try{window.thornswoodSkills&&window.thornswoodSkills.open();}catch(e){}');
+    return true;
+  }
+  // <<< esc menu: end <<<
+
+  // How big you are and what you carry, for Health, while the menu is up: only this game knows it.
+  let bodySaid = '';
+  let bodyAt = 0;
+  sp.on('update', guard('body size', () => {
+    if (!T.hasFocus('menu')) { bodySaid = ''; return; }
+    if (Date.now() - bodyAt < 1000) { return; }
+    bodyAt = Date.now();
+    const me = sp.Game.getPlayer();
+    const base = me && sp.ActorBase.from(me.getBaseObject());
+    if (!base) { return; }
+    const size = JSON.stringify({ height: Math.round(me.getScale() * base.getHeight() * 100) / 100, weight: base.getWeight(),
+      carrying: me.getActorValue('InventoryWeight'), most: me.getActorValue('CarryWeight') });
+    if (size === bodySaid) { return; }
+    bodySaid = size;
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.build(' + size + ');');
+  }));
+
+  // ----------------------------------------- Skyrim's menus on our keys --
+  /*
+    A KEY OF OURS IS OURS ALONE. / is Skyrim's Quick Stats, P its Quick Magic
+    and J its Journal, and a person can put any of our panels on any of its
+    menu keys (Settings, Panel keys). The game's own menu opener has the same
+    press before any plugin hears it, so its menu was drawn for a frame or two
+    and then shut (#957, #958, Patrick on #1016: "Don't accept the flash make
+    the game client change").
+
+    So the client keeps a list of presses the opener does not see, by the key
+    and the name the game gives it (setMenuOpenKeyBlocked, MenuOpenKeyBlocks in
+    the fork), and this puts our keys on it while each one is ours to use:
+
+      the keys for the world, / among them     once the overlays are ready
+      a panel's keys                           while the Esc menu has that tab
+      the look prompt's keys                   while somebody is under the crosshair
+
+    The list knows a key and not what is held with it, and Skyrim's opener
+    takes J with Shift as it takes J. So a panel's key and the look prompt's are
+    on it only while exactly what they are set with is held: Shift+J is ours
+    from Shift going down to Shift coming up, and plain J stays Skyrim's. Not
+    while one of the game's own menus is up (KEYBOARD_MENUS): there every key is
+    the game's.
+    Escape is keepEscKey's, above, since it is the game's again on the second
+    press.
+
+    Looked at every frame against what the last answer was made from, and the
+    client is told only what changed.
+  */
+  const GAME_MENU_CONTROLS = ['Journal', 'Quick Stats', 'Quick Magic', 'Quick Inventory', 'Quick Map', 'Tween Menu', 'Wait'];
+  let menuKeysKept = null;     // the keys on the client's list, or null before the first look
+  let menuKeysFrom = [];       // what they were worked out from
+  let menuKeysSaid = false;
+  const MODIFIER_KEYS = [42, 54, 29, 157, 56, 184];   // Shift, Ctrl and Alt, both of each
+  let modifiersHeld = 0;       // what actionChord adds to a key pressed now
+
+  function ourMenuKeys() {
+    const out = {};
+    if (!T.ready) { return out; }
+    const add = function (code) { if (code > ESC && code < 256) { out[code] = true; } };
+    const chord = function (code) { if (code - code % 1024 === modifiersHeld) { add(code % 1024); } };
+    Object.keys(SETTINGS_KEYS).forEach(function (name) {
+      if (KEY_PLACES[name] || name === 'CloseGameKey') { return; }
+      add(iniNumber(ini, name, SETTINGS_KEYS[name]));
+      add(iniNumber(ini, name + '2', 0));
+    });
+    if (escMenuIn && escMenuHas) {
+      const tabs = menuTabBindings();
+      menuAvailableTabs.forEach(function (key) { (tabs[key] || []).forEach(chord); });
+    }
+    if (lookingAt) {
+      const look = lookActionState();
+      Object.keys(LOOK_ACTIONS).forEach(function (id) { chord(look.keys[id]); chord(look.others[id]); });
+    }
+    return out;
+  }
+
+  function keepMenuKeys() {
+    // Asked for only while one is held: the key handler below hears it go down.
+    if (modifiersHeld) { modifiersHeld = actionChord({ code: 0 }); }
+    const from = [!!T.ready, escMenuIn && escMenuHas, menuAvailableTabs, !!lookingAt, ini, modifiersHeld];
+    if (menuKeysKept && from.every(function (v, n) { return v === menuKeysFrom[n]; })) { return; }
+    menuKeysFrom = from;
+    const want = ourMenuKeys();
+    const had = menuKeysKept || {};
+    const tell = function (code, on) {
+      GAME_MENU_CONTROLS.forEach(function (control) {
+        try { sp.setMenuOpenKeyBlocked(control, code, on, KEYBOARD_MENUS); }
+        catch (err) {
+          if (!menuKeysSaid) { menuKeysSaid = true; say('the client could not keep our keys from the game\'s menus: ' + err); }
         }
-        return;
-      }
-      if (!journalGone) {
-        journalGone = true;
-        say('J: the game\'s journal opened ' + journalLag + 'ms after the press and was gone ' +
-            since + 'ms after it was shut');
-      }
-      journalShutAt = 0;
-    } catch (err) { journalShutAt = 0; }
-  }));
-
-  // ---------------------------------------------- mod settings menus (#488)
-  /*
-    WHAT A MOD SETTINGS MENU CHANGED, SENT TO THE SERVER TO KEEP.
-
-    A classic SkyUI menu keeps its choices in the save, and there is no save
-    here, so Apocalypse, AHZmoreHUD, atlas map markers, Skyrim Unbound and
-    chfshVariousActions started from their defaults every session (Atlas
-    leaves the collection with revision 6, #3649, and its menu is no longer
-    kept). What a menu writes into a GLOB record can be read from here and put
-    back, and those are the 78 below, out of scripts\mods\Audit-ModMenus.js -v: plugin,
-    editor id, and the id inside the plugin, which does not move when the load
-    order does. The gamemode keeps the same table (test-mod-settings.js checks
-    the two agree) and refuses any name that is not in it.
-
-    READ WHEN THE JOURNAL OPENS AND CLOSES, where the menus live, and once a
-    minute for the few a hotkey flips (AHZmoreHUD's widget toggle). Never per
-    frame: a read is 78 native calls. Only what moved since the last read is
-    sent, as /modset Name=value lines over the chat socket like /place, packed
-    under the 400 characters the voice service keeps of a line.
-
-    PUTTING THEM BACK IS THE SERVER'S: an updateOwner script on the
-    thornswoodModSettings property sets each global when the character comes
-    in. When that lands after the first read here, the next read sees the
-    restored values as moved and sends them back, which changes nothing.
-
-    Runtime ids are kept, never forms: a form does not outlive its frame (see
-    fireIdList).
-  */
-  const MOD_GLOBALS = {
-    'Apocalypse - Magic of Skyrim.esp': {
-      WB_Alteration_ThrummingStone_Global_Delay: 0xa6ec1,
-      WB_Alteration_TranasasReversal_Global_XP: 0x98ff9,
-      WB_Alteration_Undermine_Global_Mult: 0x98ffc, WB_Alteration_Undermine_Global_XP: 0x98ffb,
-      WB_Conjuration_AtronachMark_Global_XP: 0x3ba29,
-      WB_Conjuration_ConjureAvengingWraith_Global_Mult: 0x17aaf,
-      WB_Conjuration_ConjureDremoraAssassin_Global_Health: 0x1a60d,
-      WB_Conjuration_ConjureLich_Global_Cost: 0x1b649,
-      WB_Conjuration_ConjureLich_Global_Cost_DualCast: 0x1b64a,
-      WB_Destruction_ShockScythe_Global_Threshold: 0x24e48,
-      WB_Destruction_Shockbloom_Global_Percentage: 0x2283f,
-      WB_Destruction_Shockbloom_Global_XP: 0x3996f, WB_General_Global_XP: 0x43cef,
-      WB_Illusion_Counterspell_Global_Percentage: 0x207bd,
-      WB_Illusion_EmpathicAgony_Global_XP: 0x321bd, WB_Illusion_Global_AllowNNPC: 0x40bef,
-      WB_Illusion_HarrowingDirge_Global_Percentage: 0x20d36,
-      WB_Illusion_HarrowingDirge_Global_XP: 0x30c19, WB_Illusion_Lobotomize_Global_Mult2: 0x73b52,
-      WB_Illusion_Lobotomize_Global_XP: 0x71ad2, WB_Illusion_MagickaVoid_Global_XP: 0x71ad5,
-      WB_Illusion_MimicsCloak_Global_XP: 0x30c1f, WB_Illusion_PaleMoon_Global_Drain: 0x32c8f,
-      WB_Illusion_ScreamOfPain_Global_XP: 0x321b9,
-      WB_Restoration_Bloodseeker_Global_Mult: 0x71ad7,
-      WB_Restoration_Bloodseeker_Global_XP: 0x71ad6,
-      WB_Restoration_CullingRune_Global_Threshold: 0x3527a,
-      WB_Restoration_CullingRune_Global_XP: 0x35279,
-      WB_Restoration_FingerOfDeath_Global_Percentage: 0x1e196,
-      WB_Restoration_KingsHeart_Global_EnableCraftingSkills: 0xba90a,
-      WB_Restoration_WellingBlood_Global_Threshold: 0x1fcd4
-    },
-    'AHZmoreHUD.esp': {
-      AHZActivationMode: 0x145b4, AHZBottomWidgetRightAligned: 0x10513,
-      AHZBottomWidgetScale: 0x1b15b, AHZBottomWidgetXPercent: 0xdf5e,
-      AHZBottomWidgetYPercent: 0xdf5f, AHZDisplayDelay: 0x227b9, AHZEffectsWidgetStyle: 0x10fd9,
-      AHZEnemyLevelMax: 0x1e72a, AHZEnemyLevelMin: 0x1e72b, AHZHotKey: 0x145b3,
-      AHZHotkeyToggles: 0x16604, AHZIconSize: 0x25d94, AHZIngredientsWidgetStyle: 0x10fda,
-      AHZInventoryWidgetRightAligned: 0x10514, AHZInventoryWidgetScale: 0x1b15d,
-      AHZInventoryWidgetXPercent: 0xffaf, AHZInventoryWidgetYPercent: 0xffb0,
-      AHZShowBookSkill: 0x1507a, AHZShowBooksRead: 0x11aa1, AHZShowBottomWidget: 0x9963,
-      AHZShowBottomWidgetAlways: 0x242a2, AHZShowEffectsWidget: 0x10fdb,
-      AHZShowEnchantmentKnown: 0x1ec8d, AHZShowEnemyHealthStats: 0x24d6c,
-      AHZShowEnemyLevel: 0x1d1a5, AHZShowEnemyMagickaMeter: 0x24d68,
-      AHZShowEnemyMagickaStats: 0x24d6b, AHZShowEnemySoulLevel: 0x24805,
-      AHZShowEnemyStaminaMeter: 0x24d69, AHZShowEnemyStaminaStats: 0x24d6a,
-      AHZShowIngredientWidget: 0x22ed, AHZShowInventoryCount: 0xffae,
-      AHZShowInventoryCountWithZero: 0x25831, AHZShowTargetWeight: 0x155dd, AHZShowVW: 0x19112,
-      AHZShowWeightClass: 0x11aa2, AHZSideWidgetScale: 0x1b15c, AHZSideWidgetXPercent: 0xdf61,
-      AHZSideWidgetYPercent: 0xdf60, AHZToggleState: 0x14b17
-    },
-    'Skyrim Unbound.esp': {
-      DelayDragonLevel1: 0x1209c, DelayDragonLevel2: 0x1209d, DelayDragonMax: 0xfae4,
-      DelayDragonMin: 0xfae3, UnlockShouts: 0x1209b, WhiterunThanePrerequisite: 0xb8eb5e
-    },
-    'chfshVariousActions.esp': {
-      chfshVAMenuHotkey: 0x539c
-    }
-  };
-  const MOD_LINE = 380;          // the voice service keeps 400 characters of a line
-  const MOD_LINES_AT_ONCE = 8;   // tellServer holds 20 lines, so leave room
-  const MOD_AGAIN_MS = 5000;     // what did not fit goes this much later
-  const MOD_BEAT_MS = 60000;
-  let modIds = null;     // [name, runtime id], resolved once
-  let modSeen = null;    // name -> the value last read or sent
-  let modAgainAt = 0;
-  let modBeatAt = 0;
-
-  function modIdList() {
-    if (modIds) { return modIds; }
-    const out = [];
-    let total = 0;
-    for (const file in MOD_GLOBALS) {
-      if (!Object.prototype.hasOwnProperty.call(MOD_GLOBALS, file)) { continue; }
-      const rows = MOD_GLOBALS[file];
-      for (const name in rows) {
-        if (!Object.prototype.hasOwnProperty.call(rows, name)) { continue; }
-        total++;
-        try {
-          const form = sp.Form.from(sp.Game.getFormFromFile(rows[name], file));
-          const id = form ? form.getFormID() : 0;
-          if (id) { out.push([name, id]); }
-        } catch (e) { }
-      }
-    }
-    // Nothing at all means the data is not loaded yet: ask again next time.
-    if (!out.length) { return []; }
-    modIds = out;
-    log('mod settings: ' + out.length + ' of ' + total + ' globals found');
-    return modIds;
-  }
-
-  function modRead() {
-    const ids = modIdList();
-    if (!ids.length) { return null; }
-    const now = {};
-    for (let i = 0; i < ids.length; i++) {
-      try {
-        const gv = sp.GlobalVariable.from(sp.Game.getFormEx(ids[i][1]));
-        const v = gv ? gv.getValue() : NaN;
-        if (typeof v === 'number' && isFinite(v)) { now[ids[i][0]] = v; }
-      } catch (e) { }
-    }
-    return now;
-  }
-
-  function modCheck() {
-    const now = modRead();
-    if (!now) { return; }
-    // The first read is where things stand, not a change.
-    if (!modSeen) { modSeen = now; return; }
-    const moved = [];
-    for (const name in now) {
-      if (Object.prototype.hasOwnProperty.call(now, name) && modSeen[name] !== now[name]) { moved.push(name); }
-    }
-    if (!moved.length) { return; }
-    const lines = [];
-    let line = '/modset';
-    let took = 0;
-    for (let i = 0; i < moved.length; i++) {
-      const pair = moved[i] + '=' + String(now[moved[i]]);
-      if (line.length + 1 + pair.length > MOD_LINE) {
-        lines.push(line);
-        line = '/modset';
-        if (lines.length >= MOD_LINES_AT_ONCE) { break; }
-      }
-      line += ' ' + pair;
-      modSeen[moved[i]] = now[moved[i]];
-      took++;
-    }
-    if (line !== '/modset') { lines.push(line); }
-    for (let i = 0; i < lines.length; i++) { tellServer(lines[i]); }
-    if (took < moved.length) { modAgainAt = Date.now() + MOD_AGAIN_MS; }
-    log('mod settings: sent ' + took + ' of ' + moved.length + ' changed value(s) in ' + lines.length + ' line(s)');
-  }
-
-  sp.on('menuOpen', guard('mod settings open', (e) => {
-    if (e && e.name === JOURNAL_MENU) { modCheck(); }
-  }));
-  sp.on('menuClose', guard('mod settings close', (e) => {
-    if (e && e.name === JOURNAL_MENU) { modCheck(); }
-  }));
-  sp.on('update', guard('mod settings beat', () => {
-    const t = Date.now();
-    if (modAgainAt && t >= modAgainAt) { modAgainAt = 0; modBeatAt = t; modCheck(); return; }
-    if (t - modBeatAt < MOD_BEAT_MS) { return; }
-    modBeatAt = t;
-    modCheck();
-  }));
-  // ---------------------------------------------- end mod settings menus
-
-  // ---------------------------------------------- QuickLoot's own file (#4511)
-  /*
-    QUICKLOOT'S MENU IS KEPT IN THE FILE QUICKLOOT ITSELF READS.
-
-    QuickLoot IE keeps every option of its menu in its script (QLIE_ShowInCombat,
-    the window, the columns, the keys) and nowhere else, except one file of its
-    own: Data\SKSE\Plugins\QuickLootIE\DefaultConfig.json, its ConfigPath. It
-    reads that file at the start of every session, which does run here
-    (QuickLootIE.log: OnConfigInit, then ImportSettings), and it writes it only
-    from its Export settings button. So nobody's file existed, the import found
-    nothing and loaded the defaults, and every change was gone next time.
-    Measured 26 Nov 2026 from its compiled scripts.
-
-    SO WHEN THE JOURNAL CLOSES, where its menu lives, the file is written the
-    way that button writes it: QuickLootIEMCM's five ExportSettings_ steps with
-    its own ConfigPath, one after another, then JsonUtil.Save. Not
-    ExportSettings itself, which ends in a message box. The steps are the
-    script's own Papyrus, which callNative cannot run, so runScriptFunction
-    (engine fork, Thornswood #4511) runs them and says when each returned.
-
-    NOT BEFORE ITS OWN IMPORT. OnConfigInit sets IsInitialLoad to False once it
-    has read the file; a journal closed before that would write the defaults
-    over what was kept. So nothing is written while IsInitialLoad is not False.
-
-    The launcher keeps the file with the person's settings on thornswood.net
-    (YourSettings.cs), the way it keeps the MCM Helper menus' files.
-  */
-  const QLIE_PLUGIN = 'QuickLootIE.esp';
-  const QLIE_QUEST = 0x1;          // MCMQuickLootIE, the quest the menu is on
-  const QLIE_SCRIPT = 'QuickLootIEMCM';
-  const QLIE_STEPS = ['ExportSettings_General', 'ExportSettings_Display', 'ExportSettings_Sorting',
-                      'ExportSettings_Controls', 'ExportSettings_Compatibility'];
-  let qlieQuestId = 0;
-  let qlieWriting = false;
-  let qlieAgain = false;
-
-  function qlieQuest() {
-    if (qlieQuestId) { return qlieQuestId; }
-    try {
-      const form = sp.Game.getFormFromFile(QLIE_QUEST, QLIE_PLUGIN);
-      qlieQuestId = form ? form.getFormID() : 0;
-    } catch (e) { qlieQuestId = 0; }
-    return qlieQuestId;
-  }
-
-  function qlieDone(why) {
-    qlieWriting = false;
-    log('quickloot settings: ' + (why || 'written'));
-    if (qlieAgain) { qlieAgain = false; qlieWrite(); }
-  }
-
-  function qlieWrite() {
-    if (qlieWriting) { qlieAgain = true; return; }
-    const quest = qlieQuest();
-    if (!quest) { return; }
-    if (sp.getScriptProperty(quest, QLIE_SCRIPT, 'IsInitialLoad') !== false) { return; }
-    const file = sp.getScriptProperty(quest, QLIE_SCRIPT, 'ConfigPath');
-    if (typeof file !== 'string' || !file) { log('quickloot settings: its menu has no ConfigPath'); return; }
-    qlieWriting = true;
-    let i = 0;
-    // Each step starts when the one before it has returned; any throw ends
-    // the run with what it said, so the next close can write again.
-    const next = (ran) => {
-      try {
-        if (!ran) { qlieDone(QLIE_STEPS[i - 1] + ' did not run, so nothing was saved'); return; }
-        if (i < QLIE_STEPS.length) {
-          sp.runScriptFunction(quest, QLIE_SCRIPT, QLIE_STEPS[i++], [file])
-            .then(next, (err) => qlieDone(QLIE_STEPS[i - 1] + ' failed, so nothing was saved: ' + err));
-          return;
-        }
-        const saved = !!sp.callNative('JsonUtil', 'Save', undefined, file, false);
-        qlieDone(saved ? '' : 'JsonUtil.Save did not write ' + file);
-      } catch (e) { qlieDone('stopped: ' + (e && e.message ? e.message : e)); }
+      });
     };
-    next(true);
+    // An earlier copy of this file may have left any of them on the list.
+    if (!menuKeysKept) { for (const code in SETTINGS_OFFERED) { if (code < 256 && !want[code]) { tell(Number(code), false); } } }
+    for (const code in had) { if (!want[code]) { tell(Number(code), false); } }
+    for (const code in want) { if (!had[code]) { tell(Number(code), true); } }
+    menuKeysKept = want;
   }
-
-  sp.on('menuClose', guard('quickloot settings close', (e) => {
-    if (e && e.name === JOURNAL_MENU) { qlieWrite(); }
-  }));
-  // ---------------------------------------------- end QuickLoot's own file
-
-  /*
-    / OPENS THE CHAT WITH A SLASH IN IT, AND ONLY THE CHAT.
-
-    Patrick, 27 September: "can we also make / pull up the text chat and enter
-    slash and not the vanilla skyrims skill tree thingg and only the chat".
-
-    / is the game's Quick Stats, the skill tree. The native client keeps
-    that control from its menu opener while our overlays are ready, before
-    the game can request StatsMenu. This file still hears the key and opens
-    chat with / typed. A separate rebound Quick Stats key stays available.
-    The shared watcher below remains a fallback for menus opened otherwise.
-
-    A tree that was already up before / went down is left alone, and so is
-    the /: in the tree, / is the game's key for closing it. The shutting is
-    ourKeyMenu's, below, which P uses for the magic menu the same way.
-  */
-  // ------------------------------------ the game's menu on one of our keys --
-  /*
-    A GAME MENU THAT OUR KEY OPENED IS SHUT. Issues 957 and 958.
-
-    P is the game's Quick Magic, and its menu is shut when this press opened
-    it. The same watcher handles a skill tree opened outside the native slash
-    block below. It follows the game's name for the press, so somebody who
-    moved Quick Stats or Quick Magic to another key keeps it there untouched.
-
-    WHAT WENT WRONG ON DEV, 28 September (Patrick's front log):
-      20:37:41.881 / seen, but StatsMenu is open
-      20:38:37.659 key 25 seen, but MagicMenu is open
-    The game has its menu in the stack by the time this file hears the key,
-    and the menuOpen event that says so comes later: the J block's line from
-    the same session measures it, "the game's journal opened 37ms after the
-    press". The / code asked isMenuOpen at the press, found the tree up, had
-    no menuOpen yet to say it was new, and took it for a tree that was up
-    before /. P had no shutting at all, so the magic menu it opened made the
-    menu check refuse the party window.
-
-    So a menu counts as opened by this press when it is up and its menuOpen
-    has not come yet, or came within PRESS_MS. One that opened longer ago was
-    up before the press, and the key is the game's.
-
-    A menu up at the press is shut in the next update rather than inside the
-    key handler, so any other key that went down in the same frame (Escape
-    above all) still ends the claim first. A menu not up at the press is shut
-    at its menuOpen, never by asking in an update: a menu that turns up in
-    the stack between frames may be Escape's, whose key this file has not
-    heard yet, and the menuOpen comes after that key does.
-
-    A menu still up a second after the shut is asked once more, and one still
-    up after two is said in the log and left.
-  */
-  const OUR_KEY_PRESS_MS = 1000;
-
-  function ourKeyMenu(menu, control, key, what) {
-    let openAt = 0;     // when its menuOpen came, 0 once its menuClose has
-    let pressAt = 0;    // our key went down and the game took it as control
-    let upAtPress = false;  // and the menu was already up when it did
-    let shutAt = 0;
-    let asked = 0;
-
-    function took(e) {
-      if (e.userEventName) { return e.userEventName === control; }
-      try { return sp.Input.getMappedKey(control, 0) === e.code; } catch (err) { return false; }
-    }
-    function up() {
-      try { return !!sp.Ui.isMenuOpen(menu); } catch (err) { return false; }
-    }
-    function fresh() { return !openAt || Date.now() - openAt < OUR_KEY_PRESS_MS; }
-    function shut() {
-      pressAt = 0;
-      upAtPress = false;
-      asked++;
-      // The clock runs from the first ask, so asking again does not restart it.
-      if (asked === 1) { shutAt = Date.now(); }
-      try { sp.TESModPlatform.closeMenu(menu); }
-      catch (err) { say(key + ': closeMenu threw on ' + what + ': ' + err); shutAt = 0; }
-    }
-
-    sp.on('menuOpen', guard(key + ' menu open', (e) => {
-      if (!e || e.name !== menu) { return; }
-      openAt = Date.now();
-      if (!pressAt) { return; }
-      const lag = openAt - pressAt;
-      pressAt = 0;
-      if (lag > OUR_KEY_PRESS_MS) { return; }
-      asked = 0;
-      shut();
-    }));
-    sp.on('menuClose', guard(key + ' menu close', (e) => {
-      if (e && e.name === menu) { openAt = 0; }
-    }));
-    sp.on('update', guard(key + ' menu after', () => {
-      if (pressAt && upAtPress) {
-        upAtPress = false;
-        if (up()) { asked = 0; shut(); }
-      }
-      if (!shutAt) { return; }
-      const since = Date.now() - shutAt;
-      if (!up()) { shutAt = 0; return; }
-      if (since > 2000) {
-        shutAt = 0;
-        say(key + ': ' + what + ' is still open ' + since + 'ms after it was shut, asked ' + asked + ' times');
-      } else if (since > 1000 && asked < 2) {
-        shut();
-      }
-    }));
-
-    return {
-      // The menu's name when this press has it up already, so the menu
-      // check lets ours open over it; '' otherwise.
-      openedBy: function (e) { return took(e) && up() && fresh() ? menu : ''; },
-      // Ours opens on this press: the game's menu goes, now or when it opens.
-      shutFor: function (e) {
-        if (!took(e)) { return; }
-        pressAt = Date.now();
-        upAtPress = up() && fresh();
-      },
-      // Any key going down ends the last press's claim.
-      keyDown: function () { pressAt = 0; upAtPress = false; }
-    };
-  }
-
-  const STATS_MENU = 'StatsMenu';
-  // The native MenuOpenHandler hook rejects this control before Skyrim asks
-  // for StatsMenu. Closing a menu after buttonEvent cannot prevent a flash.
-  // Both names and codes must match, so a separate rebound skill key remains
-  // the game's. Existing game menus retain their own keyboard handling.
-  let commandKeyKept = null;
-  let commandKeySaid = false;
-  function keepCommandKey(on) {
-    if (commandKeyKept === on) { return; }
-    commandKeyKept = on;
-    try {
-      sp.setMenuOpenKeyBlocked('Quick Stats', COMMAND_KEY, on, KEYBOARD_MENUS);
-    } catch (err) {
-      if (!commandKeySaid) {
-        commandKeySaid = true;
-        say('/: the client could not keep the skill key from the game: ' + err);
-      }
-    }
-  }
-  // Reset an earlier plugin copy's entry, and track overlay availability.
-  keepCommandKey(!!T.ready);
-  sp.on('update', guard('command key kept', () => {
-    keepCommandKey(!!T.ready);
+  sp.on('update', guard('our keys kept from the game\'s menus', keepMenuKeys));
+  sp.on('buttonEvent', guard('shift, ctrl and alt', (e) => {
+    if (e.isDown && MODIFIER_KEYS.indexOf(e.code) >= 0) { modifiersHeld = actionChord({ code: 0 }); keepMenuKeys(); }
   }));
 
-  const statsOnSlash = ourKeyMenu(STATS_MENU, 'Quick Stats', '/', 'the skill tree');
-  const magicOnP = ourKeyMenu('MagicMenu', 'Quick Magic', 'P', 'the magic menu');
-
-  function commandKeyPressed(e) {
+  function commandKeyPressed() {
     if (claims.chat) { return; }
-    const busy = busyMenuOpenNow(statsOnSlash.openedBy(e));
+    const busy = busyMenuOpenNow();
     if (busy) { say('/ seen, but ' + busy + ' is open'); return; }
-    statsOnSlash.shutFor(e);
     say('/ seen, opening the chat with a slash in it');
     wantTyping(true, '/');
   }
@@ -9674,13 +10539,22 @@
     ['CFTO.esp', 0xaa09], ['CFTO.esp', 0xfb28], ['CFTO.esp', 0xfb24],
     ['CFTO.esp', 0x14c52], ['CFTO.esp', 0x2e1e6], ['CFTO.esp', 0x332f5],
     ['CFTO.esp', 0x332ed], ['CFTO.esp', 0x14c6e], ['CFTO.esp', 0x14c78],
-    ['CFTO.esp', 0x14c6c], ['Dragonborn.esm', 0x182ae], ['Dragonborn.esm', 0x2582b]
+    ['CFTO.esp', 0x14c6c], ['Dragonborn.esm', 0x182ae], ['Dragonborn.esm', 0x2582b],
+    ['Skyrim.esm', 0x13666], ['Skyrim.esm', 0x1403f], ['Skyrim.esm', 0x1367a],
+    ['Skyrim.esm', 0x13b69], ['Skyrim.esm', 0x13b77], ['Skyrim.esm', 0x1996c],
+    ['Skyrim.esm', 0x19a28], ['Skyrim.esm', 0x133af], ['Skyrim.esm', 0x350a7],
+    ['Skyrim.esm', 0x13475], ['Skyrim.esm', 0x136bb], ['Skyrim.esm', 0x136c3],
+    ['Skyrim.esm', 0x19c00], ['Skyrim.esm', 0x13627], ['Skyrim.esm', 0x14136],
+    ['Skyrim.esm', 0x13609], ['Dragonborn.esm', 0x18f15], ['Skyrim.esm', 0x1367c],
+    ['Skyrim.esm', 0x1364e]
   ];
   let rideDriverIds = null;
   let rideDriverNoneSaid = false;
 
   /*
-    THE RIDE PANEL WAITS FOR THE MOD'S CONVERSATION (#1635). The same E opens
+    THE RIDE PANEL REPLACES THE MOD'S CONVERSATION. Legacy views still wait;
+    a server-confirmed driver view closes that driver's vanilla Dialogue Menu.
+    The same E can open
     the carriage mod's own talk, the Dialogue Menu, and a panel that took the
     keyboard while that is up would leave the talk with no keys. So the
     panel is up only while no menu is. When the page says the server's view
@@ -9708,14 +10582,42 @@
   */
   const RIDE_REACH = 400;
   let rideDriver = 0;
+  let rideDriverServerId = 0;
+  let rideServerDriver = 0;
+  let rideResponseAt = 0;
+  let rideControl = false;
   let rideState = '';
   let rideWatchAt = 0;
 
+  // A kept placed NPC may be represented by a dynamic local actor. Use
+  // the verified press identity or the engine's extended remote reference.
+  function rideRef() {
+    if (!rideServerDriver) return sp.ObjectReference.from(sp.Game.getFormEx(rideDriver));
+    const toServer = globalThis.thornswoodSocialServerId;
+    const toClient = globalThis.thornswoodSocialClientId;
+    const read = (id) => id ? sp.ObjectReference.from(sp.Game.getFormEx(id >>> 0)) : null;
+    const matches = (ref) => ref && typeof toServer === 'function' &&
+      (Number(toServer(ref.getFormID() >>> 0)) >>> 0) === rideServerDriver;
+    if (rideDriver && rideDriverServerId === rideServerDriver) {
+      const pressed = read(rideDriver);
+      if (matches(pressed)) return pressed;
+    }
+    const aim = sp.Game.getCurrentCrosshairRef();
+    if (matches(aim)) return aim;
+    if (typeof toClient === 'function' && rideServerDriver < 0xff000000) {
+      const adopted = read(toClient(rideServerDriver + 0x100000000));
+      if (matches(adopted)) return adopted;
+    }
+    const mapped = typeof toClient === 'function' ? read(toClient(rideServerDriver)) : null;
+    return matches(mapped) ? mapped : null;
+  }
+
   function rideInReach() {
-    if (!rideDriver) { return false; }
+    if (rideControl) return true;
+    if (!rideDriver && !rideServerDriver) { return false; }
     try {
       const pc = sp.Game.getPlayer();
-      const ref = sp.ObjectReference.from(sp.Game.getFormEx(rideDriver));
+      const ref = rideRef();
       if (!pc || !ref) { return false; }
       const dx = pc.getPositionX() - ref.getPositionX();
       const dy = pc.getPositionY() - ref.getPositionY();
@@ -9732,11 +10634,28 @@
   function rideOpenIfFree() {
     if (rideState !== 'waiting') { return; }
     if (!rideInReach()) {
+      // The server's actor mapping can reach the client a frame after the view.
+      if (rideServerDriver && Date.now() - rideResponseAt < 1000) {
+        try { if (!rideRef()) return; } catch (err) { return; }
+      }
       rideState = '';
-      say('the ride panel is not opened: driver ' + (rideDriver >>> 0).toString(16) + ' is out of reach (' + rideApart() + ')');
+      say('the ride panel is not opened: driver ' + (rideServerDriver || rideDriver >>> 0).toString(16) + ' is out of reach (' + rideApart() + ')');
       return;
     }
     const busy = busyMenuOpenNow('');
+    if (busy === 'Dialogue Menu' && rideServerDriver) {
+      // A server-confirmed ride replaces only that NPC's obsolete dialogue.
+      let target = null;
+      try { target = sp.Game.getDialogueTarget(); } catch (err) { return; }
+      if (!target) return;
+      const mapped = rideRef();
+      if (!mapped || target.getFormID() !== mapped.getFormID()) return;
+      if (rideWaitSaid !== busy) {
+        rideWaitSaid = busy;
+        try { sp.TESModPlatform.closeMenu(busy); } catch (err) { rideWaitSaid = ''; }
+      }
+      return;
+    }
     if (busy) {
       if (rideWaitSaid !== busy) { rideWaitSaid = busy; say('the ride panel waits for the ' + busy + ' to close'); }
       return;
@@ -9747,10 +10666,10 @@
 
   // How far the driver pressed is, for the line above: a distance, or why none.
   function rideApart() {
-    if (!rideDriver) { return 'no driver kept'; }
+    if (!rideDriver && !rideServerDriver) { return 'no driver kept'; }
     try {
       const pc = sp.Game.getPlayer();
-      const ref = sp.ObjectReference.from(sp.Game.getFormEx(rideDriver));
+      const ref = rideRef();
       if (!pc) { return 'no character'; }
       if (!ref) { return 'he is not loaded'; }
       const dx = pc.getPositionX() - ref.getPositionX();
@@ -9801,9 +10720,10 @@
 
   function driverPress(e) {
     if (!e || e.userEventName !== 'Activate') { return false; }
-    if (claims.chat || busyMenuOpen()) { return false; }
+    if (claims.chat || busyMenuOpenNow('Dialogue Menu')) { return false; }
     let ref = null;
     try { ref = sp.Game.getCurrentCrosshairRef(); } catch (err) { ref = null; }
+    if (!ref) { try { ref = sp.Game.getDialogueTarget(); } catch (err) { ref = null; } }
     if (!ref || !isRideDriverRef(ref)) { return false; }
     let hex = '';
     let localId = 0;
@@ -9814,7 +10734,10 @@
       if (serverId) { hex = serverId.toString(16); }
     } catch (err) { hex = ''; }
     if (!hex) { return false; }
+    rideControl = false;
+    rideServerDriver = 0;
     rideDriver = localId;
+    rideDriverServerId = parseInt(hex,16) >>> 0;
     tellServer('/ride e ' + hex);
     say('asked the server where driver ' + hex + ' goes');
     return true;
@@ -9908,18 +10831,58 @@
     }
   }));
 
+  let shownPartyRequest = '';
+
+  function requestKeysToPage() {
+    const labels = [ACCEPT_REQUEST_KEY > 0 ? keyName(ACCEPT_REQUEST_KEY) : '',
+                    REFUSE_REQUEST_KEY > 0 ? keyName(REFUSE_REQUEST_KEY) : ''];
+    T.js('if(window.thornswoodParty&&window.thornswoodParty.setRequestKeys)' +
+         'window.thornswoodParty.setRequestKeys.apply(null,' + JSON.stringify(labels) + ');');
+  }
+
+  sp.on('buttonEvent', guard('request answer keys', (e) => {
+    const id = shownPartyRequest;
+    if (!id || !T.ready || (e.device !== 0 && e.device !== 1) ||
+        !e.isDown || e.isUp || e.isHeld || e.isRepeating) return;
+    const code = mainKey(e.code);
+    const name = code === ACCEPT_REQUEST_KEY ? 'AcceptRequestKey' :
+                 code === REFUSE_REQUEST_KEY ? 'RefuseRequestKey' : '';
+    if (!name || anyClaim() || manualFocusSince || busyMenuOpenNow() ||
+        sp.browser.isFocused() || !sp.browser.isVisible()) return;
+    const verb = name === 'AcceptRequestKey' ? 'yes' : 'no';
+    T.js('if(window.thornswoodParty&&window.thornswoodParty.answerPrompt)' +
+         'window.thornswoodParty.answerPrompt(' + JSON.stringify(verb) + ',' + JSON.stringify(id) + ');');
+  }));
+
+  function lookActionPress(e) {
+    if (anyClaim() || !lookingAt) return false;
+    const near = nearList(), row = near && near[lookingAt];
+    if (!row) return false;
+    if (busyMenuOpenNow()) return false;
+    if (lookMatches('Letter',e) && deliverPress(e)) return true;
+    if (lookMatches('Rob',e) && robPress(e)) return true;
+    if (lookMatches('Trade',e)) return lookVerb('trade');
+    if (lookMatches('Friend',e)) return lookVerb('friend');
+    if (lookMatches('Mute',e)) return lookVerb('mute');
+    if (lookMatches('Invite',e) && partyPress()) return true;
+    if (lookMatches('Sleep',e) && sleepPress()) return true;
+    if (lookMatches('Treat',e) && treatPress()) return true;
+    if (lookMatches('Apprentice',e) && apprenticePress()) return true;
+    if (lookMatches('Hair',e) && hairDyePress()) return true;
+    return lookMatches('Contract',e) && contractPress();
+  }
+
   sp.on('buttonEvent', guard('keys', (e) => {
     keysSeen++;
     if (!e.isDown || e.isUp) return;
 
+    // Skyrim's browser sends only left, right and middle mouse clicks.
+    if ((e.code === 259 || e.code === 260) && (T.hasFocus('settings') || T.hasFocus('menu'))) {
+      T.js('if(window.thornswoodSettings)window.thornswoodSettings.captureThumbButton(' + e.code + ',' + actionChord(e) + ');');
+      return;
+    }
+
     rememberKey(e.code);
-    // Any key going down ends J's claim on the next Journal Menu, Escape
-    // above all. See JOURNAL_MENU above.
-    journalKeyDown(e);
-    // And any key ends a / or P press's claim on the next skill tree or magic
-    // menu. See ourKeyMenu above.
-    statsOnSlash.keyDown();
-    magicOnP.keyDown();
 
     if (!sawAnyKey) {
       sawAnyKey = true;
@@ -9933,128 +10896,45 @@
 
     if (returnFromHallWalk(e)) return;
 
-    // E on somebody you carry a letter for hands it over (#1595), before the
-    // trader's E below takes any press on a person.
-    if (deliverPress(e)) return;
+    if (giveUpPress(e)) return;
+    // Independent look actions take priority only when they apply to this target.
+    if (lookActionPress(e)) return;
     if (driverPress(e)) return;
     if (merchantPress(e)) return;
 
+    // Escape in the world opens the Esc menu for somebody it has a tab for (escMenuPress).
+    if (e.code === ESC && typeof escMenuPress === 'function' && escMenuPress(e)) { return; }
+    if (e.code === ESC && creationPress()) { return; }
     // Reachable only while focus is down, which is the only time it is needed.
     if (e.code === ESC) { wantTyping(false); return; }
+    if (typeof menuTabKeyPress === 'function' && menuTabKeyPress(e)) return;
 
-    /*
-      The skills panel. Not while the chat has the keyboard, because the key
-      would be a letter somebody is typing, and not while a real menu is up.
-      The panel is asked to toggle; whether it actually opened comes back as
-      a browserMessage, and that is what moves the focus claim. The page can
-      close itself on Escape, so it is the one that knows.
-    */
-    /*
-      The social keys. The three verbs need somebody under the crosshair and
-      say nothing when there is not; P and J open their panels regardless,
-      except that P on somebody not in your party asks them in.
-    */
+    // Each of our keys from here on may have a second one beside it.
+    const code = mainKey(e.code);
+
     // The mold key, and only while a door is under the crosshair and a Key
     // Mold is in the pack. Otherwise it is not used and goes on down the list.
     // A piece of furniture in hand or under the crosshair, in a building you
     // may arrange (#2679): the mold key moves or sets it down, the lock key
     // picks it up or turns it. In the inventory the lock key is Arrange
     // furniture. See furniturePress and arrangePress.
-    if ((e.code === MOLD_KEY || e.code === LOCK_KEY) && furniturePress(e.code)) { return; }
-    if (e.code === LOCK_KEY && arrangePress()) { return; }
-    if (e.code === MOLD_KEY && moldPress()) { return; }
-    // The same key on a person inside a building you hold. See SLEEP_KEY.
-    if (e.code === SLEEP_KEY && sleepPress()) { return; }
+    if ((code === MOLD_KEY || code === LOCK_KEY) && furniturePress(code)) { return; }
+    if (code === LOCK_KEY && arrangePress()) { return; }
+    if (lookMatches('Mold',e) && moldPress()) { return; }
     // The same key in the inventory, with a repair kit in the pack (#1384).
-    if (e.code === MOLD_KEY && repairPress()) { return; }
+    if (code === MOLD_KEY && repairPress()) { return; }
     // The same key at a forge with a stamped mold: the master key (#2254).
-    if (e.code === MOLD_KEY && masterPress()) { return; }
-    if (e.code === LOCK_KEY && lockPress()) { return; }
-    // The same key on a hurt person under the crosshair (#1383). See TREAT_KEY.
-    if (e.code === TREAT_KEY && treatPress()) { return; }
-    // The trade key in the inventory, with a wound to tend (#1383). See TREAT_SELF_KEY.
-    if (e.code === TREAT_SELF_KEY && treatSelfPress()) { return; }
-    // The friend key in the inventory, for a cook with raw food (#3163). See PRESERVE_KEY.
-    if (e.code === PRESERVE_KEY && preservePress()) { return; }
-    /*
-      The five social keys work in the open world, and P and J can always
-      close their own panel. Djinn on dev, 24 September: "The party menu
-      actually opens when hitting shift P during character creation while
-      naming your character." Unlike K below, these had no guard at all, so
-      a letter typed into the name box, or pressed over the inventory or the
-      map, opened one of our panels on top of the game's menu.
+    if (code === MOLD_KEY && masterPress()) { return; }
+    if (code === LOCK_KEY && lockPress()) { return; }
+    // In the inventory, with a wound to tend (#1383). See TREAT_SELF_KEY.
+    if (code === TREAT_SELF_KEY && treatSelfPress()) { return; }
+    // In the inventory, for a cook with raw food (#3163). See PRESERVE_KEY.
+    if (code === PRESERVE_KEY && preservePress()) { return; }
 
-      Asked of the game at the press rather than through busyMenuOpen's
-      quarter second cache, so a menu that closed a moment ago cannot
-      swallow the key. The Journal Menu does not count against J: J is the
-      game's own journal key as well, the game may have opened its book
-      before this runs, and shutting that book is the J block's job
-      (JOURNAL_MENU above). The magic menu does not count against P when
-      this same press opened it, for the same reason: P is the game's Quick
-      Magic, and ourKeyMenu above shuts what it opened (issue 957).
-    */
-    if (e.code === FRIEND_KEY || e.code === TRADE_KEY || e.code === MUTE_KEY ||
-        e.code === PARTY_KEY || e.code === JOURNAL_KEY) {
-      if (claims.chat) { return; }
-      const closing = (e.code === PARTY_KEY && T.hasFocus('party')) ||
-                      (e.code === JOURNAL_KEY && T.hasFocus('journal'));
-      const pOpened = e.code === PARTY_KEY ? magicOnP.openedBy(e) : '';
-      if (!closing) {
-        for (const name of KEYBOARD_MENUS) {
-          if (e.code === JOURNAL_KEY && name === JOURNAL_MENU) { continue; }
-          if (name === pOpened) { continue; }
-          let up = false;
-          try { up = !!sp.Ui.isMenuOpen(name); } catch (err) { up = false; }
-          if (up) { say('key ' + e.code + ' seen, but ' + name + ' is open'); return; }
-        }
-      }
-    }
-    if (e.code === FRIEND_KEY) { lookVerb('friend'); return; }
-    if (e.code === TRADE_KEY) { lookVerb('trade'); return; }
-    if (e.code === MUTE_KEY) { lookVerb('mute'); return; }
-    if (e.code === PARTY_KEY) {
-      // On somebody not in your party it asks them (#1629); otherwise it is
-      // the panel. While the panel holds the keyboard no buttonEvent comes,
-      // and the page closes itself on P (#1919).
-      if (T.hasFocus('party') || !partyPress()) {
-        T.js('try{window.thornswoodParty&&window.thornswoodParty.toggle();}catch(e){}');
-      }
-      // The game took this same press as its Quick Magic: shut that menu,
-      // whichever of the two P did.
-      magicOnP.shutFor(e);
-      return;
-    }
-    if (e.code === JOURNAL_KEY) {
-      T.js('try{window.thornswoodJournal&&window.thornswoodJournal.toggle();}catch(e){}');
-      // The game took this same press as its own journal: shut that one
-      // when it opens. See JOURNAL_MENU above.
-      journalKeyPressed(e);
-      return;
-    }
+    if (code === MANEUVER_KEY) { maneuverKeyPressed(); return; }
+    if (code === COMMAND_KEY) { commandKeyPressed(); return; }
 
-    if (e.code === MANEUVER_KEY) { maneuverKeyPressed(); return; }
-    if (e.code === HELP_KEY) { helpKeyPressed(); return; }
-
-    // K on a person a Master could take on opens K on them (#1634).
-    if (e.code === APPRENTICE_KEY && apprenticePress()) { return; }
-    // K on a person while you carry a hair dye opens K's Hair dye on them (#2675).
-    if (e.code === HAIR_DYE_KEY && hairDyePress()) { return; }
-    // K on anybody else opens K's Contracts on them (#4561).
-    if (e.code === CONTRACT_KEY && contractPress()) { return; }
-    if (e.code === SKILLS_KEY) {
-      if (claims.chat) { return; }
-      const busyNow = busyMenuOpen();
-      if (!T.hasFocus('skills') && busyNow) {
-        say('skills key seen, but ' + busyNow + ' is open');
-        return;
-      }
-      T.js('try{window.thornswoodSkills&&window.thornswoodSkills.toggle();}catch(e){}');
-      return;
-    }
-
-    if (e.code === COMMAND_KEY) { commandKeyPressed(e); return; }
-
-    if (e.code !== CHAT_KEY) return;
+    if (code !== CHAT_KEY) return;
 
     // Not while a real menu is up: Enter means something to every one of them.
     const busy = busyMenuOpen();
@@ -10069,12 +10949,14 @@
   // ------------------------------------------------------------- overlays --
   // Each overlay is fetched by the page rather than pasted in as source, so it
   // stays a file that can be edited without touching any plugin.
+  // async is off so the files run in the order OVERLAYS has them, whichever is
+  // read first: the Esc menu's pages need its kit before them and its frame after.
   function inject(file) {
     const id = 'ts-' + file.replace(/[^a-z0-9]/gi, '-');
     return T.js(
       '(function(){' +
       'if(document.getElementById("' + id + '")){return;}' +
-      'var s=document.createElement("script");' +
+      'var s=document.createElement("script");s.async=false;' +
       's.id="' + id + '";' +
       's.src="' + file + '";' +
       's.onerror=function(){try{window.skyrimPlatform.sendMessage("thornswood-front","could not fetch ' + file + '");}catch(e){}};' +
@@ -10103,6 +10985,7 @@
   // injected, and when the file was last read for an ask (see tokenWant).
   let lastToken = '';
   let tokenAt = 0;
+  const tokenRead = backgroundReader(TOKEN_FILES);
 
   /*
     BACK IN THE WORLD AFTER LEAVING IT (#4615, #7473).
@@ -10143,17 +11026,17 @@
     The page is not loaded again, unlike the first arrival: it outlived the
     world on purpose, with its chat moved to whoever was picked (pickedAgain),
     so only what the first arrival does for the world itself is done again.
-    loadedOutOfWorld stays for keepSayingChoice, where a load after a pick is
+    loadedOutOfWorld stays for watchChoice, where a load after a pick is
     the client taking a pick at the first login (#7098).
   */
   let loadedOutOfWorld = 0;
   sp.on('loadGame', guard('world load', () => {
     let here = false;
     try { here = !!globalThis.__thornswoodInWorld; } catch (e) { here = false; }
-    if (!here) { loadedOutOfWorld = Date.now(); }
+    if (!here && !globalThis.__thornswoodSelectionStage) { loadedOutOfWorld = Date.now(); }
   }));
   function cameBack(now) {
-    if (!relogAt) { return false; }
+    if (!relogAt || globalThis.__thornswoodSelectionStage) { return false; }
     let here = false;
     try { here = !!globalThis.__thornswoodInWorld; } catch (e) { here = false; }
     if (here) { return false; }
@@ -10181,6 +11064,7 @@
     // rebuilding it around every load screen. Loading a page into that is how
     // you get a wheel painted over the loading screen.
     if (phase === 0) {
+      if (globalThis.__thornswoodSelectionStage) return;
       let pc = null;
       try { pc = sp.Game.getPlayer(); } catch (e) { pc = null; }
       if (gameMenuOpen() || !pc) return;
@@ -10261,7 +11145,7 @@
       T.js('window.THORNSWOOD=' + JSON.stringify({
         host: HOST, port: VOICE_PORT, profileId: PROFILE, name: sentName,
         token: '', base: VOICE_URL, socket: VOICE_SOCKET_URL,
-        chatFade: CHAT_FADE, needsBars: NEEDS_BARS, textSize: TEXT_SIZE
+        chatFade: CHAT_FADE, chat: chatSettings(), needsBars: NEEDS_BARS, partyMarkers: PARTY_MARKERS, partyStrip: PARTY_STRIP, textSize: TEXT_SIZE
       }) + ';');
       OVERLAYS.forEach(inject);
       // The token itself is never logged. It is what somebody would need to
@@ -10274,7 +11158,6 @@
     if (phase === 2 && now - at > 600) {
       phase = 3; at = now;
       T.ready = true;
-      keepCommandKey(true);
       T.js('try{window.thornswoodChat&&window.thornswoodChat.show();}catch(e){}');
       log('ready');
       // Anything queued for the server before ready, which is always the
@@ -10364,66 +11247,9 @@
       log('the chat box has held the keyboard for two minutes, taking it back');
     }
 
-    /*
-      THE SAME CAP FOR EVERY OTHER CLAIM, which had none at all.
-
-      The three watchdogs above all test claims.chat. The chat box is not the
-      only thing that takes the keyboard: the K panel claims 'skills' and the
-      emote wheel claims 'wheel', and neither had a way back. A panel that
-      never says it closed, a page that reloads with the wheel up, or any
-      throw between raising the claim and lowering it left the person unable to
-      move, with no key able to reach the plugin that would have fixed it.
-
-      Two minutes, the same number and the same reasoning: far longer than
-      anybody spends in a menu, far shorter than giving up on the game. The
-      claim is released by name so the log says which one it was, which is the
-      only evidence anybody will have next time.
-    */
-    /*
-      AND IT CLOSES THE PANEL, RATHER THAN ONLY DROPPING THE CLAIM.
-
-      Djinn, 22 September: a panel was up, F6 gave no cursor, and the only way
-      out was Task Manager. This loop is how that happens.
-
-      Taking the claim back without telling the page leaves the panel DRAWN
-      with nobody claiming focus. applyFocus then forces focus to match the
-      claims every frame, so pressing F6 raises it and the very next frame
-      puts it straight back down: the cursor never appears. And with focus
-      down the browser is sent no key, no click and no mouse move at all, so
-      the panel's own Escape and its Close button are both unreachable. The
-      only way out left was the K key, and nothing on screen says so.
-
-      Two minutes is a real session at the skills panel, not an anomaly: the
-      plugin log for 22 September shows a single sitting of 67 seconds, so
-      this fires on people who are simply reading.
-
-      So the panel is asked to close first and the claim follows. Now the
-      rescue leaves somebody looking at the world with their keyboard back,
-      which is what it was always meant to do.
-    */
-    for (const who in claimedAt) {
-      if (who === 'chat') { continue; }
-      // Sitting at the character choice is not a stuck keyboard, it is the one
-      // thing to do there. Only while it is up: see menuGone.
-      if (who === 'select' && choiceUp()) { continue; }
-      // Creation owns input until the server confirms it is complete.
-      // Reading its choices is not a stuck keyboard (#6431).
-      if (who === 'skills' && skillsCreating) { continue; }
-      if (!claims[who] || !claimedAt[who]) { continue; }
-      if (now - claimedAt[who] > 120000) {
-        log('the ' + who + ' claim has held the keyboard for two minutes, closing it and taking it back');
-        // Each window by its own name, and only that one: see CAP_CLOSES.
-        const win = CAP_CLOSES[who];
-        if (win) { T.js('try{window.' + win + '&&window.' + win + '.close();}catch(e){}'); }
-        T.claimFocus(who, false);
-      }
-    }
-
     checkServer(now);
-    askServerBases(now);
 
-    // Five seconds between saying so and doing it, so the line is readable and
-    // so a server that comes straight back up is not made into an outage.
+    // Five seconds between saying so and doing it, so the line is readable.
     /*
       AND THE LINE IS ON THE SCREEN, WITH THE COUNTDOWN.
 
@@ -10432,8 +11258,8 @@
       game does this." Until now the five seconds were a bare delay with
       nothing drawn, and the one sentence explaining them went to the log.
 
-      Drawn here, in update, and not where the outage is noticed: onStrike
-      says why a note there never reaches the screen.
+      Drawn here, in update, and in one place: checkServer's last lines say
+      why a note from a tick callback never reaches the screen.
 
       One line for each whole second, not one per frame, because
       Debug.notification queues every call and a frame's worth would still be
@@ -10508,7 +11334,8 @@
       when it is about to connect and has none, askToken writes the ask, the
       launcher writes its answer to voice-token.txt, and this hands it over:
       the file is read once a second while an ask is out, and not at all
-      otherwise. setToken sends a try that is waiting on it at once.
+      otherwise, in the background (#4765), and what it says is looked at the
+      update it lands. setToken sends a try that is waiting on it at once.
 
       It used to read the file every five minutes and pass on whatever the
       launcher had renewed there, the same hour long token the launcher's own
@@ -10517,7 +11344,11 @@
     */
     if (tokenWant && now - tokenAt > 1000) {
       tokenAt = now;
-      const tok = joinToken();
+      tokenRead.read();
+    }
+    const tokenTexts = tokenRead.take();
+    if (tokenWant && tokenTexts) {
+      const tok = firstToken(tokenTexts);
       if (tok && tok !== lastToken && tok !== tokenBeforeAsk && tokenProfile(tok) === tokenWant) {
         lastToken = tok;
         tokenWant = 0;
@@ -10534,94 +11365,63 @@
   //
   // When the server stops, which it does on purpose every time an update is
   // published, the client does not say so and does not put anybody back
-  // anywhere. It sits there, and after a moment the screen goes black, and the
-  // only way out is the task manager.
+  // anywhere. It sits there, trying to connect again, and after a moment the
+  // screen goes black, and the only way out is the task manager.
   //
-  // There is nothing in the client to hook for this, so it is asked directly.
-  // The server's resources folder (RESOURCE_URL: 3000 on the main server, 7788
-  // on dev) is the same HTTP the load order manifest comes from: if it answers, the server is up; if it stops answering several times
-  // in a row, it is not. Several, because one slow reply is not an outage and
-  // throwing somebody out of Windhelm over a dropped packet is worse than the
-  // thing being fixed.
-  const PROBE_MS = 10000;
   /*
-    Twelve, not four.
+    THE ENGINE'S CONNECTION EVENTS ARE WHAT IS WATCHED (#8956).
 
-    Four strikes is forty seconds, and a server deploy takes longer than that.
-    So did a restart people had been told to sit through: the countdown said
-    stay, the process went down for a minute, and everybody who did as they
-    were told was dropped to the main menu anyway. Two minutes is longer than
-    any restart this server has taken and still short enough that a real
-    outage is not a black screen forever.
+    This used to ask the server's resources folder for online.json every ten
+    seconds (RESOURCE_URL: 3000 on the main server, 7788 on dev) and quit to
+    the main menu after twelve asks in a row went unanswered. That is a
+    different connection from the game's: a new TCP connection to another
+    port each time, with its own name lookup, while the game talks to the
+    server over its one UDP connection. On 13 Dec 2026, on main, one tester's
+    PC could not open those reads for minutes at a time (its launcher's reads
+    of 3000 and 7788 timed out in the same minutes) while its game connection
+    stayed whole: the server measured a 29 ms ping, no loss and nothing
+    waiting to send. Twelve unanswered reads put testers back at the main
+    menu from a server that was up and a game that was still connected to
+    it, one of them a few seconds into a restart's five minute countdown
+    (#8999), which read as a restart with no warning.
 
-    And a countdown is not an outage at all. The gamemode writes "restarting"
-    into online.json while one is running, so the answer that arrives just
-    before the process stops says what is about to happen, and the strikes
-    that follow are ignored until it comes back.
+    So the outage is read from the game connection's own events, which the
+    fork's networkingService.ts leaves in storage.thornswoodConnection
+    ({ state, error, at, seq }) as they happen:
+      lost      the server closed the connection, or was not heard from for
+                the client's 60 s timeout (MpClientPlugin.cpp); skymp5-client
+                asks for a new connection at once.
+      failed    a new connection was asked for and nothing at the server's
+                address answered RakNet's handshake: the server is not there.
+      accepted  the server took the connection.
+    A failed connection while in a world is the outage, and the way back to
+    the menu starts on it. A lost connection the server takes again carries
+    on. There is no clock in this: every decision is one of those events.
+
+    A restart is the same. Restart mode puts everybody out at the end of its
+    countdown ("Get somewhere safe and log out"), and update mode's server
+    stops for the deploy; the countdown in chat and on screen is the warning,
+    and nothing more is read from online.json.
   */
-  const PROBE_STRIKES = 12;
-  /* How long a "restarting" seen in online.json keeps the probe patient.
-     Longer than any restart so far, and it only ever delays a quit. */
-  const RESTART_GRACE_MS = 600000;
+
+
   /*
-    How long one probe may go unanswered before it counts as a strike.
-
-    The flag that says a probe is out used to be cleared only by that probe's
-    own answer, so one request that never came back switched this watchdog
-    off for the rest of the session. And a request can take a long time to
-    come back: the fork's HttpClient.cpp gives its httplib client no timeouts,
-    and cpp-httplib 0.40.0 defaults both the connect and the read timeout to
-    300 seconds. A server that accepts the connection and then says nothing
-    held each probe for five minutes, so twelve strikes took an hour. And a
-    request that throws on its worker thread never calls back at all: the
-    pool keeps the error in a future HttpClient.cpp never reads, so the flag
-    stayed set for good.
-
-    So a probe that has not answered in fifteen seconds is a probe that did
-    not answer: it counts as a strike and the next one goes out. Twelve of
-    those is three minutes, against two for a server that refuses outright.
-    Only clearing the flag was not enough, because the stuck requests would
-    still take five minutes each to fail. An answer that arrives after its
-    deadline still resets the count when it says the server is up, so a slow
-    reply is not an outage.
-
-    Never shorter than PROBE_MS. Every request waits on one pool of three
-    threads shared with every other plugin, and a shorter deadline stacks
-    more of them behind a server that has stopped answering.
+    The last connection event of the engine's (#8956), as networkingService.ts
+    left it, or null. By type: an unset key in storage is a function, not
+    undefined (#3333).
   */
-  const PROBE_DEADLINE_MS = 15000;
-
-  let probe = null;
-  try { probe = RESOURCE_URL ? new sp.HttpClient(RESOURCE_URL) : null; } catch (e) { probe = null; }
-
-  // Asked for once, and again every ten minutes in case the server was
-  // deployed while somebody was playing. Failure is silent and harmless.
-  function askServerBases(now) {
-    if (!probe) { return; }
-    if (serverBasesAsked && now - serverBasesAsked < 600000) { return; }
-    serverBasesAsked = now;
+  function connectionInStorage() {
     try {
-      probe.get('/server-bases.json', undefined, guard('bases', (res) => {
-        if (!res || res.status < 200 || res.status >= 300) { return; }
-        let list = [];
-        try { list = (JSON.parse(String(res.body || '{}')) || {}).bases || []; }
-        catch (e) { return; }
-        let n = 0;
-        for (const id of list) {
-          const num = Number(id);
-          if (num > 0 && !serverBases[num]) { serverBases[num] = true; n++; }
-        }
-        if (n) { log('the server answers for', n, 'more bases, not re-activating those'); }
-      }));
-    } catch (e) { }
+      const c = sp.storage.thornswoodConnection;
+      return (c && typeof c === 'object') ? c : null;
+    } catch (e) { return null; }
   }
-
-  let strikes = 0;
-  let probing = false;
-  let lastProbe = 0;
-  /* When the probe now out was sent, and which one it is. See PROBE_DEADLINE_MS. */
-  let probeStartedAt = 0;
-  let probeSeq = 0;
+  /* The newest event already acted on. A hot reload does not act on an old
+     one again. */
+  let connectionSeen = Number((connectionInStorage() || {}).seq) || 0;
+  /* When the connection was lost in this world, 0 while it is whole. For the
+     log only: how long it was gone. */
+  let lostAt = 0;
   let leaving = 0;
   /* The game connection was closed for this outage, so a reconnect cannot
      put them back where they were standing. See the countdown above. */
@@ -10629,8 +11429,6 @@
   /* The last whole second the way-out countdown put on screen, 0 before the
      first. See the quit in the tick above, the only place that can draw it. */
   let leavingSaid = 0;
-  /* When the server last said a countdown was running. See PROBE_STRIKES. */
-  let toldRestarting = 0;
   /* The quit for an outage has run, and nothing is watched until the person
      is in a world again: there is no game connection left to lose (#4774).
      The world flag is set by the first arrival in the tick above; coming
@@ -10639,102 +11437,60 @@
   let quitFor = false;
 
   function checkServer(now) {
-    if (!probe || leaving) return;
+    const c = connectionInStorage();
+    const seq = c ? (Number(c.seq) || 0) : 0;
+    const fresh = seq > connectionSeen;
+    if (fresh) { connectionSeen = seq; }
+    if (leaving) return;
+    let here = false;
+    try { here = !!globalThis.__thornswoodInWorld; } catch (e) { here = false; }
     if (quitFor) {
-      let here = false;
-      try { here = !!globalThis.__thornswoodInWorld; } catch (e) { here = false; }
       if (!here) return;
       // A new world, so a new watch: none of the last outage carries over.
       quitFor = false;
-      strikes = 0;
-      probing = false;
-      lastProbe = 0;
+      lostAt = 0;
       leftClosed = false;
       leavingSaid = 0;
-      toldRestarting = 0;
       log('in a world again, watching the server again');
     }
-    if (probing && now - probeStartedAt > PROBE_DEADLINE_MS) {
-      probing = false;
-      log('the server has not answered in', PROBE_DEADLINE_MS / 1000, 'seconds');
-      strikes++;
-      onStrike();
-    }
-    if (probing || leaving) return;
-    if (now - lastProbe < PROBE_MS) return;
-    lastProbe = now;
-    probeStartedAt = now;
-    probing = true;
-    const seq = ++probeSeq;
-    try {
-      probe.get('/online.json', undefined, guard('probe', (res) => {
-        // An answer to a probe the deadline already counted. If it says the
-        // server is up that still counts; if not, the strike is already in,
-        // and the flag belongs to the probe that went out after it.
-        const late = seq !== probeSeq || !probing;
-        if (!late) { probing = false; }
-        const ok = res && res.status >= 200 && res.status < 500;
-        if (ok) {
-          // The server said it is going down on purpose. Remember that, so
-          // the silence that follows is read as a restart and not an outage.
-          try {
-            const body = JSON.parse(String(res.body || '{}'));
-            if (body && body.restarting) {
-              if (!toldRestarting) {
-                log('the server says it is restarting, staying put');
-              }
-              toldRestarting = Date.now();
-            } else {
-              toldRestarting = 0;
-            }
-          } catch (e) { }
-          if (strikes) { log('the server is answering again'); }
-          strikes = 0;
-          return;
-        }
-        if (late) { return; }
-        strikes++;
-        onStrike();
-      }));
-    } catch (e) {
-      probing = false;
-      strikes++;
-      onStrike();
-    }
-  }
-
-  function onStrike() {
-    if (leaving) return;
-    // Told to expect this. A restart is not an outage, and the whole point of
-    // warning people was so they would not be thrown out for it.
-    if (toldRestarting && Date.now() - toldRestarting < RESTART_GRACE_MS) {
-      log('the server did not answer,', strikes, 'of', PROBE_STRIKES +
-          ', but it said it was restarting, so waiting');
+    if (!fresh) return;
+    const state = String(c.state || '');
+    const why = String(c.error || '');
+    if (state === 'accepted') {
+      if (lostAt) {
+        log('the game connection is back after', Math.round((now - lostAt) / 1000), 's');
+      }
+      lostAt = 0;
       return;
     }
-    if (strikes < PROBE_STRIKES) {
-      log('the server did not answer,', strikes, 'of', PROBE_STRIKES);
+    // Out of a world there is no game connection to watch: the choice, the
+    // menus and every way this file closes the connection on purpose clear
+    // the world flag first.
+    if (!here) {
+      lostAt = 0;
       return;
     }
+    if (state === 'lost') {
+      lostAt = now;
+      log('the game connection was lost (' + (why || 'no reason given') +
+          '); the engine is asking the server for a new one');
+      return;
+    }
+    if (state !== 'failed') return;
     leaving = Date.now();
     /*
       A LOG LINE, NOT A NOTE, AND ON PURPOSE.
 
-      This runs inside the probe's HttpClient callback, and SkyrimPlatform
-      delivers those from its tick (TickImpl in SkyrimPlatform.cpp, in the
-      fork), where there is no Papyrus VM. CallNativeApi.cpp throws "can't be
-      called in this context" for any game call without one, and note()
-      swallows that throw, so a note here would only ever reach the log again,
-      which is the bug entry 159 was about. The quit in the update tick above
-      draws the message and the countdown, where game calls work.
-
-      The other way in is a probe that passed PROBE_DEADLINE_MS, which
-      checkServer counts from the update tick, where a note would work. It is
-      left to the same place anyway, so there is one message and one
-      countdown however the outage was noticed.
+      The quit in the update tick above draws the message and the countdown,
+      where game calls work, so there is one message and one countdown however
+      the outage was noticed. A note from a tick callback would only ever reach
+      the log: SkyrimPlatform delivers those where there is no Papyrus VM, and
+      CallNativeApi.cpp throws "can't be called in this context" (entry 159).
     */
     say('the server has gone down, going back to the menu');
-    log('server unreachable', PROBE_STRIKES, 'times running, quitting to the main menu');
+    log('server unreachable: ' + (lostAt ? 'the game connection was lost ' +
+        Math.round((now - lostAt) / 1000) + ' s ago and ' : '') +
+        'nothing at the server\'s address answered a new connection, quitting to the main menu');
   }
 
   /*
@@ -10808,18 +11564,10 @@
   */
   let skillsCreating = false;
   let skillsHallWalking = false;
-  let hallDoorEscapeAt = 0;
+  // Escape is kept from the game the whole time a character is being made
+  // (keepEscKey), so nothing of Skyrim's opens over the walk back.
   function returnFromHallWalk(e) {
-    if (!skillsHallWalking || claims.chat || (e.code !== SKILLS_KEY && e.code !== ESC)) return false;
-    if (e.code === ESC) {
-      hallDoorEscapeAt = Date.now();
-      try {
-        if (sp.Ui.isMenuOpen(JOURNAL_MENU)) {
-          hallDoorEscapeAt = 0;
-          shutJournal();
-        }
-      } catch (error) { log('Could not check the hall exit key menu:', error); }
-    }
+    if (!skillsHallWalking || claims.chat || e.code !== ESC) return false;
     tellServer('/pick halldoor return');
     return true;
   }
@@ -10833,7 +11581,7 @@
       const startedWalking = walking && !skillsHallWalking;
       skillsHallWalking = walking;
       if (startedWalking) {
-        sp.Debug.notification('Activate a hold door to choose it. Press ' + keyName(SKILLS_KEY) + ' or Escape to return.');
+        sp.Debug.notification('Open the door of the hold you want to start in. Press Escape to return.');
       }
     } catch (e) { }
   }
@@ -10871,9 +11619,8 @@
       return;
     }
 
-    // The delete icon at the menu: one id, for the launcher, which drops the
-    // character from its list on its next poll. The character stays on the
-    // server; this is the old launcher's Delete, moved into the game.
+    // The delete icon carries the typed name to the launcher, which asks the
+    // site to verify ownership and queue offline deletion.
     // The scroll in front of the choice: its checkbox, and the way back.
     // One word on disk for the launcher to pass on next time.
     if (what === 'select:intro off' || what === 'select:intro on') {
@@ -10884,12 +11631,13 @@
       return;
     }
     if (what.indexOf('select:forget ') === 0) {
-      const gid = Number(what.slice(14)) || 0;
-      if (gid > 0) {
-        try { require('fs').appendFileSync(FORGET_FILE, gid + '\n'); }
-        catch (e) { log('menu: could not write the forget for the launcher:', e); }
-        log('menu: forgetting character', gid);
-      }
+      try {
+        const deletion = JSON.parse(what.slice(14));
+        if (deletion && Number.isSafeInteger(deletion.id) && deletion.id > 0 && typeof deletion.name === 'string') {
+          require('fs').appendFileSync(FORGET_FILE, JSON.stringify(deletion) + '\n');
+          log('menu: requesting deletion for character', deletion.id);
+        }
+      } catch (e) { log('menu: could not write the deletion request for the launcher'); }
       return;
     }
     /*
@@ -10911,6 +11659,7 @@
     */
     // Are you still here (#1142); see the idle check.
     if (what === 'afk:here') { afkStillHere(); return; }
+    if (what === 'afk:shown') { afkShown(); return; }
     if (what.indexOf('afk:out') === 0) {
       // From the relay (the server moved them) or the page; the move itself
       // needs update, where quitToMainMenu can run.
@@ -11000,6 +11749,9 @@
     // silence watch above; the alive beats are not written down, the rest are.
     if (what.indexOf('select:') === 0) {
       menuBeatAt = Date.now();
+      // Their turn in line, and a minute to press Join now: the taskbar
+      // button flashes until the game is in front.
+      if (what === 'select:line: our turn' && sp.win32 && typeof sp.win32.flashWindow === 'function') { sp.win32.flashWindow(); }
       if (what.indexOf('select:alive') !== 0) { log('choice page:', what.slice(7)); }
       return;
     }
@@ -11027,8 +11779,15 @@
     if (what === 'party:opened' || what === 'journal:opened' || what === 'board:opened') {
       tellServer('/party refresh');
     }
+    if (what.indexOf('party:request ') === 0) {
+      const id = what.slice('party:request '.length);
+      shownPartyRequest = /^[a-f0-9]{32}$/.test(id) ? id : '';
+      return;
+    }
     if (what === 'party:opened') { T.claimFocus('party', true); return; }
     if (what === 'party:closed') { T.claimFocus('party', false); return; }
+    if (what === 'menu:ready') { tellQuestMarks(); return; }
+    if (what.indexOf('menu:quest-marker ')===0) { placeQuestMarker(what.slice(18)); return; }
     if (what === 'journal:opened') { T.claimFocus('journal', true); return; }
     if (what === 'journal:closed') { T.claimFocus('journal', false); return; }
     if (what === 'board:opened') { T.claimFocus('board', true); return; }
@@ -11050,6 +11809,33 @@
     if (what === 'dungeon:opened') { T.claimFocus('dungeon', true); return; }
     if (what === 'dungeon:closed') { T.claimFocus('dungeon', false); return; }
     if (what === 'dungeon:ready') { log('the dungeon door panel is in'); return; }
+    // What a dungeon container or body holds (#8989): the server's list, sent
+    // when E on it is held back; Take, Take all and Close go to the server.
+    if (what === 'loot:opened') { T.claimFocus('loot', true); return; }
+    if (what === 'loot:closed') { T.claimFocus('loot', false); return; }
+    if (what === 'loot:ready') { log('the dungeon loot list is in'); return; }
+    // Built dungeons (the Server Mechanics package, 14 Dec 2026): /dungeons
+    // opens the panel from the server's view; its buttons go to the server.
+    // The zone title on the same page never takes the keyboard.
+    if (what === 'dungeons:opened') { T.claimFocus('dungeons', true); return; }
+    if (what === 'dungeons:closed') { T.claimFocus('dungeons', false); return; }
+    if (what === 'dungeons:ready') { log('the built dungeons panel is in'); return; }
+    // The carcass panel (#9215): the server's view, sent when a Hunter's E on
+    // an animal body was held back; its step buttons go to the server.
+    if (what === 'carcass:opened') { T.claimFocus('carcass', true); return; }
+    if (what === 'carcass:closed') { T.claimFocus('carcass', false); return; }
+    if (what === 'carcass:ready') { log('the carcass panel is in'); return; }
+    // A stray in its den, or your own pet (#8109): the server's view, sent
+    // when E on it reached the server as /merchant e, opens it; its buttons
+    // go to the server as /pet.
+    if (what === 'pet:opened') { T.claimFocus('pet', true); return; }
+    if (what === 'pet:closed') { T.claimFocus('pet', false); return; }
+    if (what === 'pet:ready') { log('the pet panel is in'); return; }
+    // Fishing (the Server Mechanics package): the server's view opens it; the
+    // rod goes away with it, however it closed.
+    if (what === 'fishing:opened') { T.claimFocus('fishing', true); return; }
+    if (what === 'fishing:closed') { T.claimFocus('fishing', false); fishingRod.stop(); return; }
+    if (what === 'fishing:ready') { log('the fishing panel is in'); return; }
     if (what.indexOf('board:near ') === 0) {
       const bits = what.slice('board:near '.length).trim().split(/\s+/);
       if (bits[0] === 'none' || bits.length < 3) { boardNear = null; return; }
@@ -11068,11 +11854,21 @@
     if (what === 'maneuvers:opened') { T.claimFocus('maneuvers', true); return; }
     if (what === 'maneuvers:closed') { T.claimFocus('maneuvers', false); return; }
     if (what === 'maneuvers:ready') { log('the maneuver panel is in'); maneuversToPage(); return; }
+    if (what === 'maneuvers:refresh') { treeForwardInstall(); tellServer('/pick refresh'); return; }
     if (what === 'help:opened') { T.claimFocus('help', true); return; }
     if (what === 'help:closed') { T.claimFocus('help', false); return; }
     if (what === 'help:ready') { log('the help panel is in'); helpToPage(); return; }
     // Report a problem (#3155): to the game server as /problem, which takes
     // where the character stands itself and sends it on to the site.
+    if (what.indexOf('help:blessing ') === 0) {
+      tellServer('/shrine-blessing ' + what.slice('help:blessing '.length));
+      return;
+    }
+    // A faction's semester at its shrine (#8583).
+    if (what.indexOf('help:study ') === 0) {
+      tellServer('/shrine-study ' + what.slice('help:study '.length));
+      return;
+    }
     if (what.indexOf('help:prayer ') === 0) {
       tellServer('/shrine-prayer ' + what.slice('help:prayer '.length));
       return;
@@ -11082,14 +11878,31 @@
       if (text) { log('help: a problem report sent,', text.length, 'characters'); tellServer('/problem ' + text); }
       return;
     }
-    // The Settings panel (#3126): opened from Settings on the help, K, P and
-    // J panels; every change it asks for is checked and written here.
-    if (what === 'settings:opened') { T.claimFocus('settings', true); settingsToPage(''); return; }
-    if (what === 'settings:closed') { T.claimFocus('settings', false); return; }
+    // Report a problem's other two kinds, which go to staff alone: about a person, and somebody stuck.
+    if (what.indexOf('help:report ') === 0 || what.indexOf('help:staff ') === 0) {
+      const about = what.indexOf('help:report ') === 0;
+      const text = what.slice(about ? 12 : 11).replace(/\s+/g, ' ').trim().slice(0, 1000);
+      if (text) { log('help: staff asked', about ? 'about a person' : 'for help'); tellServer((about ? '/report ' : '/helpme ') + text); }
+      return;
+    }
+    // The Settings panel (#3126): every change it asks for is checked and written here.
+    if (what === 'settings:opened') { settingsShown = true; T.claimFocus('settings', true); settingsToPage(''); return; }
+    if (what === 'settings:closed') { settingsShown = false; T.claimFocus('settings', false); return; }
+    // How fast the page is (#9081), from thornswood-bridge.js every 30 s.
+    if (what.indexOf('page:speed ') === 0) { heardPageSpeed(what.slice('page:speed '.length)); return; }
     if (what === 'settings:ready') { log('the settings panel is in'); settingsToPage(''); return; }
-    if (what.indexOf('settings:set ') === 0) {
+    // A tab of the Esc menu now, which has the keyboard's claim itself.
+    if (what === 'settings:up' || what === 'settings:down') { settingsShown = what === 'settings:up'; return; }
+    if (what.indexOf('settings:set ') === 0 || what.indexOf('settings:use ') === 0) {
       const bits = what.slice('settings:set '.length).trim().split(/\s+/);
-      setSetting(bits[0], bits[1]);
+      setSetting(bits[0], bits[1], what.indexOf('settings:use ') === 0);
+      return;
+    }
+    if (what.indexOf('settings:many ') === 0) { setNumbers(what.slice('settings:many '.length)); return; }
+    if (what.indexOf('settings:reset ') === 0) { resetSettings(what.slice('settings:reset '.length)); return; }
+    // The microphone's name as the launcher spells it, spaces and all, '' for the default one.
+    if (what.indexOf('settings:microphone ') === 0) {
+      if (typeof T.pickMicrophone === 'function') { T.pickMicrophone(JSON.parse(what.slice('settings:microphone '.length))); }
       return;
     }
     if (what === 'trade:opened') { T.claimFocus('trade', true); return; }
@@ -11101,7 +11914,8 @@
     if (what === 'preserve:closed') { T.claimFocus('preserve', false); return; }
     if (what === 'preserve:ready') { log('the preserving panel is in'); return; }
     if (what === 'furniture:opened') { T.claimFocus('furniture', true); return; }
-    if (what === 'furniture:closed') { T.claimFocus('furniture', false); return; }
+    if (what === 'furniture:closed') { stopDesigner(); T.claimFocus('furniture', false); return; }
+    if (what.indexOf('furniture:') === 0 && designerMessage(what)) { return; }
     if (what === 'furniture:ready') { log('the furniture panel is in'); return; }
     if (what === 'treat:opened') { T.claimFocus('treat', true); return; }
     if (what === 'treat:closed') { T.claimFocus('treat', false); return; }
@@ -11113,29 +11927,23 @@
       return;
     }
     // The ride panel (#1635): see THE RIDE PANEL WAITS above.
-    if (what === 'ride:wants') {
-      say('the server sent the ride panel for driver ' + (rideDriver >>> 0).toString(16));
+    if (what === 'ride:wants-control') { rideControl = true; rideServerDriver = 0; rideState = 'waiting'; return; }
+    if (what === 'ride:wants' || /^ride:wants-driver [1-9][0-9]{0,9}$/.test(what)) {
+      rideControl = false;
+      rideServerDriver = what === 'ride:wants' ? 0 : Number(what.slice('ride:wants-driver '.length)) >>> 0;
+      rideResponseAt = Date.now();
+      say('the server sent the ride panel for driver ' + (rideServerDriver || rideDriver >>> 0).toString(16));
       rideState = 'waiting'; return;
     }
     if (what === 'ride:opened') { rideState = 'up'; T.claimFocus('ride', true); return; }
     if (what === 'ride:closed') {
       T.claimFocus('ride', false);
-      if (rideState === 'up') { rideState = ''; }
+      if (rideState === 'up') { rideState = ''; rideServerDriver = 0; }
       return;
     }
     if (what === 'ride:ready') { log('the ride panel is in'); return; }
     if (what === 'party:ready' || what === 'journal:ready' || what === 'trade:ready' || what === 'board:ready') {
-      // The P panel closes on P itself while it holds the keyboard, so it
-      // is told which key P is (#1919).
-      if (what === 'party:ready') {
-        T.js('try{window.thornswoodParty&&window.thornswoodParty.setKey&&window.thornswoodParty.setKey(' +
-             JSON.stringify(PARTY_NAME) + ');}catch(e){}');
-      }
-      // And the J panel on J, wherever the Settings panel has put it (#3126).
-      if (what === 'journal:ready') {
-        T.js('try{window.thornswoodJournal&&window.thornswoodJournal.setKey&&window.thornswoodJournal.setKey(' +
-             JSON.stringify(keyName(JOURNAL_KEY)) + ');}catch(e){}');
-      }
+      if (what === 'party:ready') { requestKeysToPage(); }
       tellServer(what === 'trade:ready' ? '/trade refresh' : '/party refresh');
       log('the ' + what.split(':')[0] + ' panel is in');
       return;
@@ -11158,16 +11966,10 @@
     if (what.indexOf('skills:quit ') === 0) { log('skills:', what.slice(7)); return; }
 
     if (what === 'skills:opened') { T.claimFocus('skills', true); return; }
-    // Change character (#3128); the wait itself runs in update.
-    if (what === 'skills:switch') { switchAsked = true; return; }
     if (what === 'skills:closed') { T.claimFocus('skills', false); return; }
     if (what === 'skills:ready' || what === 'skills:refresh') {
       if (what === 'skills:ready') {
         log('the skills panel is in');
-        // The K panel closes on K itself while it holds the keyboard, so it
-        // is told which key K is (#1919).
-        T.js('try{window.thornswoodSkills&&window.thornswoodSkills.setKey&&window.thornswoodSkills.setKey(' +
-             JSON.stringify(keyName(SKILLS_KEY)) + ');}catch(e){}');
       }
       // The panel mounts after the first property write of the session, so
       // it asks the server to say again what this character already is, and
@@ -11219,6 +12021,7 @@
     }
 
     if (what === 'typing-on') {
+      if (chatGameMenuOpen) { return; }
       asked = 0;
       beat = Date.now();
       T.claimFocus('chat', true);
@@ -11241,6 +12044,7 @@
 
     if (what === 'chat is up') {
       boxReady = true;
+      syncChatGameMenu(true);
       log('chat box is ready, enter is immediate from here');
       return;
     }
@@ -11277,8 +12081,13 @@
         at = Date.now();
         boxReady = false;
         T.ready = false;
-        keepCommandKey(false);
-        try { T.claimFocus('chat', false); } catch (e) { }
+        shownPartyRequest = '';
+        // Every window went with the page, so every claim on one goes too
+        // (#9529): a claim left up here holds the keyboard for a window
+        // nobody can see or close.
+        for (const who of Object.keys(claims)) {
+          if (claims[who]) { try { T.claimFocus(who, false); } catch (e) { } }
+        }
       }
       return;
     }
@@ -11293,16 +12102,22 @@
     Patrick, 22 Oct 2026, on his page: C, on the map menu. A strip at the top
     of the screen while MapMenu is up, gone the moment it closes:
 
-      26th of Frostfall, 4E 205
+      Morndas, 26th of Frostfall, 4E 205
       Autumn, winter in 3 days
       Server clock 9:46 AM MDT, yours 4:46 PM
+      Game hour 3:46 PM, on UTC
 
     THE DATE is the game's own calendar, the globals the game's map line
     reads (GameDay 0x37, GameMonth 0x36, GameYear 0x35), which the engine's
     TimeService writes from today's date in UTC. It is read here rather than
-    worked out again, so this line and the game's never disagree. There is
-    no day of the week: the game counts that from GameDaysPassed, which
-    TimeService never writes (#841), so it is not the same for two people.
+    worked out again, so this line and the game's never disagree.
+
+    THE DAY OF THE WEEK leads the date (#8450), as the Wait menu's line does:
+    the game takes it from the whole days of GameDaysPassed (0x39), seven to
+    a week from Sundas (GetDayOfWeek and GetTimeDateString in SkyrimSE.exe,
+    measured 7 Dec 2026, #4661). The engine's TimeService sets those whole
+    days from the same date in UTC, counted from Sundas 28 December 2025, so
+    the day is the real day of the week and the same for everybody.
 
     THE SEASON AND THE SERVER CLOCK are the server's, handed over by the
     calendar property (gamemode.js, THE DATE, THE SEASON AND THE SERVER CLOCK
@@ -11310,6 +12125,16 @@
     is. The server clock is the box's zone put on this machine's own clock,
     the clock the sky already runs on. Yours shows only when your zone is not
     the server's. Before the server has said anything, the date shows alone.
+
+    THE GAME HOUR (#9741) is the hour the sky and the game's own menus show,
+    the GameHour global (0x38), which the engine's TimeService sets from UTC
+    (#9083). It is neither the server clock nor yours, so without this line
+    the game's 5:23 PM next to "Server clock 10:24 AM MST, yours 12:24 PM"
+    read as two clocks that disagree. The line reads the global itself rather
+    than working the hour out again, so it always shows what the game shows.
+    After it comes the clock the server says the hour is on: "on UTC" for the
+    plain realm clock, "set by staff" once staff moved the hour or its rate on
+    the staff panel, nothing before the server has said.
 
     Read once a second while the map is up, and written to the page only when
     a line changed, which is once a minute.
@@ -11323,6 +12148,10 @@
   const GAME_DAY = 0x37;
   const GAME_MONTH = 0x36;
   const GAME_YEAR = 0x35;
+  const GAME_DAYS_PASSED = 0x39;
+  const GAME_HOUR = 0x38;
+  // GameDaysPassed's whole days, seven to a week, count from Sundas.
+  const WEEKDAYS = ['Sundas', 'Morndas', 'Tirdas', 'Middas', 'Turdas', 'Fredas', 'Loredas'];
   let mapCalendar = null;   // what the server last handed over
   let mapUp = false;
   let mapCalAt = 0;
@@ -11351,24 +12180,42 @@
   }
 
   function mapDateLine() {
-    let day = NaN, month = NaN, year = NaN;
+    let day, month, year, days;
     try {
       day = gameGlobal(GAME_DAY);
       month = gameGlobal(GAME_MONTH);
       year = gameGlobal(GAME_YEAR);
+      days = gameGlobal(GAME_DAYS_PASSED);
     } catch (e) {
       if (!mapCalUnread) { mapCalUnread = true; log('map calendar: the game\'s calendar could not be read: ' + e); }
       return '';
     }
-    if (!(day >= 1 && day <= 31) || !(month >= 0 && month <= 11) || !(year >= 1)) {
+    if (!(day >= 1 && day <= 31) || !(month >= 0 && month <= 11) || !(year >= 1) || !(days >= 0)) {
       if (!mapCalUnread) {
         mapCalUnread = true;
-        log('map calendar: the game\'s calendar reads day ' + day + ', month ' + month + ', year ' + year + ', so no date');
+        log('map calendar: the game\'s calendar reads day ' + day + ', month ' + month + ', year ' + year +
+            ', days passed ' + days + ', so no date');
       }
       return '';
     }
-    return ordinal(day) + ' of ' + MONTHS[month] + ', 4E ' + year;
+    return WEEKDAYS[days % 7] + ', ' + ordinal(day) + ' of ' + MONTHS[month] + ', 4E ' + year;
   }
+
+  /* The date alone, for a page of a journal: '17 Last Seed, 4E 202'. */
+  function journalDate() {
+    const day = gameGlobal(GAME_DAY), month = gameGlobal(GAME_MONTH), year = gameGlobal(GAME_YEAR);
+    return day >= 1 && day <= 31 && month >= 0 && month <= 11 && year >= 1 ? day + ' ' + MONTHS[month] + ', 4E ' + year : '';
+  }
+  let journalDateAsked = false;
+  sp.on('browserMessage', guard('journal date asked', (event) => {
+    const a = event && event.arguments;
+    if (a && a[0] === 'thornswood-front' && a[1] === 'menu:game-date') { journalDateAsked = true; }
+  }));
+  sp.on('update', guard('journal date', () => {
+    if (!journalDateAsked) { return; }
+    journalDateAsked = false;
+    T.js('window.thornswoodMenu&&window.thornswoodMenu.setGameDate(' + JSON.stringify(journalDate()) + ')');
+  }));
 
   function untilWords(ms) {
     const H = 3600000;
@@ -11397,8 +12244,26 @@
     return line;
   }
 
+  function mapGameHourLine(cal) {
+    let h;
+    try {
+      const gv = sp.GlobalVariable.from(sp.Game.getFormEx(GAME_HOUR));
+      h = gv ? gv.getValue() : NaN;
+    } catch (e) {
+      if (!mapCalUnread) { mapCalUnread = true; log('map calendar: the game hour could not be read: ' + e); }
+      return '';
+    }
+    if (typeof h !== 'number' || !(h >= 0 && h < 24)) {
+      if (!mapCalUnread) { mapCalUnread = true; log('map calendar: the game hour reads ' + h + ', so no game hour'); }
+      return '';
+    }
+    const mins = Math.floor(h * 60);
+    const on = cal && cal.clock === 'utc' ? ', on UTC' : cal && cal.clock === 'staff' ? ', set by staff' : '';
+    return 'Game hour ' + clock12(Math.floor(mins / 60), mins % 60) + on;
+  }
+
   function mapCalendarLines(now) {
-    return [mapDateLine(), mapSeasonLine(mapCalendar, now), mapClockLine(mapCalendar, now)]
+    return [mapDateLine(), mapSeasonLine(mapCalendar, now), mapClockLine(mapCalendar, now), mapGameHourLine(mapCalendar)]
       .filter(function (l) { return !!l; });
   }
 
@@ -11409,13 +12274,14 @@
   /*
     The strip, in the needs HUD's own pixels (--ts, gamemode.js hudScript):
     the screen's height over 720 or its width over 1280, whichever is smaller,
-    so it sits in the same place at every screen size. Centred at the top,
-    where the map has nothing of its own.
+    so it sits in the same place at every screen size. Both map views use
+    MapMenu, and the local map's title is centered, so keep the strip to the
+    upper right in both views.
   */
   const MAP_CAL_CSS = '--ts:min(0.078125vw,0.1388889vh);' +
-    'position:fixed;left:50vw;top:calc(50vh - 350 * var(--ts));transform:translateX(-50%);' +
-    'z-index:2147483500;pointer-events:none;text-align:center;white-space:nowrap;' +
-    'font-family:Georgia,serif;font-size:calc(11 * var(--ts));line-height:1.35;color:#efe4cc;' +
+    'position:fixed;top:calc(10 * var(--ts));right:calc(30 * var(--ts));max-width:calc(280 * var(--ts));' +
+    'z-index:2147483500;pointer-events:none;text-align:center;' +
+    'font-family:Georgia,serif;font-size:max(12px,calc(11 * var(--ts)));line-height:1.35;color:#efe4cc;' +
     'background:rgba(12,10,8,.62);border:calc(1 * var(--ts)) solid rgba(0,0,0,.65);' +
     'border-radius:calc(4 * var(--ts));padding:calc(4 * var(--ts)) calc(10 * var(--ts));' +
     'text-shadow:0 1px 3px rgba(0,0,0,.95)';
@@ -11562,7 +12428,7 @@
     back.
 
     The block between the markers is lifted out by
-    <scratchpad>\treeapplytest.js, which drives it against a fake
+    game/tests/test-1642-effects-restart.js, which drives it against a fake
     skyrimPlatform. Moving the markers moves the test.
   */
   // >>> tree apply: begin >>>
@@ -11576,6 +12442,70 @@
   /* lower case name -> { name, add, total }: what was added and what the base
      was left reading. See WHAT NATURAL IS above. */
   let treeMine = {};
+  // Server absolute bases are separate from the skill-tree / needs additions.
+  // A rule reset still carries the original record so it can remove a prior
+  // override, including zero regeneration, without undoing a filled node.
+  const PLAYER_BASE_NAMES = ['health', 'stamina', 'magicka', 'healRate', 'staminaRate', 'magickaRate'];
+  const PLAYER_BASE_MOVEMENT = ['carryWeight', 'speedMult'];
+  let treeMovementDefaults = {};
+  let treeMovementRestore = {};
+  let treeBase = null;
+  let treeBaseSeen = null;
+  let treeBaseSig = '';
+  T.resetPlayerBase = function () {
+    treeBase = null;
+    treeBaseSeen = null;
+    treeBaseSig = '';
+    treeWant = null;
+    // The owner bootstrap replaces only the pools and their recovery. If
+    // the same native reference is still carrying our old movement value,
+    // remove it on the first safe update before applying the new rules.
+    for (const name of PLAYER_BASE_MOVEMENT) {
+      const key = name.toLowerCase();
+      if (treeMine[key]) treeMovementRestore[key] = {
+        name, total: treeMine[key].total,
+        natural: typeof treeMovementDefaults[key] === 'number' ? treeMovementDefaults[key] : treeMine[key].natural
+      };
+    }
+    treeMovementDefaults = {};
+    treeMine = {};
+    treeSig = '';
+    treeDirty = Object.keys(treeMovementRestore).length > 0;
+  };
+  T.playerBaseBootstrapped = function () {
+    // CreateActor's native bases are applied after the owner property may
+    // already have been received. Use them as the new natural baseline.
+    for (const name of PLAYER_BASE_NAMES.concat(['healRateMult','magickaRateMult','staminaRateMult'])) {
+      delete treeMine[name.toLowerCase()];
+    }
+    treeDirty = true;
+  };
+  T.playerBase = function (values) {
+    if (values === treeBaseSeen || !values || !values.original || !values.value || !values.overrides) return;
+    treeBaseSeen = values;
+    const wanted = {};
+    for (const name of PLAYER_BASE_NAMES) {
+      const value = values.value[name];
+      const original = values.original[name];
+      if (typeof value !== 'number' || !isFinite(value) || typeof original !== 'number' || !isFinite(original)) return;
+      wanted[name.toLowerCase()] = { name, value, original, active: Object.prototype.hasOwnProperty.call(values.overrides, name) };
+    }
+    for (const name of PLAYER_BASE_MOVEMENT) {
+      // Older engines have no movement fields, so keep their existing tree
+      // behavior. A supported engine's null default means use the actual
+      // owner actor's unmodified game value instead of guessing a number.
+      if (!Object.prototype.hasOwnProperty.call(values.original, name)) continue;
+      const active = Object.prototype.hasOwnProperty.call(values.overrides, name);
+      const value = values.value[name];
+      if (active && (typeof value !== 'number' || !isFinite(value))) return;
+      wanted[name.toLowerCase()] = {name, value, original: values.original[name], active, localDefault: true};
+    }
+    const sig = JSON.stringify(wanted);
+    if (treeBaseSig === sig) return;
+    treeBase = wanted;
+    treeBaseSig = sig;
+    treeDirty = true;
+  };
 
   /*
     The wrapper the page runs. Idempotent: the flag it leaves means a second
@@ -11654,6 +12584,16 @@
 
   function treeApplyNow(pc) {
     const next = treeWant || {};
+    // A save/character may already have replaced the actor value. Only
+    // undo our exact old readback, and never touch a different local value.
+    for (const key in treeMovementRestore) {
+      const old = treeMovementRestore[key];
+      try {
+        const base = pc.getBaseActorValue(old.name);
+        if (Math.fround(base) === Math.fround(old.total)) pc.setActorValue(old.name, old.natural);
+      } catch (e) { log('tree: could not restore movement base', old.name, e); }
+    }
+    treeMovementRestore = {};
     const mine = {};
     const said = [];
     /* Every value this block last touched, so it can be taken back, and every
@@ -11661,10 +12601,15 @@
     const todo = {};
     for (const key in treeMine) { todo[key] = treeMine[key].name; }
     for (const k in next) { todo[k.toLowerCase()] = k; }
+    for (const key in treeBase || {}) {
+      if (treeBase[key].active || (treeMine[key] && treeMine[key].absolute)) todo[key] = treeBase[key].name;
+    }
 
     for (const key in todo) {
       const name = todo[key];
-      const add = Number(next[name] || 0) || 0;
+      const additionKey = Object.keys(next).find(k => k.toLowerCase() === key);
+      const add = Number(next[additionKey] || 0) || 0;
+      const absolute = treeBase && treeBase[key];
       const rec = treeMine[key];
       try {
         const base = Number(pc.getBaseActorValue(name));
@@ -11673,11 +12618,45 @@
           log('tree: the game had no number for', name + ', leaving it alone');
           continue;
         }
-        const natural = (rec && base === rec.total) ? base - rec.add : base;
+        /* The game keeps an actor value as a 32 bit float (#8572), so a
+           total like 78.45 reads back as 78.44999694824219. Compared exactly,
+           our own fractional change looked like somebody else's and was
+           counted into the natural value, and restoration strain grew on
+           every pass and stayed after it ended. So the readback is ours when
+           it is the float our total became, and the natural value is the one
+           this record kept, not the readback less what we added. */
+        const ours = rec && Math.fround(base) === Math.fround(rec.total);
+        let natural = ours ? (typeof rec.natural === 'number' ? rec.natural : base - rec.add) : base;
+        const hasAbsolute = !!(absolute && absolute.active);
+        const hadAbsolute = !!(rec && rec.absolute);
+        if (absolute && absolute.localDefault) {
+          if (!ours || typeof treeMovementDefaults[key] !== 'number') {
+            treeMovementDefaults[key] = natural;
+          }
+          natural = hasAbsolute ? absolute.value : treeMovementDefaults[key];
+        } else if (hasAbsolute) natural = absolute.value;
+        else if (hadAbsolute && absolute) natural = absolute.original;
         const want = natural + add;
-        if (want !== base) { pc.setActorValue(name, want); }
-        if (add) {
-          mine[key] = { name: name, add: add, total: want };
+        if (Math.fround(want) !== Math.fround(base)) {
+          const vital = key === 'health' || key === 'stamina' || key === 'magicka';
+          const ruleChanged = (hasAbsolute || hadAbsolute) && (!rec || natural !== rec.natural || hasAbsolute !== hadAbsolute);
+          const before = vital && ruleChanged ? pc.getActorValuePercentage(name) : NaN;
+          pc.setActorValue(name, want);
+          // Keep the fraction already left, including zero, when a staff rule
+          // changes the maximum. Gear and temporary modifiers remain intact.
+          if (isFinite(before) && before >= 0 && before <= 1 && !(key === 'health' && pc.isDead())) {
+            const after = pc.getActorValuePercentage(name);
+            const current = pc.getActorValue(name);
+            const maximum = after > 0 ? current / after : Math.max(want, 1);
+            const difference = (before - after) * maximum;
+            if (isFinite(difference) && Math.abs(difference) > 0.001) {
+              if (difference > 0) pc.restoreActorValue(name, difference);
+              else pc.damageActorValue(name, -difference);
+            }
+          }
+        }
+        if (add || hasAbsolute) {
+          mine[key] = { name: name, add: add, total: want, natural: natural, absolute: hasAbsolute };
           said.push(name + ' ' + (add > 0 ? '+' : '') + add + ' (' + want + ')');
         }
       } catch (e) {
@@ -11815,8 +12794,9 @@
   let perksSig = null;              // that list as text, null until a view has said
   let perksDirty = false;           // the settings have not caught up with perksHeld yet
   let unshakeableBlocking = false;  // IsBlocking at the last frame, read only while Unshakeable is held
-  let unshakeableRefused = 0;       // staggers refused while blocking, for the log
-  let unshakeableOpen = 0;          // staggers that played with the block down, for the log
+  // The hook script counts in hooksStorage (#9057): tw.unshakeableRefused,
+  // staggers refused while blocking, and tw.unshakeableOpen, staggers that
+  // played with the block down, for the log.
   let unshakeableSaid = 0;
   let unshakeableOpenSaid = 0;
   let packMuleKept = null;          // what the client's list was last told, null until a view has said
@@ -11842,7 +12822,11 @@
     perksSig = sig;
     perksHeld = held;
     perksDirty = true;
-    if (!held.unshakeable) { unshakeableBlocking = false; }
+    sp.hooksStorage.set('tw.unshakeable', !!held.unshakeable);
+    if (!held.unshakeable) {
+      unshakeableBlocking = false;
+      sp.hooksStorage.erase('tw.unshakeableBlocking');
+    }
   }
 
   function perkNatural() {
@@ -11924,16 +12908,20 @@
     }
   }
 
+  // A hook script (#9057): it runs on the game's own thread and knows only
+  // what update and the view put in hooksStorage.
   try {
-    sp.hooks.sendAnimationEvent.add({
-      enter: function (ctx) {
-        if (!perksHeld.unshakeable) { return; }
-        if (!unshakeableBlocking) { unshakeableOpen++; return; }
-        ctx.animEventName = '';
-        unshakeableRefused++;
-      },
-      leave: function () { }
-    }, 0x14, 0x14, 'staggerStart');
+    sp.hooks.sendAnimationEvent.add([
+      'function enter(ctx) {',
+      '  if (hooksStorage.get("tw.unshakeable") !== true) { return; }',
+      '  if (hooksStorage.get("tw.unshakeableBlocking") !== true) {',
+      '    hooksStorage.add("tw.unshakeableOpen", 1);',
+      '    return;',
+      '  }',
+      '  ctx.animEventName = "";',
+      '  hooksStorage.add("tw.unshakeableRefused", 1);',
+      '}'
+    ].join('\n'), 0x14, 0x14, 'staggerStart');
   } catch (e) {
     log('unshakeable: could not hook animation events, so Unshakeable stops only the server\'s own staggers:', e);
   }
@@ -11950,9 +12938,12 @@
       try { pc = sp.Game.getPlayer(); } catch (e) { pc = null; }
       let up = false;
       if (pc) { try { up = !!pc.getAnimationVariableBool('IsBlocking'); } catch (e) { up = false; } }
+      if (up !== unshakeableBlocking) { sp.hooksStorage.set('tw.unshakeableBlocking', up); }
       unshakeableBlocking = up;
     }
     // One line for each stagger, said outside the hook.
+    const unshakeableRefused = sp.hooksStorage.get('tw.unshakeableRefused') || 0;
+    const unshakeableOpen = sp.hooksStorage.get('tw.unshakeableOpen') || 0;
     if (unshakeableRefused !== unshakeableSaid) {
       unshakeableSaid = unshakeableRefused;
       say('unshakeable: refused a stagger while blocking (' + unshakeableRefused + ' so far)');
@@ -11986,14 +12977,16 @@
     clock. A character who holds none has no rows, and the key says so.
 
     The panel holds the keyboard while it is up, under the 'maneuvers' claim,
-    so 1 to 8 reach the panel and not the game's own hotkeys. It says when it opens and closes, the same as every other panel,
-    and the cap closes it like the rest (CAP_CLOSES).
+    so 1 to 8 reach the panel and not the game's own hotkeys. It says when it opens and closes, the same as every other panel.
   */
   let maneuverRows = [];
 
+  let maneuverSeenAt = 0;
   function maneuversToPage() {
+    const elapsed = Math.max(0, Date.now() - maneuverSeenAt);
+    const rows = maneuverRows.map(r => Object.assign({}, r, { waitMs: Math.max(0, r.waitMs - elapsed), activeMs: Math.max(0, r.activeMs - elapsed) }));
     T.js('try{window.thornswoodManeuvers&&window.thornswoodManeuvers.setRows(' +
-         JSON.stringify(maneuverRows) + ',' + JSON.stringify(MANEUVER_NAME) + ');}catch(e){}');
+         JSON.stringify(rows) + ',' + JSON.stringify(MANEUVER_NAME) + ');}catch(e){}');
   }
 
   /* The whole panel view, as treeFromView takes it. Only v.panel.maneuvers
@@ -12009,12 +13002,16 @@
       const r = list[i];
       if (!r || typeof r.key !== 'string' || !/^[a-z]+$/.test(r.key)) { continue; }
       rows.push({ key: r.key, name: String(r.name || r.key), stamina: Number(r.stamina) || 0,
-                  cooldown: Number(r.cooldown) || 0, ready: !!r.ready });
-      if (r.key === 'plant') { plantSeen(!!r.on, Number(r.seconds) || 0); }
+                  half: typeof r.half === 'string' ? r.half : '',
+                  cooldown: Number(r.cooldown) || 0, seconds: Number(r.seconds) || 0, ready: !!r.ready,
+                  waitMs: Math.max(0, Number(r.waitMs) || 0), activeMs: Math.max(0, Number(r.activeMs) || 0),
+                  choices: Array.isArray(r.choices) ? r.choices : [] });
+      if (r.key === 'plant') { plantSeen(!!r.on, Number(r.activeMs) / 1000 || Number(r.seconds) || 0); }
     }
     if (!list.some(function (r) { return r && r.key === 'plant'; })) { plantSeen(false, 0); }
     const was = JSON.stringify(maneuverRows);
     maneuverRows = rows;
+    maneuverSeenAt = Date.now();
     if (JSON.stringify(rows) !== was) { maneuversToPage(); }
   }
 
@@ -12035,15 +13032,18 @@
     seen, is the end: nothing here outlasts the maneuver.
   */
   let plantUntil = 0;     // when this machine stops refusing staggers, 0 for not planted
-  let plantRefused = 0;   // staggers refused in this Plant, for the log
   let plantSaid = 0;
+  // The hook script reads tw.plantUntil and counts the staggers it refused
+  // in this Plant in tw.plantRefused, for the log (#9057).
+  function plantRefused() { return sp.hooksStorage.get('tw.plantRefused') || 0; }
 
   function plantSeen(on, secs) {
     const now = Date.now();
     if (!on) {
       if (plantUntil) {
-        say('plant: over, ' + plantRefused + ' stagger(s) refused');
+        say('plant: over, ' + plantRefused() + ' stagger(s) refused');
         plantUntil = 0;
+        sp.hooksStorage.erase('tw.plantUntil');
       }
       return;
     }
@@ -12051,29 +13051,31 @@
     const len = Math.max(0, Math.min(60, secs)) * 1000;
     if (!len) { return; }
     plantUntil = now + len;
-    plantRefused = 0;
+    sp.hooksStorage.erase('tw.plantRefused');
+    sp.hooksStorage.set('tw.plantUntil', plantUntil);
     plantSaid = 0;
     say('plant: no stagger lands on this character for ' + (len / 1000) + ' seconds');
   }
 
   try {
-    sp.hooks.sendAnimationEvent.add({
-      enter: function (ctx) {
-        if (!plantUntil || Date.now() >= plantUntil) { return; }
-        ctx.animEventName = '';
-        plantRefused++;
-      },
-      leave: function () { }
-    }, 0x14, 0x14, 'staggerStart');
+    sp.hooks.sendAnimationEvent.add([
+      'function enter(ctx) {',
+      '  var until = hooksStorage.get("tw.plantUntil");',
+      '  if (typeof until !== "number" || Date.now() >= until) { return; }',
+      '  ctx.animEventName = "";',
+      '  hooksStorage.add("tw.plantRefused", 1);',
+      '}'
+    ].join('\n'), 0x14, 0x14, 'staggerStart');
   } catch (e) {
     log('plant: could not hook animation events, so Plant stops only the server\'s own staggers:', e);
   }
 
   // One line for each stagger refused, said outside the hook.
   sp.on('update', guard('plant', () => {
-    if (plantRefused === plantSaid) { return; }
-    plantSaid = plantRefused;
-    say('plant: refused a stagger (' + plantRefused + ' in this Plant)');
+    const refused = plantRefused();
+    if (refused === plantSaid) { return; }
+    plantSaid = refused;
+    say('plant: refused a stagger (' + refused + ' in this Plant)');
   }));
 
   /* The maneuver key, with the panel shut: a panel up holds the keyboard, and
@@ -12087,30 +13089,45 @@
       note('You have no maneuvers. They are a warrior\'s, on the half you picked.');
       return;
     }
+    treeForwardInstall();
+    tellServer('/pick refresh');
     maneuversToPage();
+    maneuverStamina = -1;
+    maneuverStaminaToPage();
     T.js('try{window.thornswoodManeuvers&&window.thornswoodManeuvers.open();}catch(e){}');
   }
+
+  /* While the panel is up it fades the rows this character has not the
+     stamina for, so it is told the stamina each time the whole number moves. */
+  let maneuverStamina = -1;
+  function maneuverStaminaToPage() {
+    const pc = sp.Game.getPlayer();
+    if (!pc) { return; }
+    const now = Math.floor(pc.getActorValue('Stamina'));
+    if (now === maneuverStamina) { return; }
+    maneuverStamina = now;
+    T.js('window.thornswoodManeuvers&&window.thornswoodManeuvers.setStamina(' + now + ');');
+  }
+  sp.on('update', guard('maneuver stamina', () => { if (claims.maneuvers) { maneuverStaminaToPage(); } }));
 
   // ------------------------------------------------------------ the help --
   /*
     #1633. Patrick, 4 October: no chat commands for anything people do, and
-    /help was a menu typed into the chat. The help key (HelpKey in
-    Thornswood.ini, F7 by default) opens game/ui/thornswood-help.js, and so
-    does Help on the K, P and J panels, which the page does on its own. The
-    page holds the topics; this hands it the name of every key it mentions,
+    /help was a menu typed into the chat. It is game/ui/thornswood-help.js, a
+    tab of the Esc menu, and the shrine's window. The page holds the topics; this hands it the name of every key it mentions,
     as this machine has them bound, so a rebind on Settings is what the help
     says, at once (helpToPage runs again on every change). E is the game's Activate, wherever that is bound.
 
     The panel holds the keyboard while it is up, under the 'help' claim, and
-    says when it opens and closes like every other panel; the cap closes it
-    like the rest (CAP_CLOSES). With the panel up the page hears this key
-    and Escape and closes itself.
+    says when it opens and closes like every other panel. With the panel up the
+    page hears Escape and closes itself.
   */
   function helpKeys() {
     return {
-      help: HELP_NAME, chat: keyName(CHAT_KEY), command: keyName(COMMAND_KEY),
-      skills: keyName(SKILLS_KEY), party: PARTY_NAME, journal: keyName(JOURNAL_KEY),
-      friend: FRIEND_NAME, trade: TRADE_NAME, mute: MUTE_NAME, mold: MOLD_NAME,
+      chat: keyName(CHAT_KEY), command: keyName(COMMAND_KEY),
+      invite: lookKey('Invite'), treat: lookKey('Treat'), apprentice: lookKey('Apprentice'), sleep: lookKey('Sleep'),
+      letter: lookKey('Letter'), tend: keyName(TRADE_KEY), repair: MOLD_NAME,
+      friend: lookKey('Friend'), trade: lookKey('Trade'), mute: lookKey('Mute'), mold: lookKey('Mold'),
       lock: LOCK_NAME, maneuver: MANEUVER_NAME, talk: keyName(TALK_KEY),
       voiceMode: keyName(VOICE_MODE_KEY), wheel: keyName(WHEEL_KEY), activate: deliverName(),
       stop: keyName(STOP_KEY), voiceLock: keyName(VOICE_LOCK_KEY)
@@ -12122,62 +13139,30 @@
          JSON.stringify(helpKeys()) + ');}catch(e){}');
   }
 
-  /* The help key. With the panel up the page hears it and closes itself, so
-     this sees it only when the panel holds no keyboard; it closes it then
-     too. Not while the chat has the keyboard or one of the game's own menus
-     is up, the same as K. */
-  function helpKeyPressed() {
-    if (claims.chat) { return; }
-    if (T.hasFocus('help')) {
-      T.js('try{window.thornswoodHelp&&window.thornswoodHelp.close();}catch(e){}');
-      return;
-    }
-    const busyNow = busyMenuOpen();
-    if (busyNow) { say('help key seen, but ' + busyNow + ' is open'); return; }
-    helpToPage();
-    T.js('try{window.thornswoodHelp&&window.thornswoodHelp.open();}catch(e){}');
-  }
-
   // -------------------------------------------------------- the settings --
   /*
     #3126. Patrick: every setting in the launcher that is really an in-game
     setting is in the game's own settings, every key binding included; and on
     #3146, the launcher keeps Play, news, update, diagnostics, account and
     the display settings that need a restart. The Settings panel
-    (game/ui/thornswood-settings.js) is opened from Settings on the help
-    panel and on the K, P and J panels. The page never touches a file: it
-    sends 'settings:set <Name> <value>', and this checks the value, writes
-    Thornswood.ini in place, reads it back, and applies it at once:
+    (game/ui/thornswood-settings.js) is a tab of the Esc menu. The page never
+    touches a file: it sends 'settings:set <Name> <value>', and this checks the
+    value, writes Thornswood.ini in place, reads it back, and applies it at
+    once:
 
-      - a key: readKeys above, the menu key blocks moved to the new key, the
-        names the help, P, J, K and maneuver panels show, and every other
-        plugin that reads Thornswood.ini, through T.settingsListeners;
+      - a key: readKeys above, the names the help and maneuver panels show, and
+        every other plugin that reads Thornswood.ini, through
+        T.settingsListeners. One that is something else already is answered
+        with what has it, and 'settings:use <Name> <value>' takes it anyway;
       - the field of view: fovChanged;
-      - how long the chat stays up and whether the needs bars are drawn:
-        window.THORNSWOOD, which the chat page reads (chatSettingsToPage).
+      - the look: thornswood-theme.js, on every panel it goes on;
+      - the chat and the needs bars: window.THORNSWOOD, which the chat page
+        reads (chatSettingsToPage).
 
-    The panel's state always comes back from the file, with a line saying
-    what was done or why not, so what it shows is what is set.
+    'settings:reset keys', 'look' or 'rows' puts one page back. The panel's
+    state always comes back from the file, with a line saying what was done or
+    why not, so what it shows is what is set.
   */
-
-  /* Every Thornswood key the panel offers, by its name in Thornswood.ini.
-     The same list as KEYS in thornswood-settings.js (the harness checks). */
-  const SETTINGS_KEYS = {
-    ChatKey: 28, CommandKey: 53, HelpKey: 65, SkillsKey: 37, PartyKey: 25, JournalKey: 36,
-    ManeuverKey: 10, FriendKey: 21, TradeWithKey: 35, MuteThemKey: 38, MoldKey: 22, LockKey: 45,
-    WheelKey: 34, PageKey: 15, CloseKey: 1, StopKey: 49,
-    PushToTalk: 47, VoiceModeKey: 48, VoiceLockKey: 24, CloseGameKey: 68
-  };
-  const SETTINGS_LABELS = {
-    ChatKey: 'Talk in chat', CommandKey: 'Type a command', HelpKey: 'Help',
-    SkillsKey: 'the character panel', PartyKey: 'Friends and party', JournalKey: 'Journals',
-    ManeuverKey: 'a warrior\'s maneuvers', FriendKey: 'Add or remove a friend',
-    TradeWithKey: 'Offer a trade', MuteThemKey: 'Mute somebody', MoldKey: 'Press a key mold into a lock',
-    LockKey: 'Claim, lock or unlock a door', WheelKey: 'the emote wheel', PageKey: 'Search the wheel',
-    CloseKey: 'Close the wheel', StopKey: 'Stand up', PushToTalk: 'Hold to talk',
-    VoiceModeKey: 'Whisper, talk or yell', VoiceLockKey: 'Keep talking',
-    CloseGameKey: 'Close Skyrim while making a character'
-  };
 
   /*
     The keys the panel can catch: the ones the launcher's Controls page
@@ -12191,26 +13176,24 @@
     for (let c = 2; c <= 13; c++) { add(c); }          // 1 to 0, - and =
     for (let c = 14; c <= 28; c++) { add(c); }         // Backspace, Tab, Q to P, [ ], Enter
     for (let c = 30; c <= 41; c++) { add(c); }         // A to L, ; ' `
-    for (let c = 43; c <= 54; c++) { add(c); }         // \ Z to M , . / Right Shift
+    for (let c = 43; c <= 53; c++) { add(c); }         // \ Z to M , . /
+    add(54);                                           // Right Shift
     for (let c = 58; c <= 70; c++) { add(c); }         // Caps Lock, F1 to F10, Num and Scroll Lock
-    [87, 88, 157, 184, 197, 199, 201, 207, 209, 210, 211, 259, 260].forEach(add);
+    [87, 88, 157, 184, 197, 199, 201, 207, 209, 210, 211, 258, 259, 260].forEach(add);
     return out;
   })();
 
   /* The game client's own, compiled in: names over heads, its overlay, its focus. */
-  const CLIENT_KEYS = { 59: 'F1 shows and hides the names over heads', 60: 'F2 hides the game client\'s overlay',
-                        64: 'F6 is the game client\'s' };
+  const CLIENT_KEYS = { 59: 'the names over heads', 60: 'the game client\'s overlay', 64: 'the game client\'s' };
 
   /*
-    Skyrim's own controls that a Thornswood key on top would take away:
-    moving, acting and the menus that are not ours to shadow. Journal, Quick
-    Stats, Quick Magic and Tween Menu are not here: J, / and P take the first
-    three on purpose, and Tab is the wheel's search only while it is open.
+    Skyrim's own controls that a Thornswood key on top would share or take
+    away, by the names the game gives them.
   */
   const GAME_CONTROLS = ['Forward', 'Back', 'Strafe Left', 'Strafe Right', 'Activate', 'Jump',
     'Sprint', 'Sneak', 'Run', 'Toggle Always Run', 'Auto-Move', 'Ready Weapon', 'Shout',
-    'Toggle POV', 'Wait', 'Favorites', 'Quick Inventory', 'Quick Map', 'Left Attack/Block',
-    'Right Attack/Block'];
+    'Toggle POV', 'Wait', 'Favorites', 'Quick Inventory', 'Quick Map', 'Quick Magic', 'Quick Stats',
+    'Journal', 'Left Attack/Block', 'Right Attack/Block'];
 
   function gameControlOn(code) {
     for (let n = 0; n < GAME_CONTROLS.length; n++) {
@@ -12245,6 +13228,9 @@
     ['cycledown', 'BetterThirdPersonSelection', 'iCycleDownKey', 265]
   ];
 
+  // The ones heard in the world: the rest only mean anything in Skyrim's own menus.
+  const WORLD_MOD_KEYS = /^(?:favhot|lock|cycle)/;
+
   function iniValue(text, key) {
     const lines = String(text || '').split(/\r?\n/);
     const rx = new RegExp('^\\s*' + key + '\\s*=\\s*(.*?)\\s*$', 'i');
@@ -12276,36 +13262,135 @@
       const v = raw === null ? NaN : Math.round(Number(raw));
       out[row[0]] = isFinite(v) ? v : row[3];
     }
-    // SKSE Menu Framework names its key ("F4") rather than numbering it.
-    const menu = readText('Data/SKSE/Plugins/SKSEMenuFramework.ini');
-    if (menu) { out.menu = String(iniValue(menu, 'ToggleKey') || 'F4'); }
     return out;
   }
 
-  function settingsState(said) {
-    const keys = {};
-    for (const k in SETTINGS_KEYS) { keys[k] = iniNumber(ini, k, SETTINGS_KEYS[k]); }
+  /*
+    WHICH TABS CAN HAVE A KEY is what the menu says this person has
+    ('menu:tabs'), so a page added to the menu can have one from its first day.
+  */
+  let menuAvailableTabs = [];
+  let menuBindingsCache = null, menuBindingsIni = null, menuBindingsTabs = null;
+  function isTabKey(key) { return /^[A-Za-z0-9-]{1,40}$/.test(key); }
+  function menuTabSetting(name) {
+    const hit = /^MenuTab_([A-Za-z0-9_]{1,40})_([12])$/.exec(String(name || ''));
+    const key = hit ? hit[1].replace(/_/g, '-') : '';
+    return key && menuAvailableTabs.indexOf(key) >= 0 ? key : '';
+  }
+  function menuTabIni(key, slot) { return 'MenuTab_' + key.replace(/-/g, '_') + '_' + slot; }
+  function menuTabBindings() {
+    if (menuBindingsCache && menuBindingsIni === ini && menuBindingsTabs === menuAvailableTabs) return menuBindingsCache;
+    const out = {};
+    menuAvailableTabs.forEach(function (key) {
+      out[key] = [iniNumber(ini, menuTabIni(key, 1), 0), iniNumber(ini, menuTabIni(key, 2), 0)];
+    });
+    menuBindingsIni = ini; menuBindingsTabs = menuAvailableTabs; menuBindingsCache = out;
+    return out;
+  }
+  function menuTabKeyPress(e) {
+    if (!escMenuIn || !escMenuHas || !menuAvailableTabs.length || anyClaim() || manualFocusSince || busyMenuOpenNow() ||
+        e.isHeld || e.isRepeating || !(e.code > 0)) return false;
+    const bindings = menuTabBindings();
+    const chord = actionChord(e);
+    const tab = menuAvailableTabs.find(function (key) { return bindings[key] && bindings[key].indexOf(chord) >= 0; });
+    if (!tab) return false;
+    openOn(personInFront(), tab);
+    return true;
+  }
+
+  /*
+    THE SETTINGS THAT ARE A WHOLE NUMBER: the lowest, the highest and what a
+    fresh install has. A switch is 0 or 1 and a colour 0xRRGGBB. One at its
+    default has no line in the file.
+  */
+  const COLOUR = 0xffffff;
+  const NUMBER_SETTINGS = {
+    // Look (thornswood-theme.js says what each is)
+    MenuTheme: [0, 3, 0], MenuTextSize: [12, 20, 13], MenuOpacity: [70, 100, 95], MenuCorners: [0, 16, 8],
+    MenuWidth: [900, 1600, 1180], MenuFont: [0, 8, 0], MenuHead: [0, 8, 5], MenuLookOff: [0, 255, 0],
+    MenuAccent: [0, COLOUR, 0xd9b25f], MenuBackground: [0, COLOUR, 0x1b1712], MenuInk: [0, COLOUR, 0xe4d8bd],
+    MenuGood: [0, COLOUR, 0x94c98a], MenuWarning: [0, COLOUR, 0xe59a77],
+    // Chat. A colour of -1 is the chat's own.
+    ChatShow: [0, 1, 1], ChatFade: [0, CHAT_FADE_MOST, 10], ChatTimes: [0, 1, 0], ChatLines: [50, 500, 200],
+    ChatOoc: [0, 1, 1], ChatGroups: [0, 1, 1], ChatStaff: [0, 1, 1],
+    ChatColourLocal: [-1, COLOUR, -1], ChatColourParty: [-1, COLOUR, -1], ChatColourFaction: [-1, COLOUR, -1],
+    ChatColourBusiness: [-1, COLOUR, -1], ChatColourOoc: [-1, COLOUR, -1], ChatColourStaff: [-1, COLOUR, -1],
+    // Voice. VoiceStarts is 0 whisper, 1 local, 2 yell.
+    VoicePush: [0, 1, 1], VoiceStarts: [0, 2, 1], VoiceMarks: [0, 1, 1], VoiceVolume: [0, 100, 80], VoiceNoise: [0, 1, 1],
+    // Screen
+    NeedsBars: [0, 1, 1], OwnName: [0, 1, 1],
+    PartyMarkers: [0, 1, 1], PartyStrip: [0, 1, 1]
+  };
+  function setNumber(name) {
+    const r = NUMBER_SETTINGS[name], v = iniNumber(ini, name, r[2]);
+    return v >= r[0] && v <= r[1] ? v : r[2];
+  }
+  function menuLookSettings() {
+    return {
+      theme: setNumber('MenuTheme'), text: setNumber('MenuTextSize'), opacity: setNumber('MenuOpacity'),
+      corners: setNumber('MenuCorners'), width: setNumber('MenuWidth'), font: setNumber('MenuFont'),
+      head: setNumber('MenuHead'), off: setNumber('MenuLookOff'), accent: setNumber('MenuAccent'),
+      background: setNumber('MenuBackground'), ink: setNumber('MenuInk'), good: setNumber('MenuGood'),
+      warning: setNumber('MenuWarning')
+    };
+  }
+  function menuOpensAt() {
+    const key = String(iniValue(ini, 'MenuOpens') || '');
+    return isTabKey(key) ? key : '';
+  }
+  function chatSettings() {
+    const colour = function (name) {
+      const v = setNumber('ChatColour' + name);
+      return v < 0 ? '' : '#' + ('00000' + v.toString(16)).slice(-6);
+    };
+    return {
+      show: !!setNumber('ChatShow'), fade: setNumber('ChatFade'), times: !!setNumber('ChatTimes'), lines: setNumber('ChatLines'),
+      ooc: !!setNumber('ChatOoc'), groups: !!setNumber('ChatGroups'), staff: !!setNumber('ChatStaff'),
+      colours: { local: colour('Local'), party: colour('Party'), faction: colour('Faction'),
+                 business: colour('Business'), ooc: colour('Ooc'), staff: colour('Staff') }
+    };
+  }
+  /* The voice page, with what the launcher says it follows and the microphones it sees (thornswood-voice.js). */
+  function voiceSettings() {
+    const theirs = typeof T.voiceDevices === 'function' ? T.voiceDevices() : { takes: [], microphone: '', names: [] };
+    return { push: !!setNumber('VoicePush'), starts: setNumber('VoiceStarts'), marks: !!setNumber('VoiceMarks'),
+             volume: setNumber('VoiceVolume'), noise: !!setNumber('VoiceNoise'),
+             takes: theirs.takes, microphone: theirs.microphone, microphones: theirs.names };
+  }
+
+  /* said is a line about the last change, bad when it was refused, and taken a key that is something else already. */
+  function settingsState(said, bad, taken) {
+    const keys = {}, look = lookActionState(), lookKeys = {};
+    for (const k in SETTINGS_KEYS) { keys[k] = [iniNumber(ini, k, SETTINGS_KEYS[k]), iniNumber(ini, k + '2', 0)]; }
+    for (const id in LOOK_ACTIONS) { lookKeys[id] = [look.keys[id], look.others[id]]; }
     return {
       fov: { value: wantedFov || FOV_DEFAULT, min: FOV_MIN, max: FOV_MAX, def: FOV_DEFAULT },
-      chatFade: CHAT_FADE, chatChoices: CHAT_FADE_CHOICES, needsBars: NEEDS_BARS,
-      textSize: TEXT_SIZE, textChoices: TEXT_SIZE_CHOICES,
-      keys: keys, mods: modKeys(), said: said || ''
+      needsBars: NEEDS_BARS, ownName: OWN_NAME, partyStrip: PARTY_STRIP, textSize: TEXT_SIZE, textChoices: TEXT_SIZE_CHOICES,
+      keys: keys, look: { keys: lookKeys, visible: look.visible }, menuTabs: menuTabBindings(),
+      menuLook: menuLookSettings(), opensAt: menuOpensAt(), chat: chatSettings(), voice: voiceSettings(),
+      mods: modKeys(), said: said || '', bad: !!bad, taken: taken || null, ping: pingNow
     };
   }
 
-  function settingsToPage(said) {
-    T.js('try{window.thornswoodSettings&&window.thornswoodSettings.setState(' +
-         JSON.stringify(settingsState(said)) + ');}catch(e){}');
+  function settingsToPage(said, bad, taken) {
+    T.js('try{window.thornswoodTheme&&window.thornswoodTheme.set(' + JSON.stringify(menuLookSettings()) + ');' +
+         'window.thornswoodMenu&&window.thornswoodMenu.opensAt(' + JSON.stringify(menuOpensAt()) + ');' +
+         'window.thornswoodSettings&&window.thornswoodSettings.setState(' +
+         JSON.stringify(settingsState(said, bad, taken)) + ');}catch(e){console.error("Settings did not draw",e);}');
   }
+  // The voice plugin calls this when the launcher's list of microphones changes.
+  T.voiceDevicesChanged = function () { settingsToPage(''); };
 
-  /* How long the chat stays up and whether the needs bars are drawn, to the
-     chat page, which reads them off window.THORNSWOOD. */
+  /* The chat's settings and whether the needs bars are drawn, to the page,
+     which reads them off window.THORNSWOOD. */
   function chatSettingsToPage() {
     T.js('try{var c=window.THORNSWOOD=window.THORNSWOOD||{};c.chatFade=' + CHAT_FADE +
-         ';c.needsBars=' + NEEDS_BARS + ';c.textSize=' + TEXT_SIZE +
+         ';c.chat=' + JSON.stringify(chatSettings()) +
+         ';c.needsBars=' + NEEDS_BARS + ';c.partyMarkers=' + PARTY_MARKERS + ';c.partyStrip=' + PARTY_STRIP + ';c.textSize=' + TEXT_SIZE +
+         ';window.thornswoodParty&&window.thornswoodParty.settings&&window.thornswoodParty.settings()' +
          ';window.thornswoodChat&&window.thornswoodChat.settings&&' +
          'window.thornswoodChat.settings();window.thornswoodScale&&window.thornswoodScale.settings&&' +
-         'window.thornswoodScale.settings();}catch(e){}');
+         'window.thornswoodScale.settings();window.thornswoodMenu&&window.thornswoodMenu.refreshTabs();}catch(e){}');
   }
 
   /*
@@ -12339,69 +13424,162 @@
     return joined;
   }
 
-  /* Why a key cannot go where it was asked, or '' when it can. */
-  function keyRefusal(name, code) {
-    const keyN = keyName(code);
-    if (!SETTINGS_OFFERED[code] && code !== SETTINGS_KEYS[name]) { return 'That key cannot be used here. Try a function key, a letter, a number, or something like Insert.'; }
-    if (CLIENT_KEYS[code]) { return CLIENT_KEYS[code] + ', so it cannot be ' + SETTINGS_LABELS[name].toLowerCase() + ' as well.'; }
-    for (const other in SETTINGS_KEYS) {
-      if (other === name) { continue; }
-      if (iniNumber(ini, other, SETTINGS_KEYS[other]) === code) {
-        return keyN + ' is already ' + SETTINGS_LABELS[other].toLowerCase() + '. Move that one first.';
-      }
-    }
-    const control = gameControlOn(code);
-    if (control) { return keyN + ' is Skyrim\'s ' + control + '. Move it under Settings, Controls in the pause menu first.'; }
-    return '';
+  /*
+    EVERY PLACE A KEY CAN BE PUT, each with the key on it now: our own keys and
+    the look prompt's, two apiece, and two for each tab of the menu. place is
+    where the key is listened to: two places that are never listened to at once
+    may share a key, as H is Trade on a person and tends your own wounds in the
+    inventory.
+  */
+  function keySlots() {
+    const out = [];
+    Object.keys(SETTINGS_KEYS).forEach(function (name) {
+      const base = { label: SETTINGS_LABELS[name], place: KEY_PLACES[name] || 'world', of: name };
+      out.push(Object.assign({ name: name, first: name, def: SETTINGS_KEYS[name], code: iniNumber(ini, name, SETTINGS_KEYS[name]) }, base));
+      if (!ONE_KEY_ONLY[name]) { out.push(Object.assign({ name: name + '2', first: name, def: 0, code: iniNumber(ini, name + '2', 0) }, base)); }
+    });
+    const look = lookActionState();
+    Object.keys(LOOK_ACTIONS).forEach(function (id) {
+      const name = 'LookAction' + id, base = { label: LOOK_LABELS[id], place: 'person', of: name, chords: true };
+      out.push(Object.assign({ name: name, first: name, def: LOOK_ACTIONS[id], code: look.keys[id] }, base));
+      out.push(Object.assign({ name: name + '2', first: name, def: 0, code: look.others[id] }, base));
+    });
+    const tabs = menuTabBindings();
+    menuAvailableTabs.forEach(function (key) {
+      const base = { label: '', tab: key, place: 'world', of: key, chords: true, first: menuTabIni(key, 1), def: 0 };
+      out.push(Object.assign({}, base, { name: menuTabIni(key, 1), code: tabs[key][0] }));
+      out.push(Object.assign({}, base, { name: menuTabIni(key, 2), code: tabs[key][1] }));
+    });
+    return out;
+  }
+  function placesMeet(a, b) {
+    if (a === b) { return true; }
+    return a !== 'wheel' && b !== 'wheel' && (a === 'world' || b === 'world');
   }
 
-  /* The page asked for one change. Checked, written, read back, applied. */
-  function setSetting(name, raw) {
-    let value;
-    let said;
-    if (name === 'Fov') {
+  /*
+    WHAT IS ON A KEY ALREADY, or null: { name, code, by, tab, mod, can }. by is
+    what has it, or tab the menu's tab or mod a row of MOD_KEYS, whose words
+    are the page's. can is whether it may be used anyway: one of ours moves
+    over, Skyrim's control and another mod's do both, and the game client's own
+    cannot be moved or shared.
+  */
+  function keyTaken(slot, code) {
+    const base = code % 1024;
+    const say = function (what) { return Object.assign({ name: slot.name, code: code, by: '', tab: '', mod: '', can: true }, what); };
+    if (CLIENT_KEYS[base]) { return say({ by: CLIENT_KEYS[base], can: false }); }
+    const ours = keySlots().filter(function (o) { return o.of !== slot.of && o.code === code && placesMeet(o.place, slot.place); });
+    if (ours.length) { return say(ours[0].tab ? { tab: ours[0].tab } : { by: ours.map(function (o) { return o.label; }).reverse().join(' and ') }); }
+    if (code === slot.def || slot.place === 'wheel') { return null; }
+    const control = gameControlOn(base);
+    if (control) { return say({ by: control }); }
+    const mods = modKeys();
+    for (const id in mods) { if (mods[id] === base && WORLD_MOD_KEYS.test(id)) { return say({ mod: id }); } }
+    return null;
+  }
+
+  /*
+    The changes that put a key in a slot, as [name, value] for the file. A key
+    that was in another slot leaves it, and an action whose first key left has
+    its second one moved up, so a prompt always has the key to name.
+  */
+  function keyChanges(slot, code) {
+    const all = keySlots(), now = {}, was = {};
+    all.forEach(function (o) { now[o.name] = was[o.name] = o.code; });
+    if (code) {
+      all.forEach(function (o) {
+        if (o.name !== slot.name && now[o.name] === code && (o.of === slot.of || placesMeet(o.place, slot.place))) { now[o.name] = 0; }
+      });
+    }
+    now[slot.name] = code;
+    all.forEach(function (o) {
+      if (o.name !== o.first) { if (now[o.name] && !now[o.first]) { now[o.first] = now[o.name]; now[o.name] = 0; } }
+    });
+    return all.filter(function (o) { return now[o.name] !== was[o.name]; }).map(function (o) {
+      return [o.name, now[o.name] === o.def ? null : String(now[o.name])];
+    });
+  }
+
+  /* The changes, written to the file in one go, read back and applied. True when they were saved. */
+  function saveSettings(changes) {
+    let text = readText(INI);
+    changes.forEach(function (c) { text = iniWith(text, c[0], c[1]); });
+    try { require('fs').writeFileSync(INI, text); }
+    catch (e) {
+      log('settings: could not write', INI, e);
+      settingsToPage('Could not save that. Thornswood.ini could not be written.', true);
+      return false;
+    }
+    log('settings:', changes.map(function (c) { return c[0] + ' ' + (c[1] === null ? '(default)' : c[1]); }).join(', '));
+    return true;
+  }
+
+  /* The page asked for one change. Checked, written, read back, applied. anyway is a key it was told is taken. */
+  function setSetting(name, raw, anyway) {
+    const refuse = function (why) { settingsToPage(why, true); };
+    let changes = null, said = 'Saved.';
+    const slot = keySlots().filter(function (o) { return o.name === name; })[0];
+    if (slot) {
+      const code = Number(raw), base = code % 1024;
+      if (!Number.isInteger(code) || code < 0 || code >= 8192 || (code > 1023 && !slot.chords) ||
+          (code !== 0 && code !== slot.def && !SETTINGS_OFFERED[base])) {
+        refuse('That key cannot be used here.'); return;
+      }
+      if (code === slot.code) { settingsToPage(''); return; }
+      const taken = code ? keyTaken(slot, code) : null;
+      if (taken && !(anyway && taken.can)) { settingsToPage('', false, taken); return; }
+      changes = keyChanges(slot, code);
+      said = code ? chordName(code) + ' is set.' : 'Cleared.';
+    } else if (name === 'Fov') {
       const v = Math.round(Number(raw));
-      if (!(v >= FOV_MIN && v <= FOV_MAX)) { settingsToPage('The field of view goes from ' + FOV_MIN + ' to ' + FOV_MAX + '.'); return; }
-      value = v === FOV_DEFAULT ? null : String(v);
-      said = v === FOV_DEFAULT ? 'Field of view back to Skyrim\'s own, ' + FOV_DEFAULT + '.' : 'Field of view set to ' + v + '.';
-    } else if (name === 'ChatFade') {
-      const v = Number(raw);
-      if (CHAT_FADE_CHOICES.indexOf(v) < 0) { settingsToPage('That is not one of the choices.'); return; }
-      value = v === 10 ? null : String(v);
-      said = v === 0 ? 'The chat stays on screen all the time.' : 'The chat hides ' + v + ' seconds after its last line.';
+      if (!(v >= FOV_MIN && v <= FOV_MAX)) { refuse('The field of view goes from ' + FOV_MIN + ' to ' + FOV_MAX + '.'); return; }
+      changes = [[name, v === FOV_DEFAULT ? null : String(v)]];
     } else if (name === 'TextSize') {
       const v = Number(raw);
-      if (TEXT_SIZE_CHOICES.indexOf(v) < 0) { settingsToPage('That is not one of the choices.'); return; }
-      value = v === 100 ? null : String(v);
-      said = v === 100 ? 'Text at its usual size.' : 'Text at ' + v + ' percent.';
-    } else if (name === 'NeedsBars') {
-      const shown = String(raw) !== '0';
-      value = shown ? null : '0';
-      said = shown ? 'The needs bars are shown.' : 'The needs bars are hidden. The Body page on ' + keyName(SKILLS_KEY) + ' shows them.';
-    } else if (Object.prototype.hasOwnProperty.call(SETTINGS_KEYS, name)) {
-      const code = Math.round(Number(raw));
-      if (code === iniNumber(ini, name, SETTINGS_KEYS[name])) { settingsToPage('It is ' + keyName(code) + ' already.'); return; }
-      const why = keyRefusal(name, code);
-      if (why) { settingsToPage(why); return; }
-      value = String(code);
-      said = SETTINGS_LABELS[name].charAt(0).toUpperCase() + SETTINGS_LABELS[name].slice(1) + ' is now ' + keyName(code) + '.';
+      if (TEXT_SIZE_CHOICES.indexOf(v) < 0) { refuse('That is not one of the choices.'); return; }
+      changes = [[name, v === 100 ? null : String(v)]];
+    } else if (name === 'MenuOpens') {
+      const key = String(raw || '');
+      if (key !== 'last' && menuAvailableTabs.indexOf(key) < 0) { refuse('That is not one of the choices.'); return; }
+      changes = [[name, key === 'last' ? null : key]];
+    } else if (Object.prototype.hasOwnProperty.call(NUMBER_SETTINGS, name)) {
+      const r = NUMBER_SETTINGS[name], v = raw === undefined || raw === '' ? NaN : Number(raw);
+      if (!Number.isInteger(v) || v < r[0] || v > r[1]) { refuse('Between ' + r[0] + ' and ' + r[1] + '.'); return; }
+      changes = [[name, v === r[2] ? null : String(v)]];
+    } else if (/^LookShow/.test(name) && Object.prototype.hasOwnProperty.call(LOOK_ACTIONS, name.slice(8))) {
+      if (raw !== '0' && raw !== '1') { return; }
+      changes = [[name, raw === '1' ? null : '0']];
     } else {
       log('settings: the page asked for', name, 'which is not a setting');
       return;
     }
-
-    const before = readText(INI);
-    const after = iniWith(before, name, value);
-    try { require('fs').writeFileSync(INI, after); }
-    catch (e) {
-      log('settings: could not write', INI, e);
-      settingsToPage('Could not save that. Thornswood.ini could not be written.');
-      return;
-    }
+    if (!saveSettings(changes)) { return; }
     const fovApplied = applySettings(readText(INI));
-    if (name === 'Fov' && !fovApplied) { said = 'Field of view saved. The camera could not be updated.'; }
-    log('settings:', name, value === null ? '(default)' : value);
+    if (name === 'Fov' && !fovApplied) { said = 'Saved. The camera could not be updated.'; }
     settingsToPage(said);
+  }
+
+  /* Whole numbers that change together, '<Name>=<value> ...': the first colour somebody picks takes the theme's others with it. */
+  function setNumbers(list) {
+    const changes = list.trim().split(/\s+/).map(function (one) {
+      const bits = one.split('='), r = Object.prototype.hasOwnProperty.call(NUMBER_SETTINGS, bits[0]) ? NUMBER_SETTINGS[bits[0]] : null, v = Number(bits[1]);
+      return r && bits[1] && Number.isInteger(v) && v >= r[0] && v <= r[1] ? [bits[0], v === r[2] ? null : String(v)] : null;
+    });
+    if (changes.indexOf(null) >= 0) { settingsToPage('That is not one of the choices.', true); return; }
+    if (!saveSettings(changes)) { return; }
+    applySettings(readText(INI));
+    settingsToPage('Saved.');
+  }
+
+  /* One of Settings' buttons that puts a whole page back: every key, the look, or every row of the look prompt. */
+  function resetSettings(what) {
+    let names = [];
+    if (what === 'keys') { names = keySlots().filter(function (o) { return !o.tab; }).map(function (o) { return o.name; }); }
+    if (what === 'look') { names = Object.keys(NUMBER_SETTINGS).filter(function (n) { return n.indexOf('Menu') === 0; }).concat('MenuOpens'); }
+    if (what === 'rows') { names = Object.keys(LOOK_ACTIONS).map(function (id) { return 'LookShow' + id; }); }
+    if (!names.length || !saveSettings(names.map(function (n) { return [n, null]; }))) { return; }
+    applySettings(readText(INI));
+    settingsToPage(what === 'keys' ? 'Every key is back.' : 'Saved.');
   }
 
   /*
@@ -12409,29 +13587,19 @@
     every panel and plugin that names or reads one, from the file as it is now.
   */
   function applySettings(text) {
-    const journalWas = JOURNAL_KEY;
-    const commandWas = COMMAND_KEY;
     readKeys(text);
-    // The game's menu opener ignores our key while it is blocked, so the old
-    // key is let go and the new one held on the next frame.
-    if (journalWas !== JOURNAL_KEY && journalKeyKept) {
-      try { sp.setMenuOpenKeyBlocked('Journal', journalWas, false, KEYBOARD_MENUS); } catch (e) { }
-      journalKeyKept = null;
-    }
-    if (commandWas !== COMMAND_KEY && commandKeyKept) {
-      try { sp.setMenuOpenKeyBlocked('Quick Stats', commandWas, false, KEYBOARD_MENUS); } catch (e) { }
-      commandKeyKept = null;
+    // Both prompt caches must be cleared even if the looked-at reference remains the same.
+    if (typeof lookingSig !== 'undefined') lookingSig = '';
+    if (typeof moldShown !== 'undefined' && moldShown) {
+      T.js('try{var d=document.getElementById("ts-mold");if(d){d.style.display="none";}}catch(e){console.error("Mold prompt refresh failed",e);}');
+      moldShown = false;
     }
     const fovApplied = fovChanged(text);
+    ownNameToClient();
     chatSettingsToPage();
     helpToPage();
     maneuversToPage();
-    T.js('try{window.thornswoodParty&&window.thornswoodParty.setKey&&window.thornswoodParty.setKey(' +
-         JSON.stringify(PARTY_NAME) + ');' +
-         'window.thornswoodJournal&&window.thornswoodJournal.setKey&&window.thornswoodJournal.setKey(' +
-         JSON.stringify(keyName(JOURNAL_KEY)) + ');' +
-         'window.thornswoodSkills&&window.thornswoodSkills.setKey&&window.thornswoodSkills.setKey(' +
-         JSON.stringify(keyName(SKILLS_KEY)) + ');}catch(e){}');
+    requestKeysToPage();
     const others = T.settingsListeners || [];
     for (let n = 0; n < others.length; n++) {
       try { others[n](text); } catch (e) { log('settings: a plugin threw reading the new settings:', e); }
@@ -12655,6 +13823,90 @@
   }));
   // ---------------------------------------------- end SkyUI's favourite groups
 
+  // ---------------------------------------------- found map markers (#9059)
+  /*
+    THE MAP MARKERS THE CHARACTER FOUND ARE KEPT ON THE SERVER.
+
+    Skyrim keeps which markers were found on the save, and there is no save
+    here, so the map forgot them at every login. When the game finds one it
+    raises locationDiscovery, and the engine names the marker reference it
+    found as markerRefId (fork, Thornswood #9059): the nearest map marker
+    would not do, because a party member's marker (above) can be nearer.
+    Its desc goes to the server as /mapfound, which keeps it only when the
+    character stands near it (the map markers block of the gamemode), and
+    which puts every kept one back on the map at arrival.
+  */
+  // A form as the server's desc, "<id inside its plugin, hex>:<plugin>", or ''.
+  function mapDesc(id) {
+    id = id >>> 0;
+    const hi = id >>> 24;
+    if (!id || hi === 0xff) { return ''; }
+    const file = hi === 0xfe ? sp.Game.getLightModName((id >>> 12) & 0xfff) : sp.Game.getModName(hi);
+    const local = hi === 0xfe ? (id & 0xfff) : (id & 0xffffff);
+    return file ? local.toString(16) + ':' + file : '';
+  }
+
+  sp.on('locationDiscovery', guard('map marker found', (e) => {
+    const desc = mapDesc(Number(e && e.markerRefId) || 0);
+    if (!desc) {
+      log('map markers: found ' + String(e && e.name) + ' but the game named no marker from a plugin');
+      return;
+    }
+    tellServer('/mapfound ' + desc);
+  }));
+  // ---------------------------------------------- end found map markers
+
+  /*
+    ----------------------------------------------------- favourites (#9059)
+
+    THE CHARACTER'S FAVOURITES ARE KEPT ON THE SERVER.
+
+    Skyrim keeps which items, spells and shouts are favourites on the save,
+    and there is no save here, so the Favorites menu came up empty at every
+    login. A favourite is marked or taken off only in the Inventory, Magic or
+    Favorites menu, so the game's favourites (sp.getFavorites, fork, #9059)
+    are read as one of them opens and again as it closes, and what changed
+    goes to the server as /favs: "+<desc>" marked, "-<desc>" taken off, each
+    desc URI encoded, in lines of at most FAVS_LINE characters, under the
+    voice service's COMMAND_CHARS. The favourites block of the gamemode keeps
+    them and gives them back at arrival.
+  */
+  const FAVS_MENUS = ['InventoryMenu', 'MagicMenu', 'FavoritesMenu'];
+  const FAVS_LINE = 4000;
+  let favsBefore = null;
+  function favsNow() {
+    if (typeof sp.getFavorites !== 'function') { return null; }
+    const out = {};
+    for (const id of sp.getFavorites()) {
+      const desc = mapDesc(id);
+      if (desc) { out[desc] = true; }
+    }
+    return out;
+  }
+  sp.on('menuOpen', guard('favourites menu open', (e) => {
+    if (FAVS_MENUS.indexOf(e && e.name) < 0 || favsBefore) { return; }
+    favsBefore = favsNow();
+  }));
+  sp.on('menuClose', guard('favourites menu close', (e) => {
+    if (FAVS_MENUS.indexOf(e && e.name) < 0 || !favsBefore) { return; }
+    // Another of the three still open (Favorites over Inventory): wait for the last.
+    if (FAVS_MENUS.some((m) => m !== e.name && sp.Ui.isMenuOpen(m))) { return; }
+    const before = favsBefore;
+    favsBefore = null;
+    const after = favsNow();
+    if (!after) { return; }
+    const words = [];
+    for (const d in after) { if (!before[d]) { words.push('+' + encodeURIComponent(d)); } }
+    for (const d in before) { if (!after[d]) { words.push('-' + encodeURIComponent(d)); } }
+    let favsLine = '';
+    for (const w of words) {
+      if (favsLine && favsLine.length + 1 + w.length > FAVS_LINE) { tellServer(favsLine); favsLine = ''; }
+      favsLine = (favsLine || '/favs') + ' ' + w;
+    }
+    if (favsLine) { tellServer(favsLine); }
+  }));
+  // ----------------------------------------------------- end favourites
+
   /*
     Write the game's real load order to disk, once, on the first update.
 
@@ -12848,15 +14100,25 @@
   let passSent = '';
   let passSentAt = 0;
   let passReadAt = 0;
+  /*
+    Both files every five seconds for the whole session, so read in the
+    background (#4765, backgroundReader): the read starts on one update and
+    what it found is sent on the update it lands, a few frames later.
+  */
+  const passRead = backgroundReader([PASS_FILE, PASS_KEY_FILE]);
   sp.on('update', guard('joinpass', () => {
     const now = Date.now();
-    if (now - passReadAt < PASS_READ_MS) { return; }
-    passReadAt = now;
-    const raw = readText(PASS_FILE).trim();
+    if (now - passReadAt >= PASS_READ_MS) {
+      passReadAt = now;
+      passRead.read();
+    }
+    const texts = passRead.take();
+    if (!texts) { return; }
+    const raw = texts[0];
     if (!/^jp1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(raw)) { return; }
     // The one before's, until the launcher has this character's (#3128).
     if (passProfile(raw) !== PROFILE) { return; }
-    const keyLine = readText(PASS_KEY_FILE).trim().split(' ');
+    const keyLine = texts[1].split(' ');
     if (keyLine.length === 2 && keyLine[0] === raw.split('.')[2] && /^[A-Za-z0-9_-]{16,128}$/.test(keyLine[1])) {
       sp.storage.thornswoodJoinPass = { pass: raw, key: keyLine[1] };
     }

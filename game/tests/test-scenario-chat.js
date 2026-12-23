@@ -81,17 +81,51 @@ w.dice(null);
 // --------------------------------------------------------- E. silence --
 w.say(SAM, '/silence Brenna 5 shouting over a scene');
 yes('E1 Sam silences Brenna for 5 minutes, and she is told (' + last(BRENNA) + ')',
-    /^Staff have silenced you for 5 minutes: shouting over a scene\./.test(last(BRENNA)));
+    /^Silenced by staff: 5 min\. Reason: shouting over a scene\.$/.test(last(BRENNA)));
 m = marks();
 w.say(BRENNA, '/roll');
 yes('E2 her /roll reaches nobody, and she is told how long is left (' + last(BRENNA) + ')',
-    w.heardSince(ALDIS, m[ALDIS]).length === 0 && /^Staff have silenced you for another [45] minutes, so that did not reach anybody\.$/.test(last(BRENNA)));
+    w.heardSince(ALDIS, m[ALDIS]).length === 0 && /^Silenced: [45]:\d\d left\. Not sent\.$/.test(last(BRENNA)));
 w.run(5 * 60 * 1000);
 w.dice(0.5);
 m = marks();
 w.say(BRENNA, '/roll');
 yes('E4 once the minutes run out she is heard again (' + heardBy(m, 'Brenna rolls 20: 11') + ')', heardBy(m, 'Brenna rolls 20: 11') === 'Brenna,Aldis');
 w.dice(null);
+
+// ---------------------------------------------------------------- Party --
+const social = w.box().__thornswoodSocial;
+social.joinParty(1000, 1002);
+social.joinParty(1000, 1003);
+let sent = w.said.length;
+w.say(BRENNA, '/p Meet at the gate');
+let partyLines = w.said.slice(sent).filter(line => line.channel === 'party');
+yes('party text is private across cells, uses known names and echoes to the sender',
+  partyLines.length === 3 && partyLines.some(line => line.profileId === 1000 && line.text === 'Brenna: Meet at the gate') &&
+  partyLines.some(line => line.profileId === 1002 && line.text === 'Stranger: Meet at the gate') &&
+  partyLines.some(line => line.profileId === 1003 && line.text === 'Stranger: Meet at the gate'));
+social.toggleText(CORVIN, 1000, 'Brenna');
+sent = w.said.length;
+w.say(BRENNA, '/p Keep moving');
+partyLines = w.said.slice(sent).filter(line => line.channel === 'party');
+yes('a member who muted the sender receives no party text', partyLines.length === 2 &&
+  !partyLines.some(line => line.profileId === 1002));
+social.leaveParty(1003);
+sent = w.said.length;
+w.say(BRENNA, '/p Still here');
+partyLines = w.said.slice(sent).filter(line => line.channel === 'party');
+yes('a former member no longer receives party text', partyLines.length === 1 && partyLines[0].profileId === 1000);
+sent = w.said.length;
+w.say(ALDIS, '/p No party');
+yes('a non-member receives only their own explanation', w.said.slice(sent).filter(line => line.channel === 'party').length === 0 &&
+  last(ALDIS) === 'You are not in a party.');
+sent = w.said.length;
+w.relayCommand({profileId:1000, text:'/p Forged', proven:false});
+yes('unproven commands never send party text', w.said.slice(sent).filter(line => line.channel === 'party').length === 0);
+w.say(SAM, '/silence Brenna 1m30s abusing party chat');
+sent = w.said.length;
+w.say(BRENNA, '/p Silenced');
+yes('staff silence stops party text', w.said.slice(sent).filter(line => line.channel === 'party').length === 0);
 
 // ------------------------------------------------------------- Z. clean --
 yes('Z no handler threw and nothing the engine would refuse was done (' + w.faults.slice(0, 3).join(' | ') + ')', w.faults.length === 0);

@@ -30,6 +30,7 @@ const REPO_DIR = require('path').join(__dirname, '..'); // the tests are in test
 const fs = require('fs');
 const path = require('path');
 const siteFiles = require('./site-files');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 
 const SITE = process.env.SITE || path.join(REPO_DIR, 'site', 'server.js');
@@ -93,7 +94,7 @@ async function ask(linked, standings, devDoor) {
   const run = new Function(
     'route', 'devDoor', 'req', 'res', 'cfg', 'url', 'sameSecret', 'sendJson',
     'jsonFile', 'LINKED', 'standingCached', 'keyInAddress', 'standingsForDoor', 'activeBans', 'pkProfiles',
-    'officesForDoor', 'chars',
+    'officesForDoor', 'chars', 'slotsFor', 'staffRoleCatalog', 'logosForDoor',
     'return (async function () {\n' + route + '\n})();');
   await run(
     devDoor ? '/dev/api/allowed' : '/api/allowed', !!devDoor,
@@ -109,7 +110,9 @@ async function ask(linked, standings, devDoor) {
     // No hold offices here (#2551); test-2551-hold-offices.js runs them.
     async function () { return []; },
     // Each door's characters from its own server's list (#6906).
-    require('../site/lib/characters'));
+    require('../site/lib/characters'),
+    // Each account's slots (#8982); test-play-characters.js runs roster.js slotsFor.
+    function () { return 2; }, function () { return []; }, function () { return []; });
   return sent;
 }
 
@@ -161,7 +164,7 @@ function refreshWith(before, answer, status) {
       function (m) { return m === 'https' ? fakeHttps : require(m); },
       { log: function (line) { said.push(line); } },
       // The engine's whole-file write (#2740), onto the fake disk.
-      { writeFileWhole: function (p, s) { fakeFs.writeFileSync(p, s); } });
+      standInEngine({ writeFileWhole: function (p, s) { fakeFs.writeFileSync(p, s); } }));
   const now = Object.prototype.hasOwnProperty.call(disk, FILE) ? disk[FILE] : null;
   const changed = now !== null && now !== (before === undefined ? null : JSON.stringify(before));
   return { file: changed ? JSON.parse(now) : null, said: said };
@@ -185,7 +188,7 @@ const RATE = 'rate limited by Discord';
 (async () => {
   // ================================================================ the site
   const allGood = await ask(linked, {
-    d1: ok('one', { dev: true, admin: true }), d2: ok('two'), d3: ok('three', { dev: true }),
+    d1: ok('one', { dev: true, admin: true }), d2: ok('two'), d3: ok('three', { dev: true, roles:['Milk Drinker','Guard of Riften'] }),
     d4: ok('four'), d5: ok('five')
   });
   yes('nothing failing: the route answers 200', allGood && allGood.code === 200);
@@ -194,6 +197,8 @@ const RATE = 'rate limited by Discord';
   yes('nothing failing: lookupFailed is false and lookupFailedWhy empty, as before',
       g.lookupFailed === false && g.lookupFailedWhy === '');
   yes('nothing failing: failedProfiles is there and empty', same(g.failedProfiles, []));
+
+  yes('private allowed list carries actual role names and highest Patron tier with the account row',g.people.some(p=>p.id==='d3'&&same(p.roles,['Milk Drinker','Guard of Riften'])&&p.patron==='Milk Drinker'));
 
   const oneOfFive = await ask(linked, {
     d1: ok('one', { dev: true, admin: true }), d2: ok('two'), d3: { lookupFailed: RATE },

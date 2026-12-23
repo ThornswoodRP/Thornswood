@@ -19,22 +19,23 @@
   The full build takes nine minutes and needs the game's plugins, so this runs
   the reader alone. It lifts the real STATION_VERBS and the real
   ReadStationVerbs out of Build-RecipeTable.ps1's syntax tree and runs them
-  against the real game\gamemode.js, so what is under test is the shipped
-  code and not a copy of it.
+  against what the real parts in game\gamemode build (#5348), so what is
+  under test is the shipped code and not a copy of it.
 
-  -Recipe and -GameMode point it at other copies, which is how it was shown
-  to fail on the files from before this change.
+  -Recipe and -GameMode (a folder of parts) point it at other copies, which
+  is how it was shown to fail on the files from before this change.
 
   Read only.
 #>
 [CmdletBinding()]
-param([string]$Recipe, [string]$GameMode)
+param([string]$Recipe, [string]$GameMode, [string]$Builder)
 
 $ErrorActionPreference = 'Stop'
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 if (-not $Recipe) { $Recipe = Join-Path $Here '..\..\scripts\dev\Build-RecipeTable.ps1' }
-if (-not $GameMode) { $GameMode = Join-Path $Here '..\..\game\gamemode.js' }
+if (-not $GameMode) { $GameMode = Join-Path $Here '..\..\game\gamemode' }
+if (-not $Builder) { $Builder = Join-Path $Here '..\..\scripts\dev\Build-Gamemode.js' }
 
 $script:pass = 0
 $script:fail = 0
@@ -63,18 +64,25 @@ $svAst = $ast.Find({
     $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and
         $n.Left.Extent.Text -eq '$STATION_VERBS'
 }, $true)
+$grAst = $ast.Find({
+    param($n)
+    $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+        $n.Left.Extent.Text -eq '$GAMEMODE_READ'
+}, $true)
 Yes 'it still defines ReadStationVerbs' ($null -ne $fnAst)
 Yes 'and still assigns STATION_VERBS' ($null -ne $svAst)
-if ($null -eq $fnAst -or $null -eq $svAst) { Done }
+Yes 'and GAMEMODE_READ, the parts it reads' ($null -ne $grAst)
+if ($null -eq $fnAst -or $null -eq $svAst -or $null -eq $grAst) { Done }
 
 . ([scriptblock]::Create($svAst.Extent.Text))
+. ([scriptblock]::Create($grAst.Extent.Text))
 . ([scriptblock]::Create($fnAst.Extent.Text))
 
 $named = @($STATION_VERBS | Where-Object { $_.Fn -eq 'churn' })
 Yes 'STATION_VERBS names churn() once' ($named.Count -eq 1)
 Yes 'and says it is the farmer''s' ($named.Count -eq 1 -and $named[0].Who -eq 'farmer')
 
-$res = ReadStationVerbs $GameMode
+$res = ReadStationVerbs $GameMode $GAMEMODE_READ $Builder (Join-Path $Here '..\..\scripts\release\Get-ScratchDir.ps1')
 foreach ($b in $res.Bad) { Write-Host ("      the reader says: {0}" -f $b) }
 Yes 'the reader has no complaint about any station in the gamemode' ($res.Bad.Count -eq 0)
 
@@ -117,7 +125,25 @@ Yes 'a chicken nest gives the farmer Chicken''s Egg at novice' (
 $hive = @($res.Rows | Where-Object { $_.Fn -eq 'hive' })
 Yes 'a placed hive gives the farmer Honeycomb at novice' (
     $hive.Count -eq 1 -and $hive[0].Key -eq 'honeycomb' -and $hive[0].Who -eq 'farmer' -and $hive[0].At -eq 0)
-Yes 'and nothing but those six verbs is read' (
-    @($res.Rows | Where-Object { @('mineSalt', 'chopWood', 'churn', 'milk', 'collectEgg', 'hive') -notcontains $_.Fn }).Count -eq 0)
+# FISHING_CATCHES since #9902: a Fisher of any rank lands the catch game's fish.
+$fish = @($res.Rows | Where-Object { $_.Fn -eq 'FISHING_CATCHES' })
+Yes 'the catch game gives a Fisher its fourteen fish at novice' (
+    $fish.Count -eq 14 -and @($fish | Where-Object { $_.Who -ne 'fisher' -or $_.At -ne 0 }).Count -eq 0 -and
+    @($fish | Where-Object { $_.Desc -eq '8a2:ccBGSSSE001-Fish.esm' }).Count -eq 1)
+Yes 'and nothing but those six verbs and the catch game is read' (
+    @($res.Rows | Where-Object { @('mineSalt', 'chopWood', 'churn', 'milk', 'collectEgg', 'hive', 'FISHING_CATCHES') -notcontains $_.Fn }).Count -eq 0)
+
+# The parts it reads are the ones the content chain says it does, so a change
+# to any other part leaves the box's tables current, and it reads off them
+# what it would off the whole gamemode.
+$chain = [IO.File]::ReadAllText((Join-Path $Here '..\..\scripts\mods\content-tables.json')) | ConvertFrom-Json
+$step = @($chain.steps | Where-Object { $_.tool -eq 'scripts/dev/Build-RecipeTable.ps1' })
+$uses = @(@($step[0].uses) | Where-Object { $_ -like 'game/gamemode*' } | Sort-Object)
+Yes 'content-tables.json names the same parts of the gamemode as its sources, and not the folder' (
+    $step.Count -eq 1 -and ($uses -join ' ') -ceq (@($GAMEMODE_READ | Sort-Object) -join ' '))
+$all = @([IO.Directory]::GetFiles($GameMode, 'order.json') | ForEach-Object { @(([IO.File]::ReadAllText($_) | ConvertFrom-Json).parts) })
+$whole = ReadStationVerbs $GameMode $all $Builder (Join-Path $Here '..\..\scripts\release\Get-ScratchDir.ps1')
+Yes ('it reads the same rows off those parts as off all ' + $all.Count) (
+    $whole.Rows.Count -gt 0 -and ($res.Rows | ConvertTo-Json -Depth 4) -ceq ($whole.Rows | ConvertTo-Json -Depth 4))
 
 Done

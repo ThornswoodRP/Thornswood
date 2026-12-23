@@ -2,6 +2,8 @@
 
 Scripts that build, verify and manage Thornswood's plugins, recipes and mod assets.
 
+The records of Thornswood-Content.esp are in [content_records](content_records/README.md), a file for each topic, so two pull requests that add content change no line in common.
+
 | Script | Purpose |
 | --- | --- |
 | [Add-ContentRecords.py](Add-ContentRecords.py) | Writes Thornswood-Content.esp from its sources, Bethesda override records and station placements (#5191). |
@@ -11,6 +13,7 @@ Scripts that build, verify and manage Thornswood's plugins, recipes and mod asse
 | [authored_doors.py](authored_doors.py) | Selects and verifies the default door overrides that Thornswood-Last.esp applies. |
 | [Build-ContentOnBox.ps1](Build-ContentOnBox.ps1) | The deploy gate's Build-Content verb: builds content plugin and tables on the VPS box (#5191). |
 | [Build-Generated.ps1](Build-Generated.ps1) | Builds Thornswood's animation and body files with Pandora Behaviour Engine+ and BodySlide. |
+| [Build-HandLoops.py](Build-HandLoops.py) | Writes the list of Skyrim's one-handed weapons the launcher gives a left-hand belt loop, launcher\app\FromGameLoopList.cs and Ship-Rules.ps1 (#9742). |
 | [Build-LastPlugin.py](Build-LastPlugin.py) | Builds Thornswood-Last.esp from the installed plugins and repository tables (#2468). |
 | [Build-ModMenus.py](Build-ModMenus.py) | Writes launcher\app\FromGameModMenus.cs with byte patches for SkyUI, SkyHUD and moreHUD menus (#3113, #3127). |
 | [Build-NoticeBoard.py](Build-NoticeBoard.py) | Generates launcher\app\FromGameBoard.cs recipe for notice board and drop box meshes (#2298, #2827). |
@@ -26,11 +29,17 @@ Scripts that build, verify and manage Thornswood's plugins, recipes and mod asse
 | [Check-PluginClean.py](Check-PluginClean.py) | Verifies Thornswood plugins have no identical overrides, deleted references or format errors (#2790). |
 | [Check-Plugins.ps1](Check-Plugins.ps1) | What is enabled that should not be, and what is missing that should be there. |
 | [Check-SkyUIMenus.js](Check-SkyUIMenus.js) | Verifies SkyUI menu files carry the version expected by ski_main.pex (#960). |
+| [content_ids.py](content_ids.py) | The form id of every record of Thornswood-Content.esp, worked out from its editor id, and the check that no id is taken twice; content-ids.json holds the ones picked by hand before 22 December 2026. |
 | [ContentPaths.ps1](ContentPaths.ps1) | What a content build on the box reads and writes, worked out from content-tables.json (#5191). |
+| [CreationPlugins.ps1](CreationPlugins.ps1) | Reads records\creation-plugins.json, the Skyrim.ccc plugins the game loads straight after the five masters (docs\LOAD-ORDER-MOVE.md). |
 | [Find-MissingMasters.ps1](Find-MissingMasters.ps1) | Reads the TES4 header of every plugin in Data and reports any master that is no longer present. |
 | [Generated.ps1](Generated.ps1) | Shared helpers for building and checking Thornswood's animation and body files. |
 | [character_colors.py](character_colors.py) | Defines the character creation palettes and verifies compatible race and eye records in the collection (#8008). |
 | [cistern_passage.py](cistern_passage.py) | Verifies the retired Cistern passage roles and dependencies before enabling its ordinary pair and disabling only the old Riften cover and hidden leaves. |
+| [dawnstar_sanctuary.py](dawnstar_sanctuary.py) | Switches on the Dawnstar Sanctuary's black door and switches off the talking door in front of it, so the Sanctuary is open to everyone (#9516). |
+| [kept_switch_offs.py](kept_switch_offs.py) | Keeps switched off a reference a city mod took away and a later mod put back: Windhelm's old fire brazier under Capital Windhelm's dragon statue (#9524). |
+| [dungeon_copies.py](dungeon_copies.py) | Writes each dungeon tier's copy of a place's rooms, with everything that stands in them, into Thornswood-Content.esp for Add-ContentRecords.py, and checks the masters' rooms and ways in against game/data/dungeon-tiers.json (#8100). |
+| [kolbjorn_dig.py](kolbjorn_dig.py) | Switches the markers of Kolbjorn Barrow's dig quest as the finished quest leaves them, so its entrance and every floor are open (#9740, #9928), and tells the cast and the catalogue the same. |
 | [last_recipe.py](last_recipe.py) | Recipe generator for Thornswood-Last.esp from installed plugins (#2791). |
 | [List-GameDataOnBox.ps1](List-GameDataOnBox.ps1) | The deploy gate's List-GameData verb: runs a read-only lister of the game's records against a server's plugins on the box (#5736). |
 | [List-SalvagedRecords.py](List-SalvagedRecords.py) | Writes content-salvaged.json tracking records remade from the salvaged plugin (#2553). |

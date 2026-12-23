@@ -23,6 +23,8 @@
 //     that is missing or did not take them; it runs on loadGame, through guard;
 //   - the scripts: none that adds gold or jails somebody can run here, and a
 //     script that can run only reports a crime, which the flags then ignore;
+//     a piece of a quest is held back only by Thornswood-Last.esp stopping
+//     that quest, and the server has no function that adds a bounty (#8866);
 //   - nothing in game\ adds a bounty itself.
 //
 // Read only, apart from one reading of the load order written to the
@@ -87,7 +89,7 @@ if (fs.existsSync(data) && fs.existsSync(plugins)) {
         }));
   }
 } else {
-  console.log('      no load order on this machine (' + data + '), so the committed reading is what is checked');
+  console.log('SKIP  the factions and scripts read again from the load order: none on this machine (' + data + '), so only the committed reading is checked');
 }
 
 /* -------------------------------------------- the json and the client table */
@@ -181,6 +183,22 @@ yes('the guard dialogue that demands payment or jails somebody is among them, an
     }) && names.some(function (n) {
       return scripts[n].natives.indexOf('playerpaycrimegold') >= 0 && !scripts[n].canFire.length;
     }));
+
+/* #8866: a piece of a quest is judged by its quest, and the server's half is
+   read too. */
+const pieces = names.filter(function (n) { return scripts[n].fragmentOf === 'quest' && scripts[n].attachedBy.length; });
+yes('every quest stage piece names its quest and how it starts (' + pieces.length + ')',
+    pieces.length > 0 && pieces.every(function (n) {
+      return Array.isArray(scripts[n].quests) && scripts[n].quests.length > 0 &&
+             scripts[n].quests.every(function (q) { return q.quest && q.edid && q.starts; });
+    }));
+yes('a piece cannot run only when Thornswood-Last.esp stops its quest', names.every(function (n) {
+  const q = scripts[n].quests || [];
+  return !q.length || (scripts[n].canFire.length > 0) !== q.every(function (x) { return x.starts === 'stopped' && x.from === 'Thornswood-Last.esp'; });
+}));
+yes('the server runs none that calls a bounty function it has', names.every(function (n) {
+  return Array.isArray(scripts[n].server) && !(scripts[n].server.length && scripts[n].serverHas.length);
+}));
 
 /* The plugin's function, run against a stand-in Skyrim Platform. */
 function run(opts) {

@@ -70,29 +70,41 @@ $byId = @{ 11 = $a1; 12 = $a2; 13 = $bad }
 $asset = @{ $a1Sha = 11; $a2Sha = 12; $badSha = 13 }
 
 # ---- the stand-in site --------------------------------------------------------
-$listener = [Net.HttpListener]::new()
-# A port the system says nothing holds (#1703).
-$probe = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
-$probe.Start(); $port = $probe.LocalEndpoint.Port; $probe.Stop()
-$listener.Prefixes.Add("http://127.0.0.1:$port/")
+# On a port the system picks and this harness keeps until it ends, so
+# nothing else can take it between the pick and the use (#1703, #9106).
+$listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
 $listener.Start()
+$port = $listener.LocalEndpoint.Port
 $site = "http://127.0.0.1:$port"
-$job = Start-ThreadJob -ArgumentList $listener, $ownSha, $own, $tag -ScriptBlock {
-    param($l, $ownSha, $own, $tag)
-    while ($l.IsListening) {
-        try { $ctx = $l.GetContext() } catch { break }
-        $name = $ctx.Request.Url.AbsolutePath.Split('/')[-1]
-        if ($name -eq $ownSha) {
-            $ctx.Response.StatusCode = 200
-            $ctx.Response.OutputStream.Write($own, 0, $own.Length)
-        } elseif ($name -eq 'elsewhere') {
-            $ctx.Response.StatusCode = 302
-            $ctx.Response.RedirectLocation = 'https://example.com/elsewhere'
-        } else {
-            $ctx.Response.StatusCode = 302
-            $ctx.Response.RedirectLocation = 'https://github.com/ThornswoodRP/Thornswood/releases/download/' + $tag + '/' + $name
-        }
-        $ctx.Response.Close()
+# The job waits for a connection or for $stop, so it ends when told to and
+# never sits in a call the listener's Stop has to break (#8256).
+$stop = [Threading.ManualResetEvent]::new($false)
+$job = Start-ThreadJob -ArgumentList $listener, $ownSha, $own, $tag, $stop -ScriptBlock {
+    param($l, $ownSha, $own, $tag, $stop)
+    while ($true) {
+        try { $wait = $l.BeginAcceptTcpClient($null, $null) } catch { break }
+        if ([Threading.WaitHandle]::WaitAny(@($wait.AsyncWaitHandle, $stop)) -ne 0) { break }
+        try { $c = $l.EndAcceptTcpClient($wait) } catch { break }
+        try {
+            $s = $c.GetStream()
+            $r = [IO.StreamReader]::new($s, [Text.Encoding]::ASCII, $false, 1024, $true)
+            $first = [string]$r.ReadLine()
+            while ($r.ReadLine()) { }
+            $name = ($first -split ' ')[1].Split('?')[0].Split('/')[-1]
+            $body = [byte[]]@()
+            if ($name -eq $ownSha) {
+                $head = "HTTP/1.1 200 OK`r`n"
+                $body = $own
+            } elseif ($name -eq 'elsewhere') {
+                $head = "HTTP/1.1 302 Found`r`nLocation: https://example.com/elsewhere`r`n"
+            } else {
+                $head = "HTTP/1.1 302 Found`r`nLocation: https://github.com/ThornswoodRP/Thornswood/releases/download/" + $tag + '/' + $name + "`r`n"
+            }
+            $h = [Text.Encoding]::ASCII.GetBytes($head + "Content-Length: $($body.Length)`r`nConnection: close`r`n`r`n")
+            $s.Write($h, 0, $h.Length)
+            if ($body.Length) { $s.Write($body, 0, $body.Length) }
+            $s.Flush()
+        } catch { } finally { $c.Close() }
     }
 }
 
@@ -190,10 +202,14 @@ try {
     $stallUrl = 'http://127.0.0.1:' + $stall.LocalEndpoint.Port
     $ready = [Threading.ManualResetEventSlim]::new($false)
     $bodySent = [Threading.ManualResetEventSlim]::new($false)
+    # Set when the transfer is over, so the worker ends by itself. Stopping a
+    # pipeline that is ending makes PowerShell cancel what it has just thrown
+    # away, and that ended this whole process on a gate runner (#10034).
+    $over = [Threading.ManualResetEventSlim]::new($false)
     $clock = [Diagnostics.Stopwatch]::new()
     $reached = [hashtable]::Synchronized(@{})
-    $stallJob = Start-ThreadJob -ArgumentList $stall, $body, $ready, $bodySent, $clock, $reached -ScriptBlock {
-        param($server, $body, $ready, $bodySent, $clock, $reached)
+    $stallJob = Start-ThreadJob -ArgumentList $stall, $body, $ready, $bodySent, $over, $clock, $reached -ScriptBlock {
+        param($server, $body, $ready, $bodySent, $over, $clock, $reached)
         $socket = $null
         try {
             $ready.Set()
@@ -208,7 +224,7 @@ try {
             $stream.Write($body, 0, 1)
             $stream.Flush()
             $bodySent.Set()
-            Start-Sleep -Seconds 4
+            $over.Wait()
             $stream.Write($body, 1, $body.Length - 1)
         } catch {} finally { if ($socket) { $socket.Dispose() } }
     }
@@ -237,10 +253,12 @@ try {
     } finally {
         $script:stallApiBody = ''
         $script:stallApiMetadata = ''
+        # The listener first: a worker nobody reached is still in its accept.
         $stall.Stop()
-        Stop-Job $stallJob -ErrorAction SilentlyContinue
-        Remove-Job $stallJob -Force -ErrorAction SilentlyContinue
-        $ready.Dispose(); $bodySent.Dispose()
+        $over.Set()
+        $null = Wait-Job $stallJob
+        Remove-Job $stallJob
+        $ready.Dispose(); $bodySent.Dispose(); $over.Dispose()
     }
     }
     Yes ("6. every sign-in lookup went to the stand-in gh, none to this machine's own ({0} asked)" -f $script:ghAsked) (
@@ -248,8 +266,11 @@ try {
 }
 finally {
     foreach ($n in $keptTokens.Keys) { [Environment]::SetEnvironmentVariable($n, $keptTokens[$n]) }
+    $null = $stop.Set()
+    $null = Wait-Job $job
+    Remove-Job $job -Force -ErrorAction SilentlyContinue
+    $stop.Dispose()
     $listener.Stop()
-    Stop-Job $job -ErrorAction SilentlyContinue; Remove-Job $job -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
 Done

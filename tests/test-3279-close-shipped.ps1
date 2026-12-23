@@ -61,12 +61,21 @@
        card in Done (#5185 put only merged test tasks there), found through
        GitHub's issue search; one the search finds with no such line is
        passed over without a word, and a refused search is a stop;
+   15. a hotfix (#9810), the shipped commit plus the later merge's change in
+       a commit of its own: closes the issue of the merge it carries and the
+       issues of what it stands on, and leaves one whose merge it does not
+       carry open without asking GitHub whether that merge is on main;
    12. something runs it once main and dev run a release (#5530): main has
        gone out through promote-main.yml since 3 Nov 2026, not a Ship, so
        .github\workflows\close-shipped.yml runs it when the box marks a
        Deployment to Main a success (closing) or to Dev (-Dev, its Release as
        -Build), from a checkout with main's whole history, with issues and
        actions write for the closes and the board read, and on nothing else.
+   16. the box's deploy agent (tools\DeployAgent) is the only code here that
+       posts a status on a Deployment (#9864): close-shipped.yml starts on the
+       newest success and the script reads the newest status as the box's
+       receipt, so a second writer (a real game run did, on 22 Dec) starts a
+       close the box never confirmed and makes the script refuse the build.
 
   It never reaches GitHub. Files under its own temp folder only.
 #>
@@ -469,6 +478,23 @@ try {
     $script:boardFile = $keepBoard
 
     # ---- 8: what stops before anything is read -------------------------------
+    # ---- 15: a hotfix on the shipped commit --------------------------------
+    [IO.File]::WriteAllText((Join-Path $git 'c.txt'), 'c')
+    $null = G @('add', '-A')
+    $null = G @('commit', '-q', '-m', 'c (#3340)')
+    $mergeC = G @('rev-parse', 'HEAD')
+    . (Join-Path $Repo 'scripts/release/HotfixCommit.ps1')
+    $hot = New-HotfixCommit -Live $script:shipped -Main $mergeC -Fix $mergeB -RepoDir $git
+    $keepBoard = $script:boardFile
+    $script:boardFile = Join-Path $work 'board-hotfix.json'
+    [IO.File]::WriteAllText($script:boardFile, ([ordered]@{ read_at = '2026-12-22T00:00:00Z'; items = @((Card 71 'Merged'), (Card 72 'Merged'), (Card 73 'Merged')) } | ConvertTo-Json -Depth 6))
+    $r = Run @() @{ (Page 71) = @((Robot $mergeA)); (Page 72) = @((Robot $mergeB 3301)); (Page 73) = @((Robot $mergeC 3340)) } @() $hot
+    $shut = @($r.Writes | Where-Object { $_ -match '^PATCH ' } | ForEach-Object { [regex]::Match($_, '/issues/(\d+)').Groups[1].Value })
+    if ($r.Code) { Write-Host $r.Out }
+    Yes ("15 a hotfix closes what its build held and the fix it carries, and nothing else (exit {0}; closed {1})" -f $r.Code, ($shut -join ', ')) ($r.Code -eq 0 -and ($shut -join ' ') -eq '71 72')
+    Yes '15   and knows a later merge is on main without asking GitHub' (@($r.Calls | Where-Object { $_ -match '/compare/' }).Count -eq 0 -and $r.Out -match '#73: stays open')
+    $script:boardFile = $keepBoard
+
     $r = Run @() $answers @() 'f00df00df00df00df00df00df00df00df00df00d'
     Yes ("a commit the checkout does not hold stops before anything is read (exit {0})" -f $r.Code) ($r.Code -eq 1 -and $r.Calls.Count -eq 0 -and $r.Out -match 'is not in')
     $shallow = Join-Path $work 'shallow'
@@ -497,5 +523,25 @@ Yes '12 Main closes what the Deployment''s commit carries' ($wf -match "-eq 'Mai
 Yes '12 Dev writes its Dev test tasks, the Release''s tag as -Build' ($wf -match '& \$close -Commit \$env:COMMIT -GitHubRepo \$env:GITHUB_REPOSITORY -Dev -Build \$tag -NoPause')
 Yes '12 the commit is the Deployment''s own sha, and its exit is the job''s' ($wf -match 'COMMIT: \$\{\{ github\.event\.deployment\.sha \}\}' -and $wf -match 'exit \$LASTEXITCODE')
 Yes '12 docs\WORKFLOWS.md lists it' (([IO.File]::ReadAllText((Join-Path $Repo 'docs\WORKFLOWS.md'))) -match '\[close-shipped\.yml\]')
+
+# ---- 16: the box is the only writer of a Deployment's status (#9864) -------
+$writers = New-Object System.Collections.Generic.List[string]
+$tracked = @(& git -C $Repo ls-files -- '*.ps1' '*.psm1' '*.py' '*.yml' '*.yaml' '*.js' '*.ts' '*.cs' '*.sh')
+Yes ('16 git lists the repository''s code ({0} files)' -f $tracked.Count) ($LASTEXITCODE -eq 0 -and $tracked.Count -gt 100)
+foreach ($rel in $tracked) {
+    # Harnesses stand in for GitHub and name the route on purpose.
+    if ($rel -match '(^|/)tests?/|\.Tests/|(^|/)test-[^/]*$') { continue }
+    $full = Join-Path $Repo $rel
+    if (-not (Test-Path -LiteralPath $full)) { continue }
+    $n = 0
+    foreach ($line in [IO.File]::ReadAllLines($full)) {
+        $n++
+        if ($line -match 'deployments/[^\s]*/statuses' -and $line -match 'POST|--input|-f state|-F state') { $writers.Add(('{0}:{1}' -f $rel, $n)) }
+    }
+}
+$box = @($writers | Where-Object { $_ -like 'tools/DeployAgent/*' })
+$others = @($writers | Where-Object { $_ -notlike 'tools/DeployAgent/*' })
+Yes '16 the box''s deploy agent posts a Deployment''s status' ($box.Count -ge 1)
+Yes ('16 nothing else here posts one{0}' -f $(if ($others.Count) { ': ' + ($others -join ', ') } else { '' })) ($others.Count -eq 0)
 
 Done

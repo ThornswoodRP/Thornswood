@@ -24,7 +24,8 @@ let loud,quiet,old;
  const commands=async()=>{await h.settle(loud);return(await(await fetch('http://127.0.0.1:'+h.port()+'/commands')).json()).commands;};
  let got;
  for(const [label,body]of [['maximum URI','雪'.repeat(300)],['quoted Unicode','雪'.repeat(298)+'""'],['sealed','SECRET-4412-SEALED-BODY']]){
-  const heard=quiet.chat.length;p.doc.getElementById('ts-board-to').value='1001';p.doc.getElementById('ts-board-letter').value=body;p.doc.querySelector('[data-do="letter"]').click();
+  const heard=quiet.chat.length;if(!p.doc.getElementById('ts-board-to'))p.doc.querySelector('[data-section="letter"]').click();
+  p.doc.getElementById('ts-board-to').value='1001';p.doc.getElementById('ts-board-letter').value=body;p.doc.querySelector('[data-do="letter"]').click();
   got=await commands();const line=p.sent.at(-1),frame=JSON.stringify({t:'chat',text:line,press:true});
   yes(label+' actual form reaches the relay whole and authenticated',got.length===1&&got[0].text===line&&got[0].profileId===1000&&got[0].proven===true);
   yes(label+' needs no larger command or frame cap',line.length<=8200&&Buffer.byteLength(frame,'utf8')<1000000);

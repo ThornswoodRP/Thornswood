@@ -15,12 +15,15 @@
 // C. The real door table and the real tiers: doors ask, and every tier has words.
 // D. The real panel, with the real bridge.
 // E. The front plugin loads it and holds the keyboard while it is up.
+// F. A pick of tiers (#8101): a way in of the tier table offers each tier
+//    the place has, and a higher tier is entered in its copy of the room.
 //
 // Read only.
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..', '..');
 const makePage = require('../../tests/fixtures/panel-page');
 const CR = String.fromCharCode(13);
@@ -57,28 +60,60 @@ const DOOR_OUT = 'd2:Skyrim.esm';     // in the temple, out to the road
 const DOOR_DEEPER = 'd3:Skyrim.esm';  // in the temple, into the barrow
 const DOOR_BACK = 'd4:Skyrim.esm';    // in the barrow, back to the temple
 const DOOR_HOUSE = 'd5:Skyrim.esm';   // on the road, into the house
+// #8101: a mine with a pick of three tiers, its tier 2 and 3 copies.
+const MINE = 'E1:Skyrim.esm';
+const MINE2 = '200000:Thornswood-Content.esp';
+const MINE3 = '204000:Thornswood-Content.esp';
+const DOOR_MINE = 'd6:Skyrim.esm';    // on the road, into the mine
+const MINE_PLACE = {
+  name: 'Redbelly Mine', tiers: [1, 2, 3], cells: [MINE],
+  waysIn: { [DOOR_MINE]: { room: MINE, pos: [1521.5, -340.5, 217.75], rot: [0, 0, -Math.PI / 2] } },
+  copies: { 2: { first: '200000', cells: { [MINE]: MINE2 } }, 3: { first: '204000', cells: { [MINE]: MINE3 } } },
+  // #8854: who stands in each tier and who guards its end chest.
+  enemies: { 1: ['skeever'], 2: ['spider', 'skeever'], 3: ['spider', 'skeever', 'bandit'] },
+  bosses: { 2: { word: 'a bandit chief' } }
+};
+const MINE_ENEMIES = {
+  bases: { skeever: { word: 'skeevers' }, spider: { word: 'frostbite spiders' }, bandit: { word: 'bandits' } },
+  endChestLock: { 2: 1, 3: 25, 4: 50, 5: 75 }
+};
+// #8107: a crypt whose one tier is 4, which needs 3 or more of a party going in together.
+const CRYPT = 'F1:Skyrim.esm';
+const DOOR_CRYPT = 'd7:Skyrim.esm';   // on the road, into the crypt
+// #9541: a chamber every tier of the mine shares, which only tier 3 reaches,
+// and its door back into the mine, which leads into tier 3's copy.
+const CHAMBER = 'C9:Skyrim.esm';
+const DOOR_CHAMBER_BACK = 'd8:Skyrim.esm';
+MINE_PLACE.waysOut = { [DOOR_CHAMBER_BACK]: { room: MINE, tier: 3, why: 'the way back from a chamber only tier 3 reaches' } };
 const REFS = {
   [DOOR_IN]: { id: 0xd1, cell: WORLD, pos: [100, 0, 0] },
   [DOOR_OUT]: { id: 0xd2, cell: TEMPLE, pos: [0, 0, 0] },
   [DOOR_DEEPER]: { id: 0xd3, cell: TEMPLE, pos: [900, 0, 0] },
   [DOOR_BACK]: { id: 0xd4, cell: BARROW, pos: [0, 0, 0] },
-  [DOOR_HOUSE]: { id: 0xd5, cell: WORLD, pos: [3000, 0, 0] }
+  [DOOR_HOUSE]: { id: 0xd5, cell: WORLD, pos: [3000, 0, 0] },
+  [DOOR_MINE]: { id: 0xd6, cell: WORLD, pos: [-3000, 0, 0] },
+  [DOOR_CRYPT]: { id: 0xd7, cell: WORLD, pos: [6000, 0, 0] },
+  [DOOR_CHAMBER_BACK]: { id: 0xd8, cell: CHAMBER, pos: [0, 0, 0] }
 };
-const ME = 0x14, FRIEND = 0x15, STRANGER = 0x16, OTHER = 0x17;
-function world() {
+const ME = 0x14, FRIEND = 0x15, STRANGER = 0x16, OTHER = 0x17, PAL = 0x18;
+function world(extra) {
   const actors = {
     [ME]: { profileId: 100, cell: WORLD, pos: [130, 0, 0] },
     [FRIEND]: { profileId: 101, cell: BARROW, pos: [10, 0, 0] },
     [STRANGER]: { profileId: 102, cell: TEMPLE, pos: [10, 0, 0] },
-    [OTHER]: { profileId: 103, cell: WORLD, pos: [5000, 0, 0] }
+    [OTHER]: { profileId: 103, cell: WORLD, pos: [5000, 0, 0] },
+    [PAL]: { profileId: 104, cell: WORLD, pos: [9000, 0, 0] }
   };
   const byId = {};
   for (const d of Object.keys(REFS)) { byId[REFS[d].id] = d; }
   const sets = [], calls = [], logs = [], props = {};
-  const W = { actors: actors, sets: sets, calls: calls, logs: logs, props: props, onActivate: null, reads: 0 };
-  const mp = {
+  const W = { actors: actors, sets: sets, calls: calls, logs: logs, props: props, onActivate: null, reads: 0, party: [100, 101] };
+  const mp = standInEngine({
     makeProperty: function (name, o) { props[name] = o; },
-    set: function (id, name, v) { sets.push({ id: id, name: name, v: v }); },
+    set: function (id, name, v) {
+      sets.push({ id: id, name: name, v: v });
+      if (name === 'locationalData' && actors[id]) { actors[id].cell = v.cellOrWorldDesc; actors[id].pos = v.pos.slice(); }
+    },
     getIdFromDesc: function (d) { W.reads++; return REFS[d] ? REFS[d].id : 0; },
     getDescFromId: function (id) { return byId[id] || ('ff' + Number(id).toString(16) + ':Skyrim.esm'); },
     get: function (id, what) {
@@ -105,25 +140,37 @@ function world() {
       calls[calls.length - 1].letThrough = answer === '';
       if (answer === '') { actors[actor].cell = door === REFS[DOOR_IN] ? TEMPLE : actors[actor].cell; }
     }
-  };
+  });
   const loot = {
-    tierOf: function (desc) { return { 'a1:skyrim.esm': 2, 'b1:skyrim.esm': 2 }[desc] || 0; },
-    GOLD_SPAN: { 1: [5, 15], 2: [12, 35], 3: [25, 70], 4: [50, 120] },
-    RETURN_MIN: { 1: 30, 2: 45, 3: 60, 4: 90 }
+    tierOf: function (desc) {
+      return { 'a1:skyrim.esm': 2, 'b1:skyrim.esm': 2, 'e1:skyrim.esm': 1, '200000:thornswood-content.esp': 2,
+        '204000:thornswood-content.esp': 3, 'f1:skyrim.esm': 4 }[desc] || 0;
+    },
+    TIER_PLACES: [MINE_PLACE],
+    TIER_ENEMIES: MINE_ENEMIES,
+    PILES: {
+      1: { chest: { gold: [2, 5] }, end: { gold: [5, 10], gear: 'low' } }, 2: { chest: { gold: [3, 6] }, end: { gold: [10, 20], gear: 'low' } },
+      3: { chest: { gold: [5, 10] }, end: { gold: [20, 40], gear: 'low' } }, 4: { chest: { gold: [10, 20] }, end: { gold: [50, 100], gear: 'medium' } },
+      5: { chest: { gold: [20, 40] }, end: { gold: [100, 250], gear: 'high' } }
+    },
+    RETURN_MIN: { 1: 30, 2: 45, 3: 60, 4: 90, 5: 120 }
   };
   const social = {
-    partyOf: function (pid) { return pid === 100 || pid === 101 ? { members: [100, 101] } : null; }
+    partyOf: function (pid) { return W.party.indexOf(pid) >= 0 ? { leader: W.party[0], members: W.party.slice() } : null; },
+    actorForProfile: function (pid) { return { 100: ME, 101: FRIEND, 102: STRANGER, 103: OTHER, 104: PAL }[pid] || 0; }
   };
   const box = {
     mp: mp, console: console, JSON: JSON, Object: Object, Number: Number, String: String, Math: Math, Date: Date,
     log: function () { logs.push(Array.prototype.slice.call(arguments).join(' ')); },
-    BUILDING_BY_DOOR: { [DOOR_IN]: TEMPLE, [DOOR_OUT]: TEMPLE, [DOOR_DEEPER]: BARROW, [DOOR_BACK]: TEMPLE, [DOOR_HOUSE]: HOUSE },
+    BUILDING_BY_DOOR: { [DOOR_IN]: TEMPLE, [DOOR_OUT]: TEMPLE, [DOOR_DEEPER]: BARROW, [DOOR_BACK]: TEMPLE, [DOOR_HOUSE]: HOUSE,
+      [DOOR_MINE]: MINE, [DOOR_CRYPT]: CRYPT, [DOOR_CHAMBER_BACK]: MINE },
     BUILDING_NAME: { [TEMPLE]: 'Bleak Falls Temple', [BARROW]: 'Bleak Falls Barrow', [HOUSE]: 'Riverwood Trader' }
   };
   box.globalThis = box;
   box.__thornswoodDungeonLoot = loot;
   box.__thornswoodSocial = social;
   box.__thornswoodProperty = { wayOut: function (d) { return d === DOOR_OUT; } };
+  Object.assign(box, extra || {});
   vm.createContext(box);
   vm.runInContext(block, box);
   W.api = box.__thornswoodDungeonEntry;
@@ -152,9 +199,9 @@ if (block) {
   yes('A6 it says what tier 2 means for its enemies, as the engine has it (health 1.25, damage 1.1)',
       v.enemies === 'Its enemies have a quarter more health and hit a tenth harder.');
   yes('A7 and for its chests, from the dungeon loot table\'s gold and rest',
-      v.chests === 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.');
-  yes('A8 it counts everybody inside the whole place, the room past the first too, and who of them is in the party',
-      v.people === 2 && v.party === 1 && v.inside === '2 other people are inside now, 1 of them from your party.');
+      v.chests === 'Its chests hold 3 to 6 gold and supplies, the end chest 10 to 20 gold and a piece of low quality gear, and each fills again 45 minutes after it is opened.');
+  yes('A8 it counts everybody inside the whole place, the room past the first too, without names',
+      v.people === 2 && v.party === 1 && v.inside === '2 other people are inside now.');
   // v.at is the time it was shown (Date.now()), whose digits hold 101 or 102
   // in a few runs in a hundred, so it is left out, and an id is looked for as
   // a whole number, never inside a longer one.
@@ -174,6 +221,11 @@ if (block) {
   W.actors[0xff000001] = { profileId: -1, cell: WORLD, pos: [130, 0, 0] };
   yes('A15 nor an NPC going through', api.pressed(0xff000001, 0xd1, DOOR_IN) === '');
   delete W.actors[0xff000001];
+  W.actors[ME].cell = CHAMBER;
+  yes('A15a nor the way back from a chamber only one tier reaches, which leads into that tier\'s copy (#9541)',
+      api.pressed(ME, 0xd8, DOOR_CHAMBER_BACK) === '' && api.wayBackOf(DOOR_CHAMBER_BACK) === 3 &&
+      api.wayBackOf(DOOR_MINE) === 0);
+  W.actors[ME].cell = WORLD;
 
   // Enter.
   W.sets.length = 0;
@@ -218,7 +270,7 @@ if (block) {
   W.actors[STRANGER].cell = WORLD;
   api.pressed(ME, 0xd1, DOOR_IN);
   const last = W.views(ME)[W.views(ME).length - 1].v;
-  yes('A24 with only the party inside it says so', last.inside === '1 other person is inside now, from your party.');
+  yes('A24 with one person inside it shows the count', last.inside === '1 other person is inside now.');
   W.actors[FRIEND].cell = WORLD;
   api.pressed(ME, 0xd1, DOOR_IN);
   yes('A25 and with nobody inside it says that', W.views(ME)[W.views(ME).length - 1].v.inside === 'Nobody else is inside now.');
@@ -227,17 +279,235 @@ if (block) {
   api.pressed(ME, 0xd1, DOOR_IN);
   yes('A26 where each door stands is read from the server once', W.reads === reads);
 
+  // The party's leader decides (#8998): ME (100) leads, FRIEND (101) follows.
+  const toldH = [];
+  const tell = function (pid, line) { toldH.push(pid + ': ' + line); };
+  const lastView = function (who) { const v = W.views(who); return v[v.length - 1].v; };
+  W.actors[FRIEND].pos = [140, 0, 0];
+  W.actors[FRIEND].cell = WORLD;
+  W.actors[ME].pos = [130, 0, 0];
+  W.actors[ME].cell = WORLD;
+  api.pressed(FRIEND, 0xd1, DOOR_IN);
+  let fv = lastView(FRIEND);
+  yes('H1 a member who presses first cannot pick a tier or go in, and can get ready',
+    fv.canPick === false && fv.canReady === true && fv.canEnter === false && /leader picks the tier/.test(fv.note));
+  const beforeMember = W.calls.length;
+  api.command(['/dungeon', 'enter'], FRIEND, 101, tell);
+  yes('H2 the member\'s Enter goes nowhere and says why',
+    W.calls.length === beforeMember && toldH.length === 1 && toldH.every(function (l) { return /^101: .*leader picks the tier/.test(l); }));
+  api.command(['/dungeon', 'tier', '2'], FRIEND, 101, tell);
+  yes('H3 the member cannot pick a tier', /^101: Your party's leader picks the tier\.$/.test(toldH[toldH.length - 1]));
+  api.pressed(ME, 0xd1, DOOR_IN);
+  let mv = lastView(ME);
+  yes('H4 the leader picks and may go in, and sees nobody ready yet',
+    mv.canPick === true && mv.canEnter === true && mv.canReady === false && mv.partyCount === 1 && mv.readyCount === 0);
+  api.command(['/dungeon', 'ready'], ME, 100, tell);
+  yes('H5 the leader has no Ready of their own', !(W.views(ME).length && lastView(ME).ready));
+  api.command(['/dungeon', 'ready'], FRIEND, 101, tell);
+  api.command(['/dungeon', 'refresh'], ME, 100, tell);
+  mv = lastView(ME);
+  yes('H6 the member\'s Ready shows on the leader\'s panel', mv.readyCount === 1 && mv.partyCount === 1);
+  W.actors[FRIEND].pos = [5000, 0, 0];
+  const beforeLead = W.calls.length;
+  api.command(['/dungeon', 'enter'], ME, 100, tell);
+  yes('H7 a ready member who walked away is left, and the leader goes in alone', W.calls.length === beforeLead + 1 && W.actors[ME].cell === TEMPLE);
+  yes('H8 the member left outside is told where the party went',
+    toldH.some(function (l) { return /^101: Your party's leader took the party into .*Press its door to join them\.$/.test(l); }));
+  W.actors[FRIEND].pos = [140, 0, 0];
+  api.pressed(FRIEND, 0xd1, DOOR_IN);
+  fv = lastView(FRIEND);
+  yes('H9 with the leader inside, the member is offered the party\'s tier and Enter',
+    fv.canEnter === true && fv.canReady === false && fv.offered.length === 1 && /leader is inside/.test(fv.note));
+  const beforeFollow = W.calls.length;
+  api.command(['/dungeon', 'enter'], FRIEND, 101, tell);
+  yes('H10 and Enter takes them to the party', W.calls.length === beforeFollow + 1 && W.actors[FRIEND].cell === TEMPLE);
+  W.actors[ME].cell = WORLD; W.actors[FRIEND].cell = WORLD;
+  api.pressed(ME, 0xd1, DOOR_IN);
+  api.pressed(FRIEND, 0xd1, DOOR_IN);
+  api.command(['/dungeon', 'ready'], FRIEND, 101, tell);
+  const beforeBoth = W.calls.length;
+  api.command(['/dungeon', 'enter'], ME, 100, tell);
+  yes('H11 the leader\'s Enter takes the ready member at the door in too', W.calls.length === beforeBoth + 2 &&
+    W.actors[ME].cell === TEMPLE && W.actors[FRIEND].cell === TEMPLE && lastView(FRIEND).open === false);
+  yes('H12 every line toldH is clean', toldH.every(clean));
+
   yes('A27 every tier has words for its enemies', [1, 2, 3, 4, 5].every(function (t) { return !!api.ENEMIES[t]; }));
   yes('A28 the words are clean', clean(block.split("'onlinePlayers'").join('')) && [1, 2, 3, 4].every(function (t) { return clean(api.ENEMIES[t]); }));
+}
+
+// ===================================================================== F. a pick of tiers
+if (block) {
+  const W = world();
+  const api = W.api;
+  W.actors[ME].pos = [-2970, 0, 0];
+  W.actors[STRANGER].cell = MINE2;
+  W.actors[FRIEND].cell = MINE3;
+  const asked = api.pressed(ME, 0xd6, DOOR_MINE);
+  const v = (W.views(ME)[0] || {}).v || {};
+  const offered = (v.offered || []).map(function (c) { return c.tier; });
+  yes('F1 E on a way in of the tier table asks, and names the place as the table does',
+      asked === 'asked' && v.open === true && v.name === 'Redbelly Mine');
+  yes('F2 it offers every tier the place has, the lowest first, and the lowest is picked',
+      offered.join() === '1,2,3' && v.tier === 1 && v.enemies === api.ENEMIES[1]);
+  yes('F3 the lowest tier counts who is inside its own rooms, the original', v.people === 0);
+  const picked = function (t) {
+    api.command(['/dungeon', 'tier', String(t)], ME, 100, function () { });
+    const all = W.views(ME);
+    return all.length ? all[all.length - 1].v : null;
+  };
+  yes('F2b the lowest tier says who stands in it', v.foes === 'Skeevers stand here.');
+  const t3 = picked(3);
+  yes('F4 picking tier 3 shows its words and who is inside its copy',
+      t3.tier === 3 && t3.enemies === api.ENEMIES[3] && /5 to 10 gold and supplies, the end chest 20 to 40 gold/.test(t3.chests) && t3.people === 1);
+  yes('F2c tier 3 says who stands in it, and no boss', t3.foes === 'Frostbite spiders, skeevers and bandits stand here.');
+  const t2 = picked(2);
+  yes('F2d tier 2 says who stands in it, who guards its end chest and that chest\'s lock',
+      t2.foes === 'Frostbite spiders and skeevers stand here. A bandit chief guards the end chest. ' +
+        'The end chest has a Novice lock, so bring a lockpick.');
+  yes('F4b and tier 2 counts its own copy', t2.tier === 2 && t2.people === 1);
+  const said = [];
+  W.sets.length = 0;
+  api.command(['/dungeon', 'enter'], ME, 100, function (p, line) { said.push(line); });
+  const moved = W.sets.filter(function (x) { return x.id === ME && x.name === 'locationalData'; });
+  const to = (moved[0] || {}).v || {};
+  yes('F5 Enter with tier 2 picked puts them in the tier 2 copy of the room, where the door puts people in the original',
+      moved.length === 1 && to.cellOrWorldDesc === MINE2 && to.pos.join() === '1521.5,-340.5,217.75' && W.calls.length === 0);
+  yes('F6 with the door\'s turn in degrees, as the server takes it', Math.abs(to.rot[2] + 90) < 1e-9 && to.rot[0] === 0);
+  yes('F7 the panel closes and nothing is said', said.length === 0 && W.views(ME)[W.views(ME).length - 1].v.open === false);
+  W.actors[ME].cell = WORLD; W.actors[ME].pos = [-2970, 0, 0];
+  api.pressed(ME, 0xd6, DOOR_MINE);
+  picked(1);
+  api.command(['/dungeon', 'enter'], ME, 100, function () { });
+  yes('F8 Enter with tier 1 picked presses the door itself, the place as Skyrim has it',
+      W.calls.length === 1 && W.calls[0].self.desc === DOOR_MINE && W.calls[0].letThrough === true);
+  W.calls.length = 0;
+  W.actors[ME].cell = WORLD; W.actors[ME].pos = [-2970, 0, 0];
+  api.pressed(ME, 0xd6, DOOR_MINE);
+  W.sets.length = 0;
+  const odd = picked(4);
+  api.command(['/dungeon', 'enter'], ME, 100, function () { });
+  yes('F9 a tier the door does not offer is not picked and draws nothing: Enter goes in at the lowest',
+      odd === null && W.calls.length === 1 && !W.sets.some(function (x) { return x.name === 'locationalData'; }));
+  W.calls.length = 0;
+  W.actors[ME].cell = WORLD; W.actors[ME].pos = [-2970, 0, 0];
+  api.pressed(ME, 0xd6, DOOR_MINE);
+  picked(3);
+  W.actors[ME].pos = [0, 0, 0];
+  const far = [];
+  api.command(['/dungeon', 'enter'], ME, 100, function (p, line) { far.push(line); });
+  yes('F10 a higher tier after walking away from the door goes nowhere',
+      !W.sets.some(function (x) { return x.name === 'locationalData'; }) && /no longer at the door/.test(far[0] || ''));
+  W.actors[ME].pos = [-2970, 0, 0];
+  api.pressed(ME, 0xd6, DOOR_MINE);
+  api.command(['/dungeon', 'enter'], ME, 100, function () { });
+  yes('F11 Enter with nothing picked is the lowest', W.calls.length === 1 && W.calls[0].self.desc === DOOR_MINE);
+  yes('F12 a door that is not a way in asks with its one tier, as before',
+      (function () { W.actors[ME].cell = WORLD; W.actors[ME].pos = [130, 0, 0]; api.pressed(ME, 0xd1, DOOR_IN);
+        const t = W.views(ME)[W.views(ME).length - 1].v; return t.offered.length === 1 && t.offered[0].tier === 2 && t.tier === 2; })());
+}
+
+// ===================================================================== G. how many go in (#8107)
+if (block) {
+  const W = world();
+  const api = W.api;
+  const last = function () { return W.views(ME)[W.views(ME).length - 1].v; };
+  const at = function (id, pid) { api.pressed(id, 0xd7, DOOR_CRYPT); return pid; };
+  W.party = [100];
+  W.actors[ME].pos = [-2970, 0, 0];
+  api.pressed(ME, 0xd6, DOOR_MINE);
+  yes('G1 tiers 1 and 2 say no group size', last().group === '');
+  api.command(['/dungeon', 'tier', '3'], ME, 100, function () { });
+  yes('G1b tier 3 says it is best with 2 to 4 people', last().group === 'It is best with 2 to 4 people.');
+  W.sets.length = 0;
+  api.command(['/dungeon', 'enter'], ME, 100, function () { });
+  yes('G2 tier 3 has no minimum: one person goes in', W.sets.some(function (x) { return x.name === 'locationalData' && x.v.cellOrWorldDesc === MINE3; }));
+  W.actors[ME].cell = WORLD; W.actors[ME].pos = [6030, 0, 0];
+  W.actors[STRANGER].cell = WORLD; W.actors[STRANGER].pos = [6050, 0, 0];
+  api.pressed(ME, 0xd7, DOOR_CRYPT);
+  yes('G3 a tier 4 door says it needs 3 or more of the party going in together, and that the person is on their own',
+      last().tier === 4 && /needs 3 or more people from your party going in together\. You are on your own here now\./.test(last().group));
+  const said = [];
+  api.command(['/dungeon', 'enter'], ME, 100, function (p, line) { said.push(line); });
+  yes('G4 Enter alone at tier 4 is refused, says why, and the door stays shut',
+      W.calls.length === 0 && said.length === 1 && /Tier 4 needs 3 or more people from your party going in together, and you are on your own\./.test(said[0]));
+  yes('G5 somebody at the door who is not in the party is not counted', api.partyHere(ME, 0xd7) === 1);
+  W.party = [100, 101, 104];
+  W.actors[FRIEND].cell = WORLD; W.actors[FRIEND].pos = [6100, 0, 0];
+  api.pressed(ME, 0xd7, DOOR_CRYPT);
+  yes('G6 the panel counts the party at the door', /2 of you are here now\./.test(last().group));
+  yes('G7 a party member far from the door is not counted', api.partyHere(ME, 0xd7) === 2);
+  W.actors[PAL].pos = [6060, 0, 0];
+  at(FRIEND); at(PAL);
+  api.command(['/dungeon', 'ready'], FRIEND, 101, function () { });
+  const two = [];
+  api.command(['/dungeon', 'enter'], ME, 100, function (p, line) { two.push(line); });
+  yes('G8 the leader with only 2 of the party ready at tier 4 is refused, with the count',
+      W.calls.length === 0 && /only 2 of you are/.test(two[0] || ''));
+  api.command(['/dungeon', 'ready'], PAL, 104, function () { });
+  api.command(['/dungeon', 'enter'], ME, 100, function () { });
+  yes('G9 the leader and the two ready at the door go in together by the door itself',
+      W.calls.length === 3 && W.calls.every(function (c) { return c.self.desc === DOOR_CRYPT && c.letThrough === true; }));
+  W.actors[PAL].cell = TEMPLE;
+  yes('G10 a party member in another cell is not at the door', api.partyHere(ME, 0xd7) === 2);
+}
+
+// ===================================================================== H. a built dungeon over a place with copies
+// Patrick, 20 Dec 2026: the tier copies rebuilt on the built dungeons, so
+// groups at different tiers are in the same dungeon at once. The director
+// (game/gamemode/dungeons.ts) runs each tier in its own rooms; the door
+// offers every tier, shuts one whose run is cooling down, and Enter goes in
+// by the tier's rooms: the door for the lowest, the copy for the rest.
+{
+  const picks = [];
+  const runs = { 2: { runId: 'r2', status: 'active', cooldownEndsAt: 0 }, 3: { runId: 'r3', status: 'cooldown', cooldownEndsAt: 1 } };
+  const director = {
+    entryState: function (cell) {
+      return cell === MINE.toLowerCase() ? { offered: [1, 2, 3], copies: true, runs: runs, tier: 1, status: 'cooldown', cooldownEndsAt: 1 } : null;
+    },
+    selectEntryTier: function (cell, tier) { picks.push(cell + ' ' + tier); return tier === 3 ? null : { id: 'run' + tier }; }
+  };
+  const W = world({ __thornswoodDungeons: director });
+  const api = W.api;
+  W.actors[FRIEND].cell = MINE3;   // the party member is already inside, so Enter takes ME alone
+  const last = function () { const all = W.views(ME); return all.length ? all[all.length - 1].v : null; };
+  const atDoor = function () { W.actors[ME].cell = WORLD; W.actors[ME].pos = [-2970, 0, 0]; W.sets.length = 0; W.calls.length = 0; picks.length = 0; };
+  atDoor();
+  const asked = api.pressed(ME, 0xd6, DOOR_MINE);
+  const v = last() || {};
+  yes('H1 the door asks even while the lowest tier\'s run cools down, and offers every tier at once',
+      asked === 'asked' && (v.offered || []).map(function (c) { return c.tier; }).join() === '1,2,3' && v.tier === 1);
+  yes('H2 a tier whose run is cooling down is shut, and the others are open',
+      v.offered[2].locked === true && !v.offered[1].locked && !v.offered[0].locked);
+  api.command(['/dungeon', 'tier', '2'], ME, 100, function () { });
+  api.command(['/dungeon', 'enter'], ME, 100, function () { });
+  const moved = W.sets.filter(function (x) { return x.id === ME && x.name === 'locationalData'; });
+  yes('H3 Enter at tier 2 asks the director for tier 2\'s run and puts them in the tier 2 copy, not through the door',
+      picks.join() === 'e1:skyrim.esm 2' && moved.length === 1 && moved[0].v.cellOrWorldDesc === MINE2 && W.calls.length === 0);
+  atDoor();
+  api.pressed(ME, 0xd6, DOOR_MINE);
+  api.command(['/dungeon', 'enter'], ME, 100, function () { });
+  yes('H4 Enter at tier 1 asks for tier 1\'s run and takes the door, the place as Skyrim has it',
+      picks.join() === 'e1:skyrim.esm 1' && W.calls.length === 1 && W.calls[0].self.desc === DOOR_MINE &&
+      !W.sets.some(function (x) { return x.name === 'locationalData'; }));
+  atDoor();
+  api.pressed(ME, 0xd6, DOOR_MINE);
+  api.command(['/dungeon', 'tier', '3'], ME, 100, function () { });
+  const shut = last();
+  api.command(['/dungeon', 'enter'], ME, 100, function () { });
+  yes('H5 the shut tier cannot be entered: no Enter, no run, nobody moved',
+      shut.tier === 3 && shut.canEnter === false && W.calls.length === 0 && !W.sets.some(function (x) { return x.name === 'locationalData'; }) &&
+      /could not be reserved/.test(last().note || ''));
 }
 
 // ===================================================================== B. where onActivate asks
 {
   const on = slice(gm, "mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {", '\n});');
-  const lock = on ? on.indexOf('was refused a locked door into') : -1;
   const asks = on ? on.indexOf('dungeonDoor.pressed(casterRefrId, refrId, mp.getDescFromId(refrId))') : -1;
   const cameIn = on ? on.indexOf('noteCameIn(casterRefrId') : -1;
-  yes('B1 onActivate asks the dungeon door after the locks', lock > 0 && asks > lock);
+  // A door locked to them is refused by the engine before onActivate (#9062,
+  // MpObjectReference::LockLetsPress), so it asks nothing; onActivate keeps no lock of its own.
+  yes('B1 onActivate asks the dungeon door, and refuses no lock itself (the engine refuses a shut one before it)',
+      asks > 0 && on.indexOf('was refused a locked door into') === -1);
   yes('B2 and before the door they came in by is written', asks > 0 && cameIn > asks);
   yes('B3 a door it asked about is refused there', !!on && /if \(asked\) return false;/.test(on));
   yes('B4 /dungeon reaches the block\'s command', /if \(word === '\/dungeon'\) \{[\s\S]{0,400}dungeonDoor\.command\(parts, actorId, profileId, toProfile\)/.test(gm));
@@ -268,12 +538,36 @@ if (block) {
   yes('C2 every place a door asks about has a name to show (' + unnamed.length + ' without)', unnamed.length === 0);
   yes('C3 every place\'s tier is 1 to 5, the tiers the panel has words for',
       tiered.every(function (c) { return cells[c] >= 1 && cells[c] <= 5; }));
+  const tiers = JSON.parse(read('game/data/dungeon-tiers.json'));
+  const lowerDoors = {};
+  Object.keys(doors).forEach(function (d) { lowerDoors[d.toLowerCase()] = String(doors[d]).toLowerCase(); });
+  const ways = [];
+  tiers.places.forEach(function (p) {
+    Object.keys(p.waysIn || {}).forEach(function (d) { ways.push({ door: d, way: p.waysIn[d], place: p }); });
+  });
+  const wrong = ways.filter(function (w) { return lowerDoors[w.door.toLowerCase()] !== w.way.room.toLowerCase() || out[w.door]; });
+  yes('C4 every way in of the tier table is a door the door table sends into its room, and asks (' + ways.length +
+      ' doors, ' + wrong.length + ' not)', ways.length >= 10 && wrong.length === 0);
+  yes('C4b every tier of a place with a pick says who stands in it, in words the table has, and every boss has a word',
+      tiers.places.filter(function (p) { return p.tiers.length > 1; }).every(function (p) {
+        return p.tiers.every(function (t) {
+          const kinds = (p.enemies || {})[t] || [];
+          const boss = (p.bosses || {})[t];
+          return kinds.length > 0 && kinds.every(function (k) { return !!(tiers.enemies.bases[k] || {}).word; }) &&
+            (!boss || /^(an? |[A-Z][a-z]+$)/.test(boss.word));
+        });
+      }));
+  yes('C5 and every tier past a way in\'s lowest has a copy of the room it opens into',
+      ways.every(function (w) {
+        return w.place.tiers.slice(1).every(function (t) { return !!(w.place.copies[String(t)] || {}).cells[w.way.room]; });
+      }));
 }
 
 // ===================================================================== D. the panel
 {
   const view = { open: true, name: 'Bleak Falls Temple', tier: 2, tierWord: 'Tier 2', of: 5,
     enemies: 'Its enemies have a quarter more health and hit a tenth harder.',
+    foes: 'Draugr and skeletons stand here. A draugr lord guards the end chest.',
     chests: 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.',
     inside: '2 other people are inside now, 1 of them from your party.', people: 2, party: 1, note: '', at: 1 };
   const p = makePage();
@@ -287,7 +581,8 @@ if (block) {
   yes('D2 the server\'s view opens it and says so', api.isOpen() && p.told.indexOf('thornswood-front dungeon:opened') >= 0);
   const all = root ? root.innerHTML : '';
   yes('D3 it says the place, that it is active, and its tier', /Bleak Falls Temple/.test(all) && /This place is active/.test(all) && /Tier 2/.test(all));
-  yes('D4 it says what the tier means and who is inside', /a quarter more health/.test(all) && /12 to 35 gold/.test(all) &&
+  yes('D4 it says who stands there, what the tier means and who is inside',
+      /Draugr and skeletons stand here\. A draugr lord guards the end chest\./.test(all) && /a quarter more health/.test(all) && /12 to 35 gold/.test(all) &&
       /2 other people are inside now, 1 of them from your party\./.test(all));
   yes('D5 two tier marks of five are lit', (all.match(/class="pip on"/g) || []).length === 2 && (all.match(/class="pip( on)?"/g) || []).length === 5);
   const enter = p.doc.querySelector('[data-do="enter"]');
@@ -310,6 +605,20 @@ if (block) {
   yes('D12 Escape does the same', !api.isOpen() && p.sent[p.sent.length - 1] === '/dungeon back' &&
       p.sent.filter(function (l) { return l === '/dungeon back'; }).length === 2);
   yes('D13 the page\'s words are clean', clean(page) && clean(all));
+  const picks = Object.assign({}, view, { at: 5, tier: 3, tierWord: 'Tier 3', enemies: 'Enemies 3.',
+    offered: [1, 2, 3].map(function (t) { return { tier: t }; }) });
+  api.setData(picks);
+  const more = root.innerHTML;
+  const buttons = p.doc.querySelectorAll('[data-tier]');
+  yes('D14 a pick of tiers shows a button for each tier, the picked one pressed, and its words',
+      buttons.length === 3 && /Enemies 3\./.test(more) && /aria-pressed="true"[^>]*><b>Tier 3/.test(more) &&
+      p.doc.querySelectorAll('[data-do="enter"]').length === 1);
+  api.setData(Object.assign({}, picks, { at: 6, group: 'Group 3.' }));
+  yes('D17 the picked tier shows its group size (#8107)', (root.innerHTML.match(/Group 3\./g) || []).length === 1);
+  const buttonsAgain = p.doc.querySelectorAll('[data-tier]');
+  buttonsAgain[1].click();
+  yes('D15 a tier button sends /dungeon tier 2, and the server sends the view back', p.sent[p.sent.length - 1] === '/dungeon tier 2');
+  api.setData({ open: false, at: 6 });
 }
 
 // ===================================================================== E. the front plugin
@@ -319,7 +628,6 @@ if (block) {
   yes('E2 it holds the keyboard while the panel is up and lets it go when it closes',
       /what === 'dungeon:opened'\) \{ T\.claimFocus\('dungeon', true\)/.test(front) &&
       /what === 'dungeon:closed'\) \{ T\.claimFocus\('dungeon', false\)/.test(front));
-  yes('E3 and the keyboard cap can close it', /dungeon: 'thornswoodDungeon'/.test(front));
 }
 
 console.log('');

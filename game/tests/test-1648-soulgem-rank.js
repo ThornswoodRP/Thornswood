@@ -11,6 +11,7 @@
 // records and a stubbed progression block. Read only.
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
 const src = fs.readFileSync(SRC, 'utf8').split(String.fromCharCode(13)).join('');
 
@@ -66,7 +67,7 @@ const P = {
   }
 };
 const C = { stateOf: () => state, nameOf: (k) => k.charAt(0).toUpperCase() + k.slice(1) };
-const mp = { lookupEspmRecordById: (id) => RECORDS[id] ? { record: RECORDS[id] } : null };
+const mp = standInEngine({ lookupEspmRecordById: (id) => RECORDS[id] ? { record: RECORDS[id] } : null });
 const make = new Function('mp', 'globalThis', 'log',
   ladder + '\n' + rankWordSrc + '\n' + table + '\n' + fn + '\nreturn soulGemRefusal;');
 const soulGemRefusal = make(mp, { __thornswoodCharacter: C, __thornswoodProgression: P }, (...a) => logs.push(a.join(' ')));

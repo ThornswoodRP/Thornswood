@@ -224,32 +224,95 @@ yes('2 the other server\'s 57 placements of the four stations are among what goe
 const remade = reg.records.filter(r => r.disposition === 'remade');
 yes('2 every record the register says is remade is there, the same type (' + remade.length + ')',
     remade.every(r => here.has(localFid(r.formId)) && here.get(localFid(r.formId)).tag === r.type));
-const bethesdas = reg.records.filter(r => r.disposition === "Bethesda's");
-yes('2 every cell and world the register keeps is there and holds a placement (' + bethesdas.length + ')',
-    bethesdas.every(r => here.has(localFid(r.formId)) && plugin.records.some(x => x.tag === 'REFR' &&
-      x.groups.some(g => g[0] === localFid(r.formId) && (g[1] === 1 || g[1] === 6 || g[1] === 8 || g[1] === 9)))));
+// The cells and worldspaces are Skyrim's own. One is in the plugin only while
+// Thornswood has something in it, and part 3 holds every placement to what
+// Thornswood declares, so no table of rooms has to be kept in step here.
+const worlds = reg.records.filter(r => (r.type === 'CELL' || r.type === 'WRLD') && r.disposition !== 'gone before #2553');
+yes('2 the register has the winning master\'s own hash of every cell and worldspace (' + worlds.length + ')',
+    worlds.length > 100 && worlds.every(r => r.disposition === "Bethesda's" && /^[0-9a-f]{64}$/.test(r.bethesdaSha256 || '')));
+const there = worlds.filter(r => here.has(localFid(r.formId)));
+const empty = there.filter(r => !plugin.records.some(x => (x.tag === 'REFR' || x.tag === 'ACHR') &&
+  x.groups.some(g => g[0] === localFid(r.formId) && (g[1] === 1 || g[1] === 6 || g[1] === 8 || g[1] === 9))));
+yes('2 each of them the plugin carries holds a placement (' + there.length + ')', there.length > 0 && empty.length === 0);
+for (const r of empty) { console.log('      ' + r.type + ' ' + r.formId); }
+const altered = there.filter(r => bodyHash(here.get(localFid(r.formId))) !== r.bethesdaSha256);
+yes('2 and is the winning master\'s own record', altered.length === 0);
+for (const r of altered) { console.log('      ' + r.type + ' ' + r.formId); }
+const villageDrivers = JSON.parse(fs.readFileSync(path.join(ROOT, 'game/data/village-drivers.json'), 'utf8')).drivers;
+yes('2 every village coach driver stands in its cell with its own id (' + villageDrivers.length + ')',
+  villageDrivers.length > 0 && villageDrivers.every(d => plugin.records.some(x =>
+    x.tag === 'ACHR' && x.fid === localFid(d.ref) && x.subs.some(s => s.tag === 'NAME' && s.body.readUInt32LE(0) === localFid(d.base)) &&
+    x.groups.some(g => g[0] === localFid(d.cell) && (g[1] === 8 || g[1] === 9)))));
 
 // ------------------------------- 3. the placements are Thornswood's own --
 // Every placement is one game/data/station-sites.json measures (written by
 // scripts/dev/Build-StationSites.py), at its point and turn, in its cell.
-// The kiln, the lab, the hive, the salt quarry, the well and water buckets (#1382), the study desk (#1387),
-// and Skyrim's own cooking pot in an inn with none (#6893, master 0's CraftingCookingPotSm).
-const STATIONS = new Set([0x05042E69, 0x0501547E, 0x05DBF8B3, 0x05DDE4EF, 0x05018030, 0x05018031, 0x05018032, 0x001010B3]);
+// A station is one of the table's own kinds: a record this plugin makes under
+// the editor id the kind names, or Skyrim's own cooking pot in an inn with none
+// (#6893, CraftingCookingPotSm). A list of the kinds here fell behind each new
+// one (#10086).
 const table = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'station-sites.json'), 'utf8'));
+const COOKING_POT = 0x001010B3;
+const kindBases = Object.values(table.kinds).map(k => ({ fid: localFid(k.base), edid: k.edid }));
+const strangers = kindBases.filter(k => k.fid !== COOKING_POT &&
+  !((k.fid >>> 24) === names.length && here.has(k.fid) && edid(here.get(k.fid)) === k.edid));
+yes('3 every kind of station is a record of Thornswood\'s own or Skyrim\'s cooking pot (' + kindBases.length + ')',
+    kindBases.length > 0 && strangers.length === 0);
+for (const k of strangers) { console.log('      ' + hex(k.fid) + ' ' + k.edid); }
+const STATIONS = new Set(kindBases.map(k => k.fid));
 // A station the server stands (#6893, standBy server) is in a cell the plugin cannot place into: not in the plugin.
 const sites = Object.keys(table.sites).map(k => table.sites[k]).filter(s => s.standBy !== 'server');
 const allRefs = plugin.records.filter(r => r.tag === 'REFR');
 const questSites = Object.values(JSON.parse(fs.readFileSync(path.join(ROOT, 'game/data/quest-content.json'), 'utf8')).sites);
 const questIds = new Set(questSites.map(s => localFid(s.ref)));
-const refs = allRefs.filter(r => !questIds.has(r.fid));
+// Ferry cabins are authored fixtures with their own non-overlapping record
+// range and exact parent. No arbitrary new reference is accepted.
+const ferryIds = new Set();
+for(let i=0;i<5;i++){
+  const cell=0x05029000+i;
+  const record=plugin.records.find(r=>r.tag==='CELL'&&r.fid===cell);
+  yes('3 ferry passenger cell '+i+' exists as a new interior',!!record&&record.subs.some(r=>r.tag==='DATA'&&(r.body.readUInt16LE(0)&1)));
+  for(let j=0;j<24;j++){
+    const fid=0x05029100+i*0x20+j;
+    ferryIds.add(fid);
+    const ref=allRefs.find(r=>r.fid===fid);
+    const base=j<12?0x985a2:j<22?0x98594:0x88237;
+    yes('3 ferry fixture '+i+'/'+j+' has its exact cell and solid/light base',
+      !!ref&&ref.groups.some(g=>g[0]===cell&&g[1]===9)&&
+      ref.subs.some(r=>r.tag==='NAME'&&r.body.readUInt32LE(0)===base)&&
+      ref.subs.map(r=>r.tag).join(',')==='EDID,NAME,DATA'&&!(ref.flags&0x800));
+  }
+}
+// The dungeon tier copies (#8100) copy each room a tier offers with what
+// stands in it, into the rooms game/data/dungeon-tiers.json names; the
+// creation cellar (#9614) copies the Frozen Hearth's cellar into its cell,
+// its placements in game/data/creation-cellar.json's own range. Both are
+// held by their own harnesses; here they are declared rooms, not stations.
+// A place as Skyrim has it is its lowest tier (#8854): the plugin writes over
+// what stands in its rooms, under the masters' own ids, and switches off or
+// locks what the place names outside them.
+const tier = require('../../tests/dungeon-tier-placements').placements(ROOT, localFid);
+const cellar = JSON.parse(fs.readFileSync(path.join(ROOT, 'game/data/creation-cellar.json'), 'utf8'));
+const cellarFrom = localFid(cellar.refs), cellarTo = localFid(cellar.refsEnd), cellarCell = new Set([localFid(cellar.cell)]);
+// Its nine doors, one to each hold (game/data/chargen.json hallDoors).
+const hallDoors = new Set(Object.values(JSON.parse(fs.readFileSync(path.join(ROOT, 'game/data/chargen.json'), 'utf8')).hallDoors || {})
+  .map(d => localFid(d.ref)));
+const wrongOutside = tier.wrongOutside(allRefs, r => (r.subs.find(x => x.tag === 'XLOC') || {}).body);
+yes('3 what a dungeon names outside its rooms is there, taken out of the world (' + tier.out.size + '), locked (' + tier.shut.size + ') or opened (' + tier.open.size + ')',
+    tier.out.size > 0 && tier.shut.size > 0 && wrongOutside.length === 0);
+for (const f of wrongOutside) { console.log('      ' + hex(f)); }
+const roomIds = new Set(allRefs.filter(r => tier.declares(r) ||
+  (((r.fid >= cellarFrom && r.fid <= cellarTo) || hallDoors.has(r.fid)) && tier.inCell(r, cellarCell))).map(r => r.fid));
+const refs = allRefs.filter(r => !questIds.has(r.fid)&&!ferryIds.has(r.fid)&&!roomIds.has(r.fid));
 const bySite = new Map(sites.map(s => [localFid(s.ref), s]));
-const declaredIds = new Set([...bySite.keys(), ...questIds]);
-yes('3 every placement is exactly a declared station or dedicated quest source',
+const declaredIds = new Set([...bySite.keys(), ...questIds, ...ferryIds, ...roomIds]);
+yes('3 every placement is exactly a declared station, ferry fixture, dedicated quest source, or a dungeon tier\'s (' +
+    roomIds.size + ' in ' + tier.copies.size + ' copied rooms, the lowest tiers\' own rooms, what they take out or lock and the creation cellar)',
     allRefs.length === declaredIds.size && allRefs.every(r => declaredIds.has(r.fid)) &&
     new Set(allRefs.map(r => r.fid)).size === allRefs.length);
 yes('3 the placements in the plugin are exactly the station table\'s ' + sites.length,
     sites.length > 0 && refs.length === sites.length && refs.every(r => bySite.has(r.fid)));
-yes('3 each is of the kiln, the salt quarry, the hive, the lab or the well bucket, switched on, the table\'s base',
+yes('3 each is one of Thornswood\'s stations or Skyrim\'s cooking pot, switched on, the table\'s base',
     refs.every(r => {
       const n = r.subs.find(s => s.tag === 'NAME');
       const s = bySite.get(r.fid);
@@ -293,7 +356,7 @@ try {
     'raw = open(sys.argv[2], "rb").read()',
     'hs = struct.unpack_from("<I", raw, 4)[0]',
     'have = dict((x.fid, x.bytes()) for x in m.every_record(m.parse(raw, 24 + hs, len(raw))))',
-    'made = m.thornswood_records(m.clam01(), []) + m.seasonal_records()',
+    'made = m.thornswood_records(m.clam01(), []) + m.seasonal_records() + m.topic_records()',
     'off = [r for r in made if have.get(r.fid) != r.bytes()]',
     'print("%d made, %d not the committed record%s" % (len(made), len(off), "".join(" 0x%07X" % r.fid for r in off)))',
   ].join('\n'), TOOL, ESP]);
@@ -314,7 +377,7 @@ try {
   const git = (args, enc) => spawnSync('git', ['-C', ROOT].concat(args), { encoding: enc || 'utf8', maxBuffer: 1 << 28 });
   const have = reg.sources.every(s => git(['cat-file', '-e', s.commit + ':' + s.path]).status === 0);
   if (!have) {
-    console.log('SKIP  5: this clone does not have the plugin\'s history (a shallow clone); List-SalvagedRecords.py --history --check on a full one');
+    console.log('SKIP  5: this clone does not have the plugin\'s history (a shallow clone); List-SalvagedRecords.py --check on a full one');
   } else {
     const blobs = reg.sources.map(s => git(['show', s.commit + ':' + s.path], 'buffer').stdout);
     yes('5 every source in the register is that commit\'s plugin, byte for byte (' + blobs.length + ')',

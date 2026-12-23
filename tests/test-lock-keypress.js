@@ -26,21 +26,22 @@ function yes(what, cond) {
 }
 
 yes('Thornswood.ini has LockKey = 45', /^\s*LockKey\s*=\s*45\s*$/m.test(INI));
-yes('Settings in the game has a row for LockKey at 45', /\{ ini: 'LockKey', def: 45,/.test(SETTINGS));
+yes('Settings in the game has a row for LockKey, at 45',
+    /\['LockKey', '/.test(SETTINGS) && require('./fixtures/front-keys.js')(FRONT).keys().LockKey === 45);
 yes('front reads LockKey with default 45', /iniNumber\(ini, 'LockKey', 45\)/.test(FRONT));
 yes('front has lockPress', /function lockPress\(\)/.test(FRONT));
 yes('lockPress tells the server the line\'s word and the id under the crosshair',
     /tellServer\('\/' \+ sig\)/.test(FRONT) && /const sig = now\.verb \+ ' ' \+ now\.hex;/.test(FRONT));
-yes('the key handler runs lockPress for LOCK_KEY', /e\.code === LOCK_KEY && lockPress\(\)/.test(FRONT));
+yes('the key handler runs lockPress for LOCK_KEY', /code === LOCK_KEY && lockPress\(\)/.test(FRONT));
 
 const setAt = GM.indexOf('function setLock(actorId, profileId, toProfile, on)');
-const setBody = setAt >= 0 ? GM.slice(setAt, setAt + 2200) : '';
+const setBody = setAt >= 0 ? GM.slice(setAt, GM.indexOf('\n  }\n', setAt)) : '';
 yes('setLock is in the gamemode', setAt >= 0);
 // Since #2281 (#2256) both lines come from lockLine, and the others told are
 // the people near enough to see the door (LOCK_HEARD), not every profile
 // online. game/tests/test-2256-locked-for-everyone.js drives who hears it.
 const lineAt = GM.indexOf('function lockLine(building, on, mine)');
-const lineBody = lineAt >= 0 ? GM.slice(lineAt, lineAt + 600) : '';
+const lineBody = lineAt >= 0 ? GM.slice(lineAt, GM.indexOf('\n  }\n', lineAt)) : '';
 yes('setLock still tells the locker You lock / You unlock',
     /toProfile\(profileId, lockLine\(building, on, true\)\)/.test(setBody) &&
     /mine \? 'You lock '/.test(lineBody) && /mine \? 'You unlock '/.test(lineBody));

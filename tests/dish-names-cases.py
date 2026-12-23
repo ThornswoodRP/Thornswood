@@ -147,10 +147,15 @@ class DishNames(unittest.TestCase):
         # The editor id and name are made from the plain dish's name as they
         # were from recipes.json's: an apostrophe dropped, words joined.
         fine = M.quality_table()['fine']
-        plain = [d for d in fine if not d.endswith(':' + M.PLUGIN)]
+        plain = sorted((d for d in fine if not d.endswith(':' + M.PLUGIN)), key=fine.get)
         wanted = M.quality_wanted(list(M.PLUGIN_MASTERS), M.PLUGIN, {d: 'Rabbit Stew' for d in plain})
-        by = dict((dish, (edid, name)) for _, edid, name, dish, _ in wanted)
+        by = dict((dish, (edid, name)) for _, edid, name, dish, effect in wanted
+                  if effect == M.FINE_EFFECT and not edid.startswith('ThornswoodFoodFineSeasoned'))
         self.assertEqual(by[plain[0]], ('ThornswoodFoodFineRabbitStew', 'Fine Rabbit Stew'))
+        # Every other dish of that name has an editor id of its own.
+        edids = [e for _, e, _, _, _ in wanted]
+        self.assertEqual(len(set(edids)), len(edids))
+        self.assertEqual(by[plain[1]], ('ThornswoodFoodFineRabbitStew' + plain[1].split(':')[0], 'Fine Rabbit Stew'))
         harvest = [r for r in M.FEASTS if r[2] == 'ThornswoodFoodFeastHarvestsEnd'][0]
         self.assertEqual(by['%x:%s' % (harvest[0] & 0xFFFFFF, M.PLUGIN)],
                          ("ThornswoodFoodFineHarvestsEndRoast", "Fine Harvest's End Roast"))

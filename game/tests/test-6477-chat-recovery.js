@@ -5,7 +5,7 @@ const path = require('path');
 const vm = require('vm');
 const root = path.resolve(__dirname, '../..');
 const chat = fs.readFileSync(path.join(root, 'game/ui/thornswood-chat.js'), 'utf8');
-const front = fs.readFileSync(path.join(root, 'game/plugins/thornswood-front.js'), 'utf8');
+const front = fs.readFileSync(path.join(root, 'game/plugins/thornswood-front.js'), 'utf8').replace(/\r\n/g, '\n');
 let passed = 0, failed=0;
 function check(name, run) { try { run(); passed++; console.log('PASS ' + name); } catch(e) { failed++; console.log('FAIL '+name+': '+e.message); } }
 function page(brokenLog) {
@@ -43,7 +43,7 @@ function page(brokenLog) {
 }
 check('a failed diagnostic sink cannot prevent chat cleanup and recovery', () => {
   const p=page(true); p.sockets[0].admit(); p.advance(100000);
-  assert(p.lines.some(l=>l.includes('Chat lost the server')));
+  assert(p.lines.some(l=>l.includes('Chat lost its connection')));
   assert(p.asks.includes('token? 7'));
   p.window.thornswoodNet.setToken('after-log-failed');
   assert.equal(p.sockets[1].token,'after-log-failed');
@@ -75,7 +75,7 @@ check('a late old close cannot mark the replacement disconnected or stop its hea
   old.finishClose();
   assert.equal(p.logs.filter(l=>l.startsWith('[chat] heartbeat ')).length,1);
   assert.equal(JSON.parse(p.logs.find(l=>l.startsWith('[chat] heartbeat ')).slice(17)).reason,'rename');
-  assert(!p.lines.some(x=>x.includes('Chat lost the server')));
+  assert(!p.lines.some(x=>x.includes('Chat lost its connection')));
   p.advance(26000);
   assert(replacement.sent.some(x=>x.t==='ping'));
 });
@@ -98,20 +98,29 @@ check('changing character survives the old close without losing the new profile 
   p.advance(26000);
   assert.equal(next.readyState,1);
   assert(next.sent.some(m=>m.t==='ping'));
-  assert(!p.lines.some(x=>x.includes('Chat lost the server')));
+  assert(!p.lines.some(x=>x.includes('Chat lost its connection')));
 });
 check('the front waits for the file response to the current ask instead of handing over an unseen old token', () => {
-  const start=front.indexOf('  function joinToken()');
+  const start=front.indexOf('  const TOKEN_FILES =');
+  const readerStart=front.indexOf('  function backgroundReader(paths) {');
+  const readerEnd=front.indexOf('\n  }\n',readerStart);
   const end=front.indexOf('  // Whose session this is.',start);
   const tickStart=front.indexOf('    if (tokenWant && now - tokenAt > 1000)');
   const tickEnd=front.indexOf('\n  }));',tickStart);
-  assert(start>=0&&end>start&&tickStart>=0&&tickEnd>tickStart);
+  assert(start>=0&&end>start&&tickStart>=0&&tickEnd>tickStart&&readerStart>=0&&readerEnd>readerStart);
   let file='v2.7.100.old-response.mac'; const delivered=[], asks=[];
   const window={thornswoodNet:{setToken:t=>delivered.push(t)}};
-  const context={readText:()=>file,require:()=>({writeFileSync:(f,v)=>asks.push([f,v])}),Date:{now:()=>1000000},log:()=>{},window};
+  // The watch reads in the background (#4765, #8344): the engine's
+  // sp.readFileInBackground answers on a later tick.
+  const queued=[];
+  const fakeFs={writeFileSync:(f,v)=>asks.push([f,v])};
+  const sp={readFileInBackground:(f,cb)=>{const t=file;queued.push(()=>cb(t));}};
+  const context={readText:()=>file,require:()=>fakeFs,sp,Date:{now:()=>1000000},log:()=>{},window,Error};
   context.T={js:code=>vm.runInContext(code,context)};
   vm.createContext(context);
-  vm.runInContext(front.slice(start,end)+'\nlet lastToken="already-used";let tokenAt=0;\nfunction tick(now){'+front.slice(tickStart,tickEnd)+'}\nthis.ask=askToken;this.tick=tick;',context);
+  vm.runInContext(front.slice(readerStart,readerEnd+4)+front.slice(start,end)+'\nlet lastToken="already-used";let tokenAt=0;const tokenRead=backgroundReader(TOKEN_FILES);\nfunction frame(now){'+front.slice(tickStart,tickEnd)+'}\nthis.ask=askToken;this.frame=frame;',context);
+  // One second's tick: the update that starts the read, then the updates it takes to land.
+  context.tick=now=>{context.frame(now);for(let i=0;i<4&&queued.length;i++){queued.splice(0).forEach(cb=>cb());context.frame(now);}};
   context.ask(7); context.tick(1001001);
   assert.equal(delivered.length,0);
   file='v2.7.1000001.fresh-response.mac';

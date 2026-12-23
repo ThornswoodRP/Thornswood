@@ -21,6 +21,7 @@
 //   node scripts/dev/Write-CutItems.js
 const fs = require('fs');
 const path = require('path');
+const { layout } = require('./DocSections.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const recipes = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'recipes.json'), 'utf8'));
@@ -63,28 +64,36 @@ function clean(s) {
     .trim();
 }
 
-const BOOK_SPELLS = [
-  'Flames', 'Frostbite', 'Sparks', 'Firebolt', 'Ice Spike', 'Lightning Bolt',
-  'Ice Storm', 'Soul Trap', 'Turn Greater Undead', 'Icy Spear', 'Incinerate',
-  'Thunderbolt', 'Turn Undead'
-];
-const bookFlat = {};
-BOOK_SPELLS.forEach(function (name) {
-  bookFlat[name.toLowerCase().replace(/[^a-z0-9]/g, '')] = name;
-});
+// The College's book, by the spell record each name is (SPELL_IDS, which
+// scripts/dev/Build-SpellTable.ps1 writes earlier in the chain). A staff stays
+// when the spell its recipe asks the maker to know is one of these. Until the
+// Odin spells went into the book (Patrick's page, 20 December 2026) this was a
+// hand list of thirteen names held to the spell's editor id, so a staff whose
+// spell Odin gave an editor id of its own (Staff of Fireballs asks for
+// ODN_Des_Fire3_Spell_Fireball, which is Skyrim's Fireball) was cut as off the
+// book while its spell was in it.
+const bookByDesc = {};
+(function () {
+  const ids = require(path.join(ROOT, 'scripts', 'dev', 'GamemodeTables.js')).read('SPELL_IDS');
+  Object.keys(ids).forEach(function (name) { bookByDesc[ids[name]] = name; });
+})();
 
-function spellEditor(row) {
+function spellNeed(row) {
   const needs = row.needs || [];
   for (let i = 0; i < needs.length; i++) {
-    if (needs[i].ofType === 'SPEL') { return clean(needs[i].of); }
+    if (needs[i].ofType === 'SPEL') { return needs[i]; }
   }
-  return '';
+  return null;
 }
 
-function inBook(editorId) {
-  if (!editorId) { return ''; }
-  const key = editorId.toLowerCase().replace(/[^a-z0-9]/g, '');
-  return bookFlat[key] || '';
+function spellEditor(row) {
+  const need = spellNeed(row);
+  return need ? clean(need.of) : '';
+}
+
+function inBook(row) {
+  const need = spellNeed(row);
+  return need && need.ofDesc ? (bookByDesc[need.ofDesc] || '') : '';
 }
 
 const ARMOR_KEEP = new Set([
@@ -147,6 +156,9 @@ const WEAPON_TYPE = {
   'Warhammers': 'Warhammer',
   'Bows': 'Bow'
 };
+
+// The bench the Mage writes spell tomes at (#4672), and nothing else.
+const WRITING_DESK = 'ThornswoodCraftingWritingDesk';
 
 function isDragon(name) {
   const n = name.toLowerCase();
@@ -226,7 +238,45 @@ const MOD_POLE = 'The fishing mod\'s pole. The fisher page plans Thornswood-Cont
 // the first pass kept its four Skyforge pieces as the set's one recipe each.
 const BURIAL_SET = 'The Ancient Nord burial set, found in the barrows and never made (Patrick, 26 October 2026, ' +
   'issue #4676). Not made. The reference stays here so it can come back for an event.';
+// Two inputs nobody here has, and so no recipe that asks for them is made
+// (Patrick, 22 December 2026, A on q-9760-missing-ingredients, issue #9760):
+// no person's heart is taken, and no dragon is in the world to give scales
+// (dragons are cut, above). The rows came back with their plugins (#9569),
+// and nothing makes either input.
+const HUMAN_HEART = 'Asks for a Human Heart, and no person\'s heart is taken here (Patrick, 22 December 2026, ' +
+  'issue #9760). Not found and not made. The reference stays here so it can come back for an event.';
+const DRAGON_SCALES = 'Asks for Dragon Scales, and no dragon is in the world to give them (Patrick, 22 December 2026, ' +
+  'issue #9760). Not found and not made. The reference stays here so it can come back for an event.';
+// The free Creation Club fishing plugin came into the load order on 22 December
+// 2026 (#9874) with its own recipes. Our three poles are the ones that fish
+// (Patrick, 21 December 2026, on the fishing cards: its rods stay out), and a
+// dish is made only of a fish or a meat somebody can come by.
+const FISH_ESM = ':ccBGSSSE001-Fish.esm';
+const PLUGIN_ROD = 'The fishing plugin\'s rod. Only Thornswood-Content.esp\'s three poles fish, and the ' +
+  'plugin\'s rods stay out (Patrick, 21 December 2026, issue #9809). Not found and not made.';
+// What each cut dish asks for that nothing here gives: no spot, no water and
+// no animal. A dish comes back when its fish gets a source.
+const PLUGIN_DISHES = {
+  'Vampire Fish': ['8a7', 'f86'],
+  'Pogfish': ['8a8', 'f87'],
+  'Glass Catfish': ['8b8', 'f90'],
+  'Scorpion Fish': ['8b3', 'f83'],
+  'Arctic Grayling': ['8ad', 'f7e'],
+  'Pygmy Sunfish': ['8bb', 'f8c'],
+  'Angler Larvae': ['8bc', 'f7c'],
+  'Lyretail Anthias': ['8ba', 'f8d'],
+  'Slaughterfish': ['f26', 'f89'],
+  'Crab Meat': ['f01', 'f03', 'f05', 'f0d', 'f0e', 'f0f', 'f79', 'f7a', 'f7b']
+};
 const CUT_SINCE = {
+  '21479:Hothtrooper44_ArmorCompilation.esp': HUMAN_HEART,
+  '2147d:Hothtrooper44_ArmorCompilation.esp': HUMAN_HEART,
+  '272fc:Immersive Weapons.esp': HUMAN_HEART,
+  '272fd:Immersive Weapons.esp': HUMAN_HEART,
+  '478d2:Immersive Weapons.esp': HUMAN_HEART,
+  '23914:Hothtrooper44_ArmorCompilation.esp': DRAGON_SCALES,
+  '23916:Hothtrooper44_ArmorCompilation.esp': DRAGON_SCALES,
+  '23917:Hothtrooper44_ArmorCompilation.esp': DRAGON_SCALES,
   '1f24f:FishingInSkyrim.esp': MOD_POLE,
   '2180d:FishingInSkyrim.esp': MOD_POLE,
   '1f252:FishingInSkyrim.esp': MOD_POLE + ' It also asked for dragon bone, which is cut.',
@@ -235,6 +285,61 @@ const CUT_SINCE = {
   'f46cf:Skyrim.esm': BURIAL_SET,
   'f46d0:Skyrim.esm': BURIAL_SET
 };
+['e94', 'e95', 'e96', 'ae5'].forEach(function (id) { CUT_SINCE[id + FISH_ESM] = PLUGIN_ROD; });
+Object.keys(PLUGIN_DISHES).forEach(function (what) {
+  PLUGIN_DISHES[what].forEach(function (id) {
+    CUT_SINCE[id + FISH_ESM] = 'The fishing plugin\'s dish of ' + what + ', which nothing here gives: no fishing spot, ' +
+      'no water and no animal (issue #9902). Not made until something does.';
+  });
+});
+
+// The plugin gives each cooked fish two recipes with the same fish and salt,
+// one for the cooking pot and one for a campfire, and both are at our cooking
+// pot (#9902). The campfire's is the second row of the same dish.
+const PLUGIN_CAMPFIRE = 'The fishing plugin\'s campfire recipe of a fish its cooking pot recipe makes from the ' +
+  'same things. Both are at the cooking pot here, so the dish is there once (issue #9902).';
+['f7d', 'f7f', 'f80', 'f81', 'f82', 'f84', 'f88', 'f8a', 'f8b', 'f8e', 'f8f', 'f91', 'f92', 'f93', 'f94'].forEach(function (id) {
+  CUT_SINCE[id + FISH_ESM] = PLUGIN_CAMPFIRE;
+});
+
+// PLUGINS ADDED FOR WHAT THEY ADD (#9569, #9203). The first pass thinned the
+// book to one piece per material and type, so it cut the shapes and suits
+// these plugins are in the collection for. Patrick, 20 December 2026, on the
+// collection review: Immersive Weapons "we want all of these", Immersive
+// Armors and More Craftable Equipment open their switched-off pieces at
+// ranks, and Common Clothes' armour comes back with its clothes. The rules
+// named here, by the reason each wrote, do not run on these plugins' rows.
+// The rules about what cannot be had here (a temper, a recipe that asks for
+// something this file cuts, dragon, Daedric, Thalmor, Empire) still do: a row
+// put back is sorted by those as a new row is, below. On a table that is
+// already cut each row these took is taken out of the file and sorted again.
+const THINNING_SUIT = 'Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made.';
+const THINNING_AMMO = 'Extra ammunition or an extra crossbow. Plain arrows, plain bolts, and one crossbow per metal stay.';
+const ADDED_FOR_WHAT_THEY_ADD = {
+  'Immersive Weapons.esp': [THINNING_SUIT, THINNING_AMMO],
+  'Hothtrooper44_ArmorCompilation.esp': [THINNING_SUIT],
+  'MoreCraftableEquipment.esp': [THINNING_SUIT],
+  'CommonClothes.esp': [THINNING_SUIT]
+};
+// What stays cut of those plugins by name, with its reason (Patrick, 20
+// December 2026, B on q-craftmods-iw-which: all of Immersive Weapons but
+// these three, whose names do not fit Thornswood's Skyrim).
+const NAME_DOES_NOT_FIT = 'A name that does not fit here, left out when the rest of its plugin was put back ' +
+  '(Patrick, 20 December 2026, issue #9569). Not found and not made.';
+const STAYS_CUT_BY_NAME = {
+  'Immersive Weapons.esp': ['Dremora Halberd', 'Nightingale Bow', 'Wabba Jaxe']
+};
+function pluginOf(id) {
+  return String(id).slice(String(id).indexOf(':') + 1);
+}
+function thinningSpares(row, id, why) {
+  const reasons = ADDED_FOR_WHAT_THEY_ADD[pluginOf(id)];
+  return !!reasons && reasons.indexOf(why) !== -1;
+}
+function cutByName(id, name) {
+  const names = STAYS_CUT_BY_NAME[pluginOf(id)];
+  return !!names && names.indexOf(name) !== -1;
+}
 
 function plainWeapon(name, family) {
   const type = WEAPON_TYPE[family];
@@ -261,6 +366,14 @@ const seen = {};
 
 function record(row, disposition, why) {
   if (seen[row._id]) { return; }
+  if (disposition === 'cut' && thinningSpares(row, row._id, why)) {
+    if (cutByName(row._id, row.name || '')) {
+      why = NAME_DOES_NOT_FIT;
+    } else {
+      disposition = 'keep';
+      why = 'Its plugin is added for what it adds, so the one-piece-per-type rules do not thin it (issue #9569).';
+    }
+  }
   seen[row._id] = true;
   const item = {
     id: row._id,
@@ -318,7 +431,7 @@ owned.forEach(function (row) {
   }
   if (row.half === 'Bladebinder') {
     const spell = spellEditor(row);
-    const book = inBook(spell);
+    const book = inBook(row);
     if (book) {
       record(row, 'keep', 'Staff whose spell is in the college book: ' + book + '.');
     } else {
@@ -495,6 +608,20 @@ function itemOf(id, row, disposition, why) {
   };
 }
 
+// WHAT A CUT ROW SAYS OF ITSELF IS THE RECIPE TABLE'S (#9902). Its name, its
+// owner and its rank are written out again from the table each time; only what
+// was decided about it, the mark and the reason, is this file's own. The file
+// used to keep the words of the day the row was cut, and a rank is a place
+// among the rows of the same work, so every plugin added since moved some:
+// 147 of 2,842 rows named another rank than the table when the fishing plugin
+// came in, and 41 another owner or name.
+if (ALREADY_CUT) {
+  outCuts.forEach(function (item, i) {
+    const row = (recipes.recipes || {})[item.id];
+    if (row) { outCuts[i] = itemOf(item.id, row, item.disposition, item.why); }
+  });
+}
+
 // EVERY ROW IS DECIDED ONCE (#4087). cut-kept.json is every row of the table
 // the rules or a later decision left out of the cut file: in the open book, or
 // on a lock that is not a cut. A row in neither is new, a recipe a plugin
@@ -541,16 +668,48 @@ if (ALREADY_CUT) {
 //   Thalmor and Empire gear, which only their rolls make,
 //   a Riekling piece, which stays only if it is one of the kept set,
 //   a staff whose spell is not in the college book.
+// The furniture is not sorted by them: its catalog says what is made.
 // The first pass's other rules thin the book to one piece per material and
 // type. A plugin is added for what it adds (#2265, Cheddar's Mashups, "more
 // outfit and armor variety"), so those do not run on its rows: they stay in
 // the open book, and the recipe build gives them owners.
 let newCut = 0;
+// The rows the plugins above had taken by the thinning rules (#9569), taken
+// out of the file here and sorted below with the new rows. A row nobody owns
+// (a smelter breakdown) is not one of them: it is not in the table's book.
+const putBack = {};
+let putBackKept = 0;
+let renamedCut = 0;
+if (ALREADY_CUT) {
+  const ownedNow = recipes.recipes || {};
+  const openNow = recipes.unowned || {};
+  for (let i = outCuts.length - 1; i >= 0; i--) {
+    const item = outCuts[i];
+    if (!thinningSpares(null, item.id, item.why)) { continue; }
+    const row = ownedNow[item.id] || openNow[item.id];
+    if (!row) { continue; }
+    if (cutByName(item.id, clean(row.name || item.name))) {
+      item.why = NAME_DOES_NOT_FIT;
+      renamedCut++;
+      continue;
+    }
+    outCuts.splice(i, 1);
+    putBack[item.id] = true;
+  }
+}
 if (ALREADY_CUT) {
   const inFile = {};
   outCuts.forEach(function (item) { inFile[item.id] = true; });
   const ownedRows = recipes.recipes || {};
   const openRows = recipes.unowned || {};
+  // THE FURNITURE (#9255). Which pieces there are is decided in
+  // game/data/furniture.json, a row each (Patrick, 18 December 2026: every
+  // piece is offered), so its recipes stay in the book and no rule here reads
+  // their names: those rules are about arms, clothes and wares, and took the
+  // Imperial candles for legion gear and the staff enchanter for a staff.
+  Object.keys(ownedRows).forEach(function (id) {
+    if (!inFile[id] && /^ThornswoodRecipeFurniture/.test(ownedRows[id].editorId)) { keptIds.add(id); }
+  });
   const fresh = Object.keys(ownedRows).concat(Object.keys(openRows)).filter(function (id) {
     return !inFile[id] && !keptIds.has(id);
   }).sort();
@@ -563,21 +722,19 @@ if (ALREADY_CUT) {
   // What this file takes away: the output of every reference in it, unless a
   // row that stays in the open book makes it too. The same reading as
   // Build-MerchantRoleTables.py's, which refuses a public recipe that asks
-  // for one.
+  // for one. The new rows count in it as they are sorted: each is open until
+  // a rule takes it, and what a taken one makes is gone for the others. The
+  // fishing plugin brought the temper of its Ancient Nord Dagger and the
+  // recipe that forges a Nord Hero Dagger out of that one together, and the
+  // recipe, read before the temper was in the file, stayed in the book (#9902).
   const everyRow = Object.assign({}, recipes.refused || {}, openRows, ownedRows);
+  const taken = {};
   const madeOpenly = {};
-  Object.keys(ownedRows).forEach(function (id) {
-    const row = ownedRows[id];
-    if (!inFile[id] && keptIds.has(id) && row.fires === true && row.book !== 'cut' && !row.roll) { madeOpenly[row.out] = true; }
-  });
-  Object.keys(openRows).forEach(function (id) {
-    const row = openRows[id];
-    if (!inFile[id] && keptIds.has(id) && (row.benchName === 'CraftingSmelter' || row.benchName === 'CraftingTanningRack')) { madeOpenly[row.out] = true; }
-  });
   // A seam is a public source too (#4862): an ore a vein gives at some rank is
   // not gone when every recipe that also makes it is cut, as Gold Ore is by
   // the Immersive Weapons breakdowns. Read only to sort new rows, which is
   // all the gone list is for; Build-OreTable.ps1 writes it earlier in the chain.
+  const mined = [];
   if (fresh.length) {
     const ORES_JSON = path.join(ROOT, 'game', 'data', 'ores.json');
     if (!fs.existsSync(ORES_JSON)) {
@@ -588,15 +745,30 @@ if (ALREADY_CUT) {
     }
     const ores = JSON.parse(fs.readFileSync(ORES_JSON, 'utf8')).ores || {};
     Object.keys(ores).forEach(function (vein) {
-      if ((ores[vein].yield || []).some(function (pair) { return pair[1] > 0; })) { madeOpenly[ores[vein].ore] = true; }
+      if ((ores[vein].yield || []).some(function (pair) { return pair[1] > 0; })) { mined.push(ores[vein].ore); }
     });
   }
   const gone = {};
-  outCuts.forEach(function (item) {
-    const row = everyRow[item.id];
-    const out = row ? row.out : item.id;
-    if (!madeOpenly[out]) { gone[out] = true; }
-  });
+  function reckon() {
+    Object.keys(madeOpenly).forEach(function (k) { delete madeOpenly[k]; });
+    Object.keys(gone).forEach(function (k) { delete gone[k]; });
+    mined.forEach(function (ore) { madeOpenly[ore] = true; });
+    Object.keys(ownedRows).forEach(function (id) {
+      const row = ownedRows[id];
+      // A row put back is still marked cut in the table this reads (the
+      // recipe build wrote it from the file before).
+      if (!inFile[id] && !taken[id] && row.fires === true && (putBack[id] || row.book !== 'cut') && !row.roll) { madeOpenly[row.out] = true; }
+    });
+    Object.keys(openRows).forEach(function (id) {
+      const row = openRows[id];
+      if (!inFile[id] && !taken[id] && (row.benchName === 'CraftingSmelter' || row.benchName === 'CraftingTanningRack')) { madeOpenly[row.out] = true; }
+    });
+    outCuts.map(function (item) { return item.id; }).concat(Object.keys(taken)).forEach(function (id) {
+      const row = everyRow[id];
+      const out = row ? row.out : id;
+      if (!madeOpenly[out]) { gone[out] = true; }
+    });
+  }
   function cutInput(row) {
     const inputs = row.inputItems || [];
     for (let i = 0; i < inputs.length; i++) {
@@ -621,6 +793,12 @@ if (ALREADY_CUT) {
     if (input) {
       return ['cut', 'Asks for ' + clean(input.name || input.item) + ', which this file cuts, so nobody could make it. Not found and not made. The reference stays here so it can come back for an event.'];
     }
+    // A spell tome written at the writing desk (#4672) is named for its spell,
+    // not for what it is made of, so the name rules below are not about it.
+    // They cut Spell Tome: Dragonhide and Spell Tome: Expel Daedra by name,
+    // the makers check found nobody making them, and no content build passed
+    // from 14 Dec (#8968).
+    if (row.benchName === WRITING_DESK) { return null; }
     if (isDragon(name) || isDaedra(name)) {
       return ['cut', 'Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event.'];
     }
@@ -636,24 +814,46 @@ if (ALREADY_CUT) {
     }
     if (row.half === 'Bladebinder') {
       const spell = spellEditor(row);
-      if (!inBook(spell)) {
+      if (!inBook(row)) {
         return ['cut', 'Staff whose spell is not in the college book' + (spell ? ' (' + spell + ')' : '') + '. Not found and not made.'];
       }
     }
     return null;
   }
+  // A row taken can leave another without its input, so they are read again
+  // until none is taken. A row taken is never given back, so this ends.
+  for (let changed = true; changed;) {
+    changed = false;
+    reckon();
+    fresh.forEach(function (id) {
+      if (taken[id]) { return; }
+      const isOwned = Object.prototype.hasOwnProperty.call(ownedRows, id);
+      const said = sortNew(id, isOwned ? ownedRows[id] : openRows[id], isOwned);
+      if (said) {
+        taken[id] = said;
+        changed = true;
+      }
+    });
+  }
   fresh.forEach(function (id) {
-    const isOwned = Object.prototype.hasOwnProperty.call(ownedRows, id);
-    const row = isOwned ? ownedRows[id] : openRows[id];
-    const said = sortNew(id, row, isOwned);
+    const row = everyRow[id];
+    const said = taken[id];
     if (said) {
       outCuts.push(itemOf(id, row, said[0], said[1]));
       newCut++;
       console.log('new row, ' + said[0] + ': ' + id + ' ' + clean(row.name || row.editorId || ''));
     } else {
       keptIds.add(id);
+      if (putBack[id]) { putBackKept++; }
     }
   });
+  if (Object.keys(putBack).length) {
+    console.log(Object.keys(putBack).length + ' row(s) the thinning rules had taken from plugins added for what they add (#9569) sorted again: ' +
+      putBackKept + ' back in the open book');
+  }
+  if (renamedCut) {
+    console.log(renamedCut + ' row(s) stay cut by name (#9569)');
+  }
   if (fresh.length) {
     console.log(fresh.length + ' new row(s) sorted: ' + newCut + ' into this file, ' + (fresh.length - newCut) + ' left as they are');
   }
@@ -681,7 +881,7 @@ const keptCraft = kept.filter(function (item) { return item.disposition === 'kee
 // A new row left in the book goes in cut-kept.json and moves no count here, so
 // cut-items.json, whose bytes merchant-role-tables.json pins, changes only
 // when something is cut.
-const keptCount = ALREADY_CUT ? cutFile.counts.kept - cutSinceAdded : keptCraft.length;
+const keptCount = ALREADY_CUT ? cutFile.counts.kept - cutSinceAdded + putBackKept : keptCraft.length;
 
 let md = '';
 md += '# Cut items\n\n';
@@ -710,6 +910,10 @@ md += 'A suit is body, head, hands, and feet. Shields are fewer than suits: one 
 md += 'One weapon per type per metal. The type is sword, greatsword, dagger, war axe, battleaxe, mace, warhammer, or bow. ';
 md += 'The name that stays is the plain one, such as Iron Sword. Cutlass, katana, scimitar, and the other shapes of that same metal are cut. ';
 md += 'None of those shapes are standing company wares. A company event can bring one named shape back for that event, and then it leaves again.\n\n';
+md += 'Four plugins are in the collection for the shapes and suits they add, so the two rules above do not thin them (Patrick, 20 December 2026, issue #9569): ';
+md += 'Immersive Weapons, its weapons and arrows; Immersive Armors and More Craftable Equipment, their suits and weapons; and Common Clothes, its armour as well as its clothes. ';
+md += 'The other rules still hold for them: a temper, a dragon, Daedric, Thalmor or Empire piece, and a recipe that asks for something this file cuts stay cut. ';
+md += 'Immersive Weapons\' Dremora Halberd, Nightingale Bow and Wabba Jaxe stay cut by name.\n\n';
 md += 'One set per culture. Bosmer keeps the plain set, not the engraved or the reinforced. Stormcloak keeps the plain cuirass and helmet. Forsworn keeps one set, a sword and an axe. Dawnguard keeps one light set and one heavy set. Tribunal keeps the black heavy set and the black light set. Wolf keeps the wolf set and the Wolf Sword. The other colors and the officer and heroic variants are cut.\n\n';
 md += 'Named uniques, Chillrend and Dawnbreaker and the rest, are cut. They are not found either. A piece named for a Daedric prince is cut with the Daedric.\n\n';
 md += 'The kiln stays: poor charcoal, the tool handle, charcoal, briquette, and coke. The woodcutter\'s axe, the shovel, Thornswood\'s three fishing poles and the fish trap, and the drum, flute and lute stay. ';
@@ -737,7 +941,13 @@ RIEKLING_KEEP.forEach(function (name) {
 md += '\n';
 
 function section(title, disposition, blurb) {
+  // By name on the page, so a part's ### heading (DocSections.js, #6103)
+  // says which names it holds; cut-items.json keeps the order above.
   const rows = outCuts.filter(function (item) { return item.disposition === disposition; });
+  rows.sort(function (a, b) {
+    if (a.name !== b.name) { return a.name < b.name ? -1 : 1; }
+    return a.id < b.id ? -1 : 1;
+  });
   let body = '## ' + title + '\n\n' + blurb + '\n\n';
   body += rows.length + ' references.\n\n';
   body += '| Item | Id | Half | Why |\n| --- | --- | --- | --- |\n';
@@ -771,7 +981,7 @@ const keptJson = {
 // Both are written with LF, the ending .gitattributes gives them on every
 // checkout (#3029), so a run that changes nothing writes the same bytes.
 const dir = path.join(ROOT, 'docs', 'systems');
-fs.writeFileSync(path.join(dir, 'cut-items.md'), md, 'utf8');
+fs.writeFileSync(path.join(dir, 'cut-items.md'), layout(md), 'utf8');
 fs.writeFileSync(CUT_JSON, JSON.stringify(json, null, 2) + '\n', 'utf8');
 // Written once there is something in it, so a table from before #4087 with no
 // row outside the cut file writes back only the two files it always had.

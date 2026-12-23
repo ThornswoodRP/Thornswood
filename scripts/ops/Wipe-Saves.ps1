@@ -33,6 +33,10 @@
     private\embassy.json     the embassy and remnant rolls, by character.
     private\books.json       the faction and business books: owners, members,
                              their chat and the prices they sent the guild.
+    private\office.json      each group's coffer chest, its history and its
+                             board, for the books that go with it.
+    private\courts.json     each hold's taxes and shifts, and who has a seat
+                             or a rank in its court.
     private\last-left.json   when each character last left the world.
     private\take-limit.json  how much each character has taken from each
                              container lately.
@@ -123,9 +127,9 @@
   writes) naming every character in the world it set aside, by form id only,
   since a profile keeps its id through a wipe and is never named. The parts
   whose registers were just set aside ($WipeDone: farms, property, embassy,
-  dungeon, cargo, stalls, carts, books) are marked done in it. 'saves', server-log.js's
-  part, is not among them, because mod-settings.json stays; it takes only
-  what a profile holds, so Release-List marks it done when the list names
+  dungeon, cargo, stalls, carts, books, office, courts) are marked done in it. 'saves', the
+  gamemode's last part (the characters themselves, #9567), is not among
+  them; it takes only what a profile holds, so Release-List marks it done when the list names
   no profile, which is so unless a deletion still waiting was carried over.
   The merchant ledger and the explicit freeze-only clear wait on it; the
   first start commits both before deleting it. The fresh world hands those form ids to new characters, which
@@ -136,14 +140,47 @@
   (private\company-terms.json, #2695): both name nobody, because who moved
   or changed them is in the staff log (#2860, #2687).
 
+  THE LAUNCHER'S LISTS GO TOO (#7498). The site keeps each account's list of
+  each server's characters in its linked.json (site\lib\characters.js),
+  which draws the launcher's menu and says whom the door lets in. Until 13
+  Dec 2026 nothing here touched it, so after the 29 Nov wipe every menu
+  still offered the wiped characters with their old play time and the door
+  let each one into a world where it was gone. The site writes that file
+  all day, so this never does: for each server whose move finished it
+  leaves a request in the site's data\wipe-requests (WipeRequest, below),
+  and the site empties every account's list for that server from it before
+  the door or the menu next reads one (site\lib\wipes.js), keeping what
+  went under the wipe's stamp so no old id is handed out again. A server
+  whose settings name neither dev nor main gets no request, and says so.
+  The site keeps each list as it was beside it for the 30 days the world
+  set aside is kept, so an undo (below) puts the lists back too (#8959).
+
+  UNDOING ONE (#8959). Until 21 Dec 2026 a wipe was "a rename away from
+  being undone", by hand, which left every account's list for that server
+  empty (the menu showed none of the characters that came back, and the
+  door refused them), and a world kept in MongoDB had no step that put it
+  back at all. -Undo <stamp> is that step, the wipe's own:
+
+    .\Wipe-Saves.ps1 -Server dev -Undo 20261213-140500
+
+  It stops the server as a wipe does, sets the world it is running now
+  aside under this run's stamp by the same move (so this too can be undone,
+  with -Undo and that stamp), and puts back what the wipe of <stamp> set
+  aside, by the same names, MongoDB included (WipeUndo, below). Then it
+  leaves the site a request naming the stamp it undoes, and the site puts
+  each account's list back as it was, slots and play time included, and
+  keeps what the fresh world made the way a wipe does. Only the newest
+  world set aside on that server can come back, and only within the 30
+  days it is kept. There is no gate verb for it yet: one would be a change
+  to verbs.json, which merges on Patrick's Main card.
+
   It does NOT delete anything. It stops the server, renames the storage out of
   the way with today's date on it, and starts the server again on an empty one.
-  The old storage sits beside the new one for 30 days, which means a wipe you
-  regret at midnight is a rename away from being undone instead of gone. A
-  server that keeps its world in MongoDB (#6237) has it read out into the
-  same world-before-<stamp>\changeForms folder, one file per form, before the
-  database is emptied (World.ps1); undoing that one is Restore-Server.ps1's
-  step putting the folder back into the database. Then
+  The old storage sits beside the new one for 30 days, and -Undo (above)
+  puts it back. A server that keeps its world in MongoDB (#6237) has it read
+  out into the same world-before-<stamp>\changeForms folder, one file per
+  form, before the database is emptied (World.ps1), and -Undo puts that
+  folder back into the database (Restore-ThornswoodWorld). Then
   the game server's server-log.js deletes it, by the date in its name, and
   says so in server.log (#3620, Patrick's B: the privacy page says a
   character is kept until a wipe, and the copy is a character too).
@@ -177,10 +214,10 @@
     pwsh scripts/vps/Box-Run.ps1 -Line 'Wipe-Dev'
 
   And Main the same way, as its Wipe-Main verb (29 Nov 2026), which is a
-  live verb ("build" in verbs.json), so only Bramble starts it, on
-  Patrick's tap on its Main card in the Hermes Agents app:
+  live verb ("build" in verbs.json), so it runs only on Patrick's answer
+  to a card on the report page that names the commit and the line:
 
-    pwsh scripts/vps/Box-Run.ps1 -Line 'Wipe-Main'
+    pwsh scripts/vps/Box-Run.ps1 -Line 'Wipe-Main -Build <main's full commit>' -Answer q-<card>
 
   -Survey only says what would go, with the counts (the world's forms in
   MongoDB, the character records, each register's size), and stops before
@@ -215,7 +252,12 @@ param(
   [switch]$Yes,
   # Only say what would go, the counts included, and stop: nothing is
   # stopped, held or moved, so it runs with people on. See the header.
-  [switch]$Survey
+  [switch]$Survey,
+  # Undo the wipe of this stamp (#8959): the world it started is set aside
+  # under a stamp of its own and the one it set aside is put back. Needs
+  # -Server, and only the newest world set aside on that server. See the header.
+  [ValidatePattern('^(\d{8}-\d{6})?$')]
+  [string]$Undo = ''
 )
 
 
@@ -254,18 +296,21 @@ function Remote($script) {
 $stamp = (Get-Date).ToString('yyyyMMdd-HHmmss')
 # What a wipe moves aside, in each server folder: the header says why each one.
 $Moves = @('world', 'private\characters.json', 'private\property.json', 'private\furniture.json', 'private\farm-claims.json',
-           'private\law.json', 'private\beds.json', 'private\embassy.json', 'private\books.json',
+           'private\law.json', 'private\beds.json', 'private\embassy.json', 'private\books.json', 'private\office.json', 'private\courts.json',
            'private\last-left.json', 'private\take-limit.json', 'private\trade-cargo.json', 'private\market-stalls.json',
            'private\trade-carts.json', 'private\contracts.json', 'private\hold-economy.json',
            'private\orchard-plots.json', 'private\orchard-plots.json.initialized', 'private\thalmor-patrol-slots.json', 'private\cargo-pack-debits.json',
            'private\dungeon-rewards-ledger.json', 'private\dungeon-rewards-ledger.initialized',
-           'private\deleted-characters.json', 'private\deleted-characters.taken.json', 'private\deleted-characters.taking.json')
+           'private\deleted-characters.json', 'private\deleted-characters.taken.json', 'private\deleted-characters.taking.json',
+           'private\deleted-purse-marks.json')
 # The release parts (game\gamemode.js PARTS) whose registers are all in
 # $Moves, so a fresh start has nothing of anybody's in them: the new release
 # list marks them done and only 'merchants', the ledger a wipe keeps, waits.
-# Not 'saves': mod-settings.json stays (Release-List.ps1 marks it done for a
-# list that names no profile, the only thing that part acts on).
-$WipeDone = @('farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books')
+# Not 'saves', the characters themselves (#9567): Release-List.ps1 marks it
+# done for a list that names no profile, the only thing that part acts on. Nor
+# 'social' (#7835): it keeps no register file, its records are on the
+# characters in 'world', and on the fresh world it runs and finds nothing.
+$WipeDone = @('farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts')
 # Both lists go across as literals. A single quote inside either would end the
 # string early on the far side, so it is doubled first.
 function Lit($a) { return (($a | ForEach-Object { "'" + ($_ -replace "'", "''") + "'" }) -join ',') }
@@ -326,9 +371,111 @@ function New-ThornswoodFreshMerchantLedger([string]$Root, [string]$Stamp) {
 }
 '@
 
+<#
+  THE REQUEST THE SITE TAKES (#7498, the header says why). One file for each
+  server set aside, named for the server and this run's stamp, so two wipes
+  before the site next asks are two requests. It is written beside its name
+  and then renamed onto it, so the site never reads half of one. at is the
+  box's clock, which is the site's: a character picked at the menu after it
+  belongs to the new world and stays.
+#>
+$SiteData = 'C:\Thornswood-Docs\data'
+$WipeRequest = @'
+function Write-ThornswoodWipeRequest([string]$Data, [string]$Root, [string]$Server, [string]$Stamp, [string]$Undoes = '') {
+  if ($Server -ne 'main' -and $Server -ne 'dev') {
+    return ('WIPEREQNOTE|' + $Root + ': its server-settings.json names no server the site keeps lists for (''' + $Server + '''), so no account''s list was asked to ' + $(if ($Undoes) { 'come back' } else { 'empty' }))
+  }
+  # What is left on the launcher's lists if the request is not there, for the two lines below.
+  $left = $(if ($Undoes) { 'every account''s ' + $Server + ' list stays empty of the characters put back' } else { 'every account''s ' + $Server + ' list still names the wiped characters' })
+  if (-not (Test-Path -LiteralPath $Data -PathType Container)) {
+    return ('WIPEREQBAD|' + $Root + ': the site''s data folder ' + $Data + ' is not there, so ' + $left)
+  }
+  try {
+    $dir = Join-Path $Data 'wipe-requests'
+    [void][IO.Directory]::CreateDirectory($dir)
+    $f = Join-Path $dir ($Server + '-' + $Stamp + '.json')
+    $at = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+    $undoes = $(if ($Undoes) { ',"undoes":"' + $Undoes + '"' } else { '' })
+    [IO.File]::WriteAllText($f + '.writing', ('{"server":"' + $Server + '","stamp":"' + $Stamp + '","at":' + $at + $undoes + '}'), (New-Object Text.UTF8Encoding $false))
+    Move-Item -LiteralPath ($f + '.writing') -Destination $f -Force -EA Stop
+    return ('WIPEREQ|' + $Root + '|' + $Server + '|' + $f)
+  } catch {
+    return ('WIPEREQBAD|' + $Root + ': the request for the site could not be written (' + ("$($_.Exception.Message)" -replace '[|\r\n]', ' ') + '), so ' + $left)
+  }
+}
+'@
+
+<#
+  PUTTING A WIPE'S WORLD BACK (#8959, -Undo). By the time this runs on a
+  root, the move above has set the world the wipe started aside under this
+  run's stamp, exactly as a wipe does, so nothing the fresh world made is
+  lost and an undo can itself be undone (-Undo with this run's stamp). This
+  then puts back everything the wipe of $Undo set aside, by the same name
+  rule the move uses: world-before-<stamp> as world, and each register's
+  <name>-before-<stamp>.json (or <name>-before-<stamp>) as itself. A world
+  in MongoDB is put back into the database from
+  world-before-<stamp>\changeForms (Restore-ThornswoodWorld, the step
+  Restore-Server takes), and that folder then goes, as a file world's does
+  when it is renamed back. The merchant ledger the wipe started over is set
+  aside and the one it put aside comes back. No release list is written:
+  every register comes back whole, the release list that wipe set aside
+  included. The first failure stops it with a FAILED line, and the caller
+  leaves the servers stopped and asks the site nothing.
+#>
+$WipeUndo = @'
+function Get-ThornswoodAsideName([string]$Path, [string]$Stamp) {
+  $leaf = Split-Path -Leaf $Path
+  $dir = Split-Path -Parent $Path
+  if ($leaf -like '*.json') { return (Join-Path $dir (($leaf -replace '[.]json$', '') + '-before-' + $Stamp + '.json')) }
+  if ($leaf -eq 'world') { return (Join-Path $dir ('world-before-' + $Stamp)) }
+  return (Join-Path $dir ($leaf + '-before-' + $Stamp))
+}
+function Restore-ThornswoodWipeAside([string]$Root, [string]$Undo, [string]$Stamp, $World, [string[]]$Moves) {
+  $out = @()
+  $ml = Join-Path $Root 'private\merchant-ledger.json'
+  $mlBack = Join-Path $Root ('private\merchant-ledger-before-' + $Undo + '.json')
+  if (Test-Path -LiteralPath $mlBack) {
+    try {
+      if (Test-Path -LiteralPath $ml) {
+        $mlAside = Join-Path $Root ('private\merchant-ledger-before-' + $Stamp + '.json')
+        Move-Item -LiteralPath $ml -Destination $mlAside -EA Stop
+        $out += ('moved  ' + $ml + '  ->  ' + $mlAside)
+      }
+      Move-Item -LiteralPath $mlBack -Destination $ml -EA Stop
+      $out += ('back   ' + $mlBack + '  ->  ' + $ml)
+    } catch { return ($out + ('FAILED ' + $ml + '  ' + $_.Exception.Message)) }
+  }
+  foreach ($n in $Moves) {
+    $p = Join-Path $Root $n
+    $from = Get-ThornswoodAsideName $p $Undo
+    if ($n -eq 'world' -and $World.Driver -eq 'mongodb') {
+      $forms = Join-Path $from 'changeForms'
+      if (-not (Test-Path -LiteralPath $forms)) { return ($out + ('FAILED ' + $forms + '  is not there, so the world the wipe of ' + $Undo + ' set aside cannot be put back')) }
+      $saved = Restore-ThornswoodWorld $World $forms
+      if ($saved -like 'STOP|*') { return ($out + ('FAILED ' + $World.Db + ' in MongoDB  ' + $saved.Substring(5))) }
+      $out += ('back   ' + $forms + '  ->  ' + $World.Db + ' in MongoDB (' + $saved + ')')
+      try { Remove-Item -LiteralPath $from -Recurse -Force -EA Stop }
+      catch { $out += ('NOTE   ' + $from + ' is in the database again but its folder did not all go (' + $_.Exception.Message + '); server-log.js deletes it on its 30th day') }
+      continue
+    }
+    if (-not (Test-Path -LiteralPath $from)) {
+      if ($n -eq 'world') { return ($out + ('FAILED ' + $from + '  is not there, so the world the wipe of ' + $Undo + ' set aside cannot be put back')) }
+      continue
+    }
+    if (Test-Path -LiteralPath $p) { return ($out + ('FAILED ' + $p + '  is still there, so ' + $from + ' was not put back over it')) }
+    try { Move-Item -LiteralPath $from -Destination $p -EA Stop; $out += ('back   ' + $from + '  ->  ' + $p) }
+    catch { return ($out + ('FAILED ' + $from + '  ' + $_.Exception.Message)) }
+  }
+  return $out
+}
+'@
+
 Write-Host ''
 Write-Host '  THORNSWOOD  -  wipe the characters' -ForegroundColor White
 Say "  on $Vps" 'DarkGray'
+if ($Undo -and -not $Server) { Die '-Undo puts one server''s world back, so it needs -Server dev or -Server main. Nothing was touched.' }
+if ($Undo -and $Survey) { Die '-Undo and -Survey are two different runs. Nothing was touched.' }
+if ($Undo) { Say "  undoing the wipe of $Undo on $Server" 'Yellow' }
 
 # ------------------------------------------------------------ what is there ---
 Head 'What would go'
@@ -380,6 +527,8 @@ foreach (`$r in `$roots) {
     'NAMEERR|' + `$r + '|' + ("`$(`$_.Exception.Message)" -replace '[|\r\n]', ' ')
   }
   'TASK|' + `$r + '|' + `$taskOf[`$r]
+  # The worlds set aside there, by stamp, for -Undo (#8959).
+  'ASIDE|' + `$r + '|' + ((@(Get-ChildItem -LiteralPath `$r -Directory -Filter 'world-before-*' -EA SilentlyContinue | ForEach-Object { `$_.Name.Substring(13) }) | Sort-Object) -join ',')
   # A world in MongoDB is counted there; its server keeps no world folder.
   `$w = Get-ThornswoodWorld `$r
   if (`$w.Driver -eq 'mongodb') {
@@ -431,6 +580,7 @@ foreach ($l in $lines) {
 }
 $keep = $true
 $ledgerBad = @()
+$asideOf = @{}
 foreach ($l in $lines) {
   $s = "$l"
   if ($s -eq 'NOROOT') { Die 'No server-settings.json anywhere under C:\ on that machine, so there is no server to wipe.' }
@@ -444,6 +594,7 @@ foreach ($l in $lines) {
   switch ($bits[0]) {
     'ROOT'   { $roots += $bits[1]; Say "  server at $($bits[1])" 'DarkGray' }
     'TASK'   { $taskOf[$bits[1]] = $bits[2]; Say ("    run by the '{0}' task" -f $bits[2]) 'DarkGray' }
+    'ASIDE'  { $asideOf[$bits[1]] = @($bits[2] -split ',' | Where-Object { $_ }) }
     'ITEM'  { $items += $bits[1]; Say ("  {0,8:n1} MB  {1}   ({2} file(s))" -f ([int64]$bits[2] / 1MB), $bits[1], $bits[3]) 'Yellow' }
     'CHARS' { Say ("  {0} character record(s) in characters.json" -f $bits[1]) 'Yellow' }
     'LEDGER' { Say ("  merchant ledger: {0} trader(s), {1} with a purse or goods, starts over with none" -f $bits[2], $bits[3]) 'Yellow' }
@@ -452,8 +603,24 @@ foreach ($l in $lines) {
   }
 }
 if ($Server -and -not $roots.Count) { Die "No server on that machine says thornswoodServer is $Server in its server-settings.json, so nothing was wiped." }
-if ($items.Count -eq 0) { Die 'Nothing to wipe. Either it is already empty or the paths moved.' }
-if ($ledgerBad.Count) { Die ("The merchant ledger cannot start over on every server named, so nothing was stopped or moved:`n" + ($ledgerBad -join "`n")) }
+# An undo sets aside whatever is there now, even nothing, and starts no merchant ledger over.
+if ($items.Count -eq 0) { if ($Undo) { Say '  nothing is there now to set aside' 'DarkGray' } else { Die 'Nothing to wipe. Either it is already empty or the paths moved.' } }
+if ($ledgerBad.Count -and -not $Undo) { Die ("The merchant ledger cannot start over on every server named, so nothing was stopped or moved:`n" + ($ledgerBad -join "`n")) }
+if ($Undo) {
+  <#
+    ONLY THE NEWEST WORLD SET ASIDE COMES BACK (#8959). Each later wipe or
+    undo set aside the world before it, so bringing back an older one would
+    skip over a world people played in, and the site would put back lists
+    for a world that is not the one coming back. So -Undo takes the newest
+    world-before-<stamp> on every root it names, and stops before anything
+    is stopped when that is not the one asked for.
+  #>
+  foreach ($r in $roots) {
+    $a = @($asideOf[$r] | Where-Object { $_ } | Sort-Object)
+    if ($a -notcontains $Undo) { Die "$r has no world-before-$Undo, so there is no world from that wipe to put back. Nothing was stopped or moved." }
+    if ($a[-1] -ne $Undo) { Die "$r has a newer world set aside than $Undo (world-before-$($a[-1])), so putting $Undo back would skip it. Undo that one first. Nothing was stopped or moved." }
+  }
+}
 
 if ($Survey) {
   Write-Host ''
@@ -464,20 +631,31 @@ if ($Survey) {
 
 # ------------------------------------------------------------------- ask it ---
 Write-Host ''
-Say '  Every character anybody has made on this server goes back to nothing.' 'Red'
-Say '  They are renamed rather than deleted, so this is undoable today, but' 'DarkGray'
-Say '  anybody who logs in after it starts over and that part is not.' 'DarkGray'
+if ($Undo) {
+  Say "  The world on $Server now is set aside, and the one the wipe of $Undo set aside comes back." 'Red'
+  Say '  Anything made since that wipe goes with the world set aside; it is renamed,' 'DarkGray'
+  Say '  not deleted, so this run can itself be undone with -Undo and its own stamp.' 'DarkGray'
+}
+else {
+  Say '  Every character anybody has made on this server goes back to nothing.' 'Red'
+  Say '  They are renamed rather than deleted, so this is undoable today, but' 'DarkGray'
+  Say '  anybody who logs in after it starts over and that part is not.' 'DarkGray'
+}
 Write-Host ''
+$word = $(if ($Undo) { 'UNDO' } else { 'WIPE' })
 if ($Yes) {
   Say '  -Yes was passed, so it is not asking. Going ahead.' 'Yellow'
 }
 else {
-  $typed = Read-Host '  Type WIPE to go ahead'
-  if ($typed -cne 'WIPE') { Die 'Left alone.' }
+  $typed = Read-Host "  Type $word to go ahead"
+  if ($typed -cne $word) { Die 'Left alone.' }
 }
 
 # ------------------------------------------------------------------- do it ---
 $rootsLit = Lit $roots
+# Each root's server, as its settings said (NAME above), for the site's request.
+$serverOfLit = (@($roots | ForEach-Object { (Lit @($_)) + ' = ' + (Lit @([string]$nameOf[$_])) }) -join '; ')
+$siteDataLit = Lit @($SiteData)
 $tasksLit = Lit @($roots | Where-Object { $taskOf.ContainsKey($_) } | ForEach-Object { $taskOf[$_] })
 
 Head 'Stopping the servers'
@@ -513,7 +691,10 @@ function Holders {
       if (`$p.Name -match '^(node|cmd)(\d|\.)*\.exe$' -and `$p.CommandLine.IndexOf(`$mark, [StringComparison]::OrdinalIgnoreCase) -ge 0) { `$ids += [int]`$p.ProcessId }
     }
   }
-  foreach (`$p in `$all) { if (`$p.Name -match '^node(\d|\.)*\.exe$' -and `$ids -contains [int]`$p.ParentProcessId) { `$ids += [int]`$p.ProcessId } }
+  # A node started after the one its parent id names: a parent id outlives its process (#8384).
+  `$started = @{}
+  foreach (`$p in `$all) { `$started[[int]`$p.ProcessId] = `$p.CreationDate }
+  foreach (`$p in `$all) { `$up = [int]`$p.ParentProcessId; if (`$p.Name -match '^node(\d|\.)*\.exe$' -and `$ids -contains `$up -and `$p.CreationDate -ge `$started[`$up]) { `$ids += [int]`$p.ProcessId } }
   return @(`$ids | Where-Object { `$_ -gt 0 -and `$_ -ne `$PID } | Sort-Object -Unique)
 }
 foreach (`$id in @(Holders)) { Stop-Process -Id `$id -Force -EA SilentlyContinue; 'ended process ' + `$id }
@@ -541,6 +722,13 @@ $moved = Remote @"
 $ThornswoodReleaseList
 $ThornswoodWorld
 $FreshLedger
+$WipeRequest
+$WipeUndo
+`$serverOf = @{ $serverOfLit }
+# -Undo's stamp, or none for a wipe (#8959): checked digits and a dash, so it goes across as it is.
+`$undo = '$Undo'
+# What moves aside, read once here for the move and the undo.
+`$moveNames = @($movesLit)
 foreach (`$r in @($rootsLit)) {
 `$failed = `$false
 # A world in MongoDB (#6237) is read out into world-before-<stamp>\changeForms,
@@ -559,7 +747,7 @@ elseif (`$w.Driver -eq 'mongodb') {
     'moved  ' + `$w.Db + ' in MongoDB  ->  ' + `$before + ' (' + `$saved + ')'
   } catch { `$failed = `$true; 'FAILED ' + `$w.Db + ' in MongoDB  ' + `$_.Exception.Message }
 }
-foreach (`$n in @($movesLit)) {
+foreach (`$n in `$moveNames) {
   if (`$n -eq 'world' -and `$w.Driver -eq 'mongodb') { continue }
   `$p = Join-Path `$r `$n
   if (-not (Test-Path `$p)) { continue }
@@ -575,6 +763,20 @@ foreach (`$n in @($movesLit)) {
   else { `$to = Join-Path `$dir (`$leaf + '-before-$stamp') }
   try { Move-Item -LiteralPath `$p -Destination `$to -Force -EA Stop; 'moved  ' + `$p + '  ->  ' + `$to }
   catch { `$failed = `$true; 'FAILED ' + `$p + '  ' + `$_.Exception.Message }
+}
+# Undoing a wipe (#8959): the fresh world just went aside under this run's
+# stamp, and the world the wipe of `$undo set aside comes back (WipeUndo), so
+# no fresh ledger and no release list: every register comes back whole.
+if (`$undo) {
+  if (`$failed) { 'UNDONOTE|' + `$r + ': nothing was put back, because the world now did not all move aside' }
+  else {
+    `$back = @(Restore-ThornswoodWipeAside -Root `$r -Undo `$undo -Stamp '$stamp' -World `$w -Moves `$moveNames)
+    `$back
+    if (@(`$back | Where-Object { "`$_" -like 'FAILED*' }).Count) { 'UNDONOTE|' + `$r + ': the site was not asked to put the lists back, because the world did not all come back' }
+    # The site's lists for this server (#8959): a request that puts them back.
+    else { Write-ThornswoodWipeRequest -Data $siteDataLit -Root `$r -Server ([string]`$serverOf[`$r]) -Stamp '$stamp' -Undoes `$undo }
+  }
+  continue
 }
 # The merchant ledger starts over in its place (the comment above FreshLedger).
 if (-not `$failed) {
@@ -596,6 +798,8 @@ else {
   # The lists set aside are carried: the requests, and what a server took and
   # had not finished (deleted-characters.taken.json, #4920), or was taking.
   Write-ThornswoodReleaseList -Root `$r -Actors `$found.ids -Carry @((Join-Path `$r 'private\deleted-characters-before-$stamp.json'), (Join-Path `$r 'private\deleted-characters.taken-before-$stamp.json'), (Join-Path `$r 'private\deleted-characters.taking-before-$stamp.json')) -Done @($wipeDoneLit) -ClearFreezes
+  # The site's lists for this server (#7498): a request the site takes.
+  Write-ThornswoodWipeRequest -Data $siteDataLit -Root `$r -Server ([string]`$serverOf[`$r]) -Stamp '$stamp'
 }
 }
 "@
@@ -608,6 +812,16 @@ foreach ($l in $moved) {
     else { Say ("  release list: {0}, {1} character(s) and {2} profile(s) carried over; the first start lets the merchant ledger go of them" -f $b[1], $b[3], $b[2]) 'Green' }
   }
   elseif ($b[0] -eq 'RELEASENOTE') { Say "  $($b[1])" 'Yellow' }
+  # The site's request (#7498): every account's list for that server empties
+  # as the site next answers the door or the menu.
+  elseif ($b[0] -eq 'WIPEREQ') {
+    if ($Undo) { Say ("  the launcher's lists: every account's {0} characters from before the wipe of {1} come back to its menu and the door as the site next reads them ({2})" -f $b[2], $Undo, $b[3]) 'Green' }
+    else { Say ("  the launcher's lists: every account's {0} characters go from its menu and the door as the site next reads them ({1})" -f $b[2], $b[3]) 'Green' }
+  }
+  elseif ($b[0] -eq 'UNDONOTE') { Say "  $($b[1])" 'Red' }
+  elseif ("$l" -like 'NOTE   *') { Say "  $l" 'Yellow' }
+  elseif ($b[0] -eq 'WIPEREQNOTE') { Say "  $($b[1])" 'Yellow' }
+  elseif ($b[0] -eq 'WIPEREQBAD') { Say "  $($b[1])" 'Red' }
   # Everything moved, so the wipe stands; what holds the list is said in red.
   elseif ($b[0] -eq 'RELEASEBAD') { Say "  $($b[1])" 'Red' }
   else { Say "  $l" 'Green' }
@@ -649,8 +863,9 @@ foreach (`$r in @($rootsLit)) {
 foreach ($l in $out) { Say "  $l" 'DarkGray' }
 
 Head 'Done'
-Say '  The old storage is beside the new one with today''s date on it.' 'Green'
+if ($Undo) { Say "  The world the wipe of $Undo set aside is back, and the one it replaced is beside it with today's stamp ($stamp)." 'Green' }
+else { Say '  The old storage is beside the new one with today''s date on it.' 'Green' }
 Say '  The game server deletes it 30 days from today and says so in server.log;' 'DarkGray'
-Say '  until then it can be put back, as RESTORING.md in the ops repo says.' 'DarkGray'
+Say '  until then it can be put back with -Undo and its stamp.' 'DarkGray'
 Write-Host ''
 if (-not $NoPause) { [void](Read-Host 'Enter to close') }

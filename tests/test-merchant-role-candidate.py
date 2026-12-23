@@ -36,6 +36,26 @@ class CandidateTrustTests(unittest.TestCase):
             self.assertEqual(check.call_args.args[1], root / candidate.CATALOGUE)
             sources.assert_called_once()
 
+    def test_a_build_this_checkout_does_not_hold_is_refused_by_name(self):
+        # #7799: a build of a later main stopped Tree checks with a bare
+        # CalledProcessError; it now says which build and what to do.
+        def git(*args):
+            if args[:2] == ('merge-base', '--is-ancestor'):
+                raise candidate.subprocess.CalledProcessError(1, ['git', *args])
+            return b'unchanged'
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / 'temp').mkdir()
+            (root / 'temp/content-laid.json').write_text(json.dumps({'server': 'dev', 'commit': 'b' * 40}))
+            with mock.patch.object(candidate, 'ROOT', root), \
+                    mock.patch.object(candidate, 'assert_unchanged'), \
+                    mock.patch.object(candidate, 'git', side_effect=git), \
+                    mock.patch.object(candidate, 'module_at'), \
+                    mock.patch.object(candidate, 'pr_sources') as sources:
+                with self.assertRaisesRegex(ValueError, 'build is of ' + 'b' * 40 + ', which this checkout does not hold.*merge main into the branch'):
+                    candidate.check(allow_candidate=True)
+            sources.assert_not_called()
+
     def test_changed_builder_only_derives_when_the_verified_exact_tables_differ(self):
         for error, expected_derive in (
             (None, False),
@@ -208,6 +228,40 @@ class CandidateTrustTests(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError, 'breaks the merchant role tables.*'
                                                     'An excluded item enters a public source: 1a:Skyrim.esm'):
                             candidate.pr_sources(roles, manifest, 'a' * 40)
+
+    def test_pr_sources_read_the_laid_recipes_as_this_change_cuts_them(self):
+        # #9760: the laid recipe table was built from the old cut list, so a
+        # recipe this change cuts read there as an open one, and the
+        # derivation refused the change for cutting an open recipe.
+        head_cut = {'items': [{'id': 'a:X.esp', 'disposition': 'cut'}, {'id': 'b:X.esp', 'disposition': 'thalmor'},
+                              {'id': 'gone:X.esp', 'disposition': 'cut'}]}
+        laid_cut = {'items': []}
+        laid_recipes = {'recipes': {'a:X.esp': {'owner': 'Smith'}, 'b:X.esp': {'owner': 'Tailor'},
+                                    'c:X.esp': {'owner': 'Cook'}}}
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            laid = {'game/data/cut-items.json': json.dumps(laid_cut).encode(),
+                    'game/data/recipes.json': json.dumps(laid_recipes).encode(),
+                    candidate.CATALOGUE: json.dumps({'records': {'r': 1}}).encode()}
+            for rel, data in laid.items():
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                (root / rel).write_bytes(data)
+            manifest = {'files': {rel: hashlib.sha256(data).hexdigest() for rel, data in laid.items()}}
+
+            def git(*args):
+                if args[0] == 'diff':
+                    return b'game/data/cut-items.json\n'
+                if args == ('show', 'HEAD:game/data/cut-items.json'):
+                    return json.dumps(head_cut).encode()
+                raise AssertionError('unexpected git call ' + repr(args))
+            seen = []
+            roles = SimpleNamespace(INPUTS=('game/data/recipes.json', 'game/data/cut-items.json'),
+                                    derive=lambda recipes, cuts, records: seen.append(recipes))
+            with mock.patch.object(candidate, 'ROOT', root), mock.patch.object(candidate, 'git', side_effect=git):
+                candidate.pr_sources(roles, manifest, 'a' * 40)
+        self.assertEqual(seen, [{'recipes': {'a:X.esp': {'owner': 'Smith', 'book': 'cut'},
+                                             'b:X.esp': {'owner': 'Tailor', 'roll': 'remnant'},
+                                             'c:X.esp': {'owner': 'Cook'}}}])
 
 
 if __name__ == '__main__':

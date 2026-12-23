@@ -11,7 +11,8 @@
   Four gaps follow from that, and all four are silent.
 
   1. window.skymp, with .send for talking outward and .on for hearing back,
-     does not exist. The front guards that one, so it fails quietly.
+     does not exist, and this file leaves it so (#4768, at "skymp" below).
+     The front guards that one, so it fails quietly.
 
   2. window.chatMessages does not exist. The chat draws its list straight off
      that global rather than off its own props, so the first render throws.
@@ -132,24 +133,52 @@
       subject names what the controls are for: a trade, a trader's session,
       a journal page. When it changes, nothing typed for the last one may
       show for this one, so the markup goes in whole as new controls.
+
+      A PAGE THAT BUILDS ITS NODES (16 Dec 2026, Patrick: every menu redrawn
+      only where it changed). html may be a node instead of markup: a
+      detached element the page built its next draw into, with its handlers
+      set as properties (onclick, oninput and the rest). Its children are
+      laid over the host's the same way, and each node kept takes the new
+      node's handlers, so a press does what the latest draw says. A button
+      is only kept for a button with the same words, so the one the
+      keyboard is on never comes to mean something else. A box nobody has
+      typed in since the last draw takes the new draw's value; one somebody
+      has, keeps theirs. What it gives back finds, for a node the page made
+      for this draw, the node now on the page, for a page that holds on to
+      some of them to change later.
     */
     patch: function (host, html, subject) {
-      if (!host) return;
+      if (!host) return function (node) { return node; };
       var active = document.activeElement;
       var had = !!active && active !== host && host.contains(active);
       var about = subject == null ? '' : String(subject);
+      var built = !!html && typeof html === 'object' && html.nodeType === 1;
+      var kept = [];
       if (host.thornswoodSubject !== about) {
         host.thornswoodSubject = about;
-        host.innerHTML = html;
+        if (built) {
+          host.textContent = '';
+          Array.prototype.slice.call(html.childNodes).forEach(function (n) { host.appendChild(n); });
+        } else {
+          host.innerHTML = html;
+        }
       } else {
-        var model = document.createElement(host.tagName || 'div');
-        model.innerHTML = html;
-        patchChildren(host, model);
+        var model = html;
+        if (!built) {
+          model = document.createElement(host.tagName || 'div');
+          model.innerHTML = html;
+        }
+        patchChildren(host, model, built ? kept : null);
       }
-      if (!had || host.contains(active)) return;
-      var dialog = host.closest('[role="dialog"]');
-      var now = document.activeElement;
-      if (dialog && (!now || now === active || now === document.body || !now.parentNode)) focusDialog(dialog);
+      if (had && !host.contains(active)) {
+        var dialog = host.closest('[role="dialog"]');
+        var now = document.activeElement;
+        if (dialog && (!now || now === active || now === document.body || !now.parentNode)) focusDialog(dialog);
+      }
+      return function (node) {
+        for (var i = 0; i < kept.length; i += 2) if (kept[i] === node) return kept[i + 1];
+        return node;
+      };
     }
   };
 
@@ -187,8 +216,35 @@
     var old = was.getAttributeNames();
     for (i = 0; i < old.length; i++) if (!next.hasAttribute(old[i])) was.removeAttribute(old[i]);
   }
-  function patchChildren(host, model) {
-    var keyed = {}, keep = [], i, node;
+  // The handlers a built node carries as properties, handed to the node kept in its place.
+  var HANDLERS = ['onclick', 'ondblclick', 'oncontextmenu', 'onmousedown', 'onmouseup', 'onmouseenter', 'onmouseleave',
+    'onmouseover', 'onmouseout', 'onwheel', 'onkeydown', 'onkeyup', 'onkeypress', 'oninput', 'onchange', 'onfocus',
+    'onblur', 'onsubmit', 'onpointerdown', 'onpointerup', 'ondragstart', 'ondragover', 'ondrop', 'onscroll'];
+  function takeOver(was, next) {
+    if (typeof next.className === 'string' && was.className !== next.className) was.className = next.className;
+    for (var i = 0; i < HANDLERS.length; i++) {
+      var h = HANDLERS[i];
+      if (was[h] || next[h]) was[h] = next[h] || null;
+    }
+    if (was.tagName === 'INPUT' || was.tagName === 'TEXTAREA' || was.tagName === 'SELECT') {
+      // What the last draw put in, so a box somebody typed in since keeps their words.
+      var untouched = was.thornswoodDrawn === undefined || was.value === was.thornswoodDrawn;
+      if (was !== document.activeElement && untouched && was.value !== next.value) was.value = next.value;
+      if (was.type === 'checkbox' || was.type === 'radio') { if (was !== document.activeElement) was.checked = next.checked; }
+      was.thornswoodDrawn = was.value;
+    }
+  }
+  function sameWords(was, next) {
+    return was.tagName !== 'BUTTON' || (was.textContent || '') === (next.textContent || '');
+  }
+  // The nodes kept at one level, for a quick "is it kept": a Set where the page has one.
+  function keptList() {
+    if (typeof Set === 'function') { var set = new Set(); return { add: function (n) { set.add(n); }, has: function (n) { return set.has(n); } }; }
+    var list = [];
+    return { add: function (n) { list.push(n); }, has: function (n) { return list.indexOf(n) !== -1; } };
+  }
+  function patchChildren(host, model, kept) {
+    var keyed = {}, keep = keptList(), i, node;
     var kids = Array.prototype.slice.call(host.childNodes);
     for (i = 0; i < kids.length; i++) { var k = keyOf(kids[i]); if (k && !keyed[k]) keyed[k] = kids[i]; }
     var cursor = host.firstChild;
@@ -196,26 +252,30 @@
     for (i = 0; i < wanted.length; i++) {
       var next = wanted[i], key = keyOf(next), match = null;
       if (key) {
-        if (keyed[key] && alike(keyed[key], next)) match = keyed[key];
+        if (keyed[key] && alike(keyed[key], next) && (!kept || sameWords(keyed[key], next))) match = keyed[key];
         delete keyed[key];
       } else {
         for (node = cursor; node; node = node.nextSibling) {
-          if (!keyOf(node) && keep.indexOf(node) === -1 && alike(node, next)) { match = node; break; }
+          if (!keyOf(node) && !keep.has(node) && alike(node, next) && (!kept || sameWords(node, next))) { match = node; break; }
         }
       }
       if (match) {
         if (match === cursor) cursor = cursor.nextSibling;
         else host.insertBefore(match, cursor);
-        if (match.nodeType === 1) { patchAttributes(match, next); patchChildren(match, next); }
+        if (match.nodeType === 1) {
+          patchAttributes(match, next);
+          if (kept) { takeOver(match, next); kept.push(next, match); }
+          patchChildren(match, next, kept);
+        }
         else if (match.nodeValue !== next.nodeValue) match.nodeValue = next.nodeValue;
-        keep.push(match);
+        keep.add(match);
       } else {
         host.insertBefore(next, cursor);
-        keep.push(next);
+        keep.add(next);
       }
     }
     kids = Array.prototype.slice.call(host.childNodes);
-    for (i = 0; i < kids.length; i++) if (keep.indexOf(kids[i]) === -1) host.removeChild(kids[i]);
+    for (i = 0; i < kids.length; i++) if (!keep.has(kids[i])) host.removeChild(kids[i]);
   }
 
   var sp = (window.skyrimPlatform = window.skyrimPlatform || {});
@@ -225,8 +285,9 @@
     // every call, so the front can be looked at in an ordinary browser.
     sp.sendMessage = function () {
       try {
-        console.log('[bridge] sendMessage outside the game:',
-                    Array.prototype.slice.call(arguments));
+        // As JSON, so what the page was handed stays on this one line (#6006).
+        console.log('[bridge] sendMessage outside the game: ' +
+                    JSON.stringify(Array.prototype.slice.call(arguments)));
       } catch (e) { }
     };
   }
@@ -238,42 +299,90 @@
   // The chat reads this global directly in getList. It has to exist before the
   // first render, not merely before the first message.
   if (!Array.isArray(window.chatMessages)) window.chatMessages = [];
+  var allChatMessages = window.chatMessages.slice();
+  var currentChatTab = 'all';
+  // Lines typed while the chat is down, drawn under the rest until they go.
+  var waitingRows = [];
+  // Which tab a kept line is on beside All: its group's, or staff's.
+  function tabOf(m) { return m.group ? m.category + ':' + m.group : m.category; }
+
+  /*
+    THE CHAT PAGE IN SETTINGS.
+
+    thornswood-front.js keeps the choices in Thornswood.ini and puts them on
+    window.THORNSWOOD.chat: show, times, ooc, groups and staff are true or
+    false, lines is how many are kept, and colours holds a '#rrggbb' or '' by
+    name. They are read each time, because that object goes in after this page
+    has loaded, and one that is not there is how the chat comes. groups and
+    staff are about the box everybody's lines go in: a faction's, a business's
+    or staff's own tab always holds its lines.
+  */
+  var LINES_DEFAULT = 200;
+  function chatChoice(name, otherwise) {
+    var c = window.THORNSWOOD && window.THORNSWOOD.chat;
+    return !c || c[name] === undefined || c[name] === null ? otherwise : c[name];
+  }
+  function linesKept() {
+    var n = Number(chatChoice('lines', LINES_DEFAULT));
+    return n >= 1 && Math.floor(n) === n ? n : LINES_DEFAULT;
+  }
+  function toneOf(m) { return m.text[0] && m.text[0].tone; }
+  function chosenIn(m, tab) {
+    if (toneOf(m) === 'ooc' && chatChoice('ooc', true) === false) return false;
+    if (tab !== 'all') return true;
+    if ((m.category === 'faction' || m.category === 'business') && chatChoice('groups', true) === false) return false;
+    return !(m.category === 'staff' && chatChoice('staff', true) === false);
+  }
+  function isVisible(m) {
+    return (currentChatTab === 'all' || currentChatTab === tabOf(m)) && chosenIn(m, currentChatTab);
+  }
+  function clockOf(at) {
+    var d = new Date(at), h = d.getHours(), min = d.getMinutes();
+    return (h % 12 || 12) + ':' + (min < 10 ? '0' : '') + min + (h < 12 ? ' AM ' : ' PM ');
+  }
+  // The line as it is drawn: its time in front and its picked colour on.
+  function dressed(m) {
+    var times = chatChoice('times', false) === true && m.at, colours = chatChoice('colours', null) || {};
+    if (!times && !m.text.some(function (r) { return r.tone && colours[r.tone]; })) return m;
+    var text = m.text.map(function (r) {
+      var picked = r.tone && /^#[0-9a-f]{6}$/i.test(colours[r.tone] || '') ? colours[r.tone] : '';
+      return picked ? run(r.text, picked, r.type) : r;
+    });
+    return { category: m.category, group: m.group, opacity: m.opacity,
+             text: times ? [run(clockOf(m.at), '#b9b3a6', ['ts-time'])].concat(text) : text };
+  }
+  function visibleChatMessages() {
+    return allChatMessages.filter(isVisible).concat(currentChatTab === 'all' ? waitingRows : []).map(dressed);
+  }
+  function chatNet() { return window.thornswoodNet; }
+  function chatGroups() {
+    var net = chatNet();
+    return net && net.groups ? net.groups() : [];
+  }
+  // All, a tab for each faction and business this character reads, and Staff
+  // for whoever is staff. The P view says which.
+  function chatTabs() {
+    var view = window.thornswoodSocialView;
+    var tabs = [['all', 'All', '']].concat(chatGroups().map(function (g) {
+      return [g.kind + ':' + g.name, g.name, g.kind];
+    }));
+    if (view && Array.isArray(view.staffOnline)) tabs.push(['staff', 'Staff', 'staff']);
+    return tabs;
+  }
 
   // --------------------------------------------------------------- skymp ---
-  // window.mp.send in the front funnels into window.skymp.send({type, data}),
-  // and everything coming back is a Redux action handed to the 'message'
-  // listener. Both directions go over sendMessage, the only channel there is.
-  if (!window.skymp) {
-    var handlers = {};
-
-    window.skymp = {
-      send: function (obj) {
-        try { sp.sendMessage('thornswood-ui', JSON.stringify(obj)); }
-        catch (e) {
-          try { console.log('[bridge] send failed: ' + e); } catch (e2) { }
-        }
-      },
-      on: function (name, fn) {
-        if (typeof fn !== 'function') return;
-        (handlers[name] = handlers[name] || []).push(fn);
-      },
-      off: function (name, fn) {
-        var l = handlers[name];
-        if (!l) return;
-        var i = l.indexOf(fn);
-        if (i !== -1) l.splice(i, 1);
-      },
-      dispatch: function (name, arg) {
-        var l = handlers[name];
-        if (!l) return;
-        for (var i = 0; i < l.length; i++) {
-          try { l[i](arg); } catch (e) {
-            try { console.log('[bridge] handler threw: ' + e); } catch (e2) { }
-          }
-        }
-      }
-    };
-  }
+  // No window.skymp is made here, on purpose (#4768). The front calls it in
+  // two places, both in App.js and both inside a try. window.mp.send funnels
+  // into window.skymp.send({type, data}), and its one caller is the anim
+  // list, which App draws only when "loggined", which nothing sets (gap 3
+  // above). window.skymp.on('message') would hand Redux actions to the front,
+  // and nothing in the game sends any. skymp's own client was what answered
+  // both; this one is not that client. This file used to make a stand-in that
+  // posted every send on sendMessage('thornswood-ui'), a channel no plugin
+  // listens on, so a send looked delivered and went nowhere. Left absent, the
+  // front's own guard takes both calls and nothing pretends to carry them.
+  // Every line the page says goes over sendMessage on a channel a plugin
+  // hears, and game/tests/test-4768-ui-channels.js holds each one to that.
 
   // ---------------------------------------------------------------- typing --
   // Whether the person is deliberately talking, as opposed to playing.
@@ -365,6 +474,11 @@
 
   function fadeLater() {
     unfade();
+    // Show chat is off: the box is there while it is typed in and no longer.
+    if (chatChoice('show', true) === false) {
+      if (!window.thornswoodTyping) document.documentElement.classList.add(FADE_CLASS);
+      return;
+    }
     var s = fadeSeconds();
     if (!s) return;
     fadeTimer = setTimeout(function () {
@@ -388,17 +502,16 @@
     is shown and Page Down the box's worth after, keeping two lines of the
     last view so the place is not lost. While the list is back, a new line
     is kept but does not move it, and the line that drops off the top as
-    LINES_KEPT is passed is taken out of where the view sits, so what is
+    linesKept() is passed is taken out of where the view sits, so what is
     being read stays put. Shutting the box, by sending or Escape or the
     idle close, puts the list on the newest line, so the chat read over a
     shoulder is never stuck in the past.
 
-    LINES_KEPT is how many lines the list holds; an older line is gone. The
+    linesKept() is how many lines the list holds; an older line is gone. The
     BACK_CLASS on <html> draws "Page Down for newer lines" on the list
     while it is back, for the same reason as the fade's class: React owns
     #chat and nothing owns <html>.
   */
-  var LINES_KEPT = 50;
   var BACK_CLASS = 'thornswood-chat-back';
   var KEEP_IN_VIEW = 2;
   var back = false;
@@ -458,6 +571,9 @@
     than taking the node out. The Body page on K still says every one of them.
   */
   var NEEDS_CLASS = 'thornswood-needs-hidden';
+  // The box is open: what shows the line to type on.
+  var TYPING_CLASS = 'thornswood-chat-open';
+  var CHAT_GAME_MENU_CLASS = 'thornswood-chat-game-menu';
 
   function applyNeedsBars() {
     var c = window.THORNSWOOD;
@@ -477,6 +593,7 @@
    * keyboard and the mouse away with nothing on screen to give them back.
    */
   function focusInput(prefill) {
+    if (document.documentElement.classList.contains(CHAT_GAME_MENU_CLASS)) { return false; }
     var el = input();
     if (!el) {
       window.thornswoodTyping = false;
@@ -484,6 +601,8 @@
       return false;
     }
     window.thornswoodTyping = true;
+    drawChatTabs();
+    drawChannel();
     openedAt = Date.now();
     lastKey = Date.now();
     unfade();
@@ -515,12 +634,23 @@
       }
     } catch (e) { }
     if (was) {
+      drawChatTabs();
+      drawChannel();
       tell('typing-off');
       // Back on the newest line for whoever glances at the chat next.
       if (back) toNewest();
       // The box was open and is shut now, sent or not: start the clock. Not
       // on every call, because draw() calls this after each line as well.
       fadeLater();
+    }
+  }
+
+  function setGameMenuOpen(open) {
+    if (open) {
+      document.documentElement.classList.add(CHAT_GAME_MENU_CLASS);
+      if (window.thornswoodTyping) { blurInput(); }
+    } else {
+      document.documentElement.classList.remove(CHAT_GAME_MENU_CLASS);
     }
   }
 
@@ -699,12 +829,14 @@
   // A message is a list of coloured runs rather than a string, and every run
   // needs a type array: the renderer calls .join on it and .includes on it, so
   // leaving it out is a crash rather than a default.
-  function run(text, color, type) {
+  // tone names the line's colour in Settings, for a run whose colour can be picked.
+  function run(text, color, type, tone) {
     return {
       text: String(text),
       color: color || '#e8e3d8',
       opacity: 1,
-      type: type || []
+      type: type || [],
+      tone: tone || ''
     };
   }
 
@@ -763,10 +895,60 @@
     '#nonrp', 'label[for="nonrp"]'
   ];
 
+  // A length of the drawing's 1280 by 720 stage, and a size for words, which
+  // never go under 12 pixels.
+  function P(n) { return 'calc(' + n + ' * var(--p))'; }
+  function TEXT(n) { return 'max(12px,calc(' + n + ' * var(--p)))'; }
+
   var css = document.createElement('style');
   css.id = 'thornswood-chat-trim';
   css.textContent = [
     HIDE.join(',') + '{display:none !important}',
+
+    // The approved drawing, chat.html: --p is one pixel of its 1280 by 720.
+    '#chat{--p:min(calc(100vw / 1280),calc(100vh / 720))}',
+    '#chat .chat-main{width:' + P(440) + ' !important;font:400 ' + TEXT(13) + '/1.45 "Segoe UI",sans-serif;' +
+      'text-shadow:0 1px 2px #000,0 0 4px #000}',
+    '#chat .chat-main>.list{height:' + P(200) + ' !important}',
+    // The oldest line sits at the bottom until there are enough to fill it.
+    '#chat .chat-list{display:flex;flex-direction:column;font-size:' + TEXT(13) + ' !important}',
+    '#chat .chat-list>.msg{flex:none;margin:0 !important;font-weight:400;letter-spacing:0;color:#efe4cc;' +
+      'text-shadow:0 1px 2px #000,0 0 4px #000}',
+    '#chat .chat-list>.msg:first-child{margin-top:auto !important}',
+    '#chat .ts-waiting{border:1px solid rgba(233,209,155,.45);border-radius:3px;padding:0 5px;margin-left:6px;font-size:' + TEXT(12) + '}',
+
+    '#tw-chat-tabs{display:flex;gap:2px;position:absolute;bottom:100%;left:0;margin-bottom:' + P(4) + ';z-index:1}',
+    '#tw-chat-tabs button{border:0;margin:0;background:rgba(0,0,0,.35);color:rgba(239,228,204,.8);' +
+      'font:' + TEXT(12) + '/1.45 "Segoe UI",sans-serif;padding:1px 8px;border-radius:3px;white-space:nowrap}',
+    '#tw-chat-tabs button[aria-selected=true]{color:#1b1408;background:#e9d19b;text-shadow:none}',
+    '#tw-chat-tabs button[data-kind=faction][aria-selected=true]{background:#c7a3e6}',
+    '#tw-chat-tabs button[data-kind=business][aria-selected=true]{background:#e8b46a}',
+    '#tw-chat-tabs button[data-kind=staff][aria-selected=true]{background:#e9a27a}',
+    '#tw-chat-tabs[hidden],#tw-chat-channel[hidden],#tw-chat-ways[hidden]{display:none!important}',
+
+    // The line you type on: what it is said as on the left, then the words.
+    '#chat .chat-main>.input{margin-top:' + P(4) + ';border-bottom:1px solid rgba(239,228,204,.45)}',
+    'html:not(.' + TYPING_CLASS + ') #chat .chat-main>.input{visibility:hidden}',
+    '#chat .chat-input{min-height:0 !important}',
+    '#chat #chatInput{font:400 ' + TEXT(13) + '/1.45 "Segoe UI",sans-serif;color:#f6e9c8;letter-spacing:0;width:100%;' +
+      'min-height:0;padding:' + P(3) + ' 0 ' + P(3) + ' calc(var(--channel,0px) + ' + P(6) + ')}',
+    '#chat #chatInput:empty:before{color:rgba(239,228,204,.55)}',
+    '#tw-chat-channel{position:absolute;left:0;bottom:' + P(4) + ';border:0;margin:0;z-index:2;color:#1b1408;background:#e9d19b;' +
+      'font:' + TEXT(12) + '/1.45 "Segoe UI",sans-serif;border-radius:3px;padding:0 ' + P(6) + ';white-space:nowrap;text-shadow:none}',
+    '#tw-chat-channel[data-way=w]{background:#9ec7f2}',
+    '#tw-chat-channel[data-way=s],#tw-chat-channel[data-way=hush]{background:#edad38}',
+    '#tw-chat-channel[data-way=ooc]{background:#cfc6b0}',
+    '#tw-chat-channel[data-way=p]{background:#9fcf92}',
+    '#tw-chat-channel[data-way=cmd]{background:#b9b3a6}',
+    '#tw-chat-channel[data-way=me],#tw-chat-channel[data-way=do]{background:#e6cf9a}',
+    '#tw-chat-channel[data-way=faction]{background:#c7a3e6}',
+    '#tw-chat-channel[data-way=business]{background:#e8b46a}',
+    '#tw-chat-ways{position:absolute;left:0;bottom:calc(' + TEXT(13) + ' * 1.45 + ' + P(14) + ');z-index:5;padding:4px;' +
+      'min-width:' + P(190) + ';background:rgba(11,10,8,.95);border:1px solid rgba(198,170,109,.45);border-radius:6px}',
+    '#tw-chat-ways button{display:flex;width:100%;gap:10px;justify-content:space-between;margin:0;background:none;border:0;' +
+      'color:#efe4cc;padding:3px 8px;border-radius:4px;font:' + TEXT(12) + '/1.45 "Segoe UI",sans-serif;text-align:left}',
+    '#tw-chat-ways button:hover,#tw-chat-ways button:focus{background:rgba(198,170,109,.22);outline:0}',
+    '#tw-chat-ways i{font-style:normal;color:#b9b3a6}',
 
     // The chat fading after its last line, and coming straight back. Fading
     // out slowly and in at once, and hidden outright once it is out, so a
@@ -774,6 +956,7 @@
     '#chat{transition:opacity .25s ease}',
     'html.' + FADE_CLASS + ' #chat{opacity:0 !important;visibility:hidden !important;' +
       'transition:opacity .8s ease,visibility 0s linear .8s !important}',
+    'html.' + CHAT_GAME_MENU_CLASS + ' #chat{display:none !important}',
 
     // The needs bars, when the Settings panel says not to draw them.
     'html.' + NEEDS_CLASS + ' #ts-hud{display:none !important}',
@@ -781,9 +964,9 @@
     // Up off the bars.
     //
     // The front puts the chat at bottom:30px, which is underneath SkyHUD's
-    // health, stamina and magicka. 180 clears them and still leaves the chat
-    // in the corner where people look for it.
-    '#chat{bottom:180px !important;left:26px !important}',
+    // health, stamina and magicka. The drawing's place clears them and still
+    // leaves the chat in the corner where people look for it.
+    '#chat{bottom:' + P(120) + ' !important;left:' + P(17) + ' !important}',
 
     // And see through.
     //
@@ -810,11 +993,11 @@
     /* No scrollbar: reading back is on keys (#4420).
      *
      * The message list, the front's .chat-list, is a window onto the last
-     * LINES_KEPT lines and follows the newest one. A scrollbar on it is a
+     * linesKept() lines and follows the newest one. A scrollbar on it is a
      * control that only works with a mouse, and this page draws no pointer,
      * so the bar stays hidden. With the box open, Page Up and Page Down move
      * the list back and forward a box at a time (see readBack), and shutting
-     * the box puts it on the newest line again. Lines older than LINES_KEPT
+     * the box puts it on the newest line again. Lines past linesKept()
      * are gone.
      *
      * No scroll anchoring on the list: the browser's own would move the
@@ -827,7 +1010,7 @@
     // key that goes forward, at its bottom edge over the last line shown.
     '#chat .chat-main>.list{position:relative}',
     'html.' + BACK_CLASS + ' #chat .chat-main>.list::after{content:"Page Down for newer lines";' +
-      'position:absolute;right:8px;bottom:0;padding:0 6px;font-size:13px;color:#c6aa6d;' +
+      'position:absolute;right:8px;bottom:0;padding:0 6px;font-size:' + TEXT(12) + ';color:#c6aa6d;' +
       'background-color:rgba(0,0,0,.55);border-radius:3px;pointer-events:none}',
 
     /* And no mouse cursor anywhere on this page.
@@ -879,6 +1062,171 @@
   var shown = false;
   var tries = 0;
 
+  function make(tag, id, host) {
+    var el = document.getElementById(id);
+    if (!el || el.parentNode !== host) {
+      el = document.createElement(tag);
+      el.id = id;
+      host.appendChild(el);
+    }
+    return el;
+  }
+  function backToLine() { if (window.thornswoodTyping && input()) input().focus(); }
+
+  // Tabs choose which kept lines are shown. They never change where a line
+  // that is typed goes: the label beside it says that.
+  function drawChatTabs() {
+    if (!document.querySelector) return;
+    var host = document.querySelector('#chat .chat-main');
+    if (!host) return;
+    var bar = make('div', 'tw-chat-tabs', host), list = chatTabs();
+    bar.setAttribute('role', 'tablist');
+    bar.setAttribute('aria-label', 'Chat history');
+    if (!list.some(function (t) { return t[0] === currentChatTab; })) {
+      currentChatTab = 'all';
+      window.chatMessages = visibleChatMessages();
+      draw();
+    }
+    var sig = JSON.stringify(list);
+    if (bar.getAttribute('data-tabs') !== sig) {
+      bar.setAttribute('data-tabs', sig);
+      bar.textContent = '';
+      list.forEach(function (entry) {
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('role', 'tab');
+        button.setAttribute('data-chat-tab', entry[0]);
+        button.setAttribute('data-kind', entry[2]);
+        button.textContent = entry[1];
+        button.onclick = function () {
+          currentChatTab = entry[0];
+          window.chatMessages = visibleChatMessages();
+          markBack(false);
+          draw();
+          backToLine();
+        };
+        bar.appendChild(button);
+      });
+    }
+    bar.hidden = !window.thornswoodTyping;
+    Array.prototype.forEach.call(bar.children || [], function (button) {
+      button.setAttribute('aria-selected', String(button.getAttribute('data-chat-tab') === currentChatTab));
+    });
+  }
+
+  /*
+    WHAT THE LINE IN THE BOX IS SAID AS (R65). A label on its left that reads
+    how the line starts, so nobody sends a whisper as a shout, and a list to
+    choose from that writes the start for them. The metres are the reaches the
+    voice service keeps (SPEECH, WHISPER and SHOUT in voice/headlines.js).
+  */
+  var WAYS = [
+    ['w', /^\/(w|whisper)(\s|$)/i, 'Whisper', '14 m', '/w '],
+    ['s', /^\/(s|shout|y|yell)(\s|$)/i, 'Shout', '171 m', '/s '],
+    ['me', /^\/me(\s|$)/i, 'Me', '57 m', '/me '],
+    ['do', /^\/do(\s|$)/i, 'Do', '57 m', '/do '],
+    ['ooc', /^\/(ooc|o)(\s|$)/i, 'OOC', '57 m', '/ooc '],
+    ['roll', /^\/(roll|r)(\s|$)/i, 'Roll', '57 m', '/roll '],
+    ['p', /^\/p(\s|$)/i, 'Party', '', '/p ']
+  ];
+  var SAY = ['say', null, 'Say', '57 m', ''];
+  // The party, only while in one, and each faction and business by its name.
+  function chatWays() {
+    var view = window.thornswoodSocialView, all = chatGroups();
+    var ways = [SAY].concat(WAYS.filter(function (w) { return w[0] !== 'p' || (view && view.party); }));
+    return ways.concat(all.map(function (g) {
+      var letter = g.kind === 'faction' ? '/f ' : '/b ';
+      var alone = all.filter(function (x) { return x.kind === g.kind; }).length === 1;
+      return [g.kind, null, g.name, '', alone ? letter : letter + g.name + ' '];
+    }));
+  }
+  function wayOf(text) {
+    if (text.charAt(0) !== '/') return SAY;
+    for (var i = 0; i < WAYS.length; i++) { if (WAYS[i][1].test(text)) return WAYS[i]; }
+    var group = /^\/([fb])(\s|$)/i.exec(text);
+    if (group) {
+      var kind = group[1].toLowerCase() === 'f' ? 'faction' : 'business';
+      var of = chatWays().filter(function (w) { return w[0] === kind; });
+      var named = of.filter(function (w) { return text.toLowerCase().indexOf(w[4].toLowerCase().trim()) === 0; })
+        .sort(function (a, b) { return b[4].length - a[4].length; })[0];
+      return named || [kind, null, kind === 'faction' ? 'Faction' : 'Business', '', ''];
+    }
+    return ['cmd', null, 'Command', '', ''];
+  }
+  function typed() { var el = input(); return el ? String(el.innerText || '').replace(/^\s+/, '') : ''; }
+
+  var hushTimer = null;
+  function drawChannel() {
+    if (!document.querySelector) return;
+    var root = document.documentElement;
+    if (window.thornswoodTyping) root.classList.add(TYPING_CLASS); else root.classList.remove(TYPING_CLASS);
+    var host = document.querySelector('#chat .chat-main');
+    if (!host) return;
+    var label = make('button', 'tw-chat-channel', host), ways = make('div', 'tw-chat-ways', host);
+    if (!label.onclick) {
+      label.type = 'button';
+      label.setAttribute('aria-haspopup', 'true');
+      // The line keeps the caret: a press here is not a move of the focus.
+      label.onmousedown = ways.onmousedown = function (e) { e.preventDefault(); };
+      label.onclick = function () { ways.hidden = !ways.hidden; if (!ways.hidden) drawWays(ways); backToLine(); };
+      ways.setAttribute('role', 'menu');
+      ways.hidden = true;
+    }
+    label.hidden = !window.thornswoodTyping;
+    if (label.hidden) ways.hidden = true;
+    var net = chatNet(), left = net && net.silenced ? Math.ceil(net.silenced() / 1000) : 0;
+    var way = wayOf(typed());
+    label.setAttribute('data-way', left ? 'hush' : way[0]);
+    label.textContent = left ? 'Silenced: ' + Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2) + ' left'
+      : way[2] + (way[3] ? ' \u00b7 ' + way[3] : '');
+    host.style.setProperty('--channel', (label.offsetWidth || 0) + 'px');
+    // Counts down while it is being looked at, and only then.
+    var counting = !!left && !label.hidden;
+    if (counting && !hushTimer) hushTimer = setInterval(drawChannel, 1000);
+    if (!counting && hushTimer) { clearInterval(hushTimer); hushTimer = null; }
+  }
+
+  function drawWays(ways) {
+    ways.textContent = '';
+    chatWays().forEach(function (way) {
+      var button = document.createElement('button'), name = document.createElement('span'), how = document.createElement('i');
+      button.type = 'button';
+      button.setAttribute('role', 'menuitem');
+      name.textContent = way[2];
+      how.textContent = (way[4].trim() || 'plain line') + (way[3] ? ' \u00b7 ' + way[3] : '');
+      button.appendChild(name);
+      button.appendChild(how);
+      button.onclick = function () { ways.hidden = true; startWith(way); };
+      ways.appendChild(button);
+    });
+  }
+
+  // The same words, said another way. Typed over the whole line with
+  // insertText, for the reason focusInput gives: React keeps the text.
+  function startWith(way) {
+    var el = input();
+    if (!el) return;
+    var was = typed(), line = way[4] + was.slice(startOf(was).length);
+    el.focus();
+    var range = document.createRange();
+    range.selectNodeContents(el);
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    document.execCommand(line ? 'insertText' : 'delete', false, line);
+    drawChannel();
+  }
+  // How a typed line starts: its command, and the group it names.
+  function startOf(text) {
+    var way = wayOf(text), lead = way[4];
+    if (lead && text.toLowerCase().indexOf(lead.toLowerCase()) === 0) return text.slice(0, lead.length);
+    var word = /^\/\S*\s*/.exec(text);
+    return word ? word[0] : '';
+  }
+  document.addEventListener('input', function (e) {
+    if (e.target === input()) drawChannel();
+  }, true);
+
   function draw() {
     var w = widgets();
     if (!w) return false;
@@ -888,7 +1236,8 @@
     setTimeout(function () {
       hideNonRp();
       keepSheet();
-      if (!window.thornswoodTyping) blurInput();
+      if (window.thornswoodTyping) { drawChatTabs(); drawChannel(); }
+      else blurInput();
     }, 0);
     return true;
   }
@@ -897,15 +1246,22 @@
     line: run,
     focusInput: focusInput,
     blurInput: blurInput,
+    setGameMenuOpen: setGameMenuOpen,
 
     /*
-      The Settings panel changed how long the chat stays up or whether the
-      needs bars are drawn (#3126): thornswood-front.js has put the new
-      values on window.THORNSWOOD, and both take effect now. The clock starts
+      Settings changed something the chat or the needs bars go by (#3126):
+      thornswood-front.js has put the new values on window.THORNSWOOD, and
+      they take effect now, on the lines already here too. The clock starts
       again on the new number, unless the box is open, which stops it.
+
+      takes is what Settings draws a row for.
     */
+    takes: ['show', 'fade', 'times', 'lines', 'ooc', 'groups', 'staff', 'colours'],
     settings: function () {
       applyNeedsBars();
+      while (allChatMessages.length > linesKept()) allChatMessages.shift();
+      window.chatMessages = visibleChatMessages();
+      if (shown) draw();
       if (shown && !window.thornswoodTyping) { fadeLater(); }
     },
 
@@ -948,13 +1304,13 @@
      * Add one message. Takes either a plain string or a list of runs, so the
      * game side can send something coloured without knowing the shape.
      */
-    add: function (parts, category) {
+    add: function (parts, category, group) {
       var text;
       if (typeof parts === 'string') {
         text = [run(parts)];
       } else if (Array.isArray(parts)) {
         text = parts.map(function (p) {
-          return typeof p === 'string' ? run(p) : run(p.text, p.color, p.type);
+          return typeof p === 'string' ? run(p) : run(p.text, p.color, p.type, p.tone);
         });
       } else {
         return false;
@@ -963,32 +1319,62 @@
       // Read back from the newest line, the view stays on what is being
       // read: the height of the lines that drop off the top comes off it.
       var list = back ? chatList() : null;
-      var drop = window.chatMessages.length + 1 - LINES_KEPT;
+      var over = Math.max(0, allChatMessages.length + 1 - linesKept());
+      var drop = allChatMessages.slice(0, over).filter(isVisible).length;
       var up = list && drop > 0 ? dropHeight(list, drop) : 0;
-      window.chatMessages.push({
+      var line = {
         category: category || 'plain',
+        group: group || '',
         opacity: 1,
+        at: Date.now(),
         text: text
-      });
-      while (window.chatMessages.length > LINES_KEPT) window.chatMessages.shift();
-
+      };
+      allChatMessages.push(line);
+      allChatMessages.splice(0, over);
+      window.chatMessages = visibleChatMessages();
       draw();
       if (list) {
         list.scrollTop = Math.max(0, list.scrollTop - up);
         markBack(lastTop(list) - list.scrollTop > 1);
       }
+      // A line Settings keeps out of the box does not bring the box up.
+      if (!chosenIn(line, 'all')) return true;
       // Back on screen for a new line, whoever sent it, and the clock starts
       // again. While the box is open it stays up and blurInput starts the
       // clock when it shuts.
       if (window.thornswoodTyping) unfade(); else fadeLater();
       // On the newest line the list follows; read back it stays (#4420).
       try { window.needToScroll = !back; } catch (e) { }
-      try { if (!back && window.scrollToLastMessage) window.scrollToLastMessage(); } catch (e) { }
+      if (!back && window.scrollToLastMessage) window.scrollToLastMessage();
       return true;
     },
 
+    /**
+     * The lines waiting for the connection, each a list of runs, in the order
+     * they will go. The whole list each time, so a line that went is not on it.
+     */
+    waiting: function (rows) {
+      waitingRows = (rows || []).map(function (parts) {
+        return {
+          category: 'waiting',
+          opacity: .55,
+          text: parts.map(function (p) { return run(p.text, p.color, p.type, p.tone); })
+            .concat(run('waiting', '#efe4cc', ['ts-waiting']))
+        };
+      });
+      window.chatMessages = visibleChatMessages();
+      draw();
+      if (waitingRows.length) {
+        if (window.thornswoodTyping) unfade(); else fadeLater();
+        if (!back && window.scrollToLastMessage) window.scrollToLastMessage();
+      }
+    },
+
     clear: function () {
-      window.chatMessages.length = 0;
+      allChatMessages.length = 0;
+      waitingRows = [];
+      currentChatTab = 'all';
+      window.chatMessages = [];
       draw();
       markBack(false);
     },
@@ -1015,6 +1401,83 @@
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', clear);
   }
+
+  // ----------------------------------------------------------- page speed --
+  /*
+    HOW FAST THIS PAGE IS (#9081), measured here because the page is the one
+    place that can see it. Every panel (chat, K, P, J, the wheel, Settings)
+    is drawn by this one page, and a page that is busy draws nothing and
+    answers no click until it is done, which looks like lag from the game.
+
+    Nothing runs on every frame for it. The browser's PerformanceObserver
+    hands over each long task, a stretch of 50 ms or more in which the page
+    did nothing else, as it ends, and the load timings are read once. Every
+    30 seconds the counts go to the front as 'page:speed {json}', and the
+    front writes them into its log beside the ping, so the session log the
+    launcher sends carries both. The Settings panel's Connection tab reads
+    window.thornswoodPageSpeed.
+
+      longTasks   long tasks in the last report's seconds, null when this
+                  browser cannot observe them
+      longestMs   the longest of them; blockedMs, all of them added up
+      loadMs      from the page's start to its load event; readyMs, to its
+                  DOMContentLoaded
+      heapMb      the page's script memory, when the browser says it
+  */
+  var SPEED_EVERY_MS = 30000;
+  var speed = window.thornswoodPageSpeed = {
+    longTasks: null, longestMs: 0, blockedMs: 0, seconds: 0,
+    loadMs: null, readyMs: null, heapMb: null, at: 0
+  };
+  var since = Date.now();
+  var longNow = { n: 0, longest: 0, blocked: 0 };
+  var longSeen = false;
+  var types = (window.PerformanceObserver && PerformanceObserver.supportedEntryTypes) || [];
+  if (types.indexOf('longtask') >= 0) {
+    new PerformanceObserver(function (list) {
+      var entries = list.getEntries();
+      for (var e = 0; e < entries.length; e++) {
+        var ms = Math.round(entries[e].duration);
+        longNow.n++;
+        longNow.blocked += ms;
+        if (ms > longNow.longest) { longNow.longest = ms; }
+      }
+    }).observe({ type: 'longtask', buffered: true });
+    longSeen = true;
+  }
+
+  function loadTimes() {
+    var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+    if (nav) {
+      if (nav.loadEventEnd > 0) { speed.loadMs = Math.round(nav.loadEventEnd); }
+      if (nav.domContentLoadedEventEnd > 0) { speed.readyMs = Math.round(nav.domContentLoadedEventEnd); }
+      return;
+    }
+    var t = performance.timing;
+    if (t && t.navigationStart) {
+      if (t.loadEventEnd > 0) { speed.loadMs = t.loadEventEnd - t.navigationStart; }
+      if (t.domContentLoadedEventEnd > 0) { speed.readyMs = t.domContentLoadedEventEnd - t.navigationStart; }
+    }
+  }
+
+  function speedReport() {
+    var now = Date.now();
+    loadTimes();
+    speed.longTasks = longSeen ? longNow.n : null;
+    speed.longestMs = longNow.longest;
+    speed.blockedMs = longNow.blocked;
+    speed.seconds = Math.round((now - since) / 1000);
+    speed.at = now;
+    var mem = performance.memory;
+    speed.heapMb = mem && mem.usedJSHeapSize > 0 ? Math.round(mem.usedJSHeapSize / 1048576) : null;
+    longNow = { n: 0, longest: 0, blocked: 0 };
+    since = now;
+    tell('page:speed ' + JSON.stringify({
+      longTasks: speed.longTasks, longestMs: speed.longestMs, blockedMs: speed.blockedMs,
+      seconds: speed.seconds, loadMs: speed.loadMs, readyMs: speed.readyMs, heapMb: speed.heapMb
+    }));
+  }
+  setInterval(speedReport, SPEED_EVERY_MS);
 
   tell('bridge is up');
 })();

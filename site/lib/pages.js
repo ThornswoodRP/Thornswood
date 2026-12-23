@@ -10,7 +10,7 @@
 // needs this one back finds them (a function is there from the top of its
 // file).
 module.exports = { fillCreditsCommits, fillCreditsSupporters, fillLoreLine, fillPage,
-  noComments, pageHtml, pageMarkdown, readLines, roadmapBoard, supporterRoles };
+  listText, listTime, noComments, pageHtml, pageMarkdown, readLines, roadmapBoard, supporterRoles };
 
 const fs     = require('fs');
 const path   = require('path');
@@ -57,10 +57,13 @@ const DOCS = {
    every staff role may. The other two stay 'admin': the play sessions and
    the report inbox. The hold economy is 'staff' (#3164, Patrick, 22 Oct:
    staff's hold economy view is a staff page on the hub). So is the gold
-   and trade log (#6270): staff find who moved gold to whom. */
+   and trade log (#6270): staff find who moved gold to whom. And the live
+   page (#9079): who is on, kick, warn, silence, message and announce are
+   every staff role's in the game, so they are on the site; its server log
+   is sent to admins only, as on the Play sessions page. */
 const LEVEL = {
-  uploads: 'staff', linked: 'staff', sessions: 'admin', inbox: 'admin', economy: 'staff',
-  ledger: 'staff'
+  uploads: 'staff', linked: 'admin', sessions: 'admin', inbox: 'admin', economy: 'admin',
+  ledger: 'admin', live: 'staff'
 };
 
 /* The public front lives at / and needs no password. The working area moved
@@ -230,8 +233,8 @@ function fillPage(html, body) {
   return html
     .replace(/<div id="landing">[\s\S]*?<\/div><!-- \/landing -->/,
              () => '<div id="landing" hidden></div><!-- /landing -->')
-    .replace('<div class="page" id="page" hidden><div class="wrap" id="pagebody"></div></div>',
-             () => '<div class="page" id="page"><div class="wrap" id="pagebody">' + body + '</div></div>')
+    .replace('<div id="page" hidden><div class="pgw" id="pagebody"></div></div>',
+             () => '<div id="page"><div class="pgw" id="pagebody">' + body + '</div></div>')
     .replace('<title>Thornswood</title>',
              () => '<title>' + (name ? name + ' · Thornswood' : 'Thornswood') + '</title>');
 }
@@ -287,8 +290,6 @@ function pageHtml(md) {
 const KNOWN_INTRO = 'What is broken right now that the team already knows about. Each one is\n' +
   'on the issue board to be fixed, and comes off this page as soon as work on\n' +
   'it is merged.';
-const ROADMAP_INTRO = 'What is being built and roughly in what order. Nothing here has a date on it, because a date would be a guess.\n\n' +
-  'Things move up this list when somebody starts on them, not when they are announced.';
 const LIST_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 // "26 Oct 2026, 8:05 AM UTC", or null for a time that will not read.
 function listTime(at) {
@@ -330,13 +331,13 @@ function knownMarkdown(lists) {
   return out.join('\n') + '\n';
 }
 // The roadmap as /api/roadmap hands it to the front page and /roadmap draws
-// it: its intro, a section per lane (columns What and Where it stands, so a
+// it: a section per lane (columns What and Where it stands, so a
 // lane reads like the board it replaced), when it was read, and unread when
 // the file held no roadmap.
 function roadmapBoard(lists) {
   const at = listTime(lists && lists.at);
   const rm = lists && lists.roadmap && Array.isArray(lists.roadmap.lanes) ? lists.roadmap : null;
-  const board = { intro: ROADMAP_INTRO, sections: [], at: at || '', unread: !rm || !at };
+  const board = { sections: [], at: at || '', unread: !rm || !at };
   if (board.unread) return board;
   rm.lanes.forEach((lane, i) => {
     if (!lane || !listText(lane.name)) return;
@@ -352,9 +353,66 @@ function roadmapBoard(lists) {
 }
 // ==== end thornswood lists ====
 
+/*
+  THE LORE TIMELINE ON THE WORLD PAGE (#8112).
+
+  Patrick's dungeon design, 6 Dec 2026: "Whatever happens in these dungeons
+  is added to the lore timeline." The game server keeps the timeline: every
+  tier 5 dungeon, a Legend, that opens and every one that is cleared, oldest
+  first, and writes it whole into its data folder as lore-timeline.json
+  (legends.ts in the gamemode): { at, entries: [{ at, date, line }] }, the
+  date by the game's calendar and the line in words, naming nobody. The
+  world page shows it under its own heading, above the Accord, newest first.
+  No file yet is the world before any Legend opened, and says so; a file
+  that will not read is said as not read, never drawn as an empty timeline.
+*/
+// ==== thornswood lore timeline ====
+const LORE_HEAD = '## Legends of the age';
+const LORE_INTRO = 'The tier 5 dungeons, the Legends, as they open and as they are cleared. A Legend that is\n' +
+  'cleared stays cleared, and another opens in its place.';
+function loreText(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); }
+// The section's markdown out of the timeline file's text (null: no file).
+function loreMarkdown(text) {
+  const out = [LORE_HEAD, '', LORE_INTRO, ''];
+  if (text === null) {
+    out.push('No Legend has opened yet.');
+    return out.join('\n') + '\n';
+  }
+  let doc = null;
+  try { doc = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e) { doc = null; }
+  const entries = doc && Array.isArray(doc.entries) ? doc.entries : null;
+  if (!entries) {
+    out.push('The timeline could not be read from the game server just now. Try again in a few minutes.');
+    return out.join('\n') + '\n';
+  }
+  const rows = entries.filter((e) => e && loreText(e.date) && loreText(e.line));
+  if (!rows.length) out.push('No Legend has opened yet.');
+  for (let i = rows.length - 1; i >= 0; i--) {
+    out.push('- **' + loreText(rows[i].date).replace(/[*_`\[\]<>]/g, '') + '.** ' +
+      loreText(rows[i].line).replace(/[*_`\[\]<>]/g, ''));
+  }
+  return out.join('\n') + '\n';
+}
+// The world page with the timeline put in above the Accord, or at the end.
+function worldWithLore(world, lore) {
+  const at = world.indexOf("<a id='accord'></a>");
+  if (at < 0) return world.replace(/\s*$/, '\n\n') + lore;
+  return world.slice(0, at) + lore + '\n' + world.slice(at);
+}
+// ==== end thornswood lore timeline ====
+function readLore() {
+  try { return fs.readFileSync(cfg.loreFile, 'utf8'); }
+  catch (e) {
+    if (e && e.code === 'ENOENT') return null;
+    console.error('[thornswood-docs] could not read the lore timeline in ' + cfg.loreFile + ': ' + e.message);
+    return '';
+  }
+}
+
 // A written page's markdown, or null. Help lives in the data folder with the
 // other documents, not under site; Known Issues is written from the issue
-// board, by way of the bot's lists.json (#3140).
+// board, by way of the bot's lists.json (#3140). The world page carries the
+// lore timeline the game server writes (#8112).
 function pageMarkdown(name) {
   if (name === 'known') {
     try { return forMode(knownMarkdown(readLists()), cfg.open); } catch (e) { return null; }
@@ -362,7 +420,10 @@ function pageMarkdown(name) {
   const dir = PUBLIC_DOCS.indexOf(name) >= 0 ? DATA : SITE;
   const file = path.join(dir, name + '.md');
   if (!file.startsWith(dir + path.sep) || !fs.existsSync(file)) return null;
-  try { return forMode(fs.readFileSync(file, 'utf8'), cfg.open); } catch (e) { return null; }
+  let md;
+  try { md = fs.readFileSync(file, 'utf8'); } catch (e) { return null; }
+  if (name === 'world') md = worldWithLore(md, loreMarkdown(readLore()));
+  try { return forMode(md, cfg.open); } catch (e) { return null; }
 }
 
 // The hints and lore lines (#3147): data\site\lines.md is the one copy of

@@ -15,6 +15,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const SRC = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
@@ -56,12 +57,12 @@ const ALE = 0x34c5e;
 const store = {};
 const clock = { now: Date.UTC(2026, 9, 10, 20, 0, 0) };
 const N = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-  'guard', 'notify', 'say', 'FOODS', 'idOf', needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
-  {}, {
+  'guard', 'notify', 'say', 'FOODS', 'idOf', 'var WORLDSPACES = new Set(["cell:X.esm"]); // the load order\'s worldspaces (#7805)\n' + needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
+  {}, standInEngine({
     makeProperty: function () { },
     get: function (id, key) { if (id === 0 && key === 'onlinePlayers') { return [ME]; } return key === 'worldOrCellDesc' ? 'cell:X.esm' : store[id]; },
     set: function (id, key, v) { store[id] = JSON.parse(JSON.stringify(v)); }
-  }, { now: function () { return clock.now; } }, { log: function () { } },
+  }), { now: function () { return clock.now; } }, { log: function () { } },
   function () { return 0; }, function () { }, function (n, f) { return f; },
   function () { }, function () { },
   // The food table with only the ale in it, as the gamemode's FOODS has it.

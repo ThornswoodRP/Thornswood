@@ -143,7 +143,7 @@ const REPO = path.join(TMP, 'repo');
 const GAME = path.join(TMP, 'Game', 'Data');
 for (const d of ['scripts/dev', 'game/data', 'game/content', 'Profile/Default']) { fs.mkdirSync(path.join(REPO, d), { recursive: true }); }
 fs.mkdirSync(GAME, { recursive: true });
-for (const f of ['Build-FoodTable.js', 'OwnPlugins.js', 'GamemodeTables.js']) { fs.copyFileSync(path.join(DEV, f), path.join(REPO, 'scripts', 'dev', f)); }
+for (const f of ['Build-FoodTable.js', 'OwnPlugins.js', 'StringTables.js', 'GamemodeTables.js']) { fs.copyFileSync(path.join(DEV, f), path.join(REPO, 'scripts', 'dev', f)); }
 fs.writeFileSync(path.join(GAME, 'Skyrim.esm'), plugin([], [alch(0x00064b3d, 'FoodSweetroll', 'Sweet Roll')]));
 for (const m of ['Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm']) { fs.writeFileSync(path.join(GAME, m), plugin(['Skyrim.esm'], [])); }
 // The game folder's copy is an older release; the repository's has the tea.
@@ -304,7 +304,9 @@ for (const s of steps) {
     // goes up whole, as git ls-tree gives it (ContentPaths.ps1).
     if (!fs.existsSync(path.join(ROOT, f))) { badUses.push(s.tool + ' uses ' + f + ', which is not a file or folder here'); }
     if (under(f, written)) { badUses.push(s.tool + ' uses ' + f + ', which a step writes: that is a read'); }
-    if (under(f, SENT) || /^scripts\//.test(f)) { badUses.push(s.tool + ' uses ' + f + ', which goes up anyway'); }
+    // ContentPaths includes scripts/mods and scripts/dev automatically. Other
+    // script folders only go up if their file is discovered or declared.
+    if (under(f, SENT.concat(['scripts/mods', 'scripts/dev']))) { badUses.push(s.tool + ' uses ' + f + ', which goes up anyway'); }
   }
 }
 yes('C11 each use is a file or folder here that no step writes and the box would not get otherwise' + (badUses.length ? ' (' + badUses.slice(0, 3).join('; ') + ')' : ''),

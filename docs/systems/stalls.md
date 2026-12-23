@@ -1,10 +1,6 @@
 # Market stalls
 
-A stall in a town's market is somewhere to sell from. It is claimed the
-way a building is, it costs nothing, and its keeper names every price.
-It sells only while its keeper is standing at it. Patrick, 22 Oct 2026
-(#3160): "fixed market stalls, claimed like property", and on whether a
-stall sells while its keeper is away, "No this is an RP server".
+A stall in a town's market is somewhere to sell from. Its hold's Steward assigns it to a character and sets a weekly gold rent. Buyers can shop while the keeper is away, including offline.
 
 It is not a shop. A shop is a claimed building and a notice on the
 hold's board ([Property](property.md), A shop). It is not the
@@ -34,12 +30,7 @@ is typed. Walk away and the panel closes.
 
 ## Claiming one
 
-A stall nobody keeps offers Claim this stall. Pressing it makes it
-yours. It costs nothing, and you may keep more than one, the way you
-may hold more than one building.
-
-Nobody else can claim a stall while it is kept. A dispute about who
-should have it is the court's, as it is for a building.
+A free stall is assigned by the Steward of its hold using the character's name. The same Steward sets the weekly rent. The owner sees the next payment time and can pay it at the stall once due. The gold goes to the hold's drop box. The stall keeps a recent visitors and sales list with stranger names protected.
 
 The keeping lapses 14 real days after the last time its keeper opened
 its panel. Tending it keeps it. A keeper can also let it go, with Let
@@ -47,7 +38,7 @@ the stall go.
 
 ## Laying out goods
 
-The keeper's panel lists what they carry. Pick a piece, say how many,
+The keeper's panel has their pack beside the stall. Pick a piece, say how many,
 name a price and press Lay it out. The pieces leave the pack, and are on
 the stall once the pack is saved without them, in a moment. Gold is never laid out; gold is a price. Worn pieces are not
 offered.
@@ -60,6 +51,10 @@ A price is for one piece, and it is either:
 To ask for goods, type part of its name in Find, and what it finds
 joins the list beside every price. Gold is never on that list.
 
+A hold may tax stall sales. Its share comes out of the gold price, and the
+keeper is handed the rest ([Offices](offices.md#a-court-on-the-office-pages)).
+A sale for goods is not taxed.
+
 An item has no gold price of its own ([Gold](gold.md)). The panel never
 suggests one: every price on a stall is its keeper's.
 
@@ -68,13 +63,14 @@ the same price joins its line; a piece that differs, a key to another
 house or a sword with a different temper, is a line of its own, and it
 crosses to the buyer as it is.
 
-The keeper changes a line's price with Set price and takes goods back
+The keeper changes a line's price with Set price, or ticks several and
+sets one price on all of them, and takes goods back
 into the pack with Take back.
 
 ## Buying
 
 Anybody else at the stall sees its wares, each with its price, and
-whether the keeper is here. The keeper is never named on the panel:
+whether the keeper is here. The keeper is not named to them:
 whoever is standing at the stall is who sells there.
 
 Buy takes the price out of the buyer's pack, gold or the goods named,
@@ -84,10 +80,7 @@ goes into the keeper's pack, because the keeper is standing there. A
 buyer's pack that was not saved with the sale puts the piece back on the
 stall, and nothing was bought.
 
-A stall sells only while its keeper is at it, in the world, as the
-character who claimed it. With the keeper away, Buy is greyed, the panel
-says why, and the server refuses a sale that arrives anyway. Nothing
-moves.
+A stall can sell while its keeper is away. The price waits in the durable stall register until the keeper's pack can receive it. A goods price shows the buyer how many they carry.
 
 ## When a keeping ends
 
@@ -108,10 +101,11 @@ deleted character.
 ## Stewards and staff
 
 A steward of the stall's hold (its Steward or its Jarl, by the Discord
-role) has End this claim on the stall's panel. So do staff, at any
+role) sees who keeps the stall and until when, and has End this claim on
+the stall's panel. So do staff, at any
 stall, and each such press is one line in the staff log as an eviction,
 naming the stall, the way a staff eviction at a door is
-([Property](property.md), Stewards and rent). A stall has no rent.
+([Property](property.md), Stewards and rent). The Steward can set the weekly rent for this hold.
 
 ## Where this is
 

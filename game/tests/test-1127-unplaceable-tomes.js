@@ -27,6 +27,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO = path.join(__dirname, '..', '..');
 const SRC = process.env.GM || path.join(REPO, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
@@ -111,17 +112,17 @@ FIVE.forEach(function (f) {
 record('p-adept:Skyrim.esm', 'PERK', 'DestructionAdept50', []);
 (function () {
   const spit = zeros(32).concat(u32(idFor('p-adept:Skyrim.esm')));
-  record('s-firehand:Odin.esp', 'SPEL', 'Firehand', [
-    { type: 'FULL', data: Array.from(Buffer.from('Firehand\0', 'ascii')) }, { type: 'SPIT', data: spit }]);
+  record('s-firehand:Elsewhere.esp', 'SPEL', 'Cinder Palm', [
+    { type: 'FULL', data: Array.from(Buffer.from('Cinder Palm\0', 'ascii')) }, { type: 'SPIT', data: spit }]);
 })();
-tome('t-firehand:Odin.esp', 'SpellTomeFirehand', 's-firehand:Odin.esp');
+tome('t-firehand:Elsewhere.esp', 'SpellTomeCinderPalm', 's-firehand:Elsewhere.esp');
 tome('t-flames:Skyrim.esm', 'SpellTomeFlames', '12fcd:Skyrim.esm');   // Flames, the book's
 
 // -------------------------------------------------------------- the server --
 const store = {};
 const said = [];
 const logs = [];
-const mp = {
+const mp = standInEngine({
   makeProperty: function () { },
   get: function (id, key) {
     if (key === 'profileId') { return 1000 + (id & 0xff); }
@@ -135,7 +136,7 @@ const mp = {
     if (!r) { return {}; }
     return { record: r, fileIndex: 0, toGlobalRecordId: function (local) { return local; } };
   }
-};
+});
 const ctx = {
   mp: mp, JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, Math: Math,
   console: { log: function () { logs.push(Array.prototype.join.call(arguments, ' ')); }, error: function () { } },
@@ -177,11 +178,11 @@ const READERS = [['a mage with 4 points', MAGE], ['a Smith nobody taught', NOBOD
 
 // ------------------------------------------------------------- A, B and C --
 logs.length = 0;
-read(MAGE, 't-firehand:Odin.esp');
+read(MAGE, 't-firehand:Elsewhere.esp');
 const modLine = line(MAGE);
-yes('the readable mod spell Firehand is refused as off the book (' + modLine + ')',
-    /^You cannot learn Firehand from this tome: it is not in the College's book, and only the book's spells are granted here\. You keep the tome\.$/.test(modLine));
-const offWords = modLine.replace(/^You cannot learn Firehand/, '');
+yes('the readable mod spell Cinder Palm is refused as off the book (' + modLine + ')',
+    /^You cannot learn Cinder Palm from this tome: it is not in the College's book, and only the book's spells are granted here\. You keep the tome\.$/.test(modLine));
+const offWords = modLine.replace(/^You cannot learn Cinder Palm/, '');
 
 FIVE.forEach(function (f) {
   const t = T.tomeSpell(idFor(f.book));

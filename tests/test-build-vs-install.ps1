@@ -186,12 +186,14 @@ try {
         $from = Join-Path $realRepo ('launcher\' + $f)
         if (Test-Path -LiteralPath $from) { Copy-Item -LiteralPath $from -Destination (Join-Path $fakeRepo 'launcher') }
     }
-    foreach ($n in 'client-build.json', 'skyrim-files.json', 'ui-gone.json', 'generated.json') {
+    foreach ($n in 'client-build.json', 'skyrim-files.json', 'ui-gone.json') {
         Copy-Item -LiteralPath (Join-Path $realRepo ('records\' + $n)) -Destination (Join-Path $fakeRepo 'records')
     }
     # The launcher's own project says the same of itself: Thornswood.exe, a
     # windowed .NET 10 program published to native code, embedding the two
-    # icons under the names Build-Launcher writes beside it (#887).
+    # icons under the names Build-Launcher writes beside it (#887), and the
+    # records from records\, which LauncherVersion.ps1 reads from the
+    # project as the launcher's sources outside launcher\ (#4821).
     Set-Content -LiteralPath (Join-Path $repo 'launcher\app\Thornswood.csproj') -Encoding ASCII -Value @'
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
@@ -204,6 +206,9 @@ try {
   <ItemGroup>
     <EmbeddedResource Include="..\app.ico"><LogicalName>app.ico</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="..\app-dev.ico"><LogicalName>app-dev.ico</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="..\..\records\client-build.json"><LogicalName>client-build.json</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="..\..\records\skyrim-files.json"><LogicalName>skyrim-files.json</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="..\..\records\ui-gone.json"><LogicalName>ui-gone.json</LogicalName></EmbeddedResource>
   </ItemGroup>
 </Project>
 '@
@@ -501,14 +506,11 @@ try {
         $src -notmatch "if \(-not \`$path -or" -and $src -match "elseif \(Test-GameImageRunning \(Join-Path \`$Root \('Game\\' \+ \`$n \+ '\.exe'\)\)\)")
     Yes 'U5 and matches the root with its backslash, so C:\Thornswood is not C:\Thornswood-DevBuild' ($src.Contains("`$prefix = `$Root.TrimEnd('\') + '\'"))
 
-    # The dev install is asked by its whole name (#2900): a folder whose name
-    # merely ends in -devbuild, such as the dev release folder
-    # local\release-devbuild, is a scratch root and leaves the Desktop alone.
-    # The whole name is what Where.ps1 InstallDev answers (#3031).
+    # A staged launcher is not the Velopack launcher, on either channel.
     $inst = Get-Content -LiteralPath (Join-Path $RepoDir 'scripts\release\Install-Launcher.ps1') -Raw
-    Yes 'V1 the dev install is Where.ps1 InstallDev by its whole name, not any folder ending in -DevBuild' (
-        $inst.Contains("`$devInstall  = [string](& (Join-Path `$Here 'Where.ps1') InstallDev)") -and
-        $inst.Contains("`$isDevRoot = `$Root.TrimEnd('\') -ieq `$devInstall") -and $inst -notmatch "isDevRoot\s*=[^\r\n]*-match")
+    Yes 'V1 staging does not take over the recorded install shortcut' (
+        $inst.Contains("`$Root.TrimEnd('\') -ine `$playInstall.TrimEnd('\') -or") -and
+        $inst.Contains("'install-root.txt'") -and $inst -notmatch '\bInstallDev\b')
 
     # ---- 8. who calls the install ------------------------------------------------
     # By code, not by comment: Build-Launcher.ps1's header names the install

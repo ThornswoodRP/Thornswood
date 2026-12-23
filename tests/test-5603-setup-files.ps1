@@ -31,6 +31,10 @@ try {
                       'Release-Baseline', 'Release-Name', 'Source-Notice', 'Reference-List', 'RepoPlugins') {
         Copy-Item -LiteralPath (Join-Path $release "$name.ps1") -Destination $scripts
     }
+    # The reference list is the servers' order (Reference-List.ps1, #9569).
+    $mods = Join-Path $scratch 'repo/scripts/mods'
+    $null = New-Item -ItemType Directory -Force -Path $mods
+    Copy-Item -LiteralPath (Join-Path $release '..\mods\ContentPaths.ps1') -Destination $mods
     $root = Join-Path $scratch 'repo'
     $lic = Join-Path $root 'installer/licences'
     $required = 'Fixture-LICENSE.txt'
@@ -54,7 +58,8 @@ try {
         forkCommit = $forkCommit; files = @{}; ports = @{}
     })
     Put (Join-Path $root 'records/load-order.json') (ConvertTo-Json -InputObject @{ loadOrder = @($ThornswoodRepoPlugins) })
-    Put (Join-Path $root 'records/collection.json') '{"plugins":[]}'
+    Put (Join-Path $root 'records/collection.json') '{"collection":"x","revision":1,"plugins":[]}'
+    Put (Join-Path $root 'records/collection-plugins.json') ('{"version":1,"collection":"x","revision":1,"plugins":[{"name":"Skyrim.esm","size":1,"sha256":"' + ('0' * 64) + '"}]}')
 
     $site = Join-Path $scratch 'site'
     $assets = Join-Path $site 'feed-dev/assets'
@@ -76,7 +81,7 @@ try {
         baseline = @{ id = $releaseId; url = "https://fixture.invalid/feed-dev/assets/$recordHash"; sha256 = $recordHash; entries = $baseline.Count }
         serverAddress = 'dev.fixture.invalid'; packs = @(@{ id = 'dev-pack' })
     })
-    Put (Join-Path $site 'feed/version/00000001.json') '{"serverAddress":"main.fixture.invalid","packs":[{"id":"main-pack"}]}'
+    Put (Join-Path $site 'feed/version/00000001.json') '{"serverAddress":"main.fixture.invalid","updateFeedUrl":"https://fixture.invalid/feed/version.json","packs":[{"id":"main-pack"}]}'
 
     $commit = 'a' * 40
     $out = Join-Path $scratch 'output'
@@ -104,7 +109,7 @@ exit $LASTEXITCODE
     Check 'manifest has schema 1, the requested commit and channel, and the staged release id' (
         ($doc.schema -is [long] -or $doc.schema -is [int]) -and $doc.schema -eq 1 -and
         $doc.commit -ceq $commit -and $doc.channel -ceq 'main' -and $doc.from -ceq $releaseId)
-    $expected = @('AGPL-3.0.txt', 'Fixture-LICENSE.txt', 'GPL-3.0.txt', 'SOURCE CODE.txt', 'applied.txt',
+    $expected = @('AGPL-3.0.txt', 'Fixture-LICENSE.txt', 'GPL-3.0.txt', 'SOURCE CODE.txt',
                   'config.json', 'profile/loadorder.txt', 'profile/plugins.txt')
     Check 'manifest lists every expected file once, in ordinal order, with slash paths' (
         $doc.files -is [array] -and ($doc.files.path -join '|') -ceq ($expected -join '|'))
@@ -118,9 +123,11 @@ exit $LASTEXITCODE
             $entry.size -eq (Get-Item -LiteralPath $path).Length -and $entry.sha256 -ceq (Sha $path))
     }
     $config = Get-Content -LiteralPath (Join-Path $files 'config.json') -Raw | ConvertFrom-Json
-    Check 'main config and applied list come from main, not the dev baseline feed' (
-        $config.ServerAddress -ceq 'main.fixture.invalid' -and $config.Channel -ceq '' -and
-        [IO.File]::ReadAllText((Join-Path $files 'applied.txt')).TrimEnd() -ceq 'main-pack')
+    Check 'main config comes from main, not the dev baseline feed' (
+        $config.ServerAddress -ceq 'main.fixture.invalid' -and $config.Channel -ceq '')
+    # Nothing reads a feed address or applied.txt since #5796 (#7234).
+    Check 'config.json carries no feed address, and no applied.txt is packed, though the feed has both' (
+        -not $config.PSObject.Properties['UpdateFeedUrl'] -and -not (Test-Path -LiteralPath (Join-Path $files 'applied.txt')))
     Check 'the required library licence is packed unmodified' (
         [IO.File]::ReadAllText((Join-Path $files $required)) -ceq $licence)
 

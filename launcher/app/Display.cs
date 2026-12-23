@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -27,8 +27,9 @@ namespace Thornswood
             {
                 if (!Available) return null;
                 var rx = new Regex("^\\s*" + Regex.Escape(key) + "\\s*=\\s*(.*?)\\s*$", RegexOptions.IgnoreCase);
-                foreach (string line in File.ReadAllLines(IniPath))
+                foreach (IniLine l in IniFile.Read(IniPath).Lines)
                 {
+                    string line = l.Text;
                     string t = line.TrimStart();
                     if (t.StartsWith("#") || t.StartsWith(";")) continue;   // commented out means "game default"
                     Match m = rx.Match(line);
@@ -54,37 +55,51 @@ namespace Thornswood
             return fallback;
         }
 
-        public static bool Set(string key, string value)
+        /// <summary>
+        /// Writes key=value into Display Tweaks' ini. Null when the line is
+        /// written; otherwise why it was not, as a person reads it, for the
+        /// caller to show (#8268). A bool here read the same for "written"
+        /// and "the file was locked", and every caller but one dropped it,
+        /// so a setting that never reached the file looked saved. What threw
+        /// goes to launcher.log whole, with the file, through Failure.Say.
+        /// </summary>
+        public static string Set(string key, string value)
         {
+            if (!Available) return NotThere(IniPath);
             try
             {
-                if (!Available) return false;
-                var lines = new List<string>(File.ReadAllLines(IniPath));
+                IniFile file = IniFile.Read(IniPath);
+                List<IniLine> lines = file.Lines;
                 var live = new Regex("^(\\s*)" + Regex.Escape(key) + "\\s*=", RegexOptions.IgnoreCase);
                 var dead = new Regex("^(\\s*)[#;]\\s*" + Regex.Escape(key) + "\\s*=", RegexOptions.IgnoreCase);
 
                 for (int i = 0; i < lines.Count; i++)
                 {
-                    if (live.IsMatch(lines[i])) { lines[i] = key + "=" + value; WriteBack(lines); return true; }
+                    if (live.IsMatch(lines[i].Text)) { lines[i].Text = key + "=" + value; file.Write(IniPath); return null; }
                 }
                 for (int i = 0; i < lines.Count; i++)
                 {
-                    if (dead.IsMatch(lines[i])) { lines[i] = key + "=" + value; WriteBack(lines); return true; }
+                    if (dead.IsMatch(lines[i].Text)) { lines[i].Text = key + "=" + value; file.Write(IniPath); return null; }
                 }
 
                 // Not mentioned at all, so add it under [Render].
-                int render = lines.FindIndex(l => l.Trim().Equals("[Render]", StringComparison.OrdinalIgnoreCase));
-                if (render >= 0) lines.Insert(render + 1, key + "=" + value);
-                else lines.Add(key + "=" + value);
-                WriteBack(lines);
-                return true;
+                int render = lines.FindIndex(l => l.Text.Trim().Equals("[Render]", StringComparison.OrdinalIgnoreCase));
+                file.Insert(render >= 0 ? render + 1 : lines.Count, key + "=" + value);
+                file.Write(IniPath);
+                return null;
             }
-            catch { return false; }
+            catch (Exception ex)
+            {
+                // Locked, read-only, gone: the line is not written. The
+                // exception goes in launcher.log with the file, and the
+                // caller shows the person why.
+                return Failure.Say("Display.Set " + key + ", writing " + IniPath, ex, IniPath);
+            }
         }
 
-        static void WriteBack(List<string> lines)
+        static string NotThere(string file)
         {
-            File.WriteAllLines(IniPath, lines.ToArray());
+            return file + " is not there. Press Fix on Diagnostics to put back what the launcher needs, then try again.";
         }
 
         // ---- the three display modes, expressed as the two flags the mod uses
@@ -98,11 +113,11 @@ namespace Thornswood
             }
         }
 
-        public static bool SetMode(string mode)
+        /// <summary>Null when both lines are written; otherwise why not, as Set says it.</summary>
+        public static string SetMode(string mode)
         {
-            if (mode == "Fullscreen") return Set("Fullscreen", "true") & Set("Borderless", "false");
-            if (mode == "Windowed") return Set("Fullscreen", "false") & Set("Borderless", "false");
-            return Set("Fullscreen", "false") & Set("Borderless", "true");
+            bool full = mode == "Fullscreen", borderless = !full && mode != "Windowed";
+            return Set("Fullscreen", full ? "true" : "false") ?? Set("Borderless", borderless ? "true" : "false");
         }
 
         /// <summary>
@@ -132,9 +147,9 @@ namespace Thornswood
                 && Get("Borderless") != null && GetBool("Borderless", true) == borderless)
                 return null;
             string name = mode == "Fullscreen" ? "exclusive full screen" : mode.ToLowerInvariant();
-            if (!SetMode(mode))
-                return "Could not write the display mode (" + name + ") into " + IniPath
-                     + ", so the game takes it from SkyrimPrefs.ini, which may be exclusive full screen.";
+            string why = SetMode(mode);
+            if (why != null)
+                return "Could not write the display mode (" + name + "), so the game takes it from SkyrimPrefs.ini, which may be exclusive full screen: " + why;
             return "Wrote the display mode, " + name + ", into SSE Display Tweaks' settings, so the game runs in the mode the launcher shows and not whatever SkyrimPrefs.ini says.";
         }
 
@@ -146,19 +161,31 @@ namespace Thornswood
         /// showing underneath.
         ///
         /// Returns what it changed it to, or null when it was already right or
-        /// could not be read.
+        /// the screen could not be read. <paramref name="failed"/> is the line
+        /// for the person when a file could not be written, else null: a
+        /// write that failed is not "already right" (#8268).
         /// </summary>
-        public static string MatchScreen()
+        public static string MatchScreen(out string failed)
         {
+            failed = null;
             ScreenMode m = Detect();
             if (m == null) return null;
             string want = m.ToString();
 
             bool moved = false;
+            string why = null;
             if (Available && !string.Equals(Get("Resolution"), want, StringComparison.OrdinalIgnoreCase))
-                moved = Set("Resolution", want) || moved;
+            {
+                why = Set("Resolution", want);
+                if (why == null) moved = true;
+            }
 
-            if (SetPrefsSize(m.Width, m.Height)) moved = true;
+            bool sized;
+            string prefs = SetPrefsSize(m.Width, m.Height, out sized);
+            if (sized) moved = true;
+            if (prefs != null) why = why == null ? prefs : why + " " + prefs;
+
+            if (why != null) failed = "Could not set the game to " + want + " to match your screen: " + why;
             return moved ? want : null;
         }
 
@@ -167,36 +194,48 @@ namespace Thornswood
         /// <summary>
         /// iSize W and iSize H, written in place. The space in "iSize W" is
         /// Bethesda's, not a typo, and a key written without it is ignored.
+        ///
+        /// Null when the size is in the file; otherwise why it is not, as Set
+        /// says it. <paramref name="changed"/> is true when it was written.
+        /// No SkyrimPrefs.ini is not a failure: the game makes it on its first
+        /// start, at the size Display Tweaks gives it.
         /// </summary>
-        static bool SetPrefsSize(int w, int h)
+        static string SetPrefsSize(int w, int h, out bool changed)
         {
+            changed = false;
+            string file = PrefsPath;
             try
             {
-                string file = PrefsPath;
-                if (!File.Exists(file)) return false;
-                var lines = new List<string>(File.ReadAllLines(file));
-                bool changed = false;
+                if (!File.Exists(file)) return null;
+                IniFile ini = IniFile.Read(file);
+                List<IniLine> lines = ini.Lines;
+                bool edited = false;
                 var want = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 want["iSize W"] = w.ToString();
                 want["iSize H"] = h.ToString();
 
                 for (int i = 0; i < lines.Count; i++)
                 {
-                    string t = lines[i].TrimStart();
+                    string line = lines[i].Text;
+                    string t = line.TrimStart();
                     if (t.StartsWith(";") || t.StartsWith("#")) continue;
-                    int eq = lines[i].IndexOf('=');
+                    int eq = line.IndexOf('=');
                     if (eq <= 0) continue;
-                    string key = lines[i].Substring(0, eq).Trim();
+                    string key = line.Substring(0, eq).Trim();
                     string val;
                     if (!want.TryGetValue(key, out val)) continue;
-                    if (lines[i].Substring(eq + 1).Trim() == val) continue;
-                    lines[i] = key + "=" + val;
-                    changed = true;
+                    if (line.Substring(eq + 1).Trim() == val) continue;
+                    lines[i].Text = key + "=" + val;
+                    edited = true;
                 }
-                if (changed) File.WriteAllLines(file, lines.ToArray());
-                return changed;
+                if (edited) ini.Write(file);
+                changed = edited;
+                return null;
             }
-            catch { return false; }
+            catch (Exception ex)
+            {
+                return Failure.Say("Display.SetPrefsSize, writing " + file, ex, file);
+            }
         }
 
         // ---- what the screen is actually set to -------------------------------
@@ -241,6 +280,26 @@ namespace Thornswood
             public override string ToString() { return Width + "x" + Height; }
         }
 
+        /// <summary>Distinct resolutions advertised by the primary display driver.</summary>
+        public static System.Collections.Generic.List<string> Modes()
+        {
+            var modes = new System.Collections.Generic.List<string>();
+            try
+            {
+                for (int i = 0; i < 4096; i++)
+                {
+                    var dm = new DEVMODE();
+                    dm.dmSize = (short)Marshal.SizeOf<DEVMODE>();
+                    if (!EnumDisplaySettings(null, i, ref dm)) break;
+                    if (dm.dmPelsWidth < 800 || dm.dmPelsHeight < 600 || dm.dmPelsWidth > 16384 || dm.dmPelsHeight > 16384) continue;
+                    string name = dm.dmPelsWidth + "x" + dm.dmPelsHeight;
+                    if (!modes.Contains(name)) modes.Add(name);
+                }
+            }
+            catch (Exception ex) { Swallow.Note("Display.Modes", ex); }
+            return modes;
+        }
+
         /// <summary>The primary display's current mode, or null if it cannot be read.</summary>
         public static ScreenMode Detect()
         {
@@ -261,7 +320,13 @@ namespace Thornswood
                     Hz = dm.dmDisplayFrequency
                 };
             }
-            catch { return null; }
+            catch (Exception ex)
+            {
+                // No user32 (not Windows) or a driver that will not answer:
+                // the resolution is left as it is.
+                Swallow.Note("Display.Detect, asking the display driver", ex);
+                return null;
+            }
         }
     }
 }

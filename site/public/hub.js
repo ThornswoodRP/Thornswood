@@ -1,56 +1,46 @@
 
 /*
-  One page, real addresses. Every section is its own URL, so /downloads can be
-  sent to somebody and it opens the downloads page, the back button works, and
-  a link inside a document can point at /help rather than "third thing on the
-  left". The server hands the same file to every address and this reads the
+  One page, real addresses. Every section is its own URL, the back button
+  works, and the server hands the same file to every address and this reads the
   address and draws that section.
 
-  Three tiers. The password gets you in; Discord makes you staff or an admin.
-  The server decides which is which and simply does not send what you may not
-  see, so the page only has to decide what to draw, never what to hide. Staff
-  is the access.dev roles and it opens the pages the server marks 'staff',
-  which is the Gallery page and the gallery doors under it (#742).
+  Two tiers. Discord makes you staff or an admin. The server decides which is
+  which and simply does not send what you may not see, so the page only has to
+  decide what to draw, never what to hide. Staff is the access.dev roles and it
+  opens the pages the server marks 'staff': the Gallery page with the gallery
+  doors under it (#742), and Live.
+
+  HOW A PAGE IS DRAWN. Its heading and its controls once, by drawX; its rows
+  by fillX into a box of their own, again whenever what they show changed. So
+  a list that updates while it is open never takes away a box somebody is
+  typing in. paint() puts the rows in and keeps the focus.
+
+  No sentences on these pages that explain them (Patrick, round seven):
+  labels, values, buttons, what an action did and what went wrong.
 */
 
 /* ---------------------------------------------------------------- state -- */
 var S = {
-  me:{member:false,admin:false,dev:false,name:''}, titles:{}, level:{},
-  docs:{}, docWas:{}, results:{}, files:[], uploads:[], inbox:[], linked:[],
-  sessions:[], records:{bans:{}, notes:{}, pk:{}, names:{}},
-  news:{news:[]}, invite:'', at:'home', editing:false, discord:false
+  me:{member:false,admin:false,dev:false,name:''}, level:{},
+  inbox:[], linked:[], sessions:[], records:{bans:{}, notes:{}, pk:{}, names:{}},
+  invite:'', at:'home', discord:false, was:''
 };
 
 var ROUTES = {
   '/hub':'home',
   '/uploads':'uploads', '/linked':'linked', '/sessions':'sessions', '/inbox':'inbox',
-  '/economy':'economy', '/ledger':'ledger'
+  '/economy':'economy', '/ledger':'ledger', '/live':'live'
 };
 var PATHS = {};
 Object.keys(ROUTES).forEach(function (u) { PATHS[ROUTES[u]] = u; });
 
-/* The hub stopped editing the issue boards in #433, and the Known Issues
-   board, the last one it edited (#2414), went in #3140: /known is written
-   from the issue board now. The editor, its save route and the four boards
-   it was left holding went in #4359. */
-
-var ABOUT = {
-  uploads:     'Staff Accept waiting shots and Delete pending or live ones. Send and browse pictures on /gallery.',
-  inbox:       'Bugs and ideas from the public report page, reports about people, and calls for help from the game.',
-  linked:      'Everybody who has linked a Discord account to a copy of the game.',
-  sessions:    'One card a person, newest first by when they last played. ' +
-               'Open one for every session they have had, with its logs and ' +
-               'what they said in it.',
-  economy:     'What each hold gathers, makes and trades, counted in pieces, so a hold out of balance shows.',
-  ledger:      'Every trade and every move of gold between people, by Discord account and character. Big moves are flagged.'
+var LABELS = {
+  home: 'Home', live: 'Live', uploads: 'Gallery', sessions: 'Play sessions', linked: 'Linked accounts',
+  inbox: 'Inbox', economy: 'Hold economy', ledger: 'Gold and trades'
 };
-
-/* Hub trimmed (#433): Gallery, Sessions, Linked Accounts, Inbox. Issue
-   boards and work pages left the hub, the Known Issues board last (#3140).
-   No site theme/appearance prefs. */
 var GROUPS = [
   { label:'',     keys:['home'] },
-  { label:'Hub',  keys:['uploads','sessions','linked','inbox','economy','ledger'] }
+  { label:'Hub',  keys:['live','uploads','sessions','linked','inbox','economy','ledger'] }
 ];
 
 var el = function (id) { return document.getElementById(id); };
@@ -59,33 +49,24 @@ var esc = function (s) {
     return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];
   });
 };
-function label(k) {
-  if (k === 'home') return 'Home';
-  if (k === 'uploads') return 'Gallery';
-  if (k === 'inbox') return 'Inbox';
-  if (k === 'linked') return 'Linked accounts';
-  if (k === 'sessions') return 'Play sessions';
-  if (k === 'economy') return 'Hold economy';
-  if (k === 'ledger') return 'Gold and trades';
-  return S.titles[k] || k;
-}
+function label(k) { return LABELS[k] || k; }
 /* The level the server sent for this page, against who the server says we are.
    'staff' is the access.dev roles (site/config.example.json), which is who the gallery doors behind /uploads let in (#742).
    The server's dev already folds admin in; admin is named here as well so the
    page does not quietly depend on that being true at the other end. */
 function maySee(k) {
   if (k === 'home') return true;
+  if (k === 'live' && S.me.sharedLive) return true;
   if (S.level[k] === 'admin') return !!S.me.admin;
   if (S.level[k] === 'staff') return !!(S.me.dev || S.me.admin);
   return true;
 }
 /* Staff of any kind: who the hub opens for at all. */
-function inHub() { return !!(S.me.admin || S.me.dev); }
+function inHub() { return !!(S.me.admin || S.me.dev || S.me.sharedLive); }
 /* The word the server put on this page, shown beside its name so a tab says
    whether it is an admin page or a staff one rather than always saying admin. */
-function levelTag(k, cls) {
-  if (!S.level[k]) return '';
-  return '<span class="' + cls + '">' + esc(S.level[k]) + '</span>';
+function levelTag(k) {
+  return S.level[k] ? '<span class="key">' + esc(S.level[k]) + '</span>' : '';
 }
 
 function api(path, opts) {
@@ -93,19 +74,272 @@ function api(path, opts) {
   opts.credentials = 'same-origin';
   return fetch(path, opts);
 }
-
-function remember(k, v) {
-  try {
-    if (v === undefined) return localStorage.getItem('tw:' + k) || '';
-    localStorage.setItem('tw:' + k, v);
-  } catch (e) { return ''; }
-  return v;
+function each(root, sel, fn) {
+  Array.prototype.forEach.call(root.querySelectorAll(sel), fn);
 }
+
+/* ------------------------------------------------------- why it refused -- */
+/* Why the site refused, in one place (#4187). Every caller used to write its
+   own blanket line ("did not save", "Not that one.") and none read the
+   answer, so a person signed out, a member who is not an admin and a site
+   that was down were all told the same thing, and a 429 that says how long
+   to wait was hidden. The site's own sentence first, then its short error,
+   then what the status means; 0 is no answer at all. */
+function siteSaid(j) {
+  if (j && typeof j.message === 'string' && j.message) return j.message;
+  if (j && typeof j.error === 'string' && j.error) return j.error;
+  return '';
+}
+function whyWords(status, j) {
+  var s = siteSaid(j);
+  if (s) return s;
+  if (status === 401) return 'you are signed out, so sign in again first';
+  if (status === 403) return 'only admins can do that';
+  if (status === 429) return 'too many tries just now, so wait a minute and try again';
+  if (!status || status >= 500) return 'could not reach the site';
+  return 'the site answered ' + status;
+}
+/* The same reason as a sentence of its own, for the line under a form. */
+function sentence(s) {
+  s = String(s || '').replace(/[.\s]+$/, '');
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) + '.' : '';
+}
+/* Sends one change and hands back the site's answer, or fails with the
+   reason as a sentence. An answer that says ok and cannot be read is a
+   failure too: nobody knows what it did. */
+function send(path, body, method) {
+  return api(path, { method: method || 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    .then(function (r) {
+      return r.json().catch(function () {
+        return r.ok ? { ok: false, error: 'the site\'s answer could not be read' } : {};
+      }).then(function (j) {
+        j = j || {};
+        if (r.ok && j.ok !== false) return j;
+        var e = new Error(sentence(whyWords(r.status, j)));
+        e.answer = j;
+        throw e;
+      });
+    }, function () { throw new Error(sentence(whyWords(0))); });
+}
+function readJson(path) {
+  return api(path).then(function (r) {
+    return r.json().catch(function () {
+      if (r.ok) throw new Error('its answer could not be read');
+      return {};
+    }).then(function (j) {
+      if (!r.ok) throw new Error(whyWords(r.status, j));
+      return j;
+    });
+  }, function () { throw new Error(whyWords(0)); });
+}
+
+/* ------------------------------------------------------ what was said ---- */
+/* Says what an action did in the hub's one live region (#4421), #hubsaid in
+   index.html, which no redraw replaces. It is the line at the foot of the
+   window too, and goes after a while. Leave a cleared render turn before
+   publishing, including identical results (#5858). This exposes a new change;
+   what is spoken still depends on the browser and assistive technology. */
+var SAID_MS = 8000;
+var announceFrame = 0, announceRequest = 0, announceGone = 0;
+function announce(t) {
+  var request = ++announceRequest;
+  if (announceFrame) { cancelAnimationFrame(announceFrame); announceFrame = 0; }
+  clearTimeout(announceGone);
+  var s = el('hubsaid');
+  if (!s) return;
+  s.textContent = '';
+  var words = String(t || '');
+  if (!words) return;
+  function current() { return request === announceRequest && el('hubsaid') === s; }
+  announceFrame = requestAnimationFrame(function () {
+    if (!current()) return;
+    announceFrame = requestAnimationFrame(function () {
+      if (!current()) return;
+      announceFrame = 0;
+      s.textContent = words;
+      announceGone = setTimeout(function () { if (current()) s.textContent = ''; }, SAID_MS);
+    });
+  });
+}
+
+/* ---------------------------------------------------------------- times -- */
+var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function two(n) { return (n < 10 ? '0' : '') + n; }
+/* 2 Nov, and 2 Nov 2025 for another year. */
+function dayOf(ms) {
+  var t = new Date(Number(ms));
+  if (!Number(ms) || isNaN(t.getTime())) return '';
+  return t.getDate() + ' ' + MONTHS[t.getMonth()] +
+    (t.getFullYear() === new Date().getFullYear() ? '' : ' ' + t.getFullYear());
+}
+/* 16 Dec 21:20, on this machine's own clock. */
+function when(ms) {
+  var t = new Date(Number(ms));
+  return dayOf(ms) && dayOf(ms) + ' ' + two(t.getHours()) + ':' + two(t.getMinutes());
+}
+/* 16 Dec 21:20 UTC, for what is read beside a log, whose stamps are UTC. */
+function whenUtc(ms) {
+  var t = new Date(Number(ms));
+  if (!Number(ms) || isNaN(t.getTime())) return '';
+  return t.getUTCDate() + ' ' + MONTHS[t.getUTCMonth()] +
+    (t.getUTCFullYear() === new Date().getUTCFullYear() ? '' : ' ' + t.getUTCFullYear()) +
+    ' ' + two(t.getUTCHours()) + ':' + two(t.getUTCMinutes()) + ' UTC';
+}
+/* How many midnights ago: 0 is today. */
+function daysAgo(ms) {
+  var a = new Date(Number(ms)), b = new Date();
+  return Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) -
+                     Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86400000);
+}
+function lately(ms) {
+  if (!Number(ms)) return 'never';
+  var n = daysAgo(ms);
+  return n <= 0 ? 'today' : n === 1 ? 'yesterday' : n < 7 ? n + ' days ago' : dayOf(ms);
+}
+function ago(ms) {
+  var m = Math.floor((Date.now() - Number(ms)) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return m + ' min ago';
+  if (m < 720) return Math.floor(m / 60) + ' h ago';
+  return daysAgo(ms) < 1 ? 'today' : lately(ms);
+}
+function number(n) { return Number(n || 0).toLocaleString('en-US'); }
+
+/* -------------------------------------------------------------- drawing -- */
+/* Every page's one top heading (#5033). tabindex -1 lets go() put focus on
+   it at a page change without adding a stop to the Tab order. */
+function head(extra) {
+  return '<div class="crumb"><a href="/hub">Thornswood</a> / ' + esc(label(S.at)) + '</div>' +
+    '<div class="row"><h1 class="grow" tabindex="-1">' + esc(label(S.at)) + '</h1>' + (extra || '') + '</div>';
+}
+function picker(id, name, options, value) {
+  return '<select class="in" id="' + id + '" aria-label="' + esc(name) + '">' + options.map(function (o) {
+    return '<option value="' + esc(o[0]) + '"' + (String(value) === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+  }).join('') + '</select>';
+}
+function finder(id, words, value) {
+  return '<input type="search" class="in find" id="' + id + '" aria-label="' + esc(words) + '" placeholder="' + esc(words) +
+    '" value="' + esc(value) + '">';
+}
+var SERVERS = [['main', 'Main'], ['dev', 'Dev']];
+/* Date ordering shared by the hub lists. */
+var DATE_ORDER = { sessions: 'newest', linked: 'newest', inbox: 'newest', gallery: 'newest', ledger: 'newest' };
+function orderControl(key) {
+  return picker(key + 'Order', 'Sort', [['newest', 'Newest first'], ['oldest', 'Oldest first']], DATE_ORDER[key]);
+}
+function wireOrder(key, again) {
+  var control = el(key + 'Order');
+  if (control) control.onchange = function () { DATE_ORDER[key] = control.value; again(); };
+}
+function dateOrder(rows, key, date) {
+  return rows.slice().sort(function (a, b) {
+    return (DATE_ORDER[key] === 'oldest' ? 1 : -1) * ((Number(date(a)) || 0) - (Number(date(b)) || 0));
+  });
+}
+/* A table. heads: [name, class], and a cell carries its column's name, which
+   a phone shows in place of the heading row. */
+function table(heads, rows) {
+  return '<div class="tw"><table><thead><tr>' + heads.map(function (h) {
+    return '<th' + (h[1] ? ' class="' + h[1] + '"' : '') + '>' + esc(h[0]) + '</th>';
+  }).join('') + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+}
+function cell(name, html, cls) {
+  return '<td data-label="' + esc(name) + '"' + (cls ? ' class="' + cls + '"' : '') + '>' + html + '</td>';
+}
+/* How to find a thing again once its box is drawn anew: its id, or what its
+   data- attributes say it is for. */
+function keyOf(a) {
+  if (a.id) return '[id="' + a.id + '"]';
+  var out = '';
+  Array.prototype.forEach.call(a.attributes || [], function (x) {
+    if (x.name.indexOf('data-') === 0) out += '[' + x.name + '="' + x.value.replace(/["\\]/g, '\\$&') + '"]';
+  });
+  return out;
+}
+/* Puts html in the box with this id, and says whether anything changed.
+   The same html again is left alone, so a list asked for twice a minute only
+   moves when it has something new. What had the focus in it has it again,
+   with the caret where it was, and a table scrolled sideways stays there. */
+function paint(id, html) {
+  var box = el(id);
+  if (!box || box.painted === html) return false;
+  var a = document.activeElement;
+  var key = a && a !== box && box.contains && box.contains(a) ? keyOf(a) : '';
+  var from = null, to = null;
+  if (key && /^(INPUT|TEXTAREA)$/.test(a.tagName || '')) { from = a.selectionStart; to = a.selectionEnd; }
+  var slid = Array.prototype.map.call(box.querySelectorAll('.tw'), function (t) { return t.scrollLeft; });
+  box.innerHTML = html;
+  box.painted = html;
+  Array.prototype.forEach.call(box.querySelectorAll('.tw'), function (t, i) { if (slid[i]) t.scrollLeft = slid[i]; });
+  var again = key ? box.querySelector(key) : null;
+  if (again) {
+    again.focus();
+    if (from !== null && again.setSelectionRange) again.setSelectionRange(from, to);
+  }
+  return true;
+}
+/* A button whose answer is on its way takes no second press. aria-disabled
+   and not disabled, which takes the focus off the button in the browser and
+   drops it at the top of the page. */
+function busy(b, on) { if (b) b.setAttribute('aria-disabled', String(!!on)); }
+document.addEventListener('click', function (e) {
+  if (e.target.closest && e.target.closest('[aria-disabled="true"]')) { e.preventDefault(); e.stopPropagation(); }
+}, true);
+function none(words) { return '<p class="dim">' + esc(words) + '</p>'; }
+
+/* --------------------------------------------------------------- popups -- */
+/* One dialog element in index.html, filled for each popup, so Escape, the
+   focus and the page under it are the browser's to keep. */
+function popup(title, html, cls) {
+  var d = el('box');
+  d.className = 'sheet' + (cls ? ' ' + cls : '');
+  d.innerHTML = '<div class="row"><h2 class="grow" id="boxhead">' + esc(title) + '</h2>' +
+    '<button class="x" type="button" data-close aria-label="Close">&#x2715;</button></div>' + html;
+  each(d, '[data-close]', function (b) { b.onclick = shut; });
+  d.onclose = function () { d.innerHTML = ''; };
+  if (!d.open) d.showModal();
+  return d;
+}
+function shut() { var d = el('box'); if (d.open) d.close(); }
+function popupOpen() { var d = el('box'); return !!(d && d.open); }
+/* A popup that asks for something. o: title, sub (a line under it), body
+   (its fields), go (the button), bad (a red button), send: returns the
+   promise of the words to say, or a string saying what is missing. done runs
+   once it is in, before the words. */
+function ask(o) {
+  popup(o.title, (o.sub ? '<p class="dim">' + esc(o.sub) + '</p>' : '') + (o.body || '') +
+    '<p class="said bad" id="boxsaid" role="alert"></p>' +
+    '<div class="row"><span class="grow"></span><button class="btn" type="button" data-close>Cancel</button>' +
+    '<button class="btn ' + (o.bad ? 'bad' : 'main') + '" type="button" id="boxgo">' + esc(o.go) + '</button></div>');
+  var go = el('boxgo'), said = el('boxsaid');
+  go.onclick = function () {
+    said.textContent = '';
+    var p = o.send();
+    if (typeof p === 'string') { said.textContent = p; return; }
+    busy(go, true);
+    p.then(function (words) {
+      shut();
+      if (o.done) o.done(words);
+      announce(words);
+      // A row that went with its action took the focus with it.
+      var h = el('page') && el('page').querySelector('h1');
+      if (h && (!document.activeElement || document.activeElement === document.body)) h.focus();
+    }, function (e) {
+      busy(go, false);
+      said.textContent = (e && e.message) || 'The site did not take that.';
+    });
+  };
+  each(el('box'), 'input', function (i) {
+    i.onkeydown = function (e) { if (e.key === 'Enter' && go.getAttribute('aria-disabled') !== 'true') { e.preventDefault(); go.onclick(); } };
+  });
+  var first = el('box').querySelector('.in');
+  if (first) first.focus();
+}
+function field(id, name, html) { return '<label class="lbl" for="' + id + '">' + esc(name) + '</label>' + html; }
 
 /* ------------------------------------------------------------- sign in -- */
 el('go').onclick = signIn;
 el('pw').onkeydown = function (e) { if (e.key === 'Enter') signIn(); };
-
 
 function signIn() {
   var pw = el('pw').value;
@@ -123,6 +357,40 @@ function signIn() {
     });
   }).catch(function () { el('err').textContent = 'Could not reach the server.'; });
 }
+/* The bar at the top: who is signed in, and Sign out. */
+function account(name) {
+  var box = el('navAccount');
+  if (!box || !name) return;
+  box.innerHTML = '<span class="nav-face" aria-hidden="true">' + esc(String(name).trim().charAt(0).toUpperCase()) + '</span>' +
+    '<span class="nav-name">' + esc(name) + '</span>' +
+    '<button class="nav-sign-out" id="navOut" type="button">Sign out</button>';
+  el('navOut').onclick = signOut;
+}
+function signOut() {
+  api('/api/logout', { method:'POST' }).then(function () { location.href = '/'; },
+    function () { announce('Not signed out: ' + whyWords(0) + '.'); });
+}
+/* The menu button of the narrow bar, home.js's way. */
+(function menu() {
+  var burger = el('burger'), nav = el('nav');
+  if (!burger || !nav || !window.matchMedia) return;
+  function fold() {
+    var narrow = window.matchMedia('(max-width:1240px)').matches;
+    nav.hidden = narrow;
+    burger.setAttribute('aria-expanded', 'false');
+    burger.setAttribute('aria-label', 'Open menu');
+  }
+  burger.onclick = function () {
+    nav.hidden = !nav.hidden;
+    burger.setAttribute('aria-expanded', String(!nav.hidden));
+    burger.setAttribute('aria-label', nav.hidden ? 'Open menu' : 'Close menu');
+  };
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && burger.getAttribute('aria-expanded') === 'true') { fold(); burger.focus(); }
+  });
+  window.matchMedia('(max-width:1240px)').addEventListener('change', fold);
+  fold();
+})();
 
 /* --------------------------------------------------------------- route -- */
 function keyFor(pathname) {
@@ -133,12 +401,10 @@ function keyFor(pathname) {
 function go(key, push, still) {
   if (!maySee(key)) key = 'home';
   S.at = key;
-  S.editing = false;
   if (push !== false && PATHS[key]) history.pushState({}, '', PATHS[key]);
   document.title = key === 'home' ? 'Thornswood' : label(key) + ' · Thornswood';
   draw();
-  var m = document.querySelector('main');
-  if (m) m.scrollTop = 0;
+  if (window.scrollTo) window.scrollTo(0, 0);
   /* A page change is said by moving focus to the new page's heading, which
      a screen reader reads out, and which puts the next Tab at the top of the
      new page rather than back in the sidebar (#5033). Not on the first draw
@@ -149,7 +415,7 @@ function go(key, push, still) {
   }
 }
 
-window.onpopstate = function () { go(keyFor(location.pathname), false); };
+window.onpopstate = function () { if (inHub()) go(keyFor(location.pathname), false); };
 
 document.addEventListener('click', function (e) {
   var a = e.target.closest ? e.target.closest('a') : null;
@@ -158,16 +424,17 @@ document.addEventListener('click', function (e) {
   /* The skip link (#4368). In the page, not by the address: a #main there
      is a popstate, which go() takes as a page change and draws again. So
      focus goes where a tab change puts it, the page's heading, which a
-     screen reader reads out, and to main itself on a page that has none. */
+     screen reader reads out, or the gate's while the gate is what is open,
+     and to main itself on a page that has none. */
   if (href === '#main') {
     e.preventDefault();
-    var h = el('page').querySelector('h1');
+    var h = el('page').querySelector('h1') || (el('gate').style.display !== 'none' && el('gatehead'));
     (h || document.querySelector('main')).focus();
     return;
   }
   if (!/^\//.test(href) || /^\/(file|up|api|auth)\//.test(href)) return;
   var clean = href.split('?')[0].replace(/\/+$/, '').toLowerCase() || '/';
-  if (!ROUTES[clean]) return;
+  if (!ROUTES[clean] || !inHub()) return;
   e.preventDefault();
   go(ROUTES[clean]);
 });
@@ -184,166 +451,204 @@ function start() {
     return r.json().then(opened, function () { unreachable('its answer could not be read'); });
   }, function () { unreachable(whyWords(0)); });
 }
+/* What /api/all said, and whether any of it is new. */
+function take(d) {
+  S.me = d.me || S.me; S.level = d.level || {};
+  S.inbox = d.inbox || []; S.linked = d.linked || []; S.sessions = d.sessions || [];
+  S.records = d.records || { bans: {}, notes: {} };
+  if (d.invite) S.invite = d.invite;
+  var last = {};
+  S.sessions.forEach(function (s) {
+    s.chars = sessionNames(s, S.records.names || {}).join(', ');
+    if (!last[s.who] || sessionAt(s) > sessionAt(last[s.who])) last[s.who] = s;
+  });
+  S.sessions.forEach(function (s) { s.newest = last[s.who] === s; });
+  var now = JSON.stringify([S.me, S.level, S.inbox, S.linked, S.sessions, S.records]);
+  var fresh = now !== S.was;
+  S.was = now;
+  return fresh;
+}
 function opened(d) {
-    S.me = d.me || S.me;
-    S.titles = d.titles; S.level = d.level || {};
-    S.docs = d.docs || {}; S.docWas = d.docWas || {};
-    S.results = d.results || {}; S.files = d.files || [];
-    S.uploads = d.uploads || []; S.inbox = d.inbox || [];
-    S.linked = d.linked || []; S.invite = d.invite || '';
-    S.sessions = d.sessions || [];
-    S.records = d.records || { bans: {}, notes: {} };
-    S.news = d.news || { news: [] };
-    el('gate').style.display = 'none';
-    el('shell').style.display = 'grid';
-    chrome();
-    go(keyFor(location.pathname), false, true);
-    // A sign in that did not finish, said on the page if the hub opened
-    // signed in anyway (#4406, SIGNIN_SAID below).
-    if (SIGNIN_SAID && el('said')) el('said').textContent = SIGNIN_SAID;
+  take(d);
+  if (!inHub()) { noRole(S.me.name); return; }
+  el('gate').style.display = 'none';
+  el('shell').style.display = 'grid';
+  chrome();
+  go(keyFor(location.pathname), false, true);
+  // A sign in that did not finish, said on the page if the hub opened
+  // signed in anyway (#4406, SIGNIN_SAID below).
+  if (SIGNIN_SAID) announce(SIGNIN_SAID);
 }
 
-/* Fetches /api/all again after a staff action. A failure is the caller's to
-   say: an answer that is not ok (signed out, the site down) or a body that is
-   not JSON rejects, and nothing in S changes, so the page never shows stale
-   lists as if they were fresh (#2736). */
+/* Fetches /api/all again, and says whether anything in it changed. A failure
+   is the caller's to say: an answer that is not ok (signed out, the site
+   down) or a body that is not JSON rejects, and nothing in S changes, so the
+   page never shows stale lists as if they were fresh (#2736). */
 function refresh() {
   return api('/api/all').then(function (r) {
     if (!r.ok) throw new Error('the site answered ' + r.status);
     return r.json();
-  }).then(function (d) {
-    S.docs = d.docs || {}; S.docWas = d.docWas || {};
-    S.results = d.results || {}; S.files = d.files || [];
-    S.uploads = d.uploads || []; S.inbox = d.inbox || [];
-    S.linked = d.linked || []; S.sessions = d.sessions || [];
-    S.records = d.records || { bans: {}, notes: {} };
+  }).then(take);
+}
+
+/* THE PAGES KEEP THEMSELVES UP TO DATE (round seven): twice a minute, while
+   the tab is looked at, whatever page is open is asked for again. Live and
+   Gold and trades ask on clocks of their own. A list that could not be read
+   again stays as it was, and that is said once. */
+var KEEP_UP_MS = 30000;
+var keepUpFailed = false;
+function keepUp() {
+  if (document.hidden || !inHub()) return;
+  if (S.at === 'uploads') loadGalleryStaff();
+  if (S.at === 'economy') loadEconomy();
+  if (S.at === 'home') loadCounts();
+  if (S.at === 'live' || S.at === 'ledger') return;
+  refresh().then(function () {
+    keepUpFailed = false;
+    if (!inHub()) { location.reload(); return; }
+    fill();
+  }, function (e) {
+    if (!keepUpFailed) announce('Not updating: ' + ((e && e.message) || 'no answer from the site') + '.');
+    keepUpFailed = true;
   });
 }
+setInterval(keepUp, KEEP_UP_MS);
 
 function chrome() {
   var out = '';
   GROUPS.forEach(function (g) {
-    var keys = g.keys.map(function (u) { return ROUTES['/' + u] || u; })
-                     .filter(function (k) { return maySee(k); });
+    var keys = g.keys.filter(maySee);
     if (!keys.length) return;
-    if (g.label) out += '<div class="group">' + esc(g.label) + '</div>';
+    if (g.label) out += '<div class="grp">' + esc(g.label) + '</div>';
     keys.forEach(function (k) {
-      out += '<a class="tab" data-k="' + k + '" href="' + PATHS[k] + '">' + esc(label(k)) +
-             levelTag(k, 'key') + '</a>';
+      out += '<a class="tab" data-k="' + k + '" href="' + PATHS[k] + '">' + esc(label(k)) + levelTag(k) + '</a>';
     });
   });
   el('tabs').innerHTML = out;
 
-  el('whoami').innerHTML = inHub()
-    ? '<div class="me">Signed in as <b>' + esc(S.me.name || (S.me.admin ? 'admin' : 'staff')) +
-      '</b><br>' + (S.me.admin ? 'admin' : 'staff') + '</div>' +
-      '<button class="out" id="out">sign out</button>'
-    : '<a class="discord ghost" href="/auth/discord?back=' +
-      encodeURIComponent(location.pathname) + '">Sign in with Discord</a>' +
-      '<button class="out" id="out">sign out</button>';
-  if (S.invite) {
-    el('whoami').insertAdjacentHTML('afterbegin',
-      '<a class="discord compact" href="' + esc(S.invite) + '" target="_blank">' +
-      'Thornswood Discord</a>');
-  }
-  el('out').onclick = function () {
-    api('/api/logout', { method:'POST' }).then(function () { location.href = '/'; });
-  };
+  account(S.me.name || (S.me.admin ? 'admin' : 'staff'));
+  el('whoami').innerHTML =
+    '<span>Signed in as <b>' + esc(S.me.name || (S.me.admin ? 'admin' : 'staff')) + '</b></span>' +
+    '<span class="faint">' + (S.me.admin ? 'admin' : 'staff') + '</span>' +
+    '<div class="row">' +
+      (S.invite ? '<a class="btn small" href="' + esc(S.invite) + '" target="_blank" rel="noopener">Thornswood Discord</a>' : '') +
+      '<button class="out" id="out">sign out</button>' +
+    '</div>';
+  el('out').onclick = signOut;
 }
 
-/* ------------------------------------------------------------ getting in -- */
-/* These two once lived inside a <style> block (before hub.css), which meant
-   the browser read them as broken CSS and threw them away. drawLink and
-   drawLinked did not exist at all, so clicking either tab left whatever was
-   already on the screen there. */
-function drawLink() {
-  el('page').innerHTML = head() +
-    '<div class="doc">' + marked.parse(
-      'Getting into Thornswood goes through Discord. Not for the sake of ' +
-      'another login: it means one list decides who is allowed in, and that ' +
-      'list is the Discord server everybody is already in.\n\n' +
-      '## How it works\n\n' +
-      '1. Open the launcher and press **Connect Discord** at the bottom of the left sidebar, above Settings.\n' +
-      '2. Your browser opens, you say yes, and it closes itself.\n' +
-      '3. The launcher remembers. You do not do this again.\n\n' +
-      'From then on every time you press Play, the launcher checks with the ' +
-      'site that your Discord account is still in the server and still allowed ' +
-      'in, and only then gets what it needs to connect you.\n\n' +
-      '## What that means\n\n' +
-      '- The server password is not written down anywhere on your machine any ' +
-      'more. Nobody can pass it on, because nobody has it.\n' +
-      '- Leaving the Discord, or being banned in it, stops the next launch. ' +
-      'There is no second list to remember to update.\n' +
-      '- A ban is a ban everywhere at once: the game, this site, and the chat.\n\n' +
-      '## If the launcher says you are not linked\n\n' +
-      'Press Connect Discord again. If it says you are not in the Discord, ' +
-      (S.invite ? '[join it](' + S.invite + ') and try again.'
-                : 'ask somebody for an invite and try again.') + '\n\n' +
-      'If it says you have no role yet, say so in the Discord and somebody ' +
-      'will sort it. It takes a moment.\n\n' +
-      'If it says you are banned, you know why.'
-    ) + '</div>' +
-    (S.invite ? '<div class="mt-22"><a class="discord" href="' +
-      esc(S.invite) + '" target="_blank">Open the Thornswood Discord</a></div>' : '');
-  dressCode();
+/* What draws each page, and what puts its rows in again. */
+function draw() {
+  Array.prototype.forEach.call(el('tabs').querySelectorAll('a.tab'), function (a) {
+    var here = a.dataset.k === S.at;
+    a.className = 'tab' + (here ? ' on' : '');
+    // Said as well as coloured (#5033).
+    if (here) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
+  if (S.at === 'home')     return drawHome();
+  if (S.at === 'uploads')  return drawUploads();
+  if (S.at === 'inbox')    return drawInbox();
+  if (S.at === 'linked')   return drawLinked();
+  if (S.at === 'sessions') return drawSessions();
+  if (S.at === 'economy')  return drawEconomy();
+  if (S.at === 'ledger')   return drawLedger();
+  if (S.at === 'live')     return drawLive();
+}
+function fill() {
+  if (S.at === 'home')     return fillHome();
+  if (S.at === 'inbox')    return fillInbox();
+  if (S.at === 'linked')   return fillLinked();
+  if (S.at === 'sessions') return fillSessions();
+}
+
+/* ---------------------------------------------------------------- home -- */
+/* The counts on Home that are not in /api/all, asked for on their own. */
+var COUNTS = {};
+function loadCounts() {
+  var got = function (k) { return function (n) { COUNTS[k] = n; if (S.at === 'home') fillHome(); }; };
+  // A count that cannot be read is left off its tile; the page itself says why.
+  var gone = function (k) { return function () { delete COUNTS[k]; if (S.at === 'home') fillHome(); }; };
+  if (S.me.dev || S.me.admin) readJson('/api/gallery/pending').then(function (d) { return (d.pending || []).length; }).then(got('uploads'), gone('uploads'));
+  if (maySee('ledger')) readJson('/api/ledger?server=main&q=&flagged=1').then(function (d) {
+    return (d.rows || []).length + (d.more ? '+' : '');
+  }).then(got('ledger'), gone('ledger'));
+  if (maySee('live')) readJson('/api/staff/live?server=main&log=-1').then(function (d) { return (d.people || []).length; }).then(got('live'), gone('live'));
+}
+function countFor(k) {
+  if (k === 'uploads') return COUNTS.uploads === undefined ? '' : COUNTS.uploads ? COUNTS.uploads + ' waiting' : 'nothing waiting';
+  if (k === 'live')    return COUNTS.live === undefined ? '' : COUNTS.live + ' in the world';
+  if (k === 'ledger')  return COUNTS.ledger === undefined ? '' : COUNTS.ledger + ' flagged';
+  if (k === 'economy') return 'per hold, ' + EFIND.span + ' days';
+  if (k === 'linked')  return number(S.linked.length) + ' linked';
+  if (k === 'inbox') {
+    var open = S.inbox.filter(function (i) { return i.state === 'new'; }).length;
+    return open ? open + ' waiting' : 'nothing waiting';
+  }
+  if (k === 'sessions') return number(sessionTotals(S.sessions)) + ' in the last seven days';
+  return '';
+}
+function card(k) {
+  if (!maySee(k)) return '';
+  return '<a class="tile" href="' + PATHS[k] + '"><b>' + esc(label(k)) + ' ' + levelTag(k) + '</b>' +
+    '<span class="num">' + esc(countFor(k)) + '</span></a>';
+}
+function drawHome() {
+  el('page').innerHTML = '<h1 tabindex="-1">Hub</h1><div class="hcards" id="hcards"></div>';
+  fillHome();
+  loadCounts();
+}
+function fillHome() {
+  paint('hcards', GROUPS[1].keys.map(card).join(''));
 }
 
 /* ------------------------------------------------------ linked accounts -- */
+/*
+  One row an account, what staff did about it beside its name, and Details
+  under it for its Discord id, every note and each character. The game and
+  this page do the same acts: a note, an account ban (/banaccount), one
+  character's ban (/ban), a PK (/pk) and, for an admin, Undo PK (/unpk).
+*/
+var LKFIND = { q: '', open: {} };
+var LK_HEADS = [['Name'], ['Roles'], ['Characters'], ['First linked'], ['Last played'], ['']];
 function drawLinked() {
-  var list = S.linked.slice().sort(function (a, b) { return (b.seen || 0) - (a.seen || 0); });
-  var out = head();
-  if (!list.length) {
-    out += '<div class="empty">Nobody has linked a Discord account yet.</div>';
-  } else {
-    out += '<div class="tablewrap"><table class="board"><thead><tr>' +
-      '<th>Name</th><th>Discord id</th><th>Roles</th><th>First linked</th>' +
-      '<th>Last played</th></tr></thead><tbody>';
-    list.forEach(function (u) {
-      out += '<tr>' +
-        '<td data-label="Name"><div class="cell">' + esc(u.name || u.handle || '') + '</div></td>' +
-        '<td data-label="Discord id"><div class="cell"><code>' + esc(u.id) + '</code></div></td>' +
-        '<td data-label="Roles"><div class="cell">' + esc((u.roles || []).join(', ')) + '</div></td>' +
-        '<td data-label="First linked"><div class="cell">' +
-          (u.first ? new Date(u.first).toLocaleDateString() : '') + '</div></td>' +
-        '<td data-label="Last played"><div class="cell">' +
-          (u.played ? new Date(u.played).toLocaleString() : 'never') + '</div></td>' +
-      '</tr>' +
-      '<tr class="notesrow"><td colspan="5" data-label="Notes"><div class="cell">' +
-        linkedNotes(u, S.records, Date.now()) + linkedControls(u, S.records, Date.now(), !!S.me.admin) +
-      '</div></td></tr>';
-    });
-    out += '</tbody></table></div>';
-  }
-  var loose = looseBans(S.records, Date.now(), S.linked);
-  if (loose) out += '<h3 class="mt-22">Banned by profile</h3>' + loose;
-  var dead = deadList(S.records);
-  if (dead) out += '<h3 class="mt-22">Dead for good</h3>' + dead;
-  out += '<p class="lede mt-20">Every staff role can do these, from here or in ' +
-    'the game. <b>Ban account</b> (/banaccount) keeps every character on that account out of both ' +
-    'worlds, and stops it making new ones, until it ends. <b>Ban character</b> (/ban) keeps that ' +
-    'one character out and leaves the rest. <b>PK</b> (/pk) kills a character for good: its owner can ' +
-    'play it only in the Soul Cairn, where it is taken at once if it is in the world, it holds no ' +
-    'slot, so the account can make a new character, and nobody but its owner is told. <b>Undo PK</b> (/unpk) is for a PK made by ' +
-    'mistake and only an admin can use it: the character comes back into a free slot on its ' +
-    'account, or stays dead while every slot is taken, and the PK stays on its record with the ' +
-    'undo beside it. Anybody banned who is in the ' +
-    'world has their session ended. The <b>Banned</b> role in Discord still works too, for good. ' +
-    'Notes are for staff and nobody else sees them.</p>';
-  el('page').innerHTML = out;
-  wireLinked();
+  el('page').innerHTML = head() +
+    '<div class="row">' + finder('lkfind', 'Find', LKFIND.q) + orderControl('linked') + '<span class="dim" id="lkcount"></span></div>' +
+    '<div id="linkedlist"></div>';
+  el('lkfind').oninput = function () { LKFIND.q = this.value; fillLinked(); };
+  wireOrder('linked', fillLinked);
+  fillLinked();
 }
-
+function linkedMatches(u, rec, q) {
+  if (!q) return true;
+  return [u.name, u.handle, u.id, (u.roles || []).join(' '), (u.profiles || []).join(' '),
+          (u.profiles || []).map(function (p) { return charName(p, rec); }).join(' '),
+          ((rec.notes || {})[String(u.id)] || []).map(function (n) { return n.text; }).join(' ')
+         ].join(' ').toLowerCase().indexOf(q.toLowerCase()) >= 0;
+}
+function fillLinked() {
+  var rec = S.records || {};
+  var list = dateOrder(S.linked, 'linked', function (u) { return u.played || u.seen; })
+    .filter(function (u) { return linkedMatches(u, rec, LKFIND.q.trim()); });
+  if (el('lkcount')) el('lkcount').textContent = list.length === S.linked.length ? number(list.length) + ' linked'
+    : number(list.length) + ' of ' + number(S.linked.length);
+  var out = list.length ? table(LK_HEADS, list.map(function (u) { return linkedRow(u, rec); }).join(''))
+    : none(S.linked.length ? 'Nobody matches' : 'Nobody has linked');
+  var loose = looseBans(rec, Date.now(), S.linked);
+  if (loose) out += '<h2>Banned characters, not linked</h2>' + loose;
+  var dead = deadList(rec);
+  if (dead) out += '<h2>Dead for good</h2>' + dead;
+  if (paint('linkedlist', out)) wireLinked();
+}
 /* When a ban ends, in words. */
 function banUntil(b) {
-  return Number(b && b.until) > 0 ? 'until ' + new Date(Number(b.until)).toLocaleString() : 'for good';
+  return Number(b && b.until) > 0 ? 'until ' + when(b.until) : 'for good';
 }
-
-/* Who did it, from where and when, in brackets after a record. */
+/* Who did it, from where and when, after a record. */
 function byLine(r) {
-  return ' (by ' + esc(r.by || 'staff') + (r.from ? ', from ' + esc(r.from) : '') +
-    (r.at ? ', ' + esc(new Date(Number(r.at)).toLocaleString()) : '') + ')';
+  return ' <span class="dim">' + esc(r.by || 'staff') + (r.from ? ', from ' + esc(r.from) : '') +
+    (r.at ? ', ' + esc(when(r.at)) : '') + '</span>';
 }
-
 /* A character's name, from the game server's roster or the record, or ''. */
 function charName(pid, rec) {
   rec = rec || {};
@@ -355,38 +660,73 @@ function charName(pid, rec) {
   return (b && b.name) || '';
 }
 
-/* One character under an account (#1010): its name and profile, and whether
-   it is dead for good or banned by itself, with why, who and when. */
-function charLine(pid, rec, now) {
+/* The marks beside an account's name: its ban, and each character's ban or
+   PK. */
+function linkedPills(u, rec) {
+  var b = (rec.bans || {})[String(u.id)];
+  var out = b && b.active ? ' <span class="pill bug">Banned ' + esc(banUntil(b)) + '</span>' : '';
+  (u.profiles || []).forEach(function (pid) {
+    var pk = (rec.pk || {})[String(pid)], cb = (rec.bans || {})['p:' + pid];
+    var name = esc(charName(pid, rec) || 'profile ' + pid);
+    if (pk && !pk.undone) out += ' <span class="pill bug">PK: ' + name + '</span>';
+    else if (cb && cb.active) out += ' <span class="pill bug">' + name + ' banned ' + esc(banUntil(cb)) + '</span>';
+  });
+  return out;
+}
+/* A button on an account, or on one of its characters. The act and who it is
+   for are on it, so the same button is found again once the list is drawn. */
+function actButton(act, words, id, pid, name, bad) {
+  return '<button class="btn small' + (bad ? ' bad' : '') + '" data-act="' + act + '" data-id="' + esc(id) + '"' +
+    (pid ? ' data-pid="' + esc(pid) + '"' : '') + ' aria-label="' + esc(words + ': ' + name) + '">' + esc(words) + '</button>';
+}
+function linkedRow(u, rec) {
+  var id = String(u.id || ''), name = u.name || u.handle || id;
+  var b = (rec.bans || {})[id];
+  var notes = (rec.notes || {})[id] || [];
+  var open = !!LKFIND.open[id];
+  return '<tr>' +
+    cell('Name', '<b>' + esc(name) + '</b>' + linkedPills(u, rec) +
+      (notes.length ? '<div class="dim">' + esc(notes[0].text || '') + '</div>' : '')) +
+    cell('Roles', esc((u.roles || []).join(', '))) +
+    cell('Characters', (u.profiles || []).map(function (p) { return esc(charName(p, rec) || 'profile ' + p); }).join(', ')) +
+    cell('First linked', esc(dayOf(u.first))) +
+    cell('Last played', esc(lately(u.played))) +
+    cell('', '<div class="acts">' + actButton('note', 'Note', id, '', name) +
+      (b && b.active ? actButton('unban', 'Unban', id, '', name) : actButton('ban', 'Ban', id, '', name, true)) +
+      '<button class="btn small" data-open="' + esc(id) + '" aria-expanded="' + open + '" aria-label="Details: ' + esc(name) + '">Details</button></div>') +
+    '</tr>' +
+    (open ? '<tr class="more"><td colspan="6">' + linkedNotes(u, rec) + '</td></tr>' : '');
+}
+/* One character under an account (#1010): its name and profile, whether it
+   is banned or dead for good, what was undone, and its buttons. */
+function charLine(pid, rec, id) {
   rec = rec || {};
-  var name = charName(pid, rec);
-  var out = '<div class="char">' + (name ? esc(name) : 'Unnamed character') +
-    ' <span class="said">profile ' + esc(pid) + '</span> ';
+  var name = charName(pid, rec) || 'Unnamed character';
   var pk = (rec.pk || {})[String(pid)];
   var b = (rec.bans || {})['p:' + pid];
-  // Every earlier PK an admin undid, oldest first, then the row itself (#1010).
-  var past = pk ? (pk.history || []).concat(pk.undone ? [pk] : []) : [];
-  var was = past.map(function (h) {
-    return '<div class="said">PK ' + esc(h.why || '') + byLine(h) + (h.undone
-      ? ', undone by an admin: ' + esc(h.undone.why || '') + byLine(h.undone) : '') + '</div>';
-  }).join('');
+  var out = '<div class="char"><b>' + esc(name) + '</b> <span class="faint">profile ' + esc(pid) + '</span> ';
   if (pk && !pk.undone) {
-    out += '<span class="pill fail">Dead for good (PK)</span> ' + esc(pk.why || '') + byLine(pk);
+    out += '<span class="pill bug">Dead for good (PK)</span> ' + esc(pk.why || '') + byLine(pk);
   } else if (b && b.active) {
-    out += '<span class="pill fail">Character banned ' + esc(banUntil(b)) + '</span> ' +
-      esc(b.why || '') + byLine(b);
+    out += '<span class="pill bug">Character banned ' + esc(banUntil(b)) + '</span> ' + esc(b.why || '') + byLine(b);
   } else if (b) {
-    out += '<span class="said">A character ban ' + esc(banUntil(b)) + ' has ended: ' + esc(b.why || '') + '</span>';
+    out += '<span class="dim">Character ban ended ' + esc(when(b.until)) + ': ' + esc(b.why || '') + '</span>';
   }
-  return out + was + '</div>';
+  if (id) {
+    out += ' <span class="acts">' + (pk && !pk.undone
+      ? (S.me.admin ? actButton('unpk', 'Undo PK', id, pid, name) : '')
+      : (b && b.active ? actButton('unban', 'Unban character', id, pid, name) : actButton('ban', 'Ban character', id, pid, name, true)) +
+        actButton('pk', 'PK', id, pid, name, true)) + '</span>';
+  }
+  // Every PK that was undone stays on the record, with the undo beside it.
+  var past = pk ? (pk.history || []).concat(pk.undone ? [pk] : []) : [];
+  return out + past.map(function (h) {
+    return '<div class="dim past">PK ' + esc(h.why || '') + byLine(h) + (h.undone
+      ? ', undone: ' + esc(h.undone.why || '') + byLine(h.undone) : '') + '</div>';
+  }).join('') + '</div>';
 }
-
-/* The Notes line under one account (#412, #1010): the account's ban if there
-   is one, each of its characters with a PK or a ban of its own, then every
-   staff note, newest first, each with who wrote it and when. */
 /* The other accounts that played from one of this account's PCs in the
-   last 30 days (the site's pcs.js), by name where the list has one. A
-   shared family PC looks the same, so it is said, never acted on. */
+   last 30 days (pcs.js, #6278), by name. */
 function pcLine(u) {
   var others = (u && u.sharesPc) || [];
   if (!others.length) return '';
@@ -394,295 +734,155 @@ function pcLine(u) {
     var o = (S.linked || []).filter(function (x) { return String(x.id) === String(id); })[0];
     return esc((o && (o.name || o.handle)) || 'not linked now') + ' (<code>' + esc(id) + '</code>)';
   });
-  return '<div class="said">Played from the same PC as ' + names.join(', ') + ' in the last 30 days.</div>';
+  return '<div><span class="lbl">Same PC, last 30 days</span> ' + names.join(', ') + '</div>';
 }
-
-function linkedNotes(u, rec, now) {
+/* Everything under one account's Details (#412, #1010). */
+function linkedNotes(u, rec) {
   rec = rec || { bans: {}, notes: {} };
   var id = String(u && u.id || '');
   var b = (rec.bans || {})[id];
-  var notes = (rec.notes || {})[id] || [];
-  var chars = (u && u.profiles) || [];
-  var out = '<div class="notes"><b>Notes</b>';
+  var out = '<div class="notes"><div><span class="lbl">Discord id</span> <code>' + esc(id) + '</code></div>';
   if (b && b.active) {
-    out += '<div class="ban pill fail">Account banned ' + esc(banUntil(b)) + ', every character on it: ' +
-      esc(b.why || '') + byLine(b) + '</div>';
+    out += '<div><span class="pill bug">Account banned ' + esc(banUntil(b)) + '</span> ' + esc(b.why || '') + byLine(b) + '</div>';
   } else if (b) {
-    out += '<div class="said">An account ban ' + esc(banUntil(b)) + ' has ended: ' + esc(b.why || '') +
-      ' (by ' + esc(b.by || 'staff') + ')</div>';
+    out += '<div class="dim">Account ban ended ' + esc(when(b.until)) + ': ' + esc(b.why || '') + byLine(b) + '</div>';
   }
-  chars.forEach(function (pid) { out += charLine(pid, rec, now); });
+  ((u && u.profiles) || []).forEach(function (pid) { out += charLine(pid, rec, id); });
   out += pcLine(u);
-  if (!notes.length && !b) out += ' <span class="said">no notes yet</span>';
-  notes.forEach(function (n) {
-    out += '<div class="note">' + esc(n.text || '') + ' <span class="said">(' +
-      esc(n.by || 'staff') + ', ' + esc(new Date(Number(n.at) || 0).toLocaleString()) +
-      (n.from ? ', ' + esc(n.from) : '') + ')</span></div>';
+  ((rec.notes || {})[id] || []).forEach(function (n) {
+    out += '<div class="note"><span class="lbl">Note</span> ' + esc(n.text || '') + byLine(n) + '</div>';
   });
   return out + '</div>';
 }
-
-/* How long a ban lasts, staff's choice, for good included. A select's options
-   are not its name, so what it sets is said as its label (#4361). */
-function lengthPick(key, label) {
-  var lengths = [['30', '30 minutes'], ['120', '2 hours'], ['1440', '1 day'], ['4320', '3 days'],
-                 ['10080', '1 week'], ['43200', '30 days'], ['0', 'for good']];
-  return '<select class="banlen" data-id="' + key + '" aria-label="' + label + '">' +
-    lengths.map(function (l) { return '<option value="' + l[0] + '">' + l[1] + '</option>'; }).join('') +
-    '</select>';
-}
-
-/* A note and the account's ban for one account, then for each of its
-   characters a ban of its own and PK (#1010). A dead character offers Undo
-   PK to an admin and says so to the other staff roles (29 September). */
-function linkedControls(u, rec, now, admin) {
-  rec = rec || {};
-  var raw = String(u && u.id || '');
-  var id = esc(raw);
-  var b = (rec.bans || {})[raw];
-  /* A placeholder is not a name a screen reader says, and it goes as soon as
-     something is typed, so each field carries its own label too (#4361). */
-  var out = '<div class="bar notesbar">' +
-    '<input class="notetext" data-id="' + id + '" placeholder="A note for staff" aria-label="A note for staff on this account">' +
-    '<button class="btn small" data-act="note" data-id="' + id + '">Add note</button>' +
-    lengthPick(id, 'How long the account ban lasts') +
-    '<input class="banwhy" data-id="' + id + '" placeholder="Why the account is banned" aria-label="Why the account is banned">' +
-    '<button class="btn small" data-act="ban" data-id="' + id + '">Ban account</button>' +
-    (b && b.active ? '<button class="btn small" data-act="unban" data-id="' + id + '">Lift account ban</button>' : '') +
-    '</div>';
-  ((u && u.profiles) || []).forEach(function (pid) {
-    var key = id + ':' + esc(pid);
-    var name = charName(pid, rec) || ('profile ' + pid);
-    var pk = (rec.pk || {})[String(pid)];
-    var cb = (rec.bans || {})['p:' + pid];
-    if (pk && !pk.undone) {
-      out += '<div class="bar notesbar charbar"><span class="said">' + esc(name) + ' is dead for good.</span>' +
-        (admin
-          ? '<input class="unpkwhy" data-id="' + key + '" placeholder="Why the PK is undone" aria-label="Why the PK of ' + esc(name) + ' is undone">' +
-            '<button class="btn small" data-act="unpk" data-id="' + id + '" data-pid="' + esc(pid) + '" data-name="' + esc(name) + '">Undo PK</button>'
-          : ' <span class="said">Only an admin can undo a PK.</span>') +
-        '</div>';
-      return;
-    }
-    out += '<div class="bar notesbar charbar"><span class="said">' + esc(name) + '</span>' +
-      lengthPick(key, 'How long the ban on ' + esc(name) + ' lasts') +
-      '<input class="banwhy" data-id="' + key + '" placeholder="Why, for a ban or a PK" aria-label="Why, for a ban or a PK of ' + esc(name) + '">' +
-      '<button class="btn small" data-act="ban" data-id="' + id + '" data-pid="' + esc(pid) + '">Ban character</button>' +
-      (cb && cb.active ? '<button class="btn small" data-act="unban" data-id="' + id + '" data-pid="' + esc(pid) + '">Lift character ban</button>' : '') +
-      '<button class="btn small" data-act="pk" data-id="' + id + '" data-pid="' + esc(pid) + '" data-name="' + esc(name) + '">PK</button>' +
-      '</div>';
-  });
-  return out;
-}
-
 /* Bans held against a profile no linked account holds (made in the game). */
 function looseBans(rec, now, linked) {
   var bans = (rec || {}).bans || {};
   var held = {};
   (linked || []).forEach(function (u) { ((u && u.profiles) || []).forEach(function (n) { held[String(n)] = true; }); });
-  var out = '';
+  var rows = '';
   Object.keys(bans).forEach(function (k) {
     var b = bans[k];
     if (k.indexOf('p:') !== 0 || !b || !b.active || held[k.slice(2)]) return;
-    out += '<div class="note">Profile ' + esc(k.slice(2)) + (b.name ? ' (' + esc(b.name) + ')' : '') +
-      ': banned ' + esc(banUntil(b)) + ': ' + esc(b.why || '') + ' <span class="said">(by ' +
-      esc(b.by || 'staff') + ')</span></div>';
+    rows += '<tr>' + cell('Character', esc(b.name || 'Unnamed character') + ' <span class="faint">profile ' + esc(k.slice(2)) + '</span>') +
+      cell('Banned', esc(banUntil(b))) + cell('Why', esc(b.why || '')) + cell('By', byLine(b)) + '</tr>';
   });
-  return out;
+  return rows && table([['Character'], ['Banned'], ['Why'], ['By']], rows);
 }
-
 /* Every character dead for good, newest first, so staff can find them for an event. */
 function deadList(rec) {
   var pk = (rec || {}).pk || {};
   var keys = Object.keys(pk).filter(function (k) { return pk[k] && !pk[k].undone; })
     .sort(function (a, b) { return (Number(pk[b].at) || 0) - (Number(pk[a].at) || 0); });
-  var out = '';
-  keys.forEach(function (k) {
-    var r = pk[k] || {};
-    out += '<div class="note">' + esc(charName(k, rec) || 'Unnamed character') +
-      ' <span class="said">profile ' + esc(k) + (r.account ? ', Discord ' + esc(r.account) : '') + '</span>: ' +
-      esc(r.why || '') + ' <span class="said">' + byLine(r) + '</span></div>';
-  });
-  return out;
+  return keys.length ? table([['Character'], ['Discord id'], ['Why'], ['By']], keys.map(function (k) {
+    var r = pk[k];
+    return '<tr>' + cell('Character', esc(charName(k, rec) || 'Unnamed character') + ' <span class="faint">profile ' + esc(k) + '</span>') +
+      cell('Discord id', r.account ? '<code>' + esc(r.account) + '</code>' : '') +
+      cell('Why', esc(r.why || '')) + cell('By', byLine(r)) + '</tr>';
+  }).join('')) : '';
 }
-
+/* How long a ban lasts, staff's choice, for good included. A select's
+   options are the whole list, so there is no length to type. */
+var BAN_LENGTHS = [['30', '30 minutes'], ['120', '2 hours'], ['1440', '1 day'], ['4320', '3 days'],
+                   ['10080', '7 days'], ['43200', '30 days'], ['0', 'For good']];
 function wireLinked() {
-  var page = el('page');
-  if (!page || !page.querySelectorAll) return;
-  var pick = function (cls, id) {
-    var all = page.querySelectorAll('.' + cls);
-    for (var i = 0; i < all.length; i++) if (all[i].getAttribute('data-id') === id) return all[i];
-    return null;
-  };
-  var bs = page.querySelectorAll('button[data-act]');
-  for (var i = 0; i < bs.length; i++) {
-    bs[i].onclick = function () {
-      var act = this.getAttribute('data-act'), id = this.getAttribute('data-id');
-      var pid = this.getAttribute('data-pid') || '';
-      var key = pid ? id + ':' + pid : id;
-      var bodyOf = { id: id };
-      if (pid) bodyOf.profileId = Number(pid);
-      if (act === 'note') bodyOf.text = (pick('notetext', id) || {}).value || '';
-      if (act === 'ban') {
-        var length = pick('banlen', key), rawLength = length && length.value;
-        if (typeof rawLength !== 'string' || !/^(0|[1-9][0-9]*)$/.test(rawLength) || !isFinite(Number(rawLength))) {
-          alert('Choose a whole number of minutes, or 0 for good.');
-          return;
-        }
-        bodyOf.minutes = Number(rawLength);
-        bodyOf.why = (pick('banwhy', key) || {}).value || '';
-        if (!bodyOf.why.trim()) { alert('Say why they are banned.'); return; }
-      }
-      if (act === 'pk') {
-        bodyOf.why = (pick('banwhy', key) || {}).value || '';
-        if (!bodyOf.why.trim()) { alert('Say why the character dies.'); return; }
-        if (!confirm('PK ' + (this.getAttribute('data-name') || 'this character') + '? It dies for good and ' +
-                     'can be played only in the Soul Cairn. Only an admin can undo it.')) return;
-      }
-      if (act === 'unpk') {
-        bodyOf.why = (pick('unpkwhy', key) || {}).value || '';
-        if (!bodyOf.why.trim()) { alert('Say why the PK is undone.'); return; }
-        if (!confirm('Undo the PK of ' + (this.getAttribute('data-name') || 'this character') + '? It can be ' +
-                     'played again from a free slot on its account. The PK stays on its record.')) return;
-      }
-      if (act === 'note' && !bodyOf.text.trim()) return;
-      /* Who it was done to, for the words said once it is done (#4421). */
-      var acct = S.linked.filter(function (u) { return String(u && u.id) === id; })[0];
-      var who = pid ? (this.getAttribute('data-name') || charName(pid, S.records) || 'profile ' + pid)
-                    : ((acct && (acct.name || acct.handle)) || 'Discord ' + id);
-      // The site's own sentence when it has one, else its short error (#4187):
-      // "that is your own account", "staff only" and the rest came only as
-      // error and never reached staff. taken is set once the site has done
-      // it, so a refresh that fails after that says the lists are old rather
-      // than that nothing happened.
-      var said = '', taken = false;
-      api('/api/staff/' + act, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-                                  body: JSON.stringify(bodyOf) })
-        .then(function (r) {
-          return r.json().catch(function () { return {}; }).then(function (j) {
-            said = siteSaid(j);
-            if (!r.ok) throw 0;
-            taken = true;
-            return refresh();
-          });
-        })
-        .then(function () {
-          // Drawn again, so focus goes back to the same button, or another on
-          // the same account or character when that one is gone (#4421).
-          drawLinked();
-          linkedFocus(act, id, pid);
-          announce({ note: 'Note added for ', ban: 'Banned ', unban: 'Ban lifted for ', pk: 'PK done for ',
-                     unpk: 'PK undone for ' }[act] + who + '.');
-        })
-        .catch(function (e) {
-          if (taken) {
-            alert('That was done, but the lists could not be fetched again (' +
-                  ((e && e.message) || 'no answer from the site') +
-                  '), so this page still shows them as they were. Reload the page to see it.');
-            return;
-          }
-          alert(said || 'The site did not take that.');
-        });
+  var page = el('linkedlist');
+  each(page, '[data-open]', function (b) {
+    b.onclick = function () {
+      var id = b.dataset.open;
+      if (LKFIND.open[id]) delete LKFIND.open[id]; else LKFIND.open[id] = true;
+      fillLinked();
     };
-  }
+  });
+  each(page, 'button[data-act]', function (b) {
+    b.onclick = function () { staffAsk(b.dataset.act, b.dataset.id, b.dataset.pid || ''); };
+  });
 }
-
+/* The popup for one act on one account, or on one of its characters. */
+function staffAsk(act, id, pid) {
+  var acct = S.linked.filter(function (u) { return String(u && u.id) === id; })[0] || {};
+  var who = pid ? charName(pid, S.records) || 'profile ' + pid : acct.name || acct.handle || 'Discord ' + id;
+  var body = { id: id };
+  if (pid) body.profileId = Number(pid);
+  var why = field('boxwhy', 'Why', '<input class="in" id="boxwhy" autocomplete="off">');
+  var o = {
+    note:  { title: 'Note on ' + who, go: 'Save', said: 'Note added for ' + who + '.',
+             body: '<textarea class="in" id="boxtext" aria-label="A note for staff" placeholder="A note for staff"></textarea>' },
+    ban:   { title: 'Ban ' + who, go: 'Ban', bad: true, said: 'Banned ' + who + '.',
+             body: '<div class="form">' + field('boxlen', 'Length', picker('boxlen', 'Length', BAN_LENGTHS, '1440')) + why + '</div>' },
+    unban: { title: 'Unban ' + who + '?', go: 'Unban', said: 'Ban lifted for ' + who + '.' },
+    pk:    { title: 'PK ' + who, sub: 'Dead for good.', go: 'PK', bad: true, said: 'PK done for ' + who + '.', body: '<div class="form">' + why + '</div>' },
+    unpk:  { title: 'Undo the PK of ' + who, go: 'Undo PK', said: 'PK undone for ' + who + '.', body: '<div class="form">' + why + '</div>' }
+  }[act];
+  if (!o) return;
+  o.send = function () {
+    if (act === 'note') {
+      body.text = el('boxtext').value;
+      if (!body.text.trim()) return 'Write the note.';
+    }
+    if (act === 'ban') {
+      // Whole minutes, or 0 for good; anything else is not sent (#5512).
+      var length = el('boxlen') && el('boxlen').value;
+      if (typeof length !== 'string' || !/^(0|[1-9][0-9]*)$/.test(length)) return 'Choose a length.';
+      body.minutes = Number(length);
+    }
+    if (el('boxwhy')) {
+      body.why = el('boxwhy').value;
+      if (!body.why.trim()) return 'Say why.';
+    }
+    return send('/api/staff/' + act, body).then(function () {
+      /* Two steps, and each says its own failure (#2736): the act itself,
+         and reading the lists again. A failure in the second must not say
+         the act was not done. */
+      return refresh().then(function () { return o.said; }, function (e) {
+        return o.said + ' The list could not be read again (' + ((e && e.message) || 'no answer from the site') + ').';
+      });
+    });
+  };
+  o.done = function () { fillLinked(); linkedFocus(act, id, pid); };
+  ask(o);
+}
 /* The button this action was pressed on, drawn again: the same act on the
-   same account or character, or failing that any button for it, or the
-   page's heading (#4421). */
+   same account or character, or another of its buttons when that act is gone
+   (a lifted ban, a PK), or the page's heading (#4421). */
 function linkedFocus(act, id, pid) {
   var page = el('page');
   if (!page) return;
-  var bs = Array.prototype.slice.call(page.querySelectorAll('button[data-act]'));
-  var mine = bs.filter(function (b) {
+  var mine = Array.prototype.slice.call(page.querySelectorAll('button[data-act]')).filter(function (b) {
     return b.getAttribute('data-id') === id && (b.getAttribute('data-pid') || '') === pid;
   });
-  var hit = mine.filter(function (b) { return b.getAttribute('data-act') === act; })[0] || mine[0] ||
+  var hit = mine.filter(function (b) { return b.getAttribute('data-act') === act; })[0] || mine[1] || mine[0] ||
             page.querySelector('h1');
   if (hit) hit.focus();
 }
 
 /* ------------------------------------------------------- play sessions -- */
 /*
-  One row a session, as the launcher reported it: a start when the game was
-  started and an end when it closed. A row with no end is somebody still
-  playing, or a machine that never got the end out. That is open, not broken,
-  and the page says so in those words.
-
-  The note is the sheet part. A staff member types what was tested against the
-  session it happened in, and it saves on its own.
+  Every session, newest first, one row each: who, as whom, on which build,
+  where they got to, when and for how long, and its logs behind a button.
+  The launcher sends both ends, so a row appears as somebody starts and fills
+  in when they stop.
 */
 function forMins(m) {
-  var n = Number(m) || 0;
+  var n = Math.floor(Number(m) || 0);
   if (n < 1) return 'under a minute';
-  if (n < 60) return Math.round(n) + ' min';
-  var h = n / 60;
-  return (h < 10 ? h.toFixed(1) : String(Math.round(h))) + ' hours';
+  return n < 60 ? n + ' min' : Math.floor(n / 60) + ' h ' + (n % 60) + ' min';
 }
 function sessionAt(s) { return s.start || s.end || 0; }
-/* No end means the game has not closed, or the closing word never reached the
-   site. Either way the session is open and the page says open. */
+/* No end means the game has not closed, or the closing word never reached
+   the site. It is said to be playing only while that is likely: the
+   person's newest session, begun within the last day. */
 function sessionOpen(s) { return !s.end; }
-
-/*
-  The week's totals, counting only the sessions that reported an end.
-
-  A row with no end carries no minutes, so counting it raised the session and
-  the people counts while the hours stayed where they were, and the three
-  numbers on one screen disagreed with each other. Open rows are counted on
-  their own and said separately, which is the honest shape: this is what was
-  played, and this many rows never reported an end.
-*/
+function sessionPlaying(s) {
+  return sessionOpen(s) && s.newest !== false && !!s.start && Date.now() - s.start < 86400000;
+}
+/* How many sessions the last seven days hold, for Home's tile. */
 function sessionTotals(list) {
   var week = Date.now() - 7 * 86400000;
-  var n = 0, mins = 0, open = 0, who = {};
-  list.forEach(function (s) {
-    if (sessionAt(s) < week) return;
-    if (sessionOpen(s)) { open++; return; }
-    n++;
-    mins += Number(s.minutes) || 0;
-    if (s.who) who[s.who] = true;
-  });
-  return { n:n, mins:mins, open:open, people:Object.keys(who).length };
+  return list.filter(function (s) { return sessionAt(s) >= week; }).length;
 }
-
-/*
-  One entry a person, newest first by when they last played.
-
-  Total playtime counts only the sessions that reported an end, for the same
-  reason the week's totals do: a row with no end carries no minutes, and
-  counting it would make the hours disagree with the session count on the same
-  card. Open rows are counted separately and said separately.
-
-  The name is taken from the newest row that carries one. The list is sorted
-  newest first before this runs, so the first one wins, and somebody who
-  changed their Discord name shows the name they have now rather than the one
-  they had on their first session.
-*/
-function sessionPeople(list) {
-  var by = {}, order = [];
-  list.forEach(function (s) {
-    var k = String(s.who || '');
-    if (!k) return;
-    if (!by[k]) { by[k] = { who:k, name:'', mins:0, last:0, open:0, rows:[] }; order.push(k); }
-    var p = by[k];
-    if (!p.name && s.name) p.name = s.name;
-    if (sessionOpen(s)) p.open++; else p.mins += Number(s.minutes) || 0;
-    var at = sessionAt(s);
-    if (at > p.last) p.last = at;
-    p.rows.push(s);
-  });
-  return order.map(function (k) { return by[k]; })
-              .sort(function (a, b) { return b.last - a.last; });
-}
-
-/*
-  One session's logs, behind a button.
-
-  Not fetched with the page. Most sessions are never opened and a log set is
-  up to a megabyte, so the page would carry tens of megabytes nobody reads.
-  One request per session, when somebody asks for it.
-*/
+/* A session's logs are not fetched with the page. Most are never opened and
+   a log set is up to a megabyte, so the page would carry tens of megabytes
+   nobody reads. */
 function bytesFor(n) {
   var b = Number(n) || 0;
   if (b < 1024) return b + ' B';
@@ -694,20 +894,14 @@ function bytesFor(n) {
    what it already has. No round trip, and it works for the server slice too,
    which was never a file anywhere. */
 function downloadBlob(name, blob) {
-  try {
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    // Neither throws: the link was made and put in the page just above.
-    setTimeout(function () { URL.revokeObjectURL(a.href); document.body.removeChild(a); }, 0);
-  } catch (e) { saidNow('could not download'); }
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); document.body.removeChild(a); }, 0);
 }
 
-function downloadText(name, text) {
-  downloadBlob(name, new Blob([text], { type: 'text/plain;charset=utf-8' }));
-}
 
 /* --------------------------------------------------- download all (zip) -- */
 /*
@@ -919,826 +1113,277 @@ function sessionZipStem(sid, row) {
   return stem.replace(/[^A-Za-z0-9._-]/g, '-');
 }
 
-/* The Download all button: ask for the session, zip what comes back, save it. */
+/* Download zip: ask for the session, zip what comes back, save it. */
 function downloadSessionZip(b) {
   var sid = b.dataset.s, who = b.dataset.w;
-  var row = null;
-  for (var i = 0; i < S.sessions.length; i++) {
-    if (S.sessions[i].session === sid) { row = S.sessions[i]; break; }
-  }
-  var was = b.textContent;
-  b.disabled = true;
-  b.textContent = 'Fetching...';
-  api('/api/session-logs?session=' + encodeURIComponent(sid) + '&who=' + encodeURIComponent(who))
-    .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
-    .then(function (d) {
-      b.disabled = false;
-      b.textContent = was;
-      var files = sessionFiles(d, row);
-      if (!files.length) { saidNow('nothing to download for that session'); return; }
-      var prov = provenanceText(sid, d);
-      if (prov) files.push({ name: 'provenance.txt', text: prov });
-      var stem = sessionZipStem(sid, row);
-      files.forEach(function (f) { f.name = stem + '/' + f.name; });
-      var when = (d.sent && d.sent.at) || (row && (row.end || row.start)) || Date.now();
-      downloadBlob(stem + '.zip', new Blob([zipStore(files, when)], { type: 'application/zip' }));
-      saidNow('downloaded ' + files.length + ' file(s) in ' + stem + '.zip');
-    })
-    .catch(function (e) {
-      b.disabled = false;
-      b.textContent = was;
-      saidNow(e === 404 ? 'the site has no record of that session' : 'could not fetch the logs');
-    });
+  var row = sessionOf(sid);
+  busy(b, true);
+  readJson('/api/session-logs?session=' + encodeURIComponent(sid) + '&who=' + encodeURIComponent(who)).then(function (d) {
+    var files = sessionFiles(d, row);
+    if (!files.length) return logSay('Nothing to download for that session.', true);
+    var prov = provenanceText(sid, d);
+    if (prov) files.push({ name: 'provenance.txt', text: prov });
+    var stem = sessionZipStem(sid, row);
+    files.forEach(function (f) { f.name = stem + '/' + f.name; });
+    var when = (d.sent && d.sent.at) || (row && (row.end || row.start)) || Date.now();
+    downloadBlob(stem + '.zip', new Blob([zipStore(files, when)], { type: 'application/zip' }));
+    logSay('Downloaded ' + files.length + ' files in ' + stem + '.zip.');
+  }).catch(function (e) { logSay('Not downloaded: ' + ((e && e.message) || 'the logs could not be read') + '.', true); })
+    .then(function () { busy(b, false); });
 }
-
-/* Every log kept for this session, so the download names cannot collide and
-   the click handlers have something to read. Keyed by session id. */
-var LOGS = {};
-
-function logFileHtml(sid, name, text) {
-  var clock = /^server-(dev|main)\.log$/.test(name)
-    ? 'Stamps ending in Z are UTC receipt times. Older stamps without an offset use the server\'s local time.'
-    : /^launcher\.log(?:\.1)?$/.test(name)
-      ? 'Stamps ending in Z are UTC. Older stamps without an offset use that PC\'s local time.' : '';
-  return '<details class="logf">' +
-    '<summary>' +
-      '<span class="chev">&#9654;</span>' +
-      '<span class="nm">' + esc(name) + '</span>' +
-      '<span class="sz">' + esc(bytesFor(text.length)) + '</span>' +
-      '<button class="btn small dl" data-s="' + esc(sid) + '" data-n="' + esc(name) + '">Download</button>' +
-    '</summary>' +
-    (clock ? '<div class="said">' + esc(clock) + '</div>' : '') +
-    '<pre>' + esc(text) + '</pre>' +
-  '</details>';
-}
-
 /*
-  What the launcher itself was unhappy about, with MORE than its own window
-  shows.
-
-  The launcher shows the sentence and a Fix button, which is the right amount
-  in front of somebody who just wants to play. The Issue behind it always
-  carried more: which plugin, whether the file is absent or merely the wrong
-  bytes, and the size, CRC and manifest index the server expected. That detail
-  is noise on the launcher and is the whole point here, where the person is
-  not in the room to be asked.
+  WHAT THE LAUNCHER SAID WAS WRONG as the session ended: its blockers and
+  warnings, with the plugin, size and crc the server wanted, which the
+  launcher's own window does not show, and the readiness checks that had not
+  passed.
 */
 function issuesHtml(row) {
-  var issues = row.issues || [];
-  var checks = row.checks || [];
-  if (!issues.length && !checks.length) return '';
-
-  var blocking = issues.filter(function (i) { return i.blocking; }).length;
-  var out = '<div class="issues"><div class="ihead">' +
-    'The launcher at the end of this session: ' +
-    (blocking ? blocking + ' blocker(s)' : 'no blockers') +
-    (issues.length - blocking ? ', ' + (issues.length - blocking) + ' warning(s)' : '') +
-    (checks.length ? ', ' + checks.length + ' check(s) not passing' : '') +
-    '</div>';
-
-  issues.forEach(function (i) {
+  var out = '';
+  var line = function (kind, words, text, d) {
+    out += '<div><span class="pill ' + kind + '">' + words + '</span> ' + esc(text) + (d ? ' <span class="dim">' + esc(d) + '</span>' : '') + '</div>';
+  };
+  (row.issues || []).forEach(function (i) {
     var d = [];
     if (i.plugin) d.push(i.plugin);
-    if (i.absent) d.push('not in Data at all');
-    else if (i.plugin) d.push('the file is there and the bytes are not the server\'s');
-    if (i.wantSize) d.push('server wants ' + Number(i.wantSize).toLocaleString() + ' bytes');
+    if (i.absent) d.push('not in Data');
+    else if (i.plugin) d.push('not the server\'s file');
+    if (i.wantSize) d.push('server wants ' + number(i.wantSize) + ' bytes');
     if (i.wantCrc) d.push('crc ' + (i.wantCrc >>> 0).toString(16));
     if (i.wantIndex) d.push('manifest index ' + i.wantIndex);
-    out += '<div class="i ' + (i.blocking ? 'blk' : 'wrn') + '">' +
-      '<span class="t">' + (i.blocking ? '<span class="pill fail">blocker</span> ' :
-                                         '<span class="pill warn">warning</span> ') +
-      esc(i.text) + '</span>' +
-      (d.length ? '<span class="d">' + esc(d.join('  ')) + '</span>' : '') +
-    '</div>';
+    line(i.blocking ? 'bug' : 'report', i.blocking ? 'blocker' : 'warning', i.text, d.join(', '));
   });
-
-  checks.forEach(function (c) {
-    out += '<div class="i wrn">' +
-      '<span class="t"><span class="pill warn">check</span> ' + esc(c.name) + '</span>' +
-      (c.detail ? '<span class="d">' + esc(c.detail) + '</span>' : '') +
-    '</div>';
-  });
-
-  return out + '</div>';
+  (row.checks || []).forEach(function (c) { line('report', 'check', c.name, c.detail); });
+  return out && '<div class="issues">' + out + '</div>';
 }
-
-function drawLogs(box, sid, d) {
-  var out = '';
-
-  /* The row this belongs to, for the launcher's own blockers and warnings,
-     which came with the logs and live on the row rather than in the log set. */
-  var row = null;
-  for (var i = 0; i < S.sessions.length; i++) {
-    if (S.sessions[i].session === sid) { row = S.sessions[i]; break; }
-  }
-
-  /* The line that decided the colour, first, because it is the reason
-     somebody opened this. */
-  if (row && row.trouble && row.troubleLine) {
-    out += '<div class="issues"><div class="ihead">' +
-      (row.troubleAt === 'warn' ? 'Why this session is yellow' : 'Why this session is red') +
-      '</div><div class="i ' + (row.troubleAt === 'warn' ? 'wrn' : 'blk') + '">' +
-      '<span class="t">' + esc(row.trouble) + '</span>' +
-      '<span class="d">' + esc(row.troubleFile || '') + '</span>' +
-      '<span class="d">' + esc(row.troubleLine) + '</span>' +
-    '</div></div>';
-  }
-
-  /* A crash staff have looked at (#2319). The crash snapshot, when the
-     person turned snapshots on, stays on their PC until this is marked (two
-     at most), and their launcher deletes it at a Play after that. */
-  if (row && row.troubleFile === 'crash.log') {
-    out += '<div class="prov">' +
-      (row.looked
-        ? '<b>looked at by</b> ' + esc(row.lookedBy || 'unknown') +
-          '  <b>at</b> ' + esc(row.lookedAt ? sessionTime(row.lookedAt) : 'unknown')
-        : '<b>nobody has marked this crash looked at</b>') +
-      '<br><span class="said">If they have crash snapshots turned on, their launcher keeps this ' +
-      'crash\'s snapshot until it is marked looked at here, two at most, and deletes it at a Play ' +
-      'after that. Mark it once nobody needs the snapshot.</span>' +
-      '<div class="mt-9">' +
-        '<button class="btn small lookedBtn' + (row.looked ? ' on' : '') + '" ' +
-          'data-s="' + esc(row.session) + '" data-w="' + esc(row.who || '') + '">' +
-          (row.looked ? 'Looked at, take the mark off' : 'Mark this crash looked at') + '</button>' +
-      '</div>' +
-    '</div>';
-  }
-
-  if (row) out += issuesHtml(row);
-
-  /* Where this came from, because the point of keeping it is to be able to
-     say so later. A second set having been tried is worth shouting about. */
-  if (d.sent) {
-    /*
-      WHAT KEEPING IS FOR, WHEN YOU CAN ALREADY DOWNLOAD, which is a fair
-      question and the button did not answer it.
-
-      Download gives you a copy on your own machine. That copy is a plain file:
-      anybody could have edited it, and it carries nothing that says otherwise.
-      Keeping holds the copy ON THE SERVER past the one year everything else
-      ages out at, and that is the copy with the checksum, the Discord id taken
-      off the signed ticket, and the refusal to be written over. It is the one
-      worth pointing at when somebody disputes what happened.
-
-      So: download to read it or send it to somebody. Keep so that in fourteen
-      months the authoritative copy is still there to check it against.
-    */
-    out += '<div class="prov">' +
-      '<b>sent by</b> ' + esc(d.sent.who || 'unknown') +
-      '  <b>at</b> ' + esc(d.sent.at ? sessionTime(d.sent.at) : 'unknown') +
-      '  <b>size</b> ' + esc(bytesFor(d.sent.bytes)) +
-      (d.sent.resent
-        ? '<br><span class="warn">A further set was sent for this session ' +
-          esc(d.sent.resent) + ' time(s) and refused. The first set is what is kept.</span>'
-        : '') +
-      '<br><span class="said">Downloading gives you a copy that anybody could ' +
-      'have edited. This one carries a checksum and the id off the signed ticket, ' +
-      'and cannot be written over. Everything ages out after a year unless it is held.</span>' +
-      '<div class="mt-9">' +
-        '<button class="btn small keepBtn' + (d.keep ? ' on' : '') + '" ' +
-          'data-s="' + esc(d.session) + '" data-w="' + esc(d.sent.who || '') + '">' +
-          (d.keep ? 'Held, stop holding it' : 'Hold this past the year') + '</button>' +
-      '</div>' +
-      '</div>';
-  }
-
-  var names = Object.keys(d.client || {});
-  LOGS[sid] = {};
-  names.forEach(function (n) { LOGS[sid][n] = d.client[n]; });
-
-  if (names.length) {
-    names.forEach(function (n) { out += logFileHtml(sid, n, d.client[n]); });
-  } else {
-    out += '<div class="none">No logs came from that machine. The launcher sends them ' +
-      'as the game closes, so a session from before that was added, or one whose ' +
-      'launcher never came back, has none.</div>';
-  }
-
-  var srv = (d.server || []).join('\n');
-  if (srv) {
-    var sn = serverLogName(d);
-    LOGS[sid][sn] = srv;
-    out += logFileHtml(sid, sn, srv);
-  } else {
-    out += '<div class="none">Nothing in the game server\'s log for that window' +
-      (d.serverWhy ? ': ' + esc(d.serverWhy) : '.') + '</div>';
-  }
-
-  /*
-    WHAT THEY SAID, IN THIS SESSION, here with the rest of it.
-
-    This was a page of its own: the whole chat log, a day at a time, for
-    everybody at once. Answering "what did this person do" meant reading a
-    session here, working out when it ran, going to that page, picking the
-    day, filtering by name, and holding the two together in your head. Patrick
-    on 22 September: put it under each person, split per session. The server
-    does the splitting, by profile number and this session's own window, so
-    what arrives is already only this person in only this session.
-
-    It is a details block like the log files, and it downloads like them, so
-    a report is one folder of files from one place. Slash commands are kept
-    and marked, because somebody typed those too and nobody else in the room
-    saw them. A line marked unproven came from a connection that could not
-    show a signed token for the profile it claimed: worth reading, not worth
-    hanging anybody on. Voice is not recorded, only text.
-  */
-  var chat = d.chat || [];
-  if (chat.length) {
-    /* The same lines as plain text, so Download gives a readable file rather
-       than the page's markup. Registered under a name that says whose and
-       from when, because it lands in somebody's downloads folder beside the
-       logs and has to still make sense there. */
-    var cn = chatFileName(row);
-    LOGS[sid][cn] = chatText(chat);
-
-    out += '<details class="logf">' +
-      '<summary>' +
-        '<span class="chev">&#9654;</span>' +
-        '<span class="nm">What they said</span>' +
-        '<span class="sz">' + chat.length + ' line(s)</span>' +
-        '<button class="btn small dl" data-s="' + esc(sid) + '" data-n="' + esc(cn) + '">Download</button>' +
-      '</summary>' +
-      '<div class="tablewrap"><table class="board"><thead><tr>' +
-        '<th>When</th><th>Said</th></tr></thead><tbody>';
-    chat.forEach(function (l) {
-      out += '<tr' + (l.kind === 'command' ? ' class="warn"' : '') + '>' +
-        '<td data-label="When"><div class="cell">' +
-          esc(sessionTime(l.at)) +
-          (l.proven ? '' : '<div class="said"><span class="pill fail">unproven</span></div>') +
-        '</div></td>' +
-        '<td data-label="Said"><div class="cell">' +
-          (l.kind === 'command' ? (l.via === 'press' ? '<span class="pill">key press</span> ' : '<span class="pill warn">command</span> ') : '') +
-          esc(l.text || '') +
-          (l.mode ? '<div class="said">' + esc(l.mode) + '</div>' : '') +
-        '</div></td>' +
-      '</tr>';
-    });
-    out += '</tbody></table></div></details>';
-  } else {
-    out += '<div class="none">' +
-      (d.chatWhy
-        ? esc(d.chatWhy)
-        : 'They said nothing in this session. Voice is not recorded, only text.') +
-      '</div>';
-  }
-
-  box.innerHTML = out;
-
-  each(box, 'button.dl', function (b) {
-    b.onclick = function (ev) {
-      /* Inside a summary, so a plain click would also toggle the details. */
-      ev.preventDefault();
-      ev.stopPropagation();
-      var s = b.dataset.s, n = b.dataset.n;
-      var text = (LOGS[s] || {})[n];
-      if (text == null) { saidNow('nothing to download'); return; }
-      downloadText(s.slice(0, 8) + '-' + n, text);
-    };
-  });
-
-  /* Holding this one past the retention rule. Beside the provenance, because
-     that is what it is about: the copy on the server outliving the year, not
-     anything to do with the session itself. */
-  each(box, 'button.keepBtn', function (b) {
-    b.onclick = function () {
-      var on = !b.classList.contains('on');
-      b.disabled = true;
-      saidNow('saving');
-      api('/api/session-keep', {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ session: b.dataset.s, who: b.dataset.w, keep: on })
-      }).then(function (r) {
-        return r.json().catch(function () { return {}; })
-          .then(function (j) { return { ok: r.ok, status: r.status, j: j || {} }; });
-      }).then(function (a) {
-        b.disabled = false;
-        saidNow(a.ok ? 'saved' : notSaved(a.status, a.j));
-        if (!a.ok) return;
-        b.classList.toggle('on', on);
-        b.textContent = on ? 'Held, stop holding it' : 'Hold this past the year';
-        S.sessions.forEach(function (s) {
-          if (s.session === b.dataset.s) s.keep = on;
-        });
-      }).catch(function () { b.disabled = false; saidNow(notSaved(0)); });
-    };
-  });
-
-  /* A crash looked at, or the mark taken off (#2319). */
-  each(box, 'button.lookedBtn', function (b) {
-    b.onclick = function () {
-      var on = !b.classList.contains('on');
-      b.disabled = true;
-      saidNow('saving');
-      api('/api/session-looked', {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ session: b.dataset.s, who: b.dataset.w, looked: on })
-      }).then(function (r) {
-        // A refusal may carry no JSON; an ok answer must, since the mark is
-        // drawn from it.
-        return r.json().catch(function (e) { if (r.ok) throw e; return {}; })
-          .then(function (j) { return { ok: r.ok, status: r.status, j: j || {} }; });
-      }).then(function (a) {
-        b.disabled = false;
-        saidNow(a.ok ? 'saved' : notSaved(a.status, a.j));
-        if (!a.ok) return;
-        S.sessions.forEach(function (s) {
-          if (s.session !== b.dataset.s) return;
-          s.looked = !!a.j.looked;
-          s.lookedBy = a.j.lookedBy || '';
-          s.lookedAt = a.j.lookedAt || 0;
-        });
-        drawLogs(box, sid, d);
-      }).catch(function () { b.disabled = false; saidNow(notSaved(0)); });
-    };
-  });
+/* A session's row by its id. */
+function sessionOf(sid) {
+  return S.sessions.filter(function (s) { return s.session === sid; })[0] || null;
 }
-
-/* The sessions of one person, as the table this page used to be. */
-function sessionTable(rows) {
-  var out = '<div class="tablewrap"><table class="board"><thead><tr>' +
-    '<th>Character</th><th>Build</th><th>Where</th><th>Started</th>' +
-    '<th>Stopped</th><th>For</th></tr></thead><tbody>';
-  rows.forEach(function (s) {
-    var open = sessionOpen(s);
-    /*
-      One session red, never the whole card. A person who had one bad evening
-      out of forty is not a red person, and colouring their card would bury
-      the session that actually needs reading among thirty-nine that do not.
-      The marker is set once when the logs arrive, by reading them, so nobody
-      has to open anything for it to be known.
-    */
-    out += '<tr' + (s.trouble ? ' class="' + (s.troubleAt === 'warn' ? 'warn' : 'bad') + '"' : '') + '>' +
-      '<td data-label="Character"><div class="cell">' +
-        (s.trouble
-          ? (s.troubleAt === 'warn'
-              ? '<span class="pill warn">would not play</span>'
-              : '<span class="pill fail">went wrong</span>') +
-            (s.troubleFile === 'crash.log' && s.looked ? ' <span class="pill pass">looked at</span>' : '') +
-            '<div class="said">' + esc(s.trouble) + '</div>'
-          : '') +
-        (s.profile ? sessionChars(s) : 'none picked') + '</div></td>' +
-      '<td data-label="Build"><div class="cell">' + esc(s.version || 'not said') + '</div></td>' +
-      /*
-        Where they actually GOT TO, not which feed the launcher follows, and
-        as precisely as the row allows.
-
-        A character is picked at the game's main menu, so a session with no
-        character never reached either world: it got no further than the
-        launcher and the menu in front of it. Calling that "main" put a session
-        on the live server that was never on it, which is exactly the kind of
-        thing somebody would later be asked to account for.
-
-        Three answers, most precise first. Reached a world: main or dev.
-        Did not, but the build is known: Main Launcher or Dev Launcher. Did
-        not and the build is not known either, which is a row from a launcher
-        that sent no channel at all: Launcher.
-      */
-      '<td data-label="Where"><div class="cell">' +
-        (s.profile
-          ? (s.channel === 'dev'
-              ? '<span class="pill left">dev</span>'
-              : '<span class="pill pass">main</span>')
-          : (s.channel === 'dev'
-              ? '<span class="pill skip">Dev Launcher</span>' +
-                '<div class="said">never picked a character, so never reached the dev world</div>'
-              : s.channel === 'main'
-                ? '<span class="pill skip">Main Launcher</span>' +
-                  '<div class="said">never picked a character, so never reached the main world</div>'
-                : '<span class="pill skip">Launcher</span>' +
-                  '<div class="said">never picked a character, and the build was not reported</div>')
-          ) + '</div></td>' +
-      '<td data-label="Started"><div class="cell">' +
-        (s.start
-          ? esc(sessionTime(s.start))
-          : '<span class="pill left">start never seen</span>' +
-            '<div class="said">the launcher was replaced or restarted while ' +
-            'they were playing, so only the end reached us</div>') + '</div></td>' +
-      '<td data-label="Stopped"><div class="cell">' +
-        (open
-          ? '<span class="pill left">no end reported</span>'
-          : esc(sessionTime(s.end)) +
-            (s.why === 'update' ? '<div class="said">closed for an update</div>' : '')) +
-        '</div></td>' +
-      '<td data-label="For"><div class="cell">' +
-        (open ? 'open' : esc(forMins(s.minutes))) + '</div></td>' +
-    '</tr>' +
-    /* The logs sit in a row of their own under the session, spanning the
-       table, so the columns above stay readable and a long log does not
-       stretch a cell. */
-    '<tr class="morerow"><td colspan="6">' +
-      '<div class="moreWrap">' +
-        '<button class="btn small moreBtn" data-s="' + esc(s.session) + '" data-w="' + esc(s.who) + '">More details</button>' +
-        /* Every file More details would show, in one zip, without opening
-           it first. */
-        '<button class="btn small zipBtn" data-s="' + esc(s.session) + '" data-w="' + esc(s.who) + '">Download all</button>' +
-        /* Kept as evidence moved INSIDE More details, beside the provenance
-           it belongs to. It was a second button on every row and it earned
-           nothing there: it is not about this session, it is about the copy
-           on the server outliving the retention rule, and that only means
-           anything once somebody is reading the logs. */
-        (s.keep
-          ? '<span class="pill warn">held</span>' +
-            (s.keptBy ? '<span class="keptBy">by ' + esc(s.keptBy) + '</span>' : '')
-          : '') +
-        '<div class="logs" hidden></div>' +
-      '</div>' +
-    '</td></tr>';
-  });
-  return out + '</tbody></table></div>';
-}
-
-/* The More details buttons on whatever is currently drawn. Called after every
-   draw, and again each time a card is opened, because a card's table is in
-   the page from the start and only hidden by details. */
-function wireMore(root) {
-  each(root, 'button.zipBtn', function (b) {
-    if (b.dataset.wired) return;
-    b.dataset.wired = '1';
-    b.onclick = function () { downloadSessionZip(b); };
-  });
-  each(root, 'button.moreBtn', function (b) {
-    if (b.dataset.wired) return;
-    b.dataset.wired = '1';
-    b.onclick = function () {
-      var box = b.parentNode.querySelector('.logs');
-      if (!box) return;
-      /* Second press folds it away rather than asking again. */
-      if (!box.hidden) { box.hidden = true; b.textContent = 'More details'; return; }
-      if (box.dataset.got) { box.hidden = false; b.textContent = 'Hide details'; return; }
-
-      b.disabled = true;
-      b.textContent = 'Fetching...';
-      api('/api/session-logs?session=' + encodeURIComponent(b.dataset.s) +
-          '&who=' + encodeURIComponent(b.dataset.w))
-        .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
-        .then(function (d) {
-          drawLogs(box, b.dataset.s, d);
-          box.dataset.got = '1';
-          box.hidden = false;
-          b.disabled = false;
-          b.textContent = 'Hide details';
-        })
-        .catch(function (e) {
-          box.innerHTML = '<div class="none">Could not fetch the logs' +
-            (e === 404 ? ': the site has no record of that session.' : '.') + '</div>';
-          box.hidden = false;
-          b.disabled = false;
-          b.textContent = 'More details';
-        });
-    };
-  });
-}
-
 /*
-  What the page is filtered to. Held outside the draw so it survives one, and
-  so a filter set at the top and a search set inside one person's card are the
-  same idea rather than two.
-
-  ONE PERSON'S SEARCH IS ITS OWN. A card search is kept per Discord id in
-  `mine`, because looking through one person's forty sessions is a different
-  question from looking across everybody, and typing in one should not empty
-  somebody else's card.
+  Every character a session played, in the order first picked (#4643): the
+  launcher sends them all at the end, since Change character brings the menu
+  back without closing the game. A row from before that has its last one only.
+  By name, or by profile number where the roster has none.
 */
-var SFIND = { q: '', show: 'all', chan: 'all', sort: 'recent', mine: {} };
-
-/* Does this session match what is being asked for? Used by both the global
-   filter and a card's own, with the card passing its own text. */
+function sessionNames(s, names) {
+  var ids = Array.isArray(s.profiles) && s.profiles.length ? s.profiles.slice() : s.profile ? [s.profile] : [];
+  if (s.profile && ids.indexOf(s.profile) < 0) ids.push(s.profile);
+  return ids.map(function (id) { return names[String(id)] || 'profile ' + id; });
+}
+/* Where a session got to. A character is picked at the game's main menu, so
+   one with no character never reached either world and says its launcher. */
+function sessionWhere(s) {
+  if (s.profile) return s.channel === 'dev' ? 'Dev' : 'Main';
+  return s.channel === 'dev' ? 'Dev Launcher' : s.channel === 'main' ? 'Main Launcher' : 'Launcher';
+}
+function sessionPills(s) {
+  return (s.troubleAt === 'bad' ? ' <span class="pill bug">' + (s.troubleFile === 'crash.log' ? 'crash' : 'issue') + '</span>' : '') +
+    (s.troubleAt === 'warn' ? ' <span class="pill report">would not play</span>' : '') +
+    (s.troubleFile === 'crash.log' && s.looked ? ' <span class="pill help">looked at</span>' : '') +
+    (s.keep ? ' <span class="pill">held</span>' : '');
+}
+var SESSION_HEADS = [['Person'], ['Character'], ['Build'], ['Where'], ['Started'], ['Stopped'], ['For', 'n'], ['']];
+function sessionTable(rows) {
+  return table(SESSION_HEADS, rows.map(function (s) {
+    var who = s.name || s.who || '';
+    var on = sessionPlaying(s);
+    return '<tr>' + cell('Person', esc(who)) + cell('Character', esc(s.chars || '')) +
+      cell('Build', esc(s.version || '')) + cell('Where', sessionWhere(s)) +
+      cell('Started', esc(s.start ? whenUtc(s.start) : 'not sent')) +
+      cell('Stopped', on ? '<span class="said">playing</span>' : sessionOpen(s) ? '<span class="dim">not sent</span>'
+        : esc(whenUtc(s.end)) + (s.why === 'update' ? ' <span class="pill">update</span>' : '')) +
+      cell('For', (on ? '<span class="said">' + esc(forMins((Date.now() - s.start) / 60000)) + '</span>'
+        : sessionOpen(s) ? '' : esc(forMins(s.minutes))) + sessionPills(s), 'n') +
+      cell('', '<button class="btn small" data-logs="' + esc(s.session) + '" data-w="' + esc(s.who) + '" aria-label="' +
+        esc('Logs: ' + who + ', ' + whenUtc(sessionAt(s))) + '">Logs</button>') + '</tr>';
+  }).join(''));
+}
+/* What the page is filtered to. Held outside the draw so it survives one.
+   most is how many rows are in the page; More adds as many again. */
+var SESSIONS_SHOWN = 200;
+var SFIND = { q: '', show: 'all', chan: 'all', most: SESSIONS_SHOWN };
+var SESSION_SHOW = [['all','All'],['now','Playing now'],['any','With issues'],['bad','Crashed'],
+  ['unlooked','Crashes not looked at'],['warn','Would not play'],['open','No end sent'],['kept','Held']];
+/* Does this session match what is being asked for? */
 function sessionMatches(s, q, show, chan) {
+  if (show === 'now'   && !sessionPlaying(s))     return false;
   if (show === 'bad'   && s.troubleAt !== 'bad')  return false;
   if (show === 'warn'  && s.troubleAt !== 'warn') return false;
   if (show === 'any'   && !s.trouble)             return false;
-  if (show === 'clean' && s.trouble)              return false;
-  if (show === 'open'  && !sessionOpen(s))        return false;
+  if (show === 'open'  && (sessionPlaying(s) || !sessionOpen(s))) return false;
   if (show === 'kept'  && !s.keep)                return false;
   if (show === 'unlooked' && !(s.troubleFile === 'crash.log' && !s.looked)) return false;
-
   if (chan === 'main' && !(s.profile && s.channel === 'main')) return false;
   if (chan === 'dev'  && !(s.profile && s.channel === 'dev'))  return false;
   if (chan === 'stuck' && s.profile)                           return false;
-
   if (q) {
     var hay = [
-      s.session, s.name, s.who, s.profile, (s.profiles || []).join(' '), s.version, s.channel,
+      s.session, s.name, s.who, s.chars, s.profile, (s.profiles || []).join(' '), s.version, s.channel,
       s.trouble, s.troubleLine, s.troubleFile,
-      s.start ? sessionTime(s.start) : '',
-      s.end ? sessionTime(s.end) : ''
+      s.start ? whenUtc(s.start) + ' ' + sessionTime(s.start) : '',
+      s.end ? whenUtc(s.end) + ' ' + sessionTime(s.end) : ''
     ].join(' ').toLowerCase();
     if (hay.indexOf(q.toLowerCase()) < 0) return false;
   }
   return true;
 }
-
 function drawSessions() {
-  var all = S.sessions.slice().sort(function (a, b) { return sessionAt(b) - sessionAt(a); });
-  var list = all.filter(function (s) {
-    return sessionMatches(s, SFIND.q, SFIND.show, SFIND.chan);
+  el('page').innerHTML = head() + '<div class="row">' +
+    finder('sfind', 'Find sessions', SFIND.q) +
+    picker('sshow', 'Show', SESSION_SHOW, SFIND.show) +
+    picker('schan', 'Where', [['all','Main and Dev'],['main','Main'],['dev','Dev'],['stuck','Never in a world']], SFIND.chan) +
+    orderControl('sessions') + '<span class="dim" id="scount"></span></div><div id="sessionlist"></div>';
+  var set = function (k) { return function () { SFIND[k] = this.value; SFIND.most = SESSIONS_SHOWN; fillSessions(); }; };
+  el('sfind').oninput = set('q');
+  el('sshow').onchange = set('show');
+  el('schan').onchange = set('chan');
+  wireOrder('sessions', fillSessions);
+  fillSessions();
+}
+function fillSessions() {
+  var list = dateOrder(S.sessions, 'sessions', sessionAt).filter(function (s) {
+    return sessionMatches(s, SFIND.q.trim(), SFIND.show, SFIND.chan);
   });
-  var t = sessionTotals(list);
-  var people0 = sessionPeople(list);
+  if (el('scount')) el('scount').textContent = number(list.length) + ' of ' + number(S.sessions.length);
+  if (!paint('sessionlist', !list.length ? none('No sessions') : sessionTable(list.slice(0, SFIND.most)) +
+      (list.length > SFIND.most ? '<button class="btn" id="smore">Show ' + Math.min(SESSIONS_SHOWN, list.length - SFIND.most) + ' more</button>' : ''))) return;
+  each(el('sessionlist'), '[data-logs]', function (b) { b.onclick = function () { openLogs(b.dataset.logs, b.dataset.w); }; });
+  if (el('smore')) el('smore').onclick = function () { SFIND.most += SESSIONS_SHOWN; fillSessions(); };
+}
 
-  /*
-    The controls, shaped like the questions actually asked of this page:
-    who is this, what went wrong, and which build was it on. All three narrow
-    the same list, and the count under them says what is being hidden so a
-    filter left on is never mistaken for an empty server.
-  */
-  var out = head() +
-    '<div class="bar bar-mb-16">' +
-      '<input type="search" id="sfind" value="' + esc(SFIND.q) + '" aria-label="Find sessions" ' +
-        'placeholder="A name, an id, a character, a build, anything in a fault">' +
-      '<select id="sshow" aria-label="Show">' +
-        [['all','Everything'],['any','Anything that went wrong'],['bad','Crashed only'],
-         ['unlooked','Crashes nobody has looked at'],['warn','Would not play only'],['clean','Nothing wrong'],['open','Never reported an end'],
-         ['kept','Kept as evidence']].map(function (o) {
-          return '<option value="' + o[0] + '"' + (SFIND.show === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
-        }).join('') +
-      '</select>' +
-      '<select id="schan" aria-label="Where">' +
-        [['all','Anywhere'],['main','Reached main'],['dev','Reached dev'],
-         ['stuck','Never reached a world']].map(function (o) {
-          return '<option value="' + o[0] + '"' + (SFIND.chan === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
-        }).join('') +
-      '</select>' +
-      '<select id="ssort" aria-label="Sort">' +
-        [['recent','Last played'],['most','Most played'],['sessions','Most sessions'],
-         ['trouble','Most gone wrong'],['name','Name']].map(function (o) {
-          return '<option value="' + o[0] + '"' + (SFIND.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
-        }).join('') +
-      '</select>' +
-      ((SFIND.q || SFIND.show !== 'all' || SFIND.chan !== 'all' || SFIND.sort !== 'recent')
-        ? '<button class="btn" id="sreset">Reset</button>' : '') +
-    '</div>' +
-    '<div class="tally">' +
-      '<span class="pill pass">' + t.n + (t.n === 1 ? ' session' : ' sessions') +
-        ' in the last seven days</span>' +
-      '<span class="pill skip">' + (t.mins < 1 ? 'no time yet' : esc(forMins(t.mins)) + ' of it') + '</span>' +
-      (t.open ? '<span class="pill left">' + t.open + ' with no end reported</span>' : '') +
-      '<span class="pill left">' + t.people + (t.people === 1 ? ' person' : ' people') + '</span>' +
-    '</div>';
-
-  /* What is being hidden, always, because a filter left on and an empty
-     server look identical and one of them is alarming. */
-  if (list.length !== all.length) {
-    out += '<div class="said said-show">Showing ' + list.length +
-      ' of ' + all.length + ' session(s), across ' + people0.length +
-      (people0.length === 1 ? ' person' : ' people') + '.</div>';
+/* One session's logs, in a popup: what went wrong, what that machine sent,
+   the game server's lines for that time, and what they said in it. While
+   they are still playing it is asked for again, so it keeps up. */
+var LOGS_EVERY_MS = 15000;
+var LOGAT = { sid: '', who: '', tab: 'client', timer: 0 };
+function openLogs(sid, who) {
+  var row = sessionOf(sid);
+  clearTimeout(LOGAT.timer);
+  LOGAT = { sid: sid, who: who, tab: 'client', timer: 0 };
+  popup([(row && row.name) || who, row && row.chars, row && whenUtc(sessionAt(row))].filter(Boolean).join(' · '),
+    '<div id="logtop"></div>' +
+    '<div class="tabs" role="tablist" aria-label="Logs">' + [['client', 'Client'], ['server', 'Server'], ['chat', 'Chat']].map(function (t) {
+      return '<button type="button" role="tab" id="logtab-' + t[0] + '" data-logtab="' + t[0] + '" aria-controls="logpane">' + t[1] + '</button>';
+    }).join('') + '</div>' +
+    '<div id="logpane" role="tabpanel" tabindex="0"><p class="dim">Loading</p></div>' +
+    '<p class="said bad" id="logsaid" role="alert"></p>' +
+    '<div class="row"><button class="btn" type="button" id="logzip" data-s="' + esc(sid) + '" data-w="' + esc(who) + '">Download zip</button>' +
+    '<span class="row" id="logacts"></span><span class="grow"></span><button class="btn main" type="button" data-close>Close</button></div>', 'big');
+  each(el('box'), '[data-logtab]', function (b) {
+    b.onclick = function () { LOGAT.tab = b.dataset.logtab; logPane(); };
+    b.onkeydown = function (e) {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      var tabs = ['client', 'server', 'chat'];
+      LOGAT.tab = tabs[(tabs.indexOf(LOGAT.tab) + (e.key === 'ArrowRight' ? 1 : 2)) % 3];
+      logPane();
+      el('logtab-' + LOGAT.tab).focus();
+    };
+  });
+  el('logzip').onclick = function () { downloadSessionZip(el('logzip')); };
+  logTabs();
+  readLogs();
+}
+function readLogs() {
+  var sid = LOGAT.sid;
+  readJson('/api/session-logs?session=' + encodeURIComponent(sid) + '&who=' + encodeURIComponent(LOGAT.who)).then(function (d) {
+    if (LOGAT.sid !== sid || !popupOpen() || !el('logpane')) return;
+    LOGAT.d = d;
+    logSay('');
+    logTop();
+    logPane();
+  }, function (e) {
+    if (LOGAT.sid !== sid || !popupOpen() || !el('logpane')) return;
+    if (!LOGAT.d) paint('logpane', '');
+    logSay('The logs could not be read: ' + e.message + '.', true);
+  }).then(function () {
+    var row = sessionOf(sid);
+    if (LOGAT.sid !== sid || !popupOpen() || !el('logpane') || !row || !sessionPlaying(row)) return;
+    LOGAT.timer = setTimeout(readLogs, LOGS_EVERY_MS);
+  });
+}
+function logTabs() {
+  each(el('box'), '[data-logtab]', function (b) {
+    var on = b.dataset.logtab === LOGAT.tab;
+    b.className = on ? 'on' : '';
+    b.setAttribute('aria-selected', String(on));
+    b.tabIndex = on ? 0 : -1;
+  });
+  el('logpane').setAttribute('aria-labelledby', 'logtab-' + LOGAT.tab);
+}
+/* What went wrong, where the logs came from, and the two marks staff put on
+   a session: held past the year, and its crash looked at (#2319). */
+function logTop() {
+  var row = sessionOf(LOGAT.sid), d = LOGAT.d || {}, out = '';
+  if (row && row.trouble) {
+    out += '<div class="issues"><div>' + sessionPills({ troubleAt: row.troubleAt, troubleFile: row.troubleFile }) + ' <b>' + esc(row.trouble) + '</b>' +
+      (row.troubleFile ? ' <span class="dim">' + esc(row.troubleFile) + '</span>' : '') + '</div>' +
+      (row.troubleLine ? '<code>' + esc(row.troubleLine) + '</code>' : '') + '</div>';
   }
-
-  if (!all.length) {
-    out += '<div class="empty">Nobody has played yet. A card lands here the ' +
-      'moment somebody presses Play, and fills in when they stop.</div>';
-  } else if (!list.length) {
-    out += '<div class="empty">Nothing matches that. ' + all.length +
-      ' session(s) are hidden by the filters above.</div>';
+  if (row) out += issuesHtml(row);
+  if (d.sent) {
+    out += '<p class="dim">Sent by <code>' + esc(d.sent.who || 'unknown') + '</code> · ' + esc(whenUtc(d.sent.at)) + ' · ' + esc(bytesFor(d.sent.bytes)) +
+      (d.sent.resent ? ' · <span class="bad">' + esc(d.sent.resent) + ' more sent and refused</span>' : '') + '</p>';
+  }
+  if (row && row.looked) out += '<p class="dim">Crash looked at by ' + esc(row.lookedBy || 'staff') + ' · ' + esc(whenUtc(row.lookedAt)) + '</p>';
+  paint('logtop', out);
+  if (!paint('logacts',
+      (d.sent ? '<button class="btn' + (d.keep ? ' on' : '') + '" type="button" id="logkeep" aria-pressed="' + !!d.keep + '">' +
+        (d.keep ? 'Held past the year' : 'Hold this past the year') + '</button>' : '') +
+      (row && row.troubleFile === 'crash.log' ? '<button class="btn' + (row.looked ? ' on' : '') + '" type="button" id="loglooked" aria-pressed="' + !!row.looked + '">' +
+        (row.looked ? 'Crash looked at' : 'Mark this crash looked at') + '</button>' : ''))) return;
+  if (el('logkeep')) el('logkeep').onclick = function () {
+    logMark(this, '/api/session-keep', { session: LOGAT.sid, who: LOGAT.who, keep: !d.keep }, function (j) {
+      d.keep = !d.keep;
+      if (row) row.keep = d.keep;
+    });
+  };
+  if (el('loglooked')) el('loglooked').onclick = function () {
+    logMark(this, '/api/session-looked', { session: LOGAT.sid, who: LOGAT.who, looked: !row.looked }, function (j) {
+      row.looked = !!j.looked; row.lookedBy = j.lookedBy || ''; row.lookedAt = j.lookedAt || 0;
+    });
+  };
+}
+/* What a button in the popup did, said in the popup: the page behind it,
+   its live region with it, is out of reach while a popup is open. */
+function logSay(words, bad) {
+  var said = el('logsaid');
+  if (!said) return;
+  said.className = 'said' + (bad ? ' bad' : '');
+  said.textContent = words;
+}
+function logMark(b, path, body, then) {
+  busy(b, true);
+  logSay('');
+  send(path, body, 'PUT').then(function (j) {
+    then(j);
+    if (el('logtop')) logTop();
+    if (S.at === 'sessions') fillSessions();
+  }, function (e) {
+    busy(b, false);
+    logSay('Not saved: ' + e.message, true);
+  });
+}
+function logPane() {
+  logTabs();
+  var d = LOGAT.d;
+  if (!d) return;
+  var row = sessionOf(LOGAT.sid), names = Object.keys(d.client || {});
+  var out;
+  if (LOGAT.tab === 'client') {
+    out = names.length ? names.map(function (n, i) {
+      var text = String(d.client[n]);
+      return '<details class="logf"' + (i ? '' : ' open') + '><summary>' + esc(n) + ' <span class="dim">' + esc(bytesFor(text.length)) + '</span></summary>' +
+        '<pre class="logs" tabindex="0">' + esc(text) + '</pre></details>';
+    }).join('') : none(row && sessionPlaying(row) ? 'Sent when the game closes' : 'No logs sent');
   } else {
-    var people = people0;
-
-    /* Most played and most gone wrong are what you want when deciding who to
-       talk to; last played is what you want the rest of the time, so it is
-       the default. */
-    if (SFIND.sort === 'most')          people.sort(function (a, b) { return b.mins - a.mins; });
-    else if (SFIND.sort === 'sessions') people.sort(function (a, b) { return b.rows.length - a.rows.length; });
-    else if (SFIND.sort === 'name')     people.sort(function (a, b) { return String(a.name || a.who).localeCompare(String(b.name || b.who)); });
-    else if (SFIND.sort === 'trouble')  people.sort(function (a, b) {
-      var c = function (p) { return p.rows.filter(function (s) { return s.trouble; }).length; };
-      return c(b) - c(a);
-    });
-
-    out += '<div class="people">';
-    people.forEach(function (p) {
-      /* This person's own search, so forty sessions can be narrowed without
-         touching the page filter or anybody else's card. */
-      var mq = SFIND.mine[p.who] || '';
-      var rows = mq
-        ? p.rows.filter(function (s) { return sessionMatches(s, mq, 'all', 'all'); })
-        : p.rows;
-      var n = p.rows.length;
-      var bad = p.rows.filter(function (s) { return s.troubleAt === 'bad'; }).length;
-      var warn = p.rows.filter(function (s) { return s.troubleAt === 'warn'; }).length;
-      var kept = p.rows.filter(function (s) { return s.keep; }).length;
-
-      // Opened as well when the page search leaves one person, which is
-      // how a problem on the board links its session (#3155).
-      out += '<details class="person"' + (mq || (SFIND.q && people.length === 1) ? ' open' : '') + '>' +
-        '<summary>' +
-          '<span class="pf"><span class="lab">Discord name</span>' +
-            '<span class="val nm">' + esc(p.name || 'not linked') + '</span></span>' +
-          '<span class="pf"><span class="lab">ID</span>' +
-            '<span class="val id">' + esc(p.who) + '</span></span>' +
-          '<span class="pf"><span class="lab">Total playtime</span>' +
-            '<span class="val hrs">' + (p.mins < 1 ? 'none yet' : esc(forMins(p.mins))) + '</span></span>' +
-          '<span class="pf"><span class="lab">Last played</span>' +
-            '<span class="val when">' +
-              (p.last ? esc(sessionTime(p.last)) : 'never') + '</span></span>' +
-          '<span class="chev">&#9654;</span>' +
-        '</summary>' +
-        '<div class="pbody">' +
-          '<div class="tally tally-pad">' +
-            '<span class="pill pass">' + n + (n === 1 ? ' session' : ' sessions') + '</span>' +
-            (p.open ? '<span class="pill left">' + p.open + ' with no end reported</span>' : '') +
-            (bad ? '<span class="pill fail">' + bad + ' went wrong</span>' : '') +
-            (warn ? '<span class="pill warn">' + warn + ' would not play</span>' : '') +
-            (kept ? '<span class="pill left">' + kept + ' kept as evidence</span>' : '') +
-          '</div>' +
-          /* Only worth a search box once there is enough to search. */
-          (n > 3
-            ? '<div class="bar">' +
-                '<input type="search" class="findmine" data-w="' + esc(p.who) + '" aria-label="Search this person\'s sessions" ' +
-                  'value="' + esc(mq) + '" placeholder="Search this person\'s ' + n + ' sessions">' +
-                (mq ? '<button class="btn small clearmine" data-w="' + esc(p.who) + '">Clear</button>' : '') +
-              '</div>'
-            : '') +
-          (rows.length
-            ? sessionTable(rows)
-            : '<div class="empty empty-pad">Nothing of theirs matches that.</div>') +
-          (mq && rows.length !== n
-            ? '<div class="said said-pad">' + rows.length + ' of ' + n + '</div>'
-            : '') +
-        '</div>' +
-      '</details>';
-    });
-    out += '</div>';
+    var text = LOGAT.tab === 'server' ? (d.server || []).join('\n') : chatText(d.chat || []);
+    var why = LOGAT.tab === 'server' ? d.serverWhy : d.chatWhy;
+    out = text ? '<pre class="logs" tabindex="0">' + esc(text) + '</pre>' : none(sentence(why).replace(/\.$/, '') || (LOGAT.tab === 'server' ? 'No lines' : 'Nothing said'));
   }
-
-  out += '<p class="lede mt-20">One card a person, newest ' +
-    'first by when they last played. Open one for every session they have had: ' +
-    'which character, which build, and where they got to. Where reads Launcher ' +
-    'when no character was ever picked, which means the session never reached ' +
-    'either world. More details under a session fetches the logs from that ' +
-    'machine and the game server\'s own lines for that window, and Download ' +
-    'all beside it saves every one of those files in one zip. ' +
-    'The launcher sends both ends of every session, so a session appears as ' +
-    'somebody starts and fills in when they stop. One still open is somebody ' +
-    'playing right now, or a machine that never got the closing word out. ' +
-    'Total playtime counts only the sessions that reported an end. Nothing ' +
-    'here is typed by the person playing.</p>';
-  el('page').innerHTML = out;
-  wireMore(el('page'));
-
-  /* Redrawn on every keystroke, which is fine: this is a few hundred rows in
-     memory and no request goes anywhere. The caret is put back afterwards or
-     typing a second letter would jump to the start. */
-  var refind = function (id, set) {
-    var box = el(id);
-    if (!box) return;
-    box.oninput = function () {
-      var at = box.selectionStart;
-      set(box.value);
-      drawSessions();
-      var again = el(id);
-      // A type="search" box takes a selection, so this does not throw.
-      if (again) { again.focus(); again.setSelectionRange(at, at); }
-    };
-  };
-  refind('sfind', function (v) { SFIND.q = v; });
-  if (el('sshow')) el('sshow').onchange = function () { SFIND.show = this.value; drawSessions(); };
-  if (el('schan')) el('schan').onchange = function () { SFIND.chan = this.value; drawSessions(); };
-  if (el('ssort')) el('ssort').onchange = function () { SFIND.sort = this.value; drawSessions(); };
-  if (el('sreset')) el('sreset').onclick = function () {
-    SFIND.q = ''; SFIND.show = 'all'; SFIND.chan = 'all'; SFIND.sort = 'recent';
-    drawSessions();
-  };
-
-  /* One person's own search. Same shape, kept per Discord id, and the card it
-     belongs to is reopened after the redraw because a details element closes
-     when its HTML is replaced. */
-  each(el('page'), 'input.findmine', function (box) {
-    box.oninput = function () {
-      var at = box.selectionStart, who = box.dataset.w;
-      SFIND.mine[who] = box.value;
-      if (!box.value) delete SFIND.mine[who];
-      drawSessions();
-      each(el('page'), 'input.findmine', function (b2) {
-        if (b2.dataset.w !== who) return;
-        b2.focus();
-        b2.setSelectionRange(at, at);
-      });
-    };
-  });
-  each(el('page'), 'button.clearmine', function (b) {
-    b.onclick = function () { delete SFIND.mine[b.dataset.w]; drawSessions(); };
-  });
+  paint('logpane', out);
 }
 
-/* -------------------------------------------------------- what was said -- */
-/*
-  There was a page here: the whole chat log, a day at a time, for everybody at
-  once, with a day picker, a person box and a words box.
-
-  It is gone. Answering "what did this person do" meant reading a session on
-  /sessions, working out when it ran, coming here, picking the day, filtering
-  by name, and holding the two together in your head. What people said now
-  lives under the person who said it, inside the session they said it in, in
-  More details beside that session's own logs, and it downloads with them.
-  Decided by Patrick on 22 September.
-
-  The splitting is the server's: chatSlice in site\server.js matches the
-  session's profile number and its own window, and /api/session-logs hands
-  the lines back with the rest of that session. drawLogs draws them.
-*/
-
-/*
-  Every character a session played, in the order first picked (#4643): the
-  launcher sends them all at the end, since Change character brings the menu
-  back without closing the game. A row from before that has its last one only.
-*/
-function sessionChars(s) {
-  var ids = Array.isArray(s.profiles) && s.profiles.length ? s.profiles.slice() : [s.profile];
-  if (s.profile && ids.indexOf(s.profile) < 0) ids.push(s.profile);
-  return ids.map(function (id) { return '<code>' + esc(id) + '</code>'; }).join(', ');
-}
-
-/* ---------------------------------------------------------------- draw -- */
-function draw() {
-  /* The open tab says so in words as well as in colour (#5033): the one
-     tab carries aria-current="page", and no other does. */
-  Array.prototype.forEach.call(el('tabs').querySelectorAll('a.tab'), function (a) {
-    var here = a.dataset.k === S.at;
-    a.className = 'tab' + (here ? ' on' : '');
-    if (here) a.setAttribute('aria-current', 'page');
-    else a.removeAttribute('aria-current');
-  });
-  document.body.className = '';
-  if (S.at === 'home')    return drawHome();
-  if (S.at === 'news')    return drawNews();
-  if (S.at === 'uploads') return drawUploads();
-  if (S.at === 'report')  return drawReport();
-  if (S.at === 'inbox')   return drawInbox();
-  if (S.at === 'link')    return drawLink();
-  if (S.at === 'linked')  return drawLinked();
-  if (S.at === 'sessions') return drawSessions();
-  if (S.at === 'economy') return drawEconomy();
-  if (S.at === 'ledger')  return drawLedger();
-  if (S.editing)          return drawEdit();
-  drawDoc();
-}
-
-function crumb() {
-  return '<div class="crumb"><a href="/hub">Thornswood</a> / ' + esc(label(S.at)) +
-         ' <span class="float-right"><a href="/">the public site</a></span></div>';
-}
-/* Every page's one top heading (#5033). It was an h2 under no h1, so only
-   Home had a top heading. tabindex -1 lets go() put focus on it at a page
-   change without adding a stop to the Tab order. */
-function head(extra, noLede) {
-  return crumb() +
-    '<div class="bar"><h1 tabindex="-1">' + esc(label(S.at)) +
-    ' ' + levelTag(S.at, 'tagline') + '</h1>' +
-    '<span class="said" id="said"></span>' + (extra || '') + '</div>' +
-    (ABOUT[S.at] && !noLede ? '<p class="lede">' + esc(ABOUT[S.at]) + '</p>' : '');
-}
-/* Why the site refused, in one place (#4187). Every caller used to write its
-   own blanket line ("did not save", "Not that one.") and none read the
-   answer, so a person signed out, a member who is not an admin and a site
-   that was down were all told the same thing, and a 429 that says how long
-   to wait was hidden. The site's own sentence first, then its short error,
-   then what the status means; 0 is no answer at all. */
-function siteSaid(j) {
-  if (j && typeof j.message === 'string' && j.message) return j.message;
-  if (j && typeof j.error === 'string' && j.error) return j.error;
-  return '';
-}
-function whyWords(status, j) {
-  var s = siteSaid(j);
-  if (s) return s;
-  if (status === 401) return 'you are signed out, so sign in again first';
-  if (status === 403) return 'only admins can do that';
-  if (status === 429) return 'too many tries just now, so wait a minute and try again';
-  if (!status || status >= 500) return 'could not reach the site';
-  return 'the site answered ' + status;
-}
-function notSaved(status, j) { return 'did not save: ' + whyWords(status, j); }
-function saidNow(t) {
-  var s = el('said');
-  if (!s) return;
-  s.textContent = t;
-  if (t === 'saved') setTimeout(function () { if (el('said') === s) s.textContent = ''; }, 1600);
-}
-/* Says what an action did in the hub's one live region (#4421), #hubsaid in
-   index.html, which no redraw replaces. Leave a cleared render turn before
-   publishing, including identical results (#5858). This exposes a new change;
-   what is spoken still depends on the browser and assistive technology. */
-var announceFrame = 0, announceRequest = 0;
-function announce(t) {
-  var request = ++announceRequest;
-  if (announceFrame) { cancelAnimationFrame(announceFrame); announceFrame = 0; }
-  var s = el('hubsaid');
-  if (!s) return;
-  s.textContent = '';
-  var words = String(t || '');
-  if (!words) return;
-  function current() { return request === announceRequest && el('hubsaid') === s; }
-  announceFrame = requestAnimationFrame(function () {
-    if (!current()) return;
-    announceFrame = requestAnimationFrame(function () {
-      if (!current()) return;
-      announceFrame = 0;
-      s.textContent = words;
-    });
-  });
-}
-
-/* ------------------------------------------------------------- economy -- */
+/* -------------------------------------------------------- hold economy -- */
 /*
   WHAT EACH HOLD GATHERS, MAKES AND TRADES (#3164). Patrick, 22 Oct: staff's
   hold economy view is a staff page on the hub. Each game server counts the
@@ -1747,15 +1392,16 @@ function announce(t) {
   five minutes; GET /api/economy hands them to staff. Items have no gold
   price on this server, so it is pieces, never value.
 
-  Shaped like the question asked of it, which hold is out of step: the table
-  is one row a hold, each count beside its share of every hold's, and a card
-  a hold under it with what was counted. The item box narrows all of it to
-  one good, so "where does the iron ore come from" is one word typed.
+  Shaped like the question asked of it, which hold is out of step: one row a
+  hold, each count beside its share of every hold's, and a hold's name opens
+  what was counted there. The find box takes a hold's name, which narrows the
+  rows, or a good's, which narrows the counts, so "where does the iron ore
+  come from" is two words typed.
 
-  Fetched when the page opens rather than with /api/all: thirty days of
+  Fetched when the page opens rather than with /api/all: ninety days of
   counts is the biggest answer the hub reads, and most visits never open it.
 */
-var EFIND = { srv: 'main', span: '7', q: '' };
+var EFIND = { srv: 'main', span: '30', q: '' };
 var ECON = null;
 var ECON_HOLDS = [
   ['whiterun', 'Whiterun'], ['solitude', 'Haafingar (Solitude)'], ['riften', 'The Rift (Riften)'],
@@ -1827,147 +1473,379 @@ function econTotal(items) {
   return n;
 }
 
+
 function loadEconomy() {
-  ECON = { loading: true };
-  api('/api/economy').then(function (r) {
-    if (!r.ok) throw new Error('the site answered ' + r.status);
-    return r.json();
-  }).then(function (d) {
-    ECON = { servers: (d && d.servers) || {}, keepDays: (d && d.keepDays) || 30 };
-    if (S.at === 'economy') drawEconomy();
-  }).catch(function (e) {
+  var asked = ECON;
+  return readJson('/api/economy').then(function (d) {
+    ECON = { servers: (d && d.servers) || {}, keepDays: (d && d.keepDays) || 90 };
+  }, function (e) {
     // Said in the page, never shown as an empty economy (#2736).
-    ECON = { failed: String((e && e.message) || e) };
-    if (S.at === 'economy') drawEconomy();
-  });
+    if (!asked) ECON = { failed: String((e && e.message) || e) };
+    else announce('Not updating: ' + ((e && e.message) || e) + '.');
+  }).then(function () { if (S.at === 'economy') fillEconomy(); });
 }
-
-function drawEconomy() {
-  if (!ECON) loadEconomy();
-  var out = head('<button class="btn" id="ereload">Read again</button>') +
-    '<div class="bar bar-mb-16">' +
-      '<select id="esrv" aria-label="Server">' +
-        [['main', 'Main server'], ['dev', 'Dev server']].map(function (o) {
-          return '<option value="' + o[0] + '"' + (EFIND.srv === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
-        }).join('') +
-      '</select>' +
-      '<select id="espan" aria-label="Days">' +
-        [['1', 'Today'], ['7', 'The last 7 days'], ['30', 'The last 30 days']].map(function (o) {
-          return '<option value="' + o[0] + '"' + (EFIND.span === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
-        }).join('') +
-      '</select>' +
-      '<input type="search" id="efind" value="' + esc(EFIND.q) + '" aria-label="Find a good, or a hold for hauls" placeholder="One good, or a hold for hauls: iron ore, wheat, Riften">' +
-    '</div>';
-
-  if (!ECON || ECON.loading) {
-    el('page').innerHTML = out + '<div class="empty">Reading the counts.</div>';
-    return wireEconomy();
-  }
-  if (ECON.failed) {
-    el('page').innerHTML = out + '<div class="empty">The counts could not be read: ' + esc(ECON.failed) +
-      '. Read again, or reload the page if you were signed out.</div>';
-    return wireEconomy();
-  }
-  var srv = ECON.servers[EFIND.srv];
-  if (!srv || !Object.keys(srv.days || {}).length) {
-    el('page').innerHTML = out + '<div class="empty">Nothing counted on the ' +
-      (EFIND.srv === 'dev' ? 'dev' : 'main') + ' server yet. Its game server sends what it has ' +
-      'counted every five minutes once something is gathered, made or traded.</div>';
-    return wireEconomy();
-  }
-
+/* What the find box means: a hold's name picks rows, anything else a good. */
+function econView() {
+  var srv = ECON && ECON.servers && ECON.servers[EFIND.srv];
+  if (!srv) return null;
   var q = EFIND.q.trim().toLowerCase();
+  var holds = q ? ECON_HOLDS.filter(function (h) { return h[1].toLowerCase().indexOf(q) >= 0; }) : [];
   var days = econDays(srv, EFIND.span);
-  var sum = econSum(srv, days, q);
+  return { srv: srv, days: days, sum: econSum(srv, days, holds.length ? '' : q), holds: holds.length ? holds : ECON_HOLDS, good: q && !holds.length };
+}
+function econShown(kind, key, names) {
+  return kind === 'hauled' || kind === 'hauledIn' ? econHoldName(key) : (names[key] || key);
+}
+function drawEconomy() {
+  el('page').innerHTML = head() + '<div class="row">' +
+    picker('esrv', 'Server', SERVERS, EFIND.srv) +
+    picker('espan', 'Days', [['7', '7 days'], ['30', '30 days'], ['90', '90 days']], EFIND.span) +
+    finder('efind', 'Find a hold or a good', EFIND.q) +
+    '<span class="dim" id="ecount"></span><span class="grow"></span>' +
+    '<button class="btn" type="button" id="eexport">Export CSV</button></div><div id="econlist"></div>';
+  el('esrv').onchange = function () { EFIND.srv = this.value; fillEconomy(); };
+  el('espan').onchange = function () { EFIND.span = this.value; fillEconomy(); };
+  el('efind').oninput = function () { EFIND.q = this.value; fillEconomy(); };
+  el('eexport').onclick = econExport;
+  fillEconomy();
+  loadEconomy();
+}
+function fillEconomy() {
+  var v = econView();
+  el('eexport').disabled = !v;
+  el('ecount').textContent = v && v.srv.at ? 'Updated ' + ago(v.srv.at) : '';
+  if (!ECON) { paint('econlist', none('Loading')); return; }
+  if (ECON.failed) { paint('econlist', '<p class="bad">The counts could not be read: ' + esc(ECON.failed) + '.</p>'); return; }
+  if (!v || !Object.keys(v.srv.days || {}).length) { paint('econlist', none('Nothing counted on ' + (EFIND.srv === 'dev' ? 'Dev' : 'Main'))); return; }
   var all = {};
   ECON_KINDS.forEach(function (k) {
     all[k[0]] = 0;
-    ECON_HOLDS.forEach(function (h) { all[k[0]] += econTotal(sum[h[0]][k[0]]); });
+    ECON_HOLDS.forEach(function (h) { all[k[0]] += econTotal(v.sum[h[0]][k[0]]); });
   });
-  var at = srv.at ? new Date(srv.at).toLocaleString() : 'never';
-  out += '<div class="said said-show">Counted on the game server by the day it was done, ' +
-    days.length + (days.length === 1 ? ' day' : ' days') + ' with counts in this span. ' +
-    'Last sent ' + esc(at) + '. Kept ' + esc(String(ECON.keepDays)) + ' days.</div>';
-
-  /* One row a hold. Each count has its share of every hold's beside it,
-     which is the number that says one hold is doing all of it. */
-  out += '<div class="tablewrap"><table class="board econ"><thead><tr><th>Hold</th>' +
-    ECON_KINDS.map(function (k) { return '<th class="num">' + esc(k[1]) + '</th>'; }).join('') +
-    '</tr></thead><tbody>';
-  ECON_HOLDS.forEach(function (h) {
-    var row = sum[h[0]];
+  var some = ECON_KINDS.some(function (k) { return all[k[0]] > 0; });
+  if (v.good && !some) { paint('econlist', none('Nothing matches')); return; }
+  /* Each count has its share of every hold's beside it, which is the number
+     that says one hold is doing all of it. */
+  if (paint('econlist', table([['Hold']].concat(ECON_KINDS.map(function (k) { return [k[1], 'n']; })), v.holds.map(function (h) {
+    var row = v.sum[h[0]];
     var any = ECON_KINDS.some(function (k) { return econTotal(row[k[0]]) > 0; });
-    if (h[0] === 'elsewhere' && !any) return;
-    out += '<tr><td data-label="Hold"><div class="cell">' + esc(h[1]) + '</div></td>' +
+    if (h[0] === 'elsewhere' && !any) return '';
+    return '<tr>' + cell('Hold', any ? '<button class="lnk" type="button" data-hold="' + h[0] + '">' + esc(h[1]) + '</button>' : esc(h[1])) +
       ECON_KINDS.map(function (k) {
         var n = econTotal(row[k[0]]);
-        var share = all[k[0]] ? Math.round(n * 100 / all[k[0]]) : 0;
-        return '<td class="num" data-label="' + esc(k[1]) + '"><div class="cell">' + n +
-          (n ? ' <span class="share">' + share + '%</span>' : '') + '</div></td>';
+        return cell(k[1], number(n) + (n ? ' <span class="share">' + Math.round(n * 100 / all[k[0]]) + '%</span>' : ''), 'n');
       }).join('') + '</tr>';
-  });
-  out += '</tbody></table></div>';
-
-  /* A card a hold, with what each count was made of, most first. */
-  var names = srv.names || {};
-  var cards = '';
-  ECON_HOLDS.forEach(function (h) {
-    var row = sum[h[0]];
-    var total = 0;
-    ECON_KINDS.forEach(function (k) { total += econTotal(row[k[0]]); });
-    if (!total) return;
-    var body = '';
-    ECON_KINDS.forEach(function (k) {
-      var items = row[k[0]] || {};
-      var keys = Object.keys(items).sort(function (a, b) { return items[b] - items[a] || String(a).localeCompare(String(b)); });
-      if (!keys.length) return;
-      body += '<div class="section-label">' + esc(k[1]) + ' &middot; ' + econTotal(items) + '</div>' +
-        '<div class="tablewrap"><table class="board econ"><thead><tr><th>' +
-        (k[0] === 'hauled' ? 'To' : k[0] === 'hauledIn' ? 'From' : 'Item') +
-        '</th><th class="num">Pieces</th></tr></thead><tbody>' +
-        keys.map(function (key) {
-          var shown = (k[0] === 'hauled' || k[0] === 'hauledIn') ? econHoldName(key) : (names[key] || key);
-          return '<tr><td data-label="' + (k[0] === 'hauled' ? 'To' : k[0] === 'hauledIn' ? 'From' : 'Item') +
-            '"><div class="cell">' + esc(shown) + '</div></td>' +
-            '<td class="num" data-label="Pieces"><div class="cell">' + items[key] + '</div></td></tr>';
-        }).join('') + '</tbody></table></div>';
-    });
-    cards += '<details class="person econhold"><summary>' +
-      '<span class="pf"><span class="lab">Hold</span><span class="val nm">' + esc(h[1]) + '</span></span>' +
-      '<span class="pf"><span class="lab">Counted</span><span class="val hrs">' + total + ' pieces</span></span>' +
-      '<span class="chev" aria-hidden="true">&#9654;</span></summary>' +
-      '<div class="pbody econbody">' + body + '</div></details>';
-  });
-  out += cards
-    ? '<div class="section-label">By hold</div><div class="people">' + cards + '</div>'
-    : '<div class="empty">' + (q ? 'Nothing matches that in this span.' : 'Nothing was counted in this span.') + '</div>';
-
-  el('page').innerHTML = out;
-  wireEconomy();
-}
-
-function wireEconomy() {
-  var r = el('ereload');
-  if (r) r.onclick = function () { ECON = null; drawEconomy(); };
-  var s = el('esrv');
-  if (s) s.onchange = function () { EFIND.srv = s.value; drawEconomy(); };
-  var d = el('espan');
-  if (d) d.onchange = function () { EFIND.span = d.value; drawEconomy(); };
-  var f = el('efind');
-  if (f) {
-    f.oninput = function () {
-      EFIND.q = f.value;
-      clearTimeout(wireEconomy.t);
-      wireEconomy.t = setTimeout(function () {
-        drawEconomy();
-        var again = el('efind');
-        if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
-      }, 250);
-    };
+  }).join('')))) {
+    each(el('econlist'), '[data-hold]', function (b) { b.onclick = function () { econHold(b.dataset.hold); }; });
   }
 }
+/* What one hold's counts were made of, most first. */
+function econHold(h) {
+  var v = econView();
+  if (!v) return;
+  popup(econHoldName(h) + ' · ' + (EFIND.srv === 'dev' ? 'Dev' : 'Main') + ', ' + EFIND.span + ' days', '<div class="goods">' + ECON_KINDS.map(function (k) {
+    var items = v.sum[h][k[0]] || {};
+    var keys = Object.keys(items).sort(function (a, b) { return items[b] - items[a] || String(a).localeCompare(String(b)); });
+    var what = k[0] === 'hauled' ? 'To' : k[0] === 'hauledIn' ? 'From' : 'Item';
+    return keys.length ? '<div><h3>' + esc(k[1]) + ' <span class="tag">' + number(econTotal(items)) + '</span></h3>' +
+      table([[what], ['Pieces', 'n']], keys.map(function (key) {
+        return '<tr>' + cell(what, esc(econShown(k[0], key, v.srv.names || {}))) + cell('Pieces', number(items[key]), 'n') + '</tr>';
+      }).join('')) + '</div>' : '';
+  }).join('') + '</div>', 'big');
+}
+/* The rows on the page, good by good, for a spreadsheet. */
+function econExport() {
+  var v = econView();
+  if (!v) return;
+  var rows = [['Server', 'Hold', 'Activity', 'Item or hold', 'Pieces']];
+  v.holds.forEach(function (h) {
+    ECON_KINDS.forEach(function (k) {
+      var items = v.sum[h[0]][k[0]] || {};
+      Object.keys(items).forEach(function (item) {
+        rows.push([EFIND.srv, h[1], k[1], econShown(k[0], item, v.srv.names || {}), items[item]]);
+      });
+    });
+  });
+  var csv = rows.map(function (row) {
+    return row.map(function (cell) {
+      var value = String(cell);
+      // A spreadsheet runs a cell that begins with one of these.
+      if (/^[=+@-]/.test(value)) value = "'" + value;
+      return '"' + value.replace(/"/g, '""') + '"';
+    }).join(',');
+  }).join('\r\n');
+  var name = 'hold-economy-' + EFIND.srv + '-' + EFIND.span + 'd.csv';
+  downloadBlob(name, new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  announce(name + ' downloaded.');
+}
 
-/* -------------------------------------------------------------- ledger -- */
+/* ---------------------------------------------------------------- live -- */
+/*
+  LIVE (#9079), every staff role. Patrick, 13 Dec 2026: upstream SkyMP's
+  admin panel's live views, in our staff area. Who is in the world on the
+  server picked, with their account, where they are and their health; who
+  is speaking on its voice service; and for admins, its server log as it
+  is written. A person's row opens their pack and profile, and Act warns,
+  kicks, silences, lifts a silence, sends a message, gives an item, heals,
+  teleports, freezes and unfreezes (Patrick, 16 Dec 2026: "I need to be able
+  to give, heal, and telport players to palces and probably more from this
+  panel aswell"). The announcement goes to everybody in the world. Each is
+  the same act as the in-game word, done by the game server and said in the
+  staff channel; which of them somebody may use is the site's to say.
+
+  Asked every LIVE_EVERY_MS while this page is open and the tab is shown,
+  and not at all otherwise. The parts that change are drawn into their own
+  boxes.
+*/
+var LIVE_EVERY_MS = 2000;
+var LIVE_LOG_KEPT = 1000;
+var LIVE = { srv: 'main', data: null, failed: '', log: [], logNext: -1, logWhy: '', timer: 0, act: 'warn', lookId: '' };
+var LIVE_ACTS = [['warn', 'Warn'], ['kick', 'Kick'], ['silence', 'Silence'], ['unsilence', 'Lift a silence'],
+                 ['message', 'Message'], ['give', 'Give'], ['heal', 'Heal'], ['teleport', 'Teleport'],
+                 ['freeze', 'Freeze'], ['unfreeze', 'Unfreeze']];
+// Which fields each act uses; the rest are hidden while it is picked.
+var LIVE_FIELDS = { warn: ['why'], kick: ['why'], silence: ['min', 'why'], unsilence: [], message: ['why'],
+                    give: ['item', 'count'], heal: [], teleport: ['place', 'to'], freeze: ['why'], unfreeze: [] };
+var LIVE_GIVE_MOST = 100000;
+var LIVE_STATE = { waiting: 'Waiting for the game server', done: 'Done', failed: 'Not done', late: 'Not answered' };
+
+function liveWhen(ms) {
+  var s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+  return s < 60 ? s + ' s ago' : Math.round(s / 60) + ' min ago';
+}
+
+function liveSchedule() {
+  if (LIVE.timer) { clearTimeout(LIVE.timer); LIVE.timer = 0; }
+  if (S.at !== 'live') return;
+  LIVE.timer = setTimeout(liveTick, LIVE_EVERY_MS);
+}
+function liveTick() {
+  LIVE.timer = 0;
+  if (S.at !== 'live') return;
+  if (document.hidden) return liveSchedule();
+  var srv = LIVE.srv;
+  api('/api/staff/live?server=' + srv + '&log=' + LIVE.logNext).then(function (r) {
+    return r.json().catch(function () { return {}; }).then(function (j) {
+      if (!r.ok) throw new Error(whyWords(r.status, j));
+      return j;
+    });
+  }).then(function (d) {
+    if (srv !== LIVE.srv) return;
+    LIVE.data = d; LIVE.failed = '';
+    if (d.log) {
+      if (d.log.ok) {
+        LIVE.log = LIVE.log.concat(d.log.lines || []).slice(-LIVE_LOG_KEPT);
+        LIVE.logNext = d.log.next; LIVE.logWhy = '';
+      } else { LIVE.logWhy = d.log.why || 'the log could not be read'; LIVE.logNext = -1; }
+    }
+    liveParts();
+  }).catch(function (e) {
+    if (srv !== LIVE.srv) return;
+    LIVE.failed = String((e && e.message) || e); LIVE.data = null; LIVE.log = []; LIVE.logNext = -1; LIVE.lookId = '';
+    liveParts();
+  }).then(liveSchedule, liveSchedule);
+}
+document.addEventListener('visibilitychange', function () {
+  if (!document.hidden && S.at === 'live' && !LIVE.timer) liveTick();
+});
+
+function drawLive() {
+  el('page').innerHTML = head() + '<div class="row">' + picker('livesrv', 'Server', SERVERS, LIVE.srv) +
+    '<span class="dim" id="livefresh" role="status"></span><span class="grow"></span>' +
+    '<button class="btn main" type="button" id="liveann" hidden>Announce</button></div>' +
+    '<h2>In the world <span class="tag" id="liven"></span></h2><div id="livepeople"></div>' +
+    '<h2>Speaking now</h2><div id="livespeak"></div>' +
+    '<h2>Asked from the site</h2><div id="liveasks"></div>' +
+    (S.me.admin ? '<h2>Server log</h2><pre class="logs tall" id="livelog" tabindex="0" aria-label="Server log"></pre>' : '');
+  el('livesrv').onchange = function () {
+    LIVE.srv = this.value; LIVE.data = null; LIVE.failed = ''; LIVE.log = []; LIVE.logNext = -1; LIVE.logWhy = ''; LIVE.lookId = '';
+    liveParts();
+    liveTick();
+  };
+  el('liveann').onclick = liveAnnounce;
+  liveParts();
+  if (!LIVE.timer) liveTick();
+}
+function liveAsk(body) {
+  body.server = LIVE.srv;
+  return send('/api/staff/live', body);
+}
+function liveCan(act) {
+  return !!(LIVE.data && Array.isArray(LIVE.data.actions) && LIVE.data.actions.indexOf(act) >= 0);
+}
+function liveActs() { return LIVE_ACTS.filter(function (o) { return liveCan(o[0]); }); }
+function liveAnnounce() {
+  ask({
+    title: 'Announce on ' + (LIVE.srv === 'dev' ? 'Dev' : 'Main'), go: 'Announce',
+    body: '<textarea class="in" id="boxtext" maxlength="300" aria-label="Announcement" placeholder="Announcement"></textarea>',
+    send: function () {
+      var text = el('boxtext').value.trim();
+      if (!text) return 'Write the announcement.';
+      return liveAsk({ act: 'announce', text: text }).then(function () { liveTick(); return 'Announcement asked for.'; });
+    }
+  });
+}
+/* Everything staff can do to one person, one popup. */
+function livePerson(pid, name) {
+  var acts = liveActs();
+  if (!acts.some(function (o) { return o[0] === LIVE.act; })) LIVE.act = (acts[0] || [''])[0];
+  var others = ((LIVE.data && LIVE.data.people) || []).filter(function (p) { return p.pid !== pid; });
+  var line = function (f, words, html) { return '<label class="lbl" for="' + f + '" data-f="' + f + '">' + words + '</label>' + html; };
+  ask({
+    title: name + ' · profile ' + pid, go: 'Send',
+    body: '<div class="form">' + field('liveact', 'What', picker('liveact', 'What to do', acts, LIVE.act)) +
+      line('livemin', 'Minutes', '<input class="in" id="livemin" inputmode="numeric" value="30">') +
+      line('liveitem', 'Item', '<input class="in" id="liveitem" maxlength="100" placeholder="Name or form id">') +
+      line('livecount', 'How many', '<input class="in" id="livecount" inputmode="numeric" value="1">') +
+      line('liveplace', 'Place', '<input class="in" id="liveplace" maxlength="120" placeholder="Whiterun">') +
+      line('liveto', 'Or to', '<select class="in" id="liveto"><option value="">Nobody</option>' + others.map(function (p) {
+        return '<option value="' + esc(p.pid) + '" data-name="' + esc(p.name || '') + '">' + esc((p.name || 'somebody') + ' · ' + p.pid) + '</option>';
+      }).join('') + '</select>') +
+      line('livewhy', '<span id="livewhyis">Why</span>', '<input class="in" id="livewhy">') + '</div>',
+    send: function () {
+      var body = liveBody(pid, name);
+      return typeof body === 'string' ? body : liveAsk(body).then(function () {
+        liveTick();
+        return liveWord(body.act) + ' asked for: ' + name + '.';
+      });
+    }
+  });
+  el('liveact').onchange = liveFields;
+  liveFields();
+}
+function liveWord(act) {
+  return (LIVE_ACTS.filter(function (o) { return o[0] === act; })[0] || [act, act === 'announce' ? 'Announce' : act])[1];
+}
+/* Shows the fields the act picked uses, and hides the rest. */
+function liveFields() {
+  LIVE.act = el('liveact').value;
+  var uses = LIVE_FIELDS[LIVE.act] || ['why'];
+  ['min', 'item', 'count', 'place', 'to', 'why'].forEach(function (f) {
+    var off = uses.indexOf(f) < 0;
+    el('live' + f).hidden = off;
+    each(el('box'), '[data-f="live' + f + '"]', function (l) { l.hidden = off; });
+  });
+  el('livewhyis').textContent = LIVE.act === 'message' ? 'Message' : 'Why';
+}
+/* The ask those fields make, or what is missing from it. */
+function liveBody(pid, name) {
+  var act = el('liveact').value, why = el('livewhy').value.trim();
+  var body = { act: act, pid: pid, name: name };
+  if (act === 'message') {
+    if (!why) return 'Write the message.';
+    body.text = why;
+  } else body.why = why;
+  if (act === 'silence') body.minutes = Number(el('livemin').value);
+  if (act === 'give') {
+    body.item = el('liveitem').value.trim();
+    body.count = Number(el('livecount').value);
+    if (!body.item) return 'Say what to give.';
+    if (!(body.count >= 1 && body.count <= LIVE_GIVE_MOST && Math.floor(body.count) === body.count)) {
+      return 'How many is a whole number, 1 to ' + LIVE_GIVE_MOST + '.';
+    }
+  }
+  if (act === 'teleport') {
+    var to = Number(el('liveto').value) || 0, place = el('liveplace').value.trim();
+    if (to && place) return 'Pick a place or a person, not both.';
+    if (!to && !place) return 'Pick a place or a person.';
+    if (to) {
+      var opt = el('liveto').options[el('liveto').selectedIndex];
+      body.toPid = to;
+      body.toName = opt ? opt.getAttribute('data-name') || '' : '';
+    } else body.place = place;
+  }
+  return body;
+}
+/* What an ask was, in words, for the table of asks. */
+function liveWhat(a) {
+  var named = liveWord(a.act);
+  if (a.act === 'silence') return named + ' ' + a.minutes + ' min';
+  if (a.act === 'give') return named + ' ' + a.count + ' ' + (a.item || '');
+  if (a.act === 'teleport') return named + ' to ' + (a.place || a.toName || ('profile ' + a.toPid));
+  return named;
+}
+function profileOf(p) {
+  return esc(p.name || 'somebody') + ' <span class="faint">profile ' + esc(p.pid) + '</span>';
+}
+function liveParts() {
+  if (S.at !== 'live' || !el('livepeople')) return;
+  var d = LIVE.data;
+  if (!d || !d.log) { LIVE.log = []; LIVE.logNext = -1; }
+  var fresh = el('livefresh');
+  fresh.className = LIVE.failed || (d && d.at && !d.fresh) ? 'bad' : 'dim';
+  fresh.textContent = LIVE.failed ? 'No answer: ' + LIVE.failed : !d ? 'Loading' : !d.at ? 'Nothing heard from this server yet'
+    : (d.fresh ? 'Updated ' : 'Not updating, last heard ') + liveWhen(d.at);
+  el('liveann').hidden = !liveCan('announce');
+  el('liven').textContent = d ? d.people.length : '';
+  var acts = liveActs().length;
+  if (paint('livepeople', !d ? '' : !d.people.length ? none('Nobody in the world')
+    : table([['Character'], ['Account'], ['Where'], ['Health', 'n'], ['On for', 'n'], ['']], d.people.map(function (p) {
+      var who = esc(p.pid) + '" data-name="' + esc(p.name || 'somebody') + '" aria-label="';
+      return '<tr>' + cell('Character', profileOf(p) +
+          (p.silenced ? ' <span class="pill report">silenced ' + esc(p.silenced) + ' min</span>' : '') +
+          (p.frozen ? ' <span class="pill idea">frozen</span>' : '')) +
+        cell('Account', esc(p.accountName || p.account || '')) +
+        cell('Where', esc(p.place || p.cell || '')) +
+        cell('Health', p.health === null || p.health === undefined ? '' : esc(p.health) + '%', 'n') +
+        cell('On for', p.sessionMinutes == null ? '' : esc(forMins(p.sessionMinutes)), 'n') +
+        cell('', '<div class="acts">' + (acts ? '<button class="btn small" data-liveact="' + who + esc('Act: ' + (p.name || 'somebody')) + '">Act</button>' : '') +
+          (liveCan('look') ? '<button class="btn small" data-livelook="' + who + esc('Pack: ' + (p.name || 'somebody')) + '">Pack</button>' : '') + '</div>') + '</tr>';
+    }).join('')))) {
+    each(el('livepeople'), '[data-liveact]', function (b) { b.onclick = function () { livePerson(Number(b.dataset.liveact), b.dataset.name); }; });
+    each(el('livepeople'), '[data-livelook]', function (b) { b.onclick = function () { livePack(Number(b.dataset.livelook), b.dataset.name); }; });
+  }
+  paint('livespeak', !d ? '' : !d.speakersOk ? '<p class="bad">' + esc(sentence(d.speakersWhy || 'the voice service did not answer')) + '</p>'
+    : !d.speakers.length ? none('Nobody') : '<div class="row">' + d.speakers.map(function (p) {
+      return '<span class="tag">' + profileOf(p) + (p.mode ? ' · ' + esc(p.mode) : '') + '</span>';
+    }).join('') + '</div>');
+  var asks = d ? d.asks.filter(function (a) { return a.act !== 'look'; }) : [];
+  paint('liveasks', !asks.length ? none('Nothing in the last half hour')
+    : table([['Asked'], ['What'], ['Who'], ['By'], ['Why'], ['Done']], asks.map(function (a) {
+      return '<tr>' + cell('Asked', esc(liveWhen(a.at))) + cell('What', esc(liveWhat(a))) +
+        cell('Who', a.pid ? profileOf(a) : 'everybody') + cell('By', esc(a.byName)) +
+        cell('Why', esc(a.text || a.why || '')) +
+        cell('Done', esc((LIVE_STATE[a.state] || a.state) + (a.said ? ': ' + a.said : '')), a.state === 'done' ? 'ok' : a.state === 'waiting' ? '' : 'bad') + '</tr>';
+    }).join('')));
+  livePackFill();
+  var log = el('livelog');
+  if (log) {
+    var atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
+    log.textContent = LIVE.logWhy ? 'The log could not be read: ' + LIVE.logWhy + '.' : LIVE.log.join('\n');
+    if (atEnd) log.scrollTop = log.scrollHeight;
+  }
+}
+/* One person's pack and profile. The game server is asked, and the popup
+   fills with its answer. */
+function livePack(pid, name) {
+  LIVE.lookId = '';
+  popup(name + ' · profile ' + pid, '<div id="livelook"></div>', 'big');
+  paint('livelook', none('Asking the game server'));
+  liveAsk({ act: 'look', pid: pid }).then(function (j) {
+    LIVE.lookId = j.row.id;
+    liveTick();
+  }, function (e) { paint('livelook', '<p class="bad">' + esc(e.message) + '</p>'); });
+}
+function livePackFill() {
+  if (!LIVE.lookId || !LIVE.data || !el('livelook')) return;
+  var mine = LIVE.data.asks.filter(function (a) { return a.id === LIVE.lookId; })[0];
+  if (!mine || mine.state === 'waiting') return;
+  paint('livelook', mine.look ? liveLook(mine.look) : '<p class="bad">' + esc(sentence(mine.said || 'the game server sent no pack')) + '</p>');
+}
+function liveLook(l) {
+  var n = function (v, after) { return v === null || v === undefined ? 'not known' : v + (after || ''); };
+  return '<dl class="facts">' + [
+    ['Where', (l.place || l.cell || 'not known') + (l.pos && l.pos.length ? ' (' + l.pos.join(', ') + ')' : '')],
+    ['Health', n(l.health, '%')], ['Magicka', n(l.magicka, '%')], ['Stamina', n(l.stamina, '%')],
+    ['Food', n(l.food)], ['Drink', n(l.drink)], ['Rest', n(l.rest)], ['Warmth', n(l.temp)],
+    ['Class', l.cls || 'not chosen'], ['Profession', l.prof || 'not chosen'], ['Gold', number(l.gold)]
+  ].map(function (f) { return '<div><dt class="lbl">' + f[0] + '</dt><dd>' + esc(f[1]) + '</dd></div>'; }).join('') + '</dl>' +
+    (!l.pack.length ? none('Empty pack') : table([['Item'], ['How many', 'n'], ['Record']], l.pack.map(function (e) {
+      return '<tr>' + cell('Item', esc(e.name) + (e.worn ? ' <span class="pill">worn</span>' : '')) +
+        cell('How many', number(e.count), 'n') + cell('Record', '<code>' + esc(e.record) + '</code>') + '</tr>';
+    }).join('')) + (l.more ? none('More in the pack than fits here') : ''));
+}
+
+/* ----------------------------------------------------- gold and trades -- */
 /*
   GOLD AND TRADES (#6270). Every trade and every move of gold between
   people, which each game server sends here as it happens; GET /api/ledger
@@ -1977,8 +1855,10 @@ function wireEconomy() {
   staff channel was told about.
 
   Asked of the site on every search rather than loaded whole: 90 days of
-  every trade on both servers is far more than one page should hold.
+  every trade on both servers is far more than one page should hold. Asked
+  again every LEDGER_EVERY_MS while the page is open.
 */
+var LEDGER_EVERY_MS = 15000;
 var LFIND = { srv: 'main', q: '', flagged: false };
 var LEDG = null;
 /*
@@ -1988,7 +1868,7 @@ var LEDG = null;
   got. The asks and what each game server did with them are listed under
   the form; a game server takes its asks every 30 seconds.
 */
-var TB = { pid: '', record: 'gold', count: '', why: '', said: '' };
+var TB = { pid: '', record: 'gold', count: '', why: '' };
 var TBROWS = null;
 
 function ledgerWho(p) {
@@ -1999,481 +1879,186 @@ function ledgerWho(p) {
 }
 function ledgerWhat(gold, things) {
   var bits = [];
-  if (gold) bits.push(gold + ' gold');
+  if (gold) bits.push(number(gold) + ' gold');
   (things || []).forEach(function (t) { bits.push(t.c + ' ' + (t.n || t.desc || 'something')); });
   return bits.length ? esc(bits.join(', ')) : '<span class="faint">nothing</span>';
 }
 var LEDGER_KIND = { trade: 'Trade', sale: 'Sale to the company',
                     take: 'Took gold', drop: 'Dropped gold', put: 'Put gold away',
-                    takeback: 'Taken back by staff' };
+                    takeback: 'Taken back by staff', staff: 'Guild trader, by staff' };
 
+function ledgerPath(q, flagged) {
+  return '/api/ledger?server=' + encodeURIComponent(LFIND.srv) + '&q=' + encodeURIComponent(q) + (flagged ? '&flagged=1' : '');
+}
+function ledgerKey(r) { return JSON.stringify([r.at, r.kind, r.from, r.to, r.gold, r.things]); }
+var ledgerTimer = 0;
+var ledgerAsked = '';
+/* The newest question wins: an answer to an older one is dropped. */
 function loadLedger() {
-  LEDG = { loading: true };
-  var q = '/api/ledger?server=' + encodeURIComponent(LFIND.srv) + '&q=' + encodeURIComponent(LFIND.q.trim()) +
-          (LFIND.flagged ? '&flagged=1' : '');
-  api(q).then(function (r) {
-    if (!r.ok) throw new Error('the site answered ' + r.status);
-    return r.json();
-  }).then(function (d) {
-    LEDG = { rows: (d && d.rows) || [], more: !!(d && d.more), keepDays: (d && d.keepDays) || 90 };
-    if (S.at === 'ledger') drawLedger();
-  }).catch(function (e) {
+  var path = ledgerAsked = ledgerPath(LFIND.q.trim(), LFIND.flagged);
+  var had = LEDG && LEDG.path === path && LEDG.rows ? LEDG : null;
+  clearTimeout(ledgerTimer);
+  ledgerTimer = setTimeout(ledgerAgain, LEDGER_EVERY_MS);
+  return readJson(path).then(function (d) {
+    if (path !== ledgerAsked) return;
+    var rows = (d && d.rows) || [], seen = {};
+    if (had) had.rows.forEach(function (r) { seen[ledgerKey(r)] = true; });
+    LEDG = { path: path, rows: rows, more: !!(d && d.more), keepDays: (d && d.keepDays) || 90, fresh: {} };
+    // What came in since the last answer shows for a moment.
+    if (had) rows.forEach(function (r) { if (!seen[ledgerKey(r)]) LEDG.fresh[ledgerKey(r)] = true; });
+    fillLedger();
+  }, function (e) {
     // Said in the page, never shown as an empty log (#2736).
-    LEDG = { failed: String((e && e.message) || e) };
-    if (S.at === 'ledger') drawLedger();
+    if (path !== ledgerAsked) return;
+    LEDG = { path: path, failed: String((e && e.message) || e) };
+    fillLedger();
   });
 }
-
+function ledgerAgain() {
+  if (S.at !== 'ledger') return;
+  if (document.hidden) { ledgerTimer = setTimeout(ledgerAgain, LEDGER_EVERY_MS); return; }
+  loadLedger();
+  if (S.me.admin) loadTakeBack();
+}
 function drawLedger() {
-  if (!LEDG) loadLedger();
-  var out = head('<button class="btn" id="lreload">Read again</button>') +
-    '<div class="bar bar-mb-16">' +
-      '<select id="lsrv" aria-label="Server">' +
-        [['main', 'Main server'], ['dev', 'Dev server']].map(function (o) {
-          return '<option value="' + o[0] + '"' + (LFIND.srv === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
-        }).join('') +
-      '</select>' +
-      '<input type="search" id="lfind" value="' + esc(LFIND.q) + '" aria-label="Find an account, a profile or a character" placeholder="A Discord account, a profile number or a character\'s name">' +
-      '<label class="check"><input type="checkbox" id="lflag" aria-label="Flagged only"' + (LFIND.flagged ? ' checked' : '') + '> Flagged only</label>' +
-    '</div>';
-  if (!LEDG || LEDG.loading) {
-    el('page').innerHTML = out + '<div class="empty">Reading the log.</div>' + takeBackPanel();
-    return wireLedger();
-  }
-  if (LEDG.failed) {
-    el('page').innerHTML = out + '<div class="empty">The log could not be read: ' + esc(LEDG.failed) +
-      '. Read again, or reload the page if you were signed out.</div>' + takeBackPanel();
-    return wireLedger();
-  }
-  if (!LEDG.rows.length) {
-    el('page').innerHTML = out + '<div class="empty">' + (LFIND.q.trim() || LFIND.flagged
-      ? 'Nothing matches that in the last ' + esc(String(LEDG.keepDays)) + ' days.'
-      : 'Nothing logged on the ' + (LFIND.srv === 'dev' ? 'dev' : 'main') + ' server in the last ' +
-        esc(String(LEDG.keepDays)) + ' days.') + '</div>' + takeBackPanel();
-    return wireLedger();
-  }
-  out += '<div class="said said-show">Newest first, ' + LEDG.rows.length + (LEDG.more ? ' shown, and there are more: search narrower to see them.' : ' found.') +
-    ' Kept ' + esc(String(LEDG.keepDays)) + ' days.</div>';
-  out += '<div class="tablewrap"><table class="board ledger"><thead><tr><th>When</th><th>What</th>' +
-    '<th>From</th><th>Gave</th><th>To</th><th>Gave back</th><th>Where</th></tr></thead><tbody>' +
-    LEDG.rows.map(function (r) {
-      var back = (r.kind === 'trade' || r.kind === 'sale');
-      return '<tr' + (r.flagged ? ' class="flagged"' : '') + '>' +
-        '<td data-label="When"><div class="cell">' + esc(new Date(r.at).toLocaleString()) + '</div></td>' +
-        '<td data-label="What"><div class="cell">' + esc(LEDGER_KIND[r.kind] || r.kind) +
-          (r.flagged ? ' <strong>flagged</strong>' : '') + '</div></td>' +
-        '<td data-label="From"><div class="cell">' + (r.from ? ledgerWho(r.from) : esc(r.source || 'nobody')) + '</div></td>' +
-        '<td data-label="Gave"><div class="cell">' + ledgerWhat(r.gold, r.things) + '</div></td>' +
-        '<td data-label="To"><div class="cell">' + (r.to ? ledgerWho(r.to) : esc(r.source || 'nobody')) + '</div></td>' +
-        '<td data-label="Gave back"><div class="cell">' + (back ? ledgerWhat(r.backGold, r.backThings) : '') + '</div></td>' +
-        '<td data-label="Where"><div class="cell">' + esc(r.where || '') +
-          (S.me.admin && r.to && r.to.pid && (r.gold || (r.things || []).length)
-            ? ' <button class="btn" data-tb="' + esc(String(r.to.pid)) + '" data-tbrec="' +
-              esc(r.gold ? 'gold' : (r.things[0].desc || '')) + '" data-tbn="' +
-              esc(String(r.gold || r.things[0].c)) + '">Take back</button>' : '') +
-          '</div></td></tr>';
-    }).join('') + '</tbody></table></div>';
-  el('page').innerHTML = out + takeBackPanel();
-  wireLedger();
+  el('page').innerHTML = head() + '<div class="row">' + picker('lsrv', 'Server', SERVERS, LFIND.srv) +
+    '<input type="search" class="in find wide" id="lfind" aria-label="An account, a profile number or a character" placeholder="An account, a profile number or a character" value="' + esc(LFIND.q) + '">' +
+    '<label class="check"><input type="checkbox" id="lflag"' + (LFIND.flagged ? ' checked' : '') + '> Flagged only</label>' +
+    orderControl('ledger') + '<span class="dim" id="lcount"></span></div><div id="ledgerlist"></div>' + takeBackPanel();
+  var wait = 0;
+  el('lsrv').onchange = function () { LFIND.srv = this.value; loadLedger(); };
+  el('lflag').onchange = function () { LFIND.flagged = this.checked; loadLedger(); };
+  el('lfind').oninput = function () {
+    LFIND.q = this.value;
+    clearTimeout(wait);
+    wait = setTimeout(loadLedger, 250);
+  };
+  wireOrder('ledger', fillLedger);
+  wireTakeBack();
+  fillLedger();
+  loadLedger();
+  if (S.me.admin) { fillTakeBack(); loadTakeBack(); }
+}
+var LEDGER_HEADS = [['When'], ['What'], ['From'], ['Gave'], ['To'], ['Gave back'], ['Where'], ['']];
+function fillLedger() {
+  if (S.at !== 'ledger' || !el('ledgerlist')) return;
+  var rows = (LEDG && LEDG.rows) || [];
+  el('lcount').textContent = LEDG && LEDG.rows ? number(rows.length) + (LEDG.more ? '+' : '') + ' · Kept ' + LEDG.keepDays + ' days' : '';
+  if (!paint('ledgerlist', !LEDG ? none('Loading') : LEDG.failed ? '<p class="bad">The log could not be read: ' + esc(LEDG.failed) + '.</p>'
+    : !rows.length ? none('Nothing') : table(LEDGER_HEADS, dateOrder(rows, 'ledger', function (r) { return r.at; }).map(function (r) {
+      var back = r.kind === 'trade' || r.kind === 'sale';
+      var got = r.to && r.to.pid && (r.gold || (r.things || []).length);
+      return '<tr class="' + (r.flagged ? 'flag' : '') + (LEDG.fresh[ledgerKey(r)] ? ' fresh' : '') + '">' +
+        cell('When', esc(when(r.at))) +
+        cell('What', esc(LEDGER_KIND[r.kind] || r.kind) + (r.flagged ? ' <span class="pill bug">flagged</span>' : '')) +
+        cell('From', r.from ? ledgerWho(r.from) : esc(r.source || 'nobody')) + cell('Gave', ledgerWhat(r.gold, r.things)) +
+        cell('To', r.to ? ledgerWho(r.to) : esc(r.source || 'nobody')) + cell('Gave back', back ? ledgerWhat(r.backGold, r.backThings) : '') +
+        cell('Where', esc(r.where || '')) +
+        cell('', S.me.admin && got ? '<button class="btn small" data-tb="' + esc(r.to.pid) + '" data-tbrec="' +
+          esc(r.gold ? 'gold' : (r.things[0].desc || '')) + '" data-tbn="' + esc(r.gold || r.things[0].c) + '" data-at="' + esc(r.at) +
+          '" aria-label="' + esc('Take back from ' + (r.to.name || 'profile ' + r.to.pid)) + '">Take back</button>' : '') + '</tr>';
+    }).join('')))) return;
+  each(el('ledgerlist'), '[data-tb]', function (b) {
+    b.onclick = function () {
+      TB.pid = b.dataset.tb; TB.record = b.dataset.tbrec; TB.count = b.dataset.tbn;
+      takeBackFields();
+      el('tbwhy').focus();
+    };
+  });
 }
 
 function loadTakeBack() {
-  TBROWS = { loading: true };
-  api('/api/staff/takeback').then(function (r) {
-    if (!r.ok) throw new Error('the site answered ' + r.status);
-    return r.json();
-  }).then(function (d) {
+  return readJson('/api/staff/takeback').then(function (d) {
     TBROWS = { rows: (d && d.rows) || [] };
-    if (S.at === 'ledger') drawLedger();
-  }).catch(function (e) {
+  }, function (e) {
     TBROWS = { failed: String((e && e.message) || e) };
-    if (S.at === 'ledger') drawLedger();
-  });
+  }).then(fillTakeBack);
 }
-
 function takeBackPanel() {
   if (!S.me.admin) return '';
-  if (!TBROWS) loadTakeBack();
-  var out = '<div class="section-label">Take back</div>' +
-    '<p class="lede">Takes gold or a thing out of a character on the ' + (LFIND.srv === 'dev' ? 'dev' : 'main') +
-    ' server, online or not. The game server does it within 30 seconds, takes what they hold up to the count, ' +
-    'and the staff channel is told. Admins only.</p>' +
-    '<div class="bar bar-mb-16">' +
-      '<input id="tbpid" inputmode="numeric" aria-label="Profile number" placeholder="Profile number" value="' + esc(TB.pid) + '">' +
-      '<input id="tbrec" aria-label="Gold, or the thing\'s record" placeholder="gold, or a record like 12eb7:Skyrim.esm" value="' + esc(TB.record) + '">' +
-      '<input id="tbn" inputmode="numeric" aria-label="How many" placeholder="How many" value="' + esc(TB.count) + '">' +
-      '<input id="tbwhy" aria-label="Why" placeholder="Why: it goes in the staff log" value="' + esc(TB.why) + '">' +
-      '<button class="btn" id="tbgo">Take back</button>' +
-    '</div>' + (TB.said ? '<div class="said said-show">' + esc(TB.said) + '</div>' : '');
-  if (!TBROWS || TBROWS.loading) return out + '<div class="empty">Reading the asks.</div>';
-  if (TBROWS.failed) return out + '<div class="empty">The asks could not be read: ' + esc(TBROWS.failed) + '.</div>';
-  if (!TBROWS.rows.length) return out + '<div class="empty">Nothing has been taken back.</div>';
-  return out + '<div class="tablewrap"><table class="board ledger"><thead><tr><th>Asked</th><th>Server</th>' +
-    '<th>From</th><th>What</th><th>By</th><th>Why</th><th>Done</th></tr></thead><tbody>' +
-    TBROWS.rows.map(function (r) {
-      var done = r.state === 'waiting' ? 'Waiting for the game server'
-        : r.state === 'done' ? 'Took ' + r.took + ' of ' + r.count + (r.answer ? ' (' + r.answer + ')' : '')
+  return '<h2>Take back</h2><div class="tbf">' +
+    '<input class="in" id="tbpid" inputmode="numeric" aria-label="Profile number" placeholder="Profile number">' +
+    '<input class="in" id="tbrec" aria-label="Gold, or a record" placeholder="gold, or a record">' +
+    '<input class="in" id="tbn" inputmode="numeric" aria-label="How many" placeholder="How many">' +
+    '<input class="in" id="tbwhy" aria-label="Why" placeholder="Why">' +
+    '<button class="btn main" type="button" id="tbgo">Take back</button></div>' +
+    '<p class="said bad" id="tbsaid" role="alert"></p><div id="tblist"></div>';
+}
+function takeBackFields() {
+  el('tbpid').value = TB.pid; el('tbrec').value = TB.record; el('tbn').value = TB.count; el('tbwhy').value = TB.why;
+  el('tbsaid').textContent = '';
+}
+function fillTakeBack() {
+  if (S.at !== 'ledger' || !el('tblist')) return;
+  paint('tblist', !TBROWS ? none('Loading') : TBROWS.failed ? '<p class="bad">The asks could not be read: ' + esc(TBROWS.failed) + '.</p>'
+    : !TBROWS.rows.length ? none('Nothing taken back') : table([['Asked'], ['Server'], ['From'], ['What'], ['By'], ['Why'], ['Done']], TBROWS.rows.map(function (r) {
+      var done = r.state === 'waiting' ? 'Waiting' : r.state === 'done' ? 'Took ' + number(r.took) + ' of ' + number(r.count) + (r.answer ? ' (' + r.answer + ')' : '')
         : 'Not done: ' + (r.answer || 'no reason given');
-      return '<tr><td data-label="Asked"><div class="cell">' + esc(new Date(r.at).toLocaleString()) + '</div></td>' +
-        '<td data-label="Server"><div class="cell">' + esc(r.server) + '</div></td>' +
-        '<td data-label="From"><div class="cell">' + esc(r.whoName || 'somebody') + ' <span class="faint">profile ' + esc(String(r.pid)) + '</span></div></td>' +
-        '<td data-label="What"><div class="cell">' + esc(r.count + ' ' + r.name) + '</div></td>' +
-        '<td data-label="By"><div class="cell">' + esc(r.byName) + '</div></td>' +
-        '<td data-label="Why"><div class="cell">' + esc(r.why) + '</div></td>' +
-        '<td data-label="Done"><div class="cell">' + esc(done) + '</div></td></tr>';
-    }).join('') + '</tbody></table></div>';
+      return '<tr>' + cell('Asked', esc(when(r.at))) + cell('Server', r.server === 'dev' ? 'Dev' : 'Main') +
+        cell('From', esc(r.whoName || 'somebody') + ' <span class="faint">profile ' + esc(r.pid) + '</span>') +
+        cell('What', esc(number(r.count) + ' ' + r.name)) + cell('By', esc(r.byName)) + cell('Why', esc(r.why)) +
+        cell('Done', esc(done), r.state === 'waiting' ? '' : r.state === 'done' ? 'ok' : 'bad') + '</tr>';
+    }).join('')));
 }
-
 function wireTakeBack() {
-  Array.prototype.forEach.call(document.querySelectorAll('[data-tb]'), function (b) {
-    b.onclick = function () {
-      TB.pid = b.getAttribute('data-tb'); TB.record = b.getAttribute('data-tbrec');
-      TB.count = b.getAttribute('data-tbn'); TB.said = '';
-      drawLedger();
-      var why = el('tbwhy');
-      if (why) why.focus();
-    };
+  if (!el('tbgo')) return;
+  takeBackFields();
+  [['tbpid', 'pid'], ['tbrec', 'record'], ['tbn', 'count'], ['tbwhy', 'why']].forEach(function (f) {
+    el(f[0]).oninput = function () { TB[f[1]] = this.value; };
   });
-  var go = el('tbgo');
-  if (!go) return;
-  ['tbpid', 'tbrec', 'tbn', 'tbwhy'].forEach(function (id) {
-    var f = el(id);
-    if (f) f.oninput = function () { TB[{ tbpid: 'pid', tbrec: 'record', tbn: 'count', tbwhy: 'why' }[id]] = f.value; };
-  });
-  go.onclick = function () {
-    go.disabled = true;
-    api('/api/staff/takeback', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ server: LFIND.srv, profileId: Number(TB.pid), record: TB.record,
-                             count: Number(TB.count), why: TB.why })
-    }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (j) {
-        if (!r.ok) throw new Error(j.message || j.error || ('the site answered ' + r.status));
-        TB = { pid: '', record: 'gold', count: '', why: '', said: 'Asked. The game server takes it within 30 seconds.' };
-        TBROWS = null;
-        drawLedger();
-      });
-    }).catch(function (e) {
-      // Said in the page, never lost (#4187).
-      TB.said = 'Not asked: ' + String((e && e.message) || e);
-      drawLedger();
+  el('tbgo').onclick = takeBack;
+}
+/* Whether the ledger knows the profile is asked first, so a mistyped number
+   is caught before anybody says yes to it (Patrick's yes, round six). The site
+   refuses one it does not know as well. */
+function takeBack() {
+  var bad = function (words) { if (el('tbsaid')) el('tbsaid').textContent = words; };
+  var ask1 = { server: LFIND.srv, profileId: Number(TB.pid), record: String(TB.record).trim(), count: Number(TB.count), why: String(TB.why).trim() };
+  bad('');
+  if (!/^\d+$/.test(String(TB.pid).trim()) || !ask1.record || !/^\d+$/.test(String(TB.count).trim()) || !ask1.why) {
+    return bad('Profile number, what, how many and why are all needed.');
+  }
+  var srv = ask1.server === 'dev' ? 'Dev' : 'Main';
+  busy(el('tbgo'), true);
+  readJson(ledgerPath(String(ask1.profileId), false)).then(function (d) {
+    busy(el('tbgo'), false);
+    if (!((d && d.rows) || []).length) return bad('Profile ' + ask1.profileId + ' is not in the ledger on ' + srv + '. Nothing was asked.');
+    ask({
+      title: 'Take back ' + number(ask1.count) + ' ' + ask1.record + ' from profile ' + ask1.profileId + '?',
+      sub: srv + ' · ' + ask1.why, go: 'Take back', bad: true,
+      send: function () { return send('/api/staff/takeback', ask1).then(function () { return 'Asked. Waiting for the game server.'; }); },
+      done: function () {
+        TB = { pid: '', record: 'gold', count: '', why: '' };
+        if (el('tbpid')) takeBackFields();
+        loadTakeBack();
+      }
     });
-  };
+  }, function (e) { busy(el('tbgo'), false); bad('Nothing was asked: ' + e.message + '.'); });
 }
 
-function wireLedger() {
-  wireTakeBack();
-  var r = el('lreload');
-  if (r) r.onclick = function () { LEDG = null; TBROWS = null; drawLedger(); };
-  var s = el('lsrv');
-  if (s) s.onchange = function () { LFIND.srv = s.value; LEDG = null; drawLedger(); };
-  var c = el('lflag');
-  if (c) c.onchange = function () { LFIND.flagged = c.checked; LEDG = null; drawLedger(); };
-  var f = el('lfind');
-  if (f) {
-    f.oninput = function () {
-      LFIND.q = f.value;
-      clearTimeout(wireLedger.t);
-      wireLedger.t = setTimeout(function () {
-        LEDG = null;
-        drawLedger();
-        var again = el('lfind');
-        if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
-      }, 400);
-    };
-  }
-}
-
-/* ---------------------------------------------------------------- home -- */
-function tallyOf() {
-  var n = { pass:0, fail:0, skip:0 };
-  Object.keys(S.results).forEach(function (k) {
-    var s = (S.results[k] || {}).status;
-    if (n[s] !== undefined) n[s]++;
-  });
-  return n;
-}
-function countFor(k) {
-  if (k === 'tests') {
-    var t = tallyOf(), done = t.pass + t.fail + t.skip;
-    var total = (S.docs.tests || '').split('\n')
-      .filter(function (l) { return /^##\s+test\b/i.test(l); }).length;
-    return total ? done + ' of ' + total + ' marked' : 'nothing to test yet';
-  }
-  if (k === 'uploads') return 'see /gallery';
-  if (k === 'news')    return (S.news.news || []).length + ' releases';
-  if (k === 'report')  return 'takes a minute';
-  if (k === 'help')    return 'read me first';
-  if (k === 'inbox') {
-    var open = S.inbox.filter(function (i) { return i.state === 'new'; }).length;
-    return open ? open + ' waiting' : 'nothing waiting';
-  }
-  if (k === 'link')   return 'Discord decides';
-  if (k === 'economy') return 'per hold, the last 30 days';
-  if (k === 'linked') return S.linked.length + ' linked';
-  if (k === 'sessions') {
-    var w = sessionTotals(S.sessions);
-    return w.n ? w.n + ' in the last seven days' : 'nobody yet';
-  }
-  return '';
-}
-function card(k, lead) {
-  if (!maySee(k)) return '';
-  return '<a class="card' + (lead ? ' lead' : '') + '" href="' + PATHS[k] + '">' +
-    '<div class="t">' + esc(label(k)) +
-      (lead ? ' <span class="mark">start here</span>' : '') +
-      ' ' + levelTag(k, 'mark') + '</div>' +
-    '<div class="d">' + esc(ABOUT[k] || '') + '</div>' +
-    '<div class="n">' + esc(countFor(k)) + '</div>' +
-  '</a>';
-}
-
-function drawHome() {
-  var out =
-    '<div class="hero">' +
-      '<img src="/logo-84.webp" alt="Thornswood" width="74" height="74">' +
-      '<div><h1 tabindex="-1">Hub</h1>' +
-      '<div class="sub">Gallery, sessions, linked accounts, the report inbox and the hold economy. ' +
-      'The public site is at <a href="/">thornswood.net</a>.</div></div>' +
-    '</div>' +
-    '<div class="rule"></div>';
-
-  // Staff as well as admins, and card() drops the ones they may not open, so
-  // a Gamemaster lands on a home page with Gallery on it and nothing else.
-  if (inHub()) {
-    out += '<div class="cards">' +
-      card('uploads') + card('sessions') + card('linked') + card('inbox') + card('economy') + card('ledger') +
-      '</div>';
-  } else {
-    out += '<p class="lede">Signing in with Discord opens the hub.</p>' +
-      '<a class="discord" href="/auth/discord?back=' +
-      encodeURIComponent(location.pathname) + '">Sign in with Discord</a>';
-  }
-  el('page').innerHTML = out;
-}
-
-/* ------------------------------------------------------------ helpers -- */
-function each(root, sel, fn) {
-  Array.prototype.forEach.call(root.querySelectorAll(sel), fn);
-}
-
-/* ------------------------------------------------------------ document -- */
-function drawDoc() {
-  var md = S.docs[S.at] || '';
-  el('page').innerHTML = head(S.me.admin ? '<button class="btn" id="edit">Edit</button>' : '') +
-    (S.at === 'tests' ? '<div class="tally" id="tally"></div>' : '') +
-    '<div class="doc" id="body">' + marked.parse(md) + '</div>';
-  var e = el('edit');
-  if (e) e.onclick = function () { S.editing = true; draw(); };
-  dressCode();
-  if (S.at === 'tests') { dressTests(); tally(); }
-}
-
-function drawEdit() {
-  el('page').innerHTML = head(
-      '<button class="btn" id="cancel">Cancel</button>' +
-      '<button class="btn key" id="save">Save</button>') +
-    '<textarea class="md" id="ta" aria-label="The page, in Markdown"></textarea>' +
-    '<p class="said mt-12">Markdown. Three backticks make a ' +
-    'command block with a copy button. A heading that starts with the word ' +
-    'Test gets the pass, fail and skip buttons under it.</p>';
-  el('ta').value = S.docs[S.at] || '';
-  el('cancel').onclick = function () { S.editing = false; draw(); };
-  el('save').onclick = function () {
-    var text = el('ta').value, at = S.at;
-    saidNow('saving');
-    /* With the copy this editor opened (#4418): a save over a copy somebody
-       has saved since is refused, and this page is sent what is there now.
-       What was typed stays in the box; Cancel shows theirs, and Save again
-       puts this over it, knowingly. */
-    api('/api/doc/' + at, { method:'PUT', headers:{ 'X-Thornswood-Doc-Was': S.docWas[at] || '' }, body:text }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (j) {
-        if (r.status === 409 && j && typeof j.text === 'string') {
-          S.docs[at] = j.text; S.docWas[at] = j.was || '';
-          saidNow((j.message || 'This page changed since you opened it, so yours was not saved.') +
-            ' What you wrote is still here. Cancel shows theirs; Save again puts yours over it.');
-          return;
-        }
-        if (!r.ok) { saidNow(notSaved(r.status, j)); return; }
-        S.docs[at] = text; S.docWas[at] = j.was || '';
-        S.editing = false; draw(); saidNow('saved');
-      });
-    }).catch(function () { saidNow(notSaved(0)); });
-  };
-}
-
-function dressCode() {
-  each(el('page'), 'pre', function (pre) {
-    if (pre.parentNode.classList.contains('cmd')) return;
-    var box = document.createElement('div');
-    box.className = 'cmd';
-    pre.parentNode.insertBefore(box, pre);
-    box.appendChild(pre);
-    var b = document.createElement('button');
-    b.className = 'copy'; b.textContent = 'copy';
-    b.onclick = function (e) {
-      e.stopPropagation();
-      navigator.clipboard.writeText(pre.innerText).then(function () {
-        b.textContent = 'copied'; b.classList.add('done');
-        setTimeout(function () { b.textContent = 'copy'; b.classList.remove('done'); }, 1400);
-      });
-    };
-    box.appendChild(b);
-  });
-}
-
-/* --------------------------------------------------------------- tests -- */
-function slug(s) {
-  return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-}
-
-function dressTests() {
-  each(el('body'), 'h2', function (h) {
-    if (!/^test\b/i.test(h.textContent.trim())) return;
-    var id = slug(h.textContent);
-    var r = S.results[id] || {};
-    /* Which of pass, fail and skip is chosen is said as aria-pressed, not
-       only shown in colour, and the two fields carry the test's name, since a
-       screen reader takes neither a placeholder nor the heading above as
-       one (#4361). */
-    var title = esc(h.textContent.trim());
-    var bar = document.createElement('div');
-    bar.className = 'res';
-    bar.innerHTML =
-      ['pass','fail','skip'].map(function (v) {
-        return '<button class="mark' + (r.status === v ? ' on' : '') +
-               '" data-v="' + v + '" aria-pressed="' + (r.status === v) + '">' + v.toUpperCase() + '</button>';
-      }).join('') +
-      '<input class="note" placeholder="what happened" aria-label="What happened, ' + title + '" value="' + esc(r.notes || '') + '">' +
-      '<input class="who" placeholder="you" aria-label="Who tested it, ' + title + '" value="' + esc(r.by || remember('who')) + '">' +
-      '<span class="when">' + (r.at ? new Date(r.at).toLocaleDateString() : '') + '</span>';
-    h.parentNode.insertBefore(bar, h.nextSibling);
-
-    var note = bar.querySelector('.note'), whoIn = bar.querySelector('.who');
-    each(bar, '.mark', function (b) {
-      b.onclick = function () {
-        var cur = S.results[id] || {};
-        cur.status = (cur.status === b.dataset.v) ? '' : b.dataset.v;
-        cur.by = whoIn.value || cur.by || remember('who');
-        cur.notes = note.value;
-        if (whoIn.value) remember('who', whoIn.value);
-        saveResult(id, cur, bar);
-      };
-    });
-    var push = function () {
-      var cur = S.results[id] || {};
-      cur.notes = note.value; cur.by = whoIn.value;
-      if (whoIn.value) remember('who', whoIn.value);
-      saveResult(id, cur, bar);
-    };
-    note.onchange = push; whoIn.onchange = push;
-  });
-}
-
-function saveResult(id, rec, bar) {
-  rec.at = Date.now();
-  S.results[id] = rec;
-  /* This one test's mark and nothing else (#4418): sending every mark the
-     page loaded wrote over marks other people made since. The answer is the
-     marks as they now are, so theirs show here too. */
-  api('/api/results', {
-    method:'PUT', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({ id: id, status: rec.status || '', notes: rec.notes || '', by: rec.by || '' })
-  }).then(function (r) {
-    if (r && !r.ok) {
-      return r.json().catch(function () { return {}; })
-        .then(function (j) { saidNow(notSaved(r.status, j)); });
-    }
-    if (bar) {
-      each(bar, '.mark', function (b) {
-        b.className = 'mark' + (rec.status === b.dataset.v ? ' on' : '');
-        b.setAttribute('aria-pressed', String(rec.status === b.dataset.v));
-      });
-      bar.querySelector('.when').textContent = new Date(rec.at).toLocaleDateString();
-    }
-    tally();
-    if (r && r.json) {
-      return r.json().then(function (j) {
-        if (j && j.results && typeof j.results === 'object') { S.results = j.results; tally(); }
-      });
-    }
-  }).catch(function () { saidNow(notSaved(0)); });
-}
-
-function tally() {
-  var box = el('tally');
-  if (!box) return;
-  var n = tallyOf();
-  box.innerHTML =
-    '<span class="pill pass">' + n.pass + ' passed</span>' +
-    '<span class="pill fail">' + n.fail + ' failed</span>' +
-    '<span class="pill skip">' + n.skip + ' skipped</span>';
-}
-
-/* ---------------------------------------------------------------- news -- */
-function drawNews() {
-  var list = S.news.news || [];
-  var out = head();
-  if (!list.length) {
-    out += '<div class="empty">No releases recorded yet.</div>';
-  }
-  list.forEach(function (n) {
-    out += '<div class="entry">' +
-      '<div class="when">' + esc(n.date || '') + '</div>' +
-      '<h3>' + esc(n.title || '') + '</h3>' +
-      (n.body ? '<p class="det">' + esc(n.body) + '</p>' : '') +
-      ((n.details && n.details.length)
-        ? '<div class="det">' + n.details.map(function (d) {
-            return '<span>' + esc(d) + '</span>'; }).join('') + '</div>'
-        : '') +
-      (window.ThornswoodNewsPictures ? window.ThornswoodNewsPictures.html(n.image)
-        : (n.image && typeof n.image.alt === 'string' ? '<p>' + esc(n.image.alt) + '</p>' : '')) +
-      ((n.files && n.files.length)
-        ? '<details><summary>' + n.files.length + ' files</summary><ul>' +
-          n.files.map(function (f) { return '<li>' + esc(f) + '</li>'; }).join('') +
-          '</ul></details>'
-        : '') +
-    '</div>';
-  });
-  el('page').innerHTML = out;
-}
-
-/* ----------------------------------------------------------- downloads -- */
-
+/* ------------------------------------------------------------- gallery -- */
 /*
-  The downloads page used to live here too, behind the sign in, which was
-  backwards: the installer is the one thing on this site that has to be
-  reachable by somebody who has never been here before. It is /downloads on the
-  public front now. Nothing in the panel links to it, and nothing here draws it.
+  The staff gallery. Waiting pictures have Accept and Delete, live ones
+  Delete. Public send and browse stays on /gallery.
+
+  Pending comes from /api/gallery/pending; accepted from /api/public (the same
+  set /gallery shows). Accept posts /api/gallery/approve; Delete uses DELETE
+  /api/gallery/approved, which also clears a pending name.
+
+  Smaller copies (#3218). A waiting card shows each copy that came with the
+  picture beside it, and Accept names the copies it showed, so only those
+  go out with it. A still picture with no copies (one sent before them, or
+  from a launcher that sends none) has Make smaller copies: they are made
+  here, from the picture on the card, by copies.js. On a live picture they
+  go out at once.
 */
-
-/* ------------------------------------------------------------- uploads -- */
-/*
-  Hub Gallery is one staff grid: pending shots show Accept + Delete, accepted
-  shots show Delete. No Reject. Public send/browse stays on /gallery.
-*/
-function drawUploads() {
-  var out = head() +
-    (S.me.dev || S.me.admin
-      ? '<div id="galgrid"></div>'
-      : '');
-  el('page').innerHTML = out;
-  if (S.me.dev || S.me.admin) loadGalleryStaff();
-}
-
-/* Staff Gallery grid. Pending and accepted share one list so Accept sits on
-   the waiting card rather than a separate queue section. Pending comes from
-   /api/gallery/pending; accepted from /api/public (same set /gallery shows).
-   Accept posts /api/gallery/approve; Delete uses DELETE /api/gallery/approved
-   which also clears a pending name.
-
-   Smaller copies (#3218). A waiting card shows each copy that came with the
-   picture beside it, and Accept names the copies it showed, so only those
-   go out with it. A still picture with no copies (one sent before them, or
-   from a launcher that sends none) has Make smaller copies: they are made
-   here, from the picture on the card, by copies.js. On a live picture they
-   go out at once. */
 var GAL_STILL = /\.(png|jpe?g|webp)$/i;
+var GAL_FILM = /\.(mp4|webm|mov|m4v)$/i;
+/* What was typed over each waiting picture's description (#4575), by name,
+   kept here so the list being asked for again never takes it away. */
+var GALALT = {};
+/* What the last question of /api/gallery/pending and /api/public said. */
+var GAL = null;
 /* The pictures in the grid, in the order they are drawn, by name. */
 function galNames(box) {
   var out = [];
@@ -2505,218 +2090,126 @@ function galAfter(name, words) {
     announce(words());
   };
 }
+function drawUploads() {
+  el('page').innerHTML = head() + '<div class="row"><h2 class="grow">Waiting <span class="tag" id="galn"></span></h2>' +
+    orderControl('gallery') + '</div><div id="galgrid"></div>';
+  wireOrder('gallery', fillGallery);
+  fillGallery();
+  loadGalleryStaff();
+}
 function loadGalleryStaff(after) {
-  var box = el('galgrid');
-  if (!box) return;
   // Either read failing is said in the grid. It used to read a refused answer
-  // as an empty list ("Nothing in the gallery yet") and to leave the old list
-  // up when the site did not answer at all (#2736).
-  var read = function (path) {
-    return api(path).then(function (r) {
-      if (!r.ok) throw new Error('the site answered ' + r.status + ' to ' + path);
-      return r.json();
-    });
-  };
-  Promise.all([read('/api/gallery/pending'), read('/api/public')]).then(function (pair) {
-    if (!el('galgrid')) return;
-    box = el('galgrid');
-    var pending = (pair[0] && pair[0].pending) || [];
-    var live = (pair[1] && pair[1].gallery) || [];
-    var waiting = pending.length;
-    var out = '<div class="section-label">Gallery' +
-      (waiting ? ' &middot; ' + waiting + ' waiting' : '') +
-      (live.length ? (waiting ? ', ' : ' &middot; ') + live.length + ' live' : '') +
-      '</div>';
-    out += '<p class="lede lede-gallery">Pending shots need Accept before they appear on /gallery or Play. Delete removes a pending or live shot. Anyone can Report; only staff Accept or Delete.</p>';
-    if (!pending.length && !live.length) {
-      out += '<div class="empty">Nothing in the gallery yet.</div>';
-    } else {
-      pending.forEach(function (g) {
-        var href = '/up/' + encodeURIComponent(g.name);
-        var copies = (g.copies || []).filter(function (n) { return n === 800 || n === 1600; });
-        var shown = copies.map(function (n) {
-          var at = href + '?w=' + n;
-          return '<a class="thumb sm" href="' + at + '" target="_blank" title="The ' + n + ' pixel copy"><img src="' + at + '" alt="The ' + n + ' pixel copy" loading="lazy"></a>';
-        }).join('');
-        /* Its description (#4575), what the gallery gives a screen reader
-           once it is up. Staff check it here and may correct it; Accept
-           sends what the box holds. */
-        var altId = 'galalt-' + g.name.replace(/[^A-Za-z0-9_-]/g, '_');
-        out += '<div class="file">' +
-          '<a class="thumb" href="' + href + '" target="_blank"><img src="' + href + '" alt="' + esc(g.alt || g.by || 'Pending gallery image') + '" loading="lazy"></a>' + shown +
-          '<div class="who"><div class="nm">' + esc(g.name) + ' <span class="pill">waiting</span></div>' +
-          '<div class="meta">' + (g.by ? esc(g.by) + '  &middot;  ' : '') +
-            'from ' + esc(g.from || '?') + '  &middot;  ' + new Date(g.at).toLocaleString() +
-            (g.note ? '<br>' + esc(g.note) : '') +
-            (copies.length ? '<br>Beside it, its smaller copies: what most screens are shown once it is accepted.' : '') + '</div>' +
-          '<label class="meta" id="' + altId + '-label" for="' + altId + '">Description, read out in place of the picture' +
-            (g.alt ? '' : ' (none was sent: write one before Accept)') + '</label>' +
-          '<input type="text" id="' + altId + '" aria-labelledby="' + altId + '-label" maxlength="200" data-galalt="' + esc(g.name) + '" value="' + esc(g.alt || '') + '"></div>' +
-          (!copies.length && GAL_STILL.test(g.name) ? '<button class="btn" data-galcopy="' + esc(g.name) + '" data-galfrom="' + href + '">Make smaller copies</button>' : '') +
-          '<button class="btn key" data-galok="' + esc(g.name) + '" data-galshown="' + copies.join(',') + '">Accept</button>' +
-          '<button class="btn" data-galdel="' + esc(g.name) + '" data-galpend="1">Delete</button>' +
-        '</div>';
-      });
-      live.forEach(function (g) {
-        var href = g.url || ('/shot/' + encodeURIComponent(g.name));
-        out += '<div class="file compact">' +
-          '<a class="thumb sm" href="' + esc(href) + '" target="_blank"><img src="' + esc(href) + '" alt="' + esc(g.alt || g.by || 'Live gallery image') + '" loading="lazy"></a>' +
-          '<div class="who"><div class="nm">' + esc(g.name) + '</div>' +
-          '<div class="meta">' + (g.by ? esc(g.by) : 'no by') + '</div></div>' +
-          (!g.srcset && GAL_STILL.test(g.name) ? '<button class="btn" data-galcopy="' + esc(g.name) + '" data-galfrom="' + esc(href) + '">Make smaller copies</button>' : '') +
-          '<button class="btn" data-galdel="' + esc(g.name) + '">Delete</button>' +
-        '</div>';
-      });
-    }
-    box.innerHTML = out;
-    each(box, '[data-galok]', function (b) {
-      b.onclick = function () {
-        var name = b.dataset.galok, words = 'Not accepted: ' + name + '.';
-        var after = galAfter(name, function () { return words; });
-        b.disabled = true; b.textContent = 'accepting';
-        var altBox = null;
-        Array.prototype.forEach.call(box.querySelectorAll('[data-galalt]'), function (x) {
-          if (x.getAttribute('data-galalt') === name) altBox = x;
-        });
-        api('/api/gallery/approve', { method:'POST', headers:{ 'content-type':'application/json' },
-            body: JSON.stringify({ name: b.dataset.galok, alt: altBox ? altBox.value : undefined,
-              copies: b.dataset.galshown ? b.dataset.galshown.split(',').map(Number) : [] }) })
-          .then(function (r) { return r.json().catch(function () { return { ok: r.ok }; }); })
-          .then(function (a) {
-            if (!a || !a.ok) alert((a && a.error) || 'The site could not accept that picture.');
-            else words = 'Accepted ' + name + '. It is on the gallery now.';
-            loadGalleryStaff(after);
-          }, function () {
-            alert('The site did not answer, so that picture was not accepted.');
-            loadGalleryStaff(after);
-          });
-      };
-    });
-    each(box, '[data-galcopy]', function (b) {
-      b.onclick = function () {
-        var name = b.dataset.galcopy, words = 'No smaller copies were made of ' + name + '.';
-        var after = galAfter(name, function () { return words; });
-        b.disabled = true; b.textContent = 'making copies';
-        api(b.dataset.galfrom).then(function (r) {
-          if (!r.ok) throw new Error('the site answered ' + r.status + ' for the picture');
-          return r.blob();
-        }).then(function (blob) {
-          return window.galleryCopies.send(blob, b.dataset.galcopy);
-        }).then(function (done) {
-          if (done.bad) alert(done.bad + '.');
-          else if (!done.made.length) alert('That picture is narrow enough that it needs no smaller copy.');
-          else words = 'Smaller copies made of ' + name + '.';
-          loadGalleryStaff(after);
-        }, function (e) {
-          alert('The picture could not be read to make its copies (' + ((e && e.message) || 'no answer') + ').');
-          loadGalleryStaff(after);
-        });
-      };
-    });
-    each(box, '[data-galdel]', function (b) {
-      b.onclick = function () {
-        var pendingOne = b.getAttribute('data-galpend') === '1';
-        var name = b.dataset.galdel, words = 'Not deleted: ' + name + '.';
-        var after = galAfter(name, function () { return words; });
-        // One question (#2352, option C): removing deletes the file. The site
-        // keeps a picture somebody reported, out of sight, for 30 days so
-        // staff can look into the report, then deletes it.
-        var ask = (pendingOne
-          ? ('Delete ' + b.dataset.galdel + ' from the waiting queue?')
-          : ('Delete ' + b.dataset.galdel + ' from the live gallery?')) +
-          '\n\nIts file is deleted from the site. If somebody reported it, the site keeps the file out of sight for 30 days for staff, then deletes it.';
-        if (!confirm(ask)) return;
-        b.disabled = true; b.textContent = 'deleting';
-        api('/api/gallery/approved', { method:'DELETE', headers:{ 'content-type':'application/json' },
-            body: JSON.stringify({ name: b.dataset.galdel }) })
-          .then(function (r) { return r.json().catch(function () { return { ok: r.ok }; }); })
-          .then(function (a) {
-            if (!a || !a.ok) alert((a && a.error) || 'The site could not finish removing that picture.');
-            else words = 'Deleted ' + name + '.';
-            loadGalleryStaff(after);
-          }, function () {
-            alert('The site did not answer, so that picture was not removed.');
-            loadGalleryStaff(after);
-          });
-      };
-    });
-    if (after) after(box);
-  }).catch(function (e) {
-    box = el('galgrid');
-    if (!box) return;
-    box.innerHTML = '<div class="section-label">Gallery</div>' +
-      '<div class="empty">The gallery could not be read (' +
-      esc((e && e.message) || 'no answer from the site') + '). Reload the page to see it.</div>';
-    if (after) after(box);
+  // as an empty list and to leave the old list up when the site did not
+  // answer at all (#2736).
+  return Promise.all([readJson('/api/gallery/pending'), readJson('/api/public')]).then(function (pair) {
+    GAL = { pending: (pair[0] && pair[0].pending) || [], live: (pair[1] && pair[1].gallery) || [] };
+    COUNTS.uploads = GAL.pending.length;
+  }, function (e) {
+    GAL = { failed: String((e && e.message) || 'no answer from the site') };
+  }).then(function () {
+    if (S.at !== 'uploads' || !el('galgrid')) return;
+    fillGallery();
+    if (after) after(el('galgrid'));
   });
 }
-
-/* -------------------------------------------------------------- report -- */
-var reportKind = 'bug';
-function drawReport() {
-  el('page').innerHTML = head() +
-    '<div class="form">' +
-      '<div class="pick">' +
-        '<button data-kind="bug" class="' + (reportKind === 'bug' ? 'on' : '') + '">Something is broken</button>' +
-        '<button data-kind="idea" class="' + (reportKind === 'idea' ? 'on' : '') + '">I have an idea</button>' +
-      '</div>' +
-      '<label for="rt">In one line</label>' +
-      '<input id="rt" placeholder="' + (reportKind === 'bug'
-        ? 'Doors in Whiterun will not open' : 'Add Cloaks of Skyrim') + '">' +
-      '<label for="rd">What happened, and what you were doing</label>' +
-      '<textarea id="rd" placeholder="' + (reportKind === 'bug'
-        ? 'Where you were, what you pressed, what you expected, what happened instead. If you have a screenshot or a log, send it on the public Gallery and say so here.'
-        : 'What it would add, and a Nexus link if it is a mod.') + '"></textarea>' +
-      '<label for="rw">Your name</label>' +
-      '<input id="rw" value="' + esc(remember('who')) + '" placeholder="so we know who to ask">' +
-      '<div class="formfoot">' +
-        '<button class="btn key" id="rsend">Send it</button>' +
-        '<span class="said" id="rsaid"></span>' +
-      '</div>' +
-    '</div>' +
-    '<p class="lede mt-18">Check <a href="/known">Known Issues</a> ' +
-    'first. A lot of what looks broken is a limit of how the server works and is ' +
-    'already written down there.</p>';
-
-  each(el('page'), '[data-kind]', function (b) {
-    b.onclick = function () { reportKind = b.dataset.kind; drawReport(); };
+function galPicture(href, name, words, cls) {
+  return '<a class="' + cls + '" href="' + esc(href) + '" target="_blank" rel="noopener">' + (GAL_FILM.test(name)
+    ? '<video src="' + esc(href) + '" muted playsinline preload="metadata" aria-label="' + esc(words) + '"></video>'
+    : '<img src="' + esc(href) + '" alt="' + esc(words) + '" loading="lazy">') + '</a>';
+}
+function galWaiting(g) {
+  var href = '/up/' + encodeURIComponent(g.name);
+  var copies = (g.copies || []).filter(function (n) { return n === 800 || n === 1600; });
+  var alt = Object.prototype.hasOwnProperty.call(GALALT, g.name) ? GALALT[g.name] : (g.alt || '');
+  var by = g.by || g.from || '';
+  return '<div class="q">' + galPicture(href, g.name, g.alt || g.by || 'Waiting picture', 'pic') +
+    '<div class="mid"><div>' + (by ? 'By <b>' + esc(by) + '</b>' : 'No name') + ' <span class="dim">· ' + esc(when(g.at)) +
+      (g.note ? ' · ' + esc(g.note) : '') + '</span></div>' +
+    '<input class="in" maxlength="200" data-galalt="' + esc(g.name) + '" value="' + esc(alt) + '" placeholder="Description" aria-label="' + esc('Description, ' + g.name) + '">' +
+    (alt.trim() ? '' : '<span class="bad">No description</span>') +
+    (copies.length ? '<div class="row">' + copies.map(function (n) {
+      return '<a href="' + href + '?w=' + n + '" target="_blank" rel="noopener">' + n + ' px copy</a>';
+    }).join('') + '</div>' : '') + '</div>' +
+    '<div class="do"><button class="btn small main" data-galok="' + esc(g.name) + '" data-galshown="' + copies.join(',') + '" aria-label="' + esc('Accept: ' + g.name) + '">Accept</button>' +
+    (!copies.length && GAL_STILL.test(g.name) ? '<button class="btn small" data-galcopy="' + esc(g.name) + '" data-galfrom="' + href + '">Make smaller copies</button>' : '') +
+    '<button class="btn small bad" data-galdel="' + esc(g.name) + '" data-galpend="1" aria-label="' + esc('Delete: ' + g.name) + '">Delete</button></div></div>';
+}
+function galLive(g) {
+  var href = g.url || ('/shot/' + encodeURIComponent(g.name));
+  return '<div class="shot">' + galPicture(href, g.name, g.alt || g.by || 'Live picture', 'pic') +
+    '<div class="cap"><span class="grow">' + esc(g.by || 'No name') + '</span>' +
+    (!g.srcset && GAL_STILL.test(g.name) ? '<button class="btn small" data-galcopy="' + esc(g.name) + '" data-galfrom="' + esc(href) + '">Make smaller copies</button>' : '') +
+    '<button class="btn small bad" data-galdel="' + esc(g.name) + '" aria-label="' + esc('Delete: ' + g.name) + '">Delete</button></div></div>';
+}
+function fillGallery() {
+  if (S.at !== 'uploads' || !el('galgrid')) return;
+  el('galn').textContent = GAL && GAL.pending ? GAL.pending.length : '';
+  if (!GAL) { paint('galgrid', none('Loading')); return; }
+  if (GAL.failed) { paint('galgrid', '<p class="bad">The gallery could not be read: ' + esc(GAL.failed) + '.</p>'); return; }
+  // A live picture sent before the site kept its time is ordered by its place.
+  var live = dateOrder(GAL.live, 'gallery', function (g) { return g.at || GAL.live.indexOf(g) + 1; });
+  if (!paint('galgrid', '<div class="queue">' + (dateOrder(GAL.pending, 'gallery', function (g) { return g.at; }).map(galWaiting).join('') || none('Nothing waiting')) + '</div>' +
+      '<h2>Live <span class="tag">' + live.length + '</span></h2>' +
+      (live.length ? '<div class="shots">' + live.map(galLive).join('') + '</div>' : none('Nothing live')))) return;
+  var box = el('galgrid');
+  each(box, '[data-galalt]', function (i) { i.oninput = function () { GALALT[i.getAttribute('data-galalt')] = i.value; }; });
+  each(box, '[data-galok]', function (b) { b.onclick = function () { galAccept(b); }; });
+  each(box, '[data-galcopy]', function (b) { b.onclick = function () { galCopies(b); }; });
+  each(box, '[data-galdel]', function (b) { b.onclick = function () { galDelete(b.dataset.galdel, b.getAttribute('data-galpend') === '1'); }; });
+}
+function galAccept(b) {
+  var name = b.dataset.galok, alt = null;
+  each(el('galgrid'), '[data-galalt]', function (x) { if (x.getAttribute('data-galalt') === name) alt = x; });
+  if (!alt || !alt.value.trim()) { announce('Write a description before Accept.'); if (alt) alt.focus(); return; }
+  var words = '', after = galAfter(name, function () { return words; });
+  busy(b, true);
+  send('/api/gallery/approve', { name: name, alt: alt.value,
+    copies: b.dataset.galshown ? b.dataset.galshown.split(',').map(Number) : [] }).then(function () {
+    delete GALALT[name];
+    words = 'Accepted. It is on the gallery.';
+  }, function (e) { words = 'Not accepted: ' + e.message; }).then(function () { loadGalleryStaff(after); });
+}
+function galCopies(b) {
+  var name = b.dataset.galcopy, words = '', after = galAfter(name, function () { return words; });
+  busy(b, true);
+  api(b.dataset.galfrom).then(function (r) {
+    if (!r.ok) throw new Error('the site answered ' + r.status + ' for the picture');
+    return r.blob();
+  }).then(function (blob) { return window.galleryCopies.send(blob, name); }).then(function (done) {
+    words = done.bad ? sentence(done.bad) : done.made.length ? 'Smaller copies made.' : 'It is small enough already.';
+  }).catch(function (e) { words = 'No copies made: ' + ((e && e.message) || 'no answer') + '.'; })
+    .then(function () { loadGalleryStaff(after); });
+}
+/* One question (#2352, option C): removing deletes the file. The site keeps
+   a picture somebody reported, out of sight, for 30 days so staff can look
+   into the report, then deletes it. */
+function galDelete(name, waiting) {
+  var after;
+  ask({
+    title: waiting ? 'Delete this picture?' : 'Delete this live picture?',
+    sub: name + ' · its file is deleted; a reported one is kept out of sight for 30 days', go: 'Delete', bad: true,
+    send: function () {
+      after = galAfter(name, function () { return 'Deleted.'; });
+      return send('/api/gallery/approved', { name: name }, 'DELETE').then(function () { return 'Deleted.'; });
+    },
+    done: function () { delete GALALT[name]; loadGalleryStaff(after); }
   });
-  el('rsend').onclick = function () {
-    var title = el('rt').value.trim();
-    if (!title) { el('rsaid').textContent = 'say what it is first'; el('rt').focus(); return; }
-    var byName = el('rw').value.trim();
-    if (byName) remember('who', byName);
-    el('rsend').disabled = true;
-    el('rsaid').textContent = 'sending';
-    api('/api/report', {
-      method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ kind:reportKind, title:title,
-        detail:el('rd').value, by:byName })
-    }).then(function (r) {
-      if (!r.ok) {
-        /* The site's own sentence (#4187): the 429 says when to try again,
-           and a refused sign in or Turnstile check says what to do. */
-        return r.json().catch(function () { return {}; }).then(function (j) {
-          el('rsend').disabled = false;
-          el('rsaid').textContent = 'did not send: ' + whyWords(r.status, j);
-        });
-      }
-      el('page').innerHTML = head() +
-        '<div class="form form-center">' +
-        '<h3 class="form-sent-title">Sent</h3>' +
-        '<p class="said">It is in front of whoever is fixing things. If you have a ' +
-        'screenshot or a log, the public <a href="/gallery">Gallery</a> takes those.</p>' +
-        '<div class="formfoot formfoot-center">' +
-        '<button class="btn" id="another">Send another</button></div></div>';
-      el('another').onclick = function () { drawReport(); };
-    }).catch(function () {
-      el('rsend').disabled = false;
-      el('rsaid').textContent = 'did not send: ' + whyWords(0);
-    });
-  };
 }
 
 /* --------------------------------------------------------------- inbox -- */
+var INBOXAT = { tab: 'new' };
+var REPLY_MAX = 1500;
+/* A report as its buttons and the Delete question name it. */
+function inboxName(n) {
+  return (n.about ? 'about ' + n.about + ', ' : '') + (n.title || 'a report with no title');
+}
+function inboxRow(id) { return S.inbox.filter(function (x) { return x.id === id; })[0]; }
+/* What a report is: one about a person and a call for help from the game
+   (#414) say so, rather than reading as a bug. */
+function inboxKind(n) {
+  return (n.kind === 'idea' || n.kind === 'report' || n.kind === 'help' ||
+          n.kind === 'ticket' || n.kind === 'problem') ? n.kind : 'bug';
+}
 /* One button on one row (#4418). The page used to send back the whole list it
    loaded, which deleted every report sent since and brought back rows a
    deletion request had taken out. The site applies this one change to the
@@ -2726,35 +2219,25 @@ function inboxAct(id, act) {
      that took its place, and the result is said (#4421). The row is only
      changed from the site's answer, so a save that did not land draws it as
      it was. */
-  var was = S.inbox.filter(function (x) { return x.id === id; })[0];
-  var at = S.inbox.indexOf(was);
+  var was = inboxRow(id), at = inboxShown().indexOf(was);
   var name = was ? inboxName(was) : 'that report';
-  var unsaved = function (status, j) {
-    var why = whyWords(status, j).replace(/[.\s]+$/, '');
-    draw(); saidNow(notSaved(status, j)); inboxFocus(id, at);
-    announce('Not saved: ' + name + '. ' + why.charAt(0).toUpperCase() + why.slice(1) +
-             ', so the report is as it was.');
-  };
-  saidNow('saving');
-  api('/api/inbox', {
-    method:'PUT', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({ id: id, act: act })
-  }).then(function (r) {
-    return r.json().catch(function () { return {}; }).then(function (j) {
-      if (j && Array.isArray(j.inbox)) S.inbox = j.inbox;
-      // The site's reason, signed out or admins only among them (#4187).
-      if (!r.ok) return unsaved(r.status, j);
-      draw(); saidNow('saved'); inboxFocus(id, at);
-      announce({ dismiss: 'Marked not doing this', reopen: 'Put back as new', delete: 'Deleted' }[act] + ': ' + name + '.');
-    });
-  }).catch(function () { unsaved(0); });
+  return send('/api/inbox', { id: id, act: act }, 'PUT').then(function (j) {
+    if (Array.isArray(j.inbox)) S.inbox = j.inbox;
+    return { dismiss: 'Marked not doing this', reopen: 'Put back as new', delete: 'Deleted' }[act] + ': ' + name + '.';
+  }, function (e) {
+    // The site's reason, signed out or admins only among them (#4187).
+    if (e.answer && Array.isArray(e.answer.inbox)) S.inbox = e.answer.inbox;
+    throw new Error('Not saved: ' + name + '. ' + e.message);
+  }).then(function (words) { return { words: words, focus: function () { fillInbox(); inboxFocus(id, at); } }; });
 }
-/* A report as its buttons and the Delete question name it. */
-function inboxName(n) {
-  return (n.about ? 'about ' + n.about + ', ' : '') + (n.title || 'a report with no title');
+/* The two that ask nothing first. */
+function inboxPress(id, act) {
+  var at = inboxShown().indexOf(inboxRow(id));
+  inboxAct(id, act).then(function (r) { r.focus(); announce(r.words); },
+    function (e) { fillInbox(); inboxFocus(id, at); announce(e.message); });
 }
 /* A button on the row with this id, or failing that on the row now at the
-   same place in the list, or the page's heading when the inbox is empty. */
+   same place in the list, or the page's heading when the list is empty. */
 function inboxFocus(id, at) {
   var page = el('page');
   if (!page) return;
@@ -2765,127 +2248,112 @@ function inboxFocus(id, at) {
              b.getAttribute('data-forget') === want;
     })[0];
   };
-  var next = S.inbox[Math.min(Math.max(at, 0), S.inbox.length - 1)];
+  var shown = inboxShown();
+  var next = shown[Math.min(Math.max(at, 0), shown.length - 1)];
   var hit = on(id) || (next && on(next.id)) || page.querySelector('h1');
   if (hit) hit.focus();
 }
-
+/* The open tab's rows, in the order they are drawn. */
+function inboxShown() {
+  return dateOrder(S.inbox, 'inbox', function (n) { return n.at; })
+    .filter(function (n) { return (n.state === 'new') === (INBOXAT.tab === 'new'); });
+}
 function drawInbox() {
-  var out = head();
-  if (!S.inbox.length) {
-    out += '<div class="empty">Nothing sent in yet.</div>';
-  }
-  S.inbox.forEach(function (n) {
-    // A report about a person and a call for help from the game (#414) say
-    // what they are, rather than reading as a bug.
-    var label = (n.kind === 'idea' || n.kind === 'report' || n.kind === 'help' ||
-                 n.kind === 'ticket' || n.kind === 'problem') ? n.kind : 'bug';
-    out += '<div class="note' + (n.state !== 'new' ? ' done' : '') + '" data-i="' + n.id + '">' +
-      '<span class="kind ' + (n.kind === 'idea' ? 'idea' : 'bug') + '">' +
-        label + '</span>' +
-      '<div class="mid">' +
-        '<div class="t">' + (n.about ? 'About ' + esc(n.about) + ': ' : '') + esc(n.title) + '</div>' +
-        (n.detail ? '<div class="d">' + esc(n.detail) + '</div>' : '') +
-        '<div class="m">' + (n.by ? esc(n.by) + '  &middot;  ' : '') +
-          new Date(n.at).toLocaleString() +
-          // A problem's issue on the public board names this row by its id
-          // rather than who sent it or where (#5505), so the row shows it.
-          (n.kind === 'problem' ? '  &middot;  report ' + esc(n.id) : '') +
-          (n.state !== 'new' ? '  &middot;  ' + esc(n.state) : '') + '</div>' +
-        (n.state === 'new' ? '<div class="acts">' +
-          '<button class="btn small" data-dismiss="' + n.id + '" aria-label="Not doing this: ' + esc(inboxName(n)) + '">Not doing this</button>' +
-        '</div>' : '<div class="acts">' +
-          '<button class="btn small" data-reopen="' + n.id + '" aria-label="Put it back: ' + esc(inboxName(n)) + '">Put it back</button>' +
-          '<button class="btn small" data-forget="' + n.id + '" aria-label="Delete: ' + esc(inboxName(n)) + '">Delete</button></div>') +
-      '</div></div>';
+  el('page').innerHTML = head() + '<div class="row"><div class="tabs grow" role="tablist" aria-label="Inbox">' +
+    ['new', 'closed'].map(function (t) {
+      return '<button type="button" role="tab" id="inboxtab-' + t + '" data-inboxtab="' + t + '" aria-controls="inboxlist"></button>';
+    }).join('') + '</div>' + orderControl('inbox') + '</div><div id="inboxlist" role="tabpanel"></div>';
+  each(el('page'), '[data-inboxtab]', function (b) {
+    b.onclick = function () { INBOXAT.tab = b.dataset.inboxtab; fillInbox(); };
+    b.onkeydown = function (e) {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      INBOXAT.tab = INBOXAT.tab === 'new' ? 'closed' : 'new';
+      fillInbox();
+      el('inboxtab-' + INBOXAT.tab).focus();
+    };
   });
-  el('page').innerHTML = out;
-
+  wireOrder('inbox', fillInbox);
+  fillInbox();
+}
+function inboxHtml(n) {
+  var name = esc(inboxName(n)), open = n.state === 'new', kind = inboxKind(n);
+  var button = function (key, words, bad) {
+    return '<button class="btn small' + (bad ? ' bad' : '') + '" data-' + key + '="' + esc(n.id) + '" aria-label="' + esc(words) + ': ' + name + '">' + esc(words) + '</button>';
+  };
+  return '<div class="note" data-i="' + esc(n.id) + '"><div class="line"><span class="pill ' + kind + '">' + kind + '</span>' +
+    '<b>' + (n.about ? 'About ' + esc(n.about) + ': ' : '') + esc(n.title) + '</b>' +
+    '<span class="dim">' + (n.by ? esc(n.by) + ' · ' : '') + '<span title="' + esc(when(n.at)) + '">' + esc(ago(n.at)) + '</span>' +
+      // A problem's issue on the public board names this row by its id
+      // rather than who sent it or where (#5505), so the row shows it.
+      (n.kind === 'problem' ? ' · report ' + esc(n.id) : '') +
+      (n.ticket === 'launcher-support' ? ' · support ticket ' + esc(n.id) : '') + '</span>' +
+    '<span class="acts">' + (!open ? '' : /^\d{15,25}$/.test(String(n.discordId || ''))
+      ? button('reply', (n.replies || []).length ? 'Reply again' : 'Reply') : '<span class="pill">no Discord</span>') +
+      (open ? button('dismiss', 'Not doing this') : button('reopen', 'Put it back')) + button('forget', 'Delete', true) + '</span></div>' +
+    (n.detail ? '<div class="det">' + esc(n.detail) + '</div>' : '') +
+    (n.kind === 'report' && n.targetPlace ? '<div class="dim">Reported character: ' + esc(n.targetPlace.cell) + ' · ' + esc((n.targetPlace.pos || []).join(', ')) + '</div>' : '') +
+    (n.kind === 'report' && Array.isArray(n.nearbyChat) && n.nearbyChat.length ? '<details><summary>Nearby chat <span class="tag">' + n.nearbyChat.length + '</span></summary><pre class="logs" tabindex="0">' +
+      n.nearbyChat.map(function (row) { return esc(sessionTime(row.at) + '  ' + row.name + ' #' + row.profile + '  [' + row.kind + ']  ' + row.text); }).join('\n') + '</pre></details>' : '') +
+    (n.replies || []).map(function (r) {
+      return '<div class="reply">' + esc(r.text) + '<div class="dim">' + esc(r.by || 'Staff') + ' · ' + esc(when(r.at)) + ' · <span' +
+        (r.state === 'sent' ? '' : ' class="bad"') + '>' + esc(r.state) + '</span></div></div>';
+    }).join('') + '</div>';
+}
+function fillInbox() {
+  if (S.at !== 'inbox' || !el('inboxlist')) return;
+  var fresh = S.inbox.filter(function (n) { return n.state === 'new'; }).length;
+  each(el('page'), '[data-inboxtab]', function (b) {
+    var t = b.dataset.inboxtab, on = t === INBOXAT.tab;
+    b.textContent = t === 'new' ? 'New ' + fresh : 'Not doing ' + (S.inbox.length - fresh);
+    b.className = on ? 'on' : '';
+    b.setAttribute('aria-selected', String(on));
+    b.tabIndex = on ? 0 : -1;
+  });
+  el('inboxlist').setAttribute('aria-labelledby', 'inboxtab-' + INBOXAT.tab);
+  if (!paint('inboxlist', inboxShown().map(inboxHtml).join('') || none(INBOXAT.tab === 'new' ? 'Nothing waiting' : 'None'))) return;
   /* Each button names the report it acts on (#4421): a list of buttons that
      all say Delete tells a screen reader nothing about which. */
-  each(el('page'), '[data-dismiss]', function (b) {
-    b.onclick = function () { inboxAct(b.dataset.dismiss, 'dismiss'); };
-  });
-  each(el('page'), '[data-reopen]', function (b) {
-    b.onclick = function () { inboxAct(b.dataset.reopen, 'reopen'); };
-  });
-  each(el('page'), '[data-forget]', function (b) {
+  var box = el('inboxlist');
+  each(box, '[data-reply]', function (b) { b.onclick = function () { inboxReply(b.dataset.reply); }; });
+  each(box, '[data-dismiss]', function (b) { b.onclick = function () { inboxPress(b.dataset.dismiss, 'dismiss'); }; });
+  each(box, '[data-reopen]', function (b) { b.onclick = function () { inboxPress(b.dataset.reopen, 'reopen'); }; });
+  each(box, '[data-forget]', function (b) {
     b.onclick = function () {
-      var n = S.inbox.filter(function (x) { return x.id === b.dataset.forget; })[0];
-      if (!confirm('Delete "' + (n ? inboxName(n) : 'this report') + '" for good? It cannot be brought back.')) return;
-      inboxAct(b.dataset.forget, 'delete');
+      var n = inboxRow(b.dataset.forget), focus;
+      ask({
+        title: 'Delete "' + (n ? inboxName(n) : 'this report') + '"?', sub: 'It cannot be undone.', go: 'Delete', bad: true,
+        send: function () { return inboxAct(b.dataset.forget, 'delete').then(function (r) { focus = r.focus; return r.words; }); },
+        done: function () { focus(); }
+      });
     };
+  });
+}
+/* A private reply by our bot (Patrick's yes, round six). An answer that never came is not a
+   reply that was not sent, so it says to look before sending again. */
+function inboxReply(id) {
+  var n = inboxRow(id);
+  if (!n) return;
+  ask({
+    title: 'Reply to ' + (n.by || 'the sender'), sub: inboxName(n), go: 'Send by Discord',
+    body: '<textarea class="in" id="boxtext" maxlength="' + REPLY_MAX + '" aria-label="Your reply" placeholder="Your reply"></textarea>',
+    send: function () {
+      var text = el('boxtext').value;
+      if (!text.trim()) return 'Write the reply first.';
+      return api('/api/inbox/reply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id, reply: text }) })
+        .then(function (r) {
+          return r.json().then(function (j) {
+            if (Array.isArray(j.inbox)) { S.inbox = j.inbox; fillInbox(); }
+            if (!r.ok) throw { told: true, message: sentence(j.error || 'the reply could not be sent') };
+            return 'Sent to ' + (n.by || 'them') + ' by Discord.';
+          });
+        }).catch(function (e) {
+          throw e && e.told ? e : new Error('Delivery was not confirmed. Check Discord before sending again.');
+        });
+    }
   });
 }
 
 /* ---------------------------------------------------------------- open -- */
-/* Hub markdown goes into innerHTML. Match site/server.js makePageRenderer:
-   no raw HTML tokens, and only http/https/mailto on links and images. (#1327) */
-(function hardenMarked() {
-  function esc(s) {
-    return String(s == null ? '' : s)
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-  }
-  function escOnce(s) {
-    return String(s == null ? '' : s)
-      .replace(/&(?!#\d{1,7};|#[Xx][0-9A-Fa-f]{1,6};|\w+;)/g, '&amp;')
-      .replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-  }
-  function address(href) {
-    var h;
-    try { h = encodeURI(String(href == null ? '' : href)).replace(/%25/g, '%'); }
-    catch (e) { return null; }
-    var scheme = /^([^:/?#]*):/.exec(h);
-    if (scheme && !/^(https?|mailto)$/i.test(scheme[1])) return null;
-    return esc(h);
-  }
-  function hrefOf(token, fallback) {
-    if (token && typeof token === 'object' && 'href' in token) return token.href;
-    return fallback;
-  }
-  function titleOf(token, fallback) {
-    if (token && typeof token === 'object' && 'title' in token) return token.title;
-    return fallback;
-  }
-  function textOf(token, fallback) {
-    if (token && typeof token === 'object' && 'text' in token) return token.text;
-    return fallback;
-  }
-  marked.setOptions({ breaks: false, gfm: true });
-  marked.use({
-    tokenizer: {
-      html: function () { return undefined; },
-      tag: function () { return undefined; }
-    },
-    renderer: {
-      html: function (token) {
-        var text = typeof token === 'string' ? token : textOf(token, '');
-        var block = token && typeof token === 'object' && token.block;
-        return block ? '<p>' + esc(text) + '</p>\n' : esc(text);
-      },
-      link: function (token, title, text) {
-        var href = hrefOf(token, token);
-        var tit = titleOf(token, title);
-        var body = textOf(token, text);
-        var to = address(href);
-        if (to === null) return body || '';
-        return '<a href="' + to + '"' + (tit ? ' title="' + escOnce(tit) + '"' : '') + '>' + (body || '') + '</a>';
-      },
-      image: function (token, title, text) {
-        var href = hrefOf(token, token);
-        var tit = titleOf(token, title);
-        var body = textOf(token, text);
-        var to = address(href);
-        if (to === null) return escOnce(body || '');
-        return '<img src="' + to + '" alt="' + escOnce(body || '') + '"' +
-               (tit ? ' title="' + escOnce(tit) + '"' : '') + '>';
-      }
-    }
-  });
-})();
-
 // A problem filed on the board links its session as /sessions?find=<id>
 // (#3155): the page search starts with it.
 (function () {
@@ -2895,14 +2363,10 @@ function drawInbox() {
 
 /* A Discord sign in that did not finish comes back to the page it began on
    with ?discord= and one of three words (#4406, the callback in
-   site\lib\serve.js). This used to wait 400 ms and write into the page's
-   saved line, which a signed out person never sees behind the gate, and no
-   failure came back to the hub at all: the callback sent every one to the
-   front page. Now the line is said where the person is: on the gate's
-   error line, read at once, and on the page's saved line if the hub opens
-   signed in. Only these three words are shown, and as text. home.js says
-   the same three lines, and site\tests\test-4406-signin-failure-line.js holds
-   the two equal. */
+   site\lib\serve.js). It is said where the person is: on the gate's error
+   line, read at once, and on the page if the hub opens signed in. Only these
+   three words are shown, and as text. home.js says the same three lines, and
+   site\tests\test-4406-signin-failure-line.js holds the two equal. */
 var SIGNIN_WORDS = {
   cancelled: 'You cancelled the Discord sign in, so you are still signed out. Sign in again whenever you are ready.',
   expired: 'That Discord sign in ran out of time before it finished. Sign in again to carry on.',
@@ -2923,11 +2387,15 @@ api('/api/hello').then(function (r) {
   if (!r.ok && r.status !== 401) return unreachable(whyWords(r.status));
   return r.json().then(function (d) {
     S.discord = !!(d && d.discord);
+    if (d && d.name) account(d.name);
     if (!S.discord) {
       el('gatediscord').hidden = true;
       el('pwbox').hidden = false;
     }
-    if (r.ok) start(); else showGate();
+    if (d && (d.admin || d.dev || d.sharedLive)) start();
+    else if (d && d.name) noRole(d.name);
+    else if (r.ok) start();
+    else showGate();
   }, function () { unreachable('its answer could not be read'); });
 }, function () { unreachable(whyWords(0)); });
 
@@ -2942,7 +2410,12 @@ function showGate() {
     if (!/^\/[A-Za-z0-9\/_-]*$/.test(back) || back === '/') back = '/hub';
     a.href = '/auth/discord?back=' + encodeURIComponent(back);
   }
-  el('gate').style.display = 'grid';
+  el('gate').style.display = 'flex';
+}
+/* Signed in, and no role that opens the hub. */
+function noRole(name) {
+  showGate();
+  el('err').textContent = (name || 'This account') + ' has no staff role.';
 }
 
 /* The site did not answer the hub's first questions as it should: a
@@ -2954,6 +2427,5 @@ function unreachable(why) {
   showGate();
   el('gatediscord').hidden = true;
   el('pwbox').hidden = true;
-  el('err').textContent = 'The hub could not open: ' + why +
-    '. This is not a sign in problem, so reload this page in a minute.';
+  el('err').textContent = 'The hub could not open: ' + why + '. Reload in a minute.';
 }

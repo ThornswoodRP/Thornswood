@@ -1,11 +1,42 @@
 {
-  "about": "What the launcher builds in Thornswood's own game folder on each computer before Play (issues #1247 and #3715; launcher\\app\\GeneratedBuild.cs, which scripts\\mods\\Build-Generated.ps1 also runs). It is compiled into the launcher, and no release carries what it builds. pandora.patches are the behavior patch codes (the folder names under Data\\Nemesis_Engine\\mod or Data\\Pandora_Engine\\mod) Pandora Behaviour Engine+ generates the behavior files with; every other patch is off. bodyslide.sets are the BodySlide slider sets built into the bodies, each at its own slider defaults, never with RaceMenu morphs. bodyslide.outfits are the outfit slider sets built to fit those bodies (issue #2454), built the same way, at their own slider defaults and under the same rules, never with RaceMenu morphs, and never writing a body. bodyslide.sliders may move a slider of one set or outfit away from its default, as { \"<set>\": { \"<slider>\": { \"big\": 0, \"small\": 0 } } }, and the build refuses any that shapes the breasts, the seat, the genitals or the nipples (issue #1004) or takes the underwear off (issue #405).",
+  "about": "What Thornswood builds once, on the machine that ships, in the ship root, and every release carries (issue #1247; Patrick, 14 Dec 2026: \"every pc does not keep building, we do it\"). launcher\\app\\GeneratedBuild.cs builds it, run by scripts\\mods\\Build-Generated.ps1, which Ship.ps1 runs with -OnlyIfStale; Ship-Rules.ps1 Test-ShipGenerated packs it. No launcher builds it. pandora.patches are the behavior patch codes (the folder names under Data\\Nemesis_Engine\\mod or Data\\Pandora_Engine\\mod) Pandora Behaviour Engine+ generates the behavior files with; every other patch is off. bodyslide.sets are the BodySlide slider sets built into the bodies, each at its own slider defaults, never with RaceMenu morphs. bodyslide.outfits are outfit slider sets named one by one (issue #2454), and bodyslide.outfitProjects the collection's .osp files whose every set is built as an outfit fitted to those bodies, at its own slider defaults, under the same rules, never writing a body. Where two sets write the same file only one is built (BodySlide stops to ask otherwise): a set named in outfits, then the one bodyslide.outfitPick names for that file (by Data\\meshes\\...\\name, without _0 or _1), then the later project in outfitProjects, then within one project the set whose name ends with the earliest suffix in outfitPrefer; a tie left over stops the build and names the file. An outfit that takes its underwear off by default is built with it on (issue #405). bodyslide.sliders may move a slider of one set or outfit away from its default, as { \"<set>\": { \"<slider>\": { \"big\": 0, \"small\": 0 } } }, and the build refuses any that shapes the breasts, the seat, the genitals or the nipples (issue #1004) or takes the underwear off (issue #405). Left out on purpose: 3BBB Collision Armor Amazing.osp (an item made to be equipped for collisions, not anything a character wears) and CBBE 3BA 1st person.osp (a body, which outfits may not write).",
   "pandora": {
-    "patches": ["colis", "tdmh", "tdmlen", "tdmv"]
+    "patches": [
+      "colis",
+      "tdmh",
+      "tdmlen",
+      "tdmv"
+    ]
   },
   "bodyslide": {
-    "sets": ["CBBE 3BBB Amazing NeverNude", "HIMBO Body - Vanilla Nevernude", "CBBE Vanilla - Body - Astrid"],
+    "sets": [
+      "CBBE 3BBB Amazing NeverNude",
+      "HIMBO Body - Vanilla Nevernude",
+      "CBBE Vanilla - Body - Astrid"
+    ],
     "outfits": [],
+    "outfitProjects": [
+      "CBBE Vanilla.osp",
+      "CBBE Dawnguard.osp",
+      "CBBE Dragonborn.osp",
+      "CBBE Vanilla Physics.osp",
+      "CBBE Dawnguard Physics.osp",
+      "CBBE Dragonborn Physics.osp",
+      "CBBE Vanilla 1st Person.osp",
+      "XXX 3BA Vanilla.osp",
+      "XXX 3BA.osp",
+      "CBBE More Craftable Equipment.osp",
+      "Immersive Armours SSE CBBE.osp",
+      "CCA 3BA.osp"
+    ],
+    "outfitPrefer": [
+      "(3BA Physics)",
+      "(Physics)"
+    ],
+    "outfitPick": {
+      "Data\\meshes\\clothes\\farmclothes04\\robef": "XXX 3BA Vanilla - Body - Farm Clothes 4",
+      "Data\\meshes\\clothes\\magejourneyman\\magejourneymanrobesf": "XXX 3BA Vanilla - Body - Journeyman Pants"
+    },
     "sliders": {}
   }
 }

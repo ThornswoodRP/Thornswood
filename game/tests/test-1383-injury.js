@@ -16,6 +16,7 @@
 const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const src = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8')).split(CR).join('');
 const FRONT = fs.readFileSync(path.join(REPO_DIR, 'game', 'plugins', 'thornswood-front.js'), 'utf8').split(CR).join('');
@@ -74,7 +75,7 @@ function rig() {
   const M = Object.create(Math);
   M.random = function () { return dice.next.length ? dice.next.shift() : 0.999; };
   const made = {};
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function (name, opts) { made[name] = opts; },
     getDescFromId: function (id) { return 'ff' + id.toString(16) + ':Runtime'; },
     get: function (id, key) {
@@ -95,7 +96,7 @@ function rig() {
       props[id][key] = JSON.parse(JSON.stringify(v));
     },
     callPapyrusFunction: function (kind, cls, fn, self, args) { damage.push({ fn: fn, self: self, args: args }); }
-  };
+  });
   const D = { now: function () { return clock.now; } };
   const common = ['globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
                   'guard', 'notify', 'say', 'Math', 'idOf'];
@@ -688,6 +689,8 @@ if (NEEDS_SRC && HURT_SRC && P) {
       /\(row\.c \? '<div/.test(FRONT) && /\|' \+ \(row\.c \|\| ''\)/.test(FRONT));
     yes('the near list carries the scar as c, never over the sleep key s',
       /w\[them\.id\.toString\(16\)\]\.c = them\.scar/.test(src) && !/\]\.s = them\.scar/.test(src));
+    yes('the near list marks a person who is down as dn, for Open their pack (#9546)',
+      /if \(them\.down\) \{ w\[them\.id\.toString\(16\)\]\.dn = 1; \}/.test(src) && /down = !!look\.down/.test(src));
     yes('no line the block says calls anybody a player', !/player/i.test(HURT_SRC.replace(/'onlinePlayers'|\b(?:getPlayer|disablePlayerControls|enablePlayerControls)\b/g, '')));
     yes('no em dash in the block', HURT_SRC.indexOf('—') === -1);
   }

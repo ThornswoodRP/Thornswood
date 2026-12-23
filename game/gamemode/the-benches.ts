@@ -175,8 +175,79 @@ function professionOfHalf(half) {
   return '';
 }
 
+/*
+  A CRAFTING STATION IS MADE WITH A SMITH THERE (#9255).
+
+  Patrick, 18 December 2026: the stations for a home are all made at the forge
+  by a Master of the trade that works at them, and a Smith has to be present.
+  The maker counts if they are a Smith themselves. Which recipes are stations
+  is the catalog's (game/data/furniture.json, the category whose "smith" is
+  true), and so is how near the Smith stands (limits.smithReach). Any Smith
+  will do, of either half and any rank, who is on their feet.
+
+  It is asked beside craftAnswer and never inside it: craftAnswer also decides
+  which recipes the menu lists (handRecipesHidden), and that list is written
+  when a character changes, not when a Smith walks up.
+*/
+var stationItems = null;
+function stationDoc() {
+  if (stationItems) { return stationItems; }
+  const doc = typeof STAFF_DATA !== 'undefined' && STAFF_DATA['furniture.json'];
+  const out = { reach: 0, items: {} };
+  if (doc) {
+    out.reach = Number((doc.limits || {}).smithReach) || 0;
+    (doc.pieces || []).forEach(function (p) {
+      const cat = (doc.categories || {})[p.category];
+      if (cat && cat.smith) { out.items[p.item + ':Thornswood-Content.esp'] = true; }
+    });
+  }
+  stationItems = out;
+  return out;
+}
+
+/** Whether a recipe row makes a crafting station. */
+function isStationRow(row) {
+  return !!(row && Object.prototype.hasOwnProperty.call(stationDoc().items, String(row.out || '')));
+}
+
+/** null when a Smith is there or the row needs none, otherwise the sentence to say. */
+function stationSmith(actorId, row) {
+  if (!isStationRow(row)) { return null; }
+  const C = globalThis.__thornswoodCharacter;
+  const H = globalThis.__thornswoodHurt;
+  const isSmith = function (id) { const s = C.stateOf(id); return !!s && s.prof === 'smith'; };
+  if (isSmith(actorId)) { return null; }
+  const cell = mp.get(actorId, 'worldOrCellDesc');
+  const pos = mp.get(actorId, 'pos');
+  const reach = stationDoc().reach;
+  const online = mp.get(0, 'onlinePlayers') || [];
+  for (let i = 0; i < online.length; i++) {
+    const id = online[i];
+    if (id === actorId || mp.get(id, 'worldOrCellDesc') !== cell) { continue; }
+    const at = mp.get(id, 'pos');
+    if (Math.hypot(at[0] - pos[0], at[1] - pos[1], at[2] - pos[2]) > reach || !isSmith(id)) { continue; }
+    const look = H && H.lookOf ? H.lookOf(id) : null;
+    if (!look || !look.down) { return null; }
+  }
+  return 'A Smith has to be at the forge with you to make ' + aWord(String(row.name || 'station')) + '.';
+}
+
+/**
+ * A recipe nobody owns is made by whoever its bench opens for, which is the
+ * trade that works there (#3120). A Master Cook the forge opened for so they
+ * could make an oven is not that trade, so what nobody owns is refused them.
+ * null when this person may, otherwise the sentence to say.
+ */
+function unownedRefusal(actorId, workbenchId) {
+  let base = '';
+  try { base = String(mp.get(workbenchId, 'baseDesc') || ''); } catch (e) { return null; }
+  return base ? benchGate(actorId, base, true) : null;
+}
+
 /**
  * null when this person may open that bench, otherwise the sentence to say.
+ * withoutStations asks only whose trade the bench is: as if it had no crafting
+ * stations to make, and without the tool (unownedRefusal).
  *
  * THREE READS ANSWER YES RATHER THAN NO, and every one of them is deliberate.
  * A base this table has never heard of is not a bench and is none of our
@@ -185,7 +256,7 @@ function professionOfHalf(half) {
  * person's fault, and a build fault must not be the reason nobody in the world
  * can stand at a forge. The same choice classGate and holdsTool both make.
  */
-function benchGate(actorId, baseDesc) {
+function benchGate(actorId, baseDesc, withoutStations = false) {
   if (!Object.prototype.hasOwnProperty.call(BENCH_BY_BASE, baseDesc)) { return null; }
   const key = BENCH_BY_BASE[baseDesc];
   if (!Object.prototype.hasOwnProperty.call(BENCH_ACCESS, key)) {
@@ -222,8 +293,14 @@ function benchGate(actorId, baseDesc) {
   if (!s) { return null; }
 
   // No profession, nothing made, and the sentence says which key fixes it
-  // (NO_PROFESSION_AT_A_BENCH, #1037).
-  if (!s.prof) { return NO_PROFESSION_AT_A_BENCH; }
+  // (NO_PROFESSION_AT_A_BENCH, #1037). A class's own row (#4675) is the one
+  // thing at a bench that asks no profession, so a bench that holds one is
+  // asked about its rows first, and the profession sentence comes after.
+  const classRowHere = Array.isArray(bench.rows) && bench.rows.some(function (desc) {
+    const r = craftRow(desc);
+    return !!(r && r.cls);
+  });
+  if (!s.prof && !classRowHere) { return NO_PROFESSION_AT_A_BENCH; }
 
   /*
     THE DOOR ASKS THE CRAFT'S OWN QUESTION (#3080). Patrick, 21 October: "An
@@ -244,6 +321,7 @@ function benchGate(actorId, baseDesc) {
   */
   const toolAnswers = {};
   let noTool = null;
+  let noSmith = null;
   function toolFree(key) {
     if (!key) { return true; }
     if (!Object.prototype.hasOwnProperty.call(toolAnswers, key)) { toolAnswers[key] = toolGate(actorId, key); }
@@ -254,7 +332,12 @@ function benchGate(actorId, baseDesc) {
   if (Array.isArray(bench.rows)) {
     for (let i = 0; i < bench.rows.length; i++) {
       const row = craftRow(bench.rows[i]);
-      if (row && !craftAnswer(actorId, row).refusal && toolFree(benchToolKey(row))) { return null; }
+      if (!row || (withoutStations && isStationRow(row)) || craftAnswer(actorId, row).refusal) { continue; }
+      if (withoutStations) { return null; }
+      if (!toolFree(benchToolKey(row))) { continue; }
+      const alone = stationSmith(actorId, row);
+      if (!alone) { return null; }
+      noSmith = noSmith || alone;
     }
   } else {
     for (const half in halves) {
@@ -263,6 +346,8 @@ function benchGate(actorId, baseDesc) {
     }
   }
   if (noTool) { return noTool; }
+  if (noSmith) { return noSmith; }
+  if (!s.prof) { return NO_PROFESSION_AT_A_BENCH; }
 
   // Nothing here is theirs. Say who it belongs to rather than refusing blankly,
   // because 'you cannot use that' with no second sentence sends people to the
@@ -512,8 +597,9 @@ function qualityOutput(actorId, row, margin) {
   Patrick, 20 October 2026, B on #2906: a cook comes out burnt, plain or fine,
   the odds by the cook's rank, and a fine dish's help lasts 30 minutes instead
   of 20. A record cannot carry per-copy data and the eat event names only a
-  record, so each quality is its own record (FOOD_GROUPS.quality), and the
-  craft has to give that record instead of the recipe's dish.
+  record, so each quality is its own record (FOOD_GROUPS.quality). The
+  ordinary result also has its own record so it keeps the Cook's work when
+  it is traded, stored or eaten. World stock keeps the recipe's original id.
 
   mp.onCraft could only allow or refuse a craft, so the only way to give a
   burnt meal was to let the engine add the dish and then take it back out of
@@ -572,6 +658,7 @@ function onCraftRoll(actorId, roll, s) {
 
 function craftAnswer(actorId, row) {
   const preview = arguments[2] === true;
+  const readCharacter = arguments[3];
   const out = { refusal: null, note: null, credit: null };
 
   /*
@@ -627,7 +714,8 @@ function craftAnswer(actorId, row) {
   }
   let s = null;
   try {
-    s = preview && C.previewState ? C.previewState(actorId) : C.stateOf(actorId);
+    s = readCharacter ? readCharacter(C) :
+      (preview && C.previewState ? C.previewState(actorId) : C.stateOf(actorId));
   } catch (e) {
     log('the craft gate threw reading the character, so it is open:', e);
     return out;
@@ -642,6 +730,36 @@ function craftAnswer(actorId, row) {
   const rank = String(row.rank || 'novice').toLowerCase();
   const made = String(row.name || 'that');
   const halfName = C.nameOf ? C.nameOf(half) : half;
+
+  /*
+    A CLASS'S OWN ROW (#4675). Patrick, 26 October 2026, A on his report page:
+    a Hunter grinds bone meal from bones at the grain mill. A class is not a
+    profession, so the row names no owner and no half: "cls" names the class
+    and "rank" the rank of that class it asks for (RECIPE_CLASS in
+    scripts/dev/Build-RecipeTable.ps1, records/recipe-owners.json). It is asked
+    before the profession, because the class is the whole answer: a Hunter with
+    no profession yet still grinds, and a Smith who is no Hunter never does. The
+    work counts on the class's own ladder, as a carcass does.
+  */
+  if (row.cls) {
+    const cls = String(row.cls).toLowerCase();
+    const clsName = C.nameOf ? C.nameOf(cls) : cls;
+    if (s.cls !== cls) {
+      out.refusal = 'Only ' + aWord(clsName) + ' can make ' + made + '. It is ' + clsName +
+                    ' work, not a profession\'s, and you are ' +
+                    (s.cls ? aWord(C.nameOf ? C.nameOf(s.cls) : s.cls) : 'no class yet') + '.';
+      return out;
+    }
+    if (!P.canWork(s, cls, rank)) {
+      const have = P.rankOf(s, cls);
+      out.refusal = made + ' is ' + rankWord(rank) + ' ' + clsName + '\'s work' +
+                    (have ? ' and you are ' + rankWord(have) + ' ' + clsName : '') +
+                    '. Rank comes from doing the work.';
+      return out;
+    }
+    out.credit = cls;
+    return out;
+  }
 
   /*
     NO PROFESSION, NOTHING MADE (#1037). Every row that reaches this gate is
@@ -678,6 +796,38 @@ function craftAnswer(actorId, row) {
     }
   }
 
+
+  /*
+    A TOME IS WRITTEN BY A MAGE OF ITS SCHOOL (#4672). Patrick, 26 October: a
+    Mage writes tomes of their own school at the writing desk, up to their rank
+    in that school, and nobody else does. A tome row's half is its spell's
+    school and its rank the spell's rank in the College's book. canWork alone
+    would let somebody a Master mage taught write the novice tomes of the
+    school they were taught (a taught school is a rank like any other), so the
+    profession is asked first, then the school, then the rank.
+  */
+  if (owner === 'mage') {
+    const word = function (w) { return String(w).charAt(0).toUpperCase() + String(w).slice(1); };
+    if (s.prof !== 'mage') {
+      out.refusal = 'Only a Mage writes ' + made + '. That is Mage work and you are ' +
+                    aWord(professionName(s.prof)) + '. Ask one.';
+      return out;
+    }
+    if ((s.schools || []).indexOf(half) === -1) {
+      out.refusal = made + ' is ' + halfName + ' work, and a Mage writes the tomes of their own ' +
+                    'schools only. ' + halfName + ' is not one of yours.';
+      return out;
+    }
+    if (!P.canWork(s, half, rank)) {
+      const have = P.rankOf(s, half);
+      out.refusal = made + ' is ' + word(rank) + ' ' + halfName + ' work' +
+                    (have ? ', and you are ' + word(have) + ' in ' + halfName : '') +
+                    '. Rank comes from doing the work.';
+      return out;
+    }
+    out.credit = half;
+    return out;
+  }
 
   /*
     The one question every other gate in this file asks, and it answers three of
@@ -725,6 +875,15 @@ function craftAnswer(actorId, row) {
   // a conversation rather than a menu.'
   const sister = s.half ? P.sisterOf(s.prof, s.half) : null;
   if (sister && sister === half) {
+    // A Master takes a sister half to Advanced and no further (Patrick,
+    // 20 Dec 2026, q-prof-learning-rules A, #9574).
+    const ceiling = P.TABLE.limits.sisterCeiling;
+    if (P.TABLE.ranks.indexOf(rank) > P.TABLE.ranks.indexOf(ceiling)) {
+      out.refusal = 'A ' + made + ' is ' + rankWord(rank) + ' ' + halfName + '\'s work, and ' + halfName +
+                    ' is your sister half. A Master takes a sister half to ' + rankWord(ceiling).replace(/^an? /, '') +
+                    ' and no further. Past that it is a ' + halfName + '\'s own work.';
+      return out;
+    }
     // Taken on by a Master who still stands (#1388): the rank is the wall now.
     const climbing = !!(C.masterFor && C.masterFor(actorId, s, half));
     out.refusal = climbing
@@ -1193,6 +1352,17 @@ try {
  * row too (craftRow), so it is asked with the rest.
  */
 function recipesRefused(actorId) {
+  // A list answers the same character record for every row. Read it only if a
+  // row gets as far as the character gate, and take a fresh read on each list.
+  let state;
+  let read = false;
+  function readCharacter(C) {
+    if (!read) {
+      state = C.stateOf(actorId);
+      read = true;
+    }
+    return state;
+  }
   var lists = {};
   var tables = [RECIPES_BY_ID, KEPT_SMELT];
   for (var t = 0; t < tables.length; t++) {
@@ -1203,7 +1373,7 @@ function recipesRefused(actorId) {
       if (!row || typeof row !== 'object') { continue; }
       var at = desc.indexOf(':');
       if (at <= 0) { continue; }
-      if (!craftAnswer(actorId, row).refusal) { continue; }
+      if (!craftAnswer(actorId, row, false, readCharacter).refusal) { continue; }
       var file = desc.slice(at + 1);
       (lists[file] = lists[file] || []).push(desc.slice(0, at));
     }
@@ -2040,6 +2210,10 @@ const CRAFT_SIZE_BY_FAMILY = {
   'Bread': 'small', 'Cheese': 'small', 'Chowders': 'small', 'Crab dishes': 'small', 'Desserts': 'small',
   'Fish dishes': 'small', 'Meat dishes': 'small', 'Other food and drink': 'small', 'Soups': 'small',
   'Stews': 'small', 'Vegetable dishes': 'small',
+  // The cookpot's ale and white wine (#8422): their outputs carry Skyrim's
+  // MAG_FoodTypeAle and MAG_FoodTypeWine, which Build-RecipeTable.ps1 names
+  // families of their own. A drink is a meal's size.
+  'Ale': 'small', 'Wine': 'small',
   'Daggers': 'medium', 'Swords': 'medium', 'War axes': 'medium', 'Maces': 'medium', 'Bows': 'medium',
   'Staves': 'medium', 'Other weapons': 'medium', 'Helmets': 'medium', 'Hats and hoods': 'medium',
   'Gauntlets': 'medium', 'Gloves': 'medium', 'Armoured boots': 'medium', 'Shoes and light boots': 'medium',
@@ -2047,6 +2221,13 @@ const CRAFT_SIZE_BY_FAMILY = {
   // Build-RecipeTable.ps1's family for a record type it names no family for.
   // Its one row today is the forge's Key (KEYM, #7546): 5 seconds, as before.
   'Everything else': 'medium',
+  // The soul gem bench's own family (#4673): 5 seconds, as before it had a size.
+  'Soul gems': 'medium',
+  // The furniture (#9255): its families are the categories of furniture.json.
+  'Small odds and ends': 'small', 'Seating': 'medium', 'Rugs': 'medium', 'Curtains and banners': 'medium',
+  'Bedrolls': 'medium', 'Lights': 'medium', 'Metal pieces': 'medium', 'Tables and desks': 'large',
+  'Shelves and cupboards': 'large', 'Beds': 'large', 'Chests and containers': 'large', 'Stone and pillars': 'large',
+  'Statues and shrines': 'large', 'Large odds and ends': 'large', 'Crafting stations': 'large',
   'Greatswords': 'large', 'Battleaxes': 'large', 'Warhammers': 'large', 'Body armour': 'large', 'Shields': 'large'
 };
 const CRAFT_SIZE_BY_BENCH = { alchemy: 'small', enchanting: 'medium' };
@@ -2103,7 +2284,9 @@ mp.onCraftWork = guard('onCraftWork', function (actorId, craftedItemBaseId, coun
   // The same read-only learning gate is asked again at completion. Its
   // credit and allowed note belong only to that later successful craft.
   const stale = recipeId ? recipeMetadataRefusal(desc) : '';
-  const refusal = stale || (row && typeof row === 'object' ? craftAnswer(actorId, row, true).refusal : '');
+  const refusal = stale || (row && typeof row === 'object'
+    ? craftAnswer(actorId, row, true).refusal || stationSmith(actorId, row)
+    : (recipeId ? unownedRefusal(actorId, workbenchId) : ''));
   if (refusal) {
     notify(actorId, refusal);
     say(actorId, refusal);
@@ -2312,9 +2495,17 @@ mp.onCraft = guard('onCraft', function (actorId, craftedItemBaseId, count, recip
   }
 
   const row = craftRow(desc);
-  if (!row || typeof row !== 'object') { return; }
+  if (!row || typeof row !== 'object') {
+    const notTheirs = unownedRefusal(actorId, workbenchId);
+    if (!notTheirs) { return; }
+    notify(actorId, notTheirs);
+    say(actorId, notTheirs);
+    log(actorId.toString(16), 'was refused', desc, 'which nobody owns:', notTheirs);
+    return false;
+  }
 
   const answer = craftAnswer(actorId, row);
+  answer.refusal = answer.refusal || stationSmith(actorId, row);
   if (answer.refusal) {
     notify(actorId, answer.refusal);
     say(actorId, answer.refusal);

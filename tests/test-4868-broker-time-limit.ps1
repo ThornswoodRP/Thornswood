@@ -45,16 +45,21 @@ $rules = [IO.File]::ReadAllText((Join-Path $repo 'scripts\vps\gate\GateRules.ps1
 $ra = $L::ParseInput($rules, [ref]$null, [ref]$null)
 $join = @($ra.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Join-ThornswoodGateArgs' }, $true))
 Yes 'GateRules.ps1 has Join-ThornswoodGateArgs' ($join.Count -eq 1)
+$stepName = @($ra.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-ThornswoodGateStepName' }, $true))
+Yes 'GateRules.ps1 has Get-ThornswoodGateStepName' ($stepName.Count -eq 1)
 
 $T = Join-Path ([IO.Path]::GetTempPath()) ('ts-4868-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force -Path $T | Out-Null
 try {
     . ([scriptblock]::Create($join[0].Extent.Text))
+    . ([scriptblock]::Create($stepName[0].Extent.Text))
     . ([scriptblock]::Create($fn[0].Extent.Text))
     $Utf8 = New-Object Text.UTF8Encoding($false)
     $script:Sent = New-Object System.Collections.Generic.List[string]
     $script:Ended = New-Object System.Collections.Generic.List[string]
+    $script:Logged = New-Object System.Collections.Generic.List[string]
     function Send([string]$m) { $script:Sent.Add($m) }
+    function Log([string]$m) { $script:Logged.Add($m) }
     function Invoke-Short([string]$File, [string[]]$Words) {
         $script:Ended.Add($Words[-1])
         # taskkill's /PID, while Invoke-Child still holds the child, so the
@@ -68,11 +73,11 @@ try {
         return $f
     }
     function Run([string]$file, [double]$minutes) {
-        $script:Sent.Clear(); $script:Ended.Clear()
+        $script:Sent.Clear(); $script:Ended.Clear(); $script:Logged.Clear()
         $w = [Diagnostics.Stopwatch]::StartNew()
         $code = Invoke-Child $pwshExe @('-NoProfile', '-NonInteractive', '-File', $file) $T $minutes
         $w.Stop()
-        return [pscustomobject]@{ Code = $code; Seconds = $w.Elapsed.TotalSeconds; Sent = @($script:Sent); Ended = $script:Ended.Count }
+        return [pscustomobject]@{ Code = $code; Seconds = $w.Elapsed.TotalSeconds; Sent = @($script:Sent); Ended = $script:Ended.Count; Logged = @($script:Logged) }
     }
     $limit = 0.05   # three seconds
 
@@ -83,6 +88,7 @@ try {
     Yes '   it says it ran past its time' (@($a.Sent | Where-Object { $_ -like '| the gate ended it: it ran past its*' }).Count -eq 1)
     Yes '   and its end was asked for' ($a.Ended -eq 1)
     Yes ("   and its lines came through until then (" + $ticks + ' of 100)') ($ticks -gt 0 -and $ticks -lt 100)
+    Yes '   and gate.log has its STEP line, ended past its time, with how long it ran (#8859)' (@($a.Logged).Count -eq 1 -and $a.Logged[0] -match '^STEP pwsh -NoProfile -NonInteractive -File steady\.ps1 ended -1, past its 0\.05 minutes, after \d+ ms$')
 
     # ---- B ------------------------------------------------------------------
     $b = Run (Child 'quiet' "Start-Sleep -Seconds 20`nexit 0") $limit
@@ -92,6 +98,7 @@ try {
     $c = Run (Child 'short' "'one'; 'two'; 'three'`nexit 3") 1
     Yes ("C  a child that ends in time gives its own exit code (" + $c.Code + ')') ($c.Code -eq 3 -and $c.Ended -eq 0)
     Yes '   and every line it printed' ((@($c.Sent) -join ',') -eq '| one,| two,| three')
+    Yes '   and gate.log has its STEP line with its exit code and how long it ran (#8859)' (@($c.Logged).Count -eq 1 -and $c.Logged[0] -match '^STEP pwsh -NoProfile -NonInteractive -File short\.ps1 ended 3 after \d+ ms$')
 } finally {
     Remove-Item -LiteralPath $T -Recurse -Force -ErrorAction SilentlyContinue
 }

@@ -1,0 +1,345 @@
+{
+  "about": "#8934: a coach driver stands on his carriage instead of sitting. Since #6620 (7 Dec) the server holds each coach driver where his seat puts a sitting actor, 132 units above the seat, and never walks him; whether each game then has him in the seat was not measured. Joins the world as helgen-gate.json does, goes to Whiterun with /tp, and reads, three times over half a minute, which actor this game holds at Bjorlam's seat, whether it is the placed Bjorlam or a copy it spawned, and what the game says he is doing: sit state, furniture, AI package and linked reference. Two pictures from behind the carriage. Then, from in front of the seat, which is inside Bjorlam's own exterior cell (the cells split at y -12288, between the seat and the spot behind the carriage, and a watch of bones reads only the character's cell), where his body is drawn: the world spot of his skeleton's root, pelvis, feet and head against his own spot, read once and then on every update for twenty seconds, with the animation events the game sends him (22 Dec: the run of 1.3.270 had him sitting in his seat, sit 3, package CartDriverOnCart, his spot exactly the seat's marker 132 above it, and the pictures showed him sitting on the air above the cart). It never presses anything near the carriage.",
+  "steps": [
+    {
+      "do": "page",
+      "why": "the choice page is up and ours",
+      "js": "!!window.thornswoodSelect && !!document.getElementById('ts-select')",
+      "timeout": 300000
+    },
+    {
+      "do": "shot",
+      "name": "choice-page"
+    },
+    {
+      "do": "page",
+      "why": "past the scroll the way a person goes: the sealed scroll, then Continue",
+      "timeout": 60000,
+      "js": "(function(){var i=document.querySelector('#ts-select .intro');if(!i||getComputedStyle(i).display==='none')return 'no scroll';var o=i.querySelector('.open');if(o&&Number(getComputedStyle(o).opacity)>0.9){i.querySelector('.go').click();return 'continued';}var c=i.querySelector('.closed');if(c)c.click();return '';})()"
+    },
+    {
+      "do": "page",
+      "why": "the slots are drawn",
+      "js": "(function(){var i=document.querySelector('#ts-select .intro');if(i&&getComputedStyle(i).display!=='none')return '';return document.querySelectorAll('#ts-select .list > *').length;})()",
+      "timeout": 30000
+    },
+    {
+      "do": "shot",
+      "name": "slots"
+    },
+    {
+      "do": "page",
+      "why": "Play the run's own character, the slot named Adventurer that the run made (26 Nov, 8:48 AM), never the last played: at 2:08 PM on 26 Nov the run joined as Pattie, Patrick's own dev character, because the page picks the last played slot. When Adventurer is gone (forgotten at the menu at 5:59 PM on 26 Nov, so the run of 27 Nov, 12:18 PM stopped here), the run makes it again in the first empty slot, the name box holding Adventurer as it did on 26 Nov; with no slot empty it plays a character made with the name box's default name, Adventurer and a number, as Patrick allowed on Dev (29 Nov, 11:20 AM: \"it's dev, as of right now you delete any chacrther and use any existing chacrther you like\"), and never Pattie or another named character; with none of those it fails and names the slots. Until the page says it is joining",
+      "timeout": 120000,
+      "js": "(function(){var t=document.querySelector('#ts-select .status');var w=t?t.textContent:'';if(/seat|Joining|creation hall|loading|line/i.test(w))return w;var cs=document.querySelectorAll('#ts-select .slot');var names=[];for(var i=0;i<cs.length;i++){var n=cs[i].querySelector('.name');if(n&&n.textContent==='Adventurer'){cs[i].onclick();return '';}if(n)names.push(n.textContent);}for(var j=0;j<cs.length;j++){if(cs[j].classList.contains('empty')){cs[j].onclick();return '';}}for(var k=0;k<cs.length;k++){var m=cs[k].querySelector('.name');if(m&&/^Adventurer\\d+$/.test(m.textContent)&&!cs[k].classList.contains('dead')&&!cs[k].classList.contains('barred')&&!cs[k].classList.contains('gone')){cs[k].onclick();return '';}}return '!no slot holds the run\\'s own character, Adventurer, none is empty to make it in, and none holds a character made with the name box\\'s default: '+names.join(', ');})()"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "RaceSex Menu",
+      "open": true,
+      "timeout": 90000,
+      "skip": 10,
+      "why": "a character this server has not got is made first: the race menu opens in the hall. A character it has goes straight to the world, and the race menu steps are skipped"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "why": "the menu's camera swings round to the character's face while the menu is open and the game paused (#6979); a shot a second after it opens caught the hall door"
+    },
+    {
+      "do": "shot",
+      "name": "race-menu"
+    },
+    {
+      "do": "key",
+      "code": 19,
+      "why": "R, the race menu's Done"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "MessageBoxMenu",
+      "open": true,
+      "timeout": 5000,
+      "skip": 2,
+      "why": "the question whether the face is done, when there is one"
+    },
+    {
+      "do": "key",
+      "code": 28,
+      "why": "Enter takes the box's first answer"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "MessageBoxMenu",
+      "open": false,
+      "timeout": 5000,
+      "why": "the question is answered"
+    },
+    {
+      "do": "page",
+      "why": "a second and a half for the name box, which is inside the race menu and says no menu of its own",
+      "timeout": 15000,
+      "js": "(function(){var k='__ts5197name';window[k]=window[k]||Date.now();return Date.now()-window[k]>1500;})()"
+    },
+    {
+      "do": "key",
+      "code": 28,
+      "why": "Enter accepts the name the box holds"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "RaceSex Menu",
+      "open": false,
+      "timeout": 20000,
+      "why": "the face is done"
+    },
+    {
+      "do": "page",
+      "why": "after the face the server moves the character on to choosing and opens the creation panel; until its answer comes the page still holds the face step's view, which says not creating, so the step after this one cannot yet tell a new character from a placed one (26 Nov, 1:44 PM: it read placed 21 ms after the race menu closed and the panel opened after)",
+      "timeout": 30000,
+      "js": "(function(){var k=window.thornswoodSkills;return !!(k&&k.isCreating&&k.isCreating()===true);})()"
+    },
+    {
+      "do": "page",
+      "why": "a character still in the creation cellar, new or made in an earlier run, goes through creation as a person does: profession and class left for later, every skill point placed, then Go to the doors on Review; one the server has placed already skips the doors, the shot and the trip to town",
+      "skip": 5,
+      "skipIf": "placed",
+      "timeout": 120000,
+      "js": "(function(){if(window.__ts5197walk)return window.__ts5197walk;var k=window.thornswoodSkills;if(!k||!k.isCreating)return '';var made=k.isCreating();if(made===null)return '';if(!made)return 'placed';var r=document.getElementById('ts-creation');if(!r||r.className!=='on')return '';function all(q){return [].slice.call(r.querySelectorAll(q));}function named(q,t){return all(q).filter(function(e){return !e.disabled&&t.test(e.getAttribute('aria-label')||e.textContent);})[0];}var at=all('.side .on')[0],step=at?at.textContent:'',next=named('.foot button',/^Next$/);if(next){next.click();return '';}if(/^Review/.test(step)){var d=named('.content button',/^(Go to the doors|Another door)$/);if(d){d.click();window.__ts5197walk='walking';return window.__ts5197walk;}return '';}if(/^Skill tree/.test(step)){var plus=named('.content button',/^Put a point in /);if(plus){plus.click();return '';}var chips=all('.content .chip');for(var i=0;i<chips.length;i++){if(/\\bon\\b/.test(chips[i].className)){chips[(i+1)%chips.length].click();return '';}}return '';}var later=named('.content button',/^Choose later/);if(later)later.click();return '';})()"
+    },
+    {
+      "do": "face",
+      "what": "ref",
+      "ref": "2a020:Thornswood-Content.esp",
+      "out": 120,
+      "side": -1,
+      "why": "stand in the cellar 120 units before the Whiterun door, looking at it (the doors face out of the room)",
+      "timeout": 30000
+    },
+    {
+      "do": "key",
+      "code": 18,
+      "why": "E opens the door the character is looking at, which brings creation back on Review with Whiterun and asks whether they are ready"
+    },
+    {
+      "do": "page",
+      "why": "the question whether they are ready to leave the hall; the run presses Confirm, as a person does",
+      "timeout": 60000,
+      "js": "(function(){if(window.__ts5197home)return window.__ts5197home;var r=document.getElementById('ts-creation');if(!r||r.className!=='on')return '';var c=[].slice.call(r.querySelectorAll('.over button')).filter(function(b){return b.textContent==='Confirm';})[0];if(!c)return '';c.click();window.__ts5197home='confirmed';return window.__ts5197home;})()"
+    },
+    {
+      "do": "shot",
+      "name": "home-chosen"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "Loading Menu",
+      "open": true,
+      "timeout": 60000,
+      "why": "off to the town"
+    },
+    {
+      "do": "wait",
+      "for": "world",
+      "why": "in the world, no loading screen",
+      "timeout": 300000
+    },
+    {
+      "do": "shot",
+      "name": "in-world"
+    },
+    {
+      "do": "page",
+      "timeout": 30000,
+      "why": "to Whiterun's start spot outside the gate, once, about 1,700 units from the stables' carriage (#8934)",
+      "js": "(function(){if(window.__tsDriverTp){return 'sent';}var n=window.thornswoodNet;if(!n||!n.say){return '';}n.say('/tp whiterun',{quiet:true});window.__tsDriverTp=1;return 'sent';})()"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "Loading Menu",
+      "open": true,
+      "timeout": 30000,
+      "skip": 1,
+      "why": "the trip; a trip in the same world space has no loading screen"
+    },
+    {
+      "do": "wait",
+      "for": "world",
+      "timeout": 120000
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 5000,
+      "why": "the stables' cells load and the server's NPCs there reach this game"
+    },
+    {
+      "do": "refs",
+      "refs": [
+        "bbf6a:CFTO.esp",
+        "bbf6d:CFTO.esp",
+        "bbf6c:CFTO.esp"
+      ],
+      "near": 96,
+      "up": 132,
+      "label": "arrived",
+      "why": "the driver's seat (bbf6a), Bjorlam's placed reference (bbf6d) and the passenger seat (bbf6c): who stands nearest the spot 132 units above each, where the server seats the driver, and what the game says he is doing: sit state, furniture, package, linked reference, AI; an id from ff000000 up is a copy this game spawned, not the placed Bjorlam"
+    },
+    {
+      "do": "face",
+      "what": "ref",
+      "ref": "bbf6a:CFTO.esp",
+      "out": 600,
+      "side": -1,
+      "why": "behind the carriage, along the seat's own facing"
+    },
+    {
+      "do": "face",
+      "what": "ref",
+      "ref": "bbf6a:CFTO.esp",
+      "stay": true,
+      "up": 132,
+      "why": "turned where the character stands to the driver's seat, at the height a sitting driver is put"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "why": "the camera settles behind the character"
+    },
+    {
+      "do": "shot",
+      "name": "driver-seat"
+    },
+    {
+      "do": "refs",
+      "refs": [
+        "bbf6a:CFTO.esp",
+        "bbf6d:CFTO.esp",
+        "bbf6c:CFTO.esp"
+      ],
+      "near": 96,
+      "up": 132,
+      "label": "in view"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 30000,
+      "why": "half a minute on: whether the game seats him in that time, or stands him up"
+    },
+    {
+      "do": "refs",
+      "refs": [
+        "bbf6a:CFTO.esp",
+        "bbf6d:CFTO.esp",
+        "bbf6c:CFTO.esp"
+      ],
+      "near": 96,
+      "up": 132,
+      "label": "half a minute on"
+    },
+    {
+      "do": "shot",
+      "name": "driver-seat-later"
+    },
+    {
+      "do": "face",
+      "what": "ref",
+      "ref": "bbf6a:CFTO.esp",
+      "out": 700,
+      "side": 1,
+      "why": "700 units in front of the seat, along its own facing: inside Bjorlam's exterior cell, past the horse"
+    },
+    {
+      "do": "face",
+      "what": "ref",
+      "ref": "bbf6a:CFTO.esp",
+      "stay": true,
+      "up": 132,
+      "why": "turned where the character stands to the driver, at the height the server puts him"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "why": "the camera settles behind the character"
+    },
+    {
+      "do": "shot",
+      "name": "driver-front"
+    },
+    {
+      "do": "refs",
+      "refs": [
+        "bbf6a:CFTO.esp",
+        "bbf6d:CFTO.esp",
+        "bbf6c:CFTO.esp"
+      ],
+      "near": 96,
+      "up": 132,
+      "nodes": [
+        "NPC Root [Root]",
+        "NPC COM [COM ]",
+        "NPC Pelvis [Pelv]",
+        "NPC L Foot [Lft ]",
+        "NPC R Foot [Rft ]",
+        "NPC Head [Head]"
+      ],
+      "label": "his body",
+      "why": "where the game draws Bjorlam: his skeleton's root, centre of mass, pelvis, feet and head in the world, against his own spot and his seat's; the seat's bench is about 117 above the seat's spot (CartFurnDriver01.nif)"
+    },
+    {
+      "do": "watch",
+      "what": "bones",
+      "race": "",
+      "from": "NPC Root [Root]",
+      "nodes": [
+        "NPC COM [COM ]",
+        "NPC Pelvis [Pelv]",
+        "NPC L Foot [Lft ]",
+        "NPC R Foot [Rft ]",
+        "NPC Head [Head]"
+      ],
+      "above": 1000,
+      "jump": 15,
+      "every": 500,
+      "ms": 20000,
+      "label": "his body against his root",
+      "why": "every actor in Bjorlam's cell, on every update for twenty seconds: how far above its skeleton's root each node is drawn, a line whenever one jumps more than 15 units in an update (the game moves a seated server NPC to the server's spot every two seconds), and the animation events the game sends him"
+    },
+    {
+      "do": "refs",
+      "refs": [
+        "bbf6a:CFTO.esp",
+        "bbf6d:CFTO.esp",
+        "bbf6c:CFTO.esp"
+      ],
+      "near": 96,
+      "up": 132,
+      "nodes": [
+        "NPC Root [Root]",
+        "NPC COM [COM ]",
+        "NPC Pelvis [Pelv]",
+        "NPC L Foot [Lft ]",
+        "NPC R Foot [Rft ]",
+        "NPC Head [Head]"
+      ],
+      "label": "his body, later"
+    },
+    {
+      "do": "shot",
+      "name": "driver-front-later"
+    },
+    {
+      "do": "end"
+    }
+  ]
+}

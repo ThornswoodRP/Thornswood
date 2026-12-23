@@ -30,9 +30,9 @@
 //      path the entry names (the five files nothing uses, #2177); a file the
 //      launcher makes from the person's own game, or from their own copy of
 //      the collection's mods, names the Ship-Rules.ps1 list that keeps it out
-//      of every pack the same way (#2827, #3113), and so does one the
-//      launcher builds on each computer with the collection's tools (#3715),
-//      and the plugin each machine makes from its recipe (#2791);
+//      of every pack the same way (#2827, #3113), and the plugin each machine
+//      makes from its recipe (#2791); what the ship root builds with the
+//      collection's tools is named by the list that ships it (#4571);
 //   5. no permission is copied in: no email address anywhere in it;
 //   6. it stays operator only: nothing that builds a pack, the installer, the
 //      launcher or the site names it, and it is not under site\public;
@@ -132,7 +132,7 @@ function audit(reg, files, hash, uiGone, shipRules) {
       else if (boxBuild.indexOf("'" + a.path + "'") < 0) bad.push(name + ': built on the box, but ' + BOX_BUILD + ' does not name it');
       if (a.sha256 !== undefined) bad.push(name + ': built on the box, so its build holds its sha256 and the register holds none');
     }
-    if (a.status === 'withheld' || a.status === 'made-from-game' || a.status === 'made-from-mods' || a.status === 'built-on-each-computer' || a.status === 'made-from-recipe') {
+    if (a.status === 'withheld' || a.status === 'made-from-game' || a.status === 'made-from-mods' || a.status === 'made-from-recipe') {
       const m = /^records\/ui-gone\.json#(\w+)$/.exec(a.record || '');
       const r = /^scripts\/release\/Ship-Rules\.ps1#(\w+)$/.exec(a.record || '');
       if (r) {
@@ -143,8 +143,6 @@ function audit(reg, files, hash, uiGone, shipRules) {
         else if (out.length) bad.push(name + ': ' + a.status + ' by Ship-Rules.ps1 $' + r[1] + ', which does not hold ' + out.join(', '));
       } else if (a.status === 'made-from-game' || a.status === 'made-from-mods') {
         bad.push(name + ': made from the ' + (a.status === 'made-from-game' ? 'game' : 'mods') + ', but names no Ship-Rules.ps1 list that keeps it out of packs');
-      } else if (a.status === 'built-on-each-computer') {
-        bad.push(name + ': built on each computer, but names no Ship-Rules.ps1 list that keeps it out of packs');
       } else if (a.status === 'made-from-recipe') {
         bad.push(name + ': made from its recipe, but names no Ship-Rules.ps1 list that keeps it out of packs');
       } else {
@@ -207,6 +205,11 @@ if (reg) {
     (reg.notInRepo || []).filter((a) => a.status === 'made-from-game' && a.record === 'scripts/release/Ship-Rules.ps1#ShipMadeFromGame')
       .reduce((n, a) => n + (Array.isArray(a.paths) ? a.paths.length : 0), 0) === 3 &&
     shipList(shipRules, 'ShipMadeFromGame').length === 3);
+  const loops = (reg.notInRepo || [])
+    .filter((a) => a.status === 'made-from-game' && a.record === 'scripts/release/Ship-Rules.ps1#ShipMadeGameLoops')
+    .flatMap((a) => a.paths || []);
+  yes('so is every weapon the launcher gives a left-hand belt loop (#9742)',
+    loops.length > 0 && loops.join('|') === shipList(shipRules, 'ShipMadeGameLoops').join('|'));
   const madeModMenus = (reg.notInRepo || [])
     .filter((a) => a.status === 'made-from-mods' && a.record === 'scripts/release/Ship-Rules.ps1#ShipMadeFromMods')
     .flatMap((a) => a.paths || []);
@@ -214,11 +217,21 @@ if (reg) {
   yes('every menu made from the collection is registered and held out of packs',
     shipModMenus.length === madeModMenus.length && new Set(madeModMenus).size === madeModMenus.length &&
     shipModMenus.every((menu) => madeModMenus.includes(menu)) && madeModMenus.includes('Data\\Interface\\inventorymenu.swf'));
-  yes('the animation and body files the launcher builds on each computer are registered, named by the Ship-Rules.ps1 lists that keep them out (#3715)',
-    (reg.notInRepo || []).filter((a) => a.status === 'built-on-each-computer' && /^scripts\/release\/Ship-Rules\.ps1#ShipGenerated(BodyFiles|Patterns)$/.test(a.record || ''))
-      .reduce((n, a) => n + (Array.isArray(a.paths) ? a.paths.length : 0), 0) ===
-      ['ShipGeneratedBodyFiles', 'ShipGeneratedOutfitFiles', 'ShipGeneratedPatterns'].reduce((n, l) => n + shipList(shipRules, l).length, 0) &&
+  // Built once in the ship root and shipped since 14 Dec 2026 (#4571): each
+  // on the authors' word, an open licence, or Patrick's decision as owner.
+  const built = (reg.notInRepo || []).filter((a) => /^scripts\/release\/Ship-Rules\.ps1#ShipGenerated(BodyFiles|Patterns)$/.test(a.record || ''));
+  yes('the animation and body files the ship root builds are registered by the Ship-Rules.ps1 lists that ship them, every one (#4571)',
+    built.reduce((n, a) => n + (Array.isArray(a.paths) ? a.paths.length : 0), 0) ===
+      ['ShipGeneratedBodyFiles', 'ShipGeneratedPatterns'].reduce((n, l) => n + shipList(shipRules, l).length, 0) &&
     shipList(shipRules, 'ShipGeneratedBodyFiles').length === 6);
+  const outfits = (reg.notInRepo || []).filter((a) => a.record === 'records/generated-outfits.txt');
+  yes('the outfits are registered by records\\generated-outfits.txt, four groups', outfits.length === 4);
+  const shipped = built.concat(outfits);
+  yes('  each on the authors\' word, an open licence, or Patrick\'s decision as owner', shipped.every((a) => ['agreed-not-written', 'cleared', 'owner-decision'].indexOf(a.status) >= 0));
+  yes('  and none is still counted as built on each computer', !(reg.notInRepo || []).some((a) => a.status === 'built-on-each-computer') && !reg.statuses['built-on-each-computer']);
+  const owner = (reg.notInRepo || []).filter((a) => a.status === 'owner-decision');
+  yes('every file made from Bethesda\'s that ships is Patrick\'s decision, in the launcher\'s packs only, never in the repository or on Nexus (' + owner.length + ')',
+    owner.length >= 3 && owner.every((a) => /Bethesda/.test(a.creator) && /never in the repository/.test(a.published) && /never on Nexus/.test(a.published) && /DECIDED\.md/.test(a.approved)));
   yes('Thornswood-Last.esp is registered as made from its recipe, held out by the Ship-Rules.ps1 list, and no repository holds it (#2791)',
     (reg.notInRepo || []).some((a) => a.status === 'made-from-recipe' && a.record === 'scripts/release/Ship-Rules.ps1#ShipMadeFromRecipe' &&
       Array.isArray(a.paths) && a.paths.length === 1 && a.paths[0] === 'Data\\Thornswood-Last.esp') &&

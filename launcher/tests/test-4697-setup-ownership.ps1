@@ -9,10 +9,11 @@ $install = Get-Content -Raw (Join-Path $app 'InstallSteps.cs')
 $run = (Section $install '            List<string> files = PayloadFiles(payload);' '            // ------------------------------------------------- profile').Replace('            if (madeOwn) RemoveSharedNames(payload, files, gameDir);', '')
 $listFiles = Section $install '        static List<string> PayloadFiles(' '        // ---- a record'
 $ownership = (Section $install '        // ---- a record' '        // A hard link').Replace('string staged = manifest +', 'BeforeOwnershipWrite(); string staged = manifest +')
-$copy = Section $install '        void CopyPayload(' '        // ---------------------------------------------------------------- settings'
+$copy = "        public Action<int, int> OnFiles;`n" + (Section $install '        void CopyPayload(' '        // ---------------------------------------------------------------- settings')
 $update = Section (Get-Content -Raw (Join-Path $app 'Updater.cs')) '        static void NoteInstalledIntoGame(' '        /// <summary>'
 $remove = Section (Get-Content -Raw (Join-Path $app 'Uninstall.cs')) '        public static string[] OurGameFiles(' '        static void Kill()'
 $fence = (Get-Content -Raw (Join-Path $app 'PathFence.cs')).Replace('using System;', '').Replace('using System.IO;', '')
+$place = (Get-Content -Raw (Join-Path $app 'InstallPlace.cs')) -replace '(?m)^using [^;]+;\r?\n', ''
 Add-Type -TypeDefinition @"
 using System;
 using System.Collections.Generic;
@@ -21,6 +22,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 $fence
+$place
 namespace Thornswood {
     public sealed class Config {}
     static class Paths {
@@ -40,7 +42,11 @@ namespace Thornswood {
             throw new Exception(where, e);
         }
     }
-    static class Failure { public static string Why(string where, Exception e, string target) => e.Message; }
+    static class Failure {
+        internal const string StaffDiscord = "the Thornswood Discord";
+        public static string Why(string where, Exception e, string target) => e.Message;
+        public static string Say(string where, Exception e, string target) => e.Message;
+    }
     public class OwnershipFixture {
         bool ownFirst, madeOwn;
         string ProfileDir => Paths.ProfileDir;
@@ -48,6 +54,9 @@ namespace Thornswood {
         // InstallSteps.Links counts a file's names; these fixtures make no hard links.
         static int Links(string path) => 1;
         static Exception Die(string text) => new InvalidOperationException(text);
+        // The copy asks for a Stop before each file (#5272); nobody presses it here.
+        const string CopyStep = "Installing the mods";
+        static void StopIfAsked(string step) { }
         static int WritesUntilFailure;
         static void BeforeOwnershipWrite() {
             if (WritesUntilFailure > 0 && --WritesUntilFailure == 0) throw new IOException("fixture: second ownership write failed");

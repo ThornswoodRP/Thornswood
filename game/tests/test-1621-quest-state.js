@@ -16,9 +16,8 @@ const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const population = require('../../game/data/npc-population.json');
-const compactPopulation={keep:population.npcs.filter(r=>r.keep).map(r=>
-  [r.ref,r.base,r.world||r.cell,r.pos,r.leash,r.returnMinutes,r.role,r.habitat,r.tier,r.cap,r.populationBucket,0,r.species])};
+const compactPopulation = require('../../tests/gamemode-tables').table('NPC_POPULATION_DATA');
+const standInEngine = require('../../tests/stand-in-engine');
 const npcStates={}, npcIds={};
 compactPopulation.keep.forEach((r,i)=>{
   const id=i+5000;npcIds[r[0]]=id;npcStates[id]={ref:r[0],base:r[1],world:r[2],pos:r[3].slice(),
@@ -79,11 +78,16 @@ const fault = { read: null, write: false, noAdd: [], throwAdd: [] };
 const said = [];
 function lastSaid() { return said.length ? said[said.length - 1] : ''; }
 
-function boot(into, source, expanded) {
+// One swing in five at a gem's place gives the flawless gem (#9760). Held at
+// the plain one here; test-1380-rare-mines.js checks the roll itself.
+const plainRoll = Object.create(Math);
+plainRoll.random = function () { return 0.99; };
+
+function boot(into, source, expanded, beforeStartup) {
   const made = {};
   const logged = [];
   const ctx = into || {
-    console: { log: function () {} }, Map: Map, Set: Set, Math: Math, Number: Number, String: String,
+    console: { log: function () {} }, Map: Map, Set: Set, Math: plainRoll, Number: Number, String: String,
     Buffer: Buffer, JSON: JSON, Object: Object, Array: Array, RegExp: RegExp, Error: Error,
     Date: { now: function () { return clock.now; } },
     idOf: function () { return 0; },
@@ -103,7 +107,7 @@ function boot(into, source, expanded) {
   ctx.__made = ctx.__made || made;
   ctx.__logged = logged;
   ctx.log = function () { logged.push([].slice.call(arguments).join(' ')); };
-  ctx.mp = {
+  ctx.mp = standInEngine({
     makeProperty: function (name, opts) {
       if (ctx.__made[name]) { throw new Error('Property \'' + name + '\' already exists'); }
       ctx.__made[name] = opts;
@@ -132,8 +136,9 @@ function boot(into, source, expanded) {
     },
     getDescFromId: function (id) { return npcStates[id] ? npcStates[id].ref : 'human:'+id; },
     getIdFromDesc: function(ref){return npcIds[ref];},
-    getNpcAIState: function(id){return JSON.parse(JSON.stringify(npcStates[id]));}
-  };
+    getNpcAIState: function(id){return JSON.parse(JSON.stringify(npcStates[id]));},
+    getServerSettings:()=>({privDir:'fixture-private'})
+  });
   ctx.addItem = function (a, item, n) {
     if (fault.throwAdd.indexOf(item) >= 0) throw new Error('native inventory write failed');
     if (fault.noAdd.indexOf(item) >= 0) { return false; }
@@ -181,6 +186,7 @@ function boot(into, source, expanded) {
     questRole:function(){return '';},
     questAdmission:function(){return ()=>true;},
     questHold:function(id){return id===9000?'Whiterun':id===9001?'Eastmarch':'';}};
+  ctx.require = name => name==='fs'?{readFileSync(){return JSON.stringify({leaveSeconds:0,pay:{},revision:0});}}:require(name);
   ctx.globalThis = ctx;
   ctx.__thornswoodCharacter = { PROPERTY: 'thornswoodCharacter' };
   ctx.__thornswoodDungeonLoot = { GOLD_DESC: 'f:Skyrim.esm' };
@@ -188,6 +194,7 @@ function boot(into, source, expanded) {
   require('../../tests/quest-eligibility-fixture')(ctx, gm);
   ctx.MERCHANT_TRADING.expandedScenes=vm.runInContext('(function(){return '+JSON.stringify(expanded || [])+';})',ctx);
   if(typeof ctx.__beforeQuestStartup==='function')ctx.__beforeQuestStartup(ctx);
+  if(beforeStartup)beforeStartup(ctx);
   vm.runInContext(source || block || '', ctx);
   return { svc: ctx.__thornswoodQuests, ctx: ctx, logged: logged };
 }
@@ -196,6 +203,33 @@ function restart() {
   return boot();
 }
 
+
+function checkIvoryClaw() {
+  const claw = 'ab7bb:Skyrim.esm';
+  const actor = 85940;
+  const setup = boot();
+  setup.ctx.packCount = have;
+  const service = boot(setup.ctx).svc;
+  const nearby = () => true;
+  forms[actor] = { inv: {}, props: {[PROP]: {v: 1, open: {}, cool: {}, future: {data: 1}}} };
+  yes('a distant character cannot take the claw',
+    service.takeIvoryClaw(actor, () => false) === 'You are too far away to take the claw.' && have(actor, claw) === 0);
+  fault.noAdd.push(claw);
+  yes('a failed pack write leaves the same claw claim available',
+    /Try again/.test(service.takeIvoryClaw(actor, nearby)) && !forms[actor].props[PROP].folgunthurIvoryClaw);
+  fault.noAdd.pop();
+  yes('taking the claw commits the pack and its claim together, preserving unrelated state',
+    service.takeIvoryClaw(actor, nearby) === 'You recover the Ivory Dragon Claw.' && have(actor, claw) === 1 &&
+    forms[actor].props[PROP].folgunthurIvoryClaw === true && forms[actor].props[PROP].future.data === 1);
+  const restarted = restart();
+  restarted.ctx.packCount = have;
+  const afterRestart = boot(restarted.ctx).svc;
+  forms[actor].inv[claw] = 0;
+  yes('reconnect cannot draw another claw even after the original leaves the pack',
+    /already recovered/.test(afterRestart.takeIvoryClaw(actor, nearby)) && have(actor, claw) === 0);
+  yes('a different character can recover their own copy from the same ledge',
+    /recover the Ivory Dragon Claw/.test(afterRestart.takeIvoryClaw(actor + 1, nearby)) && have(actor + 1, claw) === 1);
+}
 
 function checkBakeryOrder() {
   const quest='q-whiterun-novice-dumplings';
@@ -207,6 +241,7 @@ function checkBakeryOrder() {
   const makeService=ctx=>{
     ctx.RECIPES_BY_ID=recipes;
     ctx.FOOD_GROUPS=require('../data/food-groups.json');
+    ctx.COOKED_DISHES=require('../data/cooked-dishes.json');
     ctx.packCount=have;
     ctx.__beforeQuestStartup=()=>{
       ctx.__questRankRead=()=>character;
@@ -247,15 +282,16 @@ function checkBakeryOrder() {
   recipe.inputItems.forEach(({item,count})=>{inv[item]-=2*count;});
   const quality=require('../data/food-groups.json').quality;
   inv[quality.burnt]=1;
-  inv[quality.fine[recipe.out]]=1;
+  const cooked=require('../data/cooked-dishes.json')[recipe.out].toString(16)+':Thornswood-Content.esp';
+  inv[cooked]=1;
   yes('wrong merchant and stale offer replay cannot turn in the dumplings',
-    !action('return',actor,nils,token).ok && !action('return',actor,hulda,'@1').ok && have(actor,quality.burnt)===1 && have(actor,quality.fine[recipe.out])===1);
+    !action('return',actor,nils,token).ok && !action('return',actor,hulda,'@1').ok && have(actor,quality.burnt)===1 && have(actor,cooked)===1);
   fault.noAdd=['f:Skyrim.esm'];
   yes('a refused payout leaves both dumplings and the accepted order intact',
-    !action('return',actor,hulda,token).ok && have(actor,quality.burnt)===1 && have(actor,quality.fine[recipe.out])===1 && show().state==='open');
+    !action('return',actor,hulda,token).ok && have(actor,quality.burnt)===1 && have(actor,cooked)===1 && show().state==='open');
   fault.noAdd=[];
-  yes('Hulda takes the burnt and fine portions and pays 15 gold once',
-    show().canReturn && action('return',actor,hulda,token).ok && have(actor,quality.burnt)===0 && have(actor,quality.fine[recipe.out])===0 &&
+  yes('Hulda takes the burnt and ordinary Cook-made portions and pays 15 gold once',
+    show().canReturn && action('return',actor,hulda,token).ok && have(actor,quality.burnt)===0 && have(actor,cooked)===0 &&
     have(actor,'f:Skyrim.esm')===15 && !action('return',actor,hulda,token).ok);
   yes('another character on the same account cannot take more supplies once the first order is delivered',
     show(alternate).state==='cooldown' && !action('take',alternate).ok);
@@ -273,8 +309,10 @@ function checkBakeryOrder() {
 // fixture, so nothing above it opens a block that closes below it.
 
 function checkApprenticeLessons() {
-  const actor=520,alt=521,arcadia=npcIds['1a66d:Skyrim.esm'],belethor=npcIds['1a672:Skyrim.esm'];
-  let standing, learned=[], tasted=[];
+  const actor=520,alt=521,arcadia=npcIds['1a66d:Skyrim.esm'],belethor=npcIds['1a672:Skyrim.esm'],adrianne=npcIds['1a67c:Skyrim.esm'];
+  // A body lying in Bleak Falls Barrow's halls above the sanctum, for the claw work's kills (#8108).
+  const barrowDead=990,elsewhereDead=991;
+  let standing, learned=[], tasted=[], delved=[];
   const staff=require('../gamemode-tables/STAFF_SPELLS.json');
   const novice=Object.keys(staff).find(spell=>staff[spell].rank==='novice');
   const advanced=Object.keys(staff).find(spell=>staff[spell].rank==='advanced');
@@ -286,9 +324,14 @@ function checkApprenticeLessons() {
       ctx.__thornswoodAccountProfiles=()=>[77,78];
       ctx.mp.getActorsByProfileId=pid=>[pid===77?actor:alt];
       ctx.__questRankRead=()=>({...standing,staffSpells:learned});
-      ctx.__thornswoodMerchantTrade.questRole=id=>id===arcadia?'Alchemist':id===belethor?'Enchanter':'';
+      ctx.__thornswoodMerchantTrade.questRole=id=>id===arcadia?'Alchemist':id===belethor?'Enchanter':id===adrianne?'Smith':'';
       ctx.__thornswoodAlchemy={tasteRefusal:(id,required)=>required.every(item=>tasted.includes(item))?'':'missing taste'};
       ctx.__thornswoodStaffSpells={rankOf:spell=>staff[spell]?.rank};
+      // The dungeon's half of the guild's dungeon work (#8108).
+      // The pack count the Golden Claw rows ask (#8108): the saved pack here.
+      ctx.packCount=(id,item)=>have(id,item);
+      ctx.__thornswoodDungeonQuests={bound:id=>id.indexOf('q-bleak-falls-')===0,done:(who,id)=>delved.includes(who+':'+id),
+        slainIn:victim=>victim===barrowDead?['q-bleak-falls-claw']:[]};
     };
     return boot(ctx).svc;
   }
@@ -323,12 +366,89 @@ function checkApprenticeLessons() {
       act('return').ok && have(actor,'f:Skyrim.esm')===gold+15 && !act('return').ok &&
       show().state==='complete' && show(alt).state==='complete' && !act('take',alt).ok);
   }
+  /*
+    DUNGEON WORK (#8108): the Whiterun Enchanter's two Bleak Falls Barrow
+    jobs. Open to anyone; the tier 4 one is not offered before the tier 3 one
+    is finished on the account; each is turned in once the dungeon says its
+    end chest was opened, and pays its gold once per account.
+  */
   delete forms[actor];
   delete forms[alt];
+  {
+    let svc=service();
+    const CARVING='q-bleak-falls-carving',DEEP='q-bleak-falls-deep';
+    const show=(id,who=actor)=>svc.describe(who,belethor).find(row=>row.id===id);
+    const act=(verb,id,who=actor,ref=belethor)=>svc.act(who,verb,id,null,ref);
+    standing={v:1,prof:'miner',ranks:{}};
+    yes('8108: the Whiterun Enchanter offers the tier 3 barrow work to anyone, as dungeon work',
+      !!show(CARVING) && show(CARVING).state==='available' && show(CARVING).delve===true && show(CARVING).gold===60);
+    yes('8108: and not another trader', !svc.describe(actor,arcadia).some(row=>row.id===CARVING) && !act('take',CARVING,actor,arcadia).ok);
+    yes('8108: the tier 4 work is not offered before the tier 3 work is finished',
+      show(DEEP).state==='locked' && !show(DEEP).canTake && act('take',DEEP).why==='delve-before');
+    yes('8108: the tier 3 work is taken, and cannot be turned in before its end chest is opened',
+      act('take',CARVING).ok && show(CARVING).state==='open' && !show(CARVING).canReturn && act('return',CARVING).why==='delve-progress');
+    delved.push(actor+':'+CARVING);
+    const gold=have(actor,'f:Skyrim.esm');
+    yes('8108: once the dungeon says it is done, it pays 60 gold once',
+      show(CARVING).canReturn && act('return',CARVING).ok && have(actor,'f:Skyrim.esm')===gold+60 && show(CARVING).state==='complete');
+    yes('8108: then the tier 4 work is offered, to the account\'s other character too',
+      show(DEEP).state==='available' && show(DEEP,alt).state==='available');
+    yes('8108: and pays 150 gold when its own end chest is opened',
+      act('take',DEEP).ok && !act('return',DEEP).ok && (delved.push(actor+':'+DEEP),act('return',DEEP).ok) &&
+      have(actor,'f:Skyrim.esm')===gold+210 && show(DEEP,alt).state==='complete');
+    delete forms[actor];
+    delete forms[alt];
+  }
+  /*
+    THE GOLDEN CLAW (#8108, Patrick 10 and 13 Dec 2026): a warrior's guild
+    work at Adrianne, the Whiterun Smith, gives it, once per character, so the
+    account's other character can earn its own. Adrianne never sells it from
+    her own stock: anybody else gets one from a person.
+  */
+  {
+    let svc=service();
+    const CLAW='q-bleak-falls-claw',ITEM='39647:Skyrim.esm',GOLD='f:Skyrim.esm';
+    const show=(id,who=actor)=>svc.describe(who,adrianne).find(row=>row.id===id);
+    const act=(verb,id,who=actor,ref=adrianne)=>svc.act(who,verb,id,null,ref);
+    standing={v:1,prof:'miner',ranks:{}};
+    yes('8108 claw: Adrianne offers nothing that sells the claw, and her claw work is locked to anybody but a Warrior',
+      svc.describe(actor,adrianne).filter(row=>row.gives==='the Golden Claw').map(row=>row.id).join()===CLAW &&
+      show(CLAW).state==='locked' && !act('take',CLAW).ok);
+    standing={v:1,prof:'warrior',ranks:{bulwark:'novice'}};
+    yes('8108 claw: she offers the claw work to a Novice Warrior, once per character',
+      show(CLAW).state==='available' && show(CLAW).once==='character' && show(CLAW).gives==='the Golden Claw' && show(CLAW).count===3);
+    yes('8108 claw: and not Belethor', !svc.describe(actor,belethor).some(row=>row.id===CLAW) && !act('take',CLAW,actor,belethor).ok);
+    yes('8108 claw: taken, it is not turned in before its kills',
+      act('take',CLAW).ok && show(CLAW).state==='open' && !show(CLAW).canReturn && act('return',CLAW).why==='delve-kills');
+    yes('8108 claw: a kill anywhere else does not count',
+      svc.noteKill(actor,elsewhereDead).ok===false && show(CLAW).kills===0);
+    svc.noteKill(actor,barrowDead);svc.noteKill(actor,barrowDead);
+    yes('8108 claw: two kills in the halls count two', show(CLAW).kills===2 && !show(CLAW).canReturn);
+    svc.noteKill(actor,barrowDead);svc.noteKill(actor,barrowDead);
+    yes('8108 claw: the third finishes it, and a fourth is not counted', show(CLAW).kills===3 && show(CLAW).canReturn);
+    const gold=have(actor,GOLD);
+    yes('8108 claw: turned in, it pays 20 gold and gives one Golden Claw',
+      act('return',CLAW).ok && have(actor,GOLD)===gold+20 && have(actor,ITEM)===1 && show(CLAW).state==='complete' && !act('take',CLAW).ok);
+    form(actor).inv[ITEM]=0;
+    yes('8108 claw: a character that sold or lost its claw does not earn a second',
+      show(CLAW).state==='complete' && act('take',CLAW).why==='lesson-complete');
+    yes('8108 claw: the account\'s other character, a warrior too, can earn its own',
+      show(CLAW,alt).state==='available');
+    form(alt).inv[ITEM]=1;
+    yes('8108 claw: but not while it carries a claw it was given by a person',
+      show(CLAW,alt).state==='unavailable' && act('take',CLAW,alt).why==='claw-had');
+    form(alt).inv[ITEM]=0;
+    yes('8108 claw: and taken, it is not paid with a claw in the pack',
+      act('take',CLAW,alt).ok && (svc.noteKill(alt,barrowDead),svc.noteKill(alt,barrowDead),svc.noteKill(alt,barrowDead),
+        form(alt).inv[ITEM]=1,act('return',CLAW,alt).why==='claw-had') && have(alt,ITEM)===1);
+    delete forms[actor];
+    delete forms[alt];
+  }
 }
 
 let w = boot();
 if (block) {
+checkIvoryClaw();
 checkBakeryOrder();
 checkApprenticeLessons();
 yes('the server starts the quest service', !!w.svc && !!w.svc.mineRare &&
@@ -419,6 +539,7 @@ w.svc.walkAway(3, 'gem');
 // -------------------------------------------------------- scene quests ---
 w.svc.bindPlace('camp', { cell: 'camp-1' });
 yes('anyone takes the camp', w.svc.offer(4, 'camp',{traderRef:9000}).ok === true);
+yes('another character can hand back their own guild job through the journal',w.svc.offer(6,'camp',{traderRef:9000}).ok && w.svc.abandonFromJournal(6,'camp','').ok && !w.svc.activeView(6).some(row=>row.id==='camp'));
 const names = { 31: 'Bandit', 32: 'Bandit Outlaw', 33: 'Bandit' };
 function bandit(id) { npcStates[id].isDead=true;return id; }
 // creatureName is the server's own, which reads the record; give the deaths a name by a stub over it.
@@ -426,6 +547,9 @@ function kill(svc, killer, id) { return svc.noteKill(killer, bandit(id)); }
 w.ctx.mp.lookupEspmRecordById = function () { return null; };
 kill(w.svc, 4, 31); kill(w.svc, 4, 32);
 yes('two of three bandits are counted on the character', forms[4].props[PROP].open.camp.kills === 2);
+const campView=w.svc.activeView(4).find(row=>row.id==='camp');
+yes('the active quest journal reads exact kill progress and verified coordinates',campView && campView.progress==='2 / 3' && campView.gold===45 && campView.active && campView.cell==='3c:Skyrim.esm' && campView.position.length===3);
+yes('another character cannot cancel this active quest',!w.svc.abandonFromJournal(5,'camp','').ok);
 w = restart();
 w.svc.bindPlace('camp', { cell: 'camp-1' });
 w.ctx.mp.lookupEspmRecordById = function () { return null; };
@@ -593,8 +717,8 @@ unread({v:1,open:{},cool:null}, 'a null cooldown map');
 {
   ranks['36:miner']='master';w=restart();w.svc.offer(36,'ebony');
   let finish,runtime='100';
-  w.ctx.__runtimeIdentityApi={getActorRuntimeIdentity:()=>runtime,
-    getDescFromId:()=> 'ff000024:Skyrim.esm',getNpcAIState:()=>({isHuman:true,profileId:36,lifeGeneration:0})};
+  w.ctx.__runtimeIdentityApi=standInEngine({getActorRuntimeIdentity:()=>runtime,
+    getDescFromId:()=> '24',getNpcAIState:()=>({isHuman:true,profileId:36,lifeGeneration:0})});
   w.ctx.swing=function(a,anim,done){finish=done;};
   w.svc.mineRare(36,here[0],EBONY);
   runtime='101';finish();
@@ -611,14 +735,16 @@ unread({v:1,open:{},cool:null}, 'a null cooldown map');
 }
 
 // ------------------------------------------------------- the pages -------
+// swing marks the pick in the air with pickUp (#9512): the real one runs beside it.
+const PICKUP=(function(){const a=gm.indexOf('function pickUp(actorId, ms) {');return a<0?'':gm.slice(a,gm.indexOf('\n',a)+1);})();
 {
   const timers=[],writes=[];
   const start=gm.indexOf('function swing(actorId, anim, lands, opts) {');
   const finish=gm.indexOf('\n}\n/*',start)+2;
-  const ctx={mp:{set:(...args)=>writes.push(args)},setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},
+  const ctx={mp:standInEngine({set:(...args)=>writes.push(args)}),setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},
     clearTimeout(){},guard:(label,fn)=>fn,SWING_PROPERTY:'swing',SWING_STOP:'stop',SWING_FREE:'free',
     SWING_MS:2500,SWING_LAND_MS:900,SWING_QUIET:{},SWING_IN_AIR:{},SWING_CLEAR:{},log(){}};
-  vm.createContext(ctx);vm.runInContext(gm.slice(start,finish),ctx);
+  vm.createContext(ctx);vm.runInContext(PICKUP,ctx);vm.runInContext(gm.slice(start,finish),ctx);
   let alive=true;ctx.swing(36,'mine',null,{alive:()=>alive});alive=false;
   const count=writes.length;timers.forEach(t=>t.fn());
   yes('the real swing cleanup cannot write after its owner is revoked',writes.length===count);
@@ -803,12 +929,12 @@ yes('the miner page says the same', /kept on the character/.test(mWhere) &&
   const timers=[],writes=[];let runtime='100';
   const start=gm.indexOf('function swing(actorId, anim, lands, opts) {');
   const finish=gm.indexOf('\nconst SWING_QUIET',start);
-  const ctx={mp:{set:(...args)=>writes.push(args),getActorRuntimeIdentity:()=>runtime,
-    getDescFromId:id=>(id>>>0).toString(16)+':Skyrim.esm'},
+  const ctx={mp:standInEngine({set:(...args)=>writes.push(args),getActorRuntimeIdentity:()=>runtime,
+    getDescFromId:id=>(id>>>0).toString(16)+':Skyrim.esm'}),
     setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout(){},
     guard:(label,fn)=>fn,SWING_PROPERTY:'swing',SWING_STOP:'stop',SWING_FREE:'free',
     SWING_MS:2500,SWING_LAND_MS:900,SWING_QUIET:{},SWING_IN_AIR:{},SWING_CLEAR:{},log(){}};
-  vm.createContext(ctx);vm.runInContext(require('../../tests/fixtures/form-desc-helpers')+gm.slice(start,finish),ctx);
+  vm.createContext(ctx);vm.runInContext(PICKUP,ctx);vm.runInContext(require('../../tests/fixtures/form-desc-helpers')+gm.slice(start,finish),ctx);
   ctx.swing(90,'old',null,{alive:()=>{ctx.swing(90,'new',null,{});return true;}});
   timers[0].fn();
   yes('a cleanup validation callback cannot erase a newer swing',writes.at(-1)[2].anim==='new');
@@ -823,11 +949,11 @@ yes('the miner page says the same', /kept on the character/.test(mWhere) &&
   const {createQuestTransactions}=require('../../game/quest-transactions');
   const {createKillContracts}=require('../../game/kill-contracts');
   let record=null,inventory={entries:[{baseId:15,count:40}]};
-  let receipt=JSON.stringify({actor:'ff000060:Skyrim.esm',profile:42,sequence:1}),saved='null',goods=0;
+  let receipt=JSON.stringify({actor:'60',profile:42,sequence:1}),saved='null',goods=0;
   const clone=x=>JSON.parse(JSON.stringify(x));
-  const mp={getActorRuntimeIdentity:()=> '100',getNpcAIState:id=>id===96?
+  const mp=standInEngine({getActorRuntimeIdentity:()=> '100',getNpcAIState:id=>id===96?
     {isHuman:true,profileId:42,lifeGeneration:0}:npcStates[id],
-    getDescFromId:id=>id===96?'ff000060:Skyrim.esm':npcStates[id].ref,
+    getDescFromId:id=>id===96?'60':npcStates[id].ref,
     getIdFromDesc:desc=>desc==='f:Skyrim.esm'?15:npcIds[desc],
     get:(id,key)=>id===96?clone(key==='inventory'?inventory:record):w.ctx.mp.get(id,key),
     getInventoryReceipt:()=>receipt,getSavedInventoryReceipt:()=>saved,
@@ -838,10 +964,10 @@ yes('the miner page says the same', /kept on the character/.test(mWhere) &&
     compareAndSetInventoryAndProperty(id,before,old,next,sequence,profile,change){
       if(old!==receipt || JSON.stringify(change.expected)!==JSON.stringify(record))return false;
       goods++;inventory=clone(next);record=clone(change.replacement);
-      receipt=JSON.stringify({actor:'ff000060:Skyrim.esm',profile,sequence});return true;
-    }};
+      receipt=JSON.stringify({actor:'60',profile,sequence});return true;
+    }});
   const tx=createQuestTransactions({mp,withInventoryMutation:(id,fn)=>receipt===saved?
-    fn({desc:'ff000060:Skyrim.esm',profileId:42},()=>true):{ok:false,why:'waiting'}});
+    fn({desc:'60',profileId:42},()=>true):{ok:false,why:'waiting'}});
   const kills=createKillContracts({mp,population:compactPopulation,raceOf:id=>npcStates[id].race,identity:tx.identity});
   const svc=w.ctx.__thornswoodCustomQuestsCreate({now:()=>clock.now,goldDesc:'f:Skyrim.esm',
     eligibility:w.ctx.MERCHANT_TRADING.createQuestEligibility({table:w.ctx.__thornswoodProgression.TABLE,
@@ -862,9 +988,9 @@ yes('the miner page says the same', /kept on the character/.test(mWhere) &&
 }
 {
   ranks['94:miner']='master';w=restart();w.svc.offer(94,'ebony');let armed=false,stopped=0;
-  w.ctx.__runtimeIdentityApi={getNpcAIState:()=>({isHuman:true,profileId:7,lifeGeneration:0}),
-    getDescFromId:()=> 'ff000094:Skyrim.esm',getActorRuntimeIdentity:()=>{
-      if(armed){armed=false;w.svc.shutdown();}return '100';}};
+  w.ctx.__runtimeIdentityApi=standInEngine({getNpcAIState:()=>({isHuman:true,profileId:7,lifeGeneration:0}),
+    getDescFromId:()=> '94',getActorRuntimeIdentity:()=>{
+      if(armed){armed=false;w.svc.shutdown();}return '100';}});
   w.ctx.mining=()=>{armed=true;return true;};w.ctx.stopMining=()=>stopped++;
   w.svc.mineRare(94,here[0],EBONY);
   yes('an identity callback shutdown cannot stop replacement mining',stopped===0);
@@ -873,12 +999,12 @@ yes('the miner page says the same', /kept on the character/.test(mWhere) &&
   const timers=[],writes=[];let publish=false;
   const start=gm.indexOf('function swing(actorId, anim, lands, opts) {');
   const finish=gm.indexOf('\nconst SWING_QUIET',start);
-  const ctx={mp:{set:(...args)=>{writes.push(args);if(publish && args[2].end){publish=false;ctx.swing(95,'new',null,{});}},
-    getActorRuntimeIdentity:()=> '100',getDescFromId:id=>(id>>>0).toString(16)+':Skyrim.esm'},
+  const ctx={mp:standInEngine({set:(...args)=>{writes.push(args);if(publish && args[2].end){publish=false;ctx.swing(95,'new',null,{});}},
+    getActorRuntimeIdentity:()=> '100',getDescFromId:id=>(id>>>0).toString(16)+':Skyrim.esm'}),
     setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout(){},
     guard:(label,fn)=>fn,SWING_PROPERTY:'swing',SWING_STOP:'stop',SWING_FREE:'free',
     SWING_MS:2500,SWING_LAND_MS:900,SWING_QUIET:{},SWING_IN_AIR:{},SWING_CLEAR:{},log(){}};
-  vm.createContext(ctx);vm.runInContext(require('../../tests/fixtures/form-desc-helpers')+gm.slice(start,finish),ctx);
+  vm.createContext(ctx);vm.runInContext(PICKUP,ctx);vm.runInContext(require('../../tests/fixtures/form-desc-helpers')+gm.slice(start,finish),ctx);
   publish=true;ctx.swingEnd(95,1);
   const before=writes.length;
   timers.filter(t=>t.ms===1500).forEach(t=>t.fn());
@@ -982,10 +1108,10 @@ for(const boundary of ['rank','session','shutdown','metadata']) {
 }
 {
   w=boot(undefined,gatedScene);let inCommit=false,snapshotRead=false,standing='master',lateIdentityReads=0;
-  w.ctx.__runtimeIdentityApi={getNpcAIState:()=>({isHuman:true,profileId:7,lifeGeneration:0}),
-    getDescFromId:()=> 'ff00013a:Skyrim.esm',getActorRuntimeIdentity:()=>{
+  w.ctx.__runtimeIdentityApi=standInEngine({getNpcAIState:()=>({isHuman:true,profileId:7,lifeGeneration:0}),
+    getDescFromId:()=> '13a',getActorRuntimeIdentity:()=>{
       if(inCommit && snapshotRead){lateIdentityReads++;standing='advanced';}return '100';
-    }};
+    }});
   w.ctx.__beforeQuestCommit=()=>{inCommit=true;};
   w.ctx.__questRankRead=()=>{
     if(inCommit)snapshotRead=true;
@@ -1045,6 +1171,57 @@ for(const [index,school] of schools.entries()) {
   state=valid;
   yes(school+': learned mapped Master spell and standing permit panel and direct acceptance',
     w.svc.describe(actor,9000).find(row=>row.id==='wolf').canTake && w.svc.offer(actor,'wolf',{traderRef:9000}).ok===true);
+}
+{
+  const actor=389,cell='15224:Skyrim.esm',outside='3c:Skyrim.esm';
+  const entrance='15e79:Skyrim.esm',door=98001,world=98002;
+  const navigate=boot(undefined,undefined,[],ctx=>{
+    ctx.BUILDING_BY_DOOR={[entrance]:cell};ctx.WAY_OUT={};
+    const get=ctx.mp.get,id=ctx.mp.getIdFromDesc,desc=ctx.mp.getDescFromId;
+    ctx.mp.getIdFromDesc=ref=>ref===entrance?door:ref===outside?world:id(ref);
+    ctx.mp.getDescFromId=n=>n===door?entrance:desc(n);
+    ctx.mp.lookupEspmRecordById=n=>n===world?{record:{type:'WRLD'}}:null;
+    ctx.mp.get=(n,key)=>n===door&&key==='isDisabled'?false:n===door&&key==='locationalData'?{cellOrWorldDesc:outside,pos:[11,22,33]}:n===actor&&key==='locationalData'?{cellOrWorldDesc:outside,pos:[0,0,0]}:get(n,key);
+  });
+  // Existing saved quests use the same verified entrance projection as new ones.
+  ranks[actor+':miner']='master';
+  yes('closed quests do not publish marker coordinates',!navigate.svc.activeView(actor).length);
+  // Runtime validated entrance is exposed for the selected rare gem, not an arbitrary destination.
+  forms[actor]={inv:{},props:{[PROP]:{v:1,open:{gem:{drawn:0,gem:'Ruby'}},cool:{}}}};
+  // The Ruby mine is a different cell, so the unrelated entrance must not become its target.
+  const rejected=navigate.svc.activeView(actor).find(row=>row.id==='gem');
+  yes('an unrelated door is never used for the saved rare quest',rejected&&!rejected.position);
+  // Restart with the exact Ruby entrance instead.
+  const repaired=boot(undefined,undefined,[],ctx=>{
+    const p=navigate.ctx.mp;
+    ctx.BUILDING_BY_DOOR={[entrance]:RUBY_CELL};ctx.WAY_OUT={};
+    Object.assign(ctx.mp,{get:p.get,getIdFromDesc:p.getIdFromDesc,getDescFromId:p.getDescFromId,lookupEspmRecordById:p.lookupEspmRecordById});
+  });
+  const found=repaired.svc.activeView(actor).find(row=>row.id==='gem');
+  yes('a saved rare quest maps to its verified exterior entrance',found&&found.cell===outside&&JSON.stringify(found.position)==='[11,22,33]');
+}
+// What staff set on the Quests page (#9840), and a party's kill.
+{
+  const saved=[],near=[],w2=boot(undefined,undefined,undefined,ctx=>{
+    ctx.mp.writeFileWhole=(file,text)=>saved.push([file,JSON.parse(text)]);
+    ctx.__thornswoodWrittenQuests={has:id=>id==='w-1',near:killer=>[killer].concat(near),noteHeld(){},activeView:()=>[],abandon:()=>({ok:true,left:true}),
+      describe:()=>[{id:'w-1',kind:'written'}],act:(actor,verb,id)=>({ok:true,verb,id})};
+  });
+  const svc=w2.svc,offered=(actor,id)=>svc.describe(actor,9000).some(row=>row.id===id);
+  yes('a quest staff wrote is in the trader\'s list and its own service answers for it',offered(401,'w-1') && svc.act(401,'take','w-1',null,9000).id==='w-1');
+  for(const actor of [401,402,403])if(!svc.act(actor,'take','wolf',null,9000).ok)yes('character '+actor+' takes the wolf',false);
+  near.push(402,404);
+  npcStates[41].isDead=false;npcStates[41].lifeGeneration++;npcStates[41].isDead=true;
+  const credited=svc.noteKill(401,41);
+  yes('a kill counts for the killer and for whoever of their party is near and took it',credited.ok===true &&
+    forms[401].props[PROP].open.wolf.kills===1 && forms[402].props[PROP].open.wolf.kills===1);
+  yes('and for nobody else',!forms[403].props[PROP].open.wolf.kills && !forms[404]);
+  yes('a job staff turn off is offered to nobody new',svc.changeSettings(['job','wolf','off']).ok && svc.isOff('wolf') && !offered(405,'wolf') && svc.act(405,'take','wolf',null,9000).why==='retired');
+  yes('and whoever holds it still has it',offered(401,'wolf') && svc.catalogue().find(row=>row.id==='wolf').off===true);
+  yes('it is turned on again',svc.changeSettings(['job','wolf','on']).ok && offered(405,'wolf'));
+  yes('the one switch turns every job off',svc.changeSettings(['all','off']).ok && !offered(405,'wolf') && svc.staffSettings().on===false && svc.changeSettings(['all','on']).ok);
+  yes('Kill rewards is kept as staff set it',svc.changeSettings(['mode','live']).ok && svc.staffSettings().mode==='live' && saved[saved.length-1][1].mode==='live' && !svc.changeSettings(['mode','later']).ok);
+  yes('a kill reward over 1,000 gold is the Council\'s to set',!svc.changeSettings(['pay','wolf','1001','new'],false).ok && svc.changeSettings(['pay','wolf','1001','new'],true).ok && svc.changeSettings(['pay','wolf','1000','new'],false).ok);
 }
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');

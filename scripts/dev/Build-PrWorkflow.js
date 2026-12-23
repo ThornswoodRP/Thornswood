@@ -91,6 +91,10 @@ function build(src) {
   const linuxWaits = "    needs: [tested, pick]\n    if: ${{ !cancelled() && needs.tested.outputs.run == '' && needs.pick.result == 'success' && needs.pick.outputs.linux_shares != '[]' }}\n";
   if (body.split(linuxWaits).length !== 2) { fail('build.yml no longer has the gate\'s Linux shares waiting for the tested and pick jobs, and skipped when the pick gave none'); }
   body = body.replace(linuxWaits, "    needs: pick\n    if: ${{ needs.pick.outputs.linux_shares != '[]' }}\n");
+  // The new harnesses' own trace the same way (#9702).
+  const homesWaits = "    needs: [tested, pick]\n    if: ${{ !cancelled() && needs.tested.outputs.run == '' && needs.pick.result == 'success' && needs.pick.outputs.added != '' }}\n";
+  if (body.split(homesWaits).length !== 2) { fail('build.yml no longer has the job "homes" waiting for the tested and pick jobs, and skipped when the change adds no harness to tests/'); }
+  body = body.replace(homesWaits, "    needs: pick\n    if: ${{ needs.pick.outputs.added != '' }}\n");
   const launcherWaits = "    needs: [tested, pick]\n    if: ${{ !cancelled() && needs.tested.outputs.run == '' }}\n    runs-on: ${{ needs.pick.outputs.launcher == 'false' && 'ubuntu-24.04-arm' || 'windows-latest' }}\n";
   if (body.split(launcherWaits).length !== 2) { fail('build.yml no longer has the launcher job waiting for the tested job, and on Linux when the pick\'s path rule says it has nothing to build'); }
   body = body.replace(launcherWaits, "    needs: pick\n    if: ${{ !cancelled() }}\n    runs-on: ${{ needs.pick.outputs.launcher == 'false' && 'ubuntu-24.04-arm' || 'windows-latest' }}\n");
@@ -147,7 +151,9 @@ function build(src) {
     counts as passed only when the pick said exactly that and the pick itself
     passed; any other skip, a failure or a cancel cannot merge. The tree
     checks and the complete bot suite (#5958) always run and must pass. The gate's Linux shares (#5293) the same
-    way: skipped counts only when the pick gave none (linux_shares=[]).
+    way: skipped counts only when the pick gave none (linux_shares=[]). The
+    job "homes" (#9702) too: skipped counts only when the pick named no
+    harness the change adds to tests/ (added empty).
 
     A PULL REQUEST HELD IN THE QUEUE (#7111). GitHub's merge queue lands a
     pull request that was made a draft, or had auto-merge turned off, after
@@ -159,6 +165,11 @@ function build(src) {
     Main card for its head (#6392), judging by main's verb lists and
     records/remote-commands.json, so it checks those out at the queue's base
     with the script and Auto-Merge.js, whose rules it uses.
+
+    THE QUEUE'S MAP (#5961). It also waits for the job "map", whose result
+    it never reads: main's "tested" job takes only a run that has ended
+    and passed, and the queue lands its pull requests when this job passes,
+    so a run still keeping its map would cost main a whole build.
   */
   if (/\n  result:\n/.test(body)) { fail('build.yml already has a job named result'); }
   body = body.replace(/\n*$/, '\n') + [
@@ -168,7 +179,7 @@ function build(src) {
     '  # Build-PrWorkflow.js, which says why.',
     '  result:',
     '    name: Build check result',
-    '    needs: [pick, checks, launcher, gate, gate-linux, bot]',
+    '    needs: [pick, checks, launcher, gate, gate-linux, homes, bot, map]',
     '    if: ${{ !cancelled() }}',
     '    runs-on: ubuntu-latest',
     '    timeout-minutes: 5',
@@ -206,9 +217,11 @@ function build(src) {
     '          BUILD: ${{ needs.launcher.result }}',
     '          GATE: ${{ needs.gate.result }}',
     "          GATE_LINUX: ${{ needs['gate-linux'].result }}",
+    '          HOMES: ${{ needs.homes.result }}',
     '          REACHES_LAUNCHER: ${{ needs.pick.outputs.launcher }}',
     '          SHARES: ${{ needs.pick.outputs.shares }}',
     '          LINUX_SHARES: ${{ needs.pick.outputs.linux_shares }}',
+    '          ADDED: ${{ needs.pick.outputs.added }}',
     '        run: |',
     '          echo "Pick the gate harnesses: $PICK"',
     '          echo "Tree checks: $CHECKS"',
@@ -216,6 +229,7 @@ function build(src) {
     '          echo "Launcher builds: $BUILD (the change reaches it: $REACHES_LAUNCHER)"',
     '          echo "Gate harnesses, every share: $GATE (shares: $SHARES)"',
     '          echo "Gate harnesses on Linux, every share: $GATE_LINUX (shares: $LINUX_SHARES)"',
+    '          echo "New harnesses are in the right folder: $HOMES (new in tests/: $ADDED)"',
     '          ok=1',
     '          [ "$PICK" = success ] || ok=0',
     '          [ "$CHECKS" = success ] || ok=0',
@@ -227,11 +241,57 @@ function build(src) {
     '          if [ "$GATE_LINUX" != success ]; then',
     '            if [ "$GATE_LINUX" = skipped ] && [ "$PICK" = success ] && [ "$LINUX_SHARES" = "[]" ]; then echo "The gate on Linux was skipped: the change reaches no harness that runs there (#5293)"; else ok=0; fi',
     '          fi',
+    '          if [ "$HOMES" != success ]; then',
+    '            if [ "$HOMES" = skipped ] && [ "$PICK" = success ] && [ -z "$ADDED" ]; then echo "No new harness to place: the change adds none to tests/ (#9702)"; else ok=0; fi',
+    '          fi',
     '          if [ "$ok" = 1 ]; then exit 0; fi',
-    '          echo "::error::the pick, the tree checks, the bot harnesses, the launcher build or a share of the gate did not pass, so this pull request may not merge"',
+    '          echo "::error::the pick, the tree checks, the bot harnesses, the launcher build, a share of the gate or the new harnesses\' folder check did not pass, so this pull request may not merge"',
     '          exit 1',
     '',
   ].join('\n');
+  /*
+    A GROUP THE QUEUE LET GO STOPS ITS BUILD (#8906). When the merge queue
+    lets a group go (its check_response_timeout, or an entry ahead of it
+    dropped), GitHub deletes the group's gh-readonly-queue branch and starts
+    a new group with a new branch, but it does not stop the old group's
+    build. The concurrency group above is keyed on github.ref, which is new
+    for every group, so no later run cancels it either, and a merge_group
+    event has no pull request number to key it on instead. So the old build
+    went on: on 13 Dec 2026 the group for #8441 made at 11:37 AM Mountain
+    was let go at 12:07 PM, and its Launcher builds job still ran from 12:18
+    to 12:22 PM, on the same 60 hosted runners the next groups waited for.
+    Each rebuild every 30 minutes left four such builds running.
+
+    So every job's first step, on a merge_group run, asks GitHub whether the
+    group's branch is still there, and when it is gone (git ls-remote's exit
+    2, "no matching ref") the job stops before it checks anything out. The
+    jobs still waiting for a runner each stop the same way when they get one,
+    in seconds. Any other answer from git (no network) is not a "gone": the
+    job says so and goes on, because a build of a live group must not fail
+    on this step. Nothing here waits or tries again.
+
+    The job "map" (#5961) keeps the queue's gate map, so it runs on queue
+    builds too and stops the same way: a map from a group the queue let go
+    would name a tree that never lands.
+  */
+  const stepsAt = body.split('\n    steps:\n').length - 1;
+  if (stepsAt !== 10) { fail('expected the ten jobs pick, bot, gate, gate-linux, homes, map, report, checks, launcher and result to each have one "steps:", found ' + stepsAt); }
+  body = body.split('\n    steps:\n').join('\n    steps:\n' + [
+    '      # A group the queue let go stops its build (#8906, Build-PrWorkflow.js).',
+    '      - name: The merge queue still holds this group',
+    "        if: ${{ github.event_name == 'merge_group' }}",
+    '        shell: bash',
+    '        env:',
+    '          QUEUE_REF: ${{ github.event.merge_group.head_ref }}',
+    '        run: |',
+    '          set +e',
+    '          git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$QUEUE_REF" > /dev/null',
+    '          code=$?',
+    '          if [ "$code" = 0 ]; then echo "The merge queue still holds $QUEUE_REF"; exit 0; fi',
+    '          if [ "$code" = 2 ]; then echo "::error::the merge queue let this group go: $QUEUE_REF is gone, so nothing reads this build and it stops here (#8906)"; exit 1; fi',
+    '          echo "git could not say whether $QUEUE_REF is still there (exit $code), so the build goes on"',
+    '',
+  ].join('\n'));
   if (/self-hosted/.test(code(body))) { fail('a job asks for a runner of our own'); }
   if (code(body).indexOf('always()') >= 0) { fail('a job uses always(), which a newer run cannot cancel'); }
   const head =

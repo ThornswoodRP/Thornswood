@@ -23,6 +23,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const SRC = path.join(REPO_DIR, 'game', 'gamemode.js');
 const text = fs.readFileSync(SRC, 'utf8');
@@ -55,7 +56,7 @@ fs.mkdirSync('data');
 // The engine's whole-file write (#2740), as far as the log can tell; the
 // block below is evaluated in this scope and writes its state through it.
 // eslint-disable-next-line no-unused-vars
-const mp = { writeFileWhole: function (p, text) { fs.writeFileSync(p, text); } };
+const mp = standInEngine({ writeFileWhole: function (p, text) { fs.writeFileSync(p, text); } });
 
 // A fresh evaluation of the block, which is what a start or a hot reload is.
 // cap, when given, is put in place of the 4 MB so rolling within one load can

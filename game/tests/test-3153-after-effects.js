@@ -16,6 +16,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const gm = fs.readFileSync(path.join(ROOT, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
@@ -43,16 +44,16 @@ function rig() {
   const online = [];
   const said = [];
   const cared = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     getDescFromId: function () { return ''; },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); } if (key === 'worldOrCellDesc') { return 'cell:X.esm'; } if (key === 'pos') { return null; } return store[id]; },
     set: function (id, key, v) { store[id] = JSON.parse(JSON.stringify(v)); }
-  };
+  });
   const g = { __thornswoodHurt: { exposed: function () { return false; }, careChanged: function (id) { cared.push(id); } } };
   const N = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'idOf', 'FOODS', 'FOOD_GROUPS', block + '\nreturn globalThis.__thornswoodNeeds;')(
+    'guard', 'notify', 'say', 'idOf', 'FOODS', 'FOOD_GROUPS', 'var WORLDSPACES = new Set(["cell:X.esm"]); // the load order\'s worldspaces (#7805)\n' + block + '\nreturn globalThis.__thornswoodNeeds;')(
     g, mp, { now: function () { return clock.now; } }, { log: function () { } }, function () { return 0; }, function () { },
     function (n, f) { return f; }, function (id, line) { said.push(line); }, function () { }, idOf, FOODS, GROUPS);
   N.clock = clock; N.store = store; N.online = online; N.said = said; N.cared = cared;
