@@ -166,6 +166,23 @@ namespace Thornswood
         }
 
         /// <summary>
+        /// Every plugin the game loads with this list: what the list switches
+        /// on, and what Skyrim.ccc names that is in Data. The game loads those
+        /// by itself, and each time it starts it writes plugins.txt again
+        /// without them, so a list that lacks one says nothing about it. Read
+        /// on 23 Dec 2026 (#10156): a list with ccBGSSSE001-Fish.esm on it
+        /// was written without it 23 seconds after the game started, and the
+        /// game had it loaded at its place. Until then every session ended
+        /// with "is turned off" for it, and Play held.
+        /// </summary>
+        public static HashSet<string> Loaded(IList<string> enabled, IList<string> ccc, Func<string, bool> existsInData)
+        {
+            var on = Names(enabled);
+            foreach (string n in Names(ccc)) if (existsInData(n)) on.Add(n);
+            return on;
+        }
+
+        /// <summary>
         /// What an enabled list switches on that the reference does not, in
         /// list order, each once: the "is enabled but is not part of this
         /// build" issues. An official Creation Club plugin that takes no place

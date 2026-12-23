@@ -28,6 +28,12 @@
        Open Vortex; ours gets Fix; one Fix tried and could not put right gets
        Open Vortex when Vortex is where it is put right.
     5. The Mods and Mod list rows on Play offer the same as Scan and Fix.
+    6. After a session (#10156): the game starts, loads the plugins its own
+       Skyrim.ccc names whatever the list says, and writes plugins.txt again
+       without them. On Dev 1.3.277 the scan after every session called
+       ccBGSSSE001-Fish.esm turned off and held Play. A list the game wrote
+       has no problem, with the server answering or not; any other plugin the
+       game dropped, and an order it changed, are still said.
 #>
 [CmdletBinding()]
 param([string]$Repo, [string]$Scratch)
@@ -294,6 +300,36 @@ namespace Thornswood
             i = Only(Scan(new[] { Fish, "TsOne.esp" }, new[] { "TsOne.esp" }, new[] { Fish, "TsOne.esp" }, None));
             Yes("Skyrim's own file missing never offers the collection, on Scan or on Play", i != null && i.FileMissing && !ToVortex(i) &&
                 Button(i) == "What to do" && Row("Mods") == "What to do" && Row("Mod list") == "What to do");
+            // 6. The list as the game writes it when it starts.
+            var three = new[] { Fish, "TsOne.esp", "TsTwo.esp" };
+            l = Scan(three, three, three, None);
+            Yes("before Play, with Skyrim's own plugin on the list: nothing is wrong", l.Count == 0);
+            string live = Path.Combine(Paths.LocalAD, "plugins.txt");
+            const string Own = "# This file is used by Skyrim to keep track of your downloaded content.\r\n# Please do not modify this file.\r\n";
+            File.WriteAllText(live, Own + "*TsOne.esp\r\n*TsTwo.esp\r\n");
+            l = Again();
+            Yes("after a session, on the list the game wrote without it: nothing is wrong", l.Count == 0);
+            File.WriteAllText(live, Own + "*TsOne.esp\r\n");
+            i = Only(Again());
+            Yes("  a mod's plugin the game dropped is still turned off, and Fix's", i != null && i.Problem == "TsTwo.esp is turned off." && i.Blocking && Button(i) == "Fix");
+            File.WriteAllText(live, Own + "*TsTwo.esp\r\n*TsOne.esp\r\n");
+            i = Only(Again());
+            Yes("  and an order the game changed is still said", i != null && i.Problem.Contains("not the server's from position 6"));
+
+            byte[] answer = manifest;
+            manifest = Encoding.UTF8.GetBytes("no manifest");
+            File.WriteAllText(live, Own + "*TsOne.esp\r\n*TsTwo.esp\r\n");
+            Yes("with a server that does not answer, the list the game wrote has no problem either", Again().Count == 0);
+            File.WriteAllText(live, Own + "*TsTwo.esp\r\n*TsOne.esp\r\n");
+            i = Only(Again());
+            Yes("  and an order it changed is held to this build's list", i != null && i.Problem.Contains("does not match this build's from TsOne.esp"));
+            manifest = answer;
+
+            File.WriteAllText(live, Own + "*TsOne.esp\r\n*TsTwo.esp\r\n");
+            File.WriteAllText(Path.Combine(Paths.Game, "Skyrim.ccc"), "");
+            i = Only(Again());
+            Yes("with a Skyrim.ccc that does not name it, the game does not load it, and it is turned off", i != null && i.Problem == Fish + " is turned off.");
+
             Verify.LastIssues = new List<Issue>();
             Yes("a Mods row about the collection's revision still opens the collection", Row("Mods") == "Open collection");
             return 0;

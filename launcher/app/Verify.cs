@@ -250,7 +250,9 @@ namespace Thornswood
             List<string> want = Enabled(golden), have = Enabled(live);
             Expected = want.Count;
             var wantSet = new HashSet<string>(want, StringComparer.OrdinalIgnoreCase);
-            var haveSet = new HashSet<string>(have, StringComparer.OrdinalIgnoreCase);
+            List<string> ccc = Ccc();
+            // What the game loads, which is more than the list says.
+            HashSet<string> haveSet = LoadOrder.Loaded(have, ccc, InData);
 
             // Turned off and not installed at all look identical in a plugin
             // list and need completely different answers, so they are told
@@ -398,7 +400,7 @@ namespace Thornswood
                 if (mods != null)
                 {
                     List<string> manifest = Names(mods);
-                    List<string> game = LoadOrder.GameOrder(have, LightOrMissing, Ccc(), InData);
+                    List<string> game = LoadOrder.GameOrder(have, LightOrMissing, ccc, InData);
                     int at = LoadOrder.FirstMismatch(game, manifest);
                     string[] lines = File.ReadAllLines(live);
                     if (at >= 0)
@@ -423,7 +425,7 @@ namespace Thornswood
                         List<string> serverLight = Names(manifestLight);
                         if (serverLight.Count > 0)
                         {
-                            List<string> mine = LoadOrder.LightOrder(have, Light, Ccc(), InData);
+                            List<string> mine = LoadOrder.LightOrder(have, Light, ccc, InData);
                             int li = LoadOrder.FirstMismatch(mine, serverLight);
                             if (li >= 0)
                             {
@@ -437,17 +439,18 @@ namespace Thornswood
                         }
                     }
                 }
-                else if (want.Count == have.Count)
+                else
                 {
-                    for (int i = 0; i < want.Count; i++)
-                    {
-                        if (!string.Equals(want[i], have[i], StringComparison.OrdinalIgnoreCase))
-                        {
-                            issues.Add(Issue.Of(IssueKind.Plugins, "The load order does not match this build's from " + want[i] + " onwards.",
-                                                "Fix puts this build's plugin list back.", Retry, true));
-                            break;
-                        }
-                    }
+                    // Both as the game loads them, so a plugin it loads by
+                    // itself is in its place whether a list names it or not.
+                    // Every plugin of the build is on and in Data here, so
+                    // only their order can differ.
+                    List<string> theirs = LoadOrder.GameOrder(want, null, ccc, InData);
+                    List<string> mine = LoadOrder.GameOrder(have.FindAll(wantSet.Contains), null, ccc, InData);
+                    int at = LoadOrder.FirstMismatch(mine, theirs);
+                    if (at >= 0)
+                        issues.Add(Issue.Of(IssueKind.Plugins, "The load order does not match this build's from " + theirs[at] + " onwards.",
+                                            "Fix puts this build's plugin list back.", Retry, true));
                 }
             }
 
