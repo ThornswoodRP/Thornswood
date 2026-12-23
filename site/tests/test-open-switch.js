@@ -181,7 +181,8 @@ function standingWith(open, roleIds) {
   yes('the downloads page follows the one switch',
       /Apply in Discord, then five steps/.test(downloadsPage(false)) && !/Join the Discord, then/.test(downloadsPage(false)) &&
       /Join the Discord, then five steps/.test(downloadsPage(true)) && !/Apply in Discord/.test(downloadsPage(true)) &&
-      !/alpha|Apply/.test(read('site/public/home.js')));
+      // The front page's chip for an empty world says it too, by the same switch.
+      !/alpha|Apply/.test(read('site/public/home.js').replace("d.open === true ? 'come into the Discord and play!' : 'apply to be an alpha playtester in the Discord!'", '')));
 
   // ---------------------------------------- what somebody not in is told --
   cfgBox.open = false;
