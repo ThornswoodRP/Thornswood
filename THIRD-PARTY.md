@@ -1364,9 +1364,10 @@ expired6978's RaceMenu SE 0.4.20 (Nexus Mods mod 19080) draws the character
 creation menu, `interface\racesex_menu.swf` in `RaceMenu.bsa`. Its page
 says "You may not redistribute any files under any circumstances", and none
 is: the launcher makes the menu from the person's own `RaceMenu.bsa` the same
-way, without its four tabs, its ALL, COLORS, MAKEUP and paint categories, and
-the sliders Papyrus adds other than Height (#7087). `$ShipMadeFromMods` keeps
-the movie out of packs.
+way, without its four tabs, its ALL, MAKEUP and overlay paint categories, and
+the sliders Papyrus adds other than Height (#7087), and with each color slider
+in one category (#8018, #9531). `$ShipMadeFromMods` keeps the movie out of
+packs.
 
 `Data\SKSE\Plugins\QuickLootIE.json` does ship: QuickLoot IE 4.1.3's own
 settings file (Nexus Mods mod 120075, file 806802, which revisions 4 and 5
