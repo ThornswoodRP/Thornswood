@@ -66,13 +66,20 @@ against its rule and stops on one that does not follow it.
            Forsworn and hagraven den, beside the hagravens' own dressing
            there that SITES names. No record in the load order is a
            hagraven's altar, so the plugin stands one (Add-ContentRecords.py).
+  write    docs\\systems\\professions\\mage.md: a Mage writes the spell tomes
+           of their school at a writing desk (Patrick, 26 October 2026, A
+           on #4672), and the College is where a mage studies. So one
+           writing desk in each of the same four halls: Skyrim's writing
+           chair, set at the study desk there the way Skyrim sets it at a
+           desk.
 
 NO COORDINATE IN HERE IS TYPED FROM THE GAME. Each site's rule gives its
 anchors, nearest first: the chopping blocks or boats nearest its town (within
 TOWN_REACH), the crop plots nearest its farm, or the labs SITES names. Each is
 a reference of Skyrim's or of a mod in the load order that never moves. For
 each anchor in turn the builder searches round it, every step units out to
-the kind's reach in eight turns of the anchor's own angle, and takes the
+the kind's reach in eight turns of the anchor's own angle (every 15 degrees
+for a lab, which stands against a wall), and takes the
 nearest clear spot, a turn costing as much as 60 units of distance; the first
 anchor with one wins, and the anchors passed over are written down with why.
 When no anchor has a clear spot, the site is left out with every anchor tried
@@ -94,13 +101,16 @@ WHAT HOLDS A SPOT CLEAR, the same measure as the woodworking benches:
   kiln stood in Dawnstar's street). Indoors a lab's back, the side away from
   where its user stands, is against a wall: all along it, 24 units behind,
   there is no navmesh at its floor (#9501: labs stood out in a shop's floor).
+  It is tried every 15 degrees, as the woodworking benches are, since a room's
+  walls run at any angle to its anchor.
 
   Nothing in the way. No furniture, container, door, activator, plant, item
   or small static overlaps it (each one's bounds, turned and scaled as it is
   placed) between 6 and 140 units above its floor, and the nearest is at
   least 30 units away. Nor the place somebody stands at any other furniture,
   the way through a door, a woodworking bench the server stands (#516), a
-  notice board and its drop box (#2516), or another of these stations. Larger
+  notice board and its drop box (#2516), or another of these stations. A
+  cobweb is not in the way: nobody bumps into one. Larger
   statics and anything over 600 units on a side are the navmesh's to answer
   for. Thornswood-Content.esp's own placements of these four stations are not
   obstacles: they are what this places.
@@ -188,6 +198,12 @@ MARGIN = 30.0
 TURN_COST = 60.0
 # The turns tried at each spot, from the anchor's own angle.
 TURNS = (0, 45, 90, 135, 180, 225, 270, 315)
+# A kind that stands against a wall turns by as little as the woodworking
+# benches do: a room's walls run at any angle to the thing it is anchored to
+# (#9902: in eight turns two of the nine shops had no spot).
+WALL_TURNS = tuple(range(0, 360, wb.TURN_STEP))
+# A cobweb hangs in a corner and nobody bumps into it (#9902).
+COBWEB = re.compile('cobweb', re.I)
 CLEAR_BELOW, CLEAR_ABOVE = 6.0, 140.0
 DRY = 8.0
 # A small plant, which a kiln may stand among: a TREE or FLOR record no larger
@@ -214,7 +230,10 @@ BENCH_OUTLINE = (-75.0, -55.0, 85.0, 88.0)
 # and the hive are worked from in front of them. flat: how far the ground may
 # fall across the outline; the kiln's bounds reach 34 units below its origin,
 # so its far side may sink that far. reach: how far from the anchor the
-# search goes. step: how far apart the spots it tries are.
+# search goes. step: how far apart the spots it tries are: 4 for a lab and a
+# soul gem bench, whose furnished rooms have clear floor narrower than 16
+# units of play (#9902: The Hag's Cure's and The White Phial's labs had a
+# clear spot the 16 unit grid stepped over).
 KINDS = {
     'kiln': {'base': 0x1547E, 'edid': 'ThornswoodCraftingCharcoalKilnMarker', 'name': 'charcoal kiln',
              'user': (-35.0, -230.0, 35.0, 8.0), 'flat': 48.0, 'reach': 1600, 'step': 48, 'sample': 32.0, 'plants': True},
@@ -224,9 +243,11 @@ KINDS = {
              'user': (-35.0, -180.0, 35.0, -115.0), 'flat': 40.0, 'reach': 1200, 'step': 32},
     # The lab stands with its back to a wall (#9501): out in a shop's floor
     # it stood where people walk (166 units out from Skyrim's lab in
-    # Dawnstar's Mortar and Pestle, 124 in Morthal's Thaumaturgist's Hut).
+    # Dawnstar's Mortar and Pestle, 124 in Morthal's Thaumaturgist's Hut). Its
+    # floor may rise as much as a woodworking bench's: Elgrim's Elixirs' floor
+    # is 14 to 16 units higher along its walls than in the middle (#9902).
     'lab': {'base': 0x42E69, 'edid': 'ThornswoodCraftingAlchemyWorkbench', 'name': 'alchemy lab',
-            'user': (-35.0, -55.0, 35.0, 8.0), 'flat': 8.0, 'reach': 900, 'step': 16, 'wall': 24.0},
+            'user': (-35.0, -55.0, 35.0, 8.0), 'flat': 16.0, 'reach': 900, 'step': 4, 'wall': 24.0},
     # The well bucket (#1382) is an activator somebody walks up to and
     # presses: they stand in front of it, inside the game's reach of it.
     'well': {'base': 0x18030, 'edid': 'ThornswoodActivatorWellBucket', 'name': 'well bucket',
@@ -242,6 +263,19 @@ KINDS = {
     # inside the game's reach of it, to press it.
     'study': {'base': 0x18032, 'edid': 'ThornswoodActivatorStudyDesk', 'name': 'study desk',
               'user': (-35.0, -110.0, 35.0, -50.0), 'flat': 8.0, 'reach': 900, 'step': 16},
+    # The writing desk (#4672) is the content plugin's furniture wearing
+    # Skyrim's writing chair, CommonWritingChair01LR (FURN eaa4c): its mesh
+    # Furniture\\Common\\CommonChair01.nif, bounds -62 to 62 across and -20 to
+    # 64 deep, one marker facing +y, entered from its left and right but not
+    # its front (FNPR points 0x0d, NAM0 0x0001), read on the box on 22
+    # December 2026. Skyrim sets this chair at a desk for somebody to sit and
+    # write at, so it stands at the study desk of the same hall, where Skyrim
+    # stands one at its NobleDesk01: 9 units left of the desk's origin and 89
+    # in front of it, turned the desk's way (at). Its outline reaches 64 units
+    # forward, under the desk, so the desk itself does not count against it;
+    # where the writer sits and steps in from either side (user) must be clear.
+    'write': {'base': 0x24001, 'edid': 'ThornswoodCraftingWritingDeskWorkbench', 'name': 'writing desk',
+              'user': (-62.0, -20.0, 62.0, 40.0), 'flat': 8.0, 'reach': 0, 'step': 16, 'at': (-9, -89)},
     # The inn's cooking pot (#6893) is Skyrim's own CraftingCookingPotSm, the
     # pot every inn's cook already uses (the bench table maps it to
     # CraftingCookpot), not a record of the content plugin. Its mesh,
@@ -250,9 +284,9 @@ KINDS = {
     # the way the smelter's and the lab's were: the cook stands where the lab's
     # user does.
     # The Forsworn's hagraven altar (#8583) is an activator wearing Skyrim's
-    # HagravenDeadSpriggan01, a carcass bound to a pole (bounds x -37 to 17,
-    # y -15 to 15): somebody stands in front of it, inside the game's reach of
-    # it, to press it, as at the study desk.
+    # HagravenBloodbowl01, a stone bowl on a stand of branches (bounds 24 units
+    # each way, 68 tall): somebody stands in front of it, inside the game's
+    # reach of it, to press it, as at the study desk.
     'altar': {'base': 0x18033, 'edid': 'ThornswoodActivatorHagravenAltar', 'name': 'hagraven altar',
               'user': (-30.0, -85.0, 30.0, -25.0), 'flat': 8.0, 'reach': 900, 'step': 16},
     'cook': {'base': 0x1010B3, 'plugin': 'Skyrim.esm', 'edid': 'CraftingCookingPotSm', 'name': 'cooking pot',
@@ -262,7 +296,7 @@ KINDS = {
     # is (Add-ContentRecords.py, THE WARDWEAVER'S SOUL GEMS), so its user stands
     # where the lab's does.
     'gem': {'base': 0x30001, 'edid': 'ThornswoodCraftingSoulGemWorkbench', 'name': 'soul gem bench',
-            'user': (-35.0, -55.0, 35.0, 8.0), 'flat': 8.0, 'reach': 900, 'step': 16},
+            'user': (-35.0, -55.0, 35.0, 8.0), 'flat': 8.0, 'reach': 900, 'step': 4},
 }
 
 RULES = {
@@ -301,6 +335,10 @@ RULES = {
               'master spells without their tomes, and the Forsworn\'s is a hagraven altar (Patrick, 13 December '
               '2026, A on q-8583-teachers, #8583; magic.md). No record in the load order is one, so the content '
               'plugin stands it.'),
+    'write': ('One in each of the four halls of the College of Winterhold, a writing chair at the study desk '
+              'there, where Skyrim sets one at that desk, with its seat and both its sides clear: a Mage writes '
+              'the spell tomes of their school at a writing desk (Patrick, 26 October 2026, A on #4672; '
+              'mage.md).'),
     'cook': ('One in each inn that has no cooking station of its own (#6893): a room the game counts as an inn '
              '(its location carries LocTypeInn) with no pot, spit or oven anybody can cook at. It stands beside '
              'the room\'s own cooking scenery, or its fireplace where it has none, so a keeper can hire a cook '
@@ -428,6 +466,15 @@ SITES = {
     'study-elements': {'kind': 'study', 'where': 'the Hall of the Elements, the College of Winterhold',
                        'hall': '1380e:Skyrim.esm',
                        'anchors': ['10cea6:Skyrim.esm', '10cea9:Skyrim.esm', '10ceaa:Skyrim.esm'], 'ref': 0x18153},
+    # Writing desks (#4672): at the study desk of each hall of the College.
+    'write-arcanaeum': {'kind': 'write', 'where': 'the Arcanaeum, the College of Winterhold',
+                        'desk': 'study-arcanaeum'},
+    'write-attainment': {'kind': 'write', 'where': 'the Hall of Attainment, the College of Winterhold',
+                         'desk': 'study-attainment'},
+    'write-countenance': {'kind': 'write', 'where': 'the Hall of Countenance, the College of Winterhold',
+                          'desk': 'study-countenance'},
+    'write-elements': {'kind': 'write', 'where': 'the Hall of the Elements, the College of Winterhold',
+                       'desk': 'study-elements'},
     # Water buckets (#1382): on the river shore nearest each town's forge, and on
     # Lake Honrich at Riften. lake: a town Skyrim's own map sets on a lake, whose
     # deep water is that lake. Every other deep water is the sea or a marsh's.
@@ -691,6 +738,11 @@ def thing(ref, edid, outline, lo, hi, solid, plant=False, rock=False, into=False
                 plant=plant, rock=rock, into=into)
 
 
+def turns_of(kind, indoors):
+    """The turns a kind is tried in, from its anchor's own angle."""
+    return WALL_TURNS if kind.get('wall') and indoors else TURNS
+
+
 def things_round(world, refs, space, cx, cy, radius, skip):
     """Everything solid near a site, as the bench builder counts it."""
     out = []
@@ -703,6 +755,8 @@ def things_round(world, refs, space, cx, cy, radius, skip):
         if not b or b[0] not in wb.SOLID or b[1] in wb.NOT_SOLID or not b[2]:
             continue
         if b[0] != 'FURN' and (not b[5] or b[5].lower().startswith('markers' + chr(92))):
+            continue
+        if b[0] in ('STAT', 'MSTT') and COBWEB.search(b[1] + ' ' + b[5]):
             continue
         ob = b[2]
         area = (ob[3] - ob[0]) * (ob[4] - ob[1]) * r['scale'] ** 2
@@ -1016,6 +1070,8 @@ def main():
     passage = lo_doc.get('cisternPassage') or {}
     door_edits.update(passage.get('enabled') or [])
     door_edits.update(passage.get('disabled') or [])
+    # The markers that hold the ash over Kolbjorn Barrow's entrance (#9740).
+    door_edits.update(ref for refs in (lo_doc.get('kolbjornDig') or {}).values() for ref in refs)
     # Elysium Estate's displays are switched off too since #8759.
     floor_off = (int((lo_doc.get('floorItems') or {}).get('off') or 0) + len((lo_doc.get('holdOnly') or {}).get('off') or [])
                  + len((lo_doc.get('elysiumEstate') or {}).get('displaysOff') or []))
@@ -1176,6 +1232,7 @@ def main():
 
     rows = {}
     taken = {}   # space -> the stations already chosen
+    placed = {}   # site -> where it stands, as an anchor for a site set at it
     buckets = []   # (space, x, y, site) of each well bucket already chosen
     for site in sorted(candidates):
         s = SITES[site]
@@ -1198,6 +1255,22 @@ def main():
                 skipped[site] = {'kind': s['kind'], 'where': s['where'], 'triedAnchors': [], 'why': why}
                 print(say + 'LEFT OUT. ' + why)
                 continue
+        if s.get('desk'):
+            # A writing chair stands at the study desk this run placed in its
+            # hall (sorted, 'study' comes before 'write'), and that desk is
+            # not in its way: the chair's outline runs under it.
+            r = placed.get(s['desk'])
+            if not r:
+                why = 'the study desk it stands at, %s, is left out' % s['desk']
+                skipped[site] = {'kind': s['kind'], 'where': s['where'], 'triedAnchors': [], 'why': why}
+                print(say + 'LEFT OUT. ' + why)
+                continue
+            got = search(s, kind, r, world, scan, gate, benches, boards, taken_but(taken, r), bases[s['kind']][2],
+                         skip)
+            if isinstance(got, str):
+                passed.append({'anchor': r['label'], 'why': got})
+            else:
+                found = (None, r, got)
         for k, r in candidates[site]:
             r = scan.refs.get(k, r)
             got = search(s, kind, r, world, scan, gate, benches, boards, taken, bases[s['kind']][2], skip)
@@ -1217,8 +1290,13 @@ def main():
         k, r, (x, y, z, a, glo, ghi, dist, near, dx, dy, t, ck, words, outline) = found
         b = world.bases.get(r['base'])
         space = r['space']
-        taken.setdefault(space, []).append(
-            thing('the %s at %s' % (kind['name'], s['where']), 'another station (#2553)', outline, z - 40, z + 300, True))
+        mine = thing('the %s at %s' % (kind['name'], s['where']), 'another station (#2553)', outline, z - 40, z + 300,
+                     True)
+        taken.setdefault(space, []).append(mine)
+        placed[site] = {'pos': (x, y, z), 'rot': (0.0, 0.0, a), 'space': space, 'thing': mine,
+                        'base': (KINDS[s['kind']].get('plugin', CONTENT).lower(), KINDS[s['kind']]['base']),
+                        'by': KINDS[s['kind']].get('plugin', CONTENT), 'touched': [],
+                        'label': site_ref(site, s)}
         if s['kind'] == 'well':
             buckets.append((space, x, y, site))
         cinfo = scan.cellinfo.get((b'CELL', ck), {})
@@ -1227,7 +1305,7 @@ def main():
             'where': s['where'],
             'ref': site_ref(site, s),
             'base': '%x:%s' % (KINDS[s['kind']]['base'], KINDS[s['kind']].get('plugin', CONTENT)),
-            'anchor': world.desc(k),
+            'anchor': world.desc(k) if k else r['label'],
             'anchorEdid': b[1] if b else '',
             'anchorRecordFrom': r['by'],
             'anchorTouchedBy': r['touched'],
@@ -1297,7 +1375,8 @@ def main():
                          'amongPlants': bool(k.get('plants')), 'setIntoRock': bool(k.get('embedded'))}
                   for kind, k in KINDS.items()},
         'measure': ('Each station stands at the nearest clear spot to its anchor, tried every step units out to its '
-                    'reach in eight turns of the anchor\'s angle, a turn costing %d units. Its outline and its '
+                    'reach in eight turns of the anchor\'s angle, or every 15 degrees indoors for a lab, whose back '
+                    'is against a wall, a turn costing %d units. Its outline and its '
                     'user\'s place lie on the navmesh, on ground flat to the kind\'s flat and within %d units of the '
                     'anchor\'s height, out of doors above the water and off the navmesh\'s preferred paths (the '
                     'roads and streets), and touch no furniture, container, door, item, '
@@ -1447,6 +1526,9 @@ def anchors_for(site, s, world, first, benches):
                 return 'the anchor %s is not in the room %s' % (a, s['room'])
             out.append((key_of(a), r))
         return out
+    if kind == 'write':
+        # Its anchor is the study desk this run places in that hall (search).
+        return []
     if kind == 'study':
         out = []
         for a in s['anchors']:
@@ -1537,6 +1619,14 @@ def anchors_for(site, s, world, first, benches):
     return 'no rule for %s' % kind
 
 
+def taken_but(taken, r):
+    """The stations already chosen, but the one placed at r, which a station
+    set at it stands against (a writing chair under its study desk)."""
+    out = dict(taken)
+    out[r['space']] = [t for t in taken.get(r['space'], []) if t is not r['thing']]
+    return out
+
+
 def search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip):
     """The nearest clear spot beside one anchor, or why there is none."""
     space = r['space']
@@ -1567,7 +1657,10 @@ def search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip):
     fa = r['rot'][2]
     tries = []
     step = kind['step']
-    for t in TURNS:
+    if kind.get('at'):
+        # Set at its anchor the one way Skyrim sets it there (a writing chair).
+        tries.append((0.0, 0, kind['at'][0], kind['at'][1]))
+    for t in (() if kind.get('at') else turns_of(kind, space[0] == 'cell')):
         for dx in range(-reach, reach + 1, step):
             for dy in range(-reach, reach + 1, step):
                 d = math.hypot(dx, dy)

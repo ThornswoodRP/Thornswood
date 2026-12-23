@@ -18,10 +18,31 @@ since #8980. This holds both new rules over a made-up navmesh:
       nearest it, and says which offset it wanted and why it moved
   W4  a bench whose wanted offset is clear stands there and says nothing
       moved
+  W5  a bench whose wanted offset is on the road and further from the forge
+      than the search reaches is looked for round that offset, as
+      Whiterun's, then 668 units out, had to be (#9902)
+  W6  what is solid is read as far out as the search can put a bench
+  W7  a bench whose only clear ground is by the forge, past the wanted
+      offset's reach, stands there, as Falkreath's has to (#9902)
+  W8  a spot clear only at a turn between the quarter turns is found, as
+      Whiterun's nearest was not (#9902)
   L1  indoors a lab with navmesh behind its back is refused: its back is
       not against a wall
   L2  the same lab with the navmesh stopping behind it is clear
   L3  out of doors the wall rule asks nothing
+  L4  a lab is tried every 15 degrees, so a room built at any angle to its
+      anchor has a wall to give it, and every other kind in eight turns (#9902)
+  L5  a cobweb is not in the way (#9902)
+
+#4672. The writing desk is Skyrim's writing chair, set at the study desk of
+the same hall the way Skyrim sets one at its NobleDesk01:
+
+  C1  the chair stands 9 units left of the study desk's origin and 89 in
+      front of it, turned the desk's way, whichever way the desk faces
+  C2  the study desk it sits at is not in its way, but any other station
+      there is
+  C3  something beside the chair, where the writer steps in, is refused,
+      and says what it touches
 """
 import importlib.util
 import math
@@ -108,6 +129,33 @@ got = wb.spot(site, forge, 0.0, {'offset': [300, 300], 'turn': 0})
 yes('W4 a bench wanted on clear ground stands there, with nothing moved',
     got[0] == [300, 300] and got[1] == 0 and got[-1] == '', repr(got[:2]))
 
+# Whiterun's: every spot within the search's reach of the forge is road, and
+# so is the wanted one, just beyond it. The ground past x -800 is clear.
+verts, tris = square_mesh(-1400, -1400, 1400, 1400, 0.0, 50, lambda cx, cy: cx > -800)
+site = wb.Site(FakeWorld(), forge, {}, {'nav': ('W', verts, tris)})
+got = wb.spot(site, forge, 0.0, {'offset': [-668, -23], 'turn': 0})
+yes('W5 a bench wanted on a road beyond the forge\'s 640 units stands at the clear spot nearest the one it wants',
+    got[0] is not None and 'preferred path' in got[-1] and math.hypot(got[0][0] + 668, got[0][1] + 23) <= 300,
+    repr(got[:2]))
+
+yes('W6 what is solid and the navmesh are read as far as any site\'s search reaches',
+    wb.AROUND >= max(math.hypot(*s['offset']) for s in wb.SITES.values()) + wb.SEARCH + wb.VOLUME)
+
+# Falkreath's: the ground within the search's reach of the wanted spot is all
+# road, and the yard on the other side of the forge is clear.
+verts, tris = square_mesh(-1400, -1400, 1400, 1400, 0.0, 50, lambda cx, cy: cx < 250)
+site = wb.Site(FakeWorld(), forge, {}, {'nav': ('W', verts, tris)})
+got = wb.spot(site, forge, 0.0, {'offset': [-380, 80], 'turn': 0})
+yes('W7 a bench with clear ground only on the forge\'s other side stands there, by the forge',
+    got[0] is not None and math.hypot(got[0][0] + 380, got[0][1] - 80) > wb.SEARCH
+    and math.hypot(*got[0]) <= wb.SEARCH, repr(got[:2]))
+
+# Whiterun's nearest clear spot is clear at 255 degrees and at no quarter turn.
+wants = {'offset': [-668, -23], 'turn': 315}
+yes('W8 the search tries the wanted turn and every 15 degrees round from the forge\'s',
+    {c[4] for c in wb.candidates(wants)} == set(range(0, 360, 15))
+    and 37 in {c[4] for c in wb.candidates({'offset': [0, 0], 'turn': 37})})
+
 # --------------------------------------------------------------- the lab --
 lab = st.KINDS['lab']
 ob = (-40.0, -10.0, 0.0, 40.0, 30.0, 90.0)
@@ -128,6 +176,91 @@ got, why = lab_spot(50.0, False).check(0.0, 0.0, 0.0, ob)
 yes('L2 indoors a lab with the navmesh stopping behind its back is clear', got is not None, why)
 got, why = lab_spot(400.0, True).check(0.0, 0.0, 0.0, ob)
 yes('L3 out of doors the wall rule asks nothing', got is not None, why)
+yes('L4 a lab is tried every 15 degrees indoors, and in eight turns outdoors as every other kind is',
+    st.turns_of(lab, True) == tuple(range(0, 360, 15)) and st.turns_of(lab, False) == st.TURNS
+    and all(st.turns_of(k, True) == st.TURNS for n, k in st.KINDS.items() if n != 'lab'))
+
+
+class RoomWorld(FakeWorld):
+    """A room with a crate and a cobweb hung in its corner."""
+    BOX = (-20.0, -20.0, 0.0, 20.0, 20.0, 40.0)
+    bases = {'crate': ('STAT', 'CrateSmall01', BOX, None, 'Skyrim.esm', 'Clutter' + chr(92) + 'CrateSmall01.nif'),
+             'web': ('MSTT', 'FXcobwebDangle01', BOX, None, 'Skyrim.esm', 'Effects' + chr(92) + 'FXCobwebDangle01.nif')}
+
+
+def placed(base):
+    return {'space': ('cell', 'C'), 'flags': 0, 'pos': [0.0, 0.0, 0.0], 'rot': [0.0, 0.0, 0.0], 'scale': 1.0, 'base': base}
+
+
+got = st.things_round(RoomWorld(), {'r1': placed('crate'), 'r2': placed('web')}, ('cell', 'C'), 0.0, 0.0, 500.0, set())
+yes('L5 a crate is in the way and a cobweb is not', [t['edid'] for t in got] == ['CrateSmall01'], repr(got))
+
+# ------------------------------------------------------ the writing chair --
+class FakeScan(object):
+    def __init__(self, navms):
+        self.navms = navms
+        self.refs = {}
+        self.cellinfo = {}
+
+
+class FakeGate(object):
+    def judge(self, tag, key):
+        return True, 'the content plugin carries it'
+
+
+write = st.KINDS['write']
+chair_ob = (-62.0, -20.0, 0.0, 62.0, 64.0, 98.0)
+hall = ('cell', 'C')
+vs, ts = square_mesh(-800, -800, 800, 800, 0.0, 25, lambda cx, cy: False)
+
+
+def box_thing(name, x0, y0, x1, y1):
+    return st.thing(name, name, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], -40.0, 300.0, True)
+
+
+# The study desk as the run records it once placed at the origin facing +y:
+# its outline is its bounds and the place somebody stands at its front.
+DESK = box_thing('the study desk', -60.0, -110.0, 60.0, 12.0)
+
+
+def chair_at(desk_x, desk_y, desk_a, stuff):
+    desk = {'pos': (desk_x, desk_y, 0.0), 'rot': (0.0, 0.0, desk_a), 'space': hall, 'thing': DESK}
+    taken = {hall: [DESK] + list(stuff)}
+    return st.search({'kind': 'write'}, write, desk, FakeWorld(), FakeScan({'nav': (hall, vs, ts)}), FakeGate(),
+                     {}, {}, st.taken_but(taken, desk), chair_ob, set())
+
+
+ok = True
+for dx, dy, a in ((0.0, 0.0, 0.0), (100.0, -50.0, math.pi / 2), (-30.0, 60.0, 2.5)):
+    got = chair_at(dx, dy, a, [])
+    if isinstance(got, str):
+        ok = False
+        detail = got
+        break
+    ex, ey = wb.turn_xy(-9, -89, a)
+    if abs(got[0] - (dx + ex)) > 0.01 or abs(got[1] - (dy + ey)) > 0.01 or abs(got[3] - a) > 1e-9:
+        ok = False
+        detail = repr(got[:4])
+        break
+else:
+    detail = ''
+yes('C1 the chair stands 9 left and 89 in front of the study desk, turned its way', ok, detail)
+
+got = chair_at(0.0, 0.0, 0.0, [])
+yes('C2 the study desk it sits at is not in its way', not isinstance(got, str), str(got))
+desk = {'pos': (0.0, 0.0, 0.0), 'rot': (0.0, 0.0, 0.0), 'space': hall, 'thing': DESK}
+got = st.search({'kind': 'write'}, write, desk, FakeWorld(), FakeScan({'nav': (hall, vs, ts)}), FakeGate(),
+                {}, {}, {hall: [DESK]}, chair_ob, set())
+yes('C2 counted, that desk would be: it is left out only because the chair is set at it',
+    isinstance(got, str) and 'touches' in got, str(got))
+other = box_thing('another station', -80.0, -160.0, 80.0, -100.0)
+got = chair_at(0.0, 0.0, 0.0, [other])
+yes('C2 another station where the writer sits is in its way', isinstance(got, str) and 'touches' in got, str(got))
+
+shelf = box_thing('a bookshelf', 40.0, -130.0, 90.0, -70.0)
+got = chair_at(0.0, 0.0, 0.0, [shelf])
+yes('C3 a bookshelf beside the chair, where the writer steps in, is refused and named',
+    isinstance(got, str) and 'touches' in got, str(got))
 
 print('')
 print('%d passed, %d failed' % (passed, failed))

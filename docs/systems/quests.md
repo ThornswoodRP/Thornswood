@@ -65,7 +65,7 @@ heart stone are one place each, a building: ebony is Raven Rock Mine,
 stalhrim and emerald are Kolbjorn Barrow, heart stone is Coldcinder
 Cave, ruby is White Ridge Sanctum, sapphire and amethyst are
 Highpoint Tower, garnet is Fort Frostmoth, and diamond is White Ridge
-Barrow. A garnet or diamond swing gives the flawless gem one time in
+Barrow. A swing at a gem's place gives the flawless gem one time in
 five. Every vein of that seam inside the building is the
 place, and the same seam anywhere else stays shut. The trader's quest
 opens it and the cooldown below shuts it again. Nothing else opens
@@ -118,7 +118,7 @@ case, not a letter a person wrote.
 | A sabre cat | You kill a sabre cat in the place they name. | 40 | 6 hours | Eastmarch Tailor |
 | The camp | You kill three different bandits in the camp they name. | 45 | 6 hours | Whiterun Smith |
 | A bear | You kill a bear in the place they name. | 50 | 8 hours | Rift Tailor |
-| The barrow | You kill a draugr in the barrow they name. | 60 | 10 hours | Falkreath Smith |
+| The barrow | You kill a skeleton in the barrow they name. | 60 | 10 hours | Falkreath Smith |
 | A giant | You kill a giant in this hold. | 100 | 18 hours | Whiterun Smith |
 
 A retrieval is one item. It is not a craft, not food, not ore, and

@@ -238,6 +238,27 @@ const MOD_POLE = 'The fishing mod\'s pole. The fisher page plans Thornswood-Cont
 // the first pass kept its four Skyforge pieces as the set's one recipe each.
 const BURIAL_SET = 'The Ancient Nord burial set, found in the barrows and never made (Patrick, 26 October 2026, ' +
   'issue #4676). Not made. The reference stays here so it can come back for an event.';
+// The free Creation Club fishing plugin came into the load order on 22 December
+// 2026 (#9874) with its own recipes. Our three poles are the ones that fish
+// (Patrick, 21 December 2026, on the fishing cards: its rods stay out), and a
+// dish is made only of a fish or a meat somebody can come by.
+const FISH_ESM = ':ccBGSSSE001-Fish.esm';
+const PLUGIN_ROD = 'The fishing plugin\'s rod. Only Thornswood-Content.esp\'s three poles fish, and the ' +
+  'plugin\'s rods stay out (Patrick, 21 December 2026, issue #9809). Not found and not made.';
+// What each cut dish asks for that nothing here gives: no spot, no water and
+// no animal. A dish comes back when its fish gets a source.
+const PLUGIN_DISHES = {
+  'Vampire Fish': ['8a7', 'f86'],
+  'Pogfish': ['8a8', 'f87'],
+  'Glass Catfish': ['8b8', 'f90'],
+  'Scorpion Fish': ['8b3', 'f83'],
+  'Arctic Grayling': ['8ad', 'f7e'],
+  'Pygmy Sunfish': ['8bb', 'f8c'],
+  'Angler Larvae': ['8bc', 'f7c'],
+  'Lyretail Anthias': ['8ba', 'f8d'],
+  'Slaughterfish': ['f26', 'f89'],
+  'Crab Meat': ['f01', 'f03', 'f05', 'f0d', 'f0e', 'f0f', 'f79', 'f7a', 'f7b']
+};
 const CUT_SINCE = {
   '1f24f:FishingInSkyrim.esp': MOD_POLE,
   '2180d:FishingInSkyrim.esp': MOD_POLE,
@@ -247,6 +268,22 @@ const CUT_SINCE = {
   'f46cf:Skyrim.esm': BURIAL_SET,
   'f46d0:Skyrim.esm': BURIAL_SET
 };
+['e94', 'e95', 'e96', 'ae5'].forEach(function (id) { CUT_SINCE[id + FISH_ESM] = PLUGIN_ROD; });
+Object.keys(PLUGIN_DISHES).forEach(function (what) {
+  PLUGIN_DISHES[what].forEach(function (id) {
+    CUT_SINCE[id + FISH_ESM] = 'The fishing plugin\'s dish of ' + what + ', which nothing here gives: no fishing spot, ' +
+      'no water and no animal (issue #9902). Not made until something does.';
+  });
+});
+
+// The plugin gives each cooked fish two recipes with the same fish and salt,
+// one for the cooking pot and one for a campfire, and both are at our cooking
+// pot (#9902). The campfire's is the second row of the same dish.
+const PLUGIN_CAMPFIRE = 'The fishing plugin\'s campfire recipe of a fish its cooking pot recipe makes from the ' +
+  'same things. Both are at the cooking pot here, so the dish is there once (issue #9902).';
+['f7d', 'f7f', 'f80', 'f81', 'f82', 'f84', 'f88', 'f8a', 'f8b', 'f8e', 'f8f', 'f91', 'f92', 'f93', 'f94'].forEach(function (id) {
+  CUT_SINCE[id + FISH_ESM] = PLUGIN_CAMPFIRE;
+});
 
 // PLUGINS ADDED FOR WHAT THEY ADD (#9569, #9203). The first pass thinned the
 // book to one piece per material and type, so it cut the shapes and suits
@@ -554,6 +591,20 @@ function itemOf(id, row, disposition, why) {
   };
 }
 
+// WHAT A CUT ROW SAYS OF ITSELF IS THE RECIPE TABLE'S (#9902). Its name, its
+// owner and its rank are written out again from the table each time; only what
+// was decided about it, the mark and the reason, is this file's own. The file
+// used to keep the words of the day the row was cut, and a rank is a place
+// among the rows of the same work, so every plugin added since moved some:
+// 147 of 2,842 rows named another rank than the table when the fishing plugin
+// came in, and 41 another owner or name.
+if (ALREADY_CUT) {
+  outCuts.forEach(function (item, i) {
+    const row = (recipes.recipes || {})[item.id];
+    if (row) { outCuts[i] = itemOf(item.id, row, item.disposition, item.why); }
+  });
+}
+
 // EVERY ROW IS DECIDED ONCE (#4087). cut-kept.json is every row of the table
 // the rules or a later decision left out of the cut file: in the open book, or
 // on a lock that is not a cut. A row in neither is new, a recipe a plugin
@@ -654,45 +705,34 @@ if (ALREADY_CUT) {
   // What this file takes away: the output of every reference in it, unless a
   // row that stays in the open book makes it too. The same reading as
   // Build-MerchantRoleTables.py's, which refuses a public recipe that asks
-  // for one.
+  // for one. The new rows count in it as they are sorted: each is open until
+  // a rule takes it, and what a taken one makes is gone for the others. The
+  // fishing plugin brought the temper of its Ancient Nord Dagger and the
+  // recipe that forges a Nord Hero Dagger out of that one together, and the
+  // recipe, read before the temper was in the file, stayed in the book (#9902).
   const everyRow = Object.assign({}, recipes.refused || {}, openRows, ownedRows);
-  // A row put back is still marked cut in the table this reads (the recipe
-  // build wrote it from the file before), so it counts as made openly while
-  // the rules below leave it in the book. One the rules cut again stops
-  // counting, and the others are read again without it, until none changes.
+  const taken = {};
   const madeOpenly = {};
   const gone = {};
-  const putBackOpen = {};
-  // A row put back that the rules cut again is not in the file yet (it goes
-  // in with the new rows below), but what it makes is gone all the same.
-  const cutAgain = {};
-  Object.keys(putBack).forEach(function (id) {
-    const row = ownedRows[id];
-    if (row && row.fires === true && !row.roll) { putBackOpen[id] = true; }
-  });
   function reckon() {
     Object.keys(madeOpenly).forEach(function (k) { delete madeOpenly[k]; });
     Object.keys(gone).forEach(function (k) { delete gone[k]; });
     Object.keys(ownedRows).forEach(function (id) {
       const row = ownedRows[id];
-      if (putBackOpen[id]) { madeOpenly[row.out] = true; return; }
-      if (!inFile[id] && keptIds.has(id) && row.fires === true && row.book !== 'cut' && !row.roll) { madeOpenly[row.out] = true; }
+      // A row put back is still marked cut in the table this reads (the
+      // recipe build wrote it from the file before).
+      if (!inFile[id] && !taken[id] && row.fires === true && (putBack[id] || row.book !== 'cut') && !row.roll) { madeOpenly[row.out] = true; }
     });
     Object.keys(openRows).forEach(function (id) {
       const row = openRows[id];
-      if (!inFile[id] && keptIds.has(id) && (row.benchName === 'CraftingSmelter' || row.benchName === 'CraftingTanningRack')) { madeOpenly[row.out] = true; }
+      if (!inFile[id] && !taken[id] && (row.benchName === 'CraftingSmelter' || row.benchName === 'CraftingTanningRack')) { madeOpenly[row.out] = true; }
     });
-    outCuts.forEach(function (item) {
-      const row = everyRow[item.id];
-      const out = row ? row.out : item.id;
-      if (!madeOpenly[out]) { gone[out] = true; }
-    });
-    Object.keys(cutAgain).forEach(function (id) {
-      const out = ownedRows[id].out;
+    outCuts.map(function (item) { return item.id; }).concat(Object.keys(taken)).forEach(function (id) {
+      const row = everyRow[id];
+      const out = row ? row.out : id;
       if (!madeOpenly[out]) { gone[out] = true; }
     });
   }
-  reckon();
   function cutInput(row) {
     const inputs = row.inputItems || [];
     for (let i = 0; i < inputs.length; i++) {
@@ -744,21 +784,24 @@ if (ALREADY_CUT) {
     }
     return null;
   }
+  // A row taken can leave another without its input, so they are read again
+  // until none is taken. A row taken is never given back, so this ends.
   for (let changed = true; changed;) {
     changed = false;
-    Object.keys(putBackOpen).forEach(function (id) {
-      if (sortNew(id, ownedRows[id], true)) {
-        delete putBackOpen[id];
-        cutAgain[id] = true;
+    reckon();
+    fresh.forEach(function (id) {
+      if (taken[id]) { return; }
+      const isOwned = Object.prototype.hasOwnProperty.call(ownedRows, id);
+      const said = sortNew(id, isOwned ? ownedRows[id] : openRows[id], isOwned);
+      if (said) {
+        taken[id] = said;
         changed = true;
       }
     });
-    if (changed) { reckon(); }
   }
   fresh.forEach(function (id) {
-    const isOwned = Object.prototype.hasOwnProperty.call(ownedRows, id);
-    const row = isOwned ? ownedRows[id] : openRows[id];
-    const said = sortNew(id, row, isOwned);
+    const row = everyRow[id];
+    const said = taken[id];
     if (said) {
       outCuts.push(itemOf(id, row, said[0], said[1]));
       newCut++;

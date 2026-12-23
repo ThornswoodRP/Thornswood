@@ -16,18 +16,23 @@ The rulebook says what each station is for and who works it, and names no town. 
 - **Salt quarry** ([miner.md](classes/miner.md)): salt comes from the sea. One on the shore of each hold capital on the Sea of Ghosts (Solitude, Windhelm, Dawnstar, Winterhold), beside the boat drawn up nearest the town, within 12,000 units. The quarry is an ore vein, so it is set into rock the way Skyrim's veins are (Patrick, 17 Oct, B on #2553): only the place the miner stands needs clear, dry, flat navmesh, no more than 240 units above the sea. The vein may run into rocks, cliffs and plants, but nothing else, and every part of it lies on ground no more than 16 units under it and above the water, or inside a rock or cliff, so it never hangs over a drop or the sea.
 - **Beehive** ([farmer.md](classes/farmer.md)): a placed hive is a farmer verb. One at each of Skyrim's own named farms (a location Skyrim marks as a farm) with at least 5 crop plots of the farmer's table within 2,400 units, the farm claim's circle, of the farm's point: its map marker, or the farmhouse's outside door where that marker is inside the house. It stands beside the crop plot nearest that point.
 - **Alchemy lab** ([physicker.md](professions/alchemist/physicker.md), [injury.md](injury.md)): the poultice and the remedy are made only at Thornswood's lab. One in the apothecary of each of the nine hold capitals, beside Skyrim's own lab there; Winterhold has no apothecary in town, so the College's Hall of Countenance; Windhelm's Palace of the Kings is tried after the White Phial.
-- **Soul gem bench** ([wardweaver.md](professions/enchanter/wardweaver.md)): the Wardweaver makes soul gems, a size up by rank, at the arcane enchanter (Patrick, 26 Oct, A on #3132; #4673), and Skyrim's arcane enchanter opens the enchanting menu, which lists no recipe. So the plugin stands a create-object bench wearing the arcane enchanter beside the court wizard's own arcane enchanter in each of the nine hold capitals: the Jarl's hall in seven, Falion's house in Morthal, whose Jarl keeps no wizard at court, and the College's Hall of Countenance in Winterhold, the nearest clear spot within 900 units, in the same room. The nine enchanters were read out of Skyrim.esm on 7 Dec 2026. The sites are measured with `Build-Content -Stations` once the bench is in a content build, so until then no bench is placed.
+- **Soul gem bench** ([wardweaver.md](professions/enchanter/wardweaver.md)): the Wardweaver makes soul gems, a size up by rank, at the arcane enchanter (Patrick, 26 Oct, A on #3132; #4673), and Skyrim's arcane enchanter opens the enchanting menu, which lists no recipe. So the plugin stands a create-object bench wearing the arcane enchanter beside the court wizard's own arcane enchanter in each of the nine hold capitals: the Jarl's hall in seven, Falion's house in Morthal, whose Jarl keeps no wizard at court, and the College's Hall of Countenance in Winterhold, the nearest clear spot within 900 units, in the same room. The nine enchanters were read out of Skyrim.esm on 7 Dec 2026, and the five that have room beside them were measured on 22 Dec 2026.
 - **Well bucket** ([drink.md](drink.md)): water is drawn at a well by activating it (Patrick, 12 Oct, #1382), and every placed well in the load order is a static, which the game never lets anybody activate. So one bucket beside each of the 30 placed wells in `game/data/wells.json`, the nearest clear spot within 400 units of the well. Activating it fills an empty bottle with well water. A well in a cell that no master of the content plugin carries (the two in the sewers) is left out, since the plugin can only place into its masters' cells.
 - **Water bucket** ([drink.md](drink.md)): drawing spots at rivers and lakes (Patrick, 12 Oct, #1382). One for each of the nine towns with a forge, on the river nearest it, or for Riften on Lake Honrich: the nearest clear spot to the forge within 3,000 units whose cell's water `game/data/waters.json` classes as a river (for Riften, the deep water of the lake), at its edge: ground no lower than the water and no more than 120 units above it, with navmesh under the water within 160 units, so the water is there to reach. Lake water is worth what river water is (Patrick, 20 Oct), so one bucket serves both, and the water drawn there must be boiled.
 - **Cooking pot** ([cook.md](professions/cook.md)): a keeper hires a cook to work at the inn's own cooking station (#6893). Of the 33 rooms the game counts as inns (a location carrying LocTypeInn), measured 26 Nov 2026, every inn has a pot, spit or oven somebody can cook at except two: the New Gnisis Cornerclub in Windhelm and North Keep's inn. The placement plan uses Skyrim's own CraftingCookingPotSm, the pot every other inn's cook already uses, the nearest clear spot within 600 units of the room's own cooking scenery (New Gnisis's spit stone) or its fireplace (North Keep's). Its mesh has one furniture marker at its origin facing +y, read out of Skyrim - Meshes0.bsa, so the cook stands where a lab's user does. North Keep's room is a cell of North Keep.esp, which is not a master of the content plugin, so the plugin cannot place into it: that row says `standBy: server`, `scripts/dev/Build-WoodworkingBenches.py` writes it into the gamemode's STATIONS_THE_SERVER_STANDS table and holds the room's furniture it names to the load order, so the server can place the pot beside it once at startup. The builder refuses a server row in a cell the plugin could place into.
 - **Study desk** ([magic.md](magic.md)): a semester at the College is taken at a study desk in the College halls, not a command (Patrick, 22 Oct, A on #1387). Skyrim's desks are statics, which nobody can activate, so the plugin stands an activator wearing Skyrim's NobleDesk01. One in each of the four halls, the Hall of the Elements, the Hall of Countenance, the Hall of Attainment and the Arcanaeum, the nearest clear spot within 900 units of the hall's own reading tables (the Hall of the Elements has only benches), measured off the cells by `scripts/dev/List-CellRefs.py`. Pressing E at it is the semester.
-- **Hagraven altar** ([magic.md](magic.md)): a faction's own place is its semester and teaches its list's master spells without their tomes (Patrick, 13 Dec, A on q-8583-teachers, #8583). The Forsworn's is a hagraven altar in Druadach Redoubt Cave, the Reach's Forsworn and hagraven den. No record in the load order is a hagraven's altar (read on the box, 21 Dec), and Skyrim's hagraven dressing is all statics, so the plugin stands an activator wearing Skyrim's HagravenDeadSpriggan01, a spriggan's carcass bound to a pole. One, the nearest clear spot within 900 units of the skeever's head the hagravens set out by the cave's water, or else of the bones over the hagraven's hut, measured off the cell by `scripts/dev/List-CellRefs.py`. Pressing E at it opens the Forsworn's study window.
+- **Hagraven altar** ([magic.md](magic.md)): a faction's own place is its semester and teaches its list's master spells without their tomes (Patrick, 13 Dec, A on q-8583-teachers, #8583). The Forsworn's is a hagraven altar in Druadach Redoubt Cave, the Reach's Forsworn and hagraven den. No record in the load order is a hagraven's altar (read on the box, 21 Dec), and Skyrim's hagraven dressing is all statics, so the plugin stands an activator wearing Skyrim's HagravenBloodbowl01, the stone bowl on a stand of branches the hagravens set out at Hag's End. It wears no body, since every placed prop with a body model goes (Patrick, 10 Dec, #8646). One, the nearest clear spot within 900 units of the skeever's head the hagravens set out by the cave's water, or else of the bones over the hagraven's hut, measured off the cell by `scripts/dev/List-CellRefs.py`. Pressing E at it opens the Forsworn's study window.
+- **Writing desk** ([mage.md](professions/mage.md)): a Mage writes the spell tomes of their school at a writing desk, from paper, ink and a soul gem (Patrick, 26 Oct, A on #4672). Skyrim's standing writing table is an editor marker with nothing drawn (read on the box, 14 Dec), so the desk is the content plugin's furniture wearing Skyrim's writing chair, CommonWritingChair01LR, sat in from its left or right (read on the box, 22 Dec). One in each of the four halls of the College, at the study desk there, where Skyrim sets this chair at its NobleDesk01: 9 units left of the desk's origin and 89 in front of it, turned the desk's way. The chair runs under the desk, so that desk is not in its way, but where the writer sits and steps in from either side must be clear like any station's, or the hall's writing desk is left out with why. It is measured on the box once its kind is on main, and placed from then on.
 
-Each rule gives its anchors nearest first. The builder searches round each in turn, every step out to the kind's reach in eight turns, and takes the nearest clear spot; the first anchor with one wins.
+Each rule gives its anchors nearest first. The builder searches round each in turn, every step out to the kind's reach in eight turns, and takes the nearest clear spot; the first anchor with one wins. A lab is tried every 15 degrees, as the woodworking benches are, because it stands against a wall and a room's walls run at any angle to the anchor. A lab and a soul gem bench are tried every 4 units: in a furnished room the clear floor can be narrower than the 16 units the other indoor kinds step, and a coarser grid leaves a shop out by chance (22 Dec 2026, #9902).
 
 ## What holds a spot clear
 
-The same measure as the benches, but where the rule above lets a kiln stand among plants or sets a vein into rock. The station's outline and the place somebody stands to use it lie on the winning navmesh, on ground flat to the kind's tolerance (a bench and a lab 8 or 16 units, a hive 40, a kiln 48, a quarry 32: the far side sinks into a slope, never floats), within 60 units of the anchor's height, out of doors above the water and on none of the navmesh's preferred paths, the roads and streets Bethesda marks so people walk them (#8980: a kiln stood in Dawnstar's street, in everybody's way). Nothing overlaps it: no furniture, container, door, plant, item or small static, nor where somebody stands at other furniture, the way through a door, a woodworking bench, a notice board and its drop box, or another station, with 30 units to the nearest solid thing. The cell it stands in is copied from Bethesda's own record, and only where that copy changes nothing: a later plugin carries the cell too, or the record that wins without the content plugin is Bethesda's own, field for field. A spot in a cell a mod changes before the content plugin is refused. Indoors an alchemy lab stands with its back to a wall (#9501, 22 Dec 2026): all along the side away from where its user stands, 24 units behind it, there is no navmesh at its floor, because the navmesh is cut round every wall and everything solid. Out in a shop's floor a lab stood where people walk: 166 units out from Skyrim's lab in Dawnstar's Mortar and Pestle, 124 in Morthal's Thaumaturgist's Hut.
+The same measure as the benches, but where the rule above lets a kiln stand among plants or sets a vein into rock. The station's outline and the place somebody stands to use it lie on the winning navmesh, on ground flat to the kind's tolerance (a bench and a lab 16 units, the other indoor kinds and the buckets 8, a hive 40, a kiln 48, a quarry 32: the far side sinks into a slope, never floats), within 60 units of the anchor's height, out of doors above the water and on none of the navmesh's preferred paths, the roads and streets Bethesda marks so people walk them (#8980: a kiln stood in Dawnstar's street, in everybody's way). Nothing overlaps it: no furniture, container, door, plant, item or small static, nor where somebody stands at other furniture, the way through a door, a woodworking bench, a notice board and its drop box, or another station, with 30 units to the nearest solid thing. A cobweb is not in the way, since nobody bumps into one. The cell it stands in is copied from Bethesda's own record, and only where that copy changes nothing: a later plugin carries the cell too, or the record that wins without the content plugin is Bethesda's own, field for field. A spot in a cell a mod changes before the content plugin is refused. Indoors an alchemy lab stands with its back to a wall (#9501, 22 Dec 2026): all along the side away from where its user stands, 24 units behind it, there is no navmesh at its floor, because the navmesh is cut round every wall and everything solid. Out in a shop's floor a lab stood where people walk: 166 units out from Skyrim's lab in Dawnstar's Mortar and Pestle, 124 in Morthal's Thaumaturgist's Hut.
+
+## Measured again with the fishing plugin, 22 Dec 2026
+
+The load order gained the game's own fishing plugin, `ccBGSSSE001-Fish.esm` (#9886), and the table was measured again over all 105 plugins (#9902), with the wall rule for labs (#9501), the first soul gem benches (#4673), the hagraven altar (#8583) and Dawnstar's kiln at the woodyard (#8980) in it for the first time. All nine labs have a spot with their backs to a wall, the White Phial's among them, which had none before. Fellglow Keep's well lost its bucket, since its courtyard has no clear flat spot within 400 units.
 
 ## Off the roads, 16 Dec 2026
 
@@ -35,23 +40,23 @@ The table was measured again with the road rule (#8980, #9007) on 16 December. S
 
 - the kilns at Morthal and Riverwood search 3,000 units, and Salvius Farm's hive 3,200;
 - the well buckets at Raven Rock's well and in Riften's plaza may stand on the street, since every spot beside those wells is street;
-- the kiln at Dawnstar searches out from Rustleif's forge, its town having no other chopping block, and is still left out: within 3,000 units every spot is off the navmesh, too steep, on the street or within 1,000 units of the woodworking bench.
+- the kiln at Dawnstar searches out from Rustleif's forge, its town having no other chopping block, and was left out: within 3,000 units every spot was off the navmesh, too steep, on the street or within 1,000 units of the woodworking bench. Since 20 December it searches from the woodyard (below).
 
 ## Dawnstar's kiln, 20 Dec 2026
 
-Dawnstar's kiln searches out from the town's woodyard instead, the five firewood piles on its east edge, about 4,400 units from Rustleif's forge (#8980). Measured over Skyrim's navmesh with the collection's references read on the box, the nearest clear spot is about 420 units from the largest pile; the box's measure of the table, after this change merges, is the one that places it. Its two chopping blocks are both in the yards JK's Skyrim builds in the town, and round each of them every spot at the block's height out to 4,000 units is a street, a fence, a shed, a thicket or off the navmesh, and the forge stands on the shore below the town. The search from Rustleif's forge on 16 December was the wrong anchor, not the wrong reach.
+Dawnstar's kiln searches out from the town's woodyard instead, the five firewood piles on its east edge, about 4,400 units from Rustleif's forge (#8980). Measured over Skyrim's navmesh with the collection's references read on the box, the nearest clear spot is 417 units from the largest pile, and it stands there since 22 December. Its two chopping blocks are both in the yards JK's Skyrim builds in the town, and round each of them every spot at the block's height out to 4,000 units is a street, a fence, a shed, a thicket or off the navmesh, and the forge stands on the shore below the town. The search from Rustleif's forge on 16 December was the wrong anchor, not the wrong reach.
 
-## Where they stand, 17 Oct 2026
+## Where they stand, 22 Dec 2026
 
-29 placements: 5 kilns, 4 salt quarries, 12 hives and 8 labs. `game/data/station-sites.json` has every number.
+61 sites. `game/data/station-sites.json` has every number, and every row below is read from it.
 
 ### Charcoal kilns (5)
 
 | Where | Beside | Cell | From its anchor |
 | --- | --- | --- | --- |
-| Dawnstar | a chopping block in the town | Dawnstar03Exterior | 592 units |
-| Morthal | the chopping block at the lumber mill | MorthalExterior05 | 387 units |
-| Riverwood | a chopping block in the village | Riverwood | 382 units |
+| Dawnstar | the largest firewood pile in the town's woodyard | DawnstarExterior01 | 417 units |
+| Morthal | the chopping block at the lumber mill | `937b:Skyrim.esm` | 2,251 units |
+| Riverwood | a chopping block in the village | Riverwood04 | 1,600 units |
 | Whiterun | the chopping block outside the walls | WhiterunExterior14 | 945 units |
 | Windhelm | the chopping block by the bridge | WindhelmBridge01 | 998 units |
 
@@ -59,7 +64,7 @@ Dawnstar's kiln searches out from the town's woodyard instead, the five firewood
 
 | Where | Beside | Cell | From its anchor |
 | --- | --- | --- | --- |
-| Dawnstar | a rowboat on the shore by the town | Dawnstar03Exterior | 1,255 units |
+| Dawnstar | a rowboat on the shore by the town | Dawnstar03Exterior | 1,286 units |
 | Solitude | a longboat at the docks | `929a:Skyrim.esm` | 1,553 units |
 | Windhelm | a rowboat at the docks | WindhelmDocksExterior01 | 781 units |
 | Winterhold | a rowboat on the shore below the town | `8e66:Skyrim.esm` | 1,270 units |
@@ -71,55 +76,75 @@ Dawnstar's kiln searches out from the town's woodyard instead, the five firewood
 | Brandy-Mug Farm | BrandyMugFarmExterior | 272 units |
 | Chillfurrow Farm | `9617:Skyrim.esm` | 439 units |
 | Corpselight Farm, Falkreath | FalkreathExterior01 | 1,152 units |
-| Cowflop Farm, Rorikstead | RoriksteadExterior03 | 1,133 units |
+| Cowflop Farm, Rorikstead | RoriksteadExterior03 | 272 units |
 | Hlaalu Farm | `b4d9:Skyrim.esm` | 432 units |
 | Hollyfrost Farm | HollyfrostFarmExterior | 439 units |
-| Katla's Farm | KatlasFarmExterior | 272 units |
-| Lemkil's Farm, Rorikstead | RoriksteadExterior03 | 280 units |
-| Loreius Farm | LoreiusFarmExterior | 437 units |
+| Katla's Farm | KatlasFarmExterior | 852 units |
+| Lemkil's Farm, Rorikstead | RoriksteadExterior03 | 253 units |
+| Loreius Farm | LoreiusFarmExterior | 611 units |
 | Pelagia Farm | WhiterunExterior16 | 496 units |
-| Salvius Farm | LeftHandMineExterior02 | 780 units |
+| Salvius Farm | LeftHandMineExterior02 | 2,821 units |
 | Snow-Shod Farm | SnowShodFarmExterior | 766 units |
 
-### Alchemy labs (8)
+### Alchemy labs (9)
 
-| Where | From Skyrim's own lab |
-| --- | --- |
-| Angeline's Aromatics, Solitude | 587 units |
-| Arcadia's Cauldron, Whiterun | 178 units |
-| Elgrim's Elixirs, Riften | 131 units |
-| Grave Concoctions, Falkreath | 256 units |
-| Thaumaturgist's Hut, Morthal | 124 units |
-| The College's Hall of Countenance, Winterhold | 276 units |
-| The Hag's Cure, Markarth | 196 units |
-| The Mortar and Pestle, Dawnstar | 166 units |
+Each stands with its back to a wall.
 
-### Well buckets (18), 20 Oct 2026
+| Where | From Skyrim's own lab | Nearest solid thing |
+| --- | --- | --- |
+| Angeline's Aromatics, Solitude | 768 units | a piece of the wall, 38 units |
+| Arcadia's Cauldron, Whiterun | 472 units | a bench, 43 units |
+| Elgrim's Elixirs, Riften | 394 units | a barrel, 31 units |
+| Grave Concoctions, Falkreath | 279 units | the shop counter, 31 units |
+| Thaumaturgist's Hut, Morthal | 242 units | a pile of firewood, 32 units |
+| The College's Hall of Countenance, Winterhold | 377 units | a floor candle, 30 units |
+| The Hag's Cure, Markarth | 182 units | a deer skull, 31 units |
+| The Mortar and Pestle, Dawnstar | 347 units | a bucket, 33 units |
+| The White Phial, Windhelm | 798 units | a basket, 33 units |
+
+### Soul gem benches (5) (#4673)
+
+| Where | From the wizard's own enchanter | Nearest solid thing |
+| --- | --- | --- |
+| Calcelmo's quarters, Understone Keep, Markarth | 301 units | a Dwemer bench, 67 units |
+| Farengar's study, Dragonsreach, Whiterun | 145 units | a folding screen, 36 units |
+| Madena's corner, the White Hall, Dawnstar | 239 units | a food barrel, 31 units |
+| Wylandriah's quarters, Mistveil Keep, Riften | 679 units | the keep's corner post, 39 units |
+| the College's Hall of Countenance, Winterhold | 268 units | a floor candle, 34 units |
+
+### Hagraven altar (1) (#8583)
+
+| Where | Beside | From its anchor | Nearest solid thing |
+| --- | --- | --- | --- |
+| Druadach Redoubt Cave, the Reach | the bones over the hagraven's hut | 63 units | a hide on the floor, 66 units |
+
+The skeever's head by the water, which the rule tries first, has no clear spot: the ground round it is off the navmesh or more than 60 units above or below it.
+
+### Well buckets (17)
 
 Each row is the well the bucket stands beside, by its base and cell, as the table names it.
 
 | Well | From the well |
 | --- | --- |
-| ImpWell01 in 9722:Skyrim.esm | 244 units |
-| ImpWell01 in BloatedMansRuins | 115 units |
+| FarmBWellEnt01 in DLC2HrodulfsHouse | 97 units |
+| FarmBWellEnt01 in FalkreathBarracksJail | 0 units |
 | FarmWell01 in DLC1RedwaterDen01 | 176 units |
-| FarmBWellEnt01 in DLC2HrodulfsHouse | 96 units |
-| RedoranWell01 in DLC2RavenRock02 | 272 units |
-| GenericWell01 in DushnikhYalExterior02 | 115 units |
-| FarmBWellEnt01 in FalkreathBarracksJail | 32 units |
 | FarmWell01 in FalkreathExterior02 | 181 units |
-| ImpWell01 in FellglowKeepExterior02 | 145 units |
+| FarmWell01 in POITundra08 | 226 units |
+| GenericWell01 in DushnikhYalExterior02 | 115 units |
 | ImpExtIceWell01 in FortDunstadExterior02 | 113 units |
 | ImpExtIceWell01 in FortNeugradExterior04 | 145 units |
+| ImpExtIceWell01 in FrostflowLighthouseExterior01 | 112 units |
+| ImpWell01 in 9722:Skyrim.esm | 244 units |
+| ImpWell01 in BloatedMansRuins | 115 units |
 | ImpWell01 in FortSnowhawkExterior04 | 173 units |
 | ImpWell01 in FortSungardExterior01 | 144 units |
-| ImpExtIceWell01 in FrostflowLighthouseExterior01 | 112 units |
 | ImpWell01 in POIPineForest08 | 143 units |
-| FarmWell01 in POITundra08 | 80 units |
-| RTPlazaWell01 in RiftenOrigin | 284 units |
 | ImpWell01 in TrevasWatchExterior01 | 222 units |
+| RTPlazaWell01 in RiftenOrigin | 316 units |
+| RedoranWell01 in DLC2RavenRock02 | 272 units |
 
-### Water buckets (2), 20 Oct 2026
+### Water buckets (2)
 
 | Where | Cell | From the forge |
 | --- | --- | --- |
@@ -130,7 +155,7 @@ Each row is the well the bucket stands beside, by its base and cell, as the tabl
 
 | Where | Beside | From its anchor | Nearest solid thing |
 | --- | --- | --- | --- |
-| the Arcanaeum, the College of Winterhold | a square reading table | 135 units | that table, 42 units |
+| the Arcanaeum, the College of Winterhold | a square reading table | 156 units | a chair, 41 units |
 | the Hall of Attainment, the College of Winterhold | the round table | 118 units | a barrel, 33 units |
 | the Hall of Countenance, the College of Winterhold | the square table on the lower floor | 138 units | a wall shelf, 39 units |
 | the Hall of the Elements, the College of Winterhold | a bench | 234 units | that bench, 31 units |
@@ -148,26 +173,30 @@ Measured on the box on 26 Oct, when the station table first read the floor items
 
 ### Where the rule led to the other server's spot
 
-Elgrim's Elixirs' lab stands 114 units from where the other server's stood, Arcadia's Cauldron's 610 and Angeline's Aromatics' 569: the rule puts a lab beside Skyrim's own, and so did that server. Riverwood's kiln is 829 units from that server's Riverwood kiln and Chillfurrow's hive 950 from one of its two there; Rorikstead's two hives stand in the cell where it had one, 1,355 and 2,215 units from it. The four salt quarries are nowhere near its salt quarries. Every other spot is somewhere it never placed anything.
+As first measured on 17 October 2026, Elgrim's Elixirs' lab stood 114 units from where the other server's stood, Arcadia's Cauldron's 610 and Angeline's Aromatics' 569: the rule puts a lab beside Skyrim's own, and so did that server. Riverwood's kiln was 829 units from that server's Riverwood kiln and Chillfurrow's hive 950 from one of its two there; Rorikstead's two hives stood in the cell where it had one, 1,355 and 2,215 units from it. The four salt quarries were nowhere near its salt quarries, and every other spot was somewhere it never placed anything. The labs have since moved to their walls.
 
 ## Left out, and why
 
-Nothing is placed where the measure refuses every spot. Measured over the same load order after Patrick's B; `game/data/station-sites.json` lists every anchor tried and the counts of what refused it.
+Nothing is placed where the measure refuses every spot. Measured on 22 Dec 2026; `game/data/station-sites.json` lists every anchor tried and the counts of what refused it.
 
 - Charcoal kiln, Markarth: no usable chopping block stands in the open world within 20,000 units of the forge. Salvius Farm's (15,707 units) has an enable parent, so it is not always there.
 - Charcoal kiln, Solitude: Katla's Farm's chopping block, the only one within 20,000 units, has no clear, flat navmesh of the kiln's 441 by 535 units beside it, even among plants: refused mostly for off the navmesh, the wheat field, and the farm's own furniture.
 - Charcoal kiln, Falkreath and Riften: none of the chopping blocks nearest the town has that ground beside it; refused mostly for off the navmesh, slopes, rocks and fences, and at Falkreath the bench's 1,000 units.
 - Beehive, Battle-Born Farm, Dragon Bridge Farm, Merryfair Farm and Sarethi Farm: none of the crop plots nearest the farm has clear, flat ground beside it; refused for thickets, fences, slopes and, at Battle-Born and Sarethi, cells that JK's Whiterun's Outskirts and Water for ENB change before the content plugin.
-- Alchemy lab, The White Phial, Windhelm: neither the White Phial nor the Palace of the Kings has a lab's floor clear beside Skyrim's own.
-- Well buckets, 12 of the 30 wells left without one of their own. A spot in a cell a mod changes before the content plugin is refused, so the copy of the cell never undoes the mod's edit; two wells side by side share one bucket:
-  - DLC2SkaalVilFarmWell01 in 142ec:Dragonborn.esm: no clear spot within 400 units beside it (5446 the ground runs # to #; 3135 its cell eda3:Dragonborn.esm: Embers XD.esp changes it before the content plugin; 2944 off the navmesh; 1901 touches FishRack01).
+- Soul gem bench, the Jarl's Longhouse, Falkreath: beside the enchanter the only flat floor is in a doorway.
+- Soul gem bench, Falion's house, Morthal: his table, bed and cooking pot fill the room; the closest spot misses by 5 units.
+- Soul gem bench, Sybille Stentor's rooms, the Blue Palace, Solitude: four pieces of the building are in the way; the closest spot misses by 8 units.
+- Soul gem bench, Wuunferth's quarters, the Palace of the Kings, Windhelm: there is room, but a mod (Embers XD.esp) changes that cell before the content plugin, so the plugin cannot place into it.
+- Well buckets, 13 of the 30 wells left without one of their own. A spot in a cell a mod changes before the content plugin is refused, so the copy of the cell never undoes the mod's edit; two wells side by side share one bucket:
+  - DLC2SkaalVilFarmWell01 in 142ec:Dragonborn.esm: no clear spot within 400 units beside it (3112 on a road or street#; 3050 its cell eda3:Dragonborn.esm: Embers XD.esp changes it before the content plugin; 2792 the ground runs # to #; 2576 off the navmesh).
   - FarmWell01 in 965b:Skyrim.esm: no clear spot within 400 units beside it (4380 its cell 965b:Skyrim.esm: ElysiumEstate.esp changes it before the content plugin; 2137 off the navmesh; 2066 touches DLC1TreeFloraMountainFlower01Yellow; 1219 touches TreeFloraHangingMoss02).
-  - FarmWell01 in 9ad9:Skyrim.esm: no clear spot within 400 units beside it (6766 its cell 9ad9:Skyrim.esm: aaaGraniteHill.esp changes it before the content plugin; 2468 off the navmesh; 1326 touches CommonBench01; 906 touches TreeClover01).
-  - FarmBWell01 in FalkreathBarracksJail: no clear spot within 400 units beside it (10361 off the navmesh; 3490 touches FXcobwebDangle01; 1580 touches FXcobwebDangle02; 257 touches PortGatePole01).
+  - FarmWell01 in 9ad9:Skyrim.esm: no clear spot within 400 units beside it (10558 on a road or street#; 1326 touches CommonBench01; 1079 off the navmesh; 832 touches TreeSwordFernCluster01).
+  - FarmBWell01 in FalkreathBarracksJail: no clear spot within 400 units beside it (15431 off the navmesh; 257 touches PortGatePole01).
+  - ImpWell01 in FellglowKeepExterior02: no clear spot within 400 units beside it (7701 off the navmesh; 3230 the ground runs # to #; 1905 touches ImpExtBldgStraight03; 1131 touches FarmBench01F).
   - ImpWell01 in FortGreenwall04: no clear spot within 400 units beside it (12503 off the navmesh; 3185 touches RiftenRWHallLadderDoor01, its way through).
   - ImpWell01 in FortGreymoorExterior03: no clear spot within 400 units beside it (10633 its cell 99e8:Skyrim.esm: Embers XD.esp changes it before the content plugin; 3868 off the navmesh; 767 touches ImpDoorDoubleLoad01, its way through; 237 touches Bucket01).
   - ImpWell01 in FortSungardCourtyard: the well 352a9:Skyrim.esm is not placed, or is switched off or has an enable parent.
-  - FarmWell01 in POITundra08: it shares the bucket of well-23, 80 units away.
+  - FarmWell01 in POITundra08: it shares the bucket of well-23, 226 units away.
   - GenericWell01 in SSewersSolitude02: the well 27172:SkyrimSewers.esp stands in a cell of skyrimsewers.esp, which is not a master of Thornswood-Content.esp.
   - FarmBWell01 in SSewersWRBurrow: the well 3907d:SkyrimSewers.esp stands in a cell of skyrimsewers.esp, which is not a master of Thornswood-Content.esp.
   - FarmBWell01 in WindhelmMarketplaceExterior: no clear spot within 400 units beside it (7841 off the navmesh; 3061 touches ImpExtBlocks01SnowLight; 1861 touches TreeFloraHangingMoss01; 1151 touches FishRack01Light_SNWH).
@@ -182,7 +211,7 @@ Nothing is placed where the measure refuses every spot. Measured over the same l
   - the river at Windhelm: 98048 not by river or lake water.
 - Lod's house in Falkreath, which Skyrim marks as a farm, has 3 crop plots near its door: a smith's yard, not a field, so no hive.
 
-To change one: edit the kind's rule or a site in `SITES` in `scripts/dev/Build-StationSites.py` and merge it, then measure the sites again with `Build-Content -Stations` as the next paragraph says. The content plugin and the tables are not committed (#5191): the box builds them over the new sites at the next merge, `scripts/mods/Rebuild-ContentTables.ps1` running every builder in the order `scripts/mods/content-tables.json` gives.
+To change one: edit the kind's rule or a site in `SITES` in `scripts/dev/Build-StationSites.py` on a branch, push it, and measure its sites on the box before it merges (#7190): `pwsh scripts/vps/Box-Run.ps1 -Line 'Build-Content -Stations -Branch <the branch's newest commit>'`. It lays main's newest content build under the branch, makes the branch's own plugin, measures with the branch's builder, and hands back `game/data/station-sites.json` alone, or says which site stopped it. The table goes in the same pull request, with this page's sites. The content plugin and the tables are not committed (#5191): the box builds them over the new sites at the next merge, `scripts/mods/Rebuild-ContentTables.ps1` running every builder in the order `scripts/mods/content-tables.json` gives.
 
 When the collection's load order moves, `game/tests/test-2553-station-sites.js` says the table was measured against another order, and the stations are measured again over it: `pwsh scripts/vps/Box-Run.ps1 -Line 'Build-Content -Stations'` lays the newest content build the box keeps (the tables of the order it builds against) over main, measures the stations over the record's plugins, then builds the plugin and every table over the new sites, and hands back every file, keeping nothing. Its `game/data/station-sites.json` goes in a pull request with this page's sites, and the next build places them. The sites are measured on purpose rather than in every build because the woodworking benches are measured with the stations in the way and the stations keep clear of the benches (#6192).
 
@@ -206,7 +235,7 @@ The server stands the benches, once, when it starts, beside a fixed forge read o
 
 | Town | Forge | Bench from the forge | Nearest solid thing |
 | --- | --- | --- | --- |
-| Whiterun | Warmaiden's, `c430a:Skyrim.esm` (not the Skyforge) | 668 units, north of Warmaiden's shop by its wall, on the forge's floor | a decorative shield, 30 units |
+| Whiterun | Warmaiden's, `c430a:Skyrim.esm` (not the Skyforge) | 906 units, across the street from the smithy | 32 units away |
 | Solitude | Beirand's, `4e3e9:Skyrim.esm` | 201 units, behind the smith in the open yard | the smelter, 34 units |
 | Windhelm | the blacksmith yard by the gate, `f7798:Skyrim.esm` | 260 units, behind the smith | the grindstone, 53 units |
 | Markarth | Ghorza's, `514d8:Skyrim.esm` | 743 units, on the walk a step below the forge | a fern, 34 units |
@@ -216,7 +245,7 @@ The server stands the benches, once, when it starts, beside a fixed forge read o
 | Morthal | JK's Skyrim's anvil, `24588:JKs Skyrim.esp` (Morthal has no forge of Skyrim's own) | 418 units, to the smith's left | a fire pit, 53 units |
 | Riverwood | Alvor's, `d6987:Skyrim.esm` | 400 units, to the smith's left, nowhere near the kiln | a lean spot on the wall, 44 units |
 
-Three sites moved on 16 Oct (#2553). Until then the other server's records in Thornswood-Content.esp moved and turned Whiterun's and Riften's forges and shrank and moved Windhelm's tanning rack. With those records gone, Skyrim's own forges and rack stand where Skyrim puts them: Whiterun's bench keeps its spot, measured from the forge where it now stands; Riften's forge stands on the old spot, so the bench is beside it; Windhelm's rack is back beside the old spot, so the bench is behind the smith.
+Three sites moved on 16 Oct (#2553). Until then the other server's records in Thornswood-Content.esp moved and turned Whiterun's and Riften's forges and shrank and moved Windhelm's tanning rack. With those records gone, Skyrim's own forges and rack stand where Skyrim puts them: Whiterun's bench kept its spot, measured from the forge where it now stands; Riften's forge stands on the old spot, so the bench is beside it; Windhelm's rack is back beside the old spot, so the bench is behind the smith.
 
 No bench, and why, measured over the same load order:
 
@@ -227,9 +256,9 @@ No bench, and why, measured over the same load order:
 
 Never at the charcoal kiln (#2337): the harness refuses any bench within 1,000 units of one.
 
-Never on a road or street (#9501, 22 Dec 2026): no part of a bench or the place its woodworker stands lies on a triangle the navmesh marks as a preferred path, the roads and streets Bethesda sets so people walk them, the same rule the stations keep (#8980). Dawnstar's bench stood on the boards people walk past Rustleif's forge. A town's offset and turn in SITES are where its bench is wanted; when that spot breaks a rule, the bench stands at the clear spot nearest it, a turn costing as much as 60 units, within 640 units of the forge, and the table records the offset it wanted and why it moved.
+Never on a road or street (#9501, 22 Dec 2026): no part of a bench or the place its woodworker stands lies on a triangle the navmesh marks as a preferred path, the roads and streets Bethesda sets so people walk them, the same rule the stations keep (#8980). Dawnstar's bench stood on the boards people walk past Rustleif's forge. A town's offset and turn in SITES are where its bench is wanted; when that spot breaks a rule, the bench stands at the clear spot nearest it, tried every 15 degrees, a turn costing as much as 60 units, within 640 units of the forge or of the spot it wants, and the table records the offset it wanted and why it moved. Measured 22 Dec 2026, Whiterun's old spot was on the main street and nothing within 800 units of its forge is clear, so its bench is wanted across the street now. Riften's and Falkreath's benches move by the search, so their rows above say where they were wanted; `game/data/woodworking-benches.json` says where they stand.
 
-To move one: `python scripts/dev/Build-WoodworkingBenches.py --search <town>` lists the clear spots round its forge, nearest first. Change the town's offset or turn in SITES, run the builder without `--search`, and run the harness.
+To move one: `python scripts/dev/Build-WoodworkingBenches.py --search <town>` lists the clear spots the build picks from, nearest the forge first. Change the town's offset or turn in SITES, run the builder without `--search`, and run the harness.
 
 ### Still to do
 

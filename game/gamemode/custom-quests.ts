@@ -43,7 +43,7 @@
     White Ridge Barrow. Bethesda set three and four ruby geodes there, and
     every one stood shut, because ruby is White Ridge Sanctum's. The content
     plugin makes a garnet and a diamond geode of each ruby geode's shape
-    (scripts/mods/Add-ContentRecords.py), and Thornswood-Last.esp gives each
+    (scripts/mods/content_records/gem_geodes.py), and Thornswood-Last.esp gives each
     of those placed geodes the geode of the gem whose place it stands in
     (scripts/mods/Build-LastPlugin.py, step 10b), so the rock, the spot and
     the model are Bethesda's own.
@@ -64,16 +64,21 @@
     }
   };
   /*
-    THE FLAWLESS ROLL (#4674). Done when: "a master Miner can mine garnets
-    and diamonds from their own geodes, with flawless as the rarer roll."
-    A swing at the garnet or the diamond place gives the flawless gem one
-    time in five, the master's 20% chance of one more at a common seam, and
-    the plain gem the other four. It is still one gem and one of the work's
-    draws. Only these two roll it: the world hands out flawless garnets and
-    flawless diamonds in its dungeon goods, and nothing made them; it hands
-    out no flawless ruby, sapphire, emerald or amethyst.
+    THE FLAWLESS ROLL (#4674, #9760). Done when: "a master Miner can mine
+    garnets and diamonds from their own geodes, with flawless as the rarer
+    roll." A swing at a gem's place gives the flawless gem one time in five,
+    the master's 20% chance of one more at a common seam, and the plain gem
+    the other four. It is still one gem and one of the work's draws. Every
+    gem of the six rolls it: the world hands out flawless garnets and
+    diamonds in its dungeon goods, and the open jewellery recipes ask for a
+    flawless amethyst, emerald, ruby or sapphire (#9133, #9760), and nothing
+    else makes any of them.
   */
   var FLAWLESS = {
+    'Amethyst': '6851e:Skyrim.esm',
+    'Emerald': '68520:Skyrim.esm',
+    'Ruby': '68522:Skyrim.esm',
+    'Sapphire': '68523:Skyrim.esm',
     'Garnet': '68521:Skyrim.esm',
     'Diamond': '6851f:Skyrim.esm'
   };
@@ -102,7 +107,7 @@
     { gate: {open: true}, id: 'sabre', name: 'A sabre cat', check: 'You kill a sabre cat in the place they name.', gold: 40, hours: 6, kind: 'kill', count: 1, match: 'sabre cat' },
     { gate: {open: true}, id: 'camp', name: 'The camp', check: 'You kill three different bandits in the camp they name.', gold: 45, hours: 6, kind: 'kill', count: 3, match: 'bandit' },
     { gate: {open: true}, id: 'bear', name: 'A bear', check: 'You kill a bear in the place they name.', gold: 50, hours: 8, kind: 'kill', count: 1, match: 'bear' },
-    { gate: {open: true}, id: 'barrow', name: 'The barrow', check: 'You kill a draugr in the barrow they name.', gold: 60, hours: 10, kind: 'kill', count: 1, match: 'draugr' },
+    { gate: {open: true}, id: 'barrow', name: 'The barrow', check: 'You kill a skeleton in the barrow they name.', gold: 60, hours: 10, kind: 'kill', count: 1, match: 'skeleton' },
     { gate: {open: true}, id: 'giant', name: 'A giant', check: 'You kill a giant in this hold.', gold: 100, hours: 18, kind: 'kill', count: 1, match: 'giant' }
   ];
   var expandedRows=typeof MERCHANT_TRADING!=='undefined' && typeof MERCHANT_TRADING.expandedScenes==='function' ?
@@ -500,7 +505,7 @@
       if (match === 'sabre cat') return n.indexOf('sabre cat') >= 0 || n.indexOf('sabrecat') >= 0;
       if (match === 'bandit') return n.indexOf('bandit') >= 0;
       if (match === 'bear') return /(?:^|\s)bear(?:$|\s)/.test(n);
-      if (match === 'draugr') return n.indexOf('draugr') >= 0;
+      if (match === 'skeleton') return n.indexOf('skeleton') >= 0;
       if (match === 'giant') return /(?:^|\s)giant(?:$|\s)/.test(n) && n.indexOf('spider') < 0;
       return false;
     }

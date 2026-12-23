@@ -234,7 +234,8 @@ It reads the file it built back with the parser Remove-DeadRecords.ps1 and
 Remove-DeadConditions.py share, and checks that every record reads back as
 it was built; that no form id and no editor id is written twice; that the
 header's record count matches what is actually in the file; that the
-placements are the station table's, each in its cell; that no record is a
+placements are the station table's and what a dungeon takes out of the world,
+each in its cell; that no record is a
 salvaged one or a retired one; and that neither the other server's full name
 nor either of its short forms is in the header or in any record's editor id,
 attached script or text, and its full name and longer short form in no
@@ -1296,28 +1297,29 @@ STUDY_DESK_BOUNDS = (-44, -49, 0, 44, 12, 63)
 # the like), and nothing in Druadach Redoubt Cave can be pressed but its
 # chests, its Shrine of Arkay and a map. Skyrim's hagraven dressing is all
 # statics. So the plugin stands an activator wearing Skyrim's
-# HagravenDeadSpriggan01 (STAT 0xACB01: a spriggan's carcass bound to a pole,
-# the hagravens' own fetish) and its bounds in the cave, where
+# HagravenBloodbowl01 (STAT 0xACAFC: the stone bowl on a stand of branches
+# the hagravens set out at Hag's End and 125 more places, read off Skyrim.esm
+# on 22 December) and its bounds in the cave, where
 # game\data\station-sites.json, kind altar, measures (Build-StationSites.py).
 # Pressing it is the Forsworn's study window (FACTION_ALTARS in
-# game\gamemode\scripted-activators.ts).
+# game\gamemode\scripted-activators.ts). It wears no body: every placed prop
+# with a body model goes (Patrick, 10 December, #8646), and the last plugin's
+# builder stops on one of ours. It wore a spriggan's carcass until #9902.
 HAGRAVEN_ALTAR = 0x5018033
-HAGRAVEN_ALTAR_MODEL = 'Clutter\\Hagraven\\HagravenDeadSpriggan01.nif'
-HAGRAVEN_ALTAR_BOUNDS = (-37, -15, -5, 17, 15, 115)
+HAGRAVEN_ALTAR_MODEL = 'Clutter\\Hagraven\\HagravenBloodbowl01.nif'
+HAGRAVEN_ALTAR_BOUNDS = (-24, -24, -6, 24, 24, 68)
 # THE WRITING DESK AND THE SPELL TOMES (#4672). Patrick, 26 October 2026, A on
 # #4672: a Mage writes tomes of their own school at a writing desk from paper,
 # ink and a soul gem, up to their rank in that school. No recipe in the load
 # order made any of the 76 college tomes the dungeon loot hands out
 # (game\gamemode\dungeon-loot.ts TOMES), and Skyrim's writing table
 # (WriteTableStanding, FURN 0xEA33B) is furniture that makes nothing: its
-# workbench type is none. So the desk is that table's mesh, bounds, keywords
-# and flags, made a bench that makes things from a recipe list under
-# Thornswood's own keyword, the way the woodworking bench is Hearthfire's
-# carpenter bench. Read off Skyrim.esm on 7 December 2026: bounds
-# (-26, -28, -11, 26, 90, 66), keywords FurnitureSpecial, isWritingTable and
-# RaceToScale, flags 0x0002, markers 0x40000001. The isWritingTable keyword
-# is kept for the writing animation; no recipe in the load order names it,
-# so the bench table finds the desk by Thornswood's keyword alone.
+# workbench type is none (read off Skyrim.esm on 7 December 2026). So the desk
+# is Skyrim's writing furniture made a bench that makes things from a recipe
+# list under Thornswood's own keyword, the way the woodworking bench is
+# Hearthfire's carpenter bench; which furniture, below. No recipe in the load
+# order names its writing keyword, so the bench table finds the desk by
+# Thornswood's keyword alone.
 #
 # Each tome is one Roll of Paper, one Inkwell and one soul gem, the gem a size
 # up with the spell's rank: Petty for novice, Lesser for advanced, Greater for
@@ -1329,12 +1331,27 @@ HAGRAVEN_ALTAR_BOUNDS = (-37, -15, -5, 17, 15, 115)
 # game\gamemode\spell-tomes.ts reads them: its half cost perk.
 # game\tests\test-4672-mage-tomes.js holds the three tables together.
 # Form ids 0x5024000 on, a range no version of this plugin used.
+#
+# The desk somebody writes at is Skyrim's writing chair (14 and 22 December
+# 2026). WriteTableStanding.nif turned out to be an editor marker with nothing
+# drawn, which Skyrim stands against a static table, so a bench wearing it
+# could be neither seen nor pressed. Skyrim's writer sits instead in
+# CommonWritingChair01LR (FURN 0xEAA4C) set at a desk, read on the box on 22
+# December 2026: the mesh Furniture\Common\CommonChair01.nif, bounds
+# (-62, -20, 0, 62, 64, 98), keywords isWritingChair (the writing animation),
+# FurnitureSpecial and RaceToScale, no flags, markers 0x40000001, one marker
+# of type sit entered from the front, left and right (FNPR 1, 0x0D) with its
+# front switched off (marker 0, NAM0 0x0001), as the desk stands there. The
+# desk is that chair made a bench, and scripts\dev\Build-StationSites.py
+# sets it at the study desk of each College hall where Skyrim sets this chair
+# at its NobleDesk01.
 WRITING_DESK_KEYWORD = 0x5024000
 WRITING_DESK = 0x5024001
-WRITING_DESK_MODEL = 'Furniture\\WriteTableStanding.nif'
-WRITING_DESK_BOUNDS = (-26, -28, -11, 26, 90, 66)
-WRITING_DESK_FLAGS = 0x0002
-IS_WRITING_TABLE = 0x000EA33C   # isWritingTable, Skyrim's writing table's
+WRITING_DESK_MODEL = 'Furniture\\Common\\CommonChair01.nif'
+WRITING_DESK_BOUNDS = (-62, -20, 0, 62, 64, 98)
+IS_WRITING_CHAIR = 0x000EAA4B   # isWritingChair, Skyrim's writing chair's
+WRITING_DESK_ENTRY = bytes([1, 0, 0x0D, 0])   # sit; front, right and left
+WRITING_DESK_FRONT_OFF = struct.pack('<HH', 0, 0x0001)   # NAM0: its front
 PAPER = 0x00033761              # Skyrim's Roll of Paper (PaperRoll)
 INKWELL = 0x0004C3C6            # Skyrim's Inkwell (Inkwell01)
 # PAPER AND INK (#8423). Patrick, 7 December 2026, A on #8423: a Haberdasher
@@ -1837,13 +1854,17 @@ def acti(fid, edid, box, name, model):
                                      (b'FULL', zstr(name)), (b'MODL', zstr(model))])
 
 
-def bench(fid, edid, box, name, model, kws, flags=0, skill=0xFF):
-    """A bench that makes things from a recipe list, used by people."""
+def bench(fid, edid, box, name, model, kws, flags=0, skill=0xFF, entry=BENCH_ENTRY, off=None):
+    """A bench that makes things from a recipe list, used by people. entry:
+    its marker's type and the sides it is entered from (FNPR); off: the
+    sides of marker 0 switched off (ENAM and NAM0), as Skyrim's furniture
+    carries them."""
+    marker = [(b'ENAM', struct.pack('<i', 0)), (b'NAM0', off)] if off is not None else []
     return own_record(b'FURN', fid, [
         (b'EDID', zstr(edid)), (b'OBND', bounds(box)), (b'FULL', zstr(name)),
         (b'MODL', zstr(model))] + keywords(kws) + [
         (b'FNAM', struct.pack('<H', flags)), (b'KNAM', struct.pack('<I', ACTOR_TYPE_NPC)),
-        (b'MNAM', BENCH_MARKERS), (b'WBDT', bytes([1, skill])), (b'FNPR', BENCH_ENTRY)])
+        (b'MNAM', BENCH_MARKERS), (b'WBDT', bytes([1, skill]))] + marker + [(b'FNPR', entry)])
 
 
 def vein_script(ore):
@@ -1871,8 +1892,8 @@ def writing_desk_records():
     out = [
         kywd(WRITING_DESK_KEYWORD, 'ThornswoodCraftingWritingDesk'),
         bench(WRITING_DESK, 'ThornswoodCraftingWritingDeskWorkbench', WRITING_DESK_BOUNDS, 'Writing Desk',
-              WRITING_DESK_MODEL, (FURNITURE_SPECIAL, IS_WRITING_TABLE, RACE_TO_SCALE, WRITING_DESK_KEYWORD),
-              flags=WRITING_DESK_FLAGS),
+              WRITING_DESK_MODEL, (IS_WRITING_CHAIR, FURNITURE_SPECIAL, RACE_TO_SCALE, WRITING_DESK_KEYWORD),
+              entry=WRITING_DESK_ENTRY, off=WRITING_DESK_FRONT_OFF),
     ]
     for fid, edid, tome, rank in TOME_RECIPES:
         out.append(cobj(fid, edid, [(PAPER, 1), (INKWELL, 1), (TOME_SOUL_GEM[rank], 1)], tome,
@@ -2116,6 +2137,7 @@ def quality_wanted(plugin_masters, plugin_name, names):
         names.setdefault('%x:%s' % (item & 0xFFFFFF, plugin_name), name)
     out = [(local_fid(quality['burnt'], plugin_masters, plugin_name), BURNT_MEAL_EDID, BURNT_MEAL_NAME,
             BURNT_MEAL_LOOK, BURNT_EFFECT)]
+    edids = set()
     for plain, fine in sorted(quality.get('fine', {}).items(), key=lambda kv: kv[1]):
         if plain in seasoned:
             row = seasoned[plain]
@@ -2132,6 +2154,11 @@ def quality_wanted(plugin_masters, plugin_name, names):
         edid = 'ThornswoodFoodFine' + ''.join(w[:1].upper() + w[1:] for w in
                                                ''.join(c if c.isalnum() else ' '
                                                        for c in name.replace("'", '')).split())
+        # Two dishes of one name, a salmon steak of the salmon meat and one of
+        # the whole salmon, are two records: the later one carries its id too.
+        if edid in edids:
+            edid += plain.split(':')[0]
+        edids.add(edid)
         out.append((local_fid(fine, plugin_masters, plugin_name), edid, 'Fine ' + name, plain, FINE_EFFECT))
     cooked = cooked_dishes()
     if set(cooked) != set(quality['fine']):
@@ -3099,6 +3126,23 @@ def placements_in(kids, cell=None):
         elif k.tag in (b'REFR', b'ACHR'):
             out.append((k, kids, cell))
     return out
+
+
+def misplaced(tree, rooms, due):
+    """What the plugin's placements get wrong against due, each form id there
+    must be: (the record, its cell). The rooms are the dungeon tiers' own,
+    whose placements are held record by record. A line for each placement
+    that is missing, is one too many, or is not its record in its cell."""
+    there = {r.fid: (r, cell) for r, _, cell in placements_in(tree) if cell not in rooms}
+    lines = []
+    for f in sorted(set(there) | set(due)):
+        if f not in due:
+            lines.append('0x%07X stands in cell 0x%07X, and nothing asked for it' % (f, there[f][1]))
+        elif f not in there:
+            lines.append('0x%07X is not in cell 0x%07X' % (f, due[f][1]))
+        elif (there[f][0].flags, there[f][0].data, there[f][1]) != (due[f][0].flags, due[f][0].data, due[f][1]):
+            lines.append('0x%07X is not the placement asked for in cell 0x%07X' % (f, due[f][1]))
+    return lines
 
 
 def find_cell(kids, fid):
@@ -4099,18 +4143,18 @@ def main():
     if other_server_in_header(head):
         problems.append('the header carries the other server\'s name or a short form of it')
     now = dict((r.fid, r) for r in after)
-    for r in records + ferry_cells + tier_records:
+    for r in records + ferry_cells + tier_records + outside_records:
         got = now.get(r.fid)
         if got is None or (got.tag, got.flags, got.extra, got.data) != (r.tag, r.flags, r.extra, r.data):
             problems.append('%s 0x%07X does not read back as it was built' % (r.tag.decode(), r.fid))
     if orphan_groups(tree):
         problems.append('a cell or world group is left without its record')
-    # THE PLACEMENTS ARE THE STATION TABLE'S, each in its cell, and no other.
-    tier_rooms = {c.fid for c in tier_records if c.tag == b'CELL'}
-    there = dict((r.fid, (r, cell)) for r, parent, cell in placements_in(tree) if cell not in tier_rooms)
-    if sorted(there) != sorted(want) or any(there[f][0].data != want[f].data or there[f][1] != want_cell[f]
-                                            for f in want):
-        problems.append("the placements are not the station table's, each in its cell")
+    # THE PLACEMENTS ARE THE STATION TABLE'S AND WHAT THE DUNGEONS TAKE OUT
+    # OF THE WORLD (#8854), each in its cell, and no other.
+    due = {f: (want[f], want_cell[f]) for f in want}
+    due.update({r.fid: (r, c) for r, c in zip(outside_records, [c for _, c, _, kids in tier_outside for _ in kids])})
+    problems += ['a placement is wrong: ' + line
+                 for line in misplaced(tree, {c.fid for c in tier_records if c.tag == b'CELL'}, due)]
     # NOTHING SALVAGED (#2553), but the four kiln recipes and the pickaxe and
     # the axe, every field of which the rulebook states (the register's
     # sameByDesign says which line), and nothing the register says left
@@ -4124,7 +4168,8 @@ def main():
     print('  ok    %d records, every form id once, the header says %d with its %d groups'
           % (len(after), header_count(tree), header_count(tree) - len(after)))
     print('  ok    every record reads back as it was built')
-    print("  ok    the %d placements are the station table's, each in its cell" % len(want))
+    print("  ok    the %d placements are the station table's and the %d things a dungeon takes out of the world, "
+          "each in its cell" % (len(want), len(outside_records)))
     print('  ok    no salvaged record, nothing retired, and no record or header carries the other server\'s name')
     sha = hashlib.sha256(out).hexdigest()
     print('  %s bytes, sha256 %s' % (format(len(out), ','), sha))

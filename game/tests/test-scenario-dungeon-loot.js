@@ -34,7 +34,9 @@
        first search, said once, and a second search is silence (#5477). A
        draugr whose every roll missed still carries one common supply
        (#6715) and says so once. Standing back up clears it, and the next
-       life is a new roll. A person's body is not searched.
+       life is a new roll. A person's body is not searched. A draugr out in
+       the world, where no table drop applies, carries bone meal, never the
+       mixed pile's food (#8604).
     F  A restart: the chest's rest and the searched body are as they were.
     G  Three tier 1 runs (#8103). Cara's first chest in the cave starts a
        run and a second chest there keeps it. The first chest, full again,
@@ -97,7 +99,12 @@ w.record(DRAUGR_BASE, 'NPC_');
 const BANDIT = w.ref(w.idOf('15a56:Skyrim.esm'), { base: BANDIT_BASE, type: 'NPC_', cell: CAVE, pos: [0, 200, 0] });
 const DRAUGR = w.ref(w.idOf('1006ac:Skyrim.esm'), { base: DRAUGR_BASE, type: 'NPC_', cell: CAVE, pos: [0, 260, 0] });
 const CABIN_BANDIT = w.ref(w.idOf('10de80:Skyrim.esm'), { base: BANDIT_BASE, type: 'NPC_', cell: PINEWATCH, pos: [-1739, -426, 385] });
-[BANDIT, DRAUGR, CABIN_BANDIT].forEach(function (n) { Object.assign(w.row(n), { profileId: -1, percentages: { health: 1, magicka: 1, stamina: 1 } }); });
+// A draugr outside every tier room, its race the one Skyrim gives it.
+const OUT = '3c:Skyrim.esm';
+const OUT_BASE = '4a04e:Skyrim.esm';
+w.record(OUT_BASE, 'NPC_', { race: 'd53:Skyrim.esm' });
+const OUT_DRAUGR = w.ref(w.idOf('9ff20:Skyrim.esm'), { base: OUT_BASE, type: 'NPC_', cell: OUT, pos: [0, 0, 0] });
+[BANDIT, DRAUGR, CABIN_BANDIT, OUT_DRAUGR].forEach(function (n) { Object.assign(w.row(n), { profileId: -1, percentages: { health: 1, magicka: 1, stamina: 1 } }); });
 
 const BOB = w.person(0xff001500, { profileId: 1000, name: 'Bob', cell: CAVE, pos: [40, 0, 0], inventory: { entries: [] } });
 const ALDIS = w.person(0xff001501, { profileId: 1001, name: 'Aldis', cell: CAVE, pos: [40, 40, 0], inventory: { entries: [] } });
@@ -253,6 +260,15 @@ gold = w.count(BOB, GOLD);
 search(ALDIS, BOB);
 yes('E5 a person\'s body is not searched', w.heardSince(BOB, m).length === 0 && w.count(BOB, GOLD) === gold && !ledger().entries[w.descOf(ALDIS)]);
 w.respawn(ALDIS);
+
+stand(BOB, OUT, [40, 0, 0]);
+w.dice(0.99);
+w.die(OUT_DRAUGR, BOB, null);
+w.dice(null);
+m = w.heard(BOB).length;
+search(OUT_DRAUGR, BOB);
+yes('E6 a draugr outside a dungeon whose every roll missed carries bone meal, not the mixed pile\'s food (#8604) (' + w.heardSince(BOB, m).join(' | ') + ')',
+    /^You take .*bone meal off the body\.$/.test(w.heardSince(BOB, m).join(' | ')));
 
 // ------------------------------------------------------------- F. restart --
 stand(BOB, CAVE, [40, 0, 0]);

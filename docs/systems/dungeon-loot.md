@@ -22,6 +22,7 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 - [How many go in](#how-many-go-in)
 - [How a place is found](#how-a-place-is-found)
 - [What opens](#what-opens)
+- [Champions of a tier 5 place](#champions-of-a-tier-5-place)
 - [Spell tomes](#spell-tomes)
 - [Dungeon exclusive](#dungeon-exclusive)
 - [One of a kind](#one-of-a-kind)
@@ -29,6 +30,7 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 - [Bodies](#bodies)
 - [Puzzles](#puzzles)
 - [Traps](#traps)
+- [Werewolves](#werewolves)
 - [Where this is](#where-this-is)
 
 ## The door asks first
@@ -330,8 +332,9 @@ gear is the designer's):
 
 The type is Skyrim's own word for the place, read from its location when
 the population catalogue is built; a room with none takes the type of the
-enemies kept in it, and a tier copy takes its original's. Bodies draw
-from the mixed pile. Decided by Patrick on 6 December 2026 (#8104).
+enemies kept in it, and a tier copy takes its original's. A
+person's body draws from the mixed pile, and any other body from its own
+list ([Bodies](#bodies)). Decided by Patrick on 6 December 2026 (#8104).
 
 No potion is in the pile. A bottle the alchemy lab brews is a new form,
 never one of Skyrim's potion records, so a potion found here was one
@@ -341,6 +344,27 @@ fungal pod and eye of sabre cat for healing, red mountain flower for
 magicka, purple mountain flower for stamina, snowberries for fire and
 glowing mushroom for shock. Decided by Patrick on 26 October 2026
 (#3470).
+
+## Champions of a tier 5 place
+
+A tier 5 place is cleared once (Patrick, 6 December 2026: "Once a tier 5
+dungeon is completed by a group, the location is cleared", and its
+rewards "make adventurers into legends with champion's titles,
+reputation"). It is cleared when nothing that fights is left standing in
+its tier 5 rooms: every enemy and every animal kept there, its boss among
+them. The death of the last of those is the clear; a death of anything
+else there is not. Everybody standing in those rooms at that moment, on their feet or
+down, becomes its champion:
+
+- the title Champion of the place, for example Champion of Labyrinthian;
+- 1 renown, the reputation, for each tier 5 place they cleared.
+
+Both are the character's. The look prompt and Near you on P show the
+titles and the renown under the name, to a stranger too: the name stays
+Stranger until you are friends, but the fame is known. Each champion is
+told at the clear. The place stays cleared after that, and a later run
+there makes nobody a champion. The server keeps which places are cleared
+and when, and names nobody in that record.
 
 ## Spell tomes
 
@@ -442,10 +466,36 @@ December 2026, #8854).
   a gem, silver or gold, or burial salts its tier reaches.
 - A bandit carries its tier's urn gold and one thing from a bandit
   hideout's pile, which can be a piece of gear.
+- Every other kind in the list below carries one thing from its row that
+  the tier reaches.
 
-A skeleton or a draugr is known by its race, a bandit by the name Skyrim
-gives its record. Any other body, and every body outside a room with a
-tier, uses the piles below.
+A bandit is known by the name Skyrim gives its record, and every other
+kind by its race. People who are not bandits, giants, rieklings, and
+every body outside a room with a tier use the odds further down.
+
+What a body carries fits what it was (#8604). Food comes only off
+somebody who eats: a person, a giant or a riekling, whose bodies draw from
+the mixed pile. Everything else has a list of its own, in a dungeon and
+out of one:
+
+- A skeleton, a draugr or a dragon priest: bone meal, silver, gold, gems
+  and burial salts, and rings and necklaces as gear.
+- A Falmer: chaurus chitin, ore, dwarven metal, gems and salts, and Falmer
+  gear.
+- A dwarven machine: dwarven metal, ingots, ore, gems, salts and soul gems,
+  and dwarven gear.
+- A vampire: petty soul gems, deathbell, nightshade, silver, gold, gems and
+  salts, and jewellery and robes.
+- A hagraven: bone meal, imp stool, deathbell, nightshade, soul gems and
+  salts.
+- A spriggan: mushrooms, snowberries and mountain flowers.
+- An atronach, a wisp, a wraith, an ash spawn, a gargoyle and the like:
+  soul gems and salts.
+- Any other creature that is not a hunter carcass: bone meal and leather
+  strips.
+
+A tome comes only off a person, one of the dead, a vampire or a hagraven,
+and a burial piece only off a person or one of the dead.
 
 No body is ever empty (Patrick, 26 Nov 2026: "nothing should ever drop
 nothing atleast something small or common or whatever"). A roll that
@@ -461,7 +511,8 @@ A bandit camp enemy or a giant camp enemy carries a little:
 - 2 in 1000, a master tome or a burial piece
 
 Any other dead body is stingy, and when none of these comes up it
-carries one common supply. Anything good on it is rare:
+carries one common supply. Each of these is drawn from that body's own
+list. Anything good on it is rare:
 
 - 20 in 100, 1 to 4 gold
 - 12 in 100, one common supply
@@ -560,6 +611,20 @@ or lengthen the rest: the time it comes back is saved with it.
 
 Anything else the game breaks the same way comes back by the same rest, such
 as a web somebody cut.
+
+## Werewolves
+
+Only silver keeps a werewolf down (#9579). A blow from a silver weapon
+never heals. Every other blow does: once no blow has landed on the werewolf
+for 4 seconds, it mends 2% of its health a second, up to what its silver
+wounds have left it. A steady fight with iron still kills it in its 14
+blows, as long as the blows keep coming. Step back, and it closes up.
+
+A silver weapon is one that carries Skyrim's silver keyword: the silver
+sword and greatsword, and any other weapon made of silver. This is for the
+werewolves the server runs, in dungeons and in the world. A new werewolf
+starts whole. The server measures each blow the way it measures the
+perks' blows, and the mending is in `game/gamemode/werewolf-wounds.ts`.
 
 ## Where this is
 
