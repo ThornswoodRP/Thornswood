@@ -30,7 +30,7 @@ function yes(what, cond, why) {
 }
 
 const source = fs.readFileSync(path.join(ROOT, 'game', 'gamemode', 'npc-server-runtime.ts'), 'utf8');
-const found = /  const SIGHT=\d+;\n  function hostile\(a,b,d\) \{[\s\S]*?\n  \}\n/.exec(source);
+const found = /  const SIGHT=\d+;\n  function hostile\(a,b,d,held\) \{[\s\S]*?\n  \}\n/.exec(source);
 yes('the runtime has hostile(a,b,d) with its SIGHT distance', !!found);
 // Everything below needs hostile(); without it the one FAIL above stands.
 function run() {
@@ -82,6 +82,14 @@ function run() {
   const deer = { isHuman: false, aggression: 0, aggroRadius: [0, 0, 1500], factions: [{ id: PREY, rank: 0 }] };
   yes('a deer (attack 1500, warn or attack 0) counts a person 1400 away, so it flees by its confidence',
       hostile(deer, person, 1400) === true);
+
+  // #8641: the radius starts a fight or a flight; one already held (held)
+  // is not ended by the actor leaving the radius, only by friendship here.
+  yes('a flight the radius started is held 1600 away, outside the radius',
+      hostile(deer, person, 1600, true) === true);
+  yes('but a new one is not started there', hostile(deer, person, 1600) === false);
+  yes('and friendship ends a held one',
+      hostile(deer, Object.assign({}, person, { factions: [{ id: PREY, rank: 0 }] }), 100, true) === false);
 
   const bandit = { isHuman: false, aggression: 2, aggroRadius: [0, 0, 0], factions: [{ id: BANDIT, rank: 0 }] };
   yes('a Very Aggressive bandit still attacks a Neutral person within sight', hostile(bandit, Object.assign({}, person, { factions: [] }), 1100) === true);

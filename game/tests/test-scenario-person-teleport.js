@@ -8,10 +8,12 @@ const standIn=require('../../tests/stand-in-server.js');
 const t=standIn.checks(),yes=t.yes;
 for(const server of ['dev','main']) {
   const w=standIn.world({name:'6757-tpto-'+server,settings:{thornswoodServer:server,
-    thornswoodPlaytesters:[102],thornswoodAdmins:[103]}});
+    thornswoodPlaytesters:[102],thornswoodAdmins:[103],thornswoodDevs:[106]}});
   const actors=[101,102,103,104,105].map((profileId,i)=>w.person(0xff006750+i,
     {profileId,name:['Guest','Tester','Admin','Alia West','Alia East'][i],cell:'3c:Skyrim.esm',pos:[1000+i*100,0,0]}));
-  const [GUEST,TESTER,ADMIN,WEST]=actors;
+  const [GUEST,TESTER,ADMIN,WEST,EAST]=actors;
+  const STAFF=w.person(0xff006755,{profileId:106,name:'Staff',cell:'3c:Skyrim.esm',pos:[1600,0,0]});
+  actors.push(STAFF);
   yes(server+': whole gamemode loads',w.boot());
   if(!w.loaded()){t.done(w);continue;}
   actors.forEach(w.arrive);w.run(30000);
@@ -68,5 +70,44 @@ for(const server of ['dev','main']) {
     api.command({proven:true},'/tpto',['/tpto','Admin'],102,ADMIN);
     yes(server+': direct calls cannot bypass proof or substitute the caller actor',at(TESTER)===before&&/proved|own current/.test(w.heardSince(TESTER,notes).join('\n')));
   }
+  const help=ask(ADMIN,'/help');
+  yes(server+': /help shows staff movement, moderation and admin commands',
+    ['/to','/goto','/bring','/pk','/unpk'].every(word=>help.includes(word)));
+  const staffHelp=ask(STAFF,'/help');
+  yes(server+': /help shows staff tools and leaves admin tools to admins',
+    staffHelp.includes('/to')&&staffHelp.includes('/pk')&&!staffHelp.includes('/unpk'));
+  yes(server+': staff tools stay out of playtester and ordinary help',
+    [TESTER,GUEST].every(actor=>!/\/to\b|\/bring\b|\/pk\b|\/unpk\b/.test(ask(actor,'/help'))));
+  yes(server+': staff can move themselves to a character number',
+    /Sent to Alia West/.test(ask(ADMIN,'/to #104'))&&at(ADMIN)===at(WEST));
+  yes(server+': staff can move another person to a character number',
+    /Sent Alia West to Alia East/.test(ask(ADMIN,'/to Alia West #105'))&&at(WEST)===at(EAST));
+  yes(server+': staff can move an online number to a named place',
+    /Sent Alia West to Whiterun/.test(ask(ADMIN,'/to #104 whiterun'))&&at(WEST)!==at(EAST));
+  yes(server+': staff can bring a named person to themselves with /to here',
+    /Sent Alia East to Admin/.test(ask(ADMIN,'/to Alia East here'))&&at(EAST)===at(ADMIN));
+  yes(server+': staff can move themselves to a multi-word place',
+    /Sent to Whiterun/.test(ask(ADMIN,'/to whiterun inn'))&&at(ADMIN)!==at(EAST));
+  const positions=actors.map(at).join('|');
+  yes(server+': /to rejects an ambiguous source and destination and accepts an exact number',
+    /character number/i.test(ask(ADMIN,'/to Alia whiterun'))&&
+    /character number/i.test(ask(ADMIN,'/to #104 Alia'))&&actors.map(at).join('|')===positions);
+  yes(server+': /to does not let non-staff move a character',
+    /not yours/.test(ask(TESTER,'/to #104 #105'))&&actors.map(at).join('|')===positions);
+  yes(server+': /to refuses an invalid character number',
+    /character number/i.test(ask(ADMIN,'/to #oops whiterun'))&&actors.map(at).join('|')===positions);
+  const staffBefore=at(ADMIN);
+  staff.command({proven:false},'/to',['/to','whiterun'],103,ADMIN,()=>true);
+  staff.command({proven:true},'/to',['/to','whiterun'],103,WEST,()=>true);
+  yes(server+': /to rejects an unproven caller or another actor as caller',at(ADMIN)===staffBefore);
+  staff.state.frozen[103]={desc:'3c:Skyrim.esm',pos:[1000,0,0],rot:[0,0,0],by:106};
+  yes(server+': /to cannot move oneself out of a freeze',/frozen/.test(ask(ADMIN,'/to #104'))&&at(ADMIN)===staffBefore);
+  delete staff.state.frozen[103];
+  cuffs.cuffedBy=()=>({bound:true});
+  yes(server+': /to cannot move oneself while cuffed',/cuffed/.test(ask(ADMIN,'/to #104'))&&at(ADMIN)===staffBefore);
+  cuffs.cuffedBy=oldCuff;
+  yes(server+': /goto and /bring still accept exact character numbers',
+    /Sent to Alia West/.test(ask(ADMIN,'/goto #104'))&&at(ADMIN)===at(WEST)&&
+    /Brought Alia East/.test(ask(ADMIN,'/bring #105'))&&at(EAST)===at(ADMIN));
   t.done(w);
 }

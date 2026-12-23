@@ -20,8 +20,8 @@
 //      ten minutes at most;
 //   3. the records' rules and the plan for one record, the cases #2994's
 //      test held Set-BuildRunners.ps1 to: a listed runner without the label
-//      gets it, a VPS runner or an off-box runner the record does not list
-//      loses it, a right one is left alone, a listed runner GitHub does not
+//      gets it, a VPS runner the record does not list or a runner the box
+//      does not number (One's, #9159) loses it, a right one is left alone, a listed runner GitHub does not
 //      have is named, and a record whose runners GitHub has none of, one
 //      that names a label every runner carries, lists no runners, or names a
 //      label another record names, stops; and a label of our own that no
@@ -214,19 +214,15 @@ const p = admin.planLabels(rec4, mixed);
 const did = (name) => (p.changes.find(c => c.name === name) || {}).do;
 yes('a listed runner without the label gets it', did('thornswood-vps-2') === 'put on');
 yes('a VPS runner the record does not list loses it', did('thornswood-vps-5') === 'take off');
-yes('  and so does an off-box runner, which never takes box jobs', did('thornswood-pr-one') === 'take off');
+yes('  and so does a runner the box does not number, which never takes box jobs', did('thornswood-pr-one') === 'take off');
 yes('a runner that is right is left alone', !did('thornswood-vps') && !did('thornswood-vps-3') && p.changes.length === 3);
 yes('a listed runner GitHub does not have is named', p.lines.some(l => /runner 4 is in records\/build-runners\.json but not registered/.test(l)));
 yes('  and nothing is refused', p.refuse === '');
-// Build runners on One (26 Oct 2026): named in offBox, an off-box runner keeps it,
-// but never one that carries thornswood-vps too.
-const recOne = Object.assign({}, rec4, { offBox: ['thornswood-pr-one', 'thornswood-pr-one-2'] });
-const withVps = mixed.concat([runner(41, 'thornswood-pr-one-2', ['self-hosted', 'Windows', 'thornswood-pr', 'thornswood-vps', 'thornswood-build'])]);
-const pOne = admin.planLabels(recOne, withVps);
-const didOne = (name) => (pOne.changes.find(c => c.name === name) || {}).do;
-yes('an off-box runner the record names by name keeps the label', !didOne('thornswood-pr-one'));
-yes('  but not one that also carries thornswood-vps', didOne('thornswood-pr-one-2') === 'take off');
-yes('an off-box name with no runner under it is named', admin.planLabels(Object.assign({}, rec4, { offBox: ['thornswood-pr-one-5'] }), mixed).lines.some(l => /off-box runner thornswood-pr-one-5 is in/.test(l)));
+// One's runners and the offBox list that named them went with One's runner
+// drive (#9098, #9159): a record that still says offBox keeps no label on one.
+const pOne = admin.planLabels(Object.assign({}, rec4, { offBox: ['thornswood-pr-one'] }), mixed);
+yes('a runner the box does not number loses the label, whatever a record still says of it',
+  (pOne.changes.find(c => c.name === 'thornswood-pr-one') || {}).do === 'take off' && !pOne.lines.some(l => /thornswood-pr-one/.test(l)));
 yes('a record whose runners GitHub has none of is refused', /never comes/.test(admin.planLabels({ file: 'r', label: 'thornswood-build', runners: [9] }, mixed).refuse));
 yes('runner numbers: thornswood-vps is 1, thornswood-vps-<n> is n, anything else none',
   admin.runnerNumber('thornswood-vps') === 1 && admin.runnerNumber('thornswood-vps-7') === 7 && admin.runnerNumber('thornswood-pr-one') === 0 && admin.runnerNumber('thornswood-vps-x') === 0);
@@ -238,8 +234,6 @@ yes('  and one naming self-hosted', /every runner carries/.test(stops([{ file: '
 yes('a record listing no runners stops', /lists no runners/.test(stops([{ file: 'r', label: 'thornswood-x', runners: [] }])));
 yes('two records naming one label stop', /both name/.test(stops([rec4, Object.assign({}, light3, { label: 'thornswood-build' })])));
 yes('a label that is not one lower case word stops', /one lower case word/.test(stops([{ file: 'r', label: 'a b', runners: [1] }])));
-yes('an off-box name that is not thornswood-pr-* stops', /not thornswood-pr-/.test(stops([Object.assign({}, rec4, { offBox: ['thornswood-vps-9'] })])));
-yes('an off-box name listed twice stops', /off-box runner twice/.test(stops([Object.assign({}, rec4, { offBox: ['thornswood-pr-one', 'thornswood-pr-one'] })])));
 yes('a runner number below 1 stops', /number from 1/.test(stops([{ file: 'r', label: 'thornswood-x', runners: [0] }])));
 // #4033: a label no record names comes off, whoever carries it.
 const left = admin.planLeftovers([rec4], [

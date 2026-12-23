@@ -179,9 +179,9 @@ try {
     # CI's engine build of the pin, standing in: absent until a case puts the
     # client in it, so no stage reaches GitHub.
     $engineDist = Join-Path $Scratch 'engine-ci\build\dist\client'
-    function Stage([string]$Channel = 'dev') {
+    function Stage([string]$Channel = 'dev', [string]$Locked = 'Box') {
         $oldE = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-        try { $out = (& $Shell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $rel 'New-FeedRoot.ps1') -Channel $Channel -Root $root -SiteDir $site -ClientRecord $clientRec -EngineDist $engineDist 2>&1 | Out-String); $code = $LASTEXITCODE }
+        try { $out = (& $Shell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $rel 'New-FeedRoot.ps1') -Channel $Channel -Root $root -SiteDir $site -ClientRecord $clientRec -EngineDist $engineDist -Locked $Locked 2>&1 | Out-String); $code = $LASTEXITCODE }
         finally { $ErrorActionPreference = $oldE }
         # Squashed: the refusal is an error record, which PowerShell wraps at the
         # console's width (a word can break across two lines) on a runner.
@@ -211,6 +211,42 @@ try {
     $r = Stage
     Yes 'an asset whose bytes are not its name is refused' ($r.Code -ne 0 -and $r.Out -match 'body\.nif could not be staged')
     Put (Join-Path $assets $sTwo) $two
+
+    # THE LOCKED FILES (#4571): a body the ship root builds is not at the open
+    # assets but in the channel's locked folder. -Locked Box (Ship -FromFeed)
+    # takes it from there, held to its sha256; -Locked Skip (the merge release)
+    # leaves it out of Game. Either way record\locked.json lists it.
+    [byte[]]$lockedBody = Utf8 "a built body`r`n"; $sLocked = ShaBytes $lockedBody
+    $lockedRel = 'Data\meshes\actors\character\character assets\femalebody_0.nif'
+    Put (Join-Path $site "feed-dev\locked\$sLocked") $lockedBody
+    $lm = [ordered]@{ ':record:files' = '1' }
+    $lm['Data\Platform\Plugins\chat.js'] = ('{0}:{1}' -f $one.Length, $sOne)
+    $lm['Data\Meshes\body.nif'] = ('{0}:{1}' -f $two.Length, $sTwo)
+    $lm[$lockedRel] = ('{0}:{1}' -f $lockedBody.Length, $sLocked)
+    Set-Feed (Asset (Utf8 (([pscustomobject]$lm) | ConvertTo-Json)))
+    $r = Stage
+    Yes ("locked: Box takes the built body from the locked folder (exit {0})" -f $r.Code) ($r.Code -eq 0 -and (ShaFile (Join-Path $root "Game\$lockedRel")) -eq $sLocked)
+    if ($r.Code -ne 0) { Write-Host $r.Out -ForegroundColor DarkGray }
+    $ld = if (Test-Path -LiteralPath (Join-Path $root 'record\locked.json')) { [IO.File]::ReadAllText((Join-Path $root 'record\locked.json')) | ConvertFrom-Json } else { $null }
+    Yes '  and record\locked.json lists it, path, size and sha256' ($ld -and @($ld.files).Count -eq 1 -and @($ld.files)[0].path -eq $lockedRel.Replace('\', '/') -and
+        @($ld.files)[0].sha256 -eq $sLocked -and [int64]@($ld.files)[0].size -eq $lockedBody.Length)
+    $r = Stage 'dev' 'Skip'
+    Yes '  Skip takes it out of Game and fetches nothing' ($r.Code -eq 0 -and -not (Test-Path -LiteralPath (Join-Path $root "Game\$lockedRel")) -and $r.Out -match 'listed only, not fetched')
+    $ld = if (Test-Path -LiteralPath (Join-Path $root 'record\locked.json')) { [IO.File]::ReadAllText((Join-Path $root 'record\locked.json')) | ConvertFrom-Json } else { $null }
+    Yes '  and still lists it' ($ld -and @($ld.files).Count -eq 1 -and @($ld.files)[0].sha256 -eq $sLocked)
+    Remove-Item -LiteralPath (Join-Path $site "feed-dev\locked\$sLocked") -Force
+    Put (Join-Path $assets $sLocked) $lockedBody
+    $r = Stage
+    Yes '  a locked file is never taken from the open assets: refused when only they have it' ($r.Code -ne 0 -and $r.Squashed -match 'femalebody_0\.nifcouldnotbestaged' -and
+        -not (Test-Path -LiteralPath (Join-Path $root "Game\$lockedRel")))
+    Remove-Item -LiteralPath (Join-Path $assets $sLocked) -Force
+    Put (Join-Path $site "feed-dev\locked\$sLocked") 'not the body'
+    $r = Stage
+    Yes '  nor one whose bytes are not its name' ($r.Code -ne 0 -and $r.Squashed -match 'isnotthebytesitsnamesays')
+    Remove-Item -LiteralPath (Join-Path $site "feed-dev\locked\$sLocked") -Force
+    Set-Feed (New-Record $true)
+    $r = Stage
+    Yes '  and a record with none lists none' ($r.Code -eq 0 -and ([IO.File]::ReadAllText((Join-Path $root 'record\locked.json')) | ConvertFrom-Json).files.Count -eq 0)
 
     # The client the checkout records, when the last release carried another
     # build (#2983): main's release has the old client, and the recorded one

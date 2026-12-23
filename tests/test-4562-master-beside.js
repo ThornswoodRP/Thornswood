@@ -19,6 +19,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 const REPO = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
 const src = require('./gamemode-tables.js').joined(fs.readFileSync(path.join(REPO, 'game', 'gamemode.js'), 'utf8')).split(CR).join('');
@@ -53,7 +54,7 @@ if (!(RULES && CHARACTER && SOCIAL && SOCIAL_CMDS && WORK)) { done(); return; }
 const store = {};
 const online = [];
 const logged = [];
-const mp = {
+const mp = standInEngine({
   makeProperty: function () { },
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -61,9 +62,9 @@ const mp = {
     return Object.prototype.hasOwnProperty.call(p, key) ? JSON.parse(p[key]) : undefined;
   },
   set: function (id, key, value) { (store[id] = store[id] || {})[key] = JSON.stringify(value); }
-};
+});
 const ctx = {
-  mp: mp, JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, Math: Math, Date: Date,
+  require, mp: mp, JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, Math: Math, Date: Date,
   isFinite: isFinite, parseInt: parseInt,
   console: { log: function () { }, error: function () { } },
   guard: function (name, fn) { return fn; },

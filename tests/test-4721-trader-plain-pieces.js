@@ -143,10 +143,10 @@ yes('P  the trader asks the spoilage block\'s ownName for food\'s names',
   const offer = s.view().offers.find((o) => o.name === 'Iron Sword');
   yes('V  only the two plain swords count as carried', offer.carried === 2 && offer.maxSell === 2, JSON.stringify(offer));
   yes('V  only the two plain swords on the shelf are for sale', offer.stock === 2, JSON.stringify(offer));
-  const note = s.view().keptNote;
+  const kept = s.view().kept;
   yes('V  the panel names each piece that stays in the pack',
-    /only plain pieces/.test(note) && ['Iron Sword (85%)', 'Iron Sword (enchanted)', 'Iron Sword (Masterwork)', 'Iron Sword (worn on you)']
-      .every((w) => note.includes(w)), note);
+    ['Iron Sword (85%)', 'Iron Sword (enchanted)', 'Iron Sword (Masterwork)', 'Iron Sword (worn on you)']
+      .every((w) => kept.includes(w)), JSON.stringify(kept));
 }
 {
   const s = service([{baseId:GOLD, count:100}, WORN]);
@@ -209,7 +209,7 @@ yes('P  the trader asks the spoilage block\'s ownName for food\'s names',
   yes('C  and refuses when only pieces that are not plain are carried', refused && refused.refusal === true, String(refused));
   const src = require('fs').readFileSync(path.join(ROOT, 'game', 'merchant-commissions.js'), 'utf8');
   yes('C  the commission turn-in passes its skip to takeEntries and counts with it',
-    /takeEntries\(debit,good\.item\.baseId,good\.count,offShelf\)/.test(src) && /item\.baseId===good\.item\.baseId&&!offShelf\(item\)/.test(src));
+    /takeEntries\(debit,good\.item\.baseId,good\.count,offShelf,deps\.baseDish\)/.test(src) && /items?=>matchesGood\(item,good\.item\.baseId\)/.test(src) && /if\(offShelf\(entry\)\)return false;/.test(src));
   yes('C  with no skip given, a turn-in still takes only plain pieces', /deps\.offShelf:entry=>!INVENTORY\.plainPiece\(entry\)/.test(src));
   yes('C  the trader hands its own rule to the commissions', typeof COMMISSIONS.createCommissions === 'function' &&
     /offShelf:offShelf/.test(require('fs').readFileSync(path.join(ROOT, 'game', 'merchant-trading.js'), 'utf8')));

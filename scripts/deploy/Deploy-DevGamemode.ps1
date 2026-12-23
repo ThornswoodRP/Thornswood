@@ -754,9 +754,11 @@ if ($LoadOrder) {
   $thereRaw = @(Remote ("Get-ChildItem -LiteralPath '" + $remotePlugins.Replace('/','\') +
                         "' -File | ForEach-Object { `$_.Name + '|' + `$_.Length }"))
   $thereSize = @{}
+  $thereAll = @{}
   foreach ($row in $thereRaw) {
     $bits = "$row".Trim() -split '\|'
     if ($bits.Count -eq 2 -and $bits[0] -match '\.es[pml]$') { $thereSize[$bits[0]] = [int64]$bits[1] }
+    if ($bits.Count -eq 2 -and $bits[1] -match '^\d+$') { $thereAll[$bits[0]] = [int64]$bits[1] }
   }
   # An unreadable folder and an empty one look the same from here, and the
   # difference is 57 plugins going up over a slow link for no reason, or an scp
@@ -766,6 +768,22 @@ if ($LoadOrder) {
     Write-Host ("  Nothing readable at $remotePlugins on the dev box.") -ForegroundColor Red
     foreach ($row in $thereRaw) { Write-Host ("    " + $row) -ForegroundColor DarkGray }
     throw "could not read the dev server's plugin folder, so there is no way to tell what it already has"
+  }
+
+  # THE GAME'S OWN, FROM THE BOX'S STORE (docs\LOAD-ORDER-MOVE.md). A
+  # Skyrim.ccc plugin records\creation-plugins.json names is a file of Skyrim
+  # itself: no collection store holds it and the box has no Skyrim. It and
+  # the archive of the same name come from the Creation folder of the box's
+  # game archive store (OnBox.ps1), which Send-GameArchives.ps1 fills from
+  # Patrick's PC, each held there to its record (CreationPlugins.ps1) and
+  # sent when the dev server does not hold it at that size. A store without
+  # them, or with other bytes, stops this before anything is sent.
+  $creationSend = [pscustomobject]@{ Names = @(); Send = @(); Changed = @() }
+  if ($FromRecord) {
+    . (Join-Path $Here '..\mods\OnBox.ps1')
+    . (Join-Path $Here '..\mods\CreationPlugins.ps1')
+    try { $creationSend = Get-ThornswoodCreationSend $repoRoot $pluginNames $thereAll (Join-Path $ThornswoodGameArchiveStore $ThornswoodCreationFolder) }
+    catch { throw ($_.Exception.Message + ' Nothing was sent and the dev server was not touched.') }
   }
 
   foreach ($n in $pluginNames) {
@@ -787,6 +805,8 @@ if ($LoadOrder) {
       }
       continue
     }
+    # A Skyrim.ccc plugin comes from the box's store, above, never from -Data.
+    if (@($creationSend.Names) -contains $n) { continue }
     # Combine, not Join-Path: a machine with no game folder (a cloud one, #2903)
     # has no C: drive, and Join-Path refuses a path on a drive that is not
     # there. The path then just is not there, which is the case handled below.
@@ -835,6 +855,9 @@ if ($LoadOrder) {
   # collection's. Only the plugins about to go are read.
   . (Join-Path $Here 'CollectionPlugins.ps1')
   Assert-ThornswoodCollectionPlugins -RecordPath (Join-Path $Here '..\..\records\collection-plugins.json') -Files $sendPlugins -Exempt $ThornswoodRepoPlugins -What 'this deploy'
+  # The game's own, held to their records above, not the collection's.
+  $sendPlugins += @($creationSend.Send)
+  $changed += @($creationSend.Changed)
   Write-Host ''
   Write-Host ('  load order: {0} plugins, paths rewritten to {1}' -f $pluginNames.Count, $remotePlugins) -ForegroundColor DarkGray
   if ($sendPlugins.Count -or $makeLast) {
@@ -1183,9 +1206,9 @@ Copy-Item -LiteralPath '$rootWin\server-settings.json' -Destination '$stageWin\s
   # and the client showed its OOPS box with no way to tell what was wrong.
   # Patrick hit it on 23 September at 18:30.
   #
-  # The index is recomputed here from whatever load order this run leaves on
-  # the box, and only the index: the local id is kept exactly as it was, so
-  # this fixes a moved plugin and never decides where the creation room is.
+  # The start point is computed here from whatever load order this run leaves
+  # on the box: the creation cellar in Thornswood-Content.esp since 20 Dec 2026
+  # (Get-ThornswoodCreationStart, ServerOrder.ps1), its index from that order.
   # Deploy-Gamemode.ps1 computes the same thing the same way for the live
   # server, which is why live was right and dev was not.
   #
@@ -1280,6 +1303,9 @@ Copy-Item -LiteralPath '$rootWin\server-settings.json' -Destination '$stageWin\s
   . (Join-Path $Here 'ServerOrder.ps1')
   $fullIndexDef = 'function Get-ThornswoodFullIndex {' + "`n" + (Get-Command Get-ThornswoodFullIndex).Definition + "`n}"
   $lightDef = 'function Test-ThornswoodPluginLight {' + "`n" + (Get-Command Test-ThornswoodPluginLight).Definition + "`n}"
+  # And where a new character starts, the creation cellar (ServerOrder.ps1).
+  $startDef = 'function Get-ThornswoodCreationStart {' + "`n" + (Get-Command Get-ThornswoodCreationStart).Definition + "`n}`n" +
+              'function Test-ThornswoodCreationStart {' + "`n" + (Get-Command Test-ThornswoodCreationStart).Definition + "`n}"
   # What the block says is kept as well as shown: with -OrderOnly, a block
   # that changed nothing and no plugin to send is nothing to stop for.
   $settingsSaid = @(& {
@@ -1336,6 +1362,7 @@ if (`$orderWire) {
 `$order2 = @(`$(if (`$wantOrder) { `$newOrder } else { @(`$s.loadOrder) }))
 $fullIndexDef
 $lightDef
+$startDef
 `$loadsLight = `$$devRecordLight
 `$lightOf = @{}
 `$unread = @()
@@ -1349,20 +1376,18 @@ if (`$loadsLight) {
   }
   `$isLight = { param(`$n) [bool]`$lightOf[`$n.ToLowerInvariant()] }.GetNewClosure()
 }
-`$unb = Get-ThornswoodFullIndex ([string[]]`$order2) `$isLight 'Skyrim Unbound.esp'
+`$unb = Get-ThornswoodFullIndex ([string[]]`$order2) `$isLight 'Thornswood-Content.esp'
 `$pt = @(`$s.startPoints)[0]
 if (`$unread.Count) {
   'cannot tell whether ' + (`$unread -join ', ') + ' is light, so the start point is left alone'
-} elseif (`$pt -and `$unb -ge 0) {
-  `$startWas = [int64]`$pt.worldOrCell
-  `$startWant = (`$unb * 0x01000000) + (`$startWas -band 0x00FFFFFF)
-  if (`$startWas -ne `$startWant) {
-    `$wantStart = `$true
-    'the start point names file index ' + [int](`$startWas -shr 24) +
-      ', and Skyrim Unbound.esp is full plugin ' + `$unb + ' in this load order. A new character cannot spawn.'
-  }
-} elseif (-not `$pt) { 'no startPoints in the dev settings, leaving that alone' }
-elseif (`$unb -lt 0) { 'Skyrim Unbound.esp is not in this load order, leaving the start point alone' }
+} elseif (`$unb -lt 0) {
+  'Thornswood-Content.esp is not a full plugin of this load order, so a new character has no creation cellar to start in. Nothing was written.'
+  exit 1
+} elseif (-not (Test-ThornswoodCreationStart `$pt `$unb)) {
+  `$wantStart = `$true
+  `$startWant = Get-ThornswoodCreationStart `$unb
+  'the start point is not the creation cellar, ' + `$startWant.worldOrCell + ' (Thornswood-Content.esp is full plugin ' + `$unb + '). A new character would not start there.'
+}
 `$wantNpc = (`$s.npcSettings -and (`$s.npcSettings.PSObject.Properties.Name -contains 'default'))
 if (`$wantNpc) { 'npcSettings has a default key, which refuses every NPC. Dropping it.' }
 `$wantPeople = (`$s.npcAllowCrimeFaction -ne `$true -or `$s.npcAllowEssential -ne `$true)
@@ -1421,9 +1446,8 @@ function Get-SettingsText(`$o) {
 `$was = Get-SettingsText `$s
 if (`$wantOrder) { `$s | Add-Member -NotePropertyName loadOrder -NotePropertyValue `$newOrder -Force }
 if (`$wantStart) {
-  `$pt.worldOrCell = ('0x{0:X8}' -f `$startWant)
-  `$s | Add-Member -NotePropertyName startPoints -NotePropertyValue @(`$pt) -Force
-  'start point moved to 0x{0:X8}, index {1}' -f `$startWant, `$unb
+  `$s | Add-Member -NotePropertyName startPoints -NotePropertyValue @(`$startWant) -Force
+  'start point set to the creation cellar, ' + `$startWant.worldOrCell + ', index ' + `$unb
 }
 if (`$wantMax) {
   `$s | Add-Member -NotePropertyName thornswoodMostOnline -NotePropertyValue $maxOnline -Force

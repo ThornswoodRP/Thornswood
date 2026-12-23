@@ -78,7 +78,7 @@ const RAW = '10211a:Skyrim.esm';                     // Mammoth Snout, raw meat 
 const TART = '1a011:Thornswood-Content.esp';         // Midyear Jazbay Tart, a feast whose help is the guard
 const CURE = 'ae723:Skyrim.esm';                     // Cure Disease, the potion
 const EMPTY = 'f2012:Skyrim.esm';                    // an empty wine bottle
-const FULL = '13f598:WindhelmSSE.esp';               // a bottle of water
+const FULL = '18042:Thornswood-Content.esp';               // a bottle of water
 const RIVER = '18040:Thornswood-Content.esp';        // a bottle of river water, unboiled (#4790)
 const RIVER_BUCKET = '18031:Thornswood-Content.esp'; // the water bucket on a river bank
 const TALOS = '100780:Skyrim.esm';                   // a shrine of Talos
@@ -243,12 +243,16 @@ w.moveTo(BRENNA, CITY, [2000, 280, 0]);
 heardAt = w.heard(BRENNA).length;
 w.activate(WAYSIDE, BRENNA);
 w.run(500);
+w.say(BRENNA, '/shrine-blessing ' + w.row(BRENNA).thornswoodShrinePrayer.id);
+w.run(500);
 yes('E1 a shrine out in the city is a blessing only (' + w.heardSince(BRENNA, heardAt).join(' | ') + ', ' + ills(BRENNA).join() + ')',
   w.heardSince(BRENNA, heardAt).indexOf('You take the blessing of Talos.') >= 0 && ills(BRENNA).join() === 'bite,fouled');
 w.moveTo(BRENNA, TEMPLE.desc, TEMPLE.pos);
 w.run(500);
 heardAt = w.heard(BRENNA).length;
 w.activate(ALTAR, BRENNA);
+w.run(500);
+w.say(BRENNA, '/shrine-blessing ' + w.row(BRENNA).thornswoodShrinePrayer.id);
 w.run(500);
 yes('E2 a shrine in the Temple of Talos clears every disease she has (' + w.heardSince(BRENNA, heardAt).join(' | ') + ', ' + JSON.stringify(ills(BRENNA)) + ')',
   w.heardSince(BRENNA, heardAt).indexOf('You take the blessing of Talos. The temple sees to the sickness.') >= 0 && ills(BRENNA).length === 0);

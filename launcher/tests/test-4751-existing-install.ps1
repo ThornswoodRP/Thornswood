@@ -83,10 +83,10 @@ Yes '1. the line under the folder says what is already installed, for every fold
     $setRoot.Contains('txtEarlier.Text = InstallPlace.SayEarlier(earlier, installRoot, out colour);'))
 $s = $window.IndexOf('void Start()')
 $start = if ($s -ge 0) { $window.Substring($s, [Math]::Min(2400, $window.Length - $s)) } else { '' }
-$ask = $start.IndexOf('Ask.YesNo(InstallPlace.OtherFolderQuestion(earlier, installRoot), Title_, Ask.Icon.Warning, true)')
+$ask = $start.IndexOf('await Ask.YesNoAsync(InstallPlace.OtherFolderQuestion(earlier, installRoot), Title_, Ask.Icon.Warning, true,')
 Yes '1. Install asks before a second install, with No the default' ($ask -ge 0)
 Yes '1. and No goes back to the earlier folder' ($ask -ge 0 -and $start.IndexOf('SetRoot(earlier);', $ask) -gt $ask)
-Yes '1. before anything else Install checks' ($ask -ge 0 -and $start.IndexOf('InstallPlace.Short(') -gt $ask -and $start.IndexOf('OtherDriveQuestion') -gt $ask)
+Yes '1. before anything else Install checks' ($ask -ge 0 -and $start.IndexOf('InstallPlace.Short(') -gt $ask -and $start.IndexOf('InstallPlace.SaySkyrim(') -gt $ask)
 
 Yes 'the .NET SDK the launcher builds with is on this machine' (Test-Path -LiteralPath $LauncherDotnet) $LauncherDotnet
 if (-not (Test-Path -LiteralPath $LauncherDotnet)) { Done }
@@ -139,10 +139,10 @@ static class EarlierInstallDriver
         Yes("2e. with no earlier install the line says nothing", line == "", line);
         line = InstallPlace.SayEarlier(one, one + "\\", out colour);
         Yes("2e. on the earlier install's folder it says Thornswood is installed here, and that installing again keeps its settings",
-            colour == "Faint" && line.Contains("already installed in this folder") && line.Contains("keeps its settings"), colour + ": " + line);
+            colour == "Faint" && line.Contains("already here") && line.Contains("keeps its settings"), colour + ": " + line);
         line = InstallPlace.SayEarlier(one, other, out colour);
         Yes("2e. on another folder it warns, naming the earlier one",
-            colour == "Warn" && line.Contains(one) && line.Contains("second install"), colour + ": " + line);
+            colour == "Warn" && line.Contains(one) && line.Contains("second copy"), colour + ": " + line);
 
         string q = InstallPlace.OtherFolderQuestion(one, other);
         Yes("2f. the question names both folders and says it is a second install",

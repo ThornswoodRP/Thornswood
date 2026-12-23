@@ -52,6 +52,9 @@
     - with the fork on this machine, every licence and every file to folder
       pair both notices state is read off the fork itself at the recorded
       commit. SKIP where the fork is not cloned, which is the build runner.
+      The nightly fetches the fork at its pin and runs this with
+      THORNSWOOD_FORK_REQUIRED=1, where a fork that is not there is a
+      failure, not a skip, and nightly.yml is held to that here (#6065).
 
   Read only apart from files under its own temp folder.
 #>
@@ -460,7 +463,11 @@ function Test-ForkHas([string]$commit) {
     finally { $ErrorActionPreference = $old }
 }
 if (-not ((Test-ForkHas $cCommit) -and (Test-ForkHas $sCommit))) {
-    Write-Host ('SKIP  the fork is not at ' + $Fork + ' with both recorded commits, so the licences are not read off it here')
+    if ($env:THORNSWOOD_FORK_REQUIRED -eq '1') {
+        Yes ('the fork is at ' + $Fork + ' with both recorded commits (THORNSWOOD_FORK_REQUIRED is set, so not having it is a failure)') $false
+    } else {
+        Write-Host ('SKIP  the fork is not at ' + $Fork + ' with both recorded commits, so the licences are not read off it here')
+    }
 } else {
     # Each file at the commit its own record names: the server binary at the
     # server's, the six at the client's. Today they are the same commit.
@@ -501,6 +508,24 @@ if (-not ((Test-ForkHas $cCommit) -and (Test-ForkHas $sCommit))) {
          -not ($tree | Where-Object { $_ -match '^client-deps/LICENSE' }) -and
          -not ($tree | Where-Object { $_ -match '(?i)/MpClientPlugin\.psc$' }))
 }
+
+# ---- the nightly reads the real fork (#6065) ---------------------------------
+#
+# Every build runner leaves engine\skymp empty, so above says SKIP there. The
+# nightly is where the fork is read: a step fetches it at its pin, sets
+# THORNSWOOD_FORK_REQUIRED, runs this in a process of its own and keeps its
+# exit, then takes the fork out again.
+$nightly = [IO.File]::ReadAllText((Join-Path $Here '.github\workflows\nightly.yml'))
+$steps = @([regex]::Split($nightly, '(?m)^      - name: ') | Where-Object { $_ -match 'tests\\test-source-offer\.ps1' })
+$step = $(if ($steps.Count -eq 1) { $steps[0] } else { '' })
+$fetchAt = $step.IndexOf('submodule update --init --depth 1 engine/skymp')
+$requiredAt = $step.IndexOf("`$env:THORNSWOOD_FORK_REQUIRED = '1'")
+$runAt = $step.IndexOf('pwsh -NoProfile -File tests\test-source-offer.ps1')
+$keptAt = $(if ($runAt -ge 0) { $step.IndexOf('if ($LASTEXITCODE -ne 0 -and $code -eq 0) { $code = $LASTEXITCODE }', $runAt) } else { -1 })
+$outAt = $step.IndexOf('submodule deinit -q -f engine/skymp')
+Yes ('nightly.yml runs this in one step, with the fork fetched at its pin first') ($steps.Count -eq 1 -and $fetchAt -ge 0 -and $runAt -gt $fetchAt)
+Yes '  and THORNSWOOD_FORK_REQUIRED set before it, so a fork that did not arrive fails' ($requiredAt -ge 0 -and $requiredAt -lt $runAt)
+Yes '  in a process of its own, whose exit the step keeps, before the fork is taken out' ($keptAt -gt $runAt -and $outAt -gt $keptAt -and $step -match '(?m)^\s+exit \$code\s*$')
 
 Write-Host ''
 Write-Host ("{0} passed, {1} failed" -f $script:pass, $script:fail)

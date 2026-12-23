@@ -12,6 +12,7 @@
       .\scripts\mods\Send-GameArchives.ps1
       .\scripts\mods\Send-GameArchives.ps1 -Data 'D:\Steam\steamapps\common\Skyrim Special Edition\Data'
       .\scripts\mods\Send-GameArchives.ps1 -ScriptPack <folder>\papyrus-scripts.zip
+      .\scripts\mods\Send-GameArchives.ps1 -Insert ccBGSSSE001-Fish.esm
       .\scripts\mods\Send-GameArchives.ps1 -Check
 
   WHY. Patrick, 20 Oct 2026, A on #2899 (his page answer): "All needed
@@ -25,16 +26,31 @@
   WHAT GOES. The archives scripts\mods\OnBox.ps1 names (the twelve above,
   and since #3100 _ResourcePack.bsa, the one place the localized
   _ResourcePack.esl keeps its names: without it the hunt and ore builders
-  failed on the box on 21 Oct), each held to
+  failed on the box on 21 Oct, and since #8986 Skyrim - Animations.bsa,
+  the one place the behaviour graphs that time each attack are), each held to
   the size and sha1 records\skyrim-files.json gives for the pinned Skyrim
   build, so a changed or modded archive is refused here, before anything is
   sent. Then the loose string tables records\game-strings.json names, each
   held to its size and sha256 there, into Strings. Measured 20 Oct: the
   first run from the cloud stopped Build-LastPlugin at "no strings for
   RaceCompatibility.esm", a localized master among the last plugin's whose
-  tables are loose in Data\Strings and in no archive. No plugin goes, and no
-  other file of a mod's. A file the box already holds with those bytes is
-  not sent again.
+  tables are loose in Data\Strings and in no archive. No plugin goes but the
+  Skyrim.ccc ones below, and no file of a mod's. A file the box already
+  holds with those bytes is not sent again.
+
+  THE SKYRIM.CCC PLUGINS (docs\LOAD-ORDER-MOVE.md). Every plugin
+  records\creation-plugins.json names, and the ones -Insert names before
+  the record does (comma apart, as Rehearse-Restore -Insert takes them),
+  each with the archive of the same name when records\skyrim-files.json has
+  one, into the store's Creation folder (OnBox.ps1,
+  $ThornswoodCreationFolder). Each is held to the size and sha1
+  records\skyrim-files.json gives, as the archives are. The box has no
+  Skyrim, and these are where the rehearsal and the deploys that move a
+  server's order take them from (CreationPlugins.ps1). They come from
+  -Creations when it names a folder, and otherwise from -Data, or, for a
+  file -Data does not have, from the Steam copy's Data: Thornswood's own
+  folder keeps no Creation Club plugin its release does not enable, so
+  before a release enables one only the Steam copy has it.
 
   THE SCRIPT PACK (#3105). Every Papyrus script of the game's Data folder,
   which scripts\mods\New-ScriptPack.py packs and records\papyrus-scripts.json
@@ -63,6 +79,12 @@ param(
     [string]$Data = ((& (Join-Path $PSScriptRoot '..\release\Where.ps1') Install) + '\Game\Data'),
     # The script pack New-ScriptPack.py made, when the box needs it.
     [string]$ScriptPack = '',
+    # Skyrim.ccc plugins to send before records\creation-plugins.json names
+    # them, comma apart (THE SKYRIM.CCC PLUGINS above).
+    [string]$Insert = '',
+    # Where those plugins and their archives are on this machine. Left out:
+    # -Data, then the Steam copy's Data.
+    [string]$Creations = '',
     [switch]$Check,
     [string]$VpsHost = '',
     [string]$VpsUser = ''
@@ -110,6 +132,25 @@ if (Test-Path -LiteralPath $packRecord) {
 } elseif ($ScriptPack) {
     throw 'records\papyrus-scripts.json is not there, so the pack has no recorded bytes to be held to. Commit the record New-ScriptPack.py wrote beside the pack first. Nothing was sent.'
 }
+# The Skyrim.ccc plugins and their archives, into the store's Creation
+# folder, each held to records\skyrim-files.json's size and sha1.
+. (Join-Path $Here 'CreationPlugins.ps1')
+try { $creationRows = @(Get-ThornswoodCreationFiles (Join-Path $Here '..\..') @($Insert)) }
+catch { throw ($_.Exception.Message + '. Nothing was sent.') }
+if ($creationRows.Count) {
+    $steamData = ''
+    if (-not $Creations) {
+        . (Join-Path $Here 'SteamLibrary.ps1')
+        $sk = Get-SteamSkyrim
+        if ($sk) { $steamData = Join-Path $sk 'Data' }
+    }
+    foreach ($r in $creationRows) {
+        $from = if ($Creations) { Join-Path $Creations $r.File }
+                elseif ((Test-Path -LiteralPath (Join-Path $Data $r.File)) -or -not $steamData) { Join-Path $Data $r.File }
+                else { Join-Path $steamData $r.File }
+        $want[$ThornswoodCreationFolder + '\' + $r.File] = [pscustomobject]@{ Bytes = $r.Bytes; Algo = 'sha1'; Hash = $r.Sha1.ToLowerInvariant(); From = $from }
+    }
+}
 
 Say "Here, in $Data" 'Cyan'
 $bad = @()
@@ -123,11 +164,12 @@ foreach ($n in $want.Keys) {
     if ($len -ne $want[$n].Bytes) { $bad += ("$n is {0:N0} bytes, the record says {1:N0}" -f $len, $want[$n].Bytes); continue }
     $h = Get-FileHashText $p $want[$n].Algo
     if ($h -ne $want[$n].Hash) { $bad += "$n has $($want[$n].Algo) $h, the record says $($want[$n].Hash)"; continue }
-    Say ("  ok    {0}  {1:N0} bytes" -f $n, $len)
+    $dir = Split-Path -Parent $p
+    Say ("  ok    {0}  {1:N0} bytes{2}" -f $n, $len, $(if ($n.StartsWith($ThornswoodCreationFolder + '\') -and $dir -ne $Data.TrimEnd('\', '/')) { ', from ' + $dir } else { '' }))
 }
 if ($bad.Count) {
     foreach ($b in $bad) { Write-Output "  STOP  $b" }
-    throw ('These are not the files records\skyrim-files.json, records\game-strings.json and records\papyrus-scripts.json name, so nothing was sent. Point -Data at the game''s own Data folder, and -ScriptPack at the pack New-ScriptPack.py made.')
+    throw ('These are not the files records\skyrim-files.json, records\game-strings.json and records\papyrus-scripts.json name, so nothing was sent. Point -Data at the game''s own Data folder, -Creations at a Data folder that holds the Skyrim.ccc plugins, and -ScriptPack at the pack New-ScriptPack.py made.')
 }
 
 # -------------------------------------------------------------- the box ---

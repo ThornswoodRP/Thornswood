@@ -8,4 +8,8 @@ const result = spawnSync(dotnet, [dll, '--audio-shutdown'], { encoding: 'utf8', 
 process.stdout.write(result.stdout || '');
 process.stderr.write(result.stderr || '');
 if (result.error) throw result.error;
-process.exitCode = result.status === 0 ? 0 : 1;
+const captions = spawnSync(dotnet, [dll, '--caption-worker'], { encoding: 'utf8', timeout: 45000 });
+process.stdout.write(captions.stdout || '');
+process.stderr.write(captions.stderr || '');
+if (captions.error) throw captions.error;
+process.exitCode = result.status === 0 && captions.status === 0 ? 0 : 1;

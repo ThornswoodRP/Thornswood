@@ -25,6 +25,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const gm = require('../../tests/gamemode-tables.js').joined(read(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js')));
@@ -105,7 +106,7 @@ PEOPLE.forEach(function (p) {
 let online = PEOPLE.filter(function (p) { return p !== CAROL; }).map(function (p) { return p.a; });
 const logged = [];
 const toasts = [];
-const mp = {
+const mp = standInEngine({
   makeProperty: function () { },
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -120,7 +121,7 @@ const mp = {
   getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
   lookupEspmRecordById: function () { return null; },
   getNeighborsByPosition: function () { return []; }
-};
+});
 let tick = null;
 const box = {
   console: { log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); } },
@@ -185,23 +186,23 @@ function drawn(view, profileId) {
   p.win.thornswoodBoard.setData({ me: profileId, board: view });
   p.win.thornswoodBoard.open();
   const root = p.doc.getElementById('ts-board');
-  const buttons = root.querySelectorAll('[data-do="unpin"]');
-  const button = buttons[0];
-  const ev = p.fire(button, 'click', '');
-  if (!ev.defaultPrevented && button.onclick) button.onclick.call(button, ev);
-  yes('mounted Take down controls need a fresh confirming press for profile ' + profileId,
-    buttons.length > 0 && buttons.every(b => root.contains(b) && typeof b.onclick === 'function') &&
-    p.sent.length === 0 && /again/i.test(button.textContent));
-  return root.querySelector('.body').innerHTML;
+  // Each paper is read on its own sheet, and that is where it comes down.
+  let offered = 0, armed = true;
+  view.wall.forEach(function (row) {
+    p.doc.querySelector('[data-read="w' + row.n + '"]').click();
+    const button = root.querySelector('[data-do="unpin"]');
+    if (button) { offered++; button.click(); armed = armed && p.sent.length === 0 && /again/i.test(button.textContent); }
+    p.doc.querySelector('[data-do="back"]').click();
+  });
+  yes('Take it down needs a second press for profile ' + profileId, offered > 0 && armed);
+  return offered;
 }
-let html = '';
-try { html = drawn(pW, GUARD_W.pid); } catch (e) { console.log('      threw: ' + e); }
-const downs = (html.match(/data-do="unpin"/g) || []).length;
-yes('B3 the board page draws Take down on every post for the guard (' + downs + ' of ' + pW.wall.length + ')',
+let downs = 0;
+try { downs = drawn(pW, GUARD_W.pid); } catch (e) { console.log('      threw: ' + e); }
+yes('B3 the board page offers Take it down on every paper for the guard (' + downs + ' of ' + pW.wall.length + ')',
     pW.wall.length === 5 && downs === 5);
-let htmlA = '';
-try { htmlA = drawn(pA, ALICE.pid); } catch (e) { console.log('      threw: ' + e); }
-const downsA = (htmlA.match(/data-do="unpin"/g) || []).length;
+let downsA = 0;
+try { downsA = drawn(pA, ALICE.pid); } catch (e) { console.log('      threw: ' + e); }
 yes('B4 and for anybody else only on what is theirs to take down (' + downsA + ' for Alice)', downsA === 3);
 
 // --------------------------------------------------- a guard of another hold
@@ -212,9 +213,9 @@ yes('O1 a guard of Riften at Whiterun\'s board cannot take Alice\'s notice down:
 // ------------------------------------------------- Whiterun's guard, each kind
 const fundsBefore = W.funds().whiterun;
 r = word(GUARD_W, '/unpin', ['1']);
-yes('N1 a notice comes down: "' + r.mine + '"', r.mine === 'You take Alice\'s notice down. The fee stays with whiterun.' &&
+yes('N1 a notice comes down: "' + r.mine + '"', r.mine === 'You take Alice\'s notice down. The fee is not refunded.' &&
     !!list('whiterun')[0].down && list('whiterun')[0].downBy === GUARD_W.pid);
-yes('N2 Alice is told', (r.by[ALICE.pid] || []).join(' ') === 'A guard took your notice in whiterun down. The fee stays with whiterun.');
+yes('N2 Alice is told', (r.by[ALICE.pid] || []).join(' ') === 'A guard took your notice in whiterun down. The fee is not refunded.');
 yes('N3 the fee stays with the hold', W.funds().whiterun === fundsBefore);
 yes('N4 the log names the guard, the hold and the post', logged.some(function (l) {
   return l.indexOf('law: a guard of whiterun (Hrongar, profile 101) took down Alice\'s notice 1 in whiterun: Lost: a grey cat: Grey, answers to Tib.') >= 0;
@@ -223,10 +224,10 @@ yes('N4 the log names the guard, the hold and the post', logged.some(function (l
 const aliceGold0 = gold(ALICE);
 r = word(GUARD_W, '/unpin', ['2']);
 yes('J1 a job somebody took comes down too, and its reward goes back to Alice (#2554): "' + r.mine + '"',
-    r.mine === 'You take Alice\'s job down. The 25 gold reward goes back to them. The fee stays with whiterun.' &&
+    r.mine === 'You take Alice\'s job down. The 25 gold reward goes back to them. The fee is not refunded.' &&
     !!list('whiterun')[1].down && gold(ALICE) === aliceGold0 + 25 && W.funds().whiterun === fundsBefore - 25);
 yes('J1 and Alice is told it is back in her pack',
-    (r.by[ALICE.pid] || []).join(' ') === 'A guard took your job in whiterun down. The 25 gold reward is back in your pack. The fee stays with whiterun.');
+    (r.by[ALICE.pid] || []).join(' ') === 'A guard took your job in whiterun down. The 25 gold reward is back in your pack. The fee is not refunded.');
 yes('J2 and Bob, who took it, is told it is off his list',
     (r.by[BOB.pid] || []).join(' ') === 'The job in whiterun you took was taken down by a guard. It is off your list.');
 yes('J3 it is off his list', W.notices().whiterun.length === 5 &&
@@ -235,10 +236,10 @@ yes('J3 it is off his list', W.notices().whiterun.length === 5 &&
 const aliceGold = gold(ALICE);
 r = word(GUARD_W, '/unpin', ['3']);
 yes('L1 a letter comes down and its 15 goes back to Alice: "' + r.mine + '"',
-    r.mine === 'You take Alice\'s letter down. The 15 gold for the courier goes back to them. The fee stays with whiterun.' &&
+    r.mine === 'You take Alice\'s letter down. The 15 gold for the courier goes back to them. The fee is not refunded.' &&
     gold(ALICE) === aliceGold + 15 && W.funds().whiterun === fundsBefore - 40 && !!list('whiterun')[2].down);
 yes('L2 Alice is told it is back in her pack',
-    (r.by[ALICE.pid] || []).join(' ') === 'A guard took your letter in whiterun down. The 15 gold for the courier is back in your pack. The fee stays with whiterun.');
+    (r.by[ALICE.pid] || []).join(' ') === 'A guard took your letter in whiterun down. The 15 gold for the courier is back in your pack. The fee is not refunded.');
 yes('L3 the log does not carry the letter\'s words', logged.some(function (l) {
   return /law: a guard of whiterun .* took down Alice's letter 3 in whiterun$/.test(l);
 }) && !logged.some(function (l) { return l.indexOf('the words of a letter') >= 0; }));
@@ -246,7 +247,7 @@ yes('L3 the log does not carry the letter\'s words', logged.some(function (l) {
 r = word(GUARD_W, '/unpin', ['4']);
 const carols = list('whiterun')[3];
 yes('A1 Carol is away, so her letter\'s 15 is held for her: "' + r.mine + '"',
-    r.mine === 'You take Carol\'s letter down. The 15 gold for the courier goes back to them when they are next in the world. The fee stays with whiterun.' &&
+    r.mine === 'You take Carol\'s letter down. The 15 gold for the courier goes back to them when they are next in the world. The fee is not refunded.' &&
     !!carols.down && carols.owed === 15 && Number(carols.owedTo) === CAROL.pid && carols.owedFor === 'letter' &&
     W.funds().whiterun === fundsBefore - 40);
 yes('A2 and the ledger keeps it held, so nothing else spends it', W.heldOn('whiterun') >= 15 + 50);
@@ -255,13 +256,13 @@ inDir(function () { W.haulTick(); W.settlePacks(); });
 yes('A3 when Carol is back in the world it is in her pack and off the ledger',
     gold(CAROL) === 115 && Number(list('whiterun')[3].owed) === 0 && W.funds().whiterun === fundsBefore - 55);
 yes('A4 and she is told why', toasts.some(function (t) {
-  return t[0] === CAROL.a && t[1] === 'While you were away, a guard took your letter for Ysolda in whiterun down. The 15 gold for the courier is back in your pack. The fee stays with whiterun.';
+  return t[0] === CAROL.a && t[1] === 'While you were away, a guard took your letter for Ysolda in whiterun down. The 15 gold for the courier is back in your pack. The fee is not refunded.';
 }));
 
 const aliceGold2 = gold(ALICE);
 r = word(GUARD_W, '/unpin', ['5']);
 yes('H1 a haul comes down and its pay goes back to Alice: "' + r.mine + '"',
-    /You take Alice's haul to riften down\. The 50 gold pay goes back to them\. The fee stays with whiterun\./.test(r.mine) &&
+    /You take Alice's haul to riften down\. The 50 gold pay goes back to them\. The fee is not refunded\./.test(r.mine) &&
     gold(ALICE) === aliceGold2 + 50 && !!list('whiterun')[4].down);
 yes('H2 Alice is told a guard did it', (r.by[ALICE.pid] || []).join(' ').indexOf('A guard took your haul to riften down.') === 0);
 yes('H3 and the log says a guard', logged.some(function (l) { return /a guard took down a haul to riften in whiterun/.test(l); }));
@@ -275,7 +276,7 @@ yes('W2 at Riften\'s board Whiterun\'s guard is anybody: "' + r.mine + '"',
     r.mine === 'That is not yours to take down.' && !list('riften')[0].down);
 standAt(GUARD_R, 'riften');
 r = word(GUARD_R, '/unpin', ['1']);
-yes('W3 and Riften\'s guard takes it down there', r.mine === 'You take Alice\'s notice down. The fee stays with riften.' &&
+yes('W3 and Riften\'s guard takes it down there', r.mine === 'You take Alice\'s notice down. The fee is not refunded.' &&
     !!list('riften')[0].down);
 
 done();

@@ -32,8 +32,8 @@ function rig(){
     Game:{getFormFromFile:(id,file)=>id===0xc2d3f&&file==='Skyrim.esm'?base:null,getFormEx:id=>refs.find(r=>r.getFormID()===id&&!r.removed)||null,getPlayer:()=>pc,getCurrentCrosshairRef:()=>target},
     ObjectReference:{from:x=>x},Debug:{notification:text=>notes.push(text)},Utility:{wait:()=>({then(){}})}};
   const source=(ga>=0&&gb>ga?front.slice(ga,gb):'')+front.slice(a,b+7);
-  new Function('sp','T','globalThis','guard','say','serverBases','lastForced','lastLogged','DOOR_RESCUE',
-    'let reActivating=false;\n'+source)(sp,T,globals,(_name,fn)=>fn,line=>logs.push(line),{},{},{},false);
+  new Function('sp','T','globalThis','guard','say','lastLogged',
+    source)(sp,T,globals,(_name,fn)=>fn,line=>logs.push(line),{});
   const pickedAgain=new Function('sp','T',front.slice(pickStart,pickEnd+4)+'\nreturn pickedAgain;')(sp,T);
   function fire(event,e){
     if(event==='update')for(const fn of first.splice(0))fn();

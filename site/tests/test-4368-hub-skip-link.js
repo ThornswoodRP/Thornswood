@@ -13,8 +13,8 @@
   This reads site/public/index.html and hub.css as they ship, and runs the
   real site/public/hub.js against a small stand-in page:
 
-    A. the first thing in the hub's frame is a link to #main, before the
-       nav, and main is #main and can take focus without joining the Tab
+    A. the first thing on the page is a link to #main, before the bar and the
+       tabs, and main is #main and can take focus without joining the Tab
        order;
     B. hub.css keeps the link off screen until it has focus, then shows it
        above the sticky nav;
@@ -29,7 +29,7 @@
 */
 const fs = require('fs');
 const path = require('path');
-const vm = require('vm');
+const hubPage = require('../../tests/fixtures/hub-page');
 
 const ROOT = path.join(__dirname, '..', '..');
 function read(f) { return fs.readFileSync(path.join(ROOT, 'site', 'public', f), 'utf8').split('\r\n').join('\n'); }
@@ -53,10 +53,10 @@ function yes(what, cond) {
 }
 
 /* ------------------------------------------------------------------- A -- */
-const shell = /<div id="shell">([\s\S]*?)<\/main>/.exec(HTML);
+const shell = /<body>([\s\S]*?)<\/main>/.exec(HTML);
 const inShell = shell ? shell[1] : '';
 const firstTag = /<(a|button|input|select|textarea|nav|div|main)\b[^>]*>/.exec(inShell);
-yes('A1 the first thing in the hub\'s frame is a link to #main' + (firstTag ? ' (' + firstTag[0] + ')' : ''),
+yes('A1 the first thing on the page is a link to #main' + (firstTag ? ' (' + firstTag[0] + ')' : ''),
     !!firstTag && firstTag[1] === 'a' && /\bhref="#main"/.test(firstTag[0]) && /\bclass="skip"/.test(firstTag[0]));
 yes('A2 it comes before the nav and its tabs', inShell.indexOf('href="#main"') >= 0 &&
     inShell.indexOf('href="#main"') < inShell.indexOf('<nav'));
@@ -77,9 +77,9 @@ yes('B1 the link is off screen until it has focus', /clip-path:\s*inset\(50%\)/.
     /height:\s*1px/.test(off) && /overflow:\s*hidden/.test(off) && /position:\s*absolute/.test(off));
 yes('B2 and shown when it does', /clip-path:\s*none/.test(on) && /width:\s*auto/.test(on) && /height:\s*auto/.test(on) &&
     /overflow:\s*visible/.test(on));
-const navZ = /position:\s*sticky[^}]*z-index:\s*(\d+)/.exec(CSS);
+const navZ = /header\{position:\s*sticky[^}]*z-index:\s*(\d+)/.exec(CSS);
 const skipZ = /z-index:\s*(\d+)/.exec(off);
-yes('B3 above the nav\'s sticky bar on a narrow screen (' + (skipZ ? skipZ[1] : '?') + ' over ' + (navZ ? navZ[1] : '?') + ')',
+yes('B3 above the sticky bar (' + (skipZ ? skipZ[1] : '?') + ' over ' + (navZ ? navZ[1] : '?') + ')',
     !!navZ && !!skipZ && +skipZ[1] > +navZ[1]);
 
 /* ------------------------------------------------------------------- C -- */
@@ -92,78 +92,20 @@ yes('C3 signIn() writes its failures into that box',
     /el\('err'\)\.textContent = 'Could not reach the server\.'/.test(HUB_JS));
 
 /* ------------------------------------------------------------------- D -- */
-/* Only what hub.js reaches for at load and in its click handler. */
-function makePage(pageHasH1) {
-  const doc = { activeElement: null, title: '', body: null };
-  const clicks = [];
-  function node(id, tag) {
-    return {
-      id: id, tagName: tag || 'DIV', attrs: {}, dataset: {}, style: {}, className: '', hidden: false,
-      value: '', scrollTop: 0, textContent: '', innerHTML: '',
-      classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
-      setAttribute(k, v) { this.attrs[k] = String(v); },
-      getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
-      removeAttribute(k) { delete this.attrs[k]; },
-      focus() { doc.activeElement = this; },
-      appendChild() {}, insertBefore() {}, removeChild() {}, addEventListener() {},
-      querySelectorAll() { return []; },
-      querySelector(sel) { return sel === 'h1' ? this._h1 || null : null; }
-    };
-  }
-  const byId = {};
-  ['gate', 'shell', 'tabs', 'whoami', 'page', 'go', 'pw', 'err', 'gatediscord', 'pwbox', 'out', 'hubsaid']
-    .forEach(function (id) { byId[id] = node(id); });
-  if (pageHasH1) byId.page._h1 = node('', 'H1');
-  const main = node('main', 'MAIN');
-  doc.body = node('', 'BODY');
-  doc.getElementById = function (id) { return byId[id] || null; };
-  doc.querySelector = function (sel) { return sel === 'main' ? main : null; };
-  doc.querySelectorAll = function () { return []; };
-  doc.addEventListener = function (type, fn) { if (type === 'click') clicks.push(fn); };
-  doc.createElement = function (t) { return node('', String(t).toUpperCase()); };
-  const pushed = [];
-  const box = {
-    document: doc,
-    location: { pathname: '/hub', search: '', href: '', hash: '' },
-    history: { pushState(s, t, u) { pushed.push(u); }, replaceState() {} },
-    localStorage: { getItem() { return null; }, setItem() {} },
-    fetch: function () { return new Promise(function () {}); },
-    marked: { parse: function (s) { return '<p>' + String(s) + '</p>'; }, parseInline: String, setOptions() {}, use() {} },
-    URLSearchParams, setTimeout: function () { return 0; }, clearTimeout() {},
-    alert() {}, confirm() { return true; }, navigator: {}, console
-  };
-  box.window = box;
-  vm.createContext(box);
-  vm.runInContext(HUB_JS, box, { filename: 'hub.js' });
-  return { box, doc, byId, main, clicks, pushed };
-}
-function skipLink() {
-  return { getAttribute(k) { return k === 'href' ? '#main' : null; }, target: '' };
-}
-function follow(p) {
-  let stopped = false;
-  const link = skipLink();
-  const e = { target: { closest(sel) { return sel === 'a' ? link : null; } },
-              metaKey: false, ctrlKey: false, shiftKey: false, preventDefault() { stopped = true; } };
-  p.clicks.forEach(function (fn) { fn(e); });
-  return stopped;
-}
+(async () => {
+  const p = await hubPage({ path: '/inbox' }).ready();
+  const h1 = p.one('h1');
+  const main = p.id('page').querySelector('h1');
+  p.pushed.length = 0;
+  const e = p.press('a.skip');
+  yes('D1 following the link puts focus on the open page\'s heading', p.focused() === main && main !== p.id('gatehead') && !!h1);
+  yes('D2 and the browser is not left to put #main in the address', e.defaultPrevented);
+  yes('D3 nor does the hub change the address or the page', p.pushed.length === 0 && p.win.S.at === 'inbox');
+  p.id('page').innerHTML = '<p>no heading</p>';
+  p.press('a.skip');
+  yes('D4 on a page with no heading, focus goes to main', p.focused() === p.id('main'));
 
-{
-  const p = makePage(true);
-  yes('D0 hub.js listens for clicks on the page (' + p.clicks.length + ')', p.clicks.length >= 1);
-  const h1 = p.byId.page.querySelector('h1');
-  const stopped = follow(p);
-  yes('D1 following the link puts focus on the open page\'s heading', p.doc.activeElement === h1);
-  yes('D2 and the browser is not left to put #main in the address', stopped);
-  yes('D3 nor does the hub change the address or the page', p.pushed.length === 0);
-}
-{
-  const p = makePage(false);
-  follow(p);
-  yes('D4 on a page with no heading, focus goes to main', p.doc.activeElement === p.main);
-}
-
-console.log('');
-console.log(pass + ' passed, ' + fail + ' failed');
-process.exitCode = fail ? 1 : 0;
+  console.log('');
+  console.log(pass + ' passed, ' + fail + ' failed');
+  process.exitCode = fail ? 1 : 0;
+})().catch((e) => { console.log('FAIL  the harness itself threw: ' + String(e && e.stack || e).replace(/\n/g, '\n      ')); process.exitCode = 1; });

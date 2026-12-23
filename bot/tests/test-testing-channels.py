@@ -191,9 +191,13 @@ class Thread(object):
         th = self
 
         class Starter(object):
+            content = th.content
+            embeds = th.embeds
+
             async def edit(self, content=None, **k):
                 assert 0 < len(content) <= 2000, len(content)
                 th.content = content
+                th.embeds = k.get('embeds', th.embeds)
         return Starter()
 
     async def delete(self):
@@ -269,6 +273,7 @@ class Channel(object):
             self.name = k['name']
         if 'available_tags' in k:
             self.available_tags = list(k['available_tags'])
+        return self
 
     async def set_permissions(self, t, overwrite=None, reason=None):
         self.guild.calls.append(('set_permissions', self.name, t))
@@ -593,50 +598,104 @@ yes('a text #known-issues holding anything that is not the bot\'s is kept, '
 g, tasks, results, play, staff = server()
 run(bot.channel_setup(g, apply=True, path=os.path.join(TMP, 'tasks.json')))
 forum = bot._channel_named(g, 'test-tasks', ('forum',))
+FILTERS = 'Test filters: area=In-Game | race=Any | profession=Any | half=Any | class=Any | hold=Any\n\n'
+forum.available_tags.append(discord.ForumTag(name='In-Game'))
+missing, said = run(bot.post_test_task(g, 'No requirements', 'Try the ferry.'))
+yes('new hand posts require all test filters',
+    missing is None and 'all six fields' in said and not forum.threads)
 th, said = run(bot.post_test_task(g, 'Ride the ferry to Solstheim',
-                                  'Board at Windhelm and arrive.'))
+                                  FILTERS + 'Board at Windhelm and arrive.'))
 yes('a test task is one thread in the forum, titled and with its body',
     th is not None and len(forum.threads) == 1
     and forum.threads[0].name == 'Ride the ferry to Solstheim'
-    and forum.threads[0].content == 'Board at Windhelm and arrive.')
+    and forum.threads[0].content == FILTERS + 'Board at Windhelm and arrive.')
 yes('  tagged Main by default (#2276: Main only)',
-    [t.name for t in th.applied_tags] == ['Main'])
-th2, said = run(bot.post_test_task(g, 'Buy a house', 'In Whiterun.', 'main'))
+    [t.name for t in th.applied_tags] == ['Main', 'In-Game'])
+th2, said = run(bot.post_test_task(g, 'Buy a house', FILTERS + 'In Whiterun.', 'main'))
 yes('a Main task gets the Main tag (any case)',
-    [t.name for t in th2.applied_tags] == ['Main'])
+    [t.name for t in th2.applied_tags] == ['Main', 'In-Game'])
 tpath = os.path.join(TMP, 'tasks.json')
 dforum = bot.dev_tasks_forum(g, tpath)
-dv, said = run(bot.post_test_task(g, 'Fish in Riften', 'At the docks.', 'Dev',
+dforum.available_tags.append(discord.ForumTag(name='In-Game'))
+dv, said = run(bot.post_test_task(g, 'Fish in Riften', FILTERS + 'At the docks.', 'Dev',
                                   path=tpath))
 yes('a hand post tagged Dev goes to #dev-test-tasks (found by its recorded '
     'id), tagged Dev, and not to #test-tasks (Patrick, 12 Oct, on #2276)',
     dv is not None and dforum is not None and dv in dforum.threads
-    and [t.name for t in dv.applied_tags] == ['Dev']
+    and [t.name for t in dv.applied_tags] == ['Dev', 'In-Game']
     and not [x for x in forum.threads if x.name == 'Fish in Riften']
     and len(forum.threads) == 2)
 dforum.name = 'renamed-by-hand'
-dv2, said = run(bot.post_test_task(g, 'Fish in Riften', 'Again.', 'dev', path=tpath))
+dv2, said = run(bot.post_test_task(g, 'Fish in Riften', FILTERS + 'Again.', 'dev', path=tpath))
 yes('  the same title again (any case of Dev, the forum renamed) is not a '
     'second thread', dv2 is dv and len(dforum.threads) == 1
     and said.startswith('Already'))
-again, said = run(bot.post_test_task(g, 'Ride the ferry to Solstheim', 'x'))
+again, said = run(bot.post_test_task(g, 'Ride the ferry to Solstheim', FILTERS + 'x'))
 yes('the same title again is not a second thread',
     again is th and len(forum.threads) == 2 and said.startswith('Already'))
-no, said = run(bot.post_test_task(g, 'x', 'y', 'Live'))
+no, said = run(bot.post_test_task(g, 'x', FILTERS + 'y', 'Live'))
 yes('a tag that is not Main or Dev is refused, and nothing is posted',
     no is None and 'Main' in said and 'Dev' in said
     and len(forum.threads) == 2 and len(dforum.threads) == 1)
 no, said = run(bot.post_test_task(g, 'x' * 101, 'y'))
 yes('a title Discord would refuse is refused first', no is None)
 g2, *_ = server()
-no, said = run(bot.post_test_task(g2, 'x', 'y'))
+no, said = run(bot.post_test_task(g2, 'x', FILTERS + 'y'))
 yes('before the setup, it says #test-tasks is not a forum yet',
     no is None and 'not a forum yet' in said)
-no, said = run(bot.post_test_task(g2, 'x', 'y', 'Dev',
+no, said = run(bot.post_test_task(g2, 'x', FILTERS + 'y', 'Dev',
                                   path=os.path.join(TMP, 'never.json')))
 yes('  and a Dev one says #dev-test-tasks is not made yet, nothing posted',
     no is None and 'dev-test-tasks is not made yet' in said)
 import inspect as _insp  # noqa: E402
+import hashlib as _hashlib
+from bot_forums import _forum_edit, _new_handwritten_task, backfill_test_filters
+
+task_address = 'https://github.com/example/project/issues/12#issuecomment-34'
+task_pick = ('Check the ferry', '1. Walk to the boat.', 'Dev', '2026-12-10T09:00:00Z', task_address)
+hand_task = {'html_url': task_address, 'user': {'login': 'author'}}
+workflow_task = {'html_url': task_address, 'user': {'login': 'github-actions[bot]'}}
+yes('new hand-written issue tasks require filters and legacy release tasks keep their rules',
+    _new_handwritten_task(task_pick, [hand_task])
+    and not _new_handwritten_task(task_pick, [workflow_task])
+    and not _new_handwritten_task(task_pick[:3] + ('2026-12-09T09:00:00Z', task_address), [hand_task]))
+
+legacy = Thread('Old ferry check', [forum.available_tags[0]], 'Legacy instructions.', forum)
+legacy.applied_tags = [bot.task_tag_of(forum, 'Main')]
+legacy.archived = True
+legacy.locked = True
+legacy.more.append(Msg(legacy.id + 1000, 'Existing test result.', legacy))
+forum.threads.append(legacy)
+row = dict(thread_id=legacy.id, title=legacy.name, area='In-Game', race='Any',
+           profession='Any', half='Any', **{'class': 'Any'}, hold='Eastmarch',
+           starter_sha256=_hashlib.sha256(legacy.content.encode()).hexdigest())
+yes('historical preview makes no change to an archived task',
+    run(backfill_test_filters(forum, [row], 2)) == [(legacy.id, 'ready')]
+    and legacy.content == 'Legacy instructions.')
+yes('historical apply updates the existing starter and keeps its replies and state',
+    run(backfill_test_filters(forum, [row], 2, apply=True)) == [(legacy.id, 'updated')]
+    and legacy.archived and legacy.locked and len(legacy.more) == 1
+    and legacy.content.endswith('\n\nLegacy instructions.')
+    and [tag.name for tag in legacy.applied_tags] == ['Main', 'In-Game'])
+
+receipt = discord.Embed().set_footer(text='existing revision receipt')
+legacy.embeds.append(receipt)
+legacy_long = 'Updated ferry instructions. ' + 'a' * 1950
+bot.TEST_REQUIREMENTS_CACHE[legacy.id] = (1000, ('In-Game',))
+run(_forum_edit(forum, legacy.id, legacy.name, legacy_long, ['Main']))
+yes('a longer legacy edit keeps requirements in a dedicated embed and clears cached results',
+    legacy.content == legacy_long and legacy.embeds[0] is receipt
+    and len(legacy.embeds) == 2 and 'hold=Eastmarch' in legacy.embeds[1].description
+    and legacy.id not in bot.TEST_REQUIREMENTS_CACHE and legacy.archived and legacy.locked
+    and len(legacy.more) == 1 and [tag.name for tag in legacy.applied_tags] == ['Main', 'In-Game'])
+run(_forum_edit(forum, legacy.id, legacy.name, 'Short revised steps.', ['Main']))
+yes('already embedded requirements survive a legacy edit once',
+    legacy.content == 'Short revised steps.' and len(legacy.embeds) == 2
+    and 'hold=Eastmarch' in legacy.embeds[1].description)
+run(_forum_edit(forum, legacy.id, legacy.name, FILTERS + 'New steps.', ['Main', 'In-Game']))
+yes('new inline requirements replace the old metadata embed and leave the receipt',
+    legacy.content == FILTERS + 'New steps.' and legacy.embeds == [receipt])
+
 _sig_cmd = _insp.signature(bot.test_task_cmd.callback)
 yes('/test-task has a tag option, Main or Dev, Main when left out (%s)'
     % list(_sig_cmd.parameters),
@@ -1600,15 +1659,17 @@ yes('  and a new Server: Dev test task on it edits that dev post, not a second',
     dp == [] and de == [81] and 'Ferry lag again on dev' in names(df)
     and 'Ferry lag on dev' not in names(df))
 
-hd, said = run(bot.post_test_task(g, 'Measure on dev', 'x', 'Dev',
+tf.available_tags.append(discord.ForumTag(name='In-Game'))
+df.available_tags.append(discord.ForumTag(name='In-Game'))
+hd, said = run(bot.post_test_task(g, 'Measure on dev', FILTERS + 'x', 'Dev',
                                   path=os.path.join(TMP, 'devpass.json')))
-th, said2 = run(bot.post_test_task(g, 'By hand', 'Do it on main.'))
+th, said2 = run(bot.post_test_task(g, 'By hand', FILTERS + 'Do it on main.'))
 out = both()
 yes('a hand post tagged Dev lands in #dev-test-tasks and one tagged Main in '
     '#test-tasks, and the passes from the board leave both alone',
-    hd in df.threads and [x.name for x in hd.applied_tags] == ['Dev']
+    hd in df.threads and [x.name for x in hd.applied_tags] == ['Dev', 'In-Game']
     and 'Measure on dev' not in names(tf)
-    and th in tf.threads and [x.name for x in th.applied_tags] == ['Main']
+    and th in tf.threads and [x.name for x in th.applied_tags] == ['Main', 'In-Game']
     and out == (([], [], []), ([], [], [])))
 
 # ------------ 11. two shapes: #dev-test-tasks for developers, #test-tasks plain --
@@ -2479,6 +2540,20 @@ yes('5515: a pending withdrawal archives original history before posting revised
     and len([t for t in forum.threads if not t.archived]) == 1)
 
 forum, state, thread, _, _, read, g = reclosed_task('not_planned')
+thread.content = FILTERS + thread.content
+old_body = thread.content
+COMMENTS[5515][0]['body'] = 'Test task: Revised filtered check\nServer: Main\n1. Try the new fix.\nIt works.'
+issue(5515, 'Completed revised fix', [], state='closed', reason='completed',
+      closed_at='2026-10-18T00:00:00Z')
+result = run(bot.test_tasks_once(forum, state, read, me_id=g.me.id))
+active = [t for t in forum.threads if not t.archived]
+yes('replacing a revised legacy task copies its filters to its new receipt',
+    result == ([5515], [], []) and thread.content == old_body and len(active) == 1
+    and set(t.name for t in active[0].applied_tags) == {'Main', 'In-Game'}
+    and active[0].embeds[0].description == FILTERS.strip()
+    and active[0].embeds[0].footer.text.startswith('Main test task #5515'))
+
+forum, state, thread, _, _, read, g = reclosed_task('not_planned')
 COMMENTS[5515][0]['body'] = 'Test task: Try unvalidated revised instructions\nServer: Main\n1. As staff, use /ban on somebody.\nIt works.'
 issue(5515, 'Completed revised fix', [], state='closed', reason='completed',
       closed_at='2026-10-18T00:00:00Z')
@@ -2834,15 +2909,13 @@ for archive in (300, 1000):
 # Main test tasks were still refused as "not in the latest main release" long
 # after a main Release carried their fixes (#6711 among them): the read mark
 # was the issue's update time, which a Release does not move.
-RELEASES = [{'tag_name': 'main-build-1', 'draft': False}]
+RUNS = ['build-1.3.1']                  # what main runs, as the box's agent says
+bot.bot_forums.main_runs = lambda: RUNS[0]
 IN_MAIN = {}                      # (tag, sha) -> compare status
 
 
 def gh8128(url):
     path = url.split('?')[0]
-    if path.endswith('/releases'):
-        ASKED.append(url)
-        return RELEASES
     if '/pulls/' in path:
         ASKED.append(url)
         return {'merge_commit_sha': 'sha-%s' % path.rsplit('/', 1)[1]}
@@ -2880,19 +2953,19 @@ merged_pr(6711, 7101)
 issue(6711, 'Mold at a door', ['Main Findings'], state='closed', reason='completed',
       closed_at=tick())
 posted = pass8128()[0]
-yes('8128: a Main test task whose fix no main Release carries is refused and '
+yes('8128: a Main test task whose fix main does not run is refused and '
     'the issue told so',
     6711 not in posted and [n for n, _t in said8128].count(6711) == 1
     and 'not in the latest main release' in dict(said8128)[6711]
-    and st8128['refused_main'].get('6711') == 'main-build-1')
+    and st8128['refused_main'].get('6711') == 'build-1.3.1')
 before = comments_read()
 posted = pass8128()[0]
 yes('  a pass with no new main Release does not read the issue again',
     6711 not in posted and comments_read() == before)
-RELEASES.insert(0, {'tag_name': 'main-build-2', 'draft': False})
-IN_MAIN[('main-build-2', 'sha-7101')] = 'behind'
+RUNS.insert(0, 'build-1.3.2')
+IN_MAIN[('build-1.3.2', 'sha-7101')] = 'behind'
 posted = pass8128()[0]
-yes('  once a newer main Release carries the fix, the next pass posts it, the '
+yes('  once main runs a build with the fix, the next pass posts it, the '
     'issue untouched, and says nothing more on the issue',
     posted == [6711] and '6711' in st8128['tasks']
     and 'A blank mold stamps at your door' in [th.name for th in tf.threads]
@@ -2900,7 +2973,7 @@ yes('  once a newer main Release carries the fix, the next pass posts it, the '
     and '6711' not in st8128['refused_main']
     and 'main:6711' not in st8128['refused'])
 
-RELEASES.insert(0, {'tag_name': 'main-build-3', 'draft': False})
+RUNS.insert(0, 'build-1.3.3')
 COMMENTS[6712] = [task('Sleep in a rented bed', 'Main', '1. Rent a bed.',
                        'What should happen: you sleep.')]
 COMMENTS[6712][0]['created_at'] = tick()
@@ -2908,12 +2981,12 @@ merged_pr(6712, 7102)
 issue(6712, 'Beds', ['Main Findings'], state='closed', reason='completed',
       closed_at=tick())
 pass8128()
-RELEASES.insert(0, {'tag_name': 'main-build-4', 'draft': False})
+RUNS.insert(0, 'build-1.3.4')
 posted = pass8128()[0]
-yes('  a newer main Release still without the fix is read again once, '
+yes('  a newer build on main still without the fix is read again once, '
     'refused again without a second comment, and remembered against it',
     6712 not in posted and [n for n, _t in said8128].count(6712) == 1
-    and st8128['refused_main'].get('6712') == 'main-build-4')
+    and st8128['refused_main'].get('6712') == 'build-1.3.4')
 
 # The same for a title another issue's post holds: when that post goes, the
 # refused one goes up, though its own issue did not change.
@@ -2921,7 +2994,7 @@ for n, title in ((6720, 'Ring the shared bell'), (6721, 'Ring the shared bell'))
     COMMENTS[n] = [task(title, 'Main', '1. Ring it.', 'What should happen: it rings.')]
     COMMENTS[n][0]['created_at'] = tick()
     merged_pr(n, n + 1000)
-    IN_MAIN[('main-build-4', 'sha-%d' % (n + 1000))] = 'behind'
+    IN_MAIN[('build-1.3.4', 'sha-%d' % (n + 1000))] = 'behind'
     issue(n, 'Bell %d' % n, ['Main Findings'], state='closed', reason='completed',
           closed_at=tick())
 posted = pass8128()[0]
@@ -2940,7 +3013,7 @@ yes('  when the first one\'s post is taken back, the second goes up with its '
 # and #7689's, whose engine fix reached main through a pin pull request) and
 # done-on-merge.yml's comment. Before, with no pull request or commit
 # mentioning the issue, the fix was "not in the latest main release" for good.
-TAG8223 = RELEASES[0]['tag_name']
+TAG8223 = RUNS[0]
 
 
 def fixed_by(sha, pr, who='MEMBER'):
@@ -2969,9 +3042,16 @@ yes('8223: a fix named only by a staff Fixed by line, short or long, upper or '
     8301 in posted and 8302 in posted and 8303 in posted
     and not [n for n, _t in said8128 if n in (8301, 8302, 8303)])
 yes('  a Fixed by line from outside the team names no fix, so its task is '
-    'refused as not in main',
+    'refused as naming none, and not remembered against a Release',
     8304 not in posted and [n for n, _t in said8128].count(8304) == 1
-    and 'not in the latest main release' in dict(said8128)[8304])
+    and 'nothing names this fix' in dict(said8128)[8304]
+    and 'not in the latest main release' not in dict(said8128)[8304]
+    and '8304' not in st8128['refused_main'])  # no newer Release reads it again
+COMMENTS[8304].insert(1, fixed_by('aaaabbbbcccc', 8101))
+bump(8304)
+posted = pass8128()[0]
+yes('  once a team member names the merge, the next pass posts it',
+    8304 in posted and '8304' in st8128['tasks'])
 
 # #8128: a post that is gone from Discord while its record stays is noticed,
 # and made again while its test task stands. On 21 Nov at 8:00 PM, 54 Main
@@ -2985,7 +3065,7 @@ def by_hand(forum, title):
 
 
 LOGGED = []
-for tag in ('main-build-3', 'main-build-4'):
+for tag in ('build-1.3.3', 'build-1.3.4'):
     IN_MAIN[(tag, 'sha-7101')] = 'behind'     # a later Release still carries it
 real_log = bot.bot_forums.log
 bot.bot_forums.log = lambda *a: (LOGGED.append(' '.join(map(str, a))), real_log(*a))

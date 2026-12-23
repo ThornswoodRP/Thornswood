@@ -15,7 +15,7 @@
       skyrim-pin          records\skyrim-pin.json        the Skyrim build a release is pinned to
       skyrim-files        records\skyrim-files.json      every file of that build (the launcher embeds it)
       ui-gone             records\ui-gone.json           the files every pack deletes (Ship and the launcher)
-      generated           records\generated.json         what the launcher builds on each computer (#3715)
+      generated           records\generated.json         what the ship root builds and every release carries (#1247)
       shipped-not-ours    records\shipped-not-ours.json  other authors' files our old packs shipped, deleted by sha256 (#1178)
 
       $doc = Read-ThornswoodRecord -Path <file> -Kind server-build
@@ -271,7 +271,7 @@ function Get-ThornswoodRecordProblems {
             }
         }
         'generated' {
-            # What the launcher builds on each computer (#1247, #3715). Either
+            # What the ship root builds and every release carries (#1247). Either
             # part may be left out; what is there must be the shape Generated.cs
             # reads (GeneratedList.Parse, which the launcher holds it to as well).
             $pan = Get-ThornswoodRecordProp $Doc 'pandora'
@@ -288,6 +288,12 @@ function Get-ThornswoodRecordProblems {
                 if ($null -ne $of -and ($of -isnot [array] -or @($of | Where-Object { -not ($_ -is [string]) -or -not $_.Trim() }).Count)) { $out += 'bodyslide.outfits is there and not a list of set names' }
                 $sl = Get-ThornswoodRecordProp $bod 'sliders'
                 if ($null -ne $sl -and ($sl -isnot [psobject] -or $sl -is [array] -or $sl -is [string])) { $out += 'bodyslide.sliders is there and not a map' }
+                foreach ($k in 'outfitProjects', 'outfitPrefer') {
+                    $v = Get-ThornswoodRecordProp $bod $k
+                    if ($null -ne $v -and ($v -isnot [array] -or @($v | Where-Object { -not ($_ -is [string]) -or -not $_.Trim() }).Count)) { $out += "bodyslide.$k is there and not a list of names" }
+                }
+                $pk = Get-ThornswoodRecordProp $bod 'outfitPick'
+                if ($null -ne $pk -and ($pk -isnot [psobject] -or $pk -is [array] -or $pk -is [string] -or @($pk.PSObject.Properties | Where-Object { -not ($_.Value -is [string]) -or -not $_.Value.Trim() }).Count)) { $out += 'bodyslide.outfitPick is there and not a map of files to set names' }
             }
         }
         'feed-version' {
@@ -303,7 +309,7 @@ function Get-ThornswoodRecordProblems {
             $lu = Get-ThornswoodRecordProp $Doc 'launcherUrl'
             if ($lu -is [string] -and $lu -and -not (Test-ThornswoodHex (Get-ThornswoodRecordProp $Doc 'launcherSha256') 64 64)) { $out += 'launcherUrl is set and launcherSha256 is not 64 hex digits' }
             $text = 'launcherVersion', 'launcherUrl', 'launcherSha256', 'serverAddress', 'collectionUrl', 'serverPort', 'expectedExeBytes', 'newerExeBytes',
-                    'updateRepo', 'updateFeedUrl', 'voicePort', 'voiceUrl', 'discordAppId', 'siteUrl', 'presenceImage', 'message', 'maintenance', 'minLauncher', 'mainVersion'
+                    'updateRepo', 'voicePort', 'voiceUrl', 'discordAppId', 'siteUrl', 'presenceImage', 'message', 'maintenance', 'minLauncher', 'mainVersion'
             foreach ($n in $text) {
                 $p = $Doc.PSObject.Properties[$n]
                 if ($p -and $null -ne $p.Value -and -not ($p.Value -is [string] -or (Test-ThornswoodWhole $p.Value ([int64]::MinValue)))) { $out += "$n is not text, so the launcher would not read the feed" }

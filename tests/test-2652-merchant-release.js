@@ -45,6 +45,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const crypto = require('crypto');
+const standInEngine = require('./stand-in-engine');
 
 const REPO = path.join(__dirname, '..');
 const gm = fs.readFileSync(path.join(REPO, 'game', 'gamemode.js'), 'utf8').split(String.fromCharCode(13)).join('');
@@ -80,7 +81,7 @@ yes('S3 merchants is a part of the release', /var PARTS = \[[^\]]*'merchants'[^\
 const waitAt = gm.indexOf('globalThis.__thornswoodReleaseWaiting();');
 yes('S4 the parts still waiting are said once, after the NPC startup',
     waitAt > gm.indexOf('// NPC SERVER STARTUP END') && gm.indexOf('globalThis.__thornswoodReleaseWaiting();', waitAt + 1) < 0);
-yes('S5 the purse service answers release beside compareAndCommit', /return \{prepare,read,commit,compareAndCommit,pendingRecords,ledgerStates,release,/.test(purseSrc));
+yes('S5 the purse service answers release beside compareAndCommit', /return \{prepare,read,commit,compareAndCommit,pendingRecords,ledgerStates,staffLedgerView,staffRoster,release,/.test(purseSrc));
 const dp = fs.readFileSync(path.join(REPO, 'scripts', 'vps', 'Delete-Person.ps1'), 'utf8');
 const released = /const RELEASED = \/([^\n]+)\/i;/.exec(dp);
 const releasedFile = released && new RegExp(released[1], 'i');
@@ -151,7 +152,7 @@ function open(dir, opt) {
   // The world the release block asks whether a listed id is held now: the
   // listed characters' forms are gone, which the engine says in its own words
   // (WorldState::GetFormAt, #5036).
-  box.mp = { get: function (id) { throw new Error('Form with id 0x' + (Number(id) >>> 0).toString(16) + " doesn't exist"); } };
+  box.mp = standInEngine({ get: function (id) { throw new Error('Form with id 0x' + (Number(id) >>> 0).toString(16) + " doesn't exist"); } });
   box.globalThis = box;
   vm.createContext(box);
   vm.runInContext(purseSrc, box, { filename: 'gamemode.js (purses)' });
@@ -164,7 +165,7 @@ function open(dir, opt) {
   };
   let storage = box.createPrivateMerchantLedger(fs, path, settings, REF, writer);
   if (opt.failSave) { const real = storage; storage = Object.assign({}, real, { save: function () { throw new Error('rename denied'); } }); }
-  const api = {
+  const api = standInEngine({
     makeProperty: function () { }, getIdFromDesc: function (d) { return { '9:Skyrim.esm': 9, '8:Skyrim.esm': 8, '7:Skyrim.esm': 7, '6:Skyrim.esm': 6 }[d] || 0; },
     getNpcAIState: function () { return { isHuman: false }; },
     get: function (id, k) { return k === 'baseDesc' ? BASE : mirror.get(id); },
@@ -172,7 +173,7 @@ function open(dir, opt) {
       if (opt.failSet === id) { throw new Error('the copy could not be written'); }
       mirror.set(id, JSON.parse(JSON.stringify(v)));
     }
-  };
+  });
   const data = { keep: REF.slice(0, 3).map(function (r) { return [r, BASE, null, null, null, null, 'trader']; }), merchantHistory: REF.map(function (r) { return [r, BASE]; }) };
   const purses = box.createNpcMerchantPurses(api, data, storage);
   return { box: box, purses: purses, logged: logged, mirror: mirror };
@@ -336,8 +337,8 @@ try {
   seed(path.join(dir2, 'private'));
   fs.writeFileSync(path.join(dir2, 'server-settings.json'), JSON.stringify({ privDir: 'private', dataDir: 'data' }));
   fs.writeFileSync(path.join(dir2, 'private', 'deleted-characters.json'),
-    // Every part but the merchants' done, from the one list server-log.js holds (test-2758 holds it to the gamemode's).
-    JSON.stringify({ profiles: [P1], actors: [A1, A2], done: Object.fromEntries(require('../scripts/vps/Server-Log.js').RELEASE_PARTS.filter(function (k) { return k !== 'merchants'; }).map(function (k) { return [k, 1]; })) }));
+    // Every part but the merchants' done, from the gamemode's own list of parts (#9567).
+    JSON.stringify({ profiles: [P1], actors: [A1, A2], done: Object.fromEntries(JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'game', 'gamemode', 'release-of-deleted-characters.ts'), 'utf8').match(/var PARTS = (\[[^\]]*\])/)[1].replace(/'/g, '"')).filter(function (k) { return k !== 'merchants'; }).map(function (k) { return [k, 1]; })) }));
   const was = process.cwd();
   process.chdir(dir2);
   let f1, f2;
@@ -347,7 +348,7 @@ try {
     vm.runInContext(releaseSrc, f1.box, { filename: 'gamemode.js (release)' });
     f1.box.__thornswoodRelease('merchants', f1.purses.release);
     yes('F1 a save that fails writes nothing', fs.readFileSync(fileOf(dir2), 'utf8') === keep);
-    yes('F2 the part waits, said in the log', f1.logged.some(function (l) { return /release: merchants stopped: .*its part waits for the next start/.test(l); }) &&
+    yes('F2 the part waits, said in the log', f1.logged.some(function (l) { return /release: merchants stopped: .*its part runs again on the next turn/.test(l); }) &&
         !('merchants' in JSON.parse(fs.readFileSync(path.join(dir2, 'private', 'deleted-characters.taken.json'), 'utf8')).done));
     let revoked = false;
     try { f1.purses.read(9); } catch (e) { revoked = /unavailable/.test(String(e.message)); }

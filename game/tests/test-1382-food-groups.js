@@ -5,7 +5,7 @@
 // ordinary 15 (ingredient, prepared, and drugs until their effect lands), a
 // soup, stew or chowder 25 hunger and 10 thirst, because a soup counts as
 // cooked (Patrick, 12 Oct 2026, decision 2). Six drinks are ale, milk and
-// juice are drink, and Goodberry is a potion.
+// juice are drink, and a healing potion is a potion.
 //
 // Root cause (issuecomment-6129878434): no table said which group a record
 // was in, so every food was the same 15.
@@ -15,6 +15,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const gm = fs.readFileSync(path.join(ROOT, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
@@ -43,19 +44,23 @@ const SEASONED = (GROUPS && GROUPS.season && GROUPS.season.dishes) || {};
 const count = {};
 if (GROUPS) { for (const d in GROUPS.items) { if (!FINE_IDS.has(d) && !SEASONED[d]) { count[GROUPS.items[d]] = (count[GROUPS.items[d]] || 0) + 1; } } }
 yes('every fine dish is in its plain dish\'s group (#2906), the four festival feasts\' too (#3152)',
-  FINE_IDS.size === Object.keys(FINE).length && Object.keys(FINE).filter(function (d) { return !SEASONED[d]; }).length === 67 &&
+  FINE_IDS.size === Object.keys(FINE).length && Object.keys(FINE).filter(function (d) { return !SEASONED[d]; }).length === 82 &&
   Object.keys(FINE).every(function (plain) { return !!GROUPS.items[plain] && GROUPS.items[FINE[plain]] === GROUPS.items[plain]; }));
 yes('and the burnt meal is in no group: burnt is a quality, not a group', !!GROUPS.quality && !!GROUPS.quality.burnt &&
   !GROUPS.items[GROUPS.quality.burnt]);
-yes('the approved counts: raw 19, cooked 43, soup 30, ingredient 14, prepared 13, drugs 6',
-  count.raw === 19 && count.cooked === 43 && count.soup === 30 && count.ingredient === 14 && count.prepared === 13 && count.drugs === 6);
+// Capital Windhelm Expansion's frost foods, chocolate and ales and
+// Triumvirate's Goodberry left with those mods on 20 Dec 2026 (#9569).
+// The fishing plugin's nine raw fish and fourteen cooked ones came with its
+// load order on 22 Dec 2026 (#9902).
+yes('the approved counts: raw 28, cooked 57, soup 30, ingredient 13, prepared 10, drugs 6',
+  count.raw === 28 && count.cooked === 57 && count.soup === 30 && count.ingredient === 13 && count.prepared === 10 && count.drugs === 6);
 // The content plugin's four festival brews are ale and its four festival
 // dishes are feasts (#3152).
-yes('ten drinks are ale, two are drink, one is a potion', count.ale === 10 && count.drink === 2 && count.potion === 1);
+yes('eight drinks are ale, one is drink, none is a potion', count.ale === 8 && count.drink === 1 && !count.potion);
 yes('four feasts, and no burnt group', count.feast === 4 && !count.burnt);
 // Patrick, 12 Oct 2026, decision 4: the content plugin's three teas.
 yes('three teas, the content plugin\'s own', count.tea === 3);
-yes('Glacier Water is left to the water mechanic', !!GROUPS && !GROUPS.items['13f598:WindhelmSSE.esp']);
+yes('Clean Water is left to the water mechanic', !!GROUPS && !GROUPS.items['18042:Thornswood-Content.esp']);
 yes('every grouped record is one the food table knows', !!GROUPS && !!FOODS &&
   Object.keys(GROUPS.items).every(function (d) { return !!FOODS.items[d]; }));
 
@@ -66,11 +71,11 @@ function idOf(d) { return ids[d] || 0; }
 
 function rig() {
   const store = {}, fouled = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) { if (id === 0 && key === 'onlinePlayers') { return []; } if (key === 'worldOrCellDesc' || key === 'pos') { return null; } return store[id]; },
     set: function (id, key, v) { store[id] = JSON.parse(JSON.stringify(v)); }
-  };
+  });
   const g = { __thornswoodHurt: { exposed: function (id, kind, source) { fouled.push([kind, source]); return false; } } };
   const N = new Function('globalThis', 'mp', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'idOf', 'FOODS', 'FOOD_GROUPS', 'var WORLDSPACES = new Set([]); // the load order\'s worldspaces (#7805)\n' + needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
@@ -110,8 +115,8 @@ if (ok) {
   yes('the Cliff Racer is ale', e.ale === 1 && e.food !== 15);
   e = eat('3534:HearthFires.esm');       // Jug of Milk
   yes('a jug of milk is a drink, 20 thirst', e.drink === 20 && e.food === 0);
-  e = eat('2844d3:Triumvirate - Mage Archetypes.esp'); // Goodberry
-  yes('Goodberry is a potion: a mouthful, not a meal', e.food === 0 && e.drink === 5);
+  e = eat('3eadd:Skyrim.esm');           // Potion of Minor Healing
+  yes('a healing potion is a potion: a mouthful, not a meal', e.food === 0 && e.drink === 5);
 
   // One meal, all of it (#1382): a meal refused inside the 8 seconds gives
   // nothing, so neither a soup's thirst nor raw meat's risk, and a meal on a

@@ -90,6 +90,9 @@ bot/tests/test-5199-pr-tasks.py fails when the two stop matching.
                                         from GitHub; with neither, the body in
                                         PR_BODY
     python bot/pr_tasks.py --file x.md  the body in a file
+    python bot/pr_tasks.py --file x.md --fork
+                                        an engine fork pull request's body: its
+                                        Thornswood blocks, as the pin carries them
 
 A pull_request run checks the body its own event carries (#5900): the
 workflow's concurrency group cancels it when a newer event on the pull
@@ -149,6 +152,9 @@ FINDINGS = ('Dev Findings', 'Main Findings')
 # The engine pin's branch: its body carries the fork's pull requests, whose
 # changes are the fork's, and engine-pin.yml writes it.
 PIN_HEAD = 'engine-pin/'
+# Earlier pull requests already have task copy in circulation. Require the
+# fields on newly filed work while allowing that existing queue to drain.
+TEST_FILTERS_FIRST_PR = 8551
 # Every issue a "Refs" line names (#8144): Refs alone does not say whether the
 # pull request finishes the issue, so each open one it names says which of
 # three it is, a test task block or one of the two lines below
@@ -397,7 +403,7 @@ def _bot():
                                  TASK_BODY_ROOM=TASK_BODY_ROOM)
 
 
-def problems(body, read_issue=None, bot=None):
+def problems(body, read_issue=None, bot=None, require_filters=False):
     """[(block, [rule broken, ...]), ...] for every block in body, and a list
        of what was not checked. read_issue(n) returns the issue's JSON as
        GitHub gives it, or None when there is no such issue; None skips the
@@ -416,7 +422,7 @@ def problems(body, read_issue=None, bot=None):
             issue_stub, [{'body': comment_of(b)}], bot.TASK_MARK)[0]
         channel = 'dev' if b['kind'] == 'Dev' else 'main'
         rules = list(bot.post_problems(channel, b['title'], text, server=server,
-                                       fix_in_main=None))
+                                       fix_in_main=None, require_filters=require_filters))
         key = (b['issue'], b['kind'])
         if key in seen:
             rules.append('Duplicates: this pull request has another %s test task for '
@@ -629,6 +635,42 @@ def from_event():
     return (os.environ.get('GITHUB_RUN_ATTEMPT', '').strip() or '1') == '1'
 
 
+# A fork pull request's blocks (#9018). The engine fork names its issues here
+# as "Thornswood #N" or "ThornswoodRP/Thornswood#N", and the engine pin turns
+# each "Test task for Thornswood #N:" and "Known issue for Thornswood #N:"
+# block into this repository's shape (Get-EnginePinNotes in
+# scripts/release/EnginePin.ps1: a block ends at the next block, a heading,
+# a "---" line or an emoji line). The fork's own body check runs this with
+# --fork, so a block that breaks a rule is refused in the fork pull request
+# while its author is there, not first at the pin, where one bad block holds
+# every fix the pin carries. FORK_BLOCK is EnginePin.ps1's $EnginePinBlockName.
+FORK_BLOCK = r'(?:[\w.-]+/)?Thornswood\s*#(\d+)'
+
+
+def fork_blocks(body):
+    """The Test task and Known issue blocks of a fork pull request's body,
+       in the shape the engine pin gives them here, joined by a blank line."""
+    head = re.compile(r'^\s*(Test task|Known issue) for ' + FORK_BLOCK + r'\s*:\s*(.+?)\s*$')
+    end = re.compile(r'^\s*(?:#{1,6}\s|---\s*$|[\U00010000-\U0010ffff])')
+    blocks, cur = [], None
+    for line in body.replace('\r\n', '\n').split('\n'):
+        m = head.match(line)
+        if m:
+            if cur:
+                blocks.append('\n'.join(cur).rstrip())
+            cur = ['%s for #%s: %s' % (m.group(1), m.group(2), m.group(3))]
+            continue
+        if cur and end.match(line):
+            blocks.append('\n'.join(cur).rstrip())
+            cur = None
+            continue
+        if cur is not None:
+            cur.append(line)
+    if cur:
+        blocks.append('\n'.join(cur).rstrip())
+    return '\n\n'.join(blocks)
+
+
 def main(argv):
     token = os.environ.get('GITHUB_TOKEN', '').strip()
     repo = os.environ.get('GITHUB_REPOSITORY', '').strip()
@@ -663,13 +705,22 @@ def main(argv):
         pr_number = m.group(1) if m else ''
     else:
         body = os.environ.get('PR_BODY', '')
+    if '--fork' in argv:
+        # A fork pull request (#9018): its blocks as the pin carries them,
+        # held to the rules the pin's check holds them to, filters included.
+        code = _report(fork_blocks(body), github_reader(repo, token) if token and repo else None,
+                       '', require_filters=True)
+        return 1 if code else 0
     if from_event() and '--file' not in argv:
         # The title the event carries, and no read of GitHub (#5900); the
         # commits are read in the merge queue, which reads it all.
         closing = closing_report(body, repo, token, '', _event_title(number))
     else:
         closing = closing_report(body, repo, token, pr_number, title)
-    code = _report(body, github_reader(repo, token) if token and repo else None, verified_head)
+    task_pr_number = number or pr_number
+    require_filters = task_pr_number.isdecimal() and int(task_pr_number) >= TEST_FILTERS_FIRST_PR
+    code = _report(body, github_reader(repo, token) if token and repo else None,
+                   verified_head, require_filters=require_filters)
     return 1 if (closing or code) else 0
 
 
@@ -751,10 +802,10 @@ def closing_report(body, repo, token, number, title=None):
     return len(found)
 
 
-def _report(body, reader, verified_head):
+def _report(body, reader, verified_head, require_filters=False):
     """The test task, known issue and Refs rules; the exit code they give."""
     try:
-        results, skipped = problems(body, reader)
+        results, skipped = problems(body, reader, require_filters=require_filters)
         known, kskipped = known_problems(body, reader, head_ref=verified_head)
         named_refs, rskipped = refs_problems(body, reader, head_ref=verified_head)
     except (urllib.error.URLError, OSError, ValueError) as e:

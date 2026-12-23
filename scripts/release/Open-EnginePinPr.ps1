@@ -6,7 +6,8 @@
 .DESCRIPTION
   Issue #5148, the last step of .github\workflows\engine-pin.yml. The title
   and body are the head commit's own message (Update-EnginePin.ps1 wrote
-  them), so the pull request always says what its head is.
+  them for a pin, Update-EngineNotice.ps1 for the source notice, #6464), so
+  the pull request always says what its head is.
 
   It needs a token that may write pull requests (GH_TOKEN, through gh).
   engine-pin.yml gives it the pin robot's App token (#5256), so the pull
@@ -42,7 +43,7 @@ $msg = ([string]$k.commit.message) -replace "`r`n", "`n"
 $cut = $msg.IndexOf("`n")
 $title = if ($cut -lt 0) { $msg.Trim() } else { $msg.Substring(0, $cut).Trim() }
 $body = if ($cut -lt 0) { '' } else { $msg.Substring($cut + 1).Trim() + "`n" }
-if (-not $title.StartsWith('The engine pin moves to')) { Stop-Here "$EnginePinBranch's head $($k.sha) is not a pin commit Update-EnginePin.ps1 made ('$title')" }
+if (-not ($title.StartsWith('The engine pin moves to') -or $title.StartsWith('The engine source notice names'))) { Stop-Here "$EnginePinBranch's head $($k.sha) is not a commit Update-EnginePin.ps1 or Update-EngineNotice.ps1 made ('$title')" }
 
 $open = Invoke-Gh @('api', "repos/$repo/pulls?state=open&head=$($owner):$([uri]::EscapeDataString($EnginePinBranch))")
 if ($open.Code -ne 0) { Stop-Here "the open pull requests could not be read: $($open.Text)" }
