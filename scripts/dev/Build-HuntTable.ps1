@@ -1858,9 +1858,34 @@ $hbMissing = New-Object 'System.Collections.Generic.List[string]'
 
 # What a list gives for certain, the same rule as a death item, as the rows
 # the table writes: an item, its name and how many.
+# What one of Hunterborn's lists always hands over, every entry of it and of
+# its sublists, the count multiplying through. A sublist that may give nothing
+# is left out, as no part of a tier comes off a body only sometimes.
+function Hb-Yield([string]$desc, [int]$mult, $acc, $seen, [int]$depth) {
+    if ($depth -gt 8) { return }
+    if (-not $lvli.ContainsKey($desc)) {
+        if (-not $acc.ContainsKey($desc)) { $acc[$desc] = 0 }
+        if ($mult -gt $acc[$desc]) { $acc[$desc] = $mult }
+        return
+    }
+    if ($seen.ContainsKey($desc)) { return }
+    $seen[$desc] = $true
+    foreach ($e in $lvli[$desc].Entries) {
+        $sub = [string]$e.Desc
+        $cnt = [int]$e.Count
+        if ($cnt -lt 1) { $cnt = 1 }
+        if ($lvli.ContainsKey($sub) -and [int]$lvli[$sub].ChanceNone -ne 0) {
+            $script:hbChancy[$sub] = $lvli[$sub]
+            continue
+        }
+        Hb-Yield $sub ($mult * $cnt) $acc $seen ($depth + 1)
+    }
+    $seen.Remove($desc)
+}
+$hbChancy = @{}
 function Hb-Gives([string]$listDesc) {
     $acc = @{}
-    Certain-Yield $listDesc 1 $acc (@{}) 0
+    Hb-Yield $listDesc 1 $acc (@{}) 0
     $out = New-Object 'System.Collections.Generic.List[object]'
     foreach ($k in ($acc.Keys | Sort-Object)) {
         if (-not $items.ContainsKey($k)) { $script:hbMissing.Add($k); continue }
@@ -1924,6 +1949,9 @@ if ($hbHere.Count -ne 3) {
         }
         Ok ("{0} animals read out of {1}" -f $hbAnimals.Count, $HB_PLUGIN)
     }
+}
+foreach ($d in ($hbChancy.Keys | Sort-Object)) {
+    Note ("left out of Hunterborn's parts: {0}, a list that gives nothing {1}% of the time" -f $hbChancy[$d].Edid, [int]$hbChancy[$d].ChanceNone)
 }
 if ($hbMissing.Count -gt 0) {
     Bad ("{0} thing(s) Hunterborn's lists name are in no record in this build: {1}" -f $hbMissing.Count, (($hbMissing | Sort-Object -Unique) -join ', '))

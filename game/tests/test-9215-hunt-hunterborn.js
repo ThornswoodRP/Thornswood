@@ -88,11 +88,15 @@ function skyrim() {
     grup("SPEL", GHOST_SPELLS.map(function (s, i) { return rec("SPEL", 0x600 + i, [sub("EDID", z(s))]); })),
     grup("RACE", [race(R_WOLF, "WolfRace", "Wolf", [K_ANIMAL]), race(R_ELK, "ElkRace", "Elk", [K_ANIMAL]),
       race(R_CRAB, "MudcrabRace", "Mudcrab", [K_ANIMAL]), race(R_FOX, "FoxRace", "Fox", [K_ANIMAL]),
-      race(0x204, "C06WolfSpiritRace", "Wolf", [K_ANIMAL])]),
+      race(0x204, "C06WolfSpiritRace", "Wolf", [K_ANIMAL])]
+      // the races BODY_EXTRAS names (#9760), which a run stops without
+      .concat(["TrollRace", "TrollFrostRace", "DLC1TrollRaceArmored", "DLC1TrollFrostRaceArmored", "ChickenRace"]
+        .map(function (r, i) { return race(0x210 + i, r, r, [K_ANIMAL]); }))),
     grup("INGR", [item("INGR", WOLF_PELT, "WolfPelt", "Wolf Pelt", 10), item("INGR", ICE_PELT, "IceWolfPelt", "Ice Wolf Pelt", 15),
       item("INGR", ELK_HIDE, "ElkHide", "Elk Hide", 10), item("INGR", ANTLERS, "LargeAntlers", "Large Antlers", 10),
       item("INGR", VENISON, "Venison", "Venison", 4), item("INGR", CHITIN, "MudcrabChitin", "Mudcrab Chitin", 2),
-      item("INGR", FOX_PELT, "FoxPelt", "Fox Pelt", 8)]),
+      item("INGR", FOX_PELT, "FoxPelt", "Fox Pelt", 8), item("INGR", 0x310, "HawkFeathers", "Hawk Feathers", 15)]),
+    grup("MISC", [item("MISC", 0x311, "BoneTrollSkull01", "Troll Skull", 0)]),
     grup("LVLI", [lvl(D.wolf, "DeathItemWolf", [WOLF_PELT]), lvl(D.ice, "DeathItemIceWolf", [ICE_PELT]),
       lvl(D.bull, "DeathItemElkMale", [ELK_HIDE, ANTLERS, VENISON]), lvl(D.cow, "DeathItemElkFemale", [ELK_HIDE, VENISON]),
       lvl(D.crab1, "DeathItemMudcrab01", [CHITIN]), lvl(D.crab2, "DeathItemMudcrab02", [[CHITIN, 2]]),
