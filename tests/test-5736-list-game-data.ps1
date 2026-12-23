@@ -18,6 +18,9 @@
     L5  CellRefs (#7483) runs List-CellRefs.py --near with the spot -Near
         gives; -Near goes with CellRefs only, CellRefs needs it, and the
         gate's rule for -Near is the script's own pattern
+    L13 CellWater (#9494) runs List-CellWater.py --near with the spot -Near
+        gives, reading the plugins as the server runs them; it needs -Near
+        and takes no -Beside or -Cell
     L11 CellRefs with -Beside (#4672) runs List-CellRefs.py --beside with
         the pattern and reach it gives instead of --near; it takes -Near or
         -Beside, never both, a -Beside that is not <pattern>,<reach> is
@@ -135,6 +138,18 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
     $r = Run @('-Lister', 'CellRefs', '-Near', '1a26f:Skyrim.esm,29255,-1992')
     Yes 'L5 a -Near that is not world,x,y,reach is refused and the runner is never started' ($r.Code -ne 0 -and -not $r.Got)
 
+    $water = '37edf:Skyrim.esm,-57296,106448,8192'
+    $r = Run @('-Lister', 'CellWater', '-Near', $water)
+    Yes 'L13 CellWater runs scripts/dev/List-CellWater.py --data {data} --plugins {plugins} --near <the spot>' ($r.Got -and
+        $r.Got.script -ceq 'scripts/dev/List-CellWater.py' -and (@($r.Got.arguments) -join ' ') -ceq ('--data {data} --plugins {plugins} --near ' + $water))
+    Yes 'L13 CellWater reads the plugins as the server runs them (-AsTheServerRuns)' ($r.Got -and $r.Got.asTheServerRuns -eq $true)
+    Yes 'L13 scripts/dev/List-CellWater.py is in the repository and has --near' (
+        (Get-Content -LiteralPath (Join-Path $repo 'scripts/dev/List-CellWater.py') -Raw).Contains("'--near'"))
+    $r = Run @('-Lister', 'CellWater')
+    Yes 'L13 CellWater without -Near is refused and the runner is never started' ($r.Code -ne 0 -and -not $r.Got)
+    $r = Run @('-Lister', 'CellWater', '-Near', $water, '-Beside', 'CommonWritingChair*,200')
+    Yes 'L13 CellWater with -Beside is refused and the runner is never started' ($r.Code -ne 0 -and -not $r.Got)
+
     $beside = 'CommonWritingChair*,200'
     $r = Run @('-Lister', 'CellRefs', '-Beside', $beside)
     Yes 'L12 CellRefs -Beside runs scripts/dev/List-CellRefs.py --data {data} --plugins {plugins} --beside <pattern,reach>' ($r.Got -and
@@ -234,7 +249,7 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
 
     # Which script each lister runs, read off what the stand-in was handed.
     $tracked = @(& git -C $repo ls-files -- game/data | ForEach-Object { "$_" })
-    $given = @{ CellRefs = @('-Near', $spot); ModelNodes = @('-Models', $models); Records = @('-Edids', $edids) }
+    $given = @{ CellRefs = @('-Near', $spot); CellWater = @('-Near', $water); ModelNodes = @('-Models', $models); Records = @('-Edids', $edids) }
     foreach ($name in @((Get-Command $script).Parameters['Lister'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] } | ForEach-Object { $_.ValidValues })) {
         $words = @('-Lister', $name) + @(if ($given.ContainsKey($name)) { $given[$name] })
         $r = Run $words

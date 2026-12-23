@@ -81,6 +81,31 @@ public sealed partial class AgentTests
         Assert.Equal(2, ServerOrder.Entries(JsonNode.Parse(File.ReadAllText(Path.Combine(prev, "server-settings.json")))!).Count);
     }
 
+    // The Last plugin's recipe reads a plugin the same Release's order adds
+    // (#10056): 22 Dec 2026, build-1.3.272 was the first with Fish.esm in its
+    // order, and dev refused it, "Fish.esm is not on this machine".
+    [Fact]
+    public async Task TheLastPluginIsMadeFromAPluginTheSameReleaseAdds()
+    {
+        var (a, gh, s, bp, store, _) = MakeOrder();
+        var eyes = OneRecord("CELL", "eyes cell");
+        File.WriteAllBytes(Path.Combine(store, "7essxf-8", Eyes), eyes);
+        gh.Contents[ServerOrder.Record + "@" + Commit] = CollectionRecord(("Skyrim.esm", B("plugin Skyrim.esm")), ("Thornswood.esp", B("plugin Thornswood.esp")), (Eyes, eyes));
+        PutPlugin(s, ServerPlugins.Content, OldContent);
+        PutPlugin(s, ServerPlugins.Last, B("the last release's"));
+        var want = new[] { "Skyrim.esm", "Thornswood.esp", Eyes, ServerPlugins.Content, ServerPlugins.Last };
+        var (recipe, made) = Recipe((ServerPlugins.Content, NewContent), (Eyes, eyes));
+        BotRelease(gh, "build-7", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue(want) }, game: GamePart(NewContent, recipe));
+        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-7\"}");
+        await a.Pass("dev", default);
+        HasStates(gh, s, id, "in_progress,success");
+        Assert.Equal(made, File.ReadAllBytes(Path.Combine(bp.PluginDir, ServerPlugins.Last)));
+        Assert.Equal(made, PluginOf(s, ServerPlugins.Last));
+        Assert.Equal(NewContent, PluginOf(s, ServerPlugins.Content));
+        Assert.Equal(eyes, PluginOf(s, Eyes));
+        Assert.Equal(want, OrderOf(s).Select(ServerOrder.NameOf));
+    }
+
     [Fact]
     public async Task AnOrderTheServerRunsAlreadyIsNotTouched()
     {

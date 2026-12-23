@@ -39,7 +39,7 @@ const STAFF_DATA = {
     "step": "4000"
   },
   "enemies": {
-    "about": "Who stands in each tier (#8854, Patrick's answers A on q-dungeon-01-enemies and q-dungeon-05-bosses, 13 Dec 2026, and his word that the designer's Bleak Falls Barrow tables are \"a template for all the dungeons\"). The template: tier 1 holds only the weakest kind (skeletons, one hit), tier 2 the place's own kind beside it with that kind's lord as the boss, tiers 3 and 4 a rival kind as well, led by the rival's leader. Each actor of a room is read by its base's editor id: the first pattern of kinds that matches names its kind, and people matches who is left as they are (the dead, the people of a quest). An actor of a kind its tier does not hold takes a kind the tier holds, in turn, keeping its role (melee1h, melee2h, missile, magic, read from its editor id by roles) and, where the kind has one, its ambush. The actor Skyrim marks as a room's boss takes the tier's boss. A place whose boss Skyrim does not mark names it as bossRef, and in each tier with a boss it is marked and takes the tier's boss the same way. An actor no pattern names stops the build.",
+    "about": "Who stands in each tier (#8854, Patrick's answers A on q-dungeon-01-enemies and q-dungeon-05-bosses, 13 Dec 2026, and his word that the designer's Bleak Falls Barrow tables are \"a template for all the dungeons\"). The template: tier 1 holds only the weakest kind (skeletons, one hit), tier 2 the place's own kind beside it with that kind's lord as the boss, tiers 3 and 4 a rival kind as well, led by the rival's leader. Each actor of a room is read by its base's editor id: the first pattern of kinds that matches names its kind, and people matches who is left as they are (the dead, the people of a quest). An actor of a kind its tier does not hold takes a kind the tier holds, in turn, keeping its role (melee1h, melee2h, missile, magic, read from its editor id by roles) and, where the kind has one, its ambush. The actor Skyrim marks as a room's boss takes the tier's boss. A boss row's species is the one creature its boss may draw, where its base is a leveled list that draws others too: the draugr lords' list also draws dragon priests (scripts/dev/Build-NpcPopulation.py, dungeon_boss_kinds). A place whose boss Skyrim does not mark names it as bossRef, and in each tier with a boss it is marked and takes the tier's boss the same way. An actor no pattern names stops the build.",
     "people": "^TreasCorpse|Corpse|Adventurer|Prisoner|^MS13Arvel$|^DA03Barbas$|^Rhorlak$|^dunFolgunthurDaynas$",
     "kinds": {
       "draugr": "draugr|^dunGeirmundSigdis$|^dunFolgunthur_MikrulGauldurson$",
@@ -314,7 +314,8 @@ const STAFF_DATA = {
         "2": {
           "word": "a draugr lord",
           "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm"
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
         }
       }
     },
@@ -607,7 +608,8 @@ const STAFF_DATA = {
         "2": {
           "word": "a draugr lord",
           "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm"
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
         },
         "3": {
           "word": "a bandit leader",
@@ -767,7 +769,8 @@ const STAFF_DATA = {
         "2": {
           "word": "a draugr lord",
           "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm"
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
         },
         "3": {
           "word": "a bandit leader",
@@ -813,7 +816,8 @@ const STAFF_DATA = {
         "5": {
           "word": "a draugr lord",
           "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm"
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
         }
       }
     }
@@ -44172,18 +44176,18 @@ module.exports = {
   which is the same rest the population catalogue uses: 30, 45, 60 and 90
   minutes.
 
-  Spell tomes are in the pile on purpose. Anybody who is not a mage learns
-  from a tome, and only a novice spell, and only after a master has
+  Spell tomes are in the end chest's pile on purpose. Anybody who is not
+  a mage learns from a tome, and only a novice spell, and only after a master has
   apprenticed them. A tome they cannot read stays in the pack. The three
   gates are not changed here. Odin's tomes are in the pile with the base
   game's, each by its tome's level (Patrick's page, 20 December 2026,
   #9612), the same ones game/data/mod-tomes.json has written at the
   writing desk.
 
-  A short list is dungeon exclusive. It is not in the ordinary pile.
-  Ordinary weapons and armour are in that pile too. Camps are not on the
-  chest table. They have no tier. A camp enemy carries a little on the
-  body. Any other dead body can be searched, and anything good on it is
+  A short list is dungeon exclusive. Like the tomes, a chest pays it only
+  at the end of a place (#8613), where its one piece of ordinary gear is too
+  (PILES). Camps are not on the chest table. They have no tier. A camp
+  enemy carries a little on the body. Any other dead body can be searched, and anything good on it is
   rare.
 
   A mine is on the chest table only when the population catalogue gives
@@ -44231,11 +44235,12 @@ module.exports = {
     tier 4 stepped up from tier 3, the end chest's 100 to 250 gold is the
     tier 5 span it had before, and its gear is high quality (orcish to
     glass and ebony).
-    What the tables do not say keeps Patrick's earlier rules: a tome and a
-    burial piece keep their chances by tier, and the end chest holds one of
-    them for certain (#510), which already gives tier 4 more than the
-    designer's 1 in 5 rare piece, so that is not rolled again; a tier 5 end
-    chest rolls the burial piece a second time, as it did.
+    A tome and a burial piece come from the end chest alone (#8613): the
+    tables keep the equipment for the final chest and name spell tomes and
+    faction weapons as its rare piece. The end chest rolls both at its tier's
+    chances and holds one of them for certain (#510), which already gives
+    tier 4 more than the designer's 1 in 5 rare piece, so that is not rolled
+    again; a tier 5 end chest rolls the burial piece a second time, as it did.
   */
   var PILES = {
     1: { urn: { gold: [1, 2], items: [1, 2] }, chest: { gold: [2, 5], items: [1, 3] },
@@ -45106,10 +45111,9 @@ module.exports = {
   }
 
   /*
-    Boss chests use the higher reward tier, but the place has to be at least
-    tier 3 for a tome. A boss still gives a burial piece when its rolls
-    produce neither type of special loot. A tier 5 boss rolls the burial
-    piece a second time.
+    The end chest's special loot (rollPile): the place has to be at least
+    tier 3 for a tome, and a burial piece comes when its rolls give neither.
+    A tier 5 end chest rolls the burial piece a second time.
   */
   function addTome(items, tier, rng) {
     var rank = pickWeighted(RANK_WEIGHT[tier].map(function (row) {
@@ -45194,13 +45198,15 @@ module.exports = {
       var piece = gear[Math.floor(rng() * gear.length)];
       items.push({ desc: piece.desc, name: piece.name, plural: piece.plural, count: 1, exclusive: false });
     }
-    // The tome and the burial piece keep their chances, and an end chest
-    // holds one of them for certain (#510); the designer's tables leave
-    // both out, and the sure one is more than their tier 4 rare chance.
-    var tome = rng() < TOME_CHANCE[tier] ? addTome(items, tier, rng) : false;
-    var burial = rng() < EXCL_CHANCE[tier] ? addExclusive(items, tier, rng) : false;
-    if (kind === 'end' && tier === TOP_TIER && rng() < EXCL_CHANCE[tier]) burial = addExclusive(items, tier, rng) || burial;
-    if (kind === 'end' && !tome && !burial) addExclusive(items, tier, rng);
+    // The end chest alone rolls for a tome and a burial piece (#8613), and
+    // holds one of them for certain (#510). An urn and an ordinary chest hold
+    // only what their pile above gives.
+    if (kind === 'end') {
+      var tome = rng() < TOME_CHANCE[tier] ? addTome(items, tier, rng) : false;
+      var burial = rng() < EXCL_CHANCE[tier] ? addExclusive(items, tier, rng) : false;
+      if (tier === TOP_TIER && rng() < EXCL_CHANCE[tier]) burial = addExclusive(items, tier, rng) || burial;
+      if (!tome && !burial) addExclusive(items, tier, rng);
+    }
     return { tier: tier, gold: gold, items: mergeItems(items) };
   }
 

@@ -88,7 +88,8 @@ Windhelm and Raven Rock. Pressing E on a driver opens the panel of
 that driver's stops and fares (`game/ui/thornswood-ride.js`, #1635). The
 normal server activation and the compatibility NPC press resolve the same
 server driver. Its confirmed reference is mapped to the current local actor
-so the fare panel replaces only that driver's vanilla dialogue.
+so the fare panel is that driver's own. The carriage mod's talk is stopped
+with every other spoken line (#9995).
 Ride takes the fare into the departure hold's drop box, as real gold
 (#2298), on a server from before #9846. Now it takes the fare, puts the two
 courts' shares toward their coffers, and moves you,

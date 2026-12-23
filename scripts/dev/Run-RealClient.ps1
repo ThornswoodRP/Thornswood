@@ -316,6 +316,15 @@ namespace ThornswoodRealClient {
       return SendInput(1, i, Marshal.SizeOf(typeof(INPUT)));
     }
 
+    // One mouse button transition (#9552): the left button swings a weapon
+    // and, held, draws a bow. Invoke-GameClick holds it between the two.
+    public static uint SendMouseButton(bool right, bool up) {
+      INPUT[] i = new INPUT[1];
+      i[0].type = 0;
+      i[0].u.mi.dwFlags = right ? (up ? 0x0010u : 0x0008u) : (up ? 0x0004u : 0x0002u); // MOUSEEVENTF_RIGHT/LEFT UP/DOWN
+      return SendInput(1, i, Marshal.SizeOf(typeof(INPUT)));
+    }
+
     // The game window's picture, the game and our page over it. PrintWindow
     // with PW_RENDERFULLCONTENT asks the window for its own frame, which
     // works for a DirectX window behind another one; the screen is copied
@@ -674,6 +683,57 @@ function Invoke-GameCameraInput([IntPtr]$handle, [string]$kind, $delta) {
     return @{ ok = $true; note = 'one mouse event accepted by Windows; game handling is unconfirmed' }
 }
 
+# A mouse button held $holdMs ms and let go (#9552): a swing, or a bow drawn
+# and loosed. The same focus rules as a key: nothing is sent unless the game
+# window is in front, and a button sent down is always let go.
+function Invoke-GameClick([IntPtr]$handle, [string]$button, [int]$holdMs) {
+    if ($button -cnotin @('left', 'right')) { return @{ ok = $false; note = "unsupported mouse button $button" } }
+    if ($holdMs -lt 50 -or $holdMs -gt 10000) { return @{ ok = $false; note = "a hold of $holdMs ms is outside 50 to 10000" } }
+    if ($handle -eq [IntPtr]::Zero) { return @{ ok = $false; note = 'no game window' } }
+    if ([ThornswoodRealClient.Win]::GetForegroundWindow() -ne $handle -and
+        -not [ThornswoodRealClient.Win]::SetForegroundWindow($handle)) {
+        return @{ ok = $false; note = 'Windows refused game focus; no mouse input sent; in front: ' + [ThornswoodRealClient.Win]::ForegroundWho() }
+    }
+    if ([ThornswoodRealClient.Win]::GetForegroundWindow() -ne $handle) {
+        return @{ ok = $false; note = 'the game window is not in front; no mouse input sent; in front: ' + [ThornswoodRealClient.Win]::ForegroundWho() }
+    }
+    $right = $button -ceq 'right'
+    $why = ''
+    $down = 0
+    try {
+        $down = [ThornswoodRealClient.Win]::SendMouseButton($right, $false)
+        if ($down -ne 1) { $why = "SendInput sent $down of 1 button-down events" }
+        else {
+            Start-Sleep -Milliseconds $holdMs
+            if ([ThornswoodRealClient.Win]::GetForegroundWindow() -ne $handle) {
+                $why = 'the game window lost focus during the click; in front: ' + [ThornswoodRealClient.Win]::ForegroundWho()
+            }
+        }
+    } catch { $why = 'the click failed: ' + $_.Exception.Message }
+    finally {
+        # Let go even when the down or the hold failed: a down may have
+        # reached Windows all the same. No second down is tried.
+        try {
+            $up = [ThornswoodRealClient.Win]::SendMouseButton($right, $true)
+            if ($up -ne 1) { $why += "; SendInput sent $up of 1 button-up events" }
+        } catch { $why += '; the button release failed: ' + $_.Exception.Message }
+    }
+    if ($why) { return @{ ok = $false; note = $why.TrimStart(';', ' ') } }
+    return @{ ok = $true; note = "$button button down, held $holdMs ms, up; game window focused" }
+}
+
+# A click must be the run's own: the plan's step at the ask's index is a click
+# with the same button and hold, and each step is clicked once.
+function Test-ClickRequest($request, [string]$runId, [array]$plans, [Collections.Generic.HashSet[int]]$used) {
+    $i = 0
+    if ($request.do -cne 'click' -or $request.run -cne $runId -or
+        -not [int]::TryParse([string]$request.i, [ref]$i) -or $i -lt 0 -or $i -ge $plans.Count) { return $false }
+    $plan = $plans[$i]
+    $button = if ($plan.button) { [string]$plan.button } else { 'left' }
+    $hold = if ($plan.hold) { [int]$plan.hold } else { 150 }
+    return ($plan.do -ceq 'click' -and $request.arg.button -ceq $button -and [int]$request.arg.hold -eq $hold -and $used.Add($i))
+}
+
 function Test-CameraInputRequest($request, [string]$runId, [array]$plans, [Collections.Generic.HashSet[int]]$used) {
     $i = 0
     if ($request.do -cnotin @('turn','wheel') -or $request.run -cne $runId -or
@@ -692,6 +752,7 @@ if ($Publish -and @($stepsJson.steps | Where-Object { $_.cameraTrace -eq $true }
 }
 $run = [ordered]@{ id = $runId; steps = $stepsJson.steps }
 $cameraInputRequests = [Collections.Generic.HashSet[int]]::new()
+$clickRequests = [Collections.Generic.HashSet[int]]::new()
 foreach ($f in @($resultsFile, $ackFile)) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force } }
 [IO.File]::WriteAllText($runFile, ($run | ConvertTo-Json -Depth 8))
 [IO.File]::WriteAllText($ackFile, '0')
@@ -1012,6 +1073,14 @@ try {
                         $reply.ok = $delivery.ok
                         $reply.note = $delivery.note
                         Say "camera $($o.do) $($o.arg): $($delivery.note) (ok=$($delivery.ok))"
+                    } elseif ($o.do -ceq 'click') {
+                        $handle = if ($proc) { $proc.MainWindowHandle } else { [IntPtr]::Zero }
+                        if (Test-ClickRequest $o $runId $stepsJson.steps $clickRequests) {
+                            $delivery = Invoke-GameClick $handle ([string]$o.arg.button) ([int]$o.arg.hold)
+                        } else { $delivery = @{ ok = $false; note = 'click request does not match an unused click step of the run' } }
+                        $reply.ok = $delivery.ok
+                        $reply.note = $delivery.note
+                        Say "click $(($o.arg | ConvertTo-Json -Compress)): $($delivery.note) (ok=$($delivery.ok))"
                     } elseif ($o.do -eq 'end') { $ended = $true }
                     [IO.File]::WriteAllText($ackFile, ($reply | ConvertTo-Json -Compress))
                 }

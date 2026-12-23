@@ -10,6 +10,7 @@
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister KillMoveIdles'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister ToolRecords -Server dev'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellRefs -Near 1a26f:Skyrim.esm,29255,-1992,2500'
+      pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellWater -Near 37edf:Skyrim.esm,-57296,106448,8192'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellRefs -Beside CommonWritingChair*,200'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellRefs -Cell 803:Dawnguard.esm,4401b:Skyrim.esm'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister ModelNodes -Models Architecture/WhiteRun/WRTerrain/WRSkyForge01.nif'
@@ -84,6 +85,14 @@
   record carries the Can't Wait flag, the one that makes Skyrim answer a bed
   with "You cannot sleep in this location", and the plugin that put it on.
 
+  CellWater (#9494) is List-CellWater.py --near: for the worldspace and
+  spot -Near names (<world hex id>:<plugin>,<x>,<y>,<reach>), the
+  worldspace's default ground and water heights, its parent's when it takes
+  its water from it, and every exterior cell within the reach with the
+  height its water stands at, its ground's lowest and highest point, how
+  much of its ground lies under the water, and the plugin that sets each.
+  CellRefs and CellWater are the listers that take -Near.
+
   ScriptCalls (#9022) is List-ScriptCalls.py --scripts: what each game
   script named does, read out of its .pex in Skyrim's archives and the
   script pack the run links in (OnBox.ps1): its properties, its states, the
@@ -123,10 +132,10 @@
 param(
     # Which lister, by the end of its name: scripts/dev/List-<Lister>.py.
     [Parameter(Mandatory = $true)]
-    [ValidateSet('ArmourMaterials', 'AttackAnimations', 'CellFlags', 'CellRefs', 'DwemerWreckage', 'HandLoops', 'KillMoveIdles', 'ModelNodes', 'ModelTriggers', 'NewSeams', 'Records', 'ScriptCalls', 'ToolRecords')]
+    [ValidateSet('ArmourMaterials', 'AttackAnimations', 'CellFlags', 'CellRefs', 'CellWater', 'DwemerWreckage', 'HandLoops', 'KillMoveIdles', 'ModelNodes', 'ModelTriggers', 'NewSeams', 'Records', 'ScriptCalls', 'ToolRecords')]
     [string]$Lister,
 
-    # CellRefs only: <world hex id>:<plugin>,<x>,<y>,<reach>.
+    # CellRefs and CellWater: <world hex id>:<plugin>,<x>,<y>,<reach>.
     [ValidatePattern('^[0-9a-f]{1,8}:[A-Za-z0-9._-]{1,64}\.es[mpl],-?[0-9]{1,7},-?[0-9]{1,7},[0-9]{1,5}$')]
     [string]$Near = '',
 
@@ -179,6 +188,7 @@ $Listers = @{
                           @('scripts/dev/List-CellRefs.py', '--data', '{data}', '--plugins', '{plugins}') + @($Cell -split ',' | ForEach-Object { '--cell'; $_ })
                       } elseif ($Beside) { @('scripts/dev/List-CellRefs.py', '--data', '{data}', '--plugins', '{plugins}', '--beside', $Beside) }
                       else { @('scripts/dev/List-CellRefs.py', '--data', '{data}', '--plugins', '{plugins}', '--near', $Near) }
+    'CellWater'     = @('scripts/dev/List-CellWater.py', '--data', '{data}', '--plugins', '{plugins}', '--near', $Near)
     'HandLoops'     = @('scripts/dev/List-HandLoops.py', '--data', '{data}', '--plugins', '{plugins}')
     'KillMoveIdles' = @('scripts/dev/List-KillMoveIdles.py', '--data', '{data}')
     'ModelNodes'    = @('scripts/dev/List-ModelNodes.py', '--data', '{data}', '--plugins', '{plugins}', '--models', $Models)
@@ -188,7 +198,15 @@ $Listers = @{
     'ScriptCalls'   = @('scripts/dev/List-ScriptCalls.py', '--data', '{data}', '--plugins', '{plugins}', '--scripts', $Scripts)
     'ToolRecords'   = @('scripts/dev/List-ToolRecords.py', '--data', '{data}')
 }
-$cellRefsBy = @($Near, $Cell, $Beside | Where-Object { $_ }).Count
+if ($Lister -ceq 'CellWater') {
+    if (-not $Near -or $Cell -or $Beside) {
+        Write-Host 'STOP. CellWater needs -Near, a worldspace and a spot in it, and takes no -Cell or -Beside. Nothing was run.'
+        exit 1
+    }
+    $cellRefsBy = 0
+} else {
+    $cellRefsBy = @($Near, $Cell, $Beside | Where-Object { $_ }).Count
+}
 if (($Lister -ceq 'CellRefs') -ne ($cellRefsBy -gt 0)) {
     Write-Host 'STOP. -Near, -Cell or -Beside goes with -Lister CellRefs, and CellRefs needs one of them. Nothing was run.'
     exit 1

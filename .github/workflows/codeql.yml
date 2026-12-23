@@ -116,6 +116,18 @@
 # #N at <commit>", and a head that still misses a language after it gets a
 # warning with that run's link, not a second scan.
 #
+# A VERDICT GITHUB NEVER UPDATED. The rule reads GitHub's own check named
+# CodeQL, which code scanning writes on the head from the results it has,
+# not the jobs below. Measured 22 Dec 2026 on #9653: its four jobs passed
+# from 2:25 to 2:31 PM Mountain, but GitHub wrote that check at 2:27 PM,
+# when only some results were in, as neutral, "1 configuration not found",
+# and never wrote it again, so the rule held it with every job green. A scan
+# of that head started by hand at 5:54 PM uploaded again, GitHub wrote the
+# check again as a pass, and #9653 joined the merge queue at 6:00 PM. So the
+# sweep counts a head whose results are all there but whose verdict is still
+# that neutral one as missing one, and scans it once, as above. A verdict
+# that found alerts is a verdict, and stays the pull request's to fix.
+#
 # The sweep starts by itself every hour, at minute 17 to keep off the hour's
 # crowd, so a lost scan is made within the hour with no push; on the push to
 # main that changes this file, after main's own scan, so a language added
@@ -196,7 +208,7 @@ jobs:
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Set up CodeQL
-        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         env:
           CODEQL_OVERLAY_DATABASE_MODE: ${{ inputs.pr && 'none' || '' }}
         with:
@@ -208,7 +220,7 @@ jobs:
               - site/public/marked-12.0.2.min.js
 
       - name: Analyze with CodeQL
-        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         env:
           CODEQL_OVERLAY_DATABASE_MODE: ${{ inputs.pr && 'none' || '' }}
         with:
@@ -312,12 +324,20 @@ jobs:
             if (-not $heads.ContainsKey($n)) { Write-Host "#$n is not open into main: passed over"; continue }
             $head = $heads[$n]
             $have = New-Object System.Collections.Generic.HashSet[string]
+            $verdict = $null
+            $running = $false
             # The pull request's own scan at this head: each language whose
-            # job passed or is still running.
+            # job passed or is still running. And GitHub's own verdict on
+            # those results, the check named CodeQL that code scanning
+            # writes (A VERDICT GITHUB NEVER UPDATED).
             for ($page = 1; ; $page++) {
               $runs = @(@(Get-Json "repos/$env:REPO/commits/$head/check-runs" @('filter=latest', 'per_page=100', "page=$page"))[0].check_runs)
               foreach ($c in $runs) {
-                if ($c.name -match '^CodeQL \((?<lang>[a-z-]+)\)$' -and ($c.status -ne 'completed' -or $c.conclusion -eq 'success')) { [void]$have.Add("/language:$($Matches['lang'])") }
+                if ($c.name -match '^CodeQL \((?<lang>[a-z-]+)\)$' -and ($c.status -ne 'completed' -or $c.conclusion -eq 'success')) {
+                  [void]$have.Add("/language:$($Matches['lang'])")
+                  if ($c.status -ne 'completed') { $running = $true }
+                }
+                if ($c.name -eq 'CodeQL' -and $c.app -and $c.app.slug -eq 'github-advanced-security') { $verdict = $c }
               }
               if ($runs.Count -lt 100) { break }
             }
@@ -328,6 +348,9 @@ jobs:
               }
             }
             $missing = @($want | Where-Object { -not $have.Contains($_) })
+            if (-not $missing.Count -and -not $running -and $verdict -and $verdict.status -eq 'completed' -and $verdict.conclusion -eq 'neutral') {
+              $missing = @("GitHub's verdict, which still says: $($verdict.output.title)")
+            }
             if (-not $missing.Count) { Write-Host "#$n has every result at $($head.Substring(0, 8)): passed over"; continue }
             # A scan GitHub has started but not yet given jobs is coming.
             $started = @(Get-Json "repos/$env:REPO/actions/workflows/codeql.yml/runs" @("head_sha=$head", 'event=pull_request', 'per_page=100'))[0]

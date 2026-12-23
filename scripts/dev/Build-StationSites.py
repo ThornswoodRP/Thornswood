@@ -1037,6 +1037,104 @@ def boards_from(gm_text):
     return out
 
 
+# THE NOTICE BOARDS (#6623). The server stands a board at each spot in
+# property.ts's BOARD_SITES (#2516), the points Djinn read off in the game on
+# 22 September; nobody checked them against the ground (property.ts: "The
+# verification is somebody standing on each one, and it is not done"). A
+# tester found Riften's across the walkway. Each board is judged here by the
+# stations' own measure, and the table records what it finds and the nearest
+# spot that is clear. The board is ThornswoodMessageBoard, turned facing + 180
+# so that it faces its reader (boardAngle), which puts its reader on its own
+# +y side; its drop box sits on its shelf, inside its outline. Nothing here
+# moves a board: property.ts does, from this measure.
+BOARD_BASE = 0x593B
+BOARD = {'user': (-35.0, 80.0, 35.0, 140.0), 'flat': 16.0, 'reach': 1600, 'step': 32}
+
+
+def board_sites_from(gm_text):
+    """The notice boards' spots: {town: (space key, [x, y, z], reader's facing)}."""
+    out = {}
+    block = gm_text[gm_text.find('var BOARD_SITES = {'):]
+    block = block[:block.find('};')]
+    for g in re.finditer(r"(\w+):\s*\{ cell: '([0-9a-f]+):([^']+)', pos: \[([^\]]+)\], facing: ([-0-9.]+)", block):
+        out[g.group(1)] = ((g.group(3).lower(), int(g.group(2), 16)), [float(v) for v in g.group(4).split(',')],
+                           float(g.group(5)))
+    return out
+
+
+def street_share(ground, x, y, a, z, box):
+    """How many of the samples under box, turned a at x, y, lie on a preferred
+    path of the navmesh, and how many lie on no navmesh: (on a path, off, samples)."""
+    on = off = n = 0
+    for lx, ly in grid(box[0], box[1], box[2], box[3], SAMPLE):
+        dx, dy = wb.turn_xy(lx, ly, a)
+        g, path = ground.under(x + dx, y + dy, z)
+        n += 1
+        if g is None:
+            off += 1
+        elif path:
+            on += 1
+    return on, off, n
+
+
+def judge_board(town, sp, pos, facing, ob, ground, stuff, water, cell_water=None):
+    """One board: what its spot is now, and the nearest clear one, by the
+    stations' measure with BOARD's reader. cell_water(x, y) gives the water
+    at a spot, or None for the world's."""
+    x, y, z = pos
+    spot = Spot(BOARD, ground, stuff, z, water, True)
+    box = (ob[0], ob[1], ob[3], ob[4])
+
+    def one(px, py, a):
+        if cell_water:
+            w = cell_water(px, py)
+            spot.water = w if w is not None else water
+        got, why = spot.check(px, py, a, ob)
+        if not got:
+            return None, why, None
+        dist, near = spot.nearest(px, py, a, got[0], ob)
+        if near and dist < MARGIN:
+            return None, 'under %d units from %s (%s)' % (MARGIN, near['edid'], near['ref']), None
+        return got, 'clear', ({'edid': near['edid'], 'ref': near['ref'], 'units': round(dist)} if near else None)
+
+    a0 = math.radians(facing + 180.0)
+    got, why, near = one(x, y, a0)
+    b_on, b_off, b_n = street_share(ground, x, y, a0, z, box)
+    r_on, r_off, r_n = street_share(ground, x, y, a0, z, BOARD['user'])
+    row = {'where': town, 'pos': [round(v, 1) for v in pos], 'facing': norm_deg(facing),
+           'asItStands': why, 'boardOnStreet': [b_on, b_n], 'boardOffNavmesh': [b_off, b_n],
+           'readerOnStreet': [r_on, r_n], 'readerOffNavmesh': [r_off, r_n]}
+    if got:
+        row['clear'] = True
+        row['nearest'] = near
+        return row
+    row['clear'] = False
+    reach, step = BOARD['reach'], BOARD['step']
+    tries = []
+    for t in TURNS:
+        for dx in range(-reach, reach + 1, step):
+            for dy in range(-reach, reach + 1, step):
+                d = math.hypot(dx, dy)
+                if 0 < d <= reach or (d == 0 and t):
+                    tries.append((d + (0 if t == 0 else TURN_COST), t, dx, dy))
+    tries.sort()
+    refused = {}
+    for score, t, dx, dy in tries:
+        px, py = x + dx, y + dy
+        g2, w2, n2 = one(px, py, a0 + math.radians(t))
+        if g2:
+            row['nearestClear'] = {'pos': [round(px, 1), round(py, 1), round(g2[0], 1)],
+                                   'facing': norm_deg(facing + t), 'fromSpot': round(math.hypot(dx, dy)),
+                                   'nearest': n2}
+            break
+        k = re.sub(r' \(.*\)$|[-0-9]+', '#', w2) if not w2.startswith('touches') else w2.split(' (')[0]
+        refused[k] = refused.get(k, 0) + 1
+    else:
+        row['nearestClear'] = None
+    row['refusedOnTheWay'] = dict(sorted(refused.items(), key=lambda kv: (-kv[1], kv[0]))[:8])
+    return row
+
+
 def norm_deg(a):
     return round(((a % 360) + 360) % 360, 2)
 
@@ -1172,7 +1270,13 @@ def main():
     CROPS.update(key_of(c) for c in harvests['crops'])
     benches = json.load(io.open(os.path.join(ROOT, 'game', 'data', 'woodworking-benches.json'),
                                 encoding='utf-8'))['benches']
-    boards = boards_from(gamemode_source.built(gamemode_source.SOURCE))
+    gm_text = gamemode_source.built(gamemode_source.SOURCE)
+    boards = boards_from(gm_text)
+    board_sites = board_sites_from(gm_text)
+    if set(board_sites) != set(boards):
+        print('STOP. property.ts\'s BOARD_SITES gives %d boards with a facing and %d in all.'
+              % (len(board_sites), len(boards)))
+        return 1
 
     # Every chopping block, boat and crop plot out of doors, which the rules
     # choose anchors among, and the explicit anchors and points.
@@ -1221,6 +1325,11 @@ def main():
     for site in candidates:
         for k, r in candidates[site]:
             keys.add(k)
+    for sp, pos, _ in board_sites.values():
+        gx, gy = int(pos[0] // 4096), int(pos[1] // 4096)
+        for x in range(gx - 1, gx + 2):
+            for y in range(gy - 1, gy + 2):
+                regions.add((sp, x, y))
     wrecked = sorted(ref for ref, cell in wreckage.items() if key_of(cell) in interiors)
     if wrecked:
         print('STOP. Thornswood-Last.esp places Dwemer wreckage in a room a station is measured in (%s); '
@@ -1358,6 +1467,37 @@ def main():
         print('%d site(s) failed; nothing was written.' % len(fails))
         return 1
 
+    board_base = world.bases.get((OWN, BOARD_BASE))
+    if not board_base or board_base[1] != 'ThornswoodMessageBoard' or not board_base[2]:
+        print('STOP. %x:%s is not ThornswoodMessageBoard with bounds' % (BOARD_BASE, CONTENT))
+        return 1
+    board_rows = {}
+    for town, (sp, pos, facing) in sorted(board_sites.items()):
+        space = ('world', sp)
+        ground = Ground(scan.navms, space, pos[0], pos[1], BOARD['reach'] + 700)
+        stuff = things_round(world, scan.refs, space, pos[0], pos[1], BOARD['reach'] + 900, skip)
+        for v in benches.values():
+            if space == ('world', key_of(v['cell'])):
+                stuff.append(thing('the woodworking bench in ' + v['where'], 'a woodworking bench (#516)',
+                                   wb.rect(v['pos'][0], v['pos'][1], math.radians(v['angle']), BENCH_OUTLINE),
+                                   v['pos'][2] - 20, v['pos'][2] + 150, True))
+        stuff += taken.get(space, [])
+        water = scan.cellinfo.get((b'WRLD', sp), {}).get('water')
+
+        def cell_water(px, py, sp=sp):
+            ck = cell_at(world, sp, px, py)
+            cw = scan.cellinfo.get((b'CELL', ck), {}).get('water') if ck is not None else None
+            return cw if cw is not None and abs(cw) < 1e8 else None
+        row = judge_board(town, sp, pos, facing, board_base[2], ground, stuff, water, cell_water)
+        row['space'] = world.desc(sp)
+        board_rows[town] = row
+        nc = row.get('nearestClear')
+        print('  board %-11s %s; board on the street %d of %d samples, its reader %d of %d%s'
+              % (town, row['asItStands'], row['boardOnStreet'][0], row['boardOnStreet'][1],
+                 row['readerOnStreet'][0], row['readerOnStreet'][1],
+                 '' if row['clear'] else ('; nearest clear spot %s facing %s, %d away' % (nc['pos'], nc['facing'], nc['fromSpot'])
+                                          if nc else '; no clear spot within %d' % BOARD['reach'])))
+
     counts = {}
     for v in rows.values():
         counts[v['kind']] = counts.get(v['kind'], 0) + 1
@@ -1392,6 +1532,12 @@ def main():
         'leftOut': LEFT_OUT,
         'skipped': skipped,
         'sites': rows,
+        'boards': board_rows,
+        'boardMeasure': ('Each notice board of property.ts\'s BOARD_SITES (#2516), judged where it stands by the '
+                         'measure above, its reader standing %g to %g units in front of it, on ground flat to %g; '
+                         'when it is not clear, the nearest clear spot within %d units, tried every %d units in eight '
+                         'turns of its facing. The server stands the boards; this only measures them (#6623).'
+                         % (BOARD['user'][1], BOARD['user'][3], BOARD['flat'], BOARD['reach'], BOARD['step'])),
         'builtAgainst': [{'name': pl.name, 'size': pl.size, 'sha256': pl.sha256}
                          for pl in plugins if pl.name != CONTENT],
     }

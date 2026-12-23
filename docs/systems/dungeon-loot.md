@@ -248,7 +248,9 @@ chest keeps the 100 to 250 gold tier 5 had before.
   5, is steel, orcish, dwarven, elven, glass or ebony weapons and armour.
   The gear is the same in every theme, so a barrow's end chest holds an
   iron weapon, as the designer's table says.
-- A tier 5 end chest rolls the burial piece a second time.
+- Spell tomes and burial pieces come from the end chest, never from an
+  urn or an ordinary chest (#8613). The tables keep the equipment for the
+  final chest. A tier 5 end chest rolls the burial piece a second time.
 
 | Tier | Rest | Tome | Exclusive | Tomes |
 | --- | --- | --- | --- | --- |
@@ -258,9 +260,9 @@ chest keeps the 100 to 250 gold tier 5 had before.
 | 4 | 90 minutes | 13 in 100 | 22 in 100 | novice or master |
 | 5 | 120 minutes | 20 in 100 | 30 in 100 | novice or master, half each |
 
-Every container rolls for a tome and a dungeon exclusive at its tier's
-chances, and every end chest awards a dungeon exclusive if its rolls
-produce neither, which already gives tier 4 more than the designer's 1
+Only the end chest rolls for a tome and a dungeon exclusive, at its
+tier's chances, and it awards a dungeon exclusive if its rolls produce
+neither, which already gives tier 4 more than the designer's 1
 in 5 chance of a rare piece. An end chest uses the dungeon's own rest
 timer, just like every other chest there.
 
@@ -342,7 +344,7 @@ and when, and names nobody in that record.
 
 ## Spell tomes
 
-Dungeon chests and enemies can drop spell tomes from Tier 3 onward.
+End chests and enemies can drop spell tomes from Tier 3 onward.
 The drop pool includes novice and master tomes, Odin's as well as the
 base game's (issue 9612). Apprentice, adept and expert tomes come from
 other sources.
@@ -372,7 +374,8 @@ company keeps its own goods the same way, from its own source. See
 - Ancient Nord Bow, Ancient Nord Helmet, Ancient Nord Armor, Ancient Nord Boots, Ancient Nord Gauntlets, from tier 3
 - Ancient Nord Greatsword, Ancient Nord Battleaxe, Black Soul Gem, from tier 4
 
-One of them, when the exclusive roll hits. The world puts nothing
+An end chest gives one of them when its exclusive roll hits, or when it
+gave no tome. The world puts nothing
 in a container of its own. Ordinary iron, steel, and the
 rest of the gear list above are created by the chest, and the burial
 set is created only from this list.

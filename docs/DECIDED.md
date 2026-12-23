@@ -27,6 +27,9 @@ link, and the old line goes.
 - **Guards are people, never NPCs.** The Jarl of each hold names that hold's
   guards. 12 Oct 2026,
   [#502](https://github.com/EvilPatrick06/Thornswood/issues/502#issuecomment-6132845221).
+- **NPCs don't speak.** No greeting, idle talk, talk with each other or
+  shouted line, on Dev and Main. Creatures keep their sounds.
+  22 Dec 2026, [#9995](https://github.com/ThornswoodRP/Thornswood/issues/9995).
 - **No bounty system.** Nothing gives a bounty: killing, attacking, theft,
   pickpocketing or trespass. 12 Oct 2026,
   [#502](https://github.com/EvilPatrick06/Thornswood/issues/502#issuecomment-6132845221).
