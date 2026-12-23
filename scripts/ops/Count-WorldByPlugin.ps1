@@ -4,8 +4,9 @@
 #   pwsh scripts/vps/Box-Run.ps1 -Line 'Count-WorldByPlugin -Server main'
 #
 # The world is read out of MongoDB the way the nightly backup reads it while
-# the server runs (world.js export, live), into a folder of its own under the
-# temp folder, never beside the server, and that copy is deleted before this
+# the server runs (world.js export, live), into a folder of its own in the
+# checkout's scratch folder (Get-ScratchDir.ps1), never beside the server, and
+# that copy is deleted before this
 # ends, whatever happened. A world kept in files is read where it is, file by
 # file, and nothing there is opened for writing. CountWorldByPlugin.js says
 # what each line means. It prints form descriptors, counts and profile ids,
@@ -36,7 +37,7 @@ if ($w.Driver -eq 'file') {
     exit 0
 }
 
-$dir = Join-Path ([IO.Path]::GetTempPath()) ('thornswood-count-world-' + [Guid]::NewGuid().ToString('N'))
+$dir = & (Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'release') 'Get-ScratchDir.ps1') ('thornswood-count-world-' + [Guid]::NewGuid().ToString('N'))
 try {
     $forms = Join-Path $dir 'changeForms'
     $said = @(Invoke-ThornswoodWorldJs @{ op = 'export'; uri = $w.UriFile; db = $w.Db; to = $forms; manifest = (Join-Path $dir 'export.json'); live = $true })

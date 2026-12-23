@@ -104,9 +104,10 @@ test('the command line reads a folder and the record, and writes nothing', () =>
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('the box step reads a copy into the temp folder and deletes it, and is a verb', () => {
+test('the box step reads a copy into the checkout scratch folder, never the system temp folder, and deletes it, and is a verb', () => {
   const ps = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'ops', 'Count-WorldByPlugin.ps1'), 'utf8');
-  assert.match(ps, /GetTempPath\(\)/);
+  assert.match(ps, /Get-ScratchDir\.ps1/);
+  assert.doesNotMatch(ps, /GetTempPath\(\)/);
   assert.match(ps, /live = \$true/);
   assert.match(ps, /finally \{[\s\S]*Remove-Item -LiteralPath \$dir -Recurse -Force/);
   const verbs = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'scripts', 'vps', 'gate', 'verbs.json'), 'utf8'));
