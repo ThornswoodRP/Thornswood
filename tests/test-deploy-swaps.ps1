@@ -1213,8 +1213,15 @@ if ($Part -eq 'SiteVoice') {
     $launcher = Join-Path $work 'launcher'
     $null = [IO.Directory]::CreateDirectory($launcher)
     $devNote = "The dev gamemode deploy test`n- This line is long enough for the shape check to pass."
+    # The countdown before a stop is as long as the caller says (-Minutes,
+    # a minute by default), and an empty room still waits all of it out
+    # (#5784), plus the twenty seconds the scripts add so its last line lands.
+    # Nobody listens to the stand-in, so a minute here was a minute of nothing
+    # in every swap. Three seconds runs the same countdown, and the checks
+    # below read that it was said and waited out.
+    $countdown = 0.05
     $dev = @{ Vps = '127.0.0.1'; User = 'nobody'; Root = $devRoot; Task = ($TaskPrefix + ' Dev Server')
-              Dist = (Join-Path $work 'dist'); Wait = 10; Note = $devNote }
+              Dist = (Join-Path $work 'dist'); Wait = 10; Note = $devNote; Minutes = $countdown }
     function DevUp { return ((UdpOwner $devPort) -gt 0) -and ((Listener ($devPort + 1)) -gt 0) }
     Yes 'Deploy-DevGamemode: the stand-in dev server is up' (WaitFor { DevUp })
 
@@ -1242,6 +1249,9 @@ if ($Part -eq 'SiteVoice') {
         $r.Ok -and $r.Said -match 'runs the build this commit records' -and $r.Said -match 'SWAP OK' -and
         (Get (Join-Path $devRoot 'gamemode.js')) -eq "// dev v2`n" -and
         (WaitFor { DevUp }) -and ((UdpOwner $devPort) -ne $pidBefore))
+    Yes '  and with nobody on, the stop was said in Discord and its countdown waited out (#5784)' (
+        $r.Said -match ('nobody is on the dev server; saying it in Discord, then ' + $countdown + ' minutes before the stop') -and
+        $r.Said -match 'the countdown has run out in the game, going now')
     Yes '  and the old server was asked to write its saves and stopped by itself before its task was ended (#9056)' (
         $r.Said -match "pid $pidBefore wrote every save and stopped")
     Yes '  and its stamp went in beside it, and the settings were edited in the stage, not in place' (
@@ -1309,11 +1319,13 @@ if ($Part -eq 'SiteVoice') {
     $null = WaitFor { LiveUp }
     $pidBefore = UdpOwner $livePort
     $r = Deploy 'Deploy-Server.ps1' @{ Vps = '127.0.0.1'; User = 'nobody'; Root = $liveRoot; Task = ($TaskPrefix + ' Live Server')
-                                       Dist = (Join-Path $work 'dist'); Wait = 10; PutBack = $true }
+                                       Dist = (Join-Path $work 'dist'); Wait = 10; PutBack = $true; Minutes = $countdown }
     $failed = $script:fail
     Yes 'Deploy-Server -PutBack puts the newest .prev back, and the server answers as a new process' (
         $r.Ok -and (Get (Join-Path $liveRoot 'gamemode.js')) -eq '// live before' -and (WaitFor { LiveUp }) -and ((UdpOwner $livePort) -ne $pidBefore))
     Yes '  and keeps what it took out in .undone' ((@(Kept $liveRoot '.undone-*')).Count -eq 1)
+    Yes '  and with nobody on, the stop was said in Discord before the countdown (#5784)' (
+        $r.Said -match ('nobody is online; saying it in Discord, then ' + $countdown + ' minutes before the stop'))
     if ($script:fail -gt $failed) { Show }
 }
 }
