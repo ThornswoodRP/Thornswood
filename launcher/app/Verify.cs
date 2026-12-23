@@ -64,15 +64,24 @@ namespace Thornswood
         // What puts it right when Fix cannot, or tried and could not: one
         // line, said after Fix in place of what Fix does.
         public string WhatWill;
+        // WhatWill is something done in Vortex: a deploy, an update of the
+        // collection, a reinstall. The row's button opens Vortex for it once
+        // Fix has nothing left to do (Shell.IssueAction). Said here by the
+        // check that found it, never read out of the words.
+        public bool InVortex;
+        // The plugin the server runs and this release's plugin list lacks,
+        // which only a newer release brings (OrderNeeds).
+        public string Ahead;
 
         public Issue(string t, bool b) { Text = t; Problem = t; Blocking = b; }
 
         /// <summary>
         /// One issue in the shape Scan and Fix read (#2627): the problem, what
         /// Fix does about it (null when Fix cannot, which leaves it not
-        /// Fixable), and what puts it right otherwise.
+        /// Fixable), and what puts it right otherwise, with
+        /// <paramref name="inVortex"/> when that is done in Vortex.
         /// </summary>
-        public static Issue Of(string kind, string problem, string fixDoes, string whatWill, bool blocking)
+        public static Issue Of(string kind, string problem, string fixDoes, string whatWill, bool blocking, bool inVortex = false)
         {
             // The card says what Fix does, or, when Fix cannot, what will.
             string then = fixDoes ?? whatWill;
@@ -81,6 +90,7 @@ namespace Thornswood
             i.Problem = problem;
             i.Fixable = fixDoes != null;
             i.WhatWill = whatWill;
+            i.InVortex = inVortex;
             return i;
         }
     }
@@ -289,7 +299,7 @@ namespace Thornswood
                     // bring back or the server serves it; otherwise Scan tells
                     // the person to deploy in Vortex instead of offering a Fix
                     // that cannot put it back.
-                    : Issue.Of(IssueKind.Plugins, p + " is not installed.", fixDoes, VortexDeploys, true);
+                    : Issue.Of(IssueKind.Plugins, p + " is not installed.", fixDoes, VortexDeploys, true, true);
                 off.Absent = !onDisk;
                 // Not on disk either way, so the Mods card counts it with the
                 // rest and names it (Checks.ModsRow). The file check below
@@ -321,7 +331,7 @@ namespace Thornswood
                         ? "Fix puts in the release's copy."
                         : null;
                 var gone = Issue.Of(IssueKind.Plugins, p + " is in the list but the file is not in Data.",
-                                    fixDoes, VortexDeploys, true);
+                                    fixDoes, VortexDeploys, true, true);
                 gone.FileMissing = true;
                 gone.Plugin = p;
                 issues.Add(gone);
@@ -364,7 +374,7 @@ namespace Thornswood
                         ? " is light on the server and not flagged light in your copy, so from there on your load order counts one place more than the server's."
                         : " is flagged light in your copy and is a full plugin on the server, so from there on your load order counts one place less than the server's.") +
                     " The game shows that as LOAD ORDER ERROR.",
-                    null, FlagFromCollection(cfg, f.Key), true));
+                    null, FlagFromCollection(cfg, f.Key), true, true));
             // The order, position by position. Only when nothing above was
             // found, as before: a plugin turned off or not flagged light
             // already explains the shift from there on, and one problem
@@ -390,21 +400,15 @@ namespace Thornswood
                     List<string> manifest = Names(mods);
                     List<string> game = LoadOrder.GameOrder(have, LightOrMissing, Ccc(), InData);
                     int at = LoadOrder.FirstMismatch(game, manifest);
+                    string[] lines = File.ReadAllLines(live);
                     if (at >= 0)
                     {
                         string yours = at < game.Count ? game[at] : "nothing";
                         string theirs = at < manifest.Count ? manifest[at] : "nothing";
-                        bool madeLocally = LastPlugin.Makes(Paths.Game, theirs);
-                        string lastWhy;
-                        bool lastNotEnglish;
-                        bool blockedLocal = madeLocally && !InData(theirs) && !CanMakeLast(out lastWhy, out lastNotEnglish);
-                        issues.Add(Issue.Of(IssueKind.Plugins,
+                        issues.Add(OrderIssue(cfg, lines, theirs,
                             "Your load order is not the server's from position " + at + ": you have " + yours +
                             " there, the server has " + theirs + ". The game shows that as LOAD ORDER ERROR.",
-                            blockedLocal ? null : madeLocally
-                                ? "Fix puts the server's order into this build's plugin list once " + theirs + " is made."
-                                : "Fix puts the server's order into this build's plugin list, and adds a plugin of ours the list lacks.",
-                            OrderWhatWill(cfg, theirs), !blockedLocal));
+                            "Fix puts the server's order into this build's plugin list, and adds a plugin of ours the list lacks."));
                     }
                     else
                     {
@@ -425,17 +429,10 @@ namespace Thornswood
                             {
                                 string yours = li < mine.Count ? mine[li] : "nothing";
                                 string theirs = li < serverLight.Count ? serverLight[li] : "nothing";
-                                bool madeLocally = LastPlugin.Makes(Paths.Game, theirs);
-                                string lastWhy;
-                                bool lastNotEnglish;
-                                bool blockedLocal = madeLocally && !InData(theirs) && !CanMakeLast(out lastWhy, out lastNotEnglish);
-                                issues.Add(Issue.Of(IssueKind.Plugins,
+                                issues.Add(OrderIssue(cfg, lines, theirs,
                                     "Your light plugins are not in the server's order from light position " + li + ": you have " + yours +
                                     " there, the server has " + theirs + ". Hair, beards and other parts from light plugins would show as the wrong ones.",
-                                    blockedLocal ? null : madeLocally
-                                        ? "Fix puts the server's order into this build's plugin list once " + theirs + " is made."
-                                        : "Fix puts the server's order into this build's plugin list, and fetches and adds a plugin of ours the list lacks.",
-                                    OrderWhatWill(cfg, theirs), !blockedLocal));
+                                    "Fix puts the server's order into this build's plugin list, and fetches and adds a plugin of ours the list lacks."));
                             }
                         }
                     }
@@ -760,7 +757,7 @@ namespace Thornswood
                     ". The game shows that as LOAD ORDER ERROR and anything in it can mean something else here than on the server.",
                     m.Served ? "Fix puts in the release's copy." : null,
                     m.Served ? NotInRelease : FromVortex(cfg, m.filename),
-                    true);
+                    true, !m.Served);
                 i.Plugin = m.filename;
                 i.WantSize = m.size;
                 i.WantCrc = (int)m.crc32;
@@ -832,25 +829,130 @@ namespace Thornswood
         /// <summary>Thornswood-Last.esp made from this release's recipe, and the server holding another (#2791).</summary>
         const string OtherBuild = "The server and this release are of two builds: take the update when one is waiting; when none is, the server is behind, and staff deploy it again.";
 
-        /// <summary>The order cannot be put right while a locally made plugin cannot yet be built from Vortex's plugins.</summary>
-        const string MadeLocallyNeeds = "It is made on this computer from your own plugins once they match the collection: deploy the Thornswood collection revision in Vortex, then press Scan.";
-
-        /// <summary>The order cannot be put right while the server names a plugin this build has no line for and that is not ours.</summary>
-        const string OrderNeeds = "The server's order names a plugin this build's list does not have and that is not Thornswood's own, so only an update or Vortex can bring it: take the update when one is waiting, or deploy the Thornswood collection in Vortex, then press Scan.";
+        /// <summary>
+        /// The order cannot be put right while the server names a plugin that
+        /// this release's list has no line for and that is not ours. The game
+        /// reads the release's list (SettleLoadOrder), so a copy Vortex
+        /// deploys is still not in it, and only a release whose list names
+        /// the plugin helps. Until 23 Dec 2026 this sent people to Vortex, on
+        /// Dev 1.3.274 for ccBGSSSE001-Fish.esm, which is Skyrim's own and
+        /// which Vortex never has (#10133).
+        /// </summary>
+        const string OrderNeeds = "Neither Fix nor Vortex can add it, because the server and this release are of two builds: take the update when one is waiting; when none is, the server is ahead of every release, and staff put out the next one.";
 
         /// <summary>
-        /// What puts an order right that Fix could not: the release's copy
-        /// when the plugin the server has there is ours (Fix puts it in and in
-        /// its place, so what is left is a release without it), the collection
-        /// when it is made from a recipe here or is another author's, and
-        /// pressing Fix again when the server has nothing there and the list has
-        /// one too many.
+        /// The issue for an order that is not the server's, full or light,
+        /// with <paramref name="theirs"/> what the server has at the first
+        /// place that differs. Fixable only when PutInServerOrder can write
+        /// the server's order: not while that order names a plugin this
+        /// release's list lacks and that is not ours, and not while the plugin
+        /// made here (LastPlugin) cannot be made.
         /// </summary>
-        static string OrderWhatWill(Config cfg, string theirs)
+        static Issue OrderIssue(Config cfg, IList<string> lines, string theirs, string problem, string fixDoes)
         {
-            if (theirs == "nothing") return Retry;
-            if (LastPlugin.Makes(Paths.Game, theirs)) return InData(theirs) ? OtherBuild : MadeLocallyNeeds;
-            return ServedByServer(cfg, theirs) ? NotInRelease : OrderNeeds;
+            List<string> lacks = ListLacks(cfg, lines);
+            if (lacks.Count > 0)
+            {
+                Issue ahead = Issue.Of(IssueKind.Plugins, problem, null,
+                    "This release's plugin list does not name " + string.Join(", ", lacks.ToArray()) + ". " + OrderNeeds, true);
+                ahead.Ahead = lacks[0];
+                return ahead;
+            }
+            if (LastPlugin.Makes(Paths.Game, theirs))
+            {
+                if (InData(theirs)) return Issue.Of(IssueKind.Plugins, problem, fixDoes, OtherBuild, true);
+                Exception cannot = CannotMakeLast();
+                if (cannot != null)
+                {
+                    // Not blocking: the line about the plugin made here is.
+                    LastNeed need = LastNeeds(cannot);
+                    return Issue.Of(IssueKind.Plugins, problem, need.FixDoes, need.WhatWill, false, need.InVortex);
+                }
+                return Issue.Of(IssueKind.Plugins, problem, "Fix puts the server's order into this build's plugin list once " + theirs + " is made.", Retry, true);
+            }
+            return Issue.Of(IssueKind.Plugins, problem, fixDoes, theirs != "nothing" && ServedByServer(cfg, theirs) ? NotInRelease : Retry, true);
+        }
+
+        /// <summary>
+        /// The plugins the server's order names that this list does not switch
+        /// on and that are not ours to add: neither served by the server
+        /// (#1180) nor made here from the release's recipe (#2791). With them
+        /// a free Creation Club plugin that is not in Data: the game loads
+        /// one Skyrim.ccc names whatever the list says, so NotSwitchedOn
+        /// leaves it out, but the launcher copies one into the folder only
+        /// when the release's list names it (OwnGame.PlaceFreeCreations). One
+        /// the list does name and that is not there is an issue of its own
+        /// before the order is looked at (FreeCreationMissing).
+        /// </summary>
+        static List<string> ListLacks(Config cfg, IList<string> lines)
+        {
+            List<string> lacks = NotSwitchedOn(cfg, lines);
+            lacks.RemoveAll(delegate(string p) { return OursToAdd(cfg, p); });
+            var theirs = Names(manifestCache);
+            theirs.AddRange(Names(manifestLight));
+            foreach (string p in theirs)
+                if (LoadOrder.IsFreeCreation(p) && !InData(p) && !lacks.Contains(p)) lacks.Add(p);
+            return lacks;
+        }
+
+        /// <summary>The plugins the server's order names that this list does not switch on, or none when the server cannot be asked.</summary>
+        static List<string> NotSwitchedOn(Config cfg, IList<string> lines)
+        {
+            ServerMod[] mods = null;
+            try { mods = Manifest(cfg); } catch (Exception ex) { Swallow.Note("Verify.NotSwitchedOn, asking the server for its manifest", ex); }
+            if (mods == null) return new List<string>();
+            List<string> whole = WholeOrder();
+            return whole != null ? LoadOrder.NotEnabledWhole(lines, whole, Ccc()) : LoadOrder.NotEnabled(lines, Names(mods));
+        }
+
+        /// <summary>A plugin Fix may add to the list: served, or made here from the release's recipe (#2791).</summary>
+        static bool OursToAdd(Config cfg, string p) { return ServedByServer(cfg, p) || LastPlugin.Makes(Paths.Game, p); }
+
+        /// <summary>What puts right a Thornswood-Last.esp that cannot be made (LastNeeds).</summary>
+        public class LastNeed
+        {
+            /// <summary>What Fix does about it, or null when Fix cannot.</summary>
+            public string FixDoes;
+            public string WhatWill;
+            public bool InVortex;
+        }
+
+        /// <summary>
+        /// Who can put right the file that stops Thornswood-Last.esp being
+        /// made (LastPlugin.CannotMake.StoppedBy): Steam for Skyrim's own files,
+        /// the release for ours and for a recipe that is itself wrong, and
+        /// Vortex only for another author's plugin, which the collection
+        /// installs. Until 23 Dec 2026 every one of them was sent to Vortex,
+        /// also for a file of Skyrim's own that Vortex never has.
+        /// </summary>
+        public static LastNeed LastNeeds(Exception cannot)
+        {
+            var stopped = cannot as LastPlugin.CannotMake;
+            // A plugin another program holds open, not a wrong one.
+            if (stopped == null) return new LastNeed { FixDoes = "Fix makes it once Skyrim and Vortex are closed.", WhatWill = Retry };
+            if (stopped.NotEnglish)
+                return new LastNeed { WhatWill = "Thornswood plays in English: in Steam, right click Skyrim Special Edition, Properties, Language, pick English and let Steam download it, then press Scan." };
+            string file = stopped.StoppedBy ?? "";
+            if (LoadOrder.IsFreeCreation(file))
+            {
+                if (!Enabled(Path.Combine(Paths.Golden, "plugins.txt")).Exists(delegate(string p) { return string.Equals(p, file, StringComparison.OrdinalIgnoreCase); }))
+                    return new LastNeed { WhatWill = file + " is one of Skyrim's own free Creation Club files, and this release's plugin list does not name it. " + OrderNeeds };
+                string from;
+                bool copy = OwnGame.Active && !InData(file) && OwnGame.FreeCreationSources(new[] { file }).TryGetValue(file, out from) && from != null;
+                return new LastNeed { FixDoes = copy ? "Fix copies " + file + " from your Steam copy of Skyrim, and makes it then." : null, WhatWill = OwnGame.VerifyInSteam };
+            }
+            if (file.Length == 0 || file.StartsWith("Thornswood-", StringComparison.OrdinalIgnoreCase))
+                return new LastNeed { WhatWill = "It comes with this release, not from Vortex: take the update when one is waiting; when none is, send the launcher log to the Discord." };
+            // Steam's: the masters and a string table. Any other plugin is a mod's.
+            string kind = Path.GetExtension(file).ToLowerInvariant();
+            if (Array.Exists(LoadOrder.Masters, delegate(string m) { return string.Equals(m, file, StringComparison.OrdinalIgnoreCase); }) ||
+                (kind != ".esp" && kind != ".esm" && kind != ".esl"))
+                return new LastNeed { WhatWill = "Put the game back on the Skyrim build Thornswood pins (the Downgrade on the Play page does that), then press Scan." };
+            return new LastNeed
+            {
+                WhatWill = "Install the collection revision Thornswood pins in Vortex and press Deploy there, so its plugins are the ones " + LastPlugin.Name + " is made from, then press Scan.",
+                InVortex = true
+            };
         }
 
         /// <summary>
@@ -1043,14 +1145,13 @@ namespace Thornswood
         /// that, never "not installed" (which Play answered with "Fix will not
         /// help", #6181) and never counted as a missing mod.
         /// </summary>
-        static bool CanMakeLast(out string why, out bool notEnglish)
+        /// <returns>What stops it (LastNeeds says who puts that right), or null when it can be made.</returns>
+        static Exception CannotMakeLast()
         {
-            why = null;
-            notEnglish = false;
-            try { LastPlugin.Make(Paths.Game); return true; }
-            catch (LastPlugin.CannotMake ex) { why = Failure.Plain(ex, null); notEnglish = ex.NotEnglish; return false; }
-            catch (IOException ex) { why = "a plugin could not be read (" + Failure.Plain(ex, null) + ")"; return false; }
-            catch (UnauthorizedAccessException ex) { why = "a plugin could not be read (" + Failure.Plain(ex, null) + ")"; return false; }
+            try { LastPlugin.Make(Paths.Game); return null; }
+            catch (LastPlugin.CannotMake ex) { return ex; }
+            catch (IOException ex) { return ex; }
+            catch (UnauthorizedAccessException ex) { return ex; }
         }
 
         /// <summary>
@@ -1081,20 +1182,22 @@ namespace Thornswood
             try { if (File.Exists(Path.Combine(Path.Combine(Paths.Game, "Data"), p))) return false; }
             catch (Exception ex) { Swallow.Note("Verify.Run, asking whether " + p + " is made", ex); return false; }
             foreach (Issue had in issues) if (had.Plugin == p && had.Kind == IssueKind.MadeFromGame) return true;
-            string why;
-            bool notEnglish;
-            Issue i = CanMakeLast(out why, out notEnglish)
-                ? Issue.Of(IssueKind.MadeFromGame,
+            Issue i;
+            Exception cannot = CannotMakeLast();
+            if (cannot == null)
+                i = Issue.Of(IssueKind.MadeFromGame,
                     p + " is made on this computer from your own plugins and has not been made yet.",
                     "Fix makes it from your game's own files.",
-                    "When Fix cannot make it, the line about the files Thornswood makes from your game says which of your plugins stops it.", true)
-                : Issue.Of(IssueKind.MadeFromGame,
+                    "When Fix cannot make it, the line about the files Thornswood makes from your game says which of your plugins stops it.", true);
+            else
+            {
+                string why = Failure.Plain(cannot, null);
+                if (!(cannot is LastPlugin.CannotMake)) why = "a plugin could not be read (" + why + ")";
+                LastNeed need = LastNeeds(cannot);
+                i = Issue.Of(IssueKind.MadeFromGame,
                     p + " is made on this computer from your own plugins, and cannot be made right now: " + why.TrimEnd('.') + ".",
-                    null,
-                    notEnglish
-                        ? "Thornswood plays in English: in Steam, right click Skyrim Special Edition, Properties, Language, pick English and let Steam download it, then press Scan."
-                        : "Install the collection revision Thornswood pins in Vortex and press Deploy there, so its plugins are the ones " + p + " is made from, then press Scan.",
-                    true);
+                    need.FixDoes, need.WhatWill, true, need.InVortex);
+            }
             i.Plugin = p;
             issues.Add(i);
             return true;
@@ -1164,7 +1267,7 @@ namespace Thornswood
             var added = new List<string>();
             if (ordered == null)
             {
-                List<string> off = whole != null ? LoadOrder.NotEnabledWhole(lines, whole, ccc) : LoadOrder.NotEnabled(lines, manifest);
+                List<string> off = NotSwitchedOn(cfg, lines);
                 // A plugin of ours the server names and this build's list
                 // does not enable goes into the server's place (#2627). On
                 // 16 Oct the server's order named Thornswood-Last.esp, which
@@ -1178,8 +1281,7 @@ namespace Thornswood
                 var notHere = new List<string>();
                 foreach (string p in off)
                 {
-                    // Ours: served, or made here from the release's recipe (#2791).
-                    if (!ServedByServer(cfg, p) && !LastPlugin.Makes(Paths.Game, p)) notOurs.Add(p);
+                    if (!OursToAdd(cfg, p)) notOurs.Add(p);
                     else if (!InData(p)) notHere.Add(p);
                     else ours.Add(p);
                 }
@@ -1355,9 +1457,13 @@ namespace Thornswood
             if (issues == null || release == null) return null;
             foreach (Issue i in issues)
             {
-                if (i == null || i.WhatWill != NotInRelease) continue;
+                if (i == null) continue;
+                // A plugin that is not ours and that this release's list
+                // lacks: a newer Release's list names it (OrderIssue).
+                if (!string.IsNullOrEmpty(i.Ahead)) return i.Ahead;
+                if (i.WhatWill != NotInRelease) continue;
                 // The order's line: the server has a plugin of ours in a place
-                // where this release's list has none (OrderWhatWill).
+                // where this release's list has none (OrderIssue).
                 if (string.IsNullOrEmpty(i.Plugin) || i.WantSize <= 0) return string.IsNullOrEmpty(i.Plugin) ? "plugin of Thornswood's" : i.Plugin;
                 byte[] bytes;
                 try { bytes = release(i.Plugin); }
