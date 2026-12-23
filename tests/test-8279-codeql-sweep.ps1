@@ -31,7 +31,12 @@
        at that head (that last with a warning and its run's link); with
        nothing left to scan it starts nothing and says so;
     4. a queue holding what is not a pull request number stops it, red;
-    5. GitHub refusing a call stops it, red, naming what was refused.
+    5. GitHub refusing a call stops it, red, naming what was refused;
+    6. a head whose results are all in but whose GitHub verdict (the check
+       named CodeQL that code scanning writes) is still neutral, "1
+       configuration not found", is scanned once, and warned about after
+       that; a verdict that passed or found alerts, or one beside a job
+       still running, is passed over.
 
   Reads codeql.yml only. Nothing reaches GitHub or the network.
 #>
@@ -139,6 +144,10 @@ function Jobs([string[]]$states) {
     })
 }
 $ok = @('success', 'success', 'success', 'success')
+function Verdict([string]$conclusion, [string]$title) {
+    # GitHub's own check from code scanning, on what was uploaded for the head.
+    @{ name = 'CodeQL'; status = 'completed'; conclusion = $conclusion; app = @{ slug = 'github-advanced-security' }; output = @{ title = $title } }
+}
 # 130 open pull requests, so the list runs to a second page, and one closed.
 # 1001 to 1119 passed all four at their head; 1120 too, past 100 other check
 # runs; 1121 has two passed and two running; 1122 two passed and two that
@@ -146,12 +155,19 @@ $ok = @('success', 'success', 'success', 'success')
 # (the first that misses one); 1124's scan is queued with no jobs yet; 1125
 # conflicts with main; 1126 this job already scanned at its head and 1127 it
 # is scanning; 1128 has a failed job; 1129 and 1130 have nothing.
-$prs = @(1..130 | ForEach-Object { $n = 1000 + $_; @{ number = $n; state = 'open'; sha = (Sha $n); mergeable = ($n -ne 1125) } }) + @(@{ number = 999; state = 'closed'; sha = (Sha 999); mergeable = $true })
+$prs = @(1..134 | ForEach-Object { $n = 1000 + $_; @{ number = $n; state = 'open'; sha = (Sha $n); mergeable = ($n -ne 1125) } }) + @(@{ number = 999; state = 'closed'; sha = (Sha 999); mergeable = $true })
 $checks = @(1001..1119 | ForEach-Object { @{ sha = (Sha $_); runs = (Jobs $ok) } }) + @(
     @{ sha = (Sha 1120); runs = @(@(1..120 | ForEach-Object { @{ name = "Harness $_"; status = 'completed'; conclusion = 'success' } }) + @(Jobs $ok)) },
     @{ sha = (Sha 1121); runs = (Jobs @('success', 'running', 'success', 'running')) },
     @{ sha = (Sha 1122); runs = (Jobs @('success', 'success', 'none', 'none')) },
-    @{ sha = (Sha 1128); runs = (Jobs @('success', 'success', 'failure', 'success')) }
+    @{ sha = (Sha 1128); runs = (Jobs @('success', 'success', 'failure', 'success')) },
+    # 1131 has all four and GitHub's verdict still neutral from before they
+    # were in; 1132 the same, with this job's scan of it done; 1133 a verdict
+    # that found alerts; 1134 a neutral verdict beside a job still running.
+    @{ sha = (Sha 1131); runs = @(@(Jobs $ok) + @(Verdict 'neutral' '1 configuration not found')) },
+    @{ sha = (Sha 1132); runs = @(@(Jobs $ok) + @(Verdict 'neutral' '1 configuration not found')) },
+    @{ sha = (Sha 1133); runs = @(@(Jobs $ok) + @(Verdict 'failure' '2 new alerts including 2 high severity security vulnerabilities')) },
+    @{ sha = (Sha 1134); runs = @(@(Jobs @('success', 'success', 'running', 'success')) + @(Verdict 'neutral' '1 configuration not found')) }
 )
 $analyses = @($four | ForEach-Object { @{ ref = 'refs/heads/main'; category = $_; sha = (Sha 1) } }) +
     @($four[2], $four[3] | ForEach-Object { @{ ref = 'refs/pull/1122/head'; category = $_; sha = (Sha 1122) } }) +
@@ -160,7 +176,8 @@ $prRuns = @(@{ head_sha = (Sha 1124); status = 'queued' }, @{ head_sha = (Sha 11
 $ours = @(
     @{ display_title = "CodeQL scan of #1126 at $(Sha 1126)"; status = 'completed'; html_url = 'https://github.invalid/runs/1126' },
     @{ display_title = "CodeQL scan of #1127 at $(Sha 1127)"; status = 'in_progress'; html_url = 'https://github.invalid/runs/1127' },
-    @{ display_title = "CodeQL scan of #1128 at $(Sha 5)"; status = 'completed'; html_url = 'https://github.invalid/runs/old' }
+    @{ display_title = "CodeQL scan of #1128 at $(Sha 5)"; status = 'completed'; html_url = 'https://github.invalid/runs/old' },
+    @{ display_title = "CodeQL scan of #1132 at $(Sha 1132)"; status = 'completed'; html_url = 'https://github.invalid/runs/1132' }
 )
 $world = @{ prs = $prs; checks = $checks; analyses = $analyses; prRuns = $prRuns; ours = $ours }
 function Posts($r) { @($r.Calls | Where-Object { $_ -like 'api -X POST *' }) }
@@ -171,7 +188,7 @@ $p = @(Posts $r)
 Yes '1. it exits 0' ($r.Code -eq 0)
 Yes '1. it starts exactly one scan' ($p.Count -eq 1)
 Yes '1. for the first open pull request that misses a category at its head, on codeql.yml at the run''s ref, naming the head, with the rest of the queue' (
-    $p.Count -eq 1 -and $p[0] -eq (Start-Line 1123 ((1124..1130) -join ' ')))
+    $p.Count -eq 1 -and $p[0] -eq (Start-Line 1123 ((1124..1134) -join ' ')))
 Yes '1. it read the second page of open pull requests' (@($r.Calls | Where-Object { $_ -like '*/pulls *' -and $_ -like '*page=2*' }).Count -eq 1)
 Yes '1. a pull request with every result costs one read' (@($r.Calls | Where-Object { $_ -like "*$(Sha 1050)*" -or $_ -like '*/1050/*' }).Count -eq 1)
 Yes '2. its own job passed or still running counts, past a second page of check runs' ($r.Out -match '#1120 has every result' -and $r.Out -match '#1121 has every result')
@@ -197,6 +214,15 @@ $r = Invoke-Sweep $world -Refuse "commits/$(Sha 1005)/check-runs"
 Yes '5. GitHub refusing a read stops it, red, naming what it read' ($r.Code -ne 0 -and @(Posts $r).Count -eq 0 -and $r.Out -match "refused .*$(Sha 1005)/check-runs")
 $r = Invoke-Sweep $world -Refuse 'inputs[pr]=1123'
 Yes '5. GitHub refusing a scan stops it, red, naming the pull request' ($r.Code -ne 0 -and $r.Out -match 'refused to start the scan of #1123')
+$r = Invoke-Sweep $world -Queue '1133 1134 1131'
+$p = @(Posts $r)
+Yes '6. a head whose results are all in but whose verdict is still "configuration not found" is scanned' (
+    $r.Code -eq 0 -and $p.Count -eq 1 -and $p[0] -eq (Start-Line 1131 '') -and $r.Out -match "#1131 misses GitHub's verdict, which still says: 1 configuration not found")
+Yes '6. a verdict that found alerts is passed over, and so is a neutral one beside a job still running' ($r.Out -match '#1133 has every result' -and $r.Out -match '#1134 has every result')
+$r = Invoke-Sweep $world -Queue '1132'
+Yes '6. once this job scanned that head, a verdict still neutral is warned about, not scanned again' (
+    $r.Code -eq 0 -and @(Posts $r).Count -eq 0 -and $r.Out -match "::warning::#1132 still misses GitHub's verdict.* https://github\.invalid/runs/1132")
+
 $w2 = @{} + $world; $w2.analyses = @()
 $r = Invoke-Sweep $w2
 Yes '5. main with no result stops it, red' ($r.Code -ne 0 -and $r.Out -match 'main has no CodeQL result')

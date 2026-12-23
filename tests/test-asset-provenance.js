@@ -205,6 +205,11 @@ if (reg) {
     (reg.notInRepo || []).filter((a) => a.status === 'made-from-game' && a.record === 'scripts/release/Ship-Rules.ps1#ShipMadeFromGame')
       .reduce((n, a) => n + (Array.isArray(a.paths) ? a.paths.length : 0), 0) === 3 &&
     shipList(shipRules, 'ShipMadeFromGame').length === 3);
+  const loops = (reg.notInRepo || [])
+    .filter((a) => a.status === 'made-from-game' && a.record === 'scripts/release/Ship-Rules.ps1#ShipMadeGameLoops')
+    .flatMap((a) => a.paths || []);
+  yes('so is every weapon the launcher gives a left-hand belt loop (#9742)',
+    loops.length > 0 && loops.join('|') === shipList(shipRules, 'ShipMadeGameLoops').join('|'));
   const madeModMenus = (reg.notInRepo || [])
     .filter((a) => a.status === 'made-from-mods' && a.record === 'scripts/release/Ship-Rules.ps1#ShipMadeFromMods')
     .flatMap((a) => a.paths || []);

@@ -10,6 +10,11 @@ combat, death and return. The same identity is shown to everyone. Work
 continues when nobody is nearby. An actor without safe navigation waits
 under server authority instead of walking through a wall.
 
+They do not speak (#9995): no greeting, no talk among themselves, no shouted
+line, and no subtitle. Skyrim's own talk and the mods' is stopped in
+`Thornswood-Last.esp`, where a line's quest never runs. Creatures keep their
+sounds. What a trader or a driver offers is on our own panels.
+
 ## Who stays
 
 Bandit camps, bandit ambushes, giant camps, dungeon enemies and wildlife
