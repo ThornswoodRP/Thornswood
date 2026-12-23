@@ -70,7 +70,7 @@ $skymp = Source 'SkyMp.cs'
 $upOut = [regex]::Match($skymp, '(?s)public static bool Up\(Config cfg, out Reach\.Result reach\).*?\n        \}\n').Value
 Yes 'SkyMp.Up looks the name up and asks the port at the address it gave, through Reach.Look' ($upOut -match 'Reach\.Look\(cfg\.ServerAddress, new int\[\] \{ port \}, 2000, false\)' -and $skymp -notmatch 'BeginConnect')
 Yes 'ShellPlay.EnsureServer asks SkyMp.Up off the window''s thread, keeping the whole test' ($ensure -match 'await OffThread\(delegate \{ up = SkyMp\.Up\(cfg, out reach\); \}\);' -and $ensure -notmatch 'SkyMp\.Up\(cfg\)\)')
-Yes 'ShellPlay.EnsureServer says which step failed before starting anyway' ($ensure -match 'Reach\.Line\(reach, port\)' -and $ensure -match 'This PC could not look up the server''s name\.')
+Yes 'ShellPlay.EnsureServer says which step failed before starting anyway' ($ensure -match 'Reach\.Line\(reach, port\)' -and $ensure -match 'could not look up the server''s name\.')
 Yes 'Reach asks Windows (Dns.GetHostAddressesAsync) once and nothing else of Dns' (([regex]::Matches($reach, 'Dns\.')).Count -eq 1 -and $reach -match 'Dns\.GetHostAddressesAsync\(host, stop\)')
 Yes 'Reach asks Cloudflare''s resolver by its numbers, over HTTPS' ($reach -match 'public static string ResolverUrl = "https://1\.1\.1\.1/dns-query";')
 Yes 'Lookup asks both at the same moment and waits for the second only when the first gave nothing' ($reach -match '(?s)Task<Answer> pc = AskWindows\(.*?Task<Answer> cf = AskCloudflare\(.*?await Task\.WhenAny\(pc, cf\).*?if \(!a\.Found\)\s*\{\s*Answer b = await other')

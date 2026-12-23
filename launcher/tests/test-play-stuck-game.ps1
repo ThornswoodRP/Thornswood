@@ -65,7 +65,7 @@ if (-not (Test-Path -LiteralPath $shellPath)) { Done }
 $shell = [IO.File]::ReadAllText($shellPath, [Text.Encoding]::UTF8) + "`n" + [IO.File]::ReadAllText((Join-Path $AppDir 'ShellPlay.cs'), [Text.Encoding]::UTF8)
 
 $sigs = @('static async Task<bool> ClearStuckGame(bool askIfVisible)', 'static async Task<(int closed, string still)> CloseGameAway()',
-          'static string ClearLeftovers()', 'static async Task<bool> EnsureServer()')
+          'static async Task SayWouldNotClose(string still)', 'static string ClearLeftovers()', 'static async Task<bool> EnsureServer()')
 $bodies = @()
 foreach ($sig in $sigs) {
     $b = Body $shell $sig
@@ -80,10 +80,11 @@ if (-not (Test-Path -LiteralPath $LauncherDotnet)) { Done }
 $driver = @'
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Threading.Tasks;
 namespace Thornswood
 {
-    class Config { public bool IsDev; }
+    class Config { public bool IsDev = true; }
     static class Swallow
     {
         public static List<string> Noted = new List<string>();
@@ -95,11 +96,13 @@ namespace Thornswood
     {
         public enum Icon { None, Error, Question, Warning, Info }
         public static bool Answer;
+        // How many boxes get a Yes before the person closes the next one.
+        public static int YesFor = int.MaxValue;
         public static List<string> Asked = new List<string>();
         public static void Tell(string text, string title = "Thornswood", Icon icon = Icon.Info, string ok = null) { Asked.Add(text); }
         public static Task TellAsync(string text, string title = "Thornswood", Icon icon = Icon.Info, string ok = null) { Asked.Add(text); return Task.CompletedTask; }
         public static Task<bool> YesNoAsync(string text, string title = "Thornswood", Icon icon = Icon.Question, bool noIsDefault = false, string yes = null, string no = null)
-        { Asked.Add(text); return Task.FromResult(Answer); }
+        { Asked.Add(text); return Task.FromResult(Answer && Asked.Count <= YesFor); }
     }
     static class Checks
     {
@@ -116,9 +119,11 @@ namespace Thornswood
     static class SkyMp
     {
         public static bool IsUp, Local, Throw, NoName;
+        // The server answers from this ask on; 0 is never.
+        public static int UpFrom, Asks;
         public static string StartSays;
         public static int Starts;
-        public static bool Up(Config c) { if (Throw) throw new InvalidOperationException("boom"); return IsUp; }
+        public static bool Up(Config c) { if (Throw) throw new InvalidOperationException("boom"); Asks++; return IsUp || (UpFrom > 0 && Asks >= UpFrom); }
         // The real one looks the name up through Reach (#8908); this one
         // says the name looked up, or with NoName that it did not.
         public static bool Up(Config c, out Reach.Result reach)
@@ -145,6 +150,8 @@ namespace Thornswood
         static int waits;
         static string stallSeenInside;
         static List<string> logged = new List<string>();
+        static int managers;
+        static void OpenTaskManager() { managers++; }
         static void Log(string m) { logged.Add(m); }
         static void SafeLog(string m) { logged.Add(m); }
         // OffThread as the window's thread sees it: the work runs at once, or,
@@ -173,8 +180,8 @@ __METHODS__
         {
             Checks.Running = Checks.Other = Checks.Visible = false;
             Checks.Closes = 0; Checks.CloseCalls = 0; Checks.Stuck = "";
-            SkyMp.IsUp = SkyMp.Local = SkyMp.Throw = SkyMp.NoName = false; SkyMp.StartSays = null; SkyMp.Starts = 0;
-            Ask.Answer = false; Ask.Asked.Clear();
+            SkyMp.IsUp = SkyMp.Local = SkyMp.Throw = SkyMp.NoName = false; SkyMp.StartSays = null; SkyMp.Starts = 0; SkyMp.UpFrom = SkyMp.Asks = 0; managers = 0;
+            Ask.Answer = false; Ask.YesFor = int.MaxValue; Ask.Asked.Clear();
             Swallow.Noted.Clear();
             logged.Clear(); young = false; waits = 0; stallSeenInside = null; stallDoing = null; gate = null;
             playing = false; finished = 0;
@@ -208,7 +215,9 @@ __METHODS__
             Reset(); playing = true;
             Yes("an already exited game still finishes its tracked session", ClearStuckGameNow(true) && !playing && finished == 1 && Checks.CloseCalls == 0);
             Reset(); Checks.Running = true; Checks.Stuck = "Still running: SkyrimSE.exe (process 9).";
-            Yes("leftover that will not close: stop, and say what is still running", !ClearStuckGameNow(true) && Ask.Asked.Count == 1 && Ask.Asked[0].Contains("SkyrimSE.exe"));
+            Yes("leftover that will not close: stop, and say what is still running", !ClearStuckGameNow(true) && Ask.Asked.Count == 1 && Ask.Asked[0].Contains("SkyrimSE.exe") && managers == 0);
+            Reset(); Checks.Running = true; Checks.Stuck = "Still running: z."; Ask.Answer = true;
+            Yes("and its Open Task Manager opens it, still stopped", !ClearStuckGameNow(true) && managers == 1);
             Reset(); Checks.Running = true; Checks.Stuck = "Still running: x.";
             Yes("leftover that will not close, no asking: stop with no box", !ClearStuckGameNow(false) && Ask.Asked.Count == 0);
 
@@ -245,15 +254,17 @@ __METHODS__
             Yes("server answering: go, nothing started or asked", EnsureServerNow() && SkyMp.Starts == 0 && Ask.Asked.Count == 0);
             Reset();
             Yes("remote server silent, refused: do not start", !EnsureServerNow() && Ask.Asked.Count == 1 && SkyMp.Starts == 0);
-            Reset(); Ask.Answer = true;
-            Yes("remote server silent, acknowledged: stay blocked, never start a server", !EnsureServerNow() && SkyMp.Starts == 0);
-            Yes("and the box says the address did not answer", Ask.Asked.Count == 1 && Ask.Asked[0].StartsWith("The server is not answering.") && Ask.Asked[0].Contains("the-server is 127.0.0.1, and nothing there answered on port 3000"));
+            Yes("and the box says the address did not answer, and nothing starts until it does", Ask.Asked[0].Contains("the-server is 127.0.0.1, and nothing there answered on port 3000") && Ask.Asked[0].Contains("Nothing starts until it answers."));
+            Reset(); Ask.Answer = true; Ask.YesFor = 2;
+            Yes("remote server silent, Try again twice and then closed: asked again each time, stay blocked, never start a server",
+                !EnsureServerNow() && Ask.Asked.Count == 3 && SkyMp.Asks == 3 && SkyMp.Starts == 0);
+            Reset(); Ask.Answer = true; SkyMp.UpFrom = 3;
+            Yes("remote server answers on the second Try again: go, asked off the window's thread, never start a server",
+                EnsureServerNow() && Ask.Asked.Count == 2 && waits == 3 && SkyMp.Starts == 0);
             Reset(); SkyMp.NoName = true;
             Yes("remote name not looked up: the box says so, not that the server is silent (#8908)",
-                !EnsureServerNow() && Ask.Asked.Count == 1 && Ask.Asked[0].StartsWith("This PC could not look up the server's name.") &&
-                LoggedHas("This PC could not look up the server's name. This PC could not look up the-server"));
-            Reset();
-            Yes("the check and its try again wait on the network off the window's thread", EnsureServerNow() == false && waits == 2);
+                !EnsureServerNow() && Ask.Asked.Count == 1 && Ask.Asked[0].StartsWith("This PC could not look up the-server") &&
+                LoggedHas("This PC could not look up the server's name. This PC could not look up the-server") && !LoggedHas("not answering"));
             Reset(); SkyMp.Local = true;
             Yes("local server down and comes up: started inside OffThread, go", EnsureServerNow() && SkyMp.Starts == 1 && waits == 2 && LoggedHas("The server is up."));
             Reset(); SkyMp.Local = true; SkyMp.StartSays = "Node is missing.";

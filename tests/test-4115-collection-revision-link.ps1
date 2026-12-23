@@ -78,9 +78,9 @@ Yes 'nothing opens the bare collection address any more' (-not ([regex]::IsMatch
 # revision where Vortex answers Nexus links, and CollectionLink otherwise
 # (test-5200-collection-in-vortex.ps1).
 $open = Method $shell 'static async void OpenCollection()'
-Yes 'the bar''s button, the missing-mods box and the cards open the revision, through OpenCollection' (
+Yes 'the bar''s button, Play''s two boxes about the mods and the cards open the revision, through OpenCollection' (
     ([regex]::Matches($update, 'OpenCollection\(\);')).Count -eq 1 -and
-    ([regex]::Matches($play, 'OpenCollection\(\);')).Count -eq 1 -and
+    ([regex]::Matches($play, 'OpenCollection\(\);')).Count -eq 2 -and
     $packs.Contains('b.Click += delegate { OpenCollection(); };') -and
     $open.Contains('string page = CollectionLink();') -and
     -not ([regex]::IsMatch($update + $play + $packs, 'ProcessStartInfo\((CollectionLink\(\)|url)\)')))
@@ -89,7 +89,7 @@ Yes 'the button names the revision it opens' ($buttonText.Contains('"Open revisi
 
 # ---- ahead ------------------------------------------------------------------
 $bar = Method $shell 'static void ShowCollectionBar(int revision = -1)'
-Yes 'the ahead card says nothing needs installing' ($bar.Contains('nothing needs installing'))
+Yes 'the ahead card says nothing needs installing' ($bar.Contains('nothing to install'))
 # Since #3201 the card's button above Play and Settings' are one handler with
 # one label and one visibility, in ShellUpdate.cs (InstallNowPressed, InstallShown).
 Yes 'the ahead card has no install button' ($bar.Contains('InstallShown(problem != "ahead");') -and
@@ -97,12 +97,13 @@ Yes 'the ahead card has no install button' ($bar.Contains('InstallShown(problem 
 $click = Method $update 'static void InstallNowPressed()'
 Yes 'a press on the bar''s button while ahead opens nothing' ($click.Contains('if (collectionBarUp && CollectionProblem() == "ahead") return;'))
 $draw = Method $shell 'static bool DrawStatus()'
-$aheadAt = $draw.IndexOf('CollectionProblem(collectionRevision) == "ahead"')
-$installAt = $draw.IndexOf('"INSTALL THE MODS FIRST"')
-Yes 'Play has its own label for ahead, ahead of the install label' ($aheadAt -gt 0 -and $installAt -gt $aheadAt -and $draw.Contains('btnPlay.Content = "WAITING FOR THE SERVER";'))
-Yes 'its tooltip says nothing needs installing' ($draw.Substring([Math]::Max(0, $aheadAt), 700).Contains('Nothing needs installing.'))
-Yes 'a copy behind reads UPDATE THE MODS FIRST' ($draw.Contains('== "stale" ? "UPDATE THE MODS FIRST" : "INSTALL THE MODS FIRST"'))
-Yes 'Play is still enabled by the same test, less the old feed''s hold (#5608)' ($draw.Contains('btnPlay.IsEnabled = termsAccepted && all && !playing && !updatePending && !collectionBarUp && !ownGameBusy && !working;'))
+# Play keeps its own word while the card is up, and the line under it is the
+# card's title, so a copy ahead is told the server is what is behind (#9224).
+Yes 'Play held by the card says the card''s own title under it, for behind, ahead and not installed' (
+    $draw -match 'else if \(collectionBarUp && !playing\)\s*\{\s*btnPlay\.Content = "PLAY";\s*SayPlay\(new List<Check> \{ new Check\("Mods", false, ""\) \{ Problem = txtUpdateTitle\.Text \} \}\);')
+Yes 'the ahead title says the server has not caught up' ($bar.Contains('"The server has not caught up with you"'))
+Yes 'the behind title says the mods need updating' ($bar.Contains('"Your mods need updating"'))
+Yes 'Play is still enabled by the same test, less the old feed''s hold (#5608)' ($draw.Contains('btnPlay.IsEnabled = termsAccepted && all && !held && !playing && !updatePending && !collectionBarUp && !ownGameBusy && !working;'))
 $status = Method $packs 'static Control CollectionStatusCard()'
 Yes 'the Diagnostics ahead card has no button' ($status.Contains('installing; Play opens once the server is rebuilt on your revision.", false);'))
 Yes 'CollectionCard leaves the button out when asked' ((Method $packs 'static Control CollectionCard(string title, string body, bool button = true)').Contains('if (button)'))
@@ -156,16 +157,17 @@ Yes 'with no revision in the feed it links the collection as it is, revision 0' 
 Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 $server = Get-SiteSource (Join-Path $repo 'site')
 # Since #5767 the number is the one in the signed manifest of the Release main
-# runs (feed.js serverRevision), and the link opens that revision.
+# runs (feed.js serverRevision), and the link opens that revision. Until it is
+# known there is no link, never the collection's own page (#6089).
 Yes 'the site''s public answer carries the revision main''s Release names' ($server.Contains("const revision = serverRevision('main');") -and
-    $server.Contains("collection: base && revision > 0 ? base + '/revisions/' + revision : base,") -and $server.Contains('collectionRevision: revision,'))
+    $server.Contains("collection: base && revision > 0 ? base + '/revisions/' + revision : '',") -and $server.Contains('collectionRevision: revision,'))
 # The Downloads page is written by the site since #4330 (site\lib\downloads.js).
 $homeJs = [IO.File]::ReadAllText((Join-Path $repo 'site\lib\downloads.js'))
-Yes 'the Downloads button names the revision and says not to take a newer one' ($homeJs.Contains("'Open revision ' + esc(String(d.collectionRevision))") -and $homeJs.Contains('Nexus may show first.'))
+Yes 'the Downloads button names the revision and says not to take a newer one' ($homeJs.Contains("'The collection on Nexus, revision ' + esc(String(d.collectionRevision))") -and $homeJs.Contains("', revision ' + esc(String(d.collectionRevision)) + ' and not a newer one'"))
 # The link adds a second collection beside one already installed (#5546), so
 # the step says to press Update in Vortex instead.
 $homeFlat = $homeJs -replace "'\s*\+\s*'", '' -replace '\s+', ' '
-Yes 'the Downloads step tells a copy that has the collection to press Update in Vortex, not the link' ($homeFlat.Contains('Already have the collection? Do not use this link: open Collections in Vortex and press Update on the Thornswood collection.'))
+Yes 'the Downloads step tells a copy that has the collection to press Update in Vortex, not the link' ($homeFlat.Contains('First install only') -and $homeFlat.Contains('Already have it: Vortex, Collections, Update.'))
 $join = [IO.File]::ReadAllText((Join-Path $repo 'site\data\site\join.md')) -replace '\s+', ' '
 Yes 'join.md step 3 names the server''s revision' ($join.Contains('opens the revision of the collection the server was built against'))
 $help = [IO.File]::ReadAllText((Join-Path $repo 'site\data\help.md')) -replace '\s+', ' '

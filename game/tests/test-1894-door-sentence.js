@@ -33,6 +33,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const ROOT = path.join(__dirname, '..', '..');
 const GM = process.env.GAMEMODE || path.join(ROOT, 'game', 'gamemode.js');
@@ -114,7 +115,7 @@ function rig(opts) {
     setInterval: function (fn, ms) { r.intervals[ms] = fn; return ms; },
     clearInterval: function () { },
     setTimeout: function (fn, ms) { r.timeouts.push({ fn: fn, ms: ms }); r.order.push('timer ' + ms); return r.timeouts.length; },
-    mp: {
+    mp: standInEngine({
       get: function (id, prop) {
         if (id === 0 && prop === 'onlinePlayers') return r.online.slice();
         if (prop === 'profileId') return r.pid[id];
@@ -126,7 +127,7 @@ function rig(opts) {
       kick: function (u) { r.kicked.push(u); r.order.push('kick ' + u); },
       // The engine's whole-file write (#2740), onto the fake disk.
       writeFileWhole: function (p, s) { fakeFs.writeFileSync(p, s); }
-    },
+    }),
     __thornswoodToProfile: function (p, text) { r.told.push({ p: p, text: String(text) }); r.order.push('told ' + p); },
     __thornswoodSayLine: function (p, what) {
       r.lines.push({ p: p, what: JSON.parse(JSON.stringify(what)) });

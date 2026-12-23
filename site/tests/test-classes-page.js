@@ -17,7 +17,7 @@
 // Issue #1037, Patrick 29 September: "There should be no grace at all they
 // shouldn't be allowed to just make anything because they didn't choose a
 // profession." So with no profession the craft gate, the lab and the arcane
-// enchanter all refuse and say to press K, and the page and join.md say so.
+// enchanter all refuse and say where to choose one, and the page and join.md say so.
 // Issue #1026: the page says a spell tome teaches only under the Mage rules,
 // and the rules it names are the ones learnFromTome runs.
 //
@@ -157,8 +157,8 @@ function nameOf(key) {
 // The craft gate and the bench gate, cut out and run against the real rules.
 const noProfM = /^const NO_PROFESSION_AT_A_BENCH = '([^']*)';$/m.exec(gm);
 const NO_PROFESSION = noProfM ? noProfM[1] : null;
-yes('the gamemode has the one no-profession sentence, and it says to press K',
-    !!NO_PROFESSION && /Press K/.test(NO_PROFESSION));
+yes('the gamemode has the one no-profession sentence, and it says where to choose one',
+    !!NO_PROFESSION && /Press Escape and choose one under Profession/.test(NO_PROFESSION));
 const helpers = ['function rankWord(', 'function aWord(', 'function professionName(']
   .map(cut);
 const craftSrc = cut('function craftAnswer(');
@@ -211,11 +211,11 @@ Object.keys(T.classes).forEach(function (cls) {
 // No class: none of the five.
 const noClass = verbs.filter(function (v) { return P.canDo(P.fresh(), v); });
 const gateSrc = slice(gm, 'function gate(actorId, verb) {', '\n  }\n');
-yes('with no class the rules allow none of the five verbs, and the gate says to press K',
+yes('with no class the rules allow none of the five verbs, and the gate says where to choose one',
     noClass.length === 0 && gateSrc !== null && /if \(!s\.cls\) \{ return NO_CLASS; \}/.test(gateSrc) &&
-    /var NO_CLASS = '[^']*Press K/.test(gm));
+    /var NO_CLASS = '[^']*Press Escape and choose one under Class/.test(gm));
 yes('and the page says a character with no class can do none of them',
-    /until you pick one, none of the five is yours/i.test(text) && /press K and choose/i.test(text));
+    /until you pick one, none of the five is yours/i.test(text) && /press Escape and choose/i.test(text));
 
 // Professions and their halves.
 const profRows = tableRows(section(page, '## Professions'));
@@ -245,7 +245,7 @@ Object.keys(T.tree).forEach(function (attr) {
   const skills = T.tree[attr].skills;
   const onPage = r.map(function (x) { return bolds(x[0])[0]; });
   const inRules = Object.keys(skills).map(function (k) { return skills[k].name; });
-  yes(T.tree[attr].name + ': the page lists the five sub-skills the rules have', sameSet(onPage, inRules));
+  yes(T.tree[attr].name + ': the page lists the sub-skills the rules have', sameSet(onPage, inRules));
   Object.keys(skills).forEach(function (k) {
     const line = r.filter(function (x) { return bolds(x[0])[0] === skills[k].name; })[0];
     yes('  ' + skills[k].name + ' fills to the perk the rules name (' + skills[k].perk + ')',
@@ -389,18 +389,19 @@ yes('and the page says they are Platewright work, not anybody\'s',
 
 // No profession: nothing that is somebody's work gets made (#1037).
 const newcomer = P.fresh();
-const sample = rows.filter(function (r) { return !r.race && !r.nobody; });
+// A class's own row (#4675) is gated by the class, with its own sentence.
+const sample = rows.filter(function (r) { return !r.race && !r.nobody && !r.cls; });
 const refusedAll = sample.every(function (r) {
   return gates(newcomer).craftAnswer(1, r).refusal === NO_PROFESSION;
 });
 yes('ISSUE #1037: with no profession the craft gate refuses every owned row (' + sample.length +
-    ') with the press K sentence, the steel cuirass included',
+    ') with that sentence, the steel cuirass included',
     !!NO_PROFESSION && refusedAll && !made(newcomer, steelCuirass));
 yes('  and no row lets them through with a note instead',
     sample.every(function (r) { return gates(newcomer).craftAnswer(1, r).note === null; }));
 const shutLab = gates(newcomer).benchGate(1, 'lab');
 const shutEnch = gates(newcomer).benchGate(1, 'enchanter');
-yes('ISSUE #1037: the lab and the arcane enchanter refuse somebody with no profession, with the press K sentence',
+yes('ISSUE #1037: the lab and the arcane enchanter refuse somebody with no profession, with that sentence',
     shutLab === NO_PROFESSION && shutEnch === NO_PROFESSION);
 yes('  and still refuse an Edgewright, with the bench\'s own sentence',
     gates(edge).benchGate(1, 'lab') !== null && gates(edge).benchGate(1, 'lab') !== NO_PROFESSION);
@@ -413,9 +414,9 @@ yes('the grace is gone from the gamemode: no toldCraftingIsComing, no "nothing i
 const recipelessSrc = cut('function recipelessCraft(');
 yes('and the brew and enchant gate refuses with the same sentence',
     recipelessSrc !== null && /if \(!s\.prof\) \{[\s\S]{0,120}NO_PROFESSION_AT_A_BENCH[\s\S]{0,400}return false;/.test(recipelessSrc));
-yes('the page says nothing that is somebody\'s work is made until you pick a profession, and to press K',
+yes('the page says nothing that is somebody\'s work is made until you pick a profession, and where',
     /Until you pick a profession, you cannot make anything that is somebody's work/i.test(text) &&
-    /press K and choose one/i.test(text));
+    /press Escape and choose one/i.test(text));
 yes('the page no longer promises the old grace',
     !/Until then nothing at a bench is held against you/i.test(text) &&
     !/can make whatever anybody can/i.test(text) &&
@@ -451,7 +452,7 @@ if (staffSec && P.pickStaffSpell) {
   yes('  with the numbers the rules hold: ' + L.enchanterStartStaff + ' to start, one a Bladebinder rank, ' + L.enchanterMasterStaff + ' more at Master',
       new RegExp('starts with ' + NUM[L.enchanterStartStaff]).test(t) && /earns one\s+with every Bladebinder rank/.test(t) &&
       new RegExp(NUM[L.enchanterMasterStaff] + ' more at Master').test(t));
-  yes('  no tome for an Enchanter, and Unlock on K', /no tome/i.test(t) && /Press K and open \*\*Staff spells\*\*/.test(t) && /press Unlock/.test(t));
+  yes('  no tome for an Enchanter, and Unlock in the menu', /no tome/i.test(t) && /Press Escape and open \*\*Staff spells\*\*/.test(t) && /press Unlock/.test(t));
   yes('  and a non-Enchanter: a Master Bladebinder, the tome, ' + NUM[L.outsiderSpells] + ' at most, Novice only',
       /A Master Bladebinder has to teach them first/.test(t) && /from its tome/.test(t) &&
       new RegExp('they hold ' + NUM[L.outsiderSpells] + ' at most, and only Novice ones').test(t));
@@ -481,8 +482,8 @@ const ends = slice(gm, 'if (creating && st.home) {', '\n      }\n');
 yes('the town is the pick that ends creation',
     ends !== null && /chargen\.arrive\(actorId, st\.home\)/.test(ends) && !/st\.cls|st\.prof/.test(ends.split('clog(')[0]));
 [['classes.md', text], ['join.md', flat(join)]].forEach(function (p) {
-  yes(p[0] + ' says only the town has to be chosen, and class and profession can wait',
-      /Only the town has to be chosen before you leave the hall/i.test(p[1]) &&
+  yes(p[0] + ' says the door you open is where you start, and class and profession can wait',
+      /Where you start is the cellar door you open/i.test(p[1]) &&
       /class and (your )?profession can wait/i.test(p[1]));
   yes(p[0] + ' no longer says the picks go in any order with the last one ending it',
       !/any order/i.test(p[1]) && !/the (third|last) one sends you/i.test(p[1]));

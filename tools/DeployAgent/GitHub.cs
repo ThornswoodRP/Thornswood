@@ -137,7 +137,8 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
 
     /// <summary>Puts a status on a Deployment. GitHub keeps 140 characters of
     /// the description, so the line is cut there and the whole story is in the
-    /// log the log URL names.</summary>
+    /// log the log URL names, or for a content build the one Get-Logs
+    /// -Deployment brings (ContentBuild.PointToLog).</summary>
     public Task SetStatus(long id, string state, string description, string logUrl, CancellationToken ct)
     {
         if (description.Length > 140) description = description[..137] + "...";
@@ -172,6 +173,16 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
         return c.Files.SelectMany(f => new[] { f.Name, f.Previous ?? "" }).Where(n => n != "").ToList();
     }
 
+    /// <summary>The newest commit two commits both stand on, or null when
+    /// GitHub knows no such commit or they share none.</summary>
+    public async Task<string?> MergeBase(string a, string b, CancellationToken ct)
+    {
+        Compare c;
+        try { c = await Call<Compare>(HttpMethod.Get, $"{RepoPath}/compare/{Uri.EscapeDataString(a)}...{Uri.EscapeDataString(b)}", null, ct); }
+        catch (GitHubException e) when (e.Status is 404 or 422) { return null; }
+        return c.Base?.Sha is { Length: > 0 } s ? s : null;
+    }
+
     /// <summary>One file of the repository as it is at a commit, its bytes
     /// (Contents: read). A commit id names its tree for good, so what this
     /// reads at a Release's commit is what that commit holds.</summary>
@@ -185,7 +196,12 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
         return b;
     }
 
-    sealed class Compare { [JsonPropertyName("files")] public List<CompareFile>? Files { get; set; } }
+    sealed class Compare
+    {
+        [JsonPropertyName("files")] public List<CompareFile>? Files { get; set; }
+        [JsonPropertyName("merge_base_commit")] public CompareCommit? Base { get; set; }
+    }
+    sealed class CompareCommit { [JsonPropertyName("sha")] public string Sha { get; set; } = ""; }
     sealed class CompareFile
     {
         [JsonPropertyName("filename")] public string Name { get; set; } = "";

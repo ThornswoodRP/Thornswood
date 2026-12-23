@@ -42,6 +42,12 @@ point at another record without a word. The world check below finds every
 one before anything live changes. Logs and old backups also hold raw ids;
 they read by the order they were written under.
 
+Two numbers only look like one (#9874), and the check counts them apart. A
+character's number (`pid`, `profileId`) is drawn at random and names no
+form. And the needs record kept the weather overhead as a bare number until
+#9874; it keeps it by plugin now, and an old record's number is read as no
+weather until the next report, under any order.
+
 ## The pieces
 
 - `records\creation-plugins.json` names the plugins, at the game's own bytes
@@ -92,7 +98,8 @@ them:
 - the rehearsal, into the restored copy;
 - the deploy agent, when a Release's order adds the plugin
   (`tools\DeployAgent\ServerOrder.cs`), into that server's `plugins` folder
-  in the same stop, swap and start as the order;
+  in the same stop, swap and start as the order. It writes `startPoints`,
+  the settings' one plain form id, again for the new order (#10064);
 - `Deploy-DevGamemode -LoadOrder -FromRecord` and
   `Deploy-Server -FromStore -FromRecord`, the gate's order moves, the same
   way;
@@ -160,7 +167,10 @@ plugins in the records, which moves dev when it merges.
 The world on disk is not changed by the move, so the old order reads it as
 it did. A rollback is the gate's `Deploy-Release` of the previous tag: the
 deploy agent puts the previous build and its order back, and keeps what it
-replaced in `.prev-<stamp>`. Forms saved after the move are kept by plugin
-too, so they read back under the old order, all but one that names a Fish.esm
-form, which the server refuses at start until `forgetPlugins` names
-Fish.esm. The rehearsal's restored copy is never the live one.
+replaced in `.prev-<stamp>`. No record of the older commit takes Fish.esm
+out, so the agent reads from the two commits' own records that the build it
+leaves added it since, and refuses a plugin that is neither (#10059). Forms
+saved after the move are kept by plugin too, so they read back under the old
+order, all but one that names a Fish.esm form: the agent puts Fish.esm in
+`forgetPlugins`, so the save loads without it. The rehearsal's restored copy
+is never the live one.

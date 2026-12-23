@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const src = fs.readFileSync(path.join(__dirname, '../../game/gamemode.js'), 'utf8');
 const ctx = {Map, Set, Number, JSON, require};
 vm.createContext(ctx);
@@ -19,9 +20,9 @@ try {
   const storage = ctx.createPrivateMerchantLedger(fs, path, settings, ['1:Skyrim.esm'], write);
   require('../../tests/fixtures/merchant-ledger')(fs,path,settings.privDir,['1:Skyrim.esm']);
   const props = new Map();
-  const api = {makeProperty() {}, getIdFromDesc: () => 1, getNpcAIState: () => ({isHuman: false}),
+  const api = standInEngine({makeProperty() {}, getIdFromDesc: () => 1, getNpcAIState: () => ({isHuman: false}),
     get: (id, key) => key === 'baseDesc' ? 'a:Skyrim.esm' : props.get(id),
-    set: (id, key, value) => props.set(id, JSON.parse(JSON.stringify(value)))};
+    set: (id, key, value) => props.set(id, JSON.parse(JSON.stringify(value)))});
   const data = {keep: [['1:Skyrim.esm', 'a:Skyrim.esm', null, null, null, null, 'trader']]};
   const purse = ctx.createNpcMerchantPurses(api, data, storage);
   const initial = purse.prepare(1);

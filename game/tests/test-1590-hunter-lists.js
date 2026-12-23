@@ -42,7 +42,8 @@ try {
   fs.copyFileSync(path.join(REPO_DIR, "scripts", "dev", "Write-SystemLists.js"), path.join(tmp, "scripts", "dev", "Write-SystemLists.js"));
   // The list builder also runs the maker check with its unchanged gap policy,
   // and both lay their pages out with DocSections.js (#6103).
-  ["Check-Makers.js", "Check-Makers.waiting.json", "DocSections.js"].forEach(function (name) {
+  copyDir(path.join(REPO_DIR, "scripts", "dev", "makers-waiting"), path.join(tmp, "scripts", "dev", "makers-waiting"));
+  ["Check-Makers.js", "DocSections.js"].forEach(function (name) {
     fs.copyFileSync(path.join(REPO_DIR, "scripts", "dev", name), path.join(tmp, "scripts", "dev", name));
   });
   fs.mkdirSync(path.join(tmp, "game", "data"), { recursive: true });
@@ -50,6 +51,9 @@ try {
     fs.copyFileSync(path.join(REPO_DIR, "game", "data", n + ".json"), path.join(tmp, "game", "data", n + ".json"));
   });
   fs.copyFileSync(path.join(REPO_DIR, "game", "gamemode.js"), path.join(tmp, "game", "gamemode.js"));
+  // The College's book the Mage page counts from (#8430).
+  fs.mkdirSync(path.join(tmp, "game", "ui"), { recursive: true });
+  fs.copyFileSync(path.join(REPO_DIR, "game", "ui", "thornswood-skills.js"), path.join(tmp, "game", "ui", "thornswood-skills.js"));
   // The gamemode's tables and the helper that reads them (#5191).
   fs.copyFileSync(path.join(REPO_DIR, "scripts", "dev", "GamemodeTables.js"), path.join(tmp, "scripts", "dev", "GamemodeTables.js"));
   copyDir(path.join(REPO_DIR, "game", "gamemode-tables"), path.join(tmp, "game", "gamemode-tables"));

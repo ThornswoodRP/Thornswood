@@ -1,7 +1,8 @@
 const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('node:assert/strict');
+const standInEngine = require('../../tests/stand-in-engine');
 const code=fs.readFileSync(path.join(__dirname,'../gamemode/staff-restart.ts'),'utf8');
 let realm='dev',council=true,actor=101,files={},records=[];
-const mp={getServerSettings:()=>({thornswoodServer:realm,privDir:'private'}),get:(id,key)=>key==='onlinePlayers'?[actor]:7,writeFileWhole:(p,t)=>{files[path.basename(p)]=t;}};
+const mp=standInEngine({getServerSettings:()=>({thornswoodServer:realm,privDir:'private'}),get:(id,key)=>key==='onlinePlayers'?[actor]:7,writeFileWhole:(p,t)=>{files[path.basename(p)]=t;}});
 const ctx={mp,console:{log(){}},require:name=>name==='fs'?{readFileSync:p=>{const k=path.basename(p);if(!Object.hasOwn(files,k))throw Object.assign(Error('missing'),{code:'ENOENT'});return files[k];}}:require(name),__thornswoodStaffPermissions:{council:pid=>council&&pid===7},__thornswoodStaff:{unproven:cmd=>cmd?.proven?'':'Denied',record:(...a)=>records.push(a),nameOf:()=> 'Council'}};
 vm.runInNewContext(code,ctx);const api=ctx.__thornswoodStaffRestart;
 assert.equal(api.view(7).ready,false);assert.equal(api.queue(7,actor,{proven:true},120,'Work').ok,false);

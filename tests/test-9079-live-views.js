@@ -56,6 +56,7 @@ const vm = require('vm');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const siteFiles = require('./site-files');
+const standInEngine = require('./stand-in-engine');
 
 const ROOT = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
@@ -91,7 +92,7 @@ const w = {
   kicked: [], said: [], silencedPosts: [], records: [], timeouts: [], files: {}, asked: [], logged: []
 };
 let siteSays = { why: '', doc: { waiting: [], next: 10000 } };
-const mp = {
+const mp = standInEngine({
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return w.online.slice(); }
     if (key === 'profileId') { return w.pid[id]; }
@@ -112,7 +113,7 @@ const mp = {
   kick: function (u) { w.kicked.push(u); },
   makeProperty: function () { },
   getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; }
-};
+});
 const fakeHttp = {
   request: function (opts, cb) {
     const req = {
@@ -152,6 +153,7 @@ const box = {
 };
 vm.createContext(box);
 box.__thornswoodAccountOf = function (p) { return { [STAFFER]: '511111111111111111', [BJORN]: '544444444444444444' }[p] || ''; };
+box.__thornswoodStaffGifts = { hold: function () { return ''; } };
 box.__thornswoodPlaceName = function (desc) { return desc === '1a26f:Skyrim.esm' ? 'Dragonsreach' : ''; };
 box.__thornswoodProperty = { itemName: function (e) { return { 15: 'Gold', 77495: 'Iron Sword' }[Number(e.baseId)] || ''; } };
 box.__thornswoodProgression = { TABLE: { classes: { warrior: { name: 'Warrior' } }, professions: { smith: { name: 'Smith' } } } };
@@ -221,7 +223,7 @@ if (loaded && L && S) {
       book.silenced[SERA].until - Date.now() > 14 * 60000 && book.silenced[SERA].until - Date.now() <= 15 * 60000);
   yes('A and the voice service is told, the person hears the in-game words, and it is recorded with its minutes',
       w.silencedPosts.length > 0 && !!w.silencedPosts[w.silencedPosts.length - 1].profiles[SERA] &&
-      heard(SERA, before).some((t) => /^Staff have silenced you for 15 minutes: shouting\./.test(t)) &&
+      heard(SERA, before).some((t) => /^Silenced by staff: 15 min\. Reason: shouting\.$/.test(t)) &&
       rec('silence').length === 1 && rec('silence')[0].minutes === 15 && rec('silence')[0].from === 'site');
   yes('A the announcement reaches everybody in the world and is recorded once',
       byId.a1.ok && byId.a1.said === 'Said to the 3 people in the world.' &&
@@ -267,6 +269,25 @@ if (loaded && L && S) {
   const lifted = S.fromSite(Object.assign({ act: 'unsilence', pid: SERA }, BY));
   yes('A lifting it from the site lets them speak, and is recorded', lifted.ok && lifted.said === 'Sera can speak again.' &&
       w.records[w.records.length - 1].did === 'unsilence' && w.records[w.records.length - 1].from === 'site');
+
+  // Characters deleted at the character choice (#9567): the turn hands the
+  // site's queue to the release block and hands back what it let go of.
+  const lets = [];
+  box.__thornswoodReleaseNow = function (pids) { lets.push(Array.from(pids)); return Array.from(pids).filter((p) => p !== 7002); };
+  siteSays = { why: '', doc: { next: 10000, waiting: [], deletions: [7001, 7002] } };
+  L.turn();
+  yes('A the deletes the site hands over go to the release block at once',
+      lets.length === 1 && JSON.stringify(lets[0]) === JSON.stringify([7001, 7002]));
+  yes('A and with one let go to hand back, the next turn is a second away', w.timeouts[w.timeouts.length - 1].ms === 1000);
+  L.turn();
+  yes('A the next turn hands back the one let go, and only the one still waiting is tried again',
+      JSON.stringify(w.asked[w.asked.length - 1].body.deletedCharacters) === JSON.stringify([7001]) &&
+      lets.length === 2 && JSON.stringify(lets[1]) === JSON.stringify([7002]));
+  siteSays = { why: '', doc: { next: 10000, waiting: [], deletions: [] } };
+  L.turn();
+  L.turn();
+  yes('A once the site no longer names it, it is not handed back again',
+      JSON.stringify(w.asked[w.asked.length - 1].body.deletedCharacters) === JSON.stringify([]) && lets.length === 2);
 }
 
 // ---- B: site\lib\live.js, with the clock in the harness's hands ----------------
@@ -336,6 +357,8 @@ if (loaded && L && S) {
   const OWNER = '599999999999999999', STAFFONLY = '588888888888888888', PLAYER = '544444444444444444';
   const A1 = sw.person(0xff009101, { profileId: AELA, name: 'Aela', cell: '3c:Skyrim.esm', pos: [1000, 0, 0] });
   const B1 = sw.person(0xff009102, { profileId: BJ, name: 'Bjorn', cell: '3c:Skyrim.esm', pos: [5000, 0, 0] });
+  // What an ingot is worth, 7 gold, so a few are under the limit a gift may have without a Council yes.
+  sw.record('5ace4:Skyrim.esm', 'MISC', { fields: [{ type: 'DATA', data: [7, 0, 0, 0, 0, 0, 128, 63] }] });
   yes('D the whole gamemode loads in the stand-in server', sw.boot());
   if (sw.loaded()) {
     [A1, B1].forEach(sw.arrive);
@@ -496,7 +519,9 @@ fs.copyFileSync(path.join(ROOT, 'site', 'public', 'index.html'), path.join(sdir,
 fs.mkdirSync(path.join(sdir, 'data'), { recursive: true });
 fs.writeFileSync(path.join(sdir, 'data', 'roster.json'), JSON.stringify({ who: { 2002: { name: 'Bjorn' } } }));
 fs.writeFileSync(path.join(sdir, 'data', 'linked.json'), JSON.stringify({
-  [LORE_ID]: { name: 'Lore', profiles: [555] }, '544444444444444444': { name: 'Bjorn\'s owner', profiles: [2002] }
+  [LORE_ID]: { name: 'Lore', profiles: [555] }, '544444444444444444': { name: 'Bjorn\'s owner', profiles: [2002] },
+  // Two characters deleted at the character choice on main, waiting for the server (#9567).
+  '566666666666666666': { name: 'Deleter', chars: [], retired: [7001, 7002], deleting: [7001, 7002] }
 }));
 const LOG = path.join(sdir, 'server.log');
 fs.writeFileSync(LOG, 'old line one\n[2026-12-14T05:00:00.000Z] the server started\n');
@@ -621,6 +646,10 @@ function ask(method, where, headers, bodyText) {
     ], done: [] }));
     yes('C with it, the main server\'s turn is taken, and with nobody watching it comes back in ten seconds',
         r.status === 200 && r.json.waiting.length === 0 && r.json.next === 10000);
+    // Characters deleted at the character choice (#9567): the queue goes out
+    // on the turn, and what the server let go of comes off it.
+    yes('C the turn hands the main server the characters deleted at the character choice',
+        r.status === 200 && JSON.stringify(r.json.deletions) === JSON.stringify([7001, 7002]));
 
     r = await ask('GET', '/api/staff/live?server=main', { cookie: cookieFor(TESTER_ID, 'Tester') });
     yes('C a Playtester cannot read the live page (' + r.status + ')', r.status === 401 || r.status === 403);
@@ -732,6 +761,15 @@ function ask(method, where, headers, bodyText) {
     yes('C the page shows the give done, with its item and count, and the teleport with where to',
         !!shownGive && shownGive.state === 'done' && shownGive.item === 'iron ingot' && shownGive.count === 5 &&
         shownGive.said === 'Gave Bjorn 5 Iron Ingot.' && !!shownTp && shownTp.toName === 'Bjorn' && shownTp.state === 'done');
+
+    // The deletes waiting since the first turn (#9567): what the server let go of comes off the queue.
+    r = await ask('POST', '/dev/api/live', key, JSON.stringify({ people: [], done: [] }));
+    yes('C and the dev server none of main\'s', r.status === 200 && JSON.stringify(r.json.deletions) === JSON.stringify([]));
+    r = await ask('POST', '/api/live', key, JSON.stringify({ people: [], done: [], deletedCharacters: [7001, 'x', -3] }));
+    const deleter = JSON.parse(fs.readFileSync(path.join(sdir, 'data', 'linked.json'), 'utf8'))['566666666666666666'];
+    yes('C one the server says it let go comes off the queue, on disk too, and the other waits',
+        r.status === 200 && JSON.stringify(r.json.deletions) === JSON.stringify([7002]) && JSON.stringify(deleter.deleting) === JSON.stringify([7002]) &&
+        deleter.retired.indexOf(7001) >= 0);
 
     yes('C no em dash in anything this change wrote', ![
       'site/lib/live.js', 'game/gamemode/staff-live.ts', 'site/public/hub.js', 'voice/voice-server.js', 'bot/bot_moderation.py',

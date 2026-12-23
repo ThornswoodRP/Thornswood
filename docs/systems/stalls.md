@@ -38,7 +38,7 @@ the stall go.
 
 ## Laying out goods
 
-The keeper's panel lists what they carry. Pick a piece, say how many,
+The keeper's panel has their pack beside the stall. Pick a piece, say how many,
 name a price and press Lay it out. The pieces leave the pack, and are on
 the stall once the pack is saved without them, in a moment. Gold is never laid out; gold is a price. Worn pieces are not
 offered.
@@ -51,6 +51,10 @@ A price is for one piece, and it is either:
 To ask for goods, type part of its name in Find, and what it finds
 joins the list beside every price. Gold is never on that list.
 
+A hold may tax stall sales. Its share comes out of the gold price, and the
+keeper is handed the rest ([Offices](offices.md#a-court-on-the-office-pages)).
+A sale for goods is not taxed.
+
 An item has no gold price of its own ([Gold](gold.md)). The panel never
 suggests one: every price on a stall is its keeper's.
 
@@ -59,13 +63,14 @@ the same price joins its line; a piece that differs, a key to another
 house or a sword with a different temper, is a line of its own, and it
 crosses to the buyer as it is.
 
-The keeper changes a line's price with Set price and takes goods back
+The keeper changes a line's price with Set price, or ticks several and
+sets one price on all of them, and takes goods back
 into the pack with Take back.
 
 ## Buying
 
 Anybody else at the stall sees its wares, each with its price, and
-whether the keeper is here. The keeper is never named on the panel:
+whether the keeper is here. The keeper is not named to them:
 whoever is standing at the stall is who sells there.
 
 Buy takes the price out of the buyer's pack, gold or the goods named,
@@ -96,7 +101,8 @@ deleted character.
 ## Stewards and staff
 
 A steward of the stall's hold (its Steward or its Jarl, by the Discord
-role) has End this claim on the stall's panel. So do staff, at any
+role) sees who keeps the stall and until when, and has End this claim on
+the stall's panel. So do staff, at any
 stall, and each such press is one line in the staff log as an eviction,
 naming the stall, the way a staff eviction at a door is
 ([Property](property.md), Stewards and rent). The Steward can set the weekly rent for this hold.

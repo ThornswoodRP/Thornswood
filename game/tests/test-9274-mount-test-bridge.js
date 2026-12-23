@@ -9,7 +9,7 @@ function exercise(realm, native) {
   const actor = w.person(actorId, {profileId:606,name:'Mount test',character:{points:5}});
   const other = w.person(otherId, {profileId:607,name:'Other',character:{points:5}});
   yes(realm+' test world boots',w.boot());
-  if (native) w.mp().supportsMountAuthority = () => true;
+  if (!native) delete w.mp().supportsMountAuthority;
   w.mp().getServerSettings().thornswoodMountedTestCharacters=[test];
   w.arrive(actor); w.arrive(other); w.run(30000);
   function current(id){return w.prop(id,'thornswoodCharacter')||{};}

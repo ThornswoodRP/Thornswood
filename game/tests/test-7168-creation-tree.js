@@ -10,14 +10,14 @@
 //
 //   A. The server sends its own table of what each pick places, while
 //      creating and only then.
-//   B. The real panel (game/ui/thornswood-skills.js, in the page stand-in) is
-//      given a creating state with that table. For every class, and every
-//      profession with each of its halves or each pair of a mage's schools,
-//      the picks are made on the panel, and the Skill tree's green pips are
-//      what the server's own pickProfession and pickClass place for the same
-//      picks.
-//   C. A pick that is not whole places nothing yet. Out of creation, and with
-//      a server that sends no table, nothing is added.
+//   B. The real creation panel (game/ui/thornswood-creation.js, in the page
+//      stand-in) is given a creating state with that table and the server's
+//      own tree of a new character. For every class, and every profession
+//      with each of its halves or each pair of a mage's schools, the picks are
+//      made on the panel, and the Skill tree's placed pips are what the
+//      server's own pickProfession and pickClass place for the same picks.
+//   C. A pick that is not whole places nothing yet, a pick the server holds
+//      is not added again, and nothing is added with no table.
 //
 // Read only.
 const fs = require('fs');
@@ -26,7 +26,7 @@ const vm = require('vm');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8').split(CR).join('');
-const makePage = require('../../tests/fixtures/panel-page');
+const escPages = require('../../tests/fixtures/esc-pages');
 
 let pass = 0, fail = 0;
 function yes(what, cond, why) {
@@ -82,29 +82,33 @@ yes('A the panel view carries the placing table while creating, and nothing in t
 yes('A and the built gamemode carries the same line', /placing: creating && P\.TUNING \? P\.TUNING\.placed : undefined/.test(gm));
 
 // ------------------------------------------------------------ the panel
-const source = process.env.SKILLS_UI ? fs.readFileSync(process.env.SKILLS_UI, 'utf8') : read('game/ui/thornswood-skills.js');
 const TABLE = JSON.parse(JSON.stringify(P.TUNING.placed));
-function rig(patch) {
-  const p = makePage();
-  p.run('bridge', read('game/ui/thornswood-bridge.js'));
-  p.run('skills', source);
-  const state = Object.assign({ creating: true, 'class': null, profession: null, schools: [], ranks: {}, tree: {}, placed: {}, points: 0,
-    placing: TABLE, towns: [{ key: 'whiterun', name: 'Whiterun' }] }, patch);
-  p.win.thornswoodSkills.setData(null, state);
-  p.win.thornswoodSkills.open();
-  p.body = () => p.doc.getElementById('ts-skills').querySelector('.body');
-  p.click = (node) => node.onclick({ target: node, currentTarget: node, stopPropagation() {}, preventDefault() {} });
-  p.nav = (label) => p.doc.querySelectorAll('.navrow').find((n) => n.querySelector('.k').textContent === label).click();
-  p.card = (name) => p.body().querySelectorAll('.card').find((c) => c.querySelector('.name').textContent.indexOf(name) === 0);
-  p.half = (name) => p.body().querySelectorAll('.half').find((h) => h.querySelector('.hn').textContent === name);
-  // The green pips on the Skill tree, by the skill's name as the panel draws it.
+const plain = (v) => JSON.parse(JSON.stringify(v));
+function rig(patch, state) {
+  const m = escPages(), made = require('../../tests/fixtures/esc-character').creating(Date.now());
+  m.feed(Object.assign(made, { placing: TABLE, treeBranches: plain(P.treeBranches(state || P.fresh())) }, patch));
+  m.win.thornswoodCreation.open();
+  const c = m.creation(), p = { content: c.content, go: c.go };
+  p.choose = (name) => {
+    const at = c.content.all('.choice').find((x) => x.querySelector('b').textContent === name);
+    if (!at || at.disabled) { return false; }
+    at.click();
+    return true;
+  };
+  // What each skill shows as placed on the Skill tree, by its name.
   p.tree = () => {
-    p.nav('Skill tree');
+    c.go('Skill tree');
     const out = {};
-    p.body().querySelectorAll('.skill').forEach((row) => {
-      const given = row.querySelectorAll('.pip').filter((x) => x.classList.contains('given')).length;
-      const lit = row.querySelectorAll('.pip').filter((x) => x.classList.contains('lit')).length;
-      if (given || lit) { out[row.querySelector('.sn').textContent.toLowerCase()] = [given, lit]; }
+    const branches = c.content.all('.chip').map((x) => x.textContent);
+    branches.forEach((name) => {
+      c.content.press(name);
+      c.content.all('tr').forEach((row) => {
+        const pips = row.querySelector('.pips');
+        if (!pips) { return; }
+        const given = row.querySelectorAll('i').filter((x) => x.className === 'given').length;
+        const says = Number(/(\d+) of \d+/.exec(row.textContent)[1]);
+        if (given || says) { out[row.querySelector('b').textContent.toLowerCase()] = [given, says]; }
+      });
     });
     return out;
   };
@@ -133,30 +137,16 @@ for (const prof of PROFS) {
 }
 const CLASSES = Object.keys(TABLE.classes);
 let checked = 0, wrong = [];
-const NAMES = {};
-for (const prof of PROFS) {
-  if (prof !== 'mage') { for (const h of P.halvesOf(prof) || []) { NAMES[h] = h; } }
-}
 for (const cls of CLASSES) {
   for (const [prof, subs] of combos) {
     const want = serverPlaced(prof, subs, cls);
     if (!want) { wrong.push(prof + '/' + subs.join('+') + '/' + cls + ': the server refused'); continue; }
     const p = rig();
-    p.nav('Class');
-    const c = p.card(cap(cls));
-    if (!c) { wrong.push('no ' + cls + ' card'); continue; }
-    p.click(c);
-    p.nav('Profession');
-    const pc = p.card(cap(prof));
-    if (!pc) { wrong.push('no ' + prof + ' card'); continue; }
-    p.click(pc);
-    let missing = '';
-    for (const sub of subs) {
-      const h = p.half(cap(sub));
-      if (!h) { missing = sub; break; }
-      p.click(h);
-    }
-    if (missing) { wrong.push('no ' + missing + ' under ' + prof); continue; }
+    let missing = p.choose(cap(prof)) ? '' : prof;
+    subs.forEach((sub) => { if (!p.choose(cap(sub))) { missing = missing || sub; } });
+    p.go('Class');
+    if (!p.choose(cap(cls))) { missing = missing || cls; }
+    if (missing) { wrong.push('no ' + missing + ' for ' + prof + '/' + cls); continue; }
     const got = p.tree();
     checked++;
     if (JSON.stringify(got, Object.keys(got).sort()) !== JSON.stringify(want, Object.keys(want).sort())) {
@@ -169,36 +159,29 @@ yes('B every class with every profession and half or pair of schools (' + checke
 
 {
   const p = rig();
-  p.nav('Skill tree');
   yes('B with nothing picked the tree shows nothing placed', Object.keys(p.tree()).length === 0);
-  p.nav('Class'); p.click(p.card('Hunter'));
+  p.go('Class'); p.choose('Hunter');
   const t = p.tree();
-  yes('B a class alone shows its point at once, in green', JSON.stringify(t) === JSON.stringify({ precision: [1, 1] }), JSON.stringify(t));
-  yes('B and the line above the tree says the points come with Confirm',
-      /One point comes with the class and profession chosen here, in green, once Confirm sends them\./.test(p.body().querySelector('.lead').textContent));
+  yes('B a class alone shows its point at once', JSON.stringify(t) === JSON.stringify({ precision: [1, 1] }), JSON.stringify(t));
 }
 {
   const p = rig();
-  p.nav('Profession'); p.click(p.card('Mage')); p.click(p.half('Destruction'));
+  p.choose('Mage'); p.choose('Destruction');
   const t = p.tree();
   yes('C a mage with one school of two places nothing yet', Object.keys(t).length === 0, JSON.stringify(t));
 }
 {
   const p = rig({ placing: undefined });
-  p.nav('Class'); p.click(p.card('Hunter'));
+  p.go('Class'); p.choose('Hunter');
   yes('C a server that sends no table adds nothing', Object.keys(p.tree()).length === 0);
 }
 {
-  const p = rig({ creating: false, towns: [] });
-  p.nav('Class'); p.click(p.card('Hunter'));
-  yes('C in the world a pick not yet sent adds nothing: the server\'s tree is the tree', Object.keys(p.tree()).length === 0);
-}
-{
   // A class the server already holds is in its tree and placed: not counted twice.
-  const p = rig({ 'class': 'hunter', ranks: { hunter: 'novice' }, tree: { precision: 1 }, placed: { precision: 1 } });
-  p.nav('Profession'); p.click(p.card('Warrior')); p.click(p.half('Berserker'));
-  const t = p.tree();
+  const held = P.pickClass(P.fresh(), 'hunter').state;
+  const p = rig({ 'class': 'hunter', ranks: { hunter: 'novice' } }, held);
+  p.choose('Warrior'); p.choose('Berserker');
+  const t = p.tree(), want = serverPlaced('warrior', ['berserker'], 'hunter');
   yes('C a pick the server holds is not added again',
-      JSON.stringify(t, Object.keys(t).sort()) === JSON.stringify({ might: [2, 2], precision: [1, 1], vitality: [1, 1] }), JSON.stringify(t));
+      JSON.stringify(t, Object.keys(t).sort()) === JSON.stringify(want, Object.keys(want).sort()), JSON.stringify(t) + ' for ' + JSON.stringify(want));
 }
 done();

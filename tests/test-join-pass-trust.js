@@ -44,6 +44,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const crypto = require('crypto');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const ROOT = path.join(__dirname, '..');
 const src = fs.readFileSync(process.env.GAMEMODE || path.join(ROOT, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
@@ -101,10 +102,10 @@ function rig(requirePass) {
     require: require, Buffer: Buffer,
     Date: Date, Math: Math, Number: Number, String: String, Array: Array, Object: Object, JSON: JSON,
     setTimeout: function () { return 1; }, setInterval: function () { return 1; }, clearInterval: function () { },
-    mp: {
+    mp: standInEngine({
       getServerSettings: function () { return { privDir: PRIV, thornswoodServer: 'dev', thornswoodRequirePass: requirePass }; },
       get: function () { return []; }, getUserByActor: function () { return -1; }, kick: function () { }
-    }
+    })
   };
   vm.createContext(box);
   vm.runInContext(src.slice(a, b), box, { filename: 'gamemode.js (join pass)' });
@@ -170,7 +171,7 @@ section(function () {
   const box = {
     globalThis: null, Object: Object, Number: Number, console: { error: function () { }, log: function () { } },
     process: { hrtime: function () { return [0, 0]; } }, gmSpent: {},
-    mp: { get: function (id, what) { if (what !== 'profileId') throw new Error('x'); return id === 0xff000001 ? 700 : (id === 0xff000002 ? 800 : -1); } }
+    mp: standInEngine({ get: function (id, what) { if (what !== 'profileId') throw new Error('x'); return id === 0xff000001 ? 700 : (id === 0xff000002 ? 800 : -1); } })
   };
   box.globalThis = box;
   box.__thornswoodPassHeld = function (pid) { return !!heldPids[pid]; };
@@ -277,7 +278,7 @@ section(function () {
   yes('the role checks are in gamemode.js', parts.every(function (p) { return p.length > 0; }));
   yes('no admin profile number is written into the source any more', !/816507994/.test(src));
   const st = { settings: {}, trusted: {} };
-  const box = { Array: Array, Number: Number, mp: { getServerSettings: function () { return st.settings; } } };
+  const box = { Array: Array, Number: Number, mp: standInEngine({ getServerSettings: function () { return st.settings; } }) };
   box.g = box; box.globalThis = box;
   box.__thornswoodPassTrusts = function (pid) { return !!st.trusted[pid]; };
   vm.createContext(box);
@@ -320,7 +321,7 @@ section(function () {
     require: function (m) { if (m === 'fs') return fakeFs; if (m === 'path') return path; return { get: function () { return { on: function () { }, setTimeout: function () { } }; }, request: function () { return { on: function () { }, end: function () { }, setTimeout: function () { } }; } }; },
     Buffer: Buffer, Date: Date, Math: Math, Number: Number, String: String, Array: Array, Object: Object, JSON: JSON,
     setTimeout: function () { return 1; }, setInterval: function () { return 1; }, clearInterval: function () { }, clearTimeout: function () { },
-    mp: { getServerSettings: function () { return {}; }, get: function () { return []; }, kick: function () { } }
+    mp: standInEngine({ getServerSettings: function () { return {}; }, get: function () { return []; }, kick: function () { } })
   };
   box.globalThis = box;
   box.__thornswoodPassTrusts = function (pid) { return !!trusted[pid]; };

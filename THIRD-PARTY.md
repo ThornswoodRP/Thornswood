@@ -60,7 +60,7 @@ or the build check goes red.
 - [The gallery's picture makers, on the site](#the-gallerys-picture-makers-on-the-site)
 - [Where the source is](#where-the-source-is)
 - [What is still missing](#what-is-still-missing)
-- Licence texts: [Concentus](#concentus-licence), [SharpSRTP](#sharpsrtp-licence), [SharpDTLS](#sharpdtls-licence), [BouncyCastle](#bouncycastle-licence), [NLayer](#nlayer-licence), [Chromium HRTF](#chromium-hrtf-licence), [IRCAM Listen HRTF](#ircam-listen-hrtf-terms), [.NET](#net-licence), [Avalonia](#avalonia-licence), [SkiaSharp and HarfBuzzSharp](#skiasharp-and-harfbuzzsharp-licence), [Skia](#skia-licence), [HarfBuzz](#harfbuzz-licence), [ANGLE](#angle-licence), [Velopack](#velopack-licence), [MicroCom](#microcom-licence)
+- Licence texts: [Concentus](#concentus-licence), [SharpSRTP](#sharpsrtp-licence), [SharpDTLS](#sharpdtls-licence), [BouncyCastle](#bouncycastle-licence), [NLayer](#nlayer-licence), [Chromium HRTF](#chromium-hrtf-licence), [IRCAM Listen HRTF](#ircam-listen-hrtf-terms), [.NET](#net-licence), [Avalonia](#avalonia-licence), [SkiaSharp and HarfBuzzSharp](#skiasharp-and-harfbuzzsharp-licence), [Skia](#skia-licence), [HarfBuzz](#harfbuzz-licence), [ANGLE](#angle-licence), [Velopack](#velopack-licence), [MicroCom](#microcom-licence), [libwebp](#libwebp-licence)
 
 - [Pion native Windows relay, operator-only](#pion-native-windows-relay-operator-only)
 
@@ -188,7 +188,7 @@ changes the files Thornswood hands out, not their code.
 Velopack also puts programs of its own in the install, which the launcher's
 build does not compile: `Update.exe` and the small `Thornswood.exe` that
 starts the launcher from `current\`, which `vpk` 1.2.161 packs
-(`.github\workflows\merge-release.yml`, `VPK_VERSION`), and `Setup.exe`, the
+(`.github\actions\build-release\action.yml`, `VPK_VERSION`), and `Setup.exe`, the
 download that installs it. They are Velopack's own, written in Rust, under
 the same MIT licence as the package, and built with Rust crates of others
 (221, counting the ones used only while building). Velopack's repository carries no notices file for those, so
@@ -430,10 +430,10 @@ file carries outside code and the file does not carry that project's notice.
 <!-- engine-pin:fork -->
 The six files recorded in `records\client-build.json` correspond to
 https://github.com/ThornswoodRP/skymp, branch `thornswood/engine-changes`,
-commit `295a8003` (in full, `295a80032880e94e3dbbb88303067524a5187804`). That
+commit `40a1a83c` (in full, `40a1a83ce66e35297b316d378ea8bfdd0ca0ff11`). That
 is upstream skyrim-multiplayer/skymp at `2849e676` with Thornswood's changes on
 top, and every one of those changes is in
-https://github.com/ThornswoodRP/skymp/compare/2849e676...295a8003.
+https://github.com/ThornswoodRP/skymp/compare/2849e676...40a1a83c.
 <!-- /engine-pin:fork -->
 Check-Secrets.ps1 stops a release whose copy of any of the six is not the
 recorded sha256 (client-not-recorded-build), and Sync-Client.ps1 puts in the
@@ -712,7 +712,7 @@ at the engine pin, with webpack, and holds what it built to
 `records\front-build.json`:
 <!-- engine-pin:front -->
 67 files, 8,672,783 bytes, from commit
-`295a8003`, the commit the client record names.
+`40a1a83c`, the commit the client record names.
 Its build.js is 2,441,338
 bytes, sha256
 `aef2fe4fe2e05b299cfa9cbafec524425f699b1a5ce9b6eeb87eb1333ebfce5b`, and every
@@ -812,7 +812,7 @@ full text.
 
 Thornswood publishes this itself, as its own mod: Nexus Mods mod 192762,
 https://www.nexusmods.com/skyrimspecialedition/mods/192762, by EvilPatrick06.
-Revision 15, the newest published revision in the repository's numbering and
+Revision 18, the newest published revision in the repository's numbering and
 the one `records\collection.json` follows, carries version 1.0.1, file
 823485, uploaded on 20 October, and it is not optional. Revision 3 was the
 first to carry that file, and none since has moved it
@@ -1010,11 +1010,11 @@ collection and Vortex's staging folder on the shipping machine:
   (docs\COLLECTION-REVISION-2.md), so nothing in the collection reads this
   file now.
 - `SKSE\Plugins\OpenAnimationReplacer.ini`: the settings file Open Animation
-  Replacer (mod 92109, in the collection) writes, holding the values Thornswood
-  wants. It is not one of that mod's files: its archives (3.1.6, and 3.2.1,
+  Replacer (mod 92109) writes, holding the values Thornswood
+  wanted. Patrick took the mod out of the collection on 20 Dec 2026 (#9569). It is not one of that mod's files: its archives (3.1.6, and 3.2.1,
   Nexus file 798222, in revision 5) hold only `OpenAnimationReplacer.dll` and
-  its `.pdb`. The two values Thornswood needs the launcher writes into it on
-  every Play (`launcher\app\Enforce.cs`).
+  its `.pdb`. Until the mod left, the launcher wrote the two values Thornswood
+  needed into it on every Play.
 - The four face files: the face meshes and face tints the Creation Kit exports
   for two people Fishing In Skyrim Special Edition (mod 47618, in the
   collection) adds, Rybek Kupiecski (`FishingVendorPolish`, 00025905) and
@@ -1279,10 +1279,19 @@ Thornswood's own collision (`FromGameBoard.cs`). `Ship-Rules.ps1`
 `$ShipMadeFromGame` keeps the three out of every pack, release record and
 installer, and the terms page says Thornswood ships no game files.
 
+The launcher makes Skyrim's one-handed weapons that hang from a belt loop the
+same way (#9742). A model only carries a loop for the right hip, so one held in
+the left hand left its loop floating beside the left one. Each model is the
+game's own with that loop put in a second time, turned over for the left hip,
+which is where Simple Dual Sheath looks for it. The repository holds the paths,
+sizes and sha256s (`FromGameLoopList.cs`, written by
+`scripts\mods\Build-HandLoops.py`) and the code that adds the loop
+(`FromGameLoops.cs`), and `$ShipMadeGameLoops` keeps the models out the same way.
+
 Bethesda's terms for Skyrim Special Edition mods are the Creation Kit End User
 License Agreement (https://store.steampowered.com/eula/1946180_eula_0, Steam
 app 1946180), read on 19 October 2026 for #2792. What it says that bears on
-these three files:
+these files:
 
 - Its preamble: "Any rights not granted to You in this Agreement are reserved
   by ZeniMax."
@@ -1364,9 +1373,10 @@ expired6978's RaceMenu SE 0.4.20 (Nexus Mods mod 19080) draws the character
 creation menu, `interface\racesex_menu.swf` in `RaceMenu.bsa`. Its page
 says "You may not redistribute any files under any circumstances", and none
 is: the launcher makes the menu from the person's own `RaceMenu.bsa` the same
-way, without its four tabs, its ALL, COLORS, MAKEUP and paint categories, and
-the sliders Papyrus adds other than Height (#7087). `$ShipMadeFromMods` keeps
-the movie out of packs.
+way, without its four tabs, its ALL, MAKEUP and overlay paint categories, and
+the sliders Papyrus adds other than Height (#7087), and with each color slider
+in one category (#8018, #9531). `$ShipMadeFromMods` keeps the movie out of
+packs.
 
 `Data\SKSE\Plugins\QuickLootIE.json` does ship: QuickLoot IE 4.1.3's own
 settings file (Nexus Mods mod 120075, file 806802, which revisions 4 and 5
@@ -1384,10 +1394,18 @@ October).
 
 `Data\SKSE\Plugins\TrueHUD.dll` in every pack and the installer is
 TrueHUD - HUD Additions 1.1.10, by Ersh, built by Thornswood from its source
-with one change of Thornswood's (#4555): its recent loot widget, the popup that
-shows what went into somebody's pack, is anchored on the visible screen instead
-of the 16:9 stage in its middle, and each of its bands is sized to the item's
-name. It goes in place of the TrueHUD.dll the collection installs (Nexus Mods,
+with two changes of Thornswood's, one patch each in `game\truehud`:
+
+- `0001-recent-loot-anchor-and-width.patch` (#4555): its recent loot widget,
+  the popup that shows what went into somebody's pack, is anchored on the
+  visible screen instead of the 16:9 stage in its middle, and each of its
+  bands is sized to the item's name.
+- `0002-no-bars-over-others.patch`: the health, magicka and stamina bars,
+  names and floating numbers it would draw over any other person, enemy or
+  boss are switched off, its boss bars too, and Skyrim's own enemy bar stays
+  hidden.
+
+It goes in place of the TrueHUD.dll the collection installs (Nexus Mods,
 Skyrim Special Edition mod 62775, file 798218), whose widget files, plugin and
 settings stay as they are.
 
@@ -1398,7 +1416,7 @@ is this build. Its Nexus Mods page asks for the author's permission before his
 files are changed and lets nobody upload them elsewhere; Thornswood hands out
 none of his files from Nexus Mods, only this build of the GPL source, which
 Patrick chose on 6 December 2026 (#4555). The source of the build is the
-commit `game\truehud\upstream.json` names with the patch beside it, both
+commit `game\truehud\upstream.json` names with the patches beside it, all
 public, and it is built against CommonLibSSE-NG (GPL-3.0-or-later with the same
 two exceptions since its 7.0.0, on code first under the MIT licence, and with
 Valve's OpenVR, BSD-3-Clause, built in) and the vcpkg libraries
@@ -1575,15 +1593,15 @@ rewrite takes it out (#3684).
 <!-- engine-pin:servers -->
 - The game server's native module, `scam_native.node`, recorded in
   `records\server-build.json`, is AGPL-3.0. That record and the client record
-  name `295a80032880e94e3dbbb88303067524a5187804` on the public fork. The
+  name `40a1a83ce66e35297b316d378ea8bfdd0ca0ff11` on the public fork. The
   server module and the six client files were built from that commit, which
   is upstream at `2849e676` with every change in
-  https://github.com/ThornswoodRP/skymp/compare/2849e676...295a8003. Each change
+  https://github.com/ThornswoodRP/skymp/compare/2849e676...40a1a83c. Each change
   is a merged pull request of the fork, and the pull request here that moved
   the pin lists the ones it brought in.
   The server module's SHA256
-  is `f791cc53e0cf330ffd9a5dc6964f19c94448897c999a1f7a51907c6f41d81c46`, built
-  2026-12-20T15:13:08Z. This is the recorded next release, not a deployment
+  is `93db9456e204f08794b1ca417974d46efd383849788e3cb07e998a88569d92fb`, built
+  2026-12-23T16:47:37Z. This is the recorded next release, not a deployment
   claim. Main remains on `be7f7f6c04ea829e5be1d679a8e44446c88e848b` until this goes
   out.
   <!-- /engine-pin:servers -->
@@ -1620,15 +1638,25 @@ itself (`site\lib\picture-copies.js`), with four packages of jSquash, by Jamie
 Sinclair, https://github.com/jamsinclair/jSquash, which build Google
 Squoosh's codecs for WebAssembly. They run only on the site's server, in a
 worker of its own; nobody downloads them. `scripts\dev\Build-PictureCodecs.js`
-takes the ten files below out of the four npm packages, refuses a package
-whose sha512 is not the one it names, and writes them into
+takes eight of the ten files below out of the four npm packages, refuses a
+package whose sha512 is not the one it names, and writes them into
 `site\lib\picture-codecs.js`, which gives each file's sha256 again.
+
+The other two, the WebP decoder, are not the package's (#9101): its decoder is
+libwebp 1.1.0, older than the fix for CVE-2023-4863 in libwebp's lossless
+decoder. `scripts\dev\Build-WebPDecoder.sh` builds jSquash's same decoder
+(its `packages/webp/codec/dec/webp_dec.cpp` and `pre.js` at commit `da47a2be`,
+Apache-2.0) on Google's libwebp 1.6.0 release with Emscripten 4.0.21, each
+input held to its sha256, and `Build-PictureCodecs.js` holds the two files it
+writes to theirs. So the site opens lossless WebP and WebP with see-through
+parts too.
 
 | Package | Licence | Files | Codec inside, and its licence |
 |---|---|---|---|
 | `@jsquash/jpeg` 1.6.0 | Apache-2.0 | `codec/dec/mozjpeg_dec.js`, `mozjpeg_dec.wasm` | MozJPEG (libjpeg-turbo): the IJG licence, BSD-3-Clause and zlib, in the package's `codec/LICENSE.codec.md` |
 | `@jsquash/png` 3.1.1 | Apache-2.0 | `codec/pkg/squoosh_png.js`, `squoosh_png_bg.wasm` | Squoosh's PNG codec, Rust's png crate: BSD-3-Clause, Google, in `codec/LICENSE.codec.md` |
-| `@jsquash/webp` 1.5.0 | Apache-2.0 | `codec/dec/webp_dec.js`, `webp_dec.wasm`, `codec/enc/webp_enc.js`, `webp_enc.wasm` | libwebp 1.1.0: BSD-3-Clause, Google, in `codec/LICENSE.codec.md` |
+| `@jsquash/webp` 1.5.0 | Apache-2.0 | `codec/enc/webp_enc.js`, `webp_enc.wasm` | libwebp 1.1.0's encoder: BSD-3-Clause, Google, in `codec/LICENSE.codec.md` |
+| jSquash's WebP decoder, built by `Build-WebPDecoder.sh` | Apache-2.0 | `webp_dec.js`, `webp_dec.wasm` | libwebp 1.6.0: BSD-3-Clause, Google, with Google's patent grant, in "libwebp licence" below |
 | `@jsquash/resize` 2.1.1 | Apache-2.0 | `lib/resize/pkg/squoosh_resize.js`, `squoosh_resize_bg.wasm` | the resize crate: MIT, PistonDevelopers, in `lib/resize/LICENSE.codec.md` |
 
 | File | sha256 |
@@ -1637,17 +1665,12 @@ whose sha512 is not the one it names, and writes them into
 | `mozjpeg_dec.wasm` | `a7c4b12169817e779ff4af137981393ae924944e167ad1bd95747c9199162d3e` |
 | `squoosh_png.js` | `65ebe1192f970c46263d52a122edf6bd01be81174c6bf1736a16f1e6f0e9b411` |
 | `squoosh_png_bg.wasm` | `263d6e658808a74b72a1a99c5cc1d619237e70c150db6e41d5d84d3d117ab9be` |
-| `webp_dec.js` | `c57971611f4d9ec04e4636ce7bb4a35c031b24cbdb013518f0a017d9f6014370` |
-| `webp_dec.wasm` | `30fb52fa2a80166d25ba7debf902218904ba1f05ccce9f959f722beff9e2f344` |
+| `webp_dec.js` | `8e7d86deff3815b2eafbb4be4156a3fab6ab5e316a47343df597436442215bb5` |
+| `webp_dec.wasm` | `48662466c70aa8d39bce72169f075d352cf3257f4594b0b32ddffeae50f029c6` |
 | `webp_enc.js` | `5fd62301662e37785aec38e38807926f72933d4c8b919018a43faf1b1ca760f6` |
 | `webp_enc.wasm` | `b6085bb6702f144e9dc6016d58d230b34a84976bf0d080b7390b4b4b137d6ab7` |
 | `squoosh_resize.js` | `e974c442bb6a7f2b57a7c86a879f55a008ffd6fccea5f9ed9fee14900ae56225` |
 | `squoosh_resize_bg.wasm` | `5b1f702d502c4d0a70b99f78691bd554d566ba95859e4c57af5435955a1d74a5` |
-
-libwebp 1.1.0 is older than the fix for CVE-2023-4863, which is in its
-lossless decoder. So the site opens only lossy WebP, and refuses lossless WebP
-and WebP with see-through parts (`site\lib\picture-maker.js`, pictureKind);
-those pictures go on the gallery at full size, as before.
 
 ## Where the source is
 
@@ -1656,7 +1679,7 @@ Corresponding Source is the fork at the commit each record names. The six
 client files and the game server module, at the one commit both records name:
 
 <!-- engine-pin:source -->
-https://github.com/ThornswoodRP/skymp/tree/295a80032880e94e3dbbb88303067524a5187804
+https://github.com/ThornswoodRP/skymp/tree/40a1a83ce66e35297b316d378ea8bfdd0ca0ff11
 
 For the engine Main runs until then:
 
@@ -2337,6 +2360,71 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+```
+
+## libwebp licence
+
+The texts of `COPYING` and `PATENTS` in Google's libwebp 1.6.0 release
+(`libwebp-1.6.0.tar.gz`, sha256
+`e4ab7009bf0629fd11982d4c2aa83964cf244cffba7347ecd39019a9e38c4564`), which the
+site's WebP decoder is built on (#9101).
+
+```
+Copyright (c) 2010, Google Inc. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+  * Redistributions of source code must retain the above copyright
+    notice, this list of conditions and the following disclaimer.
+
+  * Redistributions in binary form must reproduce the above copyright
+    notice, this list of conditions and the following disclaimer in
+    the documentation and/or other materials provided with the
+    distribution.
+
+  * Neither the name of Google nor the names of its contributors may
+    be used to endorse or promote products derived from this software
+    without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+```
+Additional IP Rights Grant (Patents)
+------------------------------------
+
+"These implementations" means the copyrightable works that implement the WebM
+codecs distributed by Google as part of the WebM Project.
+
+Google hereby grants to you a perpetual, worldwide, non-exclusive, no-charge,
+royalty-free, irrevocable (except as stated in this section) patent license to
+make, have made, use, offer to sell, sell, import, transfer, and otherwise
+run, modify and propagate the contents of these implementations of WebM, where
+such license applies only to those patent claims, both currently owned by
+Google and acquired in the future, licensable by Google that are necessarily
+infringed by these implementations of WebM. This grant does not include claims
+that would be infringed only as a consequence of further modification of these
+implementations. If you or your agent or exclusive licensee institute or order
+or agree to the institution of patent litigation or any other patent
+enforcement activity against any entity (including a cross-claim or
+counterclaim in a lawsuit) alleging that any of these implementations of WebM
+or any code incorporated within any of these implementations of WebM
+constitute direct or contributory patent infringement, or inducement of
+patent infringement, then any patent rights granted to you under this License
+for these implementations of WebM shall terminate as of the date such
+litigation is filed.
 ```
 
 ## Pion native Windows relay, operator-only

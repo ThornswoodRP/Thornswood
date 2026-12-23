@@ -395,9 +395,18 @@ yes('its counts add up: open ground, worldspaces behind a building, buildings an
     rc.placed === rc.openGround + rc.behindABuilding + rc.inBuildings + rc.noDoor &&
     rc.inBuildings === inside && rc.openGround === outside && rc.buildings === rk.length &&
     rc.behindABuilding === shutOut && rc.worldsBehindABuilding === Object.keys(rw).length);
+// A dungeon tier copy's room (#8100) carries its original's name, Redbelly
+// Mine's among them, and is reached only through the original's door: it is
+// the original's, not a building of its own.
+const tierCopyRooms = {};
+JSON.parse(fs.readFileSync(path.join(REPO, 'game', 'data', 'dungeon-tiers.json'), 'utf8')).places.forEach(function (place) {
+  Object.keys(place.copies || {}).forEach(function (t) {
+    Object.keys(place.copies[t].cells || {}).forEach(function (c) { tierCopyRooms[String(place.copies[t].cells[c]).toLowerCase()] = true; });
+  });
+});
 yes('every building the gamemode calls a mine is accounted for in it',
     Object.keys(realNames).every(function (k) {
-      return !/\bMines?\b/.test(realNames[k]) || !!rb[k] || !!(real.onTheWayIn || {})[k] ||
+      return !/\bMines?\b/.test(realNames[k]) || tierCopyRooms[k.toLowerCase()] || !!rb[k] || !!(real.onTheWayIn || {})[k] ||
              !!(real.calledAMineWithNoVein || {})[k];
     }));
 

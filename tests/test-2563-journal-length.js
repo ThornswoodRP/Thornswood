@@ -9,8 +9,8 @@
   the three to one length:
     - the socket carries the longest page the panel can send, whole;
     - writePage refuses a page over pageChars and says so, and never cuts;
-    - the panel holds the text box to pageChars and the title to 60, and
-      refuses a Save over the limit in its footer instead of sending it.
+    - the page counts the letters against the server's own limit, holds a
+      name to 60, and says a page over it is too long instead of sending it.
 
   The real writePage and the real chat line cut run here over stand ins.
   Read only.
@@ -22,7 +22,6 @@ const REPO_DIR = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const gm = read(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js'));
-const journal = read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-journal.js'));
 const voice = read(path.join(REPO_DIR, 'voice', 'voice-server.js'));
 
 let pass = 0, fail = 0;
@@ -36,16 +35,8 @@ const pageChars = num(/pageChars: (\d+),/, gm);
 const titleCut = num(/String\(title \|\| 'Page'\)\.slice\(0, (\d+)\);/, gm);
 const commandChars = num(/const COMMAND_CHARS = (\d+);/, voice);
 const journalChars = num(/const JOURNAL_COMMAND_CHARS = (\d+);/, voice);
-const panelPage = num(/var PAGE_CHARS = (\d+);/, journal);
-const panelTitle = num(/var TITLE_CHARS = (\d+);/, journal);
-
 yes('the numbers are all found (page ' + pageChars + ', title ' + titleCut + ', socket ' + commandChars + ')',
     pageChars > 0 && titleCut > 0 && commandChars > 0);
-yes('the panel holds a page to the server\'s pageChars', panelPage === pageChars);
-yes('the panel holds a title to the server\'s title cut', panelTitle === titleCut);
-yes('the text box and the title box carry those maxlengths',
-    /'-text"[^>]*maxlength="' \+ pageLimit\(\) \+ '"/.test(journal) && /'-ptitle"[^>]*maxlength="' \+ TITLE_CHARS \+ '"/.test(journal));
-
 // The longest line Save can send: the ids the server makes, the longest title, a page of all newlines.
 const jid = 'j' + (Math.pow(36, 9) - 1).toString(36) + (999).toString(36);
 const pid = 'p' + (Math.pow(36, 9) - 1).toString(36) + (59).toString(36);
@@ -76,7 +67,8 @@ if (wp) {
     tickMemo:null,
     write: function (actor, next) { writes++; state.journals=JSON.parse(JSON.stringify(next.journals));return true; }
   };
-  vm.runInNewContext(wp[1] + '\nthis.writePage = writePage;', box);
+  const count = /function lettersOf\(text\)[\s\S]*?\n  function pageTooLong\([^\n]*\n/.exec(gm);
+  vm.runInNewContext((count ? count[0] : '') + wp[1] + '\nthis.writePage = writePage;', box);
   const full = 'a\n'.repeat(pageChars / 2);
   yes('a page of exactly pageChars is saved whole', box.writePage(1, 'j1', '', 'Full', full) === '' &&
       state.journals[0].pages.length === 1 && state.journals[0].pages[0].text === full && writes === 1);
@@ -87,11 +79,23 @@ if (wp) {
       state.journals[0].pages[0].title === 'Full' && writes === 1);
 }
 
-// The panel refuses before sending.
-const save = /if \(verb === 'save'\) \{([\s\S]*?)\n    \}/.exec(journal);
-yes('Save checks the length and tells the footer before it sends',
-    !!save && /raw\.length > pageLimit\(\)/.test(save[1]) && /-foot/.test(save[1]) &&
-    save[1].indexOf('raw.length > pageLimit()') < save[1].indexOf('net('));
+// The page refuses before sending, by the limit the server says.
+{
+  const view = { journals: [{ id: 'j1', title: 'Road', pages: [{ id: 'p1', title: 'Day', text: 'was' }] }], shared: [], friends: [],
+    limits: { journals: 12, pages: 60, chars: pageChars } };
+  const p = require('./fixtures/journal-editor')({ view: function () { return JSON.parse(JSON.stringify(view)); } });
+  yes('a page name is held to the server\'s title cut', Number(p.titleBox().maxLength) === titleCut);
+  p.type('Day', 'a'.repeat(pageChars));
+  yes('a page of exactly the limit is sent whole', p.save() === '/journal-write-v1 ' + JSON.stringify(['j1', 'p1', 'Day', 'a'.repeat(pageChars)]));
+  const sent = p.sent.length;
+  p.type('Day', 'a'.repeat(pageChars + 1)); p.save();
+  yes('one letter more is not sent, and the count says so', p.sent.length === sent && /Too long to save/.test(p.foot()));
+  yes('and the words stay on the page', p.text().length === pageChars + 1);
+  const small = Object.assign({}, view, { limits: { journals: 12, pages: 60, chars: 10 } });
+  const q = require('./fixtures/journal-editor')({ view: function () { return JSON.parse(JSON.stringify(small)); } });
+  q.type('Day', 'eleven more'); q.save();
+  yes('the limit is the server\'s, not a number of the page\'s own', q.sent.length === 0 && /of 10 letters/.test(q.foot()));
+}
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;

@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const source = fs.readFileSync(path.join(__dirname,'../gamemode/staff.ts'),'utf8');
 const router = fs.readFileSync(path.join(__dirname,'../gamemode/teleport.ts'),'utf8');
 let checks=0;
@@ -15,11 +16,11 @@ function setup(){
     __thornswoodPassSeen:{passes:{123:{x:Date.now()+60000}}},
     __thornswoodCommandRoles:{playtester:()=>tier==='playtester'||tier==='staff'||tier==='admin',
       staff:()=>tier==='staff'||tier==='admin',admin:()=>tier==='admin'},
-    mp:{getServerSettings:()=>({}),get:(actor,key)=>{
+    mp:standInEngine({getServerSettings:()=>({}),get:(actor,key)=>{
       if(actor===0&&key==='onlinePlayers')return online?[10]:[];
       if(actor===10&&key==='profileId')return actorProfile;
       throw Error('unknown actor');
-    }}
+    }})
   };
   vm.createContext(ctx);vm.runInContext(source,ctx);
   const api=ctx.__thornswoodStaff;

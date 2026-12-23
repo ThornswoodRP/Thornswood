@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {createRequire}=require('node:module'),{prepareCommissions}=require('../../game/merchant-commissions');
 const policy=require('../../game/merchant-commission-state'),crypto=require('node:crypto');
+const standInEngine = require('../../tests/stand-in-engine');
 const mode=require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(__dirname,'../../game/gamemode.js'),'utf8')),copy=value=>JSON.parse(JSON.stringify(value));
 const runtime={require:createRequire(path.join(__dirname,'../../game/merchant-trading.js')),Buffer,Uint8Array,console,__dirname:path.join(__dirname,'../../game')};
 vm.createContext(runtime);
@@ -45,7 +46,7 @@ const itemByName=new Map();for(const [baseId,name] of itemNames)if(!itemByName.h
 const merchants=[...new Map(allRows.map(row=>[row.merchantId,row])).values()];
 const legacyMerchants=[...new Map(rows.map(row=>[row.merchantId,row])).values()];
 function world(startingPurse=250) {
- const native={on:true},box=fixture.worldOf(native);let time=2000000000000,unit=2,standing;
+ const native=standInEngine({on:true}),box=fixture.worldOf(native);let time=2000000000000,unit=2,standing;
  for(const row of merchants)box.actors[row.merchantId]={...box.actors[1],pos:[100,0,0]};
  box.inv[10]={15:40};
  const purses=fixture.memoryPurses(merchants.map(row=>[row.merchantId,
@@ -246,3 +247,21 @@ console.log('PASS '+ranked.length+' ranked compiled parcel jobs: actual gates, c
  assert.match(w.command('quest','abandon',row.id,token).text,/Quest work is unavailable|Choose the work/);
 }
 console.log('PASS retired held work is listed at its trader and left without payment');
+{
+ // #9551: the first open of a trader says in the log what its Guild work
+ // page held, by state, and names work the person cannot take with why.
+ const row=ranked.find(row=>row.id==='q-whiterun-charburner-forge-supply'),w=world(),lines=[];
+ w.deps.log=line=>lines.push(String(line));w.reload();
+ w.rank({v:1,prof:'woodworker',ranks:{woodwright:'novice'}});
+ w.open(row);
+ const said=lines.filter(line=>line.startsWith('merchant work at '+row.merchantId.toString(16)+' for a: '));
+ assert.equal(said.length,1,'one line for the open: '+lines.join(' | '));
+ assert.match(said[0],/\d+ unavailable|\d+ locked/);
+ assert.match(said[0],new RegExp(row.id+' (locked|unavailable)'),'the work they cannot take is named');
+ w.open(row);
+ assert.equal(lines.filter(line=>line.startsWith('merchant work at ')).length,1,'opening it again at once says nothing more');
+ w.rank({v:1,prof:'woodworker',ranks:{charburner:'novice'}});w.unit(null);w.clock(w.now()+10000);w.open(row);
+ const unpriced=lines.filter(line=>line.startsWith('merchant work at ')).pop();
+ assert.match(unpriced,/Staff have set no reward for this work\./,'a commission with no reward says so: '+unpriced);
+}
+console.log('PASS a trader\'s first open logs what its work page held');

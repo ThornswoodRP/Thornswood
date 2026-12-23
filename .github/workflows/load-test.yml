@@ -103,18 +103,32 @@ jobs:
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 1
           persist-credentials: false
+          # The whole history: lay-content asks git which named build's
+          # commit this checkout holds, never GitHub (#8283).
+          fetch-depth: 0
       # The content build (#5191, stage 4): the newest a merge release kept,
       # laid over the checkout as every run of the harnesses lays it: the
       # box builds the gamemode's tables and Thornswood-Content.esp, and the
       # committed copies are not kept current (they leave git in stage 4e).
       - name: Lay the newest content build
         uses: ./.github/actions/lay-content
+        with:
+          builds: ${{ vars.CONTENT_DEV_NEWEST }}
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
+      # The tables that need no game, from this checkout (#9629), as every run
+      # of the harnesses builds them. The build laid above is of main's
+      # inputs, so a pull request that adds a table to the gamemode was
+      # started without it: PR 10013's NPC_NAMES.json was not there, and the
+      # gamemode did not load.
+      - name: Build the tables that need no game from this checkout
+        shell: pwsh
+        run: |
+          ./scripts/release/Rebuild-RunnerTables.ps1
+          exit $LASTEXITCODE
 
       # The server build the checkout records: the fork's own build of the
       # pin, every file held to records/server-build.json

@@ -22,7 +22,9 @@
        a Hermes Bot's claimed label the same as anybody's (#4715), and counts
        only the claimant's own comments, commits and pull requests, never the
        pin robot's commits, another issue's mention or somebody else's
-       comment (#8929);
+       comment (#8929), and only the claims the issue still carries: a former
+       claimant's work, or an old claim label put on again and taken off,
+       keeps nothing (#9455);
        done-on-merge writes the test task of a merged pull request on its
        issue (its card follows by itself through board.yml, #5185) in a fenced
        block, and leaves alone a Refs with no test task, a closed issue and a
@@ -215,7 +217,11 @@ try {
                 @{ number = 21; created_at = (Ago 30); labels = @(@{ name = 'claimed: Magpie' }) },
                 @{ number = 22; created_at = (Ago 30); labels = $claim },
                 @{ number = 23; created_at = (Ago 30); labels = @(@{ name = 'claimed: Magpie' }) },
-                @{ number = 24; created_at = (Ago 30); labels = @(@{ name = 'claimed: Magpie' }) })
+                @{ number = 24; created_at = (Ago 30); labels = @(@{ name = 'claimed: Magpie' }) },
+                @{ number = 25; created_at = (Ago 30); labels = $claim },
+                @{ number = 26; created_at = (Ago 30); labels = $claim },
+                @{ number = 27; created_at = (Ago 30); labels = $claim },
+                @{ number = 28; created_at = (Ago 30); labels = $claim })
             'GET /issues/11/timeline?per_page=100&page=1' = @(
                 @{ event = 'labeled'; created_at = (Ago 9); actor = $claude; label = @{ name = 'claimed: Claude' } },
                 @{ event = 'commented'; created_at = (Ago 5); actor = $claude })
@@ -262,6 +268,31 @@ try {
             'GET /issues/24/timeline?per_page=100&page=1' = @(
                 @{ event = 'labeled'; created_at = (Ago 9); actor = $bramble; label = @{ name = 'claimed: Magpie' } },
                 @{ event = 'commented'; created_at = (Ago 1); actor = $bramble })
+            # #9455: a worker's claim came off and Claude claimed it 9 days ago;
+            # the workers account's comment yesterday is a former claimant's.
+            'GET /issues/25/timeline?per_page=100&page=1' = @(
+                @{ event = 'labeled'; created_at = (Ago 20); actor = $workers; label = @{ name = 'claimed: Magpie' } },
+                @{ event = 'unlabeled'; created_at = (Ago 10); actor = $workers; label = @{ name = 'claimed: Magpie' } },
+                @{ event = 'labeled'; created_at = (Ago 9); actor = $claude; label = @{ name = 'claimed: Claude' } },
+                @{ event = 'commented'; created_at = (Ago 1); actor = $workers })
+            # An old label put on again yesterday and taken off: not a claim now.
+            'GET /issues/26/timeline?per_page=100&page=1' = @(
+                @{ event = 'labeled'; created_at = (Ago 9); actor = $claude; label = @{ name = 'claimed: Claude' } },
+                @{ event = 'labeled'; created_at = (Ago 1); actor = $workers; label = @{ name = 'claimed: Wisp' } },
+                @{ event = 'unlabeled'; created_at = (Ago 0.9); actor = $workers; label = @{ name = 'claimed: Wisp' } })
+            # The label now on went on before, by the workers, and came off; the
+            # standing claim is Claude's of 9 days ago.
+            'GET /issues/27/timeline?per_page=100&page=1' = @(
+                @{ event = 'labeled'; created_at = (Ago 20); actor = $workers; label = @{ name = 'claimed: Claude' } },
+                @{ event = 'unlabeled'; created_at = (Ago 15); actor = $workers; label = @{ name = 'claimed: Claude' } },
+                @{ event = 'labeled'; created_at = (Ago 9); actor = $claude; label = @{ name = 'claimed: Claude' } },
+                @{ event = 'referenced'; created_at = (Ago 1); actor = $workers; commit_id = 'aaa' })
+            # The same history with the standing claimant's own comment yesterday.
+            'GET /issues/28/timeline?per_page=100&page=1' = @(
+                @{ event = 'labeled'; created_at = (Ago 20); actor = $workers; label = @{ name = 'claimed: Magpie' } },
+                @{ event = 'unlabeled'; created_at = (Ago 10); actor = $workers; label = @{ name = 'claimed: Magpie' } },
+                @{ event = 'labeled'; created_at = (Ago 9); actor = $claude; label = @{ name = 'claimed: Claude' } },
+                @{ event = 'commented'; created_at = (Ago 1); actor = $claude })
             '404' = @('DELETE /issues/17/labels/claimed%3AGitHub')
         }
         $r = Run-Flow $f $table @{ CLAIM_DAYS = '3' }
@@ -289,6 +320,13 @@ try {
         Yes '  #23, claimed: Magpie put on by Bramble, a workers commit yesterday: kept (#8941)' (@($w | Where-Object { $_ -match '/issues/23/' }).Count -eq 0 -and $r.Out -match '#23: kept .*a commit naming it by thornswood-workers\[bot\]')
         Yes '  #24, claimed: Magpie put on by Bramble, only Bramble''s comment since: the claim comes off' (
             @($w | Where-Object { $_ -like 'DELETE /issues/24/labels/claimed%3A%20Magpie *' }).Count -eq 1)
+        Yes '  #25, a former claimant''s comment yesterday: the standing claim, 9 days old, comes off (#9455)' (
+            @($w | Where-Object { $_ -like 'POST /issues/25/comments *' -and $_ -match 'the claim going on' }).Count -eq 1 -and @($w | Where-Object { $_ -like 'DELETE /issues/25/labels/claimed%3A%20Claude *' }).Count -eq 1)
+        Yes '  #26, an old label put on and taken off yesterday: the clock is the standing claim''s, which comes off' (
+            @($w | Where-Object { $_ -like 'POST /issues/26/comments *' -and $_ -match 'the claim going on' }).Count -eq 1 -and @($w | Where-Object { $_ -like 'DELETE /issues/26/labels/claimed%3A%20Claude *' }).Count -eq 1)
+        Yes '  #27, the label now on once put on by the workers: their commit yesterday keeps nothing' (
+            @($w | Where-Object { $_ -like 'DELETE /issues/27/labels/claimed%3A%20Claude *' }).Count -eq 1)
+        Yes '  #28, the standing claimant''s own comment yesterday after a former claim: kept' (@($w | Where-Object { $_ -match '/issues/28/' }).Count -eq 0 -and $r.Out -match '#28: kept .*a comment by EvilPatrick06')
         Yes '  #12 and #14 are kept by the claimant''s own comment and open pull request' ($r.Out -match '#12: kept .*a comment by EvilPatrick06' -and $r.Out -match '#14: kept .*open pull request #99 by EvilPatrick06')
         Yes '  every write uses the run''s own token' (@($w | Where-Object { $_ -notmatch 'Bearer run-token' }).Count -eq 0)
     }

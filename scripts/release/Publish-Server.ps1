@@ -548,6 +548,20 @@ if ($distWhy) {
 }
 if ($FromStore) { Say ('{0,-22} {1}' -f 'server build', ('from the store on the box, the build records\server-build.json names (engine ' + $recShort + ')')) 'DarkGray' }
 else { Say ('{0,-22} {1}' -f 'built server', $Dist) 'DarkGray' }
+# And the build may be packed at all: its settings fit the channel (#1114,
+# #1222) and every server file is the recorded build (#1214). The export makes
+# the same check before it packs, and it is made here too, before the gamemode
+# artifact is built, copied into the build and stamped (#9635): until then a
+# build the export was going to refuse paid all of that, and a second
+# PowerShell for the export, to be told no by the export's first lines.
+# -SkipBuild packs nothing and is held where its zip is read below.
+if (-not $FromStore -and -not $SkipBuild) {
+    . $settingsLib
+    . (Join-Path $Here 'RecordShape.ps1')
+    . (Join-Path $Here 'PayloadBuild.ps1')
+    try { $null = Assert-ThornswoodPayloadBuild -Dist $Dist -Record $Record -Channel $Channel }
+    catch { Die $_.Exception.Message }
+}
 
 # ------------------------------------------------------------- gamemode ------
 # The gamemode is edited in game\ and packaged from dist\server. Those are two
@@ -618,8 +632,8 @@ if (-not $SkipBuild) {
 # --------------------------------------------------- where new characters go --
 # The start point is a raw form id, and a raw form id rots when the load order
 # moves. SkyMP resolves it as fileIdx * 0x01000000 + shortFormId, where fileIdx
-# is the load order's own index, so moving one plugin above Skyrim Unbound
-# points every new character at a completely different record.
+# is the load order's own index, so moving one plugin above the plugin that
+# holds the creation room points every new character at a different record.
 #
 # It has rotted before. The id said index 57 while Unbound had drifted to 59,
 # so everybody spawned at whatever sat at 0x19BAD4 in a body morph plugin. The
@@ -689,8 +703,7 @@ if ($settingsPath -and (Test-Path -LiteralPath $settingsPath)) {
 }
 if ($settingsPath -and (Test-Path -LiteralPath $settingsPath)) {
     Head 'Where new characters start'
-    $hallPlugin = 'Skyrim Unbound.esp'
-    $hallLocal = 0x19BAD4                     # SkyrimUnboundRoom01
+    $hallPlugin = 'Thornswood-Content.esp'
     $gate = ConvertFrom-ThornswoodJson (Get-Content -LiteralPath $settingsPath -Raw) $settingsPath
 
     # The index a form id is computed from is the plugin's place among the
@@ -700,37 +713,18 @@ if ($settingsPath -and (Test-Path -LiteralPath $settingsPath)) {
     $order = [string[]]@($gate.loadOrder)
     $hallIdx = Get-ThornswoodFullIndex $order (Get-ThornswoodLightTest $order $Record) $hallPlugin
 
-    # Written as '0x3A19BAD4' by Deploy-Gamemode, but a hand edit could leave a
-    # bare number or bare hex, and reading it wrong would fail this for the
-    # wrong reason.
-    $have = -1
-    $pts = @($gate.startPoints)
-    if ($pts.Count -and $null -ne $pts[0].worldOrCell) {
-        $raw = ([string]$pts[0].worldOrCell).Trim()
-        try {
-            if ($raw -match '^0[xX][0-9a-fA-F]+$') { $have = [Convert]::ToInt64($raw.Substring(2), 16) }
-            elseif ($raw -match '^[0-9]+$')        { $have = [Convert]::ToInt64($raw, 10) }
-            elseif ($raw -match '^[0-9a-fA-F]+$')  { $have = [Convert]::ToInt64($raw, 16) }
-        } catch { $have = -1 }
-    }
-
     if ($hallIdx -lt 0) {
-        Say "$hallPlugin is not in the load order, so the Whiterun gate fallback applies" 'Yellow'
-        Say '  Creation still runs, in a less tidy place. Nothing to fix here.' 'Yellow'
-    } elseif ($have -lt 0) {
-        Say 'server-settings.json has no readable startPoints entry.' 'Yellow'
-        Die 'Run .\scripts\deploy\Deploy-Gamemode.ps1 first, then publish again.'
+        Die "$hallPlugin is not a full plugin of this load order, so a new character has no creation cellar to start in."
+    }
+    $want = Get-ThornswoodCreationStart $hallIdx
+    if (Test-ThornswoodCreationStart (@($gate.startPoints)[0]) $hallIdx) {
+        Say ("correct: the creation cellar, $hallPlugin at index $hallIdx, form {0}" -f $want.worldOrCell) 'Green'
     } else {
-        $want = ($hallIdx * 0x01000000) + $hallLocal
-        if ($have -eq $want) {
-            Say ("correct: $hallPlugin at index $hallIdx, form 0x{0:X8}" -f $want) 'Green'
-        } else {
-            Say ("server-settings.json says 0x{0:X8}, and $hallPlugin is at index $hallIdx, which is 0x{1:X8}." -f $have, $want) 'Yellow'
-            Say '  Publishing this would put every NEW character in the wrong cell. The' 'Yellow'
-            Say '  gamemode would notice and teleport them, which from a chair is' 'Yellow'
-            Say '  character creation starting in a tavern instead of the creation hall.' 'Yellow'
-            Die 'Run .\scripts\deploy\Deploy-Gamemode.ps1 first, then publish again.'
-        }
+        Say ("server-settings.json does not start new characters in the creation cellar, {0} at {1}." -f $want.worldOrCell, ($want.pos -join ', ')) 'Yellow'
+        Say '  Publishing this would put every NEW character in the wrong place. The' 'Yellow'
+        Say '  gamemode would notice and teleport them, which from a chair is' 'Yellow'
+        Say '  character creation starting somewhere else and then a load screen.' 'Yellow'
+        Die 'Run .\scripts\deploy\Deploy-Gamemode.ps1 first, then publish again.'
     }
 }
 
@@ -805,14 +799,17 @@ elseif (-not $SkipBuild) {
     Head 'Packing the payload'
     $export = Join-Path $Here 'Export-ServerPayload.ps1'
     if (-not (Test-Path -LiteralPath $export)) { Die "not found: $export" }
-    # The same pwsh that is running this (#5356), not whichever one is on
-    # PATH.
-    $ps = [Environment]::ProcessPath
-    # The staging folder beside the zip (out\_payload beside
-    # out\thornswood-server.zip, the same as its default).
-    & $ps -NoProfile -ExecutionPolicy Bypass -File $export -Dist $Dist -Zip $Zip -VpsRoot $VpsRoot `
-        -OutDir (Join-Path (Split-Path -Parent $Zip) '_payload') -Channel $Channel -Record $Record -Stamp $stampPath
-    if ($LASTEXITCODE -ne 0) { Die "Export-ServerPayload.ps1 exited with $LASTEXITCODE. The lines above say why." }
+    # In this pwsh, the one #5356 asks for, not a second one started for it:
+    # a second one costs a start and loads every file this one has loaded
+    # again, which on a busy runner put test-publish-server-channel past its
+    # clock (#9635). A script run with & has a script scope of its own, so
+    # nothing it loads or sets reaches this one, and what it throws stops
+    # here with its reason. The staging folder beside the zip (out\_payload
+    # beside out\thornswood-server.zip, the same as its default).
+    try {
+        & $export -Dist $Dist -Zip $Zip -VpsRoot $VpsRoot `
+            -OutDir (Join-Path (Split-Path -Parent $Zip) '_payload') -Channel $Channel -Record $Record -Stamp $stampPath | Out-Host
+    } catch { Die ('Export-ServerPayload.ps1 stopped: ' + $_.Exception.Message) }
 }
 if (-not (Test-Path -LiteralPath $Zip)) { Die "not found: $Zip. Run without -SkipBuild." }
 Say ("payload {0:N1} MB" -f ((Get-Item -LiteralPath $Zip).Length / 1MB)) 'Green'

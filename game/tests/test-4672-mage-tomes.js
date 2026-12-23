@@ -8,20 +8,23 @@
 // This proves:
 //
 //   1. the content builder writes a writing desk bench under Thornswood's own
-//      keyword, on Skyrim's writing table's mesh, and one recipe at it for
+//      keyword, on Skyrim's writing chair (its mesh, bounds, writing keyword
+//      and the sides it is sat in from, read on the box on 22 December: the
+//      standing writing table's mesh is an editor marker), and one recipe at it for
 //      each of the loot's 76 tomes, each a Roll of Paper, an Inkwell and the
 //      soul gem of its rank, and the plugin's description still names every
 //      record and fits its 512 bytes;
 //   2. records/recipe-owners.json names every tome row the Mage's, its half
 //      the spell's school and its rank the spell's rank in the College's book
-//      (SPELLS), or, for the four spells the book does not list, the school
-//      and rank their own record gives, and the recipe builder gives the Mage
+//      (SPELLS), which lists every tome's spell since #8430 (Detect Undead
+//      teaches Detect Dead), and the recipe builder gives the Mage
 //      its five schools as halves and the desk as its bench;
 //   3. the craft gate lets a Mage write a tome of their own school up to their
 //      rank, and refuses a higher one, another school's, anybody who is not a
 //      Mage, and somebody a Master mage taught the school;
 //   4. the makers waiting list no longer waits on #4672, nor on #8423 for
-//      paper and ink, which a Haberdasher and a Charburner make since then.
+//      paper and ink, which a Haberdasher and a Charburner make since then,
+//      nor on #4673 for the soul gems, which the Wardweaver makes.
 //
 // Read only.
 'use strict';
@@ -29,6 +32,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { spawnSync } = require('child_process');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
@@ -62,14 +66,11 @@ const dump = python(['-I', '-c', [
   '    for t, b in c.subrecords(r.bytes()[24:]): f.setdefault(t.decode(), []).append(b.hex())',
   '    out.append({"tag": r.tag.decode(), "fid": r.fid, "edid": r.editor_id(), "f": f})',
   'keys = [r["tag"] + " " + r["edid"] for r in out]',
-  'own = [w for _, who, w in c.CONTENTS if who == "own" and w]',
-  'theirs = [w for _, who, w in c.CONTENTS if who == "bethesda"]',
-  'widest = c.DESCRIPTION_LEAD + ", ".join(own[:-1]) + ", and " + own[-1] + "." + c.DESCRIPTION_BETHESDA + "; ".join(theirs) + "."',
-  'print(json.dumps({"records": out, "unnamed": c.description_of(keys)[1], "widest": len(widest.encode("ascii")),',
+  'print(json.dumps({"records": out, "unnamed": c.description_of(keys)[1], "widest": len(c.longest_description()),',
   '                  "most": c.DESCRIPTION_MOST, "tomes": [[t[0], t[1], t[2], t[3]] for t in c.TOME_RECIPES],',
   '                  "gems": c.TOME_SOUL_GEM, "paper": c.PAPER, "ink": c.INKWELL, "kw": c.WRITING_DESK_KEYWORD,',
   '                  "desk": c.WRITING_DESK, "stations": {str(k): v for k, v in c.STATION_NAMES.items()},',
-  '                  "special": c.FURNITURE_SPECIAL, "scale": c.RACE_TO_SCALE, "writing": c.IS_WRITING_TABLE}))'
+  '                  "special": c.FURNITURE_SPECIAL, "scale": c.RACE_TO_SCALE, "writing": c.IS_WRITING_CHAIR}))'
 ].join('\n'), path.join(REPO, 'scripts', 'mods', 'Add-ContentRecords.py')]);
 let C = null;
 try { C = JSON.parse(dump.stdout); } catch (e) { C = null; }
@@ -92,9 +93,13 @@ yes('1 the keyword is ThornswoodCraftingWritingDesk at its form id',
     kw[0].edid === 'ThornswoodCraftingWritingDesk' && kw[0].fid === C.kw);
 const desk = furn[0];
 const deskKws = u32s(desk.f.KWDA[0]);
-yes('1 the bench is the Writing Desk on Skyrim\'s writing table',
-    desk.fid === C.desk && zstr(desk.f.FULL[0]) === 'Writing Desk' && zstr(desk.f.MODL[0]) === 'Furniture\\WriteTableStanding.nif');
-yes('1 it carries the writing table\'s keywords and ours, ours last, which is the one the bench table reads',
+yes('1 the bench is the Writing Desk on Skyrim\'s writing chair, at its bounds',
+    desk.fid === C.desk && zstr(desk.f.FULL[0]) === 'Writing Desk' &&
+    zstr(desk.f.MODL[0]) === 'Furniture\\Common\\CommonChair01.nif' && desk.f.OBND[0] === 'c2ffecff00003e0040006200');
+yes('1 it is sat in from the left and right, its front switched off, as Skyrim\'s writing chair is',
+    desk.f.FNPR[0] === '01000d00' && desk.f.ENAM[0] === '00000000' && desk.f.NAM0[0] === '00000100' &&
+    desk.f.MNAM[0] === '01000040');
+yes('1 it carries the writing chair\'s keywords and ours, ours last, which is the one the bench table reads',
     deskKws.length === 4 && deskKws.indexOf(C.special) >= 0 && deskKws.indexOf(C.writing) >= 0 &&
     deskKws.indexOf(C.scale) >= 0 && deskKws[3] === C.kw);
 yes('1 it is a bench that makes things from a recipe list (workbench type 1)',
@@ -145,15 +150,12 @@ function inBook(name) {
   }
   return null;
 }
-// The tomes whose spell is not the one the tome is named for, or is not in
-// the book: read off Skyrim.esm (BOOK DATA's spell, SPEL SPIT's half cost
-// perk), the way game/gamemode/spell-tomes.ts reads a tome.
+// The one tome whose spell is not the one the tome is named for: read off
+// Skyrim.esm (BOOK DATA's spell), the way game/gamemode/spell-tomes.ts reads
+// a tome. Turn Lesser Undead and the three runes were off the book until
+// #8430 put them in it.
 const OFF = {
-  'Spell Tome: Detect Undead': { school: 'alteration', rank: 'expert', spell: 'Detect Dead' },
-  'Spell Tome: Turn Lesser Undead': { school: 'restoration', rank: 'advanced' },
-  'Spell Tome: Fire Rune': { school: 'destruction', rank: 'advanced' },
-  'Spell Tome: Frost Rune': { school: 'destruction', rank: 'advanced' },
-  'Spell Tome: Lightning Rune': { school: 'destruction', rank: 'advanced' }
+  'Spell Tome: Detect Undead': { school: 'alteration', rank: 'expert', spell: 'Detect Dead' }
 };
 let ownOk = true, rankOk = true, bookOk = true;
 C.tomes.forEach(function (t) {
@@ -168,11 +170,14 @@ C.tomes.forEach(function (t) {
   if (!o || o.Owner !== 'Mage' || o.Half !== school) { ownOk = false; console.log('  owner of ' + t[1]); }
   if (!r || r.Rank !== want.rank || t[3] !== want.rank) { rankOk = false; console.log('  rank of ' + t[1]); }
 });
-yes('2 every tome is in the College\'s book or one of the four it does not list', bookOk);
+yes('2 every tome teaches a spell in the College\'s book', bookOk);
 yes('2 every tome row is the Mage\'s, its half the spell\'s school', ownOk);
 yes('2 every tome row\'s rank is the spell\'s rank, in the owners file and the builder alike', rankOk);
-yes('2 the four the book does not list are named as such', ['Turn Lesser Undead', 'Fire Rune', 'Frost Rune', 'Lightning Rune']
-  .every(function (n) { return !inBook(n); }));
+yes('2 the four spells #8430 put in the book are Advanced, as their records say',
+    ['Fire Rune', 'Frost Rune', 'Lightning Rune'].every(function (n) {
+      const b = inBook(n); return b && b.school === 'destruction' && b.rank === 'advanced';
+    }) && inBook('Turn Lesser Undead') && inBook('Turn Lesser Undead').school === 'restoration' &&
+    inBook('Turn Lesser Undead').rank === 'advanced');
 
 const rb = read('scripts/dev/Build-RecipeTable.ps1');
 yes('2 the recipe builder gives the Mage its five schools as halves',
@@ -210,7 +215,7 @@ yes('3 the rules and the craft gate are in the gamemode', !!RULES && GATE.every(
 if (!RULES || GATE.some(function (p) { return p === null; })) { done(); return; }
 const ctx = { JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, Math: Math, Date: Date,
               isFinite: isFinite, parseInt: parseInt, console: { log: function () { }, error: function () { } },
-              mp: { get: function () { }, set: function () { }, makeProperty: function () { } },
+              mp: standInEngine({ get: function () { }, set: function () { }, makeProperty: function () { } }),
               table: function (n) { return n === 'SPELL_IDS' ? JSON.parse(read('game/gamemode-tables/SPELL_IDS.json')) : {}; } };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
@@ -273,13 +278,13 @@ a = craftAnswer(4, row('ThornswoodRecipeTomeFlames'));
 yes('3 nobody with no profession writes one', a.refusal === 'no profession');
 
 // ----------------------------------------------------- 4. the makers list
-const waiting = JSON.parse(read('scripts/dev/Check-Makers.waiting.json'));
+const waiting = require('../../scripts/dev/Check-Makers.js').waitingList(path.join(__dirname, '..', '..'));
 yes('4 nothing on the makers waiting list waits on #4672 any more',
     waiting.items.every(function (e) { return e.issue !== '#4672'; }));
 function waits(desc) { return waiting.items.filter(function (e) { return e.desc === desc; })[0]; }
 yes('4 the Roll of Paper and the Inkwell wait on nothing: a Haberdasher and a Charburner make them since #8423',
     !waits('33761:Skyrim.esm') && !waits('4c3c6:Skyrim.esm'));
-yes('4 the Lesser, Greater and Grand soul gems still wait on the Wardweaver (#4673)',
-    ['2e4e4:Skyrim.esm', '2e4f4:Skyrim.esm', '2e4fc:Skyrim.esm'].every(function (d) { return (waits(d) || {}).issue === '#4673'; }));
+yes('4 the Lesser, Greater and Grand soul gems wait on nothing: the Wardweaver makes them since #4673',
+    ['2e4e4:Skyrim.esm', '2e4f4:Skyrim.esm', '2e4fc:Skyrim.esm'].every(function (d) { return !waits(d); }));
 
 done();

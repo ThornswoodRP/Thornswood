@@ -182,7 +182,6 @@ Icons.cs 3
 InstallPlace.cs 2
 InstallSteps.cs 1
 InstallWindow.cs 3
-Junction.cs 1
 Keep.cs 5
 LastPlugin.cs 7
 OwnGame.cs 22
@@ -200,7 +199,7 @@ Sync.cs 3
 ThornIni.cs 2
 Uninstall.cs 14
 Verify.cs 4
-Voice.cs 6
+Voice.cs 1
 VoiceIce.cs 1
 #
 # THE SCRIPTS, since #2711 (18 Oct). Check-Swallow.ps1 counts the PowerShell
@@ -345,6 +344,7 @@ game\gamemode\event-handlers.ts 1
 game\gamemode\farming.ts 4
 game\gamemode\furniture.ts 5
 game\gamemode\gathering-stations.ts 2
+game\gamemode\groups.ts 7
 game\gamemode\hair-dye.ts 5
 game\gamemode\hold-economy.ts 5
 game\gamemode\idle.ts 2
@@ -356,8 +356,8 @@ game\gamemode\merchant-trading-bundle.ts 7
 game\gamemode\mod-settings.ts 4
 game\gamemode\needs.ts 19
 game\gamemode\npc-server-runtime.ts 1
-game\gamemode\property.ts 39
-game\gamemode\scripted-activators.ts 8
+game\gamemode\property.ts 33
+game\gamemode\scripted-activators.ts 7
 game\gamemode\season.ts 5
 game\gamemode\server-manifest.ts 1
 game\gamemode\small-helpers.ts 5
@@ -365,7 +365,7 @@ game\gamemode\social.ts 18
 game\gamemode\spoilage.ts 10
 game\gamemode\spoils.ts 1
 game\gamemode\staff-crafting.ts 1
-game\gamemode\staff-spells.ts 11
+game\gamemode\staff-spells.ts 2
 game\gamemode\staff.ts 9
 game\gamemode\strength-weapons.ts 1
 game\gamemode\stuck.ts 7
@@ -380,8 +380,8 @@ game\gamemode\voice-feed.ts 7
 game\gamemode\warrior-maneuvers.ts 3
 game\gamemode\world-stage.ts 7
 game\merchant-trading.js 6
-game\plugins\thornswood-emotes.js 6
-game\plugins\thornswood-front.js 179
+game\plugins\thornswood-emotes.js 4
+game\plugins\thornswood-front.js 160
 game\plugins\thornswood-mark.js 3
 game\plugins\thornswood-test.js 3
 game\plugins\thornswood-voice.js 4
@@ -389,12 +389,12 @@ game\quest-transactions.js 1
 game\ui\thornswood-afk.js 1
 game\ui\thornswood-board.js 2
 game\ui\thornswood-box.js 1
-game\ui\thornswood-bridge.js 17
+game\ui\thornswood-bridge.js 16
 game\ui\thornswood-chat.js 15
 game\ui\thornswood-emotes.js 3
 game\ui\thornswood-furniture.js 2
 game\ui\thornswood-help.js 2
-game\ui\thornswood-journal.js 5
+game\ui\thornswood-journal.js 1
 game\ui\thornswood-loadscreen.js 6
 game\ui\thornswood-maneuvers.js 1
 game\ui\thornswood-merchant.js 2
@@ -402,10 +402,9 @@ game\ui\thornswood-party.js 5
 game\ui\thornswood-preserve.js 2
 game\ui\thornswood-repair.js 2
 game\ui\thornswood-ride.js 2
-game\ui\thornswood-select.js 10
+game\ui\thornswood-select.js 8
 game\ui\thornswood-settings.js 1
 game\ui\thornswood-ship.js 2
-game\ui\thornswood-skills.js 5
 game\ui\thornswood-stall.js 2
 game\ui\thornswood-trade.js 2
 game\ui\thornswood-treat.js 2
