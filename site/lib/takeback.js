@@ -130,7 +130,7 @@ function takeBackTurn(server, done, now) {
   }
   const saved = finished.length ? putJson(TAKEBACK, { rows }) : true;
   const waiting = rows.filter((r) => r.server === server && r.state === 'waiting')
-    .map((r) => ({ id: r.id, pid: r.pid, record: r.record, count: r.count, why: r.why, byName: r.byName }));
+    .map((r) => ({ id: r.id, pid: r.pid, record: r.record, count: r.count, why: r.why, byName: r.byName, byId: r.by }));
   return { waiting, finished: saved ? finished : [], saved };
 }
 

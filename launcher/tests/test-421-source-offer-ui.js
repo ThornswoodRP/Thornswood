@@ -33,7 +33,7 @@ const runtime = read('launcher', 'app', 'ClientRuntime.cs');
 const record = read('records', 'client-build.json');
 
 const at = xaml.indexOf('x:Name="BtnSource"');
-yes('the window has the Source code link', at >= 0 && /x:Name="BtnSource"[^>]*Content="Source code"/.test(xaml));
+yes('the window has the Source code link', at >= 0 && /x:Name="BtnSource"[^>]*Content="Source"/.test(xaml));
 yes('  under the version lines in the sidebar', at > xaml.indexOf('x:Name="TxtBuildLine"') && xaml.indexOf('x:Name="TxtBuildLine"') > 0);
 yes('Shell.cs opens ClientRuntime.SourceUrl from it',
   /Button btnSource = win\.BtnSource;/.test(shell) && /ClientRuntime\.SourceUrl/.test(shell) && /btnSource\.Click \+= delegate \{ Open\(source\); \}/.test(shell));
@@ -56,7 +56,7 @@ yes('  and the link is the fork\'s tree at that commit', /source = f\.Groups\[1\
 
 // ---- B. the game -----------------------------------------------------------------
 const help = read('game', 'ui', 'thornswood-help.js');
-const topic = (/\{ id: 'help', title: 'Getting help'[\s\S]*?\] *;\s*\} \}/.exec(help) || [''])[0];
+const topic = (/\{ id: 'help', title: 'Getting help'[\s\S]*?\n    \] \}/.exec(help) || [''])[0];
 yes('the help panel\'s Getting help topic names the source', topic.indexOf('thornswood.net/credits#source') >= 0 && /free software/.test(topic));
 yes('  and the words never say player and have no em dash', !/player/i.test(topic) && topic.indexOf('—') < 0);
 

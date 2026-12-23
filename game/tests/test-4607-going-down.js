@@ -20,6 +20,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
@@ -71,7 +72,7 @@ function rig(opts) {
   records[POTION] = { type: 'ALCH', fields: [{ type: 'ENIT', data: [10, 0, 0, 0, 0, 0, 0, 0] }, { type: 'EFID', data: [0x15, 0xeb, 0x03, 0x00] }] };
   records[STEW] = { type: 'ALCH', fields: [{ type: 'ENIT', data: [10, 0, 0, 0, 2, 0, 0, 0] }, { type: 'EFID', data: [0x15, 0xeb, 0x03, 0x00] }] };
   records[RESTORE] = { type: 'MGEF', editorId: 'AlchRestoreHealth', fields: [] };
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function (name, o) { made[name] = o; },
     getDescFromId: function (id) { return 'ff' + id.toString(16) + ':Runtime'; },
     lookupEspmRecordById: function (id) {
@@ -93,6 +94,9 @@ function rig(opts) {
       if (key === 'dyingHealth') { dyingHealth = v; return; }
       if (key === 'percentages') {
         const a = actors[id];
+        // God mode (the fork's isGodMode): a write never lowers health, so
+        // health reaching nothing never asks onDying and is no death.
+        if (opts.godMode && opts.godMode[id] && v.health < a.health) { v = Object.assign({}, v, { health: a.health }); }
         if (!(v.health > 0) && !a.dead) { death(id, 0); }
         else { a.health = v.health; }
         a.magicka = v.magicka; a.stamina = v.stamina;
@@ -102,7 +106,7 @@ function rig(opts) {
       props[id][key] = JSON.parse(JSON.stringify(v));
     },
     callPapyrusFunction: function (kind, cls, fn, self, args) { papyrus.push({ fn: fn, self: self, args: args }); }
-  };
+  });
   // MpActor::AskBeforeDeath, then the death and onDeath.
   function death(id, killer) {
     dyingHealth = null;
@@ -278,6 +282,38 @@ if (HURT_SRC && DYING_SRC) {
       r.downProp(ME).down === false && !r.rec(ME).down && !r.pack[HELPER][BANDAGE]);
   }
   {
+    // #9546: the look prompt's Open their pack reads lookOf's down.
+    const r = rig();
+    r.actor(ME, { pid: 7, health: 0.3 });
+    r.actor(HELPER, { pid: 9 });
+    yes('L1 a person who is up is not down to the look prompt', r.H.lookOf(ME).down === false);
+    r.hitToNothing(ME, 0);
+    yes('L2 once down, the look prompt is told so', r.H.lookOf(ME).down === true);
+    r.H.hit(ME, HELPER, { desc: 'heal-other' });
+    yes('L3 and back on their feet, it is not', r.H.lookOf(ME).down === false);
+  }
+  {
+    // The down screen's clock, and the words under a name on the look prompt.
+    const r = rig();
+    r.actor(ME, { pid: 7, health: 0.3 });
+    r.actor(HELPER, { pid: 9 });
+    yes('L4 nothing is wrong with somebody unhurt', r.H.lookOf(ME).why === '');
+    r.hitToNothing(ME, 0);
+    const first = r.downProp(ME);
+    yes('L4 somebody down reads Down first', /^Down\b/.test(r.H.lookOf(ME).why));
+    yes('L5 their machine is sent the whole minute', first.clock.left === 60000 && first.clock.of === 60000 && first.clock.heldBy === '');
+    r.clock.now += 20000;
+    r.H.holdDown(ME, 'Sigrun');
+    const held = r.downProp(ME);
+    yes('L5 held by staff it stands at what was left and says who, and it is the same down',
+      held.down === true && held.at === first.at && held.clock.left === 40000 && held.clock.heldBy === 'Sigrun' && held.clock.n !== first.clock.n);
+    r.clock.now += 90000;
+    r.H.runDown(ME);
+    yes('L5 let run, it goes on from there', r.downProp(ME).clock.left === 40000 && r.downProp(ME).clock.heldBy === '' && r.downProp(ME).at === first.at);
+    r.H.hit(ME, HELPER, { desc: 'heal-other' });
+    yes('L5 and up, there is none', !r.downProp(ME).clock);
+  }
+  {
     const r = rig();
     r.actor(ME, { pid: 7, health: 0.3 });
     r.actor(HELPER, { pid: 9 });
@@ -346,6 +382,35 @@ if (HURT_SRC && DYING_SRC) {
     r.actors[ME].dead = false; r.actors[ME].health = 1;
     const next = r.hitToNothing(ME, 0);
     yes('W3 after the wake, health reaching nothing is a new down, not a death', next === false && !!r.rec(ME).down);
+  }
+
+  // ------------------------------- a wake the engine keeps them alive through --
+  {
+    // #8992, 13 Dec Main: god mode turned on while down kept the wake's death
+    // from happening, and the record said up while their machine held them down.
+    const god = {};
+    const r = rig({ godMode: god });
+    r.actor(ME, { pid: 7, health: 0.3 });
+    r.hitToNothing(ME, 0);
+    god[ME] = true;
+    r.minutes(1.1);
+    r.H.tick();
+    const rec = r.rec(ME);
+    yes('W4 a wake the engine keeps them alive through is no death', !r.actors[ME].dead && r.deaths.length === 0);
+    yes('W4 ...so they are stood up: not down, no wake waiting, and their machine lets them up',
+      !rec.down && rec.wake === false && r.downProp(ME).down === false);
+  }
+  {
+    // A wake still waiting when staff heal them is a body still held down.
+    const r = rig();
+    r.actor(ME, { pid: 7, health: 0.3 });
+    r.hitToNothing(ME, 0);
+    const rec = r.rec(ME);
+    rec.down = null; rec.wake = true;
+    r.H.write(ME, rec);
+    r.H.staffHeal(ME);
+    yes('W5 staff /heal on a wake not yet through lets their machine stand them up',
+      r.downProp(ME).down === false && r.rec(ME).wake === false);
   }
 
   // ---------------------------------------------- their own machine --

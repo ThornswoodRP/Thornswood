@@ -161,6 +161,17 @@
       var p = Number(online[i] && online[i].profileId) || 0;
       if (p) { here[p] = online[i].actorId; }
     }
+    // Observe completed departures for a queue estimate. No guessed wait
+    // is shown until the server has observed at least two public departures.
+    if (!Array.isArray(state.departures)) state.departures = [];
+    for (var departed in state.seated) {
+      if (own(state.seated, departed) && here[departed] === undefined && !holds(Number(departed)))
+        state.departures.push(now);
+    }
+    state.departures = state.departures.filter(function (at) { return now - at <= 3600000; }).slice(-60);
+    var lastDeparture = state.departures[state.departures.length - 1];
+    var interval = state.departures.length > 1 ?
+      Math.max(1000, (lastDeparture - state.departures[0]) / (state.departures.length - 1)) : 0;
     var lists = [state.seated, state.waiting, state.refused, state.out];
     for (var l = 0; l < lists.length; l++) {
       for (var k in lists[l]) {
@@ -288,7 +299,9 @@
         we.said = t + 1;
         we.saidOf = state.line.length;
         we.saidAt = now;
-        how.line(we.p, { place: t + 1, of: state.line.length });
+        how.line(we.p, { place: t + 1, of: state.line.length, pri: we.pri || 0,
+          now: total, cap: cap, staffNow: Math.min(staffIn, extra), staffCap: extra,
+          eta: interval ? Math.max(1, Math.ceil((interval * (t + 1) - Math.min(now - lastDeparture, interval - 1000)) / 1000)) : null });
       }
     }
 
@@ -335,7 +348,8 @@
     }
 
     out.seated = total;
-    state.status = { line: state.line.length, full: !!cap && (state.line.length > 0 || publicFree() <= 0) };
+    state.status = { line: state.line.length, full: !!cap && (state.line.length > 0 || publicFree() <= 0),
+      publicCap: cap, staffNow: Math.min(staffIn, extra), staffCap: extra };
     return out;
   }
 

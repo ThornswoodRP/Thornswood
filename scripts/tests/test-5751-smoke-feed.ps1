@@ -11,7 +11,7 @@ $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $app = Join-Path $repo 'launcher/app'
 $guarded = '(?ms)^#if THORNSWOOD_SMOKE\r?\n.*?(?:^#else\r?\n(.*?))?^#endif[^\r\n]*'
 $fail = 0
-foreach ($name in 'Http.cs', 'ReleaseNews.cs', 'ShellUpdate.cs') {
+foreach ($name in 'Http.cs', 'ReleaseNews.cs', 'ShellUpdate.cs', 'VeloUpdate.cs') {
     $source = Get-Content -LiteralPath (Join-Path $app $name) -Raw
     $ordinary = $source -replace $guarded, '$1'
     if ($ordinary -match 'THORNSWOOD_SMOKE_FEED_DIR|SmokeAnswer|SmokeFeed') {
@@ -19,6 +19,17 @@ foreach ($name in 'Http.cs', 'ReleaseNews.cs', 'ShellUpdate.cs') {
         $fail++
     } else { Write-Host "PASS  $name leaves fixture code out of an ordinary build" }
 }
+# The poll proves itself by reading the Deployments again, so in the start
+# check's build one read of them must serve less than the poll's gap there;
+# a read that served a whole minute left the 30 s check with no poll read.
+$shell = Get-Content -LiteralPath (Join-Path $app 'ShellUpdate.cs') -Raw
+$velo = Get-Content -LiteralPath (Join-Path $app 'VeloUpdate.cs') -Raw
+$pollGap = $null; $fresh = $null
+if ($shell -match 'LauncherPoll = TimeSpan\.FromMinutes\((\d+)\)' ) { $minutes = [int]$Matches[1]
+    if ($shell -match '(?s)#if THORNSWOOD_SMOKE\s*Thread\.Sleep\(\(launcherCheckFailed \? LauncherMinGap : LauncherPoll\) / (\d+)\)') { $pollGap = $minutes * 60.0 / [int]$Matches[1] } }
+if ($velo -match '(?s)#if THORNSWOOD_SMOKE\s*static readonly TimeSpan DeployedFresh = TimeSpan\.FromSeconds\((\d+)\);') { $fresh = [double]$Matches[1] }
+if ($null -ne $pollGap -and $null -ne $fresh -and $fresh -lt $pollGap) { Write-Host "PASS  in the start check's build a Deployments read serves $fresh s, less than the poll's $pollGap s, so the poll reads them again" }
+else { Write-Host "FAIL  in the start check's build a Deployments read must serve less than the poll's gap (read serves [$fresh] s, poll every [$pollGap] s)"; $fail++ }
 $start = 'fixture startup deployments'
 $poll = 'fixture poll deployments'
 function Check($name, $got, $want) {

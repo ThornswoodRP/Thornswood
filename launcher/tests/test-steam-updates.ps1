@@ -482,7 +482,7 @@ try {
     $q = Question $m
     Yes 'the question says what the launcher changes, in Steam''s own words, and where' (($q -like '*the launcher changes Steam''s Updates setting for Skyrim to "Wait until I launch the game"*') -and ($q -like '*Automatic Updates*') -and ($q -like ('*' + $m + '*')))
     Yes 'says Thornswood never starts Skyrim through Steam' ($q -like '*never starts Skyrim through Steam*')
-    Yes 'asks to close Steam now, and says Yes closes Steam and starts it again' (($q -like '*Close Steam now?*') -and ($q -like '*Yes closes Steam, makes the change and starts Steam again*'))
+    Yes 'says Steam closes for a moment, and that the launcher closes it and starts it again' (($q -like 'Steam closes for a moment while one setting changes.*') -and ($q -like '*The launcher closes Steam, makes the change and starts Steam again*'))
     # #3600: these two are one check, so the start and the question can no
     # longer each pass while saying different things. The start writes with
     # Steam closed whatever was answered, so No has to say so before it is
@@ -499,7 +499,7 @@ try {
     Put (Acf '1')
     [IO.File]::SetAttributes($m, [IO.FileAttributes]::ReadOnly -bor [IO.FileAttributes]::Archive)
     $q1 = Question $m
-    Yes 'on 1 and read only, as Patrick''s is: the question says it is already held and only the mark comes off' (($q1 -like '*already "Wait until I launch the game"*') -and ($q1 -like '*takes that mark off and changes nothing in the file*') -and ($q1 -like '*Close Steam now?*') -and ($q1 -like ('*' + $notNow)))
+    Yes 'on 1 and read only, as Patrick''s is: the question says it is already held and only the mark comes off' (($q1 -like '*already "Wait until I launch the game"*') -and ($q1 -like '*takes that mark off and changes nothing in the file*') -and ($q1 -like 'Steam closes for a moment*') -and ($q1 -like ('*' + $notNow)))
     [IO.File]::SetAttributes($m, [IO.FileAttributes]::Normal)
 
     # WaitGone (#5050): the wait is on the Steam asked to exit, never on one
@@ -602,13 +602,13 @@ try {
     Yes 'the start decides by OnStart, with the game''s state and nothing the person answered' (($start -match 'SteamUpdates\.OnStart\(SteamUpdates\.NeedsHolding\(manifest\), SteamUpdates\.SteamRunning\(\), playing\)'))
     Yes 'and writes only when it says Write' ($start -match 'if \(what == SteamUpdates\.Write\) \{ Log\(SteamUpdates\.Hold\(manifest\)\); return; \}')
     Yes 'otherwise logs the start line' ($start -match 'SteamUpdates\.Report\(target\)')
-    Yes 'and puts the question once the window is idle, only when it says Ask' (($start -match 'if \(what != SteamUpdates\.Ask\) return;') -and ($start -match '(?s)Dispatcher\.UIThread\.Post\(delegate.*?AskToHoldSteamUpdates\(\).*?\}, DispatcherPriority\.ApplicationIdle\);'))
+    Yes 'and puts the question once the window is idle, only when it says Ask' (($start -match 'if \(what != SteamUpdates\.Ask\) return;') -and ($start -match '(?s)Dispatcher\.UIThread\.Post\(async delegate.*?AskToHoldSteamUpdates\(\).*?\}, DispatcherPriority\.ApplicationIdle\);'))
 
-    $ask = Body $askSrc 'static void AskToHoldSteamUpdates()'
+    $ask = Body $askSrc 'static async Task AskToHoldSteamUpdates()'
     $close = Body $askSrc 'static string CloseSteamAndHold(string manifest)'
     # The box is Ask.YesNo (Ask.cs), which puts the question and gives back
     # the answer in one call, so the question and Yes are at the same place.
-    $showAt = $ask.IndexOf('if (!Ask.YesNo(SteamUpdates.Question(manifest),')
+    $showAt = $ask.IndexOf('if (!await Ask.YesNoAsync(SteamUpdates.Question(manifest),')
     $yesAt = $showAt
     $gameAt = $ask.IndexOf('Checks.GameRunning()')
     $closedAt = $ask.IndexOf('if (!SteamUpdates.SteamRunning()) { Log(SteamUpdates.Hold(manifest)); return; }')
@@ -653,7 +653,7 @@ try {
     $cfgSrc = Get-Content -LiteralPath (Join-Path $AppPath 'Config.cs') -Raw
     Yes 'no config setting remembers a No' ($cfgSrc -notmatch 'SteamUpdatesDeclined')
 
-    $down = Body $shell 'static void RunDowngrade()'
+    $down = Body $shell 'static async void RunDowngrade()'
     # Since #1218 the downgrade never writes the Steam copy, so there is nothing
     # there for the setting to hold afterwards, and the question does not
     # follow it (test-own-folder-alone.ps1).

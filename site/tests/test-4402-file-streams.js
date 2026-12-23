@@ -39,6 +39,7 @@ const siteFiles = require('../../tests/site-files');
 const ROOT = path.join(__dirname, '..', '..');
 const SITE = path.resolve(process.argv[2] || path.join(ROOT, 'site', 'server.js'));
 const LIB = path.join(path.dirname(SITE), 'lib');
+process.env.THORNSWOOD_GITHUB_API = 'http://127.0.0.1:1';
 const TEMP = process.env.THORNSWOOD_TEMP || os.tmpdir();
 
 let pass = 0, fail = 0;
@@ -142,7 +143,7 @@ function ask(port, method, where, headers, body) {
   // ---------------------------------------------------------------- B --
   console.log('\nB. streamFile:');
   let h = null;
-  try { h = require(path.join(LIB, 'http.js')); } catch (e) { yes('lib/http.js loads: ' + e.message, false); }
+  try { h = require(path.join(dir, 'lib', 'http.js')); } catch (e) { yes('lib/http.js loads: ' + e.message, false); }
   yes('lib/http.js gives streamFile and isFile', !!h && typeof h.streamFile === 'function' && typeof h.isFile === 'function');
   if (h && typeof h.streamFile === 'function') {
     const real = path.join(dir, 'public', 'ok.txt');

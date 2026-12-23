@@ -31,6 +31,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
@@ -80,14 +81,14 @@ yes('the property block is in the gamemode, between its markers', prop.length > 
     Object: Object, Number: Number,
     console: { error: function () { }, log: function () { } },
     process: { hrtime: function () { return [0, 0]; } }, gmSpent: {},
-    mp: {
+    mp: standInEngine({
       get: function (id, what) {
         asked.push([id, what]);
         if (what !== 'profileId') { throw new Error('the put hook read ' + what); }
         return id === HELD ? 700 : (id === OK ? 800 : -1);
       },
       set: function () { throw new Error('the put hook wrote something'); }
-    },
+    }),
     // A property block that still answers the old names, refusing every put
     // the way the marked chest refused a sword: the hook must not ask it.
     __thornswoodProperty: {
@@ -147,12 +148,12 @@ yes('the property block is in the gamemode, between its markers', prop.length > 
   yes('a container somebody opens is not remembered', onActivate.length > 0 && !/touchedBox|thornswoodBoxAt/.test(onActivate));
 }
 
-// ------------------------------------------------------------ 3. the K panel
+// ------------------------------------- 3. the Esc menu's Office tab (the K panel's Office page until 14 Dec 2026)
 {
-  const ui = strip(read('game/ui/thornswood-skills.js'));
-  yes('the Office page has no box card', ui.indexOf('function officeBox') === -1 && ui.indexOf('officeBox(') === -1);
+  const ui = strip(read('game/ui/thornswood-skills.js') + '\n' + require('../../tests/fixtures/esc-menu').source());
+  yes('the Office tab has no box card', ui.indexOf('function officeBox') === -1 && ui.indexOf('officeBox(') === -1);
   yes('and sends no /box line', !/'\/box /.test(ui));
-  yes('and the boards card is still a steward\'s', /if \(o\.steward\) wrap\.appendChild\(officeBoards\(o\.boards\)\);/.test(ui));
+  yes('and the boards card is still a steward\'s', /if \(o\.steward\) wrap\.appendChild\(officeBoards\(o\.boards,!!o\.staff\)\);/.test(ui));
   const lead = read('game/ui/thornswood-skills.js');
   yes('the page\'s lead names no container made a box', !/makes a container a hold/.test(lead));
 }

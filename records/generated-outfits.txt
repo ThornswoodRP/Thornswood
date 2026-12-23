@@ -1,0 +1,1485 @@
+# Every file the outfit sets of records\generated.json build, made by
+# scripts\mods\Build-Generated.ps1 -WriteOutfitList from the collection's
+# BodySlide projects. Ship-Rules.ps1 ships each as Thornswood's (Test-ShipGenerated),
+# and Ship stops when the ship root built a different list. Patrick, 14 Dec 2026.
+Data\meshes\armor\ala\ala_armorf_0.nif
+Data\meshes\armor\ala\ala_armorf_1.nif
+Data\meshes\armor\ala\ala_bootsf_0.nif
+Data\meshes\armor\ala\ala_bootsf_1.nif
+Data\meshes\armor\ala\ala_glovesf_0.nif
+Data\meshes\armor\ala\ala_glovesf_1.nif
+Data\meshes\armor\ala\ala_scarfF_0.nif
+Data\meshes\armor\ala\ala_scarfF_1.nif
+Data\meshes\armor\amuletsandrings\akatosh\akatoshamuletf_0.nif
+Data\meshes\armor\amuletsandrings\akatosh\akatoshamuletf_1.nif
+Data\meshes\armor\amuletsandrings\ancientnord\ancientnordamuletf_0.nif
+Data\meshes\armor\amuletsandrings\ancientnord\ancientnordamuletf_1.nif
+Data\meshes\armor\amuletsandrings\ancientnord\brokenamuletassembledf_0.nif
+Data\meshes\armor\amuletsandrings\ancientnord\brokenamuletassembledf_1.nif
+Data\meshes\armor\amuletsandrings\ancientnord\brokenamuletbottomf_0.nif
+Data\meshes\armor\amuletsandrings\ancientnord\brokenamuletbottomf_1.nif
+Data\meshes\armor\amuletsandrings\ancientnord\brokenamuletmiddlef_0.nif
+Data\meshes\armor\amuletsandrings\ancientnord\brokenamuletmiddlef_1.nif
+Data\meshes\armor\amuletsandrings\ancientnord\brokenamulettopf_0.nif
+Data\meshes\armor\amuletsandrings\ancientnord\brokenamulettopf_1.nif
+Data\meshes\armor\amuletsandrings\arkay\arkayamuletf_0.nif
+Data\meshes\armor\amuletsandrings\arkay\arkayamuletf_1.nif
+Data\meshes\armor\amuletsandrings\dibella\dibellaamuletf_0.nif
+Data\meshes\armor\amuletsandrings\dibella\dibellaamuletf_1.nif
+Data\meshes\armor\amuletsandrings\elder council\eldercouncil_amuletf_0.nif
+Data\meshes\armor\amuletsandrings\elder council\eldercouncil_amuletf_1.nif
+Data\meshes\armor\amuletsandrings\goldamuletdiamondf_0.nif
+Data\meshes\armor\amuletsandrings\goldamuletdiamondf_1.nif
+Data\meshes\armor\amuletsandrings\goldamuletf_0.nif
+Data\meshes\armor\amuletsandrings\goldamuletf_1.nif
+Data\meshes\armor\amuletsandrings\goldamuletgemsf_0.nif
+Data\meshes\armor\amuletsandrings\goldamuletgemsf_1.nif
+Data\meshes\armor\amuletsandrings\goldamuletrubyf_0.nif
+Data\meshes\armor\amuletsandrings\goldamuletrubyf_1.nif
+Data\meshes\armor\amuletsandrings\goldamuletsapphiref_0.nif
+Data\meshes\armor\amuletsandrings\goldamuletsapphiref_1.nif
+Data\meshes\armor\amuletsandrings\julianos\julianosamuletf_0.nif
+Data\meshes\armor\amuletsandrings\julianos\julianosamuletf_1.nif
+Data\meshes\armor\amuletsandrings\kynareth\kynarethamuletf_0.nif
+Data\meshes\armor\amuletsandrings\kynareth\kynarethamuletf_1.nif
+Data\meshes\armor\amuletsandrings\mara\maraamuletf_0.nif
+Data\meshes\armor\amuletsandrings\mara\maraamuletf_1.nif
+Data\meshes\armor\amuletsandrings\necromancer\necromancerf_0.nif
+Data\meshes\armor\amuletsandrings\necromancer\necromancerf_1.nif
+Data\meshes\armor\amuletsandrings\silveramuletemeraldf_0.nif
+Data\meshes\armor\amuletsandrings\silveramuletemeraldf_1.nif
+Data\meshes\armor\amuletsandrings\silveramuletf_0.nif
+Data\meshes\armor\amuletsandrings\silveramuletf_1.nif
+Data\meshes\armor\amuletsandrings\silveramuletgemsf_0.nif
+Data\meshes\armor\amuletsandrings\silveramuletgemsf_1.nif
+Data\meshes\armor\amuletsandrings\silveramuletsapphiref_0.nif
+Data\meshes\armor\amuletsandrings\silveramuletsapphiref_1.nif
+Data\meshes\armor\amuletsandrings\stendarr\stendarramuletf_0.nif
+Data\meshes\armor\amuletsandrings\stendarr\stendarramuletf_1.nif
+Data\meshes\armor\amuletsandrings\talismanoftreachery\talismanoftreacheryf_0.nif
+Data\meshes\armor\amuletsandrings\talismanoftreachery\talismanoftreacheryf_1.nif
+Data\meshes\armor\amuletsandrings\talos\talosamuletf_0.nif
+Data\meshes\armor\amuletsandrings\talos\talosamuletf_1.nif
+Data\meshes\armor\amuletsandrings\zenithar\zenitharamuletf_0.nif
+Data\meshes\armor\amuletsandrings\zenithar\zenitharamuletf_1.nif
+Data\meshes\armor\archer\archerbootsf_0.nif
+Data\meshes\armor\archer\archerbootsf_1.nif
+Data\meshes\armor\archer\archercuirassf_0.nif
+Data\meshes\armor\archer\archercuirassf_1.nif
+Data\meshes\armor\archer\archerglovesf_0.nif
+Data\meshes\armor\archer\archerglovesf_1.nif
+Data\meshes\armor\bandit\1stpersonbody1f_0.nif
+Data\meshes\armor\bandit\1stpersonbody1f_1.nif
+Data\meshes\armor\bandit\1stpersonbody2f_0.nif
+Data\meshes\armor\bandit\1stpersonbody2f_1.nif
+Data\meshes\armor\bandit\1stpersonbody3f_0.nif
+Data\meshes\armor\bandit\1stpersonbody3f_1.nif
+Data\meshes\armor\bandit\1stpersonbodyf_0.nif
+Data\meshes\armor\bandit\1stpersonbodyf_1.nif
+Data\meshes\armor\bandit\1stpersonglovesf_0.nif
+Data\meshes\armor\bandit\1stpersonglovesf_1.nif
+Data\meshes\armor\bandit\body1f_0.nif
+Data\meshes\armor\bandit\body1f_1.nif
+Data\meshes\armor\bandit\body2f_0.nif
+Data\meshes\armor\bandit\body2f_1.nif
+Data\meshes\armor\bandit\body3f_0.nif
+Data\meshes\armor\bandit\body3f_1.nif
+Data\meshes\armor\bandit\bodyf_0.nif
+Data\meshes\armor\bandit\bodyf_1.nif
+Data\meshes\armor\bandit\bootsf_0.nif
+Data\meshes\armor\bandit\bootsf_1.nif
+Data\meshes\armor\bandit\glovesf_0.nif
+Data\meshes\armor\bandit\glovesf_1.nif
+Data\meshes\armor\baratheon\baratheonbootsf_0.nif
+Data\meshes\armor\baratheon\baratheonbootsf_1.nif
+Data\meshes\armor\baratheon\baratheoncurriasf_0.nif
+Data\meshes\armor\baratheon\baratheoncurriasf_1.nif
+Data\meshes\armor\baratheon\baratheongauntletsf_0.nif
+Data\meshes\armor\baratheon\baratheongauntletsf_1.nif
+Data\meshes\armor\barbarian2\f\boots_0.nif
+Data\meshes\armor\barbarian2\f\boots_1.nif
+Data\meshes\armor\barbarian2\f\cuirass_0.nif
+Data\meshes\armor\barbarian2\f\cuirass_1.nif
+Data\meshes\armor\barbarian2\f\gauntlets_0.nif
+Data\meshes\armor\barbarian2\f\gauntlets_1.nif
+Data\meshes\armor\barbarian\f\1stpersoncuirass_0.nif
+Data\meshes\armor\barbarian\f\1stpersoncuirass_1.nif
+Data\meshes\armor\barbarian\f\boots_0.nif
+Data\meshes\armor\barbarian\f\boots_1.nif
+Data\meshes\armor\barbarian\f\cuirass_0.nif
+Data\meshes\armor\barbarian\f\cuirass_1.nif
+Data\meshes\armor\barbarian\f\gauntlets_0.nif
+Data\meshes\armor\barbarian\f\gauntlets_1.nif
+Data\meshes\armor\battlemage\dwarvenarmorf_0.nif
+Data\meshes\armor\battlemage\dwarvenarmorf_1.nif
+Data\meshes\armor\battlemage\dwarvenbootsf_0.nif
+Data\meshes\armor\battlemage\dwarvenbootsf_1.nif
+Data\meshes\armor\battlemage\dwarvengauntletsf_0.nif
+Data\meshes\armor\battlemage\dwarvengauntletsf_1.nif
+Data\meshes\armor\bear\snowbodyf_0.nif
+Data\meshes\armor\bear\snowbodyf_1.nif
+Data\meshes\armor\bear\snowbootslightf_0.nif
+Data\meshes\armor\bear\snowbootslightf_1.nif
+Data\meshes\armor\bear\snowglovesf_0.nif
+Data\meshes\armor\bear\snowglovesf_1.nif
+Data\meshes\armor\blades\1stPersonBladesArmorF_0.nif
+Data\meshes\armor\blades\1stPersonBladesArmorF_1.nif
+Data\meshes\armor\blades\bladesarmorf_0.nif
+Data\meshes\armor\blades\bladesarmorf_1.nif
+Data\meshes\armor\blades\bladesbootsf_0.nif
+Data\meshes\armor\blades\bladesbootsf_1.nif
+Data\meshes\armor\blades\bladesgauntletsf_0.nif
+Data\meshes\armor\blades\bladesgauntletsf_1.nif
+Data\meshes\armor\bosmerarmormaty743\bracersengravedf_0.nif
+Data\meshes\armor\bosmerarmormaty743\bracersengravedf_1.nif
+Data\meshes\armor\bosmerarmormaty743\bracersf_0.nif
+Data\meshes\armor\bosmerarmormaty743\bracersf_1.nif
+Data\meshes\armor\bosmerarmormaty743\cape\fullcapef_0.nif
+Data\meshes\armor\bosmerarmormaty743\cape\fullcapef_1.nif
+Data\meshes\armor\bosmerarmormaty743\cape\shouldercapef_0.nif
+Data\meshes\armor\bosmerarmormaty743\cape\shouldercapef_1.nif
+Data\meshes\armor\bosmerarmormaty743\cape\shoulderengravedcapef_0.nif
+Data\meshes\armor\bosmerarmormaty743\cape\shoulderengravedcapef_1.nif
+Data\meshes\armor\bosmerarmormaty743\metalglovesf_0.nif
+Data\meshes\armor\bosmerarmormaty743\metalglovesf_1.nif
+Data\meshes\armor\bosmerarmormaty743\torsofengraved_0.nif
+Data\meshes\armor\bosmerarmormaty743\torsofengraved_1.nif
+Data\meshes\armor\bosmerarmormaty743\torsof_0.nif
+Data\meshes\armor\bosmerarmormaty743\torsof_1.nif
+Data\meshes\armor\bosmerarmormaty743\torsometalf_0.nif
+Data\meshes\armor\bosmerarmormaty743\torsometalf_1.nif
+Data\meshes\armor\bosmerarmormaty743\wildhunt\huntbootsf_0.nif
+Data\meshes\armor\bosmerarmormaty743\wildhunt\huntbootsf_1.nif
+Data\meshes\armor\bosmerarmormaty743\wildhunt\huntfemaletorsolight_0.nif
+Data\meshes\armor\bosmerarmormaty743\wildhunt\huntfemaletorsolight_1.nif
+Data\meshes\armor\bosmerarmormaty743\wildhunt\huntglovesf_0.nif
+Data\meshes\armor\bosmerarmormaty743\wildhunt\huntglovesf_1.nif
+Data\meshes\armor\bosmerarmormaty743\wildhunt\huntlightglovesf_0.nif
+Data\meshes\armor\bosmerarmormaty743\wildhunt\huntlightglovesf_1.nif
+Data\meshes\armor\bosmerarmormaty743\wildhunt\hunttorsofemale_0.nif
+Data\meshes\armor\bosmerarmormaty743\wildhunt\hunttorsofemale_1.nif
+Data\meshes\armor\brigand\1stpersonironhidef_0.nif
+Data\meshes\armor\brigand\1stpersonironhidef_1.nif
+Data\meshes\armor\brigand\1stpersonleathermedf_0.nif
+Data\meshes\armor\brigand\1stpersonleathermedf_1.nif
+Data\Meshes\armor\brigand\clothes2f_0.nif
+Data\Meshes\armor\brigand\clothes2f_1.nif
+Data\Meshes\armor\brigand\clothes3f_0.nif
+Data\Meshes\armor\brigand\clothes3f_1.nif
+Data\Meshes\armor\brigand\clothesf_0.nif
+Data\Meshes\armor\brigand\clothesf_1.nif
+Data\Meshes\armor\brigand\cuirasslight2f_0.nif
+Data\Meshes\armor\brigand\cuirasslight2f_1.nif
+Data\Meshes\armor\brigand\cuirasslightbf_0.nif
+Data\Meshes\armor\brigand\cuirasslightbf_1.nif
+Data\Meshes\armor\brigand\cuirasslightcf_0.nif
+Data\Meshes\armor\brigand\cuirasslightcf_1.nif
+Data\Meshes\armor\brigand\cuirasslightdf_0.nif
+Data\Meshes\armor\brigand\cuirasslightdf_1.nif
+Data\Meshes\armor\brigand\cuirasslightf_0.nif
+Data\Meshes\armor\brigand\cuirasslightf_1.nif
+Data\Meshes\armor\brigand\cuirassmediumf_0.nif
+Data\Meshes\armor\brigand\cuirassmediumf_1.nif
+Data\Meshes\armor\brigand\cuirassskirtedf_0.nif
+Data\Meshes\armor\brigand\cuirassskirtedf_1.nif
+Data\Meshes\armor\brigand\dwemerf_0.nif
+Data\Meshes\armor\brigand\dwemerf_1.nif
+Data\Meshes\armor\brigand\ironbf_0.nif
+Data\Meshes\armor\brigand\ironbf_1.nif
+Data\Meshes\armor\brigand\ironf_0.nif
+Data\Meshes\armor\brigand\ironf_1.nif
+Data\Meshes\armor\brigand\ironhidebf_0.nif
+Data\Meshes\armor\brigand\ironhidebf_1.nif
+Data\Meshes\armor\brigand\ironhidef_0.nif
+Data\Meshes\armor\brigand\ironhidef_1.nif
+Data\Meshes\armor\brigand\leatherbf_0.nif
+Data\Meshes\armor\brigand\leatherbf_1.nif
+Data\Meshes\armor\brigand\leathercf_0.nif
+Data\Meshes\armor\brigand\leathercf_1.nif
+Data\Meshes\armor\brigand\leatherdf_0.nif
+Data\Meshes\armor\brigand\leatherdf_1.nif
+Data\Meshes\armor\brigand\leatheref_0.nif
+Data\Meshes\armor\brigand\leatheref_1.nif
+Data\Meshes\armor\brigand\leatherf_0.nif
+Data\Meshes\armor\brigand\leatherf_1.nif
+Data\Meshes\armor\brigand\leathergf_0.nif
+Data\Meshes\armor\brigand\leathergf_1.nif
+Data\Meshes\armor\brigand\leathermedium2f_0.nif
+Data\Meshes\armor\brigand\leathermedium2f_1.nif
+Data\Meshes\armor\brigand\leathermediumf_0.nif
+Data\Meshes\armor\brigand\leathermediumf_1.nif
+Data\Meshes\armor\brigand\lightarmor2f_0.nif
+Data\Meshes\armor\brigand\lightarmor2f_1.nif
+Data\Meshes\armor\brigand\lightarmorbf_0.nif
+Data\Meshes\armor\brigand\lightarmorbf_1.nif
+Data\Meshes\armor\brigand\lightarmorccf_0.nif
+Data\Meshes\armor\brigand\lightarmorccf_1.nif
+Data\Meshes\armor\brigand\lightarmorcf_0.nif
+Data\Meshes\armor\brigand\lightarmorcf_1.nif
+Data\Meshes\armor\brigand\lightarmordf_0.nif
+Data\Meshes\armor\brigand\lightarmordf_1.nif
+Data\Meshes\armor\brigand\lightarmoref_0.nif
+Data\Meshes\armor\brigand\lightarmoref_1.nif
+Data\Meshes\armor\brigand\lightarmorf_0.nif
+Data\Meshes\armor\brigand\lightarmorf_1.nif
+Data\Meshes\armor\brigand\pillagerf_0.nif
+Data\Meshes\armor\brigand\pillagerf_1.nif
+Data\Meshes\armor\brigand\raiderplateaf_0.nif
+Data\Meshes\armor\brigand\raiderplateaf_1.nif
+Data\Meshes\armor\brigand\raiderplatebf_0.nif
+Data\Meshes\armor\brigand\raiderplatebf_1.nif
+Data\Meshes\armor\brigand\raiderplatef_0.nif
+Data\Meshes\armor\brigand\raiderplatef_1.nif
+Data\Meshes\armor\brigand\robe2f_0.nif
+Data\Meshes\armor\brigand\robe2f_1.nif
+Data\Meshes\armor\brigand\robebf_0.nif
+Data\Meshes\armor\brigand\robebf_1.nif
+Data\Meshes\armor\brigand\robef_0.nif
+Data\Meshes\armor\brigand\robef_1.nif
+Data\Meshes\armor\brigand\studdedbf_0.nif
+Data\Meshes\armor\brigand\studdedbf_1.nif
+Data\Meshes\armor\brigand\studdedf_0.nif
+Data\Meshes\armor\brigand\studdedf_1.nif
+Data\meshes\armor\daedric\1stPersonDaedricTorsoF_0.nif
+Data\meshes\armor\daedric\1stPersonDaedricTorsoF_1.nif
+Data\meshes\armor\daedric\daedricbootsf_0.nif
+Data\meshes\armor\daedric\daedricbootsf_1.nif
+Data\meshes\armor\daedric\daedricglovesf_0.nif
+Data\meshes\armor\daedric\daedricglovesf_1.nif
+Data\meshes\armor\daedric\daedrictorsof_0.nif
+Data\meshes\armor\daedric\daedrictorsof_1.nif
+Data\meshes\armor\dbarmor\1stpersondbarmorgauntlets_f_0.nif
+Data\meshes\armor\dbarmor\1stpersondbarmorgauntlets_f_1.nif
+Data\meshes\armor\dbarmor\1stpersondbarmortorso_f_0.nif
+Data\meshes\armor\dbarmor\1stpersondbarmortorso_f_1.nif
+Data\meshes\armor\dbarmor\dbarmorboots_f_0.nif
+Data\meshes\armor\dbarmor\dbarmorboots_f_1.nif
+Data\meshes\armor\dbarmor\dbarmorgauntlets_f_0.nif
+Data\meshes\armor\dbarmor\dbarmorgauntlets_f_1.nif
+Data\meshes\armor\dbarmor\dbarmortorso_f_0.nif
+Data\meshes\armor\dbarmor\dbarmortorso_f_1.nif
+Data\meshes\armor\dragonboneebony\dragonboneebonyarmorf_0.nif
+Data\meshes\armor\dragonboneebony\dragonboneebonyarmorf_1.nif
+Data\meshes\armor\dragonboneebony\dragonboneebonybootsbfem_0.nif
+Data\meshes\armor\dragonboneebony\dragonboneebonybootsbfem_1.nif
+Data\meshes\armor\dragonboneebony\dragonboneebonybootsf_0.nif
+Data\meshes\armor\dragonboneebony\dragonboneebonybootsf_1.nif
+Data\meshes\armor\dragonboneebony\dragonboneebonybpf_0.nif
+Data\meshes\armor\dragonboneebony\dragonboneebonybpf_1.nif
+Data\meshes\armor\dragonboneebony\dragonboneebonygauntletsf_0.nif
+Data\meshes\armor\dragonboneebony\dragonboneebonygauntletsf_1.nif
+Data\meshes\armor\dragonboneebony\dragonboneebonyglovesf_0.nif
+Data\meshes\armor\dragonboneebony\dragonboneebonyglovesf_1.nif
+Data\meshes\armor\dragonbone\1stpersondragonbonearmorf_0.nif
+Data\meshes\armor\dragonbone\1stpersondragonbonearmorf_1.nif
+Data\meshes\armor\dragonbone\dragonbonearmorf_0.nif
+Data\meshes\armor\dragonbone\dragonbonearmorf_1.nif
+Data\meshes\armor\dragonbone\dragonbonebootsf_0.nif
+Data\meshes\armor\dragonbone\dragonbonebootsf_1.nif
+Data\meshes\armor\dragonbone\dragonbonegauntletsf_0.nif
+Data\meshes\armor\dragonbone\dragonbonegauntletsf_1.nif
+Data\meshes\armor\dragonscale\1stPersonDragonscaleArmorF_0.nif
+Data\meshes\armor\dragonscale\1stPersonDragonscaleArmorF_1.nif
+Data\meshes\armor\dragonscale\dragonscalearmorf_0.nif
+Data\meshes\armor\dragonscale\dragonscalearmorf_1.nif
+Data\meshes\armor\dragonscale\dragonscalebootsf_0.nif
+Data\meshes\armor\dragonscale\dragonscalebootsf_1.nif
+Data\meshes\armor\dragonscale\dragonscaleglovesf_0.nif
+Data\meshes\armor\dragonscale\dragonscaleglovesf_1.nif
+Data\meshes\armor\draugr\1stpersondraugrarmorfemale_0.nif
+Data\meshes\armor\draugr\1stpersondraugrarmorfemale_1.nif
+Data\meshes\armor\draugr\draugrarmorfemale_0.nif
+Data\meshes\armor\draugr\draugrarmorfemale_1.nif
+Data\meshes\armor\draugr\draugrbootsfemale_0.nif
+Data\meshes\armor\draugr\draugrbootsfemale_1.nif
+Data\meshes\armor\draugr\draugrgauntletsfemale_0.nif
+Data\meshes\armor\draugr\draugrgauntletsfemale_1.nif
+Data\meshes\armor\dreugh\bootsf_0.nif
+Data\meshes\armor\dreugh\bootsf_1.nif
+Data\meshes\armor\dreugh\cuirassf_0.nif
+Data\meshes\armor\dreugh\cuirassf_1.nif
+Data\meshes\armor\dreugh\glovesf_0.nif
+Data\meshes\armor\dreugh\glovesf_1.nif
+Data\meshes\armor\dwarven\1stPersonDwarvenArmorF_0.nif
+Data\meshes\armor\dwarven\1stPersonDwarvenArmorF_1.nif
+Data\meshes\armor\dwarven\1stpersondwarvengauntletsf_0.nif
+Data\meshes\armor\dwarven\1stpersondwarvengauntletsf_1.nif
+Data\meshes\armor\dwarven\dwarvenarmorf_0.nif
+Data\meshes\armor\dwarven\dwarvenarmorf_1.nif
+Data\meshes\armor\dwarven\dwarvenbootsf_0.nif
+Data\meshes\armor\dwarven\dwarvenbootsf_1.nif
+Data\meshes\armor\ebon drake armor\bootsf_0.nif
+Data\meshes\armor\ebon drake armor\bootsf_1.nif
+Data\meshes\armor\ebon drake armor\cuirassf_0.nif
+Data\meshes\armor\ebon drake armor\cuirassf_1.nif
+Data\meshes\armor\ebon drake armor\cuirasslightfalt_0.nif
+Data\meshes\armor\ebon drake armor\cuirasslightfalt_1.nif
+Data\meshes\armor\ebon drake armor\cuirasslightf_0.nif
+Data\meshes\armor\ebon drake armor\cuirasslightf_1.nif
+Data\meshes\armor\ebon drake armor\gauntletsdoublef_0.nif
+Data\meshes\armor\ebon drake armor\gauntletsdoublef_1.nif
+Data\meshes\armor\ebon drake armor\gauntletsf_0.nif
+Data\meshes\armor\ebon drake armor\gauntletsf_1.nif
+Data\meshes\armor\ebon drake armor\gauntlets_1 - copyf_0.nif
+Data\meshes\armor\ebon drake armor\gauntlets_1 - copyf_1.nif
+Data\meshes\armor\ebonymail\1stPersonCuirassF_0.nif
+Data\meshes\armor\ebonymail\1stPersonCuirassF_1.nif
+Data\meshes\armor\ebonymail\cuirassf_0.nif
+Data\meshes\armor\ebonymail\cuirassf_1.nif
+Data\meshes\armor\ebony\f\1stPersonCuirass_0.nif
+Data\meshes\armor\ebony\f\1stPersonCuirass_1.nif
+Data\meshes\armor\ebony\f\boots_0.nif
+Data\meshes\armor\ebony\f\boots_1.nif
+Data\meshes\armor\ebony\f\cuirass_0.nif
+Data\meshes\armor\ebony\f\cuirass_1.nif
+Data\meshes\armor\ebony\f\gauntlets_0.nif
+Data\meshes\armor\ebony\f\gauntlets_1.nif
+Data\meshes\armor\elven\f\1stPersonCuirassLight_0.nif
+Data\meshes\armor\elven\f\1stPersonCuirassLight_1.nif
+Data\meshes\armor\elven\f\1stPersonCuirass_0.nif
+Data\meshes\armor\elven\f\1stPersonCuirass_1.nif
+Data\meshes\armor\elven\f\1stPersonGauntlets_0.nif
+Data\meshes\armor\elven\f\1stPersonGauntlets_1.nif
+Data\meshes\armor\elven\f\boots_0.nif
+Data\meshes\armor\elven\f\boots_1.nif
+Data\meshes\armor\elven\f\cuirasslight_0.nif
+Data\meshes\armor\elven\f\cuirasslight_1.nif
+Data\meshes\armor\elven\f\cuirass_0.nif
+Data\meshes\armor\elven\f\cuirass_1.nif
+Data\meshes\armor\elven\f\gauntlets_0.nif
+Data\meshes\armor\elven\f\gauntlets_1.nif
+Data\meshes\armor\falmer\1stpersonfalmerarmorf_0.nif
+Data\meshes\armor\falmer\1stpersonfalmerarmorf_1.nif
+Data\meshes\armor\falmer\falmerarmorf_0.nif
+Data\meshes\armor\falmer\falmerarmorf_1.nif
+Data\meshes\armor\falmer\falmerbootsf_0.nif
+Data\meshes\armor\falmer\falmerbootsf_1.nif
+Data\meshes\armor\falmer\falmergauntletsf_0.nif
+Data\meshes\armor\falmer\falmergauntletsf_1.nif
+Data\meshes\armor\focusinggloves\focusingglovesf_0.nif
+Data\meshes\armor\focusinggloves\focusingglovesf_1.nif
+Data\meshes\armor\generaltulius\1stpersongeneraltuliusf_0.nif
+Data\meshes\armor\generaltulius\1stpersongeneraltuliusf_1.nif
+Data\meshes\armor\generaltulius\generaltuliusf_0.nif
+Data\meshes\armor\generaltulius\generaltuliusf_1.nif
+Data\meshes\armor\glass\f\1stPersonCuirass_0.nif
+Data\meshes\armor\glass\f\1stPersonCuirass_1.nif
+Data\meshes\armor\glass\f\1stpersongauntlets_0.nif
+Data\meshes\armor\glass\f\1stpersongauntlets_1.nif
+Data\meshes\armor\glass\f\boots_0.nif
+Data\meshes\armor\glass\f\boots_1.nif
+Data\meshes\armor\glass\f\cuirass_0.nif
+Data\meshes\armor\glass\f\cuirass_1.nif
+Data\meshes\armor\glass\f\gauntlets_0.nif
+Data\meshes\armor\glass\f\gauntlets_1.nif
+Data\meshes\armor\hedgeknight\bootsf_0.nif
+Data\meshes\armor\hedgeknight\bootsf_1.nif
+Data\meshes\armor\hedgeknight\chestf_0.nif
+Data\meshes\armor\hedgeknight\chestf_1.nif
+Data\meshes\armor\hedgeknight\redaniangauntletsf_0.nif
+Data\meshes\armor\hedgeknight\redaniangauntletsf_1.nif
+Data\meshes\armor\hide\f\1stpersoncuirassheavychieftain_0.nif
+Data\meshes\armor\hide\f\1stpersoncuirassheavychieftain_1.nif
+Data\meshes\armor\hide\f\1stpersoncuirassheavy_0.nif
+Data\meshes\armor\hide\f\1stpersoncuirassheavy_1.nif
+Data\meshes\armor\hide\f\1stpersoncuirasslight_0.nif
+Data\meshes\armor\hide\f\1stpersoncuirasslight_1.nif
+Data\meshes\armor\hide\f\1stpersoncuirassmedium_0.nif
+Data\meshes\armor\hide\f\1stpersoncuirassmedium_1.nif
+Data\meshes\armor\hide\f\1stpersongauntletsheavybeast_0.nif
+Data\meshes\armor\hide\f\1stpersongauntletsheavybeast_1.nif
+Data\meshes\armor\hide\f\1stpersongauntletsheavy_0.nif
+Data\meshes\armor\hide\f\1stpersongauntletsheavy_1.nif
+Data\meshes\armor\hide\f\1stpersongauntletslightbeast_0.nif
+Data\meshes\armor\hide\f\1stpersongauntletslightbeast_1.nif
+Data\meshes\armor\hide\f\1stpersongauntletslight_0.nif
+Data\meshes\armor\hide\f\1stpersongauntletslight_1.nif
+Data\meshes\armor\hide\f\bootsheavy_0.nif
+Data\meshes\armor\hide\f\bootsheavy_1.nif
+Data\meshes\armor\hide\f\bootslight_0.nif
+Data\meshes\armor\hide\f\bootslight_1.nif
+Data\meshes\armor\hide\f\cuirassheavychieftain_0.nif
+Data\meshes\armor\hide\f\cuirassheavychieftain_1.nif
+Data\meshes\armor\hide\f\cuirassheavy_0.nif
+Data\meshes\armor\hide\f\cuirassheavy_1.nif
+Data\meshes\armor\hide\f\cuirasslight_0.nif
+Data\meshes\armor\hide\f\cuirasslight_1.nif
+Data\meshes\armor\hide\f\cuirassmedium_0.nif
+Data\meshes\armor\hide\f\cuirassmedium_1.nif
+Data\meshes\armor\hide\f\gauntletsheavy_0.nif
+Data\meshes\armor\hide\f\gauntletsheavy_1.nif
+Data\meshes\armor\hide\f\gauntletslight_0.nif
+Data\meshes\armor\hide\f\gauntletslight_1.nif
+Data\meshes\armor\hunterarmor\1stpersonhunterf_0.nif
+Data\meshes\armor\hunterarmor\1stpersonhunterf_1.nif
+Data\meshes\armor\hunterarmor\hunterbootsf_0.nif
+Data\meshes\armor\hunterarmor\hunterbootsf_1.nif
+Data\meshes\armor\hunterarmor\huntertorsof_0.nif
+Data\meshes\armor\hunterarmor\huntertorsof_1.nif
+Data\meshes\armor\imperialhero\f\bootsheavyf_0.nif
+Data\meshes\armor\imperialhero\f\bootsheavyf_1.nif
+Data\meshes\armor\imperialhero\f\cuirass_f_0.nif
+Data\meshes\armor\imperialhero\f\cuirass_f_1.nif
+Data\meshes\armor\imperialhero\f\gauntletsheavyf_0.nif
+Data\meshes\armor\imperialhero\f\gauntletsheavyf_1.nif
+Data\meshes\armor\imperial\colovian\cuirassmediumfi_0.nif
+Data\meshes\armor\imperial\colovian\cuirassmediumfi_1.nif
+Data\meshes\armor\imperial\f\1stpersoncuirassheavy_0.nif
+Data\meshes\armor\imperial\f\1stpersoncuirassheavy_1.nif
+Data\meshes\armor\imperial\f\1stpersoncuirasslight_0.nif
+Data\meshes\armor\imperial\f\1stpersoncuirasslight_1.nif
+Data\meshes\armor\imperial\f\1stpersoncuirassmedium_0.nif
+Data\meshes\armor\imperial\f\1stpersoncuirassmedium_1.nif
+Data\meshes\armor\imperial\f\1stpersongauntletsheavybeast_0.nif
+Data\meshes\armor\imperial\f\1stpersongauntletsheavybeast_1.nif
+Data\meshes\armor\imperial\f\1stpersongauntletsheavy_0.nif
+Data\meshes\armor\imperial\f\1stpersongauntletsheavy_1.nif
+Data\meshes\armor\imperial\f\1stpersongauntletslightbeast_0.nif
+Data\meshes\armor\imperial\f\1stpersongauntletslightbeast_1.nif
+Data\meshes\armor\imperial\f\1stpersongauntletslight_0.nif
+Data\meshes\armor\imperial\f\1stpersongauntletslight_1.nif
+Data\meshes\armor\imperial\f\bootsheavy_0.nif
+Data\meshes\armor\imperial\f\bootsheavy_1.nif
+Data\meshes\armor\imperial\f\bootslight_0.nif
+Data\meshes\armor\imperial\f\bootslight_1.nif
+Data\meshes\armor\imperial\f\cuirassheavy_0.nif
+Data\meshes\armor\imperial\f\cuirassheavy_1.nif
+Data\meshes\armor\imperial\f\cuirasslight_0.nif
+Data\meshes\armor\imperial\f\cuirasslight_1.nif
+Data\meshes\armor\imperial\f\cuirassmedium_0.nif
+Data\meshes\armor\imperial\f\cuirassmedium_1.nif
+Data\meshes\armor\imperial\f\gauntletsheavy_0.nif
+Data\meshes\armor\imperial\f\gauntletsheavy_1.nif
+Data\meshes\armor\imperial\f\gauntletslight_0.nif
+Data\meshes\armor\imperial\f\gauntletslight_1.nif
+Data\meshes\armor\impgen\bootsf_0.nif
+Data\meshes\armor\impgen\bootsf_1.nif
+Data\meshes\armor\impgen\bracersbeastf_0.nif
+Data\meshes\armor\impgen\bracersbeastf_1.nif
+Data\meshes\armor\impgen\bracersf_0.nif
+Data\meshes\armor\impgen\bracersf_1.nif
+Data\meshes\armor\impgen\cuirassf_0.nif
+Data\meshes\armor\impgen\cuirassf_1.nif
+Data\meshes\armor\iron\f\1stpersoncuirassheavy_0.nif
+Data\meshes\armor\iron\f\1stpersoncuirassheavy_1.nif
+Data\meshes\armor\iron\f\1stpersoncuirasslight_0.nif
+Data\meshes\armor\iron\f\1stpersoncuirasslight_1.nif
+Data\meshes\armor\iron\f\boots_0.nif
+Data\meshes\armor\iron\f\boots_1.nif
+Data\meshes\armor\iron\f\cuirassheavy_0.nif
+Data\meshes\armor\iron\f\cuirassheavy_1.nif
+Data\meshes\armor\iron\f\cuirasslight_0.nif
+Data\meshes\armor\iron\f\cuirasslight_1.nif
+Data\meshes\armor\iron\f\gauntlets_0.nif
+Data\meshes\armor\iron\f\gauntlets_1.nif
+Data\meshes\armor\mercenary\f\1stpersoncuirasslight_0.nif
+Data\meshes\armor\mercenary\f\1stpersoncuirasslight_1.nif
+Data\meshes\armor\mercenary\f\boots_0.nif
+Data\meshes\armor\mercenary\f\boots_1.nif
+Data\meshes\armor\mercenary\f\cuirasslight_0.nif
+Data\meshes\armor\mercenary\f\cuirasslight_1.nif
+Data\meshes\armor\mercenary\f\gauntlets_0.nif
+Data\meshes\armor\mercenary\f\gauntlets_1.nif
+Data\meshes\armor\morrowindglass\bootsf_0.nif
+Data\meshes\armor\morrowindglass\bootsf_1.nif
+Data\meshes\armor\morrowindglass\cuirassf_0.nif
+Data\meshes\armor\morrowindglass\cuirassf_1.nif
+Data\meshes\armor\morrowindglass\gauntletsf_0.nif
+Data\meshes\armor\morrowindglass\gauntletsf_1.nif
+Data\meshes\armor\necroknight\dragonbonearmorf_0.nif
+Data\meshes\armor\necroknight\dragonbonearmorf_1.nif
+Data\meshes\armor\necroknight\farmerglovesf_0.nif
+Data\meshes\armor\necroknight\farmerglovesf_1.nif
+Data\meshes\armor\necroknight\greybeardbootsf_0.nif
+Data\meshes\armor\necroknight\greybeardbootsf_1.nif
+Data\meshes\armor\nightingale\f\1stPersonGauntlets.nif_0.nif
+Data\meshes\armor\nightingale\f\1stPersonGauntlets.nif_1.nif
+Data\meshes\armor\nightingale\f\1stpersontorso_0.nif
+Data\meshes\armor\nightingale\f\1stpersontorso_1.nif
+Data\meshes\armor\nightingale\f\boots_0.nif
+Data\meshes\armor\nightingale\f\boots_1.nif
+Data\meshes\armor\nightingale\f\gauntlets_0.nif
+Data\meshes\armor\nightingale\f\gauntlets_1.nif
+Data\meshes\armor\nightingale\f\torso_0.nif
+Data\meshes\armor\nightingale\f\torso_1.nif
+Data\meshes\armor\nordplate\1stPersonNordCuirassF_0.nif
+Data\meshes\armor\nordplate\1stPersonNordCuirassF_1.nif
+Data\meshes\armor\nordplate\nordbootsf_0.nif
+Data\meshes\armor\nordplate\nordbootsf_1.nif
+Data\meshes\armor\nordplate\nordcuirassf_0.nif
+Data\meshes\armor\nordplate\nordcuirassf_1.nif
+Data\meshes\armor\nordplate\nordgauntletsf_0.nif
+Data\meshes\armor\nordplate\nordgauntletsf_1.nif
+Data\meshes\armor\omesean\Einherjer\var01\bootsf_0.nif
+Data\meshes\armor\omesean\Einherjer\var01\bootsf_1.nif
+Data\meshes\armor\omesean\Einherjer\var01\cuirassf_0.nif
+Data\meshes\armor\omesean\Einherjer\var01\cuirassf_1.nif
+Data\meshes\armor\omesean\Einherjer\var01\gauntletsf_0.nif
+Data\meshes\armor\omesean\Einherjer\var01\gauntletsf_1.nif
+Data\meshes\armor\omesean\Einherjer\var02\bootsf_0.nif
+Data\meshes\armor\omesean\Einherjer\var02\bootsf_1.nif
+Data\meshes\armor\omesean\Einherjer\var02\cuirassf_0.nif
+Data\meshes\armor\omesean\Einherjer\var02\cuirassf_1.nif
+Data\meshes\armor\omesean\Einherjer\var02\gauntletsf_0.nif
+Data\meshes\armor\omesean\Einherjer\var02\gauntletsf_1.nif
+Data\meshes\armor\omesean\Einherjer\var05\bootsf_0.nif
+Data\meshes\armor\omesean\Einherjer\var05\bootsf_1.nif
+Data\meshes\armor\omesean\Einherjer\var05\cuirassf_0.nif
+Data\meshes\armor\omesean\Einherjer\var05\cuirassf_1.nif
+Data\meshes\armor\omesean\Einherjer\var05\gauntletsf_0.nif
+Data\meshes\armor\omesean\Einherjer\var05\gauntletsf_1.nif
+Data\meshes\armor\omesean\Einherjer\var06\bootsf_0.nif
+Data\meshes\armor\omesean\Einherjer\var06\bootsf_1.nif
+Data\meshes\armor\omesean\Einherjer\var06\cuirassf_0.nif
+Data\meshes\armor\omesean\Einherjer\var06\cuirassf_1.nif
+Data\meshes\armor\omesean\Einherjer\var06\gauntletsf_0.nif
+Data\meshes\armor\omesean\Einherjer\var06\gauntletsf_1.nif
+Data\meshes\armor\orcish\1stpersoncuirassf_0.nif
+Data\meshes\armor\orcish\1stpersoncuirassf_1.nif
+Data\meshes\armor\orcish\bootsf_0.nif
+Data\meshes\armor\orcish\bootsf_1.nif
+Data\meshes\armor\orcish\cuirassf_0.nif
+Data\meshes\armor\orcish\cuirassf_1.nif
+Data\meshes\armor\orcish\gauntletsf_0.nif
+Data\meshes\armor\orcish\gauntletsf_1.nif
+Data\meshes\armor\paladin\bootsf_0.nif
+Data\meshes\armor\paladin\bootsf_1.nif
+Data\meshes\armor\paladin\glovesf_0.nif
+Data\meshes\armor\paladin\glovesf_1.nif
+Data\meshes\armor\paladin\paladinf_0.nif
+Data\meshes\armor\paladin\paladinf_1.nif
+Data\meshes\armor\platedmagi\fglovesorder_0.nif
+Data\meshes\armor\platedmagi\fglovesorder_1.nif
+Data\meshes\armor\platedmagi\fgloves_0.nif
+Data\meshes\armor\platedmagi\fgloves_1.nif
+Data\meshes\armor\platedmagi\hothtrooperbootsf_0.nif
+Data\meshes\armor\platedmagi\hothtrooperbootsf_1.nif
+Data\meshes\armor\platedmagi\hothtrooperbootsorderf_0.nif
+Data\meshes\armor\platedmagi\hothtrooperbootsorderf_1.nif
+Data\meshes\armor\platedmagi\hothtrooperf_0.nif
+Data\meshes\armor\platedmagi\hothtrooperf_1.nif
+Data\meshes\armor\platedmagi\hothtrooperorderf_0.nif
+Data\meshes\armor\platedmagi\hothtrooperorderf_1.nif
+Data\meshes\armor\ranger\female\body_0.nif
+Data\meshes\armor\ranger\female\body_1.nif
+Data\meshes\armor\redguardknight\bootsf_0.nif
+Data\meshes\armor\redguardknight\bootsf_1.nif
+Data\meshes\armor\redguardknight\gauntletsf_0.nif
+Data\meshes\armor\redguardknight\gauntletsf_1.nif
+Data\meshes\armor\redguardknight\rgk_f_0.nif
+Data\meshes\armor\redguardknight\rgk_f_1.nif
+Data\meshes\armor\ringmail\bodyf_0.nif
+Data\meshes\armor\ringmail\bodyf_1.nif
+Data\meshes\armor\ringmail\bootsf_0.nif
+Data\meshes\armor\ringmail\bootsf_1.nif
+Data\meshes\armor\ringmail\gauntletslightbeastf_0.nif
+Data\meshes\armor\ringmail\gauntletslightbeastf_1.nif
+Data\meshes\armor\ringmail\gauntletslightf_0.nif
+Data\meshes\armor\ringmail\gauntletslightf_1.nif
+Data\meshes\armor\ritual_armor\ritualbarmorf_0.nif
+Data\meshes\armor\ritual_armor\ritualbarmorf_1.nif
+Data\meshes\armor\ritual_armor\ritualbbootsf_0.nif
+Data\meshes\armor\ritual_armor\ritualbbootsf_1.nif
+Data\meshes\armor\ritual_armor\ritualbglovesf_0.nif
+Data\meshes\armor\ritual_armor\ritualbglovesf_1.nif
+Data\meshes\armor\ritual_armor\ritualbshroudf_0.nif
+Data\meshes\armor\ritual_armor\ritualbshroudf_1.nif
+Data\meshes\armor\samurai\bladesarmorf_0.nif
+Data\meshes\armor\samurai\bladesarmorf_1.nif
+Data\meshes\armor\samurai\bladesbootsf_0.nif
+Data\meshes\armor\samurai\bladesbootsf_1.nif
+Data\meshes\armor\samurai\bladesgauntletsf_0.nif
+Data\meshes\armor\samurai\bladesgauntletsf_1.nif
+Data\meshes\armor\savior'shide\1stpersonbodyf_0.nif
+Data\meshes\armor\savior'shide\1stpersonbodyf_1.nif
+Data\meshes\armor\savior'shide\bodyf_0.nif
+Data\meshes\armor\savior'shide\bodyf_1.nif
+Data\meshes\armor\seadog\bootsf_0.nif
+Data\meshes\armor\seadog\bootsf_1.nif
+Data\meshes\armor\seadog\gauntletsf_0.nif
+Data\meshes\armor\seadog\gauntletsf_1.nif
+Data\meshes\armor\seadog\seadogblackfemale_0.nif
+Data\meshes\armor\seadog\seadogblackfemale_1.nif
+Data\meshes\armor\sons of talos\1stpersonoutfitf_0.nif
+Data\meshes\armor\sons of talos\1stpersonoutfitf_1.nif
+Data\meshes\armor\sons of talos\bootsf_0.nif
+Data\meshes\armor\sons of talos\bootsf_1.nif
+Data\meshes\armor\sons of talos\glovesf_0.nif
+Data\meshes\armor\sons of talos\glovesf_1.nif
+Data\meshes\armor\sons of talos\outfitf_0.nif
+Data\meshes\armor\sons of talos\outfitf_1.nif
+Data\meshes\armor\stalhrim\bootsf_0.nif
+Data\meshes\armor\stalhrim\bootsf_1.nif
+Data\meshes\armor\stalhrim\cuirassf_0.nif
+Data\meshes\armor\stalhrim\cuirassf_1.nif
+Data\meshes\armor\stalhrim\gauntletsf_0.nif
+Data\meshes\armor\stalhrim\gauntletsf_1.nif
+Data\meshes\armor\steel\f\1stpersoncuirasslight_0.nif
+Data\meshes\armor\steel\f\1stpersoncuirasslight_1.nif
+Data\meshes\armor\steel\f\1stpersoncuirass_0.nif
+Data\meshes\armor\steel\f\1stpersoncuirass_1.nif
+Data\meshes\armor\steel\f\1stpersongauntletsarg_0.nif
+Data\meshes\armor\steel\f\1stpersongauntletsarg_1.nif
+Data\meshes\armor\steel\f\1stpersongauntletskha_0.nif
+Data\meshes\armor\steel\f\1stpersongauntletskha_1.nif
+Data\meshes\armor\steel\f\1stpersongauntlets_0.nif
+Data\meshes\armor\steel\f\1stpersongauntlets_1.nif
+Data\meshes\armor\steel\f\boots_0.nif
+Data\meshes\armor\steel\f\boots_1.nif
+Data\meshes\armor\steel\f\cuirasslight_0.nif
+Data\meshes\armor\steel\f\cuirasslight_1.nif
+Data\meshes\armor\steel\f\cuirass_0.nif
+Data\meshes\armor\steel\f\cuirass_1.nif
+Data\meshes\armor\steel\f\gauntlets_0.nif
+Data\meshes\armor\steel\f\gauntlets_1.nif
+Data\meshes\armor\stormcloakhero\f\bootsf_0.nif
+Data\meshes\armor\stormcloakhero\f\bootsf_1.nif
+Data\meshes\armor\stormcloakhero\f\glovesf_0.nif
+Data\meshes\armor\stormcloakhero\f\glovesf_1.nif
+Data\meshes\armor\stormcloakhero\f\nordcuirassf_0.nif
+Data\meshes\armor\stormcloakhero\f\nordcuirassf_1.nif
+Data\meshes\armor\stormcloaks\1stpersoncuirassfsleeves_0.nif
+Data\meshes\armor\stormcloaks\1stpersoncuirassfsleeves_1.nif
+Data\meshes\armor\stormcloaks\1stpersoncuirassf_0.nif
+Data\meshes\armor\stormcloaks\1stpersoncuirassf_1.nif
+Data\meshes\armor\stormcloaks\cuirassfsleeves_0.nif
+Data\meshes\armor\stormcloaks\cuirassfsleeves_1.nif
+Data\meshes\armor\stormcloaks\cuirassf_0.nif
+Data\meshes\armor\stormcloaks\cuirassf_1.nif
+Data\meshes\armor\stormcloaks\glovesf_0.nif
+Data\meshes\armor\stormcloaks\glovesf_1.nif
+Data\meshes\armor\stormlord\bootsf_0.nif
+Data\meshes\armor\stormlord\bootsf_1.nif
+Data\meshes\armor\stormlord\gauntletsf_0.nif
+Data\meshes\armor\stormlord\gauntletsf_1.nif
+Data\meshes\armor\stormlord\stormlordf_0.nif
+Data\meshes\armor\stormlord\stormlordf_1.nif
+Data\meshes\armor\studded\female\1stpersonbody_0.nif
+Data\meshes\armor\studded\female\1stpersonbody_1.nif
+Data\meshes\armor\studded\female\1stpersongloves_0.nif
+Data\meshes\armor\studded\female\1stpersongloves_1.nif
+Data\meshes\armor\studded\female\body_0.nif
+Data\meshes\armor\studded\female\body_1.nif
+Data\meshes\armor\studded\female\boots_0.nif
+Data\meshes\armor\studded\female\boots_1.nif
+Data\meshes\armor\studded\female\gloves_0.nif
+Data\meshes\armor\studded\female\gloves_1.nif
+Data\meshes\armor\studded_jehennian\female\body_0.nif
+Data\meshes\armor\studded_jehennian\female\body_1.nif
+Data\meshes\armor\thievesguild\f\1stpersonbracersleader_0.nif
+Data\meshes\armor\thievesguild\f\1stpersonbracersleader_1.nif
+Data\meshes\armor\thievesguild\f\1stpersonbracersvariant_0.nif
+Data\meshes\armor\thievesguild\f\1stpersonbracersvariant_1.nif
+Data\meshes\armor\thievesguild\f\1stpersonbracers_0.nif
+Data\meshes\armor\thievesguild\f\1stpersonbracers_1.nif
+Data\meshes\armor\thievesguild\f\1stpersontorsovariantgeneric_0.nif
+Data\meshes\armor\thievesguild\f\1stpersontorsovariantgeneric_1.nif
+Data\meshes\armor\thievesguild\f\1stPersonTorso_0.nif
+Data\meshes\armor\thievesguild\f\1stPersonTorso_1.nif
+Data\meshes\armor\thievesguild\f\bootleader_0.nif
+Data\meshes\armor\thievesguild\f\bootleader_1.nif
+Data\meshes\armor\thievesguild\f\bootsvariantgeneric_0.nif
+Data\meshes\armor\thievesguild\f\bootsvariantgeneric_1.nif
+Data\meshes\armor\thievesguild\f\boots_0.nif
+Data\meshes\armor\thievesguild\f\boots_1.nif
+Data\meshes\armor\thievesguild\f\bracersleader_0.nif
+Data\meshes\armor\thievesguild\f\bracersleader_1.nif
+Data\meshes\armor\thievesguild\f\bracersvariant_0.nif
+Data\meshes\armor\thievesguild\f\bracersvariant_1.nif
+Data\meshes\armor\thievesguild\f\bracers_0.nif
+Data\meshes\armor\thievesguild\f\bracers_1.nif
+Data\meshes\Armor\ThievesGuild\F\GlovesKarliah_0.nif
+Data\meshes\Armor\ThievesGuild\F\GlovesKarliah_1.nif
+Data\meshes\armor\thievesguild\f\shoeskarliah_0.nif
+Data\meshes\armor\thievesguild\f\shoeskarliah_1.nif
+Data\meshes\armor\thievesguild\f\torsokarliah_0.nif
+Data\meshes\armor\thievesguild\f\torsokarliah_1.nif
+Data\meshes\armor\thievesguild\f\torsoleader_0.nif
+Data\meshes\armor\thievesguild\f\torsoleader_1.nif
+Data\meshes\armor\thievesguild\f\torsovariantgeneric_0.nif
+Data\meshes\armor\thievesguild\f\torsovariantgeneric_1.nif
+Data\meshes\armor\thievesguild\f\torso_0.nif
+Data\meshes\armor\thievesguild\f\torso_1.nif
+Data\meshes\armor\travel clothes\armor\boiledleatherf_0.nif
+Data\meshes\armor\travel clothes\armor\boiledleatherf_1.nif
+Data\Meshes\armor\travel clothes\armor\Chainmail1f_0.nif
+Data\Meshes\armor\travel clothes\armor\Chainmail1f_1.nif
+Data\Meshes\armor\travel clothes\armor\chainmail2f_0.nif
+Data\Meshes\armor\travel clothes\armor\chainmail2f_1.nif
+Data\Meshes\armor\travel clothes\armor\chainmail3f_0.nif
+Data\Meshes\armor\travel clothes\armor\chainmail3f_1.nif
+Data\Meshes\armor\travel clothes\armor\nordicironf_0.nif
+Data\Meshes\armor\travel clothes\armor\nordicironf_1.nif
+Data\Meshes\armor\travel clothes\armor\oiledchainmail1f_0.nif
+Data\Meshes\armor\travel clothes\armor\oiledchainmail1f_1.nif
+Data\Meshes\armor\travel clothes\armor\oiledchainmail2f_0.nif
+Data\Meshes\armor\travel clothes\armor\oiledchainmail2f_1.nif
+Data\meshes\armor\travel clothes\armor\robediron2f_0.nif
+Data\meshes\armor\travel clothes\armor\robediron2f_1.nif
+Data\meshes\armor\travel clothes\armor\robedironf_0.nif
+Data\meshes\armor\travel clothes\armor\robedironf_1.nif
+Data\Meshes\armor\travel clothes\beltedrobe\1beltedrobef_0.nif
+Data\Meshes\armor\travel clothes\beltedrobe\1beltedrobef_1.nif
+Data\Meshes\armor\travel clothes\beltedrobe\1beltedrobenhf_0.nif
+Data\Meshes\armor\travel clothes\beltedrobe\1beltedrobenhf_1.nif
+Data\Meshes\armor\travel clothes\beltedrobe\2beltedrobef_0.nif
+Data\Meshes\armor\travel clothes\beltedrobe\2beltedrobef_1.nif
+Data\Meshes\armor\travel clothes\beltedrobe\2beltedrobenhf_0.nif
+Data\Meshes\armor\travel clothes\beltedrobe\2beltedrobenhf_1.nif
+Data\Meshes\armor\travel clothes\beltedrobe\3beltedrobef_0.nif
+Data\Meshes\armor\travel clothes\beltedrobe\3beltedrobef_1.nif
+Data\Meshes\armor\travel clothes\beltedrobe\3beltedrobenhf_0.nif
+Data\Meshes\armor\travel clothes\beltedrobe\3beltedrobenhf_1.nif
+Data\Meshes\armor\travel clothes\beltedrobe\4beltedrobef_0.nif
+Data\Meshes\armor\travel clothes\beltedrobe\4beltedrobef_1.nif
+Data\Meshes\armor\travel clothes\beltedrobe\4beltedrobenhf_0.nif
+Data\Meshes\armor\travel clothes\beltedrobe\4beltedrobenhf_1.nif
+Data\Meshes\armor\travel clothes\beltedrobe\5beltedrobef_0.nif
+Data\Meshes\armor\travel clothes\beltedrobe\5beltedrobef_1.nif
+Data\Meshes\armor\travel clothes\beltedrobe\5beltedrobenhf_0.nif
+Data\Meshes\armor\travel clothes\beltedrobe\5beltedrobenhf_1.nif
+Data\Meshes\armor\travel clothes\clothes\1clothesaf_0.nif
+Data\Meshes\armor\travel clothes\clothes\1clothesaf_1.nif
+Data\Meshes\armor\travel clothes\clothes\1clothesbf_0.nif
+Data\Meshes\armor\travel clothes\clothes\1clothesbf_1.nif
+Data\Meshes\armor\travel clothes\clothes\1clothesf_0.nif
+Data\Meshes\armor\travel clothes\clothes\1clothesf_1.nif
+Data\Meshes\armor\travel clothes\clothes\2bclothesf_0.nif
+Data\Meshes\armor\travel clothes\clothes\2bclothesf_1.nif
+Data\Meshes\armor\travel clothes\clothes\2clothesf_0.nif
+Data\Meshes\armor\travel clothes\clothes\2clothesf_1.nif
+Data\Meshes\armor\travel clothes\clothes\3clothesf_0.nif
+Data\Meshes\armor\travel clothes\clothes\3clothesf_1.nif
+Data\Meshes\armor\travel clothes\clothes\4clothesf_0.nif
+Data\Meshes\armor\travel clothes\clothes\4clothesf_1.nif
+Data\Meshes\armor\travel clothes\clothes\5aclothesf_0.nif
+Data\Meshes\armor\travel clothes\clothes\5aclothesf_1.nif
+Data\Meshes\armor\travel clothes\clothes\5clothesf_0.nif
+Data\Meshes\armor\travel clothes\clothes\5clothesf_1.nif
+Data\Meshes\armor\travel clothes\clothes\6aclothesf_0.nif
+Data\Meshes\armor\travel clothes\clothes\6aclothesf_1.nif
+Data\Meshes\armor\travel clothes\clothes\6bclothesf_0.nif
+Data\Meshes\armor\travel clothes\clothes\6bclothesf_1.nif
+Data\Meshes\armor\travel clothes\clothes\7clothesf_0.nif
+Data\Meshes\armor\travel clothes\clothes\7clothesf_1.nif
+Data\Meshes\armor\travel clothes\clothes\torso2f_0.nif
+Data\Meshes\armor\travel clothes\clothes\torso2f_1.nif
+Data\Meshes\armor\travel clothes\clothes\torsof_0.nif
+Data\Meshes\armor\travel clothes\clothes\torsof_1.nif
+Data\Meshes\armor\travel clothes\new robes\2hrobesf_0.nif
+Data\Meshes\armor\travel clothes\new robes\2hrobesf_1.nif
+Data\Meshes\armor\travel clothes\new robes\3arobesf_0.nif
+Data\Meshes\armor\travel clothes\new robes\3arobesf_1.nif
+Data\Meshes\armor\travel clothes\new robes\3brobesf_0.nif
+Data\Meshes\armor\travel clothes\new robes\3brobesf_1.nif
+Data\Meshes\armor\travel clothes\new robes\3crobesf_0.nif
+Data\Meshes\armor\travel clothes\new robes\3crobesf_1.nif
+Data\Meshes\armor\travel clothes\new robes\3hrobesf_0.nif
+Data\Meshes\armor\travel clothes\new robes\3hrobesf_1.nif
+Data\Meshes\armor\travel clothes\new robes\3robesf_0.nif
+Data\Meshes\armor\travel clothes\new robes\3robesf_1.nif
+Data\Meshes\armor\travel clothes\new robes\6arobesf_0.nif
+Data\Meshes\armor\travel clothes\new robes\6arobesf_1.nif
+Data\Meshes\armor\travel clothes\new robes\6crobesf_0.nif
+Data\Meshes\armor\travel clothes\new robes\6crobesf_1.nif
+Data\Meshes\armor\travel clothes\new robes\6drobesf_0.nif
+Data\Meshes\armor\travel clothes\new robes\6drobesf_1.nif
+Data\Meshes\armor\travel clothes\new robes\6robesf_0.nif
+Data\Meshes\armor\travel clothes\new robes\6robesf_1.nif
+Data\Meshes\armor\travel clothes\new variants\1cclothesf_0.nif
+Data\Meshes\armor\travel clothes\new variants\1cclothesf_1.nif
+Data\Meshes\armor\travel clothes\new variants\1dclothesf_0.nif
+Data\Meshes\armor\travel clothes\new variants\1dclothesf_1.nif
+Data\Meshes\armor\travel clothes\new variants\1fclothesf_0.nif
+Data\Meshes\armor\travel clothes\new variants\1fclothesf_1.nif
+Data\Meshes\armor\travel clothes\new variants\1gclothesf_0.nif
+Data\Meshes\armor\travel clothes\new variants\1gclothesf_1.nif
+Data\Meshes\armor\travel clothes\new variants\1hclothesf_0.nif
+Data\Meshes\armor\travel clothes\new variants\1hclothesf_1.nif
+Data\Meshes\armor\travel clothes\new variants\1iclothesf_0.nif
+Data\Meshes\armor\travel clothes\new variants\1iclothesf_1.nif
+Data\Meshes\armor\travel clothes\new variants\1jclothesf_0.nif
+Data\Meshes\armor\travel clothes\new variants\1jclothesf_1.nif
+Data\Meshes\armor\travel clothes\new variants\3aclothesf_0.nif
+Data\Meshes\armor\travel clothes\new variants\3aclothesf_1.nif
+Data\Meshes\armor\travel clothes\new variants\3bclothesf_0.nif
+Data\Meshes\armor\travel clothes\new variants\3bclothesf_1.nif
+Data\Meshes\armor\travel clothes\new variants\3cclothesf_0.nif
+Data\Meshes\armor\travel clothes\new variants\3cclothesf_1.nif
+Data\meshes\armor\travel clothes\new variants\5bclothesf_0.nif
+Data\meshes\armor\travel clothes\new variants\5bclothesf_1.nif
+Data\meshes\armor\travel clothes\new variants\5cclothesf_0.nif
+Data\meshes\armor\travel clothes\new variants\5cclothesf_1.nif
+Data\meshes\armor\travel clothes\new variants\5dclothesf_0.nif
+Data\meshes\armor\travel clothes\new variants\5dclothesf_1.nif
+Data\meshes\armor\travel clothes\new variants\5eclothesf_0.nif
+Data\meshes\armor\travel clothes\new variants\5eclothesf_1.nif
+Data\meshes\armor\travel clothes\new variants\5fclothesf_0.nif
+Data\meshes\armor\travel clothes\new variants\5fclothesf_1.nif
+Data\meshes\armor\travel clothes\new variants\Chainmailhidedarkf_0.nif
+Data\meshes\armor\travel clothes\new variants\Chainmailhidedarkf_1.nif
+Data\meshes\armor\travel clothes\new variants\chainmailhidef_0.nif
+Data\meshes\armor\travel clothes\new variants\chainmailhidef_1.nif
+Data\Meshes\armor\travel clothes\new variants\mineraclothesf_0.nif
+Data\Meshes\armor\travel clothes\new variants\mineraclothesf_1.nif
+Data\Meshes\armor\travel clothes\new variants\minerbclothesf_0.nif
+Data\Meshes\armor\travel clothes\new variants\minerbclothesf_1.nif
+Data\Meshes\armor\travel clothes\new variants\minercclothesf_0.nif
+Data\Meshes\armor\travel clothes\new variants\minercclothesf_1.nif
+Data\Meshes\armor\travel clothes\new variants\minerdclothesf_0.nif
+Data\Meshes\armor\travel clothes\new variants\minerdclothesf_1.nif
+Data\Meshes\armor\travel clothes\new variants\torso3f_0.nif
+Data\Meshes\armor\travel clothes\new variants\torso3f_1.nif
+Data\Meshes\armor\travel clothes\new variants\torso4f_0.nif
+Data\Meshes\armor\travel clothes\new variants\torso4f_1.nif
+Data\Meshes\armor\travel clothes\new variants\torso5f_0.nif
+Data\Meshes\armor\travel clothes\new variants\torso5f_1.nif
+Data\Meshes\armor\travel clothes\new variants\torso6f_0.nif
+Data\Meshes\armor\travel clothes\new variants\torso6f_1.nif
+Data\Meshes\armor\travel clothes\new variants\torso7f_0.nif
+Data\Meshes\armor\travel clothes\new variants\torso7f_1.nif
+Data\Meshes\armor\travel clothes\quiltedrobe\1quiltedtunicf_0.nif
+Data\Meshes\armor\travel clothes\quiltedrobe\1quiltedtunicf_1.nif
+Data\Meshes\armor\travel clothes\quiltedrobe\2bquiltedtunicf_0.nif
+Data\Meshes\armor\travel clothes\quiltedrobe\2bquiltedtunicf_1.nif
+Data\Meshes\armor\travel clothes\quiltedrobe\2quiltedtunicf_0.nif
+Data\Meshes\armor\travel clothes\quiltedrobe\2quiltedtunicf_1.nif
+Data\Meshes\armor\travel clothes\quiltedrobe\3clothesf_0.nif
+Data\Meshes\armor\travel clothes\quiltedrobe\3clothesf_1.nif
+Data\Meshes\armor\travel clothes\quiltedrobe\4bclothesf_0.nif
+Data\Meshes\armor\travel clothes\quiltedrobe\4bclothesf_1.nif
+Data\Meshes\armor\travel clothes\quiltedrobe\4clothesf_0.nif
+Data\Meshes\armor\travel clothes\quiltedrobe\4clothesf_1.nif
+Data\Meshes\armor\travel clothes\quiltedrobe\5clothesf_0.nif
+Data\Meshes\armor\travel clothes\quiltedrobe\5clothesf_1.nif
+Data\Meshes\armor\travel clothes\quiltedrobe\6bclothesf_0.nif
+Data\Meshes\armor\travel clothes\quiltedrobe\6bclothesf_1.nif
+Data\Meshes\armor\travel clothes\quiltedrobe\6clothesf_0.nif
+Data\Meshes\armor\travel clothes\quiltedrobe\6clothesf_1.nif
+Data\Meshes\armor\travel clothes\robes\16hcuirassmediumf_0.nif
+Data\Meshes\armor\travel clothes\robes\16hcuirassmediumf_1.nif
+Data\Meshes\armor\travel clothes\robes\2robesf_0.nif
+Data\Meshes\armor\travel clothes\robes\2robesf_1.nif
+Data\Meshes\armor\travel clothes\robes\3hrobesf_0.nif
+Data\Meshes\armor\travel clothes\robes\3hrobesf_1.nif
+Data\Meshes\armor\travel clothes\robes\3robesf_0.nif
+Data\Meshes\armor\travel clothes\robes\3robesf_1.nif
+Data\Meshes\armor\travel clothes\robes\4hrobesf_0.nif
+Data\Meshes\armor\travel clothes\robes\4hrobesf_1.nif
+Data\Meshes\armor\travel clothes\robes\4robesf_0.nif
+Data\Meshes\armor\travel clothes\robes\4robesf_1.nif
+Data\Meshes\armor\travel clothes\robes\5robesf_0.nif
+Data\Meshes\armor\travel clothes\robes\5robesf_1.nif
+Data\Meshes\armor\travel clothes\robes\6brobesf_0.nif
+Data\Meshes\armor\travel clothes\robes\6brobesf_1.nif
+Data\Meshes\armor\travel clothes\robes\6robesf_0.nif
+Data\Meshes\armor\travel clothes\robes\6robesf_1.nif
+Data\Meshes\armor\travel clothes\robes\6rrobesf_0.nif
+Data\Meshes\armor\travel clothes\robes\6rrobesf_1.nif
+Data\Meshes\armor\travel clothes\robes\7hrobesf_0.nif
+Data\Meshes\armor\travel clothes\robes\7hrobesf_1.nif
+Data\Meshes\armor\travel clothes\robes\7robesf_0.nif
+Data\Meshes\armor\travel clothes\robes\7robesf_1.nif
+Data\meshes\armor\troll hunter by hothtrooper44\bootsf_0.nif
+Data\meshes\armor\troll hunter by hothtrooper44\bootsf_1.nif
+Data\meshes\armor\troll hunter by hothtrooper44\cave troll hunter by hothtrooper44f_0.nif
+Data\meshes\armor\troll hunter by hothtrooper44\cave troll hunter by hothtrooper44f_1.nif
+Data\meshes\armor\troll hunter by hothtrooper44\cavebootsf_0.nif
+Data\meshes\armor\troll hunter by hothtrooper44\cavebootsf_1.nif
+Data\meshes\armor\troll hunter by hothtrooper44\caveglovesf_0.nif
+Data\meshes\armor\troll hunter by hothtrooper44\caveglovesf_1.nif
+Data\meshes\armor\troll hunter by hothtrooper44\glovesf_0.nif
+Data\meshes\armor\troll hunter by hothtrooper44\glovesf_1.nif
+Data\meshes\armor\troll hunter by hothtrooper44\troll hunter by hothtrooper44f_0.nif
+Data\meshes\armor\troll hunter by hothtrooper44\troll hunter by hothtrooper44f_1.nif
+Data\meshes\armor\vagabond\m\vagabondboots2f_0.nif
+Data\meshes\armor\vagabond\m\vagabondboots2f_1.nif
+Data\meshes\armor\vagabond\m\vagabondbootsf_0.nif
+Data\meshes\armor\vagabond\m\vagabondbootsf_1.nif
+Data\meshes\armor\vagabond\m\vagabondgauntlets2f_0.nif
+Data\meshes\armor\vagabond\m\vagabondgauntlets2f_1.nif
+Data\meshes\armor\vagabond\m\vagabondgauntletsf_0.nif
+Data\meshes\armor\vagabond\m\vagabondgauntletsf_1.nif
+Data\meshes\armor\vagabond\m\vagabondgauntletsgreyf_0.nif
+Data\meshes\armor\vagabond\m\vagabondgauntletsgreyf_1.nif
+Data\meshes\armor\vagabond\m\vagabondtorsofgrey_0.nif
+Data\meshes\armor\vagabond\m\vagabondtorsofgrey_1.nif
+Data\meshes\armor\vagabond\m\vagabondtorsofleather_0.nif
+Data\meshes\armor\vagabond\m\vagabondtorsofleather_1.nif
+Data\meshes\armor\vagabond\m\vagabondtorsof_0.nif
+Data\meshes\armor\vagabond\m\vagabondtorsof_1.nif
+Data\meshes\armor\vanguard\bootsf_0.nif
+Data\meshes\armor\vanguard\bootsf_1.nif
+Data\meshes\armor\vanguard\glovesf_0.nif
+Data\meshes\armor\vanguard\glovesf_1.nif
+Data\meshes\armor\vanguard\vanguardfemale_0.nif
+Data\meshes\armor\vanguard\vanguardfemale_1.nif
+Data\meshes\armor\viking\robef_0.nif
+Data\meshes\armor\viking\robef_1.nif
+Data\meshes\armor\viking\vikinglightf_0.nif
+Data\meshes\armor\viking\vikinglightf_1.nif
+Data\meshes\armor\warcheif\f\torsoskull_0.nif
+Data\meshes\armor\warcheif\f\torsoskull_1.nif
+Data\meshes\armor\warcheif\f\torso_0.nif
+Data\meshes\armor\warcheif\f\torso_1.nif
+Data\meshes\armor\warcheif\f\warcheifboots_0.nif
+Data\meshes\armor\warcheif\f\warcheifboots_1.nif
+Data\meshes\armor\warcheif\f\warcheifgloves_0.nif
+Data\meshes\armor\warcheif\f\warcheifgloves_1.nif
+Data\meshes\armor\wolf\1stPersonBodyF_0.nif
+Data\meshes\armor\wolf\1stPersonBodyF_1.nif
+Data\meshes\armor\wolf\bodyf_0.nif
+Data\meshes\armor\wolf\bodyf_1.nif
+Data\meshes\clothes\archmage\f\1stPersonArchmageRobesF_0.nif
+Data\meshes\clothes\archmage\f\1stPersonArchmageRobesF_1.nif
+Data\meshes\clothes\archmage\f\archmagebootsf_0.nif
+Data\meshes\clothes\archmage\f\archmagebootsf_1.nif
+Data\meshes\clothes\archmage\f\archmagehoodf_0.nif
+Data\meshes\clothes\archmage\f\archmagehoodf_1.nif
+Data\meshes\clothes\archmage\f\archmagehoodf_arg_0.nif
+Data\meshes\clothes\archmage\f\archmagehoodf_arg_1.nif
+Data\meshes\clothes\archmage\f\archmagehoodf_kha_0.nif
+Data\meshes\clothes\archmage\f\archmagehoodf_kha_1.nif
+Data\meshes\clothes\archmage\f\archmagehoodf_orc_0.nif
+Data\meshes\clothes\archmage\f\archmagehoodf_orc_1.nif
+Data\meshes\clothes\archmage\f\archmagerobesf_0.nif
+Data\meshes\clothes\archmage\f\archmagerobesf_1.nif
+Data\meshes\clothes\barkeeper\f\shoes_0.nif
+Data\meshes\clothes\barkeeper\f\shoes_1.nif
+Data\meshes\clothes\barkeeper\f\torso_0.nif
+Data\meshes\clothes\barkeeper\f\torso_1.nif
+Data\meshes\clothes\beggarclothes\1stpersontorsof_0.nif
+Data\meshes\clothes\beggarclothes\1stpersontorsof_1.nif
+Data\meshes\clothes\beggarclothes\bootsf_0.nif
+Data\meshes\clothes\beggarclothes\bootsf_1.nif
+Data\meshes\clothes\beggarclothes\torsof_0.nif
+Data\meshes\clothes\beggarclothes\torsof_1.nif
+Data\meshes\clothes\blacksmith\f\1stPersonTorso_0.nif
+Data\meshes\clothes\blacksmith\f\1stPersonTorso_1.nif
+Data\meshes\clothes\blacksmith\f\shoes_0.nif
+Data\meshes\clothes\blacksmith\f\shoes_1.nif
+Data\meshes\clothes\blacksmith\f\torso_0.nif
+Data\meshes\clothes\blacksmith\f\torso_1.nif
+Data\meshes\clothes\chef\f\1stpersonchef_0.nif
+Data\meshes\clothes\chef\f\1stpersonchef_1.nif
+Data\meshes\clothes\chef\f\1stpersontorso_0.nif
+Data\meshes\clothes\chef\f\1stpersontorso_1.nif
+Data\meshes\clothes\chef\f\chef_0.nif
+Data\meshes\clothes\chef\f\chef_1.nif
+Data\meshes\Clothes\Emperor\1stPersonEmperorOutfitFF_0.nif
+Data\meshes\Clothes\Emperor\1stPersonEmperorOutfitFF_1.nif
+Data\meshes\clothes\farmclothes01\1stpersontorsof_0.nif
+Data\meshes\clothes\farmclothes01\1stpersontorsof_1.nif
+Data\meshes\clothes\farmclothes01\shoesf_0.nif
+Data\meshes\clothes\farmclothes01\shoesf_1.nif
+Data\meshes\clothes\farmclothes01\torsof_0.nif
+Data\meshes\clothes\farmclothes01\torsof_1.nif
+Data\meshes\clothes\farmclothes02\f\1stpersondress_0.nif
+Data\meshes\clothes\farmclothes02\f\1stpersondress_1.nif
+Data\meshes\clothes\farmclothes02\f\dress_0.nif
+Data\meshes\clothes\farmclothes02\f\dress_1.nif
+Data\meshes\clothes\farmclothes02\f\shoes_0.nif
+Data\meshes\clothes\farmclothes02\f\shoes_1.nif
+Data\meshes\clothes\farmclothes03\1stpersonfarmerrobef_0.nif
+Data\meshes\clothes\farmclothes03\1stpersonfarmerrobef_1.nif
+Data\meshes\clothes\farmclothes03\farmerglovesf_0.nif
+Data\meshes\clothes\farmclothes03\farmerglovesf_1.nif
+Data\meshes\clothes\farmclothes03\farmerrobefplus_0.nif
+Data\meshes\clothes\farmclothes03\farmerrobefplus_1.nif
+Data\meshes\clothes\farmclothes03\farmerrobef_0.nif
+Data\meshes\clothes\farmclothes03\farmerrobef_1.nif
+Data\meshes\clothes\farmclothes03\farmershoesf_0.nif
+Data\meshes\clothes\farmclothes03\farmershoesf_1.nif
+Data\meshes\clothes\farmclothes04\1stPersonrobef_0.nif
+Data\meshes\clothes\farmclothes04\1stPersonrobef_1.nif
+Data\meshes\clothes\farmclothes04\bootsf_0.nif
+Data\meshes\clothes\farmclothes04\bootsf_1.nif
+Data\meshes\clothes\farmclothes04\robef_0.nif
+Data\meshes\clothes\farmclothes04\robef_1.nif
+Data\meshes\clothes\fineclothes01\1stPersonOutfitF_0.nif
+Data\meshes\clothes\fineclothes01\1stPersonOutfitF_1.nif
+Data\meshes\clothes\fineclothes01\bootsf_0.nif
+Data\meshes\clothes\fineclothes01\bootsf_1.nif
+Data\meshes\clothes\fineclothes01\outfitf_0.nif
+Data\meshes\clothes\fineclothes01\outfitf_1.nif
+Data\meshes\clothes\fineclothes02\1stPersonOutfitF_0.nif
+Data\meshes\clothes\fineclothes02\1stPersonOutfitF_1.nif
+Data\meshes\clothes\fineclothes02\bootsf_0.nif
+Data\meshes\clothes\fineclothes02\bootsf_1.nif
+Data\meshes\clothes\fineclothes02\outfitf_0.nif
+Data\meshes\clothes\fineclothes02\outfitf_1.nif
+Data\meshes\clothes\forswornarmor\1stpersonforswornarmorf_0.nif
+Data\meshes\clothes\forswornarmor\1stpersonforswornarmorf_1.nif
+Data\meshes\clothes\forswornarmor\1stpersonforsworngauntletsf_0.nif
+Data\meshes\clothes\forswornarmor\1stpersonforsworngauntletsf_1.nif
+Data\meshes\clothes\forswornarmor\forswornarmorf_0.nif
+Data\meshes\clothes\forswornarmor\forswornarmorf_1.nif
+Data\meshes\clothes\forswornarmor\forswornbootsf_0.nif
+Data\meshes\clothes\forswornarmor\forswornbootsf_1.nif
+Data\meshes\clothes\graybeardrobe\1stPersonGreybeardrobeF_0.nif
+Data\meshes\clothes\graybeardrobe\1stPersonGreybeardrobeF_1.nif
+Data\meshes\clothes\graybeardrobe\greybeardbootsf_0.nif
+Data\meshes\clothes\graybeardrobe\greybeardbootsf_1.nif
+Data\meshes\clothes\graybeardrobe\greybeardrobef_0.nif
+Data\meshes\clothes\graybeardrobe\greybeardrobef_1.nif
+Data\meshes\clothes\jester\1stPersonJesterF_0.nif
+Data\meshes\clothes\jester\1stPersonJesterF_1.nif
+Data\meshes\clothes\jester\jesterbootsf_0.nif
+Data\meshes\clothes\jester\jesterbootsf_1.nif
+Data\meshes\clothes\jester\jesterf_0.nif
+Data\meshes\clothes\jester\jesterf_1.nif
+Data\meshes\clothes\jester\jesterglovesf_0.nif
+Data\meshes\clothes\jester\jesterglovesf_1.nif
+Data\meshes\clothes\mageapprentice\1stpersonMageApprenticeRobesF_0.nif
+Data\meshes\clothes\mageapprentice\1stpersonMageApprenticeRobesF_1.nif
+Data\meshes\clothes\mageapprentice\mageapprenticebootsf_0.nif
+Data\meshes\clothes\mageapprentice\mageapprenticebootsf_1.nif
+Data\meshes\clothes\mageapprentice\mageapprenticehoodf_0.nif
+Data\meshes\clothes\mageapprentice\mageapprenticehoodf_1.nif
+Data\meshes\clothes\mageapprentice\mageapprenticehoodf_arg_0.nif
+Data\meshes\clothes\mageapprentice\mageapprenticehoodf_arg_1.nif
+Data\meshes\clothes\mageapprentice\mageapprenticehoodf_orc_0.nif
+Data\meshes\clothes\mageapprentice\mageapprenticehoodf_orc_1.nif
+Data\meshes\clothes\mageapprentice\mageapprenticerobesf_0.nif
+Data\meshes\clothes\mageapprentice\mageapprenticerobesf_1.nif
+Data\meshes\clothes\magejourneyman\1stPersonMageJourneymanRobesF_0.nif
+Data\meshes\clothes\magejourneyman\1stPersonMageJourneymanRobesF_1.nif
+Data\meshes\clothes\magejourneyman\magejourneymanrobesf_0.nif
+Data\meshes\clothes\magejourneyman\magejourneymanrobesf_1.nif
+Data\meshes\clothes\merchantclothes\1stpersontorsof_0.nif
+Data\meshes\clothes\merchantclothes\1stpersontorsof_1.nif
+Data\meshes\clothes\merchantclothes\bootsf_0.nif
+Data\meshes\clothes\merchantclothes\bootsf_1.nif
+Data\meshes\clothes\merchantclothes\torsof_0.nif
+Data\meshes\clothes\merchantclothes\torsof_1.nif
+Data\meshes\clothes\minerclothes\1stpersonminerclothesf_0.nif
+Data\meshes\clothes\minerclothes\1stpersonminerclothesf_1.nif
+Data\meshes\clothes\minerclothes\minerclothesf_0.nif
+Data\meshes\clothes\minerclothes\minerclothesf_1.nif
+Data\meshes\clothes\monk\1stPersonMonkRobes_F_0.nif
+Data\meshes\clothes\monk\1stPersonMonkRobes_F_1.nif
+Data\meshes\clothes\monk\1stPersonMonkVariantOutfitF_0.nif
+Data\meshes\clothes\monk\1stPersonMonkVariantOutfitF_1.nif
+Data\meshes\clothes\monk\1stPersonVaerminaRobesF_0.nif
+Data\meshes\clothes\monk\1stPersonVaerminaRobesF_1.nif
+Data\meshes\clothes\monk\monkboots_f_0.nif
+Data\meshes\clothes\monk\monkboots_f_1.nif
+Data\meshes\clothes\monk\monkhood_f_0.nif
+Data\meshes\clothes\monk\monkhood_f_1.nif
+Data\meshes\clothes\monk\monkhood_f_arg_0.nif
+Data\meshes\clothes\monk\monkhood_f_arg_1.nif
+Data\meshes\clothes\monk\monkrobes_f_0.nif
+Data\meshes\clothes\monk\monkrobes_f_1.nif
+Data\meshes\clothes\monk\monkvarianthoodf_0.nif
+Data\meshes\clothes\monk\monkvarianthoodf_1.nif
+Data\meshes\clothes\monk\monkvarianthoodf_arg_0.nif
+Data\meshes\clothes\monk\monkvarianthoodf_arg_1.nif
+Data\meshes\clothes\monk\monkvarianthood_khaf_0.nif
+Data\meshes\clothes\monk\monkvarianthood_khaf_1.nif
+Data\meshes\clothes\monk\monkvariantoutfitf_0.nif
+Data\meshes\clothes\monk\monkvariantoutfitf_1.nif
+Data\meshes\clothes\monk\vaerminarobesf_0.nif
+Data\meshes\clothes\monk\vaerminarobesf_1.nif
+Data\meshes\clothes\necromancer\1stPersonNecromancerRobes_F_0.nif
+Data\meshes\clothes\necromancer\1stPersonNecromancerRobes_F_1.nif
+Data\meshes\clothes\necromancer\necromancerboots_f_0.nif
+Data\meshes\clothes\necromancer\necromancerboots_f_1.nif
+Data\meshes\clothes\necromancer\necromancerhood_f_0.nif
+Data\meshes\clothes\necromancer\necromancerhood_f_1.nif
+Data\meshes\clothes\necromancer\necromancerhood_f_arg_0.nif
+Data\meshes\clothes\necromancer\necromancerhood_f_arg_1.nif
+Data\meshes\clothes\necromancer\necromancerrobes_f_0.nif
+Data\meshes\clothes\necromancer\necromancerrobes_f_1.nif
+Data\meshes\clothes\nocturnal\outfitf_0.nif
+Data\meshes\clothes\nocturnal\outfitf_1.nif
+Data\meshes\clothes\prisoner\1stpersonprisonerclothes_f_0.nif
+Data\meshes\clothes\prisoner\1stpersonprisonerclothes_f_1.nif
+Data\meshes\clothes\prisoner\1stpersonprisonerrags_f_0.nif
+Data\meshes\clothes\prisoner\1stpersonprisonerrags_f_1.nif
+Data\meshes\clothes\prisoner\prisonerclothes_f_0.nif
+Data\meshes\clothes\prisoner\prisonerclothes_f_1.nif
+Data\meshes\clothes\prisoner\prisonercuffsf_0.nif
+Data\meshes\clothes\prisoner\prisonercuffsf_1.nif
+Data\meshes\clothes\prisoner\prisonershoes_f_0.nif
+Data\meshes\clothes\prisoner\prisonershoes_f_1.nif
+Data\meshes\clothes\psiijic\1stPersonPsiijicRobesF_0.nif
+Data\meshes\clothes\psiijic\1stPersonPsiijicRobesF_1.nif
+Data\meshes\clothes\psiijic\psiijicglovesf_0.nif
+Data\meshes\clothes\psiijic\psiijicglovesf_1.nif
+Data\meshes\clothes\psiijic\psiijicrobesf_0.nif
+Data\meshes\clothes\psiijic\psiijicrobesf_1.nif
+Data\meshes\clothes\redguard\1stPersonRedguardOutfitf_0.nif
+Data\meshes\clothes\redguard\1stPersonRedguardOutfitf_1.nif
+Data\meshes\clothes\redguard\redguardhoodfarg_0.nif
+Data\meshes\clothes\redguard\redguardhoodfarg_1.nif
+Data\meshes\clothes\redguard\redguardhoodfkha_0.nif
+Data\meshes\clothes\redguard\redguardhoodfkha_1.nif
+Data\meshes\clothes\redguard\redguardhoodf_0.nif
+Data\meshes\clothes\redguard\redguardhoodf_1.nif
+Data\meshes\clothes\redguard\redguardoutfitf_0.nif
+Data\meshes\clothes\redguard\redguardoutfitf_1.nif
+Data\meshes\clothes\robedarkbrotherhood\female\1stpersondbglovesarg_0.nif
+Data\meshes\clothes\robedarkbrotherhood\female\1stpersondbglovesarg_1.nif
+Data\meshes\clothes\robedarkbrotherhood\female\1stpersondbgloves_0.nif
+Data\meshes\clothes\robedarkbrotherhood\female\1stpersondbgloves_1.nif
+Data\meshes\clothes\robedarkbrotherhood\female\1stPersonDBTorso_0.nif
+Data\meshes\clothes\robedarkbrotherhood\female\1stPersonDBTorso_1.nif
+Data\meshes\clothes\robedarkbrotherhood\female\dbboots_0.nif
+Data\meshes\clothes\robedarkbrotherhood\female\dbboots_1.nif
+Data\meshes\clothes\robedarkbrotherhood\female\dbglovesarg_0.nif
+Data\meshes\clothes\robedarkbrotherhood\female\dbglovesarg_1.nif
+Data\meshes\clothes\robedarkbrotherhood\female\dbgloves_0.nif
+Data\meshes\clothes\robedarkbrotherhood\female\dbgloves_1.nif
+Data\meshes\clothes\robedarkbrotherhood\female\dbtorso_0.nif
+Data\meshes\clothes\robedarkbrotherhood\female\dbtorso_1.nif
+Data\meshes\clothes\robemythicdawn\1stPersonMDRobe_F_0.nif
+Data\meshes\clothes\robemythicdawn\1stPersonMDRobe_F_1.nif
+Data\meshes\clothes\robemythicdawn\mdrobe_f_0.nif
+Data\meshes\clothes\robemythicdawn\mdrobe_f_1.nif
+Data\meshes\clothes\robemythicdawn\mdshoes_f_0.nif
+Data\meshes\clothes\robemythicdawn\mdshoes_f_1.nif
+Data\meshes\clothes\thalmor\1stPersonThalmorGlovesF_0.nif
+Data\meshes\clothes\thalmor\1stPersonThalmorGlovesF_1.nif
+Data\meshes\clothes\thalmor\1stPersonThalmorRobesF_0.nif
+Data\meshes\clothes\thalmor\1stPersonThalmorRobesF_1.nif
+Data\meshes\clothes\thalmor\thalmorglovesf_0.nif
+Data\meshes\clothes\thalmor\thalmorglovesf_1.nif
+Data\meshes\clothes\thalmor\thalmorrobesf_0.nif
+Data\meshes\clothes\thalmor\thalmorrobesf_1.nif
+Data\meshes\clothes\warlock\1stPersonWarlockRobes_F_0.nif
+Data\meshes\clothes\warlock\1stPersonWarlockRobes_F_1.nif
+Data\meshes\clothes\warlock\warlockboots_f_0.nif
+Data\meshes\clothes\warlock\warlockboots_f_1.nif
+Data\meshes\clothes\warlock\warlockhood_f_0.nif
+Data\meshes\clothes\warlock\warlockhood_f_1.nif
+Data\meshes\clothes\warlock\warlockhood_f_arg_0.nif
+Data\meshes\clothes\warlock\warlockhood_f_arg_1.nif
+Data\meshes\clothes\warlock\warlockrobes_f_0.nif
+Data\meshes\clothes\warlock\warlockrobes_f_1.nif
+Data\meshes\clothes\weddingdress\1stPersonOutfitF_0.nif
+Data\meshes\clothes\weddingdress\1stPersonOutfitF_1.nif
+Data\meshes\clothes\weddingdress\outfitf_0.nif
+Data\meshes\clothes\weddingdress\outfitf_1.nif
+Data\meshes\clothes\weddingdress\sandalsf_0.nif
+Data\meshes\clothes\weddingdress\sandalsf_1.nif
+Data\meshes\clothes\wench\1stpersonwenchoutfitf_0.nif
+Data\meshes\clothes\wench\1stpersonwenchoutfitf_1.nif
+Data\meshes\clothes\wench\wenchoutfitbootsf_0.nif
+Data\meshes\clothes\wench\wenchoutfitbootsf_1.nif
+Data\meshes\clothes\wench\wenchoutfitf_0.nif
+Data\meshes\clothes\wench\wenchoutfitf_1.nif
+Data\meshes\clothes\wounds\woundsarivanya_0.nif
+Data\meshes\clothes\wounds\woundsarivanya_1.nif
+Data\meshes\clothes\wounds\woundsusanna_0.nif
+Data\meshes\clothes\wounds\woundsusanna_1.nif
+Data\meshes\clothes\yarlclothes02\1stPersonOutfitF_0.nif
+Data\meshes\clothes\yarlclothes02\1stPersonOutfitF_1.nif
+Data\meshes\clothes\yarlclothes02\bootsf_0.nif
+Data\meshes\clothes\yarlclothes02\bootsf_1.nif
+Data\meshes\clothes\yarlclothes02\glovesf_0.nif
+Data\meshes\clothes\yarlclothes02\glovesf_1.nif
+Data\meshes\clothes\yarlclothes02\outfitf_0.nif
+Data\meshes\clothes\yarlclothes02\outfitf_1.nif
+Data\meshes\clothes\yarlclothes03\1stPersonOutfitF_0.nif
+Data\meshes\clothes\yarlclothes03\1stPersonOutfitF_1.nif
+Data\meshes\clothes\yarlclothes03\1stPersonOutfitF_var1_0.nif
+Data\meshes\clothes\yarlclothes03\1stPersonOutfitF_var1_1.nif
+Data\meshes\clothes\yarlclothes03\outfitf_0.nif
+Data\meshes\clothes\yarlclothes03\outfitf_1.nif
+Data\meshes\clothes\yarlclothes03\outfitf_Var1_0.nif
+Data\meshes\clothes\yarlclothes03\outfitf_Var1_1.nif
+Data\meshes\clothes\yarlclothes\f\1stpersongloves_0.nif
+Data\meshes\clothes\yarlclothes\f\1stpersongloves_1.nif
+Data\meshes\clothes\yarlclothes\f\boots_0.nif
+Data\meshes\clothes\yarlclothes\f\boots_1.nif
+Data\meshes\clothes\yarlclothes\f\gloves_0.nif
+Data\meshes\clothes\yarlclothes\f\gloves_1.nif
+Data\meshes\clothes\yarlclothes\f\torso_0.nif
+Data\meshes\clothes\yarlclothes\f\torso_1.nif
+Data\meshes\clothes\yarlclothes\f\torso_var1_0.nif
+Data\meshes\clothes\yarlclothes\f\torso_var1_1.nif
+Data\meshes\clothes\yarlclothes\f\torso_var2_0.nif
+Data\meshes\clothes\yarlclothes\f\torso_var2_1.nif
+Data\meshes\daedric lord armor\daedriclordarmorbootsf_0.nif
+Data\meshes\daedric lord armor\daedriclordarmorbootsf_1.nif
+Data\meshes\daedric lord armor\daedriclordarmorcuirassf_0.nif
+Data\meshes\daedric lord armor\daedriclordarmorcuirassf_1.nif
+Data\meshes\daedric lord armor\daedriclordarmorgauntletsf_0.nif
+Data\meshes\daedric lord armor\daedriclordarmorgauntletsf_1.nif
+Data\meshes\dlc01\armor\amuletsandrings\vampireamulet01f_0.nif
+Data\meshes\dlc01\armor\amuletsandrings\vampireamulet01f_1.nif
+Data\meshes\dlc01\armor\amuletsandrings\vampireamulet02f_0.nif
+Data\meshes\dlc01\armor\amuletsandrings\vampireamulet02f_1.nif
+Data\meshes\dlc01\armor\amuletsandrings\vampireamulet03f_0.nif
+Data\meshes\dlc01\armor\amuletsandrings\vampireamulet03f_1.nif
+Data\meshes\dlc01\armor\amuletsandrings\vampireamulet04f_0.nif
+Data\meshes\dlc01\armor\amuletsandrings\vampireamulet04f_1.nif
+Data\meshes\dlc01\armor\dawnguard\1stPersonDawnguardBody1F_0.nif
+Data\meshes\dlc01\armor\dawnguard\1stPersonDawnguardBody1F_1.nif
+Data\meshes\dlc01\armor\dawnguard\dawnguardbody1f_0.nif
+Data\meshes\dlc01\armor\dawnguard\dawnguardbody1f_1.nif
+Data\meshes\dlc01\armor\dawnguard\dawnguardbody2f_0.nif
+Data\meshes\dlc01\armor\dawnguard\dawnguardbody2f_1.nif
+Data\meshes\dlc01\armor\dawnguard\dawnguardbody3f_0.nif
+Data\meshes\dlc01\armor\dawnguard\dawnguardbody3f_1.nif
+Data\meshes\dlc01\armor\dawnguard\dawnguardbody4f_0.nif
+Data\meshes\dlc01\armor\dawnguard\dawnguardbody4f_1.nif
+Data\meshes\dlc01\armor\dawnguard\dawnguardbody5f_0.nif
+Data\meshes\dlc01\armor\dawnguard\dawnguardbody5f_1.nif
+Data\meshes\dlc01\armor\dawnguard\dawnguardboots1f_0.nif
+Data\meshes\dlc01\armor\dawnguard\dawnguardboots1f_1.nif
+Data\meshes\dlc01\armor\dawnguard\dawnguardgloves1f_0.nif
+Data\meshes\dlc01\armor\dawnguard\dawnguardgloves1f_1.nif
+Data\meshes\dlc01\armor\dawnguard\DawnguardGloves1F_1stPerson_0.nif
+Data\meshes\dlc01\armor\dawnguard\DawnguardGloves1F_1stPerson_1.nif
+Data\meshes\dlc01\armor\dlc1hawkamuletf_0.nif
+Data\meshes\dlc01\armor\dlc1hawkamuletf_1.nif
+Data\meshes\dlc01\armor\falmerheavy\1stpersonfalmerheavycuirassf_0.nif
+Data\meshes\dlc01\armor\falmerheavy\1stpersonfalmerheavycuirassf_1.nif
+Data\meshes\dlc01\armor\falmerheavy\falmerheavybootsf_0.nif
+Data\meshes\dlc01\armor\falmerheavy\falmerheavybootsf_1.nif
+Data\meshes\dlc01\armor\falmerheavy\falmerheavycuirassf_0.nif
+Data\meshes\dlc01\armor\falmerheavy\falmerheavycuirassf_1.nif
+Data\meshes\dlc01\armor\falmerheavy\falmerheavygauntletsf_0.nif
+Data\meshes\dlc01\armor\falmerheavy\falmerheavygauntletsf_1.nif
+Data\meshes\dlc01\armor\ivory\f\1stPersonCuirassIvory_0.nif
+Data\meshes\dlc01\armor\ivory\f\1stPersonCuirassIvory_1.nif
+Data\meshes\dlc01\armor\ivory\f\1stpersongauntletsivory_0.nif
+Data\meshes\dlc01\armor\ivory\f\1stpersongauntletsivory_1.nif
+Data\meshes\dlc01\armor\ivory\f\bootsivory_0.nif
+Data\meshes\dlc01\armor\ivory\f\bootsivory_1.nif
+Data\meshes\dlc01\armor\ivory\f\cuirassivory_0.nif
+Data\meshes\dlc01\armor\ivory\f\cuirassivory_1.nif
+Data\meshes\dlc01\armor\ivory\f\gauntletsivory_0.nif
+Data\meshes\dlc01\armor\ivory\f\gauntletsivory_1.nif
+Data\meshes\dlc01\clothes\blindmothpriest\1stPersonBlindMothPriestRobesF_0.nif
+Data\meshes\dlc01\clothes\blindmothpriest\1stPersonBlindMothPriestRobesF_1.nif
+Data\meshes\dlc01\clothes\blindmothpriest\blindmothpriestrobesf_0.nif
+Data\meshes\dlc01\clothes\blindmothpriest\blindmothpriestrobesf_1.nif
+Data\meshes\dlc01\clothes\blindmothpriest\blindmothpriestsandalsf_0.nif
+Data\meshes\dlc01\clothes\blindmothpriest\blindmothpriestsandalsf_1.nif
+Data\meshes\dlc01\clothes\prisoner\prisonerclothesbloody_f_0.nif
+Data\meshes\dlc01\clothes\prisoner\prisonerclothesbloody_f_1.nif
+Data\meshes\dlc01\clothes\prisoner\prisonershoesbloody_f_0.nif
+Data\meshes\dlc01\clothes\prisoner\prisonershoesbloody_f_1.nif
+Data\meshes\dlc01\clothes\vampclothes\1stpersonvampclothesf_0.nif
+Data\meshes\dlc01\clothes\vampclothes\1stpersonvampclothesf_1.nif
+Data\meshes\dlc01\clothes\vampclothes\vampbootsf_0.nif
+Data\meshes\dlc01\clothes\vampclothes\vampbootsf_1.nif
+Data\meshes\dlc01\clothes\vampclothes\vampclothesf_0.nif
+Data\meshes\dlc01\clothes\vampclothes\vampclothesf_1.nif
+Data\meshes\dlc01\clothes\vampclothes\vampglovesf_0.nif
+Data\meshes\dlc01\clothes\vampclothes\vampglovesf_1.nif
+Data\meshes\dlc01\clothes\vampclothes\vamphoodfa_0.nif
+Data\meshes\dlc01\clothes\vampclothes\vamphoodfa_1.nif
+Data\meshes\dlc01\clothes\vampclothes\vamphoodfk_0.nif
+Data\meshes\dlc01\clothes\vampclothes\vamphoodfk_1.nif
+Data\meshes\dlc01\clothes\vampclothes\vamphoodf_0.nif
+Data\meshes\dlc01\clothes\vampclothes\vamphoodf_1.nif
+Data\meshes\dlc01\clothes\vampire\1stpersonvampireglovesf_0.nif
+Data\meshes\dlc01\clothes\vampire\1stpersonvampireglovesf_1.nif
+Data\meshes\dlc01\clothes\vampire\1stPersonVampireRobesF_0.nif
+Data\meshes\dlc01\clothes\vampire\1stPersonVampireRobesF_1.nif
+Data\meshes\dlc01\clothes\vampire\1stPersonVampireRobesF_alt_0.nif
+Data\meshes\dlc01\clothes\vampire\1stPersonVampireRobesF_alt_1.nif
+Data\meshes\dlc01\clothes\vampire\vampirebootsf_0.nif
+Data\meshes\dlc01\clothes\vampire\vampirebootsf_1.nif
+Data\meshes\dlc01\clothes\vampire\vampireglovesf_0.nif
+Data\meshes\dlc01\clothes\vampire\vampireglovesf_1.nif
+Data\meshes\dlc01\clothes\vampire\vampirerobesf_0.nif
+Data\meshes\dlc01\clothes\vampire\vampirerobesf_1.nif
+Data\meshes\dlc01\clothes\vampire\vampirerobesf_alt_0.nif
+Data\meshes\dlc01\clothes\vampire\vampirerobesf_alt_1.nif
+Data\meshes\dlc02\armor\amulets\eastempirecompany\eecamuletf_0.nif
+Data\meshes\dlc02\armor\amulets\eastempirecompany\eecamuletf_1.nif
+Data\meshes\dlc02\armor\amulets\skaal\skaalamuletf_0.nif
+Data\meshes\dlc02\armor\amulets\skaal\skaalamuletf_1.nif
+Data\meshes\dlc02\armor\bonemold\f\1stPersonBonemoldCuirass_0.nif
+Data\meshes\dlc02\armor\bonemold\f\1stPersonBonemoldCuirass_1.nif
+Data\meshes\dlc02\armor\bonemold\f\1stPersonBonemoldGauntlets_0.nif
+Data\meshes\dlc02\armor\bonemold\f\1stPersonBonemoldGauntlets_1.nif
+Data\meshes\dlc02\armor\bonemold\f\bonemoldboots_0.nif
+Data\meshes\dlc02\armor\bonemold\f\bonemoldboots_1.nif
+Data\meshes\dlc02\armor\bonemold\f\bonemoldcuirasslight_0.nif
+Data\meshes\dlc02\armor\bonemold\f\bonemoldcuirasslight_1.nif
+Data\meshes\dlc02\armor\bonemold\f\bonemoldcuirassmedium_0.nif
+Data\meshes\dlc02\armor\bonemold\f\bonemoldcuirassmedium_1.nif
+Data\meshes\dlc02\armor\bonemold\f\bonemoldcuirass_0.nif
+Data\meshes\dlc02\armor\bonemold\f\bonemoldcuirass_1.nif
+Data\meshes\dlc02\armor\bonemold\f\bonemoldgauntlets_0.nif
+Data\meshes\dlc02\armor\bonemold\f\bonemoldgauntlets_1.nif
+Data\meshes\dlc02\armor\chitinheavy\f\1stPersonCuirass_0.nif
+Data\meshes\dlc02\armor\chitinheavy\f\1stPersonCuirass_1.nif
+Data\meshes\dlc02\armor\chitinheavy\f\boots_0.nif
+Data\meshes\dlc02\armor\chitinheavy\f\boots_1.nif
+Data\meshes\dlc02\armor\chitinheavy\f\cuirass_0.nif
+Data\meshes\dlc02\armor\chitinheavy\f\cuirass_1.nif
+Data\meshes\dlc02\armor\chitinheavy\f\gauntlets_0.nif
+Data\meshes\dlc02\armor\chitinheavy\f\gauntlets_1.nif
+Data\meshes\dlc02\armor\chitinlight\f\1stpersoncuirass_0.nif
+Data\meshes\dlc02\armor\chitinlight\f\1stpersoncuirass_1.nif
+Data\meshes\dlc02\armor\chitinlight\f\boots_0.nif
+Data\meshes\dlc02\armor\chitinlight\f\boots_1.nif
+Data\meshes\dlc02\armor\chitinlight\f\cuirass_0.nif
+Data\meshes\dlc02\armor\chitinlight\f\cuirass_1.nif
+Data\meshes\dlc02\armor\chitinlight\f\gauntlets_0.nif
+Data\meshes\dlc02\armor\chitinlight\f\gauntlets_1.nif
+Data\meshes\dlc02\armor\nordiccarved\1stPersonNordicCarvedCuirassF_0.nif
+Data\meshes\dlc02\armor\nordiccarved\1stPersonNordicCarvedCuirassF_1.nif
+Data\meshes\dlc02\armor\nordiccarved\nordiccarvedbootsf_0.nif
+Data\meshes\dlc02\armor\nordiccarved\nordiccarvedbootsf_1.nif
+Data\meshes\dlc02\armor\nordiccarved\nordiccarvedcuirassf_0.nif
+Data\meshes\dlc02\armor\nordiccarved\nordiccarvedcuirassf_1.nif
+Data\meshes\dlc02\armor\nordiccarved\nordiccarvedglovesf_0.nif
+Data\meshes\dlc02\armor\nordiccarved\nordiccarvedglovesf_1.nif
+Data\meshes\dlc02\armor\stahlrimheavy\f\1stPersonCuirass_0.nif
+Data\meshes\dlc02\armor\stahlrimheavy\f\1stPersonCuirass_1.nif
+Data\meshes\dlc02\armor\stahlrimheavy\f\boots_0.nif
+Data\meshes\dlc02\armor\stahlrimheavy\f\boots_1.nif
+Data\meshes\dlc02\armor\stahlrimheavy\f\cuirass_0.nif
+Data\meshes\dlc02\armor\stahlrimheavy\f\cuirass_1.nif
+Data\meshes\dlc02\armor\stahlrimheavy\f\gauntletsbeast_0.nif
+Data\meshes\dlc02\armor\stahlrimheavy\f\gauntletsbeast_1.nif
+Data\meshes\dlc02\armor\stahlrimheavy\f\gauntlets_0.nif
+Data\meshes\dlc02\armor\stahlrimheavy\f\gauntlets_1.nif
+Data\meshes\dlc02\armor\stahlrimlight\f\1stpersoncuirass_0.nif
+Data\meshes\dlc02\armor\stahlrimlight\f\1stpersoncuirass_1.nif
+Data\meshes\dlc02\armor\stahlrimlight\f\boots_0.nif
+Data\meshes\dlc02\armor\stahlrimlight\f\boots_1.nif
+Data\meshes\dlc02\armor\stahlrimlight\f\cuirass_0.nif
+Data\meshes\dlc02\armor\stahlrimlight\f\cuirass_1.nif
+Data\meshes\dlc02\armor\stahlrimlight\f\gauntletsbeast_0.nif
+Data\meshes\dlc02\armor\stahlrimlight\f\gauntletsbeast_1.nif
+Data\meshes\dlc02\armor\stahlrimlight\f\gauntlets_0.nif
+Data\meshes\dlc02\armor\stahlrimlight\f\gauntlets_1.nif
+Data\meshes\dlc02\clothes\cultist\f\1stPersonCultistGauntlets_0.nif
+Data\meshes\dlc02\clothes\cultist\f\1stPersonCultistGauntlets_1.nif
+Data\meshes\dlc02\clothes\cultist\f\1stpersoncultisttorso_0.nif
+Data\meshes\dlc02\clothes\cultist\f\1stpersoncultisttorso_1.nif
+Data\meshes\dlc02\clothes\cultist\f\cultistboots_0.nif
+Data\meshes\dlc02\clothes\cultist\f\cultistboots_1.nif
+Data\meshes\dlc02\clothes\cultist\f\cultistgauntlets_0.nif
+Data\meshes\dlc02\clothes\cultist\f\cultistgauntlets_1.nif
+Data\meshes\dlc02\clothes\cultist\f\cultisttorso_0.nif
+Data\meshes\dlc02\clothes\cultist\f\cultisttorso_1.nif
+Data\meshes\dlc02\clothes\darkelf\f\1stpersonoutfit_0.nif
+Data\meshes\dlc02\clothes\darkelf\f\1stpersonoutfit_1.nif
+Data\meshes\dlc02\clothes\darkelf\f\outfit_0.nif
+Data\meshes\dlc02\clothes\darkelf\f\outfit_1.nif
+Data\meshes\dlc02\clothes\miraakrobes\1stpersonmiraakgloves_f_0.nif
+Data\meshes\dlc02\clothes\miraakrobes\1stpersonmiraakgloves_f_1.nif
+Data\meshes\dlc02\clothes\miraakrobes\1stPersonMiraakRobes_f_0.nif
+Data\meshes\dlc02\clothes\miraakrobes\1stPersonMiraakRobes_f_1.nif
+Data\meshes\dlc02\clothes\miraakrobes\miraakboots_f_0.nif
+Data\meshes\dlc02\clothes\miraakrobes\miraakboots_f_1.nif
+Data\meshes\dlc02\clothes\miraakrobes\miraakrobes_f_0.nif
+Data\meshes\dlc02\clothes\miraakrobes\miraakrobes_f_1.nif
+Data\meshes\dlc02\clothes\skaal\f\1stPersonSkaalGauntlets_0.nif
+Data\meshes\dlc02\clothes\skaal\f\1stPersonSkaalGauntlets_1.nif
+Data\meshes\dlc02\clothes\skaal\f\1stpersonskaaltorso_0.nif
+Data\meshes\dlc02\clothes\skaal\f\1stpersonskaaltorso_1.nif
+Data\meshes\dlc02\clothes\skaal\f\skaalboots_0.nif
+Data\meshes\dlc02\clothes\skaal\f\skaalboots_1.nif
+Data\meshes\dlc02\clothes\skaal\f\skaalgauntlets_0.nif
+Data\meshes\dlc02\clothes\skaal\f\skaalgauntlets_1.nif
+Data\meshes\dlc02\clothes\skaal\f\skaaltorso_0.nif
+Data\meshes\dlc02\clothes\skaal\f\skaaltorso_1.nif
+Data\meshes\dlc02\clothes\telvanni\1stPersonTelvanniBodyF_1stP_0.nif
+Data\meshes\dlc02\clothes\telvanni\1stPersonTelvanniBodyF_1stP_1.nif
+Data\meshes\dlc02\clothes\telvanni\telvannibodyf_0.nif
+Data\meshes\dlc02\clothes\telvanni\telvannibodyf_1.nif
+Data\meshes\dlc02\clothes\telvanni\telvannibodyf_Ildari_0.nif
+Data\meshes\dlc02\clothes\telvanni\telvannibodyf_Ildari_1.nif
+Data\meshes\dlc02\clothes\temple\1stPersonTemplePriestF_0.nif
+Data\meshes\dlc02\clothes\temple\1stPersonTemplePriestF_1.nif
+Data\meshes\dlc02\clothes\temple\templepriestfboots_0.nif
+Data\meshes\dlc02\clothes\temple\templepriestfboots_1.nif
+Data\meshes\dlc02\clothes\temple\templepriestf_0.nif
+Data\meshes\dlc02\clothes\temple\templepriestf_1.nif
+Data\meshes\dlc02\effects\dragonbornfxf01.nif
+Data\meshes\dlc02\effects\dragonbornfxf02.nif
+Data\meshes\dlc02\effects\dragonbornfxf03.nif
+Data\meshes\ebony mage armor\ebonymagearmorcuirassf_0.nif
+Data\meshes\ebony mage armor\ebonymagearmorcuirassf_1.nif
+Data\meshes\ebony mage armor\ebonymagearmorglovesf_0.nif
+Data\meshes\ebony mage armor\ebonymagearmorglovesf_1.nif
+Data\meshes\justice\armor\alduin's scale\1stPersonalduinarmorf_0.nif
+Data\meshes\justice\armor\alduin's scale\1stPersonalduinarmorf_1.nif
+Data\meshes\justice\armor\alduin's scale\alduinarmorbf_0.nif
+Data\meshes\justice\armor\alduin's scale\alduinarmorbf_1.nif
+Data\meshes\justice\armor\alduin's scale\alduinarmorf_0.nif
+Data\meshes\justice\armor\alduin's scale\alduinarmorf_1.nif
+Data\meshes\justice\armor\alduin's scale\alduinbootsf_0.nif
+Data\meshes\justice\armor\alduin's scale\alduinbootsf_1.nif
+Data\meshes\justice\armor\alduin's scale\alduingauntletf_0.nif
+Data\meshes\justice\armor\alduin's scale\alduingauntletf_1.nif
+Data\meshes\luddemann\shaman\shamanbootsf_0.nif
+Data\meshes\luddemann\shaman\shamanbootsf_1.nif
+Data\meshes\luddemann\shaman\shamanglovesf_0.nif
+Data\meshes\luddemann\shaman\shamanglovesf_1.nif
+Data\meshes\luddemann\shaman\shamanrobef_0.nif
+Data\meshes\luddemann\shaman\shamanrobef_1.nif
+Data\Meshes\MCE\Armor\DBArmor\DBArmorSleeveless_F_0.nif
+Data\Meshes\MCE\Armor\DBArmor\DBArmorSleeveless_F_1.nif
+Data\Meshes\MCE\Armor\Tsun\F\TsunBoots_0.nif
+Data\Meshes\MCE\Armor\Tsun\F\TsunBoots_1.nif
+Data\Meshes\MCE\Armor\Tsun\F\TsunCuirass_0.nif
+Data\Meshes\MCE\Armor\Tsun\F\TsunCuirass_1.nif
+Data\Meshes\MCE\Armor\Tsun\F\TsunGauntletsBeast_0.nif
+Data\Meshes\MCE\Armor\Tsun\F\TsunGauntletsBeast_1.nif
+Data\Meshes\MCE\Armor\Tsun\F\TsunGauntlets_0.nif
+Data\Meshes\MCE\Armor\Tsun\F\TsunGauntlets_1.nif
+Data\Meshes\MCE\Clothes\Executioner\F\Body_0.nif
+Data\Meshes\MCE\Clothes\Executioner\F\Body_1.nif
+Data\Meshes\MCE\Clothes\Executioner\F\HoodArgonian_0.nif
+Data\Meshes\MCE\Clothes\Executioner\F\HoodArgonian_1.nif
+Data\Meshes\MCE\Clothes\Executioner\F\HoodKhajiit_0.nif
+Data\Meshes\MCE\Clothes\Executioner\F\HoodKhajiit_1.nif
+Data\Meshes\MCE\Clothes\Executioner\F\Hood_0.nif
+Data\Meshes\MCE\Clothes\Executioner\F\Hood_1.nif
+Data\Meshes\MCE\Clothes\Giant\F\GiantBody_0.nif
+Data\Meshes\MCE\Clothes\Giant\F\GiantBody_1.nif
+Data\meshes\MCE\Clothes\Giant\F\GiantBoots_0.nif
+Data\meshes\MCE\Clothes\Giant\F\GiantBoots_1.nif
+Data\Meshes\MCE\Clothes\Giant\F\GiantGauntletsBeast_0.nif
+Data\Meshes\MCE\Clothes\Giant\F\GiantGauntletsBeast_1.nif
+Data\Meshes\MCE\Clothes\Giant\F\GiantGauntlets_0.nif
+Data\Meshes\MCE\Clothes\Giant\F\GiantGauntlets_1.nif
+Data\meshes\prometheus\armors\conan outfits\hyborian\f\prometheushyboriangauntletsmixedbeast_f_0.nif
+Data\meshes\prometheus\armors\conan outfits\hyborian\f\prometheushyboriangauntletsmixedbeast_f_1.nif
+Data\meshes\prometheus\armors\conan outfits\hyborian\f\prometheushyboriangauntletsmixed_f_0.nif
+Data\meshes\prometheus\armors\conan outfits\hyborian\f\prometheushyboriangauntletsmixed_f_1.nif
+Data\meshes\prometheus\armors\conan outfits\hyborian\f\prometheus_hyborian_armor_f_0.nif
+Data\meshes\prometheus\armors\conan outfits\hyborian\f\prometheus_hyborian_armor_f_1.nif
+Data\meshes\prometheus\armors\conan outfits\hyborian\f\prometheus_hyborian_boots_f_0.nif
+Data\meshes\prometheus\armors\conan outfits\hyborian\f\prometheus_hyborian_boots_f_1.nif
+Data\meshes\prometheus\armors\conan outfits\hyborian\f\prometheus_wheelofpain_f_0.nif
+Data\meshes\prometheus\armors\conan outfits\hyborian\f\prometheus_wheelofpain_f_1.nif
+Data\meshes\telthalion\witchplate\bootsf_0.nif
+Data\meshes\telthalion\witchplate\bootsf_1.nif
+Data\meshes\telthalion\witchplate\cuirassf_0.nif
+Data\meshes\telthalion\witchplate\cuirassf_1.nif
+Data\meshes\telthalion\witchplate\glovesf_0.nif
+Data\meshes\telthalion\witchplate\glovesf_1.nif
+Data\meshes\tribunalrobes\black\tribun_bootsf_0.nif
+Data\meshes\tribunalrobes\black\tribun_bootsf_1.nif
+Data\meshes\tribunalrobes\black\tribun_gauntletsf_0.nif
+Data\meshes\tribunalrobes\black\tribun_gauntletsf_1.nif
+Data\meshes\tribunalrobes\black\tribun_heavyrobesf_0.nif
+Data\meshes\tribunalrobes\black\tribun_heavyrobesf_1.nif
+Data\meshes\tribunalrobes\black\tribun_heavyrobesncf_0.nif
+Data\meshes\tribunalrobes\black\tribun_heavyrobesncf_1.nif
+Data\meshes\tribunalrobes\black\tribun_lightrobesf_0.nif
+Data\meshes\tribunalrobes\black\tribun_lightrobesf_1.nif
+Data\meshes\tribunalrobes\black\tribun_lightrobesncf_0.nif
+Data\meshes\tribunalrobes\black\tribun_lightrobesncf_1.nif
+Data\meshes\tribunalrobes\black\tribun_robesf_0.nif
+Data\meshes\tribunalrobes\black\tribun_robesf_1.nif
+Data\meshes\uskp\clothes\fineclothes02\bootsf_0.nif
+Data\meshes\uskp\clothes\fineclothes02\bootsf_1.nif
+Data\meshes\uskp\clothes\mages\mageglovesf_0.nif
+Data\meshes\uskp\clothes\mages\mageglovesf_1.nif
+Data\meshes\usleep\armor\generaltulius\1stpersonpenitustorsof_0.nif
+Data\meshes\usleep\armor\generaltulius\1stpersonpenitustorsof_1.nif
+Data\meshes\ussep\clothes\mournersclothes\1stpersonmournoutfitf_0.nif
+Data\meshes\ussep\clothes\mournersclothes\1stpersonmournoutfitf_1.nif

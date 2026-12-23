@@ -36,6 +36,7 @@ import _pyguard  # noqa: F401  (first after the path: Python 3.11 or newer, #227
 import asyncio
 import itertools
 import tempfile
+import types
 
 # bot.py refuses to load without one, and never uses it unless client.run is
 # called, which nothing here does.
@@ -297,7 +298,7 @@ def load_build_discord():
 
 def plan_shape():
     # The server as Apply-Discord.py's PLAN builds it since #3317: a report
-    # opens off #report-someone in Tickets, which anybody can read (page card
+    # opens off #tickets in Tickets, which anybody can read (page card
     # q-3317-ticket-split, A; it was #tickets-and-applications until then),
     # and #ticket-log in Staff with mode='staff' (it was #tickets beside the
     # panel from 24 September). Every role the PLAN makes is here with the
@@ -309,11 +310,11 @@ def plan_shape():
         for spec in specs:
             where[spec['name']] = (cat, spec.get('mode'))
     tickets = where.get('ticket-log', (None, None))
-    panel_at = where.get('report-someone', (None, None))
+    panel_at = where.get('tickets', (None, None))
     yes("the PLAN makes #ticket-log, TICKET_LOG's first name, in Staff, for the council",
         bot.TICKET_LOG[0] == 'ticket-log' and tickets == ('Staff', 'council'))
-    yes("and a report's desk, #report-someone, in Tickets, which every Member reads (#5841)",
-        bot.desk_of('report') == 'report-someone'
+    yes("and a report's desk, #tickets, in Tickets, which every Member reads (#5841)",
+        bot.desk_of('report') == 'tickets'
         and panel_at == ('Tickets', 'membersread'))
 
     g = Guild()
@@ -323,8 +324,9 @@ def plan_shape():
     g.role('Thornswood bot', bot_role=True)
     # Each with the mode the PLAN gives it, and 'open' when the PLAN gives none,
     # the same default Apply-Discord.py uses.
-    panel = g.channel('report-someone',
+    panel = g.channel('tickets',
                       overwrites=bd.overwrites(g, panel_at[1] or 'open', roles))
+    panel.category = types.SimpleNamespace(name='Tickets')
     book = g.channel('ticket-log', overwrites=bd.overwrites(g, tickets[1] or 'open', roles))
     who, ix = report(g)
 

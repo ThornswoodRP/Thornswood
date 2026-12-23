@@ -50,8 +50,10 @@
 
   Light plugins (an .esl, or the ESL flag in the header, read out of the Data
   folder) are left out of the first four, because the server's position check leaves them out
-  and LOOT moving one changes nothing it counts. So are the five base masters,
-  which the game loads first whatever any list says. Only "after" and
+  and LOOT moving one changes nothing it counts. So are the five base masters
+  and the game's own Creation Club plugins the servers load
+  (records\creation-plugins.json: ccBGSSSE001-Fish.esm), which the game loads
+  first whatever any list says and no collection installs. Only "after" and
   "before" rules are read. A collection that ordered plugins by LOOT groups
   instead would be reported as floating: a false alarm, never a quiet pass.
 
@@ -95,6 +97,7 @@ $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 . (Join-Path $Here 'LoadOrder.ps1')
 . (Join-Path $Here 'PluginRuleLoops.ps1')
+. (Join-Path $Here 'CreationPlugins.ps1')     # Read-ThornswoodCreationPlugins
 . (Join-Path $Here '..\dev\OwnPlugins.ps1')   # $OwnPluginsMadeInData
 
 function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }
@@ -183,7 +186,7 @@ if (-not (Test-Path -LiteralPath $Collection -PathType Leaf)) {
     # Only a .7z needs 7-Zip. A .zip is opened with what .NET has, so on a
     # machine without 7-Zip an empty .zip still holds no collection.json, and
     # saying 7-Zip is missing would send somebody to install it for nothing.
-    if ($archives[0].Extension -ne '.zip' -and -not (Find-SevenZip)) { $why = 'reading a .7z needs 7-Zip and this machine has none' }
+    if ($archives[0].Extension -ne '.zip' -and -not (Find-SevenZip)) { $why = 'reading a .7z needs 7-Zip and this machine has none (it looked for ' + (Get-SevenZipLooked) + ')' }
     Stop-Check ("no loose collection.json in {0}, and none could be read out of {1}: {2}. Unpack it and pass the collection.json with -Collection." -f $collectionFolder, $archives[0].Name, $why)
   }
   Stop-Check "no collection.json at $Collection"
@@ -282,14 +285,20 @@ $lightCount = 0
 # Made on each machine from its recipe and always loaded last
 # (OwnPlugins.ps1): no collection installs it, so no rule can name it.
 $madeHere = New-Object Collections.Generic.List[string]
+# The game's own files, which it loads straight after the masters from
+# Skyrim.ccc whatever a list or a rule says (docs\LOAD-ORDER-MOVE.md).
+$gameFirst = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+try { foreach ($c in @(Read-ThornswoodCreationPlugins (Join-Path $Here '..\..'))) { [void]$gameFirst.Add($c.Name) } }
+catch { Stop-Check $_.Exception.Message }
 foreach ($m in $script:LoadOrderMasters) { [void]$present.Add($m) }
+foreach ($m in $gameFirst) { [void]$present.Add($m) }
 for ($i = 0; $i -lt $file.Lines.Count; $i++) {
   $n = Get-LoadOrderEnabledName $file.Lines[$i]
   # The first line that enables a plugin is the one the game keeps.
   if ($null -eq $n -or $lineOf.ContainsKey($n)) { continue }
   $lineOf[$n] = $i + 1
   [void]$present.Add($n)
-  if (Test-LoadOrderMaster $n) { continue }
+  if ((Test-LoadOrderMaster $n) -or $gameFirst.Contains($n)) { continue }
   if (@($script:OwnPluginsMadeInData) -icontains $n) { [void]$madeHere.Add($n); continue }
   $path = Join-Path $Data $n
   if ($n -notmatch '\.esl$' -and -not [IO.File]::Exists($path)) { [void]$absent.Add($n) }

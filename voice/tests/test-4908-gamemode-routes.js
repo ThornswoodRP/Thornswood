@@ -90,10 +90,10 @@ function join(profileId, name) {
     ws.onmessage = (ev) => {
       let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       got.push(m);
-      if (m.t === 'welcome') { clearTimeout(late); done({ got: got, send: (o) => ws.send(JSON.stringify(o)) }); }
+      if (m.t === 'welcome') { done({ got: got, send: (o) => ws.send(JSON.stringify(o)) }); }
     };
     ws.onerror = () => bad(new Error('could not join'));
-    const late = setTimeout(() => bad(new Error('no welcome')), 4000);
+    ws.addEventListener('close', (ev) => bad(new Error('the socket closed (code ' + ev.code + ') before its welcome')));
   });
 }
 /* The gamemode's side: a request to the service over loopback. */

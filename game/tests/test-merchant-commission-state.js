@@ -51,4 +51,14 @@ const frozen=copy(states);jobs.openCount(states,human);assert.deepEqual(states,f
  assert.deepEqual(last.next,frozen,'capacity refusal does not evict active cooldown evidence');
  assert.equal(jobs.reserve(last.next,other,'q-another-job',terms,at+jobs.WAIT).ok,true);
 }
+{
+ const accepted=jobs.reserve(jobs.empty(),human,id,terms,at);
+ const cancelled=jobs.cancel(accepted.next,human,id,accepted.token,at,95);
+ const cooldown=cancelled.next.cool[jobs.key(human,id)];
+ assert.equal(jobs.abandonedCooldown(cooldown),true);
+ assert.equal(jobs.cooldownWait(cooldown),95000);
+ assert.deepEqual(jobs.read(cancelled.next),cancelled.next);
+ assert.equal(jobs.reserve(cancelled.next,human,id,terms,at+94999).why,'cooldown');
+ assert.equal(jobs.reserve(cancelled.next,human,id,terms,at+95000).ok,true);
+}
 console.log('PASS finite commission reservations, canonical ownership, original terms, cancellation, cooldown, exhaustion and malformed state');

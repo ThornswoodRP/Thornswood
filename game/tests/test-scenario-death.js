@@ -28,7 +28,7 @@
        pieces. Corvin, a tailor, kills one and nothing is counted. Brenna
        killing Corvin counts for nothing, and Corvin wakes at a temple; a
        fall, where she is her own killer, counts for nothing.
-    F  A wolf lies 5 minutes for a hunter; no wake is written onto a bandit
+    F  A wolf lies 15 minutes for a hunter; no wake is written onto a bandit
        or a wolf.
     G  The server restarts: the wake written on Brenna is still there, and
        her bulwark work is as it was.
@@ -162,7 +162,7 @@ yes('E5 a fall, where she is her own killer, counts for nothing (' + work(BRENNA
 // --------------------------------------------------------- F. bodies --
 w.die(WOLF, BRENNA, null);
 w.run(500);
-yes('F1 a wolf lies 5 minutes for a hunter (' + w.prop(WOLF, 'spawnDelay') + ' seconds)', w.prop(WOLF, 'spawnDelay') === 300);
+yes('F1 a wolf lies 15 minutes for a hunter, for the carcass panel\'s steps (' + w.prop(WOLF, 'spawnDelay') + ' seconds)', w.prop(WOLF, 'spawnDelay') === 900);
 yes('F2 no wake is written onto a bandit or a wolf',
   w.prop(BANDITS[0], 'spawnPoint') === undefined && w.prop(WOLF, 'spawnPoint') === undefined);
 

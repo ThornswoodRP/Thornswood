@@ -155,7 +155,7 @@ try {
         Yes ("  $rel makes its rule in the policy store") ([IO.File]::ReadAllText((P ($rel -split '/'))) -match $makers[$rel])
     }
     $runner = [IO.File]::ReadAllText((P 'scripts', 'deploy', 'Install-Runner.ps1'))
-    Yes '  the runner fences go in the policy store on the box and the local store off it (-OffBox)' ($runner -match "if \(\`$OffBox\) \{ 'PersistentStore' \} else \{ 'localhost' \}" -and $runner -match "if \(\`$grdStore -eq 'localhost'\) \{ Sync-ThornswoodFirewall \}")
+    Yes '  the runner fences go in the box''s policy store, and there is no runner off the box (#9098)' ($runner -match [regex]::Escape("```$grdStore = 'localhost'") -and $runner -notmatch 'PersistentStore' -and $runner -match "if \(\`$grdStore -eq 'localhost'\) \{ Sync-ThornswoodFirewall \}")
     foreach ($rel in 'scripts/deploy/Install-Voice.ps1', 'scripts/deploy/Deploy-Docs.ps1', 'scripts/deploy/Setup-Domain.ps1', 'scripts/deploy/Install-Runner.ps1') {
         Yes ("  $rel loads BoxFirewall.ps1 and puts its text into the box code") ([IO.File]::ReadAllText((P ($rel -split '/'))) -match "\. \(Join-Path \`$Here '\.\.\\vps\\BoxFirewall\.ps1'\)" -and [IO.File]::ReadAllText((P ($rel -split '/'))) -match 'Get-ThornswoodFirewallScript')
     }
