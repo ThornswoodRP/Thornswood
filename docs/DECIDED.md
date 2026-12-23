@@ -165,6 +165,10 @@ link, and the old line goes.
   traders' prices, and all of it works again once the role is back.**
   (dec_lSLk_WE82TPJfLmaZjbetg) 6 Dec 2026,
   [#8241](https://github.com/ThornswoodRP/Thornswood/issues/8241#issuecomment-7470413741).
+- **A guild trader's buy price and what one sale takes from its purse have
+  no ceiling, so one price list can empty a trader in a sale, and the
+  merchants page says so.** (dec_i6JpUzMtUupsU5xjIvXvIw) 6 Dec 2026,
+  [#4815](https://github.com/ThornswoodRP/Thornswood/issues/4815#issuecomment-7473599887).
 - **Forge recipes take no gold coins** as an input, only materials. 21 Oct
   2026, Patrick's answer on the report page (B), on
   [#3115](https://github.com/EvilPatrick06/Thornswood/issues/3115).
@@ -230,13 +234,19 @@ link, and the old line goes.
   named uniques and quest items stay hidden and no commission asks for them.**
   (dec_IJbh_4QRLfGQuQ4dhUUjqg) 6 Dec 2026,
   [#8227](https://github.com/ThornswoodRP/Thornswood/issues/8227#issuecomment-7469809650).
+- **Immersive Weapons' Captain's Cutlass and Colovian bow stay craftable but
+  can't be broken down into Gold Ore.** (dec__zeWnk98HHG578srLdoRQg)
+  22 Dec 2026,
+  [#4862](https://github.com/ThornswoodRP/Thornswood/issues/4862#issuecomment-7967274768).
 - **A ship's hold pays a freight fee per load that leaves the world**, as a
   coin sink that helps balance the economy. 22 Oct 2026,
   [#512](https://github.com/EvilPatrick06/Thornswood/issues/512#issuecomment-6335277509).
-- **Patrick chose to set the outbound freight fee as one debit per completed
-  load with no credit to a hold, but did not specify the amount, qualifying
-  action or payer.** (dec_VsfTGzIxgSvqBLwG27gcdg) 2 Dec 2026,
-  [#4627](https://github.com/ThornswoodRP/Thornswood/issues/4627#issuecomment-7394348722).
+- **The trading company's freight fee is charged at three points: on a sale
+  out of the world, from the seller's share; on each load put into a ship's
+  hold, from the loader; and when the ship sails, from its charterer, once
+  for each load aboard. The gold leaves the server, and the amount is the
+  staff setting.** (dec_fUqqvE_DRcuNrvpqZzrMVQ) 22 Dec 2026,
+  [#4627](https://github.com/ThornswoodRP/Thornswood/issues/4627#issuecomment-7967273609).
 
 ## Buttons, not commands
 
@@ -597,6 +607,14 @@ link, and the old line goes.
 
 ## How work moves
 
+- **A Claude thread's own pull request needs no tap in the Hermes app**,
+  whatever files it changes. Its checks still have to pass. The Bots' own,
+  Codex's, Djinn's and outside work keep their card, and Main keeps his
+  approval on GitHub. 22 Dec 2026, Patrick in the project chat.
+- **A run that changes the live server is asked for on the report page.** A
+  Claude thread's card names the commit and the exact line, and the thread
+  runs it once he has answered yes. No tap in the Hermes app. 22 Dec 2026,
+  Patrick on q-live-run-taps.
 - **A Claude makes the one Developer Guide edit for the engine build row**
   (a Ship machine takes CI's build of the pin). 22 Oct 2026,
   [#3056](https://github.com/EvilPatrick06/Thornswood/issues/3056#issuecomment-6335265473).
@@ -1163,6 +1181,11 @@ issue where the card did.
   [#5197](https://github.com/ThornswoodRP/Thornswood/issues/5197).
 - **A load test with many bot clients** (q-p17-load-test). 31 Oct 2026,
   [#5196](https://github.com/ThornswoodRP/Thornswood/issues/5196).
+- **A Dev run on One uses an install of its own, with the Dev build's
+  collection revision put in by the launcher's Mod Organizer 2 path, so
+  Vortex and Main's mods are not touched.** (dec_t8qe8ldeGgegQsna00ls5g)
+  22 Dec 2026,
+  [#9863](https://github.com/ThornswoodRP/Thornswood/issues/9863#issuecomment-7967314108).
 
 ### Ops and docs
 
