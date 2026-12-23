@@ -588,8 +588,9 @@ try {
         $global:LASTEXITCODE = 1
     }
 
-    # A port nothing listens on: bind one, then let it go.
-    $l = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0); $l.Start(); $closedPort = $l.LocalEndpoint.Port; $l.Stop()
+    # A port nothing listens on: 0, where nothing can listen. A port taken
+    # and let go could be taken again before the check reaches it (#9106).
+    $closedPort = 0
 
     function Invoke-Driver([hashtable]$extra) {
         $a = @{ Vps = '127.0.0.1'; User = 'Administrator'; KnownHosts = $kh; RdpPort = $closedPort; SettleSeconds = 0; NoPause = $true }

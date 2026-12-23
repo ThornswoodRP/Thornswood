@@ -25,6 +25,7 @@
 const fs = require('fs');
 const path = require('path');
 const siteFiles = require('./site-files');
+const hubPage = require('./fixtures/hub-page');
 
 const ROOT = path.join(__dirname, '..');
 let pass = 0, fail = 0;
@@ -111,17 +112,19 @@ async function main() {
   // ------------------------------------------------------------------ B --
   console.log('\nB. the staff session sheet names them:');
   const hub = fs.readFileSync(path.join(ROOT, 'site', 'public', 'hub.js'), 'utf8');
-  const chars = grab(hub, 'sessionChars');
+  const chars = grab(hub, 'sessionNames');
   yes('hub.js says a session\'s characters in one place', chars.length > 0);
-  yes('and the sheet\'s character cell uses it', /\(s\.profile \? sessionChars\(s\) : 'none picked'\)/.test(hub));
-  if (chars) {
-    const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-    // eslint-disable-next-line no-new-func
-    const say = new Function('esc', chars + '\nreturn sessionChars;')(esc);
-    const both = say(row);
-    yes('the cell for the run names 1001 and 1002 (' + both + ')', both.indexOf('1001') >= 0 && both.indexOf('1002') >= 0);
-    yes('and a row from before names its one character (' + say(old) + ')', say(old) === '<code>3001</code>');
-  }
+  // eslint-disable-next-line no-new-func
+  const say = new Function(chars + '\nreturn sessionNames;')();
+  yes('and a row from before names its one character', say(old, {}).join() === 'profile 3001');
+  const sheet = await hubPage({ path: '/sessions', data: { sessions: [Object.assign({ who: '777', name: 'Aela', start: 1, end: 2 }, row)],
+    records: { bans: {}, notes: {}, pk: {}, names: { 1002: 'Hulda' } } } }).ready();
+  const shown = sheet.one('[data-label="Character"]').textContent;
+  yes('the sheet names both, by name where it knows it (' + shown + ')', shown === 'profile 1001, Hulda');
+  sheet.type('#sfind', 'hulda');
+  yes('and finds the session by either', sheet.all('[data-logs]').length === 1);
+  sheet.type('#sfind', '1001');
+  yes('  its number too', sheet.all('[data-logs]').length === 1);
 
   // ------------------------------------------------------------------ C --
   console.log('\nC. the launcher sends every character it saw picked:');

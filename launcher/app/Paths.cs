@@ -11,7 +11,7 @@ namespace Thornswood
         public static string Isolated;
         // Where a plugin goes, whole, before Fix writes the server's copy over it.
         public static string Replaced;
-        public static string StateFile, PlayedFile, CfgFile, AppliedFile, LogFile;
+        public static string StateFile, PlayedFile, CfgFile, LogFile;
         // One file per installed optional pack, listing what it put on disk.
         public static string PacksDir;
         public static string WinMyGames, WinLocalAD;
@@ -108,7 +108,6 @@ namespace Thornswood
             Replaced    = Path.Combine(ProfileDir, "Replaced");
             StateFile   = Path.Combine(ProfileDir, "swap.json");
             PlayedFile  = Path.Combine(ProfileDir, "played.flag");
-            AppliedFile = Path.Combine(ProfileDir, "applied.txt");
             PacksDir    = Path.Combine(ProfileDir, "Packs");
             LogFile     = LogFileFor(Root);
             CfgFile     = Path.Combine(Root, "config.json");

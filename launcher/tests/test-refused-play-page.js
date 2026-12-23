@@ -19,7 +19,7 @@
 //     followed through the PageX constant and the pages array to its element
 //     in MainWindow.axaml, is the one that holds BtnScan and BtnFix;
 //   - that page has its button on the rail;
-//   - the refusal's boxes name that page by its title and none of the pages
+//   - the refusal's boxes offer what puts it right, and name none of the pages
 //     #599 hid and #3146 cut, and never the Add-ons page (a tab of the cut
 //     Mods page);
 //   - the missing mods box offers to open the collection instead;
@@ -69,10 +69,6 @@ yes('the pages array names its pages (' + grids.length + ')', grids.length === O
 const gridName = grids[index] || '';
 yes(target + ' is the page ' + gridName + ' in the pages array', gridName.length > 0);
 
-const titles = /PageTitles\s*=\s*\{([\s\S]*?)\};/.exec(shell);
-const titleList = [];
-if (titles) titles[1].replace(/"([^"]*)"/g, function (m, t) { titleList.push(t); return m; });
-const title = titleList[index] || '';
 
 // The element that opens with x:Name="gridName", up to its own closing tag.
 function element(name) {
@@ -115,15 +111,15 @@ const CUT = ['Server', 'Mods', 'What is installed', 'Saves', 'Logs', 'Help'];
 const said = [];
 block.replace(/"((?:[^"\\]|\\.)*)"/g, function (m, s) { said.push(s); return m; });
 const words = said.join('');
-yes('the box names the page it opened, "' + title + ' page"', title && words.indexOf(title + ' page') >= 0);
+yes('the box about a list that does not match runs the Fix on that page (' + target + ')',
+    /yes: "Fix it", no: "Close"\)\) AfterThisPlay\(RunFix\);/.test(block));
 CUT.forEach(function (t) {
   yes('the refusal sends nobody to the ' + t + ' page, which is gone', !new RegExp('\\b' + t + ' page\\b').test(words));
 });
 yes('nor to the Add-ons page, a tab of the cut Mods page', words.indexOf('Add-ons') < 0);
 yes('the missing mods box offers to open the collection (#5200: in Vortex where Vortex answers Nexus links)',
-    /Ask\.YesNo\(missing,/.test(block) && /OpenCollection\(\);/.test(block) &&
-    words.indexOf('press Yes to open it and install it in Vortex') >= 0);
-yes('and says Fix will not help with a mod that is not installed', words.indexOf('Pressing Fix will not help') >= 0);
+    /Ask\.YesNoAsync\(missing,/.test(block) && /yes: "Open the collection", no: "Close"\)\) OpenCollection\(\);/.test(block));
+yes('and says Fix cannot install a mod', words.indexOf('Fix repairs the plugin list but cannot install a mod.') >= 0);
 yes('no em dash and never the word the project does not use in the boxes', !/—/.test(words) && !/player/i.test(words));
 
 // ---- the comment ------------------------------------------------------------

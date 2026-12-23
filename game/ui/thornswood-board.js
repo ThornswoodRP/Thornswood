@@ -9,60 +9,73 @@
                     'board:near x y z here'
 
   Everything this panel DOES it does by sending the ordinary lines, through
-  window.thornswoodNet.say. There is no second protocol. The labels are
-  words. The lines are how the panel talks to the server, and nobody is told
+  window.thornswoodNet.say. There is no second protocol, and nobody is told
   to type one (Patrick, 4 Oct: no chat commands for anything people do).
-  Make a post sends /board-post-v1 (#4771); Take, Take down, Put it back
-  and Pay the reward send /take, /board-unpin-v1, /dropjob and /job done (#1627,
-  #2554). Letters and new hauls use /board-submit-v1 with a private result
-  saved alongside the post; Confirm still sends /haul (#1393, #4412, #6869).
+    /board-post-v1    a notice, a job, a bounty or a proclamation (#4771)
+    /board-submit-v1  a letter, a parcel or a haul, with a private result
+                      saved beside the post (#6869)
+    /take /dropjob /job done /board-unpin-v1 /haul done    on a paper
+    /board fees /board move /board reopen /book pin        by office
 
   setData never opens the panel. E on the board does: the server answers it
   (#2516) on thornswoodBoardOpen, which calls open(). A later setData redraws
   what is already open, and the plugin closes it once you walk away.
 
-  A POST HAS A TITLE AND A BODY (#2554). Patrick, 15 Oct: a Make a post
-  button, apart from the list and pinned to the bottom of the board, so the
-  posts above it scroll freely. It asks for a title, the body, and Job or
-  Notice, and a job also asks for its reward. The list shows each post's
-  title, Job or Notice, a job's reward, who posted it and when; Read opens
-  it, which shows its body and, on a job, Take.
+  THE LOOK is the approved drawing: the papers on their planks, and beside them
+  one button for each thing this person may do here, under the office that lets
+  them. A paper opens by itself with what can be done with it, so the board is
+  papers and nothing else. Everything else is a sheet laid over it, one at a
+  time: `sheet` names it. The sheets, the buttons and the tables are the kit's
+  (thornswood-kit.js); the papers are this file's.
 */
 (function () {
   if (window.thornswoodBoard) { return; }
 
+  var K = window.thornswoodKit;
+  var esc = K.esc;
   var ID = 'ts-board';
   var TITLE_CHARS = 60;
   var BODY_CHARS = 600;
+  var LETTER_CHARS = 600;
+  var FEES = [['notice', 'Notice'], ['job', 'Job'], ['letter', 'Letter'], ['parcel', 'Parcel'], ['haul', 'Haul']];
   var data = null;
   var shown = false;
   var root = null;
+  var sheet = '';          // the sheet laid over the board, or ''
+  var reading = '';        // the paper being read, 'w' and its number, or 'p' and its place
+  var takingDown = false;  // Take down a paper is on: a paper opens only to come down
+  var jobsTab = 'took';
+  var jobOpen = {};
+  var pricesOf = '';
+  var query = '';
+  var rotation = 0;
   var takedownArm = null, takedownTimer = 0, takedownHeld = '';
   var boardFieldError = null;
   var submissionDrafts = {
     letter: { revision: 0, values: { to: '', letter: '' } },
-    haul: { revision: 0, values: { pay: '', dest: '', haul: '' } },
+    haul: { revision: 0, values: { pay: '', dest: '', haul: '', 'h-for': '' } },
     parcel: { revision: 0, values: { 'p-to': '', 'p-item': '', 'p-count': '', 'p-letter': '', 'p-pay': '' } }
   };
   var submissions = [], submissionOwner = null, submissionHold = null, submissionContext = 0;
   var submissionSaid = '', olderUnconfirmed = false;
 
   /*
-    WHAT MAKE A POST KEEPS. The draft is kept here as it is typed, so a
-    redraw, a walk away or Back loses nothing. The form is drawn once when
-    it opens and left alone after that: a push from the server while
-    somebody is typing would otherwise rebuild the box under the cursor.
-    `pending` is the title just sent and the newest number on the wall at
-    that moment; the post is up once a post of yours with that title and a
-    higher number is on the wall, and then the form closes. A refusal is
-    answered in the chat and the draft stays to be fixed.
+    WHAT IS BEING WRITTEN, a draft for each sheet that pins a paper. It is
+    kept here as it is typed, so a redraw, a walk away or Back loses nothing.
+    `pending` is the paper just sent and the newest number on the board at that
+    moment; it is up once a paper of yours with those words and a higher number
+    is on the board, and then its sheet closes. A refusal is answered in the
+    chat and the draft stays to be fixed.
   */
-  var composing = false;
-  var formDrawn = false;
-  var draft = { kind: 'notice', title: '', body: '', reward: '' };
+  var drafts = {
+    note: { kind: 'notice', title: '', body: '', reward: '' },
+    wanted: { kind: 'wanted', title: '', body: '', reward: '', alive: '' },
+    biz: { kind: 'job', title: '', body: '', reward: '', id: '' },
+    law: { kind: 'proclamation', title: '', body: '', reward: '', days: '0' }
+  };
   var pending = null;
   var said = '';
-  var opened = {};
+  var FACE = '<svg viewBox="0 0 92 92" aria-hidden="true"><path fill="#765b30" fill-opacity=".65" d="M46 17c-10 0-16 8-16 18 0 8 3 14 7 17l-1 7c-11 3-20 10-22 33h64c-2-23-11-30-22-33l-1-7c4-3 7-9 7-17 0-10-6-18-16-18z"/></svg>';
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'board:' + what); }
@@ -78,83 +91,103 @@
     return false;
   }
 
-  function esc(s) {
-    return String(s == null ? '' : s)
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
-
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function day(at) {
+    var d = new Date(Number(at));
+    return Number(at) > 0 ? d.getDate() + ' ' + MONTHS[d.getMonth()] : '';
+  }
   /* When a post went up, on this machine's clock: 6:43 PM, 15 Oct. */
   function when(at) {
-    var t = Number(at);
-    if (!(t > 0)) { return ''; }
-    var d = new Date(t);
-    var h = d.getHours();
-    var m = d.getMinutes();
-    var half = h < 12 ? 'AM' : 'PM';
-    h = h % 12;
-    if (h === 0) { h = 12; }
-    return h + ':' + (m < 10 ? '0' : '') + m + ' ' + half + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
+    if (!(Number(at) > 0)) { return ''; }
+    var d = new Date(Number(at)), h = d.getHours(), m = d.getMinutes();
+    return (h % 12 || 12) + ':' + (m < 10 ? '0' : '') + m + (h < 12 ? ' AM, ' : ' PM, ') + day(at);
   }
 
   /*
-    THE LOOK IS THE PARTY PANEL'S, which is the K panel's. Every colour
-    below is one that panel already uses. No :hover and no transitions.
+    THE PAPERS. Each is its picture on .surface, under the words, so the torn
+    edge is cut out of the picture and never out of a word. Text on paper is
+    dark on light; nothing else in the panel is.
   */
-  var CSS = [
-    '#' + ID + '{position:fixed;inset:0;z-index:2147483000;display:none;',
-    '  background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%);',
-    '  font-family:"Palatino Linotype",Palatino,Georgia,serif;color:#d9cfb4}',
-    '#' + ID + '.on{display:grid;place-items:center}',
-    '#' + ID + ' .panel{width:720px;max-width:calc(100vw - 48px);height:640px;',
-    '  max-height:calc(100vh - 48px);display:grid;grid-template-rows:auto 1fr auto;',
-    '  background:rgba(11,10,8,.94);border:1px solid rgba(198,170,109,.42);',
-    '  outline:1px solid rgba(198,170,109,.14);outline-offset:4px;',
-    '  box-shadow:0 24px 80px rgba(0,0,0,.7);overflow:hidden}',
-    '#' + ID + ' h2{margin:0;padding:18px 24px 14px;font-size:26px;font-weight:normal;line-height:1.1;',
-    '  color:#f6e9c8;border-bottom:1px solid rgba(198,170,109,.22);display:flex;align-items:baseline;gap:14px}',
-    '#' + ID + ' h2 .sub{font-size:14px;color:rgba(217,207,180,.7);font-style:italic}',
-    '#' + ID + ' .body{overflow:auto;padding:16px 24px;display:block;',
-    '  font-size:16px}',
-    '#' + ID + ' .foot{padding:12px 24px;border-top:1px solid rgba(198,170,109,.22);',
-    '  display:flex;gap:10px;align-items:center;justify-content:flex-end}',
-    '#' + ID + ' .foot .make{margin-right:auto}',
-    '#' + ID + ' h3{margin:16px 0 8px;padding-bottom:6px;font-size:12px;letter-spacing:.24em;text-transform:uppercase;',
-    '  color:rgba(198,170,109,.85);font-weight:normal;border-bottom:1px solid rgba(198,170,109,.22)}',
-    '#' + ID + ' h3:first-child{margin-top:0}',
-    '#' + ID + ' .row{display:flex;align-items:center;gap:10px;padding:10px 12px;flex-wrap:wrap;',
-    '  border:1px solid rgba(198,170,109,.30);background:rgba(0,0,0,.20);margin-bottom:8px}',
-    '#' + ID + ' .row .nm{flex:1;min-width:160px;font-size:16px;line-height:1.35}',
-    '#' + ID + ' .row .nm.open{cursor:pointer}',
-    '#' + ID + ' .row .meta{font-size:13.5px;color:rgba(217,207,180,.7)}',
-    '#' + ID + ' .row .read{flex-basis:100%;white-space:pre-wrap;line-height:1.55;font-size:16px;',
-    '  padding:8px 2px 2px;border-top:1px solid rgba(198,170,109,.18)}',
-    '#' + ID + ' .row .acts{flex-basis:100%;display:flex;gap:8px;justify-content:flex-end}',
-    '#' + ID + ' .tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}',
-    '#' + ID + ' button{font-family:inherit;font-style:normal;font-weight:normal;cursor:pointer;',
-    '  border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);color:#e9d19b;',
-    '  padding:6px 12px;font-size:15px;line-height:20px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}',
-    '#' + ID + ' button[data-confirm]{max-width:100%;white-space:normal;overflow-wrap:anywhere}',
-    '#' + ID + ' .action-status{flex:1;min-width:0;overflow-wrap:anywhere;color:#e9d19b}',
-    '#' + ID + ' button.go{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
-    '#' + ID + ' .none{color:rgba(217,207,180,.7);font-style:italic;padding:6px 2px}',
-    '#' + ID + ' .note{color:rgba(217,207,180,.7);font-size:12.5px;line-height:1.5;margin-top:8px}',
-    '#' + ID + ' .said{color:#e9d19b;font-size:14px;line-height:1.5;margin-top:8px}',
-    '#' + ID + ' .line{display:flex;gap:8px;align-items:center;margin-bottom:8px}',
-    '#' + ID + ' input,#' + ID + ' textarea{font-family:inherit;font-size:16px;color:#d9cfb4;background:rgba(0,0,0,.25);',
-    '  border:1px solid rgba(198,170,109,.42);padding:8px 10px;width:100%;box-sizing:border-box}',
-    '#' + ID + ' textarea{resize:none;height:220px;line-height:1.5}',
-    '#' + ID + ' input.pay{width:110px;flex:none}',
-    '#' + ID + ' select{font-family:inherit;font-size:16px;color:#d9cfb4;background:rgba(11,10,8,.94);',
-    '  border:1px solid rgba(198,170,109,.42);padding:8px 10px;flex:none}',
-    '#' + ID + ' ::-webkit-scrollbar{width:10px;height:10px}',
-    '#' + ID + ' ::-webkit-scrollbar-track{background:rgba(0,0,0,.25)}',
-    '#' + ID + ' ::-webkit-scrollbar-thumb{background:rgba(198,170,109,.35);border:2px solid transparent;',
-    '  background-clip:padding-box;border-radius:6px}',
-    '#' + ID + ' ::-webkit-scrollbar-thumb:active{background:rgba(233,209,155,.55);background-clip:padding-box}',
-    '#' + ID + ' ::-webkit-scrollbar-corner{background:transparent}'
-  ].join('\n');
+  function surface(kind, light, picture, edge, inset) {
+    return '#' + ID + ' .paper.' + kind + ' .surface{background-image:' + light + 'url(thornswood-board-' + picture + '.webp)' +
+      (edge ? ';clip-path:polygon(' + edge + ')' : '') + (inset ? ';box-shadow:' + inset : '') + '}';
+  }
+  var RULES = [
+    ['.panel', 'height:786px;flex-direction:row;gap:16px;background:none;border:0;border-radius:0;box-shadow:none;overflow:visible'],
+    ['.wood', 'flex:1;display:flex;flex-direction:column;padding:14px;border-radius:3px;background:#302216 url(thornswood-board-wood.webp) center/cover;' +
+      'box-shadow:0 24px 60px rgba(0,0,0,.7),inset 0 0 0 1px rgba(0,0,0,.6)'],
+    ['.ph', 'min-height:0;padding:2px 4px 12px;border-bottom:2px solid rgba(0,0,0,.45)'],
+    ['h2', 'font-variant:small-caps;letter-spacing:.1em;text-shadow:0 1px 0 #000'],
+    ['.ph .in', 'width:200px;background-color:rgba(0,0,0,.5)'],
+    ['.planks', 'flex:1;min-height:0;overflow:auto;padding:22px 16px 26px;background:rgba(20,12,6,.3)'],
+    ['.papers', 'column-width:195px;column-gap:20px'],
+    ['.none', 'color:var(--bright);font:italic 15px/1.5 var(--head)'],
+    ['.rail', 'width:210px;flex:none;display:flex;flex-direction:column;gap:7px;overflow:auto'],
+    ['.rail>*', 'flex:none'],
+    ['.rail .btn', 'justify-content:flex-start;min-height:36px;background:rgba(18,15,11,.94);border-color:rgba(150,115,70,.45);white-space:normal;text-align:left'],
+    ['.rail .btn:hover', 'background:rgba(48,39,26,.96)'],
+    ['.rail .btn.main', 'background:var(--main);border-color:var(--mainline)'],
+    ['.rail .btn.on', 'border-color:var(--acc);color:var(--acc)'],
+    ['.rail .lbl', 'color:#cfbf9b;margin-top:8px;text-shadow:0 1px 2px #000'],
+    ['.rail em', 'font-style:normal;margin-left:auto;background:#7a2c1e;color:#f1e3c8;border-radius:999px;padding:0 7px;font-size:12px;font-weight:700'],
+    ['.paper', 'position:relative;display:inline-block;width:100%;margin:0 0 20px;padding:22px 15px 14px;break-inside:avoid;isolation:isolate;cursor:pointer;' +
+      'color:#2e251a;font:14px/1.42 Georgia,"Palatino Linotype",serif;overflow-wrap:anywhere;transform:rotate(-.8deg);' +
+      'filter:drop-shadow(2px 4px 3px rgba(16,10,6,.66)) drop-shadow(2px 7px 7px rgba(20,11,7,.33))'],
+    ['.paper:nth-child(3n)', 'transform:rotate(1deg)'],
+    ['.paper:nth-child(3n+1)', 'transform:rotate(-1.2deg)'],
+    ['.paper:hover', 'filter:drop-shadow(2px 4px 3px rgba(16,10,6,.66)) brightness(1.06)'],
+    ['.paper:focus-visible', 'outline:2px solid #f5dca7;outline-offset:3px'],
+    ['.paper.old', 'filter:drop-shadow(2px 4px 3px rgba(16,10,6,.66)) brightness(.9) saturate(.7)'],
+    ['.down .paper:hover', 'outline:2px solid #d9694f;outline-offset:3px'],
+    ['.paper::before', 'content:"";position:absolute;top:7px;left:50%;width:7px;height:7px;margin-left:-3px;border-radius:50%;' +
+      'background:radial-gradient(circle at 32% 25%,#8d8878 5%,#524b40 38%,#302921 80%);box-shadow:1px 2px 2px rgba(54,45,27,.6);border:1px solid #42372a'],
+    ['.paper .surface', 'position:absolute;inset:0;z-index:-1;pointer-events:none;background-size:100% 100%'],
+    ['.paper h4', 'margin:0 0 6px;font:bold 16px/1.25 Georgia,"Palatino Linotype",serif;color:#2a2118'],
+    ['.paper .copy', 'margin:0;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:8;-webkit-box-orient:vertical;overflow:hidden'],
+    ['.paper .pay', 'margin-top:7px;font-weight:bold;color:#483317'],
+    ['.paper .by', 'margin-top:8px;font-style:italic;font-size:12.5px;color:#574531'],
+    ['.paper .age', 'margin-top:4px;font:12px/1.4 var(--font);color:#57472f'],
+    ['.paper .stamp', 'display:table;margin:4px 0 0 auto;transform:rotate(-7deg);color:#78382e;border:1px solid rgba(120,56,46,.6);padding:1px 5px;font:bold 12px Georgia,serif;letter-spacing:.14em'],
+    ['.paper.wanted', 'text-align:center'],
+    ['.paper.wanted h4', 'font-size:23px;letter-spacing:.14em;color:#472b1f'],
+    ['.paper.wanted svg', 'display:block;width:84px;height:84px;margin:2px auto 4px'],
+    ['.paper.wanted .who', 'font-style:italic'],
+    ['.paper.law .seal', 'display:block;width:27px;height:27px;margin:10px auto 0;border-radius:45% 52% 46% 49%;border:1px solid #59251b;' +
+      'background:radial-gradient(circle at 37% 28%,#a44b38,#833c2b 60%,#512419);box-shadow:1px 2px 3px rgba(85,49,24,.53),inset 0 0 0 3px #974735'],
+    ['.paper table', 'font-size:13px'],
+    ['.paper th', 'color:#57472f;border-color:rgba(156,137,103,.5);padding:0 0 3px;letter-spacing:0;text-transform:none'],
+    ['.paper td', 'padding:2px 0;border:0'],
+    ['.paper .r', 'padding-left:8px'],
+    // The veil goes past the box, whose own back is the board and not a panel.
+    ['.over', 'inset:-600px'],
+    ['.sheet', 'width:620px'],
+    ['.sheet th', 'white-space:nowrap'],
+    ['.sheet td .row', 'flex-wrap:nowrap'],
+    // The paper being read: the same sheet of paper, larger and straight.
+    ['.sheet .paper', 'cursor:default;margin:0;transform:none;font-size:15px;line-height:1.55;padding:26px 22px 18px'],
+    ['.sheet .paper:hover', 'filter:none'],
+    ['.sheet .paper .copy', 'display:block;overflow:visible'],
+    ['.sheet .paper h4', 'font-size:19px'],
+    ['.sheet textarea.in', 'min-height:150px;resize:none'],
+    ['.sheet .in.full', 'width:100%'],
+    ['.dial', 'width:90px;height:90px;border-radius:50%;border:2px solid var(--accline);position:relative;flex:none'],
+    ['.dial i', 'position:absolute;left:50%;top:6px;width:3px;height:38px;margin-left:-1.5px;background:var(--acc);transform-origin:50% 39px'],
+    ['.kc', 'display:inline-block;min-width:20px;padding:0 5px;border:1px solid var(--accline);border-radius:4px;font-size:12px;line-height:18px'],
+    ['.words', 'white-space:pre-wrap;color:var(--muted)'],
+    ['.status', 'position:absolute;z-index:4;left:50%;bottom:16px;transform:translateX(-50%);max-width:640px;background:var(--sheet)']
+  ];
+  var CSS = K.css(ID, 1180) + '\n' + RULES.map(function (r) { return '#' + ID + ' ' + r[0] + '{' + r[1] + '}'; }).concat([
+    surface('notice', 'linear-gradient(165deg,rgba(255,245,216,.18),transparent 13%,transparent 42%,rgba(139,99,58,.11) 43%,rgba(255,242,214,.3) 44%,transparent 49%),', 'notice',
+      '0 3%,9% 1%,25% 2%,42% 0,60% 1%,77% .5%,96% 2%,99% 6%,98% 25%,100% 46%,98% 66%,100% 90%,97% 98%,82% 97%,62% 99%,43% 98%,24% 100%,3% 97%,0 89%,1% 72%,0 49%,1% 25%'),
+    surface('job', 'linear-gradient(168deg,rgba(255,242,211,.27),transparent 15%,transparent 47%,rgba(119,81,43,.14) 48%,rgba(255,237,193,.24) 49%,transparent 54%),', 'job',
+      '1% 1%,20% 0,38% 1%,57% 0,79% 1%,99% 0,100% 16%,98% 43%,100% 65%,99% 98%,88% 99%,72% 98%,52% 100%,27% 99%,0 97%,1% 75%,0 51%,2% 27%'),
+    surface('law', 'linear-gradient(174deg,rgba(255,249,225,.25),transparent 32%,rgba(126,89,50,.1) 33%,rgba(255,242,206,.16) 34%,transparent 39%),', 'vellum',
+      '1% 0,28% 1%,56% 0,82% 1%,99% 0,100% 23%,99% 58%,100% 86%,98% 99%,74% 98%,47% 100%,18% 99%,1% 98%,0 80%,1% 45%,0 21%', 'inset 0 0 0 4px #ddc89c,inset 0 0 0 5px rgba(159,130,84,.67)'),
+    surface('wanted', 'linear-gradient(163deg,rgba(255,242,198,.18),transparent 18%,transparent 41%,rgba(120,82,49,.14) 42%,rgba(255,235,193,.38) 43%,transparent 49%),', 'wanted',
+      '1% 1%,21% 0,42% 1%,63% 0,80% 1%,99% 0,100% 15%,99% 34%,100% 56%,99% 80%,98% 98%,84% 99%,67% 98%,46% 100%,23% 99%,1% 98%,0 81%,1% 61%,0 38%,1% 19%', 'inset 0 0 0 4px #d4a965,inset 0 0 0 5px #795435'),
+    surface('haul', '', 'ledger', '', 'inset 5px 0 rgba(135,113,87,.63)'),
+    surface('prices', '', 'vellum', '1% 0,25% 1%,50% 0,77% 1%,100% 0,99% 24%,100% 50%,99% 73%,100% 98%,77% 99%,51% 98%,25% 100%,0 99%,1% 72%,0 48%,1% 23%')
+  ]).join('\n');
 
   function build() {
     if (root) { return; }
@@ -163,14 +196,13 @@
     document.head.appendChild(style);
     root = document.createElement('div');
     root.id = ID;
-    // Make a post is in the foot, apart from the list, so it stays put while
-    // the posts above it scroll (#2554).
-    root.innerHTML =
-      '<div class="panel"><h2>Notice board</h2><div class="body"></div>' +
-      '<div class="foot"><span class="action-status" id="' + ID + '-action-status" role="status" aria-live="polite"></span>' +
-      '<button class="go make" data-do="compose">Make a post</button>' +
-      '<button class="shut" data-do="close">Close</button></div></div>';
+    root.innerHTML = '<div class="panel"><div class="wood"><div class="ph"><h2 id="' + ID + '-hold">Notice board</h2><span class="sp"></span>' +
+      '<input class="in board-search" id="' + ID + '-find" aria-label="Find on every paper" placeholder="Find on every paper"></div>' +
+      '<div class="planks body" id="' + ID + '-wall"></div></div>' +
+      '<div class="rail foot" id="' + ID + '-rail"></div><div id="' + ID + '-over"></div>' +
+      '<div class="said status action-status" id="' + ID + '-action-status" role="status" aria-live="polite" hidden></div></div>';
     document.body.appendChild(root);
+    part('find').oninput = function () { query = String(this.value || ''); filterPapers(); };
     root.addEventListener('input', resetTakedown);
     function editBoardField(ev) { if (boardFieldError && (!boardFieldError.field || ev.target === boardFieldError.field)) clearBoardFieldError(); }
     root.addEventListener('input', editBoardField);
@@ -184,6 +216,7 @@
       if (!shown || (ev.key !== 'Enter' && ev.key !== ' ')) return;
       if (takedownHeld) { ev.preventDefault(); ev.stopPropagation(); return; }
       var b = ev.target;
+      if (b && b.getAttribute && b.getAttribute('data-read')) { ev.preventDefault(); if (!ev.repeat) { b.click(); } return; }
       if (!b || b.tagName !== 'BUTTON' || b.getAttribute('data-do') !== 'unpin') return;
       ev.preventDefault(); ev.stopPropagation();
       if (ev.repeat) return;
@@ -196,8 +229,10 @@
     root.addEventListener('click', function (e) {
       if (e.target === root) { close(); }
     });
+    K.live(root);
   }
 
+  function part(id) { return root.querySelector('#' + ID + '-' + id); }
   function field(id) {
     var el = document.getElementById(id);
     return el ? String(el.value || '').trim() : '';
@@ -267,12 +302,12 @@
       var reason = ID + '-' + sent.kind + '-reason';
       if (boardFieldError && boardFieldError.token === reason) clearBoardFieldError();
       Object.keys(draft.values).forEach(function (id) { draft.values[id] = ''; });
-      if (sent.kind === 'haul') draft.values.dest = board && board.dests && board.dests[0] ? String(board.dests[0].hold || '') : '';
       draft.revision++;
       Object.keys(draft.values).forEach(function (id) {
         var box = root && root.querySelector('#' + ID + '-' + id);
         if (box && root.contains(box)) box.value = draft.values[id];
       });
+      if (sheet === sent.kind) { sheet = ''; }
     });
     if (accepted) submissionSaid = (accepted === 1 ? 'The post was saved.' : 'The posts were saved.') +
       (kept.letter || kept.haul || kept.parcel ? ' Your newer draft is kept.' : '');
@@ -368,306 +403,295 @@
     error.added = added; error.installed = installed;
     field.setAttribute('aria-invalid', 'true');
     field.setAttribute('aria-describedby', installed);
-    field.setCustomValidity(reason); field.focus(); field.reportValidity();
+    field.setCustomValidity(reason); field.focus();
     return false;
   }
 
   /* The newest number on the wall: what a post sent now will be above. */
   function topN(b) {
-    var wall = (b && b.wall) || [];
-    var top = 0;
-    for (var i = 0; i < wall.length; i++) { top = Math.max(top, Number(wall[i].n) || 0); }
-    return top;
+    return ((b && b.wall) || []).reduce(function (top, row) { return Math.max(top, Number(row.n) || 0); }, 0);
   }
-
-  function isUp(b) {
-    if (!pending) { return false; }
-    if (pending.hold !== b.hold || draft.title !== pending.title || draft.body !== pending.body ||
-        draft.kind !== pending.kind || (pending.kind !== 'notice' && Number(draft.reward) !== pending.reward)) return false;
-    var wall = (b && b.wall) || [];
-    for (var i = 0; i < wall.length; i++) {
-      var r = wall[i];
-      // Match the complete published text, not merely a newer same-title row.
-      // An older accepted post must not erase what is being written now.
-      if (r.mine && !r.letter && !r.haul && r.title === pending.title && r.text === pending.body &&
-          !!r.job === (pending.kind !== 'notice') && !!r.wanted === (pending.kind === 'wanted') &&
-          (!r.job || Number(r.reward) === pending.reward) &&
-          Number(r.n) > pending.top) { return true; }
-    }
-    return false;
-  }
-
-  /* A notice or a job (#2554); a letter and a haul keep their one line. */
-  function plain(row) { return !row.letter && !row.haul; }
-
-  function draw() {
-    rememberSubmissions();
-    resetTakedown();
-    clearBoardFieldError();
-    showSubmissionStatus();
-    if (!root) { return; }
-    var title = root.querySelector('h2');
-    var body = root.querySelector('.body');
-    var make = root.querySelector('.make');
-    var b = data && data.board;
-    if (!b || !b.here) {
-      title.innerHTML = 'Notice board';
-      put(body, '<div class="none">Step up to the board.</div>');
-      formDrawn = false;
-      if (make) { make.style.display = 'none'; }
-      return;
-    }
-    title.innerHTML = esc(b.where || 'Notice board') +
-      ' <span class="sub">' + esc(String(b.paid || 0)) + ' gold paid in</span>';
-    if (isUp(b)) {
-      pending = null;
-      said = '';
-      composing = false;
-      draft = { kind: draft.kind, title: '', body: '', reward: '' };
-    }
-    if (make) { make.style.display = composing ? 'none' : ''; }
-    if (composing) { drawForm(body); return; }
-    formDrawn = false;
-    drawList(b, body);
-  }
-
-  function drawList(b, body) {
-    var out = '<h3>On the board</h3>';
-    var wall = b.wall || [];
-    if (!wall.length) { out += '<div class="none">Nothing on it.</div>'; }
-    for (var i = 0; i < wall.length; i++) {
-      var row = wall[i];
-      var tools = '';
-      /*
-        Take down stays on the row, for the poster and for a guard of this
-        hold, who takes down any post on its board (#502). Pay the reward is
-        the poster's, once somebody has taken the job (#2554). A wanted
-        poster (#4565) is the law's: a guard of this hold confirms its
-        bounty, once somebody has taken it and that guard is not who took
-        it, and only a guard or the Jarl takes it down.
-      */
-      if (plain(row) && row.job && !row.wanted && row.mine && row.taken) {
-        tools += '<button class="go" data-do="paid" data-n="' + esc(row.n) + '">Pay the reward</button>';
-      }
-      if (plain(row) && row.wanted && row.taken && !row.held && b.bountyGuard) {
-        tools += '<button class="go" data-do="paid" data-n="' + esc(row.n) + '">Confirm the bounty</button>';
-      }
-      if (row.wanted ? b.guard
-          : ((row.mine && !(row.job && row.taken)) || (row.haul && b.steward) || b.guard)) {
-        tools += '<button data-do="unpin" data-n="' + esc(row.n) + '">Take down</button>';
-      }
-      if (row.held) {
-        tools += '<button data-do="drop" data-n="' + esc(row.n) + '">' +
-          (row.haul ? 'Hand it back' : 'Put it back') + '</button>';
-      }
-      var who = row.taken ? ', taken by ' + esc(row.taken) : '';
-      if (!plain(row)) {
-        var kind = row.parcel ? 'Parcel' : row.letter ? 'Letter' : 'Haul';
-        if (row.job && !row.taken && !row.mine) {
-          tools = '<button class="go" data-do="take" data-n="' + esc(row.n) + '">Take</button>' + tools;
-        }
-        out += '<div class="row"><span class="nm"><b>' + esc(row.n) + '.</b> ' + kind +
-          ', ' + esc(row.name) + who + '<br>' + esc(row.text) + '</span><span class="tools">' + tools +
-          '</span></div>';
-        continue;
-      }
-      var key = 'w' + row.n;
-      var isOpen = !!opened[key];
-      var meta = (row.wanted ? 'Wanted, ' + esc(String(Number(row.reward) || 0)) + ' gold bounty'
-        : row.job ? 'Job, ' + esc(String(Number(row.reward) || 0)) + ' gold reward' : 'Notice') +
-        ', ' + esc(row.name) + (row.at ? ', ' + esc(when(row.at)) : '') + who;
-      out += '<div class="row"><span class="nm open" data-do="open" data-key="' + key + '"><b>' + esc(row.n) +
-        '.</b> ' + esc(row.title) + '<br><span class="meta">' + meta + '</span></span><span class="tools">' +
-        '<button data-do="open" data-key="' + key + '">' + (isOpen ? 'Hide' : 'Read') + '</button>' + tools +
-        '</span>';
-      if (isOpen) {
-        out += '<div class="read">' + esc(row.text) + '</div>';
-        // Opening a job shows Take (Patrick, 15 Oct, #2554).
-        if (row.job && !row.taken && !row.mine) {
-          out += '<div class="acts"><button class="go" data-do="take" data-n="' + esc(row.n) + '">Take</button></div>';
-        }
-      }
-      out += '</div>';
-    }
-    var older = Number(b.older) || 0;
-    if (older > 0) {
-      out += '<div class="note">' + esc(String(older)) + (older === 1 ? ' older one is' : ' older ones are') +
-        ' up and not on the wall.</div>';
-    }
-    /*
-      YOUR JOBS (#1627): every job you have taken, in every town, which was
-      /jobs. A job goes back only at the board it came from, so Put it back
-      is on the rows of this board and the others say where theirs is.
-    */
-    var jobs = b.jobs || [];
-    out += '<h3>Your jobs</h3>';
-    if (!jobs.length) { out += '<div class="none">You have taken none.</div>'; }
-    for (var j = 0; j < jobs.length; j++) {
-      var mine = jobs[j];
-      var what = mine.parcel ? 'Parcel' : mine.letter ? 'Letter' : (mine.haul ? 'Haul' : (mine.wanted ? 'Wanted' : 'Job'));
-      var jkey = 'j' + mine.hold + ':' + mine.n;
-      var jopen = !!opened[jkey];
-      var line = plain(mine)
-        ? esc(mine.title) + '<br><span class="meta">' + esc(String(Number(mine.reward) || 0)) + ' gold reward</span>'
-        : esc(mine.text);
-      out += '<div class="row"><span class="nm"><b>' + esc(mine.n) + '.</b> ' + what + ', ' +
-        esc(mine.where || mine.hold) + ', for ' + esc(mine.name) + '<br>' + line +
-        '</span><span class="tools">';
-      if (plain(mine)) {
-        out += '<button data-do="open" data-key="' + jkey + '">' + (jopen ? 'Hide' : 'Read') + '</button>';
-      }
-      if (mine.hold === b.hold) {
-        out += '<button data-do="drop" data-n="' + esc(mine.n) + '">' +
-          (mine.haul ? 'Hand it back' : 'Put it back') + '</button>';
-      } else {
-        out += '<span class="none">Back at ' + esc(mine.where || mine.hold) + '</span>';
-      }
-      out += '</span>';
-      if (plain(mine) && jopen) { out += '<div class="read">' + esc(mine.text) + '</div>'; }
-      out += '</div>';
-    }
-    /*
-      A LETTER (#1595, docs/systems/noticeboards.md): who it is for and the
-      words, up to 300 characters. Who it is for is one character, picked
-      from your friends, the server's letterTo (#4834): the pick sends that
-      character's profile id, so two people with the same name are never
-      confused, and only that character can be handed it.
-    */
-    var letterTo = Array.isArray(b.letterTo) ? b.letterTo : [];
-    out += '<h3>Write a letter</h3>';
-    if (!letterTo.length) {
-      out += '<div class="none">' + esc(NO_FRIENDS) + '</div>';
-    } else {
-      out += '<div class="line">' + pickAddressee('to', 'Letter recipient', letterTo) + '</div>';
-      out += '<div class="line"><input id="' + ID + '-letter" aria-label="Letter text" maxlength="300" placeholder="the letter">' +
-        '<button class="go" data-do="letter">Post the letter</button></div>';
-      out += '<div class="said" id="' + ID + '-letter-reason" role="status" aria-live="polite" style="display:none"></div>';
-      out += '<div class="note">35 gold: 20 for the board, and 15 held for whoever carries it, paid to them ' +
-        'when they hand it to the friend you picked, and to nobody else. Up to 300 characters. Only that friend reads it. ' +
-        'Taken down before then, the 15 comes back to you.</div>';
-    }
-    /*
-      A PARCEL (#4560, docs/systems/noticeboards.md): a letter with one
-      stack from your pack in it, and a courier pay you name, at least the
-      server's parcelPayMin. The pack list is the server's; it checks the
-      stack, the count and the pay again when the parcel arrives.
-    */
-    var pack = b.pack || [];
-    var payMin = Number(b.parcelPayMin) || 15;
-    out += '<h3>Send a parcel</h3>';
-    if (!letterTo.length) {
-      out += '<div class="none">' + esc(NO_FRIENDS) + '</div>';
-    } else if (!pack.length) {
-      out += '<div class="none">Nothing in your pack that can go in a parcel.</div>';
-    } else {
-      out += '<div class="line">' + pickAddressee('p-to', 'Parcel recipient', letterTo) + '</div>';
-      out += '<div class="line"><select id="' + ID + '-p-item" aria-label="What goes in the parcel">';
-      for (var q = 0; q < pack.length; q++) {
-        out += '<option value="' + esc(pack[q].slot + ':' + pack[q].baseId) + '">' + esc(pack[q].what) +
-          (Number(pack[q].count) > 1 ? ' (' + esc(String(pack[q].count)) + ')' : '') + '</option>';
-      }
-      out += '</select><input class="pay" id="' + ID + '-p-count" aria-label="How many go in the parcel" placeholder="how many"></div>';
-      out += '<div class="line"><input id="' + ID + '-p-letter" aria-label="Parcel letter" maxlength="300" placeholder="a letter to go with it"></div>';
-      out += '<div class="line"><input class="pay" id="' + ID + '-p-pay" aria-label="Parcel courier pay in gold" placeholder="pay">' +
-        '<button class="go" data-do="parcel">Send the parcel</button></div>';
-      out += '<div class="said" id="' + ID + '-parcel-reason" role="status" aria-live="polite" style="display:none"></div>';
-      out += '<div class="note">20 gold for the board, and a courier pay you name, ' + esc(String(payMin)) +
-        ' or more, held for whoever carries it. What you pick leaves your pack with the gold and goes into ' +
-        'the pack of the friend you picked when the courier hands it to them, and to nobody else. Only they read the letter. ' +
-        'Taken down before then, the pay comes back to you and what was in it waits in this hold\'s drop box for you.</div>';
-    }
-    /*
-      A HAUL (#1393, docs/systems/trading-company.md): a job with a pay and a
-      town it goes to. The towns are every board but this one, from the
-      server.
-    */
-    var dests = b.dests || [];
-    if (dests.length) {
-      out += '<h3>Send a haul</h3>';
-      out += '<div class="line"><input class="pay" id="' + ID + '-pay" aria-label="Haul pay in gold" placeholder="pay">' +
-        '<select id="' + ID + '-dest" aria-label="Where the haul goes">';
-      for (var d = 0; d < dests.length; d++) {
-        out += '<option value="' + esc(dests[d].hold) + '">' + esc(dests[d].where) + '</option>';
-      }
-      out += '</select></div>';
-      out += '<div class="line"><input id="' + ID + '-haul" aria-label="Haul cargo" placeholder="what it carries">' +
-        '<button class="go" data-do="haul">Send a haul</button></div>';
-      out += '<div class="said" id="' + ID + '-haul-reason" role="status" aria-live="polite" style="display:none"></div>';
-      out += '<div class="note">30 gold for the board, and the pay, both held with this hold. ' +
-        'At the town it goes to, you or a steward confirm it on that board, and the hauler is paid. ' +
-        'The company keeps a tenth of the pay, and nothing under 10. Handed back or taken down ' +
-        'before then, the pay comes back to you and the 30 stays.</div>';
-    }
-    var come = b.arrivals || [];
-    if (come.length) {
-      out += '<h3>Hauls that came here</h3>';
-      for (var a = 0; a < come.length; a++) {
-        var h = come[a];
-        out += '<div class="row"><span class="nm">From ' + esc(h.where || h.from) + ', ' + esc(h.name) +
-          ', carried by ' + esc(h.hauler) + '<br>' + esc(h.text) + '<br>' + esc(h.hauler) + ' is paid ' +
-          esc(String(h.pay - h.kept)) + (h.kept ? ', and the company keeps ' + esc(String(h.kept)) : '') +
-          '.</span><span class="tools"><button class="go" data-do="done" data-from="' + esc(h.from) +
-          '" data-n="' + esc(h.n) + '">Confirm</button></span></div>';
-      }
-    }
-    out += '<h3>Leave a price list</h3>';
-    var lists = b.submit || [];
-    if (!lists.length) { out += '<div class="none">No list you can leave.</div>'; }
-    for (var s = 0; s < lists.length; s++) {
-      out += '<div class="row"><span class="nm">' + esc(lists[s].name) +
-        '</span><span class="tools"><button class="go" data-do="submit" data-id="' +
-        esc(lists[s].id) + '">Leave the list</button></span></div>';
-    }
-    put(body, out);
-    var payBox = document.getElementById(ID + '-pay');
-    var destBox = document.getElementById(ID + '-dest');
-    var haulBox = document.getElementById(ID + '-haul');
-    if (payBox) payBox.value = submissionDrafts.haul.values.pay;
-    if (destBox) {
-      destBox.value = submissionDrafts.haul.values.dest || String((b.dests && b.dests[0] && b.dests[0].hold) || '');
-      submissionDrafts.haul.values.dest = destBox.value;
-    }
-    if (haulBox) haulBox.value = submissionDrafts.haul.values.haul;
-    var toBox = document.getElementById(ID + '-to');
-    var letterBox = document.getElementById(ID + '-letter');
-    if (toBox) {
-      toBox.value = submissionDrafts.letter.values.to;
-      // A friend no longer on the list leaves the pick empty, and the draft says so.
-      if (toBox.selectedIndex < 0) toBox.selectedIndex = 0;
-      submissionDrafts.letter.values.to = String(toBox.value || '');
-    }
-    if (letterBox) letterBox.value = submissionDrafts.letter.values.letter;
-    Object.keys(submissionDrafts.parcel.values).forEach(function (id) {
-      var box = document.getElementById(ID + '-' + id);
-      if (!box) return;
-      if (id !== 'p-item' || submissionDrafts.parcel.values[id]) box.value = submissionDrafts.parcel.values[id];
-      // An item no longer in the pack leaves the first one picked, and the draft says so.
-      if ((id === 'p-item' || id === 'p-to') && box.selectedIndex < 0 && box.options.length) box.selectedIndex = 0;
-      submissionDrafts.parcel.values[id] = String(box.value || '');
-    });
-    wire(body);
-  }
-
-  var NO_FRIENDS = 'A letter or a parcel goes to one of your friends, and you have none yet. ' +
-    'Add somebody as a friend from the look prompt, and they can be written to here.';
 
   /*
-    The pick of who a letter or a parcel is for (#4834): the server's
-    letterTo, your friends by name, each sending its profile id. Two friends
-    with the same name show their profile, the way the Office page does.
+    The paper just sent is up: the whole of it, not only a newer paper with
+    the same title, and only while its draft is still what was sent. An older
+    paper must not take away what is being written now.
   */
-  function pickAddressee(id, label, list) {
-    var out = '<select id="' + ID + '-' + id + '" aria-label="' + esc(label) + '">' +
-      '<option value="">who it is for</option>';
-    for (var i = 0; i < list.length; i++) {
-      var pid = Number(list[i] && list[i].pid) || 0;
-      if (!(pid > 0)) continue;
-      var name = String((list[i] && list[i].name) || 'somebody');
-      var twin = list.some(function (o, j) { return j !== i && String((o && o.name) || '') === name; });
-      out += '<option value="' + esc(String(pid)) + '">' + esc(name + (twin ? ', profile ' + pid : '')) + '</option>';
-    }
-    return out + '</select>';
+  function isUp(b) {
+    var d = pending && drafts[pending.sheet];
+    if (!d || pending.hold !== b.hold || d.title !== pending.title || d.body !== pending.body || d.kind !== pending.kind ||
+        (isPaid(d.kind) && Number(d.reward) !== pending.reward)) { return false; }
+    return (b.wall || []).some(function (r) {
+      return (r.mine || (r.office && pending.kind === 'proclamation')) && plain(r) && r.title === pending.title && r.text === pending.body &&
+        !!r.job === isPaid(pending.kind) && !!r.wanted === (pending.kind === 'wanted') &&
+        (!r.job || Number(r.reward) === pending.reward) && Number(r.n) > pending.top;
+    });
   }
+  function isPaid(kind) { return kind === 'job' || kind === 'wanted'; }
+
+  /* A notice or a job (#2554); a letter and a haul are other papers. */
+  function plain(row) { return !row.letter && !row.haul; }
+
+  /* A court's own paper is the court's, the Steward's and staff's; any other also a Guard's, and its poster's until somebody has taken it. */
+  function mayDown(b, row) {
+    if (b.steward || b.staff) { return true; }
+    if (row.office) { return !!b.court; }
+    return !!b.guard || (!row.wanted && !!row.mine && !(row.job && row.taken));
+  }
+  function maySettle(b, row) {
+    return !!row.wanted && !!row.taken && !row.held && !row.mine && !!(b.bountyGuard || (row.writtenBounty && (b.steward || b.staff)));
+  }
+  function mayTake(b, row) { return !!row.job && !row.taken && !row.mine && (!row.haul || !!b.company); }
+
+  function btn(words, attrs, look) { return '<button type="button" class="btn' + (look ? ' ' + look : '') + '" ' + attrs + '>' + words + '</button>'; }
+  function doing(verb, words, look, n) { return btn(words, 'data-do="' + verb + '"' + (n == null ? '' : ' data-n="' + esc(n) + '"'), look); }
+  function coins(n) { return (Math.floor(Number(n)) || 0).toLocaleString('en-US') + ' gold'; }
+
+  function headingOf(row) {
+    return row.wanted ? 'WANTED' : row.haul ? 'Haul to ' + (row.dest || 'another hold') : row.title || (row.parcel ? 'Parcel' : row.letter ? 'Letter' : 'Notice');
+  }
+  function kindOf(row) { return row.wanted ? 'wanted' : row.office ? 'law' : row.haul ? 'haul' : row.job ? 'job' : 'notice'; }
+  function isOld(row) { return row.at > 0 && !row.office && Date.now() - row.at > 14 * 86400000; }
+
+  function paperOf(row, whole) {
+    var pay = row.haul ? row.pay : row.reward;
+    return '<span class="surface" aria-hidden="true"></span><h4>' + esc(headingOf(row)) + '</h4>' +
+      (row.wanted ? FACE + '<div class="who">' + esc(row.title) + '</div>' : '') +
+      '<p class="copy">' + esc(row.haul ? row.goods : row.text) + '</p>' +
+      (pay > 0 ? '<div class="pay">' + coins(pay) + (row.alive ? ', alive' : '') + '</div>' : '') +
+      '<div class="by">' + esc([row.name, whole ? when(row.at) : day(row.at)].filter(Boolean).join(', ')) + (row.mine ? ' (you)' : '') + '</div>' +
+      (row.office ? '<div class="age">' + (row.expiresAt ? K.until(row.expiresAt - Date.now(), 'dhms') + ' left' : 'Until taken down') + '</div>' : '') +
+      (isOld(row) ? '<div class="age">Over 14 days up</div>' : '') +
+      (row.taken && row.held ? '<div class="age">Taken by you</div>' : row.taken && row.taken !== 'Taken' ? '<div class="age">Taken by ' + esc(row.taken) + '</div>' : '') +
+      (row.office ? '<span class="seal" aria-hidden="true"></span>' : '') + (row.taken ? '<span class="stamp">TAKEN</span>' : '');
+  }
+  function priceOf(list) {
+    return '<span class="surface" aria-hidden="true"></span><h4>' + esc(list.name) + '</h4>' +
+      '<table><thead><tr><th>Item</th><th class="r">Buys</th><th class="r">Sells</th></tr></thead><tbody>' + (list.prices || []).map(function (p) {
+        return '<tr><td>' + esc(p.name) + '</td><td class="r">' + esc(p.buy == null ? '' : p.buy) + '</td><td class="r">' + esc(p.sell == null ? '' : p.sell) + '</td></tr>';
+      }).join('') + '</tbody></table>' + (list.at ? '<div class="by">' + esc(day(list.at)) + '</div>' : '');
+  }
+  function paper(kind, key, search, inside, more) {
+    return '<article class="paper ' + kind + (more || '') + '" tabindex="0" role="button" data-read="' + esc(key) + '" data-row-key="' + esc(key) +
+      '" data-search-paper="' + esc(search) + '">' + inside + '</article>';
+  }
+
+  function wallHtml(b) {
+    var wall = b.wall || [], lists = b.pricePapers || [];
+    if (!wall.length && !lists.length) { return '<div class="none">Nothing on it.</div>'; }
+    return '<div class="papers">' + wall.map(function (row) {
+      return paper(kindOf(row), 'w' + row.n, [headingOf(row), row.title, row.name, row.goods, row.text, row.taken].join(' '), paperOf(row), isOld(row) ? ' old' : '');
+    }).join('') + lists.map(function (list, i) {
+      return paper('prices', 'p' + i, [list.name].concat((list.prices || []).map(function (p) { return p.name; })).join(' '), priceOf(list));
+    }).join('') + '</div>' + (Number(b.older) > 0 ? '<div class="none">' + esc(b.older) + ' older</div>' : '');
+  }
+
+  /* One button for each thing this person may do here, under the office that lets them. */
+  function railHtml(b) {
+    var biz = b.submit || [], open = (b.wall || []);
+    function go(name, words, count) {
+      return btn(words + (count ? ' <em>' + count + '</em>' : ''), 'data-section="' + name + '" data-focus-key="' + name + '"');
+    }
+    function under(words, list) { return list ? '<span class="lbl">' + esc(words) + '</span>' + list : ''; }
+    var hauls = open.filter(function (r) { return r.haul && !r.taken; }).length;
+    var taken = open.filter(function (r) { return maySettle(b, r); }).length;
+    var road = (b.road || []).length || (b.arrivals || []).length;
+    return btn('Pin a note', 'data-do="compose" data-focus-key="compose"', 'main make') +
+      go('jobs', 'My jobs', (b.jobs || []).length) + go('letter', 'Write a letter') + go('parcel', 'Send a parcel') +
+      (biz.length ? '' : go('haul', 'Ask for a haul')) + (road && !b.company ? go('road', 'On the road', road) : '') +
+      under('Guard', b.guard ? go('wanted', 'Post a bounty') : '') +
+      under(biz.length === 1 ? biz[0].name : 'Your businesses', biz.length ? go('haul', 'Ask for a haul') + go('biz', 'Post a job for the business') + go('prices', 'Pin the price list') : '') +
+      under((b.where || '') + ' Court', (b.court ? go('law', 'Post a proclamation') : '') + (b.steward ? go('takings', 'Board takings') + go('fees', 'Board fees') : '') +
+        (b.steward ? go('move', 'Move the board') : '')) +
+      under('Trading Company', b.company ? go('hauls', 'Haul requests', hauls) + go('road', 'On the road', road) : '') +
+      under('Keeping order', b.guard || b.steward || b.staff ? go('bounties', 'Taken bounties', taken) +
+        btn(takingDown ? 'Done taking down' : 'Take down a paper', 'data-do="downmode" data-focus-key="down"', takingDown ? 'on' : '') + (b.staff && !b.steward ? go('move', 'Move the board') : '') : '') +
+      btn('Close', 'data-do="close" data-focus-key="close"', 'shut');
+  }
+
+  function heading(words) { return '<h3>' + esc(words) + '</h3>'; }
+  function backRow(more, words) { return '<div class="row"><span class="sp"></span>' + doing('back', words || 'Back') + (more || '') + '</div>'; }
+  function table(heads, rows, none) {
+    return rows.length ? '<table><thead><tr>' + heads.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table>' :
+      '<div class="dim">' + none + '</div>';
+  }
+  function tr(key, cells) { return '<tr data-row-key="' + esc(key) + '">' + cells.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }
+  function box(id, label, value, more) {
+    return '<input class="in' + (more.look ? ' ' + more.look : '') + '" id="' + ID + '-' + id + '" aria-label="' + esc(label) + '" value="' + esc(value) + '"' + (more.at || '') + '>';
+  }
+  function area(id, label, value, most, hint) {
+    return '<textarea class="in" id="' + ID + '-' + id + '" aria-label="' + esc(label) + '" maxlength="' + most + '" placeholder="' + esc(hint) + '">' + esc(value) + '</textarea>';
+  }
+  function pick(id, label, value, options) {
+    return '<select class="in" id="' + ID + '-' + id + '" aria-label="' + esc(label) + '">' + options.map(function (o) {
+      return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(value) ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+    }).join('') + '</select>';
+  }
+  function reason(kind) { return '<div class="err" id="' + ID + '-' + kind + '-reason" role="status" aria-live="polite" style="display:none"></div>'; }
+  function feeOf(b, kind) { return b.fees && Number.isInteger(b.fees[kind]) ? b.fees[kind] : null; }
+
+  /*
+    Who a letter or a parcel is for (#4834): the server's letterTo, your
+    friends by name, each sending its profile id. Two friends with the same
+    name show their profile, the way the Office tab does.
+  */
+  function addressee(id, label, value, list) {
+    return pick(id, label, value, [['', 'Who it is for']].concat(list.filter(function (o) { return o && Number(o.pid) > 0; }).map(function (o) {
+      var name = String(o.name || 'somebody');
+      var twin = list.some(function (x) { return x !== o && String((x && x.name) || '') === name; });
+      return [String(o.pid), name + (twin ? ', profile ' + o.pid : '')];
+    })));
+  }
+
+  var SHEETS = {
+    read: function (b) {
+      var list = reading.charAt(0) === 'p' && (b.pricePapers || [])[Number(reading.slice(1))];
+      if (list) { return '<article class="paper prices">' + priceOf(list) + '</article>' + backRow('', 'Close'); }
+      var row = rowOf(b, reading.slice(1));
+      if (!row) { return ''; }
+      var acts = takingDown ? '' : (mayTake(b, row) ? doing('take', row.wanted ? 'Take the bounty' : row.haul ? 'Accept the haul' : row.letter ? 'Carry it' : 'Take the job', 'main go', row.n) : '') +
+        (maySettle(b, row) ? doing('paid', 'Settled', 'main go', row.n) + doing('reopen', 'Put it back up', '', row.n) : '') +
+        (plain(row) && row.job && !row.wanted && row.mine && row.taken ? doing('paid', 'Say it is done', 'main go', row.n) : '') +
+        (row.held ? doing('drop', 'Hand it back', 'bad', row.n) : '');
+      return '<article class="paper ' + kindOf(row) + '">' + paperOf(row, true) + '</article>' +
+        '<div class="row"><span class="sp"></span>' + acts + (mayDown(b, row) ? doing('unpin', 'Take it down', 'bad', row.n) : '') + doing('back', 'Close') + '</div>';
+    },
+    note: function (b) {
+      var d = drafts.note, job = d.kind === 'job';
+      return heading('Pin a note') + '<div class="row">' + [['notice', 'Notice'], ['job', 'Job']].map(function (k) {
+        return btn(k[1] + ', ' + coins(feeOf(b, k[0])), 'id="' + ID + '-k-' + k[0] + '" data-do="kind" data-kind="' + k[0] + '"', d.kind === k[0] ? 'on' : '');
+      }).join('') + '</div>' + words(d, 'Title', 'What it says') +
+        (job ? '<div class="row"><span class="dim">Reward</span>' + rewardBox(d, 'Job reward in gold') + '</div>' : '') +
+        pinRow(coins(feeOf(b, job ? 'job' : 'notice')) + (job ? ', and the reward is held' : ''), 'Pin it');
+    },
+    wanted: function (b) {
+      var d = drafts.wanted;
+      return heading('Post a bounty') + words(d, 'Who, or what they look like', 'For what') +
+        '<div class="row"><span class="dim">Reward written on it</span>' + rewardBox(d, 'Written reward in gold') +
+        pick('alive', 'Alive, or alive or dead', d.alive, [['yes', 'Alive'], ['', 'Alive or dead']]) + '</div>' + pinRow(coins(feeOf(b, 'job')), 'Nail it up');
+    },
+    biz: function (b) {
+      var d = drafts.biz, list = b.submit || [];
+      if (!list.length) { return ''; }
+      if (!list.some(function (x) { return x.id === d.id; })) { d.id = list[0].id; }
+      return heading('Post a job for ' + (list.length === 1 ? list[0].name : 'a business')) + (list.length > 1 ? '<div class="row">' + pick('bizid', 'Which business', d.id, names(list)) + '</div>' : '') +
+        words(d, 'Title', 'What it says') + '<div class="row"><span class="dim">Reward</span>' + rewardBox(d, 'Job reward in gold') + '</div>' +
+        pinRow(coins(feeOf(b, 'job')) + ', and the reward is held', 'Pin it');
+    },
+    law: function () {
+      var d = drafts.law;
+      return heading('Post a proclamation') + words(d, 'Title', 'What the court says') +
+        '<div class="row"><span class="dim">Lasts</span>' + pick('duration', 'How long it lasts', d.days, [['0', 'Until taken down'], ['7', '7 days'], ['30', '30 days']]) + '</div>' +
+        pinRow('', 'Seal and post');
+    },
+    jobs: function (b) {
+      var took = jobsTab === 'took';
+      return heading('My jobs') + '<div class="tabs">' + [['took', 'Taken'], ['posted', 'Posted']].map(function (t) {
+        return '<button type="button" data-do="jobstab" data-tab="' + t[0] + '"' + (jobsTab === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>';
+      }).join('') + '</div>' + (took ? table(['Job', 'From', 'Pays', ''], [].concat.apply([], (b.jobs || []).map(function (j) {
+        var key = 'j' + j.hold + ':' + j.n, body = plain(j) && j.text;
+        return [tr(key, [esc(plain(j) ? j.title : j.text), esc(j.name), plain(j) ? esc(j.reward) : '',
+          '<span class="row">' + (body ? btn(jobOpen[key] ? 'Hide' : 'Read', 'data-do="open" data-key="' + esc(key) + '"', 'small') : '') +
+          (j.hold === b.hold ? doing('drop', 'Hand it back', 'small bad', j.n) : '<span class="dim">At ' + esc(j.where || j.hold) + '</span>') + '</span>'])
+        ].concat(body && jobOpen[key] ? ['<tr data-row-key="' + esc(key) + 't"><td colspan="4" class="words">' + esc(j.text) + '</td></tr>'] : []);
+      })), 'None.') : table(['Job', 'Taken by', 'Reward', ''], (b.posted || []).map(function (j) {
+        var row = rowOf(b, j.n);
+        return tr('m' + j.n, [esc(j.title), j.taken ? esc(j.taken) : '<span class="faint">nobody yet</span>', esc(j.reward),
+          j.taken && !j.haul && !j.letter ? doing('paid', 'Say it is done', 'small main', j.n) : row && mayDown(b, row) ? doing('unpin', 'Take it down', 'small bad', j.n) : '']);
+      }), 'None.')) + backRow('', 'Close');
+    },
+    letter: function (b) {
+      var v = submissionDrafts.letter.values, to = b.letterTo || [];
+      if (!to.length) { return heading('Write a letter') + NO_FRIENDS + backRow(); }
+      return heading('Write a letter') + '<div class="row"><span class="dim">To</span>' + addressee('to', 'Letter recipient', v.to, to) + '<span class="sp"></span><span class="dim">' +
+        coins(feeOf(b, 'letter')) + ', and 15 for the courier</span></div>' + area('letter', 'Letter text', v.letter, LETTER_CHARS, 'The letter') + reason('letter') +
+        backRow(doing('letter', 'Send it', 'main go'));
+    },
+    parcel: function (b) {
+      var v = submissionDrafts.parcel.values, to = b.letterTo || [], pack = b.pack || [];
+      if (!to.length || !pack.length) { return heading('Send a parcel') + (to.length ? '<div class="dim">Your pack is empty.</div>' : NO_FRIENDS) + backRow(); }
+      return heading('Send a parcel') + '<div class="row"><span class="dim">To</span>' + addressee('p-to', 'Parcel recipient', v['p-to'], to) + '<span class="sp"></span><span class="dim">' +
+        coins(feeOf(b, 'parcel')) + ', and the courier\'s pay</span></div><div class="row">' +
+        pick('p-item', 'What goes in the parcel', v['p-item'], pack.map(function (e) { return [e.mark, e.what + (Number(e.count) > 1 ? ' (' + e.count + ')' : '')]; })) +
+        box('p-count', 'How many go in the parcel', v['p-count'], { look: 'num', at: ' inputmode="numeric" placeholder="1"' }) + '<span class="dim">Courier\'s pay</span>' +
+        box('p-pay', 'Parcel courier pay in gold', v['p-pay'], { look: 'num', at: ' inputmode="numeric" placeholder="' + (Number(b.parcelPayMin) || 15) + '"' }) + '</div>' +
+        area('p-letter', 'Parcel letter', v['p-letter'], LETTER_CHARS, 'A letter with it') + reason('parcel') + backRow(doing('parcel', 'Send it', 'main go'));
+    },
+    haul: function (b) {
+      var v = submissionDrafts.haul.values, dests = b.dests || [], biz = b.submit || [];
+      return heading('Ask for a haul') + '<div class="row"><span class="dim">From</span><span>' + esc(b.where || b.hold) + '</span><span class="dim">To</span>' +
+        pick('dest', 'Where the haul goes', v.dest, dests.map(function (d) { return [d.hold, d.where]; })) +
+        (biz.length ? '<span class="dim">For</span>' + pick('h-for', 'Who the haul is for', v['h-for'], names(biz).concat([['me', 'Yourself']])) : '') + '</div>' +
+        '<div class="row">' + box('haul', 'Haul cargo', v.haul, { look: 'wide', at: ' maxlength="200" placeholder="Goods, and how many"' }) + '<span class="dim">Pays</span>' +
+        box('pay', 'Haul pay in gold', v.pay, { look: 'num', at: ' inputmode="numeric" placeholder="gold"' }) + '</div>' + reason('haul') +
+        '<div class="row"><span class="dim">Fee ' + esc(feeOf(b, 'haul')) + ', company cut ' + esc(Number(b.haulCut) || 0) + '%</span><span class="sp"></span>' + doing('back', 'Back') + doing('haul', 'Pin it', 'main go') + '</div>';
+    },
+    hauls: function (b) {
+      return heading('Haul requests') + table(['Goods', 'To', 'For', 'Pays', ''], (b.wall || []).filter(function (r) { return r.haul && !r.taken; }).map(function (r) {
+        return tr('h' + r.n, [esc(r.goods), esc(r.dest), esc(r.name), esc(r.pay), mayTake(b, r) ? doing('take', 'Accept', 'small main', r.n) : '']);
+      }), 'None.') + backRow('', 'Close');
+    },
+    // The company sees every haul it is carrying. Whoever asked for one, or the Steward where it was going, says at that board that it came.
+    road: function (b) {
+      var here = {}, rows = (b.road || []).slice();
+      (b.arrivals || []).forEach(function (a) {
+        here[a.from + ':' + a.n] = true;
+        if (!rows.some(function (r) { return r.from === a.from && r.n === a.n; })) { rows.push({ from: a.from, n: a.n, goods: a.text, where: a.where, dest: a.dest, driver: a.hauler, at: a.at }); }
+      });
+      return heading('On the road') + table(['Goods', 'From', 'To', 'Driver', 'Left', ''], rows.map(function (r) {
+        return tr('r' + r.from + r.n, [esc(r.goods), esc(r.where), esc(r.dest), esc(r.driver), esc(day(r.at)),
+          here[r.from + ':' + r.n] ? btn('Delivered', 'data-do="done" data-from="' + esc(r.from) + '" data-n="' + esc(r.n) + '"', 'small main') : '']);
+      }), 'None.') + backRow('', 'Close');
+    },
+    bounties: function (b) {
+      return heading('Taken bounties') + table(['Bounty', 'Taken by', 'Written reward', ''], (b.wall || []).filter(function (r) { return r.wanted && r.taken; }).map(function (r) {
+        return tr('b' + r.n, [esc(r.title), r.held ? 'you' : esc(r.taken), esc(r.reward),
+          maySettle(b, r) ? '<span class="row">' + doing('paid', 'Settled', 'small main', r.n) + doing('reopen', 'Put it back up', 'small bad', r.n) + '</span>' : '']);
+      }), 'None.') + backRow('', 'Close');
+    },
+    prices: function (b) {
+      var list = b.submit || [], book = list.filter(function (x) { return x.id === pricesOf; })[0] || list[0];
+      if (!book) { return ''; }
+      pricesOf = book.id;
+      return heading('Price list') + (list.length > 1 ? '<div class="tabs">' + list.map(function (x) {
+        return '<button type="button" data-do="pricesof" data-id="' + esc(x.id) + '"' + (x === book ? ' class="on"' : '') + '>' + esc(x.name) + '</button>';
+      }).join('') + '</div>' : '') + table(['Item', 'Buys at', 'Sells at'], (book.prices || []).map(function (p, i) {
+        return tr(book.id + ':' + p.name, [esc(p.name), box('buy-' + i, p.name + ', buys at', p.buy == null ? '' : p.buy, { look: 'num', at: ' inputmode="numeric" data-focus-key="buy:' + esc(book.id + p.name) + '"' }),
+          box('sell-' + i, p.name + ', sells at', p.sell == null ? '' : p.sell, { look: 'num', at: ' inputmode="numeric" data-focus-key="sell:' + esc(book.id + p.name) + '"' })]);
+      }), 'No prices in ' + esc(book.name) + ' yet.') + saidLine() + backRow((book.prices || []).length ? doing('pinprices', 'Pin it', 'main go') : '');
+    },
+    takings: function (b) {
+      var names2 = { notice: 'Notices', job: 'Jobs', wanted: 'Bounties', letter: 'Letters', parcel: 'Parcels', haul: 'Hauls' };
+      return heading('Board takings, last 7 days') + table(['What', 'Count', 'Fees', 'To the court'], (b.takings || []).map(function (t) {
+        return tr('t' + t.kind, [names2[t.kind], esc(t.count), esc(t.fees), esc(t.court)]);
+      }), 'None.') + backRow('', 'Close');
+    },
+    fees: function (b) {
+      return heading('Board fees, ' + holdName(b)) + table(['Paper', 'Fee'], FEES.map(function (f) {
+        return tr('f' + f[0], [f[1], box('fee-' + f[0], f[1] + ' board fee', feeOf(b, f[0]) == null ? '' : feeOf(b, f[0]), { look: 'num', at: ' inputmode="numeric"' }) + ' gold']);
+      })) + saidLine() + backRow(doing('setfees', 'Set fees', 'main go'));
+    },
+    move: function (b) {
+      return heading('Move the board') + '<div class="row"><span class="dim">To</span><span>Where you stand</span></div>' +
+        '<div class="row" style="justify-content:center">' + btn('<span class="kc">Q</span> Turn left', 'data-do="rotate" data-angle="-15"') +
+        '<div class="dial"><i id="' + ID + '-needle" style="transform:rotate(' + rotation + 'deg)"></i></div>' + btn('Turn right <span class="kc">E</span>', 'data-do="rotate" data-angle="15"') + '</div>' +
+        '<div class="row" style="justify-content:center"><span class="dim">Facing</span><b id="' + ID + '-angle">' + rotation + '°</b><span class="dim">Shift turns by 1°</span></div>' +
+        (b.staff ? area('move-reason', 'Reason for moving the board', '', 200, 'Reason, kept in the staff record') : '') + saidLine() + backRow(doing('moveboard', 'Put it here', 'main go'));
+    }
+  };
+  var NO_FRIENDS = '<div class="dim">You have no friends to write to yet.</div>';
+
+  function names(list) { return list.map(function (x) { return [x.id, x.name]; }); }
+  function words(d, title, body) {
+    return box('title', title, d.title, { look: 'full', at: ' maxlength="' + TITLE_CHARS + '" placeholder="' + esc(title) + '"' }) + area('text', body, d.body, BODY_CHARS, body);
+  }
+  function rewardBox(d, label) { return box('reward', label, d.reward, { look: 'num', at: ' inputmode="numeric" placeholder="gold"' }); }
+  function saidLine() { return '<div class="err" id="' + ID + '-said" role="status"' + (said ? '' : ' hidden') + '>' + esc(said) + '</div>'; }
+  function pinRow(cost, words2) {
+    return saidLine() + '<div class="row"><span class="dim" id="' + ID + '-cost">' + esc(cost) + '</span><span class="sp"></span>' + doing('back', 'Back') + doing('send', words2, 'main go') + '</div>';
+  }
+  function rowOf(b, n) { return (b.wall || []).filter(function (r) { return String(r.n) === String(n); })[0] || null; }
+  function holdName(b) { return (b.where || 'Notice board') + (!b.where || /Hold$|^Raven Rock$/i.test(b.where) ? '' : ' Hold'); }
 
   // In place, so what is being typed and its focus outlast the update (#4475).
   function put(host, html) {
@@ -675,84 +699,75 @@
     if (window.thornswoodDialog) { window.thornswoodDialog.patch(host, html, b && b.here ? b.hold : ''); } else { host.innerHTML = html; }
   }
 
-  function wire(body) {
-    var buttons = body.querySelectorAll('[data-do]');
-    for (var k = 0; k < buttons.length; k++) { buttons[k].onclick = onDo; }
-  }
-
-  /* What a post costs, said under the form for the kind picked. */
-  function costLine() {
-    if (draft.kind === 'wanted') {
-      return 'A wanted poster is 30 gold for the board, and the bounty. The bounty is held until a guard of this ' +
-        'hold confirms it was earned, and then it goes to whoever took it. Only a guard or the Jarl takes a ' +
-        'wanted poster down, and then the bounty comes back to you. The 30 stays with the hold.';
+  function draw() {
+    if (!root) { return; }
+    rememberSubmissions();
+    resetTakedown();
+    clearBoardFieldError();
+    var b = data && data.board;
+    if (!b || !b.here) {
+      part('hold').textContent = 'Notice board';
+      sheet = '';
+      put(part('wall'), '<div class="none">Step up to the board.</div>');
+      put(part('rail'), btn('Close', 'data-do="close" data-focus-key="close"', 'shut'));
+      put(part('over'), '');
+      wire();
+      return;
     }
-    return draft.kind === 'job'
-      ? 'A job is 30 gold for the board, and the reward. The reward is held until you say the job is done, ' +
-        'with Pay the reward on it, and then it goes to whoever took it. Taken down before anybody takes ' +
-        'it, the reward comes back to you. The 30 stays with the hold.'
-      : 'A notice is 20 gold. The gold stays with the hold.';
-  }
-
-  /*
-    MAKE A POST (#2554): the title, the body, Job or Notice, and a job's
-    reward. Drawn once when it opens; picking Job or Notice changes only
-    what shows, so nothing typed is lost.
-  */
-  function drawForm(body) {
-    if (formDrawn) { showKind(); return; }
-    formDrawn = true;
-    body.innerHTML =
-      '<h3>Make a post</h3>' +
-      '<div class="line"><button data-do="kind" data-kind="notice" id="' + ID + '-k-notice">Notice</button>' +
-      '<button data-do="kind" data-kind="job" id="' + ID + '-k-job">Job</button>' +
-      '<button data-do="kind" data-kind="wanted" id="' + ID + '-k-wanted">Wanted</button></div>' +
-      '<div class="line"><input id="' + ID + '-title" aria-label="Post title" maxlength="' + TITLE_CHARS + '" placeholder="the title"></div>' +
-      '<div class="line"><textarea id="' + ID + '-text" aria-label="Post text" maxlength="' + BODY_CHARS +
-      '" placeholder="what it says"></textarea></div>' +
-      '<div class="line" id="' + ID + '-rewardline"><input class="pay" id="' + ID +
-      '-reward" aria-label="Job reward in gold" placeholder="reward"><span class="note">gold, for whoever does the job</span></div>' +
-      '<div class="note">The title is up to ' + TITLE_CHARS + ' characters and what it says up to ' +
-      BODY_CHARS + '.</div>' +
-      '<div class="note" id="' + ID + '-cost"></div>' +
-      '<div class="said" id="' + ID + '-said"></div>' +
-      '<div class="line" style="justify-content:flex-end;margin-top:12px">' +
-      '<button data-do="back">Back</button><button class="go" data-do="send">Post it</button></div>';
-    var boxes = [['-title', 'title'], ['-text', 'body'], ['-reward', 'reward']];
-    for (var i = 0; i < boxes.length; i++) {
-      var el = document.getElementById(ID + boxes[i][0]);
-      if (!el) { continue; }
-      el.value = draft[boxes[i][1]];
-      el.addEventListener('input', keep(boxes[i][1]));
+    if (part('hold').textContent !== holdName(b)) { part('hold').textContent = holdName(b); }
+    if (isUp(b)) {
+      drafts[pending.sheet].title = drafts[pending.sheet].body = drafts[pending.sheet].reward = '';
+      if (sheet === pending.sheet) { sheet = ''; }
+      pending = null;
+      said = '';
     }
-    wire(body);
-    showKind();
+    if (takingDown && !(b.guard || b.steward || b.staff)) { takingDown = false; }
+    root.classList.toggle('down', takingDown);
+    put(part('wall'), wallHtml(b));
+    put(part('rail'), railHtml(b));
+    // A paper that has come down, or an office no longer held, leaves its sheet with nothing on it.
+    var inside = sheet ? SHEETS[sheet](b) : '';
+    if (!inside) { sheet = ''; }
+    put(part('over'), inside ? '<div class="over"><div class="sheet" data-row-key="' + sheet + (sheet === 'read' ? reading : '') + '">' + inside + '</div></div>' : '');
+    filterPapers();
+    rememberSubmissions();
+    showSubmissionStatus();
+    wire();
   }
 
-  function keep(name) {
-    return function () { draft[name] = String(this.value || ''); };
+  function filterPapers() {
+    var want = query.toLowerCase().trim();
+    Array.prototype.forEach.call(root.querySelectorAll('[data-search-paper]'), function (el) {
+      el.hidden = el.getAttribute('data-search-paper').toLowerCase().indexOf(want) < 0;
+    });
   }
 
-  function showKind() {
-    var isJob = draft.kind === 'job';
-    var isWanted = draft.kind === 'wanted';
-    var n = document.getElementById(ID + '-k-notice');
-    var j = document.getElementById(ID + '-k-job');
-    var w = document.getElementById(ID + '-k-wanted');
-    if (n) { n.className = (isJob || isWanted) ? '' : 'go'; }
-    if (j) { j.className = isJob ? 'go' : ''; }
-    if (w) { w.className = isWanted ? 'go' : ''; }
-    var line = document.getElementById(ID + '-rewardline');
-    if (line) { line.style.display = (isJob || isWanted) ? '' : 'none'; }
-    var cost = document.getElementById(ID + '-cost');
-    if (cost) { cost.textContent = costLine(); }
-    var told = document.getElementById(ID + '-said');
-    if (told) { told.textContent = said; }
+  function each(sel, fn) { Array.prototype.forEach.call(root.querySelectorAll(sel), fn); }
+  function wire() {
+    each('[data-do]', function (el) { el.onclick = onDo; });
+    each('[data-section]', function (el) { el.onclick = function () { show(this.getAttribute('data-section')); }; });
+    each('[data-read]', function (el) { el.onclick = function () { reading = this.getAttribute('data-read'); show('read'); }; });
+    var d = drafts[sheet];
+    if (!d) { return; }
+    [['title', 'title'], ['text', 'body'], ['reward', 'reward'], ['alive', 'alive'], ['bizid', 'id'], ['duration', 'days']].forEach(function (pair) {
+      var el = part(pair[0]);
+      if (el) { el.oninput = el.onchange = function () { d[pair[1]] = String(this.value || ''); }; }
+    });
   }
+
+  function show(name) {
+    sheet = name; said = '';
+    if (!submissions.length) { submissionSaid = ''; }
+    draw();
+    var first = root.querySelector('.over input,.over select') || root.querySelector('.over button');
+    if (first && first.focus) { first.focus(); }
+  }
+  function back() { sheet = ''; pending = null; said = ''; draw(); }
 
   function say(line) {
     said = line;
-    showKind();
+    var el = part('said');
+    if (el) { el.textContent = line; el.hidden = !line; }
   }
 
   /*
@@ -761,58 +776,82 @@
     again and refuses before any gold is taken.
   */
   function send() {
-    var b = data && data.board;
-    if (!b || !b.here) { return; }
-    var title = draft.title;
-    var text = draft.body;
-    if (!title.trim()) { say('Give it a title.'); return; }
-    if (title.length > TITLE_CHARS) { say('A title is up to ' + TITLE_CHARS + ' characters.'); return; }
-    if (!text.trim()) { say('Write what it says.'); return; }
-    if (text.length > BODY_CHARS) { say('What it says is up to ' + BODY_CHARS + ' characters.'); return; }
-    var rewardValue = 0;
-    if (draft.kind === 'job' || draft.kind === 'wanted') {
-      var reward = draft.reward.trim();
-      if (!/^\d+$/.test(reward) || !(Number(reward) > 0)) {
-        say(draft.kind === 'wanted' ? 'A bounty is a whole number of gold, above nothing.'
-                                    : 'A job\'s reward is a whole number of gold, above nothing.');
-        return;
-      }
-      rewardValue = Number(reward);
+    var b = data && data.board, d = drafts[sheet];
+    if (!b || !b.here || !d) { return; }
+    var wanted = d.kind === 'wanted';
+    if (!d.title.trim()) { say(wanted ? 'Say who.' : 'Give it a title.'); return; }
+    if (d.title.length > TITLE_CHARS) { say('A title is up to ' + TITLE_CHARS + ' characters.'); return; }
+    if (!d.body.trim()) { say(wanted ? 'Say for what.' : 'Write what it says.'); return; }
+    if (d.body.length > BODY_CHARS) { say('What it says is up to ' + BODY_CHARS + ' characters.'); return; }
+    var reward = 0;
+    if (isPaid(d.kind)) {
+      if (!/^\d+$/.test(d.reward.trim()) || !(Number(d.reward) > 0)) { say('A reward is a whole number of gold, above nothing.'); return; }
+      reward = Number(d.reward);
     }
-    var line = '/board-post-v1 ' + JSON.stringify([draft.kind, rewardValue, title, text, b.hold]);
-    pending = {hold:b.hold,title:title,body:text,kind:draft.kind,reward:rewardValue,top:topN(b)};
+    var fields = [d.kind, reward, d.title, d.body, b.hold];
+    if (sheet === 'law') { fields.push(Number(d.days)); }
+    if (sheet === 'wanted') { fields.push(d.alive === 'yes'); }
+    if (sheet === 'biz') { fields.push(d.id); }
+    pending = { sheet: sheet, hold: b.hold, title: d.title, body: d.body, kind: d.kind, reward: reward, top: topN(b) };
     say('Putting it up. If it cannot go up, the chat says why.');
-    net(line);
+    net('/board-post-v1 ' + JSON.stringify(fields));
+  }
+
+  function sendPrices(b) {
+    var book = (b.submit || []).filter(function (x) { return x.id === pricesOf; })[0], bad = '';
+    if (!book) { return; }
+    var lines = [];
+    book.prices.forEach(function (p, i) {
+      var buy = field(ID + '-buy-' + i), sell = field(ID + '-sell-' + i);
+      if (!/^\d*$/.test(buy) || !/^\d*$/.test(sell)) { bad = bad || p.name + ': a price is a whole number of gold, or blank.'; }
+      else if (buy && sell && Number(buy) > Number(sell)) { bad = bad || p.name + ': it cannot be bought for more than it is sold for.'; }
+      if (buy !== String(p.buy == null ? '' : p.buy) || sell !== String(p.sell == null ? '' : p.sell)) { lines.push([p.name, buy, sell]); }
+    });
+    if (bad) { say(bad); return; }
+    net('/book pin ' + book.id + ' ' + JSON.stringify(lines));
+    back();
   }
 
   function onDo() {
     var verb = this.getAttribute('data-do');
     var n = this.getAttribute('data-n');
-    if (verb === 'compose') { composing = true; said = ''; draw(); return; }
+    var b = data && data.board;
     if (verb === 'close') { close(); return; }
-    if (verb === 'back') { composing = false; pending = null; said = ''; draw(); return; }
-    if (verb === 'kind') {
-      var picked = this.getAttribute('data-kind');
-      draft.kind = picked === 'job' || picked === 'wanted' ? picked : 'notice';
-      showKind();
+    if (verb === 'back') { back(); return; }
+    if (!b || !b.here) { return; }
+    if (verb === 'compose') { show('note'); return; }
+    if (verb === 'downmode') { takingDown = !takingDown; draw(); return; }
+    if (verb === 'kind') { drafts.note.kind = this.getAttribute('data-kind') === 'job' ? 'job' : 'notice'; draw(); return; }
+    if (verb === 'jobstab') { jobsTab = this.getAttribute('data-tab') === 'posted' ? 'posted' : 'took'; draw(); return; }
+    if (verb === 'pricesof') { pricesOf = this.getAttribute('data-id'); said = ''; draw(); return; }
+    if (verb === 'open') { var key = this.getAttribute('data-key'); jobOpen[key] = !jobOpen[key]; draw(); return; }
+    if (verb === 'send') { send(); return; }
+    if (verb === 'pinprices') { sendPrices(b); return; }
+    if (verb === 'setfees') {
+      var fees = FEES.map(function (f) { return field(ID + '-fee-' + f[0]); });
+      if (!fees.every(function (f) { return /^\d{1,7}$/.test(f) && Number(f) <= 1000000; })) { say('A fee is a whole number of gold, up to 1,000,000.'); return; }
+      net('/board fees ' + b.hold + ' ' + fees.map(Number).join(','));
+      back();
       return;
     }
-    if (verb === 'send') { send(); return; }
-    if (verb === 'open') {
-      var key = this.getAttribute('data-key');
-      if (key) { opened[key] = !opened[key]; draw(); }
+    if (verb === 'rotate') { rotateBoard(Number(this.getAttribute('data-angle'))); return; }
+    if (verb === 'moveboard' && (b.steward || b.staff)) {
+      var why = field(ID + '-move-reason');
+      if (b.staff && !why) { say('Give a reason.'); return; }
+      net('/board move ' + b.hold + ' ' + rotation + ' ' + why);
+      close();
       return;
     }
     if (verb === 'letter') {
       if (!shown || !root.contains(this)) return;
       clearBoardFieldError();
       var to = document.getElementById(ID + '-to').value;
-      var words = document.getElementById(ID + '-letter').value;
+      var letter = document.getElementById(ID + '-letter').value;
       if (!needBoardField('to', to.trim(), 'Pick which friend the letter is for.', 'letter-reason') ||
-          !needBoardField('letter', words.trim(), 'Write what the letter says.', 'letter-reason')) return;
-      try { encodeURIComponent(words); }
+          !needBoardField('letter', letter.trim(), 'Write what the letter says.', 'letter-reason')) return;
+      try { encodeURIComponent(letter); }
       catch (eLetter) { showBoardReason('letter-reason', 'That letter contains invalid text. Nothing was sent; keep your draft.'); return; }
-      sendSubmission('letter', [to, words]);
+      sendSubmission('letter', [to, letter]);
       return;
     }
     if (verb === 'haul') {
@@ -821,10 +860,10 @@
       var pay = field(ID + '-pay').replace(/[^0-9]/g, '');
       var dest = field(ID + '-dest');
       var what = field(ID + '-haul');
-      if (!needBoardField('pay', pay, 'Enter the haul pay in gold.', 'haul-reason') ||
-          !needBoardField('dest', dest, 'Choose the haul destination.', 'haul-reason') ||
-          !needBoardField('haul', what, 'Say what the haul carries.', 'haul-reason')) return;
-      sendSubmission('haul', [pay, dest, what]);
+      if (!needBoardField('dest', dest, 'Choose the haul destination.', 'haul-reason') ||
+          !needBoardField('haul', what, 'Say what the haul carries.', 'haul-reason') ||
+          !needBoardField('pay', pay, 'Enter the haul pay in gold.', 'haul-reason')) return;
+      sendSubmission('haul', [pay, dest, what, field(ID + '-h-for').replace(/^me$/, '')]);
       return;
     }
     if (verb === 'parcel') {
@@ -832,31 +871,30 @@
       clearBoardFieldError();
       var pto = document.getElementById(ID + '-p-to').value;
       var pwords = document.getElementById(ID + '-p-letter').value;
-      var item = field(ID + '-p-item').split(':');
+      var item = field(ID + '-p-item');
       var pcount = field(ID + '-p-count').replace(/[^0-9]/g, '') || '1';
       var ppay = field(ID + '-p-pay').replace(/[^0-9]/g, '');
       if (!needBoardField('p-to', pto.trim(), 'Pick which friend the parcel is for.', 'parcel-reason') ||
-          !needBoardField('p-item', item.length === 2 ? item[0] : '', 'Pick what goes in the parcel.', 'parcel-reason') ||
-          !needBoardField('p-letter', pwords.trim(), 'Write a letter to go with it.', 'parcel-reason') ||
-          !needBoardField('p-pay', ppay, 'Enter the courier pay in gold.', 'parcel-reason')) return;
+          !needBoardField('p-item', item, 'Pick what goes in the parcel.', 'parcel-reason') ||
+          !needBoardField('p-pay', ppay, 'Enter the courier pay in gold.', 'parcel-reason') ||
+          !needBoardField('p-letter', pwords.trim(), 'Write a letter to go with it.', 'parcel-reason')) return;
       try { encodeURIComponent(pwords); }
       catch (eParcel) { showBoardReason('parcel-reason', 'That parcel contains invalid text. Nothing was sent; keep your draft.'); return; }
-      sendSubmission('parcel', [pto, pwords, ppay, item[0], item[1], pcount]);
+      sendSubmission('parcel', [pto, pwords, ppay, item, pcount]);
       return;
     }
-    if (verb === 'done' && n) {
-      var from = this.getAttribute('data-from');
-      if (from) { net('/haul done ' + from + ' ' + n); }
-      return;
+    if (!n) { return; }
+    if (verb === 'unpin') { confirmTakedown(this, n); return; }
+    if (verb === 'done') { net('/haul done ' + this.getAttribute('data-from') + ' ' + n); return; }
+    if (verb === 'reopen') {
+      var bounty = rowOf(b, n);
+      if (bounty) { net('/board reopen ' + b.hold + ' ' + n + ' ' + bounty.at); }
     }
-    if (verb === 'take' && n) { net('/take ' + n); return; }
-    if (verb === 'paid' && n) { net('/job done ' + n); return; }
-    if (verb === 'unpin' && n) { confirmTakedown(this, n); return; }
-    if (verb === 'drop' && n) { net('/dropjob ' + n); return; }
-    if (verb === 'submit') {
-      var id = this.getAttribute('data-id');
-      if (id) { net('/book submit ' + id); }
-    }
+    if (verb === 'take') { net('/take ' + n); }
+    if (verb === 'paid') { net('/job done ' + n); }
+    if (verb === 'drop') { net('/dropjob ' + n); }
+    // What was read is changing hands: back to the board, where the paper shows it.
+    if (sheet === 'read') { back(); }
   }
 
   function open() {
@@ -864,9 +902,8 @@
     if (shown) { draw(); return; }
     shown = true;
     root.className = 'on';
-    formDrawn = false;
     draw();
-    if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
+    if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), part('hold'));
     tell('opened');
   }
 
@@ -882,7 +919,7 @@
 
   function actionStatus(text) {
     var el = root.querySelector('#' + ID + '-action-status');
-    if (el) el.textContent = text;
+    if (el) { el.textContent = text; el.hidden = !String(text).trim(); }
   }
 
   function takedownTarget(n) {
@@ -893,7 +930,7 @@
       var row = wall[i];
       if (String(row.n) !== n) continue;
       if (!Number.isSafeInteger(row.n) || row.n <= 0 || !Number.isSafeInteger(row.at) || row.at < 0 ||
-          !((row.mine && !(row.job && row.taken)) || (row.haul && b.steward) || b.guard)) return null;
+          !mayDown(b, row)) return null;
       return { me: data.me, hold: b.hold, here: b.here, guard: !!b.guard, steward: !!b.steward, row: row,
         line: '/board-unpin-v1 ' + JSON.stringify([b.hold, row.n, row.at]),
         words: (row.letter ? 'letter #' + row.n : row.haul ? 'haul #' + row.n : '"' + row.title + '"') + ' from ' + (b.where || b.hold) };
@@ -925,32 +962,29 @@
     resetTakedown(); takedownHeld = '';
     clearBoardFieldError();
     shown = false;
+    sheet = ''; takingDown = false;
     if (root) { root.className = ''; }
     tell('closed');
   }
 
+  function rotateBoard(delta) {
+    rotation = ((rotation + delta) % 360 + 360) % 360;
+    if (part('angle')) { part('angle').textContent = rotation + '°'; }
+    if (part('needle')) { part('needle').style.transform = 'rotate(' + rotation + 'deg)'; }
+  }
   document.addEventListener('keydown', function (ev) {
     if (!shown) { return; }
+    if (sheet === 'move' && !/INPUT|TEXTAREA|SELECT/.test((ev.target && ev.target.tagName) || '') && /^[qe]$/i.test(ev.key)) {
+      ev.preventDefault(); rotateBoard((ev.key.toLowerCase() === 'q' ? -1 : 1) * (ev.shiftKey ? 1 : 15)); return;
+    }
     if (ev.key === 'Escape') {
       ev.preventDefault(); if (ev.repeat) return;
-      if (takedownArm) resetTakedown(); else close();
+      if (takedownArm) { resetTakedown(); } else if (sheet) { back(); } else if (takingDown) { takingDown = false; draw(); } else { close(); }
     }
   });
 
-  var foot = null;
-  function wireFoot() {
-    build();
-    if (foot) { return; }
-    foot = root.querySelector('.foot');
-    if (!foot) { return; }
-    var make = root.querySelector('.make');
-    var shut = root.querySelector('.shut');
-    if (make) { make.onclick = onDo; }
-    if (shut) { shut.onclick = function () { close(); }; }
-  }
-
   window.thornswoodBoard = {
-    open: function () { wireFoot(); open(); },
+    open: open,
     close: close,
     toggle: function () { if (shown) { close(); } else { open(); } },
     isOpen: function () { return shown; },
@@ -964,7 +998,6 @@
       } else {
         tell('near none');
       }
-      wireFoot();
       if (shown) { draw(); }
     }
   };

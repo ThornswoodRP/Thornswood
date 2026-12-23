@@ -49,12 +49,16 @@ const standIn = require('../../tests/stand-in-server.js');
 const t = standIn.checks();
 const yes = t.yes;
 
-const w = standIn.world({ name: 'needs' });
+// The water is the server's to measure (#8318): a pool in the city, a metre
+// deep, that nobody stands in until Corvin goes swimming (E).
+const POOL = { snow: {}, water: { worlds: {}, cells: {}, rooms: {} },
+  placed: { '1691d:Skyrim.esm': [[2600, 0, 100, 0, 0, 0, 1, -50, -50, 50, 50]] } };
+const w = standIn.world({ name: 'needs', tables: { GROUND: POOL } });
 const CITY = '1691d:Skyrim.esm';
 const BREAD = '65c98:Skyrim.esm';               // Bread, an ALCH in the prepared group: 15
 const POTION = 'f84b0:Skyrim.esm';              // a potion, by the food table
 const EMPTY = 'f2012:Skyrim.esm';               // an empty wine bottle
-const FULL = '13f598:WindhelmSSE.esp';          // a bottle of water
+const FULL = '18042:Thornswood-Content.esp';          // a bottle of water
 const BUCKET = '18030:Thornswood-Content.esp';  // the well bucket the content plugin stands by a well
 w.record(BREAD, 'ALCH');
 w.record(POTION, 'ALCH');
@@ -161,6 +165,7 @@ yes('D2 four potions left her pack', w.count(BRENNA, id(POTION)) === 0);
 
 // ------------------------------------------------------------ E. cold --
 const e0 = { corvin: m(CORVIN), aldis: m(ALDIS) };
+w.moveTo(CORVIN, CITY, [2600, 0, 0]);   // into the pool: the server measures the water (#8318)
 w.say(CORVIN, '/place water - 0 0 0 -');
 w.run(30 * 60 * 1000);
 const e1 = { corvin: m(CORVIN), aldis: m(ALDIS) };
@@ -170,6 +175,7 @@ yes('E1 and his hunger fell faster than Aldis\'s indoors (' + f1(e0.corvin.food 
     (e0.corvin.food - e1.corvin.food) > (e0.aldis.food - e1.aldis.food) + 0.5);
 
 // ---------------------------------------------------------- F. restart --
+w.moveTo(CORVIN, CITY, [2150, 0, 0]);
 w.say(CORVIN, '/place indoors - 0 1 0 -');
 w.run(20000);
 const f0 = { brenna: m(BRENNA), corvin: m(CORVIN) };

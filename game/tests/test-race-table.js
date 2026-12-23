@@ -34,6 +34,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO = REPO_DIR;
 const SRC = process.env.GM || path.join(REPO, 'game', 'gamemode.js');
@@ -337,10 +338,10 @@ yes('B0 idOf, raceOf, RACE_CALLED and raceGate are in the gamemode',
 function rig() {
   const look = {};
   const said = [];
-  const Fake = {
+  const Fake = standInEngine({
     get: function (id, key) { return key === 'appearance' ? look[id] : undefined; },
     getIdFromDesc: getIdFromDesc
-  };
+  });
   const fn = new Function('mp', 'RACES', 'log',
     idOfSrc + '\nvar raceIndex = null;\n' + raceOfSrc + '\n' + calledSrc + '\n' + gateSrc +
     '\nreturn { raceOf: raceOf, raceGate: raceGate };');

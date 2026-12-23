@@ -126,7 +126,6 @@ namespace Thornswood
 
             try
             {
-                StartPttListener();
                 StartFileChannel();
             }
             catch (Exception ex)
@@ -162,6 +161,10 @@ namespace Thornswood
                             session = opened;
                             voiceGame = watch;
                             mutedSeen = null;
+                            // After it is the session, so a change made on the
+                            // channel's thread meanwhile reaches it one way or
+                            // the other.
+                            opened.Choices(VoicePage.Gain(volume), noiseFilter);
                         }
                         finally { if (voiceGame != watch) watch.Dispose(); }
                     }
@@ -436,15 +439,7 @@ namespace Thornswood
 
         static void PassTokenAsk(string[] dirs)
         {
-            string now = null;
-            foreach (string d in dirs)
-            {
-                string f = Path.Combine(d, "voice-token-ask.txt");
-                if (!File.Exists(f)) continue;
-                try { now = File.ReadAllText(f).Trim(); }
-                catch { now = null; readAgain = true; }   // mid-write, try again in 100ms
-                if (now != null) break;
-            }
+            string now = FromGame(dirs, "voice-token-ask.txt")?.Trim();
             if (string.IsNullOrEmpty(now) || now == askSeen) return;
             askSeen = now;
 
@@ -567,23 +562,16 @@ namespace Thornswood
 
 
         // ------------------------------------------------------------------
-        // The file channel.
+        // The file channel, the one way the game and this launcher talk.
         //
-        // The loopback listener above was the only way the game could see any
-        // of this, and it has one failure mode that costs nothing to hit and
-        // gives nothing back. The game's voice page is loaded from file://,
-        // which is an opaque origin; a fetch from there to 127.0.0.1 is a
-        // cross-origin request into the local address space, and Chromium is
-        // within its rights to refuse it outright. When it does, the page's
-        // fetch rejects, and a rejected fetch is silent. No line in any log on
-        // either side, no error anywhere, and a microphone indicator that sits
-        // on LISTENING ONLY for the rest of the session while voice itself
-        // works perfectly, because the audio does not run in that page any
-        // more and never needed the page's permission.
-        //
-        // That is not a thing to diagnose twice. Two small files in the
-        // profile folder do the same job with no origin, no port to discover
-        // and no silent branch:
+        // The game's voice page is loaded from file://, an opaque origin, so
+        // a fetch from it to a port on this machine is a private network
+        // request that Chromium may refuse with nothing in any log. Until
+        // #4667 the launcher also listened on a loopback port for that page
+        // (voice-port.txt, /ptt, /mode, /status), as a second route beside
+        // these files. Since #7002 the game holds no voice client and asks no
+        // port, so the port went. These three carry the rest, beside the
+        // join token files (PassTokenAsk):
         //
         //   voice-status.txt   written here, read by the game
         //                      "<mic> <peers> <talking> <mode> <silent>"
@@ -592,12 +580,8 @@ namespace Thornswood
         //   voice-muted.txt    written by the game, read here
         //                      "<profileId> <profileId> ...", who is muted
         //
-        // The game plugin already reads voice-port.txt out of this same folder
-        // every three seconds and has never once failed to, which is the whole
-        // argument for using it. The listener stays where it is: push to talk
-        // works through it today and there is no reason to take a working path
-        // away. Whichever arrives first wins, and they both say the same
-        // thing, so there is nothing for them to disagree about.
+        // And two for the Voice page of the game's Settings, voice-settings.txt
+        // and voice-mics.txt, which VoicePage.cs describes.
         // ------------------------------------------------------------------
 
         /// <summary>
@@ -608,11 +592,10 @@ namespace Thornswood
         /// it as "../Profile" from the game folder. That is right when the
         /// game is Root\Game and nowhere else. On a collection install the
         /// game is the Steam copy, "../Profile" from there does not exist, and
-        /// the plugin never found voice-port.txt or voice-status.txt: the page
-        /// in the game ran its own voice, asked NirnLab's browser for a
-        /// microphone it has no way to grant, and sat on LISTENING ONLY while
-        /// this launcher was connected with the microphone open. Push to talk
-        /// went the same way, into a file nothing read.
+        /// the plugin never found voice-status.txt: the game's indicator sat on
+        /// LISTENING ONLY while this launcher was connected with the
+        /// microphone open. Push to talk went the same way, into a file
+        /// nothing read.
         ///
         /// Data\Platform is the one place both ends find without knowing
         /// anything about the other: the plugin runs with the game folder as
@@ -627,11 +610,31 @@ namespace Thornswood
             return new string[] { Paths.ProfileDir };
         }
 
+        // The game writes and reads these files whenever it likes, and writes
+        // a line once. File.ReadAllText and WriteAllText refuse other writers
+        // while they hold a file, so the game's write was the one that failed
+        // when both met on one. Neither of these refuses anybody.
+        static FileStream Shared(string file, FileMode mode, FileAccess access)
+        {
+            return new FileStream(file, mode, access, FileShare.ReadWrite | FileShare.Delete);
+        }
+
+        internal static string ReadShared(string file)
+        {
+            using (var r = new StreamReader(Shared(file, FileMode.Open, FileAccess.Read))) return r.ReadToEnd();
+        }
+
+        internal static void WriteShared(string file, string text)
+        {
+            byte[] all = Encoding.UTF8.GetBytes(text);
+            using (FileStream w = Shared(file, FileMode.Create, FileAccess.Write)) w.Write(all, 0, all.Length);
+        }
+
         static void WriteChannel(string name, string text)
         {
             foreach (string d in ChannelDirs())
             {
-                try { File.WriteAllText(Path.Combine(d, name), text); } catch (Exception ex) { Swallow.Note("Voice.WriteChannel, write", ex); }
+                try { WriteShared(Path.Combine(d, name), text); } catch (Exception ex) { Swallow.Note("Voice.WriteChannel, write", ex); }
             }
         }
 
@@ -669,15 +672,21 @@ namespace Thornswood
         static void RepublishIfLost()
         {
             string line = lastStatusLine;
-            if (string.IsNullOrEmpty(line)) { PublishStatus(); return; }
+            if (string.IsNullOrEmpty(line)) PublishStatus();
+            else PutBack("voice-status.txt", line);
+            if (lastOffer != null) PutBack(VoicePage.MicsFile, lastOffer);
+        }
+
+        static void PutBack(string name, string line)
+        {
             foreach (string d in ChannelDirs())
             {
-                string f = Path.Combine(d, "voice-status.txt");
+                string f = Path.Combine(d, name);
                 string there = null;
-                try { if (File.Exists(f)) there = File.ReadAllText(f).Trim(); }
-                catch (Exception ex) { Swallow.Note("Voice.RepublishIfLost, read", ex); there = null; }
+                try { if (File.Exists(f)) there = ReadShared(f); }
+                catch (Exception ex) { Swallow.Note("Voice.PutBack, read", ex); there = null; }
                 if (there == line) continue;
-                try { File.WriteAllText(f, line); } catch (Exception ex) { Swallow.Note("Voice.RepublishIfLost, write", ex); }
+                try { WriteShared(f, line); } catch (Exception ex) { Swallow.Note("Voice.PutBack, write", ex); }
             }
         }
 
@@ -689,10 +698,32 @@ namespace Thornswood
         static volatile string mutedSeen;
 
         /// <summary>
-        /// Set when a read of a file the game writes met it mid-write, so the
+        /// Set when another program held a file the game writes, so the
         /// file channel looks again in 100 ms instead of waiting for a change.
         /// </summary>
         static volatile bool readAgain;
+
+        /// <summary>
+        /// What the game last wrote into one of its files, out of the first
+        /// folder that has it, or null when none has it or it cannot be read.
+        /// </summary>
+        static string FromGame(string[] dirs, string name)
+        {
+            foreach (string d in dirs)
+            {
+                string f = Path.Combine(d, name);
+                if (!File.Exists(f)) continue;
+                try { return ReadShared(f); }
+                catch (IOException)
+                {
+                    // Another program, a virus scanner say, holds the file.
+                    // The next look is 100ms on.
+                    readAgain = true;
+                }
+                catch (Exception ex) { Swallow.Note("Voice.FromGame, " + name, ex); }
+            }
+            return null;
+        }
 
         /// <summary>
         /// Who this person has muted, from the game to the launcher's voice,
@@ -709,21 +740,106 @@ namespace Thornswood
         /// </summary>
         static void PassMuted(string[] dirs)
         {
-            string now = null;
-            foreach (string d in dirs)
-            {
-                string f = Path.Combine(d, "voice-muted.txt");
-                if (!File.Exists(f)) continue;
-                try { now = File.ReadAllText(f).Trim(); }
-                catch { now = null; readAgain = true; }   // mid-write, try again in 100ms
-                if (now != null) break;
-            }
-            if (now == null || now == mutedSeen) return;
+            string text = FromGame(dirs, "voice-muted.txt");
+            // The game's line ends in a new line, also when nobody is muted.
+            // A file without one is still being written, and its write wakes
+            // the channel again.
+            if (text == null || !text.EndsWith('\n')) return;
+            string now = text.Trim();
+            if (now == mutedSeen) return;
             mutedSeen = now;
             VoiceSession s = session;
             if (s != null) s.Muted(now);
             int n = Regex.Matches(now, "\\d+").Count;
             Quiet("Voice: the game says " + n + (n == 1 ? " person is" : " people are") + " muted");
+        }
+
+        // ------------------------------------------------ the Voice page
+
+        // The channel's thread reads the file; a session opened on another
+        // thread starts from what it last said.
+        static volatile int volume = VoicePage.PlainVolume;
+        static volatile bool noiseFilter = true;
+        // The last pick taken from the game, by its number.
+        static string pickSeen;
+        static string lastOffer;
+        // What Windows says there is, which a harness answers for itself.
+        internal static Func<System.Collections.Generic.List<string>> Microphones = Mics.All;
+        internal static Func<Config, bool> FilterCanGoOff = Mics.FilterCanGoOff;
+        // Something that voice-mics.txt says may have changed.
+        static volatile bool offerDue;
+        static ChannelWait channel;
+
+        /// <summary>
+        /// Told the microphone somebody picked in the game, "" for the
+        /// Windows default. The launcher sets it: it owns the settings file
+        /// and the picker beside it.
+        /// </summary>
+        public static Action<string> OnMicrophone;
+
+        /// <summary>
+        /// The microphone in the settings is another one, picked here or in
+        /// the game: voice opens it, and the game is told.
+        /// </summary>
+        public static void MicrophoneChosen()
+        {
+            session?.MicrophoneChosen();
+            offerDue = true;
+            channel?.Wake();
+        }
+
+        /// <summary>
+        /// Takes what the game's Voice page asks for. At the first look a pick
+        /// already in the file is one from before this launcher started, so it
+        /// is noted and not taken: it would undo a later pick made here.
+        /// </summary>
+        static void PassChoices(string[] dirs, bool first)
+        {
+            string text = FromGame(dirs, VoicePage.SettingsFile);
+            if (text == null) return;
+
+            VoicePage.Asked asked = VoicePage.Read(text);
+            int loud = asked.Volume ?? volume;
+            bool filter = asked.Noise ?? noiseFilter;
+            if (loud != volume || filter != noiseFilter)
+            {
+                volume = loud;
+                noiseFilter = filter;
+                session?.Choices(VoicePage.Gain(loud), filter);
+            }
+
+            if (asked.Microphone == null || asked.Pick == null || asked.Pick == pickSeen) return;
+            pickSeen = asked.Pick;
+            if (first) return;
+            Quiet("Voice: the game chose the microphone " + (asked.Microphone.Length > 0 ? asked.Microphone : "Windows default"));
+            OnMicrophone?.Invoke(asked.Microphone);
+        }
+
+        /// <summary>Tells the game's Voice page which microphones there are, which one is chosen and what it can set.</summary>
+        static void PublishMics()
+        {
+            string offer = VoicePage.Offer(conf.MicrophoneName, FilterCanGoOff(conf), Microphones());
+            if (offer == lastOffer) return;
+            lastOffer = offer;
+            WriteChannel(VoicePage.MicsFile, offer);
+        }
+
+        /// <summary>
+        /// Has Windows wake the channel when a device comes, goes or becomes
+        /// the default. The caller keeps the result for as long as it wants
+        /// to be told.
+        /// </summary>
+        static VoiceDefaultDevices WatchDevices(ChannelWait wake, out VoiceCom.IMMDeviceEnumerator en)
+        {
+            en = null;
+            try
+            {
+                VoiceCom.Enter();
+                en = VoiceCom.Enumerator(out int hr);
+                if (en == null) { Quiet("Voice: Windows named no audio devices (0x" + hr.ToString("X8") + ")"); return null; }
+                return new VoiceDefaultDevices(en, null, delegate { offerDue = true; wake.Wake(); });
+            }
+            catch (Exception ex) { Swallow.Note("Voice.WatchDevices", ex); return null; }
         }
 
         /// <summary>
@@ -753,7 +869,13 @@ namespace Thornswood
 
                 // Woken by the game writing push to talk or the mute list,
                 // not by a 100 ms poll (#977). See ChannelWait.
-                ChannelWait wake = new ChannelWait(dirs, "voice-ptt.txt", "voice-muted.txt", "voice-token-ask.txt");
+                ChannelWait wake = new ChannelWait(dirs, "voice-ptt.txt", "voice-muted.txt", "voice-token-ask.txt", VoicePage.SettingsFile);
+                channel = wake;
+                offerDue = true;
+                PassChoices(dirs, true);
+                // Before the first list, so a device that comes between the
+                // two is not missed. Both live as long as this loop.
+                VoiceDefaultDevices devices = WatchDevices(wake, out VoiceCom.IMMDeviceEnumerator enumerator);
                 Say("Voice: talking to the game through " + string.Join(" and ", dirs) +
                     (wake.Watching ? ", woken when the game writes" : ", read every " + ChannelWait.Poll + " ms"));
 
@@ -761,10 +883,12 @@ namespace Thornswood
                 {
                     try
                     {
+                        if (offerDue) { offerDue = false; PublishMics(); }
+
                         // Push to talk is read the moment Windows says the
                         // file changed. The two second timeout is the slow
                         // tick below; with no watcher this is the old 100 ms
-                        // sleep. A read that met the game mid-write is tried
+                        // sleep. A read another program refused is tried
                         // again in 100 ms, as before, rather than waiting on
                         // a change Windows has already reported.
                         bool again = readAgain;
@@ -788,19 +912,12 @@ namespace Thornswood
                         // Before push to talk, whose unchanged line ends the
                         // pass with a continue.
                         PassMuted(dirs);
+                        PassChoices(dirs, false);
                         PassTokenAsk(dirs);
 
                         // The game folder copy is read first: it is the one a
                         // plugin on a collection install can write.
-                        string now = null;
-                        foreach (string d in dirs)
-                        {
-                            string f = Path.Combine(d, "voice-ptt.txt");
-                            if (!File.Exists(f)) continue;
-                            try { now = File.ReadAllText(f).Trim(); }
-                            catch { now = null; readAgain = true; }   // mid-write, try again in 100ms
-                            if (now != null) break;
-                        }
+                        string now = FromGame(dirs, "voice-ptt.txt")?.Trim();
                         VoiceSession s = session;
                         if (now == null || now.Length == 0 || (now == seen && s == pttSession)) continue;
                         seen = now;
@@ -818,100 +935,8 @@ namespace Thornswood
                         }
                     }
                     catch (Exception ex) { Swallow.Note("Voice.StartFileChannel", ex); }
-                }
-            });
-        }
-
-        /// <summary>
-        /// Push to talk arrives from the game, which cannot reach this process
-        /// any other way. A loopback listener on a port nobody else wants, and
-        /// the port written where the game plugin can find it.
-        /// </summary>
-        static void StartPttListener()
-        {
-            ThreadPool.QueueUserWorkItem(delegate
-            {
-                HttpListener http = null;
-                int port = 0;
-                for (int p = 47780; p < 47800; p++)
-                {
-                    try
-                    {
-                        http = new HttpListener();
-                        http.Prefixes.Add("http://127.0.0.1:" + p + "/");
-                        http.Start();
-                        port = p;
-                        break;
-                    }
-                    catch { http = null; }
-                }
-                if (http == null) { Say("Voice: no free loopback port for push to talk"); return; }
-
-                try
-                {
-                    WriteChannel("voice-port.txt", port.ToString(CultureInfo.InvariantCulture));
-                }
-                catch (Exception ex) { Swallow.Note("Voice.StartPttListener, write port", ex); }
-                Say("Voice: listening for push to talk on 127.0.0.1:" + port);
-
-                while (true)
-                {
-                    HttpListenerContext c;
-                    try { c = http.GetContext(); } catch { return; }
-                    try
-                    {
-                        string q = c.Request.Url.Query;
-                        VoiceSession s = session;
-                        if (c.Request.Url.AbsolutePath == "/ptt")
-                        {
-                            bool on = q.IndexOf("on=1", StringComparison.Ordinal) >= 0;
-                            if (s != null) s.Ptt(on);
-                        }
-                        else if (c.Request.Url.AbsolutePath == "/mode")
-                        {
-                            Match m = Regex.Match(q, "mode=([a-z]+)");
-                            if (m.Success)
-                            {
-                                voiceMode = m.Groups[1].Value;
-                                if (s != null) s.Mode(m.Groups[1].Value);
-                            }
-                        }
-                        // Every reply carries the state, so the game's
-                        // indicator has something true to draw. It owns no
-                        // microphone and no connections now, and asking it
-                        // about either only ever returned no.
-                        string body = "{\"mic\":" + (micOk ? "true" : "false") +
-                                      ",\"silent\":" + (micSilent ? "true" : "false") +
-                                      ",\"peers\":" + peerCount +
-                                      ",\"talking\":" + (talking ? "true" : "false") + "}";
-
-                        // The game's page is a file:// origin, so it needs this.
-                        //
-                        // And more than this. A file:// page has an opaque
-                        // origin, which Chromium files under the public
-                        // address space, and a request from there to
-                        // 127.0.0.1 is a private network request: it is
-                        // preflighted, and the preflight is refused unless the
-                        // reply says in as many words that a public page may
-                        // reach this machine. Without these three headers the
-                        // request never arrives, there is nothing in any log
-                        // to say so, and the only symptom is an indicator that
-                        // never lights and a push to talk key that does
-                        // nothing. They are cheap, so they are here, but
-                        // nothing depends on them any more: the status the
-                        // game draws and the mode it sets travel by file now,
-                        // through StartFileChannel below.
-                        c.Response.AddHeader("Access-Control-Allow-Origin", "*");
-                        c.Response.AddHeader("Access-Control-Allow-Private-Network", "true");
-                        c.Response.AddHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
-                        c.Response.AddHeader("Access-Control-Allow-Headers", "*");
-                        c.Response.ContentType = "application/json";
-                        byte[] ok = Encoding.UTF8.GetBytes(body);
-                        c.Response.ContentLength64 = ok.Length;
-                        c.Response.OutputStream.Write(ok, 0, ok.Length);
-                        c.Response.OutputStream.Close();
-                    }
-                    catch (Exception ex) { Swallow.Note("Voice.StartPttListener, request", ex); }
+                    GC.KeepAlive(devices);
+                    GC.KeepAlive(enumerator);
                 }
             });
         }

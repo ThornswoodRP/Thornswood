@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const source = fs.readFileSync(path.join(__dirname, '../gamemode/needs.ts'), 'utf8');
 const START = 1800000000000, MINUTE = 60000, ACTOR = 10;
 let passed = 0, failed = 0;
@@ -24,13 +25,13 @@ function rig(paused = false, server = {}) {
   const ctx = {
     console: { log() {} }, Date: { now: () => now },
     setInterval: () => 0, clearInterval() {}, guard: (_, fn) => fn, notify() {}, say() {},
-    mp: { makeProperty() {}, getServerSettings: () => ({ ...server, thornswoodPauseSurvival: paused }), get(id, key) {
+    mp: standInEngine({ makeProperty() {}, getServerSettings: () => ({ ...server, thornswoodPauseSurvival: paused }), get(id, key) {
       if (id === 0 && key === 'onlinePlayers') return [ACTOR];
       if (key === 'isGodMode') return god;
       if (key === 'worldOrCellDesc') return '3c:Skyrim.esm';
       if (key === 'thornswoodNeeds') return clone(saved);
       return undefined;
-    }, set(id, key, value) { if (key === 'thornswoodNeeds') saved = clone(value); } }
+    }, set(id, key, value) { if (key === 'thornswoodNeeds') saved = clone(value); } })
   };
   vm.createContext(ctx); vm.runInContext(source, ctx);
   const api = ctx.__thornswoodNeeds;
@@ -48,11 +49,12 @@ function clock(r, temp) {
     return needs;
   };
 }
-test('the Main and Dev instance identities pause by default, with an explicit override', () => {
-  for (const [thornswoodServer, port] of [['main', 7777], ['dev', 7787]]) {
+test('Main counts hunger, thirst and rest by default; Dev pauses them; the setting overrides either (#9532)', () => {
+  for (const [thornswoodServer, port, paused] of [['main', 7777, false], ['dev', 7787, true]]) {
     const server = { thornswoodServer, port };
-    assert.equal(rig(null, server).api.view(ACTOR).survivalPaused, true);
+    assert.equal(rig(null, server).api.view(ACTOR).survivalPaused, paused);
     assert.equal(rig(false, server).api.view(ACTOR).survivalPaused, false);
+    assert.equal(rig(true, server).api.view(ACTOR).survivalPaused, true);
     assert.equal(rig(null, { ...server, port: 17777 }).api.view(ACTOR).survivalPaused, false);
   }
 });

@@ -48,6 +48,15 @@ namespace Thornswood.Tests
         {
             string[] argv = Environment.GetCommandLineArgs();
 
+            if (argv.Length > 2 && (argv[1] == "setup-screens" || argv[1] == "launcher-screens"))
+            {
+                AppBuilder.Configure<App>()
+                    .UseSkia()
+                    .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+                    .SetupWithoutStarting();
+                return argv[1] == "setup-screens" ? SetupScreens.Run(argv[2]) : LauncherScreens.Run(argv[2]);
+            }
+
             // launcher\tests\test-4409-setup-look.ps1: the install window in a
             // contrast theme and at Windows' text sizes, and nothing else. Its
             // text is shaped by Skia with this machine's fonts, as the launcher
@@ -62,6 +71,17 @@ namespace Thornswood.Tests
                     .SetupWithoutStarting();
                 return SetupLook.Run();
             }
+            // launcher\tests\test-6390-setup-focus.ps1: the install window's
+            // keyboard focus mark, and nothing else. Drawn with Skia, as the
+            // launcher draws it, like setup-look.
+            if (argv.Length > 1 && argv[1] == "setup-focus")
+            {
+                AppBuilder.Configure<App>()
+                    .UseSkia()
+                    .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+                    .SetupWithoutStarting();
+                return SetupFocus.Run();
+            }
             // launcher\tests\test-4754-install-log.ps1: what the install says
             // is in sight while it installs, and nothing else. Its text is
             // shaped by Skia too, for the same reason.
@@ -74,7 +94,7 @@ namespace Thornswood.Tests
                 return SetupLog.Run();
             }
 
-            bool pictures = argv.Length > 1 && argv[1] == "news-pictures";
+            bool pictures = argv.Length > 1 && (argv[1] == "news-pictures" || argv[1] == "gallery-pictures");
             var builder = AppBuilder.Configure<App>();
             if (pictures) builder.UseSkia();
             builder.UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = !pictures })
@@ -82,7 +102,8 @@ namespace Thornswood.Tests
 
             if (pictures)
             {
-                NewsPictureChecks.Run(Check);
+                if (argv[1] == "gallery-pictures") GalleryPictureChecks.Run(Check);
+                else NewsPictureChecks.Run(Check);
                 return fails == 0 ? 0 : 1;
             }
 

@@ -487,8 +487,9 @@ if ($why.Count) {
   try { Copy-Item -LiteralPath (Join-Path $Root 'server-settings.json') -Destination $sp -Force -ErrorAction Stop } catch { $orderWhy = ('the server''s own settings cannot be copied into the stage: ' + $_.Exception.Message) }
   if (-not $orderWhy -and (Test-Path -LiteralPath variable:OrderWire) -and $OrderWire) {
     # -FromRecord (#4069): the recorded order over the server's, and the
-    # start point to Skyrim Unbound.esp's place in it. Nothing else moves,
-    # and the swap reads every other key back as the server had it.
+    # start point to the creation cellar in it (Get-ThornswoodCreationStart).
+    # Nothing else moves, and the swap reads every other key back as the
+    # server had it.
     $names = @([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($OrderWire)) -split "`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
     $far = ($Root -replace '\\', '/') + '/plugins/'
     $newOrder = @($names | ForEach-Object { $far + $_ })
@@ -505,22 +506,18 @@ if ($why.Count) {
       $isLight = { param($n) [bool]$lightOf[$n.ToLowerInvariant()] }.GetNewClosure()
     }
     $s = $run
-    $pt = @($s.startPoints)[0]
-    $unb = Get-ThornswoodFullIndex ([string[]]$newOrder) $isLight 'Skyrim Unbound.esp'
-    if (-not $orderWhy -and $pt -and $unb -ge 0) {
-      $raw = ([string]$pt.worldOrCell).Trim()
-      $startWas = -1
-      if ($raw -match '^0[xX][0-9a-fA-F]+$') { $startWas = [Convert]::ToInt64($raw.Substring(2), 16) } elseif ($raw -match '^[0-9]+$') { $startWas = [int64]$raw }
-      if ($startWas -lt 0) { $orderWhy = ('the start point ' + $raw + ' does not read as a form id') }
-      else {
-        $startWant = ($unb * 0x01000000) + ($startWas -band 0x00FFFFFF)
-        if ($startWant -ne $startWas) {
-          $pt.worldOrCell = ('0x{0:X8}' -f $startWant)
-          $s | Add-Member -NotePropertyName startPoints -NotePropertyValue @(@($pt) + @(@($s.startPoints) | Select-Object -Skip 1)) -Force
-          'the start point moves from 0x{0:X8} to 0x{1:X8}: Skyrim Unbound.esp is full plugin {2} in the new order' -f $startWas, $startWant, $unb
-        } else { 'the start point stays 0x{0:X8}: Skyrim Unbound.esp keeps its place' -f $startWas }
+    $cellarIdx = Get-ThornswoodFullIndex ([string[]]$newOrder) $isLight 'Thornswood-Content.esp'
+    if (-not $orderWhy -and $cellarIdx -lt 0) {
+      $orderWhy = 'Thornswood-Content.esp is not a full plugin of the new order, so new characters would have no creation cellar to start in'
+    } elseif (-not $orderWhy) {
+      if (Test-ThornswoodCreationStart (@($s.startPoints)[0]) $cellarIdx) {
+        'the start point stays {0}: the creation cellar, Thornswood-Content.esp is full plugin {1}' -f (Get-ThornswoodCreationStart $cellarIdx).worldOrCell, $cellarIdx
+      } else {
+        $start = Get-ThornswoodCreationStart $cellarIdx
+        $s | Add-Member -NotePropertyName startPoints -NotePropertyValue @(@($start) + @(@($s.startPoints) | Select-Object -Skip 1)) -Force
+        'the start point is the creation cellar, {0}: Thornswood-Content.esp is full plugin {1} in the new order' -f $start.worldOrCell, $cellarIdx
       }
-    } elseif (-not $orderWhy -and $unb -lt 0) { 'Skyrim Unbound.esp is not a full plugin of the new order, so the start point stays as it is' }
+    }
     if (-not $orderWhy) {
       $s | Add-Member -NotePropertyName loadOrder -NotePropertyValue $newOrder -Force
       try { [IO.File]::WriteAllText($sp, (ConvertTo-Json -InputObject $s -Depth 30), (New-Object Text.UTF8Encoding($false))) } catch { $orderWhy = ('the settings with the new order cannot be written into the stage: ' + $_.Exception.Message) }

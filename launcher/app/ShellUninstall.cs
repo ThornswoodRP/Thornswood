@@ -62,6 +62,7 @@ namespace Thornswood
             playing = Checks.GameRunning();
 
             ShowPage(PageSettings);
+            win.DangerFold.IsExpanded = true;
             Log("Opened to uninstall, so the launcher did not check for updates, test the server or start anything else. Uninstall is at the bottom of this page.");
 
             // The last thing on a long page. Scrolled to once the page has been
@@ -90,6 +91,9 @@ namespace Thornswood
             {
                 win.Closed += delegate { closed.Cancel(); };
                 win.Show();
+                // A linked copy fetched its settings first, with the start
+                // window up (#8483).
+                OwnWindowUp();
                 Dispatcher.UIThread.MainLoop(closed.Token);
             }
         }

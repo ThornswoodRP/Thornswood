@@ -1,5 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const source=fs.readFileSync(path.join(__dirname,'test-merchant-settlement.js'),'utf8');
 const context={require,console};vm.createContext(context);vm.runInContext(source.slice(0,source.indexOf('// Four large snapshots')),context);
 const copy=x=>JSON.parse(JSON.stringify(x));
@@ -95,7 +96,7 @@ for(const action of ['begin','prune','inventory']){
   stored.entries['1:Skyrim.esm'].version=1;
   stored.entries['1:Skyrim.esm'].pending=invalid;
   const storage={durable:true,load:()=>copy(stored),save:()=>true};
-  const api={makeProperty(){},getIdFromDesc:()=>1,getNpcAIState:()=>({isHuman:false}),get:()=> 'a:Skyrim.esm',set(){}};
+  const api=standInEngine({makeProperty(){},getIdFromDesc:()=>1,getNpcAIState:()=>({isHuman:false}),get:()=> 'a:Skyrim.esm',set(){}});
   const purse=ctx.createNpcMerchantPurses(api,{keep:[['1:Skyrim.esm','a:Skyrim.esm',null,null,null,null,'trader']]},storage);
   assert.equal(purse.pendingRecords().length,1,'the production adapter exposes malformed falsy intents for quarantine');
  }
@@ -103,7 +104,7 @@ for(const action of ['begin','prune','inventory']){
   const f=context.fixture(),state={...copy(f.states.get(1)),version:1,supply:invalid};let writes=0;
   const stored={version:2,entries:{'1:Skyrim.esm':state}},before=JSON.stringify(stored);
   const storage={durable:true,load:()=>copy(stored),save(){writes++;return true;}};
-  const api={makeProperty(){},getIdFromDesc:()=>1,getNpcAIState:()=>({isHuman:false}),get:(id,key)=>key==='baseDesc'?'a:Skyrim.esm':undefined,set(){}};
+  const api=standInEngine({makeProperty(){},getIdFromDesc:()=>1,getNpcAIState:()=>({isHuman:false}),get:(id,key)=>key==='baseDesc'?'a:Skyrim.esm':undefined,set(){}});
   const purse=ctx.createNpcMerchantPurses(api,{keep:[['1:Skyrim.esm','a:Skyrim.esm',null,null,null,null,'trader']]},storage);
   const s=require('../../game/merchant-settlement').createSettlement({purses:purse,transfer:f.transfer,world:'dev:test-ledger'});
   const offer=f.offer();offer.previous=purse.read(1);

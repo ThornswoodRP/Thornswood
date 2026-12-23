@@ -5,7 +5,7 @@
 // gamemode artifact is that one file, so nothing under game/data is beside
 // it there. Measured on dev, 19 Oct: thalmor-patrols.json, property-word.json
 // and furniture.json all "would not read ... ENOENT ... Temp\skymp5-server...".
-// scripts/dev/Build-StaffData.js now carries the three inside gamemode.js as
+// scripts/dev/Build-StaffData.js now carries them inside gamemode.js as
 // STAFF_DATA, and each reader takes its file from there. merchant-traders.json
 // joined them for first steps' Cook (#5137).
 //
@@ -14,6 +14,7 @@
 // game/data without looking at STAFF_DATA first, and when the gamemode starts
 // reading another game/data file at run time that nothing carries.
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 const cp = require('node:child_process');
@@ -39,15 +40,50 @@ function between(startText, endText, from) {
   return a < 0 || b < 0 ? null : gm.slice(a, b + endText.length);
 }
 
-// ------------------------------------------------------------ the line
+// ------------------------------------------------------------ the block
 const built = cp.spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'dev', 'Build-StaffData.js'), '--check'], { encoding: 'utf8' });
 yes('S1 Build-StaffData.js --check passes', built.status === 0, (built.stdout + built.stderr).trim());
 
-const lines = gm.match(/^const STAFF_DATA = .*;$/gm) || [];
-yes('S2 gamemode.js has exactly one STAFF_DATA line', lines.length === 1, 'found ' + lines.length);
+const lines = gm.match(new RegExp(BUILD.BLOCK.source, 'gm')) || [];
+yes('S2 gamemode.js has exactly one STAFF_DATA block', lines.length === 1, 'found ' + lines.length);
 const box = {};
 vm.createContext(box);
 vm.runInContext(lines[0] ? lines[0].replace(/^const /, 'globalThis.') : 'globalThis.STAFF_DATA = null;', box);
+
+// Line for line as game/data has it (#9899). With each file on one line, two
+// pull requests that changed different rows of a file, or of two files beside
+// each other, conflicted here and in gamemode.js though game/data merged
+// cleanly. So each of these makes the two changes apart, merges the two blocks
+// with git as the merge queue does, and asks for the block both changes build.
+function blockWith(changes) {
+  const real = fs.readFileSync;
+  fs.readFileSync = function (p) {
+    const text = real.apply(fs, arguments);
+    const change = changes[path.basename(String(p))];
+    return change ? change(String(text)) : text;
+  };
+  try { return BUILD.block(); } finally { fs.readFileSync = real; }
+}
+// A change of a file's first or last number, as staff would make it.
+function firstNumber(t) { return t.replace(/: \d+(?=[,\n])/, ': 987654'); }
+function lastNumber(t) { return t.replace(/^([\s\S]*: )[\d.]+(?=[,\n])/, '$1987654'); }
+function merges(name, mine, theirs, both) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'test-2873-'));
+  try {
+    const at = (n, text) => { fs.writeFileSync(path.join(dir, n), text + '\n'); return path.join(dir, n); };
+    const got = cp.spawnSync('git', ['merge-file', '-p', at('mine', blockWith(mine)), at('base', BUILD.block()), at('theirs', blockWith(theirs))],
+      { encoding: 'utf8', maxBuffer: 1 << 26 });
+    const want = blockWith(both) + '\n';
+    yes(name, got.status === 0 && got.stdout === want && want !== BUILD.block() + '\n', 'git merge-file exit ' + got.status);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+merges('S2 two changes to different rows of furniture.json merge, into what the build writes',
+  { 'furniture.json': firstNumber }, { 'furniture.json': lastNumber }, { 'furniture.json': t => lastNumber(firstNumber(t)) });
+for (let i = 1; i < BUILD.FILES.length; i++) {
+  const one = BUILD.FILES[i - 1], next = BUILD.FILES[i];
+  merges('S2 a change to ' + one + ' merges with one to ' + next + ', the file after it',
+    { [one]: lastNumber }, { [next]: firstNumber }, { [one]: lastNumber, [next]: firstNumber });
+}
 const SD = box.STAFF_DATA;
 yes('S2 it carries exactly ' + BUILD.FILES.join(', '),
     !!SD && JSON.stringify(Object.keys(SD).sort()) === JSON.stringify(BUILD.FILES.slice().sort()));
@@ -55,7 +91,7 @@ BUILD.FILES.forEach(function (name) {
   yes('S3 STAFF_DATA["' + name + '"] is game/data/' + name, !!SD && JSON.stringify(SD[name]) === JSON.stringify(file(name)));
 });
 const firstCode = gm.search(/^(function |var |let |mp\.|\(function)/m);
-yes('S4 the line is set before any code runs (it sits with the other inlined data at the top)',
+yes('S4 the block is set before any code runs (it sits with the other inlined data at the top)',
     gm.indexOf(lines[0]) > 0 && gm.indexOf(lines[0]) < firstCode);
 
 // ------------------------------------- every run-time game/data read is carried

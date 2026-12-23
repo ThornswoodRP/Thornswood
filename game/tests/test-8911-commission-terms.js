@@ -1,0 +1,106 @@
+// test-8911-commission-terms.js
+//
+// #8911: on the guild trader's panel every commission's terms line read like
+// "Deliver 2 Glass Shield; 2 Iron Arrow. Payment 120 gold.": a count before
+// each good's singular record name, with a variant in brackets, under a work
+// line that already names the same goods in plain English. The terms line
+// now says only what is paid and where the work goes, and the one
+// hand-written line that did not name its goods exactly now does.
+//
+// Checks:
+//   1. A commission's row names each good once, with its count, beside its
+//      payment; the work line is read behind Read.
+//   2. With no staff reward set the work is not offered.
+//   3. Every commission's work line names each good it asks for, by its
+//      count in words (or "a"/"an" for one).
+//   4. The three hand-written Whiterun lines that did not give every count
+//      now do, and each is pinned again: the Smith's ebony seam account
+//      ("an ebony and silver parcel ... with a spare pick": four Ebony Ore,
+//      four Silver Ore and a Pickaxe), the Woodworker's outfitter reserve
+//      ("a full bundle of ebony arrows": twenty-four) and the Smith's glass
+//      defence ("and matching glass helmet": a matching glass helmet).
+'use strict';
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.join(__dirname, '..', '..');
+const ranked = require(path.join(root, 'game/data/merchant-ranked-quests.json')).quests;
+const activation = require(path.join(root, 'game/data/merchant-quest-activation.json')).commissions;
+const { publication } = require(path.join(root, 'game/merchant-commissions.js'));
+const hash = (value) => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
+
+let passed = 0, failed = 0;
+function check(name, fn) {
+  try { fn(); passed++; console.log('PASS ' + name); }
+  catch (error) { failed++; console.log('FAIL ' + name + '\n  ' + error.message); }
+}
+
+function panel(quests) {
+  const page = require('../../tests/fixtures/panel-page.js')();
+  page.run('thornswood-merchant.js', fs.readFileSync(path.join(root, 'game/ui/thornswood-merchant.js'), 'utf8'));
+  page.win.thornswoodMerchant.setData({ open: true, trader: 'Adrianne', place: 'Whiterun', purse: 500, quests });
+  return page;
+}
+const glass = {
+  id: 'q-whiterun-smith-glass-defence', name: 'Expert: Glass defence', kind: 'commission', who: 'Smith',
+  check: 'The Smith needs a glass shield and matching glass helmet. Bring both pieces for the defence set. ',
+  locations: 'Whiterun; return to this Smith.', exactMerchant: true, state: 'available', hours: 6, count: 1,
+  item: 'Glass Shield', gold: 120, goods: [{ count: 1, name: 'Glass Shield' }, { count: 1, name: 'Glass Helmet' }],
+  quoteToken: null, quotedUnit: null, token: null, waiting: false, waitMinutes: 0, canTake: true,
+  canReturn: false, canAbandon: false };
+
+check('1. a commission names its goods once, with their counts, and its payment', () => {
+  const page = panel([glass]), html = page.doc.getElementById('ts-merchant-body').innerHTML;
+  assert.match(html, /<b>Deliver<\/b><span>1 Glass Shield, 1 Glass Helmet<\/span>/);
+  assert.equal(html.split('Glass Shield').length, 2);
+  assert.match(html, /<b>Pays<\/b><span>120 gold<\/span>/);
+  assert.doesNotMatch(html, /The Smith needs/);
+  page.doc.querySelector('[data-read]').click();
+  assert.match(page.doc.getElementById('ts-merchant').innerHTML, /The Smith needs a glass shield and matching glass helmet\./);
+});
+
+check('2. work with no reward set cannot be taken and is not offered', () => {
+  const html = panel([Object.assign({}, glass, { gold: null, state: 'unavailable', canTake: false })]).doc.getElementById('ts-merchant-body').innerHTML;
+  assert.doesNotMatch(html, /Glass|Take work/);
+});
+
+const ones = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven',
+  'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+const inWords = (n) => n < 20 ? ones[n] : tens[Math.floor(n / 10)] + (n % 10 ? '-' + ones[n % 10] : '');
+check('3. every commission\'s work line gives each good\'s count in words', () => {
+  assert.equal(ranked.length, 232);
+  const short = [];
+  for (const row of ranked) {
+    const text = row.text.toLowerCase();
+    let at = 0;
+    for (const good of row.goods) {
+      const said = good.count === 1 ? [' a ', ' an ', ' one '] : [' ' + inWords(good.count) + ' '];
+      const next = Math.min(...said.map((w) => { const i = text.indexOf(w, at); return i < 0 ? Infinity : i; }));
+      if (next === Infinity) { short.push(row.id + ' (' + good.count + ' of ' + good.item + ')'); break; }
+      at = next + 1;
+    }
+  }
+  assert.deepEqual(short, []);
+});
+
+check('4. the three hand-written lines give every count and are pinned again', () => {
+  const row = ranked.find((r) => r.id === 'q-whiterun-smith-ebony-seam-account');
+  assert.ok(row);
+  assert.deepEqual(row.goods.map((g) => [g.item, g.count]),
+    [['5acdc:Skyrim.esm', 4], ['5acdf:Skyrim.esm', 4], ['e3c16:Skyrim.esm', 1]]);
+  assert.equal(row.text, 'The Smith needs four Ebony Ore, four Silver Ore and a spare Pickaxe for the next furnace run and the mine. Bring the complete parcel.');
+  assert.match(ranked.find((r) => r.id === 'q-whiterun-woodworker-outfitter-reserve').text,
+    /needs a master fishing pole and twenty-four ebony arrows for/);
+  assert.match(ranked.find((r) => r.id === 'q-whiterun-smith-glass-defence').text,
+    /needs a glass shield and a matching glass helmet\./);
+  for (const id of ['q-whiterun-smith-ebony-seam-account', 'q-whiterun-woodworker-outfitter-reserve', 'q-whiterun-smith-glass-defence']) {
+    const pinned = ranked.find((r) => r.id === id);
+    assert.equal(activation.find((p) => p.id === id).sha256, hash(pinned), id);
+    assert.equal(publication[id], hash(pinned), id);
+  }
+});
+
+console.log('\n' + passed + ' passed, ' + failed + ' failed');
+process.exitCode = failed ? 1 : 0;

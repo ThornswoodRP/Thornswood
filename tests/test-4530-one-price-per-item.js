@@ -87,7 +87,7 @@ function world(dir) {
   ctx.globalThis = ctx;
   vm.createContext(ctx);
   vm.runInContext(block + '\nthis.api = thornswoodBooks(env);', ctx);
-  w.api = ctx.api;
+  w.api = require('./fixtures/books-driver')(ctx.api);
   w.cmd = function (pid, line) { return String(w.api.command({ actorId: pid, profileId: pid, parts: line.split(/\s+/) })); };
   w.book = function (pid) {
     const mine = w.api.books().filter(function (b) { return Number(b.owner) === pid; })[0];

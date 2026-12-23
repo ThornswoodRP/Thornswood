@@ -27,6 +27,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const read = (p) => fs.readFileSync(path.join(REPO, p), 'utf8').split(CR).join('').replace(/^﻿/, '');
@@ -80,7 +81,16 @@ const live = keys.filter(function (k) {
   const r = recipes[k];
   return r.owner && r.fires !== false && r.book !== 'cut';
 });
-const wrong = live.filter(function (k) { return !works(recipes[k].owner, recipes[k], recipes[k].benchName); });
+// The crafting stations of game/data/furniture.json are made at the forge by the
+// trade that works at each, with a Smith there (Patrick, 18 December 2026, #9255).
+const FURNITURE = JSON.parse(read('game/data/furniture.json'));
+const AT_THE_FORGE = {};
+FURNITURE.pieces.forEach(function (p) {
+  if (FURNITURE.categories[p.category].smith) { AT_THE_FORGE[p.recipe + ':Thornswood-Content.esp'] = true; }
+});
+const wrong = live.filter(function (k) {
+  return AT_THE_FORGE[k] ? recipes[k].benchName !== 'CraftingSmithingForge' : !works(recipes[k].owner, recipes[k], recipes[k].benchName);
+});
 yes('R1 every row somebody can make sits at a bench its trade works at (' + live.length + ' rows' +
     (wrong.length ? '; not: ' + wrong.slice(0, 4).map(function (k) { return recipes[k].name + ' at ' + recipes[k].benchName; }).join(', ') +
       ', run scripts/mods/Rebuild-ContentTables.ps1' : '') + ')', live.length > 500 && wrong.length === 0);
@@ -156,10 +166,10 @@ const MOVED = {
     from: '88105:Skyrim.esm', to: '1234:Update.esm', inputs: [['f:Skyrim.esm', 1], ['800e4:Skyrim.esm', 1]] }
 };
 const ctx = {
-  mp: {
+  mp: standInEngine({
     getDescFromId: descOf,
     get: function (id, key) { return key === 'baseDesc' ? (id === FORGE ? 'forgebase:Skyrim.esm' : id === LOOM ? 'loombase:Update.esm' : null) : undefined; }
-  },
+  }),
   JSON: JSON, Object: Object, Array: Array, String: String, Number: Number,
   BENCH_BY_BASE: { 'forgebase:Skyrim.esm': '88105:Skyrim.esm', 'loombase:Update.esm': '1234:Update.esm' },
   RECIPES_MOVED_IN_GAME: MOVED,

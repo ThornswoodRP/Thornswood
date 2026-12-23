@@ -10,7 +10,7 @@
   "habitat": "dungeon",
   "tier": 1,
   "species": "draugr",
-  "cap": 8,
+  "cap": 14,
   "ambush": true,
   "locationName": "Hillgrund's Tomb"
 }

@@ -130,6 +130,8 @@ foreach ($p in 'SkipRemirror', 'SkipVirusTotal') {
 }
 Yes '  and no -FeedDir of any kind: the remirror works its own clone out' (
     @($declared | Where-Object { $_ -match 'FeedDir|ReleaseDir' }).Count -eq 0)
+Yes '  and no -Root or -DistRoot, which nothing in it reads (#7619)' (
+    $declared -notcontains 'Root' -and $declared -notcontains 'DistRoot')
 
 $helperSrc = [IO.File]::ReadAllText($HelperPath, $Utf8)
 # The two lines the lanes pinned, as they pinned them. Both paths are relative to
@@ -230,8 +232,8 @@ if ($mirrorCall.Count -eq 1) {
     Yes '    and behind nothing else' ($conds.Count -eq 1)
 }
 Yes '  both are given the channel it shipped' ($shipSrc -match '\$postArgs = @\{[^\r\n]*Channel = \$chan')
-Yes '  and the install and the staging folder' (
-    $shipSrc -match '\$postArgs = @\{[^\r\n]*Root = \$Root' -and $shipSrc -match '\$postArgs = @\{[^\r\n]*DistRoot = \$DistRoot')
+Yes '  and no install or staging folder, which it does not take (#7619)' (
+    $shipSrc -match '\$postArgs = @\{' -and $shipSrc -notmatch '\$postArgs = @\{[^\r\n]*Root = ')
 Yes '  and no clone, because the remirror works its own out from the channel' (
     $shipSrc -notmatch '\$postArgs = @\{[^\r\n]*ReleaseDir')
 
@@ -289,13 +291,8 @@ function Run([string]$dir, [string[]]$withArgs) {
 try {
     $release = Join-Path $T 'release'
     $deploy = Join-Path $T 'deploy'
-    $root = Join-Path $T 'Play'
-    $dist = Join-Path $T 'dist'
-    $stage = Join-Path (Join-Path $dist 'Play') '_dist'
-    New-Item -ItemType Directory -Force -Path $release, $deploy, $stage, (Join-Path $root 'Launcher') | Out-Null
+    New-Item -ItemType Directory -Force -Path $release, $deploy | Out-Null
     Copy-Item -LiteralPath $HelperPath -Destination $release -Force
-    $setup = Join-Path $stage 'Thornswood-Setup.exe'
-    [IO.File]::WriteAllText($setup, 'the installer people download')
 
     function Hook([string]$dir, [string]$name, [string]$params, [int]$code) {
         [IO.File]::WriteAllText((Join-Path $dir ($name + '.ps1')),
@@ -307,7 +304,7 @@ try {
     $mirrorParams = '[string]$FeedDir, [switch]$Dev, [string[]]$AssetDir, [switch]$Check, [switch]$Verify, [switch]$Quiet'
 
     # ---- remirror not landed yet -------------------------------------------
-    $none = Run $release @('-Root', $root, '-DistRoot', $dist, '-NoPause')
+    $none = Run $release @('-NoPause')
     Yes ("a machine with no remirror script is not a failed release (exit $($none.Code))") ($none.Code -eq 1)
     Yes '  and it names the remirror, its path and whose lane it is' (
         $none.Out -match 'Remirror-Site-Feed\.ps1 is not on this machine' -and $none.Out -match 'website lane' -and
@@ -318,7 +315,7 @@ try {
 
     # ---- remirror landed, main ---------------------------------------------
     Hook $deploy 'Remirror-Site-Feed' $mirrorParams 0
-    $ok = Run $release @('-Root', $root, '-DistRoot', $dist, '-NoPause')
+    $ok = Run $release @('-NoPause')
     Yes ("remirror there, a main release is done (exit $($ok.Code))") ($ok.Code -eq 0)
     Yes '  the remirror ran with -Dev:$false and nothing else' (
         $ok.Out -match 'Remirror-Site-Feed ran' -and $ok.Out -match 'Dev=False' -and $ok.Out -notmatch 'FeedDir=')
@@ -327,23 +324,23 @@ try {
     Yes '  and it says everything that follows the tip is done' ($ok.Out -match 'Everything that follows the main tip is done')
 
     # ---- the same block on dev ---------------------------------------------
-    $dev = Run $release @('-Channel', 'dev', '-Root', $root, '-DistRoot', $dist, '-NoPause')
+    $dev = Run $release @('-Channel', 'dev', '-NoPause')
     Yes ("the same block runs on dev (exit $($dev.Code))") ($dev.Code -eq 0)
     Yes '  the remirror is told -Dev' ($dev.Out -match 'Dev=True' -and $dev.Out -match 'https://thornswood\.net/feed-dev/')
     Yes '  and still no VirusTotal upload' ($dev.Out -notmatch 'Publish-VirusTotal ran')
 
     # ---- -Only Remirror (Ship's form) and -Only VirusTotal soft no-op ------
-    $one = Run $release @('-Only', 'Remirror', '-Root', $root, '-DistRoot', $dist, '-NoPause')
+    $one = Run $release @('-Only', 'Remirror', '-NoPause')
     Yes ("-Only Remirror runs the feed (exit $($one.Code))") (
         $one.Code -eq 0 -and $one.Out -match 'Remirror-Site-Feed ran' -and $one.Out -notmatch 'Publish-VirusTotal ran')
-    $two = Run $release @('-Only', 'VirusTotal', '-Root', $root, '-DistRoot', $dist, '-NoPause')
+    $two = Run $release @('-Only', 'VirusTotal', '-NoPause')
     Yes ("-Only VirusTotal is a soft no-op pointing at the manual tool (exit $($two.Code))") (
         $two.Code -eq 0 -and $two.Out -match 'no longer part of publish' -and $two.Out -match 'Publish-VirusTotal\.ps1' -and
         $two.Out -notmatch 'Remirror-Site-Feed ran' -and $two.Out -notmatch 'Publish-VirusTotal ran')
 
     # ---- a remirror that refuses -------------------------------------------
     Hook $deploy 'Remirror-Site-Feed' $mirrorParams 1
-    $refused = Run $release @('-Root', $root, '-DistRoot', $dist, '-NoPause')
+    $refused = Run $release @('-NoPause')
     Yes ("a remirror that refuses is said, not swallowed (exit $($refused.Code))") (
         $refused.Code -eq 1 -and $refused.Out -match 'refused to publish the feed')
     Yes '  and it says the site is one release behind rather than pointing at a 404' (
@@ -352,12 +349,6 @@ try {
     Yes '  and still does not call VirusTotal' ($refused.Out -notmatch 'Publish-VirusTotal ran')
     Yes '  and it says the release is out and stays out' ($refused.Out -match 'The release is out and stays out')
     Hook $deploy 'Remirror-Site-Feed' $mirrorParams 0
-
-    # ---- no installer on disk does not matter for remirror -----------------
-    Remove-Item -LiteralPath $setup -Force
-    $noSetup = Run $release @('-Root', $root, '-DistRoot', $dist, '-NoPause')
-    Yes ("no installer on this machine is fine for remirror-only (exit $($noSetup.Code))") ($noSetup.Code -eq 0)
-    Yes '  and remirror still ran' ($noSetup.Out -match 'Remirror-Site-Feed ran')
 }
 finally {
     Remove-Item -LiteralPath $T -Recurse -Force -ErrorAction SilentlyContinue

@@ -79,6 +79,12 @@ namespace Thornswood
         readonly float[] panL = new float[Quantum], panR = new float[Quantum];
         readonly List<Source> work = new List<Source>();
         int mixAt = Quantum;
+        // The person's own volume for everybody, approached like a level so
+        // a drag of the slider does not click.
+        float volume = 1;
+        volatile float volumeTarget = 1;
+        /// <summary>1 plays voices at the level they are mixed at.</summary>
+        public void SetVolume(float gain) { volumeTarget = gain; }
         volatile bool silent;
         public bool Silent => silent;
         public void Silence() { silent = true; }
@@ -222,7 +228,12 @@ namespace Thornswood
             Meter.Rendered(stereo.Slice(0, frames * 2));
         }
 
-        public string AudioSummary(long intervalMs)
+        // The session's report (VoiceSession.Ping), on the meter's own reader.
+        public string AudioSummary(long intervalMs) { return AudioSummary(null, intervalMs); }
+
+        // A reader from Meter.NewReader counts on its own, so whoever reads
+        // it never cuts the session's report short, nor the other way (#9627).
+        public string AudioSummary(VoiceMeter.Reader reader, long intervalMs)
         {
             lock (gate)
                 foreach (var kv in sources)
@@ -230,7 +241,7 @@ namespace Thornswood
                     Source s = kv.Value;
                     Meter.State(kv.Key, s.GainTarget, s.Audible, System.Threading.Volatile.Read(ref s.Gain), s.Metres, s.Reason);
                 }
-            return Meter.Summary(intervalMs);
+            return reader == null ? Meter.Summary(intervalMs) : Meter.Summary(reader, intervalMs);
         }
 
         /// <summary>
@@ -274,6 +285,13 @@ namespace Thornswood
                     mixL[i] += panL[i] * g;
                     mixR[i] += panR[i] * g;
                 }
+            }
+            float loud = volumeTarget;
+            for (int i = 0; i < Quantum; i++)
+            {
+                volume += (loud - volume) * Approach;
+                mixL[i] *= volume;
+                mixR[i] *= volume;
             }
         }
     }
