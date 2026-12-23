@@ -5,7 +5,9 @@ made from. The arcane enchanter is the bench for the enchanting, closed
 to anyone who is not an enchanter of either half.
 
 The enchanting is the menu: learn an enchantment by breaking an item
-down, then put it on a piece.
+down, then put it on a piece. The
+[Wardweaver recipe list](../../lists/enchanter-wardweaver.md) gives every
+gem with its rank and what goes into it.
 
 ## Soul gems
 
