@@ -18,11 +18,22 @@
   enable it, so Fix could not.
 
   plugins.txt: the record's header lines (Vortex's), then each plugin of
-  records\load-order.json that the collection puts in Data
-  (records\collection.json "plugins") or that is Thornswood's own
-  (RepoPlugins.ps1), in the record's order, enabled, as Vortex writes it.
-  The game's own masters and the storefront files are not in it, as Vortex
-  leaves them out.
+  the servers' own order (Get-ThornswoodContentOrder, ContentPaths.ps1)
+  that the collection puts in Data (records\collection.json "plugins", or
+  its "dropped" while the published revision still installs them) or that
+  is Thornswood's own (RepoPlugins.ps1), in that order, enabled, as Vortex
+  writes it. The game's own masters and the storefront files are not in
+  it, as Vortex leaves them out.
+
+  The servers' order, never records\load-order.json read again here. Until
+  23 Dec 2026 this read load-order.json and kept the record's "plugins",
+  while the servers' order kept every plugin the published revision
+  installs. #9787 recorded collection revision 7 before its publish, so
+  the record's "plugins" no longer named the 36 plugins it takes out, and
+  every Release from then on packed a list without them for a server that
+  still loaded them: Play stopped at LOAD ORDER ERROR and Fix, which
+  switches on only what this list enables, could not put it right. The two
+  lists now come from one order, so they cannot part again.
 
   loadorder.txt: the record's lines, with each plugin the new plugins.txt
   enables and the old list lacks put right after the plugin before it in
@@ -35,6 +46,7 @@
 
 . (Join-Path $PSScriptRoot 'Read-JsonFile.ps1')
 . (Join-Path $PSScriptRoot 'RepoPlugins.ps1')
+. (Join-Path $PSScriptRoot '..\mods\ContentPaths.ps1')
 
 function Get-ThornswoodReferencePlugins([string]$RepoDir) {
     $orderPath = Join-Path $RepoDir 'records/load-order.json'
@@ -47,8 +59,12 @@ function Get-ThornswoodReferencePlugins([string]$RepoDir) {
     if (-not $order.PSObject.Properties['loadOrder']) { throw "$orderPath has no loadOrder." }
     if (-not $coll.PSObject.Properties['plugins']) { throw "$collPath has no plugins." }
     $theirs = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
-    foreach ($p in @($coll.plugins)) { if ($p.name) { [void]$theirs.Add([string]$p.name) } }
-    $names = @(@($order.loadOrder) | ForEach-Object { [string]$_ } | Where-Object { $_ -and ($theirs.Contains($_) -or (Test-ThornswoodRepoPlugin $_)) })
+    $dropped = if ($coll.PSObject.Properties['dropped']) { @($coll.dropped) } else { @() }
+    foreach ($p in @($coll.plugins) + $dropped) { if ($p -and $p.PSObject.Properties['name'] -and $p.name) { [void]$theirs.Add([string]$p.name) } }
+    # The servers' order: the published revision's plugins in the record's
+    # order, less what collection-dropped.json lets the servers stop loading.
+    $serverOrder = @((Get-ThornswoodContentOrder -Repo $RepoDir).Names)
+    $names = @($serverOrder | ForEach-Object { [string]$_ } | Where-Object { $_ -and ($theirs.Contains($_) -or (Test-ThornswoodRepoPlugin $_)) })
     foreach ($o in $ThornswoodRepoPlugins) {
         if (-not (@($names) -icontains $o)) { throw "records\load-order.json does not name $o, so the reference load order would not load it." }
     }
