@@ -862,7 +862,8 @@ def main():
 
     # THE STATIONS THE SERVER STANDS (#6893). game\\data\\station-sites.json
     # measures every station; one in a cell the content plugin cannot place
-    # into (a cell of a plugin that is not one of its masters) says standBy
+    # into (a cell of a plugin that is not one of its masters, or one a mod
+    # before it changes, #4673) says standBy
     # server, and the server stands it at start the way it stands these
     # benches, moved next to the room's furniture the row names. Held here to
     # this load order on every build: that furniture still stands in that

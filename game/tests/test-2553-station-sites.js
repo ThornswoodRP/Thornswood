@@ -24,7 +24,8 @@
        the College's four halls (#1387); one of Skyrim's own cooking pots
        in each of the two inns that had no cooking station, indoors in that
        room, stood by the server where the room is a cell of a plugin that
-       is not a master of the content plugin (#6893); a soul gem bench for
+       is not a master of the content plugin (#6893), or one a mod before
+       it changes (#4673); a soul gem bench for
        each of the nine hold capitals, indoors (#4673); and the Forsworn's
        hagraven altar in Druadach Redoubt Cave (#8583); and an alchemy lab's
        back against a wall (#9501)
@@ -95,12 +96,18 @@ const refs = names.filter((n) => !bySrv(n)).map((n) => sites[n].ref);
 yes('T4 each placement has a form id of its own in ' + CONTENT, refs.every((r) => /^[0-9a-f]+:Thornswood-Content\.esp$/.test(r)) &&
     new Set(refs).size === refs.length);
 // #6893: a station the server stands has no placement in the plugin, and is
-// only in a cell of a plugin that is not one of the content plugin's masters,
-// next to that room's own furniture.
+// only in a cell the plugin cannot place into, next to that room's own
+// furniture: a cell of a plugin that is not one of the content plugin's
+// masters, or one a mod before the content plugin changes (#4673), whose
+// copy would undo the mod's edit.
 const srv = names.filter(bySrv);
+const STOOD = /^stood by the server at start: (a record of (.+), which is not a master of the content plugin|.+\.es[mpl] changes it before the content plugin)$/;
 yes('T4a each station the server stands (' + srv.length + ') has no placement in the plugin, stands in a cell the plugin cannot place into, and names the furniture of that room it is moved next to',
-    srv.every((n) => sites[n].ref === null && sites[n].interior && desc.test(sites[n].beside) &&
-      MASTERS.indexOf(sites[n].cell.split(':')[1].toLowerCase()) < 0));
+    srv.every((n) => {
+      const m = STOOD.exec(sites[n].cellCopy || '');
+      return sites[n].ref === null && sites[n].interior && desc.test(sites[n].beside) && !!m &&
+        (m[2] === undefined || MASTERS.indexOf(sites[n].cell.split(':')[1].toLowerCase()) < 0);
+    }));
 yes('T5 and what was measured there: the ground within the kind\'s flat, the station on its lowest point, 30 units or more to the nearest solid thing',
     names.every((n) => {
       const s = sites[n];
@@ -114,7 +121,7 @@ yes('T6 and why the copy of its cell, and of an exterior\'s worldspace, changes 
       const s = sites[n];
       const ok = (w) => typeof w === 'string' && /^(carried after the content plugin by|won by )/.test(w);
       if (bySrv(n)) {
-        return /^stood by the server at start: a record of .+, which is not a master of the content plugin$/.test(s.cellCopy);
+        return STOOD.test(s.cellCopy);
       }
       return ok(s.cellCopy) && (s.interior || ok(s.worldCopy));
     }));
