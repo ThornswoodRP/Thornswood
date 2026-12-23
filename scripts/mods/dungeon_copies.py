@@ -182,10 +182,17 @@ def load(path=TABLE):
 
 def plan(table, fid_of, own_index):
     """Every copy the table asks for, in order: (place, tier, first id, {original
-    cell: copy cell}), with the ids checked against copyIds."""
+    cell: copy cell}), with the ids checked against copyIds.
+
+    A copy's ids are its own for good. Each copy starts on one of copyIds'
+    slots (first, then every step after it), and no two share one, but the
+    slots need not follow the table's order: a tier added to a place that
+    already has copies takes the next free slot, so no copy already made, and
+    nothing a world saved inside one, moves, and a row stands where it
+    belongs in the table (#9587)."""
     first = int(table['copyIds']['first'], 16)
     step = int(table['copyIds']['step'], 16)
-    out, n = [], 0
+    out, slots = [], {}
     for place in table['places']:
         tiers = place['tiers']
         if tiers != sorted(set(tiers)) or not all(t in (1, 2, 3, 4, 5) for t in tiers):
@@ -193,12 +200,19 @@ def plan(table, fid_of, own_index):
         if set(place.get('copies', {})) != {str(t) for t in tiers[1:]}:
             raise ValueError('%s has a copy for each tier but its lowest: %r'
                              % (place['name'], sorted(place.get('copies', {}))))
+        if len(place['cells']) > step:
+            raise ValueError('%s has %d rooms, more than one copy\'s %d ids' % (place['name'], len(place['cells']), step))
         for t in tiers[1:]:
             copy = place['copies'][str(t)]
-            at = first + n * step
-            if int(copy['first'], 16) != at:
-                raise ValueError('%s tier %d starts at %s, and copy %d starts at %x'
-                                 % (place['name'], t, copy['first'], n, at))
+            at = int(copy['first'], 16)
+            slot, off = divmod(at - first, step)
+            if at < first or off:
+                raise ValueError('%s tier %d starts at %s, which is not a copy slot (%x and every %x after it)'
+                                 % (place['name'], t, copy['first'], first, step))
+            if slot in slots:
+                raise ValueError('%s tier %d starts at %s, the slot %s tier %d already has'
+                                 % ((place['name'], t, copy['first']) + slots[slot]))
+            slots[slot] = (place['name'], t)
             cells = collections.OrderedDict()
             if list(copy['cells']) != place['cells']:
                 raise ValueError('%s tier %d does not copy its rooms in the order cells has them' % (place['name'], t))
@@ -208,8 +222,15 @@ def plan(table, fid_of, own_index):
                                      % (place['name'], t, c, copy['cells'][c], at + i))
                 cells[fid_of(c)] = fid_of(copy['cells'][c])
             out.append((place, t, at, step, cells))
-            n += 1
     return out
+
+
+def end(table):
+    """The first object id past every copy slot the table uses."""
+    first = int(table['copyIds']['first'], 16)
+    step = int(table['copyIds']['step'], 16)
+    tops = [int(c['first'], 16) + step for p in table['places'] for c in p.get('copies', {}).values()]
+    return max(tops) if tops else first
 
 
 def subrecords(data):

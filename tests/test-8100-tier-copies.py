@@ -222,11 +222,39 @@ class TheTable(unittest.TestCase):
         self.assertEqual(list(bleak['waysIn']), ['15da5:Skyrim.esm'])
         self.assertEqual(bleak['waysOut']['2893f:Skyrim.esm']['room'], '371dd:Skyrim.esm')
 
-    def test_a_copy_at_the_wrong_id_stops_it(self):
+    def test_a_copy_off_its_slot_stops_it(self):
         t = table()
-        t['places'][0]['copies']['3']['first'] = '208000'
-        with self.assertRaises(ValueError):
+        t['places'][0]['copies']['3'] = {'first': '205000', 'cells': {'100:Skyrim.esm': '205000:Thornswood-Content.esp',
+                                                                      '101:Skyrim.esm': '205001:Thornswood-Content.esp'}}
+        with self.assertRaisesRegex(ValueError, 'not a copy slot'):
             DC.plan(t, fid_of, 5)
+
+    def test_two_copies_on_one_slot_stop_it(self):
+        t = table()
+        t['places'][0]['copies']['3'] = dict(t['places'][0]['copies']['2'])
+        with self.assertRaisesRegex(ValueError, 'already has'):
+            DC.plan(t, fid_of, 5)
+
+    def test_a_copy_whose_rooms_are_not_at_its_ids_stops_it(self):
+        t = table()
+        t['places'][0]['copies']['3']['cells']['101:Skyrim.esm'] = '204005:Thornswood-Content.esp'
+        with self.assertRaisesRegex(ValueError, 'not to 204001'):
+            DC.plan(t, fid_of, 5)
+
+    def test_a_tier_added_later_takes_the_next_free_slot_and_nothing_moves(self):
+        # #9587: a tier added to a place after copies of later places were
+        # made takes a slot past every copy, out of the table's order, and
+        # the copies already made keep their ids.
+        t = table()
+        t['places'].insert(0, {'name': 'Early Cave', 'tiers': [1, 2, 3], 'cells': ['600:Skyrim.esm'],
+                               'copies': {'2': {'first': '208000', 'cells': {'600:Skyrim.esm': '208000:Thornswood-Content.esp'}},
+                                          '3': {'first': '20c000', 'cells': {'600:Skyrim.esm': '20c000:Thornswood-Content.esp'}}}})
+        plan = DC.plan(t, fid_of, 5)
+        self.assertEqual([(p['name'], tier, at) for p, tier, at, _, _ in plan],
+                         [('Early Cave', 2, 0x208000), ('Early Cave', 3, 0x20c000),
+                          ('Test Barrow', 2, 0x200000), ('Test Barrow', 3, 0x204000)])
+        self.assertEqual(DC.end(t), 0x210000)
+
 
 
 class TheCopies(unittest.TestCase):
