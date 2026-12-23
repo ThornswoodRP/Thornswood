@@ -24,12 +24,12 @@ const forms = [
   // an empty door of a gone plugin, opened once
   { name: 'c', doc: { formDesc: 'a2:Gone.esp', baseDesc: 'b2:Gone.esp', worldOrCellDesc: '3c:Skyrim.esm', isOpen: true } },
   // a character in a gone cell, respawning in Skyrim
-  { name: 'd', doc: { formDesc: 'ff000801', baseDesc: '7:Skyrim.esm', profileId: 42, worldOrCellDesc: "c2:JK's Town.esp", spawnPoint_cellOrWorldDesc: '3c:Skyrim.esm',
+  { name: 'd', doc: { formDesc: '801', baseDesc: '7:Skyrim.esm', profileId: 42, worldOrCellDesc: "c2:JK's Town.esp", spawnPoint_cellOrWorldDesc: '3c:Skyrim.esm',
                       inv: { entries: [{ baseId: "d2:JK's Town.esp", count: 3 }] } } },
   // a character in Skyrim whose respawn is in a gone cell
-  { name: 'e', doc: { formDesc: 'ff000802', baseDesc: '7:Skyrim.esm', profileId: 43, worldOrCellDesc: '3c:Skyrim.esm', spawnPoint_cellOrWorldDesc: 'c1:Gone.esp' } },
+  { name: 'e', doc: { formDesc: '802', baseDesc: '7:Skyrim.esm', profileId: 43, worldOrCellDesc: '3c:Skyrim.esm', spawnPoint_cellOrWorldDesc: 'c1:Gone.esp' } },
   // an item the server made from a gone plugin's base, dropped on a Skyrim road
-  { name: 'f', doc: { formDesc: 'ff000900', baseDesc: 'd1:Gone.esp', worldOrCellDesc: '3c:Skyrim.esm' } },
+  { name: 'f', doc: { formDesc: '900', baseDesc: 'd1:Gone.esp', worldOrCellDesc: '3c:Skyrim.esm' } },
   // a Skyrim reference standing in a gone cell
   { name: 'g', doc: { formDesc: '20:Skyrim.esm', baseDesc: '20:Skyrim.esm', worldOrCellDesc: 'c1:Gone.esp' } },
   // a deleted form of a gone plugin: the engine skips it
