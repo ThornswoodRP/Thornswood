@@ -1,8 +1,153 @@
 {
   "version": 1,
   "issue": 4069,
-  "what": "The plugins a server may stop loading when it moves to this collection revision, because the revision takes them out. Deploy-DevGamemode.ps1 -LoadOrder -FromRecord lets the order of last-plugin.json leave out these and no other plugin the running server loads (Test-ThornswoodLoadOrderDrop, #2320), and only while revision is the one records/collection-plugins.json names. A row says why every form the plugin added can go from a world that keeps running.",
+  "what": "The plugins the servers stop loading at this collection revision: ones the revision takes out, or ones records/collection.json takes out at its next publish, so the servers stop first and the revision that removes them never meets a server still loading them (#9569). Deploy-DevGamemode.ps1 -LoadOrder -FromRecord lets the order of last-plugin.json leave out these and no other plugin the running server loads (Test-ThornswoodLoadOrderDrop, #2320), and only while revision is the one records/collection-plugins.json names. The launcher's list is the servers' order, so it leaves them switched off too (#10113). A row says why every form the plugin added can go from a world that keeps running.",
   "collection": "7essxf",
   "revision": 18,
-  "dropped": []
+  "dropped": [
+    {
+      "name": "JKs Skyrim.esp",
+      "why": "Patrick took it out on 20 Dec 2026 (#9569). It adds places, doors and people, and no item anyone can carry. Any trader of it moved to Skyrim's own people (#9606), the content build drops its doors, spots and buildings from every table, and the records follow-up on #9569 takes it out of the gamemode's own lines. A claim on one of its buildings is left with no door, which alpha accepts (no carry-over)."
+    },
+    {
+      "name": "JK's Castle Volkihar.esp",
+      "why": "Patrick took it out on 20 Dec 2026 (#9569). It adds places, doors and people, and no item anyone can carry. Any trader of it moved to Skyrim's own people (#9606), the content build drops its doors, spots and buildings from every table, and the records follow-up on #9569 takes it out of the gamemode's own lines. A claim on one of its buildings is left with no door, which alpha accepts (no carry-over)."
+    },
+    {
+      "name": "WindhelmSSE.esp",
+      "why": "Patrick took it out on 20 Dec 2026 (#9569). It adds places, doors and people, and no item anyone can carry. Any trader of it moved to Skyrim's own people (#9606), the content build drops its doors, spots and buildings from every table, and the records follow-up on #9569 takes it out of the gamemode's own lines. A claim on one of its buildings is left with no door, which alpha accepts (no carry-over)."
+    },
+    {
+      "name": "CWE - JK - United.esp",
+      "why": "A patch between a mod we keep and a world addition this change takes out (#9569). It changes only records of that world addition's places, which leave the world with it."
+    },
+    {
+      "name": "JK's Markarth Outskirts.esp",
+      "why": "Patrick took it out on 20 Dec 2026 (#9569). It adds places, doors and people, and no item anyone can carry. Any trader of it moved to Skyrim's own people (#9606), the content build drops its doors, spots and buildings from every table, and the records follow-up on #9569 takes it out of the gamemode's own lines. A claim on one of its buildings is left with no door, which alpha accepts (no carry-over)."
+    },
+    {
+      "name": "The Great City of Solitude.esp",
+      "why": "Patrick took it out on 20 Dec 2026 (#9569). It adds places, doors and people, and no item anyone can carry. Any trader of it moved to Skyrim's own people (#9606), the content build drops its doors, spots and buildings from every table, and the records follow-up on #9569 takes it out of the gamemode's own lines. A claim on one of its buildings is left with no door, which alpha accepts (no carry-over)."
+    },
+    {
+      "name": "Riften Expansion.esp",
+      "why": "Patrick took it out on 20 Dec 2026 (#9569). It adds places, doors and people, and no item anyone can carry. Any trader of it moved to Skyrim's own people (#9606), the content build drops its doors, spots and buildings from every table, and the records follow-up on #9569 takes it out of the gamemode's own lines. A claim on one of its buildings is left with no door, which alpha accepts (no carry-over)."
+    },
+    {
+      "name": "JK's Riften Outskirts.esp",
+      "why": "Patrick took it out on 20 Dec 2026 (#9569). It adds places, doors and people, and no item anyone can carry. Any trader of it moved to Skyrim's own people (#9606), the content build drops its doors, spots and buildings from every table, and the records follow-up on #9569 takes it out of the gamemode's own lines. A claim on one of its buildings is left with no door, which alpha accepts (no carry-over)."
+    },
+    {
+      "name": "Riften Expansion - JK's Skyrim Patch.esp",
+      "why": "A patch between a mod we keep and a world addition this change takes out (#9569). It changes only records of that world addition's places, which leave the world with it."
+    },
+    {
+      "name": "Guard Dialogue Overhaul.esp",
+      "why": "Patrick took it out on 20 Dec 2026 (#9569). It adds only guard dialogue lines and the conditions on them. There is no item, place or person in it that the world keeps."
+    },
+    {
+      "name": "AnotherOakwood.esp",
+      "why": "Patrick took it out on 20 Dec 2026 (#9569). It adds places, doors and people, and no item anyone can carry. Any trader of it moved to Skyrim's own people (#9606), the content build drops its doors, spots and buildings from every table, and the records follow-up on #9569 takes it out of the gamemode's own lines. A claim on one of its buildings is left with no door, which alpha accepts (no carry-over)."
+    },
+    {
+      "name": "aaaGraniteHill.esp",
+      "why": "Patrick took it out on 20 Dec 2026 (#9569). It adds places, doors and people, and no item anyone can carry. Any trader of it moved to Skyrim's own people (#9606), the content build drops its doors, spots and buildings from every table, and the records follow-up on #9569 takes it out of the gamemode's own lines. A claim on one of its buildings is left with no door, which alpha accepts (no carry-over)."
+    },
+    {
+      "name": "ElysiumEstate.esp",
+      "why": "Patrick took it out on 20 Dec 2026 (#9569). It adds places, doors and people, and no item anyone can carry. Any trader of it moved to Skyrim's own people (#9606), the content build drops its doors, spots and buildings from every table, and the records follow-up on #9569 takes it out of the gamemode's own lines. A claim on one of its buildings is left with no door, which alpha accepts (no carry-over)."
+    },
+    {
+      "name": "Triumvirate - Mage Archetypes.esp",
+      "why": "Patrick took it out on 20 Dec 2026 (#9569). Its robes, spells and the NPCs wearing them are cut or placed by nobody. The content build drops them from every table, and its Goodberry left the gamemode (#9606)."
+    },
+    {
+      "name": "Apocalypse - Magic of Skyrim.esp",
+      "why": "Patrick took it out on 20 Dec 2026 (#9569). All 134 of its spells and tomes are on the cut list, so nobody can learn, buy or find them. The content build drops them from every table, and the gamemode no longer names them (#9606)."
+    },
+    {
+      "name": "UIExtensions.esp",
+      "why": "Patrick took it out on 20 Dec 2026 (#9569). It adds only a menu framework quest that no mod we keep and no gamemode script calls. The world keeps none of its forms."
+    },
+    {
+      "name": "Populated Cities Towns Villages Legendary.esp",
+      "why": "Patrick took it out on 20 Dec 2026 (#9569). It adds townspeople, their factions and a few houses, and no item anyone can carry. Its traders moved to Skyrim's own people (#9606), and the content build drops its people and doors from every table. A claim on one of its houses is left with no door, which alpha accepts."
+    },
+    {
+      "name": "SkyrimSewers.esp",
+      "why": "Patrick took it out on 20 Dec 2026 (#9569). It adds places, doors and people, and no item anyone can carry. Any trader of it moved to Skyrim's own people (#9606), the content build drops its doors, spots and buildings from every table, and the records follow-up on #9569 takes it out of the gamemode's own lines. A claim on one of its buildings is left with no door, which alpha accepts (no carry-over)."
+    },
+    {
+      "name": "Solitude Arena.esp",
+      "why": "Patrick took it out on 20 Dec 2026 (#9569). It adds places, doors and people, and no item anyone can carry. Any trader of it moved to Skyrim's own people (#9606), the content build drops its doors, spots and buildings from every table, and the records follow-up on #9569 takes it out of the gamemode's own lines. A claim on one of its buildings is left with no door, which alpha accepts (no carry-over)."
+    },
+    {
+      "name": "ZIA_Complete Pack.esp",
+      "why": "Patrick took it out on 20 Dec 2026 (#9569). Its artifacts are all on the cut list. Its placed cow and its one tome line leave the gamemode in the records follow-up on #9569, and the content build drops the rest from every table."
+    },
+    {
+      "name": "Arena - Markarth Side.esp",
+      "why": "Patrick took it out on 20 Dec 2026 (#9569). It adds places, doors and people, and no item anyone can carry. Any trader of it moved to Skyrim's own people (#9606), the content build drops its doors, spots and buildings from every table, and the records follow-up on #9569 takes it out of the gamemode's own lines. A claim on one of its buildings is left with no door, which alpha accepts (no carry-over)."
+    },
+    {
+      "name": "DIS_Heavy_Legion.esp",
+      "why": "Patrick took it out on 20 Dec 2026 (#9569). Its Legion armor is on the cut list except one piece. That piece goes from any pack that holds it, which alpha accepts (no carry-over), and the content build drops the rest from every table."
+    },
+    {
+      "name": "OarsRest.esp",
+      "why": "Patrick took it out on 20 Dec 2026 (#9569). It adds places, doors and people, and no item anyone can carry. Any trader of it moved to Skyrim's own people (#9606), the content build drops its doors, spots and buildings from every table, and the records follow-up on #9569 takes it out of the gamemode's own lines. A claim on one of its buildings is left with no door, which alpha accepts (no carry-over)."
+    },
+    {
+      "name": "North Keep.esp",
+      "why": "Patrick took it out on 20 Dec 2026 (#9569). It adds places, doors and people, and no item anyone can carry. Any trader of it moved to Skyrim's own people (#9606), the content build drops its doors, spots and buildings from every table, and the records follow-up on #9569 takes it out of the gamemode's own lines. A claim on one of its buildings is left with no door, which alpha accepts (no carry-over)."
+    },
+    {
+      "name": "Immersive Patrols II.esp",
+      "why": "Patrick took it out on 20 Dec 2026 (#9569). It adds patrolling soldiers and their spawn points and no item anyone can carry. The Thalmor patrols are now made from Skyrim's own Thalmor (#9606), and the content build drops its people from every table."
+    },
+    {
+      "name": "Embers XD - Patch - Capital Windhelm Expansion.esp",
+      "why": "A patch between a mod we keep and a world addition this change takes out (#9569). It changes only records of that world addition's places, which leave the world with it."
+    },
+    {
+      "name": "PlayFluteLuteDrum.esp",
+      "why": "Patrick took it out on 20 Dec 2026 (#9569), keeping the instruments but not their weapon versions. The made instruments and the bard emote use Skyrim's own lute, flute and drum. A weapon-version instrument still in a pack goes from it, which alpha accepts."
+    },
+    {
+      "name": "CFTO-JK-Patch.esp",
+      "why": "A patch between a mod we keep and a world addition this change takes out (#9569). It changes only records of that world addition's places, which leave the world with it."
+    },
+    {
+      "name": "YokuWeapons.esp",
+      "why": "Patrick took it out on 20 Dec 2026 (#9569). Its weapons are on the cut list except one piece. That piece goes from any pack that holds it, which alpha accepts (no carry-over), and the content build drops the rest from every table."
+    },
+    {
+      "name": "Skyrim Unbound - Capital Windhelm Expansion Patch.esp",
+      "why": "A patch between a mod we keep and a world addition this change takes out (#9569). It changes only records of that world addition's places, which leave the world with it."
+    },
+    {
+      "name": "Skyrim Unbound - GDO Patch.esp",
+      "why": "A patch between Skyrim Unbound and Guard Dialogue Overhaul, which this change takes out. It adds only dialogue conditions, and nothing in the world keeps any of its forms."
+    },
+    {
+      "name": "Skyrim Unbound Addon - Orc Strongholds.esp",
+      "why": "Patrick took Skyrim Unbound out on 20 Dec 2026 (#9569), and it stayed only until character creation moved off it. Since #9614 new characters are made in the creation cellar in Thornswood-Content.esp and the start point is there, so nothing starts in its rooms. It adds its start rooms, their doors, its start quests and globals, and no item anyone can carry. The content build drops its places from every table, and the records follow-up on #9569 takes its rows out of the Last plugin policy and the gamemode's mod settings."
+    },
+    {
+      "name": "Skyrim Unbound Addon - Blackreach Laboratory.esp",
+      "why": "Patrick took Skyrim Unbound out on 20 Dec 2026 (#9569), and it stayed only until character creation moved off it. Since #9614 new characters are made in the creation cellar in Thornswood-Content.esp and the start point is there, so nothing starts in its rooms. It adds its start rooms, their doors, its start quests and globals, and no item anyone can carry. The content build drops its places from every table, and the records follow-up on #9569 takes its rows out of the Last plugin policy and the gamemode's mod settings."
+    },
+    {
+      "name": "Skyrim Unbound Addon - Meeko's Shack.esp",
+      "why": "Patrick took Skyrim Unbound out on 20 Dec 2026 (#9569), and it stayed only until character creation moved off it. Since #9614 new characters are made in the creation cellar in Thornswood-Content.esp and the start point is there, so nothing starts in its rooms. It adds its start rooms, their doors, its start quests and globals, and no item anyone can carry. The content build drops its places from every table, and the records follow-up on #9569 takes its rows out of the Last plugin policy and the gamemode's mod settings."
+    },
+    {
+      "name": "Skyrim Unbound.esp",
+      "why": "Patrick took Skyrim Unbound out on 20 Dec 2026 (#9569), and it stayed only until character creation moved off it. Since #9614 new characters are made in the creation cellar in Thornswood-Content.esp and the start point is there, so nothing starts in its rooms. It adds its start rooms, their doors, its start quests and globals, and no item anyone can carry. The content build drops its places from every table, and the records follow-up on #9569 takes its rows out of the Last plugin policy and the gamemode's mod settings."
+    },
+    {
+      "name": "Skyrim Unbound Addon - Thalmor.esp",
+      "why": "Patrick took Skyrim Unbound out on 20 Dec 2026 (#9569), and it stayed only until character creation moved off it. Since #9614 new characters are made in the creation cellar in Thornswood-Content.esp and the start point is there, so nothing starts in its rooms. It adds its start rooms, their doors, its start quests and globals, and no item anyone can carry. The content build drops its places from every table, and the records follow-up on #9569 takes its rows out of the Last plugin policy and the gamemode's mod settings."
+    }
+  ]
 }
