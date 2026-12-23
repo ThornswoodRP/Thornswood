@@ -52,7 +52,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 let v = send(BRILL, { do: 'open', page: 'loot', pick: {} });
 yes('A1 staff who are no admin are not shown it', v && v.data.error === 'You may not open this page now.' && !v.data.tiers);
 send(BRILL, { do: 'loot', what: 'tier', tier: '1' });
-yes('A2 and cannot change it', !fs.existsSync(FILE));
+yes('A2 and cannot change it', fs.readdirSync(path.dirname(FILE)).indexOf(path.basename(FILE)) === -1);
 v = send(JORDIS, { do: 'open', page: 'loot', pick: {} });
 yes('A3 an admin has the five tiers, as they began', v && Object.keys(v.data.tiers).join() === '1,2,3,4,5' && same(v.data.tiers[1].end.gold, [5, 10]) && !v.data.tiers[1].changed);
 yes('A4 and only tiers 3 to 5 have spell tomes', Object.keys(v.data.tiers).filter(k => v.data.tiers[k].tomes).join() === '3,4,5');
