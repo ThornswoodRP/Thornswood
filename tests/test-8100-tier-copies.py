@@ -924,6 +924,22 @@ class TheThingsOutside(unittest.TestCase):
         # A tier's own rooms are held record by record, not here.
         self.assertEqual(CONTENT.misplaced(tree, {c}, {}), [])
 
+    def test_a_worldspace_the_stations_copied_in_is_not_written_again(self):
+        # Labyrinthian's trapdoor stands in Tamriel, where stations stand too
+        # (#10081).
+        self.assertEqual(CONTENT.outside_needs({0x900: WORLD}, {(b'WRLD', WORLD): None, (b'CELL', 0x901): None}),
+                         [(b'CELL', 0x900)])
+        self.assertEqual(CONTENT.outside_needs({0x900: WORLD}, {(b'CELL', 0x900): None}), [(b'WRLD', WORLD)])
+        for none in ({}, None):
+            self.assertEqual(CONTENT.outside_needs({0x900: WORLD}, none), [(b'CELL', 0x900), (b'WRLD', WORLD)])
+
+    def test_a_form_id_two_records_share_is_named(self):
+        def rec(tag, fid):
+            return CONTENT.Rec(tag, 0, fid, CONTENT.FORM_TAIL, b'')
+        self.assertEqual(CONTENT.shared_ids([rec(b'WRLD', WORLD), rec(b'CELL', 0x900)]), '')
+        self.assertEqual(CONTENT.shared_ids([rec(b'WRLD', WORLD), rec(b'CELL', 0x900), rec(b'WRLD', WORLD)]),
+                         '0x000003C (WRLD, WRLD)')
+
     def test_labyrinthian_takes_out_morokeis_ward(self):
         out = [p.get('takenOut') for p in DC.load()['places'] if p['name'] == 'Labyrinthian'][0]
         self.assertEqual(list(out), ['f496a:Skyrim.esm'])
