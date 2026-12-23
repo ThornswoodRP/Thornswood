@@ -103,7 +103,7 @@ How to use it:
   Progress while a pull request that names it (`Closes`, `Fixes`,
   `Resolves`, `Refs` or `Part of #N`, or its test task) is open, or while it
   carries a `claimed:` label; Merged once a merged pull request carries its
-  test task; Todo otherwise. Done is never put on an open issue: while the
+  test task or says it needs none (`No test task for #N:`); Todo otherwise. Done is never put on an open issue: while the
   board's issue status sync is on, GitHub keeps an issue's own status and a
   board Status of the same name together, so an open issue put in Done is
   closed a second later, as the board App, which sent testers to look for
@@ -273,6 +273,10 @@ plain never needs that.
   in the finder's own private notes and moves there with the rest.
 - A claim is the `claimed:` label and the card in In Progress, with no
   comment. A comment saying where the work stands is fine, written plain.
+  It comes off by itself when a merge finishes the issue
+  (`.github\workflows\done-on-merge.yml`), when the issue closes, and after
+  three days with nothing from whoever claimed it. A pull request keeps a
+  claim only when it names the issue as its work, never by mentioning it.
 - `scripts\dev\Nightly-PlainIssues.ps1`, run by the nightly, names every
   issue and comment of the last day that breaks this, and the night goes
   red until it is rewritten (#3692).

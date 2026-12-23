@@ -15,7 +15,8 @@
 //      is opened again with a plain comment; one with that comment, or closed
 //      as not planned or a duplicate, stays closed; an issue a step file
 //      under deploy/after names is labelled and held the same way;
-//   4. the daily sweep does the same for labelled issues closed lately;
+//   4. the daily sweep, and every close, does the same for such issues closed
+//      lately, so one run stands for many closes;
 //   5. the workflow runs on those events with issues write and no secret,
 //      and the board's rule names the label and the comment's first words.
 'use strict';
@@ -27,12 +28,12 @@ const REPO = path.join(__dirname, '..');
 let pass = 0, fail = 0;
 function yes(what, ok) { if (ok) { pass++; console.log('PASS  ' + what); } else { fail++; console.log('FAIL  ' + what); } }
 
-function fakeGitHub(comments, closed) {
+function fakeGitHub(comments, closed, open) {
   const g = { labelled: [], made: 0, said: {}, reopened: [] };
   g.api = {
     label: async () => { g.made++; },
     addLabel: async n => { g.labelled.push(n); },
-    issue: async () => { throw new Error('not read'); },
+    issue: async n => { if (!open || !open[n]) { throw new Error('not read'); } return open[n]; },
     closedSince: async () => (closed || []).slice(),
     comments: async n => ((comments || {})[n] || []).slice(),
     comment: async (n, body) => { (g.said[n] = g.said[n] || []).push(body); },
@@ -102,10 +103,18 @@ function fakeGitHub(comments, closed) {
   said = await B.act({ event: 'schedule', payload: {}, verbs: verbs, steps: new Set(), gh: g.api, now: now });
   yes('the daily sweep opens again a labelled issue closed in the last two days with no output: ' + said.join('; '), g.reopened.join() === '20');
 
+  g = fakeGitHub({ 22: [{ body: B.OUTPUT + ' ENDED 0.' }] }, [30, 20, 22].map(n => Object.assign(closed(n), { closed_at: '2026-11-08T22:00:00Z' })),
+    { 40: { number: 40, state: 'closed', state_reason: 'completed', labels: [], closed_at: '2026-11-08T23:00:00Z' }, 41: { number: 41, state: 'open', labels: [], closed_at: null }, 42: { number: 42, state: 'closed', state_reason: 'completed', labels: [], closed_at: '2026-10-01T00:00:00Z' } });
+  said = await B.act({ event: 'issues', payload: { action: 'closed', issue: closed(30) }, verbs: verbs, steps: new Set([40, 41, 42]), gh: g.api, now: now });
+  yes('one close stands for every close whose run was cancelled: the labelled ones and those a step file names, each once: ' + said.join('; '),
+      g.reopened.join() === '30,20,40' && g.labelled.join() === '40' && [30, 20, 40].every(n => g.said[n].length === 1));
+
   // ---- 5. the workflow and the rule ---------------------------------------------------
   const wf = fs.readFileSync(path.join(REPO, '.github', 'workflows', 'box-step.yml'), 'utf8').replace(/\r\n/g, '\n');
   yes('box-step.yml runs on an issue opened, edited or closed, each day and by hand', /\non:\n  issues:\n    types: \[opened, edited, closed\]\n  schedule:\n    - cron: '[^']+'\n  workflow_dispatch:\n/.test(wf));
   yes('  with issues write and contents read only, the run\'s own token and no secret', /\npermissions:\n  contents: read\n  issues: write\n(?! )/.test(wf) && !/secrets\./.test(wf) && /GH_TOKEN: \$\{\{ github\.token \}\}/.test(wf));
+  yes('  every close and the sweep in one line, an issue opened or edited in its own',
+      /\n  group: box-step-\$\{\{ \(github\.event\.action == 'opened' \|\| github\.event\.action == 'edited'\) && github\.event\.issue\.number \|\| 'closes' \}\}\n  cancel-in-progress: false\n/.test(wf));
   yes('  every action named by a full length commit SHA', (wf.match(/uses: [^\n]+/g) || []).every(u => /@[0-9a-f]{40} # v/.test(u)));
   yes('  running Box-Step.js with the gate\'s verbs and the step files beside it', /run: node scripts\/ops\/Box-Step\.js\n/.test(wf) && /scripts\/vps\/gate\/verbs\.json/.test(wf) && /deploy\/after\//.test(wf));
   const board = fs.readFileSync(path.join(REPO, 'docs', 'guide', 'the-board.md'), 'utf8');

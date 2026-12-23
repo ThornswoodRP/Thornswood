@@ -62,6 +62,11 @@ yes('  named in the title only, too', st({}, [pr(1, { title: 'Faster (Refs #10)'
 yes('an open pull request that names another issue does not', st({}, [pr(1, { body: 'Refs #11' })]) === 'Todo');
 yes('a merged pull request with its test task makes it Merged, never Done while it is open (#6878)',
     st({}, [pr(1, { state: 'closed', merged: true, body: 'Refs #10\n\nTest task for #10: Forge works\nServer: Main\n\n1. Open it' })]) === 'Merged');
+const none = body => pr(1, { state: 'closed', merged: true, body: 'Refs #10\n\n' + body });
+yes('  one that says it needs no test task too, so finished work with its claim off is not Todo again',
+    st({}, [none('No test task for #10: nobody would notice this fix.')]) === 'Merged');
+yes('  but not when that line is in an HTML comment or a fenced block, or about another issue',
+    ['<!--\nNo test task for #10: x\n-->', '```\nNo test task for #10: x\n```', 'No test task for #11: x', 'More to come on #10: x'].every(b => st({}, [none(b)]) === 'Todo'));
 yes('  and once the main release closes it, Done', st({ state: 'closed' }, [pr(1, { state: 'closed', merged: true, body: 'Test task for #10: Forge works' })]) === 'Done');
 yes('  but not while another pull request naming it is open',
     st({}, [pr(1, { state: 'closed', merged: true, body: 'Test task for #10: Forge works' }), pr(2)]) === 'In Progress');
@@ -152,6 +157,7 @@ function github(o) {
       return answer(200, Object.assign({ node_id: 'I_' + m[1] }, i));
     }
     if ((m = /^repos\/ThornswoodRP\/Thornswood\/pulls\/(\d+)$/.exec(p))) { return answer(200, (o.pulls || {})[m[1]]); }
+    if (/^repos\/ThornswoodRP\/Thornswood\/issues\?state=all&sort=updated&direction=desc&since=2026-12-23T20%3A00%3A00Z&per_page=100$/.test(p)) { return answer(200, o.changed || []); }
     if ((m = /^repos\/ThornswoodRP\/Thornswood\/issues\?state=open&per_page=100(&page=(\d+))?$/.exec(p))) {
       const page = Number(m[2] || 1);
       const all = o.open || [];
@@ -249,6 +255,18 @@ const cardAdd = (w, n) => w.find(x => x.method === 'POST' && x.path === 'graphql
   yes('  each read again at its turn: one the list had open, closed since, goes to Done, not back to Todo',
       [1, 3, 4, 5].every(n => r.reads.indexOf('repos/ThornswoodRP/Thornswood/issues/' + n) >= 0) && fieldWrite(r.writes, 5).body.fields[0].value === 's3');
 
+  // One run for many issue events (23 Dec 2026: 110 closes were 220 runs).
+  r = await go(['--issues', '10', '--since', '2026-12-23T20:00:00Z'], {
+    issues: { 7: issue(7, { state: 'closed' }), 10: issue(10, { state: 'closed' }), 12: issue(12, { labels: [{ name: 'claimed: Wisp' }] }) },
+    changed: [issue(12), issue(10), issue(55, { pull_request: {} }), issue(7)],
+  });
+  yes('--since: the event\'s issue and every issue changed since, closed ones too, each once, never a pull request: ' + r.lines[0],
+      r.code === 0 && /^2 more issues changed since/.test(r.lines[0]) && fieldWrite(r.writes, 10).body.fields[0].value === 's3' &&
+      fieldWrite(r.writes, 7).body.fields[0].value === 's3' && fieldWrite(r.writes, 12).body.fields[0].value === 's1' &&
+      r.reads.filter(p => /\/issues\/10$/.test(p)).length === 1 && !r.reads.some(p => /issues\/55$/.test(p)));
+  r = await go(['--issues', '10', '--since', 'yesterday'], {});
+  yes('  a time that is none is refused before anything is read', r.code === 2 && r.reads.length === 0);
+
   r = await go(['--issues', '10', '--dry-run'], { issues: { 10: issue(10, { type: null }) } });
   yes('a dry run reads and says, and writes nothing: ' + r.lines[0], r.code === 0 && r.writes.length === 0 && /nothing written/.test(r.lines[0]) && /type Task/.test(r.lines[0]));
 
@@ -322,6 +340,13 @@ const cardAdd = (w, n) => w.find(x => x.method === 'POST' && x.path === 'graphql
       /\n    types: \[opened, reopened, closed, labeled, unlabeled\]\n/.test(board) && /\n    workflows: \[Pull request changed\]\n    types: \[completed\]\n/.test(board));
   yes('  only on main, and only for the labels the board reads', /github\.ref == 'refs\/heads\/main'/.test(board) &&
       /startsWith\(github\.event\.label\.name, 'claimed:'\)/.test(board) && /startsWith\(github\.event\.label\.name, 'order:'\)/.test(board) && !/P0/.test(board));
+  yes('  issue events share one line, each run doing all since the last that finished; a pull request keeps its own',
+      /group: board-\$\{\{ [^\n]*github\.event_name == 'issues' && 'issues' \|\| github\.event_name == 'workflow_run' && github\.event\.workflow_run\.display_title/.test(board) &&
+      !/github\.event\.issue\.number \|\|/.test(board) && /\n      cancel-in-progress: false\n/.test(board) &&
+      /runs\?event=issues&status=success&per_page=1" --jq '\.workflow_runs\[0\]\.created_at \/\/ ""'/.test(board) &&
+      /--issues "\$ISSUE" \$\{SINCE:\+--since "\$SINCE"\} ;;/.test(board));
+  yes('    and a label the board does not read is out of that line',
+      /endsWith\(github\.event\.action, 'labeled'\) && !startsWith\(github\.event\.label\.name, 'claimed:'\) && !startsWith\(github\.event\.label\.name, 'order:'\) && github\.run_id \|\|/.test(board));
   yes('  in the board environment, with the board App\'s token and only these permissions', /\n    environment: board\n/.test(board) &&
       /client-id: \$\{\{ vars\.BOARD_APP_CLIENT_ID \}\}/.test(board) && /private-key: \$\{\{ secrets\.BOARD_APP_KEY \}\}/.test(board) &&
       /permission-organization-projects: write\n          permission-issues: write\n          permission-pull-requests: read\n/.test(board));
