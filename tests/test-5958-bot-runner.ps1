@@ -40,7 +40,7 @@ $seams = @($ast.FindAll({ param($node)
     $node.Extent.Text -ceq '$timedOut = -not $process.WaitForExit($TimeoutSeconds * 1000)'
 }, $true))
 if ($errors.Count -or $seams.Count -ne 1) { throw 'expected exactly one unchanged timeout seam' }
-$global:fixtureReady = @{ Path = $Ready; ExitedParent = [bool]$ExitedParent; Observed = $false; Stamp = 0L; Wait = 0.0; ChildId = 0; Child = $null }
+$global:fixtureReady = @{ Path = $Ready; ExitedParent = [bool]$ExitedParent; Observed = $false; Stamp = 0L; Wait = 0.0; ChildId = 0; Child = $null; Text = $null; Why = '' }
 $global:fixtureBreakpoint = Set-PSBreakpoint -Script $Runner -Line $seams[0].Extent.StartLineNumber -Action {
     $setup = [Diagnostics.Stopwatch]::StartNew()
     while ((-not [IO.File]::Exists($global:fixtureReady.Path) -or ($global:fixtureReady.ExitedParent -and -not $process.HasExited)) -and $setup.Elapsed.TotalSeconds -lt 20) {
@@ -53,11 +53,20 @@ $global:fixtureBreakpoint = Set-PSBreakpoint -Script $Runner -Line $seams[0].Ext
         # The handle keeps its id from going to another process, and its
         # HasExited reads this process, not whatever has the id later.
         # This runs in the runner's own scope, so it sets nothing there.
-        $global:fixtureReady.ChildId = [int][IO.File]::ReadAllText($global:fixtureReady.Path)
         try {
+            # For a moment after the rename the file is still held with the
+            # right to delete it, and Windows refuses a reader that does not
+            # share that right. ReadAllText does not: 151 of 3000 reads right
+            # after a rename were refused, and none of 3000 opened this way
+            # (measured on Windows 11, 22 Dec 2026).
+            $global:fixtureReady.Text = [IO.StreamReader]::new([IO.FileStream]::new($global:fixtureReady.Path, 'Open', 'Read', ([IO.FileShare]'ReadWrite, Delete')))
+            $global:fixtureReady.ChildId = [int]$global:fixtureReady.Text.ReadToEnd()
             $global:fixtureReady.Child = [Diagnostics.Process]::GetProcessById($global:fixtureReady.ChildId)
             $null = $global:fixtureReady.Child.SafeHandle
-        } catch { $global:fixtureReady.Observed = $false }
+        } catch {
+            $global:fixtureReady.Observed = $false
+            $global:fixtureReady.Why = "$_"
+        } finally { if ($global:fixtureReady.Text) { $global:fixtureReady.Text.Dispose() } }
     }
     $global:fixtureReady.Stamp = [Diagnostics.Stopwatch]::GetTimestamp()
     Remove-PSBreakpoint -Breakpoint $global:fixtureBreakpoint
@@ -79,7 +88,7 @@ try {
         if (-not $child.HasExited) { $child.Kill($true); $null = $child.WaitForExit(5000) }
         $child.Dispose()
     }
-    [IO.File]::WriteAllText($Result, (@{ ready = $global:fixtureReady.Observed; wait = $global:fixtureReady.Wait; elapsed = $elapsed; childId = $global:fixtureReady.ChildId; childGone = [bool]$childGone } | ConvertTo-Json))
+    [IO.File]::WriteAllText($Result, (@{ ready = $global:fixtureReady.Observed; wait = $global:fixtureReady.Wait; elapsed = $elapsed; childId = $global:fixtureReady.ChildId; childGone = [bool]$childGone; why = $global:fixtureReady.Why } | ConvertTo-Json))
 }
 exit $code
 '@)
@@ -90,7 +99,7 @@ function RunReady([string]$Ready, [string]$Executable = $Python, [switch]$Exited
     $result = if ([IO.File]::Exists($resultPath)) { [IO.File]::ReadAllText($resultPath) | ConvertFrom-Json } else { $null }
     $readyOkay = $result -and $result.ready -and $result.wait -lt 20 -and $result.elapsed -ge 0
     Yes "fixture $Ready publishes readiness within its separate 20-second setup bound" $readyOkay
-    if (-not $readyOkay) { throw "fixture readiness failed: $output" }
+    if (-not $readyOkay) { throw "fixture readiness failed (what the ready runner kept: $($result | ConvertTo-Json -Compress)): $output" }
     $script:activeSeconds = $result.elapsed
     $script:childGone = [bool]$result.childGone
     if (-not $script:childGone) { Write-Host ("the fixture's child, id {0}, was still running when the runner returned:" -f $result.childId); Write-Host $output }
@@ -121,7 +130,23 @@ print('err' * 30000, file=sys.stderr)
         Write-Host "First fixture run exited $firstResult"
         $output -split '\r?\n' | Where-Object { $_ -match '^(?:::error|Traceback|AssertionError|Bot harnesses:)' } | Write-Host
     }
-    Yes 'stdout and stderr details survive the runner into the job log' ($output -match 'first: ✓' -and $output -match 'stderr detail')
+    $survived = $output -match 'first: ✓' -and $output -match 'stderr detail'
+    Yes 'stdout and stderr details survive the runner into the job log' $survived
+    if (-not $survived) {
+        # This check fails now and then on Windows runners and nobody has
+        # seen what the runner gave back when it did, so say it here: how
+        # much came back, each fixture header, and each line that should hold
+        # a detail, with the code points of its end, so a lost line and a
+        # mangled check mark can be told apart.
+        Write-Host ("    the runner gave back {0} characters" -f $output.Length)
+        foreach ($line in ($output -split '\r?\n')) {
+            if ($line -match '^--- |first|stderr detail|Bot harnesses:') {
+                $shown = if ($line.Length -gt 120) { $line.Substring(0, 120) + '...' } else { $line }
+                $tail = $line.Substring([Math]::Max(0, $line.Length - 4)).ToCharArray() | ForEach-Object { 'U+{0:X4}' -f [int]$_ }
+                Write-Host ("    said: {0}  (ends {1})" -f ($shown -replace '^::', ': :'), ($tail -join ' '))
+            }
+        }
+    }
     # Two virtual environments of the same Python give two distinct
     # executables of one name. The same folder twice on PATH is found once
     # on Windows, so it never tested a choice (#8059). A .pth file in the

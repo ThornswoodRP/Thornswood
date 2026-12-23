@@ -12,9 +12,10 @@ assert.equal(browser.window.ThornswoodNewsPictures.html(cases[0].image), picture
 const html = pictures.html(cases[1].image);
 assert(html.includes('&lt;tags&gt;') && html.includes('&quot;quotes&quot;'));
 assert(!html.includes('style=') && html.includes('loading="lazy"'));
-for (const name of ['home.css', 'hub.css']) {
+// The hub has no news of its own: its News link goes to /news.
+for (const name of ['home.css']) {
   const css = fs.readFileSync(path.join(__dirname, '../site/public', name), 'utf8');
-  assert(css.includes('.news-picture-image{display:block;width:100%;height:auto}') && css.includes('.news-picture figcaption{overflow-wrap:anywhere}'));
+  assert(css.includes('.news-picture-image{display:block;width:100%;height:auto}') && css.includes('.news-picture figcaption{overflow-wrap:anywhere;'));
 }
 assert.equal(pictures.html({url:'javascript:alert(1)',alt:'bad'}), '');
 assert.equal(pictures.html(null), '');
@@ -22,28 +23,21 @@ console.log('PASS News screenshot contract, shared browser/server rendering, esc
 
 async function integration() {
   const fixture = { launcher: '1.3.99', news: [{ title: 'A clearer character panel', details: ['Keep this text'], image: cases[1].image }] };
-  const home = fs.readFileSync(path.join(__dirname, '../site/public/home.js'), 'utf8');
+  const siteFiles = require('./site-files'), os = require('os'), crypto = require('crypto');
+  const home = siteFiles.page('home.js');
   const branch = home.slice(home.indexOf("} else if (here === '/news') {") + "} else if (here === '/news') {".length, home.indexOf("} else if (here === '/gallery') {"));
-  const hub = fs.readFileSync(path.join(__dirname, '../site/public/hub.js'), 'utf8');
-  const start = hub.indexOf('function drawNews() {');
-  const draw = hub.slice(start, hub.indexOf('\n}', start) + 2);
+  const drawNews = home.slice(home.indexOf('function drawNews(d) {'), home.indexOf('\n}\n', home.indexOf('function drawNews(d) {')) + 3);
   const escape = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   for (const helper of [pictures, null]) {
     let output = '';
     const context = { window: { ThornswoodNewsPictures: helper }, request: () => Promise.resolve({json: () => Promise.resolve(fixture)}),
-      show: html => { output = html; }, esc: escape };
-    vm.createContext(context); vm.runInContext(branch, context);
+      show: html => { output = html; }, esc: escape, newsDay: String, keepUp() {} };
+    vm.createContext(context); vm.runInContext(drawNews + branch, context);
     await new Promise(resolve => setImmediate(resolve));
     assert(output.includes('Keep this text') && !output.includes('Could not load'));
     assert.equal(output.includes('news-picture'), !!helper, 'public client renderer tolerates a missing helper');
     assert(output.includes('&lt;tags&gt;'), 'public client preserves the caption even without its image helper');
-    const page = {innerHTML:''}; Object.assign(context, {S: {news: fixture}, head: () => '', el: () => page});
-    vm.runInContext(draw + ';drawNews();', context);
-    assert(page.innerHTML.includes('Keep this text'));
-    assert.equal(page.innerHTML.includes('news-picture'), !!helper, 'Hub renderer tolerates a missing helper');
-    assert(page.innerHTML.includes('&lt;tags&gt;'), 'Hub preserves the caption even without its image helper');
   }
-  const siteFiles = require('./site-files'), os = require('os'), crypto = require('crypto');
   const {spawn} = require('child_process');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-news-pictures-'));
   let child;
@@ -62,11 +56,9 @@ async function integration() {
     const page = await (await fetch(base + '/news')).text();
     assert(page.includes('news-picture') && page.includes('&lt;tags&gt;'), 'SSR shows the escaped image and caption');
     assert(page.includes('/news-pictures.js'), 'public shell loads the helper');
-    const shell = await (await fetch(base + '/index.html')).text();
-    assert(shell.includes('/news-pictures.js'), 'Hub shell loads the helper');
     const asset = await fetch(base + '/news-pictures.js');
     assert.equal(asset.status, 200); assert((await asset.text()).includes('ThornswoodNewsPictures'));
-    console.log('PASS News screenshots through HTTP API, SSR, public client, Hub and both script entry points');
+    console.log('PASS News screenshots through HTTP API, SSR and the public client');
   } finally {
     if (child && child.exitCode === null) { child.kill(); await new Promise(resolve => child.once('exit', resolve)); }
     fs.rmSync(dir, {recursive:true,force:true});

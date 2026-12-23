@@ -13,12 +13,12 @@
 //   3. Delete-Person.ps1's own node part (the text between $core = @' and
 //      '@, run as the script runs it) finds the person's character in the
 //      live server's database through server-log.js beside it, counts it,
-//      names its form id in the list the server takes at its next start, and
-//      leaves the database alone; a copy in a tool's read-out goes at once.
-//   4. The server's start (startDeletions) takes it out of the database and
-//      leaves everyone else's forms, and the list's part "saves" is marked.
-//   5. A database it cannot sign in to stops Delete-Person with nothing
-//      written, and leaves the server's part waiting.
+//      names its form id in the list the gamemode lets go of, and leaves the
+//      database alone; a copy in a tool's read-out goes at once. Since #9567
+//      the gamemode lets the list go in the running world, and the engine
+//      writes the deleted characters' records itself (Delete).
+//   4. A database it cannot sign in to stops Delete-Person with nothing
+//      written.
 // Any platform. A few seconds.
 'use strict';
 const fs = require('fs');
@@ -118,33 +118,16 @@ try {
       p = person(out.stdout);
       yes('a real run finishes (DONE)', /DONE\|/.test(out.stdout) && !!p);
       const list = JSON.parse(fs.readFileSync(path.join(live, 'private', 'deleted-characters.json'), 'utf8'));
-      yes('the list the server takes at its next start names them and their characters\' form ids',
+      yes('the list the gamemode lets go of names them and their characters\' form ids',
         JSON.stringify(list.profiles) === '[5001,5002]' && JSON.stringify(list.actors) === JSON.stringify([0xff000a01, 0xff000a02]));
       yes('the database, the live server\'s, is left for the server to change', count() === '4|2');
       yes('their copy in a tool\'s read-out goes at once, and another\'s stays', !fs.existsSync(path.join(aside, 'a01.json')) && fs.existsSync(path.join(aside, 'a03.json')));
 
-      // ---- 4. the server's start
+      // ---- 4. a database it cannot sign in to
+      fs.rmSync(path.join(live, 'private', 'deleted-characters.json'), { force: true });
+      fs.writeFileSync(path.join(live, 'server-settings.json'), settings(path.join(tmp, 'none.uri')));
       const prev = process.env.THORNSWOOD_MONGOSH;
       process.env.THORNSWOOD_MONGOSH = shell;
-      delete require.cache[require.resolve(serverLog)];
-      const sl2 = require(serverLog);
-      let lines = sl2.startDeletions(live, Date.now());
-      yes('the server\'s start takes their characters out of the database', count() === '2|0' && lines.some((l) => /saves: characters 2/.test(l)));
-      const still = mongo('print(db.changeForms.find({}, { _id: 0, formDesc: 1 }).sort({ formDesc: 1 }).toArray().map((d) => d.formDesc).join(","))').stdout.trim();
-      yes('and leaves everyone else\'s forms', still === '3eb15:Skyrim.esm,a03');
-      const taken = path.join(live, 'private', 'deleted-characters.taken.json');
-      const marked = fs.existsSync(taken) ? JSON.parse(fs.readFileSync(taken, 'utf8')) : null;
-      yes('and marks the part "saves" done', !!marked && !!marked.done && marked.done.saves > 0);
-
-      // ---- 5. a database it cannot sign in to
-      fs.rmSync(taken, { force: true });
-      fs.writeFileSync(path.join(live, 'private', 'deleted-characters.json'), JSON.stringify({ profiles: [7], actors: [] }));
-      fs.writeFileSync(path.join(live, 'server-settings.json'), settings(path.join(tmp, 'none.uri')));
-      lines = sl2.startDeletions(live, Date.now());
-      yes('a start that cannot reach the database says so and the part waits', lines.some((l) => /were not taken out/.test(l)) && lines.some((l) => /the part waits/.test(l)));
-      yes('and nothing of theirs is gone', mongo('print(db.changeForms.countDocuments({ profileId: 7 }))').stdout.trim() === '1');
-      fs.rmSync(path.join(live, 'private', 'deleted-characters.json'), { force: true });
-      fs.rmSync(taken, { force: true });
       out = runCore('apply');
       yes('Delete-Person stops, with nothing written, when the database cannot be asked',
         /STOP\|the characters in thornswood-wtestd could not be looked for/.test(out.stdout) && !fs.existsSync(path.join(live, 'private', 'deleted-characters.json')));

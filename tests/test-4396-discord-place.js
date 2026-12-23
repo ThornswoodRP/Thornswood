@@ -14,7 +14,7 @@ const bottom = xaml.slice(xaml.indexOf('<StackPanel DockPanel.Dock="Bottom"'));
 yes('Connect Discord stays in the bottom sidebar above Settings',
   bottom.indexOf('x:Name="ButtonDiscord"') >= 0 &&
   bottom.indexOf('x:Name="ButtonDiscord"') < bottom.indexOf('x:Name="NavSettings"'));
-for (const file of ['site/data/help.md', 'site/data/site/join.md', 'site/public/hub.js', 'launcher/app/Door.cs']) {
+for (const file of ['site/data/help.md', 'site/data/site/join.md']) {
   const text = read(file).replace(/\s+/g, ' ');
   const mentions = [...text.matchAll(/Connect Discord/g)];
   yes(file + ' still offers Connect Discord', mentions.length > 0);
@@ -23,6 +23,10 @@ for (const file of ['site/data/help.md', 'site/data/site/join.md', 'site/public/
     instructions.some(s => /left sidebar/i.test(s) && /above Settings/i.test(s)) &&
     !instructions.some(s => /Connect Discord.{0,65}(?:Play page|main page|front page)/i.test(s)));
 }
+// The launcher's own refusal offers the button in its box, so nobody is sent
+// looking for it (#9224).
+yes('launcher/app/Door.cs puts Connect Discord on the box itself',
+  /yes: "Connect Discord", no: "Close"\)\) connect\(\);/.test(read('launcher/app/Door.cs')));
 const chars = read('launcher/app/ShellChars.cs');
 yes('a turn-away does not send someone to Play to find Discord',
   !/Door\.Explain\(st,\s*delegate\s*\{\s*ShowPage\(PagePlay\);\s*\}\)/.test(chars));

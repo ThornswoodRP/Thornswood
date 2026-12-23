@@ -66,23 +66,32 @@ const BESIDE = { pos: [0, 0, 0], angleZ: 0, cell: 'c' };
   The launcher's VoiceSession itself (tests\voice-launcher.js), two or three
   of them in a room of the real voice service: each launcher's microphone is
   a tone of its own, and what one of them plays is its own mixer, read back.
-  So "heard" here is the other person's tone in what played over the last
-  half second, and "silent" is that tone gone from it, not a number on a
-  node. Each check waits long enough after the change for the level's
-  50 ms glide (setTargetAtTime's tau) to be over before that half second
-  begins.
+  So "heard" here is the other person's tone in what played over a half
+  second of their audio, and "silent" is that tone gone from it, not a number
+  on a node. Each check takes two such windows and reads the second: the
+  change reaches the mix and the level's 50 ms glide (setTargetAtTime's tau)
+  is over in the first. Both are counted in their audio that arrived and not
+  on the clock, because a busy machine stalls a launcher's audio for longer
+  than half a second, and the last half second then holds nothing of them: a
+  voice that was not muted read 0.000 (#10086), and a muted one was silent
+  whatever the mute did.
 */
 const SERA = 660;
 const HEARD = 0.1;    // a voice at full level in front reads about 0.25
 const SILENT = 0.02;
-const settle = () => new Promise((ok) => setTimeout(ok, 750));
 
 async function launcherSide() {
   const svc = await VL.service();
   const all = [];
   const rooms = [];
   try {
-    async function level(who) { await settle(); return (await who.hear([SERA]))[String(SERA)]; }
+    const window = async (who) => (await who.send({ do: 'hear', fresh: true, tones: [SERA] })).find((e) => e.ev === 'heard');
+    async function level(who) {
+      await window(who);
+      const h = await window(who);
+      if (!h.capture.sources.some((x) => x.decoded.samples > 0)) { throw new Error('nothing of Sera\'s arrived to measure'); }
+      return h.levels[String(SERA)];
+    }
 
     // --------------------------------------- what the launcher plays
     {
@@ -311,16 +320,16 @@ function plugin() {
 
   pl.page('thornswood-voice-muted', '123 456');
   yes('the plugin writes the list where the launcher reads push to talk',
-      pl.files[GAME] === '123 456' && pl.files[PROFILE] === '123 456');
+      pl.files[GAME] === '123 456\n' && pl.files[PROFILE] === '123 456\n');
 
   pl.page('thornswood-voice-muted', '');
-  yes('and writes an empty list over it on an unmute', pl.files[GAME] === '');
+  yes('and writes an empty list over it on an unmute', pl.files[GAME] === '\n');
 
   pl.page('thornswood-voice-muted', '12;del 3"\n');
-  yes('only digits and single spaces reach the file', pl.files[GAME] === '12 3');
+  yes('only digits and single spaces reach the file', pl.files[GAME] === '12 3\n');
 
   pl.page('thornswood-voice', 'mode | yell');
-  yes('its ordinary log lines are not taken for a mute list', pl.files[GAME] === '12 3');
+  yes('its ordinary log lines are not taken for a mute list', pl.files[GAME] === '12 3\n');
 
   /*
     A list left behind by another character is replaced by this session's
@@ -330,14 +339,15 @@ function plugin() {
   fresh.files[GAME] = '999';
   fresh.page('thornswood-voice-muted', '');
   yes('the first list of a session is always written, even an empty one',
-      fresh.files[GAME] === '');
+      fresh.files[GAME] === '\n');
 }
 
 // ------------------------------------------------------ the launcher side
 function launcherText() {
   const cs = read('launcher/app/Voice.cs');
   yes('Voice.cs reads voice-muted.txt from the channel folders',
-      /Path\.Combine\(d, "voice-muted\.txt"\)/.test(cs) && /foreach \(string d in dirs\)/.test(cs));
+      /FromGame\(dirs, "voice-muted\.txt"\)/.test(cs) &&
+      /static string FromGame\(string\[\] dirs, string name\)\s*\{\s*foreach \(string d in dirs\)/.test(cs));
   yes('and hands the line to the voice session',
       /VoiceSession s = session;\s*if \(s != null\) s\.Muted\(now\);/.test(cs));
   yes('on every pass of the file channel, ahead of push to talk\'s continue',

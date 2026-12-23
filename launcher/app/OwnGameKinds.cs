@@ -417,7 +417,6 @@ namespace Thornswood
         /// </summary>
         static readonly string[] WrittenInGame = {
             "Data\\Platform\\Plugins\\skymp5-client-settings.txt",
-            "Data\\Platform\\voice-port.txt",
             "Data\\Platform\\voice-status.txt",
             "Data\\Platform\\voice-ptt.txt",
             "Data\\Platform\\voice-muted.txt",
@@ -450,7 +449,7 @@ namespace Thornswood
             LastPlugin.File,
         };
 
-        /// <summary>Thornswood's by its name alone: NamedOurs, WrittenInGame, MadeInGame, or the client runtime.</summary>
+        /// <summary>Thornswood's by its name alone: NamedOurs, WrittenInGame, MadeInGame, a weapon's model (HandLoopList, #9742), or the client runtime.</summary>
         static bool OursByName(string rel)
         {
             if (NamedOurs(rel) || ClientFile(rel)) return true;
@@ -458,7 +457,7 @@ namespace Thornswood
                 if (rel.Equals(w, StringComparison.OrdinalIgnoreCase)) return true;
             foreach (string m in MadeInGame)
                 if (rel.Equals(m, StringComparison.OrdinalIgnoreCase)) return true;
-            return false;
+            return HandLoopList.Has(rel);
         }
 
         /// <summary>

@@ -17,7 +17,9 @@
     2. no string in setup, or in Failure, sends people to "the Discord" bare;
     3. every stop setup throws (Die and new InstallStop in InstallSteps,
        InstallWindow, InstallAgreements and InstallSkyrim) carries a next
-       step, or hands its next step to Failure.Say;
+       step, or hands its next step to Failure.Say; a stop whose sentence
+       is a named one, or is built by a method of the same file, is read
+       there (#5555);
     4. no setup file names a temp folder, and the setup log is made in the
        install's Profile;
     5. compiled for real (Swallow.cs, Failure.cs and InstallLog.cs, with
@@ -76,6 +78,27 @@ function Stops([string]$code) {
         $code.Substring($start, $i - 1 - $start)
     }
 }
+# What a method of the same file builds, such as InstallSkyrim's
+# LeftOpenAfterRequest (#5555): its body, from the { after its name to the
+# } that closes it, brackets inside strings left alone.
+function Body([string]$code, [string]$name) {
+    $m = [regex]::Match($code, 'static string ' + $name + '\(')
+    if (-not $m.Success) { return '' }
+    $i = $code.IndexOf('{', $m.Index)
+    if ($i -lt 0) { return '' }
+    $start = $i
+    $i++
+    $depth = 1; $inStr = $false
+    while ($i -lt $code.Length -and $depth -gt 0) {
+        $c = $code[$i]
+        if ($inStr) {
+            if ($c -eq '\') { $i++ } elseif ($c -eq '"') { $inStr = $false }
+        } elseif ($c -eq '"') { $inStr = $true }
+        elseif ($c -eq '{') { $depth++ } elseif ($c -eq '}') { $depth-- }
+        $i++
+    }
+    $code.Substring($start, $i - $start)
+}
 $next = '(?i)\b(run this again|run \S+ again|setup again|try again|open it again|open Thornswood again|close and reopen|restart your PC|send staff|move or delete|choose Thornswood)'
 $checked = 0
 $bad = @()
@@ -89,6 +112,11 @@ foreach ($f in 'InstallSteps.cs', 'InstallWindow.cs', 'InstallAgreements.cs', 'I
             # A named sentence, such as InstallSkyrim's LeftOpen: read it.
             $c = [regex]::Match($code, 'const string ' + $a + ' = ((?:\s*"(?:[^"\\]|\\.)*"\s*\+?)+);')
             $a = $c.Groups[1].Value
+        } elseif ($a -match '^([A-Z]\w*)\(') {
+            # A sentence built by a method of the same file: read the method,
+            # and keep what the argument adds after it, such as InstallSteps'
+            # StoppedLine(step) + " Run ... again".
+            $a = (Body $code $Matches[1]) + "`n" + $a
         }
         $checked++
         $words = (@(Literals $a) -join '')

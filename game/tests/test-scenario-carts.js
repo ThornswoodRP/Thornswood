@@ -27,7 +27,8 @@
        3: they are in his pack, and she is told somebody takes them, and not
        who. Stepped away, he takes nothing more. She cannot raid her own
        cart, and nobody raids somebody who drives none. With her out of the
-       world, her cart is not raided.
+       world, the cart stays where she left it and Hrod there can open it
+       with Raid cart (#4677).
     D  A restart while it is on the road: the cart is on the road, with her
        driving, and the 7 left on it.
     E  At Riften's crate before the road's 30 minutes: the cart is on its
@@ -44,6 +45,7 @@
 
       node game\tests\test-scenario-carts.js
 */
+const stackMark = require('../../tests/fixtures/stack-mark');
 const path = require('path');
 const standIn = require('../../tests/stand-in-server.js');
 const T = require(path.join(__dirname, '..', '..', 'game', 'trade-cargo.js'));
@@ -106,6 +108,8 @@ function disk() { return w.readPrivate('trade-carts.json'); }
 function cart1() { return disk().cargo.holds['cart-1']; }
 function onCart() { return Object.values(cart1().lines).reduce(function (s, l) { return s + l.aboard; }, 0); }
 const hex = function (n) { return (n >>> 0).toString(16); };
+// The mark of the stack of that base they carry and do not wear (#9826).
+function markOf(who, base) { return stackMark(w.mp().get(who, 'inventory').entries.find(function (e) { return e.baseId === base && !e.worn; }) || { baseId: base }); }
 
 // ---------------------------------------------------------- A. the stop --
 const a1 = w.activate(WCRATE, BRYNJA);
@@ -116,9 +120,9 @@ yes('A1 and the stop\'s panel opens, with the cart and its 24 lines (' + JSON.st
     JSON.stringify(v).indexOf('cart-1') >= 0 && /"max":24/.test(JSON.stringify(v)));
 
 // ----------------------------------------------------- B. load and drive --
-v = cart(BRYNJA, 'load cart-1 ' + encodeURIComponent(w.descOf(0xf)) + ' 0 10 ' + hex(ONUND));
+v = cart(BRYNJA, 'load cart-1 ' + encodeURIComponent(w.descOf(0xf)) + ' ' + markOf(BRYNJA, 0xf) + ' 10 ' + hex(ONUND));
 yes('B1 coin is refused as cargo, and nothing leaves the pack (' + v.note + ')', /Coin is not cargo/.test(v.note) && w.count(BRYNJA, GOLD) === 100);
-v = cart(BRYNJA, 'load cart-1 ' + encodeURIComponent(w.descOf(0x5ace4)) + ' 0 10 ' + hex(ONUND));
+v = cart(BRYNJA, 'load cart-1 ' + encodeURIComponent(w.descOf(0x5ace4)) + ' ' + markOf(BRYNJA, 0x5ace4) + ' 10 ' + hex(ONUND));
 const line1 = cart1().lines['1'];
 yes('B2 she loads 10 iron for Onund: out of her pack and on the cart (' + v.note + ')',
     w.count(BRYNJA, IRON) === 30 && !!line1 && line1.aboard === 10 && line1.for.profile === 1001 && line1.by.profile === 1000);
@@ -160,8 +164,8 @@ yes('C4 and nobody raids somebody who drives none (' + last(BRYNJA) + ')', /not 
 w.moveTo(HROD, TAMRIEL, [90300, -50000, 0]);
 w.leave(BRYNJA);
 v = cart(HROD, 'raid ' + hex(BRYNJA));
-yes('C5 with her out of the world, standing where she was, her cart is not raided (' + (v.note || last(HROD)) + ')',
-    /Get closer/.test(v.note || last(HROD)) && onCart() === 7);
+yes('C5 with her out of the world, standing where she was, Hrod opens her cart with Raid cart, nothing taken yet (' + (v.note || last(HROD)) + ')',
+    v.open === true && v.mode === 'raid' && v.cart === 'cart-1' && onCart() === 7);
 w.arrive(BRYNJA);
 w.run(30000);
 

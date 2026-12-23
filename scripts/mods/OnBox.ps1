@@ -48,10 +48,14 @@
 # is localized and its string tables are in that archive alone, so on 21 Oct
 # the hunt and ore builders failed on the box with "_ResourcePack.esl:
 # localised and no english string table found" (records\skyrim-files.json
-# pins its size and sha1 like the others).
+# pins its size and sha1 like the others). Skyrim - Animations.bsa since
+# #8986: the behaviour graphs and animationdatasinglefile.txt that time each
+# attack are in that archive alone, and on 21 Dec List-AttackAnimations.py
+# found none of them in the thirteen archives above, so the swing pacing
+# had nothing to be read from.
 $ThornswoodGameArchiveStore = 'C:\Thornswood-GameData'
 $ThornswoodGameArchives = @('Skyrim - Interface.bsa', 'Skyrim - Meshes0.bsa', 'Skyrim - Meshes1.bsa') +
-    @(0..8 | ForEach-Object { 'Skyrim - Textures' + $_ + '.bsa' }) + @('_ResourcePack.bsa')
+    @(0..8 | ForEach-Object { 'Skyrim - Textures' + $_ + '.bsa' }) + @('_ResourcePack.bsa', 'Skyrim - Animations.bsa')
 # And the script pack (#3105): every Papyrus script a game PC's Data folder
 # holds, which scripts\mods\New-ScriptPack.py makes there and
 # records\papyrus-scripts.json pins. None of the archives that carry scripts
@@ -447,7 +451,7 @@ function Get-ThornswoodOnBoxScript {
         # Run the tool, and Make-LastPlugin.py before it, as the limited
         # account and not as the box's administrator (THE LIMITED RUN, at
         # Get-ThornswoodOnBoxLimitedScript): for a commit that is not on
-        # main yet, the merge queue's (#6879).
+        # main yet, the merge queue's (#6879) or a branch's (#7190).
         [switch]$Limited
     )
     foreach ($n in $Own) {

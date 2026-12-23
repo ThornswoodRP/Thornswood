@@ -2,14 +2,15 @@
 // Real repair page and bridge, followed by the canonical durability handler.
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const makePage = require('../../tests/fixtures/panel-page.js');
+const standInEngine = require('../../tests/stand-in-engine');
 const root = path.join(__dirname, '../..');
 const source = fs.readFileSync(process.env.DURABILITY_SOURCE || path.join(root, 'game/gamemode/durability.ts'), 'utf8');
 const box = { console: { log() {} } }; box.globalThis = box;
 vm.runInNewContext(require('../../tests/fixtures/form-desc-helpers') + source, box);
 // The form ids by plugin block reads mp by name when a view is written: a
 // row keeps its piece by plugin, and the word the page sends back is that.
-box.mp = { getDescFromId: id => (id >>> 0).toString(16) + ':Skyrim.esm',
-  getIdFromDesc: d => parseInt(String(d).split(':')[0], 16) };
+box.mp = standInEngine({ getDescFromId: id => (id >>> 0).toString(16) + ':Skyrim.esm',
+  getIdFromDesc: d => parseInt(String(d).split(':')[0], 16) });
 let pass = 0, fail = 0;
 function yes(label, value) { console.log((value ? 'PASS ' : 'FAIL ') + label); value ? pass++ : fail++; }
 const SWORD = 0x100001, KIT = 0x100002, ME = 0xff000001;

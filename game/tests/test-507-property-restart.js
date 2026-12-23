@@ -24,20 +24,26 @@
     2. The register is read off disk as the next boot will see it, and three
        rows that are not claims are put in it: one that is not an object,
        one with no holder, and one keyed __proto__.
-    3. A second boot of the block, from private\property.json alone.
-       Every field of both claims is what it was: holder, name, when it was
-       claimed and last touched, the lock (on for one, off for the other),
-       the ground under the house, the rent with what is owed and when it
-       was last counted, and the master key's number and who it was cut for.
-       The rows that are not claims are dropped and the __proto__ one does
-       not become the register's prototype.
-    4. And the world behaves as the register says after the restart: the
-       door is shut to a stranger, pushed to her game when she opens a door,
-       while the way out stays open; a key, the master key and the deed
-       still open it; the holder's line at the door says Unlock; the rent
-       keeps counting from when it was last counted, not from the boot;
-       and the claim lapses 14 days after the touch read back, not after
-       the boot. A lapse is written, so a third boot finds the house free.
+    3. A second boot of the block, from private\property.json and the
+       engine's own references. Every field of both claims is what it was:
+       holder, name, when it was claimed and last touched, the ground under
+       the house, the rent with what is owed and when it was last counted,
+       and the master key's number and who it was cut for. The lock is the
+       server's since #9062, kept in the door's change form, the same for
+       everybody: still on for one, still off for the other, and the
+       register holds none. The rows that are not claims are dropped and
+       the __proto__ one does not become the register's prototype.
+    4. And the world behaves as that after the restart: the door is locked
+       for everybody, the way out latched so somebody inside walks out; a
+       key, the master key and the deed may still unlock it; the holder's
+       line at the door says Unlock; the rent keeps counting from when it
+       was last counted, not from the boot; and the claim lapses 14 days
+       after the touch read back, not after the boot, and its lock goes
+       with it. A lapse is written, so a third boot finds the house free.
+
+  The pretend engine keeps the lock the way the real one does: isLocked
+  and lockLatch on the door reference, over a restart, and the two halves
+  of a load door one lock (MpObjectReference::LockHolder).
 
   Read only, apart from its own temp folder, which it removes.
 
@@ -48,6 +54,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8')).split(CR).join('');
 
@@ -134,9 +141,9 @@ const STEN = { a: 0xff000909, pid: 909, name: 'Sten' };     // steward of the ho
 const PEOPLE = [HULDA, BOB, CAROL, EVE, STEN];
 
 const refs = {};
-refs[idOf(DOOR)] = { baseDesc: 'door:Test.esp', worldOrCellDesc: STREET, pos: [0, 0, 0] };
-refs[idOf(DOOR_IN)] = { baseDesc: 'door:Test.esp', worldOrCellDesc: HOUSE, pos: [0, 0, 0] };
-refs[idOf(SHOP_DOOR)] = { baseDesc: 'door:Test.esp', worldOrCellDesc: STREET, pos: [300, 0, 0] };
+refs[idOf(DOOR)] = { baseDesc: 'door:Test.esp', worldOrCellDesc: STREET, pos: [0, 0, 0], isLocked: false, pair: idOf(DOOR_IN) };
+refs[idOf(DOOR_IN)] = { baseDesc: 'door:Test.esp', worldOrCellDesc: HOUSE, pos: [0, 0, 0], isLocked: false, pair: idOf(DOOR) };
+refs[idOf(SHOP_DOOR)] = { baseDesc: 'door:Test.esp', worldOrCellDesc: STREET, pos: [300, 0, 0], isLocked: false };
 PEOPLE.forEach(function (p) {
   refs[p.a] = { profileId: p.pid, appearance: { name: p.name }, worldOrCellDesc: STREET,
                 pos: [50, 0, 0], inventory: { entries: [] } };
@@ -162,7 +169,7 @@ let logged = [];
 const told = [];
 function boot() {
   logged = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -173,6 +180,8 @@ function boot() {
     set: function (id, key, v) {
       if (!refs[id]) { refs[id] = {}; }
       refs[id][key] = JSON.parse(JSON.stringify(v));
+      // One lock for the two halves of a load door.
+      if (key === 'isLocked' && refs[id].pair && refs[refs[id].pair]) { refs[refs[id].pair].isLocked = v; }
     },
     getDescFromId: function (id) { return descFromId(id) || (id.toString(16) + ':Skyrim.esm'); },
     getNeighborsByPosition: function (cell) {
@@ -180,7 +189,7 @@ function boot() {
     },
     // The master key record is in the server's content plugin.
     lookupEspmRecordById: function (id) { return id === idOf(MASTER_DESC) ? { record: { type: 'KEYM' } } : null; }
-  };
+  });
   function takeItem(actorId, desc, n) {
     const baseId = idOf(desc);
     const entries = refs[actorId].inventory.entries;
@@ -239,7 +248,9 @@ function word(p, w, args) {
 function inv(p) { return refs[p.a].inventory.entries; }
 function give(p, desc, name) { const e = { baseId: idOf(desc), count: 1 }; if (name) { e.name = name; } inv(p).push(e); }
 function held(b) { return inDir(function () { return W.holderOf(b); }); }
-function shutTo(p, door) { return inDir(function () { return W.shutFor(p.a, p.pid).shut.indexOf(door) !== -1; }); }
+// The server's one lock (#9062), as the engine keeps it on the reference.
+function locked(door) { return refs[idOf(door)].isLocked === true; }
+function mayUnlock(p, b) { return inDir(function () { return W.mayPass(p.a, p.pid, b); }); }
 function copy(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
 function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
 /*
@@ -274,17 +285,18 @@ yes('C3 and hands her the deed and master key no. 1',
     !!h.master && h.master.no === 1 && h.master.for === HULDA.pid);
 open(HULDA, DOOR);
 word(HULDA, '/lock', [hex(DOOR)]);
-yes('C4 the lock key locks it', held(HOUSE).locked === true);
+yes('C4 the lock key locks it, both halves, and latches the way out', locked(DOOR) && locked(DOOR_IN) &&
+    refs[idOf(DOOR_IN)].lockLatch === true && !Object.hasOwn(held(HOUSE), 'locked'));
 open(BOB, SHOP_DOOR);
 word(BOB, '/claim', [hex(SHOP_DOOR)]);
-yes('C5 Bob claims his shop and leaves it unlocked', !!held(SHOP) && held(SHOP).by === BOB.pid && held(SHOP).locked === false);
+yes('C5 Bob claims his shop and leaves it unlocked', !!held(SHOP) && held(SHOP).by === BOB.pid && !locked(SHOP_DOOR));
 
 open(STEN, DOOR);
 const rentSaid = word(STEN, '/rent', ['50']);
 h = held(HOUSE);
 yes('C6 the steward of the hold sets 50 rent at the door: "' + rentSaid + '"',
     !!h.rent && h.rent.amount === 50 && h.rent.everyDays === 7 && h.rent.owed === 0 && h.rent.since === CLAIMED_AT);
-yes('C6 and setting rent leaves the holder and the lock alone', h.by === HULDA.pid && h.locked === true);
+yes('C6 and setting rent leaves the holder and the lock alone', h.by === HULDA.pid && locked(DOOR));
 
 clock.t += 8 * DAY;
 inDir(function () { W.rentDue(); });
@@ -314,14 +326,15 @@ const after = W.claims();
 yes('R1 the restart boots the block again', !!W && typeof W.claims === 'function');
 yes('R2 Honeyside comes back exactly as it was: ' + JSON.stringify(after[HOUSE]), sameClaim(after[HOUSE], before[HOUSE]));
 yes('R3 the holder and the name', after[HOUSE].by === HULDA.pid && after[HOUSE].name === 'Hulda');
-yes('R4 the lock: still locked', after[HOUSE].locked === true);
+yes('R4 the lock: still locked, on the server, with the way out latched', locked(DOOR) && locked(DOOR_IN) &&
+    refs[idOf(DOOR_IN)].lockLatch === true && inDir(function () { return W.buildingLocked(HOUSE); }));
 yes('R5 when it was claimed and last touched', after[HOUSE].at === CLAIMED_AT && after[HOUSE].touched === TOUCHED);
 yes('R6 the ground under the house', same(after[HOUSE].ground, GROUND));
 yes('R7 the rent, what is owed and when it was last counted',
     same(after[HOUSE].rent, { amount: 50, everyDays: 7, owed: 50, since: CLAIMED_AT + 7 * DAY }));
 yes('R8 the master key\'s number and who it was cut for', same(after[HOUSE].master, { for: HULDA.pid, no: 1 }));
 yes('R9 the shop comes back exactly as it was, unlocked: a restart turns no lock either way',
-    sameClaim(after[SHOP], before[SHOP]) && after[SHOP].locked === false && after[SHOP].by === BOB.pid);
+    sameClaim(after[SHOP], before[SHOP]) && !locked(SHOP_DOOR) && after[SHOP].by === BOB.pid);
 yes('R10 the rows that are not claims are dropped, and said so',
     Object.keys(after).sort().join(',') === [HOUSE, SHOP].sort().join(',') &&
     logged.some(function (l) { return /dropped 2 row\(s\) that were not claims/.test(l); }) &&
@@ -331,15 +344,13 @@ yes('R11 the __proto__ row is not an own key and did not become the register\'s 
 yes('R12 the next master key number is still above every one cut', JSON.parse(fs.readFileSync(REGISTER, 'utf8')).masters === 2);
 
 // ============================== 4. the world behaves as the register says
-yes('W1 after the restart the door is shut to a stranger', shutTo(EVE, DOOR) === true);
+yes('W1 after the restart the door is locked to a stranger, who may not unlock it', locked(DOOR) && !mayUnlock(EVE, HOUSE));
 open(EVE, DOOR);
-const pushed = refs[EVE.a].thornswoodLocks;
-yes('W2 and opening a door pushes that to her game, with the way out left open',
-    !!pushed && pushed.shut.indexOf(DOOR) !== -1 && pushed.open.indexOf(DOOR_IN) !== -1);
+yes('W2 and her door line offers her nothing', !refs[EVE.a].thornswoodDoorLine || !refs[EVE.a].thornswoodDoorLine.x);
 give(CAROL, KEY_DESC, W.keyLabel(HOUSE));
-yes('W3 a key cut before the restart still opens it', shutTo(CAROL, DOOR) === false);
-yes('W4 the holder still gets in, and her master key and deed still count',
-    shutTo(HULDA, DOOR) === false &&
+yes('W3 a key cut before the restart may still unlock it', mayUnlock(CAROL, HOUSE));
+yes('W4 the holder still may, and her master key and deed still count',
+    mayUnlock(HULDA, HOUSE) &&
     inDir(function () { return W.holdsMasterKey(HULDA.a, HOUSE) && W.holdsDeed(HULDA.a, HOUSE); }));
 open(HULDA, DOOR);
 yes('W5 the holder\'s line at the door says Unlock, because it is still locked',
@@ -347,9 +358,9 @@ yes('W5 the holder\'s line at the door says Unlock, because it is still locked',
 yes('W6 opening the door within the hour does not move the touch read back', held(HOUSE).touched === TOUCHED);
 const unlockSaid = word(HULDA, '/unlock', [hex(DOOR)]);
 yes('W7 and the lock turns from where the restart left it: "' + unlockSaid + '"',
-    held(HOUSE).locked === false && /You unlock Honeyside/.test(unlockSaid));
+    !locked(DOOR) && !locked(DOOR_IN) && /You unlock Honeyside/.test(unlockSaid));
 word(HULDA, '/lock', [hex(DOOR)]);
-yes('W7 and back', held(HOUSE).locked === true);
+yes('W7 and back', locked(DOOR) && locked(DOOR_IN));
 
 clock.t = CLAIMED_AT + 15 * DAY;
 inDir(function () { W.rentDue(); });
@@ -360,7 +371,7 @@ clock.t = TOUCHED + 14 * DAY - 60000;
 yes('W9 a minute short of 14 days after the touch read back, it is still hers', !!held(HOUSE) && held(HOUSE).by === HULDA.pid);
 clock.t = TOUCHED + 14 * DAY + 60000;
 yes('W10 a minute past, it lapses: counted from the touch read back, not from the boot', held(HOUSE) === null);
-yes('W11 the lapse opens the door to the stranger again', shutTo(EVE, DOOR) === false);
+yes('W11 the lapse unlocks the door, for everybody', !locked(DOOR) && !locked(DOOR_IN));
 yes('W12 and the lapse is written to the register', !Object.prototype.hasOwnProperty.call(JSON.parse(fs.readFileSync(REGISTER, 'utf8')).claims, HOUSE));
 
 box = boot();

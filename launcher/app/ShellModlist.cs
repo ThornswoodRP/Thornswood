@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Threading;
@@ -36,8 +37,8 @@ namespace Thornswood
 
         static Control DiagnosticModCard(string title, string status, string button, Action click, bool nexus = false)
         {
-            var content = new StackPanel { Spacing = 7 };
-            content.Children.Add(new TextBlock { Text = title, Theme = Look("H2") });
+            var content = new StackPanel { Spacing = 10 };
+            content.Children.Add(new TextBlock { Text = title, Theme = Look("CardTitle") });
             content.Children.Add(new TextBlock { Text = status, Theme = Look("Small"), TextWrapping = Avalonia.Media.TextWrapping.Wrap });
             if (nexus)
             {
@@ -50,7 +51,7 @@ namespace Thornswood
                 action.Click += delegate { click(); };
                 content.Children.Add(action);
             }
-            return new Border { Theme = Look("Slab"), Child = content, Padding = new Thickness(15, 12) };
+            return new Border { Theme = Look("Slab"), Child = content };
         }
 
         static Control VortexDiagnosticCard()
@@ -242,6 +243,7 @@ namespace Thornswood
                 // The Nexus review build only (Nexus.cs, THE NEXUS REVIEW BUILD).
                 var keyRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
                 var key = new TextBox { PasswordChar = '\u2022', PlaceholderText = "Personal API key", Width = 260, VerticalAlignment = VerticalAlignment.Center };
+                AutomationProperties.SetName(key, "Personal API key");
                 var use = new Button { Content = "Use this key", Theme = Look("Ghost") };
                 use.Click += async delegate
                 {

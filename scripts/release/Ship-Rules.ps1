@@ -96,7 +96,9 @@ $ShipMachineFiles = @(
     # browser backend the machine that built the pack happened to have.
     # No pack has carried it yet, and that was luck rather than a rule.
     'Data\SKSE\Plugins\SkyrimPlatform.ini',
-    # The launcher and the voice plugin talk through these three.
+    # The launcher and the voice plugin talk through the last two. The first
+    # was the launcher's loopback port until #4667; a machine that played
+    # before then still holds one, and it stays out of every pack.
     'Data\Platform\voice-port.txt',
     'Data\Platform\voice-status.txt',
     'Data\Platform\voice-ptt.txt',
@@ -920,6 +922,69 @@ function Test-ShipMadeFromMods([string]$rel) {
     return $false
 }
 
+# A LEFT-HAND BELT LOOP IN THE ONE-HANDED WEAPONS, NEVER SHIPPED (#9742).
+#
+# An axe held in the left hand left its empty belt loop floating by the hip,
+# because a weapon's model only carries a loop for the right hip. The launcher
+# puts a left-hand one into each model below, from the machine's own game
+# (launcher\app\FromGameLoops.cs). So they are Bethesda's files edited, held
+# out like $ShipMadeFromGame and for the same reasons.
+# scripts\mods\Build-HandLoops.py writes this list beside the launcher's
+# (FromGameLoopList.cs); tests\test-9742-launcher-loops.ps1 holds them to each
+# other.
+$ShipMadeGameLoops = @(
+    'Data\meshes\Clutter\Common\PickAxe02.nif',
+    'Data\meshes\DLC01\Weapons\Dragonbone\Sword.nif',
+    'Data\meshes\DLC01\Weapons\Dragonbone\WarAxe.nif',
+    'Data\meshes\DLC01\Weapons\Hunter Axe\HunterAxe.nif',
+    'Data\meshes\DLC01\Weapons\Hunter Axe\MagicHunterAxe.nif',
+    'Data\meshes\DLC02\Weapons\Nordic\NordicWarAxe.nif',
+    'Data\meshes\Weapons\BladeofWoe\BladeofWoe.nif',
+    'Data\meshes\Weapons\CeremonialBlade\CeremonialBlade.nif',
+    'Data\meshes\Weapons\Daedric\1stPersonDaedricMace.nif',
+    'Data\meshes\Weapons\Daedric\DaedricDagger.nif',
+    'Data\meshes\Weapons\Daedric\DaedricSword.nif',
+    'Data\meshes\Weapons\Daedric\DaedricWarAxe.nif',
+    'Data\meshes\Weapons\Dawnbreaker\Dawnbreaker.nif',
+    'Data\meshes\Weapons\Dwarven\DwarvenDagger.nif',
+    'Data\meshes\Weapons\Dwarven\DwarvenHandAxe.nif',
+    'Data\meshes\Weapons\Ebony\EbonyDagger.nif',
+    'Data\meshes\Weapons\Ebony\EbonyMace.nif',
+    'Data\meshes\Weapons\Ebony\EbonySword.nif',
+    'Data\meshes\Weapons\Ebony\EbonyWarAxe.nif',
+    'Data\meshes\Weapons\Elven\1stPersonElvenDagger.nif',
+    'Data\meshes\Weapons\Elven\ElvenMace.nif',
+    'Data\meshes\Weapons\Elven\ElvenSword.nif',
+    'Data\meshes\Weapons\Elven\ElvenWarAxe.nif',
+    'Data\meshes\Weapons\Forsworn\ForswornSword.nif',
+    'Data\meshes\Weapons\Glass\GlassDagger.nif',
+    'Data\meshes\Weapons\Glass\GlassMace.nif',
+    'Data\meshes\Weapons\Glass\GlassSword.nif',
+    'Data\meshes\Weapons\Glass\GlassSwordChillRend.nif',
+    'Data\meshes\Weapons\Glass\GlassWarAxe.nif',
+    'Data\meshes\Weapons\Imperial\ImperialSword.nif',
+    'Data\meshes\Weapons\Iron\IronDagger.nif',
+    'Data\meshes\Weapons\Iron\IronMace.nif',
+    'Data\meshes\Weapons\Iron\LongSword.nif',
+    'Data\meshes\Weapons\Iron\WarAxe.nif',
+    'Data\meshes\Weapons\Keening\Keening.nif',
+    'Data\meshes\Weapons\MaceOfMolagBal\RustyMaceOfMolagBal.nif',
+    'Data\meshes\Weapons\MaceOfMolagBal\TestMaceOfMolagBal.nif',
+    'Data\meshes\Weapons\MehrunesRazor\MehrunesRazor.nif',
+    'Data\meshes\Weapons\Orcish\OrcishDagger.nif',
+    'Data\meshes\Weapons\Orcish\OrcishHandAxe.nif',
+    'Data\meshes\Weapons\Orcish\OrcishMace.nif',
+    'Data\meshes\Weapons\Orcish\OrcishSword.nif',
+    'Data\meshes\Weapons\Scimitar\Scimitar.nif',
+    'Data\meshes\Weapons\Silver\SilverSword.nif',
+    'Data\meshes\Weapons\Steel\SteelDagger.nif',
+    'Data\meshes\Weapons\Steel\SteelMace.nif',
+    'Data\meshes\Weapons\Steel\SteelSword.nif',
+    'Data\meshes\Weapons\Steel\SteelWarAxe.nif'
+)
+
+function Test-ShipMadeGameLoop([string]$rel) { return ($ShipMadeGameLoops -contains $rel) }
+
 # MADE FROM THE RECIPE ON EACH MACHINE, NEVER SHIPPED (#2791).
 #
 # Thornswood-Last.esp copies the winning record of each cell, world, quest and
@@ -1098,7 +1163,7 @@ function Test-ShipBackup([string]$rel) {
 # it.
 function Test-ShipBethesda([string]$rel) {
     return ((Test-ShipBethesdaTool $rel) -or (Test-ShipVanilla $rel) -or (Test-ShipBethesdaLeftAlone $rel) -or
-            (Test-ShipMadeFromGame $rel))
+            (Test-ShipMadeFromGame $rel) -or (Test-ShipMadeGameLoop $rel))
 }
 
 # ---------------------------------------------------------------------------
@@ -1252,6 +1317,7 @@ function Test-ShipMachine([string]$rel) {
     # collection's mods (#3113).
     if (Test-ShipMadeFromGame $rel) { return $true }
     if (Test-ShipMadeFromMods $rel) { return $true }
+    if (Test-ShipMadeGameLoop $rel) { return $true }
     # Made on each machine from the recipe the release carries (#2791).
     if (Test-ShipMadeFromRecipe $rel) { return $true }
     # One machine's own by kind (#1239), the named files and Vortex's records
@@ -1739,7 +1805,8 @@ function Test-ShipLocked([string]$rel) {
 function Test-ShipMadeHere([string]$rel) {
     if (-not $rel) { return $false }
     $rel = $rel.Replace('/', '\')
-    return ((Test-ShipMadeFromGame $rel) -or (Test-ShipMadeFromMods $rel) -or (Test-ShipMadeFromRecipe $rel))
+    return ((Test-ShipMadeFromGame $rel) -or (Test-ShipMadeFromMods $rel) -or (Test-ShipMadeFromRecipe $rel) -or
+            (Test-ShipMadeGameLoop $rel))
 }
 
 # Whether a loose file waits for the collection, at this revision. Either slash:

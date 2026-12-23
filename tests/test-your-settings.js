@@ -3,8 +3,9 @@
 // Each Discord account's settings are kept by the site (#5939), so a
 // reinstall, a new game folder or another PC finds them again. Until this the
 // keys, field of view, chat and needs bars in Thornswood.ini, the emote
-// wheel, the scroll before the character choice, each mod menu's saved
-// values and the launcher's own choices lived only on the PC.
+// wheel, the scroll before the character choice, SkyUI's favourite groups and
+// the launcher's own choices lived only on the PC. A mod's own settings are
+// not a person's since #9210: the server sets them.
 //
 // Runs site\lib\your-settings.js itself, and the /api/play/settings route
 // lifted out of the site with stand-ins for the files, Discord and the reply,
@@ -29,13 +30,14 @@ function clone(o) { return JSON.parse(JSON.stringify(o)); }
 // ---- the module ---------------------------------------------------------------
 
 yes('the launcher\'s choices are a name the site keeps', ys.nameOk('launcher.json'));
-yes('so are Thornswood.ini, the emote slots and the intro', ys.nameOk('game/Thornswood.ini') &&
-    ys.nameOk('game/thornswood-emote-slots.json') && ys.nameOk('game/thornswood-intro.txt'));
-yes('so is QuickLoot\'s own file (#4511)', ys.nameOk('game/quickloot.json'));
+yes('so are Thornswood.ini and the intro', ys.nameOk('game/Thornswood.ini') &&
+    ys.nameOk('game/thornswood-intro.txt'));
+yes('the emote slots are not: they are the character\'s, on the server', !ys.nameOk('game/thornswood-emote-slots.json'));
 yes('and SkyUI\'s favourite groups (#4511)', ys.nameOk('game/favourite-groups.json'));
-yes('and a mod menu\'s file', ys.nameOk('mcm/SkyUI (SE).ini') && ys.nameOk("mcm/Someone's Mod.ini"));
+yes('a mod menu\'s file is not (#9210)', !ys.nameOk('mcm/SkyUI (SE).ini') && !ys.nameOk('mcm/TrueHUD.ini'));
+yes('  nor QuickLoot\'s own file', !ys.nameOk('game/quickloot.json'));
 yes('a screen or graphics file is not', !ys.nameOk('game/Skyrim.ini') && !ys.nameOk('game/SkyrimPrefs.ini'));
-yes('nor a path out of the folder', !ys.nameOk('mcm/../launcher.json') && !ys.nameOk('mcm/a/b.ini') && !ys.nameOk('../x'));
+yes('nor a path out of the folder', !ys.nameOk('game/../launcher.json') && !ys.nameOk('../x'));
 yes('nor anything that is not text', !ys.nameOk(null) && !ys.nameOk(7));
 
 {
@@ -53,12 +55,11 @@ yes('nor anything that is not text', !ys.nameOk(null) && !ys.nameOk(7));
   yes('a file that is not text is refused', !!ys.merge(null, { 'launcher.json': { a: 1 } }).why);
   yes('a file over 64 KB is refused', !!ys.merge(null, { 'launcher.json': 'x'.repeat(64 * 1024 + 1) }).why);
   yes('a file of 64 KB is kept', !!ys.merge(null, { 'launcher.json': 'x'.repeat(64 * 1024) }).files);
-  const many = {};
-  for (let i = 0; i < 201; i++) many['mcm/m' + i + '.ini'] = 'v';
-  yes('more than 200 files are refused', !!ys.merge(null, many).why);
-  const big = {};
-  for (let i = 0; i < 17; i++) big['mcm/b' + i + '.ini'] = 'x'.repeat(63 * 1024);
-  yes('more than 1 MB in all is refused', !!ys.merge(null, big).why);
+  const old = { files: { 'game/Thornswood.ini': 'a=1', 'mcm/TrueHUD.ini': 'x', 'game/quickloot.json': '{}' } };
+  const after = ys.merge(old, { 'launcher.json': '{}' });
+  yes('what an account kept under a mod menu\'s name before #9210 is dropped at its next send',
+      Object.keys(after.files).sort().join(',') === 'game/Thornswood.ini,launcher.json');
+  yes('  and a send with a mod menu\'s name is refused whole', !!ys.merge(old, { 'mcm/TrueHUD.ini': 'y' }).why);
   yes('nothing sent is refused', !!ys.merge(null, null).why && !!ys.merge(null, []).why);
   const sent = JSON.parse('{"__proto__": "x"}');
   yes('a name like __proto__ is refused and touches no object', !!ys.merge(null, sent).why && ({}).x === undefined);
@@ -156,22 +157,6 @@ async function ask(files, ticket, req, standing, writes) {
   names.push('launcher.json');
   yes('every game file it sends is one the site keeps (' + names.length + ')',
       names.length >= 4 && names.every((n) => ys.nameOk(n)));
-  // The launcher's rule for a mod menu's file name, read out of MenuFileOk,
-  // run beside the site's on the same names: one name the site refuses would
-  // refuse the whole send.
-  const okBody = (cs.match(/static bool MenuFileOk\(string file\)\s*\{([\s\S]*?)\n        \}/) || [])[1] || '';
-  const allowed = (okBody.match(/ch == '(\\'|.)'/g) || []).map((x) => x.slice(7, -1).replace("\\'", "'"));
-  const launcherOk = (f) => {
-    if (!f.endsWith('.ini')) return false;
-    const stem = f.slice(0, -4);
-    if (stem.length < 1 || stem.length > 80 || f.indexOf('..') >= 0) return false;
-    return [...stem].every((c) => /[A-Za-z0-9]/.test(c) || allowed.indexOf(c) >= 0);
-  };
-  const tries = ['SkyUI.ini', 'SkyUI (SE).ini', "Someone's Mod.ini", 'a-b_c.ini', 'a+b.ini', 'a&b.ini', 'C:\\x.ini',
-                 '..\\x.ini', 'a/b.ini', '.ini', 'x'.repeat(80) + '.ini', 'x'.repeat(81) + '.ini', 'x.INI', 'naïve.ini'];
-  yes('the launcher sends a mod menu file only when the site keeps its name (' + allowed.join('') + ')',
-      allowed.length === 7 && tries.every((f) => launcherOk(f) === ys.nameOk('mcm/' + f)));
-  yes('and leaves one the site would refuse on the PC, saying so', /if \(MenuFileOk\(n\)\) all\["mcm\/" \+ n\] = f;/.test(cs));
   yes('no screen or graphics file is among them', !/Skyrim(Prefs|Custom)?\.ini/i.test(cs.replace(/\/\/.*$/gm, '')));
   // #4667: the microphone's line was the one kept on the PC. The launcher is
   // the one voice client, so Mics writes no such line and nothing is held back.

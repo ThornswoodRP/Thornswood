@@ -6,21 +6,32 @@
   The design is on the issue (comment 6246616411). In short:
 
   A PIECE IS AN ITEM FIRST. A chair, a bench, a bed, a bedroll or a chest is
-  a MISC record in Thornswood-Content.esp, made at the woodworking bench
-  (Woodwright, ranked by its dearest input like every recipe) and sold in an
-  ordinary Trade like anything else. game/data/furniture.json is the
-  catalog and every number: the cap for a building, the reach, how long a
-  piece stays in your hands, the turn step and which kinds of base may be
-  set down. Staff change it there; nothing below is a number to argue with.
+  a MISC record in Thornswood-Content.esp, made by the profession whose work
+  it is (wood at the woodworking bench, cloth and rugs at the loom, metal and
+  stone at the forge) and sold in an ordinary Trade like anything else.
+  game/data/furniture.json is the catalog and every number: the cap for a
+  building, the reach, how long a piece stays in your hands, the turn step
+  and which kinds of base may be set down, and each piece's category and
+  kind. A category names who makes its pieces, at which bench and rank, and
+  what they take. Staff change the numbers there; nothing below is a number
+  to argue with.
 
-  WHO ARRANGES. The building's holder, or whoever carries its deed or its
-  master key: the people setLock lets turn the lock. A plain key lets you in
-  and does not let you move the furniture. Only inside the held building
-  itself (its interior cell), never outdoors and never in a building nobody
-  holds.
+  A CRAFTING STATION IS A PIECE TOO (R92). Set down, it is the same furniture
+  the world's own benches are, so the bench gate answers for it as for any
+  other. It is made at the forge by a Master of the trade that works at it,
+  with a Smith there (stationSmith, in the benches block).
 
-  NOTHING IS TYPED. In the inventory, inside a building you may arrange, a
-  line names the lock key: Arrange furniture. It shuts the inventory and
+  WHO ARRANGES. The building's holder, and whoever the holder put on the
+  building's list. A key, a deed or a master key lets you in and does not
+  let you move the furniture, and to anybody else the panel does not open at
+  all (Patrick, R91: "don't even let them open the menu"). Staff may arrange
+  a held building too: every change is a staff press, proved and written in
+  the staff log. Only inside the held building itself (its interior cell),
+  never outdoors and never in a building nobody holds.
+
+  NOTHING IS TYPED. In the inventory, inside a building you may arrange and
+  carrying a piece of furniture, a line names the lock key: Arrange
+  furniture. It shuts the inventory and
   asks for the furniture panel (game/ui/thornswood-furniture.js), which
   lists the pieces you carry with a Place button each. Place sets the piece
   in front of you, facing you. With the crosshair on a piece you may
@@ -28,8 +39,11 @@
   to Pick it up. Move puts it in your hands for limits.carryMs: then the
   mold key sets it down in front of you and the lock key turns it by
   limits.turnStep. Pick up puts the item back in your pack and takes the
-  piece out of the world; a chest has to be empty first. /furniture is the
-  line the keys and the panel send, never typed, and is not in PLAYER_WORDS.
+  piece out of the world. A chest with something in it is picked up from the
+  panel, which asks first: what it holds goes into the pack in the same write
+  as the chest does, and only for somebody the chest opens for (#9507).
+  /furniture is the line the keys and the panel send, never typed, and is
+  not in PLAYER_WORDS.
 
   WHERE IT IS KEPT. The fork keeps a reference the server placed with the
   world, the way it keeps the notice boards, the drop boxes and the
@@ -93,6 +107,7 @@
     var limits = doc.limits || {};
     var rows = {};
     (doc.pieces || []).forEach(function (r) { if (r && r.key) { rows[r.key] = r; } });
+    var roadRows = (doc.pieces || []).filter(function (r) { return roadRow(r); });
     var book = api.readRegister() || {};
     var pieces = (book && typeof book.pieces === 'object' && book.pieces) ? book.pieces : {};
     // Pieces taken out of a pack and not yet set down, waiting on the pack's save (#4901).
@@ -149,6 +164,22 @@
       return room;
     }
     function payload(p, d) { return { pieces: p, debits: d, bedrollHours: bedrollHours, buildingCaps: buildingCaps, rooms: rooms, originals: originals, retired: retired }; }
+
+    /* Whether this person may arrange only because they are staff: neither its holder nor on its list. */
+    function staffOnly(actorId, building) {
+      if (!building || !api.isStaff(actorId) || !api.holderOf(building) || ownerOf(actorId, building)) { return false; }
+      var room = roomOf(building);
+      return !(room && own(room.grants, String(api.profileOf(actorId))));
+    }
+
+    /* The rows this person carries a piece of, in the catalog's order: { row, n }. The pack is read once. */
+    function carriedRows(actorId) {
+      var pack = api.pack(actorId), out = [];
+      (doc.pieces || []).forEach(function (row) {
+        if (row && row.key && typeOn(row.type) && pack[row.itemDesc] > 0) { out.push({ row: row, n: pack[row.itemDesc] }); }
+      });
+      return out;
+    }
 
     function typeOn(t) { return !!(limits.types && limits.types[t]); }
     /* A row that may be laid out of doors as well as set down in a building (#8129). */
@@ -210,8 +241,10 @@
 
     /* The first row that may be laid on the road and that they carry, or null. */
     function roadRowCarried(actorId) {
-      for (var k in rows) {
-        if (own(rows, k) && roadRow(rows[k]) && api.count(actorId, rows[k].itemDesc) > 0) { return rows[k]; }
+      if (!roadRows.length) { return null; }
+      var pack = api.pack(actorId);
+      for (var i = 0; i < roadRows.length; i++) {
+        if (pack[roadRows[i].itemDesc] > 0) { return roadRows[i]; }
       }
       return null;
     }
@@ -234,9 +267,10 @@
       var held = api.holderOf(building);
       if (!held) { return 'Nobody holds ' + api.nameOf(building) + '. Claim it first.'; }
       var room = roomOf(building);
-      if (!api.mayArrange(actorId, building, held) && !(room && own(room.grants, String(api.profileOf(actorId))))) {
+      if (held.by !== api.profileOf(actorId) && !(room && own(room.grants, String(api.profileOf(actorId)))) &&
+          !api.isStaff(actorId)) {
         return api.nameOf(building) + ' is held by ' + held.name +
-          '. Its furniture is for the holder, or whoever carries its deed or master key, to arrange.';
+          '. Its furniture is for them, and whoever they put on its list, to arrange.';
       }
       return '';
     }
@@ -277,9 +311,19 @@
       var may = !refusal(actorId, building);
       var c = may ? carryOf(actorId) : null;
       var n = api.nameOf(building);
+      // Staff in somebody else's home are offered the panel, and no key on a piece they walk past.
+      var asStaff = may && staffOnly(actorId, building);
+      var said = '';
+      if (asStaff) { said = 'Staff: arrange this building'; }
+      else if (may && carriedRows(actorId).length) { said = 'Arrange furniture in ' + n; }
+      var mine = may && !asStaff ? piecesIn(building).filter(function (x) { return !!x.ref; }) : [];
       return {
-        b: building, n: n, may: may, a: may ? 'Arrange furniture in ' + n : '',
-        p: may ? piecesIn(building).filter(function (x) { return !!x.ref; }).map(function (x) { return hex(x.ref); }) : [],
+        b: building, n: n, may: may, a: said,
+        p: mine.map(function (x) { return hex(x.ref); }),
+        // A static has nothing under the crosshair, so where it stands goes with it (pieceLookedAt).
+        s: mine.filter(function (x) { return (rows[x.key] || {}).type === 'STAT'; }).map(function (x) {
+          return { r: hex(x.ref), p: x.pos, h: num(rows[x.key].mid, 0) };
+        }),
         originals: Object.keys(originals[building]||{}).map(function(k){return originals[building][k];}),
         c: c ? hex(c.ref) : '', left: c ? Math.max(0, c.until - api.now()) : 0
       };
@@ -299,7 +343,7 @@
       return {
         b: '', n: '', may: !!(mine.length || row || c),
         a: row ? 'Lay a ' + String(row.name).toLowerCase() + ' down' : '',
-        p: mine, c: c ? hex(c.ref) : '', left: c ? Math.max(0, c.until - api.now()) : 0
+        p: mine, s: [], c: c ? hex(c.ref) : '', left: c ? Math.max(0, c.until - api.now()) : 0
       };
     }
 
@@ -319,17 +363,32 @@
       return 0;
     }
 
-    /* The panel: every row of the catalog whose type is on, with how many they carry. */
+    /* Every bedroll laid on the road, for staff: whose, where and until when. */
+    function roadBook() {
+      var out = [];
+      for (var k in pieces) {
+        if (!own(pieces, k) || !pieces[k] || !pieces[k].road || !pieces[k].ref) { continue; }
+        var p = pieces[k];
+        out.push({ ref: hex(p.ref), name: (rows[p.key] || {}).name || p.key, who: p.ownerName || 'somebody',
+                   where: api.whereIs(p.road, p.pos), expires: p.expires || 0 });
+      }
+      return out.sort(function (a, b) { return a.expires - b.expires; });
+    }
+
+    /* The panel: the pieces they carry, and what stands here. */
     function view(actorId, note) {
       var building = buildingAt(actorId);
       // Out of a building, only what may be laid on the road, and why not here (#8129).
       var road = building ? null : roadAt(actorId);
       var why = building ? refusal(actorId, building) : (road.why || '');
       var list = [];
-      for (var k in rows) {
-        if (!own(rows, k) || !typeOn(rows[k].type) || (road && !roadRow(rows[k]))) { continue; }
-        list.push({ key: k, name: rows[k].name, base: rows[k].base, type: rows[k].type, carried: api.count(actorId, rows[k].itemDesc) });
+      if (!why) {
+        carriedRows(actorId).forEach(function (c) {
+          list.push({ key: c.row.key, name: c.row.name, base: c.row.base, type: c.row.type, cat: c.row.category || '',
+                      kind: c.row.kind || '', deco: !!c.row.decorationOnly, road: roadRow(c.row), carried: c.n });
+        });
       }
+      var staff = !!api.isStaff(actorId);
       var here = building ? piecesIn(building).length + waitingIn(building) : 0;
       var room = building && !why ? roomOf(building) : null;
       var owner = !!room && ownerOf(actorId, building);
@@ -337,18 +396,22 @@
       var placed = building && !why ? piecesIn(building) : [];
       if (!building && !why) { placed = roadPiecesFor(actorId, road.road).map(function (id) { return pieces[id]; }); }
       return { open: true, n: building ? api.nameOf(building) : '', why: why, note: note || '',
-               here: here, cap: building ? capOf(building) : 0, rows: list, staff: !!api.isStaff(actorId),
+               here: here, cap: building ? capOf(building) : 0, rows: list, staff: staff, asStaff: staffOnly(actorId, building),
+               rolls: staff ? roadBook() : [],
                bedrollHours: bedrollHours, now: api.now(), building: building || '', road: !building,
                owner: owner, holder: building && api.holderOf(building) ? api.holderOf(building).name : '',
                generation: room ? room.generation : '', busy: debits.some(function(d){return d && d.data && (d.data.building === building || (d.data.piece && d.data.piece.building === building));}),
                grants: owner ? room.grants : {}, nearby: nearby,
                removed: room ? Object.keys(originals[building]||{}).map(function(k){return originals[building][k];}).filter(function(p){return p.hidden;}) : [],
-               layouts: owner ? Object.keys(room.layouts).map(function(k){return {id:k,name:room.layouts[k].name,count:room.layouts[k].pieces.length};}) : [],
+               layouts: owner ? Object.keys(room.layouts).map(function(k){return {id:k,name:room.layouts[k].name,at:room.layouts[k].at||0,count:room.layouts[k].pieces.length};}) : [],
                undo: room ? room.undo.length : 0, redo: room ? room.redo.length : 0,
                origin: api.posOf(actorId), facing: (api.angleOf(actorId)||[0,0,0])[2],
                placed: placed.filter(function (p) { return !!p.ref; }).map(function (p) {
                  var row = rows[p.key] || {};
-                 return { ref: hex(p.ref), id: identity(p), base: p.base, key: p.key, pos: p.pos, angle: p.angle, name: row.name || p.key, empty: row.type !== 'CONT' || api.containerEmpty(p.ref), near: near(actorId, p.ref), move: !p.road || ownsRoad(actorId, p), expires: p.road ? p.expires || 0 : 0 };
+                 var holds = row.type === 'CONT' ? api.containerCount(p.ref) : 0;
+                 return { ref: hex(p.ref), id: identity(p), base: p.base, key: p.key, pos: p.pos, angle: p.angle, name: row.name || p.key,
+                          cat: row.category || '', holds: holds, empty: holds === 0, mayEmpty: holds > 0 && !!building && api.opensStorage(actorId, building),
+                          mine: ownsRoad(actorId, p), near: near(actorId, p.ref), move: !p.road || ownsRoad(actorId, p), expires: p.road ? p.expires || 0 : 0 };
                }) };
     }
 
@@ -503,6 +566,7 @@
         pieces = next;
         debits = waiting;
         if (paid) { finishRetire(row.data.k, result.name, row.data.by); }
+        else if (result.piece.ref && api.refStands(result.piece.ref, result.piece.base)) { api.enablePlacement(result.piece.ref); }
         if (h && actor) showEditor(actor, result.line);
         lookAll(placeOf(result.piece));
         return result.line;
@@ -631,8 +695,8 @@
       is the register's again, where it still stands, and nothing was handed
       over to take back.
     */
-    function pick(actorId, refHex, cmd, editor, history) {
-      var r = editor ? editorPiece(actorId, refHex) : reachable(actorId, refHex);
+    function pick(actorId, refHex, cmd, editor, history, withContents, anywhere) {
+      var r = anywhere ? roadPiece(refHex) : editor ? editorPiece(actorId, refHex) : reachable(actorId, refHex);
       if (r.why) { return r.why; }
       var p = r.piece;
       // Somebody else's bedroll on the road: a staff press, proved and logged (#8129).
@@ -645,18 +709,59 @@
       if (!row) { return 'That piece is not in the catalog any more. Staff can take it up.'; }
       var other = carrierOf(p.ref);
       if (other && other !== actorId) { return 'Somebody else has that piece in their hands.'; }
-      if (row.type === 'CONT' && !api.containerEmpty(p.ref)) { return 'Empty the ' + row.name + ' first.'; }
+      var contents = [];
+      if (row.type === 'CONT' && !api.containerEmpty(p.ref)) {
+        if (!withContents) { return 'Empty the ' + row.name + ' first.'; }
+        if (!api.opensStorage(actorId, p.building)) { return 'Only the holder, and whoever has the key, empties the ' + row.name + '.'; }
+        contents = api.contentsOf(p.ref);
+        if (!contents) { return 'What the ' + row.name + ' holds could not be read, so it stays where it is.'; }
+      }
       var k = hex(p.ref);
       var held = pieces;
       pieces = Object.assign({}, held);
       delete pieces[k];
-      var b = packs.begin(actorId, function (entries) { return api.putOne(entries, row.itemDesc) || ('Your pack would not take the ' + row.name + ', so it stays where it is.'); },
+      var b = packs.begin(actorId, function (entries) {
+                            var put = api.putOne(entries, row.itemDesc);
+                            if (put && contents.length) { put = api.putAll(put.entries, contents); }
+                            return put || ('Your pack would not take the ' + row.name + ', so it stays where it is.');
+                          },
                           'pickup', { k: k, piece: p, by: api.who(actorId), history: history || null });
       if (b.why) { pieces = held; return b.why; }
+      hideTaken();
       if (carrying[actorId] && carrying[actorId].ref === p.ref) { delete carrying[actorId]; }
       if (staffPick) { api.staffRecord(actorId, p, row.name); }
       lookAll(placeOf(p));
       return b.line || '';
+    }
+
+    /*
+      WHILE THE PACK IS BEING SAVED the piece is out of the world: its item,
+      and what a chest held, are on their way into a pack, so nobody sits on
+      it, opens it or puts anything in it meanwhile, and whoever already has
+      a chest open moves nothing in or out of it (leaving, which mp.onPutItem
+      and mp.onTakeItem ask). It comes back as it was
+      if the pack was not saved (commitPackDebit), and at a start the ones
+      still waiting are put out of the world again before anybody is in.
+    */
+    function hideTaken() {
+      debits.forEach(function (d) {
+        var p = d && d.kind === 'pickup' && d.data ? d.data.piece : null;
+        if (!p || !p.ref || !api.refStands(p.ref, p.base)) { return; }
+        try { api.hidePiece(p.ref); } catch (e) { api.log('furniture: could not put away', hex(p.ref) + ':', e); }
+      });
+    }
+
+    /* Whether a piece is on its way into a pack, so nothing goes in or out of it. */
+    function leaving(ref) {
+      var k = hex(ref);
+      return own(retired, k) || debits.some(function (d) { return !!d && d.kind === 'pickup' && !!d.data && d.data.k === k; });
+    }
+
+    /* A bedroll on the road wherever it lies, for the list staff pick up from. */
+    function roadPiece(refHex) {
+      var k = String(refHex || '').toLowerCase();
+      var p = own(pieces, k) ? pieces[k] : null;
+      return p && p.road && p.ref ? { piece: p } : { why: 'That bedroll is not there any more.' };
     }
 
     /* A piece picked up, once the pack is saved with its item, or not (#7016). */
@@ -711,6 +816,7 @@
 
     function standAll(restart) {
       var changed = false, stood = 0, kept = 0, gone = 0;
+      hideTaken();
       for (var k in pieces) {
         if (!own(pieces, k)) { continue; }
         var p = pieces[k];
@@ -917,7 +1023,7 @@
       var id=String(words[3]||''), target=coordinates(actorId,words.slice(4,8).map(Number));
       var op, p, mode, list, history={generation:was};
       if (action==='place') return target ? place(actorId,id,target,history) : 'Choose a valid position in this room.';
-      if (action==='pick') return pick(actorId,id,cmd,true,history);
+      if (action==='pick') return pick(actorId,id,cmd,true,history,words[4]==='empty');
       if (action==='removeoriginal'||action==='restoreoriginal') {
         return originalChange(actorId,building,room,{type:'original',desc:id,hidden:action==='removeoriginal'});
       }
@@ -955,11 +1061,11 @@
         } else delete room.grants[id];
       } else if(action==='save') {
         var name=words.slice(3).join(' ').trim();
-        if(!name||name.length>40||!/[a-zA-Z0-9]/.test(name)) return 'Enter a layout name of up to 40 characters.';
+        if(name.length<2||name.length>64||!/[a-zA-Z0-9]/.test(name)) return 'Enter a layout name of 2 to 64 characters.';
         if(Object.keys(room.layouts).length>=12) return 'Remove a stored layout first.';
         var key=String(api.now())+'-'+Object.keys(room.layouts).length;
         while(own(room.layouts,key))key+='-1';
-        room.layouts[key]={name:name,pieces:piecesIn(building).filter(function(p){return !!p.ref;}).map(function(p){return {id:identity(p),key:p.key,target:transformOf(p)};})};
+        room.layouts[key]={name:name,at:api.now(),pieces:piecesIn(building).filter(function(p){return !!p.ref;}).map(function(p){return {id:identity(p),key:p.key,target:transformOf(p)};})};
       } else if(action==='forget') {
         if(!own(room.layouts,id)) return 'That layout is gone.';
         delete room.layouts[id];
@@ -972,15 +1078,46 @@
       return '';
     }
 
+    /* Why somebody gets no panel, '' when they do: to anybody the holder has not put on the list there is none (R91). */
+    function shutTo(actorId) {
+      var here = buildingAt(actorId);
+      return here ? refusal(actorId, here) : api.isStaff(actorId) ? '' : roadAt(actorId).why || '';
+    }
+
     function command(actorId, words, cmd) {
       var verb = String((words && words[0]) || 'open').toLowerCase();
       var said = '';
       if (verb === 'look') { look(actorId); return ''; }
-      if (verb === 'open') { editors[actorId] = buildingAt(actorId); api.show(actorId, view(actorId)); look(actorId); return ''; }
+      var here = buildingAt(actorId);
+      if (verb === 'open') {
+        look(actorId);
+        var shut = shutTo(actorId);
+        if (shut) { return shut; }
+        editors[actorId] = here;
+        api.show(actorId, view(actorId));
+        return '';
+      }
+      // A change staff make in a home that is not theirs is a staff press: proved, and in the staff log.
+      if (STAFF_PRESSES.indexOf(verb) >= 0 && staffOnly(actorId, here)) {
+        var proof = api.staffMay(actorId, cmd);
+        if (proof) { return proof; }
+        var what = verb === 'edit' ? [words[1]].concat(words.slice(3)) : words;
+        said = change(actorId, verb, words, cmd);
+        if (!said) { api.arrangeRecord(actorId, here, api.holderOf(here), what.join(' ')); }
+        return said;
+      }
+      return change(actorId, verb, words, cmd);
+    }
+
+    var STAFF_PRESSES = ['edit', 'place', 'move', 'down', 'turn', 'pick'];
+
+    function change(actorId, verb, words, cmd) {
+      var said = '';
       if (verb === 'editclose') { delete editors[actorId]; return ''; }
       if (verb === 'edit') { if (editors[actorId]!==buildingAt(actorId)) return 'Open this room first.'; said = edit(actorId, words, cmd); showEditor(actorId, said); return said; }
       if (verb === 'place') {
         said = place(actorId, String(words[1] || ''));
+        if (shutTo(actorId)) { return said; }
         // The page shuts itself on Place so the piece can be seen; it opens
         // again only to say why a piece was not set down.
         var after = view(actorId, said);
@@ -992,7 +1129,7 @@
         var refused = api.staffMay(actorId, cmd);
         if (refused) { return refused; }
         var n = Number(words[1]);
-        if (!Number.isSafeInteger(n) || n < 1 || n > (verb === 'hours' ? 168 : 200)) { return 'Choose a whole number in range.'; }
+        if (!Number.isSafeInteger(n) || n < 1 || n > (verb === 'hours' ? 720 : 300)) { return 'Choose a whole number in range.'; }
         var prevHours = bedrollHours, prevCaps = buildingCaps;
         var building=buildingAt(actorId);
         if (verb === 'hours') { bedrollHours = n; }
@@ -1011,12 +1148,18 @@
       if (verb === 'down') { return down(actorId); }
       if (verb === 'turn') { return turn(actorId); }
       if (verb === 'pick') { return pick(actorId, words[1], cmd); }
+      if (verb === 'roll') {
+        if (!api.isStaff(actorId)) { return 'That bedroll is somebody else\'s. Only its owner, or staff, may pick it up.'; }
+        said = pick(actorId, words[1], cmd, false, null, false, true);
+        api.show(actorId, view(actorId, said));
+        return said;
+      }
       return '';
     }
 
     return {
       command: command, look: look, lineFor: lineFor, view: view, place: place, move: move,
-      down: down, turn: turn, pick: pick, standAll: standAll, refusal: refusal, capOf: capOf, roadAt: roadAt,
+      down: down, turn: turn, pick: pick, leaving: leaving, standAll: standAll, refusal: refusal, capOf: capOf, roadAt: roadAt,
       buildingView: function(building){return api.isBuilding(building)?{here:piecesIn(building).length+waitingIn(building),cap:capOf(building),bedrollHours:bedrollHours}:null;},
       settle: function () {
         packs.settle();
@@ -1061,6 +1204,7 @@
       : JSON.parse(fs.readFileSync(path.join(root, 'data', 'furniture.json'), 'utf8').replace(/^\uFEFF/, ''));
     (doc.pieces || []).forEach(function (r) {
       r.itemDesc = String(r.item) + ':Thornswood-Content.esp';
+      r.kind = r.kind || ((doc.categories || {})[r.category] || {}).kind || '';
     });
     return doc;
   }
@@ -1158,6 +1302,20 @@
     return !!TOWN_CELLS[world].town !== !!townExcept[world][sq];
   }
 
+  /* The hold a spot outdoors is in, by the name on the map, for the list of bedrolls staff read. */
+  var HOLD_ON_THE_MAP = {
+    WhiterunHoldLocation: 'Whiterun Hold', HaafingarHoldLocation: 'Haafingar', RiftHoldLocation: 'The Rift',
+    ReachHoldLocation: 'The Reach', EastmarchHoldLocation: 'Eastmarch', FalkreathHoldLocation: 'Falkreath Hold',
+    HjaalmarchHoldLocation: 'Hjaalmarch', PaleHoldLocation: 'The Pale', WinterholdHoldLocation: 'Winterhold',
+    DLC2SolstheimLocation: 'Solstheim'
+  };
+  function whereIs(world, pos) {
+    if (String(world).toLowerCase() === '800:dragonborn.esm') { return 'Solstheim'; }
+    var at = null;
+    try { at = holdAt({ desc: world, pos: pos }); } catch (e) { at = null; }
+    return at && own(HOLD_ON_THE_MAP, at) ? HOLD_ON_THE_MAP[at] : 'The wilds';
+  }
+
   /* A worldspace, and so out of doors, by its own record. Asked once per place. */
   var outdoorsKnown = {};
   function isOutdoors(desc) {
@@ -1210,7 +1368,7 @@
         '    if (was && was.stamp === v.at) { return; }',
         '    globalThis.thornswoodFurnitureLine = { stamp: v.at, seen: Date.now(), may: !!v.may,',
         '      b: String(v.b || ""), n: String(v.n || ""), a: String(v.a || ""), c: String(v.c || ""),',
-        '      left: Number(v.left) || 0, p: Array.isArray(v.p) ? v.p.map(String) : [], originals: Array.isArray(v.originals) ? v.originals : [] };',
+        '      left: Number(v.left) || 0, p: Array.isArray(v.p) ? v.p.map(String) : [], s: Array.isArray(v.s) ? v.s : [], originals: Array.isArray(v.originals) ? v.originals : [] };',
         '  } catch (e) { }',
         '})();'
       ].join('\n'),
@@ -1384,6 +1542,7 @@
         return { why: 'The server could not write that down. Nothing was taken.' };
       }
       if (!stillActive()) { return { line: '' }; }
+      if (globalThis.__thornswoodPurse) { globalThis.__thornswoodPurse.about(actorId, kind, data && data.from); }
       try {
         mp.compareAndSetInventoryAndProperty(actorId, { entries: before }, receipt, { entries: out.entries },
           sequence, who.profileId, { name: markerField, expected: previousMarker, replacement: marker,
@@ -1468,6 +1627,50 @@
     placementRegistered = true;
   } catch (err) { plog('could not register furniture placement markers:', err); }
 
+  /* The catalog by the running server's form ids, worked out once. */
+  var itemsKnown = null, staticsKnown = null;
+  function itemByBase() {
+    if (!itemsKnown) {
+      itemsKnown = {};
+      doc.pieces.forEach(function (r) { var id = idOf(r.itemDesc) >>> 0; if (id) { itemsKnown[id] = r.itemDesc; } });
+    }
+    return itemsKnown;
+  }
+  function staticByBase() {
+    if (!staticsKnown) {
+      staticsKnown = {};
+      doc.pieces.forEach(function (r) { var id = r.type === 'STAT' ? idOf(r.base) >>> 0 : 0; if (id && !staticsKnown[id]) { staticsKnown[id] = r; } });
+    }
+    return staticsKnown;
+  }
+
+  /*
+    What a chest held, into a list of pack entries, for a chest picked up with
+    its contents: each stack with everything the engine keeps beside it (a
+    name, a temper, an enchantment), added to a stack that is the same in all
+    of it, or beside the others. { entries, taken }, or null past what one
+    stack can count.
+  */
+  function putAll(entries, contents) {
+    function sort(e) {
+      var out = {};
+      Object.keys(e).sort().forEach(function (k) {
+        if (k === 'count' || ((k === 'worn' || k === 'wornLeft') && !e[k])) { return; }
+        out[k] = e[k];
+      });
+      return JSON.stringify(out);
+    }
+    for (var i = 0; i < contents.length; i++) {
+      var add = JSON.parse(JSON.stringify(contents[i])), key = sort(add), at = -1;
+      for (var j = 0; j < entries.length && at < 0; j++) { if (sort(entries[j]) === key) { at = j; } }
+      if (at < 0) { entries.push(add); continue; }
+      var n = Number(entries[at].count) + Number(add.count);
+      if (!Number.isSafeInteger(n) || n > 0x7fffffff) { return null; }
+      entries[at].count = n;
+    }
+    return { entries: entries, taken: [] };
+  }
+
   g.__thornswoodFurniture = create({
     catalog: doc,
     now: function () { return Date.now(); },
@@ -1501,6 +1704,18 @@
     enablePlacement: function (id) { mp.set(id, 'isDisabled', false); },
     cutOne: cutOne,
     putOne: putOne,
+    putAll: putAll,
+    /* What a chest holds, its stacks as the engine keeps them, or null when it could not be read. */
+    contentsOf: function (id) {
+      var entries = entriesOf(id);
+      return entries ? entries.filter(function (e) { return e && Number(e.count) > 0; }) : null;
+    },
+    containerCount: function (id) {
+      var entries = entriesOf(id);
+      return entries ? entries.reduce(function (n, e) { return n + (e ? Number(e.count) || 0 : 0); }, 0) : 1;
+    },
+    hidePiece: function (id) { mp.set(id, 'isDisabled', true); },
+    whereIs: whereIs,
     actorOf: function (desc) { try { return mp.getIdFromDesc(desc) >>> 0; } catch (e) { return 0; } },
     cellOf: cellOf,
     posOf: function (id) { try { return mp.get(id, 'pos') || null; } catch (e) { return null; } },
@@ -1511,13 +1726,13 @@
     },
     holderOf: function (b) { var P = prop(); return P ? P.holderOf(b) : null; },
     nameOf: function (b) { var P = prop(); return P ? P.nameOf(b) : b; },
-    // The rule setLock keeps: the holder, the deed or its master key.
-    mayArrange: function (actorId, building, held) {
-      var P = prop();
-      if (!P || !held) { return false; }
+    // Who a chest in a held building opens for (#9507): the holder, a key, the deed or its master key.
+    opensStorage: function (actorId, building) {
+      var P = prop(), held = P ? P.holderOf(building) : null;
+      if (!held) { return false; }
       var pid = 0;
       try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
-      return (pid > 0 && held.by === pid) || P.holdsDeed(actorId, building) ||
+      return (pid > 0 && held.by === pid) || P.holdsKey(actorId, building) || P.holdsDeed(actorId, building) ||
         P.holdsMasterKey(actorId, building);
     },
     nameOfPerson: function (actorId) {
@@ -1555,6 +1770,18 @@
       var name = String((mp.get(actorId, 'appearance') || {}).name || 'somebody');
       g.__thornswoodStaff.record('furniture', pid, name, 0, '', 'set ' + verb + ' to ' + amount, 0, { building: building });
     },
+    /* What staff changed in a home that is not theirs. */
+    arrangeRecord: function (actorId, building, held, what) {
+      var pid = 0, n = '';
+      try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
+      try { n = String((mp.get(actorId, 'appearance') || {}).name || ''); } catch (e2) { n = ''; }
+      var P = prop();
+      try {
+        g.__thornswoodStaff.record('furniture', pid, n || 'somebody', held ? Number(held.by) || 0 : 0,
+          held ? String(held.name || '') : '', 'in ' + (P ? P.nameOf(building) : building) + ': ' + what, 0,
+          { building: building, as: 'staff' });
+      } catch (e3) { plog('furniture: could not write the staff log for', building + ':', e3); }
+    },
     staffRecord: function (actorId, piece, name) {
       var pid = 0, n = '';
       try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
@@ -1572,6 +1799,15 @@
       return (n || 'somebody') + ' (' + hex(actorId) + ')';
     },
     online: function () { try { return mp.get(0, 'onlinePlayers') || []; } catch (e) { return []; } },
+    /* What the pack holds of the catalog, by item: { itemDesc: count }. */
+    pack: function (actorId) {
+      var out = {};
+      (entriesOf(actorId) || []).forEach(function (e) {
+        var desc = e ? itemByBase()[e.baseId >>> 0] : '';
+        if (desc) { out[desc] = (out[desc] || 0) + (Number(e.count) || 0); }
+      });
+      return out;
+    },
     count: function (actorId, itemDesc) {
       var baseId = idOf(itemDesc) >>> 0;
       if (!baseId) { return 0; }
@@ -1593,7 +1829,7 @@
         var baseId=found.toGlobalRecordId(Buffer.from(nameField.data).readUInt32LE(0));
         var base=(mp.lookupEspmRecordById(baseId)||{}).record;
         if(!base||base.type!=='STAT'||(base.flags&0x20)||(base.fields||[]).some(function(f){return f.type==='VMAD';}))return null;
-        var row=doc.pieces.find(function(r){return r.type==='STAT'&&(idOf(r.base)>>>0)===baseId;});
+        var row=staticByBase()[baseId];
         if(!row)return null;
         var raw=Buffer.from(posField.data), pos=[raw.readFloatLE(0),raw.readFloatLE(4),raw.readFloatLE(8)];
         if(pos.some(function(n){return !Number.isFinite(n);}))return null;

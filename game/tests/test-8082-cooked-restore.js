@@ -28,6 +28,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const TABLES = require('../../tests/gamemode-tables.js');
@@ -69,11 +70,11 @@ const CABBAGE = '64b3f:Skyrim.esm';
 const CHEESE = '64b34:Skyrim.esm';     // Eidar Cheese Wheel, prepared
 const APPLE = '64b2e:Skyrim.esm';      // Red Apple, ingredient
 const SKOOMA = '57a7a:Skyrim.esm';
-const GOODBERRY = '2844d3:Triumvirate - Mage Archetypes.esp';
+const POTION = '3eadd:Skyrim.esm';     // Potion of Minor Healing
 
 function rig() {
   const needs = {}, bars = {}, down = {}, dead = {}, writes = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return []; }
@@ -86,7 +87,7 @@ function rig() {
       if (key === 'percentages') { writes.push(id); bars[id] = JSON.parse(JSON.stringify(v)); return; }
       needs[id] = JSON.parse(JSON.stringify(v));
     }
-  };
+  });
   const hurt = {
     exposed: function () { return false; },
     read: function (id) { return { down: down[id] ? { at: 1, until: 2 } : null }; }
@@ -212,7 +213,7 @@ if (ok) {
   }
 
   // ---------------------------------------------------------- 6. potions --
-  yes('6 Goodberry is still a potion, the first one whole', r.N.effectScale(77, idOf(GOODBERRY)) === 1);
+  yes('6 a healing potion is still a potion, the first one whole', r.N.effectScale(77, idOf(POTION)) === 1);
   yes('6 a brewed potion lands whole', r.N.effectScale(78, 0xff000123) === 1);
 }
 

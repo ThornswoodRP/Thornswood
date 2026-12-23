@@ -3,6 +3,7 @@
 // server-owned actor/reference positions. No game, private save or network I/O.
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+const standInEngine = require('./stand-in-engine');
 const ROOT = path.resolve(__dirname, '..');
 const folder = process.argv[2];
 assert.ok(folder, 'give the compiler fixture folder');
@@ -15,7 +16,8 @@ assert.ok(candidates.length > 0, 'the compiler must admit new sites');
 const script = new vm.Script(fs.readFileSync(path.join(ROOT, 'game/gamemode/property.ts'), 'utf8'));
 const embassyScript = new vm.Script(fs.readFileSync(path.join(ROOT, 'game/gamemode/embassy-and-remnant.ts'), 'utf8'));
 let claims = 0, refusals = 0, passages = 0;
-function world(doors, files = new Map(), sourceTables = tables, embassy = false) {
+// locked: the engine's locks kept over a restart (#9062), by door.
+function world(doors, files = new Map(), sourceTables = tables, embassy = false, locked = {}) {
   files.set('server-settings.json', JSON.stringify({ dataDir: 'data', privDir: 'private' }));
   const key = file => path.normalize(String(file));
   const fakeFs = {
@@ -38,9 +40,9 @@ function world(doors, files = new Map(), sourceTables = tables, embassy = false)
     profileId, appearance: { name: 'Fixture ' + profileId }, inventory: { entries: [] },
     worldOrCellDesc: '3c:Skyrim.esm', pos: [0, 0, 0],
   });
-  for (const d of doors) refs.set(idOf(d), { worldOrCellDesc: '3c:Skyrim.esm', pos: [0, 0, 0] });
+  for (const d of doors) refs.set(idOf(d), Object.assign({ worldOrCellDesc: '3c:Skyrim.esm', pos: [0, 0, 0] }, d in locked ? { isLocked: locked[d] } : {}));
   const copy = value => value && typeof value === 'object' ? JSON.parse(JSON.stringify(value)) : value;
-  const mp = {
+  const mp = standInEngine({
     makeProperty() {}, getDescFromId: id => descs.get(id) || '',
     lookupEspmRecordById: () => null, getNeighborsByPosition: () => [],
     get(id, name) {
@@ -50,7 +52,7 @@ function world(doors, files = new Map(), sourceTables = tables, embassy = false)
     },
     set(id, name, value) { if (!refs.has(id)) refs.set(id, {}); refs.get(id)[name] = copy(value); },
     writeFileWhole(file, text) { fakeFs.writeFileSync(file, text); },
-  };
+  });
   const box = vm.createContext({ console: { log() {} }, mp, idOf,
     BUILDING_BY_DOOR: sourceTables.BUILDING_BY_DOOR, BUILDING_NAME: sourceTables.BUILDING_NAME, WAY_OUT: sourceTables.WAY_OUT,
     BUILDING_CODE: sourceTables.BUILDING_CODE,
@@ -84,10 +86,12 @@ for (const [site] of candidates) {
     'hands over a deed that carries the code');
   look(b); command(b, '/claim');
   assert.equal(property.holderOf(site)?.by, 501, site + ' refuses a second claimant'); refusals++;
+  // Every leaf is a way through (WAY_OUT), so the site has no lock to turn
+  // and the server's lock (#9062) stays off every one of them.
+  assert.ok(!['lock', 'unlock'].includes(refs.get(a).thornswoodDoorLine?.x), site + ' offers no lock');
   command(a, '/lock');
-  const state = property.shutFor(b, 502);
   for (const d of doors) {
-    assert.ok(state.open.includes(d) && !state.shut.includes(d), d + ' remains passable'); passages++;
+    assert.ok(refs.get(idOf(d)).isLocked !== true, d + ' remains passable'); passages++;
   }
 }
 // A genuinely empty embassy after the reset is not a synthetic office claim.
@@ -107,12 +111,12 @@ e.look(e.a);
 assert.equal(e.refs.get(e.a).thornswoodDoorLine?.x, 'claim', 'empty embassy offers a claim');
 e.command(e.a, '/claim'); e.command(e.a, '/lock');
 assert.equal(e.property.holderOf(EMBASSY)?.by, 501, 'empty embassy records its actual owner');
-assert.ok(e.property.shutFor(e.b, 502).shut.includes(EMBASSY_DOOR), 'actual owner may lock proven ingress');
+assert.equal(e.refs.get(e.idOf(EMBASSY_DOOR)).isLocked, true, 'actual owner may lock proven ingress, for everybody');
 e.look(e.b); e.command(e.b, '/claim');
 assert.equal(e.property.holderOf(EMBASSY)?.by, 501, 'office identity does not let a stranger hijack it');
-e = world([EMBASSY_DOOR], e.files, embassyTables, true);
+e = world([EMBASSY_DOOR], e.files, embassyTables, true, { [EMBASSY_DOOR]: e.refs.get(e.idOf(EMBASSY_DOOR)).isLocked });
 assert.equal(e.property.holderOf(EMBASSY)?.by, 501, 'restart preserves the real embassy holding');
-assert.equal(e.property.holderOf(EMBASSY)?.locked, true, 'restart preserves its actual lock');
+assert.equal(e.property.buildingLocked(EMBASSY), true, 'restart preserves its actual lock, the engine\'s');
 e.look(e.b); e.command(e.b, '/claim');
 assert.equal(e.property.holderOf(EMBASSY)?.by, 501, 'existing owner remains protected after restart');
 console.log(JSON.stringify({ claims, refusedHijacks: refusals, passableLeaves: passages, embassyRestart: true }));

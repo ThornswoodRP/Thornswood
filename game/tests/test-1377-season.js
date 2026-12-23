@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SRC = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
@@ -57,11 +58,11 @@ process.chdir(tmp);
 function boot() {
   delete global.__thornswoodSeasonState;
   delete global.__thornswoodSeason;
-  global.mp = {
+  global.mp = standInEngine({
     makeProperty: function () { },
     get: function () { return ''; },
     set: function () { }
-  };
+  });
   global.idOf = function (desc) {
     const n = parseInt(String(desc).split(':')[0], 16);
     return n || 0;
@@ -70,6 +71,11 @@ function boot() {
   global.holdOfCell = function () { return null; };
   global.nearestCapital = function () { return null; };
   global.WORLDSPACES = { has: function () { return false; } };
+  // The CLIMATE_CELLS table (#8984): Tamriel's square 0,0 and Solstheim's
+  // 1,1 are the high mountains here.
+  global.table = function (name) {
+    return name === 'CLIMATE_CELLS' ? { '3c:Skyrim.esm': ['0,0'], '800:Dragonborn.esm': ['1,1'] } : {};
+  };
   if (!seasonSrc) { return null; }
   eval(seasonSrc);
   return global.__thornswoodSeason;
@@ -227,26 +233,40 @@ yes('rain may mark bare ground, and indoors the meter reads no forced sky',
   S.skyAdjust(5, { place: 'indoors', high: 9000 }).place === 'indoors' &&
   S.skyAdjust(5, { place: 'indoors', high: 9000 }).id === 0);
 
+// #8984: one climate for each square of the map, 4096 units a side. The
+// person's own height does not choose it, and a square that is no mountain
+// is the capital nearest the square's middle, not nearest their step.
+const SIDE = 4096;
+const where = {
+  1: ['world', [10, 10, 9000]], 2: ['world', [SIDE * 3 + 10, 20, 0]], 3: ['world', [SIDE * 3 + 4000, 4000, 7000]],
+  6: ['800:dragonborn.esm', [SIDE + 5, SIDE + 5, 0]], 7: ['800:dragonborn.esm', [10, 10, 9000]],
+  8: ['cell', [0, 0, 0]], 9: ['world', [SIDE * 3 + 10, 20, 0]]
+};
 global.mp.get = function (id, key) {
-  if (key === 'worldOrCellDesc') { return id === 7 ? '800:dragonborn.esm' : 'cell'; }
-  if (key === 'pos') { return [0, 0, 0]; }
+  if (key === 'worldOrCellDesc') { return where[id][0]; }
+  if (key === 'pos') { return where[id][1]; }
   return '';
 };
+const asked = [];
 global.holdOfCell = function () { return 'PaleHoldLocation'; };
-global.nearestCapital = function () { return 'WhiterunHoldLocation'; };
+global.nearestCapital = function (p) { asked.push(p); return 'WhiterunHoldLocation'; };
 global.WORLDSPACES = { has: function (cell) { return cell === '800:dragonborn.esm' || cell === 'world'; } };
-const mountains = S && S.climateOf(1, { place: 'outdoors', high: 6001 });
-const notQuite = S && S.climateOf(1, { place: 'outdoors', high: 6000 });
-const indoorsHigh = S && S.climateOf(1, { place: 'indoors', high: 9000 });
-const solstheim = S && S.climateOf(7, { place: 'outdoors', high: 0 });
-const pale = S && S.climateOf(8, { place: 'outdoors', high: 0 });
+const mountains = S && S.climateOf(1);
+const lowland = S && S.climateOf(2);
+const lowlandAsked = asked.slice();
+const sameSquareHigh = S && S.climateOf(3);
+const solstheimHigh = S && S.climateOf(6);
+const solstheim = S && S.climateOf(7);
+const pale = S && S.climateOf(8);
 global.holdOfCell = function () { return null; };
 global.nearestCapital = function () { return null; };
-const unknown = S && S.climateOf(9, { place: 'outdoors', high: 0 });
-yes('height above 6,000 is the mountain climate, and 6,000 itself is not',
-  mountains === 'mountains' && notQuite !== 'mountains' && indoorsHigh !== 'mountains');
-yes('Solstheim, a hold, and an unknown climate resolve without a new table',
-  solstheim === 'DLC2SolstheimLocation' && pale === 'PaleHoldLocation' && unknown === 'open');
+const unknown = S && S.climateOf(9);
+yes('a mountain square is the mountains\' climate, and a square that is not stays its capital\'s at any height',
+  mountains === 'mountains' && lowland === 'WhiterunHoldLocation' && sameSquareHigh === lowland);
+yes('the capital is the one nearest the square\'s middle, not the step',
+  lowlandAsked.length === 1 && lowlandAsked[0].x === SIDE * 3.5 && lowlandAsked[0].y === SIDE * 0.5);
+yes('Solstheim has its own mountain squares and its own climate elsewhere, a room its hold, and an unknown climate is open',
+  solstheimHigh === 'mountains' && solstheim === 'DLC2SolstheimLocation' && pale === 'PaleHoldLocation' && unknown === 'open');
 
 if (S) { S.setEpoch(EPOCH); }
 yes('winter grows nothing, for every rank, even across a warm spell the clock does not read',
@@ -287,6 +307,22 @@ if (S) {
   yes('expiry resumes the normal seasonal roll',!later.forced&&later.kind!=='snow');
   yes('a completed override cannot be reset as if active',!restored.staffWeather(rev+1,climate,'normal',0));
   yes('staff can end a future override immediately',restored.staffWeather(rev+1,climate,'rain',20)&&restored.staffWeather(rev+2,climate,'normal',0)&&!restored.ensureRoll(climate,Date.now()).forced);
+  // A storm is the rain or the snow whose record has it (#9361); plain rain and snow leave it out.
+  global.__thornswoodSeasonUnit = function () { return 0.99; };
+  const storms = desc => weatherFile.items[desc].s === 1, sky = c => restored.staffWeatherView().rows.find(r => r.climate === c);
+  const nth = () => restored.staffWeatherView().revision;
+  yes('a storm over a hold of rain is its rain storm', restored.staffWeather(nth(), climate, 'storm', 20) && restored.ensureRoll(climate, Date.now()).kind === 'rain' && storms(restored.ensureRoll(climate, Date.now()).desc) && sky(climate).kind === 'storm');
+  yes('a storm over a hold of snow is a blizzard', restored.staffWeather(nth(), other, 'storm', 20) && restored.ensureRoll(other, Date.now()).kind === 'snow' && storms(restored.ensureRoll(other, Date.now()).desc));
+  yes('rain and snow staff ask for are never a storm', restored.staffWeather(nth(), climate, 'rain', 20) && !storms(restored.ensureRoll(climate, Date.now()).desc) && restored.staffWeather(nth(), other, 'snow', 20) && !storms(restored.ensureRoll(other, Date.now()).desc));
+  yes('every hold offers the five skies', sky(climate).choices.join() === 'clear,cloudy,rain,snow,storm');
+  restored.staffWeather(nth(), climate, 'normal', 0); restored.staffWeather(nth(), other, 'normal', 0);
+  // How cold winter is (#9361).
+  const inWinter = restored.epoch() + 3 * restored.WEEK + 1000;
+  yes('winter is six degrees colder until staff change it', restored.winterCold() === 6 && restored.outdoorShift(inWinter) === -6);
+  yes('a colder winter is what the cold is reckoned from', restored.setWinterCold(9) && restored.outdoorShift(inWinter) === -9 && restored.outdoorShift(restored.epoch() + 1000) === restored.SHIFT.spring);
+  yes('only 0 to 30 whole degrees', !restored.setWinterCold(31) && !restored.setWinterCold(-1) && !restored.setWinterCold(1.5) && restored.winterCold() === 9);
+  yes('it survives a restart', boot().winterCold() === 9 && boot().setWinterCold(6));
+  global.__thornswoodSeasonUnit = function () { return 0; };
   // Failure after choosing a valid record must retain both the original and revision.
   const retryRevision=restored.staffWeatherView().revision,original=restored.ensureRoll(climate,Date.now());
   const rename=fs.renameSync;fs.renameSync=function(){throw Error('simulated write failure');};

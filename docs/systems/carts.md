@@ -42,7 +42,7 @@ steer. At the far stop, press its crate: the cart is on its way there, and
 Pull in brings it in. Each road has a least time a loaded cart takes on it,
 which staff set. A carriage ride or anything else that moves you faster does
 not bring the cart in sooner; until that time has passed, the stop says how
-many minutes are left.
+long is left. The stop names the driver of each cart on its way there.
 
 Once it is in, whoever the goods are for collects them at that stop with
 Collect. Goods for somebody who is not there wait on the cart.
@@ -50,7 +50,7 @@ Collect. Goods for somebody who is not there wait on the cart.
 ## The raid
 
 While a cart is on the road, Raid cart shows beside its driver under Near
-you on P. It opens the cart for anybody within about 10 metres of the
+you in the Esc menu. It opens the cart for anybody within about 10 metres of the
 driver, with both in the world: every piece on it, without whose it is, and
 Take for each. Step further away and nothing more can be taken. What is taken goes into the raider's pack and is written
 down as taken by them. The driver is told that somebody takes it, and not
@@ -60,10 +60,13 @@ ships have at a dock.
 The driver cannot raid their own cart. A cart standing at a stop is not on
 the road and cannot be raided.
 
-A driver who leaves the world on the road takes the cart with them for now,
-and it cannot be raided until they come back. Patrick decided on 26 Oct that
-the cart stays where they left and can be raided there; that is
-[#3531](https://github.com/ThornswoodRP/Thornswood/issues/3531).
+A driver who leaves the world on the road leaves the cart where they were
+standing (Patrick, 26 Oct, [#4677](https://github.com/ThornswoodRP/Thornswood/issues/4677)).
+Anybody within about 10 metres of that spot sees it under Carts left on the
+road in the Esc menu, with Raid cart, and can take from it the same way until the driver
+comes back. The driver is not told while away. When they are back in the
+world they are told what was taken, without who took it, and drive on with
+the rest as before.
 
 ## Staff
 
@@ -94,12 +97,13 @@ In the server: the trade carts block of `game/gamemode.js`, with
 id and profile and never by name. The carts are on wherever the gamemode
 runs, with no setting to switch them off (#5558), and with no cart stop on
 the list nobody meets one. The panel is the trade
-ships' panel, `game/ui/thornswood-ship.js`. Raid cart is on P, and Cart
-stops and roads on the Office tab of the Esc menu for staff.
+ships' panel, `game/ui/thornswood-ship.js`. Raid cart is on Party in the Esc menu, and Cart
+stops and roads on its Office tab for staff.
 
 A deleted, reset or wiped character comes off every line and every cart
 they drive, and every piece stays where it was (the part `carts` of the
 release of deleted characters). `Wipe-Saves.ps1` sets the register aside
 with the other registers that name characters.
 
-`tests/test-3158-trade-carts.js` holds all of this.
+`tests/test-3158-trade-carts.js` holds all of this, and
+`game/tests/test-4677-left-cart.js` the cart a driver leaves on the road.

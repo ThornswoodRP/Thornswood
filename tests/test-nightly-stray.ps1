@@ -119,6 +119,14 @@ Yes 'the second page of each was asked for' (
 Yes 'a branch on the second page with no pull request is named' ($found.Stray -contains 'claude/b140')
 Yes 'a branch whose pull request is on the second page of pulls is not' ($found.Stray -notcontains 'claude/b120')
 Yes 'main never is' ($found.Stray -notcontains 'main')
+# The branch a release holds its workflow files on (#10042) has no pull
+# request and stays; the fork has none by that name.
+$script:Branches = @(Branch 'main'), (Branch 'release-build'), (Branch 'claude/left')
+$script:ForkBranches = @(Branch 'main'), (Branch 'release-build')
+$was = $script:Pulls; $script:Pulls = @()
+Yes 'nor is release-build, which the merge release keeps, and a branch beside it still is' ((@((Find-Stray -Now $now).Stray) -join ',') -eq 'claude/left')
+Yes 'one of that name in the fork is' ((@((Find-Stray -Now $now -Repo 'ThornswoodRP/skymp').Stray) -join ',') -eq 'release-build')
+$script:Pulls = $was; $script:ForkBranches = @()
 Yes ('and nothing else is named but the branches with no pull request ({0})' -f $expected.Count) (
     (@($found.Stray | Sort-Object) -join ',') -eq (@($expected | Sort-Object) -join ','))
 

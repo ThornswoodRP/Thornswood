@@ -9,6 +9,10 @@ const cell='1691d:Skyrim.esm',pos=[134265.1,35842.3,-12397.5];
 w.record('593b:Thornswood-Content.esp','ACTI');w.ref(w.idOf('23592:Skyrim.esm'),{base:'1a2b3:Skyrim.esm',cell,pos:[pos[0]+876,pos[1],pos[2]]});
 const sender=w.person(0xff006869,{profileId:1000,name:'Brenna',cell,pos,inventory:{entries:[{baseId:15,count:10000}]}});
 let clock=0;
+const SHEET={pay:'haul',dest:'haul',haul:'haul','haul-reason':'haul',to:'letter',letter:'letter','letter-reason':'letter'};
+// One sheet is on the board at a time: its button in the rail opens it, as a person would.
+function openSheet(p,kind){if(p.doc.querySelector('[data-do="'+kind+'"]'))return;const back=p.doc.querySelector('[data-do="back"]');if(back)back.click();
+ const go=p.doc.querySelector('[data-section="'+kind+'"]');if(go)go.click();p.prepare();}
 function feed(p,value){
  const owner=w.propertyDefinition('thornswoodSocialView');
  const data=value||w.box().__thornswoodSocial.view(sender);data.at=++clock;
@@ -18,10 +22,10 @@ function feed(p,value){
 function page(){
  const p=makePage();p.ownerState={};p.win.crypto={getRandomValues:a=>crypto.randomFillSync(a)};
  for(const f of ['bridge','board'])p.run(f,fs.readFileSync(path.join(root,'game/ui/thornswood-'+f+'.js'),'utf8'));
- p.field=id=>p.doc.getElementById('ts-board-'+id);
- p.prepare=()=>{for(const f of p.doc.querySelectorAll('input,select'))if(!f.setCustomValidity){f.validationMessage='';f.validity={customError:false};f.setCustomValidity=s=>{f.validationMessage=String(s);f.validity.customError=!!s;};f.reportValidity=()=>!f.validity.customError;}};
+ p.field=id=>{if(SHEET[id]&&p.prepare)openSheet(p,SHEET[id]);return p.doc.getElementById('ts-board-'+id);};
+ p.prepare=()=>{for(const f of p.doc.querySelectorAll('input,select,textarea'))if(!f.setCustomValidity){f.validationMessage='';f.validity={customError:false};f.setCustomValidity=s=>{f.validationMessage=String(s);f.validity.customError=!!s;};f.reportValidity=()=>!f.validity.customError;}};
  feed(p);p.win.thornswoodBoard.open();p.prepare();
- p.press=kind=>{const b=p.doc.querySelector('[data-do="'+kind+'"]');const e=p.fire(b,'click','');if(!e.defaultPrevented&&b.onclick)b.onclick.call(b,e);};
+ p.press=kind=>{if(kind==='letter'||kind==='haul')openSheet(p,kind);const b=p.doc.querySelector('[data-do="'+kind+'"]');const e=p.fire(b,'click','');if(!e.defaultPrevented&&b.onclick)b.onclick.call(b,e);};
  p.fill=(kind,values,events)=>{for(const [id,value]of Object.entries(values)){p.field(id).value=value;if(events)p.fire(p.field(id),id==='dest'?'change':'input');}};
  p.values=kind=>(kind==='letter'?['to','letter']:['pay','dest','haul']).map(id=>p.field(id)?.value);
  p.flush=()=>{for(const line of p.sent.splice(0))w.say(sender,line);w.run(2200);};
@@ -112,7 +116,7 @@ try{
   }
   {
    const p=ready('Two identical posts');p.press('letter');p.flush();p.press('letter');p.flush();feed(p);
-   yes('identical successful requests clear once without claiming an empty newer draft was kept',p.values('letter').every(v=>v==='')&&!/newer draft/.test(p.field('action-status').textContent));
+   yes('identical successful requests clear once without claiming an empty newer draft was kept',!/newer draft/.test(p.field('action-status').textContent)&&p.values('letter').every(v=>v===''));
   }
   for(const delivery of ['queued','throws']){
    const p=ready('Uncertain '+delivery);let calls=0;
@@ -123,7 +127,7 @@ try{
   {
    const p=ready('Reentrant result');let calls=0;const before=w.count(sender,15);
    p.win.thornswoodNet.say=line=>{calls++;p.sent.push(line);p.flush();feed(p);throw Error('after real commit');};
-   p.press('letter');yes('a synchronous real owner result is correlated before a later send exception',calls===1&&w.count(sender,15)===before-35&&p.values('letter').every(v=>v==='')&&/post was saved/.test(p.field('action-status').textContent));
+   p.press('letter');yes('a synchronous real owner result is correlated before a later send exception',calls===1&&w.count(sender,15)===before-35&&/post was saved/.test(p.field('action-status').textContent)&&p.values('letter').every(v=>v===''));
   }
   {
    const p=ready('Bounded pending'),ids=[];let firstResult;

@@ -67,8 +67,15 @@ try {
     $r2 = Run $root @('-Check')
     Yes '2 -Check passes on a record that is its records'' order' ($r2.Code -eq 0 -and $r2.Text -match 'is the order of collection abc revision 3, 9 plugins')
 
+    # A merged record names a plugin before its revision is published: the
+    # order leaves it out, since no server holds it yet (#9787 stopped every
+    # lister on both servers on Hunterborn.esp and Bowgasm.esp that way).
+    Put 'records/collection.json' '{"collection":"abc","revision":3,"plugins":[{"name":"A.esm","master":true},{"name":"B.esp","master":false},{"name":"New.esp","master":false}]}'
+    $pending = Run $root @('-Check')
+    Yes '2 a plugin the record names and the published revision does not install stays out of the order' ($pending.Code -eq 0 -and $pending.Text -match 'is the order of collection abc revision 3, 9 plugins')
+
     Put 'records/collection.json' '{"collection":"abc","revision":4,"plugins":[{"name":"A.esm","master":true},{"name":"B.esp","master":false},{"name":"New.esp","master":false}]}'
-    Put 'records/collection-plugins.json' ('{"version":1,"collection":"abc","revision":4,"plugins":[{"name":"A.esm","size":12,"sha256":"' + ('0' * 64) + '"}]}')
+    Put 'records/collection-plugins.json' ('{"version":1,"collection":"abc","revision":4,"plugins":[{"name":"A.esm","size":12,"sha256":"' + ('0' * 64) + '"},{"name":"B.esp","size":12,"sha256":"' + ('0' * 64) + '"},{"name":"New.esp","size":12,"sha256":"' + ('0' * 64) + '"}]}')
     $before = [IO.File]::ReadAllText($at)
     $r3 = Run $root @('-Check')
     Yes '2 -Check ends 1 when the records moved and the order did not, and says what to run' ($r3.Code -eq 1 -and $r3.Text -match 'Run pwsh scripts/mods/Set-LoadOrder\.ps1')

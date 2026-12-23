@@ -35,6 +35,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const siteFiles = require('./site-files');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const ROOT = path.join(__dirname, '..');
 function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8').split(CR).join(''); }
@@ -104,7 +105,7 @@ yes('the door writes it into allowed.json, and keeps it for a profile Discord co
 yes('the seats block no longer borrows the chat commands staff check',
     !/__thornswoodIsStaff/.test(block.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')));
 yes('the online count file carries max, how many wait, and whether it is full',
-    /restarting: restarting, max: max, line: line, full: full/.test(src));
+    /now: n, at: Date\.now\(\), max: max, line: line, full: full/.test(src));
 yes('and max is every seat, the number and the staff seats over it, from the seats block',
     /var capNow = seatsApi \? seatsApi\.cap\(settingsNow\) : 0;\s*max = capNow \? capNow \+ seatsApi\.staffSeats\(settingsNow\) : 0;/.test(src) &&
     !/max = Number\(\(mp\.getServerSettings\(\) \|\| \{\}\)\.thornswoodMostOnline\)/.test(src));
@@ -130,7 +131,7 @@ function rig(settings, keep) {
   box.setTimeout = function (fn) { r.timers.push(fn); return r.timers.length; };
   box.setInterval = function (fn) { r.interval = fn; return 1; };
   box.clearInterval = function () { };
-  box.mp = {
+  box.mp = standInEngine({
     getServerSettings: function () { return settings; },
     getUserByActor: function (actorId) {
       for (let i = 0; i < r.online.length; i++) { if (r.online[i].actorId === actorId) { return actorId - ACTOR; } }
@@ -142,7 +143,7 @@ function rig(settings, keep) {
       throw new Error('no such actor');
     },
     kick: function (userId) { r.kicked.push(userId); }
-  };
+  });
   box.__thornswoodToProfile = function (p, text) { r.told.push({ p: p, text: text }); };
   box.__thornswoodSayLine = function (p, what) { r.lines.push({ p: p, what: JSON.parse(JSON.stringify(what)) }); };
   box.__thornswoodHoldsStaffRole = function (p) { return !!r.staff[p]; };
@@ -499,11 +500,11 @@ yes('the page shows "You are 3rd of 7 in line" from the server place and count',
     /return n \+ \(t === 1 \? 'st' : t === 2 \? 'nd' : t === 3 \? 'rd' : 'th'\);/.test(page));
 yes('on their turn the page shows Join now with the seconds the server holds the seat',
     /if \(msg\.go\) \{ if \(!turnUntil\) tell\('line: our turn'\); turn\(msg\.secs\); return; \}/.test(page) &&
-    /<button class="btn2 turn" type="button">Join now<\/button>/.test(page) && /go: go,\s*capacity: capacity,\s*line: lineSays/.test(page));
+    /<button class="btn2 main turn" type="button">Join now<\/button>/.test(page) && /go: go,\s*capacity: capacity,\s*line: lineSays/.test(page));
 yes('pressing Join now joins; the turn passing puts them back to waiting',
     /tell\('line: joined on our turn'\);\s*go\(\);/.test(page) && /elPlace\.textContent = 'Your turn passed';/.test(page));
-yes('the waiting words say there is nothing to do until their turn',
-    /You do not need to do anything while you wait/.test(page));
+yes('closing the game while in line says the place goes',
+    /waiting \? 'Your place in line goes\.' : ''/.test(page));
 yes('the page keeps its beat while it waits, so the front does not reload it',
     /if \(acked \|\| root\.className === 'gone'\) \{ clearInterval\(beat\); return; \}/.test(page));
 yes('the front answers select:want by asking online.json, and waits in line only when it says full',
@@ -683,42 +684,29 @@ async function join(standing, status, channel) {
   yes('the dev build (staff only) never waits', !!got.obj && got.obj.ok === true && got.obj.wait === false);
 
   // ------------------------------------------------------------ the home page
-  // paintStatus in home.js (#3218).
-  const START = "  var dot = document.getElementById('dot'), t = document.getElementById('livetext');";
-  const END = "      if (gone) gone.hidden = true;\n    }\n  }\n";
-  const ha = home.indexOf(START);
-  const hb = ha < 0 ? -1 : home.indexOf(END, ha);
-  const hblock = (ha >= 0 && hb >= 0) ? home.slice(ha, hb + END.length) : null;
+  // paintStatus in home.js (#3218): how many are in, and Full with who waits
+  // once the server says the seats people can take are gone.
+  const hblock = (/\nfunction paintStatus\(d\) \{\n[\s\S]*?\n\}\n/.exec(home) || [null])[0];
   yes('home.js still has its status line', hblock !== null);
   if (hblock) {
     const say = function (status) {
       const els = {};
-      const node = function () {
-        const n = { children: [], _text: '', hidden: true, className: '' };
-        Object.defineProperty(n, 'textContent', {
-          get: function () { return n._text + n.children.map(function (c) { return c.textContent; }).join(''); },
-          set: function (v) { n._text = String(v); n.children = []; } });
-        n.appendChild = function (c) { n.children.push(c); return c; };
-        return n;
-      };
-      ['dot', 'livetext', 'figOnline', 'figOnlineWrap'].forEach(function (k) { els[k] = node(); });
-      const document = { getElementById: function (id) { return els[id] || null; }, createElement: function () { return node(); } };
-      vm.runInNewContext('(function(d){' + hblock + '})(d);', { document: document, d: { status: status }, String: String, Math: Math });
+      ['dot', 'livetext', 'figOnline', 'figOnlineWrap', 'figFull'].forEach(function (k) { els[k] = { textContent: '', className: '', hidden: true }; });
+      const document = { getElementById: function (id) { return els[id] || null; } };
+      vm.runInNewContext(hblock + '\npaintStatus(d);', { document: document, d: { status: status }, String: String, Math: Math });
       return els;
     };
     let e = say({ up: true, online: 3, max: 25 });
-    yes("with a number: '3 of 25 people in the world'", e.livetext.textContent === '3 of 25 people in the world');
-    e = say({ up: true, online: 3, max: 30 });
-    yes("with the seats the server says: '3 of 30 people in the world'", e.livetext.textContent === '3 of 30 people in the world');
+    yes('three of 25: 3 in the world, and not full', e.figOnline.textContent === '3' && e.figOnlineWrap.hidden === false && e.figFull.hidden === true);
     e = say({ up: true, online: 25, max: 30, line: 1, full: true });
-    yes("full for people at 25 of 30 says the rest are kept for staff (got '" + e.livetext.textContent + "')",
-        e.livetext.textContent === 'The world is full, 25 of 30 people are in it and the rest of the seats are kept for staff, 1 waiting for a seat' &&
-        e.figOnline.textContent === '25 of 30' && clean(e.livetext.textContent));
+    yes("full for people at 25 of 30, one waiting (got '" + e.figFull.textContent + "')",
+        e.figFull.hidden === false && e.figFull.textContent === 'Full, 1 waiting' && e.figOnline.textContent === '25');
+    e = say({ up: true, online: 25, max: 30 });
+    yes('25 of 30 that the server does not call full is not said to be', e.figFull.hidden === true);
     e = say({ up: true, online: 27, max: 25, line: 2, full: true });
-    yes("staff over the number: never 27 of 25, and it says who waits (got '" + e.livetext.textContent + "')",
-        e.livetext.textContent === 'The world is full, 25 of 25 people are in it, 2 waiting for a seat' &&
-        e.figOnline.textContent === '25 of 25');
-    yes('what the home page says is clean', clean(e.livetext.textContent));
+    yes("staff over the number: everybody in it is counted, never 27 of 25, and it says who waits (got '" + e.figFull.textContent + "')",
+        e.figOnline.textContent === '27' && e.figFull.textContent === 'Full, 2 waiting');
+    yes('what the home page says is clean', clean(e.livetext.textContent + ' ' + e.figFull.textContent));
   }
   done();
 })();
