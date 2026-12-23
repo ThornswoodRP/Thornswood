@@ -69,7 +69,7 @@ function publicPageBody(route) {
       body += '<article class="rel"><div class="when">' + escAttr(n.date || '') + '</div><div><h2>' +
         escAttr(n.title || '') + '</h2>' + (n.body ? '<p>' + escAttr(n.body) + '</p>' : '') +
         (details.length ? '<ul>' + details.map(d => '<li>' + escAttr(d) + '</li>').join('') + '</ul>' : '') +
-        newsPictures.html(n.image) + '</div></article>';
+        newsPictures.list(n.images) + '</div></article>';
     }
     if (!news.length) body += '<p>No release notes are available yet.</p>';
     body += '</div>';

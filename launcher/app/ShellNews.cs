@@ -283,10 +283,10 @@ namespace Thornswood
                 b.Padding = new Thickness(0);
                 b.ClipToBounds = true;
                 sp.Margin = new Thickness(20, 16, 20, 18);
-                // The post's own picture as a strip over it; pressing it opens
-                // the whole picture. No strip while it loads, or if it cannot.
+                // The post's own pictures as a strip over it; pressing one opens
+                // the whole picture. None while it loads, or if it cannot.
                 var post = new StackPanel();
-                if (n.image != null) post.Children.Add(NewsPictures.Strip(n.image, Open));
+                if (n.images != null) post.Children.Add(NewsPictures.Strips(n.images, Open));
                 post.Children.Add(sp);
                 b.Child = post;
                 newsList.Children.Add(b);

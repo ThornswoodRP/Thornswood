@@ -402,7 +402,8 @@ blockquote.chron cite{display:block;margin-top:.5rem;font:400 var(--t-note)/1.4 
 .rel ul{margin:.5rem 0 0;padding-left:1.5rem;color:var(--muted)}
 .rel p{color:var(--muted);margin-top:.375rem}
 @media(max-width:42em){ .rel{grid-template-columns:1fr} .rel .when{padding:0} }
-.news-picture{margin:1rem 0 0;max-width:100%;min-width:0}
+.news-pictures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18.75rem),1fr));gap:1rem;margin-top:1rem}
+.news-picture{margin:0;max-width:100%;min-width:0}
 .news-picture-image{display:block;width:100%;height:auto}
 .news-picture figcaption{overflow-wrap:anywhere;font-size:var(--t-small);color:var(--dim);padding-top:.5rem}
 

@@ -42,6 +42,8 @@ The note is what people read. The first line is a title of three words or more, 
 
 The note is written in the pull request, not at release time (#5179). Its body has a `Release note:` line with the title on it and the `- ` lines directly under it, or `Release note: none` when nobody would notice the change in the game, the launcher, the site or Discord. The "Release note" check (`.github/workflows/pr-body.yml`) holds it to the rules above while the pull request is open, and runs again when the body is edited. Dependabot's pull requests say none by rule.
 
+A change people can see brings a picture of it, on a `- ` line of its own, and the same check asks for it when a page of the game, the launcher, the installer or the site looks different: [NEWS-PICTURES.md](../NEWS-PICTURES.md) says where one comes from and how to put it in place (#10144).
+
 ```text
 Release note: The forge shows the price before you pay
 - The forge window lists each metal a piece takes and how much.
