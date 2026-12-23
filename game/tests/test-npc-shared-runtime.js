@@ -1492,7 +1492,6 @@ test('A fight that ends puts the weapon away, and wandering does not draw it aga
 // #10192: enemy archers never shot. The server had no ranged attack, so an
 // archer ran up to whoever it fought and hit them with its bow.
 const archer = (overrides = {}) => Object.assign({combatTarget:100,shotRange:2000}, overrides);
-const lastMove = f => f.moves.filter(m => m.id === 1).pop();
 test('An archer with a clear shot stands, faces its target and shoots, a shot at a time', () => {
   const f = fixture({count:1,humans:[100],npc:{1:archer()},human:{100:{pos:[500,10,0]}}});
   f.advance(10000);
