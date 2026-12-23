@@ -1406,7 +1406,7 @@ if (Test-Path -LiteralPath $diffPath) {
     $blocks = @(); $at = 32
     foreach ($len in @($hd[0], $hd[1], ($pb.Length - 32 - $hd[0] - $hd[1]))) {
         $bz = Join-Path $fl ('block' + $blocks.Count + '.bz2')
-        $part = New-Object byte[] $len; [Array]::Copy($pb, $at, $part, 0, $len); [IO.File]::WriteAllBytes($bz, $part)
+        $block = New-Object byte[] $len; [Array]::Copy($pb, $at, $block, 0, $len); [IO.File]::WriteAllBytes($bz, $block)
         & $sz e -y ('-o' + $fl) $bz | Out-Null
         $blocks += , [IO.File]::ReadAllBytes((Join-Path $fl ('block' + $blocks.Count)))
         $at += $len
