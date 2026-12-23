@@ -214,7 +214,7 @@ function global:ssh {
     # so the box answers the way the dev service does to a caller on it.
     if ($remote.Contains('/health')) {
         Write-Error '** WARNING: connection is not using a post-quantum key exchange algorithm.'
-        '{"ok":true,"build":"stand-in-build","bind":"127.0.0.1","auth":"on","peers":0}'
+        '{"ok":true,"build":"stand-in-build","bind":"127.0.0.1","auth":"on","peers":0,"voiceForward":{"on":true,"burst":60,"refillMs":20,"in":501,"out":502,"silenced":3,"tooFast":4,"bad":5,"backed":6,"nobody":7}}'
         $global:LASTEXITCODE = 0
         return
     }
@@ -270,6 +270,8 @@ try {
     Yes 'health.json holds what the box said' ((Test-Path -LiteralPath (Pulled 'health.json')) -and
         ((Get-Content -LiteralPath (Pulled 'health.json') -Raw) | ConvertFrom-Json).build -eq 'stand-in-build')
     Yes 'and the pull says its build and where it was asked' ($words -match '(?m)^\s*health\.json\s+build stand-in-build, asked on the box at 127\.0\.0\.1:7789')
+    Yes 'and whether voice forwarding is on, with each count, which a gate run hands back only as printed' (
+        $words -match '(?m)^\s*voice forwarding on: in 501, out 502, nobody 7, silenced 3, tooFast 4, bad 5, backed 6\s*$')
     Yes 'the site is asked only whether it carries dev voice' ($global:standInSiteAsks.Count -eq 1 -and $global:standInSiteAsks[0] -eq 'https://thornswood.net/voice-dev/health')
     Yes 'and the pull says it does' ($words -match 'the site carries it: https://thornswood\.net/voice-dev/health says ok')
     Yes 'the raw port is not asked from here any more' ($text -notmatch 'straight at')
