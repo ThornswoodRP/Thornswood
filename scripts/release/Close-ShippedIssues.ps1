@@ -44,6 +44,14 @@
   Oct 2026 (#3192) found 26 of the 36 open issues in Done moved by hand, none
   of which a main Ship could close.
 
+  A LATER MERGE WITH NO TEST TASK. done-on-merge writes that same line for a
+  pull request that says "No test task for #N". When an earlier merge left a
+  test task on the issue, that test task still stands, and the issue closes
+  with it once the release carries both merges. Until 23 Dec 2026 the later
+  line stood alone, and eight fixes people would notice (#8886, #8984 and
+  #9538 among them) were about to close with nobody asked to test them. The
+  same line written by a person still stands alone.
+
   WHAT STAYS OPEN, each said by number:
     - an issue with done-on-merge's comment whose card is not in Merged or
       Done (#4289): the board did not move it, or someone moved it back, and
@@ -467,12 +475,21 @@ foreach ($card in $done) {
     catch { Say "  #${n}: $($_.Exception.Message)" 'Red'; $trouble.Add("#$n"); continue }
 
     # The newest of done-on-merge's comment and a person's "Fixed by" line.
-    $mark = -1; $byHand = $false
+    # A "Fixed by" line done-on-merge itself wrote says only that its own
+    # pull request needs no test task, so a test task an earlier merge left
+    # still stands (header, A LATER MERGE WITH NO TEST TASK). $newest is the
+    # last merge either way.
+    $mark = -1; $byHand = $false; $newest = -1
     for ($i = $comments.Count - 1; $i -ge 0; $i--) {
         $c = $comments[$i]
         $body = ([string]$c.body) -replace "`r`n", "`n"
-        if ([string]$c.user.login -eq $Robot -and $body.Contains($Footer) -and $body -match $MergedLine) { $mark = $i; break }
-        if ($body.TrimStart() -match $HandLine) { $mark = $i; $byHand = $true; break }
+        $robots = [string]$c.user.login -eq $Robot -and $body.Contains($Footer)
+        $isFixedBy = $body.TrimStart() -match $HandLine
+        if (-not $isFixedBy -and -not ($robots -and $body -match $MergedLine)) { continue }
+        $saysNone = $isFixedBy -and $body -match $NoTaskLine
+        if ($newest -lt 0) { $newest = $i; $mark = $i; $byHand = $isFixedBy }
+        elseif (-not $saysNone) { $mark = $i; $byHand = $isFixedBy }
+        if (-not ($robots -and $saysNone)) { break }
     }
     if ($mark -lt 0) {
         if (-not $byHandOnly.Contains($n)) { $noTask.Add("#$n") }
@@ -482,7 +499,7 @@ foreach ($card in $done) {
     # Staff may confirm the issue again after testing a released fix. That
     # evidence supersedes the old merge for both deployment channels.
     $reportedAgain = $false
-    for ($i = $mark + 1; $i -lt $comments.Count; $i++) {
+    for ($i = $newest + 1; $i -lt $comments.Count; $i++) {
         $c = $comments[$i]
         $firstLine = (([string]$c.body).Trim() -split '\r?\n', 2)[0]
         if ($firstLine -match '^\s*Known issue\s*:\s*(.*?)\s*$' -and $Matches[1] -and
@@ -561,6 +578,14 @@ foreach ($card in $done) {
         }
         Say ("  #{0}: stays open, pull request #{1}'s merge {2} is not in this release" -f $n, $pr, $merge) 'DarkGray'
         $notCarried.Add("#$n"); continue
+    }
+    if ($newest -ne $mark) {
+        $l = [regex]::Match((([string]$comments[$newest].body) -replace "`r`n", "`n").TrimStart(), $HandLine)
+        $last = $l.Groups[1].Value + '^{commit}'
+        if ((Invoke-Git @('merge-base', '--is-ancestor', $last, $shipped)).Code -ne 0 -and $fixes -cnotcontains (Invoke-Git @('rev-parse', '--verify', '--quiet', $last)).First) {
+            Say ("  #{0}: stays open, pull request #{1}'s merge {2} is not in this release" -f $n, $l.Groups[2].Value, $l.Groups[1].Value) 'DarkGray'
+            $notCarried.Add("#$n"); continue
+        }
     }
 
     if ($Dev) {
