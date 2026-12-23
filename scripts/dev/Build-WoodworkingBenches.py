@@ -391,6 +391,11 @@ def turn_xy(lx, ly, a):
 
 
 def rot3(rx, ry, rz):
+    """The turn a placement's angles (radians) give it, the game's own: the pinned
+    CommonLib's NiMatrix3::SetEulerAnglesXYZ, R = Rx(-x) Ry(-y) Rz(-z), which takes
+    a point of the model out into the world. It was Rz Ry Rx before #9521, which is
+    the same for a thing turned about one axis only and wrong for one tilted on two
+    (scripts/dev/Measure-NewSeams.js rot3 says what that did)."""
     def mul(A, B):
         return [[sum(A[i][k] * B[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
     cx, sx = math.cos(-rx), math.sin(-rx)
@@ -399,7 +404,7 @@ def rot3(rx, ry, rz):
     Rx = [[1, 0, 0], [0, cx, -sx], [0, sx, cx]]
     Ry = [[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]]
     Rz = [[cz, -sz, 0], [sz, cz, 0], [0, 0, 1]]
-    return mul(Rz, mul(Ry, Rx))
+    return mul(Rx, mul(Ry, Rz))
 
 
 def corners(r, ob):
