@@ -96,7 +96,7 @@
     in words. Tier 5 is the Legend tier (#8102).
   */
   var ENEMIES = {
-    1: 'Its enemies are as Skyrim made them.',
+    1: 'Its enemies have the health and hits Skyrim gives them.',
     2: 'Its enemies have a quarter more health and hit a tenth harder.',
     3: 'Its enemies have half again as much health and hit a fifth harder.',
     4: 'Its enemies have twice the health and hit about a third harder.',
@@ -266,11 +266,49 @@
 
   function chestLine(tier) {
     var l = loot();
-    var span = l && l.GOLD_SPAN ? l.GOLD_SPAN[tier] : null;
     var rest = l && l.RETURN_MIN ? Number(l.RETURN_MIN[tier]) || 0 : 0;
-    if (!span || !rest) return '';
-    return 'Its chests hold ' + span[0] + ' to ' + span[1] + ' gold, and each fills again ' +
-      rest + ' minutes after it is opened.';
+    if (!rest) return '';
+    var again = ', and each fills again ' + rest + ' minutes after it is opened.';
+    // Every tier pays the designer's piles (#8854).
+    var piles = l && l.PILES ? l.PILES[tier] : null;
+    if (!piles) return '';
+    return 'Its chests hold ' + piles.chest.gold[0] + ' to ' + piles.chest.gold[1] + ' gold and supplies, the end chest ' +
+      piles.end.gold[0] + ' to ' + piles.end.gold[1] + ' gold and a piece of ' + piles.end.gear + ' quality gear' + again;
+  }
+
+  /*
+    WHO STANDS THERE (#8854, Patrick's answer A on q-dungeon-15-boss-on-door,
+    13 Dec 2026): the kinds a tier holds, the boss that guards its end chest
+    and that chest's lock, as game/data/dungeon-tiers.json gives them to the
+    content build that places them. A place the table gives none says nothing.
+  */
+  var LOCK_WORD = { 1: 'a Novice', 25: 'an Apprentice', 50: 'an Adept', 75: 'an Expert', 100: 'a Master' };
+  function listed(words) {
+    if (words.length < 2) return words.join('');
+    return words.slice(0, -1).join(', ') + ' and ' + words[words.length - 1];
+  }
+  function foesLine(place, tier) {
+    var l = loot();
+    var table = l && l.TIER_ENEMIES;
+    if (!table || !place) return '';
+    var kinds = (place.enemies || {})[tier] || [];
+    var words = [];
+    for (var i = 0; i < kinds.length; i++) {
+      var base = table.bases && table.bases[kinds[i]];
+      if (base && base.word) words.push(base.word);
+    }
+    var out = [];
+    if (words.length) {
+      var who = listed(words);
+      out.push(who.charAt(0).toUpperCase() + who.slice(1) + ' stand here.');
+    }
+    var boss = (place.bosses || {})[tier];
+    if (boss && boss.word) out.push(boss.word.charAt(0).toUpperCase() + boss.word.slice(1) + ' guards the end chest.');
+    // The build locks the boss chest of every tier the table gives a boss,
+    // from tier 2; a tier with no boss has no boss chest to lock.
+    var lock = boss && table.endChestLock && table.endChestLock[tier];
+    if (lock && LOCK_WORD[lock]) out.push('The end chest has ' + LOCK_WORD[lock] + ' lock, so bring a lockpick.');
+    return out.join(' ');
   }
 
   function insideLine(who) {
@@ -466,7 +504,7 @@
     var limit = choices.indexOf(1)>=0 && l && typeof l.runsRemaining === 'function' ? l.runsRemaining(actorId, cell) : null;
     var out = {
       open: true, name: found ? String(found.place.name) : placeName(building), tier: tier, offered:(member?choices.filter(function(t){return t===tier;}):choices).map(function(t){return {tier:t,gold:l&&l.GOLD_SPAN&&l.GOLD_SPAN[t],locked:t===1&&l&&l.canEnterManaged&&engine&&!l.canEnterManaged(actorId,cell,engine.runId)||coolingDown(engine,t)};}), tierWord: TIER_WORD[tier], of: TOP_TIER,
-      enemies: ENEMIES[tier], chests: chestLine(tier), inside: insideLine(who),
+      enemies: ENEMIES[tier], foes: found && !engine ? foesLine(found.place, tier) : '', chests: chestLine(tier), inside: insideLine(who),
       people: who.people, party: who.party, runs: runs || '', runsLeft: limit, note: note || runs || '',
       group: groupLine(tier, ask ? partyHere(actorId, ask.door) : 1),
       partyCount: rule ? others.length : 0, readyCount: readyCount, ready: !!(ask && ask.ready),

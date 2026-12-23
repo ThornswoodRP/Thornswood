@@ -178,7 +178,8 @@ const SPELLS = (first.S && first.S.STAFF_SPELLS) || {};
 const spellKeys = Object.keys(SPELLS);
 yes('the staff spells block exports its table (' + spellKeys.length + ' spells)', spellKeys.length > 100);
 
-const staffRows = Object.keys(TABLE).filter(function (k) { return TABLE[k].half === 'Bladebinder'; });
+// Not the staff enchanter, the crafting station a Bladebinder makes for a home (#9255).
+const staffRows = Object.keys(TABLE).filter(function (k) { return TABLE[k].half === 'Bladebinder' && TABLE[k].family !== 'Crafting stations'; });
 const withSpell = staffRows.filter(function (k) { return !!TABLE[k].spell; });
 // The craft book was cut on 2 October (#1511): thirteen staves stay Bladebinder
 // work and the rest became nobody's, so the count is the table's, not a fixed
@@ -288,8 +289,8 @@ function chat(srv, actor) {
       !srv.S.knows(after, FLAMES) && after.spells.known.indexOf('Flames') !== -1 &&
       srv.P.spellPoints(after) === 1);
   const ch = chat(srv, ENCH);
-  yes('  and one chat line says what was learned and that staves are unlocked on K (' + ((ch[0] || {}).text || '') + ')',
-      ch.length === 1 && /The tome teaches you Flames/.test(ch[0].text) && /press K and unlock Flames under Staff spells/.test(ch[0].text));
+  yes('  and one chat line says what was learned and that staves are unlocked in the menu (' + ((ch[0] || {}).text || '') + ')',
+      ch.length === 1 && /The tome teaches you Flames/.test(ch[0].text) && /unlock Flames on Staff spells in the Esc menu/.test(ch[0].text));
 
   srv.said.length = 0;
   srv.read(ENCH, FLAMES_TOME);
@@ -367,8 +368,8 @@ function chat(srv, actor) {
 
   const no = srv.craft(ENCH, thunderRow);
   yes('a staff whose spell they could not learn is refused', !!no.refusal);
-  yes('  and the refusal names the spell and says to unlock it on K, with no tome (#1128)',
-      !!no.refusal && no.refusal.indexOf('Thunderbolt') !== -1 && /Press K and unlock it under Staff spells/.test(no.refusal) &&
+  yes('  and the refusal names the spell and says where to unlock it, with no tome (#1128)',
+      !!no.refusal && no.refusal.indexOf('Thunderbolt') !== -1 && /Unlock it on Staff spells in the Esc menu/.test(no.refusal) &&
       /No tome is needed/.test(no.refusal));
   yes('  with no em dash and no word player',
       !!no.refusal && no.refusal.indexOf('\u2014') === -1 && !/player/i.test(no.refusal));

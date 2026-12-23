@@ -530,9 +530,11 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
     const economyDeath=globalThis.__thornswoodEconomy;
     globalThis.__thornswoodCharacter?.recordActivity?.(actorId,'deaths',1,economyDeath&&economyDeath.holdOf?economyDeath.holdOf(actorId):'');
   } catch(eRecord) { log('could not read death location for record:',eRecord); }
-  // The dead for good wake in the Soul Cairn, wherever they fell (#7475).
-  const cairn = globalThis.__thornswoodSoulCairn;
-  const arrival = (cairn && cairn.holds(pid)) ? cairn.wake() : resolveArrival(site);
+  // The dead for good wake in the Soul Cairn (#7475) and the banished in their
+  // realm (#9812), wherever they fell.
+  const boundTo = globalThis.__thornswoodBoundTo;
+  const bound = boundTo ? boundTo(pid) : null;
+  const arrival = bound ? bound.wake() : resolveArrival(site);
   if (!arrival) {
     log('onDeath', actorId, 'no arrival resolved for', site.desc, '- leaving default spawn point');
     return;

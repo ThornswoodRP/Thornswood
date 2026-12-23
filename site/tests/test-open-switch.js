@@ -101,11 +101,11 @@ function standingWith(open, roleIds) {
               dev: ['Owner', 'Dev'], jarl: ['Jarl'] }
   };
   // standing() reads bans through bansNow() since #2186.
-  const make = new Function('cfg', 'jsonFile', 'BANS', 'memberOf', 'roleNames', 'bansNow', 'BANS_BROKEN_WHY',
+  const make = new Function('cfg', 'jsonFile', 'BANS', 'memberOf', 'roleNames', 'bansNow', 'BANS_BROKEN_WHY', 'supporterRoles',
                             stSrc + '\nreturn standing;');
   const standing = make(cfg, () => ({}), 'bans.json',
     async () => ({ ok: true, body: { roles: roleIds, user: { username: 'ann' } } }),
-    async () => ROLE_IDS, () => ({ table: {}, broken: '' }), '');
+    async () => ROLE_IDS, () => ({ table: {}, broken: '' }), '', () => []);
   return standing('123');
 }
 
@@ -164,9 +164,9 @@ function standingWith(open, roleIds) {
 
   const home = modes('site/public/home.html');
   yes('home, off: the notice says alpha and Apply',
-      /<b>Alpha, eighteen and over\.<\/b>/.test(home.off) && !/<b>Open, eighteen and over\.<\/b>/.test(home.off));
+      />Alpha, eighteen and over\. /.test(home.off) && !/>Open, eighteen and over\. /.test(home.off));
   yes('home, on: the notice says open and Join the Discord',
-      /<b>Open, eighteen and over\.<\/b>/.test(home.on) && !/<b>Alpha, eighteen and over\.<\/b>/.test(home.on));
+      />Open, eighteen and over\. /.test(home.on) && !/>Alpha, eighteen and over\. /.test(home.on));
   yes('home, on: the closing button is Join the Discord, not Apply',
       />Join the Discord<\/a>/.test(home.on) && !/rel="noopener">Apply in the Discord<\/a>\n/.test(home.on));
   yes('home: no mode marker left in either', !/<!-- \/?(?:alpha|open) -->/.test(home.off + home.on));
@@ -174,12 +174,14 @@ function standingWith(open, roleIds) {
       /let html = forMode\(fs\.readFileSync\(path\.join\(PUBLIC, 'home\.html'\), 'utf8'\), cfg\.open\);/.test(src));
   // The world page carries the lore timeline (#8112), so the file is read into md first.
   yes('and every written page', /md = fs\.readFileSync\(file, 'utf8'\);[\s\S]{0,200}return forMode\(md, cfg\.open\);/.test(src));
-  // Their script moved out of home.html into home.js in #1479 (no inline
-  // script under the content security policy), and the Downloads page into
-  // the site in #4330 (site/lib/downloads.js).
-  yes('the downloads page and the status line follow /api/public open',
-      ((home.raw + '\n' + read('site/public/home.js') + '\n' + read('site/lib/downloads.js'))
-        .match(/d\.open === true/g) || []).length >= 5);
+  // The Downloads page (site/lib/downloads.js, #4330) is drawn from the one
+  // switch, and nothing in the page's own script says alpha or open by itself.
+  const dlSrc = read('site/lib/downloads.js');
+  const downloadsPage = new Function('open', 'const escAttr = String;\n' + dlSrc.slice(dlSrc.indexOf('function downloadsBody('), dlSrc.indexOf('\n}\n', dlSrc.indexOf('function downloadsBody(')) + 3) + '\nreturn downloadsBody({ open: open, files: [], invite: \'https://discord.gg/x\' });');
+  yes('the downloads page follows the one switch',
+      /Apply in Discord, then five steps/.test(downloadsPage(false)) && !/Join the Discord, then/.test(downloadsPage(false)) &&
+      /Join the Discord, then five steps/.test(downloadsPage(true)) && !/Apply in Discord/.test(downloadsPage(true)) &&
+      !/alpha|Apply/.test(read('site/public/home.js')));
 
   // ---------------------------------------- what somebody not in is told --
   cfgBox.open = false;

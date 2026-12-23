@@ -322,8 +322,9 @@ yes('C: the respawn asks the legends block, after a temporary spawn is taken awa
   /holdsDown\(actorId\)\) \{\s*log\([^)]*\);\s*return false;/.test(respawn));
 const LOOT = slice(read('game/gamemode/dungeon-loot.ts'), 'function onChest(actorId, refrId) {', '\n  }\n');
 const leg = LOOT ? LOOT.indexOf('legends.clearedAt(cell)') : -1;
-yes('C: a chest in a cleared Legend that paid after the clear stays empty, before its rest is asked',
-  leg > 0 && leg < LOOT.indexOf('var wait = RETURN_MIN[tier]') && /if \(clearedAt && last >= clearedAt\) return null;/.test(LOOT));
+// What the chest does is driven in test-dungeon-loot.js (#8112 checks); here, where it is asked.
+yes('C: a chest in a cleared Legend that rolled after the clear rests for ever, asked with its rest',
+  leg > 0 && leg < LOOT.indexOf('var wait = RETURN_MIN[tier]') && /\(now - last\) < wait \|\| spentForGood/.test(LOOT));
 
 // ===================================================================== D. the words
 // The engine's own property name onlinePlayers is not a word anybody reads.

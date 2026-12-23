@@ -114,10 +114,9 @@ yes('the shipped Thornswood.ini carries MoldKey = 22', !!iniM && Number(iniM[1])
     if (['MoldKey', 'VoicePort', 'Microphone'].indexOf(m[1]) === -1) { take(Number(m[2]), 'ini ' + m[1]); }
   }
   // The rows on Settings in the game (#3126), where the Controls page's were.
-  const settingsPage = read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-settings.js'));
-  const rxRow = /\{ ini: '(\w+)', def: (-?\d+),/g;
+  const ours = require('./fixtures/front-keys.js')(front).keys();
   let rows = 0;
-  while ((m = rxRow.exec(settingsPage)) !== null) { rows++; if (m[1] !== 'MoldKey') { take(Number(m[2]), 'Settings ' + m[1]); } }
+  Object.keys(ours).forEach(function (k) { rows++; if (k !== 'MoldKey') { take(ours[k], 'Settings ' + k); } });
   // Vanilla Skyrim, keyboard: W A S D, E, R, Q, Z, F, T, M, I, C, X, J, P,
   // Tab, Escape, Space, Shift, Alt, Ctrl, Caps Lock and the hotkeys 1 to 8.
   [17, 30, 31, 32, 18, 19, 16, 44, 33, 20, 50, 23, 46, 45, 36, 25, 15, 1, 57,
@@ -134,7 +133,7 @@ const PIECES_FRONT = {
   keyName: liftFrom(front, 'function keyName(code) {', '  '),
   anyClaim: liftFrom(front, 'function anyClaim() {', '  '),
   gameMenuOpen: liftFrom(front, 'function gameMenuOpen() {', '  '),
-  busyMenuOpenNow: liftFrom(front, 'function busyMenuOpenNow(except) {', '  '),
+  busyMenuOpenNow: liftFrom(front, 'function busyMenuOpenNow() {', '  '),
   menus: (function () {
     const a = front.indexOf('  const KEYBOARD_MENUS = [');
     const b = a < 0 ? -1 : front.indexOf('\n  ];\n', a);
@@ -250,28 +249,21 @@ function client(opt) {
     PIECES_FRONT.gameMenuOpen, PIECES_FRONT.menus, PIECES_FRONT.busyMenuOpenNow,
     'const MOLD_KEY = iniNumber(iniText, "MoldKey", ' + MOLD_DEFAULT + ');',
     'const MOLD_NAME = keyName(MOLD_KEY);',
-    'const FRIEND_KEY = 21, TRADE_KEY = 35, MUTE_KEY = 38, PARTY_KEY = 25, JOURNAL_KEY = 36;',
-    'const SKILLS_KEY = 37, CHAT_KEY = 28, ESC = 1;',
+    'const FRIEND_KEY = 21, CHAT_KEY = 28, ESC = 1;',
+    'const mainKey = function (code) { return code; }, creationPress = function () { return false; };',
     'function returnFromHallWalk() { return false; }',
     'const COMMAND_KEY = 53; function commandKeyPressed() { }',
-    // The / and P watchers on the game's own menus (test-slash-key.js).
-    'const OFF_MENU = { openedBy: function () { return ""; }, shutFor: function () { }, keyDown: function () { } };',
-    'const statsOnSlash = OFF_MENU, magicOnP = OFF_MENU;',
     'let keysSeen = 0, sawAnyKey = true;',
     'function busyMenuOpen() { return busyMenuOpenNow(); }',
     'function rememberKey() {}',
     'function wantTyping() {}',
     'function lookVerb(cmd) { verbs.push(cmd); return true; }',
-    // The J block's two hooks, which the key handler calls on every key and
-    // on J. What they do is test-journal-key.js's business, not this one's.
-    'function journalKeyDown() {}',
-    'function journalKeyPressed() {}',
     // The board, ride and merchant presses, which the key handler asks
     // before anything else since #1430 and #1394. Each answers only the
     // game's Activate event (E on something), and no press here is one.
     // What they do is test-1374-letters.js's, test-1394-fares.js's and
     // test-merchant-traders.js's business.
-    // Hand over the letter (#1595), Activate on somebody you carry a letter
+    // Hand over a letter (#1595), Activate on somebody you carry a letter
     // for, asked first. test-1595-deliver.js has what it does.
     'function deliverPress() { return false; }',
     'function robPress() { return false; }',
@@ -283,10 +275,10 @@ function client(opt) {
     // and what it does is test-lock-keypress.js's business.
     'const LOCK_KEY = iniNumber(iniText, "LockKey", 45);',
     'function lockPress() { return false; }',
-    // Tend their wounds (#1383), X on a hurt person, and Tend your wounds,
+    // Treat (#1383), X on a hurt person, and Tend your wounds,
     // H in the inventory. Nobody is looked at and no inventory is open
     // here; test-1383-treatments.js has what they do.
-    'const TREAT_KEY = LOCK_KEY, TREAT_SELF_KEY = 35;',
+    'const TREAT_SELF_KEY = 35;',
     'function treatPress() { return false; }',
     'function treatSelfPress() { return false; }',
     // Salt or smoke your food (#3163), Y in the inventory. No inventory is
@@ -299,11 +291,10 @@ function client(opt) {
     require('./fixtures/look-actions')(front).press,
     PIECES_FRONT.mold,
     // The same key after the mold says no: sleeping on a person inside a
-    // building you hold (#1603, SLEEP_KEY is MOLD_KEY in the plugin) and a
+    // building you hold (#1603) and a
     // repair kit in the inventory (#1384). Nobody is looked at and no
     // inventory is open here; test-1603-beds.js and test-1384-condition.js
     // have what they do.
-    'const SLEEP_KEY = MOLD_KEY;',
     'function sleepPress() { return false; }',
     'function repairPress() { return false; }',
     // The furniture keys (#2679): a piece in hand or under the crosshair, and
@@ -318,21 +309,14 @@ function client(opt) {
     // No press here is 9; test-1386-warrior.js has what it does.
     'const MANEUVER_KEY = iniNumber(iniText, "ManeuverKey", 10);',
     'function maneuverKeyPressed() {}',
-    // The help key (#1633), F7, scan code 65. No press here is F7;
-    // test-1633-help-panel.js has what it does.
-    'const HELP_KEY = iniNumber(iniText, "HelpKey", 65);',
-    'function helpKeyPressed() {}',
     // K on a person a Master could take on (#1634), asked ahead of K. Nobody
     // is looked at here; test-1634-apprentice-gui.js has what it does.
-    'const APPRENTICE_KEY = SKILLS_KEY;',
     'function apprenticePress() { return false; }',
     // K on a person while you carry a hair dye (#2675), asked after it. Nobody
     // is looked at here; test-2675-hair-dye-wiring.js has what it does.
-    'const HAIR_DYE_KEY = SKILLS_KEY;',
     'function hairDyePress() { return false; }',
     // K on anybody else writes a contract with them (#4561), asked after the
     // two above. Nobody is looked at here; test-4561-contracts.js has what it does.
-    'const CONTRACT_KEY = SKILLS_KEY;',
     'function contractPress() { return false; }',
     PIECES_FRONT.keys,
     'return { MOLD_KEY: MOLD_KEY, MOLD_NAME: MOLD_NAME, moldPress: moldPress };'
@@ -510,10 +494,10 @@ try {
 
     // C9: a rebind in the ini is the key that works and the letter on screen.
     {
-      const w = client({ ini: '[Property]\nMoldKey = 45\n' }); clockOf = w;
+      const w = client({ ini: '[Property]\nLookActionMold = 45\n' }); clockOf = w;
       w.crosshair = { id: DOOR, type: 29 };
       w.tick();
-      yes('C9 MoldKey = 45 in the ini puts X on the line', w.lineText().indexOf('X ') === 0);
+      yes('C9 LookActionMold = 45 in the ini puts X on the line', w.lineText().indexOf('X ') === 0);
       w.press(22);
       yes('C9 and U no longer does it', w.sent.length === 0);
       w.press(45);
@@ -557,7 +541,8 @@ try {
 const PIECES_GM = {
   idOf: liftFrom(gm, 'function idOf(descriptor) {', ''),
   holdsNamed: liftFrom(gm, 'function holdsNamed(actorId, baseDesc, label) {', '  '),
-  keyLabel: liftLine(gm, 'function keyLabel(building) {'),
+  lockCuts: 'var lockCuts = {}, givenNames = {};\n',
+  keyLabel: liftFrom(gm, 'function keyLabel(building) {', '  '),
   moldLabel: liftLine(gm, 'function moldLabel(building, no) {'),
   liveMold: liftFrom(gm, 'function liveMold(building) {', '  '),
   pressedMold: liftFrom(gm, 'function pressedMold(building, no) {', '  '),
@@ -571,6 +556,8 @@ const PIECES_GM = {
   blankMoldAfter: liftFrom(gm, 'function blankMoldAfter(inv) {', '  '),
   holderOf: liftFrom(gm, 'function holderOf(building) {', '  '),
   nameOf: liftFrom(gm, 'function nameOf(building) {', '  '),
+  lapsesAt: liftFrom(gm, 'function lapsesAt(c) {', '  '),
+  shippedName: liftFrom(gm, 'function shippedName(building) {', '  '),
   placeOf: liftFrom(gm, 'function placeOf(building) {', '  '),
   holdOfBuilding: liftFrom(gm, 'function holdOfBuilding(building) {', '  '),
   buildingOf: liftFrom(gm, 'function buildingOf(doorDesc) {', '  '),
