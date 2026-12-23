@@ -1161,6 +1161,17 @@
       "timeoutMinutes": 3,
       "params": { "Server": "^(dev|main)$" }
     },
+    "Count-WorldByPlugin": {
+      "script": "scripts/ops/Count-WorldByPlugin.ps1",
+      "reads": [
+        "records/collection.json",
+        "scripts/deploy/World.ps1",
+        "scripts/ops/CountWorldByPlugin.js",
+        "scripts/vps/world.js"
+      ],
+      "timeoutMinutes": 10,
+      "params": { "Server": "^(dev|main)$" }
+    },
     "Reset-DevClaims": {
       "script": "scripts/ops/Reset-ClaimRegisters.ps1",
       "reads": [
