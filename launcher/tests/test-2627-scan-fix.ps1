@@ -52,6 +52,15 @@
        second time, and the first start of a new launcher (Velopack's
        Velo.Restarted, the start right after an update went in) runs that Fix.
        By the source, in the wiring section.
+    8. #10133. The plugin list a release really packs, made from this
+       checkout's records by scripts\release\Reference-List.ps1, against the
+       whole order the servers load from the same records. On a game folder
+       that has every plugin but the Creation Club one the servers load, and
+       a Steam copy that has it, Scan says Fix copies it from Steam, Fix
+       does, and the scan after finds nothing, so Play opens. With a Steam
+       copy that lacks it, Play waits and the line says to verify the game
+       files in Steam. build-1.3.274's list did not name the plugin, and
+       nobody could play on Dev.
 
   HOW. The whole launcher is built with a driver into one program, the way
   the project builds (the .NET 10 SDK, Launcher-Csc.ps1), with a stand-in for
@@ -439,6 +448,7 @@ namespace Thornswood
             PatricksCase(port);
             NotOurs(port);
             NoFolderYet(port);
+            ReleaseList(port);
             TheRest(port);
             OtherAccount();
 
@@ -634,6 +644,79 @@ namespace Thornswood
             Yes("it hands on to making the folder, and says so", Verify.OwnFolderNext && said.Count > 0 && said[said.Count - 1].IndexOf("nothing is written into the Steam copy", StringComparison.Ordinal) >= 0);
         }
 
+        // ---- 8: the list a release packs, against the order the servers load (#10133)
+        static void ReleaseList(int port)
+        {
+            const string Fish = "ccBGSSSE001-Fish.esm";
+            string list = Text(Path.Combine(T, "release-plugins.txt"));
+            string[] order = File.ReadAllLines(Path.Combine(T, "server-order.txt"));
+            Config cfg = Install("releaselist", port);
+            string data = Path.Combine(Paths.Game, "Data");
+            string steam = Path.Combine(T, "releaselist-steam");
+            Paths.SteamCopy = steam;
+            Put(Path.Combine(steam, "SkyrimSE.exe"), "STEAM-EXE");
+            Plugin(Path.Combine(steam, "Data", Fish), false, "FISH");
+            byte[] fish = File.ReadAllBytes(Path.Combine(steam, "Data", Fish));
+
+            // Every plugin the servers load is in the folder but the one that
+            // is Skyrim's own, as on a PC that played the build before.
+            var mods = new List<string>();
+            var light = new List<string>();
+            var all = new List<string>();
+            foreach (string n in order)
+            {
+                bool isLight = n.EndsWith(".esl", StringComparison.OrdinalIgnoreCase);
+                byte[] b = n == Fish ? fish : PluginBytes(isLight, n.Length > 32 ? n.Substring(0, 32) : n);
+                if (n != Fish) { Directory.CreateDirectory(data); File.WriteAllBytes(Path.Combine(data, n), b); }
+                (isLight ? light : mods).Add(Entry(n, b));
+                all.Add("\"" + n + "\"");
+            }
+            Put(Path.Combine(Paths.Game, "SkyrimSE.exe"), "OWN-EXE");
+            Put(Path.Combine(Paths.Game, "Skyrim.ccc"), Fish + "\r\nccQDRSSE001-SurvivalMode.esl\r\nccBGSSSE037-Curios.esl\r\nccBGSSSE025-AdvDSGS.esm\r\n_ResourcePack.esl\r\n");
+            Put(Path.Combine(Paths.ProfileDir, "OwnGame\\made.txt"), "source=" + steam + "\r\ngame=" + steam + "\r\ndeployment=1\r\nrules=1\r\nkinds=1\r\ncopied=0\r\n");
+            Put(Path.Combine(Paths.ProfileDir, "OwnGame\\files.txt"), "C|O|7|1|SkyrimSE.exe\r\n");
+            Put(Path.Combine(Paths.Golden, "plugins.txt"), list);
+            // Vortex writes the game's own list, and never knows the plugin.
+            Put(Path.Combine(Paths.LocalAD, "plugins.txt"), list.Replace("*" + Fish + "\r\n", ""));
+            lock (served)
+            {
+                served.Clear();
+                served[Base + "/manifest.json"] = Encoding.UTF8.GetBytes("{\"versionMajor\":1,\"mods\":[" + string.Join(",", mods) + "]," +
+                    "\"light\":[" + string.Join(",", light) + "],\"loadOrder\":[" + string.Join(",", all) + "]," +
+                    "\"served\":[\"Thornswood-Content.esp\",\"Thornswood-Last.esp\"]}");
+            }
+            typeof(Verify).GetField("manifestCache", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, null);
+            Yes("the servers load " + Fish + ", and the folder made here is Thornswood's own", Array.IndexOf(order, Fish) == 5 && OwnGame.Active);
+
+            List<Issue> scan = Verify.Run(cfg);
+            Show(scan);
+            Issue i = Find(scan, IssueKind.Plugins, Fish);
+            Yes("Scan over the release's list says one thing, " + Fish + ", and Fix copies it from the Steam copy", scan.Count == 1 && i != null &&
+                i.Blocking && i.Fixable && i.Text.IndexOf("Fix copies it from your Steam copy", StringComparison.Ordinal) >= 0 && Clean(i.Text));
+            var said = new List<string>();
+            Verify.Fix(cfg, Into(said), Release(port, new Dictionary<string, byte[]>()));
+            foreach (string m in said) Console.WriteLine("      Fix said: " + m);
+            string got = Path.Combine(data, Fish);
+            Yes("Fix copies it, the Steam copy's own bytes, and leaves the Steam copy as it is", File.Exists(got) &&
+                Convert.ToBase64String(File.ReadAllBytes(got)) == Convert.ToBase64String(fish) && File.Exists(Path.Combine(steam, "Data", Fish)));
+            List<Issue> after = Verify.Run(cfg);
+            Show(after);
+            Yes("the scan after Fix finds nothing over the servers' " + order.Length + " plugins, so Play opens (" + after.Count + ")", after.Count == 0 && Verify.BytesChecked);
+
+            // A Steam copy that does not have it: Play waits, and the line
+            // names Steam, which is the only place it comes from.
+            File.Delete(got);
+            File.Delete(Path.Combine(steam, "Data", Fish));
+            said.Clear();
+            Verify.Fix(cfg, Into(said), Release(port, new Dictionary<string, byte[]>()));
+            bool verify = false;
+            foreach (string m in said) if (m.IndexOf(Fish, StringComparison.Ordinal) >= 0 && m.IndexOf("Verify integrity of game files", StringComparison.Ordinal) >= 0 && Clean(m)) verify = true;
+            Issue none = Find(Verify.Run(cfg), IssueKind.Plugins, Fish);
+            if (none != null) Console.WriteLine("      found: " + none.Text + " / " + none.WhatWill);
+            Yes("with a Steam copy that lacks it Play waits, and Fix and Scan both say to verify the game files in Steam", verify && !File.Exists(got) &&
+                none != null && none.Blocking && !none.Fixable && none.WhatWill == OwnGame.VerifyInSteam);
+        }
+
         // ---- 4: the rest of the install (Upkeep) ---------------------------
         static void TheRest(int port)
         {
@@ -816,6 +899,13 @@ if ($null -eq $dll -or -not $OnWindows) {
     try { Remove-Item -LiteralPath $T -Recurse -Force } catch { Write-Host "      (scratch left at $T)" }
     Done
 }
+
+# Case 8 reads the list a release packs and the order the servers load, both
+# made from this checkout's records by the code that makes them for real.
+. (Join-Path $Repo 'scripts\release\Reference-List.ps1')
+$utf8 = New-Object Text.UTF8Encoding($false)
+[IO.File]::WriteAllText((Join-Path $T 'release-plugins.txt'), ((@(Get-ThornswoodReferencePlugins $Repo) | ForEach-Object { "*$_`r`n" }) -join ''), $utf8)
+[IO.File]::WriteAllLines((Join-Path $T 'server-order.txt'), [string[]]@((Get-ThornswoodContentOrder -Repo $Repo).Names), $utf8)
 
 $out = Invoke-LauncherExe $dll $T 2>&1 | ForEach-Object { "$_" }
 foreach ($l in $out) {
