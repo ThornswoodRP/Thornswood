@@ -287,7 +287,8 @@ if (block && RECIPES && ADMIN_ITEMS) {
   {
     const env = load({});
     const E = env.E;
-    const claimSrc = slice(gm, '  function claim(actorId, profileId, toProfile) {\n    var building = here(actorId);', '\n  }\n');
+    // The lock key acts on the building at the door, or the base behind a public dungeon's door (#9587).
+    const claimSrc = slice(gm, '  function claim(actorId, profileId, toProfile) {\n    var building = keyBuilding(here(actorId));', '\n  }\n');
     const evictSrc = slice(gm, '  function evict(actorId, profileId, toProfile, cmd, parts) {', '\n  }\n');
     // A door press is touched(): openedDoor() (the deed and the renewal), then doorLine() (#1637).
     // openedDoor writes the door through noteDoor since #6980, so the two go together.
@@ -295,8 +296,11 @@ if (block && RECIPES && ADMIN_ITEMS) {
                        slice(gm, '  function openedDoor(actorId, doorDesc) {', '\n  }\n');
     const lineSrc = slice(gm, '  function doorLine(actorId, profileId) {', '\n  }\n');
     // A faction's Legend is asked about first at a claim and at the door (#8110).
+    // A public dungeon's door acts on the base behind it (#9587): test-9587-copy-base.js holds that.
     const dungeonSrc = slice(gm, '  function isPublicDungeon(building) {', '\n  }\n') +
-                       slice(gm, '  function factionLegendOf(building) {', '\n  }\n');
+                       slice(gm, '  function factionLegendOf(building) {', '\n  }\n') +
+                       slice(gm, '  function keyBuilding(building) {', '\n  }\n') +
+                       slice(gm, '  function isCopyBase(building) {', '\n  }\n');
     // A claim first asks whether the character holds a place of their own already (#6894).
     const ownSrc = slice(gm, '  function ownClaimOf(profileId) {', '\n  }\n');
     const citySrc = (gm.match(/  var CITY_ENTRANCES = \{[^}]*\};/) || [''])[0] +
@@ -371,7 +375,7 @@ if (block && RECIPES && ADMIN_ITEMS) {
         'issueMaster', 'masterHandedLine', 'recordWord', 'WORD_SAID', 'upkeepUntil', 'upkeepAtDoor',
         // A group's hall board (#9838) is game/tests/test-scenario-office.js's.
         'hallMoved',
-        touchedSrc + '\nreturn openedDoor;');
+        dungeonSrc + '\n' + touchedSrc + '\nreturn openedDoor;');
       const touched = fn({ __thornswoodEmbassy: E }, function () { return building; }, {},
         { get: function (id, p) { return p === 'profileId' ? 50 : { name: 'Thief' }; }, set: function () { } },
         'thornswoodDoor', function () { }, function () { }, function () { return claims[building] || null; }, function () { return true; },
