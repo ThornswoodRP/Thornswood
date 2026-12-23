@@ -9,11 +9,13 @@
 // was the fold width: the burger took over at 900, but the name and the eight
 // links need about 1050 across (headless Chromium, 768 tall: name 210, links
 // 764, gap 26, page margins 48). The bar of #9206, with Known issues and who
-// is signed in, needs about 1230. So this reads home.css and home.js as they
+// is signed in, needed about 1230, and at the larger text of #10139 about 1350,
+// which is 85em: em, so the menu folds sooner for somebody whose browser text
+// is bigger. So this reads home.css and home.js as they
 // ship and holds:
 //
 //   1. .mark never shrinks, so the name is never narrower than its text;
-//   2. the menu folds at one width, 1240, in every home.css rule that moves
+//   2. the menu folds at one width, 85em, in every home.css rule that moves
 //      the nav, the burger or the narrow Download button, and home.js
 //      narrow() asks the same width, so the burger and the stylesheet agree;
 //   3. no rule for the header still folds at the old 900.
@@ -32,7 +34,7 @@ function yes(what, cond) {
   else { fail++; console.log('FAIL  ' + what); }
 }
 
-const FOLD = 1240;
+const FOLD = 85;
 const css = read('home.css').replace(/\/\*[\s\S]*?\*\//g, '');
 const js = read('home.js');
 
@@ -70,11 +72,16 @@ yes('.mark never shrinks (flex-shrink:0) and does not wrap',
 const HEADER = /^(header \.bar|nav\.top\b|\.burger|\.mobile-cta)/;
 const headerMedia = all.filter((r) => r.media && r.selector.split(',').some((s) => HEADER.test(s.trim())));
 yes('home.css has rules that fold the header (' + headerMedia.length + ' found)', headerMedia.length >= 6);
-const widths = Array.from(new Set(headerMedia.map((r) => r.media)));
-yes('every one of them folds at max-width:' + FOLD + 'px (found ' + widths.join(' ') + ')',
-  widths.length === 1 && widths[0] === '@media(max-width:' + FOLD + 'px)');
-const nj = /function narrow\(\)\{ return window\.matchMedia\('\(max-width:(\d+)px\)'\)\.matches; \}/.exec(js);
-yes('home.js narrow() asks max-width:' + FOLD + 'px (it asks ' + (nj ? nj[1] : 'nothing found') + ')', !!nj && Number(nj[1]) === FOLD);
+// Under it, two rules for phones only make what is left smaller or, at the
+// narrowest, leave Download to the menu. They fold nothing.
+const PHONE = ['@media(max-width:42em)', '@media(max-width:23.5em)'];
+const widths = Array.from(new Set(headerMedia.map((r) => r.media))).filter((m) => PHONE.indexOf(m) < 0);
+yes('every one of them folds at max-width:' + FOLD + 'em (found ' + widths.join(' ') + ')',
+  widths.length === 1 && widths[0] === '@media(max-width:' + FOLD + 'em)');
+const phoneShow = headerMedia.filter((r) => PHONE.indexOf(r.media) >= 0 && /display:(?!none)/.test(r.body)).map((r) => r.selector);
+yes('and a phone rule opens nothing the fold put away', phoneShow.length === 0);
+const nj = /function narrow\(\)\{ return window\.matchMedia\('\(max-width:(\d+)em\)'\)\.matches; \}/.exec(js);
+yes('home.js narrow() asks max-width:' + FOLD + 'em (it asks ' + (nj ? nj[1] : 'nothing found') + ')', !!nj && Number(nj[1]) === FOLD);
 for (const sel of ['nav.top', '.burger', '.mobile-cta']) {
   yes(sel + ' has a rule at the fold', headerMedia.some((r) => r.selector.split(',').some((s) => s.trim() === sel)));
 }

@@ -41,7 +41,7 @@ if (bannerVideo && bannerMotion) {
 
 var burger = document.getElementById('burger'), nav = document.getElementById('nav');
 // The same width home.css folds the menu at (#3293).
-function narrow(){ return window.matchMedia('(max-width:1240px)').matches; }
+function narrow(){ return window.matchMedia('(max-width:85em)').matches; }
 function shut(){ if (narrow()) { nav.hidden = true; burger.setAttribute('aria-expanded','false'); burger.setAttribute('aria-label','Open menu'); } else { nav.hidden = false; } }
 shut();
 window.addEventListener('resize', shut);
@@ -472,7 +472,7 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
           : '<button class="pic" type="button" tabindex="-1" aria-hidden="true" data-galopen="' + at + '"><img src="' + esc(g.url) + '"' +
             // Its smaller copies (#3218). A card is a column of a grid at
             // least 230 wide: one column on a phone, then about a third.
-            (g.srcset ? ' srcset="' + esc(g.srcset) + '" sizes="(max-width: 560px) calc(100vw - 38px), 320px"' : '') +
+            (g.srcset ? ' srcset="' + esc(g.srcset) + '" sizes="(max-width: 38em) calc(100vw - 2.5rem), 23rem"' : '') +
             ' alt="' + description + '" loading="lazy"></button>') +
           '<div class="cap"><span class="grow">' + (g.alt ? '<b>' + esc(g.alt) + '</b>' : '') + (g.by ? 'By ' + esc(g.by) : '') + '</span>' +
           '<button class="lnk" type="button"' + open + '>Open</button></div></div>';
@@ -1167,12 +1167,12 @@ function startSlideshow(show, dots, shots, reduce) {
   });
   // A picture's smaller copies (#3218) are set with its address, so
   // neither is fetched early. The band is the page's width less its
-  // margins, at most 984.
+  // margins, at most 75.5rem, and steps up with the page on a wide window.
   function fetchFrame(n) {
     var img = frames[n];
     if (!img || img.getAttribute('src')) return;
     if (shots[n].srcset) {
-      img.sizes = '(max-width: 1040px) calc(100vw - 38px), 984px';
+      img.sizes = '(max-width: 80em) calc(100vw - 2.5rem), (min-width: 140em) 94.5rem, (min-width: 108em) 85rem, 75.5rem';
       img.srcset = shots[n].srcset;
     }
     img.src = shots[n].url;

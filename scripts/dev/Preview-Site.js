@@ -127,8 +127,8 @@ if (process.argv[4] !== '--isolated-child') {
     const route = url.pathname;
     const page = /^\/(?:$|world$|rules$|classes$|roadmap$|gallery$|news$|downloads$|join$|known$|help$|privacy$|terms$|cookies$|credits$|report$|[\w.-]+\.(?:js|css|webp|mp4|jpg|png|woff2|ico|webm|svg|txt)$)/.test(route);
     const publicApi = /^\/api\/(?:hello|public(?:\/status)?|downloads|gallery(?:\/who)?|releases|report\/form|page\/[a-z-]+)$/.test(route) || /^\/shot\/[a-z0-9._-]+$/.test(route);
-    const fixturePage = route === '/hub' || role !== 'public' && /^\/(?:hub|uploads|linked|sessions|inbox|economy|ledger|live|up\/[a-z0-9._-]+)$/.test(route);
-    const fixtureApi = role !== 'public' && /^\/api\/(?:all|economy|ledger|staff\/[a-z-]+|inbox(?:\/reply)?|session-(?:logs|keep|looked)|gallery\/[a-z\/]+|report|logout)$/.test(route);
+    const fixturePage = route === '/hub' || role !== 'public' && /^\/(?:hub(?:\/roadmap)?|uploads|linked|sessions|inbox|economy|ledger|live|up\/[a-z0-9._-]+)$/.test(route);
+    const fixtureApi = role !== 'public' && /^\/api\/(?:all|economy|ledger|roadmap|staff\/[a-z-]+|inbox(?:\/reply)?|session-(?:logs|keep|looked)|gallery\/[a-z\/]+|report|logout)$/.test(route);
     if (!local || !(['GET','HEAD'].includes(req.method) || fixtureApi) || !(page || publicApi || fixturePage || fixtureApi)) {
       res.writeHead(403,{'content-type':'text/plain','cache-control':'no-store'});
       res.end('This preview has no such address.');
