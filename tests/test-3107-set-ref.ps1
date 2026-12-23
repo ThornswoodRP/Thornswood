@@ -71,6 +71,7 @@ $ErrorActionPreference = 'Stop'
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 $repo = Split-Path -Parent $Here
+. (Join-Path $PSScriptRoot 'Windows.ps1')
 
 $script:pass = 0
 $script:fail = 0
@@ -318,7 +319,7 @@ try {
     foreach ($n in 'claude/a', 'claude/late', 'claude/held') { Put $n $c1 }
     $hook = Join-Path $bare 'hooks/update'
     [IO.File]::WriteAllText($hook, "#!/bin/sh`ncase `"`$1`" in refs/heads/claude/held) echo 'a rule holds this branch' >&2; exit 1;; esac`nexit 0`n")
-    if (-not $IsWindows) { & chmod +x $hook }
+    if (-not $OnWindows) { & chmod +x $hook }
     function global:git {
         & $realGit @args
         $rc = $LASTEXITCODE
