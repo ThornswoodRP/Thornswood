@@ -362,10 +362,12 @@ const kbad = keptOff.filter((ref) => {
 yesR('A8 the ' + keptOff.length + ' kept placements are in the plugin, switched off with no enable parent' +
     (kbad.length ? ' (not: ' + kbad.slice(0, 5).join(', ') + ')' : ''), () => keptOff.length > 0 && kbad.length === 0);
 const achr = Object.keys(recs).filter((k) => k.startsWith('ACHR:')).length;
-const placedRefs = new Set(lists.disabled.concat(picked.map((p) => p.ref), keptOff));
+// A leveled spot is a kept actor too, so it is in keptOff with the rest (#8886).
+const placedRefs = new Set(lists.disabled.concat(keptOff));
+const keptRefs = new Set(keptOff);
 yesR('A4 the plugin switches off nothing else and places no other actor: ' + achr + ' placed actors, ' +
-    lists.disabled.length + ' cut, ' + picked.length + ' leveled spots and ' + keptOff.length + ' kept',
-    () => achr === placedRefs.size && placedRefs.size === lists.disabled.length + picked.length + keptOff.length);
+    lists.disabled.length + ' cut and ' + keptOff.length + ' kept, ' + picked.length + ' of them leveled spots',
+    () => achr === placedRefs.size && placedRefs.size === lists.disabled.length + keptOff.length && picked.every((p) => keptRefs.has(p.ref)));
 const guard = catalogue.npcs.find((r) => r.name === 'Whiterun Guard' && !r.keep && listed[r.ref] === 'disabled');
 yes('A5 a cut Whiterun guard is among them' + (guard ? ' (' + guard.ref + ')' : ''), !!guard);
 

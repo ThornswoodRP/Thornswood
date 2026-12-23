@@ -27,8 +27,14 @@ const code = [block('SHARED RESOURCE STOCK'),block('CARCASS WORK'),
 const copy = value => value == null ? null : JSON.parse(JSON.stringify(value));
 const fishBase = '108e35:Skyrim.esm',expertFish = '3828c:Dragonborn.esm';
 // The named pet formerly used here is deliberately cut. Exercise retained
-// authored cow and horse bases from the current 48-plugin catalogue.
-const bodyBase = '23a90:Skyrim.esm',advancedBody = '109e3e:Skyrim.esm';
+// authored cow. The advanced body is the first of Skyrim's own the hunt table
+// holds that gives a part every time: a rank follows what the body gives, so
+// no one body keeps it (the horse named here went to novice with #9913).
+const bodyBase = '23a90:Skyrim.esm';
+const hunts = vm.runInNewContext(table('HUNTS_BY_BASE')+';HUNTS_BY_BASE');
+const advancedBody = Object.keys(hunts).find(base => /:Skyrim\.esm$/.test(base) && hunts[base].rank === 'advanced' &&
+  hunts[base].gives.some(give => give.chance === undefined));
+assert.ok(advancedBody,'The hunt table holds an advanced body of Skyrim\'s own');
 const stockProperty = 'thornswoodResourceStock';
 class MemoryMp {
   constructor() {

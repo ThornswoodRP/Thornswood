@@ -28,6 +28,7 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 - [Bodies](#bodies)
 - [Puzzles](#puzzles)
 - [Traps](#traps)
+- [Werewolves](#werewolves)
 - [Where this is](#where-this-is)
 
 ## The door asks first
@@ -562,6 +563,20 @@ or lengthen the rest: the time it comes back is saved with it.
 
 Anything else the game breaks the same way comes back by the same rest, such
 as a web somebody cut.
+
+## Werewolves
+
+Only silver keeps a werewolf down (#9579). A blow from a silver weapon
+never heals. Every other blow does: once no blow has landed on the werewolf
+for 4 seconds, it mends 2% of its health a second, up to what its silver
+wounds have left it. A steady fight with iron still kills it in its 14
+blows, as long as the blows keep coming. Step back, and it closes up.
+
+A silver weapon is one that carries Skyrim's silver keyword: the silver
+sword and greatsword, and any other weapon made of silver. This is for the
+werewolves the server runs, in dungeons and in the world. A new werewolf
+starts whole. The server measures each blow the way it measures the
+perks' blows, and the mending is in `game/gamemode/werewolf-wounds.ts`.
 
 ## Where this is
 

@@ -168,6 +168,10 @@ link, and the old line goes.
   traders' prices, and all of it works again once the role is back.**
   (dec_lSLk_WE82TPJfLmaZjbetg) 6 Dec 2026,
   [#8241](https://github.com/ThornswoodRP/Thornswood/issues/8241#issuecomment-7470413741).
+- **A guild trader's buy price and what one sale takes from its purse have
+  no ceiling, so one price list can empty a trader in a sale, and the
+  merchants page says so.** (dec_i6JpUzMtUupsU5xjIvXvIw) 6 Dec 2026,
+  [#4815](https://github.com/ThornswoodRP/Thornswood/issues/4815#issuecomment-7473599887).
 - **Forge recipes take no gold coins** as an input, only materials. 21 Oct
   2026, Patrick's answer on the report page (B), on
   [#3115](https://github.com/EvilPatrick06/Thornswood/issues/3115).
@@ -600,6 +604,14 @@ link, and the old line goes.
 
 ## How work moves
 
+- **A Claude thread's own pull request needs no tap in the Hermes app**,
+  whatever files it changes. Its checks still have to pass. The Bots' own,
+  Codex's, Djinn's and outside work keep their card, and Main keeps his
+  approval on GitHub. 22 Dec 2026, Patrick in the project chat.
+- **A run that changes the live server is asked for on the report page.** A
+  Claude thread's card names the commit and the exact line, and the thread
+  runs it once he has answered yes. No tap in the Hermes app. 22 Dec 2026,
+  Patrick on q-live-run-taps.
 - **A Claude makes the one Developer Guide edit for the engine build row**
   (a Ship machine takes CI's build of the pin). 22 Oct 2026,
   [#3056](https://github.com/EvilPatrick06/Thornswood/issues/3056#issuecomment-6335265473).

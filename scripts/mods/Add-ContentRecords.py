@@ -234,7 +234,8 @@ It reads the file it built back with the parser Remove-DeadRecords.ps1 and
 Remove-DeadConditions.py share, and checks that every record reads back as
 it was built; that no form id and no editor id is written twice; that the
 header's record count matches what is actually in the file; that the
-placements are the station table's, each in its cell; that no record is a
+placements are the station table's and what a dungeon takes out of the world,
+each in its cell; that no record is a
 salvaged one or a retired one; and that neither the other server's full name
 nor either of its short forms is in the header or in any record's editor id,
 attached script or text, and its full name and longer short form in no
@@ -1296,14 +1297,17 @@ STUDY_DESK_BOUNDS = (-44, -49, 0, 44, 12, 63)
 # the like), and nothing in Druadach Redoubt Cave can be pressed but its
 # chests, its Shrine of Arkay and a map. Skyrim's hagraven dressing is all
 # statics. So the plugin stands an activator wearing Skyrim's
-# HagravenDeadSpriggan01 (STAT 0xACB01: a spriggan's carcass bound to a pole,
-# the hagravens' own fetish) and its bounds in the cave, where
+# HagravenBloodbowl01 (STAT 0xACAFC: the stone bowl on a stand of branches
+# the hagravens set out at Hag's End and 125 more places, read off Skyrim.esm
+# on 22 December) and its bounds in the cave, where
 # game\data\station-sites.json, kind altar, measures (Build-StationSites.py).
 # Pressing it is the Forsworn's study window (FACTION_ALTARS in
-# game\gamemode\scripted-activators.ts).
+# game\gamemode\scripted-activators.ts). It wears no body: every placed prop
+# with a body model goes (Patrick, 10 December, #8646), and the last plugin's
+# builder stops on one of ours. It wore a spriggan's carcass until #9902.
 HAGRAVEN_ALTAR = 0x5018033
-HAGRAVEN_ALTAR_MODEL = 'Clutter\\Hagraven\\HagravenDeadSpriggan01.nif'
-HAGRAVEN_ALTAR_BOUNDS = (-37, -15, -5, 17, 15, 115)
+HAGRAVEN_ALTAR_MODEL = 'Clutter\\Hagraven\\HagravenBloodbowl01.nif'
+HAGRAVEN_ALTAR_BOUNDS = (-24, -24, -6, 24, 24, 68)
 # THE WRITING DESK AND THE SPELL TOMES (#4672). Patrick, 26 October 2026, A on
 # #4672: a Mage writes tomes of their own school at a writing desk from paper,
 # ink and a soul gem, up to their rank in that school. No recipe in the load
@@ -2133,6 +2137,7 @@ def quality_wanted(plugin_masters, plugin_name, names):
         names.setdefault('%x:%s' % (item & 0xFFFFFF, plugin_name), name)
     out = [(local_fid(quality['burnt'], plugin_masters, plugin_name), BURNT_MEAL_EDID, BURNT_MEAL_NAME,
             BURNT_MEAL_LOOK, BURNT_EFFECT)]
+    edids = set()
     for plain, fine in sorted(quality.get('fine', {}).items(), key=lambda kv: kv[1]):
         if plain in seasoned:
             row = seasoned[plain]
@@ -2149,6 +2154,11 @@ def quality_wanted(plugin_masters, plugin_name, names):
         edid = 'ThornswoodFoodFine' + ''.join(w[:1].upper() + w[1:] for w in
                                                ''.join(c if c.isalnum() else ' '
                                                        for c in name.replace("'", '')).split())
+        # Two dishes of one name, a salmon steak of the salmon meat and one of
+        # the whole salmon, are two records: the later one carries its id too.
+        if edid in edids:
+            edid += plain.split(':')[0]
+        edids.add(edid)
         out.append((local_fid(fine, plugin_masters, plugin_name), edid, 'Fine ' + name, plain, FINE_EFFECT))
     cooked = cooked_dishes()
     if set(cooked) != set(quality['fine']):
@@ -3116,6 +3126,23 @@ def placements_in(kids, cell=None):
         elif k.tag in (b'REFR', b'ACHR'):
             out.append((k, kids, cell))
     return out
+
+
+def misplaced(tree, rooms, due):
+    """What the plugin's placements get wrong against due, each form id there
+    must be: (the record, its cell). The rooms are the dungeon tiers' own,
+    whose placements are held record by record. A line for each placement
+    that is missing, is one too many, or is not its record in its cell."""
+    there = {r.fid: (r, cell) for r, _, cell in placements_in(tree) if cell not in rooms}
+    lines = []
+    for f in sorted(set(there) | set(due)):
+        if f not in due:
+            lines.append('0x%07X stands in cell 0x%07X, and nothing asked for it' % (f, there[f][1]))
+        elif f not in there:
+            lines.append('0x%07X is not in cell 0x%07X' % (f, due[f][1]))
+        elif (there[f][0].flags, there[f][0].data, there[f][1]) != (due[f][0].flags, due[f][0].data, due[f][1]):
+            lines.append('0x%07X is not the placement asked for in cell 0x%07X' % (f, due[f][1]))
+    return lines
 
 
 def find_cell(kids, fid):
@@ -4116,18 +4143,18 @@ def main():
     if other_server_in_header(head):
         problems.append('the header carries the other server\'s name or a short form of it')
     now = dict((r.fid, r) for r in after)
-    for r in records + ferry_cells + tier_records:
+    for r in records + ferry_cells + tier_records + outside_records:
         got = now.get(r.fid)
         if got is None or (got.tag, got.flags, got.extra, got.data) != (r.tag, r.flags, r.extra, r.data):
             problems.append('%s 0x%07X does not read back as it was built' % (r.tag.decode(), r.fid))
     if orphan_groups(tree):
         problems.append('a cell or world group is left without its record')
-    # THE PLACEMENTS ARE THE STATION TABLE'S, each in its cell, and no other.
-    tier_rooms = {c.fid for c in tier_records if c.tag == b'CELL'}
-    there = dict((r.fid, (r, cell)) for r, parent, cell in placements_in(tree) if cell not in tier_rooms)
-    if sorted(there) != sorted(want) or any(there[f][0].data != want[f].data or there[f][1] != want_cell[f]
-                                            for f in want):
-        problems.append("the placements are not the station table's, each in its cell")
+    # THE PLACEMENTS ARE THE STATION TABLE'S AND WHAT THE DUNGEONS TAKE OUT
+    # OF THE WORLD (#8854), each in its cell, and no other.
+    due = {f: (want[f], want_cell[f]) for f in want}
+    due.update({r.fid: (r, c) for r, c in zip(outside_records, [c for _, c, _, kids in tier_outside for _ in kids])})
+    problems += ['a placement is wrong: ' + line
+                 for line in misplaced(tree, {c.fid for c in tier_records if c.tag == b'CELL'}, due)]
     # NOTHING SALVAGED (#2553), but the four kiln recipes and the pickaxe and
     # the axe, every field of which the rulebook states (the register's
     # sameByDesign says which line), and nothing the register says left
@@ -4141,7 +4168,8 @@ def main():
     print('  ok    %d records, every form id once, the header says %d with its %d groups'
           % (len(after), header_count(tree), header_count(tree) - len(after)))
     print('  ok    every record reads back as it was built')
-    print("  ok    the %d placements are the station table's, each in its cell" % len(want))
+    print("  ok    the %d placements are the station table's and the %d things a dungeon takes out of the world, "
+          "each in its cell" % (len(want), len(outside_records)))
     print('  ok    no salvaged record, nothing retired, and no record or header carries the other server\'s name')
     sha = hashlib.sha256(out).hexdigest()
     print('  %s bytes, sha256 %s' % (format(len(out), ','), sha))

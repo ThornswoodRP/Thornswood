@@ -80,7 +80,7 @@ for (const k in recipes) {
   if (g === 'cooked' || g === 'soup' || g === 'feast') { dishes[r.out] = r.name; }
 }
 yes('1 every dish the Cook makes at the pot and the oven has a fine record (' + Object.keys(dishes).length + ')',
-  Object.keys(dishes).filter(function (d) { return !SEASONED[d]; }).length === 67 &&
+  Object.keys(dishes).filter(function (d) { return !SEASONED[d]; }).length === 82 &&
   Object.keys(dishes).every(function (d) { return !!FINE[d]; }));
 yes('1 and nothing else has one', Object.keys(FINE).every(function (d) { return !!dishes[d]; }));
 const fineIds = Object.values(FINE);
@@ -397,11 +397,12 @@ try {
       });
       fs.writeFileSync(path.join(masters, f), fakePlugin(own, alchs));
     }
-    // The five masters load whatever plugins.txt says, and Gourmet.esp after them.
+    // The five masters load whatever plugins.txt says, and Gourmet.esp and
+    // the fishing plugin after them.
     ['Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm'].forEach(function (m) {
       if (!byFile[m]) { fs.writeFileSync(path.join(masters, m), fakePlugin(m === 'Skyrim.esm' ? [] : ['Skyrim.esm'], [])); }
     });
-    fs.writeFileSync(path.join(masters, 'plugins.txt'), '*Gourmet.esp\n');
+    fs.writeFileSync(path.join(masters, 'plugins.txt'), '*Gourmet.esp\n*ccBGSSSE001-Fish.esm\n');
   }
   writeMasters();
   const out = path.join(dir, 'quality.esp');
