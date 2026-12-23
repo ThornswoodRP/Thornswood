@@ -16,6 +16,7 @@ import json
 import os
 from pathlib import Path
 import struct
+import subprocess
 import sys
 import unittest
 from unittest import mock
@@ -994,6 +995,14 @@ class TheDoorsOnlySomeTiersOpen(unittest.TestCase):
         t['places'][0]['lockedOutside'] = {'501:Skyrim.esm': 'no door'}
         with self.assertRaises(ValueError):
             DC.outside(FakeLast, 'masters', MASTERS, fid_of, t)
+
+    def test_the_plugins_harnesses_declare_every_kind_of_thing_outside(self):
+        # They hold each placement in the built plugin to a table that declares
+        # it, and no pull request has a built plugin to run them over (#10086).
+        said = subprocess.run(['node', '-p', 'const p = require("./tests/dungeon-tier-placements.js"); '
+                               'JSON.stringify([p.OUTSIDE, p.SHUT.toString("hex")])'],
+                              cwd=ROOT, capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(said), [dict(DC.OUTSIDE), DC.SHUT.hex()])
 
     def test_labyrinthian_opens_the_tribune_to_tier_5_only(self):
         lab = [p for p in DC.load()['places'] if p['name'] == 'Labyrinthian'][0]

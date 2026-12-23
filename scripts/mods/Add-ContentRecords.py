@@ -62,11 +62,11 @@ scripts\\mods\\content-salvaged.json, with what became of each:
             stood its own; Skyrim's own objects put where it chose and notice
             boards placed switched off; its changes to Skyrim's own
             placements (80 switched off, 32 moved, turned or resized, 3
-            relinked, 4 that change nothing); the cells and worldspaces left
-            holding nothing of Thornswood's; and a chest of ore nothing names.
-  Bethesda's  the salvaged cells and worldspaces a station Thornswood places
-            stands in, each written from the winning master's own record by
-            Build-LastPlugin.py's copier, never the salvaged copy.
+            relinked, 4 that change nothing); and a chest of ore nothing names.
+  Bethesda's  the salvaged cells and worldspaces. The plugin carries one only
+            while Thornswood has something in it, written from the winning
+            master's own record by Build-LastPlugin.py's copier, never the
+            salvaged copy.
 
 WHERE THE STATIONS STAND (#2553)
 
