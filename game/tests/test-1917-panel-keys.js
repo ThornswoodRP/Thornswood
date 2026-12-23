@@ -136,6 +136,8 @@ const OPEN = {
   'thornswood-fishing.js': { name: 'thornswoodFishing', open(p) { p.win.thornswoodFishing.setData({ open: true, stage: 'result', token: 'a', caught: true, text: 'Salmon \u00b7 9 lb \u00b7 +15 XP' }); } },
   // The carcass panel (#9215).
   'thornswood-carcass.js': { name: 'thornswoodCarcass', open(p) { p.win.thornswoodCarcass.setData({ open: true, name: 'Deer', note: '', steps: [{ step: 'dress', label: 'Field dress', parts: [], done: false, empty: false, can: true }, { step: 'skin', label: 'Skin', parts: ['Deer Hide'], done: false, empty: false, can: false }, { step: 'harvest', label: 'Harvest', parts: [], done: false, empty: true, can: false }, { step: 'butcher', label: 'Butcher', parts: ['Venison'], done: false, empty: false, can: false }] }); } },
+  // What a dungeon container or body holds (#8989): the server's list, with open, opens it.
+  'thornswood-loot.js': { name: 'thornswoodLoot', open(p) { p.win.thornswoodLoot.setData({ open: true, title: 'Chest', rows: [{ id: 'g', desc: 'f:Skyrim.esm', name: 'Gold', count: 4 }, { id: 'i0', desc: '34cdd:Skyrim.esm', name: 'Bone meal', count: 2 }], note: '' }); } },
   // The Esc menu (#9168): an Office page gives it a tab, and open shows it.
   // The builders' dungeons panel (#9179): staff, one dungeon listed.
   'thornswood-dungeons.js': { name: 'thornswoodDungeons', open(p) { p.win.thornswoodDungeons.setData({ open: true, staff: true, rows: [{ id: 'bleak-falls', name: 'Bleak Falls Barrow', kind: 'barrow', enabled: true, revision: 1 }], total: 1, kinds: ['barrow'], themes: [], settings: [], search: '' }); } },

@@ -185,6 +185,7 @@ const PANELS = {
   'thornswood-repair.js': { say: 1 },
   'thornswood-ride.js': { say: 1 },
   'thornswood-dungeon.js': { say: 1 },
+  'thornswood-loot.js': { say: 1 },
   'thornswood-dungeons.js': { say: 1 },
   'thornswood-pet.js': { say: 1 },
   'thornswood-ship.js': { say: 1 },

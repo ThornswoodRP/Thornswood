@@ -36,6 +36,9 @@
     M  the guild traders' ledger, as the NPC startup reads the purses
        (#2652): their supply waits go and a trade waiting on them is cleared,
        somebody else's stay, and every purse and shelf is the same
+       A trader the guild no longer places is not in the world: they are
+       passed by on the engine's own words for it, the traders after them
+       are still checked, and any other refusal stops the part (#9884)
     L  the log says counts and nothing else
     W  a part that cannot write waits, alone, for the next start; a list that
        is not one releases nothing and is left; settings that will not read
@@ -349,7 +352,11 @@ function registers(dir) {
                  previous: { supply: { [MKEY_2]: NOW, [MKEY_Y]: NOW } }, next: { purse: 280, stock: [{ baseId: 4096, count: 3 }], supply: {} } } },
     '8:Skyrim.esm': { version: 1, reference: '8:Skyrim.esm', base: 'a:Skyrim.esm', purse: 300, stock: [], revision: 2, supply: {},
       pending: { version: 3, id: 'dev:8:2', human: { desc: runtimeDesc(AY), profileId: PY }, kind: 'sell', phase: 'debit',
-                 previous: { purse: 300, stock: [], supply: {} }, next: { purse: 290, stock: [{ baseId: 4096, count: 1 }], supply: {} } } }
+                 previous: { purse: 300, stock: [], supply: {} }, next: { purse: 290, stock: [{ baseId: 4096, count: 1 }], supply: {} } } },
+    // Two the guild no longer places, so the world does not hold them (#9884):
+    // one nobody ever traded with, and one with a supply wait of theirs.
+    '7:Skyrim.esm': null,
+    '6:Skyrim.esm': { version: 1, reference: '6:Skyrim.esm', base: 'a:Skyrim.esm', purse: 250, stock: [], revision: 1, supply: { [MKEY_1]: NOW, [MKEY_Y]: NOW } }
   } };
   fs.writeFileSync(path.join(P, 'merchant-ledger.json'), JSON.stringify({ version: merchants.version, entries: merchants.entries, sha256: checksum(merchants) }));
   fs.writeFileSync(path.join(P, 'merchant-ledger.initialized'), '1');
@@ -477,10 +484,19 @@ function start(dir, opt) {
 
 const MERCHANT_START = '(function () {' +
   "  var cfg = { privDir: 'private', dataDir: 'data', thornswoodServer: 'dev' };" +
-  "  var refs = ['9:Skyrim.esm', '8:Skyrim.esm'];" +
-  "  var api = { makeProperty: function () { }, getIdFromDesc: function (d) { return d === '9:Skyrim.esm' ? 9 : d === '8:Skyrim.esm' ? 8 : 0; }," +
-  "    getNpcAIState: function () { return { isHuman: false }; }, get: function (id, k) { return k === 'baseDesc' ? 'a:Skyrim.esm' : undefined; }, set: function () { } };" +
-  "  var merchants = createNpcMerchantPurses(api, { keep: refs.map(function (r) { return [r, 'a:Skyrim.esm', null, null, null, null, 'trader']; }) }," +
+  // The history's order, the two no longer placed first, so what stops at one
+  // of them never reaches the copy of the trader after it (#9884).
+  "  var refs = ['7:Skyrim.esm', '6:Skyrim.esm', '9:Skyrim.esm', '8:Skyrim.esm'];" +
+  "  var copies = globalThis.__thornswoodTestCopies = globalThis.__thornswoodTestCopies || {};" +
+  "  var api = { makeProperty: function () { }, getIdFromDesc: function (d) { return parseInt(d, 16); }," +
+  "    getNpcAIState: function () { return { isHuman: false }; }," +
+  "    get: function (id, k) {" +
+  "      if (globalThis.__thornswoodTestRefuse) { throw new Error(globalThis.__thornswoodTestRefuse); }" +
+  "      if (id === 7 || id === 6) { throw new Error('Form with id 0x' + id.toString(16) + \" doesn't exist\"); }" +
+  "      return k === 'baseDesc' ? 'a:Skyrim.esm' : copies[id]; }," +
+  "    set: function (id, k, v) { if (id === 7 || id === 6) { throw new Error('written to a trader who is not in the world'); } copies[id] = v; } };" +
+  "  var merchants = createNpcMerchantPurses(api, { merchantHistory: refs.map(function (r) { return [r, 'a:Skyrim.esm']; })," +
+  "    keep: refs.slice(2).map(function (r) { return [r, 'a:Skyrim.esm', null, null, null, null, 'trader']; }) }," +
   "    createPrivateMerchantLedger(require('fs'), require('path'), cfg, refs, null));" +
   "  globalThis.__thornswoodTestMerchants = merchants;" +
   "  if (typeof globalThis.__thornswoodRelease === 'function') globalThis.__thornswoodRelease('merchants', merchants.release);" +
@@ -509,7 +525,11 @@ try {
   registers(dir);
   const before = {};
   for (const f of fs.readdirSync(path.join(dir, 'private'))) { before[f] = fs.readFileSync(path.join(dir, 'private', f), 'utf8'); }
-  const run = start(dir);
+  // The saved copy of the trader after the two not in the world, from before
+  // the ledger was cleaned.
+  const run = start(dir, { before: function (b) {
+    b.__thornswoodTestCopies = { 9: { supply: { [MKEY_1]: NOW, [MKEY_Y]: NOW } }, 8: { supply: { [MKEY_Y]: NOW } } };
+  } });
   const L = run.logged.filter(function (l) { return /^release: /.test(l); });
 
   yes('R5 the list is read once and every part is let go at this start (' + L.length + ' lines)',
@@ -640,8 +660,24 @@ try {
       m9.pending === null && m9.purse === 280 && JSON.stringify(m9.stock) === JSON.stringify([{ baseId: 4096, count: 3 }]) && m9.revision === 5);
   yes('M3 a trade waiting on somebody else is as it was',
       JSON.stringify(ml.entries['8:Skyrim.esm']) === JSON.stringify(mWas.entries['8:Skyrim.esm']));
+  const m6 = ml.entries['6:Skyrim.esm'];
+  yes('M3b a trader the guild no longer places is let go in the ledger, and one nobody traded with stays empty (#9884)',
+      JSON.stringify(Object.keys(m6.supply)) === JSON.stringify([MKEY_Y]) && m6.revision === 2 && ml.entries['7:Skyrim.esm'] === null);
+  const copies = run.box.__thornswoodTestCopies;
+  yes('M3c past the traders who are not in the world, the next trader\'s own copy is the ledger\'s, and one naming nobody is left',
+      JSON.stringify(copies[9]) === JSON.stringify(m9) && JSON.stringify(copies[8]) === JSON.stringify({ supply: { [MKEY_Y]: NOW } }) &&
+      copies[7] === undefined && copies[6] === undefined);
   yes('M4 the ledger still verifies', ml.sha256 === checksum(ml));
-  yes('M5 the log says counts: ' + (L[13] || '').replace('release: merchants: ', ''), L[13] === 'release: merchants: merchants 1, supply 2, trades 1');
+  yes('M5 the log says counts: ' + (L[13] || '').replace('release: merchants: ', ''), L[13] === 'release: merchants: merchants 2, supply 3, trades 1, copies 1');
+
+  // Only the engine's own words for a form it does not hold pass a trader by.
+  const dirR = path.join(scratch, 'refused');
+  registers(dirR);
+  const refused = start(dirR, { before: function (b) { b.__thornswoodTestRefuse = 'Form with id 0x9 is not an Actor'; } });
+  const doneR = Object.keys(j(dirR, 'deleted-characters.taken.json').done);
+  yes('M6 any other refusal still stops the traders\' part, which waits on the list with every other part done',
+      refused.logged.some(function (l) { return /^release: merchants/.test(l) && /is not an Actor/.test(l); }) &&
+      doneR.length === 13 && doneR.indexOf('merchants') < 0);
 
   // ---- V (#3160)
   const st = j(dir, 'market-stalls.json').state;

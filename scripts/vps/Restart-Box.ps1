@@ -3,7 +3,7 @@
 
   Installs the Windows updates the box is waiting on, then restarts the box,
   when nobody is on either game server. Runs ON the box: the gate verbs
-  Restart-Box (live, through Bramble on Patrick's Main card) and
+  Restart-Box (live, on Patrick's answer on the report page) and
   Read-BoxUpdates (-Check, reads only) run it. Patrick asked on 29 Nov 2026
   for the box to be updated and restarted in the window of the full wipe
   (#7496), and no verb could do either: until then the box took its updates

@@ -212,10 +212,10 @@
     pwsh scripts/vps/Box-Run.ps1 -Line 'Wipe-Dev'
 
   And Main the same way, as its Wipe-Main verb (29 Nov 2026), which is a
-  live verb ("build" in verbs.json), so only Bramble starts it, on
-  Patrick's tap on its Main card in the Hermes Agents app:
+  live verb ("build" in verbs.json), so it runs only on Patrick's answer
+  to a card on the report page that names the commit and the line:
 
-    pwsh scripts/vps/Box-Run.ps1 -Line 'Wipe-Main'
+    pwsh scripts/vps/Box-Run.ps1 -Line 'Wipe-Main -Build <main's full commit>' -Answer q-<card>
 
   -Survey only says what would go, with the counts (the world's forms in
   MongoDB, the character records, each register's size), and stops before

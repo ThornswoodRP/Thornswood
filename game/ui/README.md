@@ -26,6 +26,7 @@ overlays into that one page:
 - combat maneuvers (`thornswood-maneuvers.js`, #1386),
 - carriage and ferry rides that E on a driver opens (`thornswood-ride.js`),
 - the panel E on a door into a dungeon with a tier opens, Enter or Turn back (`thornswood-dungeon.js`, #8088),
+- the list E on a dungeon container or body opens, Take, Take all or Close (`thornswood-loot.js`, #8989),
 - built dungeons: the panel `/dungeons` opens, where anybody makes a dungeon, and the title shown on coming into one (`thornswood-dungeons.js`, the Server Mechanics package),
 - the carcass panel a Hunter's E on an animal body opens, Field dress, Skin, Harvest and Butcher (`thornswood-carcass.js`, #9215),
 - fishing: E on a set of fishing supplies casts a line, then the catch game and what came of it (`thornswood-fishing.js`, the Server Mechanics package),
