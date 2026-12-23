@@ -19,8 +19,7 @@
 //      ingot for a staff's cap), each under a form id of the plugin's own.
 //   D  the plugin's description still names every record it writes, inside
 //      its 512 bytes.
-//   W  Check-Makers.waiting.json no longer lists the seven as waiting for a
-//      maker.
+//   W  none of the seven has a file in scripts/dev/makers-waiting any more.
 //   T  the recipe table, built on the box from that plugin, has each as a
 //      novice Woodwright recipe at the woodworking bench, in the open book,
 //      and every staff the Bladebinder keeps that asks for one of the three
@@ -117,9 +116,9 @@ yes('D1 the plugin\'s description names every record and stays inside its bytes 
   !!got && got.unnamed.length === 0 && got.description <= got.most);
 
 // ------------------------------------------------------------------ W
-const waiting = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'dev', 'Check-Makers.waiting.json'), 'utf8')).items;
+const waiting = require('../scripts/dev/Check-Makers.js').waitingList(ROOT).items;
 for (const m of MADE) {
-  yes('W1 ' + m.name + ' no longer waits for a maker in Check-Makers.waiting.json',
+  yes('W1 ' + m.name + ' no longer waits for a maker',
     !waiting.some((r) => r.desc === desc(m.out)));
 }
 
@@ -142,7 +141,9 @@ const blanks = MADE.filter((m) => /Staff/.test(m.edid)).map((m) => desc(m.out));
 const kept = Object.keys(rows).filter((k) => rows[k].half === 'Bladebinder' && rows[k].book !== 'cut' &&
   (rows[k].inputItems || []).some((x) => blanks.indexOf(x.item) >= 0));
 yes('T2 the staves the Bladebinder keeps that ask for a blank are found (' + kept.length + ')', kept.length > 0);
-const stuck = kept.filter((k) => rows[k].inputItems.some((x) => blanks.indexOf(x.item) >= 0 && x.producedBy !== 'woodworker'));
+// suppliedBy, not producedBy: a blank is made at a bench, and producedBy names
+// only what is gathered.
+const stuck = kept.filter((k) => rows[k].inputItems.some((x) => blanks.indexOf(x.item) >= 0 && x.suppliedBy !== 'woodworker'));
 yes('T3 and each has a maker for its blank, the woodworker (' + (stuck.map((k) => rows[k].name).join(', ') || 'all') + ')',
   kept.length > 0 && stuck.length === 0);
 

@@ -252,6 +252,24 @@ function Held {
   return $script:heldBy.Count -gt 0
 }
 
+# The server's task, started and stopped by its name, once each time, and a
+# refusal said with what Windows answered (#8291). Until 21 Dec the stop and
+# both starts passed -EA SilentlyContinue, so a refused start said nothing and
+# the swap heard of it only as nothing answering on the ports. A refused start
+# is said here and the health check after it then fails as before; a refused
+# stop is said and the process on the port is still ended by StopOurs.
+# Start-ScheduledTask and Stop-ScheduledTask by name did not fail under task
+# churn (0 of 300, #8291); the walk that does is Get-ScheduledTask's, which
+# TaskShape no longer uses (#8273).
+function StartOurTask {
+  try { Start-ScheduledTask -TaskName $Task -EA Stop }
+  catch { 'COULD NOT START the task ' + $Task + ', so nothing was started: ' + $_.Exception.Message.Trim() }
+}
+function StopOurTask {
+  try { Stop-ScheduledTask -TaskName $Task -EA Stop }
+  catch { 'COULD NOT STOP the task ' + $Task + ' (' + $_.Exception.Message.Trim() + '), so what holds UDP ' + $port + ' is ended by its process alone' }
+}
+
 function StopOurs {
   # The process on this root's own port and nothing else. Matching every
   # node.exe running skymp5-server took the dev server down with the live one
@@ -276,7 +294,7 @@ function StopOurs {
   # Asked first to write every save and stop (#9056); only what is still
   # running after that is ended.
   Request-ThornswoodSavedStop $held $Root
-  Stop-ScheduledTask -TaskName $Task -EA SilentlyContinue
+  StopOurTask
   foreach ($p in $held) { 'stopped pid ' + $p.Id }
   Stop-ThornswoodProcessHeld $held
   # Once the process is gone, so is any restart.json it never read. The
@@ -458,7 +476,7 @@ if ($moved -and $null -ne $ReleaseKeys -and $placed -contains 'server-settings.j
 if ($moved) {
   'swapped in ' + $placed.Count + ' file(s), the ones they replaced are in ' + $prevDir
   TaskShape
-  Start-ScheduledTask -TaskName $Task -EA SilentlyContinue
+  StartOurTask
   'started, giving it ' + $Wait + ' seconds to answer on UDP ' + $port + ' and on ' + $resPort
   if (Answering) {
     'PASS: the server is answering on ' + $resPort + ', game port ' + $port + ', pid ' + ($heldBy -join ', ')
@@ -491,7 +509,7 @@ if ($moved) {
 'putting the previous files back'
 PutBack
 TaskShape
-Start-ScheduledTask -TaskName $Task -EA SilentlyContinue
+StartOurTask
 if (Answering) {
   'the previous files are back and the server is answering on ' + $resPort + ' again'
   Set-ThornswoodRestartNotice -Root $Root -State back

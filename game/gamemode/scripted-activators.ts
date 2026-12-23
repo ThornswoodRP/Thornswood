@@ -666,7 +666,9 @@ var WORLD_PRODUCE_NOBODY = {
   'd8e80:Skyrim.esm': NOT_A_HARVEST,
   'd8e8a:Skyrim.esm': NOT_A_HARVEST,
   'd8e8b:Skyrim.esm': NOT_A_HARVEST,
-  'd8e8c:Skyrim.esm': NOT_A_HARVEST
+  'd8e8c:Skyrim.esm': NOT_A_HARVEST,
+  // The fishing plugin's one purse (#9902), in Solitude.
+  'e62:ccBGSSSE001-Fish.esm': NOT_A_HARVEST
 };
 
 var unownedProduceSeen = {};

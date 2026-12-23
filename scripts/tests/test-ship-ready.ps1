@@ -110,7 +110,7 @@ try {
         $files[$rel] = [ordered]@{ sha256 = (Sha (Join-Path $proto $rel)); bytes = (Get-Item -LiteralPath (Join-Path $proto $rel)).Length }
     }
     $record = Join-Path $tmp 'client-build.json'
-    ([ordered]@{ forkCommit = 'abcdef12'; forkBranch = 'thornswood/engine-changes'; recordedUtc = '2026-09-28T00:00:00Z'; files = $files } |
+    ([ordered]@{ forkCommit = 'abcdef12'; forkBranch = 'thornswood/engine-changes'; builtUtc = '2026-09-28T00:00:00Z'; files = $files } |
         ConvertTo-Json -Depth 5) | Set-Content -LiteralPath $record -Encoding UTF8
 
     $game = Join-Path $tmp 'Game'

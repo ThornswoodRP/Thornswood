@@ -198,7 +198,9 @@ Yes 'and ores.json says why, under rankNamedOutright' (
     ([string]$ores.rankNamedOutright.DLC2HeartStone).StartsWith('master'))
 $masters = @($ores.ores.PSObject.Properties | Where-Object { [string]$_.Value.rank -eq 'master' }).Count
 Yes ('the miner has 30 master deposits, the six garnet and diamond geodes of #4674 among them ({0})' -f $masters) ($masters -eq 30)
-$bb = @($recipes.recipes.PSObject.Properties | Where-Object { [string]$_.Value.owner -eq 'Enchanter' -and [string]$_.Value.half -eq 'Bladebinder' } | ForEach-Object { $_.Value })
+$bb = @($recipes.recipes.PSObject.Properties | Where-Object { [string]$_.Value.owner -eq 'Enchanter' -and [string]$_.Value.half -eq 'Bladebinder' -and
+        # The staff enchanter for a home (#9255) is a Bladebinder's work and no staff.
+        [string]$_.Value.family -ne 'Crafting stations' } | ForEach-Object { $_.Value })
 $bbBy = @(0, 0, 0, 0); $bbFar = 0; $bbBook = 0
 foreach ($r in $bb) {
     $bbBy[(At ([string]$r.rank))]++

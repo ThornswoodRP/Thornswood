@@ -449,7 +449,7 @@ namespace Thornswood
             LastPlugin.File,
         };
 
-        /// <summary>Thornswood's by its name alone: NamedOurs, WrittenInGame, MadeInGame, or the client runtime.</summary>
+        /// <summary>Thornswood's by its name alone: NamedOurs, WrittenInGame, MadeInGame, a weapon's model (HandLoopList, #9742), or the client runtime.</summary>
         static bool OursByName(string rel)
         {
             if (NamedOurs(rel) || ClientFile(rel)) return true;
@@ -457,7 +457,7 @@ namespace Thornswood
                 if (rel.Equals(w, StringComparison.OrdinalIgnoreCase)) return true;
             foreach (string m in MadeInGame)
                 if (rel.Equals(m, StringComparison.OrdinalIgnoreCase)) return true;
-            return false;
+            return HandLoopList.Has(rel);
         }
 
         /// <summary>

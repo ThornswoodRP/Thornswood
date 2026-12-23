@@ -277,7 +277,7 @@ a = craftAnswer(4, row('ThornswoodRecipeTomeFlames'));
 yes('3 nobody with no profession writes one', a.refusal === 'no profession');
 
 // ----------------------------------------------------- 4. the makers list
-const waiting = JSON.parse(read('scripts/dev/Check-Makers.waiting.json'));
+const waiting = require('../../scripts/dev/Check-Makers.js').waitingList(path.join(__dirname, '..', '..'));
 yes('4 nothing on the makers waiting list waits on #4672 any more',
     waiting.items.every(function (e) { return e.issue !== '#4672'; }));
 function waits(desc) { return waiting.items.filter(function (e) { return e.desc === desc; })[0]; }

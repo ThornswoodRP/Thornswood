@@ -360,6 +360,7 @@
   "ThornswoodRecipeGiantClothesUnfitted": {"Rank":"advanced","Why":"unfitted Giant Clothes, four Leather and two Leather Strips, the largest of the three pieces: advanced. Patrick, 22 Dec 2026, A on q-9760-missing-ingredients (#9760)."},
   "ThornswoodRecipeGiantLegwrapsUnfitted": {"Rank":"novice","Why":"unfitted Giant Legwraps, two Leather and a Leather Strip: novice. Patrick, 22 Dec 2026, A on q-9760-missing-ingredients (#9760)."},
   "ThornswoodRecipeGiantBracersUnfitted": {"Rank":"novice","Why":"unfitted Giant Bracers, a Leather and a Leather Strip: novice. Patrick, 22 Dec 2026, A on q-9760-missing-ingredients (#9760)."},
+  "ThornswoodRecipeSoulGemBlackFilled": {"Rank":"master","Why":"a filled black soul gem from one empty black, master: the last step of the black gem (#9760), the gem the restored book's top armour and weapon rows ask for."},
   "ThornswoodRecipeRollOfPaper": {"Rank":"novice","Why":"one linen wrap makes one roll, the loom's novice cotton pattern (#8423)."},
   "ThornswoodRecipeInkwell": {"Rank":"novice","Why":"one charcoal makes one inkwell, novice kiln work (#8423)."},
   "ThornswoodRecipeTomeFlames": {"Rank":"novice","Why":"Spell Tome: Flames: novice Destruction in the College's book (SPELLS in game/gamemode/progression.ts) (#4672)."},

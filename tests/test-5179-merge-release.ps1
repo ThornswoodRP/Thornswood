@@ -654,32 +654,87 @@ try {
     # (22 runs cancelled in a row on 12 Nov). GitHub keeps the newest waiting.
     # On the release job (#5191), after the content job finds the box's build.
     Yes '  in the release environment, on main only, after the box''s content build is found, one run at a time, a newer merge waiting for the run in progress (#6008)' ($wf -match '(?m)^\s+environment: release\s*$' -and $wf.Contains("if: `${{ github.ref == 'refs/heads/main' && ") -and $wf -match '(?m)^\s+needs: content\s*$' -and $wf -match '(?m)^\s+group: merge-release\s*$' -and $wf -match '(?m)^\s+cancel-in-progress: false\s*$' -and $wf -notmatch '(?m)^\s+cancel-in-progress: true\s*$')
-    # GitHub refuses the run's token a tag on a commit whose workflow files
-    # differ from main's (probe runs 41375894899 and 41376016183, #5398), so
-    # a merge main has moved past is published only when its workflow files
-    # are still main's; otherwise the run of main's newest merge carries it.
-    $newestAt = $wf.IndexOf('- name: Is this a merge that can still be tagged'); $publishAt = $wf.IndexOf('- name: Publish the Release')
-    # Five steps wait on it: the Release, main's held package and its tag
-    # (kept and made only for a Release that is out), and the two
+    # GitHub refuses the run's token a tag on a commit with a workflow file
+    # that is on no branch (#5398, measured whole for #10042). So the first
+    # step holds the merge's files on the branch release-build, before
+    # anything is built, and the tag is made at the end whatever main did.
+    $holdAt = $wf.IndexOf('- name: Hold this merge''s workflow files on the branch release-build'); $buildAt = $wf.IndexOf('- name: Write the notes from the merged pull requests')
+    $tagStepAt = $wf.IndexOf('- name: Put the release''s tag on this merge'); $publishAt = $wf.IndexOf('- name: Publish the Release')
+    # The build is one step of the workflow itself, its action not yet written in.
+    $own = [IO.File]::ReadAllText((Join-Path $Repo '.github/workflows/merge-release.yml')).Replace("`r", '')
+    Yes 'the merge''s workflow files are held on a branch before anything is built, and nothing is built without that' ($holdAt -gt 0 -and $buildAt -gt $holdAt -and
+        $own.Contains("        id: build`n        if: `${{ steps.hold.outputs.held == 'yes' }}`n        uses: ./.github/actions/build-release`n"))
+    # Five steps wait on the tag: the Release, main's held package and its
+    # tag (kept and made only for a Release that is out), and the two
     # Deployments.
-    $newestStep = if ($newestAt -gt 0 -and $publishAt -gt $newestAt) { $wf.Substring($newestAt, $publishAt - $newestAt) } else { '' }
-    Yes 'main''s newest merge is published' ($newestAt -gt 0 -and $publishAt -gt $newestAt -and
-        $wf.Contains('gh api "repos/$($env:GITHUB_REPOSITORY)/commits/main" --jq .sha') -and $wf.Contains('if ([string]$head -eq $env:RELEASE_SHA) { Take-Number }') -and
-        ([regex]::Matches($wf, [regex]::Escape("if: `${{ steps.newest.outputs.release == 'yes'"))).Count -eq 5)
-    Yes '  and so is a merge main moved past, only when no workflow file differs between it and main, and fewer than 300 files do' ($newestStep.Contains('compare/$($env:RELEASE_SHA)...$head') -and
-        $newestStep.Contains("Where-Object { `$_ -like '.github/workflows/*' }") -and $newestStep.Contains('if ($files.Count -lt 300 -and -not $flows.Count) {'))
-    # A hotfix counts numbers too (#9810): the tag is made first, GitHub makes
-    # a tag once, and the run that finds its number gone releases nothing.
-    Yes '  and only once its tag is made on it: a run whose number a hotfix took starts a run of main''s newest merge and releases nothing' (
-        $newestStep.Contains('-f "ref=refs/tags/$($env:TAG)" -f "sha=$($env:RELEASE_SHA)"') -and $newestStep.Contains("-notmatch 'Reference already exists'") -and
-        ([regex]::Matches($newestStep, "Value 'release=yes'")).Count -eq 1 -and $wf.Contains('gh release create $env:TAG --draft --prerelease --verify-tag'))
-    # A merge outside the paths above starts no run, so it cancels nothing and
-    # releases nothing: the site fix #5451 was built and dropped that way on
-    # 2 Nov. The run main moved past starts one of main's newest merge, and
-    # fails when it cannot, rather than leave the change unreleased.
-    Yes '  and starts a run of main''s newest merge, which releases its changes, or fails' ($newestStep.Contains('gh workflow run merge-release.yml --repo $env:GITHUB_REPOSITORY --ref main') -and
-        $newestStep -match 'if \(\$LASTEXITCODE -ne 0\) \{ Write-Host "::error::[^"]*"; exit 1 \}' -and
-        $wf -match '(?m)^\s+actions: write\s*$' -and $wf -match '(?m)^  workflow_dispatch:\s*$')
+    Yes 'the tag is made after the build and before the Release goes out, and five steps wait on it' ($tagStepAt -gt $buildAt -and $publishAt -gt $tagStepAt -and
+        ([regex]::Matches($wf, [regex]::Escape("if: `${{ steps.tagged.outputs.release == 'yes'"))).Count -eq 5 -and $wf.Contains('gh release create $env:TAG --draft --prerelease --verify-tag'))
+    Yes 'nothing compares this merge''s workflow files with main''s any more' (-not $wf.Contains('.github/workflows/*'))
+    Yes 'the run may start another of main''s newest merge' ($wf -match '(?m)^\s+actions: write\s*$' -and $wf -match '(?m)^  workflow_dispatch:\s*$')
+    # Both steps run as GitHub runs them, over a stand-in gh that answers
+    # each call by what it asks for and writes down what it was asked.
+    function StepText([string]$Name) {
+        $ls = $wf -split "`r?`n"; $out = @(); $in = $null
+        $r = [array]::IndexOf($ls, ($ls | Where-Object { $_.Trim() -ceq "- name: $Name" } | Select-Object -First 1))
+        if ($r -lt 0) { return '' }
+        while ($r -lt $ls.Count -and $ls[$r] -notmatch '^\s+run: \|\s*$') { $r++ }
+        for ($i = $r + 1; $i -lt $ls.Count; $i++) {
+            if ($ls[$i] -match '^\s*$') { $out += ''; continue }
+            $lead = $ls[$i].Length - $ls[$i].TrimStart().Length
+            if ($null -eq $in) { $in = $lead }
+            if ($lead -lt $in) { break }
+            $out += $ls[$i].Substring($in)
+        }
+        return ($out -join "`n")
+    }
+    $mine = 'a' * 40; $newer = 'b' * 40
+    $refusal = 'gh: Resource not accessible by integration (HTTP 403)'
+    function RunStep([string]$Name, [hashtable]$Say) {
+        $w = Join-Path $tmp ('gh-step-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)); New-Item -ItemType Directory -Force -Path $w | Out-Null
+        $out = Join-Path $w 'output'; $sum = Join-Path $w 'summary'; $log = Join-Path $w 'asked'
+        foreach ($f in $out, $sum, $log) { Put $f '' }
+        $gh = @'
+function gh {
+  $line = $args -join ' '
+  Add-Content -LiteralPath $env:STEP_ASKED -Value $line
+  $say = $env:STEP_SAY | ConvertFrom-Json -AsHashtable
+  $key = if ($line -match 'matching-refs/heads/release-build') { 'there' } elseif ($line -match '--method (POST|PATCH)') { 'write' } elseif ($line -match 'commits/main') { 'main' } elseif ($line -match '^workflow run') { 'start' } else { throw "not a call the stand-in knows: $line" }
+  $a = $say[$key]
+  if ($null -eq $a) { throw "nobody expected this call: $line" }
+  $global:LASTEXITCODE = [int]$a[0]
+  if ($a[0] -ne 0) { Write-Error ([string]$a[1]) -ErrorAction Continue } else { $a[1] }
+}
+'@
+        $file = Join-Path $w 'step.ps1'
+        Put $file ("`$ErrorActionPreference = 'stop'`n" + $gh + "`n" + (StepText $Name) + "`nif ((Test-Path -LiteralPath variable:\LASTEXITCODE)) { exit `$LASTEXITCODE }`n")
+        $set = @{ GITHUB_OUTPUT = $out; GITHUB_STEP_SUMMARY = $sum; GITHUB_REPOSITORY = 'O/R'; RELEASE_SHA = $mine; TAG = 'build-1.3.9'; STEP_ASKED = $log; STEP_SAY = ($Say | ConvertTo-Json -Compress) }
+        $old = @{}; foreach ($k in $set.Keys) { $old[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $set[$k]) }
+        try { $said = & (Get-Process -Id $PID).Path -NoProfile -command ". '$file'" 2>&1 | Out-String; $code = $LASTEXITCODE }
+        finally { foreach ($k in $old.Keys) { [Environment]::SetEnvironmentVariable($k, $old[$k]) } }
+        return [pscustomobject]@{ Code = $code; Said = $said; Out = [IO.File]::ReadAllText($out).Trim(); Asked = [IO.File]::ReadAllText($log) }
+    }
+    $hold = 'Hold this merge''s workflow files on the branch release-build'
+    $r = RunStep $hold @{ there = @(0, 'refs/heads/release-build'); write = @(0, $mine) }
+    Yes ('  the branch is moved to this merge, whatever it was on, and main is not asked about' + $(if ($r.Code) { ': ' + $r.Said })) ($r.Code -eq 0 -and $r.Out -ceq 'held=yes' -and $r.Asked.Contains("--method PATCH repos/O/R/git/refs/heads/release-build -f sha=$mine -F force=true"))
+    $r = RunStep $hold @{ there = @(0, 'refs/heads/release-build-old'); write = @(0, $mine) }
+    Yes '  and made when it is not there, a longer name beside it not taken for it' ($r.Code -eq 0 -and $r.Out -ceq 'held=yes' -and $r.Asked.Contains("--method POST repos/O/R/git/refs -f ref=refs/heads/release-build -f sha=$mine"))
+    $r = RunStep $hold @{ there = @(0, 'refs/heads/release-build'); write = @(1, $refusal); main = @(0, $newer); start = @(0, '') }
+    Yes '  files on no branch any more: a run of main''s newest merge is started, and nothing is built' ($r.Code -eq 0 -and $r.Out -ceq 'held=no' -and $r.Asked.Contains('workflow run merge-release.yml --repo O/R --ref main'))
+    $r = RunStep $hold @{ there = @(0, 'refs/heads/release-build'); write = @(1, $refusal); main = @(0, $newer); start = @(1, 'no') }
+    Yes '  and it fails when that run cannot be started' ($r.Code -eq 1 -and -not $r.Out)
+    $r = RunStep $hold @{ there = @(0, 'refs/heads/release-build'); write = @(1, $refusal); main = @(0, $mine) }
+    Yes '  a refusal on main''s own tip is an error, never a run started again' ($r.Code -eq 1 -and -not $r.Out -and $r.Said -match 'could not be put on')
+    $r = RunStep $hold @{ there = @(0, 'refs/heads/release-build'); write = @(1, 'gh: Server Error (HTTP 502)'); main = @(0, $newer) }
+    Yes '  and so is any other answer' ($r.Code -eq 1 -and -not $r.Out)
+    # A hotfix counts numbers too (#9810): GitHub makes a tag once, and the
+    # run that finds its number gone releases nothing.
+    $put = 'Put the release''s tag on this merge'
+    $r = RunStep $put @{ write = @(0, $mine) }
+    Yes '  the tag is asked for on this merge, with no look at where main is' ($r.Code -eq 0 -and $r.Out -ceq 'release=yes' -and $r.Asked.Trim() -ceq "api --method POST repos/O/R/git/refs -f ref=refs/tags/build-1.3.9 -f sha=$mine --jq .object.sha")
+    $r = RunStep $put @{ write = @(1, 'gh: Reference already exists (HTTP 422)'); start = @(0, '') }
+    Yes '  a number a hotfix took starts a run of main''s newest merge and releases nothing' ($r.Code -eq 0 -and $r.Out -ceq 'release=no' -and $r.Asked.Contains('workflow run merge-release.yml'))
+    $r = RunStep $put @{ write = @(1, $refusal) }
+    Yes '  and any other refusal is an error' ($r.Code -eq 1 -and -not $r.Out -and $r.Said -match 'could not be made on')
     $notes = $wf.IndexOf('Collect-ReleaseNotes.ps1'); $build = $wf.IndexOf('Build-Launcher.ps1 -Root')
     Yes 'the notes are written before anything is built, and "none" from every pull request is the one line' ($notes -gt 0 -and $build -gt $notes -and $wf.Contains('if ($rc -eq 3)') -and $wf.Contains("QUIET_NOTE: 'Various bug fixes and improvements'"))
     # The notes step itself, run the way GitHub runs a pwsh step: its text
@@ -772,7 +827,7 @@ try {
     $tagAt = $wf.IndexOf('- name: Tag main''s package for the approval (main-<tag>)')
     Yes '  and its tag main-<tag> is made on this merge as the package is kept, the tag promote-main.yml publishes on' ($tagAt -gt $keepAt -and $keepAt -gt 0 -and
         $wf.Contains('-f "ref=refs/tags/main-$($env:TAG)" -f "sha=$($env:RELEASE_SHA)"') -and
-        $wf.Substring($tagAt, 200).Contains("if: `${{ steps.newest.outputs.release == 'yes' && steps.files.outputs.held != '' }}"))
+        $wf.Substring($tagAt, 200).Contains("if: `${{ steps.tagged.outputs.release == 'yes' && steps.files.outputs.held != '' }}"))
     Yes 'every file of the Release is attested, by a pinned action' ($wf -match 'uses: actions/attest-build-provenance@[0-9a-f]{40} # v' -and $wf.Contains('subject-path: ${{ steps.files.outputs.subjects }}') -and
         $wf -match '(?m)^\s+id-token: write\s*$' -and $wf -match '(?m)^\s+attestations: write\s*$')
     Yes 'a merge that changed nothing publishes nothing' ($wf.Contains("release=") -and ([regex]::Matches($wf, [regex]::Escape("if: `${{ steps.changed.outputs.release == 'yes' }}"))).Count -ge 4)
@@ -786,10 +841,10 @@ try {
     $appPaths = @(@('site/server.js', 'site/lib/**', 'site/public/**', 'site/data/site/**', 'bot/bot.py', 'bot/bot_*.py', 'bot/dev-channel.txt', 'bot/news-channel.txt', 'bot/staff-channel.txt', 'bot/requirements.txt', 'bot/assets/join-card.png',
         'voice/voice-server.js', 'voice/headlines.js', 'scripts/vps/Server-Log.js', 'scripts/release/App-Part.ps1') | Where-Object { $wf -notmatch ("(?m)^\s+- '" + [regex]::Escape($_) + "'\s*$") })
     Yes ('  and a merge that changes one of their files starts it' + $(if ($appPaths) { ': not ' + ($appPaths -join ', ') } else { '' })) ($appPaths.Count -eq 0)
-    Yes 'dev gets a Deployment only when a part dev runs changed' ($wf.Contains("if: `${{ steps.newest.outputs.release == 'yes' && steps.changed.outputs.dev == 'yes' }}") -and
+    Yes 'dev gets a Deployment only when a part dev runs changed' ($wf.Contains("if: `${{ steps.tagged.outputs.release == 'yes' && steps.changed.outputs.dev == 'yes' }}") -and
         $wf.Contains("`$dev = @(`$changed | Where-Object { `$_ -notin 'site', 'discord' })"))
     Yes 'the site and the bot each get a Deployment of their own with the part beside the tag' ($wf.Contains("`$where = @{ site = 'Site'; discord = 'Discord bot' }") -and
-        $wf.Contains('payload = [ordered]@{ release = $env:TAG; part = $part }') -and $wf.Contains("if: `${{ steps.newest.outputs.release == 'yes' && steps.changed.outputs.apps != '' }}"))
+        $wf.Contains('payload = [ordered]@{ release = $env:TAG; part = $part }') -and $wf.Contains("if: `${{ steps.tagged.outputs.release == 'yes' && steps.changed.outputs.apps != '' }}"))
     # The tables the gamemode reads (#5191) ride the gamemode part.
     Yes 'the gamemode part carries gamemode-tables.zip, zipped by App-Part.ps1, in the compare and the signed Release' ($wf.Contains('./scripts/release/App-Part.ps1 -Part tables -Out $tables') -and
         $wf.Contains('-Part gamemode -Files $gm, $stamp, $tables -BotFiles') -and $wf.Contains('-Part gamemode -Files $env:GAMEMODE, $env:STAMP, $env:TABLES -BotFiles') -and

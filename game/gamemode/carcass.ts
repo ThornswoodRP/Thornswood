@@ -59,22 +59,23 @@ function createCarcassWork(env) {
     bears, bull elk, horses, sabre cats and chaurus 3; cows 4; cave and snow
     bears, horkers and trolls 5; mammoths 7. The rest are placed beside the
     animal nearest their size: the spiders by their three sizes, the netch,
-    the ash hopper, the huskies with the dogs and the white stag with the elk.
-    The ghosts whose remains a Hunter works (#9760) are people's races, put
-    with the bull elk at 3.
+    the ash hopper, the huskies with the dogs, the boar with the deer and the
+    white stag with the elk. The ghosts whose remains a Hunter works (#9760)
+    are people's races, put with the bull elk at 3.
   */
   const SIZE_BY_RACE = {
     ChickenRace: 1, OR_ChickenRace: 1, HareRace: 1, SkeeverRace: 1, SkeeverWhiteRace: 1, MudcrabRace: 1,
     SlaughterfishRace: 1, FrostbiteSpiderRace: 1, DLC2AshHopperRace: 1,
+    ccBGSSSE001_MudcrabRaceFlamingPot: 1, ccBGSSSE001_MudcrabRaceFrenzied: 1,
     DeerRace: 2, DLC1DeerGlowRace: 2, WolfRace: 2, FoxRace: 2, GoatRace: 2, EE_GoatAnimalRace01: 2,
     DogRace: 2, DogCompanionRace: 2, DLC1HuskyBareRace: 2, DLC1HuskyArmoredRace: 2,
     DLC1HuskyBareCompanionRace: 2, DLC1HuskyArmoredCompanionRace: 2, FrostbiteSpiderRaceLarge: 2,
-    DLC1ChaurusHunterRace: 2, DLC2NetchCalfRace: 2,
+    DLC1ChaurusHunterRace: 2, DLC2NetchCalfRace: 2, DLC2BoarRace: 2,
     BearBrownRace: 3, ElkRace: 3, WhiteStagRace: 3, HorseRace: 3, CartHorseRace: 3, SabreCatRace: 3,
     SabreCatSnowyRace: 3, DLC1SabreCatGlowRace: 3, ChaurusRace: 3, ChaurusReaperRace: 3,
     DLC1_BF_ChaurusRace: 3, DLC2ExpSpiderBaseRace: 3, ZWJ_Polymorph68_GiantMudcrabRace: 3,
     CowRace: 4, FrostbiteSpiderRaceGiant: 4, DLC2NetchRace: 4,
-    BearBlackRace: 5, BearSnowRace: 5, HorkerRace: 5, TrollRace: 5, TrollFrostRace: 5,
+    BearBlackRace: 5, BearSnowRace: 5, HorkerRace: 5, ccBGSSSE001_HorkerRaceVampire: 5, TrollRace: 5, TrollFrostRace: 5,
     DLC1TrollRaceArmored: 5, DLC1TrollFrostRaceArmored: 5,
     MammothRace: 7,
     // A ghost's remains (#9760) are a person's size: the races of Skyrim's

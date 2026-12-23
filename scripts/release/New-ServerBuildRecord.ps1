@@ -331,6 +331,8 @@ foreach ($rel in @($sums.Keys | Sort-Object)) {
   $files[$rel] = [ordered]@{ 'sha256' = $sums[$rel]; 'bytes' = (Get-Item -LiteralPath (Join-Path $Dist ($rel -replace '/', '\'))).Length; 'commit' = $commit }
 }
 
+# Nothing here is of the day it is written, so recording one build twice gives
+# the same record, byte for byte (#4600), as New-ClientBuildRecord.ps1's does.
 $rec = [ordered]@{
   '_note'   = 'What the server in this release is, and the source it was built from: every file the fork builds into it, by hash, and the one fork commit (scripts\deploy\ServerBuild.ps1 says which files). sha256 is the binary''s. Export-ServerPayload, Publish-Server, Deploy-Server and the installer refuse any server file that is not this. Regenerate with scripts\release\New-ServerBuildRecord.ps1 after every rebuild.'
   'binary'  = 'scam_native.node'
@@ -345,7 +347,6 @@ $rec = [ordered]@{
     'upstreamBase' = $base
   }
   'files'    = $files
-  'recorded' = (Get-Date).ToString('yyyy-MM-dd')
 }
 if ($lightPlugins) { $rec['lightPlugins'] = $true }
 

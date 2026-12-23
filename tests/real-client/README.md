@@ -54,8 +54,10 @@ screenshot, and under `game\` the game's own logs that the run's game wrote
 logs beside it), which the next game start writes over. `-Root` names another install (the default is
 the install `scripts\release\Where.ps1 Install` finds, with the launcher the
 setup put in `%LOCALAPPDATA%\Thornswood\current`), `-Steps` another list, and `-Publish` puts
-the run on a draft Release of its own, `real-client-<run>`, and a line on the
-newest Dev Deployment that links it. A build's own Release cannot take it,
+the run on a draft Release of its own, `real-client-<run>`, named for the Dev
+build it ran and made at that build's commit. It writes nothing on the Dev
+Deployment, whose statuses only the box writes and every reader takes as the
+box's (#9864). A build's own Release cannot take it,
 because Releases here are immutable once published. A draft makes no tag and
 only the team sees it, and the ten newest runs are kept. It ends 0 only when every step passed.
 
@@ -149,9 +151,13 @@ first step that fails, after a screenshot named `fail-<step>`.
 | `{"do":"face","what":"ref","ref":"a9d96:Skyrim.esm","stay":true,"up":256}` | with `stay` the character does not move: it turns where it stands to look at that reference, `up` units above its spot (0 when not given), and the note says how far off it is and the heading and pitch it turned to. For a picture of something the character cannot be moved to (#7480). One in another world space fails the step. |
 | `{"do":"refs","refs":["a9d96:Skyrim.esm"],"label":"..."}` | what the game holds for each reference, what the console's `getdisabled` and `getopenstate` would say, since the console is switched off on Thornswood: disabled, open state (0 none, 1 open, 2 opening, 3 closed, 4 closing), 3D loaded, deleted, locked, base, spot, angle, scale, cell and distance, with what is under the crosshair and where the character stands, written as a `{"t":"refs",...}` line. Read on the first update in the world; it passes either way, and a reference not in the load order is a row that says so. With `"nodes":["DoorLeft"]` each reference whose 3D is loaded also gets those nodes of its model, read with the game's NetImmerse: whether the node is there, its scale, and its spot in the world and in its parent. `helgen-gate.json` is the Helgen gates (#7480): it reads from where `/tp helgen keep` puts the character, since the gates' 3D is loaded there. |
 | `{"do":"refs","refs":["bbf6a:CFTO.esp"],"near":96,"up":132}` | as a refs step, and each row also gets the actor nearest the reference's spot raised `up` units, within `near` units: its id (one from ff000000 up is a copy this game spawned, not a placed reference), base, spot, how far off that spot, and what the game says it is doing: sit state (0 not sitting, 2 wants to sit, 3 sitting, 4 wants to stand), the furniture it uses, its AI package, its linked reference and whether its AI is on. A reference that is an actor gets those of its own as well. `driver-seat.json` reads Bjorlam's seat this way (#8934). |
+| `{"do":"weather","form":"c8220:Skyrim.esm","label":"rain"}` | the game has that weather on: the step forces it on this machine with the game's own ForceActive, as the server's sky does, and it holds until the server sends the next sky. Without `form` it reads the weather on and passes. Either way it writes a `{"t":"weather",...}` line naming the weather on. `map-weather.json` opens the world map under a clear sky and under a rainstorm from one spot this way (#9497). `madena-facing.json` reads where Madena faces in the White Hall over a minute and a half (#9511). |
 | `{"do":"face","what":"crop","forms":["bcf48:Skyrim.esm"]}` | as a face step, before the nearest placed reference within 4000 units of any of those bases, a crop plot (#7472). With `"other": true` it passes over a plot an earlier face step stood before. |
 | `{"do":"watch","what":"activate","ms":2500,"form":"64b3f:Skyrim.esm","label":"..."}` | a measurement of the press since the step before (its key) on the plot the last crop face step stood before: whether this game sent the activation for it, whether the game holds it picked, what is under the crosshair, and how many of `form` are in the pack, written as a `{"t":"watch","what":"activate",...}` line. It passes either way, and fails only with no crop faced. |
 | `{"do":"watch","what":"bones","race":"Falmer","from":"NPC Pelvis [Pelv]","nodes":["NPC LoinCloth_F_04"],"above":-10,"jump":15,"every":1000,"shots":3,"ms":60000}` | a measurement of the creatures of that race in the character's cell for `ms` (#8603, `falmer-skirts.json`): on every update each named node against the `from` node, how far above it (`up`), ahead of it (`fwd`) and to its right (`side`) in the creature's own heading. A node that rises above `above` or moves more than `jump` units in one update writes a `{"t":"bones-event",...}` line with the creature's animation state and the last animation events the game sent for it, and the first `shots` of those ask for a picture, two seconds apart. Each creature gets a `bones-sample` line every `every` ms and one `bones` line at the end with the lowest, highest and mean height of each node. It passes either way. An empty `race` reads every actor in the cell, and only the character's own cell is read: `driver-seat.json` stands inside Bjorlam's cell for it (#8934). |
+| `{"do":"face","what":"actor","ref":"1aa62:Skyrim.esm","out":90,"up":90}` | (or `"name":"Werewolf"` for the nearest living actor in the character's cell whose name holds that, as a creature `/spawn` made is found) the character stands `out` units (90 when not given) from the actor on the side it is on, in first person, turned to it and looking at `up` units above its feet (90 when not given), as somebody squares up to strike it (#9552). The turn is taken once the move lands, at where the actor stands then. An actor not in the character's cell, or dead, fails the step. A hit watch after it reads this actor's health. |
+| `{"do":"click","button":"left","hold":150}` | Windows accepted a mouse button down, held `hold` ms (150 when not given), and a separate up, with the same focus checks as a key: the left button swings a weapon, and held long enough draws a bow and looses it on the up. The runner presses only a click that is the run's own step, once. |
+| `{"do":"watch","what":"hit","ms":2500,"label":"..."}` | a measurement from the start of the step before (its click) for `ms` (2000 when not given): every blow of the character's the game reported (what it struck, the weapon, the arrow, whether it was a power, sneak or bash attack and whether it was blocked), and the health of the actor the last actor face step stood before, as this game holds it, before the click and at the end, written as a `{"t":"watch","what":"hit",...}` line. It passes either way. `blows.json` is the run for #9552 and #8592; the server's side of each blow is its line in the server log at that time. |
 | `{"do":"wait","for":"running","ms":10000}` | the game kept sending updates for that long with no gap of a second, so the world was not paused (a menu that should leave the world running, #6408). |
 | `{"do":"wait","for":"time","ms":1500}` | that long has gone by. Only before a shot of something the game shows for a moment and gives no event for, like its message when a bed refuses. |
 | `{"do":"end"}` | always; the runner closes the game. |
@@ -296,6 +302,19 @@ steps and inn trip, faces the closest free ordinary chair, bench or stool
 in that room, presses E once, observes sitting for a full minute and then
 uses one movement key to get up. Launch remains an explicitly coordinated
 real-game operation; preparing this file does not run it.
+
+## Blows that take no health
+
+`blows.json` is the measurement for #9552 and #8592, blows on NPCs that take
+no health. It is not added to any automatic run, and runs only on a tick on
+the shared game card. It strikes with real mouse clicks: Jonna in Moorside
+Inn (`/tp morthal inn`) with an Iron Sword and a Hunting Bow, then outside
+Morthal a spawned Restless Draugr and a spawned werewolf with both, godmode
+off and then on, `/heal` before each. Each blow is a click and a hit watch,
+so `results.jsonl` holds what the game reported for it and the target's
+health before and after; the Dev server log holds the server's line for the
+same blow, by its time. Each target is a task, so one that cannot be reached
+leaves the others.
 
 ## A throne's camera
 

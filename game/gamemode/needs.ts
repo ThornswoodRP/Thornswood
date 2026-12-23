@@ -644,7 +644,7 @@
       scripts\dev\Build-WellTable.py, has where they go). Since #1382 that is
       the well bucket, ThornswoodActivatorWellBucket, which the content
       plugin stands beside each well scripts\dev\Build-StationSites.py finds
-      a clear spot at (game\data\station-sites.json, kind well: 18 of the
+      a clear spot at (game\data\station-sites.json, kind well: 17 of the
       30, and why each other one is left out).
       Once somebody fills at a well, that well is done for THEM for one
       in-game day. The game clock runs twenty times real time, so a day is
