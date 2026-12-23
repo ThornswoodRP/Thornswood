@@ -104,9 +104,9 @@
   ls-remote reads them with the gate's deploy key, so a fork's commit is
   never taken. It is laid out and run as a queued merge is (below): in a
   worktree, by main's own scripts, every tool of it as the box's limited
-  account. The branch's plugin and the Last plugin over it are made first, so
-  a kind of station the branch adds has its record to be measured by, and
-  then its sites are measured. The chain does not run, nothing is kept, and
+  account. The branch's plugin, the catalogue in the branch's load order and
+  the Last plugin over both are made first, so a kind of station the branch
+  adds has its record to be measured by, and then its sites are measured. The chain does not run, nothing is kept, and
   game\data\station-sites.json alone comes back in -Out.
 
   A MERGE THE QUEUE HOLDS (-Queued <commit>, #6879). Patrick's A on #6879
@@ -426,7 +426,12 @@ if ($built) {
         if ($Branch) {
             # The build laid is main's: the branch's own station records, and
             # the Last plugin, whose recipe is held to the plugin it reads.
+            # The Last plugin reads its load order out of the catalogue, and
+            # the one laid is in that build's order, so the catalogue is made
+            # again in the branch's order first, as a build does (ORDER,
+            # above). Without it a plugin new to the order was not read.
             Invoke-Step 'scripts/mods/Add-ContentRecords.py' @('--masters', '{data}', '--plugins', '{plugins}') 'Nothing was measured.'
+            Invoke-Step 'scripts/dev/Build-NpcPopulation.py' @('--settings', '{settings}') 'Nothing was measured.'
             Invoke-Step 'scripts/mods/Build-LastPlugin.py' @('--data', '{data}') 'Nothing was measured.'
         }
         Invoke-Step 'scripts/dev/Build-StationSites.py' @('--data', '{data}') 'The plugin was not built and nothing was measured.'

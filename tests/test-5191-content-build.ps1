@@ -64,10 +64,10 @@
   16. -Stations -Branch (#7190) measures with the station builder of a branch
       not on main yet: only the head of a branch on GitHub, laid out in a
       checkout of its own, every tool as the limited account, over the newest
-      build of main kept here, with the branch's own plugin and Last plugin
-      made first. The table alone comes back and nothing is kept. A source
-      the chain also writes stays the branch's. A commit that heads no
-      branch, and -Branch without -Stations or with -Queued, stop before any
+      build of main kept here, with the branch's own plugin, the catalogue
+      in its load order and the Last plugin made first. The table alone
+      comes back and nothing is kept. A source the chain also writes stays
+      the branch's. A commit that heads no branch, and -Branch without -Stations or with -Queued, stop before any
       tool runs.
   13. Every file of the build is the bytes git holds at the build's commit,
       not the checkout's copy: a file committed LF that the checkout holds
@@ -462,12 +462,13 @@ try {
     $before16 = & $builds16
     $r16 = Run -Stations -Branch $branch
     if ($r16.Code -ne 0) { Write-Host $r16.Text }
-    Yes '16 a branch''s station builder measures before it merges: its plugin, the Last plugin over it, then its sites, and no chain' (
+    Yes '16 a branch''s station builder measures before it merges: its plugin, the catalogue in its order, the Last plugin, then its sites, and no chain' (
         $r16.Code -eq 0 -and ($r16.Calls -join '|') -eq (@('limited dev scripts/mods/Add-ContentRecords.py --masters {data} --plugins {plugins}',
+                'limited dev scripts/dev/Build-NpcPopulation.py --settings {settings}',
                 'limited dev scripts/mods/Build-LastPlugin.py --data {data}', 'limited dev scripts/dev/Build-StationSites.py --data {data}') -join '|'))
     $tree16 = Join-Path $co ('worktrees/branch-' + $branch.Substring(0, 12))
     Yes '16   every tool runs from the branch''s own checkout, as the limited account' (
-        $script:froms.Count -eq 3 -and -not @($script:froms | Where-Object { $_.Replace('\', '/') -ne $tree16.Replace('\', '/') }).Count)
+        $script:froms.Count -eq 4 -and -not @($script:froms | Where-Object { $_.Replace('\', '/') -ne $tree16.Replace('\', '/') }).Count)
     Yes '16   over the tables of main''s newest build, and it says which build and which commit' (
         [IO.File]::ReadAllText((Join-Path $out 'game/data/station-sites.json')) -eq ('sites over ' + $x16) -and
         ($r16.Lines -contains "MEASURED $($newest16.Name)") -and ($r16.Lines -contains "FROM $branch"))
