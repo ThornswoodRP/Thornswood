@@ -113,7 +113,9 @@ WHAT HOLDS A SPOT CLEAR, the same measure as the woodworking benches:
   cobweb is not in the way: nobody bumps into one. Larger
   statics and anything over 600 units on a side are the navmesh's to answer
   for. Thornswood-Content.esp's own placements of these four stations are not
-  obstacles: they are what this places.
+  obstacles: they are what this places. Nor is anything Thornswood-Last.esp
+  switches off (the floor items, the hold-only plants and ores outside their
+  hold, Elysium Estate's displays): the game never has it (#4673).
 
   A kiln stands at least 1,000 units from every woodworking bench (#2337).
 
@@ -122,7 +124,10 @@ WHAT HOLDS A SPOT CLEAR, the same measure as the woodworking benches:
   must change nothing in the game: either a plugin after the content plugin
   carries the same record, so the copy never wins, or the record that wins
   without the content plugin is Bethesda's own, field for field. A spot in a
-  cell a mod changes is refused, so the copy never undoes a mod's edit.
+  cell a mod changes is refused, so the copy never undoes a mod's edit. A
+  site that says stand: 'server' is stood by the server at start instead
+  (#6893), and only where the plugin cannot place: a cell of a plugin that
+  is not one of its masters, or one a mod before it changes (#4673).
 
 WHAT IT READS. The collection's plugins in game\\data\\last-plugin.json's load
 order, from --data, and from the repository's Thornswood-Content.esp only the
@@ -531,8 +536,10 @@ SITES = {
                      'anchors': ['c6e44:Skyrim.esm'], 'ref': 0x18170},
     'gem-solitude': {'kind': 'gem', 'where': 'Sybille Stentor\'s rooms, the Blue Palace, Solitude',
                      'room': '16a04:Skyrim.esm', 'anchors': ['c6c95:Skyrim.esm'], 'ref': 0x18171},
+    # Embers XD.esp changes Wuunferth's quarters before the content plugin, so
+    # the server stands this one (#4673).
     'gem-windhelm': {'kind': 'gem', 'where': 'Wuunferth\'s quarters, the Palace of the Kings, Windhelm',
-                     'room': '97299:Skyrim.esm', 'anchors': ['d643b:Skyrim.esm'], 'ref': 0x18172},
+                     'room': '97299:Skyrim.esm', 'anchors': ['d643b:Skyrim.esm'], 'ref': 0x18172, 'stand': 'server'},
     'gem-riften': {'kind': 'gem', 'where': 'Wylandriah\'s quarters, Mistveil Keep, Riften', 'room': '16bd2:Skyrim.esm',
                    'anchors': ['c6fbe:Skyrim.esm'], 'ref': 0x18173},
     'gem-markarth': {'kind': 'gem', 'where': 'Calcelmo\'s quarters, Understone Keep, Markarth', 'room': '16df2:Skyrim.esm',
@@ -547,7 +554,8 @@ SITES = {
                        'room': '1380f:Skyrim.esm', 'anchors': ['86d3e:Skyrim.esm'], 'ref': 0x18178},
     # Cooking pots (#6893): beside the room's own cooking scenery, or its
     # fireplace. room: the inn's cell. stand: 'server' where the content
-    # plugin cannot place into that cell, which the builder checks.
+    # plugin cannot place into that cell (a cell of a plugin that is not one
+    # of its masters, or one a mod before it changes), which the builder checks.
     # The Forsworn's hagraven altar (#8583): beside the skeever's head the
     # hagravens set out by the cave's water, or else the bones over the
     # hagraven's hut by the boss chest (read on the box, CellRefs, 21 Dec).
@@ -1229,6 +1237,13 @@ def main():
     # wreckage (#8415) is placed new, where a scrap piece lay in a Dwarven
     # ruin's room; no station is measured there, and one that is stops below.
     sacks = {row['ref'] for row in (lo_doc.get('scenerySacks') or {}).get('opened', [])}
+    # What Thornswood-Last.esp switches off, the floor items (#3077), the
+    # hold-only plants and ores outside their hold (#3150) and Elysium
+    # Estate's displays (#8759), is never in the game: the server's reader
+    # never makes an initially disabled reference. So none of it is in a
+    # station's way (#4673: a pair of shoes on Falion's floor in Morthal, the
+    # bottles on the Jarl of Falkreath's shelf, counted as solid).
+    last_off = set()
     wreckage = {row['ref']: row['cell'] for row in (lo_doc.get('dwemerWreckage') or {}).get('wreckage', [])}
     for n in OURS_AFTER:
         # Made in the Data folder from its recipe since #2791 (own_plugins.py).
@@ -1272,6 +1287,7 @@ def main():
                     seen_gate = True
                     continue
                 off += 1
+                last_off.add(desc)
                 continue
             named.append(desc or '%08X (its own)' % fid)
         if named:
@@ -1384,7 +1400,7 @@ def main():
         return 1
     scan = Scan(plugins, world, keys, regions, interiors, set())
     gate = CellGate(order, args.data, scan, plugins)
-    skip = {k for k, x in scan.refs.items() if k[0] == OWN and x['base'] in station_bases}
+    skip = {k for k, x in scan.refs.items() if k[0] == OWN and x['base'] in station_bases} | {key_of(d) for d in last_off}
 
     rows = {}
     taken = {}   # space -> the stations already chosen
@@ -1938,7 +1954,12 @@ def search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip, chai
         if s.get('stand') == 'server':
             # The server stands it (#6893), and only because the plugin cannot:
             # measured here, so a cell the plugin could take gets the plugin's.
-            if ok or not words.endswith('which is not a master of the content plugin'):
+            # The plugin cannot place into a cell of a plugin that is not one of
+            # its masters, nor into one a mod before it changes, since its copy
+            # of that cell would undo the mod's edit (#4673: Embers XD.esp
+            # changes Wuunferth's quarters in the Palace of the Kings).
+            if ok or not words.endswith(('which is not a master of the content plugin',
+                                         'changes it before the content plugin')):
                 return ('the server stands it only where the content plugin cannot place, and %s: %s'
                         % (world.desc(ck), words))
             ok, words = True, 'stood by the server at start: %s' % words
