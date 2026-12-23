@@ -121,7 +121,8 @@ function liftFn(name) {
       'holdsDeed', 'idOf', 'jailHoldOf', 'holdsMasterKey', 'nameOf', 'plog',
       // No jail and no road to one in this town, so no guard passes (#5969):
       // game/tests/test-5969-jail-road.js holds that.
-      'var doorIndex = null;\nfunction guardsPass() { return false; }\nfunction hallMoved() { }\n' + parts.filter(Boolean).join('\n') +
+      // No faction's base in a tier copy here (#9587): test-8110-faction-legends.js holds that.
+      'var doorIndex = null;\nfunction guardsPass() { return false; }\nfunction hallMoved() { }\nfunction isCopyBase() { return false; }\n' + parts.filter(Boolean).join('\n') +
       '\nreturn { mayPass: mayPass, waysIn: waysIn, buildingLocked: buildingLocked,' +
       ' lockBuilding: lockBuilding, claimEnded: claimEnded, lockedNow: lockedNow };')(
       mp, BY, OUT, claims,

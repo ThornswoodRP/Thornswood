@@ -256,7 +256,8 @@ class TheTable(unittest.TestCase):
         self.assertEqual(sb['tiers'], [1, 2, 3, 4])
         self.assertEqual([sb['copies'][k]['first'] for k in ('2', '3', '4')], ['214000', '320000', '324000'])
         others = [int(c['first'], 16) for p in real['places'] if p is not sb for c in p['copies'].values()]
-        self.assertLess(max(others), 0x320000)
+        self.assertNotIn(0x320000, others)
+        self.assertNotIn(0x324000, others)
         # The room holds three Forsworn and its hagraven. A kind the tier lists
         # keeps its people, so the Forsworn give way to the designer's ghosts
         # and necromancers above tier 2; the hagraven stands as the boss.
@@ -264,7 +265,23 @@ class TheTable(unittest.TestCase):
         self.assertEqual(sb['enemies']['4'], ['warlock', 'ghost'])
         self.assertEqual({k: v['base'] for k, v in sb['bosses'].items()},
                          {'2': '23ab0:Skyrim.esm', '3': '23ab0:Skyrim.esm', '4': '23ab0:Skyrim.esm'})
-        self.assertEqual(DC.end(real), 0x328000)
+
+    def test_dustmans_cairn_keeps_the_designers_tiers_and_its_legend_is_a_tier_5_copy(self):
+        # #9587, Patrick's "Both" on the page, 23 Dec 2026: the designer's
+        # tiers 1 to 3 stay, open to everybody, and the faction's Legend is the
+        # tier 5 copy. Its tiers 2 and 3 take the two slots left free when the
+        # place was a Legend only, and tier 5 the next past every copy, so no
+        # copy already made moves.
+        real = DC.load()
+        dc = [p for p in real['places'] if p['name'] == "Dustman's Cairn"][0]
+        self.assertEqual(dc['tiers'], [1, 2, 3, 5])
+        self.assertEqual(dc['factions'], ['Companions', 'Silver Hand'])
+        self.assertEqual([dc['copies'][k]['first'] for k in ('2', '3', '5')], ['258000', '25c000', '328000'])
+        self.assertEqual(dc['copies']['5']['cells'], {'1528c:Skyrim.esm': '328000:Thornswood-Content.esp',
+                                                      '2a03a:Skyrim.esm': '328001:Thornswood-Content.esp'})
+        firsts = [int(c['first'], 16) for p in real['places'] for c in p['copies'].values()]
+        self.assertEqual(len(firsts), len(set(firsts)))
+        self.assertEqual(DC.end(real), 0x32c000)
 
     def test_a_tier_added_later_takes_the_next_free_slot_and_nothing_moves(self):
         # #9587: a tier added to a place after copies of later places were
