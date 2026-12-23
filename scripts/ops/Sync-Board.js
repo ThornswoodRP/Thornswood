@@ -56,6 +56,10 @@
 //
 // HOW IT IS RUN.
 //   node scripts/ops/Sync-Board.js --issues 12,34       those issues
+//   node scripts/ops/Sync-Board.js --issues 12 --since 2026-12-23T20:00:00Z
+//                                                        those, and every issue changed since
+//                                                        then, open or closed: what one run
+//                                                        does for many issue events
 //   node scripts/ops/Sync-Board.js --pull 56             the issues pull request 56 names
 //   node scripts/ops/Sync-Board.js --all                 every open issue (a closed one
 //                                                        is put in Done by its closed event)
@@ -432,6 +436,23 @@ async function run(argv, env, fetchImpl, say) {
   if (issues !== null) {
     numbers = issues.split(/[\s,]+/).filter(Boolean).map(Number);
     if (!numbers.length || numbers.some(x => !Number.isInteger(x) || x <= 0)) { say('--issues takes issue numbers, by commas'); return 2; }
+    // Every issue changed since the last run of an issue event that put its
+    // cards right (board.yml reads when that was), so one run does the work
+    // of every event that came while another ran, and of every run that was
+    // refused, cancelled or failed since. The state=all is what puts a card
+    // of a closed issue in Done. Newest first: an issue that changes
+    // while the pages are read moves to the front, so none slips past.
+    const since = arg('--since');
+    if (since !== null) {
+      if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(since)) { say('--since takes a time such as 2026-12-23T20:00:00Z'); return 2; }
+      const changed = [];
+      for (const i of await gh.all('repos/' + o.repo + '/issues?state=all&sort=updated&direction=desc&since=' + encodeURIComponent(since))) {
+        const n = Number(i.number);
+        if (!i.pull_request && numbers.indexOf(n) < 0 && changed.indexOf(n) < 0) { changed.push(n); }
+      }
+      numbers = numbers.concat(changed.sort((a, b) => a - b));
+      say(changed.length + ' more issue' + (changed.length === 1 ? '' : 's') + ' changed since ' + since);
+    }
   } else if (pull !== null) {
     if (!/^\d+$/.test(pull)) { say('--pull takes one pull request number'); return 2; }
     const pr = (await gh.call('GET', 'repos/' + o.repo + '/pulls/' + pull)).data;
