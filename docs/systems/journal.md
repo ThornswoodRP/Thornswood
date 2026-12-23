@@ -1,7 +1,7 @@
 # Journals
 
 Your pages, on the character. Not a book in the world, and not a
-quest log. Vanilla quests do not run.
+quest log. Vanilla quests are stopped.
 
 ## How many
 

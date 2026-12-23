@@ -251,7 +251,10 @@ picking up your own clothes in Belethor's, be charged (#6718). The list is read 
 of the load order by `scripts\dev\Build-CrimeTable.py` into
 `game\data\crime-factions.json`, which also lists every script that adds a
 bounty or sends somebody to jail by itself (guard dialogue, quest stages)
-and why none of them can run here. Escaping jail has no flag; the game adds
+and why none of them can. A quest stage, a line of dialogue or a scene is
+judged by its quest: `Thornswood-Last.esp` stops the vanilla ones. The server
+runs some scripts too, and has none of the game's functions that add, report
+or pay off a crime (#8866). Escaping jail has no flag; the game adds
 it only to somebody it jailed, and with no NPC guard it jails nobody.
 See [Shared NPC activity](../NPC-SERVER-ACTIVITY.md) for verification.
 The [population catalogue](../NPC-POPULATION.md) lists authored counts, locations,
