@@ -19,7 +19,7 @@
     K.heading(words)                the gold heading over a part of a page
     K.table(heads, rows)            a head { end: true, words } stands on the right. A row is a
                                     list of cells, or { cells, on, pick } for one that is picked
-    K.sheet(title, more, parts)     the card beside a table: what is picked, and its buttons
+    K.sheet(title, more, parts, side)  the card beside a table: what is picked, its buttons, and one at the top right
     K.press(words, run, look)       a small button; look 'primary', 'bad' or 'on'
     K.button(words, run, look)      the same, as tall as a field, for the bar over a page
     K.unsaved(count)                'Saved', or how many changes are not
@@ -133,10 +133,10 @@
     });
     return t;
   }
-  function sheet(title, more, parts) {
+  function sheet(title, more, parts, side) {
     var d = el('div', 'card'), name = el('div', 'sheet-name', title);
     if (more) { name.appendChild(document.createTextNode(' ')); name.appendChild(box('dim', more, 'span')); }
-    d.appendChild(name);
+    d.appendChild(side ? line(name, null, side) : name);
     return put(d, parts);
   }
   function press(words, run, look) {

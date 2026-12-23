@@ -9,6 +9,7 @@
 module.exports = function (now) {
   var DAY = 86400000, H = 3600000;
   function f(key, label, unit, value, def, group, live, integer) { return {key: key, label: label, unit: unit, value: value, def: def, group: group, live: !!live, integer: !!integer, min: 0, max: 100000, step: integer ? 1 : 0.1}; }
+  function skill(key, name, perPoint) { return {key: key, name: name, perPoint: perPoint, points: 0, cap: 5, needs: null, open: true, why: '', perk: {key: key, name: name, does: '', inGame: true, held: false}}; }
   function race(desc, name, health) {
     var own = {health: health, stamina: 100, magicka: 100, healRate: 0.7, staminaRate: 5, magickaRate: 3};
     return {desc: desc, name: name, original: own, value: own, overrides: {}};
@@ -42,7 +43,9 @@ module.exports = function (now) {
        rows:[{n:1,who:'Lydia Stone-Hand',what:'Gold',count:50,at:now - 3600000,forName:'',kind:'',gold:true,rent:true,rentFor:'Breezehome'},{n:2,who:"Kesh Ri'Dar",what:'Gold',count:15,at:now - 2*DAY,kind:'stall-rent',forName:'',gold:true,rent:true,rentFor:'Stall 1'},{n:9,who:'Board fees',what:'Gold',count:1240,at:now - 2*DAY,kind:'',forName:'',gold:true,rent:false},
         {n:3,who:'Vex Morrow',what:'Iron Ingot',count:4,at:now - 8*DAY,forName:'Imani Saadia'},{n:4,who:"Kesh Ri'Dar",what:'Wolf Pelt',count:6,at:now - 9*DAY,forName:''},{n:5,who:'Selene Varo',what:'Letter',count:1,at:now - 7*DAY,forName:'Corvus Aldaine'}],
        records:[{at:now - 3600000,act:'in',who:'Lydia Stone-Hand',what:'Gold',count:50,note:'rent'},{at:now - 8*DAY,act:'in',who:'Vex Morrow',what:'Iron Ingot',count:4,forName:'Imani Saadia',note:''},{at:now - 10*DAY,act:'out',who:'Torvald Grey-Mane',what:'Gold',count:120,note:''}]}]},
-    character: {creating: false, identity: {name: 'Ulfgar the Lean', profile: 2155}, staffWorld: true, dungeonStaff: true, staffWorldRules: true},
+    character: {creating: false, identity: {name: 'Ulfgar the Lean', profile: 2155}, staffWorld: true, dungeonStaff: true, staffWorldRules: true,
+      treeBranches: [{name: 'Body', groups: [{key: 'health', name: 'Health', skills: [skill('vitality', 'Vitality', '+10 health'), skill('fortitude', 'Fortitude', '+10% health recovery'), skill('might', 'Might', '+0.05 melee damage'), skill('toughness', 'Toughness', '+10 poison and disease resistance')]},
+        {key: 'stamina', name: 'Stamina', skills: [skill('endurance', 'Endurance', '+10 stamina'), skill('burden', 'Burden', '+15 carry weight')]}]}]},
     office: {
       staff: true, ships: true, carts: true, pages: [],
       down: {canProgression: true, canRules: true, seconds: 600, leastSeconds: 1, mostSeconds: 1800, people: []},
@@ -83,7 +86,7 @@ module.exports = function (now) {
           {id: 'dragon-bridge', name: 'Dragon Bridge', on: true, active: true, points: 2, members: 2, returnMinutes: 60, leash: 1500}]},
       npcs: {editable: true, revision: 7, kinds: [kind('enemy:bandit', 'enemy', 'bandit', 213, 45), kind('enemy:draugr', 'enemy', 'draugr', 41, 60), kind('animal:wolf', 'animal', 'wolf', 96, 30), kind('animal:deer', 'animal', 'deer', 120, 30)],
         protected: [{role: 'Merchant', reference: 'a', cell: 'x'}, {role: 'Merchant', reference: 'b', cell: 'x'}, {role: 'Ferry operator', reference: 'c', cell: 'y'}]},
-      economy: [{hold: 'whiterun', activity: [{kind: 'sold', items: [{name: 'Bread', count: 42}, {name: 'Iron ingot', count: 118}]}]}, {hold: 'the rift', activity: [{kind: 'taxed', items: [{name: 'Gold', count: 412}]}]}],
+      economy: [{hold: 'whiterun', activity: [{kind: 'sold', items: [{name: 'Bread', count: 42}, {name: 'Iron ingot', count: 118}]}]}, {hold: 'riften', activity: [{kind: 'taxed', items: [{name: 'Gold', count: 412}]}]}],
       dungeons: {rows: [place('Bleak Falls Barrow', 'Falkreath', [1, 2, 3, 4], 0, 3, 4), place('Blackreach', '', [5], 0, 5, 11), place('Halted Stream Camp', 'Whiterun', [2], now + 95000, 0, 0),
         place('Ironbind Barrow', 'The Pale', [1, 2, 3], 0, 0, 0), place('Kilkreath Ruins', 'Haafingar', [1, 2, 3], now + 26 * 60000, 0, 0), place('Old hall', 'Eastmarch', [2], 0, 0, 0, true),
         place('Redoran\u2019s Retreat', 'Whiterun', [1, 2, 3, 4], now + 22 * 60000 + 14000, 2, 0)], finding: false, off: false, activeMinutes: 60, restMinutes: 30, leftMinutes: 5, runs: 3,

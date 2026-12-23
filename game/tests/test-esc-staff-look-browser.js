@@ -114,6 +114,8 @@ const expression = C.readText + ';(' + (async function (sources, made) {
   var staff = menu.availableTabs().filter(function (t) { return t.group === 'Staff'; }).map(function (t) { return t.key; });
   ['staff-world', 'staff-company', 'staff-down', 'staff-carts', 'staff-ships', 'staff-npcs', 'staff-patrols', 'staff-economy', 'staff-dungeons', 'staff-dungeon-builder', 'player-base', 'combat-rules', 'fee-rules', 'roles', 'server-health', 'gameplay']
     .forEach(function (tab) { if (staff.indexOf(tab) < 0) { yes('Staff has ' + tab, false, staff.join(' ')); return; } go(tab); look(tab); });
+  go('player-base');
+  yes('Player base says what a point in the tree adds on top', /What comes on top \(not base\)/.test(text()) && /Vitality, a point/.test(text()) && !/Toughness, a point/.test(text()));
 
   // ------------------------------------------------------------------- B --
   // The war's stage (#513)

@@ -26,6 +26,15 @@
     return '/menustaff playerbase ' + revision + ' ' + encodeURIComponent(JSON.stringify(list));
   });
 
+  /* The skills that add to the values here, as this character's own tree has them. */
+  var ADDS = ['vitality', 'fortitude', 'endurance', 'vigor', 'capacity', 'clarity', 'agility', 'burden', 'might'];
+  function onTop() {
+    var skills = {};
+    ((S.character && S.character.treeBranches) || []).forEach(function (b) { b.groups.forEach(function (g) { g.skills.forEach(function (s) { skills[s.key] = s; }); }); });
+    var rows = ADDS.filter(function (key) { return skills[key]; }).map(function (key) { return [skills[key].name + ', a point', skills[key].perPoint]; });
+    return rows.length ? [K.heading('What comes on top (not base)'), K.table(['From', 'Adds'], rows)] : [];
+  }
+
   function view() {
     var p = page();
     if (!p) return;
@@ -53,10 +62,10 @@
           box.oninput = function () { set(f.key, box.validity && box.validity.badInput ? NaN : box.value === '' ? null : Number(box.value)); };
           return [f.label, el('span', 'dim', today(f.key)), box];
         }).concat(missing.map(function (r) { return [r[1], el('span', 'dim', 'the game\'s own'), el('span', 'faint', 'needs a newer server')]; })))
-      ], one ? [
+      ], [one ? [
         K.heading(one.name + ', as the game has it'),
         K.table(['Value', {end: true, words: 'The race\'s own'}], p.fields.map(function (f) { return [f.label, one.original[f.key] === null ? el('span', 'dim', 'the game\'s own') : K.fmt(one.original[f.key])]; }))
-      ] : []));
+      ] : [], onTop()]));
   }
 
   K.page({

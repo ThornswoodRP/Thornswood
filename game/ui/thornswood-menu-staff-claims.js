@@ -143,7 +143,11 @@
     // The one on the card is the one the server is asked about.
     if (pick && kind === 'property' && String(me.pick.id) !== String(pick.id)) { me.look({id: pick.id, look: false}); return; }
     K.show(
-      K.line(K.chips(KINDS, kind, function (k) { me.at.ask = ''; me.typed = {}; me.look({kind: k, id: '', look: false}); }), null,
+      K.line(KINDS.map(function (row) {
+        var b = K.button(row[1], function () { me.at.ask = ''; me.typed = {}; me.look({kind: row[0], id: '', look: false}); }, row[0] === kind ? 'primary' : '');
+        b.setAttribute('aria-pressed', row[0] === kind ? 'true' : 'false');
+        return b;
+      }), null,
         me.choice('hold', 'Hold', K.holdsOf(all || [])),
         kind === 'stalls' ? null : K.chips([['soon', 'Lapsing soon']], me.at.soon ? 'soon' : '', function () { me.set({soon: !me.at.soon}); }),
         K.search(show.find, me.at.find, function (words) { me.set({find: words}); })),

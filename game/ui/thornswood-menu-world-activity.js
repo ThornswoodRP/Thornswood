@@ -12,7 +12,7 @@
   K.worldPage('economy', function (d, me) {
     var words = find.toLowerCase().trim(), holds = [];
     (d.economy || []).forEach(function (row) {
-      var name = K.holdName(row.hold), rows = [], hit = name.toLowerCase().indexOf(words) >= 0;
+      var name = K.cap(K.holdName(row.hold)), rows = [], hit = name.toLowerCase().indexOf(words) >= 0;
       row.activity.forEach(function (a) {
         a.items.forEach(function (item) {
           if (hit || item.name.toLowerCase().indexOf(words) >= 0) rows.push([item.name, K.el('span', 'dim', K.cap(a.kind)), K.number(item.count)]);

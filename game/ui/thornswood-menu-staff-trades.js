@@ -9,7 +9,7 @@
 (function () {
   var K = window.thornswoodMenuKit;
   var el = K.el;
-  var KINDS = [['', 'Everything'], ['trade', 'Between people'], ['sale', 'Company sales'], ['take', 'Taken'], ['drop', 'Dropped'], ['put', 'Stored'], ['takeback', 'Taken back'], ['staff', 'Guild traders, by staff']];
+  var KINDS = [['', 'Everything'], ['trade', 'People'], ['sale', 'Company sales'], ['take', 'Taken'], ['drop', 'Dropped'], ['put', 'Stored'], ['takeback', 'Taken back'], ['staff', 'By staff']];
   var DAYS = [['1', 'Last 24 hours'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days']];
 
   function who(p, or) { return p ? K.numbered(p.name || 'somebody', p.pid) : or || ''; }
