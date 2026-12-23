@@ -36248,8 +36248,13 @@ module.exports = {
                   anchor: '101d9d:Skyrim.esm' },   // SDoorFrontGate, the enabled city gate, 639 away
     whiterun:   { cell: '1a26f:Skyrim.esm', pos: [23139.4, -7891.7, -3494.4], facing: 188.4, where: 'Whiterun',
                   anchor: 'cdd7a:Skyrim.esm' },    // WoodChoppingBlock, 550 away
-    riften:     { cell: '16bb4:Skyrim.esm', pos: [174559.5, -94337, 11130.2], facing: 38, where: 'Riften',
-                  anchor: '4227f:Skyrim.esm' },    // RiftenDoorLoad01, 550 away
+    // Riften's stood across the walkway (#6623): Djinn's spot, 174559.5,
+    // -94337, 11130.2, had the board's front over the street. Moved 72 units
+    // onto the verge beside it, facing the way Djinn set it, where the station
+    // measurement's board rule (Build-StationSites.py, board_check) finds it
+    // clear and its readers stand at the street's edge.
+    riften:     { cell: '16bb4:Skyrim.esm', pos: [174623.5, -94305, 11133.8], facing: 38, where: 'Riften',
+                  anchor: '4227f:Skyrim.esm' },    // RiftenDoorLoad01, 560 away
     windhelm:   { cell: '1691d:Skyrim.esm', pos: [134265.1, 35842.3, -12397.5], facing: 85.8, where: 'Windhelm',
                   anchor: '23592:Skyrim.esm' },    // WoodPile, 876 away (JKs Skyrim.esp moves it 25)
     markarth:   { cell: '16d71:Skyrim.esm', pos: [-173494.7, 5049.1, -3447.6], facing: 72, where: 'Markarth',
@@ -36301,9 +36306,10 @@ module.exports = {
     it. The next time these coordinates change, this number goes up and the
     boards follow, except the ones people have moved on purpose.
   */
+  // 6: Riften's off the walkway, 23 December (#6623).
   // 5: each board turned to face its readers, facing + 180, 15 October (#2516).
   // 4: the five walled cities in their own worldspaces, 15 October (#2516).
-  var BOARD_SEED = 5;   // 3: Solitude's X, 23 September. See BOARD_SITES above.
+  var BOARD_SEED = 6;   // 3: Solitude's X, 23 September. See BOARD_SITES above.
 
   var boards = seedBoards(loadPart('boards', null));
 

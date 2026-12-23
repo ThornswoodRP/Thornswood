@@ -154,7 +154,7 @@ if (block !== null) {
         r.boards.whiterun.cell === 'ffff:Mine.esp' &&
         r.boards.whiterun.pos[0] === 1);
     yes('S3 while an untouched one beside it is re-seeded',
-        r.boards.riften.cell === r.sites.riften.cell && r.boards.riften.pos[0] === 174559.5);
+        r.boards.riften.cell === r.sites.riften.cell && r.boards.riften.pos[0] === 174623.5);
     yes('S3 and the seven the save never mentioned are seeded too',
         TOWNS.filter(function (t) { return t !== 'whiterun'; })
              .every(function (t) { return r.boards[t].cell === r.sites[t].cell; }));
