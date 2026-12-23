@@ -45,7 +45,7 @@ const propCommand = slice(propBlock, HEAD, '\n  }\n');
 const charCommand = slice(charBlock, HEAD, '\n  }\n');
 const fn = function (name) { return slice(propBlock, '  function ' + name + '(', '\n  }\n'); };
 const officeSrc = ['officeCmd', 'officeHoldHere', 'holdHere', 'officeRole', 'officeDoes', 'rolesOfProfile', 'officeAccountOf',
-                   'officeHeldBy', 'officesOfProfile', 'holdsOffice', 'isJarlOf', 'jarlClashOf']
+                   'officeHeldBy', 'officesOfProfile', 'holdsOffice', 'isJarlOf', 'jarlClashOf', 'isStaffHere']
   .map(fn);
 yes('the property block\'s command is in the gamemode', propCommand !== null);
 yes('the character block\'s command is in the gamemode', charCommand !== null);
@@ -58,7 +58,7 @@ const tables = slice(propBlock, '  var OFFICE_KINDS = [', ';') + '\n' +
                'var law = { cells: {}, held: { "jarl:whiterun": { "p:1": { pid: 1, name: "Balgruuf", at: 1 } } } };\n' +
                'function saveLaw() { }\n';
 
-const JARL = 1, NOBODY = 3, STEWARD = 4;
+const JARL = 1, STAFF = 2, NOBODY = 3, STEWARD = 4;
 const ACTOR = 0xff000101;
 
 /*
@@ -72,6 +72,7 @@ function world() {
   const stubbed = [];
   const pbox = {
     plog: function () { },
+    __thornswoodIsStaff: function (pid) { return pid === STAFF; },
     __thornswoodOffices: function (pid) {
       return { jarl: pid === JARL ? ['whiterun'] : [], court: [], steward: [], guard: [] };
     },
@@ -139,10 +140,15 @@ if (propCommand && charCommand && officeSrc.every(function (s) { return !!s; }))
     const r = w.send('/office guard whiterun ' + STEWARD, ACTOR, NOBODY);
     yes('J3 an account without the Jarl of Whiterun role is refused, and the site is not asked',
         r.answered === true && w.asked.length === 0 &&
-        r.told[0][1] === 'Only the Jarl of Whiterun gives its offices.');
+        r.told[0][1] === 'Only the Jarl of Whiterun or staff give its offices.');
+    const staff = world();
+    const s = staff.send('/office guard riften ' + STEWARD, ACTOR, STAFF);
+    yes('J3 staff name an office in any hold, and the person is told it was staff',
+        staff.asked.length === 1 && staff.asked[0][1].by === STAFF && staff.asked[0][1].hold === 'riften' &&
+        s.told.some(function (t) { return t[0] === STEWARD && /^Staff name this character Guard of Riften\./.test(t[1]); }));
     const other = w.send('/office guard riften ' + STEWARD, ACTOR, JARL);
     yes('J3 nor is the Jarl of Whiterun for another hold', w.asked.length === 0 &&
-        other.told[0][1] === 'Only the Jarl of Riften gives its offices.');
+        other.told[0][1] === 'Only the Jarl of Riften or staff give its offices.');
   }
   {
     const w = world();

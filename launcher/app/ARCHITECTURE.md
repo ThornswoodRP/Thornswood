@@ -572,6 +572,15 @@ them out of every pack. `scripts\release\Go.ps1` compiles the same files to
 make them for a hand-run install, and `scripts\mods\Check-FromGame.ps1`
 says whether a game makes all of them.
 
+Skyrim's one-handed weapons are made the same way (#9742): an axe held in
+the left hand left its empty belt loop floating by the hip, because a model
+only carries a loop for the right one. FromGameLoops.cs adds the loop's mirror
+image for the left, which Simple Dual Sheath shows there, to every model in
+FromGameLoopList.cs. A mod's models are its author's and stay as they are.
+`scripts\mods\Build-HandLoops.py` writes that list, and the one in
+Ship-Rules.ps1 that keeps the models out of every pack, from what
+`scripts\dev\List-HandLoops.py` reads on the box.
+
 The collection's menus are made the same way (#3113): an item on Thornswood
 has no gold price, and SkyUI's item lists and item card
 (`Data\Interface\skyui\config.txt`, `itemcard.swf`), SkyHUD's line under an
@@ -715,9 +724,12 @@ built once on the thread pool. Nothing is written beside
 the exe and there is no browser data folder. Voice.cs is the launcher's side,
 as it always was. It talks to the game through small files in both
 `Game\Data\Platform` and Profile (`voice-status.txt`, and `voice-muted.txt`
-written by the game, passed on to the session by `Voice.cs:694 PassMuted()`),
+written by the game, passed on to the session by `Voice.cs:707 PassMuted()`),
 and reads push to talk and the voice mode from `voice-ptt.txt`, which the
-game plugin writes. It opens no port for the game (#4667). The fifth
+game plugin writes. The Voice page of the game's Settings goes the same way
+(VoicePage.cs): the game writes the volume, the noise filter and a picked
+microphone to `voice-settings.txt`, and `voice-mics.txt` names the
+microphones, the chosen one and what can be set. It opens no port for the game (#4667). The fifth
 word of `voice-status.txt` says the microphone is silent: held for five
 seconds with nothing over -100 dBFS in it (`MicSilence` in VoiceMeter.cs,
 #6470), and the game's indicator then reads MIC SILENT.
@@ -900,6 +912,11 @@ first, because deleting Profile with the junctions live would follow them
 into the person's real Skyrim folders. What it removes, and what an install
 leaves on the PC that it does not, is one list: installer\README.md, What an install leaves on the PC (#4431).
 The last part runs from a script in the temp folder after the launcher exits.
+The whole uninstall, closing the game first, runs off the window's thread
+(Shell.RunUninstall through OffThread, Uninstall.Run), each step on the
+status line as it starts, and it ends with one message: the farewell once the
+script has run, or, when it stops or the script cannot be made, the launcher
+stays open and says what went and what is still there (#5271).
 Uninstall under Windows' Installed apps runs the exe with `-uninstall`, and
 the launcher opens on Settings without starting up to play (startup step 10,
 ShellUninstall.cs).

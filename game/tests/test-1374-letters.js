@@ -60,7 +60,7 @@ function fn(name) {
 const NAMES = ['payHeld', 'sealed', 'letterAddressee', 'letterAddressees', 'letterToPid', 'validLetterWords',
                'submitBoard', 'boardOwnerMatches', 'boardSubmissionCut', 'postWords', 'post', 'board', 'take',
                'jobsOf', 'dropJob', 'takedown', 'unpin', 'postLetter', 'deliver', 'letterReach',
-               'boardHere', 'nearestBoard', 'wallOf', 'boardPanel', 'boardsView', 'moveBoard', 'command',
+               'boardHere', 'nearestBoard', 'boardPlace', 'boardTakings', 'postedOf', 'haulsOnRoad', 'postsFor', 'wallOf', 'boardPanel', 'boardsView', 'moveBoard', 'command',
                // The panel also lists the towns a haul can go to and the hauls that came here (#1393).
                'haulTenth',
                // Who is in the world, for the tick that pays what is owed into a pack (#4258).
@@ -97,8 +97,8 @@ const LETTER_FEE = num(/var LETTER_FEE = (\d+);/);
 const LETTER_PAY = num(/var LETTER_PAY = (\d+);/);
 yes('the fees are the page\'s: 20 for a notice, 30 for a job, 35 for a letter with its 15 courier pay',
     NOTICE_FEE === 20 && JOB_FEE === 30 && LETTER_FEE + LETTER_PAY === 35 && LETTER_PAY === 15);
-yes('the letter is 300 characters and the delivery reach is the trade\'s 700',
-    /var LETTER_CHARS = 300;/.test(gm) && /var LETTER_REACH = 700;/.test(gm) &&
+yes('the letter is 600 characters, as a notice is, and the delivery reach is the trade\'s 700',
+    /var LETTER_CHARS = 600;/.test(gm) && /var LETTER_REACH = 700;/.test(gm) &&
     /reach: 700,/.test(slice(gm, '// ==== thornswood trade ====', '// ==== end thornswood trade ====') || ''));
 
 const GOLD = 15;
@@ -189,7 +189,7 @@ function boot(reg, w, opts) {
     fees,
     block,
     'function isStaffHere(){return false;}function isCourtOf(){return false;}function isTradingCompany(){return true;}function save() { reg.funds = JSON.parse(JSON.stringify(funds)); ' +
-    'reg.notices = JSON.parse(JSON.stringify(notices)); reg.boards = JSON.parse(JSON.stringify(boards)); reg.boardFees = JSON.parse(JSON.stringify(boardFees)); reg.dropbox=JSON.parse(JSON.stringify(dropbox)); return true; }',
+    'reg.notices = JSON.parse(JSON.stringify(notices)); reg.boards = JSON.parse(JSON.stringify(boards)); reg.boardFees = JSON.parse(JSON.stringify(boardFees)); reg.dropbox=JSON.parse(JSON.stringify(dropbox)); reg.courtBook=JSON.parse(JSON.stringify(courtBook)); return true; }',
     'function refreshPanel() { }',
     // The line a changed owner hears (#6869), beside the letter's own pieces.
     (/  var BOARD_OWNER_CHANGED = [^\n]*\n/.exec(prop) || [''])[0],
@@ -211,7 +211,7 @@ function boot(reg, w, opts) {
   NAMES.forEach(function (n) { body.push(lifted[n]); });
   // A post takes out of the pack through packFirst (#4901): tests/fixtures/pack-first.js.
   body.push(PACK_FIRST.pieces(prop));
-  body.push('return { packTick: packTick, boards: boards, funds: function () { return funds; }, dropbox: function () { return dropbox; }, ' +
+  body.push('return { packTick: packTick, courts: function () { return courtBook; }, boards: boards, funds: function () { return funds; }, dropbox: function () { return dropbox; }, ' +
             'notices: function () { return notices; }, command: command, boardPanel: boardPanel, ' +
             'boardsView: boardsView, ' +
             'submitBoard: submitBoard, letterAddressees: letterAddressees, seed: BOARD_SEED };');
@@ -272,7 +272,8 @@ function total(w, s) {
   [ALICE, BOB, LYDIA, CYRUS, TWIN].forEach(function (p) { if (w.people[p.actor]) { n += w.gold(p); } });
   const f = s.funds();
   for (const k in f) { n += Number(f[k]) || 0; }
-  for(const box of Object.values(s.dropbox()))for(const row of box.items||[])if(row.baseId===GOLD)n+=row.count;
+  // A fee's share is the court's (#9846).
+  for (const court of Object.values(s.courts().holds)) { n += court.total; }
   return n;
 }
 
@@ -380,8 +381,8 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
         w.gold(ALICE) === 200);
     said = s.letter(ALICE, LYDIA, '');
     yes('P2 and one with no words', /invalid. Nothing was posted or taken/.test(said) && w.gold(ALICE) === 200);
-    said = s.letter(ALICE, LYDIA, 'x'.repeat(301));
-    yes('P3 a letter over 300 characters is refused before any gold is taken',
+    said = s.letter(ALICE, LYDIA, 'x'.repeat(601));
+    yes('P3 a letter over 600 characters is refused before any gold is taken',
         /invalid. Nothing was posted or taken/.test(said) && w.gold(ALICE) === 200 && !(s.notices().whiterun || []).length);
     said = s.letter(ALICE, TWIN, WORDS);
     yes('P3 a character who is not the sender\'s friend cannot be picked, even one with a friend\'s name (#4834)',
@@ -405,13 +406,13 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
         n.pay === 15 && n.text === WORDS);
     yes('P4 only the 10 deleted fee leaves circulation', total(w, s) === start - 10);
 
-    // The wall, on J and on the panel.
+    // The wall, in the Esc menu and on the panel.
     const where = s.say(CYRUS, '/board');
     yes('P5 /board on its own puts nothing in the chat but where the boards are',
-        /J, under Boards/.test(where) && where.indexOf('Lydia') === -1);
+        /Boards in the Esc menu/.test(where) && where.indexOf('Lydia') === -1);
     const quiet = s.say(CYRUS, '/board whiterun');
     const onJ = s.boardsView(CYRUS.pid);
-    yes('P5 J\'s Boards tab says it is a letter and who it is for, and not the words',
+    yes('P5 the menu\'s Boards page says it is a letter and who it is for, and not the words',
         quiet === '' && onJ.read.hold === 'whiterun' && onJ.read.wall.length === 1 &&
         onJ.read.wall[0].letter === true && onJ.read.wall[0].name === 'Alice' &&
         onJ.read.wall[0].text === 'A sealed letter for Lydia Stormblade' && JSON.stringify(onJ).indexOf('Drunken') === -1);
@@ -608,7 +609,7 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
   w.befriend(ALICE,LYDIA);
   const api=boot(reg,w,{stewards:[ALICE.pid]});
   w.move(ALICE,WHITERUN_WORLD,WHITERUN);
-  yes('steward sets the letter fee at the physical hold board',/Board fee set/.test(api.say(ALICE,'/board fees whiterun letter 7')));
+  yes('steward sets the letter fee at the physical hold board',/Board fees set/.test(api.say(ALICE,'/board fees whiterun 20,30,7,20,30')));
   const said=api.letter(ALICE,LYDIA,'A short note.');
   yes('actual letter debit and receipt use the hold-specific fee',/That cost 22 gold: 7 for the board/.test(said)&&reg.boardFees.whiterun.letter===7);
 }
@@ -625,7 +626,7 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
   yes('pressing E on a person or an NPC by a board answers them, so Geldis Sadri still trades',
       press === '' && gmAll.indexOf('propBoard.boardActivated(refrId, casterRefrId)') > 0);
   const page = read('game/ui/thornswood-board.js');
-  yes('the board panel calls a letter a letter', page.indexOf("row.letter ? 'Letter, '") !== -1);
+  yes('the board panel calls a letter a letter', /row\.letter \? 'Letter'/.test(page));
 }
 
 // ------------------------------------------------------------- the page

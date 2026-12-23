@@ -8,12 +8,11 @@
 // hand-written line that did not name its goods exactly now does.
 //
 // Checks:
-//   1. A commission's terms line names no good: it holds the payment, the
-//      return and the rest, and the work line under it names the goods.
-//   2. With no staff reward set, the terms say so and still name no good.
+//   1. A commission's row names each good once, with its count, beside its
+//      payment; the work line is read behind Read.
+//   2. With no staff reward set the work is not offered.
 //   3. Every commission's work line names each good it asks for, by its
-//      count in words (or "a"/"an" for one): the line is the only place
-//      the panel names them now.
+//      count in words (or "a"/"an" for one).
 //   4. The three hand-written Whiterun lines that did not give every count
 //      now do, and each is pinned again: the Smith's ebony seam account
 //      ("an ebony and silver parcel ... with a spare pick": four Ebony Ore,
@@ -25,7 +24,6 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const vm = require('node:vm');
 const root = path.join(__dirname, '..', '..');
 const ranked = require(path.join(root, 'game/data/merchant-ranked-quests.json')).quests;
 const activation = require(path.join(root, 'game/data/merchant-quest-activation.json')).commissions;
@@ -39,15 +37,10 @@ function check(name, fn) {
 }
 
 function panel(quests) {
-  const nodes = new Map();
-  const node = () => ({ style: {}, querySelector(selector) {
-    if (!nodes.has(selector)) nodes.set(selector, node()); return nodes.get(selector);
-  }, querySelectorAll: () => [], appendChild() {} });
-  const ui = { document: { head: node(), body: node(), createElement: node, addEventListener() {} },
-    window: { skyrimPlatform: { sendMessage() {} } } };
-  vm.runInNewContext(fs.readFileSync(path.join(root, 'game/ui/thornswood-merchant.js'), 'utf8'), ui);
-  ui.window.thornswoodMerchant.setData({ trader: 'Adrianne', place: 'Whiterun', purse: 500, quests });
-  return nodes.get('#ts-merchant-body').innerHTML;
+  const page = require('../../tests/fixtures/panel-page.js')();
+  page.run('thornswood-merchant.js', fs.readFileSync(path.join(root, 'game/ui/thornswood-merchant.js'), 'utf8'));
+  page.win.thornswoodMerchant.setData({ open: true, trader: 'Adrianne', place: 'Whiterun', purse: 500, quests });
+  return page;
 }
 const glass = {
   id: 'q-whiterun-smith-glass-defence', name: 'Expert: Glass defence', kind: 'commission', who: 'Smith',
@@ -57,17 +50,19 @@ const glass = {
   quoteToken: null, quotedUnit: null, token: null, waiting: false, waitMinutes: 0, canTake: true,
   canReturn: false, canAbandon: false };
 
-check('1. a commission\'s terms name the payment and not the goods', () => {
-  const html = panel([glass]);
-  assert.match(html, /<p>Payment 120 gold\. Return to this specialist\. This work rests for 6 hours after the trade settles\.<\/p>/);
-  assert.doesNotMatch(html, /Deliver|1 Glass Shield|Glass Shield;/);
-  assert.match(html, /<p>The Smith needs a glass shield and matching glass helmet\./);
+check('1. a commission names its goods once, with their counts, and its payment', () => {
+  const page = panel([glass]), html = page.doc.getElementById('ts-merchant-body').innerHTML;
+  assert.match(html, /<b>Deliver<\/b><span>1 Glass Shield, 1 Glass Helmet<\/span>/);
+  assert.equal(html.split('Glass Shield').length, 2);
+  assert.match(html, /<b>Pays<\/b><span>120 gold<\/span>/);
+  assert.doesNotMatch(html, /The Smith needs/);
+  page.doc.querySelector('[data-read]').click();
+  assert.match(page.doc.getElementById('ts-merchant').innerHTML, /The Smith needs a glass shield and matching glass helmet\./);
 });
 
-check('2. with no reward set, the terms say so and still name no good', () => {
-  const html = panel([Object.assign({}, glass, { gold: null, state: 'unavailable' })]);
-  assert.match(html, /<p>No submitted payment is available\. Return to this specialist\./);
-  assert.doesNotMatch(html, /Deliver|1 Glass Shield/);
+check('2. work with no reward set cannot be taken and is not offered', () => {
+  const html = panel([Object.assign({}, glass, { gold: null, state: 'unavailable', canTake: false })]).doc.getElementById('ts-merchant-body').innerHTML;
+  assert.doesNotMatch(html, /Glass|Take work/);
 });
 
 const ones = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven',

@@ -25,6 +25,7 @@
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in game\tests\, the repository is two folders up
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
@@ -97,7 +98,7 @@ function rig() {
     if (!ids[desc]) { ids[desc] = nextId++; }
     return ids[desc];
   }
-  const Fake = {
+  const Fake = standInEngine({
     makeProperty: function () { },
     getActorRuntimeIdentity: function (id) { return String(id); },
     getNpcAIState: function (id) { return { profileId: id, lifeGeneration: 0, isConnected: !!store[id], isDead: false, isDisabled: false }; },
@@ -130,13 +131,13 @@ function rig() {
       if (!store[id]) { store[id] = {}; }
       store[id].v = v;
     }
-  };
+  });
   let ticker = null;
   const fn = new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite',
     'idOf', 'WARMTH', 'WEATHER', 'WATERS', 'FIRE_SPOTS', 'TENT_SPOTS', 'WORLDSPACES',
-    block + '\nreturn globalThis.__thornswoodNeeds;');
+    require('../../tests/fixtures/form-desc-helpers') + block + '\nreturn globalThis.__thornswoodNeeds;');
   const api = fn(
     G, Fake, { now: function () { return clock.now; } },
     { log: function () { } },
@@ -929,6 +930,31 @@ if (block) {
         const inside = tempIn({ sky: gale, night: true, high: 20000, roof: true,
                                 place: 'indoors' });
         yes('and none of it reaches somebody under a roof', inside > outside + 10);
+      }
+
+      /*
+        THE SKY IS KEPT BY PLUGIN (#9874), so a record kept under one load
+        order reads as the same weather under another, where every id is a
+        different number. An older record's bare number is no weather at all.
+      */
+      if (gale) {
+        const before = rig();
+        before.view(22);
+        before.place(22, 'outdoors', before.idOf(gale).toString(16), '1', '0', '0');
+        let kept = null;
+        before.change(22, function (n) { kept = JSON.parse(JSON.stringify(n)); });
+        yes('the record keeps the weather by its plugin, not this load order\'s number', kept.sky === gale);
+        const after = function (sky) {
+          const api = rig();
+          for (let i = 0; i < 300; i++) { api.idOf('moved' + i + ':Y.esm'); }
+          api.view(22);
+          api.change(22, function (n) { Object.assign(n, JSON.parse(JSON.stringify(kept)), { sky: sky }); });
+          return { id: api.idOf(gale), target: api.view(22).tempTarget };
+        };
+        const same = after(kept.sky), none = after(''), bare = after(before.idOf(gale).toString(16));
+        yes('and under a load order that moved it, it is the same weather',
+            same.id !== before.idOf(gale) && same.target === before.view(22).tempTarget && same.target < none.target);
+        yes('while a bare number an older record kept is read as no weather', bare.target === none.target);
       }
 
       yes('night is colder than day', tempIn({ night: true }) < tempIn({ night: false }));

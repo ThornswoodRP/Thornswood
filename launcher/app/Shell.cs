@@ -636,6 +636,7 @@ namespace Thornswood
 
             // Chat and queue tokens use the bridge as soon as Skyrim launches.
             // Native audio waits for the game to choose a character.
+            Voice.OnMicrophone = delegate (string name) { Dispatcher.UIThread.Post(delegate { MicrophoneFromGame(name); }); };
             Voice.Start(delegate (string m) { Log(m); }, cfg);
 
             // The theme starts once the window is on screen: ApplicationIdle
@@ -876,7 +877,7 @@ namespace Thornswood
               the Discord account and the display settings that need a restart.
               Everything else moved into the game or was cut:
               - Controls went into the game as Settings (#3126).
-              - Help is F7 in the game and help.md on the site. The rail's Help
+              - Help is in the Esc menu in the game and help.md on the site. The rail's Help
                 opens the site's page; it is not a page here (Wire).
               - Server, Mods, What is installed, Saves and Logs had been off
                 the rail since #599 and were kept as collapsed Grids, because
@@ -2560,7 +2561,7 @@ namespace Thornswood
                 int k = i;
                 navButtons[i].Click += delegate { ShowPage(k); };
             }
-            // Help is the site's, in the browser: the game has it on F7, and a
+            // Help is the site's, in the browser: the game has it in the Esc menu, and a
             // third copy here is the one that goes stale (#3146).
             Button navHelp = win.NavHelp;
             if (navHelp != null) navHelp.Click += delegate { Open(cfg.SiteUrl.TrimEnd('/') + "/help"); };
@@ -3882,21 +3883,20 @@ namespace Thornswood
 
             // Read out of Thornswood.ini rather than typed here, so a row
             // appears only if its binding is really there, and it shows the
-            // key it is really bound to. The six that matter first for
-            // somebody joining the server: the emote wheel, and the five keys
-            // that only make sense here, trade, party, friend, journal and character.
+            // key it is really bound to. The five that matter first for
+            // somebody joining the server: the menu, the emote wheel, and what
+            // the look prompt offers with somebody, trade, party and friend.
             // Settings in the game shows the rest and changes every one
             // (#3126); the launcher only reads them.
             List<Keys.Binding> keys;
             try { keys = Keys.All(); }
             catch (Exception ex) { Swallow.Note("Shell.BuildSideCard, reading the keys", ex); keys = new List<Keys.Binding>(); }
 
+            AddKeyFor(keys, "menu",       "The menu");
             AddKeyFor(keys, "emotewheel", "Emote wheel");
             AddKeyFor(keys, "tradewith",  "Trade");
-            AddKeyFor(keys, "party",      "Friends and party");
+            AddKeyFor(keys, "party",      "Invite to your party");
             AddKeyFor(keys, "friendkey",  "Add a friend");
-            AddKeyFor(keys, "journal",    "Journals");
-            AddKeyFor(keys, "skills",     "Character");
         }
 
         static void AddKeyFor(List<Keys.Binding> all, string id, string what)
@@ -4674,69 +4674,65 @@ namespace Thornswood
                 "Uninstall Thornswood?", Ask.Icon.Warning, noIsDefault: true, yes: "Uninstall", no: "Keep it");
             if (!uninstall) return;
 
-            btnUninstall.IsEnabled = false;
-            string[] rest;
-            try
-            {
-                rest = Uninstall.Begin(cfg, dropMods, Log);
-            }
-            catch (Exception ex)
-            {
-                btnUninstall.IsEnabled = true;
-                string stopped = Failure.Say("Shell, uninstall", ex);
-                Log("Uninstall stopped: " + stopped);
-                Ask.Tell("Nothing was removed.\n\n" + stopped, "The uninstall stopped", Ask.Icon.Warning);
-                return;
-            }
-
-            Begin(RemoveAndQuit(rest, dropMods));
+            Begin(RunUninstall(dropMods));
         }
 
         /// <summary>
-        /// Set once the uninstall starts deleting the install. From then on
-        /// nothing the launcher runs by itself may start work in it (#5599).
+        /// Set once the uninstall starts. From then on nothing the launcher
+        /// runs by itself may start work in the install (#5599): an update
+        /// check already on its way drops its answer (CheckUpdatesBackground).
+        /// It stays set when the uninstall stops part way, because the install
+        /// is then partly gone and an update must not write into it.
         /// </summary>
         static bool removing;
 
         /// <summary>
-        /// The delete, then the handover and the quit.
+        /// The uninstall itself once the question is answered, the closing of
+        /// the game among it, on a pool thread through OffThread (#5271).
+        /// Until then Begin ran on the window's thread: closing a stuck game
+        /// waits up to a minute (Checks.CloseGame), the window froze for it,
+        /// and none of the status lines Begin said were drawn until it was
+        /// over. Each line now goes back to the window as it is said, and
+        /// OffThread keeps the window's controls off and its close refused
+        /// until the work is done.
         ///
-        /// The folders go while this launcher still holds the install's
-        /// mutex, so one opened meanwhile cannot start on a half deleted
-        /// install (Uninstall.RemoveNow). Off the window's thread, because a
-        /// Game folder is tens of thousands of files, and as a wait like any
-        /// other (OffThread), so the window's controls are off until the
-        /// launcher closes. Until #5599 only Uninstall was turned off: Play,
-        /// Scan and Fix, Make own folder and Install now stayed live for the
-        /// minutes the delete takes, the two second timer kept watching Steam
-        /// and Vortex, and the half hourly check could take an update, each
-        /// writing into the install being removed, the same kind of write
-        /// that rebuilt Root\Game on 8 Nov (#5538). The timer and the check
-        /// stop here, and an answer already on its way is dropped
-        /// (CheckUpdatesBackground). Closing the window waits for the
-        /// delete, as it waits for any other (win.Closing).
+        /// Before it starts, the launcher's own work stands down (#5599): the
+        /// install is marked as going, and the two second timer and the half
+        /// hourly check stop, so nothing writes into the install being
+        /// removed. Uninstall.Run deletes while this launcher still holds the
+        /// install's mutex (Uninstall.RemoveNow).
+        ///
+        /// It ends with one message. Handed over, the launcher closes and the
+        /// farewell, read off the disk once the folders are gone, is that
+        /// message. Otherwise the launcher stays open and says what stopped it,
+        /// what went and what is still there (Uninstall.Run). It used to say
+        /// "Nothing was removed" after a stop whatever had gone, and to close
+        /// when the handover script could not even be made.
         /// </summary>
-        static async System.Threading.Tasks.Task RemoveAndQuit(string[] rest, bool dropMods)
+        static async System.Threading.Tasks.Task RunUninstall(bool dropMods)
         {
+            btnUninstall.IsEnabled = false;
+            // The two second tick watches for the game and pings the server.
+            // Neither belongs in an install being taken apart, and the game
+            // closing under the tick would start its after-session work in it.
+            bool ticking = timer != null && timer.IsEnabled;
             removing = true;
             if (timer != null) timer.Stop();
             StopLauncherPoll();
-            Log("Removing Thornswood's folders. The launcher closes when they are gone...");
+
+            Action<string> say = delegate(string m) { Dispatcher.UIThread.Post(new Action(delegate { Log(m); })); };
             string runningFrom = Path.GetDirectoryName(Environment.ProcessPath);
-            string[] later = rest;
-            stallDoing = "removing Thornswood's folders";
-            try
-            {
-                await OffThread(delegate
-                {
-                    try { later = Uninstall.RemoveNow(rest, runningFrom); }
-                    catch (Exception ex) { Swallow.Note("Shell.DoUninstall, removing", ex); }
-                });
-            }
+            Uninstall.Outcome done = null;
+            stallDoing = "uninstalling";
+            try { await OffThread(delegate { done = Uninstall.Run(cfg, dropMods, say, runningFrom); }); }
             finally { stallDoing = null; }
-            try { Uninstall.Finish(later, dropMods); }
-            catch (Exception ex) { Swallow.Note("Shell.DoUninstall, handing over", ex); }
-            Quit();
+
+            if (done.Handed) { Quit(); return; }
+            btnUninstall.IsEnabled = true;
+            // The tick only watches and pings, so it comes back; the half
+            // hourly check stays stopped (removing, above).
+            if (ticking) timer.Start();
+            Ask.Tell(done.Message, "Thornswood", Ask.Icon.Warning);
         }
 
         // ------------------------------------------------------------- updates

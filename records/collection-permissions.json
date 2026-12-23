@@ -2123,6 +2123,11 @@
       "author": "alandtse",
       "files": [
         {
+          "fileId": 852843,
+          "name": "Skyrim PDBs",
+          "version": "2026.12.08"
+        },
+        {
           "fileId": 857043,
           "name": "CrashLogger",
           "version": "1.29.3"

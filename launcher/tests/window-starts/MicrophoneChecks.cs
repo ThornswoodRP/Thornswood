@@ -130,7 +130,7 @@ static class MicrophoneChecks
                 object loaded = config.GetMethod("Load").Invoke(null, new object[] { file });
                 Require((string)mic.GetValue(loaded) == "", "Windows default did not clear the override");
             });
-            check("the microphone picker works from the keyboard and explains restart", () =>
+            check("the microphone picker works from the keyboard and asks for no restart", () =>
             {
                 win.FindControl<Control>("PageSettings").IsVisible = true;
                 win.Show();
@@ -153,9 +153,14 @@ static class MicrophoneChecks
                 Press(PhysicalKey.ArrowDown);
                 Press(PhysicalKey.Enter);
                 Require((string)mic.GetValue(cfg) == "Input A", "Keyboard selection did not save the input");
-                Require(AutomationProperties.GetHelpText(box).Contains("restart", StringComparison.OrdinalIgnoreCase), "Restart behavior is not explained to assistive technology");
-                var note = win.FindControl<TextBlock>("TxtMicrophoneNote");
-                Require(note.IsVisible && note.Text.Contains("restart", StringComparison.OrdinalIgnoreCase), "Restart behavior is not visible");
+                Require(string.IsNullOrEmpty(AutomationProperties.GetHelpText(box)) && !win.FindControl<TextBlock>("TxtOutputNote").IsVisible, "A microphone picked here is in use at once, and the window still says restart");
+            });
+            check("a microphone picked in the game is kept and shown chosen", () =>
+            {
+                shell.GetMethod("MicrophoneFromGame", Any).Invoke(null, new object[] { "Input B" });
+                Drain();
+                object loaded = config.GetMethod("Load").Invoke(null, new object[] { file });
+                Require((string)mic.GetValue(loaded) == "Input B" && Value(box.SelectedItem) == "Input B", "The game's pick was not kept or not shown");
             });
         }
         finally

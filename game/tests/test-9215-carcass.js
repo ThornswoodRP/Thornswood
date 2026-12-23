@@ -41,6 +41,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const gm = read('game/gamemode.js');
@@ -84,7 +85,7 @@ function world(opts) {
   w.props = { 99: { isDisabled: false } };
   w.cls = opts.cls === undefined ? true : opts.cls;
   w.picked = []; w.removed = [];
-  w.mp = {
+  w.mp = standInEngine({
     makeProperty() {},
     set(id, key, v) { if (key === 'thornswoodCarcassView') { w.views[id] = v; return; } (w.props[id] = w.props[id] || {})[key] = v; },
     get(id, key) {
@@ -97,7 +98,7 @@ function world(opts) {
       if (id !== 0x3ad74) return {};
       return { record: { type: 'MISC', fields: [{ type: 'KWDA', data: [0xea, 0x14, 0x09, 0x00] }] }, toGlobalRecordId: (x) => x };
     }
-  };
+  });
   w.stock = {
     steps() { return JSON.parse(JSON.stringify(w.stockState)); },
     dress(ref, grant) { if (!w.dead || w.stockState.dressed) return { ok: false }; w.stockState.dressed = true; grant(); return { ok: true }; },

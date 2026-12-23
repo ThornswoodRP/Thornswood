@@ -81,7 +81,7 @@ yes('the staff channel post keeps who sent it, beside the issue number',
 with open(os.path.join(HERE, '..', 'site', 'public', 'hub.js'), encoding='utf-8') as f:
     HUB = f.read()
 yes('the Inbox on the hub shows a problem\'s id, so staff find the row an issue names',
-    "(n.kind === 'problem' ? '  &middot;  report ' + esc(n.id) : '')" in HUB)
+    "(n.kind === 'problem' ? ' · report ' + esc(n.id) : '')" in HUB)
 
 print('\n%d passed, %d failed' % (len(PASS), len(FAIL)))
 sys.exit(1 if FAIL else 0)

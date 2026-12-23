@@ -9,6 +9,7 @@ const path = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
 const { test } = require('node:test');
 const vm = require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const source = fs.readFileSync(path.join(__dirname, '../gamemode/voice-feed.ts'), 'utf8');
 
@@ -50,7 +51,7 @@ for (const failure of ['truncated response', 'stalled response', 'trickling resp
         require(name) { if (name === 'http') return http; throw Error(name); },
         setInterval(run, ms) { if (ms === 200) tick = run; },
         setTimeout, clearTimeout, Buffer,
-        mp: { get: (id, key) => id === 0 ? [1] : key === 'locationalData' ? { pos: position, cellOrWorldDesc: state.worldOrCellDesc, rot: [0, 0, 0] } : state[key] },
+        mp: standInEngine({ get: (id, key) => id === 0 ? [1] : key === 'locationalData' ? { pos: position, cellOrWorldDesc: state.worldOrCellDesc, rot: [0, 0, 0] } : state[key] }),
         console: { log() {} }
       });
       assert.equal(typeof tick, 'function');

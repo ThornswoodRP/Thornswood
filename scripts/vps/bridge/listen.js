@@ -5,10 +5,10 @@
 
   A port on this machine's loopback where every connection is carried to the
   box's sshd through the bridge, one connect.js each (#2753). Only
-  Setup-CloudSsh.ps1 uses it, for one thing: ssh-keyscan cannot run a
-  ProxyCommand, so it is pointed here to ask the box for its host keys, which
-  then meet the pin in scripts/vps/vps.json the same way Setup-SshKey.ps1's
-  do. ssh itself never comes through here; it runs connect.js directly.
+  Add-ThornswoodKnownHostThroughBridge (Vps.ps1) uses it, for one thing: a
+  new box whose host keys scripts/vps/vps.json does not carry yet (#9789).
+  ssh-keyscan cannot run a ProxyCommand, so it is pointed here to ask that
+  box for its keys, which then meet the pin in vps.json. ssh itself never comes through here; it runs connect.js directly.
 
       node listen.js                  prints the port it took, then serves
 

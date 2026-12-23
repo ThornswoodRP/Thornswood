@@ -21,11 +21,13 @@ Every name, and how many names and veins the current build holds:
 | Malachite | Expert | 7 | 1, and a chance of one more |
 | Moonstone | Expert | 76 | 1, and a chance of one more |
 | Large Dwemer plate | Expert | 60 | 1, and a chance of one more |
-| Amethyst | Master | One place | 1, with no extra |
+| Amethyst | Master | One place | 1, with no extra; flawless one swing in five |
+| Diamond | Master | One place | 1, with no extra; flawless one swing in five |
 | Ebony | Master | One place | 1, with no extra |
-| Emerald | Master | One place | 1, with no extra |
-| Ruby | Master | One place | 1, with no extra |
-| Sapphire | Master | One place | 1, with no extra |
+| Emerald | Master | One place | 1, with no extra; flawless one swing in five |
+| Garnet | Master | One place | 1, with no extra; flawless one swing in five |
+| Ruby | Master | One place | 1, with no extra; flawless one swing in five |
+| Sapphire | Master | One place | 1, with no extra; flawless one swing in five |
 | Stalhrim | Master | One place | 1, with no extra |
 | Heart stone | Master | One place | 1, with no extra |
 
@@ -101,7 +103,8 @@ vein is not that seam: it is the same vein of an ordinary ore, gold or
 moonstone, whichever that hold has more of, so a mine full of them, as
 Redbelly Mine and Gloombound Mine are, is a mine people work (#7477).
 A rare vein whose shape no ordinary ore has (the Solstheim gems,
-stalhrim, and two of the heart stone veins) stays shut where it is.
+stalhrim, and two of the heart stone veins) stays shut where it is,
+except a gem geode in the garnet or the diamond place, below.
 
 | Seam | The one place |
 | --- | --- |
@@ -112,6 +115,21 @@ stalhrim, and two of the heart stone veins) stays shut where it is.
 | Sapphire | Highpoint Tower |
 | Emerald | Kolbjorn Barrow |
 | Amethyst | Highpoint Tower |
+| Garnet | Fort Frostmoth |
+| Diamond | White Ridge Barrow |
+
+Garnet and diamond come from the gem geodes too (Patrick, 26 Oct,
+#4674). Skyrim has no garnet or diamond geode, so this server makes
+one of each in every shape the ruby geode has, and the ruby geodes
+Bethesda set in Fort Frostmoth and White Ridge Barrow, which stood
+shut because ruby is White Ridge Sanctum's, are now the garnet and
+the diamond geodes. A swing at any gem's place gives the flawless gem
+one time in five and the plain gem the other four (#9760: the
+jewellery recipes ask for flawless amethyst, emerald, ruby and
+sapphire, and nothing else makes them). The flawless one is still one
+of the place's draws. At the turn-in the trader takes the plain gems
+first, and a flawless one only when you drew fewer plain gems than it
+asks for.
 
 The scarce quest opens it, from one specialist each
 ([appointed specialists](../merchant-legacy-offers.md)): the Solstheim
@@ -203,7 +221,9 @@ malachite and quicksilver vein outside the Pale, is turned to the same
 vein of an ordinary ore in Thornswood-Last.esp
 (`scripts/mods/Build-LastPlugin.py`, step 10 and 10b), which reads the
 places from the gamemode's own RARE_PLACES; one it cannot turn is
-shut. The new seams of the caves that had too few are measured by
+shut. A gem geode in the garnet or the diamond place becomes that gem's
+geode of the same shape, which `scripts/mods/content_records/gem_geodes.py`
+makes in Thornswood-Content.esp (#4674). The new seams of the caves that had too few are measured by
 `scripts/dev/Measure-NewSeams.js` into `game/data/new-seams.json` and
 placed by the same plugin (step 10c). The Dwemer wreckage is measured by
 `scripts/dev/Measure-DwemerWreckage.js` into `game/data/dwemer-wreckage.json`,

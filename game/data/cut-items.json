@@ -2,10 +2,10 @@
   "builtFrom": "game/data/recipes.json",
   "note": "References held out of the open craft book. recipes.json is not edited by the script that writes this file.",
   "counts": {
-    "cut": 2751,
+    "cut": 2821,
     "embassy": 19,
     "thalmor": 10,
-    "kept": 1201
+    "kept": 1147
   },
   "rieklingKept": [
     "Riekling Fur Armour",
@@ -25,8 +25,8 @@
       "id": "216b6:Immersive Weapons.esp",
       "name": "Dremora Halberd",
       "plugin": "Immersive Weapons.esp",
-      "half": "Woodwright",
-      "owner": "Woodworker",
+      "half": "Edgewright",
+      "owner": "Smith",
       "family": "Battleaxes",
       "rank": "master",
       "fires": true,
@@ -49,8 +49,8 @@
       "id": "3950:Immersive Weapons.esp",
       "name": "Wabba Jaxe",
       "plugin": "Immersive Weapons.esp",
-      "half": "Woodwright",
-      "owner": "Woodworker",
+      "half": "Edgewright",
+      "owner": "Smith",
       "family": "Battleaxes",
       "rank": "master",
       "fires": true,
@@ -68,6 +68,42 @@
       "fires": true,
       "disposition": "cut",
       "why": "Asks for Ancient Nord Armor, which this file cuts, so nobody could make it. Not found and not made. The reference stays here so it can come back for an event."
+    },
+    {
+      "id": "8a1f3:ccBGSSSE001-Fish.esm",
+      "name": "Nord Hero Dagger",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Edgewright",
+      "owner": "Smith",
+      "family": "Daggers",
+      "rank": "advanced",
+      "fires": true,
+      "disposition": "cut",
+      "why": "Asks for Ancient Nord Dagger, which this file cuts, so nobody could make it. Not found and not made. The reference stays here so it can come back for an event."
+    },
+    {
+      "id": "8a1f4:ccBGSSSE001-Fish.esm",
+      "name": "Nord Hero Mace",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Edgewright",
+      "owner": "Smith",
+      "family": "Maces",
+      "rank": "advanced",
+      "fires": true,
+      "disposition": "cut",
+      "why": "Asks for Ancient Nord Mace, which this file cuts, so nobody could make it. Not found and not made. The reference stays here so it can come back for an event."
+    },
+    {
+      "id": "8a1f5:ccBGSSSE001-Fish.esm",
+      "name": "Nord Hero Warhammer",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Edgewright",
+      "owner": "Smith",
+      "family": "Warhammers",
+      "rank": "advanced",
+      "fires": true,
+      "disposition": "cut",
+      "why": "Asks for Ancient Nord Warhammer, which this file cuts, so nobody could make it. Not found and not made. The reference stays here so it can come back for an event."
     },
     {
       "id": "32523:Immersive Weapons.esp",
@@ -298,6 +334,42 @@
       "why": "Asks for Dragon Bone, which this file cuts, so nobody could make it. Not found and not made. The reference stays here so it can come back for an event."
     },
     {
+      "id": "23914:Hothtrooper44_ArmorCompilation.esp",
+      "name": "Wild Hunt Light Boots",
+      "plugin": "Hothtrooper44_ArmorCompilation.esp",
+      "half": "Platewright",
+      "owner": "Smith",
+      "family": "Armoured boots",
+      "rank": "expert",
+      "fires": true,
+      "disposition": "cut",
+      "why": "Asks for Dragon Scales, and no dragon is in the world to give them (Patrick, 22 December 2026, issue #9760). Not found and not made. The reference stays here so it can come back for an event."
+    },
+    {
+      "id": "23916:Hothtrooper44_ArmorCompilation.esp",
+      "name": "Wild Hunt Light Gauntlets",
+      "plugin": "Hothtrooper44_ArmorCompilation.esp",
+      "half": "Platewright",
+      "owner": "Smith",
+      "family": "Gauntlets",
+      "rank": "expert",
+      "fires": true,
+      "disposition": "cut",
+      "why": "Asks for Dragon Scales, and no dragon is in the world to give them (Patrick, 22 December 2026, issue #9760). Not found and not made. The reference stays here so it can come back for an event."
+    },
+    {
+      "id": "23917:Hothtrooper44_ArmorCompilation.esp",
+      "name": "Wild Hunt Light Hood",
+      "plugin": "Hothtrooper44_ArmorCompilation.esp",
+      "half": "Platewright",
+      "owner": "Smith",
+      "family": "Helmets",
+      "rank": "expert",
+      "fires": true,
+      "disposition": "cut",
+      "why": "Asks for Dragon Scales, and no dragon is in the world to give them (Patrick, 22 December 2026, issue #9760). Not found and not made. The reference stays here so it can come back for an event."
+    },
+    {
       "id": "d9c:Hothtrooper44_ArmorCompilation.esp",
       "name": "Falkreath Crown",
       "plugin": "Hothtrooper44_ArmorCompilation.esp",
@@ -332,6 +404,66 @@
       "fires": true,
       "disposition": "cut",
       "why": "Asks for Sapphire, which this file cuts, so nobody could make it. Not found and not made. The reference stays here so it can come back for an event."
+    },
+    {
+      "id": "478d2:Immersive Weapons.esp",
+      "name": "Blade of Woe",
+      "plugin": "Immersive Weapons.esp",
+      "half": "Edgewright",
+      "owner": "Smith",
+      "family": "Daggers",
+      "rank": "master",
+      "fires": true,
+      "disposition": "cut",
+      "why": "Asks for a Human Heart, and no person's heart is taken here (Patrick, 22 December 2026, issue #9760). Not found and not made. The reference stays here so it can come back for an event."
+    },
+    {
+      "id": "2147d:Hothtrooper44_ArmorCompilation.esp",
+      "name": "Shield of Sithis",
+      "plugin": "Hothtrooper44_ArmorCompilation.esp",
+      "half": "Platewright",
+      "owner": "Smith",
+      "family": "Shields",
+      "rank": "master",
+      "fires": true,
+      "disposition": "cut",
+      "why": "Asks for a Human Heart, and no person's heart is taken here (Patrick, 22 December 2026, issue #9760). Not found and not made. The reference stays here so it can come back for an event."
+    },
+    {
+      "id": "21479:Hothtrooper44_ArmorCompilation.esp",
+      "name": "Sithis Buckler",
+      "plugin": "Hothtrooper44_ArmorCompilation.esp",
+      "half": "Platewright",
+      "owner": "Smith",
+      "family": "Shields",
+      "rank": "expert",
+      "fires": true,
+      "disposition": "cut",
+      "why": "Asks for a Human Heart, and no person's heart is taken here (Patrick, 22 December 2026, issue #9760). Not found and not made. The reference stays here so it can come back for an event."
+    },
+    {
+      "id": "272fc:Immersive Weapons.esp",
+      "name": "Sithis's Blade",
+      "plugin": "Immersive Weapons.esp",
+      "half": "Edgewright",
+      "owner": "Smith",
+      "family": "Swords",
+      "rank": "expert",
+      "fires": true,
+      "disposition": "cut",
+      "why": "Asks for a Human Heart, and no person's heart is taken here (Patrick, 22 December 2026, issue #9760). Not found and not made. The reference stays here so it can come back for an event."
+    },
+    {
+      "id": "272fd:Immersive Weapons.esp",
+      "name": "Sithis's Razor",
+      "plugin": "Immersive Weapons.esp",
+      "half": "Edgewright",
+      "owner": "Smith",
+      "family": "Daggers",
+      "rank": "expert",
+      "fires": true,
+      "disposition": "cut",
+      "why": "Asks for a Human Heart, and no person's heart is taken here (Patrick, 22 December 2026, issue #9760). Not found and not made. The reference stays here so it can come back for an event."
     },
     {
       "id": "46dfb:Immersive Weapons.esp",
@@ -745,8 +877,8 @@
       "id": "216b7:Immersive Weapons.esp",
       "name": "Daedric Halberd",
       "plugin": "Immersive Weapons.esp",
-      "half": "Woodwright",
-      "owner": "Woodworker",
+      "half": "Edgewright",
+      "owner": "Smith",
       "family": "Battleaxes",
       "rank": "master",
       "fires": true,
@@ -2128,7 +2260,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "advanced",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event."
@@ -2140,7 +2272,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "expert",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event."
@@ -2152,7 +2284,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "advanced",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event."
@@ -2164,7 +2296,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event."
@@ -2308,7 +2440,7 @@
       "half": "Hearthcook",
       "owner": "Cook",
       "family": "Stews",
-      "rank": "expert",
+      "rank": "novice",
       "fires": true,
       "disposition": "cut",
       "why": "Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back."
@@ -2320,7 +2452,7 @@
       "half": "Confectioner",
       "owner": "Cook",
       "family": "Desserts",
-      "rank": "novice",
+      "rank": "advanced",
       "fires": true,
       "disposition": "cut",
       "why": "Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back."
@@ -2428,7 +2560,7 @@
       "half": "Hearthcook",
       "owner": "Cook",
       "family": "Meat dishes",
-      "rank": "advanced",
+      "rank": "novice",
       "fires": true,
       "disposition": "cut",
       "why": "Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back."
@@ -2464,7 +2596,7 @@
       "half": "Hearthcook",
       "owner": "Cook",
       "family": "Cheese",
-      "rank": "advanced",
+      "rank": "novice",
       "fires": true,
       "disposition": "cut",
       "why": "Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back."
@@ -2476,7 +2608,7 @@
       "half": "Hearthcook",
       "owner": "Cook",
       "family": "Cheese",
-      "rank": "advanced",
+      "rank": "novice",
       "fires": true,
       "disposition": "cut",
       "why": "Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back."
@@ -2488,7 +2620,7 @@
       "half": "Hearthcook",
       "owner": "Cook",
       "family": "Cheese",
-      "rank": "advanced",
+      "rank": "novice",
       "fires": true,
       "disposition": "cut",
       "why": "Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back."
@@ -2500,7 +2632,7 @@
       "half": "Hearthcook",
       "owner": "Cook",
       "family": "Cheese",
-      "rank": "advanced",
+      "rank": "novice",
       "fires": true,
       "disposition": "cut",
       "why": "Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back."
@@ -2512,7 +2644,7 @@
       "half": "Hearthcook",
       "owner": "Cook",
       "family": "Cheese",
-      "rank": "advanced",
+      "rank": "novice",
       "fires": true,
       "disposition": "cut",
       "why": "Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back."
@@ -2548,7 +2680,7 @@
       "half": "Hearthcook",
       "owner": "Cook",
       "family": "Cheese",
-      "rank": "advanced",
+      "rank": "novice",
       "fires": true,
       "disposition": "cut",
       "why": "Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back."
@@ -2560,7 +2692,7 @@
       "half": "Hearthcook",
       "owner": "Cook",
       "family": "Cheese",
-      "rank": "advanced",
+      "rank": "novice",
       "fires": true,
       "disposition": "cut",
       "why": "Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back."
@@ -2572,7 +2704,7 @@
       "half": "Hearthcook",
       "owner": "Cook",
       "family": "Cheese",
-      "rank": "advanced",
+      "rank": "novice",
       "fires": true,
       "disposition": "cut",
       "why": "Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back."
@@ -2584,7 +2716,7 @@
       "half": "Hearthcook",
       "owner": "Cook",
       "family": "Cheese",
-      "rank": "advanced",
+      "rank": "novice",
       "fires": true,
       "disposition": "cut",
       "why": "Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back."
@@ -2596,7 +2728,7 @@
       "half": "Hearthcook",
       "owner": "Cook",
       "family": "Cheese",
-      "rank": "advanced",
+      "rank": "novice",
       "fires": true,
       "disposition": "cut",
       "why": "Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back."
@@ -2704,7 +2836,7 @@
       "half": "Hearthcook",
       "owner": "Cook",
       "family": "Meat dishes",
-      "rank": "advanced",
+      "rank": "novice",
       "fires": true,
       "disposition": "cut",
       "why": "Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back."
@@ -2776,7 +2908,7 @@
       "half": "Hearthcook",
       "owner": "Cook",
       "family": "Cheese",
-      "rank": "advanced",
+      "rank": "novice",
       "fires": true,
       "disposition": "cut",
       "why": "Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back."
@@ -8260,7 +8392,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Body armour",
-      "rank": "expert",
+      "rank": "advanced",
       "fires": true,
       "disposition": "cut",
       "why": "Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made."
@@ -8272,7 +8404,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Body armour",
-      "rank": "expert",
+      "rank": "advanced",
       "fires": true,
       "disposition": "cut",
       "why": "Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made."
@@ -8284,7 +8416,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Body armour",
-      "rank": "expert",
+      "rank": "advanced",
       "fires": true,
       "disposition": "cut",
       "why": "Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made."
@@ -9016,7 +9148,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Armoured boots",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": true,
       "disposition": "cut",
       "why": "Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made."
@@ -9028,7 +9160,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Helmets",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": true,
       "disposition": "cut",
       "why": "Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made."
@@ -9160,7 +9292,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Body armour",
-      "rank": "master",
+      "rank": "expert",
       "fires": true,
       "disposition": "cut",
       "why": "Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made."
@@ -9172,7 +9304,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (DLC1SunFire). Not found and not made."
@@ -9184,7 +9316,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (ODN_Ill_Command2_Spell_Command). Not found and not made."
@@ -9196,7 +9328,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "expert",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (ODN_Ill_Command3_Spell_Subjugate). Not found and not made."
@@ -9208,7 +9340,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "advanced",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (ODN_Ill_Command4_Spell_Dominate). Not found and not made."
@@ -9220,7 +9352,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (ODN_Res_Poison2_Spell_Viperbolt). Not found and not made."
@@ -9232,7 +9364,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (ODN_Res_Poison3_Spell_BlackHand). Not found and not made."
@@ -9244,7 +9376,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "advanced",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (ODN_Res_Poison4_Spell_ToxicCloud). Not found and not made."
@@ -9256,7 +9388,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "expert",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (ODN_Res_Sun3_Spell_VampiresBane). Not found and not made."
@@ -9268,7 +9400,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "advanced",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (ODN_Res_Tap4_Spell_Enervate). Not found and not made."
@@ -9280,7 +9412,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Alt_CrowdControl2_Spell_PerilousPath). Not found and not made."
@@ -9292,7 +9424,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Alt_CrowdControl2_Spell_Wither). Not found and not made."
@@ -9304,7 +9436,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "expert",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Alt_CrowdControl3_Spell_TharnsPrison). Not found and not made."
@@ -9316,7 +9448,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "expert",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Alt_CrowdControl3_Spell_Undermine). Not found and not made."
@@ -9328,7 +9460,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "advanced",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Alt_CrowdControl4_Spell_Entomb). Not found and not made."
@@ -9340,7 +9472,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Alt_Telekinesis2_Spell_DropZone). Not found and not made."
@@ -9352,7 +9484,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "advanced",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Alt_Unlock4_Spell_DetonateLock). Not found and not made."
@@ -9364,7 +9496,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "expert",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Con_Corpse3_Spell_CorpseExplosion). Not found and not made."
@@ -9376,7 +9508,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Con_Curse2_Spell_AtronachMark). Not found and not made."
@@ -9388,7 +9520,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "advanced",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Con_Curse4_Spell_MonarchMark). Not found and not made."
@@ -9400,7 +9532,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Con_Dremora2_Spell_ConjureDremoraChurl_NPC). Not found and not made."
@@ -9412,7 +9544,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "expert",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Con_Dremora3_Spell_ConjureDremoraPitFighter_NPC). Not found and not made."
@@ -9424,7 +9556,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "advanced",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Con_Dremora4_Spell_ConjureDremoraChampion_NPC). Not found and not made."
@@ -9436,7 +9568,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "advanced",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Con_Dremora4_Spell_ConjureDremoraHonorGuard_NPC). Not found and not made."
@@ -9448,7 +9580,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "advanced",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Con_Dremora4_Spell_ConjureHerne_NPC). Not found and not made."
@@ -9460,7 +9592,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "advanced",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Con_Ghost4_Spell_ConjureAvengingWraith). Not found and not made."
@@ -9472,7 +9604,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "advanced",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Con_Ghost4_Spell_OathboundGuardian). Not found and not made."
@@ -9484,7 +9616,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Con_Heal1_Spell_AzureReconstruction). Not found and not made."
@@ -9496,7 +9628,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Con_Spirit2_Spell_ConjureCatTotem). Not found and not made."
@@ -9508,7 +9640,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "expert",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Con_Summon3_Spell_Gank). Not found and not made."
@@ -9520,7 +9652,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "expert",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Con_Summon3_Spell_SummoningRune). Not found and not made."
@@ -9532,7 +9664,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Con_Undead2_Spell_ConjureDeadeyeCaptain). Not found and not made."
@@ -9544,7 +9676,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "expert",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Con_Xivilai3_Spell_ConjureXivilaiSorcerer_NPC). Not found and not made."
@@ -9556,7 +9688,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "advanced",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Con_Xivilai4_Spell_ConjureXivilaiLord_NPC). Not found and not made."
@@ -9568,7 +9700,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Des_Fire1_Spell_Blaze_NPC). Not found and not made."
@@ -9580,7 +9712,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Des_Fire2_Spell_DragonsTeeth_NPC). Not found and not made."
@@ -9592,7 +9724,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "expert",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Des_Fire3_Spell_Bolide_NPC). Not found and not made."
@@ -9604,7 +9736,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Des_Fire3_Spell_IncendiaryFlow_NPC). Not found and not made."
@@ -9616,7 +9748,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "advanced",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Des_Fire4_Spell_Bombardment_NPC). Not found and not made."
@@ -9628,7 +9760,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "advanced",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Des_Fire4_Spell_ScorchingHands_NPC). Not found and not made."
@@ -9640,7 +9772,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Des_Frost1_Spell_Hailstone_NPC). Not found and not made."
@@ -9652,7 +9784,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Des_Frost2_Spell_CreepingCold_NPC). Not found and not made."
@@ -9664,7 +9796,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Des_Frost2_Spell_Fracture_NPC). Not found and not made."
@@ -9676,7 +9808,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "expert",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Des_Frost3_Spell_IceShiv_NPC). Not found and not made."
@@ -9688,7 +9820,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "advanced",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Des_Frost4_Spell_IcePrism_NPC). Not found and not made."
@@ -9700,7 +9832,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "advanced",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Des_Frost4_Spell_SleetStorm_NPC). Not found and not made."
@@ -9712,7 +9844,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Des_Shock1_Spell_Crackle_NPC). Not found and not made."
@@ -9724,7 +9856,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Des_Shock2_Spell_RiftBolt_NPC). Not found and not made."
@@ -9736,7 +9868,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Des_Shock2_Spell_Thundercrack_NPC). Not found and not made."
@@ -9748,7 +9880,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "expert",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Des_Shock3_Spell_Electrosphere_NPC). Not found and not made."
@@ -9760,7 +9892,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "expert",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Des_Shock3_Spell_Scattershock_NPC). Not found and not made."
@@ -9772,7 +9904,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "advanced",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Des_Shock4_Spell_LightningStrike). Not found and not made."
@@ -9784,7 +9916,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Ill_Antimage1_Spell_SilveryBarbs). Not found and not made."
@@ -9796,7 +9928,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Ill_Antimage2_Spell_CurseOfTheSilent). Not found and not made."
@@ -9808,7 +9940,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "expert",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Ill_Command3_Spell_CompellingWhispers). Not found and not made."
@@ -9820,7 +9952,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "advanced",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Ill_Command4_Spell_MindControl). Not found and not made."
@@ -9832,7 +9964,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "expert",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Ill_Invis3_Spell_Shadowbond). Not found and not made."
@@ -9844,7 +9976,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "advanced",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Ill_Invis4_Spell_HrormirsMisdirection). Not found and not made."
@@ -9856,7 +9988,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "expert",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Ill_PassthroughDmg3_Spell_FigmentOfPain). Not found and not made."
@@ -9868,7 +10000,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "advanced",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Ill_PassthroughDmg4_Spell_EmpathicAgony). Not found and not made."
@@ -9880,7 +10012,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Ill_Simulacrum1_Spell_PaleShadow). Not found and not made."
@@ -9892,7 +10024,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "advanced",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Ill_Simulacrum4_Spell_Seidstone). Not found and not made."
@@ -9904,7 +10036,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Ill_TempDmg2_Spell_IllusoryFlames). Not found and not made."
@@ -9916,7 +10048,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "expert",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Ill_TempDmg3_Spell_IllusoryPyre). Not found and not made."
@@ -9928,7 +10060,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Ill_Vision2_Spell_MindVision). Not found and not made."
@@ -9940,7 +10072,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Res_Blood2_Spell_WellingBlood). Not found and not made."
@@ -9952,7 +10084,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Res_Disease2_Spell_Necroplague). Not found and not made."
@@ -9964,7 +10096,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "expert",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Res_Disease3_Spell_HorridWilting). Not found and not made."
@@ -9976,7 +10108,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Res_HealCurse2_Spell_LambOfMara). Not found and not made."
@@ -9988,7 +10120,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "advanced",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Res_HealCurse4_Spell_PoisonedChalice). Not found and not made."
@@ -10000,7 +10132,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Res_Necro2_Spell_SlayLiving). Not found and not made."
@@ -10012,7 +10144,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "expert",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Res_Necro3_Spell_FingerOfDeath). Not found and not made."
@@ -10024,7 +10156,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "advanced",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Res_Necro4_Spell_Decompose). Not found and not made."
@@ -10036,7 +10168,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "expert",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Res_Peace3_Spell_DustInTheClockwork). Not found and not made."
@@ -10048,7 +10180,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "advanced",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Res_Peace4_Spell_NaturesBalance). Not found and not made."
@@ -10060,7 +10192,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "novice",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Res_Poison2_Spell_LeechSeed). Not found and not made."
@@ -10072,7 +10204,7 @@
       "half": "Bladebinder",
       "owner": "Enchanter",
       "family": "Staves",
-      "rank": "expert",
+      "rank": "master",
       "fires": true,
       "disposition": "cut",
       "why": "Staff whose spell is not in the college book (WB_Res_Tap3_Spell_Ruin). Not found and not made."
@@ -10096,7 +10228,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Shields",
-      "rank": "master",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -10510,6 +10642,18 @@
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
     },
     {
+      "id": "850dd:ccBGSSSE001-Fish.esm",
+      "name": "Ancient Nord Dagger",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Edgewright",
+      "owner": "Smith",
+      "family": "Daggers",
+      "rank": "advanced",
+      "fires": false,
+      "disposition": "cut",
+      "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
+    },
+    {
       "id": "1731d:Skyrim.esm",
       "name": "Ancient Nord Gauntlets",
       "plugin": "Skyrim.esm",
@@ -10558,6 +10702,18 @@
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
     },
     {
+      "id": "850de:ccBGSSSE001-Fish.esm",
+      "name": "Ancient Nord Mace",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Edgewright",
+      "owner": "Smith",
+      "family": "Maces",
+      "rank": "advanced",
+      "fires": false,
+      "disposition": "cut",
+      "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
+    },
+    {
       "id": "1082c9:Skyrim.esm",
       "name": "Ancient Nord Sword",
       "plugin": "Skyrim.esm",
@@ -10576,6 +10732,18 @@
       "half": "Edgewright",
       "owner": "Smith",
       "family": "War axes",
+      "rank": "advanced",
+      "fires": false,
+      "disposition": "cut",
+      "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
+    },
+    {
+      "id": "850df:ccBGSSSE001-Fish.esm",
+      "name": "Ancient Nord Warhammer",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Edgewright",
+      "owner": "Smith",
+      "family": "Warhammers",
       "rank": "advanced",
       "fires": false,
       "disposition": "cut",
@@ -10948,7 +11116,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Body armour",
-      "rank": "master",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -10984,7 +11152,7 @@
       "half": "Edgewright",
       "owner": "Smith",
       "family": "Greatswords",
-      "rank": "master",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -11500,7 +11668,7 @@
       "half": "Edgewright",
       "owner": "Smith",
       "family": "Greatswords",
-      "rank": "master",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -11800,7 +11968,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Body armour",
-      "rank": "expert",
+      "rank": "novice",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -11836,7 +12004,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Body armour",
-      "rank": "expert",
+      "rank": "novice",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -11848,7 +12016,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Helmets",
-      "rank": "advanced",
+      "rank": "novice",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -11860,7 +12028,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Body armour",
-      "rank": "expert",
+      "rank": "novice",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -11872,7 +12040,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Shields",
-      "rank": "advanced",
+      "rank": "novice",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -12136,7 +12304,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Body armour",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -12733,8 +12901,8 @@
       "id": "5f528:Immersive Weapons.esp",
       "name": "Daedric Halberd",
       "plugin": "Immersive Weapons.esp",
-      "half": "Woodwright",
-      "owner": "Woodworker",
+      "half": "Edgewright",
+      "owner": "Smith",
       "family": "Battleaxes",
       "rank": "master",
       "fires": false,
@@ -14116,7 +14284,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Gauntlets",
-      "rank": "expert",
+      "rank": "master",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -14425,8 +14593,8 @@
       "id": "1219b:Immersive Weapons.esp",
       "name": "Dremora Halberd",
       "plugin": "Immersive Weapons.esp",
-      "half": "Woodwright",
-      "owner": "Woodworker",
+      "half": "Edgewright",
+      "owner": "Smith",
       "family": "Battleaxes",
       "rank": "master",
       "fires": false,
@@ -14488,7 +14656,7 @@
       "half": "Edgewright",
       "owner": "Smith",
       "family": "Battleaxes",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -14512,7 +14680,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Armoured boots",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -14524,7 +14692,7 @@
       "half": "Woodwright",
       "owner": "Woodworker",
       "family": "Bows",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -14536,7 +14704,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Shields",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -14548,7 +14716,7 @@
       "half": "Woodwright",
       "owner": "Woodworker",
       "family": "Bows",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -14560,7 +14728,7 @@
       "half": "Edgewright",
       "owner": "Smith",
       "family": "Daggers",
-      "rank": "novice",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -14572,7 +14740,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Gauntlets",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -14584,7 +14752,7 @@
       "half": "Edgewright",
       "owner": "Smith",
       "family": "Greatswords",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -14596,7 +14764,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Helmets",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -14608,7 +14776,7 @@
       "half": "Edgewright",
       "owner": "Smith",
       "family": "Maces",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -14620,7 +14788,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Armoured boots",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -14632,7 +14800,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Gauntlets",
-      "rank": "novice",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -14644,7 +14812,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Helmets",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -14668,7 +14836,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Armoured boots",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -14680,7 +14848,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Gauntlets",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -14716,7 +14884,7 @@
       "half": "Edgewright",
       "owner": "Smith",
       "family": "Warhammers",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -14728,7 +14896,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Shields",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -14740,7 +14908,7 @@
       "half": "Edgewright",
       "owner": "Smith",
       "family": "Swords",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -14752,7 +14920,7 @@
       "half": "Edgewright",
       "owner": "Smith",
       "family": "War axes",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -14764,7 +14932,7 @@
       "half": "Edgewright",
       "owner": "Smith",
       "family": "Warhammers",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -14776,7 +14944,7 @@
       "half": "Edgewright",
       "owner": "Smith",
       "family": "Greatswords",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -14788,7 +14956,7 @@
       "half": "Edgewright",
       "owner": "Smith",
       "family": "Swords",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -14800,7 +14968,7 @@
       "half": "Edgewright",
       "owner": "Smith",
       "family": "War axes",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -16306,6 +16474,18 @@
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
     },
     {
+      "id": "8a1f9:ccBGSSSE001-Fish.esm",
+      "name": "Fang of Haynekhtnamet",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Edgewright",
+      "owner": "Smith",
+      "family": "Daggers",
+      "rank": "expert",
+      "fires": false,
+      "disposition": "cut",
+      "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
+    },
+    {
       "id": "9f02c:ZIA_Complete Pack.esp",
       "name": "Felmod",
       "plugin": "ZIA_Complete Pack.esp",
@@ -16408,7 +16588,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Body armour",
-      "rank": "expert",
+      "rank": "novice",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -19948,7 +20128,7 @@
       "half": "Edgewright",
       "owner": "Smith",
       "family": "Swords",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -19960,6 +20140,18 @@
       "half": "Edgewright",
       "owner": "Smith",
       "family": "Battleaxes",
+      "rank": "advanced",
+      "fires": false,
+      "disposition": "cut",
+      "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
+    },
+    {
+      "id": "8a1f0:ccBGSSSE001-Fish.esm",
+      "name": "Honed Ancient Nord Dagger",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Edgewright",
+      "owner": "Smith",
+      "family": "Daggers",
       "rank": "advanced",
       "fires": false,
       "disposition": "cut",
@@ -19978,12 +20170,36 @@
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
     },
     {
+      "id": "8a1f1:ccBGSSSE001-Fish.esm",
+      "name": "Honed Ancient Nord Mace",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Edgewright",
+      "owner": "Smith",
+      "family": "Maces",
+      "rank": "advanced",
+      "fires": false,
+      "disposition": "cut",
+      "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
+    },
+    {
       "id": "1082ca:Skyrim.esm",
       "name": "Honed Ancient Nord Sword",
       "plugin": "Skyrim.esm",
       "half": "Edgewright",
       "owner": "Smith",
       "family": "Swords",
+      "rank": "advanced",
+      "fires": false,
+      "disposition": "cut",
+      "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
+    },
+    {
+      "id": "8a1f2:ccBGSSSE001-Fish.esm",
+      "name": "Honed Ancient Nord Warhammer",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Edgewright",
+      "owner": "Smith",
+      "family": "Warhammers",
       "rank": "advanced",
       "fires": false,
       "disposition": "cut",
@@ -20089,8 +20305,8 @@
       "id": "3abce:Immersive Weapons.esp",
       "name": "Honed Steel Nordic Spear",
       "plugin": "Immersive Weapons.esp",
-      "half": "Woodwright",
-      "owner": "Woodworker",
+      "half": "Edgewright",
+      "owner": "Smith",
       "family": "Battleaxes",
       "rank": "advanced",
       "fires": false,
@@ -20656,7 +20872,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Body armour",
-      "rank": "expert",
+      "rank": "novice",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -20692,7 +20908,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Helmets",
-      "rank": "advanced",
+      "rank": "novice",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -20704,7 +20920,43 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Shields",
-      "rank": "advanced",
+      "rank": "novice",
+      "fires": false,
+      "disposition": "cut",
+      "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
+    },
+    {
+      "id": "850d7:ccBGSSSE001-Fish.esm",
+      "name": "Irkngthand War Axe",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Edgewright",
+      "owner": "Smith",
+      "family": "War axes",
+      "rank": "expert",
+      "fires": false,
+      "disposition": "cut",
+      "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
+    },
+    {
+      "id": "b97:ccBGSSSE001-Fish.esm",
+      "name": "Irkngthand War Axe of Fire",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Edgewright",
+      "owner": "Smith",
+      "family": "War axes",
+      "rank": "expert",
+      "fires": false,
+      "disposition": "cut",
+      "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
+    },
+    {
+      "id": "4d05f:ccBGSSSE001-Fish.esm",
+      "name": "Irkngthand War Axe of Freezing",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Edgewright",
+      "owner": "Smith",
+      "family": "War axes",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -20857,8 +21109,8 @@
       "id": "22f1:Immersive Weapons.esp",
       "name": "Iron Hunter's Spear",
       "plugin": "Immersive Weapons.esp",
-      "half": "Woodwright",
-      "owner": "Woodworker",
+      "half": "Edgewright",
+      "owner": "Smith",
       "family": "Battleaxes",
       "rank": "novice",
       "fires": false,
@@ -21352,7 +21604,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Shields",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -24562,6 +24814,18 @@
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
     },
     {
+      "id": "8a1f6:ccBGSSSE001-Fish.esm",
+      "name": "Nord Hero Dagger",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Edgewright",
+      "owner": "Smith",
+      "family": "Daggers",
+      "rank": "advanced",
+      "fires": false,
+      "disposition": "cut",
+      "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
+    },
+    {
       "id": "441027:Immersive Weapons.esp",
       "name": "Nord Hero Double Axe",
       "plugin": "Immersive Weapons.esp",
@@ -24598,6 +24862,18 @@
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
     },
     {
+      "id": "8a1f7:ccBGSSSE001-Fish.esm",
+      "name": "Nord Hero Mace",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Edgewright",
+      "owner": "Smith",
+      "family": "Maces",
+      "rank": "advanced",
+      "fires": false,
+      "disposition": "cut",
+      "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
+    },
+    {
       "id": "e4c:Skyrim.esm",
       "name": "Nord Hero Sword",
       "plugin": "Skyrim.esm",
@@ -24616,6 +24892,18 @@
       "half": "Edgewright",
       "owner": "Smith",
       "family": "War axes",
+      "rank": "advanced",
+      "fires": false,
+      "disposition": "cut",
+      "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
+    },
+    {
+      "id": "8a1f8:ccBGSSSE001-Fish.esm",
+      "name": "Nord Hero Warhammer",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Edgewright",
+      "owner": "Smith",
+      "family": "Warhammers",
       "rank": "advanced",
       "fires": false,
       "disposition": "cut",
@@ -24820,7 +25108,7 @@
       "half": "Edgewright",
       "owner": "Smith",
       "family": "Swords",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -25213,8 +25501,8 @@
       "id": "2858:Immersive Weapons.esp",
       "name": "Orcish Crippler Spear",
       "plugin": "Immersive Weapons.esp",
-      "half": "Woodwright",
-      "owner": "Woodworker",
+      "half": "Edgewright",
+      "owner": "Smith",
       "family": "Battleaxes",
       "rank": "advanced",
       "fires": false,
@@ -28648,7 +28936,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Armoured boots",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -28660,7 +28948,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Helmets",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -29524,7 +29812,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Shields",
-      "rank": "master",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -29536,7 +29824,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Shields",
-      "rank": "master",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -30037,8 +30325,8 @@
       "id": "22f2:Immersive Weapons.esp",
       "name": "Steel Nordic Spear",
       "plugin": "Immersive Weapons.esp",
-      "half": "Woodwright",
-      "owner": "Woodworker",
+      "half": "Edgewright",
+      "owner": "Smith",
       "family": "Battleaxes",
       "rank": "advanced",
       "fires": false,
@@ -31468,7 +31756,7 @@
       "half": "Edgewright",
       "owner": "Smith",
       "family": "Swords",
-      "rank": "advanced",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -32020,7 +32308,7 @@
       "half": "Platewright",
       "owner": "Smith",
       "family": "Helmets",
-      "rank": "master",
+      "rank": "expert",
       "fires": false,
       "disposition": "cut",
       "why": "Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event."
@@ -32161,8 +32449,8 @@
       "id": "3952:Immersive Weapons.esp",
       "name": "Wabba Jaxe",
       "plugin": "Immersive Weapons.esp",
-      "half": "Woodwright",
-      "owner": "Woodworker",
+      "half": "Edgewright",
+      "owner": "Smith",
       "family": "Battleaxes",
       "rank": "master",
       "fires": false,
@@ -32305,8 +32593,8 @@
       "id": "3954:Immersive Weapons.esp",
       "name": "Warchief's Might",
       "plugin": "Immersive Weapons.esp",
-      "half": "Woodwright",
-      "owner": "Woodworker",
+      "half": "Edgewright",
+      "owner": "Smith",
       "family": "Battleaxes",
       "rank": "advanced",
       "fires": false,
@@ -33016,7 +33304,7 @@
       "half": "Woodwright",
       "owner": "Woodworker",
       "family": "Other goods",
-      "rank": "expert",
+      "rank": "advanced",
       "fires": true,
       "disposition": "cut",
       "why": "The fishing mod's pole. The fisher page plans Thornswood-Content.esp's three poles and says the fishing mod's rows are not the plan; only ours fish (TOOLS in the gamemode). Not found and not made (issue #1766)."
@@ -33032,6 +33320,558 @@
       "fires": true,
       "disposition": "cut",
       "why": "The fishing mod's pole. The fisher page plans Thornswood-Content.esp's three poles and says the fishing mod's rows are not the plan; only ours fish (TOOLS in the gamemode). Not found and not made (issue #1766). It also asked for dragon bone, which is cut."
+    },
+    {
+      "id": "f91:ccBGSSSE001-Fish.esm",
+      "name": "Cooked Angelfish",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "novice",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's campfire recipe of a fish its cooking pot recipe makes from the same things. Both are at the cooking pot here, so the dish is there once (issue #9902)."
+    },
+    {
+      "id": "f94:ccBGSSSE001-Fish.esm",
+      "name": "Cooked Angler",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "novice",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's campfire recipe of a fish its cooking pot recipe makes from the same things. Both are at the cooking pot here, so the dish is there once (issue #9902)."
+    },
+    {
+      "id": "f7d:ccBGSSSE001-Fish.esm",
+      "name": "Cooked Arctic Char",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "novice",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's campfire recipe of a fish its cooking pot recipe makes from the same things. Both are at the cooking pot here, so the dish is there once (issue #9902)."
+    },
+    {
+      "id": "f82:ccBGSSSE001-Fish.esm",
+      "name": "Cooked Brook Bass",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "novice",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's campfire recipe of a fish its cooking pot recipe makes from the same things. Both are at the cooking pot here, so the dish is there once (issue #9902)."
+    },
+    {
+      "id": "f84:ccBGSSSE001-Fish.esm",
+      "name": "Cooked Carp",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "novice",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's campfire recipe of a fish its cooking pot recipe makes from the same things. Both are at the cooking pot here, so the dish is there once (issue #9902)."
+    },
+    {
+      "id": "f93:ccBGSSSE001-Fish.esm",
+      "name": "Cooked Catfish",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "novice",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's campfire recipe of a fish its cooking pot recipe makes from the same things. Both are at the cooking pot here, so the dish is there once (issue #9902)."
+    },
+    {
+      "id": "f80:ccBGSSSE001-Fish.esm",
+      "name": "Cooked Cod",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "novice",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's campfire recipe of a fish its cooking pot recipe makes from the same things. Both are at the cooking pot here, so the dish is there once (issue #9902)."
+    },
+    {
+      "id": "f92:ccBGSSSE001-Fish.esm",
+      "name": "Cooked Direfish",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "novice",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's campfire recipe of a fish its cooking pot recipe makes from the same things. Both are at the cooking pot here, so the dish is there once (issue #9902)."
+    },
+    {
+      "id": "f7f:ccBGSSSE001-Fish.esm",
+      "name": "Cooked Glassfish",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "novice",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's campfire recipe of a fish its cooking pot recipe makes from the same things. Both are at the cooking pot here, so the dish is there once (issue #9902)."
+    },
+    {
+      "id": "f8f:ccBGSSSE001-Fish.esm",
+      "name": "Cooked Goldfish",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "novice",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's campfire recipe of a fish its cooking pot recipe makes from the same things. Both are at the cooking pot here, so the dish is there once (issue #9902)."
+    },
+    {
+      "id": "f8e:ccBGSSSE001-Fish.esm",
+      "name": "Cooked Juvenile Mudcrab",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "advanced",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's campfire recipe of a fish its cooking pot recipe makes from the same things. Both are at the cooking pot here, so the dish is there once (issue #9902)."
+    },
+    {
+      "id": "f81:ccBGSSSE001-Fish.esm",
+      "name": "Cooked Pearlfish",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "novice",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's campfire recipe of a fish its cooking pot recipe makes from the same things. Both are at the cooking pot here, so the dish is there once (issue #9902)."
+    },
+    {
+      "id": "f8b:ccBGSSSE001-Fish.esm",
+      "name": "Cooked Spadefish",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "novice",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's campfire recipe of a fish its cooking pot recipe makes from the same things. Both are at the cooking pot here, so the dish is there once (issue #9902)."
+    },
+    {
+      "id": "f88:ccBGSSSE001-Fish.esm",
+      "name": "Cooked Tripod Spiderfish",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "novice",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's campfire recipe of a fish its cooking pot recipe makes from the same things. Both are at the cooking pot here, so the dish is there once (issue #9902)."
+    },
+    {
+      "id": "f8a:ccBGSSSE001-Fish.esm",
+      "name": "Salmon Steak",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Fish dishes",
+      "rank": "novice",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's campfire recipe of a fish its cooking pot recipe makes from the same things. Both are at the cooking pot here, so the dish is there once (issue #9902)."
+    },
+    {
+      "id": "8bc:ccBGSSSE001-Fish.esm",
+      "name": "Cooked Angler Larvae",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "novice",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's dish of Angler Larvae, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does."
+    },
+    {
+      "id": "f7c:ccBGSSSE001-Fish.esm",
+      "name": "Cooked Angler Larvae",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "novice",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's dish of Angler Larvae, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does."
+    },
+    {
+      "id": "8ad:ccBGSSSE001-Fish.esm",
+      "name": "Cooked Arctic Grayling",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "advanced",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's dish of Arctic Grayling, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does."
+    },
+    {
+      "id": "f7e:ccBGSSSE001-Fish.esm",
+      "name": "Cooked Arctic Grayling",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "advanced",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's dish of Arctic Grayling, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does."
+    },
+    {
+      "id": "f7b:ccBGSSSE001-Fish.esm",
+      "name": "Crab Cakes",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "advanced",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's dish of Crab Meat, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does."
+    },
+    {
+      "id": "f79:ccBGSSSE001-Fish.esm",
+      "name": "Crab Stew",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "novice",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's dish of Crab Meat, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does."
+    },
+    {
+      "id": "f01:ccBGSSSE001-Fish.esm",
+      "name": "Creamy Crab Bisque",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "advanced",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's dish of Crab Meat, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does."
+    },
+    {
+      "id": "f7a:ccBGSSSE001-Fish.esm",
+      "name": "Hot Crab Stew",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "expert",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's dish of Crab Meat, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does."
+    },
+    {
+      "id": "f0f:ccBGSSSE001-Fish.esm",
+      "name": "Hot Creamy Crab Bisque",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "expert",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's dish of Crab Meat, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does."
+    },
+    {
+      "id": "f0d:ccBGSSSE001-Fish.esm",
+      "name": "Hot Potato Crab Chowder",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "expert",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's dish of Crab Meat, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does."
+    },
+    {
+      "id": "f0e:ccBGSSSE001-Fish.esm",
+      "name": "Hot Roasted Tomato Crab Bisque",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "expert",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's dish of Crab Meat, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does."
+    },
+    {
+      "id": "f05:ccBGSSSE001-Fish.esm",
+      "name": "Potato Crab Chowder",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "advanced",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's dish of Crab Meat, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does."
+    },
+    {
+      "id": "f03:ccBGSSSE001-Fish.esm",
+      "name": "Roasted Tomato Crab Bisque",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "advanced",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's dish of Crab Meat, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does."
+    },
+    {
+      "id": "8b8:ccBGSSSE001-Fish.esm",
+      "name": "Cooked Glass Catfish",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "novice",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's dish of Glass Catfish, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does."
+    },
+    {
+      "id": "f90:ccBGSSSE001-Fish.esm",
+      "name": "Cooked Glass Catfish",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "novice",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's dish of Glass Catfish, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does."
+    },
+    {
+      "id": "8ba:ccBGSSSE001-Fish.esm",
+      "name": "Cooked Lyretail Anthias",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "master",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's dish of Lyretail Anthias, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does."
+    },
+    {
+      "id": "f8d:ccBGSSSE001-Fish.esm",
+      "name": "Cooked Lyretail Anthias",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "master",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's dish of Lyretail Anthias, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does."
+    },
+    {
+      "id": "8a8:ccBGSSSE001-Fish.esm",
+      "name": "Cooked Pogfish",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "novice",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's dish of Pogfish, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does."
+    },
+    {
+      "id": "f87:ccBGSSSE001-Fish.esm",
+      "name": "Cooked Pogfish",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "novice",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's dish of Pogfish, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does."
+    },
+    {
+      "id": "8bb:ccBGSSSE001-Fish.esm",
+      "name": "Cooked Pygmy Sunfish",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "novice",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's dish of Pygmy Sunfish, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does."
+    },
+    {
+      "id": "f8c:ccBGSSSE001-Fish.esm",
+      "name": "Cooked Pygmy Sunfish",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "novice",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's dish of Pygmy Sunfish, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does."
+    },
+    {
+      "id": "8b3:ccBGSSSE001-Fish.esm",
+      "name": "Cooked Scorpion Fish",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "master",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's dish of Scorpion Fish, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does."
+    },
+    {
+      "id": "f83:ccBGSSSE001-Fish.esm",
+      "name": "Cooked Scorpion Fish",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "master",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's dish of Scorpion Fish, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does."
+    },
+    {
+      "id": "f26:ccBGSSSE001-Fish.esm",
+      "name": "Slaughterfish Steak",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Fish dishes",
+      "rank": "advanced",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's dish of Slaughterfish, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does."
+    },
+    {
+      "id": "f89:ccBGSSSE001-Fish.esm",
+      "name": "Slaughterfish Steak",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Fish dishes",
+      "rank": "advanced",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's dish of Slaughterfish, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does."
+    },
+    {
+      "id": "8a7:ccBGSSSE001-Fish.esm",
+      "name": "Cooked Vampire Fish",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "master",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's dish of Vampire Fish, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does."
+    },
+    {
+      "id": "f86:ccBGSSSE001-Fish.esm",
+      "name": "Cooked Vampire Fish",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Hearthcook",
+      "owner": "Cook",
+      "family": "Other food and drink",
+      "rank": "master",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's dish of Vampire Fish, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does."
+    },
+    {
+      "id": "e94:ccBGSSSE001-Fish.esm",
+      "name": "Alik'ri Fishing Rod",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Woodwright",
+      "owner": "Woodworker",
+      "family": "Swords",
+      "rank": "advanced",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's rod. Only Thornswood-Content.esp's three poles fish, and the plugin's rods stay out (Patrick, 21 December 2026, issue #9809). Not found and not made."
+    },
+    {
+      "id": "e95:ccBGSSSE001-Fish.esm",
+      "name": "Argonian Fishing Rod",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Woodwright",
+      "owner": "Woodworker",
+      "family": "Swords",
+      "rank": "advanced",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's rod. Only Thornswood-Content.esp's three poles fish, and the plugin's rods stay out (Patrick, 21 December 2026, issue #9809). Not found and not made."
+    },
+    {
+      "id": "ae5:ccBGSSSE001-Fish.esm",
+      "name": "Dwarven Fishing Rod",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Woodwright",
+      "owner": "Woodworker",
+      "family": "Swords",
+      "rank": "expert",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's rod. Only Thornswood-Content.esp's three poles fish, and the plugin's rods stay out (Patrick, 21 December 2026, issue #9809). Not found and not made."
+    },
+    {
+      "id": "e96:ccBGSSSE001-Fish.esm",
+      "name": "Fishing Rod",
+      "plugin": "ccBGSSSE001-Fish.esm",
+      "half": "Woodwright",
+      "owner": "Woodworker",
+      "family": "Swords",
+      "rank": "novice",
+      "fires": true,
+      "disposition": "cut",
+      "why": "The fishing plugin's rod. Only Thornswood-Content.esp's three poles fish, and the plugin's rods stay out (Patrick, 21 December 2026, issue #9809). Not found and not made."
     },
     {
       "id": "14e:cheddars_mashups.esl",
@@ -33124,7 +33964,7 @@
       "half": "Liverywright",
       "owner": "Tailor",
       "family": "Robes and body wear",
-      "rank": "expert",
+      "rank": "advanced",
       "fires": true,
       "disposition": "embassy",
       "why": "Empire gear. Not found in Skyrim. Only the embassy roll may craft it."

@@ -10,6 +10,11 @@ combat, death and return. The same identity is shown to everyone. Work
 continues when nobody is nearby. An actor without safe navigation waits
 under server authority instead of walking through a wall.
 
+They do not speak (#9995): no greeting, no talk among themselves, no shouted
+line, and no subtitle. Skyrim's own talk and the mods' is stopped in
+`Thornswood-Last.esp`, where a line's quest never runs. Creatures keep their
+sounds. What a trader or a driver offers is on our own panels.
+
 ## Who stays
 
 Bandit camps, bandit ambushes, giant camps, dungeon enemies and wildlife
@@ -110,6 +115,14 @@ sitting, sleeping, eating or working a forge, nor take one through a door
 into another place, so a day with those in it waits on the engine. No AI
 package of the game runs for a kept NPC, except the one that seats a coach
 driver.
+
+A visitor is not a trespasser. In Skyrim a shop or a house is opened to
+visitors by its keeper's day, and with no such day here the game took
+everybody inside one for a trespasser: its people warned them twice, then
+drew their weapons. Every owned place is now a public one in the game's own
+records (`scripts/mods/Build-LastPlugin.py`, step 13; #9515), so who may be
+inside is said by the server's locks and claims alone. Breaking a lock in
+front of somebody still turns them on you.
 
 Thalmor patrols. 2 to 4, on the roads, at most 3 patrols, no coin.
 See [The Thalmor](thalmor.md).
@@ -238,7 +251,10 @@ picking up your own clothes in Belethor's, be charged (#6718). The list is read 
 of the load order by `scripts\dev\Build-CrimeTable.py` into
 `game\data\crime-factions.json`, which also lists every script that adds a
 bounty or sends somebody to jail by itself (guard dialogue, quest stages)
-and why none of them can run here. Escaping jail has no flag; the game adds
+and why none of them can. A quest stage, a line of dialogue or a scene is
+judged by its quest: `Thornswood-Last.esp` stops the vanilla ones. The server
+runs some scripts too, and has none of the game's functions that add, report
+or pay off a crime (#8866). Escaping jail has no flag; the game adds
 it only to somebody it jailed, and with no NPC guard it jails nobody.
 See [Shared NPC activity](../NPC-SERVER-ACTIVITY.md) for verification.
 The [population catalogue](../NPC-POPULATION.md) lists authored counts, locations,

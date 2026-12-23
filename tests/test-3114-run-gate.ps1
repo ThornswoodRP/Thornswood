@@ -66,9 +66,15 @@ function Gzip([string]$text) {
 
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ('run-gate-' + [Guid]::NewGuid().ToString('N'))
 $keepEnv = @{}
-foreach ($n in 'RUNNER_ENVIRONMENT', 'RUNNER_TEMP', 'GITHUB_EVENT_NAME', 'GITHUB_REF', 'GITHUB_RUN_ID', 'GITHUB_RUN_ATTEMPT', 'GITHUB_OUTPUT', 'STUB_RECORD', 'STUB_CODE', 'STUB_MAP', 'STUB_TOKEN', 'GATE_MAP_TOKEN', 'GATE_PLAN', 'RUNNER_NAME', 'COMPUTERNAME', 'CONTENT_SAME', 'CONTENT_COMMIT') {
+foreach ($n in 'RUNNER_ENVIRONMENT', 'RUNNER_TEMP', 'GITHUB_EVENT_NAME', 'GITHUB_REF', 'GITHUB_RUN_ID', 'GITHUB_RUN_ATTEMPT', 'GITHUB_OUTPUT', 'STUB_RECORD', 'STUB_CODE', 'STUB_MAP', 'STUB_TOKEN', 'STUB_REBUILT', 'GATE_MAP_TOKEN', 'GATE_PLAN', 'RUNNER_NAME', 'COMPUTERNAME', 'CONTENT_SAME', 'CONTENT_COMMIT') {
     $keepEnv[$n] = [Environment]::GetEnvironmentVariable($n)
 }
+# The content build's two names come from the job that runs this harness:
+# gate-map.yml hands a pull request's trace shares the CONTENT_SAME and
+# CONTENT_COMMIT its prepare laid, and with CONTENT_SAME=yes every -Pick case
+# below that sets neither picked nothing (PR #9853's trace, 22 Dec 2026). Each
+# case sets them itself, so none comes from the job.
+$env:CONTENT_SAME = $null; $env:CONTENT_COMMIT = $null
 $here = Get-Location
 try {
     # ---- the scratch repository, with stand-ins for the lister and the runner
@@ -390,7 +396,7 @@ exit 0
     # both, test-c always runs and names b.txt in its text.
     $mods = Join-Path (Join-Path $sr 'scripts') 'mods'
     $null = New-Item -ItemType Directory -Force -Path $mods, (Join-Path $sr 'tests')
-    Set-Content -LiteralPath (Join-Path $mods 'ContentPaths.ps1') -Value "function Get-ThornswoodContentPaths { param([string]`$Repo, [string]`$Tool) [pscustomobject]@{ Paths = @('d.txt'); Writes = @('b.txt') } }; function Assert-ThornswoodLaidTableOrders {}"
+    Set-Content -LiteralPath (Join-Path $mods 'ContentPaths.ps1') -Value "function Get-ThornswoodContentPaths { param([string]`$Repo, [string]`$Tool) [pscustomobject]@{ Paths = @('d.txt'); Writes = @('b.txt') } }; function Get-ThornswoodStaleInputs([string]`$Repo, [string]`$Tool, [string]`$Built) { if (`$Built -notmatch '^[0-9a-f]{40}`$') { throw 'the pick handed no build commit' }; if (`$env:STUB_REBUILT) { return , [string[]]@('no-such-input') }; return , [string[]]@('d.txt') }; function Assert-ThornswoodLaidTableOrders {}"
     Set-Content -LiteralPath (Join-Path (Join-Path $sr 'tests') 'test-c.js') -Value "// reads b.txt"
     $cm = Join-Path $scratch 'content-map'
     $null = New-Item -ItemType Directory -Path $cm
@@ -429,6 +435,12 @@ exit 0
     }
     Yes '  and a checkout of the whole history keeps it whole (it already holds the build''s commit)' ((([string](& git -C $sr rev-parse --is-shallow-repository)).Trim()) -eq 'false')
     Yes ('  shares with no plan, as a pull request''s trial trace runs them, leave the same ones out (' + ($ran -join ' ') + ')') ($ok -and ($ran -join ' ') -eq 'test-a.js' -and $said -eq 2)
+    $env:STUB_REBUILT = '1'
+    $r = Invoke-Gate 'pull_request' 'github-hosted' -extra @('-Pick', '2')
+    $env:STUB_REBUILT = ''
+    $p = $null; if ($r.Plan) { $p = $r.Plan | ConvertFrom-Json }
+    $all = @(); if ($p) { foreach ($q in @($p.shares)) { $all += @($q) } }
+    Yes ('  and when only tables the shares build again read the changed input, it leaves none out (' + ($all -join ' ') + ')') ($r.Code -eq 0 -and (($all | Sort-Object) -join ' ') -eq 'test-a.js test-b.js test-c.js' -and $r.Text -notmatch 'do not run here')
     # -Stale (#8873): the same content checks, of the whole gate, named for
     # gate-map.yml's trace shares, which run them for their reads and do
     # not judge them. It runs nothing, on any event.

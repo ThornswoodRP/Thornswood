@@ -23,6 +23,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GAMEMODE || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
@@ -162,7 +163,7 @@ function boot(opts) {
   opts = opts || {};
   const refs = makeRefs();
   const w = { said: [], lines: [], errors: [], writes: [], refs: refs };
-  const mp = {
+  const mp = standInEngine({
     get: function (id, prop) {
       if (id === 0 && prop === 'onlinePlayers') { return [ALICE, BOB, DAVE]; }  // Carol is offline
       if (!Object.prototype.hasOwnProperty.call(refs, id)) { throw new Error('no reference ' + id); }
@@ -172,7 +173,7 @@ function boot(opts) {
     set: function (id, prop, v) { w.writes.push([id, prop, v]); },
     // The engine's whole-file write (#2740), as far as the gamemode can tell.
     writeFileWhole: function (p, text) { fs.writeFileSync(p, text); }
-  };
+  });
   const sandbox = {
     mp: mp,
     require: require,

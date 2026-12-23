@@ -197,7 +197,7 @@ Pass if a message says what is happening and how long, then more as it counts do
 
 ## TEST 13. Field of view
 
-1. In the game press F7, then Settings at the foot of the help. On Screen and chat, Field of view should read 65.
+1. In the game press Escape, then Help, then Settings. On Screen, Field of view should read 65.
 2. Move it to 90.
 3. Open your inventory and close it, then go through a door.
 

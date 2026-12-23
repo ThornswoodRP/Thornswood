@@ -31,18 +31,15 @@ The short form of the rules. The same decisions, with the dates they were made, 
   `git pull` exactly what shipped. Corrected 24 Sep: this bullet
   used to say a main Ship committed and pushed the source after the release,
   which stopped being true on 22 Sep (f917dd8).
-- The one live release that does not come off main is a hotfix, decided by
+- The one live release that is not a build of main is a hotfix, decided by
   Patrick on 24 Sep for a tester who could not get in while a day of dev work
   sat on main: "the only thing that should be going to main now is the fix
-  for him". A branch named `hotfix/...` starts from the commit the live
-  release was built from and carries only the fix. The fix also goes to main
-  through its own pull request, or the next main release loses it. A hotfix
-  goes out on Patrick's word, the same as any live release, once the fix's
-  Build check result is green, and its branch is deleted once it is live.
-  1.1.93 was the first, sent with Ship. Launchers stopped reading what Ship
-  writes with #5608, so there is no way to send one today; the path through
-  GitHub's releases is #9810 (Patrick, 21 Dec: build it, rather than drop
-  hotfixes).
+  for him". It is the build Main runs plus the fix and nothing else
+  (Patrick, 21 Dec, #9810). The fix is merged to main first, through its own
+  pull request, and any developer may then start `hotfix.yml` for it, which
+  makes no branch. It goes out on Patrick's word, the same as any live
+  release: his approval of its promotion
+  ([A hotfix](release-to-main.md#a-hotfix)).
 - Nobody pushes to main any more, Patrick included. Everything goes through a
   pull request. This replaces the 18 Sep decision that his own work went
   straight to main. GitHub refuses a push to main from everybody, the admin
@@ -86,8 +83,14 @@ The short form of the rules. The same decisions, with the dates they were made, 
   ssh itself, as `records/remote-commands.json` maps it, #7443) is left off
   unless it is Patrick's,
   and a Claude session's branch (`claude/...`) is not his for this, though
-  GitHub names him as its author: it merges on his Main card in the Hermes
-  app, which Bramble opens (Patrick, 15 Nov 2026). When Bramble cannot post,
+  GitHub names him as its author: Bramble puts it in the queue once it is
+  green and not a draft, with no card and no tap, and says on it that his
+  standing rule covers it (Patrick, 22 Dec 2026: "for now on no Hermes taps
+  for the work you and your threads do"). The rule covers a branch only when
+  every push to it was made with his sign-in and it carries nobody else's
+  work. Any other one, a Codex session's (`codex/...`) included, merges on
+  his Main card in the Hermes app, which Bramble opens (15 Nov 2026). When
+  Bramble cannot post,
   a session writes down Patrick's own words from his account instead: the
   head, and what he said on a `Patrick: "..."` line (10 Dec 2026,
   scripts/dev/Queue-Hold.js). Nobody turns auto-merge
@@ -236,8 +239,7 @@ The short form of the rules. The same decisions, with the dates they were made, 
     mark: the nightly reads the label only.
   - At the start of a session, and before anything is shipped, look at what
     is open: `gh pr list --state open` and `git ls-remote --heads origin`.
-    Everything there other than main, the current `hotfix/` branch and work
-    somebody is doing today gets one of two things: fixed and merged, or,
+    Everything there other than main and work somebody is doing today gets one of two things: fixed and merged, or,
     when it is old or no longer wanted, its pull request closed with a line
     saying why and its branch deleted. Somebody else's branch is theirs to
     decide on: ask them, and put it on the board if they cannot be asked.
@@ -290,6 +292,7 @@ The short form of the rules. The same decisions, with the dates they were made, 
   - Check the model node reader
   - Check the script call reader
   - Check the model trigger reader
+  - Check the belt loop reader
   - Run the voice service's /health harness
   - Check NPC population policy
   - Check the dungeon tier copies
@@ -348,7 +351,12 @@ The short form of the rules. The same decisions, with the dates they were made, 
   **Gate harnesses** and the **Gate harnesses on Linux**, and on a pull request **Build
   check result** passes only when all of them did, or, for the gate's
   shares, were skipped because the pick said they had nothing to check
-  (#3683, #5292, #5293). It also waits for **Keep this commit's gate map**,
+  (#3683, #5292, #5293). A change that adds a harness to `tests` has one
+  check more, **New harnesses are in the right folder**, which must pass too
+  (#9702): it traces what each new one reads, on the pull request and again
+  in the merge queue, and refuses one that reads only one product and
+  belongs in that product's own `tests` folder.
+  It also waits for **Keep this commit's gate map**,
   so the run has ended when main's build looks for the map, but that job
   never fails it (#5961).
   The repository is public since 30 Oct 2026, so hosted minutes are free, and

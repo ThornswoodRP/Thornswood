@@ -21,7 +21,7 @@
 //      gathered by the Warrior, so the makers check sees a maker.
 //   M  the makers check follows an open row's inputs: Build-RecipeTable.ps1
 //      writes inputItems on every open row, Build-ItemSources.js asks for
-//      them, and Check-Makers.waiting.json no longer holds the plate.
+//      them, and the plate no longer waits for a maker.
 //   P  the warrior page says what a Dwemer machine leaves.
 //   A  the Miner's half: tests/dwemer-wreckage-cases.py (the content
 //      plugin's wreckage vein and Build-LastPlugin.py step 10e's hold on
@@ -157,9 +157,9 @@ function hand(race, gives) {
   const loop = slice(src, '// Recipes nobody owns', 'id); });');
   yes('M2 Build-ItemSources.js asks for each input of a live open row',
     !!loop && /\(r\.inputItems \|\| \[\]\)\.forEach\(function \(it\) \{ asked\(/.test(loop));
-  const waiting = JSON.parse(read('scripts/dev/Check-Makers.waiting.json'));
-  yes('M3 Check-Makers.waiting.json no longer holds the plate',
-    !(waiting.items || []).some(function (r) { return r.desc === PLATE; }));
+  const waiting = require('../scripts/dev/Check-Makers.js').waitingList(ROOT);
+  yes('M3 the plate no longer waits for a maker',
+    !waiting.items.some(function (r) { return r.desc === PLATE; }));
 }
 
 // ------------------------------------------------------------------ P --
@@ -220,8 +220,8 @@ function hand(race, gives) {
     !rows.some(function (r) { return markarth.indexOf(r.cell.toLowerCase()) >= 0; }));
 
   const content = read('scripts/mods/Add-ContentRecords.py');
-  yes('A8 the content plugin\'s description names the wreckage',
-    content.indexOf("ACTI ThornswoodActivatorDwemerWreckage$', 'own', 'quarries and wreckage')") >= 0 &&
+  yes('A8 the content plugin writes the wreckage, and its description has words for it',
+    /^    \('ACTI', 'things to use'\),$/m.test(content) &&
     content.indexOf('out.append(dwemer_wreckage_record())') >= 0);
 
   const page = read('docs/systems/classes/miner.md');

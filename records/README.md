@@ -330,9 +330,10 @@ folder here is named below, under the heading it belongs to.
   revision.
 - `creation-plugins.json`: the free Creation Club plugins the servers and
   everyone who plays load, by name, size, sha256 and sha1, in Skyrim.ccc's
-  order. It names none yet. The game loads them straight after the five
-  masters, so each moves the plugins after it up one index on a world
-  already keyed; `docs\LOAD-ORDER-MOVE.md` says how that world is kept.
+  order: since 22 Dec 2026 `ccBGSSSE001-Fish.esm` only (Patrick, 14 Dec:
+  Fish loads, Survival Mode does not). The game loads them straight after the five masters, so
+  each moves the plugins after it up one index on a world already keyed;
+  `docs\LOAD-ORDER-MOVE.md` says how that world is kept.
   `scripts\mods\CreationPlugins.ps1` reads it, and
   `tests\test-load-order-move.ps1` holds it to `skyrim-files.json` and
   `collection-plugins.json`.
@@ -343,7 +344,9 @@ folder here is named below, under the heading it belongs to.
   build reads, at the revision `collection-plugins.json` names, the five
   masters first and `Thornswood-Last.esp` last (issue #5191). A plugin a
   revision adds goes on the end of its kind and none moves to another index
-  (`docs\LIGHT-ORDER-DRIFT.md`). Until 16 Nov 2026 the order was
+  (`docs\LIGHT-ORDER-DRIFT.md`), but for a Skyrim.ccc plugin
+  `creation-plugins.json` names, which goes in straight after the masters,
+  where the game loads it (`docs\LOAD-ORDER-MOVE.md`). Until 16 Nov 2026 the order was
   `game\data\npc-population.json`'s, a table the box's build writes, so a
   build read it back from the build before. `scripts\mods\Set-LoadOrder.ps1`
   writes it in the pull request that moves the records to a new revision,

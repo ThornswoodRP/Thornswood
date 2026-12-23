@@ -26,6 +26,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const cp = require('child_process');
+const standInEngine = require('./stand-in-engine');
 
 const REPO = path.join(__dirname, '..');
 const FORM = require(path.join(REPO, 'game', 'form-id.js'));
@@ -146,8 +147,8 @@ try {
   const pctx = { Map: Map, Number: Number, JSON: JSON };
   vm.createContext(pctx);
   vm.runInContext(gm.slice(ps, pe), pctx);
-  const papi = { makeProperty() { }, getIdFromDesc: (d) => (d === '1:Skyrim.esm' ? 1 : 0), get: () => undefined, set: () => { },
-    getNpcAIState: () => ({ isHuman: false, profileId: 0, isDead: false }) };
+  const papi = standInEngine({ makeProperty() { }, getIdFromDesc: (d) => (d === '1:Skyrim.esm' ? 1 : 0), get: () => undefined, set: () => { },
+    getNpcAIState: () => ({ isHuman: false, profileId: 0, isDead: false }) });
   const pdata = { keep: [['1:Skyrim.esm', 'a:Skyrim.esm', null, null, null, null, 'trader']] };
   const purses = (version) => {
     const doc = { version: version, entries: { '1:Skyrim.esm': null } };

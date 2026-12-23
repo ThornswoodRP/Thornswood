@@ -44,6 +44,7 @@ const path = require('path');
 const vm = require('vm');
 const cp = require('child_process');
 const siteFiles = require('./site-files');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const ROOT = path.join(__dirname, '..');
 function read(rel) { return fs.readFileSync(path.join(ROOT, rel), 'utf8').split(CR).join(''); }
@@ -124,7 +125,7 @@ const TICK = K.CHARGEN_TICK_MS;
 function server() {
   const S = { clock: { now: 1790000000000 }, props: {}, online: [], said: [], logs: [], errors: [],
               raceMenu: [], moved: [] };
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return S.online.slice(); }
       const p = S.props[id] || {};
@@ -136,7 +137,7 @@ function server() {
       S.props[id][key] = JSON.parse(JSON.stringify(v));
     },
     setRaceMenuOpen: function (id, open) { if (open) { S.raceMenu.push(id); } },
-  };
+  });
   const FakeDate = { now: function () { return S.clock.now; } };
   const g = {
     __thornswoodSpoils: { GOLD: 0x0000000F },
@@ -261,10 +262,10 @@ function rosterRun(opts) {
     }
   };
   const actors = opts.actors || {};
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) { return key === 'onlinePlayers' ? [] : undefined; },
     getActorsByProfileId: opts.noLookup ? undefined : function (pid) { return actors[pid] ? [actors[pid]] : []; },
-  };
+  });
   const ctx = {
     mp: mp, console: { log: function () { } }, URL: URL, Buffer: Buffer, JSON: JSON,
     require: function (m) { return m === 'https' ? fakeHttps : require(m); },
@@ -452,12 +453,11 @@ function partD() {
       /\/api\/play\/roster/.test(rosterCs));
   yes('the menu list gets "gone":true for such a character (Chars.WriteCharacters)',
       /Roster\.Gone\(r\.Id, r\.Played\)/.test(charsCs) && /,\\"gone\\":true/.test(charsCs));
-  yes('the card says the server no longer has it and that playing makes a new character',
-      /not on this server/.test(page) &&
-      /The server no longer has this character\. Playing this slot makes a new character in the creation cellar\./.test(page));
-  yes('and the status line says creation cellar, not "Joining as"',
-      /e\.c && !e\.c\.gone \? 'Joining as '/.test(page));
-  const words = page.match(/'[^']*no longer has[^']*'/g) || [];
+  yes('the card says it is not on the server and its button makes a new one',
+      /'Not on the server'/.test(page) && /c\.gone \? 'Make new in this slot' : 'Play'/.test(page));
+  yes('and the status line says a new character, not "Joining as"',
+      /e\.c && !e\.c\.gone \? 'Joining as '/.test(page) && /'Making a new character\./.test(page));
+  const words = page.match(/'(Not on the server|Make new in this slot|Making a new character[^']*)'/g) || [];
   yes('the new words carry no "player" and no em dash',
       words.every(function (w) { return !/player/i.test(w) && w.indexOf(String.fromCharCode(0x2014)) < 0; }));
   try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) { }

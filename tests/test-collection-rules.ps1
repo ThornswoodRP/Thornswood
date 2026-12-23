@@ -284,6 +284,12 @@ try {
     PluginList $newLight ($server + '*New Light.esp')
     $newEsl = Join-Path $root 'lists\new-esl.txt'
     PluginList $newEsl ($server + '*New Thing.esl')
+    # The game's own Creation Club plugin the servers load, straight after the
+    # masters as they have it, and one the record does not name (#9902).
+    $gameOwn = Join-Path $root 'lists\game-own.txt'
+    PluginList $gameOwn (@('*ccBGSSSE001-Fish.esm') + $server)
+    $otherCreation = Join-Path $root 'lists\other-creation.txt'
+    PluginList $otherCreation (@('*ccBGSSSE025-AdvDSGS.esm') + $server)
     $noSewers = Join-Path $root 'lists\no-sewers.txt'
     PluginList $noSewers @($server | Where-Object { $_ -ne '*SkyrimSewers.esp' })
     $ghost = Join-Path $root 'lists\ghost.txt'
@@ -493,6 +499,10 @@ try {
     Yes 'a plugin carrying the ESL flag needs no rule (exit 0)' ($r.Code -eq 0)
     $r = Run @('-Collection', $col5, '-List', $newEsl, '-Data', $data)
     Yes 'an .esl needs no rule (exit 0)' ($r.Code -eq 0)
+    $r = Run @('-Collection', $col5, '-List', $gameOwn, '-Data', $data)
+    Yes 'the Creation Club plugin the servers load is the game''s own file and needs no rule (exit 0)' ($r.Code -eq 0)
+    $r = Run @('-Collection', $col5, '-List', $otherCreation, '-Data', $data)
+    Yes 'one records\creation-plugins.json does not name floats like any other plugin (exit 1)' ($r.Code -eq 1 -and (Has $r.Out 'ccBGSSSE025-AdvDSGS.esm (line 2): no rule names it'))
 
     $r = Run @('-Collection', $noRules, '-List', $good, '-Data', $data)
     Yes 'a collection with no plugin rules, revisions 2 to 4, fails (exit 1)' ($r.Code -eq 1)

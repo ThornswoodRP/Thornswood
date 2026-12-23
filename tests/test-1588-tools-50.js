@@ -15,6 +15,7 @@ const REPO_DIR = require("path").join(__dirname, "..");
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
+const standInEngine = require("./stand-in-engine");
 const CR = String.fromCharCode(13);
 function read(rel) { return fs.readFileSync(path.join(REPO_DIR, rel), "utf8").split(CR).join(""); }
 const gm = read("game/gamemode.js");
@@ -60,7 +61,7 @@ const props = {};
 const inv = {};
 const logs = [];
 const box = {
-  mp: {
+  mp: standInEngine({
     getIdFromDesc: function (d) { return idFor(d); },
     get: function (actor, key) {
       if (key === "inventory") { return { entries: (inv[actor] || []).slice() }; }
@@ -70,7 +71,7 @@ const box = {
       if (key === "inventory") { inv[actor] = JSON.parse(JSON.stringify(v.entries)); return; }
       props[actor + ":" + key] = JSON.parse(JSON.stringify(v));
     }
-  },
+  }),
   // The name a tool's count of uses left is written on (#4906).
   __thornswoodDurability: { baseName: function () { return "Tool"; }, renameWorn: function () { return 0; } },
   addItem: function (actor, desc, count) {

@@ -17,8 +17,8 @@
   They are in Windhelm, by a cooking spot.
 
     A  Corvin, carrying the Copper dye's makings, presses the cooking spot:
-       he is told it is a Haberdasher's or Liverywright's work, and nothing
-       is taken.
+       it only cooks, so nothing about dye is said to him and nothing is
+       taken (#9499).
     B  Dagny presses it at the fire: the Copper dye is set to steep for its
        minute, and the cooking menu stays shut without a line saying nothing
        can be made there. Her client reports the fire after the minute: it has steeped,
@@ -118,9 +118,9 @@ const corvinHad = held(CORVIN, COPPER);
 heardAt = w.heard(CORVIN).length;
 w.activate(POT, CORVIN);
 w.run(LIST.steepSeconds * 1000 + 1000);
-const notHis = w.heardSince(CORVIN, heardAt).filter(function (l) { return /Haberdasher/.test(l) && /Liverywright/.test(l); });
-yes('A1 Corvin, a smith, is told dye is a Haberdasher\'s or Liverywright\'s work, and nothing is taken (' + w.heardSince(CORVIN, heardAt).join(' | ') + ')',
-  notHis.length === 1 && held(CORVIN, COPPER) === corvinHad && !dyesIn(CORVIN, COPPER));
+const aboutDye = w.heardSince(CORVIN, heardAt).filter(function (l) { return /dye/i.test(l); });
+yes('A1 Corvin, a smith, hears nothing about dye at the cooking spot, and nothing is taken (#9499) (' + w.heardSince(CORVIN, heardAt).join(' | ') + ')',
+  aboutDye.length === 0 && held(CORVIN, COPPER) === corvinHad && !dyesIn(CORVIN, COPPER));
 
 // --------------------------------------------------------------- B. steep --
 fireAt(DAGNY, 50);

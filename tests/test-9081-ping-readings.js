@@ -32,6 +32,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 
 const ROOT = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
@@ -68,13 +69,13 @@ attempt('A', function () {
   let online = [];
   const stats = {};
   const users = {};
-  const mp = {
+  const mp = standInEngine({
     makeProperty(name, opts) { made[name] = opts; },
     get(id, key) { return id === 0 && key === 'onlinePlayers' ? online.slice() : undefined; },
     set(id, key, value) { sets.push({ id: id, key: key, value: JSON.parse(JSON.stringify(value)) }); },
     getUserByActor(actor) { return Object.prototype.hasOwnProperty.call(users, actor) ? users[actor] : -1; },
     getConnectionStats(user) { if (!stats[user]) { throw new Error('no user ' + user); } return stats[user]; }
-  };
+  });
   const g = {};
   const ctx = vm.createContext({
     mp: mp, globalThis: g, log: function () { logs.push(Array.prototype.join.call(arguments, ' ')); },
@@ -213,7 +214,7 @@ attempt('B', function () {
   yes('B10 the page\'s report is heard on the front\'s channel',
       /if \(what\.indexOf\('page:speed '\) === 0\) \{ heardPageSpeed\(what\.slice\('page:speed '\.length\)\); return; \}/.test(front));
   yes('B11 the Settings state carries the ping, and opening and closing it are kept',
-      /said: said \|\| '',\s*ping: pingNow/.test(front) && /settingsShown = true; T\.claimFocus\('settings', true\)/.test(front) &&
+      /ping: pingNow\n    \};/.test(front) && /settingsShown = true; T\.claimFocus\('settings', true\)/.test(front) &&
       /settingsShown = false; T\.claimFocus\('settings', false\)/.test(front));
   yes('B12 the front log is one of the logs the launcher sends with the session',
       /"thornswood-front\.log"/.test(read('launcher', 'app', 'Discord.cs')));
@@ -268,32 +269,37 @@ attempt('C', function () {
 
 // ============================================================== D. settings
 attempt('D', function () {
-  const lift = between(settings, '  var PING_GOOD = 80;', '    return out;\n  }');
-  yes('D1 the Connection tab is drawn by connectionHtml', !!lift && /function connectionHtml\(\)/.test(lift));
-  if (!lift) { return; }
-  const esc = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
-  const win = {};
+  const p = require('./fixtures/panel-page.js')();
+  p.run('thornswood-settings.js', require('./fixtures/esc-menu.js').themed('thornswood-settings.js'));
+  const api = p.win.thornswoodSettings;
+  api.open();
+  const tab = p.doc.querySelector('[data-what="connection"]');
+  yes('D1 Settings has a Connection page', !!tab && tab.textContent === 'Connection');
+  if (!tab) { return; }
+  p.fire(tab, 'click');
+  const lift = between(settings, '  // -- Connection (#9081)', '  var PAGES = {') || '';
+  // Each row as "what: value".
   const draw = function (ping, speed) {
-    win.thornswoodPageSpeed = speed;
-    return new Function('window', 'state', 'esc', lift + '\nreturn connectionHtml();')(win, { ping: ping }, esc);
+    p.win.thornswoodPageSpeed = speed;
+    api.setPing(ping);
+    return p.doc.getElementById('ts-settings-page').querySelectorAll('tr').map(function (r) {
+      return r.querySelectorAll('td').map(function (c) { return c.textContent; }).join(': ');
+    }).join('; ');
   };
   const none = draw(null, null);
-  yes('D2 before anything is measured it says so', /Not measured yet/.test(none) && /first reading is not in yet/.test(none));
+  yes('D2 before anything is measured it says so', none === 'Ping: Measuring; Pauses: Measuring');
   const good = draw({ last: 42, average: 40, lowest: 31, loss: 1.2 }, { at: 1, longTasks: 0, longestMs: 0, seconds: 30, loadMs: 1840, heapMb: 23 });
-  yes('D3 the ping is drawn with its average, lowest and loss',
-      />42 ms</.test(good) && /Good\./.test(good) && /Average 40 ms/.test(good) && /lowest 31 ms/.test(good) && /1\.2% of packets lost/.test(good));
-  yes('D4 the page speed is drawn', /0<\/span><span class="label">pauses of 50 ms or more in the last 30 seconds/.test(good) &&
-      /loaded in 1\.8 seconds and use 23 MB/.test(good));
+  yes('D3 the ping is drawn with its average, lowest and loss (' + good + ')',
+      /^Ping: 42 ms Good; Average: 40 ms; Lowest since you joined: 31 ms; Packets lost: 1\.2%;/.test(good));
+  yes('D4 the page speed is drawn', /Pauses in the last 30 seconds: 0; Loaded in: 1\.8 s; Memory: 23 MB$/.test(good));
   const slow = draw({ last: 240, average: 200, lowest: 90, loss: 0 }, { at: 1, longTasks: 1, longestMs: 180, seconds: 30, loadMs: null, heapMb: null });
-  yes('D5 a slow ping is said to be slow, and a pause with its longest', /Slow:/.test(slow) && /1<\/span><span class="label">pause of 50 ms/.test(slow) &&
-      /the longest 180 ms/.test(slow));
+  yes('D5 a slow ping is said to be slow, and a pause with its longest', /240 ms Slow/.test(slow) && /: 1, the longest 180 ms$/.test(slow));
   const blind = draw(null, { at: 1, longTasks: null });
-  yes('D6 a browser that cannot see long tasks is said so', /cannot say when the panels are busy/.test(blind));
-  yes('D7 the tab is listed and drawn', /\{ id: 'connection', title: 'Connection' \}/.test(settings) &&
-      /tab === 'connection' \? connectionHtml\(\)/.test(settings));
-  yes('D8 setPing is in the panel\'s contract and redraws an open Connection tab',
-      /setState: setState, setPing: setPing,/.test(settings) &&
-      /function setPing\(p\) \{[\s\S]{0,160}if \(shown && tab === 'connection' && !listening\) \{ draw\(\); \}/.test(settings));
+  yes('D6 a browser that cannot see long tasks says no number of pauses', blind === 'Ping: Measuring');
+  p.fire(p.doc.querySelector('[data-what="keys"]'), 'click');
+  const before = p.doc.getElementById('ts-settings-page').innerHTML;
+  api.setPing({ last: 5, average: 5, lowest: 5, loss: 0 });
+  yes('D7 a new ping redraws the Connection page and no other', p.doc.getElementById('ts-settings-page').innerHTML === before && !/5 ms/.test(before));
   yes('D9 the words follow the writing rules: no em dash, never the word player',
       [lift, between(bridge, '  // ----------------------------------------------------------- page speed --', 'setInterval(speedReport, SPEED_EVERY_MS);') || '']
         .every(function (t) { return t.indexOf(String.fromCharCode(0x2014)) === -1 && !/\bplayers?\b/i.test(t); }));

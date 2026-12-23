@@ -18,7 +18,7 @@
 
     A  Brenna, with no class, is turned away from the seam, the plant and the
        body, each told to choose one.
-    B  She picks Miner on K: she is handed a pickaxe. A second pick of a
+    B  She picks Miner in the menu: she is handed a pickaxe. A second pick of a
        class is refused.
     C  She presses the iron seam: the pick goes up and ore comes off it a
        strike at a time until she presses again to put it down. Each strike
@@ -91,7 +91,7 @@ function pickaxes(a) { return w.count(a, id(PICKAXE)); }
 let heardAt = 0;
 
 // ------------------------------------------------------------- A. no class --
-const NO_CLASS = 'You have not chosen a class yet. Press K and choose one.';
+const NO_CLASS = 'You have not chosen a class yet. Press Escape and choose one under Class.';
 yes('A1 Brenna, with no class, is turned away from the seam (' + press(SEAM, BRENNA) + ')', last(BRENNA) === NO_CLASS && w.count(BRENNA, id(IRON_ORE)) === 0);
 yes('A1 the plant (' + press(BUSH, BRENNA) + ')', last(BRENNA) === NO_CLASS && w.count(BRENNA, id(POD)) === 0);
 yes('A1 and the body (' + press(BODY, BRENNA) + ')', last(BRENNA) === NO_CLASS && w.count(BRENNA, id(LEG)) === 0);
@@ -99,7 +99,7 @@ yes('A1 and the body (' + press(BODY, BRENNA) + ')', last(BRENNA) === NO_CLASS &
 // ------------------------------------------------------------ B. the pick --
 heardAt = w.heard(BRENNA).length;
 say(BRENNA, '/pick class miner');
-yes('B1 she picks Miner on K and is handed a pickaxe (' + w.heardSince(BRENNA, heardAt).join(' | ') + ')',
+yes('B1 she picks Miner in the menu and is handed a pickaxe (' + w.heardSince(BRENNA, heardAt).join(' | ') + ')',
   ch(BRENNA).cls === 'miner' && pickaxes(BRENNA) === 1);
 yes('B2 a second pick of a class is refused (' + say(BRENNA, '/pick class hunter') + ')',
   /^No: /.test(last(BRENNA)) && ch(BRENNA).cls === 'miner' && pickaxes(BRENNA) === 1);

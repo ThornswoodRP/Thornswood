@@ -161,6 +161,32 @@ try {
   yes("new rows with no cut-kept.json to tell them apart stop (exit 1) and write nothing",
     rb.code === 1 && /STOP\. There is no game\/data\/cut-kept\.json/.test(rb.out) && readOut(blind, "cut-items.json") === CUT_JSON && readOut(blind, "cut-kept.json") === null);
 
+  // ---- a new recipe that asks for what another new row takes away (#9902) --
+  // The fishing plugin's Ancient Nord Dagger has a temper and no recipe, and
+  // its Nord Hero Dagger is forged out of one. The temper went into the file
+  // and the recipe stayed in the open book, so Build-MerchantRoleTables.py
+  // stopped the content build on it.
+  const daggers = JSON.parse(TABLE);
+  const temper = { fires: false, benchName: "CraftingSmithingSharpeningWheel" };
+  function from(out, name) { return [{ item: out, name: name, type: "WEAP", count: 1 }]; }
+  daggers.recipes["921:New.esp"] = newRow({ name: "Nord Hero Dagger", out: "a21:New.esp", inputItems: from("b21:New.esp", "Ancient Nord Dagger") });
+  daggers.recipes["922:New.esp"] = newRow(Object.assign({ name: "Ancient Nord Dagger", out: "b21:New.esp" }, temper));
+  daggers.recipes["920:New.esp"] = newRow({ name: "Nord Hero Dirk", out: "a20:New.esp", inputItems: from("a21:New.esp", "Nord Hero Dagger") });
+  daggers.recipes["923:New.esp"] = newRow({ name: "Old Steel Dagger", out: "b23:New.esp" });
+  daggers.recipes["924:New.esp"] = newRow(Object.assign({ name: "Old Steel Dagger", out: "b23:New.esp" }, temper));
+  daggers.recipes["925:New.esp"] = newRow({ name: "Fine Steel Dagger", out: "a25:New.esp", inputItems: from("b23:New.esp", "Old Steel Dagger") });
+  const d = box(JSON.stringify(daggers), CUT_JSON, CUT_MD, KEPT_JSON);
+  const rd = run(d);
+  const dWhy = {};
+  let dDoc = null;
+  try { dDoc = JSON.parse(readOut(d, "cut-items.json")); } catch (e) { dDoc = null; }
+  ((dDoc && dDoc.items) || []).forEach(function (i) { dWhy[i.id] = i.why; });
+  yes("#9902: a new recipe that asks for a thing only a new temper names is cut, and says what it asks for",
+    rd.code === 0 && /^Temper/.test(dWhy["922:New.esp"] || "") && /^Asks for Ancient Nord Dagger/.test(dWhy["921:New.esp"] || ""));
+  yes("#9902: and so is one that asks for what that recipe made", /^Asks for Nord Hero Dagger/.test(dWhy["920:New.esp"] || ""));
+  yes("#9902: a new recipe whose input another new row still makes stays, though that input's temper is cut",
+    !!dDoc && /^Temper/.test(dWhy["924:New.esp"] || "") && !dWhy["923:New.esp"] && !dWhy["925:New.esp"]);
+
   // ---- spell tomes at the writing desk (#8968) -----------------------------
   // The name rules cut Spell Tome: Dragonhide and Spell Tome: Expel Daedra,
   // which the Mage writes at the writing desk (#4672), so the makers check

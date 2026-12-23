@@ -294,7 +294,9 @@ if (block && RECIPES && ADMIN_ITEMS) {
     const touchedSrc = slice(gm, '  function noteDoor(actorId, doorDesc) {', '\n  }\n') +
                        slice(gm, '  function openedDoor(actorId, doorDesc) {', '\n  }\n');
     const lineSrc = slice(gm, '  function doorLine(actorId, profileId) {', '\n  }\n');
-    const dungeonSrc = slice(gm, '  function isPublicDungeon(building) {', '\n  }\n');
+    // A faction's Legend is asked about first at a claim and at the door (#8110).
+    const dungeonSrc = slice(gm, '  function isPublicDungeon(building) {', '\n  }\n') +
+                       slice(gm, '  function factionLegendOf(building) {', '\n  }\n');
     // A claim first asks whether the character holds a place of their own already (#6894).
     const ownSrc = slice(gm, '  function ownClaimOf(profileId) {', '\n  }\n');
     const citySrc = (gm.match(/  var CITY_ENTRANCES = \{[^}]*\};/) || [''])[0] +
@@ -367,6 +369,8 @@ if (block && RECIPES && ADMIN_ITEMS) {
       const fn = new Function('globalThis', 'buildingOf', 'g', 'mp', 'DOOR_PROPERTY', 'plog', 'push', 'holderOf', 'holdsDeed',
         'groundHere', 'claims', 'save', 'pushAll', 'nameOf', 'notify', 'say', 'refrIdOfDoor',
         'issueMaster', 'masterHandedLine', 'recordWord', 'WORD_SAID', 'upkeepUntil', 'upkeepAtDoor',
+        // A group's hall board (#9838) is game/tests/test-scenario-office.js's.
+        'hallMoved',
         touchedSrc + '\nreturn openedDoor;');
       const touched = fn({ __thornswoodEmbassy: E }, function () { return building; }, {},
         { get: function (id, p) { return p === 'profileId' ? 50 : { name: 'Thief' }; }, set: function () { } },
@@ -376,7 +380,7 @@ if (block && RECIPES && ADMIN_ITEMS) {
         // Master keys and the runner's notice are covered by their own harnesses.
         function () { return 0; }, function () { return ''; }, function () { return 'queued'; }, {},
         // The upkeep a deed carries over (#4564) is tests/test-4564-upkeep.js's.
-        function () { return 0; }, function () { });
+        function () { return 0; }, function () { }, function () { });
       touched(0x14, 'door');
       return claims;
     }

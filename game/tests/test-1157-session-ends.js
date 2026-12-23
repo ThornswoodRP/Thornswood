@@ -39,6 +39,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const MENU_PHASE = require('../../tests/fixtures/menu-phase.js');  // setMenuPhase, #4616
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const ROOT = path.join(__dirname, '..', '..');
 function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8').split(CR).join(''); }
@@ -85,7 +86,7 @@ const ACTOR = 0xff000000;
     setTimeout: function (fn) { r.timers.push(fn); return r.timers.length; },
     setInterval: function (fn, ms) { r.intervals.push({ fn: fn, ms: ms }); return r.intervals.length; },
     clearInterval: function () { },
-    mp: {
+    mp: standInEngine({
       getServerSettings: function () { return { thornswoodMostOnline: 3, maxPlayers: 5, privDir: PRIV }; },
       getUserByActor: function (actorId) {
         return r.online.some(function (o) { return o.actorId === actorId; }) ? actorId - ACTOR : -1;
@@ -98,7 +99,7 @@ const ACTOR = 0xff000000;
         return null;
       },
       kick: function (userId) { r.kicked.push(userId); r.order.push('kick ' + userId); }
-    },
+    }),
     __thornswoodToProfile: function (p, text) { r.told.push({ p: p, text: text }); r.order.push('told ' + p); },
     __thornswoodSayLine: function (p, what) {
       r.lines.push({ p: p, what: JSON.parse(JSON.stringify(what)) });
@@ -152,12 +153,12 @@ const ACTOR = 0xff000000;
     Date: Date, Math: Math, Number: Number, String: String, Array: Array, Object: Object, JSON: JSON,
     setTimeout: function (fn) { r.timers.push(fn); return r.timers.length; },
     setInterval: function () { return 1; }, clearInterval: function () { },
-    mp: {
+    mp: standInEngine({
       getServerSettings: function () { return { privDir: PRIV, thornswoodServer: 'dev', thornswoodRequirePass: true }; },
       getUserByActor: function (actorId) { return actorId === ACTOR + 700 ? 7 : -1; },
       get: function () { return undefined; },
       kick: function (u) { r.kicked.push(u); r.order.push('kick'); }
-    },
+    }),
     __thornswoodSayLine: function (p, what) { r.lines.push({ p: p, what: what }); r.order.push('line'); }
   };
   box.globalThis = box;
@@ -188,12 +189,12 @@ const ACTOR = 0xff000000;
     Date: Date, Math: Math, Number: Number, String: String, Array: Array, Object: Object, JSON: JSON,
     setTimeout: function (fn) { r.timers.push(fn); return r.timers.length; },
     setInterval: function () { return 1; }, clearInterval: function () { },
-    mp: {
+    mp: standInEngine({
       getServerSettings: function () { return { thornswoodLoadOrderRefuse: true }; },
       getUserByActor: function (actorId) { return actorId === ACTOR + 12 ? 7 : -1; },
       get: function () { return []; },
       kick: function (u) { r.kicked.push(u); r.order.push('kick'); }
-    },
+    }),
     __thornswoodSayLine: function (p, what) { r.lines.push({ p: p, what: what }); r.order.push('line'); }
   };
   box.globalThis = box;
@@ -232,7 +233,7 @@ const ACTOR = 0xff000000;
   };
   function load() {
     const w = { said: [], lines: [], kicked: [], timeouts: [], order: [] };
-    const mp = {
+    const mp = standInEngine({
       get: function (id, key) {
         if (id === 0 && key === 'onlinePlayers') { return Object.keys(WORLD).map(Number); }
         const a = WORLD[id];
@@ -247,7 +248,7 @@ const ACTOR = 0xff000000;
       getServerSettings: function () { return { privDir: PRIV }; },
       getUserByActor: function (a) { return WORLD[a] ? 70 + WORLD[a].pid : -1; },
       kick: function (u) { w.kicked.push(u); w.order.push('kick ' + u); }
-    };
+    });
     const later = Date.now() + 600000;
     const g = {
       __thornswoodToProfile: function (pid, text) { w.said.push({ pid: pid, text: String(text) }); w.order.push('told ' + pid); },

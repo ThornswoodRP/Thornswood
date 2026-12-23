@@ -79,6 +79,12 @@ namespace Thornswood
         readonly float[] panL = new float[Quantum], panR = new float[Quantum];
         readonly List<Source> work = new List<Source>();
         int mixAt = Quantum;
+        // The person's own volume for everybody, approached like a level so
+        // a drag of the slider does not click.
+        float volume = 1;
+        volatile float volumeTarget = 1;
+        /// <summary>1 plays voices at the level they are mixed at.</summary>
+        public void SetVolume(float gain) { volumeTarget = gain; }
         volatile bool silent;
         public bool Silent => silent;
         public void Silence() { silent = true; }
@@ -279,6 +285,13 @@ namespace Thornswood
                     mixL[i] += panL[i] * g;
                     mixR[i] += panR[i] * g;
                 }
+            }
+            float loud = volumeTarget;
+            for (int i = 0; i < Quantum; i++)
+            {
+                volume += (loud - volume) * Approach;
+                mixL[i] *= volume;
+                mixR[i] *= volume;
             }
         }
     }

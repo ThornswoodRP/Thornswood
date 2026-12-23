@@ -29,6 +29,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const siteFiles = require('./site-files');
+const standInEngine = require('./stand-in-engine');
 
 const ROOT = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
@@ -74,7 +75,7 @@ const same = function (a, b) { return JSON.stringify(a) === JSON.stringify(b); }
   const run = async function (linked, standings, extra) {
     let sent = null;
     const f = new Function('route', 'devDoor', 'req', 'res', 'cfg', 'url', 'sameSecret', 'sendJson', 'jsonFile', 'LINKED',
-      'standingCached', 'keyInAddress', 'standingsForDoor', 'activeBans', 'pkProfiles', 'officesForDoor', 'chars', 'slotsFor', 'staffRoleCatalog',
+      'standingCached', 'keyInAddress', 'standingsForDoor', 'activeBans', 'pkProfiles', 'officesForDoor', 'chars', 'slotsFor', 'staffRoleCatalog', 'logosForDoor',
       'return (async function () {\n' + allowed + '\n})();');
     await f('/api/allowed', false, { method: 'GET', headers: { 'x-thornswood-key': 'k' } }, {}, { botKey: 'k' }, null,
       function (a, b) { return a === b; }, function (r, c, b) { sent = JSON.parse(JSON.stringify(b)); },
@@ -82,7 +83,7 @@ const same = function (a, b) { return JSON.stringify(a) === JSON.stringify(b); }
       async function (ids) { return new Map(ids.map(function (id) { return [id, standings[id]]; })); },
       function () { const b = (extra && extra.bans) || []; if (extra && extra.broken) { b.broken = true; } return b; },
       function () { return (extra && extra.pk) || []; }, async function () { return []; },
-      require('../site/lib/characters'), function () { return 2; }, function () { return []; });
+      require('../site/lib/characters'), function () { return 2; }, function () { return []; }, function () { return []; });
     return sent;
   };
   if (allowed) {
@@ -145,7 +146,7 @@ const same = function (a, b) { return JSON.stringify(a) === JSON.stringify(b); }
     require: function (m) { if (m === 'fs') return fakeFs; if (m === 'path') return path; return { get: function () { return { on: function () { }, setTimeout: function () { } }; }, request: function () { return { on: function () { }, end: function () { }, setTimeout: function () { } }; } }; },
     Buffer: Buffer, Date: Date, Math: Math, Number: Number, String: String, Array: Array, Object: Object, JSON: JSON,
     setTimeout: function () { return 1; }, setInterval: function () { return 1; }, clearInterval: function () { }, clearTimeout: function () { },
-    mp: { getServerSettings: function () { return {}; }, get: function () { return []; }, kick: function () { } }
+    mp: standInEngine({ getServerSettings: function () { return {}; }, get: function () { return []; }, kick: function () { } })
   };
   box.globalThis = box;
   box.__thornswoodPassTrusts = function (pid) { return !!trusted[pid]; };

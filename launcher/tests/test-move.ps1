@@ -56,7 +56,8 @@ $main = $main.Substring(0, $main.IndexOf('public static string Channel('))
 $updater = Get-Content -LiteralPath (Join-Path $repo 'launcher\app\Updater.cs') -Raw
 $place = Get-Content -LiteralPath (Join-Path $repo 'launcher\app\InstallPlace.cs') -Raw
 $shell = Get-Content -LiteralPath (Join-Path $repo 'launcher\app\Shell.cs') -Raw
-$wf = Get-Content -LiteralPath (Join-Path $repo '.github\workflows\merge-release.yml') -Raw
+. ([IO.Path]::Combine($PSScriptRoot, '..', '..', 'tests', 'Merge-Release-Text.ps1'))
+$wf = Get-MergeReleaseText
 
 # ---- the build, and Channel() as the old launcher read it
 Yes ('the .NET SDK the launcher builds with is on this machine (' + $LauncherDotnet + ')') (Test-Path -LiteralPath $LauncherDotnet)

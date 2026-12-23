@@ -3,13 +3,13 @@
   The Esc menu (thornswood-menu.js has the frame, thornswood-menu-kit.js what
   every page shares).
 
-  Claims: the door just opened with its rent, the buildings held in a hold, and
-  the market stalls. A steward sees them in Office, staff in Staff, People.
+  A steward's claims, in Office: the door just opened with its rent, and the
+  buildings held in their hold. Staff's are thornswood-menu-staff-claims.js and
+  thornswood-menu-staff-rents.js.
 */
 (function () {
   var K = window.thornswoodMenuKit, S = K.state;
-  var el = K.el, drawFoot = K.drawFoot, officeSay = K.officeSay, officeButton = K.officeButton,
-      officeRow = K.officeRow, clock = K.clock, reasonAction = K.reasonAction, draw = K.draw;
+  var el = K.el, drawFoot = K.drawFoot, officeButton = K.officeButton, officeRow = K.officeRow, clock = K.clock, draw = K.draw;
 
   /* The door the steward opened in the last minute: evict, and the rent. */
   function officeDoor(d) {
@@ -97,8 +97,8 @@
   }
   var claimFilter='All', claimHold='', claimSearch='';
   function claimRows(x){return Array.isArray(x)?x:[];}
-  function claimsList(o,staff) {
-    var card=el('div','card'); card.appendChild(el('div','name',staff?'Building claims':'Buildings in your hold'));
+  function claimsList(o) {
+    var card=el('div','card'); card.appendChild(el('div','name','Buildings in your hold'));
     var rows=claimRows(o.buildings), controls=el('div','row');
     ['All','Rent','Debt'].forEach(function(label){
       var chip=el('button','tsbtn '+(claimFilter===label?'primary':''),label);
@@ -123,32 +123,10 @@
       words.appendChild(el('div','desc',(r.where||'')+' · '+(r.by||'Unclaimed')+(r.rent?' · Rent '+r.rent.amount+' gold':'')+
         (claimRows(r.owing).length?' · Debt '+r.owing.reduce(function(n,x){return n+(Number(x.owed)||0);},0):'')+(r.current?' · Last opened':'')));
       wrap.appendChild(words);
-      if(staff&&r.by){
-        wrap.appendChild(officeButton('End claim','/evict '+r.id,'Press again to end the claim on '+r.name));
-        var change=el('button','tsbtn','Set rent');
-        var amount=document.createElement('input'); amount.type='number';amount.min='0';amount.step='1';amount.value=r.rent?String(r.rent.amount):'0';amount.setAttribute('aria-label','Rent for '+r.name);
-        change.onclick=function(){var n=Number(amount.value);if(!Number.isSafeInteger(n)||n<0)return;
-          reasonAction('Change rent for '+r.name,function(reason){officeSay('/rent building '+r.id+' '+(n||'-')+' '+reason);});};
-        wrap.appendChild(amount);wrap.appendChild(change);
-      }
-      if(staff&&r.furniture){
-        var cap=document.createElement('input');cap.type='number';cap.min='0';cap.step='1';cap.value=String(r.furniture.cap);cap.setAttribute('aria-label','Furniture cap for '+r.name);
-        var save=el('button','tsbtn','Save cap');save.onclick=function(){var n=Number(cap.value);if(Number.isSafeInteger(n)&&n>=0)officeSay('/furniture cap '+n+' '+r.id);};
-        wrap.appendChild(el('div','desc','Furniture '+r.furniture.here+'/'+r.furniture.cap));wrap.appendChild(cap);wrap.appendChild(save);
-      }
       card.appendChild(wrap);
     });
     return card;
   }
-  function stallsClaims(o) {
-    var card=el('div','card');card.appendChild(el('div','name','Stall claims'));
-    claimRows(o.stalls).forEach(function(r){
-      officeRow(card,r.place,r.name+' · #'+r.profile+' · '+r.hold,[officeButton('End claim','/stall endby '+r.id,'Press again to end '+r.name+'’s stall keeping')]);
-    });
-    if(!claimRows(o.stalls).length)card.appendChild(el('div','desc','No stalls held.'));
-    return card;
-  }
-
   function countAges() {
     if (!S.shown || !S.root) return;
     var now = Date.now();
@@ -159,9 +137,4 @@
   }
   if (typeof setInterval === 'function') setInterval(countAges, 1000);
   K.share({officeDoor: officeDoor, claimsList: claimsList});
-  K.page({name: 'doors', tools: {door: function (wrap, o) {
-    wrap.appendChild(officeDoor(o.door));
-    if (o.buildings) wrap.appendChild(claimsList(o,true));
-    if (o.stalls) wrap.appendChild(stallsClaims(o));
-  }}});
 })();

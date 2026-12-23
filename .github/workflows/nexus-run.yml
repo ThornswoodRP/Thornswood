@@ -84,6 +84,8 @@ jobs:
       # of kept builds is what actions: read is for.
       - name: Lay the newest content build
         uses: ./.github/actions/lay-content
+        with:
+          builds: ${{ vars.CONTENT_DEV_NEWEST }}
 
       - name: Run the script
         shell: pwsh -NoProfile -NonInteractive -Command ". '{0}'"

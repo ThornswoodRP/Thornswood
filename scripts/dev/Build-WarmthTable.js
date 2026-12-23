@@ -78,6 +78,12 @@ const PRINT = args.indexOf('--print') !== -1;
 
   An armour with no material keyword falls to cloth, which is the middle, so a
   modded piece nobody has classified is neither a blessing nor a punishment.
+
+  Every keyword game/data/last-plugin-policy.json armourMaterials gives a
+  piece is in a class here (#8445), in the class of the crafting menu group
+  that files it: ArmorMaterialThievesGuildLeader with the Thieves Guild
+  leather, MCE_ArmorMaterialTsun with steel. tests/test-8445-warmth-materials.js
+  holds the two lists together.
 */
 const MATERIALS = {
   fur: ['ArmorMaterialFur', 'ArmorMaterialHide', 'ArmorMaterialBearStrap',
@@ -86,6 +92,7 @@ const MATERIALS = {
   leather: ['ArmorMaterialLeather', 'ArmorMaterialStudded',
             'ArmorMaterialStuddedDragonscale', 'ArmorMaterialImperialLight',
             'ArmorMaterialImperialStudded', 'ArmorMaterialThievesGuild',
+            'ArmorMaterialThievesGuildLeader',
             'ArmorMaterialForsworn', 'ArmorMaterialDarkBrotherhood'],
   cloth: ['ArmorClothing', 'ClothingRich', 'ClothingPoor', 'ClothingBody',
           'ClothingHead', 'ClothingFeet', 'ClothingHands', 'ClothingCirclet',
@@ -101,7 +108,8 @@ const MATERIALS = {
           'DLC2ArmorMaterialStalhrimLight', 'DLC2ArmorMaterialStalhrimHeavy',
           'DLC2ArmorMaterialNordicLight', 'DLC2ArmorMaterialNordicHeavy',
           'ArmorMaterialFalmer', 'ArmorMaterialFalmerHardened',
-          'ArmorMaterialFalmerHeavy', 'ArmorMaterialFalmerHeavyOriginal']
+          'ArmorMaterialFalmerHeavy', 'ArmorMaterialFalmerHeavyOriginal',
+          'MCE_ArmorMaterialTsun']
 };
 const CLASS_OF = {};
 for (const cls in MATERIALS) {
@@ -177,6 +185,25 @@ function descOf(formId, mast, self) {
 }
 
 const keywordName = {};   // descriptor -> editor id
+
+/*
+  THE MATERIAL THORNSWOOD-LAST.ESP GIVES A PIECE THAT NAMES NONE (#4650, #8445).
+
+  Some craftable armour carries no material keyword at all: Skyrim's own Fur
+  Armor, the Riekling guard armour and the rest that
+  game/data/last-plugin-policy.json armourMaterials names. Thornswood-Last.esp
+  gives each its keyword (scripts/mods/Build-LastPlugin.py), so in the game the
+  piece carries it after its own. This table is built before that plugin is
+  made and reads none of it, so the same policy row is read here: the keyword
+  is added after the piece's own keywords, as the plugin adds it, and the piece
+  is classed by both. One source for the material, read by both builders.
+*/
+const POLICY = opt('policy', path.join(__dirname, '..', '..', 'game', 'data', 'last-plugin-policy.json'));
+const ADDED = {};         // lower case descriptor -> [editor id]
+for (const row of ((JSON.parse(fs.readFileSync(POLICY, 'utf8')).armourMaterials || {}).pieces || [])) {
+  const d = row.armour.toLowerCase();
+  (ADDED[d] = ADDED[d] || []).push(row.keyword);
+}
 const items = {};         // descriptor -> row
 let armoSeen = 0;
 
@@ -258,16 +285,15 @@ function records(b, start, end, pass, mast, self, wantType) {
           let weight = 0;
           if (s.DATA && s.DATA[0].length >= 8) { weight = s.DATA[0].readFloatLE(4); }
           let mat = '';
-          if (s.KWDA) {
-            for (const buf of s.KWDA) {
-              for (let o = 0; o + 4 <= buf.length; o += 4) {
-                const kd = descOf(buf.readUInt32LE(o), mast, self);
-                const name = keywordName[kd];
-                if (name && CLASS_OF[name.toLowerCase()]) { mat = CLASS_OF[name.toLowerCase()]; }
-                if (mat === 'fur' || mat === 'heavy') { break; }
-              }
-              if (mat === 'fur' || mat === 'heavy') { break; }
+          const names = [];
+          for (const buf of (s.KWDA || [])) {
+            for (let o = 0; o + 4 <= buf.length; o += 4) {
+              names.push(keywordName[descOf(buf.readUInt32LE(o), mast, self)]);
             }
+          }
+          for (const name of names.concat(ADDED[desc.toLowerCase()] || [])) {
+            if (name && CLASS_OF[name.toLowerCase()]) { mat = CLASS_OF[name.toLowerCase()]; }
+            if (mat === 'fur' || mat === 'heavy') { break; }
           }
           // What skin it covers, out of the slot bits. Deduplicated, because
           // two bits map to the same part: 49 and 52 are both pants and 53,
@@ -391,8 +417,9 @@ if (process.exitCode === 1) {
   install();
   fs.writeFileSync(OUT, JSON.stringify({
     builtBy: 'scripts\\dev\\Build-WarmthTable.js',
-    source: 'the ARMO records of ' + loadOrderName(order) + ', and the ' +
-            'KYWD records their keywords point at',
+    source: 'the ARMO records of ' + loadOrderName(order) + ', the ' +
+            'KYWD records their keywords point at, and the material keyword ' +
+            'Thornswood-Last.esp gives the pieces game/data/last-plugin-policy.json armourMaterials names',
     readFrom: 'BOD2 for what it covers, KWDA for the material, DATA for the weight',
     note: 'what a material is WORTH is balance and lives in NEEDS.wear in gamemode.js',
     count: Object.keys(items).length,

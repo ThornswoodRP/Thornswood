@@ -20,6 +20,7 @@
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in game\tests\, the repository is two folders up
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(SRC, 'utf8')).split(CR).join('');
@@ -102,7 +103,7 @@ function liftFn(name) {
     const lock = {};
     const latch = {};
     const said = [];
-    const mp = {
+    const mp = standInEngine({
       get: function (id, k) {
         if (k !== 'isLocked') { return null; }
         return !!lock[PAIR[id] || id];
@@ -115,12 +116,12 @@ function liftFn(name) {
         if (k !== 'isLocked') { throw new Error('no such property ' + k); }
         lock[PAIR[id] || id] = v;
       }
-    };
+    });
     const api = new Function('mp', 'BUILDING_BY_DOOR', 'WAY_OUT', 'claims', 'holderOf', 'holdsKey',
       'holdsDeed', 'idOf', 'jailHoldOf', 'holdsMasterKey', 'nameOf', 'plog',
       // No jail and no road to one in this town, so no guard passes (#5969):
       // game/tests/test-5969-jail-road.js holds that.
-      'var doorIndex = null;\nfunction guardsPass() { return false; }\n' + parts.filter(Boolean).join('\n') +
+      'var doorIndex = null;\nfunction guardsPass() { return false; }\nfunction hallMoved() { }\n' + parts.filter(Boolean).join('\n') +
       '\nreturn { mayPass: mayPass, waysIn: waysIn, buildingLocked: buildingLocked,' +
       ' lockBuilding: lockBuilding, claimEnded: claimEnded, lockedNow: lockedNow };')(
       mp, BY, OUT, claims,

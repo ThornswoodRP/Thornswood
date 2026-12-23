@@ -22,6 +22,8 @@
     - a link is left as it is and said, and what it points at stays
     - each line names the copy and the day it was set aside, never what is
       in it
+    - that day is the one in the copy's own stamp at any hour in any time
+      zone: one set aside at 11:30 PM or 12:30 AM keeps its own day (#10020)
     - a folder with no server-settings.json (voice runs under it too) is
       never looked at
     - a real start under server-log.js deletes them before the program runs
@@ -115,6 +117,26 @@ try {
   // (3:00:10 PM is 150010), so the stamp comes out before the content is looked for.
   yes('  and never what is in it', !said.some((l) => /5001|Mine|hello/.test(l.split(OLD).join(''))));
   yes('a second pass finds nothing and says nothing', SL.ageAside(R, NOW).length === 0);
+  // The day comes from the stamp's own clock (#10020), so a copy set aside
+  // late in the evening or just after midnight keeps its own day wherever
+  // the server is and whatever the hour.
+  {
+    const TZ = process.env.TZ;
+    let same = true;
+    try {
+      for (const zone of ['America/Denver', 'Pacific/Pago_Pago', 'Asia/Tokyo', 'Pacific/Kiritimati', 'UTC']) {
+        process.env.TZ = zone;
+        for (const s of ['20261121-233000', '20261121-003000']) {
+          fs.rmSync(R, { recursive: true, force: true });
+          put(path.join(R, 'server-settings.json'), { privDir: 'private' });
+          put(path.join(R, 'world-before-' + s, 'changeForms', 'a01.json'), mine);
+          const l = SL.ageAside(R, new Date(2026, 11, 22, 20, 30, 0).getTime());
+          if (!(l.length === 1 && l[0].indexOf(', set aside 2026-11-21,') >= 0)) { same = false; console.log('  ' + zone + ' ' + s + ': ' + l.join(' | ')); }
+        }
+      }
+    } finally { if (TZ === undefined) delete process.env.TZ; else process.env.TZ = TZ; }
+    yes('the day said is the stamp\'s own day at 11:30 PM and 12:30 AM in five time zones', same);
+  }
   yes('a pass with a longer keep deletes nothing more', (build(), SL.ageAside(R, NOW, 60)).length === 0 && there(path.join(R, 'world-before-' + OLD)));
 
   // A link: left, said, and what it points at stays.

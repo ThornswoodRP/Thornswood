@@ -48,7 +48,6 @@ function yes(what, cond) {
 
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const gm = fs.readFileSync(SRC, 'utf8').split(CR).join('');
-const skills = read(path.join('game', 'ui', 'thornswood-skills.js'));
 // Known Issues is the page /known writes, from the bot's list since #3140 (#2414).
 const known = require('./fixtures/known-page').knownPage() || '';
 const help = read(path.join('site', 'data', 'help.md'));
@@ -87,22 +86,20 @@ yes('picking a home is what sends a new character to their town',
     ends !== null && /chargen\.arrive\(actorId, st\.home\)/.test(ends));
 
 // The panel offers "later" for class and profession, never for the home.
-// Run the panel's own rule rather than reading its comment.
-const laterSrc = slice(skills, 'function laterOffered(sec) {', '\n  }\n');
-yes('the panel has a rule for what can be left for later', laterSrc !== null);
-let later = null;
-if (laterSrc) {
-  later = function (sec, isNew, hasClass, hasProf) {
-    const fn = new Function('creating', 'haveClass', 'haveProf',
-                            laterSrc + '\nreturn laterOffered;');
-    return fn(function () { return isNew; },
-              function () { return hasClass; },
-              function () { return hasProf; })(sec);
-  };
+// The real page, asked rather than its comments.
+const esc = require('./fixtures/esc-pages')();
+esc.feed(Object.assign(require('./fixtures/esc-character').creating(Date.now()), { points: 0 }));
+esc.win.thornswoodCreation.open();
+const made = esc.creation();
+/* A step holds the next one back until something is picked, or Choose later is. */
+function canWait(step) {
+  made.go(step);
+  const held = made.foot.button('Next').disabled;
+  return made.content.press(/^Choose later/) && held && !made.foot.button('Next').disabled;
 }
-const classCanWait = !!later && later('class', true, false, false) === true;
-const profCanWait = !!later && later('profession', true, false, false) === true;
-const homeMustBe = !!later && later('home', true, false, false) === false;
+const profCanWait = canWait('Profession'), classCanWait = canWait('Class');
+made.go('Review');
+const homeMustBe = !made.foot.button('Confirm') && !!made.foot.button('Go to the doors') && !made.content.button(/^Choose later/);
 yes('in the hall a class can be left for later', classCanWait);
 yes('in the hall a profession can be left for later', profCanWait);
 yes('and a home cannot', homeMustBe);
@@ -177,9 +174,9 @@ yes('Help says the door you open is where you start, and the class and professio
 const first = slice(help, '## Your first character', '\n## ');
 yes('Help still has a section on the first character', first !== null);
 const f1 = first || '';
-yes('it says the panel on K opens by itself once the face is made',
+yes('it says the panel opens by itself once the face is made',
     choosing !== null && /\brace menu\b/i.test(f1) && /\bpanel\b/i.test(f1) &&
-    /\bK\b/.test(f1) && /\b(by itself|on its own)\b/i.test(f1));
+    /\b(by itself|on its own)\b/i.test(f1));
 yes('it says only the town has to be chosen before leaving the hall',
     homeMustBe && /\btown\b/i.test(f1) && /\b(can wait|later)\b/i.test(f1));
 yes('it no longer promises the tools of every trade',

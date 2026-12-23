@@ -19,8 +19,8 @@
 //      novice and the bone meal to the hunter class at novice, and
 //      Build-RecipeTable.ps1 reads that "class" map into classWork and into
 //      RECIPES_BY_ID rows that carry "cls".
-//   W  Check-Makers.waiting.json no longer lists bone meal or dwarven oil as
-//      waiting for a maker, nor the Dwemer scrap, which a Warrior and a
+//   W  scripts/dev/makers-waiting has no file for bone meal or dwarven oil any
+//      more, nor the Dwemer scrap, which a Warrior and a
 //      Miner gather since #8415.
 //   G  craftAnswer in game/gamemode.js, on a class row: a Hunter makes it and
 //      the work counts on the hunter ladder; a Hunter with no profession yet
@@ -125,7 +125,7 @@ yes('O3 Build-RecipeTable.ps1 reads the "class" map before the bench rules and w
   builder.indexOf('"classWork": {') !== -1 && builder.indexOf('"open": true, "cls": ') !== -1);
 
 // ---------------------------------------------------------------- W. waiting
-const waiting = JSON.parse(read('scripts/dev/Check-Makers.waiting.json')).items;
+const waiting = require('../scripts/dev/Check-Makers.js').waitingList(ROOT).items;
 yes('W1 bone meal and dwarven oil no longer wait for a maker',
   !waiting.some((r) => r.desc === '34cdd:Skyrim.esm' || r.desc === 'f11c0:Skyrim.esm'));
 yes('W2 the Dwemer scrap no longer waits: a Warrior and a Miner gather it (#8415)',
@@ -142,7 +142,7 @@ const P = pbox.__thornswoodProgression;
 const noProfM = /^const NO_PROFESSION_AT_A_BENCH = '([^']*)';$/m.exec(gm);
 const NO_PROFESSION = noProfM ? noProfM[1] : null;
 const fns = ['function rankWord(', 'function aWord(', 'function professionName(', 'function craftAnswer(',
-  'function craftRow(', 'function benchToolKey(', 'function professionOfHalf(', 'function benchGate('].map(cut);
+  'function craftRow(', 'function benchToolKey(', 'function professionOfHalf(', 'function stationDoc(', 'function isStationRow(', 'function stationSmith(', 'function benchGate('].map(cut);
 yes('G0 the progression rules and the gate pieces are in the gamemode',
   !!P && !!P.pickClass && !!NO_PROFESSION && fns.every((f) => !!f));
 
@@ -166,7 +166,7 @@ function pieces(state, recipes, access, byBase) {
   };
   const fn = new Function('globalThis', 'log', 'raceGate', 'NO_PROFESSION_AT_A_BENCH', 'RECIPES_BY_ID', 'KEPT_SMELT',
     'BENCH_ACCESS', 'BENCH_BY_BASE', 'toolFor', 'toolGate',
-    fns.join('\n') + '\nreturn { craftAnswer: craftAnswer, benchGate: benchGate };');
+    'var stationItems = null;\n' + fns.join('\n') + '\nreturn { craftAnswer: craftAnswer, benchGate: benchGate };');
   return fn(g, function () {}, function () { return null; }, NO_PROFESSION, recipes || {}, {},
     access || {}, byBase || {}, function () { return null; }, function () { return null; });
 }

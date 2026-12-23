@@ -145,10 +145,64 @@ assert answer['previous'] == BASE_TAG and tags(answer) == [TARGET_TAG]
 assert answer['kind'] == 'rollback'
 api = GitHub()
 api.comparison = 'diverged'
+api.releases[BASE_TAG] = released(BASE_TAG, BASE)
 fails(lambda: release_range(DOC, api.get), 'diverged')
 api = GitHub()
 api.promotions = api.promotions[:4]
 answer = release_range(DOC, api.get)
 assert answer['previous'] is None and tags(answer) == [TARGET_TAG]
 assert answer['kind'] == 'first'
+
+# ---- a hotfix (#9810) -------------------------------------------------------
+# build-1.3.172 is build-1.3.150 plus one fix, and Main ran it before 1.3.171's
+# successor, build-1.3.173, went out.
+HOT, HOT_SHA = 'build-1.3.172', '7' * 40
+NEXT, NEXT_SHA = 'build-1.3.173', '8' * 40
+HOT_NAME = f'Hotfix {HOT} on {BASE_TAG}'
+
+
+class Lines(GitHub):
+    """Main's line is BASE, then the commits, then NEXT_SHA; the hotfix is
+    beside it."""
+    def __init__(self, tag, sha, before, before_sha):
+        super().__init__()
+        self.promotions = [promotion(21, tag, sha), promotion(20, before, before_sha, '2026-12-03T00:00:00Z')]
+        self.statuses = {21: [receipt('success', NOW)], 20: [receipt('success', PARENT)]}
+        self.releases.update({
+            BASE_TAG: released(BASE_TAG, BASE), TARGET_TAG: released(TARGET_TAG, self.commits[280]),
+            HOT: released(HOT, 'main', name=HOT_NAME), NEXT: released(NEXT, NEXT_SHA)})
+        self.commits[-1] = NEXT_SHA
+
+    def get(self, url):
+        key = url.split(REPO, 1)[1]
+        if key.startswith('/git/ref/tags/' + HOT):
+            return {'object': {'type': 'commit', 'sha': HOT_SHA}}
+        if key.startswith('/compare/'):
+            pair = tuple(key[len('/compare/'):].split('?')[0].split('...'))
+            if pair == (BASE, HOT_SHA):
+                self.calls.append(key)
+                return {'status': 'ahead', 'ahead_by': 1, 'commits': [{'sha': HOT_SHA}]}
+            if HOT_SHA in pair:
+                return {'status': 'diverged'}
+            if pair == (NEXT_SHA, BASE):
+                return {'status': 'behind'}
+            assert pair == (BASE, NEXT_SHA), pair
+        return super().get(url)
+
+
+def after(tag, sha, before, before_sha):
+    return release_range({'environment': DOC['environment'], 'tag': tag, 'commit': sha,
+                          'deployedUtc': DOC['deployedUtc']},
+                         Lines(tag, sha, before, before_sha).get)
+
+
+answer = after(HOT, HOT_SHA, BASE_TAG, BASE)
+assert answer['kind'] == 'forward' and answer['previous'] == BASE_TAG
+assert tags(answer) == [HOT], tags(answer)
+answer = after(NEXT, NEXT_SHA, HOT, HOT_SHA)
+assert answer['kind'] == 'forward' and answer['previous'] == HOT
+assert tags(answer) == ['build-1.3.151', 'build-1.3.159', 'build-1.3.170', TARGET_TAG, NEXT], tags(answer)
+answer = after(HOT, HOT_SHA, NEXT, NEXT_SHA)
+assert answer['kind'] == 'rollback' and tags(answer) == [HOT]
+print('PASS  a hotfix is news by itself, and the build after it brings what came since the build under it')
 print('PASS  the release range verifies promotions, ancestry, published notes and retry paths')

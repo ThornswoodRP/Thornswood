@@ -200,11 +200,10 @@ the Vigilants and every hold's guard.
 
 ## Joining
 
-A faction's members and its head are given in Discord, as roles. A faction's
-head is its Leader, applied for in character on the Faction Leader
-application, and gives the faction's member role to the people they take in.
-The faction's book in the game belongs to whoever holds its Leader role, and
-moves with it. A faction not on this page is asked for as Other on that same
+A faction's head is its Leader, applied for in character on the Faction Leader
+application and given in Discord, as a role. The faction in the game belongs
+to whoever holds that role, and moves with it. The Leader takes people in and
+lets them go in the game, and Discord follows. A faction not on this page is asked for as Other on that same
 application.
 
 Nobody on staff leads a faction or holds a Jarl's seat.
