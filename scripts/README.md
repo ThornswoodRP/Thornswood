@@ -166,6 +166,7 @@ rest) and the `test-*.js` harnesses are not in this list.
 | [ops/Check-Chargen.ps1](ops/Check-Chargen.ps1) | Preflight for character creation. Everything it looks at is something that silently produces a broken first join rather than an error message, so it is worth thirty seconds before starting the server. |
 | [ops/Check-DevRosterSeed.ps1](ops/Check-DevRosterSeed.ps1) | Expand the roster seed here-string exactly as Publish-Server would and parse the text that would actually be sent. |
 | [ops/Check-Roster.ps1](ops/Check-Roster.ps1) | What is in each server's private folder, by name and size only. |
+| [ops/Count-ClaimsByPlugin.ps1](ops/Count-ClaimsByPlugin.ps1) | How many claims each plugin's buildings, farm cells and storage hold on a server, and which sit on a plugin the collection record takes out (#9757). |
 | [ops/Discord-Hook.ps1](ops/Discord-Hook.ps1) | The Discord webhooks releases post through, kept in one place on the VPS instead of a file on each machine that ships. |
 | [ops/List-Untouched.ps1](ops/List-Untouched.ps1) | Lists the open issues nobody has touched for a month, oldest first, for the weekly board review to re-rank (#5185). |
 | [ops/MainGameplayPolicies.ps1](ops/MainGameplayPolicies.ps1) | Stages the two fixed Main gameplay policies while preserving other settings. |
@@ -370,6 +371,7 @@ rest) and the `test-*.js` harnesses are not in this list.
 | [vps/Read-RideLines.ps1](vps/Read-RideLines.ps1) | Prints what reached the box when people pressed E on a carriage or ferry driver in the games they really played. |
 | [vps/Read-ServerHolders.ps1](vps/Read-ServerHolders.ps1) | Says what has a game server's folder open right now, while the server runs, and every process of that server's task with it, so that what an install has to stop before it moves the folder aside is a measurement and not a guess. |
 | [vps/Read-SessionLogs.ps1](vps/Read-SessionLogs.ps1) | Brings down the log sets the launcher sent at game close for one session, or for every game one profile played on one day. |
+| [vps/Read-SshLog.ps1](vps/Read-SshLog.ps1) | Says what the box's ssh service wrote about the logins it took and turned away, and the limits it turns them away by. |
 | [vps/Refresh-RunnerFirewall.ps1](vps/Refresh-RunnerFirewall.ps1) | Renews the build runners' outbound firewall rules on the box every week, with Install-Runner.ps1's own code, and tells staff when a renewal fails. |
 | [vps/Rehearse-OnBox.ps1](vps/Rehearse-OnBox.ps1) | The monthly restore rehearsal (#5020, #5175), run on the box from the cloud through the deploy gate's Rehearse-Restore verb, with a bot loading the character (#5196) where a person used to load it on One. |
 | [vps/Remote.ps1](vps/Remote.ps1) | Runs a bit of PowerShell on the VPS, properly. |

@@ -22,8 +22,13 @@
   default priority with a plain action, where it must say the task is not the
   installer's, name the command, and leave the priority and the action as they
   were; and once at priority 1 with the installer's start /high in its action,
-  where it must say nothing. NormalTask must be gone, and every
-  Start-ScheduledTask in the block must come straight after a TaskShape.
+  where it must say nothing. NormalTask must be gone, and every start of the
+  task in the block (StartOurTask) must come straight after a TaskShape.
+
+  The stop and the starts read what Windows answers and say a refusal
+  (#8291): no Start-ScheduledTask or Stop-ScheduledTask in the block passes
+  SilentlyContinue, and StartOurTask and StopOurTask, run against a task name
+  that is not there, each say one COULD NOT line with Windows' answer.
 
   TaskShape reads the task through Schedule.Service, never Get-ScheduledTask,
   and says its line every one of 100 times while 8 workers make and remove
@@ -68,9 +73,23 @@ Yes 'and no NormalTask, which set the task to priority 4 before every start' ($o
 $sets = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -in 'Set-ScheduledTask', 'Register-ScheduledTask', 'Unregister-ScheduledTask' }, $true))
 Yes ('the swap block changes no task (' + $sets.Count + ' Set-, Register- or Unregister-ScheduledTask)') ($sets.Count -eq 0)
 $lines = @($swapBlock -split "`r?`n" | ForEach-Object { $_.Trim() })
-$starts = @(); for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -like 'Start-ScheduledTask -TaskName $Task*') { $starts += $i } }
+$starts = @(); for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -eq 'StartOurTask') { $starts += $i } }
 Yes ('every start of the task comes straight after TaskShape (' + $starts.Count + ' start(s))') (
     $starts.Count -ge 2 -and @($starts | Where-Object { $_ -gt 0 -and $lines[$_ - 1] -eq 'TaskShape' }).Count -eq $starts.Count)
+# #8291: the stop and the starts read what Windows answers. With
+# -EA SilentlyContinue a refused start said nothing, and the swap heard of it
+# only as nothing answering on its ports.
+$taskCalls = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -in 'Start-ScheduledTask', 'Stop-ScheduledTask' }, $true))
+$quietCalls = @($taskCalls | Where-Object { $_.Extent.Text -match 'SilentlyContinue|Ignore' })
+Yes ('no start or stop of the task throws its error away (' + $taskCalls.Count + ' call(s), ' + $quietCalls.Count + ' with SilentlyContinue or Ignore)') ($taskCalls.Count -eq 2 -and $quietCalls.Count -eq 0)
+$own = @{}
+foreach ($name in 'StartOurTask', 'StopOurTask') { $own[$name] = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq $name }.GetNewClosure(), $true)) }
+Yes '  they are StartOurTask and StopOurTask, each asking once and saying a refusal' (
+    $own['StartOurTask'].Count -eq 1 -and $own['StopOurTask'].Count -eq 1 -and
+    $own['StartOurTask'][0].Extent.Text -match 'COULD NOT START the task' -and $own['StopOurTask'][0].Extent.Text -match 'COULD NOT STOP the task' -and
+    @($taskCalls | Where-Object { $_.Extent.Text -match '-EA Stop' }).Count -eq 2)
+$stopCalls = @($lines | Where-Object { $_ -eq 'StopOurTask' })
+Yes ('  and StopOurs stops the task through StopOurTask (' + $stopCalls.Count + ')') ($stopCalls.Count -eq 1)
 if ($fn.Count -ne 1) { Done }
 $walks = @($fn[0].FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Get-ScheduledTask' }, $true))
 Yes ('TaskShape reads the task without Get-ScheduledTask, which walks every task and finds nothing when another is deleted during the walk (#8273, ' + $walks.Count + ' call(s))') ($walks.Count -eq 0)
@@ -85,6 +104,15 @@ $Task = 'Thornswood swap priority harness ' + [guid]::NewGuid().ToString('N').Su
 $Root = 'C:\Thornswood-Server-Dev'
 $me = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $run = [scriptblock]::Create($fn[0].Extent.Text + "`nTaskShape")
+# A start and a stop Windows refuses: a task by that name is not there (#8291).
+if ($own['StartOurTask'].Count -eq 1 -and $own['StopOurTask'].Count -eq 1) {
+    $port = 7777
+    $nowhere = $Task + ' that is not there'
+    $said = @(& ([scriptblock]::Create($own['StartOurTask'][0].Extent.Text + "`n`$Task = '" + $nowhere + "'`nStartOurTask")) | ForEach-Object { "$_" })
+    Yes ('a start Windows refuses is said, with its answer: ' + ($said -join ' | ')) ($said.Count -eq 1 -and $said[0] -like ('COULD NOT START the task ' + $nowhere + ', so nothing was started: ?*'))
+    $said = @(& ([scriptblock]::Create($own['StopOurTask'][0].Extent.Text + "`n`$port = 7777`n`$Task = '" + $nowhere + "'`nStopOurTask")) | ForEach-Object { "$_" })
+    Yes ('  and so is a stop: ' + ($said -join ' | ')) ($said.Count -eq 1 -and $said[0] -like ('COULD NOT STOP the task ' + $nowhere + ' (?*), so what holds UDP 7777 is ended by its process alone'))
+}
 try {
     $a = New-ScheduledTaskAction -Execute (Get-WindowsPath 'System32\cmd.exe') -Argument '/c exit 0' -WorkingDirectory ([IO.Path]::GetTempPath())
     $p = New-ScheduledTaskPrincipal -UserId $me -LogonType Interactive

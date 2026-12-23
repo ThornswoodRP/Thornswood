@@ -65,6 +65,8 @@ const FISHING_TUNING = {
   prepareMs: 15000,
   playMs: 60000
 };
+// The staff Fishing page (server-menu.ts) sets these for the next cast.
+globalThis.__thornswoodFishingTuning = FISHING_TUNING;
 
 /*
   The fourteen catches. id and edid are the plugin's, and both are checked
