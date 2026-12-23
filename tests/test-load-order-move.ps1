@@ -426,7 +426,7 @@ if (mode === 'clean') {
   // left when the server names no start point (StableIds, skymp 467).
   const own = [
     { formDesc: 'a1:Gone.esp', baseDesc: 'b1:Gone.esp', worldOrCellDesc: 'c1:Gone.esp', inv: { entries: [ { baseId: '800:Gone.esp', count: 1 } ] } },
-    { formDesc: 'ff000900', baseDesc: 'd1:Gone.esp', worldOrCellDesc: '3c:Skyrim.esm' },
+    { formDesc: '900', baseDesc: 'd1:Gone.esp', worldOrCellDesc: '3c:Skyrim.esm' },
     { formDesc: '30:Skyrim.esm', baseDesc: '30:Skyrim.esm', worldOrCellDesc: '3c:Skyrim.esm', templateChain: [ 'e1:Gone.esp' ] },
     { formDesc: '20:Skyrim.esm', baseDesc: '20:Skyrim.esm', worldOrCellDesc: 'c1:Gone.esp' },
   ];
@@ -434,7 +434,7 @@ if (mode === 'clean') {
   yes('E19 a form of a plugin neither loaded nor forgotten still stops it', r9.stops.length > 0 && r9.forgets.length === 0);
   const r10 = C.scan(asFiles(own), [], was, now, ['Gone.esp']);
   yes('E20 a forgotten plugin\'s own form, one made on its base, one templated on it and one in its cell are each dropped, said once', r10.stops.length === 0 && r10.forgets.length === 4 && r10.forgets.every((s) => /is dropped with all it held/.test(s)));
-  const person = (cell, spawn) => ({ formDesc: 'ff000801', baseDesc: '7:Skyrim.esm', profileId: 42, worldOrCellDesc: cell, spawnPoint_cellOrWorldDesc: spawn });
+  const person = (cell, spawn) => ({ formDesc: '801', baseDesc: '7:Skyrim.esm', profileId: 42, worldOrCellDesc: cell, spawnPoint_cellOrWorldDesc: spawn });
   const r11 = C.scan(asFiles([ person('c2:Gone.esp', '3c:Skyrim.esm') ]), [], was, now, ['Gone.esp']);
   yes('E21 a character in a forgotten cell is put at their spawn point', r11.stops.length === 0 && r11.forgets.length === 1 && /their spawn point/.test(r11.forgets[0]));
   const r12 = C.scan(asFiles([ person('c2:Gone.esp', 'c1:Gone.esp') ]), [], was, now, ['Gone.esp']);
