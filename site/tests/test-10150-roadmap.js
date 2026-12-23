@@ -98,7 +98,7 @@ function ask(method, where, cookie, body) {
 // The public page as somebody sees it: each part's name, then its items.
 async function shown() {
   const t = (await ask('GET', '/roadmap')).text;
-  return [...t.matchAll(/<section class="lane"><h2>(.*?)<\/h2><ol class="rows" start="(\d+)">(.*?)<\/ol>/g)].map((m) =>
+  return [...t.matchAll(/<section class="lane \w+">(?:<div class="view"><\/div>)?<h2>(.*?)<\/h2><ol start="(\d+)">(.*?)<\/ol>/g)].map((m) =>
     m[1] + ' ' + m[2] + ': ' + [...m[3].matchAll(/<b>(.*?)<\/b>/g)].map((x) => x[1]).join(', ')).join(' | ');
 }
 

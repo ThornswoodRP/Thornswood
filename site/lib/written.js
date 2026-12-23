@@ -192,8 +192,9 @@ function knownBody(lists) {
    a numbered list, and the numbers run on through both, so the order is one
    order. */
 function roadmapBody(list) {
-  const part = (title, rows, first) => rows.length ? '<section class="lane"><h2>' + title + '</h2><ol class="rows" start="' + first + '">' +
-    rows.map((r) => '<li class="r"><b>' + escAttr(r.name) + '</b>' + (r.text ? '<span>' + escAttr(r.text) + '</span>' : '') + '</li>').join('') +
+  const part = (name, title, rows, first) => rows.length ? '<section class="lane ' + name + '">' +
+    (name === 'now' ? '<div class="view"></div>' : '') + '<h2>' + title + '</h2><ol start="' + first + '">' +
+    rows.map((r) => '<li>' + (name === 'later' ? '<i></i>' : '') + '<b>' + escAttr(r.name) + '</b>' + (r.text ? '<span>' + escAttr(r.text) + '</span>' : '') + '</li>').join('') +
     '</ol></section>' : '';
-  return '<h1>Roadmap</h1>' + part('Working on now', list.now, 1) + part('Later', list.later, list.now.length + 1);
+  return '<h1>Roadmap</h1>' + part('now', 'Working on now', list.now, 1) + part('later', 'Later', list.later, list.now.length + 1);
 }

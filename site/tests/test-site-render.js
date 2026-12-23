@@ -501,7 +501,7 @@ const siteLog = function () { return read(path.join(work, 'site.log')) || ''; };
       front.text.indexOf('<div id="page" hidden><div class="pgw" id="pagebody"></div></div>') >= 0);
   const roadmap = await get(port, '/roadmap');
   yes('the roadmap goes out with its words in it, and the home landing hidden',
-      roadmap.text.indexOf('<div class="pgw" id="pagebody"><h1>Roadmap</h1><section class="lane">') >= 0 &&
+      roadmap.text.indexOf('<div class="pgw" id="pagebody"><h1>Roadmap</h1><section class="lane now">') >= 0 &&
       roadmap.text.indexOf('<div id="landing" hidden>') >= 0);
   const news = await get(port, '/news');
   yes('an async public page does not flash the home landing while it loads',
