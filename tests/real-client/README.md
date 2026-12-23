@@ -345,6 +345,20 @@ health before and after; the Dev server log holds the server's line for the
 same blow, by its time. Each target is a task, so one that cannot be reached
 leaves the others.
 
+## A count in the harder tiers
+
+`tier-hits.json` is the measurement for #8615, how much health a plain iron
+sword takes from a dungeon's enemies. It is not added to any automatic run,
+and runs only on a tick on the shared game card. It goes to Silverdrift
+Lair, picks tier 2 on the dungeon panel and goes in, then does the same for
+tier 3, and in each strikes the nearest draugr four times and the boss four
+times with real mouse clicks. God mode is on for the trip and off for every
+blow, with `/heal` before each. The Dev server log holds the server's line
+for each blow (`weapon hit`), by its time: on an enemy with no armour an
+iron sword takes 5.6 to 5.8. It needs a build whose harder tiers have their
+enemies (#10100). Tier 2 is the task for #8615 and tier 3 the one for
+#10100, so one that cannot be reached leaves the other.
+
 ## A throne's camera
 
 `throne-camera.json` is the one #7468 reading Patrick asked for (29 Nov,
