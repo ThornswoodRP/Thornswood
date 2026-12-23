@@ -205,7 +205,7 @@ are made by whoever the bench opens for.
 | --- | --- |
 | Oven | Hearthcook or Confectioner, from novice |
 | Cookpot | Hearthcook or Confectioner, from novice |
-| Grain mill | Hearthcook, at advanced |
+| Grain mill | Hunter, from novice. Hearthcook, at advanced |
 | Charcoal kiln | Woodcutter, Woodwright, or Joiner, from novice |
 | Alchemy lab | Blightbrewer or Physicker, from novice |
 | Arcane enchanter | Bladebinder or Wardweaver, from novice |

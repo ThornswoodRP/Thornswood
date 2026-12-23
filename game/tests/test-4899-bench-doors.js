@@ -152,8 +152,8 @@ const char = flat(read('docs/systems/classes/woodcutter.md')), wood = P('carpent
 const tailor = P('tailor.md'), smith = P('smith.md');
 yes('C  the cook page says the cookpot opens for a Confectioner as the sister half',
   /The cookpot is the Hearthcook's, from novice, and opens for a Confectioner too, as the sister half/.test(cook));
-yes('C  and the grain mill for a Hearthcook at advanced, flour being advanced work',
-  /The grain mill opens for a Hearthcook at advanced and for nobody else\. Its one row, flour, is Hearthcook advanced work, because wheat is advanced farm work/.test(cook) &&
+yes('C  and the grain mill for a Hearthcook at advanced, flour being advanced work, and for a Hunter\'s bone meal',
+  /The grain mill opens for a Hearthcook at advanced, and for a Hunter, who grinds bones to bone meal there as class work\. Its one profession row, flour, is Hearthcook advanced work, because wheat is advanced farm work/.test(cook) &&
   !/flour, is Hearthcook novice work/.test(cook));
 yes('C  the Confectioner page says the mill is not theirs and the cookpot opens as the sister half',
   /Flour is Hearthcook advanced work at the mill/.test(conf) && /The mill is not: it opens for a Hearthcook at advanced\./.test(conf) &&
