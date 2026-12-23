@@ -164,6 +164,10 @@
       // (#3317). Same answer as the staff seats. Absent until the site sends
       // them.
       var businessIds = {};
+      // Whether the site sent the Business Owner list at all (#4305): a file
+      // without it says nothing about who holds the role, so a business is
+      // never frozen because the list is missing.
+      var businessListed = Array.isArray(doc.businessOwnerProfiles);
       if (Array.isArray(doc.businessOwnerProfiles)) {
         for (var bo = 0; bo < doc.businessOwnerProfiles.length; bo++) {
           var bid = Number(doc.businessOwnerProfiles[bo]);
@@ -185,6 +189,22 @@
             if (!lid) continue;
             if (!leadRoles[lid]) leadRoles[lid] = [];
             if (leadRoles[lid].indexOf(lr) === -1) leadRoles[lid].push(lr);
+          }
+        }
+      }
+      // The factions each profile's account is in, by its member, Officer or
+      // Leader role (#8110): faction name -> profiles. For the tier 5
+      // dungeons only a faction may fight for, and the base its winner keeps.
+      var factionIds = {};
+      var fp = doc.factionProfiles;
+      if (fp && typeof fp === 'object' && !Array.isArray(fp)) {
+        for (var fn in fp) {
+          if (!Object.prototype.hasOwnProperty.call(fp, fn) || !/^[^\n]{1,96}$/.test(fn) || !Array.isArray(fp[fn])) continue;
+          for (var fq = 0; fq < fp[fn].length; fq++) {
+            var fid = Number(fp[fn][fq]);
+            if (!fid) continue;
+            if (!factionIds[fid]) factionIds[fid] = [];
+            if (factionIds[fid].indexOf(fn) === -1) factionIds[fid].push(fn);
           }
         }
       }
@@ -223,18 +243,28 @@
         }
       }
       var accounts = {};
+      var ownerFacts = {};
       // Account -> every character it has on this server, the forgotten ones
-      // (retired) too, for the starting purse paid once per account (#4670).
+      // (retired) too, and account -> its character slots, for the starting
+      // purse, paid to as many of the account's characters as it has slots
+      // (#4670, #8982).
       var kin = {};
+      var slots = {};
       if (Array.isArray(doc.people)) {
         for (var pe = 0; pe < doc.people.length; pe++) {
           var person = doc.people[pe];
           if (!person || !Array.isArray(person.profiles)) continue;
           var whose = String(person.id);
           var all = kin[whose] || (kin[whose] = []);
+          var many = Number(person.slots);
+          if (many > 0 && Math.floor(many) === many) { slots[whose] = many; }
           for (var pf = 0; pf < person.profiles.length; pf++) {
             var pp = Number(person.profiles[pf]);
-            if (pp) { accounts[pp] = whose; if (all.indexOf(pp) < 0) all.push(pp); }
+            if (pp) {
+              accounts[pp] = whose; if (all.indexOf(pp) < 0) all.push(pp);
+              if (Array.isArray(person.roles)) ownerFacts[pp] = { name: typeof person.name==='string' ? person.name.slice(0,100) : '', roles: person.roles.filter(function (r) {return typeof r==='string' && r.length<=100;}).slice(0,250),
+                patron: typeof person.patron==='string' ? person.patron.slice(0,100) : '', roleCheckedAt:Number(person.roleCheckedAt)||0 };
+            }
           }
           var gone = Array.isArray(person.retired) ? person.retired : [];
           for (var pr = 0; pr < gone.length; pr++) {
@@ -261,7 +291,8 @@
           }
         }
       }
-      list = { enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, leadRoles: leadRoles, companyIds: companyIds, priorityIds: priorityIds, frontIds: frontIds, accounts: accounts, kin: kin, barred: barred, count: Object.keys(ids).length };
+      var roleCatalog=Array.isArray(doc.staffRoleNames)?doc.staffRoleNames.filter(r=>r&&typeof r.name==='string'&&r.name.length>0&&r.name.length<=100&&!['__proto__','constructor','prototype'].includes(r.name)&&['admin','staff','member'].includes(r.tier)&&typeof r.council==='boolean'):[];
+      list = { roleCatalog:roleCatalog, enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, businessListed: businessListed, leadRoles: leadRoles, factionIds: factionIds, companyIds: companyIds, priorityIds: priorityIds, frontIds: frontIds, accounts: accounts, ownerFacts: ownerFacts, kin: kin, slots: slots, barred: barred, count: Object.keys(ids).length };
     } catch (e) {
       list = null;
     }
@@ -313,6 +344,37 @@
     var l = load();
     return passProved(profileId) && !!(l && l.frontIds && l.frontIds[Number(profileId)]);
   };
+  // Display facts only. The owner view never needs or receives a Discord account ID.
+  globalThis.__thornswoodOwnRoleFacts = function (profileId) {
+    var n = Number(profileId), l = load();
+    if (!passProved(n) || !l || !l.ids[n] || !l.ownerFacts[n] || Object.prototype.hasOwnProperty.call(l.barred,n)) return null;
+    var row = l.ownerFacts[n];
+    return {roles:row.roles.slice(), patron:row.patron};
+  };
+  globalThis.__thornswoodRoleCatalog = function () {var l=load();return l?l.roleCatalog.map(r=>({...r})):[];};
+  function freshPermissionFacts(l,pid) {
+    var row=l&&l.ownerFacts[pid];
+    if(!row||!l.ids[pid]||Object.prototype.hasOwnProperty.call(l.barred,pid)||!Number.isSafeInteger(row.roleCheckedAt)||row.roleCheckedAt<=0||Date.now()-row.roleCheckedAt>600000||row.roleCheckedAt>Date.now())return null;
+    return {roles:row.roles.slice()};
+  }
+  globalThis.__thornswoodPermissionRoleFacts = function(pid) {return passProved(pid)?freshPermissionFacts(load(),Number(pid)):null;};
+  globalThis.__thornswoodPermissionAccountFacts = function(account) {
+    var l=load(),id=String(account||'');
+    if(!l||!Object.prototype.hasOwnProperty.call(l.kin,id))return null;
+    for(var pid of l.kin[id]){var facts=freshPermissionFacts(l,pid);if(facts)return facts;}
+    return null;
+  };
+  globalThis.__thornswoodStaffRoleFacts = function (viewer, target) {
+    var role=globalThis.__thornswoodCommandRoles;
+    if(!passProved(viewer)||!(globalThis.__thornswoodStaffPermissions?globalThis.__thornswoodStaffPermissions.allows(viewer,'online','staff'):role&&role.staff&&role.staff(viewer)))return null;
+    var row=globalThis.__thornswoodOwnRoleFacts(target), l=load();
+    if(!row||!l)return null;
+    return {roles:row.roles,patron:row.patron,account:l.accounts[target]||'',discordName:l.ownerFacts[target].name||''};
+  };
+  globalThis.__thornswoodIsCouncil = function (pid) {
+    var facts=globalThis.__thornswoodOwnRoleFacts(pid);
+    return !!(facts&&facts.roles.some(function(name){return /^(?:Owner|Co[- ]Owner)$/i.test(name)||/^Lead(?: |$)/i.test(name);}));
+  };
   // Business Owner, the Leader roles held, and the Discord account a book is
   // founded on.
   (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodBookRoles = function (profileId) {
@@ -326,6 +388,50 @@
       leads: (proved && l && l.leadRoles && l.leadRoles[n]) ? l.leadRoles[n].slice() : [],
       account: (l && l.accounts && l.accounts[n]) ? String(l.accounts[n]) : ('p:' + n)
     };
+  };
+  /*
+    WHETHER A BUSINESS'S OWNER STILL HOLDS ITS ROLE (#4305). Patrick,
+    6 Dec 2026 (dec_lSLk_WE82TPJfLmaZjbetg, A): a business whose owner's
+    account loses Business Owner is frozen until the role returns. A Dev
+    founds a business without Business Owner, so the Dev role counts as it
+    does at founding.
+
+    This reads the role list itself, not __thornswoodBookRoles: that answer
+    needs the profile's pass proved this session, so an owner who is offline
+    would read as having lost the role. Nothing here is a claim from a
+    client: the books block asks about the owner it has on file. Any
+    character on the account counts, since the role is the account's.
+
+    true or false from the list; null when there is no list to read (no
+    file, or the site sent no Business Owner list), which freezes nothing.
+    The list is the one load() re-reads, so the freeze follows the role the
+    first time a read no longer lists the account, and lifts the same way.
+  */
+  (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodBusinessHeld = function (profileId) {
+    var l = load();
+    if (!l || !l.businessListed) return null;
+    var n = Number(profileId);
+    var acct = l.accounts && l.accounts[n];
+    var all = (acct && l.kin && Array.isArray(l.kin[acct])) ? l.kin[acct] : [n];
+    for (var i = 0; i < all.length; i++) {
+      var p = Number(all[i]);
+      if ((l.businessIds && l.businessIds[p]) || (l.devRoleIds && l.devRoleIds[p])) return true;
+    }
+    return false;
+  };
+
+  /*
+    THE FACTIONS A PROFILE IS IN (#8110): the names of the factions whose
+    member, Officer or Leader role its account holds in Discord, as the site
+    read them. Empty for a profile the pass has not proved, the same as the
+    Leader roles above. The legends block asks it at a faction's dungeon
+    door and at its clear; the property block asks it at the faction's base.
+  */
+  (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodFactionsOf = function (profileId) {
+    var l = load();
+    var n = Number(profileId);
+    if (!passProved(n) || !l || !l.factionIds || !l.factionIds[n]) return [];
+    return l.factionIds[n].slice();
   };
 
   /*
@@ -364,7 +470,7 @@
     return officesIn(load(), n);
   };
   /*
-    Everybody who holds one office of one hold, for the Jarl's Office page:
+    Everybody who holds one office of one hold, for the Jarl's Office tab:
     one row per Discord account, with every profile of it the list knows, so
     the page can name whichever of its characters is in the world.
   */
@@ -394,6 +500,40 @@
     if (!l || !l.accounts || !l.accounts[n] || !l.kin) return null;
     var all = l.kin[l.accounts[n]];
     return Array.isArray(all) ? all.slice() : null;
+  };
+  /*
+    The rank a Discord account holds on this server, by the list's dev and
+    admin profiles of its characters: 'admin', 'staff', or '' for neither,
+    and null when the list names no such account, so the caller cannot tell.
+    For the site's live page (#9079), whose asks come from a staff member
+    known by their Discord account and not by a character in the world: the
+    game server checks the rank the site read against this list before it
+    gives, heals, moves or freezes anybody. No join pass is asked: nothing
+    here takes a profile number on a client's word.
+  */
+  (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodAccountRank = function (account) {
+    var l = load();
+    var a = String(account || '');
+    if (!l || !l.kin || !/^\d{5,25}$/.test(a) || !Object.prototype.hasOwnProperty.call(l.kin, a)) return null;
+    var all = l.kin[a] || [];
+    var staff = false;
+    for (var i = 0; i < all.length; i++) {
+      if (l.adminIds && l.adminIds[all[i]]) return 'admin';
+      if (l.devIds && l.devIds[all[i]]) staff = true;
+    }
+    return staff ? 'staff' : '';
+  };
+  /*
+    How many character slots the account a profile is on has (#8982), as the
+    site counts them from its roles, or null when the list names no account
+    or no count for it.
+  */
+  (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodAccountSlots = function (profileId) {
+    var l = load();
+    var n = Number(profileId) || 0;
+    if (!l || !l.accounts || !l.accounts[n] || !l.slots) return null;
+    var many = l.slots[l.accounts[n]];
+    return many > 0 ? many : null;
   };
   (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodOfficeHolders = function (office, hold) {
     var l = load();
@@ -964,6 +1104,7 @@
               jarlClash: Array.isArray(doc.jarlClash) ? doc.jarlClash : [],
               // The Discord staff roles themselves, for the staff seats (#481).
               staffRoleProfiles: Array.isArray(doc.staffRoleProfiles) ? doc.staffRoleProfiles : [],
+              staffRoleNames: Array.isArray(doc.staffRoleNames) ? doc.staffRoleNames : [],
               businessOwnerProfiles: Array.isArray(doc.businessOwnerProfiles) ? doc.businessOwnerProfiles : [],
               // Each faction's Leader role, by name, and the profiles of the
               // account that holds it: that faction's book is theirs (#3317).
@@ -1006,6 +1147,14 @@
             if (typeof heard === 'function') {
               try { heard(); } catch (e) { note('the offices could not read the new roles: ' + e); }
             }
+            var menu=globalThis.__thornswoodServerMenu;
+            if(menu&&menu.rolesRead)try{menu.rolesRead();}catch(e){note('the staff menu could not refresh roles: '+e);}
+            var events=globalThis.__thornswoodEvents;
+            if(events&&events.refresh)try{events.refresh();}catch(e){note('the events menu could not refresh roles: '+e);}
+            var groups=globalThis.__thornswoodBooks;
+            if(groups&&groups.siteRead)try{var read=load();groups.siteRead(function(pid){return read&&read.ownerFacts[pid]?read.ownerFacts[pid].roles:null;});}catch(e){note('the factions could not tell the site who is in them: '+e);}
+            var office=globalThis.__thornswoodOffice;
+            if(office)try{office.logosRead(doc.logos);}catch(e){note('the groups could not read what became of their logo pictures: '+e);}
             tell(true);
           } catch (e) {
             note('could not write ' + FILE + ': ' + e);
@@ -1033,11 +1182,12 @@
   /*
     ASK THE SITE TO DO SOMETHING (#2551): a POST of JSON to the site the door
     names, with the door's key in the X-Thornswood-Key header, the way the
-    list is fetched. The one thing asked today is a Jarl's office change
-    (/api/office). done(why, doc): why is '' when the site answered with JSON,
+    list is fetched. Asked today: a Jarl's office change (/api/office) and
+    who is in a faction (/api/faction, groups.ts) and a group's logo picture
+    (/api/logo, office.ts). done(why, doc): why is '' when the site answered with JSON,
     and otherwise says what went wrong in words; doc is the site's answer.
-    Never retried: a change that did not go through is the Jarl's to press
-    again, told why.
+    Never retried here: an office that did not go through is the Jarl's to
+    press again, told why.
   */
   g.__thornswoodAskSite = function (route, body, done) {
     var finish = function (why, doc) { if (typeof done === 'function') { try { done(why, doc || null); } catch (e) { note('the site\'s answer to ' + route + ' threw: ' + e); } } };

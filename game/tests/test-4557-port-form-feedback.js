@@ -51,14 +51,15 @@ try{
       if(!initial||!initial.draft)continue;
       const p=page(initial,(line,pg)=>{w.say(actor,line);pg.feed(w.prop(actor,viewKey));});
       const before=JSON.stringify(w.readPrivate(file)),pack=JSON.stringify(w.row(actor).inventory);
-      const key=p.field('pkey'),hint=key&&p.doc.getElementById(key.getAttribute('aria-describedby'));
-      yes(word+' key has visible, associated canonical character/start/length guidance',hint&&/64/.test(hint.textContent)&&/letter|digit/.test(hint.textContent)&&/space/.test(hint.textContent)&&/:/.test(hint.textContent)&&/_/.test(hint.textContent)&&/\./.test(hint.textContent)&&/-/.test(hint.textContent));
+      const go=tab=>{p.fire(p.doc.querySelectorAll('[data-act="tab"]').find(b=>b.getAttribute('data-key')===tab),'click','');p.feed(w.prop(actor,viewKey));};
+      const places=word==='cart'?'stops':'ports',roads=word==='cart'?'roads':'routes';
+      go(roads);
       yes(word+' route starts with different valid endpoints',p.field('rfrom').value!==p.field('rto').value);
       for(const bad of['bad key','bad@key',':key','_key','.key','-key','a'.repeat(65),'']){
-        p.feed(initial);p.edit('pkey',bad);p.edit('phold','whiterun');p.edit('pname','New Quay');
+        go(places);p.feed(initial);p.edit('pkey',bad);p.edit('phold','whiterun');p.edit('pname','New Quay');
         const field=p.field('pkey'),count=p.sent.length;p.press('port');
         yes(word+' invalid key '+JSON.stringify(bad)+' gives local reason/focus and sends nothing',
-          p.sent.length===count&&/key/i.test(field.validationMessage)&&field.reported&&p.doc.activeElement===field&&JSON.stringify(w.readPrivate(file))===before);
+          p.sent.length===count&&/key/i.test(field.validationMessage)&&/64/.test(field.validationMessage)&&/letter|digit/.test(field.validationMessage)&&/no spaces/.test(field.validationMessage)&&field.reported&&p.doc.activeElement===field&&JSON.stringify(w.readPrivate(file))===before);
       }
       p.feed(initial);p.edit('pkey','bad@key');p.edit('phold','whiterun');p.edit('pname','New Quay');p.press('port');
       const field=p.edit('pkey','  North:Quay_1.a-b  ');
@@ -68,7 +69,7 @@ try{
       yes(word+' normalized valid key reaches the actual queued canonical draft once',
         p.sent.at(-1)==='/'+word+' draft port north:quay_1.a-b whiterun New Quay'&&next.draft.ports.some(port=>port.key==='north:quay_1.a-b')&&/draft changed/i.test(next.note));
       yes(word+' a valid draft does not commit routes or touch inventory',JSON.stringify(w.readPrivate(file))===before&&JSON.stringify(w.row(actor).inventory)===pack);
-      p.edit('rto',p.field('rfrom').value);const same=p.field('rto'),count=p.sent.length;p.press('route');
+      go(roads);p.feed(w.prop(actor,viewKey));p.edit('rto',p.field('rfrom').value);const same=p.field('rto'),count=p.sent.length;p.press('route');
       yes(word+' equal endpoints name the problem/focus To and do not send',p.sent.length===count&&/different/.test(same.validationMessage)&&same.reported&&p.doc.activeElement===same&&JSON.stringify(w.readPrivate(file))===before);
       p.edit('rfrom','windhelm');
       yes(word+' editing From also clears the dependent To validity error',same.validationMessage==='');

@@ -793,6 +793,64 @@ function Stop-ThornswoodProcessHeld($Held) {
   }
 }
 
+# A game server asked to stop writes every save before it ends (#9056). The
+# world keeps its changes in memory and writes them behind the tick, so a
+# server ended by its task or by Kill loses what was queued or half written
+# at that moment (a MongoDB batch is one ordered write with no transaction,
+# and keeps its first half). The engine stops on its own once stop.json in
+# its data folder names its process (skymp5-server/ts/serverStop.ts): no more
+# ticks, every accepted save written, then it ends, 0 when written and 1 when
+# not (server.log says why). Of the processes Get-ThornswoodProcessHeld
+# opened, the ones holding the server's UDP port are the server (the cmd.exe
+# and the log writer the task also runs end once it does): each is asked in
+# turn and waited for, and one that has not ended after
+# $ThornswoodSavedStopSeconds is left to Stop-ThornswoodProcessHeld and said.
+# Says one line for each. The port and the data folder are the server's own,
+# as server-settings.json in $Root names them (7777 and data when it names
+# none, as skymp5-server/ts/settings.ts reads it).
+$ThornswoodSavedStopSeconds = 40
+# The game server in $Root: Port, the processes holding it (Pids) and its
+# data folder (Data), or Why not.
+function Get-ThornswoodServerPlaces([string]$Root) {
+  $port = 7777
+  $d = 'data'
+  try {
+    $s = [IO.File]::ReadAllText((Join-Path $Root 'server-settings.json')) | ConvertFrom-Json
+    if ($s.port) { $port = [int]$s.port }
+    if ($s.dataDir) { $d = [string]$s.dataDir }
+  } catch {
+    return [pscustomobject]@{ Why = ('COULD NOT READ ' + (Join-Path $Root 'server-settings.json') + ' for the port and the data folder (' + $_.Exception.Message + ')') }
+  }
+  try { $pids = @(Get-NetUDPEndpoint -EA Stop | Where-Object { $_.LocalPort -eq $port } | ForEach-Object { [int]$_.OwningProcess }) }
+  catch { return [pscustomobject]@{ Why = ('COULD NOT LIST the UDP ports to find the server on ' + $port + ' (' + $_.Exception.Message + ')') } }
+  [pscustomobject]@{ Why = ''; Port = $port; Pids = $pids; Data = [IO.Path]::Combine($Root, $d) }
+}
+function Request-ThornswoodSavedStop($Held, [string]$Root) {
+  $at = Get-ThornswoodServerPlaces $Root
+  if ($at.Why) { $at.Why + ', so the server was not asked to write its saves before it stops'; return }
+  $servers = @($Held | Where-Object { $_ -and $at.Pids -contains $_.Id })
+  if (-not $servers.Count) { return }
+  $file = Join-Path $at.Data 'stop.json'
+  foreach ($p in $servers) {
+    if ($p.HasExited) { continue }
+    try { [IO.File]::WriteAllText($file, '{"pid":' + $p.Id + '}') }
+    catch {
+      'COULD NOT ASK pid ' + $p.Id + ' to write its saves and stop (' + $file + ': ' + $_.Exception.Message + '); it is ended without them'
+      continue
+    }
+    $asked = Get-Date
+    if (-not $p.WaitForExit($ThornswoodSavedStopSeconds * 1000)) {
+      'SAVES NOT WRITTEN: pid ' + $p.Id + ' had not stopped ' + $ThornswoodSavedStopSeconds + ' seconds after it was asked to write its saves and stop; it is ended without them'
+      continue
+    }
+    $took = [int]((Get-Date) - $asked).TotalMilliseconds
+    if ($p.ExitCode -eq 0) { 'pid ' + $p.Id + ' wrote every save and stopped, ' + $took + ' ms after it was asked' }
+    else { 'SAVES NOT ALL WRITTEN: pid ' + $p.Id + ' stopped with ' + $p.ExitCode + ' ' + $took + ' ms after it was asked; its server.log says why' }
+  }
+  try { if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -Force -EA Stop } }
+  catch { 'COULD NOT REMOVE ' + $file + ' (' + $_.Exception.Message + '); it names the process that was asked, so no later one stops on it' }
+}
+
 # The C# the looks and the folder rename below use, compiled once, when this
 # text is loaded, in one go. Add-Type runs the compiler, which takes seconds,
 # so it is done before anything is stopped: on 22 Oct 2026 at 5:38 AM a
@@ -1455,8 +1513,14 @@ function ServerProcesses([string]$dir) {
         if (($p.Name -eq 'node.exe' -or $p.Name -eq 'cmd.exe') -and
             $p.CommandLine.IndexOf($mark, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $ids += [int]$p.ProcessId }
     }
+    # A node that started after the one its parent id names: Windows keeps a
+    # parent id after that parent exits and gives the id to new processes
+    # (#8384).
+    $started = @{}
+    foreach ($p in $all) { $started[[int]$p.ProcessId] = $p.CreationDate }
     foreach ($p in $all) {
-        if ($p.Name -eq 'node.exe' -and $ids -contains [int]$p.ParentProcessId) { $ids += [int]$p.ProcessId }
+        $up = [int]$p.ParentProcessId
+        if ($p.Name -eq 'node.exe' -and $ids -contains $up -and $p.CreationDate -ge $started[$up]) { $ids += [int]$p.ProcessId }
     }
     @($all | Where-Object { $ids -contains [int]$_.ProcessId })
 }
@@ -1473,6 +1537,9 @@ function StopServer([string]$dir) {
     $ids = @(ServerProcesses $dir | ForEach-Object { [int]$_.ProcessId })
     $held = @(Get-ThornswoodProcessHeld $ids)
     foreach ($l in @($ThornswoodNotHeld)) { Say $l 'Red' }
+    # Asked first to write every save and stop (#9056); only what is still
+    # running after that is ended.
+    foreach ($l in @(Request-ThornswoodSavedStop $held $dir)) { Say $l 'Yellow' }
     # No task yet is nothing to stop. One that is there and will not stop is
     # said: its processes are ended by id below whatever it does.
     if (-not $NoTask -and (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue)) {

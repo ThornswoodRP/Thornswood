@@ -234,7 +234,8 @@ $h = @{}; $want = ''
     Yes 'New-SignedManifest.ps1 -BotFiles adds a bot part beside the gamemode' ($LASTEXITCODE -eq 0 -and @($m2.parts.gamemode).Count -eq 1 -and (@($m2.parts.bot | ForEach-Object { $_.name }) -join ',') -eq 'Bot-Pass.js,bot.js')
     $null = & pwsh -NoProfile -Command "& '$(Join-Path $Repo 'scripts\release\New-SignedManifest.ps1')' -Out '$out2' -Tag build-1.3 -Commit $commit -Part gamemode -Files '$gmf' -BotFiles '$gmf' -Repo O/R -NoCatalog" 2>&1
     Yes '  and refuses two files of one name, which the agent puts in one folder' ($LASTEXITCODE -ne 0)
-    $wf = [IO.File]::ReadAllText((Join-Path $Repo '.github\workflows\merge-release.yml'))
+    . (Join-Path $PSScriptRoot 'Merge-Release-Text.ps1')
+    $wf = Get-MergeReleaseText
     Yes 'merge-release.yml puts the bot pass in every Release' ($wf.Contains('-BotFiles $bot') -and $wf.Contains("@('Bot-Pass.js', 'bot.js', 'character.js', 'relay.js')") -and $wf.Contains("@('voice-server.js', 'headlines.js') | ForEach-Object { Join-Path 'voice' `$_ }") -and $wf.Contains("- 'scripts/bot/relay.js'") -and $wf.Contains("- 'scripts/bot/Bot-Pass.js'"))
     $cs = [IO.File]::ReadAllText((Join-Path $Repo 'tools\DeployAgent\BotPass.cs'))
     Yes '  and the agent takes that part whole, needing only the file the task runs' ($cs.Contains('public const string Runs = "Bot-Pass.js";') -and $cs.Contains('foreach (var n in bot) Files.Copy(files[n], Path.Combine(BotDir, n));') -and -not $cs.Contains('BotFiles ='))
@@ -252,7 +253,7 @@ $h = @{}; $want = ''
     Yes 'the agent compiles launcher\app\Signature.cs in from where it lives' ($proj.Contains('<Compile Include="..\..\launcher\app\Signature.cs" Link="Signature.cs" />'))
     Yes '  and keeps no copy of its own' (@(Get-ChildItem -LiteralPath (Join-Path $Repo 'tools\DeployAgent') -Filter 'Signature*.cs' -File).Count -eq 0)
     $cfg = [IO.File]::ReadAllText((Join-Path $Repo 'tools\DeployAgent\AgentConfig.cs'))
-    $gw = [IO.File]::ReadAllText((Join-Path $Repo '.github\workflows\merge-release.yml'))
+    $gw = Get-MergeReleaseText
     Yes 'the agent watches "Dev" and the workflow asks "Dev"' ($cfg.Contains('GitHubEnvironment = "Dev"') -and $gw.Contains("environment = 'Dev'"))
     Yes '  and nothing records a second Deployment there (Record-Deployment is retired)' (-not ([IO.File]::ReadAllText((Join-Path $Repo '.github\workflows\release-files.yml'))).Contains('deployments: write'))
     Yes 'merge-release.yml runs when the server build record changes (an engine pin)' ($gw -match "(?m)^\s+- 'records/(server-build\.json|\*\*)'\s*$")

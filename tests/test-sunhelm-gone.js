@@ -85,23 +85,12 @@ const playerWords = (pA >= 0 && pB > pA) ? GM.slice(pA, pB) : '';
 yes('PLAYER_WORDS is in the gamemode', playerWords.length > 0);
 
 // ------------------------------------------------------- the help in the game
-// The launcher's Help page until #3146 cut it: help is the panel on F7 now,
+// The launcher's Help page until #3146 cut it: help is a tab of the Esc menu,
 // game/ui/thornswood-help.js, and its Living topic is what says the needs.
-// Each topic's text, run with the keys a fresh install has, the way a person
+// Each topic's text, with the keys a fresh install has, the way a person
 // reads it.
-function helpTopics() {
-  const page = read(['game', 'ui', 'thornswood-help.js']);
-  const a = page.indexOf('  var TOPICS = [');
-  const b = a < 0 ? -1 : page.indexOf('\n  ];\n', a);
-  const k = /var keys = (\{[\s\S]*?\});/.exec(page);
-  if (a < 0 || b < 0 || !k) { return []; }
-  try {
-    const keys = new Function('return ' + k[1])();
-    return new Function('return ' + page.slice(page.indexOf('[', a), b + 4))()
-      .map(function (t) { return { id: t.id, text: t.text(keys).join(' ') }; });
-  } catch (e) { return []; }
-}
-const topics = helpTopics();
+const helpTopic = require('./fixtures/help-topics.js');
+const topics = helpTopic.ids.map(function (id) { return { id: id, text: helpTopic(id) }; });
 yes('the help in the game has its topics, ' + topics.length + ' of them', topics.length >= 5);
 const helpGone = [];
 topics.forEach(function (t) {
@@ -117,15 +106,15 @@ yes('it sends nobody to an MCM, which went with SunHelm', !/\bMCM\b/.test(body))
 
 // Where the needs are shown, checked against the thing that draws them.
 // /needs went with #1631 (nothing people do is typed, Patrick, 4 Oct): the
-// numbers behind the bars are the Body page on K, which the K panel draws
-// from the needs block's own view, put on the panel by writeState. It came
+// numbers behind the bars are the Needs page of the Esc menu, drawn from the
+// needs block's own page, put on the character's view by writeState. It came
 // back on 11 Oct as the bars in a line of text for somebody who hid them
 // (#2267), one of the words everybody is told, so the item may name it.
-const SKILLS = read(['game', 'ui', 'thornswood-skills.js']);
-const bodyPage = /sections\.push\('body'\)/.test(SKILLS) && /function drawNeeds\(\)/.test(SKILLS) &&
-    /view\.body = N\.view\(actorId\)/.test(GM);
-yes('it names the Body page on K', /Body page on K/.test(body));
-yes('and the K panel draws a Body page out of the needs block\'s view', bodyPage);
+const m = require('./fixtures/esc-pages')();
+m.show('skill-body');
+const bodyPage = /Hunger/.test(m.text()) && /Warmth/.test(m.text()) && /view\.body = N\.page\(actorId\)/.test(GM);
+yes('it says where the needs are, on Body', /Esc, You, Body, Needs/.test(body));
+yes('and the menu draws that page out of the needs block\'s view', bodyPage);
 const slashes = [];
 body.replace(/(^|\s)(\/[a-z]+)\b/g, function (all, pre, w) {
   if (slashes.indexOf(w) < 0) { slashes.push(w); }
@@ -178,7 +167,7 @@ const lowNeeds = needs.toLowerCase();
       lowBody.indexOf(w) < 0 || lowNeeds.indexOf(w) >= 0);
 });
 yes('it says a fire warms you, and the needs block has a fire',
-    /fires? warms? you/i.test(body) && /\bfire:\s*\{\s*at:/.test(needs));
+    /stay by a fire/.test(body) && /\bfire:\s*\{\s*at:/.test(needs));
 if (/burns? you/i.test(body)) {
   yes('it says standing in one burns you, and the needs block has a burn',
       /\bburn:\s*\{\s*spread:/.test(needs));
@@ -218,19 +207,15 @@ pagesStrings.forEach(function (s) {
 yes('Settings in the game names no mod that has left' + (pagesGone.length ? ': ' + pagesGone.join('; ') : ''),
     pagesGone.length === 0);
 
-const mAt = pagesStrings.indexOf('Mod Configuration');
-const mcmRow = mAt >= 0 ? (pagesStrings[mAt + 1] || '') : '';
-yes('the Mod Configuration row is on Settings in the game', mcmRow.length > 0);
-
-// The MCM page each example stands for, as a script in the build.
-const MCM_PAGES = { 'QuickLoot': 'QuickLootIEMCM.pex', 'Skyrim Unbound': 'SkyrimUnboundMCMScript.pex' };
-const named = Object.keys(MCM_PAGES).filter(function (k) { return mcmRow.indexOf(k) >= 0; });
-yes('the row gives an example of a mod whose page is there', named.length > 0);
+// No mod settings menu opens, for staff either, and the server sets every
+// mod's settings (Patrick, 16 December 2026, #9209), so no line on Settings
+// in the game sends anybody to one.
+const toMcm = pagesStrings.filter(function (s) { return /Mod Configuration|mod settings window/i.test(s); });
+yes('Settings in the game sends nobody to a mod settings menu' + (toMcm.length ? ': ' + toMcm.map(function (s) { return '"' + s.slice(0, 60) + '"'; }).join('; ') : ''),
+    toMcm.length === 0);
 
 // Known Issues is the page /known writes, from the bot's list since #3140 (#2414).
 const KNOWN = require('./fixtures/known-page').knownPage() || '';
-yes('the row does not say the choices are kept in your save, when Known Issues says menus reset',
-    !(/reset every session/i.test(KNOWN) && /kept in your save/i.test(mcmRow)));
 
 // --------------------------------------------------------- Known Issues
 /* Since #3137 Known Issues lists only what is broken right now, so the table
@@ -315,7 +300,6 @@ const PLUGINS = path.join(ROOT, 'Profile', 'Default', 'plugins.txt');
 const DATA = path.join(ROOT, 'Game', 'Data');
 const ORDER = path.join(DATA, 'Platform', 'thornswood-loadorder.txt');
 const CLIENT = path.join(DATA, 'Platform', 'Plugins', 'skymp5-client.js');
-const SCRIPTS = path.join(DATA, 'Scripts');
 const IA = 'Hothtrooper44_ArmorCompilation.esp';
 const GONE_FILES = /sun\s*helm|respawn - death overhaul|taverngames/i;
 
@@ -358,15 +342,6 @@ if (fs.existsSync(CLIENT)) {
       fs.readFileSync(CLIENT, 'utf8').indexOf('enableFastTravel(false)') >= 0);
 } else {
   skip('no skymp5-client.js at ' + CLIENT);
-}
-
-if (fs.existsSync(SCRIPTS)) {
-  named.forEach(function (k) {
-    yes('the page the Controls row names for ' + k + ' is in the build, ' + MCM_PAGES[k],
-        fs.existsSync(path.join(SCRIPTS, MCM_PAGES[k])));
-  });
-} else {
-  skip('no Scripts folder at ' + SCRIPTS);
 }
 
 console.log('');

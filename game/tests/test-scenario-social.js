@@ -162,7 +162,7 @@ answer = say(BRENNA, '/journal share ' + J + ' ' + page.id + ' 1002');
 refresh(CORVIN);
 const seen = (journals(CORVIN).shared || [])[0] || {};
 yes('B6 it is shared with Corvin, who is told and sees that page (' + answer + ', ' + last(CORVIN) + ')',
-  answer === 'Shared with Corvin.' && last(CORVIN) === 'Brenna shared a page with you. Press J.' &&
+  answer === 'Shared with Corvin.' && last(CORVIN) === 'Brenna shared a page with you. It is on Journal in the Esc menu.' &&
   seen.from === 'Brenna' && seen.whole === false && (seen.pages || []).length === 1 && seen.pages[0].text === page.text);
 w.leave(BRENNA);
 w.run(3000);

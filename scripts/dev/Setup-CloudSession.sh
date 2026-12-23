@@ -155,7 +155,17 @@ if [ "$register" = 0 ]; then
   if ! command -v pwsh >/dev/null; then
     echo "Setup-CloudSession.sh: no pwsh here, so the content build was not laid and the harnesses that read a table will say it is missing (#5191)." >&2
   elif out="$(cd "$repo" && pwsh -NoProfile -File scripts/release/Get-ContentBuild.ps1 -Newest 2>&1)"; then
-    echo "The newest content build is laid over this clone ($(printf '%s\n' "$out" | grep -oE '^(SAME|OTHER) KEY' | head -n 1))."
+    key="$(printf '%s\n' "$out" | grep -oE '^(SAME|OTHER) KEY' | head -n 1)"
+    # Over a build of other inputs, the tables that need no game are built
+    # from this clone's own sources, as the gate's shares build them (#9629).
+    if [ "$key" != "OTHER KEY" ]; then
+      echo "The newest content build is laid over this clone ($key)."
+    elif built="$(cd "$repo" && pwsh -NoProfile -File scripts/release/Rebuild-RunnerTables.ps1 2>&1)"; then
+      echo "The newest content build is laid over this clone ($key), and the tables that need no game are built from the clone (#9629)."
+    else
+      printf '%s\n' "$built" | tail -n 5 >&2
+      echo "Setup-CloudSession.sh: the newest content build is laid over this clone ($key), but Rebuild-RunnerTables.ps1 could not build the tables that need no game from it (above), so those are still the build's (#9629)." >&2
+    fi
   else
     printf '%s\n' "$out" | tail -n 5 >&2
     echo "Setup-CloudSession.sh: Get-ContentBuild.ps1 -Newest could not lay the content build (above), so the harnesses that read a table will say it is missing (#5191)." >&2

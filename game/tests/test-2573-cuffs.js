@@ -23,6 +23,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const gm = fs.readFileSync(path.join(ROOT, 'game', 'gamemode.js'), 'utf8').split(String.fromCharCode(13)).join('');
 
@@ -57,7 +58,7 @@ function rig(src, opts) {
     if (b) { people[b].pos = away || [0, 100, 0]; }
   }
   const strengthAsked = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function (k, o) { made[k] = o; },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return Object.keys(people).filter(function (id) { return !people[id].npc; }).map(Number); }
@@ -72,7 +73,7 @@ function rig(src, opts) {
     lookupEspmRecordById: function (id) { return id === 0x12eb7 ? { record: { type: 'WEAP' } } : (id === CUFFS ? { record: { type: 'ARMO' } } : null); },
     // The strength gate (#2262) already registered, as it would be on main.
     onEquipItemAttempt: function (a, b) { strengthAsked.push([a, b]); return b !== 0xdead; }
-  };
+  });
   function count(id, b) { return people[id].inv[b] || 0; }
   function addItem(id, desc, n) { const b = idOf(desc); if (!b) { return false; } people[id].inv[b] = count(id, b) + n; return true; }
   function takeItemById(id, b, n) { if (count(id, b) < n) { return false; } people[id].inv[b] -= n; if (!people[id].inv[b]) { delete people[id].inv[b]; } return true; }
@@ -635,7 +636,7 @@ yes('mp.onPutItem does too', /cuffsPut && !cuffsPut\.mayLetGo\(actorId, baseId, 
     gone !== -1 && tick.indexOf('cuffsGone.wentOut(id)') > gone && tick.indexOf('cuffsGone.wentOut(id)') < firstSight);
   const officeAt = gm.indexOf('function officeHoldHere(');
   const office = officeAt < 0 ? '' : gm.slice(officeAt, gm.indexOf('\n  }\n', officeAt));
-  yes('taking a guard office on the Office page of K issues the pair, for the guard office only',
+  yes('taking a guard office on the Office tab of the Esc menu issues the pair, for the guard office only',
     /if \(office === 'guard' && cuffsOffice && cuffsOffice\.guardOffice\) \{/.test(office) && office.indexOf('cuffsOffice.guardOffice(actorId)') > office.indexOf('holdHere(office, hold, profileId, name)'));
   const takeAt = gm.indexOf('  function take(profileId, raw, now) {');
   const take = takeAt < 0 ? '' : gm.slice(takeAt, gm.indexOf('\n  }\n', takeAt));

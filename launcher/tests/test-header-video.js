@@ -104,7 +104,8 @@ function makeWorld(o) {
   o = o || {};
   const env = {
     gone: false,
-    videoPaused: !!o.paused,
+    galleryPaused: !!o.paused,
+    shotUp: null,
     seenNow: makeSignal(),
     playing: !!o.playing,
     page: { IsVisible: o.visible !== false },
@@ -162,12 +163,12 @@ try {
   // it is at, whatever else is true, and Play carries on.
   w = makeWorld();
   w.decide();
-  w.videoPaused = true; w.decide();
+  w.galleryPaused = true; w.decide();
   yes('paused by its button with the Play page up: the video stops (#4133)', !runs(w));
   w.page.IsVisible = false; w.decide();
   w.page.IsVisible = true; w.decide();
   yes('  and another page and back does not start it while it is paused', !runs(w));
-  w.videoPaused = false; w.decide();
+  w.galleryPaused = false; w.decide();
   yes('  Play on the same button: it plays again', runs(w));
 
   // What Djinn measured stays as it was.

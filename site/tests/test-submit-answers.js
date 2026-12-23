@@ -24,7 +24,9 @@
   at once, answer after three seconds, or never answer.
 
   Every path of the report form's Submit is driven over http and has to
-  answer inside a second with the words the page shows. The page itself has
+  answer with the words the page shows: inside a second, or, for a signed in
+  press while Discord is slow or silent, once the site's own Submit wait is
+  out (#8313). The page itself has
   to say it is sending, and give up with a clear message rather than wait
   forever.
 
@@ -53,6 +55,23 @@ function yes(what, cond) {
 const EMDASH = String.fromCharCode(0x2014);
 const fair = (s) => typeof s === 'string' && s.length > 0 && s.indexOf(EMDASH) < 0 && !/\bplayers?\b/i.test(s);
 const QUICK = 1000;
+/*
+  The site's own Submit wait, read out of the server.js under test (#8313),
+  as test-site-hangs.js does since #2358. A signed in press while Discord is
+  slow or silent waits SUBMIT_WAIT_MS on Discord and then answers anyway, so
+  it is checked against that wait, not against the wall clock's second: it
+  waited at least SUBMIT_WAIT_MS (it asked Discord and did not answer off an
+  old failure at once), and it answered before SLOW_MS, the soonest the fake
+  Discord ever answers (it did not wait on Discord in full). That the wait is
+  inside a second is checked once, on the number itself.
+
+  Until #8313 these presses asked for under 1000 ms of wall clock, which left
+  300 ms of room beside the 700 ms wait. A quiet machine takes 702 to 718 ms; a Linux
+  gate run on 7 Dec took 1134 ms for one of them, with the site waiting no
+  longer than its 700 ms.
+*/
+const SITE_TEXT = siteFiles.source(SITE);
+const SUBMIT_WAIT_MS = Number((/const SUBMIT_WAIT_MS = (\d+);/.exec(SITE_TEXT) || [])[1] || NaN);
 // Every time this process's own loop was held (#8313), printed on a failure.
 const ownGaps = [];
 require('../../tests/loop-gaps').watch((g) => ownGaps.push(g));
@@ -66,6 +85,7 @@ require('../../tests/loop-gaps').watch((g) => ownGaps.push(g));
 const MEMBERS = {};
 let mode = 'fast';
 const SLOW_MS = 3000;
+const waitedOut = (r) => r.ms >= SUBMIT_WAIT_MS && r.ms < SLOW_MS;
 const held = new Set();
 const asked = {};
 const discord = http.createServer((req, res) => {
@@ -192,6 +212,9 @@ function pageChecks() {
 
 (async function main() {
   pageChecks();
+  yes('the site waits ' + SUBMIT_WAIT_MS + ' ms on Discord for a Submit, inside a second (#467), ' +
+      'and the fake Discord\'s slow answer comes well after it', SUBMIT_WAIT_MS > 0 && SUBMIT_WAIT_MS < QUICK &&
+      SLOW_MS >= SUBMIT_WAIT_MS + 2000);
   const dport = await new Promise((ok) => discord.listen(0, '127.0.0.1', () => ok(discord.address().port)));
   port = 0;
   const site = spawn(process.execPath, ['-r', path.join(dir, 'fake-discord.js'), path.join(dir, 'server.js')], {
@@ -260,30 +283,30 @@ function pageChecks() {
     MEMBERS['501'] = 'play'; MEMBERS['502'] = 'play'; MEMBERS['507'] = 'play'; MEMBERS['508'] = 'play';
     mode = 'hang';
     r = await post('/api/report', { title: 'bug discord hangs', kind: 'bug' }, { as: '501' });
-    yes('signed in, Discord not answering, a problem: 200 inside a second (' + r.ms + ' ms)',
-        r.status === 200 && r.j.ok && r.ms < QUICK && kept('bug discord hangs').length === 1);
+    yes('signed in, Discord not answering, a problem: 200 once the site\'s wait is out (' + r.ms + ' ms)',
+        r.status === 200 && r.j.ok && waitedOut(r) && kept('bug discord hangs').length === 1);
 
     r = await post('/api/report', { title: 'person discord hangs', about: 'Brynjolf', kind: 'report' }, { as: '502' });
-    yes('signed in, Discord not answering, about a person: 503 inside a second (' + r.ms + ' ms)',
-        r.status === 503 && r.ms < QUICK);
+    yes('signed in, Discord not answering, about a person: 503 once the site\'s wait is out (' + r.ms + ' ms)',
+        r.status === 503 && waitedOut(r));
     yes('  saying Discord could not be asked, not "sign in", and that a problem still goes',
         /could not ask Discord/.test(r.j.error) && !/Sign in/.test(r.j.error) && /problem or an idea/.test(r.j.error) &&
         fair(r.j.error) && kept('person discord hangs').length === 0);
 
     r = await post('/api/report', { title: 'again', about: 'Brynjolf', kind: 'report' }, { as: '502' });
-    yes('pressing it again while Discord still has not answered: 503 inside a second (' + r.ms + ' ms)',
-        r.status === 503 && r.ms < QUICK);
+    yes('pressing it again while Discord still has not answered: 503 once the site\'s wait is out (' + r.ms + ' ms)',
+        r.status === 503 && waitedOut(r));
     yes('  and Discord is still asked once about that account, not once per press (' + asked['502'] + ')',
         asked['502'] === 1);
 
     r = await post('/api/gallery/report', { name: 'shot.png', why: 'x' }, { as: '507' });
-    yes('the gallery Report button, Discord not answering: 503 inside a second, not "sign in" (' + r.ms + ' ms)',
-        r.status === 503 && r.ms < QUICK && /could not ask Discord/.test(r.j.error) && !/Sign in/.test(r.j.error) &&
+    yes('the gallery Report button, Discord not answering: 503 once the site\'s wait is out, not "sign in" (' + r.ms + ' ms)',
+        r.status === 503 && waitedOut(r) && /could not ask Discord/.test(r.j.error) && !/Sign in/.test(r.j.error) &&
         fair(r.j.error));
 
     r = await post('/api/gallery/submit?name=shot.png', 'not really a picture', { as: '508', type: 'image/png' });
-    yes('the gallery Send it button, Discord not answering: 503 inside a second, not "sign in" (' + r.ms + ' ms)',
-        r.status === 503 && r.ms < QUICK && /could not ask Discord/.test(r.j.error) && !/Sign in/.test(r.j.error) &&
+    yes('the gallery Send it button, Discord not answering: 503 once the site\'s wait is out, not "sign in" (' + r.ms + ' ms)',
+        r.status === 503 && waitedOut(r) && /could not ask Discord/.test(r.j.error) && !/Sign in/.test(r.j.error) &&
         fair(r.j.error));
 
     // ------------------------------- signed in, Discord answering slowly --
@@ -292,16 +315,16 @@ function pageChecks() {
     MEMBERS['503'] = 'play';
     mode = 'slow';
     r = await post('/api/report', { title: 'person slow', about: 'Brynjolf', kind: 'report' }, { as: '503' });
-    yes('signed in, Discord three seconds slow, about a person: 503 inside a second (' + r.ms + ' ms)',
-        r.status === 503 && r.ms < QUICK && /could not ask Discord/.test(r.j.error));
+    yes('signed in, Discord three seconds slow, about a person: 503 once the site\'s wait is out (' + r.ms + ' ms)',
+        r.status === 503 && waitedOut(r) && /could not ask Discord/.test(r.j.error));
     await sleep(SLOW_MS * 2 + 800);
     r = await post('/api/report', { title: 'person slow', about: 'Brynjolf', kind: 'report' }, { as: '503' });
     yes('once Discord has answered, the same press goes through inside a second (' + r.ms + ' ms)',
         r.status === 200 && r.ms < QUICK && (kept('person slow')[0] || {}).discordId === '503');
 
     r = await post('/api/report', { title: 'bug discord slow', kind: 'bug' }, { as: '509' });
-    yes('signed in, Discord slow, a problem: 200 inside a second (' + r.ms + ' ms)',
-        r.status === 200 && r.ms < QUICK && kept('bug discord slow').length === 1);
+    yes('signed in, Discord slow, a problem: 200 once the site\'s wait is out (' + r.ms + ' ms)',
+        r.status === 200 && waitedOut(r) && kept('bug discord slow').length === 1);
   } catch (e) {
     yes('the harness ran to the end: ' + (e && e.stack ? e.stack : e), false);
   } finally {

@@ -123,7 +123,7 @@ try {
     function ClientRecordText([string]$c, [string]$at = '2026-10-21T11:00:08Z') {
         $files = [ordered]@{}
         foreach ($k in $client.Keys) { $files[$k] = [ordered]@{ sha256 = (ShaText $client[$k]); bytes = $client[$k].Length } }
-        return (([ordered]@{ recordedUtc = $at; fork = 'https://github.com/ThornswoodRP/skymp'; forkBranch = 'thornswood/engine-changes'; forkCommit = $c.Substring(0, 8); files = $files }) | ConvertTo-Json -Depth 5).Replace("`r`n", "`n")
+        return (([ordered]@{ builtUtc = $at; fork = 'https://github.com/ThornswoodRP/skymp'; forkBranch = 'thornswood/engine-changes'; forkCommit = $c.Substring(0, 8); files = $files }) | ConvertTo-Json -Depth 5).Replace("`r`n", "`n")
     }
     function ServerRecordText([string]$c) {
         $files = [ordered]@{}

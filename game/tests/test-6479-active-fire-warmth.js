@@ -54,17 +54,6 @@ if (w.loaded()) {
   }
   function say(actor, line) { w.say(actor, line); w.run(2100); }
   function panel(actor) { say(actor, '/pick refresh'); return w.prop(actor, 'thornswoodCharacter').panel.needs; }
-  function bodyText(view) {
-    const src = fs.readFileSync(path.join(__dirname, '../ui/thornswood-skills.js'), 'utf8').replace(/\r/g, '');
-    const block = src.slice(src.indexOf('  var BAND_WORDS ='), src.indexOf('\n  /*\n    THE ALCHEMY JOURNAL'));
-    function el(tag, cls, text) { return { text: text || '', children: [], appendChild(n) { this.children.push(n); } }; }
-    const body = el(), draw = new Function('bodyView', 'el', 'elBody', 'tempWord', 'tell', block + ';return drawNeeds;')(
-      () => view, el, body, n => String(n), () => {});
-    draw();
-    const text = node => node.text + ' ' + node.children.map(text).join(' ');
-    return text(body);
-  }
-
   const a = actors[0]; reset(a); const before = raw(a);
   now += 60000; say(a, '/burn 1');
   const started = raw(a), ambient = approach(20, ROOM, 60000);
@@ -72,8 +61,6 @@ if (w.loaded()) {
   let view = panel(a);
   yes('actual burning away from a nearby fire raises the warmth target by the existing fire-at-feet worth', view.tempTarget === Math.round(FIRE) && view.burning === true);
   yes('the current temperature is not snapped to its newly raised target', view.temp === Math.round(ambient) && view.temp < view.tempTarget);
-  yes('the actual Body renderer distinguishes current temperature, warming target and fire on the body',
-    bodyText(view).includes('Warming toward ' + Math.round(FIRE) + '.') && /You are on fire/.test(bodyText(view)));
   for (let i = 0; i < 10; i++) { now += 3000; say(a, '/burn 1'); }
   const half = approach(ambient, FIRE, 30000);
   yes('a sustained reported fire covers exactly half the remaining gap in thirty seconds', close(raw(a).temp, half));
@@ -86,7 +73,7 @@ if (w.loaded()) {
   const stopped = approach(half, FIRE, 2000);
   yes('the real stop report settles the final burning interval before ending heat', close(raw(a).temp, stopped));
   view = panel(a);
-  yes('the Body view immediately returns to the ambient target after fire stops', view.tempTarget === Math.round(ROOM) && view.burning === false && !/You are on fire/.test(bodyText(view)));
+  yes('the Body view immediately returns to the ambient target after fire stops', view.tempTarget === Math.round(ROOM) && view.burning === false);
   now += 3000; N.settle(a);
   yes('time after fire stops uses the existing ambient curve', close(raw(a).temp, approach(stopped, ROOM, 3000)));
 

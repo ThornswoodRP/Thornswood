@@ -7,6 +7,7 @@
 
       manifest.json   { schema: 1, repo, commit, tag, version, made,
                         [launcherVersion,] [collectionRevision,] [devCollection,]
+                        [hotfix: { of, fixes },]
                         parts: { <part>: [ { name, sha256, size } ] } }
       manifest.cat    a catalog over manifest.json alone (New-FileCatalog,
                       version 2, SHA256), the shape release.cat has over
@@ -16,6 +17,7 @@
            -Commit <40 hex> -Part gamemode -Files <path>,<path> [-Version a.b.c]
            [-BotFiles <path>,<path>] [-ServerZip <server-<commit>-<sum>.zip>]
            [-Add <part>=<path> ...] [-LauncherVersion a.b.c]
+           [-HotfixOf <tag> -HotfixFixes <40 hex>,<40 hex>]
 
   -BotFiles adds a part, "bot": the bot pass a dev Deployment waits
   on (#5196, scripts\bot\Bot-Pass.js and what it needs). The agent puts
@@ -56,6 +58,12 @@
   merge-release.yml keeps them for it as the artifact main-<tag>. Their
   names are still unique across the whole manifest.
 
+  -HotfixOf and -HotfixFixes write hotfix { of, fixes } into the manifest of
+  a hotfix (hotfix.yml, #9810): the build it stands on, and every commit of
+  main it carries on it. So the signed record itself says what the Release is.
+  The agent and promote-main.yml hold a hotfix to the build it names, the one
+  the live server runs, and every other Release has no such field.
+
   Keep it ASCII.
   collectionRevision, on a build-<...> Release: the collection revision this
   commit's records\collection-plugins.json names, the one its servers are
@@ -82,6 +90,8 @@ param(
   [string]$ServerZip = '',
   [Alias('Zip')][string[]]$Add = @(),
   [string]$LauncherVersion = '',
+  [string]$HotfixOf = '',
+  [string[]]$HotfixFixes = @(),
   [string]$Repo = $env:GITHUB_REPOSITORY,
   [switch]$NoCatalog
 )
@@ -91,6 +101,12 @@ if (-not $Repo) { $Repo = 'ThornswoodRP/Thornswood' }
 if ($Commit -notmatch '^[0-9a-f]{40}$') { throw "commit $Commit is not 40 hex" }
 if ($Tag -notmatch '^(build-[A-Za-z0-9._-]{1,80}|agent-v\d+\.\d+\.\d+)$') { throw "tag $Tag is neither build-<...> nor agent-v<a.b.c>" }
 if ($Part -eq 'agent' -and $Tag -ne ('agent-v' + $Version)) { throw "an agent Release's tag is agent-v<version>, and $Tag does not say $Version" }
+
+if ($HotfixOf -or @($HotfixFixes).Count) {
+  if ($Part -ne 'gamemode') { throw "a hotfix is a build Release, and this is an $Part Release" }
+  if ($HotfixOf -cnotmatch '^build-1\.3\.\d{1,9}$' -or $HotfixOf -ceq $Tag) { throw "-HotfixOf '$HotfixOf' is not the tag of the build a hotfix stands on" }
+  if (-not @($HotfixFixes).Count -or @($HotfixFixes | Where-Object { $_ -cnotmatch '^[0-9a-f]{40}$' }).Count) { throw '-HotfixFixes names each fix by its full commit on main, one or more' }
+}
 
 if (Test-Path -LiteralPath $Out) { Remove-Item -LiteralPath $Out -Recurse -Force }
 $filesDir = Join-Path $Out 'files'
@@ -194,6 +210,7 @@ if ($Tag -like 'build-*') {
     $m['devCollection'] = [ordered]@{ slug = $devc.Slug; revision = $dn }
   }
 }
+if ($HotfixOf) { $m['hotfix'] = [ordered]@{ of = $HotfixOf; fixes = @($HotfixFixes) } }
 $m['parts'] = $parts
 $json = Join-Path $filesDir 'manifest.json'
 [IO.File]::WriteAllText($json, ($m | ConvertTo-Json -Depth 6 -Compress), (New-Object Text.UTF8Encoding($false)))

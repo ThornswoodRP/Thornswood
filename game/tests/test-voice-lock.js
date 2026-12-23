@@ -37,13 +37,14 @@ yes('and VoiceLockKey in Thornswood.ini moves it', /LOCK_KEY = grab\('VoiceLockK
 const handler = span("sp.on('buttonEvent', guard('keys', (e) => {", '\n}));\n');
 const letter = span('function letterOf(code) {', '\n}\n');
 const send = span('function sendTalking() {', '\n}\n');
-const now = span('function talkingNow() {', '}');
+const now = span('function observing() {', '  return on;\n}\n');
 yes('the handler and its helpers are in the plugin', !!(handler && letter && send && now));
 
 function rig(opt) {
   opt = opt || {};
   const w = { files: [], pageTalking: [], notes: [], handlers: {} };
   const sp = {
+    storage: { thornswoodObservationActive: false },
     on: function (n, f) { (w.handlers[n] = w.handlers[n] || []).push(f); },
     Debug: { notification: function (t) { w.notes.push(t); } }
   };
@@ -51,7 +52,8 @@ function rig(opt) {
     keyboardMenu: function () { return opt.menu || ''; } };
   const body =
     'let PTT_KEY = 47, MODE_KEY = 48, LOCK_KEY = ' + (opt.lock || 24) + ';\n' +
-    'let phase = 1, myMode = "local", pttHeld = false, voiceLocked = false, lastPttWritten = "";\n' +
+    'let ready = true, myMode = "local", pttHeld = false, lastPttWritten = "";\n' +
+    'const voiceSet = { push: ' + (opt.push !== false) + ' };\nlet voiceLocked = !voiceSet.push;\n' +
     "const MODE_ORDER = ['whisper', 'local', 'yell'];\n" +
     'function once() {}\nfunction log() {}\n' +
     'function writePtt(on) { const l = (on ? "1" : "0") + " " + myMode; if (l === lastPttWritten) { return; } lastPttWritten = l; files.push(l); }\n' +
@@ -61,12 +63,27 @@ function rig(opt) {
   w.key = function (code, down) {
     (w.handlers.buttonEvent || []).forEach(function (f) { f({ code: code, isDown: down, isUp: !down }); });
   };
+  w.observing = function(on) { sp.storage.thornswoodObservationActive=on; };
   w.tap = function (code) { w.key(code, true); w.key(code, false); };
   w.talking = function () { return /^1 /.test(w.files[w.files.length - 1] || ''); };
   return w;
 }
 
 if (handler && letter && send && now) {
+  {
+    const w=rig(); w.tap(24); w.observing(true); w.tap(47);
+    yes('observation closes an already locked microphone and ignores push-to-talk', !w.talking());
+    w.tap(24);yes('observation prevents relocking the microphone',!w.talking());
+    w.observing(false);w.key(99,true);yes('nothing locked open before comes back on by itself',!w.talking());
+    w.tap(24);yes('after observation voice requires a fresh deliberate key press',w.talking());
+  }
+  {
+    // Settings, Voice: push to talk off is an open microphone, so it is shut while they watch and open again after.
+    const w=rig({push:false}); w.observing(true); w.key(99,true);
+    yes('an open microphone is shut while staff watch', !w.talking());
+    w.observing(false); w.key(99,true);
+    yes('and is open again when they stop, as Settings has it', w.talking());
+  }
   {
     const w = rig();
     w.tap(24);

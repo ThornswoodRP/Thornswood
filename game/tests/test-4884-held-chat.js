@@ -108,7 +108,7 @@ const texts = (frames) => frames.map((f) => f.text + (f.press ? ' [press]' : '')
       texts(out) === 'just now | /trade accept [press]');
   const said = p.told(/not sent/);
   yes('A2 the person is told the two they were told were waiting were not sent: ' + JSON.stringify(said),
-      said.length === 1 && said[0] === 'Chat was off for more than 30 seconds, so 2 waiting lines were not sent.');
+      said.length === 1 && said[0] === 'Thornswood 2 waiting lines were not sent: older than 30 seconds.');
   yes('A3 the notice says none of their words',
       p.notes.every((n) => !/hour ago|collect|scene/.test(n)));
   yes('A4 nothing waits after the welcome', p.net.state().queued === 0);
@@ -161,7 +161,7 @@ const texts = (frames) => frames.map((f) => f.text + (f.press ? ' [press]' : '')
   yes('B2 nothing the old character said is still waiting', p.net.state().queued === 0);
   const said = p.told(/character you left/);
   yes('B3 the person is told the two they were told about were not sent: ' + JSON.stringify(said),
-      said.length === 1 && said[0] === '2 waiting lines were from the character you left, so not sent.');
+      said.length === 1 && said[0] === 'Thornswood 2 waiting lines were from the character you left, so not sent.');
   p.net.say('/joinpass jp1.a.b', { quiet: true });
   p.net.say('/line', { quiet: true });
   const second = p.last();

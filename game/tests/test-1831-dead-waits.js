@@ -41,13 +41,19 @@ const hunt = (function () {
 let tuning = null;
 try { tuning = hunt && new Function(hunt + '\nreturn HUNT_TUNING;')(); } catch (e) { tuning = null; }
 yes('HUNT_TUNING holds bodySeconds and nothing else', !!tuning && Object.keys(tuning).join(',') === 'bodySeconds');
-yes('and the body still lies five minutes', !!tuning && tuning.bodySeconds === 300);
+yes('and the body lies fifteen minutes, for the carcass panel\'s steps (#9215)', !!tuning && tuning.bodySeconds === 900);
 yes('nothing reads HUNT_TUNING.cooldownMs', !/HUNT_TUNING\.cooldownMs/.test(code));
 yes('mp.onDeath still writes bodySeconds onto an animal', /mp\.set\(actorId, 'spawnDelay', HUNT_TUNING\.bodySeconds\)/.test(code));
 
 const loot = fnBody(code, 'function loot(');
 yes('loot() is there and works out no span', !!loot && !/\bspan\b/.test(loot));
-yes('and takes the body once a life on the shared stock', !!loot && /stock\.dress\(refrId,/.test(loot));
+const carcass = (function () {
+  const a = code.indexOf('function createCarcassWork(');
+  const b = a < 0 ? -1 : code.indexOf('\n}\n', a);
+  return a < 0 || b < 0 ? null : code.slice(a, b + 3);
+})();
+yes('and the carcass panel takes the body once a life on the shared stock: Field dress, then each part (#9215)',
+  !!loot && /__thornswoodCarcass/.test(loot) && !!carcass && /stock\.dress\(refrId,/.test(carcass) && /stock\.part\(refrId, step,/.test(carcass));
 
 // the comments that described them as live
 const live = src.split('\n').filter(function (l) {

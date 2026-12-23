@@ -1,0 +1,398 @@
+'use strict';
+/*
+  CHARACTER CREATION: the panel over the cellar, from the face to the door.
+
+  Profession and its half or schools, a mage's first spells, class, the skill
+  points, the guides, and a review that says what is missing and what they
+  start with. It is made of the Esc menu's own pieces (thornswood-menu-parts.js)
+  in the look somebody picked, under a root of its own.
+
+  WHAT IS SENT WHEN. A mark is this panel's until Confirm, and the server keeps
+  a copy of the marks for next time ('/pick marks'). A skill point is the
+  server's at once. Where to start is the door of the cellar somebody opens and
+  nothing on the panel (Patrick, 20 Dec 2026: "just use the door"): the button
+  in Review puts the panel down for the walk, and the door brings it back
+  asking whether they are ready. Confirm sends profession, spells, class and
+  then the town, which is the pick that ends creation on the server.
+
+    window.thornswoodCreation = { open, close, isOpen, changed(view, before) }
+    page -> plugin  'skills:opened' | 'skills:closed' | 'skills:refresh' |
+                    'skills:pick <words>' | 'skills:quit'
+
+  Of the server's view (character.ts) it reads creating, profession, class,
+  picks, placing, treeBranches, points, starter, towns, hallDoors and note.
+*/
+(function () {
+  if (window.thornswoodCreation) return;
+  var K = window.thornswoodMenuKit, el = K.el, ID = 'ts-creation';
+  var SPELLS = 2, ANSWER_MS = 30000, QUIT_MS = 6000;
+  var NAMES = {prof: 'Profession', spells: 'Spells', 'class': 'Class', tree: 'Skill tree', guides: 'Profession guides', review: 'Review'};
+
+  var mine = null, marks = fresh(), seeded = false;
+  var step = 'prof', branch = '', guideAt = 'alchemist';
+  var sentAt = 0, ending = false, placing = '', closing = false, said = '';
+  var root = null, side, content, foot, stepLine, box = null;
+
+  function fresh() { return {profession: '', subs: [], 'class': '', spells: [], later: []}; }
+  function tell(what) {
+    try { window.skyrimPlatform.sendMessage('thornswood-front', 'skills:' + what); } catch (e) { /* no plugin outside the game: nobody to tell */ }
+  }
+  function list(v) { return Array.isArray(v) ? v : []; }
+  function creating() { return !!(mine && mine.creating); }
+
+  // -- what is picked: the server's where it has it, the mark here where not
+  function profRow() { return K.named('profession', mine.profession || marks.profession); }
+  function classRow() { return K.named('class', mine['class'] || marks['class']); }
+  function subs() { return mine.profession ? (mine.profession === 'mage' ? list(mine.schools) : [mine.half]) : marks.subs; }
+  function later(what) { return marks.later.indexOf(what) >= 0; }
+  function isMage() { var p = profRow(); return !!p && p.key === 'mage'; }
+  function most() { var p = profRow(); return p && p.pick || 1; }
+  function door() {
+    var at = mine.hallDoors && mine.hallDoors.town;
+    return at ? list(mine.towns).filter(function (t) { return t.key === at; })[0] || null : null;
+  }
+  function novice(school) { return K.tables().spells.schools[school].novice; }
+
+  // -- the skill points
+  /* What the marked profession, half and class will place when they are sent, kept under each skill's most. */
+  function coming() {
+    var out = {}, table = mine.placing || {}, points = {};
+    skills(function (s) { points[s.key] = s; });
+    function add(where, key) {
+      var gives = table[where] && table[where][key] || {};
+      Object.keys(gives).forEach(function (k) {
+        var s = points[k];
+        if (s) out[k] = (out[k] || 0) + Math.min(gives[k], s.cap - s.points - (out[k] || 0));
+      });
+    }
+    if (!mine.profession && marks.profession && marks.subs.length === most()) {
+      add('professions', marks.profession);
+      marks.subs.forEach(function (k) { add(marks.profession === 'mage' ? 'schools' : 'halves', k); });
+    }
+    if (!mine['class'] && marks['class']) add('classes', marks['class']);
+    return out;
+  }
+  function skills(each) {
+    list(mine.treeBranches).forEach(function (b) { b.groups.forEach(function (g) { g.skills.forEach(function (s) { each(s, g, b); }); }); });
+  }
+  function free() { return Number(mine.points) || 0; }
+  function spent() { var n = 0; skills(function (s) { n += s.points - s.placed; }); return n; }
+  function pointWords() {
+    var out = [];
+    skills(function (s) { if (s.points > s.placed) out.push(s.name + ' ' + (s.points - s.placed)); });
+    return out.join(', ');
+  }
+
+  // -- the steps
+  function steps() { return ['prof'].concat(isMage() ? 'spells' : [], 'class', 'tree', 'guides', 'review'); }
+  /* What a step still waits for, or ''. */
+  function need(what) {
+    if (what === 'prof') {
+      if (later('profession')) return '';
+      if (!profRow()) return 'Profession needed';
+      return subs().length < most() ? (isMage() ? 'Two schools needed' : 'Half needed') : '';
+    }
+    if (what === 'spells') return marks.spells.length === SPELLS || later('spells') ? '' : 'Two spells, or keep the points';
+    if (what === 'class') return classRow() || later('class') ? '' : 'Class needed';
+    if (what === 'tree') return free() ? free() + ' skill point' + (free() === 1 ? '' : 's') + ' to place' : '';
+    if (what === 'review') return steps().slice(0, -1).map(need).filter(Boolean)[0] || '';
+    return '';
+  }
+  function names(keys) { return keys.map(function (k) { return K.halfName(k); }).join(', '); }
+  function profWords() {
+    if (later('profession')) return 'Later';
+    var p = profRow();
+    return p ? p.name + (subs().length ? ', ' + names(subs()) : '') : '';
+  }
+  function classWords() { return later('class') ? 'Later' : classRow() ? classRow().name : ''; }
+  function spellWords() { return later('spells') ? 'Points kept' : marks.spells.join(', '); }
+  function sum(what) {
+    return {prof: profWords, spells: spellWords, 'class': classWords, tree: function () { return spent() + ' of ' + (spent() + free()) + ' placed'; },
+      guides: function () { return ''; }, review: function () { return need('review') ? '' : 'Ready'; }}[what]();
+  }
+  function go(to) { step = to; draw(); content.scrollTop = 0; }
+
+  // -- marking
+  function mark(change) {
+    change();
+    K.net('/pick marks ' + JSON.stringify(marks));
+    draw();
+  }
+  function setLater(what, on) { marks.later = marks.later.filter(function (k) { return k !== what; }).concat(on ? what : []); }
+  function pickProf(key) {
+    mark(function () {
+      if (marks.profession !== key) { marks.profession = key; marks.subs = []; marks.spells = []; setLater('spells', false); }
+      setLater('profession', false);
+    });
+  }
+  function pickSub(key) {
+    mark(function () {
+      if (!isMage()) { marks.subs = [key]; return; }
+      if (marks.subs.indexOf(key) >= 0) marks.subs = marks.subs.filter(function (k) { return k !== key; });
+      else marks.subs = marks.subs.concat(key).slice(-SPELLS);
+      marks.spells = marks.spells.filter(function (n) { return marks.subs.some(function (s) { return novice(s).indexOf(n) >= 0; }); });
+    });
+  }
+
+  // -- the pages
+  function choice(name, lines, on, run, look) {
+    var b = el('button', 'choice' + (on ? ' on' : '') + (look ? ' ' + look : ''));
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.appendChild(el('b', '', name));
+    lines.forEach(function (words) { if (words) b.appendChild(el('small', '', words)); });
+    b.disabled = !run;
+    b.onclick = run;
+    return b;
+  }
+  function laterChoice(what, clear) {
+    return choice('Choose later', ['Pick in the Esc menu'], later(what), function () {
+      mark(function () { var on = !later(what); setLater(what, on); if (on) clear(); });
+    }, 'later');
+  }
+  function goods(rows, tools) {
+    return list(rows).filter(function (r) { return !!r.uses === tools; }).map(function (r) { return tools ? r.name : r.count + ' ' + r.name; }).join(', ');
+  }
+  function starter(kind, key) { return mine.starter && mine.starter[kind][key] || []; }
+  function said2(words, value) { return value ? words + ': ' + value : ''; }
+  function profPage() {
+    var rows = K.tables().profession.rows, p = profRow(), had = !!mine.profession, parts = [K.heading('Profession'),
+      K.box('choices', rows.map(function (r) {
+        return choice(r.name, [r.pick ? 'Two of five schools' : r.subs.map(function (s) { return s.name; }).join(' \u00b7 '),
+          r.pick ? '' : said2('Tool', goods(starter('professions', r.subs[0].key), true))], r === p, had ? null : function () { pickProf(r.key); });
+      }).concat(had ? [] : laterChoice('profession', function () { marks.profession = ''; marks.subs = []; marks.spells = []; })))];
+    if (p) parts.push(K.heading(isMage() ? 'Schools \u00b7 ' + subs().length + ' of 2' : 'Half'), K.box('choices', p.subs.map(function (s) {
+      return choice(s.name, [s.desc, isMage() ? novice(s.key).length + ' novice spells' : said2('Starts with', goods(starter('professions', s.key), false))],
+        subs().indexOf(s.key) >= 0, had ? null : function () { pickSub(s.key); });
+    })));
+    return parts;
+  }
+  function spellPage() {
+    var keep = later('spells'), left = SPELLS - marks.spells.length;
+    return [K.line(K.heading('Novice spells'), null, K.dot('', left + ' spell point' + (left === 1 ? '' : 's') + ' left')),
+      K.beside.apply(null, subs().map(function (school) {
+        return [K.sheet(K.halfName(school), '', novice(school).map(function (name) {
+          var on = marks.spells.indexOf(name) >= 0, tick = el('input'), row = K.box('tick', [tick, name], 'label');
+          tick.type = 'checkbox'; tick.checked = on; tick.disabled = keep || !on && !left;
+          tick.setAttribute('aria-label', name);
+          tick.onchange = function () {
+            mark(function () { marks.spells = tick.checked ? marks.spells.concat(name) : marks.spells.filter(function (n) { return n !== name; }); });
+          };
+          return row;
+        }))];
+      })),
+      K.line(K.press('Keep both points for later', function () { mark(function () { setLater('spells', !keep); marks.spells = []; }); }, keep ? 'on' : ''))];
+  }
+  function classPage() {
+    var had = !!mine['class'];
+    return [K.heading('Class'), K.box('choices', K.tables()['class'].rows.map(function (r) {
+      var kit = starter('classes', r.key);
+      return choice(r.name, [r.desc, said2('Tool', goods(kit, true)), said2('Starts with', goods(kit, false))], r === classRow(), had ? null : function () {
+        mark(function () { marks['class'] = r.key; setLater('class', false); });
+      });
+    }).concat(had ? [] : laterChoice('class', function () { marks['class'] = ''; })))];
+  }
+  function put(skill, back) {
+    placing = JSON.stringify([mine.points, skill]);
+    tell('pick ' + (back ? 'refund ' : 'spend ') + skill);
+    draw();
+  }
+  function treePage() {
+    var branches = list(mine.treeBranches), at = branches.filter(function (b) { return b.name === branch; })[0] || branches[0], more = coming(), rows = [];
+    if (!at) return [K.none('Waiting for the server.')];
+    at.groups.forEach(function (g) {
+      rows.push([K.heading(g.name), '', '', '']);
+      g.skills.forEach(function (s) {
+        var given = s.placed + (more[s.key] || 0), own = s.points - s.placed, pips = el('span', 'pips'), minus, plus;
+        for (var i = 0; i < s.cap; i++) pips.appendChild(el('i', i < given ? 'given' : i < given + own ? 'own' : ''));
+        minus = K.press('\u2212', function () { put(s.key, true); }); plus = K.press('+', function () { put(s.key, false); });
+        minus.setAttribute('aria-label', 'Take a point back from ' + s.name); plus.setAttribute('aria-label', 'Put a point in ' + s.name);
+        minus.disabled = !own || !!placing; plus.disabled = !free() || !s.open || given + own >= s.cap || !!placing;
+        rows.push([el('b', '', s.name), el('span', 'dim', s.perPoint), [pips, ' ' + (given + own) + ' of ' + s.cap],
+          s.open || own || given >= s.cap ? [minus, plus] : el('span', 'faint', s.needs && s.needs.unlock ? 'needs ' + s.needs.name : s.needs && s.needs.school ? 'needs the school' : 'later')]);
+      });
+    });
+    var all = K.press('Take all back', function () { put('all', true); });
+    all.disabled = !spent() || !!placing;
+    return [K.line(K.chips(branches.map(function (b) { return [b.name, b.name]; }), at.name, function (n) { branch = n; draw(); }), null,
+      K.dot('', free() + ' of ' + (free() + spent()) + ' points left'), all), K.table(['Skill', 'One point', 'Points', {end: true}], rows)];
+  }
+  function guidePage() {
+    var rows = K.tables().profession.rows, row = rows.filter(function (r) { return r.key === guideAt; })[0], unit = row.pick ? 'School' : 'Half';
+    return [K.chips(rows.map(function (r) { return [r.key, r.name]; }), row.key, function (k) { guideAt = k; draw(); }),
+      K.table([unit, 'Makes', 'Starts with'], row.subs.map(function (s) {
+        var given = starter('professions', row.pick ? row.key : s.key);
+        return [s.name, s.desc, el('span', 'dim', [goods(given, true), goods(given, false)].filter(Boolean).join(', '))];
+      }))];
+  }
+  function kit() {
+    var out = [];
+    function add(rows) { list(rows).forEach(function (r) { out.push(r.uses ? r.name + ' (' + r.uses + ' uses)' : r.name === 'Gold' ? r.count + ' gold' : r.count + ' ' + r.name); }); }
+    add(mine.starter && mine.starter.basics);
+    if (isMage()) { add(starter('professions', 'mage')); out = out.concat(marks.spells.length ? marks.spells : SPELLS + ' spell points'); }
+    else if (profRow() && subs()[0]) add(starter('professions', subs()[0]));
+    if (classRow()) add(starter('classes', classRow().key));
+    return out;
+  }
+  function doorWords() { var d = door(); return d ? d.name + (d.hold && d.hold !== d.name ? ', ' + d.hold : '') : ''; }
+  function toDoors() { tell('pick halldoor walk'); }
+  function reviewRows() {
+    return [['Profession', profWords(), 'prof'], isMage() && !later('profession') ? ['Spells', spellWords(), 'spells'] : null, ['Class', classWords(), 'class'],
+      ['Skill points', free() ? '' : pointWords(), 'tree'], ['Starting Location', doorWords(), '']].filter(Boolean);
+  }
+  function reviewPage() {
+    return [K.beside({wide: 1.4, parts: [K.heading('Review'), K.table(['', '', {end: true}], reviewRows().map(function (r) {
+      var words = r[1] || (r[2] ? 'not chosen yet' : 'the door you open');
+      return [el('span', 'dim', r[0]), el('span', !r[1] && r[2] ? 'bad' : !r[1] || r[1] === 'Later' ? 'dim' : '', words),
+        r[2] ? K.press('Change', function () { go(r[2]); }) : K.press(r[1] ? 'Another door' : 'Go to the doors', toDoors)];
+    }))]}, [K.heading('You start with'), K.box('kit', kit().map(function (w) { return el('li', '', w); }), 'ul')])];
+  }
+  var PAGES = {prof: profPage, spells: spellPage, 'class': classPage, tree: treePage, guides: guidePage, review: reviewPage};
+
+  // -- the last question, and what Confirm sends
+  function shutBox() { if (box) { box.remove(); box = null; } }
+  function question(title, rows, words, run, look) {
+    shutBox();
+    box = el('div', 'over');
+    var card = K.box('card', [el('div', 'name', title), rows.length ? K.pairs(rows) : null,
+      K.line(null, K.press('Back', function () { shutBox(); draw(); }), K.press(words, run, look))]);
+    card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', title);
+    box.appendChild(card); root.appendChild(box);
+    card.querySelector('button').focus();
+  }
+  function ask() {
+    question('Confirm and leave the hall?', reviewRows(), 'Confirm', confirm, 'primary');
+  }
+  function confirm() {
+    if (sentAt || need('review') || !door()) return;
+    sentAt = Date.now(); said = ''; shutBox();
+    if (!mine.profession && !later('profession')) tell('pick profession ' + marks.profession + ' ' + marks.subs.join(','));
+    if (isMage()) marks.spells.forEach(function (n) { if (!(mine.spells || {})[n]) tell('pick spell ' + n); });
+    if (!mine['class'] && !later('class')) tell('pick class ' + marks['class']);
+    tell('pick town ' + door().key);
+    // Nothing came back at all: the button is theirs again.
+    setTimeout(function () { if (sentAt && Date.now() - sentAt >= ANSWER_MS) { sentAt = 0; said = 'The server did not answer.'; draw(); } }, ANSWER_MS);
+    draw();
+  }
+  function askQuit() {
+    question('Close Skyrim?', [['Your picks', 'kept for next time']], 'Close Skyrim', function () {
+      shutBox(); closing = true; tell('quit'); draw();
+      // The game is still here: its own refusal is in the log, and the button comes back.
+      setTimeout(function () { closing = false; tell('quit did not take, the game is still here'); draw(); }, QUIT_MS);
+    }, 'bad');
+  }
+
+  // -- the panel
+  function build() {
+    if (root) return;
+    var style = el('style'), panel = el('div', 'panel'), head = el('h2', '', 'Character creation'), middle = el('div', 'middle');
+    style.textContent = [window.thornswoodTheme.css('#' + ID), K.partCss('#' + ID), CSS].join('\n');
+    document.head.appendChild(style);
+    root = el('div'); root.id = ID;
+    // Enter held down on a button is one press of it.
+    root.onkeydown = function (ev) { if (ev.repeat && ev.key === 'Enter' && ev.target.tagName === 'BUTTON') ev.preventDefault(); };
+    stepLine = el('span', 'dim');
+    head.appendChild(stepLine);
+    side = el('div', 'side'); content = el('div', 'content'); foot = el('div', 'foot');
+    middle.appendChild(side); middle.appendChild(content);
+    [head, middle, foot].forEach(function (part) { panel.appendChild(part); });
+    root.appendChild(panel); document.body.appendChild(root);
+  }
+  function fill(host, parts) { host.textContent = ''; parts.forEach(function (p) { if (p) host.appendChild(p); }); }
+  /* The button somebody pressed is made again with the page, so the keyboard goes back to its twin. */
+  function keep(run) {
+    var at = document.activeElement, inside = at && root.contains(at) && !(box && box.contains(at));
+    function name(e) { return e.tagName + (e.getAttribute('aria-label') || e.textContent); }
+    var was = inside ? name(at) : '';
+    run();
+    if (!was) return;
+    var twin = Array.from(root.querySelectorAll('button,input')).filter(function (e) { return name(e) === was && !e.disabled; })[0];
+    if (twin) twin.focus({preventScroll: true});
+  }
+  function draw() {
+    if (!root || !isOpen()) return;
+    keep(function () {
+      var all = steps(), at = all.indexOf(step), missing, next, back, quit;
+      if (at < 0) { step = all[at = 0]; }
+      stepLine.textContent = 'Step ' + (at + 1) + ' of ' + all.length;
+      fill(side, all.map(function (k) {
+        var b = el('button', k === step ? 'on' : '', NAMES[k]), words = sum(k);
+        if (words) b.appendChild(el('small', need(k) ? '' : 'ok', words));
+        b.onclick = function () { go(k); };
+        return b;
+      }));
+      fill(content, PAGES[step]());
+      missing = need(step);
+      quit = K.press(closing ? 'Closing Skyrim' : 'Close Skyrim', askQuit, 'bad'); quit.disabled = closing || !!sentAt;
+      back = at ? K.press('Back', function () { go(all[at - 1]); }) : '';
+      if (step !== 'review') next = K.press('Next', function () { go(all[at + 1]); }, 'primary');
+      else next = door() ? K.press(ending ? 'Off you go' : sentAt ? 'Sent' : 'Confirm', ask, 'primary') : K.press('Go to the doors', toDoors, 'primary');
+      next.disabled = !!missing || !!sentAt || ending;
+      fill(foot, [quit, el('span', 'spacer'), missing || said ? el('span', 'bad', missing || said) : null, back || null, next]);
+    });
+  }
+
+  function isOpen() { return !!root && root.className === 'on'; }
+  function open() {
+    if (!creating() || isOpen() || mine.hallDoors && mine.hallDoors.walking) return;
+    build();
+    root.className = 'on';
+    draw();
+    if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
+    tell('opened');
+  }
+  function down() {
+    if (!isOpen()) return;
+    shutBox(); root.className = '';
+    tell('closed');
+  }
+  /* The server's view, on every write. */
+  function changed(view, before) {
+    mine = view;
+    if (!creating()) {
+      if (before && before.creating && isOpen()) { ending = true; shutBox(); }
+      down(); marks = fresh(); seeded = ending = false; sentAt = 0; step = 'prof';
+      return;
+    }
+    if (!seeded) { seeded = true; if (view.picks) marks = Object.assign(fresh(), view.picks); }
+    if (placing && placing.indexOf(JSON.stringify(view.points)) !== 1) placing = '';
+    var note = view.note, old = before && before.note, had = before && before.hallDoors, doors = view.hallDoors;
+    if (note && note.text && (!old || old.at !== note.at || old.text !== note.text)) { said = 'No: ' + note.text + '.'; sentAt = 0; placing = ''; }
+    if (doors && doors.walking) { down(); return; }
+    draw();
+    // A door was opened: the panel comes back on the question whether they are ready.
+    if (doors && doors.choice && (!had || had.choice !== doors.choice)) {
+      step = 'review';
+      open(); draw();
+      if (!need('review')) ask();
+    }
+  }
+
+  var CSS = [
+    '&{position:fixed;inset:0;z-index:2147483000;display:none;background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%)}',
+    '&.on{display:grid;place-items:center}',
+    '&>.panel{position:relative;box-sizing:border-box;display:flex;flex-direction:column;width:min(1120px,calc(100vw - 32px));height:min(760px,calc(100vh - 48px));border:1px solid var(--edge);border-radius:calc(var(--round) + 4px);background:linear-gradient(180deg,var(--win1),var(--win2));box-shadow:0 30px 90px rgba(0,0,0,.65)}',
+    '& h2{flex:none;display:flex;align-items:baseline;gap:12px;margin:0;padding:16px 18px;border-bottom:1px solid var(--line);color:var(--bright);font:400 19px var(--head)}',
+    '& h2 .dim{font:max(12px,calc(var(--size) - .5px)) var(--font)}',
+    '& .middle{display:flex;gap:18px;flex:1;min-height:0;padding:16px 18px}',
+    '& .side{width:190px;overflow:auto}', '& .side button{overflow:hidden}',
+    '& .side small{display:block;color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}', '& .side small.ok{color:var(--ok)}', '& .side .on small{color:var(--text)}',
+    '& .content{flex:1;min-width:0;overflow:auto;padding-right:4px;display:flex;flex-direction:column;gap:14px}', '& .content>*{flex:none}',
+    '& .foot{flex:none;display:flex;align-items:center;gap:8px;padding:12px 18px;border-top:1px solid var(--line)}',
+    '& .foot .tsbtn{min-height:30px;padding:0 13px}',
+    '& .bar h4{border:0;padding:0}', '& .tag{display:inline-flex;align-items:center;height:21px;padding:0 8px;border-radius:999px;background:var(--panel2);font-size:12px;white-space:nowrap}',
+    '& .choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}',
+    '& .choice{display:flex;flex-direction:column;gap:2px;margin:0;padding:10px 12px;border:1px solid var(--line2);border-radius:var(--round);background:var(--panel);color:var(--text);font:inherit;text-align:left;cursor:pointer}',
+    '& .choice b{color:var(--bright);font-weight:600}', '& .choice small{color:var(--dim);font-size:12px}',
+    '& .choice.on{border-color:var(--acc);background:var(--accsoft)}', '& .choice.later{border-style:dashed}', '& .choice:disabled{cursor:default}',
+    '& .tick{display:flex;align-items:center;gap:8px;cursor:pointer}', '& .sheet-name{color:var(--acc);font-weight:600}',
+    '& td b{color:var(--bright);font-weight:600}', '& td h4{padding:10px 0 0;border:0}', '& td .bad{color:var(--bad)}',
+    '& .pips{display:inline-flex;gap:3px;margin-right:4px;vertical-align:middle}', '& .pips i{box-sizing:border-box;width:12px;height:12px;border:1px solid var(--edge);border-radius:2px}',
+    '& .pips .given{background:var(--acc2)}', '& .pips .own{background:var(--acc)}',
+    '& .kit{margin:0;padding:0 0 0 18px}', '& .kit li{padding:2px 0}',
+    '& .over{position:absolute;inset:0;z-index:20;display:grid;place-items:center;background:rgba(0,0,0,.5)}',
+    '& .over .card{width:480px;max-width:calc(100vw - 48px);gap:12px;padding:18px 20px;border-color:var(--edge);background:var(--bg1)}', '& .over .name{color:var(--bright);font:19px var(--head)}'
+  ].join('\n').split('&').join('#' + ID);
+
+  window.thornswoodCreation = {open: open, close: function () { if (!creating()) down(); }, isOpen: isOpen, changed: changed};
+  tell('refresh');
+})();

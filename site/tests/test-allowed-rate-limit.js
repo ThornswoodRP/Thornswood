@@ -199,7 +199,7 @@ async function ask(linked, api, budget) {
   const run = new Function(
     'route', 'devDoor', 'req', 'res', 'cfg', 'url', 'sameSecret', 'sendJson',
     'jsonFile', 'LINKED', 'standingCached', 'keyInAddress', 'standingsForDoor', 'activeBans', 'pkProfiles',
-    'Date', 'setTimeout', 'clearTimeout', 'officesForDoor', 'chars',
+    'Date', 'setTimeout', 'clearTimeout', 'officesForDoor', 'chars', 'slotsFor', 'staffRoleCatalog', 'logosForDoor',
     'return (async function () {\n' + route + '\n})();');
   const t0 = clock.now;
   await onClock(run('/api/allowed', false,
@@ -216,7 +216,10 @@ async function ask(linked, api, budget) {
     // No hold offices here (#2551); test-2551-hold-offices.js runs them.
     async function () { return []; },
     // Each door's characters from its own server's list (#6906).
-    require('../lib/characters')));
+    require('../lib/characters'),
+    // Each account's character slots for the starting purse (#8982);
+    // roster.js slotsFor is checked by test-play-characters.js.
+    function () { return 2; }, () => [], () => []));
   if (sent) sent.ms = clock.now - t0;
   return sent;
 }

@@ -68,6 +68,8 @@ namespace __NS__
         public static double Minutes() { return Stats.Minutes; }
         public static System.DateTime LastPlayed() { return Stats.LastPlayed; }
         public static string LastUpdate() { return Stats.LastUpdate; }
+        public static System.DateTime NewsRead() { return Stats.NewsRead; }
+        public static void SetNewsRead(System.DateTime when) { Stats.NewsRead = when; }
         public static void Load() { Stats.Load(); }
         public static void Save() { Stats.Save(); }
         public static void Started() { Stats.StartedPlaying(); }
@@ -127,9 +129,15 @@ try {
     Write-Host ''; Write-Host 'the file'
     $file = Join-Path $prof 'stats.txt'
     $lines = @([IO.File]::ReadAllLines($file))
-    Yes ("2. stats.txt is four lines in order ({0})" -f ($lines -join ' | ')) (
-        $lines.Count -eq 4 -and $lines[0] -eq 'sessions=3' -and $lines[1] -eq 'minutes=125.5' -and
-        $lines[2] -eq ('lastPlayed=' + $last.ToString('o')) -and $lines[3] -eq 'lastUpdate=1.3.42')
+    Yes ("2. stats.txt keeps its four stats and the news-read timestamp ({0})" -f ($lines -join ' | ')) (
+        $lines.Count -eq 5 -and $lines[0] -eq 'sessions=3' -and $lines[1] -eq 'minutes=125.5' -and
+        $lines[2] -eq ('lastPlayed=' + $last.ToString('o')) -and $lines[3] -eq 'lastUpdate=1.3.42' -and $lines[4] -eq 'newsRead=')
+    $Api::SetNewsRead($last)
+    $Api::Save()
+    $Api::SetNewsRead([datetime]::MinValue)
+    $Api::Load()
+    Yes '2. marking news read survives a launcher restart' ($Api::NewsRead() -eq $last)
+    $Api::SetNewsRead([datetime]::MinValue)
     [Globalization.CultureInfo]::CurrentCulture = [Globalization.CultureInfo]::GetCultureInfo('de-DE')
     Yes ('2. this machine now writes one and a half as {0}' -f (1.5).ToString()) ((1.5).ToString() -eq '1,5')
     $Api::Set(3, 125.46, $last, '1.3.42')
