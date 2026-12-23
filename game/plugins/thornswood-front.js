@@ -8825,7 +8825,7 @@
     A DOT ON THE COMPASS FOR EVERYBODY IN YOUR PARTY (#9816), in the strip's
     two colours: green for the same room indoors, gold under the open sky.
     Somebody in another place has none, because their position is in that
-    place's own coordinates (#9542).
+    place's own coordinates (#9542). PartyStrip = 0 hides them with the strip.
 
     Somebody this game is drawing is where it draws them, each frame. Anybody
     further off is where the server last said, which is as good as a compass
@@ -8857,7 +8857,7 @@
 
   sp.on('update', guard('party dots', () => {
     if (typeof sp.setCompassDots !== 'function') { return; }
-    const dots = partyDots(partyList());
+    const dots = PARTY_STRIP ? partyDots(partyList()) : [];
     const said = JSON.stringify(dots);
     if (said === dotsSaid) { return; }
     dotsSaid = said;

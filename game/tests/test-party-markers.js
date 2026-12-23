@@ -187,7 +187,7 @@ function code(s) {
   const refs = {};
   let party = [], indoors = false, here = '3c:Skyrim.esm', cell = true;
   let ticks = [], sent = [];
-  function start(withCall) {
+  function start(withCall, hidden) {
     ticks = []; sent = [];
     const sp = {
       on: function (event, f) { if (event === 'update') { ticks.push(f); } },
@@ -196,9 +196,9 @@ function code(s) {
       } }
     };
     if (withCall) { sp.setCompassDots = function (d) { sent.push(d); }; }
-    new Function('sp', 'guard', 'partyList', 'localRef', 'questWorld', front.slice(from, to))(
+    new Function('sp', 'guard', 'partyList', 'localRef', 'questWorld', 'PARTY_STRIP', front.slice(from, to))(
       sp, function (n, f) { return f; }, function () { return party; },
-      function (id) { return refs[id] || null; }, function () { return here; });
+      function (id) { return refs[id] || null; }, function () { return here; }, !hidden);
   }
   function standing(x, y, drawn) {
     return { is3DLoaded: function () { return drawn; }, getPositionX: function () { return x; }, getPositionY: function () { return y; } };
@@ -232,8 +232,11 @@ function code(s) {
   party = [];
   yes('leaving the party takes them off', frame().length === 0);
 
-  start(false);
+  start(true, true);
   party = [{ a: SERA.toString(16), p: [1, 2, 0], c: here }];
+  yes('Compass markers off hides them', frame().length === 0);
+
+  start(false);
   ticks[0]();
   yes('an engine without the call is left alone', sent.length === 0);
 }

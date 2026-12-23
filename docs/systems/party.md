@@ -74,8 +74,8 @@ Indoors in the same place, the strip says "same room" after the
 distance and the name is green. Everywhere else it is gold.
 The dot has the same two colours. Somebody in another place is
 "elsewhere", with no dot, no arrow and no distance, because places
-inside have their own coordinates. Settings hides the strip
-(`PartyStrip = 0` in Thornswood.ini). The dots stay.
+inside have their own coordinates. Settings hides the strip and
+the dots (`PartyStrip = 0` in Thornswood.ini).
 
 Hiding their name, on [Voice](voice.md), hides the green name. The
 marker, the dot and the arrow stay.
