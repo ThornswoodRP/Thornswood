@@ -30,7 +30,10 @@
        recorded under "left", and the steps that read no such table are
        still rebuilt (PR 9606: Build-MerchantTables.js over the box's
        merchant-retrievals.json of the old merchant-roster.json); a build
-       commit git does not have stops it;
+       commit git does not have stops it; but a step whose table the build
+       does not hold runs over the build's copy of what it reads (NEW), a
+       step it feeds whose table the build holds stays left, and its table
+       still counts as stale (PR 10013: Build-NpcNames.js);
     7. the inputs that leave a harness's tables stale (the gate's pick,
        Get-ThornswoodStaleInputs) hold no source that only rebuilt steps
        read, and hold the source of a game step and of each left step;
@@ -146,9 +149,10 @@ if (process.env.TEST_9629_FAIL) {
     $sha = (TGit $repo @('rev-parse', 'HEAD'))[0]
     $rows = Join-Path $repo 'game/tables/ROWS.json'
     $laidAt = Join-Path $repo 'temp/content-laid.json'
-    function Lay([string]$Key, [string]$Commit = $sha) {
+    function Lay([string]$Key, [string]$Commit = $sha, [string[]]$Held = @('game/tables/ROWS.json', 'game/tables/LATE.json', 'game/tables/LATER.json')) {
         Put $rows "[`"old`"]`n"
-        Put $laidAt (([ordered]@{ server = 'dev'; key = $Key; commit = $Commit; from = 'test'; files = [ordered]@{ 'game/tables/ROWS.json' = 'x' } } | ConvertTo-Json -Depth 5) + "`n")
+        $files = [ordered]@{}; foreach ($h in $Held) { $files[$h] = 'x' }
+        Put $laidAt (([ordered]@{ server = 'dev'; key = $Key; commit = $Commit; from = 'test'; files = $files } | ConvertTo-Json -Depth 5) + "`n")
     }
 
     Lay ('a' * 64)
@@ -196,6 +200,13 @@ if (process.env.TEST_9629_FAIL) {
     Check 'neither left step ran' (-not (Test-Path -LiteralPath (Join-Path $repo 'ran-late')) -and -not (Test-Path -LiteralPath (Join-Path $repo 'ran-later')))
     $rec = [IO.File]::ReadAllText($laidAt) | ConvertFrom-Json -AsHashtable
     Check 'temp/content-laid.json records both under "left" and only the free step as rebuilt' ($rec['left'] -is [Collections.IDictionary] -and $rec['left'].Count -eq 2 -and $rec['left'].Contains('scripts/mods/Late.js') -and $rec['rebuilt'].Count -eq 1 -and $rec['rebuilt'].Contains('scripts/mods/Rows.js'))
+
+    Lay ('e' * 64) $sha @('game/tables/ROWS.json', 'game/tables/LATER.json')
+    $r = Run $repo
+    Check "a step whose table the build does not hold runs, and is said NEW with why (it ended $($r.Code))" ($r.Code -eq 0 -and (Test-Path -LiteralPath (Join-Path $repo 'ran-late')) -and $r.Text -match 'NEW scripts/mods/Late\.js: game/tables/LATE\.json is not in the build, and it reads game/tables/GAME\.json')
+    Check 'the step it feeds, whose table the build holds, stays LEFT' ($r.Text -match 'LEFT scripts/mods/Later\.js' -and -not (Test-Path -LiteralPath (Join-Path $repo 'ran-later')))
+    $rec = [IO.File]::ReadAllText($laidAt) | ConvertFrom-Json -AsHashtable
+    Check 'temp/content-laid.json records it under "new" and the other under "left"' ($rec['new'].Count -eq 1 -and $rec['new'].Contains('scripts/mods/Late.js') -and $rec['left'].Count -eq 1 -and $rec['left'].Contains('scripts/mods/Later.js'))
 
     # 7. What the gate's pick counts as stale, over the same commits.
     $in = Get-ThornswoodStaleInputs $repo '' $sha

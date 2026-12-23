@@ -47,7 +47,9 @@
   retrieval source evidence" in every gate share (#9629). So such a step is
   left as the build's and said so (LEFT), and so is every step after it that
   reads what it writes. Their tables, like every game step's, are the merge
-  release's to build.
+  release's to build. A step that writes a table the build does not hold is
+  not left, for the build has none to keep: it runs over the box's tables and
+  is said (NEW), and "new" in temp/content-laid.json records it.
 
   WHAT IT LEAVES. Every other table stays the box's. A harness that holds a
   changed source to one of those is still left out by the gate's pick and
@@ -96,9 +98,10 @@ $chain = [IO.File]::ReadAllText((Join-Path $Repo 'scripts/mods/content-tables.js
 $built = [string]$laid['commit']
 if ($built -notmatch '^[0-9a-f]{40}$') { Stop-Rebuild "temp/content-laid.json names no commit the build was made of" }
 try { $changedInputs = Get-ThornswoodChangedInputs $Repo $built $paths } catch { Stop-Rebuild $_.Exception.Message }
-$plan = Get-ThornswoodRunnerPlan $chain $changedInputs
+$plan = Get-ThornswoodRunnerPlan $chain $changedInputs ([string[]]@($laid['files'].Keys))
 $left = $plan.Left
 foreach ($tool in $left.Keys) { Write-Host ('LEFT {0}: it reads {1}, changed here since the build, so its tables stay the build''s' -f $tool, $left[$tool]) }
+foreach ($tool in $plan.New.Keys) { Write-Host ('NEW {0}: {1}, changed here since the build, so it runs over the build''s copy' -f $tool, $plan.New[$tool]) }
 
 $rebuilt = [ordered]@{}
 foreach ($s in $plan.Run) {
@@ -130,7 +133,9 @@ foreach ($s in $plan.Run) {
     Write-Host ('REBUILT {0}: {1}' -f $tool, $(if ($changed.Count) { ($changed -join ', ') + ' now this checkout''s' } else { 'the same as the build''s' }))
 }
 $laid['rebuilt'] = $rebuilt
+foreach ($k in @('left', 'new')) { $laid.Remove($k) }
 if ($left.Count) { $laid['left'] = $left }
+if ($plan.New.Count) { $laid['new'] = $plan.New }
 [IO.File]::WriteAllText($laidAt, ($laid | ConvertTo-Json -Depth 5) + "`n", (New-Object Text.UTF8Encoding($false)))
 Write-Host ('{0} steps rebuilt from this checkout, {1} left as the build''s; every other table is still the build''s.' -f $rebuilt.Count, $left.Count)
 exit 0
