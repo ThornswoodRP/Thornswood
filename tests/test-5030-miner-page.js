@@ -46,12 +46,12 @@ yes('A  the kept smelt is novice Platewright work', /"name":"Dwarven Metal Ingot
 
 // B: the rare rows.
 const miner = read('docs/systems/classes/miner.md');
-const rare = ['Amethyst', 'Ebony', 'Emerald', 'Ruby', 'Sapphire', 'Stalhrim', 'Heart stone'];
+const rare = ['Ebony', 'Stalhrim', 'Heart stone'];
 rare.forEach((ore) => {
   yes('B  ' + ore + ' gives 1, with no extra', miner.includes('| ' + ore + ' | Master | One place | 1, with no extra |'));
 });
-['Diamond', 'Garnet'].forEach((ore) => {
-  yes('B  ' + ore + ' gives 1, with no extra, flawless one swing in five (#4674)',
+['Amethyst', 'Diamond', 'Emerald', 'Garnet', 'Ruby', 'Sapphire'].forEach((ore) => {
+  yes('B  ' + ore + ' gives 1, with no extra, flawless one swing in five (#4674, #9760)',
     miner.includes('| ' + ore + ' | Master | One place | 1, with no extra; flawless one swing in five |'));
 });
 yes('B  and the page says a rare place gives no extra', /A swing at a rare seam's one place gives 1 and never an extra\./.test(flat(miner)));

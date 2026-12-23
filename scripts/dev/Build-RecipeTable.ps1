@@ -935,16 +935,17 @@ $STATION_VERBS = @(
 # copy on disk (#5348), so what the index believes and what the server does
 # are one source and not two.
 #
-# ONLY THESE PARTS: ITEMS is in header.ts, RANK_LADDER in gathering-stations.ts
-# and the verbs in the other two. Until 22 Dec 2026 all of game\gamemode was
-# read, so every change to any part made every table of the content build one
-# of older inputs, and the gate and the merge queue then left out every
+# ONLY THESE PARTS: ITEMS is in header.ts, RANK_LADDER in gathering-stations.ts,
+# FISHING_CATCHES in fishing.ts and the verbs in the other two. Until 22 Dec
+# 2026 all of game\gamemode was read, so every change to any part made every
+# table of the content build one of older inputs, and the gate and the merge queue then left out every
 # harness that reads a table, the scenario harnesses with them (#9804 merged
 # that way with all of them failing, #9824). content-tables.json names the same
 # parts. A verb that moves to another part is named here and there:
 # game\tests\test-churn-producer.ps1 fails on the pull request that moves it.
 $GAMEMODE_READ = @(
     'game/gamemode/header.ts',
+    'game/gamemode/fishing.ts',
     'game/gamemode/gathering-stations.ts',
     'game/gamemode/scripted-activators.ts',
     'game/gamemode/the-three-starting-tools.ts'
@@ -2468,6 +2469,23 @@ function ReadStationVerbs([string]$parts, [string[]]$read, [string]$builder, [st
     $ladder = @()
     foreach ($lm in [regex]::Matches($m2.Groups[1].Value, "'([^']+)'")) { $ladder += $lm.Groups[1].Value }
     $res.Ladder = $ladder
+
+    # The catch game (#9902) hands over a fish of FISHING_CATCHES, by its id in
+    # FISHING_PLUGIN, to a Fisher of any rank. It is a table and not a verb with
+    # its items written out, so it is read as one.
+    $plugin = [regex]::Match($text, "(?m)^const FISHING_PLUGIN = '([^']+)';")
+    $catches = [regex]::Match($text, '(?ms)^const FISHING_CATCHES = \[(.*?)^\];')
+    $fish = [regex]::Matches($catches.Groups[1].Value, "id: 0x([0-9a-f]+), edid: '([^']+)'")
+    if (-not $plugin.Success -or $fish.Count -eq 0) {
+        $bad.Add('the gamemode has no FISHING_PLUGIN or no FISHING_CATCHES, so nothing says a Fisher supplies the fish of the catch game')
+    }
+    foreach ($c in $fish) {
+        $out.Add([pscustomobject]@{
+            Fn = 'FISHING_CATCHES'; Who = 'fisher'; Key = $c.Groups[2].Value; Desc = $c.Groups[1].Value + ':' + $plugin.Groups[1].Value
+            Rank = $ladder[0]; At = 0
+            Where = 'game\gamemode.js FISHING_CATCHES, what a Fisher of any rank lands at a fishing spot'
+        })
+    }
 
     foreach ($v in $STATION_VERBS) {
         $at = $text.IndexOf('function ' + $v.Fn + '(')

@@ -1518,6 +1518,17 @@
       var bandit = mp.getNpcAIState(banditId);
       if (!bandit || bandit.isDead !== true) return null;
     } else if (!isLootContainer(baseName)) return null;
+    /*
+      Dungeon work from the guild (#8108, dungeon-quests.ts): an end chest
+      whose boss is down is what that work asks for, whether or not the chest
+      pays this press (its rest is the chest's, not the work's).
+    */
+    if (BOSS_WORD.test(baseName) && !(tier >= 2 && bossStanding(cell))) {
+      try {
+        var questsHere = g.__thornswoodDungeonQuests;
+        if (questsHere && questsHere.endChest) questsHere.endChest(actorId, cell);
+      } catch (eQuest) { console.log('[dungeon] the work at this end chest could not be marked: ' + eQuest); }
+    }
     var now = Date.now();
     var prior = ledger.entries[reference], last = prior ? prior.at : 0;
     // A cleared Legend's chests do not fill again (#8112, legends.ts): one

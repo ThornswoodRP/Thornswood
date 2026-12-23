@@ -127,10 +127,12 @@ async function evaluate(exe, expression, ms) {
       }
     };
     const late = setTimeout(() => {
-      if (waiting) { settle(waiting, new Error('Chrome gave no answer in ' + Math.round(limit / 1000) + ' s')); }
+      if (waiting) {
+        settle(waiting, new Error('Chrome gave no answer to ' + waiting.what + ' in ' + Math.round(limit / 1000) + ' s. It said:\n' + said));
+      }
     }, Math.max(0, by - Date.now()));
     const call = (method, params) => new Promise((ok, bad) => {
-      waiting = { id: ++last, ok: ok, bad: bad };
+      waiting = { id: ++last, what: method, ok: ok, bad: bad };
       ws.send(JSON.stringify({ id: last, method: method, params: params || {} }));
     });
     let value;
@@ -140,7 +142,7 @@ async function evaluate(exe, expression, ms) {
       const went = await call('Page.navigate', { url: fileUrl(blank) });
       if (went.errorText) { throw new Error('Chrome did not open its page: ' + went.errorText); }
       if (!loads.has(went.loaderId)) {
-        await new Promise((ok, bad) => { waiting = { loader: went.loaderId, ok: ok, bad: bad }; });
+        await new Promise((ok, bad) => { waiting = { loader: went.loaderId, what: 'the load of its page', ok: ok, bad: bad }; });
       }
       const r = await call('Runtime.evaluate', { expression: expression, awaitPromise: true, returnByValue: true });
       if (r.exceptionDetails) { throw new Error('the page threw: ' + JSON.stringify(r.exceptionDetails)); }

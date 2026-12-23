@@ -149,8 +149,8 @@ if ($a -ge 0 -and $b -gt $a) { $stopOurs = [regex]::Match($swap.Substring($a, $b
 Yes 'the game server stop opens what holds its port, stops the task, and waits for it to exit, with no sleep' (
     $stopOurs -and $stopOurs -notmatch 'Start-Sleep' -and
     $stopOurs.IndexOf('Get-ThornswoodProcessHeld') -ge 0 -and
-    $stopOurs.IndexOf('Get-ThornswoodProcessHeld') -lt $stopOurs.IndexOf('Stop-ScheduledTask') -and
-    $stopOurs.IndexOf('Stop-ScheduledTask') -lt $stopOurs.IndexOf('Stop-ThornswoodProcessHeld'))
+    $stopOurs.IndexOf('Get-ThornswoodProcessHeld') -lt $stopOurs.IndexOf('StopOurTask') -and
+    $stopOurs.IndexOf('StopOurTask') -lt $stopOurs.IndexOf('Stop-ThornswoodProcessHeld'))
 Yes '  and a stop that left one running swaps nothing' ($swap.Contains("`$notGone = @(`$ThornswoodStillRunning) + @(`$ThornswoodNotHeld)"))
 Yes 'the service swap moves nothing while what StopIt ended is still running' (
     $swap.Contains("if (@(`$ThornswoodStillRunning).Count -or @(`$ThornswoodNotHeld).Count) {"))

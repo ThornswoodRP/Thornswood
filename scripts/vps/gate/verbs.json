@@ -368,7 +368,9 @@
       "timeoutMinutes": 10,
       "afterDeploy": ["dev"],
       "fixed": ["-Root", "C:\\Thornswood-Voice-Dev", "-TaskName", "Thornswood Dev Voice", "-Port", "7789", "-Site", "http://127.0.0.1:3001", "-TaskOnly", "-NoPause"],
-      "params": {}
+      "params": {
+        "Forward": "^(on|off)$"
+      }
     },
     "Request-Restart": {
       "script": "scripts/vps/Request-Restart.ps1",

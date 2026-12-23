@@ -62,11 +62,11 @@ if (strip && GROUPS) {
     }
   }
 }
-yes('116 records lose their own magic, the list in the design comment', stripCount === 116);
+yes('139 records lose their own magic, the 116 of the design comment and the fishing plugin\'s 23 (#9902)', stripCount === 139);
 // The four fine feasts (#3152) are in the feast group, which keeps its own
 // magic: a feast carries only the effect that says what the server does.
-yes('and so do the 63 original fine dishes (#2906)', [...FINE].filter(function (d) { return !SEASONED[d]; }).length === 67 &&
-  fineStripped === 63);
+yes('and so do the 78 fine dishes (#2906)', [...FINE].filter(function (d) { return !SEASONED[d]; }).length === 82 &&
+  fineStripped === 78);
 yes('every seasoned dish loses its own magic before the server applies the extra', seasonedStripped === Object.keys(SEASONED).length);
 yes('a soup warms by default, and nothing else does', !!season && JSON.stringify(season.plain) === JSON.stringify({ soup: 'warm' }));
 yes('garlic gives the guard and salt gives stamina',

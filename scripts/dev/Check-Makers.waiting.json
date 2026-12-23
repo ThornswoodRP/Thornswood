@@ -2,52 +2,10 @@
   "note": "Items the world hands out or a recipe asks for that nobody makes or gathers yet, each with the open issue that gives it a maker. scripts/dev/Check-Makers.js fails on a gap not listed here, and on an entry here that now has a maker or that nothing hands out or asks for any more (#3132). exempt is for named uniques, quest items and what Patrick has set apart as found only (the Ancient Nord burial set), each with why.",
   "items": [
     {
-      "desc": "3bd14:Dragonborn.esm",
-      "name": "Boar Meat",
-      "issue": "#4649",
-      "why": "an animal part no hunt gives yet"
-    },
-    {
-      "desc": "6bc0b:Skyrim.esm",
-      "name": "Small Antlers",
-      "issue": "#4649",
-      "why": "an animal part no hunt gives yet"
-    },
-    {
-      "desc": "9151b:Skyrim.esm",
-      "name": "Spider Egg",
-      "issue": "#4649",
-      "why": "an animal part no hunt gives yet"
-    },
-    {
       "desc": "fe6a9:Skyrim.esm",
       "name": "Werewolf Pelt",
       "issue": "#4649",
       "why": "an animal part no hunt gives yet; Werewolf's Bane, from Cheddar's Mashups in collection revision 5, asks for it"
-    },
-    {
-      "desc": "68522:Skyrim.esm",
-      "name": "flawless ruby",
-      "issue": "#9133",
-      "why": "Read on the box, 14 Dec 2026: an open recipe (the Gold Ruby Necklace) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
-    },
-    {
-      "desc": "68520:Skyrim.esm",
-      "name": "flawless emerald",
-      "issue": "#9133",
-      "why": "Read on the box, 14 Dec 2026: an open recipe (the Silver Emerald Necklace) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
-    },
-    {
-      "desc": "68523:Skyrim.esm",
-      "name": "flawless sapphire",
-      "issue": "#9133",
-      "why": "Read on the box, 14 Dec 2026: an open recipe (the Silver Sapphire Necklace and the Aetherial Crown) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
-    },
-    {
-      "desc": "6851e:Skyrim.esm",
-      "name": "flawless amethyst",
-      "issue": "#9133",
-      "why": "Read on the box, 14 Dec 2026: an open recipe (the Gold Jeweled Necklace) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
     },
     {
       "desc": "2993:Dawnguard.esm",
@@ -154,12 +112,6 @@
     {
       "desc": "3ada3:Skyrim.esm",
       "name": "Dragon Scales",
-      "issue": "#9760",
-      "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
-    },
-    {
-      "desc": "6bc0a:Skyrim.esm",
-      "name": "Large Antlers",
       "issue": "#9760",
       "why": "asked for by recipes put back in the book on 20 Dec (#9603, #9616); its maker is picked on #9760"
     },

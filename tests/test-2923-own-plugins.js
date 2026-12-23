@@ -143,7 +143,7 @@ const REPO = path.join(TMP, 'repo');
 const GAME = path.join(TMP, 'Game', 'Data');
 for (const d of ['scripts/dev', 'game/data', 'game/content', 'Profile/Default']) { fs.mkdirSync(path.join(REPO, d), { recursive: true }); }
 fs.mkdirSync(GAME, { recursive: true });
-for (const f of ['Build-FoodTable.js', 'OwnPlugins.js', 'GamemodeTables.js']) { fs.copyFileSync(path.join(DEV, f), path.join(REPO, 'scripts', 'dev', f)); }
+for (const f of ['Build-FoodTable.js', 'OwnPlugins.js', 'StringTables.js', 'GamemodeTables.js']) { fs.copyFileSync(path.join(DEV, f), path.join(REPO, 'scripts', 'dev', f)); }
 fs.writeFileSync(path.join(GAME, 'Skyrim.esm'), plugin([], [alch(0x00064b3d, 'FoodSweetroll', 'Sweet Roll')]));
 for (const m of ['Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm']) { fs.writeFileSync(path.join(GAME, m), plugin(['Skyrim.esm'], [])); }
 // The game folder's copy is an older release; the repository's has the tea.
