@@ -157,9 +157,10 @@ Yes 'with no revision in the feed it links the collection as it is, revision 0' 
 Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 $server = Get-SiteSource (Join-Path $repo 'site')
 # Since #5767 the number is the one in the signed manifest of the Release main
-# runs (feed.js serverRevision), and the link opens that revision.
+# runs (feed.js serverRevision), and the link opens that revision. Until it is
+# known there is no link, never the collection's own page (#6089).
 Yes 'the site''s public answer carries the revision main''s Release names' ($server.Contains("const revision = serverRevision('main');") -and
-    $server.Contains("collection: base && revision > 0 ? base + '/revisions/' + revision : base,") -and $server.Contains('collectionRevision: revision,'))
+    $server.Contains("collection: base && revision > 0 ? base + '/revisions/' + revision : '',") -and $server.Contains('collectionRevision: revision,'))
 # The Downloads page is written by the site since #4330 (site\lib\downloads.js).
 $homeJs = [IO.File]::ReadAllText((Join-Path $repo 'site\lib\downloads.js'))
 Yes 'the Downloads button names the revision and says not to take a newer one' ($homeJs.Contains("'The collection on Nexus, revision ' + esc(String(d.collectionRevision))") -and $homeJs.Contains("', revision ' + esc(String(d.collectionRevision)) + ' and not a newer one'"))

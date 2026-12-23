@@ -54,6 +54,7 @@
     "first-steps.ts",
     "skill-perks.ts",
     "warrior-maneuvers.ts",
+    "werewolf-wounds.ts",
     "spell-tomes.ts",
     "college.ts",
     "strength-weapons.ts",

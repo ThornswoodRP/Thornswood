@@ -717,13 +717,15 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     if (!bytes || bytes.length < at + 4) { throw new Error('Missing actor safety metadata'); }
     return ((bytes[at] | (bytes[at + 1] << 8) | (bytes[at + 2] << 16)) >>> 0) + bytes[at + 3] * 16777216;
   }
-  /* A placed enemy the director may switch off: a plain ACHR, no script, no owner, no enable parent, no essential base. */
+  /* A placed enemy the director may switch off: a plain ACHR, no script, no owner, no enable parent, no essential base.
+     Placed initially disabled (0x800) is no reason against one: Thornswood-Last.esp places every enemy the server
+     makes that way (#8886), and one the server did not make is passed by below as not in the world (#9850). */
   function inspectVanilla(actor) {
     if (actor.protected) { throw new Error('Protected dungeon actor cannot be suppressed'); }
     var id = idOfDesc(actor.id);
     if (!int(id) || id <= 0 || id >= 0xff000000) { throw new Error('Dungeon suppression only takes the world\'s own references'); }
     var r = mp.lookupEspmRecordById(id);
-    if (!r || !r.record || r.record.type !== 'ACHR' || (r.record.flags & (0x20 | 0x200 | 0x400 | 0x800)) ||
+    if (!r || !r.record || r.record.type !== 'ACHR' || (r.record.flags & (0x20 | 0x200 | 0x400)) ||
         ['VMAD', 'XESP', 'XOWN'].some(function (t) { return fieldsOf(r, t).length; })) { throw new Error('Unsafe placed actor'); }
     try { if (mp.get(id, 'type') !== 'MpActor') { return undefined; } } catch (e) { return undefined; }
     return id;

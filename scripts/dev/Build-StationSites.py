@@ -78,7 +78,8 @@ anchors, nearest first: the chopping blocks or boats nearest its town (within
 TOWN_REACH), the crop plots nearest its farm, or the labs SITES names. Each is
 a reference of Skyrim's or of a mod in the load order that never moves. For
 each anchor in turn the builder searches round it, every step units out to
-the kind's reach in eight turns of the anchor's own angle, and takes the
+the kind's reach in eight turns of the anchor's own angle (every 15 degrees
+for a lab, which stands against a wall), and takes the
 nearest clear spot, a turn costing as much as 60 units of distance; the first
 anchor with one wins, and the anchors passed over are written down with why.
 When no anchor has a clear spot, the site is left out with every anchor tried
@@ -100,13 +101,16 @@ WHAT HOLDS A SPOT CLEAR, the same measure as the woodworking benches:
   kiln stood in Dawnstar's street). Indoors a lab's back, the side away from
   where its user stands, is against a wall: all along it, 24 units behind,
   there is no navmesh at its floor (#9501: labs stood out in a shop's floor).
+  It is tried every 15 degrees, as the woodworking benches are, since a room's
+  walls run at any angle to its anchor.
 
   Nothing in the way. No furniture, container, door, activator, plant, item
   or small static overlaps it (each one's bounds, turned and scaled as it is
   placed) between 6 and 140 units above its floor, and the nearest is at
   least 30 units away. Nor the place somebody stands at any other furniture,
   the way through a door, a woodworking bench the server stands (#516), a
-  notice board and its drop box (#2516), or another of these stations. Larger
+  notice board and its drop box (#2516), or another of these stations. A
+  cobweb is not in the way: nobody bumps into one. Larger
   statics and anything over 600 units on a side are the navmesh's to answer
   for. Thornswood-Content.esp's own placements of these four stations are not
   obstacles: they are what this places.
@@ -194,6 +198,12 @@ MARGIN = 30.0
 TURN_COST = 60.0
 # The turns tried at each spot, from the anchor's own angle.
 TURNS = (0, 45, 90, 135, 180, 225, 270, 315)
+# A kind that stands against a wall turns by as little as the woodworking
+# benches do: a room's walls run at any angle to the thing it is anchored to
+# (#9902: in eight turns two of the nine shops had no spot).
+WALL_TURNS = tuple(range(0, 360, wb.TURN_STEP))
+# A cobweb hangs in a corner and nobody bumps into it (#9902).
+COBWEB = re.compile('cobweb', re.I)
 CLEAR_BELOW, CLEAR_ABOVE = 6.0, 140.0
 DRY = 8.0
 # A small plant, which a kiln may stand among: a TREE or FLOR record no larger
@@ -220,7 +230,10 @@ BENCH_OUTLINE = (-75.0, -55.0, 85.0, 88.0)
 # and the hive are worked from in front of them. flat: how far the ground may
 # fall across the outline; the kiln's bounds reach 34 units below its origin,
 # so its far side may sink that far. reach: how far from the anchor the
-# search goes. step: how far apart the spots it tries are.
+# search goes. step: how far apart the spots it tries are: 4 for a lab and a
+# soul gem bench, whose furnished rooms have clear floor narrower than 16
+# units of play (#9902: The Hag's Cure's and The White Phial's labs had a
+# clear spot the 16 unit grid stepped over).
 KINDS = {
     'kiln': {'base': 0x1547E, 'edid': 'ThornswoodCraftingCharcoalKilnMarker', 'name': 'charcoal kiln',
              'user': (-35.0, -230.0, 35.0, 8.0), 'flat': 48.0, 'reach': 1600, 'step': 48, 'sample': 32.0, 'plants': True},
@@ -230,9 +243,11 @@ KINDS = {
              'user': (-35.0, -180.0, 35.0, -115.0), 'flat': 40.0, 'reach': 1200, 'step': 32},
     # The lab stands with its back to a wall (#9501): out in a shop's floor
     # it stood where people walk (166 units out from Skyrim's lab in
-    # Dawnstar's Mortar and Pestle, 124 in Morthal's Thaumaturgist's Hut).
+    # Dawnstar's Mortar and Pestle, 124 in Morthal's Thaumaturgist's Hut). Its
+    # floor may rise as much as a woodworking bench's: Elgrim's Elixirs' floor
+    # is 14 to 16 units higher along its walls than in the middle (#9902).
     'lab': {'base': 0x42E69, 'edid': 'ThornswoodCraftingAlchemyWorkbench', 'name': 'alchemy lab',
-            'user': (-35.0, -55.0, 35.0, 8.0), 'flat': 8.0, 'reach': 900, 'step': 16, 'wall': 24.0},
+            'user': (-35.0, -55.0, 35.0, 8.0), 'flat': 16.0, 'reach': 900, 'step': 4, 'wall': 24.0},
     # The well bucket (#1382) is an activator somebody walks up to and
     # presses: they stand in front of it, inside the game's reach of it.
     'well': {'base': 0x18030, 'edid': 'ThornswoodActivatorWellBucket', 'name': 'well bucket',
@@ -271,9 +286,9 @@ KINDS = {
     # the way the smelter's and the lab's were: the cook stands where the lab's
     # user does.
     # The Forsworn's hagraven altar (#8583) is an activator wearing Skyrim's
-    # HagravenDeadSpriggan01, a carcass bound to a pole (bounds x -37 to 17,
-    # y -15 to 15): somebody stands in front of it, inside the game's reach of
-    # it, to press it, as at the study desk.
+    # HagravenBloodbowl01, a stone bowl on a stand of branches (bounds 24 units
+    # each way, 68 tall): somebody stands in front of it, inside the game's
+    # reach of it, to press it, as at the study desk.
     'altar': {'base': 0x18033, 'edid': 'ThornswoodActivatorHagravenAltar', 'name': 'hagraven altar',
               'user': (-30.0, -85.0, 30.0, -25.0), 'flat': 8.0, 'reach': 900, 'step': 16},
     'cook': {'base': 0x1010B3, 'plugin': 'Skyrim.esm', 'edid': 'CraftingCookingPotSm', 'name': 'cooking pot',
@@ -283,7 +298,7 @@ KINDS = {
     # is (Add-ContentRecords.py, THE WARDWEAVER'S SOUL GEMS), so its user stands
     # where the lab's does.
     'gem': {'base': 0x30001, 'edid': 'ThornswoodCraftingSoulGemWorkbench', 'name': 'soul gem bench',
-            'user': (-35.0, -55.0, 35.0, 8.0), 'flat': 8.0, 'reach': 900, 'step': 16},
+            'user': (-35.0, -55.0, 35.0, 8.0), 'flat': 8.0, 'reach': 900, 'step': 4},
 }
 
 RULES = {
@@ -727,6 +742,11 @@ def thing(ref, edid, outline, lo, hi, solid, plant=False, rock=False, into=False
                 plant=plant, rock=rock, into=into)
 
 
+def turns_of(kind, indoors):
+    """The turns a kind is tried in, from its anchor's own angle."""
+    return WALL_TURNS if kind.get('wall') and indoors else TURNS
+
+
 def things_round(world, refs, space, cx, cy, radius, skip):
     """Everything solid near a site, as the bench builder counts it."""
     out = []
@@ -739,6 +759,8 @@ def things_round(world, refs, space, cx, cy, radius, skip):
         if not b or b[0] not in wb.SOLID or b[1] in wb.NOT_SOLID or not b[2]:
             continue
         if b[0] != 'FURN' and (not b[5] or b[5].lower().startswith('markers' + chr(92))):
+            continue
+        if b[0] in ('STAT', 'MSTT') and COBWEB.search(b[1] + ' ' + b[5]):
             continue
         ob = b[2]
         area = (ob[3] - ob[0]) * (ob[4] - ob[1]) * r['scale'] ** 2
@@ -1358,7 +1380,8 @@ def main():
                          'amongPlants': bool(k.get('plants')), 'setIntoRock': bool(k.get('embedded'))}
                   for kind, k in KINDS.items()},
         'measure': ('Each station stands at the nearest clear spot to its anchor, tried every step units out to its '
-                    'reach in eight turns of the anchor\'s angle, a turn costing %d units. Its outline and its '
+                    'reach in eight turns of the anchor\'s angle, or every 15 degrees indoors for a lab, whose back '
+                    'is against a wall, a turn costing %d units. Its outline and its '
                     'user\'s place lie on the navmesh, on ground flat to the kind\'s flat and within %d units of the '
                     'anchor\'s height, out of doors above the water and off the navmesh\'s preferred paths (the '
                     'roads and streets), and touch no furniture, container, door, item, '
@@ -1661,7 +1684,7 @@ def search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip, chai
     if kind.get('at'):
         # Set at its anchor the one way Skyrim sets it there (a writing chair).
         tries.append((0.0, 0, kind['at'][0], kind['at'][1]))
-    for t in (() if kind.get('at') else TURNS):
+    for t in (() if kind.get('at') else turns_of(kind, space[0] == 'cell')):
         for dx in range(-reach, reach + 1, step):
             for dy in range(-reach, reach + 1, step):
                 d = math.hypot(dx, dy)

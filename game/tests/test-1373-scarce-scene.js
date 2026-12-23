@@ -49,7 +49,7 @@ function killCount(check) {
 function killMatch(check) {
   if (check.indexOf('sabre cat') >= 0) return 'sabre cat';
   if (check.indexOf('bandit') >= 0) return 'bandit';
-  if (check.indexOf('draugr') >= 0) return 'draugr';
+  if (check.indexOf('skeleton') >= 0) return 'skeleton';
   if (check.indexOf('wolf') >= 0) return 'wolf';
   if (check.indexOf('bear') >= 0) return 'bear';
   if (check.indexOf('giant') >= 0) return 'giant';
