@@ -1536,6 +1536,11 @@
     }
     var now = Date.now();
     var prior = ledger.entries[reference], last = prior ? prior.at : 0;
+    // A cleared Legend's chests do not fill again (#8112, legends.ts): one
+    // that rolled after the clear rests for ever, with what is left of it.
+    var legends = g.__thornswoodLegends;
+    var clearedAt = legends && legends.clearedAt ? legends.clearedAt(cell) : 0;
+    var spentForGood = !!(clearedAt && last && last >= clearedAt);
     var wait = RETURN_MIN[tier] * 60000;
     var word = cabinReward ? 'cupboard' : 'chest';
     var boss = BOSS_WORD.test(baseName);
@@ -1551,8 +1556,12 @@
       try { say(actorId, SPENT_LINE); } catch (eSpent) { /* nothing was shown either way */ }
       return null;
     }
-    if (last && (now - last) < wait) {
+    if (last && ((now - last) < wait || spentForGood)) {
       var left = leftOf(prior);
+      if (isEmpty(left) && spentForGood) {
+        try { say(actorId, 'This ' + word + ' is empty, and it will not fill again: this Legend was cleared.'); } catch (eGone) { /* nothing was shown either way */ }
+        return null;
+      }
       if (isEmpty(left)) {
         // A resting chest says so, so that it is never taken for one that
         // pays nothing (#8606): what it held was taken.

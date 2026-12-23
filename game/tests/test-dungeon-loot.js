@@ -1076,5 +1076,27 @@ if (block) {
   yes('#8989 a saved roll whose left does not read right turns rewards off', bad.openChest(1, chest) === null);
 }
 
+// #8112: a cleared Legend's chests do not fill again. Labyrinthian is tier 5.
+if (block) {
+  const r = rig(function () { return 0.5; });
+  const LAB_ROOM = '83559:Skyrim.esm';
+  let cleared = 0;
+  r.box.__thornswoodLegends = { clearedAt: function (cell) { return String(cell).toLowerCase() === LAB_ROOM.toLowerCase() ? cleared : 0; } };
+  const chest = 0x1201;
+  r.putActor(1, LAB_ROOM);
+  r.putChest(chest, 'TreasureChestLarge');
+  yes('#8112 a Legend chest pays before the clear', !!r.onChest(1, chest));
+  r.advance(r.RETURN_MIN[5] * 60000 + 1000);
+  cleared = r.clock() - 500;
+  r.advance(1000);
+  yes('#8112 one that last paid before the clear pays once after it', !!r.onChest(1, chest));
+  r.advance(r.RETURN_MIN[5] * 60000 * 3);
+  const given = r.given.length;
+  const shut = r.onChest(1, chest);
+  yes('#8112 and then, its rest long past, pays nothing again and says why (' + r.said[r.said.length - 1] + ')',
+    shut === null && r.given.length === given &&
+    r.said[r.said.length - 1] === 'This chest is empty, and it will not fill again: this Legend was cleared.');
+}
+
 console.log(pass + ' passed, ' + fail + ' failed');
 if (fail) process.exitCode = 1;

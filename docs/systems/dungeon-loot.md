@@ -23,6 +23,9 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 - [How a place is found](#how-a-place-is-found)
 - [What opens](#what-opens)
 - [Champions of a tier 5 place](#champions-of-a-tier-5-place)
+- [Ten Legends at a time](#ten-legends-at-a-time)
+- [A faction's Legend](#a-factions-legend)
+- [The lore timeline](#the-lore-timeline)
 - [Spell tomes](#spell-tomes)
 - [Dungeon exclusive](#dungeon-exclusive)
 - [One of a kind](#one-of-a-kind)
@@ -367,6 +370,73 @@ Stranger until you are friends, but the fame is known. Each champion is
 told at the clear. The place stays cleared after that, and a later run
 there makes nobody a champion. The server keeps which places are cleared
 and when, and names nobody in that record.
+
+## Ten Legends at a time
+
+The tier 5 places are the Legends. Patrick, 6 December 2026: "There are
+only ever like 10 active tier 5 dungeons in the world", and once one is
+cleared, "Another tier 5 dungeon opens up." The Legends stand in a line,
+the order `game/data/dungeon-tiers.json` lists them. Ten are open at once.
+When one is cleared, the first in the line that never opened opens in its
+place. A Legend that opened stays open until it is cleared, so a place
+added to the table later waits its turn.
+
+- **Open.** Its door offers tier 5 as any other tier.
+- **Waiting.** Its door says its way in is sealed, and has no Enter. A
+  death there clears nothing.
+- **Cleared.** It stays cleared, a restart too. Nothing that fights
+  stands up again in its tier 5 rooms, and a chest there that paid after
+  the clear does not fill again, so its champions still find what it
+  held, once. Its door still lets people in, and says when it was
+  cleared.
+
+When a Legend is cleared or opens, everybody in the world is told.
+
+The line today (page card q-8112-legend-line): Labyrinthian, Ysgramor's
+Tomb, Snow Veil Sanctum, Raldbthar, Mzinchaleft, Dead Men's Respite,
+Dimhollow Crypt, Nightcaller Temple, and the two Legends of the factions
+below are the ten open; Morvunskar, Hob's Fall Cave and Korvanjund wait.
+A place in the line is a Legend only: its door offers tier 5 and no lower
+tier. The rumours at the guild traders tell of no Legend that waits or
+was cleared.
+
+## A faction's Legend
+
+Patrick's design: some Legends are only for certain factions, and "the
+winner takes it as base". A row in `game/data/dungeon-tiers.json` names
+them under factions, by each one's member role in Discord: Volkihar Ruins
+for the Volkihar Clan or the Dawnguard, and Dustman's Cairn for the
+Companions or the Silver Hand (page card q-8110-faction-legends).
+
+- **Who goes in.** Only somebody whose account holds the member, Officer
+  or Leader role of one of its factions. Anybody else finds the door shut
+  and is told who may go in. The site reads the roles and sends them with
+  the list of who may play.
+- **Who wins.** At the clear, the faction with the most of its people
+  among the champions takes the place. A tie gives it to nobody. The
+  timeline says which faction took it.
+- **The base.** Each room of the place becomes the faction's claim, held
+  the way any claim is held (see [Property](property.md)): held by the
+  character of the account with the faction's Leader role, and when the
+  role moves to another account, that account's character takes the
+  holding over when they open its door. Everybody in the faction passes
+  its locked doors, and anybody of the faction going in keeps it. There
+  is no deed, since the base goes with the Leader role. It is not the
+  Leader's own one property. It lapses like any claim when nobody of the
+  faction goes in for two weeks.
+- **Nobody else claims it.** No person claims a room of a faction's
+  Legend. Once it is cleared and nobody holds it, after a tie or a lapse,
+  a Leader of one of its factions claims it at the door, for the faction.
+
+## The lore timeline
+
+Patrick: "Whatever happens in these dungeons is added to the lore
+timeline." Every Legend that opens and every one that is cleared is a line
+on the timeline, dated by the game's calendar (the 7th of Evening Star,
+4E 205), with how many cleared it and never who. The world page on the
+site shows it under Legends of the age, newest first. The game server
+keeps it in `private/legends.json` with the cleared and opened places, and
+writes it for the site into its data folder as `lore-timeline.json`.
 
 ## Spell tomes
 
