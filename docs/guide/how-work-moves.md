@@ -204,7 +204,7 @@ The short form of the rules. The same decisions, with the dates they were made, 
     branch deleted too, by `drop-branch.yml` (#10168), unless something was
     pushed to it since or another open pull request uses it. GitHub keeps the
     commits, and "Restore branch" on the closed pull request brings it back.
-    In the fork, delete it by hand the same minute.
+    The fork's `thornswood-drop-branch.yml` does the same there.
   - A branch pushed only to measure something, never to merge, is named
     `measure/<issue>-<what>`. When the last run of `harnesses.yml` on it has
     ended, `drop-branch.yml` deletes it. Its log holds the result: put that on

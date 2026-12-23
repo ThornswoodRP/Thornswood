@@ -4,6 +4,8 @@
 // Deletes the branch of a pull request that was closed without merging, and a
 // measurement's branch once its last run has ended (#10168). Run by
 // .github/workflows/drop-branch.yml, which says why, with main's copy.
+// The engine fork's thornswood-drop-branch.yml runs the same copy there, for a
+// dropped pull request of the fork.
 //
 //     node scripts/ops/Drop-Branch.js
 //
