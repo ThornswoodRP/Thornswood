@@ -1,0 +1,13 @@
+{
+  "path": "site/public/news-a-stewards-door-page-in-the-esc-menu-7420dce1.webp",
+  "sha256": "7420dce10232f4eeb6a896b64b5f9ed407625047c8931b03e57f94d3cd05f57d",
+  "what": "A Steward's Door page in the Esc menu, with made-up names",
+  "published": "The website, Discord news and the launcher's News, as a captioned picture.",
+  "source": "Thornswood's own page, drawn in a browser from its files in this repository, with made-up names on it and no game behind it. Any art on the page is in this register under its own path.",
+  "creator": "Thornswood",
+  "licence": "Thornswood's own work, under the contributor terms in LICENSING.md (#1331).",
+  "attribution": "None needed.",
+  "approved": "Patrick, 23 December 2026: he expected pictures on releases when they help.",
+  "evidence": "docs/NEWS-PICTURES.md, and the pull request that added it.",
+  "status": "ours"
+}
