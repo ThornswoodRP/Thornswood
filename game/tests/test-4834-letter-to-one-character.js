@@ -27,7 +27,7 @@ w.run(2200);
 const rows=()=>w.readPrivate('property.json').notices.windhelm||[];
 function command(a,line){w.say(a,line);w.run(2200);}
 function page(){const p=makePage();p.win.crypto={getRandomValues:a=>require('node:crypto').randomFillSync(a)};for(const file of ['bridge','board'])p.run(file,fs.readFileSync(path.join(root,'game/ui/thornswood-'+file+'.js'),'utf8'));
- p.win.thornswoodBoard.setData(soc.view(sender));p.win.thornswoodBoard.open();return p;}
+ p.win.thornswoodBoard.setData(soc.view(sender));p.win.thornswoodBoard.open();p.doc.querySelector('[data-section="letter"]').click();return p;}
 const view=soc.view(sender),offered=view&&view.board&&view.board.letterTo;
 yes('the board offers Brenna her friend to write to, by profile, and not the namesake she does not know',
  JSON.stringify(offered)===JSON.stringify([{pid:1002,name:NAME}]));

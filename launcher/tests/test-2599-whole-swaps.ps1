@@ -26,11 +26,13 @@
            is refused even with the mark cleared: the mark is back on, on
            the other name, and SwapNameIn takes next away;
          - a lock let go 150 ms after the rename's first refusal is waited
-           out; one never let go is refused within about a second and path
-           is whole. The 150 ms run from that refusal, not from when the
-           lock is taken: on a busy runner the driver's own start can take
-           longer than 150 ms, and the rename would then meet no lock at all
-           (#9144);
+           out; one never let go is refused once the last try is spent, and
+           path is whole. How long that takes is the runner's (3,544 ms on a
+           busy one, 22 Dec 2026), so what is held is the rename's own
+           waits, read from OwnGame.cs: under a second in all. The 150 ms
+           run from that refusal, not from when the lock is taken: on a busy
+           runner the driver's own start can take longer than 150 ms, and
+           the rename would then meet no lock at all (#9144);
          - DeleteName takes a read only link's name off and the other name
            keeps its bytes and its mark;
          - SwapCopyIn over a stale read only copy from a stopped run: done,
@@ -240,7 +242,12 @@ __BLOCK__
     Put $n 'new2'
     $code = Run @('lockedswap', $l, $n, '-1')
     $ms = [int](([regex]::Match($script:out, 'MS (\d+)')).Groups[1].Value)
-    Yes ('a lock never let go: refused after about {0} ms, and the file is whole' -f $ms) ($code -eq 3 -and (Text $l) -eq 'new' -and $ms -ge 300 -and $ms -lt 3000)
+    Yes ('a lock never let go: refused after about {0} ms, and the file is whole' -f $ms) ($code -eq 3 -and (Text $l) -eq 'new' -and $ms -ge 300)
+    # The waits are 1, 2, ... steps long, one after each try but the last.
+    $tries = [int]([regex]::Match($og, 'if \(tries >= MoveTries\)[\s\S]*?const int MoveTries = (\d+);')).Groups[1].Value
+    $step = [int]([regex]::Match($og, 'if \(tries >= MoveTries\)[\s\S]*?Thread\.Sleep\((\d+) \* tries\);')).Groups[1].Value
+    $waits = $step * $tries * ($tries - 1) / 2
+    Yes ('...its own waits come to {0} ms over {1} tries, under a second' -f $waits, $tries) ($waits -gt 0 -and $waits -lt 1000)
     $pid2 = ([regex]::Match($script:out, 'PID (\d+)')).Groups[1].Value
     Yes '...the log says it was still refused, with the holder, and the refusal names the holder too' ($pid2 -and $script:out -match ('(?m)^LOG OwnGame: .*locked\.ini still refused \((32|5)\) after \d+ ms, held by .*\b' + $pid2 + '\b') -and $script:out -match ('could not be replaced by .*\(.*\b' + $pid2 + '\)'))
     Remove-Item -LiteralPath $n -Force -ErrorAction SilentlyContinue

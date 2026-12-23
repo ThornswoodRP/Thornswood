@@ -50,9 +50,11 @@
     exhaustion   Rest: rest lost each hour, the rest a piece of work costs
                  by rank and by class or profession, and what each place
                  gives back. Laid over NEEDS in the needs block.
-    fishing      the package's fishing settings (catch rates, the catch
-                 limit, renewal), which come with the fishing part of the
-                 port. Shown, not yet usable.
+    fishing      the package's fishing settings: what a spot holds and when
+                 it is full again, the rare fish, the double catch and the
+                 wait for a bite (fishing.ts, FISHING_TUNING), and the waters
+                 of the traps and the fishing quests. The gold a chest or a
+                 skill gives is not on it, because it is new gold.
     crafting, equipment, spellDamage
                  the recipe editor, weapon and ammunition damage, and spell
                  damage (with the package's damage over time fix). Admin
@@ -87,7 +89,7 @@
     { key: 'gameplay', label: 'XP', permission: 'panel.gameplay', ready: true },
     { key: 'exhaustion', label: 'Rest', permission: 'panel.exhaustion', ready: true },
     { key: 'fishing', label: 'Fishing', permission: 'panel.fishing', ready: false,
-      needs: 'Comes with the fishing part of the port (rods, fishing spots and the catch). Nothing here changes the game yet.' },
+      needs: 'The server has no fishing rules to set.' },
     { key: 'crafting', label: 'Recipes', permission: 'panel.crafting', ready: false,
       needs: ENGINE + ' Recipe edits will be laid over the generated recipe table every time it is rebuilt.', via: 'panel' },
     { key: 'equipment', label: 'Weapon damage', permission: 'panel.equipment', ready: false,
@@ -98,6 +100,8 @@
   var LEADS = {
     gameplay: 'How fast each class and profession climbs. A multiplier divides the work a rank needs: 2 is half the work, ' +
               '0.5 twice it. A save counts from the next piece of work; nobody\'s count is changed.',
+    fishing: 'Fishing spots, and the waters traps and fishing quests use. A save counts from the next cast; what a spot ' +
+             'has left this hour stays as it is.',
     exhaustion: 'How tiring the world is. A save counts from the next swing and the next minute of rest. Set a class or ' +
                 'profession to 0 to make its work free.'
   };
@@ -327,14 +331,29 @@
     });
   }
   function fishingFields() {
+    var rows=[], spot=g.__thornswoodFishingTuning;
+    function value(key,label,group,unit,object,field,min,max,per) {
+      rows.push({key:key,label:label,group:group,unit:unit,min:min,max:max,step:1,integer:true,
+        def:object[field]/per,set:function(v){object[field]=v*per;}});
+    }
+    if(spot){
+      value('spot.catches','Catches a spot holds','Fishing spots','catches',spot,'catches',1,100,1);
+      value('spot.renew','A spot is full again after','Fishing spots','minutes',spot,'renewMs',1,1440,60000);
+      value('bite.min','Shortest wait for a bite','Fishing spots','seconds',spot,'biteMinMs',1,120,1000);
+      value('bite.max','Longest wait for a bite','Fishing spots','seconds',spot,'biteMaxMs',1,120,1000);
+      value('rare.chance','A rare fish','Chances','in 100',spot,'rareChance',0,100,1);
+      value('rare.perk','A rare fish, with Secrets of the Deep','Chances','in 100',spot,'rarePerkChance',0,100,1);
+      value('rare.fine','More for a Fine pole','Chances','in 100',spot.poleRare,2,0,100,1);
+      value('rare.master','More for a Master pole','Chances','in 100',spot.poleRare,3,0,100,1);
+      value('double','A second fish, with Bountiful Catch','Chances','in 100',spot,'doubleChance',0,100,1);
+    }
     var tuning=g.__thornswoodFishingRules;
-    if(!tuning)return [];
-    var rows=[];
+    if(!tuning)return rows;
     ['novice','advanced','expert','master'].forEach(function(rank,index){
-      rows.push({key:'renew.'+rank,label:RANK_WORDS[rank]+' water renews',group:'Water renewal',unit:'seconds',min:1,max:86400,step:1,integer:true,
+      rows.push({key:'renew.'+rank,label:RANK_WORDS[rank]+' water renews',group:'Trap and quest water renewal',unit:'seconds',min:1,max:86400,step:1,integer:true,
         def:tuning.cooldownMs[rank]/1000,set:function(v){tuning.cooldownMs[rank]=v*1000;}});
       ['min','max'].forEach(function(bound,side){
-        rows.push({key:'yield.'+rank+'.'+bound,label:RANK_WORDS[rank]+' catch '+bound,group:'Catch per cast',unit:'items',min:0,max:100,step:1,integer:true,
+        rows.push({key:'yield.'+rank+'.'+bound,label:RANK_WORDS[rank]+' catch '+bound,group:'Trap and quest water catch',unit:'items',min:0,max:100,step:1,integer:true,
           def:tuning.yieldByStep[index][side],set:function(v){tuning.yieldByStep[index][side]=v;}});
       });
     });
@@ -456,6 +475,7 @@
     }
     if(scope==='fishing'){
       var valueOf=function(key){var f=fieldOf(scope,key);return own(value,key)?value[key]:f.def;};
+      if(fieldOf(scope,'bite.min')&&valueOf('bite.min')>valueOf('bite.max'))return 'The shortest wait for a bite cannot be longer than the longest.';
       for(var rank of ['novice','advanced','expert','master']){
         if(!fieldOf(scope,'yield.'+rank+'.min'))continue;
         if(valueOf('yield.'+rank+'.min')>valueOf('yield.'+rank+'.max'))return RANK_WORDS[rank]+' minimum catch cannot exceed maximum.';
@@ -605,16 +625,14 @@
   function feeRulesView(pid){
     var policy=g.__thornswoodStaffPermissions;
     if(!(policy?policy.allows(pid,'rules','admin'):roleLevel(pid)<=ROLE_HIERARCHY.admin))return null;
-    var rides=g.__thornswoodCarriages, property=g.__thornswoodProperty;
+    var rides=g.__thornswoodCarriages, property=g.__thornswoodProperty, courts=g.__thornswoodCourts;
     if(!rides||!rides.fareRuleRows||!property||!property.boardRuleRows)return null;
-    return {fares:rides.fareRuleRows(pid),boards:property.boardRuleRows(pid)};
+    return {fares:rides.fareRuleRows(pid),boards:property.boardRuleRows(pid),taxes:courts?courts.limits():null};
   }
-  function viewFor(pid, said, ok, record, personalRecord, reports, tradeLog) {
+  function viewFor(pid, said, ok) {
     var tabs = tabsFor(pid);
     var health=healthView(pid);
     var policy=g.__thornswoodStaffPermissions;
-    var mayReadRecord=policy?policy.allows(pid,'record','staff'):roleLevel(pid)<=ROLE_HIERARCHY.gamemaster;
-    var mayReadReports=policy?policy.allows(pid,'reports','staff'):mayReadRecord;
     var rolesPage=policy&&policy.view(pid);
     var baseRules=g.__thornswoodPlayerBaseRules, playerBase=baseRules&&baseRules.view(pid);
     if(playerBase)tabs=tabs.concat([{key:'player-base',label:'Player base',ready:true,via:'playerBase'}]);
@@ -622,14 +640,8 @@
     if(combatRules)tabs=tabs.concat([{key:'combat-rules',label:'Combat rules',ready:true,via:'combatRules'}]);
     var feeRules=feeRulesView(pid);
     if(feeRules)tabs=tabs.concat([{key:'fee-rules',label:'Fares and fees',ready:true,via:'fees'}]);
-    var mayReadTrade=tradeAllowed(pid);
-    if(mayReadTrade&&g.__thornswoodStaff&&g.__thornswoodStaff.tradeLogCall)tabs=tabs.concat([{key:'staff-trade-log',label:'Trade log',ready:true,via:'tradeLog'}]);
-    var restart=g.__thornswoodStaffRestart&&g.__thornswoodStaffRestart.view(pid);
-    if(restart)tabs=tabs.concat([{key:'staff-restart',label:'Restart',ready:true,via:'restart'}]);
     if(rolesPage&&policy.realm()==='dev'){rolesPage.canCopy=true;rolesPage.copy=copyRequests[pid]||null;}
     if(rolesPage)tabs=tabs.concat([{key:'roles',label:'Roles',ready:true,via:'roles'}]);
-    if(mayReadRecord&&g.__thornswoodStaff&&g.__thornswoodStaff.recentRecord)tabs=tabs.concat([{key:'staff-record',label:'Record',ready:true,via:'record'}]);
-    if(mayReadReports&&g.__thornswoodStaff&&g.__thornswoodStaff.reportCall)tabs=tabs.concat([{key:'staff-reports',label:'Reports',ready:true,via:'reports'}]);
     if(health)tabs=tabs.concat([{key:'server-health',label:'Server health',ready:true,via:'health'}]);
     var pages = {};
     tabs.forEach(function (t) { if (t.ready && !t.via) { pages[t.key] = pageView(t.key); } });
@@ -637,20 +649,16 @@
     return {
       at: shownAt, session: state.session, revision: state.revision, error: state.error, changed: state.changed,
       tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '', via: t.via || '' }; }),
-      pages: pages, roles:rolesPage, playerBase:playerBase, combatRules:combatRules, feeRules:feeRules, restart:restart, health:health, record:mayReadRecord?(record||null):null, personalRecord:mayReadRecord?(personalRecord||null):null, reports:mayReadReports?(reports||null):null, tradeLog:mayReadTrade?(tradeLog||null):null, said: said || '', ok: ok !== false
+      pages: pages, roles:rolesPage, playerBase:playerBase, combatRules:combatRules, feeRules:feeRules, health:health, said: said || '', ok: ok !== false
     };
   }
-  function show(actorId, pid, said, ok, record, personalRecord, reports, tradeLog) {
-    try { mp.set(actorId, MENU_PROPERTY, viewFor(pid, said, ok, record,personalRecord,reports,tradeLog)); } catch (e) {
+  function show(actorId, pid, said, ok) {
+    try { mp.set(actorId, MENU_PROPERTY, viewFor(pid, said, ok)); } catch (e) {
       mlog('could not send the menu to', Number(actorId).toString(16) + ':', e);
     }
   }
   /* Everybody in the world with a tab here, so nobody saves over a page drawn from an older revision unseen. */
-  var viewers={}, reportRequests={}, tradeRequests={}, copyRequests={};
-  function tradeAllowed(pid) {
-    var policy=g.__thornswoodStaffPermissions;
-    return policy?policy.allows(pid,'trade','admin'):roleLevel(pid)<=ROLE_HIERARCHY.admin;
-  }
+  var viewers={}, copyRequests={};
   function showStaff(exceptActor) {
     var all = online();
     for (var i = 0; i < all.length; i++) {
@@ -722,6 +730,7 @@
       try{change=JSON.parse(decodeURIComponent(words[1]||''));}catch(e){change=null;}
       if(words.length===2&&Array.isArray(change)){
         if(change[0]==='fare'&&change.length===5)result=g.__thornswoodCarriages.setFareRule(pid,change[1],change[2],change[3],change[4]);
+        if(change[0]==='taxes'&&change.length===3&&allowed.taxes)result=g.__thornswoodCourts.setLimits(change[1],change[2]);
         if(change[0]==='board'&&change.length===7)result=g.__thornswoodProperty.setBoardRule(pid,...change.slice(1));
       }
       if(result){
@@ -729,36 +738,6 @@
         try{if(staff&&staff.record)staff.record('settings',pid,me,0,'','Fare and fee rule: '+JSON.stringify(change),0,{tab:'fee-rules'});}catch(e){mlog('could not audit fee rule:',e);}
         show(actorId,pid,'Saved.',true);showStaff(actorId);
       }else show(actorId,pid,'Fee or shares invalid, or settings changed. Review and try again.',false);
-      return true;
-    }
-    if(verb==='tradelog') {
-      var staff=g.__thornswoodStaff;
-      if(!tradeAllowed(pid)||!staff||!staff.tradeLogCall) { show(actorId,pid,'Trade log access ended.',false); return true; }
-      var query;
-      try{query=JSON.parse(decodeURIComponent(words[1]||''));}catch(e){query=null;}
-      if(words.length!==2||!query||typeof query.q!=='string'||query.q.length>64||typeof query.flagged!=='boolean'||
-         ![1,7,30,90].includes(query.days)||typeof query.kind!=='string'||!['','trade','sale','take','drop','put','takeback'].includes(query.kind)) {
-        show(actorId,pid,'Invalid trade log filters.',false);return true;
-      }
-      var prior=tradeRequests[pid], now=Date.now();
-      if(prior&&now-prior.at<1000){show(actorId,pid,'',false,null,null,null,{profile:pid,query:query,error:'Wait a second before another search.'});return true;}
-      var request={at:now,life:typeof mp.getActorRuntimeIdentity==='function'?mp.getActorRuntimeIdentity(actorId):null};
-      tradeRequests[pid]=request;
-      staff.tradeLogCall({byProfileId:pid,q:query.q,flagged:query.flagged,days:query.days,kind:query.kind,limit:40},function(ok,result){
-        if(g.__thornswoodServerMenu!==apiRef||tradeRequests[pid]!==request||profileOf(actorId)!==pid||online().indexOf(actorId)<0||!tradeAllowed(pid)||
-           request.life!==null&&mp.getActorRuntimeIdentity(actorId)!==request.life)return;
-        var realm=String((mp.getServerSettings()||{}).thornswoodServer||'').toLowerCase()==='dev'?'dev':'main';
-        if(!ok||!result||!Array.isArray(result.rows)||result.rows.length>40||result.rows.some(r=>!r||r.server!==realm)) {
-          show(actorId,pid,'',false,null,null,null,{profile:pid,query:query,error:'Trade log unavailable.'});return;
-        }
-        show(actorId,pid,'',true,null,null,null,{profile:pid,query:query,rows:result.rows,more:!!result.more,keepDays:result.keepDays});
-      });return true;
-    }
-    if(verb==='restartdev') {
-      var api=g.__thornswoodStaffRestart,result;
-      try {result=api?api.queue(pid,actorId,cmd,Number(words[1]),decodeURIComponent(String(words[2]||''))):{ok:false,why:'Restart access unavailable.'};}
-      catch(e){mlog('restart request failed',e);result={ok:false,why:'Invalid restart request.'};}
-      show(actorId,pid,result.ok?'Request queued. Awaiting box receipt.':result.why,result.ok);
       return true;
     }
     if(verb==='rolecopy') {
@@ -793,39 +772,6 @@
       viewers[pid]=true;
       show(actorId, pid, '', true);
       return true;
-    }
-    if(verb==='characterrecord') {
-      var st=g.__thornswoodStaff,c=g.__thornswoodCharacter;
-      if((policy?!policy.allows(pid,'record','staff'):roleLevel(pid)>ROLE_HIERARCHY.gamemaster)||!st||!c||!c.recordsFor){show(actorId,pid,'',false);return true;}
-      var want=String(words[1]||'');
-      if(!/^#[1-9][0-9]{0,14}$/.test(want)){tell(pid,'Give the online character number to read their record.');return true;}
-      var found=st.find(want);
-      if(!found.actorId){show(actorId,pid,'',true,null,{error:found.why||'Character is offline.'});return true;}
-      try{show(actorId,pid,'',true,null,{name:found.name,profile:found.pid,data:c.recordsFor(found.actorId)});}
-      catch(e){show(actorId,pid,'',true,null,{error:'Character record unavailable.'});}
-      return true;
-    }
-    if(verb==='reports') {
-      var staff=g.__thornswoodStaff;
-      if((policy?!policy.allows(pid,'reports','staff'):roleLevel(pid)>ROLE_HIERARCHY.gamemaster)||!staff||!staff.reportCall)return true;
-      var action=String(words[1]||'view'),id=String(words[2]||''),revision=Number(words[3])||0;
-      if(['view','detail','claim','close','reply'].indexOf(action)<0||((action!=='view')&&!/^i[a-z0-9]{3,40}$/i.test(id)))return true;
-      var request=(reportRequests[pid]||0)+1;reportRequests[pid]=request;
-      staff.reportCall({byProfileId:pid,act:action,id:id,revision:revision,text:words.slice(4).join(' ').slice(0,300)},function(ok,result){
-        // A successfully persisted reply still belongs to its reporting character,
-        // even if this staff member refreshed the page before the response arrived.
-        if(ok&&result.reply&&Number(result.reply.profile)>0){tell(result.reply.profile,'Staff replied to your report: '+String(result.reply.text||''));}
-        if(g.__thornswoodServerMenu!==apiRef||reportRequests[pid]!==request||profileOf(actorId)!==pid||online().indexOf(actorId)<0||(policy?!policy.allows(pid,'reports','staff'):roleLevel(pid)>ROLE_HIERARCHY.gamemaster))return;
-        if(!ok){show(actorId,pid,'',false,null,null,{error:String(result||'Could not read reports').slice(0,200)});return;}
-        show(actorId,pid,'',true,null,null,{rows:result.rows});
-      });return true;
-    }
-    if (verb === 'record') {
-      if ((policy?!policy.allows(pid,'record','staff'):roleLevel(pid)>ROLE_HIERARCHY.gamemaster) || !g.__thornswoodStaff || !g.__thornswoodStaff.recentRecord) {
-        show(actorId,pid,'',false);
-        tell(pid,'You cannot read the staff record.');return true;
-      }
-      show(actorId,pid,'',true,g.__thornswoodStaff.recentRecord(Number(words[1]||7)));return true;
     }
     if (verb !== 'save' && verb !== 'reset') {
       tell(pid, 'The Esc menu does not know that one, so nothing changed.');

@@ -33,6 +33,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
@@ -89,8 +90,8 @@ yes('W3 and the staff block hands it on only after the staff and proof checks',
   const office = vm.runInNewContext(OFFICE_VIEW + '\nofficeView;', {
     officesOfProfile: () => ({ jarl: [], court: [], steward: [], guard: [] }),
     jarlClashOf: () => [], stewardHoldsOf: () => [], officesToHold: () => [],
-    officeBuildings: () => [], isStaffHere: () => officeStaff, mp: { get: () => [] }, here: () => '',
-    LEDGER_HOLDS: [], g: { __thornswoodStaffDown: { staffView: (pid) => { calls.push(pid); return { people: [] }; } } }
+    officeBuildings: () => [], isStaffHere: () => officeStaff, mp: standInEngine({ get: () => [] }), here: () => '',
+    LEDGER_HOLDS: [], OFFICE_PEOPLE_MAX: 40, HOLD_TOWN: {}, g: { __thornswoodStaffDown: { staffView: (pid) => { calls.push(pid); return { people: [] }; } } }
   });
   yes('W4 the Office page calls Who is down with the staff profile', !!office(100, 23).down && calls.join(',') === '23');
   officeStaff = false;
@@ -115,7 +116,7 @@ function world() {
 }
 
 function load(w, again) {
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return w.online.slice(); }
       if (key === 'profileId') { return w.pid[id]; }
@@ -143,7 +144,7 @@ function load(w, again) {
     callPapyrusFunction: function () { },
     getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
     writeFileWhole: function (p, text) { if (w.refuseWrites) { throw new Error('refused'); } w.files[p] = String(text); }
-  };
+  });
   const http = {
     request: function (opts, cb) {
       const req = {
@@ -383,7 +384,7 @@ w.refuseWrites = false;
 {
   const lines = [];
   function node(tag) {
-    const n = { tag: tag, children: [], style: {}, className: '', _text: '', id: '', onclick: null, title: '' };
+    const n = { nodeType: 1, tag: tag, children: [], style: {}, className: '', _text: '', id: '', onclick: null, title: '' };
     const attrs = {};
     n.setAttribute = function (name, value) { attrs[name] = String(value); };
     n.getAttribute = function (name) { return Object.prototype.hasOwnProperty.call(attrs, name) ? attrs[name] : null; };
@@ -447,75 +448,35 @@ w.refuseWrites = false;
                                    officePage: { staff: true, down: down } } });
     };
     api.open();
-    // Sera down with 2:30 left, Ulfric held by Aela, Aela down herself.
-    w.dead[A_OTHER] = false; w.health[A_OTHER] = 0.2;
-    w.H.goDown(A_OTHER, 0);
-    run(w, STAFFER, '/downstaff hold ' + OTHER);
-    minutes(w, 0.5);
-    const oldView = Object.assign({},view(w, STAFFER));
-    delete oldView.seconds; delete oldView.leastSeconds; delete oldView.mostSeconds;
-    show(oldView);
+    show(view(w, STAFFER));
     goOffice();
     const text = body.textContent;
-    yes('K1 staff see Who is down with each person, where, who put them down and the time left (' + text.slice(0, 400) + ')',
-        /Who is down/.test(text) && /Sera at Whiterun, the Whiterun Hold, put down by Bjorn Iron-Hand\. 2:30 left\.Stand up/.test(text) &&
-        /Ulfric at Riverwood, the Whiterun Hold, put down by the world\. Clock held at 1:00 by Aela\.Stand up/.test(text) &&
-        /Aela at Whiterun, the Whiterun Hold, put down by the world\. 0:30 left\. You: another staff member settles your down\./.test(text));
-    yes('K1 their own row has no buttons', /You: another staff member settles your down\./.test(text) &&
-        buttons(/^Stand up$/).length === 2 && buttons(/^Wake now$/).length === 2 &&
-        buttons(/^Hold the clock$/).length === 1 && buttons(/^Let the clock run$/).length === 1);
-    lines.length = 0;
-    const seraRow = all(body).filter(function (x) { return /guest/.test(x.className) && /^Sera at/.test(x.textContent); })[0];
-    const seraButtons = seraRow ? seraRow.children.filter(function (c) { return c.className === 'stop'; }) : [];
-    seraButtons.forEach(function (b) {
-      if (b.textContent === 'Stand up') { b.onclick({}); b.onclick({}); }
-      else if (b.textContent === 'Hold the clock') { b.onclick({}); }
-    });
-    yes('K2 Stand up (asked twice) and Hold the clock (once) send Sera\'s lines (' + lines.join(' | ') + ')',
-        lines.join(' | ') === '/downstaff up ' + SERA + ' | /downstaff hold ' + SERA);
-    lines.length = 0;
-    const wake = seraButtons.filter(function (b) { return b.textContent === 'Wake now'; })[0];
-    if (wake) { wake.onclick({}); }
-    yes('K3 Wake now asks first', lines.length === 0 && !!wake && wake.textContent === 'Press again to wake Sera at the temple');
-    if (wake) { wake.onclick({}); }
-    yes('K3 and the second press sends it', lines.join() === '/downstaff wake ' + SERA);
-    lines.length = 0;
-    const run1 = buttons(/^Let the clock run$/)[0];
-    if (run1) { run1.onclick({}); }
-    yes('K4 Let the clock run sends Ulfric\'s line', lines.join() === '/downstaff run ' + OTHER);
-    yes('K5 the downed clock card says the minutes now and that a change is for the next person',
-        /The downed clock/.test(text) && /goes down has 1 minute before they wake at the temple/.test(text) &&
-        /next person to go down; anybody down now keeps their clock/.test(text));
+    yes('K1 Rules, Death has the clock and nobody\'s down (' + text + ')', /Down clock/.test(text) && !/Who is down/.test(text));
     lines.length = 0;
     const ins = inputs();
-    const set = buttons(/^Set$/)[0];
+    const set = all(body).filter(function (x) { return x.textContent === 'Save' && typeof x.onclick === 'function'; })[0];
+    yes('K2 it stands at the server\'s clock in minutes and seconds', ins.length === 2 && ins[0].value === '1' && ins[1].value === '0');
     ins[0].value = '40';
     if (set) { set.onclick({}); }
-    yes('K6 a value outside 1 to 30 sends nothing and says why (' + status.textContent + ')',
-        lines.length === 0 && /whole number of minutes from 1 to 30/.test(status.textContent));
-    ins[0].value = '2';
+    yes('K3 a clock the server would refuse sends nothing and says why (' + status.textContent + ')',
+        lines.length === 0 && /From 0:01 to 30:00/.test(status.textContent));
+    ins[0].value = '2'; ins[1].value = '30';
     if (set) { set.onclick({}); }
-    yes('K6 2 sends the setting', lines.join() === '/downstaff minutes 2');
-    show({ minutes: 1, least: 1, most: 30, people: [] });
-    yes('K7 nobody down: the card says so', /Nobody is down now\./.test(body.textContent));
+    yes('K4 2 minutes 30 sends the setting (' + lines.join(' | ') + ')', lines.join() === '/downstaff seconds 150');
     show(null);
-    yes('K8 no Who is down without the server\'s view', !/Who is down/.test(body.textContent));
+    yes('K5 no clock without the server\'s view', !/Down clock/.test(body.textContent));
   }
 }
 
 /* -------------------------------------------------------- the own panel */
 {
-  const docu = { head: { appendChild: function () { } }, body: { appendChild: function () { } },
-                 addEventListener: function () { },
-                 createElement: function () { return { style: {}, setAttribute: function () { }, appendChild: function () { } }; } };
-  const win = { skyrimPlatform: { sendMessage: function () { } } };
-  const box = { window: win, document: docu, setTimeout: function () { }, setInterval: function () { return 1; },
-                clearInterval: function () { }, Date: Date, console: console };
-  vm.createContext(box);
-  let ran = true;
-  try { vm.runInContext(treatUi, box, { filename: 'thornswood-treat.js' }); } catch (e) { ran = false; }
-  yes('T0 the treatment panel reads a held clock', ran && /downHeld/.test(treatUi) &&
-      /Staff' \+ by \+ ' are holding the clock at '/.test(treatUi));
+  const p = require('../../tests/fixtures/panel-page')();
+  p.run('thornswood-treat.js', treatUi);
+  p.win.thornswoodTreat.setData({ open: true, who: '', target: 'me', wounds: [], illnesses: [], rows: [],
+    down: { left: 125000, held: true, heldBy: 'Hulda' } });
+  const clock = p.doc.querySelector('.down');
+  yes('T0 the treatment panel shows a held clock standing still, and who holds it', !!clock &&
+      /2:05/.test(clock.textContent) && /held by staff \(Hulda\)/.test(clock.textContent) && clock.innerHTML.indexOf('data-until') < 0);
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

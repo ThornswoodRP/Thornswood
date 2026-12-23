@@ -4,16 +4,15 @@
 // (12), then flooded chat with "You are carrying as many journals as you can."
 //
 // Both ends now hold one press to one journal:
-//   A. the panel (game/ui/thornswood-journal.js) sends /journal new once and
-//      ignores more presses until the server's view shows the new journal, or
-//      3 seconds pass with no answer;
+//   A. the Journal page (game/ui/thornswood-menu-journal.js) sends /journal
+//      new once and ignores more presses until the server's view shows the
+//      new journal, or the page is left;
 //   B. the server (journalCommand/newJournal in game/gamemode.js) runs a
 //      command offered again under its id once, and says the full refusal at
 //      most once every 10 seconds per character. It had a 2 s window too,
 //      for "the same press arriving again"; #2135 measured that nothing
 //      repeats a press (tests/test-2135-journal-press.js) and took it out.
-// A runs the real panel under a stand-in page (as test-1630-journal-gui.js
-// does). B loads the whole gamemode under a stand-in mp (as
+// A runs the real page in the stand-in document. B loads the whole gamemode under a stand-in mp (as
 // test-spawn-reply.js does) with a hand-turned clock.
 //
 // Read only.
@@ -25,6 +24,7 @@ class ClockDate extends Date {
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const GM = process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
 // The whole gamemode loads below, and it reads its tables from the folder it
@@ -59,7 +59,7 @@ const HOLD_OFF = { thornswoodRequirePass: false };
 let settings = Object.assign({}, HOLD_OFF);
 const properties = new Set();
 
-const mpBase = {
+const mp = standInEngine({
   get: function (id, prop) {
     if (id === 0 && prop === 'onlinePlayers') { return [ME]; }
     if (actors[id] && prop in actors[id]) { return actors[id][prop]; }
@@ -93,13 +93,6 @@ const mpBase = {
   makeProperty: function (name) { properties.add(name); },
   makeEventSource: function () {},
   clear: function () {},
-};
-const mp = new Proxy(mpBase, {
-  get: function (t, k) {
-    if (k in t) { return t[k]; }
-    if (typeof k === 'string' && /^on[A-Z]/.test(k)) { return undefined; }
-    return function () { return undefined; };
-  },
 });
 
 // ------------------------------------------- the voice service's two ends ---
@@ -179,64 +172,6 @@ function send(text, pid) {
   };
 }
 function one(r) { return r.said.length === 1 ? r.said[0] : JSON.stringify(r.said); }
-function unesc(s) {
-  return String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
-}
-function makeEl(tag) {
-  const e = {
-    tagName: String(tag).toLowerCase(), attrs: {}, kids: [], children: [], html: '',
-    id: '', className: '', textContent: '', value: '', onclick: null,
-    listeners: {},
-    addEventListener(type, handler) { (this.listeners[type] || (this.listeners[type] = [])).push(handler); },
-    appendChild(c) { this.children.push(c); return c; },
-    getAttribute(n) { return Object.prototype.hasOwnProperty.call(this.attrs, n) ? this.attrs[n] : null; },
-    querySelectorAll(sel) {
-      const tests = sel.split(',').map(function (s) { return matcher(s.trim()); });
-      const out = [];
-      (function walk(list) {
-        list.forEach(function (k) {
-          if (tests.some(function (t) { return t(k); })) { out.push(k); }
-          walk(k.kids);
-        });
-      })(this.kids.concat(this.children));
-      return out;
-    },
-    querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
-  };
-  Object.defineProperty(e, 'innerHTML', {
-    get() { return this.html; },
-    set(h) { this.html = h; this.kids = parse(h); }
-  });
-  return e;
-}
-function matcher(sel) {
-  const m = /^([a-z0-9]*)(?:#([\w-]+))?(?:\[([\w-]+)\])?$/i.exec(sel);
-  if (!m) { throw new Error('the stand-in page cannot read the selector ' + sel); }
-  return function (el) {
-    if (m[1] && el.tagName !== m[1].toLowerCase()) { return false; }
-    if (m[2] && el.attrs.id !== m[2]) { return false; }
-    if (m[3] && !Object.prototype.hasOwnProperty.call(el.attrs, m[3])) { return false; }
-    return true;
-  };
-}
-function parse(html) {
-  const out = [];
-  const tag = /<([a-z0-9]+)((?:\s+[a-z-]+(?:="[^"]*")?)*)\s*\/?>/gi;
-  let m;
-  while ((m = tag.exec(html))) {
-    const el = makeEl(m[1]);
-    const attr = /([a-z-]+)(?:="([^"]*)")?/gi;
-    let a;
-    while ((a = attr.exec(m[2]))) { el.attrs[a[1]] = a[2] == null ? '' : unesc(a[2]); }
-    el.id = el.attrs.id || '';
-    el.className = el.attrs['class'] || '';
-    if (el.tagName === 'input') { el.value = el.attrs.value || ''; }
-    const shut = html.indexOf('</' + m[1] + '>', tag.lastIndex);
-    if (el.tagName === 'button' && shut > 0) { el.textContent = unesc(html.slice(tag.lastIndex, shut)); }
-    out.push(el);
-  }
-  return out;
-}
 
 // ---------------------------------------------------- B. the server ---
 if (loaded && pollTimer) {
@@ -275,35 +210,26 @@ if (loaded && pollTimer) {
   yes('B4: and say it again after ten quiet seconds', r.said.some(function (x) { return /as many journals/.test(x); }));
 }
 
-// ---------------------------------------------------- A. the panel ---
+// ------------------------------------------------ A. the Journal page ---
 {
-  const journalSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'game', 'ui', 'thornswood-journal.js'), 'utf8')
-    .split(String.fromCharCode(13)).join('');
-  const sent = [];
-  const doc = { head: makeEl('head'), body: makeEl('body'), activeElement: null, createElement: makeEl,
-                addEventListener() { } };
-  const win = { skyrimPlatform: { sendMessage() { } },
-                thornswoodNet: { say(line) { sent.push(line); return true; } },
-                innerWidth: 1920, innerHeight: 1080, addEventListener() { } };
-  const realNow = Date.now;
-  Date.now = function () { return clock; };
-  try {
-    new Function('window', 'document', journalSrc)(win, doc);
-    const J = win.thornswoodJournal;
-    const root = doc.body.children[0];
-    J.setData({ journals: [], shared: [] });
-    J.open();
-    const newBtn = function () { return root.querySelectorAll('button[data-new]')[0]; };
-    for (let n = 0; n < 6; n++) { newBtn().onclick.call(newBtn()); clock += 100; }
-    yes('A1: six presses of New before the server answers send one line: ' + sent.length,
-        sent.length === 1 && sent[0] === '/journal new Journal');
-    J.setData({ journals: [{ id: 'j1', title: 'Journal', pages: [] }], shared: [] });
-    newBtn().onclick.call(newBtn());
-    yes('A2: once the new journal shows, New answers the next press', sent.length === 2);
-    clock += 3500;
-    newBtn().onclick.call(newBtn());
-    yes('A3: and a press with no answer for three seconds is allowed again', sent.length === 3);
-  } finally { Date.now = realNow; }
+  const state = { journals: [{ id: 'j1', title: 'Journal', pages: [] }], shared: [] };
+  const p = require('../../tests/fixtures/journal-editor')({ view: function () { return JSON.parse(JSON.stringify(state)); } });
+  const made = function () { return p.sent.filter(function (l) { return l === '/journal new Journal'; }).length; };
+  for (let n = 0; n < 6; n++) { p.go('+ New journal'); }
+  yes('A1: six presses of New before the server answers send one line: ' + made(), made() === 1);
+  state.journals.push({ id: 'j2', title: 'Journal', pages: [] });
+  p.feed();
+  p.go('+ New journal');
+  yes('A2: once the new journal shows, New answers the next press', made() === 2);
+  p.menu.close(); p.open('journal');
+  p.go('+ New journal');
+  yes('A3: a press that was never answered does not outlive the page', made() === 3);
+  p.menu.close(); p.open('journal');
+  p.win.thornswoodNet = { say: function () { throw new Error('no connection'); } };
+  p.go('+ New journal');
+  p.win.thornswoodNet = { say: function (l) { p.sent.push(l); return true; } };
+  p.go('+ New journal');
+  yes('A4: nor does one that was never sent', made() === 4);
 }
 
 console.log('');

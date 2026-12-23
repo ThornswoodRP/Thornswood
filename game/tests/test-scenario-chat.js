@@ -81,11 +81,11 @@ w.dice(null);
 // --------------------------------------------------------- E. silence --
 w.say(SAM, '/silence Brenna 5 shouting over a scene');
 yes('E1 Sam silences Brenna for 5 minutes, and she is told (' + last(BRENNA) + ')',
-    /^Staff have silenced you for 5 minutes: shouting over a scene\./.test(last(BRENNA)));
+    /^Silenced by staff: 5 min\. Reason: shouting over a scene\.$/.test(last(BRENNA)));
 m = marks();
 w.say(BRENNA, '/roll');
 yes('E2 her /roll reaches nobody, and she is told how long is left (' + last(BRENNA) + ')',
-    w.heardSince(ALDIS, m[ALDIS]).length === 0 && /^Staff have silenced you for another [45] minutes, so that did not reach anybody\.$/.test(last(BRENNA)));
+    w.heardSince(ALDIS, m[ALDIS]).length === 0 && /^Silenced: [45]:\d\d left\. Not sent\.$/.test(last(BRENNA)));
 w.run(5 * 60 * 1000);
 w.dice(0.5);
 m = marks();

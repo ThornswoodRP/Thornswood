@@ -208,30 +208,12 @@
     '& .role-always{color:var(--ok);font-size:12px}',
     '@media(max-width:850px){& .role-layout{grid-template-columns:minmax(0,1fr)}}',
 
-    '&.portrait-live{background:rgba(0,0,0,.16)}',
-    '&.portrait-live>.panel{background:none;box-shadow:none}',
-    '&.portrait-live>.panel>h2,&.portrait-live .group-nav,&.portrait-live .section-nav,&.portrait-live>.panel>.nav{background:var(--bg1);box-shadow:0 0 0 12px var(--bg1);clip-path:inset(0 -12px)}',
-    '& .identity-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;height:100%;min-height:0}',
-    '& .identity-picture{display:none;min-height:240px;border:1px solid var(--line);border-radius:var(--round);cursor:grab;touch-action:none;user-select:none}',
-    '& .identity-picture:active{cursor:grabbing}',
-    '&.portrait-live .identity-layout{grid-template-columns:minmax(0,40%) minmax(0,1fr)}',
-    '&.portrait-live .identity-picture{display:block}',
-    '& .identity-facts{min-height:0;overflow:auto}',
-    '&.portrait-live .identity-facts{padding:14px;border-radius:var(--round);background:linear-gradient(180deg,var(--bg1),var(--bg2))}',
-    '& .identity-facts>.name{color:var(--bright);font:26px var(--head)}',
-    '& .identity-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}',
-    '& .identity-tiles .card{min-height:62px;overflow-wrap:anywhere}',
-    '@media(max-width:790px){& .identity-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}',
-
     /* A panel of its own standing in the menu: its box is the page, and its title, foot and close button are the menu's. */
     '& .embedded-body{overflow:hidden}',
     '& .esc-embedded{position:relative!important;inset:auto!important;z-index:auto!important;display:block!important;width:100%!important;height:100%!important;min-height:0;background:none!important;color:var(--text);font:var(--size)/1.45 var(--font)}',
     '& .esc-embedded>.panel{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;transform:none!important;border:0!important;outline:0!important;background:none!important;box-shadow:none!important}',
     '& .esc-embedded>.panel>h2,& .esc-embedded>.panel>.head{display:none!important}',
     '& .esc-embedded [data-act="help"],& .esc-embedded [data-act="settings"],& .esc-embedded [data-act="close"],& .esc-embedded button[id$="-close"],& .esc-embedded button[id$="-settings"],& .esc-embedded button[id$="-help"]{display:none!important}',
-    '& #ts-skills>.panel{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}',
-    '& #ts-skills>.panel>.nav{display:none}',
-    '& #ts-skills>.panel>.body,& #ts-skills>.panel>.foot{grid-column:1}',
     '& #ts-party>.panel,& #ts-journal>.panel{grid-template-rows:minmax(0,1fr)}',
     '& #ts-party>.panel>.foot,& #ts-journal>.panel>.foot{display:none}',
     '& .esc-embedded:not(.themed)>.panel button{min-height:26px;padding:3px 10px;border-color:var(--line);border-radius:max(2px,calc(var(--round) - 2px));background:var(--panel2);color:var(--bright);font:max(12px,calc(var(--size) - .5px)) var(--font);letter-spacing:normal;text-transform:none}',
@@ -245,13 +227,7 @@
     '& #ts-party>.panel .row .nm{font-size:inherit}',
     '& #ts-party>.panel .row .dot{width:8px;height:8px;border-radius:50%}',
     '& #ts-party>.panel .row .nm small{color:var(--dim);font-size:12px}',
-    '& #ts-party>.panel .row .tools{gap:5px}',
-    '& #ts-skills .cols{gap:18px}',
-    '& #ts-skills .col{position:relative}',
-    '& #ts-skills .skill{position:relative;margin-bottom:14px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--round);background:var(--panel)}',
-    '& #ts-skills .skill:not(:last-child)::after{content:"";position:absolute;top:100%;left:50%;width:1px;height:15px;background:var(--edge)}',
-    '& #ts-skills .skill .sd,& #ts-skills .lead{color:var(--dim);font:max(12px,calc(var(--size) - 1px)) var(--font)}',
-    '& #ts-skills .skill .sn{color:var(--bright);font:max(12px,calc(var(--size) + 1px)) var(--head)}'
+    '& #ts-party>.panel .row .tools{gap:5px}'
   ].join('\n'))];
   function own(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
   function officeSay(line) {

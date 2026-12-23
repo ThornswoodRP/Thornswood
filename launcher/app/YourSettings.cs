@@ -48,7 +48,6 @@ namespace Thornswood
         {
             var all = new Dictionary<string, string>(StringComparer.Ordinal);
             all["game/Thornswood.ini"] = ThornIni.File_;
-            all["game/thornswood-emote-slots.json"] = Path.Combine(Paths.Game, "Data\\Platform\\thornswood-emote-slots.json");
             all["game/thornswood-intro.txt"] = Path.Combine(Paths.Game, "Data\\Platform\\thornswood-intro.txt");
             // SkyUI's favourite groups, each character's, which the front
             // plugin writes when the Favorites menu closes and puts back at

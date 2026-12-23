@@ -134,28 +134,41 @@
   the item level the death items of people reach 4918 items including every
   enchanted cuirass in the game, so that says nothing either.
 
-  WHAT WORKS IS WHAT THE BODY GIVES FOR CERTAIN. A levelled list carries LVLD,
-  one byte, the chance of giving nothing. A sublist with a chance of nothing in
-  it is a chance and not a yield, so this follows the death item into its
-  sublists only while that byte is zero. Every treasure list under an animal is
-  gated: LootSmallTreasure10 gives nothing 90 times in a hundred, the boar's
-  gold list 75, its potion list 85, LootImperialLuck and
-  LootPerkGoldenTouchChange 100.
+  WHAT WORKS IS WHAT THE BODY IS MADE OF. A levelled list carries LVLD, one
+  byte, the chance of giving nothing. Until #4649 this followed a sublist only
+  while that byte was zero, which kept the treasure out: every treasure list
+  under an animal is gated, LootSmallTreasure10 gives nothing 90 times in a
+  hundred, the boar's gold list 75, its potion list 85, LootImperialLuck and
+  LootPerkGoldenTouchChange 100. But it threw the body out with them: the
+  antlers off a deer and an elk (LItemAntlersLarge50 and LItemAntlersSmall50,
+  half the time), the horn off a goat (BYOHLItemHornGoat50), the eggs off a
+  chaurus (DeathItemChaurusEggs25) and the whole of the Solstheim boar, whose
+  death item is nothing but chance lists, so recipes asking for small antlers
+  and boar meat could never be made (#4649).
 
-  The rule admits 50 distinct items across the 40 lists and every single one of
-  them is part of a body: pelts and hides, meat and venison, tusks, chitin,
-  claws, teeth, an eye, venom, jelly, fat, scales. Not one coin, gem, ring,
-  potion or soul gem survives it. That is the check that says the rule is
-  right, and this run prints the 50 every time so the next person can see it
-  for themselves.
+  So a sublist that may give nothing is followed when every item it can reach
+  is an ingredient or carries one of BODY_PART_KEYWORDS, Skyrim's own words for
+  food, a hide or an animal part, and left out otherwise. Nothing in a treasure
+  list is either: gold, gems, rings, potions and soul gems are other records
+  sold under other words. The goat's horn is a MISC with no keyword at all, so
+  it cannot be told from a coin and stays out. What a chance list gives comes off the body that share of the
+  time, and the row says so in chance. Every sublist left out, and every one
+  followed, is printed with its chance, every run, beside the whole list of
+  things that come off a body, so a coin turning up in it is seen.
 
-  Four things are lost to it and they are named here rather than buried: the
-  antlers off a deer (LItemAntlersLarge50 and LItemAntlersSmall50, half the
-  time), the horn off a goat (BYOHLItemHornGoat50, half the time), the eggs off
-  a chaurus (DeathItemChaurusEggs25, a quarter of the time) and the whole of
-  the Solstheim boar, whose death item is six sublists and no item at all, so
-  the boar has nothing certain to give and is skipped. Every sublist dropped is
-  printed with its chance, every run.
+  WHAT A BODY GIVES, AND HOW OFTEN. The chance a thing comes off one body is
+  read off the lists the way the game resolves them: LVLD takes its share off
+  everything under it; a list without Use All in LVLF hands over one of its
+  entries, so each comes that share of the time; and a sublist entry under a
+  list with Calculate For Each Item In Count is rolled once for each of its
+  count, so the boar's two rolls of DLC2LootBoarIngredients90 are two chances
+  and not one. The levels on the entries are not read: every entry under a
+  death item in this build is at level 1. The gamemode rolls the chance when
+  the step that takes the thing is worked, and the step is spent either way.
+
+  The rank is the gold value of the best thing the body gives times the share
+  of bodies it comes off, so a thing every body gives ranks it as before and
+  half a pair of antlers counts half.
 
   Where the price sits in a record is read the way the harvest table reads it
   and for the same proved reasons: an INGR, MISC, ARMO, WEAP, SLGM or KEYM
@@ -332,6 +345,17 @@ $SPIRIT_RACES = [ordered]@{
 # reason is in the record. Keyed by the base, with the reason, which is printed
 # and written under skipped. A base named here that is not an animal in this
 # load order fails the run, so an entry cannot outlive its record quietly.
+# SPIRIT_REMAINS_RANK (#9760). Recipes ask for ectoplasm, and nothing gave
+# it: it is the death item a ghost leaves (GHOST_DEATH_ITEM), and a ghost is
+# no animal, so it was in no row. Patrick, 22 Dec 2026, A on
+# q-9760-missing-ingredients: an expert Hunter takes it from a ghost's
+# remains. So an NPC that is not an animal, every body of which leaves
+# GHOST_DEATH_ITEM, is a row of its own at this rank, unless the rules above
+# say it never lies as a body: the Is Ghost flag (nothing can strike it) or
+# Summonable (a spell takes it away). The rank is the decision's, not a
+# reading of the price.
+$SPIRIT_REMAINS_RANK = 'expert'
+#
 $LEFT_OUT = [ordered]@{
     '2173b:Dragonborn.esm' = 'DLC2EncNetchTest, a test netch Bethesda left in Dragonborn.esm: no record in the load order refers to it, so no levelled list names it and nothing in the world places it, and its death item is the mammoth''s, so it would hand a hunter a mammoth''s tusk and snout off a netch'
 }
@@ -403,6 +427,41 @@ $RANK_BANDS = @(
 $YIELD_FLOOR    = 1
 $YIELD_PER_RANK = 1     # the ceiling is $YIELD_FLOOR + tier * $YIELD_PER_RANK
 $RANK_ORDER     = @('novice', 'advanced', 'expert', 'master')
+#
+# WHICH CHANCE LISTS ARE A BODY (#4649). A sublist under a death item that may
+# give nothing is followed only when every item it can reach is an ingredient
+# (an INGR record) or carries one of these, Skyrim's own words for meat, food,
+# a hide or an animal part. Read on the box on 22 Dec 2026: the antlers and the
+# boar's tusk and the chaurus's eggs are INGR records (the antlers carry no
+# keyword at all), the boar's meat carries VendorItemFoodRaw; the treasure
+# lists under the same bodies reach gold (a MISC carrying VendorItemClutter),
+# gems, rings and potions, none of which is either. The goat's horn,
+# BYOHMaterialHornGoat, is a MISC with no keyword, so nothing tells it from a
+# coin and it stays out, printed with the rest.
+$BODY_PART_KEYWORDS = @('VendorItemFoodRaw', 'VendorItemFood', 'VendorItemAnimalHide', 'VendorItemAnimalPart')
+#
+# PARTS NO DEATH ITEM HOLDS (#9760). Recipes ask for a troll's skull and for
+# hawk feathers, and no body gave either: read on the box on 22 Dec 2026, a
+# troll's death item is its fat and a treasure list (the skull,
+# BoneTrollSkull01, is a MISC Skyrim only lays about as clutter), and hawk
+# feathers come off a shot hawk, a container, since no hawk is an actor.
+# Patrick, 22 Dec 2026, A on q-9760-missing-ingredients: an expert Hunter
+# also takes the skull off a troll, and a Hunter gets hawk feathers off a
+# chicken. Keyed by the race's editor id; each part is its item's editor id,
+# how many the body gives (multiplied by the rank's yield, as every part is)
+# and, where it is above the body's own, the least Hunter rank that takes it.
+# The rest of the body is still worked below that rank. A race or an item
+# named here that the load order does not have fails the run.
+$BODY_EXTRAS = [ordered]@{
+    'TrollRace'                 = @(@{ Item = 'BoneTrollSkull01'; Count = 1; Rank = 'expert' })
+    'TrollFrostRace'            = @(@{ Item = 'BoneTrollSkull01'; Count = 1; Rank = 'expert' })
+    'DLC1TrollRaceArmored'      = @(@{ Item = 'BoneTrollSkull01'; Count = 1; Rank = 'expert' })
+    'DLC1TrollFrostRaceArmored' = @(@{ Item = 'BoneTrollSkull01'; Count = 1; Rank = 'expert' })
+    'ChickenRace'               = @(@{ Item = 'HawkFeathers'; Count = 1; Rank = '' })
+}
+# LVLF, the flags byte on a levelled list
+$LVLF_EACH_IN_COUNT = 0x02   # roll a sublist entry once for each of its count
+$LVLF_USE_ALL       = 0x04   # hand over every entry, not one of them
 
 if (-not $Out) { $Out = Join-Path $PSScriptRoot '..\..\game\data\hunts.json' }
 
@@ -655,9 +714,9 @@ function Read-VmadScripts([byte[]]$v) {
     return ,$names.ToArray()   # ',' for the same reason as Get-PluginMasters
 }
 
-function Rank-For([long]$value) {
+function Rank-For([double]$value) {
     foreach ($band in $RANK_BANDS) {
-        if ($value -le [long]$band.UpTo) { return [string]$band.Rank }
+        if ($value -le [double]$band.UpTo) { return [string]$band.Rank }
     }
     return [string]$RANK_BANDS[$RANK_BANDS.Count - 1].Rank
 }
@@ -870,10 +929,15 @@ foreach ($pl in $order) {
                         # LVLO is twelve bytes: the level as a uint16, two
                         # unused, the form id, the count as a uint16 and two
                         # more unused. LVLD is one byte, the chance of the list
-                        # handing over nothing at all, and it is the byte the
-                        # certain yield rule turns on.
+                        # handing over nothing at all. LVLF is one byte of
+                        # flags: Use All (0x04) hands over every entry, and
+                        # without it the list hands over one of them;
+                        # Calculate For Each Item In Count (0x02) rolls a
+                        # sublist entry once for each of its count. Both are
+                        # what WHAT A BODY GIVES, AND HOW OFTEN reads (#4649).
                         $ent = New-Object 'System.Collections.Generic.List[object]'
                         $chanceNone = 0
+                        $lvlf = 0
                         foreach ($s in $subs) {
                             if ($s.Tag -eq 'LVLO' -and $s.Bytes.Length -ge 12) {
                                 $ent.Add(@{
@@ -882,9 +946,11 @@ foreach ($pl in $order) {
                                 })
                             } elseif ($s.Tag -eq 'LVLD' -and $s.Bytes.Length -ge 1) {
                                 $chanceNone = [int]$s.Bytes[0]
+                            } elseif ($s.Tag -eq 'LVLF' -and $s.Bytes.Length -ge 1) {
+                                $lvlf = [int]$s.Bytes[0]
                             }
                         }
-                        $row = [pscustomobject]@{ Desc = $desc; Edid = $edid; Entries = $ent.ToArray(); ChanceNone = $chanceNone; SeenIn = $pl }
+                        $row = [pscustomobject]@{ Desc = $desc; Edid = $edid; Entries = $ent.ToArray(); ChanceNone = $chanceNone; Flags = $lvlf; SeenIn = $pl }
                         if ($type -eq 'LVLI') { $lvli[$desc] = $row } else { $lvln[$desc] = $row }
                     } elseif ($type -eq 'NPC_') {
                         $script:npcCount++
@@ -950,10 +1016,19 @@ foreach ($pl in $order) {
                                 $value = [long][BitConverter]::ToUInt32($s.Bytes, 0)
                             }
                         }
+                        # the keywords, for BODY_PART_KEYWORDS: which chance
+                        # lists under a death item are parts of the body
+                        $ikw = New-Object 'System.Collections.Generic.List[string]'
+                        foreach ($s in $subs) {
+                            if ($s.Tag -ne 'KWDA') { continue }
+                            for ($z = 0; $z + 4 -le $s.Bytes.Length; $z += 4) {
+                                $ikw.Add((Desc-Of ([BitConverter]::ToUInt32($s.Bytes, $z)) $masters $pl))
+                            }
+                        }
                         if (-not $full) { $full = $edid; $fullFrom = 'the editor id' }
                         $items[$desc] = [pscustomobject]@{
                             Desc = $desc; Type = $type; Edid = $edid; Full = $full; FullFrom = $fullFrom
-                            Value = $value; SeenIn = $pl
+                            Value = $value; Kwda = $ikw.ToArray(); SeenIn = $pl
                         }
                     }
                 }
@@ -1303,32 +1378,78 @@ foreach ($d in $notABody.Keys) { Note ("  {0,-40} {1}" -f $animals[$d].Npc.Edid,
 
 Write-Host ''
 Write-Host 'what a body gives' -ForegroundColor Cyan
-# The certain yield of a levelled list: the items in it, following a sublist
-# only while that sublist's chance of nothing is zero. The case for it, and
-# what it throws out, is in the header. The count on an entry multiplies
-# through, so two of a list that holds one item is two of that item.
+# What a body gives, and how often (#4649). The case is in the header under
+# WHAT A BODY GIVES, AND HOW OFTEN. Each item a death item can reach gets the
+# chance it comes off one body: a list that may give nothing passes on the rest
+# of the chance, a list without Use All hands over one of its entries, and a
+# sublist entry whose list carries Calculate For Each Item In Count is rolled
+# once for each of its count. A sublist that may give nothing is followed only
+# when every item it can reach is an ingredient or a part of a body
+# (BODY_PART_KEYWORDS); the
+# rest are the treasure a chest draws from, and are left out and printed. The
+# count on an entry multiplies through, so two of a list that holds one item is
+# two of that item.
 $droppedLists = @{}
-function Certain-Yield([string]$desc, [int]$mult, $acc, $seen, [int]$depth) {
+$chanceListsKept = @{}
+$bodyPartKeyword = @{}
+foreach ($k in $kywds.Keys) { if ($BODY_PART_KEYWORDS -contains [string]$kywds[$k]) { $bodyPartKeyword[$k] = $true } }
+$isBodyList = @{}
+function Is-BodyList([string]$desc, $seen) {
+    if ($isBodyList.ContainsKey($desc)) { return $isBodyList[$desc] }
+    if ($seen.ContainsKey($desc)) { return $true }
+    $seen[$desc] = $true
+    $ok = $true
+    foreach ($e in $lvli[$desc].Entries) {
+        $sub = [string]$e.Desc
+        if ($lvli.ContainsKey($sub)) {
+            if (-not (Is-BodyList $sub $seen)) { $ok = $false; break }
+        } elseif (-not $items.ContainsKey($sub)) {
+            $ok = $false; break
+        } else {
+            $part = ([string]$items[$sub].Type -eq 'INGR')
+            foreach ($kw in $items[$sub].Kwda) { if ($bodyPartKeyword.ContainsKey($kw)) { $part = $true; break } }
+            if (-not $part) { $ok = $false; break }
+        }
+    }
+    $seen.Remove($desc)
+    $script:isBodyList[$desc] = $ok
+    return $ok
+}
+function Body-Yield([string]$desc, [int]$mult, [double]$chance, $acc, $seen, [int]$depth) {
     if ($depth -gt 8) { return }
     if (-not $lvli.ContainsKey($desc)) {
-        if (-not $acc.ContainsKey($desc)) { $acc[$desc] = 0 }
-        if ($mult -gt $acc[$desc]) { $acc[$desc] = $mult }
+        if (-not $acc.ContainsKey($desc)) { $acc[$desc] = @{ Count = 0; Miss = [double]1 } }
+        if ($mult -gt $acc[$desc].Count) { $acc[$desc].Count = $mult }
+        $acc[$desc].Miss = $acc[$desc].Miss * (1 - $chance)
         return
     }
     if ($seen.ContainsKey($desc)) { return }
     $seen[$desc] = $true
-    foreach ($e in $lvli[$desc].Entries) {
+    $row = $lvli[$desc]
+    $here = $chance * (100 - [int]$row.ChanceNone) / 100
+    $n = @($row.Entries).Count
+    $each = $here
+    if ($n -gt 1 -and -not ([int]$row.Flags -band $LVLF_USE_ALL)) { $each = $here / $n; $script:pickOne[$desc] = $row }
+    foreach ($e in $row.Entries) {
         $sub = [string]$e.Desc
         $cnt = [int]$e.Count
         if ($cnt -lt 1) { $cnt = 1 }
         if ($lvli.ContainsKey($sub) -and [int]$lvli[$sub].ChanceNone -ne 0) {
-            $script:droppedLists[$sub] = $lvli[$sub]
-            continue
+            if (-not (Is-BodyList $sub (@{}))) {
+                $script:droppedLists[$sub] = $lvli[$sub]
+                continue
+            }
+            $script:chanceListsKept[$sub] = $lvli[$sub]
         }
-        Certain-Yield $sub ($mult * $cnt) $acc $seen ($depth + 1)
+        if ($lvli.ContainsKey($sub) -and ([int]$row.Flags -band $LVLF_EACH_IN_COUNT)) {
+            for ($r = 0; $r -lt $cnt; $r++) { Body-Yield $sub $mult $each $acc $seen ($depth + 1) }
+        } else {
+            Body-Yield $sub ($mult * $cnt) $each $acc $seen ($depth + 1)
+        }
     }
     $seen.Remove($desc)
 }
+$pickOne = @{}
 
 # every death item any animal in the build points at, resolved once
 $deathItems = @{}
@@ -1342,9 +1463,9 @@ $unpriced = New-Object 'System.Collections.Generic.List[string]'
 $unresolved = New-Object 'System.Collections.Generic.List[string]'
 foreach ($i in ($deathItems.Keys | Sort-Object)) {
     $acc = @{}
-    Certain-Yield $i 1 $acc (@{}) 0
+    Body-Yield $i 1 ([double]1) $acc (@{}) 0
     $gives = New-Object 'System.Collections.Generic.List[object]'
-    $best = [long]0
+    $best = [double]0
     foreach ($k in ($acc.Keys | Sort-Object)) {
         if (-not $items.ContainsKey($k)) {
             $unresolved.Add(($k + ', named by ' + $(if ($lvli.ContainsKey($i)) { $lvli[$i].Edid } else { $i })))
@@ -1359,8 +1480,13 @@ foreach ($i in ($deathItems.Keys | Sort-Object)) {
             $unpriced.Add(($it.Full + ' is a ' + $it.Type + ' with no readable price'))
             continue
         }
-        if ([long]$it.Value -gt $best) { $best = [long]$it.Value }
-        $gives.Add([pscustomobject]@{ Desc = $k; Name = $it.Full; Type = $it.Type; Value = [long]$it.Value; Count = [int]$acc[$k] })
+        # the chance in whole hundredths; one that rounds to nothing is still
+        # a thing the body can give, so it is one in a hundred
+        $pct = [int][math]::Round((1 - [double]$acc[$k].Miss) * 100)
+        if ($pct -lt 1) { $pct = 1 }
+        $worth = [double]$it.Value * $pct / 100
+        if ($worth -gt $best) { $best = $worth }
+        $gives.Add([pscustomobject]@{ Desc = $k; Name = $it.Full; Type = $it.Type; Value = [long]$it.Value; Count = [int]$acc[$k].Count; Chance = $pct })
     }
     $yieldOf[$i] = [pscustomobject]@{
         Desc  = $i
@@ -1382,22 +1508,38 @@ if ($unpriced.Count -gt 0) {
 }
 
 Write-Host ''
-Write-Host ("  {0,-34} {1,5}  {2}" -f 'the death item', 'best', 'what the body gives for certain')
+Write-Host ("  {0,-34} {1,5}  {2}" -f 'the death item', 'best', 'what the body gives, and how often when it is not every time')
 foreach ($i in ($yieldOf.Keys | Sort-Object { -$yieldOf[$_].Best })) {
     $y = $yieldOf[$i]
     $parts = New-Object 'System.Collections.Generic.List[string]'
-    foreach ($g in $y.Gives) { $parts.Add(('x' + $g.Count + ' ' + $g.Name + ' ' + $g.Value + 'g')) }
-    Write-Host ("  {0,-34} {1,4}g  {2}" -f $y.Edid, $y.Best, ($parts -join ' + '))
+    foreach ($g in $y.Gives) {
+        $often = ''
+        if ([int]$g.Chance -lt 100) { $often = ' ' + $g.Chance + '%' }
+        $parts.Add(('x' + $g.Count + ' ' + $g.Name + ' ' + $g.Value + 'g' + $often))
+    }
+    Write-Host ("  {0,-34} {1,4}g  {2}" -f $y.Edid, [math]::Round($y.Best, 2), ($parts -join ' + '))
 }
 Write-Host ''
 if ($droppedLists.Count -gt 0) {
-    Note ("{0} sublist(s) under a death item were left out because they may give nothing at all:" -f $droppedLists.Count)
+    Note ("{0} sublist(s) under a death item may give nothing and hold something that is not a part of a body, so they are the treasure a chest draws from and are left out:" -f $droppedLists.Count)
     foreach ($k in ($droppedLists.Keys | Sort-Object { $droppedLists[$_].Edid })) {
         Note ("  {0,-38} gives nothing {1}% of the time" -f $droppedLists[$k].Edid, $droppedLists[$k].ChanceNone)
     }
 }
+if ($chanceListsKept.Count -gt 0) {
+    Note ("{0} sublist(s) under a death item may give nothing and hold only parts of a body, so what they give comes off the body that often:" -f $chanceListsKept.Count)
+    foreach ($k in ($chanceListsKept.Keys | Sort-Object { $chanceListsKept[$_].Edid })) {
+        Note ("  {0,-38} gives nothing {1}% of the time" -f $chanceListsKept[$k].Edid, $chanceListsKept[$k].ChanceNone)
+    }
+}
+if ($pickOne.Count -gt 0) {
+    Note ("{0} list(s) under a death item have no Use All flag, so they hand over one of their entries and each entry comes that share of the time:" -f $pickOne.Count)
+    foreach ($k in ($pickOne.Keys | Sort-Object { $pickOne[$_].Edid })) {
+        Note ("  {0,-38} one of {1}" -f $pickOne[$k].Edid, @($pickOne[$k].Entries).Count)
+    }
+}
 # The whole list of what got through, printed every run. This is the check that
-# says the certain yield rule is still picking bodies and not treasure: if a
+# says the yield rule is still picking bodies and not treasure: if a
 # coin, a gem, a ring or a soul gem ever turns up in here, the rule has stopped
 # working and the table is about to rank a horse by somebody's ruby.
 $kept = @{}
@@ -1409,6 +1551,26 @@ foreach ($k in ($kept.Keys | Sort-Object { $kept[$_].Name })) {
     Note ("  {0,-34} {1,5}g  {2}" -f $kept[$k].Name, $kept[$k].Value, $kept[$k].Type)
 }
 
+# ------------------------------------------------- parts no death item holds --
+
+# BODY_EXTRAS at the top, resolved against the records of this build.
+$extrasByRace = @{}
+foreach ($r in $BODY_EXTRAS.Keys) {
+    $race = @($animalRaces.Keys | Where-Object { [string]$animalRaces[$_].Edid -ceq $r })
+    if ($race.Count -ne 1) { Bad ("{0} is named in BODY_EXTRAS and {1} animal races in this build carry that editor id, not one" -f $r, $race.Count); continue }
+    $parts = New-Object 'System.Collections.Generic.List[object]'
+    foreach ($x in $BODY_EXTRAS[$r]) {
+        $hit = @($items.Keys | Where-Object { [string]$items[$_].Edid -ceq [string]$x.Item })
+        if ($hit.Count -ne 1) { Bad ("{0} is named in BODY_EXTRAS for {1} and {2} item records in this build carry that editor id, not one" -f $x.Item, $r, $hit.Count); continue }
+        if ([string]$x.Rank -and $RANK_ORDER -notcontains [string]$x.Rank) { Bad ("{0} for {1} in BODY_EXTRAS asks for the rank {2}, which is not one of {3}" -f $x.Item, $r, $x.Rank, ($RANK_ORDER -join ', ')); continue }
+        $it = $items[$hit[0]]
+        $parts.Add([pscustomobject]@{ Desc = [string]$hit[0]; Name = $it.Full; Type = $it.Type; Value = [long]$it.Value; Count = [int]$x.Count; Chance = 100; Rank = [string]$x.Rank })
+    }
+    $extrasByRace[[string]$race[0]] = $parts.ToArray()
+    foreach ($p in $parts) { Note ("  a {0} body also gives {1} x{2}{3}" -f $r, $p.Name, $p.Count, $(if ($p.Rank) { ', to an ' + $p.Rank + ' Hunter and up' } else { '' })) }
+}
+$extrasGiven = 0
+
 # ------------------------------------------------------------- the ranking --
 
 Write-Host ''
@@ -1417,7 +1579,7 @@ $table   = New-Object System.Collections.Specialized.OrderedDictionary
 $detail  = New-Object System.Collections.Specialized.OrderedDictionary
 $skipped = New-Object 'System.Collections.Generic.List[object]'
 $several = 0
-# bases that can spawn something whose death item gives nothing for certain, and
+# bases that can spawn something whose death item gives no part of a body, and
 # something else that does. The pick is the cheapest of the ones that do, and
 # this counts how often that rule is what kept the base in the table at all.
 $partlyCertain = 0
@@ -1469,22 +1631,35 @@ foreach ($d in $animals.Keys) {
     # the row's rank is deliberately the least of the rest. A base ALL of whose
     # leaves give nothing for certain is still skipped, and the reason now names
     # every one of them rather than the cheapest.
+    #
+    # A BODY THAT GIVES EVERY TIME COMES FIRST (#4649). Since chance lists of
+    # body parts are followed, the boar gives something, but only sometimes, and
+    # its worth is a share of its meat's. Picked by worth alone it would win
+    # DLC2LvlAnimalForestPredator from the wolf, and every bear and wolf of the
+    # Solstheim woods would hand over boar meat now and then instead of a pelt
+    # every time. So the pick is among the leaves that give something every
+    # time, and only a base with none of those picks among the rest.
     $pick = $null
     $pickRace = ''
+    $pickSome = $null
+    $pickSomeRace = ''
     $couldBe = New-Object 'System.Collections.Generic.List[string]'
     $noCertainYield = New-Object 'System.Collections.Generic.List[string]'
     foreach ($p in $withItem) {
         $y = $yieldOf[[string]$p.Item]
         $couldBe.Add($y.Edid)
-        if ($y.Gives.Count -eq 0) {
+        $every = @($y.Gives | Where-Object { [int]$_.Chance -ge 100 }).Count -gt 0
+        if (-not $every) {
             $noCertainYield.Add($(if ([string]$y.Edid) { [string]$y.Edid } else { [string]$y.Desc }))
+            if ($y.Gives.Count -gt 0 -and ($null -eq $pickSome -or $y.Best -lt $pickSome.Best)) { $pickSome = $y; $pickSomeRace = [string]$p.Race }
             continue
         }
         if ($null -eq $pick -or $y.Best -lt $pick.Best) { $pick = $y; $pickRace = [string]$p.Race }
     }
+    if ($null -eq $pick -and $null -ne $pickSome) { $pick = $pickSome; $pickRace = $pickSomeRace }
     if ($null -eq $pick) {
         $named = (($noCertainYield | Sort-Object -Unique) -join ', ')
-        $why = 'every death item its traits chain can spawn (' + $named + ') is nothing but sublists that may each give nothing, so there is nothing the body gives for certain'
+        $why = 'every death item its traits chain can spawn (' + $named + ') is nothing but treasure lists that may each give nothing, so no part of a body comes off it'
         $skipped.Add([pscustomobject]@{ Desc = $d; Edid = $a.Npc.Edid; Why = $why })
         continue
     }
@@ -1523,11 +1698,15 @@ foreach ($d in $animals.Keys) {
     if ($nameFrom -eq 'the editor id') { $namedByEdid.Add([string]$a.Npc.Edid) }
 
     $rank = Rank-For $pick.Best
+    # the parts no death item holds (BODY_EXTRAS), by the race of the body
+    # picked; they do not move its rank, which is what its own parts are worth
+    $gives = @($pick.Gives)
+    if ($extrasByRace.ContainsKey($pickRace)) { $gives = $gives + @($extrasByRace[$pickRace]); $extrasGiven++ }
     $table[$d] = [pscustomobject]@{
         Name  = $name
         Rank  = $rank
         Yield = (Yield-For $rank)
-        Gives = $pick.Gives
+        Gives = $gives
     }
     $detail[$d] = [ordered]@{
         editorId   = $a.Npc.Edid
@@ -1538,19 +1717,82 @@ foreach ($d in $animals.Keys) {
         race       = $(if ($animalRaces.ContainsKey($pickRace)) { $animalRaces[$pickRace].Edid } else { $pickRace })
         deathItem  = $pick.Desc
         deathEdid  = $pick.Edid
-        bestValue  = [long]$pick.Best
+        bestValue  = [math]::Round([double]$pick.Best, 2)
         rank       = $rank
         couldAlsoBe = (($couldBe | Where-Object { $_ -ne $pick.Edid } | Sort-Object -Unique) -join ', ')
         readFrom   = 'the race at the end of the traits chain, and the INAM that came with it'
     }
 }
 
+# THE REMAINS OF A SPIRIT (SPIRIT_REMAINS_RANK at the top, #9760). The NPCs
+# that are not animals, every body of which leaves the ghost's death item.
+$remains = 0
+$remainsLeftOut = New-Object 'System.Collections.Generic.List[string]'
+if ($ghostItem.Count -eq 1 -and $RANK_ORDER -contains $SPIRIT_REMAINS_RANK) {
+    $ghostDesc = [string]$ghostItem[0]
+    $acc = @{}
+    Body-Yield $ghostDesc 1 ([double]1) $acc (@{}) 0
+    $ghostGives = New-Object 'System.Collections.Generic.List[object]'
+    foreach ($k in ($acc.Keys | Sort-Object)) {
+        if (-not $items.ContainsKey($k)) { continue }
+        $it = $items[$k]
+        $pct = [int][math]::Round((1 - [double]$acc[$k].Miss) * 100)
+        if ($pct -lt 1) { $pct = 1 }
+        $ghostGives.Add([pscustomobject]@{ Desc = $k; Name = $it.Full; Type = $it.Type; Value = [long]$it.Value; Count = [int]$acc[$k].Count; Chance = $pct })
+    }
+    if ($ghostGives.Count -eq 0) { Bad ("{0} gives nothing this build can read, so no ghost's remains give anything" -f $GHOST_DEATH_ITEM) }
+    foreach ($d in $npcs.Keys) {
+        if ($animals.Contains($d)) { continue }
+        $t = Traits-Of ([string]$d) 0
+        $pairs = @($t.Pairs.Values)
+        if ($pairs.Count -eq 0) { continue }
+        if (@($pairs | Where-Object { [string]$_.Item -ne $ghostDesc }).Count -gt 0) { continue }
+        $n = $npcs[$d]
+        if ((([uint32]$n.Flags -band $GHOST_BIT) -ne 0) -or
+            (All-Leaves ([string]$d) $USE_BASE_DATA_BIT { param($l) ([uint32]$npcs[$l].Flags -band $SUMMONABLE_BIT) -ne 0 })) {
+            $remainsLeftOut.Add([string]$n.Edid)
+            continue
+        }
+        $race = [string]$pairs[0].Race
+        $name = [string](Name-Of ([string]$d) 0)
+        if (-not $name) { $name = [string]$n.Full }
+        if (-not $name) { $name = 'Ghost' }
+        $table[$d] = [pscustomobject]@{
+            Name  = $name
+            Rank  = $SPIRIT_REMAINS_RANK
+            Yield = (Yield-For $SPIRIT_REMAINS_RANK)
+            Gives = $ghostGives.ToArray()
+        }
+        $detail[$d] = [ordered]@{
+            editorId   = $n.Edid
+            name       = $name
+            nameFrom   = 'the record, or its template chain; a spirit''s remains (#9760)'
+            plugin     = ([string]$d).Substring(([string]$d).IndexOf(':') + 1)
+            definedIn  = $n.SeenIn
+            race       = $(if ($races.Contains($race)) { $races[$race].Edid } else { $race })
+            deathItem  = $ghostDesc
+            deathEdid  = $GHOST_DEATH_ITEM
+            bestValue  = 0
+            rank       = $SPIRIT_REMAINS_RANK
+            couldAlsoBe = ''
+            readFrom   = 'not an animal: every body its traits chain can be leaves ' + $GHOST_DEATH_ITEM + ', so it is a spirit''s remains, ranked by SPIRIT_REMAINS_RANK'
+        }
+        $remains++
+    }
+}
+Ok ("{0} spirits leave remains a Hunter works at {1} (SPIRIT_REMAINS_RANK)" -f $remains, $SPIRIT_REMAINS_RANK)
+if ($remainsLeftOut.Count -gt 0) {
+    Note ("{0} more leave {1} and never lie as a body (Is Ghost or Summonable): {2}" -f $remainsLeftOut.Count, $GHOST_DEATH_ITEM, (($remainsLeftOut | Sort-Object -Unique) -join ', '))
+}
+if ($RANK_ORDER -notcontains $SPIRIT_REMAINS_RANK) { Bad ("SPIRIT_REMAINS_RANK is {0}, which is not one of {1}" -f $SPIRIT_REMAINS_RANK, ($RANK_ORDER -join ', ')) }
+
 Ok ("{0} animals in the table, {1} left out and listed" -f $table.Count, $skipped.Count)
+Note ("{0} of them also give a part no death item holds (BODY_EXTRAS)" -f $extrasGiven)
 if ($several -gt 0) {
     Note ("{0} of them take their traits from a levelled list and could be one of several bodies; each row is the least of what it can be" -f $several)
 }
 if ($partlyCertain -gt 0) {
-    Note ("{0} of those lists can also spawn a body whose death item gives nothing for certain; the row is the least of the ones that do give something, and before 20 September every one of these bases was dropped from the table altogether" -f $partlyCertain)
+    Note ("{0} of those lists can also spawn a body whose death item gives no part of a body; the row is the least of the ones that do give something, and before 20 September every one of these bases was dropped from the table altogether" -f $partlyCertain)
 }
 Note ("{0} of them are called what the record their Use Base Data bit points at is called, which is the name the game shows over them" -f $namedByTemplate)
 Note ("{0} of them have no name of their own or in their template chain and are called what their race record calls them" -f $namedByRace)
@@ -1561,7 +1803,7 @@ if ($skipped.Count -gt 0) {
 # the whole spread, so the bands above can be moved against real numbers
 $values = @{}
 foreach ($d in $table.Keys) {
-    $v = [long]$detail[$d].bestValue
+    $v = [double]$detail[$d].bestValue
     if (-not $values.ContainsKey($v)) { $values[$v] = 0 }
     $values[$v] = $values[$v] + 1
 }
@@ -1723,8 +1965,16 @@ $jsonEol = $Eol
 function Gives-Json($gives) {
     $parts = New-Object 'System.Collections.Generic.List[string]'
     foreach ($g in $gives) {
+        # chance only where it is less than every body, so the rows that
+        # give for certain read as they always did
+        $often = ''
+        if ([int]$g.Chance -lt 100) { $often = ', "chance": ' + [int]$g.Chance }
+        # rank only on a part that asks more of the Hunter than its body
+        # does (BODY_EXTRAS, #9760)
+        $least = ''
+        if ($g.PSObject.Properties['Rank'] -and [string]$g.Rank) { $least = ', "rank": ' + (JsonStr ([string]$g.Rank)) }
         $parts.Add('{ "item": ' + (JsonStr ([string]$g.Desc)) + ', "name": ' + (JsonStr ([string]$g.Name)) +
-                   ', "count": ' + [int]$g.Count + ' }')
+                   ', "count": ' + [int]$g.Count + $often + $least + ' }')
     }
     return '[' + ($parts -join ', ') + ']'
 }
@@ -1737,9 +1987,9 @@ $docLines.Add('  "language": ' + (JsonStr $LANGUAGE) + ',')
 $docLines.Add('  "animalsAre": ' + (JsonStr ('an NPC whose race, followed through the template while the Use Traits bit is set, carries the keyword ' +
     $ANIMAL_KEYWORD + '. No race in this build carries that and ' + $PERSON_KEYWORD + ' both. Reading RNAM straight off the record instead would call ' +
     $naiveAnimals + ' records animals, ' + $naiveWrong + ' of which are not.')) + ',')
-$docLines.Add('  "yieldIs": ' + (JsonStr ('what the death item list in INAM gives for certain: its items, following a sublist only while that sublist' +
-    "'" + 's chance of giving nothing, LVLD, is zero. A sublist with a chance in it is a chance and not a yield, which is what keeps the treasure lists a chest draws from out of the table.')) + ',')
-$docLines.Add('  "rankedBy": ' + (JsonStr 'the gold value of the best thing the body gives, the thresholds in RANK_BANDS at the top of the script') + ',')
+$docLines.Add('  "yieldIs": ' + (JsonStr ('what the death item list in INAM gives: its items, following a sublist that may give nothing (LVLD) only when every item it can reach is an ingredient or carries one of ' +
+    ($BODY_PART_KEYWORDS -join ', ') + ', which keeps the treasure lists a chest draws from out of the table. A thing that does not come off every body carries chance, in hundredths, read from LVLD and from LVLF (Use All, and Calculate For Each Item In Count).')) + ',')
+$docLines.Add('  "rankedBy": ' + (JsonStr 'the gold value of the best thing the body gives, times the share of bodies it comes off, against the thresholds in RANK_BANDS at the top of the script') + ',')
 $docLines.Add('  "yield": ' + (JsonStr ('four pairs, novice first: the least and the most of EACH thing the body gives that a hunter of that rank takes. ' +
     'A pair of zeroes means that rank may not work that body at all. The same shape as the ore table and the salt quarry, which gives randInt(1, 1 + tier).')) + ',')
 $docLines.Add('  "ranks": {')
@@ -1798,7 +2048,7 @@ foreach ($d in $detail.Keys) {
     $docLines.Add('    ' + (JsonStr ([string]$d)) + ': {')
     $fields = New-Object 'System.Collections.Generic.List[string]'
     foreach ($f in $v.Keys) {
-        if ($f -eq 'bestValue') { $fields.Add('      "' + $f + '": ' + [long]$v[$f]) }
+        if ($f -eq 'bestValue') { $fields.Add('      "' + $f + '": ' + ([double]$v[$f]).ToString([Globalization.CultureInfo]::InvariantCulture)) }
         else { $fields.Add('      "' + $f + '": ' + (JsonStr ([string]$v[$f]))) }
     }
     $docLines.Add(($fields -join (',' + $jsonEol)))

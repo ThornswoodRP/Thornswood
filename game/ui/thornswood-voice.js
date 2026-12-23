@@ -171,12 +171,16 @@
     try {
       var css = document.createElement('style');
       css.textContent = [
-        '#thornswood-mic{position:fixed;left:50%;bottom:74px;transform:translateX(-50%);',
-        'z-index:2147483646;pointer-events:none;display:flex;flex-direction:column;',
-        'align-items:center;gap:3px;font:600 12px/1 "Segoe UI",system-ui,sans-serif;',
+        // The approved HUD drawing's place and sizes, drawn at 1280 by 720.
+        // Beneath our panels (2147483000 and up), with the look prompt (#1739):
+        // it was over them, so it was drawn on top of an open menu.
+        '#thornswood-mic{--p:min(calc(100vw / 1280),calc(100vh / 720));',
+        'position:fixed;left:50%;top:calc(100vh - 80 * var(--p));transform:translateX(-50%);',
+        'z-index:2147482900;pointer-events:none;display:flex;flex-direction:column;',
+        'align-items:center;gap:calc(2 * var(--p));font:600 max(12px,calc(12 * var(--p)))/1 "Segoe UI",system-ui,sans-serif;',
         'letter-spacing:.14em;text-transform:uppercase;transition:opacity .18s ease}',
         '#thornswood-mic .tw-word{text-shadow:0 1px 3px rgba(0,0,0,.95)}',
-        '#thornswood-mic svg{display:block;filter:drop-shadow(0 1px 3px rgba(0,0,0,.95))}',
+        '#thornswood-mic svg{display:block;width:calc(13 * var(--p));height:calc(17 * var(--p));filter:drop-shadow(0 1px 3px rgba(0,0,0,.95))}',
         // Only while a voice is actually going out. A resting indicator that
         // pulses is an indicator you stop seeing.
         '#thornswood-mic.tw-live svg{animation:twPulse 1.15s ease-in-out infinite}',

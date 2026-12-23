@@ -262,6 +262,10 @@ sat in the fork unused (issue #1200). On 29 September the pin and both
 records were put back on one commit, `1a2e5995`, built together, and "One
 engine" below has kept them on one commit since.
 
+Recording one build twice is the same: neither record holds the time it was
+written (issue #4600), so a second `engine.yml` run over the same build of the
+fork hands back the same two records.
+
 So the recorded binaries stay unless the engine changed:
 
 - To prove the toolchain builds, copy `build\dist` to

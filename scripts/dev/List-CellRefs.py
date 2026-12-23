@@ -17,11 +17,13 @@ WHY (#1387). Patrick, 22 October 2026, A: College study is taken at a study
 desk in the College halls. Where a desk can stand in each hall, and which
 desk mesh the game has, are in the plugins, not in this repository: this is
 the measurement the desk's placement starts from. The load order is the one
-the commit records, records/load-order.json, which the servers run (#5191),
-and each plugin is found the way Build-StationSites.py finds it
-(own_plugins.plugin_path: Thornswood's own plugins from game/content). It
-was game/data/last-plugin.json's until #7483: that file is built content,
-out of git since #5191, so on the box, where the gate's List-GameData runs
+--plugins lists, which is the server's own when the gate's List-GameData runs
+this: a server runs the order of its last release, and main's record can
+already be another (#9912). Without --plugins it is the one the commit
+records, records/load-order.json (#5191). Each plugin is found the way
+Build-StationSites.py finds it (own_plugins.plugin_path: Thornswood's own
+plugins from game/content). The order was game/data/last-plugin.json's until
+#7483: that file is built content, out of git since #5191, so on the box, where the gate's List-GameData runs
 this from a commit, it was not there and the lister stopped on
 FileNotFoundError.
 
@@ -38,7 +40,12 @@ every reference of that worldspace standing within <reach> units of x, y
 (measured flat, z is printed), with what turns it on or off: "disabled" when
 it starts disabled, and "parent" with the reference whose state it follows
 (its enable parent, XESP), "opposite" when it is on while that one is off,
-and the parent's own record. Each line also says "server": whether the game
+and the parent's own record. A reference more than one plugin carries
+prints "copies" (#9524): each plugin's own copy in load order, with where it
+puts it and whether it deletes it, starts it off or gives it a parent, so
+which plugin moved a thing or switched it is read from the plugins. A door
+prints "teleport" (#9523): the door it leads to, the spot it puts you on
+and the way you face there, in degrees. Each line also says "server": whether the game
 server keeps that reference itself (a base type it takes, the list in the
 fork's WorldState::AttachEspmRecord) and so skips it when it starts
 disabled, or leaves it to the game on each machine. A fire that does not
@@ -48,6 +55,12 @@ memory: off from the start, waiting on a parent, or kept by the server.
 names: --near 138ce:Skyrim.esm,0,0,9999 lists all of Morthal's inn. A
 locked reference prints "lock" (its level and key) and an owned one
 "owner" (#9508), so the chests a tester found shut can be named.
+What works a reference is printed too (#9928), so a way through a dungeon
+can be followed from the records: "activatedBy", the references whose
+activation activates it, each with its delay in seconds; "links", the
+references it is linked to, each with its keyword or null; and "scripts",
+the scripts put on this placement with the values given there. The scripts
+of its base are the Records lister's.
 A plugin whose name has spaces is written with _ for each on the deploy
 gate's line, which splits on spaces (#9547): --near
 23cd0:Populated_Cities_Towns_Villages_Legendary.esp,0,0,9999 is the cellar
@@ -115,6 +128,7 @@ def key_of(desc, names=()):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', default=os.environ.get('THORNSWOOD_DATA') or r'C:\Thornswood\Game\Data')
+    ap.add_argument('--plugins', default='', help="the game's plugin list (plugins.txt); the order the commit records without it")
     ap.add_argument('--cell', action='append', default=[], help='an interior cell, as <hex id>:<plugin>')
     ap.add_argument('--bases', default='', help='a regular expression over base records\' EDID')
     ap.add_argument('--near', default='', help='<world hex id>:<plugin>,<x>,<y>,<reach>: references outdoors near a spot')
@@ -137,7 +151,11 @@ def main():
         if not m:
             print('STOP. --near is <world hex id>:<plugin>,<x>,<y>,<reach>, as 1a26f:Skyrim.esm,29255,-1992,2500')
             return 2
-    lo = json.load(io.open(os.path.join(ROOT, 'records', 'load-order.json'), encoding='utf-8'))['loadOrder']
+    if args.plugins:
+        lo = own_plugins.load_order(args.plugins)
+    else:
+        with io.open(os.path.join(ROOT, 'records', 'load-order.json'), encoding='utf-8') as fh:
+            lo = json.load(fh)['loadOrder']
     if args.near:
         near = (key_of(m.group(1), lo), float(m.group(2)), float(m.group(3)), float(m.group(4)), m.group(1))
     order = [(own_plugins.plugin_path(args.data, n), n) for n in lo]
@@ -203,10 +221,55 @@ def main():
     return 0
 
 
+def placed_scripts(pl, b):
+    """[(script, [(property, value)])] of a placed reference's VMAD, which has
+    no fragments after its scripts. An object's value is its key; the rest
+    are the values themselves. A property type or an end that is not the
+    game's layout stops the lister, so a misread is never printed."""
+    version, form, count = struct.unpack_from('<hhH', b, 0)
+    at = [6]
+
+    def take(fmt):
+        out = struct.unpack_from('<' + fmt, b, at[0])
+        at[0] += struct.calcsize('<' + fmt)
+        return out if len(out) > 1 else out[0]
+
+    def text():
+        n = take('H')
+        at[0] += n
+        return b[at[0] - n:at[0]].decode('latin-1')
+
+    def thing():
+        fid = take('HhI')[2] if form == 2 else take('IhH')[0]
+        return pl.key(fid) if fid else None
+
+    kinds = {1: thing, 2: text, 3: lambda: take('i'), 4: lambda: round(take('f'), 4), 5: lambda: bool(take('B'))}
+    scripts = []
+    for _ in range(count):
+        name = text()
+        if version >= 4:
+            take('B')
+        values = []
+        for _ in range(take('H')):
+            prop, kind = text(), take('B')
+            if version >= 4:
+                take('B')
+            if kind % 10 not in kinds or kind > 15:
+                raise ValueError('%s has a property of type %d on a placed reference' % (name, kind))
+            read = kinds[kind % 10]
+            values.append((prop, [read() for _ in range(take('I'))] if kind > 10 else read()))
+        scripts.append((name, values))
+    if at[0] != len(b):
+        raise ValueError('a placed reference\'s scripts read to %d of %d bytes' % (at[0], len(b)))
+    return scripts
+
+
 def ref_record(pl, p, size, flags):
-    """NAME, DATA's position, XSCL, XESP (parent, opposite), XLOC (lock) and
-    XOWN (owner) of one REFR or ACHR."""
+    """NAME, DATA's position, XSCL, XESP (parent, opposite), XLOC (lock),
+    XOWN (owner), XAPR (what activates it), XLKR (links) and VMAD (scripts)
+    of one REFR or ACHR."""
     base, pos, scale, parent, opposite, lock, owner = None, None, 1.0, None, False, None, None
+    activated_by, links, vmad, teleport = [], [], None, None
     for t, b in wb.subs(pl.body(p, size, flags)):
         if t == b'NAME':
             base = pl.key(struct.unpack_from('<I', b)[0])
@@ -223,8 +286,22 @@ def ref_record(pl, p, size, flags):
             lock = dict(level=b[0], key=pl.key(key) if key else None)
         elif t == b'XOWN' and len(b) >= 4:
             owner = pl.key(struct.unpack_from('<I', b)[0])
+        elif t == b'XAPR' and len(b) >= 8:
+            activated_by.append((pl.key(struct.unpack_from('<I', b)[0]), round(struct.unpack_from('<f', b, 4)[0], 3)))
+        elif t == b'XLKR' and len(b) >= 4:
+            # A keyword then the reference, or the reference alone.
+            ids = struct.unpack_from('<%dI' % (len(b) // 4), b)
+            links.append((pl.key(ids[0]) if len(ids) > 1 and ids[0] else None, pl.key(ids[min(1, len(ids) - 1)])))
+        elif t == b'XTEL' and len(b) >= 28:
+            # A door's teleport: the door it leads to and the spot it puts
+            # you on, x y z then the turn in radians (#9523).
+            to = struct.unpack_from('<6f', b, 4)
+            teleport = (pl.key(struct.unpack_from('<I', b)[0]), to)
+        elif t == b'VMAD':
+            vmad = b
     return dict(base=base, pos=pos, scale=scale, flags=flags, parent=parent, opposite=opposite,
-                lock=lock, owner=owner, by=pl.name)
+                lock=lock, owner=owner, activated_by=activated_by, links=links, teleport=teleport,
+                scripts=lambda: placed_scripts(pl, vmad) if vmad else [], by=pl.name)
 
 
 def walk_refs(plugins, keep):
@@ -253,6 +330,47 @@ def walk_refs(plugins, keep):
     return refs
 
 
+def copies_of(plugins, keys):
+    """Every plugin's own copy of each reference in keys, in load order: where
+    it puts it, and whether it deletes it, starts it off or ties it to a
+    parent (#9524). The winning record says only where the last plugin left
+    a reference; a fire that floats where a mod took its stand away is read
+    from the copies before it, which say which plugin moved or switched it."""
+    copies = {k: [] for k in keys}
+    for pl in plugins:
+        def visit(tag, p, size, flags, fid, w, cell, pl=pl):
+            if tag not in (b'REFR', b'ACHR'):
+                return
+            k = pl.key(fid)
+            if k not in copies:
+                return
+            r = ref_record(pl, p, size, flags)
+            c = {'by': pl.name, 'pos': [round(v, 1) for v in r['pos'][:3]] if r['pos'] else None}
+            if r['teleport']:
+                c['teleport'] = {'door': r['teleport'][0], 'to': [round(v, 1) for v in r['teleport'][1][:3]]}
+            if flags & DELETED:
+                c['deleted'] = True
+            if flags & DISABLED:
+                c['disabled'] = True
+            if r['parent']:
+                c['parent'] = r['parent']
+                if r['opposite']:
+                    c['opposite'] = True
+            copies[k].append(c)
+        pl.walk(visit, tops={b'WRLD', b'CELL'})
+    return copies
+
+
+def named(world, c):
+    """A copy as printed: the references it names written as ids."""
+    c = dict(c)
+    if c.get('parent'):
+        c['parent'] = world.desc(c['parent'])
+    if c.get('teleport'):
+        c['teleport'] = dict(c['teleport'], door=world.desc(c['teleport']['door']))
+    return c
+
+
 def describe(world, k, r):
     b = world.bases.get(r['base']) if r['base'] else None
     out = {'ref': world.desc(k), 'base': world.desc(r['base']) if r['base'] else None,
@@ -273,6 +391,23 @@ def describe(world, k, r):
                        'key': world.desc(r['lock']['key']) if r['lock']['key'] else None}
     if r.get('owner'):
         out['owner'] = world.desc(r['owner'])
+    # Where a door leads (#9523: a door that puts you in the low-detail world).
+    if r.get('teleport'):
+        door, to = r['teleport']
+        out['teleport'] = {'door': world.desc(door), 'to': [round(v, 1) for v in to[:3]],
+                           'turn': round(math.degrees(to[5]), 1)}
+    # What works it (#9928).
+    if r.get('activated_by'):
+        out['activatedBy'] = [{'ref': world.desc(k), 'after': delay} for k, delay in r['activated_by']]
+    if r.get('links'):
+        out['links'] = [{'keyword': world.desc(kw) if kw else None, 'ref': world.desc(k)} for kw, k in r['links']]
+    # Read here and not for every reference of the load order, when only a few
+    # are printed.
+    scripts = r['scripts']() if r.get('scripts') else []
+    if scripts:
+        def said(v):
+            return [said(x) for x in v] if isinstance(v, list) else world.desc(v) if isinstance(v, tuple) else v
+        out['scripts'] = {name: {prop: said(v) for prop, v in values} for name, values in scripts}
     return out
 
 
@@ -293,10 +428,15 @@ def list_near(plugins, world, near):
     parents = {r['parent'] for r in refs.values() if r['parent']} - set(refs)
     found = walk_refs(plugins, lambda k, w, r: k in parents) if parents else {}
     order = sorted(refs, key=lambda k: (refs[k]['pos'][0] - x) ** 2 + (refs[k]['pos'][1] - y) ** 2)
+    copies = copies_of(plugins, set(refs))
     for k in order:
         r = refs[k]
         out = describe(world, k, r)
         out['away'] = round(((r['pos'][0] - x) ** 2 + (r['pos'][1] - y) ** 2) ** 0.5)
+        # More than one plugin carries it: each copy, so what moved it or
+        # switched it is read and not guessed.
+        if len(copies[k]) > 1:
+            out['copies'] = [named(world, c) for c in copies[k]]
         if r['parent']:
             out['parent'] = world.desc(r['parent'])
             if r['opposite']:

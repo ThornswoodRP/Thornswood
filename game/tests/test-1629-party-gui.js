@@ -20,6 +20,7 @@
 const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 function read(...bits) {
   return fs.readFileSync(path.join(REPO_DIR, ...bits), 'utf8').split(CR).join('');
@@ -121,7 +122,7 @@ function rig(opts) {
     'function arrangePress() { return false; }\n' +
     'function deliverPress() { return false; }\n' +
     'function robPress() { return false; }\n' +
-    'function returnFromHallWalk() { return false; }\n' +
+    'function returnFromHallWalk() { return false; } function giveUpPress() { return false; }\n' +
     'function boxPress() { return false; }\n' +
     'function boardPress() { return false; }\n' +
     'function driverPress() { return false; }\n' +
@@ -207,7 +208,7 @@ function world() {
   const store = {};
   const said = [];
   const g = {};
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') {
@@ -223,7 +224,7 @@ function world() {
       store[id][key] = v;
     },
     lookupEspmRecordById: function () { return null; }
-  };
+  });
   function run(block) {
     new Function('require', 'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
       'guard', 'say', 'notify', 'Math', 'Number', 'String', 'Object', 'Array',
@@ -378,7 +379,7 @@ if (social && trade && branch) {
   yes('P2 Kick, Lead and Disband are drawn for the leader only',
       /!m\.me && iLead/.test(p) && /iLead \? '<button data-do="disband">Disband<\/button>'/.test(p));
   yes('P3 the panel says how many of them are here with you',
-      /data\.together/.test(p) && /of them are here with you/.test(p));
+      /With you: ' \+ data\.together/.test(p));
   yes('P4 the panel\'s own words never say /party', !/<div class="none">[^<]*\/party/.test(panel));
 
   const partyMd = read('docs', 'systems', 'party.md');

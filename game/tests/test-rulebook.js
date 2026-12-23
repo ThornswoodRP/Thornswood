@@ -189,36 +189,21 @@ if (pageLit && classesLit && profLit && treeLit && schoolsM) {
 
   // ------------------------------------------------------------- the tree
   {
-    const offered = [];
-    (PAGE.tree.rows || []).forEach(function (row) {
-      (row.subs || []).forEach(function (s) { offered.push(row.key + '.' + s.key); });
-    });
     /*
-      The panel's own rows are Body's. Combat, Magic and Stealth (#9823) are
-      drawn from the server's treeBranches and keep no copy here, so Body is
-      what the two lists must agree on, and the panel must draw the rest from
-      the server.
+      The pages keep no list of skills: the Skill tree and creation draw the
+      server's treeBranches (#9823), so there is nothing to disagree.
     */
-    const server = [];
-    Object.keys(TREE).forEach(function (branch) {
-      if (TREE[branch].branch !== 'Body') { return; }
-      Object.keys(TREE[branch].skills || {}).forEach(function (s) { server.push(branch + '.' + s); });
+    yes('the page carries no skill tree of its own', !PAGE.tree);
+    const groups = Object.keys(TREE), names = ['Body', 'Combat', 'Magic', 'Stealth'];
+    yes('Body is fifteen skills across three groups',
+        groups.filter(function (b) { return TREE[b].branch === 'Body'; }).length === 3 &&
+        groups.filter(function (b) { return TREE[b].branch === 'Body'; }).reduce(function (n, b) { return n + Object.keys(TREE[b].skills || {}).length; }, 0) === 15);
+    yes('every group is under one of the four branches',
+        groups.length > 3 && groups.every(function (b) { return names.indexOf(TREE[b].branch) >= 0; }));
+    const drawers = ['thornswood-menu-tree.js', 'thornswood-creation.js'].filter(function (f) {
+      return !/\btreeBranches\b/.test(fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', f), 'utf8'));
     });
-
-    const extra = offered.filter(k => server.indexOf(k) === -1);
-    const missing = server.filter(k => offered.indexOf(k) === -1);
-    yes('every skill the panel offers exists on the server' +
-        (extra.length ? ' (' + extra.join(', ') + ')' : ''), extra.length === 0);
-    yes('and every skill the server has is offered' +
-        (missing.length ? ' (' + missing.join(', ') + ')' : ''), missing.length === 0);
-    yes('Body is fifteen skills across three groups, which is what the panel says',
-        server.length === 15 &&
-        Object.keys(TREE).filter(function (b) { return TREE[b].branch === 'Body'; }).length === 3);
-    const others = Object.keys(TREE).filter(function (b) { return TREE[b].branch !== 'Body'; });
-    yes('every other group names a tab the panel has, and the panel draws them from the server (#9823)',
-        others.length > 0 &&
-        others.every(function (b) { return ['Combat', 'Magic', 'Stealth'].indexOf(TREE[b].branch) >= 0; }) &&
-        /function serverBranchRows\(/.test(page) && /mine\.treeBranches/.test(page));
+    yes('and both pages that draw it read the server\'s' + (drawers.length ? ' (not: ' + drawers.join(', ') + ')' : ''), drawers.length === 0);
   }
 
   // ------------------------------------- and a refusal is a refusal, not a swap

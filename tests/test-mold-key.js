@@ -36,6 +36,7 @@
 const REPO_DIR = require('path').join(__dirname, '..'); // the tests are in tests\, the repository is one folder up
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 
@@ -251,7 +252,7 @@ function client(opt) {
     'const MOLD_NAME = keyName(MOLD_KEY);',
     'const FRIEND_KEY = 21, CHAT_KEY = 28, ESC = 1;',
     'const mainKey = function (code) { return code; }, creationPress = function () { return false; };',
-    'function returnFromHallWalk() { return false; }',
+    'function returnFromHallWalk() { return false; } function giveUpPress() { return false; }',
     'const COMMAND_KEY = 53; function commandKeyPressed() { }',
     'let keysSeen = 0, sawAnyKey = true;',
     'function busyMenuOpen() { return busyMenuOpenNow(); }',
@@ -541,7 +542,8 @@ try {
 const PIECES_GM = {
   idOf: liftFrom(gm, 'function idOf(descriptor) {', ''),
   holdsNamed: liftFrom(gm, 'function holdsNamed(actorId, baseDesc, label) {', '  '),
-  keyLabel: liftLine(gm, 'function keyLabel(building) {'),
+  lockCuts: 'var lockCuts = {}, givenNames = {};\n',
+  keyLabel: liftFrom(gm, 'function keyLabel(building) {', '  '),
   moldLabel: liftLine(gm, 'function moldLabel(building, no) {'),
   liveMold: liftFrom(gm, 'function liveMold(building) {', '  '),
   pressedMold: liftFrom(gm, 'function pressedMold(building, no) {', '  '),
@@ -555,6 +557,8 @@ const PIECES_GM = {
   blankMoldAfter: liftFrom(gm, 'function blankMoldAfter(inv) {', '  '),
   holderOf: liftFrom(gm, 'function holderOf(building) {', '  '),
   nameOf: liftFrom(gm, 'function nameOf(building) {', '  '),
+  lapsesAt: liftFrom(gm, 'function lapsesAt(c) {', '  '),
+  shippedName: liftFrom(gm, 'function shippedName(building) {', '  '),
   placeOf: liftFrom(gm, 'function placeOf(building) {', '  '),
   holdOfBuilding: liftFrom(gm, 'function holdOfBuilding(building) {', '  '),
   buildingOf: liftFrom(gm, 'function buildingOf(doorDesc) {', '  '),
@@ -642,7 +646,7 @@ function engine(opt) {
       return e.baseId === ids[MOLD_DESC] && e.name === label;
     }).length;
   };
-  E.mp = {
+  E.mp = standInEngine({
     getIdFromDesc: function (d) {
       if (!Object.prototype.hasOwnProperty.call(ids, d)) { throw new Error('no such file'); }
       return ids[d];
@@ -692,7 +696,7 @@ function engine(opt) {
       found.forEach(function (id) { arr.push(id); });
       return arr;
     }
-  };
+  });
   E.native = require('./mold-inventory-fixture')(E);
   return E;
 }

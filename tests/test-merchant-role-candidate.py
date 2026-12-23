@@ -189,6 +189,40 @@ class CandidateTrustTests(unittest.TestCase):
                     candidate.pr_sources(roles, manifest, 'a' * 40)
             roles.derive.assert_not_called()
 
+    def test_pr_sources_read_the_laid_recipes_as_this_change_cuts_them(self):
+        # #9760: the laid recipe table was built from the old cut list, so a
+        # recipe this change cuts read there as an open one, and the
+        # derivation refused the change for cutting an open recipe.
+        head_cut = {'items': [{'id': 'a:X.esp', 'disposition': 'cut'}, {'id': 'b:X.esp', 'disposition': 'thalmor'},
+                              {'id': 'gone:X.esp', 'disposition': 'cut'}]}
+        laid_cut = {'items': []}
+        laid_recipes = {'recipes': {'a:X.esp': {'owner': 'Smith'}, 'b:X.esp': {'owner': 'Tailor'},
+                                    'c:X.esp': {'owner': 'Cook'}}}
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            laid = {'game/data/cut-items.json': json.dumps(laid_cut).encode(),
+                    'game/data/recipes.json': json.dumps(laid_recipes).encode(),
+                    candidate.CATALOGUE: json.dumps({'records': {'r': 1}}).encode()}
+            for rel, data in laid.items():
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                (root / rel).write_bytes(data)
+            manifest = {'files': {rel: hashlib.sha256(data).hexdigest() for rel, data in laid.items()}}
+
+            def git(*args):
+                if args[0] == 'diff':
+                    return b'game/data/cut-items.json\n'
+                if args == ('show', 'HEAD:game/data/cut-items.json'):
+                    return json.dumps(head_cut).encode()
+                raise AssertionError('unexpected git call ' + repr(args))
+            seen = []
+            roles = SimpleNamespace(INPUTS=('game/data/recipes.json', 'game/data/cut-items.json'),
+                                    derive=lambda recipes, cuts, records: seen.append(recipes))
+            with mock.patch.object(candidate, 'ROOT', root), mock.patch.object(candidate, 'git', side_effect=git):
+                candidate.pr_sources(roles, manifest, 'a' * 40)
+        self.assertEqual(seen, [{'recipes': {'a:X.esp': {'owner': 'Smith', 'book': 'cut'},
+                                             'b:X.esp': {'owner': 'Tailor', 'roll': 'remnant'},
+                                             'c:X.esp': {'owner': 'Cook'}}}])
+
 
 if __name__ == '__main__':
     unittest.main()

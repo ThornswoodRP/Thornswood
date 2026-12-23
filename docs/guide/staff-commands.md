@@ -22,7 +22,9 @@ Press Enter to open the game's chat box. Type `/help` or `/commands` to see the 
 - [The world and the company](#the-world-and-the-company)
 - [Fishing spots](#fishing-spots)
 - [Test progression](#test-progression)
+- [Groups and hold offices](#groups-and-hold-offices)
 - [Guild work](#guild-work)
+- [Watching, and the staff pages](#watching-and-the-staff-pages)
 - [Crafting](#crafting)
 - [Somebody down](#somebody-down)
 - [Keeping order](#keeping-order)
@@ -180,6 +182,7 @@ A steward runs `/evict`, `/rent` and `/stall end` in their own hold only; staff 
 | Command | What it does |
 | --- | --- |
 | `/evict`, `/rent <gold>`, `/rent -`, `/rent paid <profile> <gold>` | Ends the claim on the door opened in the last minute, sets its rent, takes the rent off, or marks rent paid, at any building. Logged for staff (#2551). Evict, Set rent, No rent and Rent paid on the Office tab of the Esc menu send them |
+| `/board reopen <hold> <n> <at>` | Puts a bounty somebody has taken back up on a notice board, at the board. A Guard or Steward of the hold can too. Put it back up, under Taken bounties on the board, sends it (#9817) |
 | `/furniture` and its presses | Arranges the furniture in a held building somebody else holds, from inside it, and picks up anybody's bedroll left out of doors. X in the inventory opens the panel, and its buttons send the rest. Each change is proved and logged (#2679) |
 | `/stall end` | Ends somebody's keeping of a market stall, logged. End this claim on the stall's panel sends it (#3160) |
 | `/cart staff`, `/cart draft`, `/cart confirm <base>`, `/cart add <stop>`, `/cart bring <cart>` | The cart stops and roads: opens them, drafts and confirms a change, puts a new cart at a stop, and brings in a cart on the road. Cart stops and roads on the Office tab of the Esc menu opens them (#3158) |
@@ -217,6 +220,15 @@ Staff. Typed in chat.
 
 `/rankup`, `/setclass` and `/setprofession` change ranks, a class or a profession through the same rules play uses. Playtesters use them on themselves on Dev and Main; admins add `for <person>`. Examples are on [Testing progression](../systems/testing-progression.md).
 
+## Groups and hold offices
+
+Nothing is typed. Both are in the Esc menu, under Staff.
+
+| Sent by | What it does |
+| --- | --- |
+| `/group-v1` | Groups: every business and faction, with their own pages. [Factions](../systems/factions.md) says what each page does. |
+| `/office` | Courts, under Staff in the Esc menu: names or removes a hold's Court, Steward and Guards. [Offices](../systems/offices.md) says who holds each. |
+
 ## Guild work
 
 Staff. Typed in chat.
@@ -224,8 +236,17 @@ Staff. Typed in chat.
 | Command | What it does |
 | --- | --- |
 | `/book reward <good>`, `/book reward <good> <gold>`, `/book reward <good> start` | Reads, sets or puts back on its starting price what a good pays each in guild commissions (#6180). Name the good as the panel does, or by its record: `/book reward fur boots 12`, `/book reward 86983:Skyrim.esm 9`. Work already taken keeps the pay it was taken at. A hold's submitted price list still sets only what its traders buy and sell |
-| `/questsettings leave <seconds>`, `/questsettings pay <quest-id> <gold> <new or live>` | Admins set the wait after leaving guild work and the reward for a kill job. `new` preserves existing terms; `live` changes current and future agreements within their reward caps. |
-| `/event-v1` | Staff manage approved events, review signups, close registration and award exact catalogue items from the Events panel. Sent by the panel, never typed. |
+| `/questsettings leave <seconds>`, `/questsettings pay <quest-id> <gold> <new or live>` | Sets the wait after leaving guild work and the reward for a kill job; the Quests page of the Esc menu has both. `new` preserves existing terms; `live` changes current and future agreements within their reward caps. |
+| `/event-v1` | Staff approve, start, change and cancel [events](../systems/events.md), put on their own, and give the reward to who came, from the Events page. Sent by the panel, never typed. |
+
+## Watching, and the staff pages
+
+Staff.
+
+| Command | What it does |
+| --- | --- |
+| `/spectate #<character number>` | Watches a character from their own view, with your microphone and chat shut until you press Stop spectating or close the menu. Also a button on Staff, People, Online |
+| `/staffpage` | How the pages under Staff, People, and World, Notice boards, ask the server for what they show and make their changes. Sent by those pages, never typed |
 
 ## Crafting
 
@@ -233,7 +254,7 @@ Staff.
 
 | Command | What it does |
 | --- | --- |
-| `/craftstaff pick`, `raise`, `recipe`, `recipes`, `give` | The crafting card on the Office tab of the Esc menu (#3167): picks somebody in the world, raises one of their ranks one step, checks why an owned recipe or kept smelt is stuck for them (unowned recipes are outside the check), and gives back an item with a count and a reason. Never on yourself for `raise` and `give`. Sent by the card's buttons, never typed |
+| `/craftstaff pick`, `raise`, `recipe`, `recipes`, `give` | Behind Staff, People, Progression and Give back on the Esc menu (#3167): raises one of somebody's ranks one step, checks why an owned recipe or kept smelt is stuck for them (unowned recipes are outside the check), and gives back an item with a count and a reason. Never on yourself for `raise` and `give`. Over the limit (1,000 gold, which the Council changes on Give back) a gift waits for a yes from the Council. Sent by the pages' buttons, never typed |
 
 ## Somebody down
 
@@ -243,7 +264,9 @@ Staff.
 | --- | --- |
 | `/downstaff up`, `wake`, `hold`, `run`, `minutes` | Who is down, on the Office tab of the Esc menu (#6409): everybody down in the world, where, the time left and who put them down. Stand up, Wake now (asked twice), Hold the clock while the question is asked and Let the clock run, never on your own down; and the downed minutes, 1 to 30, for the next person to go down, kept by the server with no release. Staff in the world are told when a person puts somebody down. Sent by the card's buttons, never typed |
 | `/menustaff view`, `save`, `reset` | The XP and Needs tabs of the Esc menu and Council-only Server health: how fast each class and profession ranks, the work each rank needs, study, how fast rest runs down, what work costs in rest and how much each place gives back. Save asks the server to keep what was typed; a page drawn before somebody else's save is refused, and Draw again shows the newer numbers. Each save is in the staff log. Sent by the tab's buttons, never typed |
-| `/staffworld <tab> <action>` | Opens the authorized Staff World panels. The season and announcement controls send their confirmed actions to the current realm. |
+| `/staffguild <action>` | What the Merchant's Guild page of the Esc menu (Staff, Economy) sends: the guild traders' purses, wares and prices, and what guild work pays. Use the page. |
+| `/staffquests <action>` | What the Quests page of the Esc menu (Staff, Content) sends: the guild quests, and the editor for the ones staff write. Use the page. |
+| `/staffworld <tab> <action>` | What the pages under Staff, World in the Esc menu send. Time and weather sets how fast the day goes, the time, the season, how cold winter is and the sky over each hold. Spawns sets how many stand in each place and when they are back. Announcements says one thing on Main, on Dev, in Discord and on a banner, now or at a time. |
 
 ## Keeping order
 
@@ -257,6 +280,7 @@ Staff.
 | `/silence <person> [length] [why]` | Stops their voice, what they type, the words above their head and the speaking mark. Takes minutes or the same length forms as `/ban`, such as `30m`, `2h` or `1d`, capped at one day. Defaults to 30 minutes when no length is given; invalid or permanent lengths are refused. Their name stays |
 | `/unsilence <person>` | Lets them speak again |
 | `/kick <person> [why]` | Tells them, then ends their session four seconds later |
+| `/watchtrade <person>` | Admins, or a role given Trade log: opens the trade they are in, to read only, and follows it until it ends or you press Close. The two are not told. Each watch is on the staff record with both names (Patrick, 21 Dec) |
 
 A freeze and a silence are on the person, not only the character staff named (#4640). A silence covers every character of their account on this server. While one of their characters is frozen, any other character of theirs that comes into the world has its session ended with a line telling them to come back on the frozen one and wait. `/unfreeze` or `/unsilence` on any of their characters lifts it, and nobody can lift one on themselves from another of their own characters. Freezes and timed silences are saved before a command reports success. A restart does not renew a silence: its original deadline still applies. A profile number works for `/unfreeze` and `/unsilence` while that person is offline; you cannot release your own restraint.
 
@@ -336,7 +360,7 @@ The game server checks each one again: the rank the site read from Discord and t
 
 ## Restarts
 
-The Council can request a Dev restart from Staff, World, Restart when the box capability is current. The box receives a reason and countdown, and confirms the actual restart and health check in its receipt. `/restart` and `/shutdown` remain unavailable from chat. A developer counts the server down from a machine the VPS knows, with `scripts\vps\Request-Restart.ps1` (the list under [After a pull request is merged](after-a-merge.md)).
+The Council can request a Dev restart from Staff, World, Announcements when the box capability is current. The box receives a reason and countdown, and confirms the actual restart and health check in its receipt. `/restart` and `/shutdown` remain unavailable from chat. A developer counts the server down from a machine the VPS knows, with `scripts\vps\Request-Restart.ps1` (the list under [After a pull request is merged](after-a-merge.md)).
 
 ## In Discord
 

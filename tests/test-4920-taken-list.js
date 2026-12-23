@@ -31,6 +31,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 
 const REPO = path.resolve(__dirname, '..');
 const GM = fs.readFileSync(path.join(REPO, 'game', 'gamemode.js'), 'utf8').replace(/\r\n/g, '\n');
@@ -99,13 +100,13 @@ function load(root) {
   const ctx = { require: require, console: console, log: function (l) { lines.push(String(l)); },
     // Nobody made since: an id on the list is held by no form (#5036), and
     // nobody is in the world.
-    mp: {
+    mp: standInEngine({
       get: function (id, key) {
         if (id === 0 && key === 'onlinePlayers') { return []; }
         throw new Error('Form with id 0x' + id.toString(16) + " doesn't exist");
       },
       getActorsByProfileId: function () { return []; }
-    },
+    }),
     __thornswoodRosterForget: function () { return true; },
     __thornswoodTakeLimit: { forget: function () { return true; } } };
   ctx.globalThis = ctx;

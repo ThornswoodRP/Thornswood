@@ -121,7 +121,7 @@ const n0 = noticesOnDisk();
 yes('C1 a notice: 20 gold leave her pack (' + g0 + ' to ' + gold(BRENNA) + ')', gold(BRENNA) === g0 - 20);
 yes('C1 the notice is on the board, title and body', n0.length === 1 && n0[0].title === 'Lost cat' && n0[0].text === 'Grey, answers to Whiskers' && !n0[0].job);
 yes('C1 and no reward is held on the ledger for a plain notice', (Number(P().funds().windhelm) || 0) === fund0);
-yes('C1 court receives the real default fee share once',w.readPrivate('property.json').dropbox.windhelm.items.find(r=>r.kind==='board-fee').count===10);
+yes('C1 court receives the real default fee share once',w.readPrivate('property.json').courtBook.holds.windhelm.total===10);
 w.moveTo(ALDIS, CITY, by(3000, 0));
 g0 = gold(ALDIS);
 w.say(ALDIS, '/notice Away::from the board');

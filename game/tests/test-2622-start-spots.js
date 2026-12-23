@@ -28,6 +28,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
 const src = fs.readFileSync(SRC, 'utf8').split(String.fromCharCode(13)).join('');
 
@@ -100,7 +101,7 @@ for (const key in INNS) {
         chargenOf: function () { return { stage: 'choosing' }; },
         setChargen: function () {}, closeRaceMenu: function () {}, log: function () {},
         say: function (id, w) { said.push(w); },
-        mp: { set: function (id, k, v) { sets[k] = v; } }
+        mp: standInEngine({ set: function (id, k, v) { sets[k] = v; } })
       };
       vm.createContext(ctx);
       vm.runInContext(src.slice(a, b + 3) + '\nthis.result = arriveAt(255, ' + JSON.stringify(key) + ');', ctx);

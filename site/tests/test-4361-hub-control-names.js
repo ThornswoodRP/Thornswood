@@ -4,24 +4,24 @@
       node site\tests\test-4361-hub-control-names.js
 
   #4361: most of the staff hub's fields were named only by their placeholder,
-  which a screen reader does not take as a name, and the pass, fail and skip
-  buttons under a test did not say which one was chosen. This reads every
-  control the hub ships, in index.html and in the scripts that build the rest
-  of it, and holds:
+  which a screen reader does not take as a name, and the buttons that stay
+  chosen did not say which one was. This runs the hub (hub-page.js), opens
+  every page and every popup it has, reads every control on them, and holds:
 
     A. every input, select, textarea and button has a name a screen reader
-       says: aria-label, aria-labelledby, a <label for> its id, or for a
-       button, words of its own. A placeholder is not a name, and a button
+       says: aria-label, aria-labelledby, a <label> for its id or around it,
+       or for a button, words of its own. A placeholder is not a name, and a button
        whose only content is a mark such as &times; is not either.
     B. a button the script makes with createElement is given words or a label.
-    C. the pass, fail and skip buttons carry aria-pressed: true on the one
-       chosen, false on the others, as drawn and again after a save. Run on
-       the hub's own dressTests and saveResult.
+    C. a button that stays chosen says so, run on the hub itself: the tabs of
+       the inbox carry aria-selected, true on the open one and false on the
+       other, and the marks on a session's logs carry aria-pressed, as drawn
+       and again after a save.
 */
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const vm = require('vm');
+const hubPage = require('../../tests/fixtures/hub-page');
 const { noComments } = require('../../tests/html-comments');
 
 const REPO = process.env.TS_REPO || path.join(__dirname, '..', '..');
@@ -41,62 +41,74 @@ html.replace(/<script src="\/([^"]+)"><\/script>/g, function (m, f) {
 });
 yes('the hub loads its own scripts (' + scripts.join(', ') + ')', scripts.indexOf('site/public/hub.js') >= 0);
 
-// Comments say "<button>" in prose; only code builds controls.
-function code(src, isHtml) {
-  if (isHtml) {
-    // The way the site takes them out (#5640, #5641): again until nothing
-    // changes, and an opener with no end hides the rest.
-    return noComments(src);
-  }
-  return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-}
-
 // ------------------------------------------------------- A. every control --
-function controls(file, src) {
-  const out = [];
-  const re = /<(input|select|textarea|button)\b/g;
-  let m;
-  while ((m = re.exec(src))) {
-    const end = src.indexOf('>', m.index);
-    const tag = src.slice(m.index, end + 1);
-    const line = src.slice(0, m.index).split('\n').length;
-    let inner = '';
-    if (m[1] === 'button') {
-      const close = src.indexOf('</button>', end);
-      inner = close > 0 ? src.slice(end + 1, close) : '';
+/* The control's name as the page gives it, or ''. */
+function nameOf(h, c) {
+  const words = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
+  const said = (c.getAttribute('aria-label') || '').trim() || words(h.id(c.getAttribute('aria-labelledby') || ''));
+  if (said) return said;
+  if (c.tagName === 'BUTTON') return /[A-Za-z]/.test(words(c)) ? words(c) : '';
+  const own = h.all('label').filter((l) => l.contains(c) || (c.id && l.getAttribute('for') === c.id))[0];
+  return words(own);
+}
+const NOW = Date.now(), ID = '333333333333333333';
+const DATA = {
+  linked: [{ id: ID, name: 'Bjorn', profiles: [2002, 2003, 2004] }],
+  records: { bans: { 'p:2003': { active: true, until: 0, why: 'x', by: 'Aela' } }, notes: {}, names: {},
+             pk: { 2004: { at: 1, by: 'Aela', why: 'x', account: ID } } },
+  inbox: [{ id: 'i1', kind: 'bug', title: 'a stuck door', state: 'new', at: NOW, discordId: ID },
+          { id: 'i2', kind: 'idea', title: 'more lanterns', state: 'not doing this', at: NOW }],
+  sessions: [{ session: 'a1', who: ID, name: 'Bjorn', profile: 2002, channel: 'main', start: NOW - 9000, end: NOW, trouble: 'crashed', troubleAt: 'bad', troubleFile: 'crash.log' }]
+};
+const ok = (body) => ({ status: 200, body });
+function site(route, opts) {
+  if (opts.method === 'POST') return ok({ ok: true, row: { id: 'l1' } });
+  if (route.startsWith('/api/session-logs')) return ok({ session: 'a1', sent: { who: ID, at: NOW, bytes: 3 }, client: { 'launcher.log': 'x' }, server: ['y'], chat: [] });
+  if (route === '/api/economy') return ok({ keepDays: 90, servers: { main: { at: NOW, today: '2026-12-22', keepDays: 90, names: {},
+    days: { '2026-12-22': { whiterun: { gathered: { 'wheat:Skyrim.esm': 4 } } } } } } });
+  if (route.startsWith('/api/ledger')) return ok({ rows: [{ server: 'main', at: NOW, kind: 'take', from: null, to: { pid: 2002, name: 'Bjorn', account: ID }, gold: 40, things: [], source: 'a chest', where: 'Riften' }], more: true });
+  if (route === '/api/staff/takeback') return ok({ rows: [] });
+  if (route.startsWith('/api/staff/live')) return ok({ server: 'main', at: NOW, fresh: true, admin: true, asks: [], speakers: [], speakersOk: true,
+    people: [{ pid: 2002, name: 'Bjorn', account: ID, place: 'Riften', cell: 'Riften', health: 9 }, { pid: 2005, name: 'Hulda', place: 'Riften', health: 9 }],
+    log: { ok: true, lines: ['z'], next: 1 }, actions: ['announce', 'look', 'message', 'kick', 'silence', 'teleport', 'give'] });
+  if (route === '/api/gallery/pending') return ok({ pending: [{ name: 'a.png', by: 'Bjorn', at: NOW }] });
+  if (route === '/api/public') return ok({ gallery: [{ name: 'b.png', by: 'Aela' }] });
+}
+/* Every page, and what is pressed on it to open each popup. */
+const OPEN = {
+  '/hub': [], '/uploads': ['[data-galdel="a.png"]'], '/economy': ['[data-hold="whiterun"]'],
+  '/live': ['#liveann', '[data-liveact]', '[data-livelook]'], '/ledger': ['[data-tb]'], '/sessions': ['[data-logs="a1"]'],
+  '/inbox': ['[data-reply="i1"]', '[data-forget="i1"]'],
+  '/linked': ['[data-open="' + ID + '"]', '[data-act="note"]', '[data-act="ban"]', '[data-act="unban"]', '[data-act="pk"]', '[data-act="unpk"]']
+};
+async function everyControl() {
+  const bare = [], kinds = {}, popups = [];
+  let found = 0;
+  const look = (h, where) => ['input', 'select', 'textarea', 'button'].forEach((t) => h.all(t).forEach((c) => {
+    found++; kinds[t] = (kinds[t] || 0) + 1;
+    if (!nameOf(h, c)) bare.push(where + ' ' + t + ' ' + (c.id || JSON.stringify(c.attrs)));
+  }));
+  for (const at of Object.keys(OPEN)) {
+    const h = await hubPage({ path: at, data: DATA, answer: site }).ready();
+    if (h.win.S.at !== h.win.ROUTES[at]) bare.push(at + ' did not open');
+    look(h, at);
+    for (const sel of OPEN[at]) {
+      if (!h.one(sel)) { bare.push(at + ' has no ' + sel); continue; }
+      h.press(sel);
+      await h.settle();
+      if (h.popup()) popups.push(h.text('boxhead'));
+      look(h, at + ' ' + sel);
+      if (h.popup()) h.press('[data-close]');
     }
-    out.push({ file: file, line: line, kind: m[1], tag: tag, inner: inner });
   }
-  return out;
+  return { bare, found, kinds, popups };
 }
-
-function named(c, labels) {
-  if (/\baria-label(ledby)?="/.test(c.tag)) return true;
-  if (c.kind === 'input' && /\btype="hidden"/.test(c.tag)) return true;
-  const id = /\bid="([A-Za-z][\w-]*)"/.exec(c.tag);
-  if (id && labels.indexOf(id[1]) >= 0) return true;
-  if (c.kind === 'button') {
-    // Words of its own: what is left once the string joins and any lone
-    // HTML entities are taken away.
-    const words = c.inner.replace(/&#?\w+;/g, '').replace(/['"+\s]/g, '');
-    return /[A-Za-z]/.test(words);
-  }
-  return false;
-}
-
-const files = [HTML].concat(scripts.filter((f) => fs.existsSync(path.join(REPO, f))));
-const sources = files.map((f) => ({ file: f, src: code(read(f), /\.html$/.test(f)) }));
-const labels = [];
-sources.forEach((s) => s.src.replace(/<label for="([\w-]+)"/g, function (m, id) { labels.push(id); return m; }));
-let all = [];
-sources.forEach((s) => { all = all.concat(controls(s.file, s.src)); });
-const bare = all.filter((c) => !named(c, labels));
-yes('A the hub ships controls to check (' + all.length + ' found)', all.length >= 30);
-yes('A every input, select, textarea and button has a name a screen reader says' +
-    (bare.length ? ' (none: ' + bare.map((c) => c.file + ':' + c.line + ' ' + c.tag.slice(0, 60)).join(' | ') + ')' : ''),
-    bare.length === 0);
 
 // ------------------------------------------- B. createElement'd controls --
+// Comments say "<button>" in prose; only code builds controls.
+const files = [HTML].concat(scripts.filter((f) => fs.existsSync(path.join(REPO, f))));
+const sources = files.map((f) => ({ file: f, src: /\.html$/.test(f) ? noComments(read(f))
+  : read(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '') }));
 const made = [];
 sources.forEach((s) => {
   const re = /(\w+)\s*=\s*document\.createElement\('(input|select|textarea|button)'\)/g;
@@ -113,70 +125,38 @@ const unnamedMade = made.filter((x) => !x.ok);
 yes('B every control the script makes itself is given words or a label (' + made.length + ' made' +
     (unnamedMade.length ? '; none: ' + unnamedMade.map((x) => x.where).join(', ') : '') + ')', unnamedMade.length === 0);
 
-// ------------------------------------------------- C. pass, fail, skip --
-const hub = read('site/public/hub.js');
-function fnSource(src, name) {
-  const at = src.indexOf('function ' + name + '(');
-  if (at < 0) return '';
-  let depth = 0, i = src.indexOf('{', at);
-  for (; i < src.length; i++) {
-    if (src[i] === '{') depth++;
-    else if (src[i] === '}') { depth--; if (depth === 0) break; }
-  }
-  return src.slice(at, i + 1);
-}
-const pressedOf = (markup) => {
-  const got = {};
-  markup.replace(/<button\b[^>]*>/g, function (b) {
-    const v = /data-v="(\w+)"/.exec(b), p = /aria-pressed="(\w+)"/.exec(b);
-    if (v) got[v[1]] = p ? p[1] : 'none';
-    return b;
-  });
-  return got;
-};
+// ---------------------------------------------------- C. what is chosen --
+(async () => {
+  const all = await everyControl();
+  yes('A the hub shows controls to check (' + all.found + ' found, ' + all.popups.length + ' popups: ' + all.popups.join(', ') + ')',
+    all.found >= 100 && all.popups.length >= 12 && ['input', 'select', 'textarea', 'button'].every((t) => all.kinds[t] > 0));
+  yes('A every input, select, textarea and button has a name a screen reader says' +
+    (all.bare.length ? ' (none: ' + all.bare.join(' | ') + ')' : ''), all.bare.length === 0);
 
-function fakeButton(v) {
-  return { dataset: { v: v }, className: 'mark', attrs: {}, setAttribute(k, x) { this.attrs[k] = String(x); } };
-}
+  const row = (id, state) => ({ id, kind: 'bug', title: id, state, at: 1 });
+  let h = await hubPage({ path: '/inbox', data: { inbox: [row('i1', 'new'), row('i2', 'not doing this')] } }).ready();
+  const tabs = () => h.all('[data-inboxtab]').map((b) => b.getAttribute('aria-selected')).join();
+  yes('C the inbox opens on New, and says so (' + tabs() + ')', tabs() === 'true,false');
+  h.press('[data-inboxtab="closed"]');
+  yes('C and on Not doing once it is pressed (' + tabs() + ')', tabs() === 'false,true' && !!h.one('[data-reopen="i2"]'));
 
-const sandbox = {
-  S: { results: { 'test-one': { status: 'fail' } } },
-  esc: (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]),
-  remember: () => '',
-  tally: () => {},
-  api: () => ({ then(fn) { fn(); return { catch() {} }; } }),
-  JSON: JSON, Date: Date, String: String, Array: Array,
-};
-let bar = null;
-const h = { textContent: 'Test one', nextSibling: null, parentNode: { insertBefore() {} } };
-sandbox.document = { createElement: () => (bar = { className: '', innerHTML: '', querySelector: () => ({ value: '' }), querySelectorAll: () => [] }) };
-sandbox.el = (id) => (id === 'body' ? { querySelectorAll: () => [h] } : null);
-sandbox.each = (root, sel, fn) => Array.prototype.forEach.call(root.querySelectorAll(sel), fn);
-const want = ['slug', 'dressTests', 'saveResult'].map((n) => fnSource(hub, n));
-yes('C the hub has dressTests and saveResult', want.every(Boolean));
-let drawn = {};
-let saved = {}, cleared = {};
-try {
-  vm.createContext(sandbox);
-  vm.runInContext(want.join('\n'), sandbox);
-  vm.runInContext('dressTests()', sandbox);
-  drawn = pressedOf(bar ? bar.innerHTML : '');
-  const btns = ['pass', 'fail', 'skip'].map(fakeButton);
-  const saveBar = { querySelectorAll: () => btns, querySelector: () => ({}) };
-  sandbox.saveBar = saveBar;
-  vm.runInContext("saveResult('test-one', { status: 'pass' }, saveBar)", sandbox);
-  btns.forEach((b) => { saved[b.dataset.v] = b.attrs['aria-pressed'] || 'none'; });
-  vm.runInContext("saveResult('test-one', { status: '' }, saveBar)", sandbox);
-  btns.forEach((b) => { cleared[b.dataset.v] = b.attrs['aria-pressed'] || 'none'; });
-} catch (e) {
-  console.log('      ' + (e && e.message));
-}
-yes('C drawn with fail chosen, FAIL reads pressed and PASS and SKIP do not (' + JSON.stringify(drawn) + ')',
-    drawn.fail === 'true' && drawn.pass === 'false' && drawn.skip === 'false');
-yes('C after a save of pass, PASS reads pressed and the others do not (' + JSON.stringify(saved) + ')',
-    saved.pass === 'true' && saved.fail === 'false' && saved.skip === 'false');
-yes('C after the choice is taken off, none reads pressed (' + JSON.stringify(cleared) + ')',
-    cleared.pass === 'false' && cleared.fail === 'false' && cleared.skip === 'false');
+  const crash = { session: 'a1', who: '1', name: 'Bjorn', profile: 1, channel: 'main', start: 1, end: 2, trouble: 'crashed', troubleAt: 'bad', troubleFile: 'crash.log' };
+  h = await hubPage({ path: '/sessions', data: { sessions: [crash] }, answer: (p, o) =>
+    (/^\/api\/session-logs/.test(p) ? { status: 200, body: { session: 'a1', sent: { who: '1', at: 2, bytes: 1 }, client: {}, server: [], chat: [] } }
+      : p === '/api/session-looked' || p === '/api/session-keep' ? { status: 200, body: Object.assign({ ok: true }, JSON.parse(o.body)) } : undefined) }).ready();
+  h.press('[data-logs="a1"]');
+  await h.settle();
+  const on = (id) => h.id(id).getAttribute('aria-pressed');
+  yes('C a session\'s marks read not pressed as drawn', on('logkeep') === 'false' && on('loglooked') === 'false');
+  h.press('#loglooked');
+  await h.settle();
+  yes('C after a save, that mark reads pressed and the other does not', on('loglooked') === 'true' && on('logkeep') === 'false');
+  h.press('#logkeep');
+  await h.settle();
+  h.press('#loglooked');
+  await h.settle();
+  yes('C and not once it is taken off', on('loglooked') === 'false' && on('logkeep') === 'true');
 
-console.log('\n' + pass + ' passed, ' + fail + ' failed');
-process.exitCode = fail ? 1 : 0;
+  console.log('\n' + pass + ' passed, ' + fail + ' failed');
+  process.exitCode = fail ? 1 : 0;
+})().catch((e) => { console.log('FAIL  the harness itself threw: ' + String(e && e.stack || e).replace(/\n/g, '\n      ')); process.exitCode = 1; });

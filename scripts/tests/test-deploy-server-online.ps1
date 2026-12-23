@@ -224,8 +224,12 @@ try {
 
         $stopMatch = [regex]::Match($swapBlock, '(?ms)^function StopOurs \{.*?^\}\r?$')
         Yes 'the swap block carries one StopOurs to run' ($stopMatch.Success)
-        if ($stopMatch.Success) {
-            Invoke-Expression ($standIns + $stopMatch.Value)
+        # StopOurs stops the task through StopOurTask (#8291), so it runs with
+        # the block's own StopOurTask over the Stop-ScheduledTask stand-in.
+        $stopTaskMatch = [regex]::Match($swapBlock, '(?ms)^function StopOurTask \{.*?^\}\r?$')
+        Yes 'and the StopOurTask it stops the task with' ($stopTaskMatch.Success)
+        if ($stopMatch.Success -and $stopTaskMatch.Success) {
+            Invoke-Expression ($standIns + $stopTaskMatch.Value + "`r`n" + $stopMatch.Value)
             $Task = 'thornswood-test-no-such-task'
             $port = 7777
             $Root = $box

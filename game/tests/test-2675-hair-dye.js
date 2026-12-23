@@ -37,6 +37,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const read = (p) => fs.readFileSync(p, 'utf8').split(CR).join('');
 
@@ -276,7 +277,7 @@ const bodyEnd = gm.indexOf('/** Puts one character\'s stored appearance through 
 let bodyShapeGuard = null;
 try {
   bodyShapeGuard = new vm.Script(gm.slice(bodyStart, bodyEnd) + '\n;({ bodyShapeGuard, BODY_APPEARANCE_FIELDS })')
-    .runInNewContext({ mp: { getServerSettings: () => ({}) } });
+    .runInNewContext({ mp: standInEngine({ getServerSettings: () => ({}) }) });
 } catch (e) { bodyShapeGuard = null; }
 yes('A0 the gamemode\'s bodyShapeGuard is found and runs', !!bodyShapeGuard && bodyStart > 0 && bodyEnd > bodyStart);
 const fields = bodyShapeGuard ? bodyShapeGuard.BODY_APPEARANCE_FIELDS : [];

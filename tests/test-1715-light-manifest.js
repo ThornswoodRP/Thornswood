@@ -22,6 +22,7 @@
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
+const standInEngine = require("./stand-in-engine");
 const REPO_DIR = process.argv[2] || path.join(__dirname, "..");
 const CR = String.fromCharCode(13);
 function read() {
@@ -77,7 +78,7 @@ function run(manifest) {
     require: function (name) { return name === "fs" ? fake : name === "path" ? path.posix : null; },
     console: { log: function () { log.push([].join.call(arguments, " ")); } },
     // The engine's whole-file write (#2740), onto the fake disk.
-    mp: { writeFileWhole: function (p, text) { fake.writeFileSync(p, text); } },
+    mp: standInEngine({ writeFileWhole: function (p, text) { fake.writeFileSync(p, text); } }),
     setInterval: function () { return 0; },
     clearInterval: function () {}
   };

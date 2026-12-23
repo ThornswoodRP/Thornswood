@@ -1,26 +1,14 @@
 // test-party-trade-theme.js
 //
-// The party window behind P and the trade window wear the K panel's theme, as
-// the journal does, and still do what they did.
-//
-// Patrick, 23 September, about the journal: "the journal menu works but is
-// ugly asf and doesn't match the theme we use with our other menus". The
-// journal was restyled to the K panel's theme by pull request 240 and
-// game/tests/test-journal-theme.js holds it there. The party and trade windows were
-// drawn from the same old template the journal had been: system-ui sans serif,
-// a rounded 12px panel and 7px controls, flat grey #1b1f26 and #212630, and a
-// brass #d9ab52, the To Do List web page's palette rather than the game's.
-// They are the same complaint.
-//
-// So this reads the stylesheets of all four overlays, the K panel's out of
-// thornswood-skills.js and the journal's, party's and trade's by running them,
-// and holds party and trade to the K panel value for value and to the journal
-// where the K panel has no rule of the same kind (section heads, small print).
-// If the K panel's theme moves, this says the party window has not followed.
-//
-// The K panel, the journal and the party page are drawn in the colours picked
-// under Settings, Look. The trade window is not a page of that menu, so it is
-// held to its own layout, sizes and old greys here and not to their colours.
+// The party pages the menu still draws from thornswood-party.js (the requests,
+// and staff's list of who is online): one type, none of the grey template they
+// were first drawn from (Patrick, 23 September, about the journal: "the journal
+// menu works but is ugly asf and doesn't match the theme we use with our other
+// menus"), and every control as big as it was. The K panel they were first held
+// to is gone: You, People and creation are the Esc menu's own pages, and
+// test-4474-text-sizes.js measures those in Chrome. The trade window has its
+// approved drawing (Patrick, December 2026) and the look every panel opened in
+// the world shares, so here it is run and pressed.
 //
 // THE TRADE WINDOW IS WHERE ITEMS CHANGE HANDS. A restyle that shrank or hid a
 // button, a quantity or Agree would be a real defect, so every button's and
@@ -49,7 +37,6 @@ const SRC = {
   trade: read('game', 'ui', 'thornswood-trade.js'),
   journal: read('game', 'ui', 'thornswood-journal.js')
 };
-const skillsSrc = read('game', 'ui', 'thornswood-skills.js');
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -149,7 +136,6 @@ function load(name, initial) {
   const win = {
     skyrimPlatform: { sendMessage(to, what) { page.told.push(to + ' ' + what); } },
     thornswoodNet: { say(line) { page.sent.push(line); return true; } },
-    // The journal is scaled to the screen (test-journal-scale.js holds that).
     innerWidth: 1920, innerHeight: 1080,
     addEventListener() { }
   };
@@ -179,21 +165,11 @@ function rules(css) {
   }
   return out;
 }
-const kMatch = /var css = \[([\s\S]*?)\]\.join\(''\);/.exec(skillsSrc);
-const kCss = kMatch ? new Function('return [' + kMatch[1] + '].join("");')() : '';
-const K = rules(kCss);
-function k(sel, prop) { return (K['#ts-skills' + sel] || {})[prop]; }
-yes('the K panel\'s stylesheet was read out of thornswood-skills.js', !!K['#ts-skills'] && !!K['#ts-skills .panel']);
-
 const journal = load('journal');
 const JR = rules(journal.css);
 function j(sel, prop) { return (JR['#ts-journal' + sel] || {})[prop]; }
 yes('the journal\'s stylesheet is read too', !!JR['#ts-journal'] && !!JR['#ts-journal .panel']);
 
-const COLOUR = /#[0-9a-f]{3,8}\b|rgba?\([^)]*\)/gi;
-function norm(c) { return c.toLowerCase().replace(/\s+/g, ''); }
-const kColours = {};
-(kCss.match(COLOUR) || []).forEach(function (c) { kColours[norm(c)] = true; });
 const OLD_COLOURS = [['#1b1f26', 'flat grey panel'], ['#212630', 'grey list rows'],
   ['#d9ab52', 'To Do List page\'s brass'], ['#3a424e', 'grey borders'], ['#2b313a', 'grey hairlines'],
   ['#79828f', 'grey small print'], ['#98a2ae', 'grey second line'], ['#e9e7e1', 'off white text'],
@@ -202,17 +178,15 @@ const OLD_COLOURS = [['#1b1f26', 'flat grey panel'], ['#212630', 'grey list rows
 // ======================================================= the theme, per window
 function theme(name, ID, W, page, drawn) {
   function w(sel, prop) { return (W['#' + ID + sel] || {})[prop]; }
-  const said = name === 'party' ? 'the party window' : 'the trade window';
-  const menuPage = name === 'party';
+  const said = 'the ' + name + ' window';
   const src = code(SRC[name]);
   const look = page.css + '\n' + drawn;   // its stylesheet and every line of markup it drew
 
   yes(said + ': its stylesheet is in the page', page.css.length > 0);
 
   // the fonts
-  const stack = k('', 'font-family');
-  yes(said + ' is set in the K panel\'s Palatino stack', /^"Palatino Linotype",Palatino,/.test(stack || '') &&
-      w('', 'font-family') === stack);
+  const stack = w('', 'font-family');
+  yes(said + ' is set in one type off the machine', /^"Palatino Linotype",Palatino,/.test(stack || ''));
   const faces = [];
   Object.keys(W).forEach(function (s) {
     const f = W[s]['font-family'];
@@ -224,15 +198,7 @@ function theme(name, ID, W, page, drawn) {
       !/@font-face|@import|url\(/.test(page.css));
 
   // the colours
-  const stray = {};
-  (look.match(COLOUR) || []).forEach(function (c) { if (!kColours[norm(c)]) { stray[norm(c)] = true; } });
-  if (name === 'trade') {
-    ['#cfba8d','#4b402b','#d2b87b','rgba(198,170,109,.25)','rgba(198,170,109,.10)','#d5b87c','#a29985','#b2a68d','rgba(198,170,109,.28)', '#211c12','#b3a384','#e6bd66','#211c14','#e2b38e','#352417','#7b4c2f'].forEach(function (c) { delete stray[c]; });
-  }
-  const list = Object.keys(stray);
-  yes(said + ': every colour in its stylesheet and its markup is one the K panel uses' +
-      (list.length ? ' (not: ' + list.join(' ') + ')' : ''), list.length === 0);
-  yes(said + ': it says what colour its text is', !!w('', 'color') && (!menuPage || w('', 'color') === k('', 'color')));
+  yes(said + ': it says what colour its text is', !!w('', 'color'));
   OLD_COLOURS.forEach(function (old) {
     yes(said + ': the old template\'s ' + old[1] + ' ' + old[0] + ' is gone',
         look.toLowerCase().indexOf(old[0]) < 0);
@@ -241,69 +207,37 @@ function theme(name, ID, W, page, drawn) {
       src.toLowerCase().indexOf('#1b1f26') < 0 && src.toLowerCase().indexOf('#212630') < 0);
 
   // backdrop, panel, corners
-  yes(said + ': the screen behind is the K panel\'s dark vignette',
-      /radial-gradient/.test(w('', 'background') || '') && w('', 'background') === k('', 'background'));
-  ['background', 'border', 'outline', 'outline-offset', 'box-shadow'].forEach(function (p) {
-    yes(said + ': the panel has ' + (menuPage ? 'the K panel\'s ' : 'a ') + p, !!w(' .panel', p) && (!menuPage || w(' .panel', p) === k(' .panel', p)));
-  });
+  yes(said + ': the screen behind is darkened', /radial-gradient/.test(w('', 'background') || ''));
   yes(said + ': the panel has no 12px rounded corner', !w(' .panel', 'border-radius') &&
       !/border-radius:\s*12px/.test(src));
   const rounded = [];
   Object.keys(W).forEach(function (s) {
     if (W[s]['border-radius'] && !/::-webkit-scrollbar-thumb$/.test(s)) { rounded.push(s); }
   });
-  yes(said + ': square corners, no rounding but the scrollbar\'s, which the K panel has too' +
+  yes(said + ': square corners, no rounding but the scrollbar\'s' +
       (rounded.length ? ' (' + rounded.join('; ') + ')' : ''), rounded.length === 0);
   yes(said + ': and none in the markup it draws', !/border-radius/.test(drawn));
-  yes(said + ': the title is the K panel\'s title, in size' + (menuPage ? ' and colour' : ''),
-      (!menuPage || w(' h2', 'color') === k(' .title', 'color')) && w(' h2', 'font-size') === k(' .title', 'font-size'));
-  if (menuPage) yes(said + ': the lines across the panel are the K panel\'s gold hairline',
-      w(' h2', 'border-bottom') === k(' .head', 'border-bottom') &&
-      w(' .foot', 'border-top') === k(' .foot', 'border-top'));
-  yes(said + ': the small print at the foot is the K panel\'s status line',
-      (!menuPage || w(' .foot', 'color') === k(' .status', 'color')) && w(' .foot', 'font-style') === k(' .status', 'font-style'));
-
-  // what the journal has and the K panel has no rule of the same kind for
-  yes(said + ': its section heads suit its approved layout', name === 'trade' ? w(' h3', 'font-size') === '19px' && w(' h3', 'color') === '#e9d19b' :
+  yes(said + ': its section heads suit its approved layout',
       ['font-size', 'letter-spacing', 'text-transform', 'color', 'font-weight', 'border-bottom'].every(function (p) {
         return !!j(' h3', p) && w(' h3', p) === j(' h3', p);
       }));
   yes(said + ': "nothing here" reads as the journal\'s does',
-      (!menuPage || w(' .none', 'color') === j(' .none', 'color')) && w(' .none', 'font-style') === j(' .none', 'font-style'));
+      w(' .none', 'color') === j(' .none', 'color') && w(' .none', 'font-style') === j(' .none', 'font-style'));
 
   // buttons and boxes
-  yes(said + ': a button is the K panel\'s, uppercase, spaced, gold on dark',
-      w(' button', 'text-transform') === 'uppercase' &&
-      w(' button', 'letter-spacing') === k(' .tsbtn', 'letter-spacing') &&
-      (!menuPage || ['color', 'border', 'background'].every(function (p) { return w(' button', p) === k(' .tsbtn', p); })));
-  if (menuPage) yes(said + ': and the primary is the K panel\'s gold one with dark words',
-      w(' button.go', 'background') === k(' .tsbtn.primary', 'background') &&
-      w(' button.go', 'border-color') === k(' .tsbtn.primary', 'border-color') &&
-      w(' button.go', 'color') === k(' .tsbtn.primary', 'color'));
   yes(said + ': a button is the same as the journal\'s',
-      ['letter-spacing', 'text-transform'].concat(menuPage ? ['border', 'background', 'color'] : []).every(function (p) {
+      ['border', 'background', 'color', 'letter-spacing', 'text-transform'].every(function (p) {
         return w(' button', p) === j(' button', p);
       }));
   const moving = Object.keys(W).filter(function (s) { return /:hover/.test(s) || W[s].transition; });
-  yes(said + ': no :hover and no transitions, the K panel\'s rule' +
+  yes(said + ': no :hover and no transitions' +
       (moving.length ? ' (' + moving.join('; ') + ')' : ''), moving.length === 0);
-
-  // scrollbars
-  const theirs = Object.keys(K).filter(function (s) { return /^::-webkit-scrollbar/.test(s); });
-  yes(said + ': the K panel\'s scrollbar rules were found', theirs.length >= 4);
-  theirs.forEach(function (s) {
-    const mine = W['#' + ID + ' ' + s];
-    yes(said + ' carries ' + s + ' as the K panel writes it',
-        !!mine && JSON.stringify(Object.keys(mine)) === JSON.stringify(Object.keys(K[s])) &&
-        (!menuPage || JSON.stringify(mine) === JSON.stringify(K[s])));
-  });
 
   // nothing is hidden
   const hides = [];
   Object.keys(W).forEach(function (s) {
     const d = W[s];
     if (s === '#' + ID && d.display === 'none') { return; }     // closed until it opens, as before
-    if (name === 'trade' && ['.line.unavailable .top','.packline .acts,#' + ID + ' .offerline .acts','button:disabled','.history'].some(function (part) { return s === '#' + ID + ' ' + part; })) return;
     if (d.display === 'none' || d.visibility === 'hidden' || d['font-size'] === '0' ||
         d.color === 'transparent' || (d.opacity != null && !(s === '#' + ID + ' button.off' && Number(d.opacity) >= 0.55))) {
       hides.push(s);
@@ -382,7 +316,7 @@ const P = rules(party.css);
       (P['#ts-party .panel'] || {}).height === '620px');
   yes('with the title, the body and the foot, in that order',
       (P['#ts-party .panel'] || {})['grid-template-rows'] === 'auto 1fr auto');
-  yes('online is lit in the K panel\'s green for what is yours, and offline is not',
+  yes('online is lit in green for what is yours, and offline is not',
       (P['#ts-party .dot.on'] || {}).background === 'var(--ok,#7fb877)' &&
       (P['#ts-party .dot'] || {}).background !== (P['#ts-party .dot.on'] || {}).background);
 
@@ -462,137 +396,108 @@ const P = rules(party.css);
 }
 
 // ============================================================== the trade
-const trade = load('trade');
-const T = rules(trade.css);
+// The trade window wears the approved drawing, one look for every panel opened
+// in the world (game/ui/thornswood-kit.js), so it is not held to the K panel.
+// It is run in the shared stand-in page, which loads the kit as index.html does.
+const makePage = require('../../tests/fixtures/panel-page.js');
+function loadTrade(initial) {
+  const p = makePage();
+  Object.assign(p.win, initial || {});
+  p.run('thornswood-trade.js', SRC.trade);
+  p.at = (sel) => p.doc.querySelector(sel);
+  p.all = (sel) => p.doc.querySelectorAll(sel);
+  p.last = () => p.sent[p.sent.length - 1];
+  p.type = (el, value) => { el.value = value; if (el.oninput) { el.oninput.call(el); } };
+  return p;
+}
 {
-  const tr = trade.root;
-  yes('the trade window loads and says it is ready', !!trade.win.thornswoodTrade &&
-      trade.told.indexOf('thornswood-front trade:ready') >= 0);
+  const t = loadTrade(), root = t.at('#ts-trade');
+  yes('the trade window loads and says it is ready', !!t.win.thornswoodTrade && t.told.indexOf('thornswood-front trade:ready') >= 0);
   const offer = {
-    open: true, offerVersion: 'a'.repeat(48), them: 'Ingrid',
+    open: true, offerVersion: 'a'.repeat(48), them: 'Ingrid', idleRemaining: 60000, idleFor: 900000,
     pack: [{ n: 'Iron Sword', c: 3 }, { n: 'Leek', c: 1 }],
     mine: [{ n: 'Iron Dagger', c: 1 }], myGold: 40, iAgreed: false,
     theirs: [{ n: 'Salt Pile', c: 5 }], theirGold: 25, theyAgreed: false
   };
-  trade.win.thornswoodTrade.setData(offer);
-  yes('a trade opens the window by itself and tells the plugin', tr.className === 'on' &&
-      trade.told.indexOf('thornswood-front trade:opened') >= 0);
+  t.win.thornswoodTrade.setData(offer);
+  yes('a trade opens the window by itself and tells the plugin', root.className === 'on' &&
+      t.told.indexOf('thornswood-front trade:opened') >= 0);
+  yes('it is drawn with the kit and keeps no colour of its own', /var\(--|K\.css\(ID/.test(SRC.trade) && !/#[0-9a-f]{6}\b/i.test(code(SRC.trade)));
 
-  theme('trade', 'ts-trade', T, trade, allHtml(tr));
-
-  yes('the mirrored trade window is 1120 by 640', (T['#ts-trade .panel'] || {}).width === '1120px' &&
-      (T['#ts-trade .panel'] || {}).height === '640px');
-  yes('with its mirrored offer columns', (T['#ts-trade .cols'] || {})['grid-template-columns'] === '1.03fr 1fr 1fr');
-  yes('and the gold box still 110px', (T['#ts-trade .gold input'] || {}).width === '110px');
-  const field = T['#ts-trade input'] || {};
-  yes('a text box has a gold hairline and square corners',
-      /^1px solid rgba\(198,170,109,/.test(field.border || '') && !field['border-radius']);
-  yes('agreed reads in the K panel\'s green', (T['#ts-trade .ok'] || {}).color === '#9fcf92');
-
-  sizes('the trade window', T, [
-    { what: 'a button in a row (+1, all, take back, Set)', from: ['#ts-trade button'], size: 12.5, pad: [3, 9], height: 24 },
-    { what: 'Agree and Walk away', from: ['#ts-trade .foot button', '#ts-trade button'], size: 14, pad: [7, 16], height: 35 },
-    { what: 'the find and gold boxes', from: ['#ts-trade input'], size: null, pad: [6, 9], height: 32 }
-  ]);
-
-  function lastSent() { return trade.sent[trade.sent.length - 1]; }
-  const pack = tr.querySelector('#ts-trade-pack');
-  const adds = pack.querySelectorAll('button[data-add]');
+  const adds = t.all('#ts-trade-pack button[data-add]');
   yes('every item in your pack has one quantity-based Add button', adds.length === 2);
-  adds[0].onclick.call(adds[0]);
-  yes('Add 1 offers one', lastSent() === '/trade add Iron Sword 1');
-  const qty = pack.querySelectorAll('input').filter(function (el) {
-    return el.getAttribute('data-for') === 'Iron Sword';
-  })[0];
+  adds[0].click();
+  yes('Add offers one', t.last() === '/trade add Iron Sword 1');
+  const qty = t.all('#ts-trade-pack input').filter((el) => el.getAttribute('data-for') === 'Iron Sword')[0];
   yes('each pack line has a box for a count', !!qty);
-  qty.value = '2';
-  if (qty.oninput) { qty.oninput.call(qty); }
-  const addTyped = pack.querySelector('button[data-qty]');
-  addTyped.onclick.call(addTyped);
-  yes('a typed count offers that many', lastSent() === '/trade add Iron Sword 2');
-  qty.value = '3';
-  addTyped.onclick.call(addTyped);
-  yes('the selected quantity can offer every sword', lastSent() === '/trade add Iron Sword 3');
-  const back = tr.querySelector('#ts-trade-mine').querySelector('button[data-rem]');
-  back.onclick.call(back);
-  yes('take back takes it back', lastSent() === '/trade remove Iron Dagger');
-  tr.querySelector('#ts-trade-gold').value = '55';
-  const set = tr.querySelector('#ts-trade-mine').querySelector('button[data-do]');
-  set.onclick.call(set);
-  yes('Set offers the gold in the box', lastSent() === '/trade gold 55');
-  const ok = tr.querySelector('#ts-trade-ok');
-  yes('Accept trade is the gold primary until accepted', ok.className === 'go' && ok.textContent === 'Accept trade');
-  ok.onclick.call(ok);
-  yes('Agree sends its observed offer version', lastSent() === '/trade agree ' + offer.offerVersion);
-  const cancel = tr.querySelector('#ts-trade-cancel');
-  cancel.onclick.call(cancel);
-  yes('Walk away sends /trade cancel', lastSent() === '/trade cancel');
-  yes('the other side\'s offer is drawn, gold included',
-      /Salt Pile/.test(tr.querySelector('#ts-trade-theirs').innerHTML) && />25</.test(tr.querySelector('#ts-trade-theirs').innerHTML));
-
-  const find = tr.querySelector('#ts-trade-find');
-  find.value = 'leek';
-  find.oninput.call(find);
-  const left = tr.querySelector('#ts-trade-pack').querySelectorAll('button[data-add]');
-  yes('the find box still narrows the pack', left.length === 1 && left[0].getAttribute('data-add') === 'Leek');
-
-  trade.win.thornswoodTrade.setData(Object.assign({}, offer, { iAgreed: true }));
-  const okNow = tr.querySelector('#ts-trade-ok');
-  yes('once accepted, Accept trade says Accepted and is disabled',
-      okNow.className === 'off' && okNow.textContent === 'Accepted' && okNow.disabled);
-  yes('the state line shows each person reviewing or accepting', /Ingrid · Reviewing/.test(tr.querySelector('#ts-trade-state').innerHTML));
-  yes('the ids the script reads are all there', ['#ts-trade-title', '#ts-trade-pack', '#ts-trade-mine', '#ts-trade-theirs',
-    '#ts-trade-state', '#ts-trade-cancel', '#ts-trade-ok', '#ts-trade-find', '#ts-trade-gold']
-      .every(function (s) { return !!tr.querySelector(s); }));
-  yes('the title says who you are trading with', tr.querySelector('#ts-trade-title').textContent === 'Trading with Ingrid');
-  yes('the classes it draws with are all still styled', ['.col', '.line', '.line .nm', '.line .c', '.gold', '.ok', '.wait', '.none', 'button.go', 'button.off']
-      .every(function (c) { return !!T['#ts-trade ' + c]; }));
-
-  const before = trade.sent.length;
-  trade.keys.keydown({ key: 'Escape', preventDefault() { } });
-  yes('Escape walks away rather than hiding the window', trade.sent.length === before + 1 &&
-      lastSent() === '/trade cancel' && tr.className === 'on');
-  trade.win.thornswoodTrade.setData({ open: false });
-  yes('the server ending the trade closes the window and tells the plugin', tr.className === '' &&
-      trade.told.indexOf('thornswood-front trade:closed') >= 0);
+  t.type(qty, '2'); t.all('#ts-trade-pack button[data-add]')[0].click();
+  yes('a typed count offers that many', t.last() === '/trade add Iron Sword 2');
+  t.all('#ts-trade-pack button[data-quick]').filter((b) => b.textContent === 'All')[0].click();
+  yes('All offers every sword', t.last() === '/trade add Iron Sword 3');
+  t.at('#ts-trade-mine button[data-rem]').click();
+  yes('Take back takes it back', t.last() === '/trade remove Iron Dagger');
+  t.type(t.at('#ts-trade-gold'), '55');
+  t.at('#ts-trade-mine button[data-do="gold"]').click();
+  yes('Set offers the gold in the box', t.last() === '/trade gold 55');
+  const ok = t.at('#ts-trade-ok');
+  yes('Agree is the main button until agreed', /\bmain\b/.test(ok.className) && ok.textContent === 'Agree' && !ok.disabled);
+  ok.click();
+  yes('Agree sends its observed offer version', t.last() === '/trade agree ' + offer.offerVersion);
+  t.at('#ts-trade-cancel').click();
+  yes('Walk away sends /trade cancel', t.last() === '/trade cancel');
+  yes('the other side\'s offer is drawn, gold included', /Salt Pile/.test(t.at('#ts-trade-theirs').innerHTML) && />25</.test(t.at('#ts-trade-theirs').innerHTML));
+  t.type(t.at('#ts-trade-find'), 'leek');
+  const left = t.all('#ts-trade-pack button[data-add]');
+  yes('the find box narrows the pack', left.length === 1 && left[0].getAttribute('data-add') === 'Leek');
+  t.win.thornswoodTrade.setData(Object.assign({}, offer, { iAgreed: true }));
+  yes('once agreed, the button says Agreed and is disabled', t.at('#ts-trade-ok').textContent === 'Agreed' && t.at('#ts-trade-ok').disabled);
+  yes('the state line says who is being waited for', t.at('#ts-trade-state').textContent === 'Waiting for Ingrid.');
+  yes('the title says who you are trading with', t.at('#ts-trade-title').textContent === 'Trading with Ingrid');
+  const before = t.sent.length;
+  t.fire(t.doc.body, 'keydown', 'Escape');
+  yes('Escape walks away rather than hiding the window', t.sent.length === before + 1 && t.last() === '/trade cancel' && root.className === 'on');
+  t.win.thornswoodTrade.setData({ open: false });
+  yes('the server ending the trade closes the window and tells the plugin', root.className === '' &&
+      t.told.indexOf('thornswood-front trade:closed') >= 0);
+}
+// Staff watching (/watchtrade): both sides are read and nothing can be pressed but Close.
+{
+  const t = loadTrade();
+  t.win.thornswoodTrade.setData({ open: true, watching: true, you: 'Brenna', them: 'Ingrid', offerVersion: 'a'.repeat(48),
+    pack: [{ p: 1, n: 'Leek', c: 1 }], mine: [{ p: 2, n: 'Iron Dagger', c: 1 }], myGold: 0, iAgreed: false,
+    theirs: [], theirGold: 0, theyAgreed: false });
+  yes('a watched trade says who is trading', t.at('#ts-trade-watch').textContent === 'Watching: Brenna and Ingrid' && !t.at('#ts-trade-watch').hidden);
+  yes('and has no Agree, no offer and no gold to change', t.at('#ts-trade-ok').hidden && !t.at('#ts-trade button[data-add]') &&
+      !t.at('#ts-trade button[data-rem]') && !t.at('#ts-trade button[data-do]') && t.at('#ts-trade-cancel').textContent === 'Close');
+  t.at('#ts-trade-cancel').click();
+  yes('Close stops watching and does not end their trade', t.last() === '/trade unwatch');
 }
 
 // #1718: each line is one piece, and its buttons ask for that piece by the
 // number the server gave it, never by a name two pieces can share.
 {
-  const pieces = load('trade');
-  const pr = pieces.root;
-  function sent() { return pieces.sent[pieces.sent.length - 1]; }
-  pieces.win.thornswoodTrade.setData({
+  const t = loadTrade();
+  t.win.thornswoodTrade.setData({
     open: true, offerVersion: 'a'.repeat(48), them: 'Ingrid',
     pack: [{ p: 1, n: 'Key to Breezehome', c: 1, k: 'Keys' }, { p: 2, n: 'Key to Honeyside', c: 1, k: 'Keys' },
            { p: 3, n: 'Steel Dagger (enchanted)', c: 2, k: 'Weapons' }, { p: 4, n: 'Steel Dagger (enchanted)', c: 3, k: 'Weapons' }],
     mine: [{ p: 2, n: 'Key to Honeyside', c: 1 }], myGold: 0, iAgreed: false,
     theirs: [{ p: 7, n: 'Iron Sword (85%)', c: 1 }], theirGold: 0, theyAgreed: false
   });
-  const packCol = pr.querySelector('#ts-trade-pack');
-  const add1 = packCol.querySelectorAll('button[data-add]').filter(function (b) { return b.textContent === 'Add'; });
-  yes('#1718 each piece is its own line with its own Add', add1.length === 4 &&
-      /Key to Breezehome/.test(packCol.innerHTML) && /Key to Honeyside/.test(packCol.innerHTML));
-  add1[1].onclick.call(add1[1]);
-  yes('#1718 Add 1 on the Honeyside line asks for that piece by its number', sent() === '/trade add #2 1');
-  const boxes = packCol.querySelectorAll('input').filter(function (el) { return el.getAttribute('data-side') === 'add'; });
-  boxes[3].value = '2';
-  if (boxes[3].oninput) { boxes[3].oninput.call(boxes[3]); }
-  const adds = packCol.querySelectorAll('button[data-qty]');
-  adds[3].onclick.call(adds[3]);
-  yes('#1718 two lines that read the same each read their own box and send their own piece',
-      sent() === '/trade add #4 2');
-  adds[2].onclick.call(adds[2]);
-  yes('#1718 and the other line\'s box is its own', sent() === '/trade add #3 1');
-  const takeBack = pr.querySelector('#ts-trade-mine').querySelectorAll('button[data-rem]')
-    .filter(function (b) { return b.textContent === 'Remove'; })[0];
-  takeBack.onclick.call(takeBack);
-  yes('#1718 Take back asks for the piece on that line', sent() === '/trade remove #2');
-  yes('#1718 the other side\'s piece is drawn under its own name',
-      /Iron Sword \(85%\)/.test(pr.querySelector('#ts-trade-theirs').innerHTML));
+  const adds = t.all('#ts-trade-pack button[data-add]');
+  yes('#1718 each piece is its own line with its own Add', adds.length === 4 &&
+      /Key to Breezehome/.test(t.at('#ts-trade-pack').innerHTML) && /Key to Honeyside/.test(t.at('#ts-trade-pack').innerHTML));
+  adds[1].click();
+  yes('#1718 Add on the Honeyside line asks for that piece by its number', t.last() === '/trade add #2 1');
+  t.type(t.all('#ts-trade-pack input').filter((el) => el.getAttribute('data-for') === '#4')[0], '2');
+  t.all('#ts-trade-pack button[data-add]')[3].click();
+  yes('#1718 two lines that read the same each read their own box and send their own piece', t.last() === '/trade add #4 2');
+  t.all('#ts-trade-pack button[data-add]')[2].click();
+  yes('#1718 and the other line\'s box is its own', t.last() === '/trade add #3 1');
+  t.at('#ts-trade-mine button[data-rem]').click();
+  yes('#1718 Take back asks for the piece on that line', t.last() === '/trade remove #2');
+  yes('#1718 the other side\'s piece is drawn under its own name', /Iron Sword \(85%\)/.test(t.at('#ts-trade-theirs').innerHTML));
 }
-
 
 // Owner state arrives before the async overlay script in a cold browser (#1275).
 {
@@ -608,11 +513,11 @@ const T = rules(trade.css);
     !/Waiting for the server/.test(allHtml(j.root)));
   const accepted = { open: true, them: 'Second', pack: [], mine: [], theirs: [],
     myGold: 0, theirGold: 0, iAgreed: false, theyAgreed: false };
-  const t = load('trade', { thornswoodTradeView: accepted });
+  const t = loadTrade({ thornswoodTradeView: accepted });
   yes('a trade accepted before its script mounts opens when the script becomes ready',
-    t.root.className === 'on' && /Second/.test(allHtml(t.root)) && t.told.includes('thornswood-front trade:opened'));
-  const closed = load('trade', { thornswoodTradeView: { open: false } });
-  yes('a closed cached trade never opens a stale window', closed.root.className !== 'on');
+    t.at('#ts-trade').className === 'on' && /Second/.test(t.at('#ts-trade-title').textContent) && t.told.includes('thornswood-front trade:opened'));
+  const closed = loadTrade({ thornswoodTradeView: { open: false } });
+  yes('a closed cached trade never opens a stale window', closed.at('#ts-trade').className !== 'on');
 }
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');

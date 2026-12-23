@@ -53,7 +53,9 @@ const WARRIOR_KILL = {
     ['deer', 1, ['DeerRace', 'DLC1DeerGlowRace', 'ElkRace', 'WhiteStagRace']],
     ['wolf', 1, ['WolfRace', 'C06WolfSpiritRace', 'ccBGSSSE036_BoneWolfCompanionRace']],
     ['skeever', 1, ['SkeeverRace', 'SkeeverWhiteRace']],
-    ['mudcrab', 1, ['MudcrabRace', 'DLC2MudcrabSolstheimRace', 'ZWJ_Polymorph68_GiantMudcrabRace']],
+    ['mudcrab', 1, ['MudcrabRace', 'DLC2MudcrabSolstheimRace', 'ZWJ_Polymorph68_GiantMudcrabRace',
+                    'ccBGSSSE001_MudcrabRaceFlamingPot', 'ccBGSSSE001_MudcrabRaceFrenzied',
+                    'ccBGSSSE001_ViriyaMudcrabPetRace']],
     ['goat', 1, ['GoatRace', 'GoatDomesticsRace', 'EE_GoatAnimalRace01']],
     ['cow', 1, ['CowRace', 'EE_CowAnimalRace01']],
     ['dog', 1, ['DogRace', 'DogCompanionRace', 'MG07DogRace', 'DA03BarbasDogRace', 'DLC1HuskyBareRace',
@@ -63,7 +65,7 @@ const WARRIOR_KILL = {
     ['spider', 2, ['FrostbiteSpiderRace', 'FrostbiteSpiderRaceGiant', 'FrostbiteSpiderRaceLarge',
                    'DLC2ExpSpiderBaseRace', 'DLC2ExpSpiderPackmuleRace']],
     ['horse', 2, ['HorseRace', 'CartHorseRace']],
-    ['horker', 2, ['HorkerRace']],
+    ['horker', 2, ['HorkerRace', 'ccBGSSSE001_HorkerRaceVampire']],
     ['netch calf', 2, ['DLC2NetchCalfRace']],
     ['bear', 4, ['BearBlackRace', 'BearBrownRace', 'BearSnowRace']],
     ['chaurus', 4, ['ChaurusRace', 'ChaurusReaperRace', 'DLC1_BF_ChaurusRace', 'DLC1ChaurusHunterRace']],
@@ -388,7 +390,13 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
         it when that time is up, instead of letting it stand.
       */
       const minutes = !isTemporarySpawn(actorId) && population && population.returnMinutes(actorId);
-      if (Number.isInteger(minutes) && minutes > 0 && minutes <= 1440) {
+      // What an effect's script placed lies as long as the effect lasts: a
+      // body somebody exhumed is there to be raised (#9889).
+      const summons = globalThis.__thornswoodSummons;
+      const summoned = summons ? summons.bodySeconds(actorId) : 0;
+      if (summoned > 0) {
+        mp.set(actorId, 'spawnDelay', summoned);
+      } else if (Number.isInteger(minutes) && minutes > 0 && minutes <= 1440) {
         mp.set(actorId, 'spawnDelay', minutes * 60);
       } else if (isCarcass(dying)) {
         mp.set(actorId, 'spawnDelay', HUNT_TUNING.bodySeconds);
@@ -404,14 +412,29 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
   if (npcDeath) {
     try {
       var bodyLoot = globalThis.__thornswoodDungeonLoot;
-      if (bodyLoot && bodyLoot.onDeath) bodyLoot.onDeath(actorId);
+      // Nothing is found on a body a spell made (#9889): it can be cast again.
+      var spellMade = globalThis.__thornswoodSummons;
+      if (bodyLoot && bodyLoot.onDeath && !(spellMade && spellMade.isSummon(actorId))) bodyLoot.onDeath(actorId);
     } catch (eBody) { /* a body roll must not block the rest of death */ }
+    try {
+      var dungeonRest = globalThis.__thornswoodDungeonRest;
+      if (dungeonRest && dungeonRest.onDeath) dungeonRest.onDeath(actorId);
+    } catch (eRest) { /* a dungeon's rest must not block the rest of death */ }
+    // The last one standing in a tier 5 place clears it (#8111, legends.ts).
+    try {
+      var legends = globalThis.__thornswoodLegends;
+      if (legends && legends.onDeath) legends.onDeath(actorId);
+    } catch (eLegend) { /* a clear must not block the rest of death */ }
   }
   if (npcDeath && killerId) {
     try {
       var questKill = globalThis.__thornswoodQuests;
       if (questKill && questKill.noteKill) questKill.noteKill(killerId, actorId);
     } catch (eQuestKill) { /* a quest kill must not block death */ }
+    try {
+      var written = globalThis.__thornswoodWrittenQuests;
+      if (written) written.killed(written.near(killerId, actorId), written.victim(actorId));
+    } catch (eWritten) { log('a staff quest kill could not be counted:', String(eWritten)); }
   }
 
   /*
@@ -571,6 +594,16 @@ mp.onRespawn = guard('onRespawn', function (actorId) {
     } catch (eGone) { /* the body's loot record goes with the body either way */ }
     setTimeout(function () { removeSpawned(actorId); }, 0);
     log('respawn', actorId, 'refused: a temporary spawn, removed instead');
+    return false;
+  }
+  /*
+    A CLEARED LEGEND STAYS CLEARED (#8112, legends.ts). Nothing that fights
+    stands up again in a cleared tier 5 place: false keeps the body dead,
+    and the engine asks again after a restart, so it stays down then too.
+  */
+  const legendsHold = globalThis.__thornswoodLegends;
+  if (legendsHold && legendsHold.holdsDown && legendsHold.holdsDown(actorId)) {
+    log('respawn', actorId, 'refused: a cleared Legend stays cleared');
     return false;
   }
   const stuck = globalThis.__thornswoodStuck;

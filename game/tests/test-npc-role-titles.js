@@ -1,11 +1,12 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const source=require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(__dirname,'../../game/gamemode.js'),'utf8')),ctx={};
 vm.createContext(ctx);vm.runInContext(source.slice(source.indexOf('// NPC POPULATION POLICY BEGIN'),source.indexOf('// NPC POPULATION POLICY END')),ctx);
 for(const title of ['Coach Driver','Village Coach Driver','Ferry Operator','Ship Captain']) {
- const calls=[],api={makeProperty(){},setServerMadeNpcPlacements(){},setNpcPlacementExclusions(){},getIdFromDesc:d=>({'1:Skyrim.esm':1,'a:Skyrim.esm':10,'3c:Skyrim.esm':60}[d]),
+ const calls=[],api=standInEngine({makeProperty(){},setServerMadeNpcPlacements(){},setNpcPlacementExclusions(){},getIdFromDesc:d=>({'1:Skyrim.esm':1,'a:Skyrim.esm':10,'3c:Skyrim.esm':60}[d]),
   getDescFromId:id=>id>=0xff000000?'5':'1:Skyrim.esm',get:(id,key)=>key==='baseDesc'?'a:Skyrim.esm':undefined,set(){},
-  callPapyrusFunction:(...args)=>calls.push(args)};
+  callPapyrusFunction:(...args)=>calls.push(args)});
  const row=['1:Skyrim.esm','a:Skyrim.esm','3c:Skyrim.esm',[10,20,30],100,45,'transport','city',null,4,'stop',0,'nord',title];
  const data={version:1,plugins:['Skyrim.esm'],cut:[],keep:[row]},state={pos:[10,20,30],cellOrWorld:60,isHuman:false};
  const seat={world:row[2],pos:[11,22,33],rot:[0,0,45]};
@@ -35,8 +36,8 @@ for(const title of ['Coach Driver','Village Coach Driver','Ferry Operator','Ship
 const {population:catalogue,builtVillages}=require('../../tests/fixtures/village-population.js')();
 const transport=catalogue.npcs.filter(row=>row.keep&&row.role==='transport');
 for(const title of ['Smith','Woodworker','Tailor','Enchanter','Cook','Alchemist']) {
- const names=[],api={makeProperty(){},setServerMadeNpcPlacements(){},getIdFromDesc:d=>parseInt(d,16),getDescFromId:()=> '1:Skyrim.esm',
-  get:(id,key)=>key==='baseDesc'?'a:Skyrim.esm':undefined,set(){},callPapyrusFunction:(...args)=>names.push(args)};
+ const names=[],api=standInEngine({makeProperty(){},setServerMadeNpcPlacements(){},getIdFromDesc:d=>parseInt(d,16),getDescFromId:()=> '1:Skyrim.esm',
+  get:(id,key)=>key==='baseDesc'?'a:Skyrim.esm':undefined,set(){},callPapyrusFunction:(...args)=>names.push(args)});
  const row=['1:Skyrim.esm','a:Skyrim.esm','3c:Skyrim.esm',[10,20,30],100,360,'trader','city',null,4,'shop',0,'nord',title];
  const data={version:1,plugins:['Skyrim.esm'],keep:[row],merchantRoles:{'1:Skyrim.esm':title}};
  const policy=ctx.createNpcPopulation(api,data,data.plugins);

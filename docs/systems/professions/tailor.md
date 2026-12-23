@@ -9,8 +9,9 @@ The loom opens for a Tailor, either half, from novice. The tanning rack
 opens from novice for a Haberdasher, for a Liverywright as the sister
 half, and for the Smiths, whose leather is Platewright novice work. A
 Liverywright's own rack rows are advanced. The
-forge does not open for a Tailor: no tailor row is made there. Neither
-opens for somebody who can make nothing at it.
+forge opens for a master Liverywright alone, to make a loom or a tanning
+rack for a home with a Smith there ([Property](../property.md)): no other
+tailor row is made there. Neither opens for somebody who can make nothing at it.
 Hair dye is a Tailor's work as well, either half, steeped at a cooking
 spot: [Hair dye](../hair-dye.md).
 At any bench the door is whether you may make one of its recipes, so
@@ -19,6 +20,15 @@ loom; the recipe's rank refuses them that row.
 
 At novice, a Haberdasher makes one Linen Wrap from one Tundra Cotton at the
 loom. This is the ordinary material used by clothing recipes.
+
+A Haberdasher also makes the three unfitted giant pieces that More
+Craftable Equipment's Giant Clothes, Boots and Bracers are made from, at
+the tanning rack: Giant Bracers from a Leather and a Leather Strip and
+Giant Legwraps from two Leather and a Leather Strip at novice, and Giant
+Clothes from four Leather and two Leather Strips at advanced (Patrick,
+22 December 2026, #9760). The mod made nothing that gave them. Its
+recipes are written through Thornswood's last plugin, which can name a
+mod's item; the list is game/data/mod-goods.json.
 
 ## Master Weaver
 

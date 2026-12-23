@@ -1,4 +1,5 @@
 'use strict';
+const stackMark = require('../../tests/fixtures/stack-mark');
 const PACK_IDS = require('../../tests/fixtures/pack-ids-engine');
 /*
   test-4677-left-cart.js
@@ -33,6 +34,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const T = require('../trade-cargo.js');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO = path.join(__dirname, '..', '..');
 let pass = 0, fail = 0;
@@ -120,7 +122,7 @@ function start(dir) {
       }
       return reply === 'lost_reply' ? 'unconfirmed' : reply;
     },
-    mp: {
+    mp: standInEngine({
       ...PACK_IDS,
       getServerSettings: function () { return settings; },
       get: function (id, k) {
@@ -135,7 +137,7 @@ function start(dir) {
         return p.length > 1 ? parseInt(p[0], 16) : (0xff000000 + parseInt(p[0], 16)) >>> 0;
       },
       makeProperty: function () { }
-    }
+    })
   };
   box.mp = require('../../tests/fixtures/pack-first').receipts(box.mp);
   box.__thornswoodMerchantTrade = { withQuestInventoryMutation: box.mp.admitPackDebit };
@@ -197,7 +199,7 @@ try {
   r0.ships.open(r0.state, 'cart-1', 'whiterun');
   const w = start(server('world', T.saveRegister(r0)));
   w.press(ACT.a, CRATE.whiterun);
-  w.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent('5ace4:Skyrim.esm') + ' 0 10 ' + ACT.b.toString(16));
+  w.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent('5ace4:Skyrim.esm') + ' ' + stackMark({ baseId: 0x5ace4, name: 'Iron Ingot' }) + ' 10 ' + ACT.b.toString(16));
   w.settle();
   w.say(ACT.a, '/cart drive cart-1 riften');
   yes('W0 Brynja drives the cart off with ten on it', !!w.disk().cargo.holds['cart-1'].sailing && w.disk().cargo.holds['cart-1'].lines['1'].aboard === 10);

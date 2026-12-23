@@ -197,13 +197,19 @@
       "reads": [
         "scripts/mods/content-ids.json",
         "scripts/mods/content_records/",
+        "launcher/app/FromGameModMenus.cs",
+        "scripts/dev/Audit-PapyrusEvents.py",
+        "scripts/dev/List-HandLoops.py",
         "scripts/dev/List-ModelNodes.py",
+        "scripts/dev/List-MovieActions.py",
         "scripts/dev/List-Records.js",
         "scripts/dev/List-RigBones.py",
         "scripts/dev/bsa.py",
+        "scripts/dev/hand_loops.py",
         "scripts/dev/own_plugins.py",
         "scripts/mods/Add-ContentRecords.py",
         "scripts/mods/Build-LastPlugin.py",
+        "scripts/mods/Build-ModMenus.py",
         "scripts/mods/Check-PluginClean.py",
         "scripts/mods/ContentPaths.ps1",
         "scripts/mods/CreationPlugins.ps1",
@@ -212,7 +218,10 @@
         "scripts/mods/character_colors.py",
         "scripts/mods/cistern_passage.py",
         "scripts/mods/content_ids.py",
+        "scripts/mods/dawnstar_sanctuary.py",
+        "scripts/mods/kept_switch_offs.py",
         "scripts/mods/dungeon_copies.py",
+        "scripts/mods/kolbjorn_dig.py",
         "scripts/mods/last_recipe.py",
         "scripts/release/Build-Launcher.ps1",
         "scripts/release/CollectionRecord.ps1",
@@ -232,15 +241,19 @@
       ],
       "timeoutMinutes": 20,
       "fixed": ["-NoPause"],
-      "lists": ["Rigs", "Plugins", "Records"],
+      "lists": ["Rigs", "Plugins", "Records", "Functions"],
       "params": {
         "Mod": "^[0-9]{1,9}$",
         "FileId": "^[0-9]{1,12}$",
         "Game": "^[a-z0-9]{1,40}$",
         "Ini": "^[A-Za-z0-9_][A-Za-z0-9 _.()+-]{0,79}(/[A-Za-z0-9_][A-Za-z0-9 _.()+-]{0,79}){0,7}\\.ini$",
         "Rigs": "text",
+        "HandLoops": "switch",
         "Plugins": "text",
-        "Records": "^[A-Za-z0-9_*]{1,64}(,[A-Za-z0-9_*]{1,64}){0,9}$"
+        "Records": "^[A-Za-z0-9_*]{1,64}(,[A-Za-z0-9_*]{1,64}){0,9}$",
+        "Movie": "^[A-Za-z0-9_][A-Za-z0-9 _.()+-]{0,79}(/[A-Za-z0-9_][A-Za-z0-9 _.()+-]{0,79}){0,7}\\.swf$",
+        "Functions": "^[A-Za-z0-9_.*()]{1,80}(,[A-Za-z0-9_.*()]{1,80}){0,19}$",
+        "Made": "switch"
       }
     }
   }

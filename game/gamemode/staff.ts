@@ -102,7 +102,7 @@
                      '/silence', '/unsilence', '/warn', '/spawnat',
                      '/ban', '/unban', '/note', '/banaccount', '/unbanaccount', '/pk', '/unpk', '/banish', '/unbanish',
                      '/hurt', '/despawn', '/craftstaff', '/downstaff', '/unclaim',
-                     '/menustaff'];
+                     '/menustaff', '/watchtrade', '/staffpage'];
   var DESPAWN_REACH = 1500;         // units: about 21 m, the creature beside or near you
   var BAN_SWEEP_MS = 10000;        // how often online people are checked against bans
   var SITE_WAIT_MS = 8000;
@@ -115,7 +115,7 @@
   // What a silenced person cannot say through the game server. Plain lines,
   // /me, /do, /w, /s and /ooc are said by the voice service, which holds
   // them back itself, and never reach this server (#4238).
-  var SILENCED_WORDS = ['/roll', '/r', '/p'];
+  var SILENCED_WORDS = ['/roll', '/r', '/p', '/f', '/b'];
   var KICK_AFTER_MS = 4000;         // long enough to read the line first
   var FREEZE_EVERY_MS = 1000;
   var FREEZE_SLACK = 64;            // units, a little under a metre
@@ -553,6 +553,8 @@
         rows.push({ at: row.at, by: String(row.byName || '').slice(0, 80), byProfile: Number(row.by) || 0,
           did: String(row.did).slice(0, 60), who: String(row.whoName || '').slice(0, 80), whoProfile: Number(row.who) || 0,
           why: String(row.why || '').slice(0, 300), minutes: Math.max(0, Number(row.minutes) || 0) });
+        // How many pieces a repair for testing touched, on the rows that say it.
+        if (Number.isSafeInteger(row.items) && row.items > 0) rows[rows.length - 1].items = row.items;
       }
       return { days: days, rows: rows, limited: start > 0, skipped: skipped };
     } catch (e) {
@@ -618,9 +620,8 @@
     });
     if (why) { return { ok: false, said: why }; }
     pushSilenced();
-    tell(them.pid, 'Staff have silenced you for ' + silenceDuration(seconds) +
-                   (reason ? ': ' + reason + '.' : '.') +
-                   ' Your voice, what you type, the words above your head, and the speaking mark stop until then. Your name stays.');
+    tell(them.pid, 'Silenced by staff: ' + (seconds % 60 ? silenceDuration(seconds) : seconds / 60 + ' min') + '.' +
+                   (reason ? ' Reason: ' + reason + (/[.!?]$/.test(reason) ? '' : '.') : ''));
     record('silence', by, byName, them.pid, them.name, reason, mins, extra);
     return { ok: true, said: 'Silenced ' + them.name + ' for ' + silenceDuration(seconds) + ', on all their characters.' };
   }
@@ -630,7 +631,7 @@
     var why = restraintSaveWhy(function (doc) { hushed.forEach(function (k) { delete doc.silenced[k]; }); });
     if (why) { return { ok: false, said: why }; }
     pushSilenced();
-    tell(them.pid, 'Staff have let you speak again.');
+    tell(them.pid, 'You can speak again.');
     record('unsilence', by, byName, them.pid, them.name, '', 0, extra);
     return { ok: true, said: them.name + ' can speak again.' };
   }
@@ -903,6 +904,13 @@
     if (now >= until) { return 0; }
     return Math.max(1, Math.ceil((until - now) / 60000));
   }
+  /* The same, as the chat box counts it: 4:07. '' when they are not silenced. */
+  function silencedClock(pid) {
+    var now = Date.now(), until = 0;
+    coveringOf(state.silenced, pid).forEach(function (k) { until = Math.max(until, state.silenced[k].until); });
+    var left = Math.ceil((until - now) / 1000);
+    return left > 0 ? Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : '';
+  }
 
   /* The whole list to the voice service, which holds back their lines. */
   function pushSilenced() {
@@ -1119,7 +1127,11 @@
     var hit = look.findThing(want);
     if (!hit.desc && look.byFormId) { hit = look.byFormId(want) || hit; }
     if (!hit.desc) { sayTo(caller, hit.why); return false; }
-    var n = Math.min(count, GIVE_MOST);
+    var n = Math.min(count, GIVE_MOST), gifts = g.__thornswoodStaffGifts;
+    if (!gifts) { sayTo(caller, 'Giving is not running on this server right now. Nothing was given.'); return false; }
+    var waits = gifts.hold({ by: pid, byName: me, account: String((extra && extra.byId) || ''), pid: them.pid, name: them.name,
+                             item: hit.name, desc: hit.desc, count: n, why: '', back: false });
+    if (waits) { sayTo(caller, waits); return true; }
     if (!addItem(them.actorId, hit.desc, n)) {
       sayTo(caller, hit.name + ' is named in this server\'s tables but its plugin is not in the load order, so there is nothing to give.');
       return false;
@@ -1205,9 +1217,16 @@
     var dungeons=g.__thornswoodDungeons;
     if(!dest&&key.startsWith('dungeon:')&&dungeons&&dungeons.staffPopulationDestination)dest=dungeons.staffPopulationDestination(key.slice(8));
     if(!dest){tell(pid,'This habitat has no recorded outdoor destination.');return false;}
-    if(!canMoveSelf(pid,actorId))return false;
-    var me=nameOf(actorId);
-    return sendStaffPerson({actorId:actorId,pid:pid,name:me},dest,key,pid,me,'to');
+    return goToSpot(cmd,pid,actorId,dest,key);
+  }
+
+  /* A spot a staff page names, like where an event is. The same rules as /to. */
+  function goToSpot(cmd, pid, actorId, dest, label) {
+    var refusal = authorizeTool(cmd, pid, actorId, 'staff'), policy = g.__thornswoodStaffPermissions;
+    if (refusal || (policy && !policy.allows(pid, 'movement', 'staff'))) { tell(pid, refusal || REFUSED); return false; }
+    if (!canMoveSelf(pid, actorId)) return false;
+    var me = nameOf(actorId);
+    return sendStaffPerson({ actorId: actorId, pid: pid, name: me }, dest, label, pid, me, 'to');
   }
 
   function toCommand(cmd, words, pid, actorId, look) {
@@ -1647,10 +1666,9 @@
     if (!currentRestraints()) { tell(pid, 'The staff module was reloaded. Use the current command again.'); return true; }
     if (word === '/to') { return toCommand(cmd, parts.slice(1), pid, actorId, look); }
     if (SILENCED_WORDS.indexOf(word) !== -1) {
-      var left = silencedFor(pid);
+      var left = silencedClock(pid);
       if (!left) { return false; }
-      tell(pid, 'Staff have silenced you for another ' + left +
-                (left === 1 ? ' minute' : ' minutes') + ', so that did not reach anybody.');
+      tell(pid, 'Silenced: ' + left + ' left. Not sent.');
       return true;
     }
     var isAimed = AIMED.indexOf(word) !== -1;
@@ -1660,6 +1678,7 @@
     var policy=g.__thornswoodStaffPermissions, permission=policy&&policy.forCommand(word,parts);
     try { staff = permission?policy.allows(pid,permission,'staff'):!!isStaff(pid); } catch (e) { staff = false; }
     var words = parts.slice(1);
+    if(policy&&word==='/staffpage')staff=policy.canStaff(pid);
     if(policy&&word==='/craftstaff'&&String(words[0]).toLowerCase()==='pick')staff=policy.allows(pid,'progression','staff')||policy.allows(pid,'items','staff');
 
     // /give, /spawn and /tp at a person are staff's; anything else is left.
@@ -1782,6 +1801,15 @@
         return true;
       }
       return menu.command(words, pid, actorId, me, cmd);
+    }
+    // The people pages under Staff on the Esc menu: the staff pages block answers it.
+    if (word === '/staffpage') {
+      var pages = g.__thornswoodStaffPeople;
+      if (!pages || !pages.command) {
+        tell(pid, 'The staff pages are not running on this server.');
+        return true;
+      }
+      return pages.command(words, pid, actorId, me);
     }
     if (!words.length) {
       tell(pid, word + ' who? ' + word + ' <name or #character number>.');
@@ -1911,6 +1939,21 @@
       freezePerson(them, reason, pid, me, undefined, pid);
       return true;
     }
+    /*
+      /WATCHTRADE: the trade somebody is in, as it happens. It shows what the
+      trade log shows, so it is held by the same permission. The two are not
+      told, and every watch is on the staff record (Patrick, 21 Dec).
+    */
+    if (word === '/watchtrade') {
+      if (!policy || !policy.allows(pid, 'trade', 'admin')) { tell(pid, REFUSED); return true; }
+      if (them.pid === pid) { tell(pid, 'That is you.'); return true; }
+      var trading = g.__thornswoodTrade;
+      if (!actorId || !trading) { tell(pid, 'Trading is not running on this server.'); return true; }
+      var seen = trading.watch(actorId, them.actorId);
+      if (seen.why) { tell(pid, seen.why); return true; }
+      record('watchtrade', pid, me, them.pid, them.name, 'with ' + nameOf(seen.a === them.actorId ? seen.b : seen.a), 0);
+      return true;
+    }
     if (word === '/bring' || word === '/goto') {
       if (them.pid === pid) { tell(pid, 'That is you.'); return true; }
       if (!actorId) {
@@ -1947,9 +1990,10 @@
 
   g.__thornswoodStaff = {
     command: command, find: find, takePerson: takePerson, unproven: unproven, record: record, fromSite: fromSite,
-    authorizeTool: authorizeTool, goToHabitat: goToHabitat, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);}, announcementCall:function(row,done){siteCall('announcements',row,done);},
+    authorizeTool: authorizeTool, goToHabitat: goToHabitat, goToSpot: goToSpot, tell: tell, nameOf: nameOf, actorFor: actorFor, recentRecord: recentRecord, reportCall:function(row,done){siteCall('reports',row,done);}, announcementCall:function(row,done){siteCall('announcements',row,done);},
     noteCall: function (row, done) { siteCall('note', row, done); }, restraintSaveWhy: restraintSaveWhy, samePerson: samePerson, untilText: untilText,
     tradeLogCall:function(row,done){siteCall('trade-log',row,done);},
+    movePerson: moveStaffPerson, samePerson: samePerson, recordFile: recordFile,
     freezeTick: freezeTick, pushSilenced: pushSilenced, silencedFor: silencedFor,
     restraintAdmission: function (pid) { return restraintReady() && !(state.frozen[pid] && state.frozen[pid].pending); },
     banSweep: banSweep, banLength: banLength, bansNow: bansNow, pkNow: pkNow,
