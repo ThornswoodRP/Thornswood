@@ -32,6 +32,18 @@ the same hall the way Skyrim sets one at its NobleDesk01:
       there is
   C3  something beside the chair, where the writer steps in, is refused,
       and says what it touches
+
+#6623. A tester found Riften's notice board across the walkway. The station
+builder now judges each board of property.ts's BOARD_SITES by the stations'
+measure, its reader in front of it, and finds the nearest clear spot:
+
+  B1  a board standing across a street is not clear, and counts how much of
+      it and of its reader stands on the street
+  B2  its nearest clear spot is off the street, clear by the same measure,
+      and no further than the street makes it
+  B3  a board off the street is clear where it stands, with nothing to move
+  B4  the boards are read out of property.ts with their facings, the same
+      towns the stations keep clear of
 """
 import importlib.util
 import math
@@ -205,6 +217,36 @@ shelf = box_thing('a bookshelf', 40.0, -130.0, 90.0, -70.0)
 got = chair_at(0.0, 0.0, 0.0, [shelf])
 yes('C3 a bookshelf beside the chair, where the writer steps in, is refused and named',
     isinstance(got, str) and 'touches' in got, str(got))
+
+# ------------------------------------------------------------ the boards --
+# A street runs east and west through y -100 to 100; the board's reader
+# stands 80 to 140 units in front of it, on its +y side once it is turned.
+board_ob = (-168.0, -71.0, 0.0, 140.0, 71.0, 246.0)
+bvs, bts = square_mesh(-1400, -1400, 1400, 1400, 0.0, 25, lambda cx, cy: -100 <= cy <= 100)
+bspace = ('world', 'W')
+bground = st.Ground({'nav': (bspace, bvs, bts)}, bspace, 0.0, 0.0, 1600)
+row = st.judge_board('town', 'W', [0.0, 0.0, 0.0], 180.0, board_ob, bground, [], None)
+yes('B1 a board across a street is not clear, and counts its samples on the street',
+    not row['clear'] and 'preferred path' in row['asItStands'] and row['boardOnStreet'][0] > 0
+    and row['readerOnStreet'][0] > 0, repr({k: row[k] for k in ('asItStands', 'boardOnStreet', 'readerOnStreet')}))
+nc = row.get('nearestClear')
+ok = bool(nc)
+if nc:
+    got, why = st.Spot(st.BOARD, bground, [], 0.0, None, True).check(
+        nc['pos'][0], nc['pos'][1], math.radians(nc['facing'] + 180.0), board_ob)
+    ok = got is not None and nc['fromSpot'] <= 100 + 175 + 2 * st.BOARD['step']
+    why = '%s, %d away' % (why, nc['fromSpot'])
+else:
+    why = 'no clear spot'
+yes('B2 its nearest clear spot is off the street, clear, and no further than the street makes it', ok, why)
+row = st.judge_board('town', 'W', [0.0, 600.0, 0.0], 0.0, board_ob, bground, [], None)
+yes('B3 a board off the street is clear where it stands', row['clear'] and 'nearestClear' not in row
+    and row['boardOnStreet'][0] == 0, repr(row))
+gm = st.gamemode_source.built(st.gamemode_source.SOURCE)
+sites, kept = st.board_sites_from(gm), st.boards_from(gm)
+yes('B4 the boards are read out of property.ts with their facings, the same towns the stations keep clear of',
+    len(sites) >= 9 and set(sites) == set(kept) and all(len(p) == 3 for _, p, _ in sites.values())
+    and sites['riften'][1] == [174559.5, -94337.0, 11130.2] and sites['riften'][2] == 38.0, repr(sorted(sites)))
 
 print('')
 print('%d passed, %d failed' % (passed, failed))
