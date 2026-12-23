@@ -779,6 +779,34 @@ class PopulationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "The boss of a dungeon tier"):
             self.population.pick_draw(context, ref, actor, ("enemy", "falmer"), "The boss of a dungeon tier")
 
+    def test_a_tier_boss_that_is_switched_off_is_cut_and_asked_for_no_species(self):
+        # #10060: Folgunthur's stand-in boss is off while Mikrul is there (its
+        # enable parent, opposite), Geirmund's Hall's by its own flag. Each was
+        # asked for a draugr it may not draw, and the content build stopped.
+        self.race("DraugrRace", 0x2e4)
+        self.catalogue.base("draugrlord", "EncDraugr05Boss1H", "DraugrRace")
+        self.leveled("boss", "LvlDraugrBossMale", ["draugrlord"], 0x953)
+        kinds = {self.catalogue.cells["dungeon"].lower(): "draugr"}
+        placed = {}
+        for name, index in (("named", 0x3600), ("parented", 0x3601), ("flagged", 0x3602)):
+            placed[name] = self.catalogue.placement("boss", "dungeon", index)
+            placed[name][1]["boss"] = True
+        placed["parented"][1].update(enableParent=placed["named"][0], opposite=True)
+        placed["flagged"][1]["disabled"] = True
+        context = CAST.Cast(self.catalogue.tables)
+        target = lambda name: self.population.tier_boss_target(context, *placed[name], kinds)
+        self.assertEqual(target("named"), ("enemy", "draugr"))
+        policy, _ = self.population.pick_draw(context, *placed["named"], target("named"), "The boss of a dungeon tier")
+        self.assertTrue(policy["keep"], policy)
+        for name in ("parented", "flagged"):
+            with self.subTest(boss=name):
+                self.assertIsNone(target(name))
+                policy, _ = self.population.pick_draw(context, *placed[name], target(name))
+                self.assertFalse(policy["keep"])
+                self.assertEqual(policy["reason"], "Deleted or initially switched off")
+        placed["named"][1]["boss"] = False
+        self.assertIsNone(target("named"), "an actor Skyrim does not mark as the boss draws as it did")
+
     def test_the_tier_table_names_the_draugr_lords_species_in_every_room_they_lead(self):
         table = json.loads((ROOT / "game" / "data" / "dungeon-tiers.json").read_text(encoding="utf-8"))
         kinds = self.population.dungeon_boss_kinds()

@@ -478,6 +478,22 @@ def dungeon_boss_kinds(path=DUNGEON_TIERS):
     return kinds
 
 
+def tier_boss_target(context, ref, actor, boss_kinds):
+    """(role, species) a tier's standing boss has to draw, or None for any
+    other placed actor.
+
+    Only a boss that stands is held to its row (#10060). Skyrim marks two
+    actors as the boss of Folgunthur's and Geirmund's last rooms: the named
+    one, and a stand-in that is off while he is there, by its enable parent
+    in the first and its own flag in the second. Nothing may be drawn for an
+    actor that is off, so asking the stand-in for a draugr stopped every
+    content build."""
+    species = boss_kinds.get(str(actor.get('cell') or '').lower())
+    if not species or not actor.get('boss') or actor.get('deleted') or context.off(ref):
+        return None
+    return 'enemy', species
+
+
 def copy_habitat_annotations(context, copies):
     """An authored habitat on an original room holds for the same room of each
     copy (#8100), whose group is the copy's room where it was the room's own:
@@ -912,9 +928,9 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
                 raise ValueError('Village road marker changed: ' + v['marker'])
             policy = dict(classify(context, ref, actor), role='transport', keep=True, habitat='city',
                           displayName='Village Coach Driver', reason='Authored standing village coach driver')
-        elif ref not in targets and actor.get('boss') and str(actor.get('cell') or '').lower() in boss_kinds:
+        elif ref not in targets and tier_boss_target(context, ref, actor, boss_kinds):
             # The boss of a tier the table names draws only its own kind.
-            policy, actor = pick_draw(context, ref, actor, ('enemy', boss_kinds[str(actor['cell']).lower()]),
+            policy, actor = pick_draw(context, ref, actor, tier_boss_target(context, ref, actor, boss_kinds),
                                       'The boss of a dungeon tier')
         else:
             policy, actor = pick_draw(context, ref, actor, targets.get(ref))
