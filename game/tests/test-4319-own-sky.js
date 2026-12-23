@@ -41,7 +41,6 @@
 
   Read only, apart from the stand-in's temp folders, which it removes.
 */
-const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const standIn = require('../../tests/stand-in-server');
 const t = standIn.checks(), yes = t.yes;
 
@@ -51,12 +50,9 @@ const BLACKREACH = '1ee62:Skyrim.esm';
 const SOLSTHEIM = '800:Dragonborn.esm';
 const SOUL_CAIRN_SKY = '1407:Dawnguard.esm';   // SoulCairnAmb01, the game's own
 
-// The stand-in reads gamemode-tables beside the file, as the server does.
-const gm = path.join(__dirname, '../.test-4319-' + crypto.randomBytes(8).toString('hex') + '.js');
-fs.writeFileSync(gm, fs.readFileSync(process.env.GM || path.join(__dirname, '../gamemode.js'), 'utf8'));
 let w;
 try {
-  w = standIn.world({ name: '4319-own-sky', gm, settings: { thornswoodServer: 'main' } });
+  w = standIn.world({ name: '4319-own-sky', settings: { thornswoodServer: 'main' } });
   const BRENNA = 0xff004319, CORVIN = 0xff00431a, ALDIS = 0xff00431b, DARA = 0xff00431c;
   w.person(BRENNA, { profileId: 1000, name: 'Brenna', cell: TAMRIEL, pos: [0, 0, 0] });
   w.person(CORVIN, { profileId: 1001, name: 'Corvin', cell: SOUL_CAIRN, pos: [0, 0, 0] });
@@ -140,6 +136,5 @@ try {
         coldThere + ', ' + coldHome + ')', coldThere === false && coldHome === true);
   }
 } finally {
-  try { fs.unlinkSync(gm); } catch (e) { }
   if (w) { t.done(w); }
 }

@@ -268,13 +268,16 @@ function slots(order) {
     files     { 'private/property.json': object or text } written before boot
     pluginFlags  declared TES4 flags by file name; undeclared provenance is unknown
     gm        the gamemode file (default game/gamemode.js, or GM in the environment)
+    before    code run in front of the gamemode, in its scope: what a harness
+              watches the engine with. Never a changed copy of gamemode.js in
+              game/, which every harness that reads that folder would meet (#10125)
     tables    { NAME: value } gamemode tables this world holds in place of the
               build's, as FIRE_SPOTS for the fires a harness stands people at
 */
 function world(opts) {
   opts = opts || {};
   const SRC = path.resolve(opts.gm || process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js'));
-  const gmText = fs.readFileSync(SRC, 'utf8').split(CR).join('');
+  const gmText = (opts.before || '') + fs.readFileSync(SRC, 'utf8').split(CR).join('');
   const START = process.cwd();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scenario-' + (opts.name || 'world') + '-'));
   ['data', 'private', 'world'].forEach(function (d) { fs.mkdirSync(path.join(dir, d)); });
