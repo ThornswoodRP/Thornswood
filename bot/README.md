@@ -735,7 +735,7 @@ Staff ending a claim or setting or taking off the rent at a building's door
 `test-2551-hold-offices.py` holds the roles and the staff channel's lines, and
 `test-role-panels-down.py` the old buttons coming down.
 
-Twenty hold roles, a Jarl and a Citizen role for each of the nine holds and
+Twenty hold roles, a seat and a Citizen role for each of the nine holds and
 Raven Rock, sounds like a lot for a small server. Discord only shows a
 hoisted group in the member list when somebody in it is online, so the empty
 ones stay invisible until they are not.
