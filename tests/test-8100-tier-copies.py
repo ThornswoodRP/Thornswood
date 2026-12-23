@@ -925,6 +925,33 @@ class TheCast(unittest.TestCase):
         self.assertEqual(struct.unpack_from('<I', kids[0x705][2][b'NAME'])[0], 0x640)
         self.assertEqual(kids[0x710][2][b'XLOC'], struct.pack('<B3xIB3x8x', 75, 0, 0))
 
+    def test_a_boss_off_by_its_enable_parent_is_switched_on_as_one_off_by_its_flag_is(self):
+        # Dead Men's Respite's boss carries no flag of its own: it follows a
+        # marker that starts off until a quest, so no tier had a boss standing.
+        boss = [i for i, x in enumerate(CAST_FILES['Skyrim.esm']) if x.fid == 0x703][0]
+        saved = list(CAST_FILES['Skyrim.esm'])
+
+        def tier_2(parent_flags, how):
+            CAST_FILES['Skyrim.esm'][:] = [x for x in saved if x.fid != 0x705]
+            CAST_FILES['Skyrim.esm'][boss] = actor(0x703, 0x603, types(DC.BOSS_TYPE) +
+                                                   sub(b'XESP', struct.pack('<II', 0x720, how)))
+            CAST_FILES['Skyrim.esm'].append(Entry(b'REFR', 0x720, sub(b'NAME', struct.pack('<I', 0x32)),
+                                                  (None, 0x100, 8, None, None), flags=parent_flags))
+            try:
+                cells, _, _ = cast_build()
+            finally:
+                CAST_FILES['Skyrim.esm'][:] = saved
+            kids = [(flags, dict(fields(d))) for (c, _, _), ks in cells if c == 0x5200000
+                    for _, tag, flags, d, _ in ks if tag == b'ACHR']
+            return [k for k in kids if b'XLRT' in k[1]]
+        for parent_flags, how, stood_up in ((DC.INITIALLY_DISABLED, 0, True), (0, 1, True),
+                                            (0, 0, False), (DC.INITIALLY_DISABLED, 1, False)):
+            with self.subTest(parent=parent_flags, opposite=how):
+                (flags, got), = tier_2(parent_flags, how)
+                self.assertEqual(flags & DC.INITIALLY_DISABLED, 0)
+                self.assertEqual(b'XESP' not in got, stood_up)
+                self.assertEqual(struct.unpack_from('<I', got[b'NAME'])[0], 0x640)
+
     def test_a_boss_skyrim_does_not_mark_is_marked_and_takes_the_tiers_boss_from_tier_2(self):
         # Kilkreath's Malkoran carries no Boss mark: bossRef names him.
         t = cast_table()

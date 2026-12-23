@@ -449,6 +449,22 @@ def dungeon_tier_rooms(path=DUNGEON_TIERS):
     return rooms, copies
 
 
+def dungeon_ways_in(path=DUNGEON_TIERS):
+    """[(door from outside, the copy's room it enters)], lower case, for every
+    way into every tier copy (#8100). No door in the game's files leads into a
+    copy: the door panel at a way in (waysIn) puts whoever picks a higher tier
+    in that tier's copy of the room the door opens into (#8101)."""
+    with open(path, encoding='utf-8') as fh:
+        table = json.load(fh)
+    ways = []
+    for place in table['places']:
+        for copy_ in (place.get('copies') or {}).values():
+            cells = {original.lower(): cell.lower() for original, cell in copy_['cells'].items()}
+            for door, way in (place.get('waysIn') or {}).items():
+                ways.append((door.lower(), cells[way['room'].lower()]))
+    return ways
+
+
 def dungeon_boss_kinds(path=DUNGEON_TIERS):
     """{room, lower case: species} for every room of a tier whose boss row in
     the dungeon tier table names a species (#8854).
@@ -513,6 +529,19 @@ def copy_habitat_annotations(context, copies):
         if row and there:
             annotations[there] = dict(row, form=there,
                                       location=there if row['location'] == row['form'] else row['location'])
+
+
+def tier_rooms_are_dungeons(context, rooms):
+    """A room the dungeon tier table names is part of a dungeon, also where
+    nothing in Skyrim's own location says so (#8100). Fort Dunstad's location
+    is a military fort and no dungeon, so its rooms read as ordinary
+    buildings, where no enemy stays, and all four of its tiers stood empty.
+    An authored habitat, or one the location gives, stands as it is."""
+    for cell, row in context.cells.items():
+        if cell.lower() in rooms and row.get('interior') and habitat_at(context, {'cell': cell})[0] == 'interior':
+            context.habitat_annotations[cell] = {
+                'form': cell, 'recordType': 'CELL', 'habitat': 'dungeon', 'location': row.get('location') or cell,
+                'reason': 'A room of a dungeon game/data/dungeon-tiers.json names'}
 
 
 def list_draws(context, base, depth=0):
@@ -817,7 +846,7 @@ def place_of(context, cell, world):
     return world or context.cells.get(cell, {}).get('world') or cell
 
 
-def reachable_places(context, rows):
+def reachable_places(context, rows, ways_in=()):
     """Every interior and worldspace a person can walk into (#7474).
 
     Patrick, 28 Nov 2026: no NPC should ever be in a place people will not be,
@@ -832,9 +861,17 @@ def reachable_places(context, rows):
     those. A door counts as the game starts it: not deleted and not switched
     off by its own flag or its enable parent (Cast.off, the rule the
     catalogue keeps an actor by), since Thornswood runs no quest that would
-    switch one on. The far door's record says which place it opens into.
+    switch one on. The far door's record says which place it opens into, and
+    ways_in the tier copies the server opens it into as well: a copy has no
+    door of its own from outside, and without them every enemy of every tier
+    copy was cut.
     """
     refs = context.t[b'REFR']
+    cells = {cell.lower(): cell for cell in context.cells}
+    copies = collections.defaultdict(list)
+    for way, room in ways_in:
+        if room in cells:
+            copies[way].append(cells[room])
     leads = collections.defaultdict(set)
     for ref, door in refs.items():
         far = door.get('teleport')
@@ -843,8 +880,9 @@ def reachable_places(context, rows):
         there = refs.get(far)
         if not there or there.get('deleted'):
             continue
-        leads[place_of(context, door.get('cell'), door.get('world'))].add(
-            place_of(context, there.get('cell'), there.get('world')))
+        here = place_of(context, door.get('cell'), door.get('world'))
+        leads[here].add(place_of(context, there.get('cell'), there.get('world')))
+        leads[here].update(place_of(context, room, None) for room in copies.get(ref.lower(), ()))
     places = {world for world, row in context.t[b'WRLD'].items() if row.get('edid') in ROOT_WORLDS}
     places |= {row['world'] or row['cell'] for row in rows if row['keep'] and row['role'] == 'transport'}
     waiting = list(places)
@@ -856,9 +894,9 @@ def reachable_places(context, rows):
     return places
 
 
-def cut_unreachable(context, rows):
+def cut_unreachable(context, rows, ways_in=()):
     """Cut every kept placement in a place no door people can use reaches (#7474)."""
-    places = reachable_places(context, rows)
+    places = reachable_places(context, rows, ways_in)
     for row in rows:
         if row['keep'] and (row['world'] or row['cell']) not in places:
             row.update(keep=False, reason='No door people can use leads here')
@@ -921,6 +959,7 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
     rooms, copies = dungeon_tier_rooms(dungeon_tiers)
     boss_kinds = dungeon_boss_kinds(dungeon_tiers)
     copy_habitat_annotations(context, copies)
+    tier_rooms_are_dungeons(context, rooms)
     rows = []
     targets = published_target_kinds()
     village = {}
@@ -994,7 +1033,7 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
         r['returnMinutes'] = minutes
         r['leash'] = 512 if r['habitat'] in {'city', 'farm'} else 2048 if 'camp' in r['habitat'] else 1536
     # Before the caps, so a place nobody reaches takes no share of them.
-    cut_unreachable(context, rows)
+    cut_unreachable(context, rows, dungeon_ways_in(dungeon_tiers))
     assign_caps(rows, targets)
     grouped = collections.defaultdict(list)
     for row in rows:
