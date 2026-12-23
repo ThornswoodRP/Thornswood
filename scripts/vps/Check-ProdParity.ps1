@@ -185,23 +185,35 @@ function Get-RepoHashes([string]$rel) { Get-TextHashes ([IO.File]::ReadAllBytes(
 # past the deployed commit that commit is not in it; it is fetched from
 # origin by its id, depth 1, as Deploy-DevGamemode.ps1 -At fetches its
 # commit. git's output is read as bytes, so nothing in between changes them.
-function Invoke-GitBytes([string[]]$GitArgs) {
+function Invoke-GitBytes([string[]]$GitArgs, [string]$In = '') {
     $psi = New-Object Diagnostics.ProcessStartInfo
     $psi.FileName = 'git'
     # Arguments as one line, which Windows PowerShell's ProcessStartInfo takes
     # too: every argument here is a commit's 40 hex digits, a plain
     # repository path or a git word, and the checkout's path is quoted.
     $psi.Arguments = '-C "' + $Repo + '" ' + ($GitArgs -join ' ')
-    $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.UseShellExecute = $false
+    $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.RedirectStandardInput = $true; $psi.UseShellExecute = $false
     $p = [Diagnostics.Process]::Start($psi)
+    # Its output is read while its input is written, so neither waits on a
+    # full pipe.
     $err = $p.StandardError.ReadToEndAsync()
     $ms = New-Object IO.MemoryStream
-    $p.StandardOutput.BaseStream.CopyTo($ms)
+    $out = $p.StandardOutput.BaseStream.CopyToAsync($ms)
+    $line = [Text.Encoding]::ASCII.GetBytes($In)
+    if ($line.Length) { $p.StandardInput.BaseStream.Write($line, 0, $line.Length) }
+    $p.StandardInput.Close()
+    $out.Wait()
     $p.WaitForExit()
     [pscustomobject]@{ Exit = $p.ExitCode; Bytes = $ms.ToArray(); Err = ([string]$err.Result).Trim() }
 }
-# '' once the checkout has the commit, or why it cannot be had.
+# '' once the checkout has the commit, or why it cannot be had. Asked once a
+# run for each commit: several rows are held to the same one.
+$commitMissing = @{}
 function Get-CommitMissing([string]$commit) {
+    if (-not $commitMissing.ContainsKey($commit)) { $commitMissing[$commit] = Find-CommitMissing $commit }
+    $commitMissing[$commit]
+}
+function Find-CommitMissing([string]$commit) {
     $have = Invoke-GitBytes @('cat-file', '-e', ($commit + '^{commit}'))
     if ($have.Exit -eq 0) { return '' }
     $got = Invoke-GitBytes @('fetch', '--quiet', '--depth', '1', '--no-tags', 'origin', $commit)
@@ -211,14 +223,31 @@ function Get-CommitMissing([string]$commit) {
     $said = (@($got.Err -split "`r?`n" | Where-Object { $_ }) | Select-Object -Last 1) -replace $commit, $commit.Substring(0, 12)
     return "could not fetch $($commit.Substring(0, 8)) from origin: $said"
 }
-# The names of the .js files directly in a folder at a commit (#7564).
+# The .js files directly in a folder at a commit (#7564), by name, with their
+# bytes. One git process reads them all: one or two for each file had the
+# harness of this check start 5,500 and run past its clock (#10070).
 function Get-CommitScripts([string]$commit, [string]$rel) {
+    $files = [ordered]@{}
     $why = Get-CommitMissing $commit
-    if ($why) { return [pscustomobject]@{ Names = @(); Why = $why } }
-    $tree = Invoke-GitBytes @('ls-tree', '--name-only', ($commit + ':' + $rel))
-    if ($tree.Exit -ne 0) { return [pscustomobject]@{ Names = @(); Why = "$($commit.Substring(0, 8)) has no $rel" } }
-    $names = @([Text.Encoding]::UTF8.GetString($tree.Bytes) -split "`r?`n" | Where-Object { $_ -like '*.js' })
-    return [pscustomobject]@{ Names = $names; Why = '' }
+    if ($why) { return [pscustomobject]@{ Files = $files; Why = $why } }
+    $tree = Invoke-GitBytes @('ls-tree', ($commit + ':' + $rel))
+    if ($tree.Exit -ne 0) { return [pscustomobject]@{ Files = $files; Why = "$($commit.Substring(0, 8)) has no $rel" } }
+    # "<mode> blob <id>`t<name>"; the bytes are asked for by id, in this order.
+    $blobs = @([Text.Encoding]::UTF8.GetString($tree.Bytes) -split "`r?`n" | ForEach-Object { if ($_ -match '^\d+ blob ([0-9a-f]{40,64})\t(.+\.js)$') { [pscustomobject]@{ Id = $matches[1]; Name = $matches[2] } } })
+    if (-not $blobs.Count) { return [pscustomobject]@{ Files = $files; Why = '' } }
+    $all = Invoke-GitBytes @('cat-file', '--batch') ((@($blobs | ForEach-Object { $_.Id }) -join "`n") + "`n")
+    # Each answer is a line "<id> blob <size>", the bytes, and a line end.
+    $at = 0
+    foreach ($b in $blobs) {
+        $end = if ($all.Exit -eq 0 -and $at -lt $all.Bytes.Length) { [Array]::IndexOf($all.Bytes, [byte]10, $at) } else { -1 }
+        $head = if ($end -ge 0) { [Text.Encoding]::ASCII.GetString($all.Bytes, $at, $end - $at) } else { '' }
+        if ($head -notmatch ('^' + $b.Id + ' blob (\d+)$')) { return [pscustomobject]@{ Files = [ordered]@{}; Why = "git could not read $rel/$($b.Name) at $($commit.Substring(0, 8))" } }
+        $bytes = New-Object byte[] ([int]$matches[1])
+        [Array]::Copy($all.Bytes, $end + 1, $bytes, 0, $bytes.Length)
+        $files[$b.Name] = $bytes
+        $at = $end + 1 + $bytes.Length + 1
+    }
+    return [pscustomobject]@{ Files = $files; Why = '' }
 }
 function Get-CommitBytes([string]$commit, [string]$rel) {
     $why = Get-CommitMissing $commit
@@ -249,17 +278,13 @@ foreach ($e in $r.files) {
         if ($commit) {
             $list = Get-CommitScripts $commit $e.repo
             if ($list.Why) { Row 'file' $e.live "same as $($e.repo) $where" $list.Why $false; continue }
-            $repoNames = @($list.Names)
+            $repoNames = @($list.Files.Keys)
         } else { $repoNames = @(Get-ChildItem -LiteralPath (Join-Path $Repo $e.repo) -Filter *.js -File | ForEach-Object Name) }
         foreach ($n in $repoNames) {
             $item = $e.live + '\' + $n; $rel = $e.repo + '/' + $n
             $live = [string]$f.files.$item
             if (-not $live) { Row 'file' $item "same as $rel $where" 'missing on the box' $false; continue }
-            if ($commit) {
-                $at = Get-CommitBytes $commit $rel
-                if ($null -eq $at.Bytes) { Row 'file' $item "same as $rel $where" $at.Why $false; continue }
-                $ok = (Get-TextHashes $at.Bytes) -contains $live
-            } else { $ok = (Get-RepoHashes $rel) -contains $live }
+            $ok = $(if ($commit) { Get-TextHashes $list.Files[$n] } else { Get-RepoHashes $rel }) -contains $live
             Row 'file' $item "same as $rel $where" $(if ($ok) { 'same' } elseif ($commit) { 'differs from what was deployed' } else { 'differs (or deployed from another commit)' }) $ok
         }
         foreach ($n in @($liveNames | Where-Object { $repoNames -notcontains $_ })) {
