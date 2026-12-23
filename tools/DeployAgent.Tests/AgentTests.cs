@@ -46,6 +46,8 @@ sealed class FakeGitHub : HttpMessageHandler
     /// <summary>What a compare of two commits names; null answers 404.</summary>
     public List<string>? Changed { get; set; } = new();
     public readonly List<string> Compared = new();
+    /// <summary>The commit a compare says the two stand on.</summary>
+    public string? MergeBase { get; set; }
     /// <summary>The repository's issues, as opened.</summary>
     public readonly List<JsonObject> Issues = new();
     public readonly List<string> Labels = new();
@@ -227,7 +229,7 @@ sealed class FakeGitHub : HttpMessageHandler
             {
                 Compared.Add(Uri.UnescapeDataString(p[cp.Length..]));
                 return Changed == null ? Json(HttpStatusCode.NotFound, "{\"message\":\"No common ancestor\"}")
-                    : Json(HttpStatusCode.OK, new JsonObject { ["files"] = new JsonArray(Changed.Select(f => (JsonNode)new JsonObject { ["filename"] = f }).ToArray()) }.ToJsonString());
+                    : Json(HttpStatusCode.OK, new JsonObject { ["files"] = new JsonArray(Changed.Select(f => (JsonNode)new JsonObject { ["filename"] = f }).ToArray()), ["merge_base_commit"] = MergeBase == null ? null : new JsonObject { ["sha"] = MergeBase } }.ToJsonString());
             }
             if (p == "/repos/O/R/labels" && r.Method == HttpMethod.Post)
             {
