@@ -34,6 +34,15 @@ A new character's first errand, from the Cook of the town they start in, is
 not one of these. It pays nothing and moves no goods, and it is on
 [Creation](creation.md), under The first steps (#3166).
 
+## Contents
+
+- [What they are for](#what-they-are-for)
+- [Quests staff write](#quests-staff-write)
+- [Dungeon work](#dungeon-work)
+- [Who may take one](#who-may-take-one)
+- [The cooldown](#the-cooldown)
+- [Where this is](#where-this-is)
+
 ## What they are for
 
 A supply quest moves goods. The trader asks for a count of an item
