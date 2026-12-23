@@ -76,8 +76,8 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
                // anything people do, and a Jarl and a steward are people.
                '/evict', '/rent',
                // A Jarl gives or takes their hold's Court, Steward and Guard
-               // (#2551): Name and Remove on the Office tab send it, never
-               // typed. It replaced /jarl, /steward and /guard.
+               // (#2551); the court's pages reach the same code (#9846). Hold it
+               // here on the Office tab sends it, never typed. It replaced /jarl, /steward and /guard.
                '/office',
                // The hold's drop box on the board (#2298). E on the box sends
                // /dropbox open, and its panel's buttons send the rest; never

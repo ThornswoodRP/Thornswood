@@ -165,6 +165,7 @@
       (officer ? ', ' + esc(String(d.allGold || 0)) + ' gold in it' : '') + '</span>';
     var out = '';
     if (d.said) { out += '<div class="said">' + esc(d.said) + '</div>'; }
+    if (d.taxOwed) { out += '<div class="note">You owe this hold ' + esc(d.taxOwed) + ' gold of tax. Gold you put in pays it.</div>'; }
 
     out += '<div class="columns"><section class="side"><h3>' + (officer ? 'In the box' : 'Your drop box') + '</h3>';
     out += '<div class="filters">'+[['all','All'],['gold','Gold'],['item','Items'],['for','For you']].map(function (f) { return '<button data-do="filter" data-n="'+f[0]+'" class="'+(filter===f[0]?'go':'')+'">'+f[1]+'</button>'; }).join('')+'</div><input type="search" id="'+ID+'-find" aria-label="Find an item" placeholder="Find an item" value="'+esc(query)+'">';
@@ -217,7 +218,7 @@
       out += '<div class="line"><button data-do="records">' + (showRecords ? 'Refresh the records' : 'Records') + '</button></div>';
       var recs = d.records;
       if (showRecords && recs) {
-        out += '<div class="filters">'+[['all','All'],['fare','Fares'],['rent','Rent'],['item','Items']].map(function (f) {return '<button data-do="recordfilter" data-n="'+f[0]+'" class="'+(recordKind===f[0]?'go':'')+'">'+f[1]+'</button>';}).join('')+'</div>';
+        out += '<div class="filters">'+[['all','All'],['fare','Fares'],['rent','Rent and tax'],['item','Items']].map(function (f) {return '<button data-do="recordfilter" data-n="'+f[0]+'" class="'+(recordKind===f[0]?'go':'')+'">'+f[1]+'</button>';}).join('')+'</div>';
         if (!recs.length) { out += '<div class="none">Nothing has gone in or out yet.</div>'; }
         if (recordKind === 'all' || recordKind === 'fare') {
           (d.fareGroups || []).forEach(function (group) {
@@ -233,11 +234,12 @@
         }
         for (var k = 0; k < recs.length; k++) {
           var x = recs[k];
-          var kind = /fare/i.test(x.who+' '+x.by) ? 'fare' : /rent/i.test(x.act+' '+x.note) ? 'rent' : 'item';
+          var kind = /fare/i.test(x.who+' '+x.by) ? 'fare' : /rent|tax/i.test(x.act+' '+x.note) ? 'rent' : 'item';
           if(recordKind!=='all' && kind!==recordKind) continue;
           if (d.fareGroups && x.act === 'in' && x.by === 'Carriage and ferry fares') continue;
           // Rent handed to a steward in person (#3895) is a payment too, kept beside the box's own.
-          var line = x.act === 'rent'
+          var line = x.act === 'tax' ? esc(when(x.at)) + ': ' + esc(x.who) + ' paid ' + esc(x.count) + ' gold of tax'
+            : x.act === 'rent'
             ? esc(when(x.at)) + ': ' + esc(x.who) + ' was handed ' + esc(x.count) + ' gold of rent by ' + esc(x.by || 'somebody')
             : esc(when(x.at)) + ': ' + esc(x.who) + (x.act === 'in' ? ' put in ' : ' took out ') +
               esc(x.count > 1 || x.what === 'Gold' ? x.count + ' ' : '') + esc(x.what);

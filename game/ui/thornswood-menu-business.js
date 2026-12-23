@@ -6,7 +6,8 @@
   Office, a business or a faction: Overview, People, Roles and Prices. What it
   shares with every group is thornswood-menu-group.js; the server's half is
   game/gamemode/groups.ts. Also New group, for somebody who may start one, and
-  staff's list of every business and faction, which opens the same pages.
+  staff's lists of every business and faction and of every court, which open
+  the same pages.
 */
 (function () {
   var K = window.thornswoodMenuKit, S = K.state, G = K.groups;
@@ -269,24 +270,35 @@
   }
 
   // ------------------------------------------------- staff, every group --
-  var open = '', tab = '';
-  function staffRow() { return open ? G.rowOf(open, true) : null; }
+  // One page for businesses and factions and one for courts, by the word before a key's colon.
+  var LISTS = { 'group-staff': 'book', 'court-staff': 'court' };
+  var open = {}, tab = '';
+  function staffRows(source) { return G.rows(true).filter(function (r) { return r.key.split(':')[0] === LISTS[source]; }); }
+  function staffRow(source) { return open[source] ? G.rowOf(open[source], true) : null; }
   function staffTab(row) {
     var list = G.tabsOf(row);
     return (list.filter(function (t) { return t.name === tab; })[0] || list[0] || {}).name;
   }
-  function drawStaff() {
-    var row = staffRow();
+  function drawStaff(t) {
+    var source = t.source, row = staffRow(source);
     if (!row) {
-      open = '';
-      var all = G.rows(true);
+      open[source] = '';
+      var all = staffRows(source);
+      if (source === 'court-staff') {
+        S.elBody.appendChild(table(['Court', 'Jarl', 'Guards', 'On shift', ['', 'r']], all.map(function (r) {
+          var jarls = r.seats[0].held.map(function (h) { return h.name; });
+          return [r.where, jarls.length ? jarls.join(', ') : el('span', 'g-dim', 'empty'), String(r.guards.length), String(r.guards.filter(function (g) { return g.since; }).length),
+            button('Open', 'small', function () { open[source] = r.key; tab = ''; G.redraw(); })];
+        })));
+        return;
+      }
       S.elBody.appendChild(all.length ? table(['Name', 'Kind', 'Owner', 'People', ['', 'r']], all.map(function (r) {
         return [[r.name, r.frozen ? el('span', 'g-bad', ' frozen') : ''], cap(r.kind), r.ownerName, String((r.people || []).length),
-          button('Open', 'small', function () { open = r.key; tab = ''; G.redraw(); })];
+          button('Open', 'small', function () { open[source] = r.key; tab = ''; G.redraw(); })];
       })) : G.none('There is no business or faction.'));
       return;
     }
-    var now = staffTab(row), nav = bar(button('Back', 'small', function () { open = ''; G.redraw(); }));
+    var now = staffTab(row), nav = bar(button('Back', 'small', function () { open[source] = ''; G.redraw(); }));
     G.tabsOf(row).forEach(function (t) { nav.appendChild(G.chip(t.label, t.name === now, function () { tab = t.name; G.redraw(); })); });
     nav.style.marginTop = '0';
     S.elBody.appendChild(nav);
@@ -296,13 +308,13 @@
 
   K.page({
     name: 'business',
-    views: { 'from:group-new': drawNew, 'from:group-staff': drawStaff },
+    views: { 'from:group-new': drawNew, 'from:group-staff': drawStaff, 'from:court-staff': drawStaff },
     drawnFrom: function (t) {
       if (t.source === 'group-new') return { data: (G.view() || {}).can };
-      if (t.source !== 'group-staff') return null;
-      var row = staffRow();
-      return { data: row ? G.dataOf(row, staffTab(row)) : G.rows(true).map(function (r) { return [r.key, r.name, r.kind, r.ownerName, r.frozen, (r.people || []).length]; }) };
+      if (!K.own(LISTS, t.source)) return null;
+      var row = staffRow(t.source);
+      return { data: row ? G.dataOf(row, staffTab(row)) : staffRows(t.source).map(function (r) { return [r.key, r.name, r.kind, r.ownerName, r.frozen, (r.people || []).length, r.seats && r.seats[0].held, r.guards]; }) };
     },
-    character: function (next) { if (!next || next.creating) { open = ''; tab = ''; } }
+    character: function (next) { if (!next || next.creating) { open = {}; tab = ''; } }
   });
 })();

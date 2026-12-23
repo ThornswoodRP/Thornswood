@@ -101,6 +101,15 @@ function yes(what, ok, saw) {
   m.answer();
   yes('C  and then says which', last() === '/giveup property honeyside', last());
 
+  words = m.show('skill-property', { property: [{ name: 'Honeyside', where: 'Riften', what: 'home', mine: true, b: 'honeyside', sleep: [], tax: 12 },
+    { name: 'Tax owed to Riften', mine: false, taxOwed: 24, where: 'Riften' }] });
+  yes('C  Claims has the tax a hold takes on a place, and what is owed to a hold', has(words, ['Tax12 gold a week to the hold', 'Tax you owe', 'Riften24 goldits drop box']), words);
+
+  const on = require('./fixtures/esc-character')(Date.now()).party;
+  on.online[1].shift = 'Whiterun';
+  words = m.show('online', { party: on });
+  yes('C  Online says who is on guard shift, and where', (words.match(/guard on shift, Whiterun/g) || []).length === 1, words);
+
   words = m.show('party');
   yes('C  Party has where each is and their health, and nothing for somebody away', has(words, ['YouleaderRiften100', 'Imani SaadiaThe Bee and Barb62', 'Kesh Ri\'Daraway', '+15% experience']), words);
   m.feed(Object.assign(require('./fixtures/esc-character')(Date.now()), { members: { 41: { w: 'Riften', h: 100 }, 45: { w: 'Honeyside', h: 20 } } }));

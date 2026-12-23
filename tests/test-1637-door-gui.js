@@ -433,12 +433,12 @@ function keys(p) { return pack(p).filter(function (e) { return e.baseId === idOf
   const fclaims = { '404': { by: 404, at: clock.t - 5 * DAY, cell: TUNDRA, x: 0, y: 0 },
                     '505': { by: 505, at: clock.t - 20 * DAY, cell: TUNDRA, x: 0, y: 0 } };
   const lapsedCalls = [];
-  const farmOf = fo ? new Function('claims', 'P', 'lapsed', 'tuning', 'Date', 'function stillSown() { return []; }\n' + fo + '\nreturn farmOf;')(
+  const farmOf = fo ? new Function('claims', 'P', 'lapsed', 'tuning', 'Date', 'g', 'function stillSown() { return []; }\n' + fo + '\nreturn farmOf;')(
     fclaims, { has: function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); } },
     function (k) { lapsedCalls.push(k); if (clock.t - fclaims[k].at > 14 * DAY) { delete fclaims[k]; return true; } return false; },
-    function () { return { claimLapseDays: 14, claimRadius: 1200 }; }, FakeDate) : null;
+    function () { return { claimLapseDays: 14, claimRadius: 1200 }; }, FakeDate, {}) : null;
   yes('P4 the farming block answers the farm a person holds, with whole days left and when it lapses',
-      !!farmOf && JSON.stringify(farmOf(404)) === JSON.stringify({ days: 9, reach: 1200, lapses: clock.t + 9 * DAY, cell: TUNDRA, pos: [0, 0, 0], sown: 0 }));
+      !!farmOf && JSON.stringify(farmOf(404)) === JSON.stringify({ days: 9, reach: 1200, lapses: clock.t + 9 * DAY, cell: TUNDRA, pos: [0, 0, 0], sown: 0, hold: '' }));
   yes('P5 and nothing for a lapsed farm, nobody, or no profile',
       !!farmOf && farmOf(505) === null && farmOf(606) === null && farmOf(0) === null);
 
@@ -446,10 +446,13 @@ function keys(p) { return pack(p).filter(function (e) { return e.baseId === idOf
   const m = escPages();
   m.at(clock.t);
   const all = m.show('skill-property', { property: [
-    { name: 'Honeyside', mine: true, locked: false, keyed: false, b: HOME, sleep: [], rent: { amount: 50, every: 7, owed: 50 } },
-    { name: 'Your farm', mine: true, farm: true, days: 9, lapses: clock.t + 9 * DAY }
+    { name: 'Honeyside', mine: true, locked: false, keyed: false, b: HOME, sleep: [], rent: { amount: 50, every: 7, owed: 50 }, tax: 12 },
+    { name: 'Your farm', mine: true, farm: true, days: 9, lapses: clock.t + 9 * DAY },
+    { name: 'Tax owed to Whiterun', mine: false, taxOwed: 24, where: 'Whiterun' }
   ] });
   yes('P6 the page says the rent and what is owed on it', /Rent50 gold every 7 days/.test(all) && /Owed now50 gold/.test(all));
+  yes('P6 the weekly tax of the hold on it, and what is owed to a hold and where it is paid',
+      /Tax12 gold a week to the hold/.test(all) && /Tax you owe.*Whiterun24 goldits drop box/.test(all));
   yes('P7 and the farm, with its days', /Your farmfarm9 days/.test(all));
   yes('P8 and whether the door is locked, with nothing to type', /Doorunlocked/.test(all) && !/\/(claim|lock|unlock|deed)\b/.test(all));
 }

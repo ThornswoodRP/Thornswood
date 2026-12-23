@@ -1834,9 +1834,10 @@
     if (!key || key === '0' || !P.has(claims, key) || lapsed(key)) { return null; }
     var lapse = tuning().claimLapseDays;
     var left = lapse > 0 ? lapse * 86400000 - (Date.now() - claims[key].at) : 0;
-    var c = claims[key];
+    var c = claims[key], economy = g.__thornswoodEconomy;
     return { days: Math.max(0, Math.ceil(left / 86400000)), reach: tuning().claimRadius,
-             lapses: lapse > 0 ? c.at + lapse * 86400000 : 0, cell: c.cell, pos: [c.x, c.y, 0], sown: stillSown(c).length };
+             lapses: lapse > 0 ? c.at + lapse * 86400000 : 0, cell: c.cell, pos: [c.x, c.y, 0], sown: stillSown(c).length,
+             hold: economy && economy.holdOfPlace ? economy.holdOfPlace(c.cell, [c.x, c.y, 0]) : '' };
   }
 
   /* The plots of a farm that still have its holder's crop in the ground. */
@@ -2032,6 +2033,13 @@
     farmOf: farmOf, plotsAround: plotsAround,
     holderName: function (pid) { return P.has(claims, String(pid)) ? claims[String(pid)].name : ''; },
     staff: { farms: staffFarms, rename: staffRenameFarm, assign: staffAssignFarm, ripen: staffRipen, clear: staffClear },
+    // Every farm somebody still holds, for the weekly tax a hold takes on one (countTaxes, the property block).
+    farms: function () {
+      return Object.keys(claims).filter(function (key) { return !lapsed(key); }).map(function (key) {
+        var c = claims[key];
+        return { pid: Number(key), name: c.name, cell: c.cell, x: c.x, y: c.y };
+      });
+    },
     // For the property block's /claim (#2250): is this id a crop plot, and is
     // there one in reach, so a word that is not about a field stays with it.
     isPlotId: function (raw) {

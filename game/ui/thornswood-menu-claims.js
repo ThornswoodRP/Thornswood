@@ -52,6 +52,7 @@
       owed ? ['Owed now', el('span', 'bad', gold(owed))] : null,
       r.before ? ['Owed from before', el('span', 'bad', gold(r.before))] : null,
       (r.due || rent && rent.due) ? ['Rent due', K.left(r.due || rent.due, 'now')] : null,
+      r.tax ? ['Tax', gold(r.tax) + ' a week to the hold'] : null,
       r.upkeep ? ['Upkeep', upkeep(r)] : null,
       r.crops ? ['Farm', r.crops] : null,
       r.b ? ['May sleep here', sleep.length ? sleep : 'nobody else'] : null
@@ -60,6 +61,7 @@
   function view() {
     var all = list(S.character.property), mine = all.filter(function (r) { return r.mine; });
     var keys = all.filter(function (r) { return r.keyed || r.master; }), owed = all.filter(function (r) { return !r.mine && r.owes; });
+    var taxed = all.filter(function (r) { return r.taxOwed; });
     var on = mine.filter(function (r) { return keyOf(r) === picked; })[0] || mine[0];
     K.show(K.beside({wide: 1.4, parts: [
       K.heading('Yours'), mine.length ? K.table(['Place', 'What', 'Where', 'Lapses'], mine.map(function (r) {
@@ -68,7 +70,8 @@
       K.heading('Keys'), keys.length ? K.table(['Key', 'Opens', 'From'], keys.map(function (r) {
         return [r.master ? 'Master key' : r.name + ' key', r.name, r.mine ? 'yours' : r.by || 'nobody now'];
       })) : K.none('None'),
-      owed.length ? [K.heading('Rent you still owe'), K.table(['Place', 'Owed', 'Held by'], owed.map(function (r) { return [r.name, el('span', 'bad', gold(r.owes)), r.by || 'nobody']; }))] : null
+      owed.length ? [K.heading('Rent you still owe'), K.table(['Place', 'Owed', 'Held by'], owed.map(function (r) { return [r.name, el('span', 'bad', gold(r.owes)), r.by || 'nobody']; }))] : null,
+      taxed.length ? [K.heading('Tax you owe'), K.table(['Hold', 'Owed', 'Pay it at'], taxed.map(function (r) { return [r.where, el('span', 'bad', gold(r.taxOwed)), 'its drop box']; }))] : null
     ]}, on ? sheet(on) : []));
   }
   K.page({

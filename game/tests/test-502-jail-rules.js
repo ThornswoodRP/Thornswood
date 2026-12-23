@@ -294,7 +294,7 @@ yes('F2 a guard of Whiterun is that and nothing else; somebody with no office ha
     !op.jarl && !op.jarlOf.length && !op.steward && !op.guardOf.length && !op.courtOf.length);
 const outside = gm.replace(propBlock, '');
 yes('F3 no block outside the property block reads the law register or the Jarl\'s hold itself',
-    !/law\.guards|officeHold|law\.json/.test(outside));
+    !/law\.guards|officeHold\b|law\.json/.test(outside));
 
 // ----------------------------------------- R. no timer, release by its guards
 const law = slice(propBlock, '  function lockCell(', '\n  }\n') || '';

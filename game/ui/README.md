@@ -76,7 +76,8 @@ and section each stands in. Each page between them is a file of its own:
 | `thornswood-menu-letters.js` | The inbox's letters, to read again or delete |
 | `thornswood-menu-office.js` | Office: the offices this character holds |
 | `thornswood-menu-group.js` | Office, a group: Coffer, Board, Events and Chat, and what a business, a faction and a court share |
-| `thornswood-menu-business.js` | Office, a business or faction: Overview, People, Roles, Prices, New group, and staff's Businesses and factions |
+| `thornswood-menu-business.js` | Office, a business or faction: Overview, People, Roles, Prices, New group, and staff's Businesses and factions, and Courts |
+| `thornswood-menu-court.js` | Office, a hold's court: Seats, Guards, Taxes, and its proclamations on Board |
 | `thornswood-menu-doors.js` | A steward's claims: the door just opened, and the hold's buildings |
 | `thornswood-menu-boards.js` | A steward's notice boards, and turning a board into place |
 | `thornswood-menu-jail.js` | The jail ledger |

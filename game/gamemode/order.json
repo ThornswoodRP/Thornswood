@@ -64,6 +64,7 @@
     "staff-spells.ts",
     "groups.ts",
     "office.ts",
+    "courts.ts",
     "character-knowledge.ts",
     "chat-commands.ts",
     "teleport.ts",

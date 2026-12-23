@@ -286,7 +286,7 @@
     var d = el('div', 'g-head'), text = el('div');
     var what = [cap(row.kind), row.town];
     if (row.people && row.people.length) what.push(row.people.length + (row.people.length === 1 ? ' person' : ' people'));
-    if (row.role && !row.owner && !row.staff) what.push('you are ' + (/^[aeiou]/i.test(row.role) ? 'an ' : 'a ') + row.role);
+    if (row.role && !row.owner && !row.staff) what.push('you are ' + (row.kind === 'hold' ? '' : /^[aeiou]/i.test(row.role) ? 'an ' : 'a ') + row.role);
     if (row.frozen) what.push('frozen, the owner no longer holds Business Owner in Discord');
     add(text, el('div', 't', row.name), el('div', 's', what.filter(Boolean).join(' \u00b7 ')));
     add(d, logo(row, 44), text, el('span', 'g-sp'));
@@ -309,7 +309,24 @@
       c && c.here ? button('Pay in', f.verb === 'payin' ? 'main' : '', ask('payin')) : null,
       c && c.here && c.takes ? button('Take out', f.verb === 'takeout' ? 'main' : '', ask('takeout')) : null,
       c && c.here && c.takes && c.near.length ? button('Pay out', f.verb === 'payout' ? 'main' : '', ask('payout')) : null);
-    if (!c) { S.elBody.appendChild(none(row.sees || row.picks ? 'No coffer yet.' : 'The coffer is used at its chest.')); return; }
+    var paid = row.income;
+    function moneyTiles(label, gold) {
+      var balance = el('span'); add(balance, el('span', 'big', gold.toLocaleString('en-US')), document.createTextNode(' gold'));
+      var tiles = add(el('div', 'g-tiles'), tile(label, balance));
+      (paid ? paid.tiles : [['In, 7 days', c.into], ['Out, 7 days', -c.out]]).forEach(function (t) { tiles.appendChild(tile(t[0], amount(t[1]))); });
+      if (!paid) tiles.appendChild(tile('Storage', cap(c.place)));
+      S.elBody.appendChild(tiles);
+    }
+    function history(list) {
+      return list.length ? table(['When', 'What', 'Who', ['Gold', 'r']], list.map(function (h) { return [when(h.at), h.what, h.who, amount(h.gold)]; }))
+        : none('Nothing has gone in or out.');
+    }
+    if (!c) {
+      S.elBody.appendChild(none(row.sees || row.picks ? 'No coffer yet.' : 'The coffer is used at its chest.'));
+      // What the server owes a group with no chest waits, and goes in once there is one.
+      if (paid) { moneyTiles('Waiting for a chest', paid.waiting); add(S.elBody, heading('History'), history(paid.rows)); }
+      return;
+    }
     if (c.here && f.verb && (f.verb === 'payin' || c.takes)) {
       var card = el('div', 'g-form'), who = null;
       if (f.verb === 'payout') {
@@ -329,24 +346,20 @@
       S.elBody.appendChild(card);
     }
     if (!c.sees) return;
-    var balance = el('span'); add(balance, el('span', 'big', c.gold.toLocaleString('en-US')), document.createTextNode(' gold'));
-    var tiles = el('div', 'g-tiles');
-    add(tiles, tile('In the coffer', balance), tile('In, 7 days', amount(c.into)), tile('Out, 7 days', amount(-c.out)), tile('Storage', cap(c.place)));
-    S.elBody.appendChild(tiles);
+    moneyTiles('In the coffer', c.gold);
     var cols = el('div', 'g-cols'), left = el('div', 'wide'), right = el('div');
-    add(left, heading('History'), c.history.length
-      ? table(['When', 'What', 'Who', ['Gold', 'r']], c.history.map(function (h) { return [when(h.at), h.what, h.who, amount(h.gold)]; }))
-      : none('Nothing has gone in or out.'));
+    add(left, heading('History'), history(c.history));
     add(right, heading('Storage'), kv([
       ['Chest', cap(c.place)],
       ['Holds', c.items + (c.items === 1 ? ' item' : ' items') + ', and the coffer\'s gold'],
-      ['Opens it', 'roles with Storage'],
+      ['Opens it', paid ? paid.opens : 'roles with Storage'],
       ['Lock', c.locked ? 'locked' : el('span', 'g-bad', 'unlocked')]]));
     S.elBody.appendChild(add(cols, left, right));
   }
 
   // ---------------------------------------------------------------- Board --
-  function drawBoard(row) {
+  /* above draws what a kind of group has over its notes: a court's proclamations. */
+  function drawBoard(row, above) {
     var f = form(row, 'pin');
     var board = row.hallBoard || {};
     head(row, board.up ? button('Take the hall board down', '', function () {
@@ -367,6 +380,7 @@
           el('span', 'g-sp'), button('Back', '', function () { shut(row, 'pin'); redraw(); }), button('Pin it', 'main', go)));
       S.elBody.appendChild(card);
     }
+    if (above) above(row);
     if (!row.notes.length) { S.elBody.appendChild(none('Nothing is pinned.')); return; }
     var pins = el('div', 'g-pins');
     row.notes.forEach(function (n) {
@@ -451,7 +465,7 @@
   // --------------------------------------------------- the tabs, the page --
   function groupTab(spec) { tabs.push(spec); }
   groupTab({ name: 'coffer', label: 'Coffer', shows: function (r) { return r.read !== false && !!(r.sees || r.picks || r.coffer); }, draw: drawCoffer });
-  groupTab({ name: 'board', label: 'Board', shows: function (r) { return Array.isArray(r.notes); }, draw: drawBoard });
+  groupTab({ name: 'board', label: 'Board', kinds: ['book'], shows: function (r) { return Array.isArray(r.notes); }, draw: function (r) { drawBoard(r); } });
   groupTab({ name: 'events', label: 'Events', shows: function (r) { return r.canEvents !== undefined && r.read !== false; }, draw: drawEvents, data: function (r) { return [Object.assign({}, r, { chat: null }), eventsOf(r)]; } });
   groupTab({ name: 'chat', label: 'Chat', shows: function (r) { return Array.isArray(r.chat) && r.read !== false; }, draw: drawChat, data: function (r) { return [r.name, r.look, r.speak, r.chat]; } });
 
@@ -487,7 +501,7 @@
     groups: { view: view, rows: rows, rowOf: rowOf, send: send, tabsOf: tabsOf, sectionOf: sectionOf, dataOf: dataOf, drawRow: drawRow,
       form: form, shut: shut, redraw: redraw, input: input, value: value, button: button, chip: chip, toggle: toggle, bar: bar, add: add,
       table: table, tile: tile, kv: kv, heading: heading, amount: amount, when: when, ago: ago, logo: logo, head: head, none: none,
-      sigils: Object.keys(SIGILS), giveBack: giveBack },
+      sigils: Object.keys(SIGILS), giveBack: giveBack, drawBoard: drawBoard },
     groupTab: groupTab
   });
   K.page({

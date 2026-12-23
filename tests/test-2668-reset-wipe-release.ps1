@@ -118,7 +118,7 @@ Yes ('S5 the wipe marks done every part but the merchants'' and the saves (' + (
     $WipeDone.Count -eq $expect.Count -and @($expect | Where-Object { $WipeDone -notcontains $_ }).Count -eq 0)
 $registers = @{ farms = @('farm-claims.json'); property = @('property.json', 'law.json', 'beds.json'); embassy = @('embassy.json')
                 dungeon = @('dungeon-rewards-ledger.json'); cargo = @('trade-cargo.json'); stalls = @('market-stalls.json'); carts = @('trade-carts.json')
-                books = @('books.json', 'last-left.json'); office = @('office.json') }
+                books = @('books.json', 'last-left.json'); office = @('office.json'); courts = @('courts.json') }
 $all = $true
 foreach ($p in $WipeDone) {
     if (-not $registers.ContainsKey($p)) { $all = $false; Write-Host "      no register known for $p"; continue }

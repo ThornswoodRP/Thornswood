@@ -553,6 +553,7 @@
         var nearby = (data.near || []).filter(function (n) { return n.p === person.p; })[0];
         html += '<div class="row"><span class="dot on"></span><span class="nm">' + esc(person.name) +
           ' <small>#' + esc(person.p) + '</small> <small data-speaking="' + esc(person.p) + '" hidden>Speaking</small></span>' +
+          (person.shift ? '<span class="tag">Guard on shift, ' + esc(person.shift) + '</span>' : '') +
           (person.me ? '<span class="tag">You</span>' : '<span class="tools">' +
             (nearby ? '<button data-do="trade" data-who="' + esc(nearby.id) + '">Trade</button>' +
             (nearby.party ? '' : '<button data-do="ask" data-who="' + esc(nearby.id) + '">Invite</button>') +

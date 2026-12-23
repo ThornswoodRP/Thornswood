@@ -120,7 +120,7 @@ function entryOk(e) {
 }
 function shape(e) { return JSON.stringify(e); }
 
-function emptyState() { return { stalls: {}, out: [], next: 1, debits: [], owed: [], rents: {}, rentOut: [], sales: {} }; }
+function emptyState() { return { stalls: {}, out: [], next: 1, debits: [], owed: [], rents: {}, rentOut: [], taxOut: [], sales: {} }; }
 
 function saleKey(who) { return party(who) ? String(who.actor)+':'+String(who.profile) : ''; }
 function saleValue(n) { return Number.isSafeInteger(n) && n>=0; }
@@ -170,6 +170,10 @@ function openRegister(text) {
   if (has(s, 'rentOut')) {
     if (!Array.isArray(s.rentOut) || s.rentOut.some(function (r) { return !isObj(r) || HOLDS.indexOf(r.hold) < 0 || !whole(r.amount) || !UUID_RE.test(r.receipt); })) { throw new Error('Stall rent payments do not read.'); }
     out.rentOut = copy(s.rentOut);
+  }
+  if (has(s, 'taxOut')) {
+    if (!Array.isArray(s.taxOut) || s.taxOut.some(function (r) { return !isObj(r) || HOLDS.indexOf(r.hold) < 0 || !whole(r.amount) || !UUID_RE.test(r.receipt) || typeof r.what !== 'string'; })) { throw new Error('Stall taxes do not read.'); }
+    out.taxOut = copy(s.taxOut);
   }
   if(has(s,'sales')) {
     if(!isObj(s.sales))throw new Error('Stall sales do not read.');
@@ -1111,11 +1115,13 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
       BOOK.returnToStall(next, d.id, d.hold, d.keeper, d.line, d.count);
       return { line: 'Your pack was not saved with the sale, so nothing was bought and nothing was taken.', after: sendOut };
     }
-    BOOK.owePrice(next, newId(), d.keeper, row.taken, '');
+    var due = lessTax(row.taken, d.tax || 0);
+    if (due.length) { BOOK.owePrice(next, newId(), d.keeper, due, ''); }
+    if (d.tax) { next.taxOut.push({ hold: d.hold, amount: d.tax, receipt: row.marker, what: 'Stall tax, ' + stalls[d.id].place }); }
     if(d.recordRetired!==true) {
       // The landed buyer receipt owns this sale; compute its exact saved price
       // and goods from the durable intent, not the seller's current pack.
-      var priceGold=row.taken.reduce(function(total,item){return total+(item.baseId===BOOK.GOLD_BASE?item.count:0);},0);
+      var priceGold=due.reduce(function(total,item){return total+(item.baseId===BOOK.GOLD_BASE?item.count:0);},0);
       BOOK.recordSale(next,d.keeper,d.count,priceGold);
     }
     var r = next.stalls[d.id];
@@ -1127,8 +1133,19 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
       after: function () {
         tellStall(d.keeper.profile, d.keeperNote);
         payOwed();
+        sendTax();
       }
     };
+  }
+
+  /* A price with the hold's tax out of its gold: what the keeper is owed. */
+  function lessTax(taken, tax) {
+    return copy(taken).filter(function (e) {
+      if (e.baseId !== BOOK.GOLD_BASE) { return true; }
+      var off = Math.min(tax, e.count);
+      e.count -= off; tax -= off;
+      return e.count > 0;
+    });
   }
 
   /* A take back, once the keeper's pack is saved with the goods. Not saved: back on the stall. */
@@ -1172,6 +1189,18 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     });
   }
 
+  /* The hold's cut of a sale, to its court. The row stays until the court has it, and its receipt goes once the row has. */
+  function sendTax() {
+    var p = prop();
+    if (!p || typeof p.courtTax !== 'function') { return; }
+    state.taxOut.slice().forEach(function (r) {
+      if (p.courtTax(r.hold, r.amount, r.what, 'stall:' + r.receipt)) {
+        change(function (next) { next.taxOut = next.taxOut.filter(function (x) { return x.receipt !== r.receipt; }); });
+        p.courtTaxDone('stall:' + r.receipt);
+      }
+    });
+  }
+
   var newId = require('crypto').randomUUID;
   var packs = packFirst(mp, function () { return state.debits; }, function () { return keepBook(state); }, {
     lay: landLay, buy: landBuy, back: landBack, owed: landOwed, rent: landRent
@@ -1205,6 +1234,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     packs.settle();
     payOwed();
     sendRent();
+    sendTax();
     // Refresh open views periodically without recording new visits.
     var now = Date.now();
     Object.keys(sessions || {}).forEach(function (actor) {
@@ -1368,10 +1398,13 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     var owed = probe.cost.gold || probe.cost.goods.count;
     var short = probe.cost.gold ? 'You do not carry ' + owed + ' gold.' : 'You do not carry ' + owed + ' ' + probe.cost.goods.name + '.';
     var what = (w.count > 1 ? w.count + ' ' : '') + itemName(probe.piece);
-    var keeperNote = what + ' sold for ' + (probe.cost.gold ? owed + ' gold.' : owed + ' ' + probe.cost.goods.name + '.');
+    // The hold's tax comes out of a gold price; goods given for goods are not taxed (Patrick, U14).
+    var courts = g.__thornswoodCourts, tax = courts && probe.cost.gold ? Math.floor(owed * courts.rate(stalls[id].hold, 'stalls') / 100) : 0;
+    var keeperNote = what + ' sold for ' + (probe.cost.gold ? owed + ' gold.' : owed + ' ' + probe.cost.goods.name + '.') +
+      (tax ? ' The hold takes ' + tax + ' gold of tax.' : '');
     var b = offTheStall(actorId, id, function (next) { return BOOK.sell(next, id, w.line, w.count); },
                         function (off) { return buyCut(base, owed, off.piece, short); },
-                        'buy', { id: id, hold: stalls[id].hold, keeper: probe.keeper, count: w.count, what: what, keeperNote: keeperNote, buyer: me });
+                        'buy', { id: id, hold: stalls[id].hold, keeper: probe.keeper, count: w.count, what: what, keeperNote: keeperNote, buyer: me, tax: tax });
     if (b.why) { throw new Error(b.why); }
     return b.line || 'You buy ' + what + '. It goes into your pack once your pack is saved, in a moment.';
   }

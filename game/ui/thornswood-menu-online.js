@@ -83,6 +83,7 @@
       if (p.friend) name.push(K.dot('ok', 'friend'));
       if (p.party && !p.me) name.push(K.dot('gold', 'party'));
       if (p.near) name.push(K.dot('blue', 'near'));
+      if (p.shift) name.push(K.dot('ok', 'guard on shift, ' + p.shift));
       if (p.muted) name.push(K.dot('bad', 'muted'));
       if (p.textOff) name.push(K.dot('bad', 'text hidden'));
       if (p.nameOff) name.push(K.dot('bad', 'name hidden'));

@@ -55,18 +55,15 @@ yes('the carriages block, payFare and deposit are where this expects them', !!bl
 // ===================================================================== the server
 const boxSrc = ['  function dropboxOf(hold) {', '  function boxLog(hold, row) {', '  function fareGroupKey(row) {',
                 '  function fareGroups(box) {', '  function recordFare(box, driver, amount) {'].map(function (f) { return slice(gm, f, '\n  }\n'); });
-// What each hold's drop box holds of fares (#2298: a fare goes into the box as real gold, not onto the ledger).
-function fareBox(dropbox) {
-  function row(k) {
-    const d = dropbox[k];
-    const r = d && d.items && d.items.filter(function (i) { return i.kind === 'fare'; })[0];
-    return r ? r.count : undefined;
-  }
+// What each hold's court was given of the fares. A hold given nothing has no line.
+const COURT_GOLD = require('../../tests/fixtures/court-gold');
+function fareGold(book) {
   return new Proxy({}, {
-    get: function (t, k) { return typeof k === 'string' ? row(k) : undefined; },
-    ownKeys: function () { return Object.keys(dropbox).filter(function (k) { return row(k) !== undefined; }); },
+    get: function (t, k) { return COURT_GOLD.held(book)[k]; },
+    ownKeys: function () { return Object.keys(COURT_GOLD.held(book)); },
     getOwnPropertyDescriptor: function (t, k) {
-      return row(k) === undefined ? undefined : { enumerable: true, configurable: true, value: row(k) };
+      const n = COURT_GOLD.held(book)[k];
+      return n === undefined ? undefined : { enumerable: true, configurable: true, value: n };
     }
   });
 }
@@ -83,11 +80,11 @@ function ledger(mp) {
     '  return { line: line };\n' +
     '} };';
   const fn = new Function('mp', 'funds', 'save', 'plog', 'GOLD_ID', 'dropbox', 'BOX_LOG_KEEP',
-    takeSrc + '\n' + depositSrc + '\n' + boxSrc.join('\n') + '\n' + packs +
-    '\nreturn { payFare: payFare, deposit: deposit, LEDGER_HOLDS: LEDGER_HOLDS };');
+    takeSrc + '\n' + depositSrc + '\n' + boxSrc.join('\n') + '\n' + COURT_GOLD.pieces(gm) + '\n' + packs +
+    '\nreturn { courtBook: courtBook, payFare: payFare, deposit: deposit, LEDGER_HOLDS: LEDGER_HOLDS };');
   const api = fn(mp, funds, function () { }, function () { }, GOLD, dropbox, 500);
   api.ledger = funds;
-  api.funds = fareBox(dropbox);
+  api.funds = fareGold(api.courtBook);
   return api;
 }
 
@@ -274,7 +271,7 @@ if (R0) {
     yes('the village driver offers every other coach stop', r.C.destinations(v).length === 27);
     const me = person(r, t, 30, 50);
     say(r, '/ride Riverwood');
-    yes('the 10 is taken onto Whiterun\'s ledger and the ride goes', r.L.funds.whiterun === 7 && gold(me) === 20 &&
+    yes('the 10 is taken, Whiterun\'s court has its one share, and the ride goes', r.L.funds.whiterun === 3 && gold(me) === 20 &&
       me.cell === v.world && me.pos.join() === v.pos.join());
   }
 }

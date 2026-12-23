@@ -382,7 +382,7 @@
     try {
       var doc = { claims: claims, arrears: arrears, funds: funds, notices: notices, boards: boards, steps: steps,
         masters: masterCut, molds: moldCut, deedCut: deedCut, dropbox: dropbox, word: wordBook, debits: debits, boardFees: boardFees, boardFeeShares: boardFeeShares,
-        owing: owing, storage: storage, rideJourneys: rideJourneys, names: givenNames, lockCuts: lockCuts };
+        owing: owing, storage: storage, rideJourneys: rideJourneys, names: givenNames, lockCuts: lockCuts, courtBook: courtBook };
       var text = JSON.stringify(Object.assign(doc, keepPropertyItems(doc)), null, 1);
       if (durable === true) {
         if (registerRead.bad) { throw new Error('the property register could not be read at startup'); }
@@ -414,6 +414,8 @@
   var owing = loadOwing();
   // And the storage people claimed (#7471), for the same reason.
   var storage = loadStorage();
+  // And every court's gold and the taxes owed to it, for the same reason. See A COURT'S GOLD.
+  var courtBook = loadCourtBook();
 
   function loadPlain(key, right) {
     var out = {}, src = registerRead.doc && registerRead.doc[key];
@@ -647,7 +649,7 @@
     (law.held: office and hold, then account, to { pid, name, at }). Only
     that character acts in the office; every other character on the
     account is ordinary. The character is set in the game, never typed:
-      - the Jarl names a character on the Office tab (officeCmd), and the
+      - the Jarl names a character on the court's pages (officeCmd), and the
         site sets the role on that character's account;
       - a role given anywhere else (the bot's office panel, staff) names
         only an account, and its holder presses Hold it on the character
@@ -3779,17 +3781,17 @@
   var BOARD_FEE_KINDS=['notice','job','letter','parcel','haul'];
   function boardDeletedShare(hold,kind){var v=boardFeeShares[hold]&&boardFeeShares[hold][kind];return Number.isInteger(v)&&v>=0&&v<=100?v:50;}
   function boardFeeDeleted(hold,kind,fee){return Math.floor(fee*boardDeletedShare(hold,kind)/100);}
+  function boardFeeWhat(row){
+    if(row.kind!=='post')return row.kind==='letter'?'Letter':row.kind==='haul'?'Company job':'Parcel';
+    var made=row.data.made||{};
+    return made.wanted?'Wanted poster':made.job?'Job':'Notice';
+  }
   function settledBoardCost(row,fee){
     var deleted=row.data.deletedFee;
     // Old durable debits carried the whole fee to the court.
     if(!Number.isSafeInteger(deleted)||deleted<0||deleted>fee)return row.data.cost;
     var court=fee-deleted,hold=row.data.hold;
-    if(court>0){
-      var d=dropboxOf(hold), item=d.items.find(r=>r.kind==='board-fee');
-      if(!item){item={n:d.next++,by:0,name:'Notice board fees',kind:'board-fee',baseId:GOLD_ID,count:0,what:'Gold',at:Date.now()};d.items.push(item);}
-      item.count+=court;
-      boxLog(hold,{act:'in',n:item.n,who:0,whoName:'Notice board',by:0,byName:'Notice board fees',what:'Gold',count:court,note:'Court fee share'});
-    }
+    if(court>0)courtCredit(hold,court,'fee',boardFeeWhat(row)+' on the '+HOLD_TOWN[hold]+' board');
     return row.data.cost-fee;
   }
   function boardRuleAllowed(pid){var policy=g.__thornswoodStaffPermissions;return policy?policy.allows(pid,'rules','admin'):!!(g.__thornswoodCommandRoles&&g.__thornswoodCommandRoles.admin(pid));}
@@ -4161,7 +4163,6 @@
     if (it.kind === 'letter') return boxRecipient(it, actorId, profileId);
     if (own || boxRecipient(it, actorId, profileId)) { return true; }
     if (isStewardOf(profileId, hold)) { return true; }
-    if (it.kind === 'board-fee') return isCourtOf(profileId,hold);
     var rent = it.kind === 'stall-rent' || (Array.isArray(it.rent) && it.rent.length > 0);
     return rent && isCourtOf(profileId, hold);
   }
@@ -4180,7 +4181,7 @@
       if (mine) { mineGold += gold; }
       if (!boxAllowed(it, actorId, profileId, hold)) { continue; }
       var countVisible = Number(it.count) || 0;
-      if (!mine && !steward && !boxRecipient(it, actorId, profileId) && it.kind !== 'stall-rent' && it.kind !== 'board-fee') {
+      if (!mine && !steward && !boxRecipient(it, actorId, profileId) && it.kind !== 'stall-rent') {
         countVisible = (it.rent || []).reduce(function (sum, r) { return sum + (Number(r.amount) || 0); }, 0);
       }
       if (gold) allGold += countVisible;
@@ -4208,6 +4209,7 @@
       officer: officer, steward: steward, rows: rows, letters: letters, mineGold: mineGold, packGold: packGold, pack: pack,
       said: said || ''
     };
+    view.taxOwed = taxOwedBy(profileId, hold);
     if (officer) {
       view.allGold = allGold;
       if (withRecords && steward) {
@@ -4285,16 +4287,26 @@
       rent.push(owed[i].before ? { building: owed[i].building, amount: take, before: true }
                                : { building: owed[i].building, amount: take });
     }
+    var paid = n - left;
+    // Then the weekly taxes owed to this hold, which are the court's at once (payTax).
+    var taxed = payTax(hold, profileId, left);
     var d = dropboxOf(hold);
+    if (taxed) {
+      boxLog(hold, { act: 'tax', n: 0, who: profileId, whoName: who, by: profileId, byName: who,
+                     what: 'Gold', count: taxed, note: 'Tax, into the court\'s coffer' });
+      plog(who, '(profile ' + profileId + ') paid', taxed, 'gold of tax to', hold);
+    }
+    var taxLine = taxed ? ' ' + taxed + ' of it pays your tax.' : '';
+    n -= taxed;
+    if (!n) { return 'You put ' + taxed + ' gold in the box.' + taxLine; }
     var item = { n: d.next++, by: profileId, name: who, kind: 'gold', baseId: GOLD_ID, count: n,
                  what: 'Gold', at: Date.now() };
     if (rent.length) { item.rent = rent; }
     d.items.push(item);
-    var paid = n - left;
     boxLog(hold, { act: 'in', n: item.n, who: profileId, whoName: who, by: profileId, byName: who,
                    what: 'Gold', count: n, note: paid ? paid + ' of it rent' : '' });
     plog(who, '(profile ' + profileId + ') put', n, 'gold in', hold + '\'s drop box', paid ? '(' + paid + ' of it rent)' : '');
-    return 'You put ' + n + ' gold in the box.' + (paid ? ' ' + paid + ' of it pays your rent.' : '');
+    return 'You put ' + (n + taxed) + ' gold in the box.' + (paid ? ' ' + paid + ' of it pays your rent.' : '') + taxLine;
   }
 
   /*
@@ -4435,7 +4447,7 @@
     var have = Number(it.count) || 0;
     var n = (count === undefined || count === null || count === '') ? have : Math.floor(Number(count));
     if (!(n > 0) || n > have) { return 'There are not that many.'; }
-    if (!own && !isStewardOf(profileId, hold) && !boxRecipient(it, actorId, profileId) && it.kind !== 'stall-rent' && it.kind !== 'board-fee') {
+    if (!own && !isStewardOf(profileId, hold) && !boxRecipient(it, actorId, profileId) && it.kind !== 'stall-rent') {
       var rentAvailable = (it.rent || []).reduce(function (sum, r) { return sum + (Number(r.amount) || 0); }, 0);
       if (count === undefined || count === null || count === '') n = rentAvailable;
       if (n <= 0 || n > rentAvailable) { return 'Only the rent gold is yours to collect.'; }
@@ -4505,10 +4517,11 @@
   }
 
   /*
-    A carriage or ferry fare, into the box of the hold the ride left from,
-    as real gold, by itself (Patrick, 12 Oct). One running row per hold, put
-    in by the hold rather than by a person, so nobody but its officers sees
-    it; each fare is its own line in the record.
+    A carriage or ferry fare: the leaving court's share and the arriving
+    court's go into their coffers by themselves, and each fare is its own
+    line in the drop box's record, under its driver. A ride that ends in the
+    hold it left gives that court one share, and the other is deleted
+    (Patrick, 20 Dec 2026, U12).
 
     THE FARE TAKES THROUGH packFirst (#5908). It used to come out of the
     pack with a plain inventory write and go into the box at once. The box
@@ -4575,34 +4588,293 @@
         else deleted += reaching;
         reaching = 0;
       }
+      if (row.data.reaches === key) {
+        deleted += reaching;
+        reaching = 0;
+      }
       if (leaving) credit(key,leaving);
-      if (reaching) credit(row.data.reaches,reaching);
+      if (reaching) credit(row.data.reaches,reaching,true);
       plog(deleted,'gold removed as the fare share:',reason);
       return '';
     }
     credit(key,n);
-    function credit(key, amount) {
+    function credit(key, amount, landing) {
       if (LEDGER_HOLDS.indexOf(key) < 0) {
-        plog(amount, 'gold of fare was paid and', key, 'has no drop box for it:', reason);
+        plog(amount, 'gold of fare was paid and', key, 'has no court for it:', reason);
         return;
       }
-      var d = dropboxOf(key);
-      var item = null;
-      for (var i = 0; i < d.items.length; i++) {
-        if (d.items[i].kind === 'fare') { item = d.items[i]; break; }
-      }
-      if (!item) {
-        item = { n: d.next++, by: 0, name: 'Carriage and ferry fares', kind: 'fare', baseId: GOLD_ID,
-                 count: 0, what: 'Gold', at: Date.now() };
-        d.items.push(item);
-      }
-      item.count = (Number(item.count) || 0) + amount;
-      recordFare(d, row.data.driver, amount);
-      boxLog(key, { act: 'in', n: item.n, who: 0, whoName: 'A fare', by: 0, byName: 'Carriage and ferry fares',
-                    what: 'Gold', count: amount, note: reason, fareDriver: row.data.driver });
-      plog(amount, 'gold of fare into', key + "'s drop box:", reason);
+      var d = dropboxOf(key), driver = row.data.driver;
+      recordFare(d, driver, amount);
+      boxLog(key, { act: 'in', n: 0, who: 0, whoName: 'A fare', by: 0, byName: 'Carriage and ferry fares',
+                    what: 'Gold', count: amount, note: reason, fareDriver: driver });
+      var route = driver ? driver.route : reason, ride = /ferry$/.test(reason) ? 'Ferry' : 'Carriage';
+      courtCredit(key, amount, 'fare', landing ? ride + ' fare landing at ' + route.split(' to ').pop() : ride + ' fare, ' + route);
+      plog(amount, 'gold of fare to the court of', key + ':', reason);
     }
     return '';
+  }
+
+  /*
+    ------------------------------------------------------ A COURT'S GOLD
+
+    What a hold takes in, for its court's Office page (docs/systems/offices.md,
+    "The court's coffer"): its share of fares, its share of board fees, the
+    cut of a stall's or a guild trader's sale, and the weekly taxes paid at
+    the drop box. Every one is counted here, in the register, in the same
+    write as the take that paid it.
+
+    INTO THE CHEST. A court's coffer is one chest in the Jarl's hall, and the
+    gold in it is real: it can be robbed. total is every coin the court was
+    ever given here; the chest keeps, in the same save as its inventory, how
+    many of those coins were put into it. The difference is what is still to
+    go in, so a server that stops between the two puts in exactly what is
+    missing, and a hold with no Jarl, or whose court chose no chest yet,
+    keeps its gold until there is one (Patrick, U13).
+
+    THE WEEKLY TAXES work the way rent does (Patrick, 21 Dec 2026): they add
+    up as owed, by person, and are paid with gold put in the hold's drop box.
+    Tax not paid stays owed, after the claim it was for ends too, and the
+    court deals with it in play. The rates are the courts block's.
+
+    courtBook: { holds: { <hold>: { total, rows, days, owed, chests } },
+                 clocks: { 'b:<building>' or 'f:<profile>': { by, hold, since } },
+                 receipts: { <id>: true } }
+  */
+  function loadCourtBook() {
+    var raw = registerRead.doc && registerRead.doc.courtBook;
+    var whole = function (n) { return Number.isSafeInteger(n) && n >= 0; };
+    var part = function (v) { return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; };
+    var out = { holds: {}, clocks: {}, receipts: {} };
+    raw = part(raw);
+    Object.keys(part(raw.holds)).forEach(function (hold) {
+      var c = part(raw.holds[hold]);
+      if (!/^[a-z]{1,20}$/.test(hold) || !whole(c.total)) { plog('dropped a court\'s gold that does not read:', hold); return; }
+      var row = out.holds[hold] = { total: c.total, rows: [], days: {}, owed: {}, chests: [] };
+      if (Array.isArray(c.rows)) {
+        row.rows = c.rows.filter(function (r) { return r && whole(r.at) && typeof r.what === 'string' && whole(r.gold); });
+      }
+      if (Array.isArray(c.chests)) { row.chests = c.chests.filter(function (d) { return typeof d === 'string' && d; }); }
+      Object.keys(part(c.days)).forEach(function (d) {
+        var day = part(c.days[d]);
+        if (/^\d+$/.test(d) && whole(day.fare) && whole(day.fee) && whole(day.tax)) { row.days[d] = { fare: day.fare, fee: day.fee, tax: day.tax }; }
+      });
+      Object.keys(part(c.owed)).forEach(function (pid) {
+        var o = part(c.owed[pid]);
+        if (/^[1-9]\d*$/.test(pid) && whole(o.gold) && o.gold) { row.owed[pid] = { name: String(o.name || 'somebody'), gold: o.gold }; }
+      });
+    });
+    Object.keys(part(raw.clocks)).forEach(function (key) {
+      var c = part(raw.clocks[key]);
+      if (whole(c.by) && c.by && whole(c.since) && typeof c.hold === 'string') { out.clocks[key] = { by: c.by, hold: c.hold, since: c.since }; }
+    });
+    Object.keys(part(raw.receipts)).forEach(function (id) { out.receipts[id] = true; });
+    return out;
+  }
+
+  var COURT_POURED = 'thornswoodCourtPoured';
+  var COURT_ROWS = 60;
+  var DAY_MS = 86400000, WEEK_MS = 7 * DAY_MS;
+  try {
+    mp.makeProperty(COURT_POURED, { isVisibleByOwner: false, isVisibleByNeighbors: false, updateOwner: '', updateNeighbor: '' });
+  } catch (e) { plog('could not make', COURT_POURED + ':', e); }
+
+  function courtOf(hold) {
+    if (!Object.prototype.hasOwnProperty.call(courtBook.holds, hold)) {
+      courtBook.holds[hold] = { total: 0, rows: [], days: {}, owed: {}, chests: [] };
+    }
+    return courtBook.holds[hold];
+  }
+
+  /*
+    Gold to a court: kind is 'fare', 'fee' or 'tax'. The caller saves it with
+    whatever paid it. The same thing on the same day is one line of the
+    history with its gold added up, so a busy road does not push the rest out.
+  */
+  function courtCredit(hold, amount, kind, what) {
+    var c = courtOf(hold), at = Date.now(), day = Math.floor(at / DAY_MS);
+    c.total += amount;
+    var same = c.rows.filter(function (r) { return r.what === what && Math.floor(r.at / DAY_MS) === day; })[0];
+    if (same) { c.rows.splice(c.rows.indexOf(same), 1); }
+    c.rows.push({ at: at, what: what, gold: amount + (same ? same.gold : 0) });
+    c.rows = c.rows.slice(-COURT_ROWS);
+    var sums = c.days[day] || (c.days[day] = { fare: 0, fee: 0, tax: 0 });
+    sums[kind] += amount;
+    Object.keys(c.days).forEach(function (d) { if (Number(d) < day - 6) { delete c.days[d]; } });
+  }
+
+  /*
+    The court's cut of a sale, from the block that holds the sale. receipt is
+    that sale's own id: asked again after a stop, the same cut is not given
+    twice. Once the sale's own register has let its row go, courtTaxDone lets
+    the receipt go too.
+  */
+  function courtTax(hold, amount, what, receipt) {
+    if (LEDGER_HOLDS.indexOf(hold) < 0 || !Number.isSafeInteger(amount) || amount <= 0 || typeof receipt !== 'string' || !receipt) { return false; }
+    if (courtBook.receipts[receipt]) { return true; }
+    var before = JSON.stringify(courtBook);
+    courtBook.receipts[receipt] = true;
+    courtCredit(hold, amount, 'tax', what);
+    if (save(true)) { return true; }
+    courtBook = JSON.parse(before);
+    return false;
+  }
+  function courtTaxDone(receipt) {
+    if (!courtBook.receipts[receipt]) { return; }
+    delete courtBook.receipts[receipt];
+    save();
+  }
+
+  /* How much of a court's gold its chests were given, or -1 when one of them cannot be read. */
+  function courtPoured(hold) {
+    var sum = 0;
+    courtOf(hold).chests.forEach(function (desc) {
+      var id = idOf(desc);
+      if (!id || sum < 0) { sum = -1; return; }
+      var row = mp.get(id, COURT_POURED);
+      sum += (row && Number(row[hold])) || 0;
+    });
+    return sum;
+  }
+
+  /* What a court has waiting goes into its chest. */
+  function courtPour(hold, desc) {
+    if (!Object.prototype.hasOwnProperty.call(courtBook.holds, hold)) { return; }
+    var c = courtBook.holds[hold];
+    if (c.chests.indexOf(desc) < 0) {
+      // On the list before the first coin, so a coin in it is always counted.
+      c.chests.push(desc);
+      if (!save(true)) { c.chests.pop(); return; }
+    }
+    var poured = courtPoured(hold), id = idOf(desc);
+    if (poured < 0 || !id) { return; }
+    var due = c.total - poured;
+    if (due <= 0) { return; }
+    var inv = mp.get(id, 'inventory'), entries = JSON.parse(JSON.stringify((inv && inv.entries) || []));
+    var stack = entries.filter(function (e) { return Number(e.baseId) === GOLD_ID; })[0];
+    if (stack) { stack.count += due; } else { entries.push({ baseId: GOLD_ID, count: due }); }
+    var was = mp.get(id, COURT_POURED) || {};
+    // Both on the one chest and in the one turn, so the engine saves them together.
+    mp.set(id, COURT_POURED, Object.assign({}, was, { [hold]: (Number(was[hold]) || 0) + due }));
+    try { mp.set(id, 'inventory', { entries: entries }); }
+    catch (e) { mp.set(id, COURT_POURED, was); throw e; }
+    plog(due, 'gold into the coffer of', HOLD_TOWN[hold]);
+  }
+
+  /* For the court's page: what waits for a chest, the last seven days by kind, the history, and who owes tax. */
+  function courtMoney(hold) {
+    var c = courtBook.holds[hold] || { total: 0, rows: [], days: {}, owed: {}, chests: [] };
+    var first = Math.floor(Date.now() / DAY_MS) - 6, sums = { fare: 0, fee: 0, tax: 0 };
+    Object.keys(c.days).forEach(function (d) {
+      if (Number(d) >= first) { sums.fare += c.days[d].fare; sums.fee += c.days[d].fee; sums.tax += c.days[d].tax; }
+    });
+    var poured = c.chests.length ? courtPoured(hold) : 0;
+    return { waiting: poured < 0 ? 0 : Math.max(0, c.total - poured), week: sums,
+      rows: c.rows.map(function (r) { return { at: r.at, what: r.what, gold: r.gold }; }),
+      owed: Object.keys(c.owed).map(function (pid) { return { name: c.owed[pid].name, gold: c.owed[pid].gold }; })
+        .sort(function (a, b) { return b.gold - a.gold; }) };
+  }
+
+  /*
+    The weeks up to now, for every claimed building and farm, each at the
+    rate its hold has now. A palace and a city gate are the court's own and
+    owe nothing. The clock starts when the claim is first seen and starts
+    again for a new holder.
+  */
+  function countTaxes() {
+    var courts = g.__thornswoodCourts;
+    if (!courts) { return; }
+    var at = Date.now(), seen = {}, changed = false;
+    var count = function (key, by, name, hold, kind) {
+      seen[key] = true;
+      var c = courtBook.clocks[key];
+      if (!c || c.by !== by || c.hold !== hold) {
+        courtBook.clocks[key] = { by: by, hold: hold, since: at };
+        changed = true;
+        return;
+      }
+      var weeks = Math.floor((at - c.since) / WEEK_MS);
+      if (weeks <= 0) { return; }
+      c.since += weeks * WEEK_MS;
+      changed = true;
+      var rate = courts.rate(hold, kind);
+      if (!(rate > 0)) { return; }
+      var owed = courtOf(hold).owed, had = owed[by] ? owed[by].gold : 0;
+      owed[by] = { name: name, gold: had + weeks * rate };
+      plog(name, '(profile ' + by + ') owes', weeks * rate, 'more gold of tax to', hold, 'for', key);
+    };
+    Object.keys(claims).forEach(function (building) {
+      if (isStewardsClaim(building)) { return; }
+      var held = holderOf(building), hold = holdOfBuilding(building);
+      if (held && hold) { count('b:' + building, held.by, held.name, hold, 'building'); }
+    });
+    g.__thornswoodFarming.farms().forEach(function (farm) {
+      var hold = g.__thornswoodEconomy.holdOfPlace(farm.cell, [farm.x, farm.y, 0]);
+      if (hold) { count('f:' + farm.pid, farm.pid, farm.name, hold, 'farm'); }
+    });
+    Object.keys(courtBook.clocks).forEach(function (key) {
+      if (!seen[key]) { delete courtBook.clocks[key]; changed = true; }
+    });
+    if (changed) { save(); }
+  }
+
+  /* A weekly tax that was nothing is something now: its first week starts here. */
+  function taxStarts(hold, kind) {
+    var at = Date.now(), mark = kind === 'farm' ? 'f:' : 'b:';
+    Object.keys(courtBook.clocks).forEach(function (key) {
+      if (key.indexOf(mark) === 0 && courtBook.clocks[key].hold === hold) { courtBook.clocks[key].since = at; }
+    });
+    save();
+  }
+
+  /* What a building, or a farm in a hold, is taxed a week now. */
+  function taxOn(building, farmHold) {
+    var courts = g.__thornswoodCourts;
+    if (!courts || (building && isStewardsClaim(building))) { return 0; }
+    return building ? courts.rate(holdOfBuilding(building), 'building') : courts.rate(farmHold, 'farm');
+  }
+
+  function taxOwedBy(profileId, hold) {
+    var c = courtBook.holds[hold], row = c && c.owed[Number(profileId)];
+    return row ? row.gold : 0;
+  }
+  /* What somebody owes, hold by hold, for their Claims page. */
+  function taxesOf(profileId) {
+    return Object.keys(courtBook.holds).filter(function (hold) { return taxOwedBy(profileId, hold) > 0; }).map(function (hold) {
+      return { hold: hold, where: HOLD_TOWN[hold], owed: taxOwedBy(profileId, hold) };
+    });
+  }
+  /* Up to this much gold off what they owe this hold, to its court. Answers how much. */
+  function payTax(hold, profileId, gold) {
+    countTaxes();
+    var paid = Math.min(gold, taxOwedBy(profileId, hold));
+    if (!(paid > 0)) { return 0; }
+    var owed = courtOf(hold).owed, row = owed[profileId];
+    row.gold -= paid;
+    if (!row.gold) { delete owed[profileId]; }
+    courtCredit(hold, paid, 'tax', 'Weekly tax, ' + row.name);
+    return paid;
+  }
+
+  /*
+    ONE SHOT, 22 Dec 2026, deleted in the next release: the courts' fares and
+    board fees that were rows in the drop boxes go to the coffers, where they
+    are put now.
+  */
+  function moveCourtGold() {
+    var moved = 0;
+    Object.keys(dropbox).forEach(function (hold) {
+      if (LEDGER_HOLDS.indexOf(hold) < 0) { return; }
+      var d = dropboxOf(hold);
+      d.items = d.items.filter(function (it) {
+        if (it.kind !== 'fare' && it.kind !== 'board-fee') { return true; }
+        var c = courtOf(hold), gold = Number(it.count) || 0;
+        c.total += gold;
+        c.rows.push({ at: Date.now(), what: it.kind === 'fare' ? 'Fares from the drop box' : 'Board fees from the drop box', gold: gold });
+        moved += gold;
+        return false;
+      });
+    });
+    if (moved) { save(true); plog(moved, 'gold of fares and board fees moved from the drop boxes to the courts\' coffers'); }
   }
 
   /*
@@ -7326,7 +7598,7 @@
 
   function commitPackDebit(land, row, paid) {
     var original = { claims: claims, arrears: arrears, funds: funds, notices: notices,
-                     dropbox: dropbox, owing: owing, debits: debits, rideJourneys: rideJourneys };
+                     dropbox: dropbox, owing: owing, debits: debits, rideJourneys: rideJourneys, courtBook: courtBook };
     var draft = JSON.parse(JSON.stringify(original));
     claims = draft.claims;
     arrears = draft.arrears;
@@ -7335,6 +7607,7 @@
     dropbox = draft.dropbox;
     owing = draft.owing;
     rideJourneys = draft.rideJourneys;
+    courtBook = draft.courtBook;
     debits = debits.filter(function (debit) { return debit !== row; });
     var committed = false;
     try {
@@ -7350,6 +7623,7 @@
         dropbox = original.dropbox;
         owing = original.owing;
         rideJourneys = original.rideJourneys;
+        courtBook = original.courtBook;
         debits = original.debits;
       }
     }
@@ -7627,7 +7901,7 @@
       if (hold !== expectedHold || !(isCourtOf(profileId, hold) || isJarlOf(profileId, hold)) || [0, 7, 30].indexOf(days) < 0) {
         toProfile(profileId, 'Only the court of this hold sets proclamations.'); return true;
       }
-      var result = officePost(hold, (boards[hold].where || hold) + ' Court', title, body, days);
+      var result = officePost(hold, (boards[hold].where || hold) + ' Court', title, body, days, { pid: profileId, name: personName(actorId) });
       toProfile(profileId, result.ok ? 'Proclamation pinned.' : result.why); refreshPanel(actorId); return true;
     }
     if ((kind !== 'notice' && kind !== 'job' && kind !== 'wanted') || !Number.isSafeInteger(reward) || reward < 0 ||
@@ -7778,9 +8052,10 @@
 
     Every hold named has to have a board, and the words have to fit, or the
     whole call is refused and nothing is written. 'all' is every hold that
-    has a board. A hold named twice gets one notice.
+    has a board. A hold named twice gets one notice. signer { pid, name } is
+    who wrote it, shown on the court's own page and not on the board.
   */
-  function officePost(holdList, office, title, body, days) {
+  function officePost(holdList, office, title, body, days, signer) {
     var named = holdList === 'all'
       ? LEDGER_HOLDS.filter(function (h) { return Object.prototype.hasOwnProperty.call(boards, h); })
       : (typeof holdList === 'string' ? [holdList] : holdList);
@@ -7813,8 +8088,10 @@
     var at = Date.now();
     for (var j = 0; j < keys.length; j++) {
       if (!notices[keys[j]]) { notices[keys[j]] = []; }
-      notices[keys[j]].push({ by: 0, office: true, name: who, title: head, text: text, at: at, expiresAt: days ? at + days * 86400000 : 0,
-                              job: false, taken: 0 });
+      var post = { by: 0, office: true, name: who, title: head, text: text, at: at, expiresAt: days ? at + days * 86400000 : 0,
+                   job: false, taken: 0 };
+      if (signer) { post.signed = { pid: signer.pid, name: signer.name }; }
+      notices[keys[j]].push(post);
     }
     save();
     plog(who, 'put a notice up in', keys.join(', '), 'with no fee:', head);
@@ -9915,7 +10192,7 @@
   function officeDoes(office, hold) {
     var town = HOLD_TOWN[hold] || hold;
     if (office === 'jarl') {
-      return 'You name and remove ' + town + '\'s Court, Steward and Guards on the Office tab of the Esc menu, ' +
+      return 'You name and remove ' + town + '\'s Court, Steward and Guards on the pages of ' + town + ' Court in the Esc menu, ' +
              'keep it as its steward, and take anything out of its drop box.';
     }
     if (office === 'court') {
@@ -9975,7 +10252,9 @@
     return true;
   }
 
-  function officeCmd(parts, actorId, profileId, toProfile, cmd) {
+  /* done, when given, is told whether the office was given or taken, once that is known. */
+  function officeCmd(parts, actorId, profileId, toProfile, cmd, done) {
+    done = typeof done === 'function' ? done : function () { };
     var office = String((parts && parts[1]) || '').toLowerCase();
     if (office === 'hold') { return officeHoldHere(parts, actorId, profileId, toProfile); }
     // A steward grants the free building at the door (#6894). See grant.
@@ -9984,7 +10263,7 @@
     var arg = String((parts && parts[3]) || '').trim();
     if (!Object.prototype.hasOwnProperty.call(OFFICE_GIVEN, office) ||
         !Object.prototype.hasOwnProperty.call(HOLD_TOWN, hold)) {
-      toProfile(profileId, 'A Jarl gives the Court, a Steward and Guards of their own hold, on the Office tab of the Esc menu.');
+      toProfile(profileId, 'A Jarl gives the Court, a Steward and Guards of their own hold, on its court\'s pages in the Esc menu.');
       return true;
     }
     var town = HOLD_TOWN[hold];
@@ -10001,7 +10280,7 @@
     var take = arg.charAt(0) === '-';
     var pid = Number(take ? arg.slice(1) : arg) || 0;
     if (!(pid > 0) || Math.floor(pid) !== pid) {
-      toProfile(profileId, 'Pick somebody on the Office tab of the Esc menu.');
+      toProfile(profileId, 'Pick somebody on the court\'s pages in the Esc menu.');
       return true;
     }
     var role = officeRole(office, hold);
@@ -10020,6 +10299,7 @@
     if (!take && rolesOfProfile(pid, true)[office].indexOf(hold) !== -1) {
       if (holdsOffice(pid, office, hold) || (officeHeldBy(office, hold, officeAccountOf(pid)) || {}).pid === pid) {
         toProfile(profileId, who + ' holds ' + role + ' already.');
+        done(true);
         return true;
       }
       var had = holdHere(office, hold, pid, who);
@@ -10028,6 +10308,7 @@
       toProfile(profileId, who + ' holds ' + role + ' now' + (had ? ', in place of ' + had.name : '') + '.');
       if (had && had.pid !== pid) { officeRedraw(actorId, had.pid); }
       told();
+      done(true);
       return true;
     }
     var ask = g['__thornswoodAskSite'];
@@ -10043,6 +10324,7 @@
       if (why || !doc || doc.ok !== true) {
         plog('law: the site did not change', role, 'for profile', pid + ':', why || said || 'no answer');
         toProfile(profileId, said || ('The office did not change: ' + (why || 'the site did not say why') + '.'));
+        done(false);
         return;
       }
       // Who holds it in the game: the character named; and nobody of that account once it is taken back.
@@ -10061,6 +10343,7 @@
           toProfile(profileId, 'The game reads the new role at its next look at the site, within five minutes.');
         }
         told();
+        done(true);
       };
       if (typeof readNow === 'function') { readNow(function (ok) { after(!!ok); }); } else { after(false); }
     });
@@ -10542,22 +10825,52 @@
     return far >= 0 && far <= STORAGE_REACH;
   }
 
-  /* The nearest chest within reach that may be the coffer of a group this profile owns: { desc, place }, or { why }. */
-  function chestFor(actorId, ownerId) {
-    var cell = '', pos = null, near = [], best = null, why = 'Stand at the chest you want as the coffer.';
+  var NO_CHEST = 'Stand at the chest you want as the coffer.';
+  /* The nearest container within reach, as storageAt answers it, or null. */
+  function chestNear(actorId, ownerId) {
+    var cell = '', near = [], best = null;
     try {
       cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
-      pos = mp.get(actorId, 'pos');
+      var pos = mp.get(actorId, 'pos');
       near = (cell && pos && mp.getNeighborsByPosition(cell, pos)) || [];
-    } catch (e) { return { why: why }; }
+    } catch (e) { return null; }
     near.forEach(function (id) {
       var far = distanceTo(actorId, id);
       if (far < 0 || far > STORAGE_REACH || (best && best.far <= far)) { return; }
       var at = storageAt(id, ownerId);
       if (at) { best = { far: far, at: at }; }
     });
-    if (!best) { return { why: why }; }
-    var at = best.at, claimed = storageHolder(at.desc), house = holderOf(at.cell);
+    return best && best.at;
+  }
+
+  /* The Jarl's hall of this hold, and what it is called: '' for the one hold with none. */
+  function hallCellOf(hold) {
+    return Object.keys(PALACE_BUILDING).filter(function (b) { return PALACE_BUILDING[b] === hold && BUILDING_NAME[b]; })[0] || '';
+  }
+  function hallOf(hold) { return BUILDING_NAME[hallCellOf(hold)] || ''; }
+
+  /*
+    The nearest chest that may be a court's coffer: one chest a hold, one of
+    the Jarl's hall's own (Patrick, U17). Null for a hold the game gives no
+    hall, Raven Rock, whose court uses a chest its Jarl holds like any group.
+  */
+  function courtChestFor(actorId, hold) {
+    if (!hallOf(hold)) { return null; }
+    var at = chestNear(actorId, 0);
+    if (!at) { return { why: NO_CHEST }; }
+    if (cofferOf(at.desc)) { return { desc: at.desc, place: '' }; }
+    if (!isPalace(at.cell) || PALACE_BUILDING[at.cell] !== hold || /^ff/i.test(at.desc) || at.desc.indexOf(':') < 1) {
+      return { why: 'A court\'s coffer is one of the chests that belong to its hall.' };
+    }
+    if (storageHolder(at.desc)) { return { why: 'Somebody has claimed that chest as their storage.' }; }
+    return { desc: at.desc, place: 'a chest in ' + storagePlace(at.cell) };
+  }
+
+  /* The nearest chest within reach that may be the coffer of a group this profile owns: { desc, place }, or { why }. */
+  function chestFor(actorId, ownerId) {
+    var at = chestNear(actorId, ownerId);
+    if (!at) { return { why: NO_CHEST }; }
+    var claimed = storageHolder(at.desc), house = holderOf(at.cell);
     if (cofferOf(at.desc)) { return { desc: at.desc, place: '' }; }
     var ours = (claimed && claimed.by === ownerId) || (house && house.by === ownerId && !/^ff/i.test(at.desc) && at.desc.indexOf(':') > 0);
     if (!ours || isPublicDungeonStorage(at.cell)) {
@@ -11161,7 +11474,7 @@
     };
     var where = function (h) { return { hold: h, where: HOLD_TOWN[h] }; };
 
-    var view = { jarls: [], clash: clash.map(where), courtOf: o.court.map(where),
+    var view = { jarls: o.jarl.map(where), clash: clash.map(where), courtOf: o.court.map(where),
                  stewardOf: o.steward.map(where),
                  guardOf: o.guard.map(function (h) { return { hold: h, where: HOLD_TOWN[h], jail: JAIL_NAME[h] || null }; }),
                  // The offices this character's account holds that another of
@@ -11197,43 +11510,6 @@
     var worldStageApi = g['__thornswoodWorldStage'];
     try { view.world = (permitted('world') && worldStageApi && worldStageApi.staffView) ? worldStageApi.staffView(pid) : null; }
     catch (eWorld) { view.world = null; }
-    // Every hold's offices, for staff, who name them too: who holds each, and everybody in the world once.
-    if (staff) {
-      view.offices = { people: order.map(function (op) { return { pid: op, name: names[op] }; }).sort(byName).slice(0, OFFICE_PEOPLE_MAX),
-        holds: Object.keys(HOLD_TOWN).map(function (h) {
-          return { hold: h, where: HOLD_TOWN[h], offices: Object.keys(OFFICE_GIVEN).map(function (k) {
-            return { office: k, role: officeRole(k, h), holders: officeHolders(k, h, names)
-              .map(function (x) { return { pid: x.pid, name: x.name, was: x.was, chosen: x.chosen }; }).sort(byName) };
-          }) };
-        }) };
-    }
-    for (var j = 0; j < o.jarl.length; j++) {
-      var hold = o.jarl[j];
-      var row = { hold: hold, where: HOLD_TOWN[hold], offices: {} };
-      for (var office in OFFICE_GIVEN) {
-        if (!Object.prototype.hasOwnProperty.call(OFFICE_GIVEN, office)) { continue; }
-        var holders = officeHolders(office, hold, names);
-        var holding = {};
-        // The characters that hold it are not offered; any other character
-        // may be named, which for an account holding the role moves it there.
-        for (var hh = 0; hh < holders.length; hh++) {
-          if (holders[hh].chosen) { holding[holders[hh].pid] = true; }
-        }
-        var people = [];
-        for (var q = 0; q < order.length; q++) {
-          if (holding[order[q]]) { continue; }
-          people.push({ pid: order[q], name: names[order[q]] });
-        }
-        people.sort(byName);
-        row.offices[office] = {
-          role: officeRole(office, hold), label: OFFICE_GIVEN[office],
-          holders: holders.map(function (x) { return { pid: x.pid, name: x.name, was: x.was, chosen: x.chosen }; })
-                          .sort(byName),
-          people: people.slice(0, OFFICE_PEOPLE_MAX)
-        };
-      }
-      view.jarls.push(row);
-    }
     if (!view.steward && !anyStaff) { return view; }
     // The company's terms, for staff only (#512, #2695): the company terms block's card.
     var companyApi = g['__thornswoodCompany'];
@@ -11343,7 +11619,7 @@
     var mine = function (pid) { var n = Number(pid) || 0; return n > 0 && who.profile(n); };
     var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
     var c = { claims: 0, masterKeys: 0, offices: 0, posts: 0, handedBack: 0, owed: 0, lines: 0,
-              box: 0, boxRecord: 0, guests: 0, owing: 0, arrears: 0, words: 0, storage: 0, cells: 0 };
+              box: 0, boxRecord: 0, guests: 0, owing: 0, arrears: 0, words: 0, storage: 0, cells: 0, taxes: 0 };
     var reg = false, lawChanged = false, beds = false;
     Object.keys(rideJourneys).forEach(function(pid) {
       if (mine(pid)) { delete rideJourneys[pid]; c.journeys=(c.journeys || 0)+1; reg=true; }
@@ -11410,6 +11686,7 @@
           touched = true;
         }
         if (mine(n.deliveredTo)) { n.deliveredTo = 0; touched = true; }
+        if (n.signed && mine(n.signed.pid)) { delete n.signed; touched = true; }
         // A letter for this character is for nobody now: the profile comes back as a new character (#4834).
         if (mine(n.toPid)) { n.toPid = 0; touched = true; }
         if (mine(n.downBy)) { n.downBy = 0; touched = true; }
@@ -11447,6 +11724,11 @@
     for (var op in owing) {
       if (has(owing, op) && mine(op)) { c.owing += owing[op].length; delete owing[op]; reg = true; }
     }
+    // Tax they owe is nobody's debt now, and the weeks counted for what they held stop.
+    for (var ch in courtBook.holds) {
+      for (var tp in courtBook.holds[ch].owed) { if (mine(tp)) { delete courtBook.holds[ch].owed[tp]; c.taxes++; reg = true; } }
+    }
+    for (var ck in courtBook.clocks) { if (mine(courtBook.clocks[ck].by)) { delete courtBook.clocks[ck]; reg = true; } }
     // Storage they claimed (#7471) opens for anybody, with what is in it left in it.
     for (var sd in storage) {
       if (has(storage, sd) && mine(storage[sd].by)) { delete storage[sd]; turnLock(sd, false); c.storage++; reg = true; }
@@ -11470,6 +11752,7 @@
 
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('property', release); }
   rolesRead();
+  moveCourtGold();
 
   ready();
   g.__thornswoodProperty = {
@@ -11554,6 +11837,9 @@
     storageLine: storageLine, storageClaim: storageClaim, storageLock: storageLock, unclaimFor: unclaimFor, STORAGE_LINE_PROPERTY: STORAGE_LINE_PROPERTY,
     storage: function () { return storage; },
     // A group's coffer. See A GROUP'S COFFER.
+    officeHolders: officeHolders, isStaffHere: isStaffHere, hallOf: hallOf, hallCellOf: hallCellOf,
+    courtChestFor: courtChestFor, courtPour: courtPour, courtMoney: courtMoney, courtTax: courtTax, courtTaxDone: courtTaxDone,
+    countTaxes: countTaxes, taxStarts: taxStarts, taxesOf: taxesOf, taxOn: taxOn,
     standsAt: standsAt, chestFor: chestFor, cofferTaken: cofferTaken, cofferLeft: cofferLeft,
     // Rent still owed on a place by somebody who no longer holds it (#3893).
     arrears: function () { return arrears; },

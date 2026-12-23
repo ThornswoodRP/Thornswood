@@ -54,7 +54,9 @@
       if (window.thornswoodSettings) add('settings','Settings','Help','Help','settings','');
       if(S.character.staffWorld){[['time','Time and weather'],['economy','Economy'],['spawns','Spawns'],['announcements','Announcements'],['patrols','Patrols']].forEach(function(row){add('staff-'+row[0],row[1],'Staff','World','staff-world',row[0]);});}
       if(S.character.staffWorldRules===undefined?S.character.staffWorld:S.character.staffWorldRules)add('staff-npcs','World NPCs','Staff','Rules','staff-world','npcs');
-      if (G.rows(true).length) add('staff-groups','Businesses and factions','Staff','People','group-staff','');
+      var kept = function (word) { return G.rows(true).some(function (r) { return r.key.indexOf(word + ':') === 0; }); };
+      if (kept('court')) add('staff-courts','Courts','Staff','People','court-staff','');
+      if (kept('book')) add('staff-groups','Businesses and factions','Staff','People','group-staff','');
     }
     if (o) {
       var hasOffice = !o.staff || ['jarls','toHold','clash','stewardOf','courtOf','guardOf'].some(function (k) {
@@ -69,7 +71,7 @@
           var t = K.STAFF_TABS[page];
           if (pages.indexOf(page) >= 0) out.push({key:t[0],label:t[1],group:'Staff',section:t[2],source:'staff-people',page:page,ready:true});
         });
-        [['offices','Hold offices','People'],['down','Death','Rules'],['company','Company terms','World'],['world','World move','World'],['ships','Ships','World'],
+        [['down','Death','Rules'],['company','Company terms','World'],['world','World move','World'],['ships','Ships','World'],
          ['carts','Carriages','World'],['quests','Quests','Rules']].forEach(function (r) {
           if (o[r[0]]) out.push({key:'staff-' + r[0],label:r[1],group:'Staff',section:r[2],officeTool:r[0],ready:true});
         });

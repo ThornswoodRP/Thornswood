@@ -226,7 +226,7 @@ Nothing is typed. Both are in the Esc menu, under Staff.
 | Sent by | What it does |
 | --- | --- |
 | `/group-v1` | Groups: every business and faction, with their own pages. [Factions](../systems/factions.md) says what each page does. |
-| `/office` | Hold offices: names or removes a hold's Court, Steward and Guards. [Offices](../systems/offices.md) says who holds each. |
+| `/office` | Courts, under Staff in the Esc menu: names or removes a hold's Court, Steward and Guards. [Offices](../systems/offices.md) says who holds each. |
 
 ## Guild work
 

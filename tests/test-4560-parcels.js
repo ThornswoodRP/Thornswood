@@ -288,7 +288,7 @@ try {
         before === 0 && p.length === 1 && p[0].parcel.count === 1 && p[0].parcel.entry.baseId === DAGGER &&
         p[0].pay === 25 && p[0].to === 'Cara Stone' && p[0].toPid === CARA.pid && p[0].letter === true && p[0].job === true);
     yes('A3 the 25 reward is held and the court receives 10, and the pack was written once with a receipt',
-        doc.funds[HOLD] === 25 && doc.dropbox[HOLD].items.find(x=>x.kind==='board-fee').count===10 && e.writes === 1 && e.plain === 0 && e.count(ALICE.a, DAGGER) === 1);
+        doc.funds[HOLD] === 25 && doc.courtBook.holds[HOLD].total===10 && e.writes === 1 && e.plain === 0 && e.count(ALICE.a, DAGGER) === 1);
     const wall = (W.boardPanel ? W.boardPanel(ALICE.a, ALICE.pid) : null);
     yes('A4 the board\'s pack list offers the dagger and not the gold or what is worn',
         !!wall && Array.isArray(wall.pack) && wall.pack.length === 1 && wall.pack[0].baseId === word(DAGGER) && wall.pack[0].slot === 1);
@@ -334,7 +334,7 @@ try {
     yes('B a restart ' + stage + ' finds the dagger in one place, ' + (stage[0] === 'b' ? 'the pack' : 'the board') +
         ' (packs ' + at[0] + ', board ' + at[1] + ', box ' + at[2] + ')',
         stage[0] === 'b' ? (at[0] === 2 && at[1] === 0 && e.count(ALICE.a, GOLD) === 500 && (doc.funds[HOLD] || 0) === 0)
-                         : (at[0] === 1 && at[1] === 1 && e.count(ALICE.a, GOLD) === 455 && doc.funds[HOLD] === 25 && doc.dropbox[HOLD].items.find(x=>x.kind==='board-fee').count===10));
+                         : (at[0] === 1 && at[1] === 1 && e.count(ALICE.a, GOLD) === 455 && doc.funds[HOLD] === 25 && doc.courtBook.holds[HOLD].total===10));
   }
   // ------------------------------------------------------------------ C
   {
@@ -352,7 +352,7 @@ try {
         inPackBefore === 1 && !upBefore.down && s.e.plain === 0);
     yes('C2 once her pack is saved it is off the board as delivered to her, once, and Bob is owed the 25 off the ledger',
         !!n && !!n.down && n.deliveredTo === CARA.pid && n.owed === 25 && n.owedTo === BOB.pid && n.owedFor === 'carried' &&
-        n.pay === 0 && doc.funds[HOLD] === 25 && doc.dropbox[HOLD].items.find(x=>x.kind==='board-fee').count===10 && (doc.debits || []).length === 0);
+        n.pay === 0 && doc.funds[HOLD] === 25 && doc.courtBook.holds[HOLD].total===10 && (doc.debits || []).length === 0);
     yes('C3 one dagger, in Cara\'s pack and nowhere else', s.e.count(CARA.a, DAGGER) === 1 && places(s.e, doc).join() === '2,0,0' &&
         s.e.count(ALICE.a, DAGGER) === 1);
     const again = command(dir, s.W, BOB, '/deliver ' + (CARA.a >>> 0).toString(16));

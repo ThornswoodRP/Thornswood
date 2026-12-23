@@ -202,6 +202,9 @@ yes('G3 the same supply is not due again (' + answer + ')', answer === 'That sup
 
 // ------------------------------------------------------------- H. restart --
 const kept = { purse: view().purse, stock: iron().stock, gold: pack().gold };
+// The Jarl of Windhelm has set a tax of 10% on what its traders pay people (test-scenario-courts.js sets one on the page).
+w.writePrivate('courts.json', { version: 1, limits: { stalls: [0, 20], guild: [0, 10], building: [0, 50] },
+  holds: { windhelm: { titles: {}, thanes: [], ranks: {}, taxes: { guild: 10 } } }, shifts: {} });
 const r = w.restart();
 yes('H1 the server comes back up', r.loaded);
 w.arrive(BRENNA);
@@ -212,6 +215,17 @@ yes('H2 the purse, the shelf and the price list are what they were (' + JSON.str
   view().purse === kept.purse && iron().stock === kept.stock && iron().buy === 7 && iron().sell === 10);
 yes('H3 and she can trade on: buying 1 settles', say('/merchant buy 1 Iron Ingot') === 'The transfer is waiting on the save.' &&
   (w.run(2000), pack().gold === kept.gold - 10 && view().note === 'Bought 1 Iron Ingot for 10. Purse ' + (kept.purse + 10) + '.'));
+
+before = pack();
+say('/merchant sell 5 Iron Ingot');
+w.run(2000);
+const windhelm = function () { return w.box().__thornswoodProperty.courtMoney('windhelm'); };
+yes('H4 the hold takes 3 of the 35 for 5 more, so she has 32 and the trader has paid the 35 (' + view().note + ')',
+  pack().gold === before.gold + 32 && pack().iron === before.iron - 5 && view().purse === kept.purse + 10 - 35 &&
+  /^Sold 5 Iron Ingot for 35\. The hold takes 3 of it as tax\. Purse \d+\.$/.test(view().note) && view().tax === 10);
+yes('H4 and the court has the 3, once (' + JSON.stringify(windhelm().rows) + ')',
+  windhelm().week.tax === 3 && windhelm().waiting === 3 && windhelm().rows[0].what === 'Tax on sales to guild traders' &&
+  JSON.stringify(w.readPrivate('property.json').courtBook.receipts) === '{}');
 
 // ---------------------------------------------------------- I. commission --
 const BOOTS = 0xa6d7f, BRACERS = 0x86983;        // Fur Boots, Stormcloak Officer Bracers: the novice parcel's goods
