@@ -163,6 +163,8 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodTrade` | trade.ts | descriptors (each piece's item), since #6245 | view |
 | `thornswoodTradeReceipts` | trade.ts | no form id; transaction identities, names and quantities | state |
 
+## The engine's own, and the registers
+
 The engine's own properties (`inventory`, `equipment`, `appearance`,
 `spawnPoint`, `locationalData` and the rest) are the engine's to keep, and
 `StableIds` keeps them by plugin. `craftStock`, `craftOutput` and `craftWork`
