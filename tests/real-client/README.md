@@ -294,6 +294,22 @@ are unsupported and fail before any input is sent.
 PowerShell 7 must be available to run the harness regression test, including
 its fake Windows focus and input cases; missing PowerShell fails the test.
 
+## A dance and a bedroll
+
+`dance-bedroll.json` reads two tester reports in the game on Dev. Each is a
+task of its own, so one failing does not stop the other. The dance (#9548)
+puts the weapon away, turns to third person with F, opens the wheel with G and
+clicks Dance in its list as a person does. It takes pictures from one to
+twenty-one seconds. For twenty seconds after a wheel emote starts,
+`thornswood-emotes.js` logs every change of the graph variables it watches, so
+its log says which one marks the end of the dance. The bedroll (#9514) goes to
+Iron-Breaker Mine in Dawnstar with `/tp`, faces its bedroll, and lies down and
+gets up with E. Pictures are taken in third person.
+`thornswood-front.js` logs every event the character's graph is sent for four
+seconds after getting in and out, and the sit and sleep state on getting out
+and two seconds later. Both logs come back with the run under `game\`. Nobody
+else is needed.
+
 ## A minute in an ordinary seat
 
 `bench-seat.json` is a separate Dev acceptance fixture for #6621. It is not
