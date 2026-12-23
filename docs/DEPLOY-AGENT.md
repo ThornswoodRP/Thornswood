@@ -577,9 +577,11 @@ one drops it from the queue.
   names the first merge, and the agent holds it to the key alone (#9629).
   No release takes it: the merge release builds the merge
   again once it is on main, and it ignores the success of a queued ask.
-- Each queued ask is built, oldest first, and an ask for main never passes
-  over one, since each merge group waits on its own commit. The newest ask
-  for main still stands for every older ask for main.
+- Each queued ask is built, oldest first, since each merge group waits on
+  its own commit. The newest ask for main still stands for every older ask
+  for main, and takes the place in the line of the oldest of them, so more
+  merges never put a release's build off behind the queue's. Once main is
+  built, its next ask starts at the end of the line.
 - `.github/workflows/queue-content.yml` makes the ask. It starts when the
   merge queue's run of build-pr.yml does, runs main's workflow and main's
   scripts (a merge group's own run holds no token that may make a
