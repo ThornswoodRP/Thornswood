@@ -239,7 +239,7 @@ function Run {
     . (Join-Path $PSScriptRoot 'Merge-Release-Text.ps1')
     $mr = Get-MergeReleaseText
     Yes '  and that is the line merge-release.yml writes' ($mr -match "QUIET_NOTE: 'Various bug fixes and improvements'")
-    Yes '  and merge-release.yml titles a Release with notes "Release <tag>"' ($mr -match '--title "Release \$\(\$env:TAG\)"')
+    Yes '  and merge-release.yml titles a Release with notes "Release <tag>"' ($mr -match '(?m)^\s+name = "Release \$\(\$env:TAG\)"$')
 
     # ---- 2. build tags ---------------------------------------------------------------
     $k = { param($t) [long]$mKey.Invoke($null, @([string]$t)) }

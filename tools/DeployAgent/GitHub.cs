@@ -26,8 +26,6 @@ public sealed class DeploymentStatus
     [JsonPropertyName("description")] public string Description { get; set; } = "";
 }
 
-/// <summary>A published Release. The tag lookup never returns a draft, so a
-/// draft can never be deployed.</summary>
 public sealed class WorkflowRun
 {
     [JsonPropertyName("id")] public long Id { get; set; }
@@ -44,6 +42,9 @@ public sealed class RunApproval
     public sealed class Named { [JsonPropertyName("name")] public string Name { get; set; } = ""; }
 }
 
+/// <summary>A Release. The tag lookup never returns a draft, so a draft can
+/// never be deployed; it is only ever read by its id, to be tried on a copy
+/// before it is published (#10109, Agent.PassTrial).</summary>
 public sealed class Release
 {
     [JsonPropertyName("id")] public long Id { get; set; }
@@ -160,6 +161,11 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
 
     public Task<Release> ReleaseByTag(string tag, CancellationToken ct) =>
         Call<Release>(HttpMethod.Get, $"{RepoPath}/releases/tags/{Uri.EscapeDataString(tag)}", null, ct);
+
+    /// <summary>One Release by its id, a draft too, which only a token that may
+    /// write Contents is shown.</summary>
+    public Task<Release> ReleaseById(long id, CancellationToken ct) =>
+        Call<Release>(HttpMethod.Get, $"{RepoPath}/releases/{id}", null, ct);
 
     /// <summary>The paths a compare of two commits names, or null when GitHub
     /// says it cut the list short (300 files) or knows no such commit, so the
@@ -334,10 +340,11 @@ public sealed class AppTokens(string api, string repo, string stateDir, HttpClie
     public static readonly IReadOnlyDictionary<string, string> IssuesWrite =
         new SortedDictionary<string, string> { ["issues"] = "write" };
 
-    /// <summary>What putting a content build on a draft Release asks (#5191):
-    /// Contents to write, and nothing else, minted apart from the service's
-    /// own token and only when the agent looks after the content build.
-    /// Patrick's B on q-5191-box-build-upload (12 Nov 2026).</summary>
+    /// <summary>What a draft Release asks: Contents to write, and nothing else,
+    /// minted apart from the service's own token. The content build puts its
+    /// drafts up with it (#5191, Patrick's B on q-5191-box-build-upload, 12 Nov
+    /// 2026), and a merge's Release is read with it while it is a draft
+    /// (#10109): GitHub shows a draft to nobody who may only read.</summary>
     public static readonly IReadOnlyDictionary<string, string> ContentsWrite =
         new SortedDictionary<string, string> { ["contents"] = "write" };
 

@@ -45,6 +45,24 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
     public const string MainEnv = "main";
     public const string HotfixEnvironment = "Hotfix";
     const string HotfixTurn = "hotfix";
+    /// <summary>GitHub's name for the environment a merge's Release is tried
+    /// in while it is still a draft (#10109, PassTrial).</summary>
+    public const string TrialEnvironment = "Trial";
+    const string TrialTurn = "trial";
+    /// <summary>GitHub with a token a draft Release is shown to, the one the
+    /// content build puts its drafts up with (AppTokens.ContentsWrite); null
+    /// where nothing is tried (a deploy by tag, a single look).</summary>
+    public GitHub? DraftGh { get; set; }
+    /// <summary>A Release tried on a copy of a server and never put in: env
+    /// is the server's, with the bot pass's folder and task. Draft is the
+    /// Release's id while it is not published yet (a merge's, before it goes
+    /// out to dev); 0 is a hotfix, which is published before it is tried.</summary>
+    public sealed record Try(EnvConfig Env, long Draft = 0);
+    /// <summary>What the last bot pass that passed on dev ran, file by file
+    /// (BotPass.Listing). In the agent's own folder, which only SYSTEM and
+    /// Administrators write: the pass runs the Release's code, and must not be
+    /// able to say of itself that it passed.</summary>
+    string PassedPath => Path.Combine(cfg.Home, "state", "bot-pass-passed-dev.json");
     /// <summary>One bot pass at a time: dev's Deployments and a hotfix's try
     /// use one folder and one task (BotPass), each from a loop of its own.</summary>
     readonly SemaphoreSlim passTurn = new(1, 1);
@@ -94,24 +112,33 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
     /// the server build it goes onto (#5196). Writes the record on success.
     /// With after, the Release's steps after a deploy (its part "after",
     /// #5186) are read into it, for the Deployment to run once the Release is
-    /// in. With tryOnly, a hotfix's try (#9810): the bot pass runs on a copy
-    /// of this server, in that environment's folder and task, and nothing goes
-    /// in whatever it says. Every line goes to log, and what a game server's
-    /// own log said to quote (#5268).</summary>
-    public async Task<Outcome> ApplyRelease(string env, string tag, string expectCommit, string workName, Action<string> logf, Quote quote, CancellationToken ct, bool botPass = false, Dictionary<string, byte[]>? after = null, EnvConfig? tryOnly = null)
+    /// in. With tryOnly, a try (a hotfix's, #9810, or a merge's before it is
+    /// published, #10109): the bot pass runs on a copy of this server, in that
+    /// environment's folder and task, and nothing goes in whatever it says.
+    /// Every line goes to log, and what a game server's own log said to quote
+    /// (#5268).</summary>
+    public async Task<Outcome> ApplyRelease(string env, string tag, string expectCommit, string workName, Action<string> logf, Quote quote, CancellationToken ct, bool botPass = false, Dictionary<string, byte[]>? after = null, Try? tryOnly = null)
     {
         if (Apps.ContainsKey(env)) return await ApplyAppRelease(env, tag, expectCommit, workName, logf, ct);
         if (!servers.TryGetValue(env, out var srv)) return new Outcome("failure", $"not applied: this agent does not look after {env}");
         if (!BuildTag.IsMatch(tag)) return new Outcome("failure", $"not applied: \"{tag}\" is not a build-<...> Release tag");
+        // A draft is read by its id with the token it is shown to, and only
+        // ever tried; anything put in is read by its tag, so it is published.
+        var draft = tryOnly is { Draft: > 0 };
+        var rgh = draft ? DraftGh ?? throw new InvalidOperationException("this agent has no token to read a draft Release with") : gh;
         Release rel;
-        try { rel = await gh.ReleaseByTag(tag, ct); }
-        catch (GitHubException e) when (e.Status == 404) { return new Outcome("failure", "not applied: there is no published Release " + tag); }
+        try { rel = draft ? await rgh.ReleaseById(tryOnly!.Draft, ct) : await gh.ReleaseByTag(tag, ct); }
+        catch (GitHubException e) when (e.Status == 404) { return new Outcome("failure", draft ? $"not tried: there is no Release {tryOnly!.Draft}" : "not applied: there is no published Release " + tag); }
         catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException) { return new Outcome("error", "the Release could not be read: " + e.Message); }
+        // No token for it (AppTokens): said on the Deployment, which the
+        // release waits on, and not only in this agent's log.
+        catch (InvalidOperationException e) when (draft) { return new Outcome("error", "not tried: " + e.Message); }
+        if (rel.TagName != tag) return new Outcome("failure", $"not tried: Release {rel.Id} is {rel.TagName}, not {tag}");
         var dir = Path.Combine(cfg.Home, "work", workName);
         try
         {
             Fetched f;
-            var passEnv = tryOnly ?? srv.Env;
+            var passEnv = tryOnly?.Env ?? srv.Env;
             var pass = botPass && passEnv.BotPassRoot != "";
             string[] parts = pass ? ["gamemode", "bot"] : ["gamemode"];
             // The server build's zip is fetched only when dev does not run it
@@ -122,7 +149,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             // The game part for the server's own plugins (#6175): its list
             // now, game.zip below, when the list names the content plugin.
             optional.Add(ServerPlugins.Part);
-            try { f = await ReleaseFetch.Fetch(gh, verify, rel, dir, parts, logf, ct, optional: [.. optional], later: n => IsServerZip(n) || n == ServerPlugins.GameZip); }
+            try { f = await ReleaseFetch.Fetch(rgh, verify, rel, dir, parts, logf, ct, optional: [.. optional], later: n => IsServerZip(n) || n == ServerPlugins.GameZip); }
             catch (Exception e) when (e is InvalidDataException or IOException or HttpRequestException) { return new Outcome("failure", "not applied: " + e.Message); }
             var m = f.Manifest;
             // The name, not the owner: the repositories move to an
@@ -132,7 +159,12 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                 return new Outcome("failure", $"not applied: the Release was built from {m.Repo}, not {cfg.Repo}");
             if (expectCommit != "" && m.Commit != expectCommit)
                 return new Outcome("failure", $"not applied: the Release is commit {Short(m.Commit)} and the Deployment is {Short(expectCommit)}");
-            if (tryOnly != null)
+            if (draft)
+            {
+                if (m.Hotfix != null) return new Outcome("failure", $"not tried: {tag} is a hotfix on {m.Hotfix.Of}, and {env} never runs one");
+                logf($"{tag} is not published yet; it is tried on a copy of {env}, and {env} is not touched");
+            }
+            else if (tryOnly != null)
             {
                 if (m.Hotfix == null) return new Outcome("failure", $"not tried: {tag}'s signed manifest does not say it is a hotfix");
                 var runs = await Runs(cfg.Environments[env].GitHubEnvironment, ct);
@@ -174,7 +206,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                 {
                     logf(running == "" ? $"{env} has no server-build.json, so it is given server build {rec.Short} with the gamemode"
                                        : $"{env} runs another server build than {rec.Short}, the one this Release records, so the server is swapped with the gamemode under a hold");
-                    try { swapZip = await ReleaseFetch.FetchFile(gh, rel, zipMf[0], f.Dir, ct); }
+                    try { swapZip = await ReleaseFetch.FetchFile(rgh, rel, zipMf[0], f.Dir, ct); }
                     catch (Exception e) when (e is InvalidDataException or IOException or HttpRequestException) { return new Outcome("failure", "not applied: " + e.Message); }
                     logf($"server: {zipMf[0].Name}, held to the signed manifest");
                     swapRecord = record;
@@ -198,7 +230,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                     {
                         var gz = gamePart.Where(x => x.Name == ServerPlugins.GameZip).ToList();
                         if (gz.Count != 1) return new Outcome("failure", $"not applied: the Release's game part carries {gz.Count} {ServerPlugins.GameZip}, not one");
-                        var gzPath = await ReleaseFetch.FetchFile(gh, rel, gz[0], f.Dir, ct);
+                        var gzPath = await ReleaseFetch.FetchFile(rgh, rel, gz[0], f.Dir, ct);
                         var want = ServerPlugins.Read(gzPath, list);
                         var differ = ServerPlugins.Differ(srv.Env.Root, want);
                         if (differ.Count == 0) logf($"plugins: {ServerPlugins.Content} and {ServerPlugins.Last} are already this Release's");
@@ -347,7 +379,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                                      : "the bot pass first, on a throwaway copy of the server with this gamemode and the new server build (#5196)");
                 Outcome bp;
                 await passTurn.WaitAsync(ct);
-                try { bp = await (MakeBotPass?.Invoke(passEnv) ?? new BotPass(passEnv, Tasks)).Run(f.Files, m.Parts["bot"].Select(x => x.Name).ToList(), logf, quote, ct, swapZip, workName, plugins, order?.Entries, scripts); }
+                try { bp = await (MakeBotPass?.Invoke(passEnv) ?? new BotPass(passEnv, Tasks)).Run(f.Files, m.Parts["bot"].Select(x => x.Name).ToList(), logf, quote, ct, swapZip, workName, plugins, order?.Entries, scripts, env == DevEnv ? PassedPath : ""); }
                 finally { passTurn.Release(); }
                 if (tryOnly != null) return bp.State != "success" ? bp : bp with { Summary = $"{tag} on a copy of {env}: {bp.Summary}" };
                 if (bp.State != "success") return bp;
@@ -637,6 +669,9 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             try { await turn.WaitAsync(ct); } catch (OperationCanceledException) { return; }
             try
             {
+                // A merge's Release is tried in dev's own turn: what dev runs
+                // stays as it is while its copy is made and played on.
+                if (env == DevEnv && TriesReleases) await PassTrial(ct);
                 await (env == HotfixTurn ? PassHotfix(ct) : Pass(env, ct));
                 if (servers.TryGetValue(env, out var server)) await server.StaffRestart(log, ct);
                 said = "";
@@ -739,9 +774,34 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
     /// success is what promote-on-dev.yml starts the promotion on and what
     /// NotApproved asks for in the place of dev's. Older ones nobody answered
     /// are marked inactive, as Pass marks them.</summary>
-    public async Task PassHotfix(CancellationToken ct)
+    public Task PassHotfix(CancellationToken ct) => PassTry(HotfixEnvironment, HotfixTurn, "the live server", ct,
+        d => (MainEnv, new Try(servers[MainEnv].Env.WithBotPassOf(servers[DevEnv].Env))));
+
+    // ---- a merge's Release, tried before it is published (#10109) -------------------
+
+    /// <summary>Whether this agent tries a merge's Release: the service, on a
+    /// box with a dev server.</summary>
+    public bool TriesReleases => DraftGh != null && servers.ContainsKey(DevEnv);
+
+    /// <summary>The newest Deployment to Trial, tried when nobody has said
+    /// anything on it yet: a merge's Release while it is a draft, put through
+    /// the bot pass on a throwaway copy of dev as its Deployment to Dev would
+    /// be. Until #10109 that pass came after the Release was out, so
+    /// build-1.3.273, whose server ended before its gamemode loaded, was
+    /// published, and the site and the Discord bot took it, before anything
+    /// had started a server with it. merge-release.yml publishes the draft
+    /// only on this Deployment's success. Dev is read and never changed. The
+    /// Deployment to Dev that follows plays no second pass while its copy is
+    /// the one that passed here (BotPass.Run).</summary>
+    public Task PassTrial(CancellationToken ct) => PassTry(TrialEnvironment, TrialTurn, "the dev server", ct,
+        d => (DevEnv, new Try(servers[DevEnv].Env, PayloadDraft(d.Payload))));
+
+    /// <summary>The newest Deployment to an environment that only tries: what
+    /// says which server's copy it is tried on and how. Nothing is put in,
+    /// and its status is the bot pass's answer.</summary>
+    async Task PassTry(string environment, string turn, string where, CancellationToken ct, Func<Deployment, (string env, Try on)> what)
     {
-        var deps = await gh.Deployments(HotfixEnvironment, 10, ct);
+        var deps = await gh.Deployments(environment, 10, ct);
         if (deps.Count == 0) return;
         var d = deps[0];
         if ((await gh.Statuses(d.Id, ct)).Count > 0) return;
@@ -751,19 +811,19 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             await gh.SetStatus(o.Id, "inactive", $"not tried: deployment {d.Id} came after it and is tried instead", "", ct);
         }
         var lines = new List<string>();
-        void Logf(string s) { lines.Add($"{DateTime.Now:h:mm:ss tt}  {s}"); log($"{HotfixTurn} deployment {d.Id}: {s}"); }
+        void Logf(string s) { lines.Add($"{DateTime.Now:h:mm:ss tt}  {s}"); log($"{turn} deployment {d.Id}: {s}"); }
         var quoted = new List<string>();
         var quote = Quoter(d.Id.ToString(), quoted, Logf);
-        Files.WriteWhole(StatePath(HotfixTurn), JsonSerializer.SerializeToUtf8Bytes(new Working(d.Id.ToString(), HotfixTurn, Records.UtcNow())));
+        Files.WriteWhole(StatePath(turn), JsonSerializer.SerializeToUtf8Bytes(new Working(d.Id.ToString(), turn, Records.UtcNow())));
         try
         {
-            await gh.SetStatus(d.Id, "in_progress", "the deploy agent on the box is trying this on a copy of the live server", "", ct);
+            await gh.SetStatus(d.Id, "in_progress", $"the deploy agent on the box is trying this on a copy of {where}", "", ct);
             Logf($"deploy agent {version} on {Host}, deployment {d.Id} of {Short(d.Sha)} by {d.Creator?.Name}");
             Outcome outc;
             try
             {
-                outc = await ApplyRelease(MainEnv, PayloadRelease(d.Payload), d.Sha, $"deployment-{d.Id}", Logf, quote, ct, botPass: true,
-                    tryOnly: servers[MainEnv].Env.WithBotPassOf(servers[DevEnv].Env));
+                var (env, on) = what(d);
+                outc = await ApplyRelease(env, PayloadRelease(d.Payload), d.Sha, $"deployment-{d.Id}", Logf, quote, ct, botPass: true, tryOnly: on);
             }
             catch (Exception e) when (e is InvalidDataException or JsonException) { outc = new Outcome("failure", "not tried: " + e.Message); }
             Logf(outc.State.ToUpperInvariant() + ": " + outc.Summary);
@@ -773,7 +833,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             var url = PublishLog(DevEnv, d.Id.ToString(), lines);
             await gh.SetStatus(d.Id, outc.State, outc.Summary, url, ct);
         }
-        finally { File.Delete(StatePath(HotfixTurn)); }
+        finally { File.Delete(StatePath(turn)); }
     }
 
     /// <summary>The Release an environment runs, by its newest Deployment that
@@ -844,6 +904,21 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         if (p.ValueKind != JsonValueKind.Object || !p.TryGetProperty("release", out var r) || r.ValueKind != JsonValueKind.String)
             throw new InvalidDataException("the Deployment has no payload naming a Release");
         return r.GetString()!;
+    }
+
+    /// <summary>The id of the draft Release a Deployment to Trial names beside
+    /// its tag (merge-release.yml).</summary>
+    public static long PayloadDraft(JsonElement payload)
+    {
+        var p = payload;
+        if (p.ValueKind == JsonValueKind.String)
+        {
+            using var d = JsonDocument.Parse(p.GetString() ?? "");
+            p = d.RootElement.Clone();
+        }
+        if (p.ValueKind != JsonValueKind.Object || !p.TryGetProperty("draft", out var r) || r.ValueKind != JsonValueKind.Number || !r.TryGetInt64(out var id) || id <= 0)
+            throw new InvalidDataException("the Deployment has no payload naming a draft Release");
+        return id;
     }
 
     /// <summary>The part a Deployment to an app's environment names, beside

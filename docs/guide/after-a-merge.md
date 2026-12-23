@@ -4,7 +4,7 @@ Part of the [Developer Guide](../../Developer-Guide.md), the index of every page
 
 A merge to main that changes what Thornswood ships releases itself. Nobody runs a command for it:
 
-1. [merge-release.yml](../../.github/workflows/merge-release.yml) builds, signs and publishes one Release of every part, `build-1.3.<n>`, and makes its Deployment to Dev.
+1. [merge-release.yml](../../.github/workflows/merge-release.yml) builds and signs one Release of every part, `build-1.3.<n>`. The box starts a copy of the dev server with it, and only when that passes is it published and its Deployment to Dev made.
 2. The box deploy agent ([docs/DEPLOY-AGENT.md](../DEPLOY-AGENT.md)) puts that Release on the dev server, the site and the bot, and dev launchers update from it.
 3. [promote-on-dev.yml](../../.github/workflows/promote-on-dev.yml) then starts the promotion to main, which waits for Patrick's approval on GitHub. Once he approves, the same Release goes to the live server and main's launchers, and `close-shipped.yml` closes the issues it carries.
 
