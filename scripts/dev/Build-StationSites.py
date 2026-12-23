@@ -1142,7 +1142,7 @@ def main():
                     seen_gate = True
                     continue
                 off += 1
-                last_off.add(key_of(desc))
+                last_off.add(desc)
                 continue
             named.append(desc or '%08X (its own)' % fid)
         if named:
@@ -1244,7 +1244,7 @@ def main():
         return 1
     scan = Scan(plugins, world, keys, regions, interiors, set())
     gate = CellGate(order, args.data, scan, plugins)
-    skip = {k for k, x in scan.refs.items() if k[0] == OWN and x['base'] in station_bases} | last_off
+    skip = {k for k, x in scan.refs.items() if k[0] == OWN and x['base'] in station_bases} | {key_of(d) for d in last_off}
 
     rows = {}
     taken = {}   # space -> the stations already chosen
