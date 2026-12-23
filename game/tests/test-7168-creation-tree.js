@@ -190,27 +190,65 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const pressed = p.content.press('Take back');
   yes('D a bought unlock can be taken back', pressed && /skills:pick refund unlock:locks/.test(p.m.told.slice(before).join(' | ')), p.m.told.slice(before).join(' | '));
 }
-// ------------------------------------------------------------ a saved character
+// ------------------------------------------------------------ saved characters
+// Patrick's answer B on q-placed-points-main (23 Dec 2026): the points a pick
+// placed are taken back once, everybody has the same 5 starting points, and
+// each changed character is told in the Esc menu's Inbox.
 {
+  // The rules alone first: a settled character is never settled again.
+  const once = P.settleStartingPoints({ tree: { might: 2 }, placed: { might: 1 }, points: 0 }).state;
+  const twice = P.settleStartingPoints(once);
+  yes('E a character is settled once and never again', once.settled && !twice.ran && JSON.stringify(twice.state) === JSON.stringify(once));
+
   const standIn = require('../../tests/stand-in-server.js');
   const w = standIn.world({ name: 'creation-tree-saved' });
-  const old = 0xff00f101, fresh = 0xff00f102;
-  // As Patrick's Dev characters were saved on 23 Dec: the 5 creation points
-  // spent in Sneak, and Vigor, Capacity and Ward placed by the picks.
-  w.person(old, { profileId: 701, name: 'Saved before', prof: 'enchanter', character: {
-    tree: { sneak: 5, vigor: 1, capacity: 1, ward: 1 }, placed: { vigor: 1, capacity: 1, ward: 1 },
-    points: 0, creationPointsGranted: true, creationGrant: 5, creationLeft: 0 } });
-  w.person(fresh, { profileId: 702, name: 'Made after', prof: 'enchanter', character: {
-    tree: { sneak: 5 }, points: 0, creationPointsGranted: true, creationGrant: 5, creationLeft: 0 } });
+  const kinds = {
+    // Main's build of 16 Dec: a pick's points and no 5 creation points.
+    placedOnly: { id: 0xff00f101, pid: 701, character: { tree: { might: 1, burden: 1, precision: 1 }, placed: { might: 1, burden: 1, precision: 1 }, points: 0 } },
+    boughtOnTop: { id: 0xff00f102, pid: 702, character: { tree: { might: 3, vitality: 2 }, placed: { might: 1 }, points: 1 } },
+    // Dev since 20 Dec: the 5 had, and a full skill with a placed point in it.
+    atFive: { id: 0xff00f103, pid: 703, character: { tree: { vigor: 5 }, placed: { vigor: 1 }, points: 0,
+      creationPointsGranted: true, creationGrant: 5, creationLeft: 0 } },
+    hadTheFive: { id: 0xff00f104, pid: 704, character: { tree: { sneak: 5, capacity: 1, ward: 1 }, placed: { capacity: 1, ward: 1 }, points: 0,
+      creationPointsGranted: true, creationGrant: 5, creationLeft: 0 } },
+    nothing: { id: 0xff00f105, pid: 705, character: { tree: { sneak: 5 }, points: 0, creationPointsGranted: true, creationGrant: 5, creationLeft: 0 } },
+    creating: { id: 0xff00f106, pid: 706, chargen: { stage: 'face' }, character: { tree: { might: 1 }, placed: { might: 1 }, points: 0 } }
+  };
+  Object.keys(kinds).forEach(function (k) {
+    const c = kinds[k], row = { profileId: c.pid, name: k, prof: 'smith', character: Object.assign({ settled: undefined }, c.character) };
+    if (c.chargen) row.thornswoodChargen = c.chargen;
+    w.person(c.id, row);
+  });
+  // Every saved character but one is in the register; that one only in the site's list.
+  w.writePrivate('characters.json', { who: { 701: {}, 702: {}, 703: {}, 704: {}, 706: {} } });
+  w.writePrivate('allowed.json', { profiles: [705] });
   yes('E the stand-in server boots', w.boot());
-  w.arrive(old); w.arrive(fresh); w.run(30000);
-  w.say(old, '/pick refresh'); w.say(fresh, '/pick refresh'); w.run(1000);
-  const saved = w.prop(old, 'thornswoodCharacter') || {}, made = w.prop(fresh, 'thornswoodCharacter') || {};
-  const sum = (t) => Object.keys(t || {}).reduce((n, k) => n + (Number(t[k]) || 0), 0);
-  yes('E the old record of placed points is kept as it was', JSON.stringify(saved.placed) === JSON.stringify({ vigor: 1, capacity: 1, ward: 1 }), JSON.stringify(saved.placed));
-  yes('E and a new character has none', !('placed' in made), JSON.stringify(made.placed));
-  yes('E every point the picks placed is still in the tree', JSON.stringify(saved.tree) === JSON.stringify({ sneak: 5, vigor: 1, capacity: 1, ward: 1 }), JSON.stringify(saved.tree));
-  yes('E so the saved character holds 8 points to a new one\'s 5', sum(saved.tree) === 8 && sum(made.tree) === 5 && saved.points === 0 && made.points === 0,
-    sum(saved.tree) + ' and ' + sum(made.tree));
+  const st = (k) => w.prop(kinds[k].id, 'thornswoodCharacter') || {};
+  const notice = (k) => (st(k).notices || []).filter((n) => n.id === 'starting-points')[0] || null;
+  // Nobody has arrived: the offline characters are settled at the start.
+  yes('E placed points come out and the 5 come in, while offline',
+    JSON.stringify(st('placedOnly').tree) === '{}' && st('placedOnly').points === 5 && st('placedOnly').creationPointsGranted === true && !('placed' in st('placedOnly')),
+    JSON.stringify(st('placedOnly')));
+  yes('E their notice says what changed and what there is to spend',
+    !!notice('placedOnly') && /the 3 points your profession, half or class placed/.test(notice('placedOnly').text) && /You have 5 skill points to spend/.test(notice('placedOnly').text) &&
+    /given the 5 starting points too/.test(notice('placedOnly').text), notice('placedOnly') && notice('placedOnly').text);
+  yes('E what was bought on top of a placed point stays',
+    JSON.stringify(st('boughtOnTop').tree) === JSON.stringify({ might: 2, vitality: 2 }) && st('boughtOnTop').points === 6, JSON.stringify(st('boughtOnTop')));
+  yes('E a full skill with a placed point drops to 4, and the notice says its perk waits',
+    st('atFive').tree.vigor === 4 && st('atFive').points === 0 && !!notice('atFive') && /Vigor is at 4 now, so its perk waits/.test(notice('atFive').text) && !/to spend/.test(notice('atFive').text),
+    notice('atFive') && notice('atFive').text);
+  yes('E a character that had the 5 keeps them and is not given them twice',
+    JSON.stringify(st('hadTheFive').tree) === JSON.stringify({ sneak: 5 }) && st('hadTheFive').points === 0 && st('hadTheFive').settled.gave === 0 &&
+    !!notice('hadTheFive') && !/to spend|given/.test(notice('hadTheFive').text), notice('hadTheFive') && notice('hadTheFive').text);
+  yes('E a character with nothing to change is marked and gets no notice',
+    !!st('nothing').settled && !notice('nothing') && st('nothing').points === 0 && st('nothing').tree.sneak === 5, JSON.stringify(st('nothing')));
+  yes('E somebody still making their character loses the placed point and gets the 5 from the hall, not here',
+    JSON.stringify(st('creating').tree) === '{}' && st('creating').points === 0 && !st('creating').creationPointsGranted && !notice('creating'), JSON.stringify(st('creating')));
+  // At login the corner says the Inbox has something; read, it goes.
+  w.arrive(kinds.placedOnly.id); w.run(30000);
+  const alert = w.prop(kinds.placedOnly.id, 'thornswoodAlert');
+  yes('E at login the corner points to the Inbox', !!alert && /Inbox/.test(alert.text), JSON.stringify(alert));
+  w.say(kinds.placedOnly.id, '/pick notice starting-points'); w.run(1000);
+  yes('E read in the Inbox, the notice goes', !notice('placedOnly') && st('placedOnly').points === 5, JSON.stringify(st('placedOnly').notices));
 }
 done();

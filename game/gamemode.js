@@ -25712,7 +25712,9 @@ log('gamemode loaded:',
   function fresh() {
     return { cls: null, prof: null, half: null, schools: [],
              ranks: {}, taught: [], spells: null, tree: {}, points: 0,
-             work: {}, rankPointsEarned: 0, creationLeft: 0, creationSpent:{}, unlocks:{} };
+             work: {}, rankPointsEarned: 0, creationLeft: 0, creationSpent:{}, unlocks:{},
+             // Made after the starting points were settled, so nothing to settle.
+             settled: { took: 0, gave: 0 } };
   }
 
   function clone(s) { return JSON.parse(JSON.stringify(s || fresh())); }
@@ -26598,6 +26600,51 @@ log('gamemode loaded:',
     return s;
   }
 
+  /*
+    THE STARTING POINTS SETTLED ONCE (Patrick, page answer B on
+    q-placed-points-main, 23 Dec 2026: "Take the extra points back" and
+    "Make sure they get the 5 points too"). Until 23 Dec a class, a
+    profession, a half and each school placed points of their own, recorded
+    in s.placed, and Main's build of 16 Dec never gave the 5 creation points
+    (they came on 20 Dec, #9354). So, once for each character:
+
+      - every point s.placed names comes out of the tree; what was bought on
+        top of it stays, so a skill at 3 with 1 placed goes to 2. A skill
+        filled to 5 that had a placed point drops to 4 and its perk with it,
+        which the card said;
+      - a character who never had the 5 creation points gets them to spend.
+        One who has had them keeps what they did with them, and nobody gets
+        them twice.
+
+    settled marks it done, with what it did, so it never runs again. The
+    character block calls it when somebody arrives and tells them what
+    changed. ONE RELEASE ONLY: it comes out once Main has carried it.
+  */
+  function settleStartingPoints(state, creating) {
+    if (!state || state.settled) return { state: state, took: 0, gave: 0, unfilled: [], ran: false };
+    var s = clone(state), took = 0, gave = 0, unfilled = [], placed = s.placed || {};
+    if (!s.tree || typeof s.tree !== 'object') s.tree = {};
+    Object.keys(placed).forEach(function (k) {
+      var have = own(s.tree, k) ? Number(s.tree[k]) || 0 : 0;
+      var out = Math.max(0, Math.min(have, Number(placed[k]) || 0));
+      if (!out) return;
+      took += out;
+      if (have >= LIMITS.skillCap) unfilled.push(treeSkill(k) ? treeSkill(k).name : k);
+      if (have - out > 0) s.tree[k] = have - out; else delete s.tree[k];
+    });
+    delete s.placed;
+    // Somebody still making their character is given the 5 by the hall.
+    if (!creating && !s.creationPointsGranted) {
+      s.creationPointsGranted = true;
+      s.creationGrant = TUNING.treeCreationPoints;
+      s.creationLeft = s.creationGrant;
+      gave = s.creationGrant;
+      s.points = (Number(s.points) || 0) + gave;
+    }
+    s.settled = { took: took, gave: gave };
+    return { state: s, took: took, gave: gave, unfilled: unfilled, ran: true };
+  }
+
   function refundCreationPoints(state, skill) {
     var s = clone(state);
     if (!s.creationPointsGranted) return no('there are no creation points to take back');
@@ -27306,7 +27353,7 @@ log('gamemode loaded:',
     teachClass: teachClass, taughtClass: taughtClass,
     takeOn: takeOn, release: release,
     rankUp: rankUp, pickThirdSchool: pickThirdSchool, spendPoint: spendPoint,
-    creationPoints: creationPoints, holdsUnlock: holdsUnlock, refundCreationPoints: refundCreationPoints,
+    creationPoints: creationPoints, settleStartingPoints: settleStartingPoints, holdsUnlock: holdsUnlock, refundCreationPoints: refundCreationPoints,
     pointOrigins:pointOrigins, unlockChoices:unlockChoices, buyUnlock:buyUnlock, UNLOCKS:UNLOCKS,
     perks: perks, hitModsOf: hitModsOf, canWork: canWork, canDo: canDo,
     treeBranches: treeBranches, skillShut: skillShut, TREE_BRANCHES: TREE_BRANCHES,
@@ -59632,6 +59679,8 @@ return module.exports;
       schools: s.schools || [],
       ranks: s.ranks || {},
       tree: s.tree || {},
+      // Notices for the Esc menu's Inbox, each kept until it is read.
+      notices: Array.isArray(s.notices) ? s.notices : [],
       starter: creating ? starterKitCatalog(actorId) : undefined,
       points: s.points || 0,
       pointOrigins: P.pointOrigins ? P.pointOrigins(s) : undefined,
@@ -60084,9 +60133,7 @@ return module.exports;
     s.v = 1;
     // A class, a profession, a half or a school once placed points of its own
     // and kept a record of them (placed). Nothing places points now (Patrick,
-    // 17 and 23 Dec 2026) and nothing reads the record, but it stays on saved
-    // characters, so the points it names can still be told apart until
-    // Patrick decides whether they stay (test-7168, part E).
+    // 17 and 23 Dec 2026); settleEveryone below takes them back once.
     // New records explicitly opt in to the matching native unlock policy.
     if (!s.unlocks || typeof s.unlocks !== 'object' || Array.isArray(s.unlocks)) s.unlocks = {};
     // A pre-upgrade merchant purchase may still be waiting for its credit.
@@ -61357,6 +61404,15 @@ return module.exports;
         if (marks) { chargen.savePicks(actorId, marks); }
         return true;
       }
+      if (what === 'notice') {
+        // Read in the Inbox: the notice goes.
+        var noticeId = String(parts[2] || '');
+        if (Array.isArray(s.notices) && s.notices.some(function (n) { return n && n.id === noticeId; })) {
+          s.notices = s.notices.filter(function (n) { return n && n.id !== noticeId; });
+          writeState(actorId, s, true);
+        }
+        return true;
+      }
       if (what === 'refresh') {
         // A refresh asks for the panel outright, so it is sent whether
         // anything changed or not: that is the whole point of the command.
@@ -61849,8 +61905,80 @@ return module.exports;
     if (trade && trade.refresh) {
       try { trade.refresh(actorId); } catch (e) { clog('the trade window at arrival threw for', actorId.toString(16) + ':', e); }
     }
+    // Something waits in the Inbox: say so once at login, in the corner.
+    var notices = stateOf(actorId).notices;
+    if (Array.isArray(notices) && notices.length && typeof alertOne === 'function') {
+      alertOne(actorId, notices.length === 1 ? 'A notice waits in your Inbox (Esc).' : notices.length + ' notices wait in your Inbox (Esc).', 'good', 8000);
+    }
     return writeState(actorId, stateOf(actorId));
   }
+
+  /*
+    THE STARTING POINTS SETTLED, ONCE, AT SERVER START (Patrick, page answer
+    B on q-placed-points-main, 23 Dec 2026). P.settleStartingPoints says what
+    is taken back and given. The world has every saved character in memory
+    before the gamemode runs (PartOne::AttachSaveStorage reads them all), so
+    every one is settled here, the offline ones too: the profiles in this
+    server's character register and in the site's allowed list, each looked
+    up. Each changed character gets a notice in its Inbox, waiting for them.
+    A character is marked settled, so a restart or a reload does nothing
+    twice. ONE RELEASE ONLY: the release after Main has run it takes this and
+    P.settleStartingPoints out.
+  */
+  function settledNotice(r) {
+    var points = Number(r.state.points) || 0, words = [];
+    if (r.took) {
+      words.push('Everybody now starts with the same 5 skill points to place, so the ' + r.took +
+        (r.took === 1 ? ' point' : ' points') + ' your profession, half or class placed in your skill tree ' + (r.took === 1 ? 'was' : 'were') + ' taken back.');
+    }
+    if (r.gave) words.push((r.took ? 'You have been given the 5 starting points too.' : 'Everybody now starts with 5 skill points to place, and you have been given yours.'));
+    if (r.unfilled.length) {
+      words.push((r.unfilled.length === 1 ? r.unfilled[0] + ' is' : r.unfilled.join(' and ') + ' are') + ' at 4 now, so ' + (r.unfilled.length === 1 ? 'its perk waits' : 'their perks wait') + ' until you fill ' + (r.unfilled.length === 1 ? 'it' : 'them') + ' again.');
+    }
+    if (points > 0) words.push('You have ' + points + (points === 1 ? ' skill point' : ' skill points') + ' to spend on the Skill tree: Esc, then You, then Skill tree.');
+    return { id: 'starting-points', at: Date.now(), title: 'Your skill points', text: words.join(' ') };
+  }
+  function settleEveryone() {
+    if (typeof mp.getActorsByProfileId !== 'function' || !P.settleStartingPoints) return;
+    var fs = null, path = null;
+    try { fs = require('fs'); path = require('path'); } catch (e) { return; }
+    var priv = 'private';
+    try { var cfg = JSON.parse(fs.readFileSync('server-settings.json', 'utf8')); if (cfg && cfg.privDir) priv = String(cfg.privDir); }
+    catch (e) { clog('starting points: server-settings.json unread, so the private folder is', priv + ':', e && e.message); }
+    var pids = {};
+    try {
+      var book = JSON.parse(fs.readFileSync(path.join(priv, 'characters.json'), 'utf8').replace(/^\uFEFF/, ''));
+      Object.keys((book && book.who) || {}).forEach(function (k) { if (Number(k) > 0) pids[Number(k)] = true; });
+    } catch (e) { clog('starting points: no character register to read:', e && e.message); }
+    try {
+      var allowed = JSON.parse(fs.readFileSync(path.join(priv, 'allowed.json'), 'utf8').replace(/^\uFEFF/, ''));
+      ((allowed && allowed.profiles) || []).forEach(function (k) { if (Number(k) > 0) pids[Number(k)] = true; });
+    } catch (e) { clog('starting points: no allowed list to read:', e && e.message); }
+    var settled = 0, told = 0;
+    Object.keys(pids).forEach(function (pid) {
+      var actors = [];
+      try { actors = mp.getActorsByProfileId(Number(pid)) || []; } catch (e) { clog('starting points: the characters of', pid, 'could not be listed:', e); actors = []; }
+      actors.forEach(function (actorId) {
+        var s = readState(actorId);
+        if (!s) return;
+        var chargen = null;
+        try { chargen = mp.get(actorId, 'thornswoodChargen'); } catch (e) { clog('starting points: no creation record for', actorId.toString(16) + ':', e); chargen = null; }
+        var creating = !(chargen && chargen.stage === 'done');
+        var r = P.settleStartingPoints(s, creating);
+        if (!r.ran) return;
+        // Somebody still making their character sees the tree as it is now.
+        if (!creating && (r.took || r.gave)) {
+          r.state.notices = (Array.isArray(r.state.notices) ? r.state.notices : []).filter(function (n) { return n && n.id !== 'starting-points'; });
+          r.state.notices.push(settledNotice(r));
+          told++;
+        }
+        try { mp.set(actorId, CHAR_PROPERTY, r.state); settled++; }
+        catch (e) { clog('starting points: could not settle', actorId.toString(16) + ':', e); }
+      });
+    });
+    clog('starting points: settled ' + settled + ' character(s), ' + told + ' told in their Inbox');
+  }
+  settleEveryone();
 
   g.__thornswoodCharacter = {
     PROPERTY: CHAR_PROPERTY, EMOTE_POWERS: EMOTE_POWERS, stateOf: stateOf, previewState: previewState, writeState: writeState,

@@ -142,6 +142,17 @@ branches, which costs from the same 5. Until you arrive in a town, every
 one of them can be taken back, one at a time or all at once. More come
 from ranks once you are in the world.
 
+Characters made before 23 December 2026 had points placed by their pick,
+and those on Main never had the 5. Once, at the first server start with
+this change, every saved character, offline ones too, loses the points its
+pick placed and is given the 5 if it never had them; what was bought or
+earned stays. A skill that was full drops below 5 when one of its points
+was placed, and its perk waits until it is filled again. Each changed
+character finds a notice in the Inbox of the Esc menu, which stays until it
+is marked read, and a line in the corner at login points to it (Patrick, 23
+December 2026, answer B). This runs once and goes in the release after Main
+has run it.
+
 ## Changing a class or a profession
 
 The Class and Profession pages of the Esc menu offer the change. The

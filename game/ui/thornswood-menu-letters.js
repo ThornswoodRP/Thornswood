@@ -6,9 +6,13 @@
   The letters in the inbox: every one this character was handed, to read again
   until they delete it. The server keeps them and sends the words of the open
   one only (`letters` in the social view: { list, open }).
+
+  Above them, the notices the server left for this character (`notices` in the
+  character view: { id, at, title, text }), such as the one that says their
+  starting points were settled. Each stays until it is marked read.
 */
 (function () {
-  var K = window.thornswoodMenuKit;
+  var K = window.thornswoodMenuKit, S = K.state;
   var el = K.el, net = K.net;
 
   K.css([
@@ -21,6 +25,20 @@
     '& .letter .words{margin-top:8px;padding:10px 12px;border-radius:var(--round);background:var(--bg2);color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere}'
   ].join('\n'));
 
+  function notices() {
+    var c = S.character;
+    return c && !c.creating && Array.isArray(c.notices) ? c.notices : [];
+  }
+  function notice(n) {
+    var d = el('div', 'letter'), top = el('div'), who = el('div', 'who');
+    who.appendChild(el('b', '', n.title));
+    who.appendChild(el('div', 'faint', K.day(n.at)));
+    top.appendChild(who);
+    top.appendChild(K.press('Mark read', function () { net('/pick notice ' + n.id); }));
+    d.appendChild(top);
+    d.appendChild(el('div', 'words', n.text));
+    return d;
+  }
   function letters() {
     var v = window.thornswoodParty && window.thornswoodParty.view();
     return (v && v.letters) || null;
@@ -36,8 +54,18 @@
     if (open) d.appendChild(el('div', 'words', open.text));
     return d;
   }
-  /* For thornswood-menu.js: what the list was drawn from, and the list. */
+  /* For thornswood-menu.js: what the lists were drawn from, and the lists. */
   K.share({
+    noticeCount: function () { return notices().length; },
+    noticesDrawnFrom: function () { return JSON.stringify(notices()); },
+    drawNotices: function () {
+      var have = notices();
+      if (!have.length) return null;
+      var box = el('div', 'letters');
+      box.appendChild(el('div', 'lbl', 'Notices'));
+      have.forEach(function (n) { box.appendChild(notice(n)); });
+      return box;
+    },
     lettersDrawnFrom: function () { return JSON.stringify(letters()); },
     drawLetters: function () {
       var have = letters();

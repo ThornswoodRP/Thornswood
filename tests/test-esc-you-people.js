@@ -138,6 +138,20 @@ function yes(what, ok, saw) {
   inbox.press('Press again to delete');
   yes('C  and then says which', last() === '/board forget rift:3:9', last());
 
+  // A notice the server left (Patrick, 23 Dec: the settled starting points) waits in the inbox until read.
+  {
+    const c = require('./fixtures/esc-character')(Date.now());
+    c.party.letters = { list: [], open: null };
+    c.notices = [{ id: 'starting-points', at: Date.now(), title: 'Your skill points', text: 'You have 5 skill points to spend on the Skill tree: Esc, then You, then Skill tree.' }];
+    m.feed(c);
+    const badge = m.doc.querySelector('.menu-badge');
+    yes('C  an unread notice counts on the inbox button beside the two requests', !!badge && badge.textContent === '3', badge && badge.textContent);
+    yes('C  and shows in the inbox with its words', has(inbox.text(), ['Notices', 'Your skill points', 'You have 5 skill points to spend']), inbox.text());
+    inbox.press('Mark read');
+    yes('C  Mark read tells the server which', last() === '/pick notice starting-points', last());
+    c.notices = []; m.feed(c);
+    yes('C  and once read it is gone', !/Notices/.test(inbox.text()) && badge.textContent === '2', inbox.text() + ' ' + badge.textContent);
+  }
   m.show('skill-tree', { fishingLevel: 2, unlocks: [
     { id: 'fisher_1', name: 'Apprentice Angler', lets: 'Fish at a fishing spot', cost: 1, owned: true, given: true, available: true, needs: [], reason: '', blocked: '' },
     { id: 'fisher_3', name: 'Wide Net', lets: 'A wider zone', cost: 1, owned: false, given: false, available: true, needs: ['fisher_1'], reason: '', blocked: '' },
