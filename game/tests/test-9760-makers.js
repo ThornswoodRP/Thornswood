@@ -33,6 +33,7 @@ const os = require('os');
 const path = require('path');
 const cp = require('child_process');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
@@ -268,7 +269,7 @@ if (begin >= 0 && end > begin) {
       }
     };
     w.env = {
-      mp: { makeProperty() {}, set(id, key, v) { if (key === 'thornswoodCarcassView') w.views[id] = v; }, lookupEspmRecordById() { return {}; } },
+      mp: standInEngine({ makeProperty() {}, set(id, key, v) { if (key === 'thornswoodCarcassView') w.views[id] = v; }, lookupEspmRecordById() { return {}; } }),
       now: () => w.time, setTimeout(fn, ms) { w.timers.push({ at: w.time + ms, fn }); }, state: { asked: {}, busy: {}, shownAt: 0 },
       stock: () => w.stock, hunts: {}, foods: {},
       gate() { return { body: TROLL, pair: [1, 1] }; },
