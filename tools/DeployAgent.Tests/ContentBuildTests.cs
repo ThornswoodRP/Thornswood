@@ -339,8 +339,8 @@ public sealed partial class AgentTests
 
     static string QueuedPayload(string key, string queued = Queued) => $"{{\"content\":\"{key}\",\"server\":\"dev\",\"commit\":\"{queued}\",\"queued\":\"{queued}\"}}";
 
-    static void BuildsQueued(FakeGate gate, string key, string commit = Queued) =>
-        gate.Answers[$"Build-Content -Server dev -Queued {Queued}"] = new GateRun(0, [$"inputs: 40 files at {commit}", $"BUILT {key}", $"FROM {commit}", "3 files"]);
+    static void BuildsQueued(FakeGate gate, string key, string commit = Queued, string how = "BUILT") =>
+        gate.Answers[$"Build-Content -Server dev -Queued {Queued}"] = new GateRun(0, [$"inputs: 40 files at {Queued}", $"{how} {key}", $"FROM {commit}", "3 files"]);
 
     [Fact]
     public async Task AQueuedMergeIsBuiltAsTheLimitedAccountAndPutOnADraftOfItsOwn()
@@ -361,8 +361,23 @@ public sealed partial class AgentTests
         Assert.Equal(files.Keys.Order(StringComparer.Ordinal), z.Entries.Select(e => e.FullName));
     }
 
+    // The merge before it had the same inputs, so the box answers with the
+    // build it made for that one, which names that one's commit.
     [Fact]
-    public async Task AQueuedBuildOfAnotherCommitOrKeyIsNeverPutUp()
+    public async Task AQueuedMergeWithAnEarlierOnesInputsIsAnsweredWithTheBuildKeptForThem()
+    {
+        const string earlier = "5555555555555555555555555555555555555555";
+        var (a, gh, gate, env) = MakeContent();
+        KeepBuild(env, KeyA, commit: earlier, root: "queue-dev");
+        BuildsQueued(gate, KeyA, earlier, "REUSED");
+        var id = gh.AddDeployment("Content", BuiltFrom, QueuedPayload(KeyA));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+        HasContentStates(gh, id, "in_progress,success");
+        Assert.Equal(ContentBuild.QueueTag("dev", KeyA), (string)Assert.Single(gh.DraftList)["tag_name"]!);
+    }
+
+    [Fact]
+    public async Task AQueuedBuildOfOtherInputsIsNeverPutUp()
     {
         var (a, gh, gate, env) = MakeContent();
         KeepBuild(env, KeyB, commit: Queued, root: "queue-dev");
