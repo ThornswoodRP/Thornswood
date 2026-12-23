@@ -99,7 +99,9 @@ WHAT IT PUTS IN THE PLUGIN
      way: the collection's mods' own gate, door and arrival talk (Patrick,
      12 October, decision 8 on #2468). A quest with such talk that the policy
      neither stops nor keeps stops the build, so a new one is decided, not
-     missed.
+     missed. Every quest of ccBGSSSE001-Fish.esm is on that list too (#9902):
+     it is the game's own, its story is out, and a press on fishing supplies
+     is answered by game/gamemode/fishing.ts and never by its system quest.
 
   4. The places on Tamriel's ground that Skyrim and the collection's mods put
      in no hold get one (Patrick, 17 October 2026, decision 2 = B on #2551),
@@ -996,16 +998,18 @@ FLOOR_TYPES = (b'WEAP', b'ARMO', b'AMMO', b'MISC', b'ALCH', b'INGR', b'BOOK', b'
 LIGHT_FLAGS_AT = 12
 LIGHT_CARRIED = 0x2
 # The coin purses are flora, not items, and lie on the floor all the same.
-# These six are every FLOR in the load order whose produce is coin
+# These seven are every FLOR in the load order whose produce is coin
 # (game/data/harvests.json 'unranked'; tests/test-3077-floor-items.js holds the
-# two together): the three purses and the Thieves Guild's three. Every other
+# two together): the three purses, the Thieves Guild's three and the fishing
+# plugin's one in the Winking Skeever (#9902). Every other
 # flora is a harvestable (plants, fish, hanging game) and stays.
 COIN_PURSES = (('skyrim.esm', 0x0D790C),   # CoinPurseSmall
                ('skyrim.esm', 0x0D8E7F),   # CoinPurseMedium
                ('skyrim.esm', 0x0D8E80),   # CoinPurseLarge
                ('skyrim.esm', 0x0D8E8A),   # TGCoinPurseLargeNEW
                ('skyrim.esm', 0x0D8E8B),   # TGCoinPurseMediumNEW
-               ('skyrim.esm', 0x0D8E8C))   # TGCoinPurseSmallNEW
+               ('skyrim.esm', 0x0D8E8C),   # TGCoinPurseSmallNEW
+               ('ccbgssse001-fish.esm', 0x000E62))   # ccBGSSSE001_MiscSolitude_CoinPurseLarge
 
 
 # ------------------------------------------------- what holds a form id
@@ -2119,7 +2123,12 @@ def quest_satchels(plugins, win, rn, blocked):
 def floor_bases(plugins, win, canon):
     """{base: what it is} for every base whose placed references may not lie in
     the world (#3077): the item types, a light only when it can be carried,
-    and the coin purses. win has to hold FLOOR_TYPES and FLOR."""
+    and the coin purses. win has to hold FLOOR_TYPES and FLOR.
+
+    The copies of the game's own places (dungeon_copies.py) ask this over the
+    five masters alone, where the fishing plugin and its purse are not read
+    (#9902). So a purse is owed by the plugin it belongs to: when that plugin
+    is read and has no such purse, the list is wrong and the build stops."""
     out = {}
     for (tag, gid), e in win.items():
         if tag not in FLOOR_TYPES or e.flags & DELETED:
@@ -2130,6 +2139,8 @@ def floor_bases(plugins, win, canon):
                 continue
         out[gid] = tag.decode()
     for g in COIN_PURSES:
+        if g[0] not in canon:
+            continue
         if (b'FLOR', g) not in win:
             raise SystemExit('STOP. no plugin has the coin purse %s. Read game/data/harvests.json again '
                              'and change COIN_PURSES. Nothing was written.' % desc_of(g, canon))
@@ -5024,7 +5035,7 @@ def verify(data_dir, plugin_bytes, manifest):
         return ['the plugin is not flagged light']
     source_plugins = plugins
     source_win = winners(source_plugins, {b'COBJ', b'REFR', b'DOOR', b'ACTI', b'ACHR', b'QUST',
-                                          b'CELL', b'FURN', b'LIGH', b'MISC', b'MESG'})
+                                          b'CELL', b'FURN', b'LIGH', b'MISC', b'MESG', b'BOOK'})
     plugins = plugins + [last]
     win = winners(plugins, {b'ACHR', b'REFR', b'QUST', b'LCTN', b'CELL', b'FLOR', b'COBJ',
                             b'DOOR', b'ACTI', b'MESG', b'WRLD', b'ECZN'} | set(FLOOR_TYPES) | CORPSE_TYPES | {b'NPC_'})

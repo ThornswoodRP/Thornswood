@@ -31,7 +31,7 @@ const clone = v => JSON.parse(JSON.stringify(v));
 // The authored sources, read from the module itself so this never drifts.
 const SRC = read('game/kill-contracts.js');
 const BANDITS = { '50533': 'imperial', '50549': 'imperial', '5054a': 'breton', '5054e': 'imperial' };
-const SPECIES = { wolf: 'wolf', sabre: 'sabre-cat', bear: 'bear', barrow: 'draugr', giant: 'giant' };
+const SPECIES = { wolf: 'wolf', sabre: 'sabre-cat', bear: 'bear', barrow: 'skeleton', giant: 'giant' };
 const keep = [], states = new Map(), ids = new Map();
 let n = 100;
 for (const m of SRC.matchAll(/\{id:'(\w+)',[^\n]*?world:'(\w+)'(?:,bounds:\[([^\]]*)\])?[\s\S]*?refs:\{([^}]*)\}\}/g)) {

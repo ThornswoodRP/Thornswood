@@ -111,7 +111,8 @@ restart does not clear it ([People who are not people](../npcs.md)).
 ## Fish traps
 
 A fish trap is how a Fisher works the other waters: the salmon, the
-clams and the rest. The server has 21 water records. The
+clams, the brook bass, the juvenile mudcrabs, the tripod spiderfish in
+the caves and the rest. The
 [fisher's list](../lists/fisher.md) shows each catch, its rank and how
 many records give it. Six of the records are the new water. Of those,
 only the Abecean longfin stands in the world, at eight spots on
