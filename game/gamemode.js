@@ -95967,6 +95967,11 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
 // scripts/dev/Build-NpcPopulation.py writes it as the table NPC_POPULATION_DATA (#5191).
 const NPC_POPULATION_DATA = table('NPC_POPULATION_DATA');
 // NPC POPULATION DATA END
+// How long each attack the game plays runs and when its blows land, by
+// race graph, attack and weapon (#8986): scripts/dev/Build-AttackTimings.py
+// writes it as the table ATTACK_TIMINGS, and the NPC startup hands it to the
+// engine, which swings a server NPC only by it.
+const ATTACK_TIMINGS = table('ATTACK_TIMINGS');
 // NPC SERVER RUNTIME BEGIN
 // Shared navigation keeps a spatial index and verifies each reciprocal edge.
 // External links are resolved through the winning record's master mapping.
@@ -103361,6 +103366,14 @@ try {
       // #3296: what the previous load decided, and the key the next one checks.
       key,carry:carried ? populationCarry : null,log,
       staffSettings:cfgNpc});
+    current();
+    // #8986, #9000, #9553. The engine swings a server NPC only by the attack
+    // its race's behaviour graph plays: the next swing when that attack is
+    // over, each blow at its hit frame. How long each runs and when it
+    // strikes is read out of the game's animations by the content build
+    // (scripts/dev/Build-AttackTimings.py). A table the engine cannot read
+    // throws here, and the NPCs do not start.
+    mp.setAttackTimings(JSON.stringify(ATTACK_TIMINGS));
     current();
     // Each step it schedules is counted on the minute line (#385).
     runtime = startSharedNpcServerRuntime(
