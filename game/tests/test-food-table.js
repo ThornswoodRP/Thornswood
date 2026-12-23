@@ -31,6 +31,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO = REPO_DIR;
 const SRC = process.env.GM || path.join(REPO, 'game', 'gamemode.js');
@@ -348,7 +349,7 @@ function rig() {
   const store = {};
   const clock = { now: 1000000000000 };
   const g = {};
-  const Fake = {
+  const Fake = standInEngine({
     makeProperty: function () { },
     get: function (id, key) { if (id === 0 && key === 'onlinePlayers') { return Object.keys(store).map(Number); }
       if (key === 'worldOrCellDesc') { return 'cell:X.esm'; }
@@ -359,7 +360,7 @@ function rig() {
       store[id].v = v;
     },
     getIdFromDesc: getIdFromDesc
-  };
+  });
   const fn = new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'FOODS',

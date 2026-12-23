@@ -78,6 +78,7 @@ const os = require('os');
 const path = require('path');
 const siteFiles = require('./site-files');
 const hubPage = require('./fixtures/hub-page');
+const standInEngine = require('./stand-in-engine');
 
 const ROOT = path.join(__dirname, '..');
 const GM = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
@@ -194,7 +195,7 @@ const WORLD = {
 };
 function loadStaff(opts) {
   const w = { said: [], logs: [], kicked: [], timeouts: [] };
-  const mp = {
+  const mp = standInEngine({
     get(id, key) {
       if (id === 0 && key === 'onlinePlayers') return Object.keys(WORLD).map(Number);
       const a = WORLD[id];
@@ -209,7 +210,7 @@ function loadStaff(opts) {
     getServerSettings() { return { privDir: PRIV }; },
     getUserByActor(a) { return WORLD[a] ? 70 + WORLD[a].pid : -1; },
     kick(u) { w.kicked.push(u); }
-  };
+  });
   const later = Date.now() + 600000;
   const g = {
     __thornswoodToProfile(pid, text) { w.said.push({ pid, text: String(text) }); },

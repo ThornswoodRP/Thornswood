@@ -33,6 +33,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
 const gm = fs.readFileSync(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
@@ -92,7 +93,7 @@ function engine() {
   return e;
 }
 function mpOf(e) {
-  return {
+  return standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return PEOPLE.filter(function (p) { return !e.away[p.pid]; }).map(function (p) { return p.a; }); }
@@ -138,7 +139,7 @@ function mpOf(e) {
     },
     getNeighborsByPosition: function () { return []; },
     lookupEspmRecordById: function () { return null; }
-  };
+  });
 }
 
 const clock = { t: Date.UTC(2026, 10, 26, 18, 0, 0) };

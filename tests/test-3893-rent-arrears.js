@@ -33,6 +33,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const gm = require('./gamemode-tables.js').joined(read(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js')));
@@ -116,7 +117,7 @@ PEOPLE.forEach(function (p) {
 const shown = {};
 const staffLog = [];
 function makeMp() {
-  return {
+  return standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return PEOPLE.map(function (p) { return p.a; }); }
@@ -132,7 +133,7 @@ function makeMp() {
     getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
     lookupEspmRecordById: function () { return null; },
     getNeighborsByPosition: function () { return []; }
-  };
+  });
 }
 const logged = [];
 function makeBlock() {

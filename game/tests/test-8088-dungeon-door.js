@@ -23,6 +23,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..', '..');
 const makePage = require('../../tests/fixtures/panel-page');
 const CR = String.fromCharCode(13);
@@ -101,7 +102,7 @@ function world(extra) {
   for (const d of Object.keys(REFS)) { byId[REFS[d].id] = d; }
   const sets = [], calls = [], logs = [], props = {};
   const W = { actors: actors, sets: sets, calls: calls, logs: logs, props: props, onActivate: null, reads: 0, party: [100, 101] };
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function (name, o) { props[name] = o; },
     set: function (id, name, v) {
       sets.push({ id: id, name: name, v: v });
@@ -133,7 +134,7 @@ function world(extra) {
       calls[calls.length - 1].letThrough = answer === '';
       if (answer === '') { actors[actor].cell = door === REFS[DOOR_IN] ? TEMPLE : actors[actor].cell; }
     }
-  };
+  });
   const loot = {
     tierOf: function (desc) {
       return { 'a1:skyrim.esm': 2, 'b1:skyrim.esm': 2, 'e1:skyrim.esm': 1, '200000:thornswood-content.esp': 2,

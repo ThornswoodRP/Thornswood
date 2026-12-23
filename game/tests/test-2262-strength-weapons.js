@@ -19,6 +19,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 function read() {
@@ -69,10 +70,10 @@ const RECORDS = {
 const CHAR = 'thornswoodCharacter';
 const props = {};
 const said = [], notes = [];
-const mp = {
+const mp = standInEngine({
   lookupEspmRecordById(id) { return RECORDS[id] || { record: null }; },
   get(id, key) { return (props[id] || {})[key]; }
-};
+});
 const players = {};
 function person(id, might) { players[id] = { v: 1, tree: { might: might } }; props[id] = { [CHAR]: players[id], profileId: id & 0xffff }; }
 person(0xff000001, 0);
@@ -223,7 +224,7 @@ function loadStrength(m) {
   vm.runInContext(block, sb, { filename: 'strength-block.js' });
   return sb;
 }
-function world() { return { lookupEspmRecordById: mp.lookupEspmRecordById, get: mp.get }; }
+function world() { return standInEngine({ lookupEspmRecordById: mp.lookupEspmRecordById, get: mp.get }); }
 const pairs = [[0xff000001, 0x00012eb7], [0xff000001, 0x00100003], [0xff000002, 0x00100001],
                [0xff000002, 0x00100003], [CUFFED, 0x00012eb7], [CUFFED, 0x00100003], [npc, 0x00100004]];
 const answers = {};

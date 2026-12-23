@@ -26,6 +26,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 const source = fs.readFileSync(path.join(__dirname, '..', 'game', 'gamemode.js'), 'utf8').replace(/\r\n/g, '\n');
 
 let pass = 0, fail = 0;
@@ -60,9 +61,9 @@ vm.runInContext(policySrc[0] + '\nthis.make = createQuestItemPolicy;', holder);
 
 function world(pack) {
   const w = { reads: 0, writes: 0, asked: [] };
-  w.mp = { getDescFromId: descOf,
+  w.mp = standInEngine({ getDescFromId: descOf,
     get: function () { w.reads++; return { entries: pack.map(function (id) { return { baseId: id, count: 1 }; }) }; },
-    set: function () { w.writes++; } };
+    set: function () { w.writes++; } });
   const policy = holder.make(w.mp);
   w.ctx = { mp: w.mp, Buffer: Buffer, guard: function (name, fn) { return fn; },
     questItemBlocked: function (id) { const r = policy.blocked(id); w.asked.push([id, r]); return r; },

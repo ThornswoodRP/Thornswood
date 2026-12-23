@@ -1,12 +1,13 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),vm=require('node:vm'),assert=require('node:assert/strict');
+const standInEngine = require('../../tests/stand-in-engine');
 const gm=fs.readFileSync(path.join(__dirname,'../gamemode.js'),'utf8');
 const block=gm.split('// ==== thornswood staff world controls ====')[1].split('// ==== end thornswood staff world controls ====')[0];
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'realm-clock-')),file=path.join(dir,'realm-game-clock.json');
 let active=true,admin=true,proof=true,failWrite=false,failNative=false,at=1797680000000,anchor={realMs:0,gameMs:0,rate:1};const views=[],records=[],logs=[];
 function boot(capability=true){
-  const mp={getServerSettings:()=>({thornswoodServer:'dev',privDir:dir}),get:(id,key)=>id===0?[11]:101,getActorRuntimeIdentity:()=> 'life',makeProperty(){},set:(...a)=>views.push(a),
-    writeFileWhole:(name,text)=>{if(failWrite)throw Error('write failed');fs.writeFileSync(name+'.tmp',text);fs.renameSync(name+'.tmp',name);}};
+  const mp=standInEngine({getServerSettings:()=>({thornswoodServer:'dev',privDir:dir}),get:(id,key)=>id===0?[11]:101,getActorRuntimeIdentity:()=> 'life',makeProperty(){},set:(...a)=>views.push(a),
+    writeFileWhole:(name,text)=>{if(failWrite)throw Error('write failed');fs.writeFileSync(name+'.tmp',text);fs.renameSync(name+'.tmp',name);}},{without:capability?[]:['getRealmClock','setRealmClock']});
   if(capability){mp.getRealmClock=()=>({realMs:at,gameMs:anchor.realMs?anchor.gameMs+(at-anchor.realMs)*anchor.rate:at,rate:anchor.rate});mp.setRealmClock=(realMs,gameMs,rate)=>{if(failNative){failNative=false;throw Error('native failed');}anchor={realMs,gameMs,rate};};}
   const ctx={mp,require,Date,Map,Set,guard:(_n,f)=>f,setInterval:()=>1,clearInterval(){},log:s=>logs.push(s),
     __thornswoodStaffPermissions:{allows:(_p,k,t)=>k==='world'&&active&&(t!=='admin'||admin)},__thornswoodStaff:{authorizeTool:()=>proof?'':'proof missing',tell(){},nameOf:()=> 'Staff',record:(...a)=>records.push(a)},__thornswoodCommandTools:{register(){}}};

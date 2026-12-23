@@ -26,6 +26,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO_DIR = process.env.REPO_DIR || path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
@@ -56,8 +57,8 @@ if (block) {
   // after the block has looked for it.
   // In the engine's shapes (FormDesc.cpp): a form made on the server is its
   // local id in hex alone, 0xff000059 is '59' (#4341); any other carries its plugin.
-  box.mp = { getDescFromId: function (id) { id = id >>> 0; return id >= 0xff000000 ? (id - 0xff000000).toString(16) : id.toString(16) + ':Skyrim.esm'; },
-             getIdFromDesc: function (d) { var s = String(d).split(':'), n = parseInt(s[0], 16); return s.length > 1 ? n : 0xff000000 + n; } };
+  box.mp = standInEngine({ getDescFromId: function (id) { id = id >>> 0; return id >= 0xff000000 ? (id - 0xff000000).toString(16) : id.toString(16) + ':Skyrim.esm'; },
+             getIdFromDesc: function (d) { var s = String(d).split(':'), n = parseInt(s[0], 16); return s.length > 1 ? n : 0xff000000 + n; } });
 }
 const create = box.__thornswoodDurabilityCreate;
 const KITS = box.__thornswoodDurabilityKits;
@@ -911,7 +912,7 @@ const recipeless = between(code, 'function recipelessCraft(actorId, craftedItemB
 yes('a press reaches the durability block, and no container is remembered as a box any more (#2298)',
     /wear\.pressed\(casterRefrId, refrId, baseDesc\)/.test(onActivate) &&
     onActivate.indexOf('touchedBox') === -1);
-const dropContext = { mp: {}, guard: (name, fn) => fn, log() {},
+const dropContext = { mp: standInEngine({}), guard: (name, fn) => fn, log() {},
   auditPerson: () => '', auditItem: () => '', auditCell: () => '',
   globalThis: { __thornswoodWear: new Proxy({}, { get() { throw Error('drop reached durability'); } }) } };
 vm.createContext(dropContext);

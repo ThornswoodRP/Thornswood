@@ -27,6 +27,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
@@ -97,7 +98,7 @@ PEOPLE.forEach(function (p) {
 });
 let online = PEOPLE.map(function (p) { return p.a; });
 const toasts = [];
-const mp = {
+const mp = standInEngine({
   makeProperty: function () { },
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -112,7 +113,7 @@ const mp = {
   getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
   lookupEspmRecordById: function () { return null; },
   getNeighborsByPosition: function () { return []; }
-};
+});
 const box = {
   console: { log: function () { } },
   // A post takes out of the pack through packFirst, with receipts (#4901).

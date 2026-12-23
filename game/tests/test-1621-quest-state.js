@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const compactPopulation = require('../../tests/gamemode-tables').table('NPC_POPULATION_DATA');
+const standInEngine = require('../../tests/stand-in-engine');
 const npcStates={}, npcIds={};
 compactPopulation.keep.forEach((r,i)=>{
   const id=i+5000;npcIds[r[0]]=id;npcStates[id]={ref:r[0],base:r[1],world:r[2],pos:r[3].slice(),
@@ -106,7 +107,7 @@ function boot(into, source, expanded, beforeStartup) {
   ctx.__made = ctx.__made || made;
   ctx.__logged = logged;
   ctx.log = function () { logged.push([].slice.call(arguments).join(' ')); };
-  ctx.mp = {
+  ctx.mp = standInEngine({
     makeProperty: function (name, opts) {
       if (ctx.__made[name]) { throw new Error('Property \'' + name + '\' already exists'); }
       ctx.__made[name] = opts;
@@ -137,7 +138,7 @@ function boot(into, source, expanded, beforeStartup) {
     getIdFromDesc: function(ref){return npcIds[ref];},
     getNpcAIState: function(id){return JSON.parse(JSON.stringify(npcStates[id]));},
     getServerSettings:()=>({privDir:'fixture-private'})
-  };
+  });
   ctx.addItem = function (a, item, n) {
     if (fault.throwAdd.indexOf(item) >= 0) throw new Error('native inventory write failed');
     if (fault.noAdd.indexOf(item) >= 0) { return false; }
@@ -716,8 +717,8 @@ unread({v:1,open:{},cool:null}, 'a null cooldown map');
 {
   ranks['36:miner']='master';w=restart();w.svc.offer(36,'ebony');
   let finish,runtime='100';
-  w.ctx.__runtimeIdentityApi={getActorRuntimeIdentity:()=>runtime,
-    getDescFromId:()=> '24',getNpcAIState:()=>({isHuman:true,profileId:36,lifeGeneration:0})};
+  w.ctx.__runtimeIdentityApi=standInEngine({getActorRuntimeIdentity:()=>runtime,
+    getDescFromId:()=> '24',getNpcAIState:()=>({isHuman:true,profileId:36,lifeGeneration:0})});
   w.ctx.swing=function(a,anim,done){finish=done;};
   w.svc.mineRare(36,here[0],EBONY);
   runtime='101';finish();
@@ -740,7 +741,7 @@ const PICKUP=(function(){const a=gm.indexOf('function pickUp(actorId, ms) {');re
   const timers=[],writes=[];
   const start=gm.indexOf('function swing(actorId, anim, lands, opts) {');
   const finish=gm.indexOf('\n}\n/*',start)+2;
-  const ctx={mp:{set:(...args)=>writes.push(args)},setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},
+  const ctx={mp:standInEngine({set:(...args)=>writes.push(args)}),setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},
     clearTimeout(){},guard:(label,fn)=>fn,SWING_PROPERTY:'swing',SWING_STOP:'stop',SWING_FREE:'free',
     SWING_MS:2500,SWING_LAND_MS:900,SWING_QUIET:{},SWING_IN_AIR:{},SWING_CLEAR:{},log(){}};
   vm.createContext(ctx);vm.runInContext(PICKUP,ctx);vm.runInContext(gm.slice(start,finish),ctx);
@@ -928,8 +929,8 @@ yes('the miner page says the same', /kept on the character/.test(mWhere) &&
   const timers=[],writes=[];let runtime='100';
   const start=gm.indexOf('function swing(actorId, anim, lands, opts) {');
   const finish=gm.indexOf('\nconst SWING_QUIET',start);
-  const ctx={mp:{set:(...args)=>writes.push(args),getActorRuntimeIdentity:()=>runtime,
-    getDescFromId:id=>(id>>>0).toString(16)+':Skyrim.esm'},
+  const ctx={mp:standInEngine({set:(...args)=>writes.push(args),getActorRuntimeIdentity:()=>runtime,
+    getDescFromId:id=>(id>>>0).toString(16)+':Skyrim.esm'}),
     setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout(){},
     guard:(label,fn)=>fn,SWING_PROPERTY:'swing',SWING_STOP:'stop',SWING_FREE:'free',
     SWING_MS:2500,SWING_LAND_MS:900,SWING_QUIET:{},SWING_IN_AIR:{},SWING_CLEAR:{},log(){}};
@@ -950,7 +951,7 @@ yes('the miner page says the same', /kept on the character/.test(mWhere) &&
   let record=null,inventory={entries:[{baseId:15,count:40}]};
   let receipt=JSON.stringify({actor:'60',profile:42,sequence:1}),saved='null',goods=0;
   const clone=x=>JSON.parse(JSON.stringify(x));
-  const mp={getActorRuntimeIdentity:()=> '100',getNpcAIState:id=>id===96?
+  const mp=standInEngine({getActorRuntimeIdentity:()=> '100',getNpcAIState:id=>id===96?
     {isHuman:true,profileId:42,lifeGeneration:0}:npcStates[id],
     getDescFromId:id=>id===96?'60':npcStates[id].ref,
     getIdFromDesc:desc=>desc==='f:Skyrim.esm'?15:npcIds[desc],
@@ -964,7 +965,7 @@ yes('the miner page says the same', /kept on the character/.test(mWhere) &&
       if(old!==receipt || JSON.stringify(change.expected)!==JSON.stringify(record))return false;
       goods++;inventory=clone(next);record=clone(change.replacement);
       receipt=JSON.stringify({actor:'60',profile,sequence});return true;
-    }};
+    }});
   const tx=createQuestTransactions({mp,withInventoryMutation:(id,fn)=>receipt===saved?
     fn({desc:'60',profileId:42},()=>true):{ok:false,why:'waiting'}});
   const kills=createKillContracts({mp,population:compactPopulation,raceOf:id=>npcStates[id].race,identity:tx.identity});
@@ -987,9 +988,9 @@ yes('the miner page says the same', /kept on the character/.test(mWhere) &&
 }
 {
   ranks['94:miner']='master';w=restart();w.svc.offer(94,'ebony');let armed=false,stopped=0;
-  w.ctx.__runtimeIdentityApi={getNpcAIState:()=>({isHuman:true,profileId:7,lifeGeneration:0}),
+  w.ctx.__runtimeIdentityApi=standInEngine({getNpcAIState:()=>({isHuman:true,profileId:7,lifeGeneration:0}),
     getDescFromId:()=> '94',getActorRuntimeIdentity:()=>{
-      if(armed){armed=false;w.svc.shutdown();}return '100';}};
+      if(armed){armed=false;w.svc.shutdown();}return '100';}});
   w.ctx.mining=()=>{armed=true;return true;};w.ctx.stopMining=()=>stopped++;
   w.svc.mineRare(94,here[0],EBONY);
   yes('an identity callback shutdown cannot stop replacement mining',stopped===0);
@@ -998,8 +999,8 @@ yes('the miner page says the same', /kept on the character/.test(mWhere) &&
   const timers=[],writes=[];let publish=false;
   const start=gm.indexOf('function swing(actorId, anim, lands, opts) {');
   const finish=gm.indexOf('\nconst SWING_QUIET',start);
-  const ctx={mp:{set:(...args)=>{writes.push(args);if(publish && args[2].end){publish=false;ctx.swing(95,'new',null,{});}},
-    getActorRuntimeIdentity:()=> '100',getDescFromId:id=>(id>>>0).toString(16)+':Skyrim.esm'},
+  const ctx={mp:standInEngine({set:(...args)=>{writes.push(args);if(publish && args[2].end){publish=false;ctx.swing(95,'new',null,{});}},
+    getActorRuntimeIdentity:()=> '100',getDescFromId:id=>(id>>>0).toString(16)+':Skyrim.esm'}),
     setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout(){},
     guard:(label,fn)=>fn,SWING_PROPERTY:'swing',SWING_STOP:'stop',SWING_FREE:'free',
     SWING_MS:2500,SWING_LAND_MS:900,SWING_QUIET:{},SWING_IN_AIR:{},SWING_CLEAR:{},log(){}};
@@ -1107,10 +1108,10 @@ for(const boundary of ['rank','session','shutdown','metadata']) {
 }
 {
   w=boot(undefined,gatedScene);let inCommit=false,snapshotRead=false,standing='master',lateIdentityReads=0;
-  w.ctx.__runtimeIdentityApi={getNpcAIState:()=>({isHuman:true,profileId:7,lifeGeneration:0}),
+  w.ctx.__runtimeIdentityApi=standInEngine({getNpcAIState:()=>({isHuman:true,profileId:7,lifeGeneration:0}),
     getDescFromId:()=> '13a',getActorRuntimeIdentity:()=>{
       if(inCommit && snapshotRead){lateIdentityReads++;standing='advanced';}return '100';
-    }};
+    }});
   w.ctx.__beforeQuestCommit=()=>{inCommit=true;};
   w.ctx.__questRankRead=()=>{
     if(inCommit)snapshotRead=true;

@@ -30,6 +30,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 const ROOT = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
 const read = function () {
@@ -180,7 +181,7 @@ const FIRE_SPOTS = { reach: 300, inside: 90, items: {} };
 function needsRig() {
   const g = {};
   const timers = [];
-  const fake = {
+  const fake = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -193,7 +194,7 @@ function needsRig() {
       if (key === 'thornswoodNeeds') { refs[id].needs = JSON.parse(JSON.stringify(v)); return; }
       refs[id][key] = v;
     }
-  };
+  });
   const fn = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'idOf', 'FIRE_SPOTS', 'WORLDSPACES', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
   // The load order's worldspaces (#7805): the tundra and the road are out
@@ -302,7 +303,7 @@ function needsRig() {
   RECORDS[idOf(CHAIR)] = { record: { type: 'FURN', editorId: 'CommonChair01', fields: [] } };
   const INN_CHAIR = 0x00c00001;
   refs[INN_CHAIR] = { baseDesc: CHAIR, worldOrCellDesc: 'inn:X.esm', pos: [500, 0, 0] };
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -313,7 +314,7 @@ function needsRig() {
     set: function (id, key, v) { refs[id][key] = JSON.parse(JSON.stringify(v)); },
     getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
     lookupEspmRecordById: function (id) { return RECORDS[id] || null; }
-  };
+  });
   const box = {
     console: { log: function () { } }, require: require, mp: mp, Date: FakeDate,
     BUILDING_BY_DOOR: {}, BUILDING_NAME: {}, WAY_OUT: {}, idOf: idOf,

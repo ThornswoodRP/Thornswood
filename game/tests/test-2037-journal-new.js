@@ -25,6 +25,7 @@ class ClockDate extends Date {
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const GM = process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
 // The whole gamemode loads below, and it reads its tables from the folder it
@@ -59,7 +60,7 @@ const HOLD_OFF = { thornswoodRequirePass: false };
 let settings = Object.assign({}, HOLD_OFF);
 const properties = new Set();
 
-const mpBase = {
+const mp = standInEngine({
   get: function (id, prop) {
     if (id === 0 && prop === 'onlinePlayers') { return [ME]; }
     if (actors[id] && prop in actors[id]) { return actors[id][prop]; }
@@ -93,13 +94,6 @@ const mpBase = {
   makeProperty: function (name) { properties.add(name); },
   makeEventSource: function () {},
   clear: function () {},
-};
-const mp = new Proxy(mpBase, {
-  get: function (t, k) {
-    if (k in t) { return t[k]; }
-    if (typeof k === 'string' && /^on[A-Z]/.test(k)) { return undefined; }
-    return function () { return undefined; };
-  },
 });
 
 // ------------------------------------------- the voice service's two ends ---

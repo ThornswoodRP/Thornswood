@@ -32,6 +32,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const gm = require('../../tests/gamemode-tables.js').joined(read(path.join(REPO_DIR, 'game', 'gamemode.js')));
@@ -116,7 +117,7 @@ refs[CAROL.a].inventory.entries.push({ baseId: SWORD, count: 2 });
 refs[ALICE.a].inventory.entries.push({ baseId: SWORD, count: 1, worn: true });
 const shown = {};
 function makeMp() {
-  return {
+  return standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return PEOPLE.map(function (p) { return p.a; }); }
@@ -132,7 +133,7 @@ function makeMp() {
     getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
     lookupEspmRecordById: function () { return null; },
     getNeighborsByPosition: function () { return []; }
-  };
+  });
 }
 const logged = [];
 let failBoxSave=false;

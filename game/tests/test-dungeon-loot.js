@@ -8,6 +8,7 @@
 const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
@@ -50,7 +51,7 @@ function rig(random, seed, extraKeep, themes, rumours) {
     if (!ids[desc]) { ids[desc] = nextId++; }
     return ids[desc];
   }
-  const mp = {
+  const mp = standInEngine({
     getServerSettings:()=>({thornswoodServer:'dev'}),
     getNpcAIState: function (id) {
       return (store[id] && store[id].ai) ? store[id].ai : {isHuman:true,profileId:1,isDead:false,isDisabled:false};
@@ -67,7 +68,7 @@ function rig(random, seed, extraKeep, themes, rumours) {
     lookupEspmRecordById: function (baseId) {
       return records[baseId] || null;
     }
-  };
+  });
   function addItem(actorId, desc, count) {
     given.push({ actorId: actorId, desc: desc, count: count });
     return true;

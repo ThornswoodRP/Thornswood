@@ -30,6 +30,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const gm = require('../../tests/gamemode-tables.js').joined(read(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js')));
@@ -186,7 +187,7 @@ PEOPLE.forEach(function (p) {
 });
 const online = PEOPLE.map(function (p) { return p.a; });
 const logged = [];
-const mp = {
+const mp = standInEngine({
   makeProperty: function () { },
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -205,7 +206,7 @@ const mp = {
   },
   getNeighborsByPosition: function () { return []; },
   getServerSettings: function () { return { privDir: 'private', thornswoodServer: 'dev' }; }
-};
+});
 const kinds = {};
 const states = {};
 const said = [];
@@ -311,7 +312,7 @@ yes('R3 the Jarl, who is no guard, does not turn a cell', W.cellLocked(CELL) ===
 
 // ------------------------------------------------------------- S. /stuck
 const told = [];
-const stuckMp = {
+const stuckMp = standInEngine({
   get: function (id, key) {
     if (key === 'isDead') { return false; }
     if (key === 'percentages') { return { health: 1 }; }
@@ -319,7 +320,7 @@ const stuckMp = {
   },
   set: function (id, key, v) { mp.set(id, key, v); },
   getServerSettings: mp.getServerSettings
-};
+});
 const fakeFs = { appendFileSync: function () { }, mkdirSync: function () { } };
 const sbox = {
   mp: stuckMp, Date: FakeDate, DATA: DATA, console: { log: function () { } },

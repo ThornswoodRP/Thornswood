@@ -34,6 +34,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const gm = require('./gamemode-tables.js').joined(read(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js')));
@@ -141,7 +142,7 @@ function locked(ref) { return !!refs[ref] && refs[ref].isLocked === true; }
 const told = [];
 const farm = { held: { [ALICE.pid]: true }, saves: true };
 function makeMp() {
-  return {
+  return standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return PEOPLE.map(function (p) { return p.a; }); }
@@ -156,7 +157,7 @@ function makeMp() {
     getDescFromId: function (id) { return id >= 0xff000000 ? (id - 0xff000000).toString(16) : id.toString(16) + ':Skyrim.esm'; },
     lookupEspmRecordById: function () { return null; },
     getNeighborsByPosition: function () { return []; }
-  };
+  });
 }
 let box = null;
 function makeBlock() {

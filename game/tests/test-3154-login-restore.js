@@ -63,6 +63,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO_DIR = path.join(__dirname, '..', '..');
 const SRC = path.resolve(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js'));
@@ -172,22 +173,13 @@ function makeMp() {
     getEspmLoadOrder: function () { return ['Skyrim.esm', 'Update.esm']; },
     getServerSettings: function () { return JSON.parse(fs.readFileSync(path.join(dir, 'server-settings.json'), 'utf8')); },
     getUserByActor: function (a) { return online.indexOf(a); },
-    getActorByUser: function (u) { return online[u] || 0; },
+    getUserActor: function (u) { return online[u] || 0; },
     getUserGuid: function (u) { return 'guid-' + u; },
     setRaceMenuOpen: function (a) { saw(a, 'raceMenu', '', null); },
     writeFileWhole: function (f, text) { fs.writeFileSync(f, text); },
     clear: function () { }
   };
-  // Anything else the engine has answers nothing, the way an engine call
-  // that finds nothing does.
-  return new Proxy(base, {
-    get: function (t, k) {
-      if (k in t) { return t[k]; }
-      if (typeof k === 'string' && !/^on/.test(k)) { return function () { return undefined; }; }
-      return undefined;
-    },
-    set: function (t, k, v) { t[k] = v; return true; }
-  });
+  return standInEngine(base);
 }
 
 function fakeRequire(name) {

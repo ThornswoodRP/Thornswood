@@ -19,6 +19,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const GM = path.join(__dirname, '..', '..', 'game', 'gamemode.js');
 const src = fs.readFileSync(GM, 'utf8').replace(/\r\n/g, '\n');
@@ -45,7 +46,7 @@ function world(rows) {
 }
 const EVERYONE = [[11, 'Aela'], [12, 'Lydia Stormblade'], [13, 'Lydia Brown'], [14, 'Brynjolf'], [15, 'Farkas'], [16, 'Ulfric']];
 const STAFF = { 12: true, 13: true, 14: true, 15: true };
-const fakeMp = {
+const fakeMp = standInEngine({
   get(id, prop) {
     if (id === 0 && prop === 'onlinePlayers') return Object.keys(WORLD).map(Number);
     const a = WORLD[id];
@@ -56,7 +57,7 @@ const fakeMp = {
     if (prop === 'worldOrCellDesc') return a.cell;
     return undefined;
   }
-};
+});
 
 let siteReads = 0;
 const trackedFs = Object.assign({}, fs, {readFileSync(file, ...args) {

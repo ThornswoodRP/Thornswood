@@ -35,6 +35,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8')).split(CR).join('');
 const helpTopic = require('../../tests/fixtures/help-topics.js');
@@ -137,7 +138,7 @@ function server() {
   const clash = {};        // pid -> [holds whose Jarl role another account holds too]
   const site = { asked: [], answer: null, reads: 0 };
   const reg = { saves: 0, pushes: 0 };
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
       const p = people[id];
@@ -150,7 +151,7 @@ function server() {
       return undefined;
     },
     set: function () { }
-  };
+  });
   const blank = function () { return { jarl: [], court: [], steward: [], guard: [] }; };
   // Every profile of the account a profile is on: a role is the account's.
   const sameAccount = function (pid) {

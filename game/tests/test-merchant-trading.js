@@ -1,6 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const trading = require('../../game/merchant-trading.js');
+const standInEngine = require('../../tests/stand-in-engine');
 require('./test-4617-trader-refusals');
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const mode = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(__dirname,'../../game/gamemode.js'),'utf8'));
@@ -237,9 +238,9 @@ assert.equal(legacyRole.world.inv[10][15],43);assert.equal(legacyRole.purses.rea
 legacyRecovery.shutdown();
 
 // The synthetic trader represents the appointed Solstheim Smith for ebony work.
-const roleQuestContext={Buffer,log(){},mp:{makeProperty(){},getDescFromId(id) {
+const roleQuestContext={Buffer,log(){},mp:standInEngine({makeProperty(){},getDescFromId(id) {
   return id===1?'1828f:Dragonborn.esm':id.toString(16)+':Skyrim.esm';
-}}};
+}})};
 vm.runInNewContext(mode.slice(mode.indexOf('// ==== thornswood custom quests ===='),
   mode.indexOf('// ==== end thornswood custom quests ====')),roleQuestContext);
 const roleEligibility=require('../../tests/quest-eligibility-fixture')(roleQuestContext,mode);
@@ -359,7 +360,7 @@ for(const replacement of ['close','replace']) {
   assert.equal(questWrites,0);assert.equal(record,null);
   routed.api.shutdown();quest.shutdown();
 }
-let native = { on: true };
+let native = standInEngine({ on: true });
 let box = service(native, 250);
 let opened = open(box.api);
 assert.equal(opened.view.open, true);
@@ -929,7 +930,7 @@ finalCase('production publication checks after serialization',()=>{
   view.quests.toJSON=()=>{if(armed){armed=false;open(b.api);}return [];};
   const source=fs.readFileSync(path.join(__dirname,'../../game/merchant-trading.js'),'utf8');
   const push=source.slice(source.indexOf('  trading.push = function'),source.indexOf('  var timers=env.timers'));
-  const writes=[];vm.runInNewContext(push,{trading:b.api,mp:{set:(...args)=>writes.push(args)},property:'view',log:()=>{}});
+  const writes=[];vm.runInNewContext(push,{trading:b.api,mp:standInEngine({set:(...args)=>writes.push(args)}),property:'view',log:()=>{}});
   armed=true;b.api.push(10,view);
   assert.deepEqual(writes,[]);
 });

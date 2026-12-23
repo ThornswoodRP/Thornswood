@@ -14,6 +14,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const gm = fs.readFileSync(path.join(ROOT, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
@@ -114,12 +115,12 @@ function idOf(d) { return ids[d] || 0; }
 function rig(groups, hurtHas) {
   const store = {}, calls = [];
   let online = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online; } if (key === 'worldOrCellDesc' || key === 'pos') { return null; } return store[id]; },
     set: function (id, key, v) { store[id] = JSON.parse(JSON.stringify(v)); }
-  };
+  });
   const hurt = { exposed: function () { return false; } };
   if (hurtHas.guarded) { hurt.guarded = function (id, feast) { calls.push(['guarded', id, feast]); return true; }; }
   if (hurtHas.unguarded) { hurt.unguarded = function (id) { calls.push(['unguarded', id]); return true; }; }

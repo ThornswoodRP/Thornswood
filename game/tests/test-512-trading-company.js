@@ -17,6 +17,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const tc = require('../trading-company');
+const standInEngine = require('../../tests/stand-in-engine');
 
 let passed = 0;
 function ok(name, fn) { fn(); passed++; }
@@ -249,7 +250,7 @@ function server(d, extra) {
   const records = [];
   const staffPids = (extra && extra.staff) || [7];
   const globals = Object.assign({
-    mp: { get: (id, key) => (key === 'appearance' ? { name: 'Staffer' } : (key === 'onlinePlayers' ? [] : undefined)) },
+    mp: standInEngine({ get: (id, key) => (key === 'appearance' ? { name: 'Staffer' } : (key === 'onlinePlayers' ? [] : undefined)) }),
     __thornswoodIsStaff: (pid) => staffPids.indexOf(pid) >= 0,
     __thornswoodStaff: (extra && extra.noLog) ? undefined : {
       unproven: (cmd) => (cmd && cmd.proven === true ? '' : 'not proven'),

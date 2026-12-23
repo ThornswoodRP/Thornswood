@@ -30,6 +30,7 @@ const REPO_DIR = require('path').join(__dirname, '..'); // the tests are in test
 const fs = require('fs');
 const path = require('path');
 const siteFiles = require('./site-files');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 
 const SITE = process.env.SITE || path.join(REPO_DIR, 'site', 'server.js');
@@ -163,7 +164,7 @@ function refreshWith(before, answer, status) {
       function (m) { return m === 'https' ? fakeHttps : require(m); },
       { log: function (line) { said.push(line); } },
       // The engine's whole-file write (#2740), onto the fake disk.
-      { writeFileWhole: function (p, s) { fakeFs.writeFileSync(p, s); } });
+      standInEngine({ writeFileWhole: function (p, s) { fakeFs.writeFileSync(p, s); } }));
   const now = Object.prototype.hasOwnProperty.call(disk, FILE) ? disk[FILE] : null;
   const changed = now !== null && now !== (before === undefined ? null : JSON.stringify(before));
   return { file: changed ? JSON.parse(now) : null, said: said };

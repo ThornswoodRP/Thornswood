@@ -8,6 +8,7 @@ const {createKillContracts} = require('../kill-contracts');
 const population = require('../data/npc-population.json');
 const compact = require('../../tests/gamemode-tables').table('NPC_POPULATION_DATA');
 const target = require('../../tests/fixtures/4763-saved-kill-target.json');
+const standInEngine = require('../../tests/stand-in-engine');
 const copy = value => JSON.parse(JSON.stringify(value));
 const ids = new Map(), states = new Map();
 population.npcs.filter(row => row.keep).forEach((row,index) => {
@@ -16,9 +17,9 @@ population.npcs.filter(row => row.keep).forEach((row,index) => {
     race:row.species === 'sabre-cat' ? 'SabreCatRace' : row.species+'Race',profileId:-1,isHuman:false,
     isDead:false,isServerControlled:true,lifeGeneration:0,runtimeLifeIdentity:'100'});
 });
-const mp = {getIdFromDesc:ref=>ids.get(ref),getDescFromId:id=>states.get(id).ref,
+const mp = standInEngine({getIdFromDesc:ref=>ids.get(ref),getDescFromId:id=>states.get(id).ref,
   getNpcAIState:id=>copy(states.get(id)),
-  get:(id,key)=>key === 'baseDesc' ? states.get(id).base : key === 'worldOrCellDesc' ? states.get(id).world : undefined};
+  get:(id,key)=>key === 'baseDesc' ? states.get(id).base : key === 'worldOrCellDesc' ? states.get(id).world : undefined});
 const spec = {id:'q-4763-saved-source',kind:'kill',merchant:{hold:'the Pale'},count:1,targets:[target]};
 const create = (data, definition = spec) => createKillContracts({mp,population:data,expandedRows:[definition],
   raceOf:id=>states.get(id).race,identity:id=>id === 1 ? 'human-session' : null});

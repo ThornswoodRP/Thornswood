@@ -20,6 +20,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
@@ -71,7 +72,7 @@ function rig(opts) {
   records[POTION] = { type: 'ALCH', fields: [{ type: 'ENIT', data: [10, 0, 0, 0, 0, 0, 0, 0] }, { type: 'EFID', data: [0x15, 0xeb, 0x03, 0x00] }] };
   records[STEW] = { type: 'ALCH', fields: [{ type: 'ENIT', data: [10, 0, 0, 0, 2, 0, 0, 0] }, { type: 'EFID', data: [0x15, 0xeb, 0x03, 0x00] }] };
   records[RESTORE] = { type: 'MGEF', editorId: 'AlchRestoreHealth', fields: [] };
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function (name, o) { made[name] = o; },
     getDescFromId: function (id) { return 'ff' + id.toString(16) + ':Runtime'; },
     lookupEspmRecordById: function (id) {
@@ -105,7 +106,7 @@ function rig(opts) {
       props[id][key] = JSON.parse(JSON.stringify(v));
     },
     callPapyrusFunction: function (kind, cls, fn, self, args) { papyrus.push({ fn: fn, self: self, args: args }); }
-  };
+  });
   // MpActor::AskBeforeDeath, then the death and onDeath.
   function death(id, killer) {
     dyingHealth = null;

@@ -15,6 +15,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const gm = fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
 const front = fs.readFileSync(path.join(REPO_DIR, 'game', 'plugins', 'thornswood-front.js'), 'utf8').split(CR).join('');
@@ -88,7 +89,7 @@ function world() {
   const forms = {};
   const sets = [];
   const refs = {};
-  const mp = {
+  const mp = standInEngine({
     getNpcAIState: function (id) {
       const f = forms[id];
       if (!f) throw new Error('no actor ' + id);
@@ -121,7 +122,9 @@ function world() {
       if (key === 'thornswoodRideView') { f.view = JSON.parse(JSON.stringify(value)); return; }
       throw new Error('set ' + key);
     }
-  };
+    // A server that can read no record has no cabin to ask for, so a crossing
+    // here is the ticket alone. The cabin is test-scenario-carriages.js's.
+  }, { without: ['lookupEspmRecordById'] });
   return { forms: forms, sets: sets, mp: mp, refs: refs };
 }
 

@@ -32,6 +32,7 @@
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in game\tests\, the repository is two folders up
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 function read(...bits) {
@@ -60,7 +61,7 @@ function code(s) {
   const g = {};
   const store = {};
   const clock = { now: 1700000000000 };
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') {
@@ -76,7 +77,7 @@ function code(s) {
       return r[key];
     },
     set: function (id, key, v) { if (!store[id]) { store[id] = {}; } store[id][key] = v; }
-  };
+  });
   new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'say', 'notify', 'Math', 'Number', 'String', 'Object', 'Array',

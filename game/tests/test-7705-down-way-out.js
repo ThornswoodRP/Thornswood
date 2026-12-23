@@ -42,6 +42,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
@@ -95,7 +96,7 @@ function rig(opts) {
   records[RESTORE] = { type: 'MGEF', editorId: 'AlchRestoreHealth', fields: [] };
   // A bow: DNAM's first byte is the animation type, 7 a bow (weaponKind).
   records[BOW] = { type: 'WEAP', fields: [{ type: 'DNAM', data: [7, 0, 0, 0] }] };
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function (name, o) { made[name] = o; },
     getDescFromId: function (id) { return 'ff' + id.toString(16) + ':Runtime'; },
     lookupEspmRecordById: function (id) {
@@ -126,7 +127,7 @@ function rig(opts) {
       props[id][key] = JSON.parse(JSON.stringify(v));
     },
     callPapyrusFunction: function (kind, cls, fn, self, args) { papyrus.push({ fn: fn, self: self, args: args }); }
-  };
+  });
   // MpActor::AskBeforeDeath, then the death and onDeath.
   function death(id, killer) {
     dyingHealth = null;

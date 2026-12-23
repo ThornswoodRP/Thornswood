@@ -1,4 +1,5 @@
 const observedOfferVersion = require('./fixtures/trade-version');
+const standInEngine = require('./stand-in-engine');
 // test-1393-company.js
 //
 // #1393. The Free Skyrim Trading Company, as docs/systems/trading-company.md,
@@ -159,7 +160,7 @@ function world() {
     count: function (p, baseId) {
       return people[p.actor].pack.reduce(function (s, e) { return s + (e.baseId === baseId ? e.count : 0); }, 0);
     },
-    mp: {
+    mp: standInEngine({
       makeProperty: function () { },
       lookupEspmRecordById: function (id) {
         return NAMES_OF[id] ? { record: { type: 'WEAP', editorId: NAMES_OF[id].replace(/ /g, ''),
@@ -188,7 +189,7 @@ function world() {
         w.mp.set(b, 'inventory', packB);
         return true;
       }
-    }
+    })
   };
   // A post takes out of the pack through packFirst, with receipts (#4901).
   PACK_FIRST.receipts(w.mp);

@@ -23,6 +23,7 @@ const observedOfferVersion = require('../../tests/fixtures/trade-version');
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in game\tests\, the repository is two folders up
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
@@ -62,7 +63,7 @@ function world() {
   const properties = {};
   const g = {};
 
-  const mp = {
+  const mp = standInEngine({
     getActorRuntimeIdentity: function(id){return String(id);},
     makeProperty: function (name, config) { properties[name] = config; },
     get: function (id, key) {
@@ -90,7 +91,7 @@ function world() {
       const n = kinds[baseId];
       return n ? { record: { type: 'MISC', editorId: n, fields: [{ type: 'FULL', data: n }] } } : null;
     }
-  };
+  });
 
   function run(block) {
     return new Function(

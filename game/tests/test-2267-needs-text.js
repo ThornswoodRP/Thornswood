@@ -19,6 +19,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 function read() {
@@ -87,7 +88,7 @@ function person(id, cell) {
 
 function needsRig() {
   const g = { __thornswoodChargen: { inCreation: function (id) { return !!creating[id]; } } };
-  const fake = {
+  const fake = standInEngine({
     makeProperty: function () { },
     getDescFromId: function () { return ''; },
     get: function (id, key) { if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -100,7 +101,7 @@ function needsRig() {
       if (key === 'thornswoodNeeds') { refs[id].needs = JSON.parse(JSON.stringify(v)); return; }
       refs[id][key] = v;
     }
-  };
+  });
   const fn = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'idOf', 'WORLDSPACES', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
   // The load order's worldspaces (#7805): the inn and the hall here are

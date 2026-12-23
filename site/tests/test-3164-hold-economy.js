@@ -33,6 +33,7 @@ const vm = require('vm');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const siteFiles = require('../../tests/site-files');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
@@ -121,7 +122,7 @@ function makeContext(server, site) {
     cameInOf: (id) => CAME_IN[id] || null,
     ITEM_NAMES: { 'iron ingot': ['Iron Ingot', '5ace4:Skyrim.esm'], 'wheat': ['Wheat', '4b0ba:Skyrim.esm'] },
     ADMIN_ITEMS: { 'iron ore': ['Iron Ore', '71cf3:Skyrim.esm'], 'other ingot': ['Not This Name', '5ace4:Skyrim.esm'] },
-    mp: {
+    mp: standInEngine({
       get: (id, prop) => {
         const a = ACTORS[id];
         if (!a) throw new Error('no actor ' + id);
@@ -131,7 +132,7 @@ function makeContext(server, site) {
       },
       getDescFromId: (id) => FORMS[id] || '',
       writeFileWhole: (file, text) => { fs.writeFileSync(file, text); }
-    },
+    }),
     said: []
   };
 }

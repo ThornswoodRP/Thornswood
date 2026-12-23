@@ -67,6 +67,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const crypto = require('crypto');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO = path.join(__dirname, '..', '..');
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(REPO, 'game', 'gamemode.js'), 'utf8')).split(String.fromCharCode(13)).join('');
@@ -387,7 +388,7 @@ function start(dir, opt) {
   opt = opt || {};
   const logged = [];
   const W = worlds[dir];
-  const mp = {
+  const mp = standInEngine({
     // The engine's pack entry converter (#6245): this fake keeps no load order.
     ...require('../../tests/fixtures/pack-ids-engine'),
     makeProperty: function () { },
@@ -416,11 +417,12 @@ function start(dir, opt) {
     writeFileWhole: function (file, text) { fs.writeFileSync(file + '.whole', text); fs.renameSync(file + '.whole', file); },
     getUserByActor: function () { return -1; }, kick: function () { }, place: function () { return 0; },
     destroyActor: function () { }
-  };
+  });
   const tstart = gm.indexOf('    farming: {');
   const tend = gm.indexOf('\n    }', tstart);
   const farmingTuning = eval('({' + gm.slice(tstart, tend + 6) + '})').farming;
   const box = {
+    standInEngine: standInEngine,
     console: { log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); } },
     require: require, mp: mp, Buffer: Buffer, MERCHANT_TRADING: require('../quest-transactions'),
     setInterval: function () { return 1; }, clearInterval: function () { },
@@ -488,13 +490,13 @@ const MERCHANT_START = '(function () {' +
   // of them never reaches the copy of the trader after it (#9884).
   "  var refs = ['7:Skyrim.esm', '6:Skyrim.esm', '9:Skyrim.esm', '8:Skyrim.esm'];" +
   "  var copies = globalThis.__thornswoodTestCopies = globalThis.__thornswoodTestCopies || {};" +
-  "  var api = { makeProperty: function () { }, getIdFromDesc: function (d) { return parseInt(d, 16); }," +
+  "  var api = standInEngine({ getIdFromDesc: function (d) { return parseInt(d, 16); }," +
   "    getNpcAIState: function () { return { isHuman: false }; }," +
   "    get: function (id, k) {" +
   "      if (globalThis.__thornswoodTestRefuse) { throw new Error(globalThis.__thornswoodTestRefuse); }" +
   "      if (id === 7 || id === 6) { throw new Error('Form with id 0x' + id.toString(16) + \" doesn't exist\"); }" +
   "      return k === 'baseDesc' ? 'a:Skyrim.esm' : copies[id]; }," +
-  "    set: function (id, k, v) { if (id === 7 || id === 6) { throw new Error('written to a trader who is not in the world'); } copies[id] = v; } };" +
+  "    set: function (id, k, v) { if (id === 7 || id === 6) { throw new Error('written to a trader who is not in the world'); } copies[id] = v; } });" +
   "  var merchants = createNpcMerchantPurses(api, { merchantHistory: refs.map(function (r) { return [r, 'a:Skyrim.esm']; })," +
   "    keep: refs.slice(2).map(function (r) { return [r, 'a:Skyrim.esm', null, null, null, null, 'trader']; }) }," +
   "    createPrivateMerchantLedger(require('fs'), require('path'), cfg, refs, null));" +

@@ -30,6 +30,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const standInEngine = require('./stand-in-engine');
 
 function read(file) {
   return fs.readFileSync(path.join(__dirname, '..', file), 'utf8').replace(/^\uFEFF/, '').replace(/\r/g, '');
@@ -99,7 +100,7 @@ function room({ state = { stage: 'choosing' }, cell = hall.desc, refCell = hall.
     TOWN_BY_KEY: Object.fromEntries(townKeys.map((key) => [key, key])),
     hallDoorRecords: undefined,
     idOf: (desc) => ids.get(desc) || 0,
-    mp: {
+    mp: standInEngine({
       get(actor, property) {
         if (property === 'worldOrCellDesc') return actor === 1 ? cell : refCell;
         if (property === 'pos') return actor === 1 ? [0, 0, 0] : [distance, 0, 0];
@@ -112,7 +113,7 @@ function room({ state = { stage: 'choosing' }, cell = hall.desc, refCell = hall.
       lookupEspmRecordById(id) {
         return id && id !== missing ? { record: { type: id < 200 ? 'REFR' : 'DOOR' } } : null;
       }
-    },
+    }),
     __thornswoodCharacter: { beginCreation(actor) { opened.push(actor); } },
     log() {}
   });

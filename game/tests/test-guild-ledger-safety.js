@@ -4,6 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const src = fs.readFileSync(path.join(__dirname, '..', '..', 'game', 'gamemode.js'), 'utf8');
 const block = src.slice(src.indexOf('/* BOOKS-START */'), src.indexOf('/* BOOKS-END */'));
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-guild-safe-'));
@@ -56,7 +57,7 @@ try {
   const ctx = { boardHere: () => board,
     boxAt: () => { throw new Error('holdStanding asked for a marked container'); },
     holdOfBox: () => { throw new Error('holdStanding asked for a marked container'); },
-    mp: { get: () => { throw new Error('holdStanding read the world itself'); } } };
+    mp: standInEngine({ get: () => { throw new Error('holdStanding read the world itself'); } }) };
   vm.createContext(ctx); vm.runInContext(fn, ctx);
   assert.strictEqual(ctx.holdStanding(1), '', 'away from a board, no hold');
   board = 'riften';

@@ -28,6 +28,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const SRC = process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(SRC, 'utf8')).replace(/\r/g, '');
@@ -133,7 +134,7 @@ function server(t0) {
     if (!ids[desc]) { ids[desc] = 0x1000 + Object.keys(ids).length; }
     return ids[desc];
   }
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return S.online.slice(); }
@@ -151,7 +152,7 @@ function server(t0) {
     getDescFromId: function (id) { return (id >>> 0).toString(16); },
     lookupEspmRecordById: function () { return null; },
     callPapyrusFunction: function () { return undefined; }
-  };
+  });
   const FakeDate = function () { return new Date(S.clock); };
   FakeDate.now = function () { return S.clock; };
   const ctx = {
