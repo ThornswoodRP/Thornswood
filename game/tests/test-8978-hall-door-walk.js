@@ -31,6 +31,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const SRC = process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
 // A table the cloud's newest content build does not hold yet is read as empty:
@@ -138,7 +139,7 @@ function server(t0) {
     if (!ids[desc]) { ids[desc] = 0x1000 + Object.keys(ids).length; }
     return ids[desc];
   }
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return S.online.slice(); }
@@ -156,7 +157,7 @@ function server(t0) {
     getDescFromId: function (id) { return (id >>> 0).toString(16); },
     lookupEspmRecordById: function (id) { const d = Object.keys(ids).find(function (k) { return ids[k] === id; }) || ''; for (const t in CHARGEN.hallDoors) { if (CHARGEN.hallDoors[t].ref === d) return { record: { type: 'REFR' } }; if (CHARGEN.hallDoors[t].base === d) return { record: { type: 'DOOR' } }; } return null; },
     callPapyrusFunction: function () { return undefined; }
-  };
+  });
   const FakeDate = function () { return new Date(S.clock); };
   FakeDate.now = function () { return S.clock; };
   const ctx = {

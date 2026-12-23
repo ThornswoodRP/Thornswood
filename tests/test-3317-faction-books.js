@@ -29,6 +29,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const siteFiles = require('./site-files');
+const standInEngine = require('./stand-in-engine');
 
 const ROOT = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
@@ -145,7 +146,7 @@ const same = function (a, b) { return JSON.stringify(a) === JSON.stringify(b); }
     require: function (m) { if (m === 'fs') return fakeFs; if (m === 'path') return path; return { get: function () { return { on: function () { }, setTimeout: function () { } }; }, request: function () { return { on: function () { }, end: function () { }, setTimeout: function () { } }; } }; },
     Buffer: Buffer, Date: Date, Math: Math, Number: Number, String: String, Array: Array, Object: Object, JSON: JSON,
     setTimeout: function () { return 1; }, setInterval: function () { return 1; }, clearInterval: function () { }, clearTimeout: function () { },
-    mp: { getServerSettings: function () { return {}; }, get: function () { return []; }, kick: function () { } }
+    mp: standInEngine({ getServerSettings: function () { return {}; }, get: function () { return []; }, kick: function () { } })
   };
   box.globalThis = box;
   box.__thornswoodPassTrusts = function (pid) { return !!trusted[pid]; };

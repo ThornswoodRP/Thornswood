@@ -47,6 +47,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const cp = require('child_process');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const read = (p) => fs.readFileSync(path.join(REPO, p), 'utf8').split(CR).join('');
@@ -113,11 +114,11 @@ const COOK = DATA.steepAt;
 function world() {
   const props = {};
   const W = { clock: 1000000, logs: [], said: [], sets: [], props: props, needs: {} };
-  const mp = {
+  const mp = standInEngine({
     get: (id, k) => { const v = (props[id] || {})[k]; return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); },
     set: (id, k, v) => { W.sets.push([id, k]); (props[id] = props[id] || {})[k] = JSON.parse(JSON.stringify(v)); },
     makeProperty: () => {}
-  };
+  });
   const g = {};
   const ctx = {
     mp: mp, console: { log: (s) => W.logs.push(String(s)) },
@@ -500,7 +501,7 @@ const BOWL = idFor(DATA.item);
   const stackSrc = lift('  function stackOf(refrId, baseId, n) {', '\n  }\n');
   const box = { mp: null };
   const inv = { entries: [{ baseId: 7, count: 3, name: 'Brown Hair Dye' }, { baseId: 7, count: 40 }, { baseId: 9, count: 5 }] };
-  box.mp = { get: () => inv };
+  box.mp = standInEngine({ get: () => inv });
   vm.runInNewContext(stackSrc + '\nthis.stackOf = stackOf;', box);
   yes('L1 the take limit finds stackOf by name', !!stackSrc && typeof box.stackOf === 'function');
   yes('L2 taking 10 of the record counts the stack of 40', box.stackOf(1, 7, 10) === 40);

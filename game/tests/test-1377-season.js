@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SRC = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
@@ -57,11 +58,11 @@ process.chdir(tmp);
 function boot() {
   delete global.__thornswoodSeasonState;
   delete global.__thornswoodSeason;
-  global.mp = {
+  global.mp = standInEngine({
     makeProperty: function () { },
     get: function () { return ''; },
     set: function () { }
-  };
+  });
   global.idOf = function (desc) {
     const n = parseInt(String(desc).split(':')[0], 16);
     return n || 0;

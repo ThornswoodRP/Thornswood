@@ -1,6 +1,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const {createSettlement} = require('../../game/merchant-settlement');
+const standInEngine = require('../../tests/stand-in-engine');
 const copy = x => JSON.parse(JSON.stringify(x));
 
 function fixture() {
@@ -141,7 +142,7 @@ function offlineRecord(id) {
   const { createNativeMerchantTransfer }=require('../../game/merchant-trading');
   const trade=fixture();
   let activity={potions:3,sold:2,saleGold:7},propertyCas=0,stage='refuse';
-  const mp={
+  const mp=standInEngine({
     validateInventoryTransaction:()=>true,
     getNpcAIState:id=>id===10?{isHuman:true,profileId:7,lifeGeneration:2}:null,
     getDescFromId:()=> '10',getIdFromDesc:()=>10,getActorRuntimeIdentity:()=> '41',
@@ -160,7 +161,7 @@ function offlineRecord(id) {
       if(stage==='throw')throw Error('notification after committed credit');
       return true;
     }
-  };
+  });
   const transfer=createNativeMerchantTransfer(mp);
   const make=()=>createSettlement({purses:trade.purses,transfer,world:'dev:test-ledger'});
   let settle=make();

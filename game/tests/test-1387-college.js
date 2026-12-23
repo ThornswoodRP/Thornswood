@@ -35,6 +35,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO = path.join(__dirname, '..', '..');
 const SRC = process.env.GM || path.join(REPO, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
@@ -143,7 +144,7 @@ function server(store, opts) {
   const made = {};
   let clock = opts.clock || 1800000000000;
   const learned = opts.learned || {};   // actor id -> [spell desc] the engine holds
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function (name, how) { made[name] = how; },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return []; }
@@ -167,7 +168,7 @@ function server(store, opts) {
       if (fn === 'AddSpell') { if (list.indexOf(args[0].desc) === -1) { list.push(args[0].desc); } learned[who] = list; return true; }
       return undefined;
     }
-  };
+  });
   const FakeDate = function () { return new Date(clock); };
   FakeDate.now = function () { return clock; };
   const ctx = {

@@ -24,6 +24,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
@@ -62,14 +63,14 @@ if (!(RULES && CHARACTER && MANEUVERS && NEEDS_WOVEN)) { done(); } else {
 // ------------------------------------------------------------ A. the pick --
 const store = {};
 const said = [];
-const mpA = {
+const mpA = standInEngine({
   makeProperty: function () { },
   get: function (id, key) {
     const p = store[id] || {};
     return Object.prototype.hasOwnProperty.call(p, key) ? JSON.parse(p[key]) : undefined;
   },
   set: function (id, key, value) { (store[id] = store[id] || {})[key] = JSON.stringify(value); }
-};
+});
 const ctxA = {
   mp: mpA, JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, Math: Math, Date: Date,
   isFinite: isFinite, parseInt: parseInt,
@@ -187,7 +188,7 @@ function acbs(offset) { const b = Buffer.alloc(24); b.writeInt16LE(offset, 6); r
 const RECORDS = {};
 RECORDS[NORD] = { type: 'RACE', fields: [{ type: 'DATA', data: raceData(50) }] };
 RECORDS[PERSON_BASE] = { type: 'NPC_', fields: [{ type: 'ACBS', data: acbs(50) }] };
-const mpB = {
+const mpB = standInEngine({
   getNpcAIState: function(id) {
     const a=world.actors.get(id);
     return a ? {isHuman:a.pid>0,profileId:a.pid,lifeGeneration:a.life || 0,runtimeLifeIdentity:String(1+(a.body || 0))} : null;
@@ -234,7 +235,7 @@ const mpB = {
     }
     return null;
   }
-};
+});
 const states = new Map();
 const party = { leader: 1, members: [] };
 const boxB = {

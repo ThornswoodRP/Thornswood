@@ -28,6 +28,7 @@ const path = require('path');
 const vm = require('vm');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
+const standInEngine = require('./stand-in-engine');
 
 const ROOT = path.join(__dirname, '..');
 const GM = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
@@ -91,7 +92,7 @@ function world() {
 }
 
 function load(w) {
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return w.online.slice(); }
       if (key === 'profileId') { return w.pid[id]; }
@@ -118,7 +119,7 @@ function load(w) {
     callPapyrusFunction: function (kind, cls, fn, self) { (w.papyrus = w.papyrus || []).push(fn); },
     getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
     destroyActor: function (id) { (w.destroyed = w.destroyed || []).push(id); }
-  };
+  });
   const http = {
     request: function (opts, cb) {
       const req = {

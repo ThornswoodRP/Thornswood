@@ -45,6 +45,7 @@ const os = require('os');
 const path = require('path');
 const siteFiles = require('./site-files');
 const botPython = require('./bot-python');
+const standInEngine = require('./stand-in-engine');
 
 const GM = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const SITE = path.join(REPO_DIR, 'site', 'server.js');
@@ -96,7 +97,7 @@ const STAFF = { 12: true, 13: true };
 const prayerViews = new Map();
 let shrineInReach = true;
 const properties = {};
-const fakeMp = {
+const fakeMp = standInEngine({
   makeProperty(name, options) { properties[name] = options; },
   set(id, property, value) { if (property === 'thornswoodShrinePrayer') prayerViews.set(id, value); },
   get(id, prop) {
@@ -109,7 +110,7 @@ const fakeMp = {
     if (prop === 'worldOrCellDesc') return a.cell;
     return undefined;
   }
-};
+});
 
 // The block, loaded into a context of its own so its globalThis is ours.
 const g = {};

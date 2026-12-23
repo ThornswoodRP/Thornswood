@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const source = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(process.argv[2] || path.join(__dirname,'../../game/gamemode.js'),'utf8'));
 function fn(name,optional = false) {
   const match = source.match(new RegExp('^function '+name+'\\([^\\r\\n]*\\)[\\s\\S]*?^\\}','m'));
@@ -38,6 +39,7 @@ assert.ok(advancedBody,'The hunt table holds an advanced body of Skyrim\'s own')
 const stockProperty = 'thornswoodResourceStock';
 class MemoryMp {
   constructor() {
+    standInEngine(this, { without: ['getNpcAIState'] });
     this.values = new Map(); this.missing = new Set(); this.inventoryWrites = 0;
     this.failStockWrite = false; this.failInventoryWrite = false;
     for(const id of [1,2,3,4]) {

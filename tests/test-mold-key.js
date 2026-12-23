@@ -36,6 +36,7 @@
 const REPO_DIR = require('path').join(__dirname, '..'); // the tests are in tests\, the repository is one folder up
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 
@@ -645,7 +646,7 @@ function engine(opt) {
       return e.baseId === ids[MOLD_DESC] && e.name === label;
     }).length;
   };
-  E.mp = {
+  E.mp = standInEngine({
     getIdFromDesc: function (d) {
       if (!Object.prototype.hasOwnProperty.call(ids, d)) { throw new Error('no such file'); }
       return ids[d];
@@ -695,7 +696,7 @@ function engine(opt) {
       found.forEach(function (id) { arr.push(id); });
       return arr;
     }
-  };
+  });
   E.native = require('./mold-inventory-fixture')(E);
   return E;
 }

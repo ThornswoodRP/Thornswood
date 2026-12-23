@@ -13,6 +13,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const root = path.join(__dirname, '..', '..');
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(root, 'game', 'gamemode.js'), 'utf8')).replace(/\r/g, '');
@@ -133,7 +134,7 @@ RECORDS[AREA] = { type: 'SPEL', fields: [{ type: 'SPIT', data: spitTyped(130, 1,
 RECORDS[BREATH] = { type: 'SPEL', fields: [{ type: 'SPIT', data: spitTyped(0, 1, 2) },
   { type: 'EFID', data: bytes(MGEF_HURT, 0) }, { type: 'EFIT', data: efit(50, 0) }] };
 
-const mpFake = {
+const mpFake = standInEngine({
   getActorRuntimeIdentity: function(id) {
     const a=world.actors.get(id);
     if (!a) throw new Error('no actor');
@@ -197,7 +198,7 @@ const mpFake = {
     }
     return null;
   }
-};
+});
 
 const states = new Map();
 function makeBox() {
@@ -366,7 +367,7 @@ later(DAY + 1000);
   const asked = [], written = [];
   const ybox = {
     guard: function (n, fn) { return fn; },
-    mp: { set: function (id, prop, v) { written.push(prop + ' ' + id.toString(16) + ' ' + v); } },
+    mp: standInEngine({ set: function (id, prop, v) { written.push(prop + ' ' + id.toString(16) + ' ' + v); } }),
     __thornswoodPerks: { cheatDeath: function (id) { asked.push(id.toString(16)); return id === VIT ? 0.25 : 0; } }
   };
   ybox.globalThis = ybox;

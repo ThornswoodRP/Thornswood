@@ -38,6 +38,7 @@
 const REPO_DIR = require('path').join(__dirname, '..'); // the tests are in tests\, the repository is one folder up
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('./stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 // The fork is the engine/skymp submodule (scripts/release/Where.ps1 has the
 // same rule; the old folder outside the repository went on 28 September).
@@ -483,7 +484,7 @@ function world(opts) {
   descs[ORE] = '71cf3:Skyrim.esm';
   descs[GOLD] = 'f:Skyrim.esm';
 
-  const mp = {
+  const mp = standInEngine({
     get: function (id, prop) {
       if (opts.everyReadThrows) { throw new Error('no such reference'); }
       if (!Object.prototype.hasOwnProperty.call(refs, id)) { throw new Error('no reference ' + id); }
@@ -494,7 +495,7 @@ function world(opts) {
       return descs[id] || '';
     },
     set: function () { writes.push(Array.prototype.slice.call(arguments)); }
-  };
+  });
   const fakeLog = function () {
     if (opts.logThrows) { throw new Error('disk full'); }
     lines.push(Array.prototype.slice.call(arguments).join(' '));

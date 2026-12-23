@@ -35,6 +35,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const siteFiles = require('./site-files');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const ROOT = path.join(__dirname, '..');
 function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8').split(CR).join(''); }
@@ -130,7 +131,7 @@ function rig(settings, keep) {
   box.setTimeout = function (fn) { r.timers.push(fn); return r.timers.length; };
   box.setInterval = function (fn) { r.interval = fn; return 1; };
   box.clearInterval = function () { };
-  box.mp = {
+  box.mp = standInEngine({
     getServerSettings: function () { return settings; },
     getUserByActor: function (actorId) {
       for (let i = 0; i < r.online.length; i++) { if (r.online[i].actorId === actorId) { return actorId - ACTOR; } }
@@ -142,7 +143,7 @@ function rig(settings, keep) {
       throw new Error('no such actor');
     },
     kick: function (userId) { r.kicked.push(userId); }
-  };
+  });
   box.__thornswoodToProfile = function (p, text) { r.told.push({ p: p, text: text }); };
   box.__thornswoodSayLine = function (p, what) { r.lines.push({ p: p, what: JSON.parse(JSON.stringify(what)) }); };
   box.__thornswoodHoldsStaffRole = function (p) { return !!r.staff[p]; };

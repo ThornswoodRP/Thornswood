@@ -27,6 +27,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(process.env.GM || path.join(REPO, 'game', 'gamemode.js'), 'utf8')).split(CR).join('');
@@ -106,7 +107,7 @@ function inDir(f) {
   try { return f(); } finally { process.chdir(was); }
 }
 
-const mp = {
+const mp = standInEngine({
   makeProperty: function (name, opts) { made[name] = opts; },
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -121,7 +122,7 @@ const mp = {
   getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
   lookupEspmRecordById: function () { return null; },
   getNeighborsByPosition: function () { return []; }
-};
+});
 const ctx = {
   console: { log: function () { }, error: function () { } }, require: require, mp: mp, Date: FakeDate,
   BUILDING_BY_DOOR: {}, BUILDING_CODE: {}, BUILDING_NAME: BUILDING_NAME, WAY_OUT: {}, BENCH_BY_BASE: {}, idOf: idOf,

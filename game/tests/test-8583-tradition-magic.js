@@ -33,6 +33,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO = path.join(__dirname, '..', '..');
 const SRC = process.env.GM || path.join(REPO, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
@@ -96,7 +97,7 @@ const said = [];
 const learned = {};   // actor desc -> [spell desc] the engine holds
 const factions = {};  // pid -> [Leader role] of the faction books they are in
 function actorDesc(id) { return 'actor' + Number(id).toString(16) + ':Runtime'; }
-const mp = {
+const mp = standInEngine({
   makeProperty: function () { },
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return []; }
@@ -119,7 +120,7 @@ const mp = {
     if (fn === 'AddSpell') { if (list.indexOf(args[0].desc) === -1) { list.push(args[0].desc); } learned[who] = list; return true; }
     return undefined;
   }
-};
+});
 const ctx = {
   mp: mp, JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, Math: Math, Date: Date,
   isFinite: isFinite, parseInt: parseInt, Infinity: Infinity, RegExp: RegExp, Error: Error,

@@ -48,6 +48,7 @@ const observedOfferVersion = require('./fixtures/trade-version');
 const REPO_DIR = require('path').join(__dirname, '..'); // the tests are in tests\, the repository is one folder up
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('./stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const RECIPES = process.env.RECIPES || path.join(REPO_DIR, 'game', 'data', 'recipes.json');
 const CR = String.fromCharCode(13);
@@ -91,7 +92,7 @@ function goldIn(pack) {
   pack without ever writing it, and pass tests the server would fail.
 */
 function fakeMp(store, extra) {
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       const row = store[id];
@@ -112,7 +113,7 @@ function fakeMp(store, extra) {
       return true;
     },
     lookupEspmRecordById: function () { return null; }
-  };
+  });
   for (const k in (extra || {})) { mp[k] = extra[k]; }
   return mp;
 }

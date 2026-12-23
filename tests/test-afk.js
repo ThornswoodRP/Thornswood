@@ -36,6 +36,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const MENU_PHASE = require('./fixtures/menu-phase.js');  // setMenuPhase, #4616
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const ROOT = path.join(__dirname, '..');
 function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8').split(CR).join(''); }
@@ -341,7 +342,7 @@ function server(settings) {
     setTimeout: function (fn) { r.timers.push(fn); return r.timers.length; },
     setInterval: function (fn, ms) { r.intervals.push({ fn: fn, ms: ms }); return r.intervals.length; },
     clearInterval: function () { },
-    mp: {
+    mp: standInEngine({
       getServerSettings: function () { return settings; },
       getUserByActor: function (actorId) {
         for (let i = 0; i < r.online.length; i++) { if (r.online[i].actorId === actorId) { return actorId - ACTOR; } }
@@ -359,7 +360,7 @@ function server(settings) {
         return null;
       },
       kick: function (userId) { r.kicked.push(userId); }
-    },
+    }),
     __thornswoodToProfile: function (p, text) { r.told.push({ p: p, text: text }); },
     __thornswoodSayLine: function (p, what) {
       r.lines.push({ p: p, what: JSON.parse(JSON.stringify(what)) });

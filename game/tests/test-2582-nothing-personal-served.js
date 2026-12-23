@@ -29,6 +29,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 const GAME = process.env.GAME_DIR || path.join(ROOT, 'game');
@@ -149,7 +150,7 @@ try {
     require: n => n === 'fs' ? io : path,
     log: (...a) => logged.push(a.join(' ')),
     setInterval: () => 7, clearInterval: () => { },
-    mp: { get: (id, k) => k === 'onlinePlayers' ? Object.keys(online).map(Number) : (k === 'profileId' ? id : null) },
+    mp: standInEngine({ get: (id, k) => k === 'onlinePlayers' ? Object.keys(online).map(Number) : (k === 'profileId' ? id : null) }),
     __thornswoodSocial: {
       profileOf: id => id, nameOfPerson: id => online[id] || 'somebody',
       findPerson: () => ({ actorId: 2, why: '' }), push: () => { }

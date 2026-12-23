@@ -31,6 +31,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 
 const REPO = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
@@ -81,7 +82,7 @@ function boot(dir) {
     console: { log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); } },
     require: function (m) { return m === 'fs' ? shimFs : require(m); },
     Date: Date, JSON: JSON, Math: Math, Number: Number, String: String, Array: Array, Object: Object,
-    mp: {
+    mp: standInEngine({
       get: function (id, key) {
         const p = PEOPLE[id];
         if (!p) { throw new Error('no such actor'); }
@@ -90,7 +91,7 @@ function boot(dir) {
         if (key === 'profileId') { return p.pid; }
         return null;
       }
-    },
+    }),
     __thornswoodSocial: {
       // As the real one: the look prompt hands over the form id in hex.
       findPerson: function (want) {

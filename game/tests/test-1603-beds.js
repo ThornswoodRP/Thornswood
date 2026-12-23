@@ -30,6 +30,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const SRC = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
@@ -250,7 +251,7 @@ const FIRE_SPOTS = { reach: 300, inside: 90, items: {} };
 function needsRig() {
   const store = {};
   const g = {};
-  const fake = {
+  const fake = standInEngine({
     makeProperty: function () { },
     get: function (id, key) { if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
       if (key === 'worldOrCellDesc') { return refs[id] ? refs[id].worldOrCellDesc : ''; }
@@ -258,7 +259,7 @@ function needsRig() {
       return store[id];
     },
     set: function (id, key, v) { store[id] = v; }
-  };
+  });
   const fn = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'FIRE_SPOTS', 'WORLDSPACES', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
   // The load order's worldspaces (#7805): Tamriel, the tundra.
@@ -267,7 +268,7 @@ function needsRig() {
 }
 
 function boot(needs) {
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -281,7 +282,7 @@ function boot(needs) {
     },
     getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
     lookupEspmRecordById: function (id) { return RECORDS[id] || null; }
-  };
+  });
   const box = {
     console: { log: function () { } }, require: require, mp: mp, Date: FakeDate,
     BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_CODE: {}, BUILDING_NAME: BUILDING_NAME, WAY_OUT: {},

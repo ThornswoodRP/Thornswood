@@ -38,6 +38,7 @@ const path = require('path');
 const { Readable } = require('node:stream');
 const vm = require('vm');
 const siteFiles = require('./site-files');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const site = siteFiles.source();
@@ -453,9 +454,9 @@ function siteWith(opts) {
       require: function (m) { if (m === 'fs') { return fakeFs; } if (m === 'path') { return path; } if (m === 'https') { return fakeHttps; } return {}; },
       Buffer: Buffer, Date: Date, Math: Math, Number: Number, String: String, Array: Array, Object: Object, JSON: JSON, URL: URL,
       setTimeout: function () { return 1; }, setInterval: function () { return 1; }, clearInterval: function () { }, clearTimeout: function () { },
-      mp: { getServerSettings: function () { return {}; }, get: function () { return []; }, kick: function () { },
+      mp: standInEngine({ getServerSettings: function () { return {}; }, get: function () { return []; }, kick: function () { },
             // The engine's whole-file write (#2740), onto the fake disk.
-            writeFileWhole: function (p, s) { fakeFs.writeFileSync(p, s); } }
+            writeFileWhole: function (p, s) { fakeFs.writeFileSync(p, s); } })
     };
     box.globalThis = box;
     box.__thornswoodPassTrusts = function (pid) { return !!trusted[pid]; };
@@ -545,7 +546,7 @@ function siteWith(opts) {
       refs[p.a] = { profileId: p.pid, appearance: { name: p.name }, worldOrCellDesc: '3c:Skyrim.esm', pos: [50, 0, 0],
                     inventory: { entries: [{ baseId: GOLD, count: 100 }] } };
     });
-    const mp = {
+    const mp = standInEngine({
       makeProperty: function () { },
       get: function (id, key) {
         if (id === 0 && key === 'onlinePlayers') { return PEOPLE.map(function (p) { return p.a; }); }
@@ -557,7 +558,7 @@ function siteWith(opts) {
       getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
       lookupEspmRecordById: function () { return null; },
       getNeighborsByPosition: function () { return []; }
-    };
+    });
     const logged = [];
     const box = {
       console: { log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); } },

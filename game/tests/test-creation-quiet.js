@@ -36,6 +36,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const CR = String.fromCharCode(13);
 function read(p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); }
@@ -91,7 +92,7 @@ function world(opts) {
   const guarded = {};
   const said = [];
   const online = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function (name, o) { made[name] = o; },
     getDescFromId: function () { return ''; },
     get: function (id, key) {
@@ -104,7 +105,7 @@ function world(opts) {
       if (!props[id]) { props[id] = {}; }
       props[id][key] = JSON.parse(JSON.stringify(v));
     }
-  };
+  });
   const FakeDate = { now: function () { return clock.now; } };
   const g = {};
 

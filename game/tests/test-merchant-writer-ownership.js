@@ -3,6 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const source=fs.readFileSync(path.join(__dirname,'../../game/gamemode.js'),'utf8');
 const block=source.slice(source.indexOf('// NPC MERCHANT PURSES BEGIN'),source.indexOf('// NPC MERCHANT PURSES END'));
 function fixture(){
@@ -11,8 +12,8 @@ function fixture(){
  const clone=x=>JSON.parse(JSON.stringify(x));
  const storage={namespace:'dev:private/merchant-ledger.json',durable:true,load:()=>clone(saved),save(doc){saved=clone(doc);return true;}};
  const props=new Map();
- const api={makeProperty(){},getIdFromDesc:desc=>Number(desc.split(':')[0]),getNpcAIState(){reads();return {isHuman:false};},
-  get:(id,key)=>key==='baseDesc'?'a:Skyrim.esm':props.get(id),set:(id,key,value)=>props.set(id,clone(value))};
+ const api=standInEngine({makeProperty(){},getIdFromDesc:desc=>Number(desc.split(':')[0]),getNpcAIState(){reads();return {isHuman:false};},
+  get:(id,key)=>key==='baseDesc'?'a:Skyrim.esm':props.get(id),set:(id,key,value)=>props.set(id,clone(value))});
  const data={keep:[1,2].map(id=>[id+':Skyrim.esm','a:Skyrim.esm',null,null,null,null,'trader'])};
  const create=(store=storage)=>ctx.createNpcMerchantPurses(api,data,store);
  const first=create();first.prepare(1);first.prepare(2);

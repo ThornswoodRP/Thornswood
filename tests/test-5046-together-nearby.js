@@ -17,6 +17,7 @@ const path = require('path');
 const vm = require('vm');
 
 const src = require('./gamemode-tables.js').joined(fs.readFileSync(path.join(__dirname, '..', 'game', 'gamemode.js'), 'utf8')).split(String.fromCharCode(13)).join('');
+const standInEngine = require('./stand-in-engine');
 let pass = 0, fail = 0;
 function yes(what, cond) {
   if (cond) { pass++; console.log('PASS  ' + what); } else { fail++; console.log('FAIL  ' + what); }
@@ -44,7 +45,7 @@ yes('bardNear no longer compares the cell description alone', !!bard && bard.ind
 const TAMRIEL = '3c:Skyrim.esm', INN = '1605e:Skyrim.esm';
 const store = {};
 const online = [];
-const mp = {
+const mp = standInEngine({
   makeProperty: function () { },
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -52,7 +53,7 @@ const mp = {
     return Object.prototype.hasOwnProperty.call(p, key) ? JSON.parse(p[key]) : undefined;
   },
   set: function (id, key, value) { (store[id] = store[id] || {})[key] = JSON.stringify(value); }
-};
+});
 const credited = [];
 const ctx = {
   mp: mp, JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, Math: Math, Date: Date,

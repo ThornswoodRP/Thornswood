@@ -38,6 +38,7 @@ const vm = require('vm');
 const { spawnSync } = require('child_process');
 const T = require('../../game/trade-cargo.js');
 const D = require('../../game/trade-ship-dock.js');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO = path.join(__dirname, '..', '..');
 let pass = 0, fail = 0;
@@ -216,7 +217,7 @@ try {
       __thornswoodIsStaff: function (pid) { return pid === 5005; },
       __thornswoodIsAdmin: function () { return false; },
       __thornswoodIsCompany: function (pid) { return pid === 5001; },
-      mp: {
+      mp: standInEngine({
         // The engine's pack entry converter (#6245): this fake keeps no load order.
         ...PACK_IDS,
         getServerSettings: function () { return { privDir: 'private', thornswoodTradeShips: true }; },
@@ -229,7 +230,7 @@ try {
         getDescFromId: function (id) { return (id >>> 0).toString(16) + ':Skyrim.esm'; },
         getIdFromDesc: function (d) { return parseInt(String(d).split(':')[0], 16); },
         makeProperty: function () { }
-      }
+      })
     };
     if (opt.company !== false) { box.__thornswoodCompany = companyRule(opt.calls); }
     if (opt.property) { box.__thornswoodProperty = opt.property; }

@@ -25,6 +25,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(ROOT, 'game', 'gamemode.js'), 'utf8')).split(CR).join('');
@@ -61,7 +62,7 @@ function rig() {
   // and where each person stands from it.
   const FIRE_SPOTS = { reach: 300, inside: 90, items: { '100:Test.esm': [[0, 0, 0, 1, 0]] } };
   const at = {};
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return []; }
@@ -81,7 +82,7 @@ function rig() {
       }
       store[id] = JSON.parse(JSON.stringify(v));
     }
-  };
+  });
   function count(id, b) { return (inv[id] && inv[id][b]) || 0; }
   function addItem(id, desc, n) { const b = idOf(desc); if (!b) { return false; } inv[id] = inv[id] || {}; inv[id][b] = count(id, b) + n; return true; }
   function takeItemById(id, b, n) { if (count(id, b) < n) { return false; } inv[id][b] -= n; return true; }

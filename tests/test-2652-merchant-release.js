@@ -45,6 +45,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const crypto = require('crypto');
+const standInEngine = require('./stand-in-engine');
 
 const REPO = path.join(__dirname, '..');
 const gm = fs.readFileSync(path.join(REPO, 'game', 'gamemode.js'), 'utf8').split(String.fromCharCode(13)).join('');
@@ -151,7 +152,7 @@ function open(dir, opt) {
   // The world the release block asks whether a listed id is held now: the
   // listed characters' forms are gone, which the engine says in its own words
   // (WorldState::GetFormAt, #5036).
-  box.mp = { get: function (id) { throw new Error('Form with id 0x' + (Number(id) >>> 0).toString(16) + " doesn't exist"); } };
+  box.mp = standInEngine({ get: function (id) { throw new Error('Form with id 0x' + (Number(id) >>> 0).toString(16) + " doesn't exist"); } });
   box.globalThis = box;
   vm.createContext(box);
   vm.runInContext(purseSrc, box, { filename: 'gamemode.js (purses)' });
@@ -164,7 +165,7 @@ function open(dir, opt) {
   };
   let storage = box.createPrivateMerchantLedger(fs, path, settings, REF, writer);
   if (opt.failSave) { const real = storage; storage = Object.assign({}, real, { save: function () { throw new Error('rename denied'); } }); }
-  const api = {
+  const api = standInEngine({
     makeProperty: function () { }, getIdFromDesc: function (d) { return { '9:Skyrim.esm': 9, '8:Skyrim.esm': 8, '7:Skyrim.esm': 7, '6:Skyrim.esm': 6 }[d] || 0; },
     getNpcAIState: function () { return { isHuman: false }; },
     get: function (id, k) { return k === 'baseDesc' ? BASE : mirror.get(id); },
@@ -172,7 +173,7 @@ function open(dir, opt) {
       if (opt.failSet === id) { throw new Error('the copy could not be written'); }
       mirror.set(id, JSON.parse(JSON.stringify(v)));
     }
-  };
+  });
   const data = { keep: REF.slice(0, 3).map(function (r) { return [r, BASE, null, null, null, null, 'trader']; }), merchantHistory: REF.map(function (r) { return [r, BASE]; }) };
   const purses = box.createNpcMerchantPurses(api, data, storage);
   return { box: box, purses: purses, logged: logged, mirror: mirror };

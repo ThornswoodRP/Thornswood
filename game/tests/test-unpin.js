@@ -28,6 +28,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..'); // the tests are i
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
@@ -131,7 +132,7 @@ function engine(startGold) {
   });
   let at = 'whiterun';
   return {
-    mp: {
+    mp: standInEngine({
       get: function (actor, key) {
         // All three are in the world, for the tick that pays what is owed (#4258).
         if (actor === 0 && key === 'onlinePlayers') { return [ALICE, BOB, CYRUS].map(function (p) { return p.actor; }); }
@@ -148,7 +149,7 @@ function engine(startGold) {
       set: function (actor, key, v) {
         if (key === 'inventory') { packs[actor] = v.entries; }
       }
-    },
+    }),
     boardHere: function () { return at; },
     standAt: function (hold) { at = hold; },
     gold: function (p) {

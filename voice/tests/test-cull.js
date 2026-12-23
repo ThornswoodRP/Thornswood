@@ -34,6 +34,7 @@ const crypto = require('crypto');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const SERVER = process.env.VOICE_SERVER || path.join(__dirname, '..', 'voice-server.js');
 const GM = process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
@@ -131,7 +132,7 @@ yes('the voice feed block is in the gamemode', !!feed);
 const g = {};
 const store = {};
 for (const p of people) { store[p.actor] = p; }
-const mp = {
+const mp = standInEngine({
   makeProperty: function () { },
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return people.map(p => p.actor); }
@@ -147,7 +148,7 @@ const mp = {
     return r[key];
   },
   set: function (id, key, v) { if (store[id]) { store[id][key] = v; } }
-};
+});
 
 new Function(
   'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',

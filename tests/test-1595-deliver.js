@@ -28,6 +28,7 @@ const REPO_DIR = require('path').join(__dirname, '..');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(path.join(REPO_DIR, p), 'utf8').split(CR).join(''); };
 const gm = process.env.GM ? fs.readFileSync(process.env.GM, 'utf8').split(CR).join('') : read('game/gamemode.js');
@@ -124,7 +125,7 @@ function world() {
     gold: function (p) {
       return people[p.actor].pack.reduce(function (s, e) { return s + (e.baseId === GOLD ? e.count : 0); }, 0);
     },
-    mp: {
+    mp: standInEngine({
       makeProperty: function () { },
       get: function (id, key) {
         if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -142,7 +143,7 @@ function world() {
         if (key === 'inventory') { people[id].pack = JSON.parse(JSON.stringify(v.entries)); return; }
         props[id + ':' + key] = JSON.stringify(v);
       }
-    }
+    })
   };
   // A post takes out of the pack through packFirst, with receipts (#4901).
   PACK_FIRST.receipts(w.mp);

@@ -26,6 +26,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const T = require('../../tests/gamemode-tables.js');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO_DIR = process.env.REPO_DIR || path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
@@ -292,7 +293,7 @@ function engine(myPos) {
   forms[CHAIR] = { worldOrCellDesc: CELL, pos: [50, 0, 0], baseDesc: 'chair:Skyrim.esm' };
   const e = {
     forms: forms, asked: 0, props: {},
-    mp: {
+    mp: standInEngine({
       makeProperty: function () {},
       get: function (id, k) { return forms[id] ? forms[id][k] : undefined; },
       set: function (id, k, v) { if (!forms[id]) { forms[id] = {}; } forms[id][k] = JSON.parse(JSON.stringify(v)); },
@@ -303,7 +304,7 @@ function engine(myPos) {
       },
       getDescFromId: function (id) { return DESC[id] || ''; },
       lookupEspmRecordById: function (id) { return RECORDS[id] ? { record: RECORDS[id] } : null; }
-    }
+    })
   };
   return e;
 }

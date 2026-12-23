@@ -24,6 +24,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 const REPO = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
 const read = (p) => fs.readFileSync(path.join(REPO, p), 'utf8').split(CR).join('');
@@ -83,7 +84,7 @@ function server(store, gone) {
   store = store || {};
   gone = gone || {};
   const said = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () {},
     get: function (id, prop) {
       if (prop === 'profileId') { return id === NPC ? 0 : 7; }
@@ -100,10 +101,10 @@ function server(store, gone) {
         toGlobalRecordId: function (local) { return local; }
       };
     }
-  };
+  });
   const T = {};
   new Function('T', 'mp', 'log', 'globalThis', 'holdsPerk', listsSrc + '\nT.MIXTURES = MIXTURES;')(
-    T, { makeProperty: function () {} }, function () {}, {}, function () { return false; });
+    T, standInEngine({ makeProperty: function () {} }), function () {}, {}, function () { return false; });
   const box = {
     console: { log: function () {} }, mp: mp, MIXTURES: T.MIXTURES,
     say: function (id, line) { said.push([id, line]); },

@@ -28,6 +28,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const T = require('../../game/trade-cargo.js');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO = path.join(__dirname, '..', '..');
 let pass = 0, fail = 0;
@@ -103,7 +104,7 @@ const box = {
     terms: function () { return { charter: 'company' }; },
     mayCharter: function (who) { return who.company === true; }
   },
-  mp: {
+  mp: standInEngine({
     // The engine's pack entry converter (#6245): this fake keeps no load order.
     ...PACK_IDS,
     getServerSettings: function () { return { privDir: 'private', thornswoodTradeShips: true }; },
@@ -116,7 +117,7 @@ const box = {
     getDescFromId: function (id) { return (id >>> 0).toString(16) + ':Skyrim.esm'; },
     getIdFromDesc: function (d) { return parseInt(String(d).split(':')[0], 16); },
     makeProperty: function () { }
-  }
+  })
 };
 // A load takes out of the pack through packFirst, with the engine's receipts (#5908).
 if (box.mp) { box.mp = require('../../tests/fixtures/pack-first').receipts(box.mp); box.__thornswoodMerchantTrade = { withQuestInventoryMutation: box.mp.admitPackDebit }; }
@@ -226,7 +227,7 @@ try {
     __thornswoodIsStaff: function () { return false; },
     __thornswoodIsAdmin: function () { return false; },
     __thornswoodToProfile: function () { },
-    mp: {
+    mp: standInEngine({
       // The engine's pack entry converter (#6245): this fake keeps no load order.
       ...PACK_IDS,
       getServerSettings: function () { return { privDir: 'private' }; },
@@ -239,7 +240,7 @@ try {
       getDescFromId: function (id) { return (id >>> 0).toString(16) + ':Skyrim.esm'; },
       getIdFromDesc: function (d) { return parseInt(String(d).split(':')[0], 16); },
       makeProperty: function () { }
-    }
+    })
   };
   // A load takes out of the pack through packFirst, with the engine's receipts (#5908).
   cbox.mp = require('../../tests/fixtures/pack-first').receipts(cbox.mp);

@@ -1,6 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {createRequire}=require('node:module');
+const standInEngine = require('../../tests/stand-in-engine');
 const file=path.join(__dirname,'test-1621-quest-state.js'),fixture=fs.readFileSync(file,'utf8');
 const realm={require:createRequire(file),__dirname,console:{log(){}},Buffer};
 vm.runInNewContext(fixture.slice(0,fixture.indexOf('let w = boot();'))+
@@ -123,8 +124,8 @@ console.log('PASS longfin actual fishing path: appointed Alchemist, Master rank/
 }
 {
  const s=setup();assert.equal(s.take().ok,true);let runtime='100';
- s.w.ctx.__runtimeIdentityApi={getActorRuntimeIdentity:()=>runtime,getDescFromId:()=> '1f4',
-  getNpcAIState:()=>({isHuman:true,profileId:500,lifeGeneration:0})};
+ s.w.ctx.__runtimeIdentityApi=standInEngine({getActorRuntimeIdentity:()=>runtime,getDescFromId:()=> '1f4',
+  getNpcAIState:()=>({isHuman:true,profileId:500,lifeGeneration:0})});
  s.w.ctx.__questRankRead=()=>{runtime='101';return {v:1,cls:'fisher',ranks:{fisher:'master'}};};
  assert.match(s.fish(),/unavailable|Master/);assert.equal(h.have(500,item),0);assert.equal(s.stock.left(6000),0);
  assert.equal(h.form(500).props.thornswoodQuests.open.longfin.drawn,0);

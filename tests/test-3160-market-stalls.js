@@ -22,6 +22,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const gm = require('./gamemode-tables.js').joined(read(path.join(REPO_DIR, 'game', 'gamemode.js')));
@@ -158,7 +159,7 @@ const dataLines = [];
 // A pack that will not take a write: the id, after skip writes to it go through.
 let failPack = null;
 function makeMp() {
-  return {
+  return standInEngine({
     // The engine's pack entry converter (#6245): this fake keeps no load order.
     ...require('./fixtures/pack-ids-engine'),
     makeProperty: function () { },
@@ -180,7 +181,7 @@ function makeMp() {
     getIdFromDesc: function (d) { return parseInt(String(d).split(':')[0], 16); },
     lookupEspmRecordById: function () { return null; },
     getNeighborsByPosition: function () { return []; }
-  };
+  });
 }
 // What the page sends back for an item: the view's word for it (#6245).
 function w(id) { return encodeURIComponent(id.toString(16) + ':Skyrim.esm'); }

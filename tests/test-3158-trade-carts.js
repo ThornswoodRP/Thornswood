@@ -39,6 +39,7 @@ const { spawnSync } = require('child_process');
 const T = require('../game/trade-cargo.js');
 const D = require('../game/trade-ship-dock.js');
 const K = require('../game/trade-carts.js');
+const standInEngine = require('./stand-in-engine');
 
 const REPO = path.join(__dirname, '..');
 let pass = 0, fail = 0;
@@ -179,7 +180,7 @@ try {
   const CARGO_BEFORE = 0x01000812, CARGO_AFTER = 0x02000812;
 
   function cargoForms(formId, forgotten = false) {
-    return {
+    return standInEngine({
       encodeInventory: function (inv) {
         return { entries: inv.entries.map(function (entry) {
           const stable = { ...entry };
@@ -204,7 +205,7 @@ try {
           return [runtime];
         }) };
       }
-    };
+    });
   }
 
   function start(dir, opt) {
@@ -243,7 +244,7 @@ try {
       __thornswoodIsAdmin: function () { return false; },
       __thornswoodToProfile: function (pid, text) { told.push({ pid: pid, text: text }); },
       sayTargeted: function (actor, text) { told.push({ pid: PID[actor], text: text }); return Promise.resolve('accepted'); },
-      mp: {
+      mp: standInEngine({
         ...(opt.cargoForms || PACK_IDS),
         getServerSettings: function () { return settings; },
         get: function (id, k) {
@@ -259,7 +260,7 @@ try {
           return p.length > 1 ? parseInt(p[0], 16) : (0xff000000 + parseInt(p[0], 16)) >>> 0;
         },
         makeProperty: function () { }
-      }
+      })
     };
     // The engine's inventory receipts, with a save that keeps up with every write (#5908).
     box.mp = require('./fixtures/pack-first').receipts(box.mp);

@@ -45,6 +45,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 
 const ROOT = path.join(__dirname, '..');
 const GM = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
@@ -111,7 +112,7 @@ function load() {
     anim: {}, dead: {}, creating: {},
     set: [], said: [], logged: [], records: [], queue: [], timers: []
   };
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return w.online.slice(); }
       if (w.online.indexOf(id) < 0 && key === 'profileId') { throw new Error('no such actor'); }
@@ -137,7 +138,7 @@ function load() {
     place: function () { return 0; },
     makeProperty: function () { },
     callPapyrusFunction: function () { }
-  };
+  });
   const http = {
     request: function (opts, cb) {
       const req = {

@@ -20,6 +20,7 @@
 const REPO_DIR = require('path').join(__dirname, '..');
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 function read(...bits) { return fs.readFileSync(path.join(REPO_DIR, ...bits), 'utf8').split(CR).join(''); }
 const src = require('./gamemode-tables.js').joined(read('game', 'gamemode.js'));
@@ -193,7 +194,7 @@ function rig() {
   M.random = function () { return dice.next.length ? dice.next.shift() : 0.999; };
   const made = {};
   function ex(id) { return (extra[id] = extra[id] || { pack: [], health: 1, pos: [0, 0, 0], cell: '3c:Skyrim.esm' }); }
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function (name, opts) { made[name] = opts; },
     getDescFromId: function (id) { return 'ff' + id.toString(16) + ':Runtime'; },
     getIdFromDesc: function (desc) { return parseInt(String(desc), 16) || 0; },
@@ -215,7 +216,7 @@ function rig() {
       props[id][key] = JSON.parse(JSON.stringify(v));
     },
     callPapyrusFunction: function () { }
-  };
+  });
   function packCount(actorId, desc) {
     const id = idOf(desc);
     return ex(actorId).pack.reduce(function (n, x) { return n + (x.baseId === id ? x.count : 0); }, 0);

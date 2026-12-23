@@ -36,6 +36,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8').split(String.fromCharCode(13)).join('');
 const makePage = require('../../tests/fixtures/panel-page');
@@ -91,7 +92,7 @@ function rig(files, journalSettings, fishingSettings) {
     mkdirSync: () => {}
   };
   box.require = (name) => name === 'fs' ? fakeFs : require(name);
-  box.mp = {
+  box.mp = standInEngine({
     makeProperty: function () {},
     getServerSettings: () => ({ privDir: 'private' }),
     get: (id, key) => {
@@ -102,7 +103,7 @@ function rig(files, journalSettings, fishingSettings) {
     },
     set: (id, key, v) => { props[id + ':' + key] = JSON.parse(JSON.stringify(v)); },
     writeFileWhole: (f, text) => { if (box.failWrite) throw new Error('disk full'); files[f] = text; }
-  };
+  });
   box.setInterval = () => 0; box.clearInterval = () => {};
   box.guard = (n, f) => f; box.notify = () => {}; box.say = () => {}; box.log = () => {};
   box.WORLDSPACES = new Set(['cell:X.esm']);

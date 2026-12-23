@@ -21,6 +21,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 function read(p) { return fs.readFileSync(path.join(REPO_DIR, p), 'utf8').split(CR).join(''); }
 const gm = read('game/gamemode.js');
@@ -96,7 +97,7 @@ function rig() {
   const forms = {};
   const views = [];
   const made = {};
-  const mp = {
+  const mp = standInEngine({
     getNpcAIState: function (id) {
       const f = forms[id];
       if (!f) throw new Error('no actor ' + id);
@@ -122,7 +123,7 @@ function rig() {
       if (key === VIEW) { views.push({ id: id, v: JSON.parse(JSON.stringify(value)) }); return; }
       throw new Error('set ' + key);
     }
-  };
+  });
   const L = ledger(mp);
   const box = { mp: mp, console: { log: function () { } }, Date: { now: function () { return clock; } } };
   box.globalThis = box;

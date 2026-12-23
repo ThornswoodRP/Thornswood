@@ -33,6 +33,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const T = require('../trade-cargo.js');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO = path.join(__dirname, '..', '..');
 let pass = 0, fail = 0;
@@ -120,7 +121,7 @@ function start(dir) {
       }
       return reply === 'lost_reply' ? 'unconfirmed' : reply;
     },
-    mp: {
+    mp: standInEngine({
       ...PACK_IDS,
       getServerSettings: function () { return settings; },
       get: function (id, k) {
@@ -135,7 +136,7 @@ function start(dir) {
         return p.length > 1 ? parseInt(p[0], 16) : (0xff000000 + parseInt(p[0], 16)) >>> 0;
       },
       makeProperty: function () { }
-    }
+    })
   };
   box.mp = require('../../tests/fixtures/pack-first').receipts(box.mp);
   box.__thornswoodMerchantTrade = { withQuestInventoryMutation: box.mp.admitPackDebit };
