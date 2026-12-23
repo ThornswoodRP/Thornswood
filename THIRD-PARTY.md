@@ -267,8 +267,8 @@ needs no WebView2 Runtime on the machine.
 | Package | Version | What voice uses it for | Licence | sha256 of the .nupkg |
 |---|---|---|---|---|
 | Concentus | 2.2.3 | Opus, the voice codec, written in C# | Opus's three-clause BSD licence, the package's `LICENSE` file | `48a1a1201fac2d277c3bb7f2c1be360b4183b8cc02b9d0c99bda6a93b6492907` |
-| SharpSRTP | 0.6.0 | DTLS-SRTP: the handshake that keys each call, and the SRTP that encrypts each packet | MIT | `e90c6b2649ed71f6e0f09c6ee62bb7e4b9c260b187133af06a70f8bf5d42fc28` |
-| SharpDTLS | 0.0.2 | A DTLS dependency of SharpSRTP | MIT | `b257e9af8939e7ce7175b8aa2b79d564df28c4b2f78ec7fec87b49b24e867a68` |
+| SharpSRTP | 0.7.0 | DTLS-SRTP: the handshake that keys each call, and the SRTP that encrypts each packet | MIT | `88c16e007d5c05245db14b5b9f9ff3a3ecb1d531e09cce5181da807ce46d15cb` |
+| SharpDTLS | 0.1.0 | A DTLS dependency of SharpSRTP | MIT | `4e4e3a5b77d2216ca7867547dc3b2445e54a69f49ed3e330855284ad4b6cd23a` |
 | BouncyCastle.Cryptography | 2.7.0 | The DTLS and cipher code SharpSRTP is built on | MIT | `f091ffccab4d03993e660bace277659a79dee0972f54d7f1f4bd46d680966241` |
 
 The build takes these assemblies out of them:
@@ -276,8 +276,8 @@ The build takes these assemblies out of them:
 | File | Where it sits in the package | sha256 |
 |---|---|---|
 | `Concentus.dll` | `lib\net8.0` | `67e934432758c6418de02463cd2a582f788efd460f2aaa60d5ee08c706fd7915` |
-| `SharpSRTP.dll` | `lib\net10.0` | `5bed555309453dccec0398b7499f3bc158001d2fe515d556ab06aa2ccfe040e5` |
-| `SharpDTLS.dll` | `lib\net10.0` | `8d93adf1c2d00d53b89a4c6b502ee8b309d283c4f31a955d9d2994f55e8bcb87` |
+| `SharpSRTP.dll` | `lib\net10.0` | `8d1b178c974fa8d87cc8279959df2fc25597990e21849100a2061cae58d91035` |
+| `SharpDTLS.dll` | `lib\net10.0` | `728aefb370d7e4d688d7680f6ba6a1dd3582df277a8b1bb0e42d44a9f422b35c` |
 | `BouncyCastle.Cryptography.dll` | `lib\net6.0` | `ef92fc661e8d7ba8ec4d39a7cdfcdba41f14cb327f0d24fe79d0b5bb428899b5` |
 
 The sources from the packages’ nuspec files:
@@ -290,9 +290,9 @@ The sources from the packages’ nuspec files:
   `VoicePeer.cs` and `VoiceSession.cs` turn off Concentus's search for a
   native Opus on the machine, so the launcher runs no Opus but this one.
 - SharpSRTP, by Lukas Volf: https://github.com/jimm98y/SharpSRTP at commit
-  `4a7015bc` (in full, `4a7015bc8b1fa198bf0f25a4f46651d0022af899`).
+  `342c74c9` (in full, `342c74c95b6d1b6e4d087057adde783a4f7c9e7d`).
 - SharpDTLS, by Lukas Volf: https://github.com/jimm98y/SharpDTLS at commit
-  `2d9ce3c5` (in full, `2d9ce3c5a849f3d79fdce5545a31af9c6a996e58`).
+  `d99c5bf7` (in full, `d99c5bf78abe47057dc639df72e1c980ec142a9a`).
 - BouncyCastle.Cryptography, by the Legion of the Bouncy Castle:
   https://github.com/bcgit/bc-csharp at commit `4007498b` (in full,
   `4007498b13582d90ee1eda5d9920c324428b98b3`). SharpSRTP and SharpDTLS require
@@ -1882,7 +1882,7 @@ redistributed to you under the same terms of the general Opus license dictated a
 ## SharpSRTP licence
 
 The text of `LICENSE` in https://github.com/jimm98y/SharpSRTP at commit
-`4a7015bc`, the commit SharpSRTP 0.6.0's nuspec names.
+`342c74c9`, the commit SharpSRTP 0.7.0's nuspec names.
 
 ```
 MIT License
@@ -1910,7 +1910,8 @@ SOFTWARE.
 
 ## SharpDTLS licence
 
-The MIT licence in the SharpDTLS source at commit `2d9ce3c5`.
+The text of `LICENSE` in https://github.com/jimm98y/SharpDTLS at commit
+`d99c5bf7`, the commit SharpDTLS 0.1.0's nuspec names.
 
 ```text
 MIT License

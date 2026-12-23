@@ -25,13 +25,13 @@ sits in the launcher.
 
   SharpSRTP-LICENSE.txt
     Byte for byte LICENSE in https://github.com/jimm98y/SharpSRTP at commit
-    4a7015bc, the commit SharpSRTP 0.6.0's nuspec names (MIT), quoted in
+    342c74c9, the commit SharpSRTP 0.7.0's nuspec names (MIT), quoted in
     THIRD-PARTY.md under "SharpSRTP licence". Covers the DTLS-SRTP code
     compiled into the launcher for voice (#4823).
 
   SharpDTLS-LICENSE.txt
-    LICENSE in https://github.com/jimm98y/SharpDTLS at commit
-    2d9ce3c5, the commit named by SharpDTLS 0.0.2 (MIT). SharpSRTP
+    Byte for byte LICENSE in https://github.com/jimm98y/SharpDTLS at commit
+    d99c5bf7, the commit named by SharpDTLS 0.1.0 (MIT). SharpSRTP
     brings in this DTLS library.
 
   BouncyCastle-LICENSE.txt
