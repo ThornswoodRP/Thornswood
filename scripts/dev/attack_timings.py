@@ -700,13 +700,20 @@ def find_projects(store, projects):
                            'root': root_behaviour(craw) if craw else None}
 
 
+def behaviour_files(files):
+    """The behaviour files of a project's list: every file it lists but its
+    character files and their assets (find_projects). Most projects keep
+    them in Behaviors, the wolf's in "Behaviors Wolf", which until the trial
+    content build of 23 Dec 2026 was passed over, so the wolf, the fox and
+    the death hound had no timing and would never have swung (#8986)."""
+    return [f for f in files if not norm(f).split('\\')[0].startswith('character')]
+
+
 def attack_events(project, files):
     """{event in lower case: the event as the graphs spell it} of every
     attack event a transition in the project's behaviour files answers."""
     events = {}
-    for f in files:
-        if not norm(f).startswith('behaviors\\'):
-            continue
+    for f in behaviour_files(files):
         graph = project.behaviour(f)
         for event in graph.events if graph is not None else []:
             if event and ATTACK_EVENT.search(event) and graph.transitions(event):

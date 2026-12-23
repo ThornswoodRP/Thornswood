@@ -39,8 +39,10 @@ in the layouts read off the box's dumps on 22 Dec 2026:
   A12 with no animation data it stops and writes nothing.
   A13 it stops, naming the race, when an NPC the server keeps is of a race
       the engine would never swing for (a graph not in the animation data,
-      or none of its attacks timed), and when the population is missing or
-      names no race.
+      or none of its attacks timed) with the graph for a kept NPC's sex, and
+      when the population is missing or names no race or sex;
+  A14 a project's behaviour files are every file it lists but its character
+      files, whatever their folder is called.
 
 Read only, apart from its own temporary folder.
 """
@@ -286,8 +288,8 @@ with tempfile.TemporaryDirectory() as tmp:
         return path
 
     # The spiders are kept; the Nord is not, and its female graph has no project.
-    kept = population('kept.json', [{'race': '131f8:Skyrim.esm', 'keep': True},
-                                    {'race': '13746:Skyrim.esm', 'keep': False}])
+    kept = population('kept.json', [{'race': '131f8:Skyrim.esm', 'female': False, 'keep': True},
+                                    {'race': '13746:Skyrim.esm', 'female': True, 'keep': False}])
     r = subprocess.run([sys.executable, BUILDER, '--data', data, '--plugins', plugins_txt, '--out', out_json,
                         '--tables', tables, '--population', kept], capture_output=True, text=True)
     yes('A10 the builder ran and exited 0 (%s)' % (r.stdout + r.stderr).strip()[-400:], r.returncode == 0)
@@ -334,15 +336,23 @@ with tempfile.TemporaryDirectory() as tmp:
                             '--tables', tables, '--population', population_file], capture_output=True, text=True)
         return r.returncode == 1 and not os.path.isfile(os.path.join(tables, 'ATTACK_TIMINGS.json')), r.stdout
 
-    stopped, said = stops(population('nord.json', [{'race': '131f8:Skyrim.esm', 'keep': True},
-                                                    {'race': '13746:Skyrim.esm', 'keep': True}]))
-    yes('A13 a kept NPC of a race one of whose graphs is not in the animation data stops the build, naming it (%s)'
-        % said.strip().splitlines()[-1:], stopped and 'STOP. 1 race(s) of kept NPCs would never swing: NordRace '
+    stopped, said = stops(population('nord-men.json', [{'race': '131f8:Skyrim.esm', 'female': False, 'keep': True},
+                                                        {'race': '13746:Skyrim.esm', 'female': False, 'keep': True}]))
+    yes('A13 kept men of a race whose female graph has no project do not stop it: they swing with the male graph (%s)'
+        % said.strip().splitlines()[-1:], not stopped and 'would never swing' not in said)
+    stopped, said = stops(population('nord.json', [{'race': '131f8:Skyrim.esm', 'female': True, 'keep': True},
+                                                    {'race': '13746:Skyrim.esm', 'female': True, 'keep': True}]))
+    yes('A13 a kept woman of a race whose female graph is not in the animation data stops the build, naming it (%s)'
+        % said.strip().splitlines()[-1:], stopped and 'STOP. 1 race(s) of kept NPCs would never swing: NordRace (female) '
         '(its graph actors\\character\\defaultfemale.hkx is not in the animation data)' in said)
-    stopped, said = stops(population('unknown.json', [{'race': '999:Skyrim.esm', 'keep': True}]))
+    yes('A13 a female creature of a race that names no female graph swings with the male one',
+        'FrostbiteSpiderRace' not in said)
+    stopped, said = stops(population('unknown.json', [{'race': '999:Skyrim.esm', 'female': False, 'keep': True}]))
     yes('A13 a kept NPC of a race the load order does not have stops it too', stopped and 'no race 999:Skyrim.esm' in said)
     stopped, said = stops(population('old.json', [{'keep': True}]))
-    yes('A13 a population written before it named races stops it', stopped and 'names no race' in said)
+    yes('A13 a population written before it named races stops it', stopped and 'names no race or sex' in said)
+    stopped, said = stops(population('no-sex.json', [{'race': '131f8:Skyrim.esm', 'keep': True}]))
+    yes('A13 a population written before it named the sex stops it', stopped and 'names no race or sex' in said)
     stopped, said = stops(os.path.join(tmp, 'none.json'))
     yes('A13 with no population it stops', stopped and 'STOP. no NPC population' in said)
 
@@ -367,6 +377,28 @@ yes('A9 one form at the weapon\'s speed and one at its own is no timing',
 yes('A9 a speed bound to anything but the weapon\'s is no timing',
     AT.swing([('A', 'fWerewolfAttackSpeed')], CLIPS) == 'played at fWerewolfAttackSpeed')
 yes('A9 no clip with a blow', AT.swing([('L', None)], CLIPS) == 'no clip with a blow among L')
+
+
+class Graph:
+    events = ['attackStart_Bite', 'MoveStart']
+
+    def transitions(self, event):
+        return [1] if event == 'attackStart_Bite' else []
+
+
+class Wolf:
+    asked = []
+
+    def behaviour(self, f):
+        self.asked.append(f)
+        return Graph()
+
+
+wolf = Wolf()
+got = AT.attack_events(wolf, ['Characters\\WolfCharacter.hkx', 'Character Assets\\skeleton.hkx',
+                              'Behaviors Wolf\\WolfBehavior.hkx'])
+yes('A14 a project whose behaviours sit in a folder of another name (the wolf\'s "Behaviors Wolf") has its attacks read (%s)'
+    % got, got == {'attackstart_bite': 'attackStart_Bite'} and wolf.asked == ['Behaviors Wolf\\WolfBehavior.hkx'])
 
 print('')
 print('%d passed, %d failed' % (passed, failed))

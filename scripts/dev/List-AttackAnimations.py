@@ -84,7 +84,7 @@ def main():
         project = at.Project(name, where['folder'], store.read)
         root = where['root']
         print('PROJECT %s %s %s %s' % (name, where['folder'], where['character'] or '-', root or '-'))
-        files = [f for f in info['files'] if at.norm(f).startswith('behaviors\\')]
+        files = at.behaviour_files(info['files'])
         named = set()
         for f in files:
             graph = project.behaviour(f)

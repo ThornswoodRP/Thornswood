@@ -45,8 +45,9 @@ STOP, writing nothing, when no archive in --data holds the animation data
 or a project's behaviour graphs: an empty table stops every server NPC. And
 STOP, naming them, when an NPC the server keeps in the world (--population,
 game/data/npc-population.json, which Build-NpcPopulation.py writes earlier
-in the chain) is of a race that has attacks but whose behaviour graph has
-none of them timed, or is not in the animation data at all: the engine
+in the chain) is of a race that has attacks but whose behaviour graph for
+that NPC's sex has none of them timed, or is not in the animation data at
+all: the engine
 would never swing for it, and a creature added later would stand in a fight
 without anybody knowing. A race that times some weapons and not others is
 listed, not stopped on: the game's own graph has no swing there either (a
@@ -227,12 +228,25 @@ def coverage(table, race_rows):
     return out
 
 
+def graph_for(r, female):
+    """The behaviour graph a race's NPC of that sex swings with, as the
+    engine's ActorCombatValues::BehaviorGraph picks it: the female graph of
+    RACE NAM3 for a female when the race names one, else the male graph."""
+    male, fem = r['graphs']
+    graph = fem if female and fem else male
+    return at.norm(graph) if graph else ''
+
+
 def standing(table, race_rows, kept):
-    """{race edid: why} of the races of kept NPCs that have attacks, of
-    which no graph times any: the engine would never swing for them."""
+    """{race edid (and sex when it is the female graph): why} of the races of
+    kept NPCs that have attacks and whose graph for the kept NPCs' sex times
+    none of them: the engine would never swing for those NPCs. kept is a set
+    of (race form id, female). A race's graph for a sex no kept NPC has is not
+    asked about: the gargoyle's and the chaurus hunter's female graph is
+    another creature's, and no kept one is female."""
     by_id = {k.lower(): v for k, v in race_rows.items()}
     out = {}
-    for race in sorted(kept):
+    for race, female in sorted(kept):
         r = by_id.get(race.lower())
         if r is None:
             out[race] = 'no race %s in the load order' % race
@@ -242,19 +256,18 @@ def standing(table, race_rows, kept):
             attacks = by_id[r['attackRace'].lower()]['attacks']
         if not any(e for e, _f in attacks):
             continue
-        graphs = sorted({at.norm(g) for g in r['graphs'] if g})
-        if not graphs:
-            out[r['edid'] or race] = 'it names no behaviour graph'
+        name = (r['edid'] or race) + (' (female)' if female and r['graphs'][1] else '')
+        graph = graph_for(r, female)
+        if not graph:
+            out[name] = 'it names no behaviour graph'
             continue
-        for graph in graphs:
-            if graph not in table:
-                out[r['edid'] or race] = 'its graph %s is not in the animation data' % graph
-                break
-            events = {e.lower(): hands for e, hands in table[graph].items()}
-            if not any(h in events.get(e.lower(), {}) or 'any' in events.get(e.lower(), {})
-                       for h in at.HANDS.values() for e in picks(attacks, h)):
-                out[r['edid'] or race] = 'none of its attacks has a swing in %s' % graph
-                break
+        if graph not in table:
+            out[name] = 'its graph %s is not in the animation data' % graph
+            continue
+        events = {e.lower(): hands for e, hands in table[graph].items()}
+        if not any(h in events.get(e.lower(), {}) or 'any' in events.get(e.lower(), {})
+                   for h in at.HANDS.values() for e in picks(attacks, h)):
+            out[name] = 'none of its attacks has a swing in %s' % graph
     return out
 
 
@@ -305,14 +318,15 @@ def main():
         print('STOP. no NPC population at %s: Build-NpcPopulation.py writes it earlier in the chain' % args.population)
         return 1
     with open(args.population, encoding='utf-8') as fh:
-        kept = {n.get('race') or '' for n in json.load(fh).get('npcs', []) if n.get('keep')}
-    if '' in kept:
-        print('STOP. %s names no race for some kept NPCs: it was written before it recorded races' % args.population)
+        npcs = [n for n in json.load(fh).get('npcs', []) if n.get('keep')]
+    if any(not n.get('race') or 'female' not in n for n in npcs):
+        print('STOP. %s names no race or sex for some kept NPCs: it was written before it recorded them' % args.population)
         return 1
+    kept = {(n['race'], bool(n['female'])) for n in npcs}
     still = standing(table, race_rows, kept)
     print('')
     print('The kept NPCs')
-    print('  %d races among the NPCs the server keeps' % len(kept))
+    print('  %d races among the NPCs the server keeps' % len({r for r, _f in kept}))
     if still:
         print('STOP. %d race(s) of kept NPCs would never swing: %s' % (
             len(still), '; '.join('%s (%s)' % kv for kv in still.items())))
