@@ -8,30 +8,6 @@
       "why": "an animal part no hunt gives yet; Werewolf's Bane, from Cheddar's Mashups in collection revision 5, asks for it"
     },
     {
-      "desc": "68522:Skyrim.esm",
-      "name": "flawless ruby",
-      "issue": "#9133",
-      "why": "Read on the box, 14 Dec 2026: an open recipe (the Gold Ruby Necklace) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
-    },
-    {
-      "desc": "68520:Skyrim.esm",
-      "name": "flawless emerald",
-      "issue": "#9133",
-      "why": "Read on the box, 14 Dec 2026: an open recipe (the Silver Emerald Necklace) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
-    },
-    {
-      "desc": "68523:Skyrim.esm",
-      "name": "flawless sapphire",
-      "issue": "#9133",
-      "why": "Read on the box, 14 Dec 2026: an open recipe (the Silver Sapphire Necklace and the Aetherial Crown) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
-    },
-    {
-      "desc": "6851e:Skyrim.esm",
-      "name": "flawless amethyst",
-      "issue": "#9133",
-      "why": "Read on the box, 14 Dec 2026: an open recipe (the Gold Jeweled Necklace) asks for it since the makers check reads open rows' inputs (#8415); it gets a maker or that recipe is cut."
-    },
-    {
       "desc": "2993:Dawnguard.esm",
       "name": "bone hawk skull",
       "issue": "#9133",

@@ -186,9 +186,9 @@ yes('the splice keeps nothing: both of its 1s are 0s and nothing else changes',
 yes('the additional category is Paints, and the empty overlay sections are skipped',
     b'PAINTS' in getattr(M, 'PAINT_LABEL', b'') and
     getattr(M, 'OVERLAY_LENGTH', 0) == 790)
-yes('native color sliders use one category and keep their normal color callback',
-    getattr(M, 'COLOR_FILTER', b'').endswith(b'\x4f') and
-    b'\x07\x00\x60\x00\x00' in getattr(M, 'COLOR_CALLBACK_MASK', b''))
+yes('a picked color goes by what the row is, one of the game\'s sliders (type 2), and not by where it is listed',
+    M.COLOR_CALLBACK == bytes.fromhex('960400040308924e' '9605000702000000' '9601000317' '49') and
+    len(M.COLOR_CALLBACK) == len(M.COLOR_CALLBACK_BEFORE))
 yes('the categories Jump of the Papyrus categories goes where the loop\'s If leaves it',
     5 + 5 + jump_len(M.ADD_CATEGORIES_AFTER, 5) == 5 + struct.unpack_from('<h', M.ADD_CATEGORIES_BEFORE, 3)[0])
 press, kp = M._press_first()
@@ -197,10 +197,8 @@ yes('the first category is pressed only when none is chosen, and its If skips th
 yes('of the Papyrus sliders only ChangeHeight is kept, put in BODY (4) with no priority (length 8)',
     b'ChangeHeight' in M.KEEP_HEIGHT_HEAD and M.KEEP_HEIGHT_TAIL ==
     bytes.fromhex('960c00040307010000000704000000' '4f' '96090004030818' '0708000000' '4f'))
-def run_category_update(menu):
-    """Execute the generated visibility callback with the menu's AVM1 methods."""
-    code = M.race_category_update()
-    variables = {'this': menu['itemList']}
+def run_actions(code, variables, menu=None):
+    """Execute generated actions with the menu's AVM1 methods, to their Return or their end."""
     stack, offset = [], 0
 
     def model_member(obj, key):
@@ -226,6 +224,9 @@ def run_category_update(menu):
             return obj[name](*args)
 
     for _ in range(5000):
+        if offset == len(code):
+            assert not stack
+            return
         op = code[offset]
         start = offset + (3 if op >= 0x80 else 1)
         offset = start + (struct.unpack_from('<H', code, offset + 1)[0] if op >= 0x80 else 0)
@@ -273,10 +274,29 @@ def run_category_update(menu):
                 return
         else:
             raise AssertionError(f'unexpected action {op:#x}')
-    raise AssertionError('category callback did not finish')
+    raise AssertionError('the actions did not finish')
+
+
+def run_category_update(menu):
+    run_actions(M.race_category_update(), {'this': menu['itemList']}, menu)
 
 
 race, body, brow, hair, colors, paints = (2, 4, 64, 256, 8192, 16384)
+
+
+def listed_under(tint, flag=colors):
+    """The category SetSliders leaves a slider in, once its tint type is known."""
+    row = {'filterFlag': flag, 'tintType': tint}
+    run_actions(M.place_color_slider(), {'entryObject': row})
+    return row['filterFlag']
+
+
+yes('#9531 skin tone (tint 6) is listed under BODY', listed_under(6) == body)
+yes('#9531 hair color (tint 128) is listed under HAIR', listed_under(128) == hair)
+yes('  war paint (7) stays under PAINTS, and dirt, lips and the other tints under COLORS',
+    listed_under(7) == paints and all(listed_under(t) == colors for t in (*range(6), *range(8, 15))))
+yes('  a slider that is no color one stays where the game puts it',
+    [listed_under(t, f) for t, f in ((None, brow), (6, brow), (128, race))] == [brow, brow, race])
 catalog = [{'flag': flag, 'filterFlag': 1} for flag in (race, body, brow, hair, colors, paints)]
 categories = {'rows': catalog.copy(), 'selectedEntry': catalog[2], 'refreshes': 0}
 menu = {'categoryList': categories, '_thornswoodCategories': catalog, '_typeFilter': {'itemFilter': brow}}
