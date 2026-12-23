@@ -70,7 +70,7 @@ function liftThrough(from, anchor, to) {
   return c < 0 ? null : src.slice(a, c + to.length);
 }
 
-// The seventeen events with a fixed name: eleven read out of
+// The eighteen events with a fixed name: eleven read out of
 // skymp5-server/cpp/server_guest_lib/gamemode_events on 24 September,
 // onSpellCast, which skymp #86 added for Overcharge (#2848), onDying,
 // which skymp #101 added to ask before a death (#1626), onCraftWork, which
