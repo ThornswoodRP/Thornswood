@@ -79,7 +79,11 @@ try {
     # A fetch as the box's brings it back: a layout record with its plugins,
     # its menus and its files.txt. $swapMenu writes other bytes at a path
     # after files.txt is written; $noMenus leaves the menus folder out.
-    function New-Fetch([int]$rev, [string]$slug, [hashtable]$swap, [hashtable]$swapMenu = @{}, [bool]$noMenus = $false) {
+    # And the script pack's collection part (#9908), as -KeepScripts writes
+    # it: $partRev names another revision in its record, $partBad writes
+    # other bytes than its record names, $noPart leaves it out.
+    $partBytes = [byte[]](1..120 | ForEach-Object { ($_ * 11) % 256 })
+    function New-Fetch([int]$rev, [string]$slug, [hashtable]$swap, [hashtable]$swapMenu = @{}, [bool]$noMenus = $false, [int]$partRev = -1, [bool]$partBad = $false, [bool]$noPart = $false) {
         return {
             param($w, $h)
             $count.n++
@@ -99,6 +103,13 @@ try {
                 [IO.File]::WriteAllBytes($to, $(if ($swapMenu.ContainsKey($k)) { [byte[]]$swapMenu[$k] } else { $b }))
             }
             [IO.File]::WriteAllLines((Join-Path $rec 'files.txt'), [string[]]$ft)
+            if (-not $noPart) {
+                $sd = Join-Path $rec 'scripts'
+                New-Item -ItemType Directory -Path $sd -Force | Out-Null
+                [IO.File]::WriteAllBytes((Join-Path $sd 'papyrus-scripts-collection.zip'), $(if ($partBad) { [byte[]](5, 5, 5) } else { $partBytes }))
+                $pr = [ordered]@{ part = 'collection'; file = 'papyrus-scripts-collection.zip'; revision = $(if ($partRev -ge 0) { $partRev } else { $rev }); modlist = ('ab' * 32); bytes = $partBytes.Length; sha256 = (Sha-Bytes $partBytes); scripts = 9; loose = 4; archives = @{} }
+                [IO.File]::WriteAllText((Join-Path $sd 'papyrus-scripts-collection.json'), ($pr | ConvertTo-Json -Depth 4), $utf8)
+            }
             $lay = [ordered]@{ schema = 1; made = '2026-10-31T18:00:00Z'; collection = [ordered]@{ slug = $slug; revision = $rev } }
             [IO.File]::WriteAllText((Join-Path $rec 'layout.json'), ($lay | ConvertTo-Json -Depth 4), $utf8)
             return $rec
@@ -132,6 +143,16 @@ try {
     try { $null = Get-ThornswoodCollectionStore -RecordPath $record -Root $root -Fetch (New-Fetch 6 '7essxf' @{} @{} $true) -Say $quiet } catch { $threw = $_.Exception.Message }
     Yes 'a fetch with no menus folder stops the store (one made before -KeepPlugins kept them)' ($threw -match 'no menus folder' -and -not (Test-Path -LiteralPath (Join-Path $root '7essxf-6')))
 
+    $threw = ''
+    try { $null = Get-ThornswoodCollectionStore -RecordPath $record -Root $root -Fetch (New-Fetch 6 '7essxf' @{} @{} $false -1 $false $true) -Say $quiet } catch { $threw = $_.Exception.Message }
+    Yes 'a fetch with no script part stops the store, saying how the layout makes one (#9908)' ($threw -match 'no script part of this revision' -and $threw -match '-KeepScripts' -and -not (Test-Path -LiteralPath (Join-Path $root '7essxf-6')))
+    $threw = ''
+    try { $null = Get-ThornswoodCollectionStore -RecordPath $record -Root $root -Fetch (New-Fetch 6 '7essxf' @{} @{} $false 5) -Say $quiet } catch { $threw = $_.Exception.Message }
+    Yes 'a script part of another revision stops it: a revision''s servers run that revision''s scripts' ($threw -match 'script part is of revision 5' -and -not (Test-Path -LiteralPath (Join-Path $root '7essxf-6')))
+    $threw = ''
+    try { $null = Get-ThornswoodCollectionStore -RecordPath $record -Root $root -Fetch (New-Fetch 6 '7essxf' @{} @{} $false -1 $true) -Say $quiet } catch { $threw = $_.Exception.Message }
+    Yes 'and so does a script part that is not the bytes its record names' ($threw -match 'its record names 120 bytes' -and -not (Test-Path -LiteralPath (Join-Path $root '7essxf-6')))
+
     $count.n = 0
     $s = Get-ThornswoodCollectionStore -RecordPath $record -Root $root -Fetch (New-Fetch 6 '7essxf' @{}) -Say $quiet
     $dir = Join-Path $root '7essxf-6'
@@ -140,7 +161,9 @@ try {
     $sj = [IO.File]::ReadAllText((Join-Path $dir 'store.json')) | ConvertFrom-Json
     Yes 'store.json says the collection, the revision and each plugin''s sha256' ($sj.collection -eq '7essxf' -and $sj.revision -eq 6 -and @($sj.plugins).Count -eq 2 -and $sj.issue -eq 4069)
     Yes 'what SkyUI''s menu check reads is in the store''s menus folder, at its path in the game folder' ((Test-Path -LiteralPath (Join-Path $dir 'menus/Data/SkyUI_SE.bsa')) -and (Test-Path -LiteralPath (Join-Path $dir 'menus/Data/Interface/skyui/itemcard.swf')) -and $s.Menus -eq (Join-Path $dir 'menus'))
-    Yes '  and store.json, version 2, lists each with its sha256' ([int]$sj.version -eq 2 -and @($sj.menus).Count -eq 2 -and @($sj.menus | Where-Object { $_.path -eq 'Data\SkyUI_SE.bsa' -and $_.sha256 -eq (Sha-Bytes $menuBytes['Data\SkyUI_SE.bsa']) }).Count -eq 1)
+    Yes 'the revision''s script part is in the store''s scripts folder, at its record''s bytes, beside its record' ($s.Scripts -eq (Join-Path (Join-Path $dir 'scripts') 'papyrus-scripts-collection.zip') -and (Test-Path -LiteralPath $s.Scripts) -and (Sha $s.Scripts) -eq (Sha-Bytes $partBytes) -and (Test-Path -LiteralPath (Join-Path $dir 'scripts/papyrus-scripts-collection.json')))
+    Yes '  and store.json lists it with its sha256 and how many scripts it holds' ($sj.scripts.sha256 -eq (Sha-Bytes $partBytes) -and $sj.scripts.scripts -eq 9 -and $sj.scripts.size -eq 120)
+    Yes '  and store.json, version 3, lists each menu with its sha256' ([int]$sj.version -eq 3 -and @($sj.menus).Count -eq 2 -and @($sj.menus | Where-Object { $_.path -eq 'Data\SkyUI_SE.bsa' -and $_.sha256 -eq (Sha-Bytes $menuBytes['Data\SkyUI_SE.bsa']) }).Count -eq 1)
     Yes 'nor is ours, which every deploy sends from the repository' (-not (Test-Path -LiteralPath (Join-Path $dir 'Thornswood-Content.esp')))
     Yes 'the game''s own masters the record names are not the store''s to hold' (-not (Test-Path -LiteralPath (Join-Path $dir 'Skyrim.esm')))
     Yes 'nothing of the fetch is left beside the store' (@(Get-ChildItem -LiteralPath $root -Force | Where-Object { $_.Name -ne '7essxf-6' }).Count -eq 0)
@@ -164,6 +187,17 @@ try {
     $said = New-Object System.Collections.Generic.List[string]
     $null = Get-ThornswoodCollectionStore -RecordPath $record -Root $root -Fetch (New-Fetch 6 '7essxf' @{}) -Say { param($m) $said.Add($m) }.GetNewClosure()
     Yes 'a store made before it held the menus (version 1) is fetched again, saying so' ($count.n -eq 4 -and (($said -join ' ') -match 'made before the store held'))
+
+    $old = [IO.File]::ReadAllText($sjp) | ConvertFrom-Json
+    $old.version = 2
+    $old.PSObject.Properties.Remove('scripts')
+    [IO.File]::WriteAllText($sjp, ($old | ConvertTo-Json -Depth 5), $utf8)
+    $said = New-Object System.Collections.Generic.List[string]
+    $s5 = Get-ThornswoodCollectionStore -RecordPath $record -Root $root -Fetch (New-Fetch 6 '7essxf' @{}) -Say { param($m) $said.Add($m) }.GetNewClosure()
+    Yes 'a store made before it held the revision''s scripts (version 2) is fetched again, saying so, and then holds them' ($count.n -eq 5 -and (($said -join ' ') -match 'made before the store held the revision''s scripts') -and (Test-Path -LiteralPath $s5.Scripts))
+    [IO.File]::WriteAllBytes($s5.Scripts, [byte[]](4, 4))
+    $null = Get-ThornswoodCollectionStore -RecordPath $record -Root $root -Fetch (New-Fetch 6 '7essxf' @{}) -Say $quiet
+    Yes 'a store whose script part is no longer its bytes is fetched again' ($count.n -eq 6 -and (Sha $s5.Scripts) -eq (Sha-Bytes $partBytes))
     $count.n = 2
 
     $record7 = Join-Path $tmp 'collection-plugins-7.json'
@@ -192,7 +226,7 @@ exit 0
     $env:GH_TOKEN = $null
     $got = Invoke-ThornswoodCollectionFetch -Work $w -Head ([pscustomobject]@{ Slug = '7essxf'; Revision = 6 }) -Repo $fake 6>$null
     $asked = [IO.File]::ReadAllText((Join-Path $w 'asked.txt')) -split "`n"
-    Yes 'the fetch asks Nexus-Run for Install-NexusRevision -KeepPlugins of the record''s revision' ($asked[0] -eq 'Install-NexusRevision -Revision 6 -Slug 7essxf -KeepPlugins')
+    Yes 'the fetch asks Nexus-Run for Install-NexusRevision -KeepPlugins -Modlist -KeepScripts of the record''s revision' ($asked[0] -eq 'Install-NexusRevision -Revision 6 -Slug 7essxf -KeepPlugins -Modlist -KeepScripts')
     Yes 'with the box admin App''s token in GH_TOKEN for that run' ($asked[1] -eq 'token-for-this-run')
     Yes 'and the token is gone after it' (-not $env:GH_TOKEN)
     Yes 'and it takes the one record the run left' ($got -eq (Join-Path $w 'nexus-run\4242\files\record'))
@@ -211,7 +245,7 @@ exit 0
     New-Item -ItemType Directory -Path $w3 -Force | Out-Null
     $null = Invoke-ThornswoodCollectionFetch -Work $w3 -Head ([pscustomobject]@{ Slug = '7essxf'; Revision = 14 }) -Repo $fake 6>$null
     $asked = [IO.File]::ReadAllText((Join-Path $w3 'asked.txt')) -split "`n"
-    Yes 'with a Dev collection it lays the Dev revision out, named as the record names it' ($asked[0] -eq 'Install-NexusRevision -Revision 2 -Slug dv1abc -RecordSlug 7essxf -RecordRevision 14 -KeepPlugins')
+    Yes 'with a Dev collection it lays the Dev revision out, named as the record names it' ($asked[0] -eq 'Install-NexusRevision -Revision 2 -Slug dv1abc -RecordSlug 7essxf -RecordRevision 14 -KeepPlugins -Modlist -KeepScripts')
     Remove-Item -LiteralPath (Join-Path $fake 'records\collection.json') -Force
 
     # ---- 3. Install-NexusRevision -KeepPlugins -----------------------------
@@ -223,7 +257,7 @@ exit 0
     $ri = if ($ki -ge 0) { $inr.IndexOf('Remove-Unpacked $e $u', $ki) } else { -1 }
     Yes 'it keeps a copy of each plugin before the unpacked mod goes' ($ki -gt 0 -and $ri -gt $ki -and ($ri - $ki) -lt 2000)
     Yes 'the copy kept is the one that wins the plugin''s place, held to files.txt''s sha256' ($inr -match '\$src = \$script:Kept\[\$x\.Full\]' -and $inr -match 'if \(\$got -ne \$x\.Sha256\)')
-    Yes 'a -Record folder may hold its plugins and menus folders, its modlist (#6244), its slider sets (#5888) and its scripts.json (#7000), and nothing else besides' ($inr -match "'loadorder\.txt', 'slidersets\.json', 'scripts\.json', 'plugins', 'menus', 'thornswood\.wabbajack'\) -notcontains")
+    Yes 'a -Record folder may hold its plugins, menus and scripts folders, its modlist (#6244), its slider sets (#5888) and its scripts.json (#7000), and nothing else besides' ($inr -match "'loadorder\.txt', 'slidersets\.json', 'scripts\.json', 'plugins', 'menus', 'scripts', 'thornswood\.wabbajack'\) -notcontains")
     $km = $inr.IndexOf('$script:KeptMenus[$s.Full] = $kf')
     $rm = if ($km -ge 0) { $inr.IndexOf('Remove-Unpacked $e $u', $km) } else { -1 }
     Yes 'it keeps what SkyUI''s menu check reads before the unpacked mod goes' ($km -gt 0 -and $rm -gt $km -and ($rm - $km) -lt 400)
