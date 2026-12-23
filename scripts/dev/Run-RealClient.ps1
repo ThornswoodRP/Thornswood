@@ -8,7 +8,13 @@
   plugin, game\plugins\thornswood-test.js (#5197). Writes what happened and a
   screenshot after each step that asks for one into temp\real-client\<run>,
   and with -Publish puts them on a draft Release of their own, which only
-  the team sees, with a line on the newest Dev Deployment that links it.
+  the team sees, named for the Dev build it ran. It writes nothing on the
+  Deployment: the box's deploy agent is the only writer of a Dev
+  Deployment's statuses, and every reader of one (close-shipped.yml and
+  Close-ShippedIssues.ps1, the launcher's update check, the site's feed,
+  Wait-Deployment.ps1, EnginePin.ps1) takes the newest status as the box's.
+  Until 22 Dec a run posted its result there as a success status, and the
+  close of build-1.3.268 refused its own build (#9864).
 
   WHY. Some failures only show in the real game: the frozen choice page, the
   journal that crashed it, the launcher's Play, the collection's load order.
@@ -54,9 +60,10 @@ param(
     # 42 s after the game came up (13 Dec).
     [int]$StallMinutes = 3,
     [switch]$Publish,
-    # The Dev Deployment the run is for, which the watcher names: the run
-    # goes on that one, not on whichever is newest when it ends, as a dev
-    # release can land while a run is going. Left out, the newest.
+    # The Dev Deployment the run is for, which the watcher names: the run's
+    # draft Release is made at that one's commit and named for its build,
+    # not whichever is newest when it ends, as a dev release can land while
+    # a run is going. Left out, the newest.
     [string]$Deployment = '',
     [string]$Repo = 'ThornswoodRP/Thornswood'
 )
@@ -151,7 +158,7 @@ foreach ($p in @($game, $platform, $launcherExe, $Steps)) {
     if (-not (Test-Path -LiteralPath $p)) { throw "Not there: $p" }
 }
 # The run joins whichever server the install is on, and its steps are for a
-# dev release (-Publish puts it on the newest Dev Deployment). The channel is
+# dev release (-Publish names the run for the newest Dev build). The channel is
 # five fields of config.json, which the launcher's Server card switch sets
 # together (launcher\app\DevBuild.cs Set): Channel, UpdateBranch, and the
 # server's game and voice ports and voice address. An install on main is put
@@ -847,7 +854,7 @@ try {
     # run on 26 Nov failed its first key with LockApp in front, and a key
     # tapped inside the game at 2:09 PM was dropped as the game saw itself
     # minimised. LogonUI runs in a session only while it is locked or at the
-    # sign-in screen. So a locked PC is said at once, on the Deployment, and
+    # sign-in screen. So a locked PC is said at once, in the run's result, and
     # the launcher is not started for a run that cannot press a key.
     $mySession = (Get-Process -Id $PID).SessionId
     if (@(Get-Process -Name LogonUI -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $mySession }).Count) {
@@ -1239,14 +1246,6 @@ if ($Publish) {
         if ($LASTEXITCODE -ne 0) { throw "Could not take down the older run $($r.tag_name)" }
         Say "Took down the older run $($r.tag_name)."
     }
-    $state = (gh api "repos/$Repo/deployments/$($dep.id)/statuses?per_page=1" | ConvertFrom-Json | Select-Object -First 1).state
-    if (-not $state) { $state = 'success' }
-    $desc = ("Real game run: $result. $note")
-    if ($desc.Length -gt 140) { $desc = $desc.Substring(0, 137) + '...' }
-    $body = @{ state = $state; description = $desc; log_url = $relUrl; auto_inactive = $false } | ConvertTo-Json -Compress
-    $body | gh api --method POST "repos/$Repo/deployments/$($dep.id)/statuses" --input - | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "Could not say the run on Deployment $($dep.id)" }
-    Say "On Deployment $($dep.id) ($tag), its state left $state."
 }
 
 if ($result -ne 'passed') { exit 1 }
