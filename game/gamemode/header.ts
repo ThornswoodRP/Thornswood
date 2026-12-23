@@ -33,7 +33,7 @@ const STAFF_DATA = {
 "dungeon-tiers.json":{
   "issue": 8100,
   "decided": "Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).",
-  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587).",
+  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587). A room may be a worldspace, which each tier copies whole (#9541). A way out may name the tier it leads into, and its door then leads into that tier's copy and asks nothing. opened names a door of Skyrim's outside a place's rooms that a quest keeps shut, which is switched on with no lock, with why (#9541).",
   "rest": {
     "about": "Patrick, 20 Dec 2026 (#9570): a dungeon is active for a while, then rests as a plain cave with no enemies and empty chests, and no door panel. activeMinutes: how long it stays active, counted only while nobody is inside. restMinutes: how long it rests. leftMinutes: how long after the last person leaves a dungeon they did not clear it rests. Patrick picked these three times on 21 Dec 2026 at 8:31 PM (#9570). Read by game/gamemode/dungeon-rest.ts.",
     "activeMinutes": 60,
@@ -919,22 +919,9 @@ const STAFF_DATA = {
       "cells": [
         "83559:Skyrim.esm",
         "91872:Skyrim.esm",
-        "f2cab:Skyrim.esm"
+        "1cdd9:Skyrim.esm"
       ],
       "waysIn": {
-        "1e440:Skyrim.esm": {
-          "room": "91872:Skyrim.esm",
-          "pos": [
-            2138.02880859375,
-            -5213.93896484375,
-            1468.4285888671875
-          ],
-          "rot": [
-            0.0,
-            -0.0,
-            -1.2999974489212036
-          ]
-        },
         "354cd:Skyrim.esm": {
           "room": "83559:Skyrim.esm",
           "pos": [
@@ -947,25 +934,13 @@ const STAFF_DATA = {
             -0.0,
             -0.008403871208429337
           ]
-        },
-        "354ce:Skyrim.esm": {
-          "room": "83559:Skyrim.esm",
-          "pos": [
-            2445.462646484375,
-            -717.1591796875,
-            -1153.299560546875
-          ],
-          "rot": [
-            0.0,
-            0.0,
-            0.0
-          ]
         }
       },
       "waysOut": {
         "22794:Skyrim.esm": {
           "room": "91872:Skyrim.esm",
-          "why": "The way back from the Tribune, Morokei's chamber, which is a worldspace that every tier shares and only tier 5 opens; a way out only, so leaving the Tribune comes back into the place as Skyrim has it, tier 1."
+          "tier": 5,
+          "why": "The way back from the Tribune, Morokei's chamber, a worldspace every tier shares that only tier 5 reaches; it leads into tier 5's copy of the Thoroughfare, since as Skyrim has it, it would put a tier 5 party in tier 1, behind the door tier 1 keeps shut (#9541)."
         }
       },
       "copies": {
@@ -974,7 +949,7 @@ const STAFF_DATA = {
           "cells": {
             "83559:Skyrim.esm": "2ec000:Thornswood-Content.esp",
             "91872:Skyrim.esm": "2ec001:Thornswood-Content.esp",
-            "f2cab:Skyrim.esm": "2ec002:Thornswood-Content.esp"
+            "1cdd9:Skyrim.esm": "2ec002:Thornswood-Content.esp"
           }
         },
         "3": {
@@ -982,7 +957,7 @@ const STAFF_DATA = {
           "cells": {
             "83559:Skyrim.esm": "2f0000:Thornswood-Content.esp",
             "91872:Skyrim.esm": "2f0001:Thornswood-Content.esp",
-            "f2cab:Skyrim.esm": "2f0002:Thornswood-Content.esp"
+            "1cdd9:Skyrim.esm": "2f0002:Thornswood-Content.esp"
           }
         },
         "4": {
@@ -990,7 +965,7 @@ const STAFF_DATA = {
           "cells": {
             "83559:Skyrim.esm": "2f4000:Thornswood-Content.esp",
             "91872:Skyrim.esm": "2f4001:Thornswood-Content.esp",
-            "f2cab:Skyrim.esm": "2f4002:Thornswood-Content.esp"
+            "1cdd9:Skyrim.esm": "2f4002:Thornswood-Content.esp"
           }
         },
         "5": {
@@ -998,7 +973,7 @@ const STAFF_DATA = {
           "cells": {
             "83559:Skyrim.esm": "2f8000:Thornswood-Content.esp",
             "91872:Skyrim.esm": "2f8001:Thornswood-Content.esp",
-            "f2cab:Skyrim.esm": "2f8002:Thornswood-Content.esp"
+            "1cdd9:Skyrim.esm": "2f8002:Thornswood-Content.esp"
           }
         }
       },
@@ -1041,7 +1016,11 @@ const STAFF_DATA = {
         ]
       },
       "takenOut": {
-        "f496a:Skyrim.esm": "The ward before Morokei's chamber in the Tribune (MG07LabyrinthianMorokeiBarrier, with the six collision markers it is the enable parent of), which only a quest of Skyrim's drops; taken out so tier 5 can reach Morokei and the chest behind him (Patrick's answer A on 13 Dec 2026, #8854)."
+        "f496a:Skyrim.esm": "The ward before Morokei's chamber in the Tribune (MG07LabyrinthianMorokeiBarrier, with the six collision markers it is the enable parent of), which only a quest of Skyrim's drops; taken out so tier 5 can reach Morokei and the chest behind him (Patrick's answer A on 13 Dec 2026, #8854).",
+        "f498c:Skyrim.esm": "The sealed door before Labyrinthian's front door (NorLabyrinthianActivatedDoor01), which only the College quest's ritual takes away; taken out with the front door opened (#9541)."
+      },
+      "opened": {
+        "354cd:Skyrim.esm": "Labyrinthian's front door, its only way in from Tamriel: Skyrim keeps it switched off and locked with no key until the College quest's ritual takes away the sealed door before it, so nobody could get in (#9541)."
       },
       "doorsFor": {
         "93356:Skyrim.esm": {

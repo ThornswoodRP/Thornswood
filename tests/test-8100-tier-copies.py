@@ -74,6 +74,8 @@ def nvmi(navm, door, cell_fid):
 
 class Entry(object):
     def __init__(self, tag, fid, data, ctx=None, flags=0):
+        if tag == b'CELL' and ctx is None:
+            ctx = (None, None, None, False)  # an interior cell, as walk() has it
         self.tag, self.fid, self.data, self.ctx, self.flags = tag, fid, data, ctx, flags
         self.pi = 0  # every record here is Skyrim.esm's, the first plugin
 
@@ -540,6 +542,202 @@ class TheDoorsOfAnotherMaster(unittest.TestCase):
         self.assertEqual(DC.ways_in(self.w, {0x2000700}), {})
 
 
+class TheWorldspaceRoom(unittest.TestCase):
+    """A WORLDSPACE ROOM (#9541): Labyrinthian's rooms are joined through the
+    Chasm, a worldspace of its own, so each tier copies it whole: its WRLD
+    record, its cells, their land, navmeshes and things, each door leading
+    within the tier. A way out that leads into one tier's copy writes the door
+    over where it stands, and a door the table opens is switched on with its
+    lock and its enable parent taken off."""
+
+    CHASM, OPEN_CELL, KEEP_CELL, SHARED, SHARED_CELL = 0x3D, 0x620, 0x621, 0x3E, 0x720
+
+    class Plugin(FakePlugin):
+        def __init__(self, path, name, index):
+            FakePlugin.__init__(self, path, name, index)
+            self.entries = TheWorldspaceRoom.FILES[name]
+
+    class Last(FakeLast):
+        pass
+
+    FILES = None
+
+    @classmethod
+    def files(cls):
+        door = sub(b'NAME', struct.pack('<I', 0x31))
+        exterior = sub(b'EDID', b'TestChasmCell\x00') + sub(b'DATA', b'\x00\x00') + sub(b'XCLC', struct.pack('<iiI', 0, 0, 0))
+        nv = struct.pack('<IIIhh', 12, DC.NVNM_MAGIC, cls.CHASM, 0, 0)
+        nv += struct.pack('<I', 0) + struct.pack('<I', 0) + struct.pack('<I', 0)
+        nv += struct.pack('<I', 1) + struct.pack('<HII', 3, 0, 0x611)
+        nv += struct.pack('<I', 0) + struct.pack('<I', 0) + b'\x00' * 32
+        info = struct.pack('<I', 0x640) + b'\x00' * 20 + struct.pack('<II', 0, 0)
+        info += struct.pack('<I', 1) + struct.pack('<II', 0, 0x611)
+        info += b'\x00' + b'\x00' * 4 + struct.pack('<Ihh', cls.CHASM, 0, 0)
+        here = (cls.CHASM, cls.OPEN_CELL, 9, None, None)
+        return {
+            'Skyrim.esm': [
+                Entry(b'CELL', 0x100, cell(b'TestRoomA')),
+                Entry(b'CELL', 0x101, cell(b'TestRoomB')),
+                Entry(b'WRLD', cls.CHASM, sub(b'EDID', b'TestChasm\x00')
+                      + sub(b'RNAM', struct.pack('<hhI', 0, 0, 1) + struct.pack('<Ihh', 0x651, 0, 0))),
+                Entry(b'CELL', cls.KEEP_CELL, sub(b'DATA', b'\x02\x00'), (cls.CHASM, None, None, True)),
+                Entry(b'CELL', cls.OPEN_CELL, exterior, (cls.CHASM, (4, b'\x00' * 4), (5, b'\x00' * 4), False)),
+                Entry(b'CELL', cls.SHARED_CELL, sub(b'DATA', b'\x02\x00'), (cls.SHARED, None, None, True)),
+                Entry(b'REFR', 0x300, door + xtel(0x602, WAY_IN[0] + WAY_IN[1]), (WORLD, 0x900, 8, None, None)),
+                Entry(b'REFR', 0x602, door + xtel(0x300), (None, 0x100, 9, None, None)),
+                Entry(b'REFR', 0x600, sub(b'EDID', b'DoorToChasm\x00') + door + xtel(0x610), (None, 0x100, 9, None, None)),
+                Entry(b'REFR', 0x610, door + xtel(0x600), here),
+                Entry(b'REFR', 0x611, door + xtel(0x601), here),
+                Entry(b'REFR', 0x601, door + xtel(0x611), (None, 0x101, 9, None, None)),
+                Entry(b'REFR', 0x603, door + xtel(0x700), (None, 0x101, 9, None, None)),
+                Entry(b'REFR', 0x700, door + xtel(0x603), (cls.SHARED, cls.SHARED_CELL, 8, None, None)),
+                Entry(b'REFR', 0x651, sub(b'NAME', struct.pack('<I', 0x44)), (cls.CHASM, cls.KEEP_CELL, 8, None, None)),
+                Entry(b'LAND', 0x630, sub(b'DATA', b'\x00' * 4), here),
+                Entry(b'NAVM', 0x640, sub(b'NVNM', nv)),
+            ],
+            'Update.esm': [], 'Dawnguard.esm': [], 'HearthFires.esm': [],
+            'Dragonborn.esm': [Entry(b'NAVI', 0x12FB4, sub(b'NVER', struct.pack('<I', 12)) + sub(b'NVMI', info)
+                                     + sub(b'NVPP', struct.pack('<I', 0)))],
+        }
+
+    def table(self, cells=('100:Skyrim.esm', '101:Skyrim.esm', '3d:Skyrim.esm')):
+        t = table(cells)
+        t['places'] = t['places'][:1]
+        t['places'][0]['waysOut'] = {'700:Skyrim.esm': {'room': '101:Skyrim.esm', 'tier': 3, 'why': 'a chamber only tier 3 reaches'}}
+        return t
+
+    def world_records(self, pairs):
+        out = {}
+        for tag, f in pairs:
+            e = [e for e in self.FILES['Skyrim.esm'] if e.tag == tag and e.fid == f][0]
+            ctx = None
+            if tag == b'CELL':
+                ctx = CONTENT.PERSISTENT_CELL if e.ctx[3] else (e.ctx[1], e.ctx[2], True)
+            out[(tag, f)] = (0, e.data, 'Skyrim.esm', ctx)
+        return out
+
+    def build(self, t=None):
+        TheWorldspaceRoom.FILES = self.files()
+        self.Last.Plugin = self.Plugin
+        self.worlds = []
+        return DC.build(self.Last, 'masters', MASTERS, 5, fid_of, cell_records, t or self.table(), POLICY,
+                        world_records=self.world_records, worlds_out=self.worlds)
+
+    def copy(self, at):
+        return [x for x in self.worlds if x[0] == 'copy' and x[1][0] == at][0]
+
+    def test_each_tier_copies_the_worldspace_at_its_rooms_id(self):
+        cells, _, _ = self.build()
+        self.assertEqual(sorted(c[0] for c, _ in cells), [0x5200000, 0x5200001, 0x5204000, 0x5204001])
+        _, (fid, _, data), wcells = self.copy(0x5200002)
+        self.assertEqual(dict(fields(data))[b'EDID'], b'TestChasmTier2\x00')
+        self.assertEqual([c[0][0] for c in wcells], [0x5200003, 0x5200004])
+        self.assertEqual([c[1] for c in wcells], [((4, b'\x00' * 4), (5, b'\x00' * 4), True), CONTENT.PERSISTENT_CELL])
+
+    def test_its_land_navmesh_and_things_are_the_copys_in_that_order(self):
+        self.build()
+        _, (_, _, wdata), wcells = self.copy(0x5200002)
+        kids = dict((c[0][0], [(k[0], k[1]) for k in c[2]]) for c in wcells)
+        # Rooms, the worldspace, its cells, land, navmeshes, then things.
+        self.assertEqual(kids[0x5200003], [(0x5200005, b'LAND'), (0x5200006, b'NAVM'), (0x520000b, b'REFR'),
+                                           (0x520000c, b'REFR')])
+        self.assertEqual(kids[0x5200004], [(0x520000d, b'REFR')])
+        rnam = dict(fields(wdata))[b'RNAM']
+        self.assertEqual(struct.unpack_from('<I', rnam, 8)[0], 0x520000d)
+
+    def test_its_doors_lead_within_the_tier(self):
+        cells, _, _ = self.build()
+        _, _, wcells = self.copy(0x5204002)
+        to = {}
+        for c in wcells:
+            for f, tag, _, data, _ in c[2]:
+                if b'XTEL' in dict(fields(data)):
+                    to[f] = struct.unpack_from('<I', dict(fields(data))[b'XTEL'])[0]
+        for (c, _, _), kids in cells:
+            for f, tag, _, data, _ in kids:
+                if b'XTEL' in dict(fields(data)):
+                    to[f] = struct.unpack_from('<I', dict(fields(data))[b'XTEL'])[0]
+        self.assertEqual(to[0x520400b], 0x5204007)   # the Chasm's door into room A, to room A's door
+        self.assertEqual(to[0x5204007], 0x520400b)
+        self.assertEqual(to[0x520400c], 0x5204008)   # and into room B
+        self.assertEqual(to[0x520400a], 0x700)       # the way to the shared chamber stays
+
+    def test_its_navmesh_and_info_name_the_copied_worldspace_and_keep_the_grid(self):
+        _, navi, _ = self.build()
+        _, _, wcells = self.copy(0x5200002)
+        nv = dict(fields([k for k in wcells[0][2] if k[1] == b'NAVM'][0][3]))[b'NVNM']
+        self.assertEqual(struct.unpack_from('<Ihh', nv, 8), (0x5200002, 0, 0))
+        info = [b for t, b in fields(navi[2]) if t == b'NVMI'][0]
+        self.assertEqual(struct.unpack_from('<Ihh', info, len(info) - 8), (0x5200002, 0, 0))
+        self.assertEqual(struct.unpack_from('<II', info, 36)[1], 0x520000c)
+
+    def test_the_way_back_into_a_tier_leads_into_that_tiers_copy(self):
+        self.build()
+        overs = [x for x in self.worlds if x[0] == 'over']
+        self.assertEqual([x[1:4] for x in overs], [(self.SHARED, self.SHARED_CELL, True)])
+        (f, tag, _, data), = overs[0][4]
+        self.assertEqual((f, struct.unpack_from('<I', dict(fields(data))[b'XTEL'])[0]), (0x700, 0x520400a))
+
+    def test_the_place_must_name_the_worldspace_its_doors_join(self):
+        with self.assertRaises(ValueError):
+            self.build(self.table(cells=('100:Skyrim.esm', '101:Skyrim.esm')))
+
+    def test_a_worldspace_room_with_nothing_to_write_it_stops(self):
+        TheWorldspaceRoom.FILES = self.files()
+        self.Last.Plugin = self.Plugin
+        with self.assertRaises(ValueError):
+            DC.build(self.Last, 'masters', MASTERS, 5, fid_of, cell_records, self.table(), POLICY)
+
+    def test_the_writer_puts_the_copy_in_the_worldspace_group_and_it_reads_back(self):
+        self.build()
+        tree = [CONTENT.Grup(t + b'\x00' * 8 + CONTENT.GROUP_STAMP, []) for t in (b'CELL', b'WRLD')]
+        CONTENT.put_world_copies(tree, CONTENT.world_copy_records(self.worlds), CONTENT.GROUP_STAMP)
+        out = b''.join(k.bytes() for k in tree)
+        back = CONTENT.parse(out, 0, len(out))
+        self.assertEqual(CONTENT.orphan_groups(back), [])
+        worlds = back[1]
+        self.assertEqual([r.fid for r in worlds.kids if isinstance(r, CONTENT.Rec)], [0x5200002, 0x5204002])
+        children = worlds.kids[1]
+        self.assertEqual((CONTENT.group_type(children), CONTENT.group_id(children)), (1, 0x5200002))
+        self.assertEqual(children.kids[0].fid, 0x5200004)   # the persistent cell first
+        persistent = children.kids[1]
+        self.assertEqual([CONTENT.group_type(g) for g in persistent.kids], [8])
+        block = children.kids[2]
+        self.assertEqual(CONTENT.group_type(block), 4)
+        cell_kids = block.kids[0].kids[1]
+        self.assertEqual([r.tag for r in cell_kids.kids[0].kids], [b'LAND', b'NAVM', b'REFR', b'REFR'])
+
+    def test_a_door_the_table_opens_is_switched_on_with_no_lock_and_no_parent(self):
+        t = table()
+        t['places'][0]['opened'] = {'300:Skyrim.esm': 'the front door a quest keeps shut'}
+        saved = FILES['Skyrim.esm'][:]
+        try:
+            i = [j for j, e in enumerate(FILES['Skyrim.esm']) if e.fid == 0x300][0]
+            e = FILES['Skyrim.esm'][i]
+            FILES['Skyrim.esm'][i] = Entry(b'REFR', 0x300, e.data + sub(b'XLOC', DC.SHUT) + sub(b'XESP', struct.pack('<II', 0x501, 1)),
+                                           e.ctx, flags=DC.INITIALLY_DISABLED | 0x400)
+            (w, c, persistent, kids), = DC.outside(FakeLast, 'masters', MASTERS, fid_of, t)
+        finally:
+            FILES['Skyrim.esm'][:] = saved
+        (f, tag, flags, data), = kids
+        self.assertEqual((w, c, f, flags), (WORLD, 0x900, 0x300, 0x400))
+        self.assertEqual(data, e.data)
+
+    def test_a_table_opening_what_is_no_door_stops_it(self):
+        t = table()
+        t['places'][0]['opened'] = {'501:Skyrim.esm': 'no door'}
+        with self.assertRaises(ValueError):
+            DC.outside(FakeLast, 'masters', MASTERS, fid_of, t)
+
+    def test_labyrinthian_opens_its_front_door_and_leads_the_tribune_back_to_tier_5(self):
+        lab = [p for p in DC.load()['places'] if p['name'] == 'Labyrinthian'][0]
+        self.assertEqual(lab['cells'], ['83559:Skyrim.esm', '91872:Skyrim.esm', '1cdd9:Skyrim.esm'])
+        self.assertEqual(list(lab['waysIn']), ['354cd:Skyrim.esm'])
+        self.assertEqual(list(lab['opened']), ['354cd:Skyrim.esm'])
+        self.assertEqual(lab['waysOut']['22794:Skyrim.esm']['tier'], 5)
+        self.assertIn('f498c:Skyrim.esm', lab['takenOut'])
+
+
 class APlaceOfAnotherMasters(unittest.TestCase):
     """Dragonborn.esm calls its own records 02, which is Dawnguard.esm's number
     in this plugin (#9928, Kolbjorn Barrow, the first place of Dragonborn's).
@@ -961,8 +1159,9 @@ class TheThingsOutside(unittest.TestCase):
 
     def test_labyrinthian_takes_out_morokeis_ward(self):
         out = [p.get('takenOut') for p in DC.load()['places'] if p['name'] == 'Labyrinthian'][0]
-        self.assertEqual(list(out), ['f496a:Skyrim.esm'])
+        self.assertEqual(list(out), ['f496a:Skyrim.esm', 'f498c:Skyrim.esm'])
         self.assertIn('Morokei', out['f496a:Skyrim.esm'])
+        self.assertIn('sealed door', out['f498c:Skyrim.esm'])
 
 
 class TheDoorsOnlySomeTiersOpen(unittest.TestCase):
@@ -1038,6 +1237,31 @@ class TheDoorsOnlySomeTiersOpen(unittest.TestCase):
                                'JSON.stringify([p.OUTSIDE, p.SHUT.toString("hex")])'],
                               cwd=ROOT, capture_output=True, text=True, check=True).stdout
         self.assertEqual(json.loads(said), [dict(DC.OUTSIDE), DC.SHUT.hex()])
+
+    def test_the_plugins_harnesses_declare_labyrinthians_chasm_and_its_way_back(self):
+        # A thing in a tier's copy of the Chasm stands in the copy worldspace's
+        # children group (type 1), Skyrim's own Chasm is tier 1's room, the
+        # way back from the Tribune is written over where it stands, and the
+        # front door is opened: each is declared, and the door is held to
+        # being on with no lock (#9541).
+        lab = [p for p in DC.load()['places'] if p['name'] == 'Labyrinthian'][0]
+        chasm = int(lab['copies']['2']['cells']['1cdd9:Skyrim.esm'].split(':')[0], 16) + 0x05000000
+        script = (
+            'const p = require("./tests/dungeon-tier-placements.js");'
+            'const M = ["skyrim.esm","update.esm","dawnguard.esm","hearthfires.esm","dragonborn.esm","thornswood-content.esp"];'
+            'const t = p.placements(".", d => { const [i, o] = d.split(":"); return M.indexOf(o.toLowerCase()) * 0x1000000 + parseInt(i, 16); });'
+            'const r = (fid, flags, groups) => ({ fid, flags, groups });'
+            'const copied = r(%d, 0, [[%d, 1], [null, 4], [null, 5], [1, 9]]);'
+            'const own = r(0xf82b8, 0, [[0x1cdd9, 1], [0x1e3d7, 8]]);'
+            'const back = r(0x22794, 0, [[0x21edb, 1], [0x21edc, 8]]);'
+            'const elsewhere = r(0x22795, 0, [[0x21edb, 1], [0x21edc, 8]]);'
+            'const door = r(0x354cd, 0, [[0x3c, 1], [0xd74, 8]]), shut = r(0x354cd, 0x800, door.groups);'
+            'JSON.stringify([[copied, own, back, door, elsewhere].map(t.declares),'
+            ' t.wrongOutside([door], () => undefined).includes(0x354cd),'
+            ' t.wrongOutside([shut], () => undefined).includes(0x354cd),'
+            ' t.wrongOutside([door], () => p.SHUT).includes(0x354cd)])') % (chasm + 0x100, chasm)
+        said = subprocess.run(['node', '-p', script], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(said), [[True, True, True, True, False], False, True, True])
 
     def test_labyrinthian_opens_the_tribune_to_tier_5_only(self):
         lab = [p for p in DC.load()['places'] if p['name'] == 'Labyrinthian'][0]
