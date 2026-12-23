@@ -107,6 +107,9 @@ function world(ranks) {
       return {v:1,cls,prof:saved.bladebinder || saved.wardweaver ? 'enchanter' : null,ranks:saved};
     },
     now: function () { return clock; },
+    // One swing in five at a gem's place gives the flawless gem (#9760). Held at
+    // the plain one here; test-1380-rare-mines.js checks the roll itself.
+    random: function () { return 0.99; },
     goldDesc: 'f:Skyrim.esm',
     load: function (actor) { return kept.has(actor) ? JSON.parse(kept.get(actor)) : undefined; },
     save: function (actor, rec) { kept.set(actor, JSON.stringify(rec)); },

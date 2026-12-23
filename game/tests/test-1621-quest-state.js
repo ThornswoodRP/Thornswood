@@ -78,11 +78,16 @@ const fault = { read: null, write: false, noAdd: [], throwAdd: [] };
 const said = [];
 function lastSaid() { return said.length ? said[said.length - 1] : ''; }
 
+// One swing in five at a gem's place gives the flawless gem (#9760). Held at
+// the plain one here; test-1380-rare-mines.js checks the roll itself.
+const plainRoll = Object.create(Math);
+plainRoll.random = function () { return 0.99; };
+
 function boot(into, source, expanded, beforeStartup) {
   const made = {};
   const logged = [];
   const ctx = into || {
-    console: { log: function () {} }, Map: Map, Set: Set, Math: Math, Number: Number, String: String,
+    console: { log: function () {} }, Map: Map, Set: Set, Math: plainRoll, Number: Number, String: String,
     Buffer: Buffer, JSON: JSON, Object: Object, Array: Array, RegExp: RegExp, Error: Error,
     Date: { now: function () { return clock.now; } },
     idOf: function () { return 0; },
