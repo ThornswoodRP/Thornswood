@@ -57,49 +57,70 @@ function Get-ThornswoodContentPaths {
     # readsBack, uses, writes), and a missing key reads as nothing even under
     # Set-StrictMode, which Ship.ps1 runs with (#5191).
     $chain = [IO.File]::ReadAllText((Join-Path $Repo 'scripts/mods/content-tables.json')) | ConvertFrom-Json -AsHashtable
-    $paths = @('scripts/mods', 'scripts/dev', 'game/content', 'game/data', 'records', 'layout.json')
-    $kept = @(@($chain['steps']) | Where-Object { $Without -cnotcontains [string]$_['tool'] })
+    # Plain loops, not a pipeline for each path: this runs for every deploy,
+    # artifact and gate share, and the pipelines took 0.3 to 0.6 s a call
+    # (#9635). The same lists in the same order.
+    $paths = New-Object 'Collections.Generic.List[string]'
+    foreach ($p in @('scripts/mods', 'scripts/dev', 'game/content', 'game/data', 'records', 'layout.json')) { $paths.Add($p) }
+    $kept = New-Object 'Collections.Generic.List[object]'
+    foreach ($s in @($chain['steps'])) { if ($Without -cnotcontains [string]$s['tool']) { $kept.Add($s) } }
     foreach ($s in $kept) {
-        foreach ($p in @(@($s['reads']) + @($s['readsBack']) + @($s['uses']) + @($s['writes']) | Where-Object { $_ })) {
+        foreach ($p in @(@($s['reads']) + @($s['readsBack']) + @($s['uses']) + @($s['writes']))) {
+            if (-not $p) { continue }
             $p = [string]$p
-            if (-not @($paths | Where-Object { $p -eq $_ -or $p.StartsWith($_ + '/') }).Count) { $paths += $p }
+            if (-not (Test-ThornswoodPathUnder $paths $p)) { $paths.Add($p) }
         }
     }
-    $watch = @('game', 'records', 'docs/systems')
-    $writes = @()
-    foreach ($p in @($chain['steps'] | ForEach-Object { @($_['writes']) } | Where-Object { $_ })) {
-        $p = [string]$p
-        if ($writes -notcontains $p) { $writes += $p }
-        if (-not @($watch | Where-Object { $p -eq $_ -or $p.StartsWith($_ + '/') }).Count) { $watch += $p }
+    $watch = New-Object 'Collections.Generic.List[string]'
+    foreach ($p in @('game', 'records', 'docs/systems')) { $watch.Add($p) }
+    $writes = New-Object 'Collections.Generic.List[string]'
+    foreach ($s in @($chain['steps'])) {
+        foreach ($p in @($s['writes'])) {
+            if (-not $p) { continue }
+            $p = [string]$p
+            if ($writes -notcontains $p) { $writes.Add($p) }
+            if (-not (Test-ThornswoodPathUnder $watch $p)) { $watch.Add($p) }
+        }
     }
     $load = New-Object 'Collections.Generic.Queue[string]'
     # This reader also runs inside the packed checkout. Its own transitive
     # helpers must travel even when the requested tool is the plugin builder.
-    $tools = @('scripts/mods/ContentPaths.ps1') + @(@($kept | ForEach-Object { [string]$_['tool'] }) + @($kept | ForEach-Object { @($_['uses']) } | Where-Object { $_ -like '*.js' -or $_ -like '*.ps1' }))
-    if ($Tool) { $tools += $Tool }
-    foreach ($t in $tools) { $load.Enqueue([string]$t) }
+    $load.Enqueue('scripts/mods/ContentPaths.ps1')
+    foreach ($s in $kept) { $load.Enqueue([string]$s['tool']) }
+    foreach ($s in $kept) { foreach ($u in @($s['uses'])) { if ($u -and ($u -like '*.js' -or $u -like '*.ps1')) { $load.Enqueue([string]$u) } } }
+    if ($Tool) { $load.Enqueue($Tool) }
     $seen = @{}
+    $loads = [regex]"\.\s+\(Join-Path\s+\`$PSScriptRoot\s+'([^']+)'\)"
+    $requires = [regex]"require\(\s*['""](\.\.?/[^'""]+)['""]\s*\)"
     while ($load.Count) {
         $t = $load.Dequeue()
         if ($seen.ContainsKey($t)) { continue }
         $seen[$t] = $true
         $full = Join-Path $Repo $t
-        if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { continue }
+        if (-not [IO.File]::Exists($full)) { continue }
         $text = [IO.File]::ReadAllText($full)
-        $found = @([regex]::Matches($text, "\.\s+\(Join-Path\s+\`$PSScriptRoot\s+'([^']+)'\)") + [regex]::Matches($text, "require\(\s*['""](\.\.?/[^'""]+)['""]\s*\)"))
-        foreach ($m in $found) {
+        $dir = $t.Substring(0, $t.LastIndexOf('/'))
+        foreach ($m in @($loads.Matches($text)) + @($requires.Matches($text))) {
             $parts = New-Object 'Collections.Generic.List[string]'
-            foreach ($w in @(($t.Substring(0, $t.LastIndexOf('/')) + '/' + $m.Groups[1].Value.Replace('\', '/')).Split('/'))) {
+            foreach ($w in ($dir + '/' + $m.Groups[1].Value.Replace('\', '/')).Split('/')) {
                 if ($w -eq '..') { if ($parts.Count) { $parts.RemoveAt($parts.Count - 1) } } elseif ($w -and $w -ne '.') { $parts.Add($w) }
             }
             $p = $parts -join '/'
             if ($t -like '*.js' -and -not [IO.Path]::GetExtension($p)) { $p += '.js' }
-            if ($p -notmatch '^(scripts|game)/' -or -not (Test-Path -LiteralPath (Join-Path $Repo $p) -PathType Leaf)) { continue }
-            if (-not @($paths | Where-Object { $p -eq $_ -or $p.StartsWith($_ + '/') }).Count) { $paths += $p }
+            if ($p -notmatch '^(scripts|game)/' -or -not [IO.File]::Exists((Join-Path $Repo $p))) { continue }
+            if (-not (Test-ThornswoodPathUnder $paths $p)) { $paths.Add($p) }
             $load.Enqueue($p)
         }
     }
-    return [pscustomobject]@{ Paths = $paths; Watch = $watch; Writes = $writes }
+    return [pscustomobject]@{ Paths = [string[]]$paths.ToArray(); Watch = [string[]]$watch.ToArray(); Writes = [string[]]$writes.ToArray() }
+}
+
+# Whether -Path is one of -List or sits under one of them, the way
+# Get-ThornswoodContentPaths has always matched: the name as -eq matches it,
+# a folder by its own case.
+function Test-ThornswoodPathUnder($List, [string]$Path) {
+    foreach ($x in $List) { if ($Path -eq $x -or $Path.StartsWith($x + '/')) { return $true } }
+    return $false
 }
 
 <#

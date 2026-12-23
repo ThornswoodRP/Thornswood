@@ -334,6 +334,8 @@ yes('the RaceMenu menu is in the list the recipe is written from',
 recipe = (ROOT / 'launcher/app/FromGameModMenus.cs').read_text()
 yes('and the recipe the launcher builds with has it, with an insert naming ChangeHeight',
     'public static readonly MenuRecipe RaceMenuMenu' in recipe and b'ChangeHeight'.hex() in recipe)
+yes('#9531 and it carries the builder\'s placing of the color sliders, whole',
+    ', 0, "%s"),' % M.place_color_slider().hex() in recipe)
 
 print('')
 print('%d passed, %d failed' % (passed, failed))

@@ -43,6 +43,11 @@ the same hall the way Skyrim sets one at its NobleDesk01:
       there is
   C3  something beside the chair, where the writer steps in, is refused,
       and says what it touches
+  C4  the study desk takes a spot only where its writing chair is clear
+      too: with a crate where the chair would stand but clear of where
+      somebody stands to press the desk, the desk moves to a spot where the
+      chair's own rule then finds it clear; without the chair rule it would
+      have stood at the first spot
 
 #6623. A tester found Riften's notice board across the walkway. The station
 builder now judges each board of property.ts's BOARD_SITES by the stations'
@@ -274,6 +279,30 @@ got = chair_at(0.0, 0.0, 0.0, [shelf])
 yes('C3 a bookshelf beside the chair, where the writer steps in, is refused and named',
     isinstance(got, str) and 'touches' in got, str(got))
 
+study = dict(st.KINDS['study'], reach=96)
+study_ob = (-60.0, -49.0, 0.0, 60.0, 12.0, 80.0)
+anchor = {'pos': (0.0, 0.0, 0.0), 'rot': (0.0, 0.0, 0.0), 'space': hall}
+crate = box_thing('a crate', 40.0, -130.0, 70.0, -100.0)
+
+
+def desk_at(kind, stuff):
+    return st.search({'kind': 'study'}, kind, anchor, FakeWorld(), FakeScan({'nav': (hall, vs, ts)}), FakeGate(),
+                     {}, {}, {hall: list(stuff)}, study_ob, set(), chair_ob)
+
+
+got = desk_at(dict(study, chair=None), [crate])
+yes('C4 without the chair rule the desk would stand at the first spot, the crate in its chair\'s way',
+    not isinstance(got, str) and got[8:11] == (0, 0, 0) and isinstance(chair_at(0.0, 0.0, 0.0, [crate]), str),
+    str(got[8:11]) if not isinstance(got, str) else got)
+got = desk_at(study, [crate])
+ok = not isinstance(got, str) and got[8:11] != (0, 0, 0)
+if ok:
+    chair = chair_at(got[0], got[1], got[3], [crate])
+    ok = not isinstance(chair, str)
+    detail = 'desk at offset %s, chair %s' % (got[8:11], 'clear' if ok else chair)
+else:
+    detail = str(got)
+yes('C4 with it the desk moves to where its chair is clear by the chair\'s own rule', ok, detail)
 # ------------------------------------------------------------ the boards --
 # A street runs east and west through y -100 to 100; the board's reader
 # stands 80 to 140 units in front of it, on its +y side once it is turned.

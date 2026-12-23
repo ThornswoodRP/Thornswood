@@ -13,6 +13,7 @@ court's, and the server does not pick a side.
 - [A claim](#a-claim)
 - [City entrances](#city-entrances)
 - [A jail's guards](#a-jails-guards)
+- [A faction's base](#a-factions-base)
 - [Giving a claim up](#giving-a-claim-up)
 - [Storage](#storage)
 - [The deed](#the-deed)
@@ -113,6 +114,21 @@ that stays the holder's, a key's and the deed's.
 Nobody else does. Falkreath, Dawnstar and Morthal's jails are reached
 through their barracks or guardhouse, and Windhelm's through the Palace of
 the Kings or the Palace Underworks.
+
+## A faction's base
+
+The rooms of a Legend that only certain factions fight for are claimed by
+the faction that clears it, not by a person (see
+[A faction's Legend](dungeon-loot.md#a-factions-legend)). Every other
+dungeon on the tier table stays open to visitors and is never claimed; a
+faction's Legend is the one kind that becomes somebody's. Its claim is
+held by the character of the account with the faction's Leader role, and
+moves to the next Leader's character when they open its door. Everybody
+in the faction locks and unlocks it with the lock key, as its holder does,
+and each of them going in keeps it. There is no deed. It does not count against anyone's ordinary
+property claim. Nobody claims a room of such a Legend for themselves;
+once it is cleared and held by nobody, a Leader of one of its factions
+claims it at the door, for the faction.
 
 ## Giving a claim up
 

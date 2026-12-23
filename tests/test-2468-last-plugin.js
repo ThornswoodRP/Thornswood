@@ -374,9 +374,12 @@ yes('A5 a cut Whiterun guard is among them' + (guard ? ' (' + guard.ref + ')' : 
 // ---------------------------------------------------------------- Q
 const qrecs = Object.keys(recs).filter((k) => k.startsWith('QUST:')).map((k) => recs[k]);
 const stopped = manifest.quests.stopped, kept = manifest.quests.kept, modStopped = manifest.quests.modStopped;
+// The mods' quests stopped because somebody in them speaks (#9995). A build
+// made before that step lists none.
+const talkStopped = manifest.quests.talkStopped || [];
 const propped = manifest.questScriptProperties || [];
 const werewolfQuest = 'e46:Skyrim.esm';
-const stoppedQuests = stopped.concat(modStopped);
+const stoppedQuests = stopped.concat(modStopped, talkStopped);
 const contentQuests = stoppedQuests.concat(propped).map((q) => q.quest).concat(werewolfQuest);
 yesR('Q1 the plugin overrides only stopped quests, quest script properties, and the werewolf voice quest',
     () => qrecs.length === contentQuests.length &&
@@ -397,6 +400,9 @@ const modPolicy = (policy.modQuestsStopped || []).map((q) => q.quest + ' ' + q.e
 yes('Q3b the mod quests stopped are exactly the policy\'s ' + modPolicy.length + ', none of them vanilla',
     JSON.stringify(modStopped.map((q) => q.quest + ' ' + q.edid)) === JSON.stringify(modPolicy) &&
     modStopped.every((q) => VANILLA.indexOf(q.quest.split(':')[1].toLowerCase()) < 0));
+yes('Q3f the ' + talkStopped.length + ' quests stopped for their spoken lines are mods\' and in no other list (#9995)',
+    talkStopped.every((q) => VANILLA.indexOf(q.quest.split(':')[1].toLowerCase()) < 0 &&
+      !modStopped.some((m) => m.quest === q.quest)));
 const decided = ['13eb3:Skyrim.esm', '17f01:Skyrim.esm', '68d73:Skyrim.esm', '750ba:Skyrim.esm', '5a6dc:Skyrim.esm',
   'bcc94:Skyrim.esm', '1aa70:Dawnguard.esm', '38566:Dragonborn.esm', '39f82:Skyrim.esm', 'fc1a2:Skyrim.esm',
   '13e06:Skyrim.esm', 'eafd5:Skyrim.esm', '2ba16:Skyrim.esm', '2c09:Dawnguard.esm', '16e02:Dragonborn.esm'];
@@ -422,7 +428,7 @@ yes('Q6 the Whiterun gate guard\'s quest, DialogueWhiterunGuardGateStop, is stop
 
 // ---------------------------------------------------------------- G
 const arrive = manifest.arrivalTalk;
-const stoppedSet = new Set(stopped.concat(modStopped).map((q) => q.quest)), keptSet = new Set(kept.map((q) => q.quest));
+const stoppedSet = new Set(stoppedQuests.map((q) => q.quest));
 yes('G1 every quest with gate, door or arrival talk (' + arrive.length + ', vanilla and the mods\') is stopped',
     arrive.length > 0 && arrive.every((r) => stoppedSet.has(r.quest)));
 const wr = manifest.arrivalTalk.find((r) => r.quest === 'd1984:Skyrim.esm');

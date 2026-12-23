@@ -184,8 +184,11 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             // plugin out of its game files, and the Last plugin made here
             // from its recipe. Either one not the server's puts both in by
             // a stop, swap and start, with the server build kept when the
-            // Release records the one it runs.
+            // Release records the one it runs. They are staged below, once
+            // the load order has staged the plugins it adds, since the
+            // recipe reads those too (#10056).
             Dictionary<string, string>? plugins = null;
+            ServerPlugins.Want? own = null;
             if (m.Parts.TryGetValue(ServerPlugins.Part, out var gamePart) && f.Files.TryGetValue(ServerPlugins.GameFiles, out var listPath))
             {
                 try
@@ -202,7 +205,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                         else
                         {
                             logf($"plugins: {string.Join(" and ", differ)} on {env} {(differ.Count == 1 ? "is" : "are")} not this Release's, so the Release's go in with a restart");
-                            plugins = ServerPlugins.Stage(srv.Env.Root, Path.Combine(f.Dir, "plugins-stage"), want, srv.Env.GameData, logf);
+                            own = want;
                         }
                     }
                     else logf("plugins: the Release's game files carry no content plugin, so the server's are left alone");
@@ -249,19 +252,22 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                             // The Skyrim.ccc plugins the commit names (docs/LOAD-ORDER-MOVE.md):
                             // files of Skyrim itself, from the box's game archive store, held to
                             // these records. No record is no such plugin.
-                            byte[]? creationDoc = null, skyrimDoc = null;
+                            // And where a new character first stands, by its plugin.
+                            byte[]? creationDoc = null, skyrimDoc = null, chargenDoc = null;
                             try
                             {
                                 try { creationDoc = await gh.FileAt(ServerOrder.CreationRecord, m.Commit, ct); }
                                 catch (GitHubException e) when (e.Status == 404) { }
                                 if (creationDoc != null) skyrimDoc = await gh.FileAt(ServerOrder.SkyrimFiles, m.Commit, ct);
+                                try { chargenDoc = await gh.FileAt(ServerOrder.Chargen, m.Commit, ct); }
+                                catch (GitHubException e) when (e.Status == 404) { logf($"load order: the Release commit has no {ServerOrder.Chargen}, so the server's start points are left as they are"); }
                             }
                             catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException)
                             {
-                                return new Outcome("error", $"the Release commit's {ServerOrder.CreationRecord} or {ServerOrder.SkyrimFiles} could not be read: " + e.Message);
+                                return new Outcome("error", $"the Release commit's {ServerOrder.CreationRecord}, {ServerOrder.SkyrimFiles} or {ServerOrder.Chargen} could not be read: " + e.Message);
                             }
                             var creation = ServerOrder.ReadCreation(creationDoc, skyrimDoc);
-                            order = ServerOrder.Stage(srv.Env.Root, want, record, cfg.CollectionStore, Path.Combine(f.Dir, "order-stage"), [ServerPlugins.Content, ServerPlugins.Last], logf, mayDrop, creation, srv.Env.GameData);
+                            order = ServerOrder.Stage(srv.Env.Root, want, record, cfg.CollectionStore, Path.Combine(f.Dir, "order-stage"), [ServerPlugins.Content, ServerPlugins.Last], logf, mayDrop, creation, srv.Env.GameData, ServerOrder.ReadStart(chargenDoc));
                             logf("load order: " + (order.Added.Count > 0 ? $"{string.Join(", ", order.Added)} added, " : "") + $"{order.Entries.Count} plugins, collection {record.Slug} revision {record.Revision}");
                             plugins ??= new Dictionary<string, string>(StringComparer.Ordinal);
                             foreach (var (at, path) in order.Files) plugins[at] = path;
@@ -271,6 +277,19 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                 catch (Exception e) when (e is InvalidDataException or IOException or JsonException or UnauthorizedAccessException)
                 {
                     return new Outcome("failure", "not applied: the load order: " + e.Message);
+                }
+            }
+            if (own != null)
+            {
+                try
+                {
+                    plugins ??= new Dictionary<string, string>(StringComparer.Ordinal);
+                    foreach (var (at, path) in ServerPlugins.Stage(srv.Env.Root, Path.Combine(f.Dir, "plugins-stage"), own, srv.Env.GameData, logf, order == null ? "" : Path.Combine(f.Dir, "order-stage", ServerPlugins.Dir)))
+                        plugins[at] = path;
+                }
+                catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
+                {
+                    return new Outcome("failure", "not applied: the Release's plugins: " + e.Message);
                 }
             }
             // The game's and the mods' scripts (#5035, #8189): the folder the

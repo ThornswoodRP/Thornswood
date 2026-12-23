@@ -14,8 +14,7 @@
 //   2. Its form id is new to the plugin, and the plugin's description still
 //      names every record it writes, inside its 512 bytes.
 //   3. records/recipe-owners.json gives it to the Smith's Edgewright half.
-//   4. Check-Makers.waiting.json no longer lists the lockpick as waiting for a
-//      maker, since the forge makes it once the box builds this.
+//   4. The lockpick has no file in scripts/dev/makers-waiting any more, since the forge makes it once the box builds this.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -71,8 +70,8 @@ yes('2 the plugin\'s description names every record and stays inside its bytes (
 const owners = JSON.parse(fs.readFileSync(path.join(ROOT, 'records', 'recipe-owners.json'), 'utf8')).owner;
 yes('3 records/recipe-owners.json gives it to the Smith\'s Edgewright half',
   !!owners[NAME] && owners[NAME].Owner === 'Smith' && owners[NAME].Half === 'Edgewright');
-const waiting = JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'dev', 'Check-Makers.waiting.json'), 'utf8')).items;
-yes('4 the lockpick no longer waits for a maker in Check-Makers.waiting.json', !waiting.some((r) => r.desc === 'a:Skyrim.esm'));
+const waiting = require('../scripts/dev/Check-Makers.js').waitingList(ROOT).items;
+yes('4 the lockpick no longer waits for a maker', !waiting.some((r) => r.desc === 'a:Skyrim.esm'));
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
