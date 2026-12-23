@@ -421,13 +421,13 @@ for index, case in enumerate(picture_cases):
     yes('screenshot contract case ' + str(index), bot.news_picture(case['line']) == case['image'])
 line = picture_cases[0]['line']
 parts = bot.news_post_parts('dev', {'tag': 'build-1.3.99', 'body': 'A clearer character panel\n- Keep the text\n- ' + line})
-yes('release post extracts the screenshot without losing text', parts['image'] == picture_cases[0]['image'] and parts['description'] == '- Keep the text')
+yes('release post extracts the screenshot without losing text', parts['images'] == [picture_cases[0]['image']] and parts['description'] == '- Keep the text')
 parts = bot.main_server_parts(('A clearer character panel', ['- Keep the text', '- ' + line]), ['Discord'])
-yes('live change post also extracts its screenshot', parts['image'] == picture_cases[0]['image'] and parts['description'] == '- Keep the text')
+yes('live change post also extracts its screenshot', parts['images'] == [picture_cases[0]['image']] and parts['description'] == '- Keep the text')
 parts = bot.news_post_parts('dev', {'tag': 'build-1.3.99', 'body': 'A clearer character panel\n' + line})
-yes('a bare image line stays literal without becoming a screenshot', parts['image'] is None and parts['description'].startswith('`!['))
+yes('a bare image line stays literal without becoming a screenshot', parts['images'] == [] and parts['description'].startswith('`!['))
 parts = bot.news_post_parts('dev', {'tag': 'build-1.3.99', 'body': 'A clearer character panel\n- ![Panel](https://example.com/news-panel.png)'})
-yes('a rejected image cannot become a masked external link', parts['image'] is None and parts['description'].startswith('`- !['))
+yes('a rejected image cannot become a masked external link', parts['images'] == [] and parts['description'].startswith('`- !['))
 class NewsPictureChannel:
     guild = None
     async def send(self, **kwargs):
@@ -444,12 +444,40 @@ try:
     bot._news_picture_ready = picture_ready
     pic = {'url': picture_cases[0]['image']['url'], 'alt': '||The panel||'}
     parts = bot.news_post_parts('dev', {'tag': 'build-1.3.99', 'body': 'A clearer character panel\n- Keep the text'})
-    parts['image'] = pic
+    parts['images'] = [pic]
     asyncio.run(bot._news_send('dev', parts, set()))
-    embed = ch.sent['embed'].to_dict()
+    embed = ch.sent['embeds'][0].to_dict()
     yes('real Discord embed carries the image and a full screenshot link', embed['image']['url'] == pic['url'] and '[Open full screenshot]' in embed['fields'][0]['value'])
     yes('Discord caption is literal rather than a spoiler', embed['fields'][0]['value'].startswith('`||The panel||`'))
+    # A post covers every build since the last one, so every note's picture
+    # is in it. Until 23 Dec 2026 only the newest build's first one was drawn.
+    five = [{'url': 'https://thornswood.net/news-shot-%d.webp' % i, 'alt': 'Shot %d' % i} for i in range(5)]
+    said = ['- ![%s](%s)' % (i['alt'], i['url']) for i in five]
+    covered = {'previous': 'build-1.3.262', 'kind': 'forward', 'releases': [
+        {'tag_name': 'build-1.3.263', 'body': '\n'.join(['Offices and courts', '- Pages of their own.'] + said[2:])},
+        {'tag_name': 'build-1.3.264', 'body': '\n'.join(['Doors open', '- Every door.'] + said[:2] + ['- A second note'] + said[:1])}]}
+    many = bot.range_news_parts('dev', newest, covered)
+    yes('a post over several builds has all their pictures, the newest build first, each once', many['images'] == five[:4])
+    yes('  one past the four Discord draws together is a line with its address',
+        many['description'].count('Screenshot: ') == 1 and many['description'].endswith('Screenshot: ' + five[4]['url']))
+    long_many = bot.range_news_parts('dev', newest, dict(covered, releases=[
+        dict(covered['releases'][0], body=covered['releases'][0]['body'] + '\n' + long), covered['releases'][1]]))
+    yes('  and the notes file names every one', all('Screenshot: ' + i['url'] in long_many['full_notes'] for i in five)
+        and long_many['images'] == five[:4])
+    asyncio.run(bot._news_send('dev', many, set()))
+    sent = [e.to_dict() for e in ch.sent['embeds']]
+    yes('Discord gets one embed of the same address for each picture, so it draws them side by side',
+        [e['image']['url'] for e in sent] == [i['url'] for i in five[:4]] and len({e['url'] for e in sent}) == 1
+        and not any('title' in e or 'description' in e for e in sent[1:]))
+    yes('  and the first says what each one shows', [f['value'].split('\n')[0] for f in sent[0]['fields']] == ['`Shot %d`' % i for i in range(4)])
+    widest = [{'url': 'https://thornswood.net/news-' + 'a' * 119 + str(i) + '.webp', 'alt': 'w' * 160} for i in range(4)]
+    full = dict(many, title='t' * 250, description='d' * bot.NEWS_ROOM, images=widest)
+    yes('  within the 6,000 characters a message holds, at the longest', sum(len(e) for e in bot._news_embeds(full)) <= 6000)
     ch.sent = None
+    async def only_first(image):
+        return image == five[0]
+    bot._news_picture_ready = only_first
+    yes('  and the post waits until the site serves the last of them', asyncio.run(bot._news_send('dev', many, set())) is None and ch.sent is None)
     async def picture_missing(image):
         return False
     bot._news_picture_ready = picture_missing
@@ -669,8 +697,8 @@ yes('an edited post still covers every build it was made over', done == [('dev',
 
 # The Discord side: compare, then edit in place, footer and time kept.
 class Found:
-    def __init__(self, embed, attachments=()):
-        self.embeds, self.edited, self.attachments = [embed], None, list(attachments)
+    def __init__(self, *embeds, attachments=()):
+        self.embeds, self.edited, self.attachments = list(embeds), None, list(attachments)
     async def edit(self, **kw):
         self.edited = kw
 
@@ -689,25 +717,35 @@ was = bot.news_post_parts('dev', doc('dev', 'build-1.3.132', body='The character
 now_parts = bot.news_post_parts('dev', {'tag': 'build-1.3.132', 'name': '', 'body': 'Various bug fixes and improvements'})
 before_channel = bot.client.get_channel
 try:
-    m = Found(bot._news_embed(was))
+    m = Found(*bot._news_embeds(was))
     bot.client.get_channel = lambda cid: Shelf(m)
     how = asyncio.run(bot._news_bring('dev', 501, now_parts, set()))
-    e = m.edited['embed'] if m.edited else None
+    e = m.edited['embeds'][0] if m.edited else None
     yes('a post that shows other notes is edited to the new title and text',
         how == 'edited' and e is not None and e.title == 'Various bug fixes and improvements' and (e.description or '') == '')
     yes('  keeping the footer it went out with (where, what, which build) and its time',
         e is not None and e.footer.text == was['footer'] and e.timestamp is not None and
         int(e.timestamp.timestamp()) == int(was['at']))
-    yes('  and with no ping: an edit sends no content', m.edited is not None and set(m.edited) == {'embed'})
-    m = Found(bot._news_embed(dict(now_parts, footer=was['footer'])))
+    yes('  and with no ping: an edit sends no content', m.edited is not None and set(m.edited) == {'embeds'})
+    m = Found(*bot._news_embeds(dict(now_parts, footer=was['footer'])))
     bot.client.get_channel = lambda cid: Shelf(m)
     yes('a post that already shows them is not edited',
         asyncio.run(bot._news_bring('dev', 501, now_parts, set())) == 'shown' and m.edited is None)
-    m = Found(bot._news_embed(dict(now_parts, footer=was['footer'])), attachments=['old notes'])
+    async def ready(image):
+        return True
+    bot._news_picture_ready = ready
+    m = Found(*bot._news_embeds(many))
+    bot.client.get_channel = lambda cid: Shelf(m)
+    yes('nor one whose pictures are all there', asyncio.run(bot._news_bring('dev', 501, many, set())) == 'shown' and m.edited is None)
+    m = Found(*bot._news_embeds(dict(many, images=many['images'][:1])))
+    bot.client.get_channel = lambda cid: Shelf(m)
+    yes('  and one that lacks a picture of its notes gets it', asyncio.run(bot._news_bring('dev', 501, many, set())) == 'edited'
+        and len(m.edited['embeds']) == 4)
+    m = Found(*bot._news_embeds(dict(now_parts, footer=was['footer'])), attachments=['old notes'])
     bot.client.get_channel = lambda cid: Shelf(m)
     yes('a file whose notes now fit comes off the post',
         asyncio.run(bot._news_bring('dev', 501, now_parts, set())) == 'edited' and m.edited['attachments'] == [])
-    m = Found(bot._news_embed(dict(long_dev, footer=was['footer'])), attachments=['old notes'])
+    m = Found(*bot._news_embeds(dict(long_dev, footer=was['footer'])), attachments=['old notes'])
     bot.client.get_channel = lambda cid: Shelf(m)
     yes('a long post gets the file its notes make now', asyncio.run(bot._news_bring('dev', 501, long_dev, set())) == 'edited'
         and [f.filename for f in m.edited['attachments']] == ['dev-1.3.263-notes.txt'])
@@ -719,6 +757,7 @@ try:
         asyncio.run(bot._news_bring('dev', 501, now_parts, set())) is None)
 finally:
     bot.client.get_channel = before_channel
+    bot._news_picture_ready = before_picture_ready
 
 with open(os.path.join(HERE, 'bot_news.py'), encoding='utf-8') as f:
     src = f.read()

@@ -46,6 +46,11 @@
 //      waited on a closed issue), and the check catches a file added to the
 //      table with no entry.
 //
+// A picture for the News has its entry in a file of its own in
+// records\news-pictures, which scripts\dev\News-Picture.py writes: with
+// every entry at the end of the register, two pull requests that each bring
+// a picture could not both merge.
+//
 // Read only.
 'use strict';
 const fs = require('fs');
@@ -181,6 +186,10 @@ function audit(reg, files, hash, uiGone, shipRules) {
 // ---- 1 to 5: the register against the files -------------------------------------
 let reg = null;
 try { reg = JSON.parse(fs.readFileSync(REGISTER, 'utf8')); } catch (e) { console.log('  ' + e.message); }
+// The News pictures' entries, a file each.
+const PICTURES = path.join(ROOT, 'records', 'news-pictures');
+const pictureFiles = fs.existsSync(PICTURES) ? fs.readdirSync(PICTURES).filter((f) => f.endsWith('.json')) : [];
+if (reg && Array.isArray(reg.assets)) reg.assets = reg.assets.concat(pictureFiles.map((f) => JSON.parse(fs.readFileSync(path.join(PICTURES, f), 'utf8'))));
 yes('records\\asset-provenance.json reads as JSON', reg !== null);
 let uiGone = null;
 try { uiGone = JSON.parse(fs.readFileSync(path.join(ROOT, 'records', 'ui-gone.json'), 'utf8')); } catch (e) { }

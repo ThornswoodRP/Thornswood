@@ -1093,8 +1093,8 @@ function drawNews(d) {
            '<h2>' + esc(n.title || '') + '</h2>' +
            (n.body ? '<p>' + esc(n.body) + '</p>' : '') +
            (det.length ? '<ul>' + det.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
-           (window.ThornswoodNewsPictures ? window.ThornswoodNewsPictures.html(n.image)
-             : (n.image && typeof n.image.alt === 'string' ? '<p>' + esc(n.image.alt) + '</p>' : '')) + '</div></article>';
+           (window.ThornswoodNewsPictures ? window.ThornswoodNewsPictures.list(n.images)
+             : (n.images || []).map(function (i) { return '<p>' + esc(i.alt) + '</p>'; }).join('')) + '</div></article>';
   });
   show(out + '</div>');
 }

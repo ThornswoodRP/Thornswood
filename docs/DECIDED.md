@@ -653,6 +653,10 @@ link, and the old line goes.
   Claude thread's card names the commit and the exact line, and the thread
   runs it once he has answered yes. No tap in the Hermes app. 22 Dec 2026,
   Patrick on q-live-run-taps.
+- **A release has pictures when they help.** A change people can see brings a
+  picture of the real thing in its release note, and the Release note check
+  asks for it. 23 Dec 2026, Patrick in the project chat,
+  [#10144](https://github.com/ThornswoodRP/Thornswood/issues/10144).
 - **A Claude makes the one Developer Guide edit for the engine build row**
   (a Ship machine takes CI's build of the pin). 22 Oct 2026,
   [#3056](https://github.com/EvilPatrick06/Thornswood/issues/3056#issuecomment-6335265473).

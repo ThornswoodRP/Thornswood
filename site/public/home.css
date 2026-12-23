@@ -371,7 +371,8 @@ blockquote.chron cite{display:block;margin-top:6px;font:400 12px/1.4 var(--sans)
 .rel ul{margin:6px 0 0;padding-left:18px;color:var(--muted)}
 .rel p{color:var(--muted);margin-top:4px}
 @media(max-width:560px){ .rel{grid-template-columns:1fr} .rel .when{padding:0} }
-.news-picture{margin:12px 0 0;max-width:100%;min-width:0}
+.news-pictures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:12px}
+.news-picture{margin:0;max-width:100%;min-width:0}
 .news-picture-image{display:block;width:100%;height:auto}
 .news-picture figcaption{overflow-wrap:anywhere;font-size:13px;color:var(--dim);padding-top:6px}
 
