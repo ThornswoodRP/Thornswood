@@ -5141,7 +5141,10 @@ function stamp() {
 }
 
 function log() {
-  const args = Array.prototype.slice.call(arguments);
+  // Each part on one line (#10052): a name, a site's answer or an error with
+  // a line break in it cannot start an entry of its own in thornswood.log or
+  // on the console.
+  const args = Array.prototype.slice.call(arguments).map((a) => (a == null ? '' : String(a)).replace(/[\u0000-\u001f\u007f]/g, ' '));
   const line = '[thornswood] ' + args.join(' ');
   console.log(line);
   if (logBroken) { return; }
@@ -21201,7 +21204,12 @@ log('gamemode loaded:',
     takes a line again.
   */
   var logFailed = '';
+  // Each note on one line (#10052): the door notes the site's answers, an
+  // error and up to 120 characters of a reply that is not JSON, so a line
+  // break or other control character in them is a space here, or the rest
+  // would read as an entry of its own in door.log and on the console.
   function note(line) {
+    line = String(line).replace(/[\u0000-\u001f\u007f]/g, ' ');
     var stamp = new Date().toISOString();
     console.log('[thornswood door] ' + line);
     try {

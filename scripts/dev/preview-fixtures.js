@@ -134,8 +134,10 @@ function fill(root, fixture, now) {
       replies: [{ text: 'Guards can pin one from their office soon.', by: 'Halvard', at: now - 4 * HOUR, state: 'sent' }] },
     { id: 'previewa3', kind: 'report', title: 'Looting a downed body without asking', about: 'Olaf Crow', detail: 'Outside the Bannered Mare.', by: 'Edda', at: now - 20 * HOUR, state: 'new', discordId: PEOPLE[3][0],
       targetPlace: { cell: 'Whiterun', pos: [2280, -1010, 40] }, nearbyChat: [{ at: now - 20 * HOUR, name: 'Olaf Crow', profile: 1101, kind: 'say', text: 'Finders keepers.' }] },
-    { id: 'previewa4', kind: 'help', title: 'Stuck in a wall at Riverwood', detail: '', by: 'Brenna Iron-Hand', at: now - 22 * HOUR, state: 'new' },
-    { id: 'previewa5', kind: 'idea', title: 'Flying mounts', detail: '', by: 'Ilse', at: now - 9 * DAY, state: 'dismissed', discordId: PEOPLE[4][0] }
+    { id: 'previewa4', kind: 'help', title: 'Stuck in a wall at Riverwood', detail: '', by: 'Brenna Iron-Hand', at: now - 22 * HOUR, state: 'taken', claimedBy: 'Halvard' },
+    { id: 'previewa6', kind: 'ticket', ticket: 'playtest', title: 'Apply to be an alpha playtester: Ilse', detail: '', by: 'ilse', at: now - 3 * DAY, state: 'closed', closedAt: now - 2 * DAY, closedHow: 'its ticket closed in Discord', discordId: PEOPLE[4][0] },
+    { id: 'previewa7', kind: 'problem', title: 'The torch in my hand went out indoors', detail: '', by: 'Sigrun', at: now - 26 * HOUR, state: 'new', issue: 8546, discordId: PEOPLE[1][0] },
+    { id: 'previewa5', kind: 'idea', title: 'Flying mounts', detail: '', by: 'Ilse', at: now - 9 * DAY, state: 'closed', closedAt: now - 8 * DAY, closedBy: 'Halvard', discordId: PEOPLE[4][0] }
   ]);
 
   const holds = ['whiterun', 'solitude', 'riften', 'markarth', 'windhelm', 'falkreath', 'morthal', 'dawnstar', 'winterhold', 'ravenrock'];
