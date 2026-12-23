@@ -23,8 +23,8 @@ puzzles, traps and plates by hand come out when it does. A game script
 that calls an engine function the server lacks stops there ("Method not
 found"), so before a block goes, the functions its scripts call are
 measured against the fork's list. The scripts are in Skyrim's archives
-and the script pack (records/papyrus-scripts.json), which only a game PC
-and the box hold, so this runs on the box through the deploy gate's
+and the script pack, which only a game PC and the box hold (on the box,
+the scripts the deploy agent laid for the server, #9908), so this runs on the box through the deploy gate's
 List-GameData verb (-Lister ScriptCalls -Scripts ...).
 
 Which copy of a script is read is the one the game would load: archives

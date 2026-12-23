@@ -22,7 +22,9 @@
   tables are the ones a game PC writes: every builder reads the load order
   the commit records (records\load-order.json since #5191), on the box and
   on a PC alike, and
-  the crime table reads the script pack a PC made (records\papyrus-scripts.json).
+  the crime table reads the script pack's two parts: the game's own
+  (records\papyrus-scripts-base.json) and the recorded revision's, made from
+  its own mods in the box's store of it (#9908).
 
   WHY. Patrick, 20 Oct 2026: "let's make the content plugin available in the
   cloud". The content plugin's tools read the game's Data folder, which was

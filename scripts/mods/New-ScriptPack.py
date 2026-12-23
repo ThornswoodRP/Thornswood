@@ -69,15 +69,19 @@ WHAT IT WRITES, into --out:
                         sorted and dated 1 Jan 1980, so the same Data folder
                         always makes the same bytes.
   papyrus-scripts.json  the record: the pack's size and sha256 and what it
-                        holds. Copy it to records\\papyrus-scripts.json;
-                        scripts\\mods\\Send-GameArchives.ps1 sends the pack only
-                        when it is those bytes.
+                        holds. The whole pack is for reading on the PC that
+                        made it; the box takes the two parts instead (#9908),
+                        since a whole pack is that PC's collection, frozen.
   With --base or --collection, papyrus-scripts-base.zip or
   papyrus-scripts-collection.zip in the same shape, and its record beside it
   (.json), which also names the part and the game build or the collection
   revision and the modlist's sha256. Audit-PapyrusEvents.py reads the two
-  parts together as it reads the one pack. Nothing is written when a check
-  stops it.
+  parts together as it reads the one pack. The base part's record is
+  committed as records\\papyrus-scripts-base.json, and
+  scripts\\mods\\Send-GameArchives.ps1 -ScriptPack sends the part only when
+  it is those bytes; the box makes each collection revision's part itself
+  (Install-NexusRevision.ps1 -KeepScripts, CollectionStore.ps1). Nothing is
+  written when a check stops it.
 
 The pack holds Bethesda's and the mods' scripts, so it goes only to the
 box's C:\\Thornswood-GameData, which is staff-only and served by nothing, like
@@ -471,7 +475,7 @@ def main(argv=None):
     print('%s: %d scripts, %d from %d archives and %d loose, %d bytes, sha256 %s'
           % (os.path.join(args.out, name), len(found), len(found) - loose, len(archives), loose, len(raw), record['sha256']))
     print('The record is %s.%s' % (os.path.join(args.out, rec_name),
-                                   ' Copy it to records\\papyrus-scripts.json.' if name == PACK else ''))
+                                   ' Copy it to records\\papyrus-scripts-base.json.' if name == BASE_PACK else ''))
     return 0
 
 

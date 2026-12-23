@@ -252,6 +252,14 @@ $errs = $null
 Yes 'from the record, the run lays the collection''s store over the server''s plugins and lists the order it is given, and its text parses' (
     (-not $errs -or $errs.Count -eq 0) -and $farRec.Contains("`$collection = 'C:\Thornswood-Deploys\collection\abc-8'") -and
     $farRec.Contains("`$names = @(@('Skyrim.esm', 'KS_Hairdo''s_Lite_NoNPCs.esp') | Where-Object") -and $farRec.Contains('if ($True) {') -and $far.Contains("`$collection = ''"))
+# The scripts (#9908): from the record, the game's part and the revision's
+# own part; on the server's plugins, the scripts the server runs. Never the
+# one pack a PC made by hand, which no collection change remade (#10103).
+Yes 'from the record, the run links the script pack''s base part from the archive store and the revision''s part from its store' (
+    $farRec.Contains("Join-Path `$store 'papyrus-scripts-base.zip'") -and $farRec.Contains("Join-Path `$collection 'scripts\papyrus-scripts-collection.zip'"))
+Yes 'on the server''s plugins, it copies the scripts the deploy agent laid for the server, and links no pack' (
+    $far.Contains("Join-Path `$serverData 'game-scripts'") -and $far.Contains("ReadAllText('C:\Thornswood-Server-Dev\server-settings.json')") -and
+    -not $far.Contains('papyrus-scripts.zip') -and -not $farRec.Contains('papyrus-scripts.zip'))
 $m = ''; $m2 = ''
 try { [void](Get-ThornswoodOnBoxScript -Run 'C:\Windows\Temp\thornswood-onbox-test' -ServerRoot 'C:\S' -Tool 'scripts/mods/t.py' -Order @('A.esp')) } catch { $m = $_.Exception.Message }
 try { [void](Get-ThornswoodOnBoxScript -Run 'C:\Windows\Temp\thornswood-onbox-test' -ServerRoot 'C:\S' -Tool 'scripts/mods/t.py' -Order @("A.esp'; Remove-Item C:\ -Recurse; '.esp", 'x\..\y.esp') -Collection 'C:\c') } catch { $m2 = $_.Exception.Message }
@@ -484,6 +492,12 @@ if (-not $OnWindows) {
         New-Item -ItemType Directory -Force -Path (Join-Path $store 'Strings') | Out-Null
         $table = Join-Path $store 'Strings\RaceCompatibility_English.STRINGS'
         [IO.File]::WriteAllText($table, 'table bytes')
+        # The script pack's base part, which a run on the server's plugins
+        # leaves out, and the scripts the deploy agent laid for the server.
+        [IO.File]::WriteAllText((Join-Path $store 'papyrus-scripts-base.zip'), 'base part bytes')
+        New-Item -ItemType Directory -Force -Path (Join-Path $server 'data\game-scripts') | Out-Null
+        [IO.File]::WriteAllText((Join-Path $server 'data\game-scripts\traplever.pex'), 'the lever the server runs')
+        [IO.File]::WriteAllText((Join-Path $server 'data\game-scripts\thornswood-scripts.json'), '{}')
         $roFile = Join-Path $work 'ro.ps1'
         [IO.File]::WriteAllText($roFile, ((Get-ThornswoodArchiveReadOnlyScript) + "`r`nSet-ThornswoodArchiveReadOnly '" + $archive + "'`r`n'RO'"), (New-Object Text.UTF8Encoding($true)))
         $ro = @(& $boxPs -NoProfile -ExecutionPolicy Bypass -File $roFile 2>&1 | ForEach-Object { "$_" })
@@ -537,6 +551,11 @@ sys.exit(3)
             ($lines -contains ('ARGS --data|' + $data + '|it''s here')) -and ($lines -contains ('ENV ' + $data)))
         Yes 'Skyrim''s archives in the store are linked into the data folder' (($lines -match '^archives\s+1 from ').Count -eq 1 -and ($lines -contains 'ARCHIVE archive bytes'))
         Yes 'the loose string tables in the store are linked into the data folder''s Strings' (($lines -match '^strings\s+1 loose string table').Count -eq 1 -and ($lines -contains 'TABLE table bytes'))
+        Yes 'on the server''s plugins, the scripts the server runs are copied in as the loose ones, and no part of the pack (#9908)' (
+            ($lines -match '^scripts\s+the server''s, 1 from ').Count -eq 1 -and
+            [IO.File]::ReadAllText((Join-Path $data 'Scripts\traplever.pex')) -eq 'the lever the server runs' -and
+            -not (Test-Path -LiteralPath (Join-Path $data 'Scripts\thornswood-scripts.json')) -and
+            -not (Test-Path -LiteralPath (Join-Path $data 'papyrus-scripts-base.zip')))
         Yes 'a tool opening an archive to write is refused, and the store keeps its bytes' (($lines -contains 'ARCHIVE WRITE refused') -and [IO.File]::ReadAllText($archive) -eq 'archive bytes')
         Yes 'a tool writing into the data folder leaves the server''s own files as they were' (
             [IO.File]::ReadAllText((Join-Path $plugins 'Skyrim.esm')) -eq 'vanilla' -and
@@ -635,6 +654,8 @@ exit 0
         [IO.File]::WriteAllText((Join-Path $coll 'Mod A.esp'), 'store copy')
         [IO.File]::WriteAllText((Join-Path $coll 'Mod B.esp'), 'new in revision 8')
         [IO.File]::WriteAllText((Join-Path $coll 'Thornswood-Content.esp'), 'the collection''s copy of ours')
+        New-Item -ItemType Directory -Force -Path (Join-Path $coll 'scripts') | Out-Null
+        [IO.File]::WriteAllText((Join-Path $coll 'scripts\papyrus-scripts-collection.zip'), 'revision 8''s part')
         $run3 = Join-Path $work 'thornswood-onbox-ca9876543210'
         $runKeeper = Start-Keeper $run3
         [IO.Compression.ZipFile]::CreateFromDirectory($src2, (Join-Path $run3 'tools.zip'))
@@ -648,6 +669,11 @@ exit 0
             ($lines -contains 'PLUGINS *Mod A.esp|*Thornswood-Content.esp|*Mod B.esp') -and ($lines -contains 'EXIT 0') -and
             [IO.File]::ReadAllText((Join-Path $data3 'Mod A.esp')) -eq 'store copy' -and [IO.File]::ReadAllText((Join-Path $data3 'Mod B.esp')) -eq 'new in revision 8' -and
             [IO.File]::ReadAllText((Join-Path $data3 'Thornswood-Content.esp')) -eq 'repo copy')
+        Yes 'from the record, the game''s part and the revision''s part are linked in beside the archives, and not the server''s scripts (#9908)' (
+            ($lines -match '^scripts\s+the game''s, papyrus-scripts-base\.zip from ').Count -eq 1 -and ($lines -match '^scripts\s+the collection''s, from ').Count -eq 1 -and
+            [IO.File]::ReadAllText((Join-Path $data3 'papyrus-scripts-base.zip')) -eq 'base part bytes' -and
+            [IO.File]::ReadAllText((Join-Path $data3 'papyrus-scripts-collection.zip')) -eq 'revision 8''s part' -and
+            -not (Test-Path -LiteralPath (Join-Path $data3 'Scripts')))
         $gone = Stop-Keeper $runKeeper
         $run4 = Join-Path $work 'thornswood-onbox-da9876543210'
         $runKeeper = Start-Keeper $run4

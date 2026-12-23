@@ -43,6 +43,10 @@ sealed class FakeGitHub : HttpMessageHandler
     public Func<string, Task>? BeforeDeployments { get; set; }
     /// <summary>The repository's files at a commit, by "path@commit" (#6209).</summary>
     public readonly Dictionary<string, byte[]> Contents = new();
+    /// <summary>The collection record of any commit Contents does not name,
+    /// null for none: every deploy reads whose scripts the server runs from
+    /// it (#9908).</summary>
+    public byte[]? AnyRecord = AgentTests.DefaultRecord;
     /// <summary>What a compare of two commits names; null answers 404.</summary>
     public List<string>? Changed { get; set; } = new();
     public readonly List<string> Compared = new();
@@ -220,7 +224,8 @@ sealed class FakeGitHub : HttpMessageHandler
             if (r.Method == HttpMethod.Get && p.StartsWith(cn))
             {
                 if (r.Headers.Accept.ToString() != "application/vnd.github.raw") return new HttpResponseMessage(HttpStatusCode.UnsupportedMediaType);
-                return Contents.TryGetValue(Uri.UnescapeDataString(p[cn.Length..]) + "@" + q["ref"], out var cb)
+                var cpath = Uri.UnescapeDataString(p[cn.Length..]);
+                return Contents.TryGetValue(cpath + "@" + q["ref"], out var cb) || (cpath == ServerOrder.Record && (cb = AnyRecord) != null)
                     ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(cb) }
                     : Json(HttpStatusCode.NotFound, "{\"message\":\"Not Found\"}");
             }
@@ -588,8 +593,8 @@ public sealed partial class AgentTests : IDisposable
         env.LogBase = "http://box.test:7788/";
         env.LoadSeconds = 10;
         env.TurnSeconds = 10;
-        GiveScripts(s, env);
-        var cfg = new Config { Repo = "O/R", Api = FakeGitHub.Api, Home = home, Environments = { ["dev"] = env } };
+        var cfg = new Config { Repo = "O/R", Api = FakeGitHub.Api, Home = home, CollectionStore = Path.Combine(home, "collection"), Environments = { ["dev"] = env } };
+        GiveScripts(s, env, cfg);
         env.Watch = Temp();
         env.StartSeconds = 2;
         Directory.CreateDirectory(Path.Combine(env.Store, News.Folder));
@@ -619,8 +624,8 @@ public sealed partial class AgentTests : IDisposable
         env.TurnSeconds = 10;
         env.Watch = Temp();
         env.StartSeconds = 2;
-        GiveScripts(s, env);
-        var cfg = new Config { Repo = "O/R", Api = FakeGitHub.Api, Home = home, Environments = { ["main"] = env } };
+        var cfg = new Config { Repo = "O/R", Api = FakeGitHub.Api, Home = home, CollectionStore = Path.Combine(home, "collection"), Environments = { ["main"] = env } };
+        GiveScripts(s, env, cfg);
         Directory.CreateDirectory(Path.Combine(env.Store, News.Folder));
         var server = new Server(env, http) { Tick = TimeSpan.FromMilliseconds(5), Control = new FakeControl(s), Wait = (t, _) => { lock (waits) waits.Add(t); return Task.CompletedTask; } };
         var gh2 = new GitHub(FakeGitHub.Api, "O/R", new StaticToken("t"), http);
@@ -2298,7 +2303,7 @@ public sealed partial class AgentTests : IDisposable
         File.WriteAllText(Path.Combine(s.Root, "data", "scripts", "ActiveMagicEffect.pex"), "pex");
         File.WriteAllText(Path.Combine(s.Root, "data", "manifest.json"), "{}");
         File.WriteAllText(Path.Combine(s.Root, "data", "thornswood-deploy.json"), "{}");
-        GiveScripts(s, env);
+        GiveScripts(s, env, cfg);
         Directory.CreateDirectory(Path.Combine(s.Root, "private"));
         File.WriteAllText(Path.Combine(s.Root, "private", "door.json"), "{\"passKey\":\"SECRET-DOOR\"}");
         File.WriteAllText(Path.Combine(s.Root, "private", "property.json"), "{\"claims\":{}}");
@@ -2344,7 +2349,7 @@ public sealed partial class AgentTests : IDisposable
              "discordAuth":{"botToken":"LIVE-TOKEN"},"masterKey":"LIVE-KEY","thornswoodRequirePass":true,"offlineMode":false}
             """);
         File.WriteAllText(Path.Join(live.Root, "data", "Skyrim.esm"), "the live plugin");
-        GiveScripts(live, e);
+        GiveScripts(live, e, cfg);
         cfg.Environments["main"] = e;
         var http = new HttpClient(gh);
         owned.Add(http);
@@ -2470,7 +2475,7 @@ public sealed partial class AgentTests : IDisposable
         Assert.NotNull(copyTree);
         Assert.Equal(string.Join("\n", new[] {
             "bot/Bot-Pass.js", "bot/bot.js", "bot/character.js", "pass.txt",
-            "server/data/game-scripts/nirnrootactivatorscript.pex", "server/data/game-scripts/thornswood-scripts.json",
+            "server/data/game-scripts/nirnrootactivatorscript.pex", "server/data/game-scripts/papyrusutil.pex", "server/data/game-scripts/thornswood-scripts.json",
             "server/data/game-scripts/traplever.pex",
             "server/data/scripts/ActiveMagicEffect.pex", "server/dist_back/skymp5-server.js",
             "server/gamemode.js", "server/private/merchant-ledger.initialized", "server/private/merchant-ledger.json",
