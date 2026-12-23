@@ -27,7 +27,7 @@
 //     and a hit watch writes the character's own blows and the faced
 //     actor's health before and after (#9552, blows.json);
 //   - every step in tests/real-client/*.json is one the plugin knows, every
-//     K panel tab, button and call a page step uses is one the panel has, and
+//     list's own creation steps make a new character on the real panel, and
 //     the runner names the same three files the plugin does;
 //   - the runner's Windows helper compiles under PowerShell 7, where pwsh is;
 //   - a game that sits -StallMinutes without taking the run is looked at
@@ -58,7 +58,8 @@ function read(p) {
 const PLUGIN = read(process.env.PLUGIN || path.join('game', 'plugins', 'thornswood-test.js'));
 const RUNNER = read(path.join('scripts', 'dev', 'Run-RealClient.ps1'));
 const WATCH_TEXT = read(path.join('scripts', 'dev', 'Watch-RealClient.ps1')) || '';
-const SKILLS = read(path.join('game', 'ui', 'thornswood-skills.js')) || '';
+const escPages = require('./fixtures/esc-pages');
+const escCharacter = require('./fixtures/esc-character');
 const OUR_ADDRESS = JSON.parse(read(path.join('scripts', 'vps', 'vps.json'))).address;
 
 let pass = 0, fail = 0;
@@ -463,6 +464,37 @@ function game(opts) {
       !g.lines().some(function (l) { return l.t === 'step'; }));
 }
 
+/* A page step's own script, on the stand-in page. */
+function page(m, js) { return vm.runInNewContext(js, { window: m.win, document: m.doc }); }
+/* The two creation steps, asked over and over as the plugin asks them, with the server's part played here. */
+function runCreation(walk, begin) {
+  const m = escPages(), view = escCharacter.creating(Date.now());
+  Object.assign(view, { profession: '', 'class': '', picks: null, points: 5 });
+  view.hallDoors = Object.assign({}, view.hallDoors, { town: '', walking: false, choice: 0 });
+  function put() { m.feed(JSON.parse(JSON.stringify(view))); }
+  put(); m.win.thornswoodCreation.open();
+  let heard = 0;
+  function serve() {
+    m.told.slice(heard).forEach(function (l) {
+      const spend = /skills:pick spend (\S+)/.exec(l);
+      if (spend) {
+        view.treeBranches.forEach(function (b) { b.groups.forEach(function (g) { g.skills.forEach(function (s) { if (s.key === spend[1]) { s.points++; } }); }); });
+        view.points--; put();
+      }
+      if (/skills:pick halldoor walk/.test(l)) { view.hallDoors.walking = true; put(); }
+      if (/skills:pick town/.test(l)) { view.creating = false; put(); }
+    });
+    heard = m.told.length;
+  }
+  function ask(js) { for (let i = 0; i < 60; i++) { const v = page(m, js); serve(); if (v) { return v; } } return ''; }
+  const walked = ask(walk);
+  if (walked !== 'walking') { return 'never at the doors, at ' + (m.creation() ? m.creation().at() + ': ' + m.creation().foot.text() : 'no panel'); }
+  if (view.points || !view.hallDoors.walking) { return 'at the doors with ' + view.points + ' points to place'; }
+  Object.assign(view.hallDoors, { walking: false, town: view.towns[0].key, choice: 1 }); put();
+  if (!ask(begin)) { return 'nothing to confirm'; }
+  return view.creating ? 'not confirmed' : 'made';
+}
+const creation = {};
 {
   const known = [];
   const rx = /case '([a-z]+)':/g;
@@ -478,20 +510,6 @@ function game(opts) {
     yes(n + ' reads, and every step is one the plugin knows', !!bad && bad.length === 0);
     if (bad && bad.length) { console.log('      unknown: ' + bad.map(function (s) { return s.do; }).join(', ')); }
     yes(n + ' ends with an end step', !!doc && doc.steps.length > 0 && doc.steps[doc.steps.length - 1].do === 'end');
-    // A page step finds the K panel's tabs by the titles it shows and its
-    // buttons by data-act, so a renamed tab fails here and not two minutes
-    // into a run on One (26 Nov: #6454 renamed Home to Starting Location).
-    const pages = doc && Array.isArray(doc.steps) ? doc.steps.filter(function (s) { return s.do === 'page' && /ts-skills/.test(s.js || ''); }) : [];
-    const lost = [];
-    pages.forEach(function (s) {
-      let t;
-      const rowRx = /row\('([^']+)'\)/g;
-      while ((t = rowRx.exec(s.js))) { if (SKILLS.indexOf("title: '" + t[1] + "'") < 0) lost.push('tab ' + t[1]); }
-      const callRx = /\bk\.([A-Za-z]+)\b|thornswoodSkills\.([A-Za-z]+)\b/g;
-      while ((t = callRx.exec(s.js))) { const fn = t[1] || t[2]; if (SKILLS.indexOf('    ' + fn + ': function') < 0) lost.push('panel call ' + fn); }
-      const actRx = /data-act=\\?"([a-z]+)\\?"/g;
-      while ((t = actRx.exec(s.js))) { if (SKILLS.indexOf('data-act="' + t[1] + '"') < 0) lost.push('button ' + t[1]); }
-    });
     // The run plays its own character, by the name on its slot, and never
     // the slot the page picks by itself, which is the last played: at 2:08
     // PM on 26 Nov the run joined as somebody's own character.
@@ -521,9 +539,9 @@ function game(opts) {
             return byEmpty >= 0 && byDefault > byEmpty;
           }));
       yes(n + ': an empty slot is drawn with the class empty',
-          /\(e\.c \? '' : ' empty'\)/.test(sel));
+          /\(c \? '' : ' empty'\)/.test(sel));
     }
-    // After the face the K panel's view still says not creating until the
+    // After the face the page's view still says not creating until the
     // server's answer comes, so the run waits for creating before the step
     // that tells a new character from a placed one, inside the race menu's
     // skip (26 Nov, 1:44 PM: placed was read 21 ms after the menu closed).
@@ -539,7 +557,7 @@ function game(opts) {
     }
     // Where to start is a door of the creation cellar (20 Dec 2026): a new
     // character goes to the doors from Review, stands inside the cellar before
-    // a hold door chargen.json places, presses E, and Begins on Review, and a
+    // a hold door chargen.json places, presses E, and confirms on Review, and a
     // placed one skips all of it and the trip to town.
     if (doc && Array.isArray(doc.steps)) {
       const st = doc.steps;
@@ -550,15 +568,29 @@ function game(opts) {
         const refs = Object.keys(doors).map(function (k) { return doors[k].ref; });
         const face = st[walk + 1] || {}, key = st[walk + 2] || {}, begin = st[walk + 3] || {};
         const landed = st[walk + Number(st[walk].skip) + 1] || {};
-        yes(n + ': a new character walks to a cellar door chargen.json places, stands inside before it, presses E and Begins on Review',
+        yes(n + ': a new character walks to a cellar door chargen.json places, stands inside before it, presses E and confirms',
             face.do === 'face' && face.what === 'ref' && refs.indexOf(face.ref) >= 0 && Number(face.side) === -1 && Number(face.out) > 0 && Number(face.out) < 240 &&
-            key.do === 'key' && key.code === 18 && begin.do === 'page' && /\^Begin in /.test(begin.js || '') &&
+            key.do === 'key' && key.code === 18 && begin.do === 'page' && /=== 'Confirm'|==='Confirm'/.test(begin.js || '') &&
             landed.do === 'wait' && landed.for === 'world');
       }
     }
-    if (pages.length) {
-      yes(n + ': every K panel tab, button and call its page steps use is in game/ui/thornswood-skills.js', lost.length === 0);
-      if (lost.length) { console.log('      not there: ' + lost.join(', ')); }
+    // Creation itself, run on the real panel: a renamed button or a step that
+    // waits for something new fails here and not two minutes into a run on One
+    // (26 Nov: #6454 renamed Home to Starting Location).
+    if (doc && Array.isArray(doc.steps)) {
+      const walk = doc.steps.filter(function (s) { return s.do === 'page' && s.skipIf === 'placed'; })[0];
+      const begin = doc.steps.filter(function (s) { return s.do === 'page' && /__ts5197home/.test(s.js || ''); })[0];
+      const key = (walk ? walk.js : '') + (begin ? begin.js : '');
+      if (walk && !creation[key]) { creation[key] = runCreation(walk.js, begin ? begin.js : ''); }
+      if (walk) { yes(n + ': its creation steps make a new character on the real panel (' + creation[key] + ')', creation[key] === 'made'); }
+    }
+    if (n === 'switch.json') {
+      const presses = doc.steps.filter(function (s) { return s.do === 'page' && /Change character/.test(s.js || ''); });
+      const m = escPages();
+      m.feed(escCharacter(Date.now())); m.open('identity');
+      const ran = presses.map(function (s) { return page(m, s.js); });
+      yes(n + ': its press finds Change character on the Character page, and the plugin is told',
+          presses.length === 2 && ran[0] === 'pressed' && m.told.indexOf('thornswood-front menu:switch') >= 0);
     }
   });
   [['thornswood-test-run.json', RUN], ['thornswood-test-results.jsonl', OUT], ['thornswood-test-ack.txt', ACK]].forEach(function (p) {
@@ -1404,7 +1436,7 @@ foreach ($scan in @(1,23,36)) {
       x: x, y: y,
       getFormID: function () { return id; }, is3DLoaded: function () { return true; },
       getRace: function () { return { getName: function () { return raceName; }, getFormID: function () { return 0x131f0; } }; },
-      getBaseObject: function () { return { getName: function () { return raceName; }, getFormID: function () { return 0x23aaa; } }; },
+      getBaseObject: function () { return { getName: function () { return raceName; }, getFormID: function () { return 0x23aaa; }, getType: function () { return 43; } }; },
       getAngleZ: function () { return 0; }, getScale: function () { return 1; }, getDistance: function () { return 300; },
       getAnimationVariableBool: function (n) { return n === 'IsAttacking'; }, getAnimationVariableInt: function () { return 0; },
       getAnimationVariableFloat: function () { return 120; }, isInCombat: function () { return true; },
@@ -1415,7 +1447,12 @@ foreach ($scan in @(1,23,36)) {
   const falmer = creature(0xff000a01, 'Falmer', 500, 500);
   const spider = creature(0xff000a02, 'Frostbite Spider', 0, 0);
   const pcRef = creature(0x14, 'Nord', 0, 0);
-  const cave = { getNumRefs: function (t) { return t === 62 ? 3 : 0; }, getNthRef: function (i) { return [pcRef, spider, falmer][i]; }, getName: function () { return 'Chillwind Depths'; } };
+  // As Cell.GetNumRefs does in the game: the filter is the form type of each
+  // reference's base object (an NPC record is 43), not of the reference, so
+  // a watch that asks for Characters (62) finds none (the 22 Dec run).
+  const inCave = [pcRef, spider, falmer, { getFormID: function () { return 0xff000a03; }, getBaseObject: function () { return { getType: function () { return 29; } }; } }];
+  const ofType = function (t) { return inCave.filter(function (r) { return !t || r.getBaseObject().getType() === t; }); };
+  const cave = { getNumRefs: function (t) { return ofType(t).length; }, getNthRef: function (i, t) { return ofType(t)[i] || null; }, getName: function () { return 'Chillwind Depths'; } };
   const g = game({ steps: [
     { do: 'watch', what: 'bones', race: 'Falmer', nodes: ['NPC LoinCloth_F_04', 'NPC LoinCloth_B_04', 'NPC Nope'], above: -10, jump: 15, every: 1000, shots: 1, ms: 5000, label: 'fight' },
     { do: 'shot', name: 'after' },
@@ -2235,27 +2272,52 @@ function Req($i, $button, $hold, $run='r1', $do='click') { [pscustomobject]@{ do
   const tasksEnd = firstTidy > 0 ? firstTidy : tt.length - 1;
   yes('  and every step after that carries its test task, but the tidy steps and the end', tt.slice(cut + 1, tasksEnd).every(function (x) { return x.task !== undefined; }) &&
       tt.slice(tasksEnd, -1).every(function (x) { return x.tidy === true && x.task === undefined; }) && tt[tt.length - 1].do === 'end');
-  // The journal tasks (2135, 5429, 2563) press what the panel draws, so
-  // every id and button they name is one thornswood-journal.js makes, they
-  // reach it through the Esc menu, and the limits they check are the panel's.
-  const jsOf = function (task) { return tt.filter(function (x) { return x.task === task && x.do === 'page'; }).map(function (x) { return x.js; }).join('\n'); };
-  const jr = read(path.join('game', 'ui', 'thornswood-journal.js'));
+  // The journal tasks (2135, 5429, 2563) and the tidying press what the real
+  // Journal page draws, with the server's part played here.
   const front = read(path.join('game', 'plugins', 'thornswood-front.js'));
-  const jAll = [2135, 5429, 2563].map(jsOf).join('\n') + tt.filter(function (x) { return x.tidy; }).map(function (x) { return x.js; }).join('\n');
-  const ids = (jAll.match(/#ts-journal-[a-z]+/g) || []).filter(function (v, i, a) { return a.indexOf(v) === i; });
-  yes('  its journal steps name only ids the journal panel makes', ids.length >= 4 && /var ID = 'ts-journal';/.test(jr) &&
-      ids.every(function (id) { return jr.indexOf("ID + '-" + id.slice(12)) >= 0; }));
-  const verbs = (jAll.match(/act\('[a-z]+'\)/g) || []).map(function (v) { return v.slice(5, -2); });
-  yes('  and only its buttons', verbs.length >= 3 && verbs.every(function (v) { return jr.indexOf('data-do="' + v + '"') >= 0; }) &&
-      /data-new="1"/.test(jr) && /data-book="/.test(jr) && /data-page="/.test(jr));
+  {
+    const kept = { journals: [], shared: [], friends: [], limits: { journals: 12, pages: 60, chars: 4000 }, journalSave: null };
+    const p = require('./fixtures/journal-editor')({ view: function () { return JSON.parse(JSON.stringify(kept)); } });
+    let clock = Date.now(), heard = 0, made = 0, later = [];
+    p.doc.execCommand = function (what, ui, words) {
+      if (what === 'insertText') { p.type(p.title(), words); }
+      return true;
+    };
+    p.doc.createRange = function () { return { selectNodeContents: function () { } }; };
+    const env = { window: p.win, document: p.doc, getSelection: function () { return { removeAllRanges: function () { }, addRange: function () { } }; },
+      Event: function (type) { this.type = type; }, Date: { now: function () { return clock; } }, setTimeout: function (run) { later.push(run); } };
+    const serve = function () {
+      const said = p.sent.slice(heard); heard = p.sent.length;
+      said.forEach(function (l) {
+        let m;
+        if (l === '/journal new Journal') { kept.journals.push({ id: 'j' + (++made), title: 'Journal', pages: [{ id: 'q' + made, title: 'Page 1', text: '' }] }); }
+        else if ((m = /^\/journal drop (\S+)/.exec(l))) { kept.journals = kept.journals.filter(function (b) { return b.id !== m[1]; }); }
+        else if (l.indexOf('/journal-write-v1 ') === 0) {
+          const a = JSON.parse(l.slice(18)), b = kept.journals.filter(function (x) { return x.id === a[0]; })[0];
+          let g = b.pages.filter(function (x) { return x.id === a[1]; })[0];
+          if (!g) { g = { id: 'n' + (++made) }; b.pages.push(g); }
+          g.title = a[2]; g.text = a[3];
+          kept.journalSave = { journalId: a[0], pageId: a[1], title: a[2], text: a[3], status: 'saved' };
+        } else { return; }
+        p.feed();
+      });
+    };
+    let bad = '';
+    tt.forEach(function (x, i) {
+      if (bad || [2135, 5429, 2563].indexOf(x.task) < 0 && !x.tidy) { return; }
+      if (x.do === 'key' && x.code === 1 && !x.ifMenu) { p.menu.close(''); return; }
+      if (x.do !== 'page') { return; }
+      let v = '';
+      for (let n = 0; n < 40 && !v; n++) { v = vm.runInNewContext(x.js, env); clock += 500; p.at(clock); serve(); later.splice(0).forEach(function (run) { run(); }); serve(); }
+      if (!v || String(v)[0] === '!') { bad = 'step ' + i + ', ' + (x.why || 'no words') + ': ' + (v || 'never came'); }
+    });
+    yes('  its journal steps write, save, read back and tidy on the real Journal page' + (bad ? ' (' + bad + ')' : ''), !bad && kept.journals.length === 0);
+  }
   const opens = function (x) { return x.do === 'page' && /thornswoodMenu;return M&&M\.openTab\('journal'\)/.test(x.js); };
   yes('  they open the menu on the journal and shut it with Escape, for no key is the journal\'s until somebody picks one',
       [2135, 5429, 2563].every(function (n) { return tt.some(function (x) { return x.task === n && opens(x); }); }) &&
       tt.concat(dev).filter(function (x) { return [2135, 5429, 2563, 1016].indexOf(x.task) >= 0 && x.do === 'key'; }).every(function (x) { return x.code === 1; }) &&
       !/JournalKey/.test(front) && /openTab: function \(key\)/.test(read(path.join('game', 'ui', 'thornswood-menu.js'))));
-  yes('  a page holds 4,000 characters, as the long-page task checks', /var PAGE_CHARS = 4000;/.test(jr) && /maxLength!==4000/.test(jsOf(2563)));
-  yes('  and the presses of New are judged after the panel\'s wait for an answer', /var NEW_WAIT_MS = 3000;/.test(jr) &&
-      tt.filter(function (x) { return x.task === 2135 && x.for === 'time'; }).every(function (x) { return x.ms > 3000; }));
   yes('  every page step\'s script parses', tt.every(function (x) { if (x.do !== 'page') { return true; } try { new Function('return ' + x.js); return true; } catch (e) { return false; } }));
   const tp = read(path.join('game', 'gamemode', 'teleport.ts'));
   yes('  its dice check reads the lines the server writes', /rwho \+ ' rolls ' \+ rsides \+ ': ' \+ total/.test(tp) && /rwho \+ ' rolls ' \+ rcount \+ 'x' \+ rsides \+ ': ' \+ rolls\.join\(' \+ '\) \+ ' = ' \+ total/.test(tp) && /'The number is the sides: /.test(tp));

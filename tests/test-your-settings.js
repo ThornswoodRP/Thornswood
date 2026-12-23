@@ -30,8 +30,9 @@ function clone(o) { return JSON.parse(JSON.stringify(o)); }
 // ---- the module ---------------------------------------------------------------
 
 yes('the launcher\'s choices are a name the site keeps', ys.nameOk('launcher.json'));
-yes('so are Thornswood.ini, the emote slots and the intro', ys.nameOk('game/Thornswood.ini') &&
-    ys.nameOk('game/thornswood-emote-slots.json') && ys.nameOk('game/thornswood-intro.txt'));
+yes('so are Thornswood.ini and the intro', ys.nameOk('game/Thornswood.ini') &&
+    ys.nameOk('game/thornswood-intro.txt'));
+yes('the emote slots are not: they are the character\'s, on the server', !ys.nameOk('game/thornswood-emote-slots.json'));
 yes('and SkyUI\'s favourite groups (#4511)', ys.nameOk('game/favourite-groups.json'));
 yes('a mod menu\'s file is not (#9210)', !ys.nameOk('mcm/SkyUI (SE).ini') && !ys.nameOk('mcm/TrueHUD.ini'));
 yes('  nor QuickLoot\'s own file', !ys.nameOk('game/quickloot.json'));

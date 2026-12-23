@@ -43,10 +43,17 @@ the same hall the way Skyrim sets one at its NobleDesk01:
       there is
   C3  something beside the chair, where the writer steps in, is refused,
       and says what it touches
+  C4  the study desk takes a spot only where its writing chair is clear
+      too: with a crate where the chair would stand but clear of where
+      somebody stands to press the desk, the desk moves to a spot where the
+      chair's own rule then finds it clear; without the chair rule it would
+      have stood at the first spot
 
 #6623. A tester found Riften's notice board across the walkway. The station
-builder now judges each board of property.ts's BOARD_SITES by the stations'
-measure, its reader in front of it, and finds the nearest clear spot:
+builder judges each board of property.ts's BOARD_SITES by the boards' own
+measure (board_check): the board itself on no street, its front on walkable
+ground, its back free to overhang the navmesh's edge, and its reader on
+walkable ground with the street allowed. It finds the nearest clear spot:
 
   B1  a board standing across a street is not clear, and counts how much of
       it and of its reader stands on the street
@@ -54,7 +61,11 @@ measure, its reader in front of it, and finds the nearest clear spot:
       and no further than the street makes it
   B3  a board off the street is clear where it stands, with nothing to move
   B4  the boards are read out of property.ts with their facings, the same
-      towns the stations keep clear of
+      towns the stations keep clear of, Riften's where #6623 moved it
+  B5  a board at the street's edge, its reader standing in the street, is
+      clear: a reader stops in the street to read it
+  B6  a board whose back overhangs the navmesh's edge is clear, and one whose
+      front, where its reader meets it, is off the navmesh is not
 """
 import importlib.util
 import math
@@ -274,6 +285,30 @@ got = chair_at(0.0, 0.0, 0.0, [shelf])
 yes('C3 a bookshelf beside the chair, where the writer steps in, is refused and named',
     isinstance(got, str) and 'touches' in got, str(got))
 
+study = dict(st.KINDS['study'], reach=96)
+study_ob = (-60.0, -49.0, 0.0, 60.0, 12.0, 80.0)
+anchor = {'pos': (0.0, 0.0, 0.0), 'rot': (0.0, 0.0, 0.0), 'space': hall}
+crate = box_thing('a crate', 40.0, -130.0, 70.0, -100.0)
+
+
+def desk_at(kind, stuff):
+    return st.search({'kind': 'study'}, kind, anchor, FakeWorld(), FakeScan({'nav': (hall, vs, ts)}), FakeGate(),
+                     {}, {}, {hall: list(stuff)}, study_ob, set(), chair_ob)
+
+
+got = desk_at(dict(study, chair=None), [crate])
+yes('C4 without the chair rule the desk would stand at the first spot, the crate in its chair\'s way',
+    not isinstance(got, str) and got[8:11] == (0, 0, 0) and isinstance(chair_at(0.0, 0.0, 0.0, [crate]), str),
+    str(got[8:11]) if not isinstance(got, str) else got)
+got = desk_at(study, [crate])
+ok = not isinstance(got, str) and got[8:11] != (0, 0, 0)
+if ok:
+    chair = chair_at(got[0], got[1], got[3], [crate])
+    ok = not isinstance(chair, str)
+    detail = 'desk at offset %s, chair %s' % (got[8:11], 'clear' if ok else chair)
+else:
+    detail = str(got)
+yes('C4 with it the desk moves to where its chair is clear by the chair\'s own rule', ok, detail)
 # ------------------------------------------------------------ the boards --
 # A street runs east and west through y -100 to 100; the board's reader
 # stands 80 to 140 units in front of it, on its +y side once it is turned.
@@ -288,10 +323,12 @@ yes('B1 a board across a street is not clear, and counts its samples on the stre
 nc = row.get('nearestClear')
 ok = bool(nc)
 if nc:
-    got, why = st.Spot(st.BOARD, bground, [], 0.0, None, True).check(
-        nc['pos'][0], nc['pos'][1], math.radians(nc['facing'] + 180.0), board_ob)
-    ok = got is not None and nc['fromSpot'] <= 100 + 175 + 2 * st.BOARD['step']
-    why = '%s, %d away' % (why, nc['fromSpot'])
+    spot = st.Spot(st.BOARD, bground, [], 0.0, None, True)
+    got, why, _ = st.board_check(spot, nc['pos'][0], nc['pos'][1], math.radians(nc['facing'] + 180.0), board_ob)
+    on, off, n = st.street_share(bground, nc['pos'][0], nc['pos'][1], math.radians(nc['facing'] + 180.0), 0.0,
+                                 (board_ob[0], board_ob[1], board_ob[3], board_ob[4]))
+    ok = got is not None and on == 0 and nc['fromSpot'] <= 100 + 175 + 2 * st.BOARD['step']
+    why = '%s, %d away, %d of %d of it on the street' % (why, nc['fromSpot'], on, n)
 else:
     why = 'no clear spot'
 yes('B2 its nearest clear spot is off the street, clear, and no further than the street makes it', ok, why)
@@ -302,7 +339,35 @@ gm = st.gamemode_source.built(st.gamemode_source.SOURCE)
 sites, kept = st.board_sites_from(gm), st.boards_from(gm)
 yes('B4 the boards are read out of property.ts with their facings, the same towns the stations keep clear of',
     len(sites) >= 9 and set(sites) == set(kept) and all(len(p) == 3 for _, p, _ in sites.values())
-    and sites['riften'][1] == [174559.5, -94337.0, 11130.2] and sites['riften'][2] == 38.0, repr(sorted(sites)))
+    and sites['riften'][1] == [174623.5, -94305.0, 11133.8] and sites['riften'][2] == 38.0, repr(sorted(sites)))
+
+
+def toward_street(y):
+    """The facing whose reader, in front of a board at y south of the street,
+    stands toward the street (north)."""
+    for f in (0.0, 180.0):
+        dx, dy = st.wb.turn_xy(0.0, 110.0, math.radians(f + 180.0))
+        if dy > 0:
+            return f
+    return None
+
+
+f = toward_street(-200.0)
+row = st.judge_board('town', 'W', [0.0, -100.0 - 71.0 - 20.0, 0.0], f, board_ob, bground, [], None)
+yes('B5 a board at the street\'s edge, its reader standing in the street, is clear',
+    f is not None and row['clear'] and row['boardOnStreet'][0] == 0 and row['readerOnStreet'][0] > 0,
+    repr({k: row.get(k) for k in ('asItStands', 'boardOnStreet', 'readerOnStreet')}))
+# A verge with no navmesh south of y -300: the board backs onto it, or faces it.
+evs, ets = square_mesh(-1400, -300, 1400, 1400, 0.0, 25, lambda cx, cy: -100 <= cy <= 100)
+eground = st.Ground({'nav': (bspace, evs, ets)}, bspace, 0.0, 0.0, 1600)
+espot = st.Spot(st.BOARD, eground, [], 0.0, None, True)
+f = toward_street(-300.0)
+a = math.radians(f + 180.0)
+back, why_b, _ = st.board_check(espot, 0.0, -300.0 + 40.0, a, board_ob)
+on, off, n = st.street_share(eground, 0.0, -300.0 + 40.0, a, 0.0, (board_ob[0], board_ob[1], board_ob[3], board_ob[4]))
+front, why_f, _ = st.board_check(espot, 0.0, -300.0 - 40.0, a + math.pi, board_ob)
+yes('B6 a board whose back overhangs the navmesh\'s edge is clear, and one whose front is off it is not',
+    back is not None and off > 0 and front is None and 'front' in why_f, '%s (%d of %d off); %s' % (why_b, off, n, why_f))
 
 print('')
 print('%d passed, %d failed' % (passed, failed))

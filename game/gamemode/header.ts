@@ -34,6 +34,12 @@ const STAFF_DATA = {
   "issue": 8100,
   "decided": "Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).",
   "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick.",
+  "rest": {
+    "about": "Patrick, 20 Dec 2026 (#9570): a dungeon is active for a while, then rests as a plain cave with no enemies and empty chests, and no door panel. activeMinutes: how long it stays active, counted only while nobody is inside. restMinutes: how long it rests. leftMinutes: how long after the last person leaves a dungeon they did not clear it rests. Patrick picked these three times on 21 Dec 2026 at 8:31 PM (#9570). Read by game/gamemode/dungeon-rest.ts.",
+    "activeMinutes": 60,
+    "restMinutes": 30,
+    "leftMinutes": 5
+  },
   "copyIds": {
     "first": "200000",
     "step": "4000"
@@ -820,6 +826,154 @@ const STAFF_DATA = {
           "species": "draugr"
         }
       }
+    },
+    {
+      "name": "Snow Veil Sanctum",
+      "hold": "Winterhold",
+      "location": "192af:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "15208:Skyrim.esm",
+        "25e24:Skyrim.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Raldbthar",
+      "hold": "the Pale",
+      "location": "90576:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "15257:Skyrim.esm",
+        "78124:Skyrim.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Mzinchaleft",
+      "hold": "Hjaalmarch",
+      "location": "19280:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "1523d:Skyrim.esm",
+        "be46a:Skyrim.esm",
+        "58663:Skyrim.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Dead Men's Respite",
+      "hold": "Hjaalmarch",
+      "location": "19161:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "1529d:Skyrim.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Dimhollow Crypt",
+      "hold": "the Pale",
+      "location": "4ee8:Dawnguard.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "eb8:Dawnguard.esm",
+        "eb7:Dawnguard.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Nightcaller Temple",
+      "hold": "the Pale",
+      "location": "192b9:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "9aa4a:Skyrim.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Volkihar Ruins",
+      "hold": "Haafingar",
+      "location": "285a:Dawnguard.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "285a:Dawnguard.esm"
+      ],
+      "factions": [
+        "Volkihar Clan",
+        "Dawnguard"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Dustman's Cairn",
+      "hold": "the Reach",
+      "location": "19173:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "1528c:Skyrim.esm",
+        "2a03a:Skyrim.esm"
+      ],
+      "factions": [
+        "Companions",
+        "Silver Hand"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Morvunskar",
+      "hold": "Eastmarch",
+      "location": "1927d:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "15239:Skyrim.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Hob's Fall Cave",
+      "hold": "Winterhold",
+      "location": "19198:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "1525f:Skyrim.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Korvanjund",
+      "hold": "the Pale",
+      "location": "19261:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "152a1:Skyrim.esm",
+        "2954c:Skyrim.esm",
+        "2954d:Skyrim.esm"
+      ],
+      "copies": {}
     }
   ]
 },
@@ -1421,6 +1575,8 @@ const STAFF_DATA = {
     {"key": "oldarmourworkbench", "item": "b2051b", "recipe": "715390", "edid": "ThornswoodFurnitureOldArmourWorkbench", "name": "Old Armour Workbench", "base": "1bcc3:Skyrim.esm", "type": "STAT", "category": "Large odds and ends", "value": 188, "weight": 40, "mid": 34},
     {"key": "wovenfence", "item": "b14eef", "recipe": "b053fb", "edid": "ThornswoodFurnitureWovenFence", "name": "Woven Fence", "base": "8a6:Skyrim.esm", "type": "STAT", "category": "Large odds and ends", "value": 188, "weight": 40, "mid": 54},
     {"key": "shortwovenfence", "item": "c8a3f1", "recipe": "8ffe80", "edid": "ThornswoodFurnitureShortWovenFence", "name": "Short Woven Fence", "base": "8a7:Skyrim.esm", "type": "STAT", "category": "Large odds and ends", "value": 188, "weight": 40, "mid": 52},
+    {"key": "largefishtank", "item": "896cb5", "recipe": "90104a", "edid": "ThornswoodFurnitureLargeFishTank", "name": "Large Fish Tank", "base": "d6c:ccBGSSSE001-Fish.esm", "type": "STAT", "category": "Large odds and ends", "inputs": [["306c:HearthFires.esm", 25], ["3043:HearthFires.esm", 10], ["5ace4:Skyrim.esm", 4]], "value": 193, "weight": 40, "mid": 66},
+    {"key": "smallfishtank", "item": "66fc63", "recipe": "60163d", "edid": "ThornswoodFurnitureSmallFishTank", "name": "Small Fish Tank", "base": "d6d:ccBGSSSE001-Fish.esm", "type": "STAT", "category": "Large odds and ends", "inputs": [["306c:HearthFires.esm", 12], ["3043:HearthFires.esm", 5], ["5ace4:Skyrim.esm", 2]], "value": 94, "weight": 20, "mid": 61},
     {"key": "woodworkingbench", "item": "d2a00e", "recipe": "c22abe", "edid": "ThornswoodFurnitureWoodworkingBench", "name": "Woodworking Bench", "base": "154e2:Thornswood-Content.esp", "type": "FURN", "category": "Crafting stations", "maker": "Woodwright", "inputs": [["6f993:Skyrim.esm", 60], ["5ace4:Skyrim.esm", 30], ["5ace5:Skyrim.esm", 15], ["800e4:Skyrim.esm", 10]], "value": 840, "weight": 60},
     {"key": "dawnguardbench", "item": "6f603c", "recipe": "733094", "edid": "ThornswoodFurnitureDawnguardBench", "name": "Dawnguard Bench", "base": "f812:Dawnguard.esm", "type": "FURN", "category": "Crafting stations", "maker": "Woodwright", "inputs": [["6f993:Skyrim.esm", 50], ["5ace4:Skyrim.esm", 30], ["5ace5:Skyrim.esm", 15], ["db5d2:Skyrim.esm", 10]], "value": 860, "weight": 60},
     {"key": "writingdesk", "item": "b63590", "recipe": "6c8fbc", "edid": "ThornswoodFurnitureWritingDesk", "name": "Writing Desk", "base": "24001:Thornswood-Content.esp", "type": "FURN", "category": "Crafting stations", "maker": "Woodwright", "inputs": [["6f993:Skyrim.esm", 40], ["5ace4:Skyrim.esm", 15], ["db5d2:Skyrim.esm", 10], ["5ad9e:Skyrim.esm", 5]], "value": 905, "weight": 60, "mid": 28},

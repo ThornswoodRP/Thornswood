@@ -270,10 +270,12 @@ WHAT IT PUTS IN THE PLUGIN
   10d. The scenery sacks open (#9500; Patrick, 20 Dec 2026, page answer A
       on q-9500-scenery-sacks). JK's Skyrim places two static sacks,
       XJKsacklargeMorthal and XJKlargesackflat, that look like the
-      container sacks beside them and could not be opened. Every placed
-      one, wherever it stands, is carried here as its winning placement
-      exactly, with the container of its size (SCENERY_SACKS) as its base,
-      so it is an empty sack that opens. Barrels and crates stay scenery.
+      container sacks beside them and could not be opened, and JK's
+      Dawnstar counterweights are two more (#9650; Patrick, 22 Dec 2026, page
+      answer A on q-9650-counterweight-sacks). Every placed one, wherever it
+      stands, is carried here as its winning placement exactly, with the
+      container that draws its sack (SCENERY_SACKS) as its base, so it is an
+      empty sack that opens. Barrels and crates stay scenery.
 
   10e. The Dwemer wreckage a Miner breaks scrap off (#8415; Patrick, 7 Dec
       2026, A on q-8415-dwemer-scrap). game/data/dwemer-wreckage.json,
@@ -291,6 +293,13 @@ WHAT IT PUTS IN THE PLUGIN
       pit its door stands in full of ash until its dig quest clears it, and
       step 2 stops that quest. kolbjorn_dig.py switches the quest's own
       markers as the quest would; whatever stands under one follows it.
+
+  10g. The Dawnstar Sanctuary is open to everyone (#9516; Patrick, 20 Dec
+      2026, page answer B). Its black door starts switched off behind a
+      talking door that asks for the Dark Brotherhood's passphrase, and only
+      their quests, which step 2 stops, swap the two. dawnstar_sanctuary.py
+      switches the black door on and the talking door off, as those quests
+      leave them.
 
   12. No game makes a summoned creature of its own (#9538). Skyrim's
       SummonCreature effect makes the creature in the caster's own game,
@@ -484,6 +493,7 @@ import claimable_doors  # noqa: E402 (four individually reviewed XLOC-only overr
 sys.path.insert(0, HERE)
 import cistern_passage  # noqa: E402 (retired TG01 physical surface-passage sequence)
 import kolbjorn_dig  # noqa: E402 (the ash over Kolbjorn Barrow, #9740)
+import dawnstar_sanctuary  # noqa: E402 (the Sanctuary's black door, #9516)
 import authored_doors  # noqa: E402 (default locks across the recorded load order)
 import character_colors  # noqa: E402 (the RaceMenu palettes and stock eyes, #8008)
 import last_recipe  # noqa: E402  (the recipe each machine builds this plugin from, #2791)
@@ -548,11 +558,29 @@ THRONES = [
 # nothing. Each placed one is carried here as the same placement with the
 # container as its base. Every container outside a dungeon holds nothing
 # the world put there (the spoils block, #3078), so each is an empty sack.
-# Each pair is (static, its EDID, container, its EDID); the two must have
-# the same bounds, so the sack stands exactly where the static stood.
+# JK's Dawnstar counterweights (Patrick, 22 Dec 2026, page answer A on
+# q-9650-counterweight-sacks, #9650: "Yes, they open as empty sacks") are two
+# more JK's static sacks, measured on the box that day: XJKcounterweightSackSnow
+# (32 placed: 18 on Dawnstar's docks, 14 in Dawnstar's ship,
+# XJKDawnstarShipInterior) draws the Morthal sack's own
+# XJKMiscSackLargeFlat01.nif, and XJKcounterweightSack2Snow (5 placed: 4 on the
+# docks, 1 in the ship) draws XJKMiscSackLargeFlat02.nif, the
+# mesh JK's own ship sack draws with the bounds of Skyrim's MiscSackLargeFlat02,
+# within a unit. JK's typed the two counterweights
+# much wider bounds than their meshes, so a sack is matched to its container
+# by the mesh it draws, not by its bounds. Each row is (static, its EDID, the
+# mesh it draws, container, its EDID, the mesh it draws), each as measured; a
+# placement keeps its place, turn and scale, so the sack stands exactly where
+# the static stood.
 SCENERY_SACKS = [
-    (('jks skyrim.esp', 0x024582), 'XJKsacklargeMorthal', ('jks skyrim.esp', 0x0244C9), 'XJKMiscSackLargeFlat01'),
-    (('jks skyrim.esp', 0x024AE8), 'XJKlargesackflat', ('skyrim.esm', 0x097F68), 'MiscSack02LargeFlat'),
+    (('jks skyrim.esp', 0x024582), 'XJKsacklargeMorthal', 'Clutter\\Containers\\XJKMiscSackLargeFlat01.nif',
+     ('jks skyrim.esp', 0x0244C9), 'XJKMiscSackLargeFlat01', 'Clutter\\Containers\\MiscSackLargeFlat01.nif'),
+    (('jks skyrim.esp', 0x024AE8), 'XJKlargesackflat', 'Clutter\\Containers\\MiscSack02LargeFlat.nif',
+     ('skyrim.esm', 0x097F68), 'MiscSack02LargeFlat', 'Clutter\\Containers\\MiscSack02LargeFlat.nif'),
+    (('jks skyrim.esp', 0x001BAF), 'XJKcounterweightSackSnow', 'Clutter\\Containers\\XJKMiscSackLargeFlat01.nif',
+     ('jks skyrim.esp', 0x0244C9), 'XJKMiscSackLargeFlat01', 'Clutter\\Containers\\MiscSackLargeFlat01.nif'),
+    (('jks skyrim.esp', 0x001BDB), 'XJKcounterweightSack2Snow', 'Clutter\\Containers\\XJKMiscSackLargeFlat02.nif',
+     ('skyrim.esm', 0x097F6E), 'MiscSackLargeFlat02', 'Clutter\\Containers\\MiscSackLargeFlat02.nif'),
 ]
 # No children's beds (Patrick, 20 Dec 2026, page card q-9509-child-beds,
 # answer A: "NO ABOSULTLY NO CHILDREN"S BED", #9509). Skyrim's child beds are
@@ -588,7 +616,7 @@ RECOST = os.path.join(ROOT, 'game', 'data', 'recost.json')
 RECIPES = os.path.join(ROOT, 'game', 'data', 'recipes.json')
 FOOD_GROUPS = os.path.join(ROOT, 'game', 'data', 'food-groups.json')
 MOD_TOMES = os.path.join(ROOT, 'game', 'data', 'mod-tomes.json')
-MOD_RECIPES = os.path.join(ROOT, 'game', 'data', 'mod-recipes.json')
+MOD_GOODS = os.path.join(ROOT, 'game', 'data', 'mod-goods.json')
 # The charcoal and the handle each forge, skyforge and smelter recipe takes
 # (#1398, #6726): FUEL_BY_RECIPE, recipe desc -> [grade, metal, bench, 1 when
 # it takes a handle], written into game/data/fuel-by-recipe.json by
@@ -1750,42 +1778,47 @@ def mod_tome_pairs(row, rn):
              (b'NAM1', struct.pack('<H', 1))])
 
 
-def mod_recipe_entries(doc, plugins, win):
-    """Each row of game/data/mod-recipes.json (#9760) bound to its disabled
-    Content shell and the live MISC it makes. Thornswood's own recipes whose
-    output is a mod's item are shells in Content for the reason the mod tomes
-    are, and the same checks hold: a shell that is not the plain disabled one,
-    an output the load order does not have, or a row with nothing in it stops
-    the build."""
+# THE GOODS OF A MOD THAT ARE MADE HERE (#9896), game/data/mod-goods.json: the
+# fishing plugin's outfit, which has no recipe of its own. Each is a disabled
+# shell in Thornswood-Content.esp, as a mod's tomes are, given here what it
+# makes, its bench and its inputs. Build-RecipeTable.ps1 (Use-ModGoodRecipes)
+# reads the list the same way before this is built.
+GAME_FILES = {'skyrim.esm', 'update.esm', 'dawnguard.esm', 'hearthfires.esm', 'dragonborn.esm'}
+
+
+def mod_good_entries(doc, plugins, win):
+    """Each row of game/data/mod-goods.json bound to its disabled Content
+    shell and the live record it makes. A shell that is not the plain disabled
+    one, a good the load order does not have, or an input or bench that is not
+    the game's own stops the build."""
     rows = []
-    for row in doc['recipes']:
-        if (not re.fullmatch(r'[0-9a-f]{1,6}:Thornswood-Content\.esp', row['recipe']) or not row['inputs'] or
-                any(int(i['count']) < 1 for i in row['inputs'])):
-            raise ValueError('mod recipe row is not a Content recipe with inputs: %s' % row['recipe'])
+    for row in doc['goods']:
         shell = win.get((b'COBJ', ref_key(row['recipe'])))
-        made = win.get((b'MISC', ref_key(row['out'])))
-        if shell is None or made is None or shell.flags & DELETED or made.flags & DELETED:
-            raise ValueError('mod recipe has no live shell and output: %s' % row['recipe'])
+        good = win.get((row['type'].encode(), ref_key(row['makes'])))
+        if shell is None or good is None or shell.flags & DELETED or good.flags & DELETED:
+            raise ValueError('mod good recipe has no live shell and good: %s' % row['recipe'])
         own = plugins[shell.pi]
         pairs = subrecords(own.data(shell))
         fields = dict(pairs)
         if (own.name.lower() != CONTENT.lower() or fields.get(b'EDID') != row['editorId'].encode() + b'\0' or
                 struct.unpack('<I', fields[b'CNAM'])[0] != 0 or struct.unpack('<I', fields[b'BNAM'])[0] != 0 or
                 (b'CTDA', NEVER_TRUE) not in pairs or any(t == b'CNTO' for t, _ in pairs)):
-            raise ValueError('mod recipe shell is not disabled or has changed: %s' % row['recipe'])
-        rows.append({'recipe': row['recipe'], 'out': row['out'], 'bench': row['bench'],
-                     'inputs': [(i['item'], int(i['count'])) for i in row['inputs']],
-                     'editorId': fields[b'EDID'], 'shellEntry': shell})
+            raise ValueError('mod good shell is not disabled or has changed: %s' % row['recipe'])
+        inputs = [(ref_key(item), int(count)) for item, count in row['inputs']]
+        if (not inputs or any(n < 1 or g[0] not in GAME_FILES for g, n in inputs) or
+                ref_key(row['bench'])[0] not in GAME_FILES):
+            raise ValueError('mod good %s takes or is made at something that is not the game\'s own' % row['recipe'])
+        rows.append({'recipe': row['recipe'], 'makes': row['makes'], 'editorId': fields[b'EDID'],
+                     'inputs': inputs, 'bench': ref_key(row['bench']), 'shellEntry': shell})
     return rows
 
 
-def mod_recipe_pairs(row, rn):
-    """The shell with its row's inputs, its output, one, at its bench. No
-    condition: the recipe book and the owner's rank gate it, as any recipe."""
+def mod_good_pairs(row, rn):
+    """The shell filled: its inputs in, one of the good out, at its bench."""
     return ([(b'EDID', row['editorId']), (b'COCT', struct.pack('<I', len(row['inputs'])))] +
-            [(b'CNTO', struct.pack('<Ii', rn.gid(ref_key(item)), count)) for item, count in row['inputs']] +
-            [(b'CNAM', struct.pack('<I', rn.gid(ref_key(row['out'])))),
-             (b'BNAM', struct.pack('<I', rn.gid(ref_key(row['bench'])))),
+            [(b'CNTO', struct.pack('<Ii', rn.gid(g), n)) for g, n in row['inputs']] +
+            [(b'CNAM', struct.pack('<I', rn.gid(ref_key(row['makes'])))),
+             (b'BNAM', struct.pack('<I', rn.gid(row['bench']))),
              (b'NAM1', struct.pack('<H', 1))])
 
 
@@ -2968,14 +3001,14 @@ def silent_topic(plugins, e, rn, strings):
 
 
 def scenery_sack_bases(plugins, win):
-    """{static: container} for SCENERY_SACKS (#9500), each read from its
-    winning record. A static or container no plugin carries any more, one
-    whose EDID is not the one measured, or a pair whose bounds differ, is a
-    STOP: the sack would stand somewhere other than where the static stood."""
+    """{static: container} for SCENERY_SACKS (#9500, #9650), each read from
+    its winning record. A static or container no plugin carries any more, one
+    whose EDID is not the one measured, or one that draws another mesh than
+    the one measured, is a STOP: the sack would not look like the static it
+    takes the place of."""
     out = {}
-    for stat, stat_edid, cont, cont_edid in SCENERY_SACKS:
-        bounds = []
-        for tag, key, edid in ((b'STAT', stat, stat_edid), (b'CONT', cont, cont_edid)):
+    for stat, stat_edid, stat_model, cont, cont_edid, cont_model in SCENERY_SACKS:
+        for tag, key, edid, model in ((b'STAT', stat, stat_edid, stat_model), (b'CONT', cont, cont_edid, cont_model)):
             entry = win.get((tag, key))
             if entry is None or entry.flags & DELETED:
                 raise SystemExit('STOP. The sack %s (%x:%s) is no longer in the load order. Nothing was written.'
@@ -2983,10 +3016,10 @@ def scenery_sack_bases(plugins, win):
             fields = dict(subrecords(plugins[entry.pi].data(entry)))
             if fields.get(b'EDID') != edid.encode('ascii') + b'\0':
                 raise SystemExit('STOP. %x:%s is not the sack %s. Nothing was written.' % (key[1], key[0], edid))
-            bounds.append(fields.get(b'OBND'))
-        if bounds[0] is None or bounds[0] != bounds[1]:
-            raise SystemExit('STOP. The scenery sack %s and the container %s are not the same size. '
-                             'Nothing was written.' % (stat_edid, cont_edid))
+            drawn = fields.get(b'MODL', b'').rstrip(b'\0').decode('latin-1')
+            if drawn.lower() != model.lower():
+                raise SystemExit('STOP. The sack %s draws %s, not the %s it was measured with. '
+                                 'Nothing was written.' % (edid, drawn or 'nothing', model))
         out[stat] = cont
     return out
 
@@ -3418,6 +3451,7 @@ def build(data_dir, tables_dir=None):
     cistern_entries = [e for e, _ in cistern_copies]
     kolbjorn_dig.require_stopped({'quests': {'stopped': quests_cut}}, policy)
     kolbjorn_copies = kolbjorn_dig.entries(plugins, win, policy, subrecords, vmad_parse)
+    sanctuary_copies = dawnstar_sanctuary.entries(plugins, win, policy, subrecords)
     riftweald_copies = riftweald.entries(plugins, win, policy, subrecords, vmad_parse)
     riftweald_entries = [e for e, _ in riftweald_copies]
     defaults = policy.get('authoredDoorDefaults')
@@ -3906,6 +3940,7 @@ def build(data_dir, tables_dir=None):
     placed_overrides.append(ysgramor_gate)
     placed_overrides.append(harmugstahl_box)
     placed_overrides += [e for e, _ in kolbjorn_copies]
+    placed_overrides += [e for e, _ in sanctuary_copies]
     for e in placed_overrides:
         stand(e)
     if body_bases:
@@ -4017,14 +4052,15 @@ def build(data_dir, tables_dir=None):
         food_groups = json.load(f)
     with open(MOD_TOMES, encoding='utf-8') as f:
         mod_tome_list = json.load(f)
+    with open(MOD_GOODS, encoding='utf-8') as f:
+        mod_good_list = json.load(f)
     cut_sources = {ref_key(key) for key, row in recipe_catalogue.items() if row.get('book') == 'cut'}
     seasoned = seasoned_recipe_entries(food_groups, plugins, win, cut_sources)
     for row in seasoned:
         if plugins[row['sourceEntry'].pi].name.lower() in blocked:
             raise SystemExit('STOP. a seasoned recipe copies a prohibited source. Nothing was written.')
     mod_tomes = mod_tome_entries(mod_tome_list, plugins, win)
-    with open(MOD_RECIPES, encoding='utf-8') as f:
-        mod_recipes = mod_recipe_entries(json.load(f), plugins, win)
+    mod_goods = mod_good_entries(mod_good_list, plugins, win)
 
     # 6. Nothing is copied out of a plugin the policy never copies from
     # (notCopiedFrom, above) but what it carries; anything else it would
@@ -4132,6 +4168,11 @@ def build(data_dir, tables_dir=None):
             src = plugins[e.pi]
             what = 'Kolbjorn Barrow %x' % e.fid
             out['refr'].append((rn.one(src, e.fid, what), kolbjorn_dig.flags(e, mode),
+                                pack_subrecords(copy_record(src, e, rn, strings, what)), e))
+        for e, mode in sanctuary_copies:
+            src = plugins[e.pi]
+            what = 'Dawnstar Sanctuary %x' % e.fid
+            out['refr'].append((rn.one(src, e.fid, what), dawnstar_sanctuary.flags(e, mode),
                                 pack_subrecords(copy_record(src, e, rn, strings, what)), e))
         for e in claimable_entries:
             src = plugins[e.pi]
@@ -4321,10 +4362,9 @@ def build(data_dir, tables_dir=None):
             # every byte the override adds is Thornswood's own numbers.
             out['cobj'].append((rn.gid(ref_key(row['recipe'])), row['shellEntry'].flags & ~COMPRESSED,
                                 pack_subrecords(mod_tome_pairs(row, rn)), row['shellEntry']))
-        for row in mod_recipes:
-            # The same for Thornswood's own recipes that make a mod's item.
+        for row in mod_goods:
             out['cobj'].append((rn.gid(ref_key(row['recipe'])), row['shellEntry'].flags & ~COMPRESSED,
-                                pack_subrecords(mod_recipe_pairs(row, rn)), row['shellEntry']))
+                                pack_subrecords(mod_good_pairs(row, rn)), row['shellEntry']))
         return out
 
     copies()
@@ -4406,6 +4446,7 @@ def build(data_dir, tables_dir=None):
         'riftwealdUnlocked': list(riftweald.policy_refs(policy)),
         'cisternPassage': cistern_passage.receipt(policy),
         'kolbjornDig': kolbjorn_dig.receipt(policy),
+        'dawnstarSanctuary': dawnstar_sanctuary.receipt(policy),
         'claimableDoorsUnlocked': [desc_of(plugins[e.pi].gid(e.fid), canon) for e in claimable_entries],
         **authored_summary,
         'elysiumEstate': {
@@ -4580,8 +4621,8 @@ def build(data_dir, tables_dir=None):
     manifest['counts']['seasonedRecipes'] = len(seasoned)
     manifest['modTomeRecipes'] = [{key: row[key] for key in ('recipe', 'tome', 'rank')} for row in mod_tomes]
     manifest['counts']['modTomeRecipes'] = len(mod_tomes)
-    manifest['modRecipes'] = [{key: row[key] for key in ('recipe', 'out', 'bench')} for row in mod_recipes]
-    manifest['counts']['modRecipes'] = len(mod_recipes)
+    manifest['modGoodRecipes'] = [{key: row[key] for key in ('recipe', 'makes')} for row in mod_goods]
+    manifest['counts']['modGoodRecipes'] = len(mod_goods)
     manifest['armourMaterials'] = [{'armour': row['armour'], 'editorId': edid_of(plugins, e), 'name': row.get('name', ''),
                                     'wonBy': plugins[e.pi].name, 'keyword': row['keyword'],
                                     'keywordId': desc_of(kw, canon)} for e, row, kw in armours]
@@ -5219,7 +5260,7 @@ def verify(data_dir, plugin_bytes, manifest):
         return ['the plugin is not flagged light']
     source_plugins = plugins
     source_win = winners(source_plugins, {b'COBJ', b'REFR', b'DOOR', b'ACTI', b'ACHR', b'QUST',
-                                          b'CELL', b'FURN', b'LIGH', b'MISC', b'MESG', b'BOOK'})
+                                          b'CELL', b'FURN', b'LIGH', b'MISC', b'MESG', b'BOOK', b'ARMO'})
     plugins = plugins + [last]
     win = winners(plugins, {b'ACHR', b'REFR', b'QUST', b'LCTN', b'CELL', b'FLOR', b'COBJ',
                             b'DOOR', b'ACTI', b'MESG', b'WRLD', b'ECZN'} | set(FLOOR_TYPES) | CORPSE_TYPES | {b'NPC_'})
@@ -5324,6 +5365,8 @@ def verify(data_dir, plugin_bytes, manifest):
         source_food_groups = json.load(f)
     with open(MOD_TOMES, encoding='utf-8') as f:
         source_mod_tomes = json.load(f)
+    with open(MOD_GOODS, encoding='utf-8') as f:
+        source_mod_goods = json.load(f)
     cut_sources = {ref_key(key) for key, row in source_catalogue.items() if row.get('book') == 'cut'}
     expected_seasoned = seasoned_recipe_entries(source_food_groups, source_plugins, source_win, cut_sources)
     expected_ids = {row['recipe'] for row in expected_seasoned}
@@ -5338,16 +5381,15 @@ def verify(data_dir, plugin_bytes, manifest):
             fails.append('mod tome recipe %s has no final Last override' % row['recipe'])
         elif subrecords(last.data(actual)) != mod_tome_pairs(row, rn):
             fails.append('mod tome recipe %s is not paper, ink and its soul gem at the writing desk' % row['recipe'])
-    with open(MOD_RECIPES, encoding='utf-8') as f:
-        expected_mod_recipes = mod_recipe_entries(json.load(f), source_plugins, source_win)
-    if [row['recipe'] for row in manifest.get('modRecipes', [])] != [row['recipe'] for row in expected_mod_recipes]:
-        fails.append('mod recipe manifest does not cover game/data/mod-recipes.json')
-    for row in expected_mod_recipes:
+    expected_goods = mod_good_entries(source_mod_goods, source_plugins, source_win)
+    if [row['recipe'] for row in manifest.get('modGoodRecipes', [])] != [row['recipe'] for row in expected_goods]:
+        fails.append('mod good recipe manifest does not cover game/data/mod-goods.json')
+    for row in expected_goods:
         actual = win.get((b'COBJ', ref_key(row['recipe'])))
         if actual is None or actual.pi != last.index:
-            fails.append('mod recipe %s has no final Last override' % row['recipe'])
-        elif subrecords(last.data(actual)) != mod_recipe_pairs(row, rn):
-            fails.append('mod recipe %s is not its inputs at its bench, making its item' % row['recipe'])
+            fails.append('mod good recipe %s has no final Last override' % row['recipe'])
+        elif subrecords(last.data(actual)) != mod_good_pairs(row, rn):
+            fails.append('mod good recipe %s is not what game/data/mod-goods.json gives it' % row['recipe'])
     elysium = manifest.get('elysiumEstate') or {}
     displays = elysium_displays(source_plugins, source_win)
     if elysium.get('displaysOff') != [desc_of(key, canon) for key, _, _ in displays]:
@@ -5416,6 +5458,8 @@ def verify(data_dir, plugin_bytes, manifest):
                                        subrecords, vmad_parse, rn))
     fails.extend(kolbjorn_dig.verify(plugins, source_win, win, last, manifest, policy, subrecords, vmad_parse,
                                      lambda e: copy_record(plugins[e.pi], e, rn, None, 'Kolbjorn Barrow')))
+    fails.extend(dawnstar_sanctuary.verify(plugins, source_win, win, last, manifest, policy, subrecords,
+                                           lambda e: copy_record(plugins[e.pi], e, rn, None, 'Dawnstar Sanctuary')))
     fails.extend(riftweald.verify(plugins, source_win, win, last, manifest, policy,
                                  subrecords, vmad_parse, rn))
     defaults = policy.get('authoredDoorDefaults')

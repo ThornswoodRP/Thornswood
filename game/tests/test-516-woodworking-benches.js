@@ -44,6 +44,7 @@ const path = require('path');
 const vm = require('vm');
 const zlib = require('zlib');
 const { spawnSync } = require('child_process');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const read = (p) => fs.readFileSync(p, 'utf8').split(CR).join('');
@@ -355,7 +356,7 @@ if (INN) {
   world[INN_FURNITURE] = { baseDesc: 'furniture', worldOrCellDesc: INN.cell, angle: [0, 0, 0],
     pos: [INN.pos[0] + 2, INN.pos[1] - 2, INN.pos[2]] };
 }
-const mp = {
+const mp = standInEngine({
   makeProperty: function () { },
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return []; }
@@ -404,7 +405,7 @@ const mp = {
     if (fn === 'SetAngle') { me.angle = [args[0], args[1], args[2]]; return null; }
     throw new Error('unexpected Papyrus ' + fn);
   }
-};
+});
 const logged = [];
 function makeBlock() {
   const box = {

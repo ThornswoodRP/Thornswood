@@ -8,6 +8,7 @@
 const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
@@ -50,7 +51,7 @@ function rig(random, seed, extraKeep, themes, rumours) {
     if (!ids[desc]) { ids[desc] = nextId++; }
     return ids[desc];
   }
-  const mp = {
+  const mp = standInEngine({
     getServerSettings:()=>({thornswoodServer:'dev'}),
     getNpcAIState: function (id) {
       return (store[id] && store[id].ai) ? store[id].ai : {isHuman:true,profileId:1,isDead:false,isDisabled:false};
@@ -67,7 +68,7 @@ function rig(random, seed, extraKeep, themes, rumours) {
     lookupEspmRecordById: function (baseId) {
       return records[baseId] || null;
     }
-  };
+  });
   function addItem(actorId, desc, count) {
     given.push({ actorId: actorId, desc: desc, count: count });
     return true;
@@ -97,7 +98,7 @@ function rig(random, seed, extraKeep, themes, rumours) {
     __thornswoodDungeonRumours: rumours
   };
   const math = {
-    floor: Math.floor,
+    floor: Math.floor, max: Math.max,
     random: typeof random === 'function' ? random : Math.random
   };
   const api = fn(
@@ -1074,6 +1075,28 @@ if (block) {
   bad.putActor(1, '371de:Skyrim.esm');
   bad.putChest(chest, 'TreasureChestLarge');
   yes('#8989 a saved roll whose left does not read right turns rewards off', bad.openChest(1, chest) === null);
+}
+
+// #8112: a cleared Legend's chests do not fill again. Labyrinthian is tier 5.
+if (block) {
+  const r = rig(function () { return 0.5; });
+  const LAB_ROOM = '83559:Skyrim.esm';
+  let cleared = 0;
+  r.box.__thornswoodLegends = { clearedAt: function (cell) { return String(cell).toLowerCase() === LAB_ROOM.toLowerCase() ? cleared : 0; } };
+  const chest = 0x1201;
+  r.putActor(1, LAB_ROOM);
+  r.putChest(chest, 'TreasureChestLarge');
+  yes('#8112 a Legend chest pays before the clear', !!r.onChest(1, chest));
+  r.advance(r.RETURN_MIN[5] * 60000 + 1000);
+  cleared = r.clock() - 500;
+  r.advance(1000);
+  yes('#8112 one that last paid before the clear pays once after it', !!r.onChest(1, chest));
+  r.advance(r.RETURN_MIN[5] * 60000 * 3);
+  const given = r.given.length;
+  const shut = r.onChest(1, chest);
+  yes('#8112 and then, its rest long past, pays nothing again and says why (' + r.said[r.said.length - 1] + ')',
+    shut === null && r.given.length === given &&
+    r.said[r.said.length - 1] === 'This chest is empty, and it will not fill again: this Legend was cleared.');
 }
 
 console.log(pass + ' passed, ' + fail + ' failed');

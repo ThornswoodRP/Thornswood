@@ -28,7 +28,7 @@ Giant Legwraps from two Leather and a Leather Strip at novice, and Giant
 Clothes from four Leather and two Leather Strips at advanced (Patrick,
 22 December 2026, #9760). The mod made nothing that gave them. Its
 recipes are written through Thornswood's last plugin, which can name a
-mod's item; the list is game/data/mod-recipes.json.
+mod's item; the list is game/data/mod-goods.json.
 
 ## Master Weaver
 

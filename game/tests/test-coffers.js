@@ -20,6 +20,7 @@
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in game\tests\, the repository is two folders up
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
@@ -238,7 +239,7 @@ if (postBlock !== null && wordsBlock !== null) {
   yes('the put hook is registered with the engine, under guard() for the join pass',
       /mp\.onPutItem = guard\('onPutItem'/.test(code));
   const put = src.match(/^mp\.onPutItem = guard\('onPutItem',[\s\S]*?^\}\);/m);
-  const context = { mp: {}, guard: (name, fn) => fn,
+  const context = { mp: standInEngine({}), guard: (name, fn) => fn,
     globalThis: { __thornswoodProperty: new Proxy({}, { get() { throw Error('container property consulted'); } }) } };
   require('node:vm').createContext(context);
   require('node:vm').runInContext(require('../../tests/fixtures/ordinary-quest-items') + put[0], context);

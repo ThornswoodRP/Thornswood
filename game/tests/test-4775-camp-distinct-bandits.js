@@ -21,6 +21,7 @@
 const fs = require('fs');
 const path = require('path');
 const { createKillContracts } = require('../../game/kill-contracts');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8').split(String.fromCharCode(13)).join('');
@@ -49,11 +50,11 @@ for (const m of SRC.matchAll(/\{id:'(\w+)',[^\n]*?world:'(\w+)'(?:,bounds:\[([^\
       profileId: -1, isHuman: false, isDead: false, isServerControlled: true, lifeGeneration: 0, runtimeLifeIdentity: String(at) });
   }
 }
-const mp = {
+const mp = standInEngine({
   getIdFromDesc: ref => ids.get(ref), getDescFromId: id => states.get(id).ref,
   getNpcAIState: id => clone(states.get(id)),
   get: (id, key) => key === 'baseDesc' ? states.get(id).base : key === 'worldOrCellDesc' ? states.get(id).world : undefined
-};
+});
 const svc = createKillContracts({ mp: mp, population: { keep: keep }, raceOf: id => states.get(id).race, identity: id => id === 1 ? 'human-session' : null });
 const held = () => ({ open: {}, expected: { v: 1, open: {}, cool: {} } });
 // A body dies, or comes back as its next life.

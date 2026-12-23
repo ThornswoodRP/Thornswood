@@ -172,7 +172,7 @@ class StationGuardTests(unittest.TestCase):
         nodes=[]
         for node in main.body:
             if isinstance(node,ast.Assign) and any(isinstance(t,ast.Name) and t.id in
-                    ('door_fields','door_edits','passage','floor_off','ore_swaps','sacks','wreckage') for t in node.targets): nodes.append(node)
+                    ('door_fields','door_edits','passage','floor_off','ore_swaps','sacks','wreckage','last_off') for t in node.targets): nodes.append(node)
             elif (isinstance(node,ast.Expr) and isinstance(node.value,ast.Call) and
                   isinstance(node.value.func,ast.Attribute) and isinstance(node.value.func.value,ast.Name) and
                   node.value.func.value.id=='door_edits'): nodes.append(node)

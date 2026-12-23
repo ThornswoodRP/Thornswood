@@ -24,9 +24,11 @@
        the College's four halls (#1387); one of Skyrim's own cooking pots
        in each of the two inns that had no cooking station, indoors in that
        room, stood by the server where the room is a cell of a plugin that
-       is not a master of the content plugin (#6893); a soul gem bench for
+       is not a master of the content plugin (#6893), or one a mod before
+       it changes (#4673); a soul gem bench for
        each of the nine hold capitals, indoors (#4673); and the Forsworn's
-       hagraven altar in Druadach Redoubt Cave (#8583); and an alchemy lab's
+       hagraven altar in Druadach Redoubt Cave (#8583); a writing desk at a
+       College hall's study desk, where Skyrim sets its chair (#4672); and an alchemy lab's
        back against a wall (#9501)
     C  no two stations stand on top of each other
     B  the table was built against the collection's own bytes, and leaves
@@ -55,7 +57,12 @@ const BASES = {
   well: '18030:Thornswood-Content.esp', river: '18031:Thornswood-Content.esp',
   study: '18032:Thornswood-Content.esp', cook: '1010b3:Skyrim.esm',
   gem: '30001:Thornswood-Content.esp', altar: '18033:Thornswood-Content.esp',
+  write: '24001:Thornswood-Content.esp',
 };
+// #4672: a writing desk stands where Skyrim sets its chair at a study desk, 9
+// units left of the desk's origin and 89 in front of it (Build-StationSites.py,
+// KINDS write 'at'), and nowhere else: it has no search reach.
+const WRITE_AT = Math.hypot(9, 89);
 // #4673: the soul gem benches' rooms, a court wizard's in seven holds, Falion's
 // house in Morthal and the College's hall in Winterhold.
 const GEM_ROOMS = ['Whiterun', 'Solitude', 'Windhelm', 'Riften', 'Markarth', 'Falkreath', 'Dawnstar', 'Morthal', 'Winterhold'];
@@ -95,26 +102,32 @@ const refs = names.filter((n) => !bySrv(n)).map((n) => sites[n].ref);
 yes('T4 each placement has a form id of its own in ' + CONTENT, refs.every((r) => /^[0-9a-f]+:Thornswood-Content\.esp$/.test(r)) &&
     new Set(refs).size === refs.length);
 // #6893: a station the server stands has no placement in the plugin, and is
-// only in a cell of a plugin that is not one of the content plugin's masters,
-// next to that room's own furniture.
+// only in a cell the plugin cannot place into, next to that room's own
+// furniture: a cell of a plugin that is not one of the content plugin's
+// masters, or one a mod before the content plugin changes (#4673), whose
+// copy would undo the mod's edit.
 const srv = names.filter(bySrv);
+const STOOD = /^stood by the server at start: (a record of (.+), which is not a master of the content plugin|.+\.es[mpl] changes it before the content plugin)$/;
 yes('T4a each station the server stands (' + srv.length + ') has no placement in the plugin, stands in a cell the plugin cannot place into, and names the furniture of that room it is moved next to',
-    srv.every((n) => sites[n].ref === null && sites[n].interior && desc.test(sites[n].beside) &&
-      MASTERS.indexOf(sites[n].cell.split(':')[1].toLowerCase()) < 0));
+    srv.every((n) => {
+      const m = STOOD.exec(sites[n].cellCopy || '');
+      return sites[n].ref === null && sites[n].interior && desc.test(sites[n].beside) && !!m &&
+        (m[2] === undefined || MASTERS.indexOf(sites[n].cell.split(':')[1].toLowerCase()) < 0);
+    }));
 yes('T5 and what was measured there: the ground within the kind\'s flat, the station on its lowest point, 30 units or more to the nearest solid thing',
     names.every((n) => {
       const s = sites[n];
       const k = table.kinds[s.kind];
       return Array.isArray(s.groundUnder) && s.groundUnder[1] - s.groundUnder[0] <= k.flat + 0.2 &&
         Math.abs(s.pos[2] - s.groundUnder[0]) < 0.2 && (!s.nearest || s.nearest.units >= 30) &&
-        s.fromAnchor <= ((s.widen && s.widen.reach) || k.reach) + 1;
+        s.fromAnchor <= (s.kind === 'write' ? WRITE_AT : ((s.widen && s.widen.reach) || k.reach)) + 1;
     }));
 yes('T6 and why the copy of its cell, and of an exterior\'s worldspace, changes nothing in the game',
     names.every((n) => {
       const s = sites[n];
       const ok = (w) => typeof w === 'string' && /^(carried after the content plugin by|won by )/.test(w);
       if (bySrv(n)) {
-        return /^stood by the server at start: a record of .+, which is not a master of the content plugin$/.test(s.cellCopy);
+        return STOOD.test(s.cellCopy);
       }
       return ok(s.cellCopy) && (s.interior || ok(s.worldCopy));
     }));
@@ -184,6 +197,9 @@ const close = [];
 for (let i = 0; i < names.length; i++) {
   for (let j = i + 1; j < names.length; j++) {
     const a = sites[names[i]], b = sites[names[j]];
+    // A writing desk stands at its hall's study desk on purpose (#4672).
+    const atItsDesk = (w, d) => w.kind === 'write' && d.kind === 'study' && w.anchor === d.ref;
+    if (atItsDesk(a, b) || atItsDesk(b, a)) { continue; }
     if (a.space === b.space && Math.hypot(a.pos[0] - b.pos[0], a.pos[1] - b.pos[1]) < 300) { close.push(names[i] + ' and ' + names[j]); }
   }
 }

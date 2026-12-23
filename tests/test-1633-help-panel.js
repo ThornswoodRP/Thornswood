@@ -8,8 +8,7 @@
 // menu and six topics typed into the chat, each written as commands. His
 // answer on #1633: the suggested one, a help panel with its own key on the
 // launcher's Controls page (on Settings in the game since #3126), and a Help
-// button on the K, P and J panels. And
-// later the same day: /stuck, /helpme and /report stay commands (#1682), and
+// button on the P panel. And later the same day: /stuck, /helpme and /report stay commands (#1682), and
 // so do the ways of saying a line, /me, /do, /w, /s, /y and /ooc, and /roll
 // (#1639). Those are what the help names, and nothing else.
 //
@@ -24,8 +23,7 @@
 //      Report a problem, Escape closes it on its own, a rebind is what it
 //      says, a line whose key is not set is not there, and every slash word it
 //      names is one that stays.
-//   D. HELP ON THE PANELS: each opens the help and puts itself down; the character panel's is
-//      not there while creating.
+//   D. HELP ON THE P PANEL: it opens the help and puts itself down.
 //   E. THE SERVER. The list named to everybody is exactly the commands that
 //      stay; /help and a word nobody has say where the panel is; /where
 //      answers dev and testers only.
@@ -47,8 +45,6 @@ const themed = require('./fixtures/esc-menu.js').themed('thornswood-help.js');
 const makePage = require('./fixtures/panel-page.js');
 const names = require('./fixtures/front-keys.js')(front);
 const party = read('game', 'ui', 'thornswood-party.js');
-const journal = read('game', 'ui', 'thornswood-journal.js');
-const skills = read('game', 'ui', 'thornswood-skills.js');
 const ini = read('launcher', 'Thornswood.ini');
 const helpMd = read('site', 'data', 'help.md');
 const commandsMd = read('docs', 'systems', 'commands.md');
@@ -109,7 +105,7 @@ function helpRig(iniText) {
   pieces[0].replace(/^\s+([A-Z_]+) = /gm, function (all, v) { if (vars.indexOf(v) < 0) { vars.push(v); } return all; });
   const w = { js: [] };
   w.api = new Function('T', 'iniText', "'use strict';\nlet ini = iniText;\nlet " + vars.join(', ') + ';\n' +
-    'function chatFadeOf() { return 10; } function needsBarsOf() { return true; } function textSizeOf() { return 100; }\n' +
+    'function partyMarkersOf() { return true; } function partyStripOf() { return true; } function chatFadeOf() { return 10; } function needsBarsOf() { return true; } function textSizeOf() { return 100; }\n' +
     'function deliverName() { return "E"; }\n' +
     names.read + names.name + names.table + names.second + require('./fixtures/look-actions')(front).bindings +
     pieces[0] + pieces[2] + pieces[3] + '\nreadKeys(iniText);\nreturn { keys: helpKeys, hand: helpToPage };')(
@@ -344,37 +340,6 @@ attempt('D', function () {
     yes('D1 and it opens the help on People and puts the P panel down',
         f.asked.join() === 'people' && !p.win.thornswoodParty.isOpen() &&
         p.told.indexOf('thornswood-front party:closed') !== -1);
-  }
-  {
-    const f = fakeHelp();
-    const j = load(journal, { thornswoodHelp: f.api });
-    j.win.thornswoodJournal.open();
-    const b = j.root.querySelector('#ts-journal-help');
-    yes('D2 the J panel has Help beside Close', !!b && b.textContent === 'Help');
-    if (b) { b.onclick.call(b); }
-    yes('D2 and it opens the help on People, which has journals, and puts J down',
-        f.asked.join() === 'people' && !j.win.thornswoodJournal.isOpen() &&
-        j.told.indexOf('thornswood-front journal:closed') !== -1);
-  }
-  {
-    yes('D3 the K panel has Help and Settings with navigation beside Close',
-        skills.indexOf("'<button type=\"button\" class=\"tsbtn ghost\" data-act=\"help\">Help</button>' +\n        '<button type=\"button\" class=\"tsbtn ghost\" data-act=\"settings\">Settings</button>' +\n        '<button type=\"button\" class=\"tsbtn ghost\" data-act=\"back\">Back</button>' +\n        '<button type=\"button\" class=\"tsbtn ghost\" data-act=\"next\">Next</button>' +\n        '<button type=\"button\" class=\"tsbtn ghost\" data-act=\"close\">") !== -1);
-    yes('D3 and hides it while creating, where this panel is all there is to do',
-        /elHelp\.style\.display = cr \? 'none' : '';/.test(between(skills, '  function drawFoot() {', '\n  }\n') || ''));
-    const click = between(skills, '  elHelp.onclick = function () {', '\n  };\n');
-    function press(isCreating) {
-      const f = fakeHelp();
-      const api = { closed: 0, close: function () { this.closed++; } };
-      const elHelp = {};
-      new Function('creating', 'api', 'window', 'elHelp', (click || '') + '\n  };')(
-        function () { return isCreating; }, api, { thornswoodHelp: f.api }, elHelp);
-      if (elHelp.onclick) { elHelp.onclick(); }
-      return { asked: f.asked, closed: api.closed };
-    }
-    const inWorld = press(false), making = press(true);
-    yes('D3 pressed, it opens the help on Work and puts K down',
-        !!click && inWorld.asked.join() === 'work' && inWorld.closed === 1);
-    yes('D3 and while creating it does nothing', making.asked.length === 0 && making.closed === 0);
   }
 });
 

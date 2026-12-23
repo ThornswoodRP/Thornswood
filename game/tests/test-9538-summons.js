@@ -18,6 +18,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 let pass = 0, fail = 0;
@@ -76,7 +77,7 @@ function world() {
   const props = new Map(), removed = [], admitted = [], enrolled = [], logs = [];
   let online = [0xff000030], next = 0xff100000, interval = null, clock = 1000000;
   const actors = new Map([[0xff000030, { cell: '3c:Skyrim.esm', pos: [1000, 2000, 300], angle: [0, 0, 90], dead: false }]]);
-  const mp = {
+  const mp = standInEngine({
     lookupEspmRecordById(id) {
       const r = records.get(id);
       return r ? { record: r, toGlobalRecordId: local => local } : { record: null };
@@ -99,7 +100,7 @@ function world() {
     },
     place(base) { const id = next++; actors.set(id, { base, cell: '3c:Skyrim.esm', pos: [0, 0, 0], angle: [0, 0, 0], dead: false }); return id; },
     getNpcAIState(id) { return { id }; }
-  };
+  });
   const ctx = {
     mp, Map, Math, Number, String, Array, Date: { now: () => clock },
     console: { log: line => logs.push(String(line)) },

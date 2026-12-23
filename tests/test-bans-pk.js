@@ -78,6 +78,7 @@ const os = require('os');
 const path = require('path');
 const siteFiles = require('./site-files');
 const hubPage = require('./fixtures/hub-page');
+const standInEngine = require('./stand-in-engine');
 
 const ROOT = path.join(__dirname, '..');
 const GM = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
@@ -194,7 +195,7 @@ const WORLD = {
 };
 function loadStaff(opts) {
   const w = { said: [], logs: [], kicked: [], timeouts: [] };
-  const mp = {
+  const mp = standInEngine({
     get(id, key) {
       if (id === 0 && key === 'onlinePlayers') return Object.keys(WORLD).map(Number);
       const a = WORLD[id];
@@ -209,7 +210,7 @@ function loadStaff(opts) {
     getServerSettings() { return { privDir: PRIV }; },
     getUserByActor(a) { return WORLD[a] ? 70 + WORLD[a].pid : -1; },
     kick(u) { w.kicked.push(u); }
-  };
+  });
   const later = Date.now() + 600000;
   const g = {
     __thornswoodToProfile(pid, text) { w.said.push({ pid, text: String(text) }); },
@@ -1097,9 +1098,9 @@ async function adminRoleOnly() {
     yes('the menu will not play a banned character, and says why',
         /if \(e\.c && e\.c\.banned\)/.test(playSrc) && playSrc.indexOf('sent = true') > playSrc.indexOf('e.c.banned'));
     yes('and plays a dead one into the Soul Cairn, saying so (#7475)',
-        /Going to the Soul Cairn as/.test(playSrc) && playSrc.indexOf('Going to the Soul Cairn') > playSrc.indexOf('sent = true'));
-    yes('the dead card says it is bound to the Soul Cairn and a new one goes in an empty slot',
-        /This character has died for good\. Its soul is bound to the Soul Cairn: play it there, and nowhere else\. ' \+\s*'A new character can be made in an empty slot\./.test(menu));
+        /Joining the Soul Cairn\./.test(playSrc) && playSrc.indexOf('Joining the Soul Cairn') > playSrc.indexOf('sent = true'));
+    yes('the dead card says so, and its button plays it in the Soul Cairn',
+        /'Died for good'/.test(menu) && /c\.pk \? 'Play in the Soul Cairn'/.test(menu));
 
     // ------------------------------------------------ 6. the launcher --
     console.log('\nthe launcher:');

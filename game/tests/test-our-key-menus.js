@@ -54,6 +54,7 @@ const arbiter = cut('  const claims = {};', '  // ------------------------------
 const menuBlock = cut('  // >>> esc menu: begin >>>', '\n  function commandKeyPressed() {');
 const command = cut('  function commandKeyPressed() {', '\n  }\n', true);
 const tabs = cut('  let menuAvailableTabs = [];', '\n    return true;\n  }\n', true);
+const inFront = cut('  function personInFront() {', '\n  }\n', true) + cut('  function openOn(who, tab) {', '\n  }\n', true);
 const offered = cut('  const SETTINGS_OFFERED = ', '  })();\n', true);
 const keys = cut("  sp.on('buttonEvent', guard('keys', (e) => {", '\n  }));\n', true);
 const decls = (src.match(/^  (?:const|let) (?:[A-Z]+_)*KEY\b[^;\n]*;|^  const ESC = \d+;/gm) || []).join('\n');
@@ -75,6 +76,7 @@ function rig(opts) {
   (opts.menus || []).forEach(function (m) { w.open[m] = true; });
   function tell(what) { w.tasks.push(['browserMessage', { arguments: ['thornswood-front', what] }]); }
   const sp = {
+    Game: { getPlayer: function () { return null; } },
     on: function (ev, fn) { (handlers[ev] = handlers[ev] || []).push(fn); },
     Ui: { isMenuOpen: function (n) { return !!w.open[n]; } },
     Utility: { isInMenuMode: function () { return Object.keys(w.open).some(function (n) { return n !== CURSOR; }); } },
@@ -98,6 +100,7 @@ function rig(opts) {
   const page = {
     thornswoodMenu: {
       open: function () { if (!w.panel) { w.panel = 'where they left it'; tell('menu:opened'); } },
+      inFront: function (who, key) { page.thornswoodMenu.openTab(key); },
       openTab: function (key) { if (!w.panel) { tell('menu:opened'); } w.panel = key; }
     },
     thornswoodSkills: { open: function () { w.panel = 'creation'; } },
@@ -110,13 +113,13 @@ function rig(opts) {
     "'use strict';\nlet ini = " + JSON.stringify(opts.ini || '') + ';\n' + names.table + names.read + names.name + names.second + decls + '\n' +
     'let lookingAt = ' + JSON.stringify(opts.looking ? 'fixture' : '') + '; function nearList() { return { fixture: {} }; }\n' +
     'let skillsCreating = ' + !!opts.creating + ', keysSeen = 0, sawAnyKey = true;\n' +
-    'function log() { } function rememberKey() { } function settingsToPage() { } function returnFromHallWalk() { return false; }\n' +
+    'function log() { } function rememberKey() { } function settingsToPage() { } function returnFromHallWalk() { return false; } function giveUpPress() { return false; }\n' +
     'function lookVerb(v) { w.asked.push(v); return true; } function partyPress() { return lookVerb("party"); }\n' +
     ['deliver', 'rob', 'sleep', 'treat', 'apprentice', 'hairDye', 'contract', 'driver', 'merchant', 'furniture', 'arrange', 'mold',
      'repair', 'master', 'lock', 'treatSelf', 'preserve'].map(function (n) { return 'function ' + n + 'Press() { return false; }'; }).join(' ') +
     '\nfunction maneuverKeyPressed() { }\n' +
     'function wantTyping(on, fill) { w.typed.push([on, fill]); }\n' +
-    looks.bindings + offered + arbiter + '\n' + tabs + menuBlock + '\n' + command + looks.press + keys +
+    looks.bindings + offered + arbiter + '\n' + inFront + tabs + menuBlock + '\n' + command + looks.press + keys +
     'return { claims: claims, applyFocus: applyFocus, ini: function (text) { ini = text; } };')(
     sp, T, { now: function () { return w.t; } }, guard, function (t) { w.said.push(String(t)); }, w);
   function fire(ev, data) { (handlers[ev] || []).forEach(function (fn) { fn(data); }); }
@@ -308,9 +311,9 @@ const ON_J_AND_P = 'MenuTab_journal_1 = 36\nMenuTab_party_1 = 25\nMenuTab_skills
       documentElement: { classList: { contains: function () { return false; } } },
       execCommand: function (cmd, ui, v) { if (cmd === 'insertText') { put.push(v); el.innerText += v; } return true; }
     };
-    const run = new Function('window', 'document', 'input', 'tell', 'unfade', 'startBeat', 'drawChatTabs', 'CHAT_GAME_MENU_CLASS',
+    const run = new Function('window', 'document', 'input', 'tell', 'unfade', 'startBeat', 'drawChatTabs', 'drawChannel', 'CHAT_GAME_MENU_CLASS',
       'var openedAt = 0, lastKey = 0;\n' + bridge.slice(a, b + 4) + '\nreturn focusInput;')(
-      {}, doc, function () { return el; }, function () { }, function () { }, function () { }, function () { }, 'thornswood-chat-game-menu');
+      {}, doc, function () { return el; }, function () { }, function () { }, function () { }, function () { }, function () { }, 'thornswood-chat-game-menu');
     return { el: el, put: put, run: run };
   }
   const empty = box(''), half = box('half a line'), enter = box('');

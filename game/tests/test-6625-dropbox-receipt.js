@@ -63,14 +63,15 @@ const page=makePage(),queued=[];
 page.win.thornswoodNet.say=line=>{queued.push(line);return true;};
 for(const file of ['thornswood-bridge.js','thornswood-box.js'])page.run(file,fs.readFileSync(path.join(__dirname,'../ui',file),'utf8'));
 const panel=page.win.thornswoodBox;panel.setData(view());
-page.doc.getElementById('ts-box-gold').value='7';
+const goldSheet=()=>{page.doc.querySelector('[data-row-key="gold"]').click();page.doc.querySelector('[data-do="act"]').click();};
+goldSheet();const amount=page.doc.getElementById('ts-box-n');amount.value='7';page.fire(amount,'input');
 const button=page.doc.querySelector('[data-do="gold"]');
 button.onclick.call(button);button.onclick.call(button);
 yes('two actual page clicks queue one real deposit',queued.length===1);
 const carried=w.count(actor,0xf), prior=deposits();
 for(const line of queued)w.say(actor,line);
-panel.setData(view());
-yes('its actual authoritative owner view restores the page control',!page.doc.querySelector('[data-do="gold"]').hasAttribute('disabled'));
+panel.setData(view());const closed=!page.doc.querySelector('[data-do="gold"]');goldSheet();
+yes('its actual authoritative owner view closes the sheet and restores the page control',closed&&!page.doc.querySelector('[data-do="gold"]').hasAttribute('disabled'));
 w.run(1300);
 yes('the queued page press removes and deposits the requested gold once',
   w.count(actor,0xf)===carried-7&&deposits().join(',')===prior.concat(7).join(','));

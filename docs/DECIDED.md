@@ -141,9 +141,29 @@ link, and the old line goes.
 - **The company's haul fee and the notice board's job fee are separate.** 22
   Oct 2026,
   [#512](https://github.com/EvilPatrick06/Thornswood/issues/512#issuecomment-6335277509).
+- **Only a Guard of a hold pins a wanted poster on its board, in the hold's
+  name.** (q-ui-wanted-poster) 21 Dec 2026,
+  [#9817](https://github.com/ThornswoodRP/Thornswood/issues/9817#issuecomment-7936641897).
+- **Anybody can ask for a haul at a board; the Trading Company carries it.**
+  (q-ui-haul-who) 21 Dec 2026,
+  [#9817](https://github.com/ThornswoodRP/Thornswood/issues/9817#issuecomment-7936641897).
+- **At a hold's drop box a Guard sees only what they put in and what is left
+  for them; rent gold is for the Court, the Steward and the Jarl.**
+  (q-ui-box-guard) 21 Dec 2026,
+  [#9817](https://github.com/ThornswoodRP/Thornswood/issues/9817#issuecomment-7936641897).
+- **A letter handed to somebody stays in their inbox until they delete it.**
+  (q-ui-letter-copy) 21 Dec 2026,
+  [#9817](https://github.com/ThornswoodRP/Thornswood/issues/9817#issuecomment-7936641897).
+- **The two people in a trade are not told when staff watch it; every watch is
+  on the staff record.** (q-ui-trade-watch) 21 Dec 2026,
+  [#9817](https://github.com/ThornswoodRP/Thornswood/issues/9817#issuecomment-7936641897).
 - **The lore names two or three Nord and Dunmer shipping houses** as story
   prep, open for people to take over. 22 Oct 2026,
   [#511](https://github.com/EvilPatrick06/Thornswood/issues/511#issuecomment-6335277730).
+- **The Dawnstar Sanctuary is open to everyone;** nobody has to be in the
+  Dark Brotherhood to go in by its black door. 20 Dec 2026, Patrick's answer
+  B on his report page,
+  [#9516](https://github.com/ThornswoodRP/Thornswood/issues/9516#issuecomment-7894080610).
 
 ## Items and coin
 
@@ -162,6 +182,10 @@ link, and the old line goes.
   "no dont make it come out of the purse", "othwerwise the economy would
   have like 0 gold people only start with 40".
   [#6180](https://github.com/ThornswoodRP/Thornswood/issues/6180).
+- **A price staff set on a guild trader holds until the next price list. The
+  gold and goods staff add to a trader are made new and go in the trade log,
+  and a purse never refills by itself.** 21 Dec 2026,
+  [#9840](https://github.com/ThornswoodRP/Thornswood/issues/9840#issuecomment-7937887704).
 - **A business whose owner's account loses Business Owner is frozen until the
   role returns: the book, its members and its chat stay, but nobody sets or
   submits its prices and its lists in the holds' boxes stop counting in
@@ -578,6 +602,17 @@ link, and the old line goes.
   lore, and the undead it left in the open stay dead once killed.** 20 Dec
   2026, Patrick's answer on his report page,
   [#9575](https://github.com/ThornswoodRP/Thornswood/issues/9575#issuecomment-7892961256).
+- **Gamemasters and Loremasters write quests in the game, in our own Quests
+  tab, never the vanilla journal.** The steps are talk to, bring, go to, kill,
+  send to another NPC, use an item and wait a time, and a kill quest's gold is
+  made new. 21 Dec 2026,
+  [#9840](https://github.com/ThornswoodRP/Thornswood/issues/9840#issuecomment-7937887704).
+- **A quest whose rewards are worth over 1,000 gold, in gold or items, needs a
+  Council yes before it goes live.** 21 Dec 2026,
+  [#9840](https://github.com/ThornswoodRP/Thornswood/issues/9840#issuecomment-7937887704).
+- **A party's kill counts for everybody in the party who took the quest and is
+  near.** 21 Dec 2026,
+  [#9840](https://github.com/ThornswoodRP/Thornswood/issues/9840#issuecomment-7937887704).
 
 ## The site
 
@@ -1369,6 +1404,34 @@ issue where the card did.
   logging back in keep it there, and /unpk brings it back.**
   (q-7475-soul-cairn-pk) 29 Nov 2026,
   [#7475](https://github.com/ThornswoodRP/Thornswood/issues/7475#issuecomment-7269799250).
+- **A group's bank is called the coffer, whatever the group. It is one chest
+  in the world: gold is paid in and taken out only there, and picking its lock
+  robs it. The history says gold went missing, never who took it.** 21 Dec
+  2026, [#9838](https://github.com/ThornswoodRP/Thornswood/issues/9838).
+- **People join and leave a faction in the game only, and a hold's Court,
+  Steward and Guards are named in the game only, by the Jarl or by staff. The
+  bot sets the Discord roles, and the buttons for both in Discord are gone.**
+  21 Dec 2026, [#9838](https://github.com/ThornswoodRP/Thornswood/issues/9838).
+- **A group's logo is a letter or a sigil picked in the game, or a picture sent
+  to the bot in Discord with `/logo`, where staff approve or refuse it.**
+  21 Dec 2026, [#9838](https://github.com/ThornswoodRP/Thornswood/issues/9838).
+- **One business and one faction to a character, and nobody outside a group is
+  shown that it exists.** 21 Dec 2026,
+  [#9838](https://github.com/ThornswoodRP/Thornswood/issues/9838).
+- **A hold's court is a group like the others, with seats, guards and taxes of
+  its own. Its coffer is one chest in the Jarl's hall, and fares, board fees and
+  taxes go into it.** 21 Dec 2026,
+  [#9846](https://github.com/ThornswoodRP/Thornswood/issues/9846).
+- **A hold has four taxes: stall sales, sales to guild traders, a claimed
+  building a week and a farm plot a week. Staff set the range, the Jarl picks
+  inside it, and each is 0 until they do. A hold with no Jarl keeps its share.**
+  21 Dec 2026, [#9846](https://github.com/ThornswoodRP/Thornswood/issues/9846).
+- **A ride inside one hold gives its court one share of the fare; the other
+  leaves the world.** 21 Dec 2026,
+  [#9846](https://github.com/ThornswoodRP/Thornswood/issues/9846).
+- **A Thane is an honour only, and a Jarl may name several. A Housecarl and a
+  Court wizard are of the Court.** 21 Dec 2026,
+  [#9846](https://github.com/ThornswoodRP/Thornswood/issues/9846).
 - **Staff can hold one character in the Misty Grove or Pelagius' Mind for a
   set time instead of a ban. The time runs on the real clock, like /ban;
   dying and /stuck leave them there, staff can end it early, and then they go

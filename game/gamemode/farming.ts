@@ -722,7 +722,7 @@
       var x = Number(c.x), y = Number(c.y);
       if (!cell || !isFinite(x) || !isFinite(y)) { continue; }
       out[String(by)] = { by: by, name: String(c.name || 'somebody'), at: at,
-                          cell: cell, x: x, y: y };
+                          cell: cell, x: x, y: y, sown: Array.isArray(c.sown) ? c.sown.map(String) : [] };
       if (typeof c.label === 'string' && c.label) { out[String(by)].label = c.label; }
       kept++;
     }
@@ -966,10 +966,15 @@
     line the refresh silently found nothing and the claim lapsed under somebody
     who had worked it every day.
   */
-  function touchClaim(ground, profileId) {
+  function touchClaim(ground, profileId, sownId) {
     var c = claimCovering(ground);
     if (!c || c.by !== profileId) { return; }
     c.at = Date.now();
+    // The plots sown on a farm of their own, for the Claims page (farmOf).
+    if (sownId && c === claims[String(profileId)]) {
+      var sown = descOfForm(sownId);
+      c.sown = stillSown(c).filter(function (d) { return d !== sown; }).concat(sown);
+    }
     saveClaims();
   }
 
@@ -1146,7 +1151,7 @@
         }
         return 'Sowing did not complete. Check your pack and this plot.';
       }
-      if(grant.current())touchClaim(ground,mine);
+      if(grant.current())touchClaim(ground,mine,refrId);
       showLook(refrId);
       return 'You sow the '+crop.name+'. It will be ready in '+minutes(Math.ceil(ms/60000))+'.';
     }
@@ -1163,7 +1168,7 @@
              ' is back in your pack.';
     }
 
-    touchClaim(ground, mine);
+    touchClaim(ground, mine, refrId);
     var mins = Math.ceil(ms / 60000);
     flog(actorId.toString(16), 'sowed', crop.name, 'at', refrId.toString(16),
          'for', mins, 'minutes');
@@ -1438,7 +1443,7 @@
       return;
     }
 
-    touchClaim(ground, mine);
+    touchClaim(ground, mine, found.refrId);
     var mins = Math.ceil(ms / 60000);
     toProfile(profileId, 'You sow the ' + crop.name + '. It will be ready in ' + minutes(mins) + '.');
     flog(actorId.toString(16), 'sowed', crop.name, 'at', found.refrId.toString(16),
@@ -1829,7 +1834,20 @@
     if (!key || key === '0' || !P.has(claims, key) || lapsed(key)) { return null; }
     var lapse = tuning().claimLapseDays;
     var left = lapse > 0 ? lapse * 86400000 - (Date.now() - claims[key].at) : 0;
-    return { days: Math.max(0, Math.ceil(left / 86400000)), reach: tuning().claimRadius };
+    var c = claims[key], economy = g.__thornswoodEconomy;
+    return { days: Math.max(0, Math.ceil(left / 86400000)), reach: tuning().claimRadius,
+             lapses: lapse > 0 ? c.at + lapse * 86400000 : 0, cell: c.cell, pos: [c.x, c.y, 0], sown: stillSown(c).length,
+             hold: economy && economy.holdOfPlace ? economy.holdOfPlace(c.cell, [c.x, c.y, 0]) : '' };
+  }
+
+  /* The plots of a farm that still have its holder's crop in the ground. */
+  function stillSown(c) {
+    return (c.sown || []).filter(function (desc) {
+      var id = 0;
+      try { id = Number(mp.getIdFromDesc(desc)) >>> 0; } catch (e) { return false; }
+      var plot = id ? readPlot(id) : null;
+      return !!plot && plot.by === c.by;
+    });
   }
 
   /*
@@ -2015,6 +2033,13 @@
     farmOf: farmOf, plotsAround: plotsAround,
     holderName: function (pid) { return P.has(claims, String(pid)) ? claims[String(pid)].name : ''; },
     staff: { farms: staffFarms, rename: staffRenameFarm, assign: staffAssignFarm, ripen: staffRipen, clear: staffClear },
+    // Every farm somebody still holds, for the weekly tax a hold takes on one (countTaxes, the property block).
+    farms: function () {
+      return Object.keys(claims).filter(function (key) { return !lapsed(key); }).map(function (key) {
+        var c = claims[key];
+        return { pid: Number(key), name: c.name, cell: c.cell, x: c.x, y: c.y };
+      });
+    },
     // For the property block's /claim (#2250): is this id a crop plot, and is
     // there one in reach, so a word that is not about a field stays with it.
     isPlotId: function (raw) {

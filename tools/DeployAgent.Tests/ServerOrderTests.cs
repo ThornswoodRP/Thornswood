@@ -182,6 +182,63 @@ public sealed partial class AgentTests
         Assert.Equal(new[] { "Thornswood.esp" }, seen()!["forgetPlugins"]!.AsArray().Select(x => x!.GetValue<string>()));
     }
 
+    // The way back past a Release that added a plugin (#10059): the Release
+    // before never had it, so no record of its own takes it out.
+    [Theory]
+    [InlineData("the build before")]
+    [InlineData("a hotfix of the build before")]
+    [InlineData("a newer build")]
+    [InlineData("a plugin no build names")]
+    [InlineData("no build GitHub knows")]
+    public async Task AReleaseFromBeforeAPluginCameInGoesBackPastIt(string how)
+    {
+        var (a, gh, s, _, _, _) = MakeOrder();
+        var older = new string('a', 40);
+        var parted = how == "a hotfix of the build before" ? new string('b', 40) : how == "a newer build" ? Commit : older;
+        byte[] Order(params string[] names) => B(new JsonObject { ["loadOrder"] = new JsonArray(names.Select(n => (JsonNode)JsonValue.Create(n)!).ToArray()) }.ToJsonString());
+        void Release(string tag, string commit, params string[] order) =>
+            gh.AddRelease(tag, ReleaseFiles(tag, commit, "", new()
+            {
+                ["gamemode"] = new() { ["gamemode.js"] = B("// " + tag + "\n"), ["thornswood-build.json"] = B("{\"commit\":\"new\"}"), [Tables.Zip] = TablesZip(new() { [ServerOrder.Table] = Catalogue(order) }) },
+            }));
+        var before = CollectionRecord(("Skyrim.esm", B("plugin Skyrim.esm")), ("Thornswood.esp", B("plugin Thornswood.esp")));
+        foreach (var c in new[] { older, parted }.Where(c => c != Commit))
+        {
+            gh.Contents[ServerOrder.Record + "@" + c] = before;
+            gh.Contents[ServerOrder.OrderRecord + "@" + c] = Order("Skyrim.esm", "Thornswood.esp");
+        }
+        if (how == "a plugin no build names") gh.Contents[ServerOrder.OrderRecord + "@" + Commit] = Order("Skyrim.esm", "Thornswood.esp");
+        else gh.Contents[ServerOrder.OrderRecord + "@" + Commit] = Order("Skyrim.esm", "Thornswood.esp", Eyes);
+        Release("build-1", older, "Skyrim.esm", "Thornswood.esp");
+        Release("build-2", Commit, "Skyrim.esm", "Thornswood.esp", Eyes);
+        Assert.Equal("success", (await a.DeployTag("dev", "build-2", default)).State);
+        Assert.Equal(3, OrderOf(s).Count);
+        if (how == "a plugin no build names") gh.Contents[ServerOrder.Record + "@" + Commit] = before;
+
+        if (how == "no build GitHub knows") gh.Changed = null;
+        gh.MergeBase = parted;
+        var back = await a.DeployTag("dev", "build-1", default);
+        if (!how.EndsWith("build before"))
+        {
+            Assert.Equal("failure", back.State);
+            Assert.Contains($"leaves out {Eyes}, which the server loads", back.Summary);
+            Assert.Equal(3, OrderOf(s).Count);
+            Assert.Equal("// build-2\n", s.Read("gamemode.js"));
+            return;
+        }
+        Assert.Equal("success", back.State);
+        Assert.Equal(Commit + "..." + older, gh.Compared[^1]);
+        Assert.Equal("// build-1\n", s.Read("gamemode.js"));
+        Assert.Equal(new[] { "Skyrim.esm", "Thornswood.esp" }, OrderOf(s));
+        // A save that names one of its forms loads without it, and the way
+        // forward again takes it back in.
+        Assert.Equal(new[] { Eyes }, ForgetOf(s));
+        Assert.True(s.Running);
+        Assert.Equal("success", (await a.DeployTag("dev", "build-2", default)).State);
+        Assert.Equal(3, OrderOf(s).Count);
+        Assert.Empty(ForgetOf(s));
+    }
+
     static List<string> ForgetOf(FakeServer s) =>
         JsonNode.Parse(s.Read("server-settings.json"))!["forgetPlugins"] is JsonArray a ? a.Select(x => x!.GetValue<string>()).ToList() : new();
 

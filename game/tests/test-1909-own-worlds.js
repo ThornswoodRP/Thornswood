@@ -43,6 +43,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const GM = process.env.GAMEMODE || path.join(ROOT, 'game', 'gamemode.js');
@@ -242,10 +243,10 @@ if (typeof next === 'function') {
 // The press and the death are wired to it.
 const store = {};
 let sets = 0;
-const fakeMp = {
+const fakeMp = standInEngine({
   get: function (id, k) { if (k === 'worldOrCellDesc') { return '1691d:Skyrim.esm'; } if (k === 'pos') { return [134000, 39000, -12000]; } return store[k]; },
   set: function (id, k, v) { sets++; store[k] = JSON.parse(JSON.stringify(v)); }
-};
+});
 const wired = sliceParts(fakeMp);
 let wroteOnce = false;
 if (typeof wired.noteCameIn === 'function') {

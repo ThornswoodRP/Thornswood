@@ -20,6 +20,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8')).split(CR).join('');
 const page = fs.readFileSync(path.join(REPO_DIR, 'docs', 'systems', 'classes', 'miner.md'), 'utf8').split(CR).join('');
@@ -114,10 +115,10 @@ function world(opts) {
   const Mathy = Object.create(Math);
   Mathy.random = function () { return rolls.length ? rolls.shift() : 0.99; };
   const stubs = {
-    mp: {
+    mp: standInEngine({
       get: function (id, key) { return store[id + '|' + key]; },
       set: function (id, key, v) { store[id + '|' + key] = v; }
-    },
+    }),
     log: function () {},
     Date: { now: function () { return clock.now; } },
     Math: Mathy,
@@ -494,7 +495,7 @@ if (ORES && qBlock2) {
         }
       };
     }},
-    mp: {
+    mp: standInEngine({
       getServerSettings:()=>({}),
       writeFileWhole:unusedOrchard,
       getIdFromDesc:desc=>orchardIds.get(desc),
@@ -516,7 +517,7 @@ if (ORES && qBlock2) {
         props[id + '|' + key] = JSON.stringify(v);
       },
       getDescFromId: function (id) {return orchardRows[id-0x6000000]?.reference || '';}
-    },
+    }),
     log: function () { logged.push([].slice.call(arguments).join(' ')); },
     idOf: function () { return 0; },
     addItem: function (a, item, n) { inv[a + '|' + item] = (inv[a + '|' + item] || 0) + n; return true; },
