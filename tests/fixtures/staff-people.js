@@ -39,7 +39,7 @@ module.exports = function (now) {
       lanes: [{key: 'gatherer', name: 'Gatherer', kind: 'class', rank: 'advanced', work: 142, need: 250}, {key: 'blightbrewer', name: 'Blightbrewer', kind: 'profession', rank: 'advanced', work: 61, need: 250},
         {key: 'hearthcook', name: 'Hearthcook', kind: 'secondary', rank: 'novice', work: 0, need: 0}],
       perks: [{name: 'Master Chemist', has: false, skill: ''}, {name: 'Second Wind', has: true, skill: 'vigor', from: 'Vigor'}, {name: 'Cheat Death', has: false, skill: 'vitality', from: 'Vitality'}],
-      tree: [{key: 'vitality', name: 'Vitality', group: 'Health', points: 2, placed: 1}, {key: 'vigor', name: 'Vigor', group: 'Stamina', points: 5, placed: 0}],
+      tree: [{key: 'vitality', name: 'Vitality', group: 'Health', points: 2}, {key: 'vigor', name: 'Vigor', group: 'Stamina', points: 5}],
       cap: 5, points: 1, mage: false, spellPoints: 0, semester: 0, changed: {class: 1, profession: 0}, ranks: ['novice', 'advanced', 'expert', 'master'],
       classes: halves(['hunter', 'gatherer', 'miner']), professions: [{key: 'alchemist', name: 'Alchemist', halves: halves(['blightbrewer', 'physicker'])}, {key: 'mage', name: 'Mage', halves: halves(['destruction', 'restoration'])}],
       secondaries: halves(['platewright', 'edgewright']),

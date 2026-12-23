@@ -41,7 +41,7 @@ overlays into that one page:
 - the colours, letters and shared controls every panel draws with, and the four themes (`thornswood-theme.js`),
 - the Esc menu, which Escape opens for anybody holding an office or on staff: the Office tab, staff's XP and Rest settings, and the admin-only Recipes, Weapon damage and Spell damage editors (the Server Mechanics package's admin panels). The editor requests go through the engine's `OwnerPanelService`, and are disabled on engine builds without the required natives. It is one file for each page, listed under [The Esc menu's files](#the-esc-menus-files),
 - Settings, a tab of the Esc menu: keys, panel keys, the look, chat, voice, the screen and the connection, all changed with the game running (`thornswood-settings.js`, #3126), and
-- the "Are you still here?" window after 15 minutes idle (`thornswood-afk.js`).
+- the "Are you still here?" window after 15 minutes idle, and the idle clock in the corner from five (`thornswood-afk.js`).
 
 ### The Esc menu's files
 

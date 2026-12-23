@@ -8,7 +8,7 @@ there is nothing at a workbench for either of them to own.
 
 The sister half is still novice and no further, unless a Warlord
 teaches it. There is no recipe for that teaching to unlock. What it
-changes is the placed point and which maneuvers you are allowed.
+changes is which maneuvers you are allowed.
 
 ## How a warrior climbs
 
@@ -107,9 +107,8 @@ in the Dwemer ruins (see [Miner](../classes/miner.md)).
 
 ## What you are handed
 
-The profession places 1 in Vitality (+10 health) and 1 in Might
-(+0.05 melee damage). The half places one more, on its own page.
-A class places one on top of those. See [Skill tree](../skill-tree.md).
+The profession, its half and a class place no skill points: everybody
+starts with the same 5 to place. See [Skill tree](../skill-tree.md).
 
 ## Maneuvers
 
@@ -195,7 +194,7 @@ of your half.
 
 ## Where this is
 
-The profession, the two halves, the placed points, the strength
+The profession, the two halves, the strength
 table with every body placed, and the maneuver table are in the
 server, and the maneuver key and its panel are in the game. A chicken
 is 1 piece and a dragon is 16. A kill between people counts for

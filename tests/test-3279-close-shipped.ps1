@@ -71,6 +71,10 @@
        Deployment to Main a success (closing) or to Dev (-Dev, its Release as
        -Build), from a checkout with main's whole history, with issues and
        actions write for the closes and the board read, and on nothing else.
+   17. the comments and labels of all the issues are read 25 issues to a call,
+       so a release that carries hundreds of fixes closes them all within the
+       hour's calls; an issue GitHub does not hand back is a stop that names
+       it, and a refused read closes nothing;
    16. the box's deploy agent (tools\DeployAgent) is the only code here that
        posts a status on a Deployment (#9864): close-shipped.yml starts on the
        newest success and the script reads the newest status as the box's
@@ -131,6 +135,38 @@ function gh {
     if (($args -join ' ') -eq 'auth token') { $global:LASTEXITCODE = 0; return 'test-token' }
     $global:LASTEXITCODE = 1; return ('stand-in gh: not asked for: ' + ($args -join ' '))
 }
+# The GraphQL read of many issues, answered from the same table the REST paths
+# are in, in GraphQL's shape: a bot's login without [bot], and hasNextPage for
+# an issue whose first page is full. An issue in the refuse list comes back as
+# null beside an error, as GitHub answers for one it cannot read.
+function Answer-Issues($t, $asked) {
+    $repo = [ordered]@{}; $errors = @()
+    foreach ($m in [regex]::Matches($asked.query, 'i(\d+): issue\(number: (\d+)\)')) {
+        $n = $m.Groups[2].Value
+        $base = 'GET repos/' + $asked.variables.owner + '/' + $asked.variables.name + '/issues/' + $n
+        if (@($t.refuse) -contains $base) { $repo["i$n"] = $null; $errors += [pscustomobject]@{ message = "Could not resolve to an Issue with the number of $n." }; continue }
+        $page = $base + '/comments?per_page=100&page=1'
+        $cs = @(if ($t.answers.PSObject.Properties[$page]) { $t.answers.$page })
+        $labels = @(if ($t.answers.PSObject.Properties[$base]) { $t.answers.$base.labels })
+        $repo["i$n"] = [pscustomobject]@{
+            labels = [pscustomobject]@{ nodes = $labels }
+            comments = [pscustomobject]@{
+                pageInfo = [pscustomobject]@{ hasNextPage = $cs.Count -ge 100 }
+                nodes = @($cs | ForEach-Object {
+                    $bot = ([string]$_.user.login).EndsWith('[bot]')
+                    [pscustomobject]@{
+                        databaseId = $(if ($_.PSObject.Properties['id']) { $_.id } else { $null }); body = $_.body
+                        authorAssociation = $(if ($_.PSObject.Properties['author_association']) { $_.author_association } else { 'NONE' })
+                        author = [pscustomobject]@{ login = ([string]$_.user.login) -replace '\[bot\]$', ''; __typename = $(if ($bot) { 'Bot' } else { 'User' }) }
+                    }
+                })
+            }
+        }
+    }
+    $a = [ordered]@{ data = [pscustomobject]@{ repository = [pscustomobject]$repo } }
+    if ($errors.Count) { $a.errors = $errors }
+    return [pscustomobject]$a
+}
 function Invoke-RestMethod {
     param([string]$Method = 'Get', [string]$Uri, [hashtable]$Headers, $Body, [string]$ContentType)
     $key = $Method.ToUpperInvariant() + ' ' + ($Uri -replace '^https://api\.github\.com/', '')
@@ -138,6 +174,7 @@ function Invoke-RestMethod {
     [IO.File]::AppendAllText($env:TS_CALLS, ($key + ' ' + $Headers['Authorization'] + ' ' + $text).Trim() + "`n", [Text.Encoding]::UTF8)
     $t = Get-Content -LiteralPath $env:TS_ROUTES -Raw -Encoding UTF8 | ConvertFrom-Json
     if (@($t.refuse) -contains $key) { throw 'Response status code does not indicate success: 403 (Forbidden).' }
+    if ($key -eq 'POST graphql') { return (Answer-Issues $t ($text | ConvertFrom-Json)) }
     if ($t.answers.PSObject.Properties[$key]) { $v = $t.answers.$key; if ($v -is [array]) { return ,$v }; return $v }
     if ($Method -eq 'Get') { return ,@() }
     return [pscustomobject]@{}
@@ -161,7 +198,7 @@ function Run([string[]]$extra, [hashtable]$answers, [string[]]$refuse = @(), [st
     } finally { $env:TS_CALLS = $keep.TS_CALLS; $env:TS_ROUTES = $keep.TS_ROUTES }
     $all = @()
     if (Test-Path -LiteralPath $calls) { $all = @(Get-Content -LiteralPath $calls -Encoding UTF8 | Where-Object { $_ }) }
-    return [pscustomobject]@{ Code = $code; Out = $out; Calls = $all; Writes = @($all | Where-Object { $_ -notmatch '^GET ' }) }
+    return [pscustomobject]@{ Code = $code; Out = $out; Calls = $all; Writes = @($all | Where-Object { $_ -notmatch '^(?:GET |POST graphql )' }) }
 }
 
 try {
@@ -313,6 +350,28 @@ try {
     Yes '  names the issue and what GitHub said' ($r.Out -match '#6: GitHub answered PATCH' -and $r.Out -match '403' -and $r.Out -match 'Stopped, the lines above say why \(1\): #6')
     Yes '  prints the command that runs it again' ($r.Out -match [regex]::Escape(".\scripts\release\Close-ShippedIssues.ps1 -Commit $script:shipped"))
     Yes '  and still closes the others' (@($r.Writes | Where-Object { $_ -like "PATCH repos/$Slug/issues/1 *" -or $_ -like "PATCH repos/$Slug/issues/13 *" }).Count -eq 2)
+
+    # ---- 17: every issue's comments and labels in a few calls ------------------
+    $r = Run @() $answers
+    $asks = @($r.Calls | Where-Object { $_ -like 'POST graphql *' })
+    Yes ("17 the comments and labels of all the issues are read in one call, not one or two each ({0} reads)" -f $asks.Count) (
+        $asks.Count -eq 1 -and @($r.Calls | Where-Object { $_ -match '^GET repos/[^ ]+/issues/\d+ ' }).Count -eq 0 -and
+        @($r.Calls | Where-Object { $_ -match '^GET repos/[^ ]+/issues/\d+/comments' -and $_ -notmatch '/issues/13/' }).Count -eq 0)
+    $keepBoard = $script:boardFile
+    $script:boardFile = Join-Path $work 'board-many.json'
+    [IO.File]::WriteAllText($script:boardFile, ([ordered]@{ read_at = '2026-10-22T13:41:52Z'; items = @(101..160 | ForEach-Object { Card $_ 'Merged' }) } | ConvertTo-Json -Depth 6))
+    $many = @{}; foreach ($n in 101..160) { $many[(Page $n)] = @((Robot $mergeA $n)) }
+    $r = Run @() $many
+    $asks = @($r.Calls | Where-Object { $_ -like 'POST graphql *' })
+    Yes ("17 sixty issues take three reads and all are closed ({0} reads, {1} calls)" -f $asks.Count, $r.Calls.Count) (
+        $r.Code -eq 0 -and $asks.Count -eq 3 -and @($r.Writes | Where-Object { $_ -match '^PATCH ' }).Count -eq 60 -and $r.Calls.Count -eq 125)
+    $script:boardFile = $keepBoard
+    $r = Run @() $answers @("GET repos/$Slug/issues/6")
+    Yes '17 an issue GitHub does not hand back is a stop that names it, and the others are closed' (
+        $r.Code -eq 1 -and $r.Out -match '#6: GitHub handed back nothing for issue 6' -and $r.Out -match 'Stopped, the lines above say why \(1\): #6' -and
+        @($r.Writes | Where-Object { $_ -like "PATCH repos/$Slug/issues/1 *" }).Count -eq 1)
+    $r = Run @() $answers @('POST graphql')
+    Yes '17 a read GitHub refuses is a stop that closes nothing' ($r.Code -eq 1 -and $r.Writes.Count -eq 0 -and $r.Out -match "the issues' comments could not be read, so nothing was closed")
 
     # ---- 9: a Fixed by line with neither a block nor the no-task line ----------
     $keepBoard = $script:boardFile

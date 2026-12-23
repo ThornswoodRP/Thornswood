@@ -875,18 +875,6 @@
       schools: s.schools || [],
       ranks: s.ranks || {},
       tree: s.tree || {},
-      // The part of tree that was placed by the class, profession and half
-      // at creation. The panel draws these as placed rather than spent, and
-      // nothing takes one back out.
-      placed: s.placed || {},
-      /*
-        What each class, profession, half and school places (#7168), the
-        table progression's place() reads, sent only while creating. Then a
-        class and a profession are the panel's until Confirm, so the panel adds
-        up what its own picks will place and the tree shows them before the
-        server has them. In the world every pick is already sent and in tree.
-      */
-      placing: creating && P.TUNING ? P.TUNING.placed : undefined,
       starter: creating ? starterKitCatalog(actorId) : undefined,
       points: s.points || 0,
       pointOrigins: P.pointOrigins ? P.pointOrigins(s) : undefined,
@@ -1297,32 +1285,20 @@
     };
   }
 
-  // Permanent purchases are available on Dev with the matching native engine.
-  // The realm setting can disable them without removing earned unlocks.
-  // The separate scoped test mode does not spend or grant permanent points.
+  // Ride a horse and Fight from the saddle are bought wherever the engine
+  // seats riders (its mount authority), on every server: features ship on,
+  // so no realm or setting turns them off (Patrick, 23 Dec 2026: he could
+  // not find Ride a horse; it was offered on Dev only). The Dev-only test
+  // list that let named characters ride without the skill went with it.
   function mountedPolicy(actorId, s) {
     s.mountPolicy = 0;
     s.mountPurchases = 0;
     delete s.mountTest;
     if (!('supportsMountAuthority' in mp) || typeof mp.supportsMountAuthority !== 'function') return;
     try {
-      var settings = mp.getServerSettings() || {};
-      if (settings.thornswoodServer !== 'dev' || mp.supportsMountAuthority() !== true) return;
-      if (settings.thornswoodMountedSkillsEnabled !== false) {
-        s.mountPolicy = 1;
-        s.mountPurchases = 1;
-      }
-      if (Array.isArray(settings.thornswoodMountedTestCharacters)) {
-        var desc = mp.getDescFromId(actorId);
-        var profile = Number(mp.get(actorId,'profileId'));
-        var test = settings.thornswoodMountedTestCharacters.find(function(row) {
-          return row && row.desc === desc && row.profileId === profile && profile > 0 && row.ride === true;
-        });
-        if (test) {
-          s.mountPolicy = 1;
-          s.mountTest = {ride:true,saddle:test.saddle===true};
-        }
-      }
+      if (mp.supportsMountAuthority() !== true) return;
+      s.mountPolicy = 1;
+      s.mountPurchases = 1;
     } catch (e) { clog('could not resolve mounted skill capability for', actorId, e); }
   }
 
@@ -1349,6 +1325,11 @@
       s = active.state;
     }
     s.v = 1;
+    // A class, a profession, a half or a school once placed points of its own
+    // and kept a record of them (placed). Nothing places points now (Patrick,
+    // 17 and 23 Dec 2026) and nothing reads the record, but it stays on saved
+    // characters, so the points it names can still be told apart until
+    // Patrick decides whether they stay (test-7168, part E).
     // New records explicitly opt in to the matching native unlock policy.
     if (!s.unlocks || typeof s.unlocks !== 'object' || Array.isArray(s.unlocks)) s.unlocks = {};
     // A pre-upgrade merchant purchase may still be waiting for its credit.
@@ -1536,6 +1517,12 @@
       refreshPlayerBase(actorId);
       try { mp.set(actorId, 'valueAdds', (view && view.effects) || {}); }
       catch (eAdds) { clog('character saved but the server could not be given its values for', actorId.toString(16), eAdds); }
+      // And what the tree's perks do to a hit (#9823): Backstab's points,
+      // Assassin, Juggernaut, Shield Wall and Riposte, which the engine works
+      // into the hits it works out (hitMods, skymp #445). In memory only,
+      // like valueAdds, so it is written with every write too.
+      try { mp.set(actorId, 'hitMods', P.hitModsOf(s)); }
+      catch (eHits) { clog('character saved but the server could not be given its hit perks for', actorId.toString(16), eHits); }
     }
     return s;
   }

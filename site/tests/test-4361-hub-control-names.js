@@ -59,6 +59,8 @@ const DATA = {
   inbox: [{ id: 'i1', kind: 'bug', title: 'a stuck door', state: 'new', at: NOW, discordId: ID },
           { id: 'i2', kind: 'idea', title: 'more lanterns', state: 'closed', at: NOW }],
   sessions: [{ session: 'a1', who: ID, name: 'Bjorn', profile: 2002, channel: 'main', start: NOW - 9000, end: NOW, trouble: 'crashed', troubleAt: 'bad', troubleFile: 'crash.log' }]
+    // Enough of them for a person's own search.
+    .concat(['a2', 'a3', 'a4'].map((session) => ({ session, who: ID, name: 'Bjorn', channel: 'main', start: NOW - 9000, end: NOW })))
 };
 const ok = (body) => ({ status: 200, body });
 function site(route, opts) {
@@ -77,7 +79,7 @@ function site(route, opts) {
 /* Every page, and what is pressed on it to open each popup. */
 const OPEN = {
   '/hub': [], '/uploads': ['[data-galdel="a.png"]'], '/economy': ['[data-hold="whiterun"]'],
-  '/live': ['#liveann', '[data-liveact]', '[data-livelook]'], '/ledger': ['[data-tb]'], '/sessions': ['[data-logs="a1"]'],
+  '/live': ['#liveann', '[data-liveact]', '[data-livelook]'], '/ledger': ['[data-tb]'], '/sessions': ['[data-person="' + ID + '"]', '[data-logs="a1"]'],
   '/inbox': ['[data-reply="i1"]', '[data-forget="i1"]'],
   '/linked': ['[data-open="' + ID + '"]', '[data-act="note"]', '[data-act="ban"]', '[data-act="unban"]', '[data-act="pk"]', '[data-act="unpk"]']
 };
@@ -144,6 +146,7 @@ yes('B every control the script makes itself is given words or a label (' + made
   h = await hubPage({ path: '/sessions', data: { sessions: [crash] }, answer: (p, o) =>
     (/^\/api\/session-logs/.test(p) ? { status: 200, body: { session: 'a1', sent: { who: '1', at: 2, bytes: 1 }, client: {}, server: [], chat: [] } }
       : p === '/api/session-looked' || p === '/api/session-keep' ? { status: 200, body: Object.assign({ ok: true }, JSON.parse(o.body)) } : undefined) }).ready();
+  h.press('[data-person="1"]');
   h.press('[data-logs="a1"]');
   await h.settle();
   const on = (id) => h.id(id).getAttribute('aria-pressed');

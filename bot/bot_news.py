@@ -268,6 +268,10 @@ def _version(tag):
 # counted in, with room left over.
 NEWS_ROOM = 3900
 NEWS_IN_FILE = 'Open the attached file for the full notes.'
+# Discord draws up to four embeds of one address as one post with its pictures
+# side by side, and four is all it draws there. A picture past them goes in as
+# a line with its address.
+NEWS_PICTURES = 4
 
 
 def _units(text):
@@ -285,15 +289,19 @@ def _first_lines(lines, room):
     return out
 
 
-def _notes_shown(parts, lines, image, file_name):
-    """Puts lines in parts as the description. Notes too long for it are cut
-       at a line and go whole in full_notes, the text file sent with the post."""
-    text = '\n'.join(lines).strip()
+def _picture_lines(images):
+    return ['Screenshot: ' + image['url'] for image in images]
+
+
+def _notes_shown(parts, lines, images, file_name):
+    """Puts lines in parts as the description, and the pictures the post draws
+       as images. Notes too long for it are cut at a line and go whole in
+       full_notes, the text file sent with the post."""
+    parts['images'] = images[:NEWS_PICTURES]
+    whole = '\n'.join(lines).strip()
+    text = '\n'.join([whole] + _picture_lines(images[NEWS_PICTURES:])).strip()
     if _units(text) > NEWS_ROOM:
-        whole = [parts['title'], '', text]
-        if image:
-            whole.append('Screenshot: ' + image['url'])
-        parts['full_notes'] = '\n'.join(whole)
+        parts['full_notes'] = '\n'.join([parts['title'], '', whole] + _picture_lines(images))
         parts['file_name'] = file_name
         shown = _first_lines(text.split('\n'), NEWS_ROOM - _units(NEWS_IN_FILE) - 8)
         text = NEWS_IN_FILE + '\n\n' + '\n'.join(shown + ['...'])
@@ -320,20 +328,23 @@ def _news_literal(text):
 
 
 def _news_picture_lines(lines):
-    image, rest = None, []
+    """The captioned screenshots among a note's lines, in order and each once,
+       and the lines without them."""
+    images, rest = [], []
     for line in lines:
         said = line.strip()
         bullet = said.startswith('- ')
         if bullet:
             said = said[2:].strip()
-        picture = news_picture(said) if bullet and image is None else None
+        picture = news_picture(said) if bullet else None
         if picture:
-            image = picture
+            if picture['url'] not in [image['url'] for image in images]:
+                images.append(picture)
         else:
             # Invalid image notation is literal, never a masked external
             # link or a spoiler. A code span also stops URL auto-linking.
             rest.append(_news_literal(line) if '![' in said else line)
-    return image, rest
+    return images, rest
 
 
 def news_post_parts(channel, doc, areas=None):
@@ -360,13 +371,13 @@ def news_post_parts(channel, doc, areas=None):
     if areas:
         footer.append(', '.join(areas))
     footer.append('build ' + _version(tag))
-    image, rest = _news_picture_lines(rest)
-    parts = {'title': title, 'image': image,
+    images, rest = _news_picture_lines(rest)
+    parts = {'title': title,
              'footer': ' \u00b7 '.join(footer),
              'color': DEV_COLOUR if dev else MAIN_COLOUR,
              'author': 'Thornswood dev' if dev else 'Thornswood',
              'at': _github_time(doc.get('deployedUtc'))}
-    return _notes_shown(parts, rest, image, _notes_file(channel, tag))
+    return _notes_shown(parts, rest, images, _notes_file(channel, tag))
 
 
 def _notes_file(channel, tag):
@@ -375,28 +386,30 @@ def _notes_file(channel, tag):
 
 def range_news_parts(channel, doc, history, areas=None):
     """A release's post with every build's notes since the one its server ran
-       before (release_range's answer). A dev release that is the only one
-       with notes keeps its own headline as the title."""
+       before (release_range's answer), and their pictures, the newest build's
+       first. A dev release that is the only one with notes keeps its own
+       headline as the title."""
     parts = news_post_parts(channel, doc, areas)
     previous = history['previous']
     if history['kind'] != 'forward' or not previous:
         return parts
 
-    sections, noted = [], set()
+    builds, noted, images = [], set(), []
     for release in reversed(history['releases']):
         body = strip_footer(str(release.get('body') or '')).strip()
         if body and body != NEWS_QUIET and not NEWS_WAS_NOTHING.match(body):
-            image, lines = _news_picture_lines(body.splitlines())
-            if image:
-                lines.append('Screenshot: ' + image['url'])
-            sections.append((_version(release['tag_name']), '\n'.join(lines)))
+            own, lines = _news_picture_lines(body.splitlines())
+            builds.append((_version(release['tag_name']), lines, own))
             noted.add(release['tag_name'])
-    if not sections or (channel == 'dev' and noted == {doc['tag']}):
+            images += [image for image in own if image['url'] not in [i['url'] for i in images]]
+    if not builds or (channel == 'dev' and noted == {doc['tag']}):
         return parts
 
     server = 'Dev' if channel == 'dev' else 'Main'
     label = 'Changes since %s %s' % (server, _version(previous))
-    sections_text = ['**%s**\n%s' % section for section in sections]
+    parts['images'] = shown = images[:NEWS_PICTURES]
+    sections_text = ['**%s**\n%s' % (version, '\n'.join(lines + _picture_lines(i for i in own if i not in shown)))
+                     for version, lines, own in builds]
     parts['title'] = '%s update %s' % (server, _version(doc['tag']))
     parts.pop('full_notes', None)
     parts.pop('file_name', None)
@@ -405,12 +418,12 @@ def range_news_parts(channel, doc, history, areas=None):
         parts['description'] = description
         return parts
 
-    highlights = _first_lines(['- ' + section.splitlines()[0].lstrip('- ')
-                               for _version_text, section in sections], 3400)
+    highlights = _first_lines(['- ' + lines[0].lstrip('- ') for _version_text, lines, _own in builds], 3400)
     parts['description'] = label + '. ' + NEWS_IN_FILE + '\n\n' + '\n'.join(highlights)
     parts['file_name'] = _notes_file(channel, doc['tag'])
     parts['full_notes'] = (parts['title'] + '\n' + label + '\n\n'
-                           + '\n\n'.join('%s\n%s' % section for section in sections))
+                           + '\n\n'.join('%s\n%s' % (version, '\n'.join(lines + _picture_lines(own)))
+                                         for version, lines, own in builds))
     return parts
 
 
@@ -418,11 +431,11 @@ def main_server_parts(note, areas, at=None):
     """A Main Server change's post in #updates: its headline, its lines, and
        the footer "Main Server · Discord"."""
     head, details = note
-    image, details = _news_picture_lines(details)
-    parts = {'title': head[:250], 'image': image,
+    images, details = _news_picture_lines(details)
+    parts = {'title': head[:250],
              'footer': ' \u00b7 '.join(['Main Server'] + ([', '.join(areas)] if areas else [])),
              'color': MAIN_COLOUR, 'author': 'Thornswood', 'at': at}
-    return _notes_shown(parts, details, image, 'main-server-notes.txt')
+    return _notes_shown(parts, details, images, 'main-server-notes.txt')
 
 
 def release_about(tag, get=None):
@@ -630,7 +643,7 @@ async def news_edits(state, notes, bring, save, now=None, ranges=None):
     One check of the posts made in the last NEWS_EDIT_DAYS days against
     their Releases' notes now (notes, release_notes' answer). bring(channel,
     message id, parts) makes that message show parts' title, description and
-    picture, and answers 'edited', 'shown' (it already did) or 'gone' (the
+    pictures, and answers 'edited', 'shown' (it already did) or 'gone' (the
     message was deleted), or None when it could not, which leaves it for the
     next check. ranges is news_once's: the post is made again over the builds
     it was made over. Returns the (channel, tag, answer) settled this check.
@@ -671,21 +684,26 @@ async def _news_picture_ready(image):
                     and not kind.defects and kind.content_type in ('image/png', 'image/jpeg', 'image/webp'))
 
 
-def _news_embed(parts):
-    """The post's embed, from news_post_parts or main_server_parts."""
+def _news_embeds(parts):
+    """The post's embeds, from news_post_parts or main_server_parts: the note
+       with its first picture, and one of the same address for each picture
+       more, which Discord draws as one block (NEWS_PICTURES)."""
     logo = SITE + '/logo.png'
     e = discord.Embed(title=parts['title'], url=SITE + '/news',
                       description=parts['description'], color=parts['color'])
     e.set_author(name=parts['author'], url=SITE, icon_url=logo)
     e.set_thumbnail(url=logo)
     e.set_footer(text=parts['footer'], icon_url=logo)
-    if parts.get('image'):
-        e.set_image(url=parts['image']['url'])
-        caption = _news_literal(parts['image']['alt'])
-        e.add_field(name='Screenshot', value=caption + '\n[Open full screenshot](' + parts['image']['url'] + ')', inline=False)
+    more = []
+    for n, image in enumerate(parts.get('images') or []):
+        if n == 0:
+            e.set_image(url=image['url'])
+        else:
+            more.append(discord.Embed(url=e.url, color=parts['color']).set_image(url=image['url']))
+        e.add_field(name='Screenshot', value=_news_literal(image['alt']) + '\n[Open full screenshot](' + image['url'] + ')', inline=False)
     if parts.get('at'):
         e.timestamp = datetime.datetime.fromtimestamp(parts['at'], datetime.timezone.utc)
-    return e
+    return [e] + more
 
 
 def _news_channel(channel, said_once):
@@ -703,21 +721,26 @@ def _news_channel(channel, said_once):
 
 
 async def _news_picture_waits(channel, parts, said_once):
-    """True when the post's screenshot is not served by the site yet, so
+    """True when a screenshot of the post is not served by the site yet, so
        the post waits; said once."""
-    if not parts.get('image'):
-        return False
+    for image in parts.get('images') or []:
+        if await _one_picture_waits(channel, image, said_once):
+            return True
+    return False
+
+
+async def _one_picture_waits(channel, image, said_once):
     deadline = time.monotonic() + 8
     try:
-        ready = await asyncio.wait_for(_news_picture_ready(parts['image']), timeout=8)
+        ready = await asyncio.wait_for(_news_picture_ready(image), timeout=8)
     except Exception as ex:
         if channel not in said_once:
-            log('news: screenshot unavailable (%s); the %s post waits for the site' % (type(ex).__name__, channel))
+            log('news: screenshot %s unavailable (%s); the %s post waits for the site' % (image['url'], type(ex).__name__, channel))
         said_once.add(channel)
         return True
     if not ready or time.monotonic() >= deadline:
         if channel not in said_once:
-            log('news: screenshot is not served as an image yet; the %s post waits for the site' % channel)
+            log('news: screenshot %s is not served as an image yet; the %s post waits for the site' % (image['url'], channel))
         said_once.add(channel)
         return True
     return False
@@ -736,7 +759,6 @@ async def _news_send(channel, parts, said_once):
         return None
     if await _news_picture_waits(channel, parts, said_once):
         return None
-    e = _news_embed(parts)
     # A post pings Updates Pings (News Pings until 28 Nov 2026), the role its
     # button in #welcome promises (bot_pings.py); nothing pinged it before
     # 12 Nov 2026. #staff-news, the staff side of #updates, pings it too, so staff who took the role hear of
@@ -745,7 +767,7 @@ async def _news_send(channel, parts, said_once):
     role = ping_role(getattr(ch, 'guild', None), UPDATES_PING_ROLE)
     attachment = _news_file(parts)
     try:
-        msg = await ch.send(content=role.mention if role else None, embed=e,
+        msg = await ch.send(content=role.mention if role else None, embeds=_news_embeds(parts),
                             **({'file': attachment} if attachment else {}),
                             allowed_mentions=discord.AllowedMentions(
                                 everyone=False, users=False,
@@ -763,18 +785,17 @@ async def _news_send(channel, parts, said_once):
     return msg
 
 
-def _news_shows(embed, parts):
-    """Whether a posted embed already shows parts' title, description and
-       picture."""
-    url = parts['image']['url'] if parts.get('image') else None
-    shown = getattr(getattr(embed, 'image', None), 'url', None) or None
-    return (embed.title == parts['title'] and (embed.description or '') == parts['description']
-            and shown == url)
+def _news_shows(embeds, parts):
+    """Whether a posted message's embeds already show parts' title,
+       description and pictures."""
+    shown = [getattr(getattr(e, 'image', None), 'url', None) for e in embeds]
+    return (embeds[0].title == parts['title'] and (embeds[0].description or '') == parts['description']
+            and [url for url in shown if url] == [image['url'] for image in parts.get('images') or []])
 
 
 async def _news_bring(channel, message_id, parts, said_once):
     """Makes the post message_id in channel show parts' title, description
-       and picture, keeping its footer and time, which say where and when it
+       and pictures, keeping its footer and time, which say where and when it
        went. 'edited', 'shown' when it already did, 'gone' when the message
        was deleted, None to try again next check."""
     ch = _news_channel(channel, said_once)
@@ -789,7 +810,7 @@ async def _news_bring(channel, message_id, parts, said_once):
         return None
     old = msg.embeds[0] if msg.embeds else None
     carried = bool(getattr(msg, 'attachments', None))
-    if old is not None and not carried and not parts.get('full_notes') and _news_shows(old, parts):
+    if old is not None and not carried and not parts.get('full_notes') and _news_shows(msg.embeds, parts):
         return 'shown'
     if await _news_picture_waits(channel, parts, said_once):
         return None
@@ -800,7 +821,7 @@ async def _news_bring(channel, message_id, parts, said_once):
     # The file goes with the notes it holds: a new one in its place, or none.
     files = {'attachments': [attachment] if attachment else []} if attachment or carried else {}
     try:
-        await msg.edit(embed=_news_embed(parts), **files)
+        await msg.edit(embeds=_news_embeds(parts), **files)
     except Exception as ex:
         log('news: could not bring the %s post to its edited notes: %s' % (channel, type(ex).__name__))
         return None

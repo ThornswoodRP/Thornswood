@@ -1895,6 +1895,9 @@
     AFK_ACTIVE_EVERY_MS at most, so the server's own watch (the idle block in
     gamemode.js) knows somebody is there while the character stands still.
 
+    AFTER AFK_AWAY_MS with none, a small clock in the top right corner counts
+    from the last input, and the next input takes it away.
+
     AFTER AFK_MS with none, thornswood-afk.js puts up "Are you still here?"
     with its countdown and the keyboard (the 'afk' claim, so the button can be
     clicked). "I am still here" says "/afk here" and starts the 15 minutes
@@ -1912,6 +1915,7 @@
     again (relogAs).
   */
   const AFK_MS = 15 * 60000;
+  const AFK_AWAY_MS = 5 * 60000;   // idle from here on: the clock in the corner shows
   const AFK_WINDOW_S = 60;
   const AFK_SAMPLE_MS = 500;
   const AFK_ACTIVE_EVERY_MS = 120000;
@@ -1988,8 +1992,10 @@
     T.claimFocus('afk', false);
   }
 
-  // The front owns the idle clock. The browser renders its timestamp locally,
-  // so a still character needs no per-frame bridge messages.
+  // The front owns the idle clock and says when somebody is idle: since is
+  // their last input once that is AFK_AWAY_MS ago, and 0 until then, which
+  // shows nothing (#10160). The browser renders its timestamp locally, so a
+  // still character needs no per-frame bridge messages.
   function afkBadge(since) {
     const now = Date.now();
     if (afkBadgeAt === since && (!since || now - afkBadgeSent < 5000)) { return; }
@@ -2011,7 +2017,7 @@
     log('idle: "I am still here" pressed after', Math.round((Date.now() - afkAskAt) / 1000) + 's');
     afkClose();
     afkLastInput = Date.now();
-    afkBadge(afkLastInput);
+    afkBadge(0);
     afkSince = false;
     afkSaidAt = Date.now();
     tellServer('/afk here');
@@ -2285,7 +2291,7 @@
       afkLastInput = now;
       afkSince = true;
     }
-    afkBadge(afkLastInput);
+    afkBadge(now - afkLastInput >= AFK_AWAY_MS ? afkLastInput : 0);
     if (afkSince && now - afkSaidAt >= AFK_ACTIVE_EVERY_MS) {
       afkSaidAt = now;
       afkSince = false;
@@ -4573,20 +4579,43 @@
   function previewLightRef(light) {
     return sp.ObjectReference.from(sp.Game.getFormEx(light.id));
   }
+  function previewLightBase() { return sp.Game.getFormFromFile(0x803, 'RaceMenu.esp'); }
+  /*
+    Puts light, made switched off, at the height of the person's head and that
+    far ahead of them (behind them below 0), on this machine alone. light.id is
+    its reference: SkyrimPlatform's Papyrus wrappers belong to the current
+    update, so placed and failed are called in one of their own and look it up
+    again. The You page's picture stands in two of these (portraitLights).
+  */
+  function placePreviewLight(light, player, base, ahead, placed, failed) {
+    const ref = player.placeAtMe(base, 1, false, true);
+    if (!ref) { return false; }
+    light.id = ref.getFormID();
+    const heading = player.getAngleZ() * Math.PI / 180;
+    try {
+      void ref.moveTo(player, ahead * Math.sin(heading), ahead * Math.cos(heading), player.getHeight(), false).then(
+        () => sp.once('update', guard('preview light placed', placed)),
+        e => sp.once('update', guard('preview light placement failed', () => failed(e))),
+      );
+    } catch (e) { failed(e); }
+    return true;
+  }
+  function deletePreviewLight(light) {
+    const ref = previewLightRef(light);
+    if (!ref) { return; }
+    ref.disableNoWait(false);
+    void ref.delete().catch(e => log('could not delete a preview light:', e));
+  }
   function clearPreviewLight() {
     const light = previewLight;
     previewLight = null;
     previewLightWanted = true;
-    if (!light || !light.owned) { return; }
-    const ref = previewLightRef(light);
-    if (!ref) { return; }
-    ref.disableNoWait(false);
-    void ref.delete().catch(e => log('could not delete the RaceMenu preview light:', e));
+    if (light && light.owned) { deletePreviewLight(light); }
   }
 
   function startPreviewLight() {
     const player = sp.Game.getPlayer();
-    const base = sp.Game.getFormFromFile(0x803, 'RaceMenu.esp');
+    const base = previewLightBase();
     if (!player || !base) { return; }
     // The initialized event comes after the menu opens. Reuse the stock
     // light if RaceMenu already made one, and leave ownership with its script.
@@ -4610,28 +4639,18 @@
       if (!previewLightWanted) { existing.disableNoWait(false); }
       return;
     }
-    const ref = player.placeAtMe(base, 1, false, true);
-    if (!ref) { return; }
-    // SkyrimPlatform's Papyrus wrappers belong to the current update.
-    const light = { id: ref.getFormID(), owned: true, ready: false };
+    const light = { id: 0, owned: true, ready: false };
     previewLight = light;
-    const heading = player.getAngleZ() * Math.PI / 180;
-    const onMoveFailed = e => {
+    if (!placePreviewLight(light, player, base, 60, () => {
+      if (previewLight !== light || !raceMenuOpen()) { return; }
+      const placed = previewLightRef(light);
+      if (!placed) { previewLight = null; return; }
+      light.ready = true;
+      if (previewLightWanted) { placed.enableNoWait(false); }
+    }, e => {
       if (previewLight === light) { clearPreviewLight(); }
       log('could not position the RaceMenu preview light:', e);
-    };
-    try {
-      void ref.moveTo(player, 60 * Math.sin(heading), 60 * Math.cos(heading), player.getHeight(), false).then(
-        () => sp.once('update', guard('race menu preview light placed', () => {
-          if (previewLight !== light || !raceMenuOpen()) { return; }
-          const placed = previewLightRef(light);
-          if (!placed) { previewLight = null; return; }
-          light.ready = true;
-          if (previewLightWanted) { placed.enableNoWait(false); }
-        })),
-        e => sp.once('update', guard('race menu preview light placement failed', () => onMoveFailed(e))),
-      );
-    } catch (e) { onMoveFailed(e); }
+    })) { previewLight = null; }
   }
 
   sp.on('modEvent', guard('race menu preview light', e => {
@@ -10230,6 +10249,43 @@
   let portraitStatus = '';
   let portraitHole = [];       // where the page has the hole: its middle, width and height, in shares of the screen
   let portraitKept = false;    // the picture of this opening is on this machine
+  let portraitLights = null;   // while the character is live: one before them and one behind, { id, on, gone }
+  /*
+    A light of their own, so they show at night and in a cave as they do by
+    day. One before them and one behind, since dragging walks the camera around
+    them. The race menu's light, on this machine alone (placePreviewLight).
+  */
+  function lightPortrait() {
+    const player = sp.Game.getPlayer(), base = previewLightBase();
+    portraitLights = [];
+    if (!player || !base) { return; }
+    const lights = portraitLights;
+    for (const ahead of [60, -60]) {
+      const light = { id: 0, on: false, gone: false };
+      if (!placePreviewLight(light, player, base, ahead, () => {
+        if (portraitLights !== lights) { return; }
+        const placed = previewLightRef(light);
+        if (placed) { placed.enableNoWait(false); light.on = true; } else { light.gone = true; }
+      }, e => {
+        light.gone = true;
+        if (portraitLights === lights) { deletePreviewLight(light); }
+        log('could not position a light of the character portrait:', e);
+      })) { continue; }
+      lights.push(light);
+    }
+  }
+  function darkenPortrait() {
+    const lights = portraitLights;
+    portraitLights = null;
+    if (lights) { lights.forEach(light => { if (!light.gone) { deletePreviewLight(light); } }); }
+  }
+  /* Whether every light that could be placed is lit, for the picture that is kept. */
+  function portraitLit() {
+    return portraitLights.every(light => {
+      const ref = light.on && !light.gone && previewLightRef(light);
+      return light.gone || !!ref && !ref.isDisabled();
+    });
+  }
   /* The picture kept from the last time, to the page: nothing here until the first one is. */
   function sendPortraitPicture(profile) {
     let picture = null;
@@ -10279,6 +10335,7 @@
       return;
     }
     if(!portraitProfile){
+      darkenPortrait();
       if(portraitNative){try{sp.setCharacterPortraitCamera(null);}finally{portraitNative=false;}}
       return;
     }
@@ -10291,10 +10348,13 @@
       portraitNative=false;state='unavailable';
     }
     if(state!==portraitStatus){portraitStatus=state;portraitPanel(portraitProfile,state==='live');}
-    // Kept once an opening, facing the camera; the engine answers true once they stand in the hole.
-    if(state==='live'&&!portraitKept&&portraitAngle===Math.PI)portraitKept=sp.saveCharacterPortrait(portraitProfile);
+    if(state!=='live')darkenPortrait();
+    else if(!portraitLights)lightPortrait();
+    // Kept once an opening, facing the camera and lit; the engine answers true once they stand in the hole.
+    if(state==='live'&&!portraitKept&&portraitAngle===Math.PI&&portraitLit())portraitKept=sp.saveCharacterPortrait(portraitProfile);
   }));
-  sp.on('preLoadGame',guard('portrait before load',stopPortrait));
+  // The old world owns the lights, and this event has no VM to take them away with.
+  sp.on('preLoadGame',guard('portrait before load',()=>{portraitLights=null;stopPortrait();}));
   sp.on('loadGame',guard('portrait after load',stopPortrait));
   sp.on('mainMenuOpened',guard('portrait at title',stopPortrait));
   // <<< character portrait: end <<<

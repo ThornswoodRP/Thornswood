@@ -7,12 +7,18 @@
   character standing in the world, seen through a hole in the menu, so the
   front plugin is told where that hole is and turns the camera to it. While the
   game cannot show it, the picture kept from the last time stands in its place.
+
+  The hole goes through everything the menu paints behind the picture: the veil
+  over the world and the window. While the character is live both are painted by
+  a layer of their own with the hole cut out of it, so nothing else on the page
+  has one, and a list or a question that opens over the picture is whole.
 */
 (function () {
   var K = window.thornswoodMenuKit, S = K.state;
   var tell = K.tell, el = K.el, cap = K.cap;
 
   var wanted = 0, live = false, angle = Math.PI, drag = null;
+  var told = '';           // where the front plugin was last told the hole is
   var kept = {};           // the last picture of each character, by number
 
   function profile() {
@@ -23,16 +29,45 @@
   function closePortrait() {
     if (profile() === wanted) return;
     if (wanted) tell('portrait close');
-    wanted = 0; live = false; angle = Math.PI; drag = null;
+    wanted = 0; live = false; angle = Math.PI; drag = null; told = '';
   }
   /* Opened once the page is laid out, since only then is it known where the hole is. */
   function openPortrait(picture) {
     var n = profile();
-    if (!n || n === wanted) return;
-    var at = picture.getBoundingClientRect();
-    if (!at.width || !innerWidth) return;
-    wanted = n;
-    tell('portrait open ' + n + ' ' + [(at.left + at.width / 2) / innerWidth, (at.top + at.height / 2) / innerHeight, at.width / innerWidth, at.height / innerHeight].map(function (v) { return v.toFixed(4); }).join(' '));
+    if (!n) return;
+    if (picture.getBoundingClientRect().width && innerWidth) wanted = n;
+    placeHole();
+  }
+  /*
+    Where the hole is now, to the front plugin and to the layers it is cut out
+    of. The page scrolls and the window changes size, so it is asked again then.
+    A place partly off the screen is not told: no camera can stand them there.
+  */
+  function placeHole() {
+    var picture = wanted && S.root && S.root.querySelector('.identity-picture');
+    var at = picture && picture.getBoundingClientRect();
+    if (!at || !at.width || !innerWidth) return;
+    var where = [(at.left + at.width / 2) / innerWidth, (at.top + at.height / 2) / innerHeight, at.width / innerWidth, at.height / innerHeight].map(function (v) { return v.toFixed(4); }).join(' ');
+    if (where !== told && at.left >= 0 && at.top >= 0 && at.right <= innerWidth && at.bottom <= innerHeight) {
+      told = where;
+      tell('portrait open ' + wanted + ' ' + where);
+    }
+    var panel = S.elBody.parentNode.getBoundingClientRect(), body = S.elBody.getBoundingClientRect();
+    var hole = {left: at.left + 1, right: at.right - 1, top: Math.max(at.top + 1, body.top), bottom: Math.min(at.bottom - 1, body.bottom)};
+    hole.round = Math.max(0, (parseFloat(getComputedStyle(picture).borderTopLeftRadius) || 0) - 1);
+    S.root.style.setProperty('--hole-veil', around({left: 0, top: 0, right: innerWidth, bottom: innerHeight}, hole));
+    S.root.style.setProperty('--hole-win', around(panel, hole));
+  }
+  /* A layer as big as box with the hole left out of it, as a clip-path. */
+  function around(box, hole) {
+    function n(v) { return v.toFixed(1); }
+    var w = n(box.right - box.left), h = n(box.bottom - box.top), all = 'M0 0H' + w + 'V' + h + 'H0Z';
+    if (hole.bottom <= hole.top) return 'path("' + all + '")';
+    var l = hole.left - box.left, t = hole.top - box.top, r = hole.right - box.left, b = hole.bottom - box.top;
+    var q = Math.min(hole.round, (r - l) / 2, (b - t) / 2);
+    function corner(x, y) { return 'A' + n(q) + ' ' + n(q) + ' 0 0 1 ' + n(x) + ' ' + n(y); }
+    return 'path(evenodd,"' + all + 'M' + n(l + q) + ' ' + n(t) + 'H' + n(r - q) + corner(r, t + q) + 'V' + n(b - q) + corner(r - q, b) +
+      'H' + n(l + q) + corner(l, b - q) + 'V' + n(t + q) + corner(l + q, t) + 'Z")';
   }
   function turn(by) {
     if (!live || !Number.isFinite(by)) return;
@@ -160,10 +195,15 @@
 
   K.css([
     '.identity-picture{box-sizing:border-box;width:260px;height:390px;border:1px solid var(--line);border-radius:var(--round);background:radial-gradient(circle at 50% 40%,var(--accsoft),transparent 70%) center/cover no-repeat,var(--bg2);touch-action:none;user-select:none}',
-    '.portrait-live .identity-picture{cursor:grab;background:none;box-shadow:0 0 0 100vmax var(--bg1)}',
-    '.portrait-live .identity-picture:active{cursor:grabbing}',
-    '.portrait-live .tiles,.portrait-live .big,.portrait-live .dim{position:relative}'
+    '.portrait-live,.portrait-live>.panel,.portrait-live .identity-picture{background:none}',
+    '.portrait-live::before,.portrait-live>.panel::after{content:"";position:absolute;z-index:-1;pointer-events:none}',
+    '.portrait-live::before{inset:0;background:var(--menu-veil);clip-path:var(--hole-veil)}',
+    '.portrait-live>.panel::after{inset:-1px;box-sizing:border-box;border:1px solid transparent;border-radius:calc(var(--round) + 4px);background:var(--menu-win);clip-path:var(--hole-win)}',
+    '.portrait-live .identity-picture{cursor:grab}',
+    '.portrait-live .identity-picture:active{cursor:grabbing}'
   ].map(function (r) { return r.indexOf('.portrait-live') === 0 ? r.replace(/\.portrait-live/g, '#' + K.ID + '.portrait-live') : '#' + K.ID + ' ' + r; }).join('\n'));
+  if (typeof window.addEventListener === 'function') window.addEventListener('resize', placeHole);
+  if (typeof document.addEventListener === 'function') document.addEventListener('scroll', placeHole, true);
   K.share({tables: tables, named: named, halfName: halfName, rankOf: rankOf, valueWords: valueWords, pick: pick, picking: picking});
   K.page({
     name: 'character', views: {'from:identity': view},
@@ -200,6 +240,7 @@
         live = !!on; drag = null;
         if (!S.root) return;
         S.root.classList.toggle('portrait-live', live);
+        placeHole();
         var picture = S.root.querySelector('.identity-picture');
         if (picture) dress(picture);
       },

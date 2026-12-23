@@ -1,8 +1,6 @@
 # Alteration
 
-Flesh spells, light, and the body changed for a while. The school
-places 1 in Ward: +5 magic resistance. See
-[Skill tree](../../skill-tree.md).
+Flesh spells, light, and the body changed for a while.
 
 The book, each spell with its rank and id: [the Alteration book](../../lists/mage-alteration.md).
 

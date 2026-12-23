@@ -297,7 +297,8 @@ const expression = C.readText + ';(' + (function (sources) {
   yes('screen modules are detached and hidden after forced close',!root.querySelector('.esc-embedded') && !window.thornswoodParty.isOpen());
   return results;
 }).toString() + ')(' + JSON.stringify(scripts) + ')';
-C.evaluate(browser,expression,45000).then(function (rows) {
+// The smallest window the game offers: in Chrome's own the picture runs off the bottom, where the engine refuses it.
+C.evaluate(browser,expression,45000,{width:1280,height:720}).then(function (rows) {
   rows.forEach(function (r) {console.log((r[1]?'PASS ':'FAIL ')+r[0]);});
   process.exitCode = rows.every(r=>r[1])?0:1;
 }).catch(function (e) {console.error(e); process.exitCode=1;});

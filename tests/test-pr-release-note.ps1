@@ -81,6 +81,33 @@ try {
     Yes 'Dependabot passes with no line' ((Problems "Bumps discord.py from 2.4 to 2.5." 'dependabot[bot]').Count -eq 0)
     Yes 'anyone else with no line is refused' ((Problems "Bumps discord.py from 2.4 to 2.5." 'someone').Count -gt 0)
 
+    # ---- the note's pictures (docs/NEWS-PICTURES.md) ------------------------------
+    # The new menus went out on 23 Dec 2026 with no picture: nothing asked for one.
+    $shown = '- ![The Office page](https://thornswood.net/news-office.webp)'
+    $withPicture = $good.Replace("and how much.", "and how much.`n$shown")
+    $have = [Func[string, long]] { param($n) if ($n -eq 'news-office.webp') { 90000 } elseif ($n -eq 'news-big.webp') { 5MB } else { -1 } }
+    function Pictures([string]$body, [string[]]$files, [int]$number = 99999) { return @([Thornswood.ReleaseNotes.NotePictures]::Problems($body, $files, $number, $have)) }
+    $ui = @('game/ui/thornswood-menu-group.js', 'game/gamemode/office.ts')
+    Yes 'a picture line passes the note''s own rules' ((Problems $withPicture).Count -eq 0)
+    Yes '  and is no detail line by itself' ((Problems $good.Replace('- The forge window lists each metal a piece takes and how much.', $shown)).Count -gt 0)
+    foreach ($bad in @('- ![Office](https://example.com/news-office.webp)', '- ![](https://thornswood.net/news-office.webp)', '- ![Office](https://thornswood.net/office.webp)', "- ![$('x' * 161)](https://thornswood.net/news-office.webp)", '- Look: ![Office](https://thornswood.net/news-office.webp)')) {
+        Yes ('  one nothing would draw is refused: ' + $bad.Substring(0, [Math]::Min(60, $bad.Length))) (@(Problems $withPicture.Replace($shown, $bad) | Where-Object { $_ -match 'picture line nothing would draw' }).Count -eq 1)
+    }
+    # Every line the site, the bot and the launcher draw, and no other.
+    $apart = @(Get-Content -Raw -LiteralPath (Join-Path $Repo 'tests/fixtures/news-picture-cases.json') | ConvertFrom-Json | Where-Object { [Thornswood.ReleaseNotes.NotePictures]::IsPicture('- ' + $_.line) -ne ($null -ne $_.image) } | ForEach-Object { $_.line })
+    Yes ('the check reads a picture line as the site, the bot and the launcher do' + $(if ($apart.Count) { ' (not: ' + ($apart -join ' ; ') + ')' })) (-not $apart.Count)
+    Yes 'a change to a page with no picture is refused, and says which file and what to do' (@(Pictures $good $ui | Where-Object { $_ -match 'thornswood-menu-group\.js' -and $_ -match 'No picture' }).Count -eq 1)
+    foreach ($seen in 'launcher/app/ShellNews.cs', 'launcher/app/MainWindow.axaml', 'launcher/app/InstallWindow.cs', 'site/public/home.css') { Yes "  so is $seen" ((Pictures $good @($seen)).Count -eq 1) }
+    foreach ($unseen in 'game/gamemode/office.ts', 'game/ui/README.md', 'launcher/app/Http.cs', 'site/lib/news.js', 'site/public/news-office.webp') { Yes "  and $unseen is not" ((Pictures $good @($unseen)).Count -eq 0) }
+    Yes '  with its picture it passes' ((Pictures $withPicture $ui).Count -eq 0)
+    Yes '  or with why nothing looks different' ((Pictures ($good + "`nNo picture: every page looks as it did.") $ui).Count -eq 0)
+    Yes '  but not with no reason, nor one in a comment' ((Pictures ($good + "`nNo picture:") $ui).Count -eq 1 -and (Pictures ($good + "`n<!-- No picture: every page looks as it did. -->") $ui).Count -eq 1)
+    Yes '  nor with both' ((Pictures ($withPicture + "`nNo picture: every page looks as it did.") $ui).Count -eq 1)
+    Yes '  a change whose note is none is not asked' ((Pictures $none $ui).Count -eq 0)
+    Yes '  nor is a pull request from before the rule' ((Pictures $good $ui ([Thornswood.ReleaseNotes.NotePictures]::FirstPullRequest - 1)).Count -eq 0)
+    Yes 'a picture the site will not have is refused, on any change' (@(Pictures $withPicture.Replace('news-office', 'news-ofice') @('docs/x.md') 5 | Where-Object { $_ -match 'news-ofice\.webp is not in site/public' }).Count -eq 1)
+    Yes '  and one too big for the launcher' (@(Pictures $withPicture.Replace('news-office', 'news-big') @() | Where-Object { $_ -match 'bytes' }).Count -eq 1)
+
     # The copy the dotnet parts build from holds what a build in the checkout
     # reads (#5740): every source at any depth, and any global.json,
     # nuget.config or Directory.Build file above the projects. Checked on
@@ -132,6 +159,23 @@ try {
         Yes 'the check stops the unfilled template and says why' ($r.Code -eq 1 -and $r.Out -match 'STOP  release note')
         $r = Run-Check "Bumps discord.py from 2.4 to 2.5." 'dependabot[bot]'
         Yes 'the check passes Dependabot with no line' ($r.Code -eq 0 -and $r.Out -match 'by rule for a Dependabot')
+        # As the workflow runs it: the changed paths and the checkout.
+        $tree = Join-Path $temp 'tree'; $null = New-Item -ItemType Directory -Path (Join-Path $tree 'site/public')
+        [IO.File]::WriteAllText((Join-Path $tree 'site/public/news-office.webp'), 'x')
+        [IO.File]::WriteAllText((Join-Path $temp 'files.txt'), "game/ui/thornswood-menu-group.js`n")
+        function Run-Pictures([string]$body, [string]$number) {
+            $f = Join-Path $temp 'body.md'; [IO.File]::WriteAllText($f, $body)
+            $out = & $dotnet.Source (Join-Path $built 'thornswood-notes.dll') pr --body-file $f --files-from (Join-Path $temp 'files.txt') --root $tree --number $number 2>&1
+            return [pscustomobject]@{ Code = $LASTEXITCODE; Out = (@($out) -join "`n") }
+        }
+        $r = Run-Pictures $good '99999'
+        Yes 'the check stops a changed page with no picture' ($r.Code -eq 1 -and $r.Out -match 'its note has no picture')
+        $r = Run-Pictures $withPicture '99999'
+        Yes '  and passes it with one the tree has' ($r.Code -eq 0)
+        $r = Run-Pictures $withPicture.Replace('news-office', 'news-gone') '99999'
+        Yes '  and stops one the tree lacks' ($r.Code -eq 1 -and $r.Out -match 'news-gone\.webp is not in site/public')
+        $r = Run-Pictures $good '5'
+        Yes '  and asks none of an earlier pull request' ($r.Code -eq 0)
     }
 
     # ---- joining ----------------------------------------------------------------
@@ -207,6 +251,8 @@ try {
     # before a LF, so the line may end in a CR here.
     Yes 'the template has an empty Release note line to fill in' ($template -match '(?m)^Release note: ?\r?$')
     $wf = [IO.File]::ReadAllText((Join-Path $Repo '.github/workflows/pr-body.yml'))
+    Yes 'the template says a picture goes in the note, and what to write without one' ($template -match 'https://thornswood\.net/news-' -and $template -match 'No picture:' -and $template -match 'News-Picture\.py')
+    Yes 'the workflow gives the check the changed files and the pictures of the tree' ($wf.Contains('--root'', $env:GITHUB_WORKSPACE, ''--number'', $num') -and $wf -match '(?m)^\s+/site/public/news-\*\s*$')
     Yes 'the workflow runs on an edited body' ($wf -match 'types: \[[^\]]*\bedited\b')
     Yes 'the workflow passes the body through the environment, not into the script' ($wf -match 'PR_BODY: \$\{\{ github\.event\.pull_request\.body \}\}' -and $wf -notmatch 'run:[^\n]*github\.event\.pull_request\.body')
     Yes 'the workflow runs thornswood-notes from the locked packages with a read-only token' ($wf -match 'thornswood-notes\.dll''\) @with' -and $wf -match 'dotnet restore tools/ReleaseNotes --locked-mode' -and $wf -match 'contents: read' -and $wf -notmatch '(?m)^\s+[a-z-]+: write\s*$')

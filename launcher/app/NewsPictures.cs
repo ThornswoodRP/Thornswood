@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -93,6 +94,17 @@ namespace Thornswood
                     return decoded;
                 }
             }
+        }
+
+        /// <summary>
+        /// A post's pictures over it, up to three side by side. One that has
+        /// not loaded takes no room, so the others share the width.
+        /// </summary>
+        internal static UniformGrid Strips(NewsPicture[] pictures, Action<string> open, Func<NewsPicture, CancellationToken, Task<Bitmap>> fetch = null)
+        {
+            var row = new UniformGrid { Rows = (pictures.Length + 2) / 3 };
+            foreach (NewsPicture picture in pictures) row.Children.Add(Strip(picture, open, fetch));
+            return row;
         }
 
         /// <summary>

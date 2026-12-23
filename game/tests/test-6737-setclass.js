@@ -24,38 +24,37 @@ for (const server of ['dev', 'main']) {
     s = P.pickProfession(s, 'warrior', 'berserker').state;
     s.ranks.miner = 'expert'; s.work.miner = 13;
     s.ranks.berserker = 'advanced'; s.work.berserker = 17;
-    s.tree.might += 2; s.points = 7;
+    s.tree.might = 2; s.points = 7;
     C.writeState(actor, s, true);
   }
   [tester, staff, admin, other].forEach(seed);
   let changes = P.pickClass(P.fresh(), 'miner').state;
   changes.points=12; changes.ranks.miner='expert';
   let firstChange=P.changeChoice(changes,'class','hunter');
-  // #9573 (Patrick, 20 Dec 2026, q-prof-change-points-2 A): the old pick's placed
-  // points come back as free points, and the new pick places none of its own.
-  yes(server + ': ordinary class change is free once, loses old standing and frees the Miner\'s placed Might',
-    firstChange.ok && firstChange.state.points===13 && firstChange.state.ranks.hunter==='novice' &&
+  // A pick places no point (Patrick, 17 and 23 Dec 2026: just the 5
+  // creation points), so a change moves nothing in the tree: only its cost
+  // comes off the points.
+  yes(server + ': ordinary class change is free once and loses old standing',
+    firstChange.ok && firstChange.state.points===12 && firstChange.state.ranks.hunter==='novice' &&
     !firstChange.state.ranks.miner && P.changeCost(firstChange.state,'class')===5 &&
-    !firstChange.state.tree.might && !firstChange.state.tree.precision && !Object.keys(firstChange.state.placed).length);
+    !Object.keys(firstChange.state.tree).length && !('placed' in firstChange.state));
   let secondChange=P.changeChoice(firstChange.state,'class','gatherer');
   yes(server + ': second class change costs five and raises the next cost to ten',
-    secondChange.ok && secondChange.state.points===8 && P.changeCost(secondChange.state,'class')===10 &&
+    secondChange.ok && secondChange.state.points===7 && P.changeCost(secondChange.state,'class')===10 &&
     !secondChange.state.tree.burden);
   yes(server + ': insufficient points refuse a further class change without altering state',
-    !P.changeChoice(secondChange.state,'class','miner').ok && secondChange.state.cls==='gatherer');
+    !P.changeChoice(Object.assign(P.clone(secondChange.state),{points:9}),'class','miner').ok && secondChange.state.cls==='gatherer');
   let craft = P.pickProfession(P.fresh(),'warrior','berserker').state;
   craft.points=8;
   let profChange=P.changeChoice(craft,'profession','warrior','bulwark');
-  yes(server + ': profession choice has its own independent free change, and frees the three points Warrior and Berserker placed',
-    profChange.ok && profChange.state.points===11 && P.changeCost(profChange.state,'profession')===5 &&
-    P.changeCost(profChange.state,'class')===0 && !profChange.state.tree.resilience && !profChange.state.tree.might &&
-    !profChange.state.tree.vitality);
+  yes(server + ': profession choice has its own independent free change',
+    profChange.ok && profChange.state.points===8 && P.changeCost(profChange.state,'profession')===5 &&
+    P.changeCost(profChange.state,'class')===0 && !Object.keys(profChange.state.tree).length);
   let both = P.pickProfession(P.pickClass(P.fresh(),'miner').state,'smith','platewright').state;
-  both.tree.might += 1; both.points = 0;
+  both.tree.might = 2; both.points = 0;
   let keepProf = P.changeChoice(both,'class','fisher');
-  yes(server + ': a class change frees only the class\'s point; the profession\'s placed points and points spent from ranks stay',
-    keepProf.ok && keepProf.state.points===1 && keepProf.state.tree.might===2 && keepProf.state.placed.might===1 &&
-    keepProf.state.placed.burden===1 && keepProf.state.placed.resilience===1 && !keepProf.state.tree.vigor);
+  yes(server + ': points spent in the tree stay where they are through a change',
+    keepProf.ok && keepProf.state.points===0 && keepProf.state.tree.might===2 && !keepProf.state.tree.vigor);
 
   // Patrick, 16 Dec 2026, U33 ("Secondary professions": "No Change"): a
   // change leaves the outside trades, their Masters and their count, and a
@@ -110,11 +109,11 @@ for (const server of ['dev', 'main']) {
   yes(server + ': an admin can restore free class change without touching profession',P.changeCount(state(other),'class')===0 &&
     P.changeCount(state(other),'profession')===2);
   yes(server + ': ordinary characters cannot reset progression',denied(tester,'/resetprogression tree #1006',other));
-  const bought=P.clone(C.stateOf(other)); bought.tree.might=(bought.placed.might||0)+2; bought.points=3;
+  const bought=P.clone(C.stateOf(other)); bought.tree.might=2; bought.points=3;
   C.writeState(other,bought,true);
   command(admin,'/resetprogression tree #1006');
-  yes(server + ': admin tree reset returns spent points but preserves placed ones',state(other).points===5 &&
-    state(other).tree.might===state(other).placed.might);
+  yes(server + ': admin tree reset returns every spent point',state(other).points===5 &&
+    !state(other).tree.might);
   const inventory = JSON.stringify(w.row(tester).inventory);
   const original = state(tester);
   command(tester, '/setclass hunter');
@@ -124,11 +123,10 @@ for (const server of ['dev', 'main']) {
   yes(server + ': old class standing and work leave the saved record',
     !Object.hasOwn(state(tester).ranks, 'miner') && !Object.hasOwn(state(tester).work, 'miner'));
   yes(server + ': spent points and profession progress are preserved',
-    state(tester).tree.might - state(tester).placed.might === 2 && state(tester).points === 7 &&
+    state(tester).tree.might === 2 && state(tester).points === 7 &&
     state(tester).ranks.berserker === 'advanced' && state(tester).work.berserker === 17);
-  yes(server + ': old class effects leave and the new class effect appears in the panel',
-    state(tester).tree.might === 4 && state(tester).placed.might === 2 &&
-    state(tester).tree.precision === 1 && state(tester).panel.class === 'hunter');
+  yes(server + ': the new class shows in the panel and places no point',
+    state(tester).tree.might === 2 && !state(tester).tree.precision && state(tester).panel.class === 'hunter');
   yes(server + ': inventory is unchanged, with no repeat starter kit', JSON.stringify(w.row(tester).inventory) === inventory);
   yes(server + ': gathering permissions follow the new class immediately',
     P.canDo(state(tester), 'loot') && !P.canDo(state(tester), 'mine'));
@@ -139,9 +137,8 @@ for (const server of ['dev', 'main']) {
   command(tester, '/setclass miner');
   command(tester, '/setclass hunter');
   command(tester, '/setclass miner');
-  yes(server + ': repeated A to B to A does not stack points or placement bonuses',
+  yes(server + ': repeated A to B to A does not stack points',
     state(tester).points === original.points && JSON.stringify(state(tester).tree) === JSON.stringify(original.tree) &&
-    JSON.stringify(state(tester).placed) === JSON.stringify(original.placed) &&
     state(tester).ranks.miner === 'novice' && JSON.stringify(w.row(tester).inventory) === inventory);
   yes(server + ': the successful change is recorded with old and new classes',
     records().some(r => r.did === 'setclass' && r.by === 1000 && r.who === 1000 && r.from === 'miner' && r.to === 'hunter'));

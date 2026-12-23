@@ -35,8 +35,7 @@ stick, and only if you unlocked it.
 
 ## What you are handed
 
-The half places 1 in Potency. With no school held, that point does not
-change a spell.
+No skill points: everybody starts with the same 5 to place ([Skill tree](../../skill-tree.md)).
 
 ## What you cannot do
 

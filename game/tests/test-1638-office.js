@@ -100,6 +100,8 @@ NAMES.forEach(function (n) { lifted[n] = fn(n); if (!lifted[n]) { missing.push(n
 yes('every piece of the offices is in the property block, once' +
     (missing.length ? ' (missing: ' + missing.join(', ') + ')' : ''), missing.length === 0);
 const VARS = [
+  line(/  var BOARD_SITES = \{[\s\S]*?\n  \};/),
+  line(/  var BOARD_FEE_KINDS=[^\n]*/),
   line(/  var CITY_ENTRANCES = \{[^}]*\};/),
   line(/  var LEDGER_HOLDS = \[[^\]]*\];/),
   line(/  var OFFICE_AT_DOOR = '[^\n]*';/),
@@ -111,9 +113,7 @@ const VARS = [
   line(/  var BOARD_REACH = \d+;/),
   line(/  var HOLD_TOWN = \{[^}]*\};/),
   line(/  var JAIL_NAME = \{[^\n]*\};/),
-  line(/  var BOX_LOG_KEEP = \d+;/),
-  line(/  var BOARD_SITES = \{[\s\S]*?\n  \};/),
-  line(/  var BOARD_FEE_KINDS=[^\n]*/)
+  line(/  var BOX_LOG_KEEP = \d+;/)
 ];
 yes('and the numbers and names they read', VARS.every(function (v) { return !!v; }));
 

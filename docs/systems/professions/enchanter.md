@@ -47,8 +47,8 @@ At master. Two enchantments on one item. Without it, one.
 
 ## What you are handed
 
-1 in Capacity (+10 magicka) and 1 in Ward (+5 magic resistance). The
-half places one more.
+No skill points. Everybody starts with the same 5 to place
+([Skill tree](../skill-tree.md)); the profession and its half place none.
 
 ## Where this is
 
