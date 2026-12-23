@@ -8,17 +8,22 @@ pictures made here, into a folder of its own.
 
 Exits 1 when a check fails. Never connects to anything.
 """
+import os
+import sys
+# bot\, the folder above: the bot's tests sit in bot\tests (#5341), where
+# Pillow is, and _pyguard is found from there.
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, HERE)
+import _pyguard  # noqa: F401  (first after the path: Python 3.11 or newer, #2276)
 import hashlib
 import json
-import os
 import re
 import subprocess
-import sys
 import tempfile
 
 from PIL import Image
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ROOT = os.path.dirname(HERE)
 TOOL = os.path.join(ROOT, 'scripts', 'dev', 'News-Picture.py')
 # The shape the site, the app and the bot draw (tests/fixtures/news-picture-cases.json).
 LINE = re.compile(r'^- !\[([^\]]+)\]\(https://thornswood\.net/(news-[a-z0-9-]+\.webp)\)$', re.M)
