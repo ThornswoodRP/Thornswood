@@ -289,6 +289,13 @@ WHAT IT PUTS IN THE PLUGIN
       step 2 stops that quest. kolbjorn_dig.py switches the quest's own
       markers as the quest would; whatever stands under one follows it.
 
+  10g. The Dawnstar Sanctuary is open to everyone (#9516; Patrick, 20 Dec
+      2026, page answer B). Its black door starts switched off behind a
+      talking door that asks for the Dark Brotherhood's passphrase, and only
+      their quests, which step 2 stops, swap the two. dawnstar_sanctuary.py
+      switches the black door on and the talking door off, as those quests
+      leave them.
+
   12. No game makes a summoned creature of its own (#9538). Skyrim's
       SummonCreature effect makes the creature in the caster's own game,
       which the server never hears of, and the engine's world cleaner
@@ -463,6 +470,7 @@ import claimable_doors  # noqa: E402 (four individually reviewed XLOC-only overr
 sys.path.insert(0, HERE)
 import cistern_passage  # noqa: E402 (retired TG01 physical surface-passage sequence)
 import kolbjorn_dig  # noqa: E402 (the ash over Kolbjorn Barrow, #9740)
+import dawnstar_sanctuary  # noqa: E402 (the Sanctuary's black door, #9516)
 import authored_doors  # noqa: E402 (default locks across the recorded load order)
 import character_colors  # noqa: E402 (the RaceMenu palettes and stock eyes, #8008)
 import last_recipe  # noqa: E402  (the recipe each machine builds this plugin from, #2791)
@@ -3220,6 +3228,7 @@ def build(data_dir, tables_dir=None):
     cistern_entries = [e for e, _ in cistern_copies]
     kolbjorn_dig.require_stopped({'quests': {'stopped': quests_cut}}, policy)
     kolbjorn_copies = kolbjorn_dig.entries(plugins, win, policy, subrecords, vmad_parse)
+    sanctuary_copies = dawnstar_sanctuary.entries(plugins, win, policy, subrecords)
     riftweald_copies = riftweald.entries(plugins, win, policy, subrecords, vmad_parse)
     riftweald_entries = [e for e, _ in riftweald_copies]
     defaults = policy.get('authoredDoorDefaults')
@@ -3708,6 +3717,7 @@ def build(data_dir, tables_dir=None):
     placed_overrides.append(ysgramor_gate)
     placed_overrides.append(harmugstahl_box)
     placed_overrides += [e for e, _ in kolbjorn_copies]
+    placed_overrides += [e for e, _ in sanctuary_copies]
     for e in placed_overrides:
         stand(e)
     if body_bases:
@@ -3931,6 +3941,11 @@ def build(data_dir, tables_dir=None):
             src = plugins[e.pi]
             what = 'Kolbjorn Barrow %x' % e.fid
             out['refr'].append((rn.one(src, e.fid, what), kolbjorn_dig.flags(e, mode),
+                                pack_subrecords(copy_record(src, e, rn, strings, what)), e))
+        for e, mode in sanctuary_copies:
+            src = plugins[e.pi]
+            what = 'Dawnstar Sanctuary %x' % e.fid
+            out['refr'].append((rn.one(src, e.fid, what), dawnstar_sanctuary.flags(e, mode),
                                 pack_subrecords(copy_record(src, e, rn, strings, what)), e))
         for e in claimable_entries:
             src = plugins[e.pi]
@@ -4200,6 +4215,7 @@ def build(data_dir, tables_dir=None):
         'riftwealdUnlocked': list(riftweald.policy_refs(policy)),
         'cisternPassage': cistern_passage.receipt(policy),
         'kolbjornDig': kolbjorn_dig.receipt(policy),
+        'dawnstarSanctuary': dawnstar_sanctuary.receipt(policy),
         'claimableDoorsUnlocked': [desc_of(plugins[e.pi].gid(e.fid), canon) for e in claimable_entries],
         **authored_summary,
         'elysiumEstate': {
@@ -5193,6 +5209,8 @@ def verify(data_dir, plugin_bytes, manifest):
                                        subrecords, vmad_parse, rn))
     fails.extend(kolbjorn_dig.verify(plugins, source_win, win, last, manifest, policy, subrecords, vmad_parse,
                                      lambda e: copy_record(plugins[e.pi], e, rn, None, 'Kolbjorn Barrow')))
+    fails.extend(dawnstar_sanctuary.verify(plugins, source_win, win, last, manifest, policy, subrecords,
+                                           lambda e: copy_record(plugins[e.pi], e, rn, None, 'Dawnstar Sanctuary')))
     fails.extend(riftweald.verify(plugins, source_win, win, last, manifest, policy,
                                  subrecords, vmad_parse, rn))
     defaults = policy.get('authoredDoorDefaults')
