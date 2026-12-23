@@ -875,18 +875,6 @@
       schools: s.schools || [],
       ranks: s.ranks || {},
       tree: s.tree || {},
-      // The part of tree that was placed by the class, profession and half
-      // at creation. The panel draws these as placed rather than spent, and
-      // nothing takes one back out.
-      placed: s.placed || {},
-      /*
-        What each class, profession, half and school places (#7168), the
-        table progression's place() reads, sent only while creating. Then a
-        class and a profession are the panel's until Confirm, so the panel adds
-        up what its own picks will place and the tree shows them before the
-        server has them. In the world every pick is already sent and in tree.
-      */
-      placing: creating && P.TUNING ? P.TUNING.placed : undefined,
       starter: creating ? starterKitCatalog(actorId) : undefined,
       points: s.points || 0,
       pointOrigins: P.pointOrigins ? P.pointOrigins(s) : undefined,

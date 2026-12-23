@@ -1,8 +1,6 @@
 # Illusion
 
-Fear, calm, courage, and being unseen. The school places 1 in
-Efficiency: -3 spell cost, in the schools you hold. With no school,
-Efficiency buys nothing. See [Skill tree](../../skill-tree.md).
+Fear, calm, courage, and being unseen.
 
 The book, each spell with its rank and id: [the Illusion book](../../lists/mage-illusion.md).
 

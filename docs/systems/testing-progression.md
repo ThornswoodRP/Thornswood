@@ -42,10 +42,8 @@ old class rank and its work are removed. Spent skill points, free earned
 points, the profession and its school or half ranks, and carried equipment
 stay. Starting tools and seeds are not handed out again.
 
-The points placed by the old choices are rebuilt from the current choices
-through the normal allocation rules. This removes the old class's bonus,
-adds the new class's bonus, and keeps spent points under the same caps.
-Switching back and forth does not stack bonuses or award skill points.
+No choice places skill points, so the tree is not touched. Switching back
+and forth does not award skill points.
 Gathering gates and the character panel use the new class immediately.
 
 ## Changing profession

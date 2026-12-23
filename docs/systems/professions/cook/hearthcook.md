@@ -42,8 +42,7 @@ turned away before the menu opens.
 
 ## What you are handed
 
-The half places 1 in Vitality (+10 health), on top of the cook's
-Fortitude and Endurance.
+No skill points: everybody starts with the same 5 to place ([Skill tree](../../skill-tree.md)).
 
 One successful meal is one piece of work. 100 pieces to advanced,
 then the count starts again at 250, then at 600. Rest per piece is

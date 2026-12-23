@@ -139,9 +139,9 @@ function yes(what, ok, saw) {
   yes('C  and then says which', last() === '/board forget rift:3:9', last());
 
   m.show('skill-tree', { fishingLevel: 2, unlocks: [
-    { id: 'fisher_1', name: 'Apprentice Angler', cost: 1, owned: true, given: true, available: true, needs: [], reason: '', blocked: '' },
-    { id: 'fisher_3', name: 'Wide Net', cost: 1, owned: false, given: false, available: true, needs: ['fisher_1'], reason: '', blocked: '' },
-    { id: 'fisher_6', name: 'Still Waters', cost: 1, owned: false, given: false, available: true, needs: ['fisher_3', 'fisher_1'], reason: '', blocked: 'Wide Net and fishing level 3' }] });
+    { id: 'fisher_1', name: 'Apprentice Angler', lets: 'Fish at a fishing spot', cost: 1, owned: true, given: true, available: true, needs: [], reason: '', blocked: '' },
+    { id: 'fisher_3', name: 'Wide Net', lets: 'A wider zone', cost: 1, owned: false, given: false, available: true, needs: ['fisher_1'], reason: '', blocked: '' },
+    { id: 'fisher_6', name: 'Still Waters', lets: 'A wider zone still, and a slower fish', cost: 1, owned: false, given: false, available: true, needs: ['fisher_3', 'fisher_1'], reason: '', blocked: 'Wide Net and fishing level 3' }] });
   m.press('Unlocks');
   yes('C  a Fisher has the fishing skills beside the unlocks, their own first one free, and their level',
     has(m.text(), ['Apprentice AnglerFish at a fishing spotfreeUnlocked', 'Wide NetA wider zoneApprentice Angler1 pointUnlock', 'Wide Net and Apprentice Angler1 pointneeds Wide Net and fishing level 3', 'Fishing level 2']), m.text());

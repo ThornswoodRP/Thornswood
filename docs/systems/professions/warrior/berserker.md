@@ -3,12 +3,9 @@
 The warrior half that breaks a line. Two-handed swings, closing
 distance, putting somebody down. There is no recipe list.
 
-## What the half places
+## What you are handed
 
-1 in Might. The warrior profession already placed 1 in Might, so a
-Berserker starts at 2 in Might: +0.10 melee damage. Five fills it.
-The perk at five is Devastating Blow. Two points is not five. See
-[Skill tree](../../skill-tree.md).
+No skill points: everybody starts with the same 5 to place ([Skill tree](../../skill-tree.md)).
 
 ## What you can do
 

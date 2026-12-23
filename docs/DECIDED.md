@@ -578,8 +578,7 @@ link, and the old line goes.
   [#9274](https://github.com/ThornswoodRP/Thornswood/issues/9274)).
 - **A class or a profession can be changed at any time: the first change is
   free, later ones cost 5, 10, 15 skill points and so on. The work count
-  starts again and the tree is kept; the points the old pick placed come
-  back as free points, and the new pick places none.** 16 and 20 Dec 2026,
+  starts again and the tree is kept.** 16 and 20 Dec 2026,
   Patrick's answers on his report page,
   [#9573](https://github.com/ThornswoodRP/Thornswood/issues/9573#issuecomment-7893069414).
 - **Swapping your profession's half counts as the change; the old
@@ -596,6 +595,11 @@ link, and the old line goes.
   novice. Nothing else is taught past novice.** 20 Dec 2026, Patrick's
   answer on his report page,
   [#9574](https://github.com/ThornswoodRP/Thornswood/issues/9574#issuecomment-7893069557).
+- **Everybody starts with just the 5 creation points to place; a class, a
+  profession, a half or a school places none.** 17 Dec 2026, Patrick's
+  answer R7 on the creation questions ("make it so you start with 5 points
+  that you can choose"), and 23 Dec 2026 after making a character on Dev.
+  This replaces the starting allocation of 20 Sep 2026.
 - **Creation does not suggest which class feeds a profession.** 20 Dec
   2026, Patrick's answer on his report page.
 - **An undead plague after the war and the Dragon Crisis is part of the

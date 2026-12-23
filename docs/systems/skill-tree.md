@@ -129,42 +129,14 @@ is. #9823 tracks both.
 
 ## Where the points come from
 
-Choosing places points. They cannot be moved.
-
-| Pick | Points placed |
-| --- | --- |
-| Hunter | Precision 1 |
-| Fisher | Vigor 1 |
-| Gatherer | Burden 1 |
-| Miner | Might 1 |
-| Farmer | Endurance 1 |
-| Warrior | Vitality 1, Might 1 |
-| Mage | Capacity 1, Clarity 1 |
-| Alchemist | Toughness 1, Clarity 1 |
-| Cook | Fortitude 1, Endurance 1 |
-| Smith | Might 1, Burden 1 |
-| Enchanter | Capacity 1, Ward 1 |
-| Tailor | Agility 1, Efficiency 1 |
-| Woodworker | Endurance 1, Burden 1 |
-| Bulwark | Resilience 1 |
-| Berserker | Might 1 |
-| Blightbrewer | Potency 1 |
-| Physicker | Clarity 1 |
-| Hearthcook | Vitality 1 |
-| Confectioner | Fortitude 1 |
-| Platewright | Resilience 1 |
-| Edgewright | Precision 1 |
-| Bladebinder | Potency 1 |
-| Wardweaver | Ward 1 |
-| Liverywright | Efficiency 1 |
-| Haberdasher | Agility 1 |
-| Charburner | Toughness 1 |
-| Woodwright | Precision 1 |
-| Each mage school | 1 in that school's placed sub-skill: Destruction potency, Restoration clarity, Alteration ward, Conjuration capacity, Illusion efficiency |
-
-A class places 1, a profession 2, a half 1. A mage also places 1 per
-school they took. Nobody starts with more than a handful, and no
-sub-skill starts near the cap of 5.
+Everybody starts with the same 5 points, placed on the Skill tree step
+of character creation (Patrick, 17 December 2026: "make it so you start
+with 5 points that you can choose", and again on 23 December 2026). A
+class, a profession, a half or a school places none. The 5 go into any
+skill that takes points, or into an unlock on the Unlocks tab beside the
+branches, which costs from the same 5. Until you arrive in a town, every
+one of them can be taken back, one at a time or all at once. More come
+from ranks once you are in the world.
 
 ## Changing a class or a profession
 
@@ -174,14 +146,10 @@ first change of each is free. Every later one costs skill points: 5, then 10, th
 be made at any time once the character is made.
 
 A change starts the new class or profession at novice with its work at
-0, and the old one's ranks and work go. The tree stays. The points the
-old pick placed come off the tree and come back as free points to
-spend anywhere, and the new pick places none of its own (Patrick,
-20 December 2026, answer A on q-prof-change-points-2). A Miner who
-becomes a Hunter gets the Miner's 1 in Might back as a free point, not
-1 in Precision. Points spent from ranks and from the creation points
-stay where they are, so a change is also a way to earn more points:
-the new ladder hands a point at every rank again.
+0, and the old one's ranks and work go. The tree stays: no pick places
+points, so nothing on it moves, and the points spent from ranks and from
+the creation points stay where they are. A change is also a way to earn
+more points: the new ladder hands a point at every rank again.
 
 Keeping the profession and swapping its half (a Blightbrewer becoming a
 Physicker) is a profession change, and costs the same (Patrick, 16
@@ -225,8 +193,9 @@ kill of something that is not a person, and nothing else.
 
 ## Where this is
 
-The fifteen sub-skills, the cap of 5, the per-point numbers, the placed
-points and the free point per rank are in the server and in the Esc menu.
+The fifteen sub-skills, the cap of 5, the per-point numbers, the 5
+creation points and the free point per rank are in the server and in the
+Esc menu.
 
 A perk is ticked here when it fires. Each time the server fires one, it
 writes `perks: <name> fired` to its log, so a tester can see it happen. Troll's Blood and Leyline Attunement write one line a fight

@@ -24,8 +24,7 @@ from the metal's name.
 
 ## What you are handed
 
-The half places 1 in Resilience (+10 armour), on top of the smith's
-Might and Burden.
+No skill points: everybody starts with the same 5 to place ([Skill tree](../../skill-tree.md)).
 
 The skyforge wants you at advanced. The ordinary forge does not care
 that you are a platewright. The recipe does. Charcoal, one, cheapest

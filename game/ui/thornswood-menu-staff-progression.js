@@ -26,7 +26,7 @@
       if (t !== undefined && t.trim() !== String(value)) out.push(Object.assign(change, {n: /^\d+$/.test(t.trim()) ? Number(t) : NaN}));
     }
     p.lanes.forEach(function (l) { if (l.need) look('work ' + l.key, l.work, {what: 'work', key: l.key, name: l.name, least: 0, most: l.need - 1}); });
-    p.tree.forEach(function (k) { look('tree ' + k.key, k.points, {what: 'skill', key: k.key, name: k.name, least: k.placed, most: p.cap}); });
+    p.tree.forEach(function (k) { look('tree ' + k.key, k.points, {what: 'skill', key: k.key, name: k.name, least: 0, most: p.cap}); });
     return out;
   }
   function save(p, me) {
@@ -92,7 +92,7 @@
       var skill = p.tree.filter(function (x) { return x.key === k.skill; })[0];
       function put(n) { return function () { me.send('progress', {pid: p.pid, changes: [{what: 'skill', key: k.skill, n: n}]}); }; }
       return [k.name, k.has ? el('span', 'ok', 'has it') : el('span', 'dim', skill ? 'with ' + k.from + ' full' : 'at Master'),
-        may && skill ? k.has ? skill.placed < p.cap ? K.press('Take away', put(skill.placed)) : '' : K.press('Grant', put(p.cap)) : ''];
+        may && skill ? k.has ? K.press('Take away', put(0)) : K.press('Grant', put(p.cap)) : ''];
     }))];
   }
   function recipe(p, me) {
