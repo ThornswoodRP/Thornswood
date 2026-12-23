@@ -4495,7 +4495,7 @@ async function handle(req, res) {
       if (!putSessions(rows)) return sendJson(res, 500, { error: 'could not save' });
       /* The chat it rests on is held with it (#2166), or let go with it. */
       const chatCopy = on ? copyKeptChat(rows[at]) : dropKeptChat(key);
-      return sendJson(res, 200, { ok: true, keep: on, chatCopy });
+      return sendJson(res, 200, { ok: true, keep: on, keptBy: rows[at].keptBy || '', chatCopy });
     }
 
     /* Mark a crash looked at, or take the mark off again (#2319, crashedRow
