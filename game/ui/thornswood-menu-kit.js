@@ -13,7 +13,7 @@
                key, 'via:<via>' for a tab the server menu block sent, or
                'from:<source>' for one thornswood-menu-tabs.js adds
     tools      which staff tools of the K view's officePage it draws,
-               { '<tool>': function (cards, officePage) }
+               { '<tool>': function (officePage) }
     keeps      as views, for a page that keeps its own drawing in the body
     drawnFrom  function (t): { data } this tab is drawn from, or null. The
                tab is drawn again when it changes. Without one it is the
@@ -121,7 +121,7 @@
   var styles = [THEME.css('#' + ID), rules('#' + ID, [
     '&{position:fixed;inset:0;z-index:2147483000;display:none;background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%)}',
     '&.on{display:grid;place-items:center}',
-    '&>.panel{position:relative;box-sizing:border-box;display:flex;flex-direction:column;width:var(--width);max-width:calc(100vw - 32px);height:calc(100vh - 76px);max-height:860px;padding:0 24px;border:1px solid var(--edge);border-radius:calc(var(--round) + 4px);background:linear-gradient(180deg,var(--win1),var(--win2));box-shadow:0 30px 90px rgba(0,0,0,.65),inset 0 0 0 1px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.05)}',
+    '&>.panel{position:relative;box-sizing:border-box;display:flex;flex-direction:column;width:var(--width);max-width:calc(100vw - 32px);height:max(640px,calc((100vh - 76px)/var(--scale,1)));padding:0 24px;border:1px solid var(--edge);border-radius:calc(var(--round) + 4px);background:linear-gradient(180deg,var(--win1),var(--win2));box-shadow:0 30px 90px rgba(0,0,0,.65),inset 0 0 0 1px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.05)}',
     '&>.panel::before{content:"";position:absolute;inset:6px;border:1px solid var(--line2);border-radius:calc(var(--round) + 1px);pointer-events:none}',
 
     '&>.panel>h2{position:relative;z-index:6;flex:none;display:flex;align-items:center;gap:14px;height:58px;margin:0;padding:0;border:0;color:var(--bright);font:400 19px var(--head);letter-spacing:.14em;font-variant:small-caps}',
@@ -168,8 +168,9 @@
     '&>.panel>.nav{gap:20px;padding:12px 2px 0;border-bottom:1px solid var(--line2)}',
     '&>.panel>.nav>button{padding:0 0 9px;border-bottom:2px solid transparent;font:var(--size) var(--font)}',
     '&>.panel>.nav>button.on{border-bottom-color:var(--acc);color:var(--acc)}',
-    '&>.panel>.nav .sum,&>.panel>.nav .later{margin-left:5px;color:var(--ok);font-size:12px}',
-    '&>.panel>.body{flex:1;min-height:0;overflow:auto;padding:16px 0 18px}',
+    '&>.panel>.nav .later{margin-left:5px;color:var(--ok);font-size:12px}',
+    '&>.panel>.body{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;overflow:auto;padding:16px 0 18px}',
+    '&>.panel>.body>*{flex-shrink:0}',
 
     '& .menu-status{position:absolute;left:50%;bottom:20px;z-index:8;max-width:80%;box-sizing:border-box;transform:translateX(-50%);padding:10px 16px;border:1px solid var(--edge);border-radius:var(--round);background:var(--bg1);color:var(--bright)}',
     '& .menu-status:empty{display:none}',
@@ -181,8 +182,8 @@
     '& .menu-leave .card>.name{font-size:max(12px,calc(var(--size) + 4px))}',
     '& .menu-leave .row{justify-content:flex-end;margin:0}',
 
-    '& .lead,& .card .desc,& .card .inn,& .desc{margin:0;color:var(--dim)}',
-    '& .said{margin-bottom:12px;padding:8px 12px;border:1px solid var(--edge);border-radius:var(--round);background:var(--accsoft);color:var(--bright)}',
+    '& .lead,& .card .desc,& .card .inn,& .desc{margin:0;color:var(--dim);line-height:1.5}',
+    '& .said{padding:8px 12px;border:1px solid var(--edge);border-radius:var(--round);background:var(--accsoft);color:var(--bright)}',
     '& .said.no{border-color:var(--bad);color:var(--bad)}',
     '& .cards{display:grid;gap:12px}',
     '& .card.mine{border-color:var(--ok)}',
@@ -192,25 +193,15 @@
     '& .guest .who{flex:1;min-width:160px}',
     '& .guest input,& .guest select{width:80px}',
     '& td input{width:90px}',
-    '& .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 12px}',
-    '& table{margin-bottom:14px}',
-    '& th{padding-top:6px}',
-    '& .tag{display:inline-flex;align-items:center;height:21px;margin-left:auto;padding:0 8px;border-radius:999px;background:var(--panel2);color:var(--text);font-size:12px;white-space:nowrap}',
+    '& .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}',
+    '& .tag{display:inline-flex;align-items:center;height:21px;margin-left:6px;padding:0 8px;border-radius:999px;background:var(--panel2);color:var(--text);font-size:12px;white-space:nowrap}',
     '& .tsinput{width:min(65%,580px)}',
-    '& .rule-subnav{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}',
-    '& .rule-subnav .tsbtn{min-height:26px;padding:0 11px;border-radius:999px;background:none;color:var(--dim);font-size:12px}',
-    '& .rule-subnav .tsbtn.on{border-color:var(--edge);background:var(--accsoft);color:var(--bright);font-weight:400}',
-    '& .role-layout{display:grid;grid-template-columns:minmax(0,3fr) minmax(190px,2fr);gap:20px;align-items:start}',
-    '& .role-grid td{text-align:center}',
-    '& .role-cell{min-width:42px;padding:4px 7px;border:1px solid var(--line);border-radius:max(2px,calc(var(--round) - 3px));background:none;color:var(--dim);font:inherit;cursor:pointer}',
-    '& .role-cell.allowed{background:var(--accsoft);color:var(--acc)}',
-    '& .role-cell.changed{border-color:var(--acc)}',
-    '& .role-always{color:var(--ok);font-size:12px}',
-    '@media(max-width:850px){& .role-layout{grid-template-columns:minmax(0,1fr)}}',
+    '& .rule-subnav{display:flex;flex-wrap:wrap;gap:8px}',
+    '& .rule-subnav.chips{gap:6px}',
 
     /* A panel of its own standing in the menu: its box is the page, and its title, foot and close button are the menu's. */
     '& .embedded-body{overflow:hidden}',
-    '& .esc-embedded{position:relative!important;inset:auto!important;z-index:auto!important;display:block!important;width:100%!important;height:100%!important;min-height:0;background:none!important;color:var(--text);font:var(--size)/1.45 var(--font)}',
+    '& .esc-embedded{position:relative!important;inset:auto!important;z-index:auto!important;display:block!important;width:100%!important;height:100%!important;min-height:0;background:none!important;color:var(--text);font:var(--size) var(--font)}',
     '& .esc-embedded>.panel{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;transform:none!important;border:0!important;outline:0!important;background:none!important;box-shadow:none!important}',
     '& .esc-embedded>.panel>h2,& .esc-embedded>.panel>.head{display:none!important}',
     '& .esc-embedded [data-act="help"],& .esc-embedded [data-act="settings"],& .esc-embedded [data-act="close"],& .esc-embedded button[id$="-close"],& .esc-embedded button[id$="-settings"],& .esc-embedded button[id$="-help"]{display:none!important}',
@@ -220,7 +211,7 @@
     '& .esc-embedded:not(.themed)>.panel button.go,& .esc-embedded:not(.themed)>.panel button.on,& .esc-embedded:not(.themed)>.panel button.primary,& .esc-embedded:not(.themed)>.panel button.mine{border-color:var(--acc2);background:linear-gradient(180deg,var(--acc),var(--acc2));color:var(--acc-ink);font-weight:600}',
     '& .esc-embedded:not(.themed) h3{color:var(--acc);font:max(12px,calc(var(--size) + 1px)) var(--head);letter-spacing:normal;text-transform:none}',
     '& .esc-embedded:not(.themed) input,& .esc-embedded:not(.themed) select,& .esc-embedded:not(.themed) textarea{border-color:var(--line);background:var(--field);color:var(--bright)}',
-    '& .esc-embedded:not(.themed)>.panel>.body{padding:0;color:var(--text);font:var(--size)/1.45 var(--font)}',
+    '& .esc-embedded:not(.themed)>.panel>.body{padding:0;color:var(--text);font:var(--size) var(--font)}',
     '& .esc-embedded .panel .row{margin:0}',
     '& #ts-party>.panel>.body{gap:10px}',
     '& #ts-party>.panel .row{gap:10px;min-height:34px;padding:4px 10px;border-width:0 0 1px;border-color:var(--line2);background:none}',
@@ -267,11 +258,6 @@
     (buttons || []).forEach(function (b) { row.appendChild(b); });
     card.appendChild(row);
     return row;
-  }
-  function clock(ms) {
-    var secs = Math.max(0, Math.ceil(ms / 1000));
-    var m = Math.floor(secs / 60), r = secs % 60;
-    return m + ':' + (r < 10 ? '0' : '') + r;
   }
   function confirmChoice(title, warning, run) {
     cancelLeave();
@@ -356,7 +342,7 @@
     frame: null,             // thornswood-menu.js, once it is in
     tell: tell, net: net, el: el, cap: cap, fmt: fmt,
     whenOpens: whenOpens, officePage: officePage, drawFoot: drawFoot, own: own, officeSay: officeSay,
-    resetOfficeArm: resetOfficeArm, officeButton: officeButton, officeRow: officeRow, clock: clock, confirmChoice: confirmChoice,
+    resetOfficeArm: resetOfficeArm, officeButton: officeButton, officeRow: officeRow, confirmChoice: confirmChoice,
     reasonAction: reasonAction, durationReason: durationReason, cancelLeave: cancelLeave, navButton: navButton
   };
   // The frame is the last file in, so a page asks it through here.

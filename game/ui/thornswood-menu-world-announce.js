@@ -154,7 +154,7 @@
     var text = el('textarea');
     text.maxLength = 300; text.value = me.typed().text || ''; text.setAttribute('aria-label', 'New announcement');
     text.oninput = function () { intent = null; me.type('text', text.value || undefined); go.textContent = 'Send'; };
-    var go = K.press(sending ? 'Sending\u2026' : intent ? 'Try again' : 'Send', function () { send(d, me); }, 'primary');
+    var go = K.press(sending ? 'Sending\u2026' : intent ? 'Try again' : 'Send', function () { send(d, me); });
     go.disabled = sending;
     K.show(K.beside(
       [K.heading('New announcement'), text, chips(d, me), whenRow(me), K.line(go), restart(d, me)],

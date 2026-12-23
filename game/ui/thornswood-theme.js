@@ -48,7 +48,7 @@
 
   /* The panels a look can go on, in the order the bits of "off" have them, and what each is on the page. */
   var PANELS = [
-    { name: 'The menu', roots: ['#ts-menu', '#ts-creation', '#ts-settings', '#ts-help', '#ts-repair', '#ts-preserve', '#ts-treat'] },
+    { name: 'The menu', roots: ['#ts-menu', '#ts-creation', '#ts-settings', '#ts-help', '#ts-repair', '#ts-preserve', '#ts-treat', '#ts-dungeons'] },
     { name: 'Look prompt', roots: ['#ts-look'] },
     { name: 'Trade', roots: ['#ts-trade'] },
     { name: 'Notice board and drop box', roots: ['#ts-board', '#ts-box', '#ts-hallboard'] },
@@ -126,11 +126,13 @@
     out['--sheet'] = out['--list'] = from.bg1;
     out['--btn'] = from.panel2;
     out['--btnover'] = from.accsoft;
-    out['--badline'] = rgba(ofHex(from.bad), 0.5);
+    out['--badline'] = rgba(ofHex(from.bad), 0.45);
     out['--badsoft'] = rgba(ofHex(from.bad), 0.12);
     out['--card'] = from.panel;
     out['--muted'] = from.dim;
     out['--accline'] = from.edge;
+    // What the page draws itself, a tick box above all, is made for one kind of ground or the other.
+    out['color-scheme'] = light(ofHex(from.bg1)) < 0.2 ? 'dark' : 'light';
     return out;
   }
   function rule(selector, vars) {
@@ -172,25 +174,33 @@
   function size(more) { return 'max(12px,calc(var(--size) + ' + more + 'px))'; }
   function css(root) {
     return [
-      '{font:var(--size)/1.45 var(--font);color:var(--text)}',
+      '{font:var(--size) var(--font);color:var(--text)}',
+      ' ::-webkit-scrollbar{width:10px;height:10px}', ' ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner{background:transparent}',
+      ' ::-webkit-scrollbar-thumb{border:2px solid transparent;border-radius:6px;background:var(--edge);background-clip:padding-box}',
       ' .tsbtn, .stop{display:inline-flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;min-height:30px;margin:0;padding:0 13px;border:1px solid var(--line);border-radius:max(2px,calc(var(--round) - 2px));background:var(--panel2);color:var(--bright);font:' + size(-0.5) + ' var(--font);letter-spacing:normal;text-transform:none;white-space:nowrap;vertical-align:middle;cursor:pointer}',
       ' .stop, .tsbtn.small{min-height:25px;padding:0 9px;font-size:' + size(-1) + '}',
       ' .tsbtn.primary, .tsbtn.on, .stop.primary, .stop.on{background:linear-gradient(180deg,var(--acc),var(--acc2));border-color:var(--acc2);color:var(--acc-ink);font-weight:600}',
-      ' .tsbtn.bad, .stop.bad{border-color:var(--bad);background:transparent;color:var(--bad)}',
+      ' .tsbtn.bad, .stop.bad{border-color:var(--badline);background:transparent;color:var(--bad)}',
       ' .tsbtn[hidden]{display:none}',
       ' .tsbtn:disabled, .stop:disabled{opacity:.5;cursor:default}',
-      ' button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible{outline:2px solid var(--acc);outline-offset:1px}',
+      // The window itself takes the keyboard when it opens; the ring is for what somebody picked in it.
+      ' .panel:focus{outline:none}',
+      ' button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex="0"]:focus-visible{outline:2px solid var(--acc);outline-offset:1px}',
       ' input, select, textarea{box-sizing:border-box;min-height:28px;padding:0 8px;border:1px solid var(--line);border-radius:max(2px,calc(var(--round) - 3px));background:var(--field);color:var(--bright);font:' + size(-0.5) + ' var(--font)}',
+      ' select{min-height:30px;padding:0 30px 0 11px;border-radius:max(2px,calc(var(--round) - 2px));appearance:none;background:linear-gradient(45deg,transparent 50%,var(--dim) 50%) right 15px top 13px/4px 4px no-repeat,linear-gradient(135deg,var(--dim) 50%,transparent 50%) right 11px top 13px/4px 4px no-repeat,var(--field)}',
       ' select option{background:var(--field);color:var(--bright)}',
-      ' textarea{width:100%;min-height:90px;padding:8px;resize:vertical}',
+      ' textarea{width:100%;min-height:90px;padding:8px;resize:none}',
       ' input[type=range], input[type=checkbox], input[type=color]{min-height:0;padding:0;border:0;background:none;accent-color:var(--acc)}',
+      // --at is how full a slider is, set beside its value.
+      ' input[type=range]{appearance:none;height:6px;border-radius:999px;background:linear-gradient(90deg,var(--acc2),var(--acc)) 0 0/var(--at,0%) 100% no-repeat,rgba(127,127,127,.28);cursor:pointer}',
+      ' input[type=range]::-webkit-slider-thumb{appearance:none;width:12px;height:12px;border-radius:50%;background:var(--acc)}',
       ' ::placeholder{color:var(--faint)}',
       ' h3, h4{margin:0;padding:2px 0 7px;border-bottom:1px solid var(--line2);color:var(--acc);font:400 ' + size(1) + ' var(--head);letter-spacing:.03em;text-transform:none}',
       ' table{width:100%;margin:0;border-collapse:separate;border-spacing:0}',
       ' th{padding:0 10px 7px;border-bottom:1px solid var(--line);color:var(--faint);font:600 ' + size(-1) + ' var(--font);letter-spacing:.08em;text-transform:uppercase;text-align:left}',
       ' td{height:34px;padding:0 10px;border-bottom:1px solid var(--line2);font-size:' + size(-0.5) + ';vertical-align:middle}',
       ' td.end{text-align:right}',
-      ' .card{display:flex;flex-direction:column;gap:8px;box-sizing:border-box;padding:12px 14px;border:1px solid var(--line2);border-radius:var(--round);background:var(--panel)}',
+      ' .card{display:flex;flex-direction:column;gap:10px;box-sizing:border-box;padding:14px 16px;border:1px solid var(--line2);border-radius:var(--round);background:var(--panel)}',
       ' .dim{color:var(--dim)}', ' .faint{color:var(--faint)}', ' .ok{color:var(--ok)}', ' .bad{color:var(--bad)}',
       ' .lbl{color:var(--faint);font:600 ' + size(-1) + ' var(--font);letter-spacing:.08em;text-transform:uppercase}',
       ' .cols{display:flex;gap:20px;align-items:flex-start}',

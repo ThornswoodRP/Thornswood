@@ -38,7 +38,7 @@
     if (pick && pick.hold !== me.pick.hold) { me.typed = {}; me.look({hold: pick.hold}); return; }
     K.show(
       K.line(d.stand ? K.stat('You stand: ' + d.stand) : null, null, K.search('Find a town or hold', me.at.find, function (words) { me.set({find: words}); })),
-      K.boardPlacer(),
+      K.boardPlacer({near: d.stand, facing: d.facing}),
       rows.length ? K.table(['Board', 'Hold', 'Where now', 'Moved', {end: true, words: 'Posts up'}, {end: true, words: ''}], rows.map(function (b) {
         return {on: b === pick, pick: function () { me.typed = {}; me.look({hold: b.hold}); }, cells: [K.cap(b.where), K.holdName(b.hold), b.near || '', b.moved ? K.day(b.moved) : el('span', 'faint', 'never'), String(b.posts), [
           K.press('TP to it', function () { me.send('go', {kind: 'board', id: b.hold, name: 'the board in ' + b.where}); }),

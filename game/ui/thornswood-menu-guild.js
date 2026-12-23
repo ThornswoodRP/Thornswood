@@ -48,13 +48,13 @@
       if (key === 'quests') { K.choose('staff-quests'); return; }
       if (key !== part) K.whenLeave(function () { part = key; K.draw(true); });
     });
-    if (part === 'pay') return K.top(chips, null, K.search('Find a good', payWords, function (t) { payWords = t; K.draw(true); }), saveButton);
+    if (part === 'pay') return K.line(chips, null, K.search('Find a good', payWords, function (t) { payWords = t; K.draw(true); }), saveButton);
     function every(key, label) {
       var seen = [];
       data.traders.forEach(function (t) { if (seen.indexOf(t[key]) < 0) seen.push(t[key]); });
       return [['', label]].concat(seen.sort().map(function (x) { return [x, x]; }));
     }
-    return K.top(chips, null,
+    return K.line(chips, null,
       K.pickList('Hold', every('hold', 'Every hold'), hold, function (v) { hold = v; K.draw(true); }),
       K.pickList('Trade', every('trade', 'Every trade'), trade, function (v) { trade = v; K.draw(true); }),
       K.search('Find a trader', words, function (t) { words = t; K.draw(true); }));

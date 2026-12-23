@@ -75,6 +75,7 @@ _MOD_DID = {
     'trader': 'changed a guild trader',
     'quest': 'changed a staff quest',
     'dungeonpopulation': 'changed a dungeon population',
+    'dungeonrest': 'opened a dungeon or started its cooldown',
     'patrolrules': 'changed the patrol settings',
     'give': 'gave %s',
     'spawn': 'spawned beside %s',

@@ -43,6 +43,10 @@
   A built dungeon an admin turned on (dungeons.ts) keeps its own cooldown,
   so a room it runs is left out here.
 
+  STAFF see every place found, how it stands and who is inside, in the Esc
+  menu under Staff, Content, Dungeons (staff-world.ts), and may start its rest
+  or open it at once.
+
   Its state is private/dungeon-rest.json, written whole on every change and
   every few minutes while a clock runs, so a restart carries on.
 */
@@ -324,6 +328,59 @@
     if (!standing) rest(place, Date.now(), 'it was cleared');
   }
 
+  // ------------------------------------------------------- what staff see --
+  /* The name and hold of a place: the table's for one with a pick of tiers, else its first named room's. */
+  function wordsOf(place) {
+    var l = loot(), named = ((l && l.TIER_PLACES) || []).filter(function (p) {
+      return (p.cells || []).some(function (c) { return place.rooms[lower(c)]; });
+    })[0];
+    if (named) return { name: named.name, hold: String(named.hold || '').replace(/^the /, 'The ') };
+    var out = { name: '', hold: '' };
+    Object.keys(place.rooms).sort().forEach(function (c) {
+      if (!out.name) { try { out.name = g.__thornswoodPlaceName ? String(g.__thornswoodPlaceName(c) || '') : ''; } catch (e) { out.name = ''; } }
+      if (!out.hold && typeof holdAt === 'function') { try { out.hold = holdAt({ desc: c, pos: [0, 0, 0] }) || ''; } catch (e2) { out.hold = ''; } }
+    });
+    return out;
+  }
+  function tiersOf(place) {
+    var l = loot(), tiers = {};
+    Object.keys(place.rooms).forEach(function (c) { var t = l && l.tierOf ? Number(l.tierOf(c)) || 0 : 0; if (t) tiers[t] = true; });
+    return Object.keys(tiers).map(Number).sort();
+  }
+  /* Every place found so far, by name. built: a built dungeon runs its rooms, and keeps its own cooldown. */
+  function staffRows() {
+    var seen = {}, rows = [], inside = {}, l = loot(), online = [];
+    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { online = []; }
+    online.forEach(function (id) {
+      var at = null;
+      try { at = placeOfRoom[lower(mp.get(id, 'worldOrCellDesc'))]; } catch (e2) { at = null; }
+      if (at) inside[at.key] = (inside[at.key] || 0) + 1;
+    });
+    Object.keys(placeOfRoom).forEach(function (c) {
+      var place = placeOfRoom[c];
+      if (!place || seen[place.key]) return;
+      seen[place.key] = true;
+      if (!place.words) { place.words = wordsOf(place); place.tiers = tiersOf(place); }
+      var s = stateOf(place);
+      rows.push({ key: place.key, name: place.words.name, hold: place.words.hold, tiers: place.tiers, active: s.active, until: s.active ? 0 : s.until,
+        inside: inside[place.key] || 0, opened: s.active && l && l.chestsOpened ? l.chestsOpened(place.rooms) : 0, built: builtRuns(place) });
+    });
+    rows.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : a.key < b.key ? -1 : 1; });
+    return { rows: rows, finding: !toFind || toFind.length > 0, activeMinutes: SETTINGS.activeMs / 60000, restMinutes: SETTINGS.restMs / 60000, leftMinutes: SETTINGS.leftMs / 60000,
+      runs: l && l.TIER1_RUNS || 0, chestMinutes: l && l.RETURN_MIN || null, off: !ok };
+  }
+  /* Staff start a place's rest, or open it, at once. Returns its name, or throws with the reason in words. */
+  function staffTurn(key, open) {
+    var place = Object.prototype.hasOwnProperty.call(placeOfRoom, key) ? placeOfRoom[key] : null;
+    if (!ok) throw new Error('Dungeons do not rest on this server now.');
+    if (!place || place.key !== key) throw new Error('That dungeon is not on the list.');
+    if (builtRuns(place)) throw new Error('A built dungeon runs there and keeps its own cooldown.');
+    var s = stateOf(place), name = (place.words || wordsOf(place)).name || 'The dungeon';
+    if (s.active === open) throw new Error(name + (open ? ' is open already.' : ' is on its cooldown already.'));
+    if (open) wake(place, Date.now()); else rest(place, Date.now(), 'staff started its cooldown');
+    return name;
+  }
+
   if (g.__thornswoodDungeonRestTimer) { try { clearInterval(g.__thornswoodDungeonRestTimer); } catch (e) { dlog('the last load\'s clock did not stop:', String(e)); } }
   g.__thornswoodDungeonRestTimer = setInterval(function () {
     try { tick(Date.now()); } catch (e) { dlog('tick threw:', String(e)); }
@@ -332,7 +389,7 @@
   g.__thornswoodDungeonRest = {
     isActive: isActive, onDeath: onDeath, notePaid: notePaid, tick: tick, placeFor: placeFor,
     state: function (cell) { var p = placeFor(cell); return p ? Object.assign({}, stateOf(p)) : null; },
-    SETTINGS: SETTINGS, MARK: MARK,
+    staffRows: staffRows, staffTurn: staffTurn, SETTINGS: SETTINGS, MARK: MARK,
     shutdown: function () { ok = false; try { clearInterval(g.__thornswoodDungeonRestTimer); } catch (e) { /* already stopped */ } }
   };
 })();

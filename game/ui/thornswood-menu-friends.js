@@ -22,15 +22,15 @@
     var v = window.thornswoodParty.view(), friends = (v && v.friends) || [], ask = asking();
     var on = friends.filter(function (f) { return f.on; }).length;
     K.show(K.beside(
-      {wide: 1.4, parts: [K.heading('Friends \u00b7 ' + on + ' on'), friends.length ? K.table(['Name', '', {end: true}], friends.map(function (f) {
+      {wide: 1.4, parts: [K.heading('Friends \u00b7 ' + on + ' on'), friends.length ? K.table(['Name', '', ''], friends.map(function (f) {
         var name = [f.name], can = [];
         if (f.party) name.push(K.dot('gold', 'party'));
         if (f.muted) name.push(K.dot('bad', 'muted'));
         if (f.on && !f.party) can.push(K.press('Invite', function () { net('/party ' + f.p); }));
-        can.push(K.twice('Remove', 'Press again to remove', function () { net('/friend remove ' + f.p); }));
+        can.push(K.twice('Remove', 'Press again to remove', function () { net('/friend remove ' + f.p); }, ''));
         return [name, f.on ? el('span', 'ok', 'on') : el('span', 'faint', ago(f.seen)), can];
       })) : K.none('No friends yet')]},
-      [K.heading('Asking you'), ask.length ? K.table(['Who', {end: true}], ask.map(function (r) {
+      [K.heading('Asking you'), ask.length ? K.table(['Who', ''], ask.map(function (r) {
         return [r.name, [K.press('Accept', function () { window.thornswoodParty.answer('yes', r.id); K.draw(true); }, 'primary'),
           K.press('No', function () { window.thornswoodParty.answer('no', r.id); K.draw(true); })]];
       })) : K.none('Nobody')]));

@@ -168,7 +168,7 @@
   }
   function spellPage() {
     var keep = later('spells'), left = SPELLS - marks.spells.length;
-    return [K.line(K.heading('Novice spells'), null, K.dot('', left + ' spell point' + (left === 1 ? '' : 's') + ' left')),
+    return [K.line(K.heading('Novice spells'), K.box('tag', left + ' spell point' + (left === 1 ? '' : 's') + ' left', 'span')),
       K.beside.apply(null, subs().map(function (school) {
         return [K.sheet(K.halfName(school), '', novice(school).map(function (name) {
           var on = marks.spells.indexOf(name) >= 0, tick = el('input'), row = K.box('tick', [tick, name], 'label');
@@ -213,15 +213,15 @@
     });
     var all = K.press('Take all back', function () { put('all', true); });
     all.disabled = !spent() || !!placing;
-    return [K.line(K.chips(branches.map(function (b) { return [b.name, b.name]; }), at.name, function (n) { branch = n; draw(); }), null,
-      K.dot('', free() + ' of ' + (free() + spent()) + ' points left'), all), K.table(['Skill', 'One point', 'Points', {end: true}], rows)];
+    return [K.line(K.heading('Skill tree'), K.box('tag', free() + ' of ' + (free() + spent()) + ' points left', 'span'), all),
+      K.chips(branches.map(function (b) { return [b.name, b.name]; }), at.name, function (n) { branch = n; draw(); }), K.table(['Skill', 'One point', 'Points', {end: true}], rows)];
   }
   function guidePage() {
     var rows = K.tables().profession.rows, row = rows.filter(function (r) { return r.key === guideAt; })[0], unit = row.pick ? 'School' : 'Half';
-    return [K.chips(rows.map(function (r) { return [r.key, r.name]; }), row.key, function (k) { guideAt = k; draw(); }),
+    return [K.heading('Profession guides'), K.chips(rows.map(function (r) { return [r.key, r.name]; }), row.key, function (k) { guideAt = k; draw(); }),
       K.table([unit, 'Makes', 'Starts with'], row.subs.map(function (s) {
         var given = starter('professions', row.pick ? row.key : s.key);
-        return [s.name, s.desc, el('span', 'dim', [goods(given, true), goods(given, false)].filter(Boolean).join(', '))];
+        return [el('b', '', s.name), s.desc, el('span', 'dim', [goods(given, true), goods(given, false)].filter(Boolean).join(', '))];
       }))];
   }
   function kit() {
@@ -371,20 +371,20 @@
     '&{position:fixed;inset:0;z-index:2147483000;display:none;background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%)}',
     '&.on{display:grid;place-items:center}',
     '&>.panel{position:relative;box-sizing:border-box;display:flex;flex-direction:column;width:min(1120px,calc(100vw - 32px));height:min(760px,calc(100vh - 48px));border:1px solid var(--edge);border-radius:calc(var(--round) + 4px);background:linear-gradient(180deg,var(--win1),var(--win2));box-shadow:0 30px 90px rgba(0,0,0,.65)}',
-    '& h2{flex:none;display:flex;align-items:baseline;gap:12px;margin:0;padding:16px 18px;border-bottom:1px solid var(--line);color:var(--bright);font:400 19px var(--head)}',
-    '& h2 .dim{font:max(12px,calc(var(--size) - .5px)) var(--font)}',
+    '& h2{flex:none;display:flex;align-items:baseline;gap:12px;margin:0;padding:18px;border-bottom:1px solid var(--line);color:var(--bright);font:400 20px var(--head);letter-spacing:.03em}',
+    '& h2 .dim{font:max(12px,calc(var(--size) - .5px)) var(--font);letter-spacing:0}',
     '& .middle{display:flex;gap:18px;flex:1;min-height:0;padding:16px 18px}',
-    '& .side{width:190px;overflow:auto}', '& .side button{overflow:hidden}',
-    '& .side small{display:block;color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}', '& .side small.ok{color:var(--ok)}', '& .side .on small{color:var(--text)}',
+    '& .side{width:190px;overflow:auto}', '& .side button{overflow:hidden;line-height:1.5}',
+    '& .side small{display:block;color:var(--faint);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}', '& .side small.ok{color:var(--ok)}',
     '& .content{flex:1;min-width:0;overflow:auto;padding-right:4px;display:flex;flex-direction:column;gap:14px}', '& .content>*{flex:none}',
     '& .foot{flex:none;display:flex;align-items:center;gap:8px;padding:12px 18px;border-top:1px solid var(--line)}',
     '& .foot .tsbtn{min-height:30px;padding:0 13px}',
-    '& .bar h4{border:0;padding:0}', '& .tag{display:inline-flex;align-items:center;height:21px;padding:0 8px;border-radius:999px;background:var(--panel2);font-size:12px;white-space:nowrap}',
+    '& .bar h4{flex:1}', '& .tag{display:inline-flex;align-items:center;height:21px;padding:0 8px;border-radius:999px;background:var(--panel2);font-size:12px;white-space:nowrap}',
     '& .choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}',
-    '& .choice{display:flex;flex-direction:column;gap:2px;margin:0;padding:10px 12px;border:1px solid var(--line2);border-radius:var(--round);background:var(--panel);color:var(--text);font:inherit;text-align:left;cursor:pointer}',
+    '& .choice{display:flex;flex-direction:column;gap:2px;margin:0;padding:10px 12px;border:1px solid var(--line2);border-radius:var(--round);background:var(--panel);color:var(--text);font:inherit;line-height:1.35;text-align:left;cursor:pointer}',
     '& .choice b{color:var(--bright);font-weight:600}', '& .choice small{color:var(--dim);font-size:12px}',
     '& .choice.on{border-color:var(--acc);background:var(--accsoft)}', '& .choice.later{border-style:dashed}', '& .choice:disabled{cursor:default}',
-    '& .tick{display:flex;align-items:center;gap:8px;cursor:pointer}', '& .sheet-name{color:var(--acc);font-weight:600}',
+    '& .tick{display:flex;align-items:center;gap:8px;cursor:pointer}', '& .sheet-name{color:var(--acc);font:600 var(--size) var(--font)}',
     '& td b{color:var(--bright);font-weight:600}', '& td h4{padding:10px 0 0;border:0}', '& td .bad{color:var(--bad)}',
     '& .pips{display:inline-flex;gap:3px;margin-right:4px;vertical-align:middle}', '& .pips i{box-sizing:border-box;width:12px;height:12px;border:1px solid var(--edge);border-radius:2px}',
     '& .pips .given{background:var(--acc2)}', '& .pips .own{background:var(--acc)}',

@@ -150,6 +150,6 @@
       K.beside({wide: 1.4, parts: [!all ? K.none('Reading\u2026') : rows.length ? K.table(show.heads, rows.map(function (r) {
         return {on: r === pick, cells: show.cells(r), pick: function () { me.at.ask = ''; me.typed = {}; me.look({id: r.id, look: false}); }};
       })) : K.none(all.length ? 'Nothing by that' : show.none)]},
-      [pick ? show.card(pick, d, me) : null, kind === 'property' && door && door.staff && !door.by ? K.officeDoor(door) : null]));
+      [pick ? show.card(pick, d, me) : null, kind === 'property' && door && door.staff && !door.by ? K.giveDoor(door) : null]));
   });
 })();

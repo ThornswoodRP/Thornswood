@@ -70,6 +70,8 @@
   }
 
   function fit(panel) {
+    // How far the screen and the text size ask for: a box that fills the screen lays itself out by it.
+    panel.style.setProperty('--scale', (screen(window.innerWidth, window.innerHeight) * text()).toFixed(3));
     var bw = panel.offsetWidth, bh = panel.offsetHeight;
     if (!bw || !bh) { return; }
     var s = scaleFor(window.innerWidth, window.innerHeight, bw, bh);

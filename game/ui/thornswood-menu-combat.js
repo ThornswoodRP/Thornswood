@@ -7,41 +7,38 @@
 */
 (function () {
   var K = window.thornswoodMenuKit, S = K.state;
-  var net = K.net, el = K.el, drawFoot = K.drawFoot, own = K.own, draw = K.draw, ruleSubnav = K.ruleSubnav;
+  var KEY = 'combat-rules';
 
-  var combatDraftRevision = null;
-  function combatRulesView() {
-    var page=S.view&&S.view.combatRules;
-    if(!page)return;
-    var subnav=ruleSubnav('combat-rules');if(subnav)S.elBody.appendChild(subnav);
-    if(S.view.said)S.elBody.appendChild(el('div','said'+(S.view.ok===false?' no':''),S.view.said));
-    if(page.error)S.elBody.appendChild(el('div','said no',page.error));
-    var mine=S.typed['combat-rules']||(S.typed['combat-rules']={});
-    var stale=combatDraftRevision!==null&&combatDraftRevision!==page.revision;
-    var table=el('table'), head=el('tr');['Whole server','Percent','Default'].forEach(function(t){head.appendChild(el('th','',t));});table.appendChild(head);
-    var save=el('button','tsbtn primary','Save'), undo=el('button','tsbtn','Undo'),reset=el('button','tsbtn','Reset');
-    var dirty=el('span','dim','');
-    function changed(){var count=Object.keys(mine).length;dirty.textContent=stale?'Settings changed. Undo to reload.':count?count+' unsaved':'Saved';save.disabled=!count||stale||!!page.error;}
-    page.fields.forEach(function(f){
-      var row=el('tr');row.appendChild(el('td','',f.label));var cell=el('td'),input=el('input');
-      input.type='number';input.min='0';input.max='1000';input.step='0.1';input.value=own(mine,f.key)?mine[f.key]:String(f.value);
-      input.setAttribute('aria-label',f.label+', percent');input.disabled=stale||!!page.error;
-      input.oninput=function(){if(combatDraftRevision===null)combatDraftRevision=page.revision;if(input.value===String(f.value))delete mine[f.key];else mine[f.key]=input.value;if(!Object.keys(mine).length)combatDraftRevision=null;changed();};
-      cell.appendChild(input);row.appendChild(cell);row.appendChild(el('td','dim',String(f.def)));table.appendChild(row);
+  function page() { return S.view && S.view.combatRules; }
+  var draft = K.settingsDraft(KEY, page, function (revision, edits) {
+    var out = {}, bad = edits.some(function (e) {
+      var n = out[e[0]] = Number(e[1]);
+      return !String(e[1]).trim() || !isFinite(n) || n < 0 || n > 1000;
     });
-    S.elBody.appendChild(table);
-    undo.onclick=function(){S.typed['combat-rules']={};combatDraftRevision=null;draw(true);};
-    reset.disabled=stale||!!page.error;
-    reset.onclick=function(){combatDraftRevision=page.revision;page.fields.forEach(function(f){if(f.value!==f.def)mine[f.key]=String(f.def);else delete mine[f.key];});draw(true);};
-    save.onclick=function(){
-      var edits={};for(var k of Object.keys(mine)){var n=Number(mine[k]);if(!String(mine[k]).trim()||!Number.isFinite(n)||n<0||n>1000){S.status='Enter a percentage between 0 and 1000.';drawFoot();return;}edits[k]=n;}
-      if(net('/menustaff combatrules '+combatDraftRevision+' '+encodeURIComponent(JSON.stringify(edits)))){S.typed['combat-rules']={};combatDraftRevision=null;draw(true);}
-    };
-    var row=el('div','row');[dirty,undo,reset,save].forEach(function(b){row.appendChild(b);});S.elBody.appendChild(row);changed();
+    if (bad) { K.settingsTold('A percentage is from 0 to 1000.', 'no'); return ''; }
+    return '/menustaff combatrules ' + revision + ' ' + encodeURIComponent(JSON.stringify(out));
+  });
+  function view() {
+    if (!page()) return;
+    draft.open();
+    var fields = page().fields;
+    K.show(
+      draft.bar(null, function () { fields.forEach(function (f) { draft.set(f.key, String(f.def), String(f.value)); }); }),
+      K.ruleSubnav(KEY),
+      K.heading('Whole server'),
+      K.table(['', '', '', '', {end: true}], fields.map(function (f) {
+        var box = K.el('input', 'num');
+        box.type = 'number'; box.min = '0'; box.max = '1000'; box.step = '0.1';
+        box.value = draft.value(f.key, String(f.value));
+        box.setAttribute('aria-label', f.label + ', percent'); box.disabled = draft.locked();
+        box.oninput = function () { draft.set(f.key, box.value, String(f.value)); };
+        return [f.label, box, K.el('span', 'dim', '%'), K.el('span', 'faint', 'default ' + f.def), K.el('span', 'mk live', 'Live')];
+      })));
   }
 
   K.page({
-    name: 'combat', views: {'via:combatRules': combatRulesView},
-    discard: function (key) { if (key === 'combat-rules') combatDraftRevision = null; }
+    name: 'combat', views: {'via:combatRules': view},
+    data: function () { if (!page()) draft.forget(); },
+    discard: function (key) { if (key === KEY) draft.forget(); }
   });
 })();

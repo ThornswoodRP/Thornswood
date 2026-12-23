@@ -13,7 +13,6 @@
         pick     function ({ id, name })
         clear    keep the box empty after a pick, for "Add an item"
     K.found({ q, rows: [{ id, name }] })   what the server found for the box being typed in
-    K.top(part, ...)                       a page's first line: K.line with room under it
 
   While a list is open the page under it is not drawn again; it catches up when
   the list shuts.
@@ -101,19 +100,12 @@
   }
   function found(answer) { if (openList && openList.fill && answer) openList.fill(answer); }
 
-  function top() {
-    var line = K.line.apply(null, arguments);
-    line.classList.add('page-top');
-    return line;
-  }
-
   document.addEventListener('mousedown', function (ev) { if (openList && !openList.box.contains(ev.target)) shut(); });
 
   K.css([
-    '.page-top{margin-bottom:10px}',
     '.choice{position:relative;display:inline-flex;min-width:0}',
-    '.choice-now{box-sizing:border-box;min-height:28px;max-width:100%;margin:0;padding:0 26px 0 9px;border:1px solid var(--line);border-radius:max(2px,calc(var(--round) - 3px));background:var(--field);color:var(--bright);font:max(12px,calc(var(--size) - .5px)) var(--font);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}',
-    '.choice-now::after{content:"";position:absolute;right:10px;top:11px;width:5px;height:5px;border:solid var(--dim);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}',
+    '.choice-now{box-sizing:border-box;min-height:30px;max-width:100%;margin:0;padding:0 30px 0 11px;border:1px solid var(--line);border-radius:max(2px,calc(var(--round) - 2px));background:var(--field);color:var(--bright);font:max(12px,calc(var(--size) - .5px)) var(--font);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}',
+    '.choice-now::after{content:"";position:absolute;right:11px;top:13px;border:4px solid transparent;border-top-color:var(--dim)}',
     '.choice-list{position:absolute;top:calc(100% + 3px);left:0;z-index:5;box-sizing:border-box;min-width:100%;width:max-content;max-width:320px;max-height:260px;overflow:auto;padding:4px 0;border:1px solid var(--edge);border-radius:var(--round);background:var(--bg1);box-shadow:0 12px 32px rgba(0,0,0,.55)}',
     '.choice-list input{display:block;width:calc(100% - 16px);margin:4px 8px}',
     '.choice-list .faint{padding:5px 12px}',
@@ -131,5 +123,5 @@
       ev.preventDefault(); shut(); return true;
     }
   });
-  K.share({pickList: pickList, finder: finder, found: found, top: top});
+  K.share({pickList: pickList, finder: finder, found: found});
 })();

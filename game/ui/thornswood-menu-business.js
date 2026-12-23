@@ -16,25 +16,28 @@
   // What a role can hold, in the order the server lists it (PERMS in groups.ts), and what each is called here.
   var PERMS = [['Read', 'Read'], ['Speak', 'Speak'], ['Prices', 'Prices'], ['Invite', 'Invite'], ['Roles', 'Roles'], ['Coffer', 'See coffer'],
                ['Gold', 'Take gold'], ['Storage', 'Storage'], ['Board', 'Board'], ['Events', 'Events'], ['Look', 'Look'], ['Officer', 'Discord Officer']];
+  // Fourteen dyes for a group's colours; any other is typed.
+  var DYES = ['#d9b25f', '#8a6a34', '#1b1408', '#e9e2d0', '#8f9aa3', '#2c3642', '#3c5a3a', '#7ea05a', '#2f6f7a', '#3b5f96', '#6a4c8f', '#8f3a3a', '#c4622d', '#b98aa0'];
   var TAKING = [['invite', 'By invite'], ['ask', 'Anybody may ask'], ['closed', 'Closed']];
 
   function no(text) { S.status = text; S.statusKind = 'no'; K.drawFoot(); }
 
   // ------------------------------------------------------------- Overview --
   function drawOverview(row) {
-    var f = form(row, 'look'), look = row.look, cols = el('div', 'g-cols'), left = el('div', 'wide'), right = el('div');
+    var f = form(row, 'look'), look = row.look, cols = el('div', 'g-cols'), left = el('div'), right = el('div');
+    left.style.flex = '1.3';
     function now(name, was) { return value(f, name, was); }
     function set(name, v, was) { if (v === was) delete f.v[name]; else f.v[name] = v; G.redraw(); }
     var colours = [0, 1, 2].map(function (i) { return now('c' + i, look.colours[i]); });
     var seen = { key: row.key, name: now('name', row.name), kind: row.kind,
       look: { letter: now('letter', look.letter), sigil: now('sigil', look.sigil), colours: colours } };
-    var preview = el('div', 'g-form');
+    var preview = el('div', 'card');
     function drawPreview() {
       preview.textContent = '';
       seen.name = now('name', row.name); seen.look.letter = now('letter', look.letter);
-      preview.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:26px';
+      preview.style.cssText = 'align-items:center;text-align:center;padding:26px';
       var title = el('div', '', seen.name); title.style.cssText = 'font:max(12px,calc(var(--size) + 7px)) var(--head);color:var(--bright);overflow-wrap:anywhere';
-      var foot = el('div', 'g-dim', (row.town ? row.town + ' \u00b7 ' : '') + 'owned by ' + row.ownerName); foot.style.fontSize = '12px';
+      var foot = el('div', 'g-faint', (row.town ? row.town + ' \u00b7 ' : '') + 'owned by ' + row.ownerName); foot.style.fontSize = '12px';
       add(preview, G.logo(seen, 84), title, now('motto', look.motto) ? el('div', 'g-dim', now('motto', look.motto)) : null, foot);
     }
     drawPreview();
@@ -44,12 +47,12 @@
     facts.push(['Short name', G.input(f, 'short', look.short, 'Short name', { width: 130, max: 16 })]);
     facts.push(['Motto', G.input(f, 'motto', look.motto, 'Motto', { width: 380, max: 80, changed: drawPreview })]);
     var letter = G.input(f, 'letter', look.letter, 'Letter', { width: 40, max: 1, hint: row.name.charAt(0), changed: drawPreview });
-    var pick = el('div', 'g-bar'); pick.style.margin = '0';
+    var pick = el('div', 'g-bar'); pick.style.margin = '8px 0';
     var small = G.logo(seen);
     add(pick, small, button('Pick a sigil', 'small', function () { f.sigils = !f.sigils; G.redraw(); }), el('span', 'g-dim', 'Letter'), letter);
     facts.push(['Logo', pick]);
     if (f.sigils) {
-      var grid = el('div', 'g-bar'); grid.style.margin = '0';
+      var grid = el('div', 'g-bar');
       grid.appendChild(G.chip('None', !seen.look.sigil, function () { set('sigil', '', look.sigil); }));
       G.sigils.forEach(function (name) {
         var b = G.chip('', seen.look.sigil === name, function () { f.sigils = false; set('sigil', name, look.sigil); });
@@ -64,16 +67,28 @@
     var picture = bar(button(logo.has || logo.state ? 'Send another' : 'Send a picture', 'small', function () { G.send('logo', row); }),
       logo.has || logo.state === 'asked' || logo.state === 'sent' ? button('Remove', 'small bad', function () { G.send('logooff', row); }) : null,
       said ? el('span', logo.state === 'refused' ? 'g-bad' : 'g-dim', said) : null);
-    picture.style.margin = '0';
     facts.push(['Picture', picture]);
-    var swatches = el('div', 'g-bar'); swatches.style.margin = '0';
+    var swatches = el('div', 'g-bar');
     ['Colour one', 'Colour two', 'Colour of the mark'].forEach(function (label, i) {
-      var c = document.createElement('input');
-      c.type = 'color'; c.className = 'g-swatch'; c.value = colours[i]; c.setAttribute('aria-label', label); c.title = label;
-      c.onchange = function () { set('c' + i, c.value, look.colours[i]); };
+      var c = el('button', 'g-swatch' + (f.mix === i ? ' on' : ''));
+      c.style.background = colours[i]; c.setAttribute('aria-label', label); c.title = label;
+      c.onclick = function () { f.mix = f.mix === i ? -1 : i; delete f.v.hex; G.redraw(); };
       swatches.appendChild(c);
     });
     facts.push(['Colours', swatches]);
+    if (f.mix >= 0) {
+      var i = f.mix, dyes = el('div', 'g-bar'), take = function (v) { f.mix = -1; delete f.v.hex; set('c' + i, v, look.colours[i]); };
+      DYES.forEach(function (v) {
+        var d = el('button', 'g-swatch' + (colours[i] === v ? ' on' : ''));
+        d.style.background = v; d.setAttribute('aria-label', v); d.onclick = function () { take(v); };
+        dyes.appendChild(d);
+      });
+      dyes.appendChild(G.input(f, 'hex', colours[i], 'Any colour, as #rrggbb', { width: 90, max: 7, enter: function () {
+        var v = String(value(f, 'hex', colours[i])).trim().toLowerCase();
+        if (/^#[0-9a-f]{6}$/.test(v)) take(v); else no('A colour is # and six of 0 to 9 and a to f.');
+      } }));
+      facts.push(['', dyes]);
+    }
     var hall = document.createElement('select'); hall.className = 'g-in'; hall.setAttribute('aria-label', 'Hall');
     [{ cell: '', name: 'None' }].concat(row.halls || []).forEach(function (h) {
       var o = el('option', '', h.name + (h.town ? ', ' + h.town : '')); o.value = h.cell; hall.appendChild(o);
@@ -81,7 +96,7 @@
     hall.value = now('hall', row.hallCell || '');
     hall.onchange = function () { set('hall', hall.value, row.hallCell || ''); };
     facts.push(['Hall', hall]);
-    var taking = el('div', 'g-bar'); taking.style.margin = '0';
+    var taking = el('div', 'g-bar');
     TAKING.forEach(function (t) { taking.appendChild(G.chip(t[1], now('taking', row.taking) === t[0], function () { set('taking', t[0], row.taking); })); });
     facts.push(['Taking people', taking]);
 
@@ -93,7 +108,7 @@
       f.v = {};
     });
     if (row.frozen) S.elBody.appendChild(el('p', 'g-bad', 'Frozen, the owner no longer holds Business Owner in Discord.'));
-    add(left, G.heading('Name and look'), G.kv(facts), bar(save, el('span', 'g-sp'), row.owner ? button('Disband', 'bad', function () {
+    add(left, G.heading('Name and look'), K.table(['', ''], facts), bar(save, el('span', 'g-sp'), row.owner ? button('Disband', 'bad', function () {
       K.confirmChoice('Disband ' + row.name, 'Everybody in it is let go. The coffer\'s chest keeps what is in it.', function () { G.send('disband', row); });
     }) : null));
     add(right, G.heading('How others see it'), preview);
@@ -111,8 +126,8 @@
       })) : G.none('Nobody is near you.'));
       S.elBody.appendChild(card);
     }
-    S.elBody.appendChild(table(['Person', 'Number', 'Role', 'Here', ['', 'r']], row.people.map(function (p) {
-      var role = p.role, tools = [];
+    S.elBody.appendChild(table(['Person', 'Number', 'Role', 'Here', ''], row.people.map(function (p) {
+      var role = p.owner ? K.dot('gold', p.role) : p.role, tools = [];
       if (row.canRoles && !p.owner) {
         role = document.createElement('select'); role.className = 'g-in'; role.setAttribute('aria-label', 'Role of ' + p.name);
         row.roles.forEach(function (r) { var o = el('option', '', r.name); o.disabled = r.locked && r.name !== p.role; role.appendChild(o); });
@@ -130,11 +145,11 @@
       } else if (row.canRemove && !p.owner && p.pid !== me) {
         tools.push(button('Remove', 'small bad', function () { K.confirmChoice('Remove ' + p.name, 'They are out of ' + row.name + ' at once.', function () { G.send('remove', row, p.pid); }); }));
       }
-      return [p.name, String(p.pid), role, p.on ? el('span', 'g-ok', 'here') : el('span', 'g-dim', G.ago(p.left)), tools];
+      return [p.name, String(p.pid), role, p.on ? el('span', 'g-ok', 'here') : el('span', 'g-faint', G.ago(p.left)), tools];
     })));
     if (row.asked && row.asked.length) {
-      var asked = G.heading('Asked'); asked.style.marginTop = '18px';
-      add(S.elBody, asked, table(['Person', 'Asked', ['', 'r']], row.asked.map(function (a) {
+      var asked = G.heading('Asked'); 
+      add(S.elBody, asked, table(['Person', 'Asked', ''], row.asked.map(function (a) {
         return [a.name, G.ago(a.at), button('Take back', 'small', function () { G.send('unask', row, a.pid); })];
       })));
     }
@@ -157,7 +172,7 @@
     }
     // The Officer role in Discord is a faction's; a business has none.
     var perms = PERMS.filter(function (p) { return p[0] !== 'Officer' || row.kind === 'faction'; });
-    var heads = ['Role'].concat(perms.map(function (p) { return [p[1], 'c']; }), [['', 'r']]);
+    var heads = ['Role'].concat(perms.map(function (p) { return [p[1], 'c']; }), ['']);
     var lines = [['Owner'].concat(perms.map(function () { return el('span', 'g-ok', '\u2713'); }), [''])];
     row.roles.forEach(function (r) {
       lines.push([r.name].concat(perms.map(function (p) {
@@ -204,9 +219,9 @@
     }
     if (!row.priceList.length) { S.elBody.appendChild(G.none('No prices yet.')); }
     else {
-      S.elBody.appendChild(table(['Item', 'We buy at', 'We sell at', ['', 'r']], row.priceList.map(function (p) {
+      S.elBody.appendChild(table(['Item', 'We buy at', 'We sell at', ''], row.priceList.map(function (p) {
         function box(side, n) {
-          return may ? G.input(f, side + ':' + p.name, shown(n), (side === 'buy' ? 'We buy ' : 'We sell ') + p.name + ' at', { width: 90, type: 'number', enter: saveAll }) : shown(n);
+          return may ? G.input(f, side + ':' + p.name, shown(n), (side === 'buy' ? 'We buy ' : 'We sell ') + p.name + ' at', { width: 70, type: 'number', enter: saveAll }) : shown(n);
         }
         return [p.name, box('buy', p.buy), box('sell', p.sell), may ? button('Remove', 'small bad', function () { G.send('unprice', row, p.name); }) : ''];
       })));
@@ -228,19 +243,19 @@
     });
     S.elBody.appendChild(pick);
     var now = all.filter(is[hauls]);
-    S.elBody.appendChild(now.length ? table(['Cargo', 'From', 'To', ['Pay', 'r'], 'Posted', 'Hauler'], now.map(function (h) {
+    S.elBody.appendChild(now.length ? table(['Cargo', 'From', 'To', 'Pay', 'Posted', 'Hauler'], now.map(function (h) {
       return [h.what, h.from, h.to, h.pay.toLocaleString('en-US'), G.ago(h.at), h.mine ? 'You' : h.by || (h.taken ? 'Taken' : 'Open')];
     })) : G.none('No hauls.'));
   }
   function drawShips(row) {
     var c = row.company;
     G.head(row);
-    S.elBody.appendChild(c.ships.length ? table(['Ship', 'Where', 'Arrives', ['Cargo', 'r']], c.ships.map(function (s) {
+    S.elBody.appendChild(c.ships.length ? table(['Ship', 'Where', 'Arrives', 'Cargo'], c.ships.map(function (s) {
       return [s.id, s.to ? 'Sailing to ' + s.to : s.at, s.to ? G.when(s.arrives) : '', s.used + ' of ' + s.max];
     })) : G.none('No ships.'));
     if (!c.routes.length) return;
     S.elBody.appendChild(G.heading('Routes'));
-    S.elBody.appendChild(table(['From', 'To', ['Voyage', 'r']], c.routes.map(function (r) { return [r.from, r.to, r.minutes + ' min']; })));
+    S.elBody.appendChild(table(['From', 'To', 'Voyage'], c.routes.map(function (r) { return [r.from, r.to, r.minutes + ' min']; })));
   }
 
   K.groupTab({ name: 'overview', label: 'Overview', kinds: BOOK, shows: function (r) { return !!r.canLook; }, draw: drawOverview });
@@ -285,14 +300,14 @@
       open[source] = '';
       var all = staffRows(source);
       if (source === 'court-staff') {
-        S.elBody.appendChild(table(['Court', 'Jarl', 'Guards', 'On shift', ['', 'r']], all.map(function (r) {
+        S.elBody.appendChild(table(['Court', 'Jarl', 'Guards', 'On shift', ''], all.map(function (r) {
           var jarls = r.seats[0].held.map(function (h) { return h.name; });
           return [r.where, jarls.length ? jarls.join(', ') : el('span', 'g-dim', 'empty'), String(r.guards.length), String(r.guards.filter(function (g) { return g.since; }).length),
             button('Open', 'small', function () { open[source] = r.key; tab = ''; G.redraw(); })];
         })));
         return;
       }
-      S.elBody.appendChild(all.length ? table(['Name', 'Kind', 'Owner', 'People', ['', 'r']], all.map(function (r) {
+      S.elBody.appendChild(all.length ? table(['Name', 'Kind', 'Owner', 'People', ''], all.map(function (r) {
         return [[r.name, r.frozen ? el('span', 'g-bad', ' frozen') : ''], cap(r.kind), r.ownerName, String((r.people || []).length),
           button('Open', 'small', function () { open[source] = r.key; tab = ''; G.redraw(); })];
       })) : G.none('There is no business or faction.'));
