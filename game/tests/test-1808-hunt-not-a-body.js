@@ -59,9 +59,16 @@ yes("no row gives a mammoth's parts but a mammoth's",
     const r = hunts.hunts[k];
     return !r.gives.some(function (g) { return /Mammoth/.test(g.name); }) || /Mammoth/.test(r.name);
   }));
-yes("no row gives ectoplasm", Object.keys(hunts.hunts).every(function (k) {
-  return !hunts.hunts[k].gives.some(function (g) { return g.name === "Ectoplasm"; });
-}));
+// Ectoplasm is what a spirit leaves, worked by an expert (#9760): a row that
+// gives it is a spirit's remains and gives nothing else.
+const ecto = Object.keys(hunts.hunts).filter(function (k) {
+  return hunts.hunts[k].gives.some(function (g) { return g.name === "Ectoplasm"; });
+});
+yes("ectoplasm comes only from a spirit's remains, at expert, and they give nothing else (" + ecto.length + " rows)",
+  ecto.length > 0 && ecto.every(function (k) {
+    return hunts.hunts[k].rank === "expert" && hunts.hunts[k].gives.length === 1 &&
+      /a spirit's remains/.test(hunts.detail[k].readFrom);
+  }));
 yes("count matches the rows", hunts.count === Object.keys(hunts.hunts).length);
 const huntTable = require('../../tests/gamemode-tables.js').table('HUNTS_BY_BASE');
 yes("the gamemode's HUNTS_BY_BASE table holds the same " + hunts.count + " rows as hunts.json",
