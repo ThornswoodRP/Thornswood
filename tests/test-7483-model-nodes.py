@@ -358,6 +358,23 @@ with tempfile.TemporaryDirectory(prefix='tw-7483-') as tmp:
     yes('C2 the printed line names the lock and the owner (%s, %s)' % (out.get('lock'), out.get('owner')),
         out.get('lock') == {'level': 50, 'key': '52:c.esm'} and out.get('owner') == '53:c.esm')
 
+    # C6 (#9523): a door says where it leads, and so does each copy of it.
+    door = R.record(b'REFR', 0x105, [(b'NAME', struct.pack('<I', 0x54)),
+                                     (b'DATA', struct.pack('<6f', 14.0, 20.0, 0.0, 0.0, 0.0, 0.0)),
+                                     (b'XTEL', struct.pack('<I6fI', 0x106, 100.5, -200.25, 30.0, 0.0, 0.0, math.pi / 2, 0))])
+    path = os.path.join(tmp, 'Door.esm')
+    with open(path, 'wb') as f:
+        f.write(world_plugin([door], []))
+    dp = [WB.Plugin(path, 'Door.esm')]
+    got = CR.walk_refs(dp, lambda k, w, r: True).get(('door.esm', 0x105), {})
+    out = CR.describe(FakeWorld(), ('door.esm', 0x105), got)
+    yes('C6 the door says the door it leads to, the spot and the way you face (%s)' % out.get('teleport'),
+        out.get('teleport') == {'door': '106:door.esm', 'to': [100.5, -200.2, 30.0], 'turn': 90.0})
+    dc = CR.copies_of(dp, {('door.esm', 0x105)})[('door.esm', 0x105)]
+    yes('C6 its copy names the same teleport (%s)' % [CR.named(FakeWorld(), c) for c in dc],
+        [CR.named(FakeWorld(), c) for c in dc] == [{'by': 'Door.esm', 'pos': [14.0, 20.0, 0.0],
+                                                    'teleport': {'door': '106:door.esm', 'to': [100.5, -200.2, 30.0]}}])
+
     # C4 (#9928): what works a reference: the two that activate it, its
     # links and the scripts on it, each value as the record has it.
     def word(s):
