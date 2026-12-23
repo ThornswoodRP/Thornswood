@@ -19764,24 +19764,28 @@ log('gamemode loaded:',
     if (known) return known;
     if (looked[id] !== undefined) return looked[id];
 
-    var name = '';
+    // The name the race menu shows, when the plugin holds it as words. A
+    // localized plugin holds a number there, so its editor id is read instead.
+    var name = '', shown = '';
     try {
       var found = mp.lookupEspmRecordById(id);
       var rec = found && found.record;
       var fields = (rec && rec.fields) || [];
       for (var i = 0; i < fields.length; i++) {
-        if (String(fields[i].type) !== 'EDID') continue;
+        var type = String(fields[i].type);
+        if (type !== 'EDID' && !(type === 'FULL' && found.isLocalized === false)) continue;
         var bytes = fields[i].data || [];
         var text = '';
         for (var b = 0; b < bytes.length; b++) {
           if (!bytes[b]) break;
           text += String.fromCharCode(bytes[b]);
         }
-        name = spaced(text);
-        break;
+        if (type === 'FULL') shown = text.trim();
+        else name = spaced(text);
       }
     } catch (e) { name = ''; }
 
+    name = shown || name;
     looked[id] = name;
     return name;
   }

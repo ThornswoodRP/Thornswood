@@ -461,34 +461,49 @@ if (r0) {
 
 // The actual portrait bridge: update-only native calls, identity and focus
 // checks, safe release when the page or world no longer owns the portrait.
-{
+const portrait=(async()=>{
   const front=read('game/plugins/thornswood-front.js');
   const block=slice(front,'  // >>> character portrait: begin >>>','  // <<< character portrait: end <<<');
+  const helpers=front.slice(front.indexOf('  function previewLightRef(light) {'),front.indexOf('  function clearPreviewLight() {'));
   const events={},calls=[],js=[],holes=[],saves=[];
   let settled=false;
-  const sp={on:(name,fn)=>(events[name]||(events[name]=[])).push(fn),setCharacterPortraitCamera:(angle,...hole)=>{calls.push(angle);if(hole.length)holes.push(hole);return angle===null?'closed':'live';},saveCharacterPortrait:who=>{saves.push(who);return settled;}};
+  // The lights the portrait stands in: placed switched off, moved, then switched on in an update of their own.
+  const lights=[],soon=[],lightLog=[];
+  let moveFails=false,slowOn=false;
+  const lightRef=n=>({getFormID:()=>100+n.n,moveTo:(who,x,y,z)=>{n.at=[Math.round(x),Math.round(y),z];return moveFails?Promise.reject(Error('no')):Promise.resolve();},
+    enableNoWait:()=>{n.on=true;},disableNoWait:()=>{n.on=false;},isDisabled:()=>!n.on||slowOn,delete:()=>{n.gone=true;return Promise.resolve();}});
+  const me={getAngleZ:()=>90,getHeight:()=>70,placeAtMe:(base,count,keep,off)=>{const n={n:lights.length,on:!off,gone:false};lights.push(n);return lightRef(n);}};
+  const sp={once:(name,fn)=>soon.push(fn),ObjectReference:{from:f=>f},Game:{getPlayer:()=>me,getFormFromFile:(id,file)=>id===0x803&&file==='RaceMenu.esp'?{}:null,getFormEx:id=>lights[id-100]&&!lights[id-100].gone?lightRef(lights[id-100]):null},on:(name,fn)=>(events[name]||(events[name]=[])).push(fn),setCharacterPortraitCamera:(angle,...hole)=>{calls.push(angle);if(hole.length)holes.push(hole);return angle===null?'closed':'live';},saveCharacterPortrait:who=>{saves.push(who);return settled;}};
   let focused=false,busy='',selection=false;
   const kept={};
   const T={ready:true,hasFocus:()=>focused,js:s=>js.push(s)};
-  const fn=new Function('sp','T','guard','PROFILE','skillsCreating','choiceUp','busyMenuOpen','globalThis','require',block);
-  fn(sp,T,(name,fn)=>fn,41,false,()=>selection,()=>busy,{__thornswoodInWorld:true},()=>({readFileSync:p=>{if(!kept[p])throw Error('none');return Buffer.from(kept[p]);}}));
+  const fn=new Function('sp','T','guard','PROFILE','skillsCreating','choiceUp','busyMenuOpen','globalThis','require','log',helpers+block);
+  fn(sp,T,(name,fn)=>fn,41,false,()=>selection,()=>busy,{__thornswoodInWorld:true},()=>({readFileSync:p=>{if(!kept[p])throw Error('none');return Buffer.from(kept[p]);}}),(...a)=>lightLog.push(a));
+  const settle=async()=>{await new Promise(ok=>setImmediate(ok));soon.splice(0).forEach(f=>f());};
   const msg=text=>events.browserMessage[0]({arguments:['thornswood-front',text]});
   const tick=()=>events.update[0]();
   msg('menu:portrait open 42 0.16 0.52 0.2 0.45');tick();yes('portrait refuses a different character number',calls.length===0);
   msg('menu:portrait open 41 0.16 0.52 0.2 0.45');tick();yes('portrait waits for its own menu focus',calls.length===0);
+  yes('portrait lights nothing before the character shows',lights.length===0);
   focused=true;tick();yes('portrait opens the local camera only in update',calls.length===1&&calls[0]===Math.PI&&js.some(s=>s.includes('41,true')));
   yes('portrait stands the character in the hole of the page',JSON.stringify(holes.at(-1))==='[0.16,0.52,0.2,0.45]');
-  yes('portrait keeps no picture until the engine has them in the hole',saves.length===1);
+  yes('portrait puts one light before them and one behind, at their own height',JSON.stringify(lights.map(l=>l.at))==='[[60,0,70],[-60,0,70]]'&&lights.every(l=>!l.on));
+  tick();yes('portrait keeps no picture before the lights are on',saves.length===0);
+  slowOn=true;await settle();tick();yes('nor while the game has yet to switch them on',saves.length===0&&lights.every(l=>l.on));
+  slowOn=false;tick();yes('portrait keeps no picture until the engine has them in the hole',saves.length===1);
   settled=true;tick();tick();tick();yes('portrait keeps one picture an opening',saves.length===2&&saves[1]===41);
   yes('portrait sends no picture while none is kept',!js.some(s=>s.includes('setPortraitPicture')));
   msg('menu:portrait turn 41 1.25000');tick();yes('portrait sends actual bounded rotation',calls.at(-1)===1.25);
   msg('menu:portrait turn 41 999');tick();yes('portrait ignores an out of range angle',calls.at(-1)===1.25);
   busy='InventoryMenu';tick();yes('portrait ends and restores when an unrelated game menu opens',calls.at(-1)===null&&js.at(-1).includes('41,false'));
+  yes('portrait takes its lights away with it, and made no more than two',lights.length===2&&lights.every(l=>l.gone&&!l.on));
   kept['Data/Platform/thornswood-portrait-41.jpg']='ab';
-  busy='';msg('menu:portrait open 41 0.16 0.52 0.2 0.45');yes('portrait opens with the picture kept from the last time',js.at(-1).includes('setPortraitPicture(41,"data:image/jpeg;base64,YWI=")'));tick();events.preLoadGame[0]();tick();yes('portrait restores before dropping the world',calls.at(-1)===null);
+  busy='';msg('menu:portrait open 41 0.16 0.52 0.2 0.45');yes('portrait opens with the picture kept from the last time',js.at(-1).includes('setPortraitPicture(41,"data:image/jpeg;base64,YWI=")'));tick();events.preLoadGame[0]();tick();yes('portrait restores before dropping the world',calls.at(-1)===null);yes('and leaves the lights of the old world alone',lights.length===4&&!lights[2].gone);await settle();yes('which a late move cannot switch on in the new one',!lights[2].on&&!lights[3].on);
   { const before=calls.length;msg('menu:portrait open 41');msg('menu:portrait open 41 0.16 2 0.2 0.45');tick();yes('portrait wants a hole that is on the screen',calls.length===before); }
   msg('menu:portrait open 41 0.16 0.52 0.2 0.45');tick();msg('bridge is up');tick();yes('portrait releases on browser reload',calls.at(-1)===null);
-}
+  moveFails=true;const shots=saves.length;msg('menu:portrait open 41 0.16 0.52 0.2 0.45');tick();await settle();tick();
+  yes('portrait still shows and keeps them when a light cannot be placed, and says so',saves.length===shots+1&&lights.slice(-2).every(l=>l.gone)&&lightLog.filter(l=>/could not position a light/.test(l[0])).length===2);
+})();
 
 // ------------------------------------------------------------ F: the front plugin
 {
@@ -541,5 +556,8 @@ if (r0) {
   }
 }
 
-console.log('\n' + pass + ' passed, ' + fail + ' failed');
-process.exitCode = fail ? 1 : 0;
+process.exitCode = 1; // until the portrait's checks have run to their end
+portrait.then(() => {
+  console.log('\n' + pass + ' passed, ' + fail + ' failed');
+  process.exitCode = fail ? 1 : 0;
+});
