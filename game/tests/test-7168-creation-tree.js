@@ -25,7 +25,8 @@
 //      offer says why.
 //   E. A character saved before this change, whose class and profession
 //      placed Vigor, Capacity and Ward, keeps every point when the server
-//      writes it again, and the old record of placed points is cleared.
+//      writes it again, and its old record of placed points is kept, so
+//      those points can still be told apart until Patrick decides.
 //
 // Read only, apart from part E's stand-in server, which writes nothing to disk.
 const fs = require('fs');
@@ -206,7 +207,8 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   w.say(old, '/pick refresh'); w.say(fresh, '/pick refresh'); w.run(1000);
   const saved = w.prop(old, 'thornswoodCharacter') || {}, made = w.prop(fresh, 'thornswoodCharacter') || {};
   const sum = (t) => Object.keys(t || {}).reduce((n, k) => n + (Number(t[k]) || 0), 0);
-  yes('E the old record of placed points is cleared', !('placed' in saved), JSON.stringify(saved.placed));
+  yes('E the old record of placed points is kept as it was', JSON.stringify(saved.placed) === JSON.stringify({ vigor: 1, capacity: 1, ward: 1 }), JSON.stringify(saved.placed));
+  yes('E and a new character has none', !('placed' in made), JSON.stringify(made.placed));
   yes('E every point the picks placed is still in the tree', JSON.stringify(saved.tree) === JSON.stringify({ sneak: 5, vigor: 1, capacity: 1, ward: 1 }), JSON.stringify(saved.tree));
   yes('E so the saved character holds 8 points to a new one\'s 5', sum(saved.tree) === 8 && sum(made.tree) === 5 && saved.points === 0 && made.points === 0,
     sum(saved.tree) + ' and ' + sum(made.tree));

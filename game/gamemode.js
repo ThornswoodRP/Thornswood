@@ -60031,10 +60031,9 @@ return module.exports;
     s.v = 1;
     // A class, a profession, a half or a school once placed points of its own
     // and kept a record of them (placed). Nothing places points now (Patrick,
-    // 17 and 23 Dec 2026), so the record is cleared the first time a saved
-    // character is written. The points it named stay in the tree as ordinary
-    // points, so nobody loses any (test-7168, part E).
-    delete s.placed;
+    // 17 and 23 Dec 2026) and nothing reads the record, but it stays on saved
+    // characters, so the points it names can still be told apart until
+    // Patrick decides whether they stay (test-7168, part E).
     // New records explicitly opt in to the matching native unlock policy.
     if (!s.unlocks || typeof s.unlocks !== 'object' || Array.isArray(s.unlocks)) s.unlocks = {};
     // A pre-upgrade merchant purchase may still be waiting for its credit.
