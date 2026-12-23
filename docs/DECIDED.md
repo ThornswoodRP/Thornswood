@@ -144,6 +144,10 @@ link, and the old line goes.
 - **The lore names two or three Nord and Dunmer shipping houses** as story
   prep, open for people to take over. 22 Oct 2026,
   [#511](https://github.com/EvilPatrick06/Thornswood/issues/511#issuecomment-6335277730).
+- **The Dawnstar Sanctuary is open to everyone;** nobody has to be in the
+  Dark Brotherhood to go in by its black door. 20 Dec 2026, Patrick's answer
+  B on his report page,
+  [#9516](https://github.com/ThornswoodRP/Thornswood/issues/9516#issuecomment-7894080610).
 
 ## Items and coin
 
