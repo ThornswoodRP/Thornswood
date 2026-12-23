@@ -39,6 +39,7 @@ scripts/tests/test-2932-ssh-proxy-speed.ps1  a measurement for #2932, not a chec
 scripts/tests/test-note-rules.ps1  own step in build.yml, "Check the writing rules"
 test-2483-kept-npcs.js  needs the engine\skymp checkout, which a pull request build never has, so on the gate it only said SKIP; the nightly runs it in a step of its own (#3114)
 test-3683-launcher-advisories.js  needs the network to ask GitHub's advisory database or osv.dev, so it runs in the nightly checks only (#3683, #4092)
+test-7844-words-engine.ps1  downloads the 83 MB words engine through GitHub's API without a sign-in, as the launcher does, and a runner shares its sixty calls an hour with others; run it by name with harnesses.yml after a change to VoiceWordsEngine.cs or records/words-build.json
 test-check-words.ps1  own step in build.yml, "Check the writing rules"
 test-engine-at-fork-head.js  judges the fork's branch against the pin, which moves outside any pull request, so no pull request can make it pass; the nightly runs it (#7114)
 test-old-name-gone.js  own step in build.yml, "Check the old mod's name stays out"

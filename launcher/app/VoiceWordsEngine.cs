@@ -19,10 +19,10 @@ namespace Thornswood
     /// service; nothing else uses it.
     ///
     /// NOT IN THE INSTALL, AND NOT DOWNLOADED UNTIL IT IS WANTED. The engine
-    /// and its model are about 60 MB, and most people never turn "Show my
-    /// voice as words" on, so the launcher fetches them the first time the
-    /// voice service says it is on for this person, and keeps them under
-    /// Profile\Words\&lt;the Release&gt;. Only what this launcher pins is
+    /// and its model are about 83 MB, and somebody who never speaks needs
+    /// neither, so the launcher fetches them the first time the talk key is
+    /// held while "Show my voice as words" is on (VoiceWords.cs), and keeps
+    /// them under Profile\Words\&lt;the Release&gt;. Only what this launcher pins is
     /// taken: words.yml builds the engine from launcher\words, checks on
     /// Windows that it turns speech into words, lists every file by sha256 in
     /// words-build.json and puts them on the Release words-&lt;commit&gt;.
@@ -251,7 +251,7 @@ namespace Thornswood
             return to;
         }
 
-        // An engine this launcher no longer pins is 60 MB nobody will use again.
+        // An engine this launcher no longer pins is 83 MB nobody will use again.
         static void Tidy(string home, string keep)
         {
             foreach (string d in Directory.GetDirectories(home)
