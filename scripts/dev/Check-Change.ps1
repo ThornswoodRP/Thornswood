@@ -85,7 +85,7 @@ $script:Laying = $false
 function Restore-LaidTracked {
     if (-not $script:Laying) { return }
     $script:Laying = $false
-    $rec = Join-Path (Join-Path $Repo 'temp') 'content-laid.json'
+    $rec = Join-Path $Repo 'temp/content-laid.json'
     if (-not (Test-Path -LiteralPath $rec)) { return }
     $j = [IO.File]::ReadAllText($rec) | ConvertFrom-Json
     $names = @()
