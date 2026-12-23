@@ -162,12 +162,11 @@ const CRAFT_HEAT = [
   'CraftingBlacksmithForgeSTATIC',
   'CraftingCookingFireSpit',
   // Prefix-start on the four short needles misses these. The shared words are not
-  // at the front (Dawnguard, Dragonborn, NKP, Thornswood), so the full
+  // at the front (Dawnguard, Dragonborn, Thornswood), so the full
   // editor id is the needle and each one still has to exist.
   'DLC1DawnguardCraftingBlackSmithForge',
   'DLC2CraftingBlackSmithForge',
   'DLC2CraftingBlackSmithSkaalForge',
-  'CraftingNKPBlackSmithForge',
   'ThornswoodCraftingCharcoalKilnMarker'
 ];
 

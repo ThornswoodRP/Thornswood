@@ -44,22 +44,6 @@
   "CreatureDialogue": "Creature growls, barks and calls stay. The werewolf voice record keeps its audio but drops Dawnguard's perk milestones."
  },
  "modQuestsStopped": [
-  {"quest": "48bbc2:aaaGraniteHill.esp", "edid": "aaaGraniteHillDungeonQuest"},
-  {"quest": "364757:ElysiumEstate.esp", "edid": "EE_QuestKyne"},
-  {"quest": "37f320:Riften Expansion.esp", "edid": "RTBearheartVampireQuest"},
-  {"quest": "6058:Solitude Arena.esp", "edid": "LSDvaincrelechampion"},
-  {"quest": "a017:Solitude Arena.esp", "edid": "LSDworld"},
-  {"quest": "18431:Solitude Arena.esp", "edid": "FANAdetoi"},
-  {"quest": "1066c3:WindhelmSSE.esp", "edid": "0WHQuestRieklings"},
-  {"quest": "1066c4:WindhelmSSE.esp", "edid": "0WHQuestVampires"},
-  {"quest": "14ec74:WindhelmSSE.esp", "edid": "0WindhelmDialogueGeneral"},
-  {"quest": "1ee2e4:WindhelmSSE.esp", "edid": "0WHQuestTalosIntro"},
-  {"quest": "1f355a:WindhelmSSE.esp", "edid": "0WHQuestPoetry"},
-  {"quest": "29178e:WindhelmSSE.esp", "edid": "0WHQuestFurs"},
-  {"quest": "2c495c:WindhelmSSE.esp", "edid": "0WHQuestBuyHouse"},
-  {"quest": "2ddff3:WindhelmSSE.esp", "edid": "0WindhelmSceneGuardVampireAftermath"},
-  {"quest": "301e05:WindhelmSSE.esp", "edid": "OWindhelmDecorationMurder"},
-  {"quest": "3ec170:WindhelmSSE.esp", "edid": "0WHQuestArenaFightRepeating"},
   {"quest": "8bf:ccBGSSSE001-Fish.esm", "edid": "ccBGSSSE001_DLCDetectionQuest"},
   {"quest": "9d3:ccBGSSSE001-Fish.esm", "edid": "ccBGSSSE001_Start_MQ1"},
   {"quest": "9d4:ccBGSSSE001-Fish.esm", "edid": "ccBGSSSE001_Crab_MQ1"},
@@ -97,13 +81,6 @@
  "questScriptProperties": {
   "why": "Script properties set on a mod quest, each the winning record with only these values added or changed on its script. Skyrim Unbound's start (SkyrimUnboundQuestScript.PrepareForStart, then the inventory module's GivePlayerStuff) runs in each person's own game and hands the new character a random weapon, equipped, and can hand out random spells. The server never gives them, so the weapon hangs on the hip with nothing in the inventory, invisible, and can still be drawn and swung (issue 3101; read by Djinn on 16 Oct 2026 out of the compiled scripts, issue 2039). Patrick, 21 Oct 2026, on the board review (issue 3192): the fix goes in this plugin. It has to be here, not in Thornswood-Content.esp, because Skyrim Unbound.esp loads after the content plugin and its own record would win there.",
   "quests": [
-   {"quest": "bdfb6a:Skyrim Unbound.esp", "edid": "SkyrimUnboundInventory", "script": "SkyrimUnboundModuleInventory",
-    "properties": [
-     {"name": "ChoiceRandomWeapons", "type": "bool", "value": false,
-      "why": "True (the script's default) picks a random weapon and equips it. False takes the weapon only from ChoiceOneHanded, ChoiceOneHandedCombination, ChoiceTwoHanded, ChoiceRanged and ChoiceStaff, which all default to 0, and 0 gives none."},
-     {"name": "ChoiceSpellsMode", "type": "int", "value": 1,
-      "why": "0 (the default) can hand out random spells, more likely when no weapon was given, which would leave the same kind of spell in a hand that only that game knows. 1 returns before any spell is given."}
-    ]}
   ]
  },
  "placeHolds": {
@@ -112,15 +89,11 @@
    {"location": "4c20:Dawnguard.esm", "edid": "DLC1VampireCastleLocation", "place": "Castle Volkihar", "parent": "16770:Skyrim.esm", "parentEdid": "HaafingarHoldLocation", "holdEdid": "HaafingarHoldLocation"},
    {"location": "39aa9:Skyrim.esm", "edid": "NightingaleHallLocation", "place": "Nightingale Hall", "parent": "1676c:Skyrim.esm", "parentEdid": "RiftHoldLocation", "holdEdid": "RiftHoldLocation"},
    {"location": "350bc:Skyrim.esm", "edid": "IronbindBarrowLocation", "place": "Ironbind Barrow", "parent": "1676b:Skyrim.esm", "parentEdid": "WinterholdHoldLocation", "holdEdid": "WinterholdHoldLocation"},
-   {"location": "1b261:The Great City of Solitude.esp", "edid": "JakobsFarmInteriorLocation", "place": "Jakob's House", "parent": "16770:Skyrim.esm", "parentEdid": "HaafingarHoldLocation", "holdEdid": "HaafingarHoldLocation"},
-   {"location": "1b3c9:The Great City of Solitude.esp", "edid": "FrederiksFarmInteriorLocation", "place": "Frederik's House", "parent": "16770:Skyrim.esm", "parentEdid": "HaafingarHoldLocation", "holdEdid": "HaafingarHoldLocation"},
    {"location": "a87a:Dawnguard.esm", "edid": "DLC1DarkfallCaveLocation", "place": "Darkfall Cave", "parent": "16769:Skyrim.esm", "parentEdid": "ReachHoldLocation", "holdEdid": "ReachHoldLocation"},
    {"location": "4c1f:Dawnguard.esm", "edid": "DLC1HunterHQLocation", "place": "Fort Dawnguard's valley", "parent": "1676c:Skyrim.esm", "parentEdid": "RiftHoldLocation", "holdEdid": "RiftHoldLocation"},
    {"location": "19c8e:Dawnguard.esm", "edid": "DLC1DeadDropFallsLocation", "place": "Dead Drop Falls and Dead Drop Mine, caves of Fort Dawnguard's valley", "parent": "4c1f:Dawnguard.esm", "parentEdid": "DLC1HunterHQLocation", "holdEdid": "RiftHoldLocation", "why": "Their doors open onto the valley, and Dawnguard.esm gives their location Tamriel as its parent, not the valley's."}
   ],
   "cells": [
-   {"cell": "1a618:OarsRest.esp", "edid": "ORUtility", "place": "Oar's Rest's utility room", "location": "3740:OarsRest.esp", "locationEdid": "OR_Location_OarsRest", "holdEdid": "FalkreathHoldLocation", "why": "The room has no location of its own. It takes Oar's Rest's, which OarsRest.esp already puts in Falkreath Hold."},
-   {"cell": "660d:Solitude Arena.esp", "edid": "aamaisonchamp", "place": "the Lost Hut", "location": "16769:Skyrim.esm", "locationEdid": "ReachHoldLocation", "holdEdid": "ReachHoldLocation", "why": "The hut has no location of its own and no location of Solitude Arena.esp covers it, so it takes the Reach's own."},
    {"cell": "8e52:Dawnguard.esm", "edid": "DLC1HunterValleyCave01", "place": "Mossy Glen Cave, a cave of Fort Dawnguard's valley", "location": "4c1f:Dawnguard.esm", "locationEdid": "DLC1HunterHQLocation", "holdEdid": "RiftHoldLocation", "why": "The cave has no location of its own. Its doors open onto the valley, so it takes the valley's."}
   ]
  },
@@ -178,7 +151,6 @@
    {"armour": "bfd89:Playable Rieklings.esp", "name": "Riekling Thieves Guild Master's Gauntlets", "keyword": "ArmorMaterialThievesGuildLeader"},
    {"armour": "bfd8c:Playable Rieklings.esp", "name": "Riekling Tsun's Armor", "keyword": "MCE_ArmorMaterialTsun"},
    {"armour": "bfe44:Playable Rieklings.esp", "name": "Riekling Gilded Wristguards", "keyword": "ArmorMaterialLeather"},
-   {"armour": "2ba5f0:WindhelmSSE.esp", "name": "Pelt of Karhu", "keyword": "ArmorMaterialHide"},
    {"armour": "2:cheddars_mashups.esl", "name": "Aspiring Adventurer Garb", "keyword": "ArmorMaterialLeather"},
    {"armour": "9b:cheddars_mashups.esl", "name": "Alik'r Knight", "keyword": "ArmorMaterialSteel"},
    {"armour": "122:cheddars_mashups.esl", "name": "Falkreath Ranger Helmet", "keyword": "ArmorMaterialStormcloak"},
@@ -198,18 +170,12 @@
   "why": "Keep frost resistance on these foods. Remove the original health and stamina recovery so it does not apply alongside Thornswood's food and needs system.",
   "keep": "3eaeb:Skyrim.esm",
   "foods": [
-   {"food": "12010f:WindhelmSSE.esp", "name": "Frostwheat Bread", "remove": "f33cb:Skyrim.esm"},
-   {"food": "12f9c4:WindhelmSSE.esp", "name": "Sack of Frostwheat Flour", "remove": "f33cb:Skyrim.esm"},
-   {"food": "17167b:WindhelmSSE.esp", "name": "Snowberry Juice", "remove": "3eb16:Skyrim.esm"}
   ]
  },
  "recipesHidden": {
   "issue": 4509,
   "why": "Patrick, 9 Nov 2026, option A on the instruments card (issue 4509): the flute, lute and drum people own are Skyrim's own, which cannot be equipped, not PlayFluteLuteDrum.esp's weapons, whose equip and playing are record scripts our client never runs. These three recipes turn Skyrim's instruments into those weapons, and PlayFluteLuteDrum.esp loads after Thornswood-Content.esp, so each is copied here with the condition that is never true, and no bench lists it. The Woodwright makes Skyrim's own three from Thornswood-Content.esp's recipes instead.",
   "recipes": [
-   {"recipe": "1838:PlayFluteLuteDrum.esp", "edid": "RecipeWeaponFlute"},
-   {"recipe": "2de4:PlayFluteLuteDrum.esp", "edid": "RecipeWeaponLute"},
-   {"recipe": "2de5:PlayFluteLuteDrum.esp", "edid": "RecipeWeaponDrum"}
   ]
  },
  "holdOnly": {
@@ -1116,10 +1082,8 @@
    "gate:riften-main",
    "gate:whiterun-main"
   ],
-  "protectedCells": {"19bad4:Skyrim Unbound.esp": "Thornswood's Creation Hall"},
+  "protectedCells": {},
   "protectedDoors": {
-   "8097cf:Skyrim Unbound.esp": "The Creation Hall door",
-   "8097db:Skyrim Unbound.esp": "The Creation Hall door"
   }
  },
  "claimableDoorsUnlocked": {
