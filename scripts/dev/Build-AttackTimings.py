@@ -34,6 +34,12 @@ WHAT IT WRITES.
     hand plays the event alike; speed "weapon" when the clips play at the
     weapon's speed (the seconds are then at speed 1), "clip" when at their
     own.
+    An archer's shot is two more events, with a row for the bow and one for
+    the crossbow where the graph draws them (#10192): the draw
+    (bowAttackStart, crossbowAttackStart), as long as it takes to be drawn,
+    its hit the moment the arrow is in the hand; and attackRelease, its hit
+    the moment the arrow goes. An NPC whose graph has no such rows cannot
+    shoot, and fights with its bow in its hands as before.
   game/data/attack-timings.json, the same with each row's clips, each event
     and hand with no swing and why, and for each race of the load order the
     attacks the engine could pick (as ActionListener's
@@ -201,6 +207,15 @@ def build(store, say):
                 clips[events[key]] = {at.HANDS[h]: r['clips'] for h, r in by_hand.items() if not isinstance(r, str)}
             if missing:
                 untimed[events[key]] = missing
+        for event, by_hand in at.shots(project, top, info['clips']).items():
+            timed = {h: t for h, t in by_hand.items() if not isinstance(t, str)}
+            if timed:
+                rows[event] = {h: at.row(t) for h, t in timed.items()}
+                clips[event] = {h: t['clips'] for h, t in timed.items()}
+            # A graph that draws no such weapon has no shot to time.
+            missing = {h: t for h, t in by_hand.items() if isinstance(t, str) and not t.endswith(' among nothing')}
+            if missing:
+                untimed[event] = missing
         problems += ['%s: %s' % (name, p) for p in project.problems]
         say('%-34s %-48s %3d timed, %3d with a hand untimed' % (name, where['file'], len(rows), len(untimed)))
         if rows:
