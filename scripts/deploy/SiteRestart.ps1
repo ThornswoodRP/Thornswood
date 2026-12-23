@@ -96,7 +96,10 @@ function Restart-ThornswoodSite {
   $held = @(Get-ThornswoodProcessHeld $ids)
   $ThornswoodNotHeld
   Set-ThornswoodHold -Target $Task -Why $Why -By $HoldBy
-  Stop-ScheduledTask -TaskName $Task -EA SilentlyContinue
+  # A refusal is said with Windows' answer; what the task ran is stopped by
+  # id below whatever it said (#9712).
+  try { Stop-ScheduledTask -TaskName $Task -ErrorAction Stop }
+  catch { 'the task ' + $Task + ' would not stop (' + $_.Exception.Message + '); its processes are stopped by id instead' }
   foreach ($p in $held) { 'stopped pid ' + $p.Id }
   Stop-ThornswoodProcessHeld $held
   if ($ThornswoodNotHeld.Count -or $ThornswoodStillRunning.Count) {
@@ -104,7 +107,14 @@ function Restart-ThornswoodSite {
     'SITE DID NOT COME BACK: the old site had not exited, so it was not started again; the watchdog starts it once it has'
     return
   }
-  Start-ScheduledTask -TaskName $Task -EA SilentlyContinue
+  $startWhy = ''
+  try { Start-ScheduledTask -TaskName $Task -ErrorAction Stop }
+  catch { $startWhy = $_.Exception.Message }
+  if ($startWhy) {
+    Clear-ThornswoodHold -Target $Task
+    'SITE DID NOT COME BACK: the task ' + $Task + ' would not start: ' + $startWhy
+    return
+  }
   $until = (Get-Date).AddSeconds($Seconds)
   $code = 0
   $last = 'nothing answered'
