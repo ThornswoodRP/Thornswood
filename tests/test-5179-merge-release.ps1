@@ -668,7 +668,19 @@ try {
     # tag (kept and made only for a Release that is out), and the two
     # Deployments.
     Yes 'the tag is made after the build and before the Release goes out, and five steps wait on it' ($tagStepAt -gt $buildAt -and $publishAt -gt $tagStepAt -and
-        ([regex]::Matches($wf, [regex]::Escape("if: `${{ steps.tagged.outputs.release == 'yes'"))).Count -eq 5 -and $wf.Contains('gh release create $env:TAG --draft --prerelease --verify-tag'))
+        ([regex]::Matches($wf, [regex]::Escape("if: `${{ steps.tagged.outputs.release == 'yes'"))).Count -eq 5)
+    # The Release is tried on a copy of dev while it is a draft (#10109). A
+    # step's if without a status function is success(): every step before it
+    # passed, so a trial that failed leaves the tag and the Release unmade.
+    $draftAt = $wf.IndexOf('- name: Put the Release on a draft'); $trialAt = $wf.IndexOf('- name: Ask the box to try it on a copy of dev (a Deployment to Trial)')
+    $triedAt = $wf.IndexOf('- name: The box tried it (the Deployment''s status)'); $goneAt = $wf.IndexOf('- name: Take away the draft that was not published')
+    Yes 'a Release is put on a draft, tried on a copy of dev, and only then tagged and published (#10109)' ($draftAt -gt $buildAt -and $trialAt -gt $draftAt -and $triedAt -gt $trialAt -and $tagStepAt -gt $triedAt -and
+        $wf.Substring($trialAt, 200).Contains("if: `${{ steps.draft.outputs.id != '' && steps.changed.outputs.dev == 'yes' }}") -and
+        $wf.Substring($triedAt, 200).Contains("if: `${{ steps.trial.outputs.id != '' }}") -and
+        $wf.Substring($tagStepAt, 200).Contains("if: `${{ steps.draft.outputs.id != '' }}") -and
+        $wf.Substring($draftAt, $publishAt - $draftAt) -notmatch 'continue-on-error|always\(\)|failure\(\)|cancelled\(\)')
+    Yes '  and a draft that did not go out is taken away, whatever stopped it' ($goneAt -gt $publishAt -and
+        $wf.Substring($goneAt, 260).Contains("if: `${{ always() && steps.draft.outputs.id != '' && steps.out.outputs.published != 'yes' }}"))
     Yes 'nothing compares this merge''s workflow files with main''s any more' (-not $wf.Contains('.github/workflows/*'))
     Yes 'the run may start another of main''s newest merge' ($wf -match '(?m)^\s+actions: write\s*$' -and $wf -match '(?m)^  workflow_dispatch:\s*$')
     # Both steps run as GitHub runs them, over a stand-in gh that answers
@@ -689,7 +701,7 @@ try {
     }
     $mine = 'a' * 40; $newer = 'b' * 40
     $refusal = 'gh: Resource not accessible by integration (HTTP 403)'
-    function RunStep([string]$Name, [hashtable]$Say) {
+    function RunStep([string]$Name, [hashtable]$Say, [hashtable]$More = @{}) {
         $w = Join-Path $tmp ('gh-step-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)); New-Item -ItemType Directory -Force -Path $w | Out-Null
         $out = Join-Path $w 'output'; $sum = Join-Path $w 'summary'; $log = Join-Path $w 'asked'
         foreach ($f in $out, $sum, $log) { Put $f '' }
@@ -698,7 +710,9 @@ function gh {
   $line = $args -join ' '
   Add-Content -LiteralPath $env:STEP_ASKED -Value $line
   $say = $env:STEP_SAY | ConvertFrom-Json -AsHashtable
-  $key = if ($line -match 'matching-refs/heads/release-build') { 'there' } elseif ($line -match '--method (POST|PATCH)') { 'write' } elseif ($line -match 'commits/main') { 'main' } elseif ($line -match '^workflow run') { 'start' } else { throw "not a call the stand-in knows: $line" }
+  $in = [array]::IndexOf($args, '--input')
+  if ($in -ge 0) { Add-Content -LiteralPath $env:STEP_ASKED -Value ([IO.File]::ReadAllText($args[$in + 1])) }
+  $key = if ($line -match 'matching-refs/heads/release-build') { 'there' } elseif ($line -match '--method DELETE') { 'delete' } elseif ($line -match 'releases/\d+ --jq \.draft') { 'still' } elseif ($line -match '^release upload') { 'upload' } elseif ($line -match '/statuses') { 'status' } elseif ($line -match '--method (POST|PATCH)') { 'write' } elseif ($line -match 'commits/main') { 'main' } elseif ($line -match '^workflow run') { 'start' } else { throw "not a call the stand-in knows: $line" }
   $a = $say[$key]
   if ($null -eq $a) { throw "nobody expected this call: $line" }
   $global:LASTEXITCODE = [int]$a[0]
@@ -708,10 +722,11 @@ function gh {
         $file = Join-Path $w 'step.ps1'
         Put $file ("`$ErrorActionPreference = 'stop'`n" + $gh + "`n" + (StepText $Name) + "`nif ((Test-Path -LiteralPath variable:\LASTEXITCODE)) { exit `$LASTEXITCODE }`n")
         $set = @{ GITHUB_OUTPUT = $out; GITHUB_STEP_SUMMARY = $sum; GITHUB_REPOSITORY = 'O/R'; RELEASE_SHA = $mine; TAG = 'build-1.3.9'; STEP_ASKED = $log; STEP_SAY = ($Say | ConvertTo-Json -Compress) }
+        $set.RUNNER_TEMP = $w; foreach ($k in $More.Keys) { $set[$k] = $More[$k] }
         $old = @{}; foreach ($k in $set.Keys) { $old[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $set[$k]) }
         try { $said = & (Get-Process -Id $PID).Path -NoProfile -command ". '$file'" 2>&1 | Out-String; $code = $LASTEXITCODE }
         finally { foreach ($k in $old.Keys) { [Environment]::SetEnvironmentVariable($k, $old[$k]) } }
-        return [pscustomobject]@{ Code = $code; Said = $said; Out = [IO.File]::ReadAllText($out).Trim(); Asked = [IO.File]::ReadAllText($log) }
+        return [pscustomobject]@{ Code = $code; Said = $said; Out = [IO.File]::ReadAllText($out).Trim(); Sum = [IO.File]::ReadAllText($sum); Asked = [IO.File]::ReadAllText($log) }
     }
     $hold = 'Hold this merge''s workflow files on the branch release-build'
     $r = RunStep $hold @{ there = @(0, 'refs/heads/release-build'); write = @(0, $mine) }
@@ -735,6 +750,43 @@ function gh {
     Yes '  a number a hotfix took starts a run of main''s newest merge and releases nothing' ($r.Code -eq 0 -and $r.Out -ceq 'release=no' -and $r.Asked.Contains('workflow run merge-release.yml'))
     $r = RunStep $put @{ write = @(1, $refusal) }
     Yes '  and any other refusal is an error' ($r.Code -eq 1 -and -not $r.Out -and $r.Said -match 'could not be made on')
+    # The draft, its trial and what becomes of it (#10109).
+    $made = Join-Path $tmp 'made'; New-Item -ItemType Directory -Force -Path (Join-Path $made 'assets') | Out-Null
+    Put (Join-Path $made 'assets' 'manifest.json') '{}'; Put (Join-Path $made 'notes.md') "Fixed ""the"" door`nand a second line"
+    $step = 'Put the Release on a draft'; $env2 = @{ DIR = $made; NOTES = (Join-Path $made 'notes.md') }
+    $r = RunStep $step @{ write = @(0, '77'); upload = @(0, '') } $env2
+    $sent = @($r.Asked -split "`n" | Where-Object { $_.StartsWith('{') })[0] | ConvertFrom-Json
+    Yes ('the draft is a prerelease of this merge, never latest, with the notes as its body and every file on it' + $(if ($r.Code) { ': ' + $r.Said })) ($r.Code -eq 0 -and $r.Out -ceq 'id=77' -and
+        $r.Asked.Contains('api --method POST repos/O/R/releases --input') -and $sent.draft -eq $true -and $sent.prerelease -eq $true -and $sent.make_latest -ceq 'false' -and
+        $sent.tag_name -ceq 'build-1.3.9' -and $sent.target_commitish -ceq $mine -and $sent.body -ceq "Fixed ""the"" door`nand a second line" -and $r.Asked.Contains('release upload build-1.3.9 ') -and $r.Asked.Contains('manifest.json'))
+    $r = RunStep $step @{ write = @(0, '77'); upload = @(1, 'no') } $env2
+    Yes '  one its files could not go on is an error, and is named so it is taken away' ($r.Code -eq 1 -and $r.Out -ceq 'id=77')
+    $r = RunStep $step @{ write = @(1, 'no') } $env2
+    Yes '  and so is one GitHub did not make' ($r.Code -eq 1 -and -not $r.Out)
+    $r = RunStep 'Ask the box to try it on a copy of dev (a Deployment to Trial)' @{ write = @(0, '88') } @{ DRAFT = '77'; PARTS = 'gamemode' }
+    $sent = @($r.Asked -split "`n" | Where-Object { $_.StartsWith('{') })[0] | ConvertFrom-Json
+    Yes ('the trial is a Deployment to Trial that names the draft by its id' + $(if ($r.Code) { ': ' + $r.Said })) ($r.Code -eq 0 -and $r.Out -ceq 'id=88' -and $sent.environment -ceq 'Trial' -and
+        $sent.ref -ceq $mine -and $sent.payload.release -ceq 'build-1.3.9' -and $sent.payload.draft -eq 77 -and $sent.payload.draft -isnot [string] -and -not $sent.production_environment)
+    $tried = 'The box tried it (the Deployment''s status)'
+    function Said([string]$State, [string]$Words) { ConvertTo-Json -Compress -InputObject @([ordered]@{ state = $State; description = $Words; creator = @{ login = 'box' } }) }
+    $r = RunStep $tried @{ status = @(0, (Said 'success' 'build-1.3.9 on a copy of dev: bot pass: 21 of 21 passed')) } @{ ID = '88' }
+    Yes ('  a trial that passed lets the release go on' + $(if ($r.Code) { ': ' + $r.Said })) ($r.Code -eq 0)
+    $r = RunStep $tried @{ status = @(0, (Said 'failure' 'not applied: the bot pass failed at loads: the server ended')) } @{ ID = '88' }
+    Yes '  one that failed stops it, in the box''s own words, and says nothing was published' ($r.Code -eq 1 -and $r.Said.Contains('the bot pass failed at loads: the server ended') -and $r.Said.Contains('nothing of it was published') -and $r.Sum.Contains('did not pass on a copy of dev'))
+    $r = RunStep $tried @{ status = @(0, (Said 'inactive' 'not tried: deployment 89 came after it')) } @{ ID = '88' }
+    Yes '  and so does one the box passed over' ($r.Code -eq 1)
+    $r = RunStep 'Publish the Release' @{ write = @(0, 'build-1.3.9') } @{ DRAFT = '77' }
+    Yes ('the draft that was tried is the one published, as a prerelease, never as latest' + $(if ($r.Code) { ': ' + $r.Said })) ($r.Code -eq 0 -and $r.Out -ceq 'published=yes' -and
+        $r.Asked.Trim() -ceq 'api --method PATCH repos/O/R/releases/77 -F draft=false -F prerelease=true -f make_latest=false --jq .tag_name')
+    $r = RunStep 'Publish the Release' @{ write = @(1, 'no') } @{ DRAFT = '77' }
+    Yes '  and one GitHub did not publish is an error' ($r.Code -eq 1 -and -not $r.Out)
+    $gone = 'Take away the draft that was not published'
+    $r = RunStep $gone @{ still = @(0, 'true'); delete = @(0, '') } @{ DRAFT = '77' }
+    Yes ('the draft that did not go out is deleted by its id' + $(if ($r.Code) { ': ' + $r.Said })) ($r.Code -eq 0 -and $r.Asked.Contains('api --method DELETE repos/O/R/releases/77 --silent'))
+    $r = RunStep $gone @{ still = @(0, 'false') } @{ DRAFT = '77' }
+    Yes '  a Release that is out is never deleted, and that is an error' ($r.Code -eq 1 -and -not $r.Asked.Contains('DELETE'))
+    $r = RunStep $gone @{ still = @(1, 'no') } @{ DRAFT = '77' }
+    Yes '  nor one GitHub says nothing about' ($r.Code -eq 1 -and -not $r.Asked.Contains('DELETE'))
     $notes = $wf.IndexOf('Collect-ReleaseNotes.ps1'); $build = $wf.IndexOf('Build-Launcher.ps1 -Root')
     Yes 'the notes are written before anything is built, and "none" from every pull request is the one line' ($notes -gt 0 -and $build -gt $notes -and $wf.Contains('if ($rc -eq 3)') -and $wf.Contains("QUIET_NOTE: 'Various bug fixes and improvements'"))
     # The notes step itself, run the way GitHub runs a pwsh step: its text
@@ -831,7 +883,6 @@ function gh {
     Yes 'every file of the Release is attested, by a pinned action' ($wf -match 'uses: actions/attest-build-provenance@[0-9a-f]{40} # v' -and $wf.Contains('subject-path: ${{ steps.files.outputs.subjects }}') -and
         $wf -match '(?m)^\s+id-token: write\s*$' -and $wf -match '(?m)^\s+attestations: write\s*$')
     Yes 'a merge that changed nothing publishes nothing' ($wf.Contains("release=") -and ([regex]::Matches($wf, [regex]::Escape("if: `${{ steps.changed.outputs.release == 'yes' }}"))).Count -ge 4)
-    Yes 'the Release is published from a draft, as a prerelease, never as latest, with the notes as its body' ($wf.Contains('--draft --prerelease') -and $wf.Contains('--draft=false') -and $wf.Contains('--latest=false') -and $wf.Contains('--notes-file $env:NOTES'))
     Yes 'the Deployment goes to Dev with the Release''s tag, which the agent applies' ($wf.Contains("environment = 'Dev'") -and $wf.Contains('payload = [ordered]@{ release = $env:TAG }'))
     # The site, the Discord bot and voice (#5190, #5187).
     $appsAt = $wf.IndexOf('- name: Zip the site, the Discord bot and voice'); $stampAt = $wf.IndexOf('- name: Stamp the gamemode and see what changed')

@@ -91,11 +91,14 @@ public static class Program
         {
             agent.Gate = new GatePipe();
             agent.IssuesGh = new GitHub(cfg.Api, cfg.Repo, new AppTokens(cfg.Api, cfg.Repo, cfg.AdminState, http, permissions: AppTokens.IssuesWrite), http);
-            // The content build (#5191) puts what it built on a draft Release,
-            // with a token that may write Contents and nothing else, minted
-            // only when agent.json names it.
+            // Draft Releases, with a token that may write Contents and nothing
+            // else, which GitHub asks of whoever lists or reads one: a merge's
+            // Release is read while it is a draft, to try it (#10109), and the
+            // content build (#5191) puts what it built on one, when agent.json
+            // names it.
+            agent.DraftGh = new GitHub(cfg.Api, cfg.Repo, new AppTokens(cfg.Api, cfg.Repo, cfg.AdminState, http, permissions: AppTokens.ContentsWrite), http);
             if (cfg.Environments.TryGetValue(ContentBuild.Kind, out var ce))
-                agent.Content = new ContentBuild(ce, new GitHub(cfg.Api, cfg.Repo, new AppTokens(cfg.Api, cfg.Repo, cfg.AdminState, http, permissions: AppTokens.ContentsWrite), http), agent.Gate, Path.Combine(cfg.Home, "work"));
+                agent.Content = new ContentBuild(ce, agent.DraftGh, agent.Gate, Path.Combine(cfg.Home, "work"));
         }
 
         switch (verb)

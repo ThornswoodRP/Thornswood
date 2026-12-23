@@ -66,6 +66,7 @@ build** (the engine).
 | Restart notices | Before a server build swap stops a server, the agent leaves a notice the bot posts in #announcements (dev's in #staff-updates), counts down in the game, and waits five minutes on main, one on dev (#5784). It says the box's own restart for Windows updates ahead the same way. See "Restart notices" below. |
 | Launcher and game files | Not the agent's job: every Release carries them (the signed launcher, the game files and the Velopack packages of both, #5179), attested, and each launcher takes its channel's from GitHub (#5608); the agent logs them as left alone. |
 | Bot pass before each dev Deployment | Once `Install-DeployAgent` has set up its task, every Deployment waits on a bot pass on a throwaway copy of dev with the new gamemode (#5196, below). A FAIL fails the Deployment and dev keeps what it runs. A deploy by tag (the gate's `Deploy-Release`, a rollback) does not wait on one. |
+| Bot pass before a Release is published | A merge's Release that changes a part dev runs is tried the same way while it is still a draft, by a Deployment to **Trial** (#10109). merge-release.yml publishes it only on that Deployment's success. See "Tried before it is published" below. |
 | Steps after a deploy | Run by the agent (#5186), once each, after a Deployment of the Release carrying them succeeds: a pull request's file under `deploy/after/` names gate verbs to run and checks for a person in the game, instead of a run note. See "Steps after a deploy" below. merge-release.yml puts them in every Release as the part `after`. |
 | Parity check after a dev Deployment | Run by the agent (#5180): once a dev Deployment is in, it asks the gate for `Check-ProdParity` and opens one issue labelled `parity` for each row to review that has no open issue by the same title. It never puts anything back by itself and never changes how the Deployment went. See "After a dev Deployment" below. |
 
@@ -166,10 +167,13 @@ promoted or older than main. A deploy by tag asks the App for
    ([New-SignedManifest.ps1](../scripts/release/New-SignedManifest.ps1)),
    makes a catalog over the manifest and signs it with ThornswoodRelease
    ([Sign-OnRunner.ps1](../scripts/release/Sign-OnRunner.ps1)), then
-   publishes the Release `build-<date>.<n>` from a draft (Releases here
-   are immutable once published) and makes a Deployment to the environment
-   **Dev** naming it. A merge that changed none of the parts publishes
-   nothing; the workflow's header says how a change is told.
+   puts every file on a draft Release `build-1.3.<n>` and has the agent try
+   that draft on a copy of dev
+   ([Tried before it is published](#tried-before-it-is-published)). Only
+   then does it publish the draft (Releases here are immutable once
+   published) and make a Deployment to the environment **Dev** naming it. A
+   merge that changed none of the parts publishes nothing; the workflow's
+   header says how a change is told.
 3. Within a minute the agent sees the Deployment, marks it in progress, and
    downloads `manifest.json` and `manifest.cat`. The catalog has to pass
    `launcher\app\Signature.cs`, the same check every installed launcher
@@ -420,6 +424,44 @@ a copy of dev that nobody plays on:
    kept as `unnamed`). The newest 30 stay, and of a log past 8 MiB its end.
    `Install-DeployAgent -Status` lists them and `-Status -KeptPass <name>` prints
    one.
+
+### Tried before it is published
+
+Issue #10109. Until 23 Dec 2026 the pass above was the first time any server
+ran with a new Release, and it came once the Release was out: build-1.3.273's
+server ended before its gamemode loaded, dev refused it, and by then the
+Release was published for good and the site and the Discord bot had taken it.
+So a merge's Release is tried first:
+
+- `merge-release.yml` puts the whole signed Release on a draft and makes a
+  Deployment to **Trial** that names it by its tag and the draft's id. A
+  merge that changed only the site or the bot has nothing to try.
+- The agent answers it in dev's own turn, before dev's Deployments. It reads
+  the draft with the token the content build's drafts are put up with, since
+  GitHub shows a draft only to a token that may write Contents, holds it to
+  its signature, manifest and commit as it does any Release, and plays the
+  bot pass above on a copy of dev made for it. Nothing goes in, whatever the
+  pass says. A draft can only be tried: whatever goes on a server is read by
+  its tag, which a draft does not have.
+- On success the workflow makes the tag, publishes that same draft and asks
+  Dev for it. Anything else fails the run with the agent's own words, and the
+  draft is deleted: no tag, no Release, no Deployment to anywhere.
+- A box with no bot pass set up answers a trial with a failure, so with
+  `-NoBotPass` no merge's Release that changes dev goes out.
+
+**A pass is not played twice.** The Deployment to Dev comes a minute or two
+after the trial. The agent makes its copy again, and when that copy is the one
+that passed, file for file by sha256 (the engine, the gamemode and its tables,
+the settings, the data folder, every plugin and archive, and the bot), it
+takes that pass's answer and puts the Release in. When any file is another,
+because dev was changed in between or this is another Release, the log names
+the files that differ and the pass is played. Left out of that comparison are
+the copy's own ports and password, dev's merchant ledger, and what a running
+server writes in its data folder (who is on, for one). What last passed is
+kept in `C:\Thornswood-Agent\state\bot-pass-passed-dev.json`, where the bot
+pass's own task cannot write.
+
+### The bot the pass runs
 
 The bot pass rides in the gamemode Release as a part of its own, `bot`
 (merge-release.yml, `New-SignedManifest.ps1 -BotFiles`), so the bot that
@@ -760,9 +802,10 @@ exists with Patrick as its reviewer, and `-NoMain` turns it off.
   it on the installation. Until then every pass says GitHub gave it no token,
   and nothing is applied. For the parity check's issues it mints a second
   token asking only **Issues: write** (the App holds it), kept apart so the
-  service's own token never carries it. For the content build's draft
-  Releases it mints a third, asking only **Contents: write** (#5191), in
-  the same way.
+  service's own token never carries it. For draft Releases it mints a
+  third, asking only **Contents: write**, in the same way: the content
+  build's, which it puts up (#5191), and a merge's, which it reads to try
+  (#10109).
 - It asks the deploy gate's broker for two verbs after a dev Deployment
   (above), over the pipe the broker lets SYSTEM open. The broker holds each
   line to main's `verbs.json`, as it does a person's.
