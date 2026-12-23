@@ -1,6 +1,8 @@
 'use strict';
 // An actual pre-change target: generic Dungeon + Cave-set metadata must not
 // invalidate accepted work. This uses the unchanged canonical contract module.
+// The target's cap is its tier's today, the designer's 14 (#8887): the quest
+// table and the cast come out of one build, and accepted work saves no cap.
 const assert = require('node:assert/strict');
 const {createKillContracts} = require('../kill-contracts');
 const population = require('../data/npc-population.json');
@@ -25,8 +27,8 @@ delete legacy.leveledBases;
 const authoredSources = {
   '50533': ['b623b','imperial'], '50549': ['b6fcd','imperial'],
   '5054a': ['1e79f','breton'], '5054e': ['b623b','imperial'],
-  '19f3e': ['1e7a4','bear'], '1d219': ['1e7ad','draugr'],
-  '380b3': ['4a59a','draugr'], '380b5': ['567c8','draugr'], '380b7': ['bf7b3','draugr'],
+  '19f3e': ['1e7a4','bear'], '1d219': ['2d1e0','skeleton'],
+  '380b3': ['52543','skeleton'], '380b5': ['524e5','skeleton'], '380b7': ['524e5','skeleton'],
   '33f9f': ['3053f','giant'], '33fa3': ['3053f','giant']
 };
 function legacyBase(ref, base, species) {

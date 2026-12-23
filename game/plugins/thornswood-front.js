@@ -6293,7 +6293,7 @@
   function drawPrompt(row) {
     const sig = row ? (row.n + '|' + row.f + '|' + row.m + '|' + row.y + '|' + (row.s || 0) + '|' + (row.c || '') +
                        '|' + (row.d || 0) + '|' + (row.a ? JSON.stringify(row.a) : '') + '|' + (row.hd || 0) +
-                       '|' + (row.t || 0) + '|' + (row.rb || 0) + '|' + (row.dn || 0) + '|' + (row.ct || 0)) : '';
+                       '|' + (row.t || 0) + '|' + (row.rb || 0) + '|' + (row.dn || 0) + '|' + (row.ct || 0) + '|' + (row.fm || '')) : '';
     if (sig === lookingSig) { return; }
     lookingSig = sig;
     if (!row) {
@@ -6318,6 +6318,13 @@
       '<div style="font-size:26px;color:#efe4cc;margin-bottom:4px">' + escapeHtml(row.n) +
       (row.y ? '<span style="color:#8fb85e;font-size:18px"> &middot; your party</span>' : '') +
       '</div>' +
+      /*
+        Their fame (#8111): the titles a tier 5 clear gave them and their
+        renown, from the server's near list, shown to a stranger too. No
+        markup is let through, the same as the scar.
+      */
+      (row.fm ? '<div style="font-size:16px;color:#d9ab52;margin-bottom:4px;' +
+                'max-width:420px;white-space:normal">' + String(row.fm).replace(/[<>&"]/g, '') + '</div>' : '') +
       /*
         A scar they agreed to (#1383): injury.md, "a line other people can be
         told when they look at you". The server writes it with no markup in
@@ -9401,6 +9408,21 @@
     blanked on 0x14, your own character, so the game never starts them.
     BleedoutStart and BleedoutStop are the script's own and always pass.
 
+    WHAT IS REFUSED IS WHAT LEAVES THE POSE (#9717). The list was the events
+    people had been seen using, and it missed swimming: on Main on 16 Dec a
+    person went down at the edge of the water in Windhelm's sewers, walked
+    in, and SwimStart took the graph to Swim_State; swimStop then took it to
+    Default_State, and they walked about upright until the clock ran out. So
+    the list is now every event the human graph (meshes\actors\character,
+    Skyrim - Animations.bsa, read on the box on 22 Dec) has leading out of
+    BleedOut_State: its parent state machine's transitions from any state
+    and Master_Behavior's above it. Swimming, every jump, fall and landing, a
+    ward break, a horse or a dragon, the scene idles, a feed or a kill move
+    on you, and a werewolf or vampire lord change. Left through on purpose:
+    Ragdoll, RagdollInstant, DeathAnim and Dismount_ATR, the death itself,
+    which arrives while the down is still set; and bleedOut_TransOutEnd,
+    the end of the script's own BleedoutStop.
+
     The blanking is a hook script (#9057), run on the game's own thread, so
     the flag is copied out of sp.storage once a frame in update into
     hooksStorage as tw.heldDown, the number of this down. Each name refused
@@ -9412,7 +9434,13 @@
     game/tests/test-7705-down-way-out.js, which drives it against a fake
     skyrimPlatform. Moving the markers moves the test.
   */
-  const DOWN_REFUSED = /^(stagger|recoil|JumpStandingStart|JumpDirectionalStart|SprintStart|SneakStart|SneakStop|IdleForceDefaultState|IdleStop|IdleStopInstant)/i;
+  const DOWN_REFUSED = new RegExp('^(' + [
+    'stagger', 'recoil', 'WardBreak', 'Jump', 'Swim', 'Horse', 'DragonMount',
+    'SprintStart', 'SneakStart', 'SneakStop',
+    'IdleForceDefaultState', 'IdleStop', 'IdleHandCut', 'IdlePresentSkeletonKey', 'IdleReadElderScroll',
+    'IdleMesmerize', 'IdleWerewolfTransformation', 'IdleVampireLordTransformation', 'IdleWalkingCameraStart',
+    'IdleDLC2TentacleWarpBook', 'pa_', 'KillMove', 'VampireFeedStanding', 'VampireLordChangePlayer', 'DLC01WalkForward'
+  ].join('|') + ')', 'i');
   let heldDown = false;
   let downs = 0;
 

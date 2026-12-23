@@ -78,7 +78,8 @@ anchors, nearest first: the chopping blocks or boats nearest its town (within
 TOWN_REACH), the crop plots nearest its farm, or the labs SITES names. Each is
 a reference of Skyrim's or of a mod in the load order that never moves. For
 each anchor in turn the builder searches round it, every step units out to
-the kind's reach in eight turns of the anchor's own angle, and takes the
+the kind's reach in eight turns of the anchor's own angle (every 15 degrees
+for a lab, which stands against a wall), and takes the
 nearest clear spot, a turn costing as much as 60 units of distance; the first
 anchor with one wins, and the anchors passed over are written down with why.
 When no anchor has a clear spot, the site is left out with every anchor tried
@@ -100,13 +101,16 @@ WHAT HOLDS A SPOT CLEAR, the same measure as the woodworking benches:
   kiln stood in Dawnstar's street). Indoors a lab's back, the side away from
   where its user stands, is against a wall: all along it, 24 units behind,
   there is no navmesh at its floor (#9501: labs stood out in a shop's floor).
+  It is tried every 15 degrees, as the woodworking benches are, since a room's
+  walls run at any angle to its anchor.
 
   Nothing in the way. No furniture, container, door, activator, plant, item
   or small static overlaps it (each one's bounds, turned and scaled as it is
   placed) between 6 and 140 units above its floor, and the nearest is at
   least 30 units away. Nor the place somebody stands at any other furniture,
   the way through a door, a woodworking bench the server stands (#516), a
-  notice board and its drop box (#2516), or another of these stations. Larger
+  notice board and its drop box (#2516), or another of these stations. A
+  cobweb is not in the way: nobody bumps into one. Larger
   statics and anything over 600 units on a side are the navmesh's to answer
   for. Thornswood-Content.esp's own placements of these four stations are not
   obstacles: they are what this places.
@@ -194,6 +198,12 @@ MARGIN = 30.0
 TURN_COST = 60.0
 # The turns tried at each spot, from the anchor's own angle.
 TURNS = (0, 45, 90, 135, 180, 225, 270, 315)
+# A kind that stands against a wall turns by as little as the woodworking
+# benches do: a room's walls run at any angle to the thing it is anchored to
+# (#9902: in eight turns two of the nine shops had no spot).
+WALL_TURNS = tuple(range(0, 360, wb.TURN_STEP))
+# A cobweb hangs in a corner and nobody bumps into it (#9902).
+COBWEB = re.compile('cobweb', re.I)
 CLEAR_BELOW, CLEAR_ABOVE = 6.0, 140.0
 DRY = 8.0
 # A small plant, which a kiln may stand among: a TREE or FLOR record no larger
@@ -220,7 +230,10 @@ BENCH_OUTLINE = (-75.0, -55.0, 85.0, 88.0)
 # and the hive are worked from in front of them. flat: how far the ground may
 # fall across the outline; the kiln's bounds reach 34 units below its origin,
 # so its far side may sink that far. reach: how far from the anchor the
-# search goes. step: how far apart the spots it tries are.
+# search goes. step: how far apart the spots it tries are: 4 for a lab and a
+# soul gem bench, whose furnished rooms have clear floor narrower than 16
+# units of play (#9902: The Hag's Cure's and The White Phial's labs had a
+# clear spot the 16 unit grid stepped over).
 KINDS = {
     'kiln': {'base': 0x1547E, 'edid': 'ThornswoodCraftingCharcoalKilnMarker', 'name': 'charcoal kiln',
              'user': (-35.0, -230.0, 35.0, 8.0), 'flat': 48.0, 'reach': 1600, 'step': 48, 'sample': 32.0, 'plants': True},
@@ -230,9 +243,11 @@ KINDS = {
              'user': (-35.0, -180.0, 35.0, -115.0), 'flat': 40.0, 'reach': 1200, 'step': 32},
     # The lab stands with its back to a wall (#9501): out in a shop's floor
     # it stood where people walk (166 units out from Skyrim's lab in
-    # Dawnstar's Mortar and Pestle, 124 in Morthal's Thaumaturgist's Hut).
+    # Dawnstar's Mortar and Pestle, 124 in Morthal's Thaumaturgist's Hut). Its
+    # floor may rise as much as a woodworking bench's: Elgrim's Elixirs' floor
+    # is 14 to 16 units higher along its walls than in the middle (#9902).
     'lab': {'base': 0x42E69, 'edid': 'ThornswoodCraftingAlchemyWorkbench', 'name': 'alchemy lab',
-            'user': (-35.0, -55.0, 35.0, 8.0), 'flat': 8.0, 'reach': 900, 'step': 16, 'wall': 24.0},
+            'user': (-35.0, -55.0, 35.0, 8.0), 'flat': 16.0, 'reach': 900, 'step': 4, 'wall': 24.0},
     # The well bucket (#1382) is an activator somebody walks up to and
     # presses: they stand in front of it, inside the game's reach of it.
     'well': {'base': 0x18030, 'edid': 'ThornswoodActivatorWellBucket', 'name': 'well bucket',
@@ -269,9 +284,9 @@ KINDS = {
     # the way the smelter's and the lab's were: the cook stands where the lab's
     # user does.
     # The Forsworn's hagraven altar (#8583) is an activator wearing Skyrim's
-    # HagravenDeadSpriggan01, a carcass bound to a pole (bounds x -37 to 17,
-    # y -15 to 15): somebody stands in front of it, inside the game's reach of
-    # it, to press it, as at the study desk.
+    # HagravenBloodbowl01, a stone bowl on a stand of branches (bounds 24 units
+    # each way, 68 tall): somebody stands in front of it, inside the game's
+    # reach of it, to press it, as at the study desk.
     'altar': {'base': 0x18033, 'edid': 'ThornswoodActivatorHagravenAltar', 'name': 'hagraven altar',
               'user': (-30.0, -85.0, 30.0, -25.0), 'flat': 8.0, 'reach': 900, 'step': 16},
     'cook': {'base': 0x1010B3, 'plugin': 'Skyrim.esm', 'edid': 'CraftingCookingPotSm', 'name': 'cooking pot',
@@ -281,7 +296,7 @@ KINDS = {
     # is (Add-ContentRecords.py, THE WARDWEAVER'S SOUL GEMS), so its user stands
     # where the lab's does.
     'gem': {'base': 0x30001, 'edid': 'ThornswoodCraftingSoulGemWorkbench', 'name': 'soul gem bench',
-            'user': (-35.0, -55.0, 35.0, 8.0), 'flat': 8.0, 'reach': 900, 'step': 16},
+            'user': (-35.0, -55.0, 35.0, 8.0), 'flat': 8.0, 'reach': 900, 'step': 4},
 }
 
 RULES = {
@@ -723,6 +738,11 @@ def thing(ref, edid, outline, lo, hi, solid, plant=False, rock=False, into=False
                 plant=plant, rock=rock, into=into)
 
 
+def turns_of(kind, indoors):
+    """The turns a kind is tried in, from its anchor's own angle."""
+    return WALL_TURNS if kind.get('wall') and indoors else TURNS
+
+
 def things_round(world, refs, space, cx, cy, radius, skip):
     """Everything solid near a site, as the bench builder counts it."""
     out = []
@@ -735,6 +755,8 @@ def things_round(world, refs, space, cx, cy, radius, skip):
         if not b or b[0] not in wb.SOLID or b[1] in wb.NOT_SOLID or not b[2]:
             continue
         if b[0] != 'FURN' and (not b[5] or b[5].lower().startswith('markers' + chr(92))):
+            continue
+        if b[0] in ('STAT', 'MSTT') and COBWEB.search(b[1] + ' ' + b[5]):
             continue
         ob = b[2]
         area = (ob[3] - ob[0]) * (ob[4] - ob[1]) * r['scale'] ** 2
@@ -1015,6 +1037,104 @@ def boards_from(gm_text):
     return out
 
 
+# THE NOTICE BOARDS (#6623). The server stands a board at each spot in
+# property.ts's BOARD_SITES (#2516), the points Djinn read off in the game on
+# 22 September; nobody checked them against the ground (property.ts: "The
+# verification is somebody standing on each one, and it is not done"). A
+# tester found Riften's across the walkway. Each board is judged here by the
+# stations' own measure, and the table records what it finds and the nearest
+# spot that is clear. The board is ThornswoodMessageBoard, turned facing + 180
+# so that it faces its reader (boardAngle), which puts its reader on its own
+# +y side; its drop box sits on its shelf, inside its outline. Nothing here
+# moves a board: property.ts does, from this measure.
+BOARD_BASE = 0x593B
+BOARD = {'user': (-35.0, 80.0, 35.0, 140.0), 'flat': 16.0, 'reach': 1600, 'step': 32}
+
+
+def board_sites_from(gm_text):
+    """The notice boards' spots: {town: (space key, [x, y, z], reader's facing)}."""
+    out = {}
+    block = gm_text[gm_text.find('var BOARD_SITES = {'):]
+    block = block[:block.find('};')]
+    for g in re.finditer(r"(\w+):\s*\{ cell: '([0-9a-f]+):([^']+)', pos: \[([^\]]+)\], facing: ([-0-9.]+)", block):
+        out[g.group(1)] = ((g.group(3).lower(), int(g.group(2), 16)), [float(v) for v in g.group(4).split(',')],
+                           float(g.group(5)))
+    return out
+
+
+def street_share(ground, x, y, a, z, box):
+    """How many of the samples under box, turned a at x, y, lie on a preferred
+    path of the navmesh, and how many lie on no navmesh: (on a path, off, samples)."""
+    on = off = n = 0
+    for lx, ly in grid(box[0], box[1], box[2], box[3], SAMPLE):
+        dx, dy = wb.turn_xy(lx, ly, a)
+        g, path = ground.under(x + dx, y + dy, z)
+        n += 1
+        if g is None:
+            off += 1
+        elif path:
+            on += 1
+    return on, off, n
+
+
+def judge_board(town, sp, pos, facing, ob, ground, stuff, water, cell_water=None):
+    """One board: what its spot is now, and the nearest clear one, by the
+    stations' measure with BOARD's reader. cell_water(x, y) gives the water
+    at a spot, or None for the world's."""
+    x, y, z = pos
+    spot = Spot(BOARD, ground, stuff, z, water, True)
+    box = (ob[0], ob[1], ob[3], ob[4])
+
+    def one(px, py, a):
+        if cell_water:
+            w = cell_water(px, py)
+            spot.water = w if w is not None else water
+        got, why = spot.check(px, py, a, ob)
+        if not got:
+            return None, why, None
+        dist, near = spot.nearest(px, py, a, got[0], ob)
+        if near and dist < MARGIN:
+            return None, 'under %d units from %s (%s)' % (MARGIN, near['edid'], near['ref']), None
+        return got, 'clear', ({'edid': near['edid'], 'ref': near['ref'], 'units': round(dist)} if near else None)
+
+    a0 = math.radians(facing + 180.0)
+    got, why, near = one(x, y, a0)
+    b_on, b_off, b_n = street_share(ground, x, y, a0, z, box)
+    r_on, r_off, r_n = street_share(ground, x, y, a0, z, BOARD['user'])
+    row = {'where': town, 'pos': [round(v, 1) for v in pos], 'facing': norm_deg(facing),
+           'asItStands': why, 'boardOnStreet': [b_on, b_n], 'boardOffNavmesh': [b_off, b_n],
+           'readerOnStreet': [r_on, r_n], 'readerOffNavmesh': [r_off, r_n]}
+    if got:
+        row['clear'] = True
+        row['nearest'] = near
+        return row
+    row['clear'] = False
+    reach, step = BOARD['reach'], BOARD['step']
+    tries = []
+    for t in TURNS:
+        for dx in range(-reach, reach + 1, step):
+            for dy in range(-reach, reach + 1, step):
+                d = math.hypot(dx, dy)
+                if 0 < d <= reach or (d == 0 and t):
+                    tries.append((d + (0 if t == 0 else TURN_COST), t, dx, dy))
+    tries.sort()
+    refused = {}
+    for score, t, dx, dy in tries:
+        px, py = x + dx, y + dy
+        g2, w2, n2 = one(px, py, a0 + math.radians(t))
+        if g2:
+            row['nearestClear'] = {'pos': [round(px, 1), round(py, 1), round(g2[0], 1)],
+                                   'facing': norm_deg(facing + t), 'fromSpot': round(math.hypot(dx, dy)),
+                                   'nearest': n2}
+            break
+        k = re.sub(r' \(.*\)$|[-0-9]+', '#', w2) if not w2.startswith('touches') else w2.split(' (')[0]
+        refused[k] = refused.get(k, 0) + 1
+    else:
+        row['nearestClear'] = None
+    row['refusedOnTheWay'] = dict(sorted(refused.items(), key=lambda kv: (-kv[1], kv[0]))[:8])
+    return row
+
+
 def norm_deg(a):
     return round(((a % 360) + 360) % 360, 2)
 
@@ -1150,7 +1270,13 @@ def main():
     CROPS.update(key_of(c) for c in harvests['crops'])
     benches = json.load(io.open(os.path.join(ROOT, 'game', 'data', 'woodworking-benches.json'),
                                 encoding='utf-8'))['benches']
-    boards = boards_from(gamemode_source.built(gamemode_source.SOURCE))
+    gm_text = gamemode_source.built(gamemode_source.SOURCE)
+    boards = boards_from(gm_text)
+    board_sites = board_sites_from(gm_text)
+    if set(board_sites) != set(boards):
+        print('STOP. property.ts\'s BOARD_SITES gives %d boards with a facing and %d in all.'
+              % (len(board_sites), len(boards)))
+        return 1
 
     # Every chopping block, boat and crop plot out of doors, which the rules
     # choose anchors among, and the explicit anchors and points.
@@ -1199,6 +1325,11 @@ def main():
     for site in candidates:
         for k, r in candidates[site]:
             keys.add(k)
+    for sp, pos, _ in board_sites.values():
+        gx, gy = int(pos[0] // 4096), int(pos[1] // 4096)
+        for x in range(gx - 1, gx + 2):
+            for y in range(gy - 1, gy + 2):
+                regions.add((sp, x, y))
     wrecked = sorted(ref for ref, cell in wreckage.items() if key_of(cell) in interiors)
     if wrecked:
         print('STOP. Thornswood-Last.esp places Dwemer wreckage in a room a station is measured in (%s); '
@@ -1336,6 +1467,37 @@ def main():
         print('%d site(s) failed; nothing was written.' % len(fails))
         return 1
 
+    board_base = world.bases.get((OWN, BOARD_BASE))
+    if not board_base or board_base[1] != 'ThornswoodMessageBoard' or not board_base[2]:
+        print('STOP. %x:%s is not ThornswoodMessageBoard with bounds' % (BOARD_BASE, CONTENT))
+        return 1
+    board_rows = {}
+    for town, (sp, pos, facing) in sorted(board_sites.items()):
+        space = ('world', sp)
+        ground = Ground(scan.navms, space, pos[0], pos[1], BOARD['reach'] + 700)
+        stuff = things_round(world, scan.refs, space, pos[0], pos[1], BOARD['reach'] + 900, skip)
+        for v in benches.values():
+            if space == ('world', key_of(v['cell'])):
+                stuff.append(thing('the woodworking bench in ' + v['where'], 'a woodworking bench (#516)',
+                                   wb.rect(v['pos'][0], v['pos'][1], math.radians(v['angle']), BENCH_OUTLINE),
+                                   v['pos'][2] - 20, v['pos'][2] + 150, True))
+        stuff += taken.get(space, [])
+        water = scan.cellinfo.get((b'WRLD', sp), {}).get('water')
+
+        def cell_water(px, py, sp=sp):
+            ck = cell_at(world, sp, px, py)
+            cw = scan.cellinfo.get((b'CELL', ck), {}).get('water') if ck is not None else None
+            return cw if cw is not None and abs(cw) < 1e8 else None
+        row = judge_board(town, sp, pos, facing, board_base[2], ground, stuff, water, cell_water)
+        row['space'] = world.desc(sp)
+        board_rows[town] = row
+        nc = row.get('nearestClear')
+        print('  board %-11s %s; board on the street %d of %d samples, its reader %d of %d%s'
+              % (town, row['asItStands'], row['boardOnStreet'][0], row['boardOnStreet'][1],
+                 row['readerOnStreet'][0], row['readerOnStreet'][1],
+                 '' if row['clear'] else ('; nearest clear spot %s facing %s, %d away' % (nc['pos'], nc['facing'], nc['fromSpot'])
+                                          if nc else '; no clear spot within %d' % BOARD['reach'])))
+
     counts = {}
     for v in rows.values():
         counts[v['kind']] = counts.get(v['kind'], 0) + 1
@@ -1353,7 +1515,8 @@ def main():
                          'amongPlants': bool(k.get('plants')), 'setIntoRock': bool(k.get('embedded'))}
                   for kind, k in KINDS.items()},
         'measure': ('Each station stands at the nearest clear spot to its anchor, tried every step units out to its '
-                    'reach in eight turns of the anchor\'s angle, a turn costing %d units. Its outline and its '
+                    'reach in eight turns of the anchor\'s angle, or every 15 degrees indoors for a lab, whose back '
+                    'is against a wall, a turn costing %d units. Its outline and its '
                     'user\'s place lie on the navmesh, on ground flat to the kind\'s flat and within %d units of the '
                     'anchor\'s height, out of doors above the water and off the navmesh\'s preferred paths (the '
                     'roads and streets), and touch no furniture, container, door, item, '
@@ -1369,6 +1532,12 @@ def main():
         'leftOut': LEFT_OUT,
         'skipped': skipped,
         'sites': rows,
+        'boards': board_rows,
+        'boardMeasure': ('Each notice board of property.ts\'s BOARD_SITES (#2516), judged where it stands by the '
+                         'measure above, its reader standing %g to %g units in front of it, on ground flat to %g; '
+                         'when it is not clear, the nearest clear spot within %d units, tried every %d units in eight '
+                         'turns of its facing. The server stands the boards; this only measures them (#6623).'
+                         % (BOARD['user'][1], BOARD['user'][3], BOARD['flat'], BOARD['reach'], BOARD['step'])),
         'builtAgainst': [{'name': pl.name, 'size': pl.size, 'sha256': pl.sha256}
                          for pl in plugins if pl.name != CONTENT],
     }
@@ -1637,7 +1806,7 @@ def search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip):
     if kind.get('at'):
         # Set at its anchor the one way Skyrim sets it there (a writing chair).
         tries.append((0.0, 0, kind['at'][0], kind['at'][1]))
-    for t in (() if kind.get('at') else TURNS):
+    for t in (() if kind.get('at') else turns_of(kind, space[0] == 'cell')):
         for dx in range(-reach, reach + 1, step):
             for dy in range(-reach, reach + 1, step):
                 d = math.hypot(dx, dy)

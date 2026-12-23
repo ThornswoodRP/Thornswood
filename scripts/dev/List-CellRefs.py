@@ -17,11 +17,13 @@ WHY (#1387). Patrick, 22 October 2026, A: College study is taken at a study
 desk in the College halls. Where a desk can stand in each hall, and which
 desk mesh the game has, are in the plugins, not in this repository: this is
 the measurement the desk's placement starts from. The load order is the one
-the commit records, records/load-order.json, which the servers run (#5191),
-and each plugin is found the way Build-StationSites.py finds it
-(own_plugins.plugin_path: Thornswood's own plugins from game/content). It
-was game/data/last-plugin.json's until #7483: that file is built content,
-out of git since #5191, so on the box, where the gate's List-GameData runs
+--plugins lists, which is the server's own when the gate's List-GameData runs
+this: a server runs the order of its last release, and main's record can
+already be another (#9912). Without --plugins it is the one the commit
+records, records/load-order.json (#5191). Each plugin is found the way
+Build-StationSites.py finds it (own_plugins.plugin_path: Thornswood's own
+plugins from game/content). The order was game/data/last-plugin.json's until
+#7483: that file is built content, out of git since #5191, so on the box, where the gate's List-GameData runs
 this from a commit, it was not there and the lister stopped on
 FileNotFoundError.
 
@@ -121,6 +123,7 @@ def key_of(desc, names=()):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', default=os.environ.get('THORNSWOOD_DATA') or r'C:\Thornswood\Game\Data')
+    ap.add_argument('--plugins', default='', help="the game's plugin list (plugins.txt); the order the commit records without it")
     ap.add_argument('--cell', action='append', default=[], help='an interior cell, as <hex id>:<plugin>')
     ap.add_argument('--bases', default='', help='a regular expression over base records\' EDID')
     ap.add_argument('--near', default='', help='<world hex id>:<plugin>,<x>,<y>,<reach>: references outdoors near a spot')
@@ -143,7 +146,11 @@ def main():
         if not m:
             print('STOP. --near is <world hex id>:<plugin>,<x>,<y>,<reach>, as 1a26f:Skyrim.esm,29255,-1992,2500')
             return 2
-    lo = json.load(io.open(os.path.join(ROOT, 'records', 'load-order.json'), encoding='utf-8'))['loadOrder']
+    if args.plugins:
+        lo = own_plugins.load_order(args.plugins)
+    else:
+        with io.open(os.path.join(ROOT, 'records', 'load-order.json'), encoding='utf-8') as fh:
+            lo = json.load(fh)['loadOrder']
     if args.near:
         near = (key_of(m.group(1), lo), float(m.group(2)), float(m.group(3)), float(m.group(4)), m.group(1))
     order = [(own_plugins.plugin_path(args.data, n), n) for n in lo]

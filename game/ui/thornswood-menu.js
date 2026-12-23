@@ -20,7 +20,7 @@
                     officePage, which thornswood-skills.js hands here.
     XP, Rest        staff's settings (Gamemaster and up), from the server
                     menu block's view (game/gamemode/server-menu.ts).
-    Fishing         Gamemaster and up; comes with the fishing part of the port.
+    Fishing         Gamemaster and up; the spots, and the traps' waters.
     Recipes, Weapon damage, Spell damage
                     admins; each says it needs the engine update first.
 

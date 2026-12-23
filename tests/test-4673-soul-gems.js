@@ -52,13 +52,16 @@ const KEYWORD = 0x5030000;
 const BENCH = 0x5030001;
 const IS_ENCHANTING = 0x0006E2A3;
 const PETTY = 0x2E4E2, LESSER = 0x2E4E4, COMMON = 0x2E4E6, GREATER = 0x2E4F4, GRAND = 0x2E4FC, BLACK = 0x2E500;
-// editor id: [what it makes, the gem two of which make it, its rank]
+const BLACK_FILLED = 0x2E504;
+// editor id: [what it makes, the gem it is made from, its rank, how many of that gem]
 const WANT = {
-  ThornswoodRecipeSoulGemLesser: [LESSER, PETTY, 'novice'],
-  ThornswoodRecipeSoulGemCommon: [COMMON, LESSER, 'advanced'],
-  ThornswoodRecipeSoulGemGreater: [GREATER, COMMON, 'expert'],
-  ThornswoodRecipeSoulGemGrand: [GRAND, GREATER, 'master'],
-  ThornswoodRecipeSoulGemBlack: [BLACK, GRAND, 'master']
+  ThornswoodRecipeSoulGemLesser: [LESSER, PETTY, 'novice', 2],
+  ThornswoodRecipeSoulGemCommon: [COMMON, LESSER, 'advanced', 2],
+  ThornswoodRecipeSoulGemGreater: [GREATER, COMMON, 'expert', 2],
+  ThornswoodRecipeSoulGemGrand: [GRAND, GREATER, 'master', 2],
+  ThornswoodRecipeSoulGemBlack: [BLACK, GRAND, 'master', 2],
+  // #9760: the filled black gem the restored book's top rows ask for.
+  ThornswoodRecipeSoulGemBlackFilled: [BLACK_FILLED, BLACK, 'master', 1]
 };
 
 // The writers' own records and tables, read out by Python.
@@ -97,7 +100,7 @@ const subOf = (rec, tag) => (rec ? rec.sub.filter((s) => s[0] === tag).map((s) =
 const text = (hex) => Buffer.from(hex, 'hex').toString('latin1').replace(/\0$/, '');
 
 // 1. The records.
-yes('1 the writer writes the keyword, the bench and the five gem recipes, and nothing else named for soul gems',
+yes('1 the writer writes the keyword, the bench and the six gem recipes, and nothing else named for soul gems',
   !!got && same(Object.keys(got.mine).sort(),
     ['ThornswoodCraftingSoulGem', 'ThornswoodCraftingSoulGemWorkbench'].concat(Object.keys(WANT)).sort()));
 const kw = one('ThornswoodCraftingSoulGem', 'KYWD');
@@ -113,12 +116,12 @@ yes('1 the bench makes things from a recipe list (WBDT 01) on the enchanting ski
   same(subOf(bench, 'FNPR'), ['01000200']));
 yes('1 the bench carries its own keyword and the enchanter\'s working animation',
   benchKeywords.indexOf(u32(KEYWORD)) >= 0 && benchKeywords.indexOf(u32(IS_ENCHANTING)) >= 0);
-for (const [edid, [out, smaller]] of Object.entries(WANT)) {
+for (const [edid, [out, smaller, , count]] of Object.entries(WANT)) {
   const r = one(edid, 'COBJ');
   yes('1 ' + edid + ' is one COBJ making ' + out.toString(16) + ':Skyrim.esm at the soul gem bench',
     !!r && same(subOf(r, 'CNAM'), [u32(out)]) && same(subOf(r, 'BNAM'), [u32(KEYWORD)]));
-  yes('1 ' + edid + ' takes 2 x ' + smaller.toString(16) + ':Skyrim.esm and makes 1, with no condition hiding it',
-    !!r && same(subOf(r, 'COCT'), [u32(1)]) && same(subOf(r, 'CNTO'), [u32(smaller) + u32(2)]) &&
+  yes('1 ' + edid + ' takes ' + count + ' x ' + smaller.toString(16) + ':Skyrim.esm and makes 1, with no condition hiding it',
+    !!r && same(subOf(r, 'COCT'), [u32(1)]) && same(subOf(r, 'CNTO'), [u32(smaller) + u32(count)]) &&
     same(subOf(r, 'NAM1'), [u16(1)]) && subOf(r, 'CTDA').length === 0);
 }
 
@@ -131,9 +134,9 @@ yes('2 the Enchanter works at the soul gem bench',
 const empty = /\$HALVES_WITH_NO_RECIPES = \[ordered\]@\{([\s\S]*?)\n\}/.exec(table);
 yes('2 the Wardweaver is no longer a half with no recipes', !!empty && empty[1].indexOf('Enchanter/Wardweaver') < 0);
 const owners = JSON.parse(read('records', 'recipe-owners.json'));
-yes('2 records/recipe-owners.json ranks each gem as decided: lesser novice, common advanced, greater expert, grand and black master',
+yes('2 records/recipe-owners.json ranks each gem as decided: lesser novice, common advanced, greater expert, grand, black and filled black master',
   Object.entries(WANT).every(([edid, [, , rank]]) => owners.rank[edid] && owners.rank[edid].Rank === rank &&
-    /#4673/.test(owners.rank[edid].Why)));
+    /#4673|#9760/.test(owners.rank[edid].Why)));
 
 // 3. Where the benches stand.
 const gems = got ? Object.entries(got.sites).filter(([, s]) => s.kind === 'gem') : [];
@@ -156,7 +159,8 @@ yes('4 every record keeps its own form id', !!got && got.ids === got.count);
 yes('4 the plugin\'s description names every record and stays inside its bytes (' + (got ? got.description + ' of ' + got.most : '?') + ')',
   !!got && got.unnamed.length === 0 && got.description <= got.most);
 const waiting = JSON.parse(read('scripts', 'dev', 'Check-Makers.waiting.json')).items;
-yes('4 nothing in Check-Makers.waiting.json waits on #4673', !waiting.some((r) => r.issue === '#4673'));
+yes('4 nothing in Check-Makers.waiting.json waits on #4673, and the filled black gem waits on nothing',
+  !waiting.some((r) => r.issue === '#4673' || r.desc === '2e504:Skyrim.esm'));
 const guides = read('scripts', 'dev', 'Build-ProfessionGuides.js');
 yes('4 the K panel\'s guide and the bench table call it the soul gem bench',
   /\n\s+ThornswoodCraftingSoulGem: 'Soul gem bench',/.test(guides) &&
