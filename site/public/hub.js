@@ -2238,7 +2238,7 @@ function fillRoadmap() {
         return '<button class="btn small' + (act === 'remove' ? ' bad' : '') + '" type="button" data-road="' + act + '" data-name="' + esc(r.name) + '"' +
           (off ? ' aria-disabled="true"' : '') + ' aria-label="' + esc(said + ': ' + r.name) + '">' + words + '</button>';
       };
-      return '<tr>' + cell('Order', String(++n)) + cell('Name', '<b>' + esc(r.name) + '</b>') + cell('Details', esc(r.text)) +
+      return '<tr>' + cell('Order', String(++n)) + cell('Name', '<b>' + esc(r.name) + '</b>' + (r.kind ? '<div class="dim">' + esc(r.kind) + '</div>' : '')) + cell('Details', esc(r.text)) +
         cell('', '<div class="acts">' + b('up', 'Up', 'Move up', !i) + b('down', 'Down', 'Move down', i === rows.length - 1) +
           b('part', 'To ' + roadPart(to), 'Move to ' + roadPart(to)) + b('edit', 'Edit', 'Edit') + b('remove', 'Remove', 'Remove') + '</div>') + '</tr>';
     }).join('')) : none('Nothing here'));
@@ -2295,13 +2295,14 @@ function roadPress(act, name) {
 }
 /* Adds an item (at -1), or changes the one at this place. */
 function roadAsk(key, at) {
-  var had = at < 0 ? { name: '', text: '' } : ROAD.list[key][at];
+  var had = at < 0 ? { name: '', kind: 'Rework / Overhaul / Bug Fixes', text: '' } : ROAD.list[key][at];
   ask({ title: at < 0 ? 'Add to the roadmap' : 'Edit', go: at < 0 ? 'Add' : 'Save', body: '<div class="form">' +
       field('rmname', 'Name', '<input class="in" id="rmname" maxlength="80" value="' + esc(had.name) + '">') +
-      field('rmtext', 'Details', '<input class="in" id="rmtext" maxlength="200" value="' + esc(had.text) + '">') +
+      field('rmkind', 'Kind of work', '<input class="in" id="rmkind" maxlength="60" value="' + esc(had.kind) + '">') +
+      field('rmtext', 'Details', '<textarea class="in" id="rmtext" rows="3" maxlength="300">' + esc(had.text) + '</textarea>') +
       (at < 0 ? field('rmpart', 'Part', picker('rmpart', 'Part', ROAD_PARTS, key)) : '') + '</div>',
     send: function () {
-      var row = { name: el('rmname').value.trim(), text: el('rmtext').value.trim() };
+      var row = { name: el('rmname').value.trim(), kind: el('rmkind').value.trim(), text: el('rmtext').value.trim() };
       if (!row.name) return 'Give it a name.';
       var into = at < 0 ? el('rmpart').value : '';
       return roadSave(function (list) {

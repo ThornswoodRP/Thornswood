@@ -64,7 +64,7 @@ fs.writeFileSync(path.join(dir, 'data', 'from-bot', 'lists.json'), JSON.stringif
 }));
 const FILE = path.join(dir, 'data', 'site', 'roadmap.md');
 fs.mkdirSync(path.dirname(FILE), { recursive: true });
-const START = '# Roadmap\n\n## Working on now\n\n1. **Dungeons** Tiers & loot.\n1. **Combat**\n\n## Later\n\n1. **Farming**\n1. **Classes**\n';
+const START = '# Roadmap\n\n## Working on now\n\n1. **Dungeons** *Rework / Bug Fixes* Tiers & loot.\n1. **Combat**\n\n## Later\n\n1. **Farming**\n1. **Classes**\n';
 fs.writeFileSync(FILE, START);
 
 let srv = null, port = 0;
@@ -114,6 +114,7 @@ async function shown() {
   yes('A it is a list the hub can save again', !checkRoadmap(list).why, checkRoadmap(list).why);
   const order = list.now.concat(list.later).map((r) => r.name);
   yes('A Mages is right after Combat', order.indexOf('Combat') >= 0 && order[order.indexOf('Combat') + 1] === 'Mages', order);
+  yes('A every item says the kind of work it is and what it covers', list.now.concat(list.later).every((r) => r.kind && r.text));
   yes('A nothing on it says "player" or has an em dash', !/player|\u2014/i.test(md));
 
   try {
@@ -122,7 +123,7 @@ async function shown() {
     yes('B the page shows the two parts in order, numbered on through both',
       await shown() === 'Working on now 1: Dungeons, Combat | Later 3: Farming, Classes', await shown());
     const page = (await ask('GET', '/roadmap')).text;
-    yes('B with the words about an item, as text', page.includes('<b>Dungeons</b><span>Tiers &amp; loot.</span>'));
+    yes('B with the words about an item, as text', page.includes('<b>Dungeons</b><em>Rework / Bug Fixes</em><span>Tiers &amp; loot.</span>'));
     yes('B and nothing from GitHub', !/From GitHub|issue board/.test(page));
     const open = await ask('GET', '/api/page/roadmap');
     yes('B /api/page/roadmap hands out the list in the file\'s own shape', open.j.md === START, open.j.md);
@@ -174,6 +175,7 @@ async function shown() {
     const put = (l) => ask('PUT', '/api/roadmap', cookie, { was: is.was, list: l });
     yes('C an item with no name is refused in words', /needs a name/.test((await put({ now: [{ name: ' ' }], later: [] })).j.message));
     yes('C and the same name twice', /on the list already/.test((await put({ now: [{ name: 'A' }], later: [{ name: 'a' }] })).j.message));
+    yes('C and a * in any of its words, which the file could not hold', (await put({ now: [{ name: 'A', text: '*b* c' }], later: [] })).status === 400);
     yes('C and a list with a part missing', (await put({ now: [] })).status === 400);
     yes('C and what is not JSON', (await ask('PUT', '/api/roadmap', cookie, 'not json')).status === 400);
     yes('C nobody signed in reads or saves it', (await ask('GET', '/api/roadmap')).status === 401 && (await ask('PUT', '/api/roadmap', '', { was: is.was, list: is.list })).status === 401);

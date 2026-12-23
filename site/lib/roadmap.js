@@ -34,27 +34,28 @@ const PAGE = path.join(DATA, 'site', 'roadmap.md');
 const HUB = path.join(DATA, 'roadmap.json');
 // The two parts, as the page heads them.
 const PARTS = [['now', 'Working on now'], ['later', 'Later']];
-const NAME_ROOM = 80, TEXT_ROOM = 200, ROWS_ROOM = 60;
+const NAME_ROOM = 80, KIND_ROOM = 60, TEXT_ROOM = 300, ROWS_ROOM = 60;
 
 const hash = (text) => crypto.createHash('sha256').update(text, 'utf8').digest('hex');
 const oneLine = (v) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
 
 /* The list out of roadmap.md: under each part's heading, a numbered line an
-   item, its name in bold and any words about it after it. */
+   item: its name in bold, the kind of work it is in italics (rework, bug
+   fixes), and any words about it. */
 function readRoadmap(md) {
   const list = { now: [], later: [] };
   let into = null;
   for (const line of String(md).split(/\r?\n/)) {
     const h = /^##\s+(.+?)\s*$/.exec(line);
     if (h) { const part = PARTS.find((p) => p[1] === h[1]); into = part ? list[part[0]] : null; continue; }
-    const row = /^\d+\.\s+\*\*(.+?)\*\*\s*(.*)$/.exec(line);
-    if (row && into) into.push({ name: oneLine(row[1]), text: oneLine(row[2]) });
+    const row = /^\d+\.\s+\*\*(.+?)\*\*(?:\s+\*([^*]+)\*)?\s*(.*)$/.exec(line);
+    if (row && into) into.push({ name: oneLine(row[1]), kind: oneLine(row[2]), text: oneLine(row[3]) });
   }
   return list;
 }
 function roadmapMarkdown(list) {
   return '# Roadmap\n' + PARTS.map((p) => '\n## ' + p[1] + '\n\n' +
-    list[p[0]].map((r) => '1. **' + r.name + '**' + (r.text ? ' ' + r.text : '') + '\n').join('')).join('');
+    list[p[0]].map((r) => '1. **' + r.name + '**' + (r.kind ? ' *' + r.kind + '*' : '') + (r.text ? ' ' + r.text : '') + '\n').join('')).join('');
 }
 // Which list this is: a save names the one it was made from.
 function roadmapVersion(list) { return hash(roadmapMarkdown(list)); }
@@ -76,14 +77,15 @@ function checkRoadmap(sent) {
     if (!Array.isArray(rows)) return { why: 'The list has no part named ' + title + '.' };
     if (rows.length > ROWS_ROOM) return { why: title + ' holds ' + ROWS_ROOM + ' at most.' };
     for (const r of rows) {
-      const name = oneLine(r && r.name), text = oneLine(r && r.text);
+      const name = oneLine(r && r.name), kind = oneLine(r && r.kind), text = oneLine(r && r.text);
       if (!name) return { why: 'Every item needs a name.' };
       if (name.length > NAME_ROOM) return { why: 'A name is ' + NAME_ROOM + ' characters at most.' };
+      if (kind.length > KIND_ROOM) return { why: 'A kind of work is ' + KIND_ROOM + ' characters at most.' };
       if (text.length > TEXT_ROOM) return { why: 'Details are ' + TEXT_ROOM + ' characters at most.' };
-      if (name.includes('**')) return { why: 'A name cannot have ** in it.' };
+      if ((name + kind + text).includes('*')) return { why: 'An item cannot have * in it.' };
       if (seen.has(name.toLowerCase())) return { why: name + ' is on the list already.' };
       seen.add(name.toLowerCase());
-      list[key].push({ name, text });
+      list[key].push({ name, kind, text });
     }
   }
   return { list };

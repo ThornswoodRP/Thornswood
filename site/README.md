@@ -230,7 +230,7 @@ reads (#3140; bot/README.md, "The site's known issues"). The roadmap
 (`/roadmap`) is the team's own list (#10150): what is worked on now and what
 comes later, in the order it is planned. It is written in
 `data\site\roadmap.md`, a numbered list under each heading with the name in
-bold and any words about it after it, and an admin changes it at once on the
+bold, the kind of work it is in italics and a few words about it, and an admin changes it at once on the
 hub's Roadmap page, which keeps its list in `data\roadmap.json`. The page
 shows whichever was changed last (`lib\roadmap.js`), so a change to the file
 starts from the list on the page, `md` in `/api/page/roadmap`. `-Password` asks for the new member
