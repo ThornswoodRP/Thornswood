@@ -26,6 +26,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8')).split(CR).join('');
 
@@ -93,7 +94,7 @@ if (listsSrc) {
   try {
     new Function('T', 'mp', 'log', 'globalThis', 'holdsPerk',
       listsSrc + '\nT.MIXTURES = MIXTURES; T.ENCHANTMENTS = ENCHANTMENTS;')(
-      T, { makeProperty: function () {} }, function () {}, {}, function () { return false; });
+      T, standInEngine({ makeProperty: function () {} }), function () {}, {}, function () { return false; });
   } catch (e) { console.log(e); }
 }
 function sameRows(table, rows) {
@@ -162,7 +163,7 @@ function world(state, opts) {
       masterFor: function () { return null; }
     }
   };
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () {},
     get: function (id, prop) {
       if (prop === 'baseDesc') { return 'bench:Test.esp'; }
@@ -178,7 +179,7 @@ function world(state, opts) {
       return d.indexOf(':') === -1 ? 0xff000000 + parseInt(d, 16) : parseInt(d.split(':')[0], 16);
     },
     lookupEspmRecordById: function () { return { record: { editorId: opts.bench || 'AlchemyWorkbench' } }; }
-  };
+  });
   const fn = new Function('globalThis', 'mp', 'log', 'notify', 'say', 'setTimeout', 'creditWork', 'raceGate',
     'idOf', 'addItem', 'wovenMark', 'RANK_LADDER', 'NO_PROFESSION_AT_A_BENCH', 'BENCH_BY_BASE', 'RECIPES_BY_ID',
     'toolGate', 'wearTool', 'toolFor', 'benchToolKey',

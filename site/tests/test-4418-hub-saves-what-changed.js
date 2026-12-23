@@ -9,23 +9,24 @@
   taken out; a test mark wiped other people's marks made meanwhile; and two
   people editing one page lost each other's work.
 
-  This runs the hub's own code (the inbox page and its buttons, saveResult,
-  the page editor), lifted out of site/public/hub.js, against a real copy of
-  the site on a scratch folder, signed in as an admin, with the page opened
-  first from /api/all as the hub opens it. Then something changes on the site
-  while the page is open, and a button on the open page is pressed:
+  This runs the hub (tests/fixtures/hub-page.js) against a real copy of the
+  site on a scratch folder, signed in as an admin, with the page opened first
+  from /api/all as the hub opens it. Then something changes on the site while
+  the page is open, and a button on the open page is pressed:
 
     A. a new report is sent; Not doing this, then Delete, on an older row.
        The new report is still in the inbox, and the button did what it says.
     B. a deletion request is applied as the site starts again; Not doing
        this on the row that went, which the page still shows, then on
        another row. Nothing the request took out comes back.
+  The hub no longer shows test marks or a page editor (#9206), so the site's
+  two doors for them are asked directly:
+
     C. another tester marks a test; a mark on a different test. Both marks
        are kept.
-    D. somebody else saves a page; a save from the page opened before it. It
-       is refused and said, their text is kept, and the text being written is
-       still in the box. Saving again, now that the page knows the newer copy,
-       writes it. A save that names no copy at all is refused.
+    D. somebody else saves a page; a save made from the copy before it. It is
+       refused and said, and their text is kept. Saved again from the newer
+       copy, it is written. A save that names no copy at all is refused.
 
   Nothing leaves this machine. Scratch files go under THORNSWOOD_TEMP when it
   is set. The site takes a free port each time it starts (#1756).
@@ -37,12 +38,11 @@ const fs = require('fs');
 const http = require('http');
 const os = require('os');
 const path = require('path');
-const vm = require('vm');
+const hubPage = require('../../tests/fixtures/hub-page');
 const siteFiles = require('../../tests/site-files');
 
 const ROOT = path.join(__dirname, '..', '..');
 const SITE = path.join(ROOT, 'site', 'server.js');
-const HUB = fs.readFileSync(path.join(ROOT, 'site', 'public', 'hub.js'), 'utf8').split('\r\n').join('\n');
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -121,108 +121,25 @@ const readText = (dir, f) => { try { return fs.readFileSync(path.join(dir, f), '
 const INBOX = 'data/for-bot/inbox.json';
 const rowOf = (dir, id) => readJson(dir, INBOX, []).filter((x) => x && x.id === id)[0];
 
-// ------------------------------------------------------ the hub's own code --
-function fnSource(src, name) {
-  const at = src.indexOf('\nfunction ' + name + '(');
-  if (at < 0) return '';
-  let depth = 0, i = src.indexOf('{', at);
-  for (; i < src.length; i++) {
-    if (src[i] === '{') depth++;
-    else if (src[i] === '}') { depth--; if (depth === 0) break; }
-  }
-  return src.slice(at + 1, i + 1);
-}
-// Whichever of these the hub has: the inbox page, its buttons and how they
-// save, the test marks' save, and the page editor, with the shared readers
-// those saves use to say why the site refused (#4187).
-const LIFTED = ['each', 'siteSaid', 'whyWords', 'notSaved', 'drawInbox', 'saveInbox', 'inboxAct', 'inboxName', 'saveResult', 'drawEdit']
-  .map((n) => fnSource(HUB, n)).filter(Boolean).join('\n');
-yes('the hub has its inbox page, the test marks\' save and the page editor',
-    ['drawInbox', 'saveResult', 'drawEdit'].every((n) => fnSource(HUB, n)));
-
-const pending = [];
-/* Until every request the page started, and what it does with each answer,
-   has finished. */
-async function settle() {
-  for (let i = 0; i < 8; i++) {
-    await Promise.allSettled(pending.slice());
-    await new Promise((r) => setImmediate(r));
-  }
-}
-
-/* One open hub page: its own S, read from /api/all as the hub reads it, and
-   the hub's own functions run on it. Its requests go to the site as the
-   browser would send them, with the admin's cookie and this site's origin. */
+/* One open hub page, whose requests go to the site as the browser would send
+   them, with the admin's cookie and this site's origin. */
 async function openHub(site, who) {
   const cookie = cookieFor(site.secret, ADMIN_D, who);
-  const all = await request(site.port, 'GET', '/api/all', { cookie });
-  const d = all.j || {};
-  const els = {};
-  const page = {
-    buttons: {},
-    _html: '',
-    set innerHTML(v) { this._html = String(v); this.buttons = {}; },
-    get innerHTML() { return this._html; },
-    querySelectorAll(sel) {
-      const m = /^\[data-([a-z]+)\]$/.exec(sel);
-      if (!m) return [];
-      const out = [];
-      const re = new RegExp('data-' + m[1] + '="([^"]*)"', 'g');
-      let x;
-      while ((x = re.exec(this._html))) {
-        const b = { dataset: { [m[1]]: x[1] }, onclick: null, disabled: false, textContent: '' };
-        (this.buttons[m[1]] = this.buttons[m[1]] || {})[x[1]] = b;
-        out.push(b);
-      }
-      return out;
-    }
-  };
-  els.page = page;
-  const said = [];
-  const sandbox = {
-    S: {
-      at: 'tests', editing: false, me: d.me || {},
-      docs: d.docs || {}, docWas: d.docWas || {},
-      results: d.results || {}, inbox: d.inbox || []
-    },
-    el: (id) => els[id] || (els[id] = { id: id, value: '', textContent: '', innerHTML: '', onclick: null }),
-    esc: (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]),
-    head: () => '',
-    draw: () => {},
-    tally: () => {},
-    remember: () => '',
-    saidNow: (t) => { said.push(String(t)); },
-    // Where focus goes and what is said aloud after an inbox button are
-    // test-4421-hub-focus-and-words.js's to check; here they do nothing.
-    inboxFocus: () => {},
-    announce: () => {},
-    confirm: () => true,
-    alert: () => {},
-    api: (p, opts) => {
-      opts = opts || {};
-      const h = { cookie, origin: 'http://127.0.0.1:' + site.port };
-      for (const k of Object.keys(opts.headers || {})) h[k.toLowerCase()] = opts.headers[k];
-      const pr = request(site.port, opts.method || 'GET', p, h, opts.body === undefined ? undefined : String(opts.body))
-        .then((r) => ({
-          ok: r.status >= 200 && r.status < 300, status: r.status,
-          json: () => new Promise((ok, bad) => { try { ok(JSON.parse(r.text)); } catch (e) { bad(e); } }),
-          text: () => Promise.resolve(r.text)
-        }));
-      pending.push(pr);
-      return pr;
-    },
-    JSON, Date, String, Array, Object, Number, Promise
-  };
-  vm.createContext(sandbox);
-  vm.runInContext(LIFTED, sandbox);
-  return { sandbox, page, els, said, run: (code) => vm.runInContext(code, sandbox) };
+  return hubPage({ path: '/inbox', answer: async (p, o) => {
+    const r = await request(site.port, o.method || 'GET', p,
+      Object.assign({ cookie, origin: 'http://127.0.0.1:' + site.port }, o.body ? { 'content-type': 'application/json' } : {}), o.body);
+    let body; try { body = JSON.parse(r.text); } catch (e) { }
+    return r.status ? { status: r.status, body } : 'down';
+  } }).ready();
 }
-/* Presses a button the inbox page drew, by its data- name and the row. */
+/* Presses a button the inbox page drew, by its data- name and the row, on
+   the tab that has it, and says yes to what it asks. */
 function press(hub, kind, id) {
-  hub.run('drawInbox()');
-  const b = (hub.page.buttons[kind] || {})[id];
-  if (!b || typeof b.onclick !== 'function') return false;
-  b.onclick();
+  hub.press('[data-inboxtab="' + ((hub.win.inboxRow(id) || {}).state === 'new' ? 'new' : 'closed') + '"]');
+  const b = hub.one('[data-' + kind + '="' + id + '"]');
+  if (!b) return false;
+  hub.press(b);
+  if (hub.popup()) hub.press('#boxgo');
   return true;
 }
 
@@ -237,19 +154,19 @@ function press(hub, kind, id) {
     ]));
     await start(s);
     const hubA = await openHub(s, 'Aela');
-    yes('the page opened with the one row', hubA.sandbox.S.inbox.length === 1);
+    yes('the page opened with the one row', hubA.win.S.inbox.length === 1);
     let r = await request(s.port, 'POST', '/api/report', { 'content-type': 'application/json', 'x-forwarded-for': '10.44.18.1' },
                           { kind: 'bug', title: 'sent while the page was open' });
     const fresh = () => readJson(s.dir, INBOX, []).filter((x) => x && x.title === 'sent while the page was open')[0];
     yes('a report is sent after the page opened (' + r.status + ')', r.status === 200 && !!fresh());
 
     yes('Not doing this is pressed on the older row', press(hubA, 'dismiss', 'iold'));
-    await settle();
+    await hubA.settle();
     yes('  the older row is marked not doing this', (rowOf(s.dir, 'iold') || {}).state === 'not doing this');
     yes('  and the report sent meanwhile is still in the inbox, still new', !!fresh() && fresh().state === 'new');
 
     yes('Delete is pressed on the older row, from the same page', press(hubA, 'forget', 'iold'));
-    await settle();
+    await hubA.settle();
     yes('  the older row is gone', !rowOf(s.dir, 'iold'));
     yes('  and the report sent meanwhile is still there', !!fresh() && fresh().state === 'new');
     await stop(s);
@@ -262,7 +179,7 @@ function press(hub, kind, id) {
     ]));
     await start(s);
     const hubB = await openHub(s, 'Aela');
-    yes('the page opened with both rows', hubB.sandbox.S.inbox.length === 2);
+    yes('the page opened with both rows', hubB.win.S.inbox.length === 2);
     await stop(s);
     fs.writeFileSync(path.join(s.dir, 'data', 'deletion-requests.json'),
                      JSON.stringify({ people: [{ discordId: BJORN_D, profiles: [2002] }] }));
@@ -271,12 +188,12 @@ function press(hub, kind, id) {
         !rowOf(s.dir, 'ibjorn') && !!rowOf(s.dir, 'iother') && !fs.existsSync(path.join(s.dir, 'data', 'deletion-requests.json')));
 
     yes('Not doing this is pressed on Bjorn\'s row, which the page opened before still shows', press(hubB, 'dismiss', 'ibjorn'));
-    await settle();
+    await hubB.settle();
     yes('  it does not come back', !rowOf(s.dir, 'ibjorn'));
-    yes('  and the page is told it is gone', hubB.said.length > 0 && hubB.said[hubB.said.length - 1] !== 'saved');
+    yes('  and the page says so, and no longer shows it (' + hubB.spoken() + ')', /^Not saved: stuck in a wall\. /.test(hubB.spoken()) && !hubB.one('[data-i="ibjorn"]'));
 
     yes('Not doing this is pressed on the other row, from the same page', press(hubB, 'dismiss', 'iother'));
-    await settle();
+    await hubB.settle();
     yes('  the other row is marked not doing this', (rowOf(s.dir, 'iother') || {}).state === 'not doing this');
     yes('  and Bjorn\'s call for help still does not come back', !rowOf(s.dir, 'ibjorn'));
 
@@ -305,37 +222,26 @@ function press(hub, kind, id) {
 
     // ------------------------------------------------- C. two testers' marks --
     console.log('\nC. two people mark tests from pages open at once:');
-    const tester1 = await openHub(s, 'Aela');
-    const tester2 = await openHub(s, 'Brynja');
-    tester2.run("saveResult('test-two', { status: 'pass', notes: 'fine', by: 'Brynja' }, null)");
-    await settle();
-    yes('the second tester\'s mark is saved', ((readJson(s.dir, 'data/results.json', {}) || {})['test-two'] || {}).status === 'pass');
-    tester1.run("saveResult('test-one', { status: 'fail', notes: 'the door stuck', by: 'Aela' }, null)");
-    await settle();
+    const as = (who) => ({ cookie: cookieFor(s.secret, ADMIN_D, who), origin: 'http://127.0.0.1:' + s.port });
+    r = await request(s.port, 'PUT', '/api/results', as('Brynja'), { id: 'test-two', status: 'pass', notes: 'fine', by: 'Brynja' });
+    yes('the second tester\'s mark is saved', r.status === 200 && ((readJson(s.dir, 'data/results.json', {}) || {})['test-two'] || {}).status === 'pass');
+    r = await request(s.port, 'PUT', '/api/results', as('Aela'), { id: 'test-one', status: 'fail', notes: 'the door stuck', by: 'Aela' });
     const marks = readJson(s.dir, 'data/results.json', {}) || {};
-    yes('the first tester\'s mark, from the page opened before, is saved', (marks['test-one'] || {}).status === 'fail' &&
+    yes('the first tester\'s mark is saved', r.status === 200 && (marks['test-one'] || {}).status === 'fail' &&
         (marks['test-one'] || {}).notes === 'the door stuck');
     yes('  and the second tester\'s mark is kept', (marks['test-two'] || {}).status === 'pass' && (marks['test-two'] || {}).by === 'Brynja');
 
     // ---------------------------------------------- D. two people on one page --
     console.log('\nD. two people edit one page:');
     fs.writeFileSync(path.join(s.dir, 'data', 'tests.md'), 'the first text\n');
-    const ed1 = await openHub(s, 'Aela');
-    const ed2 = await openHub(s, 'Brynja');
-    ed2.run('drawEdit()');
-    ed2.els.ta.value = 'what Brynja wrote\n';
-    ed2.els.save.onclick();
-    await settle();
-    yes('the second editor saves the page', readText(s.dir, 'data/tests.md') === 'what Brynja wrote\n');
-    ed1.run('drawEdit()');
-    ed1.els.ta.value = 'what Aela wrote\n';
-    ed1.els.save.onclick();
-    await settle();
-    yes('a save from the page opened before it does not write over it', readText(s.dir, 'data/tests.md') === 'what Brynja wrote\n');
-    yes('  the page says it did not save', ed1.said.length > 0 && ed1.said[ed1.said.length - 1] !== 'saved');
-    yes('  and what Aela wrote is still in the box', ed1.els.ta.value === 'what Aela wrote\n');
-    ed1.els.save.onclick();
-    await settle();
+    const was = (text) => ({ 'x-thornswood-doc-was': crypto.createHash('sha256').update(text, 'utf8').digest('hex') });
+    const save = (who, from, text) => request(s.port, 'PUT', '/api/doc/tests', Object.assign(as(who), from === null ? {} : was(from)), text);
+    r = await save('Brynja', 'the first text\n', 'what Brynja wrote\n');
+    yes('the second editor saves the page', r.status === 200 && readText(s.dir, 'data/tests.md') === 'what Brynja wrote\n');
+    r = await save('Aela', 'the first text\n', 'what Aela wrote\n');
+    yes('a save from the copy before it does not write over it', readText(s.dir, 'data/tests.md') === 'what Brynja wrote\n');
+    yes('  and the site says it did not save (' + r.status + ')', r.status === 409 && r.j.error === 'changed');
+    await save('Aela', 'what Brynja wrote\n', 'what Aela wrote\n');
     const staleWas = crypto.createHash('sha256').update('the first text\n', 'utf8').digest('hex');
     r = await request(s.port, 'PUT', '/api/doc/tests',
                       { cookie: cookieFor(s.secret, ADMIN_D, 'Aela'), origin: 'http://127.0.0.1:' + s.port, 'x-thornswood-doc-was': staleWas },
@@ -343,7 +249,7 @@ function press(hub, kind, id) {
     yes('two saves from the same starting revision: second save is refused 409 with reload message (#4929)',
         r.status === 409 && r.j && r.j.error === 'changed' && /Somebody saved this page after you opened it/.test(r.j.message));
 
-    yes('saved again, now the page knows the newer copy, it is written', readText(s.dir, 'data/tests.md') === 'what Aela wrote\n');
+    yes('saved again from the newer copy, it is written', readText(s.dir, 'data/tests.md') === 'what Aela wrote\n');
 
     r = await request(s.port, 'PUT', '/api/doc/tests', { cookie: cookieFor(s.secret, ADMIN_D, 'Aela'), origin: 'http://127.0.0.1:' + s.port },
                       'a save that names no copy');

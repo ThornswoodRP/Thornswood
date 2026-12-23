@@ -108,6 +108,7 @@ try {
         commissions: roleStage.commissions,
         stableForm: function (value) { return packIds(mp, value, 'out', 'a merchant trade\'s terms'); },
         suspended: true,
+        salesFile: require('path').join((mp.getServerSettings() || {}).privDir || 'private', 'merchant-sales.json'),
         log: function (line) { log(line); }
       });
     function ready() {
@@ -130,10 +131,20 @@ try {
       key,carry:carried ? populationCarry : null,log,
       staffSettings:cfgNpc});
     current();
+    // #8986, #9000, #9553. The engine swings a server NPC only by the attack
+    // its race's behaviour graph plays: the next swing when that attack is
+    // over, each blow at its hit frame. How long each runs and when it
+    // strikes is read out of the game's animations by the content build
+    // (scripts/dev/Build-AttackTimings.py). A table the engine cannot read
+    // throws here, and the NPCs do not start.
+    mp.setAttackTimings(JSON.stringify(ATTACK_TIMINGS));
+    current();
     // Each step it schedules is counted on the minute line (#385).
     runtime = startSharedNpcServerRuntime(
       mp, {setTimeout:(fn,delay)=>setTimeout(counted('npc '+(fn.npcRuntimeTask||'task'),fn),delay), clearTimeout},
-      Date.now, text=>log(text),population,{suspended:true,key,carry:carried ? runtimeCarry : null});
+      Date.now, text=>log(text),population,{suspended:true,key,carry:carried ? runtimeCarry : null,
+        // How Skyrim places a gate, for one the server has not moved (#9536).
+        startPose:id=>{const poses=globalThis.__thornswoodStartPoses;return poses && poses.startPose ? poses.startPose(id) : '';}});
     ready();
     // Every fallible constructor and initial timer is staged before this commit attempt.
     population.commit();

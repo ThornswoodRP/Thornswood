@@ -39,10 +39,12 @@ const fish = fn("fish"), game = fn("game"), stock = fn("createSharedResourceStoc
 yes("fish(), game() and createSharedResourceStock are in the gamemode", fish && game && stock);
 [["fish", fish], ["game", game]].forEach(function (p) {
   yes(p[0] + "() asks the shared stock for the wait by the reference alone",
-      /stock\.left\(refrId,\s*span\)/.test(p[1]) && /stock\.take\(refrId,\s*span,/.test(p[1]));
+      /stock\.left\(refrId,\s*span\)/.test(p[1]));
   yes(p[0] + "() keeps no wait of its own per person (no cooldownLeft or lastUse)",
       !/cooldownLeft|lastUse|actorId\s*\+\s*['"]:/.test(p[1]));
 });
+yes("game() takes from the same stock; a quest water's take is its quest's (test-merchant-longfin.js, test-merchant-pearl-bed.js)",
+    /stock\.take\(refrId,\s*span,/.test(game));
 yes("the stock keeps readyAt in a property on the reference, which the server saves",
     /makeProperty\(property/.test(stock) && /property\s*=\s*'thornswoodResourceStock'/.test(stock) &&
     /readyAt:deadline/.test(stock));
@@ -59,7 +61,7 @@ function section(page, heading) {
   const next = page.indexOf(" ## ", at + 3);
   return page.slice(at, next < 0 ? page.length : next);
 }
-const fishWait = section(fisher, "How much, and how often");
+const fishWait = section(fisher, "The quest waters");
 const rack = section(hunter, "Hanging game");
 yes("the fisher page keeps the wait on the water, for everyone",
     /kept on the water/.test(fishWait) && /fished for everyone/.test(fishWait));

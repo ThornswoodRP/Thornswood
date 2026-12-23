@@ -114,6 +114,21 @@ for (const [what, change, sw, re] of [
   });
 }
 
+// A mod carried as two files and gone whole (The City of Crossed Daggers and
+// its JK's Skyrim patch, both mod 168629) goes file by file: the plugins of
+// both are going, so neither needs its masters given, whichever comes first.
+yes('a mod carried as two files goes file by file, and the plugins of both are going', () => {
+  for (const first of [true, false]) {
+    const c = base();
+    const city = entry('Riften Expansion', 168629, 713547, ['Riften Expansion.esp']);
+    if (first) c.mods.unshift(city); else c.mods.push(city);
+    c.plugins.push({ name: 'Riften Expansion.esp', enabled: true });
+    const byFile = [{ remove: true, modId: '168629', fileId: '713547', fileExpression: 'RE-713547' }, { remove: true, modId: '168629', fileId: '720464', fileExpression: 'JKP-720464' }];
+    applySwaps(c, [drop, rmW, rmJ].concat(byFile, [masters]));
+    assert.deepEqual(names(c), ['Embers XD.esp', 'Kept.esp']);
+  }
+});
+
 // A mod carried as two files, one of them moving to a new file (Common
 // Clothes: its plugin file moves, its texture file stays): the move names the
 // file it leaves, and only that entry changes.

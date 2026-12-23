@@ -20,55 +20,59 @@ function rig(board){
  return p;
 }
 function type(p,id,value){const f=p.doc.getElementById('ts-board-'+id);assert(f,'field '+id);f.value=value;p.fire(f,'input','');}
+const read=p=>p.press(p.doc.querySelector('[data-read="w4"]'));
 {
  const p=rig();
- test('a wanted poster reads as Wanted with its bounty on the wall',()=>assert(/Wanted/.test(p.doc.body.textContent) && /75 gold bounty/.test(p.doc.body.textContent)));
- test('nobody but a guard is offered Confirm the bounty or Take down on it',()=>{
-  assert(!p.labels().includes('Confirm the bounty'));assert.equal(p.buttons('unpin').length,0);assert.equal(p.buttons('paid').length,0);});
+ test('a wanted poster reads as WANTED with its reward on the wall',()=>{const t=p.doc.querySelector('[data-read="w4"]').textContent;assert(/WANTED/.test(t)&&/75 gold/.test(t));});
+ read(p);
+ test('nobody but a guard is offered Settled or Take it down on it',()=>{
+  assert(!p.labels().includes('Settled'));assert.equal(p.buttons('unpin').length,0);assert.equal(p.buttons('paid').length,0);assert.equal(p.buttons('reopen').length,0);});
+ test('and nobody but a guard is offered Post a bounty',()=>assert.equal(p.doc.querySelector('[data-section="wanted"]'),null));
 }
 {
- const p=rig({wall:[wantedRow({mine:true})]});
- test('the one who put it up gets neither Pay the reward nor Take down on it',()=>{
+ const p=rig({wall:[wantedRow({mine:true})]});read(p);
+ test('the one who put it up gets neither Settled nor Take it down on it',()=>{
   assert.equal(p.buttons('paid').length,0);assert.equal(p.buttons('unpin').length,0);});
 }
 {
- const p=rig({guard:true,bountyGuard:true});
- test('a guard of the hold gets Confirm the bounty and Take down on a taken poster',()=>{
-  assert(p.labels().includes('Confirm the bounty'));assert.equal(p.buttons('unpin').length,1);});
+ const p=rig({guard:true,bountyGuard:true});read(p);
+ test('a guard of the hold gets Settled, Put it back up and Take it down on a taken poster',()=>{
+  assert(p.labels().includes('Settled'));assert.equal(p.buttons('reopen').length,1);assert.equal(p.buttons('unpin').length,1);});
  p.press(p.buttons('paid')[0]);
- test('and Confirm the bounty sends the line that pays it',()=>assert.equal(p.sent[p.sent.length-1],'/job done 4'));
+ test('and Settled sends the line that closes it',()=>assert.equal(p.sent[p.sent.length-1],'/job done 4'));
+ read(p);p.press(p.buttons('reopen')[0]);
+ test('and Put it back up names the board, the paper and when it went up',()=>assert.equal(p.sent[p.sent.length-1],'/board reopen whiterun 4 5'));
+ p.press(p.doc.querySelector('[data-section="bounties"]'));
+ test('Taken bounties lists it with who has it',()=>assert(/Bob/.test(p.doc.querySelector('.sheet').textContent)));
 }
 {
- const p=rig({guard:true,bountyGuard:true,wall:[wantedRow({held:true})]});
- test('a guard who took it is offered no Confirm the bounty on it',()=>assert(!p.labels().includes('Confirm the bounty')));
+ const p=rig({guard:true,bountyGuard:true,wall:[wantedRow({held:true})]});read(p);
+ test('a guard who took it is offered no Settled on it',()=>assert(!p.labels().includes('Settled')));
 }
 {
- const p=rig({guard:true,bountyGuard:false});
- test('the Jarl gets Take down and no Confirm the bounty',()=>{
-  assert.equal(p.buttons('unpin').length,1);assert(!p.labels().includes('Confirm the bounty'));});
+ const p=rig({guard:true,bountyGuard:false});read(p);
+ test('the Jarl gets Take it down and no Settled',()=>{
+  assert.equal(p.buttons('unpin').length,1);assert(!p.labels().includes('Settled'));});
 }
 {
- const p=rig({guard:true,bountyGuard:true,wall:[wantedRow({taken:''})]});
- test('nothing to confirm before anybody has taken it',()=>assert(!p.labels().includes('Confirm the bounty')));
+ const p=rig({guard:true,bountyGuard:true,wall:[wantedRow({taken:''})]});read(p);
+ test('nothing to settle before anybody has taken it',()=>assert(!p.labels().includes('Settled')));
 }
 {
- const p=rig({wall:[]});
- p.press(p.buttons('compose')[0]);
- const wanted=p.buttons('kind').filter(b=>b.getAttribute('data-kind')==='wanted')[0];
- test('Make a post offers Wanted beside Notice and Job',()=>assert(wanted&&wanted.textContent==='Wanted'));
+ const p=rig({wall:[],guard:true});
+ const wanted=p.doc.querySelector('[data-section="wanted"]');
+ test('a guard is offered Post a bounty',()=>assert(wanted&&/Post a bounty/.test(wanted.textContent)));
  p.press(wanted);
- test('and picking it asks for the bounty and says who pays it out',()=>{
-  assert.notEqual(p.doc.getElementById('ts-board-rewardline').style.display,'none');
-  assert(/written bounty is settled in play/.test(p.doc.getElementById('ts-board-cost').textContent));});
- type(p,'title','Wanted: Hjalti');type(p,'text','Took three horses.');type(p,'reward','');
+ test('and it asks for the reward to write on it',()=>assert(/Reward written on it/.test(p.doc.querySelector('.sheet').textContent)));
+ type(p,'title','Hjalti');type(p,'text','Took three horses.');type(p,'reward','');
  const before=p.sent.length;
  p.press(p.buttons('send')[0]);
- test('a bounty left blank sends nothing, and says why',()=>{assert.equal(p.sent.length,before);
-  assert(/A bounty is a whole number of gold/.test(p.doc.getElementById('ts-board-said').textContent));});
- type(p,'reward','75');
+ test('a reward left blank sends nothing, and says why',()=>{assert.equal(p.sent.length,before);
+  assert(/A reward is a whole number of gold/.test(p.doc.getElementById('ts-board-said').textContent));});
+ type(p,'reward','75');type(p,'alive','');
  p.press(p.buttons('send')[0]);
- test('a filled wanted poster sends one post: the kind, the bounty, the title, the words and the board',()=>{
+ test('a filled poster sends one post: the kind, the reward, who, the words, the board and whether alive',()=>{
   const line=p.sent[p.sent.length-1];assert(line.startsWith('/board-post-v1 '));
-  assert.deepEqual(JSON.parse(line.slice('/board-post-v1 '.length)),['wanted',75,'Wanted: Hjalti','Took three horses.','whiterun']);});
+  assert.deepEqual(JSON.parse(line.slice('/board-post-v1 '.length)),['wanted',75,'Hjalti','Took three horses.','whiterun',false]);});
 }
 console.log(pass+' passed, '+fail+' failed');process.exitCode=fail?1:0;

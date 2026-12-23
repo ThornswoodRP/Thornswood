@@ -109,7 +109,7 @@
       if (!pid) { continue; }
       out.push({ pid: pid, name: nameOfActor(a), where: whereOf(a),
                  left: rec.down.held ? rec.down.left : Math.max(0, rec.down.until - now),
-                 held: !!rec.down.held, heldBy: rec.down.held ? rec.down.heldBy : '',
+                 until: rec.down.held ? 0 : rec.down.until, held: !!rec.down.held, heldBy: rec.down.held ? rec.down.heldBy : '',
                  person: !!rec.down.by, by: byWords(rec.down) });
     }
     out.sort(function (a, b) { return a.left - b.left || (a.name < b.name ? -1 : (a.name > b.name ? 1 : 0)); });

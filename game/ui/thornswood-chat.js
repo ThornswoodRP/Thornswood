@@ -74,16 +74,14 @@
     socket.heartbeat.written = Date.now();
   }
 
-  // Colours from the launcher's own palette so the chat looks like the rest of
-  // the build rather than like a web page.
-  var C_NAME = '#c6aa6d';
-  var C_TEXT = '#e8e3d8';
-  var C_SYS  = '#8f8a7d';
-  var C_WARN = '#c98b6b';
-  // An action, /me and /do, and a whisper. Only used while the voice service
-  // has THORNSWOOD_CHAT_RANGE on; see partsFor.
-  var C_ACT   = '#b8a6cf';
-  var C_QUIET = '#b3ada0';
+  // The colours of the approved chat drawing, one for each way of saying a line.
+  var C_NAME  = '#e9d19b';
+  var C_MINE  = '#d8c79a';
+  var C_TEXT  = '#efe4cc';
+  var C_ACT   = '#e6cf9a';
+  var C_QUIET = '#b9b3a6';
+  var C_SHOUT = '#f0c36a';
+  var C_OOC   = '#a9b8c6';
 
   var ws = null;
   var tries = 0;
@@ -93,6 +91,8 @@
   // setName closes a joined socket on purpose. That close is not the server
   // being lost, so neither it nor the welcome after it is said. See setName.
   var renaming = false;
+  // The connection was lost and it was said, so coming back is said too.
+  var lostIt = false;
 
   // One socket, not two.
   //
@@ -212,7 +212,7 @@
   function partsFor(msg) {
     var who = String(msg.name || '').trim() || 'Someone';
     var mine = ME && Number(msg.profileId) === ME;
-    var nc = mine ? '#d8c79a' : C_NAME;
+    var nc = mine ? C_MINE : C_NAME;
     var said = String(msg.text || '');
     var kind = String(msg.kind || '');
     if (kind === 'me') {
@@ -225,12 +225,12 @@
       return [{ text: who + ' whispers: ', color: nc }, { text: said, color: C_QUIET }];
     }
     if (kind === 'shout') {
-      return [{ text: who + ' shouts: ', color: nc }, { text: said, color: C_TEXT }];
+      return [{ text: who + ' shouts: ', color: nc }, { text: said, color: C_SHOUT }];
     }
     if (kind === 'ooc') {
-      return [{ text: '(( ' + who + ': ', color: nc }, { text: said + ' ))', color: C_TEXT }];
+      return [{ text: '(( ' + who + ': ' + said + ' ))', color: C_OOC, tone: 'ooc' }];
     }
-    return [{ text: who + ': ', color: nc }, { text: said, color: C_TEXT }];
+    return [{ text: who + ': ', color: nc }, { text: said, color: C_TEXT, tone: 'local' }];
   }
 
   /*
@@ -247,6 +247,9 @@
     shaded. partsFor never puts a class on a run, and no text can draw a
     frame, so whatever name or words a person picks, their line cannot look
     like this one.
+
+    A party, faction, business or staff line and a roll carry no frame. Their
+    colours are what a person cannot copy: partsFor never uses one of them.
   */
   var SERVER_MARK = 'ts-server';
   function fromServer(msg) {
@@ -265,15 +268,19 @@
     if (!host && lootRows.length) {
       host = document.createElement('div');
       host.id = 'ts-corner-loot';
-      host.style.cssText = 'position:fixed;right:5%;top:9%;max-width:33%;z-index:2147483400;pointer-events:none;font:16px Georgia,serif;text-align:right;color:#efe4cb;text-shadow:1px 1px 3px #000';
+      host.style.cssText = '--p:min(calc(100vw / 1280),calc(100vh / 720));position:fixed;left:calc(28 * var(--p));top:calc(70 * var(--p));max-width:33%;z-index:2147482900;pointer-events:none;display:flex;flex-direction:column;align-items:flex-start;gap:calc(3 * var(--p));font:max(12px,calc(14 * var(--p))) Georgia,serif;color:#efe4cb;text-shadow:0 1px 3px #000';
       document.body.appendChild(host);
     }
     if (host) {
       host.textContent = '';
-      lootRows.forEach(function (row) {
-        var line = document.createElement('div');
-        line.textContent = row.name + ' × ' + row.count;
-        line.style.cssText = 'padding:5px 10px;margin-bottom:3px;background:rgba(14,12,10,.65);border-right:2px solid #c6aa6d';
+      // Newest at the top, each one below it fainter.
+      lootRows.slice().reverse().forEach(function (row, i) {
+        var line = document.createElement('div'), n = document.createElement('span');
+        line.textContent = row.name + ' ';
+        n.textContent = '\u00d7 ' + row.count;
+        n.style.color = '#e9d19b';
+        line.appendChild(n);
+        line.style.cssText = 'padding:calc(3 * var(--p)) calc(14 * var(--p)) calc(3 * var(--p)) calc(10 * var(--p));background:linear-gradient(90deg,rgba(12,10,8,.72),transparent);border-left:2px solid #c6aa6d;opacity:' + Math.max(.28, 1 - i * .18);
         host.appendChild(line);
       });
       host.hidden = !lootRows.length;
@@ -288,6 +295,7 @@
     if (row) {
       row.count += count;
       row.until = now + 6000;
+      lootRows.push(lootRows.splice(lootRows.indexOf(row), 1)[0]);
     } else {
       lootRows.push({name:name, count:count, until:now + 6000});
       if (lootRows.length > 6) lootRows.shift();
@@ -296,20 +304,69 @@
     drawLoot();
   }
 
-  var CHANNEL_COLOURS = { party: '#a6d6ad', staff: '#f2a5a4', faction: '#9fcee9', business: '#b8d59b' };
+  var CHANNEL_COLOURS = { party: '#9fcf92', staff: '#e9a27a', faction: '#c7a3e6', business: '#e8b46a', roll: '#b7d0a0' };
+  // The colours Settings offers to change, as they come.
+  if (chat()) {
+    chat().colours = { local: C_TEXT, party: CHANNEL_COLOURS.party, faction: CHANNEL_COLOURS.faction,
+                       business: CHANNEL_COLOURS.business, ooc: C_OOC, staff: CHANNEL_COLOURS.staff };
+  }
   function privateChannel(msg) {
     var name = String(msg.channel || '');
     return fromServer(msg) && Object.prototype.hasOwnProperty.call(CHANNEL_COLOURS, name) ? name : '';
   }
+  /* The group a faction or business line is for: '[The Bee] Ada: words'. */
+  function groupIn(channel, text) {
+    var m = channel === 'faction' || channel === 'business' ? /^\[([^\]]+)\] /.exec(String(text || '')) : null;
+    return m ? m[1] : '';
+  }
   function serverParts(msg) {
-    var channel = privateChannel(msg);
-    if (channel) {
-      var text = String(msg.text || '').replace(channel === 'staff' ? /^\[staff\]\s*/i : /^$/, '');
-      return [{ text: channel.charAt(0).toUpperCase() + channel.slice(1), color: CHANNEL_COLOURS[channel], type: [SERVER_MARK] },
-              { text: ' ' + text, color: CHANNEL_COLOURS[channel] }];
+    var channel = privateChannel(msg), text = String(msg.text || '');
+    if (channel === 'party') {
+      var cut = text.indexOf(': ');
+      return [{ text: '[Party] ' + (cut < 0 ? '' : text.slice(0, cut + 2)), color: CHANNEL_COLOURS.party, tone: 'party' },
+              { text: cut < 0 ? text : text.slice(cut + 2), color: C_TEXT }];
     }
+    if (channel) { return [{ text: text, color: CHANNEL_COLOURS[channel], tone: channel }]; }
     return [{ text: 'Thornswood', color: C_NAME, type: [SERVER_MARK] },
-            { text: ' ' + String(msg.text || ''), color: C_TEXT }];
+            { text: ' ' + text, color: C_TEXT }];
+  }
+
+  /* The factions, courts and businesses this character is in and may read,
+     from the Office pages' view: the chat's tabs and the channel label's
+     menu. A row marked staff is one they are not in. */
+  function groups() {
+    var kit = window.thornswoodMenuKit, v = kit && kit.state.groups;
+    if (!v) return [];
+    return v.rows.filter(function (b) { return b.read && !b.staff && b.name; })
+      .map(function (b) { return { kind: b.kind === 'business' ? 'business' : 'faction', name: String(b.name) }; });
+  }
+
+  /* When a staff silence on this character ends, for the channel label. */
+  var hushUntil = 0;
+
+  /*
+    WHAT IS WAITING TO GO. A line typed while the chat is down is shown in the
+    box at once, dim and marked, as it will read when it is sent, and goes from
+    there when it is. What a key or a button sent is not shown: it is not a
+    line anybody wrote.
+  */
+  var SAID_AS = { me: 'me', 'do': 'do', w: 'whisper', whisper: 'whisper', s: 'shout', shout: 'shout',
+                  y: 'shout', yell: 'shout', ooc: 'ooc', o: 'ooc' };
+  function heldParts(text) {
+    var m = /^\/(\S+)\s*([\s\S]*)$/.exec(text);
+    if (!m) { return partsFor({ name: NAME, profileId: ME, text: text }); }
+    var word = m[1].toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(SAID_AS, word)) {
+      return partsFor({ name: NAME, profileId: ME, kind: SAID_AS[word], text: m[2] });
+    }
+    if (word === 'p') { return serverParts({ channel: 'party', text: NAME + ': ' + m[2] }); }
+    return [{ text: text, color: C_QUIET }];
+  }
+  function showWaiting() {
+    var c = chat();
+    if (!c || !c.waiting) return;
+    c.waiting(queue.filter(function (item) { return item.told && !item.press; })
+      .map(function (item) { return heldParts(item.text); }));
   }
 
   /* The one line above a head. Your own uses the local character, because
@@ -356,9 +413,9 @@
     sayCaptions();
   }
 
-  function note(text, color) {
+  function note(text) {
     var c = chat();
-    if (c) c.add([{ text: text, color: color || C_SYS }], 'plain');
+    if (c) c.add(serverParts({ text: text }), 'plain');
   }
 
   /*
@@ -384,8 +441,8 @@
   }
 
   function connect() {
-    if (!HOST) { note('No server address, so the chat is off.', C_WARN); return; }
-    if (!url()) { note('No secure address for the chat from the launcher, so the chat is off.', C_WARN); return; }
+    if (!HOST) { note('No server address, so the chat is off.'); return; }
+    if (!url()) { note('No secure address for the chat from the launcher, so the chat is off.'); return; }
     if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
 
     if (!TOKEN) {
@@ -444,8 +501,8 @@
         // A new connection is a profile the service knows nothing of.
         captionSaid = '';
         sayCaptions();
-        if (!renaming) note('Chat is on. Press enter to talk.', C_SYS);
-        renaming = false;
+        var wasLost = lostIt;
+        renaming = lostIt = false;
         // Anything typed while the socket was down goes now rather than being
         // lost, which is what an unacknowledged send would have been, unless
         // it has waited too long to mean what it meant (HELD_MS, #4884).
@@ -456,9 +513,11 @@
           try { sendFrame(ws, chatFrame(item)); }
           catch (e) { break; }
         }
-        unsent(stale, function (n) {
-          return 'Chat was off for more than ' + (HELD_MS / 1000) + ' seconds, so ' + waiting(n) + ' not sent.';
+        showWaiting();
+        var told = unsent(stale, function (n) {
+          return waiting(n) + ' not sent: older than ' + (HELD_MS / 1000) + ' seconds.';
         });
+        if (wasLost && !told) note('Chat is back.');
         return;
       }
 
@@ -490,6 +549,9 @@
 
       // Anything that is not chat belongs to whoever else is on this socket,
       // and what voice needs is kept until it is on (keep).
+      if (msg.t === 'hush' && ME && Number(msg.profileId) === ME) {
+        hushUntil = msg.on ? Date.now() + (Number(msg.remainingMs) || 0) : 0;
+      }
       if (msg.t !== 'chat') { keep(msg); fanout(msg); return; }
 
       /*
@@ -528,7 +590,8 @@
         showHead(msg);
         var c = chat();
         if (!c) return;
-        c.add(fromServer(msg) ? serverParts(msg) : partsFor(msg), privateChannel(msg) || 'plain');
+        var channel = privateChannel(msg);
+        c.add(fromServer(msg) ? serverParts(msg) : partsFor(msg), channel || 'plain', groupIn(channel, msg.text));
         return;
       }
 
@@ -566,7 +629,7 @@
 
   /* The socket is gone, however it went. */
   function lost() {
-    if (joined && !renaming) note('Chat lost the server. Trying again.', C_WARN);
+    if (joined && !renaming) { lostIt = true; note('Chat lost its connection. Lines wait until it is back.'); }
     joined = false;
     peerId = 0;
     forget();
@@ -714,9 +777,10 @@
   function unsent(items, why) {
     var told = 0;
     for (var i = 0; i < items.length; i++) { if (items[i].told) told++; }
-    if (!items.length) return;
+    if (!items.length) return 0;
     console.log('[chat] ' + items.length + ' waiting lines not sent, ' + told + ' of them told as queued: ' + why(items.length));
-    if (told) note(why(told), C_WARN);
+    if (told) note(why(told));
+    return told;
   }
   function waiting(n) { return n + (n === 1 ? ' waiting line was' : ' waiting lines were'); }
 
@@ -750,6 +814,8 @@
     every caller to one of the three.
   */
   function send(text, press, notice, since) {
+    // Nothing is said while a staff member watches somebody (#9307).
+    if (window.thornswoodMenu && window.thornswoodMenu.isObserving && window.thornswoodMenu.isObserving()) return false;
     text = String(text == null ? '' : text).trim();
     if (!text) return false;
 
@@ -757,8 +823,8 @@
     if (dice) {
       var spec = rollOf(dice[2]);
       if (!spec) {
-        note('The number is the sides: /roll 20, /roll 1000, or /roll 6x3 (also /roll 3d6) for three of them. ' +
-             'Whole numbers, 1 to ' + MAX_SIDES + ', up to ' + MAX_DICE + ' dice.', C_WARN);
+        note(/^[\dx*d]+$/i.test(dice[2].replace(/\s+/g, ''))
+          ? 'Up to ' + MAX_SIDES + ' sides and ' + MAX_DICE + ' dice.' : '/roll 20, /roll 6x3 or /roll 3d6.');
         return false;
       }
       // The command, not the answer. See the note over ROLL.
@@ -776,7 +842,7 @@
       catch (e) { }
     }
     if (press && text.indexOf('/request-answer-v1 ') === 0) {
-      if (notice) note('The request could not be sent. Check your connection and try again.', C_WARN);
+      if (notice) note('The request could not be sent. Check your connection and try again.');
       return false;
     }
     // Held rather than dropped, and capped so a long outage does not grow
@@ -785,8 +851,9 @@
     if (queue.length > 20) {
       queue.shift();
       // Even a quiet internal send can displace something somebody typed.
-      note('Chat queue is full. The oldest waiting line was removed. This one is queued.', C_WARN);
-    } else if (notice) note('Not connected yet, that is queued.', C_WARN);
+      note('Chat is not connected. The oldest waiting line was removed and this one is queued.');
+    } else if (notice && press) note('Chat is not connected. That is queued.');
+    showWaiting();
     return false;
   }
 
@@ -852,6 +919,12 @@
 
     /** The service's id for this connection, 0 until the welcome arrives. */
     peer: function () { return peerId; },
+
+    /** The groups whose lines this character reads, for the box's tabs. */
+    groups: groups,
+
+    /** Milliseconds left of a staff silence on this character, or 0. */
+    silenced: function () { return Math.max(0, hushUntil - Date.now()); },
 
     isUp: function () { return !!(ws && ws.readyState === 1 && joined); },
 
@@ -929,6 +1002,9 @@
       unsent(left, function (n) {
         return waiting(n) + ' from the character you left, so not sent.';
       });
+      showWaiting();
+      hushUntil = 0;
+      lostIt = false;
       // A token for the character this was is no use to the next one.
       TOKEN = '';
       t = String(t || '');

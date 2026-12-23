@@ -41,7 +41,7 @@ The offering references are `1a684:Skyrim.esm` (base `13b9c:Skyrim.esm`,
 book hold `whiterun`) and `1e7d6:Skyrim.esm` (base `1e7d5:Skyrim.esm`,
 book hold `winterhold`). These are exact retained roster bindings. The
 Advanced offers bind
-`31efc3:Riften Expansion.esp` (base `1d0769:Riften Expansion.esp`, book hold
+`4e0b3:Skyrim.esm` (base `136c5:Skyrim.esm`, book hold
 `riften`) and `1a672:Skyrim.esm` (base `13ba1:Skyrim.esm`, book hold
 `whiterun`), respectively. Their saved profession gates require Advanced
 Warrior or Mage standing. Neither is Master work or needs a Master half or
@@ -54,19 +54,22 @@ original four scenes.
 
 | Standing | Merchant | Work |
 | --- | --- | --- |
-| Bulwark | Whiterun Smith | Two mudcrabs in Whiterun Sewers |
+| Bulwark | Whiterun Smith | Two skeletons in Broken Fang Cave |
 | Berserker | Riften Smith | Two skeevers in the Ratway |
 | Destruction | Winterhold Enchanter | Two spiders in the Midden Dark |
 | Restoration | Whiterun Enchanter | One skeleton in Whiterun Catacombs |
 | Alteration | Windhelm Enchanter | Two mudcrabs at Mara's Eye Pond |
 | Conjuration | Dawnstar Enchanter | One wolf outside Shrouded Grove |
-| Illusion | Solitude Enchanter | Two skeevers in Solitude Sewers |
+| Illusion | Solitude Enchanter | Two wolves in Pinemoon Cave |
 
 ## Targets and their existing returns
 
-The target data copies the retained placements in `npc-population.json`.
+The target data copies the retained placements in `npc-population.json` as they
+were when the job was published. Who the target is and where it stands must stay
+so. Its tier, its leash and its return are whatever the cast says today: when a
+place gets a dungeon tier they move, and the job follows them.
 No new actor, extra harvest, equipment grant or changed return rate is added.
-Source positions and normal leashes are recorded in the JSON.
+Source positions and the leashes of that day are recorded in the JSON.
 
 | Target | Exact reference and base | Runtime place | Source position | Normal leash | Existing return |
 | --- | --- | --- | --- | ---: | --- |
@@ -89,7 +92,7 @@ of combat balance for the quest rank. No connected balance test ran.
 Population location identifiers such as `19295:Skyrim.esm` identify a named
 place; they are not the runtime cell or worldspace. The future adapter must
 use the actual cell/world, exact reference and base, current life and body
-identity, species, authored leash, kill attribution and original conversation
+identity, species, the leash the cast has, kill attribution and original conversation
 and transaction fences. A similarly named bandit or skeever elsewhere does
 not count. Existing camp difficulty and animal habitat remain unchanged.
 
@@ -192,7 +195,7 @@ buy table. That does not grant legacy supply or commission permission.
 | --- | --- | --- | --- | --- |
 | Straps for the forge | Whiterun Smith `1a67c:Skyrim.esm` | Platewright | 6 Leather `db5d2:Skyrim.esm` | `1033de:Skyrim.esm` |
 | Arrows for the hunt | Rift Woodworker `19dd0:Skyrim.esm` | Woodwright | 24 Iron Arrows `1397d:Skyrim.esm` | `b64f:Dawnguard.esm` |
-| Thread for mourning cloth | Falkreath Tailor `1939ba:aaaGraniteHill.esp` | Haberdasher | 4 Thread `6ce001:Update.esm` | `84a:MoreCraftableEquipment.esp` |
+| Thread for mourning cloth | Falkreath Tailor `19819:Skyrim.esm` | Haberdasher | 4 Thread `6ce001:Update.esm` | `84a:MoreCraftableEquipment.esp` |
 | A supper for the docks | Haafingar Cook `198a0:Skyrim.esm` | Hearthcook | 2 Salmon Steak `64b3b:Skyrim.esm` | `f4310:Skyrim.esm` |
 | Poultices for the marsh road | Hjaalmarch Alchemist `1aa61:Skyrim.esm` | Physicker | 2 Poultice `154c2:Thornswood-Content.esp` | `154c6:Thornswood-Content.esp` |
 
@@ -204,7 +207,7 @@ the customer need not be a Smith, Woodworker, Tailor or Cook.
 | --- | --- | --- | --- | --- |
 | A spare pick for the mine | Whiterun Smith `1a67c:Skyrim.esm` | Novice Miner | 1 Pickaxe `e3c16:Skyrim.esm` | `1548d:Thornswood-Content.esp` |
 | A spare pole for the lake | Rift Woodworker `19dd0:Skyrim.esm` | Novice Fisher | 1 Crude Fishing Pole `15498:Thornswood-Content.esp` | `1549c:Thornswood-Content.esp` |
-| Boots for the trail | Falkreath Tailor `1939ba:aaaGraniteHill.esp` | Novice Hunter | 1 Boots `d1921:Skyrim.esm` | `928:MoreCraftableEquipment.esp` |
+| Boots for the trail | Falkreath Tailor `19819:Skyrim.esm` | Novice Hunter | 1 Boots `d1921:Skyrim.esm` | `928:MoreCraftableEquipment.esp` |
 | Soup for the field hands | Haafingar Cook `198a0:Skyrim.esm` | Novice Farmer | 2 Potato Soup `353d:HearthFires.esm` | `3542:HearthFires.esm` |
 | Cotton for marsh-road dressings | Hjaalmarch Alchemist `1aa61:Skyrim.esm` | Novice Gatherer | 3 Tundra Cotton `3f7f8:Skyrim.esm` | Harvest `bb947:Skyrim.esm`, no crafting recipe |
 

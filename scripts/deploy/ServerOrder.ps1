@@ -124,6 +124,37 @@ function Get-ThornswoodLightTest([string[]]$Paths, [string]$Record) {
     return { param($n) [bool]$light[$n] }.GetNewClosure()
 }
 
+# WHERE A NEW CHARACTER FIRST STANDS: the creation cellar, a copy of the
+# Frozen Hearth's cellar that Thornswood-Content.esp holds since Skyrim
+# Unbound left (Patrick, 20 Dec 2026), on the spot game\data\chargen.json
+# "hall" names (tests\test-creation-cellar.js holds the two to each other).
+# The start point is the whole of it, written over whatever was there: a
+# form id is the plugin's full index times 0x01000000 plus the cell's own id,
+# so the index is the load order's and the rest is this. $Index is
+# Get-ThornswoodFullIndex's for Thornswood-Content.esp. Self-contained, as
+# Deploy-DevGamemode.ps1 sends its text to the box.
+function Get-ThornswoodCreationStart([int]$Index) {
+    return [pscustomobject]@{
+        pos = @(1568, -224, 0)
+        worldOrCell = ('0x{0:X8}' -f (([int64]$Index * 0x01000000) + 0x2A000))
+        angleZ = 180
+    }
+}
+
+# Whether a startPoints entry is that start, read back from settings JSON.
+function Test-ThornswoodCreationStart($Point, [int]$Index) {
+    if ($null -eq $Point -or $Index -lt 0) { return $false }
+    $want = Get-ThornswoodCreationStart $Index
+    $raw = ([string]$Point.worldOrCell).Trim()
+    $have = -1
+    if ($raw -match '^0[xX][0-9a-fA-F]+$') { $have = [Convert]::ToInt64($raw.Substring(2), 16) }
+    elseif ($raw -match '^[0-9]+$') { $have = [int64]$raw }
+    $pos = @($Point.pos)
+    return ($have -eq [Convert]::ToInt64($want.worldOrCell.Substring(2), 16)) -and $pos.Count -eq 3 -and
+        [double]$pos[0] -eq 1568 -and [double]$pos[1] -eq -224 -and [double]$pos[2] -eq 0 -and
+        [double]$Point.angleZ -eq 180
+}
+
 # A plugin's index among the full plugins of a load order, the index the
 # engine puts in a full form id's top byte, or -1 when it is not there or is
 # light. $IsLight takes a name.

@@ -48,6 +48,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -190,8 +191,11 @@ namespace Thornswood
             return SignInOnLoopbackPort(open, wait, Port);
         }
 
-        // The harness shares its stand-in's ephemeral port. Normal sign-in
-        // always listens on the port registered with Nexus.
+        // Listens on 127.0.0.1:port, 0 for a port the system picks, which a
+        // harness asks for so nothing else can take the port before the
+        // listener holds it (#9106). Normal sign in always listens on the
+        // port registered with Nexus. A TcpListener, not an HttpListener,
+        // because an HttpListener cannot listen on a port the system picks.
         internal static Account SignInOnLoopbackPort(Action<string> open, TimeSpan wait, int port)
         {
             if (string.IsNullOrEmpty(ClientId))
@@ -200,13 +204,12 @@ namespace Thornswood
             string challenge = Url64(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
             string state = Url64(RandomNumberGenerator.GetBytes(24));
 
-            string callback = CallbackAddress(port);
-            var listener = new HttpListener();
-            listener.Prefixes.Add(callback + "/");
+            var listener = new TcpListener(IPAddress.Loopback, port);
             try { listener.Start(); }
             catch (Exception ex) { throw new ModlistStop("The Nexus sign in could not wait for Nexus's answer: " + Failure.Why("Nexus.SignIn, listen", ex, "port " + port) + "."); }
             try
             {
+                string callback = CallbackAddress(((IPEndPoint)listener.LocalEndpoint).Port);
                 string page = Users + "/oauth/authorize?response_type=code" +
                               "&client_id=" + Uri.EscapeDataString(ClientId) +
                               "&redirect_uri=" + Uri.EscapeDataString(callback) +
@@ -224,52 +227,101 @@ namespace Thornswood
             }
             finally
             {
-                try { listener.Stop(); listener.Close(); }
+                try { listener.Stop(); }
                 catch (Exception ex) { Swallow.Note("Nexus.SignIn, stop listening", ex); }
             }
+        }
+
+        // What the browser asked for: the path and the query's fields.
+        sealed class Asked
+        {
+            public string Path = "";
+            public readonly Dictionary<string, string> Query = new Dictionary<string, string>(StringComparer.Ordinal);
+            public string Get(string name) { string v; return Query.TryGetValue(name, out v) ? v : null; }
+        }
+
+        // The request line of one HTTP request, its headers read and dropped.
+        // Null when it is not a request this can read.
+        static Asked ReadAsked(Stream s)
+        {
+            var r = new StreamReader(s, Encoding.ASCII, false, 1024, true);
+            string first = r.ReadLine();
+            string line;
+            while (!string.IsNullOrEmpty(line = r.ReadLine())) { }
+            if (first == null) return null;
+            string[] parts = first.Split(' ');
+            if (parts.Length != 3 || parts[0] != "GET" || !parts[1].StartsWith("/", StringComparison.Ordinal)) return null;
+            var a = new Asked();
+            string target = parts[1];
+            int q = target.IndexOf('?');
+            a.Path = Uri.UnescapeDataString(q < 0 ? target : target.Substring(0, q));
+            if (q >= 0)
+            {
+                foreach (string kv in target.Substring(q + 1).Split('&'))
+                {
+                    if (kv.Length == 0) continue;
+                    int i = kv.IndexOf('=');
+                    string k = Uri.UnescapeDataString((i < 0 ? kv : kv.Substring(0, i)).Replace('+', ' '));
+                    string v = i < 0 ? "" : Uri.UnescapeDataString(kv.Substring(i + 1).Replace('+', ' '));
+                    if (!a.Query.ContainsKey(k)) a.Query[k] = v;
+                }
+            }
+            return a;
         }
 
         // The code Nexus sends the browser back with. A request that is not
         // from this machine, not to the address, or without this sign in's
         // state is answered and ignored, and the wait goes on.
-        static string WaitForCode(HttpListener listener, string state, TimeSpan wait)
+        static string WaitForCode(TcpListener listener, string state, TimeSpan wait)
         {
             DateTime end = DateTime.UtcNow + wait;
             while (true)
             {
                 TimeSpan left = end - DateTime.UtcNow;
                 if (left <= TimeSpan.Zero) throw new ModlistStop("Nexus did not send the browser back within " + (int)wait.TotalMinutes + " minutes, so the sign in stopped. Press Sign in to Nexus again.");
-                var next = listener.GetContextAsync();
+                var next = listener.AcceptTcpClientAsync();
                 if (!next.Wait(left)) continue;
-                HttpListenerContext ctx = next.Result;
-                var q = ctx.Request.QueryString;
-                bool here = ctx.Request.RemoteEndPoint != null && IPAddress.IsLoopback(ctx.Request.RemoteEndPoint.Address);
-                bool mine = here && ctx.Request.Url.AbsolutePath == "/nexus" && q["state"] == state;
-                string error = mine ? q["error"] : null;
-                string code = mine ? q["code"] : null;
-                bool good = mine && error == null && !string.IsNullOrEmpty(code);
-                Answer(ctx, good ? "Signed in" : mine ? "Not signed in" : "Not this one",
-                       good ? "You can close this and go back to the launcher."
-                            : mine ? "Nexus said no. Close this and look at the launcher."
-                                   : "That did not come from the launcher's Sign in to Nexus, so it was ignored.");
-                if (!mine) continue;
-                if (error != null) throw new ModlistStop("Nexus did not sign you in: " + (q["error_description"] ?? error) + ".");
-                if (!good) throw new ModlistStop("Nexus sent the browser back without a sign in code.");
-                return code;
+                using (TcpClient c = next.Result)
+                {
+                    Asked q;
+                    NetworkStream s;
+                    try
+                    {
+                        c.ReceiveTimeout = AnswerMs;
+                        c.SendTimeout = AnswerMs;
+                        s = c.GetStream();
+                        q = ReadAsked(s);
+                    }
+                    catch (Exception ex) { Swallow.Note("Nexus.SignIn, read the browser's request", ex); continue; }
+                    var from = c.Client.RemoteEndPoint as IPEndPoint;
+                    bool here = from != null && IPAddress.IsLoopback(from.Address);
+                    bool mine = here && q != null && q.Path == "/nexus" && q.Get("state") == state;
+                    string error = mine ? q.Get("error") : null;
+                    string code = mine ? q.Get("code") : null;
+                    bool good = mine && error == null && !string.IsNullOrEmpty(code);
+                    Answer(s, good ? "Signed in" : mine ? "Not signed in" : "Not this one",
+                           good ? "You can close this and go back to the launcher."
+                                : mine ? "Nexus said no. Close this and look at the launcher."
+                                       : "That did not come from the launcher's Sign in to Nexus, so it was ignored.");
+                    if (!mine) continue;
+                    if (error != null) throw new ModlistStop("Nexus did not sign you in: " + (q.Get("error_description") ?? error) + ".");
+                    if (!good) throw new ModlistStop("Nexus sent the browser back without a sign in code.");
+                    return code;
+                }
             }
         }
 
-        static void Answer(HttpListenerContext ctx, string title, string line)
+        static void Answer(Stream s, string title, string line)
         {
             try
             {
                 byte[] b = Encoding.UTF8.GetBytes("<!doctype html><meta charset=utf-8><title>Thornswood</title>" +
                     "<body style=\"background:#12150F;color:#DDE3D5;font:15px/1.6 system-ui;display:grid;place-items:center;height:100vh;margin:0;text-align:center\">" +
                     "<div><h1 style=\"color:#C9A24B;font-weight:600\">" + title + "</h1><p>" + line + "</p></div></body>");
-                ctx.Response.ContentType = "text/html; charset=utf-8";
-                ctx.Response.ContentLength64 = b.Length;
-                ctx.Response.OutputStream.Write(b, 0, b.Length);
-                ctx.Response.Close();
+                byte[] h = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: " + b.Length + "\r\nConnection: close\r\n\r\n");
+                s.Write(h, 0, h.Length);
+                s.Write(b, 0, b.Length);
+                s.Flush();
             }
             catch (Exception ex) { Swallow.Note("Nexus.Answer, the browser's page", ex); }
         }

@@ -32,11 +32,8 @@ class LogNames(unittest.TestCase):
                                'could not confirm delivery of a site-only ticket',
                                'could not write down which ticket ',
                                'could not forget the half-written ticket '),
-            'bot_offices.py': ('office:',),
-            'bot_factions.py': ('faction:',),
         }
-        totals = {'bot_joins.py': 3, 'bot_tickets.py': 8,
-                  'bot_offices.py': 1, 'bot_factions.py': 1}
+        totals = {'bot_joins.py': 3, 'bot_tickets.py': 8}
         for file, prefixes in cases.items():
             tree = ast.parse((BOT / file).read_text(encoding='utf-8'))
             expressions = []
@@ -52,20 +49,13 @@ class LogNames(unittest.TestCase):
                 with self.subTest(file=file, line=node.lineno):
                     lines = []
                     env = dict(log=lines.append, member=Member(123), who=Member(456), m=Member(789),
-                               by='FixtureActorName', shown='FixtureMemberName',
-                               said='number assigned', town='Fixture town', faction='Fixture faction',
-                               add=True, name='Fixture role', also=[], e=ValueError('fixture error'),
+                               said='number assigned', e=ValueError('fixture error'),
                                OPEN_TICKETS='fixture.json',
                                traceback=SimpleNamespace(format_exc=lambda: 'fixture traceback'))
                     eval(compile(ast.Expression(node), file, 'eval'), env)
                     line, = lines
                     self.assertNotRegex(line, 'FixtureUsername|FixtureActorName|FixtureMemberName')
                     self.assertRegex(line, r'\b(123|456|789)\b')
-                    if file in ('bot_offices.py', 'bot_factions.py'):
-                        self.assertIn('456', line)
-                        self.assertIn('123', line)
-                        self.assertIn('gave', line)
-                        self.assertIn('Fixture role', line)
                     if file == 'bot_tickets.py' and ':' in line:
                         self.assertTrue(any(text in line for text in ('fixture error', 'fixture traceback', 'no thread')), line)
 

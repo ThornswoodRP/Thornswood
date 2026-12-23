@@ -153,7 +153,7 @@ namespace Thornswood
             string text = OldVortexWords(signIn, version);
             if (text.Length == 0) return false;
             LogOnly(text.Replace("\n\n", " "));
-            if (!await Ask.YesNoAsync(text, "Update Vortex", Ask.Icon.Warning, true, "Update Vortex", "Not now")) return false;
+            if (!await Ask.YesNoAsync(text, "Update Vortex first", Ask.Icon.Warning, true, "Update Vortex", "Not now")) return false;
             try { Process.Start(new ProcessStartInfo(VortexPage) { UseShellExecute = true }); }
             catch (Exception ex) { Log("Could not open " + VortexPage + ": " + Failure.Say("Shell.OldVortexBox, opening the page", ex)); return false; }
             Log("Opened Vortex's download page. Run what it downloads, then press this button again.");
@@ -164,13 +164,14 @@ namespace Thornswood
         internal static string OldVortexWords(VortexProfileState.NexusSignIn signIn, string version)
         {
             if (signIn == VortexProfileState.NexusSignIn.Unknown || !VortexProfileState.DropsAccountOffline(version)) return "";
-            return "This Vortex is version " + version + ". Vortex before 2.7 forgets your Nexus Mods account every time it starts " +
+            return "This is Vortex " + version + ". Older than 2.7, it can lose your Nexus Mods sign-in.\n\n" +
+                   "Vortex before 2.7 forgets your Nexus Mods account every time it starts " +
                    "without reaching Nexus Mods, and then says \"You have to be logged in with Nexus Mods to install collections\" " +
                    "with no way to log in again. Vortex 2.7 and later keep the account.\n\n" +
                    "This Vortex will not update itself to a new version on its own: it offers one only in a notice shortly after it starts, " +
                    "and its Check now button shows nothing. Download the newest Vortex from " + VortexPage + " and run it. " +
                    "It installs over this one and keeps your mods, profiles and sign-in.\n\n" +
-                   "Open that page now? No carries on with this Vortex.";
+                   "Not now carries on with this Vortex.";
         }
 
         /// <summary>

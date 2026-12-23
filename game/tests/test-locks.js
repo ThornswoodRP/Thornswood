@@ -20,6 +20,7 @@
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in game\tests\, the repository is two folders up
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(SRC, 'utf8')).split(CR).join('');
@@ -46,8 +47,12 @@ function liftFn(name) {
   yes('onActivate refuses no locked door itself: the server does, for everybody',
       src.indexOf('const shutTo = prop.buildingOf(doorDesc);') < 0 && !/prop\.mayPassCell\(/.test(src) &&
       /A LOCKED DOOR IS THE SERVER'S TO REFUSE \(#9062\)/.test(src));
+  // What the storage block still refuses is a held building's chest, which
+  // is its holder's locked or not (#9507), never claimed storage for its lock.
+  const opened = liftFn('storageOpened') || '';
   yes('nor claimed storage: its lock is the server\'s too',
-      !/only they open it/.test(src) && !/storageNo/.test(src));
+      !/only they open it/.test(src) && /return heldBuildingStorage\(actorId, refrId\);/.test(opened) &&
+      (opened.match(/return '[^']+'/g) || []).length === 0);
   yes('the gamemode never tells the server to leave a lock to it', !/lockHeldByGamemode/.test(src));
   yes('a lock is read and turned through the server\'s isLocked',
       /mp\.get\(id, 'isLocked'\) === true/.test(src) && /mp\.set\(id, 'isLocked', !!on\)/.test(src));
@@ -98,7 +103,7 @@ function liftFn(name) {
     const lock = {};
     const latch = {};
     const said = [];
-    const mp = {
+    const mp = standInEngine({
       get: function (id, k) {
         if (k !== 'isLocked') { return null; }
         return !!lock[PAIR[id] || id];
@@ -111,12 +116,13 @@ function liftFn(name) {
         if (k !== 'isLocked') { throw new Error('no such property ' + k); }
         lock[PAIR[id] || id] = v;
       }
-    };
+    });
     const api = new Function('mp', 'BUILDING_BY_DOOR', 'WAY_OUT', 'claims', 'holderOf', 'holdsKey',
       'holdsDeed', 'idOf', 'jailHoldOf', 'holdsMasterKey', 'nameOf', 'plog',
       // No jail and no road to one in this town, so no guard passes (#5969):
       // game/tests/test-5969-jail-road.js holds that.
-      'var doorIndex = null;\nfunction guardsPass() { return false; }\n' + parts.filter(Boolean).join('\n') +
+      // No faction's base in a tier copy here (#9587): test-8110-faction-legends.js holds that.
+      'var doorIndex = null;\nfunction guardsPass() { return false; }\nfunction hallMoved() { }\nfunction isCopyBase() { return false; }\n' + parts.filter(Boolean).join('\n') +
       '\nreturn { mayPass: mayPass, waysIn: waysIn, buildingLocked: buildingLocked,' +
       ' lockBuilding: lockBuilding, claimEnded: claimEnded, lockedNow: lockedNow };')(
       mp, BY, OUT, claims,

@@ -35,11 +35,14 @@ builders' half on small records made here, without the game:
 
     python tests/test-6726-fuel-in-records.py
 
+The gate runs it through test-6726-fuel-in-records.js.
+
 Prints PASS or FAIL per check and exits 1 when any fails.
 """
 import importlib.util
 import json
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -286,8 +289,14 @@ yes('4 a re-costed recipe a never-copied plugin wins is held under notCopied, sa
     IA + ' wins it' in next(r['whyNot'] for r in built['notCopied'] if r['recipe'] == '40:Skyrim.esm'))
 with open(os.path.join(ROOT, 'scripts', 'dev', 'Build-RecipeTable.ps1'), encoding='utf-8-sig') as f:
     table_src = f.read()
-yes('4 recipes.json writes wonBy, the plugin whose copy the game uses, on owned and unowned rows',
-    table_src.count(', "wonBy": \' + (JsonStr $') == 2 and '"wonBy": \' + (JsonStr \'the plugin whose copy' in table_src)
+# The kinds of row recipes.json has, each with the wonBy writes in its part of
+# the builder. A refused row is made by nobody, so nothing asks who wins it.
+kinds = re.split(r"(?m)^\$doc\.Add\('  \"(\w+)\": \{'\)", table_src)
+writes = {kinds[i]: kinds[i + 1].count(', "wonBy": \' + (JsonStr $') for i in range(1, len(kinds), 2)}
+yes('4 recipes.json writes wonBy, the plugin whose copy the game uses, on every owned, open and class row',
+    {k: writes.get(k) for k in ('recipes', 'unowned', 'classWork', 'refused')} ==
+    {'recipes': 1, 'unowned': 1, 'classWork': 1, 'refused': 0} and
+    '"wonBy": \' + (JsonStr \'the plugin whose copy' in table_src)
 with open(os.path.join(ROOT, 'scripts', 'mods', 'Build-LastPlugin.py'), encoding='utf-8') as f:
     src = f.read()
 yes('4 the plugin reads RECIPES_SET_IN_GAME for them, writes no table of its own, and counts both halves',

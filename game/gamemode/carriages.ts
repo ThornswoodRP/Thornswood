@@ -341,9 +341,18 @@
     })) return null;
     if (!Object.keys(value.holds).every(function (k) {
       return Object.prototype.hasOwnProperty.call(HOLD_NAMES,k) && Array.isArray(value.holds[k]) &&
-        value.holds[k].length===2 && value.holds[k].every(whole);
+        value.holds[k].length===3 && value.holds[k].every(whole);
     })) return null;
     if (!Object.keys(value.stopped).every(function (k) { return !!stopByKey(k) && value.stopped[k]===true; })) return null;
+    return value;
+  }
+  /* ONE SHOT, 22 Dec 2026, deleted in the next release: a hold's own fares had no ferry fare, so they get the one it paid. */
+  function addFerryFares(value) {
+    if (value && value.fares && value.holds) {
+      Object.keys(value.holds).forEach(function (k) {
+        if (Array.isArray(value.holds[k]) && value.holds[k].length===2) value.holds[k].push(value.fares.ferry);
+      });
+    }
     return value;
   }
   if (typeof require === 'function') try {
@@ -351,7 +360,7 @@
     var cfg = JSON.parse(fs.readFileSync('server-settings.json','utf8').replace(/^\uFEFF/,''));
     rulesFile = path.join(cfg.privDir || 'private','ride-rules.json');
     if (fs.existsSync(rulesFile)) {
-      rideRules = cleanRules(JSON.parse(fs.readFileSync(rulesFile,'utf8')));
+      rideRules = cleanRules(addFerryFares(JSON.parse(fs.readFileSync(rulesFile,'utf8'))));
       if (!rideRules) { rulesBroken = true; plog('ride rules unreadable; fares are unavailable'); }
     }
   } catch (e) {
@@ -373,6 +382,25 @@
     var next=JSON.parse(JSON.stringify(rideRules));next.fares[key]=amount;next.shares[key]=shares.slice();
     return saveRules(next);
   }
+  /*
+    WHAT A HOLD ASKS FOR RIDES THAT LEAVE IT, set on its court's Taxes page:
+    a carriage inside the hold, a carriage to another, and a ferry (Patrick,
+    R122: the court sets them, with the staff default beside each). The
+    crossing to Solstheim is staff's alone.
+  */
+  function defaultHoldFares() { return [rideRules.fares.within,rideRules.fares.between,rideRules.fares.ferry]; }
+  function holdFares(hold) {
+    if (rulesBroken || !rideRules || !Object.prototype.hasOwnProperty.call(HOLD_NAMES,hold)) return null;
+    return { fares:(rideRules.holds[hold] || defaultHoldFares()).slice(), defaults:defaultHoldFares() };
+  }
+  /* The staff default again when they are the same as it, so a new default reaches the hold. */
+  function setHoldFares(hold,fares) {
+    if (!holdFares(hold)) return false;
+    var next=JSON.parse(JSON.stringify(rideRules));
+    if (JSON.stringify(fares)===JSON.stringify(defaultHoldFares())) delete next.holds[hold];
+    else next.holds[hold]=fares;
+    return saveRules(next);
+  }
   function fareKind(from,to) {
     if ((from.world === SOLSTHEIM) !== (to.world === SOLSTHEIM)) return 'crossing';
     if (RIDE_LINES[from.line].kind === 'ferry') return 'ferry';
@@ -389,37 +417,30 @@
     try { return String(mp.get(actorId,'thornswoodLastRide') || ''); } catch (e) { return ''; }
   }
   function farePanel(actorId,profileId,mode,hold,note) {
-    var prop = g.__thornswoodProperty;
     var staff = g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(profileId,'world','staff'):typeof g.__thornswoodIsStaff === 'function' && g.__thornswoodIsStaff(profileId);
-    if (mode === 'staff' ? !staff : !(prop && prop.isStewardOf && prop.isStewardOf(profileId,hold))) return {open:false};
+    if (!staff) return {open:false};
     if (rulesBroken || !rideRules) return { open:true, mode:mode, note:'Ride rules are unavailable.', hold:hold };
-    return { open:true, mode:mode, note:note || '', hold:hold, title:mode === 'staff' ? 'Carriages and ferries' : (HOLD_NAMES[hold] || hold)+' fares',
+    return { open:true, mode:mode, note:note || '', hold:hold, title:'Carriages and ferries',
       holdNames: HOLD_NAMES,
-      rules: mode==='staff' ? rideRules : { fares:rideRules.fares, holds:{[hold]:rideRules.holds[hold] || null} },
-      drivers: mode==='staff' ? RIDE_STOPS.filter(function(s){return !!s.driver;}).map(function(s){return {key:s.key,name:s.name,hold:HOLD_NAMES[s.hold],driver:s.driver,stopped:stopped(s)};}) : [] };
+      rules: rideRules,
+      drivers: RIDE_STOPS.filter(function(s){return !!s.driver;}).map(function(s){return {key:s.key,name:s.name,hold:HOLD_NAMES[s.hold],driver:s.driver,stopped:stopped(s)};}) };
   }
   function control(parts,actorId,profileId,toProfile) {
     var mode = String(parts[1] || ''), hold = String(parts[2] || ''), op = String(parts[3] || '');
-    if (mode!=='staff' && mode!=='steward') return false;
+    if (mode!=='staff') return false;
     var view = farePanel(actorId,profileId,mode,hold);
     if (!view.open) { toProfile(profileId,'This fare panel is not yours.'); return true; }
     if (!rideRules || rulesBroken) { show(actorId,view); return true; }
     if (!op) { show(actorId,view); return true; }
     var next = JSON.parse(JSON.stringify(rideRules));
-    if (mode==='steward') {
-      if (op==='default') delete next.holds[hold];
-      else if(op==='fares' && parts.length===6) next.holds[hold]=[Number(parts[4]),Number(parts[5])];
-      else { show(actorId,farePanel(actorId,profileId,mode,hold,'Unknown change.')); return true; }
-    } else {
-      var key = parts[4];
-      if (op==='stop' && stopByKey(key) && stopByKey(key).driver) next.stopped[key]=true;
-      else if(op==='start' && stopByKey(key)) delete next.stopped[key];
-      else if(op==='hold-fares' && parts.length===7 && Object.prototype.hasOwnProperty.call(HOLD_NAMES,key)) next.holds[key]=[Number(parts[5]),Number(parts[6])];
-      else if(op==='hold-default' && parts.length===5 && Object.prototype.hasOwnProperty.call(HOLD_NAMES,key)) delete next.holds[key];
-      else if(op==='fares' && parts.length===9 && Object.prototype.hasOwnProperty.call(DEFAULT_FARES,key)) {
-        next.fares[key]=Number(parts[5]); next.shares[key]=[Number(parts[6]),Number(parts[7]),Number(parts[8])];
-      } else { show(actorId,farePanel(actorId,profileId,mode,hold,'Unknown change.')); return true; }
-    }
+    var key = parts[4];
+    if (op==='stop' && stopByKey(key) && stopByKey(key).driver) next.stopped[key]=true;
+    else if(op==='start' && stopByKey(key)) delete next.stopped[key];
+    else if(op==='hold-fares' && parts.length===8 && Object.prototype.hasOwnProperty.call(HOLD_NAMES,key)) next.holds[key]=[Number(parts[5]),Number(parts[6]),Number(parts[7])];
+    else if(op==='hold-default' && parts.length===5 && Object.prototype.hasOwnProperty.call(HOLD_NAMES,key)) delete next.holds[key];
+    else if(op==='fares' && parts.length===9 && Object.prototype.hasOwnProperty.call(DEFAULT_FARES,key)) {
+      next.fares[key]=Number(parts[5]); next.shares[key]=[Number(parts[6]),Number(parts[7]),Number(parts[8])];
+    } else { show(actorId,farePanel(actorId,profileId,mode,hold,'Unknown change.')); return true; }
     var ok=saveRules(next);
     show(actorId,farePanel(actorId,profileId,mode,hold,ok?'Saved.':'The change was refused. Check the fare and percentages.'));
     return true;
@@ -452,6 +473,7 @@
     var kind = fareKind(from,to), rates = rideRules.holds[from.hold];
     if (rates && kind==='within') return rates[0];
     if (rates && kind==='between') return rates[1];
+    if (rates && kind==='ferry') return rates[2];
     return rideRules.fares[kind];
   }
 
@@ -638,7 +660,7 @@
     for (var i = 0; i < list.length; i++) { stops.push({ name: list[i].name, key: list[i].key, hold: HOLD_NAMES[list[i].hold], driver:list[i].driver || '', fare: fare(from, list[i]), minutes:RIDE_LINES[from.line].kind==='ferry'?ferryMinutes(from,list[i]):0 }); }
     return {
       open: true, driver: from.driver, what: RIDE_LINES[from.line].what, from: from.name,
-      ledger: HOLD_NAMES[from.hold] || from.hold, stops: stops, note: note || (stopped(from)?'This driver is stopped by staff.':''), last: actorId ? lastStop(actorId) : '', ferry:RIDE_LINES[from.line].kind==='ferry', leavesMs:RIDE_LINES[from.line].kind==='carriage'?departureWait():0
+      ledger: HOLD_NAMES[from.hold] || from.hold, hold: HOLD_NAMES[from.hold], gold: actorId ? goldOn(actorId) : null, stops: stops, note: note || (stopped(from)?'This driver is stopped by staff.':''), last: actorId ? lastStop(actorId) : '', ferry:RIDE_LINES[from.line].kind==='ferry', leavesMs:RIDE_LINES[from.line].kind==='carriage'?departureWait():0
     };
   }
 
@@ -656,6 +678,15 @@
     try { mp.set(actorId, PANEL_PROPERTY, payload); } catch (e) {
       plog('could not send the ride panel to', Number(actorId).toString(16) + ':', e);
     }
+  }
+
+  /* The coin this person carries, as the panel shows it. */
+  function goldOn(actorId) {
+    try {
+      return ((mp.get(actorId, 'inventory') || {}).entries || []).reduce(function (n, e) {
+        return n + (e && e.baseId === 0x0000000F ? Number(e.count) || 0 : 0);
+      }, 0);
+    } catch (e) { return null; }
   }
 
   /* Whether the pack can pay, by the same test the fare's goldCut makes: one
@@ -1170,7 +1201,7 @@
   }
 
   g.__thornswoodCarriages = {
-    fareRuleRows:fareRuleRows,setFareRule:setFareRule,
+    fareRuleRows:fareRuleRows,setFareRule:setFareRule,holdFares:holdFares,setHoldFares:setHoldFares,
     STOPS: RIDE_STOPS, LINES: RIDE_LINES, REACH: RIDE_REACH, SOLSTHEIM: SOLSTHEIM,
     FARE_FERRY: FARE_FERRY, FARE_CARRIAGE_IN_HOLD: FARE_CARRIAGE_IN_HOLD, FARE_CARRIAGE: FARE_CARRIAGE,
     FARE_CROSSING: FARE_CROSSING, PANEL_PROPERTY: PANEL_PROPERTY, DRIVER_SEATS: DRIVER_SEATS,

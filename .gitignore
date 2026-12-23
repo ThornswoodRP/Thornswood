@@ -176,6 +176,7 @@ bot/data/
 /game/data/ores.json
 /game/data/harvests.json
 /game/data/races.json
+/game/data/attack-timings.json
 /game/data/food.json
 /game/data/ingredients.json
 /game/data/spells.json

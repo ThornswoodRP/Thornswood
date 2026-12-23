@@ -14,9 +14,11 @@
   not ask about outbound connections (the chat and voice sockets, the site)
   or about listeners on 127.0.0.1. So this holds the launcher to:
 
-    1. Every HttpListener the launcher opens is on 127.0.0.1, and nothing
-       binds to every address: the voice's UDP socket (VoiceIce.cs) is bound
-       to the one address the machine reaches the internet from.
+    1. Every HttpListener the launcher opens is on 127.0.0.1, every
+       TcpListener is on IPAddress.Loopback (the Nexus sign in's, which
+       listens on a port the system picks, #9106), and nothing binds to
+       every address: the voice's UDP socket (VoiceIce.cs) is bound to the
+       one address the machine reaches the internet from.
     2. The launcher asks for asInvoker, and no launcher, installer or game
        file asks for elevation or writes a firewall rule.
 
@@ -52,12 +54,16 @@ foreach ($file in $opens) {
     }
 }
 $bare = @($opens | Where-Object { $n = $_.Name; -not ($prefixes | Where-Object { $_.File -eq $n }) })
-Yes 'the launcher has HttpListeners to check (Discord and Nexus sign in; the voice opens none since #4667)' ($opens.Count -ge 2)
+# Connect Discord opens an HttpListener; the Nexus sign in opens a TcpListener
+# on loopback since #9106; the voice opens none since #4667.
+$loopTcp = @($cs | Where-Object { (Get-Content -LiteralPath $_.FullName -Raw) -match 'new\s+TcpListener\s*\(\s*IPAddress\.Loopback\s*,' })
+Yes 'the launcher has listeners to check (an HttpListener for Connect Discord, a TcpListener on loopback for the Nexus sign in)' `
+    ((@($opens | ForEach-Object Name) -contains 'Discord.cs') -and (@($loopTcp | ForEach-Object Name) -contains 'Nexus.cs'))
 Yes ('each file that opens one names its address' + $(if ($bare) { ' (' + (($bare | ForEach-Object Name) -join ', ') + ')' } else { '' })) ($bare.Count -eq 0)
 $wide = @($prefixes | Where-Object { $_.Prefix -notmatch '^http://127\.0\.0\.1:' })
 Yes ('every HttpListener is on 127.0.0.1' + $(if ($wide) { ' (' + (($wide | ForEach-Object { $_.File + ' ' + $_.Prefix }) -join ', ') + ')' } else { '' })) ($wide.Count -eq 0)
-$raw = @($cs | Where-Object { (Get-Content -LiteralPath $_.FullName -Raw) -match 'new\s+TcpListener|new\s+UdpClient\s*\(\s*\d|IPAddress\.Any|IPAddress\.IPv6Any' })
-Yes ('no TcpListener, UdpClient on a port, or bind to every address' + $(if ($raw) { ' (' + (($raw | ForEach-Object Name) -join ', ') + ')' } else { '' })) ($raw.Count -eq 0)
+$raw = @($cs | Where-Object { (Get-Content -LiteralPath $_.FullName -Raw) -match 'new\s+TcpListener\s*\((?!\s*IPAddress\.Loopback\s*,)|new\s+UdpClient\s*\(\s*\d|IPAddress\.Any|IPAddress\.IPv6Any' })
+Yes ('no TcpListener off loopback, UdpClient on a port, or bind to every address' + $(if ($raw) { ' (' + (($raw | ForEach-Object Name) -join ', ') + ')' } else { '' })) ($raw.Count -eq 0)
 $ice = Get-Content -LiteralPath (Join-Path $app 'VoiceIce.cs') -Raw
 Yes 'the voice binds its UDP socket to the address the machine reaches the internet from' `
     ($ice -match 'bound = DefaultLocal\(\);\s*sock\.Bind\(new IPEndPoint\(bound, 0\)\);' -and ([regex]::Matches($ice, '\.Bind\(')).Count -eq 1)

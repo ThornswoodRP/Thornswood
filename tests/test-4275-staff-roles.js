@@ -65,7 +65,7 @@ const places = [
   ['game/gamemode.js', /access\.dev roles \(listed in site\/config\.example\.json\) by way of devProfiles/],
   ['launcher/app/Gallery.cs', /the access\.dev set in site\/config\.example\.json/],
   ['launcher/app/Discord.cs', /access\.dev list \(site\/config\.example\.json holds the default\)/],
-  ['launcher/app/Shell.cs', /The dev build is for the staff roles, and your account does not have one\./],
+  ['launcher/app/Shell.cs', /is staff: the access\.dev roles, which is the same set the site calls/],
   ['site/public/hub.js', /'staff' is the access\.dev roles \(site\/config\.example\.json\)/],
   ['docs/GLOSSARY.md', /open to the staff roles \(the site's access\.dev list/],
   ['docs/systems/property.md', /\(the site's staff roles and the admins\)/],

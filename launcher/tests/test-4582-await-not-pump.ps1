@@ -33,7 +33,9 @@
             the start's own try and catch still sees it;
          e. one that faults later reaches the window's fault handler.
     3. A copy of OffThread that blocks on the work (Task.Run(work).Wait())
-       is built too and must fail 2a, so these checks have teeth.
+       is built too and must fail 2a, so these checks have teeth. It runs
+       2a alone, and its held work ends once the caller is seen parked, so
+       it sits out none of the driver's 30 s waits.
     4. OwnGameRefreshIfDue and PlayAfterRefresh, lifted from
        ShellOwnGame.cs: after a bring-up-to-date, StartPlay runs again with
        ownGameRefreshedForPlay up until that pass has ended, so a folder
@@ -314,15 +316,27 @@ __METHODS__
         }
         static readonly TimeSpan Long = TimeSpan.FromSeconds(30);
 
-        static int Main()
+        static int Main(string[] args)
         {
             int caller = Environment.CurrentManagedThreadId;
+            // "2a": section 3's copy, run for the one check it has to fail.
+            bool onlyA = args.Length == 1 && args[0] == "2a";
+            Thread callerThread = Thread.CurrentThread;
 
             // ---- a. the window up, the work held --------------------------
             up = true; holds = 0; lets = 0;
             var gate = new ManualResetEventSlim(false);
             int worker = -1;
-            Task held = OffThread(delegate { worker = Environment.CurrentManagedThreadId; gate.Wait(Long); });
+            Task held = OffThread(delegate
+            {
+                worker = Environment.CurrentManagedThreadId;
+                // A copy that blocks parks its caller in a wait on this very
+                // work, so nothing would ever let the gate go. Seen parked,
+                // the work ends there, and the caller is let go with a task
+                // that has already ended: 2a fails without sitting out Long.
+                if (onlyA) SpinWait.SpinUntil(delegate { return gate.IsSet || (callerThread.ThreadState & ThreadState.WaitSleepJoin) != 0; }, Long);
+                else gate.Wait(Long);
+            });
             Yes("2a. with the window up, the caller has its task back while the work still runs", !held.IsCompleted);
             Yes("2a. and the window is held, once", holds == 1 && lets == 0);
             gate.Set();
@@ -331,6 +345,12 @@ __METHODS__
             Yes("2a. the task ends when the work does", ended && held.Status == TaskStatus.RanToCompletion);
             Yes("2a. the work ran on another thread than the caller's", worker != -1 && worker != caller);
             Yes("2a. and the window is let go, once", holds == 1 && lets == 1);
+            if (onlyA)
+            {
+                Console.WriteLine();
+                Console.WriteLine(pass + " passed, " + fail + " failed");
+                return fail == 0 ? 0 : 1;
+            }
 
             // ---- b. before the window is up ------------------------------
             up = false; holds = 0; lets = 0;
@@ -378,14 +398,14 @@ __METHODS__
 }
 '@
 
-function Run-Lifted([string[]]$methods, [string]$label) {
+function Run-Lifted([string[]]$methods, [string]$label, [string[]]$arguments = @()) {
     $src = $driver.Replace('__METHODS__', ($methods -join "`r`n`r`n"))
     $built = $null
     try { $built = Build-LauncherCode -Source $src -Exe }
     catch { ($_.Exception.Message -split "`n") | Where-Object { $_ -match 'error' } | Select-Object -First 20 | ForEach-Object { Write-Host "      $_" } }
     Yes "$label builds the way the project builds" ($null -ne $built)
     if (-not $built) { return $null }
-    return @(Invoke-LauncherExe $built | ForEach-Object { "$_" })
+    return @(Invoke-LauncherExe $built @arguments | ForEach-Object { "$_" })
 }
 
 if (@($bodies | Where-Object { $_.Length -eq 0 }).Count -eq 0) {
@@ -398,9 +418,12 @@ if (@($bodies | Where-Object { $_.Length -eq 0 }).Count -eq 0) {
     # ---- 3. teeth ------------------------------------------------------------
     $blocking = $bodies[0].Replace('await Task.Run(work);', 'Task.Run(work).Wait();')
     Yes '3. the blocking copy differs from the shipped one' ($blocking -ne $bodies[0])
-    $lines = Run-Lifted @($blocking, $bodies[1]) '3. a copy of OffThread that blocks on the work'
+    # Only 2a: run whole, this copy sat out three 30 s waits, about 90 s
+    # of the harness's clock (#9993).
+    $lines = Run-Lifted @($blocking, $bodies[1]) '3. a copy of OffThread that blocks on the work' @('2a')
     Yes '3. and it fails 2a: its caller gets nothing back until the work is done' (
         @($lines | Where-Object { $_ -like 'FAIL  2a. with the window up, the caller has its task back*' }).Count -eq 1)
+    Yes '3. and it runs 2a alone' (@($lines | Where-Object { $_ -match '^(PASS|FAIL)  2[b-e]\.' }).Count -eq 0)
 }
 
 # ---- 4. the second pass after a bring-up-to-date, awaited ----------------------

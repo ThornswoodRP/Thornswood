@@ -26,12 +26,10 @@ namespace Thornswood
         // Only the window's thread changes this: DrawOwnGame bumps it, and the
         // background answer compares it on the way back through the dispatcher.
         static int ownGameDrawGen;
-        static TextBlock txtOwnGameState;
         static Button btnOwnGameMake, btnOwnGamePick, btnOwnGameForget;
 
         static void WireOwnGame()
         {
-            txtOwnGameState = win.TxtOwnGameState;
             btnOwnGameMake = win.BtnOwnGameMake;
             btnOwnGamePick = win.BtnOwnGamePick;
             btnOwnGameForget = win.BtnOwnGameForget;
@@ -58,8 +56,8 @@ namespace Thornswood
             {
                 if (!ownGameBusy || restarting) return;
                 if (!await Ask.YesNoAsync(
-                    "Thornswood's own Skyrim folder is still being prepared.\n\nClose anyway? It starts again from where it can the next time the launcher opens.",
-                    "Thornswood", Ask.Icon.Warning, yes: "Close launcher", no: "Keep open")) e.Cancel = true;
+                    "It carries on the next time the launcher opens.",
+                    "The own folder is still being made", Ask.Icon.Warning, yes: "Close anyway", no: "Keep it open")) e.Cancel = true;
             };
 
             DrawOwnGame();
@@ -366,19 +364,12 @@ namespace Thornswood
                 return false;
             }
 
-            string msg =
-                "Thornswood needs a Skyrim folder of its own before it can start.\n\n" +
-                NoOwnFolderYet() + "\n\n" +
-                // Not indented any more: WhyNot's answer can be a long sentence
-                // (a drive apart names both ways out and their paths), and an
-                // indent the box only applies to the first wrapped line reads
-                // as a stray gap in the middle of it.
-                "The folder cannot be made yet:\n\n" + why;
+            string msg = why + "\n\n" + NoOwnFolderYet();
             Log("Not starting: Thornswood has no Skyrim folder of its own yet, and it " +
                 "cannot be made yet. " + why);
             try
             {
-                Ask.Tell(msg, "Thornswood", Ask.Icon.Warning);
+                Ask.Tell(msg, "Thornswood's own folder is not made yet", Ask.Icon.Warning);
             }
             catch (Exception ex) { Swallow.Note("ShellOwnGame.OwnGameRequired, MessageBox", ex); }
             return false;
@@ -393,7 +384,7 @@ namespace Thornswood
             if (why != null)
             {
                 Log(why);
-                if (!atStart) Ask.Tell(why, "Thornswood", Ask.Icon.Info);
+                if (!atStart) Ask.Tell(why, "The folder cannot be made yet", Ask.Icon.Info);
                 return;
             }
 
@@ -412,16 +403,15 @@ namespace Thornswood
             }
 
             bool yes = await Ask.YesNoAsync(
-                "Give Thornswood a Skyrim folder of its own?\n\n" +
+                "A few minutes. The launcher restarts when it is done.\n\n" +
                 "Thornswood and other servers are sharing one Skyrim right now, which is how their menus, plugins and mods get into each other. " +
                 "With a folder of its own, Thornswood only ever starts from " + OwnGame.Folder + ", and switching profiles in Vortex no longer reaches it.\n\n" +
                 "It is made from what Vortex has deployed in " + src +
                 (string.Equals(game, src, StringComparison.OrdinalIgnoreCase) ? "" :
                     ", only the files Vortex's record there lists, with the game itself from the Steam copy in " + game + ". Nothing else in " + src + " comes with it") +
-                ". The big files are links, so the collection is not on the disk twice. " +
-                "It takes a few minutes, and the launcher restarts when it is done." +
-                (atStart ? "\n\nSay no and the button stays in Settings, under Maintenance." : ""),
-                "Thornswood", Ask.Icon.Question, yes: "Make folder", no: "Not now");
+                ". The big files are links, so the collection is not on the disk twice." +
+                (atStart ? "\n\nNot now leaves the button in Settings." : ""),
+                "Give Thornswood its own Skyrim folder?", Ask.Icon.Question, yes: "Make it", no: "Not now");
             if (!yes)
             {
                 if (atStart)
@@ -463,7 +453,7 @@ namespace Thornswood
             {
                 string msg = "Close Skyrim first, then " + (make ? "make" : "update") + " Thornswood's own folder. " + Checks.StuckReport();
                 Log(msg);
-                if (loud) Ask.Tell(msg, "Thornswood", Ask.Icon.Info);
+                if (loud) Ask.Tell(msg, "Skyrim is still open", Ask.Icon.Info);
                 return false;
             }
             if (!make && !OwnGame.Active) { Log("Thornswood does not have its own Skyrim folder yet."); return false; }
@@ -584,7 +574,7 @@ namespace Thornswood
                     if (fail != null)
                     {
                         Log((make ? "Thornswood's own Skyrim folder was not made. " : "Thornswood's own Skyrim folder was not brought up to date. ") + fail);
-                        if (loud) Ask.Tell(fail, "Thornswood", Ask.Icon.Warning);
+                        if (loud) Ask.Tell(fail, make ? "The folder was not made" : "The folder was not brought up to date", Ask.Icon.Warning);
                     }
                     else
                     {
@@ -645,23 +635,27 @@ namespace Thornswood
 
         static void DrawOwnGame()
         {
-            if (txtOwnGameState == null) return;
+            if (win == null || win.OwnGameRows == null) return;
             // Every draw is numbered, so an answer that comes back from the
             // background after a newer draw is thrown away rather than drawn
             // over it.
             int gen = ++ownGameDrawGen;
             bool active = OwnGame.Active;
             string into = OwnGame.DeploysInto(cfg), game = OwnGame.Source(cfg);
-            string from = into + (string.Equals(game, into, StringComparison.OrdinalIgnoreCase) ? "" : ", with the game itself from " + game);
             // Which folder is Vortex's, and whether somebody chose it, so a
             // choice that has gone stale can be seen and forgotten.
-            string chosen = string.IsNullOrEmpty(cfg.VortexGame) ? "" :
-                "\nVortex's folder is set to " + cfg.VortexGame + ". Forget the chosen folder to have Thornswood look for it again.";
+            bool chosen = !string.IsNullOrEmpty(cfg.VortexGame);
+            StackPanel rows = win.OwnGameRows;
+            rows.Children.Clear();
             string state;
-            if (ownGameBusy) state = "Working on it now.";
-            else if (active) state = "On. Thornswood runs from " + OwnGame.Folder + ", made from " + from + ".";
-            else if (!Paths.Collection) state = "This install already has a Game folder of its own from its installer.";
-            else
+            if (ownGameBusy) state = "Working on it";
+            else if (active) state = "On, runs from " + OwnGame.Folder;
+            else if (!Paths.Collection) state = "On, from the installer";
+            else state = "Not made yet";
+            TextBlock stateLine = AddFactRow(rows, "State", state, false);
+            AddFactRow(rows, "Vortex", chosen ? cfg.VortexGame : "Found in the Steam library");
+            if (!string.Equals(game, into, StringComparison.OrdinalIgnoreCase)) AddFactRow(rows, "Skyrim", game);
+            if (!ownGameBusy && !active && Paths.Collection)
             {
                 /*
                     WhyNot reads Vortex's record, and when Vortex deploys into
@@ -673,34 +667,28 @@ namespace Thornswood
                     answer is kept until Vortex deploys again, so Play and Make
                     it, which ask it again when pressed, find it ready.
                 */
-                state = "Not made yet. Checking what Vortex has deployed in " + from + ".";
                 Config askCfg = cfg;
-                string askInto = into, askFrom = from, askChosen = chosen;
+                string askInto = into;
                 System.Threading.ThreadPool.QueueUserWorkItem(delegate
                 {
                     string why;
                     try { why = OwnGame.WhyNot(askCfg, askInto); }
                     catch (Exception ex) { why = "Thornswood could not read what Vortex has deployed: " + Failure.Say("ShellOwnGame, what Vortex deployed", ex); }
-                    string text = (why == null
-                        ? "Not made yet. Vortex has the Thornswood collection deployed in " + askFrom + ", so it can be made now."
-                        : "Not made yet. " + why) + askChosen;
                     try
                     {
                         Dispatcher.UIThread.Post(delegate
                         {
-                            if (gen != ownGameDrawGen || txtOwnGameState == null) return;
-                            txtOwnGameState.Text = text;
+                            if (gen != ownGameDrawGen) return;
+                            stateLine.Text = why == null ? "Not made yet" : "Not made yet. " + why;
                         });
                     }
                     catch { /* the window has closed, so there is nothing to draw into */ }
                 });
             }
-            txtOwnGameState.Text = state + chosen;
             if (btnOwnGamePick != null) btnOwnGamePick.IsEnabled = !ownGameBusy;
             if (btnOwnGameForget != null)
             {
-                btnOwnGameForget.IsVisible = !string.IsNullOrEmpty(cfg.VortexGame);
-                btnOwnGameForget.IsEnabled = !ownGameBusy;
+                btnOwnGameForget.IsEnabled = !ownGameBusy && chosen;
             }
 
             if (btnOwnGameMake != null)
@@ -744,7 +732,7 @@ namespace Thornswood
             bool ok;
             string said = OwnGame.PointAt(cfg, chosen, out ok);
             Log(said);
-            if (!ok) Ask.Tell(said, "Thornswood", Ask.Icon.Info);
+            if (!ok) Ask.Tell(said, "That folder cannot be used", Ask.Icon.Info);
             else if (OwnGame.Active) Log("Scan and then Fix on Diagnostics take it in now; otherwise the launcher does it the next time it starts.");
             DrawOwnGame();
             DrawStatus();

@@ -25,6 +25,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8')).split(CR).join('');
 function doc(p) { return fs.readFileSync(path.join(REPO_DIR, 'docs', p), 'utf8').split(CR).join(''); }
@@ -116,7 +117,7 @@ function server(store, opts) {
   opts = opts || {};
   const said = [], logs = [], credited = [], made = {};
   let clock = opts.clock || 1000;
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function (name, info) { made[name] = info; },
     get: function (id, prop) {
       if (prop === 'profileId') { return id === NPC ? 0 : (id === OTHER ? 8 : 7); }
@@ -141,7 +142,7 @@ function server(store, opts) {
       if (id === APPLE) { return { record: { type: 'ALCH', editorId: 'Apple', fields: [] } }; }
       return null;
     }
-  };
+  });
   const box = { console: { log: function () { logs.push(Array.prototype.join.call(arguments, ' ')); } },
                 mp: mp, Date: clockDate(function () { return clock; }),
                 say: function (id, line) { said.push([id, line]); },
@@ -158,7 +159,7 @@ function server(store, opts) {
   // The lists, for MIXTURES' names.
   const T = {};
   new Function('T', 'mp', 'log', 'globalThis', 'holdsPerk', listsSrc + '\nT.MIXTURES = MIXTURES;')(
-    T, { makeProperty: function () {} }, function () {}, {}, function () { return false; });
+    T, standInEngine({ makeProperty: function () {} }), function () {}, {}, function () { return false; });
   box.MIXTURES = T.MIXTURES;
   vm.runInNewContext(require('../../tests/fixtures/form-desc-helpers') + ALCHEMY, box);
   const A = box.__thornswoodAlchemy;

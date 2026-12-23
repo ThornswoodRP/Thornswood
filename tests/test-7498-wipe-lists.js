@@ -68,8 +68,10 @@ function world() {
   yes('C1 a wipe of main empties every account\'s main list: no characters, retired ids or spare (' + JSON.stringify(n) + ')',
       me.chars.length === 0 && me.retired.length === 0 && me.spare === 0 && you.chars.length === 0 && you.spare === 0 &&
       n.accounts === 2 && n.characters === 3);
-  yes('C2 the numbers of what went are kept under the wipe\'s stamp, and nothing else of them (' + JSON.stringify(me.wiped) + ')',
-      JSON.stringify(me.wiped) === JSON.stringify([{ stamp: STAMP, at: AT, ids: [5001, 5002, 5009, 5003] }]));
+  yes('C2 what went is kept under the wipe\'s stamp: the numbers, and the list as it was, slots and play time too (#8959) (' + JSON.stringify(me.wiped) + ')',
+      JSON.stringify(me.wiped) === JSON.stringify([{ stamp: STAMP, at: AT, ids: [5001, 5002, 5009, 5003],
+        chars: [{ id: 5001, slot: 1, played: AT - 1000, seconds: 7200 }, { id: 5002, slot: -1, played: AT - 5000, seconds: 60 }],
+        retired: [5009], spare: 5003, deleting: [] }]));
   yes('C3 dev\'s list is not touched, and neither are the ids the account holds',
       JSON.stringify(me.dev.chars.map((c) => c.id)) === '[6001]' && me.dev.spare === 6002 && me.dev.wiped.length === 0 &&
       JSON.stringify(me.profiles) === '[5001,5002,5003,5009,6001]');
@@ -113,6 +115,73 @@ function world() {
   chars.wipe(bad, 'main', STAMP, AT);
   yes('C14 a key that is not a Discord id, or a row that is not one, is left as it is',
       JSON.stringify(bad) === JSON.stringify({ 'not an id': { chars: [{ id: 9, slot: 1 }] }, '333333333333333333': 'not a row' }));
+}
+
+// ---- U: undoing a wipe (#8959) ---------------------------------------------------
+const UNDO = '20261214-090000';
+const UAT = AT + 86400000;
+{
+  const L = world();
+  const was = clone(L);
+  chars.wipe(L, 'main', STAMP, AT);
+  // The fresh world: a new spare minted, and a character picked on it.
+  L[ME].spare = 8000;
+  L[ME].chars.push({ id: 8001, slot: 1, played: AT + 5000, seconds: 600 });
+  const n = chars.unwipe(L, 'main', STAMP, UNDO, UAT);
+  const me = L[ME], you = L[YOU];
+  yes('U1 undoing the wipe puts every account\'s main list back as it was, slots and play time included (' + JSON.stringify(n) + ')',
+      JSON.stringify(me.chars) === JSON.stringify(was[ME].chars) && JSON.stringify(me.retired) === '[5009]' && me.spare === 5003 &&
+      JSON.stringify(you.chars) === JSON.stringify(was[YOU].chars) && you.spare === 7002 && n.accounts === 2 && n.characters === 3);
+  yes('U2 what the fresh world made is kept under the undo\'s stamp, the way a wipe keeps it',
+      me.wiped.length === 1 && me.wiped[0].stamp === UNDO && JSON.stringify(me.wiped[0].ids) === '[8001,8000]' &&
+      JSON.stringify(me.wiped[0].chars) === JSON.stringify([{ id: 8001, slot: 1, played: AT + 5000, seconds: 600 }]));
+  yes('U3 the undone wipe\'s record is gone, its ids being on the list again; the menu and the door see them',
+      !me.wiped.some((w) => w.stamp === STAMP) && JSON.stringify(chars.answer(L, ME, 'main', 3).chars.map((c) => c.id)) === '[5001,5002]' &&
+      chars.doorIds(me, 'main').indexOf(5001) >= 0);
+  yes('U4 a fresh world\'s id is refused and never minted again',
+      /wipe/.test(String(chars.choose(L, ME, 'main', 8001, UAT + 10))) && chars.mintId(L, () => 8001 - 1000) !== 8001);
+  yes('U5 dev\'s list is not touched', JSON.stringify(me.dev.chars.map((c) => c.id)) === '[6001]' && me.dev.spare === 6002);
+  const again = clone(L);
+  const n2 = chars.unwipe(again, 'main', STAMP, UNDO, UAT);
+  yes('U6 the same undo taken twice changes nothing the second time', n2.accounts === 0 && JSON.stringify(again) === JSON.stringify(L));
+  const back = clone(L);
+  const n3 = chars.unwipe(back, 'main', UNDO, '20261215-090000', UAT + 1000);
+  yes('U7 an undo can itself be undone: the fresh world\'s list comes back',
+      n3.accounts === 2 && JSON.stringify(back[ME].chars.map((c) => c.id)) === '[8001]' && back[ME].spare === 8000 &&
+      JSON.stringify(back[YOU].chars) === '[]' && back[YOU].spare === 0);
+}
+{
+  // A later wipe stands between: that list is left, and counted.
+  const L = world();
+  chars.wipe(L, 'main', STAMP, AT);
+  L[ME].chars.push({ id: 8001, slot: 1, played: AT + 5000, seconds: 600 });
+  chars.wipe(L, 'main', '20261213-200000', AT + 10000);
+  const n = chars.unwipe(L, 'main', STAMP, UNDO, UAT);
+  yes('U8 a list a later wipe took is not put back over it, and is counted (' + JSON.stringify(n) + ')',
+      n.later === 1 && L[ME].wiped.some((w) => w.stamp === STAMP) && L[ME].chars.length === 0);
+}
+{
+  // A wipe from before #8959 kept only the numbers.
+  const L = world();
+  chars.wipe(L, 'main', STAMP, AT);
+  for (const k of [ME, YOU]) for (const w of L[k].wiped) { delete w.chars; delete w.retired; delete w.spare; delete w.deleting; }
+  const n = chars.unwipe(L, 'main', STAMP, UNDO, UAT);
+  yes('U9 a wipe that kept no list is left as it was and counted, never guessed (' + JSON.stringify(n) + ')',
+      n.unkept === 2 && n.accounts === 0 && L[ME].chars.length === 0 && L[ME].wiped.some((w) => w.stamp === STAMP));
+}
+
+// ---- T: the kept list goes with the world copy, after 30 days (#8959) ------------
+{
+  const L = world();
+  chars.wipe(L, 'main', STAMP, AT);
+  chars.wipe(L, 'dev', '20261213-150000', AT + 3600000);
+  yes('T1 within 30 days nothing is trimmed', chars.forgetWipeDetail(L, AT + chars.WIPE_KEEP_MS - 1) === 0 && Array.isArray(L[ME].wiped[0].chars));
+  const n = chars.forgetWipeDetail(L, AT + chars.WIPE_KEEP_MS);
+  yes('T2 at 30 days the main list kept goes, and only its stamp, time and ids stay (' + n + ')',
+      n === 2 && JSON.stringify(L[ME].wiped[0]) === JSON.stringify({ stamp: STAMP, at: AT, ids: [5001, 5002, 5009, 5003] }) &&
+      Array.isArray(L[ME].dev.wiped[0].chars));
+  yes('T3 the ids stay taken after that', [5001, 5003, 5009].every((id) => chars.mintId(L, () => id - 1000) !== id));
+  yes('T4 trimming again changes nothing', chars.forgetWipeDetail(L, AT + chars.WIPE_KEEP_MS) === 0);
 }
 
 // ---- S: the site's block ------------------------------------------------------
@@ -176,6 +245,37 @@ try {
     refuse = false;
     run3.t();
     yes('S10 and the next ask takes it', !fs.existsSync(path.join(W, 'main-' + STAMP + '.json')) && jsonFile(LINKED, {})[ME].chars.length === 0);
+
+    // An undo request (#8959).
+    put(path.join(W, 'main-' + UNDO + '.json'), { server: 'main', stamp: UNDO, at: UAT, undoes: STAMP });
+    put(path.join(W, 'main-20261214-100000.json'), { server: 'main', stamp: '20261214-100000', at: UAT, undoes: '20261214-100000' });
+    const run4 = take(); run4.t();
+    const U = jsonFile(LINKED, {});
+    yes('S11 an undo request puts each account\'s list back and is deleted',
+        JSON.stringify(U[ME].chars.map((c) => c.id)) === '[5001,5002]' && U[ME].spare === 5003 && U[YOU].chars.length === 1 &&
+        !fs.existsSync(path.join(W, 'main-' + UNDO + '.json')));
+    yes('S12 the log says what it put back, in counts', /the main undo of the wipe of 20261213-140000 put back 3 character\(s\) on 2 account\(s\)/.test(run4.logged.join('\n')) &&
+        !/1111|2222|5001/.test(run4.logged.join('\n')));
+    yes('S13 one that undoes itself is not a request, and is left',
+        fs.existsSync(path.join(W, 'main-20261214-100000.json')) && /main-20261214-100000\.json is not a wipe request/.test(run4.logged.join('\n')));
+
+    // The 30 day trim, with no request waiting.
+    fs.rmSync(W, { recursive: true, force: true });
+    const old = world();
+    chars.wipe(old, 'main', STAMP, Date.now() - chars.WIPE_KEEP_MS - 1000);
+    put(LINKED, old);
+    const w0 = writes;
+    const run5 = take(); run5.t();
+    yes('S14 with no request waiting, the lists kept past their 30 days are trimmed in one write',
+        writes === w0 + 1 && !('chars' in jsonFile(LINKED, {})[ME].wiped[0]) && /2 wiped list\(s\) past their 30 days/.test(run5.logged.join('\n')));
+    run5.t();
+    yes('S15 and the trim is asked at most once an hour', writes === w0 + 1);
+    const fresh = world();
+    chars.wipe(fresh, 'main', STAMP, Date.now());
+    put(LINKED, fresh);
+    const w1 = writes;
+    take().t();
+    yes('S16 a list still within its 30 days is not written', writes === w1 && 'chars' in jsonFile(LINKED, {})[ME].wiped[0]);
   }
 } finally {
   fs.rmSync(scratch, { recursive: true, force: true });
@@ -186,8 +286,8 @@ const server = fs.readFileSync(path.join(REPO, 'site', 'server.js'), 'utf8').rep
 yes('W1 server.js takes the wipe requests before it listens, just before the deletion requests',
     /\n(?:\/\/[^\n]*\n)*takeWipeRequests\(\);\napplyDeletionRequests\(\);\n\nhttp\.createServer/.test(server));
 const serve = fs.readFileSync(path.join(REPO, 'site', 'lib', 'serve.js'), 'utf8').replace(/\r\n/g, '\n');
-const take = /\n  const foreign = crossSite\(req\);\n[\s\S]{0,900}?\n  \}\n\n(?:  [/ ][^\n]*\n)*  if \(route === '\/api\/allowed' \|\| route === '\/dev\/api\/allowed' \|\| route === '\/api\/play\/characters' \|\| route === '\/api\/character-deletions' \|\| route === '\/dev\/api\/character-deletions'\) takeWipeRequests\(\);\n/.test(serve);
-yes('W2 the site takes them as an ask comes in for either door or the launcher\'s menu, below the cross-site question (#1367)', take);
+const take = /\n  const foreign = crossSite\(req\);\n[\s\S]{0,900}?\n  \}\n\n(?:  [/ ][^\n]*\n)*  if \(route === '\/api\/allowed' \|\| route === '\/dev\/api\/allowed' \|\| route === '\/api\/play\/characters' \|\| route === '\/api\/live' \|\| route === '\/dev\/api\/live'\) takeWipeRequests\(\);\n/.test(serve);
+yes('W2 the site takes them as an ask comes in for either door, the launcher\'s menu or a game server\'s live turn, below the cross-site question (#1367, #9567)', take);
 const at = serve.indexOf('takeWipeRequests();');
 yes('W3 and before any route is answered', at > 0 && ["if ((route === '/api/allowed' || devDoor)", "if (p === '/api/play/characters'"].every((r) => serve.indexOf(r) > at) &&
     serve.lastIndexOf('takeWipeRequests();') === at);

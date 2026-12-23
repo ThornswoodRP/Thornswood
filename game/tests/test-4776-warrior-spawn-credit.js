@@ -21,6 +21,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO = path.join(__dirname, '..', '..');
 let pass = 0, fail = 0;
@@ -41,14 +42,14 @@ function run(marker, kills, blow) {
   const credits = [];
   const box = {
     console: { log: function () {} },
-    mp: {
+    mp: standInEngine({
       get: function (id, prop) {
         if (id === NPC) { return { profileId: -1, baseDesc: 'b:Skyrim.esm', thornswoodNpcCommanded: marker }[prop]; }
         if (id === HUMAN) { return { profileId: 17 }[prop]; }
         throw new Error('no actor');
       },
       set: function () {}
-    },
+    }),
     guard: function (n, fn) { return fn; },
     HUNT_TUNING: { bodySeconds: 300 },
     isCarcass: function () { return false; },

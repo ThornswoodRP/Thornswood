@@ -45,6 +45,7 @@ const os = require('os');
 const path = require('path');
 const siteFiles = require('./site-files');
 const botPython = require('./bot-python');
+const standInEngine = require('./stand-in-engine');
 
 const GM = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const SITE = path.join(REPO_DIR, 'site', 'server.js');
@@ -96,7 +97,7 @@ const STAFF = { 12: true, 13: true };
 const prayerViews = new Map();
 let shrineInReach = true;
 const properties = {};
-const fakeMp = {
+const fakeMp = standInEngine({
   makeProperty(name, options) { properties[name] = options; },
   set(id, property, value) { if (property === 'thornswoodShrinePrayer') prayerViews.set(id, value); },
   get(id, prop) {
@@ -109,7 +110,7 @@ const fakeMp = {
     if (prop === 'worldOrCellDesc') return a.cell;
     return undefined;
   }
-};
+});
 
 // The block, loaded into a context of its own so its globalThis is ours.
 const g = {};
@@ -224,7 +225,7 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
       await settle(r.toProfile, 3);
       yes('/helpme tells both members of staff in the world at once',
           r.toProfile.to(12).length === 1 && r.toProfile.to(13).length === 1 &&
-          /Aela asks for help at Whiterun: stuck in a rock/.test(r.toProfile.to(13)[0]));
+          /^\[Help\] Aela: stuck in a rock by the gate \(Whiterun\)$/.test(r.toProfile.to(13)[0]));
       yes('nobody else in the world hears it', r.toProfile.to(14).length === 0);
       const helpReply = r.toProfile.to(11);
       yes('/helpme answers the person through toProfile, once, after the site took it',
@@ -252,7 +253,7 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
       await settle(r.toProfile, 3);
       yes('/report tells staff who and what, with a two word name read whole',
           r.toProfile.to(13).length === 1 &&
-          /Aela reported Lydia Stormblade: shoved me off the bridge/.test(r.toProfile.to(13)[0]));
+          /^\[Report\] Aela: Lydia Stormblade: shoved me off the bridge/.test(r.toProfile.to(13)[0]));
       yes('and the person reported hears nothing', r.toProfile.to(14).length === 0);
       const repReply = r.toProfile.to(11);
       yes('/report answers the person through toProfile once the site took it',
@@ -324,7 +325,7 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
       r = handleLine('/report #123456789 pushed me by the bridge', 11, 0xff000011);
       await settle(r.toProfile, 3);
       yes('an offline number reaches staff by its displayed number',
-          r.toProfile.to(13).some(line => line.includes('reported #123456789: pushed me by the bridge')));
+          r.toProfile.to(13).some(line => line.includes('[Report] Aela: #123456789: pushed me by the bridge')));
     }
 
     // ------------------------------------------------------- 2. the site --
@@ -523,6 +524,39 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
         /tell\('study ' \+ prayerView\.id\)/.test(helpUi) &&
         /tellServer\('\/shrine-study ' \+ what\.slice\('help:study '\.length\)\)/.test(front) &&
         /word === '\/shrine-study'\) \{\s*prayers\.studyAtShrine\(actorId, profileId, parts\[1\], toProfile\)/.test(route));
+
+      // A faction's altar (#8583): the Volkihar Clan's Blood Chalice. Its
+      // window holds Study alone, for members only, and no blessing or prayer.
+      g.__thornswoodProgression.TRADITIONS.volkihar = { name: 'the Volkihar Clan' };
+      studied.length = 0;
+      const shown = prayerViews.get(actor);
+      const no = ask.offerAltar(actor, 24, 'The Blood Chalice', 'chalice:Test.esp', 'volkihar');
+      yes('an altar refuses somebody outside its faction with a line and opens no window (' + no + ')',
+        no === 'No: only members of the Volkihar Clan study here.' && prayerViews.get(actor) === shown &&
+        ask.atFactionPlace(actor, 'volkihar') === false);
+      member[actor] = ['volkihar'];
+      const yesLine = ask.offerAltar(actor, 24, 'The Blood Chalice', 'chalice:Test.esp', 'volkihar');
+      const altar = prayerViews.get(actor);
+      yes('a member gets the altar\'s window: Study, headed with its name, marked an altar',
+        yesLine === '' && altar.altar === true && altar.deity === 'The Blood Chalice' &&
+        altar.study === 'the Volkihar Clan' && ask.atFactionPlace(actor, 'volkihar') === true);
+      const blessedBefore = shrineBlessings;
+      ask.takeShrineBlessing(actor, 14, altar.id, toProfile);
+      ask.submitPrayer(actor, 14, altar.id, 'To the blood.', toProfile);
+      yes('an altar gives no blessing and sends no prayer', shrineBlessings === blessedBefore &&
+        prayerViews.get(actor).choice === '' && JSON.parse(fs.readFileSync(prayerFile, 'utf8')).length === 1);
+      ask.studyAtShrine(actor, 14, altar.id, toProfile);
+      ask.studyAtShrine(actor, 14, altar.id, toProfile);
+      yes('Study at the altar takes the clan\'s semester once, named by the altar (' + (studied[0] || []).join(' | ') + ')',
+        studied.length === 1 && studied[0][1] === 'volkihar' && studied[0][2] === 'at the Blood Chalice' &&
+        prayerViews.get(actor).studied === true);
+      // The client presses it once (#9022), so no list of bases tells it so.
+      yes('the Blood Chalice in Volkihar Keep is the Volkihar Clan\'s altar, its press answered by offerAltar',
+        /'1419f:Dawnguard\.esm': \{ title: 'The Blood Chalice', tradition: 'volkihar' \}/.test(acts) &&
+        /altars\.offerAltar\(casterRefrId, refrId, altar\.title, baseDesc, altar\.tradition\)/.test(acts));
+      yes('the panel draws an altar as its name and the Study row, with no blessing or prayer',
+        /prayerView\.altar \? prayerView\.deity : 'Shrine of ' \+ prayerView\.deity/.test(helpUi) &&
+        /if \(prayerView && prayerView\.altar\) \{[^}]*body\.innerHTML = '';[^}]*\} else \{\s*drawPrayerChoice\(body, foot\);/.test(helpUi));
       delete g.__thornswoodProgression;
       delete g.__thornswoodCollege;
     }
