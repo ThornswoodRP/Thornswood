@@ -16,6 +16,8 @@
   It never deletes anything unless DISCORD_PRUNE=1 is set, and even then only
   inside the categories it made and only names it knows it no longer wants.
   The names in KEEP are never deleted, whatever any other list in here says.
+  One more thing goes without it: a role left under a name the plan renamed
+  (ROLE_WAS), beside the one with the new name, and only while nobody holds it.
 
   It wants a bot token. Put it in the environment rather than on the command
   line, so it does not sit in your shell history:
@@ -411,6 +413,20 @@ ROLES.append((CLANKER, 0x00E5FF, True, NONE))
 # jail; since #3317 it is one of HOLDS as well.
 OFFICE_HOLDS = list(HOLDS)
 
+# What a hold's seat is called where it is not Jarl. Raven Rock is Dunmer and
+# is led by a councilor (The Infamous Storyteller, 23 Dec 2026). The same in
+# bot_holds.py, site/lib/members.js and the gamemode's property.ts.
+SEAT_TITLES = {'Raven Rock': 'Councilor'}
+
+
+def seat_title(hold):
+    return SEAT_TITLES.get(hold, 'Jarl')
+
+
+def jarl_role(hold):
+    return seat_title(hold) + ' of ' + hold
+
+
 # THE HIGH KING (Patrick, 29 Nov 2026, page card q-kingdom-high-king, B): a
 # seat people apply for in #apply-for-a-seat, like a Jarl's, and the head of
 # the Kingdom of Skyrim category. Shown first in the seats of the world,
@@ -419,8 +435,8 @@ HIGH_KING = 'High King'
 ROLES.append((HIGH_KING, 0xF0D27A, True, NONE))
 
 for _h in OFFICE_HOLDS:
-    ROLES.append(('Jarl of ' + _h, 0xE0C56A, True, NONE))
-JARLS = tuple('Jarl of ' + _h for _h in OFFICE_HOLDS)
+    ROLES.append((jarl_role(_h), 0xE0C56A, True, NONE))
+JARLS = tuple(jarl_role(_h) for _h in OFFICE_HOLDS)
 
 # THE FACTION LEADERS (#3317, Patrick, 22 Oct, page card q-3317-faction-roles,
 # A): one "<faction> Leader" role per named faction, shown in its own group
@@ -958,15 +974,15 @@ PLAN = [
  # HOLD_STAFF sees every hold.
  (_h, [
    dict(kind='text', name=hold_slug(_h) + '-announcements', mode='holdread',
-        hold=_h, topic='What the Jarl and the court of %s want every citizen '
-                       'to know. In character.' % _h),
+        hold=_h, topic='What the %s and the court of %s want every citizen '
+                       'to know. In character.' % (seat_title(_h), _h)),
    dict(kind='text', name=hold_slug(_h), key='HOLD_' + hold_slug(_h).upper().replace('-', '_'),
         mode='hold', hold=_h, topic=C.HOLD_TOPICS[hold_slug(_h)],
         was=(('The Holds', hold_slug(_h)),)),
    dict(kind='text', name=hold_slug(_h) + '-court', mode='holdcourt', hold=_h,
-        topic='The Jarl, the Steward and the court of %s. In character.' % _h),
+        topic='The %s, the Steward and the court of %s. In character.' % (seat_title(_h), _h)),
    dict(kind='text', name=hold_slug(_h) + '-guard', mode='holdguard', hold=_h,
-        topic='The Jarl and the guards of %s. In character.' % _h),
+        topic='The %s and the guards of %s. In character.' % (seat_title(_h), _h)),
    # The court's voice room (Patrick, 22 Oct), for the same people as
    # #<hold>-court.
    dict(kind='voice', name=_h + ' Court', mode='holdcourt', hold=_h),
@@ -1263,10 +1279,11 @@ KEEP = (
     'Kingdom of Skyrim',
 ) + tuple(
     # The in-world roles (#2551, Patrick, 15 Oct: the office roles go in the
-    # never-delete list). Nothing in this script deletes a role today; these
-    # are named so that nothing added later ever may. A role holds who is in
+    # never-delete list). The only role this script deletes is an empty one
+    # under a name the plan renamed (drop_old_role); these are named so that
+    # nothing ever takes one of them. A role holds who is in
     # an office, and deleting one empties that office in the game as well.
-    [HIGH_KING] + ['Jarl of ' + _h for _h in OFFICE_HOLDS] + ['Citizen of ' + _h for _h in HOLDS] +
+    [HIGH_KING] + list(JARLS) + ['Citizen of ' + _h for _h in HOLDS] +
     OFFICE_ROLES + list(FACTION_LEADERS) + list(FACTION_MEMBERS) + FACTION_OFFICE_ROLES
 )
 
@@ -1678,7 +1695,7 @@ def hold_roles(hold):
     """(Jarl, Court, Steward, Guard, Citizen) of a hold, by name."""
     if hold not in HOLDS:
         raise ValueError('a hold mode needs hold= one of %s' % ', '.join(HOLDS))
-    return ('Jarl of ' + hold, hold + ' Court', 'Steward of ' + hold,
+    return (jarl_role(hold), hold + ' Court', 'Steward of ' + hold,
             'Guard of ' + hold, 'Citizen of ' + hold)
 
 
@@ -1899,7 +1916,11 @@ async def keep_everyone(guild):
 # under these names and renamed, so everybody holding it keeps it and the
 # server never has two. Lead GM is how the lead gamemaster role was spelled
 # by hand once (the Live smoke lock of 1 October named both).
+# "Councilor of Raven Rock" was renamed by hand before the plan said it, and
+# the bot, which looked for the old name, made an empty "Jarl of Raven Rock"
+# beside it on 15 Dec 2026: drop_old_role takes that one off.
 ROLE_WAS = {
+    'Councilor of Raven Rock': ('Jarl of Raven Rock',),
     'Lead Gamemaster': ('Lead GM',),
     'Free Skyrim Trading Company': ('Trading Company',),
 }
@@ -1926,6 +1947,30 @@ async def rename_role(have, name):
     return None
 
 
+async def drop_old_role(have, name):
+    """The server holds name and a name it used to have (ROLE_WAS) as two
+       roles: the old one goes, once nobody holds it. While somebody does, it
+       stays and the run says so, because deleting it takes their role."""
+    for old in ROLE_WAS.get(name, ()):
+        role = have.get(old)
+        # The one renamed this run is still in have under its old name.
+        if role is None or role is have.get(name):
+            continue
+        what = 'role %s, which is %s now' % (old, name)
+        holders = len(getattr(role, 'members', None) or [])
+        if holders:
+            failed.append('%s was not removed, because it is held by %d. Give them %s and take it off them first'
+                          % (what, holders, name))
+        elif CHECK:
+            say('would remove', what)
+        else:
+            try:
+                await role.delete(reason='Thornswood setup, renamed by the plan')
+                say('removed', what)
+            except discord.HTTPException as e:
+                failed.append('%s was not removed (%s)' % (what, refused(e)))
+
+
 async def ensure_roles(guild):
     have = {r.name: r for r in guild.roles}
     out = {}
@@ -1940,6 +1985,7 @@ async def ensure_roles(guild):
             kept.append('role ' + name)
             if not ONLY:
                 await keep_role(have[name], hoist, perms)
+                await drop_old_role(have, name)
             continue
         if ONLY:
             continue
@@ -3746,7 +3792,7 @@ ROLE_DOES = {
     'Patreon': 'Supports Thornswood on Patreon; Patreon gives and takes it.',
 }
 for _h in OFFICE_HOLDS:
-    ROLE_DOES['Jarl of ' + _h] = 'The seat of %s. Applied for on its own application.' % _h
+    ROLE_DOES[jarl_role(_h)] = 'The seat of %s. Applied for on its own application.' % _h
 for _f, _n in zip(FACTIONS, FACTION_LEADERS):
     ROLE_DOES[_n] = 'Leads %s. Applied for as Faction Leader.' % _f
 for _f, _n in zip(FACTIONS, FACTION_MEMBERS):
@@ -4933,10 +4979,11 @@ async def change_roles(guild, old, new):
         if o is None and r is None:
             r = await rename_role(have, name)
         if r is not None:
-            out[name] = r
+            have[name] = out[name] = r
         if o is None:
             if r is not None:
                 await keep_role(r, hoist, perms)
+                await drop_old_role(have, name)
                 continue
             if name in NOT_MADE:
                 say('note', 'there is no ' + name + ' role, and Discord, Patreon '
