@@ -6,16 +6,15 @@
   copy.
 
 .DESCRIPTION
-  Issue #1247, and since 27 Oct 2026 #3715. The launcher builds these files on
-  each computer, in Thornswood's own folder, before Play and from Fix
-  (launcher\app\GeneratedHere.cs), from the collection's own Pandora,
-  BodySlide and mods, and no release carries them (Patrick, option A: "The
-  launcher makes all 45 files on each computer"). This runs the same build,
-  launcher\app\GeneratedBuild.cs, compiled by Generated.ps1, for a folder by
-  hand: to see what a collection change does before a Ship, or what stops a
-  build on a machine. Ship runs it with -DryRun to ask whether the collection
-  installed here can build them at all.
-
+  Issue #1247. From 27 Oct 2026 (#3715) every launcher built these files
+  before Play. Patrick, 14 Dec 2026: "every pc does not keep building, we do
+  it". So they are built once, here, on the machine that ships: Ship.ps1 runs
+  this with -OnlyIfStale on the ship root before it packs, and every release
+  carries what it built (Ship-Rules.ps1 Test-ShipGenerated). It builds the
+  behavior files, the bodies, and the outfits of the collection's BodySlide
+  projects that records\generated.json names, fitted to those bodies.
+  This runs launcher\app\GeneratedBuild.cs, compiled by Generated.ps1, for a
+  folder by hand too: to see what a collection change does before a Ship.
   GeneratedBuild.cs says each step: the folder checks, the build list and the
   body rules (#1004, #405), this folder's own copies of what BodySlide writes
   in place, Pandora from a copy in the work folder, BodySlide into folders of
@@ -53,6 +52,18 @@
   Checks everything and says what it would run, and writes nothing: no copy,
   no setting, no tool started, no record.
 
+.PARAMETER OnlyIfStale
+  Builds only when Profile\OwnGame\generated.txt is missing or stale; a
+  folder whose files are current is left as it is. Ship.ps1 asks this way.
+.PARAMETER WriteOutfitList
+  Writes records\generated-outfits.txt in this checkout: every file the outfit
+  sets build, from the collection's BodySlide projects in this folder. Run it
+  with -DryRun after a collection revision changes an outfit project, and
+  commit the list: Ship-Rules ships what it names, and Ship stops when the
+  ship root built a different one.
+.PARAMETER OutfitList
+  The same list as -WriteOutfitList, written to this file instead. Ship.ps1
+  writes it to a file of its own and holds it to the committed one.
 .PARAMETER Minutes
   How long each tool may run before it is stopped and the build refused.
   30 by default.
@@ -80,6 +91,9 @@ param(
     [string]$Root,
     [string]$BuildList,
     [switch]$DryRun,
+    [switch]$OnlyIfStale,
+    [switch]$WriteOutfitList,
+    [string]$OutfitList = '',
     [int]$Minutes = 30,
     [int]$StallSeconds = 180,
     [switch]$NoPause
@@ -184,6 +198,9 @@ $build = New-Object Thornswood.GeneratedBuild
 $build.Root = $Root
 $build.List = $list
 $build.DryRun = [bool]$DryRun
+$build.OnlyIfStale = [bool]$OnlyIfStale
+if ($WriteOutfitList) { $build.OutfitListPath = Join-Path $RepoDir 'records\generated-outfits.txt' }
+elseif ($OutfitList) { $build.OutfitListPath = $OutfitList }
 $build.Minutes = $Minutes
 $build.StallSeconds = $StallSeconds
 $build.Say = [Action[string, string]] { param($m, $c) if ($c -eq 'Head') { Head $m } else { Say $m $c } }

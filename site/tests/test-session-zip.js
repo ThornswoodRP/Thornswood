@@ -1,7 +1,7 @@
 /*
   test-session-zip.js
 
-  Download all on /sessions: every file of one session in one zip.
+  Download zip on a session's logs: every file of one session in one zip.
 
   Asked for by Patrick on 5 October, after a crash report took nine presses of
   Download and arrived as nine loose files. The zip is made in the browser by
@@ -15,7 +15,7 @@
       record says, and the counts agree;
     - the text comes back exactly, names outside ASCII included, because the
       names are written as UTF-8 and flagged as such;
-    - the files are the ones More details shows, in its order, under one
+    - the files are the ones the logs popup shows, in its order, under one
       folder named like the zip, and the provenance file carries the
       checksums the site took when the logs arrived.
 
@@ -29,6 +29,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const zlib = require('zlib');
+const hubPage = require('../../tests/fixtures/hub-page');
 
 const src = fs.readFileSync(path.join(REPO_DIR, 'site', 'public', 'hub.js'), 'utf8');
 
@@ -151,7 +152,7 @@ const d = {
   keep: false
 };
 const got = sessionFiles(d, row);
-yes('the files are the client logs, then the server log, then the chat, as More details shows them',
+yes('the files are the client logs, then the server log, then the chat, as the logs popup shows them',
     got.map(f => f.name).join(',') === 'launcher.log,skyrim-platform.log,server-main.log,chat-1035774629.txt');
 yes('the server log is the server lines, one to a line', got[2].text === d.server.join('\n'));
 yes('a dev session\'s server log is named for dev', serverLogName({ channel: 'dev' }) === 'server-dev.log');
@@ -177,11 +178,30 @@ yes('a name is never anything but letters, digits, dot, dash and underscore',
     /^[A-Za-z0-9._-]+$/.test(sessionZipStem('ab/..\\cd:ef', { profile: 'x y', start: 0 })));
 
 /* ---- the page ----------------------------------------------------------- */
-yes('each session row has a Download all button beside More details',
-    /moreBtn[^\n]*\n[\s\S]{0,200}zipBtn[^\n]*Download all/.test(src));
-yes('the button is wired with the More details buttons', /function wireMore\(root\) \{\s*each\(root, 'button\.zipBtn'/.test(src));
-yes('the zip goes out as application/zip', src.indexOf("{ type: 'application/zip' }") >= 0);
+(async () => {
+  const kept = [];
+  const hub = hubPage({ path: '/sessions', data: { sessions: [row] }, run: true, answer: (p) =>
+    (p.indexOf('/api/session-logs') === 0 ? { status: 200, body: d } : undefined) });
+  hub.win.Blob = function (parts, o) { this.parts = parts; this.type = o.type; };
+  hub.win.TextEncoder = TextEncoder; hub.win.Uint8Array = Uint8Array; hub.win.DataView = DataView;
+  hub.win.URL = { createObjectURL: (blob) => { kept.push(blob); return 'blob:1'; }, revokeObjectURL() {} };
+  await hub.ready();
+  hub.press('[data-logs="' + row.session + '"]');
+  await hub.settle();
+  yes('a session\'s logs have a Download zip button', hub.id('logzip').textContent === 'Download zip');
+  hub.press('#logzip');
+  await hub.settle();
+  yes('it goes out once, as application/zip', kept.length === 1 && kept[0].type === 'application/zip');
+  const names = readZip(Buffer.from(kept[0].parts[0])).map((x) => x.name);
+  yes('  holding every file and the provenance, in a folder named as the zip (' + names.join(', ') + ')',
+      names.length === got.length + 1 && names.every((n) => n.indexOf(stem + '/') === 0) && names[names.length - 1] === stem + '/provenance.txt');
+  yes('and the popup says so (' + hub.id('logsaid').textContent + ')', hub.id('logsaid').textContent === 'Downloaded 5 files in ' + stem + '.zip.');
+  hub.answer = (p) => (p.indexOf('/api/session-logs') === 0 ? 'down' : undefined);
+  hub.press('#logzip');
+  await hub.settle();
+  yes('or why it did not (' + hub.id('logsaid').textContent + ')', /^Not downloaded: .*could not reach the site/.test(hub.id('logsaid').textContent) && kept.length === 1);
 
-console.log('');
-console.log(pass + ' passed, ' + fail + ' failed');
-process.exitCode = fail ? 1 : 0;
+  console.log('');
+  console.log(pass + ' passed, ' + fail + ' failed');
+  process.exitCode = fail ? 1 : 0;
+})().catch((e) => { console.log('FAIL  the harness itself threw: ' + String(e && e.stack || e).replace(/\n/g, '\n      ')); process.exitCode = 1; });

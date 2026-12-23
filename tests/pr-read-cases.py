@@ -39,7 +39,7 @@ def all_marked(issue, comments, mark, room=None):
     return [(issue['title'], text, server, None, None)]
 
 
-def post_problems(channel, title, text, server=None, fix_in_main=None):
+def post_problems(channel, title, text, server=None, fix_in_main=None, require_filters=False):
     return [] if server else ['Format: no Server line.']
 
 

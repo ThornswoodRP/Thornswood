@@ -112,10 +112,10 @@ yes('the answer carries no line break, so the status strip and the log hold it w
 const required = /static bool OwnGameRequired\(\)\s*\{([\s\S]*?)\n        \}/.exec(shell);
 yes('Play still refuses through OwnGameRequired', !!required);
 const box = required ? required[1] : '';
-yes('the box Play puts up ends with the whole answer', /"The folder cannot be made yet:\\n\\n" \+ why;/.test(box));
+yes('the box Play puts up opens with the whole answer', /string msg = why \+ "\\n\\n" \+ NoOwnFolderYet\(\);/.test(box));
 yes('and the log line carries it too', /Log\([\s\S]*?\+ why\);/.test(box));
 
-const ask = /static void AskOwnGame\(bool atStart\)\s*\{([\s\S]*?)\n        \}/.exec(shell);
+const ask = /static async void AskOwnGame\(bool atStart\)\s*\{([\s\S]*?)\n        \}/.exec(shell);
 yes('Make it, in Settings, shows the whole answer as well',
     !!ask && /Ask\.Tell\(why,/.test(ask[1]));
 // The card's word was "Off." until #5944 put the folder on by default; it

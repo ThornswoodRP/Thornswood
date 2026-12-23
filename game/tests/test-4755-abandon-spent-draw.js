@@ -6,6 +6,7 @@ const {h} = require('../../tests/merchant-retrieval-fixture');
 const {createQuestTransactions} = require('../../game/quest-transactions');
 const huntBundles = require('../../game/quest-hunt-bundles');
 const retrieval = require('../../game/data/merchant-retrievals.json').sources[0];
+const standInEngine = require('../../tests/stand-in-engine');
 const clone = x => JSON.parse(JSON.stringify(x));
 const ORE = '5ad9d:Skyrim.esm', TUSK = '3ad6c:Skyrim.esm', SNOUT = '669a4:Skyrim.esm';
 let pass = 0, fail = 0;
@@ -17,9 +18,9 @@ function fixture(kind = 'ebony', restored) {
   let receipt = restored ? restored.receipt : 'null', saved = restored ? restored.saved : 'null', runtime = '10', session = true, refuse = false, calls = 0, beforeCommit;
   const ids = new Map([[ORE,100], [TUSK,101], [SNOUT,102], [retrieval.item,103], ['f:Skyrim.esm',15]]);
   const trader = 7000, source = 7001;
-  const description = id => id === 500 ? 'ff000500:Skyrim.esm' : id === trader ?
+  const description = id => id === 500 ? '500' : id === trader ?
     kind === 'mammoth' ? '1a66e:Skyrim.esm' : kind === 'retrieval' ? retrieval.merchant : '1828f:Dragonborn.esm' : retrieval.reference;
-  const mp = {
+  const mp = standInEngine({
     getActorRuntimeIdentity: () => runtime,
     getNpcAIState: () => ({isHuman:true,profileId:7,lifeGeneration:0}),
     getDescFromId: description, getIdFromDesc: d => ids.get(d),
@@ -31,7 +32,7 @@ function fixture(kind = 'ebony', restored) {
       if (refuse || JSON.stringify(expected) !== JSON.stringify(inventory) || old !== receipt || !publish(profile,change)) return false;
       inventory = clone(next); receipt = JSON.stringify({actor:description(500),profile,sequence}); return true;
     }
-  };
+  });
   function publish(profile,change) {
     if (refuse || profile !== 7 || change.expectedLifeGeneration !== 0 || change.expectedRuntimeIdentity !== runtime ||
         JSON.stringify(change.expected) !== JSON.stringify(record)) return false;

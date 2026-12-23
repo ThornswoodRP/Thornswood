@@ -40,6 +40,9 @@
 //    work with its token, as the panel's buttons send them, then steps back
 //    and walks on; its answers are counted against the merchant block's own
 //    lines, and the gate and Load-Box.ps1 let quest through;
+//  - the runner's server is named neither main nor dev, the two names the
+//    gamemode starts its NPC runtime on (read out of npc-server-startup.ts),
+//    because its six plugins are not their load order (#9897);
 //  - the box's copy (New-LoadServer.js --from, against a stand-in for an
 //    installed server): its plugins by full path, its NPC switch and
 //    gameplay switches kept, its merchant ledger and hold price lists
@@ -357,17 +360,33 @@ function playChecks() {
   const gold = (x) => lines(x).find((t) => /^\/trade gold [1-5]$/.test(t));
   yes('each puts up 1 to 5 gold', !!gold(b) && !!gold(q));
   const observedVersion = 'a'.repeat(48);
+  const observedSession = 'c'.repeat(48);
   c.queue.push({ type: 'message', message: { t: 7, idx: 7, propName: 'thornswoodTrade',
-    dataDump: JSON.stringify({ open: true, offerVersion: observedVersion }) } });
+    dataDump: JSON.stringify({ open: true, sessionId: observedSession, offerVersion: observedVersion }) } });
   b.pump();
   const partnerViews = [{ type: 'message', message: { t: 7, idx: 8, propName: 'thornswoodTrade',
-    dataDump: JSON.stringify({ open: true, offerVersion: observedVersion }) } }];
+    dataDump: JSON.stringify({ open: true, sessionId: observedSession, offerVersion: observedVersion }) } }];
   q.client = { tick: () => partnerViews.splice(0) };
   q.pump();
   yes('both bots consume their actual owner offer views', b.tradeOfferVersion === observedVersion && q.tradeOfferVersion === observedVersion);
   at += PAY_STEP_MS; b.advance(at);
   yes('both agree to the received version, then both walk on', lines(b).indexOf('/trade agree ' + observedVersion) >= 0 && lines(q).indexOf('/trade agree ' + observedVersion) >= 0 &&
     !b.payAt && !q.payAt && b.played.payAgrees === 1 && b.nextPay > at + 30000);
+  const view = (idx, data) => ({ type: 'message', message: {
+    t: 7, idx, propName: 'thornswoodTrade', dataDump: JSON.stringify(data)
+  } });
+  c.queue.push(
+    view(99, { open: false, completedSessionId: observedSession }),
+    view(7, { open: false, completedSessionId: observedSession }),
+    view(7, { open: true, sessionId: observedSession, offerVersion: observedVersion }),
+    view(7, { open: false, completedSessionId: observedSession })
+  );
+  partnerViews.push(view(8, { open: false }));
+  b.pump(); q.pump();
+  yes('only a matching owner completion counts, once, and cancellation is not success',
+    b.played.payTraded === 1 && q.played.payTraded === undefined);
+  c.queue.push(view(7, { open: true, sessionId: observedSession, offerVersion: observedVersion }));
+  b.pump();
   c.queue.push({ type: 'message', message: { t: 7, idx: 99, propName: 'thornswoodTrade',
     dataDump: JSON.stringify({ open: true, offerVersion: 'b'.repeat(48) }) } });b.pump();
   yes('another actor\'s offer cannot replace the bot\'s own observed version', b.tradeOfferVersion === observedVersion);
@@ -376,15 +395,14 @@ function playChecks() {
   b.payPhase = 'agree';b.payAt = [0,0,0];q.payAt = [80,0,0];const beforeUnseen = lines(b).length;
   b.payStep(at + 1);
   yes('a bot cancels an unseen offer instead of guessing or agreeing again', lines(b).slice(beforeUnseen).join() === '/trade cancel' && b.played.payNoCurrentOffer === 1 && b.played.payAgrees === 1 && !b.payAt && !q.payAt);
-  b.heard(JSON.stringify({ t: 'chat', from: 0, text: 'Traded. You gave 3 gold and got 2 gold.' }));
   b.heard(JSON.stringify({ t: 'chat', from: 0, text: 'Asked Load 1900000501. They have 30 seconds.' }));
   b.heard(JSON.stringify({ t: 'chat', from: 0, text: 'You only have 2.' }));
   yes('what the server says back is counted by what it says', b.played.payTraded === 1 && b.played.payAsked === 1 && b.played.payNoGold === 1 && b.played.tradeOtherAnswer === undefined);
   const TRADE_TS = fs.readFileSync(path.join(ROOT, 'game', 'gamemode', 'trade.ts'), 'utf8');
   const TP_TS = fs.readFileSync(path.join(ROOT, 'game', 'gamemode', 'teleport.ts'), 'utf8');
   yes('  every answer it counts is a line the trading and social blocks say',
-    /'Traded\. You gave '/.test(TRADE_TS) && /'You only have ' \+ have/.test(TRADE_TS) && /'The trade timed out\.'/.test(TRADE_TS) &&
-    /'Asked ' \+ soc\.nameInLine\(actorId, them, false\) \+ '\. They have '/.test(TP_TS) && /'Nobody has asked you anything\.'/.test(TP_TS) && PAY_SAID.length === 10);
+    /'You only have ' \+ have/.test(TRADE_TS) && /'The trade timed out\.'/.test(TRADE_TS) &&
+    /'Asked ' \+ soc\.nameInLine\(actorId, them, false\) \+ '\. They have '/.test(TP_TS) && /'Nobody has asked you anything\.'/.test(TP_TS) && PAY_SAID.length === 9);
   q.step = 'failed'; b.nextPay = at; b.advance(at + 1);
   yes('with its partner gone it says so and tries again later', b.played.payNoPartner === 1 && !b.payAt);
   const w = new LoadBot(addon, { host: '127.0.0.1', port: 5000, name: 'w' });
@@ -409,8 +427,8 @@ function questChecks() {
   yes('the panel view they read is the property the merchant block pushes', bundle.indexOf("var property = '" + MERCHANT_VIEW + "';") >= 0);
   yes('they open the panel within the merchant block\'s own reach', new RegExp('var REACH = ' + QUEST_REACH + ';').test(bundle));
   yes('the panel\'s buttons send the quest presses and Step back the way the bots do',
-    panel.indexOf("net('/merchant quest ' + el.getAttribute('data-action') + ' ' + questId +") >= 0 && panel.indexOf("net('/merchant close')") >= 0 &&
-    panel.indexOf("' @'+token") >= 0);
+    panel.indexOf("net('/merchant quest ' + get('data-action') + ' ' + quest +") >= 0 && panel.indexOf("net('/merchant close')") >= 0 &&
+    panel.indexOf("' @' + token") >= 0);
   yes('quest is one of the plays Load-Test.js takes', PLAYS.indexOf('quest') >= 0);
   const box = fs.readFileSync(path.join(BOT, 'Load-Box.ps1'), 'utf8');
   const boxPattern = new RegExp(/ValidatePattern\('([^']+)'\)\]\s*\[string\]\$Play/.exec(box)[1]);
@@ -698,6 +716,13 @@ async function voiceChecks() {
 }
 
 async function serverChecks() {
+  const own = server.runnerSettings({ order: ['a.esm'], seats: 40, port: 7777, npcs: false, shape: 'crowd' });
+  const start = fs.readFileSync(path.join(ROOT, 'game', 'gamemode', 'npc-server-startup.ts'), 'utf8');
+  const names = /if \(\/(.+)\/i\.test\(String\(cfgNpc\.thornswoodServer \|\| 'main'\)\)\)/.exec(start);
+  const starts = names && new RegExp(names[1], 'i');
+  yes('the gamemode starts its NPC runtime on the servers named main and dev', !!starts && starts.test('main') && starts.test('dev'));
+  yes('  and the runner\'s server, whose six plugins are not their load order, has a name of its own (#9897)',
+    !!starts && !!own.thornswoodServer && !starts.test(own.thornswoodServer));
   const crowd = server.startPoints('crowd');
   const spread = server.startPoints('spread');
   yes('crowd puts everybody at the engine\'s own start point outside Whiterun', crowd.length === 1 && crowd[0].pos[0] === 133857 && crowd[0].worldOrCell === '0x3c');

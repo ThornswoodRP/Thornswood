@@ -19,6 +19,10 @@
   ANY change to either pile takes BOTH agreements back. What you agreed to is
   what you get, or nothing happens.
 
+  STAFF WATCHING (Patrick, 21 Dec) are sent the same trade as the first of the
+  two sees it, with watching set: every pile and nothing to press but Close.
+  The two are not told, and the server writes down who watched whom.
+
   THE CONTRACT with thornswood-front.js:
     window.thornswoodTrade = { open, close, toggle, isOpen, setData }
     page -> plugin  'trade:ready' | 'trade:opened' | 'trade:closed'
@@ -26,6 +30,8 @@
 (function () {
   if (window.thornswoodTrade) { return; }
 
+  var K = window.thornswoodKit;
+  var esc = K.esc;
   var ID = 'ts-trade';
   var data = null;
   var shown = false;
@@ -37,9 +43,13 @@
   var typed = {};
   var goldDraft = null;
   var sessionId = '';
+  var past = false, changed = {}, changedOffer = false;
+  var idleLeft = 0;
+  var stop = null;
 
   function resetDrafts() {
     typed = {}; goldDraft = null; filter = ''; cat = '';
+    past = false; changed = {}; changedOffer = false;
     var active = document.activeElement;
     if (root && active && root.contains(active) && active.blur) active.blur();
   }
@@ -58,87 +68,34 @@
     return false;
   }
 
-  /*
-    THE LOOK IS THE K PANEL'S, as the journal's and the party panel's are.
-    Patrick, 23 September, about the journal: "the journal menu works but is
-    ugly asf and doesn't match the theme we use with our other menus". This
-    window was drawn from the same old template: system-ui sans serif, a
-    rounded 12px panel, flat grey #1b1f26 and #212630 and a brass #d9ab52.
-    It now carries thornswood-skills.js's values, the way the head of
-    thornswood-party.js describes, and tools/test-party-trade-theme.js fails
-    on a colour here that the K panel does not use.
+  var CSS = K.css(ID, 1140) + '\n' + [
+    // Over the other panels: a trade can start while one of them is up.
+    ['', 'z-index:2147483100'],
+    ['.panel', 'height:666px'],
+    ['.pb', 'overflow:hidden'],
+    ['.three', 'display:grid;grid-template-columns:1.25fr 1fr 1fr;grid-template-rows:minmax(0,1fr);gap:14px;flex:1 1 0;min-height:0;align-items:start'],
+    ['.side', 'display:flex;flex-direction:column;max-height:100%;border:1px solid var(--line2);background:var(--card);border-radius:8px;padding:12px'],
+    ['.side.pack', 'height:100%'],
+    ['.side h3', 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:none'],
+    ['.side h3 .tag', 'font-family:var(--font)'],
+    ['.chips', 'display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px;flex:none'],
+    ['.chips button', 'padding:3px 10px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--dim)'],
+    ['.chips button.on', 'background:var(--accsoft);border-color:var(--accline);color:var(--bright)'],
+    ['.find', 'width:100%;margin-bottom:6px;flex:none'],
+    ['.list', 'overflow:auto;min-height:0;padding-right:4px'],
+    ['.ln', 'padding:7px 0;border-bottom:1px solid var(--line2)'],
+    ['.ln .top', 'display:flex;gap:8px;align-items:baseline'],
+    ['.ln .nm', 'flex:1;color:var(--bright);overflow-wrap:anywhere'],
+    ['.ln .c', 'color:var(--acc);font-variant-numeric:tabular-nums'],
+    ['.ln .ctl', 'display:flex;gap:5px;justify-content:flex-end;margin-top:5px;flex-wrap:wrap'],
+    ['.ln .in', 'width:52px;height:25px;font-size:12.5px'],
+    ['.ln.chg', 'background:var(--accsoft);box-shadow:-3px 0 0 var(--acc)'],
+    ['.ln.off .nm', 'color:var(--dim)'],
+    ['.watch', 'color:var(--blue);border:1px solid var(--blue);border-radius:6px;padding:7px 12px']
+  ].map(function (r) { return '#' + ID + (r[0] ? ' ' + r[0] : '') + '{' + r[1] + '}'; }).join('\n');
 
-    THIS IS WHERE ITEMS CHANGE HANDS, so no control got smaller. Every button
-    keeps the font size and padding it had, Agree and Walk away keep their
-    larger ones, and the buttons and the two boxes carry the line height the
-    old type gave them, so each is the height it was whichever font of the
-    stack the machine has. Uppercase and spaced, every button is wider than
-    it was. Measured in Edge at 1920 by 1080 under the front's reset on
-    24 September: the row buttons 24px tall as before, Agree and Walk away
-    35px, the find and gold boxes 32px, and all of them inside their rows.
-    Agree, once you have agreed, is drawn at the same opacity it was.
-
-    No :hover, for the reason the K panel has none (see the head of
-    thornswood-skills.js). The front's stylesheet in this same document sets
-    margin, padding, border and background to nothing on every element, so
-    each rule sets what it needs.
-  */
-  var CSS = [
-    '#' + ID + '{position:fixed;inset:0;z-index:2147483100;display:none;',
-    '  background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%);',
-    '  font-family:"Palatino Linotype",Palatino,Georgia,serif;color:#d9cfb4}',
-    '#' + ID + '.on{display:grid;place-items:center}',
-    '#' + ID + ' .panel{width:1020px;max-width:calc(100vw - 48px);height:640px;',
-    '  max-height:calc(100vh - 48px);display:grid;grid-template-rows:auto 1fr auto;',
-    '  background:rgba(11,10,8,.94);border:1px solid rgba(198,170,109,.42);',
-    '  outline:1px solid rgba(198,170,109,.14);outline-offset:4px;',
-    '  box-shadow:0 24px 80px rgba(0,0,0,.7);overflow:hidden}',
-    '#' + ID + ' h2{margin:0;padding:18px 24px 14px;font-size:26px;font-weight:normal;line-height:1.1;',
-    '  color:#f6e9c8;border-bottom:1px solid rgba(198,170,109,.22)}',
-    '#' + ID + ' .cols{display:grid;grid-template-columns:1fr 1fr 1fr;overflow:hidden}',
-    '#' + ID + ' .col{overflow:auto;padding:14px 16px;border-right:1px solid rgba(198,170,109,.22);',
-    '  font-size:16px}',
-    '#' + ID + ' .col:last-child{border-right:none}',
-    '#' + ID + ' h3{margin:0 0 9px;padding-bottom:6px;font-size:12px;letter-spacing:.24em;text-transform:uppercase;',
-    '  color:rgba(198,170,109,.85);font-weight:normal;border-bottom:1px solid rgba(198,170,109,.22)}',
-    '#' + ID + ' .line{display:flex;align-items:stretch;gap:8px;padding:10px 12px;flex-wrap:wrap;',
-    '  border:1px solid rgba(198,170,109,.30);background:rgba(0,0,0,.20);margin-bottom:8px}',
-    '#' + ID + ' .top{display:flex;align-items:center;gap:10px;flex:1 1 100%;min-width:0}',
-    '#' + ID + ' .acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%}',
-    '#' + ID + ' .line .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px}',
-    '#' + ID + ' .line .c{color:rgba(217,207,180,.7);font-variant-numeric:tabular-nums;font-size:16px}',
-    '#' + ID + ' .qty{width:88px;margin:0;flex:none}',
-    '#' + ID + ' button{font-family:inherit;font-style:normal;font-weight:normal;cursor:pointer;',
-    '  border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);color:#e9d19b;',
-    '  padding:5px 10px;font-size:15px;line-height:20px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}',
-    '#' + ID + ' .foot button{padding:8px 18px;font-size:16px;line-height:22px}',
-    '#' + ID + ' button.go{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
-    '#' + ID + ' button.off{opacity:.55}',
-    '#' + ID + ' input{font-family:inherit;font-size:16px;line-height:22px;color:#f6e9c8;background:rgba(0,0,0,.35);',
-    '  border:1px solid rgba(198,170,109,.30);padding:8px 10px;width:100%;margin-bottom:9px}',
-    '#' + ID + ' input:focus{border-color:rgba(198,170,109,.55)}',
-    '#' + ID + ' .none{color:rgba(217,207,180,.7);font-style:italic;padding:6px 2px;line-height:1.5}',
-    '#' + ID + ' .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}',
-    '#' + ID + ' .chips button.on{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
-    '#' + ID + ' .cat{margin:12px 0 6px;font-size:15px;letter-spacing:.16em;text-transform:uppercase;',
-    '  color:rgba(198,170,109,.85);font-weight:normal}',
-    '#' + ID + ' .gold{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}',
-    '#' + ID + ' .gold input{width:110px;margin:0}',
-    '#' + ID + ' .ok{color:#9fcf92}',
-    '#' + ID + ' .sale{padding:10px 12px;margin-bottom:10px;line-height:1.5;',
-    '  border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.20)}',
-    '#' + ID + ' .wait{color:rgba(217,207,180,.7)}',
-    '#' + ID + ' .foot{padding:12px 20px;border-top:1px solid rgba(198,170,109,.22);display:flex;gap:12px;',
-    '  align-items:center;font-size:13.5px;font-style:italic;color:rgba(217,207,180,.7)}',
-    // The K panel's scrollbars, the same rules scoped to this window, so it
-    // has them whether or not the K panel's page loaded first.
-    '#' + ID + ' ::-webkit-scrollbar{width:10px;height:10px}',
-    '#' + ID + ' ::-webkit-scrollbar-track{background:rgba(0,0,0,.25)}',
-    '#' + ID + ' ::-webkit-scrollbar-thumb{background:rgba(198,170,109,.35);border:2px solid transparent;',
-    '  background-clip:padding-box;border-radius:6px}',
-    '#' + ID + ' ::-webkit-scrollbar-thumb:active{background:rgba(233,209,155,.55);background-clip:padding-box}',
-    '#' + ID + ' ::-webkit-scrollbar-corner{background:transparent}'
-  ].join('\n');
+  function part(name) { return document.getElementById(ID + '-' + name); }
+  function leave() { net(data && data.watching ? '/trade unwatch' : '/trade cancel'); }
 
   function build() {
     if (root) { return root; }
@@ -148,22 +105,19 @@
     root = document.createElement('div');
     root.id = ID;
     root.innerHTML =
-      '<div class="panel">' +
-      '<h2 id="' + ID + '-title">Trade</h2>' +
-      '<div class="cols">' +
-      '<div class="col" id="' + ID + '-pack"></div>' +
-      '<div class="col" id="' + ID + '-mine"></div>' +
-      '<div class="col" id="' + ID + '-theirs"></div>' +
-      '</div>' +
-      '<div class="foot"><span id="' + ID + '-state"></span><span style="flex:1"></span>' +
-      '<button id="' + ID + '-sale" style="display:none">Buy for the company</button>' +
-      '<button id="' + ID + '-cancel">Walk away</button>' +
-      '<button class="go" id="' + ID + '-ok">Agree</button></div>' +
-      '</div>';
+      '<div class="panel"><div class="ph" style="padding-right:18px"><h2 id="' + ID + '-title">Trade</h2><span class="sub" id="' + ID + '-number"></span><span class="sp"></span>' +
+      '<span class="dim" id="' + ID + '-idle"></span><button class="btn small" type="button" id="' + ID + '-past">Past trades</button></div>' +
+      '<div class="pb"><div class="watch" id="' + ID + '-watch" hidden></div><div id="' + ID + '-split" hidden></div><div class="three">' +
+      '<div class="side pack" id="' + ID + '-pack"></div><div class="side" id="' + ID + '-mine"></div><div class="side" id="' + ID + '-theirs"></div></div></div>' +
+      '<div class="pf"><span class="bad" id="' + ID + '-gift"></span><span class="dim" id="' + ID + '-state"></span><span class="sp"></span>' +
+      '<button class="btn" type="button" id="' + ID + '-sale">Buy for the company</button>' +
+      '<button class="btn bad" type="button" id="' + ID + '-cancel">Walk away</button>' +
+      '<button class="btn main" type="button" id="' + ID + '-ok">Agree</button></div><div id="' + ID + '-history"></div></div>';
     document.body.appendChild(root);
-    root.querySelector('#' + ID + '-cancel').onclick = function () { net('/trade cancel'); };
+    part('cancel').onclick = leave;
     // A sale out of Skyrim (#1393): only a company worker sees it.
-    root.querySelector('#' + ID + '-sale').onclick = function () { net('/trade sale'); };
+    part('sale').onclick = function () { net('/trade sale'); };
+    part('past').onclick = function () { past = true; draw(); };
     /*
       Escape outside an editing field WALKS AWAY rather than hiding the panel.
       A trade you cannot see is a trade you have forgotten you are in, holding
@@ -181,19 +135,29 @@
           field.blur();
           return;
         }
-        net('/trade cancel');
+        if (past) { past = false; draw(); return; }
+        leave();
       }
     });
     return root;
   }
 
-  function esc(s) {
-    return String(s == null ? '' : s)
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  function pile(items, gold) {
+    var list = (items || []).map(function (item) { return item.c + ' ' + item.n; });
+    if (gold) { list.push(gold + ' gold'); }
+    return esc(list.join(', ') || 'Nothing');
   }
 
-  // Text and double-quoted HTML attributes have different escaping rules.
-  function attr(s) { return esc(s).replace(/"/g, '&quot;'); }
+  function drawHistory() {
+    put(part('history'), !past ? '' : '<div class="over"><div class="sheet" style="width:760px"><h3>Past trades</h3><table><thead><tr><th>When</th><th>With</th><th>You gave</th><th>You got</th></tr></thead><tbody>' +
+      ((data.history || []).map(function (row) {
+        return '<tr><td class="dim nw">' + new Date(row.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '</td><td>' + esc(row.them) +
+          (row.company ? ' <span class="tag">For the company</span>' : '') + '</td><td>' + pile(row.gave, row.goldGave) + '</td><td>' + pile(row.got, row.goldGot) +
+          (row.company ? '<div class="dim">Price ' + row.companyPrice + ' · cut ' + row.workerCut + ' · leaves Skyrim ' + row.companyFee + '</div>' : '') + '</td></tr>';
+      }).join('') || '<tr><td colspan="4" class="dim">None</td></tr>') +
+      '</tbody></table><div class="row"><span class="sp"></span><button class="btn" type="button" id="' + ID + '-back">Close</button></div></div></div>');
+    if (past) { part('back').onclick = function () { past = false; draw(); }; }
+  }
 
   function submitGold(value) {
     var draft = goldDraft, sentSession = sessionId;
@@ -220,42 +184,31 @@
   /*
     A SALE OUT OF SKYRIM (#1393). When a company worker has pressed Buy for
     the company, both sides read what happens before they agree: the things
-    leave Skyrim, and the gold is split as the server says.
+    leave Skyrim, and the gold is split as the server says. The seller sees
+    the worker's cut too (Patrick, 17 Dec).
   */
-  function saleLine(s) {
+  function saleHtml(s) {
     if (!s) { return ''; }
-    var split = s.available !== true
-      ? (s.price ? 'The company payout is unavailable. Read the trade again before agreeing.'
-                 : (s.mine ? 'Put the price up as gold.' : 'No price is up yet.'))
-      : (s.cut || s.gone)
-      ? (s.mine
-        ? 'Of ' + s.price + ' gold, ' + esc(data.them) + ' receives ' + s.seller + ', ' + s.cut +
-          ' stays with you for handling it, and ' + s.gone + ' leaves the world.'
-        : 'Of ' + s.price + ' gold, you receive ' + s.seller + ', ' + s.cut + ' is ' + esc(s.worker) +
-          '\'s for handling it, and ' + s.gone + ' leaves the world.')
-      : (s.price
-        ? 'Nothing is cut: the whole ' + s.price + ' goes to ' + (s.mine ? esc(data.them) : 'you') + '.'
-        : (s.mine ? 'Put the price up as gold.' : 'No price is up yet.'));
-    return '<div class="sale">' + (s.mine
-      ? 'You are buying for the Free Skyrim Trading Company. What ' + esc(data.them) +
-        ' puts up leaves Skyrim and does not come back. Your gold is the price. '
-      : esc(s.worker) + ' is buying for the Free Skyrim Trading Company. What you put up leaves Skyrim ' +
-        'and does not come back. Their gold is the price. ') + split + '</div>';
+    var buyer = s.mine ? you() : s.worker, seller = s.mine ? data.them : you();
+    var rows;
+    if (s.available !== true) {
+      rows = [['Price', s.price ? s.price + ' gold' : 'None yet']].concat(s.price ? [['Payout', '<span class="bad">Unavailable</span>']] : []);
+    } else {
+      var gets = s.seller + ' gold';
+      var cut = s.cut ? s.cut + ' gold (' + Math.round(100 * s.cut / s.price) + '%)' : 'None';
+      rows = [['Price', s.price + ' gold'], [s.mine ? (data.watching ? esc(buyer) + '\'s cut' : 'Your cut') : esc(buyer) + '\'s cut', cut],
+        ['Leaves Skyrim', s.gone ? s.gone + ' gold' : 'No gold'], [s.mine || data.watching ? esc(seller) + ' receives' : 'You receive', gets]];
+    }
+    return '<div class="card"><div class="lbl">Leaves Skyrim: what ' + (s.mine || data.watching ? esc(seller) + ' puts' : 'you put') + ' up</div><div class="kv" style="grid-template-columns:auto 1fr auto 1fr">' +
+      rows.map(function (r) { return '<b>' + r[0] + '</b><span>' + r[1] + '</span>'; }).join('') + '</div></div>';
   }
 
-  function draw() {
-    if (!root || !data) { return; }
-    root.querySelector('#' + ID + '-title').textContent = data.sale
-      ? (data.sale.mine ? 'Buying for the company from ' + (data.them || 'somebody')
-                        : 'Selling out of Skyrim to ' + (data.them || 'somebody'))
-      : 'Trading with ' + (data.them || 'somebody');
-    var saleBtn = root.querySelector('#' + ID + '-sale');
-    saleBtn.style.display = data.canBuy ? '' : 'none';
-    saleBtn.textContent = data.sale && data.sale.mine ? 'Make it a trade' : 'Buy for the company';
+  function you() { return data.watching ? data.you : 'You'; }
+  function agreed(on, waiting) { return '<span class="tag' + (on ? ' ok' : '') + '">' + (on ? 'agreed' : waiting) + '</span>'; }
+  function small(words, attrs, off) { return '<button class="btn small" type="button" ' + attrs + (off ? ' disabled' : '') + '>' + words + '</button>'; }
 
-    // What you are carrying, with a box to narrow it down: a pack of two
-    // hundred things is not a list anybody reads.
-    var pack = root.querySelector('#' + ID + '-pack');
+  function packHtml() {
+    var off = !!data.watching;
     var low = filter.toLowerCase();
     var kinds = [];
     (data.pack || []).forEach(function (it) {
@@ -264,114 +217,99 @@
     });
     kinds.sort();
     if (cat && kinds.indexOf(cat) < 0) { cat = ''; }
-    var ph = '<h3>Your pack</h3>' +
-             '<input id="' + ID + '-find" aria-label="Find by name" placeholder="Find by name" value="' + attr(filter) + '">';
-    ph += '<div class="chips"><button data-cat=""' + (cat ? '' : ' class="on"') + '>All</button>';
-    for (var c = 0; c < kinds.length; c++) {
-      ph += '<button data-cat="' + attr(kinds[c]) + '"' + (cat === kinds[c] ? ' class="on"' : '') + '>' +
-            esc(kinds[c]) + '</button>';
-    }
-    ph += '</div>';
     var items = (data.pack || []).filter(function (it) {
       if (cat && (it.k || 'Other') !== cat) { return false; }
       return !low || String(it.n).toLowerCase().indexOf(low) !== -1 ||
         String(it.k || '').toLowerCase().indexOf(low) !== -1;
     });
-    if (!items.length) {
-      ph += '<div class="none">' + (low ? 'No matches. Try a different name or choose All.'
-        : cat ? 'Nothing in that category.' : 'You are carrying nothing.') + '</div>';
-    } else {
-      if (items.length > 200) ph += '<div class="none">Showing 200 of ' + items.length + ' matches. Use Find or a category to narrow the list.</div>';
-      var grouped = {};
-      var order = [];
-      for (var i = 0; i < items.length && i < 200; i++) {
-        var key = items[i].k || 'Other';
-        if (!grouped[key]) { grouped[key] = []; order.push(key); }
-        grouped[key].push(items[i]);
-      }
-      for (var g = 0; g < order.length; g++) {
-        ph += '<div class="cat">' + esc(order[g]) + '</div>';
-        var rows = grouped[order[g]];
-        for (var r = 0; r < rows.length; r++) {
-          var it = rows[r];
-          var itRef = attr(ref(it));
-          var addKey = 'add:' + ref(it);
-          ph += '<div class="line" data-row-key="' + attr(addKey) + '"><div class="top"><span class="nm">' + esc(it.n) + '</span>' +
-                '<span class="c">' + it.c + '</span></div><div class="acts">' +
-                '<input class="qty" data-side="add" data-for="' + itRef + '" aria-label="Count to offer" placeholder="How many" value="' + attr(typed[addKey] || '') + '">' +
-                '<button data-qty="' + itRef + '">Add</button>' +
-                '<button data-add="' + itRef + '" data-n="1">Add 1</button>' +
-                (it.c >= 5 ? '<button data-add="' + itRef + '" data-n="5">Add 5</button>' : '') +
-                (it.c >= 10 ? '<button data-add="' + itRef + '" data-n="10">Add 10</button>' : '') +
-                (it.c > 1 ? '<button data-add="' + itRef + '" data-n="' + it.c + '">All</button>' : '') +
-                '</div></div>';
-        }
-      }
-    }
-    put(pack, ph);
+    return '<h3>' + (off ? esc(data.you) + '\'s pack' : 'Your pack') + '</h3><div class="chips">' + [''].concat(kinds).map(function (k) {
+      return '<button type="button" data-cat="' + esc(k) + '" class="' + (cat === k ? 'on' : '') + '" aria-pressed="' + (cat === k) + '">' + (esc(k) || 'All') + '</button>';
+    }).join('') + '</div><input class="in find" type="search" id="' + ID + '-find" aria-label="Find by name" placeholder="Find by name" value="' + esc(filter) + '"><div class="list">' +
+      (items.length > 200 ? '<div class="dim">200 of ' + items.length + ' shown</div>' : '') +
+      (items.length ? '' : '<div class="dim">' + (low ? 'No matches.' : cat ? 'Nothing in that group.' : 'Nothing.') + '</div>') +
+      // A pack of two hundred things is not a list anybody reads.
+      items.slice(0, 200).map(function (it) {
+        var at = esc(ref(it)), key = 'add:' + ref(it), left = it.available === undefined ? it.c : it.available, shut = off || !!it.unavailable;
+        function quick(n, words) { return left >= n ? small(words, 'data-quick="' + at + '" data-n="' + n + '"', shut) : ''; }
+        return '<div class="ln' + (it.unavailable ? ' off' : '') + '" data-row-key="' + esc(key) + '"><div class="top"><span class="nm">' + esc(it.n) + '</span><span class="c">' + left + '</span></div>' +
+          (it.unavailable ? '<div class="dim">' + esc(it.unavailable) + '</div>' : off ? '' :
+            '<div class="ctl"><input class="in" inputmode="numeric" data-side="add" data-for="' + at + '" aria-label="Count to offer" placeholder="1" value="' + esc(typed[key] || '') + '">' +
+            small('Add', 'data-add="' + at + '"', shut) + quick(1, 'Add 1') + quick(5, 'Add 5') + quick(10, 'Add 10') +
+            (left > 1 ? small('All', 'data-quick="' + at + '" data-n="' + left + '"', shut) : '') + '</div>') + '</div>';
+      }).join('') + '</div>';
+  }
 
-    var mine = root.querySelector('#' + ID + '-mine');
-    var mh = '<h3>You are offering ' + (data.iAgreed ? '<span class="ok">&#10003; agreed</span>' : '') + '</h3>' +
-             saleLine(data.sale);
-    if (!(data.mine || []).length) { mh += '<div class="none">Nothing yet.</div>'; }
-    for (var j = 0; j < (data.mine || []).length; j++) {
-      var mineRow = data.mine[j];
-      var mineRef = attr(ref(mineRow));
-      var remKey = 'rem:' + ref(mineRow);
-      mh += '<div class="line" data-row-key="' + attr(remKey) + '"><div class="top"><span class="nm">' + esc(mineRow.n) + '</span>' +
-            '<span class="c">' + mineRow.c + '</span></div><div class="acts">' +
-            '<input class="qty" data-side="rem" data-for="' + mineRef + '" aria-label="Count to take back" placeholder="How many" value="' + attr(typed[remKey] || '') + '">' +
-            '<button data-take="' + mineRef + '">Take</button>' +
-            (mineRow.c > 1 ? '<button data-rem="' + mineRef + '" data-n="1">Take 1</button>' : '') +
-            '<button data-rem="' + mineRef + '">Take back</button></div></div>';
-    }
-    mh += '<div class="gold"><span>Gold</span>' +
-          '<input id="' + ID + '-gold" aria-label="Gold to offer" value="' + attr(goldDraft === null ? (data.myGold || 0) : goldDraft) + '">' +
-          '<button data-do="gold">Set</button>' +
-          '<button data-do="goldall">All</button>' +
-          '<button data-do="goldclear">None</button></div>';
-    put(mine, mh);
+  function mineHtml() {
+    var off = !!data.watching;
+    var rows = (data.mine || []).map(function (row) {
+      var at = esc(ref(row)), key = 'rem:' + ref(row);
+      return '<div class="ln' + (changed['mine:' + ref(row)] ? ' chg' : '') + '" data-row-key="' + esc(key) + '"><div class="top"><span class="nm">' + esc(row.n) + '</span><span class="c">' + row.c + '</span></div>' +
+        (off ? '' : '<div class="ctl"><input class="in" inputmode="numeric" data-side="rem" data-for="' + at + '" aria-label="Count to take back" placeholder="1" value="' + esc(typed[key] || '') + '">' +
+          small('Take', 'data-take="' + at + '"') + (row.c > 1 ? small('Take 1', 'data-rem="' + at + '" data-n="1"') : '') + small('Take back', 'data-rem="' + at + '"') + '</div>') + '</div>';
+    }).join('');
+    return '<h3>' + (off ? esc(data.you) + ' is offering ' : 'You are offering ') + agreed(data.iAgreed, 'not agreed') + '<span class="sp"></span><span class="dim nums">' + (data.mine || []).length + ' / ' + (data.mostLines || 48) + '</span></h3>' +
+      '<div class="list">' + rows + (data.myGold ? '<div class="ln' + (changed['mine:gold'] ? ' chg' : '') + '"><div class="top"><span class="nm">Gold</span><span class="c">' + data.myGold + '</span></div></div>' : rows ? '' : '<div class="dim">Nothing yet.</div>') + '</div>' +
+      '<div class="ln"><div class="top"><span class="nm">Gold in pack</span><span class="c">' + (data.heldGold || 0) + '</span></div>' + (off ? '' :
+        '<div class="ctl"><input class="in" style="width:80px" id="' + ID + '-gold" inputmode="numeric" aria-label="Gold to offer" value="' + esc(goldDraft === null ? (data.myGold || 0) : goldDraft) + '">' +
+        small('Set', 'data-do="gold"') + small('All', 'data-do="goldall"') + small('None', 'data-do="goldclear"') + '</div>') + '</div>';
+  }
 
-    var theirs = root.querySelector('#' + ID + '-theirs');
-    var th = '<h3>' + esc(data.them) + ' is offering ' +
-             (data.theyAgreed ? '<span class="ok">&#10003; agreed</span>' : '<span class="wait">still deciding</span>') + '</h3>';
-    if (!(data.theirs || []).length && !data.theirGold) { th += '<div class="none">Nothing yet.</div>'; }
-    for (var k = 0; k < (data.theirs || []).length; k++) {
-      th += '<div class="line"><div class="top"><span class="nm">' + esc(data.theirs[k].n) + '</span>' +
-            '<span class="c">' + data.theirs[k].c + '</span></div></div>';
-    }
-    if (data.theirGold) {
-      th += '<div class="line"><div class="top"><span class="nm">gold</span><span class="c">' + data.theirGold + '</span></div></div>';
-    }
-    put(theirs, th);
+  function theirsHtml() {
+    var rows = (data.theirs || []).map(function (row) {
+      // What kind of thing it is, its condition, and what is laid on it.
+      return '<div class="ln' + (changed['theirs:' + ref(row)] ? ' chg' : '') + '" data-row-key="' + esc('got:' + ref(row)) + '"><div class="top"><span class="nm">' + esc(row.n) + '</span><span class="c">' + row.c + '</span></div>' +
+        ((row.details || []).length ? '<div class="dim">' + row.details.map(esc).join(' · ') + '</div>' : '') + '</div>';
+    }).join('');
+    return '<h3>' + esc(data.them) + ' is offering ' + agreed(data.theyAgreed, 'deciding') + '</h3><div class="list">' + rows +
+      (data.theirGold ? '<div class="ln' + (changed['theirs:gold'] ? ' chg' : '') + '"><div class="top"><span class="nm">Gold</span><span class="c">' + data.theirGold + '</span></div></div>' : rows ? '' : '<div class="dim">Nothing yet.</div>') + '</div>';
+  }
+
+  function draw() {
+    if (!root || !data) { return; }
+    var watching = !!data.watching, them = data.them || 'somebody';
+    part('title').textContent = watching ? 'Trade' : data.sale ? (data.sale.mine ? 'Buying for the company from ' : 'Selling out of Skyrim to ') + them : 'Trading with ' + them;
+    part('number').textContent = !watching && Number(data.theirNumber) > 0 ? 'Character #' + data.theirNumber : '';
+    put(part('idle'), 'Ends in ' + K.until(idleLeft));
+    part('past').hidden = watching;
+    part('watch').hidden = !watching;
+    part('watch').textContent = watching ? 'Watching: ' + data.you + ' and ' + them : '';
+    part('split').hidden = !data.sale;
+    put(part('split'), saleHtml(data.sale));
+    put(part('pack'), packHtml());
+    put(part('mine'), mineHtml());
+    put(part('theirs'), theirsHtml());
+    drawHistory();
 
     var offerVersion = data.offerVersion;
     var versioned = typeof offerVersion === 'string' && /^[0-9a-f]{48}$/.test(offerVersion);
-    root.querySelector('#' + ID + '-state').textContent =
-      !versioned ? 'Waiting for a current trade offer.'
-      : data.iAgreed && data.theyAgreed ? 'Swapping...'
-      : (data.iAgreed ? 'Waiting for ' + data.them + '.'
-                      : 'Changing either side takes both agreements back.');
-    var okBtn = root.querySelector('#' + ID + '-ok');
-    okBtn.className = data.iAgreed ? 'off' : 'go';
+    part('state').textContent = !versioned ? 'Waiting for the offer.' : data.iAgreed && data.theyAgreed ? 'Swapping...' :
+      watching ? '' : data.iAgreed ? 'Waiting for ' + them + '.' : data.theyAgreed ? them + ' has agreed.' : changedOffer ? 'Changed. Both agreements are taken back.' : '';
+    // One side giving for nothing is said before it is agreed to (Patrick, 17 Dec).
+    var gives = (data.mine || []).length || data.myGold, receives = (data.theirs || []).length || data.theirGold;
+    part('gift').textContent = watching || data.sale || !gives === !receives ? '' : (gives ? them + ' offers' : 'You offer') + ' nothing for ' +
+      (gives ? 'your ' : 'their ') + ((gives ? data.myGold : data.theirGold) ? 'gold' : 'things');
+
+    var saleBtn = part('sale');
+    saleBtn.hidden = watching || !data.canBuy;
+    saleBtn.textContent = data.sale && data.sale.mine ? 'Make it a trade' : 'Buy for the company';
+    part('cancel').textContent = watching ? 'Close' : 'Walk away';
+    var okBtn = part('ok');
+    okBtn.hidden = watching;
     okBtn.textContent = data.iAgreed ? 'Agreed' : 'Agree';
-    var payoutAvailable = !data.sale || data.sale.available === true;
-    okBtn.disabled = !versioned || !payoutAvailable || !!data.iAgreed;
     // Capture this draw, rather than reading whichever data arrives after a
     // click. The server checks it again before recording any agreement.
-    var canAgree = versioned && payoutAvailable && !data.iAgreed;
+    var canAgree = !watching && !past && versioned && (!data.sale || data.sale.available === true) && !data.iAgreed;
+    okBtn.disabled = !canAgree;
     okBtn.onclick = function () { if (canAgree) { net('/trade agree ' + offerVersion); } };
 
-    var find = root.querySelector('#' + ID + '-find');
-    if (find) {
-      find.oninput = function () { filter = this.value; draw(); };
-    }
-    var chips = pack.querySelectorAll('button[data-cat]');
+    part('find').oninput = function () { filter = this.value; draw(); };
+    var chips = part('pack').querySelectorAll('button[data-cat]');
     for (var ci = 0; ci < chips.length; ci++) {
       chips[ci].onclick = function () { cat = this.getAttribute('data-cat') || ''; draw(); };
     }
-    wire(pack); wire(mine);
-    root.querySelector('#' + ID + '-gold').oninput = function () { goldDraft = this.value; };
+    if (watching) { return; }
+    wire(part('pack')); wire(part('mine'));
+    part('gold').oninput = function () { goldDraft = this.value; };
     showDrafts();
   }
 
@@ -421,16 +359,17 @@
         typed[side + ':' + this.getAttribute('data-for')] = this.value;
       };
     }
-    var b = where.querySelectorAll('button[data-add],button[data-rem],button[data-do],button[data-qty],button[data-take]');
+    var b = where.querySelectorAll('button[data-add],button[data-rem],button[data-do],button[data-quick],button[data-take]');
     for (var i = 0; i < b.length; i++) {
       b[i].onclick = function () {
+        if (this.disabled || this.hasAttribute('disabled')) return;
         var addWhat = this.getAttribute('data-add');
         var remWhat = this.getAttribute('data-rem');
-        var qtyWhat = this.getAttribute('data-qty');
+        var quickWhat = this.getAttribute('data-quick');
         var takeWhat = this.getAttribute('data-take');
-        if (qtyWhat) { net('/trade add ' + qtyWhat + ' ' + readQty(where, qtyWhat)); return; }
+        if (addWhat) { net('/trade add ' + addWhat + ' ' + readQty(where, addWhat)); return; }
         if (takeWhat) { net('/trade remove ' + takeWhat + ' ' + readQty(where, takeWhat)); return; }
-        if (addWhat) { net('/trade add ' + addWhat + ' ' + (this.getAttribute('data-n') || '1')); return; }
+        if (quickWhat) { net('/trade add ' + quickWhat + ' ' + this.getAttribute('data-n')); return; }
         if (remWhat) {
           var n = this.getAttribute('data-n');
           net('/trade remove ' + remWhat + (n ? ' ' + n : ''));
@@ -461,6 +400,7 @@
     root.className = 'on';
     draw();
     if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
+    stop = K.live(root);
     tell('opened');
   }
 
@@ -468,14 +408,30 @@
     resetDrafts(); sessionId = '';
     if (!shown) { return; }
     shown = false;
+    if (stop) { stop(); stop = null; }
     if (root) { root.className = ''; }
     tell('closed');
+  }
+
+  function compareOffer(previous, next) {
+    if (previous.offerVersion === next.offerVersion) return;
+    changedOffer = true;
+    changed = {};
+    ['mine', 'theirs'].forEach(function (side) {
+      var counts = {};
+      (previous[side] || []).forEach(function (row) { counts[ref(row)] = row.c; });
+      (next[side] || []).forEach(function (row) {
+        if (counts[ref(row)] !== row.c) changed[side + ':' + ref(row)] = true;
+      });
+    });
+    if (previous.myGold !== next.myGold) changed['mine:gold'] = true;
+    if (previous.theirGold !== next.theirGold) changed['theirs:gold'] = true;
   }
 
   window.thornswoodTrade = {
     open: open,
     close: close,
-    toggle: function () { if (shown) { net('/trade cancel'); } },
+    toggle: function () { if (shown) { leave(); } },
     isOpen: function () { return shown; },
     /*
       THE PANEL FOLLOWS THE TRADE RATHER THAN A KEY. The server sends
@@ -483,11 +439,14 @@
       cannot be left up over a trade that is over.
     */
     setData: function (d) {
+      var previous = data;
       data = d || null;
       if (!data || !data.open) { close(); return; }
       var nextSession = typeof data.sessionId === 'string' && /^[0-9a-f]{48}$/.test(data.sessionId) ? data.sessionId : '';
       if (!nextSession || nextSession !== sessionId) resetDrafts();
+      else if (previous && previous.open) compareOffer(previous, data);
       sessionId = nextSession;
+      idleLeft = Math.min(Number(data.idleFor) || 0, Math.max(0, Number(data.idleRemaining) || 0));
       if (!shown) { open(); } else { draw(); }
     }
   };

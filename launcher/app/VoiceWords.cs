@@ -53,6 +53,11 @@ namespace Thornswood
     /// 20 ms for each frame, and never on the session's loop. The words come
     /// back through made, which the session posts to its loop and sends.
     ///
+    /// THE ENGINE IS OPENED THE FIRST TIME THE TALK KEY IS HELD while sharing
+    /// is on, not when sharing goes on: both switches start on for a new
+    /// character, so opening it at the switch would download it for everybody
+    /// who ever hears voice, the ones who never speak too.
+    ///
     /// THE WORDS AND THE AUDIO ARE WRITTEN NOWHERE. Nothing here logs a
     /// word or keeps a sample once its phrase is made; say carries only what
     /// happened to the engine (downloaded, loaded, failed and why).
@@ -80,7 +85,7 @@ namespace Thornswood
         const float Voiced = 0.003f;
 
         readonly Func<Action<string>, IWordsEngine> open;
-        readonly Action<string> made;
+        readonly Action<int, string> made;
         readonly Action<string> say;
 
         // ------------------------------------------------ the microphone's thread
@@ -89,22 +94,31 @@ namespace Thornswood
         bool voiced, wasLive;
         int quietRun;
         float loudest;
+        int heard;
 
         // ------------------------------------------------ shared
         volatile bool wanted;
+        volatile int turn;
         volatile bool closed;
         readonly object gate = new object();
-        readonly Queue<float[]> todo = new Queue<float[]>();
-        bool openAsked;
+        /*
+          The phrases waiting for the engine. The service takes three captions
+          at once and refuses words that come later than two seconds after the
+          key came up, so a phrase behind three others would be refused: while
+          the engine is still downloading, only the last three are held.
+        */
+        const int Waiting = 3;
+        readonly Queue<(int Turn, float[] Pcm)> todo = new Queue<(int, float[])>();
+        bool openAsked, openDue;
 
         // ------------------------------------------------ the engine's thread
         readonly Thread worker;
         IWordsEngine engine;
 
         /// <param name="open">Opens the engine on the engine's thread, saying through its argument what it did; null when it could not, having said why.</param>
-        /// <param name="made">The words of one phrase, on the engine's thread.</param>
+        /// <param name="made">The words of one phrase and the Turn it was said in, on the engine's thread.</param>
         /// <param name="say">A line for launcher.log, on the engine's thread. Never a word that was said.</param>
-        public VoiceWords(Func<Action<string>, IWordsEngine> open, Action<string> made, Action<string> say)
+        public VoiceWords(Func<Action<string>, IWordsEngine> open, Action<int, string> made, Action<string> say)
         {
             this.open = open;
             this.made = made;
@@ -116,21 +130,23 @@ namespace Thornswood
         /// <summary>Whether the service says this person's voice is shared as words. Any thread.</summary>
         public bool Wanted { get { return wanted; } }
 
+        /// <summary>Counts each time sharing went off, so words from before it are known as such after it is on again.</summary>
+        public int Turn { get { return turn; } }
+
         /// <summary>
-        /// Sharing on or off, as the service said. Turning it on opens the
-        /// engine (downloading it the first time); turning it off drops the
-        /// phrases not yet made, so nothing said after the switch goes off
-        /// is turned into words.
+        /// Sharing on or off, as the service said. On, the engine is opened
+        /// the next time the talk key is held (downloading it the first
+        /// time); off drops the phrases not yet made, so nothing said before
+        /// or after the switch goes off is turned into words. Any thread.
         /// </summary>
         public void Want(bool on)
         {
-            if (closed || on == wanted) return;
-            wanted = on;
             lock (gate)
             {
-                if (on) openAsked = true;
-                else todo.Clear();
-                Monitor.PulseAll(gate);
+                if (closed || on == wanted) return;
+                wanted = on;
+                if (on) openDue = true;
+                else { turn++; openDue = false; todo.Clear(); }
             }
         }
 
@@ -140,10 +156,12 @@ namespace Thornswood
         /// </summary>
         public void Frame(float[] pcm, bool live)
         {
-            if (closed || !wanted)
+            int now = turn;
+            if (closed || !wanted || heard != now)
             {
                 had = 0; voiced = false; wasLive = false; quietRun = 0; loudest = 0;
-                return;
+                heard = now;
+                if (closed || !wanted) return;
             }
             if (!live)
             {
@@ -151,6 +169,7 @@ namespace Thornswood
                 wasLive = false;
                 return;
             }
+            if (!wasLive) Held();
             wasLive = true;
             int n = Math.Min(pcm.Length, phrase.Length - had);
             Array.Copy(pcm, 0, phrase, had, n);
@@ -172,6 +191,18 @@ namespace Thornswood
             if (had >= phrase.Length || quietRun >= PauseFrames) Finish();
         }
 
+        // The talk key went down: the engine is opened now if it is not yet.
+        void Held()
+        {
+            lock (gate)
+            {
+                if (!openDue) return;
+                openDue = false;
+                openAsked = true;
+                Monitor.PulseAll(gate);
+            }
+        }
+
         // The phrase so far goes to the engine's thread, if anything in it
         // was loud enough to be speech, and the next one starts empty.
         void Finish()
@@ -182,7 +213,12 @@ namespace Thornswood
                 Array.Copy(phrase, p, had);
                 lock (gate)
                 {
-                    if (wanted && !closed) { todo.Enqueue(p); Monitor.PulseAll(gate); }
+                    if (wanted && !closed && heard == turn)
+                    {
+                        if (todo.Count == Waiting) todo.Dequeue();
+                        todo.Enqueue((heard, p));
+                        Monitor.PulseAll(gate);
+                    }
                 }
             }
             had = 0; voiced = false; quietRun = 0; loudest = 0;
@@ -202,13 +238,14 @@ namespace Thornswood
                 while (true)
                 {
                     float[] p = null;
+                    int said = 0;
                     bool openNow = false;
                     lock (gate)
                     {
                         while (!closed && !openAsked && todo.Count == 0) Monitor.Wait(gate);
                         if (closed) break;
                         if (openAsked) { openAsked = false; openNow = engine == null; }
-                        else p = todo.Dequeue();
+                        else (said, p) = todo.Dequeue();
                     }
                     if (openNow) { Open(); continue; }
                     if (engine == null || p == null) continue;
@@ -222,7 +259,7 @@ namespace Thornswood
                         continue;
                     }
                     text = (text ?? "").Trim();
-                    if (text.Length > 0 && wanted && !closed) made(text);
+                    if (text.Length > 0 && wanted && said == turn && !closed) made(said, text);
                 }
             }
             finally
@@ -238,10 +275,10 @@ namespace Thornswood
         }
 
         /*
-          Each time sharing is turned on and no engine is open, it is opened:
-          the first time downloads it, a later time finds it on disk. One
-          that could not be opened says why, and the next time sharing is
-          turned on asks again: the reason (no network, GitHub's hour spent)
+          The first time the talk key is held after sharing goes on, and no
+          engine is open, it is opened: the first time downloads it, a later
+          time finds it on disk. One that could not be opened says why, and
+          the key after the next time sharing goes on asks again: the reason (no network, GitHub's hour spent)
           may be gone by then, and nothing asks again on its own.
         */
         void Open()
@@ -314,11 +351,11 @@ namespace Thornswood
         /// </summary>
         public void Dispose()
         {
-            if (closed) return;
-            closed = true;
-            wanted = false;
             lock (gate)
             {
+                if (closed) return;
+                closed = true;
+                wanted = false;
                 todo.Clear();
                 Monitor.PulseAll(gate);
             }

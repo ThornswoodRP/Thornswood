@@ -20,9 +20,7 @@
   measurement). On 24 September that was 164 of the 227 packs on the live feed,
   20260910-2345 to 20260914-1917, all in the private source repository, which
   has no releases left, so nothing can download them with or without a token.
-  Taking them out loses nothing a launcher could have had. A fresh install
-  starts from a game they were applied to, which is why the setup seeds
-  applied.txt with their ids (Build-SetupFiles.ps1).
+  Taking them out loses nothing a launcher could have had.
 
   It works on the feed launchers read: since #907 it receives version.json
   from the VPS store into this machine's working folder for the channel
@@ -58,11 +56,6 @@ param(
     ,[switch]$MoveToSite
     # Where the site answers. The tests point it at a copy on this machine.
     ,[string]$SiteUrl = 'https://thornswood.net'
-    # The applied.txt settled on this machine. Left out, it is the install for
-    # the channel, found the way Publish-Update.ps1 finds it rather than
-    # assumed to be on C:. The harness points it at a scratch file, because the
-    # live one is never touched to test anything.
-    ,[string]$AppliedFile
 )
 $ErrorActionPreference = 'Stop'   # before any file loads, so one that is missing stops here (#3006)
 . (Join-Path $PSScriptRoot 'Read-JsonFile.ps1')   # ConvertFrom-ThornswoodJson: a bad JSON file named
@@ -76,18 +69,6 @@ if (-not $RepoDir) { $RepoDir = Get-FeedStoreDir $Channel }
 function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }
 function Head($m) { Write-Host ''; Write-Host $m -ForegroundColor Cyan; Write-Host ('-' * $m.Length) -ForegroundColor DarkGray }
 function Die($m) { Write-Host ''; Write-Host "STOP. $m" -ForegroundColor Red; if (-not $NoPause) { [void](Read-Host 'Enter to exit') }; exit 1 }
-
-# ---- where the launcher is installed ----------------------------------------
-#
-# The install Where.ps1 finds (#3003), the one Publish-Update.ps1 asks for, so
-# the applied.txt settled below is the one the launcher on this machine reads.
-# C:\Thornswood on most machines, or Thornswood on another drive when the
-# launcher is there. Until it looked there it was always C:, so on that
-# machine the repair wrote nothing, the dead pack ids were never marked as
-# seen, and the launcher kept the update card up until the repaired feed came
-# back down. The dev build is the install plus -DevBuild, where the main
-# launcher's Settings page installs it (DevBuild.cs), which Where.ps1
-# InstallDev answers. -AppliedFile still wins.
 
 . (Join-Path $Here 'Feed-Rules.ps1')
 
@@ -168,14 +149,6 @@ foreach ($why in @($split.Drop | ForEach-Object { $_.Why } | Sort-Object -Unique
     }
 }
 
-# The launcher also stops asking about a pack once its id is in applied.txt, so
-# the copy on this machine is settled here as well. Without it this launcher
-# would keep the update card up until the repaired file comes back down.
-$applied = $AppliedFile
-if (-not $applied) {
-    $root = [string](& (Join-Path $Here 'Where.ps1') $(if ($Channel -eq 'dev') { 'InstallDev' } else { 'Install' }))
-    $applied = Join-Path $root 'Profile\applied.txt'
-}
 if ($DryRun) {
     Head 'Dry run'
     Say ("  would keep {0} pack(s) and drop {1}" -f $good.Count, $bad.Count) 'Yellow'
@@ -190,15 +163,6 @@ $doc.packs = $good
 # is not JSON, which takes the update check out for everyone at once.
 Write-FeedVersionFile $VersionFile $doc
 Say ("  version.json now lists {0} pack(s)" -f $good.Count) 'Green'
-
-if (Test-Path -LiteralPath $applied) {
-    $have = @(Get-Content -LiteralPath $applied | Where-Object { $_.Trim() })
-    $add = @($bad | ForEach-Object { [string]$_.id } | Where-Object { $have -notcontains $_ })
-    if ($add.Count) {
-        Add-Content -LiteralPath $applied -Value $add
-        Say ("  marked {0} dead pack(s) as seen on this machine" -f $add.Count) 'DarkGray'
-    }
-}
 
 if ($NoPush) {
     Write-Host ''

@@ -21,7 +21,7 @@ from bot_core import (FACTION_REFUSED, FACTION_THREAD_FAILED, STAFF_IDS,
     _int_env, _pushes, _role_hit, _who_hits, as_typed, client, desk_of, log,
     log_channel, push_async, thread_block, ticket_channel, ticket_pull_roles,
     ticket_pull_tokens, tree)
-from bot_holds import OFFICE_TOWNS
+from bot_holds import OFFICE_TOWNS, jarl_role, seat_title
 
 
 # 'Apply to play' is not here on purpose. Patrick, 28 Sep: "we are in alpha so
@@ -71,7 +71,7 @@ def ticket_priority(kind, who):
 ROLE_FOR = {
     'playtest':   'Playtester',
     'highking':   'High King',
-    'jarl':       'Jarl of the hold named below',
+    'jarl':       'The seat of the hold named below',
     'faction':    'Faction Lead of the faction named below',
     'gamemaster': 'Gamemaster',
     'loremaster': 'Loremaster',
@@ -333,10 +333,6 @@ HIGH_KING = 'High King'
 def faction_leader_role(faction):
     """The leader role of a named faction: "Thalmor Leader"."""
     return FACTION_SHORT.get(faction, faction) + ' Leader'
-
-
-def jarl_role(hold):
-    return 'Jarl of ' + hold
 
 
 def seat_roles():
@@ -636,8 +632,8 @@ class TicketModal(discord.ui.Modal):
                 out = ('**CHECK THIS ONE.** The hold they picked is not on '
                        'the list.\n\n') + out
             elif self.kind == 'jarl' and not seat_is_open(guild, jarl_role(hold)):
-                out = ('**CHECK THIS ONE.** The hold they picked has a Jarl '
-                       'now.\n\n') + out
+                out = ('**CHECK THIS ONE.** The hold they picked has a %s '
+                       'now.\n\n' % seat_title(hold)) + out
             return out
 
         # Two copies of the same ticket, because the two places that take it
@@ -1145,6 +1141,8 @@ def is_ticket_thread(ch):
     if not isinstance(ch, discord.Thread):
         return False
     name = getattr(ch.parent, 'name', None)
+    if name and name.lower() == 'tickets':
+        return getattr(getattr(ch.parent, 'category', None), 'name', '') == 'Tickets'
     return bool(name) and name.lower() in TICKET_NAMES
 
 
@@ -1320,11 +1318,56 @@ async def close_here(interaction, why=None):
             log('could not post archive failure in staff log:\n' + traceback.format_exc())
 
 
+async def manage_ticket(interaction, reopen=False):
+    ch = interaction.channel
+    if not is_ticket_thread(ch) or not is_staff(interaction.user):
+        await interaction.response.send_message(
+            'Only staff can claim or reopen tickets, from inside the ticket.', ephemeral=True)
+        return
+    try:
+        if reopen:
+            await ch.edit(archived=False, locked=False)
+        else:
+            if ch.archived:
+                await interaction.response.send_message('Reopen the ticket first.', ephemeral=True)
+                return
+            marker = ' | Claimed by '
+            name = ' '.join(interaction.user.display_name.split()).replace(marker, ' ')
+            suffix = marker + name[:50]
+            base = ch.name.split(marker, 1)[0]
+            await ch.edit(name=base[:100-len(suffix)] + suffix)
+        await interaction.response.send_message(
+            'Ticket reopened.' if reopen else 'Ticket claimed.', ephemeral=True)
+    except discord.HTTPException:
+        await interaction.response.send_message(
+            'Discord could not update the ticket. Check permissions and try again.', ephemeral=True)
+
+
+@tree.command(name='reopen', description='Reopen this ticket. Staff only.')
+async def reopen_cmd(interaction: discord.Interaction):
+    await manage_ticket(interaction, reopen=True)
+
+
+@tree.command(name='claim', description='Claim this ticket. Staff only.')
+async def claim_cmd(interaction: discord.Interaction):
+    await manage_ticket(interaction)
+
+
 class TicketTools(discord.ui.View):
     """Sits on the ticket's first message. Persistent, so it still works after
        the bot restarts rather than going dead the moment anything updates."""
     def __init__(self):
         super().__init__(timeout=None)
+
+    @discord.ui.button(label='Claim ticket', style=discord.ButtonStyle.primary,
+                       custom_id='thornswood:ticket:claim')
+    async def claim(self, interaction, button):
+        await manage_ticket(interaction)
+
+    @discord.ui.button(label='Reopen ticket', style=discord.ButtonStyle.secondary,
+                       custom_id='thornswood:ticket:reopen')
+    async def reopen(self, interaction, button):
+        await manage_ticket(interaction, reopen=True)
 
     @discord.ui.button(label='Close ticket', style=discord.ButtonStyle.secondary,
                        custom_id='thornswood:close')
@@ -1388,7 +1431,9 @@ async def age_closed_tickets(guild, bot_id, now):
     cut = now - datetime.timedelta(days=TICKET_KEEP_DAYS)
     deleted = failed = 0
     for ch in getattr(guild, 'text_channels', []):
-        if (getattr(ch, 'name', '') or '').lower() not in TICKET_NAMES:
+        name = (getattr(ch, 'name', '') or '').lower()
+        if name not in TICKET_NAMES or (name == 'tickets' and
+                getattr(getattr(ch, 'category', None), 'name', '') != 'Tickets'):
             continue
         due = []
         try:
@@ -1448,7 +1493,8 @@ async def age_ticket_log(guild, bot_id, now):
     deleted = failed = 0
     for ch in getattr(guild, 'text_channels', []):
         name = (getattr(ch, 'name', '') or '').lower()
-        if name not in TICKET_LOG or name in TICKET_NAMES:
+        if name not in TICKET_LOG or (name in TICKET_NAMES and (name != 'tickets' or
+                getattr(getattr(ch, 'category', None), 'name', '') == 'Tickets')):
             continue
         due = []
         try:

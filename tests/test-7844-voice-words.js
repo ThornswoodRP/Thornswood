@@ -15,7 +15,8 @@
   the session as the microphone's thread hands them.
 
   1. Nothing is turned into words, and the engine is not even opened, until
-     the service says sharing is on: not before any captions message, not
+     the service says sharing is on and the talk key is held: not before
+     any captions message, not
      with share on and the service's captions off, not after a new welcome.
   2. With sharing on, a phrase said while the talk key is held becomes one
      { t: 'caption', text } on the voice connection, with the engine's words.
@@ -85,8 +86,14 @@ const near = (a, b, d) => Math.abs(a - b) <= d;
   yes('   and nothing sent', a.captions().length === 0);
 
   await a.say({ t: 'captions', share: true, see: true, on: true });
+  await a.mic(5, 300, 0.3);
+  yes('2. share and on, and nobody talking: the engine is not opened, so nobody who only listens downloads it', a.words('open').length === 0);
+  await a.ptt(true);
+  await a.mic(1, 300, 0);
   await a.until((l) => l.words('open').length === 1, 10000, 'the engine opening');
-  yes('2. share and on: the engine opens, once', a.words('open').length === 1);
+  await a.ptt(false);
+  await a.mic(1, 300, 0);
+  yes('2. the talk key held: the engine opens, once', a.words('open').length === 1);
   yes('   and the log says voice as words is on', a.says(/voice as words: on/));
 
   // Lead-in of silence, 1.5 s of speech, then quiet: the pause ends it.
@@ -165,6 +172,18 @@ const near = (a, b, d) => Math.abs(a - b) <= d;
   yes('1. after a new welcome, nothing is turned into words until the service says sharing is on', a.words('make').length === 6);
   yes('   and nothing sent', a.captions().length === 6);
 
+  // Staff silence, and another character, end what was being said (#9257).
+  await a.say({ t: 'captions', share: true, see: true, on: true });
+  await a.ptt(true);
+  await a.mic(50, 300, 0.3);
+  await a.say({ t: 'hush', profileId: 7, on: true });
+  await a.mic(1, 300, 0);
+  await a.say({ t: 'hush', profileId: 7, on: false });
+  await a.ptt(false);
+  await a.mic(1, 300, 0);
+  yes('5. a staff silence in the middle of a phrase: that phrase is not turned into words, nor after the silence ends', a.words('make').length === 6);
+  yes('   and nothing sent', a.captions().length === 6);
+
   // ------------------------------------------------------------ 6
   const said = a.captions().map((c) => c.text);
   const lines = a.events.filter((e) => e.ev === 'host').map((e) => e.text).join('\n');
@@ -177,14 +196,16 @@ const near = (a, b, d) => Math.abs(a - b) <= d;
   // ------------------------------------------------------------ 7
   const f = await launcher('fail');
   await f.say({ t: 'captions', share: true, see: true, on: true });
+  await f.talk([[60, 300, 0.3]]);
   await f.done(1);
   yes('7. an engine that cannot open says why in the log', f.says(/voice as words cannot start: the stand-in engine refuses/));
   await f.talk([[60, 300, 0.3]]);
   yes('   and nothing is sent', f.captions().length === 0);
   await f.say({ t: 'captions', share: false, see: true, on: true });
   await f.say({ t: 'captions', share: true, see: true, on: true });
+  await f.talk([[60, 300, 0.3]]);
   await f.done(1);
-  yes('7. turning sharing on again asks for the engine again', f.words('refused').length === 2);
+  yes('7. sharing on again, and the key held: the engine is asked for again', f.words('refused').length === 2);
   await f.quit();
 
   const none = await launcher('none');

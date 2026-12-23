@@ -337,7 +337,14 @@ function gh {
     if ($a -contains '--input') { $global:TSghBody = (@($input) -join "`n") | ConvertFrom-Json }
     $global:LASTEXITCODE = 0
     if ($p -match '/actions/workflows/(thornswood-)?git-ref\.yml/dispatches$') { return '{"workflow_run_id":88,"html_url":"https://github.com/x/actions/runs/88"}' }
-    if ($p -match '/actions/runs/88$') { return $global:TSghRun }
+    if ($p -match '/actions/runs/88$') {
+        if ($global:TSghRun -eq 'fixture status unavailable') {
+            $global:LASTEXITCODE = 1
+            Write-Error 'gh: Service Unavailable (HTTP 503)'
+            return @('HTTP/2.0 503 Service Unavailable', '')
+        }
+        return $global:TSghRun
+    }
     if ($p -match '/actions/runs/88/jobs$') { return '{"jobs":[{"id":556}]}' }
     if ($p -match '/check-runs/556/annotations$') { return $global:TSghNotes }
     $global:LASTEXITCODE = 1
@@ -364,6 +371,22 @@ $s = Session @{ DeleteBranch = $b; Commit = $main } $done @((Note 'failure' "$b 
 Yes 'a stopped runner: exit 1 with its reason' ($s.Code -eq 1 -and $s.Out -match '#3300')
 $s = Session @{ DeleteBranch = $b; Commit = $main; WaitMinutes = '0' } $done.Replace('"completed"', '"queued"') @()
 Yes 'a run not ended in time: exit 2 with the -Run line' ($s.Code -eq 2 -and $s.Out -match 'Set-Ref\.ps1 -Run 88')
+# The dispatch was accepted, but its first status read failed.
+$first = Session @{ Tag = $t; Commit = $main; Message = $msg } 'fixture status unavailable' @()
+Yes 'an accepted dispatch with a failed status read leaves the ref outcome unconfirmed' (
+    $first.Code -eq 2 -and $first.Out -match 'accepted' -and $first.Out -match 'outcome is unconfirmed' -and
+    $first.Out -notmatch 'the run makes the change' -and $first.Out -match 'HTTP 503' -and $first.Out -match 'Set-Ref\.ps1 -Run 88')
+$readback = Session @{ Run = 88 } $done @((Note 'notice' "TAGGED $t $main"))
+Yes 'readback confirms the same run with one dispatch total' (
+    $readback.Code -eq 0 -and $readback.Out -match 'is on GitHub' -and
+    @($first.Calls -match '/dispatches').Count -eq 1 -and @($readback.Calls -match 'POST|dispatches').Count -eq 0 -and
+    @($first.Calls -match '/actions/runs/88$').Count -eq 1 -and @($readback.Calls -match '/actions/runs/88$').Count -eq 1)
+# GitHub serves the completed run before it serves the answer for the same job.
+$s = Session @{ Run = 88 } $done @()
+Yes 'completed with no visible annotation: exit 2, ref outcome unknown' ($s.Code -eq 2 -and $s.Out -match 'not yet visible' -and $s.Out -notmatch 'nothing.*changed')
+Yes '  the read names the run and reads annotations once, with no write' ($s.Out -match 'actions/runs/88' -and @($s.Calls | Where-Object { $_ -match '/annotations$' }).Count -eq 1 -and -not ($s.Calls -match 'POST|dispatches'))
+$s = Session @{ Run = 88 } $done @((Note 'notice' "TAGGED $t $main"))
+Yes 'the same completed run now returns its published tag answer' ($s.Code -eq 0 -and $s.Out -match 'is on GitHub' -and -not ($s.Calls -match 'POST|dispatches'))
 $s = Session @{ Run = '88' } $done @((Note 'notice' "GONE $b"))
 Yes '-Run reads the answer later' ($s.Code -eq 0 -and $s.Out -match 'already gone')
 $s = Session @{ Run = '88' } $done.Replace('git-ref.yml', 'build.yml') @((Note 'notice' "GONE $b"))
@@ -459,7 +482,7 @@ exit [int]$env:TS_RC
     Yes '  and leaves the exit code as it was, because Ship''s own is its last one' ($global:LASTEXITCODE -eq 0)
     $env:TS_RC = '2'
     $tg = Add-ReleaseTag $work $vf $id 'origin'
-    Yes 'a run that had not ended is said, with nothing to run' ($tg.Why -match 'had not ended' -and -not $tg.PutRight)
+    Yes 'an unconfirmed outcome is said without suggesting another tag write' ($tg.Why -match 'outcome is not confirmed' -and -not $tg.PutRight)
 } finally {
     foreach ($k in $was.Keys) { [Environment]::SetEnvironmentVariable($k, $was[$k]) }
     Remove-Item Env:TS_SAID, Env:TS_RC -ErrorAction SilentlyContinue

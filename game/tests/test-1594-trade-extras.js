@@ -15,6 +15,7 @@ const observedOfferVersion = require('../../tests/fixtures/trade-version');
 const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const gm = fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
 
@@ -81,8 +82,9 @@ RECORDS[ARROW] = { type: 'AMMO', name: 'Iron Arrow' };
 function tradeWorld() {
   const store = {};
   const writes = [];
+  const saleKinds = [];
   const g = {};
-  const mp = {
+  const mp = standInEngine({
     get: function (id, prop) {
       if (prop === 'onlinePlayers') { return Object.keys(store).map(Number); }
       const p = store[id];
@@ -99,7 +101,8 @@ function tradeWorld() {
       if (store[id]) { store[id][prop] = value; }
     },
     // The fork's two-pack write (#5814): both packs, each as set keeps it.
-    setInventoriesTogether: function (a, packA, b, packB) {
+    setInventoriesTogether: function (a, packA, b, packB, saleKind) {
+      saleKinds.push(saleKind);
       if (a === b) { throw new Error('setInventoriesTogether needs two forms'); }
       mp.set(a, 'inventory', packA);
       mp.set(b, 'inventory', packB);
@@ -111,7 +114,7 @@ function tradeWorld() {
       if (!r) { return { record: null }; }
       return { record: { type: r.type, editorId: r.name.replace(/ /g, ''), fields: [{ type: 'FULL', data: r.name }] } };
     }
-  };
+  });
   const said = [];
   new Function(
     'require', 'globalThis', 'mp', 'console', 'setInterval', 'clearInterval', 'guard', 'say', 'notify',
@@ -120,8 +123,10 @@ function tradeWorld() {
     function (n, f) { return f; }, function (id, line) { said.push([id, line]); }, function () { });
   return {
     trade: g.__thornswoodTrade,
+    runtime: g,
     store: store,
     writes: writes,
+    saleKinds: saleKinds,
     said: said,
     person: function (id, pack) {
       store[id] = { worldOrCellDesc: 'town:X.esm', pos: [0, 0, 0], inventory: asEngineKeeps({ entries: pack }) };
@@ -293,8 +298,54 @@ attempt('a company sale of one named piece from a stack', function () {
   const B = w.person(0xff000002, [{ baseId: SWORD, count: 2, name: 'Iron Sword (85%)' }]);
   yes('the sale goes through',
       w.trade.saleById(B, A, [{ id: SWORD, c: 1, n: 'Iron Sword' }], 40, 45) === true);
+  yes('the company sale selects the native atomic sale counter',w.saleKinds.join() === '3');
   yes('the sword the seller keeps is still at 85%',
       !!entry(w.pack(B), { baseId: SWORD, count: 1, name: 'Iron Sword (85%)' }));
+});
+
+attempt('mirrored trade exposes limits, safe details and private receipts', function () {
+  const w = tradeWorld();
+  const A = w.person(0xff000001, Array.from({length: 49}, (_, i) => ({baseId: SWORD, count: 1, name: 'Sword ' + i})).concat(ENCHANTED));
+  const B = w.person(0xff000002, [{baseId: GOLD, count: 100}]);
+  const C = w.person(0xff000003, []);
+  w.trade.begin(A, B);
+  const t = w.trade.tradeOf(A), start = w.trade.view(t, A);
+  yes('both clients get the 48-line limit and live idle window', start.mostLines === 48 && start.idleFor === 180000 && start.idleRemaining > 0);
+  const pack = start.pack, enchanted = pack.find(row => /enchanted/.test(row.n));
+  w.trade.add(A, '#' + enchanted.p, 1);
+  const swords = pack.filter(row => /^Sword /.test(row.n));
+  for (const item of swords.slice(0, 47)) w.trade.add(A, '#' + item.p, 1);
+  yes('the 49th distinct offer refuses without changing the 48 existing lines', /as much/.test(w.trade.add(A, '#' + swords[47].p, 1)) && t.offerA.length === 48);
+  const full = w.trade.view(t, A), other = w.trade.view(t, B);
+  yes('fully offered and excess lines are disabled with a reason', full.pack.find(row => row.p === swords[0].p).unavailable === 'Already fully offered' && full.pack.find(row => row.p === swords[47].p).unavailable === 'Offer is full');
+  yes('only offered item details are shared, with correct engine charge percent', other.theirs.find(row => row.p === enchanted.p).details.includes('Charge: 63%') && other.pack.length === 0);
+  yes('neither player has a receipt before a successful exchange', !w.store[A].thornswoodTradeReceipts && !w.store[B].thornswoodTradeReceipts);
+  w.trade.gold(B, 10); w.trade.confirm(A, observedOfferVersion(w.trade, A));
+  w.trade.gold(B, 11);
+  yes('a changed offer clears both confirmations', !t.okA && !t.okB);
+  w.trade.confirm(A, observedOfferVersion(w.trade, A)); w.trade.confirm(B, observedOfferVersion(w.trade, B));
+  yes('approved goods for gold select the native seller record',w.saleKinds.join() === '1');
+  const aReceipt = w.store[A].thornswoodTradeReceipts[0], bReceipt = w.store[B].thornswoodTradeReceipts[0];
+  yes('the receipt is held privately per character and mirrors the completed item and gold exchange', aReceipt.id === bReceipt.id && aReceipt.gave.length === 48 && bReceipt.got.length === 48 && aReceipt.goldGot === 11 && bReceipt.goldGave === 11 && !w.store[C].thornswoodTradeReceipts);
+  w.trade.begin(A, B);
+  yes('past trades survive a new trade between the characters', w.trade.view(w.trade.tradeOf(A), A).history[0].id === aReceipt.id);
+  w.store[B].pos = [9999, 0, 0];
+  yes('separation closes the session before an action can change it', /far apart/.test(w.trade.gold(A, 5)) && !w.trade.tradeOf(A));
+  w.store[B].pos = [0, 0, 0]; w.trade.begin(A, B);
+  w.runtime.__thornswoodHurt = {read: id => ({down: id === B})};
+  w.trade.tick();
+  yes('a downed party closes the trade and cannot reopen it while down', !w.trade.tradeOf(A) && /on their feet/.test(w.trade.begin(A, B)));
+});
+
+attempt('only direct sales select a native seller record', function () {
+  const w = tradeWorld();
+  const A = w.person(0xff000001,[{baseId:GOLD,count:30},{baseId:SWORD,count:2}]);
+  const B = w.person(0xff000002,[{baseId:GOLD,count:30},{baseId:DAGGER,count:2}]);
+  yes('seller on the second side is recorded against that side',w.trade.moveById(A,B,[[GOLD,5]],[[DAGGER,1]]) && w.saleKinds.pop()===2);
+  yes('barter does not count as a sale',w.trade.moveById(A,B,[[SWORD,1]],[[DAGGER,1]]) && w.saleKinds.pop()===0);
+  yes('a gift does not count as a sale',w.trade.moveById(A,B,[[SWORD,1]],[]) && w.saleKinds.pop()===0);
+  yes('gold on both sides does not count as a sale',w.trade.moveById(A,B,[[GOLD,2]],[[GOLD,1]]) && w.saleKinds.pop()===0);
+  yes('refused missing item does not reach the inventory transaction',!w.trade.moveById(A,B,[[SWORD,1]],[[GOLD,3]]) && !w.saleKinds.length);
 });
 
 // ------------------------------------------------- 7. the code itself --

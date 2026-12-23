@@ -21,6 +21,11 @@
   staged bot, so its ending (from the file check to the end) is taken out of
   the real script and run with what the settings step answered. Nothing leaves this machine, and the
   token here is made up.
+
+  Issue #6374. A full run whose site config.json does not parse leaves it as
+  it is, so neither the key nor the token reaches the site, which turns the
+  bot away; that run ended 0 with a yellow line. It ends 1 now, with a red
+  FAILED line naming the site's config.
 #>
 [CmdletBinding()]
 param()
@@ -202,6 +207,13 @@ exit 0
     Yes "18. a new key and nothing from the site's restart: ends 1 with a FAILED line naming it (exit $($r.Code))" ($r.Code -eq 1 -and (Failed $r 'starting the site again'))
     $r = Full @('key and token unchanged, the site does not need restarting')
     Yes "19. nothing changed, so no restart: ends 0 (exit $($r.Code))" ($r.Code -eq 0 -and (NoFailed $r))
+    # #6374: a site config that does not parse is left as it is, so neither
+    # the key nor the token reaches the site, which then turns the bot away.
+    $bad = 'SITE CONFIG DOES NOT PARSE: C:\Thornswood-Docs\config.json was left as it is, and neither the key nor the token went into it'
+    $r = Full @($bad, 'key and token unchanged, the site does not need restarting')
+    Yes "19a. the site's config does not parse: ends 1 (exit $($r.Code))" ($r.Code -eq 1)
+    Yes "    with a FAILED line naming the site's config" ($r.Text -match ('FAILED\s+putting the key and the token into the site''s config[^\n]*' + [regex]::Escape('C:\Thornswood-Docs\config.json')))
+    Yes "    and nothing saying the site needs nothing" ($r.Text -notmatch 'the site needs nothing')
 
     # ------------------------------------------------- one list, not three
     Write-Host ''

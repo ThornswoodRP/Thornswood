@@ -8,11 +8,25 @@ const page=fs.readFileSync(process.env.PAGE||path.join(root,'game/ui/thornswood-
 const bridge=fs.readFileSync(path.join(root,'game/ui/thornswood-bridge.js'),'utf8');
 let pass=0,fail=0;
 function yes(name,ok){console.log((ok?'PASS ':'FAIL ')+name);ok?pass++:fail++;}
-function rig(preset=0){
+function rig(preset=0, audio=false){
   const p=makePage(),timers=new Map();let now=1000000,next=0;
   p.win.Date=class extends Date{static now(){return now;}};
   p.win.setInterval=fn=>{timers.set(++next,fn);return next;};
   p.win.clearInterval=id=>timers.delete(id);
+  p.chimes=[];
+  if(audio){
+    const parameter={setValueAtTime(){},exponentialRampToValueAtTime(){}};
+    p.win.AudioContext=class {
+      currentTime=0;
+      state='running';
+      destination={};
+      createOscillator(){
+        return {frequency:parameter,connect(){},start(){p.chimes.push('start');},stop(at){p.chimes.push(at);this.onended();}};
+      }
+      createGain(){return {gain:parameter,connect(){}};}
+      close(){p.chimes.push('close');return Promise.resolve();}
+    };
+  }
   p.run('bridge',bridge);p.chatBox.focus();p.win.THORNSWOOD_AFK_ASK=preset;p.run('away',page);
   p.api=p.win.thornswoodAfk;p.card=()=>p.doc.querySelector('[role="alertdialog"]');
   p.button=()=>p.doc.querySelector('#ts-afk .here');
@@ -20,6 +34,28 @@ function rig(preset=0){
   p.advance=seconds=>{now+=seconds*1000;[...timers.values()].forEach(fn=>fn());};
   p.messages=()=>p.told.filter(s=>s==='thornswood-front afk:here');
   p.timers=timers;p.baselineTimers=timers.size-(preset?1:0);return p;
+}
+{
+  const p=rig(0,true);p.api.idle(1000000);
+  const badge=p.doc.getElementById('ts-afk-idle');
+  yes('the live badge starts at the authoritative idle timestamp',badge.textContent==='Idle 0:00'&&badge.className==='');
+  p.advance(300);
+  yes('the badge reports five minutes of idle with the AFK status',badge.textContent==='Idle 5:00 · AFK'&&badge.className==='away');
+  p.api.idle(1300000);
+  yes('new input replaces the idle clock',badge.textContent==='Idle 0:00');
+  p.api.ask(60);
+  const ring=p.doc.querySelector('.ring-value');
+  const number=p.doc.querySelector('.ring-number');
+  yes('the ring starts full at sixty seconds',ring.getAttribute('stroke-dashoffset')==='0'&&number.textContent==='60');
+  p.advance(30);
+  yes('the countdown ring draws live half time',Number(ring.getAttribute('stroke-dashoffset'))===53.4&&number.textContent==='30');
+  p.api.ask(60);
+  yes('a duplicate question neither rewinds the clock nor plays a second chime',number.textContent==='30'&&p.chimes.join(',')==='start,0.46,close');
+  p.api.close();p.api.idle(0);
+  yes('leaving the world hides the idle badge and stops both paint timers',badge.className==='gone'&&p.timers.size===p.baselineTimers);
+  p.api.ask(60);
+  yes('a later question has a fresh one-shot chime',p.chimes.join(',')==='start,0.46,close,start,0.46,close');
+  p.api.close();
 }
 {
   const p=rig();p.api.ask(60);const card=p.card(),button=p.button();

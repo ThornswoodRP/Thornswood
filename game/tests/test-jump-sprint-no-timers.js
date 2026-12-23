@@ -40,7 +40,7 @@ yes('the broken leg alone shuts bSprintOK, and only while the key is down',
   /function holdSprintShut\(\) \{\s*if \(!sprintHeldSince \|\| !brokenLimbs\.leg\(\)\) \{ return; \}/.test(code));
 
 // The jump and sprint block, from the probe hook to the end of its update handler.
-const a = code.indexOf("ctx.storage.set('thornswoodProbe'");
+const a = code.indexOf('probeSeen.push({');
 const b = code.indexOf("guard('jump and sprint'");
 const end = code.indexOf('}));', b);
 yes('jump and sprint block found', a > 0 && b > a && end > b);

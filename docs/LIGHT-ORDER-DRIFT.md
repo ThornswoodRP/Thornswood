@@ -2,8 +2,10 @@
 
 Issue #1715, measured on 5 October 2026. Every light plugin form id the live
 and the dev world have stored, which plugin and record each one was stored
-for, and whether it still names that record. What moves them once is
-`scripts\oneoff\Move-LightFormIds.ps1`.
+for, and whether it still names that record. Since #6237 (16 November) the
+saves keep every such id by its plugin's name, so what is below is how the
+ids drifted before that, and "Live's beard named McmRecorder.esp (#7318)" is
+the one that drifted last.
 
 ## Why an id can drift
 
@@ -93,55 +95,68 @@ head parts come from light plugins (HammerHair.esp 416, KhisartinBeards.esp
 60, AwBaldandShavedHair.esp 11, issue #1930), so every character that picks
 one stores an id that moves with the light order.
 
-## What stops it, and what puts the stored ones right
+## What was done about it in October
 
-- With an engine that loads light plugins (`"lightPlugins": true` in
-  `records\server-build.json`), Deploy-Gamemode lists them, the server's light
-  order is kept from deploy to deploy the way its full order is
-  (`scripts\deploy\ServerOrder.ps1`), the manifest publishes it as `light`,
-  and the launcher holds every machine's list to it (Scan names the first
-  light plugin out of place, Fix puts the list into the server's whole order,
-  and Publish-Update ships the pack's list that way).
-- The first deploy that lists light plugins takes the light order from the
-  build's plugin list, the way the game takes it. For main that is the order
-  the live ids were stored under, so they stay right. For dev it is not the
-  order of 24 and 25 September, so its five ids are moved once with
-  `scripts\oneoff\Move-LightFormIds.ps1`, on a copy of the dev world taken
-  with the server stopped:
-  - `-Plan`: order `dev0924` is the light list 7CDDE011B954, for `6.json`
-    (the three HammerHair.esp ids) and `7.json` (the two KhisartinBeards.esp
-    ids); order `live1005` is A63BDF188CA4, for live's `a.json`.
-  - `-To`: the server's own manifest after that deploy, which has the light
-    list.
-  - A dry run first, then `-Write`, which keeps each record it changes as it
-    was. Every id it moves is listed with its plugin and local id.
-- The synthetic save that builds a returning character at the main menu
-  cannot name a light plugin's form at all on main's native (issue #1930);
-  that is the engine's to fix and is apart from this.
+With an engine that loads light plugins (`"lightPlugins": true` in
+`records\server-build.json`), Deploy-Gamemode lists them, the server's light
+order is kept from deploy to deploy the way its full order is
+(`scripts\deploy\ServerOrder.ps1`), the manifest publishes it as `light`, and
+the launcher holds every machine's list to it (Scan names the first light
+plugin out of place, Fix puts the list into the server's whole order, and
+Publish-Update ships the pack's list that way). Ids already stored under
+another order were to be moved once by hand with a script,
+`Move-LightFormIds.ps1`, and a light plugin taken out of the order was to be
+followed by the same script. Nothing ran it on live.
 
-## Why what is stored from now on does not drift
+## Live's beard named McmRecorder.esp (#7318)
 
-The world still stores the runtime id the client sends, light or full. A full
-id has always been the same kind of number (its top byte is the plugin's place
-among the full plugins), and it holds because the full order is fixed in one
-place and every machine is held to it. With an engine that loads light
-plugins, the light order is fixed and held the same way, so a stored light id
-keeps naming the same record:
+Main's server refused to start on build-1.3.136 (27 November, #7316) because
+a character's saved appearance named the head part `827:McmRecorder.esp`, and
+McmRecorder.esp had just left the collection. McmRecorder.esp has no head
+parts at all. Measured from the records:
 
-- **Fixed on the server.** Each deploy keeps the light order the server already
-  runs; a new light plugin goes on the end of it, and one the game would load
-  ahead of the others (an .esl, a master, a Skyrim.ccc plugin) stops the deploy
-  (`Get-ThornswoodServerOrder`, `tests\test-light-order.ps1`).
+- Live's `a.json` stored the beard `0xFE029827` on 5 October: KhisartinBeards.esp
+  at light index 0x29, local id 0x827, a head part (the table above).
+- The load order the servers run from 16 November (`records\load-order.json`
+  from #6273, revision 8, read with the light flags of
+  `tests\fixtures\dev-load-order-2924.json`) puts KhisartinBeards.esp at light
+  index 0x28 and McmRecorder.esp at 0x29. It is the same until revision 13
+  took McmRecorder.esp out.
+- On 16 November live's world moved to MongoDB, and the move wrote each raw id
+  by the plugin the server then had at its place (#6237). `0xFE029827` became
+  `827:McmRecorder.esp`.
+
+So the beard was saved as a place under the October light order and read
+under a later one. When main's light order moved between 5 October and
+16 November is not measured (the server log of those deploys is gone); either
+way the old saves kept places, and nothing moved them.
+
+None of that path is left. Every save is written by plugin as it is made
+(the fork's StableIds, #6237), so a light order that moves no longer moves
+anything saved. A change form that still holds a raw plugin id stops the load
+and names it instead of being read as whatever is at that place now (#7489),
+the move itself is gone from the engine (fork #243), and both worlds were set
+aside at the wipe of 29 November. `Move-LightFormIds.ps1` and its harness went
+with #7318, since there is no raw light id left for it to move.
+
+## Why what is stored now names the right plugin
+
+The client sends the server the runtime id its own game gives a head part,
+and the server writes it down by the plugin that owns that id in the
+server's order (`unit\StableIdsTest.cpp` in the fork: "a load order change
+keeps every item, spell, head part, race and made id on the same form" picks
+`827:Beards.esl` and reads it back after the light order moved). That names
+the plugin that holds the head part as long as the client's order is the
+server's:
+
 - **Held on every machine.** Scan names the first light plugin out of the
   server's order and Fix puts the list into it; the pack ships its list in that
   order (`tests\test-load-order.ps1`). The client's own check compares its light
   list with the manifest's (`loadOrderCheck.ts` in the fork), and the front
   plugin reports it to the server as `/loadorderlight`, which tells the person
   in one sentence and, with `thornswoodLoadOrderRefuse` on, ends the session
-  before a wrong id can be stored (`tests\test-load-order-refusal.js`).
-- **What can still move them** is what moves a full id: a light plugin taken
-  out of the collection (Deploy-Gamemode says so and names
-  `Move-LightFormIds.ps1`), or a new order on purpose with `-NewOrder` and a
-  wiped world. Storing appearance forms by plugin and local id instead, the
-  second fix #1930 names, would make even that harmless; it is a change to how
-  the engine stores appearance, so it belongs to the fork and is not made here.
+  once the report arrives (`tests\test-load-order-refusal.js`).
+- **A plugin taken out of the order** moves nothing saved. What came from that
+  plugin itself is dropped only when the deploy agent names it in
+  `forgetPlugins` (from `records\collection-dropped.json`, #7316); otherwise
+  the server refuses to start and names the form, the field and the plugin.

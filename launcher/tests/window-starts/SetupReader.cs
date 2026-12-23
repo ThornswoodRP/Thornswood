@@ -63,7 +63,11 @@ namespace Thornswood.Tests
                     {
                         TheseDrives(w);
                         PlantedDrives(w);
+                        winType.GetMethod("ShowReady", Any).Invoke(w, null);
+                        Settle(w);
                         Links(w);
+                        winType.GetMethod("ShowInstalling", Any).Invoke(w, null);
+                        Settle(w);
                         Installing(w);
                     }
                     finally { w.Close(); }
@@ -92,7 +96,7 @@ namespace Thornswood.Tests
                     string letter = ((string)b.Tag).TrimEnd('\\');
                     AutomationPeer p = Peer(b);
                     string name = p.GetName();
-                    if (!name.StartsWith(letter, StringComparison.Ordinal) || !name.Contains(" free") || name.Contains("Avalonia."))
+                    if (!name.StartsWith(letter, StringComparison.Ordinal) || !(name.Contains(" free") || (!b.IsEnabled && name.Contains("Network drive"))) || name.Contains("Avalonia."))
                         off.Add(letter + " is named \"" + name + "\"");
                     if (p.GetAutomationControlType() != AutomationControlType.RadioButton)
                         off.Add(letter + " is a " + p.GetAutomationControlType());
@@ -102,9 +106,10 @@ namespace Thornswood.Tests
         }
 
         /// <summary>
-        /// Two planted drives: this machine's own root, where the window can
-        /// install, and Skyrim's, planted beside it. Choosing is the window's
-        /// own SetRoot, as a drive's button and Another folder call it.
+        /// Two planted drives: this machine's own root, which has no Skyrim, so
+        /// its button is off, and Skyrim's, planted beside it, the one
+        /// Thornswood can go on (#9224). Choosing is the window's own SetRoot,
+        /// as a drive's button and Another folder call it.
         /// </summary>
         static void PlantedDrives(Window w)
         {
@@ -124,7 +129,7 @@ namespace Thornswood.Tests
             AutomationPeer pa = null, pq = null;
             var said = new List<string>();
 
-            Check("a planted drive with 812.3 GB free is read as its letter and that, and Skyrim's drive says Skyrim is here", () =>
+            Check("a planted drive with 812.3 GB free is read as its letter, that, and that it has no Skyrim, and is off, and Skyrim's drive says Skyrim is here", () =>
             {
                 a = (Button)Invoke(w, add, here, 812300000000L);
                 q = (Button)Invoke(w, add, other, 5000000000L);
@@ -134,9 +139,9 @@ namespace Thornswood.Tests
                 pa.PropertyChanged += (s, e) => { if (e.Property == SelectionItemPatternIdentifiers.IsSelectedProperty) said.Add("here " + e.NewValue); };
                 pq.PropertyChanged += (s, e) => { if (e.Property == SelectionItemPatternIdentifiers.IsSelectedProperty) said.Add("Q " + e.NewValue); };
                 string na = pa.GetName(), nq = pq.GetName();
-                if (!na.StartsWith(here.TrimEnd('\\'), StringComparison.Ordinal) || !na.Contains("GB free") || na.Contains("Skyrim"))
+                if (!na.StartsWith(here.TrimEnd('\\'), StringComparison.Ordinal) || !na.Contains("GB free") || !na.EndsWith("No Skyrim", StringComparison.Ordinal) || a.IsEnabled)
                     throw new InvalidOperationException("this machine's drive is named \"" + na + "\"");
-                if (!nq.StartsWith("Q:", StringComparison.Ordinal) || !nq.Contains("GB free") || !nq.EndsWith("Skyrim is here", StringComparison.Ordinal))
+                if (!nq.StartsWith("Q:", StringComparison.Ordinal) || !nq.Contains("GB free") || !nq.EndsWith("Skyrim is here", StringComparison.Ordinal) || !q.IsEnabled)
                     throw new InvalidOperationException("Skyrim's drive is named \"" + nq + "\"");
             });
             if (pa == null) return;
@@ -152,28 +157,28 @@ namespace Thornswood.Tests
             if (pa.GetProvider<ISelectionItemProvider>() == null) return;
 
             MethodInfo setRoot = winType.GetMethod("SetRoot", Any);
-            Check("installing on this machine's drive, that drive reads as selected and Q: as not, and Windows is told", () =>
+            Check("installing on Skyrim's drive, that drive reads as selected and the other as not, and Windows is told", () =>
             {
-                Invoke(w, setRoot, Path.Combine(here, "Thornswood"));
+                Invoke(w, setRoot, other + "Thornswood");
                 Settle(w);
-                Selected(pa, true);
-                Selected(pq, false);
-                if (!said.Contains("here True")) throw new InvalidOperationException("no selection change was raised; raised: " + string.Join(", ", said));
+                Selected(pa, false);
+                Selected(pq, true);
+                if (!said.Contains("Q True")) throw new InvalidOperationException("no selection change was raised; raised: " + string.Join(", ", said));
             });
-            Check("a folder on no listed drive leaves none selected, and Windows is told this one was let go", () =>
+            Check("a folder on no listed drive leaves none selected, and Windows is told Skyrim's was let go", () =>
             {
                 said.Clear();
                 Invoke(w, setRoot, "C:\\Thornswood\0planted");
                 Settle(w);
                 Selected(pa, false);
                 Selected(pq, false);
-                if (!said.Contains("here False")) throw new InvalidOperationException("no selection change was raised; raised: " + string.Join(", ", said));
+                if (!said.Contains("Q False")) throw new InvalidOperationException("no selection change was raised; raised: " + string.Join(", ", said));
             });
             Check("Select from a screen reader presses the drive's button, as a click does", () =>
             {
-                pa.GetProvider<ISelectionItemProvider>().Select();
+                pq.GetProvider<ISelectionItemProvider>().Select();
                 Settle(w);
-                Selected(pa, true);
+                Selected(pq, true);
             });
             Check("a drive's button still looks like the window's other buttons (Button's own template)", () =>
             {
