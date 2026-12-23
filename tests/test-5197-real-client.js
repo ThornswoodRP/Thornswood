@@ -1389,6 +1389,23 @@ foreach ($scan in @(1,23,36)) {
         tp.length === 1 && bed.some(function (x) { return x.do === 'wait' && x.for === 'cell' && x.name === 'Iron-Breaker'; }) &&
         bed.some(function (x) { return x.do === 'face' && x.what === 'bed'; }) && presses.length === 2 &&
         db[db.length - 1].do === 'end');
+    // #9506: a punch at nothing. Empty hands, the fists raised with R, then
+    // punches at the air before any face step and at a door after one, each
+    // a click and a hit watch, so a blow the game reports on a miss shows.
+    let pa = [];
+    try { pa = JSON.parse(read(path.join('tests', 'real-client', 'punch-air.json')) || '{}').steps || []; } catch (e5) { pa = []; }
+    const raise = pa.findIndex(function (x) { return x.task === 9506 && x.do === 'key' && x.code === 19; });
+    const door = pa.findIndex(function (x) { return x.do === 'face' && x.what === 'door'; });
+    const pairs = function (from, to) {
+      let n = 0;
+      for (let i = from; i < to - 1; i++) { if (pa[i].do === 'click' && pa[i].button === 'left' && pa[i + 1].do === 'watch' && pa[i + 1].what === 'hit') { n++; } }
+      return n;
+    };
+    yes('punch-air.json empties the hands, raises the fists, punches the air three times and a door twice, each a click and a hit watch',
+        raise > 0 && pa.slice(0, raise).some(function (x) { return x.do === 'unequip' && x.form === '12eb7'; }) &&
+        pa.slice(0, raise).some(function (x) { return x.do === 'unequip' && x.form === '13985'; }) &&
+        !pa.slice(raise, door).some(function (x) { return x.do === 'face' || x.do === 'equip'; }) &&
+        door > raise && pairs(raise, door) === 3 && pairs(door, pa.length) === 2 && pa.every(function (x) { return x.do === 'end' || x.task === undefined || x.task === 9506; }));
   }
   let list = [];
   try { list = JSON.parse(read(path.join('tests', 'real-client', 'helgen-gate.json')) || '{}').steps || []; } catch (e2) { list = []; }

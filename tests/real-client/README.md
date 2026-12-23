@@ -310,6 +310,18 @@ seconds after getting in and out, and the sit and sleep state on getting out
 and two seconds later. Both logs come back with the run under `game\`. Nobody
 else is needed.
 
+## A punch at nothing
+
+`punch-air.json` is the reading for #9506, where a punch at the air played
+the sound of a punch landing. A run cannot record sound, so it reads what the
+game does with each punch. It stands outside Whiterun's gate (`/tp whiterun`)
+with nothing in the hands, raises the fists with R, and throws three punches
+at the air and then two at the gate. Each punch is a click followed by a hit
+watch, so `results.jsonl` says whether the game reported a blow for a fist
+that met nothing, and against what. A reported blow on a miss would explain
+the impact sound. If there is none, the sound comes from the swing itself,
+which on the server's plugins is Immersive Sounds - Compendium's.
+
 ## A minute in an ordinary seat
 
 `bench-seat.json` is a separate Dev acceptance fixture for #6621. It is not
