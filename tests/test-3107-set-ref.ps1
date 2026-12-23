@@ -38,6 +38,12 @@
          first page of releases), stays (#4177);
        - a draft is one DELETE, DRAFT-DELETED; one gone is DRAFT-GONE; a
          published release is refused;
+       - a list of branches (#10168), against a real git repository on disk:
+         one push deletes each that may go; one that moved on, one with an
+         open pull request, the default branch, one that moves between the
+         read and the push and one GitHub refuses each stay with why, and
+         the rest still go; a list with a name or a commit it would refuse
+         asks for nothing;
        - nothing publishes a launcher draft or puts one back on its tag any
          more (#5385): the old inputs do nothing but stop the run.
     3. Set-Ref.ps1 in a session, against a stand-in for gh: it starts
@@ -115,7 +121,7 @@ $next = [regex]::Match($code, '(?ms)- name: Start release-files\.yml for the rel
 $nextRun = [regex]::Match($next, '(?ms)run: \|\n(.*)$').Groups[1].Value
 Yes 'then it starts release-files.yml, for a tag only' ($next -match "(?m)^\s+if: \$\{\{ inputs\.tag != '' \}\}$" -and $nextRun -match 'actions/workflows/release-files\.yml/dispatches')
 Yes '  only for a release tag, read from the environment, nothing pasted into its script' ($nextRun -match '\$env:REF_TAG -notmatch' -and $nextRun -notmatch '\$\{\{')
-foreach ($k in 'REF_TAG: ${{ inputs.tag }}', 'REF_DELETE_BRANCH: ${{ inputs.delete_branch }}', 'REF_DELETE_TAG: ${{ inputs.delete_tag }}', 'REF_DELETE_DRAFT: ${{ inputs.delete_draft }}', 'REF_COMMIT: ${{ inputs.commit }}', 'REF_MESSAGE: ${{ inputs.message }}', 'GH_TOKEN: ${{ github.token }}') {
+foreach ($k in 'REF_TAG: ${{ inputs.tag }}', 'REF_DELETE_BRANCH: ${{ inputs.delete_branch }}', 'REF_DELETE_BRANCHES: ${{ inputs.delete_branches }}', 'REF_DELETE_TAG: ${{ inputs.delete_tag }}', 'REF_DELETE_DRAFT: ${{ inputs.delete_draft }}', 'REF_COMMIT: ${{ inputs.commit }}', 'REF_MESSAGE: ${{ inputs.message }}', 'GH_TOKEN: ${{ github.token }}') {
     Yes "  $($k.Split(':')[0]) reaches it through the environment" ($step.Contains($k))
 }
 
@@ -146,6 +152,9 @@ function Invoke-WebRequest {
     if ($Method -eq 'GET' -and $p -match '^git/tags/([0-9a-f]{40})$') { return (A 200 @{ sha = $Matches[1]; object = @{ type = 'commit'; sha = $s.tagObjects[$Matches[1]] } }) }
     if ($Method -eq 'POST' -and $p -eq 'git/tags') { return (A 201 @{ sha = $newObj }) }
     if ($Method -eq 'POST' -and $p -eq 'git/refs') { return (A $s.postRef @{ ref = 'x' }) }
+    if ($Method -eq 'GET' -and $p -match '^pulls\?state=open&per_page=100&page=(\d+)$') {
+        return (A $s.pullsCode $(if ($s.pullsCode -eq 200) { @(@($s.pulls) | Select-Object -Skip ((([int]$Matches[1]) - 1) * 100) -First 100) } else { @{ message = 'Server Error' } }))
+    }
     if ($Method -eq 'GET' -and $p -match '^pulls\?state=open&per_page=100&head=') { return (A 200 @($s.from | ForEach-Object { @{ number = $_ } })) }
     if ($Method -eq 'GET' -and $p -match '^pulls\?state=open&per_page=100&base=') { return (A 200 @($s.onto | ForEach-Object { @{ number = $_ } })) }
     # raced: the ref went between the read and the delete, so the delete
@@ -187,12 +196,12 @@ function Invoke-WebRequest {
     return (A 500 @{ message = "the stand-in has no answer for $Method $p" })
 }
 function OnGitHub([hashtable]$envs, [hashtable]$state) {
-    $base = @{ compare = @{ $main = 'ahead' }; refs = @{}; tagObjects = @{}; postRef = 201; from = @(); onto = @(); delete = 204; raced = $false; releases = @(); assetCode = 200 }
+    $base = @{ compare = @{ $main = 'ahead' }; refs = @{}; tagObjects = @{}; postRef = 201; from = @(); onto = @(); delete = 204; raced = $false; releases = @(); assetCode = 200; pulls = @(); pullsCode = 200 }
     foreach ($k in $state.Keys) { $base[$k] = $state[$k] }
     $global:TSgh = $base
     $global:TScalls = @()
     $all = @{ GITHUB_ACTIONS = 'true'; GH_TOKEN = 'run-token'; GITHUB_REPOSITORY = 'owner/repo'; GITHUB_API_URL = 'https://api.test'
-              REF_TAG = ''; REF_DELETE_BRANCH = ''; REF_DELETE_TAG = ''; REF_DELETE_DRAFT = ''; REF_PUBLISH_LAUNCHER = ''; REF_RETAG_LAUNCHER = ''
+              REF_TAG = ''; REF_DELETE_BRANCH = ''; REF_DELETE_BRANCHES = ''; REF_DELETE_TAG = ''; REF_DELETE_DRAFT = ''; REF_PUBLISH_LAUNCHER = ''; REF_RETAG_LAUNCHER = ''
               REF_COMMIT = $main; REF_MESSAGE = ''; REF_DEFAULT_BRANCH = 'main' }
     foreach ($k in $envs.Keys) { $all[$k] = $envs[$k] }
     $was = @{}
@@ -268,6 +277,78 @@ Yes 'the default branch: never' ($r.Code -eq 1 -and $r.Calls.Count -eq 0)
 foreach ($bad in 'claude/../main', '/x', 'x/', 'a b', 'x.lock') {
     $r = OnGitHub @{ REF_DELETE_BRANCH = $bad } @{}
     Yes "  '$bad' is not a branch name it deletes" ($r.Code -eq 1 -and $r.Calls.Count -eq 0)
+}
+
+# A list of branches (#10168), pushed to a real repository on disk, because
+# what refuses a branch that moved is git's own lease and not this script.
+$listRoot = Join-Path ([IO.Path]::GetTempPath()) ('ts-3107-list-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+$bare = Join-Path $listRoot 'owner/repo.git'
+$realGit = @(Get-Command git -CommandType Application)[0].Source
+$listUrl = 'file:///' + ($listRoot -replace '\\', '/').TrimStart('/')
+$listEnv = @{ GITHUB_SERVER_URL = $listUrl; REF_COMMIT = '' }
+function Heads { return @(& $realGit -C $bare for-each-ref --format '%(refname:short)' refs/heads) }
+function Put([string]$name, [string]$at) { & $realGit -C $bare update-ref "refs/heads/$name" $at }
+function PullOf([int]$n, [string]$from, [string]$repo, [string]$onto) { return @{ number = $n; head = @{ ref = $from; repo = $(if ($repo) { @{ full_name = $repo } } else { $null }) }; base = @{ ref = $onto } } }
+try {
+    New-Item -ItemType Directory -Force -Path $bare | Out-Null
+    & $realGit init -q --bare -b main $bare
+    $none = Join-Path $listRoot 'none'
+    [IO.File]::WriteAllText($none, '')
+    $tree = & $realGit -C $bare hash-object -t tree -w $none
+    $id = @('-c', 'user.name=Thornswood test', '-c', 'user.email=test@thornswood.invalid', '-c', 'commit.gpgsign=false')
+    $c1 = (& $realGit -C $bare @id commit-tree $tree -m one).Trim()
+    $c2 = (& $realGit -C $bare @id commit-tree $tree -p $c1 -m two).Trim()
+    foreach ($n in 'main', 'claude/done', 'codex/Done-2', 'claude/from', 'claude/onto', 'claude/fork-name', 'not-named') { Put $n $c1 }
+    Put 'claude/moved' $c2
+    $want = @('claude/done', 'codex/Done-2', 'claude/gone', 'claude/moved', 'claude/from', 'claude/onto', 'claude/fork-name', 'main' | ForEach-Object { "$_ $c1" }) -join "`n"
+    # The two that matter are on the second page.
+    $pulls = @(1..100 | ForEach-Object { PullOf $_ "other/$_" 'owner/repo' 'main' }) + @((PullOf 3300 'claude/from' 'owner/repo' 'main'), (PullOf 3301 'other/x' 'owner/repo' 'claude/onto'), (PullOf 3302 'claude/fork-name' 'someone/repo' 'main'), (PullOf 3303 'claude/done' '' 'main'))
+    $r = OnGitHub ($listEnv + @{ REF_DELETE_BRANCHES = $want }) @{ pulls = $pulls }
+    $left = Heads
+    Yes ("a list: each branch at its commit with nothing open on it goes, exit 0 ($($r.Code))") ($r.Code -eq 0 -and $r.Out -match 'notice title=Set-Ref::LIST deleted 3, gone 1, stays 4' -and -not ($left | Where-Object { $_ -in 'claude/done', 'codex/Done-2', 'claude/fork-name' }))
+    if ($r.Code) { Write-Host $r.Out }
+    Yes '  one that moved on stays, with the commit it is at' ($left -contains 'claude/moved' -and $r.Out -match "claude/moved: at $c2")
+    Yes '  one an open pull request comes from or is built onto stays, read past the first page' ($left -contains 'claude/from' -and $left -contains 'claude/onto' -and $r.Out -match 'claude/from: open pull request\(s\) #3300' -and $r.Out -match 'claude/onto: open pull request\(s\) #3301')
+    Yes '  the default branch stays' ($left -contains 'main' -and $r.Out -match 'main: the default branch')
+    Yes '  and one the list does not name is not touched' ($left -contains 'not-named')
+    Yes '  with two calls to GitHub, both reads' ($r.Calls.Count -eq 2 -and @(Writes $r).Count -eq 0)
+    Yes '  and git is given the token in its environment only, taken out again' (-not $env:GIT_CONFIG_COUNT -and -not $env:GIT_CONFIG_VALUE_0 -and $r.Out -notmatch 'run-token')
+
+    # A commit pushed after the branches were read, and a branch a rule holds.
+    foreach ($n in 'claude/a', 'claude/late', 'claude/held') { Put $n $c1 }
+    $hook = Join-Path $bare 'hooks/update'
+    [IO.File]::WriteAllText($hook, "#!/bin/sh`ncase `"`$1`" in refs/heads/claude/held) echo 'a rule holds this branch' >&2; exit 1;; esac`nexit 0`n")
+    if (-not $IsWindows) { & chmod +x $hook }
+    function global:git {
+        & $realGit @args
+        $rc = $LASTEXITCODE
+        if ($args -contains 'ls-remote') { & $realGit -C $bare update-ref refs/heads/claude/late $c2 }
+        $global:LASTEXITCODE = $rc
+    }
+    try { $r = OnGitHub ($listEnv + @{ REF_DELETE_BRANCHES = "claude/a $c1`nclaude/late $c1`nclaude/held $c1" }) @{} }
+    finally { Remove-Item Function:\git }
+    $left = Heads
+    Yes 'a branch pushed to between the read and the push stays, and the rest still go' ($r.Code -eq 0 -and $left -contains 'claude/late' -and $left -notcontains 'claude/a' -and $r.Out -match 'LIST deleted 1, gone 0, stays 2' -and $r.Out -match 'claude/late: GitHub refused it: .*stale info')
+    Yes '  and so does one a rule refuses' ($left -contains 'claude/held' -and $r.Out -match 'claude/held: GitHub refused it: .*remote rejected')
+
+    $before = @(Heads).Count
+    foreach ($bad in @(@("claude/../main $c1", 'not a branch name'), @("claude/held $($c1.Substring(0, 7))", '40 character'), @('claude/held', '40 character'), @("claude/held $c1`nclaude/held $c1", 'twice'))) {
+        $r = OnGitHub ($listEnv + @{ REF_DELETE_BRANCHES = ("not-named $c1`n" + $bad[0]) }) @{}
+        Yes "  a list with '$(($bad[0] -split "`n")[0] -replace '[0-9a-f]{40}', '<commit>')' ($($bad[1])): refused whole, nothing asked" ($r.Code -eq 1 -and $r.Out -match $bad[1] -and $r.Calls.Count -eq 0 -and @(Heads).Count -eq $before)
+    }
+    $r = OnGitHub ($listEnv + @{ REF_DELETE_BRANCHES = "not-named $c1" }) @{ pullsCode = 500 }
+    Yes 'the open pull requests cannot be read: exit 1, nothing deleted' ($r.Code -eq 1 -and $r.Out -match 'would not list the open pull requests' -and @(Heads).Count -eq $before)
+    $r = OnGitHub (@{ GITHUB_SERVER_URL = "$listUrl/nowhere"; REF_COMMIT = ''; REF_DELETE_BRANCHES = "not-named $c1" }) @{}
+    Yes 'the branches cannot be read: exit 1, with what git said, nothing deleted' ($r.Code -eq 1 -and $r.Out -match 'would not list the branches \(fatal' -and @(Heads).Count -eq $before)
+    $r = OnGitHub ($listEnv + @{ REF_DELETE_BRANCHES = "not-named $c1"; REF_DELETE_BRANCH = 'claude/held' }) @{}
+    Yes 'a list and a branch at once: refused' ($r.Code -eq 1 -and $r.Calls.Count -eq 0)
+    $names = @(1..80 | ForEach-Object { "claude/a-long-enough-name-for-a-branch-of-a-list-number-$_" })
+    foreach ($n in $names) { Put $n $c2 }
+    $r = OnGitHub ($listEnv + @{ REF_DELETE_BRANCHES = (@($names | ForEach-Object { "$_ $c1" }) -join "`n") }) @{}
+    $said = [regex]::Match($r.Out, '::notice title=Set-Ref::(.*)').Groups[1].Value -replace '%0A', "`n"
+    Yes "more reasons than an annotation holds: the counts first, then how many more the log names ($($said.Length) characters)" ($said.Length -lt 4096 -and $said -match '^LIST deleted 0, gone 0, stays 80' -and $said -match '\d+ more, named in the run''s log$' -and @([regex]::Matches($r.Out, '(?m)^STAYS ')).Count -eq 80)
+} finally {
+    Remove-Item -LiteralPath $listRoot -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 # A tag (#4177): the record of what it named is the caller's, so it goes
@@ -416,6 +497,24 @@ try { & $setRef -Ops -DeleteTag 'v1.1.47' -Commit $main 6>$null } catch { $threw
 Yes '  and deletes no tags' $threw
 $s = Session @{ Ops = $true; Fork = $true; DeleteBranch = $b; Commit = $main } $done @()
 Yes '-Ops and -Fork at once: refused before anything is started' ($s.Code -eq 1 -and $s.Calls.Count -eq 0 -and $s.Out -match 'not both')
+$listFile = Join-Path ([IO.Path]::GetTempPath()) ('ts-3107-' + [Guid]::NewGuid().ToString('N').Substring(0, 8) + '.txt')
+try {
+    [IO.File]::WriteAllText($listFile, "$b`t$main`r`n`r`ncodex/y $other`r`n")
+    $s = Session @{ DeleteBranches = $listFile } $done @((Note 'notice' 'LIST deleted 1, gone 1, stays 0'))
+    Yes '-DeleteBranches: one run with the whole list and nothing else in the inputs, exit 0' (
+        $s.Code -eq 0 -and $s.Body.inputs.delete_branches -eq "$b $main`ncodex/y $other" -and @($s.Body.inputs.PSObject.Properties).Count -eq 1 -and @($s.Calls -match '/dispatches').Count -eq 1 -and $s.Out -match '1 deleted on GitHub, 1 already gone, 0 stay')
+    $s = Session @{ DeleteBranches = $listFile } $done @((Note 'notice' "LIST deleted 1, gone 0, stays 1`ncodex/y: open pull request(s) #3300 come from it or are built onto it"))
+    Yes '  one that stays: exit 1 with why' ($s.Code -eq 1 -and $s.Out -match '#3300')
+    [IO.File]::WriteAllText($listFile, "$b $main`nx.lock $main")
+    $s = Session @{ DeleteBranches = $listFile } $done @()
+    Yes '  a list with a name it would refuse is refused before anything is started' ($s.Code -eq 1 -and $s.Calls.Count -eq 0 -and $s.Out -match 'x\.lock')
+    [IO.File]::WriteAllText($listFile, (@(1..300 | ForEach-Object { "claude/number-$_ $main" }) -join "`n"))
+    $s = Session @{ DeleteBranches = $listFile } $done @()
+    Yes '  and so is a list too long for one push' ($s.Code -eq 1 -and $s.Calls.Count -eq 0 -and $s.Out -match 'two files')
+    $threw = $false
+    try { & $setRef -Ops -DeleteBranches $listFile 6>$null } catch { $threw = $true }
+    Yes '  and it is for this repository only' $threw
+} finally { Remove-Item -LiteralPath $listFile -Force -ErrorAction SilentlyContinue }
 $s = Session @{ Tag = 'v1.2.6.6'; Commit = $main; Message = 'x' } $done @()
 Yes 'a name it would refuse is refused before anything is started' ($s.Code -eq 1 -and $s.Calls.Count -eq 0)
 $s = Session @{ Tag = $t; Commit = $main } $done @()

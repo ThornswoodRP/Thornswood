@@ -201,7 +201,15 @@ The short form of the rules. The same decisions, with the dates they were made, 
     by itself in both repositories (the setting "Automatically delete head
     branches", on here since 25 Sep and on the fork since 5 Oct); delete it
     by hand if it was not. A pull request closed without merging gets its
-    branch deleted the same minute.
+    branch deleted too, by `drop-branch.yml` (#10168), unless something was
+    pushed to it since or another open pull request uses it. GitHub keeps the
+    commits, and "Restore branch" on the closed pull request brings it back.
+    In the fork, delete it by hand the same minute.
+  - A branch pushed only to measure something, never to merge, is named
+    `measure/<issue>-<what>`. When the last run of `harnesses.yml` on it has
+    ended, `drop-branch.yml` deletes it. Its log holds the result: put that on
+    the issue, with any code worth keeping, since GitHub keeps no copy of a
+    branch that never had a pull request. Push it again for another run.
   - The same moment, on the machine: `git worktree remove` the branch's
     folder and `git branch -D` the local branch (a squash merge leaves it
     looking unmerged to `-d`). Fork worktrees and fork branches too.

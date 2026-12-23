@@ -9,6 +9,9 @@
                        the annotated release tag on that commit
       pwsh scripts/ops/Set-Ref.ps1 -DeleteBranch claude/what -Commit <40 hex>
                        the branch, when it is still at that commit
+      pwsh scripts/ops/Set-Ref.ps1 -DeleteBranches <file>
+                       many branches in one run: a line for each, the branch
+                       and its commit (40 hex) with a space or a tab between
       pwsh scripts/ops/Set-Ref.ps1 -Fork -DeleteBranch claude/what -Commit <40 hex>
                        the same in the fork, ThornswoodRP/skymp
       pwsh scripts/ops/Set-Ref.ps1 -Ops -DeleteBranch claude/what -Commit <40 hex>
@@ -66,6 +69,15 @@
         deleted with it, and no open pull request may come from it or be
         built onto it. A branch already gone is the answer GONE. GitHub's
         "Restore branch" button on a closed pull request brings one back.
+    -DeleteBranches: the same checks on each branch of the list, in one job
+        instead of one job for each (#10168: 137 were waiting on 23 Dec 2026,
+        and each took a hosted Windows runner that a release needed). One
+        that may not go stays, with why, and the rest still go. The deletes
+        are one git push, which carries the commit each branch has to be at,
+        so GitHub itself refuses one that moved after it was read. A call for
+        each delete would spend four of the 1,000 an hour that every run's
+        token in this repository shares. The names all have to be ones
+        -DeleteBranch takes, or nothing is asked at all.
     -DeleteTag: the tag has to name the commit given (through its tag
         object when it is annotated), so the tag deleted is the one the
         caller looked at and wrote down. No release, draft or published, may
@@ -85,6 +97,8 @@
 
   WHAT IT SAYS AND EXITS.
     TAGGED, ALREADY, DELETED, GONE    0
+    LIST, every branch deleted or gone  0
+    LIST, and at least one stays      1, with each that stays and why
     DRAFT-DELETED, DRAFT-GONE         0
     refused, or GitHub said no        1, with why; nothing changed
     outcome not yet known             2; -Run <its id> reads the same run
@@ -103,6 +117,9 @@ param(
     [string]$MessageFile = '',
     [Parameter(ParameterSetName = 'Delete', Mandatory = $true)]
     [string]$DeleteBranch,
+    # A file with a line for each branch: its name and the commit it is at.
+    [Parameter(ParameterSetName = 'DeleteList', Mandatory = $true)]
+    [string]$DeleteBranches,
     [Parameter(ParameterSetName = 'DeleteTag', Mandatory = $true)]
     [string]$DeleteTag,
     [Parameter(ParameterSetName = 'Tag', Mandatory = $true)]
@@ -139,6 +156,9 @@ if ($Ops) { $GitHubRepo = 'ThornswoodRP/Thornswood-Ops' }
 $inActions = ($env:GITHUB_ACTIONS -eq 'true')
 $tagShape = '^release/(dev/\d{8}-\d{4}(\d{2}Z?)?-dev|main/\d{8}-\d{4}(\d{2}Z?)?)$'
 $maxMessage = 4000
+# The push names each branch of a list twice on git's command line, at most
+# about twice the list's own length, and Windows holds 32,767 characters there.
+$maxList = 15000
 
 # An annotation on the job, which GitHub keeps on its check run, so the
 # session reads the answer without reading the log.
@@ -157,10 +177,26 @@ function Test-RefName([string]$n) {
 # Each part of a ref name escaped on its own, the slashes kept.
 function Get-RefPath([string]$n) { return (@($n.Split('/') | ForEach-Object { [Uri]::EscapeDataString($_) }) -join '/') }
 
+# The branches a list names, each with its commit, or Why it is refused whole.
+# Both halves read it with this, so the session refuses what the run would.
+function Read-BranchList([string]$text) {
+    $list = New-Object System.Collections.Specialized.OrderedDictionary ([StringComparer]::Ordinal)
+    foreach ($line in @($text -split '\r?\n' | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
+        $p = @($line -split '\s+')
+        if ($p.Count -ne 2 -or $p[1] -cnotmatch '^[0-9a-f]{40}$') { return @{ Why = "'$line' is not a branch and its full 40 character commit id" } }
+        if (-not (Test-RefName $p[0])) { return @{ Why = "'$($p[0])' is not a branch name this deletes" } }
+        if (@($list.Keys) -ccontains $p[0]) { return @{ Why = "$($p[0]) is in the list twice" } }
+        $list.Add($p[0], $p[1])
+    }
+    if (-not $list.Count) { return @{ Why = 'the list names no branch' } }
+    return @{ Why = ''; List = $list }
+}
+
 # ======================================================== the GitHub half ===
 if ($OnGitHub) {
     $Tag = [string]$env:REF_TAG
     $DeleteBranch = [string]$env:REF_DELETE_BRANCH
+    $listText = [string]$env:REF_DELETE_BRANCHES
     $DeleteTag = [string]$env:REF_DELETE_TAG
     # A [long] parameter takes no text, so the draft has a name of its own here.
     $draftId = [string]$env:REF_DELETE_DRAFT
@@ -196,8 +232,8 @@ if ($OnGitHub) {
         return [string]$t.Body.object.sha
     }
 
-    $asked = @(@($Tag, $DeleteBranch, $DeleteTag, $draftId) | Where-Object { $_ })
-    if ($asked.Count -gt 1) { Die 'give one thing to do: a tag to make, a branch or tag to delete, or a draft to delete. Nothing was changed.' }
+    $asked = @(@($Tag, $DeleteBranch, $listText, $DeleteTag, $draftId) | Where-Object { $_ })
+    if ($asked.Count -gt 1) { Die 'give one thing to do: a tag to make, a branch, a list of branches or a tag to delete, or a draft to delete. Nothing was changed.' }
     if (($Tag -or $DeleteBranch -or $DeleteTag) -and $Commit -notmatch '^[0-9a-f]{40}$') { Die "the commit has to be a full 40 character commit id, and it is '$Commit'. Nothing was changed." }
 
     # Every release, drafts too, page by page. GitHub's answer comes back as
@@ -283,6 +319,86 @@ if ($OnGitHub) {
         if ($gone.Code -eq 422 -and (Api GET $refPath).Code -eq 404) { Note 'notice' "GONE $DeleteBranch"; Say "GONE $DeleteBranch" 'Green'; exit 0 }
         Die ("GitHub did not delete $DeleteBranch (" + (Said $gone) + ').')
     }
+    if ($listText) {
+        $read = Read-BranchList $listText
+        if ($read.Why) { Die ($read.Why + '. Nothing was changed.') }
+        $want = $read.List
+        $stays = New-Object System.Collections.Specialized.OrderedDictionary ([StringComparer]::Ordinal)
+        # Every open pull request's branch and the branch it is built onto. A
+        # branch of that name in a fork is no branch of this repository.
+        $openOn = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([StringComparer]::Ordinal)
+        for ($page = 1; ; $page++) {
+            $a = Api GET ('pulls?state=open&per_page=100&page=' + $page)
+            if ($a.Code -ne 200) { Die ('GitHub would not list the open pull requests (' + (Said $a) + '). Nothing was changed.') }
+            $got = @($a.Body | ForEach-Object { $_ } | Where-Object { $_ -and $_.PSObject.Properties['number'] })
+            foreach ($p in $got) {
+                $on = @([string]$p.base.ref)
+                if ($p.head.repo -and [string]$p.head.repo.full_name -eq $env:GITHUB_REPOSITORY) { $on += [string]$p.head.ref }
+                foreach ($name in $on) {
+                    if (-not $openOn.ContainsKey($name)) { $openOn[$name] = @() }
+                    $openOn[$name] += '#' + $p.number
+                }
+            }
+            if ($got.Count -lt 100) { break }
+        }
+        # The token goes to git in its environment, never on a command line.
+        $url = $(if ($env:GITHUB_SERVER_URL) { $env:GITHUB_SERVER_URL } else { 'https://github.com' }) + '/' + $env:GITHUB_REPOSITORY + '.git'
+        $basic = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes('x-access-token:' + $env:GH_TOKEN))
+        $env:GIT_CONFIG_COUNT = '1'
+        $env:GIT_CONFIG_KEY_0 = 'http.extraheader'
+        $env:GIT_CONFIG_VALUE_0 = "AUTHORIZATION: basic $basic"
+        $env:GIT_TERMINAL_PROMPT = '0'
+        $dir = Join-Path ([IO.Path]::GetTempPath()) ('set-ref-' + [Guid]::NewGuid().ToString('N'))
+        try {
+            $said = @(& git init -q --bare $dir 2>&1 | ForEach-Object { "$_" })
+            if ($LASTEXITCODE) { Die ('git would not make a repository to push from (' + ($said -join ' ') + '). Nothing was changed.') }
+            # Git runs a hook of the machine's own on a push; none belongs here.
+            $git = @('-C', $dir, '-c', ('core.hooksPath=' + (Join-Path $dir 'no-hooks')))
+            $said = @(& git @git ls-remote --heads $url 2>&1 | ForEach-Object { "$_" })
+            if ($LASTEXITCODE) { Die ('GitHub would not list the branches (' + ($said -join ' ') + '). Nothing was changed.') }
+            $tips = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([StringComparer]::Ordinal)
+            foreach ($line in $said) { if ($line -match '^([0-9a-f]{40})\trefs/heads/(.+)$') { $tips[$Matches[2]] = $Matches[1] } }
+            $gone = 0
+            $go = @()
+            foreach ($b in $want.Keys) {
+                if ($b -ceq $default) { $stays[$b] = 'the default branch, which this never deletes'; continue }
+                if (-not $tips.ContainsKey($b)) { $gone++; continue }
+                if ($tips[$b] -ne $want[$b]) { $stays[$b] = 'at ' + $tips[$b] + ', a commit after the one given'; continue }
+                if ($openOn.ContainsKey($b)) { $stays[$b] = 'open pull request(s) ' + ((@($openOn[$b]) | Sort-Object -Unique) -join ', ') + ' come from it or are built onto it'; continue }
+                $go += $b
+            }
+            $deleted = 0
+            if ($go.Count) {
+                # The lease is the commit the branch has to be at still.
+                $said = @(& git @git push --porcelain @($go | ForEach-Object { "--force-with-lease=refs/heads/${_}:" + $want[$_] }) $url @($go | ForEach-Object { ":refs/heads/$_" }) 2>&1 | ForEach-Object { "$_" })
+                $answered = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::Ordinal)
+                foreach ($line in $said) {
+                    if ($line -notmatch '^([-!])\t(?:\(delete\))?:refs/heads/([^\t]+)\t(.*)$') { continue }
+                    [void]$answered.Add($Matches[2])
+                    if ($Matches[1] -eq '-') { $deleted++ } else { $stays[$Matches[2]] = 'GitHub refused it: ' + $Matches[3] }
+                }
+                # Nothing about a branch is said when the push itself failed.
+                $rest = @($go | Where-Object { -not $answered.Contains($_) })
+                if ($rest.Count) { Die ("$deleted deleted, and the push gave no answer for " + $rest.Count + ' (' + ($rest[0..([Math]::Min(4, $rest.Count - 1))] -join ', ') + '): ' + (@($said | Where-Object { $_ -match '^(fatal|error|remote):' }) -join ' ')) }
+            }
+        } finally {
+            Remove-Item Env:GIT_CONFIG_COUNT, Env:GIT_CONFIG_KEY_0, Env:GIT_CONFIG_VALUE_0 -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        foreach ($b in $stays.Keys) { Say ("STAYS ${b}: " + $stays[$b]) 'Yellow' }
+        # A runner cuts an annotation at 4,096 characters, so it carries the
+        # counts first and as many reasons as fit; the log has every one.
+        $answer = "LIST deleted $deleted, gone $gone, stays " + $stays.Count
+        $shown = 0
+        foreach ($b in $stays.Keys) {
+            $line = "`n${b}: " + $stays[$b]
+            if ($answer.Length + $line.Length -gt 3800) { $answer += "`n" + ($stays.Count - $shown) + " more, named in the run's log"; break }
+            $answer += $line; $shown++
+        }
+        Note 'notice' $answer
+        Say $answer 'Green'
+        exit 0
+    }
     if ($DeleteTag) {
         if (-not (Test-RefName $DeleteTag)) { Die "'$DeleteTag' is not a tag name this deletes. Nothing was changed." }
         $refPath = 'git/ref/tags/' + (Get-RefPath $DeleteTag)
@@ -340,6 +456,13 @@ if ($PSCmdlet.ParameterSetName -eq 'Tag') {
 if ($PSCmdlet.ParameterSetName -eq 'Delete') {
     if (-not (Test-RefName $DeleteBranch)) { Die "'$DeleteBranch' is not a branch name this deletes. Nothing was changed." }
 }
+if ($PSCmdlet.ParameterSetName -eq 'DeleteList') {
+    if (-not (Test-Path -LiteralPath $DeleteBranches -PathType Leaf)) { Die "there is no file at $DeleteBranches. Nothing was changed." }
+    $read = Read-BranchList ([IO.File]::ReadAllText($DeleteBranches))
+    if ($read.Why) { Die ($read.Why + '. Nothing was changed.') }
+    $listText = (@($read.List.Keys | ForEach-Object { $_ + ' ' + $read.List[$_] }) -join "`n")
+    if ($listText.Length -gt $maxList) { Die "the list is $($listText.Length) characters and $maxList is the most one run takes. Give it in two files. Nothing was changed." }
+}
 if ($PSCmdlet.ParameterSetName -eq 'DeleteTag') {
     if (-not (Test-RefName $DeleteTag)) { Die "'$DeleteTag' is not a tag name this deletes. Nothing was changed." }
 }
@@ -387,6 +510,7 @@ if ($PSCmdlet.ParameterSetName -eq 'Run') {
     $inputs = switch ($PSCmdlet.ParameterSetName) {
         'Tag' { [ordered]@{ tag = $Tag; commit = $Commit; message = $Message } }
         'Delete' { [ordered]@{ delete_branch = $DeleteBranch; commit = $Commit } }
+        'DeleteList' { [ordered]@{ delete_branches = $listText } }
         'DeleteTag' { [ordered]@{ delete_tag = $DeleteTag; commit = $Commit } }
         'DeleteDraft' { [ordered]@{ delete_draft = [string]$DeleteDraft } }
     }
@@ -400,6 +524,12 @@ if ($PSCmdlet.ParameterSetName -eq 'Run') {
     $answer = Read-Answer $started.Run -Started
 }
 
+if ("$answer" -match '^LIST deleted (\d+), gone (\d+), stays (\d+)') {
+    $stay = [int]$Matches[3]
+    Say ($Matches[1] + ' deleted on GitHub, ' + $Matches[2] + ' already gone, ' + $stay + ' stay.') $(if ($stay) { 'Yellow' } else { 'Green' })
+    foreach ($line in @("$answer" -split '\r?\n' | Select-Object -Skip 1)) { Say ('  ' + $line) 'Yellow' }
+    exit $(if ($stay) { 1 } else { 0 })
+}
 switch -Regex ("$answer") {
     '^TAGGED (\S+) (\S+)$' { Say ($Matches[1] + ' is on GitHub, on ' + $Matches[2].Substring(0, 12) + '.') 'Green'; exit 0 }
     '^ALREADY (\S+) (\S+)$' { Say ($Matches[1] + ' was already on GitHub, on ' + $Matches[2].Substring(0, 12) + '.') 'Green'; exit 0 }
