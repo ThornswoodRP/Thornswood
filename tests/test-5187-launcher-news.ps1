@@ -294,7 +294,7 @@ function Run {
         $asked = @($srv.Asked())
         $statuses = @($asked | Where-Object { $_ -match '/statuses' })
         Yes ('  the statuses asked are only those of Deployments that name a build Release, newest first, up to the first success: ' + ($statuses -join ' ')) (($statuses -join ' ') -eq "$base/deployments/911/statuses?per_page=1 $base/deployments/908/statuses?per_page=1 $base/deployments/800/statuses?per_page=1")
-        Yes '  Dev and Main''s Deployments, then one list of the newest hundred Releases' ((@($asked | Where-Object { $_ -notmatch '/statuses' }) -join ' ') -eq "$base/deployments?environment=Dev&per_page=20 $base/deployments?environment=Main&per_page=20 $base/releases?per_page=100&page=1")
+        Yes '  Dev and Main''s Deployments, then one list of the newest hundred Releases' ((@($asked | Where-Object { $_ -notmatch '/statuses' }) -join ' ') -eq "$base/deployments?environment=Dev&per_page=100&page=1 $base/deployments?environment=Main&per_page=100&page=1 $base/releases?per_page=100&page=1")
         $heads = @($srv.Headers())
         Yes '  every request asks for GitHub''s JSON with the launcher''s name and no token' (@($heads | Where-Object { $_ -match '(?im)^Accept: application/vnd\.github\+json' -and $_ -match '(?im)^User-Agent: ThornswoodLauncher/' -and $_ -notmatch '(?im)^Authorization:' }).Count -eq $heads.Count -and $heads.Count -eq 6)
 
@@ -316,6 +316,17 @@ function Run {
         $items = @($mRead.Invoke($null, @($false)))
         Yes '  and a main launcher shows nothing' ($items.Count -eq 0)
         Yes '  without asking for the Releases' (@($srv.Asked() | Where-Object { $_ -match '/releases' }).Count -eq 1)
+
+        # A promotion waiting on an approval leaves a Deployment that names no
+        # build. On 23 Dec 2026 45 of them stood in front of the one Main runs.
+        Fresh
+        $srv.Answer("$base/releases", '200 OK', $releases)
+        $waits = @(foreach ($i in 1..100) { Dep (1000 + $i) '{}' })
+        $srv.Answer("$base/deployments?environment=Main&per_page=100&page=1", '200 OK', ('[' + ($waits -join ',') + ']'))
+        $srv.Answer("$base/deployments?environment=Main&per_page=100&page=2", '200 OK', ('[' + (Dep 802 '{}') + ',' + (Dep 800 '{"release":"build-20261101.9"}') + ']'))
+        $srv.Answer("$base/deployments/800/statuses", '200 OK', (State 'success'))
+        $items = @($mRead.Invoke($null, @($false)))
+        Yes ('a hundred and one promotions waiting do not hide the build Main runs: ' + (Titles $items)) ((Titles $items) -eq 'Downloads page names the publisher|Various bug fixes and improvements|Study at the College')
 
         # A hotfix (#9810): the build Main ran plus one fix, beside main's own.
         Fresh
