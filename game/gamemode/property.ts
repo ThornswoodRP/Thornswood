@@ -4367,7 +4367,7 @@
     var d = dropboxOf(hold);
     if (taxed) {
       boxLog(hold, { act: 'tax', n: 0, who: profileId, whoName: who, by: profileId, byName: who,
-                     what: 'Gold', count: taxed, note: 'Tax, into the court\'s coffer' });
+                     what: 'Gold', count: taxed, note: 'into the court\'s coffer' });
       plog(who, '(profile ' + profileId + ') paid', taxed, 'gold of tax to', hold);
     }
     var taxLine = taxed ? ' ' + taxed + ' of it pays your tax.' : '';

@@ -162,7 +162,8 @@
       return '<div class="cols"><div><h3>Looked</h3>' + list(false, 'Nobody yet.') + '</div><div><h3>Sold</h3>' + list(true, 'Nothing sold yet.') + '</div></div>';
     }
     return kv([['Place', esc(d.place)], ['Lines', lines.length + ' / ' + esc(d.max || 24)], ['Given by', esc(d.givenBy || 'the Steward')], ['Last opened', day(d.last)], ['Kept until', day(d.until)],
-      ['Rent', d.rent ? esc(d.rent) + ' gold a week' : 'None']].concat(d.rent ? [['Rent due in', due(d)]] : [])) +
+      ['Rent', d.rent ? esc(d.rent) + ' gold a week' : 'None'],
+      ['Tax', d.tax ? esc(d.tax) + '% of each sale in gold' : 'None']].concat(d.rent ? [['Rent due in', due(d)]] : [])) +
       '<div class="row">' + (d.rent && Number(d.due) <= Date.now() ? button('payrent', 'Pay ' + esc(d.rent) + ' gold', 'main') : '') + twice('letgo', 'Let the stall go', 'let it go') + '</div>';
   }
 

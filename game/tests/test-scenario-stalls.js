@@ -171,6 +171,13 @@ const salt = lineOf(v, 'Salt Pile');
 yes('C5 she lays out 3 salt at 2 Iron Ingot a piece (' + JSON.stringify(salt) + ')',
     !!salt && salt.count === 3 && salt.words === '2 Iron Ingot' && count(ALICE, SALT) === 2);
 const sword = lineOf(v, 'Iron Sword');
+{
+  const courts = w.box().__thornswoodCourts, rate = courts.rate;
+  courts.rate = function (hold, kind) { return kind === 'stalls' ? 8 : 0; };
+  const hers = stall(ALICE, 'open ' + HERS), his = stall(BOB, 'open ' + HERS);
+  courts.rate = rate;
+  yes('C6 she is shown what the hold takes of each sale, and a customer is not (' + hers.tax + ')', hers.tax === 8 && !('tax' in his));
+}
 
 // --------------------------------------------------------- D. buying --
 v = stall(BOB, 'open ' + HERS);

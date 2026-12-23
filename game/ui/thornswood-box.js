@@ -285,7 +285,7 @@
     var rent = d.rent;
     patch(part('sub'), (rent ? '<span class="tag' + (rent.owed > 0 ? ' bad' : '') + '">' + (rent.owed > 0 ? 'Rent owed ' + esc(rent.owed) + ' gold' : 'Rent paid') +
       (rent.nextMs > 0 ? ' · next rent in ' + K.until(rent.nextMs, 'dhms') : '') + '</span>' : '') +
-      (d.taxOwed ? '<span class="tag bad">Tax owed ' + esc(d.taxOwed) + ' gold</span>' : ''));
+      (d.taxOwed ? (rent ? ' ' : '') + '<span class="tag bad">Tax owed ' + esc(d.taxOwed) + ' gold</span>' : ''));
     patch(part('body'), (d.said ? '<div class="said" role="status">' + esc(d.said) + '</div>' : '') +
       (goldNotice && !(ask && ask.key === 'gold') ? '<div class="err" role="alert">' + esc(goldNotice) + '</div>' : '') +
       '<div class="chest">' +

@@ -31776,7 +31776,7 @@ module.exports = {
     var d = dropboxOf(hold);
     if (taxed) {
       boxLog(hold, { act: 'tax', n: 0, who: profileId, whoName: who, by: profileId, byName: who,
-                     what: 'Gold', count: taxed, note: 'Tax, into the court\'s coffer' });
+                     what: 'Gold', count: taxed, note: 'into the court\'s coffer' });
       plog(who, '(profile ' + profileId + ') paid', taxed, 'gold of tax to', hold);
     }
     var taxLine = taxed ? ' ' + taxed + ' of it pays your tax.' : '';
@@ -50426,6 +50426,7 @@ function stallView(input) {
     v.pack = (input.pack || []).map(function (x) { return { base: x.baseId.toString(16), mark: x.mark, count: x.count, what: x.name }; });
     v.found = (input.found || []).map(function (f) { return { base: f.base.toString(16), name: f.name }; });
     v.lapseDays = LAPSE_DAYS;
+    v.tax = Number(input.tax) || 0;
     v.activity = (r.activity || []).map(function (a) {
       return { at: a.at, name: input.seenName ? input.seenName(a.who) : 'Stranger', text: a.text, sale: a.text !== 'Visited' };
     });
@@ -51169,7 +51170,8 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
       now: Date.now(), countOf: function (base) { return entriesOf(actorId).reduce(function (n, e) { return n + (e.baseId === base && !e.worn && !e.wornLeft ? Number(e.count) || 0 : 0); }, 0); },
       seenName: function (who) { var social = g.__thornswoodSocial; return social && profileOf(who.actor) === who.profile ? social.nameSeenBy(actorId, who.actor) : 'Stranger'; },
       pack: BOOK.keeps(state, s.id, me) ? packList(actorId) : [], packGold: goldOf(actorId),
-      itemName: itemName, nameOf: nameOfActor, found: s.found || [], said: said || ''
+      itemName: itemName, nameOf: nameOfActor, found: s.found || [], said: said || '',
+      tax: g.__thornswoodCourts ? g.__thornswoodCourts.rate(st.hold, 'stalls') : 0
     });
     view.refresh = !!refresh;
     push(actorId, view);
