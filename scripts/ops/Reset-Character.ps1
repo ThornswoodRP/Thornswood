@@ -279,7 +279,10 @@ Write-Host (Set-ThornswoodHold -Target $Task -Why 'throwing away a character' -B
 # Every save written first (#9056), so what is thrown away is the character
 # as it last was, and nothing of the world is half written.
 foreach ($l in @(Request-ThornswoodSavedStop $held $Root)) { Write-Host $l }
-Stop-ScheduledTask -TaskName $Task -EA SilentlyContinue
+# A refusal is said with Windows' answer; the server is stopped by id below
+# whatever it said (#9712).
+try { Stop-ScheduledTask -TaskName $Task -EA Stop }
+catch { Write-Host ('the task ' + $Task + ' would not stop (' + $_.Exception.Message + '); the server is stopped by id instead') }
 foreach ($p in $held) { Write-Host ('stopped pid ' + $p.Id + ', on UDP ' + $port) }
 $still = @(Stop-ThornswoodProcessHeld $held)
 if ($still.Count) {
