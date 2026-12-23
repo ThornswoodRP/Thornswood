@@ -391,7 +391,8 @@ left (#7490).
 Never hand edit these. Each script writes its json in `game\data` and then
 its table's file in `game\gamemode-tables`, or, for `STATIONS`, `ITEMS`,
 `CHARGEN`, its own line in `game\gamemode.js`, and for `STAFF_DATA` its own
-block there, one line for each file it carries. The tables
+block there, each file it carries line for line as `game\data` has it, so git
+merges the copy as it merges the file (#9899). The tables
 the content builders write are listed in `scripts\mods\content-tables.json`.
 Run the Build-Recipe step
 after the ore, harvest, hunt and race tables, and Build-Bench after it,
@@ -406,7 +407,7 @@ because each reads the one before.
 | `WARMTH` | `Build-WarmthTable.js` | `warmth.json` | `Build-WarmthTable.js:install` |
 | `FOODS` | `Build-FoodTable.js` | `food.json` | `Build-FoodTable.js:install` |
 | `RACES` | `Build-RaceTable.js` | `races.json` | `Build-RaceTable.js:install` |
-| `STAFF_DATA` | `Build-StaffData.js` (#2873): the staff files the gamemode reads at run time, carried because the server's copy has no `game\data` beside it | `furniture.json`, `merchant-traders.json` (first steps' Cook, #5137), `mod-settings.json` (#9209), `property-word.json`, `thalmor-patrols.json` | `Build-StaffData.js:const BLOCK` |
+| `STAFF_DATA` | `Build-StaffData.js` (#2873): the staff files the gamemode reads at run time, carried because the server's copy has no `game\data` beside it. A reader that takes a file out of `STAFF_DATA` by name has it carried | `dungeon-tiers.json`, `furniture.json`, `merchant-traders.json` (first steps' Cook, #5137), `mod-settings.json` (#9209), `pets.json`, `property-word.json`, `thalmor-patrols.json` | `Build-StaffData.js:const BLOCK` |
 | `ORES_BY_BASE` | `Build-OreTable.ps1` | `ores.json` | `Build-OreTable.ps1:Write-GamemodeTable 'ORES_BY_BASE'` |
 | `HARVESTS_BY_BASE`, `FISH_BY_BASE`, `GAME_BY_BASE`, `CROPS_BY_BASE` | `Build-HarvestTable.ps1` | `harvests.json` | `Build-HarvestTable.ps1:Write-GamemodeTable 'HARVESTS_BY_BASE'`, one file for each of the four |
 | `HUNTS_BY_BASE` | `Build-HuntTable.ps1` | `hunts.json` | `Build-HuntTable.ps1:Write-GamemodeTable 'HUNTS_BY_BASE'` |
@@ -515,6 +516,14 @@ not name (`scripts\dev\Gate-Harnesses.ps1`). The ones that read only the
 game are beside it in `game\tests\`; the ones that read the game and another
 product as well, the launcher or the site, are in `tests\`. These read
 `gamemode.js`, most by running one block against a stubbed `mp`.
+
+A harness gets its `mp` from `tests\stand-in-engine.js`: it writes the calls
+it is about, and every other call the engine has answers quietly. A pull
+request that has the gamemode use a new engine call, or that moves the engine
+pin to one, adds the call's name and its quiet answer to the list there, and
+nowhere else. `game\tests\test-9753-stand-in-engine.js` is red, naming the
+call, until it does (#9753). The harnesses written before it are being moved
+over; one that still makes its own `mp` moves when it is next changed.
 
 | Area | Tests |
 |---|---|

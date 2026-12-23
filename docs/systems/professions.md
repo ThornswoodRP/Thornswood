@@ -222,6 +222,10 @@ are made by whoever the bench opens for.
 | Smelter | Platewright or Edgewright, from novice |
 | Writing desk | A Mage, for the spell tomes of their own school, from novice |
 
+The forge also opens for a master of any trade, to make the crafting
+stations of that trade for a home, with a Smith there. [Property](property.md)
+says which.
+
 A cooking spit is a cookpot: the same recipes, so it opens for the
 Hearthcook and nobody else. Boiling water there is not cooking, and
 anybody may boil water at a spit or a pot.

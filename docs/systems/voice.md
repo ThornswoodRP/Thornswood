@@ -174,8 +174,9 @@ came, only to the people in the same cell within your voice's reach,
 skipping anyone who turned your voice off and sending nothing while
 staff have you silenced. The launcher sends its sound there, and plays
 what comes back, whenever the service says it is on, and then connects
-to nobody's machine. Turning it on for a server is a step of its own,
-so it stays off until then. What follows is how it works today.
+to nobody's machine. Turning it on is a step of its own, on the Dev
+server's voice only until it has been measured there, so it stays off on
+the live server. What follows is how it works today.
 
 The three distances, V, O, B, and the voice mute are in the server.
 The microphone is the launcher's. A voice mute sets the level to
