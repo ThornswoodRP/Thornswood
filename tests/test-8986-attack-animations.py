@@ -42,7 +42,9 @@ in the layouts read off the box's dumps on 22 Dec 2026:
       or none of its attacks timed) with the graph for a kept NPC's sex, and
       when the population is missing or names no race or sex;
   A14 a project's behaviour files are every file it lists but its character
-      files, whatever their folder is called.
+      files, whatever their folder is called;
+  A15 the attacks the engine swings: left ones unarmed and not with a weapon
+      in the right hand, rotating ones always, never a power attack.
 
 Read only, apart from its own temporary folder.
 """
@@ -399,6 +401,18 @@ got = AT.attack_events(wolf, ['Characters\\WolfCharacter.hkx', 'Character Assets
                               'Behaviors Wolf\\WolfBehavior.hkx'])
 yes('A14 a project whose behaviours sit in a folder of another name (the wolf\'s "Behaviors Wolf") has its attacks read (%s)'
     % got, got == {'attackstart_bite': 'attackStart_Bite'} and wolf.asked == ['Behaviors Wolf\\WolfBehavior.hkx'])
+
+BUILD = module('build_attack_timings8986', 'scripts', 'dev', 'Build-AttackTimings.py')
+flame = [('attackStart_R1', 0x08), ('attackStart_L1', 0x08), ('attackStart_PowerAttackForward1', 0x08 | 0x04)]
+yes('A15 an unarmed creature whose every attack is flagged left (the flame atronach) swings them (%s)'
+    % BUILD.picks(flame, 'fists'), BUILD.picks(flame, 'fists') == ['attackStart_R1', 'attackStart_L1'])
+spider = [('AttackStart_RightState', 0x10), ('AttackStart_LeftStab', 0x10), ('AttackStart_Spin', 0x14)]
+yes('A15 rotating attacks are standard (the dwarven spider); a rotating power attack is not',
+    BUILD.picks(spider, 'fists') == ['AttackStart_RightState', 'AttackStart_LeftStab'])
+nord = [('attackStartLeftHand', 0x08), ('attackStartDualWield', 0), ('attackStart_MC_1HMRight', 0)]
+yes('A15 with a weapon in the right hand a left attack is not swung, a dual wield one is (%s)'
+    % BUILD.picks(nord, 'sword'), BUILD.picks(nord, 'sword') == ['attackStart_MC_1HMRight'] and
+    BUILD.picks(nord, 'staff') == ['attackStartDualWield', 'attackStart_MC_1HMRight'])
 
 print('')
 print('%d passed, %d failed' % (passed, failed))

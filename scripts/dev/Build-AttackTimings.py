@@ -79,8 +79,8 @@ dt = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(dt)
 
 # RACE ATKD flags, as libespm's RACE::Data names them.
-BASH, POWER, LEFT, ROTATING = 0x02, 0x04, 0x08, 0x10
-NOT_STANDARD = BASH | POWER | LEFT | ROTATING
+BASH, POWER, LEFT = 0x02, 0x04, 0x08
+NOT_STANDARD = BASH | POWER
 # The attack families a race names its attacks by, by the weapon in hand,
 # as PickServerNpcAttackEvent takes them.
 FAMILY = {'fists': 'h2h', 'sword': '1hm', 'dagger': '1hm', 'waraxe': '1hm', 'mace': '1hm',
@@ -158,10 +158,15 @@ def picks(attacks, hand):
     ActionListener's PickServerNpcAttackEvent, the race's bashes that are not
     power bashes with a bow or a crossbow; otherwise attackStart (with fists
     AttackStartH2HRight) when the race has it as a standard attack, else its
-    standard attacks of the weapon's family, else all its standard ones."""
+    standard attacks of the weapon's family, else all its standard ones. A
+    standard attack is neither a bash nor a power attack, and with a weapon,
+    which a server NPC holds in its right hand, not a left one (a dual wield
+    attack swings both); with fists every hand strikes. Rotating attacks are
+    standard: the dwarven spider has no other (#10007)."""
     if hand in BASHES_WITH:
         return [e for e, f in attacks if e and f & BASH and not f & POWER]
-    standard = [e for e, f in attacks if e and not f & NOT_STANDARD]
+    standard = [e for e, f in attacks if e and not f & NOT_STANDARD and
+                (hand == 'fists' or not f & LEFT or 'dualwield' in e.lower())]
     preferred = 'attackstarth2hright' if hand == 'fists' else 'attackstart'
     for e in standard:
         if e.lower() == preferred:
