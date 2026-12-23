@@ -53,7 +53,6 @@ const expression = C.readText + ';(' + (async function (sources, made) {
   function all(sel) { return Array.from(body.querySelectorAll(sel)); }
   function shown(e) { var r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }
   function text() { return body.textContent; }
-  function foot() { return root.querySelector('.panel>.foot,.panel>.status,.foot').textContent; }
   function button(words, nth) { return all('button').filter(function (b) { return b.textContent.trim() === words; })[nth || 0]; }
   function press(words, nth) { var b = button(words, nth); if (!b) { yes('there is a button: ' + words, false, text().slice(0, 160)); return; } b.click(); }
   function inRow(name, words) {
