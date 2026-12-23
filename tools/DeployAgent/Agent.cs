@@ -748,17 +748,32 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         return "";
     }
 
+    /// <summary>The asks to Content that have an answer, so each is read from
+    /// GitHub once and a pass can look past the newest few: true for an ask
+    /// for main that a newer one stood for, marked inactive and never applied.
+    /// An answered Deployment never goes back to unanswered.</summary>
+    readonly Dictionary<long, bool> contentAnswered = new();
+
     /// <summary>The content build's asks (#6879). The newest ask for main's
     /// build stands for every older one, which are marked inactive: the gate
-    /// builds main as it is. Each ask for a queued merge or a hotfix is its
-    /// own, since each merge group and each hotfix (#9810) waits on its own
-    /// commit's build. The oldest ask left
+    /// builds main as it is. It takes the place in the line of the oldest of
+    /// them: with a place of its own at the end, each merge that changed the
+    /// content put main's build behind every queued merge's asked before it,
+    /// and on a busy evening no release got its content. Each ask for a
+    /// queued merge or a hotfix is its own, since each merge group and each
+    /// hotfix (#9810) waits on its own commit's build. The oldest ask left
     /// unanswered is applied, one a pass.</summary>
     async Task PassContent(string env, CancellationToken ct)
     {
-        var deps = await gh.Deployments(cfg.Environments[env].GitHubEnvironment, 15, ct);
+        var deps = await gh.Deployments(cfg.Environments[env].GitHubEnvironment, 100, ct);
         var open = new List<Deployment>();
-        foreach (var d in deps) if ((await gh.Statuses(d.Id, ct)).Count == 0) open.Add(d);
+        foreach (var d in deps)
+        {
+            if (contentAnswered.ContainsKey(d.Id)) continue;
+            var states = await gh.Statuses(d.Id, ct);
+            if (states.Count == 0) open.Add(d);
+            else contentAnswered[d.Id] = states.All(s => s.State == "inactive");
+        }
         if (open.Count == 0) return;
         // Newest first, as GitHub lists them, answered or not.
         var newestMain = deps.FirstOrDefault(d => !ContentBuild.IsOwnCommit(d.Payload));
@@ -767,9 +782,12 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             await gh.SetStatus(d.Id, "inactive", $"not applied: deployment {newestMain!.Id} came after it and builds main as it is", "", ct);
             log($"{env}: deployment {d.Id} is older than {newestMain!.Id} and was never applied; marked inactive");
             open.Remove(d);
+            contentAnswered[d.Id] = true;
         }
         if (open.Count == 0) return;
-        await Apply(env, open.OrderBy(d => d.Id).First(), ct);
+        var place = newestMain?.Id ?? 0;
+        foreach (var d in deps.Where(d => !ContentBuild.IsOwnCommit(d.Payload)).Skip(1).TakeWhile(d => contentAnswered.GetValueOrDefault(d.Id))) place = d.Id;
+        await Apply(env, open.OrderBy(d => d.Id == newestMain?.Id ? place : d.Id).First(), ct);
     }
 
     /// <summary>Reads the payload a Deployment carries: the Release tag. GitHub
