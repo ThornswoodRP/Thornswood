@@ -21,6 +21,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 
 const root = path.join(__dirname, '..');
 const gm = require('./gamemode-tables.js').joined(fs.readFileSync(path.join(root, 'game', 'gamemode.js'), 'utf8')).replace(/\r/g, '');
@@ -213,7 +214,7 @@ yes('the race is matched whatever its case', K.warriorPieces('', 'dragonrace') =
 // The engine read: the race comes from Actor.GetRace on the dead actor.
 function engine(base, raceAnswer) {
   const asked = [];
-  const mp = {
+  const mp = standInEngine({
     get: function (id, prop) { if (prop === 'baseDesc') { return base; } throw new Error('no ' + prop); },
     getDescFromId: function (id) { return id.toString(16); },
     callPapyrusFunction: function (type, cls, fn, self, args) {
@@ -221,7 +222,7 @@ function engine(base, raceAnswer) {
       if (raceAnswer instanceof Error) { throw raceAnswer; }
       return raceAnswer;
     }
-  };
+  });
   const box = killBox(mp);
   return { pieces: box.killPieces(0xff000201), asked: asked };
 }
@@ -252,12 +253,12 @@ function deathBox(opts) {
   const credits = [];
   const box = {
     console: { log: function () {} },
-    mp: {
+    mp: standInEngine({
       get: function (id, prop) { const s = states.get(id); if (!s) { throw new Error('no actor'); } return s[prop]; },
       set: function () {},
       getDescFromId: function (id) { return id.toString(16); },
       callPapyrusFunction: function () { return { type: 'espm', desc: raceDesc(opts.race || 'DragonRace') }; }
-    },
+    }),
     guard: function (n, fn) { return fn; },
     HUNT_TUNING: { bodySeconds: 300 },
     isCarcass: function () { return false; },
@@ -377,7 +378,7 @@ RECORDS[PERSON_BASE] = { type: 'NPC_', fields: [{ type: 'ACBS', data: acbs(50) }
 RECORDS[ZERO_RACE] = { type: 'RACE', fields: [{ type: 'DATA', data: raceData(0) }] };
 RECORDS[ZERO_BASE] = { type: 'NPC_', fields: [{ type: 'ACBS', data: acbs(0) }] };
 const effectsMaps = new Map();
-const mpFake = {
+const mpFake = standInEngine({
   staggerNpc: function () { return true; },
   getActorRuntimeIdentity: function(id) {
     const a=world.actors.get(id);
@@ -430,7 +431,7 @@ const mpFake = {
     if (fn === 'SendAnimationEvent') { world.staggers.push(parseInt(args[0].desc, 16)); }
     return null;
   }
-};
+});
 const states = new Map();
 const party = { leader: 1, members: [] };
 const box = {

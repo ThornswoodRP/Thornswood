@@ -44,6 +44,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const stackMark = require('./fixtures/stack-mark');
+const standInEngine = require('./stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
 const gm = fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
@@ -102,7 +103,7 @@ function engine() {
 }
 function mpOf(e) {
   const where = { profileId: ALICE.pid, appearance: { name: ALICE.name }, worldOrCellDesc: '3c:Skyrim.esm', pos: [50, 0, 0] };
-  return {
+  return standInEngine({
     encodeInventory: function (inv) {
       const out = copy(inv);
       for (const entry of out.entries) {
@@ -171,7 +172,7 @@ function mpOf(e) {
     },
     getNeighborsByPosition: function () { return []; },
     lookupEspmRecordById: function () { return null; }
-  };
+  });
 }
 
 const clock = { t: Date.UTC(2026, 10, 26, 18, 0, 0) };

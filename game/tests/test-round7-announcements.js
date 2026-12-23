@@ -1,13 +1,14 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),vm=require('node:vm'),assert=require('node:assert/strict');
+const standInEngine = require('../../tests/stand-in-engine');
 const gm=fs.readFileSync(path.join(__dirname,'../gamemode.js'),'utf8');const block=gm.split('// ==== thornswood staff world controls ====')[1].split('// ==== end thornswood staff world controls ====')[0];
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'scheduled-announcements-')),file=path.join(dir,'scheduled-announcements.json');
 let at=1797680000000,allowed=true,admin=true,proof=true,failWrite=false,failedActor=0,online=[11,12],staffProfile=101,life='first';const wire=[],requests=[];const chat=[],restarts=[];const recipients=[],views=[],records=[],logs=[],properties={};let tick;
 class TestDate extends Date{static now(){return at;}}
 function boot(){const box={Date:TestDate,Map,Set,require,guard:(_n,f)=>f,setInterval:f=>{tick=f;return 1;},clearInterval(){},log:s=>logs.push(s),
-  mp:{getServerSettings:()=>({thornswoodServer:'dev',privDir:dir}),get:(id,key)=>id===0?online.slice():id===11?101:102,getActorRuntimeIdentity:id=>String(id)+life,makeProperty:(k,v)=>properties[k]=v,
+  mp:standInEngine({getServerSettings:()=>({thornswoodServer:'dev',privDir:dir}),get:(id,key)=>id===0?online.slice():id===11?101:102,getActorRuntimeIdentity:id=>String(id)+life,makeProperty:(k,v)=>properties[k]=v,
    set:(id,key,data)=>{if(key==='thornswoodAnnouncement'){if(id===failedActor)throw Error('publication refused');recipients.push({id,data});}else views.push(data);},
-   writeFileWhole:(name,text)=>{if(failWrite)throw Error('write refused');fs.writeFileSync(name+'.tmp',text);fs.renameSync(name+'.tmp',name);}},
+   writeFileWhole:(name,text)=>{if(failWrite)throw Error('write refused');fs.writeFileSync(name+'.tmp',text);fs.renameSync(name+'.tmp',name);}}),
   __thornswoodToProfile:(pid,line)=>{chat.push([pid,line]);},__thornswoodStaffRestart:{view:()=>({ready:true,receipt:null}),queue:(...a)=>{restarts.push(a);return a[3]===600?{ok:true}:{ok:false,why:'Enter 1 to 30 minutes.'};}},
   __thornswoodStaffPermissions:{allows:(_p,k,t)=>k==='world'&&allowed&&(t!=='admin'||admin)},__thornswoodStaff:{announcementCall:(row,done)=>{wire.push(row);requests.push(done);},authorizeTool:()=>proof?'':'proof missing',tell(){},nameOf:()=> 'Staff',record:(...a)=>records.push(a),recentRecord:()=>({rows:[]})},__thornswoodCommandTools:{register(){}}};vm.createContext(box);vm.runInContext(block,box);return box.__thornswoodStaffWorld;}
 let api=boot(),count=0;

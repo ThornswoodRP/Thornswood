@@ -1,5 +1,6 @@
 'use strict';
 const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert/strict');
+const standInEngine = require('../../tests/stand-in-engine');
 const gm=fs.readFileSync(path.join(__dirname,'../gamemode.js'),'utf8');
 const block=gm.split('// ==== thornswood staff observation authority ====')[1].split('// ==== end thornswood staff observation authority ====')[0];
 let staff=true,now=1000,invisible=false,renew=true,policy=true,down=0,pk=0;
@@ -10,7 +11,7 @@ var box={Date:{now:()=>now},guard:(_n,f)=>f,setInterval:()=>1,clearInterval:()=>
   __thornswoodStaff:{authorizeTool:(cmd,pid,actor,tier)=>cmd.proven&&staff&&tier==='staff'&&actors[actor].profileId===pid?'':'Denied',pkNow:()=>({[pk]:true}),nameOf:id=>'Person '+id,record:(...a)=>audit.push(a)},
   __thornswoodHurt:{read:id=>({down:id===down})},__thornswoodStaffPermissions:{allows:()=>policy},
   __thornswoodPassSeen:{passes:{101:{x:2000}}},__thornswoodCommandRoles:{staff:()=>staff},__thornswoodStaffTools:{isInvisible:()=>invisible},
-  mp:{get:(id,key)=>id===0?online:actors[id]&&actors[id][key],getActorRuntimeIdentity:id=>actors[id].life,beginObservation:(...a)=>{native.push(['begin',...a]);return true;},renewObservation:(...a)=>{native.push(['renew',...a]);return renew;},endObservation:(...a)=>{native.push(['end',...a]);return true;}}};
+  mp:standInEngine({get:(id,key)=>id===0?online:actors[id]&&actors[id][key],getActorRuntimeIdentity:id=>actors[id].life,beginObservation:(...a)=>{native.push(['begin',...a]);return true;},renewObservation:(...a)=>{native.push(['renew',...a]);return renew;},endObservation:(...a)=>{native.push(['end',...a]);return true;}},{without:['supportsDetachedObservation']})};
 vm.createContext(box);vm.runInContext(block,box);const api=box.__thornswoodObservation;
 let passes=0;function yes(name,ok){assert.ok(ok,name);passes++;console.log('PASS '+name);}
 const begin = box.mp.beginObservation; delete box.mp.beginObservation;
