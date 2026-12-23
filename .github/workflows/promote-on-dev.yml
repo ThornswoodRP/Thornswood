@@ -11,8 +11,8 @@
 #
 # WHEN. The box deploy agent marks a Deployment to Dev a success once the dev
 # server runs the Release (docs/DEPLOY-AGENT.md). That status starts this,
-# when the Deployment's payload names a build Release (GitHub's own
-# Deployments for a job waiting on an environment have no payload). It starts
+# when the Deployment's payload names a build Release (one GitHub makes for a
+# job in an environment has no payload). It starts
 # promote-main.yml on main with the Release's tag, which holds the tag to a
 # Release dev ran and then waits for Patrick as when it is started by hand.
 # The run is a workflow_dispatch on main, the only kind the agent applies
@@ -105,7 +105,7 @@ jobs:
             if ($LASTEXITCODE -ne 0) { Stop-Start "the statuses of Deployment $($deployment.id) could not be read" }
             return @(($raw -join "`n") | ConvertFrom-Json) | Select-Object -First 1
           }
-          function Waits-For-MainApproval($run, $deployments) {
+          function Waits-For-MainApproval($run) {
             $raw = gh api "repos/$repo/actions/runs/$($run.id)/jobs?per_page=100"
             if ($LASTEXITCODE -ne 0) { Stop-Start "the jobs of promotion run $($run.id) could not be read" }
             $answer = ($raw -join "`n") | ConvertFrom-Json
@@ -122,16 +122,12 @@ jobs:
             })
             if ($other.Count -ne 0) { return $false }
 
-            # A queued run can already be at its approval gate. Match the
-            # latest Main status to the approval job, since concurrent runs
-            # can share the same workflow commit.
-            $jobUrl = "$($run.html_url)/job/$($approval[0].id)"
-            foreach ($d in $deployments) {
-              if ($d.ref -ne 'main' -or $d.sha -ne $run.head_sha -or (Release-Of $d)) { continue }
-              $latest = Deployment-Status $d
-              if ($latest.log_url -ceq $jobUrl) { return $latest.state -eq 'waiting' }
-            }
-            return $false
+            # A queued run can already be at its approval gate. GitHub names
+            # the environments a run waits for approval on; an approved or
+            # rejected one is no longer among them.
+            $raw = gh api "repos/$repo/actions/runs/$($run.id)/pending_deployments"
+            if ($LASTEXITCODE -ne 0) { Stop-Start "what promotion run $($run.id) waits on could not be read" }
+            return @(@(($raw -join "`n") | ConvertFrom-Json) | Where-Object { $_ -and $_.environment.name -ceq 'Main' }).Count -eq 1
           }
           $repo = $env:GITHUB_REPOSITORY
 
@@ -158,18 +154,21 @@ jobs:
           $version = Version-Of $tag
           if ($null -eq $version -or $tag -notmatch '^build-1\.3\.\d{1,5}$') { Leave "Dev runs $tag, which is no build-1.3.<n> Release, so no promotion is started." }
 
-          # What Main runs: its newest Deployment of a Release that ended in success.
-          $raw = gh api "repos/$repo/deployments?environment=Main&per_page=30"
-          if ($LASTEXITCODE -ne 0) { Stop-Start 'the Deployments to Main could not be read' }
-          $mainDeployments = @(($raw -join "`n") | ConvertFrom-Json)
-          foreach ($d in $mainDeployments) {
-            $main = Release-Of $d
-            if (-not $main) { continue }
-            if ((Deployment-Status $d).state -ne 'success') { continue }
-            $mv = Version-Of $main
-            if ($null -ne $mv -and $mv -ge $version) { Leave "Main runs $main already, so $tag is not promoted." }
-            break
+          # What Main runs: its newest Deployment of a Release that ended in
+          # success, read to that one or to the list's end, never to a count
+          # (#10106).
+          $main = ''
+          for ($page = 1; -not $main; $page++) {
+            $raw = gh api "repos/$repo/deployments?environment=Main&per_page=100&page=$page"
+            if ($LASTEXITCODE -ne 0) { Stop-Start 'the Deployments to Main could not be read' }
+            $listed = @(($raw -join "`n") | ConvertFrom-Json)
+            foreach ($d in $listed) {
+              if ((Release-Of $d) -and (Deployment-Status $d).state -eq 'success') { $main = Release-Of $d; break }
+            }
+            if ($listed.Count -lt 100) { break }
           }
+          $mv = Version-Of $main
+          if ($null -ne $mv -and $mv -ge $version) { Leave "Main runs $main already, so $tag is not promoted." }
 
           # Which builds are hotfixes: each has a Deployment to Hotfix.
           $raw = gh api "repos/$repo/deployments?environment=Hotfix&per_page=100"
@@ -197,7 +196,7 @@ jobs:
           }
 
           foreach ($r in $older) {
-            if (-not (Waits-For-MainApproval $r $mainDeployments)) { continue }
+            if (-not (Waits-For-MainApproval $r)) { continue }
             gh api -X POST "repos/$repo/actions/runs/$($r.id)/cancel" | Out-Null
             if ($LASTEXITCODE -ne 0) { Stop-Start "the waiting promotion run $($r.id) could not be cancelled" }
             Write-Host "Cancelled run $($r.id), $($r.display_title), which waited for approval: $tag $(if ($hotfix) { 'is a hotfix and goes first' } else { 'is newer' })."

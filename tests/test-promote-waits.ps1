@@ -248,7 +248,7 @@ function Get-JobBlock([string]$Id) {
 $waits = Get-JobBlock 'waits'
 $decided = Get-JobBlock 'decided'
 $promote = Get-JobBlock 'promote'
-Yes 'promote-main.yml: the waits job needs only the check, so it runs while the promote job waits' ($waits -match '(?m)^    needs: check\s*$' -and $promote -match '(?m)^    needs: check\s*$' -and $promote -match '(?m)^    environment: Main\s*$')
+Yes 'promote-main.yml: the waits job needs only the check, so it runs while the promote job waits' ($waits -match '(?m)^    needs: check\s*$' -and $promote -match '(?m)^    needs: check\s*$' -and $promote -match '(?m)^    environment:\s*\n      name: Main\s*$')
 Yes '  and runs Promote-Waits.ps1 -State waiting with the token, the repository, the run and the tag' ($waits.Contains('./scripts/release/Promote-Waits.ps1 -State waiting') -and $waits.Contains('GH_TOKEN: ${{ github.token }}') -and
     $waits.Contains('REPO: ${{ github.repository }}') -and $waits.Contains('RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}') -and $waits.Contains('TAG: ${{ inputs.tag }}') -and
     $waits.Contains('HOTFIX_OF: ${{ needs.check.outputs.hotfix_of }}'))

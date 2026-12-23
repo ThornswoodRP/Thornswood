@@ -77,7 +77,8 @@ Yes '  and reads only' ($check -match '(?m)^\s+deployments: read\s*$' -and $chec
 Yes 'the check finds main''s launcher package before anybody is asked (#4825)' ($check.Contains('$pkg = Find-MainPackage -Tag $tag -Manifest $m -Repo $repo') -and
     $check.Contains('$kept = Save-MainPackage -Tag $pkg.From -Commit $pkg.Commit -Look') -and $check.Contains('Get-MainPackageProblem -Record $pkg.Record -Have $kept') -and
     $check.Contains('("main_package=" + $ref)') -and $check -notmatch 'actions/artifacts')
-Yes 'the promotion needs the check and waits in the Main environment, with no token' ($wait -match '(?m)^\s+needs: check\s*$' -and $wait -match '(?m)^\s+environment: Main\s*$' -and $wait -match '(?m)^\s+permissions: \{\}\s*$' -and $wait -notmatch 'secrets\.')
+Yes 'the promotion needs the check and waits in the Main environment, with no token' ($wait -match '(?m)^\s+needs: check\s*$' -and $wait -match '(?m)^    environment:\s*\n      name: Main\s*$' -and $wait -match '(?m)^\s+permissions: \{\}\s*$' -and $wait -notmatch 'secrets\.')
+Yes '  and the wait makes no Deployment, which would name no build among Main''s (#10106)' ($wait -match '(?m)^      name: Main\s*\n      deployment: false\s*$')
 Yes 'once approved, the collection job puts the revision on main''s collection (#7193)' ($coll -match '(?m)^\s+needs: \[check, promote\]\s*$' -and $coll -match '(?m)^\s+environment: desk\s*$' -and
     $coll -match '(?m)^\s+permissions:\s*\n\s+contents: read\s*\n\s+steps:' -and $coll.Contains('ref: ${{ needs.check.outputs.commit }}') -and
     $coll.Contains('THORNSWOOD_NEXUS_API_KEY: ${{ secrets.NEXUS_API_KEY }}') -and $coll.Contains("scripts/release/Promote-Collection.ps1') -Manifest `$file"))
