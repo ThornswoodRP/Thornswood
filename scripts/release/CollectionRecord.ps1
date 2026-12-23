@@ -407,6 +407,18 @@ function Get-CollectionRecordProblems($R, $Ctx) {
         if ([int]$Ctx.Plugins.revision -ne [int]$R.revision) { $out.Add("the record follows revision $($R.revision), and collection-plugins.json is revision $($Ctx.Plugins.revision): they move together, in the records that follow a publish") }
     }
     foreach ($x in @($Ctx.Refusals)) { if ($null -ne $x) { $out.Add("mod $($x.modId)$(if ($x.name) { ' (' + $x.name + ')' }): $($x.why)") } }
+    # A plugin the published revision does not have yet is added by the
+    # publisher, which refuses one with no load-after rule (nexus-collection.js,
+    # "says nothing to load after"). #9787 merged with Bowgasm.esp so, and its
+    # publish stopped after the merge; the check says it before.
+    if ($null -ne $Ctx.Plugins) {
+        $had = @{}
+        foreach ($p in @($Ctx.Plugins.plugins)) { $had[([string]$p.name).ToLowerInvariant()] = $true }
+        foreach ($p in @($R.plugins)) {
+            if ($p.enabled -eq $false -or $had.ContainsKey(([string]$p.name).ToLowerInvariant()) -or (Test-CollectionName $script:CollectionOurs $p.name)) { continue }
+            if (-not @(@($p.after) | Where-Object { $_ }).Count) { $out.Add("$($p.name) is new to the collection and says nothing to load after, which the publisher refuses: give it ""after"" naming the plugin above it") }
+        }
+    }
 
     if ($null -ne $Ctx.Last -and $null -ne $Ctx.Plugins) {
         $recPlugins = @{}
@@ -795,9 +807,11 @@ function Compare-CollectionRecord($Want, $Got) {
   Answers one per file both keep whose installer answers the record gives
           and the published revision does not: { modId; fileId; plugins;
           choices }, New-NexusRevision -Answers' file (#5531)
-  Remove  mod numbers, every file of each gone (New-NexusRevision -Remove)
-  RemoveFile file ids gone from a mod whose other files stay
-          (New-NexusRevision -RemoveFile, #7524: Engine Fixes' preloader)
+  Remove  mod numbers of mods carried as one file, gone (New-NexusRevision
+          -Remove)
+  RemoveFile file ids gone from a mod carried as more than one file, whether
+          its other files stay or go too (New-NexusRevision -RemoveFile,
+          #7524: Engine Fixes' preloader; #9569: mod 168629's two files)
   DropPlugin { modId; fileId; name } a plugin a file both keep stops
           bringing: its entry lists its files and the record's line no
           longer names it (New-NexusRevision -DropPlugin, #9569)
@@ -833,7 +847,11 @@ function Get-CollectionChangeSet($R, $Collection) {
         $here = @($recLeft | Where-Object { $_.ModId -eq $mid })
         $pAll = @($pub | Where-Object { $_.ModId -eq $mid })
         if ($there.Count -and -not $here.Count) {
-            if ($there.Count -eq $pAll.Count) { $remove.Add($mid) }
+            # -Remove takes a mod the revision carries once; one carried as
+            # more than one file goes file by file, which -Remove refuses by
+            # its number alone (The City of Crossed Daggers and its JK's
+            # Skyrim patch, both mod 168629, #9569).
+            if ($there.Count -eq $pAll.Count -and $pAll.Count -eq 1) { $remove.Add($mid) }
             else { foreach ($t in $there) { $removeFile.Add($t.FileId) } }
             continue
         }
@@ -945,7 +963,7 @@ function Format-CollectionChangeSet($C) {
     foreach ($a in @($C.Answers)) { $out.Add("give mod $($a.modId) file $($a.fileId) its installer answers as Vortex records them") }
     foreach ($m in @($C.Move)) { $out.Add("move mod $($m.modId)" + $(if ($m.PSObject.Properties['from'] -and $m.from) { " from file $($m.from)" } else { '' }) + " to file $($m.fileId)" + $(if (@($m.dropPatch).Count) { ', dropping its patch of ' + (@($m.dropPatch) -join ', ') } else { '' })) }
     foreach ($r in @($C.Remove)) { $out.Add("take mod $r out") }
-    foreach ($r in @($C.RemoveFile)) { $out.Add("take file $r out, keeping its mod's other files") }
+    foreach ($r in @($C.RemoveFile)) { $out.Add("take file $r out") }
     foreach ($d in @($C.DropPlugin)) { $out.Add("take $($d.name) off the files mod $($d.modId) file $($d.fileId) lists") }
     foreach ($r in @($C.Rule)) { $out.Add("$($r.name) loads after $(@($r.after) -join ', ')") }
     return $out.ToArray()

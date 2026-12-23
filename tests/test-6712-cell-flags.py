@@ -19,7 +19,9 @@ data folder of made-up plugins and checks what it says:
   F5  a compressed cell record is read;
   F6  the last line counts the cells and worldspaces and the flagged ones;
   F7  a plugin of the load order that is missing stops it, with nothing
-      listed.
+      listed;
+  F8  --plugins, the server's own plugins.txt, is the order read, whatever
+      the recorded order names (#9912). List-CellRefs.py takes it too.
 
 Read only, apart from its own temporary folder.
 """
@@ -76,8 +78,8 @@ def plugin(masters, *groups):
     return rec(b'TES4', 0, 0, head) + b''.join(groups)
 
 
-def run(data, order):
-    p = subprocess.run([sys.executable, LISTER, '--data', data, '--order', order],
+def run(data, order, *more):
+    p = subprocess.run([sys.executable, LISTER, '--data', data, '--order', order, *more],
                        capture_output=True, text=True)
     lines = p.stdout.splitlines()
     rows = [json.loads(x) for x in lines if x.startswith('{')]
@@ -145,6 +147,21 @@ with tempfile.TemporaryDirectory() as tmp:
     code, rows, lines = run(data, order)
     yes('F7 a missing plugin stops it with nothing listed', code == 1 and not rows and
         any(x.startswith('STOP.') and 'Gone.esp' in x for x in lines))
+
+    # F8. A server on the order before the recorded one: its plugins.txt has
+    # the plugins it holds, and main's record names one it does not.
+    for name in ('Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm'):
+        with open(os.path.join(data, name), 'wb') as fh:
+            fh.write(plugin([]))
+    txt = os.path.join(tmp, 'plugins.txt')
+    with open(txt, 'w') as fh:
+        fh.write('*Later.esp\n')
+    code, rows, lines = run(data, order, '--plugins', txt)
+    yes('F8 with the server\'s plugins.txt it lists, though the recorded order names a plugin that is not there',
+        code == 0 and any(r['edid'] == 'RiftenBeeandBarb' and r['by'] == 'Later.esp' for r in rows))
+    p = subprocess.run([sys.executable, os.path.join(ROOT, 'scripts', 'dev', 'List-CellRefs.py'), '--data', data,
+                        '--plugins', txt, '--cell', '1002:Skyrim.esm'], capture_output=True, text=True)
+    yes('F8 so does List-CellRefs.py', p.returncode == 0 and 'STOP.' not in p.stdout)
 
 print('')
 print('%d passed, %d failed' % (passed, failed))

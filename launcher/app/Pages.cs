@@ -21,7 +21,7 @@ namespace Thornswood
     // page went into the game as Settings (#3126).
     static partial class Shell
     {
-        static TextBlock txtDiagNote, txtDiagHolds, txtThemeNote;
+        static TextBlock txtDiagNote, txtDiagHolds;
         static StackPanel diagReadings;
         static Grid diagCollection;
         static Button btnDiagBundle, btnDiagOpen;
@@ -39,7 +39,7 @@ namespace Thornswood
 
         static void BindPages()
         {
-            txtDiagNote = win.TxtDiagNote; txtDiagHolds = win.TxtDiagHolds; txtThemeNote = win.TxtThemeNote;
+            txtDiagNote = win.TxtDiagNote; txtDiagHolds = win.TxtDiagHolds;
             diagReadings = win.DiagReadings;
             diagCollection = win.DiagCollection;
             btnDiagBundle = win.BtnDiagBundle; btnDiagOpen = win.BtnDiagOpen;
@@ -68,7 +68,7 @@ namespace Thornswood
                     txtDiagNote.Text = "Sign in or use the report page to share your zip.";
                     return;
                 }
-                if (!await Ask.YesNoAsync("Send the report summary and recent launcher log to staff?", "Support report", yes: "Send report", no: "Keep it here")) return;
+                if (!await Ask.YesNoAsync("The summary and the launcher's recent log go. The zip stays on this PC.", "Send the report to staff?", Ask.Icon.Question, yes: "Send it", no: "Keep it here")) return;
                 string path = builtReport, ticket = Discord.Ticket, note = win.DiagSupportNote.Text ?? "";
                 win.BtnDiagSend.IsEnabled = win.BtnDiagKeep.IsEnabled = btnDiagBundle.IsEnabled = false;
                 txtDiagNote.Text = "Sending report…";
@@ -107,7 +107,7 @@ namespace Thornswood
             for (int i = 0; i < visible; i++)
             {
                 if (i == rows.Children.Count)
-                    rows.Children.Add(ActionRow(delegate(object selected) { ActOnIssue((Issue)selected); }));
+                    rows.Children.Add(ActionRow(delegate(object selected) { ActOnIssue((Issue)selected); }, false));
                 Issue issue = shownScanIssues[i];
                 string action = IssueAction(issue);
                 FillActionRow((Grid)rows.Children[i], issue, Says(issue), action, issue.Blocking ? "Bad" : "Warn",
@@ -119,24 +119,29 @@ namespace Thornswood
         }
 
         // Both the Play checklist and Scan and Fix use these aligned rows.
-        static Grid ActionRow(Action<object> selected)
+        static Grid ActionRow(Action<object> selected, bool bold)
         {
-            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 10 };
-            row.Children.Add(new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
-            var action = new Button { Theme = Look("Ghost"), Padding = new Thickness(8, 3), VerticalAlignment = VerticalAlignment.Center };
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("10,*,Auto"), ColumnSpacing = 10 };
+            row.Children.Add(new Ellipse { Width = 8, Height = 8, VerticalAlignment = VerticalAlignment.Center });
+            var words = new TextBlock { FontSize = 13, FontWeight = bold ? FontWeight.SemiBold : FontWeight.Normal, Foreground = Res("Ink"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(words, 1);
+            row.Children.Add(words);
+            var action = new Button { Theme = Look("GhostSmall"), VerticalAlignment = VerticalAlignment.Center };
             action.Click += delegate { if (action.Tag != null) selected(action.Tag); };
-            Grid.SetColumn(action, 1);
+            Grid.SetColumn(action, 2);
             row.Children.Add(action);
             return row;
         }
 
         static void FillActionRow(Grid row, object target, string problem, string label, string colour, string tip)
         {
-            var text = (TextBlock)row.Children[0];
+            var dot = (Ellipse)row.Children[0];
+            IBrush fill = Res(colour);
+            if (!ReferenceEquals(dot.Fill, fill)) dot.Fill = fill;
+            var text = (TextBlock)row.Children[1];
             if (text.Text != problem) text.Text = problem;
-            IBrush ink = Res(colour);
-            if (!ReferenceEquals(text.Foreground, ink)) text.Foreground = ink;
-            var action = (Button)row.Children[1];
+            if (!ReferenceEquals(text.Foreground, Res("Ink"))) text.Foreground = Res("Ink");
+            var action = (Button)row.Children[2];
             action.Tag = target;
             if (!Equals(action.Content, label)) action.Content = label;
             string name = label + ": " + problem;
@@ -230,8 +235,8 @@ namespace Thornswood
             }
             catch (Exception ex) { Swallow.Note("Pages.BuildDiag, newest report", ex); }
             txtDiagNote.Text = newest.Length > 0
-                ? "Last report: " + newest + ", in Profile, Reports."
-                : "No report built yet.";
+                ? "Last built: " + newest
+                : "None built yet.";
         }
 
         /// <summary>What the launcher can see right now, one row each.</summary>
@@ -283,43 +288,30 @@ namespace Thornswood
 
         static Control ReadingRow(Reading r)
         {
-            var g = new Grid();
-            var c0 = new ColumnDefinition(); c0.Width = GridLength.Auto;
-            var c1 = new ColumnDefinition(); c1.Width = new GridLength(1, GridUnitType.Star);
-            g.ColumnDefinitions.Add(c0); g.ColumnDefinitions.Add(c1);
+            var g = new Grid { ColumnDefinitions = new ColumnDefinitions("10,*"), ColumnSpacing = 12 };
 
-            var dot = new Ellipse();
-            dot.Width = 9; dot.Height = 9;
-            dot.VerticalAlignment = VerticalAlignment.Top;
-            dot.Margin = new Thickness(0, 5, 15, 0);
-            dot.Fill = Res(r.Level == 0 ? "Ok" : r.Level == 1 ? "Warn" : "Bad");
-            Grid.SetColumn(dot, 0); g.Children.Add(dot);
+            // The result by its shape as well as its colour, a disc, a triangle
+            // or a cross, and in words to a screen reader (#5663).
+            string result = r.Level == 0 ? "Passed" : r.Level == 1 ? "Warning" : "Problem";
+            var mark = new Avalonia.Controls.Shapes.Path
+            {
+                Width = 10, Height = 10, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 5, 0, 0),
+                Data = StreamGeometry.Parse(r.Level == 0 ? "M 1,5 A 4,4 0 1 1 9,5 A 4,4 0 1 1 1,5 Z"
+                    : r.Level == 1 ? "M 5,0 L 10,9 L 0,9 Z"
+                    : "M 0,2 L 2,0 L 5,3 L 8,0 L 10,2 L 7,5 L 10,8 L 8,10 L 5,7 L 2,10 L 0,8 L 3,5 Z"),
+                Fill = Res(r.Level == 0 ? "Ok" : r.Level == 1 ? "Warn" : "Bad")
+            };
+            g.Children.Add(mark);
 
             var sp = new StackPanel();
-            var t = new TextBlock();
-            // The result in words as well as the dot's colour, so it reads
-            // without colour and a screen reader says it (#5663).
-            string result = r.Level == 0 ? "Passed" : r.Level == 1 ? "Warning" : "Problem";
-            t.Text = result + ": " + r.Title; t.FontSize = 13.5; t.FontWeight = FontWeight.SemiBold;
-            Avalonia.Automation.AutomationProperties.SetName(t, result + ": " + r.Title);
-            t.Foreground = Res("Ink"); t.TextWrapping = TextWrapping.Wrap;
+            var t = new TextBlock { Text = r.Title, FontSize = 13.5, FontWeight = FontWeight.SemiBold, Foreground = Res("Ink"), TextWrapping = TextWrapping.Wrap };
+            AutomationProperties.SetName(t, result + ": " + r.Title);
             sp.Children.Add(t);
-
-            var d = new TextBlock();
-            d.Text = r.Detail; d.FontSize = 12.5; d.Foreground = Res("Muted");
-            d.TextWrapping = TextWrapping.Wrap; d.LineHeight = 19;
-            d.Margin = new Thickness(0, 2, 0, 0);
-            d.IsVisible = !string.IsNullOrWhiteSpace(r.Detail);
-            sp.Children.Add(d);
+            if (!string.IsNullOrWhiteSpace(r.Detail))
+                sp.Children.Add(new TextBlock { Text = r.Detail, FontSize = 12, Foreground = Res("Muted"), TextWrapping = TextWrapping.Wrap });
 
             Grid.SetColumn(sp, 1); g.Children.Add(sp);
-
-            var card = new Border();
-            card.Theme = Look("Slab");
-            card.Margin = new Thickness(0, 0, 0, 5);
-            card.Padding = new Thickness(14, 9);
-            card.Child = g;
-            return card;
+            return new Border { Theme = Look("Slab"), Padding = new Thickness(14, 10), Child = g };
         }
 
         /// <summary>
@@ -329,7 +321,7 @@ namespace Thornswood
         /// keyed styles the WPF window had, so a control takes one the way it
         /// took a Style before.
         /// </summary>
-        static ControlTheme Look(string key)
+        internal static ControlTheme Look(string key)
         {
             return (ControlTheme)win.FindResource(key);
         }

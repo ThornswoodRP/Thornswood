@@ -1,0 +1,211 @@
+"""
+station-rules-cases.py
+
+    python tests/station-rules-cases.py   (run by tests/test-9501-station-rules.js)
+
+#9501. Testers walked into three of Thornswood's own stations: the alchemy
+lab beside Skyrim's in Dawnstar's Mortar and Pestle and in Morthal's
+Thaumaturgist's Hut stood out in the shop's floor, and Dawnstar's woodworking
+bench stood on the boards people walk past Rustleif's forge. Neither builder
+kept a station out of the way people walk: indoors the station builder had no
+rule, and the bench builder lacked the road rule the station builder has had
+since #8980. This holds both new rules over a made-up navmesh:
+
+  W1  a bench sample on a triangle the navmesh marks as a preferred path
+      (the roads and streets) is refused, and says so
+  W2  the same spot off the road is clear
+  W3  a bench whose wanted offset lies on the road stands at the clear spot
+      nearest it, and says which offset it wanted and why it moved
+  W4  a bench whose wanted offset is clear stands there and says nothing
+      moved
+  L1  indoors a lab with navmesh behind its back is refused: its back is
+      not against a wall
+  L2  the same lab with the navmesh stopping behind it is clear
+  L3  out of doors the wall rule asks nothing
+
+#4672. The writing desk is Skyrim's writing chair, set at the study desk of
+the same hall the way Skyrim sets one at its NobleDesk01:
+
+  C1  the chair stands 9 units left of the study desk's origin and 89 in
+      front of it, turned the desk's way, whichever way the desk faces
+  C2  the study desk it sits at is not in its way, but any other station
+      there is
+  C3  something beside the chair, where the writer steps in, is refused,
+      and says what it touches
+"""
+import importlib.util
+import math
+import os
+import sys
+
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+DEV = os.path.join(ROOT, 'scripts', 'dev')
+sys.path.insert(0, DEV)
+
+
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+wb = load('build_woodworking_benches', os.path.join(DEV, 'Build-WoodworkingBenches.py'))
+st = load('build_station_sites', os.path.join(DEV, 'Build-StationSites.py'))
+
+passed = failed = 0
+
+
+def yes(what, cond, detail=''):
+    global passed, failed
+    if cond:
+        passed += 1
+        print('PASS  ' + what)
+    else:
+        failed += 1
+        print('FAIL  ' + what + (('  (' + detail + ')') if detail else ''))
+
+
+def square_mesh(x0, y0, x1, y1, z, step, preferred):
+    """A flat navmesh of squares, each two triangles; preferred(cx, cy) says
+       whether a square is a road."""
+    verts, tris, index = [], [], {}
+
+    def v(x, y):
+        if (x, y) not in index:
+            index[(x, y)] = len(verts) // 3
+            verts.extend([x, y, z])
+        return index[(x, y)]
+    x = x0
+    while x < x1:
+        y = y0
+        while y < y1:
+            a, b, c, d = v(x, y), v(x + step, y), v(x + step, y + step), v(x, y + step)
+            flag = st.PREFERRED if preferred(x + step / 2, y + step / 2) else 0
+            tris.append((a, b, c, flag))
+            tris.append((a, c, d, flag))
+            y += step
+        x += step
+    return verts, tris
+
+
+class FakeWorld(object):
+    bases = {}
+
+    def desc(self, k):
+        return str(k)
+
+
+# ------------------------------------------------------------- the bench --
+forge = {'pos': [0.0, 0.0, 0.0], 'rot': [0.0, 0.0, 0.0], 'world': 'W', 'interior': False}
+# A road runs north and south through x -300 to -100 of the forge.
+verts, tris = square_mesh(-1400, -1400, 1400, 1400, 0.0, 50, lambda cx, cy: -300 <= cx <= -100)
+site = wb.Site(FakeWorld(), forge, {}, {'nav': ('W', verts, tris)})
+
+ok, z, lo, hi, why = site.check(-200.0, 300.0, 0.0)
+yes('W1 a bench on the road is refused, and says why', not ok and 'preferred path' in why, why)
+ok, z, lo, hi, why = site.check(300.0, 300.0, 0.0)
+yes('W2 the same bench off the road is clear', ok, why)
+
+got = wb.spot(site, forge, 0.0, {'offset': [-200, 300], 'turn': 0})
+yes('W3 a bench wanted on the road stands at the nearest clear spot, and says why it moved',
+    got[0] is not None and got[0] != [-200, 300] and 'preferred path' in got[-1]
+    and site.check(got[2], got[3], got[4])[0], repr(got[:2]) + ' ' + str(got[-1]))
+if got[0] is not None:
+    yes('W3 it moved no further than it had to: within 200 units of the wanted offset',
+        math.hypot(got[0][0] + 200, got[0][1] - 300) <= 200, repr(got[0]))
+got = wb.spot(site, forge, 0.0, {'offset': [300, 300], 'turn': 0})
+yes('W4 a bench wanted on clear ground stands there, with nothing moved',
+    got[0] == [300, 300] and got[1] == 0 and got[-1] == '', repr(got[:2]))
+
+# --------------------------------------------------------------- the lab --
+lab = st.KINDS['lab']
+ob = (-40.0, -10.0, 0.0, 40.0, 30.0, 90.0)
+
+
+def lab_spot(wall_y, outdoors):
+    """A room whose navmesh stops at y = wall_y."""
+    vs, ts = square_mesh(-600, -600, 600, wall_y, 0.0, 25, lambda cx, cy: False)
+    space = ('world', 'W') if outdoors else ('cell', 'C')
+    ground = st.Ground({'nav': (space, vs, ts)}, space, 0.0, 0.0, 1200)
+    return st.Spot(lab, ground, [], 0.0, None, outdoors)
+
+
+got, why = lab_spot(400.0, False).check(0.0, 0.0, 0.0, ob)
+yes('L1 indoors a lab out in the floor is refused: its back is not against a wall',
+    got is None and 'wall' in why, why)
+got, why = lab_spot(50.0, False).check(0.0, 0.0, 0.0, ob)
+yes('L2 indoors a lab with the navmesh stopping behind its back is clear', got is not None, why)
+got, why = lab_spot(400.0, True).check(0.0, 0.0, 0.0, ob)
+yes('L3 out of doors the wall rule asks nothing', got is not None, why)
+
+# ------------------------------------------------------ the writing chair --
+class FakeScan(object):
+    def __init__(self, navms):
+        self.navms = navms
+        self.refs = {}
+        self.cellinfo = {}
+
+
+class FakeGate(object):
+    def judge(self, tag, key):
+        return True, 'the content plugin carries it'
+
+
+write = st.KINDS['write']
+chair_ob = (-62.0, -20.0, 0.0, 62.0, 64.0, 98.0)
+hall = ('cell', 'C')
+vs, ts = square_mesh(-800, -800, 800, 800, 0.0, 25, lambda cx, cy: False)
+
+
+def box_thing(name, x0, y0, x1, y1):
+    return st.thing(name, name, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], -40.0, 300.0, True)
+
+
+# The study desk as the run records it once placed at the origin facing +y:
+# its outline is its bounds and the place somebody stands at its front.
+DESK = box_thing('the study desk', -60.0, -110.0, 60.0, 12.0)
+
+
+def chair_at(desk_x, desk_y, desk_a, stuff):
+    desk = {'pos': (desk_x, desk_y, 0.0), 'rot': (0.0, 0.0, desk_a), 'space': hall, 'thing': DESK}
+    taken = {hall: [DESK] + list(stuff)}
+    return st.search({'kind': 'write'}, write, desk, FakeWorld(), FakeScan({'nav': (hall, vs, ts)}), FakeGate(),
+                     {}, {}, st.taken_but(taken, desk), chair_ob, set())
+
+
+ok = True
+for dx, dy, a in ((0.0, 0.0, 0.0), (100.0, -50.0, math.pi / 2), (-30.0, 60.0, 2.5)):
+    got = chair_at(dx, dy, a, [])
+    if isinstance(got, str):
+        ok = False
+        detail = got
+        break
+    ex, ey = wb.turn_xy(-9, -89, a)
+    if abs(got[0] - (dx + ex)) > 0.01 or abs(got[1] - (dy + ey)) > 0.01 or abs(got[3] - a) > 1e-9:
+        ok = False
+        detail = repr(got[:4])
+        break
+else:
+    detail = ''
+yes('C1 the chair stands 9 left and 89 in front of the study desk, turned its way', ok, detail)
+
+got = chair_at(0.0, 0.0, 0.0, [])
+yes('C2 the study desk it sits at is not in its way', not isinstance(got, str), str(got))
+desk = {'pos': (0.0, 0.0, 0.0), 'rot': (0.0, 0.0, 0.0), 'space': hall, 'thing': DESK}
+got = st.search({'kind': 'write'}, write, desk, FakeWorld(), FakeScan({'nav': (hall, vs, ts)}), FakeGate(),
+                {}, {}, {hall: [DESK]}, chair_ob, set())
+yes('C2 counted, that desk would be: it is left out only because the chair is set at it',
+    isinstance(got, str) and 'touches' in got, str(got))
+other = box_thing('another station', -80.0, -160.0, 80.0, -100.0)
+got = chair_at(0.0, 0.0, 0.0, [other])
+yes('C2 another station where the writer sits is in its way', isinstance(got, str) and 'touches' in got, str(got))
+
+shelf = box_thing('a bookshelf', 40.0, -130.0, 90.0, -70.0)
+got = chair_at(0.0, 0.0, 0.0, [shelf])
+yes('C3 a bookshelf beside the chair, where the writer steps in, is refused and named',
+    isinstance(got, str) and 'touches' in got, str(got))
+
+print('')
+print('%d passed, %d failed' % (passed, failed))
+sys.exit(1 if failed else 0)

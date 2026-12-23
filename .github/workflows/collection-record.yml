@@ -84,6 +84,8 @@ jobs:
       # kept builds is what actions: read is for.
       - name: Lay the newest content build
         uses: ./.github/actions/lay-content
+        with:
+          builds: ${{ vars.CONTENT_DEV_NEWEST }}
 
       - name: Draft, hold to the record, publish
         id: publish

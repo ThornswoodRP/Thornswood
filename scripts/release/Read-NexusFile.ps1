@@ -43,6 +43,16 @@
       scripts is read for what the server has to do in their place, without
       One and without the game: Skyrim's own masters are not on the runner,
       so a record of theirs is named by its id alone.
+    - with -Movie and -Functions, what the named functions of one menu movie
+      do, action by action, as scripts\dev\List-MovieActions.py lists them
+      (#9531), and with -Made the same functions of the movie as the launcher
+      makes it, and whether that is the file its recipe names. That is how a
+      menu the launcher edits (scripts\mods\Build-ModMenus.py) is read
+      against the author's own file without One.
+    - with -HandLoops, every model in the archive that carries a belt loop or
+      a sheath, with its size and sha256 and those of the same model with a
+      left-hand loop in it, as scripts\dev\List-HandLoops.py makes it
+      (#9742): what the launcher's list of a mod's weapons is written from.
   The archive and everything unpacked from it are deleted before it ends: the
   files are the mod author's, read and never kept.
 
@@ -86,6 +96,29 @@
 
       pwsh scripts/release/Nexus-Run.ps1 -Line 'Read-NexusFile -Mod 7900 -FileId 24181 -Plugins "00 Core/Hunterborn.esp" -Records "_DS*"'
 
+.PARAMETER Movie
+  One menu movie of the archive, by its path inside it, through the .bsa it
+  is in when it is in one:
+
+      pwsh scripts/release/Nexus-Run.ps1 -Line 'Read-NexusFile -Mod 19080 -FileId 743640 -Movie RaceMenu.bsa/interface/racesex_menu.swf -Functions RaceMenu.Set* -Made'
+
+  With no -Functions it names the functions there are. The movie itself never
+  comes back.
+
+.PARAMETER Functions
+  Up to twenty function names of -Movie, comma separated, * standing for any
+  run of letters: a class and the member, RaceMenu.SetSliders, or
+  RaceMenuDefines.(top) for the code that makes a class.
+
+.PARAMETER Made
+  Reads -Movie as the launcher makes it, with Build-ModMenus.py's edit in it.
+
+.PARAMETER HandLoops
+  Reads every .nif of the archive for a belt loop or a sheath (a shape named
+  Scb). Prints names, sizes and sha256s only, never a model:
+
+      pwsh scripts/release/Nexus-Run.ps1 -Line 'Read-NexusFile -Mod 16788 -FileId 52498 -HandLoops'
+
 .PARAMETER NoPause
   Does not wait for Enter at the end or on a stop.
 #>
@@ -98,6 +131,10 @@ param(
     [string[]]$Rigs = @(),
     [string[]]$Plugins = @(),
     [string[]]$Records = @(),
+    [string]$Movie,
+    [string[]]$Functions = @(),
+    [switch]$Made,
+    [switch]$HandLoops,
     [switch]$NoPause
 )
 $ErrorActionPreference = 'Stop'
@@ -215,6 +252,17 @@ if ($rigFiles.Count) {
     if ($code -ne 0) { Die ('List-RigBones.py could not read every rig (exit ' + $code + '); its lines above say which and why.') }
 }
 
+if ($HandLoops) {
+    Head 'Models with a belt loop or a sheath (List-HandLoops.py)'
+    $py = @(Get-Command python3, python -ErrorAction SilentlyContinue | Select-Object -First 1)
+    if (-not $py.Count) { Die 'There is no Python on this machine to read the models with.' }
+    $lister = Join-Path (Split-Path -Parent (Split-Path -Parent $Here)) 'scripts/dev/List-HandLoops.py'
+    $out = & $py[0].Source $lister --meshes $mp.Unpacked 2>&1
+    $code = $LASTEXITCODE
+    foreach ($l in @($out)) { Write-Host ([string]$l).Replace($mp.Unpacked, '<archive>') }
+    if ($code -ne 0) { Die ('List-HandLoops.py could not read the models (exit ' + $code + '); its lines above say why.') }
+}
+
 $pluginFiles = @()
 foreach ($r in @($Plugins | Where-Object { $_ })) {
     $rel = ([string]$r).Trim().Replace('\', '/').TrimStart('/')
@@ -250,6 +298,32 @@ if ($pluginFiles.Count) {
     $code = $LASTEXITCODE
     foreach ($l in @($out)) { Write-Host ([string]$l).Replace($data, '<archive>') }
     if ($code -ne 0) { Die ('List-Records.js could not read the records (exit ' + $code + '); its lines above say why.') }
+}
+
+if (-not $Movie -and ($Made -or @($Functions | Where-Object { $_ }).Count)) { Die '-Functions and -Made say how to read a movie and -Movie names none.' }
+if ($Movie) {
+    $rel = $Movie.Trim().Replace('\', '/').TrimStart('/')
+    if (-not $rel -or ($rel.Split('/') -contains '..') -or $rel -match '^[A-Za-z]:' -or $rel -notmatch '\.swf$') {
+        Die ('-Movie ' + $Movie + ' is not a movie of the archive: give its path inside it, ending .swf, with no "..".')
+    }
+    # A movie packed in a .bsa: the path up to the .bsa is the file, the rest is inside it.
+    $inside = ''
+    if ($rel -match '^(.*?\.bsa)/(.+)$') { $rel = $Matches[1]; $inside = $Matches[2] }
+    $full = Join-Path $mp.Unpacked ($rel.Replace('/', [IO.Path]::DirectorySeparatorChar))
+    if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { Die ('-Movie: ' + $rel + ' is not a file of the archive.') }
+    Head 'The movie''s functions, action by action (List-MovieActions.py)'
+    $py = @(Get-Command python3, python -ErrorAction SilentlyContinue | Select-Object -First 1)
+    if (-not $py.Count) { Die 'There is no Python on this machine to read the movie with.' }
+    $lister = Join-Path (Split-Path -Parent (Split-Path -Parent $Here)) 'scripts/dev/List-MovieActions.py'
+    $ask = @($full)
+    if ($inside) { $ask += @('--in', $inside) }
+    $wanted = @($Functions | Where-Object { $_ } | ForEach-Object { ([string]$_).Trim() })
+    if ($wanted.Count) { $ask += @('--names', ($wanted -join ',')) }
+    if ($Made) { $ask += '--made' }
+    $out = & $py[0].Source $lister @ask 2>&1
+    $code = $LASTEXITCODE
+    foreach ($l in @($out)) { Write-Host ([string]$l).Replace($mp.Unpacked, '<archive>') }
+    if ($code -ne 0) { Die ('List-MovieActions.py could not read the movie (exit ' + $code + '); its last line above says why.') }
 }
 
 Clear-Read

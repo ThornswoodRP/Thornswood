@@ -199,7 +199,7 @@ yes('B3 and ours are the repository\'s, Thornswood-Last.esp the one its manifest
   decision 1, B) are the chat block's staff test as a table, and the staff
   block's proof and log as a stand-in that keeps every row it is handed.
 */
-const LIFT = ['holdOfBuilding', 'notStewardHere', 'nameOf', 'evict', 'rentCmd',
+const LIFT = ['holdOfBuilding', 'notStewardHere', 'nameOf', 'shippedName', 'evict', 'rentCmd',
               'isStaffHere', 'settleAs', 'settleWhere', 'staffRecord'];
 const lifted = LIFT.map((n) => fnSrc(prop, n));
 const holdTown = slice(gm, '  var HOLD_TOWN = {', '};');
@@ -236,7 +236,7 @@ function steward(keeps, staff) {
     'keepOwed',
     // The claim's lock goes with it (#9062): the shared lock is test-scenario-property.js's.
     'claimEnded',
-    holdTown + '\n' + officeAtDoor[0] + '\n' + lifted.join('\n') + '\nreturn { evict: evict, rentCmd: rentCmd };');
+    'var givenNames = {};\n' + holdTown + '\n' + officeAtDoor[0] + '\n' + lifted.join('\n') + '\nreturn { evict: evict, rentCmd: rentCmd };');
   const f = make(inBlock, NAME, claims, function () { return at; },
     function (pid) { return pid === STEW && keeps.length > 0; },
     function (pid, hold) { return pid === STEW && keeps.indexOf(hold) !== -1; },
@@ -397,7 +397,7 @@ if (lifted.every((s) => !!s) && holdTown && officeAtDoor && inBlock && NAME) {
   const keepRecord = null;
   const f2 = new Function('BUILDING_HOLD', 'BUILDING_NAME', 'claims', 'here', 'isSteward', 'isStewardOf',
     'holderOf', 'save', 'pushAll', 'plog', 'redrawPanel', 'rentDue', 'globalThis', 'g', 'personName',
-    holdTown + '\n' + officeAtDoor[0] + '\n' + lifted.join('\n') + '\nreturn { evict: evict };')(
+    'var givenNames = {};\n' + holdTown + '\n' + officeAtDoor[0] + '\n' + lifted.join('\n') + '\nreturn { evict: evict };')(
     inBlock, NAME, nolog.claims, function () { return breezehome; }, function () { return false; }, function () { return false; },
     function (b) { return nolog.claims[b] || null; }, function () { }, function () { }, function () { }, function () { },
     function () { }, {}, { __thornswoodIsStaff: function () { return true; }, __thornswoodStaff: { unproven: function () { return ''; }, record: keepRecord } },
