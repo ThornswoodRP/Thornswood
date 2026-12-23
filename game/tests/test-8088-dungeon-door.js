@@ -193,7 +193,7 @@ if (block) {
   yes('A5 the panel names the place and its tier, out of five',
       v.name === 'Bleak Falls Temple' && v.tier === 2 && v.tierWord === 'Tier 2' && v.of === 5);
   yes('A6 it says how many hits tier 2\'s enemies and a boss take, from the health table, and how hard they hit',
-      v.enemies === 'Its enemies take 1 to 4 hits from an iron sword, a boss about 20, and hit a tenth harder.', v.enemies);
+      v.enemies === 'Its enemies take 1 to 4 hits from an iron sword, a boss about 20, and hit a tenth harder.');
   yes('A7 and for its chests, from the dungeon loot table\'s gold and rest',
       v.chests === 'Its chests hold 3 to 6 gold and supplies, the end chest 10 to 20 gold and a piece of low quality gear, and each fills again 45 minutes after it is opened.');
   yes('A8 it counts everybody inside the whole place, the room past the first too, without names',
