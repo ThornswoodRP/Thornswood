@@ -406,7 +406,13 @@
       } catch (eLook) { scar = ''; care = false; down = false; }
       var tools = g.__thornswoodStaffTools;
       var invisible = !!(tools && tools.isInvisible && tools.isInvisible(id));
-      at.push({ id: id, pos: pos, cell: cell, pid: profileOf(id), name: nameOfPerson(id), scar: scar, care: care, down: down, invisible: invisible });
+      /*
+        And their fame (#8111): the titles and renown a tier 5 clear gave
+        them, shown to anybody who looks at them, a stranger too.
+      */
+      var fame = '';
+      try { fame = (g.__thornswoodLegends && g.__thornswoodLegends.fameOf) ? g.__thornswoodLegends.fameOf(id) : ''; } catch (eFame) { fame = ''; }
+      at.push({ id: id, pos: pos, cell: cell, pid: profileOf(id), name: nameOfPerson(id), scar: scar, care: care, down: down, invisible: invisible, fame: fame });
     }
 
     var reach = SOCIAL.nearReach * SOCIAL.nearReach;
@@ -456,6 +462,8 @@
         };
         // c, not s: s is the holder's sleep key (#1603).
         if (them.scar) { w[them.id.toString(16)].c = them.scar; }
+        // fm: their titles and renown (#8111), for the look prompt and Near you.
+        if (them.fame) { w[them.id.toString(16)].fm = them.fame; }
         // d: you carry a letter for them, and the prompt offers to hand it over (#1595).
         // The character the letter is for, by profile, not by name (#4834).
         if (letters && letters.carries(me.pid, them.pid)) { w[them.id.toString(16)].d = 1; }
@@ -1696,6 +1704,8 @@
           var staffApi=g.__thornswoodStaff, restraint=g.__thornswoodStaffState || {};
           var hurt=g.__thornswoodHurt, injury=hurt&&hurt.read?hurt.read(id):null;
           var idle=g.__thornswoodIdle, idleRow=idle&&idle.state&&idle.state.by[pid];
+          var watch=g.__thornswoodObservation, detached=!!(watch&&watch.detachedReady()), hidden=g.__thornswoodStaffTools;
+          var watchable=!!(watch&&watch.ready()&&(detached||mp.get(actorId,'worldOrCellDesc')===mp.get(id,'worldOrCellDesc'))&&!(hidden&&hidden.isInvisible(id)));
           var started=null;
           try {started=mp.get(id,'thornswoodChargen');}catch(e){/* older save lacks creation timestamp */}
           var roleNames=info&&info.roles||[], tags=[];
@@ -1714,7 +1724,7 @@
           if(restraint.frozen&&restraint.frozen[pid])tags.push('Frozen');
           return {p:pid,name:here[pid],me:pid===mine,staff:!!roles.staff(pid),admin:!!(roles.admin && roles.admin(pid)),
             tags:tags, account:info&&info.account||'', discordName:info&&info.discordName||'',
-            down:!!(injury&&injury.down), frozen:!!(restraint.frozen&&restraint.frozen[pid]),silenced:silenced};
+            down:!!(injury&&injury.down), frozen:!!(restraint.frozen&&restraint.frozen[pid]),silenced:silenced, spectate:watchable};
         }).filter(function (row) {return row.p>0;});
         staffOnline.sort(function(a,b){return Number(b.me)-Number(a.me)||String(a.name).localeCompare(String(b.name));});
       }
@@ -1783,6 +1793,7 @@
         muted: !!s.muted[np],
         textOff: !!(s.textOff && s.textOff[np]),
         nameOff: !!(s.namesOff && s.namesOff[np]),
+        fame: String(nr.fm || ''),
         cart: drivers[(parseInt(hex, 16) >>> 0) + ':' + np] === true
       });
     }

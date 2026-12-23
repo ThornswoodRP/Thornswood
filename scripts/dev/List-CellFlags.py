@@ -19,10 +19,12 @@ Can't Wait flag, 0x00080000 (UESP, "Skyrim Mod:Mod File Format", CELL and
 WRLD). The flag is in the plugins the servers run, which only the box holds
 for a cloud session, so it is measured there and not guessed at.
 
-The load order is the one the commit records, records/load-order.json,
-which the servers run (#5191), and each plugin is found the way the other
-listers find it (own_plugins.plugin_path). --order names another file of
-the same shape (a test's).
+The load order is the one --plugins lists, which is the server's own when
+the gate's List-GameData runs this: a server runs the order of its last
+release, and main's record can already be another (#9912). Without --plugins
+it is the one the commit records, records/load-order.json (#5191), or
+--order's, another file of that shape. Each plugin is found the way the
+other listers find it (own_plugins.plugin_path).
 
 What it prints, one JSON object a line:
   {"cantWait": true, "record": "CELL", "id": ..., "edid": ..., "interior": ...,
@@ -121,11 +123,16 @@ class Plugin:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', default=os.environ.get('THORNSWOOD_DATA') or r'C:\Thornswood\Game\Data')
+    ap.add_argument('--plugins', default='', help="the game's plugin list (plugins.txt), read in place of --order")
     ap.add_argument('--order', default=os.path.join(ROOT, 'records', 'load-order.json'),
                     help='a load order file of the shape of records/load-order.json')
     args = ap.parse_args()
 
-    lo = json.load(io.open(args.order, encoding='utf-8'))['loadOrder']
+    if args.plugins:
+        lo = own_plugins.load_order(args.plugins)
+    else:
+        with io.open(args.order, encoding='utf-8') as fh:
+            lo = json.load(fh)['loadOrder']
     order = [(own_plugins.plugin_path(args.data, n), n) for n in lo]
     missing = [n for p, n in order if not os.path.isfile(p)]
     if missing:

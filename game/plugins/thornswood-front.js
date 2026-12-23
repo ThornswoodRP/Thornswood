@@ -99,16 +99,18 @@
                     'thornswood-repair.js', 'thornswood-treat.js', 'thornswood-maneuvers.js', 'thornswood-ride.js',
                     'thornswood-help.js', 'thornswood-settings.js', 'thornswood-afk.js', 'thornswood-box.js', 'thornswood-ship.js',
                     'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js',
-                    'thornswood-dungeons.js', 'thornswood-carcass.js', 'thornswood-pet.js',
+                    'thornswood-loot.js', 'thornswood-dungeons.js', 'thornswood-carcass.js', 'thornswood-pet.js', 'thornswood-fishing.js',
                     // The Esc menu: what its pages share, a file for each page, and the frame last.
-                    'thornswood-menu-kit.js', 'thornswood-menu-rules.js', 'thornswood-menu-race-base.js',
+                    'thornswood-menu-kit.js', 'thornswood-menu-parts.js', 'thornswood-menu-staff-pages.js', 'thornswood-menu-rules.js', 'thornswood-menu-race-base.js',
                     'thornswood-menu-combat.js', 'thornswood-menu-fees.js', 'thornswood-menu-roles.js',
-                    'thornswood-menu-server.js', 'thornswood-menu-trades.js', 'thornswood-menu-engine.js',
-                    'thornswood-menu-company.js', 'thornswood-menu-down.js', 'thornswood-menu-craft.js',
+                    'thornswood-menu-server.js', 'thornswood-menu-staff-trades.js', 'thornswood-menu-engine.js',
+                    'thornswood-menu-company.js', 'thornswood-menu-down.js', 'thornswood-menu-staff-online.js',
+                    'thornswood-menu-staff-claims.js', 'thornswood-menu-staff-rents.js', 'thornswood-menu-staff-progression.js',
+                    'thornswood-menu-staff-give.js', 'thornswood-menu-staff-record.js',
                     'thornswood-menu-transport.js', 'thornswood-menu-doors.js', 'thornswood-menu-war.js',
-                    'thornswood-menu-boards.js', 'thornswood-menu-jail.js', 'thornswood-menu-office.js',
-                    'thornswood-menu-quests.js', 'thornswood-menu-reports.js', 'thornswood-menu-records.js',
-                    'thornswood-menu-contracts.js', 'thornswood-menu-health.js', 'thornswood-menu-purse.js',
+                    'thornswood-menu-boards.js', 'thornswood-menu-staff-boards.js', 'thornswood-menu-jail.js', 'thornswood-menu-office.js',
+                    'thornswood-menu-quests.js', 'thornswood-menu-staff-reports.js', 'thornswood-menu-records.js',
+                    'thornswood-menu-staff-contracts.js', 'thornswood-menu-health.js', 'thornswood-menu-purse.js',
                     'thornswood-menu-character.js', 'thornswood-menu-world.js', 'thornswood-menu-events.js',
                     'thornswood-menu-tabs.js', 'thornswood-menu.js'];
   const LOG_FILE = 'Data/Platform/thornswood-front.log';
@@ -191,6 +193,42 @@
     for (const record of taken) { text += '[outfit] ' + clock() + ' ' + record + '\n'; }
     try { outfitFs.appendFileSync(OUTFIT_FILE, text); }
     catch (e) { outfitFs = null; log('the outfit check log could not be written, so it stops here:', e); }
+  }
+
+  /*
+    WHAT THE GAME CHANGED THAT A VIEW PUT BACK (#8486). Every server form's
+    view puts the server's state back over the game's own on three clocks
+    (a door's open state every 133 ms, switched on and harvested every
+    666 ms, an actor another game hosts back to its place every 2 s), and
+    nobody has measured what the game changes that they put back, so they
+    cannot yet be taken out at a cause. The engine notes each kind it puts
+    back once a reference (storage.viewStateCorrections, the last 20, each
+    with its n) and counts every one (storage.viewStateCorrectionCount).
+    The front writes each new note once, and the count every pulse it moved.
+  */
+  let lastViewCorrection = 0;
+  let lastViewCorrectionList = null;
+  // No catch: it runs inside the pulse's guard(), which logs what throws.
+  function logViewCorrections() {
+    const list = sp.storage && sp.storage.viewStateCorrections;
+    if (!Array.isArray(list) || list === lastViewCorrectionList) { return; }
+    lastViewCorrectionList = list;
+    for (let i = 0; i < list.length; i++) {
+      if (typeof list[i] !== 'string') { continue; }
+      let n = 0;
+      try { n = JSON.parse(list[i]).n; } catch (e) { continue; }
+      if (typeof n !== 'number' || n <= lastViewCorrection) { continue; }
+      lastViewCorrection = n;
+      log('view put back:', list[i]);
+    }
+  }
+
+  let lastViewCorrectionCount = 0;
+  function logViewCorrectionCount() {
+    const count = sp.storage && sp.storage.viewStateCorrectionCount;
+    if (typeof count !== 'number' || count === lastViewCorrectionCount) { return; }
+    lastViewCorrectionCount = count;
+    log('views put back so far:', count);
   }
 
   let lastOwnerOutfitNote = '';
@@ -2859,8 +2897,8 @@
     trade: 'thornswoodTrade', merchant: 'thornswoodMerchant', select: 'thornswoodSelect', wheel: 'thornswoodEmotes',
     afk: 'thornswoodAfk', maneuvers: 'thornswoodManeuvers', ride: 'thornswoodRide',
     help: 'thornswoodHelp', settings: 'thornswoodSettings', box: 'thornswoodBox', ship: 'thornswoodShip', stall: 'thornswoodStall',
-    furniture: 'thornswoodFurniture', dungeon: 'thornswoodDungeon', menu: 'thornswoodMenu', dungeons: 'thornswoodDungeons',
-    carcass: 'thornswoodCarcass', pet: 'thornswoodPet'
+    furniture: 'thornswoodFurniture', dungeon: 'thornswoodDungeon', loot: 'thornswoodLoot', menu: 'thornswoodMenu', dungeons: 'thornswoodDungeons',
+    carcass: 'thornswoodCarcass', pet: 'thornswoodPet', fishing: 'thornswoodFishing'
   };
 
   T.claimFocus = function (who, on) {
@@ -3606,7 +3644,11 @@
     */
     if (type !== 24) { return; }
     const critters = globalThis.Thornswood && globalThis.Thornswood.localCritterGate;
-    if (critters) { critters.activate(e.target); }
+    if (critters && critters.activate(e.target)) { return; }
+
+    // Fishing supplies: the server casts the line, and the rod is stood where they are.
+    const fishing = globalThis.Thornswood && globalThis.Thornswood.fishingRod;
+    if (fishing) { fishing.pressed(target, base); }
   }));
 
   /*
@@ -3795,6 +3837,7 @@
     two are separate answers in thornswood-chat.js (TWO ANSWERS, over send).
   */
   function tellServer(line) {
+    if (globalThis.__thornswoodObservationStage) { toServer.length=0; return; }
     if (line) { toServer.push(line); }
     if (toServer.length > 20) { toServer.splice(0, toServer.length - 20); }
     if (!T.ready) { return; }
@@ -5838,6 +5881,7 @@
   sp.on('preLoadGame', guard('Bleak Falls bats before load', () => sanctumBatsPlayed.clear()));
 
   sp.on('update', guard('place', () => {
+    if (globalThis.__thornswoodObservationStage) { placeSaid=''; return; }
     if (!globalThis.__thornswoodInWorld) { return; }
     const now = Date.now();
     // Fast only when a fire is close enough to be about to burn somebody.
@@ -6249,7 +6293,7 @@
   function drawPrompt(row) {
     const sig = row ? (row.n + '|' + row.f + '|' + row.m + '|' + row.y + '|' + (row.s || 0) + '|' + (row.c || '') +
                        '|' + (row.d || 0) + '|' + (row.a ? JSON.stringify(row.a) : '') + '|' + (row.hd || 0) +
-                       '|' + (row.t || 0) + '|' + (row.rb || 0) + '|' + (row.dn || 0) + '|' + (row.ct || 0)) : '';
+                       '|' + (row.t || 0) + '|' + (row.rb || 0) + '|' + (row.dn || 0) + '|' + (row.ct || 0) + '|' + (row.fm || '')) : '';
     if (sig === lookingSig) { return; }
     lookingSig = sig;
     if (!row) {
@@ -6274,6 +6318,13 @@
       '<div style="font-size:26px;color:#efe4cc;margin-bottom:4px">' + escapeHtml(row.n) +
       (row.y ? '<span style="color:#8fb85e;font-size:18px"> &middot; your party</span>' : '') +
       '</div>' +
+      /*
+        Their fame (#8111): the titles a tier 5 clear gave them and their
+        renown, from the server's near list, shown to a stranger too. No
+        markup is let through, the same as the scar.
+      */
+      (row.fm ? '<div style="font-size:16px;color:#d9ab52;margin-bottom:4px;' +
+                'max-width:420px;white-space:normal">' + String(row.fm).replace(/[<>&"]/g, '') + '</div>' : '') +
       /*
         A scar they agreed to (#1383): injury.md, "a line other people can be
         told when they look at you". The server writes it with no markup in
@@ -9357,6 +9408,21 @@
     blanked on 0x14, your own character, so the game never starts them.
     BleedoutStart and BleedoutStop are the script's own and always pass.
 
+    WHAT IS REFUSED IS WHAT LEAVES THE POSE (#9717). The list was the events
+    people had been seen using, and it missed swimming: on Main on 16 Dec a
+    person went down at the edge of the water in Windhelm's sewers, walked
+    in, and SwimStart took the graph to Swim_State; swimStop then took it to
+    Default_State, and they walked about upright until the clock ran out. So
+    the list is now every event the human graph (meshes\actors\character,
+    Skyrim - Animations.bsa, read on the box on 22 Dec) has leading out of
+    BleedOut_State: its parent state machine's transitions from any state
+    and Master_Behavior's above it. Swimming, every jump, fall and landing, a
+    ward break, a horse or a dragon, the scene idles, a feed or a kill move
+    on you, and a werewolf or vampire lord change. Left through on purpose:
+    Ragdoll, RagdollInstant, DeathAnim and Dismount_ATR, the death itself,
+    which arrives while the down is still set; and bleedOut_TransOutEnd,
+    the end of the script's own BleedoutStop.
+
     The blanking is a hook script (#9057), run on the game's own thread, so
     the flag is copied out of sp.storage once a frame in update into
     hooksStorage as tw.heldDown, the number of this down. Each name refused
@@ -9368,7 +9434,13 @@
     game/tests/test-7705-down-way-out.js, which drives it against a fake
     skyrimPlatform. Moving the markers moves the test.
   */
-  const DOWN_REFUSED = /^(stagger|recoil|JumpStandingStart|JumpDirectionalStart|SprintStart|SneakStart|SneakStop|IdleForceDefaultState|IdleStop|IdleStopInstant)/i;
+  const DOWN_REFUSED = new RegExp('^(' + [
+    'stagger', 'recoil', 'WardBreak', 'Jump', 'Swim', 'Horse', 'DragonMount',
+    'SprintStart', 'SneakStart', 'SneakStop',
+    'IdleForceDefaultState', 'IdleStop', 'IdleHandCut', 'IdlePresentSkeletonKey', 'IdleReadElderScroll',
+    'IdleMesmerize', 'IdleWerewolfTransformation', 'IdleVampireLordTransformation', 'IdleWalkingCameraStart',
+    'IdleDLC2TentacleWarpBook', 'pa_', 'KillMove', 'VampireFeedStanding', 'VampireLordChangePlayer', 'DLC01WalkForward'
+  ].join('|') + ')', 'i');
   let heldDown = false;
   let downs = 0;
 
@@ -9570,6 +9642,147 @@
     }
   }));
 
+  // >>> fishing rod: begin >>>
+  /*
+    THE ROD IN THE HAND (the Server Mechanics package's fishingAnimation.ts,
+    21 Dec 2026). The fishing plugin's rod is a thing of its own that stands
+    at the fishing marker and plays the cast, the bite and the catch, with the
+    person stood behind it in first person. The plugin's own quest, which
+    would hand out its own fish, never runs: the server answers the press.
+
+    What the server's view says (T.fishingView, called by the view's script,
+    game/gamemode/fishing.ts) drives it: waiting stands the rod and casts,
+    playing is the bite, a result ends it. That script also holds the body's
+    controls off while the line is out and names them held (#2620); nothing
+    here switches a control. Nothing runs a frame while nobody
+    fishes: each step asks for the next frame itself.
+
+    Every Skyrim Platform object belongs to the frame that asked for it, so
+    what is kept is form ids, and a moveTo's answer only sets a mark.
+
+    The block between the markers is lifted out by
+    game/tests/test-package-fishing.js, so moving the markers moves the test.
+  */
+  const fishingRod = (function () {
+    const PLUGIN = 'ccBGSSSE001-Fish.esm';
+    const SPOTS = [0x806, 0x89f, 0x8a6, 0x8d0, 0x8d1];
+    const STAND_MS = 10000;     // the rod loads in this or the cast is given up
+    const FROM_SUPPLIES = 64;   // a staff spot has no marker: this far in front of it
+    let supplies = 0;           // the supplies last pressed, in this game's own id
+    let scene = null;
+
+    function refOf(id) { return sp.ObjectReference.from(sp.Game.getFormEx(id)); }
+
+    function pressed(target, base) {
+      const local = base & 0xfff;
+      if (SPOTS.indexOf(local) < 0) { return false; }
+      const form = sp.Game.getFormFromFile(local, PLUGIN);
+      if (!form || form.getFormID() !== base) { return false; }
+      supplies = target;
+      return true;
+    }
+
+    /* Why this body cannot fish now, or ''. */
+    function busy(pc) {
+      if (pc.isInCombat()) { return 'You cannot fish while fighting.'; }
+      if (pc.isOnMount()) { return 'You cannot fish from the saddle.'; }
+      if (pc.getSitState() !== 0) { return 'Stand up to fish.'; }
+      return '';
+    }
+
+    function giveUp(why) {
+      stop();
+      if (why) { note(why); }
+      tellServer('/fishing cancel');
+    }
+
+    function start(view) {
+      stop();
+      const pc = sp.Game.getPlayer(), at = supplies ? refOf(supplies) : null;
+      const marker = at && (view.placed ? at : at.getLinkedRef(null));
+      const fx = sp.Game.getFormFromFile(parseInt(view.rod, 16), PLUGIN);
+      if (!pc || !marker || !fx) { log('fishing: no', !pc ? 'body' : !marker ? 'marker at the supplies' : 'rod', 'to cast with'); giveUp('The rod could not be cast here.'); return; }
+      const why = busy(pc);
+      if (why) { giveUp(why); return; }
+      const rod = marker.placeAtMe(fx, 1, false, true);
+      if (!rod) { log('fishing: the rod could not be made'); giveUp('The rod could not be cast here.'); return; }
+      const mine = scene = {
+        token: view.token, rod: rod.getFormID(), stood: false, shown: false, cast: false, failed: '',
+        until: Date.now() + STAND_MS, endAt: 0,
+        first: pc.getAnimationVariableBool('IsFirstPerson')
+      };
+      pc.sheatheWeapon();
+      sp.Game.forceFirstPerson();
+      const yaw = view.placed ? marker.getAngleZ() * Math.PI / 180 : 0, out = view.placed ? FROM_SUPPLIES : 0;
+      const x = out * Math.sin(yaw), y = out * Math.cos(yaw);
+      Promise.all([pc.moveTo(marker, x, y, 0, true), rod.moveTo(marker, x, y, 0, true)])
+        .then(() => { mine.stood = true; }, (e) => { mine.failed = String(e); });
+      sp.once('update', guard('fishing rod', () => step(mine)));
+    }
+
+    function step(mine) {
+      if (scene !== mine) { return; }
+      if (mine.endAt) {
+        if (Date.now() >= mine.endAt) { stop(); return; }
+      } else if (!mine.cast) {
+        if (mine.failed || Date.now() > mine.until) {
+          log('fishing: the rod did not stand:', mine.failed || 'not loaded in ' + STAND_MS + ' ms');
+          giveUp('The rod could not be cast here.');
+          return;
+        }
+        const rod = mine.stood ? refOf(mine.rod) : null;
+        if (rod && !mine.shown) { rod.enableNoWait(false); mine.shown = true; }
+        else if (rod && rod.is3DLoaded()) {
+          rod.setAnimationVariableFloat('iFishPopulation', 3);
+          rod.playAnimation('Reset');
+          if (rod.playAnimation('Cast')) { mine.cast = true; tellServer('/fishing cast ' + mine.token); }
+        }
+      }
+      // Once the line is out, only the end of a catch needs another frame.
+      if (!mine.cast || mine.endAt) { sp.once('update', guard('fishing rod', () => step(mine))); }
+    }
+
+    function bite() {
+      const rod = refOf(scene.rod);
+      if (!rod) { giveUp('The rod is gone.'); return; }
+      rod.setAnimationVariableFloat('iFishBite', 3);
+      rod.playAnimation('BiteFish');
+    }
+
+    function finish(caught) {
+      const mine = scene, rod = refOf(mine.rod);
+      if (rod) { rod.playAnimation(caught ? 'CatchSuccess' : 'CatchFail'); }
+      mine.endAt = Date.now() + 1000;
+      sp.once('update', guard('fishing rod', () => step(mine)));
+    }
+
+    function stop() {
+      const was = scene;
+      if (!was) { return; }
+      scene = null;
+      const rod = refOf(was.rod);
+      if (rod) {
+        rod.playAnimation('FastExit');
+        rod.disableNoWait(false);
+        rod.delete().catch((e) => log('fishing: the rod was not taken away:', e));
+      }
+      if (!was.first) { sp.Game.forceThirdPerson(); }
+    }
+
+    function view(v) {
+      if (!v.open) { stop(); return; }
+      if (v.stage === 'waiting') { start(v); return; }
+      if (!scene || scene.token !== v.token) { return; }
+      if (v.stage === 'playing') { bite(); }
+      else if (v.stage === 'result') { finish(v.caught === true); }
+    }
+
+    return { pressed: pressed, view: view, stop: stop };
+  })();
+  T.fishingRod = fishingRod;
+  T.fishingView = guard('fishing view', fishingRod.view);
+  // <<< fishing rod: end <<<
+
   /*
     ---------------------------------------------------- no bounty for anything
 
@@ -9732,6 +9945,7 @@
     logOwnerOutfitTransition();
     logOwnerOutfitChecks();
     logCleanerRemoval();
+    logViewCorrections();
     // One pass through the handlers is one frame. See frameWent above.
     frameWent();
 
@@ -9740,6 +9954,7 @@
     if (!lastPulse) { lastPulse = now; return; }
     if (now - lastPulse < 5000) { return; }
     lastPulse = now;
+    logViewCorrectionCount();
 
     let focused = 'unknown';
     try { focused = sp.browser.isFocused() ? 'yes' : 'no'; } catch (e) { }
@@ -11398,6 +11613,11 @@
     if (what === 'dungeon:opened') { T.claimFocus('dungeon', true); return; }
     if (what === 'dungeon:closed') { T.claimFocus('dungeon', false); return; }
     if (what === 'dungeon:ready') { log('the dungeon door panel is in'); return; }
+    // What a dungeon container or body holds (#8989): the server's list, sent
+    // when E on it is held back; Take, Take all and Close go to the server.
+    if (what === 'loot:opened') { T.claimFocus('loot', true); return; }
+    if (what === 'loot:closed') { T.claimFocus('loot', false); return; }
+    if (what === 'loot:ready') { log('the dungeon loot list is in'); return; }
     // Built dungeons (the Server Mechanics package, 14 Dec 2026): /dungeons
     // opens the panel from the server's view; its buttons go to the server.
     // The zone title on the same page never takes the keyboard.
@@ -11415,6 +11635,11 @@
     if (what === 'pet:opened') { T.claimFocus('pet', true); return; }
     if (what === 'pet:closed') { T.claimFocus('pet', false); return; }
     if (what === 'pet:ready') { log('the pet panel is in'); return; }
+    // Fishing (the Server Mechanics package): the server's view opens it; the
+    // rod goes away with it, however it closed.
+    if (what === 'fishing:opened') { T.claimFocus('fishing', true); return; }
+    if (what === 'fishing:closed') { T.claimFocus('fishing', false); fishingRod.stop(); return; }
+    if (what === 'fishing:ready') { log('the fishing panel is in'); return; }
     if (what.indexOf('board:near ') === 0) {
       const bits = what.slice('board:near '.length).trim().split(/\s+/);
       if (bits[0] === 'none' || bits.length < 3) { boardNear = null; return; }

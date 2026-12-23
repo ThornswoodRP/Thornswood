@@ -63,7 +63,7 @@ const sources = JSON.parse(fs.readFileSync(SOURCES, 'utf8'));
 const roles = JSON.parse(fs.readFileSync(ROLES, 'utf8'));
 
 fs.mkdirSync(OUT, { recursive: true });
-// The audit also reads Check-Makers.waiting.json, this step's unchanged gap policy.
+// The audit also reads scripts/dev/makers-waiting, which no step writes.
 const makers = require('./Check-Makers.js').run(ROOT, true);
 if (makers.problems.length) { throw new Error(makers.problems.join('\n')); }
 
@@ -382,7 +382,7 @@ const classFiles = [
     'Ranked by how hard the crop is to grow. A crop has no gold price. Grow minutes are the novice wait, before the rank multiplier.',
     {}],
   ['fisher.md', 'Fisher', 'game/data/harvests.json', harvests.fish,
-    'Press E at the water with a fishing pole in your pack. A fish has no gold price. Abecean longfin is quest work: its waters answer only while the Haafingar Alchemist\'s [longfin work](../merchant-longfin-work.md) is open.',
+    'What a fish trap takes out of the water; a pole fishes at a set of fishing supplies instead ([Fisher](../classes/fisher.md)). A fish has no gold price. Abecean longfin is quest work: its waters answer only while the Haafingar Alchemist\'s [longfin work](../merchant-longfin-work.md) is open.',
     {}],
   ['hunter.md', 'Hunter', 'game/data/hunts.json', hunts.hunts,
     'Only a hunter loots the body. Yield is least-most of each part. The rank is the rank on the row. A part has no gold price.',

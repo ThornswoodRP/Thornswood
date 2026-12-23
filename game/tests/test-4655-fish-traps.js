@@ -186,8 +186,8 @@ if (a >= 0 && b > a) {
   const cc = read('game/gamemode/chat-commands.ts');
   yes('/trap is a word the server takes', /'\/trap',/.test(cc));
   const sa = read('game/gamemode/scripted-activators.ts');
-  yes('a press on water writes the line after the cast',
-      /message = fish\(casterRefrId, refrId, baseDesc\);\s*\n(\s*\/\/.*\n)*\s*waterLine\(casterRefrId, refrId, baseDesc\);/.test(sa));
+  yes('a press on water writes the trap\'s line, and a pole takes from the longfin water alone',
+      /message = baseDesc === LONGFIN_WATER \? fish\(casterRefrId, refrId, baseDesc\)\s*\n\s*: trapSite\(casterRefrId, refrId, baseDesc\);\s*\n\s*waterLine\(casterRefrId, refrId, baseDesc\);/.test(sa));
 
   const front = read('game/plugins/thornswood-front.js');
   const fa = front.indexOf('  function waterLineNow(hex) {');

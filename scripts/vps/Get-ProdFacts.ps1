@@ -10,8 +10,9 @@
     services   sshd, ThornswoodBot and the runners: account, start mode, state
     files      sha256 of the live copies Check-ProdParity names (Caddyfile,
                site server.js, voice-server.js)
-    deployed   for each voice folder, the Release name and commit its
-               thornswood-deploy.json says it was deployed from (#6581)
+    deployed   for the site's folder and each voice folder, the Release name
+               and commit its thornswood-deploy.json says it was deployed
+               from (#6581, #7564)
     certStore  the folder Caddy keeps its certificates in, from the live
                Caddyfile's storage line
     certs      subject, CA folder, NotBefore and NotAfter of each certificate
@@ -116,12 +117,12 @@ function Get-ProdFacts {
     foreach ($f in 'C:\Thornswood-Caddy\Caddyfile') {
         $fileBodies[$f] = if (Test-Path -LiteralPath $f) { Get-ConfigBodyHash (Get-Content -LiteralPath $f -Raw) } else { '' }
     }
-    # The commit each voice folder was deployed from, off the record every
-    # deploy leaves beside it (Artifact.ps1, the deploy agent's Record.cs), so
-    # a file is held to the source it came from (#6581). Only the Release's
-    # name and the commit leave the box.
+    # The commit the site's folder and each voice folder was deployed from,
+    # off the record every deploy leaves beside it (Artifact.ps1, the deploy
+    # agent's Record.cs), so a file is held to the source it came from (#6581,
+    # #7564). Only the Release's name and the commit leave the box.
     $deployed = [ordered]@{}
-    foreach ($d in 'C:\Thornswood-Voice', 'C:\Thornswood-Voice-Dev') {
+    foreach ($d in 'C:\Thornswood-Docs', 'C:\Thornswood-Voice', 'C:\Thornswood-Voice-Dev') {
         $deployed[$d] = Get-DeployedFrom (Join-Path $d 'thornswood-deploy.json')
     }
     # The certificates Caddy serves, from the folder the live Caddyfile's

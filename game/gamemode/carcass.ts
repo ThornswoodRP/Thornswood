@@ -59,20 +59,22 @@ function createCarcassWork(env) {
     bears, bull elk, horses, sabre cats and chaurus 3; cows 4; cave and snow
     bears, horkers and trolls 5; mammoths 7. The rest are placed beside the
     animal nearest their size: the spiders by their three sizes, the netch,
-    the ash hopper, the huskies with the dogs and the white stag with the elk.
+    the ash hopper, the huskies with the dogs, the boar with the deer and the
+    white stag with the elk.
   */
   const SIZE_BY_RACE = {
     ChickenRace: 1, OR_ChickenRace: 1, HareRace: 1, SkeeverRace: 1, SkeeverWhiteRace: 1, MudcrabRace: 1,
     SlaughterfishRace: 1, FrostbiteSpiderRace: 1, DLC2AshHopperRace: 1,
+    ccBGSSSE001_MudcrabRaceFlamingPot: 1, ccBGSSSE001_MudcrabRaceFrenzied: 1,
     DeerRace: 2, DLC1DeerGlowRace: 2, WolfRace: 2, FoxRace: 2, GoatRace: 2, EE_GoatAnimalRace01: 2,
     DogRace: 2, DogCompanionRace: 2, DLC1HuskyBareRace: 2, DLC1HuskyArmoredRace: 2,
     DLC1HuskyBareCompanionRace: 2, DLC1HuskyArmoredCompanionRace: 2, FrostbiteSpiderRaceLarge: 2,
-    DLC1ChaurusHunterRace: 2, DLC2NetchCalfRace: 2,
+    DLC1ChaurusHunterRace: 2, DLC2NetchCalfRace: 2, DLC2BoarRace: 2,
     BearBrownRace: 3, ElkRace: 3, WhiteStagRace: 3, HorseRace: 3, CartHorseRace: 3, SabreCatRace: 3,
     SabreCatSnowyRace: 3, DLC1SabreCatGlowRace: 3, ChaurusRace: 3, ChaurusReaperRace: 3,
     DLC1_BF_ChaurusRace: 3, DLC2ExpSpiderBaseRace: 3, ZWJ_Polymorph68_GiantMudcrabRace: 3,
     CowRace: 4, FrostbiteSpiderRaceGiant: 4, DLC2NetchRace: 4,
-    BearBlackRace: 5, BearSnowRace: 5, HorkerRace: 5, TrollRace: 5, TrollFrostRace: 5,
+    BearBlackRace: 5, BearSnowRace: 5, HorkerRace: 5, ccBGSSSE001_HorkerRaceVampire: 5, TrollRace: 5, TrollFrostRace: 5,
     DLC1TrollRaceArmored: 5, DLC1TrollFrostRaceArmored: 5,
     MammothRace: 7
   };
@@ -154,7 +156,7 @@ function createCarcassWork(env) {
     const gives = (body && body.gives) || [];
     const rows = STEPS.map(function (step) {
       const parts = step === 'dress' ? [] : gives.filter(function (g) { return stepOf(g.item) === step; })
-        .map(function (g) { return g.name; });
+        .map(function (g) { return typeof g.chance === 'number' ? g.name + ' (sometimes)' : g.name; });
       const taken = step === 'dress' ? done.dressed : done.steps.indexOf(step) >= 0;
       let can = !busy && !taken && (step === 'dress' || (done.dressed && parts.length > 0));
       if (check && check.refusal) can = false;
@@ -300,9 +302,12 @@ function createCarcassWork(env) {
   function take(actorId, refrId, step, check, stock) {
     if (!stock) return 'This carcass is unavailable for now.';
     const goods = [], took = [];
-    let unloadable = false;
+    let unloadable = false, missed = false;
     (check.body.gives || []).forEach(function (g) {
       if (stepOf(g.item) !== step) return;
+      // a part not every body has (hunts.json chance, #4649): the antlers
+      // off half the elk, the boar's meat now and then
+      if (typeof g.chance === 'number' && env.randInt(1, 100) > g.chance) { missed = true; return; }
       const n = env.randInt(check.pair[0], check.pair[1]);
       if (n <= 0) return;
       if (!env.idOf(g.item)) { unloadable = true; return; }
@@ -310,6 +315,13 @@ function createCarcassWork(env) {
       took.push(n + ' ' + g.name);
     });
     if (unloadable) return 'This carcass has supplies missing from the load order. Tell staff with /helpme.';
+    if (!goods.length && missed) {
+      // this body has none of it: the step is spent all the same, so it is
+      // not worked again until the roll comes up
+      const spent = stock.part(refrId, step, function () { return true; });
+      if (!spent.ok) return 'Someone has already done that on this ' + check.body.name + '.';
+      return 'You find nothing worth taking off the ' + check.body.name + '.';
+    }
     if (!goods.length) return 'There is nothing to ' + LABEL[step].toLowerCase() + ' on this ' + check.body.name + '.';
     const result = stock.part(refrId, step, function () { return env.give(actorId, goods); });
     if (!result.ok) return 'Someone has already done that on this ' + check.body.name + '.';

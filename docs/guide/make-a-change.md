@@ -41,6 +41,8 @@ The content plugin `Thornswood-Content.esp`, `Thornswood-Last.esp` and the table
 
 New records go in a file of their own in `scripts\mods\content_records`, whose README shows one. Never pick a form id and never write a line for the plugin's description: a record's id is `own_id('<its editor id>')` (`scripts\mods\content_ids.py`; a new row of `SITES` in `scripts\dev\Build-StationSites.py` leaves `ref` out and gets one the same way), and the description is made from the types of record the plugin holds. That is what lets two pull requests that add content merge without a conflict. `node tests\test-content-form-ids.js` says when an id is taken twice.
 
+When a record gives an item its first maker, delete the item's file in `scripts\dev\makers-waiting`; an item that nobody makes yet gets one there, naming the issue that will (its README shows one).
+
 Your pull request's gate leaves out the content checks that read a file you changed, since they would hold your change to the old tables. To see what one builder makes of it before the merge, commit first, then run that builder on the VPS box against the dev server's plugins, its load order and Skyrim's archives there, from any machine with box access (a cloud thread runs `pwsh scripts/vps/Setup-CloudSsh.ps1` first). What it writes comes back into your checkout to read; it is ignored by git and is not committed:
 
 ```powershell

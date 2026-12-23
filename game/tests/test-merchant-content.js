@@ -83,17 +83,24 @@ for(let i=0;i<5;i++) {
  }
 }
 // The dungeon tier copies (#8100) and the creation cellar (#9614) are copied
-// rooms, held by their own harnesses: each placement in a copied tier room,
+// rooms, held by their own harnesses: each placement in a copied tier room, a thing
+// written over in a place's own rooms or taken out of the world (#8854),
 // and the cellar's own range and its nine hall doors in the cellar.
 {
  const inCell=(r,cells)=>r.groups.some(g=>(g[1]===8||g[1]===9)&&cells.has(g[0]));
- const tierCells=new Set();
- for(const place of JSON.parse(fs.readFileSync(path.join(root,'game/data/dungeon-tiers.json'),'utf8')).places)
+ const tierCells=new Set(),ownCells=new Set(),takenOut=new Set();
+ // A record of the masters keeps their number: the plugin's own is 05.
+ const MASTERS=['skyrim.esm','update.esm','dawnguard.esm','hearthfires.esm','dragonborn.esm'];
+ const overId=desc=>{const [id,owner]=desc.split(':'),i=MASTERS.indexOf(owner.toLowerCase());assert(i>=0,desc+' is no master\'s');return i*0x1000000+parseInt(id,16);};
+ for(const place of JSON.parse(fs.readFileSync(path.join(root,'game/data/dungeon-tiers.json'),'utf8')).places) {
+  for(const c of place.cells||[])ownCells.add(overId(c));
+  for(const d of Object.keys(place.takenOut||{}))takenOut.add(overId(d));
   for(const copy of Object.values(place.copies||{}))for(const c of Object.values(copy.cells||{}))tierCells.add(fid(c));
+ }
  const cellar=JSON.parse(fs.readFileSync(path.join(root,'game/data/creation-cellar.json'),'utf8'));
  const doors=new Set(Object.values(JSON.parse(fs.readFileSync(path.join(root,'game/data/chargen.json'),'utf8')).hallDoors||{}).map(d=>fid(d.ref)));
  const cellarCell=new Set([fid(cellar.cell)]),from=fid(cellar.refs),to=fid(cellar.refsEnd);
- for(const [id,r] of records) if(r.tag==='REFR'&&(inCell(r,tierCells)||(((id>=from&&id<=to)||doors.has(id))&&inCell(r,cellarCell))))expected.add(id);
+ for(const [id,r] of records) if(r.tag==='REFR'&&(inCell(r,tierCells)||takenOut.has(id)||((id>>>24)<5&&inCell(r,ownCells))||(((id>=from&&id<=to)||doors.has(id))&&inCell(r,cellarCell))))expected.add(id);
 }
 assert.deepEqual(new Set([...records].filter(([,r])=>r.tag==='REFR').map(([id])=>id)),expected);
 // Content can precede its runtime release. The newly placed FLOR markers
@@ -102,7 +109,7 @@ assert.deepEqual(new Set([...records].filter(([,r])=>r.tag==='REFR').map(([id])=
  const vm=require('node:vm'),gm=fs.readFileSync(path.join(root,'game/gamemode.js'),'utf8');
  const start=gm.indexOf('function fish(actorId'),end=gm.indexOf('\n}',start)+2;
  let grants=0;const longfin='154a5:Thornswood-Content.esp',clam='85f80:Skyrim.esm';
- const context={isFish:()=>true,FISH_BY_BASE:{[longfin]:{rank:'master',name:'Longfin',from:'Water',produce:'106e1b:Skyrim.esm'},
+ const context={isFish:()=>true,LONGFIN_WATER:longfin,FISH_BY_BASE:{[longfin]:{rank:'master',name:'Longfin',from:'Water',produce:'106e1b:Skyrim.esm'},
   [clam]:{rank:'novice',name:'Clam Meat',from:'Clam',produce:'ec03:Skyrim.esm'}},withinResourceReach:()=>true,
   __thornswoodResourceStock:{left:()=>0,take(ref,span,give){return {ok:give()};}},
   classGate:()=>null,toolGate:()=>null,poleTooWeak:()=>null,rankStep:()=>3,rankWord:v=>v,
@@ -110,7 +117,7 @@ assert.deepEqual(new Set([...records].filter(([,r])=>r.tag==='REFR').map(([id])=
   randInt:()=>4,addItemsAtomic:()=>{grants++;return true;},creditWork:()=>'',economyGathered:()=>{},wearTool:()=>'',waitWord:String};
  vm.runInNewContext(gm.slice(start,end),context);
  assert.match(context.fish(1,999999,longfin),/unavailable/);assert.equal(grants,0);
- assert.match(context.fish(1,999999,clam),/4 Clam Meat/);assert.equal(grants,1,'ordinary clams still work');
+ assert.equal(context.fish(1,999999,clam),null);assert.equal(grants,0,'a pole takes nothing at a trap water');
 }
 const {spawnSync}=require('node:child_process');
 const code=String.raw`

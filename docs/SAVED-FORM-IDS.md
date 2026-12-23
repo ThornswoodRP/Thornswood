@@ -49,6 +49,9 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodFerryDeckMarker` | carriages.ts | no form id (private sailing and leg UUID) | state |
 | `thornswoodDungeonView` | dungeon-entry.ts | no form id | view |
 | `thornswoodCarcassView` | carcass.ts | no form id | view |
+| `thornswoodDelves` | dungeon-quests.ts | no form id (the finished quest ids, by when), since #8108 | state |
+| `thornswoodLootView` | dungeon-loot.ts | no form id | view |
+| `thornswoodLegend` | legends.ts | no form id (titles by place name, and renown), since #8111 | state |
 | `thornswoodDungeons` | dungeons.ts | no form id (the dungeon panel; chest ids as descriptors) | view |
 | `thornswoodDungeonZone` | dungeons.ts | no form id (the zone title) | view |
 | `thornswoodKeptCharacters` | character-creation.ts | server-made ids (the characters kept aside) | state |
@@ -76,6 +79,8 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodPlot` | farming.ts | descriptor (the crop) | state |
 | `thornswoodPlotLine` | farming.ts | descriptor (the crop), since #6245 | view |
 | `thornswoodFirstSteps` | first-steps.ts | no form id | state |
+| `thornswoodFishingNode` | fishing.ts | no form id (the catches left at a spot and when they come back) | state |
+| `thornswoodFishingView` | fishing.ts | no form id (the rod's own number in Fish.esm); a session property, never saved | view |
 | `thornswoodFurnitureLine` | furniture.ts | descriptor (the cell), server-made ids (the pieces) | view |
 | `thornswoodFurnitureView` | furniture.ts | no form id | view |
 | `thornswoodFurniturePlacement` | furniture.ts | no form id (a marker) | state |
@@ -133,6 +138,7 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodPreserveLine` | spoilage.ts | no form id | view |
 | `thornswoodPurse` | spoils.ts | no form id | state |
 | `thornswoodAnnouncement` | staff-world.ts | no form id | view |
+| `thornswoodStaffPeople` | staff-people.ts | descriptors (an item to give, a cell or world a page points at); no transient form ids | view |
 | `thornswoodStaffWorld` | staff-world.ts | descriptors (merchant and habitat identities); no transient form ids | view |
 | `thornswoodStaffTools` | staff-tools.ts | no form id | order |
 | `thornswoodStaffVisible` | staff-tools.ts | no form id | order |

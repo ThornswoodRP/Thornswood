@@ -185,7 +185,7 @@ yes as a death.
 ## Where this is
 
 The book, the points, the tomes, and the three gates are in the
-server. A dungeon chest can put a novice or a master tome in the pack.
+server. A dungeon's end chest can put a novice or a master tome in the pack.
 Reading it still has to pass the three gates. Picking a master spell
 in the Esc menu spends the tome. See [Dungeon loot](dungeon-loot.md).
 

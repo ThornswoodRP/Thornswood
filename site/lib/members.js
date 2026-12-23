@@ -11,6 +11,7 @@
 module.exports = { changeOffice, departed, officesForDoor, standing, supportersByRole, staffRoleCatalog };
 
 const { cfg } = require('./config');
+const { supporterRoles } = require('./pages');
 const { jsonFile } = require('./store');
 const { BANS_BROKEN_WHY, bansNow, modLog } = require('./staff');
 const { standCache, standGood, standingCached, within } = require('./auth');
@@ -142,6 +143,7 @@ async function standing(discordId) {
         out.businessOwner = holdsNamedRole(out.roles, 'Business Owner');
         out.leads = leaderRoles(out.roles);
         out.devRole = holdsNamedRole(out.roles, 'Dev');
+        out.tier = tierOf(out.roles);
       } else if (r.status !== 404 || r.code !== 10007) {
         out.lookupFailed = r.why || 'Discord did not confirm membership';
       }
@@ -192,6 +194,7 @@ async function standing(discordId) {
   out.businessOwner = holdsNamedRole(out.roles, 'Business Owner');
   out.leads = leaderRoles(out.roles);
   out.devRole = holdsNamedRole(out.roles, 'Dev');
+  out.tier = tierOf(out.roles);
   return out;
 }
 
@@ -223,6 +226,11 @@ function holdsStaffRole(roles) {
   return staff.some((n) => mine.indexOf(n) >= 0);
 }
 
+// The highest Patreon tier these roles give, by its role's name, '' for none.
+function tierOf(roles) {
+  const mine = Array.isArray(roles) ? roles : [];
+  return supporterRoles().find((r) => mine.indexOf(r) >= 0) || '';
+}
 function holdsNamedRole(roles, name) {
   const mine = Array.isArray(roles) ? roles : [];
   return mine.indexOf(name) >= 0;

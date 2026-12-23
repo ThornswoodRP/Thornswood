@@ -1,4 +1,4 @@
-"""Release content must contain all 88 usable Last overrides and safe shells.
+"""Release content must contain every seasoned dish's usable Last override and safe shell.
 
 Run locally or on the content box after building both own plugins. Last is
 shipped only as a recipe, so hosted gates use the source-stage controls and
@@ -36,8 +36,9 @@ class Compiled(unittest.TestCase):
         cls.final = {cls.last.gid(e.fid): e for e in cls.last.walk({b'COBJ'})}
 
     def test_exact_coverage_and_five_master_disabled_shells(self):
-        self.assertEqual(len(self.groups['season']['recipes']), 44)
-        self.assertEqual(len(self.rows), 88)
+        # Garlic and salt for each dish food-groups.json seasons.
+        self.assertTrue(self.rows)
+        self.assertEqual(len(self.rows), 2 * len(self.groups['season']['recipes']))
         self.assertEqual(self.content.masters, ['Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm'])
         self.assertEqual({r['recipe'] for r in self.manifest['seasonedRecipes']}, {r['recipe'] for r in self.rows})
         for row in self.rows:
@@ -83,7 +84,7 @@ class Compiled(unittest.TestCase):
     def test_missing_final_patch_does_not_fall_back_to_a_craftable_recipe(self):
         # Remove Last only in this in-memory winner map. Content alone has no
         # bench and an always-false condition for every planned recipe.
-        self.assertEqual(len({L.ref_key(r['recipe']) for r in self.rows} & set(self.final)), 88)
+        self.assertEqual(len({L.ref_key(r['recipe']) for r in self.rows} & set(self.final)), len(self.rows))
         for row in self.rows:
             shell = dict(L.subrecords(self.content.data(self.shells[L.ref_key(row['recipe'])])))
             self.assertEqual(shell[b'BNAM'], b'\0' * 4)

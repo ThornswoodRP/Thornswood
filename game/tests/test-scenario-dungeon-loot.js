@@ -17,9 +17,10 @@
   and a tier 4 place each have their boss chest; a tier 3 place has a
   chest. Whiterun's square has a chest too.
 
-    A  Bob opens the tier 1 chest: the gold is inside the tier's span and
-       the goods go into his pack, not the chest, and he is told what it
-       held. The ledger holds the return.
+    A  Bob opens the tier 1 chest: its list goes up (#8989) and he takes
+       all of it. The gold is inside the tier's span and the goods go into
+       his pack, not the chest, and he is told what he took. The ledger
+       holds the return.
     B  It pays once: Aldis opening it gets nothing, and neither does Bob
        again; each is told when it fills again (#8606). After the tier's
        30 minutes of rest it pays again.
@@ -33,7 +34,9 @@
        first search, said once, and a second search is silence (#5477). A
        draugr whose every roll missed still carries one common supply
        (#6715) and says so once. Standing back up clears it, and the next
-       life is a new roll. A person's body is not searched.
+       life is a new roll. A person's body is not searched. A draugr out in
+       the world, where no table drop applies, carries bone meal, never the
+       mixed pile's food (#8604).
     F  A restart: the chest's rest and the searched body are as they were.
     G  Three tier 1 runs (#8103). Cara's first chest in the cave starts a
        run and a second chest there keeps it. The first chest, full again,
@@ -81,6 +84,7 @@ const URN = w.ref(w.idOf('3a102:Skyrim.esm'), { base: BURNT, cell: CAVE, pos: [1
 const FAR = w.ref(w.idOf('3a103:Skyrim.esm'), { base: CHEST, cell: CAVE, pos: [1000, 0, 0] });
 const PLACED = w.ref(0xff200070, { base: CHEST, cell: CAVE, pos: [180, 0, 0] });
 const C3 = w.ref(w.idOf('3a104:Skyrim.esm'), { base: CHEST, cell: T3, pos: [0, 0, 0] });
+const B3 = w.ref(w.idOf('3a114:Skyrim.esm'), { base: BOSS, cell: T3, pos: [0, 40, 0] });
 const B2 = w.ref(w.idOf('3a105:Skyrim.esm'), { base: BOSS, cell: T2, pos: [0, 0, 0] });
 const B4 = w.ref(w.idOf('3a106:Skyrim.esm'), { base: BOSS, cell: T4, pos: [0, 0, 0] });
 const CC = w.ref(w.idOf('3a107:Skyrim.esm'), { base: CHEST, cell: CITY, pos: [20000, -8000, -3500] });
@@ -96,7 +100,12 @@ w.record(DRAUGR_BASE, 'NPC_');
 const BANDIT = w.ref(w.idOf('15a56:Skyrim.esm'), { base: BANDIT_BASE, type: 'NPC_', cell: CAVE, pos: [0, 200, 0] });
 const DRAUGR = w.ref(w.idOf('1006ac:Skyrim.esm'), { base: DRAUGR_BASE, type: 'NPC_', cell: CAVE, pos: [0, 260, 0] });
 const CABIN_BANDIT = w.ref(w.idOf('10de80:Skyrim.esm'), { base: BANDIT_BASE, type: 'NPC_', cell: PINEWATCH, pos: [-1739, -426, 385] });
-[BANDIT, DRAUGR, CABIN_BANDIT].forEach(function (n) { Object.assign(w.row(n), { profileId: -1, percentages: { health: 1, magicka: 1, stamina: 1 } }); });
+// A draugr outside every tier room, its race the one Skyrim gives it.
+const OUT = '3c:Skyrim.esm';
+const OUT_BASE = '4a04e:Skyrim.esm';
+w.record(OUT_BASE, 'NPC_', { race: 'd53:Skyrim.esm' });
+const OUT_DRAUGR = w.ref(w.idOf('9ff20:Skyrim.esm'), { base: OUT_BASE, type: 'NPC_', cell: OUT, pos: [0, 0, 0] });
+[BANDIT, DRAUGR, CABIN_BANDIT, OUT_DRAUGR].forEach(function (n) { Object.assign(w.row(n), { profileId: -1, percentages: { health: 1, magicka: 1, stamina: 1 } }); });
 
 const BOB = w.person(0xff001500, { profileId: 1000, name: 'Bob', cell: CAVE, pos: [40, 0, 0], inventory: { entries: [] } });
 const ALDIS = w.person(0xff001501, { profileId: 1001, name: 'Aldis', cell: CAVE, pos: [40, 40, 0], inventory: { entries: [] } });
@@ -113,22 +122,34 @@ const L = w.box().__thornswoodDungeonLoot;
 const GOLD = w.idOf('f:Skyrim.esm');
 function packSize(a) { return (w.row(a).inventory.entries || []).reduce(function (n, e) { return n + e.count; }, 0); }
 function ledger() { return w.readPrivate('dungeon-rewards-ledger.json') || { entries: {} }; }
-/* Open a container the way a person does: a second press closes it first, as the engine has it. */
+/*
+  A press, and when the list of what it holds went up (#8989), its Take all,
+  which the list's button sends as /loot all.
+*/
+function listed(ref, a) {
+  const seen = (w.row(a).thornswoodLootView || {}).at;
+  w.activate(ref, a);
+  const v = w.row(a).thornswoodLootView;
+  if (v && v.open && v.at !== seen) { w.say(a, '/loot all'); return true; }
+  return false;
+}
+/* Open a container the way a person does: a container whose list did not go up opens in the engine, and a second press closes it. */
 function open(ref, a) {
   if (w.row(ref).isOpen) { w.activate(ref, a); }
   const m = w.heard(a).length;
   const before = { gold: w.count(a, GOLD), size: packSize(a) };
-  w.activate(ref, a);
-  w.activate(ref, a);
+  if (!listed(ref, a)) { w.activate(ref, a); }
   return { line: w.heardSince(a, m).join(' | '), gold: w.count(a, GOLD) - before.gold, got: packSize(a) - before.size };
 }
+/* Search a body: its list, if one went up, and Take all. */
+function search(body, a) { listed(body, a); }
 function stand(a, cell, pos) { w.moveTo(a, cell, pos); }
 
 // ------------------------------------------------------- A. the first chest --
 w.dice(0.5);
 const a1 = open(C1, BOB);
 yes('A1 Bob opens the tier 1 chest: 4 gold, inside the designer\'s 2 to 5, and two goods into his pack (#8854) (' + a1.line + ')',
-    a1.gold === 4 && a1.got > 4 && /^The chest held 4 gold and /.test(a1.line));
+    a1.gold === 4 && a1.got > 4 && /^You take 4 gold and .* from the chest\./.test(a1.line));
 yes('A1 the chest itself holds nothing', (w.row(C1).inventory.entries || []).length === 0);
 const entry = (ledger() || { entries: {} }).entries['3a100:Skyrim.esm'];
 yes('A2 the ledger holds the return: its time, tier, gold and goods (' + JSON.stringify(entry || {}).slice(0, 100) + ')',
@@ -144,7 +165,7 @@ w.run(29 * 60 * 1000);
 yes('B2 at 29 minutes it still rests', open(C1, ALDIS).got === 0);
 w.run(60 * 1000 + 1000);
 const b3 = open(C1, ALDIS);
-yes('B2 after the tier\'s 30 minutes it pays again, to whoever opens it (' + b3.line + ')', b3.gold === 4 && /^The chest held/.test(b3.line));
+yes('B2 after the tier\'s 30 minutes it pays again, to whoever opens it (' + b3.line + ')', b3.gold === 4 && /^You take .* from the chest\./.test(b3.line));
 
 stand(BOB, PINEWATCH, [-1900, -446, 384]);
 stand(ALDIS, PINEWATCH, [-1920, -446, 384]);
@@ -153,7 +174,7 @@ w.row(CABIN_BANDIT).isDead = true;
 const pinewatchReward = open(CABIN_CUPBOARD, BOB);
 yes('after the cabin encounter, the cupboard gives five gold and one bread',
     pinewatchReward.gold === 5 && pinewatchReward.got === 6 &&
-    /cupboard held 5 gold and .*bread/i.test(pinewatchReward.line));
+    /^You take 5 gold and .*bread from the cupboard\./i.test(pinewatchReward.line));
 yes('reopening the cupboard cannot give somebody else the same reward',
     open(CABIN_CUPBOARD, ALDIS).got === 0 && !!ledger().entries['7861a:Skyrim.esm']);
 stand(BOB, CAVE, [40, 0, 0]);
@@ -173,10 +194,13 @@ yes('C5 a chest in a city does not pay', open(CC, BOB).got === 0);
 w.dice(0.01);
 stand(BOB, T3, [40, 0, 0]);
 const d1 = open(C3, BOB);
-yes('D1 a tier 3 chest can hold a novice tome and a dungeon exclusive (' + d1.line + ')',
-    d1.gold === 5 && /Spell Tome: /.test(d1.line) && /Ancient Nord/.test(d1.line));
+yes('D1 an ordinary tier 3 chest holds no tome or exclusive on rolls that would hit both (#8613) (' + d1.line + ')',
+    d1.gold === 5 && !/Spell Tome: |Ancient Nord/.test(d1.line));
+const d1end = open(B3, BOB);
+yes('D1 the tier 3 end chest on the same rolls holds both (' + d1end.line + ')',
+    d1end.gold === 20 && /Spell Tome: /.test(d1end.line) && /Ancient Nord/.test(d1end.line));
 const novice = L.tomesFor(3).filter(function (x) { return x.rank === 'novice' || !x.rank; }).map(function (x) { return x.name; });
-yes('D1 and the tome is a novice one', novice.some(function (n) { return d1.line.indexOf(n) >= 0; }));
+yes('D1 and the tome is a novice one', novice.some(function (n) { return d1end.line.indexOf(n) >= 0; }));
 w.dice(0.99);
 stand(BOB, T2, [40, 0, 0]);
 const d2 = open(B2, BOB);
@@ -186,8 +210,8 @@ yes('D2 and holds a tome or an exclusive for certain, though neither roll came u
 stand(BOB, T4, [40, 0, 0]);
 const d3 = open(B4, BOB);
 yes('D3 the tier 4 end chest pays its own end pile: 100 gold, the top of 50 to 100, and a sure tome or burial piece (' + d3.line + ')', d3.gold === 100 && /Spell Tome: |Ancient Nord|Black Soul Gem/.test(d3.line));
-yes('D3 and the log says each end chest paid its own tier',
-    w.logged(/\[dungeon\] tier 2 paid 20 gold/).length === 1 && w.logged(/\[dungeon\] tier 4 paid 100 gold/).length === 1 &&
+yes('D3 and the log says each end chest rolled its own tier',
+    w.logged(/\[dungeon\] tier 2 rolled 20 gold/).length === 1 && w.logged(/\[dungeon\] tier 4 rolled 100 gold/).length === 1 &&
     w.logged(/boss chest paid tier/).length === 0);
 w.dice(null);
 
@@ -205,18 +229,18 @@ yes('E1 each pile is rolled at the death and kept on that life (' + JSON.stringi
     !!draugr && draugr.kind === 'body' && draugr.camp === false && draugr.gold === 0 && draugr.items.length === 1);
 let m = w.heard(BOB).length;
 let gold = w.count(BOB, GOLD);
-w.activate(BANDIT, BOB);
+search(BANDIT, BOB);
 yes('E2 Bob\'s search of the camp bandit takes the pile (' + w.heardSince(BOB, m).join(' | ') + ')',
     w.count(BOB, GOLD) - gold === bandit.gold && w.heardSince(BOB, m).length === 1 && /^You take \d gold, .* off the body\.$/.test(w.heardSince(BOB, m)[0]));
 m = w.heard(ALDIS).length;
-w.activate(BANDIT, ALDIS);
+search(BANDIT, ALDIS);
 yes('E2 and Aldis\'s, after him, is silence', w.heardSince(ALDIS, m).length === 0 && ledger().entries['15a56:Skyrim.esm'].taken === true);
 m = w.heard(BOB).length;
-w.activate(DRAUGR, BOB);
+search(DRAUGR, BOB);
 yes('E3 a draugr whose every roll missed still carries one common supply (#6715), said once in their chat (#5477) (' + w.heardSince(BOB, m).join(' | ') + ')',
     w.heardSince(BOB, m).length === 1 && /^You take .+ off the body\.$/.test(w.heardSince(BOB, m)[0]));
 m = w.heard(BOB).length;
-w.activate(DRAUGR, BOB);
+search(DRAUGR, BOB);
 yes('E3 and a second search is silence', w.heardSince(BOB, m).length === 0);
 w.respawn(DRAUGR);
 yes('E4 standing back up clears it', !ledger().entries['1006ac:Skyrim.esm']);
@@ -227,9 +251,18 @@ yes('E4 and the next life is a new roll', ledger().entries['1006ac:Skyrim.esm'].
 w.die(ALDIS, 0, null);
 m = w.heard(BOB).length;
 gold = w.count(BOB, GOLD);
-w.activate(ALDIS, BOB);
+search(ALDIS, BOB);
 yes('E5 a person\'s body is not searched', w.heardSince(BOB, m).length === 0 && w.count(BOB, GOLD) === gold && !ledger().entries[w.descOf(ALDIS)]);
 w.respawn(ALDIS);
+
+stand(BOB, OUT, [40, 0, 0]);
+w.dice(0.99);
+w.die(OUT_DRAUGR, BOB, null);
+w.dice(null);
+m = w.heard(BOB).length;
+search(OUT_DRAUGR, BOB);
+yes('E6 a draugr outside a dungeon whose every roll missed carries bone meal, not the mixed pile\'s food (#8604) (' + w.heardSince(BOB, m).join(' | ') + ')',
+    /^You take .*bone meal off the body\.$/.test(w.heardSince(BOB, m).join(' | ')));
 
 // ------------------------------------------------------------- F. restart --
 stand(BOB, CAVE, [40, 0, 0]);
@@ -243,7 +276,7 @@ w.run(30000);
 yes('F1 the ledger is as it was', JSON.stringify(ledger()) === kept);
 yes('F2 the chest still rests', open(C1, BOB).got === 0);
 m = w.heard(ALDIS).length;
-w.activate(BANDIT, ALDIS);
+search(BANDIT, ALDIS);
 yes('F3 the searched bandit is still searched', w.heardSince(ALDIS, m).length === 0);
 
 // ------------------------------------------------- G. three tier 1 runs --
@@ -290,13 +323,13 @@ w.dice(null);
 stand(CARA, CAVE, [40, 220, 0]);
 m = w.heard(CARA).length;
 gold = w.count(CARA, GOLD);
-w.activate(DRAUGR, CARA);
+search(DRAUGR, CARA);
 yes('G6 a tier 1 body is nothing for her too (' + w.heardSince(CARA, m).join(' | ') + ')',
     w.count(CARA, GOLD) === gold && /used your three tier 1 runs/.test(w.heardSince(CARA, m).join(' ')) &&
     ledger().entries['1006ac:Skyrim.esm'].taken === false);
 gold = w.count(ALDIS, GOLD);
 stand(ALDIS, CAVE, [40, 240, 0]);
-w.activate(DRAUGR, ALDIS);
+search(DRAUGR, ALDIS);
 yes('G6 and stays for Aldis, who has runs left', w.count(ALDIS, GOLD) - gold === 1 && ledger().entries['1006ac:Skyrim.esm'].taken === true);
 w.dice(0.99);
 stand(CARA, T2, [40, 0, 0]);

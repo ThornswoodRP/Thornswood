@@ -71,10 +71,11 @@
     login     ts/systems/thornswoodLogin.ts: mp.onThornswoodLogin({ userId,
               profileId, nonce, proof: null }) at the login; > 0 hands that
               profile over, 0 refuses, anything else waits for the proof.
-    mp        cpp/addon/ScampServer.cpp: the methods the server object has.
-              A method it does not have is not there here either, so calling
-              one throws as it would live. One it has that this does not
-              model answers undefined and is counted in unmodeled.
+    mp        cpp/addon/ScampServer.cpp: the methods the server object has,
+              from the one list in stand-in-engine.js (#9753). A method it
+              does not have is not there here either, so calling one throws
+              as it would live. One it has that this does not model gives
+              that list's quiet answer and is counted in unmodeled.
     props     cpp/addon/property_bindings: the built-in keys (inventory,
               locationalData, pos, isOpen, craftWork and the rest) and the
               custom ones. A custom key that was never made with
@@ -100,44 +101,11 @@ const os = require('os');
 const crypto = require('crypto');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 
 const REPO_DIR = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
 
-/* The server object's methods (ScampServer.cpp InstanceMethod list, at the pin). */
-const ENGINE_METHODS = [
-  '_setSelf', 'attachSaveStorage', 'completeSavesForShutdown', 'validateInventoryTransaction',
-  'writePrivateEconomyLedger', 'writeFileWhole', 'tick', 'on', 'createActor', 'setUserActor',
-  'getUserActor', 'getUserGuid', 'isConnected', 'getActorPos', 'getActorCellOrWorld', 'getActorName',
-  'destroyActor', 'setRaceMenuOpen', 'getActorsByProfileId', 'getUnreadableChangeForms', 'setEnabled',
-  'createBot', 'getUserByActor', 'getUserIp', 'getConnectionStats', 'kick', 'getLocalizedString', 'getServerSettings', 'clear',
-  'makeProperty', 'makeEventSource', 'get', 'set', 'compareAndSetInventory',
-  'compareAndSetInventoryAndProperty', 'compareAndSetActorProperty', 'compareAndSetActorPropertyAndSpells', 'getInventoryReceipt',
-  'getSavedInventoryReceipt', 'place', 'lookupEspmRecordById', 'getEspmLoadOrder',
-  'getNeighborsByPosition', 'getAllForms', 'loadNpcBatch', 'prepareNpcLoad', 'setNpcServerControlled',
-  'setNpcDifficultyTier', 'updateNpcMovement', 'stopNpcMovement', 'getNavmeshRecords', 'getNpcAIState',
-  'getActorRuntimeIdentity', 'getActorLearnedSpells', 'getFactionReactions', 'serverNpcAttack', 'getLoadedFormCount',
-  'setNpcPlacementExclusions', 'getLoadedNpcIds', 'getDescFromId', 'getIdFromDesc',
-  // ThornswoodRP/skymp#341 (Thornswood #8886): kept placements the server makes
-  // although Thornswood-Last.esp switches their record off.
-  'setServerMadeNpcPlacements',
-  // ThornswoodRP/skymp#241 (Thornswood #7476): whose names each game is told.
-  'setNamesKnownOnly', 'setKnownNames',
-  // ThornswoodRP/skymp#242 (Thornswood #7312): a server NPC's weapon put away.
-  'sheatheNpcWeapon',
-  // ThornswoodRP/skymp#258 (Thornswood #5814): two packs set together or neither.
-  'setInventoriesTogether',
-  // ThornswoodRP/skymp, the realm's game clock (Thornswood #9083, #9741).
-  'getRealmClock', 'setRealmClock',
-  'encodeInventory', 'decodeInventory', 'callPapyrusFunction', 'registerPapyrusFunction', 'sendCustomPacket', 'setPacketHistoryRecording',
-  'getPacketHistory', 'clearPacketHistory', 'requestPacketHistoryPlayback', 'findFormsByPropertyValue',
-  'getPrometheusMetrics',
-  // ThornswoodRP/skymp, the Server Mechanics package's natives (cpp/addon/MechanicsApi.cpp,
-  // CraftingEditorApi.cpp): the Esc menu's damage and recipe tabs, and the dungeons.
-  'getSpellDamageCatalog', 'setSpellDamageOverrides', 'getEquipmentBaseCatalog', 'setEquipmentBaseOverrides',
-  'getCraftingEditorCatalog', 'setCraftingEditorOverrides', 'configureDungeonReward', 'setNpcCombatStats',
-  'getPersistenceCapabilities', 'beginPersistenceFence', 'pollPersistenceFence', 'cancelPersistenceFence'
-];
 /*
   The realm's game clock, as the engine keeps and answers it (GameClock.h
   RealmClock, ScampServer.cpp GetRealmClock and SetRealmClock): the anchor set
@@ -588,6 +556,7 @@ function world(opts) {
   let madeNeighbors = new Set();
   let online = [];               // actor ids, by user id order
   let users = new Map();         // actor -> user id
+  let observations = new Map(); // the native observation lease, per observing actor
   let nextUser = 0;
   let nextPlaced = 0xff100000;
   let waiting = [];              // lines on the voice service for /commands
@@ -714,7 +683,43 @@ function world(opts) {
       throw new Error('formId must be a uint32 integer');
     }
   }
+  // The native observation lease models authority and restoration in the
+  // stand-in. The camera rendering itself is exercised by the fork tests.
+  function canObserve(owner, target, detached) {
+    const a = store.get(owner), b = store.get(target);
+    const visible = b && b.thornswoodStaffVisible;
+    return owner !== target && target >= 0xff000000 && a && b &&
+      a.type === 'NPC_' && b.type === 'NPC_' && a.profileId > 0 && b.profileId > 0 &&
+      online.includes(owner) && online.includes(target) && !a.isDead && !b.isDead &&
+      !a.isDisabled && !b.isDisabled && !(visible && visible.invisible) &&
+      (detached || near(owner, target, 8192));
+  }
   const impl = {
+    supportsDetachedObservation: function () { return true; },
+    isObservationActive: function (owner) { return observations.has(owner); },
+    beginObservation: function (owner, target, detached = false) {
+      if (observations.has(owner) || observations.size >= 8 || !canObserve(owner, target, detached)) return false;
+      const actor = store.get(owner);
+      observations.set(owner, { target, detached, ownerLife: runtimeIdentity(owner), targetLife: runtimeIdentity(target),
+        cell: actor.worldOrCellDesc, pos: actor.pos.slice(), expires: clock + 3000, closing: false });
+      return true;
+    },
+    renewObservation: function (owner, target) {
+      const lease = observations.get(owner), actor = store.get(owner);
+      if (!lease || lease.closing || lease.expires <= clock || lease.target !== target ||
+          !canObserve(owner, target, lease.detached) || lease.ownerLife !== runtimeIdentity(owner) ||
+          lease.targetLife !== runtimeIdentity(target) || lease.cell !== actor.worldOrCellDesc ||
+          lease.pos.some(function (value, i) { return value !== actor.pos[i]; })) return false;
+      lease.expires = clock + 3000;
+      return true;
+    },
+    endObservation: function (owner) {
+      const lease = observations.get(owner);
+      if (!lease || lease.closing) return false;
+      if (lease.detached && online.includes(owner)) lease.closing = true;
+      else observations.delete(owner);
+      return true;
+    },
     get: function (id, k) {
       godModeFormId(id, k);
       id = id >>> 0;
@@ -1241,10 +1246,7 @@ function world(opts) {
     w.missing, apart from the event handlers the gamemode sets on it.
   */
   function makeMp() {
-    const mp = {};
-    ENGINE_METHODS.forEach(function (m) {
-      mp[m] = impl[m] ? impl[m] : function () { unmodeled('mp.' + m); return undefined; };
-    });
+    const mp = standInEngine(Object.assign({}, impl), { quiet: function (name) { unmodeled('mp.' + name); } });
     // ScampServer returns the same parsed settings object until the process restarts.
     let settings;
     mp.getServerSettings = function () { return settings || (settings = impl.getServerSettings()); };
@@ -1482,6 +1484,7 @@ function world(opts) {
     for (const row of store.values()) { row.isOpen = false; delete row.valueAdds; }
     const was = online.slice();
     online = [];
+    observations.clear();
     boot();
     return { loaded: w.loaded(), wasOnline: was };
   };
@@ -1530,9 +1533,14 @@ function world(opts) {
     return true;
   };
   /* A person disconnects: what they held open closes, they leave onlinePlayers. */
+  w.observationRestored = function (owner) {
+    const lease = observations.get(owner);
+    if (lease && lease.closing) observations.delete(owner);
+  };
   w.leave = function (actorId) {
     actorId = actorId >>> 0;
     online = online.filter(function (a) { return a !== actorId; });
+    observations.delete(actorId);
     for (const [ref, who] of occupant) {
       if (who === actorId) { occupant.delete(ref); const r = store.get(ref); if (r) { r.isOpen = false; } }
     }
@@ -2054,4 +2062,4 @@ function checks() {
   return c;
 }
 
-module.exports = { world: world, checks: checks, npcCatalogue: npcCatalogue, realmClock: realmClock, ENGINE_METHODS: ENGINE_METHODS, BUILT_IN: BUILT_IN, REPO_DIR: REPO_DIR };
+module.exports = { world: world, checks: checks, npcCatalogue: npcCatalogue, realmClock: realmClock, BUILT_IN: BUILT_IN, REPO_DIR: REPO_DIR };

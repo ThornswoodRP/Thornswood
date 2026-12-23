@@ -95,6 +95,9 @@ const SITES = {
   "'/furniture look'": { n: 1, kind: 'report', lines: ['/furniture look'] },
   "'/furniture'": { n: 1, kind: 'kept', lines: ['/furniture'] },
   "'/furniture ' + line": { n: 1, kind: 'kept', lines: ['/furniture down', '/furniture turn', '/furniture move ff00a1b2', '/furniture pick ff00a1b2'] },
+  // fishing (#9809): the rod is in the water, and a cast given up, which Close on its page says too
+  "'/fishing cast ' + mine.token": { n: 1, kind: 'report', lines: ['/fishing cast 1a3f2b7c'] },
+  "'/fishing cancel'": { n: 1, kind: 'kept', lines: ['/fishing cancel'] },
   "'/ride e ' + hex": { n: 1, kind: 'kept', lines: ['/ride e ff00beef'] },
   "'/merchant e ' + hex": { n: 1, kind: 'kept', lines: ['/merchant e ff00cafe'] },
   "''": { n: 1, kind: 'none', lines: [] },
@@ -170,7 +173,11 @@ yes('A3 tellServer still sends through say, so its lines come with press (#2732)
 
 /* A copy of each row's lines, by what the log does with them. */
 const of = (kind) => [].concat(...Object.keys(SITES).filter((k) => SITES[k].kind === kind).map((k) => SITES[k].lines));
-const REPORTS = of('report');
+// The fishing page says how its catch game was held by itself, in the same shape (#9809).
+const FISHING_PAGE = fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-fishing.js'), 'utf8');
+yes('A0 the fishing page still says how a game was held in the shape sent below',
+  FISHING_PAGE.indexOf("net('/fishing finish ' + play.token + ' ' + pack(play.inputs));") > 0);
+const REPORTS = of('report').concat(['/fishing finish 1a3f2b7c 181-' + 'f0'.repeat(23)]);
 const KEPT = of('kept');
 
 /* ------------------------------------------------------------ B: service --- */

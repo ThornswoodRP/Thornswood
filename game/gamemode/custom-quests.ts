@@ -9,17 +9,19 @@
   scarce sources and scene places are specified in quest-locations.md.
   Seven retrievals use measured original sources and their appointed specialists;
   the mammoth ground and existing Farmer orchard use their verified source controllers. The miner offer requires an explicit
-  choice among the four gems on the miner page.
+  choice among the six gems on the miner page.
 */
 (function () {
   var HOUR = 60 * 60 * 1000;
-  var GEMS = ['Amethyst', 'Emerald', 'Ruby', 'Sapphire'];
+  var GEMS = ['Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Garnet', 'Diamond'];
   var RARE = {
     'Ebony Ore': 'ebony',
     'Amethyst': 'gem',
     'Emerald': 'gem',
     'Ruby': 'gem',
     'Sapphire': 'gem',
+    'Garnet': 'gem',
+    'Diamond': 'gem',
     'Stalhrim': 'stalhrim',
     'Heart Stone': 'heartstone'
   };
@@ -35,6 +37,16 @@
     shut. The trader's scarce quest is the only way in. Once it is turned in
     the place is shut to that person until the quest's cooldown ends, which
     turnIn stamps below. No steward has any part in it.
+
+    Garnet and diamond (#4674, Patrick's A on 26 Oct: from the master
+    Miner's gem geodes like the other four): garnet Fort Frostmoth, diamond
+    White Ridge Barrow. Bethesda set three and four ruby geodes there, and
+    every one stood shut, because ruby is White Ridge Sanctum's. The content
+    plugin makes a garnet and a diamond geode of each ruby geode's shape
+    (scripts/mods/content_records/gem_geodes.py), and Thornswood-Last.esp gives each
+    of those placed geodes the geode of the gem whose place it stands in
+    (scripts/mods/Build-LastPlugin.py, step 10b), so the rock, the spot and
+    the model are Bethesda's own.
   */
   var RARE_PLACES = {
     ebony: { cell: '142fc:Dragonborn.esm' },
@@ -45,10 +57,32 @@
         Ruby: '3c7f5:Dragonborn.esm',
         Sapphire: '184f0:Dragonborn.esm',
         Emerald: '142ee:Dragonborn.esm',
-        Amethyst: '184f0:Dragonborn.esm'
+        Amethyst: '184f0:Dragonborn.esm',
+        Garnet: '142f8:Dragonborn.esm',
+        Diamond: '142ed:Dragonborn.esm'
       }
     }
   };
+  /*
+    THE FLAWLESS ROLL (#4674, #9760). Done when: "a master Miner can mine
+    garnets and diamonds from their own geodes, with flawless as the rarer
+    roll." A swing at a gem's place gives the flawless gem one time in five,
+    the master's 20% chance of one more at a common seam, and the plain gem
+    the other four. It is still one gem and one of the work's draws. Every
+    gem of the six rolls it: the world hands out flawless garnets and
+    diamonds in its dungeon goods, and the open jewellery recipes ask for a
+    flawless amethyst, emerald, ruby or sapphire (#9133, #9760), and nothing
+    else makes any of them.
+  */
+  var FLAWLESS = {
+    'Amethyst': '6851e:Skyrim.esm',
+    'Emerald': '68520:Skyrim.esm',
+    'Ruby': '68522:Skyrim.esm',
+    'Sapphire': '68523:Skyrim.esm',
+    'Garnet': '68521:Skyrim.esm',
+    'Diamond': '6851f:Skyrim.esm'
+  };
+  var FLAWLESS_PCT = 20;
   var SCARCE = [
     { gate: {classKey: 'miner', rank: 'master'}, id: 'ebony', name: 'The ebony', who: 'Miner, master', classKey: 'miner', rank: 'master', ask: 4, holds: 12, hours: 24, scarce: true },
     { gate: {classKey: 'miner', rank: 'master'}, id: 'gem', name: 'A gem', who: 'Miner, master', classKey: 'miner', rank: 'master', ask: 2, holds: 6, hours: 24, scarce: true, gems: GEMS },
@@ -73,7 +107,7 @@
     { gate: {open: true}, id: 'sabre', name: 'A sabre cat', check: 'You kill a sabre cat in the place they name.', gold: 40, hours: 6, kind: 'kill', count: 1, match: 'sabre cat' },
     { gate: {open: true}, id: 'camp', name: 'The camp', check: 'You kill three different bandits in the camp they name.', gold: 45, hours: 6, kind: 'kill', count: 3, match: 'bandit' },
     { gate: {open: true}, id: 'bear', name: 'A bear', check: 'You kill a bear in the place they name.', gold: 50, hours: 8, kind: 'kill', count: 1, match: 'bear' },
-    { gate: {open: true}, id: 'barrow', name: 'The barrow', check: 'You kill a draugr in the barrow they name.', gold: 60, hours: 10, kind: 'kill', count: 1, match: 'draugr' },
+    { gate: {open: true}, id: 'barrow', name: 'The barrow', check: 'You kill a skeleton in the barrow they name.', gold: 60, hours: 10, kind: 'kill', count: 1, match: 'skeleton' },
     { gate: {open: true}, id: 'giant', name: 'A giant', check: 'You kill a giant in this hold.', gold: 100, hours: 18, kind: 'kill', count: 1, match: 'giant' }
   ];
   var expandedRows=typeof MERCHANT_TRADING!=='undefined' && typeof MERCHANT_TRADING.expandedScenes==='function' ?
@@ -118,7 +152,53 @@
     {id:'q-novice-bladebinder-first-spell', kind:'lesson', name:'First spell for a staff',
       gate:{profession:'enchanter',half:'bladebinder',rank:'novice'}, who:'Novice Bladebinder',
       role:'Enchanter', merchantRef:'1a672:Skyrim.esm', place:'Belethor’s General Goods in Whiterun', gold:15,
-      check:'Open Staff spells in the Esc menu and use a point to unlock any Novice staff spell. Return to Belethor to show your choice.'}
+      check:'Open Staff spells in the Esc menu and use a point to unlock any Novice staff spell. Return to Belethor to show your choice.'},
+    /*
+      DUNGEON WORK FROM TIER 3 UP (#8108). Patrick's dungeon design, 6 Dec
+      2026: tier 3 is the first tier with quest lines, short ones like
+      fetching something, and tier 4 has bigger storied ones, some needing a
+      key, a clue or an earlier quest to get in; the quests come from the
+      Merchant's Guild traders, and no new kind of NPC is added. Each is a
+      lesson in how it is held (once per account, a set gold, turned in to the
+      trader who gave it), and its progress is the dungeon's: delve names the
+      place, the tier and the room whose end chest the character must open
+      while holding the work (dungeon-quests.ts). The end chest from tier 2 up
+      waits for the room's boss (#8105), so opening it is beating the place.
+      after names the work that must be finished first: its tier's door
+      refuses until it is, and the work is not offered before it.
+    */
+    {id:'q-bleak-falls-carving', kind:'lesson', name:'The carving in the sanctum',
+      gate:{open:true}, who:'Open to anyone',
+      role:'Enchanter', merchantRef:'1a672:Skyrim.esm', place:'Bleak Falls Barrow, tier 3', gold:60,
+      check:'Belethor has heard of a carving above the end chest in the sanctum of Bleak Falls Barrow. Go in at tier 3, beat what guards the sanctum and open its end chest to copy the carving. Return to Belethor in Whiterun.',
+      delve:{place:'Bleak Falls Barrow', tier:3, room:'371dd:Skyrim.esm'}},
+    {id:'q-bleak-falls-deep', kind:'lesson', name:'The deep barrow',
+      gate:{open:true}, who:'Open to anyone who has finished The carving in the sanctum',
+      role:'Enchanter', merchantRef:'1a672:Skyrim.esm', place:'Bleak Falls Barrow, tier 4', gold:150,
+      check:'The carving shows the way into the deep barrow, where the dead are stronger. Go into Bleak Falls Barrow at tier 4 with your party, beat the Draugr Overlord and open the end chest in the sanctum. Return to Belethor in Whiterun.',
+      delve:{place:'Bleak Falls Barrow', tier:4, room:'371dd:Skyrim.esm', after:'q-bleak-falls-carving'}},
+    /*
+      THE GOLDEN CLAW (#8108, #8492). The claw door before the sanctum of
+      Bleak Falls Barrow opens only for somebody carrying the Golden Claw
+      (#8106), and the claw came only from Arvel the Swift, who is cut, so it
+      never existed. Patrick, 10 Dec 2026, on the designer's tier tables: "have
+      it be one of the Merchant's Guild Quests ... one of the warrior quests,
+      and you can only get one claw per character, and then non-warriors could
+      buy it so they can do that dungeon as well". Buying is from a person,
+      not from the trader's own stock (Patrick, 13 Dec 2026): a trader sells a
+      claw only once somebody sold it one, at the hold's price book like any
+      other good. So one row gives it, the warrior's work, once per CHARACTER
+      (perCharacter, not once per account like the other lessons), and a
+      character that has had it, or carries a claw, is not offered it (claw
+      names the item it gives). The work is a kill delve: kills of anything in
+      the named room at any tier (its copies too) count while it is held.
+      Adrianne Avenicci at Warmaiden's is the Smith who gives it.
+    */
+    {id:'q-bleak-falls-claw', kind:'lesson', name:'The Golden Claw', perCharacter:true, claw:'39647:Skyrim.esm',
+      gate:{profession:'warrior',rank:'novice'}, who:'Novice Warrior',
+      role:'Smith', merchantRef:'1a67c:Skyrim.esm', place:'Bleak Falls Barrow, any tier', gold:20,
+      check:'Adrianne holds a golden claw, the key to the sanctum door of Bleak Falls Barrow, left with her by a thief who never came back for it. She gives it to a warrior who shows they can face what waits there: go into Bleak Falls Barrow at any tier and defeat three of the things that stand in its halls above the sanctum. Return to Adrianne at Warmaiden’s in Whiterun.',
+      delve:{place:'Bleak Falls Barrow', room:'371de:Skyrim.esm', kills:3}}
   ];
   SCENE=SCENE.concat(lessons);
   var byId = {};
@@ -312,6 +392,10 @@
           gem: (byId[id].gems && byId[id].gems.indexOf(o.gem) >= 0) ? o.gem : undefined,
           itemDesc: (typeof o.itemDesc === 'string' && o.itemDesc) ? o.itemDesc : null
         };
+        // How many of the draws were the flawless gem (#4674), never more
+        // than were drawn, and only for a gem that has one.
+        var flawless = Math.min(whole(o.flawless), out.open[id].drawn);
+        if (flawless > 0 && FLAWLESS[out.open[id].gem]) out.open[id].flawless = flawless;
       });
       var cool = (raw.cool && typeof raw.cool === 'object') ? raw.cool : {};
       var t = deps.now();
@@ -379,10 +463,43 @@
       return out;
     }
 
+    // Whether the work a dungeon lesson follows (#8108) is finished on this account.
+    function delveOpen(row,held,others) {
+      var after=row.delve && row.delve.after;
+      if(!after)return true;
+      return !!(held && held.lessons && held.lessons[after] || others && others.lessons && others.lessons[after]);
+    }
+    /*
+      For the dungeon (#8108, dungeon-quests.ts): whether this character holds
+      the work open now, and whether the account has finished it.
+    */
+    function holdsOpen(actor,id) {
+      var b=questsOf(actor);
+      return !!(b && own(b.open,id));
+    }
+    function lessonComplete(actor,id) {
+      var b=questsOf(actor),others=b && othersOf(actor);
+      if(!b || !others)return false;
+      return !!(b.lessons && b.lessons[id] || others.lessons[id]);
+    }
     function lessonAvailable(actor,id,held,accepting) {
+      if(byId[id].perCharacter)return !!(held.before.lessons && !held.before.lessons[id]);
       const others=othersOf(actor);
       return !!(held.before.lessons && others && others.account && !held.before.lessons[id] &&
         !others.lessons[id] && (!accepting || !own(others.open,id)));
+    }
+    /*
+      ONE CLAW PER CHARACTER (#8108). Why this character may not take or turn
+      in work that gives a claw: it carries the claw now. '' when it does not.
+      Having done the work once is the lesson's own once.
+    */
+    function clawRefusal(actor,row) {
+      return row.claw && deps.countGoods(actor,row.claw)>0 ? 'claw-had' : '';
+    }
+    // Whether the lesson's own task is done: a kill delve counts on the held work itself.
+    function lessonFinished(actor,row,held) {
+      if(row.delve && row.delve.kills){const open=held.open[row.id];return !!open && open.kills>=row.delve.kills;}
+      return deps.lessonDone(actor,row);
     }
     // When this job opens again for the person: the latest wait on any of their characters.
     function waitOf(b, others, id) {
@@ -467,7 +584,7 @@
       if (match === 'sabre cat') return n.indexOf('sabre cat') >= 0 || n.indexOf('sabrecat') >= 0;
       if (match === 'bandit') return n.indexOf('bandit') >= 0;
       if (match === 'bear') return /(?:^|\s)bear(?:$|\s)/.test(n);
-      if (match === 'draugr') return n.indexOf('draugr') >= 0;
+      if (match === 'skeleton') return n.indexOf('skeleton') >= 0;
       if (match === 'giant') return /(?:^|\s)giant(?:$|\s)/.test(n) && n.indexOf('spider') < 0;
       return false;
     }
@@ -494,12 +611,16 @@
       if (own(b.open,id)) return { ok: false, why: 'open' };
       var others = othersOf(actor,row.kind==='bakery');
       if (!others) return { ok: false, why: 'unread' };
-      if (own(others.open,id)) return { ok: false, why: 'open' };
+      if (own(others.open,id) && !row.perCharacter) return { ok: false, why: 'open' };
       if(row.kind==='lesson') {
-        if(!others.account || !b.lessons)return {ok:false,why:'unavailable'};
-        if(b.lessons[id] || others.lessons[id])return {ok:false,why:'lesson-complete'};
+        if(!b.lessons || !row.perCharacter && !others.account)return {ok:false,why:'unavailable'};
+        if(b.lessons[id] || !row.perCharacter && others.lessons[id])return {ok:false,why:'lesson-complete'};
+        var had=clawRefusal(actor,row);
+        if(had)return {ok:false,why:had};
+        // Dungeon work that follows other work (#8108) waits for it.
+        if(!delveOpen(row,b,others))return {ok:false,why:'delve-before'};
       }
-      var left=waitOf(b,others,id)-deps.now();
+      var left=waitOf(b,row.perCharacter?null:others,id)-deps.now();
       if (left>0) return {ok:false,why:'cooldown',waitMinutes:Math.ceil(left/60000)};
       var gate = qualify(actor, row, b);
       if (!gate.ok) return gate;
@@ -674,6 +795,12 @@
       if (open.drawn >= row.holds) return 'This place has nothing left until you turn the work in.';
       return null;
     }
+    /* The flawless gem a swing gives instead of the plain one, or null. */
+    function flawlessOf(seam, roll) {
+      var item = seam && FLAWLESS[seam.name];
+      var r = Number(roll) * 100;
+      return item && r >= 0 && r < FLAWLESS_PCT ? item : null;
+    }
     function giveRare(actor, refrId, seam, held) {
       var b = held || questsOf(actor);
       var shut = rareShut(actor, refrId, seam, b);
@@ -681,9 +808,11 @@
       var id = RARE[seam.name];
       var row = byId[id];
       var open = b.open[id];
+      var flawless = flawlessOf(seam, (deps.random || Math.random)());
       open.drawn += 1;
       open.itemDesc = seam.ore;
-      if (!keep(actor, b, [{item: seam.ore, count: 1}], function(){return qualify(actor,row,b,true).ok;}))
+      if (flawless) open.flawless = (open.flawless || 0) + 1;
+      if (!keep(actor, b, [{item: flawless || seam.ore, count: 1}], function(){return qualify(actor,row,b,true).ok;}))
         return { ok: false, text: UNWRITTEN };
       return { ok: true, text: open.drawn >= row.holds ? 'That is all this place will give you.' : '' };
     }
@@ -742,6 +871,16 @@
     function bakeryToken(open) {
       return open && Number.isSafeInteger(open.token) && open.token>0 ? open.token : null;
     }
+    /* What an open scarce work has drawn, as [{item, count}]: the plain
+       draws, then the flawless ones (#4674). */
+    function drawnGoods(open) {
+      var flawlessItem = open.flawless > 0 ? FLAWLESS[open.gem] : null;
+      var flawless = flawlessItem ? Math.min(open.flawless, open.drawn) : 0;
+      var out = [];
+      if (open.drawn - flawless > 0) out.push({item: open.itemDesc, count: open.drawn - flawless});
+      if (flawless > 0) out.push({item: flawlessItem, count: flawless});
+      return out;
+    }
     function walkAway(actor, id, held, token) {
       var b = held || questsOf(actor);
       if (!b) return { ok: false, why: 'unread' };
@@ -799,7 +938,7 @@
         leaveWait(b,id);
         return keep(actor,b,changes,undefined,changes.length?abandoned:undefined) ? {ok:true} : {ok:false,why:'unwritten'};
       }
-      var changes = open.drawn > 0 ? [{item: open.itemDesc, count: -open.drawn, upTo: true}] : [];
+      var changes = drawnGoods(open).map(function (c) { return {item: c.item, count: -c.count, upTo: true}; });
       delete b.open[id];
       leaveWait(b,id);
       if (!keep(actor, b, changes, undefined, changes.length?abandoned:undefined)) return { ok: false, why: 'unwritten' };
@@ -847,17 +986,25 @@
       }
       if(row.kind==='lesson') {
         const others=othersOf(actor);
-        if(!others || !others.account || !b.lessons)return {ok:false,why:'unavailable'};
-        if(b.lessons[id] || others.lessons[id])return {ok:false,why:'lesson-complete'};
+        if(!others || !b.lessons || !row.perCharacter && !others.account)return {ok:false,why:'unavailable'};
+        if(b.lessons[id] || !row.perCharacter && others.lessons[id])return {ok:false,why:'lesson-complete'};
         const gate=qualify(actor,row,b);
         if(!gate.ok)return gate;
-        if(!deps.lessonDone(actor,row))return {ok:false,why:'lesson-progress'};
+        if(!lessonFinished(actor,row,b))
+          return {ok:false,why:row.delve?(row.delve.kills?'delve-kills':'delve-progress'):'lesson-progress'};
+        const had=clawRefusal(actor,row);
+        if(had)return {ok:false,why:had};
+        // A kill delve's count is on this record, checked above; the rest are asked again at the commit.
+        const counted=!!(row.delve && row.delve.kills);
         const eligible=function(){
-          return traderFor(row,traderRef) && lessonAvailable(actor,id,b,false) && deps.lessonDone(actor,row) && qualify(actor,row,b,true).ok;
+          return traderFor(row,traderRef) && lessonAvailable(actor,id,b,false) && (counted || lessonFinished(actor,row,b)) &&
+            qualify(actor,row,b,true).ok && (!row.claw || deps.countGoods(actor,row.claw)===0);
         };
+        const changes=[{item:GOLD_DESC,count:row.gold}];
+        if(row.claw)changes.push({item:row.claw,count:1});
         delete b.open[id];
         b.lessons[id]=true;
-        return keep(actor,b,[{item:GOLD_DESC,count:row.gold}],eligible) ?
+        return keep(actor,b,changes,eligible) ?
           {ok:true,gold:row.gold} : {ok:false,why:'unwritten'};
       }
       if (!row.scarce && row.kind !== 'retrieval' && row.kind !== 'kill') return { ok: false, why: 'unknown' };
@@ -868,7 +1015,15 @@
         changes=returned.changes;
       } else if (row.scarce) {
         if (open.drawn < row.ask) return { ok: false, why: 'short' };
-        changes.push({item: open.itemDesc, count: -row.ask});
+        // The plain gems first, and flawless ones only for what the plain
+        // draws fall short of (#4674).
+        var left = row.ask;
+        drawnGoods(open).forEach(function (c) {
+          var take = Math.min(left, c.count);
+          if (take > 0) changes.push({item: c.item, count: -take});
+          left -= take;
+        });
+        if (left > 0) return { ok: false, why: 'short' };
       } else if (row.kind === 'retrieval') {
         if (open.drawn < 1) return { ok: false, why: 'short' };
         var retrieval=retrievalByQuest[id];
@@ -912,10 +1067,34 @@
     function noteKill(killer, victim) {
       var b = questsOf(killer);
       if (!b) return { ok: false, why: 'unread' };
-      if(!kills)return {ok:false,why:'unbound'};
-      var credited=kills.credit(b,killer,victim);
-      if(!credited.ok)return credited;
-      return keep(killer,b,[]) ? {ok:true} : {ok:false,why:'unwritten'};
+      var slain=delveKill(b,victim);
+      var credited=kills ? kills.credit(b,killer,victim) : {ok:false,why:'unbound'};
+      if(!credited.ok && !slain)return credited;
+      if(!keep(killer,b,[]))return {ok:false,why:'unwritten'};
+      var tell=deps.say || (typeof say==='function' ? say : null);
+      if(slain && slain.length && tell)slain.forEach(function(name){
+        tell(killer,'You have done what '+name+' asks. Return to the trader who gave you the work.');
+      });
+      return {ok:true};
+    }
+    /*
+      A kill delve (#8108, the Golden Claw) held open counts a kill in its
+      room. The victim's room is asked of the dungeon only when this character
+      holds such work, so other deaths cost nothing more. Answers null when
+      none was counted, or the names of the work this kill finished.
+    */
+    function delveKill(b,victim) {
+      var counted=null,rooms=null;
+      for(const row of lessons) {
+        var open=b.open[row.id];
+        if(!row.delve || !row.delve.kills || !open || open.kills>=row.delve.kills)continue;
+        if(rooms===null)rooms=typeof deps.delveRooms==='function' ? deps.delveRooms(victim) : [];
+        if(rooms.indexOf(row.id)<0)continue;
+        open.kills+=1;
+        counted=counted || [];
+        if(open.kills>=row.delve.kills)counted.push(row.name);
+      }
+      return counted;
     }
     function noteContainer(actor, ref, cell, held, allowStorage) {
       var selected=retrievalRows.find(function(source){return source.reference===descOf(ref);});
@@ -959,7 +1138,8 @@
     var mineNames = {
       ebony: 'Raven Rock Mine', stalhrim: 'Kolbjorn Barrow', heartstone: 'Coldcinder Cave',
       pearl: 'Raven Rock coast', orchard:'Chillfurrow Farm orchard outside Whiterun', mammoth:'Bleakwind Basin and its western tundra',
-      gem: {Ruby: 'White Ridge Sanctum', Sapphire: 'Highpoint Tower', Emerald: 'Kolbjorn Barrow', Amethyst: 'Highpoint Tower'}
+      gem: {Ruby: 'White Ridge Sanctum', Sapphire: 'Highpoint Tower', Emerald: 'Kolbjorn Barrow', Amethyst: 'Highpoint Tower',
+        Garnet: 'Fort Frostmoth', Diamond: 'White Ridge Barrow'}
     };
     function bound(row) {
       if(row.id==='orchard')return !!deps.orchardSources && !!deps.orchardPlots;
@@ -1088,14 +1268,18 @@
       }
       for(const row of lessons) {
         if(!boundOffer(row) || !traderFor(row,traderRef))continue;
-        const id=row.id, open=held.open[id], gate=qualify(actor,row,held), until=waitOf(held,others,id);
-        const account=others.account && held.lessons;
-        const complete=account && (held.lessons[id] || others.lessons[id]);
-        const state=complete?'complete':open?'open':!account || own(others.open,id)?'unavailable':
-          until>deps.now()?'cooldown':gate.ok?'available':'locked';
-        offers.push({id,name:row.name,kind:row.kind,who:row.who,check:row.check,gold:row.gold,locations:row.place,
-          state,waitUntil:until,left:Math.max(held.leftUntil[id]||0,others.leftUntil[id]||0)===until, canTake:ready && state==='available',canAbandon:ready && state==='open',
-          canReturn:ready && account && state==='open' && gate.ok && deps.lessonDone(actor,row)});
+        const id=row.id, open=held.open[id], gate=qualify(actor,row,held), mine=!!row.perCharacter, until=waitOf(held,mine?null:others,id);
+        const account=(mine || others.account) && held.lessons;
+        const complete=account && (held.lessons[id] || !mine && others.lessons[id]);
+        const had=!complete && !open && clawRefusal(actor,row);
+        const state=complete?'complete':open?'open':!account || !mine && own(others.open,id) || had?'unavailable':
+          until>deps.now()?'cooldown':gate.ok && delveOpen(row,held,others)?'available':'locked';
+        offers.push({id,name:row.name,kind:row.kind,delve:!!row.delve,who:row.who,check:row.check,gold:row.gold,locations:row.place,
+          once:mine?'character':'account',gives:row.claw ? 'the Golden Claw' : '',
+          count:row.delve && row.delve.kills || 0,kills:open && row.delve && row.delve.kills ? open.kills : 0,
+          state,waitUntil:until,left:Math.max(held.leftUntil[id]||0,mine?0:others.leftUntil[id]||0)===until,
+          canTake:ready && state==='available',canAbandon:ready && state==='open',
+          canReturn:ready && account && state==='open' && gate.ok && lessonFinished(actor,row,held)});
       }
       if(kills)kills.rows.forEach(function(source){
         if(source.hold!==hold || !traderFor(byId[source.id],traderRef,own(held.open,source.id)))return;
@@ -1181,7 +1365,9 @@
       lineup: lineup, offer: offer, bindPlace: bindPlace, walkAway: walkAway,
       turnIn: turnIn, noteKill: noteKill, noteContainer: noteContainer,
       mineRare: mineRare, dressMammoth:dressMammoth, isRareSeam: function (seam) { return !!RARE[seam && seam.name]; },
-      onActivate: onActivate, takeIvoryClaw: takeIvoryClaw, speak: speak, describe: describe, act: act, capture: questsOf, fishScarce:fishScarce, longfinScarce:longfinScarce, sowOrchard:function(actor,ref,base){return harvestOrchard(actor,ref,base,true);},harvestOrchard:harvestOrchard,harvestScarce:harvestScarce, geodeScarce:geodeScarce,
+      onActivate: onActivate, takeIvoryClaw: takeIvoryClaw, speak: speak, describe: describe, act: act, capture: questsOf,
+      holdsOpen: holdsOpen, lessonComplete: lessonComplete,
+      delves: function () { return JSON.parse(JSON.stringify(lessons.filter(function (row) { return !!row.delve; }))); }, fishScarce:fishScarce, longfinScarce:longfinScarce, sowOrchard:function(actor,ref,base){return harvestOrchard(actor,ref,base,true);},harvestOrchard:harvestOrchard,harvestScarce:harvestScarce, geodeScarce:geodeScarce,
       shutdown: function () { active = false; }
     };
   }
@@ -1358,12 +1544,20 @@
         bakeryPortions:bakeryPortions,
         countGoods:function(actor,item){return packCount(actor,item);},
         lessonReady:function(row){
+          // Dungeon work (#8108) is bound while the dungeon's own record is.
+          if(row.delve){const dq=globalThis.__thornswoodDungeonQuests;return !!dq && typeof dq.done==='function' && dq.bound(row.id);}
           const alchemy=globalThis.__thornswoodAlchemy, staff=globalThis.__thornswoodStaffSpells;
           return row.ingredients ? !!alchemy && typeof alchemy.tasteRefusal==='function' :
             !!staff && typeof staff.rankOf==='function' && typeof questRulesSource.staffKnown==='function';
         },
+        // The kill delves (#8108) whose room the victim lies in.
+        delveRooms:function(victim){
+          const dq=globalThis.__thornswoodDungeonQuests;
+          return dq && typeof dq.slainIn==='function' ? dq.slainIn(victim) : [];
+        },
         lessonDone:function(actor,row){
           try {
+            if(row.delve)return globalThis.__thornswoodDungeonQuests.done(actor,row.id);
             if(row.ingredients)return globalThis.__thornswoodAlchemy.tasteRefusal(actor,row.ingredients)==='';
             const state=mp.get(actor,questCharacterSource.PROPERTY), staff=globalThis.__thornswoodStaffSpells;
             return questRulesSource.staffKnown(state).some(spell=>staff.rankOf(spell)==='novice');

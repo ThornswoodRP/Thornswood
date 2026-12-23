@@ -109,6 +109,7 @@ In file order, top to bottom. Search for a name to find it; the sections have no
 | Character creation (chargen) | See "Character creation" below. |
 | Event handlers | `mp.onDying`, `mp.onDeath`, `mp.onRespawn`. `ensureProperties()` and `startChargenTimer()` run at load here. |
 | Scripted activators, harvesting, fishing, hunting | The generated `HARVESTS_BY_BASE`, `FISH_BY_BASE`, `GAME_BY_BASE`, `CROPS_BY_BASE`, `HUNTS_BY_BASE` blocks; `harvest`, `fish`, `game`, `loot` and `huntGate` for carcasses, `farmActivate`; `mp.onActivate`, which routes every press. |
+| Fishing | `game\gamemode\fishing.ts` (the Server Mechanics package's fishing, 21 Dec 2026): E on a set of fishing supplies casts a line, a bite comes, and the page plays a short catch game. The page sends what was held at each step and the server plays the same steps again (`fishingReplay`), so nothing the page says about the result is read. A spot holds five catches an hour, the season's share of them, in `thornswoodFishingNode` on the reference. The spots are the supplies of `ccBGSSSE001-Fish.esm` (`FISHING_SPOT_BASES`) and the ones staff place with `/fishingspot`, kept in `private\fishing-spots.json`; without that plugin the block answers no press and the eight fishing skills (`fisher_1` to `fisher_8`, unlocks in `progression.ts`) are not for sale. `/fishing` lines from `game\ui\thornswood-fishing.js`; the view goes out as `thornswoodFishingView`, and `thornswood-front.js` stands the rod. The fish traps and the two quest waters stay in Scripted activators. `game\tests\test-package-fishing.js`. |
 | The carcass panel | `game\gamemode\carcass.ts` (#9215): a Hunter's E on an animal body opens a panel of Hunterborn's four steps, Field dress, Skin, Harvest and Butcher. Each step takes a few seconds by the animal's size and the Hunter's rank and is taken once a life on the shared resource stock (`stock.dress`, `stock.part`). `/carcass` lines from `game\ui\thornswood-carcass.js`; the view goes out as `thornswoodCarcassView` with its updateOwner script. `game\tests\test-9215-carcass.js`. |
 | Crafting | `RECIPES_BY_ID`, `isRecipe`, `professionName`. |
 | Property doors | `BUILDING_BY_DOOR`, `BUILDING_NAME`, `BUILDING_CODE`, `WAY_OUT`. |
@@ -131,7 +132,7 @@ In file order, top to bottom. Search for a name to find it; the sections have no
 | Server menu | `game\gamemode\server-menu.ts`: the Esc menu's settings tabs (the Server Mechanics package's admin panels, 14 Dec 2026). Roles: admin is level 2, staff (the Gamemaster tier) level 3, anybody else nothing; an unknown permission is refused. XP multiplies how fast each class and profession ranks (`TUNING.xp`, dividing the work a rank needs), and the work per rank and study are `TUNING.workPerRank` and `TUNING.study`; Rest is `NEEDS.drain.rest`, `NEEDS.work`, `NEEDS.workBy` (by class or profession), `NEEDS.recover` and `NEEDS.bard`. Staff change them with `/menustaff` lines from the menu, checked against the session and revision they were drawn from, kept in `private\gameplay-settings.json` and laid over the tables at every load; a file that does not read is kept as it is and saving stops until it is fixed. Each save goes in the staff log. The view goes out as `thornswoodMenu` with its updateOwner script. `game\tests\test-mechanics-admin-esc-menu.js`. |
 | Character base rules | Admin Rules page for engine-supported base values. Global and winning race descriptor overrides are kept in the realm-local private settings, with a revision and an audited save. The native engine applies the complete map atomically, restores the previous map if the durable save fails and reports the effective owner base for the existing relative skill effects. Without native and owner refresh support, the page is unavailable. Carry weight and movement speed are gated on additional native and owner-client support. |
 | Fares and fees | Staff Rules authorization gates the Economy editor's real current realm fare settings and all five per-hold board fees. Board fee shares are captured in the durable posting debit, and the court portion is credited to the hold's drop box in the same settlement as the notice and any held reward. The remaining fee is removed. Older pending debits retain their former ledger rule. Edits compare the displayed values, save in the respective existing registers and are audited. |
-| Staff trade log | `game/gamemode/server-menu.ts` and `staff.ts`: the Trade log page calls the realm-keyed site ledger with bounded time, category, flags and name/item/number query. The game rechecks trade permission and the actor runtime identity before publishing results in the private owner menu; the site independently checks the linked character's current role and realm. `game/tests/test-mechanics-admin-esc-menu.js`. |
+| Staff pages | `game/gamemode/staff-people.ts`: every page under Staff, People and the notice boards, sent to the one who has it open and followed while it is; the trade log and the reports are asked of the site, which checks the staff member's role and realm itself. The right to a page and who is on the actor are asked again at every send, so an answer that comes late is not shown. `staff-gifts.ts` holds a gift over the limit for the Council. `game/tests/test-staff-people-pages.js`. |
 | Skill tree rules | The Rules / Skill tree editor writes the existing progression tables through `server-menu.ts`: per-point modifiers, future point grants, skill cap, future unlock costs and paid-change pricing. Held unlocks and the historical creation grant remain on the character; pausing purchases cannot enable unsupported native capabilities. These realm settings use the existing `private/gameplay-settings.json` revision and audit. |
 | Server menu, the engine's tabs | `game\gamemode\server-menu-engine.ts`: the Esc menu's Recipes, Weapon damage and Spell damage tabs, admins only, the package's craftingEditorSystem, equipmentBalanceSystem and spellDamageSystem over the fork's natives (`mp.getSpellDamageCatalog`, `setSpellDamageOverrides`, `getEquipmentBaseCatalog`, `setEquipmentBaseOverrides`, `getCraftingEditorCatalog`, `setCraftingEditorOverrides`). The page talks to it with the package's `ownerPanel*` custom packets, which the engine hands to `mp.onCustomPacket` (other blocks add a type to `__thornswoodCustomPackets`); clients ask `equipmentBalanceSync` and `craftingEditorSync` and are sent the snapshots, everybody again after each save. Kept in `private\spell-damage.json`, `private\equipment-balance.json` and `private\crafting-editor.json`; the engine changes first and is put back when the file cannot be written; a file that does not read, or names a record the load order lacks, is kept and the tab saves nothing. Each save goes in the staff log. Without the natives each tab keeps the menu's own words. `game\tests\test-mechanics-engine-panels.js`. |
 | Social | Friends, parties, mutes, journals, the panel, `thornswoodNear`. |
@@ -391,7 +392,8 @@ left (#7490).
 Never hand edit these. Each script writes its json in `game\data` and then
 its table's file in `game\gamemode-tables`, or, for `STATIONS`, `ITEMS`,
 `CHARGEN`, its own line in `game\gamemode.js`, and for `STAFF_DATA` its own
-block there, one line for each file it carries. The tables
+block there, each file it carries line for line as `game\data` has it, so git
+merges the copy as it merges the file (#9899). The tables
 the content builders write are listed in `scripts\mods\content-tables.json`.
 Run the Build-Recipe step
 after the ore, harvest, hunt and race tables, and Build-Bench after it,
@@ -406,7 +408,7 @@ because each reads the one before.
 | `WARMTH` | `Build-WarmthTable.js` | `warmth.json` | `Build-WarmthTable.js:install` |
 | `FOODS` | `Build-FoodTable.js` | `food.json` | `Build-FoodTable.js:install` |
 | `RACES` | `Build-RaceTable.js` | `races.json` | `Build-RaceTable.js:install` |
-| `STAFF_DATA` | `Build-StaffData.js` (#2873): the staff files the gamemode reads at run time, carried because the server's copy has no `game\data` beside it | `furniture.json`, `merchant-traders.json` (first steps' Cook, #5137), `mod-settings.json` (#9209), `property-word.json`, `thalmor-patrols.json` | `Build-StaffData.js:const BLOCK` |
+| `STAFF_DATA` | `Build-StaffData.js` (#2873): the staff files the gamemode reads at run time, carried because the server's copy has no `game\data` beside it. A reader that takes a file out of `STAFF_DATA` by name has it carried | `dungeon-tiers.json`, `furniture.json`, `merchant-traders.json` (first steps' Cook, #5137), `mod-settings.json` (#9209), `pets.json`, `property-word.json`, `thalmor-patrols.json` | `Build-StaffData.js:const BLOCK` |
 | `ORES_BY_BASE` | `Build-OreTable.ps1` | `ores.json` | `Build-OreTable.ps1:Write-GamemodeTable 'ORES_BY_BASE'` |
 | `HARVESTS_BY_BASE`, `FISH_BY_BASE`, `GAME_BY_BASE`, `CROPS_BY_BASE` | `Build-HarvestTable.ps1` | `harvests.json` | `Build-HarvestTable.ps1:Write-GamemodeTable 'HARVESTS_BY_BASE'`, one file for each of the four |
 | `HUNTS_BY_BASE` | `Build-HuntTable.ps1` | `hunts.json` | `Build-HuntTable.ps1:Write-GamemodeTable 'HUNTS_BY_BASE'` |
@@ -515,6 +517,14 @@ not name (`scripts\dev\Gate-Harnesses.ps1`). The ones that read only the
 game are beside it in `game\tests\`; the ones that read the game and another
 product as well, the launcher or the site, are in `tests\`. These read
 `gamemode.js`, most by running one block against a stubbed `mp`.
+
+A harness gets its `mp` from `tests\stand-in-engine.js`: it writes the calls
+it is about, and every other call the engine has answers quietly. A pull
+request that has the gamemode use a new engine call, or that moves the engine
+pin to one, adds the call's name and its quiet answer to the list there, and
+nowhere else. `game\tests\test-9753-stand-in-engine.js` is red, naming the
+call, until it does (#9753). The harnesses written before it are being moved
+over; one that still makes its own `mp` moves when it is next changed.
 
 | Area | Tests |
 |---|---|
