@@ -62,13 +62,9 @@ const authored = [
 for (const [rel, text, link] of authored) {
   const counts = Array.from(text.matchAll(/\b(\d+) water records\b/g), m => Number(m[1]));
   yes(rel + ' points to the fisher list', text.includes('](' + link + ')'));
-  if (rel === classesPage) {
-    // classes.md's class table links each list and gives no count (#4546, #7521).
-    yes(rel + ' gives no count of placed waters in its Fisher row, the list does', counts.length === 0);
-  } else {
-    yes(rel + ' gives the number of placed waters (' + waterCount + ')',
-      counts.length > 0 && counts.every(count => count === waterCount));
-  }
+  // Each links the list and gives no count of its own, which would go stale
+  // when a plugin brings water (#4546, #7521, #9902).
+  yes(rel + ' gives no count of placed waters, the list does', counts.length === 0);
 }
 
 const listCount = /^Generated from[^\n]*, (\d+) placed records\./m.exec(list);

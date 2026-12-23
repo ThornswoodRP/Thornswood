@@ -131,7 +131,9 @@ const blanks = MADE.filter((m) => /Staff/.test(m.edid)).map((m) => desc(m.out));
 const kept = Object.keys(rows).filter((k) => rows[k].half === 'Bladebinder' && rows[k].book !== 'cut' &&
   (rows[k].inputItems || []).some((x) => blanks.indexOf(x.item) >= 0));
 yes('T2 the staves the Bladebinder keeps that ask for a blank are found (' + kept.length + ')', kept.length > 0);
-const stuck = kept.filter((k) => rows[k].inputItems.some((x) => blanks.indexOf(x.item) >= 0 && x.producedBy !== 'woodworker'));
+// suppliedBy, not producedBy: a blank is made at a bench, and producedBy names
+// only what is gathered.
+const stuck = kept.filter((k) => rows[k].inputItems.some((x) => blanks.indexOf(x.item) >= 0 && x.suppliedBy !== 'woodworker'));
 yes('T3 and each has a maker for its blank, the woodworker (' + (stuck.map((k) => rows[k].name).join(', ') || 'all') + ')',
   kept.length > 0 && stuck.length === 0);
 

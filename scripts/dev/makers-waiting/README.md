@@ -2,11 +2,11 @@
 
 The items the world hands out or a recipe asks for that nobody makes or gathers yet, a file for each item. [Check-Makers.js](../Check-Makers.js) works out from the content which items those are, and fails on one with no file here. What is written here is the part it cannot work out: which open issue will give the item a maker, and why.
 
-The file is named for the item's id, `<id>.<plugin>.json`, so Boar Meat, `3bd14:Dragonborn.esm`, is `3bd14.Dragonborn.esm.json`:
+The file is named for the item's id, `<id>.<plugin>.json`, so the Werewolf Pelt, `fe6a9:Skyrim.esm`, is `fe6a9.Skyrim.esm.json`:
 
 ```json
 {
-  "name": "Boar Meat",
+  "name": "Werewolf Pelt",
   "issue": "#4649",
   "why": "an animal part no hunt gives yet"
 }
