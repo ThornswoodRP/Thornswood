@@ -195,8 +195,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # Patrick is the Main environment's only required reviewer: this job
-    # waits for him, and nothing after it runs until he approves.
-    environment: Main
+    # waits for him, and nothing after it runs until he approves. The wait
+    # makes no Deployment of its own (deployment: false; GitHub holds the job
+    # to the reviewer all the same): until 23 Dec 2026 each wait left one that
+    # names no build among Main's, and what reads which build Main runs found
+    # twenty and more of those before it (#10106).
+    environment:
+      name: Main
+      deployment: false
     permissions: {}
     steps:
       - name: Approved
