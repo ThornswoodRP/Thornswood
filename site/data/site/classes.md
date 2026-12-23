@@ -505,9 +505,10 @@ A day, for Cheat Death, Archmage's Vessel and Font of Magic, is 24 real hours
 from when it fired, and the skill tree says beside each one whether it is ready.
 Font of Magic is the one you start yourself, with the Use button beside it.
 
-Precision also raises the critical chance on your character sheet, and that
-number does nothing here: the server works out every blow, and none of them is
-a critical hit.
+Precision also raises your critical chance. The game counts a fifth of it with
+a weapon and all of it with bare fists, so with Precision full one blow in
+fifty from a bow is a critical hit, and one punch in ten. A critical hit adds
+the weapon's own critical damage, and a critical punch counts twice.
 
 ### Weapons
 

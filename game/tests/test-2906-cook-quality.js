@@ -32,6 +32,7 @@ const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
 const { spawnSync } = require('child_process');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
@@ -80,7 +81,7 @@ for (const k in recipes) {
   if (g === 'cooked' || g === 'soup' || g === 'feast') { dishes[r.out] = r.name; }
 }
 yes('1 every dish the Cook makes at the pot and the oven has a fine record (' + Object.keys(dishes).length + ')',
-  Object.keys(dishes).filter(function (d) { return !SEASONED[d]; }).length === 67 &&
+  Object.keys(dishes).filter(function (d) { return !SEASONED[d]; }).length === 82 &&
   Object.keys(dishes).every(function (d) { return !!FINE[d]; }));
 yes('1 and nothing else has one', Object.keys(FINE).every(function (d) { return !!dishes[d]; }));
 const fineIds = Object.values(FINE);
@@ -108,11 +109,11 @@ function idOf(d) { return ids[d] || 0; }
 
 function rig() {
   const store = {}, calls = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) { if (id === 0 && key === 'onlinePlayers') { return []; } if (key === 'worldOrCellDesc' || key === 'pos') { return null; } return store[id]; },
     set: function (id, key, v) { store[id] = JSON.parse(JSON.stringify(v)); }
-  };
+  });
   const hurt = {
     exposed: function () { return false; },
     guarded: function (id, feast, minutes) { calls.push(['guarded', id, feast, minutes]); return true; },
@@ -192,10 +193,10 @@ yes('3 cookedOutput is in the gamemode, and mp.onCraft asks it once every gate h
 function onCraftRig(state, perks, roll) {
   let output = null;
   const said = [];
-  const mp = {
+  const mp = standInEngine({
     get: function (a, key) { return key === 'craftOutput' && output ? Object.assign({}, output) : undefined; },
     set: function (a, key, v) { if (key === 'craftOutput' && output) { output = Object.assign({}, output, v); } }
-  };
+  });
   const P = { perks: function () { return perks || []; }, rankOf: function (s, half) { return (s.ranks || {})[half] || null; } };
   const g = {
     __thornswoodProgression: P,
@@ -397,11 +398,12 @@ try {
       });
       fs.writeFileSync(path.join(masters, f), fakePlugin(own, alchs));
     }
-    // The five masters load whatever plugins.txt says, and Gourmet.esp after them.
+    // The five masters load whatever plugins.txt says, and Gourmet.esp and
+    // the fishing plugin after them.
     ['Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm'].forEach(function (m) {
       if (!byFile[m]) { fs.writeFileSync(path.join(masters, m), fakePlugin(m === 'Skyrim.esm' ? [] : ['Skyrim.esm'], [])); }
     });
-    fs.writeFileSync(path.join(masters, 'plugins.txt'), '*Gourmet.esp\n');
+    fs.writeFileSync(path.join(masters, 'plugins.txt'), '*Gourmet.esp\n*ccBGSSSE001-Fish.esm\n');
   }
   writeMasters();
   const out = path.join(dir, 'quality.esp');

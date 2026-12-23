@@ -224,8 +224,15 @@ yes('2 the other server\'s 57 placements of the four stations are among what goe
 const remade = reg.records.filter(r => r.disposition === 'remade');
 yes('2 every record the register says is remade is there, the same type (' + remade.length + ')',
     remade.every(r => here.has(localFid(r.formId)) && here.get(localFid(r.formId)).tag === r.type));
-const bethesdas = reg.records.filter(r => r.disposition === "Bethesda's");
-yes('2 every cell and world the register keeps is there and holds a placement (' + bethesdas.length + ')',
+// A room of a dungeon with tiers (#10078) is there only where its lowest tier
+// writes over something that stands in it.
+const tierRooms = new Set(JSON.parse(fs.readFileSync(path.join(ROOT, 'game/data/dungeon-tiers.json'), 'utf8')).places
+  .flatMap(p => p.cells).map(localFid));
+const asIs = reg.records.filter(r => r.disposition === "Bethesda's" && !here.has(localFid(r.formId)) &&
+                                     tierRooms.has(localFid(r.formId)) && /dungeon-tiers\.json/.test(r.why));
+const bethesdas = reg.records.filter(r => r.disposition === "Bethesda's" && !asIs.includes(r));
+yes('2 every cell and world the register keeps is there and holds a placement (' + bethesdas.length + ', and ' +
+    asIs.length + ' dungeon room(s) whose lowest tier changes nothing)',
     bethesdas.every(r => here.has(localFid(r.formId)) && plugin.records.some(x => (x.tag === 'REFR' || x.tag === 'ACHR') &&
       x.groups.some(g => g[0] === localFid(r.formId) && (g[1] === 1 || g[1] === 6 || g[1] === 8 || g[1] === 9)))));
 yes('2 every kept cell and world is the recorded winning master record',
@@ -241,8 +248,9 @@ yes('2 each newly held village cell contains the authored coach placement with i
 // Every placement is one game/data/station-sites.json measures (written by
 // scripts/dev/Build-StationSites.py), at its point and turn, in its cell.
 // The kiln, the lab, the hive, the salt quarry, the well and water buckets (#1382), the study desk (#1387),
+// the soul gem bench (#4673), the Forsworn's hagraven altar (#8583),
 // and Skyrim's own cooking pot in an inn with none (#6893, master 0's CraftingCookingPotSm).
-const STATIONS = new Set([0x05042E69, 0x0501547E, 0x05DBF8B3, 0x05DDE4EF, 0x05018030, 0x05018031, 0x05018032, 0x001010B3]);
+const STATIONS = new Set([0x05042E69, 0x0501547E, 0x05DBF8B3, 0x05DDE4EF, 0x05018030, 0x05018031, 0x05018032, 0x05030001, 0x05018033, 0x001010B3]);
 const table = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'station-sites.json'), 'utf8'));
 // A station the server stands (#6893, standBy server) is in a cell the plugin cannot place into: not in the plugin.
 const sites = Object.keys(table.sites).map(k => table.sites[k]).filter(s => s.standBy !== 'server');
@@ -274,7 +282,13 @@ for(let i=0;i<5;i++){
 // held by their own harnesses; here they are declared rooms, not stations.
 const inCell = (r, cells) => r.groups.some(g => (g[1] === 8 || g[1] === 9) && cells.has(g[0]));
 const tierCells = new Set();
+// A place as Skyrim has it is its lowest tier (#8854): the plugin writes over
+// what stands in its rooms, under the masters' own ids, and switches off what
+// the place takes out of the world.
+const lowestCells = new Set(), takenOut = new Set();
 for (const place of Object.values(JSON.parse(fs.readFileSync(path.join(ROOT, 'game/data/dungeon-tiers.json'), 'utf8')).places)) {
+  for (const c of place.cells || []) { lowestCells.add(localFid(c)); }
+  for (const d of Object.keys(place.takenOut || {})) { takenOut.add(localFid(d)); }
   for (const copy of Object.values(place.copies || {})) { for (const c of Object.values(copy.cells || {})) { tierCells.add(localFid(c)); } }
 }
 const cellar = JSON.parse(fs.readFileSync(path.join(ROOT, 'game/data/creation-cellar.json'), 'utf8'));
@@ -282,18 +296,22 @@ const cellarFrom = localFid(cellar.refs), cellarTo = localFid(cellar.refsEnd), c
 // Its nine doors, one to each hold (game/data/chargen.json hallDoors).
 const hallDoors = new Set(Object.values(JSON.parse(fs.readFileSync(path.join(ROOT, 'game/data/chargen.json'), 'utf8')).hallDoors || {})
   .map(d => localFid(d.ref)));
-const roomIds = new Set(allRefs.filter(r => inCell(r, tierCells) ||
+const mastersOwn = r => (r.fid >>> 24) < 5;
+const outRefs = allRefs.filter(r => takenOut.has(r.fid));
+yes('3 what a dungeon takes out of the world is there, switched off (' + takenOut.size + ')',
+    takenOut.size > 0 && outRefs.length === takenOut.size && outRefs.every(r => mastersOwn(r) && (r.flags & 0x800)));
+const roomIds = new Set(allRefs.filter(r => inCell(r, tierCells) || takenOut.has(r.fid) || (mastersOwn(r) && inCell(r, lowestCells)) ||
   (((r.fid >= cellarFrom && r.fid <= cellarTo) || hallDoors.has(r.fid)) && inCell(r, cellarCell))).map(r => r.fid));
 const refs = allRefs.filter(r => !questIds.has(r.fid)&&!ferryIds.has(r.fid)&&!roomIds.has(r.fid));
 const bySite = new Map(sites.map(s => [localFid(s.ref), s]));
 const declaredIds = new Set([...bySite.keys(), ...questIds, ...ferryIds, ...roomIds]);
-yes('3 every placement is exactly a declared station, ferry fixture, dedicated quest source, or in a copied room (' +
-    roomIds.size + ' in ' + tierCells.size + ' dungeon tier rooms and the creation cellar)',
+yes('3 every placement is exactly a declared station, ferry fixture, dedicated quest source, or a dungeon tier\'s (' +
+    roomIds.size + ' in ' + tierCells.size + ' copied rooms, the lowest tiers\' own rooms, what they take out and the creation cellar)',
     allRefs.length === declaredIds.size && allRefs.every(r => declaredIds.has(r.fid)) &&
     new Set(allRefs.map(r => r.fid)).size === allRefs.length);
 yes('3 the placements in the plugin are exactly the station table\'s ' + sites.length,
     sites.length > 0 && refs.length === sites.length && refs.every(r => bySite.has(r.fid)));
-yes('3 each is of the kiln, the salt quarry, the hive, the lab or the well bucket, switched on, the table\'s base',
+yes('3 each is one of Thornswood\'s stations or Skyrim\'s cooking pot, switched on, the table\'s base',
     refs.every(r => {
       const n = r.subs.find(s => s.tag === 'NAME');
       const s = bySite.get(r.fid);

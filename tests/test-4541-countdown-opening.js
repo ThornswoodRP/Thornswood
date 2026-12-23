@@ -20,6 +20,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 
 const GM = path.join(__dirname, '..', 'game', 'gamemode.js');
 const src = fs.readFileSync(GM, 'utf8').replace(/\r\n/g, '\n');
@@ -42,7 +43,7 @@ const AELA = 1001, A_AELA = 0xff000001;
 
 function load() {
   const w = { said: [], timers: [], request: null, queue: [] };
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return [A_AELA]; }
       if (key === 'profileId') { return id === A_AELA ? AELA : 0; }
@@ -55,7 +56,7 @@ function load() {
     kick: function () { }, place: function () { return 0; }, makeProperty: function () { },
     callPapyrusFunction: function () { }, getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
     destroyActor: function () { }
-  };
+  });
   const http = {
     request: function (opts, cb) {
       const req = {

@@ -28,10 +28,12 @@
 
   Read only, apart from its own temp folders, which it removes.
 */
+const stackMark = require('./fixtures/stack-mark');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
 const { joined } = require('./gamemode-tables.js');
@@ -90,7 +92,7 @@ function engine() {
 }
 function mpOf(e) {
   const where = { worldOrCellDesc: '3c:Skyrim.esm', pos: [50, 0, 0] };
-  return {
+  return standInEngine({
     // The engine's pack entry converter (#6245): this fake keeps no load order.
     ...require('./fixtures/pack-ids-engine'),
     makeProperty: function () { },
@@ -142,7 +144,7 @@ function mpOf(e) {
     },
     getNeighborsByPosition: function () { return []; },
     lookupEspmRecordById: function () { return null; }
-  };
+  });
 }
 
 const clock = { t: Date.UTC(2026, 10, 29, 18, 0, 0) };
@@ -218,7 +220,7 @@ function claimed(dir, e) {
   return W;
 }
 // The item a page sends back is its word by plugin (#6245).
-const LAY = ['lay', encodeURIComponent(SWORD.toString(16) + ':Skyrim.esm'), '0', '2', 'gold', '30'];
+const LAY = ['lay', encodeURIComponent(SWORD.toString(16) + ':Skyrim.esm'), stackMark({ baseId: SWORD }), '2', 'gold', '30'];
 
 // ------------------------------------------------------------- a lay-out
 {

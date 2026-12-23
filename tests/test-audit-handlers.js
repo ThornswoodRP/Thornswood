@@ -38,6 +38,7 @@
 const REPO_DIR = require('path').join(__dirname, '..'); // the tests are in tests\, the repository is one folder up
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('./stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 // The fork is the engine/skymp submodule (scripts/release/Where.ps1 has the
 // same rule; the old folder outside the repository went on 28 September).
@@ -181,12 +182,14 @@ if (handlersSrc !== null) {
   yes('the drop watcher only refuses bound or unverifiable quest-item identities, and the cuffs on a prisoner',
       (dropSrc.split(CUFFS_DROP).join('').match(/\breturn\b/g)||[]).length===1 &&
       /if \(questItemBlocked\(baseId\)\) \{[\s\S]*?return false;/.test(dropSrc));
-  // And a chest on its way into somebody's pack (#9255), which nothing leaves meanwhile.
-  yes('the take watcher refuses quest items, a chest being picked up and the original take limit',
-      (takeSrc.match(/\breturn\b/g) || []).length === 3 &&
+  // And gold out of a group's coffer by a member whose role may not take it (#9838),
+  // and a chest on its way into somebody's pack (#9255), which nothing leaves meanwhile.
+  yes('the take watcher refuses quest items, a chest being picked up, the original take limit and a coffer\'s gold',
+      (takeSrc.match(/\breturn\b/g) || []).length === 4 &&
       /if \(furnitureTake && furnitureTake\.leaving\(sourceRefrId\)\) \{[\s\S]*?return false;/.test(takeSrc) &&
       /if \(questItemBlocked\(baseId\)\) \{[\s\S]*?return false;/.test(takeSrc) &&
       /if \(no\) \{[\s\S]*?return false;\s*\}/.test(takeSrc) &&
+      /if \(officeNo\) \{\s*try \{ say\([^\n]*\n\s*catch \(error\) [^\n]*\n\s*return false;\s*\}/.test(takeSrc) &&
       takeSrc.indexOf('__thornswoodTakeLimit') !== -1);
 }
 
@@ -483,7 +486,7 @@ function world(opts) {
   descs[ORE] = '71cf3:Skyrim.esm';
   descs[GOLD] = 'f:Skyrim.esm';
 
-  const mp = {
+  const mp = standInEngine({
     get: function (id, prop) {
       if (opts.everyReadThrows) { throw new Error('no such reference'); }
       if (!Object.prototype.hasOwnProperty.call(refs, id)) { throw new Error('no reference ' + id); }
@@ -494,7 +497,7 @@ function world(opts) {
       return descs[id] || '';
     },
     set: function () { writes.push(Array.prototype.slice.call(arguments)); }
-  };
+  });
   const fakeLog = function () {
     if (opts.logThrows) { throw new Error('disk full'); }
     lines.push(Array.prototype.slice.call(arguments).join(' '));

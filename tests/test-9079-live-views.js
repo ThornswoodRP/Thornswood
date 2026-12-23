@@ -56,6 +56,7 @@ const vm = require('vm');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const siteFiles = require('./site-files');
+const standInEngine = require('./stand-in-engine');
 
 const ROOT = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
@@ -91,7 +92,7 @@ const w = {
   kicked: [], said: [], silencedPosts: [], records: [], timeouts: [], files: {}, asked: [], logged: []
 };
 let siteSays = { why: '', doc: { waiting: [], next: 10000 } };
-const mp = {
+const mp = standInEngine({
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return w.online.slice(); }
     if (key === 'profileId') { return w.pid[id]; }
@@ -112,7 +113,7 @@ const mp = {
   kick: function (u) { w.kicked.push(u); },
   makeProperty: function () { },
   getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; }
-};
+});
 const fakeHttp = {
   request: function (opts, cb) {
     const req = {
@@ -222,7 +223,7 @@ if (loaded && L && S) {
       book.silenced[SERA].until - Date.now() > 14 * 60000 && book.silenced[SERA].until - Date.now() <= 15 * 60000);
   yes('A and the voice service is told, the person hears the in-game words, and it is recorded with its minutes',
       w.silencedPosts.length > 0 && !!w.silencedPosts[w.silencedPosts.length - 1].profiles[SERA] &&
-      heard(SERA, before).some((t) => /^Staff have silenced you for 15 minutes: shouting\./.test(t)) &&
+      heard(SERA, before).some((t) => /^Silenced by staff: 15 min\. Reason: shouting\.$/.test(t)) &&
       rec('silence').length === 1 && rec('silence')[0].minutes === 15 && rec('silence')[0].from === 'site');
   yes('A the announcement reaches everybody in the world and is recorded once',
       byId.a1.ok && byId.a1.said === 'Said to the 3 people in the world.' &&

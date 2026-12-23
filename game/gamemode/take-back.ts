@@ -116,6 +116,7 @@
     for (var j = 0; j < entries.length; j++) { if (entries[j] && (Number(entries[j].count) || 0) > 0) { keep.push(entries[j]); } }
     var mark = { id: id, took: took, at: Date.now() };
     var newMarks = marks.concat([mark]).slice(-MARKS_KEPT);
+    if (took > 0 && g.__thornswoodPurse) { g.__thornswoodPurse.about(actorId, 'Taken back', 'Staff'); }
     try {
       if (took > 0) { mp.set(actorId, 'inventory', { entries: keep }); }
       mp.set(actorId, TAKEN_PROPERTY, { asks: newMarks });

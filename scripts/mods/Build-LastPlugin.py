@@ -99,7 +99,10 @@ WHAT IT PUTS IN THE PLUGIN
      way: the collection's mods' own gate, door and arrival talk (Patrick,
      12 October, decision 8 on #2468). A quest with such talk that the policy
      neither stops nor keeps stops the build, so a new one is decided, not
-     missed.
+     missed. Every quest of ccBGSSSE001-Fish.esm is on that list too (#9902):
+     it is the game's own, its story is out, and a press on fishing supplies
+     is answered by game/gamemode/fishing.ts and never by its system quest.
+     The mods' other talk is stopped by 14.
 
   4. The places on Tamriel's ground that Skyrim and the collection's mods put
      in no hold get one (Patrick, 17 October 2026, decision 2 = B on #2551),
@@ -267,10 +270,12 @@ WHAT IT PUTS IN THE PLUGIN
   10d. The scenery sacks open (#9500; Patrick, 20 Dec 2026, page answer A
       on q-9500-scenery-sacks). JK's Skyrim places two static sacks,
       XJKsacklargeMorthal and XJKlargesackflat, that look like the
-      container sacks beside them and could not be opened. Every placed
-      one, wherever it stands, is carried here as its winning placement
-      exactly, with the container of its size (SCENERY_SACKS) as its base,
-      so it is an empty sack that opens. Barrels and crates stay scenery.
+      container sacks beside them and could not be opened, and JK's
+      Dawnstar counterweights are two more (#9650; Patrick, 22 Dec 2026, page
+      answer A on q-9650-counterweight-sacks). Every placed one, wherever it
+      stands, is carried here as its winning placement exactly, with the
+      container that draws its sack (SCENERY_SACKS) as its base, so it is an
+      empty sack that opens. Barrels and crates stay scenery.
 
   10e. The Dwemer wreckage a Miner breaks scrap off (#8415; Patrick, 7 Dec
       2026, A on q-8415-dwemer-scrap). game/data/dwemer-wreckage.json,
@@ -283,6 +288,21 @@ WHAT IT PUTS IN THE PLUGIN
       with its Ore set to Skyrim's Large Dwemer Plate Metal. Scrap that moved
       or went since it was measured stops the build: the table is measured
       again.
+
+  10f. Kolbjorn Barrow is dug out (#9740, #9928). The game keeps it full of
+      ash, inside and out, until its dig quest clears it, and step 2 stops
+      that quest. kolbjorn_dig.py switches the quest's own markers as the
+      finished quest leaves them, and whatever stands under one follows it;
+      and it opens for good the few gates the quest does. The stair out
+      stands raised behind the lever that opens its hatch. The draugr
+      stand under those markers, so the catalogue is told of them too.
+
+  10g. The Dawnstar Sanctuary is open to everyone (#9516; Patrick, 20 Dec
+      2026, page answer B). Its black door starts switched off behind a
+      talking door that asks for the Dark Brotherhood's passphrase, and only
+      their quests, which step 2 stops, swap the two. dawnstar_sanctuary.py
+      switches the black door on and the talking door off, as those quests
+      leave them.
 
   12. No game makes a summoned creature of its own (#9538). Skyrim's
       SummonCreature effect makes the creature in the caster's own game,
@@ -315,6 +335,24 @@ WHAT IT PUTS IN THE PLUGIN
       outdoors its world's zone's) that is not public is copied with that
       one flag set. Breaking a lock in front of somebody is still a crime
       in the game's own eyes: that is asked of the door, not the cell.
+
+  14. Nobody the game plays says a line (#9995; Patrick, 22 Dec 2026: "can
+      we remove the voicelines from the NPCs entirely so they don't
+      speak"). Skyrim takes every spoken line from a topic, and a topic
+      whose quest is not running gives none: no voice, no moving mouth, no
+      subtitle (SkyrimSE.exe 1.6.1170, Address Library id 25544). Skyrim's
+      own quests are stopped by 2, so what still spoke was the mods' own:
+      the carriage and ferry drivers' (CFTO.esp) and 63 more, read on 22
+      Dec 2026. Every mod quest that could start (it starts with the game,
+      or on a Story Manager event) and owns a line with words is stopped the
+      way 2 stops one. That is read from the records on every build, so a
+      mod added later is as quiet. A line with words is one whose subtitle
+      has a letter in it: growls, barks and grunts are written as a blank,
+      so the creature voices 2 keeps still sound. A worded topic in one of
+      those kept quests (a dragon's greeting, 77355:Skyrim.esm in the
+      CreatureDialogueDragon quest) is copied with only its quest changed,
+      to one that never runs (SILENT_QUEST), so the quest's roars stay. A
+      topic there with both kinds of line stops the build, to be decided.
 
   A placed actor's or item's override needs the cell it stands in, and the worldspace
   for an exterior, so those are copied too, EXACTLY as the winning plugin has
@@ -457,6 +495,8 @@ import riftweald  # noqa: E402 (the exact retired TG07 door and bar contract)
 import claimable_doors  # noqa: E402 (four individually reviewed XLOC-only overrides)
 sys.path.insert(0, HERE)
 import cistern_passage  # noqa: E402 (retired TG01 physical surface-passage sequence)
+import kolbjorn_dig  # noqa: E402 (Kolbjorn Barrow as its dig leaves it, #9740)
+import dawnstar_sanctuary  # noqa: E402 (the Sanctuary's black door, #9516)
 import authored_doors  # noqa: E402 (default locks across the recorded load order)
 import character_colors  # noqa: E402 (the RaceMenu palettes and stock eyes, #8008)
 import last_recipe  # noqa: E402  (the recipe each machine builds this plugin from, #2791)
@@ -521,11 +561,29 @@ THRONES = [
 # nothing. Each placed one is carried here as the same placement with the
 # container as its base. Every container outside a dungeon holds nothing
 # the world put there (the spoils block, #3078), so each is an empty sack.
-# Each pair is (static, its EDID, container, its EDID); the two must have
-# the same bounds, so the sack stands exactly where the static stood.
+# JK's Dawnstar counterweights (Patrick, 22 Dec 2026, page answer A on
+# q-9650-counterweight-sacks, #9650: "Yes, they open as empty sacks") are two
+# more JK's static sacks, measured on the box that day: XJKcounterweightSackSnow
+# (32 placed: 18 on Dawnstar's docks, 14 in Dawnstar's ship,
+# XJKDawnstarShipInterior) draws the Morthal sack's own
+# XJKMiscSackLargeFlat01.nif, and XJKcounterweightSack2Snow (5 placed: 4 on the
+# docks, 1 in the ship) draws XJKMiscSackLargeFlat02.nif, the
+# mesh JK's own ship sack draws with the bounds of Skyrim's MiscSackLargeFlat02,
+# within a unit. JK's typed the two counterweights
+# much wider bounds than their meshes, so a sack is matched to its container
+# by the mesh it draws, not by its bounds. Each row is (static, its EDID, the
+# mesh it draws, container, its EDID, the mesh it draws), each as measured; a
+# placement keeps its place, turn and scale, so the sack stands exactly where
+# the static stood.
 SCENERY_SACKS = [
-    (('jks skyrim.esp', 0x024582), 'XJKsacklargeMorthal', ('jks skyrim.esp', 0x0244C9), 'XJKMiscSackLargeFlat01'),
-    (('jks skyrim.esp', 0x024AE8), 'XJKlargesackflat', ('skyrim.esm', 0x097F68), 'MiscSack02LargeFlat'),
+    (('jks skyrim.esp', 0x024582), 'XJKsacklargeMorthal', 'Clutter\\Containers\\XJKMiscSackLargeFlat01.nif',
+     ('jks skyrim.esp', 0x0244C9), 'XJKMiscSackLargeFlat01', 'Clutter\\Containers\\MiscSackLargeFlat01.nif'),
+    (('jks skyrim.esp', 0x024AE8), 'XJKlargesackflat', 'Clutter\\Containers\\MiscSack02LargeFlat.nif',
+     ('skyrim.esm', 0x097F68), 'MiscSack02LargeFlat', 'Clutter\\Containers\\MiscSack02LargeFlat.nif'),
+    (('jks skyrim.esp', 0x001BAF), 'XJKcounterweightSackSnow', 'Clutter\\Containers\\XJKMiscSackLargeFlat01.nif',
+     ('jks skyrim.esp', 0x0244C9), 'XJKMiscSackLargeFlat01', 'Clutter\\Containers\\MiscSackLargeFlat01.nif'),
+    (('jks skyrim.esp', 0x001BDB), 'XJKcounterweightSack2Snow', 'Clutter\\Containers\\XJKMiscSackLargeFlat02.nif',
+     ('skyrim.esm', 0x097F6E), 'MiscSackLargeFlat02', 'Clutter\\Containers\\MiscSackLargeFlat02.nif'),
 ]
 # No children's beds (Patrick, 20 Dec 2026, page card q-9509-child-beds,
 # answer A: "NO ABOSULTLY NO CHILDREN"S BED", #9509). Skyrim's child beds are
@@ -561,6 +619,7 @@ RECOST = os.path.join(ROOT, 'game', 'data', 'recost.json')
 RECIPES = os.path.join(ROOT, 'game', 'data', 'recipes.json')
 FOOD_GROUPS = os.path.join(ROOT, 'game', 'data', 'food-groups.json')
 MOD_TOMES = os.path.join(ROOT, 'game', 'data', 'mod-tomes.json')
+MOD_GOODS = os.path.join(ROOT, 'game', 'data', 'mod-goods.json')
 # The charcoal and the handle each forge, skyforge and smelter recipe takes
 # (#1398, #6726): FUEL_BY_RECIPE, recipe desc -> [grade, metal, bench, 1 when
 # it takes a handle], written into game/data/fuel-by-recipe.json by
@@ -586,6 +645,10 @@ FORM_VERSION = 44
 NEVER_TRUE = struct.pack('<B3sfHHIIIIi', 4 << 5, b'\x00\x00\x00', 0.0, 47, 0,
                          0x0000000F, 0, 0, 0, -1)
 
+# A vanilla quest step 2 stops, DialogueGeneric: a topic moved to it can say
+# nothing (#9995).
+SILENT_QUEST = ('skyrim.esm', 0x013EB3)
+
 # The order Skyrim writes its top groups in.
 # Skyrim's HasPerk condition function (#4826), and the subrecords that
 # follow a condition and belong to it: its string parameters.
@@ -593,7 +656,7 @@ HAS_PERK = 448
 CTDA_TRAILERS = (b'CIS1', b'CIS2')
 CTDA_OR = 0x01
 GROUP_ORDER = [b'HDPT', b'MGEF', b'SPEL', b'RACE', b'ACTI', b'ARMO', b'CONT', b'FURN', b'NPC_', b'ALCH', b'COBJ',
-               b'CELL', b'WRLD', b'QUST', b'MESG', b'LCTN']
+               b'CELL', b'WRLD', b'DIAL', b'QUST', b'MESG', b'LCTN']
 
 # The subrecords of a cell that come before its location (XLCN), in the
 # order Skyrim.esm writes a cell; a location set on a cell that had none goes
@@ -690,7 +753,8 @@ class Plugin(object):
         cell's land and its placed grenades and hazards (LAND, PGRE, PHZD),
         which sit in its children too; a CELL's is (world fid or None, block
         group, sub-block group, is a world's persistent cell). A group is
-        (type, label bytes). All in this file's own numbering."""
+        (type, label bytes). A spoken line's (INFO) is its topic's fid, or
+        None. All in this file's own numbering."""
         b, out, stack = self.buf, [], []
         p, n = self.header_end, len(self.buf)
         while p + 24 <= n:
@@ -705,7 +769,9 @@ class Plugin(object):
             if tag in want:
                 flags, fid = struct.unpack_from('<II', b, p + 8)
                 ctx = None
-                if tag in (b'ACHR', b'REFR', b'CELL', b'LAND', b'PGRE', b'PHZD'):
+                if tag == b'INFO':
+                    ctx = next((struct.unpack('<I', lb)[0] for (_, gt, lb) in stack if gt == 7), None)
+                elif tag in (b'ACHR', b'REFR', b'CELL', b'LAND', b'PGRE', b'PHZD'):
                     world = cell = child = block = sub = None
                     for (_, gt, lb) in stack:
                         if gt == 1:
@@ -974,16 +1040,18 @@ FLOOR_TYPES = (b'WEAP', b'ARMO', b'AMMO', b'MISC', b'ALCH', b'INGR', b'BOOK', b'
 LIGHT_FLAGS_AT = 12
 LIGHT_CARRIED = 0x2
 # The coin purses are flora, not items, and lie on the floor all the same.
-# These six are every FLOR in the load order whose produce is coin
+# These seven are every FLOR in the load order whose produce is coin
 # (game/data/harvests.json 'unranked'; tests/test-3077-floor-items.js holds the
-# two together): the three purses and the Thieves Guild's three. Every other
+# two together): the three purses, the Thieves Guild's three and the fishing
+# plugin's one in the Winking Skeever (#9902). Every other
 # flora is a harvestable (plants, fish, hanging game) and stays.
 COIN_PURSES = (('skyrim.esm', 0x0D790C),   # CoinPurseSmall
                ('skyrim.esm', 0x0D8E7F),   # CoinPurseMedium
                ('skyrim.esm', 0x0D8E80),   # CoinPurseLarge
                ('skyrim.esm', 0x0D8E8A),   # TGCoinPurseLargeNEW
                ('skyrim.esm', 0x0D8E8B),   # TGCoinPurseMediumNEW
-               ('skyrim.esm', 0x0D8E8C))   # TGCoinPurseSmallNEW
+               ('skyrim.esm', 0x0D8E8C),   # TGCoinPurseSmallNEW
+               ('ccbgssse001-fish.esm', 0x000E62))   # ccBGSSSE001_MiscSolitude_CoinPurseLarge
 
 
 # ------------------------------------------------- what holds a form id
@@ -1095,6 +1163,16 @@ FIELDS = {
         'dlstrings': {b'CNAM'},
         'drop': set(),
     },
+    # A topic (#9995), as xEdit defines it: its branch and its quest are form
+    # ids; its priority, kind, subtype name and count of lines are its own
+    # bytes. Its lines are records of their own and are not copied.
+    b'DIAL': {
+        'fid': {b'BNAM', b'QNAM'},
+        'array': set(),
+        'plain': {b'EDID', b'PNAM', b'DATA', b'SNAM', b'TIFC'},
+        'strings': {b'FULL'},
+        'drop': set(),
+    },
     # A summoning effect (#9538). Its DATA holds form ids at these offsets:
     # the associated item, casting light, hit and enchant shaders,
     # projectile, explosion, casting, hit and enchant art, impact data,
@@ -1197,12 +1275,12 @@ FIELDS = {
     # form id first.
     b'REFR': {
         'fid': {b'NAME', b'XEZN', b'XLCN', b'XLRL', b'XOWN', b'XLIB', b'XEMI', b'XMBR', b'XLTW', b'XTNM',
-                b'XATR', b'INAM'},
+                b'XATR', b'INAM', b'XLRM'},
         'array': {b'XLRT'},
         'structs': {b'XLKR': (8, (0, 4)), b'XAPR': (8, (0,)), b'XESP': (8, (0,)), b'XPWR': (8, (0,)),
-                    b'XNDP': (8, (0,)), b'XTEL': (32, (0,))},
-        'plain': {b'EDID', b'DATA', b'XLCM', b'XAPD', b'XSCL', b'XRNK', b'XACT', b'XALP', b'XRDS', b'XHTW',
-                  b'XFVC', b'XCNT', b'XIS2', b'XLIG', b'XPRM', b'XMBO', b'XRGD', b'XRGB', b'XHLP', b'XCHG'},
+                    b'XNDP': (8, (0,)), b'XTEL': (32, (0,)), b'XPOD': (8, (0, 4)), b'XLOC': (20, (4,))},
+        'plain': {b'EDID', b'DATA', b'XLCM', b'XAPD', b'XSCL', b'XRNK', b'XACT', b'XALP', b'XRDS', b'XHTW', b'XRMR',
+                  b'XFVC', b'XCNT', b'XIS2', b'XLIG', b'XPRM', b'XTRI', b'XMBO', b'XRGD', b'XRGB', b'XHLP', b'XCHG'},
         'strings': set(),
         'drop': set(),
     },
@@ -1358,11 +1436,11 @@ def copy_record(src, entry, rn, strings, what, pairs=None):
                 o = 8 + 8 * i
                 struct.pack_into('<I', b, o, rn.one(src, struct.unpack_from('<I', b, o)[0], what))
             b = bytes(b)
-        elif entry.tag == b'ACHR' and t in (b'XPRD', b'XPPA'):
+        elif entry.tag in (b'ACHR', b'REFR') and t in (b'XPRD', b'XPPA'):
             if len(b) != (4 if t == b'XPRD' else 0):
                 raise SystemExit('STOP. %s carries malformed patrol data. Nothing was written.' % what)
-        elif t == b'PDTO' and entry.tag == b'ACHR':
-            # TES5Edit's placed-NPC definition: the union is either a
+        elif t == b'PDTO' and entry.tag in (b'ACHR', b'REFR'):
+            # TES5Edit's placed-NPC and placed-object definitions: the union is either a
             # dialogue FormID (0) or a four-character subtype (1).
             if len(b) != 8:
                 raise SystemExit('STOP. %s carries malformed patrol topic data. Nothing was written.' % what)
@@ -1702,6 +1780,50 @@ def mod_tome_pairs(row, rn):
             [(b'CNTO', struct.pack('<Ii', rn.gid(g), 1)) for g in inputs] +
             [(b'CNAM', struct.pack('<I', rn.gid(ref_key(row['tome'])))),
              (b'BNAM', struct.pack('<I', rn.gid(MOD_TOME_DESK))),
+             (b'NAM1', struct.pack('<H', 1))])
+
+
+# THE GOODS OF A MOD THAT ARE MADE HERE (#9896), game/data/mod-goods.json: the
+# fishing plugin's outfit, which has no recipe of its own. Each is a disabled
+# shell in Thornswood-Content.esp, as a mod's tomes are, given here what it
+# makes, its bench and its inputs. Build-RecipeTable.ps1 (Use-ModGoodRecipes)
+# reads the list the same way before this is built.
+GAME_FILES = {'skyrim.esm', 'update.esm', 'dawnguard.esm', 'hearthfires.esm', 'dragonborn.esm'}
+
+
+def mod_good_entries(doc, plugins, win):
+    """Each row of game/data/mod-goods.json bound to its disabled Content
+    shell and the live record it makes. A shell that is not the plain disabled
+    one, a good the load order does not have, or an input or bench that is not
+    the game's own stops the build."""
+    rows = []
+    for row in doc['goods']:
+        shell = win.get((b'COBJ', ref_key(row['recipe'])))
+        good = win.get((row['type'].encode(), ref_key(row['makes'])))
+        if shell is None or good is None or shell.flags & DELETED or good.flags & DELETED:
+            raise ValueError('mod good recipe has no live shell and good: %s' % row['recipe'])
+        own = plugins[shell.pi]
+        pairs = subrecords(own.data(shell))
+        fields = dict(pairs)
+        if (own.name.lower() != CONTENT.lower() or fields.get(b'EDID') != row['editorId'].encode() + b'\0' or
+                struct.unpack('<I', fields[b'CNAM'])[0] != 0 or struct.unpack('<I', fields[b'BNAM'])[0] != 0 or
+                (b'CTDA', NEVER_TRUE) not in pairs or any(t == b'CNTO' for t, _ in pairs)):
+            raise ValueError('mod good shell is not disabled or has changed: %s' % row['recipe'])
+        inputs = [(ref_key(item), int(count)) for item, count in row['inputs']]
+        if (not inputs or any(n < 1 or g[0] not in GAME_FILES for g, n in inputs) or
+                ref_key(row['bench'])[0] not in GAME_FILES):
+            raise ValueError('mod good %s takes or is made at something that is not the game\'s own' % row['recipe'])
+        rows.append({'recipe': row['recipe'], 'makes': row['makes'], 'editorId': fields[b'EDID'],
+                     'inputs': inputs, 'bench': ref_key(row['bench']), 'shellEntry': shell})
+    return rows
+
+
+def mod_good_pairs(row, rn):
+    """The shell filled: its inputs in, one of the good out, at its bench."""
+    return ([(b'EDID', row['editorId']), (b'COCT', struct.pack('<I', len(row['inputs'])))] +
+            [(b'CNTO', struct.pack('<Ii', rn.gid(g), n)) for g, n in row['inputs']] +
+            [(b'CNAM', struct.pack('<I', rn.gid(ref_key(row['makes'])))),
+             (b'BNAM', struct.pack('<I', rn.gid(row['bench']))),
              (b'NAM1', struct.pack('<H', 1))])
 
 
@@ -2097,7 +2219,12 @@ def quest_satchels(plugins, win, rn, blocked):
 def floor_bases(plugins, win, canon):
     """{base: what it is} for every base whose placed references may not lie in
     the world (#3077): the item types, a light only when it can be carried,
-    and the coin purses. win has to hold FLOOR_TYPES and FLOR."""
+    and the coin purses. win has to hold FLOOR_TYPES and FLOR.
+
+    The copies of the game's own places (dungeon_copies.py) ask this over the
+    five masters alone, where the fishing plugin and its purse are not read
+    (#9902). So a purse is owed by the plugin it belongs to: when that plugin
+    is read and has no such purse, the list is wrong and the build stops."""
     out = {}
     for (tag, gid), e in win.items():
         if tag not in FLOOR_TYPES or e.flags & DELETED:
@@ -2108,6 +2235,8 @@ def floor_bases(plugins, win, canon):
                 continue
         out[gid] = tag.decode()
     for g in COIN_PURSES:
+        if g[0] not in canon:
+            continue
         if (b'FLOR', g) not in win:
             raise SystemExit('STOP. no plugin has the coin purse %s. Read game/data/harvests.json again '
                              'and change COIN_PURSES. Nothing was written.' % desc_of(g, canon))
@@ -2787,15 +2916,104 @@ def made_public(pairs):
     return pairs[:at] + [(b'DATA', struct.pack('<H', CELL_PUBLIC))] + pairs[at:]
 
 
+def has_words(raw):
+    """Whether a line's subtitle has a letter in it (#9995). A growl's or a
+    grunt's is a blank."""
+    try:
+        text = raw.decode('utf-8')
+    except UnicodeDecodeError:
+        text = raw.decode('cp1252', 'replace')
+    return any(c.isalpha() for c in text)
+
+
+def line_speaks(plugins, talk, e, strings):
+    """Whether the spoken line e (an INFO) has words, its own or those of
+    the line it shares its response with (DNAM)."""
+    seen = set()
+    while e is not None and not e.flags & DELETED and (e.pi, e.fid) not in seen:
+        seen.add((e.pi, e.fid))
+        src = plugins[e.pi]
+        pairs = subrecords(src.data(e))
+        for t, b in pairs:
+            if t != b'NAM1':
+                continue
+            if src.localised:
+                sid = struct.unpack('<I', b)[0]
+                text = strings(src, 'ilstrings').get(sid) if sid else b''
+                if text is None:
+                    raise SystemExit('STOP. %s INFO 0x%08X names string %d, which %s does not have. '
+                                     'Nothing was written.' % (src.name, e.fid, sid, src.name))
+            else:
+                text = b.rstrip(b'\x00')
+            if has_words(text):
+                return True
+        shared = dict(pairs).get(b'DNAM')
+        e = talk.get((b'INFO', src.gid(struct.unpack('<I', shared)[0]))) if shared and any(shared) else None
+    return False
+
+
+def can_start(plugins, e):
+    """Whether the game or a Story Manager event can start the quest e."""
+    if e.flags & DELETED:
+        return False
+    pairs = subrecords(plugins[e.pi].data(e))
+    if any(pairs[i + 1:i + 2] == [(b'CTDA', NEVER_TRUE)] for i, (t, _) in enumerate(pairs) if t == b'NEXT'):
+        event = False
+    else:
+        event = any(t == b'ENAM' for t, _ in pairs)
+    flags = dict(pairs).get(b'DNAM', b'\0\0')
+    return event or bool(struct.unpack_from('<H', flags, 0)[0] & START_GAME_ENABLED)
+
+
+def spoken_topics(plugins, win, strings, quests):
+    """{quest: {topic: (its winning record, has lines with words, has lines
+    without)}} for every topic of quests that has a line (#9995)."""
+    talk = winners(plugins, {b'DIAL', b'INFO'})
+    owners = {}
+    for (tag, g), e in talk.items():
+        if tag == b'DIAL' and not e.flags & DELETED:
+            owner = form_field(plugins, e, b'QNAM')
+            if owner in quests:
+                owners[g] = owner
+    kinds = collections.defaultdict(set)
+    for (tag, g), e in talk.items():
+        if tag != b'INFO' or e.flags & DELETED or not e.ctx:
+            continue
+        topic = plugins[e.pi].gid(e.ctx)
+        if topic in owners:
+            kinds[topic].add(line_speaks(plugins, talk, e, strings))
+    out = collections.defaultdict(dict)
+    for topic, found in kinds.items():
+        out[owners[topic]][topic] = (talk[(b'DIAL', topic)], True in found, False in found)
+    return out
+
+
+def speaking_quests(plugins, win, strings):
+    """{quest: its topics, as spoken_topics gives them} for every quest that
+    can start and owns a line with words (#9995)."""
+    running = {g for (tag, g), e in win.items() if tag == b'QUST' and can_start(plugins, e)}
+    return {q: topics for q, topics in spoken_topics(plugins, win, strings, running).items()
+            if any(words for _, words, _ in topics.values())}
+
+
+def silent_topic(plugins, e, rn, strings):
+    """The topic e with only its quest changed, to SILENT_QUEST (#9995)."""
+    src = plugins[e.pi]
+    what = '%s DIAL 0x%08X' % (src.name, e.fid)
+    pairs = [(t, struct.pack('<I', rn.gid(SILENT_QUEST)) if t == b'QNAM' else b)
+             for t, b in copy_record(src, e, rn, strings, what)]
+    return rn.one(src, e.fid, what), e.flags & ~COMPRESSED, pack_subrecords(pairs), e
+
+
 def scenery_sack_bases(plugins, win):
-    """{static: container} for SCENERY_SACKS (#9500), each read from its
-    winning record. A static or container no plugin carries any more, one
-    whose EDID is not the one measured, or a pair whose bounds differ, is a
-    STOP: the sack would stand somewhere other than where the static stood."""
+    """{static: container} for SCENERY_SACKS (#9500, #9650), each read from
+    its winning record. A static or container no plugin carries any more, one
+    whose EDID is not the one measured, or one that draws another mesh than
+    the one measured, is a STOP: the sack would not look like the static it
+    takes the place of."""
     out = {}
-    for stat, stat_edid, cont, cont_edid in SCENERY_SACKS:
-        bounds = []
-        for tag, key, edid in ((b'STAT', stat, stat_edid), (b'CONT', cont, cont_edid)):
+    for stat, stat_edid, stat_model, cont, cont_edid, cont_model in SCENERY_SACKS:
+        for tag, key, edid, model in ((b'STAT', stat, stat_edid, stat_model), (b'CONT', cont, cont_edid, cont_model)):
             entry = win.get((tag, key))
             if entry is None or entry.flags & DELETED:
                 raise SystemExit('STOP. The sack %s (%x:%s) is no longer in the load order. Nothing was written.'
@@ -2803,10 +3021,10 @@ def scenery_sack_bases(plugins, win):
             fields = dict(subrecords(plugins[entry.pi].data(entry)))
             if fields.get(b'EDID') != edid.encode('ascii') + b'\0':
                 raise SystemExit('STOP. %x:%s is not the sack %s. Nothing was written.' % (key[1], key[0], edid))
-            bounds.append(fields.get(b'OBND'))
-        if bounds[0] is None or bounds[0] != bounds[1]:
-            raise SystemExit('STOP. The scenery sack %s and the container %s are not the same size. '
-                             'Nothing was written.' % (stat_edid, cont_edid))
+            drawn = fields.get(b'MODL', b'').rstrip(b'\0').decode('latin-1')
+            if drawn.lower() != model.lower():
+                raise SystemExit('STOP. The sack %s draws %s, not the %s it was measured with. '
+                                 'Nothing was written.' % (edid, drawn or 'nothing', model))
         out[stat] = cont
     return out
 
@@ -3153,6 +3371,28 @@ def build(data_dir, tables_dir=None):
                              % (q['quest'], q['edid'], edid))
         mod_stopped.append({'quest': desc_of(gid, canon), 'edid': edid})
         qentries.append(e)
+    # 14. Every other quest with a line somebody could say (#9995).
+    talk_stopped, silent_topics = [], []
+    stopped_already = {plugins[e.pi].gid(e.fid) for e in qentries}
+    if SILENT_QUEST not in stopped_already:
+        raise SystemExit('STOP. %s is not a quest this stops, so a topic moved to it could still speak. '
+                         'Nothing was written.' % desc_of(SILENT_QUEST, canon))
+    for gid, topics in sorted(speaking_quests(plugins, win, strings).items()):
+        if gid in stopped_already:
+            continue
+        if gid[0] not in VANILLA:
+            e = win[(b'QUST', gid)]
+            talk_stopped.append({'quest': desc_of(gid, canon), 'edid': edid_of(plugins, e),
+                                 'wonBy': plugins[e.pi].name})
+            qentries.append(e)
+            continue
+        for topic, (e, words, wordless) in sorted(topics.items()):
+            if words and wordless:
+                raise SystemExit('STOP. the topic %s of the kept quest %s has lines with words and lines without. '
+                                 'Decide it on #9995. Nothing was written.'
+                                 % (desc_of(topic, canon), desc_of(gid, canon)))
+            if words:
+                silent_topics.append((e, desc_of(topic, canon), desc_of(gid, canon)))
     # Determine which quests survive before deciding which bodies can be removed.
     stopped_here = {plugins[e.pi].gid(e.fid) for e in qentries}
 
@@ -3214,6 +3454,9 @@ def build(data_dir, tables_dir=None):
     cistern_passage.require_stopped({'quests': {'stopped': quests_cut}}, policy)
     cistern_copies = cistern_passage.entries(plugins, win, policy, subrecords, vmad_parse)
     cistern_entries = [e for e, _ in cistern_copies]
+    kolbjorn_dig.require_stopped({'quests': {'stopped': quests_cut}}, policy)
+    kolbjorn_copies = kolbjorn_dig.entries(plugins, win, policy, subrecords, vmad_parse)
+    sanctuary_copies = dawnstar_sanctuary.entries(plugins, win, policy, subrecords)
     riftweald_copies = riftweald.entries(plugins, win, policy, subrecords, vmad_parse)
     riftweald_entries = [e for e, _ in riftweald_copies]
     defaults = policy.get('authoredDoorDefaults')
@@ -3701,6 +3944,8 @@ def build(data_dir, tables_dir=None):
     placed_overrides = actors + gates + riftweald_entries + cistern_entries + claimable_entries + authored_entries
     placed_overrides.append(ysgramor_gate)
     placed_overrides.append(harmugstahl_box)
+    placed_overrides += [e for e, _ in kolbjorn_copies]
+    placed_overrides += [e for e, _ in sanctuary_copies]
     for e in placed_overrides:
         stand(e)
     if body_bases:
@@ -3812,12 +4057,15 @@ def build(data_dir, tables_dir=None):
         food_groups = json.load(f)
     with open(MOD_TOMES, encoding='utf-8') as f:
         mod_tome_list = json.load(f)
+    with open(MOD_GOODS, encoding='utf-8') as f:
+        mod_good_list = json.load(f)
     cut_sources = {ref_key(key) for key, row in recipe_catalogue.items() if row.get('book') == 'cut'}
     seasoned = seasoned_recipe_entries(food_groups, plugins, win, cut_sources)
     for row in seasoned:
         if plugins[row['sourceEntry'].pi].name.lower() in blocked:
             raise SystemExit('STOP. a seasoned recipe copies a prohibited source. Nothing was written.')
     mod_tomes = mod_tome_entries(mod_tome_list, plugins, win)
+    mod_goods = mod_good_entries(mod_good_list, plugins, win)
 
     # 6. Nothing is copied out of a plugin the policy never copies from
     # (notCopiedFrom, above) but what it carries; anything else it would
@@ -3828,7 +4076,7 @@ def build(data_dir, tables_dir=None):
     held = sorted('%s %s (won by %s)%s' % (e.tag.decode(), desc_of(plugins[e.pi].gid(e.fid), canon),
                                            plugins[e.pi].name, placed(e))
                   for e in placed_overrides + qentries + [e for e, _ in qprops] +
-                  [e for e, _, _ in hold_locs] + summons
+                  [e for e, _, _ in hold_locs] + summons + [e for e, _, _ in silent_topics]
                   if plugins[e.pi].name.lower() in blocked)
     for e, row in recipes:
         g = plugins[e.pi].gid(e.fid)
@@ -3859,6 +4107,7 @@ def build(data_dir, tables_dir=None):
                        [child_bed_override(plugins, child, adult, edid, rn, strings)
                         for child, adult, edid in child_beds],
                'mgef': [summon_override(plugins, entry, rn, strings) for entry in summons],
+               'dial': [silent_topic(plugins, entry, rn, strings) for entry, _, _ in silent_topics],
                'mesg': elysium_menus(plugins, win, rn, strings)}
         if body_bases:
             placements, satchel = quest_satchels(plugins, win, rn, blocked)
@@ -3920,6 +4169,16 @@ def build(data_dir, tables_dir=None):
             pairs = cistern_passage.copy_pairs(src, subrecords(src.data(e)), rn, mode)
             out['refr'].append((rn.one(src, e.fid, 'Cistern passage'), cistern_passage.flags(e, mode),
                                 pack_subrecords(pairs), e))
+        for e, mode in kolbjorn_copies:
+            src = plugins[e.pi]
+            what = 'Kolbjorn Barrow %x' % e.fid
+            out['refr'].append((rn.one(src, e.fid, what), kolbjorn_dig.flags(e, mode),
+                                pack_subrecords(kolbjorn_dig.fields_of(copy_record(src, e, rn, strings, what), mode, rn.gid)), e))
+        for e, mode in sanctuary_copies:
+            src = plugins[e.pi]
+            what = 'Dawnstar Sanctuary %x' % e.fid
+            out['refr'].append((rn.one(src, e.fid, what), dawnstar_sanctuary.flags(e, mode),
+                                pack_subrecords(copy_record(src, e, rn, strings, what)), e))
         for e in claimable_entries:
             src = plugins[e.pi]
             pairs = claimable_doors.copy_pairs(src, subrecords(src.data(e)), rn)
@@ -4108,6 +4367,9 @@ def build(data_dir, tables_dir=None):
             # every byte the override adds is Thornswood's own numbers.
             out['cobj'].append((rn.gid(ref_key(row['recipe'])), row['shellEntry'].flags & ~COMPRESSED,
                                 pack_subrecords(mod_tome_pairs(row, rn)), row['shellEntry']))
+        for row in mod_goods:
+            out['cobj'].append((rn.gid(ref_key(row['recipe'])), row['shellEntry'].flags & ~COMPRESSED,
+                                pack_subrecords(mod_good_pairs(row, rn)), row['shellEntry']))
         return out
 
     copies()
@@ -4157,7 +4419,8 @@ def build(data_dir, tables_dir=None):
         'masters': masters,
         'counts': {'actorsOff': len(refs['disabled']), 'cells': len(made['cell']),
                    'worlds': len(made['wrld']), 'questsStopped': len(quests_cut),
-                   'modQuestsStopped': len(mod_stopped),
+                   'modQuestsStopped': len(mod_stopped), 'talkQuestsStopped': len(talk_stopped),
+                   'topicsSilenced': len(silent_topics),
                    'questsKept': len(quests_kept), 'gatesUnlocked': len(gates),
                    'placeLocations': len(made['lctn']), 'placeRooms': len(hold_cells),
                    'recipesRecosted': len(recipes), 'recipesMoved': len(moves),
@@ -4187,13 +4450,20 @@ def build(data_dir, tables_dir=None):
         'gatesUnlocked': [desc_of(g, canon) for g in GATES],
         'riftwealdUnlocked': list(riftweald.policy_refs(policy)),
         'cisternPassage': cistern_passage.receipt(policy),
+        'kolbjornDig': kolbjorn_dig.receipt(policy),
+        'dawnstarSanctuary': dawnstar_sanctuary.receipt(policy),
         'claimableDoorsUnlocked': [desc_of(plugins[e.pi].gid(e.fid), canon) for e in claimable_entries],
         **authored_summary,
         'elysiumEstate': {
             'displaysOff': [desc_of(key, canon) for key, _, _ in elysium_off],
             'menus': [desc_of((ELYSIUM, obj), canon) for obj in ELYSIUM_OPTIONS],
         },
-        'quests': {'stopped': quests_cut, 'kept': quests_kept, 'modStopped': mod_stopped},
+        # talkStopped are the mods' quests stopped because somebody in them
+        # speaks (#9995), and silentTopics the topics with words taken out of
+        # the kept quests.
+        'quests': {'stopped': quests_cut, 'kept': quests_kept, 'modStopped': mod_stopped,
+                   'talkStopped': talk_stopped},
+        'silentTopics': [{'topic': topic, 'quest': quest} for _, topic, quest in silent_topics],
         # The mod quests whose script properties are set here (#3101), each
         # with the plugin whose record it is a copy of.
         'questScriptProperties': qprop_rows,
@@ -4356,6 +4626,8 @@ def build(data_dir, tables_dir=None):
     manifest['counts']['seasonedRecipes'] = len(seasoned)
     manifest['modTomeRecipes'] = [{key: row[key] for key in ('recipe', 'tome', 'rank')} for row in mod_tomes]
     manifest['counts']['modTomeRecipes'] = len(mod_tomes)
+    manifest['modGoodRecipes'] = [{key: row[key] for key in ('recipe', 'makes')} for row in mod_goods]
+    manifest['counts']['modGoodRecipes'] = len(mod_goods)
     manifest['armourMaterials'] = [{'armour': row['armour'], 'editorId': edid_of(plugins, e), 'name': row.get('name', ''),
                                     'wonBy': plugins[e.pi].name, 'keyword': row['keyword'],
                                     'keywordId': desc_of(kw, canon)} for e, row, kw in armours]
@@ -4382,7 +4654,7 @@ def make_recipe(plugin, made, plugins):
                       (b'ACTI', made.get('acti', [])), (b'FURN', made.get('furn', [])),
                       (b'SPEL', made.get('spel', [])), (b'CONT', made.get('cont', [])),
                       (b'MGEF', made.get('mgef', [])),
-                      (b'MESG', made.get('mesg', [])), (b'NPC_', made.get('npc_', [])),
+                      (b'MESG', made.get('mesg', [])), (b'DIAL', made.get('dial', [])), (b'NPC_', made.get('npc_', [])),
                       (b'ACHR', made['achr']), (None, made['refr']), (b'CELL', made['cell'].values()),
                       (b'WRLD', made['wrld'].values()), (b'QUST', made['qust']), (b'LCTN', made['lctn']),
                       (b'COBJ', made['cobj']), (b'ALCH', made['alch']), (b'ARMO', made.get('armo', []))):
@@ -4949,7 +5221,7 @@ def write_plugin(made, masters, plugins, rn):
         out[b'ARMO'] = g(b'ARMO', 0, b''.join(r(b'ARMO', f, i, d)
                                               for i, f, d, e in sorted(made['armo'], key=lambda x: x[0])))
 
-    for tag in (b'HDPT', b'MGEF', b'SPEL', b'RACE', b'ACTI', b'CONT', b'FURN', b'NPC_', b'MESG'):
+    for tag in (b'HDPT', b'MGEF', b'SPEL', b'RACE', b'ACTI', b'CONT', b'FURN', b'NPC_', b'DIAL', b'MESG'):
         rows = made.get(tag.decode('ascii').lower(), [])
         if rows:
             out[tag] = g(tag, 0, b''.join(r(tag, flags, fid, data)
@@ -4993,7 +5265,7 @@ def verify(data_dir, plugin_bytes, manifest):
         return ['the plugin is not flagged light']
     source_plugins = plugins
     source_win = winners(source_plugins, {b'COBJ', b'REFR', b'DOOR', b'ACTI', b'ACHR', b'QUST',
-                                          b'CELL', b'FURN', b'LIGH', b'MISC', b'MESG'})
+                                          b'CELL', b'FURN', b'LIGH', b'MISC', b'MESG', b'BOOK', b'ARMO'})
     plugins = plugins + [last]
     win = winners(plugins, {b'ACHR', b'REFR', b'QUST', b'LCTN', b'CELL', b'FLOR', b'COBJ',
                             b'DOOR', b'ACTI', b'MESG', b'WRLD', b'ECZN'} | set(FLOOR_TYPES) | CORPSE_TYPES | {b'NPC_'})
@@ -5098,6 +5370,8 @@ def verify(data_dir, plugin_bytes, manifest):
         source_food_groups = json.load(f)
     with open(MOD_TOMES, encoding='utf-8') as f:
         source_mod_tomes = json.load(f)
+    with open(MOD_GOODS, encoding='utf-8') as f:
+        source_mod_goods = json.load(f)
     cut_sources = {ref_key(key) for key, row in source_catalogue.items() if row.get('book') == 'cut'}
     expected_seasoned = seasoned_recipe_entries(source_food_groups, source_plugins, source_win, cut_sources)
     expected_ids = {row['recipe'] for row in expected_seasoned}
@@ -5112,6 +5386,15 @@ def verify(data_dir, plugin_bytes, manifest):
             fails.append('mod tome recipe %s has no final Last override' % row['recipe'])
         elif subrecords(last.data(actual)) != mod_tome_pairs(row, rn):
             fails.append('mod tome recipe %s is not paper, ink and its soul gem at the writing desk' % row['recipe'])
+    expected_goods = mod_good_entries(source_mod_goods, source_plugins, source_win)
+    if [row['recipe'] for row in manifest.get('modGoodRecipes', [])] != [row['recipe'] for row in expected_goods]:
+        fails.append('mod good recipe manifest does not cover game/data/mod-goods.json')
+    for row in expected_goods:
+        actual = win.get((b'COBJ', ref_key(row['recipe'])))
+        if actual is None or actual.pi != last.index:
+            fails.append('mod good recipe %s has no final Last override' % row['recipe'])
+        elif subrecords(last.data(actual)) != mod_good_pairs(row, rn):
+            fails.append('mod good recipe %s is not what game/data/mod-goods.json gives it' % row['recipe'])
     elysium = manifest.get('elysiumEstate') or {}
     displays = elysium_displays(source_plugins, source_win)
     if elysium.get('displaysOff') != [desc_of(key, canon) for key, _, _ in displays]:
@@ -5178,6 +5461,10 @@ def verify(data_dir, plugin_bytes, manifest):
         fails.append('Harmugstahl’s collision box must stand where it was, enabled by its last gate')
     fails.extend(cistern_passage.verify(plugins, source_win, win, last, manifest, policy,
                                        subrecords, vmad_parse, rn))
+    fails.extend(kolbjorn_dig.verify(plugins, source_win, win, last, manifest, policy, subrecords, vmad_parse,
+                                     lambda e: copy_record(plugins[e.pi], e, rn, None, 'Kolbjorn Barrow'), rn.gid))
+    fails.extend(dawnstar_sanctuary.verify(plugins, source_win, win, last, manifest, policy, subrecords,
+                                           lambda e: copy_record(plugins[e.pi], e, rn, None, 'Dawnstar Sanctuary')))
     fails.extend(riftweald.verify(plugins, source_win, win, last, manifest, policy,
                                  subrecords, vmad_parse, rn))
     defaults = policy.get('authoredDoorDefaults')
@@ -5322,8 +5609,8 @@ def verify(data_dir, plugin_bytes, manifest):
     off = set(manifest['refs']['disabled']) | set(manifest['refs']['deleted']) | \
         set(manifest['refs']['alreadyOff']) | set(manifest['refs']['corpseKept']) | \
         set(manifest['refs'].get('heldByServer', []))
-    retired_quests = {ref_key(q['quest']) for kind in ('stopped', 'modStopped')
-                      for q in manifest['quests'][kind]}
+    retired_quests = {ref_key(q['quest']) for kind in ('stopped', 'modStopped', 'talkStopped')
+                      for q in manifest['quests'].get(kind, [])}
     protected = protected_authored_corpses(source_plugins, source_win, catalogue, policy, retired_quests)
     already_off = {ref_key(desc) for name in ('alreadyOff', 'deleted') for desc in manifest['refs'][name]}
     if {ref_key(desc) for desc in manifest['refs']['corpseKept']} != protected - already_off:
@@ -5332,7 +5619,7 @@ def verify(data_dir, plugin_bytes, manifest):
         if not row['keep'] and row['ref'] != '14:Skyrim.esm' and row['ref'] not in off:
             fails.append('cut actor %s is in no list' % row['ref'])
     kept = {q['quest'] for q in manifest['quests']['kept']}
-    mods = {q['quest'] for q in manifest['quests']['modStopped']}
+    mods = {q['quest'] for kind in ('modStopped', 'talkStopped') for q in manifest['quests'].get(kind, [])}
     for (tag, gid), e in win.items():
         if tag != b'QUST':
             continue
@@ -5467,6 +5754,16 @@ def verify(data_dir, plugin_bytes, manifest):
     for g, e in private_cells(plugins, win):
         if desc_of(g, canon) not in left_shut:
             fails.append('a visitor to the cell %s is still a trespasser' % desc_of(g, canon))
+    # Nobody the game plays has a line left to say (#9995).
+    tables = {}
+
+    def line_strings(src, kind):
+        if (src.name, kind) not in tables:
+            tables[(src.name, kind)] = string_table(data_dir, src.name, kind)
+        return tables[(src.name, kind)]
+
+    for g in sorted(speaking_quests(plugins, win, line_strings)):
+        fails.append('somebody in the quest %s can still speak' % desc_of(g, canon))
     # Every new seam (#7477) is this plugin's own, standing in its cell, on
     # the vein of its ore.
     for row in (manifest.get('newSeams') or {}).get('seams') or []:
@@ -5528,6 +5825,8 @@ def main():
         print('  ok    %d cut actors are off and nothing can switch them on; %d vanilla quests '
               'cannot start; %d kept by the policy; %d mod quests cannot start'
               % (c['actorsOff'], c['questsStopped'], c['questsKept'], c['modQuestsStopped']))
+        print('  ok    %d more mod quests cannot start and %d topics are silent, so nobody speaks (#9995)'
+              % (c.get('talkQuestsStopped', 0), c.get('topicsSilenced', 0)))
         print('  ok    %d locations and %d rooms are in the hold the policy gives them'
               % (c.get('placeLocations', 0), c.get('placeRooms', 0)))
         print('  ok    %d smith recipes ask the counts recost.json gives' % c.get('recipesRecosted', 0))
@@ -5562,6 +5861,11 @@ def main():
              len(manifest['refs']['corpseKept'])))
     print('  %d vanilla quests stopped, %d kept, %d mod quests stopped'
           % (c['questsStopped'], c['questsKept'], c['modQuestsStopped']))
+    print('  %d more mod quests stopped because somebody in them speaks (#9995):' % c['talkQuestsStopped'])
+    for row in manifest['quests']['talkStopped']:
+        print('    %s (%s, from %s)' % (row['quest'], row['edid'], row['wonBy']))
+    for row in manifest['silentTopics']:
+        print('  the topic %s of the kept quest %s is silent' % (row['topic'], row['quest']))
     for row in manifest['placeHolds']['locations']:
         print('  %s (%s): parent %s -> %s, in %s' % (row['place'], row['edid'], row['parentWas'] or 'none',
                                                     row['parent'], row['hold']))

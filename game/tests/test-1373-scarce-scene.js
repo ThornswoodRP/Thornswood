@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const root = path.join(__dirname, '..', '..');
 const gmPath = path.join(root, 'game', 'gamemode.js');
@@ -49,7 +50,7 @@ function killCount(check) {
 function killMatch(check) {
   if (check.indexOf('sabre cat') >= 0) return 'sabre cat';
   if (check.indexOf('bandit') >= 0) return 'bandit';
-  if (check.indexOf('draugr') >= 0) return 'draugr';
+  if (check.indexOf('skeleton') >= 0) return 'skeleton';
   if (check.indexOf('wolf') >= 0) return 'wolf';
   if (check.indexOf('bear') >= 0) return 'bear';
   if (check.indexOf('giant') >= 0) return 'giant';
@@ -86,9 +87,9 @@ function world(ranks) {
     bodies.set(i+100,{ref:r[0],base:r[1],world:r[2],pos:r[3].slice(),race:r[12]+'Race',
       profileId:-1,isHuman:false,isDead:false,isServerControlled:true,lifeGeneration:0,runtimeLifeIdentity:'100'});
   });
-  const native = {getIdFromDesc:ref=>ids.get(ref),getDescFromId:id=>bodies.get(id).ref,
+  const native = standInEngine({getIdFromDesc:ref=>ids.get(ref),getDescFromId:id=>bodies.get(id).ref,
     getNpcAIState:id=>JSON.parse(JSON.stringify(bodies.get(id))),
-    get:(id,key)=>key==='baseDesc'?bodies.get(id).base:key==='worldOrCellDesc'?bodies.get(id).world:undefined};
+    get:(id,key)=>key==='baseDesc'?bodies.get(id).base:key==='worldOrCellDesc'?bodies.get(id).world:undefined});
   const killContracts = require('../../game/kill-contracts').createKillContracts({mp:native,population:compact,
     raceOf:id=>bodies.get(id).race,identity:actor=>'actor:'+actor});
   const inv = new Map();
@@ -106,6 +107,9 @@ function world(ranks) {
       return {v:1,cls,prof:saved.bladebinder || saved.wardweaver ? 'enchanter' : null,ranks:saved};
     },
     now: function () { return clock; },
+    // One swing in five at a gem's place gives the flawless gem (#9760). Held at
+    // the plain one here; test-1380-rare-mines.js checks the roll itself.
+    random: function () { return 0.99; },
     goldDesc: 'f:Skyrim.esm',
     load: function (actor) { return kept.has(actor) ? JSON.parse(kept.get(actor)) : undefined; },
     save: function (actor, rec) { kept.set(actor, JSON.stringify(rec)); },
@@ -323,14 +327,14 @@ for (const sample of ['throw', undefined, null, [], {}, {v: 2, ranks: {miner: 'm
   const writes = [];
   const rankContext = {
     CHAR_PROPERTY: 'thornswoodCharacter', RANK: ['novice', 'advanced', 'expert', 'master'],
-    mp: {
+    mp: standInEngine({
       get(actor, property) {
         if (property !== 'thornswoodCharacter') return null;
         if (sample === 'throw') throw Error('transient character read failure');
         return sample;
       },
       set(...args) { writes.push(args); }
-    },
+    }),
     P: {
       fresh: () => ({v: 1, ranks: {}}),
       rankOf: (state, key) => state && state.ranks && Object.hasOwn(state.ranks, key) ? state.ranks[key] : null

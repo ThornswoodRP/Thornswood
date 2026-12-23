@@ -1,6 +1,7 @@
 'use strict';
 const rows=require('../game/data/merchant-retrievals.json').sources;
 const evidence=require('./fixtures/merchant-retrieval-records.json');
+const standInEngine = require('./stand-in-engine');
 module.exports=function fixture() {
  const plugins=require('../game/data/npc-population.json').loadOrder.map(r=>r.name);
  const descs=new Map(),records=new Map(),objects=new Map();
@@ -22,5 +23,5 @@ module.exports=function fixture() {
   objects.set(id(row.reference),{baseDesc:row.base,isDisabled:false,locationalData:{cellOrWorldDesc:row.world,pos:row.position.slice()}});
  }
  objects.set(10,{locationalData:{cellOrWorldDesc:rows[0].world,pos:rows[0].position.slice()}});
- return {id,records,objects,mp:{getIdFromDesc:id,getDescFromId:n=>descs.get(n),lookupEspmRecordById:n=>records.get(n),get:(n,key)=>objects.get(n)?.[key]}};
+ return {id,records,objects,mp:standInEngine({getIdFromDesc:id,getDescFromId:n=>descs.get(n),lookupEspmRecordById:n=>records.get(n),get:(n,key)=>objects.get(n)?.[key]})};
 };

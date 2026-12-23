@@ -19,6 +19,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const SRC = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
@@ -74,7 +75,7 @@ function world(race, pack) {
   const calls = [];
   const lines = [];
   const copy = v => v === undefined ? v : JSON.parse(JSON.stringify(v));
-  const mp = {
+  const mp = standInEngine({
     get(id, key) { return copy((props[id] || {})[key]); },
     set(id, key, value) { (props[id] = props[id] || {})[key] = copy(value); calls.push('set ' + key); },
     getDescFromId(id) { return id.toString(16) + ':Thornswood'; },
@@ -82,7 +83,7 @@ function world(race, pack) {
       calls.push([kind, cls, name, self.desc, args[0] && args[0].desc, args[1], args[2]].join(' '));
       return null;
     }
-  };
+  });
   const make = new Function('mp', 'log', 'idOf', 'SHIFT', 'RIEKLING_SHIFT', 'raceOf',
     rieklingSrc + '\n' + giveShiftSrc + '\nreturn giveShift;');
   const give = make(mp, (...a) => lines.push(a.join(' ')), d => IDS[d] || 0,

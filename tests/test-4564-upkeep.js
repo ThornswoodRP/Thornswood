@@ -26,10 +26,10 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const gm = require('./gamemode-tables.js').joined(read(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js')));
-const skills = read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-skills.js'));
 let pass = 0, fail = 0;
 function yes(what, cond) {
   if (cond) { pass++; console.log('PASS  ' + what); } else { fail++; console.log('FAIL  ' + what); }
@@ -113,7 +113,7 @@ PEOPLE.forEach(function (p) {
 refs[BED] = { worldOrCellDesc: HOUSE, pos: [50, 0, 0] };
 const told = [];
 function makeMp() {
-  return {
+  return standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return PEOPLE.map(function (p) { return p.a; }); }
@@ -128,7 +128,7 @@ function makeMp() {
     getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
     lookupEspmRecordById: function () { return null; },
     getNeighborsByPosition: function () { return []; }
-  };
+  });
 }
 let box = null;
 function makeBlock() {
@@ -293,38 +293,20 @@ W = makeBlock();
 yes('E3 read back after a restart', claim().by === BOB.pid && until() === mended);
 
 // ------------------------------------------------- F. the property page and its buttons
-const parts = ['function upkeepHours(h) {', 'function drawUpkeep(card, r) {'].map(function (f) { return liftFrom(skills, f, '  '); });
-yes('F1 the property page draws the upkeep', parts.every(Boolean) && /if \(r\.mine\) drawUpkeep\(card, r\);/.test(skills));
-if (parts.every(Boolean)) {
-  function node(tag, cls, text) {
-    return { tag: tag, className: cls || '', textContent: text || '', kids: [], title: '', onclick: null,
-             appendChild: function (k) { this.kids.push(k); return k; } };
-  }
-  function text(n) { return [n.textContent].concat(n.kids.map(text)).join(' '); }
-  function buttons(n) { return (n.onclick ? [n] : []).concat.apply(n.onclick ? [n] : [], n.kids.map(buttons)); }
-  const sent = [];
-  const draw = new Function('el', 'window', parts.join('\n') + '\nreturn drawUpkeep;')(
-    node, { thornswoodNet: { say: function (s) { sent.push(s); } } });
-  const kept = node('div', 'card');
-  draw(kept, { name: 'Breezehome', mine: true, b: HOUSE, upkeep: { missed: false, asks: false, hours: 100, wood: 2, mendSeconds: 60 } });
-  yes('F2 kept up, it says for how long and offers nothing to press', /Kept up for 4 days more\./.test(text(kept)) &&
-      buttons(kept).length === 0);
-  const asks = node('div', 'card');
-  draw(asks, { name: 'Breezehome', mine: true, b: HOUSE, upkeep: { missed: false, asks: true, hours: 30, wood: 2, mendSeconds: 60 } });
-  const bs = buttons(asks);
-  yes('F3 when it asks, Keep it up and Mend are there', /falls due in 1 day/.test(text(asks)) && bs.length === 2 &&
-      bs[0].textContent === 'Keep it up' && bs[1].textContent === 'Mend');
-  bs.forEach(function (b) { b.onclick({ stopPropagation: function () { } }); });
-  yes('F4 and they send the upkeep lines for that building', sent[0] === '/upkeep wood ' + HOUSE && sent[1] === '/upkeep mend ' + HOUSE);
-  const broke = node('div', 'card');
-  draw(broke, { name: 'Breezehome', mine: true, b: HOUSE, upkeep: { missed: true, asks: true, hours: 0, wood: 2, mendSeconds: 60 } });
-  yes('F5 in disrepair it says so, that the claim stays, and offers both', /In disrepair/.test(text(broke)) &&
-      /claim stays yours/.test(text(broke)) && buttons(broke).length === 2);
-  const busy = node('div', 'card');
-  draw(busy, { name: 'Breezehome', mine: true, b: HOUSE, upkeep: { missed: true, asks: true, hours: 0, wood: 2, mendSeconds: 60, mending: true } });
-  yes('F6 while mending it says to stay inside, and offers nothing to press twice', /stay inside/.test(text(busy)) &&
-      buttons(busy).length === 0);
-  lines.push(text(kept), text(asks), text(broke), text(busy));
+{
+  const m = require('./fixtures/esc-pages')();
+  const page = function (upkeep) {
+    const all = m.show('skill-property', { property: [Object.assign({ name: 'Breezehome', mine: true, b: HOUSE, sleep: [] }, { upkeep: Object.assign({ wood: 2, mendSeconds: 60 }, upkeep) })] });
+    lines.push(all);
+    return all;
+  };
+  const offers = function () { return m.buttons().filter(function (b) { return /^Keep up|^Mend$/.test(b); }); };
+  yes('F2 kept up, it says for how long and offers nothing to press', /Upkeepkept up for 4 days/.test(page({ missed: false, asks: false, hours: 100 })) && offers().length === 0);
+  yes('F3 when it asks, Keep up and Mend are there', /Upkeepdue in 30 h/.test(page({ missed: false, asks: true, hours: 30 })) && offers().join('|') === 'Keep up, 2 firewood|Mend');
+  m.press('Keep up, 2 firewood'); m.press('Mend');
+  yes('F4 and they send the upkeep lines for that building', m.lines.slice(-2).join('|') === '/upkeep wood ' + HOUSE + '|/upkeep mend ' + HOUSE);
+  yes('F5 missed, it says so and offers both', /Upkeepmissed/.test(page({ missed: true, asks: true, hours: 0 })) && offers().length === 2);
+  yes('F6 while mending it says so, and offers nothing to press twice', /Upkeepmending now/.test(page({ missed: true, asks: true, hours: 0, mending: true })) && offers().length === 0);
 }
 
 // ------------------------------------------------- G. the writing

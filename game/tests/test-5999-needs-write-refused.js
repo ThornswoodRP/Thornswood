@@ -17,6 +17,7 @@
 const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
@@ -49,7 +50,7 @@ function rig() {
   const g = {};
   const types = {};
   types[ALE] = 'ALCH'; types[BREAD] = 'ALCH';
-  const Fake = {
+  const Fake = standInEngine({
     makeProperty: function () { },
     getDescFromId: function () { return ''; },
     lookupEspmRecordById: function (id) {
@@ -66,7 +67,7 @@ function rig() {
       if (!store[id]) { store[id] = {}; }
       store[id].v = JSON.parse(JSON.stringify(v));
     }
-  };
+  });
   const FakeDate = { now: function () { return clock.now; } };
   const fn = new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',

@@ -43,6 +43,7 @@ const os = require('os');
 const path = require('path');
 const siteFiles = require('../../tests/site-files');
 const hubPage = require('../../tests/fixtures/hub-page');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 const GM = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
@@ -128,7 +129,7 @@ const WORLD = {
 };
 function loadStaff() {
   const w = { said: [], logs: [], kicked: [], timeouts: [] };
-  const mp = {
+  const mp = standInEngine({
     get(id, key) {
       if (id === 0 && key === 'onlinePlayers') return Object.keys(WORLD).map(Number);
       const a = WORLD[id];
@@ -143,7 +144,7 @@ function loadStaff() {
     getServerSettings() { return { privDir: PRIV }; },
     getUserByActor(a) { return WORLD[a] ? 70 + WORLD[a].pid : -1; },
     kick(u) { w.kicked.push(u); }
-  };
+  });
   const g = {
     __thornswoodToProfile(pid, text) { w.said.push({ pid, text: String(text) }); },
     __thornswoodPassSeen: { passes: { 1001: { at: Date.now(), x: Date.now() + 600000 } } },
@@ -421,12 +422,12 @@ const modlog = () => { try { return fs.readFileSync(path.join(gameDir, 'for-bot'
         }
       };
       throw new Error('unexpected door module: ' + name);
-    }, {
+    }, standInEngine({
       writeFileWhole(file, content) {
         fs.writeFileSync(file, content, 'utf8');
         if (file === path.join(PRIV, 'allowed.json')) written = JSON.parse(content);
       }
-    }, () => 0, () => {}, { log() {} }, {});
+    }), () => 0, () => {}, { log() {} }, {});
     yes('the door writes the site\'s bans into allowed.json',
         await until(() => written) && expectedBans.some((ban) => ban.profiles.includes(7007)) &&
         JSON.stringify(written.bans) === JSON.stringify(expectedBans));

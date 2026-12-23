@@ -348,23 +348,53 @@ function isGame(baseDesc) {
   handed over a press, as many as the owner's yield for their rank. Nothing
   about what is in the list is written down here, so a plugin update that
   changes the fish changes what is caught.
+
+  THE SPIDER EGG SACS ARE THE HUNTER'S (#4649, Patrick's answer A on the
+  page, 22 December 2026). Recipes ask for Spider Egg, and no animal's death
+  item holds one: read on the box that day, a frostbite spider gives only its
+  venom and a treasure list. The eggs are in two containers spiders' lairs are
+  full of, TreasSpiderEggSac01 (3fa7d) and TreasSpiderWebSac (2066a, the web
+  sac with a meal in it), one Spider Egg each. A container in the world holds
+  nothing the world put there (dungeon-loot.md), so the sacs gave nothing.
+  Now a sac is the hunter's like a rack: one item, produce rather than a list,
+  at novice (the egg is 5 gold, a novice's price in the hunt table), on the
+  hanging game's wait. press is the word the press says when somebody stands
+  too far off.
+
+  THE SLEEPING TREE'S SAP IS THE GATHERER'S (#9760, Patrick's answer A on
+  the page, 22 December 2026). Five Apotheus pieces ask for Sleeping Tree
+  Sap, and nothing gave it. Read on the box that day: the sap
+  (MAG_DrugsSleepingTreeSap, aed90) comes off the spigot the giants of
+  Sleeping Tree Camp tapped into the tree, which Skyrim has twice, the
+  plant dunSleepingTreeCampSpigot (aed89) and the activator
+  dunSleepingTreeSapSpigot (e1fc1). The sap is food (game/data/food.json),
+  so the food rule keeps the spigot out of the gatherer's plant table, and
+  no other table named it: a press was nobody's (#3141). Now it is a
+  gatherer's spot at expert, on the hanging game's waits and yields.
 */
 var RACKS_BY_HAND = {
   '38a83:Dragonborn.esm':   { owner: 'hunter', rank: 'advanced', from: 'Horker', list: '3c6a8:Dragonborn.esm' },
   '17b9e1:WindhelmSSE.esp': { owner: 'fisher', rank: 'novice', from: 'catch', list: '19647b:WindhelmSSE.esp' },
   '17ba31:WindhelmSSE.esp': { owner: 'fisher', rank: 'novice', from: 'hanging catch', list: '19647b:WindhelmSSE.esp' },
-  '19648b:WindhelmSSE.esp': { owner: 'fisher', rank: 'novice', from: 'hanging catch', list: '19647b:WindhelmSSE.esp' }
+  '19648b:WindhelmSSE.esp': { owner: 'fisher', rank: 'novice', from: 'hanging catch', list: '19647b:WindhelmSSE.esp' },
+  '3fa7d:Skyrim.esm':       { owner: 'hunter', rank: 'novice', from: 'spider egg sac', press: 'egg sac', produce: '9151b:Skyrim.esm', name: 'Spider Egg' },
+  '2066a:Skyrim.esm':       { owner: 'hunter', rank: 'novice', from: 'web sac', press: 'web sac', produce: '9151b:Skyrim.esm', name: 'Spider Egg' },
+  'aed89:Skyrim.esm':       { owner: 'gatherer', rank: 'expert', from: 'sap spigot', press: 'spigot', produce: 'aed90:Skyrim.esm', name: 'Sleeping Tree Sap' },
+  'e1fc1:Skyrim.esm':       { owner: 'gatherer', rank: 'expert', from: 'sap spigot', press: 'spigot', produce: 'aed90:Skyrim.esm', name: 'Sleeping Tree Sap' }
 };
 
 /*
-  The two owners a rack can have, and what each one's gate, ladder, waits and
+  The owners a rack can have, and what each one's gate, ladder, waits and
   yields are. The hunter's are the hanging game's (GAME_TUNING) and the fisher's
   are the water's (FISH_TUNING), so a catch on a rack waits and pays what the
-  same rank of water does.
+  same rank of water does. The gatherer's spigot (#9760) is a rank above the
+  plants, so it takes the ranked waits of the hanging game rather than a
+  plant's flat ten minutes.
 */
 var RACK_OWNERS = {
   hunter: { verb: 'loot', ladder: 'hunter', word: 'Hunter', tuning: function () { return GAME_TUNING; } },
-  fisher: { verb: 'fish', ladder: 'fisher', word: 'Fisher', tuning: function () { return FISH_TUNING; } }
+  fisher: { verb: 'fish', ladder: 'fisher', word: 'Fisher', tuning: function () { return FISH_TUNING; } },
+  gatherer: { verb: 'harvest', ladder: 'gatherer', word: 'Gatherer', tuning: function () { return GAME_TUNING; } }
 };
 
 /** The row and its owner for a rack base, or null. The generated hanging game
@@ -636,7 +666,9 @@ var WORLD_PRODUCE_NOBODY = {
   'd8e80:Skyrim.esm': NOT_A_HARVEST,
   'd8e8a:Skyrim.esm': NOT_A_HARVEST,
   'd8e8b:Skyrim.esm': NOT_A_HARVEST,
-  'd8e8c:Skyrim.esm': NOT_A_HARVEST
+  'd8e8c:Skyrim.esm': NOT_A_HARVEST,
+  // The fishing plugin's one purse (#9902), in Solitude.
+  'e62:ccBGSSSE001-Fish.esm': NOT_A_HARVEST
 };
 
 var unownedProduceSeen = {};
@@ -1695,7 +1727,7 @@ function game(actorId, refrId, baseDesc) {
   const hung = rack.row;
   const who = rack.owner;
   const tuning = who.tuning();
-  if(!withinResourceReach(actorId,refrId)) return 'Come closer to this rack.';
+  if(!withinResourceReach(actorId,refrId)) return 'Come closer to this ' + (hung.press || 'rack') + '.';
   const stock=globalThis.__thornswoodResourceStock;
   if(!stock) return 'This rack is unavailable for now.';
 
@@ -2527,6 +2559,9 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
       }
       return false;
     }
+    // The board in a group's hall (office.ts), which anybody may read.
+    const hallOffice = globalThis.__thornswoodOffice;
+    if (hallOffice && hallOffice.readBoard(refrId, casterRefrId)) return false;
   } catch (eBoard) {
     log('the board or box at', Number(refrId).toString(16), 'threw:', eBoard);
   }
@@ -2950,6 +2985,10 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
       E on a driver or guild trader opens its authoritative panel.
       A press on anything else falls through, the same as before.
     */
+    // Somebody a staff-written quest sends people to, or the NPC staff are
+    // picking for one (written-quests.ts). The press goes on, unless it picked.
+    const written = globalThis.__thornswoodStaffQuests;
+    if (written && written.press(casterRefrId, refrId)) return false;
     const rides = globalThis.__thornswoodCarriages;
     if (rides && rides.activate && rides.activate(casterRefrId, refrId, baseDesc, function(line) {
       notify(casterRefrId, line);

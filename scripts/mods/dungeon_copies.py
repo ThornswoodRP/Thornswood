@@ -29,9 +29,13 @@ would stand outside its hold (#3150). The last plugin switches those off in
 the original, and in this plugin a copy of one would be our own placement,
 which stops it (#9651: every content build stopped on the first one once the
 copies reached main). The plugin's masters are
-those five in their order, which is every master's own order of them, so a
-form id copied from any of them means the same record here and is kept as it
-is. Only a form id that names a room, a placed thing or a navmesh of the same
+those five in their order. Dragonborn.esm and HearthFires.esm name only
+Skyrim.esm and Update.esm, so each calls its own records 02, which is
+Dawnguard.esm's number here: a record of theirs is read in this plugin's
+numbering (own_pairs), and a form id of the rest means the same record here
+and is kept as it is (#9928, Kolbjorn Barrow, the first place of
+Dragonborn's). Of the ids as read, only a form id that names a room, a
+placed thing or a navmesh of the same
 place is moved to its copy: the doors between rooms lead between the copy's
 rooms, a lever opens the copy's gate, a navmesh's door is the copy's door. The
 door out of the first room still leads to the world door, so leaving a copy
@@ -145,7 +149,8 @@ outside() gives it with the things taken out.
 WHAT STOPS IT. An actor whose base no pattern of the table names, a table
 base that is not an actor of the masters, a copied placed thing that names a
 hold-only one left out, a placed thing with a subrecord this does not know, a known
-subrecord of a size it does not know, or any other subrecord holding the form
+subrecord of a size it does not know, a navmesh to copy from a master whose
+numbers are not this plugin's, or any other subrecord holding the form
 id of something in the same place (it would be left naming the original), a
 navmesh or an info entry that does not read back to its own length, and a copy
 that runs past its share of ids.
@@ -206,10 +211,17 @@ def load(path=TABLE):
 
 def plan(table, fid_of, own_index):
     """Every copy the table asks for, in order: (place, tier, first id, {original
-    cell: copy cell}), with the ids checked against copyIds."""
+    cell: copy cell}), with the ids checked against copyIds.
+
+    A copy's ids are its own for good. Each copy starts on one of copyIds'
+    slots (first, then every step after it), and no two share one, but the
+    slots need not follow the table's order: a tier added to a place that
+    already has copies takes the next free slot, so no copy already made, and
+    nothing a world saved inside one, moves, and a row stands where it
+    belongs in the table (#9587)."""
     first = int(table['copyIds']['first'], 16)
     step = int(table['copyIds']['step'], 16)
-    out, n = [], 0
+    out, slots = [], {}
     for place in table['places']:
         tiers = place['tiers']
         if tiers != sorted(set(tiers)) or not all(t in (1, 2, 3, 4, 5) for t in tiers):
@@ -217,12 +229,19 @@ def plan(table, fid_of, own_index):
         if set(place.get('copies', {})) != {str(t) for t in tiers[1:]}:
             raise ValueError('%s has a copy for each tier but its lowest: %r'
                              % (place['name'], sorted(place.get('copies', {}))))
+        if len(place['cells']) > step:
+            raise ValueError('%s has %d rooms, more than one copy\'s %d ids' % (place['name'], len(place['cells']), step))
         for t in tiers[1:]:
             copy = place['copies'][str(t)]
-            at = first + n * step
-            if int(copy['first'], 16) != at:
-                raise ValueError('%s tier %d starts at %s, and copy %d starts at %x'
-                                 % (place['name'], t, copy['first'], n, at))
+            at = int(copy['first'], 16)
+            slot, off = divmod(at - first, step)
+            if at < first or off:
+                raise ValueError('%s tier %d starts at %s, which is not a copy slot (%x and every %x after it)'
+                                 % (place['name'], t, copy['first'], first, step))
+            if slot in slots:
+                raise ValueError('%s tier %d starts at %s, the slot %s tier %d already has'
+                                 % ((place['name'], t, copy['first']) + slots[slot]))
+            slots[slot] = (place['name'], t)
             cells = collections.OrderedDict()
             if list(copy['cells']) != place['cells']:
                 raise ValueError('%s tier %d does not copy its rooms in the order cells has them' % (place['name'], t))
@@ -232,8 +251,15 @@ def plan(table, fid_of, own_index):
                                      % (place['name'], t, c, copy['cells'][c], at + i))
                 cells[fid_of(c)] = fid_of(copy['cells'][c])
             out.append((place, t, at, step, cells))
-            n += 1
     return out
+
+
+def end(table):
+    """The first object id past every copy slot the table uses."""
+    first = int(table['copyIds']['first'], 16)
+    step = int(table['copyIds']['step'], 16)
+    tops = [int(c['first'], 16) + step for p in table['places'] for c in p.get('copies', {}).values()]
+    return max(tops) if tops else first
 
 
 def subrecords(data):
@@ -266,6 +292,24 @@ def pack(pairs):
     return b''.join(out)
 
 
+def lines_up(src, names):
+    """Whether the ids src writes are this plugin's own: its masters and then
+    itself are the first of names, this plugin's masters, in their order."""
+    return [m.lower() for m in src.masters] + [src.name.lower()] == names[:len(src.masters) + 1]
+
+
+def own_pairs(last, src, e, names, what):
+    """A placed thing's or actor's subrecords with every form id in this
+    plugin's numbering, moved as the last plugin moves the ones it copies
+    where the master's own numbers are not this plugin's."""
+    pairs = subrecords(src.data(e))
+    if lines_up(src, names):
+        return pairs
+    rn = last.Renumber()
+    rn.masters = names
+    return last.copy_record(src, e, rn, None, what, pairs)
+
+
 def names_any(b, moved):
     """Whether any four bytes on a four byte boundary are a form id that moves."""
     n = len(b) // 4
@@ -282,7 +326,7 @@ class Walked(object):
 
     def __init__(self, last, masters_dir, plugin_masters, worlds=()):
         names = [m.lower() for m in plugin_masters]
-        self.names = names
+        self.last, self.names = last, names
         self.cells, self.refs, self.navms, self.nvmi, self.tels, self.npcs = {}, {}, {}, {}, {}, {}
         # A WORLDSPACE ROOM (at the top): the worldspaces among the table's rooms (worlds,
         # any of which may name no worldspace and is then not one), each with
@@ -378,7 +422,7 @@ class Walked(object):
                 continue
             world = struct.unpack_from('<I', nv, 8)[0]
             if world == 0:
-                cell = struct.unpack_from('<I', nv, 12)[0]
+                cell = self.ours(src, struct.unpack_from('<I', nv, 12)[0])
             else:
                 # An exterior navmesh names its worldspace's own numbering and
                 # its cell's grid, y then x (measured on the Labyrinthian
@@ -409,6 +453,10 @@ class Walked(object):
         if world is not None:
             return world
         return cell if self.interior(cell) else None
+
+    def pairs(self, src, e):
+        """own_pairs of one of the placed things here."""
+        return own_pairs(self.last, src, e, self.names, '%s %s %x' % (src.name, e.tag.decode(), e.fid))
 
     def interior(self, cell):
         got = self.cells.get(cell)
@@ -613,7 +661,7 @@ def standing_in(w, cells):
             if f not in w.refs:
                 continue
             src, e, _, _ = w.refs[f]
-            kinds = types_of(subrecords(src.data(e)))
+            kinds = types_of(w.pairs(src, e))
             if e.tag == b'REFR' and BOSS_CHEST_TYPE in kinds:
                 chest = True
             if e.tag == b'ACHR' and BOSS_TYPE in kinds:
@@ -623,10 +671,10 @@ def standing_in(w, cells):
     return out
 
 
-def override_ref(src, e, cast, what, switch_on, fid=None):
+def override_ref(w, src, e, cast, what, switch_on, fid=None):
     """A record of the place as Skyrim has it, as its tier has it: (flags,
     data) when the tier changes it, or None."""
-    pairs = subrecords(src.data(e))
+    pairs = w.pairs(src, e)
     flags = e.flags & ~COMPRESSED
     out, to = cast.adjust(e.tag, flags, list(pairs), what, switch_on, fid)
     if out == pairs and to == flags:
@@ -715,11 +763,11 @@ def kept_off(last, w, policy):
     return out
 
 
-def names_left_out(src, e, off, last):
+def names_left_out(w, src, e, off, last):
     """The placed things left out (off) that e names, by any field that names
     a placed thing or in its scripts."""
     got = []
-    for t, b in subrecords(src.data(e)):
+    for t, b in w.pairs(src, e):
         if t in REF_FIELDS:
             size, offsets = REF_FIELDS[t]
             got += [struct.unpack_from('<I', b, at + o)[0] for at in range(0, len(b) - size + 1, size)
@@ -729,9 +777,9 @@ def names_left_out(src, e, off, last):
     return sorted({f for f in got if f in off})
 
 
-def copy_ref(src, e, tier, moved, what, last, cast=None, switch_on=False, fid=None):
+def copy_ref(w, src, e, tier, moved, what, last, cast=None, switch_on=False, fid=None):
     out = []
-    for t, b in subrecords(src.data(e)):
+    for t, b in w.pairs(src, e):
         if t in REF_FIELDS:
             size, offsets = REF_FIELDS[t]
             if len(b) % size:
@@ -918,7 +966,7 @@ def originals(table, w, fid_of, cell_records, worlds_out=None):
         kids = collections.defaultdict(list)
         for f in sorted(f for c in inside for f in w.by_cell[c] if f in w.refs):
             src, e, cell, child = w.refs[f]
-            got = override_ref(src, e, cast, '%s tier %d %s %x' % (place['name'], tier, e.tag.decode(), f), f in on, f)
+            got = override_ref(w, src, e, cast, '%s tier %d %s %x' % (place['name'], tier, e.tag.decode(), f), f in on, f)
             if got:
                 kids[cell].append((f, e.tag, got[0], got[1], child == 8))
         rooms += [(c, kids[c]) for c in cells if c not in w.worlds and kids[c]]
@@ -984,7 +1032,7 @@ def outside(last, masters_dir, plugin_masters, fid_of, table=None):
         src, e, world, cell, persistent = got
         if world is None:
             raise ValueError('%s names %s outside, which stands in a room' % (place, desc))
-        pairs = list(subrecords(src.data(e)))
+        pairs = own_pairs(last, src, e, names, desc)
         if how == 'out':
             flags = (e.flags & ~COMPRESSED) | INITIALLY_DISABLED
         elif how == 'open':
@@ -1037,7 +1085,7 @@ def copied(w, table, place, tier, moved, refs, cellmap, fid_of, last, what):
     out = []
     for f in refs:
         src, e, cell, child = w.refs[f]
-        data, flags = copy_ref(src, e, tier, moved, '%s %s %x' % (what, e.tag.decode(), f), last, cast, f in on, f)
+        data, flags = copy_ref(w, src, e, tier, moved, '%s %s %x' % (what, e.tag.decode(), f), last, cast, f in on, f)
         out.append((f, e.tag, cell, child, flags, data))
     return out
 
@@ -1081,7 +1129,7 @@ def ref_map(last, masters_dir, plugin_masters, own_index, fid_of, table=None, po
         keep, written = {}, {}
         for f, tag, _, _, _, data in copied(w, table, place, tier, moved, refs, cellmap, fid_of, last, what):
             src, e, _, _ = w.refs[f]
-            base = dict(subrecords(src.data(e))).get(b'NAME')
+            base = dict(w.pairs(src, e)).get(b'NAME')
             if tag != b'ACHR' and not (base is not None and len(base) == 4 and struct.unpack_from('<I', base)[0] in conts):
                 continue
             keep[f] = moved[f]
@@ -1163,7 +1211,7 @@ def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, ta
             # soul gem pedestals and a script in Pinewatch). A hold-only plant
             # or ore left out of a copy may stand in the original, so a copy
             # naming one stops it.
-            named = [x for x in names_left_out(src, e, off, last) if off[x][0] == 'hold']
+            named = [x for x in names_left_out(w, src, e, off, last) if off[x][0] == 'hold']
             if named:
                 raise ValueError('%s %x names %s, which this leaves out of the copy (%s), so its copy would '
                                  'name the original' % (what, f, ', '.join('%x' % x for x in named),
@@ -1171,6 +1219,9 @@ def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, ta
         kids = collections.defaultdict(list)
         for f in navms:
             src, e = w.navms[f]
+            if not lines_up(src, w.names):
+                raise ValueError('%s navmesh %x is %s\'s, whose numbers are not this plugin\'s, and this does '
+                                 'not move a navmesh\'s' % (what, f, src.name))
             pairs = []
             for t, b in subrecords(src.data(e)):
                 if t != b'NVNM':

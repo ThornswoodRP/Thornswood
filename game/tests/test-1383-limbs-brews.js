@@ -16,6 +16,7 @@
 // broken limbs block out of thornswood-front.js, over fakes. Read only.
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const src = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8')).split(CR).join('');
@@ -65,7 +66,7 @@ function rig() {
   const M = Object.create(Math);
   M.random = function () { return dice.next.length ? dice.next.shift() : 0.999; };
   const made = {};
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function (name, opts) { made[name] = opts; },
     getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
     get: function (id, key) { if (id === 0 && key === 'onlinePlayers') { return Object.keys(extra).map(Number); }
@@ -80,7 +81,7 @@ function rig() {
     },
     set: function (id, key, v) { if (!props[id]) { props[id] = {}; } props[id][key] = JSON.parse(JSON.stringify(v)); },
     callPapyrusFunction: function () { }
-  };
+  });
   const D = { now: function () { return clock.now; } };
   const common = ['globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
                   'guard', 'notify', 'say', 'Math', 'idOf'];

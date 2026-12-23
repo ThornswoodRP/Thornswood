@@ -7,19 +7,32 @@ magic school. [Six trades in each hold](merchant-expansion.md) records that
 contract and the implementation order. The tables below describe the older
 authored work; they are no longer a restriction against adding quests.
 
-Guild work offered by each trader has Offered and Taken tabs. Completed work shows its live return wait. Leaving work starts a configurable wait (one hour by default); any longer supply interval or outstanding-goods obligation is still enforced. Admins can set each kill reward for new takers or current takers through Staff Rules, Quests. New payments are minted when work is verified, within the existing shared account allowance for expanded work.
+Guild work offered by each trader has Offered and Taken tabs. Completed work shows its live return wait. Leaving work starts a configurable wait (one hour by default); any longer supply interval or outstanding-goods obligation is still enforced. Staff set each kill reward, the wait, and which quests are offered on [the Quests page](#quests-staff-write). New payments are minted when work is verified, within the existing shared account allowance for expanded work.
 The expanded roster and quest catalogue are not released yet.
 
-Quests this server runs. Papyrus quests do not run, so a vanilla
+Quests this server runs. The vanilla quests are stopped, so a vanilla
 quest journal does not open. The offer, the turn-in, and the unlock
 are the server's. The vanilla quests themselves, and the gate, door and
 arrival talk in them, are stopped from starting in each person's game by
 `Thornswood-Last.esp` (#2468), except the creature voices; so are the
 collection's own mod quests with that kind of talk
-(`game/data/last-plugin-policy.json`).
+(`game/data/last-plugin-policy.json`), and every other mod quest with a
+spoken line, found in the mods' records on each content build (#9995).
+
+The server runs the scripts of a game quest too, since the engine
+change of 7 December 2026 (#8191, #8192): the quest's own, its
+aliases' and its stage pieces. It runs them for a quest that starts
+with the game, for one a script on the server starts, and for one that
+was running when the server last saved. With the vanilla quests
+stopped, that leaves the creature voices and the collection's mod
+quests that start with the game and are not stopped. Dialogue, scenes,
+packages and perks run nothing on the server. Which scripts it can run
+is `records/papyrus-events.json`, and the crime table
+([People who are not people](npcs.md)) judges each quest piece by the
+quest it belongs to (#8866).
 
 A trader of that hold's [Merchant's Guild](merchants-guild.md) gives
-them. Staff do not. A supply quest comes from any trader who buys the
+them, the ones [staff write](#quests-staff-write) included. A supply quest comes from any trader who buys the
 goods. Each scarce and scene quest in the tables below has one trader,
 named in its Trader column, and no other trader offers it, not one of
 the same trade and not another in the same hold.
@@ -33,6 +46,15 @@ not run.
 A new character's first errand, from the Cook of the town they start in, is
 not one of these. It pays nothing and moves no goods, and it is on
 [Creation](creation.md), under The first steps (#3166).
+
+## Contents
+
+- [What they are for](#what-they-are-for)
+- [Quests staff write](#quests-staff-write)
+- [Dungeon work](#dungeon-work)
+- [Who may take one](#who-may-take-one)
+- [The cooldown](#the-cooldown)
+- [Where this is](#where-this-is)
 
 ## What they are for
 
@@ -65,7 +87,7 @@ heart stone are one place each, a building: ebony is Raven Rock Mine,
 stalhrim and emerald are Kolbjorn Barrow, heart stone is Coldcinder
 Cave, ruby is White Ridge Sanctum, sapphire and amethyst are
 Highpoint Tower, garnet is Fort Frostmoth, and diamond is White Ridge
-Barrow. A garnet or diamond swing gives the flawless gem one time in
+Barrow. A swing at a gem's place gives the flawless gem one time in
 five. Every vein of that seam inside the building is the
 place, and the same seam anywhere else stays shut. The trader's quest
 opens it and the cooldown below shuts it again. Nothing else opens
@@ -118,7 +140,7 @@ case, not a letter a person wrote.
 | A sabre cat | You kill a sabre cat in the place they name. | 40 | 6 hours | Eastmarch Tailor |
 | The camp | You kill three different bandits in the camp they name. | 45 | 6 hours | Whiterun Smith |
 | A bear | You kill a bear in the place they name. | 50 | 8 hours | Rift Tailor |
-| The barrow | You kill a draugr in the barrow they name. | 60 | 10 hours | Falkreath Smith |
+| The barrow | You kill a skeleton in the barrow they name. | 60 | 10 hours | Falkreath Smith |
 | A giant | You kill a giant in this hold. | 100 | 18 hours | Whiterun Smith |
 
 A retrieval is one item. It is not a craft, not food, not ore, and
@@ -134,6 +156,106 @@ from anywhere else is not the item. A dragon is not on this list.
 A richer deed waits longer. Another scene can be added the same
 way: a retrieval, or a kill the server can check, a set amount of
 gold, and its own cooldown. It still does not buy goods.
+
+## Quests staff write
+
+Gamemasters and Loremasters write quests in the game, on Esc, Staff,
+Content, Quests (Patrick, 21 Dec 2026). The page lists every guild quest.
+A quest has a name, a text, the guild trader who gives it, who it is for,
+up to 12 steps done in order, a reward and the hours before the same
+person may take it again. The steps are:
+
+| Step | It is done when |
+| --- | --- |
+| Talk to | they press E on that NPC |
+| Bring | they hand over the goods: to the trader who gave it, in the trader's window, or to the NPC an earlier "Send to another NPC" step named, with E |
+| Go to | they are inside the place, or within about 30 m of it outdoors |
+| Kill | that many of the creature died, anywhere or at the place the last "Go to" step named |
+| Send to another NPC | they press E on that NPC, who has the quest from then on |
+| Use an item | they eat, drink or read it |
+| Wait a time | the time has passed, up to 7 days |
+
+An NPC is chosen from the traders or picked by looking: the menu shuts,
+and the next NPC staff press E on is the one. A kill step offers only
+creatures the world keeps, each by name, and "Any" of a kind such as
+bandits or wolves. "Where I stand" marks the spot under the staff
+member's feet.
+
+The last step pays. The gold is made new and never comes out of a purse,
+and up to 8 kinds of item can go with it, 1 to 1,000 of each. A quest whose rewards
+are worth over 1,000 gold, in gold or items, is saved but offered to
+nobody until a Council member says yes on the page, and a changed reward
+over that waits again. An item counts for the gold in its own Skyrim
+record. That number is only this check's yardstick and is never shown.
+
+Whoever takes a quest keeps it as it was that day: staff changing it, or
+deleting it, changes it for who takes it next. The one exception is the
+reward of a kill quest while Kill rewards says "Everyone, live". The
+switch at the top stops every guild quest being offered, and each quest
+has its own; whoever holds one finishes it.
+
+A party's kill counts for everybody in the party who took the quest and
+is near: in the same place, within 4,096 units (about 60 m) of the body.
+That holds for the kill quests in the game's files too.
+
+"Test it on me" runs the quest on the staff member, saved or not. Nothing
+is taken, a wait passes at once, and nothing is paid.
+
+What somebody holds is on their Quests page, with the step they are on,
+and can be marked on the map and the compass when the quest and the step
+say so. A mark goes on to the next step's place. A finished one is listed
+there for thirty days, the newest twenty.
+
+The quests are in `staff-quests.json` in the server's private folder. A
+file that cannot be read offers none of them and is never written over.
+What each person holds is on their character, with their pack in one
+save. The engine is `game/gamemode/written-quests.ts`, the page's half on
+the server `game/gamemode/staff-quests.ts`, and the page
+`game/ui/thornswood-menu-quest-editor.js`.
+
+## Dungeon work
+
+From tier 3 up a dungeon has work from the guild (Patrick, 6 December
+2026: tier 3 is the first tier with quest lines, short ones like
+fetching something, and tier 4 has bigger storied ones, some needing a
+key, a clue or an earlier quest to get in). A trader of the guild gives
+it, as any other work, and no new kind of NPC is added. Each is done
+once per account, for a set gold, and turned in to the trader who gave
+it. The work is done when the character opens the end chest the work
+names, in that tier, while holding it. From tier 2 up an end chest stays
+shut until its room's boss is beaten ([Dungeon loot](dungeon-loot.md)),
+so opening it is beating the place. A chest that is still resting counts
+too; only its pay waits.
+
+| Work | Trader | Where | Gold |
+| --- | --- | --- | --- |
+| The carving in the sanctum | Whiterun Enchanter | Bleak Falls Barrow, tier 3: the end chest in the sanctum | 60 |
+| The deep barrow | Whiterun Enchanter | Bleak Falls Barrow, tier 4: the end chest in the sanctum | 150 |
+
+The deep barrow follows the carving. It is not offered before the carving
+is finished on the account, and the door of Bleak Falls Barrow refuses
+tier 4 until then, saying which work comes first. The carving is the way
+in.
+
+### The Golden Claw
+
+The claw door before the sanctum of Bleak Falls Barrow opens only for
+somebody carrying the Golden Claw ([Dungeon loot](dungeon-loot.md)), at
+every tier. In Skyrim the claw came from Arvel the Swift, who is cut
+here. Patrick, 10 December 2026: "have it be one of the Merchant's Guild
+Quests ... one of the warrior quests, and you can only get one claw per
+character, and then non-warriors could buy it so they can do that dungeon
+as well". Buying is from a person (Patrick, 13 December 2026): a trader
+never sells a claw from its own stock, only one somebody sold it, at the
+hold's price book like any other good.
+
+| Work | Trader | Who | What it asks | Pays |
+| --- | --- | --- | --- | --- |
+| The Golden Claw | Whiterun Smith (Adrianne, Warmaiden's) | Novice Warrior and up | Defeat three of anything in Bleak Falls Barrow's halls above the sanctum, at any tier | 20 gold and the Golden Claw |
+
+Unlike the other lessons, it is once per character, not once per
+account, so each of a person's characters can earn its own. A character
+that has done it, or carries a claw, is not offered it.
 
 ## Who may take one
 
@@ -200,8 +322,7 @@ over them and their quest steps are refused until it is put right.
 The remaining scarce places and scene objects have been selected in
 [Custom quest places](quest-locations.md), with exact source references,
 counts, cooldowns and the distinction between existing sources and the
-dedicated markers now authored in Content. The existing Farmer orchard interaction is bound in source; availability still requires the merged sections to be delivered. A dragon is not a bounty. Papyrus
-quests do not run.
+dedicated markers now authored in Content. The existing Farmer orchard interaction is bound in source; availability still requires the merged sections to be delivered. A dragon is not a bounty.
 
 The [crimson work](merchant-crimson-work.md) now connects its eight existing Blackreach plants to the Winterhold Alchemist, using the original Gatherer rules, shared ten-minute returns, ask 3/cap 8 and 12-hour personal rest. No orchard planting or cultivation mechanics are included. Source activation still requires a release.
 

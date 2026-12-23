@@ -8,7 +8,7 @@ not a haul and it is not the Merchant's Guild. Those are
 
 ## How it starts
 
-Look at them and press H, or press Trade beside them under Near you
+Look at them and press H, or press Trade beside them on the Online page
 in the Esc menu. A prompt appears on their screen with Accept and
 Refuse, the same prompt a friend request uses. Nobody types a command
 to offer or to answer. The offer stands for 45 seconds.
@@ -49,17 +49,16 @@ it, as in Steel Dagger (enchanted), and an enchanted dagger never reads
 the same as a plain one. The same piece held more than once is one
 line with its count, whether or not one of them is worn.
 
-Select an available piece, enter a quantity, then press Add. Double-click
-an available piece to add one directly. An empty quantity sends one. A
+Beside an available piece, enter a quantity and press Add, or press Add 1,
+Add 5, Add 10 or All. An empty quantity sends one. A
 line that is fully offered, an assigned quest item, or an item beyond the
 offer limit remains in the pack with the reason it cannot be offered.
-In your offer, Remove takes the entire line back. Take takes the entered
-quantity, and Take 1 takes one. The other person's offer has the same
-shape and a Details button for each piece. Gold shows what is available,
-Set for the typed amount, Max for all held gold, and None.
+In your offer, Take back takes the entire line back. Take takes the entered
+quantity, and Take 1 takes one. Gold shows what you carry,
+Set for the typed amount, All for all held gold, and None.
 
 Unsent gold amounts and row counts stay in their boxes through updates
-to the same trade, with the editing cursor kept in place. Set, Max and
+to the same trade, with the editing cursor kept in place. Set, All and
 None submit the amount; later server views show what is actually offered,
 including after a refusal. Closing the trade or starting another one
 clears its drafts, search and category. A draft never carries to another
@@ -73,7 +72,7 @@ sees it on the table under the same name. You cannot put up more gold
 than you are holding. Each side can put up 48 lines. A person uses
 the buttons; nobody types a command for any of it.
 
-Both press Accept trade. Acceptance applies only to the offer shown when it was pressed.
+Both press Agree. Agreement applies only to the offer shown when it was pressed.
 If a change crosses that press, the window is refreshed and you are asked to
 read both piles and press Agree again. A change to the company's payout in
 a sale also asks both of you to read the trade again. Any change to either pile clears both
@@ -82,7 +81,7 @@ acceptance status. A one-sided offer displays a gift warning in the same
 window. One side does not get to swap a sword for a worse one
 after the other has already agreed.
 
-Cancel trade, or Escape, ends it. Nothing has moved until both have
+Walk away, or Escape, ends it. Nothing has moved until both have
 confirmed.
 
 A thing crosses as it is, and it is the piece that was put up, never
@@ -93,7 +92,7 @@ had, and so does everything the other person was already holding. A
 piece you were wearing arrives in their pack, not on them.
 
 If neither person changes a pile or newly agrees for 3 minutes, it
-ends. The header displays the remaining time. A newly accepted approval restarts that full wait. Pressing Accept trade again
+ends. The header displays the remaining time. A newly accepted approval restarts that full wait. Pressing Agree again
 after already agreeing, a refused approval, or just refreshing the
 window does not restart it. The idle check is every 2 seconds, and an
 approval cannot revive a trade after its wait has elapsed. When either
@@ -117,6 +116,14 @@ trade is the company buying: what the other person puts up leaves
 Skyrim instead of crossing, and the gold the worker puts up is the
 price. Both see the split before they agree. Pressing it again makes
 it an ordinary trade. Either way both confirmations are cleared.
+
+## Staff watching
+
+Somebody on staff who may read the trade log can open a trade two people
+are in, with `/watchtrade <person>`. They see both piles and
+who has agreed as it changes, and can touch none of it. It closes with the
+trade. The two are not told, and every watch is one line on the staff
+record with both names (Patrick, 21 Dec).
 
 ## Where this is
 

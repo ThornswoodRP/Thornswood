@@ -39,6 +39,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
@@ -120,7 +121,7 @@ function world() {
 }
 
 function load(w) {
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return w.online.slice(); }
       if (key === 'profileId') { return w.pid[id]; }
@@ -134,7 +135,7 @@ function load(w) {
     makeProperty: function () { },
     callPapyrusFunction: function () { },
     getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; }
-  };
+  });
   const http = {
     request: function (opts, cb) {
       const req = {
@@ -211,7 +212,7 @@ function load(w) {
   // its own, as in test-3149-rank-unlock-line.js, beside the recipe table.
   const charStore = {};
   const charBox = {
-    mp: {
+    mp: standInEngine({
       makeProperty: function () { },
       get: function (id, key) {
         if (key === 'profileId') { return 1000 + (id & 0xff); }
@@ -220,7 +221,7 @@ function load(w) {
       },
       set: function (id, key, value) { (charStore[id] = charStore[id] || {})[key] = JSON.stringify(value); },
       getDescFromId: function (n) { return 'unknown' + n + ':Nowhere.esp'; }
-    },
+    }),
     JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, Math: Math, Date: Date,
     console: { log: function () { }, error: function () { } },
     guard: function (name, fn) { return fn; },

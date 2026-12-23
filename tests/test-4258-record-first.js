@@ -43,6 +43,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const stackMark = require('./fixtures/stack-mark');
+const standInEngine = require('./stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
 const gm = fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
@@ -101,7 +103,7 @@ function engine() {
 }
 function mpOf(e) {
   const where = { profileId: ALICE.pid, appearance: { name: ALICE.name }, worldOrCellDesc: '3c:Skyrim.esm', pos: [50, 0, 0] };
-  return {
+  return standInEngine({
     encodeInventory: function (inv) {
       const out = copy(inv);
       for (const entry of out.entries) {
@@ -170,7 +172,7 @@ function mpOf(e) {
     },
     getNeighborsByPosition: function () { return []; },
     lookupEspmRecordById: function () { return null; }
-  };
+  });
 }
 
 const clock = { t: Date.UTC(2026, 10, 26, 18, 0, 0) };
@@ -244,7 +246,7 @@ function owed(r, base) {
 */
 const THINGS = [
   { name: 'gold', put: '/dropbox gold 60', base: GOLD, n: 60 },
-  { name: 'a dagger', put: '/dropbox leave 1 1 Alice', base: DAGGER, n: 1 }
+  { name: 'a dagger', put: '/dropbox leave ' + stackMark({ baseId: DAGGER }) + ' 1 Alice', base: DAGGER, n: 1 }
 ];
 function ready(m) {
   const dir = folder(), e = engine();
@@ -369,7 +371,7 @@ THINGS.forEach(function (m) {
   });
   e.savePack(ALICE.a);
   const first = boot(dir, e);
-  command(dir, first, '/dropbox leave 2 2 Alice');
+  command(dir, first, '/dropbox leave ' + stackMark(e.people[ALICE.a].live.inv.entries[2]) + ' 2 Alice');
   e.savePack(ALICE.a);
   yes('the saved deposit debit contains the item and poison plugin descriptors',
       register(dir).debits[0]?.taken[0]?.baseId === PROPERTY_ITEM &&

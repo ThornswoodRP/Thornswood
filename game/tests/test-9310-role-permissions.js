@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const source=fs.readFileSync(require('node:path').join(__dirname,'../gamemode/staff-permissions.ts'),'utf8');
 let disk=null, failWrite=false, facts={1:{roles:['Owner']},2:{roles:['Moderator']},3:{roles:['Moderator','Developer']},4:{roles:[]}};
 const config={thornswoodPlaytesters:[4]};
@@ -10,7 +11,7 @@ function boot(){
   const context=vm.createContext({console:{log(){}},require(name){
     if(name==='path')return require('node:path');
     return {readFileSync(){if(disk===null){const e=new Error();e.code='ENOENT';throw e;}return disk;}};
-  },mp:{getServerSettings:()=>config,writeFileWhole(path,data){if(failWrite)throw Error('disk error');disk=data;}},
+  },mp:standInEngine({getServerSettings:()=>config,writeFileWhole(path,data){if(failWrite)throw Error('disk error');disk=data;}}),
   __thornswoodRoleCatalog:()=>catalog,__thornswoodPassTrusts:pid=>passes.has(pid),
   __thornswoodPermissionRoleFacts:pid=>passes.has(pid)?facts[pid]:null,
   __thornswoodPermissionAccountFacts:account=>facts[Number(account)],

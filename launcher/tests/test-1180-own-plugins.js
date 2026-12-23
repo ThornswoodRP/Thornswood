@@ -24,6 +24,7 @@ const REPO_DIR = require("path").join(__dirname, "..", "..");
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
+const standInEngine = require("../../tests/stand-in-engine");
 const CR = String.fromCharCode(13);
 function read() {
   return fs.readFileSync(path.join.apply(path, [REPO_DIR].concat([].slice.call(arguments))), "utf8").split(CR).join("");
@@ -118,7 +119,7 @@ function run(opts) {
     require: function (name) { return name === "fs" ? d.fs : name === "path" ? path.posix : null; },
     console: { log: function () { d.log.push([].join.call(arguments, " ")); } },
     // The engine's whole-file write (#2740), onto the fake disk.
-    mp: { writeFileWhole: function (p, text) { d.fs.writeFileSync(p, text); } },
+    mp: standInEngine({ writeFileWhole: function (p, text) { d.fs.writeFileSync(p, text); } }),
     setInterval: function () { d.log.push("a retry was started"); return 0; },
     clearInterval: function () {}
   };

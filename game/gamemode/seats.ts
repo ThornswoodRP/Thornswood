@@ -299,7 +299,7 @@
         we.said = t + 1;
         we.saidOf = state.line.length;
         we.saidAt = now;
-        how.line(we.p, { place: t + 1, of: state.line.length,
+        how.line(we.p, { place: t + 1, of: state.line.length, pri: we.pri || 0,
           now: total, cap: cap, staffNow: Math.min(staffIn, extra), staffCap: extra,
           eta: interval ? Math.max(1, Math.ceil((interval * (t + 1) - Math.min(now - lastDeparture, interval - 1000)) / 1000)) : null });
       }

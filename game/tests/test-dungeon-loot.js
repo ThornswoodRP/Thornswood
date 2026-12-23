@@ -8,6 +8,7 @@
 const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
@@ -50,7 +51,7 @@ function rig(random, seed, extraKeep, themes, rumours) {
     if (!ids[desc]) { ids[desc] = nextId++; }
     return ids[desc];
   }
-  const mp = {
+  const mp = standInEngine({
     getServerSettings:()=>({thornswoodServer:'dev'}),
     getNpcAIState: function (id) {
       return (store[id] && store[id].ai) ? store[id].ai : {isHuman:true,profileId:1,isDead:false,isDisabled:false};
@@ -67,7 +68,7 @@ function rig(random, seed, extraKeep, themes, rumours) {
     lookupEspmRecordById: function (baseId) {
       return records[baseId] || null;
     }
-  };
+  });
   function addItem(actorId, desc, count) {
     given.push({ actorId: actorId, desc: desc, count: count });
     return true;
@@ -97,7 +98,7 @@ function rig(random, seed, extraKeep, themes, rumours) {
     __thornswoodDungeonRumours: rumours
   };
   const math = {
-    floor: Math.floor,
+    floor: Math.floor, max: Math.max,
     random: typeof random === 'function' ? random : Math.random
   };
   const api = fn(
@@ -271,9 +272,9 @@ if (block) {
     /^The chest held 5 gold, .* and an Ancient Nord Amulet\.$/.test(api.heldLine(amulet)));
   let master = 0;
   for (let i = 0; i < 2000; i++) {
-    if (api.rollPile(4, 'chest', Math.random, 'general').items.some(function (it) { return it.rank === 'master'; })) master++;
+    if (api.rollPile(4, 'end', Math.random, 'general').items.some(function (it) { return it.rank === 'master'; })) master++;
   }
-  yes('a tier 4 chest can hold a master tome', master > 0);
+  yes('a tier 4 end chest can hold a master tome', master > 0);
 
   yes('no container in tiers 1 and 2 holds a spell tome', [1, 2].every((tier) => ['urn', 'chest', 'end'].every((kind) =>
     [0, 0.05, 0.22, 0.4, 0.99].every((draw) => api.rollPile(tier, kind, () => draw, 'general').items.every((item) => !item.rank)))));
@@ -468,14 +469,23 @@ if (block) {
   yes('an end pile that missed both still holds a burial piece or a tome', special(quiet));
   let novice = 0;
   for (let i = 0; i < 3000; i++) {
-    if (bossRig.rollPile(3, 'chest', Math.random, 'general').items.some(function (it) { return it.rank === 'novice'; })) novice++;
+    if (bossRig.rollPile(3, 'end', Math.random, 'general').items.some(function (it) { return it.rank === 'novice'; })) novice++;
   }
-  yes('a rare tome can turn up from tier 3', novice > 0);
+  yes('a rare tome can turn up in an end chest from tier 3', novice > 0);
   const luckyTier2Boss = bossRig.rollPile(2, 'end', function () { return 0; }, 'general');
   yes('a tier 2 end chest gives no tome even on the luckiest rolls',
     special(luckyTier2Boss) && luckyTier2Boss.items.every((item) => !item.rank));
-  const plainQuiet = bossRig.rollPile(1, 'chest', seqRng([0, 0, 0, 0.99, 0.99]), 'general');
-  yes('an ordinary chest that missed both holds neither', !special(plainQuiet));
+  // #8613: the tables keep the equipment for the final chest. Rolled on every
+  // urn and chest, these added up to 3.5 tomes and 6.6 burial pieces a clear of
+  // Bleak Falls Barrow at tier 4.
+  let astray = 0;
+  [1, 2, 3, 4, 5].forEach(function (t) {
+    ['urn', 'chest'].forEach(function (k) {
+      if (special(bossRig.rollPile(t, k, function () { return 0; }, 'barrow'))) astray++;
+      for (let i = 0; i < 400; i++) if (special(bossRig.rollPile(t, k, Math.random, 'barrow'))) astray++;
+    });
+  });
+  yes('#8613 no urn or ordinary chest at any tier holds a tome or a burial piece', astray === 0);
 
   const unluckyRig = rig(function () { return 0.99; });
   unluckyRig.putActor(1, '371de:Skyrim.esm');
@@ -492,10 +502,9 @@ if (block) {
   const fromFour = luckyRig.onChest(3, 0x2200);
   yes('a boss chest in a tier 4 place pays its end pile and rolls the burial piece once',
     !!fromFour && fromFour.tier === 4 && burials(fromFour) === 1);
-  yes('an ordinary chest there rolls it once', burials(luckyRig.onChest(3, 0x2201)) === 1);
+  yes('an ordinary chest there holds no tome or burial piece on the luckiest rolls (#8613)', !special(luckyRig.onChest(3, 0x2201)));
   yes('an end pile at the top tier rolls the burial piece twice',
     burials(luckyRig.rollPile(5, 'end', function () { return 0; }, 'general')) === 2);
-  yes('an ordinary tier 5 chest rolls it once', burials(luckyRig.rollPile(5, 'chest', function () { return 0; }, 'general')) === 1);
   luckyRig.putActor(4, '142f3:Dragonborn.esm');
   luckyRig.putChest(0x2202, 'TreasDraugrChestBoss');
   const fromThree = luckyRig.onChest(4, 0x2202);
@@ -715,13 +724,11 @@ if (block) {
     const t = 1 + (i % 4);
     const u = api.rollPile(t, 'urn', Math.random, 'barrow');
     u.items.forEach(function (it) {
-      if (it.rank || it.exclusive) return;
       all++; if (it.name === 'bone meal') bone++;
       if (urnNames.indexOf(it.name) < 0) odd.push(it.name);
     });
     const c = api.rollPile(t, 'chest', Math.random, 'general');
-    const plain = c.items.filter(function (it) { return !it.rank && !it.exclusive; });
-    if (plain.some(function (it) { return api.goodsFor(5, 'general').some(function (g) { return g.desc === it.desc && g.kind === 'gear'; }); })) chestGear++;
+    if (c.items.some(function (it) { return api.goodsFor(5, 'general').some(function (g) { return g.desc === it.desc && g.kind === 'gear'; }); })) chestGear++;
     const e = api.rollPile(t, 'end', Math.random, 'barrow');
     const gear = e.items.filter(function (it) {
       return !it.exclusive && !it.rank && api.goodsFor(5, 'general').concat(api.goodsFor(5, 'den')).some(function (g) { return g.kind === 'gear' && g.desc === it.desc; });
@@ -758,7 +765,7 @@ if (block) {
     api.enemyKind('SkeletonRace', 'LvlSkeleton') === 'skeleton' && api.enemyKind('DLC1BlackSkeletonRace', '') === 'skeleton' &&
     api.enemyKind('DraugrRace', 'LvlDraugrMeleeMale') === 'draugr' && api.enemyKind('DLC2HulkingDraugrRace', '') === 'draugr' &&
     api.enemyKind('NordRace', 'LvlBanditMelee1H') === 'bandit' && api.enemyKind('NordRace', 'LvlForswornMelee') === '' &&
-    api.enemyKind('WolfRace', 'WolfGrey') === '');
+    api.enemyKind('WolfRace', 'WolfGrey') !== 'bandit');
   const bone = api.rollDrop('skeleton', 3, Math.random);
   yes('#8854 a skeleton carries one bone meal and no gold',
     bone.gold === 0 && bone.items.length === 1 && bone.items[0].name === 'bone meal' && bone.items[0].count === 1);
@@ -776,7 +783,47 @@ if (block) {
   }));
   const bandit = api.rollDrop('bandit', 3, function () { return 0; });
   yes('#8854 a bandit carries its tier\'s urn gold and one thing', bandit.gold === 4 && bandit.items.length === 1);
-  yes('#8854 any other kind carries no table drop', api.rollDrop('', 2, Math.random) === null);
+  yes('#8854 a body of no kind carries no table drop', api.rollDrop('', 2, Math.random) === null);
+
+  // #8604: a draugr gave a cheese wedge, because every body drew from the one
+  // mixed pile. Each kind that is not a person has its own list, with no food.
+  const FOOD = new Set(Object.keys(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'food.json'), 'utf8')).items).map(d => d.toLowerCase()));
+  // Raw plants a spriggan or a hagraven carries can be eaten too; these are the pile's meals, drinks and crops.
+  const MEALS = ['ale', 'bread', 'goat cheese wedge', 'eidar cheese wedge', 'cabbage', 'potato', 'venison', 'honey nut treat',
+    'sweet roll', 'grilled leeks', 'baked potatoes', 'boiled creme treat', 'garlic', 'wheat', 'leek'];
+  const pileNames = new Set(api.goodsFor(5, 'general').map(g => g.name));
+  yes('#8604 every meal the test looks for is in the mixed pile', MEALS.every(n => pileNames.has(n)) && FOOD.has('64b31:skyrim.esm'));
+  const kinds = Object.keys(api.BODY_GOODS);
+  const mealsFrom = roll => {
+    const bad = {};
+    for (const kind of kinds) for (let i = 0; i < 1500; i++) {
+      const got = roll(kind, i);
+      if (!got.gold && !got.items.length) bad[kind + ' empty'] = 1;
+      for (const it of got.items) if (MEALS.includes(it.name) || it.name === 'lockpick') bad[kind + ' ' + it.name] = 1;
+    }
+    return Object.keys(bad);
+  };
+  const outside = mealsFrom((kind, i) => api.rollBody(i % 2 === 0, Math.random, null, kind));
+  yes('#8604 no kind that is not a person carries food or a lockpick outside a tier room, and none is empty (' + outside.join(', ') + ')', outside.length === 0);
+  const inside = mealsFrom((kind, i) => api.rollDrop(kind, 1 + i % 5, Math.random));
+  yes('#8604 nor in a tier room (' + inside.join(', ') + ')', inside.length === 0);
+  yes('#8604 in a tier room each kind carries one thing at every tier', kinds.every(kind => [1, 2, 3, 4, 5].every(t => {
+    const got = api.rollDrop(kind, t, Math.random);
+    return got.items.length === 1 && got.items[0].count === 1 && got.gold === 0;
+  })));
+  yes('#8604 every supply a list names is in the piles', kinds.every(kind => api.BODY_GOODS[kind].also.every(d =>
+    api.goodsFor(5, 'general').some(g => g.desc === d))));
+  const known = { FalmerRace: 'falmer', DwarvenSpiderRace: 'machine', DwarvenCenturionRace: 'machine', BretonRaceVampire: 'vampire',
+    SprigganMatronRace: 'spriggan', HagravenRace: 'hagraven', DLC2AshSpawnRace: 'spirit', IceWraithRace: 'spirit', AtronachFrostRace: 'spirit',
+    DragonPriestRace: 'draugr', FrostbiteSpiderRaceGiant: 'beast', WolfRace: 'beast', DLC1DeathHoundRace: 'beast',
+    NordRace: '', DarkElfRace: '', GiantRace: '', DLC2RieklingRace: '', '': '' };
+  const wrong = Object.keys(known).filter(r => api.enemyKind(r, '') !== known[r]);
+  yes('#8604 each race is the right kind (' + wrong.join(', ') + ')', wrong.length === 0);
+  yes('#8604 a person\'s body still carries food', Array.from({ length: 1500 }, () => api.rollBody(true, Math.random, null, ''))
+    .some(p => p.items.some(it => MEALS.includes(it.name))));
+  yes('#8604 a rare find off a machine is never a tome or a burial piece',
+    api.rollBody(false, seqOf([0.99, 0.99, 0.99, 0.99, 0, 0]), null, 'machine').items.every(it => !it.rank && !it.exclusive));
+  function seqOf(seq) { let i = 0; return () => seq[Math.min(i++, seq.length - 1)]; }
 
   const dead = { isHuman: false, profileId: 0, isDead: true, isDisabled: false };
   const r = rig(function () { return 0; });
@@ -784,6 +831,10 @@ if (block) {
   r.putEnemy(0x40, '371de:Skyrim.esm', 'LvlSkeletonMelee', 'SkeletonRace', dead);
   r.putEnemy(0x41, '371de:Skyrim.esm', 'LvlBanditMelee1H', 'NordRace', dead);
   r.putEnemy(0x42, '', 'LvlBanditMelee1H', 'NordRace', dead);
+  r.putEnemy(0x43, '', 'LvlDraugrMelee1H', 'DraugrRace', dead);
+  yes('#8604 a draugr outside a dungeon hands gold and burial things, never the mixed pile (' + r.onBody(1, 0x43) + ')',
+    r.ledger().entries['43:Skyrim.esm'].items.length > 0 &&
+    r.ledger().entries['43:Skyrim.esm'].items.every(it => it.exclusive || it.rank || /^(bone meal|garnet|silver|gold|fire salts|frost salts)/.test(it.name)));
   yes('#8854 searching a skeleton in a dungeon hands one bone meal', r.onBody(1, 0x40) === 'You take some bone meal off the body.');
   yes('#8854 searching a bandit in a dungeon hands gold and one thing', /^You take 1 gold and /.test(r.onBody(1, 0x41) || ''));
   const before = r.given.length;
@@ -886,14 +937,14 @@ if (block) {
 {
   const REPO = path.join(__dirname, '..', '..');
   const writer = fs.readFileSync(path.join(REPO, 'scripts', 'dev', 'Write-CutItems.js'), 'utf8');
-  const waiting = JSON.parse(fs.readFileSync(path.join(REPO, 'scripts', 'dev', 'Check-Makers.waiting.json'), 'utf8'));
+  const waiting = require('../../scripts/dev/Check-Makers.js').waitingList(REPO);
   const page = fs.readFileSync(path.join(REPO, 'docs', 'systems', 'dungeon-loot.md'), 'utf8');
   const BURIAL = ['f46cc:Skyrim.esm', 'f46cd:Skyrim.esm', 'f46cf:Skyrim.esm', 'f46d0:Skyrim.esm'];
   const PIECES = ['18388:Skyrim.esm', '56a9d:Skyrim.esm', '56a9e:Skyrim.esm', '56b17:Skyrim.esm'];
   yes('the four Skyforge burial armour recipes are cuts since the first pass, with the set\'s reason (#4676)',
     BURIAL.every(function (id) { return writer.indexOf("'" + id + "': BURIAL_SET") >= 0; }) && /const BURIAL_SET = 'The Ancient Nord burial set/.test(writer));
   yes('the maker check exempts the four pieces as the burial set (#4676)', PIECES.every(function (d) {
-    return (waiting.exempt || []).some(function (e) { return e.desc === d && /burial set is found in a dungeon/.test(e.why); });
+    return waiting.exempt.some(function (e) { return e.desc === d && /burial set is found in a dungeon/.test(e.why); });
   }));
   yes('the loot page says the burial set is dungeon only (#4676)', /burial set is dungeon only: no bench makes any of it/.test(page.replace(/\s+/g, ' ')));
 }
@@ -905,7 +956,10 @@ if (block) {
 // the place rests. Every check here fails on the gamemode before the change,
 // which handed the whole pile into the pack at the press.
 if (block) {
-  const r = rig(function () { return 0; });
+  // The least gold, then three different goods: an ordinary chest pays no
+  // burial piece to make up a list (#8613).
+  const dice = [0, 0.99, 0, 0.5, 0.9];
+  const r = rig(function () { return dice.length ? dice.shift() : 0; });
   const chest = 0x6000, ref = '6000:Skyrim.esm';
   r.putActor(1, '371de:Skyrim.esm');
   r.putActor(2, '371de:Skyrim.esm');
@@ -1024,6 +1078,28 @@ if (block) {
   bad.putActor(1, '371de:Skyrim.esm');
   bad.putChest(chest, 'TreasureChestLarge');
   yes('#8989 a saved roll whose left does not read right turns rewards off', bad.openChest(1, chest) === null);
+}
+
+// #8112: a cleared Legend's chests do not fill again. Labyrinthian is tier 5.
+if (block) {
+  const r = rig(function () { return 0.5; });
+  const LAB_ROOM = '83559:Skyrim.esm';
+  let cleared = 0;
+  r.box.__thornswoodLegends = { clearedAt: function (cell) { return String(cell).toLowerCase() === LAB_ROOM.toLowerCase() ? cleared : 0; } };
+  const chest = 0x1201;
+  r.putActor(1, LAB_ROOM);
+  r.putChest(chest, 'TreasureChestLarge');
+  yes('#8112 a Legend chest pays before the clear', !!r.onChest(1, chest));
+  r.advance(r.RETURN_MIN[5] * 60000 + 1000);
+  cleared = r.clock() - 500;
+  r.advance(1000);
+  yes('#8112 one that last paid before the clear pays once after it', !!r.onChest(1, chest));
+  r.advance(r.RETURN_MIN[5] * 60000 * 3);
+  const given = r.given.length;
+  const shut = r.onChest(1, chest);
+  yes('#8112 and then, its rest long past, pays nothing again and says why (' + r.said[r.said.length - 1] + ')',
+    shut === null && r.given.length === given &&
+    r.said[r.said.length - 1] === 'This chest is empty, and it will not fill again: this Legend was cleared.');
 }
 
 console.log(pass + ' passed, ' + fail + ' failed');

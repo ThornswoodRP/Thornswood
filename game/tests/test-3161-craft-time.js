@@ -31,6 +31,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const SRC = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
@@ -94,11 +95,11 @@ const box = {
   say: function (id, text) { box.says.push(text); },
   log: function () { box.logs.push(Array.prototype.join.call(arguments, ' ')); },
   guard: function (name, fn) { return fn; },
-  mp: {
+  mp: standInEngine({
     getDescFromId: function (id) { return ids[id] || null; },
     get: function (id, what) { if (what !== 'baseDesc') { throw new Error('not faked: ' + what); } return BENCHES[id]; },
     set: function (id, what, value) { box.set.push([id, what, value]); },
-  },
+  }),
 };
 box.globalThis = box;
 vm.createContext(box);

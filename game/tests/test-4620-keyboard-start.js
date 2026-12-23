@@ -58,9 +58,6 @@ function rig(preview, patch) {
   p.api.go(); // The existing native front's seat response, not a second pick.
   yes('the same keyboard can pick the second character after the scroll',
     p.messages.some(m => m[0] === 'thornswood' && m[1] === 'select' && m[2] === 22), p.messages);
-  const hint = /<div class="hint">([^<]*)<\/div>/.exec(p.doc.getElementById('ts-select').innerHTML);
-  yes('the rendered character-list hint names arrow, number and Enter keys',
-    !!hint && /arrow/i.test(hint[1]) && /[1-9]/.test(hint[1]) && /Enter/.test(hint[1]));
 }
 {
   const p = rig(); p.api.keys(true); p.advance(200); p.key('Enter');
@@ -135,27 +132,39 @@ function rig(preview, patch) {
   yes('highlighting preserves the existing cards and selects the second card', first && second && p.node('[data-row-key="slot-1-11"]') === first && p.node('[data-row-key="slot-2-22"]') === second && second.classList.contains('at'));
   p.key('Delete');
   let field = p.node('.forgetname');
-  yes('delete confirmation belongs to the selected card', field && second.contains(field));
+  yes('the box asks for the lit character by name', /\bon\b/.test(p.node('.forgetbox').className) && p.node('.forgetbox .q').textContent === 'Forget Sera?');
+  yes('and its field has the keyboard', p.doc.activeElement === field);
   if (field) {
     // A letter typed the way the game hands it to the page (#9558): the
     // bridge refused every keypress while the choice said it was not open,
     // and a refused keypress puts no character in the box.
-    field.focus();
     const down = p.fire(field, 'keydown', 'S');
     const press = p.fire(field, 'keypress', 'S');
     yes('a letter typed into the delete confirmation is not refused with the bridge in the page',
       !down.defaultPrevented && !press.defaultPrevented && !press.stopped, { down: down.defaultPrevented, press: press.defaultPrevented, stopped: press.stopped });
     field.value = 'Se'; field.oninput.call(field);
     p.api.previewState(22, 'ready');
-    yes('typing a confirmation updates its live button and retains the text', p.node('.danger').getAttribute('aria-disabled') === 'true' && field.value === 'Se');
+    yes('typing a confirmation updates its live button and retains the text', p.node('.forgetyes').getAttribute('aria-disabled') === 'true' && field.value === 'Se');
     field.value = 'Sera'; field.oninput.call(field);
-    yes('complete confirmation enables the matching live button', p.node('.danger').getAttribute('aria-disabled') === 'false');
+    yes('complete confirmation enables the matching live button', p.node('.forgetyes').getAttribute('aria-disabled') === 'false');
     p.node('.at .bin').onclick({ stopPropagation() {} });
-    yes('a fresh deletion prompt clears the previous confirmation', p.node('.forgetname') !== field && p.node('.forgetname').value === '' && p.node('.danger').getAttribute('aria-disabled') === 'true');
+    yes('a fresh deletion prompt clears the previous confirmation', p.node('.forgetname').value === '' && p.node('.forgetyes').getAttribute('aria-disabled') === 'true');
     const keep = p.doc.querySelectorAll('#ts-select .btn2').find(n => n.textContent === 'Keep');
     yes('the Keep control exists', !!keep);
     if (keep) keep.onclick({ stopPropagation() {} });
-    yes('keeping a character closes confirmation and retains its original card', !p.node('.forgetname') && p.node('[data-row-key="slot-2-22"]') === second && !p.messages.some(m => m[1] === 'forget'));
+    yes('keeping a character closes the box and retains its original card', !/\bon\b/.test(p.node('.forgetbox').className) && p.node('[data-row-key="slot-2-22"]') === second && !p.messages.some(m => m[1] === 'forget'));
+    p.key('Escape');
+    p.node('.quit').onclick();
+    yes('Close the game asks first, with Back under the keyboard', /\bon\b/.test(p.node('.quitbox').className) &&
+      p.doc.activeElement === p.node('.stay') && !p.messages.some(m => m[1] === 'select:quit'));
+    p.key('Enter');
+    yes('Enter on Back keeps the game and plays nobody', !/\bon\b/.test(p.node('.quitbox').className) &&
+      p.pickCount() === 0 && !p.messages.some(m => m[1] === 'select:quit'));
+    const lit = second.classList.contains('at');
+    p.node('.quit').onclick(); p.key('ArrowDown'); p.key('Escape');
+    yes('Escape does too, and no other key reaches the slots behind it', !/\bon\b/.test(p.node('.quitbox').className) && second.classList.contains('at') === lit);
+    p.node('.quit').onclick(); p.node('.quityes').onclick();
+    yes('and the second button closes it', p.messages.some(m => m[1] === 'select:quit'));
   }
 }
 console.log(pass + ' passed, ' + fail + ' failed'); process.exitCode = fail ? 1 : 0;
