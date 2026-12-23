@@ -255,8 +255,12 @@ try:
     put(nolist, b'mods\\Mod A\\ModA - Textures.bsa\n')
     cout4 = os.path.join(ROOT, 'coll4')
     code, said = run(['--collection', layout, '--modlist', modlist, '--no-scripts', nolist, '--out', cout4])
+    craw4 = None
+    if code == 0:
+        with open(os.path.join(cout4, 'papyrus-scripts-collection.zip'), 'rb') as fh:
+            craw4 = fh.read()
     yes('C10b one --no-scripts names (read elsewhere, holding no script, #9908) may be missing, and the part is the same bytes',
-        code == 0 and craw and open(os.path.join(cout4, 'papyrus-scripts-collection.zip'), 'rb').read() == craw, said)
+        code == 0 and craw and craw4 == craw, said)
     put(nolist, b'mods\\Mod A\\ModA - Textures.bsa\nmods\\Mod A\\ModA.bsa\n')
     code, said = run(['--collection', layout, '--modlist', modlist, '--no-scripts', nolist, '--out', os.path.join(ROOT, 'coll5')])
     c5 = os.path.join(ROOT, 'coll5', 'papyrus-scripts-collection.zip')
