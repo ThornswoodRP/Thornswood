@@ -103,6 +103,8 @@
     if (quest.kind === 'commission') {
       return quest.have ? goodsOf(quest).map(function (good, i) { return Math.min(quest.have[i] || 0, good.count) + ' of ' + good.count + ' ' + good.name; }).join(', ') : '';
     }
+    // A dungeon's work (#8108): how many of the room are down, or that they are off to it.
+    if (quest.delve && !quest.canReturn) { return quest.count ? Math.min(quest.kills || 0, quest.count) + ' of ' + quest.count : 'On the way'; }
     if (quest.kind === 'bakery' || quest.kind === 'lesson') { return quest.canReturn ? 'Ready to turn in' : 'Under way'; }
     return 'Drawn ' + quest.drawn + ' of ' + quest.holds;
   }
@@ -110,7 +112,7 @@
   function pays(quest) {
     var items = (quest.items || []).map(function (item) { return esc(item.count + ' ' + item.name); });
     if (items.length) { return (quest.gold ? [gold(quest.gold)] : []).concat(items).join(', '); }
-    return quest.gold == null ? '<span class="bad">No pay set</span>' : gold(quest.gold);
+    return quest.gold == null ? '<span class="bad">No pay set</span>' : gold(quest.gold) + (quest.gives ? ' and ' + esc(quest.gives) : '');
   }
   function facts(quest) {
     var rows = quest.kind === 'written' ? [] : [['Where', esc(where(quest))]];
@@ -123,7 +125,7 @@
     }
     if (quest.kind && quest.retired !== true) { rows.push(['Pays', pays(quest)]); }
     if (quest.state === 'open') { var done = progress(quest); if (done) { rows.push(['Progress', done]); } }
-    else if (quest.kind !== 'written' || quest.hours) { rows.push(['Rests', quest.kind === 'lesson' ? 'Taken once' : hours(quest.hours) + ' after']); }
+    else if (quest.kind !== 'written' || quest.hours) { rows.push(['Rests', quest.kind === 'lesson' ? (quest.once === 'character' ? 'Once for each character' : 'Taken once') : hours(quest.hours) + ' after']); }
     return rows;
   }
   function workButton(quest, action, words, kind, token, can, more) {

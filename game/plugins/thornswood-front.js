@@ -6309,7 +6309,7 @@
   function drawPrompt(row) {
     const sig = row ? (row.n + '|' + row.f + '|' + row.m + '|' + row.y + '|' + (row.s || 0) + '|' + (row.c || '') +
                        '|' + (row.d || 0) + '|' + (row.a ? JSON.stringify(row.a) : '') + '|' + (row.hd || 0) +
-                       '|' + (row.t || 0) + '|' + (row.rb || 0) + '|' + (row.dn || 0) + '|' + (row.ct || 0) + '|' + (row.w || '')) : '';
+                       '|' + (row.t || 0) + '|' + (row.rb || 0) + '|' + (row.dn || 0) + '|' + (row.ct || 0) + '|' + (row.w || '') + '|' + (row.fm || '')) : '';
     if (sig === lookingSig) { return; }
     lookingSig = sig;
     if (!row) {
@@ -6337,6 +6337,13 @@
       // What anybody can see is wrong with them: down, bleeding, a broken limb.
       (row.w ? '<div style="font-size:max(12px,calc(15 * var(--u)));color:#e0a98f;margin-bottom:calc(4 * var(--u))">' +
                String(row.w).replace(/[<>&"]/g, '') + '</div>' : '') +
+      /*
+        Their fame (#8111): the titles a tier 5 clear gave them and their
+        renown, from the server's near list, shown to a stranger too. No
+        markup is let through, the same as the scar.
+      */
+      (row.fm ? '<div style="font-size:max(12px,calc(16 * var(--u)));color:#d9ab52;margin-bottom:calc(4 * var(--u));' +
+                'max-width:calc(420 * var(--u));white-space:normal">' + String(row.fm).replace(/[<>&"]/g, '') + '</div>' : '') +
       /*
         A scar they agreed to (#1383): injury.md, "a line other people can be
         told when they look at you". The server writes it with no markup in

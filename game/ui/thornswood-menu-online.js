@@ -89,6 +89,8 @@
       if (p.nameOff) name.push(K.dot('bad', 'name hidden'));
       if (p.blocked) name.push(K.dot('bad', 'blocked'));
       if (p.away) name.push(K.dot('', 'away'));
+      // Their titles and renown from a tier 5 clear (#8111).
+      if (p.near && p.near.fame) name.push(K.dot('gold', p.near.fame));
       talk.hidden = true; talk.setAttribute('data-talk', p.p);
       name.push(talk);
       return [name, el('span', 'dim', p.p), p.me ? '' : buttons(v, p, p.near)];
