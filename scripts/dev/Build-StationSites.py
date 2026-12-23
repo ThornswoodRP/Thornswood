@@ -260,9 +260,11 @@ KINDS = {
     # The study desk (#1387) is an activator wearing Skyrim's NobleDesk01,
     # whose origin is at its back edge (its bounds run from y -49 to 12), the
     # edge Skyrim stands against a wall: somebody stands at its open front,
-    # inside the game's reach of it, to press it.
+    # inside the game's reach of it, to press it. The writing chair of its
+    # hall stands at that front (chair), so a spot is the desk's only when the
+    # chair would be clear there too, by the writing desk's own rule.
     'study': {'base': 0x18032, 'edid': 'ThornswoodActivatorStudyDesk', 'name': 'study desk',
-              'user': (-35.0, -110.0, 35.0, -50.0), 'flat': 8.0, 'reach': 900, 'step': 16},
+              'user': (-35.0, -110.0, 35.0, -50.0), 'flat': 8.0, 'reach': 900, 'step': 16, 'chair': 'write'},
     # The writing desk (#4672) is the content plugin's furniture wearing
     # Skyrim's writing chair, CommonWritingChair01LR (FURN eaa4c): its mesh
     # Furniture\\Common\\CommonChair01.nif, bounds -62 to 62 across and -20 to
@@ -329,7 +331,9 @@ RULES = {
     'study': ('One in each of the four halls of the College of Winterhold, the Hall of the Elements, the Hall of '
               'Countenance, the Hall of Attainment and the Arcanaeum, beside the tables, or in the Hall of the '
               'Elements the benches, that the site names in that hall: a semester at the College is taken at a '
-              'study desk in the College halls, not a command (Patrick, 22 October 2026, A on #1387; magic.md).'),
+              'study desk in the College halls, not a command (Patrick, 22 October 2026, A on #1387; magic.md). Its '
+              'spot leaves room at its front for the hall\'s writing chair, clear by the writing desk\'s own rule '
+              '(#4672).'),
     'altar': ('One in Druadach Redoubt Cave, the Reach\'s Forsworn and hagraven den, beside the hagravens\' own '
               'dressing there that the site names: a faction\'s own place is its semester and teaches its list\'s '
               'master spells without their tomes, and the Forsworn\'s is a hagraven altar (Patrick, 13 December '
@@ -1382,7 +1386,8 @@ def main():
                 found = (None, r, got)
         for k, r in candidates[site]:
             r = scan.refs.get(k, r)
-            got = search(s, kind, r, world, scan, gate, benches, boards, taken, bases[s['kind']][2], skip)
+            got = search(s, kind, r, world, scan, gate, benches, boards, taken, bases[s['kind']][2], skip,
+                         bases[kind['chair']][2] if kind.get('chair') else None)
             if isinstance(got, str):
                 passed.append({'anchor': world.desc(k), 'why': got})
                 continue
@@ -1773,8 +1778,27 @@ def taken_but(taken, r):
     return out
 
 
-def search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip):
-    """The nearest clear spot beside one anchor, or why there is none."""
+def chair_clear(ckind, cob, ground, stuff, water, spot, x, y, z, a):
+    """Why the chair a station carries (the writing chair at a study desk)
+    would not be clear where the writing desk's rule sets it at a station
+    standing at x, y, z turned a, or None when it is. The station itself is
+    not among stuff yet, as it is not in the chair's way when the chair's own
+    search runs (taken_but)."""
+    cx, cy = wb.turn_xy(ckind['at'][0], ckind['at'][1], a)
+    cspot = Spot(ckind, ground, stuff, z, spot.water if spot.water is not None else water, spot.outdoors)
+    got, w = cspot.check(x + cx, y + cy, a, cob)
+    if not got:
+        return w.split(' (')[0] if w.startswith('touches') else re.sub(r' \(.*\)$|[-0-9]+', '#', w)
+    dist, near = cspot.nearest(x + cx, y + cy, a, got[0], cob)
+    if near and dist < MARGIN:
+        return 'under %d units from %s' % (MARGIN, near['edid'])
+    return None
+
+
+def search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip, chair_ob=None):
+    """The nearest clear spot beside one anchor, or why there is none. A
+    kind with a chair (the study desk) takes a spot only where that chair,
+    of bounds chair_ob, is clear at it too."""
     space = r['space']
     ax, ay, az = r['pos']
     reach = kind['reach']
@@ -1856,6 +1880,11 @@ def search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip):
         if near and dist < MARGIN:
             say_no('under %d units from %s' % (MARGIN, near['edid']))
             continue
+        if kind.get('chair'):
+            why = chair_clear(KINDS[kind['chair']], chair_ob, ground, stuff, water, spot, x, y, z, a)
+            if why:
+                say_no('no room for the %s at it: %s' % (KINDS[kind['chair']]['name'], why))
+                continue
         ck = cell_at(world, space[1], x, y) if space[0] == 'world' else space[1]
         ok, words = gate.judge(b'CELL', ck)
         if s.get('stand') == 'server':
