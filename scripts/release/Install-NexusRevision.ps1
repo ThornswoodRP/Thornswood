@@ -123,6 +123,21 @@
   and the modlist's sha256 is printed. This is how the launcher installs
   without Vortex: each Release carries the modlist and its hash.
 
+  -KeepScripts, with -Record and -Modlist, also writes the collection part
+  of the script pack in the record's scripts folder (#9908): the scripts the
+  modlist places, each mod's Scripts\*.pex and its archives that hold a
+  script, made by scripts\mods\New-ScriptPack.py --collection from a copy of
+  each laid out at its modlist path (mods\<mod>\...), each held there to
+  the modlist's size and xxHash64. The game's own scripts are the base part,
+  which changes only with the game build. Until then the box's pack was made
+  only on a PC with the game and sent by hand, so a revision reached the
+  servers with the scripts of the one before: on 23 Dec 2026 dev still ran
+  the pack of 26 Oct, without PapyrusUtil and five more scripts the
+  collection had placed since. The box keeps the part with that revision's
+  plugins (scripts\deploy\CollectionStore.ps1), so a revision's servers run
+  its own scripts. python says which archives hold one and makes the part,
+  so it has to be there.
+
   -Scripts, with -Record, also writes scripts.json beside the record (#7000):
   every compiled Papyrus script the layout places, loose in Data\Scripts or
   inside an archive, with its path, sha256, Nexus file id, whether it is the
@@ -162,6 +177,10 @@
 .PARAMETER Modlist
   With -Record: writes thornswood.wabbajack beside the record, the revision
   as a Wabbajack modlist that installs a portable Mod Organizer 2 (#6244).
+
+.PARAMETER KeepScripts
+  With -Record and -Modlist: writes the collection part of the script pack,
+  papyrus-scripts-collection.zip and its record, in <Record>\scripts.
 
 .PARAMETER Scripts
   With -Record: writes scripts.json beside the record, the native functions
@@ -204,6 +223,7 @@ param(
   [string]$Record,
   [switch]$KeepPlugins,
   [switch]$Modlist,
+  [switch]$KeepScripts,
   [switch]$Scripts,
   [string]$Mo2Record,
   [string]$Slug = '7essxf',
@@ -328,11 +348,19 @@ if ($KeepPlugins -and -not $Record) { Die '-KeepPlugins keeps the plugins beside
 if ($Modlist -and -not $Record) { Die '-Modlist writes the modlist beside a record, so it goes with -Record.' }
 if ($Scripts -and -not $Record) { Die '-Scripts writes scripts.json beside a record, so it goes with -Record.' }
 if ($Scripts -and -not (Get-Command node -ErrorAction SilentlyContinue)) { Die '-Scripts reads the compiled scripts with node (scripts\mods\Read-PexCalls.js). node is not on this machine.' }
+if ($KeepScripts -and -not ($Record -and $Modlist)) { Die '-KeepScripts makes the script pack''s collection part from the modlist the run writes, so it goes with -Record and -Modlist.' }
+# python: Windows names it python (python3 there can be the Store's stand-in),
+# Linux python3.
+$script:Python = ''
+if ($KeepScripts) {
+  foreach ($n in $(if ($IsWindows -or $env:OS -eq 'Windows_NT') { @('python', 'python3') } else { @('python3', 'python') })) { $g = Get-Command $n -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1; if ($g) { $script:Python = $g.Source; break } }
+  if (-not $script:Python) { Die '-KeepScripts says which archives hold a script and makes the script pack''s collection part with python (scripts\mods\New-ScriptPack.py). python is not on this machine.' }
+}
 if ($KeepPlugins -and -not (Get-Command node -ErrorAction SilentlyContinue)) { Die '-KeepPlugins keeps the archives SkyUI''s menu check reads, and node says which those are (scripts\mods\Check-SkyUIMenus.js). node is not on this machine.' }
 if ($Record) {
   $Record = [IO.Path]::GetFullPath($Record).TrimEnd([IO.Path]::DirectorySeparatorChar)
   if ($WhatIf) { Die '-Record already changes nothing but its own folder; leave -WhatIf off.' }
-  if ((Test-Path -LiteralPath $Record) -and @(Get-ChildItem -LiteralPath $Record -Force | Where-Object { @('layout.json', 'files.txt', 'plugins.txt', 'loadorder.txt', 'slidersets.json', 'scripts.json', 'plugins', 'menus', 'thornswood.wabbajack') -notcontains $_.Name }).Count) { Die ('-Record ' + $Record + ' holds more than a layout''s record. Give it a folder of its own.') }
+  if ((Test-Path -LiteralPath $Record) -and @(Get-ChildItem -LiteralPath $Record -Force | Where-Object { @('layout.json', 'files.txt', 'plugins.txt', 'loadorder.txt', 'slidersets.json', 'scripts.json', 'plugins', 'menus', 'scripts', 'thornswood.wabbajack') -notcontains $_.Name }).Count) { Die ('-Record ' + $Record + ' holds more than a layout''s record. Give it a folder of its own.') }
   if (Test-Path -LiteralPath (Join-Path $Record 'plugins')) {
     if (-not (Test-Path -LiteralPath (Join-Path $Record 'plugins') -PathType Container) -or @(Get-ChildItem -LiteralPath (Join-Path $Record 'plugins') -Force | Where-Object { $_.PSIsContainer -or $_.Name -notmatch '\.(esp|esm|esl)$' }).Count) { Die ('-Record ' + $Record + ' has a plugins entry that holds more than plugins. Give it a folder of its own.') }
   }
@@ -566,6 +594,13 @@ $script:Kept = @{}
 $script:KeptMenus = @{}
 # And with -Modlist what the modlist names each file by (#6244).
 $script:WjFiles = @{}
+# And with -KeepScripts a copy of each script and each archive that holds
+# one, by mod, at its path in the mod's Data (#9908), until the modlist names
+# the mod's folder.
+$script:KeptScripts = @{}
+# And the archives it read and found no script in, which are not kept.
+$script:NoScriptArchives = @{}
+$script:ScriptPacker = Join-Path $PSScriptRoot '..\mods\New-ScriptPack.py'
 # And the slider sets each BodySlide .osp holds, by its unpacked path, as
 # metadata only for slidersets.json (#5888). No .osp is kept.
 $script:SliderSetsRead = @{}
@@ -650,6 +685,35 @@ foreach ($e in $col.Entries) {
         $wj.Add($one)
       }
       $script:WjFiles[$e.Index] = $wj
+    }
+    if ($KeepScripts) {
+      # A dinput mod's paths are from the game folder, so its Data files are
+      # under Data\, and the modlist puts them in the mod's own folder.
+      $mine = New-Object System.Collections.Generic.List[object]
+      foreach ($s in $plan.Files.Values) {
+        if ([Thornswood.Layout.NexusLayout]::Blacklist.IsMatch($s.Rel)) { continue }
+        $dr = if ($e.Type -ne 'dinput') { $s.Rel } elseif ($s.Rel -match '^(?i)Data\\(.+)$') { $Matches[1] } else { '' }
+        if ($dr -match '^(?i)Scripts\\[^\\]+\.pex$' -or $dr -match '^(?i)[^\\]+\.bsa$') { $mine.Add([pscustomobject]@{ Rel = $dr; Full = $s.Full }) }
+      }
+      $bsas = @($mine | Where-Object { $_.Rel -match '\.bsa$' } | ForEach-Object { $_.Full })
+      $holding = @()
+      if ($bsas.Count) {
+        $global:LASTEXITCODE = 0
+        $holding = @(& $script:Python $script:ScriptPacker --holding @bsas)
+        if ($LASTEXITCODE -ne 0) { Die ($e.Say() + ': New-ScriptPack.py --holding ended ' + $LASTEXITCODE + ' (' + ($holding -join ' ') + '), so which of its archives hold a script is not known.') }
+      }
+      $kd = Join-Path (Join-Path $script:Work 'keep-scripts') ([string]$e.Index)
+      $ksKept = @()
+      $ksNone = @()
+      foreach ($k in $mine) {
+        if ($k.Rel -match '\.bsa$' -and $holding -notcontains $k.Full) { $ksNone += $k.Rel; continue }
+        $kf = Join-Path $kd $k.Rel
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $kf) | Out-Null
+        [IO.File]::Copy($k.Full, $kf, $true)
+        $ksKept += [pscustomobject]@{ Rel = $k.Rel; Kept = $kf }
+      }
+      $script:KeptScripts[$e.Index] = $ksKept
+      $script:NoScriptArchives[$e.Index] = $ksNone
     }
     if ($Scripts) {
       if (-not $script:ScriptReads) { $script:ScriptReads = Join-Path $script:Work 'script-reads.jsonl' }
@@ -1042,6 +1106,36 @@ if ($Record) {
     $wjSha = [Thornswood.Layout.NexusLayout]::Sha256Of($wjPath)
     Say ('  ' + $ml.ArchiveCount + ' archives, ' + $ml.DirectiveCount + ' files (' + $fileCount + ' from the mods, ' + $patchCount + ' patched, ' + $mo2Count + ' of MO2)') 'Green'
     Say ('  ' + $wjPath + ', ' + (Get-Item -LiteralPath $wjPath).Length + ' bytes, sha256 ' + $wjSha)
+    if ($KeepScripts) {
+      # The script pack's collection part (#9908): each kept file at the path
+      # the modlist just gave it, and New-ScriptPack.py --collection holds
+      # every one to the modlist's size and xxHash64 as it packs it.
+      Head 'The scripts the modlist places'
+      $sl = Join-Path $script:Work 'scripts-layout'
+      $scriptFiles = 0
+      foreach ($i in $prio) {
+        if (-not $script:KeptScripts.ContainsKey($i)) { continue }
+        foreach ($k in $script:KeptScripts[$i]) {
+          $to = Join-Path (Join-Path (Join-Path $sl 'mods') $folders[$i]) $k.Rel
+          New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to) | Out-Null
+          [IO.File]::Move($k.Kept, $to, $true)
+          $scriptFiles++
+        }
+      }
+      # The archives read and found to hold no script, by their modlist path,
+      # which the packer passes over rather than stopping at them.
+      $noneList = Join-Path $script:Work 'no-scripts.txt'
+      $noneLines = @(foreach ($i in $prio) { if ($script:NoScriptArchives.ContainsKey($i)) { foreach ($a in $script:NoScriptArchives[$i]) { 'mods\' + $folders[$i] + '\' + $a } } })
+      [IO.File]::WriteAllText($noneList, (($noneLines | ForEach-Object { $_ + "`n" }) -join ''), $utf8)
+      New-Item -ItemType Directory -Force -Path $sl | Out-Null
+      $sd = Join-Path $Record 'scripts'
+      Remove-Tree $sd
+      $global:LASTEXITCODE = 0
+      $said = @(& $script:Python $script:ScriptPacker --collection $sl --modlist $wjPath --no-scripts $noneList --out $sd)
+      if ($LASTEXITCODE -ne 0) { Remove-Tree $sd; Die ('New-ScriptPack.py --collection ended ' + $LASTEXITCODE + ', so the script pack''s collection part was not made: ' + ($said -join ' ')) }
+      Say ('  ' + $scriptFiles + ' files that hold scripts, from ' + @($script:KeptScripts.Values | Where-Object { $_.Count }).Count + ' mods; ' + $noneLines.Count + ' archives hold none')
+      Say ('  ' + ($said | Select-Object -First 1)) 'Green'
+    }
   }
   Remove-Tree $script:Work; $script:Work = ''
   Head 'Done'
@@ -1052,6 +1146,7 @@ if ($Record) {
     Say ('  and ' + $menuCount + ' files SkyUI''s menu check reads, in ' + (Join-Path $Record 'menus'))
   }
   if ($Scripts) { Say ('  and ' + (Join-Path $Record 'scripts.json') + ', the native functions the placed scripts call') }
+  if ($KeepScripts) { Say ('  and the script pack''s collection part, in ' + (Join-Path $Record 'scripts')) }
   Say '  Next: for a draft, compare the layout with the collection record before publishing. For a new published revision, follow docs/COLLECTION-REVISIONS.md to update the records and rebuild content.'
   Write-Host ''
   if (-not $NoPause) { [void](Read-Host 'Enter to close') }

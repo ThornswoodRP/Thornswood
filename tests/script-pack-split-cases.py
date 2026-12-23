@@ -44,6 +44,7 @@ def load(name, rel):
 
 PACKER = load('new_script_pack', os.path.join('scripts', 'mods', 'New-ScriptPack.py'))
 APE = load('audit_papyrus_events', os.path.join('scripts', 'dev', 'Audit-PapyrusEvents.py'))
+bsa105 = load('bsa105_fixture', os.path.join('tests', 'fixtures', 'bsa105.py')).bsa105
 
 passed = failed = 0
 
@@ -65,36 +66,6 @@ def has(name):
 
 
 # ---------------------------------------------------------------- fixtures --
-
-def bsa105(folders):
-    """A version 105 archive, names in it, nothing compressed: folders is
-    [(folder, [(file name, bytes)])], the shape bsa.py reads."""
-    folders = [(f, list(files)) for f, files in folders]
-    file_count = sum(len(files) for _f, files in folders)
-    folder_names_len = sum(len(f) + 1 for f, _files in folders)
-    names = b''.join(n.encode('ascii') + b'\x00' for _f, files in folders for n, _d in files)
-    head = 36
-    recs = head + 24 * len(folders)
-    blocks_len = sum(1 + len(f) + 1 + 16 * len(files) for f, files in folders)
-    data_at = recs + blocks_len + len(names)
-    out_recs, out_blocks, out_data = b'', b'', b''
-    block_at = recs
-    p = data_at
-    for f, files in folders:
-        # bsa.py finds a folder's block at its offset less the file names'
-        # total length, as the game writes it.
-        out_recs += struct.pack('<QIIII', 0, len(files), 0, block_at + len(names), 0)
-        blk = bytes([len(f) + 1]) + f.encode('ascii') + b'\x00'
-        for _n, d in files:
-            blk += struct.pack('<QII', 0, len(d), p)
-            out_data += d
-            p += len(d)
-        out_blocks += blk
-        block_at += len(blk)
-    header = b'BSA\x00' + struct.pack('<8I', 105, head, 3, len(folders), file_count,
-                                       folder_names_len, len(names), 0)
-    return header + out_recs + out_blocks + names + out_data
-
 
 def put(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -280,6 +251,17 @@ try:
     code, said = run(['--collection', layout, '--modlist', modlist, '--out', cout3])
     yes('C10 an archive the modlist places that the folder lacks stops it, since its scripts cannot be known',
         code != 0 and 'STOP' in said and 'ModA - Textures.bsa' in said, said)
+    nolist = os.path.join(ROOT, 'no-scripts.txt')
+    put(nolist, b'mods\\Mod A\\ModA - Textures.bsa\n')
+    cout4 = os.path.join(ROOT, 'coll4')
+    code, said = run(['--collection', layout, '--modlist', modlist, '--no-scripts', nolist, '--out', cout4])
+    yes('C10b one --no-scripts names (read elsewhere, holding no script, #9908) may be missing, and the part is the same bytes',
+        code == 0 and craw and open(os.path.join(cout4, 'papyrus-scripts-collection.zip'), 'rb').read() == craw, said)
+    put(nolist, b'mods\\Mod A\\ModA - Textures.bsa\nmods\\Mod A\\ModA.bsa\n')
+    code, said = run(['--collection', layout, '--modlist', modlist, '--no-scripts', nolist, '--out', os.path.join(ROOT, 'coll5')])
+    c5 = os.path.join(ROOT, 'coll5', 'papyrus-scripts-collection.zip')
+    yes('C10c one it names that is there is read and held as ever: its scripts go in',
+        code == 0 and os.path.isfile(c5) and pack_entries(c5) == got, said)
     put(os.path.join(layout, 'mods', 'Mod A', 'ModA - Textures.bsa'), files['mods\\Mod A\\ModA - Textures.bsa'])
     two = dict(files)
     two['mods\\Mod B\\ModA.bsa'] = moda
@@ -328,6 +310,33 @@ try:
     put(os.path.join(box, 'papyrus-scripts.zip'), b'PK\x05\x06' + b'\x00' * 18)
     have, err = index_of(box)
     yes('A4 the whole pack beside the two parts stops it: two sources for one script', have is None and err and 'papyrus-scripts.zip' in err, err)
+
+    # ------------------------------------- which archives hold a script --
+    # --holding (#9908): the layout keeps only the archives that hold one.
+    hold = os.path.join(ROOT, 'holding')
+    with_script = os.path.join(hold, 'WithScript.bsa')
+    no_script = os.path.join(hold, 'Textures.bsa')
+    deep_script = os.path.join(hold, 'Deep.bsa')
+    not_one = os.path.join(hold, 'NotOne.bsa')
+    put(with_script, bsa105([('scripts', [('ws_quest.pex', pex('ws'))]), ('meshes', [('a.nif', b'nif')])]))
+    put(no_script, bsa105([('textures', [('a.dds', b'dds')])]))
+    put(deep_script, bsa105([('scripts\\source', [('ds.pex', pex('deep'))])]))
+    put(not_one, b'not an archive at all')
+    code, said = run(['--holding', with_script, no_script, deep_script])
+    lines = [l for l in said.splitlines() if l]
+    yes('H1 --holding prints only the archive whose scripts folder holds a script, and writes nothing (exit %s)' % code,
+        code == 0 and lines == [with_script] and sorted(os.listdir(hold)) == ['Deep.bsa', 'NotOne.bsa', 'Textures.bsa', 'WithScript.bsa'], said)
+    code, said = run(['--holding', with_script, not_one])
+    yes('H2 an archive it cannot read stops it, naming the archive, so no script is left out unseen (exit %s)' % code,
+        code == 1 and 'STOP.' in said and 'NotOne.bsa' in said, said)
+    err_was = sys.stderr
+    sys.stderr = io.StringIO()
+    try:
+        code, said = run(['--data', data])
+        said += sys.stderr.getvalue()
+    finally:
+        sys.stderr = err_was
+    yes('H3 without --holding, --out is still needed (exit %s)' % code, code not in (0, 1), said)
 
     # ------------------------------------------- against the real records --
     if has('read_modlist'):

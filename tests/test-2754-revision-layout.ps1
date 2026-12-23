@@ -952,6 +952,46 @@ $wjRec2 = P $T 'wj-record-2'
 $r = Run @('-CollectionArchive', $colFull, '-Revision', '5', '-Cache', $cache, '-Record', $wjRec2, '-Modlist', '-Mo2Record', $moRec)
 YesR 'the same record writes the same modlist, byte for byte' ($r.Code -eq 0 -and (Sha (P $wjRec2 'thornswood.wabbajack')) -eq $wjSha1 -and $r.Out -match ('sha256 ' + $wjSha1)) $r
 
+# ---- -KeepScripts (#9908) --------------------------------------------------------
+# The script pack's collection part, made beside the record from the modlist
+# the same run writes: Delta's loose script (a dinput mod's Data\Scripts), and
+# Rho's loose script and the one of its two archives that holds a script.
+# The packing itself is tests\test-4155-script-pack-split.js's; this is that
+# the layout keeps the right files at their modlist paths and hands them over.
+$py = ''
+foreach ($n in $(if ($win) { @('python', 'python3') } else { @('python3', 'python') })) { $g = Get-Command $n -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1; if ($g) { $py = $g.Source; break } }
+$r = Run @('-CollectionArchive', $colFull, '-Revision', '5', '-Cache', $cache, '-Record', (P $T 'ks-nomodlist'), '-KeepScripts')
+YesR '-KeepScripts with no -Modlist is refused, since the part is held to the modlist' ($r.Code -eq 1 -and $r.Out -match '-KeepScripts makes the script pack''s collection part from the modlist the run writes' -and -not (Test-Path -LiteralPath (P $T 'ks-nomodlist'))) $r
+if (-not $py) { Skip '-KeepScripts end to end: python is not on this machine' }
+else {
+    $rhoSrc = P $T 'src\Rho'
+    New-Item -ItemType Directory -Force -Path $rhoSrc | Out-Null
+    & $py (P $repo 'tests\fixtures\bsa105.py') (P $rhoSrc 'Rho.bsa') 'scripts/rho_quest.pex=rho quest' 'meshes/rho.nif=rho mesh'
+    & $py (P $repo 'tests\fixtures\bsa105.py') (P $rhoSrc 'RhoTextures.bsa') 'textures/rho.dds=rho texture'
+    $arc['rho'] = Zip 'Rho' @{ 'Scripts\rho.pex' = 'rho script'; 'Rho.esp' = 'rho plugin' }
+    $ids['rho'] = 900013
+    $serve['900013'] = @{ path = $arc['rho']; name = 'Rho.zip' }
+    Control @{ serve = $serve }
+    $colKs = P $T 'col-keep-scripts'
+    Write-Col $colKs (Collection @($alphaE, $betaE, $gammaE, $deltaE, $epsE, $kappaE, $lambdaE, (Entry 'rho' 'Rho' @{})) @($rule))
+    New-Item -ItemType Directory -Force -Path (P $colKs 'patches\Epsilon') | Out-Null
+    [IO.File]::WriteAllBytes((P $colKs 'patches\Epsilon\Eps.esp.diff'), $patch)
+    $ksRec = P $T 'ks-record'
+    $r = Run @('-CollectionArchive', $colKs, '-Revision', '5', '-Cache', $cache, '-Record', $ksRec, '-Modlist', '-Mo2Record', $moRec, '-KeepScripts')
+    YesR 'the record with -KeepScripts runs to the end and says where the collection part is' ($r.Code -eq 0 -and $r.Out -match '3 files that hold scripts, from 2 mods; 1 archives hold none' -and $r.Out -match 'and the script pack''s collection part, in ') $r
+    $ksZip = P $ksRec 'scripts\papyrus-scripts-collection.zip'
+    $ksGot = @()
+    if (Test-Path -LiteralPath $ksZip) { $za = [IO.Compression.ZipFile]::OpenRead($ksZip); try { $ksGot = @($za.Entries | ForEach-Object { $_.FullName } | Sort-Object) } finally { $za.Dispose() } }
+    Yes ('the part holds the loose scripts and the script of the archive that holds one, and nothing of the other: ' + ($ksGot -join ' ')) (($ksGot -join ' ') -eq 'archives/Rho.bsa/scripts/rho_quest.pex loose/delta.pex loose/rho.pex')
+    $ksJson = P $ksRec 'scripts\papyrus-scripts-collection.json'
+    $ksDoc = if (Test-Path -LiteralPath $ksJson) { Get-Content -Raw -LiteralPath $ksJson | ConvertFrom-Json } else { $null }
+    Yes 'its record names the collection part, the revision, and the sha256 of the modlist written beside it' ($null -ne $ksDoc -and $ksDoc.part -eq 'collection' -and $ksDoc.revision -eq 5 -and $ksDoc.modlist -eq (Sha (P $ksRec 'thornswood.wabbajack')) -and $ksDoc.sha256 -eq (Sha $ksZip) -and $ksDoc.scripts -eq 3 -and $ksDoc.loose -eq 2)
+    Yes 'the record folder holds the records, the modlist and the scripts folder, and nothing kept on the way' ((@(Get-ChildItem -LiteralPath $ksRec -Force | ForEach-Object { $_.Name } | Sort-Object) -join ' ') -eq 'files.txt layout.json loadorder.txt plugins.txt scripts slidersets.json thornswood.wabbajack' -and (@(Get-ChildItem -LiteralPath (P $ksRec 'scripts') -Force | ForEach-Object { $_.Name } | Sort-Object) -join ' ') -eq 'papyrus-scripts-collection.json papyrus-scripts-collection.zip')
+    $ksRec2 = P $T 'ks-record-2'
+    $r = Run @('-CollectionArchive', $colKs, '-Revision', '5', '-Cache', $cache, '-Record', $ksRec2, '-Modlist', '-Mo2Record', $moRec, '-KeepScripts')
+    YesR 'the same revision makes the same collection part, byte for byte' ($r.Code -eq 0 -and (Test-Path -LiteralPath $ksZip) -and (Sha (P $ksRec2 'scripts\papyrus-scripts-collection.zip')) -eq (Sha $ksZip)) $r
+}
+
 # ---- -Scripts (#7000) ------------------------------------------------------------
 # What each placed compiled script calls, read while its mod is unpacked. The
 # reading itself is tests\test-7000-pex-calls.js's; this is that the layout
