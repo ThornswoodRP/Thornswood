@@ -42,7 +42,7 @@ $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 $repo = Split-Path -Parent $Here
 
-. (Join-Path $Here 'PublishServerRig.ps1')
+. (Join-Path $PSScriptRoot 'PublishServerRig.ps1')
 Yes 'Publish-Server.ps1 and Export-ServerPayload.ps1 are there' ((Test-Path -LiteralPath $publish) -and (Test-Path -LiteralPath $export))
 # The ports a person shipping gets, who passes neither -GamePort nor
 # -ResourcesPort (#1728). The game port is also held below by the refusals of

@@ -40,7 +40,7 @@ $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 $repo = Split-Path -Parent $Here
 
-. (Join-Path $Here 'PublishServerRig.ps1')
+. (Join-Path $PSScriptRoot 'PublishServerRig.ps1')
 
 try {
     . $StartRig
