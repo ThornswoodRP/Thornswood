@@ -256,7 +256,8 @@ class TheTable(unittest.TestCase):
         self.assertEqual(sb['tiers'], [1, 2, 3, 4])
         self.assertEqual([sb['copies'][k]['first'] for k in ('2', '3', '4')], ['214000', '320000', '324000'])
         others = [int(c['first'], 16) for p in real['places'] if p is not sb for c in p['copies'].values()]
-        self.assertLess(max(others), 0x320000)
+        self.assertNotIn(0x320000, others)
+        self.assertNotIn(0x324000, others)
         # The room holds three Forsworn and its hagraven. A kind the tier lists
         # keeps its people, so the Forsworn give way to the designer's ghosts
         # and necromancers above tier 2; the hagraven stands as the boss.
@@ -264,7 +265,23 @@ class TheTable(unittest.TestCase):
         self.assertEqual(sb['enemies']['4'], ['warlock', 'ghost'])
         self.assertEqual({k: v['base'] for k, v in sb['bosses'].items()},
                          {'2': '23ab0:Skyrim.esm', '3': '23ab0:Skyrim.esm', '4': '23ab0:Skyrim.esm'})
-        self.assertEqual(DC.end(real), 0x328000)
+
+    def test_dustmans_cairn_keeps_the_designers_tiers_and_its_legend_is_a_tier_5_copy(self):
+        # #9587, Patrick's "Both" on the page, 23 Dec 2026: the designer's
+        # tiers 1 to 3 stay, open to everybody, and the faction's Legend is the
+        # tier 5 copy. Its tiers 2 and 3 take the two slots left free when the
+        # place was a Legend only, and tier 5 the next past every copy, so no
+        # copy already made moves.
+        real = DC.load()
+        dc = [p for p in real['places'] if p['name'] == "Dustman's Cairn"][0]
+        self.assertEqual(dc['tiers'], [1, 2, 3, 5])
+        self.assertEqual(dc['factions'], ['Companions', 'Silver Hand'])
+        self.assertEqual([dc['copies'][k]['first'] for k in ('2', '3', '5')], ['258000', '25c000', '328000'])
+        self.assertEqual(dc['copies']['5']['cells'], {'1528c:Skyrim.esm': '328000:Thornswood-Content.esp',
+                                                      '2a03a:Skyrim.esm': '328001:Thornswood-Content.esp'})
+        firsts = [int(c['first'], 16) for p in real['places'] for c in p['copies'].values()]
+        self.assertEqual(len(firsts), len(set(firsts)))
+        self.assertEqual(DC.end(real), 0x32c000)
 
     def test_a_tier_added_later_takes_the_next_free_slot_and_nothing_moves(self):
         # #9587: a tier added to a place after copies of later places were
@@ -907,6 +924,33 @@ class TheCast(unittest.TestCase):
         self.assertEqual(kids[0x705][1], 0)
         self.assertEqual(struct.unpack_from('<I', kids[0x705][2][b'NAME'])[0], 0x640)
         self.assertEqual(kids[0x710][2][b'XLOC'], struct.pack('<B3xIB3x8x', 75, 0, 0))
+
+    def test_a_boss_off_by_its_enable_parent_is_switched_on_as_one_off_by_its_flag_is(self):
+        # Dead Men's Respite's boss carries no flag of its own: it follows a
+        # marker that starts off until a quest, so no tier had a boss standing.
+        boss = [i for i, x in enumerate(CAST_FILES['Skyrim.esm']) if x.fid == 0x703][0]
+        saved = list(CAST_FILES['Skyrim.esm'])
+
+        def tier_2(parent_flags, how):
+            CAST_FILES['Skyrim.esm'][:] = [x for x in saved if x.fid != 0x705]
+            CAST_FILES['Skyrim.esm'][boss] = actor(0x703, 0x603, types(DC.BOSS_TYPE) +
+                                                   sub(b'XESP', struct.pack('<II', 0x720, how)))
+            CAST_FILES['Skyrim.esm'].append(Entry(b'REFR', 0x720, sub(b'NAME', struct.pack('<I', 0x32)),
+                                                  (None, 0x100, 8, None, None), flags=parent_flags))
+            try:
+                cells, _, _ = cast_build()
+            finally:
+                CAST_FILES['Skyrim.esm'][:] = saved
+            kids = [(flags, dict(fields(d))) for (c, _, _), ks in cells if c == 0x5200000
+                    for _, tag, flags, d, _ in ks if tag == b'ACHR']
+            return [k for k in kids if b'XLRT' in k[1]]
+        for parent_flags, how, stood_up in ((DC.INITIALLY_DISABLED, 0, True), (0, 1, True),
+                                            (0, 0, False), (DC.INITIALLY_DISABLED, 1, False)):
+            with self.subTest(parent=parent_flags, opposite=how):
+                (flags, got), = tier_2(parent_flags, how)
+                self.assertEqual(flags & DC.INITIALLY_DISABLED, 0)
+                self.assertEqual(b'XESP' not in got, stood_up)
+                self.assertEqual(struct.unpack_from('<I', got[b'NAME'])[0], 0x640)
 
     def test_a_boss_skyrim_does_not_mark_is_marked_and_takes_the_tiers_boss_from_tier_2(self):
         # Kilkreath's Malkoran carries no Boss mark: bossRef names him.

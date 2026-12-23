@@ -123,8 +123,9 @@ if (LEGENDS) {
   const lore = JSON.parse(fs.readFileSync(path.join(priv, 'data', 'lore-timeline.json'), 'utf8'));
   yes('A: and so does the lore timeline', lore.entries[lore.entries.length - 1].line === 'Volkihar Ruins, in Haafingar, was cleared by a party of 3 of the Dawnguard, who took it as their base.');
   yes('A: everybody hears it', w.said.filter(s => /^Word spreads: Volkihar Ruins, in Haafingar, was cleared by a party of 3 of the Dawnguard, who took it as their base\./.test(s.line)).length === 3);
+  // The rooms as the table writes them, so a room no door's table names keeps its own form (#9587).
   yes('A: its rooms go to the faction, held by its Leader\'s character as its book says',
-    w.grants.length === 1 && w.grants[0].faction === 'Dawnguard' && w.grants[0].pid === 77 && JSON.stringify(w.grants[0].rooms) === JSON.stringify([RUINS]));
+    w.grants.length === 1 && w.grants[0].faction === 'Dawnguard' && w.grants[0].pid === 77 && JSON.stringify(w.grants[0].rooms) === JSON.stringify(['285a:Dawnguard.esm']));
   yes('A: its standing says whose it is', L.standing('Volkihar Ruins').state === 'cleared' && L.standing('Volkihar Ruins').faction === 'Dawnguard');
   const w2 = box(priv, { factions: {}, books: [] });
   const L2 = w2.load();
@@ -354,8 +355,15 @@ if (ENTRY) {
   const short = { 'Thalmor Remnant': 'Thalmor', 'The Companions': 'Companions' };
   const roles = JSON.parse(read('bot/factions.json')).map(n => short[n] || n);
   const withFactions = tiers.places.filter(p => p.factions);
-  yes('E1 the faction rows are tier 5 only and name factions by their member roles',
-    withFactions.length >= 1 && withFactions.every(p => JSON.stringify(p.tiers) === '[5]' && p.factions.length >= 2 && p.factions.every(f => roles.indexOf(f) >= 0)));
+  // A faction row offers its Legend as tier 5. It is that alone, or (since
+  // Dustman's Cairn kept the designer's tiers, #9587) lower tiers open to
+  // everybody with the Legend a tier 5 copy of its own, the base behind it.
+  const legendOnly = p => JSON.stringify(p.tiers) === '[5]';
+  const legendCopy = p => p.tiers[p.tiers.length - 1] === 5 && p.tiers.every(t => t >= 1 && t <= 5) && !!(p.copies && p.copies['5']);
+  yes('E1 the faction rows offer the Legend as tier 5, alone or as a copy beside open tiers, and name factions by their member roles',
+    withFactions.length >= 1 && withFactions.every(p => (legendOnly(p) || legendCopy(p)) && p.factions.length >= 2 && p.factions.every(f => roles.indexOf(f) >= 0)));
+  yes('E1 Dustman\'s Cairn keeps tiers 1 to 3 open with its Legend a tier 5 copy',
+    withFactions.some(p => p.name === "Dustman's Cairn" && JSON.stringify(p.tiers) === '[1,2,3,5]' && legendCopy(p)));
   yes('E1 the short names match the bot\'s', /FACTION_SHORT = \{'Thalmor Remnant': 'Thalmor', 'The Companions': 'Companions'\}/.test(read('bot/bot_tickets.py')));
   if (RUMOURS) {
     const places = [

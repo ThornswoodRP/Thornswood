@@ -480,6 +480,27 @@
   }
 
   /*
+    A FACTION'S BASE IN A TIER COPY (#9587, property.ts): the base has no
+    door of its own, so its lock is asked here, before tier 5 lets anybody
+    in. True when the base is locked and this person may not pass it.
+  */
+  function baseShut(name, actorId) {
+    var L = g.__thornswoodLegends, P = g.__thornswoodProperty;
+    if (!name || !L || !L.roomsOf || !P || !P.isCopyBase || !P.mayPass) return false;
+    var room = L.roomsOf(name)[0];
+    if (!room || !P.isCopyBase(room) || !P.buildingLocked(room)) return false;
+    var pid = 0;
+    try { pid = actorId ? Number(mp.get(actorId, 'profileId')) || 0 : 0; } catch (e) { pid = 0; }
+    return !P.mayPass(actorId, pid, room);
+  }
+  function baseShutLine(name) {
+    var L = g.__thornswoodLegends;
+    var faction = L && L.standing ? L.standing(name).faction : '';
+    return 'Its tier 5 is locked: it is the base of ' + (faction ? factionWords(faction) : 'a faction') +
+      ', and only its people, or somebody with its key or deed, go in.';
+  }
+
+  /*
     The tiers this door offers, the lowest first: a built dungeon's own
     (#9179, its run picks the tier), else a table place's, each a copy
     (#8101), else the one tier of its cell.
@@ -534,7 +555,16 @@
       canPick: !member, canReady: member && !rule.follow,
       canEnter: !(tier===1&&engine&&l&&l.canEnterManaged&&!l.canEnterManaged(actorId,cell,engine.runId)) && !coolingDown(engine, tier) && (!member || !!rule.follow)
     };
-    if (tier === TOP_TIER && !engine) standingOn(out, legendOf(found ? String(found.place.name) : legendName(cell), actorId));
+    if (tier === TOP_TIER && !engine) {
+      var legendHere = found ? String(found.place.name) : legendName(cell);
+      standingOn(out, legendOf(legendHere, actorId));
+      if (baseShut(legendHere, actorId)) {
+        out.enemies = baseShutLine(legendHere);
+        out.chests = '';
+        out.canEnter = false;
+        out.status = 'This base is locked';
+      }
+    }
     return out;
   }
 
@@ -691,6 +721,7 @@
       if (legend.state === 'open' && legend.factions && legend.factions.length && !legend.member) {
         return { line: factionOnly(legend.factions), close: true };
       }
+      if (baseShut(sealedName(ask), actorId)) return { line: baseShutLine(sealedName(ask)), close: true };
     }
     if (found && (!at.engine || at.engine.copies) && tier !== Number(found.place.tiers[0])) return enterCopy(actorId, ask, tier);
     entering = { actor: actorId, door: ask.door };
