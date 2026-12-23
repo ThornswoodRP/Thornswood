@@ -95,7 +95,7 @@ foreach ($n in 'python', 'python3') {
 }
 Yes 'Python is on this machine, to write the made-up game' ([bool]$python)
 Yes 'the .NET SDK the launcher builds with is on this machine' (Test-Path -LiteralPath $LauncherDotnet)
-$real = @('FromGame.cs', 'FromGameArchive.cs', 'FromGameDeflate.cs', 'FromGameMath.cs', 'FromGameBoard.cs', 'FromGameMenu.cs', 'FromGameModMenus.cs') |
+$real = @('FromGame.cs', 'FromGameArchive.cs', 'FromGameDeflate.cs', 'FromGameMath.cs', 'FromGameBoard.cs', 'FromGameMenu.cs', 'FromGameModMenus.cs', 'FromGameLoops.cs', 'FromGameLoopList.cs') |
     ForEach-Object { Join-Path $App $_ }
 foreach ($f in $real) {
     $why = ''

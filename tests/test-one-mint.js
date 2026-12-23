@@ -973,7 +973,7 @@ function goldDescriptors(text) {
       (sceneQuest.match(/\{item: GOLD_DESC, count: (?:row\.gold|reward)\}/g) || []).length === 2 &&
       (sceneQuest.match(/\{item:GOLD_DESC,count:reward\}/g) || []).length === 1 &&
       /changes\.push\(\{item:GOLD_DESC,count:row\.gold\}\);[\s\S]+?keep\(actor,b,changes,eligible\)/.test(sceneQuest) &&
-      /return keep\(actor,b,\[\{item:GOLD_DESC,count:row\.gold\}\],eligible\)/.test(sceneQuest) &&
+      /const changes=\[\{item:GOLD_DESC,count:row\.gold\}\];\s*if\(row\.claw\)changes\.push\(\{item:row\.claw,count:1\}\);[\s\S]+?return keep\(actor,b,changes,eligible\)/.test(sceneQuest) &&
       /!paid\.ok \|\| paid\.gold!==reward/.test(sceneQuest) &&
       !/addItem\(actor, GOLD_DESC/.test(sceneQuest) &&
       /if \(!keep\(actor, b, changes,eligible\)\)/.test(sceneQuest) &&

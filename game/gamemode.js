@@ -9712,6 +9712,11 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       var bodyLoot = globalThis.__thornswoodDungeonLoot;
       if (bodyLoot && bodyLoot.onDeath) bodyLoot.onDeath(actorId);
     } catch (eBody) { /* a body roll must not block the rest of death */ }
+    // The last one standing in a tier 5 place clears it (#8111, legends.ts).
+    try {
+      var legends = globalThis.__thornswoodLegends;
+      if (legends && legends.onDeath) legends.onDeath(actorId);
+    } catch (eLegend) { /* a clear must not block the rest of death */ }
   }
   if (npcDeath && killerId) {
     try {
@@ -44662,6 +44667,17 @@ module.exports = {
       var bandit = mp.getNpcAIState(banditId);
       if (!bandit || bandit.isDead !== true) return null;
     } else if (!isLootContainer(baseName)) return null;
+    /*
+      Dungeon work from the guild (#8108, dungeon-quests.ts): an end chest
+      whose boss is down is what that work asks for, whether or not the chest
+      pays this press (its rest is the chest's, not the work's).
+    */
+    if (BOSS_WORD.test(baseName) && !(tier >= 2 && bossStanding(cell))) {
+      try {
+        var questsHere = g.__thornswoodDungeonQuests;
+        if (questsHere && questsHere.endChest) questsHere.endChest(actorId, cell);
+      } catch (eQuest) { console.log('[dungeon] the work at this end chest could not be marked: ' + eQuest); }
+    }
     var now = Date.now();
     var prior = ledger.entries[reference], last = prior ? prior.at : 0;
     var wait = RETURN_MIN[tier] * 60000;
@@ -45937,6 +45953,27 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       // following the leader inside was counted when the leader went in.
       var picked = ask ? offeredAt(lower(ask.building), wayInOf(ask.desc)) : null;
       var pickedTier = picked ? (picked.tiers.indexOf(ask.tier) >= 0 ? ask.tier : picked.tiers[0]) : 0;
+      /*
+        A tier whose way in is earlier guild work (#8108, dungeon-quests.ts),
+        asked of each person before the party is counted: one who has not
+        finished it is told so and stays outside, and the count is of those
+        who may go in. The one who pressed Enter is refused outright.
+      */
+      var quests = g.__thornswoodDungeonQuests, way = ask ? wayInOf(ask.desc) : null, mineShut = '';
+      if (way && quests && quests.doorRefusal) {
+        group = group.filter(function (id) {
+          var shut = quests.doorRefusal(id, way.place.name, pickedTier);
+          if (!shut) return true;
+          dlog(Number(id).toString(16), 'refused tier', pickedTier, 'at', ask.desc + ': the work before it is not finished');
+          if (id === actorId) mineShut = shut; else toProfile(profileOf(id), shut);
+          return false;
+        });
+        if (mineShut) {
+          toProfile(profileId, mineShut);
+          show(actorId, view(ask.building, actorId, mineShut));
+          return true;
+        }
+      }
       var need = GROUP_MIN[pickedTier] || 0;
       if (need && !member && group.length < need) {
         var refused = TIER_WORD[pickedTier] + ' needs ' + need + ' or more people from your party going in together, and ' +
@@ -48819,6 +48856,336 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
        '; engine natives: reward ' + ENGINE.reward() + ', combat ' + ENGINE.combat() + ', fences ' + ENGINE.fences() + ', geometry ' + ENGINE.geometry());
 })();
 // ==== end thornswood dungeons ====
+// ==== thornswood legends ====
+/*
+  A TIER 5 PLACE CLEARED MAKES ITS CLEARERS CHAMPIONS (#8111).
+
+  Patrick's dungeon design, 6 Dec 2026, tier 5 (Legend): "They drop more than
+  just good loot. They also drop lore and make adventurers into legends with
+  champion's titles, reputation", the rewards should make people famous for
+  what they accomplished, and "Once a tier 5 dungeon is completed by a group,
+  the location is cleared." Titles until now were only offices
+  (docs/systems/offices.md), and there was no reputation at all.
+
+  WHICH PLACES. Every place in game/data/dungeon-tiers.json that has a tier 5:
+  the place itself when its own tier is 5 (Labyrinthian and Ysgramor's Tomb
+  today), or its tier 5 copy's rooms. Read through the dungeon loot block's
+  TIER_PLACES, the same table the door panel and the chests read, so the three
+  cannot disagree about where tier 5 is.
+
+  WHEN A PLACE IS CLEARED. Skyrim's own word for it: nothing that fights is
+  left standing there. That is every enemy and every animal the server keeps
+  in any of the place's tier 5 rooms (the population catalogue, roles enemy
+  and animal), the boss among them. It is asked at each death in one of those
+  rooms, so the last one down is the clear. A body that is switched off is not
+  standing. A place is cleared once: the world keeps it in
+  private/legends.json, and a later run there makes nobody a champion.
+
+  WHO CLEARED IT. Every person (a character with a profile) who stands in one
+  of the place's tier 5 rooms at that moment, on their feet or down. A death
+  with no person in the rooms (a fight between the place's own creatures) is
+  not a clear.
+
+  WHAT THEY GET, on the character, because offices and everything else a
+  character earns are the character's (Patrick, 16 Oct: "it's character based
+  not account based"):
+    - the title Champion of <place>, one for each place they cleared;
+    - renown, the reputation: RENOWN_PER_LEGEND for each place they cleared.
+  Both are kept on the character (LEGEND_PROPERTY), so they go with it when it
+  is deleted and nothing else needs to forget them.
+
+  WHERE OTHERS SEE IT (fameOf). The look prompt and Near you on P show the
+  titles and the renown under the name. Somebody who does not know the name
+  still sees the title: a stranger is still the Champion of Labyrinthian, and
+  fame is what strangers know about you (the name itself stays Stranger,
+  #7476). The person is told at the clear.
+
+  THE FILE NAMES NOBODY. private/legends.json keeps which places are cleared
+  and when, like war.json (world-stage.ts), so a wipe can leave it. Who
+  cleared a place is on the characters and in the log line.
+*/
+(function () {
+  'use strict';
+  var g = (typeof globalThis !== 'undefined') ? globalThis : this;
+
+  var LEGEND_TIER = 5;
+  var RENOWN_PER_LEGEND = 1;
+  var LEGEND_PROPERTY = 'thornswoodLegend';
+  var FIGHTS = { enemy: true, animal: true };
+
+  function llog() {
+    var a = ['[thornswood legends]'];
+    for (var i = 0; i < arguments.length; i++) { a.push(arguments[i]); }
+    console.log(a.join(' '));
+  }
+
+  /* place name -> { name, rooms: { room: true } }, and room -> place name. */
+  var PLACES = {};
+  var ROOM_PLACE = {};
+  (function () {
+    var loot = g.__thornswoodDungeonLoot;
+    var places = (loot && Array.isArray(loot.TIER_PLACES)) ? loot.TIER_PLACES : [];
+    for (var i = 0; i < places.length; i++) {
+      var p = places[i];
+      if (!p || typeof p.name !== 'string' || !p.name) { continue; }
+      var rooms = [];
+      if (Array.isArray(p.tiers) && Number(p.tiers[0]) === LEGEND_TIER && Array.isArray(p.cells)) {
+        rooms = p.cells.slice();
+      }
+      var copy = p.copies && p.copies[LEGEND_TIER];
+      if (copy && copy.cells && typeof copy.cells === 'object') {
+        for (var c in copy.cells) {
+          if (Object.prototype.hasOwnProperty.call(copy.cells, c)) { rooms.push(copy.cells[c]); }
+        }
+      }
+      if (!rooms.length) { continue; }
+      var row = PLACES[p.name] = { name: p.name, rooms: {} };
+      for (var r = 0; r < rooms.length; r++) {
+        var key = String(rooms[r]).toLowerCase();
+        row.rooms[key] = true;
+        ROOM_PLACE[key] = p.name;
+      }
+    }
+  })();
+
+  // ------------------------------------------------------ the world's record --
+  function legendsPath() {
+    var fs = require('fs');
+    var path = require('path');
+    var priv = 'private';
+    var cfg = mp.getServerSettings();
+    if (cfg && cfg.privDir) { priv = String(cfg.privDir); }
+    // A folder that cannot be made says so here; the write after it then
+    // fails, says so, and clears nobody.
+    try { if (!fs.existsSync(priv)) { fs.mkdirSync(priv, { recursive: true }); } }
+    catch (e2) { llog('could not make', priv + ':', e2); }
+    return path.join(priv, 'legends.json');
+  }
+
+  /*
+    The cleared places, { name: { at } }. A file that cannot be read is left
+    as it is and nothing is cleared while it stands, so a place is never
+    cleared twice because its record could not be read; the log says so.
+  */
+  var readable = true;
+  function readCleared() {
+    var fs = require('fs');
+    var file = legendsPath();
+    var text = null;
+    try { text = fs.readFileSync(file, 'utf8'); }
+    catch (e) {
+      if (e && e.code === 'ENOENT') { return {}; }
+      readable = false;
+      llog('could not read', file + ':', (e && e.message) || e, '; no place is cleared until it can be');
+      return {};
+    }
+    var raw = null;
+    try { raw = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e2) { raw = null; }
+    if (!raw || typeof raw !== 'object' || !raw.cleared || typeof raw.cleared !== 'object' || Array.isArray(raw.cleared)) {
+      readable = false;
+      llog(file, 'is not readable; no place is cleared until it is, and the file is left as it is');
+      return {};
+    }
+    var out = {};
+    for (var name in raw.cleared) {
+      if (!Object.prototype.hasOwnProperty.call(raw.cleared, name)) { continue; }
+      var row = raw.cleared[name];
+      if (row && Number.isSafeInteger(row.at) && row.at > 0) { out[name] = { at: row.at }; }
+    }
+    return out;
+  }
+  var cleared = readCleared();
+
+  /* Writes the record whole, then renames it in. True when it is on disk. */
+  function writeCleared(next) {
+    var fs = require('fs');
+    var file = legendsPath();
+    try {
+      fs.writeFileSync(file + '.tmp', JSON.stringify({ version: 1, cleared: next }));
+      var fd = fs.openSync(file + '.tmp', 'r+');
+      try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+      fs.renameSync(file + '.tmp', file);
+    } catch (e) {
+      llog('could not write', file + ':', (e && e.message) || e);
+      return false;
+    }
+    cleared = next;
+    return true;
+  }
+
+  // ------------------------------------------------------ the character's --
+  function readLegend(actorId) {
+    var v = null;
+    try { v = mp.get(actorId, LEGEND_PROPERTY); } catch (e) { v = null; }
+    var out = { titles: [], renown: 0 };
+    if (!v || typeof v !== 'object') { return out; }
+    var ts = Array.isArray(v.titles) ? v.titles : [];
+    for (var i = 0; i < ts.length; i++) {
+      var t = ts[i];
+      if (t && typeof t.place === 'string' && t.place && Number.isSafeInteger(t.at)) {
+        out.titles.push({ place: t.place, at: t.at });
+      }
+    }
+    out.renown = Number.isSafeInteger(v.renown) && v.renown > 0 ? v.renown : 0;
+    return out;
+  }
+
+  function titleOf(place) { return 'Champion of ' + place; }
+
+  /*
+    What others are shown about this character: '' for somebody with no
+    title and no renown. One line, so the look prompt and Near you draw the
+    same words.
+  */
+  function lineOf(rec) {
+    if (!rec.titles.length && !rec.renown) { return ''; }
+    var names = rec.titles.map(function (t) { return titleOf(t.place); });
+    var line = names.join(', ');
+    if (rec.renown) { line += (line ? '. ' : '') + 'Renown ' + rec.renown; }
+    return line;
+  }
+
+  /*
+    What others see, held per character after its first read. The near list
+    asks it of every person each pass, and this block is the only one that
+    sets LEGEND_PROPERTY (the harness holds that), so the record changes only
+    where the clear below changes what is held too. An id is never handed to
+    a second character while the server runs, so a held line is never
+    somebody else's.
+  */
+  var held = {};
+  function fameOf(actorId) {
+    if (Object.prototype.hasOwnProperty.call(held, actorId)) { return held[actorId]; }
+    var line = lineOf(readLegend(actorId));
+    held[actorId] = line;
+    return line;
+  }
+
+  // ------------------------------------------------------------ the clear --
+  /*
+    The catalogue's fighters in the legend places, by their ids, worked out
+    once at load: room -> [id], and id -> place. A death that is not one of
+    them is answered from this alone, so the dozens of deaths a minute
+    anywhere else cost the engine nothing (the tick cost holds a death to its
+    reads and sets). A fighter whose reference the server cannot place is
+    left out, and the log says how many.
+  */
+  var FIGHTERS = {};
+  var FIGHTER_PLACE = {};
+  (function () {
+    var data = null;
+    try { data = (typeof NPC_POPULATION_DATA !== 'undefined') ? NPC_POPULATION_DATA : null; } catch (e) { data = null; }
+    if (!data && g.NPC_POPULATION_DATA) { data = g.NPC_POPULATION_DATA; }
+    var keep = (data && Array.isArray(data.keep)) ? data.keep : [];
+    var unplaced = 0, firstWhy = '';
+    for (var i = 0; i < keep.length; i++) {
+      var row = keep[i];
+      if (!row || !row[0] || !FIGHTS[row[6]]) { continue; }
+      var room = String(row[2] || '').toLowerCase();
+      if (!ROOM_PLACE[room]) { continue; }
+      var id = 0;
+      try { id = Number(mp.getIdFromDesc(String(row[0]))) || 0; }
+      catch (e2) { id = 0; firstWhy = firstWhy || String((e2 && e2.message) || e2); }
+      if (!id) { unplaced++; continue; }
+      (FIGHTERS[room] = FIGHTERS[room] || []).push(id);
+      FIGHTER_PLACE[id] = ROOM_PLACE[room];
+    }
+    if (unplaced) { llog(unplaced, 'fighters in the legend places could not be placed and do not count', firstWhy ? '(' + firstWhy + ')' : ''); }
+  })();
+
+  /* True while anything that fights is on its feet in the place's rooms. */
+  function anyStanding(place, downNow) {
+    for (var room in PLACES[place].rooms) {
+      if (!Object.prototype.hasOwnProperty.call(PLACES[place].rooms, room)) { continue; }
+      var ids = FIGHTERS[room] || [];
+      for (var i = 0; i < ids.length; i++) {
+        var id = ids[i], state = null;
+        if (id === downNow) { continue; }
+        try { state = mp.getNpcAIState(id); } catch (e2) { state = null; }
+        // A state the server cannot read is not known to be down.
+        if (!state) { return true; }
+        if (state.isDisabled) { continue; }
+        if (!state.isDead) { return true; }
+      }
+    }
+    return false;
+  }
+
+  function roomOf(actorId) {
+    try { return String(mp.get(actorId, 'worldOrCellDesc') || '').toLowerCase(); } catch (e) { return ''; }
+  }
+
+  /* The people in the place's rooms now. */
+  function peopleIn(place) {
+    var all = [];
+    try { all = mp.get(0, 'onlinePlayers') || []; } catch (e) { all = []; }
+    var out = [];
+    for (var i = 0; i < all.length; i++) {
+      var pid = 0;
+      try { pid = Number(mp.get(all[i], 'profileId')) || 0; } catch (e2) { pid = 0; }
+      if (pid > 0 && PLACES[place].rooms[roomOf(all[i])]) { out.push(all[i]); }
+    }
+    return out;
+  }
+
+  /*
+    Called at every death (event-handlers.ts). Answers the place it cleared,
+    or ''.
+  */
+  function onDeath(actorId) {
+    if (!actorId || !readable) { return ''; }
+    // Only a catalogue fighter of a legend place clears it; a person never is one.
+    var place = FIGHTER_PLACE[actorId];
+    if (!place || cleared[place]) { return ''; }
+    if (anyStanding(place, actorId)) { return ''; }
+    var champions = peopleIn(place);
+    if (!champions.length) { return ''; }
+    var now = Date.now();
+    var next = JSON.parse(JSON.stringify(cleared));
+    next[place] = { at: now };
+    // The world's record first: a place whose clear could not be kept makes
+    // nobody a champion, so it is never given out twice.
+    if (!writeCleared(next)) { return ''; }
+    for (var i = 0; i < champions.length; i++) {
+      var who = champions[i];
+      var rec = readLegend(who);
+      rec.titles.push({ place: place, at: now });
+      rec.renown += RENOWN_PER_LEGEND;
+      try { mp.set(who, LEGEND_PROPERTY, rec); }
+      catch (e3) {
+        // Read fresh next time, whatever the engine kept.
+        delete held[who];
+        llog('could not give', who.toString(16), 'the title of', place + ':', e3);
+        continue;
+      }
+      held[who] = lineOf(rec);
+      say(who, place + ' is cleared. You are ' + titleOf(place) + ', and your renown is ' + rec.renown + '.');
+    }
+    llog(place, 'cleared by', champions.length, champions.length === 1 ? 'person:' : 'people:',
+         champions.map(function (a) { return a.toString(16); }).join(' '));
+    return place;
+  }
+
+  try {
+    mp.makeProperty(LEGEND_PROPERTY, {
+      // Read by the server only; others are shown fameOf on the look prompt.
+      isVisibleByOwner: false,
+      isVisibleByNeighbors: false,
+      updateOwner: '',
+      updateNeighbor: ''
+    });
+  } catch (e) {
+    // Already made by a previous load.
+  }
+
+  g.__thornswoodLegends = {
+    onDeath: onDeath, fameOf: fameOf, titleOf: titleOf,
+    places: function () { return Object.keys(PLACES); },
+    cleared: function () { return JSON.parse(JSON.stringify(cleared)); },
+    LEGEND_PROPERTY: LEGEND_PROPERTY, RENOWN_PER_LEGEND: RENOWN_PER_LEGEND
+  };
+})();
+// ==== end thornswood legends ====
 // ==== thornswood dungeon rumours ====
 /*
   CLUES AND RUMOURS: HOW A PLACE IS FOUND (#8113).
@@ -82185,7 +82552,13 @@ module.exports = {
       } catch (eLook) { scar = ''; care = false; down = false; }
       var tools = g.__thornswoodStaffTools;
       var invisible = !!(tools && tools.isInvisible && tools.isInvisible(id));
-      at.push({ id: id, pos: pos, cell: cell, pid: profileOf(id), name: nameOfPerson(id), scar: scar, care: care, down: down, invisible: invisible });
+      /*
+        And their fame (#8111): the titles and renown a tier 5 clear gave
+        them, shown to anybody who looks at them, a stranger too.
+      */
+      var fame = '';
+      try { fame = (g.__thornswoodLegends && g.__thornswoodLegends.fameOf) ? g.__thornswoodLegends.fameOf(id) : ''; } catch (eFame) { fame = ''; }
+      at.push({ id: id, pos: pos, cell: cell, pid: profileOf(id), name: nameOfPerson(id), scar: scar, care: care, down: down, invisible: invisible, fame: fame });
     }
 
     var reach = SOCIAL.nearReach * SOCIAL.nearReach;
@@ -82235,6 +82608,8 @@ module.exports = {
         };
         // c, not s: s is the holder's sleep key (#1603).
         if (them.scar) { w[them.id.toString(16)].c = them.scar; }
+        // fm: their titles and renown (#8111), for the look prompt and Near you.
+        if (them.fame) { w[them.id.toString(16)].fm = them.fame; }
         // d: you carry a letter for them, and the prompt offers to hand it over (#1595).
         // The character the letter is for, by profile, not by name (#4834).
         if (letters && letters.carries(me.pid, them.pid)) { w[them.id.toString(16)].d = 1; }
@@ -83564,6 +83939,7 @@ module.exports = {
         muted: !!s.muted[np],
         textOff: !!(s.textOff && s.textOff[np]),
         nameOff: !!(s.namesOff && s.namesOff[np]),
+        fame: String(nr.fm || ''),
         cart: drivers[(parseInt(hex, 16) >>> 0) + ':' + np] === true
       });
     }
@@ -99394,6 +99770,10 @@ function createMerchantTrading(deps) {
         'goods-short':'Bring two practice portions to turn in this order.',
         'lesson-progress':'Finish the lesson, then return to your instructor.',
         'lesson-complete':'You have already completed this lesson.',none:'You do not hold this work.',
+        'delve-progress':'Open the end chest this work names, then return.',
+        'delve-before':'Finish the work this one follows first.',
+        'delve-kills':'Defeat as many as this work names in its place, then return.',
+        'claw-had':'This character already carries the Golden Claw.',
         unbound:'This work has no appointed place yet.',unwritten:'The work could not be committed just now.',
         unavailable:'Quest work is unavailable.',role:'This trader does not handle that work.',retired:'That work is no longer offered.',
         allowance:'Your new scene work has reached its shared daily gold allowance.',
@@ -102264,7 +102644,53 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     {id:'q-novice-bladebinder-first-spell', kind:'lesson', name:'First spell for a staff',
       gate:{profession:'enchanter',half:'bladebinder',rank:'novice'}, who:'Novice Bladebinder',
       role:'Enchanter', merchantRef:'1a672:Skyrim.esm', place:'Belethor’s General Goods in Whiterun', gold:15,
-      check:'Open Staff spells in the Esc menu and use a point to unlock any Novice staff spell. Return to Belethor to show your choice.'}
+      check:'Open Staff spells in the Esc menu and use a point to unlock any Novice staff spell. Return to Belethor to show your choice.'},
+    /*
+      DUNGEON WORK FROM TIER 3 UP (#8108). Patrick's dungeon design, 6 Dec
+      2026: tier 3 is the first tier with quest lines, short ones like
+      fetching something, and tier 4 has bigger storied ones, some needing a
+      key, a clue or an earlier quest to get in; the quests come from the
+      Merchant's Guild traders, and no new kind of NPC is added. Each is a
+      lesson in how it is held (once per account, a set gold, turned in to the
+      trader who gave it), and its progress is the dungeon's: delve names the
+      place, the tier and the room whose end chest the character must open
+      while holding the work (dungeon-quests.ts). The end chest from tier 2 up
+      waits for the room's boss (#8105), so opening it is beating the place.
+      after names the work that must be finished first: its tier's door
+      refuses until it is, and the work is not offered before it.
+    */
+    {id:'q-bleak-falls-carving', kind:'lesson', name:'The carving in the sanctum',
+      gate:{open:true}, who:'Open to anyone',
+      role:'Enchanter', merchantRef:'1a672:Skyrim.esm', place:'Bleak Falls Barrow, tier 3', gold:60,
+      check:'Belethor has heard of a carving above the end chest in the sanctum of Bleak Falls Barrow. Go in at tier 3, beat what guards the sanctum and open its end chest to copy the carving. Return to Belethor in Whiterun.',
+      delve:{place:'Bleak Falls Barrow', tier:3, room:'371dd:Skyrim.esm'}},
+    {id:'q-bleak-falls-deep', kind:'lesson', name:'The deep barrow',
+      gate:{open:true}, who:'Open to anyone who has finished The carving in the sanctum',
+      role:'Enchanter', merchantRef:'1a672:Skyrim.esm', place:'Bleak Falls Barrow, tier 4', gold:150,
+      check:'The carving shows the way into the deep barrow, where the dead are stronger. Go into Bleak Falls Barrow at tier 4 with your party, beat the Draugr Overlord and open the end chest in the sanctum. Return to Belethor in Whiterun.',
+      delve:{place:'Bleak Falls Barrow', tier:4, room:'371dd:Skyrim.esm', after:'q-bleak-falls-carving'}},
+    /*
+      THE GOLDEN CLAW (#8108, #8492). The claw door before the sanctum of
+      Bleak Falls Barrow opens only for somebody carrying the Golden Claw
+      (#8106), and the claw came only from Arvel the Swift, who is cut, so it
+      never existed. Patrick, 10 Dec 2026, on the designer's tier tables: "have
+      it be one of the Merchant's Guild Quests ... one of the warrior quests,
+      and you can only get one claw per character, and then non-warriors could
+      buy it so they can do that dungeon as well". Buying is from a person,
+      not from the trader's own stock (Patrick, 13 Dec 2026): a trader sells a
+      claw only once somebody sold it one, at the hold's price book like any
+      other good. So one row gives it, the warrior's work, once per CHARACTER
+      (perCharacter, not once per account like the other lessons), and a
+      character that has had it, or carries a claw, is not offered it (claw
+      names the item it gives). The work is a kill delve: kills of anything in
+      the named room at any tier (its copies too) count while it is held.
+      Adrianne Avenicci at Warmaiden's is the Smith who gives it.
+    */
+    {id:'q-bleak-falls-claw', kind:'lesson', name:'The Golden Claw', perCharacter:true, claw:'39647:Skyrim.esm',
+      gate:{profession:'warrior',rank:'novice'}, who:'Novice Warrior',
+      role:'Smith', merchantRef:'1a67c:Skyrim.esm', place:'Bleak Falls Barrow, any tier', gold:20,
+      check:'Adrianne holds a golden claw, the key to the sanctum door of Bleak Falls Barrow, left with her by a thief who never came back for it. She gives it to a warrior who shows they can face what waits there: go into Bleak Falls Barrow at any tier and defeat three of the things that stand in its halls above the sanctum. Return to Adrianne at Warmaiden’s in Whiterun.',
+      delve:{place:'Bleak Falls Barrow', room:'371de:Skyrim.esm', kills:3}}
   ];
   SCENE=SCENE.concat(lessons);
   var byId = {};
@@ -102529,10 +102955,43 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       return out;
     }
 
+    // Whether the work a dungeon lesson follows (#8108) is finished on this account.
+    function delveOpen(row,held,others) {
+      var after=row.delve && row.delve.after;
+      if(!after)return true;
+      return !!(held && held.lessons && held.lessons[after] || others && others.lessons && others.lessons[after]);
+    }
+    /*
+      For the dungeon (#8108, dungeon-quests.ts): whether this character holds
+      the work open now, and whether the account has finished it.
+    */
+    function holdsOpen(actor,id) {
+      var b=questsOf(actor);
+      return !!(b && own(b.open,id));
+    }
+    function lessonComplete(actor,id) {
+      var b=questsOf(actor),others=b && othersOf(actor);
+      if(!b || !others)return false;
+      return !!(b.lessons && b.lessons[id] || others.lessons[id]);
+    }
     function lessonAvailable(actor,id,held,accepting) {
+      if(byId[id].perCharacter)return !!(held.before.lessons && !held.before.lessons[id]);
       const others=othersOf(actor);
       return !!(held.before.lessons && others && others.account && !held.before.lessons[id] &&
         !others.lessons[id] && (!accepting || !own(others.open,id)));
+    }
+    /*
+      ONE CLAW PER CHARACTER (#8108). Why this character may not take or turn
+      in work that gives a claw: it carries the claw now. '' when it does not.
+      Having done the work once is the lesson's own once.
+    */
+    function clawRefusal(actor,row) {
+      return row.claw && deps.countGoods(actor,row.claw)>0 ? 'claw-had' : '';
+    }
+    // Whether the lesson's own task is done: a kill delve counts on the held work itself.
+    function lessonFinished(actor,row,held) {
+      if(row.delve && row.delve.kills){const open=held.open[row.id];return !!open && open.kills>=row.delve.kills;}
+      return deps.lessonDone(actor,row);
     }
     // When this job opens again for the person: the latest wait on any of their characters.
     function waitOf(b, others, id) {
@@ -102644,12 +103103,16 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       if (own(b.open,id)) return { ok: false, why: 'open' };
       var others = othersOf(actor,row.kind==='bakery');
       if (!others) return { ok: false, why: 'unread' };
-      if (own(others.open,id)) return { ok: false, why: 'open' };
+      if (own(others.open,id) && !row.perCharacter) return { ok: false, why: 'open' };
       if(row.kind==='lesson') {
-        if(!others.account || !b.lessons)return {ok:false,why:'unavailable'};
-        if(b.lessons[id] || others.lessons[id])return {ok:false,why:'lesson-complete'};
+        if(!b.lessons || !row.perCharacter && !others.account)return {ok:false,why:'unavailable'};
+        if(b.lessons[id] || !row.perCharacter && others.lessons[id])return {ok:false,why:'lesson-complete'};
+        var had=clawRefusal(actor,row);
+        if(had)return {ok:false,why:had};
+        // Dungeon work that follows other work (#8108) waits for it.
+        if(!delveOpen(row,b,others))return {ok:false,why:'delve-before'};
       }
-      var left=waitOf(b,others,id)-deps.now();
+      var left=waitOf(b,row.perCharacter?null:others,id)-deps.now();
       if (left>0) return {ok:false,why:'cooldown',waitMinutes:Math.ceil(left/60000)};
       var gate = qualify(actor, row, b);
       if (!gate.ok) return gate;
@@ -103015,17 +103478,25 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       }
       if(row.kind==='lesson') {
         const others=othersOf(actor);
-        if(!others || !others.account || !b.lessons)return {ok:false,why:'unavailable'};
-        if(b.lessons[id] || others.lessons[id])return {ok:false,why:'lesson-complete'};
+        if(!others || !b.lessons || !row.perCharacter && !others.account)return {ok:false,why:'unavailable'};
+        if(b.lessons[id] || !row.perCharacter && others.lessons[id])return {ok:false,why:'lesson-complete'};
         const gate=qualify(actor,row,b);
         if(!gate.ok)return gate;
-        if(!deps.lessonDone(actor,row))return {ok:false,why:'lesson-progress'};
+        if(!lessonFinished(actor,row,b))
+          return {ok:false,why:row.delve?(row.delve.kills?'delve-kills':'delve-progress'):'lesson-progress'};
+        const had=clawRefusal(actor,row);
+        if(had)return {ok:false,why:had};
+        // A kill delve's count is on this record, checked above; the rest are asked again at the commit.
+        const counted=!!(row.delve && row.delve.kills);
         const eligible=function(){
-          return traderFor(row,traderRef) && lessonAvailable(actor,id,b,false) && deps.lessonDone(actor,row) && qualify(actor,row,b,true).ok;
+          return traderFor(row,traderRef) && lessonAvailable(actor,id,b,false) && (counted || lessonFinished(actor,row,b)) &&
+            qualify(actor,row,b,true).ok && (!row.claw || deps.countGoods(actor,row.claw)===0);
         };
+        const changes=[{item:GOLD_DESC,count:row.gold}];
+        if(row.claw)changes.push({item:row.claw,count:1});
         delete b.open[id];
         b.lessons[id]=true;
-        return keep(actor,b,[{item:GOLD_DESC,count:row.gold}],eligible) ?
+        return keep(actor,b,changes,eligible) ?
           {ok:true,gold:row.gold} : {ok:false,why:'unwritten'};
       }
       if (!row.scarce && row.kind !== 'retrieval' && row.kind !== 'kill') return { ok: false, why: 'unknown' };
@@ -103088,10 +103559,34 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     function noteKill(killer, victim) {
       var b = questsOf(killer);
       if (!b) return { ok: false, why: 'unread' };
-      if(!kills)return {ok:false,why:'unbound'};
-      var credited=kills.credit(b,killer,victim);
-      if(!credited.ok)return credited;
-      return keep(killer,b,[]) ? {ok:true} : {ok:false,why:'unwritten'};
+      var slain=delveKill(b,victim);
+      var credited=kills ? kills.credit(b,killer,victim) : {ok:false,why:'unbound'};
+      if(!credited.ok && !slain)return credited;
+      if(!keep(killer,b,[]))return {ok:false,why:'unwritten'};
+      var tell=deps.say || (typeof say==='function' ? say : null);
+      if(slain && slain.length && tell)slain.forEach(function(name){
+        tell(killer,'You have done what '+name+' asks. Return to the trader who gave you the work.');
+      });
+      return {ok:true};
+    }
+    /*
+      A kill delve (#8108, the Golden Claw) held open counts a kill in its
+      room. The victim's room is asked of the dungeon only when this character
+      holds such work, so other deaths cost nothing more. Answers null when
+      none was counted, or the names of the work this kill finished.
+    */
+    function delveKill(b,victim) {
+      var counted=null,rooms=null;
+      for(const row of lessons) {
+        var open=b.open[row.id];
+        if(!row.delve || !row.delve.kills || !open || open.kills>=row.delve.kills)continue;
+        if(rooms===null)rooms=typeof deps.delveRooms==='function' ? deps.delveRooms(victim) : [];
+        if(rooms.indexOf(row.id)<0)continue;
+        open.kills+=1;
+        counted=counted || [];
+        if(open.kills>=row.delve.kills)counted.push(row.name);
+      }
+      return counted;
     }
     function noteContainer(actor, ref, cell, held, allowStorage) {
       var selected=retrievalRows.find(function(source){return source.reference===descOf(ref);});
@@ -103265,14 +103760,18 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       }
       for(const row of lessons) {
         if(!boundOffer(row) || !traderFor(row,traderRef))continue;
-        const id=row.id, open=held.open[id], gate=qualify(actor,row,held), until=waitOf(held,others,id);
-        const account=others.account && held.lessons;
-        const complete=account && (held.lessons[id] || others.lessons[id]);
-        const state=complete?'complete':open?'open':!account || own(others.open,id)?'unavailable':
-          until>deps.now()?'cooldown':gate.ok?'available':'locked';
-        offers.push({id,name:row.name,kind:row.kind,who:row.who,check:row.check,gold:row.gold,locations:row.place,
-          state,waitUntil:until,left:Math.max(held.leftUntil[id]||0,others.leftUntil[id]||0)===until, canTake:ready && state==='available',canAbandon:ready && state==='open',
-          canReturn:ready && account && state==='open' && gate.ok && deps.lessonDone(actor,row)});
+        const id=row.id, open=held.open[id], gate=qualify(actor,row,held), mine=!!row.perCharacter, until=waitOf(held,mine?null:others,id);
+        const account=(mine || others.account) && held.lessons;
+        const complete=account && (held.lessons[id] || !mine && others.lessons[id]);
+        const had=!complete && !open && clawRefusal(actor,row);
+        const state=complete?'complete':open?'open':!account || !mine && own(others.open,id) || had?'unavailable':
+          until>deps.now()?'cooldown':gate.ok && delveOpen(row,held,others)?'available':'locked';
+        offers.push({id,name:row.name,kind:row.kind,delve:!!row.delve,who:row.who,check:row.check,gold:row.gold,locations:row.place,
+          once:mine?'character':'account',gives:row.claw ? 'the Golden Claw' : '',
+          count:row.delve && row.delve.kills || 0,kills:open && row.delve && row.delve.kills ? open.kills : 0,
+          state,waitUntil:until,left:Math.max(held.leftUntil[id]||0,mine?0:others.leftUntil[id]||0)===until,
+          canTake:ready && state==='available',canAbandon:ready && state==='open',
+          canReturn:ready && account && state==='open' && gate.ok && lessonFinished(actor,row,held)});
       }
       if(kills)kills.rows.forEach(function(source){
         if(source.hold!==hold || !traderFor(byId[source.id],traderRef,own(held.open,source.id)))return;
@@ -103358,7 +103857,9 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       lineup: lineup, offer: offer, bindPlace: bindPlace, walkAway: walkAway,
       turnIn: turnIn, noteKill: noteKill, noteContainer: noteContainer,
       mineRare: mineRare, dressMammoth:dressMammoth, isRareSeam: function (seam) { return !!RARE[seam && seam.name]; },
-      onActivate: onActivate, takeIvoryClaw: takeIvoryClaw, speak: speak, describe: describe, act: act, capture: questsOf, fishScarce:fishScarce, longfinScarce:longfinScarce, sowOrchard:function(actor,ref,base){return harvestOrchard(actor,ref,base,true);},harvestOrchard:harvestOrchard,harvestScarce:harvestScarce, geodeScarce:geodeScarce,
+      onActivate: onActivate, takeIvoryClaw: takeIvoryClaw, speak: speak, describe: describe, act: act, capture: questsOf,
+      holdsOpen: holdsOpen, lessonComplete: lessonComplete,
+      delves: function () { return JSON.parse(JSON.stringify(lessons.filter(function (row) { return !!row.delve; }))); }, fishScarce:fishScarce, longfinScarce:longfinScarce, sowOrchard:function(actor,ref,base){return harvestOrchard(actor,ref,base,true);},harvestOrchard:harvestOrchard,harvestScarce:harvestScarce, geodeScarce:geodeScarce,
       shutdown: function () { active = false; }
     };
   }
@@ -103535,12 +104036,20 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
         bakeryPortions:bakeryPortions,
         countGoods:function(actor,item){return packCount(actor,item);},
         lessonReady:function(row){
+          // Dungeon work (#8108) is bound while the dungeon's own record is.
+          if(row.delve){const dq=globalThis.__thornswoodDungeonQuests;return !!dq && typeof dq.done==='function' && dq.bound(row.id);}
           const alchemy=globalThis.__thornswoodAlchemy, staff=globalThis.__thornswoodStaffSpells;
           return row.ingredients ? !!alchemy && typeof alchemy.tasteRefusal==='function' :
             !!staff && typeof staff.rankOf==='function' && typeof questRulesSource.staffKnown==='function';
         },
+        // The kill delves (#8108) whose room the victim lies in.
+        delveRooms:function(victim){
+          const dq=globalThis.__thornswoodDungeonQuests;
+          return dq && typeof dq.slainIn==='function' ? dq.slainIn(victim) : [];
+        },
         lessonDone:function(actor,row){
           try {
+            if(row.delve)return globalThis.__thornswoodDungeonQuests.done(actor,row.id);
             if(row.ingredients)return globalThis.__thornswoodAlchemy.tasteRefusal(actor,row.ingredients)==='';
             const state=mp.get(actor,questCharacterSource.PROPERTY), staff=globalThis.__thornswoodStaffSpells;
             return questRulesSource.staffKnown(state).some(spell=>staff.rankOf(spell)==='novice');
@@ -103682,6 +104191,208 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
 })();
 // ==== end thornswood custom quests ====
 
+// ==== thornswood dungeon quests ====
+/*
+  DUNGEON WORK FROM THE GUILD, FROM TIER 3 UP (#8108).
+
+  Patrick's dungeon design, 6 Dec 2026: tier 3 is the first tier with quest
+  lines, short ones like fetching something; tier 4 has bigger storied ones,
+  and some tier 4 places need a key, a clue or an earlier quest to get in. The
+  quests come from the Merchant's Guild traders, as today
+  (docs/systems/quests.md), and no new kind of NPC is added.
+
+  THE WORK is the guild's own: rows of the custom quests block (custom-
+  quests.ts, the lessons with a delve), taken and turned in at the trader who
+  gives them, once per account, for a set gold. What this block keeps is the
+  dungeon half of each:
+
+  - PROGRESS. Each delve names a place, a tier and a room of that place. The
+    work is done when the character opens the end chest in that tier's room
+    while holding it. From tier 2 up the end chest stays shut until the room's
+    boss is beaten (#8105), so opening it is beating the place. The dungeon
+    loot block asks endChest at each end chest press it lets through.
+  - KILLS. A delve with kills instead of a tier (the Golden Claw's warrior
+    work) is done by defeating that many of anything in the named room, at
+    any of the place's tiers: the room itself and each of its copies. The
+    custom quests block counts them on the held work as each death is noted
+    (noteKill there), and asks slainIn for the victim's room only when the
+    killer holds such work.
+  - THE DOOR. A delve with after (work that must be finished first) shuts its
+    tier at the place's door until the account has finished that work
+    (doorRefusal, asked by the dungeon entry block's Enter), and says who to
+    ask. The earlier quest is the way in.
+
+  Progress is kept on the character (DELVE_PROPERTY), like the quests
+  themselves, so it goes with a deleted character and needs nothing else to
+  forget it.
+*/
+(function () {
+  'use strict';
+  var g = (typeof globalThis !== 'undefined') ? globalThis : this;
+  var DELVE_PROPERTY = 'thornswoodDelves';
+
+  function qlog() {
+    var a = ['[thornswood dungeon quests]'];
+    for (var i = 0; i < arguments.length; i++) { a.push(arguments[i]); }
+    console.log(a.join(' '));
+  }
+  function lower(s) { return String(s || '').toLowerCase(); }
+
+  /*
+    Each delve row with the room it is done in: the tier's copy of the named
+    room, or the room itself where the tier is the place's own (lowest) one.
+    A row whose place, tier or room the tier table does not have is not bound,
+    and the guild does not offer it.
+  */
+  var ROWS = {};
+  var BY_ROOM = {};
+  var KILL_ROOMS = {};
+  var KILL_ANY = false;
+  (function () {
+    var quests = g.__thornswoodQuests;
+    var loot = g.__thornswoodDungeonLoot;
+    var rows = (quests && typeof quests.delves === 'function') ? quests.delves() : [];
+    var places = (loot && Array.isArray(loot.TIER_PLACES)) ? loot.TIER_PLACES : [];
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i], d = row.delve, place = null;
+      for (var j = 0; j < places.length; j++) { if (places[j] && places[j].name === d.place) { place = places[j]; break; } }
+      var room = '';
+      if (d.kills) {
+        var rooms = [];
+        if (place && (place.cells || []).some(function (c) { return lower(c) === lower(d.room); })) {
+          rooms.push(lower(d.room));
+          for (var t in (place.copies || {})) {
+            if (!Object.prototype.hasOwnProperty.call(place.copies, t)) { continue; }
+            var tierCells = (place.copies[t] && place.copies[t].cells) || {};
+            for (var k in tierCells) {
+              if (Object.prototype.hasOwnProperty.call(tierCells, k) && lower(k) === lower(d.room)) { rooms.push(lower(tierCells[k])); }
+            }
+          }
+        }
+        if (!rooms.length) { qlog('no room', d.room, 'at', d.place, 'for', row.id + '; it is not offered'); continue; }
+        ROWS[row.id] = { id: row.id, name: row.name, place: d.place, tier: 0, room: rooms[0], rooms: rooms, kills: d.kills, after: d.after || '' };
+        for (var r = 0; r < rooms.length; r++) { (KILL_ROOMS[rooms[r]] = KILL_ROOMS[rooms[r]] || []).push(row.id); }
+        KILL_ANY = true;
+        continue;
+      }
+      if (place && Array.isArray(place.tiers) && place.tiers.indexOf(d.tier) >= 0) {
+        if (Number(place.tiers[0]) === d.tier) {
+          room = (place.cells || []).some(function (c) { return lower(c) === lower(d.room); }) ? lower(d.room) : '';
+        } else {
+          var copy = place.copies && place.copies[d.tier];
+          var cells = (copy && copy.cells) || {};
+          for (var c in cells) {
+            if (Object.prototype.hasOwnProperty.call(cells, c) && lower(c) === lower(d.room)) { room = lower(cells[c]); }
+          }
+        }
+      }
+      if (!room) { qlog('no tier', d.tier, 'room', d.room, 'at', d.place, 'for', row.id + '; it is not offered'); continue; }
+      ROWS[row.id] = { id: row.id, name: row.name, place: d.place, tier: d.tier, room: room, after: d.after || '' };
+      (BY_ROOM[room] = BY_ROOM[room] || []).push(row.id);
+    }
+  })();
+
+  function nameOf(id) {
+    var rows = [];
+    try { rows = g.__thornswoodQuests.delves(); } catch (e) { rows = []; }
+    for (var i = 0; i < rows.length; i++) { if (rows[i].id === id) { return rows[i].name; } }
+    return id;
+  }
+
+  function readDone(actorId) {
+    var v = null;
+    try { v = mp.get(actorId, DELVE_PROPERTY); } catch (e) { v = null; }
+    var out = {};
+    if (!v || typeof v !== 'object' || !v.done || typeof v.done !== 'object' || Array.isArray(v.done)) { return out; }
+    for (var id in v.done) {
+      if (Object.prototype.hasOwnProperty.call(v.done, id) && Number.isSafeInteger(v.done[id]) && v.done[id] > 0) { out[id] = v.done[id]; }
+    }
+    return out;
+  }
+
+  /* Whether this character has done the dungeon half of the work. */
+  function done(actorId, id) {
+    return Object.prototype.hasOwnProperty.call(readDone(actorId), id);
+  }
+
+  function bound(id) { return Object.prototype.hasOwnProperty.call(ROWS, id); }
+
+  /*
+    An end chest the dungeon loot block let through (its boss is down) was
+    opened by this character in this room. Each work held open for that room
+    is done. Answers the ids it marked.
+  */
+  function endChest(actorId, cell) {
+    var ids = BY_ROOM[lower(cell)] || [];
+    var quests = g.__thornswoodQuests;
+    if (!ids.length || !quests || typeof quests.holdsOpen !== 'function') { return []; }
+    var had = readDone(actorId), marked = [];
+    for (var i = 0; i < ids.length; i++) {
+      var id = ids[i];
+      if (had[id] || !quests.holdsOpen(actorId, id)) { continue; }
+      had[id] = Date.now();
+      marked.push(id);
+    }
+    if (!marked.length) { return []; }
+    try { mp.set(actorId, DELVE_PROPERTY, { done: had }); }
+    catch (e) { qlog('could not keep', marked.join(' '), 'for', Number(actorId).toString(16) + ':', e); return []; }
+    for (var k = 0; k < marked.length; k++) {
+      say(actorId, 'You have done what ' + nameOf(marked[k]) + ' asks. Return to the trader who gave you the work.');
+    }
+    qlog(Number(actorId).toString(16), 'did', marked.join(' '), 'in', cell);
+    return marked;
+  }
+
+  /*
+    The kill delves whose room this dead NPC lies in (asked by the custom
+    quests block only for a killer who holds such work). One read of where
+    the body is.
+  */
+  function slainIn(victimId) {
+    if (!KILL_ANY) { return []; }
+    var cell = '';
+    try { cell = lower(mp.get(victimId, 'worldOrCellDesc')); }
+    catch (e) { qlog('could not read where', Number(victimId).toString(16), 'died:', e); return []; }
+    return (KILL_ROOMS[cell] || []).slice();
+  }
+
+  /*
+    The dungeon entry block's Enter asks this for a place and tier: '' when
+    the door lets this character in, or the line that says why not.
+  */
+  function doorRefusal(actorId, placeName, tier) {
+    var quests = g.__thornswoodQuests;
+    for (var id in ROWS) {
+      if (!Object.prototype.hasOwnProperty.call(ROWS, id)) { continue; }
+      var row = ROWS[id];
+      if (!row.after || row.place !== placeName || row.tier !== Number(tier)) { continue; }
+      var finished = false;
+      try { finished = !!(quests && quests.lessonComplete && quests.lessonComplete(actorId, row.after)); } catch (e) { finished = false; }
+      if (!finished) {
+        return 'The way into ' + placeName + ' at tier ' + row.tier + ' is not known to you. ' +
+          'Finish ' + nameOf(row.after) + ' for the guild first; its trader knows where it starts.';
+      }
+    }
+    return '';
+  }
+
+  try {
+    mp.makeProperty(DELVE_PROPERTY, {
+      // The server's own record: nobody's client reads it.
+      isVisibleByOwner: false, isVisibleByNeighbors: false,
+      updateOwner: '', updateNeighbor: ''
+    });
+  } catch (e) {
+    // Already made by a previous load.
+  }
+
+  g.__thornswoodDungeonQuests = {
+    done: done, bound: bound, endChest: endChest, doorRefusal: doorRefusal, slainIn: slainIn,
+    rows: function () { return JSON.parse(JSON.stringify(ROWS)); },
+    DELVE_PROPERTY: DELVE_PROPERTY
+  };
+})();
+// ==== end thornswood dungeon quests ====
 // ==== thornswood thalmor patrols ====
 /*
   THE THALMOR PATROLS ARE STOOD UP HERE (#1390). docs/systems/thalmor.md,

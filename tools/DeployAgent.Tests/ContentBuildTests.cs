@@ -463,7 +463,7 @@ public sealed partial class AgentTests
     }
 
     [Fact]
-    public async Task AnAskForMainNeverPassesOverAnOlderQueuedAsk()
+    public async Task TheNewestAskForMainTakesThePlaceOfTheOldestItStandsFor()
     {
         var (a, gh, gate, env) = MakeContent();
         KeepBuild(env, KeyA, commit: Queued, root: "queue-dev");
@@ -475,11 +475,69 @@ public sealed partial class AgentTests
         var main = gh.AddDeployment("Content", BuiltFrom, ContentPayload(KeyB));
         await a.Pass(ContentBuild.Kind, CancellationToken.None);
         HasContentStates(gh, oldMain, "inactive");
+        HasContentStates(gh, main, "in_progress,success");
+        Assert.Empty(gh.States(queued));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+        HasContentStates(gh, queued, "in_progress,success");
+        Assert.Equal(["Build-Content -Server dev", $"Build-Content -Server dev -Queued {Queued}"], gate.Asked);
+    }
+
+    // The place is kept from one pass to the next: a queued merge's build
+    // took the pass on which the older ask was marked, and two more merges
+    // asked since.
+    [Fact]
+    public async Task AnAskForMainKeepsThatPlaceWhileMoreMergesAsk()
+    {
+        var (a, gh, gate, env) = MakeContent();
+        KeepBuild(env, KeyA, commit: Queued, root: "queue-dev");
+        KeepBuild(env, KeyB);
+        BuildsQueued(gate, KeyA);
+        Builds(gate, KeyB);
+        var before = gh.AddDeployment("Content", BuiltFrom, QueuedPayload(KeyA));
+        var first = gh.AddDeployment("Content", BuiltFrom, ContentPayload(KeyB));
+        var queued = gh.AddDeployment("Content", BuiltFrom, QueuedPayload(KeyA));
+        var second = gh.AddDeployment("Content", BuiltFrom, ContentPayload(KeyB));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+        HasContentStates(gh, before, "in_progress,success");
+        HasContentStates(gh, first, "inactive");
+        var third = gh.AddDeployment("Content", BuiltFrom, ContentPayload(KeyB));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+        HasContentStates(gh, second, "inactive");
+        HasContentStates(gh, third, "in_progress,success");
+        Assert.Empty(gh.States(queued));
+    }
+
+    // Twenty newer asks do not hide an old one that has no answer.
+    [Fact]
+    public async Task AnUnansweredAskIsStillAnsweredHoweverManyCameAfterIt()
+    {
+        var (a, gh, gate, env) = MakeContent();
+        KeepBuild(env, KeyA, commit: Queued, root: "queue-dev");
+        BuildsQueued(gate, KeyA);
+        var first = gh.AddDeployment("Content", BuiltFrom, QueuedPayload(KeyA));
+        for (var i = 0; i < 20; i++) gh.AddDeployment("Content", BuiltFrom, QueuedPayload(KeyA));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+        HasContentStates(gh, first, "in_progress,success");
+    }
+
+    // Once main is built, the next ask for it starts at the end of the line,
+    // so main's builds and the queue's take turns.
+    [Fact]
+    public async Task AnAskForMainAfterABuiltOneWaitsBehindTheQueuedAsks()
+    {
+        var (a, gh, gate, env) = MakeContent();
+        KeepBuild(env, KeyA, commit: Queued, root: "queue-dev");
+        KeepBuild(env, KeyB);
+        BuildsQueued(gate, KeyA);
+        Builds(gate, KeyB);
+        var built = gh.AddDeployment("Content", BuiltFrom, ContentPayload(KeyB));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+        HasContentStates(gh, built, "in_progress,success");
+        var queued = gh.AddDeployment("Content", BuiltFrom, QueuedPayload(KeyA));
+        var main = gh.AddDeployment("Content", BuiltFrom, ContentPayload(KeyB));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
         HasContentStates(gh, queued, "in_progress,success");
         Assert.Empty(gh.States(main));
-        await a.Pass(ContentBuild.Kind, CancellationToken.None);
-        HasContentStates(gh, main, "in_progress,success");
-        Assert.Equal([$"Build-Content -Server dev -Queued {Queued}", "Build-Content -Server dev"], gate.Asked);
     }
 
     [Fact]

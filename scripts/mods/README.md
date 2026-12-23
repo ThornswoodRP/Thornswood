@@ -13,6 +13,7 @@ The records of Thornswood-Content.esp are in [content_records](content_records/R
 | [authored_doors.py](authored_doors.py) | Selects and verifies the default door overrides that Thornswood-Last.esp applies. |
 | [Build-ContentOnBox.ps1](Build-ContentOnBox.ps1) | The deploy gate's Build-Content verb: builds content plugin and tables on the VPS box (#5191). |
 | [Build-Generated.ps1](Build-Generated.ps1) | Builds Thornswood's animation and body files with Pandora Behaviour Engine+ and BodySlide. |
+| [Build-HandLoops.py](Build-HandLoops.py) | Writes the list of Skyrim's one-handed weapons the launcher gives a left-hand belt loop, launcher\app\FromGameLoopList.cs and Ship-Rules.ps1 (#9742). |
 | [Build-LastPlugin.py](Build-LastPlugin.py) | Builds Thornswood-Last.esp from the installed plugins and repository tables (#2468). |
 | [Build-ModMenus.py](Build-ModMenus.py) | Writes launcher\app\FromGameModMenus.cs with byte patches for SkyUI, SkyHUD and moreHUD menus (#3113, #3127). |
 | [Build-NoticeBoard.py](Build-NoticeBoard.py) | Generates launcher\app\FromGameBoard.cs recipe for notice board and drop box meshes (#2298, #2827). |
