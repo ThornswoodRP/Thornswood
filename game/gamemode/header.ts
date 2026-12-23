@@ -1340,93 +1340,20 @@ const STAFF_DATA = {
     },
     {
       "name": "Dustman's Cairn",
-      "hold": "Whiterun",
+      "hold": "the Reach",
       "location": "19173:Skyrim.esm",
       "tiers": [
-        1,
-        2,
-        3,
         5
       ],
-      "design": "The designer's hold list, #9582",
       "cells": [
         "1528c:Skyrim.esm",
         "2a03a:Skyrim.esm"
       ],
-      "waysIn": {
-        "f5b80:Skyrim.esm": {
-          "room": "1528c:Skyrim.esm",
-          "pos": [
-            320.0,
-            -2816.0,
-            127.35501098632812
-          ],
-          "rot": [
-            0.0,
-            0.0,
-            0.0
-          ]
-        }
-      },
-      "copies": {
-        "2": {
-          "first": "258000",
-          "cells": {
-            "1528c:Skyrim.esm": "258000:Thornswood-Content.esp",
-            "2a03a:Skyrim.esm": "258001:Thornswood-Content.esp"
-          }
-        },
-        "3": {
-          "first": "25c000",
-          "cells": {
-            "1528c:Skyrim.esm": "25c000:Thornswood-Content.esp",
-            "2a03a:Skyrim.esm": "25c001:Thornswood-Content.esp"
-          }
-        },
-        "5": {
-          "first": "320000",
-          "cells": {
-            "1528c:Skyrim.esm": "320000:Thornswood-Content.esp",
-            "2a03a:Skyrim.esm": "320001:Thornswood-Content.esp"
-          }
-        }
-      },
-      "enemies": {
-        "1": [
-          "skeever",
-          "skeleton"
-        ],
-        "2": [
-          "draugr",
-          "skeleton"
-        ],
-        "3": [
-          "draugr",
-          "spider"
-        ],
-        "5": [
-          "draugr",
-          "silverhand"
-        ]
-      },
-      "bosses": {
-        "2": {
-          "word": "a draugr lord",
-          "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm",
-          "species": "draugr"
-        },
-        "3": {
-          "word": "a draugr lord",
-          "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm",
-          "species": "draugr"
-        }
-      },
       "factions": [
         "Companions",
         "Silver Hand"
-      ]
+      ],
+      "copies": {}
     },
     {
       "name": "Morvunskar",
