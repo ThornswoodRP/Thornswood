@@ -29,18 +29,18 @@ var S = {
 var ROUTES = {
   '/hub':'home',
   '/uploads':'uploads', '/linked':'linked', '/sessions':'sessions', '/inbox':'inbox',
-  '/economy':'economy', '/ledger':'ledger', '/live':'live'
+  '/economy':'economy', '/ledger':'ledger', '/live':'live', '/hub/roadmap':'roadmap'
 };
 var PATHS = {};
 Object.keys(ROUTES).forEach(function (u) { PATHS[ROUTES[u]] = u; });
 
 var LABELS = {
   home: 'Home', live: 'Live', uploads: 'Gallery', sessions: 'Play sessions', linked: 'Linked accounts',
-  inbox: 'Inbox', economy: 'Hold economy', ledger: 'Gold and trades'
+  inbox: 'Inbox', economy: 'Hold economy', ledger: 'Gold and trades', roadmap: 'Roadmap'
 };
 var GROUPS = [
   { label:'',     keys:['home'] },
-  { label:'Hub',  keys:['live','uploads','sessions','linked','inbox','economy','ledger'] }
+  { label:'Hub',  keys:['live','uploads','sessions','linked','inbox','economy','ledger','roadmap'] }
 ];
 
 var el = function (id) { return document.getElementById(id); };
@@ -501,6 +501,7 @@ function keepUp() {
   if (document.hidden || !inHub()) return;
   if (S.at === 'uploads') loadGalleryStaff();
   if (S.at === 'economy') loadEconomy();
+  if (S.at === 'roadmap') loadRoadmap();
   if (S.at === 'home') loadCounts();
   if (S.at === 'live' || S.at === 'ledger') return;
   refresh().then(function () {
@@ -554,6 +555,7 @@ function draw() {
   if (S.at === 'economy')  return drawEconomy();
   if (S.at === 'ledger')   return drawLedger();
   if (S.at === 'live')     return drawLive();
+  if (S.at === 'roadmap')  return drawRoadmap();
 }
 function fill() {
   if (S.at === 'home')     return fillHome();
@@ -573,12 +575,14 @@ function loadCounts() {
   if (maySee('ledger')) readJson('/api/ledger?server=main&q=&flagged=1').then(function (d) {
     return (d.rows || []).length + (d.more ? '+' : '');
   }).then(got('ledger'), gone('ledger'));
+  if (maySee('roadmap')) readJson('/api/roadmap').then(function (d) { return d.list.now.length; }).then(got('roadmap'), gone('roadmap'));
   if (maySee('live')) readJson('/api/staff/live?server=main&log=-1').then(function (d) { return (d.people || []).length; }).then(got('live'), gone('live'));
 }
 function countFor(k) {
   if (k === 'uploads') return COUNTS.uploads === undefined ? '' : COUNTS.uploads ? COUNTS.uploads + ' waiting' : 'nothing waiting';
   if (k === 'live')    return COUNTS.live === undefined ? '' : COUNTS.live + ' in the world';
   if (k === 'ledger')  return COUNTS.ledger === undefined ? '' : COUNTS.ledger + ' flagged';
+  if (k === 'roadmap') return COUNTS.roadmap === undefined ? '' : COUNTS.roadmap + ' being worked on';
   if (k === 'economy') return 'per hold, ' + EFIND.span + ' days';
   if (k === 'linked')  return number(S.linked.length) + ' linked';
   if (k === 'inbox') {
@@ -2194,6 +2198,121 @@ function galDelete(name, waiting) {
     },
     done: function () { delete GALALT[name]; loadGalleryStaff(after); }
   });
+}
+
+/* ------------------------------------------------------------- roadmap -- */
+/*
+  The list /roadmap shows (#10150; site/lib/roadmap.js), in its two parts.
+  Every button saves the whole list, over the one this page last read, and it
+  is on the site at once. ROAD is { was, list: { now, later } }, or { failed }.
+  ROADSAVES counts the saves, so a read asked for before one and answered
+  after it, which holds the list from before, is not drawn over it.
+*/
+var ROAD = null, ROADSAVES = 0;
+var ROAD_PARTS = [['now', 'Working on now'], ['later', 'Later']];
+function loadRoadmap() {
+  var asked = ROADSAVES;
+  return readJson('/api/roadmap').then(function (d) { if (asked === ROADSAVES) ROAD = d; }, function (e) {
+    if (!ROAD || ROAD.failed) ROAD = { failed: String((e && e.message) || 'no answer from the site') };
+    else throw e;
+  }).then(fillRoadmap, function (e) { announce('Not updating: ' + e.message + '.'); });
+}
+function drawRoadmap() {
+  el('page').innerHTML = head('<a class="btn" href="/roadmap" target="_blank" rel="noopener">Open the page</a>' +
+    '<button class="btn main" type="button" id="rmadd">Add</button>') + '<div id="rmlist"></div>';
+  el('rmadd').onclick = function () { roadAsk('later', -1); };
+  fillRoadmap();
+  loadRoadmap();
+}
+function roadPart(key) { return ROAD_PARTS.filter(function (p) { return p[0] === key; })[0][1]; }
+function fillRoadmap() {
+  if (S.at !== 'roadmap' || !el('rmlist')) return;
+  el('rmadd').disabled = !(ROAD && ROAD.list);
+  if (!ROAD) { paint('rmlist', none('Loading')); return; }
+  if (ROAD.failed) { paint('rmlist', '<p class="bad">The roadmap could not be read: ' + esc(ROAD.failed) + '.</p>'); return; }
+  var n = 0;
+  if (!paint('rmlist', ROAD_PARTS.map(function (p) {
+    var rows = ROAD.list[p[0]], to = p[0] === 'now' ? 'later' : 'now';
+    return '<h2>' + p[1] + ' <span class="tag">' + rows.length + '</span></h2>' + (rows.length ? table([['Order'], ['Name'], ['Details'], ['']], rows.map(function (r, i) {
+      var b = function (act, words, said, off) {
+        return '<button class="btn small' + (act === 'remove' ? ' bad' : '') + '" type="button" data-road="' + act + '" data-name="' + esc(r.name) + '"' +
+          (off ? ' aria-disabled="true"' : '') + ' aria-label="' + esc(said + ': ' + r.name) + '">' + words + '</button>';
+      };
+      return '<tr>' + cell('Order', String(++n)) + cell('Name', '<b>' + esc(r.name) + '</b>' + (r.kind ? '<div class="dim">' + esc(r.kind) + '</div>' : '')) + cell('Details', esc(r.text)) +
+        cell('', '<div class="acts">' + b('up', 'Up', 'Move up', !i) + b('down', 'Down', 'Move down', i === rows.length - 1) +
+          b('part', 'To ' + roadPart(to), 'Move to ' + roadPart(to)) + b('edit', 'Edit', 'Edit') + b('remove', 'Remove', 'Remove') + '</div>') + '</tr>';
+    }).join('')) : none('Nothing here'));
+  }).join(''))) return;
+  each(el('rmlist'), '[data-road]', function (b) { b.onclick = function () { roadPress(b.dataset.road, b.dataset.name); }; });
+}
+/* Where the item with this name is: { key, at }, or null. */
+function roadAt(name) {
+  var hit = null;
+  ROAD_PARTS.forEach(function (p) {
+    ROAD.list[p[0]].forEach(function (r, i) { if (r.name === name) hit = { key: p[0], at: i }; });
+  });
+  return hit;
+}
+/* Saves the list as change leaves it; change answers in words when it cannot
+   be made any more. A save refused because somebody else
+   saved first brings theirs with it, which is what is drawn then. */
+function roadSave(change) {
+  var list = JSON.parse(JSON.stringify(ROAD.list));
+  var cannot = change(list);
+  if (cannot) return Promise.reject(new Error(cannot));
+  return send('/api/roadmap', { was: ROAD.was, list: list }, 'PUT').then(function (j) {
+    ROADSAVES++;
+    ROAD = { was: j.was, list: j.list };
+    fillRoadmap();
+  }, function (e) {
+    if (e.answer && e.answer.list) { ROADSAVES++; ROAD = { was: e.answer.was, list: e.answer.list }; fillRoadmap(); }
+    throw e;
+  });
+}
+function roadPress(act, name) {
+  var w = roadAt(name);
+  if (!w) return;
+  if (act === 'edit') { roadAsk(w.key, w.at); return; }
+  if (act === 'remove') {
+    ask({ title: 'Remove from the roadmap', sub: name, go: 'Remove', bad: true, send: function () {
+      return roadSave(function (list) {
+        var is = roadAt(name);
+        if (!is) return name + ' is not on the list any more.';
+        list[is.key].splice(is.at, 1);
+      }).then(function () { return name + ' removed.'; });
+    } });
+    return;
+  }
+  var to = act === 'part' ? (w.key === 'now' ? 'later' : 'now') : w.key;
+  roadSave(function (list) {
+    var row = list[w.key].splice(w.at, 1)[0];
+    // To the end of Working on now, and to the front of Later: the numbers
+    // run on through both, so its place in the order stays the nearest one.
+    var at = act === 'part' ? (to === 'now' ? list.now.length : 0) : w.at + (act === 'up' ? -1 : 1);
+    list[to].splice(at, 0, row);
+  }).then(function () { announce(name + ' moved' + (act === 'part' ? ' to ' + roadPart(to) : act === 'up' ? ' up' : ' down') + '.'); },
+    function (e) { announce(e.message); });
+}
+/* Adds an item (at -1), or changes the one at this place. */
+function roadAsk(key, at) {
+  var had = at < 0 ? { name: '', kind: 'Rework / Overhaul / Bug Fixes', text: '' } : ROAD.list[key][at];
+  ask({ title: at < 0 ? 'Add to the roadmap' : 'Edit', go: at < 0 ? 'Add' : 'Save', body: '<div class="form">' +
+      field('rmname', 'Name', '<input class="in" id="rmname" maxlength="80" value="' + esc(had.name) + '">') +
+      field('rmkind', 'Kind of work', '<input class="in" id="rmkind" maxlength="60" value="' + esc(had.kind) + '">') +
+      field('rmtext', 'Details', '<textarea class="in" id="rmtext" rows="3" maxlength="300">' + esc(had.text) + '</textarea>') +
+      (at < 0 ? field('rmpart', 'Part', picker('rmpart', 'Part', ROAD_PARTS, key)) : '') + '</div>',
+    send: function () {
+      var row = { name: el('rmname').value.trim(), kind: el('rmkind').value.trim(), text: el('rmtext').value.trim() };
+      if (!row.name) return 'Give it a name.';
+      var into = at < 0 ? el('rmpart').value : '';
+      return roadSave(function (list) {
+        // By its name: the list may have been read again under the popup.
+        var is = at < 0 ? null : roadAt(had.name);
+        if (at < 0) list[into].push(row);
+        else if (is) list[is.key][is.at] = row;
+        else return had.name + ' is not on the list any more.';
+      }).then(function () { return row.name + (at < 0 ? ' added.' : ' saved.'); });
+    } });
 }
 
 /* --------------------------------------------------------------- inbox -- */

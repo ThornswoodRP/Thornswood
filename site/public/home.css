@@ -463,12 +463,41 @@ details.q > summary::marker{color:var(--gold)}
 .issue > details > summary:hover h2{color:var(--gold-hot)}
 .issue .prose{padding:0 0 1.125rem}
 
-/* roadmap */
-.lane{display:flex;flex-direction:column;gap:.875rem}
-.lane .rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(18rem,100%),1fr));gap:.875rem}
-.lane .r{border-left:2px solid var(--gold);background:var(--card);padding:.875rem 1.125rem}
-.lane .r b{display:block;color:var(--bright);font-weight:600}
-.lane .r span{display:block;color:var(--dim);font-size:var(--t-note);line-height:1.5}
+/* The roadmap (roadmapBody in site/lib/written.js): what is being worked on
+   now in a panel under the banner's own view, and what comes later as a road
+   with a marker at each stop. The numbers run on through both. */
+#pagebody{counter-reset:lane}
+.lane ol{list-style:none;margin:0;padding:0}
+.lane li{counter-increment:lane}
+.lane li b{display:block;font:400 var(--t-item)/1.35 var(--carve);color:var(--bright)}
+.lane li em{display:block;margin-top:.125rem;font-style:normal;font-size:var(--t-note);line-height:1.5;color:var(--gold)}
+.lane li span{display:block;margin-top:.375rem;color:var(--dim);font-size:var(--t-small);line-height:1.55}
+.lane.now{margin-top:.5rem;border:1px solid var(--accline);border-radius:3px;overflow:hidden;background:var(--pine2)}
+/* The banner from under its lettering down: the traveller and the valley. Never
+   narrower than 3.6 times the panel's height, which would let the lettering in. */
+.lane.now .view{--h:clamp(11rem,25vw,19rem);height:var(--h);
+  background:url(/banner-1200.webp) 22% 92%/max(100%,calc(var(--h)*3.6)) auto}
+.lane.now .view::after{content:"";display:block;height:100%;
+  background:linear-gradient(180deg,rgba(17,28,21,.1) 35%,var(--pine2))}
+.lane.now h2{position:relative;margin-top:-2.75rem;padding:0 2rem;font-size:var(--t-step);text-shadow:0 1px 14px #000}
+.lane.now ol{display:flex;flex-wrap:wrap;gap:1px;
+  margin-top:1.375rem;border-top:1px solid var(--line);background:var(--line)}
+.lane.now li{flex:1 1 17rem;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 1.125rem;align-content:start;
+  padding:1.625rem 2rem 1.875rem;background:var(--pine2)}
+.lane.now li::before{content:counter(lane);grid-row:1/4;font:400 var(--t-h1)/1 var(--carve);color:var(--gold)}
+.lane.now li b{font-size:var(--t-h3);align-self:center}
+.lane.now li b:last-child{grid-row:1/4}
+.lane.later{margin-top:2.25rem}
+.lane.later ol{columns:2;column-gap:3.5rem;margin-top:1.25rem}
+.lane.later li{position:relative;break-inside:avoid;padding:.5rem 0 1.625rem 4.25rem}
+.lane.later li::before{content:counter(lane);position:absolute;left:0;top:.375rem;width:1.75rem;text-align:right;
+  font:400 var(--t-item)/1.5 var(--carve);color:var(--gold)}
+/* The road, and the marker the page's title has too. */
+.lane.later li::after{content:"";position:absolute;left:2.875rem;top:1.0625rem;width:.5625rem;height:.5625rem;
+  transform:rotate(45deg);border:1px solid var(--gold);background:var(--pine)}
+.lane.later li > i{position:absolute;left:3.125rem;top:0;bottom:0;width:1px;background:var(--accline)}
+@media(max-width:57em){ .lane.later ol{columns:1} }
+@media(max-width:42em){ .lane.now h2{padding:0 1.25rem;font-size:var(--t-h2)} .lane.now li{padding:1.25rem} }
 
 /* the steps on Download */
 .step{display:grid;grid-template-columns:3.75rem minmax(0,1fr);gap:.375rem 1.125rem;padding:1.125rem 0;

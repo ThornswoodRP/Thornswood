@@ -337,17 +337,17 @@ it per session and ignores which profile Vortex has on.
 - `docs\OWNERSHIP.md` (in the private ops repo): who holds each credential, account and build, and who
   the second holder is.
 - `lore\`: history and the Accord. `site\data\site\*.md`: the public
-  pages (join, rules, classes, world, credits, privacy, terms), also live on
+  pages (join, rules, classes, world, roadmap, credits, privacy, terms), also live on
   the site.
 - The site's hub boards (Active Issues, Suggestions, Archive, the Patrick
   runbook) are gone (issues #433 and #4359): the board is the one record of
   work, and the words pasted into Patreon are in `docs\PATREON.md`. The
-  public Known Issues page and roadmap are not boards: the bot writes both
-  from the issue board into the site's `data\from-bot\lists.json`, the
-  known list from the `Known issue:` comments on the findings and the
-  roadmap from the `roadmap:` labels and `Roadmap:` comments, and `/known`
-  and `/roadmap` show that file (issue #3140; bot README, "The site's known
-  issues and roadmap"). Change their words on the issue, never in a site
-  file.
+  public Known Issues page is not a board: the bot writes it from the
+  `Known issue:` comments on the findings into the site's
+  `data\from-bot\lists.json`, and `/known` shows that file (issue #3140; bot
+  README, "The site's known issues"). Change its words on the issue, never in
+  a site file. The roadmap is the team's own list, in
+  `site\data\site\roadmap.md` and on the hub's Roadmap page, whichever was
+  changed last (issue #10150; `site\lib\roadmap.js`).
 - `docs\archive` (in the private ops repo): dated snapshots (HANDOFF, the 17 September audit,
   WORKING-NOTES and the old To Do List), history only.

@@ -164,9 +164,9 @@ function writtenBody(route, html) {
     (repo ? '<div class="row"><a class="btn" href="' + repo[1] + '" target="_blank" rel="noopener">Source code</a></div>' : '');
 }
 
-/* Known issues, from the bot's lists.json (THE KNOWN ISSUES PAGE AND THE
-   ROADMAP, pages.js says what is in it): a row an issue, with the servers it
-   is on, opening on what is known about it. */
+/* Known issues, from the bot's lists.json (THE KNOWN ISSUES PAGE, pages.js
+   says what is in it): a row an issue, with the servers it is on, opening on
+   what is known about it. */
 function knownBody(lists) {
   const at = listTime(lists && lists.at);
   const known = lists && Array.isArray(lists.known) ? lists.known : null;
@@ -188,22 +188,13 @@ function knownBody(lists) {
     '<p class="faint">Read from the issue board ' + escAttr(at) + '.</p>';
 }
 
-/* The roadmap, a lane at a time, in the bot's order and none left out by
-   name (#2560), out of roadmapBoard() in pages.js. home.js draws the same
-   from /api/roadmap when the board changes under an open page. */
-function roadmapBody(board) {
-  let out = '<h1>Roadmap</h1>', count = 0;
-  for (const lane of (board.sections || [])) {
-    const cols = lane.columns || [], rows = lane.rows || [];
-    if (!rows.length) continue;
-    out += '<section class="lane"><h2>' + escAttr(lane.name || '') + '</h2><div class="rows">' + rows.map((r) => {
-      const words = cols.map((c) => (r.cells || {})[c.id]);
-      const rest = words.slice(1).filter(Boolean).join(' · ');
-      count++;
-      return '<div class="r"><b>' + escAttr(words[0] || '') + '</b>' + (rest ? '<span>' + escAttr(rest) + '</span>' : '') + '</div>';
-    }).join('') + '</div></section>';
-  }
-  if (board.unread) out += '<p>The roadmap could not be read from the issue board just now. Try again in a few minutes.</p>';
-  else if (!count) out += '<p>No upcoming work is listed here yet. See <a href="/known">known issues</a> for current limits.</p>';
-  return out + (board.at ? '<p class="faint">Read from the issue board ' + escAttr(board.at) + '.</p>' : '');
+/* The roadmap, from the list the page shows (site/lib/roadmap.js): each part
+   a numbered list, and the numbers run on through both, so the order is one
+   order. */
+function roadmapBody(list) {
+  const part = (name, title, rows, first) => rows.length ? '<section class="lane ' + name + '">' +
+    (name === 'now' ? '<div class="view"></div>' : '') + '<h2>' + title + '</h2><ol start="' + first + '">' +
+    rows.map((r) => '<li>' + (name === 'later' ? '<i></i>' : '') + '<b>' + escAttr(r.name) + '</b>' + (r.kind ? '<em>' + escAttr(r.kind) + '</em>' : '') + (r.text ? '<span>' + escAttr(r.text) + '</span>' : '') + '</li>').join('') +
+    '</ol></section>' : '';
+  return '<h1>Roadmap</h1>' + part('now', 'Working on now', list.now, 1) + part('later', 'Later', list.later, list.now.length + 1);
 }

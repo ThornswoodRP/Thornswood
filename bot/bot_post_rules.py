@@ -177,8 +177,8 @@ def post_problems(channel, title, body, *, server=None, issue=None,
     if ISSUE_NUMBER.search(text) or LINK.search(text) or CODE.search(text):
         out.append('Format: the text has an issue number, a link or code; '
                    'posts carry none.')
-    if channel in ('known', 'roadmap'):
-        # The site shows these two to anybody (#3140), so the writing rules
+    if channel == 'known':
+        # The site shows these to anybody (#3140), so the writing rules
         # every public page keeps hold here too (Check-Words.ps1 reads the
         # repository; these words are on GitHub, so the bot reads them).
         words = '%s\n%s' % (title or '', text)
@@ -188,11 +188,6 @@ def post_problems(channel, title, body, *, server=None, issue=None,
         if BANNED_WORD.search(words):
             out.append('Words: the text says "player"; write "people", '
                        '"characters" or "testers" instead.')
-    if channel == 'roadmap':
-        if not text.strip():
-            out.append('Roadmap: the "Roadmap:" comment has nothing under its '
-                       'first line, which is where the work stands.')
-        return out
     if channel in ('known', 'main') and len(text) > TASK_BODY_ROOM:
         out.append('Format: the text is %d characters; the post is one message '
                    'of %d at most, and the bot cuts nothing.'
@@ -278,7 +273,7 @@ def github_say(number, text):
 
 # Where each kind of post goes, as the refusal comment says it.
 POST_PLACES = {'dev': 'in #dev-test-tasks', 'main': 'in #test-tasks',
-               'known': 'in #known-issues', 'roadmap': "on the site's roadmap"}
+               'known': 'in #known-issues'}
 
 
 def _refusal_due(state, channel, num, problems):
@@ -299,12 +294,10 @@ def _refusal_due(state, channel, num, problems):
 
 def _refusal_text(channel, problems):
     return ('The bot did not post this issue %s, because the post breaks '
-            'these rules (%s):\n\n%s'
+            'these rules (docs/guide/the-board.md, "Test tasks and known '
+            'issues"):\n\n%s'
             '\n\nFix the comment and the bot tries again on its next pass.'
             % (POST_PLACES.get(channel, 'in #' + channel),
-               'bot/README.md, "The site\'s known issues and roadmap"'
-               if channel == 'roadmap'
-               else 'docs/guide/the-board.md, "Test tasks and known issues"',
                '\n'.join('- ' + p for p in problems)))
 
 
@@ -318,47 +311,26 @@ def _refusal_unsaid(channel, num, e):
         'again on the next pass: %s' % (channel, num, e))
 
 
-def refuse(state, channel, num, problems, say=None):
+async def refuse_off_loop(state, channel, num, problems, say=None):
     """Remembers that the post for issue num in channel breaks problems and
        comments that on the issue once (again only when the rules broken
-       change). With no problems, forgets any earlier refusal and returns
-       False; otherwise True: the caller does not post.
+       change). With no problems, forgets any earlier refusal.
 
        Remembered only once GitHub took the comment (#4348). It used to be
        remembered when the comment failed too, so a refusal GitHub would not
        take was never said again and nobody learned the post was held back.
-       Now a failed one is logged and left unremembered, and the next pass,
-       which reads the issue again anyway, says it again.
 
-       The comment waits on GitHub, so this is for code off the bot's loop:
-       roadmap_once, which the bot runs in an executor. The forum passes,
-       which run on the loop, use refuse_off_loop (#4490)."""
-    if not POST_RULES:
-        return False
-    due = _refusal_due(state, channel, num, problems)
-    if due is not None:
-        try:
-            (say or github_say)(num, _refusal_text(channel, problems))
-        except Exception as e:
-            _refusal_unsaid(channel, num, e)
-            return True
-        _refusal_said(state, *due)
-    return bool(problems)
+       The forum passes run on the bot's event loop, and the comment is a
+       call to GitHub that can wait 20 seconds (github_say). Made on the
+       loop, it held up the heartbeat, the buttons and the slash commands for
+       as long, and a click that waits over 3 seconds fails in Discord. Here
+       it runs in an executor (#4490).
 
-
-async def refuse_off_loop(state, channel, num, problems, say=None):
-    """refuse() for the forum passes, which run on the bot's event loop
-       (#4490). The comment is a call to GitHub that can wait 20 seconds
-       (github_say). Made on the loop, it held up the heartbeat, the buttons
-       and the slash commands for as long, and a click that waits over 3
-       seconds fails in Discord. Here it runs in an executor, as the roadmap
-       pass's always has.
-
-       Returns (held, settled). held is what refuse() returns: True when the
-       caller does not post. settled is False only when a comment was due
-       and GitHub did not take it. The caller then must not mark the issue
-       read at this update time: a comment that failed does not move it, so
-       the next pass would skip the issue and never say it again."""
+       Returns (held, settled). held is True when the caller does not post.
+       settled is False only when a comment was due and GitHub did not take
+       it. The caller then must not mark the issue read at this update time: a
+       comment that failed does not move it, so the next pass would skip the
+       issue and never say it again."""
     if not POST_RULES:
         return False, True
     due = _refusal_due(state, channel, num, problems)

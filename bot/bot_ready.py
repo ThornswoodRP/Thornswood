@@ -23,7 +23,7 @@ from bot_ticket_panels import ensure_panel, watch_lines
 from bot_offices import ensure_office_roles
 from bot_panels_down import take_down_role_panels
 from bot_github import KNOWN_REPO, github_token_kind
-from bot_roadmap import watch_known_issues
+from bot_known import watch_known_issues
 from bot_notices import watch_staff_notices
 from bot_public_notices import watch_public_notices
 from bot_news import watch_release_news

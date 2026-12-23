@@ -24,7 +24,7 @@ const PUBLIC = path.join(process.env.TS_REPO || path.join(__dirname, '..', '..')
 const read = (f) => fs.readFileSync(path.join(PUBLIC, f), 'utf8').split('\r\n').join('\n');
 
 const ADMIN = { member: true, dev: true, admin: true, name: 'Aela' };
-const LEVELS = { live: 'staff', uploads: 'staff', linked: 'admin', sessions: 'admin', inbox: 'admin', economy: 'admin', ledger: 'admin' };
+const LEVELS = { live: 'staff', uploads: 'staff', linked: 'admin', sessions: 'admin', inbox: 'admin', economy: 'admin', ledger: 'admin', roadmap: 'admin' };
 
 /* What a browser gives a form field, a dialog and any element that
    panel-page.js's panels never ask for. */

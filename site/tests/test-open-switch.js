@@ -244,7 +244,7 @@ function standingWith(open, roleIds) {
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
-  const ticket = between(src, "if (route === '/api/ticket' && req.method === 'POST') {", "if (route === '/api/roadmap'");
+  const ticket = between(src, "if (route === '/api/ticket' && req.method === 'POST') {", "if (route === '/api/releases'");
   yes('/api/ticket writes the rules answer after the ticket is saved',
       ticket.indexOf('noteRules(RULES_OK, o.discordId, o.rules, o.by, Date.now())') >
       ticket.indexOf('putJson(INBOX, trimInbox(list))'));

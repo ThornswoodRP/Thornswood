@@ -4,7 +4,7 @@
 
       node .\site\tests\test-4359-board-editor-gone.js
 
-  #4359. The known issues and the roadmap are written from the issue board
+  #4359. The known issues are written from the issue board
   (#3140), and the hub has had no board page since then (BOARDKEYS is empty in
   site/public/hub.js). What was left behind still ran: every hub load had
   /api/all send the four retired boards in site/data/board.json (Active

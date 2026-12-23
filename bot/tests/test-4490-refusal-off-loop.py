@@ -8,8 +8,7 @@ When #known-issues, #test-tasks or #dev-test-tasks refuse a post, the pass
 comments on the issue why. That comment is a call to GitHub that can wait 20
 seconds (github_say), and the passes made it on the bot's event loop, so the
 heartbeat, buttons and slash commands all waited with it, and a click that
-waits over 3 seconds fails in Discord. The roadmap pass already ran it off
-the loop. And though refuse() stopped remembering a failed comment (#4348),
+waits over 3 seconds fails in Discord. And though a refusal stopped remembering a failed comment (#4348),
 each pass still marked the issue read at its update time, and a comment that
 failed does not move that time, so the next pass skipped the issue and the
 comment was never tried again.

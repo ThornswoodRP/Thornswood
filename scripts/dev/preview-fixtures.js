@@ -41,12 +41,7 @@ function fill(root, fixture, now) {
       { title: 'Voice drops after a cell change', text: 'Going through a door can cut your voice for a few seconds. It comes back by itself.', where: ['Main', 'Dev'] },
       { title: 'Notice board paper does not scroll', text: 'A long paper on a board shows only its first page.', where: ['Dev'] },
       { title: 'Bedroll rest rate shows the bed rate', text: 'The rate shown is the bed\'s. What you rest is right.', where: ['Main'] }
-    ],
-    roadmap: { lanes: [
-      { name: 'Being worked on', rows: [{ title: 'Notice boards by role', text: 'Boards for guards, courts and traders.' }, { title: 'Journals', text: 'Share one, or give it to somebody to read.' }] },
-      { name: 'Next', rows: [{ title: 'Skill tree: more branches', text: 'More to choose in every class.' }, { title: 'Riding and lock picking as skill points', text: '' }] },
-      { name: 'Later', rows: [{ title: 'Horses for hire', text: 'At the stables of each hold.' }, { title: 'Ships between the ports', text: '' }] }
-    ] }
+    ]
   });
   // The collection's address comes from the main feed, and the News page from
   // the notes of the releases below (github).
