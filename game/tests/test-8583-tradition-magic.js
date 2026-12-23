@@ -33,6 +33,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO = path.join(__dirname, '..', '..');
 const SRC = process.env.GM || path.join(REPO, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
@@ -96,7 +97,7 @@ const said = [];
 const learned = {};   // actor desc -> [spell desc] the engine holds
 const factions = {};  // pid -> [Leader role] of the faction books they are in
 function actorDesc(id) { return 'actor' + Number(id).toString(16) + ':Runtime'; }
-const mp = {
+const mp = standInEngine({
   makeProperty: function () { },
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return []; }
@@ -119,7 +120,7 @@ const mp = {
     if (fn === 'AddSpell') { if (list.indexOf(args[0].desc) === -1) { list.push(args[0].desc); } learned[who] = list; return true; }
     return undefined;
   }
-};
+});
 const ctx = {
   mp: mp, JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, Math: Math, Date: Date,
   isFinite: isFinite, parseInt: parseInt, Infinity: Infinity, RegExp: RegExp, Error: Error,
@@ -299,11 +300,16 @@ yes('C once 201 is let into the book, the tome teaches them (' + readLine(OUT) +
       Array.isArray(v) && v.length === 1 && v[0].key === 'daedric' && v[0].name === 'the Daedric Cults' &&
       v[0].spells.some(function (x) { return x.name === 'Conjure Dremora Churl' && x.school === 'conjuration' && x.rank === 'advanced'; }));
   yes('F and nothing to somebody in no tradition', CO.traditionView([]) === null);
-  const ui = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-skills.js'), 'utf8');
-  const draw = ui.slice(ui.indexOf('function drawSpells()'), ui.indexOf('function drawSpells()') + 4000);
-  yes('F the spell book page reads mine.traditions and lists each spell under its school and rank',
-      /mine && mine\.traditions/.test(ui) && /function spellsAt\(school, rankKey\)/.test(ui) &&
-      /spellsAt\(sc, r\.key\)/.test(draw) && /traditionOf\(name\)/.test(draw));
+  const m = require('../../tests/fixtures/esc-pages')();
+  m.show('skill-spells', { profession: 'mage', 'class': 'miner', half: null, schools: ['conjuration', 'destruction'],
+    ranks: { conjuration: 'advanced', destruction: 'novice' }, spells: { 'Conjure Familiar': true }, spellPoints: 1, traditions: JSON.parse(JSON.stringify(v)) });
+  m.press('Spell book');
+  const row = m.all('tr').filter(function (r) { return /^Conjure Dremora Churl/.test(r.textContent); })[0];
+  yes('F the Spells page lists each of the tradition\'s spells under its school and rank, to learn for a point (' + (row && row.textContent) + ')',
+      !!row && /^Conjure Dremora ChurlConjurationAdvancedLearn, 1 point$/.test(row.textContent) && !row.querySelector('button').disabled);
+  const held = m.show('skill-spells', { profession: 'mage', 'class': 'miner', half: null, schools: ['conjuration', 'destruction'],
+    ranks: { conjuration: 'advanced', destruction: 'novice' }, spells: { 'Conjure Familiar': true, 'Conjure Dremora Churl': true }, traditions: JSON.parse(JSON.stringify(v)) });
+  yes('F and one they know says which tradition it came from', /Conjure Dremora ChurlConjurationAdvancedthe Daedric Cults/.test(held));
   const charSrc = fs.readFileSync(path.join(REPO, 'game', 'gamemode', 'character.ts'), 'utf8');
   yes('F the K view carries them as view.traditions', /view\.traditions = trad/.test(charSrc));
 }

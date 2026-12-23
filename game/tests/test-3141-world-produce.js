@@ -30,6 +30,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const BOM = new RegExp('^' + String.fromCharCode(0xFEFF));
@@ -253,12 +254,12 @@ const handler = hAt < 0 ? '' : src.slice(hAt, src.indexOf('\n});', hAt));
     0x20: { type: 'INGR', fields: [] },
     0x600: { type: 'LVLI', fields: [] }
   };
-  const mp = {
+  const mp = standInEngine({
     lookupEspmRecordById: function (id) {
       return records[id] ? { record: records[id], toGlobalRecordId: function (l) { return l; } } : null;
     },
     getDescFromId: function (id) { return id.toString(16) + ':Test.esp'; }
-  };
+  });
   const logs = [];
   let listItems = null;
   try {

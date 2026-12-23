@@ -372,7 +372,8 @@ function main() {
     const h = hunts.hunts[ref];
     (h.gives || []).forEach(function (part) {
       note(part.item, part.name);
-      add(part.item, { kind: 'gathered', by: 'hunter', rank: h.rank || '', table: 'hunts.json', records: 1 });
+      // a part that asks more than its body carries its own rank (#9760)
+      add(part.item, { kind: 'gathered', by: 'hunter', rank: part.rank || h.rank || '', table: 'hunts.json', records: 1 });
     });
   });
   // A Warrior's spoils: the scrap a Dwemer machine gives the Warrior who

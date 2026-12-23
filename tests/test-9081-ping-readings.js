@@ -32,6 +32,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 
 const ROOT = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
@@ -68,13 +69,13 @@ attempt('A', function () {
   let online = [];
   const stats = {};
   const users = {};
-  const mp = {
+  const mp = standInEngine({
     makeProperty(name, opts) { made[name] = opts; },
     get(id, key) { return id === 0 && key === 'onlinePlayers' ? online.slice() : undefined; },
     set(id, key, value) { sets.push({ id: id, key: key, value: JSON.parse(JSON.stringify(value)) }); },
     getUserByActor(actor) { return Object.prototype.hasOwnProperty.call(users, actor) ? users[actor] : -1; },
     getConnectionStats(user) { if (!stats[user]) { throw new Error('no user ' + user); } return stats[user]; }
-  };
+  });
   const g = {};
   const ctx = vm.createContext({
     mp: mp, globalThis: g, log: function () { logs.push(Array.prototype.join.call(arguments, ' ')); },

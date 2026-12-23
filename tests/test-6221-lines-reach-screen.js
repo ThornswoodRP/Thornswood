@@ -19,6 +19,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
 const GM = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
@@ -42,7 +43,7 @@ if (body) {
   const papyrus = [];
   const box = {
     log: function () { logged.push(Array.prototype.slice.call(arguments).join(' ')); },
-    mp: { callPapyrusFunction: function () { papyrus.push(Array.prototype.slice.call(arguments)); } }
+    mp: standInEngine({ callPapyrusFunction: function () { papyrus.push(Array.prototype.slice.call(arguments)); } })
   };
   vm.createContext(box);
   vm.runInContext(body + '\nthis.notify = notify;', box);

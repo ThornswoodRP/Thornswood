@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict');
 const {createQuestHarvestSources}=require('../../game/quest-resource-sources');
 const rows=require('../../game/data/merchant-scarce-harvest.json').sources;
+const standInEngine = require('../../tests/stand-in-engine');
 const copy=v=>JSON.parse(JSON.stringify(v));
 function fixture() {
  const ids=new Map(),descs=new Map(),records=new Map(),objects=new Map();let next=1000;
@@ -14,8 +15,8 @@ function fixture() {
   objects.set(ref,{baseDesc:row.base,isDisabled:false,locationalData:{cellOrWorldDesc:row.world,pos:row.position.slice()}});
  }
  objects.set(10,{locationalData:{cellOrWorldDesc:rows[0].world,pos:rows[0].position.slice()}});
- const mp={getIdFromDesc:id,getDescFromId:n=>descs.get(n),lookupEspmRecordById:n=>records.get(n),
-  get:(n,key)=>objects.get(n)?.[key]};
+ const mp=standInEngine({getIdFromDesc:id,getDescFromId:n=>descs.get(n),lookupEspmRecordById:n=>records.get(n),
+  get:(n,key)=>objects.get(n)?.[key]});
  return {mp,id,records,objects};
 }
 {

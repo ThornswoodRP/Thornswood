@@ -29,6 +29,7 @@
 */
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
+const standInEngine = require('./stand-in-engine');
 const { installMerchantTrading } = require(path.join(ROOT, 'game', 'merchant-trading.js'));
 
 let pass = 0, fail = 0;
@@ -71,8 +72,7 @@ function world() {
   };
   const sets = [], timers = new Map(), logged = [], heard = [];
   let serial = 0;
-  const mp = {
-    validate: true,
+  const mp = standInEngine({
     getIdFromDesc: (d) => d === '1:Skyrim.esm' ? TRADER : 0,
     makeProperty() {},
     getNpcAIState(id) {
@@ -92,7 +92,8 @@ function world() {
     compareAndSetInventory() { return false; },
     getInventoryReceipt: () => 'null',
     getSavedInventoryReceipt: () => 'null'
-  };
+  });
+  mp.validate = true;   // the harness's own switch: what the engine says of a pack
   const quests = {broken:new Set(), describe(actorId) {
     if (quests.broken.has(actorId)) throw new Error('quest board read failed for ' + actorId);
     return [];

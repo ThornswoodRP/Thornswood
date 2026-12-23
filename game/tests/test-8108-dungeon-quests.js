@@ -28,6 +28,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..', '..');
 function read(p) { return fs.readFileSync(path.join(REPO_DIR, p), 'utf8').replace(/\r/g, ''); }
 
@@ -70,11 +71,11 @@ const A = 0xff000001, B = 0xff000002;
 function box(jobs) {
   const props = {}, said = [], logs = [];
   const open = {}, finished = {};
-  const mp = {
+  const mp = standInEngine({
     makeProperty() { },
     get(id, key) { const v = (props[id] || {})[key]; return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); },
     set(id, key, v) { (props[id] = props[id] || {})[key] = JSON.parse(JSON.stringify(v)); }
-  };
+  });
   const g = {
     __thornswoodDungeonLoot: { TIER_PLACES: TIERS.places },
     __thornswoodQuests: {
@@ -131,7 +132,9 @@ function box(jobs) {
   const at = LOOT.indexOf('questsHere.endChest(actorId, cell)');
   yes('B: the dungeon loot block marks the work at an end chest whose boss is down',
     at > 0 && /if \(BOSS_WORD\.test\(baseName\) && !\(tier >= 2 && bossStanding\(cell\)\)\) \{/.test(LOOT.slice(at - 400, at)));
-  yes('B: before the chest\'s rest, so a resting chest still counts', at < LOOT.indexOf('if (last && (now - last) < wait)'));
+  // The rest, which a cleared Legend's chest keeps for ever (#8112).
+  const rest = LOOT.indexOf('if (last && ((now - last) < wait || spentForGood))');
+  yes('B: before the chest\'s rest, so a resting chest still counts', rest > 0 && at < rest);
   const ENTRY = read('game/gamemode/dungeon-entry.ts');
   const ask = ENTRY.indexOf('quests.doorRefusal(id, way.place.name, pickedTier)');
   yes('B: Enter asks the door of each person before the party count and before going in',
@@ -148,7 +151,7 @@ function box(jobs) {
     !!trader && trader.role === 'Enchanter' && trader.hold === 'Whiterun' &&
     JOBS.every(j => j.merchantRef === trader.reference && j.role === trader.role));
   yes('C: the merchant panel words what the server answers', /'delve-progress':/.test(read('game/merchant-trading.js')) &&
-    /'delve-before':/.test(read('game/merchant-trading.js')) && /quest\.delve\?\(quest\.count\?'Defeated '\+quest\.kills\+' of '\+quest\.count:'Expedition underway\.'\)/.test(read('game/ui/thornswood-merchant.js')));
+    /'delve-before':/.test(read('game/merchant-trading.js')) && /if \(quest\.delve && !quest\.canReturn\) \{ return quest\.count \? Math\.min\(quest\.kills \|\| 0, quest\.count\) \+ ' of ' \+ quest\.count : 'On the way'; \}/.test(read('game/ui/thornswood-merchant.js')));
 }
 
 // ===================================================================== D

@@ -3369,6 +3369,30 @@ function Use-ModTomeRecipes($recipes, $modTomes) {
 }
 Ok ("{0} tomes of a mod's spells take paper, ink and their soul gem at the writing desk before Last is built" -f (Use-ModTomeRecipes $recipes $modTomes))
 
+# #9896: the goods of a mod that are made here (game\data\mod-goods.json, the
+# fishing plugin's outfit) are shells in Content the same way. Last gives each
+# what it makes, its bench and its inputs (Build-LastPlugin.py,
+# mod_good_pairs), and this reads the list the same way before Last is built.
+$modGoodsPath = Join-Path $PSScriptRoot '..\..\game\data\mod-goods.json'
+$modGoods = ([IO.File]::ReadAllText($modGoodsPath) | ConvertFrom-Json -AsHashtable).goods
+function Use-ModGoodRecipes($recipes, $modGoods) {
+    $applied = 0
+    foreach ($row in $modGoods) {
+        $target = [string]$row.recipe
+        if (-not $recipes.Contains($target) -or $recipes[$target].Edid -ne [string]$row.editorId) {
+            throw ("mod good recipe {0} ({1}) is not in the load order as that shell" -f $target, $row.editorId)
+        }
+        $own = $recipes[$target]
+        $inputs = @(foreach ($in in $row.inputs) { [pscustomobject]@{ Desc = [string]$in[0]; Count = [int]$in[1] } })
+        $own.InputList = $inputs; $own.Inputs = $inputs.Count; $own.Coct = $inputs.Count
+        $own.OutDesc = [string]$row.makes; $own.Count = 1; $own.BenchDesc = [string]$row.bench
+        $own.Conditions = @()
+        $applied++
+    }
+    return $applied
+}
+Ok ("{0} goods of a mod take their bench and inputs before Last is built" -f (Use-ModGoodRecipes $recipes $modGoods))
+
 # ------------------------------------------------- the re-costed counts --
 #
 # THE RE-COSTED COUNTS (#613, #5191). Thornswood-Last.esp carries each recipe

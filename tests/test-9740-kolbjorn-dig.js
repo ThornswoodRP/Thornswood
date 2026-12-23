@@ -1,7 +1,9 @@
 'use strict';
 /*
-  The ash over Kolbjorn Barrow's entrance (#9740): the last plugin switches
-  the markers of the barrow's stopped dig quest as the quest would, keeps
+  Kolbjorn Barrow, dug out (#9740, #9928): the last plugin switches
+  the markers of the barrow's stopped dig quest, and the gates that quest
+  opens for good, as the finished quest leaves them; the cast and the
+  catalogue are told the same, so its dead are kept. It keeps
   everything else of each marker, and stops when a marker or the quest is not
   what was read. Synthetic plugins through the real builder's own functions;
   no game files.
@@ -29,8 +31,10 @@ const policy = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'last-
 assert.deepEqual(policy.kolbjornDig, { enabled: true });
 console.log('PASS the policy has it on');
 
-const manifest = { kolbjornDig: { enabled: ['179ad:Dragonborn.esm'], disabled: ['181c7:Dragonborn.esm'] } };
+const manifest = { kolbjornDig: { enabled: ['179ad:Dragonborn.esm'], disabled: ['181c7:Dragonborn.esm'],
+  untied: ['20d4b:Dragonborn.esm'], stair: ['17ffe:Dragonborn.esm'] } };
 for (const refs of [doorReferenceOverrides(manifest), declaredReferenceEdits(manifest)]) {
-  assert.deepEqual([...refs].sort(), ['179ad:Dragonborn.esm', '181c7:Dragonborn.esm']);
+  assert.deepEqual([...refs].sort(), ['179ad:Dragonborn.esm', '17ffe:Dragonborn.esm', '181c7:Dragonborn.esm',
+    '20d4b:Dragonborn.esm']);
 }
 console.log('PASS the harnesses that count the last plugin\'s placed records count them');

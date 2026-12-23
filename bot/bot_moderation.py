@@ -59,6 +59,7 @@ _MOD_DID = {
     'silence': 'silenced %s',
     'unsilence': 'let %s speak again',
     'warn': 'warned %s',
+    'watchtrade': 'watched a trade %s was in',
     # From the site's live page (#9079): a line to one person, and one to
     # everybody in the world, said in why. Kick, warn, silence and unsilence
     # from there are the rows above, marked from the site.
@@ -71,7 +72,8 @@ _MOD_DID = {
     'gameclock': 'changed the realm game clock',
     'worldnpcrules': 'changed a World NPC rule',
     'habitat': 'changed an outdoor habitat rule',
-    'merchantcontribution': 'submitted a funded merchant contribution',
+    'trader': 'changed a guild trader',
+    'quest': 'changed a staff quest',
     'dungeonpopulation': 'changed a dungeon population',
     'patrolrules': 'changed the patrol settings',
     'give': 'gave %s',

@@ -607,7 +607,7 @@ console.log(out.join('\n'));
     Yes 'I2 the box''s content build links them from the store''s Creation folder when the recorded order names them (tests\test-2899-run-on-box.ps1 runs it)' ($onBox.Contains('`$storeCreation = Join-Path `$store ''$ThornswoodCreationFolder''') -and $ThornswoodCreationFolder -eq 'Creation')
     $so = [IO.File]::ReadAllText((Join-Path $Repo 'tools\DeployAgent\ServerOrder.cs')); $ag = [IO.File]::ReadAllText((Join-Path $Repo 'tools\DeployAgent\Agent.cs'))
     Yes 'I3 the deploy agent takes them from its game data store, held to the commit''s records (tools\DeployAgent.Tests runs it)' (
-        $so.Contains('public const string CreationFolder = "Creation";') -and $so.Contains('static bool IsGame(string path, GameFile g)') -and $ag.Contains('ServerOrder.ReadCreation(creationDoc, skyrimDoc)') -and $ag.Contains('mayDrop, creation, srv.Env.GameData, ServerOrder.ReadStart(chargenDoc))'))
+        $so.Contains('public const string CreationFolder = "Creation";') -and $so.Contains('static bool IsGame(string path, GameFile g)') -and $ag.Contains('ServerOrder.ReadCreation(creationDoc, skyrimDoc)') -and $ag.Contains('mayDrop, creation, srv.Env.GameData, ServerOrder.ReadStart(chargenDoc), since)'))
     $verbs = ([IO.File]::ReadAllText((Join-Path $Repo 'scripts\vps\gate\verbs.json')) | ConvertFrom-Json).verbs
     $lack = @()
     foreach ($v in 'Rehearse-Restore', 'Deploy-DevGamemode', 'Deploy-Server') {

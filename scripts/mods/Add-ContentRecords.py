@@ -62,11 +62,11 @@ scripts\\mods\\content-salvaged.json, with what became of each:
             stood its own; Skyrim's own objects put where it chose and notice
             boards placed switched off; its changes to Skyrim's own
             placements (80 switched off, 32 moved, turned or resized, 3
-            relinked, 4 that change nothing); the cells and worldspaces left
-            holding nothing of Thornswood's; and a chest of ore nothing names.
-  Bethesda's  the salvaged cells and worldspaces a station Thornswood places
-            stands in, each written from the winning master's own record by
-            Build-LastPlugin.py's copier, never the salvaged copy.
+            relinked, 4 that change nothing); and a chest of ore nothing names.
+  Bethesda's  the salvaged cells and worldspaces. The plugin carries one only
+            while Thornswood has something in it, written from the winning
+            master's own record by Build-LastPlugin.py's copier, never the
+            salvaged copy.
 
 WHERE THE STATIONS STAND (#2553)
 
@@ -435,6 +435,7 @@ not verify, or, with --check, if the file at --out is not what it builds.
 """
 
 import argparse
+import collections
 from pathlib import Path
 import hashlib
 import json
@@ -513,7 +514,10 @@ KINDS = (
 # What stands in a cell, in no group of its own: the coach drivers are the only
 # people the plugin places by a name of Thornswood's. DUNGEON is the dungeon
 # tier copies (#8100), named once for all of them.
-PLACED = (('ACHR', 'coach drivers'), ('REFR', None), ('NAVM', None), ('DUNGEON', 'dungeons'))
+# A dungeon's worldspace room (#9541) also carries its land, and a room its
+# placed grenades and hazards, which the dungeons' word says too.
+PLACED = (('ACHR', 'coach drivers'), ('REFR', None), ('NAVM', None), ('LAND', None), ('PGRE', None), ('PHZD', None),
+          ('DUNGEON', 'dungeons'))
 # Bethesda's own cells and worlds are copied in only for what stands in them,
 # and a tier copy keeps its room's editor id, so neither is a change to name.
 STANDS = ('CELL', 'WRLD', 'NAVI', 'ACHR', 'REFR', 'NAVM')
@@ -3059,9 +3063,7 @@ def village_drivers():
 def tier_copies_end():
     """The first object id past the dungeon tier copies (dungeon_copies.plan)."""
     import dungeon_copies
-    doc = dungeon_copies.load()
-    copies = sum(len(place['tiers']) - 1 for place in doc['places'])
-    return int(doc['copyIds']['first'], 16) + copies * int(doc['copyIds']['step'], 16)
+    return dungeon_copies.end(dungeon_copies.load())
 
 
 def claimed_ids():
@@ -3126,6 +3128,23 @@ def placements_in(kids, cell=None):
         elif k.tag in (b'REFR', b'ACHR'):
             out.append((k, kids, cell))
     return out
+
+
+def outside_needs(outside_world, copies):
+    """The worldspace and cell records the things outside a dungeon's rooms
+    stand in ({cell: world}) that the stations have not copied in already
+    (copies), as (tag, form id). A worldspace in both is written once (#10081)."""
+    stand_in = {(b'WRLD', w) for w in outside_world.values()} | {(b'CELL', c) for c in outside_world}
+    return sorted(stand_in - set(copies or {}))
+
+
+def shared_ids(records):
+    """Each form id more than one of records has, with those records' types,
+    in words; empty when every id is one record's."""
+    by_id = {}
+    for r in records:
+        by_id.setdefault(r.fid, []).append(r.tag.decode())
+    return ', '.join('0x%07X (%s)' % (f, ', '.join(tags)) for f, tags in sorted(by_id.items()) if len(tags) > 1)
 
 
 def misplaced(tree, rooms, due):
@@ -3248,6 +3267,38 @@ def put_placement(tree, rec, cell, stamp, persistent=False):
             children.kids.append(temp)
     at = next((j for j, k in enumerate(temp.kids) if isinstance(k, Rec) and k.fid > rec.fid), len(temp.kids))
     temp.kids.insert(at, rec)
+
+
+def world_copy_records(tier_worlds):
+    """The copies of the dungeons' worldspace rooms (#9541, dungeon_copies.build's
+    worlds_out): [(the WRLD record, [(a cell's record, where it sits, [(a
+    record standing in it, whether it is persistent)])])], each cell sitting
+    where the original sits (its block and sub-block, or the persistent cell)."""
+    out = []
+    for kind, *rest in tier_worlds:
+        if kind != 'copy':
+            continue
+        (wfid, wflags, wdata), wcells = rest
+        cells = []
+        for (cfid, cflags, cdata), ctx, kids in wcells:
+            cells.append((Rec(b'CELL', cflags, cfid, FORM_TAIL, cdata), ctx,
+                          [(Rec(tag, flags, fid, FORM_TAIL, data), persistent)
+                           for fid, tag, flags, data, persistent in kids]))
+        out.append((Rec(b'WRLD', wflags, wfid, FORM_TAIL, wdata), cells))
+    return out
+
+
+def put_world_copies(tree, world_copies, stamp):
+    """Each worldspace copy (world_copy_records) in the WRLD group: its record,
+    its cells in their blocks and its persistent cell first, and what stands
+    in each cell in its persistent or temporary children, in form id order
+    (land, then navmeshes, then placed things, as the copier numbers them)."""
+    for world, cells in world_copies:
+        put_world(tree, world, stamp)
+        for cell, ctx, kids in cells:
+            put_cell(tree, cell, ctx, world.fid, stamp)
+            for rec, persistent in kids:
+                put_placement(tree, rec, cell.fid, stamp, persistent)
 
 
 def put_tier_copies(tree, cells, navi, stamp):
@@ -3832,9 +3883,10 @@ def main():
                   % (r.editor_id(), other.fid, r.fid))
             return 1
         by_edid[r.editor_id()] = r
-    if len({r.fid for r in records}) != len(records):
+    twice = shared_ids(records)
+    if twice:
         print('')
-        print('STOP. two records share a form id. Nothing was written.')
+        print('STOP. two records share a form id: %s. Nothing was written.' % twice)
         return 1
 
     # WHAT IS RETIRED STAYS OUT (#2962): the creation menus nothing shows.
@@ -3950,11 +4002,18 @@ def main():
     # scripts\mods\dungeon_copies.py.
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import dungeon_copies
+    # A worldspace among a place's rooms (#9541, Labyrinthian's Chasm) is
+    # copied whole: tier_worlds holds each copy, and the records of Skyrim's
+    # in a worldspace the copies write over (dungeon_copies.build).
+    tier_worlds = []
     try:
         tier_cells, tier_navi, tier_plan = dungeon_copies.build(
             last_plugin_module(), args.masters, plugin_masters, own_index,
             lambda d: local_fid(d, plugin_masters, PLUGIN),
-            lambda fids: bethesdas_world_records(args.masters, plugin_masters, [(b'CELL', f) for f in fids]))
+            lambda fids: bethesdas_world_records(args.masters, plugin_masters, [(b'CELL', f) for f in fids]),
+            world_records=lambda pairs: bethesdas_world_records(args.masters, plugin_masters, pairs,
+                                                                persistent=True),
+            worlds_out=tier_worlds)
     except ValueError as e:
         print('')
         print('STOP. the dungeon tier copies (game\\data\\dungeon-tiers.json): %s. Nothing was written.' % e)
@@ -3963,6 +4022,12 @@ def main():
     for (cfid, cflags, cdata), kids in tier_cells:
         tier_records.append(Rec(b'CELL', cflags, cfid, FORM_TAIL, cdata))
         tier_records += [Rec(tag, flags, fid, FORM_TAIL, data) for fid, tag, flags, data, _ in kids]
+    world_copies = world_copy_records(tier_worlds)
+    for world, cells_here in world_copies:
+        tier_records.append(world)
+        for cell, _, kids in cells_here:
+            tier_records.append(cell)
+            tier_records += [r for r, _ in kids]
     if tier_navi:
         tier_records.append(Rec(b'NAVI', tier_navi[1], tier_navi[0], FORM_TAIL, tier_navi[2]))
     # A room of a place as Skyrim has it that its lowest tier writes over
@@ -3992,13 +4057,22 @@ def main():
         print('')
         print('STOP. the dungeon tier copies (game\\data\\dungeon-tiers.json): %s. Nothing was written.' % e)
         return 1
+    # The records of Skyrim's in a worldspace the copies write over (a
+    # worldspace room's things its lowest tier changes, a way out that leads
+    # into a tier's copy) stand where they stand, as the things outside do.
+    tier_outside = tier_outside + [tuple(rest) for kind, *rest in tier_worlds if kind == 'over']
+    twice = collections.Counter(f for _, _, _, kids in tier_outside for f, _, _, _ in kids)
+    twice = sorted(f for f, n in twice.items() if n > 1)
+    if twice:
+        print('')
+        print('STOP. the dungeon tier table writes 0x%07X over twice. Nothing was written.' % twice[0])
+        return 1
     outside_records = [Rec(tag, flags, f, FORM_TAIL, data)
                        for _, _, _, kids in tier_outside for f, tag, flags, data in kids]
     outside_world = {}
     for w, c, _, _ in tier_outside:
         outside_world[c] = w
-    outside_need = sorted({(b'WRLD', w) for w in outside_world.values()} | {(b'CELL', c) for c in outside_world}
-                          - set(copies or {}))
+    outside_need = outside_needs(outside_world, copies)
     outside_cells = (bethesdas_world_records(args.masters, plugin_masters, outside_need, persistent=True)
                      if outside_need else {})
     clash = {r.fid for r in outside_records} & ({r.fid for r in records} | ferry_cell_ids | set(want) |
@@ -4025,6 +4099,8 @@ def main():
         tags += [t for t in (b'CELL', b'WRLD') if t not in tags]
     if tier_cells:
         tags += [t for t in (b'CELL',) if t not in tags]
+    if world_copies:
+        tags += [t for t in (b'CELL', b'WRLD') if t not in tags]
     if tier_outside:
         tags += [t for t in (b'CELL', b'WRLD') if t not in tags]
     if tier_navi:
@@ -4055,6 +4131,7 @@ def main():
     for w, c, persistent, kids in tier_outside:
         for f, tag, flags, data in kids:
             put_placement(tree, Rec(tag, flags, f, FORM_TAIL, data), c, GROUP_STAMP, persistent)
+    put_world_copies(tree, world_copies, GROUP_STAMP)
 
     # The description names what the plugin holds (#2993): its records, and
     # the cells and worlds copied in for the stations.
@@ -4134,8 +4211,9 @@ def main():
     print('Does it read back')
     after = list(every_record(parse(out, len(head), len(out))))
     problems = []
-    if len({r.fid for r in after}) != len(after):
-        problems.append('two records share a form id')
+    twice = shared_ids(after)
+    if twice:
+        problems.append('two records share a form id: ' + twice)
     if len(after) != built:
         problems.append('%d records read back, and %d were built' % (len(after), built))
     if struct.unpack_from('<I', out, 4)[0] != len(head) - 24:

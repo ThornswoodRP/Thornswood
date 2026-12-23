@@ -73,7 +73,7 @@ async function evaluate(exe, expression, ms) {
   const blank = path.join(dir, 'page.html');
   fs.writeFileSync(blank, '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body></body></html>');
   const chrome = cp.spawn(exe, ['--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run',
-    '--no-default-browser-check', '--allow-file-access-from-files', '--remote-debugging-port=0',
+    '--no-default-browser-check', '--allow-file-access-from-files', '--autoplay-policy=no-user-gesture-required', '--remote-debugging-port=0',
     '--user-data-dir=' + dir, 'about:blank'],
   { stdio: ['ignore', 'pipe', 'pipe'] });
   let said = '';
@@ -126,10 +126,12 @@ async function evaluate(exe, expression, ms) {
         settle(waiting, m.error ? new Error(JSON.stringify(m.error)) : null, m.result);
       }
     };
-    const late = setTimeout(() => {
-      if (waiting) {
-        settle(waiting, new Error('Chrome gave no answer to ' + waiting.what + ' in ' + Math.round(limit / 1000) + ' s. It said:\n' + said));
-      }
+    const late = setTimeout(async () => {
+      const w = waiting;
+      if (!w) { return; }
+      waiting = null; // an answer from here on is too late
+      const state = await stillRuns(page.webSocketDebuggerUrl);
+      w.bad(new Error('Chrome gave no answer to ' + w.what + ' in ' + Math.round(limit / 1000) + ' s. ' + state + ' It said:\n' + said));
     }, Math.max(0, by - Date.now()));
     const call = (method, params) => new Promise((ok, bad) => {
       waiting = { id: ++last, what: method, ok: ok, bad: bad };
@@ -155,6 +157,31 @@ async function evaluate(exe, expression, ms) {
   } finally {
     await close(chrome, exited, browserWs, dir);
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/* What a page that gave no answer is doing, asked over a connection of its
+   own: a page that still runs script waits for something its expression
+   started, and one that does not is stopped itself (#9986). */
+async function stillRuns(pageWs) {
+  let ws = null, over = null;
+  const answer = new Promise((ok, bad) => {
+    over = setTimeout(() => ok(null), 5000);
+    ws = new WebSocket(pageWs);
+    ws.onerror = () => bad(new Error('no DevTools socket'));
+    ws.onopen = () => ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { returnByValue: true,
+      expression: 'document.readyState + ", " + document.visibilityState + ", " + Math.round(performance.now()) + " ms old"' } }));
+    ws.onmessage = (ev) => { const m = JSON.parse(ev.data); if (m.id === 1) { ok(m); } };
+  });
+  try {
+    const m = await answer;
+    if (!m) { return 'Asked again, the page ran no script for 5 s.'; }
+    return 'Asked again, the page still runs script (' + (m.result && m.result.result ? m.result.result.value : JSON.stringify(m.error)) + ').';
+  } catch (e) {
+    return 'The page could not be asked again: ' + e.message + '.';
+  } finally {
+    clearTimeout(over);
+    if (ws) { ws.close(); }
   }
 }
 

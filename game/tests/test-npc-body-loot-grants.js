@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const source = fs.readFileSync(path.join(__dirname, '../../game/gamemode.js'), 'utf8');
 const begin = source.indexOf('function mintedBy(');
 const end = source.lastIndexOf('/*', source.indexOf('WHICH RUN OF THE SERVER', begin));
@@ -10,7 +11,7 @@ assert.ok(begin >= 0 && end > begin, 'production inventory helpers exist');
 const copy = value => JSON.parse(JSON.stringify(value));
 for (const atomic of [false, true]) {
   let inventory = {entries:[{baseId:10,count:1,npcEquipment:true}]};
-  const ctx = {idOf:()=>10,log(){},mp:{get:()=>copy(inventory),set:(_id,_key,value)=>{inventory=copy(value);}}};
+  const ctx = {idOf:()=>10,log(){},mp:standInEngine({get:()=>copy(inventory),set:(_id,_key,value)=>{inventory=copy(value);}})};
   vm.createContext(ctx);
   vm.runInContext(source.slice(begin,end), ctx);
   assert.equal(ctx.mintedEntry(inventory.entries[0]), true,
@@ -35,10 +36,10 @@ for (const atomic of [false, true]) {
     { baseId: 10, count: 1, wornLeft: true },
   ];
   let inventory = { entries: copy(markedArmor) };
-  const ctx = { idOf: () => 10, log() {}, mp: {
+  const ctx = { idOf: () => 10, log() {}, mp: standInEngine({
     get: () => copy(inventory),
     set: (_id, _key, value) => { inventory = copy(value); }
-  } };
+  }) };
   vm.createContext(ctx);
   vm.runInContext(source.slice(begin, end), ctx);
 

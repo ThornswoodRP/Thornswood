@@ -32,6 +32,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { spawnSync } = require('child_process');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
@@ -214,7 +215,7 @@ yes('3 the rules and the craft gate are in the gamemode', !!RULES && GATE.every(
 if (!RULES || GATE.some(function (p) { return p === null; })) { done(); return; }
 const ctx = { JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, Math: Math, Date: Date,
               isFinite: isFinite, parseInt: parseInt, console: { log: function () { }, error: function () { } },
-              mp: { get: function () { }, set: function () { }, makeProperty: function () { } },
+              mp: standInEngine({ get: function () { }, set: function () { }, makeProperty: function () { } }),
               table: function (n) { return n === 'SPELL_IDS' ? JSON.parse(read('game/gamemode-tables/SPELL_IDS.json')) : {}; } };
 ctx.globalThis = ctx;
 vm.createContext(ctx);

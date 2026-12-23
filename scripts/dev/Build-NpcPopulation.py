@@ -361,8 +361,13 @@ def classify(context, ref, actor):
     # Bethesda names the actors that wait in a sarcophagus, an alcove or a pipe
     # until somebody comes near ...Ambush... (LvlDraugrAmbushMelee1HMale).
     base_edid = (context.npc.get(base) or context.lvln.get(base) or {}).get('edid', '')
+    # The race itself, as <hex>:<plugin>, and the sex (ACBS flag 0x1, which
+    # the traits template carries with the race), for Build-AttackTimings.py:
+    # the engine swings with the race's graph for that sex (RACE NAM3), and
+    # the content build stops when a kept NPC's graph has no swing (#8986).
     result = {'role': 'cut', 'reason': 'Ambient filler', 'habitat': habitat,
-              'location': location, 'species': species, 'keep': False,
+              'location': location, 'species': species, 'race': trait.get('race') or '',
+              'female': bool(trait.get('acbs', 0) & 1), 'keep': False,
               'swims': swims, 'ambush': 'ambush' in base_edid.lower()}
     def decide(role, keep, reason):
         result.update(role=role, keep=keep, reason=reason)
@@ -476,6 +481,22 @@ def dungeon_boss_kinds(path=DUNGEON_TIERS):
             for cell in cells:
                 kinds[cell.lower()] = species
     return kinds
+
+
+def tier_boss_target(context, ref, actor, boss_kinds):
+    """(role, species) a tier's standing boss has to draw, or None for any
+    other placed actor.
+
+    Only a boss that stands is held to its row (#10060). Skyrim marks two
+    actors as the boss of Folgunthur's and Geirmund's last rooms: the named
+    one, and a stand-in that is off while he is there, by its enable parent
+    in the first and its own flag in the second. Nothing may be drawn for an
+    actor that is off, so asking the stand-in for a draugr stopped every
+    content build."""
+    species = boss_kinds.get(str(actor.get('cell') or '').lower())
+    if not species or not actor.get('boss') or actor.get('deleted') or context.off(ref):
+        return None
+    return 'enemy', species
 
 
 def copy_habitat_annotations(context, copies):
@@ -846,8 +867,12 @@ def cut_unreachable(context, rows):
 
 def place_rules(policy):
     """The policy's placeHolds: the places Thornswood-Last.esp gives a hold."""
+    return read_policy(policy).get('placeHolds') or {}
+
+
+def read_policy(policy):
     with open(policy, encoding='utf-8') as fh:
-        return json.load(fh).get('placeHolds') or {}
+        return json.load(fh)
 
 
 def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLICY, dungeon_tiers=DUNGEON_TIERS):
@@ -888,6 +913,9 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
     stop = C.place_holds(tables, place_rules(policy))
     if stop:
         raise SystemExit('STOP. ' + stop + '. Nothing was written.')
+    # What that plugin switches on and off in Kolbjorn Barrow (#9928): its dead
+    # stand under markers the game starts switched off.
+    C.kolbjorn_dig.switch(tables[b'REFR'], read_policy(policy))
     context = C.Cast(tables)
     context.habitat_annotations = read_habitat_annotations(habitat_policy, context)
     rooms, copies = dungeon_tier_rooms(dungeon_tiers)
@@ -912,9 +940,9 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
                 raise ValueError('Village road marker changed: ' + v['marker'])
             policy = dict(classify(context, ref, actor), role='transport', keep=True, habitat='city',
                           displayName='Village Coach Driver', reason='Authored standing village coach driver')
-        elif ref not in targets and actor.get('boss') and str(actor.get('cell') or '').lower() in boss_kinds:
+        elif ref not in targets and tier_boss_target(context, ref, actor, boss_kinds):
             # The boss of a tier the table names draws only its own kind.
-            policy, actor = pick_draw(context, ref, actor, ('enemy', boss_kinds[str(actor['cell']).lower()]),
+            policy, actor = pick_draw(context, ref, actor, tier_boss_target(context, ref, actor, boss_kinds),
                                       'The boss of a dungeon tier')
         else:
             policy, actor = pick_draw(context, ref, actor, targets.get(ref))

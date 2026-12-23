@@ -31,6 +31,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..', '..');
 function read(p) { return fs.readFileSync(path.join(REPO_DIR, p), 'utf8').replace(/\r/g, ''); }
 
@@ -83,9 +84,9 @@ function box(priv) {
     [C]: { cell: ROAD, profileId: 3 }, [D]: { cell: ROAD, profileId: 4 }
   };
   const props = {}, said = [], logs = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty() { },
-    getServerSettings() { return { privDir: priv }; },
+    getServerSettings() { return { privDir: priv, dataDir: priv }; },
     getIdFromDesc(desc) { return parseInt(String(desc).split(':')[0], 16); },
     getNpcAIState(id) {
       const a = actors[id];
@@ -101,7 +102,7 @@ function box(priv) {
       return v === undefined ? undefined : JSON.parse(JSON.stringify(v));
     },
     set(id, key, v) { (props[id] = props[id] || {})[key] = JSON.parse(JSON.stringify(v)); }
-  };
+  });
   const g = { __thornswoodDungeonLoot: { TIER_PLACES: PLACES } };
   function load() {
     new Function('globalThis', 'mp', 'NPC_POPULATION_DATA', 'say', 'console', 'require', BLOCK)(
@@ -129,8 +130,10 @@ function tmp() { return fs.mkdtempSync(path.join(os.tmpdir(), 'legends-')); }
     !!a && a.titles.length === 1 && a.titles[0].place === 'Labyrinthian' && a.renown === L.RENOWN_PER_LEGEND);
   yes('A: and the one down in the crypt is too', !!b && b.titles.length === 1 && b.renown === 1);
   yes('A: nobody outside the place is', !(w.props[C] && w.props[C][L.LEGEND_PROPERTY]) && !(w.props[D] && w.props[D][L.LEGEND_PROPERTY]));
+  // Everybody in the world also hears of it (#8112, test-8112-legend-world.js): these are the champions' own lines.
+  const own = () => w.said.filter(s => /^[^:]+ is cleared\. You are Champion of /.test(s.line));
   yes('A: each champion is told, once',
-    w.said.length === 2 && w.said.every(s => s.line === 'Labyrinthian is cleared. You are Champion of Labyrinthian, and your renown is 1.'));
+    own().length === 2 && own().every(s => s.line === 'Labyrinthian is cleared. You are Champion of Labyrinthian, and your renown is 1.'));
   yes('A: the clear is logged with who cleared it', w.logs.some(l => /Labyrinthian cleared by 2 people/.test(l)));
   const file = JSON.parse(fs.readFileSync(path.join(priv, 'legends.json'), 'utf8'));
   yes('A: the world keeps the place as cleared, and names nobody',
@@ -142,10 +145,10 @@ function tmp() { return fs.mkdtempSync(path.join(os.tmpdir(), 'legends-')); }
   w.actors[0x11].dead = false; w.actors[0x12].dead = false; w.actors[0x13].dead = false;
   w.actors[C].cell = HALL;
   w.kill(0x11); w.kill(0x12);
-  yes('A: a later run in a cleared place makes nobody a champion', w.kill(0x13) === '' && !(w.props[C] && w.props[C][L.LEGEND_PROPERTY]) && w.said.length === 2);
+  yes('A: a later run in a cleared place makes nobody a champion', w.kill(0x13) === '' && !(w.props[C] && w.props[C][L.LEGEND_PROPERTY]) && own().length === 2);
   const L2 = w.load();
   w.actors[0x13].dead = false;
-  yes('A: and after a restart it is still cleared', L2.cleared().Labyrinthian && w.kill(0x13) === '' && w.said.length === 2);
+  yes('A: and after a restart it is still cleared', L2.cleared().Labyrinthian && w.kill(0x13) === '' && own().length === 2);
 
   // No person in the rooms.
   w.actors[A].cell = ROAD; w.actors[B].cell = ROAD; w.actors[C].cell = ROAD;
@@ -195,7 +198,7 @@ yes('B: the legends block loads after the dungeon loot block it reads',
   const SOCIAL = slice(gm, '// ==== thornswood social:', '// ==== end thornswood social ====');
   yes('D: the social block is where this reads it', !!SOCIAL);
   const store = {};
-  const mp = {
+  const mp = standInEngine({
     makeProperty() { },
     get(id, key) {
       if (id === 0 && key === 'onlinePlayers') return [A, B].filter(x => store[x]);
@@ -205,7 +208,7 @@ yes('B: the legends block loads after the dungeon loot block it reads',
       return (v && typeof v === 'object') ? JSON.parse(JSON.stringify(v)) : v;
     },
     set(id, key, v) { (store[id] = store[id] || {})[key] = v; }
-  };
+  });
   store[A] = { profileId: 1, appearance: { name: 'Aela' }, worldOrCellDesc: 'town:X.esm', pos: [0, 0, 0] };
   store[B] = { profileId: 2, appearance: { name: 'Brynjolf' }, worldOrCellDesc: 'town:X.esm', pos: [50, 0, 0] };
   const g = { __thornswoodLegends: { fameOf(id) { return id === A ? 'Champion of Labyrinthian. Renown 1' : ''; } } };
@@ -226,6 +229,7 @@ yes('B: the legends block loads after the dungeon loot block it reads',
     /\(row\.fm \? '<div[^\n]*\n[^\n]*String\(row\.fm\)\.replace\(\/\[<>&"\]\/g, ''\)/.test(FRONT));
   yes('D: and redraws when it changes', /'\|' \+ \(row\.fm \|\| ''\)\) : '';/.test(FRONT));
   const PARTY = read('game/ui/thornswood-party.js');
+  yes('D: the Online page shows it on somebody near', /if \(p\.near && p\.near\.fame\) name\.push\(K\.dot\('gold', p\.near\.fame\)\);/.test(read('game/ui/thornswood-menu-online.js')));
   yes('D: Near you draws it escaped', /\(nr\.fame \? '<span class="tag">' \+ esc\(nr\.fame\) \+ '<\/span>' : ''\)/.test(PARTY));
 }
 

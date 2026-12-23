@@ -53,7 +53,7 @@ of these:
   just opened, cuts a key at a forge and claims a farm at a crop;
 - the prompt that answers an offer with Accept and Refuse;
 - a panel: the Esc menu for the profession, the class, the skill tree, the
-  body, friends and the party, journals, group books and every town's
+  body, friends and the party, journals, a group's own pages and every town's
   notice board, the notice board itself, the trade window, a trader's wares, and the help,
   on Help in the Esc menu (#1633);
 - activating the thing itself in the world: E on a board, its drop box, a driver or
@@ -249,6 +249,7 @@ its own system.
 | Party | [Party](systems/party.md) |
 | Trade | [Trade](systems/trade.md) |
 | Journals | [Journals](systems/journal.md) |
+| Events | [Events](systems/events.md) |
 | Factions and businesses | [Factions and businesses](systems/factions.md) |
 | Voice | [Voice](systems/voice.md) |
 | Emotes | [Emotes](systems/emotes.md) |

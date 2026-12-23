@@ -32,6 +32,7 @@ const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
 const { spawnSync } = require('child_process');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
@@ -108,11 +109,11 @@ function idOf(d) { return ids[d] || 0; }
 
 function rig() {
   const store = {}, calls = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) { if (id === 0 && key === 'onlinePlayers') { return []; } if (key === 'worldOrCellDesc' || key === 'pos') { return null; } return store[id]; },
     set: function (id, key, v) { store[id] = JSON.parse(JSON.stringify(v)); }
-  };
+  });
   const hurt = {
     exposed: function () { return false; },
     guarded: function (id, feast, minutes) { calls.push(['guarded', id, feast, minutes]); return true; },
@@ -192,10 +193,10 @@ yes('3 cookedOutput is in the gamemode, and mp.onCraft asks it once every gate h
 function onCraftRig(state, perks, roll) {
   let output = null;
   const said = [];
-  const mp = {
+  const mp = standInEngine({
     get: function (a, key) { return key === 'craftOutput' && output ? Object.assign({}, output) : undefined; },
     set: function (a, key, v) { if (key === 'craftOutput' && output) { output = Object.assign({}, output, v); } }
-  };
+  });
   const P = { perks: function () { return perks || []; }, rankOf: function (s, half) { return (s.ranks || {})[half] || null; } };
   const g = {
     __thornswoodProgression: P,

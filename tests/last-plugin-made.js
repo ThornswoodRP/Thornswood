@@ -100,8 +100,8 @@ function made() {
 function doorReferenceOverrides(manifest) {
   return new Set(['gatesUnlocked', 'riftwealdUnlocked', 'claimableDoorsUnlocked',
     'authoredDoorsUnlocked', 'authoredDoorsDirectActivation'].flatMap(key => manifest[key] || [])
-    .concat(...['cisternPassage', 'kolbjornDig'].flatMap(key =>
-      [manifest[key]?.enabled || [], manifest[key]?.disabled || []])));
+    .concat(...['cisternPassage', 'kolbjornDig', 'dawnstarSanctuary'].flatMap(key =>
+      ['enabled', 'disabled', 'untied', 'stair'].map(how => manifest[key]?.[how] || []))));
 }
 
 function declaredReferenceEdits(manifest) {

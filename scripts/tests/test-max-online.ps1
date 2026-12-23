@@ -375,7 +375,7 @@ if ($capAt -ge 0) { $ifAt = $pubs.LastIndexOf('if ($settingsPath -and (Test-Path
 $capBlock = $null
 if ($ifAt -ge 0) { $capBlock = Get-BlockText $pubs.Substring($ifAt) 'if ($settingsPath -and (Test-Path -LiteralPath $settingsPath)) {' }
 Yes 'Publish-Server.ps1 writes the number into the settings it packs' ($null -ne $capBlock -and $capBlock.Contains('Set-MaxPlayers $capJson $mostOnline'))
-$zipAt = $pubs.IndexOf('-File $export -Dist $Dist -Zip $Zip')
+$zipAt = $pubs.IndexOf('& $export -Dist $Dist -Zip $Zip')
 Yes 'before the zip is made' ($capAt -ge 0 -and $zipAt -gt $capAt)
 if ($null -ne $capBlock) {
     $pdist = Join-Path $tmp 'pub-dist'

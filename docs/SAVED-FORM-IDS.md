@@ -1,15 +1,17 @@
 # Form ids the gamemode saves
 
 Every property the gamemode makes (`mp.makeProperty`) is kept in the form's
-saved record and survives a restart. A runtime form id carries its plugin's
-place in the load order in its top byte (0xFE and a 12 bit slot for a light
-plugin), so a number saved there points at another record, or none, once a
-plugin is added in front of its own or taken out. Since #6245 a property
-keeps a form id as its descriptor (`3a4b:Skyrim.esm`), the way the engine
-keeps the ids inside a saved form (#6237, `StableIds` in the fork). A form
-the server made (0xFF000000 and up: a character, a dropped item, placed
-furniture, a brewed bottle) has no plugin, and its descriptor is its low hex
-alone.
+saved record and survives a restart, except a session property (`isSession:
+true`, #8157), which the engine never saves and forgets when its person
+disconnects or moves to another character; its row says session. A runtime
+form id carries its plugin's place in the load order in its top byte (0xFE
+and a 12 bit slot for a light plugin), so a number saved there points at
+another record, or none, once a plugin is added in front of its own or taken
+out. Since #6245 a property keeps a form id as its descriptor
+(`3a4b:Skyrim.esm`), the way the engine keeps the ids inside a saved form
+(#6237, `StableIds` in the fork). A form the server made (0xFF000000 and up:
+a character, a dropped item, placed furniture, a brewed bottle) has no
+plugin, and its descriptor is its low hex alone.
 
 The helpers are the form ids by plugin block in `game/gamemode/small-helpers.ts`:
 
@@ -38,7 +40,9 @@ is not a row here, and when a script hands a value it was sent to
 ## The properties
 
 Kind: **state** is read back by the server; a **view** is drawn by a page;
-an **order** is acted on by the owner's or a neighbour's script.
+an **order** is acted on by the owner's or a neighbour's script. A
+**session** property is never saved, so what it keeps never meets another
+load order.
 
 | Property | Part | Keeps | Kind |
 |---|---|---|---|
@@ -59,6 +63,7 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodChargen` | respawn-resolution.ts | descriptors (faceWas marks the race and head parts by plugin), since #6245 | state |
 | `thornswoodCharacter` | character.ts | descriptors (staff spells, spell history), server-made ids (masters, apprentices) | state |
 | `thornswoodPlayerBase` | character.ts | no form id; owner-only derived original and effective base values | state |
+| `thornswoodEmoteSlots` | emote-slots.ts | no form id (the names on the emote wheel) | state |
 | `thornswoodPlayTime` | character.ts | no form id, timestamps and duration | state |
 | `thornswoodCommittedActivity` | native inventory transactions | no form id | state |
 | `thornswoodBowReservation` | merchant-trading-bundle.ts | no form id (private native inventory receipt sequence) | state |
@@ -72,6 +77,9 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodCuffsUsed` | cuffs.ts | descriptor (the cuffs), since #6245 | order |
 | `thornswoodCuffsIssued` | cuffs.ts | no form id | state |
 | `thornswoodQuests` | merchant-trading-bundle.ts | descriptors (items, kills, sources) | state |
+| `thornswoodWrittenQuests` | written-quests.ts | descriptors (each quest held, as it was taken: its items, NPCs and places) | state |
+| `thornswoodStaffGuild` | staff-guild.ts | descriptors (the traders and goods on the page) | view |
+| `thornswoodStaffQuests` | staff-quests.ts | descriptors (the traders, NPCs, items and places of the quest on the page) | view |
 | `thornswoodEventRewards` | events-register.ts | event ids, no form id | state |
 | `thornswoodEventsView` | events-register.ts | private owner view, no form id | view |
 | `thornswoodDull` | durability.ts | no form id | state |
@@ -114,9 +122,13 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodDoorLine` | property.ts | descriptors (the doors), since #6245 | view |
 | `thornswoodStorageLine` | property.ts | descriptor (the container), since #7471 | view |
 | `thornswoodBoxView` | property.ts | no form id | view |
+| `thornswoodOfficeView` | office.ts | no form id | view |
+| `thornswoodLogos` | office.ts | no form id | view |
+| `thornswoodHallBoard` | office.ts | no form id | view |
 | `thornswoodShrinePrayer` | asking-staff.ts | no form id | order |
 | `thornswoodBoardOpen` | property.ts | no form id | order |
 | `thornswoodPropertyDebit` | property.ts | no form id (a marker) | state |
+| `thornswoodCourtPoured` | property.ts | no form id (gold put into a court's chest) | state |
 | `thornswoodCameIn` | respawn-resolution.ts | descriptors (the door, the world) | state |
 | `thornswoodSoulCairnFrom` | soul-cairn.ts | descriptor (the world or room the dead were taken from, #7475) | state |
 | `thornswoodSwing` | respawn-resolution.ts | descriptor (the tool), since #6245 | order |
@@ -128,15 +140,17 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodSky` | season.ts | descriptor (the weather), since #6245; the season file keeps the descriptor only | order |
 | `thornswoodResourceStock` | shared-resource-stock.ts | no form id | state |
 | `thornswoodPerks` | skill-perks.ts | no form id | state |
-| `thornswoodNear` | social.ts | server-made ids (people near) | view |
+| `thornswoodNear` | social.ts | server-made ids (people near) | view, session |
 | `thornswoodSocial` | social.ts | no form id | state |
-| `thornswoodPartyAt` | social.ts | descriptors (cells), server-made ids (members) | view |
-| `thornswoodSocialView` | social.ts | descriptor (a journal's owner), descriptor words (the notice board's parcel pack, from property.ts), since #6245; server-made ids (people) | view |
+| `thornswoodSocialJournals` | social.ts | no form id | view, session |
+| `thornswoodPartyAt` | social.ts | descriptors (cells), server-made ids (members) | view, session |
+| `thornswoodSocialView` | social.ts | descriptor (a journal's owner), descriptor words (the notice board's parcel pack, from property.ts), since #6245; server-made ids (people) | view, session |
 | `thornswoodSpoilPack` | spoilage.ts | no form id | state |
 | `thornswoodSpoilChest` | spoilage.ts | no form id | state |
 | `thornswoodPreserveView` | spoilage.ts | descriptor words (each row's item), since #6245 | view |
 | `thornswoodPreserveLine` | spoilage.ts | no form id | view |
 | `thornswoodPurse` | spoils.ts | no form id | state |
+| `thornswoodPurseHistory` | purse.ts | no form id (amounts, times and names) | state |
 | `thornswoodAnnouncement` | staff-world.ts | no form id | view |
 | `thornswoodStaffPeople` | staff-people.ts | descriptors (an item to give, a cell or world a page points at); no transient form ids | view |
 | `thornswoodStaffWorld` | staff-world.ts | descriptors (merchant and habitat identities); no transient form ids | view |
@@ -155,6 +169,8 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodShipView` | trade-dock-bundle.ts | descriptor words (the pack), server-made ids (people), since #6245 | view |
 | `thornswoodTrade` | trade.ts | descriptors (each piece's item), since #6245 | view |
 | `thornswoodTradeReceipts` | trade.ts | no form id; transaction identities, names and quantities | state |
+
+## The engine's own, and the registers
 
 The engine's own properties (`inventory`, `equipment`, `appearance`,
 `spawnPoint`, `locationalData` and the rest) are the engine's to keep, and

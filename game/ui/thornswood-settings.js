@@ -162,7 +162,7 @@
 
   /* What there is to draw before the front has said anything. */
   var state = {
-    fov: { value: 65, min: 60, max: 140, def: 65 }, needsBars: true, textSize: 100, textChoices: [],
+    fov: { value: 65, min: 60, max: 140, def: 65 }, needsBars: true, ownName: true, textSize: 100, textChoices: [],
     keys: {}, look: { keys: {}, visible: {} }, menuTabs: {}, menuLook: theme.clean({}), opensAt: '',
     chat: { show: true, fade: 10, times: false, lines: 200, ooc: true, groups: true, staff: true, colours: {} },
     voice: { push: true, starts: 1, marks: true, volume: 80, noise: true, takes: [], microphone: '', microphones: [] },
@@ -349,6 +349,7 @@
     var f = state.fov, menu = window.thornswoodMenu, first = escHost && menu && menu.firstStepsState ? menu.firstStepsState() : '';
     var p = party(), rows = [];
     if (p) rows.push(show('Names over other people', 'choose', 'names ' + (p.choices().names ? 0 : 1), p.choices().names));
+    rows.push(show('Your own name', 'set', 'OwnName ' + (state.ownName ? 0 : 1), state.ownName));
     rows.push(show('Needs bars', 'set', 'NeedsBars ' + (state.needsBars ? 0 : 1), state.needsBars));
     if (typeof state.partyStrip === 'boolean') rows.push(show('Party strip', 'set', 'PartyStrip ' + (state.partyStrip ? 0 : 1), state.partyStrip));
     if (first) rows.push(show('First steps', 'first', first === 'shown' ? 'hide' : 'show', first === 'shown'));
@@ -612,7 +613,7 @@
     add('look', ['Theme', 'Font', 'Headings', 'Text size', 'Corners', 'Transparency', 'Menu size', 'Colours', 'Opens at', 'Uses this look']);
     add('chat', ['Fade after, seconds']);
     add('voice', ['Push to talk', 'Starts in', 'Your voice as words, speech to text', 'Marks over the head of who is talking']);
-    add('screen', ['Names over other people', 'Needs bars', 'First steps', 'Field of view', 'Look prompt rows']);
+    add('screen', ['Names over other people', 'Your own name', 'Needs bars', 'First steps', 'Field of view', 'Look prompt rows']);
     return out;
   }
   /* The tab a key press in the menu is for, or '' (Panel keys). */

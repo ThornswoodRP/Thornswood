@@ -63,6 +63,16 @@ on about half of the deer and elk, eggs on some chaurus, and the meat
 and tusks of a Solstheim boar on only a few. The panel marks those parts (sometimes). When a step comes
 up with none of them, it says so, and that step is done for that body.
 
+Some parts ask more of you than the body does (Patrick, 22 December
+2026, issue 9760). A troll is advanced work, and its skull comes off
+only for an expert hunter. Below that rank the panel shows the part
+with the rank it takes, and you take the rest of the body without it.
+A chicken also gives hawk feathers, at a chicken's rank.
+
+A ghost's remains are a hunter's too, at expert: the panel works them
+like a body, and they give ectoplasm (Patrick, 22 December 2026, issue
+9760). A ghost nothing can strike never lies as remains.
+
 Three mammoths are not ordinary bodies. The three at Bleakwind Basin
 are dressed only through the
 [mammoth-ground work](../merchant-mammoth-work.md), which the Whiterun
@@ -118,9 +128,9 @@ toward an extra piece, paid on the seventh.
 
 ## What you are handed
 
-1 in Precision (+2 critical chance). The game may ignore it. You do
-not get a profession's points from this class. If you are also a
-smith, those are the smith page.
+1 in Precision (+2 critical chance). You do not get a profession's
+points from this class. If you are also a smith, those are the smith
+page.
 
 ## What you cannot do
 

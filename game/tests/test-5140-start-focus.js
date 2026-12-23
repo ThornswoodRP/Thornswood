@@ -43,19 +43,18 @@ function body(src, sig) {
 const m = /var LOADING_WORDS = '([^']+)';/.exec(page);
 const words = m ? m[1] : '';
 yes('the page has a still-loading line', !!words);
-yes("it says the game is still loading and the characters come in a moment ('" + words + "')",
-    /still loading/.test(words) && /picked in a moment/.test(words));
+yes("it says the game is still loading ('" + words + "')", /still loading/.test(words));
 yes('it has no em dash and never the word the house rules forbid',
     words.indexOf(String.fromCharCode(0x2014)) < 0 && !new RegExp('pla' + 'yer', 'i').test(words));
 yes('the page starts with the front out unless the front wrote the list',
     /var frontIn = LIST\.front === true;/.test(page));
 yes('draw() shows the still-loading line while the front is out, and nothing once it is in',
-    /if \(!sent\) elStatus\.textContent = frontIn \? '' : LOADING_WORDS;/.test(page) &&
-    !/if \(!sent\) elStatus\.textContent = '';/.test(page));
+    /if \(!sent\) status\(frontIn \? '' : LOADING_WORDS\);/.test(page) &&
+    !/if \(!sent\) status\(''\);/.test(page));
 
 const here = body(page, 'function frontHere()');
 yes('frontHere marks the front in and clears only its own line', /frontIn = true;/.test(here) &&
-    /if \(!sent && elStatus\.textContent === LOADING_WORDS\) elStatus\.textContent = '';/.test(here));
+    /if \(!sent && elStatus\.textContent === LOADING_WORDS\) status\(''\);/.test(here));
 yes('the front\'s once a second keys() marks it in', /function keysSay\(on, ask\) \{\s*frontHere\(\);/.test(page));
 yes('so do its go() and line()', /function go\(\) \{\s*frontHere\(\);/.test(page) &&
     /function lineSays\(what\) \{\s*frontHere\(\);/.test(page));

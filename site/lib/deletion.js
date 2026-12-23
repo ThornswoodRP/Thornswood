@@ -19,6 +19,7 @@ const { LINKED } = require('./discord');
 const { ROSTER } = require('./roster');
 const { ATTEMPTS } = require('./signins');
 const { PCS } = require('./pcs');
+const { LOGOS } = require('./logos');
 const { SESSIONS, SLOGS } = require('./sessions');
 const { TROUBLE_FILE } = require('./trouble');
 const { SETTINGS } = require('./your-settings');
@@ -44,8 +45,9 @@ const { SETTINGS } = require('./your-settings');
   that nothing runs from: their Discord link, their answer to the rules, their
   sign-in rows, their session rows with the launcher logs and failed-session
   alerts about them, their characters' roster rows, the tickets, applications
-  and calls for help they sent, and their gallery pictures, waiting or
-  approved, with the file. What stays: a session staff marked kept with its
+  and calls for help they sent, the logo picture of a group they sent that is
+  still waiting, and their gallery pictures, waiting or approved, with the
+  file. What stays: a session staff marked kept with its
   logs and alerts, reports they made or that were made about them, and a
   picture held while a report about it is looked into (#2352). Staff's own
   records (bans, notes, PKs, the staff log) are never read here. What is
@@ -86,7 +88,7 @@ function applyDeletionRequests() {
   }
 
   const SPEC = [
-    ['linked', LINKED, {}], ['rules', RULES_OK, {}], ['signins', ATTEMPTS, []], ['pcs', PCS, []], ['sessions', SESSIONS, []],
+    ['linked', LINKED, {}], ['rules', RULES_OK, {}], ['signins', ATTEMPTS, []], ['pcs', PCS, []], ['logos', LOGOS, []], ['sessions', SESSIONS, []],
     ['trouble', TROUBLE_FILE, []], ['roster', ROSTER, {}], ['inbox', INBOX, []], ['prayers', PRAYERS, []], ['pending', GPENDING, []],
     ['gallery', GALLERY, []], ['reports', GREPORTS, []], ['umeta', UPMETA, {}], ['settings', SETTINGS, {}]
   ];
@@ -126,6 +128,7 @@ function applyDeletionRequests() {
     };
     filter('signins', (x) => !(isObj(x) && String(x.id) === id), 'sign-in rows');
     filter('pcs', (x) => !(isObj(x) && String(x.id) === id), 'PC rows');
+    filter('logos', (x) => !(isObj(x) && String(x.account) === id), 'logo pictures waiting');
     const kept = new Set(), ended = new Set();
     filter('sessions', (x) => {
       if (!(isObj(x) && String(x.who) === id)) return true;

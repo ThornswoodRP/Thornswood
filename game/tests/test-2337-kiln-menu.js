@@ -32,6 +32,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO = path.join(__dirname, '..', '..');
 const SRC = process.env.GM || path.join(REPO, 'game', 'gamemode.js');
@@ -89,7 +90,7 @@ function world() {
   firewood[STRANGER] = 6;
   const bases = {};
   bases[KILN_REF] = KILN_BASE;
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) {
       if (key === 'baseDesc') {
         if (!Object.prototype.hasOwnProperty.call(bases, id)) { throw new Error('no such reference'); }
@@ -98,7 +99,7 @@ function world() {
       return null;
     },
     getDescFromId: function () { return null; }
-  };
+  });
   const benchGate = function (actorId, baseDesc) {
     if (baseDesc === KILN_BASE && actorId === STRANGER) {
       return 'There is nothing you can make here. That bench is Charburner\'s.';
@@ -240,7 +241,7 @@ yes('the rules, the character store and the craft gate are in the gamemode', !!g
 if (!gateOk) { done(); } else {
 
 const store = {};
-const mp2 = {
+const mp2 = standInEngine({
   makeProperty: function () { },
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return []; }
@@ -248,7 +249,7 @@ const mp2 = {
     return Object.prototype.hasOwnProperty.call(p, key) ? JSON.parse(p[key]) : undefined;
   },
   set: function (id, key, value) { (store[id] = store[id] || {})[key] = JSON.stringify(value); }
-};
+});
 const ctx = {
   mp: mp2, JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, Math: Math, Date: Date,
   isFinite: isFinite, parseInt: parseInt,

@@ -234,6 +234,23 @@ public static class ServerOrder
         return o;
     }
 
+    /// <summary>The order a commit records for the servers, which its content
+    /// build moves to that commit's collection record.</summary>
+    public const string OrderRecord = "records/load-order.json";
+
+    /// <summary>The plugins a commit's records name for the servers' order:
+    /// its records/load-order.json's and its collection record's.</summary>
+    public static HashSet<string> Named(byte[] orderRecord, byte[] collection)
+    {
+        using var d = JsonDocument.Parse(orderRecord);
+        if (d.RootElement.ValueKind != JsonValueKind.Object || !d.RootElement.TryGetProperty("loadOrder", out var lo) || lo.ValueKind != JsonValueKind.Array || lo.GetArrayLength() == 0)
+            throw new InvalidDataException($"{OrderRecord} has no load order");
+        var o = new HashSet<string>(ReadRecord(collection).Rows.Keys, StringComparer.OrdinalIgnoreCase);
+        foreach (var x in lo.EnumerateArray())
+            o.Add(x.ValueKind == JsonValueKind.String ? x.GetString() ?? "" : throw new InvalidDataException($"{OrderRecord} names a plugin that is not a string"));
+        return o;
+    }
+
     /// <summary>What a move puts in: Files, by their path under the server's
     /// root (server-settings.json with the new loadOrder, and plugins/X for
     /// each plugin copied from the store), to the staged file; Entries, the
@@ -258,7 +275,9 @@ public static class ServerOrder
     /// plugins the Release itself puts in (ServerPlugins), which the record
     /// does not hold. Throws InvalidDataException with the reason when the
     /// order cannot be the server's, having touched nothing of the server.
-    /// mayDrop are the plugins the order may leave out (MayDrop). creation are
+    /// mayDrop are the plugins the order may leave out (MayDrop), and since
+    /// those the Release the server runs added after this one was made, which
+    /// it leaves out on the way back (#10059). creation are
     /// the Release commit's Skyrim.ccc plugins (ReadCreation): one the order
     /// adds is a file of Skyrim itself, so it and its archive come from the
     /// Creation folder of gameData, the box's game archive store, which
@@ -269,7 +288,7 @@ public static class ServerOrder
     /// so it is written again for each order. Every server build the agent
     /// puts in loads light plugins, which take no such place.</summary>
     public static Move Stage(string root, IReadOnlyList<string> want, Collection record, string storeRoot, string stage, IReadOnlyCollection<string> ours, Action<string> log, IReadOnlyCollection<string>? mayDrop = null,
-        IReadOnlyDictionary<string, Creation>? creation = null, string gameData = "", Start? start = null)
+        IReadOnlyDictionary<string, Creation>? creation = null, string gameData = "", Start? start = null, IReadOnlyCollection<string>? since = null)
     {
         // Every name is joined to a folder below, so each has to be a plain
         // file name: Of holds a Release's to that, and so does any caller.
@@ -282,10 +301,13 @@ public static class ServerOrder
         var entries = Entries(settings);
         var dropped = Dropped(entries, want);
         var let = mayDrop ?? Array.Empty<string>();
-        var refused = dropped.Where(x => !let.Contains(x, StringComparer.OrdinalIgnoreCase)).ToList();
+        var back = dropped.Where(x => !let.Contains(x, StringComparer.OrdinalIgnoreCase) && since != null && since.Contains(x, StringComparer.OrdinalIgnoreCase)).ToList();
+        var refused = dropped.Where(x => !let.Contains(x, StringComparer.OrdinalIgnoreCase)).Except(back).ToList();
         if (refused.Count > 0)
             throw new InvalidDataException($"the Release's order leaves out {string.Join(", ", refused)}, which the server loads; a plugin a collection revision takes out is named, with why its forms can go, in {DroppedRecord} for {record.Slug} revision {record.Revision}");
-        foreach (var x in dropped.Except(refused, StringComparer.OrdinalIgnoreCase))
+        foreach (var x in back)
+            log($"load order: {x} leaves the server's order: the build it runs added it after this Release was made, and this Release never had it");
+        foreach (var x in dropped.Except(refused).Except(back))
             log($"load order: {x} leaves the server's order: {DroppedRecord} takes it out with {record.Slug} revision {record.Revision}");
         var have = entries.ToDictionary(NameOf, e => e, StringComparer.OrdinalIgnoreCase);
         var plugins = Path.Combine(root, ServerPlugins.Dir);
@@ -346,7 +368,8 @@ public static class ServerOrder
             log($"load order: {n} from the box's store of {record.Slug} revision {record.Revision}, {row.Size:N0} bytes, sha256 {row.Sha256[..12]}");
         }
         settings["loadOrder"] = new JsonArray(newEntries.Select(x => (JsonNode)JsonValue.Create(x)!).ToArray());
-        // A plugin the record lets go is one whose forms can go, and the
+        // A plugin the record lets go is one whose forms can go, and so is
+        // one a build before it goes back past (it has no such form), and the
         // engine is told so by forgetPlugins: a save that still names one of
         // its forms (an item, a head part) then loads without it, where it
         // otherwise stops the server, "X is 827:McmRecorder.esp, but

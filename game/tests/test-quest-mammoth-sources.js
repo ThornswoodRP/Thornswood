@@ -1,6 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),{createQuestMammothSources}=require('../../game/quest-mammoth-sources');
 const all=require('../../game/data/npc-population.json').npcs;
+const standInEngine = require('../../tests/stand-in-engine');
 const refs=['33fa6:Skyrim.esm','846ea:Skyrim.esm','846eb:Skyrim.esm'];
 const population={keep:all.filter(r=>refs.includes(r.ref)).map(r=>[r.ref,r.base,r.world,r.pos,r.leash,r.returnMinutes,r.role,r.habitat,r.tier,r.cap,r.populationBucket,0,r.species])};
 function fixture() {
@@ -15,8 +16,8 @@ function fixture() {
   props.set(id,{baseDesc:row[1],worldOrCellDesc:row[2]});
  }
  props.set(10,{locationalData:{cellOrWorldDesc:'3c:Skyrim.esm',pos:population.keep[0][3].slice()}});
- const mp={getIdFromDesc:desc=>parseInt(desc,16),getDescFromId:id=>id.toString(16)+':Skyrim.esm',
-  lookupEspmRecordById:id=>records.get(id),getNpcAIState:id=>states.get(id),get:(id,key)=>props.get(id)?.[key]};
+ const mp=standInEngine({getIdFromDesc:desc=>parseInt(desc,16),getDescFromId:id=>id.toString(16)+':Skyrim.esm',
+  lookupEspmRecordById:id=>records.get(id),getNpcAIState:id=>states.get(id),get:(id,key)=>props.get(id)?.[key]});
  return {mp,states,records,props};
 }
 for(const ref of refs) {
