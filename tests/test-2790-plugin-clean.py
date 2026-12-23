@@ -202,6 +202,19 @@ class PluginClean(unittest.TestCase):
         self.assertEqual(code, 1, text)
         self.assertEqual(self.section(text, 'Deleted records'), ['deleted reference REFR 00000901'], text)
 
+    def test_a_placed_projectile_is_an_error_in_a_plugin_that_is_no_master_file(self):
+        # #10157: a rune trap copied into the content plugin closed the game
+        # on everybody, wherever they stood.
+        rune = rec(b'PGRE', 0x01000800, [sub(b'NAME', struct.pack('<I', 0x802)), sub(b'DATA', b'\x00' * 24)])
+        groups = [cells_group(cell(0x900, 'BucketRoom', rune))]
+        code, text = self.run_check('P.esp', plugin(['M.esm'], groups, next_object=0x801), '--no-masters')
+        self.assertEqual(code, 1, text)
+        self.assertEqual(self.section(text, 'Errors'),
+                         ['PGRE 01000800 is a placed projectile, which the game runs wherever the person is '
+                          'and closes on, in a plugin that is no master file'], text)
+        code, text = self.run_check('P.esm', plugin(['M.esm'], groups, flags=1, next_object=0x801), '--no-masters')
+        self.assertEqual(code, 0, text)
+
     def test_a_reference_to_nothing_is_an_error(self):
         p = plugin(['M.esm'], [cells_group(cell(0x900, 'BucketRoom', refr(0x01000800, 0xFFF)))],
                    next_object=0x801)

@@ -35,6 +35,11 @@ WHAT IT CHECKS
                 never delete: they take a record out of the file, or mark a
                 master's reference initially disabled (Build-LastPlugin.py).
 
+  Projectiles   A placed projectile (PGRE and its kin: Skyrim's rune traps)
+                in a plugin that is no master file. The game runs one from
+                the start, wherever the person is, and it closed the game a
+                second after anybody came in (#10157).
+
   Identical     With the masters: every record that overrides one, held to
   to master     the version it overrides, the last of the plugin's own
                 masters that has it, the way SSEEdit's Quick Auto Clean loads
@@ -150,6 +155,7 @@ DATA_DIR = 'C:\\Thornswood\\Game\\Data'
 # last plugin and the tables reads, held there to each plugin's bytes.
 CATALOGUE = os.path.join(ROOT, 'game', 'data', 'npc-population.json')
 
+MASTER = 0x01
 COMPRESSED = 0x00040000
 DELETED = 0x20
 LOCALISED = 0x80
@@ -159,6 +165,9 @@ LIGHT = 0x200
 # reference.
 PLACED = {b'REFR', b'ACHR', b'PGRE', b'PMIS', b'PARW', b'PBAR', b'PBEA', b'PCON',
           b'PFLA', b'PHZD', b'NAVM'}
+
+# The placed projectiles among them. Only a master file may place one (#10157).
+PROJECTILES = {b'PGRE', b'PMIS', b'PARW', b'PBAR', b'PBEA', b'PCON', b'PFLA'}
 
 # The fields that name another record, by record type: (subrecord, offsets of
 # form ids inside it, or None for a list of form ids that fills it).
@@ -563,6 +572,9 @@ def check_file(p):
         if r.flags & DELETED:
             kind = 'deleted reference' if r.tag in PLACED and idx < own else 'deleted record'
             deleted.append('%s %s' % (kind, what))
+        elif r.tag in PROJECTILES and not p.hflags & MASTER:
+            faults.append('%s is a placed projectile, which the game runs wherever the person is '
+                          'and closes on, in a plugin that is no master file' % what)
     return faults, deleted
 
 
