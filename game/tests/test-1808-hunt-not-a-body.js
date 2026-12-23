@@ -156,6 +156,7 @@ const D_WOLF = 0x400, D_GHOST = 0x401, D_MAMMOTH = 0x402;
 const GHOST_SPELLS = ["GhostAbility", "GhostAbilityFire", "GhostAbilityFireNoAlpha", "GhostAbilityFrost",
   "GhostAbilityNew", "GhostAbilityStorm", "GhostAbilityViolet"];
 const SUMMONABLE = 0x4000, GHOST = 0x20000000;
+const EXTRA_RACES = ["TrollRace", "TrollFrostRace", "DLC1TrollRaceArmored", "DLC1TrollFrostRaceArmored", "ChickenRace"];
 const USE_TRAITS = 0x1, USE_SPELLS = 0x8, USE_BASE = 0x80, USE_SCRIPT = 0x200;
 
 // [form id, editor id, what the record is, whether it stays in the table]
@@ -200,9 +201,12 @@ try {
       grup("KYWD", [rec("KYWD", K_ANIMAL, [sub("EDID", z("ActorTypeAnimal"))]), rec("KYWD", K_NPC, [sub("EDID", z("ActorTypeNPC"))])]),
       grup("SPEL", spells),
       grup("RACE", [race(R_WOLF, "WolfRace", "Wolf", [K_ANIMAL]), race(R_SPIRIT, "C06WolfSpiritRace", "Wolf", [K_ANIMAL]),
-        race(R_NORD, "NordRace", "Nord", [K_NPC]), race(R_NETCH, "DLC2NetchRace", "Netch", [K_ANIMAL])]),
+        race(R_NORD, "NordRace", "Nord", [K_NPC]), race(R_NETCH, "DLC2NetchRace", "Netch", [K_ANIMAL])]
+        // the races BODY_EXTRAS names (#9760), which a run stops without
+        .concat(EXTRA_RACES.map(function (r, i) { return race(0x210 + i, r, r, [K_ANIMAL]); }))),
       grup("INGR", [ingr(I_PELT, "WolfPelt", "Wolf Pelt", 10), ingr(I_ECTO, "Ectoplasm", "Ectoplasm", 25),
-        ingr(I_TUSK, "MammothTusk", "Mammoth Tusk", 150)]),
+        ingr(I_TUSK, "MammothTusk", "Mammoth Tusk", 150), ingr(0x310, "HawkFeathers", "Hawk Feathers", 15)]),
+      grup("MISC", [rec("MISC", 0x311, [sub("EDID", z("BoneTrollSkull01")), sub("FULL", z("Troll Skull")), sub("DATA", Buffer.alloc(8))])]),
       grup("LVLI", [lvl("LVLI", D_WOLF, "DeathItemWolf", [I_PELT]), lvl("LVLI", D_GHOST, "DeathItemGhost", [I_ECTO]),
         lvl("LVLI", D_MAMMOTH, "DeathItemMammoth", [I_TUSK])]),
       grup("LVLN", [lvl("LVLN", 0x700, "TestLvlSummoned", [0x501, 0x501]), lvl("LVLN", 0x701, "TestLvlMixed", [0x501, 0x500])]),

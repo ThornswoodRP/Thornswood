@@ -360,6 +360,17 @@ function isGame(baseDesc) {
   at novice (the egg is 5 gold, a novice's price in the hunt table), on the
   hanging game's wait. press is the word the press says when somebody stands
   too far off.
+
+  THE SLEEPING TREE'S SAP IS THE GATHERER'S (#9760, Patrick's answer A on
+  the page, 22 December 2026). Five Apotheus pieces ask for Sleeping Tree
+  Sap, and nothing gave it. Read on the box that day: the sap
+  (MAG_DrugsSleepingTreeSap, aed90) comes off the spigot the giants of
+  Sleeping Tree Camp tapped into the tree, which Skyrim has twice, the
+  plant dunSleepingTreeCampSpigot (aed89) and the activator
+  dunSleepingTreeSapSpigot (e1fc1). The sap is food (game/data/food.json),
+  so the food rule keeps the spigot out of the gatherer's plant table, and
+  no other table named it: a press was nobody's (#3141). Now it is a
+  gatherer's spot at expert, on the hanging game's waits and yields.
 */
 var RACKS_BY_HAND = {
   '38a83:Dragonborn.esm':   { owner: 'hunter', rank: 'advanced', from: 'Horker', list: '3c6a8:Dragonborn.esm' },
@@ -367,18 +378,23 @@ var RACKS_BY_HAND = {
   '17ba31:WindhelmSSE.esp': { owner: 'fisher', rank: 'novice', from: 'hanging catch', list: '19647b:WindhelmSSE.esp' },
   '19648b:WindhelmSSE.esp': { owner: 'fisher', rank: 'novice', from: 'hanging catch', list: '19647b:WindhelmSSE.esp' },
   '3fa7d:Skyrim.esm':       { owner: 'hunter', rank: 'novice', from: 'spider egg sac', press: 'egg sac', produce: '9151b:Skyrim.esm', name: 'Spider Egg' },
-  '2066a:Skyrim.esm':       { owner: 'hunter', rank: 'novice', from: 'web sac', press: 'web sac', produce: '9151b:Skyrim.esm', name: 'Spider Egg' }
+  '2066a:Skyrim.esm':       { owner: 'hunter', rank: 'novice', from: 'web sac', press: 'web sac', produce: '9151b:Skyrim.esm', name: 'Spider Egg' },
+  'aed89:Skyrim.esm':       { owner: 'gatherer', rank: 'expert', from: 'sap spigot', press: 'spigot', produce: 'aed90:Skyrim.esm', name: 'Sleeping Tree Sap' },
+  'e1fc1:Skyrim.esm':       { owner: 'gatherer', rank: 'expert', from: 'sap spigot', press: 'spigot', produce: 'aed90:Skyrim.esm', name: 'Sleeping Tree Sap' }
 };
 
 /*
-  The two owners a rack can have, and what each one's gate, ladder, waits and
+  The owners a rack can have, and what each one's gate, ladder, waits and
   yields are. The hunter's are the hanging game's (GAME_TUNING) and the fisher's
   are the water's (FISH_TUNING), so a catch on a rack waits and pays what the
-  same rank of water does.
+  same rank of water does. The gatherer's spigot (#9760) is a rank above the
+  plants, so it takes the ranked waits of the hanging game rather than a
+  plant's flat ten minutes.
 */
 var RACK_OWNERS = {
   hunter: { verb: 'loot', ladder: 'hunter', word: 'Hunter', tuning: function () { return GAME_TUNING; } },
-  fisher: { verb: 'fish', ladder: 'fisher', word: 'Fisher', tuning: function () { return FISH_TUNING; } }
+  fisher: { verb: 'fish', ladder: 'fisher', word: 'Fisher', tuning: function () { return FISH_TUNING; } },
+  gatherer: { verb: 'harvest', ladder: 'gatherer', word: 'Gatherer', tuning: function () { return GAME_TUNING; } }
 };
 
 /** The row and its owner for a rack base, or null. The generated hanging game

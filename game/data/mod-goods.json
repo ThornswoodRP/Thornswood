@@ -1,5 +1,5 @@
 {
- "_about": "Goods of a mod that are made here though the mod has no recipe for them (#9896). Patrick, 21 December 2026, on his page: crafters can make the fishing plugin's outfit. Thornswood-Content.esp keeps its five masters, so each recipe there is a shell that makes nothing (scripts/mods/content_records/mod_goods.py), Thornswood-Last.esp gives it what it makes, its bench and what it takes (scripts/mods/Build-LastPlugin.py), and the recipe table reads it the same way before Last is built (scripts/dev/Build-RecipeTable.ps1). recipe is the shell, whose id is its editor id's own (python3 scripts/mods/content_ids.py <editor id>), makes the mod's record, type that record's kind, bench the keyword of the bench, inputs what one takes, each a record of the game's own files. The costs are what our loom asks for a plain hat, clothes and boots.",
+ "_about": "Goods of a mod that are made here though the mod has no recipe for them (#9896). Patrick, 21 December 2026, on his page: crafters can make the fishing plugin's outfit. Patrick, 22 December 2026, A on q-9760-missing-ingredients (#9760): the Tailor makes More Craftable Equipment's three unfitted giant pieces from hides, which its Giant Clothes, Boots and Bracers ask for and nothing made. Thornswood-Content.esp keeps its five masters, so each recipe there is a shell that makes nothing (scripts/mods/content_records/mod_goods.py), Thornswood-Last.esp gives it what it makes, its bench and what it takes (scripts/mods/Build-LastPlugin.py), and the recipe table reads it the same way before Last is built (scripts/dev/Build-RecipeTable.ps1). recipe is the shell, whose id is its editor id's own (python3 scripts/mods/content_ids.py <editor id>), makes the mod's record, type that record's kind, bench the keyword of the bench, inputs what one takes, each a record of the game's own files. The fishing outfit's costs are what our loom asks for a plain hat, clothes and boots; the giant pieces are Leather and Leather Strips at the tanning rack.",
  "goods": [
   {
    "recipe": "7187f0:Thornswood-Content.esp",
@@ -43,6 +43,60 @@
     ],
     [
      "6ce001:Update.esm",
+     1
+    ]
+   ]
+  },
+  {
+   "recipe": "d3acde:Thornswood-Content.esp",
+   "editorId": "ThornswoodRecipeGiantClothesUnfitted",
+   "makes": "889:MoreCraftableEquipment.esp",
+   "type": "MISC",
+   "name": "Giant Clothes (Unfitted)",
+   "bench": "7866a:Skyrim.esm",
+   "inputs": [
+    [
+     "db5d2:Skyrim.esm",
+     4
+    ],
+    [
+     "800e4:Skyrim.esm",
+     2
+    ]
+   ]
+  },
+  {
+   "recipe": "a32684:Thornswood-Content.esp",
+   "editorId": "ThornswoodRecipeGiantLegwrapsUnfitted",
+   "makes": "88a:MoreCraftableEquipment.esp",
+   "type": "MISC",
+   "name": "Giant Legwraps (Unfitted)",
+   "bench": "7866a:Skyrim.esm",
+   "inputs": [
+    [
+     "db5d2:Skyrim.esm",
+     2
+    ],
+    [
+     "800e4:Skyrim.esm",
+     1
+    ]
+   ]
+  },
+  {
+   "recipe": "6e3e61:Thornswood-Content.esp",
+   "editorId": "ThornswoodRecipeGiantBracersUnfitted",
+   "makes": "88b:MoreCraftableEquipment.esp",
+   "type": "MISC",
+   "name": "Giant Bracers (Unfitted)",
+   "bench": "7866a:Skyrim.esm",
+   "inputs": [
+    [
+     "db5d2:Skyrim.esm",
+     1
+    ],
+    [
+     "800e4:Skyrim.esm",
      1
     ]
    ]
