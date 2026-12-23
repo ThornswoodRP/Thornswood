@@ -95,6 +95,7 @@ def main():
         root = where['root']
         print('PROJECT %s %s %s %s' % (name, where['folder'], where['character'] or '-', root or '-'))
         files = at.behaviour_files(info['files'])
+        clips_timed = at.clips_of(project, info)
         named = set()
         for f in files:
             graph = project.behaviour(f)
@@ -116,7 +117,7 @@ def main():
         for key in sorted(events) if top is not None else []:
             event = events[key]
             groups = {}
-            for hand, got in at.swings(project, top, event, info['clips']).items():
+            for hand, got in at.swings(project, top, event, clips_timed).items():
                 groups.setdefault(repr(got), (got, []))[1].append(at.HANDS[hand])
             for got, hands in groups.values():
                 named_hands = 'any' if len(hands) == len(at.HANDS) else ','.join(hands)
@@ -126,7 +127,7 @@ def main():
                     print('SWING %s %s %s length %s hits %s speed %s clips %s' % (
                         name, event, named_hands, got['length'], ','.join(str(h) for h in got['hits']),
                         got['speed'], '|'.join(got['clips'])))
-        for event, by_hand in (at.shots(project, top, info['clips']) if top is not None else {}).items():
+        for event, by_hand in (at.shots(project, top, clips_timed) if top is not None else {}).items():
             for hand, got in by_hand.items():
                 if isinstance(got, str):
                     if not got.endswith(' among nothing'):

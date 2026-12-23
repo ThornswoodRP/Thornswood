@@ -198,16 +198,17 @@ def build(store, say):
             problems.append('%s: no root behaviour (%s)' % (name, '; '.join(project.problems) or 'its character names none'))
             continue
         events = at.attack_events(project, info['files'])
+        timed_clips = at.clips_of(project, info)
         rows, untimed, clips = {}, {}, {}
         for key in sorted(events):
-            by_hand = at.swings(project, top, events[key], info['clips'])
+            by_hand = at.swings(project, top, events[key], timed_clips)
             timed, missing = at.event_rows(by_hand)
             if timed:
                 rows[events[key]] = timed
                 clips[events[key]] = {at.HANDS[h]: r['clips'] for h, r in by_hand.items() if not isinstance(r, str)}
             if missing:
                 untimed[events[key]] = missing
-        for event, by_hand in at.shots(project, top, info['clips']).items():
+        for event, by_hand in at.shots(project, top, timed_clips).items():
             timed = {h: t for h, t in by_hand.items() if not isinstance(t, str)}
             if timed:
                 rows[event] = {h: at.row(t) for h, t in timed.items()}

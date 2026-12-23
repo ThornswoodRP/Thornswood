@@ -77,6 +77,15 @@ its triggers ("HitFrame:0.633333"), then each animation's length. A clip's
 length is the animation's, less the crops, over the speed; a trigger's time
 is from the clip's start, over the speed.
 
+For a clip that does not play at speed 1 the file cannot be read that way
+alone: a trigger its behaviour sets from the clip's end is written there in
+seconds of play already, and one past the length in seconds of play is
+written as that length (the riekling's bowDrawn, 0.537 s into a clip played
+at 1.5 times, is written as 0.4). So for those the clip generator's own
+triggers are read (own_triggers, clips_of): an hkbClipTriggerArray's 32-byte
+entries, each with its time at +0, its event id at +8 and at +24 whether the
+time counts from the end (read off the box's data on 23 Dec 2026, #10192).
+
 THE TABLE (event_rows, find_projects, Archives). Build-AttackTimings.py
 reads every project this way and writes, for each attack event, a row per
 hand the engine looks up (or "any" when every hand plays it alike).
@@ -99,8 +108,11 @@ TO_NESTED = 0x2000
 DISABLED = 0x20
 # How the game's graph sees a server NPC swinging: third person, not the
 # player, not sneaking, not a beast race, and nothing in its left hand until
-# hand_values puts a weapon that takes both there.
-NPC_VALUES = {'i1stPerson': 0, 'iIsPlayer': 0, 'iIsInSneak': 0, 'IsBeastRace': 0, 'iLeftHandType': 0}
+# hand_values puts a weapon that takes both there. bPerkQuickDraw is the Quick
+# Shot perk, with which the people draw a bow in 0.42 s and not 1.67; an archer
+# who has it has the bow drawn for the rest of that time.
+NPC_VALUES = {'i1stPerson': 0, 'iIsPlayer': 0, 'iIsInSneak': 0, 'IsBeastRace': 0, 'iLeftHandType': 0,
+              'bPerkQuickDraw': 0}
 # iRightHandType, as the game sets it for what is in the right hand. The
 # engine's weapon kinds (WEAP DNAM) are the same numbers up to the bow and
 # the staff; its crossbow (9) is the game's 12.
@@ -349,6 +361,21 @@ class Behaviour:
                 key = (sm, source, state, nested)
                 if key not in out:
                     out.append(key)
+        return out
+
+    def own_triggers(self, i):
+        """[(event, seconds of the animation, whether from its end)] of the
+        triggers a clip generator sets itself."""
+        out = []
+        for _off, j in self.outgoing.get(i, []):
+            if self.cls[j] != 'hkbClipTriggerArray':
+                continue
+            data = self.local.get(self.objects[j][0] + 16)
+            for k in range(self.i32(j, 24) if data is not None else 0):
+                at = data + 32 * k
+                event = struct.unpack_from('<i', self.body, at + 8)[0]
+                if 0 <= event < len(self.events) and self.events[event]:
+                    out.append((self.events[event], struct.unpack_from('<f', self.body, at)[0], bool(self.body[at + 24])))
         return out
 
     def children(self, i):
@@ -705,10 +732,32 @@ def single_file(text):
     return out
 
 
+def clips_of(project, info):
+    """The project's clips from single_file, those that do not play at speed 1
+    with the triggers their clip generators set ('own')."""
+    for f in behaviour_files(info['files']):
+        graph = project.behaviour(f)
+        for i, cls in enumerate(graph.cls if graph is not None else []):
+            if cls == 'hkbClipGenerator':
+                for clip in info['clips'].get(graph.name_of(i), []):
+                    if clip['speed'] != 1:
+                        clip['own'] = graph.own_triggers(i)
+    return info['clips']
+
+
+def length_of(clip):
+    """How long the clip plays, in seconds."""
+    return (clip['duration'] - clip['cropStart'] - clip['cropEnd']) / clip['speed']
+
+
 def times(clip, event):
     """When the clip says event, in seconds of play, in order."""
     if not clip['speed'] > 0:
         return []
+    own = [(t, from_end) for ev, t, from_end in clip.get('own', ()) if ev.lower() == event.lower()]
+    if own and clip.get('duration') is not None:
+        return sorted(round(length_of(clip) + t if from_end else (t - clip['cropStart']) / clip['speed'], 4)
+                      for t, from_end in own)
     return sorted(round((t - clip['cropStart']) / clip['speed'], 4)
                   for ev, t in clip['triggers'] if ev.lower() == event.lower())
 
@@ -720,10 +769,8 @@ def timing(clip):
         return 'no animation length for index %d' % clip['index']
     if not clip['speed'] > 0:
         return 'playback speed %s' % clip['speed']
-    speed = clip['speed']
-    length = (clip['duration'] - clip['cropStart'] - clip['cropEnd']) / speed
     stops = times(clip, 'attackStop')
-    return {'length': round(length, 4), 'hits': times(clip, 'HitFrame'), 'stop': stops[0] if stops else None}
+    return {'length': round(length_of(clip), 4), 'hits': times(clip, 'HitFrame'), 'stop': stops[0] if stops else None}
 
 
 class Archives:

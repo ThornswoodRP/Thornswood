@@ -77,7 +77,7 @@ function fixture(options = {}) {
   humanIds.forEach(id => states.set(id, actor(options.human && options.human[id])));
   let online = humanIds.slice();
   const originalIds = [...states.keys()], moved = new Set(), controlled = new Set();
-  const moves = [], setDowns = [], attacks = [], attackAttempts = [], logs = [], controlEvents = [], snapshots = [], teleports = [], sheathes = [];
+  const moves = [], setDowns = [], attacks = [], attackAttempts = [], logs = [], controlEvents = [], snapshots = [], teleports = [], sheathes = [], shots = [];
   const meshes = options.meshes || new Map([[60, square()]]);
   const navLookedUp = new Set();
   const budgetViolations = [];
@@ -237,6 +237,14 @@ function fixture(options = {}) {
       attacks.push(attack);
       return true;
     },
+    // ActionListener::ServerNpcShoot (#10192): how long the shot keeps it busy.
+    serverNpcShoot(id, target) {
+      assert.ok(controlled.has(id));
+      const archer = states.get(id);
+      assert.ok(Math.hypot(...archer.pos.map((v,i) => v-states.get(target).pos[i])) <= archer.shotRange);
+      shots.push({id,target,at:time,from:archer.pos.slice()});
+      return 2500;
+    },
     place() { assert.fail('No new cast members'); },
     // The engine's Obstacle placements by place (#9536).
     ...(options.gates ? {getNavmeshObstacles(cell) { return plain(options.gates.filter(g => g.cell === cell)); }} : {}),
@@ -282,7 +290,7 @@ function fixture(options = {}) {
   }
   function taskName(name) { task = name; }
   function stop() { runtime.stop(); assert.equal(pending.size, 0, 'Stop cancels every timer'); }
-  return {api, states, ids, moved, controlled, moves, setDowns, attacks,attackAttempts,logs,controlEvents,mappingCalls,snapshots,teleports,writes,sheathes,
+  return {api, states, ids, moved, controlled, moves, setDowns, attacks,attackAttempts,logs,controlEvents,mappingCalls,snapshots,teleports,writes,sheathes,shots,
     timers, policyEvents, loadedLookups:() => loadedLookups,
     addNpc(id, overrides = {}) {
       assert.ok(!states.has(id)); ids.push(id); states.set(id,actor(overrides));
@@ -1481,6 +1489,109 @@ test('A fight that ends puts the weapon away, and wandering does not draw it aga
   f.stop();
 });
 
+// #10192: enemy archers never shot. The server had no ranged attack, so an
+// archer ran up to whoever it fought and hit them with its bow.
+const archer = (overrides = {}) => Object.assign({combatTarget:100,shotRange:2000}, overrides);
+const lastMove = f => f.moves.filter(m => m.id === 1).pop();
+test('An archer with a clear shot stands, faces its target and shoots, a shot at a time', () => {
+  const f = fixture({count:1,humans:[100],npc:{1:archer()},human:{100:{pos:[500,10,0]}}});
+  f.advance(10000);
+  assert.ok(f.shots.length >= 3, 'it shoots again and again: ' + f.shots.length);
+  assert.ok(f.shots.every(s => s.target === 100));
+  assert.ok(f.shots.slice(1).every((s,i) => s.at-f.shots[i].at >= 2500), 'never before the last shot is over');
+  assert.ok(f.shots.slice(1).every((s,i) => s.at-f.shots[i].at < 3000), 'and soon after it');
+  assert.ok(f.moves.filter(m => m.id === 1 && m.at >= f.shots[0].at).every(m => m.speed === 0), 'it stands');
+  assert.ok(Math.abs(f.states.get(1).rot[2]-90) < 1, 'facing them: ' + f.states.get(1).rot);
+  assert.equal(f.attackAttempts.length, 0, 'it hits nobody with the bow');
+  // They step round it: it turns with them, also while it draws.
+  f.states.get(100).pos = [10,500,0];
+  f.advance(300);
+  assert.ok(Math.abs(f.states.get(1).rot[2]) < 2, 'it turns to them: ' + f.states.get(1).rot);
+  f.stop();
+});
+test('Within reach of a blow an archer uses its bow for one, and without a bow nobody shoots', () => {
+  const near = fixture({count:1,humans:[100],npc:{1:archer()},human:{100:{pos:[60,60,0]}}});
+  near.advance(5000);
+  assert.equal(near.shots.length, 0);
+  assert.ok(near.attacks.length > 0);
+  near.stop();
+  const none = fixture({count:1,humans:[100],npc:{1:archer({shotRange:0})},human:{100:{pos:[500,10,0]}}});
+  none.advance(5000);
+  assert.equal(none.shots.length, 0);
+  assert.ok(none.attacks.length > 0, 'it runs up to them as before');
+  none.stop();
+});
+test('An archer whose target is out of its range walks until they are in it', () => {
+  const f = fixture({count:1,humans:[100],npc:{1:archer({shotRange:300,walkSpeed:80,runSpeed:100})},human:{100:{pos:[500,10,0]}}});
+  f.advance(4000);
+  assert.ok(f.shots.length > 0);
+  assert.ok(f.shots[0].from[0] > 190, 'it came closer first: ' + f.shots[0].from);
+  f.stop();
+});
+test('A cowardly archer flees, as before', () => {
+  const f = fixture({count:1,humans:[100],npc:{1:archer({confidence:0})},human:{100:{pos:[300,10,0]}}});
+  f.advance(5000);
+  assert.equal(f.shots.length, 0);
+  assert.ok(f.moved.has(1));
+  f.stop();
+});
+// Three rooms in a U: the way from one end to the other goes round a wall.
+const bend = height => geometry(
+  [[0,0,0],[200,0,0],[400,0,0],[600,0,0],[0,200,0],[200,200,height],[400,200,height],[600,200,0],[0,400,0],[200,400,height],[400,400,height],[600,400,0]],
+  [[0,1,4],[1,5,4],[4,5,8],[5,9,8],[2,3,6],[3,7,6],[6,7,10],[7,11,10],
+    ...(height ? [[5,6,9],[6,10,9],[1,2,5],[2,6,5]] : [[5,6,9],[6,10,9]])]);
+test('A wall between an archer and its target is walked round, not shot through', () => {
+  // The floor between x 200 and 400 is missing below y 200.
+  const f = fixture({count:1,humans:[100],meshes:new Map([[60,bend(0)]]),
+    npc:{1:archer({pos:[100,20,0]})},human:{100:{pos:[500,20,0]}}});
+  f.advance(6000);
+  assert.ok(f.shots.length > 0, 'it finds a clear shot');
+  const from = f.shots[0].from;
+  const gapY = x => from[1]+(20-from[1])*(x-from[0])/(500-from[0]);
+  assert.ok((from[0] >= 200 || gapY(200) >= 199) && gapY(400) >= 199 || from[0] >= 400,
+    'the line of the first shot clears the wall: ' + from);
+  f.stop();
+});
+test('A rise in the floor higher than the line between them hides the target', () => {
+  const low = fixture({count:1,humans:[100],meshes:new Map([[60,bend(40)]]),
+    npc:{1:archer({pos:[100,300,20]})},human:{100:{pos:[500,300,20]}}});
+  low.advance(1500);
+  assert.ok(low.shots.length > 0 && low.shots[0].from[0] < 200, 'over a low rise it shoots from where it stood');
+  low.stop();
+  const high = fixture({count:1,humans:[100],meshes:new Map([[60,bend(160)]]),
+    npc:{1:archer({pos:[100,300,80]})},human:{100:{pos:[500,300,80]}}});
+  high.advance(8000);
+  assert.ok(high.shots.length === 0 || high.shots[0].from[2] > 95, 'over a high one it climbs first: ' + JSON.stringify(high.shots[0]));
+  assert.ok(high.moved.has(1));
+  high.stop();
+});
+test('A shut gate stops a shot as it stops a walk', () => {
+  const gates = [{cell:60,id:700,base:800,pos:[300,300,0],rot:[0,0,0],scale:1,bounds:[-400,-8,0,400,8,200]}];
+  const make = open => fixture({count:1,humans:[100],npc:{1:archer({pos:[100,50,0]})},human:{100:{pos:[500,550,0]}},
+    meshes:new Map([[60,grid()]]),gates,gateScripts:new Map([[800,'default2StateActivator'],[700,'']]),
+    gateState:new Map([[700,{isDisabled:false,lastAnimEvent:open ? 'opening' : 'close'}]])});
+  const shut = make(false);shut.advance(4000);
+  assert.equal(shut.shots.length, 0);
+  shut.stop();
+  const open = make(true);open.advance(4000);
+  assert.ok(open.shots.length > 0, 'open, it shoots through');
+  open.stop();
+});
+test('An archer over a drawn shot stands until it is loosed, and puts the bow away when the fight ends', () => {
+  const f = fixture({count:1,humans:[100],npc:{1:archer()},human:{100:{pos:[500,10,0]}}});
+  f.advance(1500);
+  assert.equal(f.shots.length, 1);
+  // They run in close: it finishes the shot, then strikes.
+  f.states.get(100).pos = [60,60,0];
+  f.advance(f.shots[0].at+2400-f.time());
+  assert.equal(f.attackAttempts.length, 0, 'no blow over a drawn bow');
+  f.advance(500);
+  assert.ok(f.attacks.length > 0);
+  f.states.get(1).combatTarget = 0;f.states.get(100).isDead = true;
+  f.advance(1000);
+  assert.equal(f.sheathes.length, 1);
+  f.stop();
+});
 // #9538: a summoned creature is a server actor that keeps to its caster and
 // fights what fights them, never its caster, never a person unprovoked.
 const summonPolicy = (summons, caster = 100) => (id, state) =>
