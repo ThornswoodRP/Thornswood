@@ -11,6 +11,7 @@ court's, and the server does not pick a side.
 ## Contents
 
 - [A claim](#a-claim)
+- [What nobody may hold](#what-nobody-may-hold)
 - [City entrances](#city-entrances)
 - [A jail's guards](#a-jails-guards)
 - [A faction's base](#a-factions-base)
@@ -84,6 +85,13 @@ its own, and the limit counts properties only. The holder works every
 plot on the ground outside its door, a granted building's included,
 and claiming one there adds no claim. A plot on ground somebody else
 holds is refused, and says whose it is.
+
+## What nobody may hold
+
+Nobody claims the cellar where new characters are made, or a chest in it
+(Patrick, 23 December 2026). Nobody claims a dungeon open to visitors
+either, or a gate standing inside one. Those doors offer no Claim, a
+claim sent anyway is refused, and a steward or staff cannot grant them.
 
 ## City entrances
 
