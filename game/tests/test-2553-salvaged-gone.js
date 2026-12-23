@@ -247,11 +247,19 @@ yes('2 each newly held village cell contains the authored coach placement with i
 // ------------------------------- 3. the placements are Thornswood's own --
 // Every placement is one game/data/station-sites.json measures (written by
 // scripts/dev/Build-StationSites.py), at its point and turn, in its cell.
-// The kiln, the lab, the hive, the salt quarry, the well and water buckets (#1382), the study desk (#1387),
-// the soul gem bench (#4673), the Forsworn's hagraven altar (#8583),
-// and Skyrim's own cooking pot in an inn with none (#6893, master 0's CraftingCookingPotSm).
-const STATIONS = new Set([0x05042E69, 0x0501547E, 0x05DBF8B3, 0x05DDE4EF, 0x05018030, 0x05018031, 0x05018032, 0x05030001, 0x05018033, 0x001010B3]);
+// A station is one of the table's own kinds: a record this plugin makes under
+// the editor id the kind names, or Skyrim's own cooking pot in an inn with none
+// (#6893, CraftingCookingPotSm). A list of the kinds here fell behind each new
+// one (#10086).
 const table = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'station-sites.json'), 'utf8'));
+const COOKING_POT = 0x001010B3;
+const kindBases = Object.values(table.kinds).map(k => ({ fid: localFid(k.base), edid: k.edid }));
+const strangers = kindBases.filter(k => k.fid !== COOKING_POT &&
+  !((k.fid >>> 24) === names.length && here.has(k.fid) && edid(here.get(k.fid)) === k.edid));
+yes('3 every kind of station is a record of Thornswood\'s own or Skyrim\'s cooking pot (' + kindBases.length + ')',
+    kindBases.length > 0 && strangers.length === 0);
+for (const k of strangers) { console.log('      ' + hex(k.fid) + ' ' + k.edid); }
+const STATIONS = new Set(kindBases.map(k => k.fid));
 // A station the server stands (#6893, standBy server) is in a cell the plugin cannot place into: not in the plugin.
 const sites = Object.keys(table.sites).map(k => table.sites[k]).filter(s => s.standBy !== 'server');
 const allRefs = plugin.records.filter(r => r.tag === 'REFR');
