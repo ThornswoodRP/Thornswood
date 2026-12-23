@@ -273,9 +273,11 @@ namespace Thornswood
             // own and none mixed: a mixed colour is not one of theirs.
             string[] look = new string[] {
                 "Gold", text, "GoldHi", text, "Hair", text, "Glass", win, "GlassHi", win, "Shade", win, "RailGlass", win,
+                "Wash", win, "WashHi", win, "Sunk", win, "Plate", win, "GoldEdge", text, "AccentEdge", hi, "BadEdge", text,
                 "Vellum", win, "VellumDeep", win, "VellumInk", text, "VellumMuted", text,
-                "Leather", win, "LeatherHi", win, "Gilt", text, "GiltMuted", text,
-                "Seal", hi, "SealInk", hiText
+                "VellumLine", text, "VellumCard", win, "VellumLit", win, "VellumWarn", win, "VellumOk", text, "VellumBad", text,
+                "Leather", win, "LeatherHi", win, "Gilt", text, "GiltMuted", text, "GiltLit", text,
+                "Seal", hi, "SealHi", hi, "SealInk", hiText, "SealDeep", hi, "SealStop", hiText
             };
             for (int i = 0; i < look.Length; i += 2) t.Colors[look[i]] = look[i + 1];
 
@@ -433,9 +435,12 @@ namespace Thornswood
         //   Hair             hairlines over the picture
         //   Glass, GlassHi   a card, and a box, over the picture
         //   Shade            the veil that keeps text on the picture readable
-        //   Vellum, VellumDeep, VellumInk, VellumMuted   the install window's page
-        //   Leather, LeatherHi, Gilt, GiltMuted          its spine
-        //   Seal, SealInk    its wax seals and the step that is on
+        //   Wash, WashHi     a button on a card, and the same under the pointer
+        //   Sunk             a field, a quoted line or a key, let into a card
+        //   Plate            behind the rail item of the page that is open
+        //   GoldEdge         the edge of a key and the drop area
+        //   AccentEdge       the edge of a card that asks for something
+        //   BadEdge          the edge of what cannot be taken back
         static readonly string[] LookRecipes = new string[] {
             "Gold",        "Accent", "Ink",    "0.62", "255",
             "GoldHi",      "Accent", "Ink",    "0.88", "255",
@@ -444,25 +449,50 @@ namespace Thornswood
             "GlassHi",     "Panel",  "Panel",  "0",    "240",
             "Shade",       "Deep",   "Deep",   "0",    "235",
             "RailGlass",   "Deep",   "Deep",   "0",    "182",
-            "Vellum",      "Ink",    "Accent", "0.12", "255",
-            "VellumDeep",  "Ink",    "Accent", "0.26", "255",
-            "VellumInk",   "Bg",     "Accent", "0.10", "255",
-            "VellumMuted", "Bg",     "Accent", "0.40", "255",
-            "Leather",     "Panel",  "Accent", "0.14", "255",
-            "LeatherHi",   "Panel",  "Accent", "0.24", "255",
-            "Gilt",        "Accent", "Ink",    "0.62", "255",
-            "GiltMuted",   "Accent", "Ink",    "0.30", "255",
-            "Seal",        "Bad",    "Bg",     "0.42", "255",
-            "SealInk",     "Ink",    "Accent", "0.06", "255",
+            "Wash",        "Ink",    "Ink",    "0",    "10",
+            "WashHi",      "Ink",    "Ink",    "0",    "22",
+            "Sunk",        "Deep",   "Deep",   "0",    "115",
+            "Plate",       "Accent", "Ink",    "0.62", "20",
+            "GoldEdge",    "Accent", "Ink",    "0.62", "89",
+            "AccentEdge",  "Accent", "Accent", "0",    "153",
+            "BadEdge",     "Bad",    "Bad",    "0",    "140",
         };
 
-        /// <summary>The colour names round seven's look adds, in the order of LookRecipes.</summary>
+        // The install window's own book: a leather spine with wax seals and a
+        // parchment page, in the colours of the drawing Patrick approved
+        // (round seven). It is the first window anybody sees, before a theme
+        // is chosen, so these are one set whatever the theme and not mixed
+        // from it. Text on the page and the spine is held to 4.5 to 1 by
+        // launcher\tests\test-2771-text-contrast.js, which is why the page's
+        // quiet text is the drawing's darker brown.
+        //
+        //   Vellum, VellumDeep       the page, and its darker edges
+        //   VellumInk, VellumMuted   its text, and its quiet text
+        //   VellumLine               its hairlines
+        //   VellumCard, VellumLit    a drive's card, and the chosen one
+        //   VellumWarn               behind what is wrong
+        //   VellumOk, VellumBad      what is done, and what stopped
+        //   Leather, LeatherHi       the spine, and the page's dark buttons
+        //   Gilt, GiltMuted, GiltLit its lettering, the quiet and the lit
+        //   Seal, SealHi, SealInk    wax, its shine, and what is pressed in it
+        //   SealDeep, SealStop       the seal of a step that stopped
+        static readonly string[] SetupColours = new string[] {
+            "Vellum","#EADFC4", "VellumDeep","#D9C8A2", "VellumInk","#2A2016", "VellumMuted","#5A4A36",
+            "VellumLine","#BFB299", "VellumCard","#F4EBD6", "VellumLit","#FCF6E5", "VellumWarn","#E4D1B7",
+            "VellumOk","#345C24", "VellumBad","#963022",
+            "Leather","#22160D", "LeatherHi","#3A2718", "Gilt","#E9D19B", "GiltMuted","#B09A70", "GiltLit","#FBF0D2",
+            "Seal","#7C2A20", "SealHi","#A8433A", "SealInk","#FBE7C4", "SealDeep","#5A1A12", "SealStop","#F0A48A"
+        };
+
+        /// <summary>The colour names round seven's look adds: LookRecipes' and then SetupColours'.</summary>
         public static readonly string[] LookNames = LookNamesOf();
 
         static string[] LookNamesOf()
         {
-            var n = new string[LookRecipes.Length / 5];
-            for (int i = 0; i < n.Length; i++) n[i] = LookRecipes[i * 5];
+            int mixed = LookRecipes.Length / 5;
+            var n = new string[mixed + SetupColours.Length / 2];
+            for (int i = 0; i < mixed; i++) n[i] = LookRecipes[i * 5];
+            for (int i = mixed; i < n.Length; i++) n[i] = SetupColours[(i - mixed) * 2];
             return n;
         }
 
@@ -488,6 +518,8 @@ namespace Thornswood
                     (byte)Math.Round(a.B + (b.B - a.B) * f));
                 o[name] = "#" + m.A.ToString("X2") + m.R.ToString("X2") + m.G.ToString("X2") + m.B.ToString("X2");
             }
+            for (int i = 0; i + 1 < SetupColours.Length; i += 2)
+                o[SetupColours[i]] = t.Colors.ContainsKey(SetupColours[i]) ? t.Colors[SetupColours[i]] : SetupColours[i + 1];
             return o;
         }
 

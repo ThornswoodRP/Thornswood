@@ -1,5 +1,5 @@
 {
-  "about": "#8934: a coach driver stands on his carriage instead of sitting. Since #6620 (7 Dec) the server holds each coach driver where his seat puts a sitting actor, 132 units above the seat, and never walks him; whether each game then has him in the seat was not measured. Joins the world as helgen-gate.json does, goes to Whiterun with /tp, and reads, three times over half a minute, which actor this game holds at Bjorlam's seat, whether it is the placed Bjorlam or a copy it spawned, and what the game says he is doing: sit state, furniture, AI package and linked reference. Two pictures from behind the carriage. It never presses anything near the carriage.",
+  "about": "#8934: a coach driver stands on his carriage instead of sitting. Since #6620 (7 Dec) the server holds each coach driver where his seat puts a sitting actor, 132 units above the seat, and never walks him; whether each game then has him in the seat was not measured. Joins the world as helgen-gate.json does, goes to Whiterun with /tp, and reads, three times over half a minute, which actor this game holds at Bjorlam's seat, whether it is the placed Bjorlam or a copy it spawned, and what the game says he is doing: sit state, furniture, AI package and linked reference. Two pictures from behind the carriage. Then, from in front of the seat, which is inside Bjorlam's own exterior cell (the cells split at y -12288, between the seat and the spot behind the carriage, and a watch of bones reads only the character's cell), where his body is drawn: the world spot of his skeleton's root, pelvis, feet and head against his own spot, read once and then on every update for twenty seconds, with the animation events the game sends him (22 Dec: the run of 1.3.270 had him sitting in his seat, sit 3, package CartDriverOnCart, his spot exactly the seat's marker 132 above it, and the pictures showed him sitting on the air above the cart). It never presses anything near the carriage.",
   "steps": [
     {
       "do": "page",
@@ -106,11 +106,31 @@
     },
     {
       "do": "page",
-      "why": "a character still in the hall, new or made in an earlier run, takes Starting Location, Whiterun, Review, Confirm on the K panel as a person does; one the server has placed already skips the shot and the trip to town",
-      "skip": 2,
+      "why": "a character still in the creation cellar, new or made in an earlier run, presses Go to the doors on the K panel's Review as a person does; one the server has placed already skips the doors, the shot and the trip to town",
+      "skip": 5,
       "skipIf": "placed",
       "timeout": 120000,
-      "js": "(function(){if(window.__ts5197home)return window.__ts5197home;var k=window.thornswoodSkills;if(!k||!k.isCreating)return '';var made=k.isCreating();if(made===null)return '';if(!made)return 'placed';var r=document.getElementById('ts-skills');if(!r||r.className==='gone')return '';var nav=[].slice.call(r.querySelectorAll('.nav .navrow'));function row(k){for(var i=0;i<nav.length;i++){var e=nav[i].querySelector('.k');if(e&&e.textContent===k)return nav[i];}return null;}var home=row('Starting Location'),review=row('Review');if(!home||!review)return '';var hv=home.querySelector('.v');if(hv&&/\\bneed\\b/.test(hv.className)){if(!/\\bon\\b/.test(home.className)){home.click();return '';}var cards=[].slice.call(r.querySelectorAll('.body .card'));var pick=null;for(var j=0;j<cards.length;j++){var n=cards[j].querySelector('.name');if(n&&/^Whiterun/.test(n.textContent)){pick=cards[j];break;}}if(!pick)pick=cards[0];if(pick)pick.click();return '';}if(!/\\bon\\b/.test(review.className)){review.click();return '';}var c=r.querySelector('[data-act=\"confirm\"]');if(c&&!/\\boff\\b/.test(c.className)){c.click();window.__ts5197home='confirmed '+(hv?hv.textContent:'');return window.__ts5197home;}return '';})()"
+      "js": "(function(){if(window.__ts5197walk)return window.__ts5197walk;var k=window.thornswoodSkills;if(!k||!k.isCreating)return '';var made=k.isCreating();if(made===null)return '';if(!made)return 'placed';var r=document.getElementById('ts-skills');if(!r||r.className==='gone')return '';var nav=[].slice.call(r.querySelectorAll('.nav .navrow'));function row(k){for(var i=0;i<nav.length;i++){var e=nav[i].querySelector('.k');if(e&&e.textContent===k)return nav[i];}return null;}var review=row('Review');if(!review)return '';if(!/\\bon\\b/.test(review.className)){review.click();return '';}var c=r.querySelector('[data-act=\"confirm\"]');if(c&&!/\\boff\\b/.test(c.className)&&/Go to the doors/.test(c.textContent)){c.click();window.__ts5197walk='walking';return window.__ts5197walk;}var b=[].slice.call(r.querySelectorAll('.body button'));for(var j=0;j<b.length;j++){if(/Choose a different door/.test(b[j].textContent)){b[j].click();window.__ts5197walk='walking';return window.__ts5197walk;}}return '';})()"
+    },
+    {
+      "do": "face",
+      "what": "ref",
+      "ref": "2a020:Thornswood-Content.esp",
+      "out": 120,
+      "side": -1,
+      "why": "stand in the cellar 120 units before the Whiterun door, looking at it (the doors face out of the room)",
+      "timeout": 30000
+    },
+    {
+      "do": "key",
+      "code": 18,
+      "why": "E opens the door the character is looking at, which brings the K panel back on Review with Whiterun"
+    },
+    {
+      "do": "page",
+      "why": "Review asks whether they are ready to begin in Whiterun; the run presses Begin, as a person does",
+      "timeout": 60000,
+      "js": "(function(){if(window.__ts5197home)return window.__ts5197home;var r=document.getElementById('ts-skills');if(!r||r.className==='gone')return '';var c=r.querySelector('[data-act=\"confirm\"]');if(c&&!/\\boff\\b/.test(c.className)&&/^Begin in /.test(c.textContent)){var t=c.textContent;c.click();window.__ts5197home='confirmed '+t.replace(/^Begin in /,'');return window.__ts5197home;}return '';})()"
     },
     {
       "do": "shot",
@@ -229,6 +249,94 @@
     {
       "do": "shot",
       "name": "driver-seat-later"
+    },
+    {
+      "do": "face",
+      "what": "ref",
+      "ref": "bbf6a:CFTO.esp",
+      "out": 700,
+      "side": 1,
+      "why": "700 units in front of the seat, along its own facing: inside Bjorlam's exterior cell, past the horse"
+    },
+    {
+      "do": "face",
+      "what": "ref",
+      "ref": "bbf6a:CFTO.esp",
+      "stay": true,
+      "up": 132,
+      "why": "turned where the character stands to the driver, at the height the server puts him"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "why": "the camera settles behind the character"
+    },
+    {
+      "do": "shot",
+      "name": "driver-front"
+    },
+    {
+      "do": "refs",
+      "refs": [
+        "bbf6a:CFTO.esp",
+        "bbf6d:CFTO.esp",
+        "bbf6c:CFTO.esp"
+      ],
+      "near": 96,
+      "up": 132,
+      "nodes": [
+        "NPC Root [Root]",
+        "NPC COM [COM ]",
+        "NPC Pelvis [Pelv]",
+        "NPC L Foot [Lft ]",
+        "NPC R Foot [Rft ]",
+        "NPC Head [Head]"
+      ],
+      "label": "his body",
+      "why": "where the game draws Bjorlam: his skeleton's root, centre of mass, pelvis, feet and head in the world, against his own spot and his seat's; the seat's bench is about 117 above the seat's spot (CartFurnDriver01.nif)"
+    },
+    {
+      "do": "watch",
+      "what": "bones",
+      "race": "",
+      "from": "NPC Root [Root]",
+      "nodes": [
+        "NPC COM [COM ]",
+        "NPC Pelvis [Pelv]",
+        "NPC L Foot [Lft ]",
+        "NPC R Foot [Rft ]",
+        "NPC Head [Head]"
+      ],
+      "above": 1000,
+      "jump": 15,
+      "every": 500,
+      "ms": 20000,
+      "label": "his body against his root",
+      "why": "every actor in Bjorlam's cell, on every update for twenty seconds: how far above its skeleton's root each node is drawn, a line whenever one jumps more than 15 units in an update (the game moves a seated server NPC to the server's spot every two seconds), and the animation events the game sends him"
+    },
+    {
+      "do": "refs",
+      "refs": [
+        "bbf6a:CFTO.esp",
+        "bbf6d:CFTO.esp",
+        "bbf6c:CFTO.esp"
+      ],
+      "near": 96,
+      "up": 132,
+      "nodes": [
+        "NPC Root [Root]",
+        "NPC COM [COM ]",
+        "NPC Pelvis [Pelv]",
+        "NPC L Foot [Lft ]",
+        "NPC R Foot [Rft ]",
+        "NPC Head [Head]"
+      ],
+      "label": "his body, later"
+    },
+    {
+      "do": "shot",
+      "name": "driver-front-later"
     },
     {
       "do": "end"

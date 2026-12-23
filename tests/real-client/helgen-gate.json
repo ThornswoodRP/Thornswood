@@ -1,5 +1,5 @@
 {
-  "about": "#7480: the Helgen gates, which Patrick sees invisible and solid up close. Joins the world as throne-camera.json does, goes to Helgen with /tp, and reads what the game holds for the two gate doors, the closed-gate statics under them, their marker, the rubble marker and two gateway collision blocks, with the gate model's own nodes: the frame (HelgenGate01) and the two leaves (DoorLeft, DoorRight), where each is and its scale. The 7 Dec run read both gates enabled, closed and loaded, and both leaves there, at full scale, in their places; the model's faces look both ways. No shot of either run had a gate in view, so this one also turns the character where it stands to each gate and takes a picture. From the keep's door neither gate is in view (20 Dec: the keep's walls and its door fill both pictures), so it then stands 400 units before each gate, on the town side, turns to the middle of its leaves, reads the gates again and takes a picture: the move's turn now waits for the move to land, which on 6 Dec it did not, and the step names where the character stands. It never walks (on 6 Dec a walk opened the keep's door).",
+  "about": "#7480: the Helgen gates, which Patrick sees invisible and solid up close. Joins the world as throne-camera.json does, goes to Helgen with /tp, and reads what the game holds for the two gate doors, the closed-gate statics under them, their marker, the rubble marker and two gateway collision blocks, with the gate model's own nodes: the frame (HelgenGate01) and the two leaves (DoorLeft, DoorRight), where each is and its scale. The 7 Dec run read both gates enabled, closed and loaded, and both leaves there, at full scale, in their places; the model's faces look both ways. No shot of either run had a gate in view, so this one also turns the character where it stands to each gate and takes a picture. From the keep's door neither gate is in view (20 Dec: the keep's walls and its door fill both pictures), so it then stands 400 units before each gate, on the town side, turns to the middle of its leaves, reads the gates again and takes a picture: the move's turn now waits for the move to land, which on 6 Dec it did not, and the step names where the character stands. The 22 Dec run showed both gates whole from the town side, and a person comes to Helgen from the road outside, so it then stands 400 units before each gate on its outside too and does the same. It never walks (on 6 Dec a walk opened the keep's door).",
   "steps": [
     {
       "do": "page",
@@ -106,11 +106,31 @@
     },
     {
       "do": "page",
-      "why": "a character still in the hall, new or made in an earlier run, takes Starting Location, Whiterun, Review, Confirm on the K panel as a person does; one the server has placed already skips the shot and the trip to town",
-      "skip": 2,
+      "why": "a character still in the creation cellar, new or made in an earlier run, presses Go to the doors on the K panel's Review as a person does; one the server has placed already skips the doors, the shot and the trip to town",
+      "skip": 5,
       "skipIf": "placed",
       "timeout": 120000,
-      "js": "(function(){if(window.__ts5197home)return window.__ts5197home;var k=window.thornswoodSkills;if(!k||!k.isCreating)return '';var made=k.isCreating();if(made===null)return '';if(!made)return 'placed';var r=document.getElementById('ts-skills');if(!r||r.className==='gone')return '';var nav=[].slice.call(r.querySelectorAll('.nav .navrow'));function row(k){for(var i=0;i<nav.length;i++){var e=nav[i].querySelector('.k');if(e&&e.textContent===k)return nav[i];}return null;}var home=row('Starting Location'),review=row('Review');if(!home||!review)return '';var hv=home.querySelector('.v');if(hv&&/\\bneed\\b/.test(hv.className)){if(!/\\bon\\b/.test(home.className)){home.click();return '';}var cards=[].slice.call(r.querySelectorAll('.body .card'));var pick=null;for(var j=0;j<cards.length;j++){var n=cards[j].querySelector('.name');if(n&&/^Whiterun/.test(n.textContent)){pick=cards[j];break;}}if(!pick)pick=cards[0];if(pick)pick.click();return '';}if(!/\\bon\\b/.test(review.className)){review.click();return '';}var c=r.querySelector('[data-act=\"confirm\"]');if(c&&!/\\boff\\b/.test(c.className)){c.click();window.__ts5197home='confirmed '+(hv?hv.textContent:'');return window.__ts5197home;}return '';})()"
+      "js": "(function(){if(window.__ts5197walk)return window.__ts5197walk;var k=window.thornswoodSkills;if(!k||!k.isCreating)return '';var made=k.isCreating();if(made===null)return '';if(!made)return 'placed';var r=document.getElementById('ts-skills');if(!r||r.className==='gone')return '';var nav=[].slice.call(r.querySelectorAll('.nav .navrow'));function row(k){for(var i=0;i<nav.length;i++){var e=nav[i].querySelector('.k');if(e&&e.textContent===k)return nav[i];}return null;}var review=row('Review');if(!review)return '';if(!/\\bon\\b/.test(review.className)){review.click();return '';}var c=r.querySelector('[data-act=\"confirm\"]');if(c&&!/\\boff\\b/.test(c.className)&&/Go to the doors/.test(c.textContent)){c.click();window.__ts5197walk='walking';return window.__ts5197walk;}var b=[].slice.call(r.querySelectorAll('.body button'));for(var j=0;j<b.length;j++){if(/Choose a different door/.test(b[j].textContent)){b[j].click();window.__ts5197walk='walking';return window.__ts5197walk;}}return '';})()"
+    },
+    {
+      "do": "face",
+      "what": "ref",
+      "ref": "2a020:Thornswood-Content.esp",
+      "out": 120,
+      "side": -1,
+      "why": "stand in the cellar 120 units before the Whiterun door, looking at it (the doors face out of the room)",
+      "timeout": 30000
+    },
+    {
+      "do": "key",
+      "code": 18,
+      "why": "E opens the door the character is looking at, which brings the K panel back on Review with Whiterun"
+    },
+    {
+      "do": "page",
+      "why": "Review asks whether they are ready to begin in Whiterun; the run presses Begin, as a person does",
+      "timeout": 60000,
+      "js": "(function(){if(window.__ts5197home)return window.__ts5197home;var r=document.getElementById('ts-skills');if(!r||r.className==='gone')return '';var c=r.querySelector('[data-act=\"confirm\"]');if(c&&!/\\boff\\b/.test(c.className)&&/^Begin in /.test(c.textContent)){var t=c.textContent;c.click();window.__ts5197home='confirmed '+t.replace(/^Begin in /,'');return window.__ts5197home;}return '';})()"
     },
     {
       "do": "shot",
@@ -363,6 +383,118 @@
     {
       "do": "shot",
       "name": "east-gate-close"
+    },
+    {
+      "do": "face",
+      "what": "ref",
+      "ref": "a9d96:Skyrim.esm",
+      "out": 400,
+      "side": -1,
+      "timeout": 60000,
+      "why": "400 units before the north gate, on the road outside (behind its own facing)"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "why": "the cells round the gate load and the screen fades back in"
+    },
+    {
+      "do": "face",
+      "what": "ref",
+      "ref": "a9d96:Skyrim.esm",
+      "stay": true,
+      "up": 256,
+      "why": "looking at the middle of its leaves"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "why": "the camera settles behind the character"
+    },
+    {
+      "do": "refs",
+      "refs": [
+        "a9d96:Skyrim.esm",
+        "aa79f:Skyrim.esm",
+        "1041af:Skyrim.esm",
+        "1041ae:Skyrim.esm",
+        "1041b0:Skyrim.esm",
+        "d9613:Skyrim.esm",
+        "f3e69:Skyrim.esm",
+        "f3e6a:Skyrim.esm",
+        "d74c0:Skyrim.esm"
+      ],
+      "nodes": [
+        "HelgenGate01",
+        "DoorLeft",
+        "DoorRight",
+        "HelgenGate02",
+        "DoorLeft01",
+        "DoorRight01"
+      ],
+      "label": "outside the north gate"
+    },
+    {
+      "do": "shot",
+      "name": "north-gate-outside"
+    },
+    {
+      "do": "face",
+      "what": "ref",
+      "ref": "aa79f:Skyrim.esm",
+      "out": 400,
+      "side": 1,
+      "timeout": 60000,
+      "why": "400 units before the east gate, outside the town (its own facing)"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "why": "the cells round the gate load and the screen fades back in"
+    },
+    {
+      "do": "face",
+      "what": "ref",
+      "ref": "aa79f:Skyrim.esm",
+      "stay": true,
+      "up": 256,
+      "why": "looking at the middle of its leaves"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "why": "the camera settles behind the character"
+    },
+    {
+      "do": "refs",
+      "refs": [
+        "a9d96:Skyrim.esm",
+        "aa79f:Skyrim.esm",
+        "1041af:Skyrim.esm",
+        "1041ae:Skyrim.esm",
+        "1041b0:Skyrim.esm",
+        "d9613:Skyrim.esm",
+        "f3e69:Skyrim.esm",
+        "f3e6a:Skyrim.esm",
+        "d74c0:Skyrim.esm"
+      ],
+      "nodes": [
+        "HelgenGate01",
+        "DoorLeft",
+        "DoorRight",
+        "HelgenGate02",
+        "DoorLeft01",
+        "DoorRight01"
+      ],
+      "label": "outside the east gate"
+    },
+    {
+      "do": "shot",
+      "name": "east-gate-outside"
     },
     {
       "do": "end"

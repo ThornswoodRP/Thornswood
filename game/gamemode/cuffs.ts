@@ -602,6 +602,12 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
     }
     return false;
   }
+  // A chest on its way into somebody's pack takes nothing in (#9255).
+  var furniturePut = globalThis.__thornswoodFurniture;
+  if (furniturePut && furniturePut.leaving(containerRefrId)) {
+    say(actorId, 'That chest is being picked up.');
+    return false;
+  }
   // The pair locked on a prisoner's wrists stays there (#2573).
   var cuffsPut = globalThis.__thornswoodCuffs;
   if (cuffsPut && !cuffsPut.mayLetGo(actorId, baseId, count)) { return false; }
@@ -811,18 +817,27 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   (Explosions::Detonate), once for each of its effects: (the
                   thing hit, the cause or else the exploding thing, the
                   effect).
+    OnReset       A reference destruction used, mended by its reloot
+                  (MpObjectReference::PutDestructionBack): (the reference).
+    OnTrapHit, OnTrapHitStart, OnTrapHitStop
+                  A trap touching a person near it, as their game reports it
+                  (ActionListener::OnTrapHit): Start when the touch begins,
+                  OnTrapHit while it goes on, Stop when it ends: (the trap,
+                  the person, then for the first two the game's speed, place
+                  and material, sent as 0, and whether it is the first touch).
 
   A FALSE HERE REFUSES NOTHING. MpForm::SendPapyrusEvent does not read what
   Fire returns, and PapyrusEventEvent::OnFireSuccess only hands the event to
   the world's Papyrus scripts. So on a false the hit still lands, the spell
   was already cast and the item was already added, and all that is stopped is
   the event reaching a lever's or a quest's own script. That is why nothing
-  here may ever return false to this family. This file listens to two
-  names: OnHit, for the warrior maneuvers (#1386), the break chance at 0% in
+  here may ever return false to this family. This file's blocks listen to
+  two names: OnHit, for the warrior maneuvers (#1386), the break chance at 0% in
   the durability block (#1384), a wound in the injury block (#1383) and a
   reanimate spell on a person's body (#1387); and OnSpellCast, one handler
   in the injury block, for a healing spell (#1383) and restoration strain
-  (#1387). The engine does not build the
+  (#1387). The dungeon loot block listens to OnDestructionStageChanged, to
+  time a set-off trap's coming back (#8918). The engine does not build the
   arguments for a name mp has no function for, so the rest of the family
   costs this file nothing.
 
@@ -960,6 +975,12 @@ mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, cou
     } catch (error) {
       console.error('[thornswood] Could not send the protected item take notice:', error);
     }
+    return false;
+  }
+  // A chest on its way into somebody's pack goes there with what it holds (#9255).
+  var furnitureTake = globalThis.__thornswoodFurniture;
+  if (furnitureTake && furnitureTake.leaving(sourceRefrId)) {
+    say(actorId, 'That chest is being picked up.');
     return false;
   }
   var limit = globalThis.__thornswoodTakeLimit;
@@ -1289,7 +1310,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       mp.writeFileWhole(FILE, JSON.stringify({ at: t, counts: counts }));
     } catch (e) {
       console.log('[thornswood] could not write the take limit: ' + e);
+      return false;
     }
+    return true;
   }
 
   function profileOf(refrId) {
@@ -1439,8 +1462,21 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     return null;
   }
 
+  /*
+    A deleted character's take counts go with it (#9567): the release
+    block's releaseNow, as server-log.js takes them out of take-limit.json
+    at a start. True once the counts on disk no longer name it.
+  */
+  function forget(pid) {
+    var n = 0;
+    for (var k in counts) {
+      if (Object.prototype.hasOwnProperty.call(counts, k) && Number(k.split('|')[0]) === Number(pid)) { delete counts[k]; n++; }
+    }
+    return n ? saveCounts() : true;
+  }
+
   g.__thornswoodTakeLimit = {
-    take: limitTake, ownerOf: ownerOf,
+    take: limitTake, ownerOf: ownerOf, forget: forget,
     TAKE_LIMIT: TAKE_LIMIT, TAKE_WINDOW_MS: TAKE_WINDOW_MS, STACK_SHARE: STACK_SHARE
   };
 })();

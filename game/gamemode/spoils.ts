@@ -114,11 +114,13 @@
   }
 
   /*
-    A press. It refuses nothing and always answers null. A container opens
-    as it always did, empty of anything the world put there (the block
-    comment), and a dungeon chest pays its pile. Anything else is left to the
-    engine: nothing a plugin placed lies on the floor any more (#3077, the
-    block comment), and a thing a person dropped is theirs to pick up.
+    A press. A container opens as it always did, empty of anything the
+    world put there (the block comment). A dungeon chest shows the list of
+    what it holds instead (#8989), and that press answers false so Skyrim's
+    own window does not open empty under the list. Every other press answers
+    null and is left to the engine: nothing a plugin placed lies on the floor
+    any more (#3077, the block comment), and a thing a person dropped is
+    theirs to pick up.
   */
   function activate(actorId, refrId, baseDesc) {
     var baseId = idOf(baseDesc);
@@ -129,7 +131,7 @@
         var built = g.__thornswoodDungeons;
         if (built && built.ownsChest && built.ownsChest(refrId)) { return null; }
         var dungeonLoot = g.__thornswoodDungeonLoot;
-        if (dungeonLoot && dungeonLoot.onChest) { dungeonLoot.onChest(actorId, refrId); }
+        if (dungeonLoot && dungeonLoot.onChest && dungeonLoot.onChest(actorId, refrId)) { return false; }
       } catch (eLoot) {
         slog('dungeon loot threw:', eLoot);
       }
@@ -201,6 +203,36 @@
       else return null;
     }
     return removedPurses;
+  }
+  /*
+    A character deleted from the character choice while this server runs
+    (#9567, the release block's releaseNow) had a purse: its profile goes
+    into the marks before the character goes, so the account is not paid
+    again for that slot. True once the marks on disk hold every one.
+  */
+  function purseGone(pids) {
+    try {
+      var fs = require('fs'), path = require('path');
+      var cfg = JSON.parse(fs.readFileSync('server-settings.json', 'utf8').replace(/^\uFEFF/, ''));
+      var file = path.join(cfg.privDir || 'private', 'deleted-purse-marks.json');
+      var marks = [];
+      try { marks = JSON.parse(fs.readFileSync(file, 'utf8')); }
+      catch (e) { if (!(e && e.code === 'ENOENT')) { slog('the deleted purse marks could not be read:', e); return false; } }
+      if (!Array.isArray(marks) || !marks.every(function (n) { return Number.isSafeInteger(n) && n > 0; })) {
+        slog('the deleted purse marks are not a list of profiles, so no mark was added');
+        return false;
+      }
+      var all = new Set(marks);
+      pids.forEach(function (n) { all.add(n); });
+      var text = JSON.stringify(Array.from(all));
+      if (typeof mp !== 'undefined' && mp && typeof mp.writeFileWhole === 'function') { mp.writeFileWhole(file, text); }
+      else { fs.writeFileSync(file + '.tmp', text); fs.renameSync(file + '.tmp', file); }
+      removedPurses = all;
+      return true;
+    } catch (e) {
+      slog('a deleted purse mark could not be written:', e);
+      return false;
+    }
   }
 
   // Whether the account's purses are all paid: paid true with how many of
@@ -309,7 +341,7 @@
 
   ready();
   g.__thornswoodSpoils = {
-    purse: purse, startingPurse: startingPurse, PURSE: PURSE, PURSE_PROPERTY: PURSE_PROPERTY,
+    purse: purse, startingPurse: startingPurse, PURSE: PURSE, PURSE_PROPERTY: PURSE_PROPERTY, purseGone: purseGone,
     activate: activate, kindOf: kindOf, isTool: isTool, GOLD: GOLD
   };
   slog('ready');

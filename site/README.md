@@ -55,7 +55,6 @@ success record.
 | `/api/allowed`, `/dev/api/allowed` | GET | each game server's door, every five minutes, with the bot's key; the dev server's `door.json` names the site with `/dev` on the end; each lists only the characters on its own server's list in `linked.json` and their spares (#6906) (`game\gamemode.js`); `staffRoleNames` names the configured staff roles and their default tiers; `people.roleCheckedAt` is the Discord evidence time in milliseconds, zero without verified current role names |
 | `/api/prayer/game`, `/dev/api/prayer/game` | POST | the game server relays a shrine prayer with the bot key and queues it for the private Gamemasters channel (`game\gamemode\asking-staff.ts`) |
 | `/api/roster` | POST | the game server, with the bot's key, when its book of characters changes (`game\gamemode.js`) |
-| `/api/character-deletions`, `/dev/api/character-deletions` | POST | the game server's startup wrapper, authenticated by the bot's key in `X-Thornswood-Key`; accepts `{finished: [profileId, ...]}` for completed offline save and register releases and answers `{ok, pending}` with the remaining retired profiles of that realm only (`scripts\vps\Server-Log.js`). Requests to delete a character originate from the signed owner through `/api/play/characters`, with exact-name confirmation. |
 | `/api/economy`, `/dev/api/economy` | POST | each game server, with the bot's key, every five minutes: what each hold gathered, crafted and traded, by the day, for the hub's Hold economy page (#3164, the hold economy block in `game\gamemode.js`) |
 | `/api/ledger`, `/dev/api/ledger` | POST | each game server, with the bot's key, every 15 seconds while there are rows: each trade and each move of gold between people, by account and character, for the hub's Gold and trades page (#6270, the ledger block in `game\gamemode.js`) |
 | `/api/takeback`, `/dev/api/takeback` | POST | each game server, with the bot's key in a header, every 30 seconds: what it did with the take-back asks an admin made on the hub's Gold and trades page, and the asks still waiting for it (#6271, the take back block in `game\gamemode.js`) |
@@ -142,6 +141,7 @@ then open http://127.0.0.1:3101. Left unset it listens on 127.0.0.1:3001, this
 machine only (#2185). Only `THORNSWOOD_DOCS_EXPOSE=1` opens it on every
 address, as plain HTTP, with a warning at every start, and
 `THORNSWOOD_DOCS_LOCAL=1` keeps it on 127.0.0.1 even then (`lib\base.js`).
+
 Without a `config.json` it runs on the defaults written in `lib\config.js`,
 makes a random member password, prints it once, and keeps it in the
 `config.json` it writes. A later start does not print it again. Discord sign
@@ -156,6 +156,21 @@ token, which Releases hold the setup programs and the move program.
 127.0.0.1; every harness that starts a copy sets it to `http://127.0.0.1:1`,
 where nothing answers, so what its copy serves never depends on the live
 Releases (#5547).
+
+### A copy with invented data
+
+```
+node scripts/dev/Preview-Site.js public
+```
+
+`public` is signed out (port 43932), `admin` (43933), `staff` (43934) and
+`member` (43935) are signed in as somebody invented; a second argument is
+another port. It copies only tracked application files and written documents
+into a new folder in the ignored `temp`, and fills it with invented data
+(`scripts/dev/preview-fixtures.js`), so every page and popup has something on
+it. What is pressed changes that copy and nothing else: real sign in and every
+call out to another service are off, and it never reads live site data.
+Control-C stops it and takes the folder away.
 
 ### Settings for where it listens and what it reads
 
@@ -288,6 +303,7 @@ leaves the queue and is public at `/shot`, and `/up` closes behind it.
 | `/api/gallery/report` | POST | signed-in play member, or launcher ticket | `{name, why?}` | `200 {ok,id}`; writes to `gallery-reports.json`; does not take the shot down; `404` if the name is not approved; a repeat from the same account on the same picture updates its first row and keeps its id; `429` with `Retry-After` past the report limit (five an hour, twenty a day, per account) |
 | `/api/gallery/reports` | GET | staff | none | `200 {reports:[...]}` |
 | `/api/gallery/report/dismiss` | POST | staff | `{id}` | `200 {ok,removed}` |
+| `/api/gallery/video-code` | POST | staff, ticket in the header only | `{name}` | `200 {code}`, a `vc1.` code that opens that one waiting video at `/up/<name>?code=` for 15 minutes (#9903); `400` with `?ticket=` in the address; `404` for a name that is not a waiting video |
 
 Every staff row above goes through one gate, `galleryStaff` in `lib\auth.js`,
 and takes either of two things (#743). The hub's `twa` cookie is one, which is
@@ -301,6 +317,12 @@ rather than send something in. A ticket for an account that is not staff is
 `403 {why:'role'}`, one that has left the Discord `403 {why:'guild'}`, a banned
 one `403 {why:'banned'}`, and a Discord that could not be asked `503`. Neither
 cookie nor ticket is the `403 {error:'staff only'}` these doors always sent.
+
+A waiting video is the one exception at `/up/<name>`. A video element cannot
+send a header, so the launcher asks `/api/gallery/video-code` for a code and
+puts only that in the address (#9903). `/up` refuses `?ticket=` on a video
+with `400`, and a code for another file, a changed one or one past its 15
+minutes with `403`.
 
 Gallery accept, removal and report dismissal write the verified staff name,
 account ID and picture name to `data\for-bot\moderation.log` (#4938). Each

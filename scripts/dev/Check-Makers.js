@@ -57,7 +57,7 @@ const MAKER_KINDS = ['crafted', 'race', 'faction', 'gathered', 'quest'];
 const MENU_WORK = {
   'Alchemist/Blightbrewer': 'brews poisons in the alchemy lab\'s menu, which has no recipe rows',
   'Alchemist/Physicker': 'also brews medicine in the alchemy lab\'s menu, which has no recipe rows',
-  'Enchanter/Wardweaver': 'enchants armour and clothing in the arcane enchanter\'s menu, which has no recipe rows',
+  'Enchanter/Wardweaver': 'also enchants armour and clothing in the arcane enchanter\'s menu',
   'Enchanter/Bladebinder': 'also enchants in the arcane enchanter\'s menu'
 };
 const CLASSES = ['Farmer', 'Fisher', 'Gatherer', 'Hunter', 'Miner'];
@@ -95,6 +95,8 @@ function askerText(rec, sources, by) {
   if (owned) return owned.half + ': ' + owned.name;
   const open = (rec.unowned || {})[by];
   if (open) return 'Anybody: ' + open.name;
+  const cls = (rec.classWork || {})[by];
+  if (cls) return cap(cls.cls) + ': ' + cls.name;
   if (sources.items[by]) return 'Hair dye: ' + sources.items[by].name;
   return by;
 }

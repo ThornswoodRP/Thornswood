@@ -27,10 +27,10 @@
 // The steps (tests\real-client\README.md has the long form):
 //   {"do":"wait","for":"menu","menu":"Main Menu","open":true}
 //   {"do":"wait","for":"world"}            in a cell, no loading screen
-//   {"do":"wait","for":"message","match":["thornswood-front","journal:opened"]}
+//   {"do":"wait","for":"message","match":["thornswood-front","menu:opened"]}
 //   {"do":"page","js":"<an expression>"}   true, a number or a word passes
-//   {"do":"shot","name":"journal-open"}
-//   {"do":"key","code":36}                 a DirectInput scan code (J is 36)
+//   {"do":"shot","name":"menu-open"}
+//   {"do":"key","code":36}                 a DirectInput scan code (Escape is 1)
 //   {"do":"face","what":"seat"}            closest free ordinary local seat
 //   {"do":"wait","for":"furniture","enter":true}
 //   {"do":"wait","for":"seated","ms":60000}
@@ -43,6 +43,7 @@
 //   {"do":"face","what":"ref","ref":"a9d96:Skyrim.esm","out":250,"side":1}  stand before that reference
 //   {"do":"refs","refs":["a9d96:Skyrim.esm"],"nodes":["DoorLeft"]}  what the game holds for each: drawn, open, loaded, its nodes
 //   {"do":"refs","refs":["bbf6a:CFTO.esp"],"near":96,"up":132}  and the actor nearest each spot: sitting, its furniture, package, link
+//   {"do":"weather","form":"81a:Skyrim.esm"}  force that weather here; with no form, read the one on
 //   {"do":"watch","what":"bones","race":"Falmer","nodes":["NPC LoinCloth_F_04"],"ms":120000}  creatures' bones against the pelvis (#8603)
 //   {"do":"wait","for":"time","ms":1500}   a pause, so a shot catches a message
 //   {"do":"wait","for":"running","ms":10000}  the world kept running that long
@@ -174,6 +175,8 @@ let stacksAsk = null;      // a stacks step's forms, for update to read
 let stacksDone = null;     // { ok, note } once update has read them
 let refsAsk = null;        // a refs step's references, for update to read (#7480)
 let refsDone = null;       // { ok, note } once update has read them
+let skyAsk = null;         // a weather step, for update to force or read (#9497)
+let skyDone = null;        // { ok, note } once update has it
 const moves = [];          // { t, z, sprint, drawn } a frame, for watch steps
 let faceForms = [];        // a crop face step's bases, "<id>:<plugin>" (#7472)
 let facedCrop = 0;         // the crop plot a face step stood before, by form id
@@ -417,7 +420,7 @@ function faceDriver(desc) {
 // Stand "out" units (250 when not given) from the reference the step names,
 // along its own facing, on the side "side" says (1 in front, -1 behind),
 // turned to it and looking level (#7480). It is named as <id>:<plugin> and
-// may be anywhere in the character's world space: a persistent reference,
+// may be anywhere in the character's world space, or in its cell indoors: a persistent reference,
 // like a town's gate, is in memory before its cell is loaded, and the move
 // is what loads it. Papyrus angles are degrees, heading 0 north (+y),
 // turning clockwise.
@@ -441,8 +444,13 @@ function faceNamedRef(desc, out, side) {
   const form = sp.Game.getFormFromFile(parseInt(m[1], 16), m[2]);
   const ref = form ? sp.ObjectReference.from(form) : null;
   if (!ref) { return { ok: false, note: 'no reference ' + desc + ' in this load order' }; }
+  // An interior has no world space, and then the cell is the place: a door
+  // of the creation cellar is stood before from inside the cellar.
   const wsOf = function (r) { const w = r.getWorldSpace(); return w ? w.getFormID() >>> 0 : 0; };
-  if (!wsOf(ref) || wsOf(ref) !== wsOf(pc)) { return { ok: false, note: refName(ref) + ' is not in the world space the character is in' }; }
+  const cellOf = function (r) { const c = r.getParentCell(); return c ? c.getFormID() >>> 0 : 0; };
+  if (wsOf(ref) !== wsOf(pc) || (!wsOf(pc) && (!cellOf(ref) || cellOf(ref) !== cellOf(pc)))) {
+    return { ok: false, note: refName(ref) + ' is not in the world space or the cell the character is in' };
+  }
   const d = Number(out) > 0 ? Number(out) : 250;
   const k = Number(side) < 0 ? -1 : 1;
   const h = ref.getAngleZ() * Math.PI / 180;
@@ -604,6 +612,37 @@ function readRefs(pc, s) {
     return !r.found ? r.ref + ' not found' : r.id + (r.name ? ' "' + r.name + '"' : '') + ' disabled ' + r.disabled + ', open ' + r.open + ', 3D ' + r.loaded + ', ' + r.dist + ' units off' + nearNote(r);
   }).join('; ') + '; ' + (on || 'nothing') + ' under the crosshair' };
 }
+// The weather the game has on, and a weather forced on it (#9497: is the
+// world map grey because of the weather outside, or because of the map's
+// own?). With "form" the step forces that weather here with the game's own
+// ForceActive, as the server's sky does, and passes once the game says it is
+// the one on; without, it reads the one on. Either way a {"t":"weather",...}
+// line names it. Forced here, it holds on this machine until the server
+// sends the next sky, which a later weather step without a form would show.
+function skyStep(s, now) {
+  const W = sp.Weather;
+  if (!W || typeof W.getCurrentWeather !== 'function') { return { ok: false, note: 'this platform has no Weather' }; }
+  const idOf = function (w) { try { return w ? (w.getFormID() >>> 0).toString(16) : ''; } catch (e) { return ''; } };
+  if (s.form) {
+    const form = formOfDesc(s.form);
+    if (!form) { return { ok: false, note: 'a weather step names its weather as <id>:<plugin> in this load order, not ' + JSON.stringify(String(s.form)) }; }
+    const want = (form.getFormID() >>> 0).toString(16);
+    if (!s.asked) {
+      const w = W.from(form);
+      if (!w) { return { ok: false, note: s.form + ' is not a weather' }; }
+      s.asked = now;
+      w.forceActive(true);
+      return null;
+    }
+    const on = idOf(W.getCurrentWeather());
+    if (on !== want) { return null; }
+    write({ t: 'weather', label: String(s.label || ''), forced: s.form, on: on });
+    return { ok: true, note: (s.label ? s.label + ': ' : '') + 'forced ' + s.form + ', on after ' + (now - s.asked) + ' ms' };
+  }
+  const on = idOf(W.getCurrentWeather());
+  write({ t: 'weather', label: String(s.label || ''), on: on });
+  return { ok: true, note: (s.label ? s.label + ': ' : '') + 'the weather on is ' + (on || 'none') };
+}
 // Equip an item from the pack (and draw it), or sheathe, in update, where
 // the game takes calls. "give" is the line said in chat when the pack has
 // none, once, so a run never piles up copies (a heavy pack would stop the
@@ -758,6 +797,7 @@ sp.on('update', function () {
       if (gearAsk && !gearDone) { gearDone = gearStep(pc, gearAsk, lastUpdateAt); }
       if (stacksAsk && !stacksDone) { stacksDone = readStacks(pc, stacksAsk, lastUpdateAt); }
       if (refsAsk && !refsDone && inWorld) { refsDone = readRefs(pc, refsAsk); }
+      if (skyAsk && !skyDone && inWorld) { skyDone = skyStep(skyAsk, lastUpdateAt); }
       if (bonesAsk && inWorld) {
         try { readBones(pc, bonesAsk, lastUpdateAt); } catch (e) { log('could not read the bones of the creatures around:', e); }
       }
@@ -819,7 +859,8 @@ if (steps.some(function (s) { return s && s.do === 'watch' && s.what === 'bones'
         const name = String(ctx.animEventName || '');
         if (!name || id === 0x14) { return; }
         const list = animSeen[id] || (animSeen[id] = []);
-        list.push(Date.now() + ' ' + name);
+        // Told a frame late on this thread (#9057): time is when the game sent it.
+        list.push((ctx.time || Date.now()) + ' ' + name);
         if (list.length > 12) { list.shift(); }
       },
       leave: function () { }
@@ -1230,6 +1271,8 @@ function failTask() {
   stacksDone = null;
   refsAsk = null;
   refsDone = null;
+  skyAsk = null;
+  skyDone = null;
   cropAsk = null;
   cropRead = null;
   bonesAsk = null;
@@ -1424,6 +1467,22 @@ sp.on('tick', function () {
         return;
       }
       if (late) { refsAsk = null; fail('no update in the world came in ' + limit + ' ms to read the references'); }
+      return;
+    }
+    case 'weather': {
+      if (!skyAsk) { skyAsk = Object.assign({}, s); skyDone = null; return; }
+      if (skyDone) {
+        const done = skyDone;
+        skyAsk = null; skyDone = null;
+        if (done.ok) { pass(done.note); } else { fail(done.note); }
+        return;
+      }
+      if (late) {
+        const asked = skyAsk;
+        skyAsk = null;
+        fail(asked.form && asked.asked ? 'the weather here was still not ' + asked.form + ' ' + limit + ' ms after it was forced' :
+          'no update in the world came in ' + limit + ' ms to ' + (asked.form ? 'force' : 'read') + ' the weather');
+      }
       return;
     }
     case 'equip':

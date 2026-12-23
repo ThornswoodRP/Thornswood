@@ -435,7 +435,10 @@ jobs:
       # laid over the checkout as the gate's shares lay it (build.yml, "Lay
       # the newest content build"), since nothing it writes is committed.
       - name: Lay the newest content build
+        id: content
         uses: ./.github/actions/lay-content
+        with:
+          builds: ${{ vars.CONTENT_DEV_NEWEST }}
 
       # Node, Python, .NET, eslint and the bot's libraries, set up as every
       # job that runs harnesses sets them up (the action says why, #8259).
@@ -443,9 +446,32 @@ jobs:
         if: ${{ !cancelled() }}
         uses: ./.github/actions/harness-tools
 
+      # THE CONTENT CHECKS AN OLDER BUILD CANNOT JUDGE (#9045, #9761). When
+      # the box has built nothing of main's newest content inputs, the build
+      # laid is of older ones, and a content check that reads an input
+      # changed since says nothing of main: on 14 Dec a table added after
+      # the build failed a dozen of them, on 21 Dec CLIMATE_CELLS failed 300
+      # checks. Main's gate leaves those out and gate-map.yml runs them
+      # unjudged; this names the same ones from main's map (Run-Gate.ps1
+      # -Stale), and the run below runs them, says what each said, and does
+      # not count a failure of one (Nightly-Harnesses.ps1 -Unjudged).
+      - name: Name the content checks the build cannot judge
+        id: stale
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        env:
+          CONTENT_SAME: ${{ steps.content.outputs.same }}
+          CONTENT_COMMIT: ${{ steps.content.outputs.commit }}
+          GATE_MAP_TOKEN: ${{ github.token }}
+        run: |
+          ./scripts/dev/Run-Gate.ps1 -Stale
+          exit $LASTEXITCODE
+
       - name: Run the test harnesses
         if: ${{ !cancelled() }}
         shell: pwsh
+        env:
+          UNJUDGED: ${{ steps.stale.outputs.stale }}
         run: |
           # Written to be run by hand, and until 25 September never run
           # anywhere else. A harness that reads this machine's game folder
@@ -465,7 +491,7 @@ jobs:
           # before the job could be cancelled.
           # One report (#5295): each share keeps a test case for every check,
           # and the job "Harness report" merges every share's into one.
-          .\scripts\dev\Nightly-Harnesses.ps1 -Shard ${{ matrix.shard }} -Of ${{ strategy.job-total }} -BudgetSeconds 2400 -Throttle 6 -Share ([Math]::Min(6, [Environment]::ProcessorCount)) -Report (Join-Path $env:RUNNER_TEMP 'harness-report\share.xml')
+          .\scripts\dev\Nightly-Harnesses.ps1 -Shard ${{ matrix.shard }} -Of ${{ strategy.job-total }} -Unjudged "$env:UNJUDGED" -BudgetSeconds 2400 -Throttle 6 -Share ([Math]::Min(6, [Environment]::ProcessorCount)) -Report (Join-Path $env:RUNNER_TEMP 'harness-report\share.xml')
 
       - name: Keep this share's report for the harness report
         if: ${{ !cancelled() }}

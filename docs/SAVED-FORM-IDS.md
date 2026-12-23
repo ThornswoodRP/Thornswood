@@ -50,6 +50,7 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodDungeonView` | dungeon-entry.ts | no form id | view |
 | `thornswoodCarcassView` | carcass.ts | no form id | view |
 | `thornswoodDelves` | dungeon-quests.ts | no form id (the finished quest ids, by when), since #8108 | state |
+| `thornswoodLootView` | dungeon-loot.ts | no form id | view |
 | `thornswoodDungeons` | dungeons.ts | no form id (the dungeon panel; chest ids as descriptors) | view |
 | `thornswoodDungeonZone` | dungeons.ts | no form id (the zone title) | view |
 | `thornswoodKeptCharacters` | character-creation.ts | server-made ids (the characters kept aside) | state |
@@ -77,6 +78,8 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodPlot` | farming.ts | descriptor (the crop) | state |
 | `thornswoodPlotLine` | farming.ts | descriptor (the crop), since #6245 | view |
 | `thornswoodFirstSteps` | first-steps.ts | no form id | state |
+| `thornswoodFishingNode` | fishing.ts | no form id (the catches left at a spot and when they come back) | state |
+| `thornswoodFishingView` | fishing.ts | no form id (the rod's own number in Fish.esm); a session property, never saved | view |
 | `thornswoodFurnitureLine` | furniture.ts | descriptor (the cell), server-made ids (the pieces) | view |
 | `thornswoodFurnitureView` | furniture.ts | no form id | view |
 | `thornswoodFurniturePlacement` | furniture.ts | no form id (a marker) | state |
@@ -93,12 +96,16 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodPing` | small-helpers.ts | no form id | view |
 | `thornswoodBurnVisual` | needs.ts | no form id | order |
 | `thornswoodBurn` | needs.ts | no form id | order |
-| `thornswoodNeeds` | needs.ts | descriptors (the wells) | state |
+| `thornswoodNeeds` | needs.ts | descriptors (the wells, and the weather since #9874) | state |
 | `thornswoodMenu` | server-menu.ts | no form id (the Esc menu's settings tabs) | view |
 | `thornswoodMerchant` | npc-merchant-purses.ts | whole pack entries by plugin (stock, commissions, a pending trade), through the engine's converter (`packIds`), the copy of private/merchant-ledger.json | state |
 | `thornswoodNpcHome` | npc-population-policy.ts | descriptor (the cell), since #6245 | state |
 | `thornswoodNpcCommanded` | npc-population-policy.ts | no form id | state |
+| `thornswoodNpcSummon` | summons.ts | a server-made id (the caster) | state |
 | `thornswoodNpcPatrol` | npc-population-policy.ts | no form id | state |
+| `thornswoodNpcPet` | npc-population-policy.ts | server-made id (the owner's character); gone at a restart with the pet | state |
+| `thornswoodPet` | pets.ts | no form id (the kind of pet, its dungeon, when) | state |
+| `thornswoodPetView` | pets.ts | no form id | view |
 | `thornswoodNpcActivity` | npc-server-runtime.ts | no form id, since #6245 | state |
 | `thornswoodDoor` | property.ts | descriptors (the door, the ground's cell) | state |
 | `thornswoodBench` | property.ts | descriptors (the bench keyword and the bench), since #6245 | state |
@@ -130,6 +137,7 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodPreserveLine` | spoilage.ts | no form id | view |
 | `thornswoodPurse` | spoils.ts | no form id | state |
 | `thornswoodAnnouncement` | staff-world.ts | no form id | view |
+| `thornswoodStaffPeople` | staff-people.ts | descriptors (an item to give, a cell or world a page points at); no transient form ids | view |
 | `thornswoodStaffWorld` | staff-world.ts | descriptors (merchant and habitat identities); no transient form ids | view |
 | `thornswoodStaffTools` | staff-tools.ts | no form id | order |
 | `thornswoodStaffVisible` | staff-tools.ts | no form id | order |

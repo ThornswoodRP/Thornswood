@@ -8,18 +8,22 @@ the plugins instead of typed from the game.
     python scripts/dev/List-CellRefs.py --data <Data> --cell 1380e:Skyrim.esm --cell 13810:Skyrim.esm
     python scripts/dev/List-CellRefs.py --data <Data> --bases "(?i)desk"
     python scripts/dev/List-CellRefs.py --data <Data> --near 1a26f:Skyrim.esm,29255,-1992,2500
+    python scripts/dev/List-CellRefs.py --data <Data> --beside CommonWritingChair*,200
     pwsh scripts/mods/Run-OnBox.ps1 scripts/dev/List-CellRefs.py --data '{data}' --cell 1380e:Skyrim.esm
     pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellRefs -Near 1a26f:Skyrim.esm,29255,-1992,2500'
+    pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellRefs -Beside CommonWritingChair*,200'
 
 WHY (#1387). Patrick, 22 October 2026, A: College study is taken at a study
 desk in the College halls. Where a desk can stand in each hall, and which
 desk mesh the game has, are in the plugins, not in this repository: this is
 the measurement the desk's placement starts from. The load order is the one
-the commit records, records/load-order.json, which the servers run (#5191),
-and each plugin is found the way Build-StationSites.py finds it
-(own_plugins.plugin_path: Thornswood's own plugins from game/content). It
-was game/data/last-plugin.json's until #7483: that file is built content,
-out of git since #5191, so on the box, where the gate's List-GameData runs
+--plugins lists, which is the server's own when the gate's List-GameData runs
+this: a server runs the order of its last release, and main's record can
+already be another (#9912). Without --plugins it is the one the commit
+records, records/load-order.json (#5191). Each plugin is found the way
+Build-StationSites.py finds it (own_plugins.plugin_path: Thornswood's own
+plugins from game/content). The order was game/data/last-plugin.json's until
+#7483: that file is built content, out of git since #5191, so on the box, where the gate's List-GameData runs
 this from a commit, it was not there and the lister stopped on
 FileNotFoundError.
 
@@ -46,14 +50,36 @@ memory: off from the start, waiting on a parent, or kept by the server.
 names: --near 138ce:Skyrim.esm,0,0,9999 lists all of Morthal's inn. A
 locked reference prints "lock" (its level and key) and an owned one
 "owner" (#9508), so the chests a tester found shut can be named.
+What works a reference is printed too (#9928), so a way through a dungeon
+can be followed from the records: "activatedBy", the references whose
+activation activates it, each with its delay in seconds; "links", the
+references it is linked to, each with its keyword or null; and "scripts",
+the scripts put on this placement with the values given there. The scripts
+of its base are the Records lister's.
+A plugin whose name has spaces is written with _ for each on the deploy
+gate's line, which splits on spaces (#9547): --near
+23cd0:Populated_Cities_Towns_Villages_Legendary.esp,0,0,9999 is the cellar
+that plugin adds under Falkreath's inn.
 A reference a later plugin deletes bare, with no base or place of its own,
 keeps the ones the plugin before gave it, and "placedBy" names that plugin,
 so a deleted fire is listed as deleted instead of missing.
+
+--beside <edid pattern>,<reach> (#4672) asks how Skyrim itself stands one
+thing beside another: every placed reference, indoors or out, whose base's
+EDID matches the pattern (* for any run of letters, digits or _), and every
+reference standing within <reach> units of it in the same cell, or the same
+worldspace outdoors. Each neighbour's line also gives "inFrame": where it
+stands in the matched reference's own frame (x right, y the way it faces, z
+up) and its turn from it in degrees, so a placement copies Skyrim's own
+spacing instead of a guess. The Mage's writing desk is a writing chair at a
+desk, and how far Skyrim sets its writing chairs from their desks is
+measured here.
 """
 import argparse
 import importlib.util
 import io
 import json
+import math
 import os
 import re
 import struct
@@ -77,33 +103,56 @@ DELETED, DISABLED = 0x20, 0x800
 # the game's own on each machine, and the server never sends it.
 SERVER_TYPES = {'NPC_', 'FURN', 'ACTI', 'DOOR', 'CONT', 'FLOR', 'TREE', 'ALCH', 'AMMO', 'ARMO', 'BOOK',
                 'INGR', 'KEYM', 'LIGH', 'MISC', 'SCRL', 'SLGM', 'WEAP'}
+BESIDE = re.compile(r'^([A-Za-z0-9_*]{1,64}),([0-9]{1,5})$')
 NEAR = re.compile(r'^([0-9a-fA-F]{1,8}:[^,]+),(-?[0-9]+(?:\.[0-9]+)?),(-?[0-9]+(?:\.[0-9]+)?),([0-9]+)$')
 
 
-def key_of(desc):
+def key_of(desc, names=()):
+    """(plugin, form id) of <hex id>:<plugin>. A plugin's name may carry
+       spaces ("Populated Cities Towns Villages Legendary.esp"), and the deploy
+       gate's line splits on them, so on the gate it is written with _ for
+       each space: a name the load order lacks is read that way when the load
+       order (names) has it so (#9547)."""
     fid, name = desc.split(':', 1)
+    have = {n.lower() for n in names}
+    if have and name.lower() not in have and name.replace('_', ' ').lower() in have:
+        name = name.replace('_', ' ')
     return (name.lower(), int(fid, 16))
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', default=os.environ.get('THORNSWOOD_DATA') or r'C:\Thornswood\Game\Data')
+    ap.add_argument('--plugins', default='', help="the game's plugin list (plugins.txt); the order the commit records without it")
     ap.add_argument('--cell', action='append', default=[], help='an interior cell, as <hex id>:<plugin>')
     ap.add_argument('--bases', default='', help='a regular expression over base records\' EDID')
     ap.add_argument('--near', default='', help='<world hex id>:<plugin>,<x>,<y>,<reach>: references outdoors near a spot')
+    ap.add_argument('--beside', default='', help='<edid pattern>,<reach>: what stands beside each placed reference of those bases')
     args = ap.parse_args()
-    if not args.cell and not args.bases and not args.near:
-        print('Name a --cell, --bases or --near.')
+    if not args.cell and not args.bases and not args.near and not args.beside:
+        print('Name a --cell, --bases, --near or --beside.')
         return 2
+    beside = None
+    if args.beside:
+        m = BESIDE.match(args.beside)
+        if not m:
+            print('STOP. --beside is <edid pattern>,<reach>, as CommonWritingChair*,200')
+            return 2
+        beside = (re.compile('^' + re.escape(m.group(1)).replace('\\*', '[A-Za-z0-9_]*') + '$', re.I),
+                  float(m.group(2)), m.group(1))
     near = None
     if args.near:
         m = NEAR.match(args.near)
         if not m:
             print('STOP. --near is <world hex id>:<plugin>,<x>,<y>,<reach>, as 1a26f:Skyrim.esm,29255,-1992,2500')
             return 2
-        near = (key_of(m.group(1)), float(m.group(2)), float(m.group(3)), float(m.group(4)), m.group(1))
-
-    lo = json.load(io.open(os.path.join(ROOT, 'records', 'load-order.json'), encoding='utf-8'))['loadOrder']
+    if args.plugins:
+        lo = own_plugins.load_order(args.plugins)
+    else:
+        with io.open(os.path.join(ROOT, 'records', 'load-order.json'), encoding='utf-8') as fh:
+            lo = json.load(fh)['loadOrder']
+    if args.near:
+        near = (key_of(m.group(1), lo), float(m.group(2)), float(m.group(3)), float(m.group(4)), m.group(1))
     order = [(own_plugins.plugin_path(args.data, n), n) for n in lo]
     missing = [n for p, n in order if not os.path.isfile(p)]
     if missing:
@@ -117,8 +166,10 @@ def main():
         return 1
     if near:
         list_near(plugins, world, near)
+    if beside:
+        list_beside(plugins, world, beside)
 
-    cells = {key_of(c): c for c in args.cell}
+    cells = {key_of(c, lo): c for c in args.cell}
     for k, c in cells.items():
         if k not in world.cells:
             print('STOP. %s is not a cell in the load order' % c)
@@ -165,10 +216,55 @@ def main():
     return 0
 
 
+def placed_scripts(pl, b):
+    """[(script, [(property, value)])] of a placed reference's VMAD, which has
+    no fragments after its scripts. An object's value is its key; the rest
+    are the values themselves. A property type or an end that is not the
+    game's layout stops the lister, so a misread is never printed."""
+    version, form, count = struct.unpack_from('<hhH', b, 0)
+    at = [6]
+
+    def take(fmt):
+        out = struct.unpack_from('<' + fmt, b, at[0])
+        at[0] += struct.calcsize('<' + fmt)
+        return out if len(out) > 1 else out[0]
+
+    def text():
+        n = take('H')
+        at[0] += n
+        return b[at[0] - n:at[0]].decode('latin-1')
+
+    def thing():
+        fid = take('HhI')[2] if form == 2 else take('IhH')[0]
+        return pl.key(fid) if fid else None
+
+    kinds = {1: thing, 2: text, 3: lambda: take('i'), 4: lambda: round(take('f'), 4), 5: lambda: bool(take('B'))}
+    scripts = []
+    for _ in range(count):
+        name = text()
+        if version >= 4:
+            take('B')
+        values = []
+        for _ in range(take('H')):
+            prop, kind = text(), take('B')
+            if version >= 4:
+                take('B')
+            if kind % 10 not in kinds or kind > 15:
+                raise ValueError('%s has a property of type %d on a placed reference' % (name, kind))
+            read = kinds[kind % 10]
+            values.append((prop, [read() for _ in range(take('I'))] if kind > 10 else read()))
+        scripts.append((name, values))
+    if at[0] != len(b):
+        raise ValueError('a placed reference\'s scripts read to %d of %d bytes' % (at[0], len(b)))
+    return scripts
+
+
 def ref_record(pl, p, size, flags):
-    """NAME, DATA's position, XSCL, XESP (parent, opposite), XLOC (lock) and
-    XOWN (owner) of one REFR or ACHR."""
+    """NAME, DATA's position, XSCL, XESP (parent, opposite), XLOC (lock),
+    XOWN (owner), XAPR (what activates it), XLKR (links) and VMAD (scripts)
+    of one REFR or ACHR."""
     base, pos, scale, parent, opposite, lock, owner = None, None, 1.0, None, False, None, None
+    activated_by, links, vmad = [], [], None
     for t, b in wb.subs(pl.body(p, size, flags)):
         if t == b'NAME':
             base = pl.key(struct.unpack_from('<I', b)[0])
@@ -185,8 +281,17 @@ def ref_record(pl, p, size, flags):
             lock = dict(level=b[0], key=pl.key(key) if key else None)
         elif t == b'XOWN' and len(b) >= 4:
             owner = pl.key(struct.unpack_from('<I', b)[0])
+        elif t == b'XAPR' and len(b) >= 8:
+            activated_by.append((pl.key(struct.unpack_from('<I', b)[0]), round(struct.unpack_from('<f', b, 4)[0], 3)))
+        elif t == b'XLKR' and len(b) >= 4:
+            # A keyword then the reference, or the reference alone.
+            ids = struct.unpack_from('<%dI' % (len(b) // 4), b)
+            links.append((pl.key(ids[0]) if len(ids) > 1 and ids[0] else None, pl.key(ids[min(1, len(ids) - 1)])))
+        elif t == b'VMAD':
+            vmad = b
     return dict(base=base, pos=pos, scale=scale, flags=flags, parent=parent, opposite=opposite,
-                lock=lock, owner=owner, by=pl.name)
+                lock=lock, owner=owner, activated_by=activated_by, links=links,
+                scripts=lambda: placed_scripts(pl, vmad) if vmad else [], by=pl.name)
 
 
 def walk_refs(plugins, keep):
@@ -235,6 +340,18 @@ def describe(world, k, r):
                        'key': world.desc(r['lock']['key']) if r['lock']['key'] else None}
     if r.get('owner'):
         out['owner'] = world.desc(r['owner'])
+    # What works it (#9928).
+    if r.get('activated_by'):
+        out['activatedBy'] = [{'ref': world.desc(k), 'after': delay} for k, delay in r['activated_by']]
+    if r.get('links'):
+        out['links'] = [{'keyword': world.desc(kw) if kw else None, 'ref': world.desc(k)} for kw, k in r['links']]
+    # Read here and not for every reference of the load order, when only a few
+    # are printed.
+    scripts = r['scripts']() if r.get('scripts') else []
+    if scripts:
+        def said(v):
+            return [said(x) for x in v] if isinstance(v, list) else world.desc(v) if isinstance(v, tuple) else v
+        out['scripts'] = {name: {prop: said(v) for prop, v in values} for name, values in scripts}
     return out
 
 
@@ -267,6 +384,53 @@ def list_near(plugins, world, near):
             out['parentRecord'] = describe(world, r['parent'], pr) if pr else 'not in the load order'
         print(json.dumps(out))
     print('%d reference(s) within %d of %s,%s in %s' % (len(refs), reach, x, y, near[4]))
+
+
+def in_frame(centre, pos):
+    """Where pos stands in the frame of a reference at centre: x right, y the
+    way it faces, z up, and its turn from it in degrees. The game turns a
+    reference by its z angle clockwise seen from above, the way
+    Build-StationSites.py reads a placed thing's outline."""
+    a = centre[5]
+    dx, dy = pos[0] - centre[0], pos[1] - centre[1]
+    c, s = math.cos(a), math.sin(a)
+    turn = math.degrees(pos[5] - a) % 360.0
+    return [round(dx * c - dy * s, 1), round(dx * s + dy * c, 1), round(pos[2] - centre[2], 1),
+            round(turn if turn < 180.0 else turn - 360.0, 1)]
+
+
+def list_beside(plugins, world, beside):
+    pat, reach, said = beside
+    bases = {k for k, b in world.bases.items() if pat.match(b[1])}
+    refs = walk_refs(plugins, lambda k, w, r: True)
+    centres = sorted((k for k, r in refs.items()
+                      if r['base'] in bases and r['pos'] and not r['flags'] & DELETED), key=world.desc)
+    for ck in centres:
+        cr = refs[ck]
+        interior = not cr['world']
+        out = describe(world, ck, cr)
+        out['rot'] = [round(math.degrees(v), 1) for v in cr['pos'][3:]]
+        out['where'] = world.desc(cr['cell']) if interior and cr['cell'] else (world.desc(cr['world']) if cr['world'] else None)
+        print(json.dumps({'beside': out}))
+        near = []
+        for k, r in refs.items():
+            if k == ck or not r['pos'] or r['flags'] & DELETED:
+                continue
+            if interior and r['cell'] != cr['cell']:
+                continue
+            if not interior and r['world'] != cr['world']:
+                continue
+            d = math.hypot(r['pos'][0] - cr['pos'][0], r['pos'][1] - cr['pos'][1])
+            if d <= reach:
+                near.append((d, k, r))
+        for d, k, r in sorted(near, key=lambda t: t[0]):
+            b = world.bases.get(r['base']) if r['base'] else None
+            line = describe(world, k, r)
+            line['bounds'] = list(b[2]) if b and b[2] else None
+            line['away'] = round(d)
+            line['inFrame'] = in_frame(cr['pos'], r['pos'])
+            print(json.dumps(line))
+    print('%d placed reference(s) of %s, with what stands within %d of each' % (len(centres), said, reach))
 
 
 if __name__ == '__main__':

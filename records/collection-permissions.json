@@ -2,7 +2,7 @@
   "version": 1,
   "builtBy": "scripts/release/collection-permissions.js update",
   "collection": "7essxf",
-  "revision": 16,
+  "revision": 18,
   "mods": [
     {
       "modId": 198,
@@ -522,6 +522,32 @@
           "Author's notes (summary)": "Translations are fine if they include only the translated ESP and give credit. Authors may make patches for their own mods that require JK's Skyrim as a master, and are asked to post a comment saying so. Other requests go to the author."
         },
         "version": "1.7"
+      }
+    },
+    {
+      "modId": 7900,
+      "name": "Hunterborn SE",
+      "author": "unuroboros",
+      "files": [
+        {
+          "fileId": 24181,
+          "name": "Hunterborn",
+          "version": "1.6.2"
+        }
+      ],
+      "plugins": [
+        "Hunterborn.esp"
+      ],
+      "page": "https://www.nexusmods.com/skyrimspecialedition/mods/7900?tab=description",
+      "reading": {
+        "read": "2026-12-20",
+        "by": "Patrick, pasted from the page on the report page (q-9569-perm-hunterborn), #9569",
+        "collections": "not stated",
+        "terms": {
+          "Author's instructions": "Modder's Will: If I ever disappear and fail to respond to three consecutive PM's or mails over a period of three months, all rights to this mod revert to the Nexus community and you may all do as you see fit - update it, delete it, fix it, change it, republish it, go nuts.",
+          "File credits": "This author has not credited anyone else in this file"
+        },
+        "version": "1.6.2"
       }
     },
     {
@@ -1636,6 +1662,42 @@
       }
     },
     {
+      "modId": 42929,
+      "name": "Bowgasm SE",
+      "author": "Nicoroshi",
+      "files": [
+        {
+          "fileId": 172477,
+          "name": "Bowgasm SE",
+          "version": "1.1"
+        }
+      ],
+      "plugins": [
+        "Bowgasm.esp"
+      ],
+      "page": "https://www.nexusmods.com/skyrimspecialedition/mods/42929?tab=description",
+      "reading": {
+        "read": "2026-12-20",
+        "by": "Patrick, pasted from the page on the report page (q-9569-perm-bowgasm), #9569",
+        "collections": "not stated",
+        "terms": {
+          "Other user's assets": "All the assets in this file belong to the author, or are from free-to-use modder's resources",
+          "Upload permission": "You are not allowed to upload this file to other sites under any circumstances",
+          "Modification permission": "You must get permission from me before you are allowed to modify my files to improve it",
+          "Conversion permission": "You are not allowed to convert this file to work on other games under any circumstances",
+          "Asset use permission": "You must get permission from me before you are allowed to use any of the assets in this file",
+          "Asset use permission in mods/files that are being sold": "You are not allowed to use assets from this file in any mods/files that are being sold, for money, on Steam Workshop or other platforms",
+          "Asset use permission in mods/files that earn donation points": "You are not allowed to earn Donation Points for your mods if they use my assets",
+          "AI Modification & Training permission": "You must ask me before modifying my files through the use of generative AI, or using my files in the training of generative AI models.",
+          "Forks/Parallel versions permission": "You must ask me before using my files to create forks/parallel versions. This applies to 'unofficial' versions, upgrades, updates, and other alternative versions, including mods produced with generative AI.",
+          "Author notes": "None without written permission from me first. I can be reached via PM on the Nexus. Just ask",
+          "File credits": "This author has not credited anyone else in this file"
+        },
+        "version": "1.1",
+        "ruling": "Patrick, 27 Oct 2026 (card q-3649-no-upload-lines, A): a line against uploading or redistributing the files does not keep a mod out of the collection, which hands out no file of the author's; each person downloads it from the author's own page. The collection uses Bowgasm.esp as it is: the Bowyer's recipes for its bows are records of our own content plugin, which change no file of the author's."
+      }
+    },
+    {
       "modId": 42990,
       "name": "Capital Windhelm Expansion",
       "author": "Surjamte",
@@ -2060,6 +2122,11 @@
       "name": "Crash Logger SSE AE VR - PDB support",
       "author": "alandtse",
       "files": [
+        {
+          "fileId": 852843,
+          "name": "Skyrim PDBs",
+          "version": "2026.12.08"
+        },
         {
           "fileId": 857043,
           "name": "CrashLogger",

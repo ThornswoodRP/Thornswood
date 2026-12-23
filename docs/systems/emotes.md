@@ -1,7 +1,7 @@
 # Emotes
 
 The wheel of animations. G opens it and G closes it. It does not open
-in the creation hall. You are picking a face, not waving.
+in the creation cellar. You are picking a face, not waving.
 
 The wheel has sixteen quick slots on two rings. Click a slot to play it,
 or press a number 1 to 8 for the inner ring, Shift and that number for
@@ -14,6 +14,12 @@ an emote on a slot, open the wheel, click that slot's number beside
 the list, then click the name. The sixteen are remembered on the machine. The inner ring starts with
 Wave, Bow, Laugh, Point, Pray, Dance, Lute and Drink. The outer ring starts
 with Sit, Salute, Cheer, Kneel, Read, Eat, Sing and Applaud.
+
+Wave is also a lesser power that every character holds, so it can go
+on the Q menu like any power and on one of those favourites keys.
+Casting it plays Wave the way the wheel does, and it does nothing
+else. Which other emotes become powers is each person's pick, once
+this one has been seen in the game (Patrick, 22 Oct).
 
 On the right is every emote, in alphabetical order, and a search.
 Tab moves to the search, then through the slot buttons and the names;

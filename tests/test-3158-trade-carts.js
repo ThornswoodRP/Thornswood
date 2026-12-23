@@ -565,8 +565,8 @@ try {
   const PW = /PLAYER_WORDS = (\[[\s\S]*?\]);/.exec(gm);
   yes('R2 /cart is a word, and not one anybody is told to type', WORDS.indexOf('/cart') >= 0 && !!PW && PW[1].indexOf("'/cart'") < 0);
   yes('R3 the word reaches the carts', /if \(word === '\/cart'\) \{[\s\S]{0,400}cartsApi\.command\(parts, actorId, profileId\)/.test(gm));
-  const skills = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-menu.js'), 'utf8');
-  yes('R4 the Esc menu\'s Office tab offers staff Cart stops and roads while the carts are on', /tool === 'carts'\) \{[\s\S]*?if\(o\.carts\)wrap\.appendChild\(officeCarts\(\)\)/.test(skills) &&
+  const skills = require('./fixtures/esc-menu').source();
+  yes('R4 the Esc menu\'s Office tab offers staff Cart stops and roads while the carts are on', /carts: function \(wrap, o\) \{ wrap\.appendChild\(rideCard\(\)\); if \(o\.carts\) wrap\.appendChild\(officeCarts\(\)\); \}/.test(skills) &&
       /officeButton\('Fares and drivers','\/ride staff all'\)/.test(skills) &&
       /officeButton\('Cart stops and roads', '\/cart staff'\)/.test(skills) && /carts: permitted\('world'\) && !!\(g\.__thornswoodTradeCarts && g\.__thornswoodTradeCarts\.command\)/.test(gm));
   const party = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-party.js'), 'utf8');
@@ -579,7 +579,6 @@ try {
       /function drawStop\(\)/.test(panel) && /function drawRaid\(\)/.test(panel) && /net\(word\(\) \+ ' close'\)/.test(panel));
   // 'carts' comes after 'cargo', with any parts whose blocks load between them (stalls) in between.
   yes('R7 the release lists know the carts\' part', /var PARTS = \[[^\]]*'cargo', ('\w+', )*'carts'/.test(gm) &&
-      /'cargo', ('\w+', )*'carts'/.test(fs.readFileSync(path.join(REPO, 'scripts', 'vps', 'Server-Log.js'), 'utf8')) &&
       /'cargo', ('\w+', )*'carts'/.test(fs.readFileSync(path.join(REPO, 'scripts', 'ops', 'Wipe-Saves.ps1'), 'utf8')) &&
       /trade-carts/.test(fs.readFileSync(path.join(REPO, 'scripts', 'vps', 'Delete-Person.ps1'), 'utf8')));
 

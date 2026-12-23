@@ -22,7 +22,21 @@
     4. with a build of this checkout's own inputs laid, it rebuilds nothing
        and says SAME KEY;
     5. a step that fails stops it with the step's words and exit 1, and with
-       no build laid it stops and says how to lay one.
+       no build laid it stops and says how to lay one;
+    6. when this checkout changed a source of a game step since the build's
+       commit, a runner step that reads that game step's table is left as
+       the build's (LEFT, naming the table, the game step and the source),
+       so is a runner step reading what the left one writes, both are
+       recorded under "left", and the steps that read no such table are
+       still rebuilt (PR 9606: Build-MerchantTables.js over the box's
+       merchant-retrievals.json of the old merchant-roster.json); a build
+       commit git does not have stops it;
+    7. the inputs that leave a harness's tables stale (the gate's pick,
+       Get-ThornswoodStaleInputs) hold no source that only rebuilt steps
+       read, and hold the source of a game step and of each left step;
+    8. on this checkout, a change to a gamemode part no game step names
+       leaves no table stale (#9804 changed one, and every scenario harness
+       was left out of its merge, #9824), and one to a part a game step names does.
 
   Writes only under its own folder in TEMP, which it removes. Exit 1 when
   any check fails.
@@ -83,6 +97,15 @@ $fx = @{ steps = @(
 $got = @((Get-ThornswoodRunnerSteps $fx) | ForEach-Object { [string]$_['tool'] })
 Check "a fixture chain keeps the free step and the one reading a game step's table, in order ($($got -join ', '))" (($got -join '|') -ceq 'scripts/mods/Free.js|scripts/mods/Late.js')
 
+# 8. This checkout's chain: the parts of the gamemode the game steps name.
+$under = { param([string]$P, [string[]]$In) [bool]@($In | Where-Object { $P -ceq $_ -or $P.StartsWith($_ + '/') }).Count }
+$here = Get-ThornswoodStaleInputs $root 'scripts/mods/Add-ContentRecords.py' 'HEAD'
+Check 'a change to game/gamemode/map-calendar.ts leaves no table of the build stale' (-not (& $under 'game/gamemode/map-calendar.ts' $here))
+Check 'though it is an input of the build, for the steps the runner runs' (& $under 'game/gamemode/map-calendar.ts' (Get-ThornswoodContentPaths -Repo $root -Tool 'scripts/mods/Add-ContentRecords.py').Paths)
+Check 'a change to game/gamemode/header.ts does, for the recipe table reads it' (& $under 'game/gamemode/header.ts' $here)
+$whole = @(@($chain['steps']) | Where-Object { ($_['data'] -or $_['plugins']) -and @($_['uses']) -ccontains 'game/gamemode' } | ForEach-Object { [string]$_['tool'] })
+Check "no step that needs the game reads all of game/gamemode ($($whole -join ', '))" ($whole.Count -eq 0)
+
 # 3 to 5. A repository of its own.
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('test-9629-' + [Guid]::NewGuid().ToString('N').Substring(0, 10))
 try {
@@ -92,7 +115,9 @@ try {
     $steps = @(
         [ordered]@{ tool = 'scripts/mods/Rows.js'; reads = @('game/rows-source.json'); writes = @('game/tables/ROWS.json') },
         [ordered]@{ tool = 'scripts/mods/Fed.js'; reads = @('game/rows-source.json'); writes = @('game/tables/FED.json') },
-        [ordered]@{ tool = 'scripts/mods/Game.py'; data = $true; reads = @('game/tables/FED.json'); writes = @('game/tables/GAME.json') }
+        [ordered]@{ tool = 'scripts/mods/Game.py'; data = $true; reads = @('game/tables/FED.json', 'game/game-source.json'); writes = @('game/tables/GAME.json') },
+        [ordered]@{ tool = 'scripts/mods/Late.js'; reads = @('game/tables/GAME.json'); writes = @('game/tables/LATE.json') },
+        [ordered]@{ tool = 'scripts/mods/Later.js'; reads = @('game/tables/LATE.json'); writes = @('game/tables/LATER.json') }
     )
     Put (Join-Path $repo 'scripts/mods/content-tables.json') ((@{ steps = $steps } | ConvertTo-Json -Depth 5) + "`n")
     Put (Join-Path $repo 'scripts/mods/Rows.js') @'
@@ -108,16 +133,19 @@ if (process.env.TEST_9629_FAIL) {
 '@
     Put (Join-Path $repo 'scripts/mods/Fed.js') "require('fs').writeFileSync('ran-fed', 'yes');`n"
     Put (Join-Path $repo 'scripts/mods/Game.py') "raise SystemExit('the game step ran')`n"
+    Put (Join-Path $repo 'scripts/mods/Late.js') "require('fs').writeFileSync('ran-late', 'yes');`n"
+    Put (Join-Path $repo 'scripts/mods/Later.js') "require('fs').writeFileSync('ran-later', 'yes');`n"
+    Put (Join-Path $repo 'game/game-source.json') '{"game":"old"}'
     Put (Join-Path $repo 'game/rows-source.json') '{"rows":["new"]}'
-    Put (Join-Path $repo '.gitignore') "temp/`ngame/tables/`nran-fed`n"
+    Put (Join-Path $repo '.gitignore') "temp/`ngame/tables/`nran-fed`nran-late`nran-later`n"
     $null = TGit $repo @('add', '-A')
     $null = TGit $repo @('commit', '-q', '-m', 'fixture')
     $sha = (TGit $repo @('rev-parse', 'HEAD'))[0]
     $rows = Join-Path $repo 'game/tables/ROWS.json'
     $laidAt = Join-Path $repo 'temp/content-laid.json'
-    function Lay([string]$Key) {
+    function Lay([string]$Key, [string]$Commit = $sha) {
         Put $rows "[`"old`"]`n"
-        Put $laidAt (([ordered]@{ server = 'dev'; key = $Key; commit = $sha; from = 'test'; files = [ordered]@{ 'game/tables/ROWS.json' = 'x' } } | ConvertTo-Json -Depth 5) + "`n")
+        Put $laidAt (([ordered]@{ server = 'dev'; key = $Key; commit = $Commit; from = 'test'; files = [ordered]@{ 'game/tables/ROWS.json' = 'x' } } | ConvertTo-Json -Depth 5) + "`n")
     }
 
     Lay ('a' * 64)
@@ -129,7 +157,7 @@ if (process.env.TEST_9629_FAIL) {
     Check 'the step whose table a game step reads does not run' (-not (Test-Path -LiteralPath (Join-Path $repo 'ran-fed')))
     Check 'the game step does not run' ($r.Text -notmatch 'the game step ran')
     $rec = [IO.File]::ReadAllText($laidAt) | ConvertFrom-Json -AsHashtable
-    Check 'temp/content-laid.json records what was rebuilt' ($rec['rebuilt'] -is [Collections.IDictionary] -and (@($rec['rebuilt']['scripts/mods/Rows.js']) -join ',') -ceq 'game/tables/ROWS.json' -and $rec['rebuilt'].Count -eq 1)
+    Check 'temp/content-laid.json records what was rebuilt' ($rec['rebuilt'] -is [Collections.IDictionary] -and (@($rec['rebuilt']['scripts/mods/Rows.js']) -join ',') -ceq 'game/tables/ROWS.json' -and $rec['rebuilt'].Count -eq 3 -and -not $rec.Contains('left'))
     Check 'and keeps what was laid' ($rec['key'] -ceq ('a' * 64) -and $rec['files'].Contains('game/tables/ROWS.json'))
     $r = Run $repo
     Check "run again, it says the table is the same as the build's" ($r.Code -eq 0 -and $r.Text -match "REBUILT scripts/mods/Rows\.js: the same as the build's")
@@ -150,6 +178,33 @@ if (process.env.TEST_9629_FAIL) {
     Remove-Item -LiteralPath $laidAt
     $r = Run $repo
     Check 'with no build laid it ends 1 and says how to lay one' ($r.Code -eq 1 -and $r.Text -match 'STOP\. no content build is laid' -and $r.Text -match 'Get-ContentBuild\.ps1 -Newest')
+
+    # 6. A source of the game step changed since the build's commit.
+    Put (Join-Path $repo 'game/game-source.json') '{"game":"new"}'
+    Put (Join-Path $repo 'game/rows-source.json') '{"rows":["newer"]}'
+    $null = TGit $repo @('commit', '-q', '-am', 'change a game source and a runner source')
+    foreach ($m in @('ran-late', 'ran-later')) { if (Test-Path -LiteralPath (Join-Path $repo $m)) { Remove-Item -LiteralPath (Join-Path $repo $m) } }
+    Lay ('c' * 64) $sha
+    $r = Run $repo
+    Check "with a game step's source changed since the build it still ends 0 (it ended $($r.Code))" ($r.Code -eq 0)
+    Check 'the step reading nothing of the game is rebuilt from the new source' ([IO.File]::ReadAllText($rows).Trim() -ceq '["newer"]')
+    Check 'the step reading the game step''s table is LEFT, naming the table, the game step and the source' ($r.Text -match 'LEFT scripts/mods/Late\.js: it reads game/tables/GAME\.json, which scripts/mods/Game\.py builds on the box from game/game-source\.json')
+    Check 'and so is the step reading what the left one writes' ($r.Text -match 'LEFT scripts/mods/Later\.js: it reads game/tables/LATE\.json, which scripts/mods/Late\.js was left to build from')
+    Check 'neither left step ran' (-not (Test-Path -LiteralPath (Join-Path $repo 'ran-late')) -and -not (Test-Path -LiteralPath (Join-Path $repo 'ran-later')))
+    $rec = [IO.File]::ReadAllText($laidAt) | ConvertFrom-Json -AsHashtable
+    Check 'temp/content-laid.json records both under "left" and only the free step as rebuilt' ($rec['left'] -is [Collections.IDictionary] -and $rec['left'].Count -eq 2 -and $rec['left'].Contains('scripts/mods/Late.js') -and $rec['rebuilt'].Count -eq 1 -and $rec['rebuilt'].Contains('scripts/mods/Rows.js'))
+
+    # 7. What the gate's pick counts as stale, over the same commits.
+    $in = Get-ThornswoodStaleInputs $repo '' $sha
+    Check 'a source only a rebuilt step reads leaves nothing stale' ($in -cnotcontains 'game/tables/ROWS.json' -and $in -ccontains 'game/rows-source.json')
+    Check 'the game step''s source does, and what the left steps read' ($in -ccontains 'game/game-source.json' -and $in -ccontains 'game/tables/GAME.json' -and $in -ccontains 'game/tables/LATE.json')
+    $said = ''
+    try { $null = Get-ThornswoodStaleInputs $repo '' ('0' * 40) } catch { $said = $_.Exception.Message }
+    Check 'and a build commit git does not have stops the pick' ($said -match "git could not compare the build's commit")
+
+    Lay ('d' * 64) ('0' * 40)
+    $r = Run $repo
+    Check 'a build commit git does not have stops it with exit 1, saying so' ($r.Code -eq 1 -and $r.Text -match "STOP\. git could not compare the build's commit")
 } catch {
     Check ('the fixture runs: ' + $_.Exception.Message) $false
 } finally {

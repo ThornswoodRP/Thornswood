@@ -272,6 +272,25 @@ const COMMAND_CAP = 200;
 const COMMAND_REFUSED_EVERY_MS = 10000;
 
 /*
+  AND ONE CONNECTION HOLDS AT MOST ITS SHARE OF IT (#4528).
+
+  The cap was the queue's only limit, so one connection sending slash lines
+  faster than the game server takes them filled all two hundred places, and
+  then every other person's commands and plugin reports were refused for as
+  long as it kept sending. Now a connection with COMMAND_SHARE lines still
+  waiting has its own next one refused, and it is told, so a flood stops at
+  that connection and the rest of the queue stays open to everybody else.
+
+  Twenty is far past what anybody queues: the gamemode takes the queue every
+  second and a half and acknowledges what it ran, and the plugins report a
+  swing once or twice a second, so a person rarely has more than three or
+  four waiting. Only a stopped game server lets one person's lines pile up,
+  and then twenty of them is plenty to run once it is back. It takes ten
+  connections at their share to fill the queue to its cap.
+*/
+const COMMAND_SHARE = 20;
+
+/*
   HOW LONG ONE LINE MAY BE (#2554). A line said to the room is cut at 400
   characters, the cap it always had. A slash line for the game server may be
   longer: the notice board's Make a post sends a title of up to 60
@@ -675,12 +694,14 @@ const PLUGIN_REPORTS = [
   /^\/burn [01]$/,
   /^\/chopped$/,
   /^\/rest (?:bed|sit|up)$/,
-  /^\/tspicks \d+$/,
   // A map marker the game found, by its desc (#9059).
   /^\/mapfound [0-9a-f]+:[^\s:][^:]*\.es[pml]$/i,
   // Favourites marked or taken off in a menu, each desc URI encoded (#9059).
   /^\/favs(?: [+-][0-9a-f]+%3A[A-Za-z0-9%._~!*'()-]+)+$/,
   /^\/furniture look$/,
+  // The rod is in the water, and how the catch game was held (#9809): the
+  // plugin's and the fishing page's own. Cast again and Close are pressed.
+  /^\/fishing (?:cast [0-9a-f]+|finish [0-9a-f]+ \d+-[0-9a-f]+)$/,
   // The door under the crosshair, asked about on a look (#6980), as a crop is.
   /^\/doorlook [0-9a-f]+$/,
   // The chest under the crosshair, asked about on a look the same way (#7471).
@@ -2031,15 +2052,74 @@ function cleanMode(v) {
   carries voice (#1925, over roster).
 */
 const SDP_TYPES = ['offer', 'answer', 'pranswer'];
+
+/*
+  AND HOW MUCH OF IT, HOW FAST (#4532).
+
+  Signalling was passed on at any size up to the one-megabyte frame and at
+  any rate, and everything sent to a page waits in that page's own queue.
+  So one connection could aim a burst of near-megabyte offers at one person
+  and fill their queue past QUEUE_CEILING, and the service closed the
+  person who was sent them, voice or the game's chat socket, while the one
+  sending stayed. Now the limits are on the sender:
+
+  An offer or answer may be SIGNAL_SDP_CHARS long. A real one, audio only,
+  is two to six thousand characters from a browser or the launcher, so
+  32,768 leaves room for every candidate written into it. A candidate line
+  may be SIGNAL_CANDIDATE_CHARS; a real one is about two hundred. One past
+  either goes nowhere.
+
+  And what one profile's connections pass on comes out of one allowance
+  (bucketFor, as the chat limit does, so a reconnect finds the one it left),
+  counted in SIGNAL_UNIT bytes: SIGNAL_BURST units (512 KB) at once, then
+  one every SIGNAL_REFILL_MS (about 32 KB a second). Joining a room of
+  sixty in reach is about sixty offers of a few kilobytes and a few
+  candidates each, some 400 KB, inside the burst. The burst is half of
+  QUEUE_CEILING, and the most one position message can be is about 200 KB,
+  so one sender can no longer fill anybody's queue. Past it, the sender's
+  signalling goes nowhere until the allowance comes back, and the service
+  log says so once for each time it runs out.
+*/
+const SIGNAL_SDP_CHARS = 32768;
+const SIGNAL_CANDIDATE_CHARS = 1024;
+const SIGNAL_UNIT = 512;
+// Settable like the chat limit, and for the same reason. voice/tests/
+// test-backpressure.js sets it high to reach QUEUE_CEILING from one sender,
+// which is what it measures; test-4532-signal-flood.js holds this one.
+const SIGNAL_BURST = Number(process.env.THORNSWOOD_SIGNAL_BURST) || 1024;
+const SIGNAL_REFILL_MS = 16;
+const signalLimit = limiter(SIGNAL_BURST, SIGNAL_REFILL_MS);
+
+/* Whether this signalling message, cost units of it, may go. */
+function signalAllow(me, peerId, cost, now) {
+  const b = bucketFor(signalLimit, me, now);
+  if (b.tokens >= cost) {
+    b.tokens -= cost;
+    me.signalSlowed = false;
+    return true;
+  }
+  if (!me.signalSlowed) {
+    me.signalSlowed = true;
+    console.log('[voice] held back signalling from peer ' + peerId + ' (profile ' + me.profileId + '): more than ' +
+                (SIGNAL_BURST * SIGNAL_UNIT / 1024) + ' KB at once, or more than ' + SIGNAL_UNIT +
+                ' bytes every ' + SIGNAL_REFILL_MS + 'ms');
+  }
+  return false;
+}
+
 function signal(msg) {
   const to = pageNumber(msg.to);
   if (msg.t === 'sdp') {
     const d = msg.sdp;
     if (!d || typeof d !== 'object' || SDP_TYPES.indexOf(d.type) === -1 || typeof d.sdp !== 'string') return null;
+    if (d.sdp.length > SIGNAL_SDP_CHARS) return null;
     return { t: 'sdp', to: to, sdp: { type: d.type, sdp: d.sdp } };
   }
   const c = msg.candidate;
   if (!c || typeof c !== 'object' || typeof c.candidate !== 'string') return null;
+  if (c.candidate.length > SIGNAL_CANDIDATE_CHARS) return null;
+  if (typeof c.sdpMid === 'string' && c.sdpMid.length > 64) return null;
+  if (typeof c.usernameFragment === 'string' && c.usernameFragment.length > 256) return null;
   const out = { candidate: c.candidate };
   if (typeof c.sdpMid === 'string' || c.sdpMid === null) out.sdpMid = c.sdpMid;
   if (Number.isInteger(c.sdpMLineIndex) || c.sdpMLineIndex === null) out.sdpMLineIndex = c.sdpMLineIndex;
@@ -3581,7 +3661,8 @@ server.on('upgrade', (req, socket, head) => {
   const ws = new Sock(socket);
   holdFor(proven);
   let myId = 0;
-  // When this connection was last told the command queue is full.
+  // When this connection was last told its command was refused, for a full
+  // queue or for its own share of it.
   let refusedAt = 0;
 
   // Audio, only while forwarding is on (#4665), and only after the join:
@@ -3641,6 +3722,10 @@ server.on('upgrade', (req, socket, head) => {
       if (!hears(me, to) || !hears(to, me)) return;
       const out = signal(msg);
       if (!out) return;
+      // On the sender's allowance, before anything reaches the other's
+      // queue. See AND HOW MUCH OF IT, HOW FAST.
+      const cost = Math.max(1, Math.ceil(JSON.stringify(out).length / SIGNAL_UNIT));
+      if (!signalAllow(me, myId, cost, Date.now())) return;
       out.from = myId;
       to.ws.send(out);
       return;
@@ -3869,6 +3954,24 @@ server.on('upgrade', (req, socket, head) => {
         // sending into a full queue wrote a log line for every one; the
         // service log says the queue is full, at most once in
         // COMMAND_REFUSED_EVERY_MS.
+        // A connection at its share is refused before the cap is asked, so
+        // a flood is refused at the connection sending it. See the note
+        // over COMMAND_SHARE.
+        let mine = 0;
+        for (const c of commands) { if (c.conn === ws) mine++; }
+        if (mine >= COMMAND_SHARE) {
+          const now = Date.now();
+          if (now - refusedAt >= COMMAND_REFUSED_EVERY_MS) {
+            refusedAt = now;
+            console.log('[voice] a connection already has ' + COMMAND_SHARE + ' commands waiting, so a command from profile ' +
+                        (me ? me.profileId : 0) + ' was refused and they were told');
+            ws.send({ t: 'chat', from: 0, profileId: 0, name: 'Thornswood',
+                      text: 'You have sent commands faster than the server can take them, so that one was not run. ' +
+                            'The ones before it are still waiting.',
+                      at: now });
+          }
+          return;
+        }
         if (commands.length >= COMMAND_CAP) {
           const now = Date.now();
           if (now - refusedAt >= COMMAND_REFUSED_EVERY_MS) {
@@ -3905,7 +4008,10 @@ server.on('upgrade', (req, socket, head) => {
           at: Date.now(),
           offers: 0,
           proven: !!(me && me.proven),
-          reportChat: /^\/report(?:\s|$)/i.test(text)&&me&&me.proven ? recentReportChat(me,Date.now()) : undefined
+          reportChat: /^\/report(?:\s|$)/i.test(text)&&me&&me.proven ? recentReportChat(me,Date.now()) : undefined,
+          // Whose share it counts against. Never handed out: commandOut
+          // names what the gamemode gets.
+          conn: ws
         });
         return;
       }

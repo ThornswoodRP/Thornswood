@@ -10,7 +10,7 @@
   content build"). GitHub's runner has no game data, so it takes them from
   there.
 
-      pwsh scripts/release/Get-ContentBuild.ps1 [-Ask]
+      pwsh scripts/release/Get-ContentBuild.ps1 [-Ask [-Hotfix]]
       pwsh scripts/release/Get-ContentBuild.ps1 -Take
 
   FIND (the default). Works out the key of this checkout's commit
@@ -19,7 +19,16 @@
   KEY <key>, then FOUND <tag> or MISSING. With -Ask, a missing build makes a
   Deployment to Content asking the agent for it; its status starts the
   merge release again (merge-release.yml, on deployment_status). Writes
-  key= and found=yes|no to -Output (the step's GITHUB_OUTPUT).
+  key= and found=yes|no to -Output (the step's GITHUB_OUTPUT), and asked= with
+  the Deployment it made.
+
+  With -Hotfix the commit is a hotfix's (hotfix.yml, #9810), which is on no
+  branch: the Deployment says so, the box builds that commit and no other
+  (Build-ContentOnBox.ps1, A HOTFIX), and its status starts no merge release;
+  hotfix.yml waits on it itself. That build is on a draft of its own,
+  content-hotfix-<server>-<key>, so no merge's release takes it. FIND and TAKE
+  with -Hotfix read main's draft of the key first, since a fix that changes no
+  content input has the live build's key, then the hotfix's.
 
   TAKE. Downloads the draft's two files, holds content-build.json to the key
   and the server, and every file in the zip to the sha256 it names (none
@@ -52,6 +61,17 @@
   step, never this script's: .github/actions/lay-content runs -Newest -Find,
   which names the newest kept build and writes artifact= and run= to -Output,
   then actions/download-artifact takes it, and -Newest -ArtifactDir lays it.
+  -Find asks GitHub nothing (#8283): -Builds is the repository variable
+  CONTENT_<SERVER>_NEWEST, the 50 newest builds the merge releases kept,
+  newest first, each with the commit it was built of (Set-NewestContent.ps1
+  writes it), which a job receives with its own start. Until #8283 -Find
+  listed the artifacts in the middle of the check, and one HTTP 502 on that
+  list (26 Nov and 7 Dec 2026) stopped the check and the merge queue dropped
+  its pull request. Only a merge release on main writes the variable, with
+  the pin robot's token, so its builds need no WHOSE BUILD check, and the
+  history check below is git's alone: the job checks out the whole history
+  (fetch-depth: 0), and -Find stops in a shallow checkout rather than ask
+  GitHub to compare.
   On 16 Nov 2026 the script's own single request to GitHub's artifact store
   (an Azure storage account many of GitHub's customers share) was answered
   503 "Egress is over the account limit" twice, while every job that took the
@@ -59,7 +79,7 @@
   refuses to download a build itself; its own download is for a developer's
   or a cloud session's checkout.
 
-      pwsh scripts/release/Get-ContentBuild.ps1 -Newest -Find
+      pwsh scripts/release/Get-ContentBuild.ps1 -Newest -Find -Builds <the variable's value>
 
   -Keep <folder> keeps the two files TAKE took there, for the artifact.
 
@@ -111,9 +131,33 @@
   answers in a full checkout; a shallow one (the gate's pick) asks GitHub to
   compare the two commits. With none, it stops and says to merge main in.
 
+  A MERGE THE QUEUE HOLDS (#6879, Patrick's A). -Queued <commit> names the
+  merge a merge group is testing, which is also -Commit. Its build is the
+  draft of its key, main's (content-<server>-<key>: the same inputs make the
+  same build) or one built for the queue (content-queue-<server>-<key>),
+  and -Ask asks the agent for the queue's, the Deployment's payload naming
+  the merge as "queued": the gate builds it as the box's limited account
+  (Build-ContentOnBox.ps1 -Queued), and the merge release never takes it
+  (merge-release.yml passes over a queued Deployment's status). -Ask writes
+  asked=<the Deployment's id> to -Output for Wait-Deployment.ps1.
+  .github/workflows/queue-content.yml runs these with main's scripts, holds
+  what it took as the artifact content-queue-<server>-<commit>, and the
+  merge group's pick names it with -Newest -Find -Queued <commit>: kept by
+  queue-content.yml of this repository on main, from the queue run's
+  request, waiting for it up to -Minutes. -Newest -ArtifactDir lays it like
+  any build, held with -Queued to the checkout's own key before anything is
+  laid, and stops with the words of the refused.txt that artifact holds
+  instead when the box built nothing: a merge group with no build of its own
+  inputs fails, as a red check does. .github/actions/lay-content does both
+  with its input queued.
+
+      pwsh scripts/release/Get-ContentBuild.ps1 -Newest -Find -Queued <commit> -Minutes 50
+      pwsh scripts/release/Get-ContentBuild.ps1 -Newest -ArtifactDir <folder> -Queued <commit>
+
   A test hands -ArtifactsFile (the list of artifacts) and -RunsFile (the
   runs GitHub would answer for them, each with its head_sha; a shallow
-  checkout's comparison asks gh, which a test stands in for) or
+  checkout's comparison asks gh, which a test stands in for), and with
+  -Find they name what a checkout's -Newest would take from that list, or
   -ArtifactDir (the two files) for
   -Newest, -ReleasesFile (the list of Releases) and -AssetDir (the two
   files) for GitHub, and -DeploymentFile, where -Ask writes what it would
@@ -125,6 +169,7 @@ param(
     [ValidateSet('dev', 'main')][string]$Server = 'dev',
     [switch]$Take,
     [switch]$Ask,
+    [switch]$Hotfix,
     [switch]$Newest,
     [switch]$Find,
     [string]$Keep = '',
@@ -139,7 +184,10 @@ param(
     [string]$RunsFile = '',
     [string]$ArtifactDir = '',
     [string]$BuildKey = '',
-    [string]$Kept = ''
+    [string]$Kept = '',
+    [string]$Queued = '',
+    [int]$Minutes = 0,
+    [string]$Builds = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -151,6 +199,7 @@ if (-not $Repo) { $Repo = (Resolve-Path -LiteralPath (Join-Path $Here '..\..')).
 if (-not $GitHubRepo) { $GitHubRepo = 'ThornswoodRP/Thornswood' }
 
 function Stop-Take([string]$Why) { Write-Host ('::error::' + $Why); Write-Host ('STOP. ' + $Why); exit 1 }
+if ($Queued -and $Queued -cnotmatch '^[0-9a-f]{40}$') { Stop-Take "-Queued names the queued merge's commit, 40 hex, not '$Queued'" }
 function Say-Output([string]$Line) { if ($Output) { Add-Content -LiteralPath $Output -Value $Line } }
 function Get-Sha256Bytes([byte[]]$B) { return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($B)).ToLowerInvariant() }
 
@@ -333,13 +382,16 @@ function Get-ContentRun([string]$Id) {
 # Null when commit -Sha is -Head or behind it, or why it is not (IN THIS
 # CHECKOUT'S HISTORY, above). git says so where it holds both and the whole
 # history between them; a shallow checkout asks GitHub.
-function Get-HistoryRefusal([string]$Sha, [string]$Head) {
+function Get-HistoryRefusal([string]$Sha, [string]$Head, [switch]$GitOnly) {
     if ($Sha -cnotmatch '^[0-9a-f]{40}$') { return 'GitHub names no commit for its run' }
     if ($Sha -ceq $Head) { return $null }
     $short = $Sha.Substring(0, 10) + ' is not in the history of this checkout''s ' + $Head.Substring(0, 10)
     $null = & git -C $Repo merge-base --is-ancestor $Sha $Head 2>$null
     $code = $LASTEXITCODE
     if ($code -eq 0) { return $null }
+    # A whole history holds every ancestor of -Head, so a commit git does not
+    # know (exit 128) is not one of them either.
+    if ($GitOnly) { return "its commit $short" }
     $shallow = ((& git -C $Repo rev-parse --is-shallow-repository 2>$null) -join '') -ceq 'true'
     if ($code -eq 1 -and -not $shallow) { return "its commit $short" }
     # ${Head} in braces: PowerShell reads $Head? as a variable named Head?.
@@ -371,9 +423,86 @@ function Get-NewestContentArtifact {
     Stop-Take "no content-$Server build on main was kept by $($script:MergeReleaseWorkflow) of $GitHubRepo from a push or a Content Deployment's status (merge-release.yml, Keep what was taken)"
 }
 
+# The newest of the builds -Builds names whose commit this checkout's
+# history holds (IN A WORKFLOW and IN THIS CHECKOUT'S HISTORY, above), with
+# git alone: no list, no run, no comparison is asked of GitHub.
+function Get-NamedContentArtifact {
+    $var = 'CONTENT_' + $Server.ToUpperInvariant() + '_NEWEST'
+    $head = (& git -C $Repo rev-parse --verify ($Commit + '^{commit}') 2>$null) -join ''
+    if ($LASTEXITCODE -ne 0 -or $head -cnotmatch '^[0-9a-f]{40}$') { Stop-Take "there is no commit $Commit in $Repo" }
+    if (-not $Builds.Trim()) { Stop-Take "-Builds is empty: the repository variable $var names no build yet, so no merge release on main has named the build it kept (merge-release.yml, name-content)" }
+    $list = $null
+    try { $list = ConvertFrom-Json -InputObject $Builds -AsHashtable -NoEnumerate } catch { $list = $null }
+    if ($list -isnot [Collections.IList] -or -not $list.Count) { Stop-Take "-Builds is not a list of builds, so $var is not what Set-NewestContent.ps1 writes: $Builds" }
+    if (((& git -C $Repo rev-parse --is-shallow-repository 2>$null) -join '') -ceq 'true') {
+        Stop-Take "this checkout is shallow, so git cannot say which build's commit it holds: check out the whole history (actions/checkout with fetch-depth: 0) before .github/actions/lay-content"
+    }
+    $later = 0
+    foreach ($e in $list) {
+        if (-not ($e -is [Collections.IDictionary] -and [string]$e.artifact -cmatch '^[1-9][0-9]{0,18}$' -and [string]$e.run -cmatch '^[1-9][0-9]{0,18}$' -and [string]$e.commit -cmatch '^[0-9a-f]{40}$')) {
+            Stop-Take ("$var holds an entry that is not an artifact, a run and a commit, which Set-NewestContent.ps1 never writes: " + (ConvertTo-Json -InputObject $e -Compress -Depth 3))
+        }
+        $why = Get-HistoryRefusal ([string]$e.commit) $head -GitOnly
+        if (-not $why) { return @{ id = [string]$e.artifact; workflow_run = @{ id = [string]$e.run } } }
+        $later++
+        Write-Host "Passed over artifact $($e.artifact) of run $($e.run): $why."
+    }
+    Stop-Take "every content-$Server build $var names is of a commit this checkout's $($head.Substring(0, 10)) does not hold ($later passed over for that), so none can be read with it: merge main into the branch, or push again, and its build runs on a commit that holds one"
+}
+
+# ---- the box's build of a merge the queue holds (#6879) ----------------------
+$script:QueueContentWorkflow = '.github/workflows/queue-content.yml'
+
+# Null when the run is queue-content.yml's of this repository on main, started
+# by the queue run's request, or why it is not.
+function Get-QueueRunRefusal($Run) {
+    if ($null -eq $Run) { return 'GitHub has no such run' }
+    if ([string]$Run.path -notmatch ('^' + [regex]::Escape($script:QueueContentWorkflow) + '(@|$)')) { return "it is $($Run.path), not $($script:QueueContentWorkflow)" }
+    if ([string]$Run.event -cne 'workflow_run') { return "it ran on $($Run.event), not the queue run's request" }
+    if ([string]$Run.head_branch -cne 'main') { return "it ran on $($Run.head_branch), not main" }
+    if ([string]$Run.repository.full_name -cne $GitHubRepo -or [string]$Run.head_repository.full_name -cne $GitHubRepo) {
+        return "it is a run of $($Run.head_repository.full_name) in $($Run.repository.full_name), not of $GitHubRepo"
+    }
+    return $null
+}
+
+# The artifact content-queue-<server>-<commit> queue-content.yml kept for the
+# merge, the newest; $null while there is none. Each passed over is said.
+function Find-QueuedContentArtifact {
+    $name = "content-queue-$Server-$Queued"
+    $json = if ($ArtifactsFile) { [IO.File]::ReadAllText($ArtifactsFile) } else { (gh api "repos/$GitHubRepo/actions/artifacts?name=$name&per_page=20") -join "`n" }
+    if (-not $ArtifactsFile -and $LASTEXITCODE -ne 0) { Stop-Take "GitHub did not list the artifacts named $name" }
+    $list = @(($json | ConvertFrom-Json).artifacts | Where-Object { -not $_.expired -and [string]$_.name -ceq $name } | Sort-Object { [DateTimeOffset]$_.created_at } -Descending)
+    foreach ($a in $list) {
+        $why = Get-QueueRunRefusal (Get-ContentRun ([string]$a.workflow_run.id))
+        if (-not $why) { return $a }
+        Write-Host "Passed over artifact $($a.id) of run $($a.workflow_run.id): $why."
+    }
+    return $null
+}
+
+if ($Find -and $Queued) {
+    if (-not $Newest -or $Take -or $Ask -or $Kept -or $ArtifactDir -or $Keep -or $BuildKey) { Stop-Take '-Find goes with -Newest alone: it names the newest kept build for actions/download-artifact and lays nothing' }
+    # Waiting for the box: queue-content.yml keeps the artifact once the
+    # build is taken, or once it is refused, so it always comes, and
+    # -Minutes is how long a build may take (Build-Content's own limit).
+    $until = (Get-Date).AddMinutes($Minutes)
+    while ($true) {
+        $a = Find-QueuedContentArtifact
+        if ($a) { break }
+        if ((Get-Date) -ge $until) { Stop-Take "no content-queue-$Server-$Queued after $Minutes minute(s): $($script:QueueContentWorkflow) kept no build of this merge, so its content checks cannot run, and the merge group fails" }
+        Start-Sleep -Seconds 30
+    }
+    Write-Host "QUEUED artifact $($a.id) of run $($a.workflow_run.id)"
+    Say-Output "artifact=$($a.id)"
+    Say-Output "run=$($a.workflow_run.id)"
+    exit 0
+}
+
 if ($Find) {
     if (-not $Newest -or $Take -or $Ask -or $Kept -or $ArtifactDir -or $Keep -or $BuildKey) { Stop-Take '-Find goes with -Newest alone: it names the newest kept build for actions/download-artifact and lays nothing' }
-    $a = Get-NewestContentArtifact
+    if ($Builds -and $ArtifactsFile) { Stop-Take '-Find takes -Builds, or for a test -ArtifactsFile, not both' }
+    $a = if ($ArtifactsFile) { Get-NewestContentArtifact } else { Get-NamedContentArtifact }
     Write-Host "NEWEST artifact $($a.id) of run $($a.workflow_run.id)"
     Say-Output "artifact=$($a.id)"
     Say-Output "run=$($a.workflow_run.id)"
@@ -387,6 +516,13 @@ if ($Newest) {
     if ($LASTEXITCODE -ne 0 -or $sha -cnotmatch '^[0-9a-f]{40}$') { Stop-Take "there is no commit $Commit in $Repo" }
     $chain = Get-ThornswoodContentPaths -Repo $Repo -Tool 'scripts/mods/Add-ContentRecords.py'
     try { $mine = (Get-ThornswoodContentKey -Repo $Repo -Commit $sha -Server $Server -Paths $chain.Paths).Key } catch { Stop-Take $_.Exception.Message }
+    # A queued merge's build (#6879) is of the merge itself: its key is this
+    # checkout's own, held before anything is laid.
+    if ($Queued) {
+        if (-not $ArtifactDir -or $BuildKey) { Stop-Take '-Newest -Queued lays the queued merge''s build from -ArtifactDir, held to this checkout''s own key, so it goes without -BuildKey' }
+        if ($sha -cne $Queued) { Stop-Take "-Queued $Queued is the queued merge, and this checkout is ${sha}: the build is of the merge itself" }
+        $BuildKey = $mine
+    }
     # What a build of this checkout writes (Build-ContentOnBox.ps1): the
     # plugin, the catalogue built in the order before the chain, and every
     # path the chain writes.
@@ -394,6 +530,8 @@ if ($Newest) {
     $work = & (Join-Path $PSScriptRoot 'Get-ScratchDir.ps1') ('content-newest-' + [Guid]::NewGuid().ToString('n'))
     New-Item -ItemType Directory -Path $work | Out-Null
     try {
+        $refused = $(if ($ArtifactDir) { Join-Path $ArtifactDir 'refused.txt' } else { '' })
+        if ($refused -and (Test-Path -LiteralPath $refused -PathType Leaf)) { Stop-Take ((Get-Content -LiteralPath $refused -Raw).Trim()) }
         if ($ArtifactDir) { foreach ($n in 'content.zip', 'content-build.json') { Copy-Item -LiteralPath (Join-Path $ArtifactDir $n) -Destination (Join-Path $work $n) }; $from = "the folder $ArtifactDir" }
         else {
             $a = Get-NewestContentArtifact
@@ -433,7 +571,17 @@ if ($LASTEXITCODE -ne 0 -or $sha -cnotmatch '^[0-9a-f]{40}$') { Stop-Take "there
 $paths = (Get-ThornswoodContentPaths -Repo $Repo -Tool 'scripts/mods/Add-ContentRecords.py').Paths
 try { $k = Get-ThornswoodContentKey -Repo $Repo -Commit $sha -Server $Server -Paths $paths } catch { Stop-Take $_.Exception.Message }
 $key = $k.Key
-$tag = "content-$Server-$key"
+# With -Hotfix, main's draft of these inputs or the hotfix's own. A queued
+# merge's build is main's draft of the same key or the queue's own (A MERGE
+# THE QUEUE HOLDS, above), and it is of the merge itself.
+$tags = @("content-$Server-$key") + $(if ($Hotfix) { @("content-hotfix-$Server-$key") } else { @() })
+if ($Queued) {
+    if ($Kept -or $Newest) { Stop-Take '-Queued finds, asks for or takes the draft of a queued merge, so it goes without -Kept, and -Newest only with -Find' }
+    if ($Hotfix) { Stop-Take '-Queued is a merge the queue holds and -Hotfix a fix for Main: one or the other' }
+    if ($sha -cne $Queued) { Stop-Take "-Queued $Queued is the queued merge, and -Commit names ${sha}: the build is of the merge itself" }
+    $tags += "content-queue-$Server-$key"
+}
+$tag = $tags[0]
 Write-Host "KEY $key"
 Write-Host "inputs: $($k.Files) files at $sha, against the $Server server's plugins"
 Say-Output "key=$key"
@@ -455,14 +603,19 @@ if ($Kept) {
 }
 
 try { $rels = @(Get-MergeReleaseList -Repo $GitHubRepo -ReleasesFile $ReleasesFile) } catch { Stop-Take $_.Exception.Message }
-$draft = @($rels | Where-Object { $_.draft -and [string]$_.tag_name -ceq $tag } | Select-Object -First 1)
-$zipAsset = if ($draft.Count) { @($draft[0].assets | Where-Object { $_.name -ceq 'content.zip' } | Select-Object -First 1) } else { @() }
-$recAsset = if ($draft.Count) { @($draft[0].assets | Where-Object { $_.name -ceq 'content-build.json' } | Select-Object -First 1) } else { @() }
+$zipAsset = @(); $recAsset = @()
+foreach ($t in $tags) {
+    $draft = @($rels | Where-Object { $_.draft -and [string]$_.tag_name -ceq $t } | Select-Object -First 1)
+    if (-not $draft.Count) { continue }
+    $zipAsset = @($draft[0].assets | Where-Object { $_.name -ceq 'content.zip' } | Select-Object -First 1)
+    $recAsset = @($draft[0].assets | Where-Object { $_.name -ceq 'content-build.json' } | Select-Object -First 1)
+    if ($zipAsset.Count -and $recAsset.Count) { $tag = $t; break }
+}
 
 if (-not ($zipAsset.Count -and $recAsset.Count)) {
     Write-Host 'MISSING'
     Say-Output 'found=no'
-    if ($Take) { Stop-Take "there is no whole draft $tag to take" }
+    if ($Take) { Stop-Take "there is no whole draft $($tags -join ' or ') to take" }
     if ($Ask) {
         # To main, not the commit: the agent builds main as it is, and a
         # Deployment made with a branch keeps github.ref main for the run
@@ -473,11 +626,12 @@ if (-not ($zipAsset.Count -and $recAsset.Count)) {
             task                   = 'deploy'
             auto_merge             = $false
             required_contexts      = @()
-            payload                = [ordered]@{ content = $key; server = $Server; commit = $sha }
-            description            = "Build the content plugin and tables for $($sha.Substring(0, 7)) on the box"
+            payload                = $(if ($Queued) { [ordered]@{ content = $key; server = $Server; commit = $sha; queued = $Queued } } else { [ordered]@{ content = $key; server = $Server; commit = $sha } })
+            description            = $(if ($Queued) { "Build the content plugin and tables of the queued merge $($sha.Substring(0, 7)) on the box" } else { "Build the content plugin and tables for $(if ($Hotfix) { 'the hotfix ' })$($sha.Substring(0, 7)) on the box" })
             production_environment = $false
             transient_environment  = $false
         }
+        if ($Hotfix) { $body.payload['hotfix'] = $true }
         $json = $body | ConvertTo-Json -Depth 4 -Compress
         if ($DeploymentFile) { [IO.File]::WriteAllText($DeploymentFile, $json); Write-Host "ASKED (written to $DeploymentFile)"; exit 0 }
         $f = New-TemporaryFile
@@ -487,7 +641,8 @@ if (-not ($zipAsset.Count -and $recAsset.Count)) {
             if ($LASTEXITCODE -ne 0 -or -not $id) { Stop-Take 'the Deployment to Content could not be made' }
         } finally { Remove-Item -LiteralPath $f.FullName -Force }
         Write-Host "ASKED deployment $id"
-        if ($env:GITHUB_STEP_SUMMARY) { Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "The box has no content build for these inputs yet ($($key.Substring(0, 12))), so Deployment $id asks the deploy agent for one; its status starts this release again." }
+        Say-Output "asked=$id"
+        if ($env:GITHUB_STEP_SUMMARY) { Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "The box has no content build for these inputs yet ($($key.Substring(0, 12))), so Deployment $id asks the deploy agent for one; $(if ($Hotfix) { 'this run waits for it' } else { 'its status starts this release again' })." }
     }
     exit 0
 }
