@@ -17,7 +17,11 @@ plugins and checks what it says:
   W4  a cell's ground is read from its LAND: the lowest and highest point,
       and how many of its points lie under the water;
   W5  only cells within the reach of the spot are listed, nearest first;
-  W6  a worldspace not in the load order stops it, with nothing listed.
+  W6  a worldspace not in the load order stops it, with nothing listed;
+  W7  the ground at the spot: its cell, the quarter and point the spot
+      falls on, the base texture and each layer of that quarter with its
+      strength there, each one's texture set and files, and where the game
+      finds each file (loose, or nowhere); another quarter's are left out.
 
 Read only, apart from its own temporary folder.
 """
@@ -73,7 +77,7 @@ def vhgt(base, dip_rows=0):
     return struct.pack('<f', base) + struct.pack('<%db' % len(deltas), *deltas) + b'\0\0\0'
 
 
-def ext_cell(fid, edid, gx, gy, water=None, has_water=True, land=None):
+def ext_cell(fid, edid, gx, gy, water=None, has_water=True, land=None, land_extra=b''):
     body = sub(b'EDID', edid.encode() + b'\0') + sub(b'DATA', bytes([0x02 if has_water else 0x00]))
     body += sub(b'XCLC', struct.pack('<2iI', gx, gy, 0))
     if water is not None:
@@ -81,7 +85,7 @@ def ext_cell(fid, edid, gx, gy, water=None, has_water=True, land=None):
     out = rec(b'CELL', 0, fid, body)
     if land is not None:
         out += grup(struct.pack('<I', fid), 6, grup(struct.pack('<I', fid), 9,
-                                                    rec(b'LAND', 0, fid + 0x100, sub(b'VHGT', land))))
+                                                    rec(b'LAND', 0, fid + 0x100, sub(b'VHGT', land) + land_extra)))
     return out
 
 
@@ -118,9 +122,25 @@ with tempfile.TemporaryDirectory() as tmp:
                                          ext_cell(0x2003, 'SolitudeFar', -30, 25),
                                          ext_cell(0x2004, 'SolitudeSquare', -15, 25)) +
                              world_group(0x1000, other, ext_cell(0x3001, 'ElsewhereCell', 0, 0))))
-    # A later plugin raises the street's water above its ground.
-    later = plugin(['Skyrim.esm'], grup(b'WRLD', 0, world_group(
-        0x37EDF, city, ext_cell(0x2001, 'SolitudeStreet', -14, 25, water=-8420.0, land=vhgt(-1056.0, 4)))))
+    # A later plugin raises the street's water above its ground, and gives
+    # the street's north west quarter a base texture and one layer over it
+    # (W7). The spot is that quarter's first point.
+    textures = (sub(b'BTXT', struct.pack('<IBBh', 0x01000801, 2, 0, -1)) +
+                sub(b'ATXT', struct.pack('<IBBh', 0x01000802, 2, 0, 0)) +
+                sub(b'VTXT', struct.pack('<HHf', 0, 0, 0.75) + struct.pack('<HHf', 18, 0, 0.5)) +
+                sub(b'BTXT', struct.pack('<IBBh', 0x01000802, 0, 0, -1)))
+    ltex = (rec(b'LTEX', 0, 0x01000801, sub(b'EDID', b'LStreet\0') + sub(b'TNAM', struct.pack('<I', 0x01000803))) +
+            rec(b'LTEX', 0, 0x01000802, sub(b'EDID', b'LMoss\0') + sub(b'TNAM', struct.pack('<I', 0x01000804))))
+    txst = (rec(b'TXST', 0, 0x01000803, sub(b'EDID', b'TStreet\0') + sub(b'TX00', b'Landscape\\Street01.dds\0') +
+                sub(b'TX01', b'Landscape\\Street01_n.dds\0')) +
+            rec(b'TXST', 0, 0x01000804, sub(b'EDID', b'TMoss\0') + sub(b'TX00', b'Landscape\\Moss.dds\0')))
+    later = plugin(['Skyrim.esm'], grup(b'TXST', 0, txst), grup(b'LTEX', 0, ltex), grup(b'WRLD', 0, world_group(
+        0x37EDF, city, ext_cell(0x2001, 'SolitudeStreet', -14, 25, water=-8420.0, land=vhgt(-1056.0, 4),
+                                land_extra=textures))))
+    os.makedirs(os.path.join(data, 'textures', 'landscape'))
+    for n in ('street01.dds', 'street01_n.dds'):
+        with open(os.path.join(data, 'textures', 'landscape', n), 'wb') as fh:
+            fh.write(b'DDS ')
     with open(os.path.join(data, 'Skyrim.esm'), 'wb') as fh:
         fh.write(master)
     with open(os.path.join(data, 'Later.esp'), 'wb') as fh:
@@ -132,7 +152,7 @@ with tempfile.TemporaryDirectory() as tmp:
     code, rows, lines = run(data, order, '37edf:Skyrim.esm,-57296,104448,8192')
     yes('the lister exits 0', code == 0)
     worlds = [r for r in rows if 'world' in r]
-    cells = [r for r in rows if 'cell' in r]
+    cells = [r for r in rows if 'cell' in r and 'ground' not in r]
     w = worlds[0] if worlds else {}
     yes('W1 the worldspace is listed with its default heights and its copies',
         w.get('world') == '37edf:Skyrim.esm' and w.get('edid') == 'SolitudeWorld' and
@@ -160,6 +180,22 @@ with tempfile.TemporaryDirectory() as tmp:
         'SolitudeFar' not in by and 'ElsewhereCell' not in by)
     yes('W5 the nearest cell comes first', [r['edid'] for r in cells] == ['SolitudeStreet', 'SolitudeSquare', 'SolitudeDock'])
     yes('W5 the last line counts the cells listed', lines[-1].startswith('3 exterior cells of 37edf:Skyrim.esm'))
+
+    ground = next((r for r in rows if 'ground' in r), {})
+    yes('W7 the ground at the spot is the street\'s, as the later plugin draws it, on its north west quarter\'s first point (%s)'
+        % {k: ground.get(k) for k in ('cell', 'landBy', 'quadrant', 'point', 'height')},
+        ground.get('cell') == '2001:Skyrim.esm' and ground.get('landBy') == 'Later.esp' and
+        ground.get('quadrant') == 2 and ground.get('point') == [0, 0] and ground.get('height') == -8448.0)
+    tx = ground.get('textures', [])
+    yes('W7 the quarter\'s base texture and its one layer, and no other quarter\'s (%s)' % tx,
+        [(t.get('layer'), t.get('edid'), t.get('alpha')) for t in tx] == [('base', 'LStreet', 1.0), (0, 'LMoss', 0.75)])
+    base = tx[0] if tx else {}
+    yes('W7 the base texture\'s set and files, found loose',
+        base.get('ltex') == '801:Later.esp' and base.get('textureSet') == '803:Later.esp' and
+        base.get('diffuse') == 'Landscape\\Street01.dds' and base.get('found') == {'diffuse': ['loose'], 'normal': ['loose']})
+    moss = tx[1] if len(tx) > 1 else {}
+    yes('W7 a texture the data folder lacks is found nowhere',
+        moss.get('diffuse') == 'Landscape\\Moss.dds' and moss.get('found') == {'diffuse': []})
 
     code, rows, lines = run(data, order, '99999:Skyrim.esm,0,0,100')
     yes('W6 a worldspace not in the load order stops it, with nothing listed',
