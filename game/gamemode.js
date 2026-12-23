@@ -5141,7 +5141,10 @@ function stamp() {
 }
 
 function log() {
-  const args = Array.prototype.slice.call(arguments);
+  // Each part on one line (#10052): a name, a site's answer or an error with
+  // a line break in it cannot start an entry of its own in thornswood.log or
+  // on the console.
+  const args = Array.prototype.slice.call(arguments).map((a) => (a == null ? '' : String(a)).replace(/[\u0000-\u001f\u007f]/g, ' '));
   const line = '[thornswood] ' + args.join(' ');
   console.log(line);
   if (logBroken) { return; }
@@ -21227,7 +21230,12 @@ log('gamemode loaded:',
     takes a line again.
   */
   var logFailed = '';
+  // Each note on one line (#10052): the door notes the site's answers, an
+  // error and up to 120 characters of a reply that is not JSON, so a line
+  // break or other control character in them is a space here, or the rest
+  // would read as an entry of its own in door.log and on the console.
   function note(line) {
+    line = String(line).replace(/[\u0000-\u001f\u007f]/g, ' ');
     var stamp = new Date().toISOString();
     console.log('[thornswood door] ' + line);
     try {
@@ -24346,11 +24354,23 @@ log('gamemode loaded:',
     return state.line.length;
   }
 
+  /* The engine connection behind a character: its GUID, new for every connection (#1320). */
+  function guidOf(actorId) {
+    try { return String(mp.getUserGuid(mp.getUserByActor(actorId)) || ''); } catch (e) { return ''; }
+  }
+
+  /*
+    The session behind this character now, ended KICK_AFTER_MS from now. The
+    engine keeps one actor per character, so somebody back in through Join now
+    before then stands behind the same actor on a connection of their own, and
+    that is not the one being ended (#10162).
+  */
   function endLater(pid, actorId) {
+    var guid = guidOf(actorId);
     setTimeout(function () {
       var userId = -1;
       try { userId = mp.getUserByActor(actorId); } catch (e) { userId = -1; }
-      if (userId === undefined || userId === null || userId < 0) {
+      if (userId === undefined || userId === null || userId < 0 || guidOf(actorId) !== guid) {
         console.log('[thornswood] seats: profile ' + pid + ' left before the session was ended');
         return;
       }
@@ -24805,15 +24825,15 @@ log('gamemode loaded:',
       the game yet. perks() leaves those out, so nothing counts them held.
     */
     weapons: { name: 'Weapons', branch: 'Combat', skills: {
-      onehanded:   { name: 'One-handed',   perk: 'riposte',   perkIn: false },
+      onehanded:   { name: 'One-handed',   perk: 'riposte' },
       twohanded:   { name: 'Two-handed',   perk: 'cleave',    perkIn: false },
       archery:     { name: 'Archery',      perk: 'deadeye',   perkIn: false },
       dualwield:   { name: 'Dual wield',   perk: 'flurry',    perkIn: false, unlock: 'dual',
                      waits: 'A point in Dual wield is attack speed with two weapons, and the game does not set that yet' } } },
     defence: { name: 'Defence', branch: 'Combat', skills: {
-      block:       { name: 'Block',        perk: 'shieldwall', perkIn: false },
+      block:       { name: 'Block',        perk: 'shieldwall' },
       lightarmour: { name: 'Light armour', perk: 'fleetfoot',  perkIn: false },
-      heavyarmour: { name: 'Heavy armour', perk: 'juggernaut', perkIn: false } } },
+      heavyarmour: { name: 'Heavy armour', perk: 'juggernaut' } } },
     brawling: { name: 'Brawling', branch: 'Combat', skills: {
       unarmed:     { name: 'Unarmed',      perk: 'ironfist',  perkIn: false },
       mounted:     { name: 'Mounted',      perk: 'charge',    perkIn: false, unlock: 'saddle',
@@ -24830,8 +24850,7 @@ log('gamemode loaded:',
       sneak:       { name: 'Sneak',        perk: 'lightstep', perkIn: false },
       lockpicking: { name: 'Lockpicking',  perk: 'locksmith', perkIn: false, unlock: 'locks' },
       pickpocket:  { name: 'Pickpocket',   perk: 'lightfingers', perkIn: false, unlock: 'rob' },
-      backstab:    { name: 'Backstab',     perk: 'assassin',  perkIn: false, unlock: 'sneak',
-                     waits: 'A point in Backstab is sneak attack damage, and the server does not count that yet' } } }
+      backstab:    { name: 'Backstab',     perk: 'assassin',  unlock: 'sneak' } } }
   };
 
   /*
@@ -25523,6 +25542,29 @@ log('gamemode loaded:',
     perkApplies: {
       windwalker:    { add: { speedMult: 4 } },
       purifiedblood: { upTo: { diseaseResist: 100, poisonResist: 75 } }
+    },
+
+    /*
+      WHAT THE TREE DOES TO A HIT THE SERVER WORKS OUT (#9823). The engine
+      fork's hitMods property (HitMods.h, skymp #445) takes these names and
+      decides when each applies; hitModsOf below says what this character's
+      tree comes to. The drawing's words, with Patrick's readings on his page
+      (22 Dec, q-tree-perk-readings, A):
+        backstabPerPoint   a point in Backstab is a tenth more on every sneak
+                           attack: sneakAttackMult 1 + 0.1 a point
+        assassin           a sneak attack with a dagger deals triple, on top
+                           of the game's own sneak attack: three times three
+        juggernaut         all heavy pieces: 10% less damage taken
+        shieldwall         blocking stops arrows and bolts entirely
+        riposte            a hit straight after a block deals 30% more, within
+                           two seconds of the blocked hit
+    */
+    hitMods: {
+      backstabPerPoint: 0.1,
+      assassin:   { daggerSneakAttackMult: 3 },
+      juggernaut: { heavySetIncomingMult: 0.9 },
+      shieldwall: { blockStopsShots: 1 },
+      riposte:    { afterBlockMult: 1.3, afterBlockSeconds: 2 }
     },
 
     /*
@@ -27412,6 +27454,25 @@ log('gamemode loaded:',
     return addStaff(s, spell);
   }
 
+  /**
+    The engine's hitMods for this character (#9823): Backstab's points and
+    the hit perks it holds, by TUNING.hitMods. {} for none, which the engine
+    reads as nothing changed.
+  */
+  function hitModsOf(state) {
+    var s = state || fresh();
+    var out = {};
+    var stab = (s.tree && own(s.tree, 'backstab') && Number(s.tree.backstab)) || 0;
+    if (stab > 0) { out.sneakAttackMult = 1 + TUNING.hitMods.backstabPerPoint * stab; }
+    var held = perks(s);
+    for (var i = 0; i < held.length; i++) {
+      var m = own(TUNING.hitMods, held[i]) ? TUNING.hitMods[held[i]] : null;
+      if (!m || typeof m !== 'object') { continue; }
+      for (var k in m) { if (own(m, k)) { out[k] = m[k]; } }
+    }
+    return out;
+  }
+
   /** Every perk this character holds right now, from state alone. */
   function perks(state) {
     var out = [];
@@ -27461,7 +27522,7 @@ log('gamemode loaded:',
     rankUp: rankUp, pickThirdSchool: pickThirdSchool, spendPoint: spendPoint,
     creationPoints: creationPoints, holdsUnlock: holdsUnlock, refundCreationPoints: refundCreationPoints,
     pointOrigins:pointOrigins, unlockChoices:unlockChoices, buyUnlock:buyUnlock, UNLOCKS:UNLOCKS,
-    perks: perks, canWork: canWork, canDo: canDo,
+    perks: perks, hitModsOf: hitModsOf, canWork: canWork, canDo: canDo,
     treeBranches: treeBranches, skillShut: skillShut, TREE_BRANCHES: TREE_BRANCHES,
     halvesOf: halvesOf, sisterOf: sisterOf, classFor: classFor,
     creditWork: creditWork, workDone: workDone, workNeeded: workNeeded,
@@ -60488,6 +60549,12 @@ return module.exports;
       refreshPlayerBase(actorId);
       try { mp.set(actorId, 'valueAdds', (view && view.effects) || {}); }
       catch (eAdds) { clog('character saved but the server could not be given its values for', actorId.toString(16), eAdds); }
+      // And what the tree's perks do to a hit (#9823): Backstab's points,
+      // Assassin, Juggernaut, Shield Wall and Riposte, which the engine works
+      // into the hits it works out (hitMods, skymp #445). In memory only,
+      // like valueAdds, so it is written with every write too.
+      try { mp.set(actorId, 'hitMods', P.hitModsOf(s)); }
+      catch (eHits) { clog('character saved but the server could not be given its hit perks for', actorId.toString(16), eHits); }
     }
     return s;
   }

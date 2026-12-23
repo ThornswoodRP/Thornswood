@@ -22,7 +22,7 @@ def yes(name, okay):
 
 picture = '20261125-' + 'a' * 40 + '.png'
 for did, words in [('docsave', 'saved page'),
-                   ('inboxdismiss', 'marked inbox report not doing this:'),
+                   ('inboxdone', 'marked inbox report'),
                    ('inboxreopen', 'reopened inbox report'),
                    ('inboxdelete', 'deleted inbox report'),
                    ('uploaddelete', 'deleted upload')]:

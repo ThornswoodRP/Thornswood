@@ -57,7 +57,7 @@ const DATA = {
   records: { bans: { 'p:2003': { active: true, until: 0, why: 'x', by: 'Aela' } }, notes: {}, names: {},
              pk: { 2004: { at: 1, by: 'Aela', why: 'x', account: ID } } },
   inbox: [{ id: 'i1', kind: 'bug', title: 'a stuck door', state: 'new', at: NOW, discordId: ID },
-          { id: 'i2', kind: 'idea', title: 'more lanterns', state: 'not doing this', at: NOW }],
+          { id: 'i2', kind: 'idea', title: 'more lanterns', state: 'closed', at: NOW }],
   sessions: [{ session: 'a1', who: ID, name: 'Bjorn', profile: 2002, channel: 'main', start: NOW - 9000, end: NOW, trouble: 'crashed', troubleAt: 'bad', troubleFile: 'crash.log' }]
 };
 const ok = (body) => ({ status: 200, body });
@@ -134,11 +134,11 @@ yes('B every control the script makes itself is given words or a label (' + made
     (all.bare.length ? ' (none: ' + all.bare.join(' | ') + ')' : ''), all.bare.length === 0);
 
   const row = (id, state) => ({ id, kind: 'bug', title: id, state, at: 1 });
-  let h = await hubPage({ path: '/inbox', data: { inbox: [row('i1', 'new'), row('i2', 'not doing this')] } }).ready();
+  let h = await hubPage({ path: '/inbox', data: { inbox: [row('i1', 'new'), row('i2', 'closed')] } }).ready();
   const tabs = () => h.all('[data-inboxtab]').map((b) => b.getAttribute('aria-selected')).join();
   yes('C the inbox opens on New, and says so (' + tabs() + ')', tabs() === 'true,false');
-  h.press('[data-inboxtab="closed"]');
-  yes('C and on Not doing once it is pressed (' + tabs() + ')', tabs() === 'false,true' && !!h.one('[data-reopen="i2"]'));
+  h.press('[data-inboxtab="done"]');
+  yes('C and on Done once it is pressed (' + tabs() + ')', tabs() === 'false,true' && !!h.one('[data-reopen="i2"]'));
 
   const crash = { session: 'a1', who: '1', name: 'Bjorn', profile: 1, channel: 'main', start: 1, end: 2, trouble: 'crashed', troubleAt: 'bad', troubleFile: 'crash.log' };
   h = await hubPage({ path: '/sessions', data: { sessions: [crash] }, answer: (p, o) =>

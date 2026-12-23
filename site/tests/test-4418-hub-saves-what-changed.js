@@ -14,11 +14,10 @@
   from /api/all as the hub opens it. Then something changes on the site while
   the page is open, and a button on the open page is pressed:
 
-    A. a new report is sent; Not doing this, then Delete, on an older row.
+    A. a new report is sent; Done, then Delete, on an older row.
        The new report is still in the inbox, and the button did what it says.
-    B. a deletion request is applied as the site starts again; Not doing
-       this on the row that went, which the page still shows, then on
-       another row. Nothing the request took out comes back.
+    B. a deletion request is applied as the site starts again; Done on
+       the row that went, which the page still shows, then on another row. Nothing the request took out comes back.
   The hub no longer shows test marks or a page editor (#9206), so the site's
   two doors for them are asked directly:
 
@@ -135,7 +134,7 @@ async function openHub(site, who) {
 /* Presses a button the inbox page drew, by its data- name and the row, on
    the tab that has it, and says yes to what it asks. */
 function press(hub, kind, id) {
-  hub.press('[data-inboxtab="' + ((hub.win.inboxRow(id) || {}).state === 'new' ? 'new' : 'closed') + '"]');
+  hub.press('[data-inboxtab="' + ((hub.win.inboxRow(id) || {}).state === 'closed' ? 'done' : 'new') + '"]');
   const b = hub.one('[data-' + kind + '="' + id + '"]');
   if (!b) return false;
   hub.press(b);
@@ -160,9 +159,9 @@ function press(hub, kind, id) {
     const fresh = () => readJson(s.dir, INBOX, []).filter((x) => x && x.title === 'sent while the page was open')[0];
     yes('a report is sent after the page opened (' + r.status + ')', r.status === 200 && !!fresh());
 
-    yes('Not doing this is pressed on the older row', press(hubA, 'dismiss', 'iold'));
+    yes('Done is pressed on the older row', press(hubA, 'done', 'iold'));
     await hubA.settle();
-    yes('  the older row is marked not doing this', (rowOf(s.dir, 'iold') || {}).state === 'not doing this');
+    yes('  the older row is marked done, with who did it', (rowOf(s.dir, 'iold') || {}).state === 'closed' && !!rowOf(s.dir, 'iold').closedBy);
     yes('  and the report sent meanwhile is still in the inbox, still new', !!fresh() && fresh().state === 'new');
 
     yes('Delete is pressed on the older row, from the same page', press(hubA, 'forget', 'iold'));
@@ -187,14 +186,14 @@ function press(hub, kind, id) {
     yes('the site took Bjorn\'s call for help out as it started',
         !rowOf(s.dir, 'ibjorn') && !!rowOf(s.dir, 'iother') && !fs.existsSync(path.join(s.dir, 'data', 'deletion-requests.json')));
 
-    yes('Not doing this is pressed on Bjorn\'s row, which the page opened before still shows', press(hubB, 'dismiss', 'ibjorn'));
+    yes('Done is pressed on Bjorn\'s row, which the page opened before still shows', press(hubB, 'done', 'ibjorn'));
     await hubB.settle();
     yes('  it does not come back', !rowOf(s.dir, 'ibjorn'));
     yes('  and the page says so, and no longer shows it (' + hubB.spoken() + ')', /^Not saved: stuck in a wall\. /.test(hubB.spoken()) && !hubB.one('[data-i="ibjorn"]'));
 
-    yes('Not doing this is pressed on the other row, from the same page', press(hubB, 'dismiss', 'iother'));
+    yes('Done is pressed on the other row, from the same page', press(hubB, 'done', 'iother'));
     await hubB.settle();
-    yes('  the other row is marked not doing this', (rowOf(s.dir, 'iother') || {}).state === 'not doing this');
+    yes('  the other row is marked done', (rowOf(s.dir, 'iother') || {}).state === 'closed');
     yes('  and Bjorn\'s call for help still does not come back', !rowOf(s.dir, 'ibjorn'));
 
     const inboxHeaders={cookie:cookieFor(s.secret,ADMIN_D,'Aela'),origin:'http://127.0.0.1:'+s.port};
@@ -204,7 +203,7 @@ function press(hub, kind, id) {
     fs.writeFileSync(path.join(s.dir,INBOX),JSON.stringify(present));
     r=await request(s.port,'GET','/api/all',inboxHeaders);
     yes('staff cannot receive reports about any of their characters, including evidence',!r.text.includes('PRIVATE against current admin')&&!r.text.includes('SECRET')&&r.text.includes('OTHER'));
-    r=await request(s.port,'PUT','/api/inbox',inboxHeaders,{id:'targeted',act:'dismiss'});
+    r=await request(s.port,'PUT','/api/inbox',inboxHeaders,{id:'targeted',act:'done'});
     yes('staff cannot change or reveal a report about themselves by id',r.status===404&&!r.text.includes('SECRET')&&rowOf(s.dir,'targeted').state==='new');
     const cases=readJson(s.dir,INBOX,[]);cases.forEach(row=>{if(row.id==='targeted'||row.id==='otherreport')row.from='in game';});fs.writeFileSync(path.join(s.dir,INBOX),JSON.stringify(cases));
     const links=readJson(s.dir,'data/linked.json',{});links[BJORN_D]={id:BJORN_D,name:'Bjorn',profiles:[2002]};fs.writeFileSync(path.join(s.dir,'data/linked.json'),JSON.stringify(links));

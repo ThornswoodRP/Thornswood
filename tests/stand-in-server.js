@@ -146,6 +146,8 @@ const BUILT_IN = ['actorNeighbors', 'angle', 'appearance', 'baseDesc', 'craftOut
   'locationalData', 'neighbors', 'onlinePlayers', 'percentages', 'pos', 'profileId', 'spawnPoint',
   'spellCastDurationMult', 'type', 'worldOrCellDesc', 'idx', 'consoleCommandsAllowed', 'spawnDelay',
   'templateChain', 'lastAnimEvent', 'respawnPercentages', 'valueAdds',
+  // #9823: HitModsBinding, what the tree's perks do to a hit, in memory only.
+  'hitMods',
   // #9062: IsLockedBinding and LockLatchBinding, booleans
   // (NapiHelper::ExtractBoolean), kept in the reference's change form, so
   // over a restart. A latch takes only on a door that teleports.
@@ -825,6 +827,8 @@ function world(opts) {
         case 'valueAdds': return copy(row.valueAdds || {});
         // OwnerBinding::Get (#9080): what was set, null when nothing was.
         case 'owner': return row.owner === undefined ? null : row.owner;
+        // HitModsBinding (#9823): what was written, {} for none.
+        case 'hitMods': return copy(row.hitMods || {});
         case 'neighbors': case 'actorNeighbors': return online.filter(function (a) { return a !== id && near(a, id, 8192); });
         default: return copy(row[k]);
       }
@@ -911,6 +915,25 @@ function world(opts) {
           if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 0xffffffff) { throw new Error('newValue must be a uint32 integer'); }
           row.owner = v >>> 0;
           return;
+        case 'hitMods': {
+          // HitModsBinding::Set (#9823, HitMods::FromNames): an object of
+          // the six names to numbers, written whole; another name, a number
+          // that is not finite or one under 0 is refused with a throw, and
+          // the actor keeps what it had.
+          if (!v || typeof v !== 'object' || Array.isArray(v)) { throw new Error('hitMods must be an object'); }
+          const NAMES = ['sneakAttackMult', 'daggerSneakAttackMult', 'heavySetIncomingMult', 'blockStopsShots',
+            'afterBlockMult', 'afterBlockSeconds'];
+          const out = {};
+          for (const name of Object.keys(v)) {
+            const n = v[name];
+            if (NAMES.indexOf(name) < 0 || typeof n !== 'number' || !isFinite(n) || n < 0) {
+              throw new Error('hitMods: not a name the engine has, or not a finite number of 0 or more: ' + name);
+            }
+            out[name] = n;
+          }
+          row.hitMods = out;
+          return;
+        }
         case 'isOpen': case 'isOnline': case 'onlinePlayers': case 'type': case 'neighbors': case 'actorNeighbors':
           throw new Error('Property \'' + k + '\' is read-only');
         case 'percentages': {
@@ -1602,8 +1625,8 @@ function world(opts) {
   /* The server stopped and started: a new process, the change forms through JSON. */
   w.restart = function () {
     store = new Map(JSON.parse(JSON.stringify(Array.from(store.entries()))));
-    // valueAdds is kept in the server's memory only (#8416).
-    for (const row of store.values()) { row.isOpen = false; delete row.valueAdds; }
+    // valueAdds and hitMods are kept in the server's memory only (#8416, #9823).
+    for (const row of store.values()) { row.isOpen = false; delete row.valueAdds; delete row.hitMods; }
     const was = online.slice();
     online = [];
     observations.clear();

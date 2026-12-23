@@ -433,10 +433,17 @@ foreach (`$l in 'Deploy-DevGamemode -Restart -Why "a gamemode update"', 'Install
 $parts = @('Build-Content -Stations', 'Build-Content -Stations -Branch x', 'Build-Content -Server dev -Queued x', 'Build-Content -Server dev', 'Build-Content -Server main -Hotfix x', 'Get-Logs -Dev', '', 'Build-Content "' | ForEach-Object { Get-ThornswoodGateContentPart $_ })
 Yes 'a -Stations line is a trial, a -Queued one a queued merge''s, any other Build-Content a release''s, and nothing else is one' (($parts -join ',') -eq 'trial,trial,queued,release,release,,,')
 $k = 'a' * 64
-$asksOf = { param([string]$json) (@(Get-ThornswoodGateReleaseAsks ($json | ConvertFrom-Json)) | ForEach-Object { $_.id }) -join ',' }
-Yes 'the asks a release may wait for: the newest for main and the newest hotfix''s, never a queued merge''s' (
+$asksOf = { param([string]$json, [string[]]$heads = @()) (@(Get-ThornswoodGateReleaseAsks ($json | ConvertFrom-Json) $heads) | ForEach-Object { $_.id }) -join ',' }
+Yes 'the asks a release may wait for: the newest for main and the newest hotfix''s, and no queued merge''s while the queue holds none' (
     (& $asksOf ('[{"id":9,"task":"deploy","payload":{"content":"' + $k + '","server":"dev","queued":"x"}},{"id":8,"task":"deploy","payload":{"content":"' + $k + '","server":"dev"}},{"id":7,"task":"deploy","payload":{"content":"' + $k + '","server":"dev"}},{"id":6,"task":"deploy","payload":{"content":"' + $k + '","server":"main","commit":"x","hotfix":true}}]')) -eq '8,6')
 Yes '  a payload GitHub hands back as text is read the same' ((& $asksOf ('[{"id":5,"task":"deploy","payload":"{\"content\":\"' + $k + '\",\"server\":\"dev\"}"}]')) -eq '5')
+# A merge group waits for its build too (#9130).
+$qa = 'a' * 40; $qb = 'b' * 40
+$queuedAsks = '[{"id":19,"task":"deploy","payload":{"content":"' + $k + '","server":"dev","queued":"' + $qa + '"}},{"id":18,"task":"deploy","payload":{"content":"' + $k + '","server":"dev","queued":"' + $qb + '"}},{"id":17,"task":"deploy","payload":{"content":"' + $k + '","server":"dev"}},{"id":16,"task":"deploy","payload":{"content":"' + $k + '","server":"dev","queued":"' + $qa + '"}},{"id":15,"task":"deploy","payload":{"content":"short","server":"dev","queued":"' + $qb + '"}}]'
+Yes '  and the newest ask of each merge the queue holds, none for a group that left it' ((& $asksOf $queuedAsks @($qa)) -eq '17,19' -and (& $asksOf $queuedAsks @($qa, $qb)) -eq '17,19,18')
+$headsOf = { param([string]$json) (@(Get-ThornswoodGateQueueHeads ($json | ConvertFrom-Json))) -join ',' }
+Yes 'the queue''s heads are the commits of its branches, and nothing else' ((& $headsOf ('[{"ref":"refs/heads/gh-readonly-queue/main/pr-1-' + $qb + '","object":{"sha":"' + $qa + '"}},{"ref":"refs/heads/main","object":{"sha":"' + $qb + '"}},{"ref":"refs/heads/gh-readonly-queue/main/pr-2-x","object":{"sha":"short"}}]')) -eq $qa -and (& $headsOf '[]') -eq '')
+Yes 'a -Queued line names its commit, and no other line does' ((Get-ThornswoodGateQueuedCommit ('Build-Content -Server dev -Queued ' + $qa)) -eq $qa -and (Get-ThornswoodGateQueuedCommit 'Build-Content -Server dev') -eq '' -and (Get-ThornswoodGateQueuedCommit 'Build-Content -Queued x') -eq '' -and (Get-ThornswoodGateQueuedCommit 'Build-Content "') -eq '')
 Yes '  and an ask the agent would refuse unbuilt is none, nor is no ask at all' ((& $asksOf '[{"id":4,"task":"deploy","payload":{"content":"short","server":"dev"}}]') -eq '' -and (& $asksOf '[]') -eq '')
 # The lanes (#6231): ping and a verb marked onlyReads read; every other verb
 # changes, and only the boolean true marks one.

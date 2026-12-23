@@ -31,6 +31,8 @@ from bot_restarts import watch_restarts
 from bot_game_announcements import watch_game_announcements
 from bot_watchdog import watch_services
 from bot_problems import ensure_problem_panel, watch_problems
+from bot_inbox import watch_inbox
+from bot_inbox_backlog import sort_old_inbox
 from bot_marks import sweep_all_marks
 from bot_posts import watch_posts
 from bot_moderation import watch_moderation
@@ -187,6 +189,8 @@ async def on_ready():
         asyncio.create_task(watch_reports())
         asyncio.create_task(watch_prayers())
         asyncio.create_task(watch_problems())
+        asyncio.create_task(watch_inbox())
+        asyncio.create_task(sort_old_inbox())
         asyncio.create_task(watch_posts())      # #suggestions, #test-findings (#8125)
         asyncio.create_task(watch_moderation())
         asyncio.create_task(watch_known_issues())
