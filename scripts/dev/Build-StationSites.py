@@ -260,9 +260,11 @@ KINDS = {
     # The study desk (#1387) is an activator wearing Skyrim's NobleDesk01,
     # whose origin is at its back edge (its bounds run from y -49 to 12), the
     # edge Skyrim stands against a wall: somebody stands at its open front,
-    # inside the game's reach of it, to press it.
+    # inside the game's reach of it, to press it. The writing chair of its
+    # hall stands at that front (chair), so a spot is the desk's only when the
+    # chair would be clear there too, by the writing desk's own rule.
     'study': {'base': 0x18032, 'edid': 'ThornswoodActivatorStudyDesk', 'name': 'study desk',
-              'user': (-35.0, -110.0, 35.0, -50.0), 'flat': 8.0, 'reach': 900, 'step': 16},
+              'user': (-35.0, -110.0, 35.0, -50.0), 'flat': 8.0, 'reach': 900, 'step': 16, 'chair': 'write'},
     # The writing desk (#4672) is the content plugin's furniture wearing
     # Skyrim's writing chair, CommonWritingChair01LR (FURN eaa4c): its mesh
     # Furniture\\Common\\CommonChair01.nif, bounds -62 to 62 across and -20 to
@@ -329,7 +331,9 @@ RULES = {
     'study': ('One in each of the four halls of the College of Winterhold, the Hall of the Elements, the Hall of '
               'Countenance, the Hall of Attainment and the Arcanaeum, beside the tables, or in the Hall of the '
               'Elements the benches, that the site names in that hall: a semester at the College is taken at a '
-              'study desk in the College halls, not a command (Patrick, 22 October 2026, A on #1387; magic.md).'),
+              'study desk in the College halls, not a command (Patrick, 22 October 2026, A on #1387; magic.md). Its '
+              'spot leaves room at its front for the hall\'s writing chair, clear by the writing desk\'s own rule '
+              '(#4672).'),
     'altar': ('One in Druadach Redoubt Cave, the Reach\'s Forsworn and hagraven den, beside the hagravens\' own '
               'dressing there that the site names: a faction\'s own place is its semester and teaches its list\'s '
               'master spells without their tomes, and the Forsworn\'s is a hagraven altar (Patrick, 13 December '
@@ -1041,14 +1045,24 @@ def boards_from(gm_text):
 # property.ts's BOARD_SITES (#2516), the points Djinn read off in the game on
 # 22 September; nobody checked them against the ground (property.ts: "The
 # verification is somebody standing on each one, and it is not done"). A
-# tester found Riften's across the walkway. Each board is judged here by the
-# stations' own measure, and the table records what it finds and the nearest
-# spot that is clear. The board is ThornswoodMessageBoard, turned facing + 180
-# so that it faces its reader (boardAngle), which puts its reader on its own
-# +y side; its drop box sits on its shelf, inside its outline. Nothing here
-# moves a board: property.ts does, from this measure.
+# tester found Riften's across the walkway. The board is ThornswoodMessageBoard,
+# turned facing + 180 so that it faces its reader (boardAngle), which puts its
+# reader on its own +y side; its drop box sits on its shelf, inside its outline.
+#
+# A board is not a station, so it has its own measure (board_check). A
+# station's user works at it and must not stand in the road; a board's reader
+# stops to read it, and a town's readers stand in its street, as they do at
+# every board in Skyrim. So the board itself stands on no street, which is what
+# the tester saw wrong, and its reader stands on walkable ground, the street
+# allowed. Its back may overhang the navmesh's edge, as a board set against a
+# wall or a verge does, but its front, where it meets its reader, is on
+# walkable ground; it stands among small plants, the way the kiln may. Judged
+# by the stations' own measure, every one of the nine failed, Riften's nearest
+# clear spot was 1,296 units off in a backyard, and five had none within
+# 1,600. Nothing here moves a board: property.ts does, from this measure.
 BOARD_BASE = 0x593B
-BOARD = {'user': (-35.0, 80.0, 35.0, 140.0), 'flat': 16.0, 'reach': 1600, 'step': 32}
+BOARD = {'user': (-35.0, 80.0, 35.0, 140.0), 'flat': 16.0, 'lean': 24.0, 'reach': 1600, 'step': 32,
+         'plants': True}
 
 
 def board_sites_from(gm_text):
@@ -1077,10 +1091,47 @@ def street_share(ground, x, y, a, z, box):
     return on, off, n
 
 
+def board_check(spot, x, y, a, ob):
+    """Whether a board turned a at x, y stands clear by the boards' measure:
+    ((z,), 'clear', the nearest solid thing) or (None, why, None)."""
+    ground, zref = spot.ground, spot.zref
+    zs = []
+    for lx, ly in grid(ob[0], ob[1], ob[3], ob[4], SAMPLE):
+        dx, dy = wb.turn_xy(lx, ly, a)
+        g, path = ground.under(x + dx, y + dy, zref)
+        if path:
+            return None, 'on a road or street (a preferred path of the navmesh)', None
+        if g is not None:
+            zs.append(g)
+    front = []
+    for lx, ly in grid(ob[0], ob[4], ob[3], ob[4], SAMPLE):
+        dx, dy = wb.turn_xy(lx, ly, a)
+        g, path = ground.under(x + dx, y + dy, zref)
+        if g is None:
+            return None, 'its front is off the navmesh', None
+        front.append(g)
+    if max(front) - min(front) > BOARD['flat'] or max(zs) - min(zs) > BOARD['lean']:
+        return None, 'the ground runs %.0f to %.0f' % (min(zs), max(zs)), None
+    z = min(front)
+    if abs(z - zref) > STOREY:
+        return None, 'its ground is more than %d from the board\'s height' % STOREY, None
+    if spot.water is not None and z < spot.water + DRY:
+        return None, 'in the water', None
+    for lx, ly in grid(*BOARD['user'], SAMPLE):
+        dx, dy = wb.turn_xy(lx, ly, a)
+        g, path = ground.under(x + dx, y + dy, z)
+        if g is None or abs(g - z) > BOARD['flat']:
+            return None, 'its reader would stand off walkable ground', None
+    dist, near = spot.nearest(x, y, a, z, ob)
+    if near and dist < MARGIN:
+        return None, 'under %d units from %s (%s)' % (MARGIN, near['edid'], near['ref']), None
+    return (z,), 'clear', ({'edid': near['edid'], 'ref': near['ref'], 'units': round(dist)} if near else None)
+
+
 def judge_board(town, sp, pos, facing, ob, ground, stuff, water, cell_water=None):
-    """One board: what its spot is now, and the nearest clear one, by the
-    stations' measure with BOARD's reader. cell_water(x, y) gives the water
-    at a spot, or None for the world's."""
+    """One board: what its spot is now, and the nearest clear one, by
+    board_check. cell_water(x, y) gives the water at a spot, or None for the
+    world's."""
     x, y, z = pos
     spot = Spot(BOARD, ground, stuff, z, water, True)
     box = (ob[0], ob[1], ob[3], ob[4])
@@ -1089,13 +1140,7 @@ def judge_board(town, sp, pos, facing, ob, ground, stuff, water, cell_water=None
         if cell_water:
             w = cell_water(px, py)
             spot.water = w if w is not None else water
-        got, why = spot.check(px, py, a, ob)
-        if not got:
-            return None, why, None
-        dist, near = spot.nearest(px, py, a, got[0], ob)
-        if near and dist < MARGIN:
-            return None, 'under %d units from %s (%s)' % (MARGIN, near['edid'], near['ref']), None
-        return got, 'clear', ({'edid': near['edid'], 'ref': near['ref'], 'units': round(dist)} if near else None)
+        return board_check(spot, px, py, a, ob)
 
     a0 = math.radians(facing + 180.0)
     got, why, near = one(x, y, a0)
@@ -1170,6 +1215,8 @@ def main():
     door_edits.update(passage.get('disabled') or [])
     # The markers that hold the ash over Kolbjorn Barrow's entrance (#9740).
     door_edits.update(ref for refs in (lo_doc.get('kolbjornDig') or {}).values() for ref in refs)
+    # The Dawnstar Sanctuary's black door and the talking door in front of it (#9516).
+    door_edits.update(ref for refs in (lo_doc.get('dawnstarSanctuary') or {}).values() for ref in refs)
     # Elysium Estate's displays are switched off too since #8759.
     floor_off = (int((lo_doc.get('floorItems') or {}).get('off') or 0) + len((lo_doc.get('holdOnly') or {}).get('off') or [])
                  + len((lo_doc.get('elysiumEstate') or {}).get('displaysOff') or []))
@@ -1382,7 +1429,8 @@ def main():
                 found = (None, r, got)
         for k, r in candidates[site]:
             r = scan.refs.get(k, r)
-            got = search(s, kind, r, world, scan, gate, benches, boards, taken, bases[s['kind']][2], skip)
+            got = search(s, kind, r, world, scan, gate, benches, boards, taken, bases[s['kind']][2], skip,
+                         bases[kind['chair']][2] if kind.get('chair') else None)
             if isinstance(got, str):
                 passed.append({'anchor': world.desc(k), 'why': got})
                 continue
@@ -1533,11 +1581,16 @@ def main():
         'skipped': skipped,
         'sites': rows,
         'boards': board_rows,
-        'boardMeasure': ('Each notice board of property.ts\'s BOARD_SITES (#2516), judged where it stands by the '
-                         'measure above, its reader standing %g to %g units in front of it, on ground flat to %g; '
-                         'when it is not clear, the nearest clear spot within %d units, tried every %d units in eight '
-                         'turns of its facing. The server stands the boards; this only measures them (#6623).'
-                         % (BOARD['user'][1], BOARD['user'][3], BOARD['flat'], BOARD['reach'], BOARD['step'])),
+        'boardMeasure': ('Each notice board of property.ts\'s BOARD_SITES (#2516), judged where it stands: the board '
+                         'itself on no road or street (a preferred path of the navmesh), its front on walkable ground '
+                         'flat to %g and the rest of it flat to %g where it is on the navmesh (its back may overhang '
+                         'the navmesh\'s edge), within %d of its own height and above the water, nothing solid within '
+                         '%d (small plants allowed), and its reader, %g to %g units in front of it, on walkable ground '
+                         'flat to %g, the street allowed. When it is not clear, the nearest clear spot within %d units, '
+                         'tried every %d units in eight turns of its facing. The server stands the boards; this only '
+                         'measures them (#6623).'
+                         % (BOARD['flat'], BOARD['lean'], STOREY, MARGIN, BOARD['user'][1], BOARD['user'][3],
+                            BOARD['flat'], BOARD['reach'], BOARD['step'])),
         'builtAgainst': [{'name': pl.name, 'size': pl.size, 'sha256': pl.sha256}
                          for pl in plugins if pl.name != CONTENT],
     }
@@ -1773,8 +1826,27 @@ def taken_but(taken, r):
     return out
 
 
-def search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip):
-    """The nearest clear spot beside one anchor, or why there is none."""
+def chair_clear(ckind, cob, ground, stuff, water, spot, x, y, z, a):
+    """Why the chair a station carries (the writing chair at a study desk)
+    would not be clear where the writing desk's rule sets it at a station
+    standing at x, y, z turned a, or None when it is. The station itself is
+    not among stuff yet, as it is not in the chair's way when the chair's own
+    search runs (taken_but)."""
+    cx, cy = wb.turn_xy(ckind['at'][0], ckind['at'][1], a)
+    cspot = Spot(ckind, ground, stuff, z, spot.water if spot.water is not None else water, spot.outdoors)
+    got, w = cspot.check(x + cx, y + cy, a, cob)
+    if not got:
+        return w.split(' (')[0] if w.startswith('touches') else re.sub(r' \(.*\)$|[-0-9]+', '#', w)
+    dist, near = cspot.nearest(x + cx, y + cy, a, got[0], cob)
+    if near and dist < MARGIN:
+        return 'under %d units from %s' % (MARGIN, near['edid'])
+    return None
+
+
+def search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip, chair_ob=None):
+    """The nearest clear spot beside one anchor, or why there is none. A
+    kind with a chair (the study desk) takes a spot only where that chair,
+    of bounds chair_ob, is clear at it too."""
     space = r['space']
     ax, ay, az = r['pos']
     reach = kind['reach']
@@ -1856,6 +1928,11 @@ def search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip):
         if near and dist < MARGIN:
             say_no('under %d units from %s' % (MARGIN, near['edid']))
             continue
+        if kind.get('chair'):
+            why = chair_clear(KINDS[kind['chair']], chair_ob, ground, stuff, water, spot, x, y, z, a)
+            if why:
+                say_no('no room for the %s at it: %s' % (KINDS[kind['chair']]['name'], why))
+                continue
         ck = cell_at(world, space[1], x, y) if space[0] == 'world' else space[1]
         ok, words = gate.judge(b'CELL', ck)
         if s.get('stand') == 'server':

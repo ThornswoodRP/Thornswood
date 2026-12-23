@@ -106,7 +106,13 @@
   worktree, by main's own scripts, every tool of it as the box's limited
   account. The branch's plugin and the Last plugin over it are made first, so
   a kind of station the branch adds has its record to be measured by, and
-  then its sites are measured. The chain does not run, nothing is kept, and
+  then its sites are measured. The Last plugin is made as a build makes it:
+  the catalogue in the branch's load order, then the chain up to
+  Build-LastPlugin.py, since it reads the recipes, ores and actors of the
+  plugins it goes over, and main's newest build can be of an older order (the
+  first try, 22 Dec 2026, stopped on a fishing quest the kept build's
+  catalogue had no plugin for). The rest of the chain does not run, so the
+  woodworking benches are that build's. Nothing is kept, and
   game\data\station-sites.json alone comes back in -Out.
 
   A MERGE THE QUEUE HOLDS (-Queued <commit>, #6879). Patrick's A on #6879
@@ -424,10 +430,12 @@ if ($built) {
         Save-Step ('the build ' + $from[0].Build.key)
         Write-Host ("the stations are measured over the build $($from[0].Build.key) of $($from[0].Build.commit), $(@($from[0].Build.files.PSObject.Properties).Count) files")
         if ($Branch) {
-            # The build laid is main's: the branch's own station records, and
-            # the Last plugin, whose recipe is held to the plugin it reads.
+            # The build laid is main's, of the order main had then: the
+            # branch's own station records, and the Last plugin over them with
+            # every table it is made from, as a build makes them.
             Invoke-Step 'scripts/mods/Add-ContentRecords.py' @('--masters', '{data}', '--plugins', '{plugins}') 'Nothing was measured.'
-            Invoke-Step 'scripts/mods/Build-LastPlugin.py' @('--data', '{data}') 'Nothing was measured.'
+            Invoke-Step 'scripts/dev/Build-NpcPopulation.py' @('--settings', '{settings}') 'Nothing was measured.'
+            Invoke-Step 'scripts/mods/Rebuild-ContentTables.ps1' @('-Data', '{data}', '-PluginsTxt', '{plugins}', '-Through', 'scripts/mods/Build-LastPlugin.py') 'Nothing was measured.'
         }
         Invoke-Step 'scripts/dev/Build-StationSites.py' @('--data', '{data}') 'The plugin was not built and nothing was measured.'
         if ($Branch) {

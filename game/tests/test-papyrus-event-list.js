@@ -80,6 +80,10 @@ yes('every kind other than references the server attaches to has the events it i
     Object.keys(S.objectSends || {}).every(function (k) { return (S.attachesTo || []).indexOf(k) >= 0; }));
 yes('events are passed on only to kinds the server attaches to',
     ((S.forwards || {}).to || []).every(function (k) { return (S.attachesTo || []).indexOf(k) >= 0 && k !== 'references'; }));
+// #8866: what the server does with a script that adds or reports a crime.
+yes('the bounty functions the server has are among the ones asked about',
+    !!S.bountyNatives && S.bountyNatives.asked.length > 0 &&
+    S.bountyNatives.registered.every(function (n) { return S.bountyNatives.asked.indexOf(n) >= 0; }));
 yes('every code fingerprint is a sha256',
     [C.blockerFingerprint, C.serviceFingerprint, S.storageFingerprint, S.attachFingerprint]
       .every(function (h) { return /^[0-9a-f]{64}$/.test(String(h)); }));
@@ -240,6 +244,13 @@ put('skymp5-server/cpp/server_guest_lib/ActionListener.cpp',
   'void A()\n{\n  target->SendPapyrusEvent("OnHit", args.data(), args.size());\n  emitter->SendPapyrusEvent(\n    isEnter ? "OnTriggerEnter" : "OnTriggerLeave", &me, 1);\n}\n');
 put('skymp5-server/cpp/server_guest_lib/gamemode_events/PapyrusEventEvent.cpp',
   'void F()\n{\n  worldState->SendPapyrusEvent(form, papyrusEventName, arguments, n);\n}\n');
+const ACTOR_CLASS = 'skymp5-server/cpp/server_guest_lib/script_classes/PapyrusActor.cpp';
+const ACTOR = 'void PapyrusActor::Register(VirtualMachine& vm)\n{\n  AddMethod(vm, "IsDead", &PapyrusActor::IsDead);\n' +
+  '  // AddMethod(vm, "SendStealAlarm", &PapyrusActor::Old);\n' +
+  '  AddStatic(vm, "GetPlayer",\n            &PapyrusActor::GetPlayer);\n}\n';
+put(ACTOR_CLASS, ACTOR);
+put('skymp5-server/cpp/server_guest_lib/script_classes/IPapyrusClass.h',
+  'void AddMethod(VirtualMachine& vm, const char* funcName, MemberFn memberFn)\n{\n  vm.RegisterFunction(GetName(), funcName);\n}\n');
 put('skymp5-server/standard_scripts/form.pex', 'pex');
 put('skymp5-server/standard_scripts/objectreference.pex', 'pex');
 put('skymp5-scripts/pex/ActiveMagicEffect.pex', 'pex');
@@ -259,6 +270,8 @@ if (list) {
   yes('server: the built in scripts are the standard_scripts files, data/scripts the fork\'s pex folder',
       same(list.server.loads.builtIn, ['form', 'objectreference']) && same(list.server.loads.dataScripts, ['ActiveMagicEffect']) &&
       list.server.loads.foldersSetting === false);
+  yes('server: none of the functions that touch a bounty is registered, and one in a comment does not count',
+      list.server.bountyNatives.asked.indexOf('ModCrimeGold') >= 0 && same(list.server.bountyNatives.registered, []));
   yes('server: the scripts it drops by name, and the exterior rule with the flag on',
       same(list.server.dropsByName, ['CritterSpawn']) &&
       same(list.server.exterior, { on: true, formIdBelow: '0x05000000', keepsPrefix: 'Sweet' }));
@@ -314,6 +327,15 @@ tryChange('InitScripts drops another script', function () {
   put(L.FILES.refr, REFR.replace('!Utils::stricmp(val.data(), "CritterSpawn");',
     '!Utils::stricmp(val.data(), "CritterSpawn") || !Utils::stricmp(val.data(), "Other");'));
 }, 'server.dropsByName');
+tryChange('the server gains ModCrimeGold', function () {
+  put(ACTOR_CLASS, ACTOR.replace('  AddStatic(', '  AddMethod(\n    vm, "ModCrimeGold", &PapyrusActor::ModCrimeGold);\n  AddStatic('));
+}, 'server.bountyNatives');
+tryChange('the server gains a function that has nothing to do with a bounty', function () {
+  put(ACTOR_CLASS, ACTOR.replace('"IsDead"', '"IsSneaking"'));
+}, null);
+tryChange('the server registers a function under a name kept elsewhere', function () {
+  put(ACTOR_CLASS, ACTOR.replace('"IsDead"', 'kName'));
+}, 'stops');
 tryChange('the exterior rule is turned off', function () {
   put(L.FILES.worldState, 'struct WorldState {\n  bool disableVanillaScriptsInExterior = false;\n};\n');
 }, 'server.exterior');

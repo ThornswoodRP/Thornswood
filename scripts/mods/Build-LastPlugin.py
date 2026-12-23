@@ -270,10 +270,12 @@ WHAT IT PUTS IN THE PLUGIN
   10d. The scenery sacks open (#9500; Patrick, 20 Dec 2026, page answer A
       on q-9500-scenery-sacks). JK's Skyrim places two static sacks,
       XJKsacklargeMorthal and XJKlargesackflat, that look like the
-      container sacks beside them and could not be opened. Every placed
-      one, wherever it stands, is carried here as its winning placement
-      exactly, with the container of its size (SCENERY_SACKS) as its base,
-      so it is an empty sack that opens. Barrels and crates stay scenery.
+      container sacks beside them and could not be opened, and JK's
+      Dawnstar counterweights are two more (#9650; Patrick, 22 Dec 2026, page
+      answer A on q-9650-counterweight-sacks). Every placed one, wherever it
+      stands, is carried here as its winning placement exactly, with the
+      container that draws its sack (SCENERY_SACKS) as its base, so it is an
+      empty sack that opens. Barrels and crates stay scenery.
 
   10e. The Dwemer wreckage a Miner breaks scrap off (#8415; Patrick, 7 Dec
       2026, A on q-8415-dwemer-scrap). game/data/dwemer-wreckage.json,
@@ -291,6 +293,13 @@ WHAT IT PUTS IN THE PLUGIN
       pit its door stands in full of ash until its dig quest clears it, and
       step 2 stops that quest. kolbjorn_dig.py switches the quest's own
       markers as the quest would; whatever stands under one follows it.
+
+  10g. The Dawnstar Sanctuary is open to everyone (#9516; Patrick, 20 Dec
+      2026, page answer B). Its black door starts switched off behind a
+      talking door that asks for the Dark Brotherhood's passphrase, and only
+      their quests, which step 2 stops, swap the two. dawnstar_sanctuary.py
+      switches the black door on and the talking door off, as those quests
+      leave them.
 
   12. No game makes a summoned creature of its own (#9538). Skyrim's
       SummonCreature effect makes the creature in the caster's own game,
@@ -484,6 +493,7 @@ import claimable_doors  # noqa: E402 (four individually reviewed XLOC-only overr
 sys.path.insert(0, HERE)
 import cistern_passage  # noqa: E402 (retired TG01 physical surface-passage sequence)
 import kolbjorn_dig  # noqa: E402 (the ash over Kolbjorn Barrow, #9740)
+import dawnstar_sanctuary  # noqa: E402 (the Sanctuary's black door, #9516)
 import authored_doors  # noqa: E402 (default locks across the recorded load order)
 import character_colors  # noqa: E402 (the RaceMenu palettes and stock eyes, #8008)
 import last_recipe  # noqa: E402  (the recipe each machine builds this plugin from, #2791)
@@ -548,11 +558,29 @@ THRONES = [
 # nothing. Each placed one is carried here as the same placement with the
 # container as its base. Every container outside a dungeon holds nothing
 # the world put there (the spoils block, #3078), so each is an empty sack.
-# Each pair is (static, its EDID, container, its EDID); the two must have
-# the same bounds, so the sack stands exactly where the static stood.
+# JK's Dawnstar counterweights (Patrick, 22 Dec 2026, page answer A on
+# q-9650-counterweight-sacks, #9650: "Yes, they open as empty sacks") are two
+# more JK's static sacks, measured on the box that day: XJKcounterweightSackSnow
+# (32 placed: 18 on Dawnstar's docks, 14 in Dawnstar's ship,
+# XJKDawnstarShipInterior) draws the Morthal sack's own
+# XJKMiscSackLargeFlat01.nif, and XJKcounterweightSack2Snow (5 placed: 4 on the
+# docks, 1 in the ship) draws XJKMiscSackLargeFlat02.nif, the
+# mesh JK's own ship sack draws with the bounds of Skyrim's MiscSackLargeFlat02,
+# within a unit. JK's typed the two counterweights
+# much wider bounds than their meshes, so a sack is matched to its container
+# by the mesh it draws, not by its bounds. Each row is (static, its EDID, the
+# mesh it draws, container, its EDID, the mesh it draws), each as measured; a
+# placement keeps its place, turn and scale, so the sack stands exactly where
+# the static stood.
 SCENERY_SACKS = [
-    (('jks skyrim.esp', 0x024582), 'XJKsacklargeMorthal', ('jks skyrim.esp', 0x0244C9), 'XJKMiscSackLargeFlat01'),
-    (('jks skyrim.esp', 0x024AE8), 'XJKlargesackflat', ('skyrim.esm', 0x097F68), 'MiscSack02LargeFlat'),
+    (('jks skyrim.esp', 0x024582), 'XJKsacklargeMorthal', 'Clutter\\Containers\\XJKMiscSackLargeFlat01.nif',
+     ('jks skyrim.esp', 0x0244C9), 'XJKMiscSackLargeFlat01', 'Clutter\\Containers\\MiscSackLargeFlat01.nif'),
+    (('jks skyrim.esp', 0x024AE8), 'XJKlargesackflat', 'Clutter\\Containers\\MiscSack02LargeFlat.nif',
+     ('skyrim.esm', 0x097F68), 'MiscSack02LargeFlat', 'Clutter\\Containers\\MiscSack02LargeFlat.nif'),
+    (('jks skyrim.esp', 0x001BAF), 'XJKcounterweightSackSnow', 'Clutter\\Containers\\XJKMiscSackLargeFlat01.nif',
+     ('jks skyrim.esp', 0x0244C9), 'XJKMiscSackLargeFlat01', 'Clutter\\Containers\\MiscSackLargeFlat01.nif'),
+    (('jks skyrim.esp', 0x001BDB), 'XJKcounterweightSack2Snow', 'Clutter\\Containers\\XJKMiscSackLargeFlat02.nif',
+     ('skyrim.esm', 0x097F6E), 'MiscSackLargeFlat02', 'Clutter\\Containers\\MiscSackLargeFlat02.nif'),
 ]
 # No children's beds (Patrick, 20 Dec 2026, page card q-9509-child-beds,
 # answer A: "NO ABOSULTLY NO CHILDREN"S BED", #9509). Skyrim's child beds are
@@ -2928,14 +2956,14 @@ def silent_topic(plugins, e, rn, strings):
 
 
 def scenery_sack_bases(plugins, win):
-    """{static: container} for SCENERY_SACKS (#9500), each read from its
-    winning record. A static or container no plugin carries any more, one
-    whose EDID is not the one measured, or a pair whose bounds differ, is a
-    STOP: the sack would stand somewhere other than where the static stood."""
+    """{static: container} for SCENERY_SACKS (#9500, #9650), each read from
+    its winning record. A static or container no plugin carries any more, one
+    whose EDID is not the one measured, or one that draws another mesh than
+    the one measured, is a STOP: the sack would not look like the static it
+    takes the place of."""
     out = {}
-    for stat, stat_edid, cont, cont_edid in SCENERY_SACKS:
-        bounds = []
-        for tag, key, edid in ((b'STAT', stat, stat_edid), (b'CONT', cont, cont_edid)):
+    for stat, stat_edid, stat_model, cont, cont_edid, cont_model in SCENERY_SACKS:
+        for tag, key, edid, model in ((b'STAT', stat, stat_edid, stat_model), (b'CONT', cont, cont_edid, cont_model)):
             entry = win.get((tag, key))
             if entry is None or entry.flags & DELETED:
                 raise SystemExit('STOP. The sack %s (%x:%s) is no longer in the load order. Nothing was written.'
@@ -2943,10 +2971,10 @@ def scenery_sack_bases(plugins, win):
             fields = dict(subrecords(plugins[entry.pi].data(entry)))
             if fields.get(b'EDID') != edid.encode('ascii') + b'\0':
                 raise SystemExit('STOP. %x:%s is not the sack %s. Nothing was written.' % (key[1], key[0], edid))
-            bounds.append(fields.get(b'OBND'))
-        if bounds[0] is None or bounds[0] != bounds[1]:
-            raise SystemExit('STOP. The scenery sack %s and the container %s are not the same size. '
-                             'Nothing was written.' % (stat_edid, cont_edid))
+            drawn = fields.get(b'MODL', b'').rstrip(b'\0').decode('latin-1')
+            if drawn.lower() != model.lower():
+                raise SystemExit('STOP. The sack %s draws %s, not the %s it was measured with. '
+                                 'Nothing was written.' % (edid, drawn or 'nothing', model))
         out[stat] = cont
     return out
 
@@ -3378,6 +3406,7 @@ def build(data_dir, tables_dir=None):
     cistern_entries = [e for e, _ in cistern_copies]
     kolbjorn_dig.require_stopped({'quests': {'stopped': quests_cut}}, policy)
     kolbjorn_copies = kolbjorn_dig.entries(plugins, win, policy, subrecords, vmad_parse)
+    sanctuary_copies = dawnstar_sanctuary.entries(plugins, win, policy, subrecords)
     riftweald_copies = riftweald.entries(plugins, win, policy, subrecords, vmad_parse)
     riftweald_entries = [e for e, _ in riftweald_copies]
     defaults = policy.get('authoredDoorDefaults')
@@ -3866,6 +3895,7 @@ def build(data_dir, tables_dir=None):
     placed_overrides.append(ysgramor_gate)
     placed_overrides.append(harmugstahl_box)
     placed_overrides += [e for e, _ in kolbjorn_copies]
+    placed_overrides += [e for e, _ in sanctuary_copies]
     for e in placed_overrides:
         stand(e)
     if body_bases:
@@ -4090,6 +4120,11 @@ def build(data_dir, tables_dir=None):
             src = plugins[e.pi]
             what = 'Kolbjorn Barrow %x' % e.fid
             out['refr'].append((rn.one(src, e.fid, what), kolbjorn_dig.flags(e, mode),
+                                pack_subrecords(copy_record(src, e, rn, strings, what)), e))
+        for e, mode in sanctuary_copies:
+            src = plugins[e.pi]
+            what = 'Dawnstar Sanctuary %x' % e.fid
+            out['refr'].append((rn.one(src, e.fid, what), dawnstar_sanctuary.flags(e, mode),
                                 pack_subrecords(copy_record(src, e, rn, strings, what)), e))
         for e in claimable_entries:
             src = plugins[e.pi]
@@ -4360,6 +4395,7 @@ def build(data_dir, tables_dir=None):
         'riftwealdUnlocked': list(riftweald.policy_refs(policy)),
         'cisternPassage': cistern_passage.receipt(policy),
         'kolbjornDig': kolbjorn_dig.receipt(policy),
+        'dawnstarSanctuary': dawnstar_sanctuary.receipt(policy),
         'claimableDoorsUnlocked': [desc_of(plugins[e.pi].gid(e.fid), canon) for e in claimable_entries],
         **authored_summary,
         'elysiumEstate': {
@@ -5358,6 +5394,8 @@ def verify(data_dir, plugin_bytes, manifest):
                                        subrecords, vmad_parse, rn))
     fails.extend(kolbjorn_dig.verify(plugins, source_win, win, last, manifest, policy, subrecords, vmad_parse,
                                      lambda e: copy_record(plugins[e.pi], e, rn, None, 'Kolbjorn Barrow')))
+    fails.extend(dawnstar_sanctuary.verify(plugins, source_win, win, last, manifest, policy, subrecords,
+                                           lambda e: copy_record(plugins[e.pi], e, rn, None, 'Dawnstar Sanctuary')))
     fails.extend(riftweald.verify(plugins, source_win, win, last, manifest, policy,
                                  subrecords, vmad_parse, rn))
     defaults = policy.get('authoredDoorDefaults')

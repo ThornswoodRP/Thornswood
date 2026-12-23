@@ -84,6 +84,7 @@ const URN = w.ref(w.idOf('3a102:Skyrim.esm'), { base: BURNT, cell: CAVE, pos: [1
 const FAR = w.ref(w.idOf('3a103:Skyrim.esm'), { base: CHEST, cell: CAVE, pos: [1000, 0, 0] });
 const PLACED = w.ref(0xff200070, { base: CHEST, cell: CAVE, pos: [180, 0, 0] });
 const C3 = w.ref(w.idOf('3a104:Skyrim.esm'), { base: CHEST, cell: T3, pos: [0, 0, 0] });
+const B3 = w.ref(w.idOf('3a114:Skyrim.esm'), { base: BOSS, cell: T3, pos: [0, 40, 0] });
 const B2 = w.ref(w.idOf('3a105:Skyrim.esm'), { base: BOSS, cell: T2, pos: [0, 0, 0] });
 const B4 = w.ref(w.idOf('3a106:Skyrim.esm'), { base: BOSS, cell: T4, pos: [0, 0, 0] });
 const CC = w.ref(w.idOf('3a107:Skyrim.esm'), { base: CHEST, cell: CITY, pos: [20000, -8000, -3500] });
@@ -114,6 +115,16 @@ ALL.forEach(function (a) { w.row(a).thornswoodNeeds = { food: 90, drink: 90, res
 
 yes('P0 the whole gamemode loads over the stand-in', w.boot());
 if (!w.loaded()) { t.done(w); }
+// A dungeon rests on its own clock (#9570), which test-9570-dungeon-rest.js
+// drives over this same world. This scenario is the loot of active places
+// over hours, so after each boot the rest block is stopped, as a reload
+// stops it.
+function stopRest() {
+  const rest = w.box().__thornswoodDungeonRest;
+  if (rest && rest.shutdown) rest.shutdown();
+  return !!(rest && rest.shutdown);
+}
+yes('P1 the dungeon rest block loaded, and is stopped for this scenario', stopRest());
 ALL.forEach(w.arrive);
 w.run(30000);
 
@@ -193,10 +204,13 @@ yes('C5 a chest in a city does not pay', open(CC, BOB).got === 0);
 w.dice(0.01);
 stand(BOB, T3, [40, 0, 0]);
 const d1 = open(C3, BOB);
-yes('D1 a tier 3 chest can hold a novice tome and a dungeon exclusive (' + d1.line + ')',
-    d1.gold === 5 && /Spell Tome: /.test(d1.line) && /Ancient Nord/.test(d1.line));
+yes('D1 an ordinary tier 3 chest holds no tome or exclusive on rolls that would hit both (#8613) (' + d1.line + ')',
+    d1.gold === 5 && !/Spell Tome: |Ancient Nord/.test(d1.line));
+const d1end = open(B3, BOB);
+yes('D1 the tier 3 end chest on the same rolls holds both (' + d1end.line + ')',
+    d1end.gold === 20 && /Spell Tome: /.test(d1end.line) && /Ancient Nord/.test(d1end.line));
 const novice = L.tomesFor(3).filter(function (x) { return x.rank === 'novice' || !x.rank; }).map(function (x) { return x.name; });
-yes('D1 and the tome is a novice one', novice.some(function (n) { return d1.line.indexOf(n) >= 0; }));
+yes('D1 and the tome is a novice one', novice.some(function (n) { return d1end.line.indexOf(n) >= 0; }));
 w.dice(0.99);
 stand(BOB, T2, [40, 0, 0]);
 const d2 = open(B2, BOB);
@@ -267,6 +281,7 @@ yes('F0 the tier 1 chest was opened again before the restart', open(C1, BOB).gol
 const kept = JSON.stringify(ledger());
 const r = w.restart();
 yes('F1 the server restarts', r.loaded);
+stopRest();
 ALL.forEach(w.arrive);
 w.run(30000);
 yes('F1 the ledger is as it was', JSON.stringify(ledger()) === kept);
@@ -333,6 +348,7 @@ const g7 = open(B2, CARA);
 yes('G7 a tier 2 chest still pays her (' + g7.line + ')', g7.gold === 20);
 w.dice(null);
 w.restart();
+stopRest();
 ALL.forEach(w.arrive);
 w.run(30000);
 stand(CARA, CAVE, [40, -40, 0]);

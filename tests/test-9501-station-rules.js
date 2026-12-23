@@ -13,7 +13,7 @@
 
   This runs tests/station-rules-cases.py, which holds both rules to a
   made-up navmesh, without the game (its header lists W1 to W4, L1 to L3,
-  C1 to C3, and B1 to B4: the notice boards, #6623).
+  C1 to C3, and B1 to B6: the notice boards, #6623).
 
     R1  the station rule cases pass
 */

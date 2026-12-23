@@ -144,6 +144,10 @@ link, and the old line goes.
 - **The lore names two or three Nord and Dunmer shipping houses** as story
   prep, open for people to take over. 22 Oct 2026,
   [#511](https://github.com/EvilPatrick06/Thornswood/issues/511#issuecomment-6335277730).
+- **The Dawnstar Sanctuary is open to everyone;** nobody has to be in the
+  Dark Brotherhood to go in by its black door. 20 Dec 2026, Patrick's answer
+  B on his report page,
+  [#9516](https://github.com/ThornswoodRP/Thornswood/issues/9516#issuecomment-7894080610).
 
 ## Items and coin
 
@@ -1296,6 +1300,10 @@ issue where the card did.
   tools/discord himself, and no App gets access to Dependabot alerts.**
   (dec_0TUWOa2xDRYU5TK7U97qsA) 20 Dec 2026,
   [#9644](https://github.com/ThornswoodRP/Thornswood/issues/9644#issuecomment-7896954937).
+- **Patrick allows pull_request_target in Thornswood's Actions policy for
+  .github/workflows/pr-events.yml only, and no other setting or workflow
+  changes.** (dec_ZCLAsvG7ZuRdi_zW_QULwQ) 21 Dec 2026,
+  [#9630](https://github.com/ThornswoodRP/Thornswood/issues/9630#issuecomment-7915186210).
 
 ### Turned down
 

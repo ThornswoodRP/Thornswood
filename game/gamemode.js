@@ -34,6 +34,12 @@ const STAFF_DATA = {
   "issue": 8100,
   "decided": "Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).",
   "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587).",
+  "rest": {
+    "about": "Patrick, 20 Dec 2026 (#9570): a dungeon is active for a while, then rests as a plain cave with no enemies and empty chests, and no door panel. activeMinutes: how long it stays active, counted only while nobody is inside. restMinutes: how long it rests. leftMinutes: how long after the last person leaves a dungeon they did not clear it rests. Patrick picked these three times on 21 Dec 2026 at 8:31 PM (#9570). Read by game/gamemode/dungeon-rest.ts.",
+    "activeMinutes": 60,
+    "restMinutes": 30,
+    "leftMinutes": 5
+  },
   "copyIds": {
     "first": "200000",
     "step": "4000"
@@ -868,6 +874,157 @@ const STAFF_DATA = {
       }
     },
     {
+      "name": "Labyrinthian",
+      "hold": "Hjaalmarch",
+      "location": "19262:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "design": "The designer's hold list, #9583",
+      "cells": [
+        "83559:Skyrim.esm",
+        "91872:Skyrim.esm",
+        "f2cab:Skyrim.esm"
+      ],
+      "waysIn": {
+        "1e440:Skyrim.esm": {
+          "room": "91872:Skyrim.esm",
+          "pos": [
+            2138.02880859375,
+            -5213.93896484375,
+            1468.4285888671875
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -1.2999974489212036
+          ]
+        },
+        "354cd:Skyrim.esm": {
+          "room": "83559:Skyrim.esm",
+          "pos": [
+            -8592.34375,
+            -4619.37939453125,
+            452.0861511230469
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -0.008403871208429337
+          ]
+        },
+        "354ce:Skyrim.esm": {
+          "room": "83559:Skyrim.esm",
+          "pos": [
+            2445.462646484375,
+            -717.1591796875,
+            -1153.299560546875
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "waysOut": {
+        "22794:Skyrim.esm": {
+          "room": "91872:Skyrim.esm",
+          "why": "The way back from the Tribune, Morokei's chamber, which is a worldspace that every tier shares and only tier 5 opens; a way out only, so leaving the Tribune comes back into the place as Skyrim has it, tier 1."
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "2ec000",
+          "cells": {
+            "83559:Skyrim.esm": "2ec000:Thornswood-Content.esp",
+            "91872:Skyrim.esm": "2ec001:Thornswood-Content.esp",
+            "f2cab:Skyrim.esm": "2ec002:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "2f0000",
+          "cells": {
+            "83559:Skyrim.esm": "2f0000:Thornswood-Content.esp",
+            "91872:Skyrim.esm": "2f0001:Thornswood-Content.esp",
+            "f2cab:Skyrim.esm": "2f0002:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "2f4000",
+          "cells": {
+            "83559:Skyrim.esm": "2f4000:Thornswood-Content.esp",
+            "91872:Skyrim.esm": "2f4001:Thornswood-Content.esp",
+            "f2cab:Skyrim.esm": "2f4002:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "2f8000",
+          "cells": {
+            "83559:Skyrim.esm": "2f8000:Thornswood-Content.esp",
+            "91872:Skyrim.esm": "2f8001:Thornswood-Content.esp",
+            "f2cab:Skyrim.esm": "2f8002:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton",
+          "draugr"
+        ],
+        "2": [
+          "draugr",
+          "skeleton",
+          "spider",
+          "ghost"
+        ],
+        "3": [
+          "draugr",
+          "skeleton",
+          "ghost",
+          "warlock",
+          "spider",
+          "troll"
+        ],
+        "4": [
+          "draugr",
+          "skeleton",
+          "ghost",
+          "warlock",
+          "spider",
+          "troll",
+          "wisp"
+        ],
+        "5": [
+          "draugr",
+          "skeleton",
+          "skeever",
+          "troll",
+          "warlock",
+          "wisp",
+          "dragon"
+        ]
+      },
+      "takenOut": {
+        "f496a:Skyrim.esm": "The ward before Morokei's chamber in the Tribune (MG07LabyrinthianMorokeiBarrier, with the six collision markers it is the enable parent of), which only a quest of Skyrim's drops; taken out so tier 5 can reach Morokei and the chest behind him (Patrick's answer A on 13 Dec 2026, #8854)."
+      },
+      "doorsFor": {
+        "93356:Skyrim.esm": {
+          "tiers": [
+            5
+          ],
+          "why": "The Thoroughfare's door into the Tribune, Morokei's chamber: a worldspace, which no copy takes, so every tier shares it, and only tier 5 may reach it (Patrick's answer C on q-9583-labyrinthian-tiers, 20 Dec 2026)."
+        }
+      },
+      "lockedOutside": {
+        "1e488:Skyrim.esm": "The trapdoor from Tamriel into the Tribune, the back way to Morokei's chamber, shut so no tier below 5 walks around its door (Patrick's answer C on q-9583-labyrinthian-tiers, 20 Dec 2026). Leaving the Tribune by it still works: a teleport does not check the lock of the door it lands at."
+      }
+    },
+    {
       "name": "Ysgramor's Tomb",
       "hold": "Winterhold",
       "location": "19265:Skyrim.esm",
@@ -886,6 +1043,428 @@ const STAFF_DATA = {
           "species": "draugr"
         }
       }
+    },
+    {
+      "name": "Snow Veil Sanctum",
+      "hold": "Winterhold",
+      "location": "192af:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "15208:Skyrim.esm",
+        "25e24:Skyrim.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Raldbthar",
+      "hold": "the Pale",
+      "location": "90576:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "15257:Skyrim.esm",
+        "78124:Skyrim.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Mzinchaleft",
+      "hold": "Hjaalmarch",
+      "location": "19280:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "1523d:Skyrim.esm",
+        "be46a:Skyrim.esm",
+        "58663:Skyrim.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Dead Men's Respite",
+      "hold": "Hjaalmarch",
+      "location": "19161:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "design": "The designer's hold list, #9583",
+      "cells": [
+        "1529d:Skyrim.esm"
+      ],
+      "waysIn": {
+        "62ed6:Skyrim.esm": {
+          "room": "1529d:Skyrim.esm",
+          "pos": [
+            -2671.998291015625,
+            10670.3876953125,
+            13.146208763122559
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -3.1207947731018066
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "280000",
+          "cells": {
+            "1529d:Skyrim.esm": "280000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "284000",
+          "cells": {
+            "1529d:Skyrim.esm": "284000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "288000",
+          "cells": {
+            "1529d:Skyrim.esm": "288000:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "318000",
+          "cells": {
+            "1529d:Skyrim.esm": "318000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton",
+          "draugr"
+        ],
+        "2": [
+          "skeleton",
+          "draugr",
+          "spider"
+        ],
+        "3": [
+          "skeleton",
+          "draugr",
+          "spider",
+          "ghost"
+        ],
+        "4": [
+          "skeleton",
+          "draugr",
+          "spider",
+          "warlock",
+          "ghost"
+        ],
+        "5": [
+          "draugr",
+          "spider",
+          "skeever"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "4": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        }
+      }
+    },
+    {
+      "name": "Dimhollow Crypt",
+      "hold": "the Pale",
+      "location": "4ee8:Dawnguard.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "design": "The designer's hold list, #9584",
+      "cells": [
+        "eb7:Dawnguard.esm",
+        "eb8:Dawnguard.esm"
+      ],
+      "waysIn": {
+        "2f6e:Dawnguard.esm": {
+          "room": "eb8:Dawnguard.esm",
+          "pos": [
+            -403.8045654296875,
+            27.83769989013672,
+            6.589704513549805
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            1.7331911325454712
+          ]
+        },
+        "2f72:Dawnguard.esm": {
+          "room": "eb7:Dawnguard.esm",
+          "pos": [
+            9941.1103515625,
+            10996.537109375,
+            1113.6925048828125
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            2.983187675476074
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "30c000",
+          "cells": {
+            "eb7:Dawnguard.esm": "30c000:Thornswood-Content.esp",
+            "eb8:Dawnguard.esm": "30c001:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "310000",
+          "cells": {
+            "eb7:Dawnguard.esm": "310000:Thornswood-Content.esp",
+            "eb8:Dawnguard.esm": "310001:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "314000",
+          "cells": {
+            "eb7:Dawnguard.esm": "314000:Thornswood-Content.esp",
+            "eb8:Dawnguard.esm": "314001:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "31c000",
+          "cells": {
+            "eb7:Dawnguard.esm": "31c000:Thornswood-Content.esp",
+            "eb8:Dawnguard.esm": "31c001:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "vampire",
+          "skeleton"
+        ],
+        "2": [
+          "vampire",
+          "skeleton",
+          "draugr"
+        ],
+        "3": [
+          "vampire",
+          "skeleton",
+          "draugr",
+          "spider"
+        ],
+        "4": [
+          "vampire",
+          "skeleton",
+          "draugr",
+          "spider",
+          "sabrecat"
+        ],
+        "5": [
+          "vampire",
+          "skeleton",
+          "draugr",
+          "spider",
+          "sabrecat"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a master vampire",
+          "base": "2f9e2:Skyrim.esm"
+        },
+        "3": {
+          "word": "a master vampire",
+          "base": "2f9e2:Skyrim.esm"
+        },
+        "4": {
+          "word": "a master vampire",
+          "base": "2f9e2:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Nightcaller Temple",
+      "hold": "the Pale",
+      "location": "192b9:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "9aa4a:Skyrim.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Volkihar Ruins",
+      "hold": "Haafingar",
+      "location": "285a:Dawnguard.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "285a:Dawnguard.esm"
+      ],
+      "factions": [
+        "Volkihar Clan",
+        "Dawnguard"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Dustman's Cairn",
+      "hold": "Whiterun",
+      "location": "19173:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        5
+      ],
+      "design": "The designer's hold list, #9582",
+      "cells": [
+        "1528c:Skyrim.esm",
+        "2a03a:Skyrim.esm"
+      ],
+      "waysIn": {
+        "f5b80:Skyrim.esm": {
+          "room": "1528c:Skyrim.esm",
+          "pos": [
+            320.0,
+            -2816.0,
+            127.35501098632812
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "258000",
+          "cells": {
+            "1528c:Skyrim.esm": "258000:Thornswood-Content.esp",
+            "2a03a:Skyrim.esm": "258001:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "25c000",
+          "cells": {
+            "1528c:Skyrim.esm": "25c000:Thornswood-Content.esp",
+            "2a03a:Skyrim.esm": "25c001:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "320000",
+          "cells": {
+            "1528c:Skyrim.esm": "320000:Thornswood-Content.esp",
+            "2a03a:Skyrim.esm": "320001:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeever",
+          "skeleton"
+        ],
+        "2": [
+          "draugr",
+          "skeleton"
+        ],
+        "3": [
+          "draugr",
+          "spider"
+        ],
+        "5": [
+          "draugr",
+          "silverhand"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        }
+      },
+      "factions": [
+        "Companions",
+        "Silver Hand"
+      ]
+    },
+    {
+      "name": "Morvunskar",
+      "hold": "Eastmarch",
+      "location": "1927d:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "15239:Skyrim.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Hob's Fall Cave",
+      "hold": "Winterhold",
+      "location": "19198:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "1525f:Skyrim.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Korvanjund",
+      "hold": "the Pale",
+      "location": "19261:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "152a1:Skyrim.esm",
+        "2954c:Skyrim.esm",
+        "2954d:Skyrim.esm"
+      ],
+      "copies": {}
     },
     {
       "name": "Graywinter Watch",
@@ -1100,80 +1679,6 @@ const STAFF_DATA = {
         "4": {
           "word": "a necromancer",
           "base": "e1050:Skyrim.esm"
-        }
-      }
-    },
-    {
-      "name": "Dustman's Cairn",
-      "hold": "Whiterun",
-      "location": "19173:Skyrim.esm",
-      "tiers": [
-        1,
-        2,
-        3
-      ],
-      "design": "The designer's hold list, #9582",
-      "cells": [
-        "1528c:Skyrim.esm",
-        "2a03a:Skyrim.esm"
-      ],
-      "waysIn": {
-        "f5b80:Skyrim.esm": {
-          "room": "1528c:Skyrim.esm",
-          "pos": [
-            320.0,
-            -2816.0,
-            127.35501098632812
-          ],
-          "rot": [
-            0.0,
-            0.0,
-            0.0
-          ]
-        }
-      },
-      "copies": {
-        "2": {
-          "first": "258000",
-          "cells": {
-            "1528c:Skyrim.esm": "258000:Thornswood-Content.esp",
-            "2a03a:Skyrim.esm": "258001:Thornswood-Content.esp"
-          }
-        },
-        "3": {
-          "first": "25c000",
-          "cells": {
-            "1528c:Skyrim.esm": "25c000:Thornswood-Content.esp",
-            "2a03a:Skyrim.esm": "25c001:Thornswood-Content.esp"
-          }
-        }
-      },
-      "enemies": {
-        "1": [
-          "skeever",
-          "skeleton"
-        ],
-        "2": [
-          "draugr",
-          "skeleton"
-        ],
-        "3": [
-          "draugr",
-          "spider"
-        ]
-      },
-      "bosses": {
-        "2": {
-          "word": "a draugr lord",
-          "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm",
-          "species": "draugr"
-        },
-        "3": {
-          "word": "a draugr lord",
-          "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm",
-          "species": "draugr"
         }
       }
     },
@@ -1424,100 +1929,6 @@ const STAFF_DATA = {
         "4": {
           "word": "a master vampire",
           "base": "2f9e2:Skyrim.esm"
-        }
-      }
-    },
-    {
-      "name": "Dead Men's Respite",
-      "hold": "Hjaalmarch",
-      "location": "19161:Skyrim.esm",
-      "tiers": [
-        1,
-        2,
-        3,
-        4
-      ],
-      "design": "The designer's hold list, #9583",
-      "cells": [
-        "1529d:Skyrim.esm"
-      ],
-      "waysIn": {
-        "62ed6:Skyrim.esm": {
-          "room": "1529d:Skyrim.esm",
-          "pos": [
-            -2671.998291015625,
-            10670.3876953125,
-            13.146208763122559
-          ],
-          "rot": [
-            0.0,
-            -0.0,
-            -3.1207947731018066
-          ]
-        }
-      },
-      "copies": {
-        "2": {
-          "first": "280000",
-          "cells": {
-            "1529d:Skyrim.esm": "280000:Thornswood-Content.esp"
-          }
-        },
-        "3": {
-          "first": "284000",
-          "cells": {
-            "1529d:Skyrim.esm": "284000:Thornswood-Content.esp"
-          }
-        },
-        "4": {
-          "first": "288000",
-          "cells": {
-            "1529d:Skyrim.esm": "288000:Thornswood-Content.esp"
-          }
-        }
-      },
-      "enemies": {
-        "1": [
-          "skeleton",
-          "draugr"
-        ],
-        "2": [
-          "skeleton",
-          "draugr",
-          "spider"
-        ],
-        "3": [
-          "skeleton",
-          "draugr",
-          "spider",
-          "ghost"
-        ],
-        "4": [
-          "skeleton",
-          "draugr",
-          "spider",
-          "warlock",
-          "ghost"
-        ]
-      },
-      "bosses": {
-        "2": {
-          "word": "a draugr lord",
-          "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm",
-          "species": "draugr"
-        },
-        "3": {
-          "word": "a draugr lord",
-          "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm",
-          "species": "draugr"
-        },
-        "4": {
-          "word": "a draugr lord",
-          "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm",
-          "species": "draugr"
         }
       }
     },
@@ -2385,157 +2796,6 @@ const STAFF_DATA = {
       }
     },
     {
-      "name": "Labyrinthian",
-      "hold": "Hjaalmarch",
-      "location": "19262:Skyrim.esm",
-      "tiers": [
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "design": "The designer's hold list, #9583",
-      "cells": [
-        "83559:Skyrim.esm",
-        "91872:Skyrim.esm",
-        "f2cab:Skyrim.esm"
-      ],
-      "waysIn": {
-        "1e440:Skyrim.esm": {
-          "room": "91872:Skyrim.esm",
-          "pos": [
-            2138.02880859375,
-            -5213.93896484375,
-            1468.4285888671875
-          ],
-          "rot": [
-            0.0,
-            -0.0,
-            -1.2999974489212036
-          ]
-        },
-        "354cd:Skyrim.esm": {
-          "room": "83559:Skyrim.esm",
-          "pos": [
-            -8592.34375,
-            -4619.37939453125,
-            452.0861511230469
-          ],
-          "rot": [
-            0.0,
-            -0.0,
-            -0.008403871208429337
-          ]
-        },
-        "354ce:Skyrim.esm": {
-          "room": "83559:Skyrim.esm",
-          "pos": [
-            2445.462646484375,
-            -717.1591796875,
-            -1153.299560546875
-          ],
-          "rot": [
-            0.0,
-            0.0,
-            0.0
-          ]
-        }
-      },
-      "waysOut": {
-        "22794:Skyrim.esm": {
-          "room": "91872:Skyrim.esm",
-          "why": "The way back from the Tribune, Morokei's chamber, which is a worldspace that every tier shares and only tier 5 opens; a way out only, so leaving the Tribune comes back into the place as Skyrim has it, tier 1."
-        }
-      },
-      "copies": {
-        "2": {
-          "first": "2ec000",
-          "cells": {
-            "83559:Skyrim.esm": "2ec000:Thornswood-Content.esp",
-            "91872:Skyrim.esm": "2ec001:Thornswood-Content.esp",
-            "f2cab:Skyrim.esm": "2ec002:Thornswood-Content.esp"
-          }
-        },
-        "3": {
-          "first": "2f0000",
-          "cells": {
-            "83559:Skyrim.esm": "2f0000:Thornswood-Content.esp",
-            "91872:Skyrim.esm": "2f0001:Thornswood-Content.esp",
-            "f2cab:Skyrim.esm": "2f0002:Thornswood-Content.esp"
-          }
-        },
-        "4": {
-          "first": "2f4000",
-          "cells": {
-            "83559:Skyrim.esm": "2f4000:Thornswood-Content.esp",
-            "91872:Skyrim.esm": "2f4001:Thornswood-Content.esp",
-            "f2cab:Skyrim.esm": "2f4002:Thornswood-Content.esp"
-          }
-        },
-        "5": {
-          "first": "2f8000",
-          "cells": {
-            "83559:Skyrim.esm": "2f8000:Thornswood-Content.esp",
-            "91872:Skyrim.esm": "2f8001:Thornswood-Content.esp",
-            "f2cab:Skyrim.esm": "2f8002:Thornswood-Content.esp"
-          }
-        }
-      },
-      "enemies": {
-        "1": [
-          "skeleton",
-          "draugr"
-        ],
-        "2": [
-          "draugr",
-          "skeleton",
-          "spider",
-          "ghost"
-        ],
-        "3": [
-          "draugr",
-          "skeleton",
-          "ghost",
-          "warlock",
-          "spider",
-          "troll"
-        ],
-        "4": [
-          "draugr",
-          "skeleton",
-          "ghost",
-          "warlock",
-          "spider",
-          "troll",
-          "wisp"
-        ],
-        "5": [
-          "draugr",
-          "skeleton",
-          "skeever",
-          "troll",
-          "warlock",
-          "wisp",
-          "dragon"
-        ]
-      },
-      "takenOut": {
-        "f496a:Skyrim.esm": "The ward before Morokei's chamber in the Tribune (MG07LabyrinthianMorokeiBarrier, with the six collision markers it is the enable parent of), which only a quest of Skyrim's drops; taken out so tier 5 can reach Morokei and the chest behind him (Patrick's answer A on 13 Dec 2026, #8854)."
-      },
-      "doorsFor": {
-        "93356:Skyrim.esm": {
-          "tiers": [
-            5
-          ],
-          "why": "The Thoroughfare's door into the Tribune, Morokei's chamber: a worldspace, which no copy takes, so every tier shares it, and only tier 5 may reach it (Patrick's answer C on q-9583-labyrinthian-tiers, 20 Dec 2026)."
-        }
-      },
-      "lockedOutside": {
-        "1e488:Skyrim.esm": "The trapdoor from Tamriel into the Tribune, the back way to Morokei's chamber, shut so no tier below 5 walks around its door (Patrick's answer C on q-9583-labyrinthian-tiers, 20 Dec 2026). Leaving the Tribune by it still works: a teleport does not check the lock of the door it lands at."
-      }
-    },
-    {
       "name": "Fort Dunstad",
       "hold": "the Pale",
       "location": "1917e:Skyrim.esm",
@@ -2752,111 +3012,6 @@ const STAFF_DATA = {
           "word": "a bandit chief",
           "base": "3df17:Skyrim.esm",
           "ambush": "f31e2:Skyrim.esm"
-        }
-      }
-    },
-    {
-      "name": "Dimhollow Crypt",
-      "hold": "the Pale",
-      "location": "4ee8:Dawnguard.esm",
-      "tiers": [
-        1,
-        2,
-        3,
-        4
-      ],
-      "design": "The designer's hold list, #9584",
-      "cells": [
-        "eb7:Dawnguard.esm",
-        "eb8:Dawnguard.esm"
-      ],
-      "waysIn": {
-        "2f6e:Dawnguard.esm": {
-          "room": "eb8:Dawnguard.esm",
-          "pos": [
-            -403.8045654296875,
-            27.83769989013672,
-            6.589704513549805
-          ],
-          "rot": [
-            0.0,
-            -0.0,
-            1.7331911325454712
-          ]
-        },
-        "2f72:Dawnguard.esm": {
-          "room": "eb7:Dawnguard.esm",
-          "pos": [
-            9941.1103515625,
-            10996.537109375,
-            1113.6925048828125
-          ],
-          "rot": [
-            0.0,
-            -0.0,
-            2.983187675476074
-          ]
-        }
-      },
-      "copies": {
-        "2": {
-          "first": "30c000",
-          "cells": {
-            "eb7:Dawnguard.esm": "30c000:Thornswood-Content.esp",
-            "eb8:Dawnguard.esm": "30c001:Thornswood-Content.esp"
-          }
-        },
-        "3": {
-          "first": "310000",
-          "cells": {
-            "eb7:Dawnguard.esm": "310000:Thornswood-Content.esp",
-            "eb8:Dawnguard.esm": "310001:Thornswood-Content.esp"
-          }
-        },
-        "4": {
-          "first": "314000",
-          "cells": {
-            "eb7:Dawnguard.esm": "314000:Thornswood-Content.esp",
-            "eb8:Dawnguard.esm": "314001:Thornswood-Content.esp"
-          }
-        }
-      },
-      "enemies": {
-        "1": [
-          "vampire",
-          "skeleton"
-        ],
-        "2": [
-          "vampire",
-          "skeleton",
-          "draugr"
-        ],
-        "3": [
-          "vampire",
-          "skeleton",
-          "draugr",
-          "spider"
-        ],
-        "4": [
-          "vampire",
-          "skeleton",
-          "draugr",
-          "spider",
-          "sabrecat"
-        ]
-      },
-      "bosses": {
-        "2": {
-          "word": "a master vampire",
-          "base": "2f9e2:Skyrim.esm"
-        },
-        "3": {
-          "word": "a master vampire",
-          "base": "2f9e2:Skyrim.esm"
-        },
-        "4": {
-          "word": "a master vampire",
-          "base": "2f9e2:Skyrim.esm"
         }
       }
     }
@@ -11755,6 +11910,10 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       var bodyLoot = globalThis.__thornswoodDungeonLoot;
       if (bodyLoot && bodyLoot.onDeath) bodyLoot.onDeath(actorId);
     } catch (eBody) { /* a body roll must not block the rest of death */ }
+    try {
+      var dungeonRest = globalThis.__thornswoodDungeonRest;
+      if (dungeonRest && dungeonRest.onDeath) dungeonRest.onDeath(actorId);
+    } catch (eRest) { /* a dungeon's rest must not block the rest of death */ }
     // The last one standing in a tier 5 place clears it (#8111, legends.ts).
     try {
       var legends = globalThis.__thornswoodLegends;
@@ -11925,6 +12084,16 @@ mp.onRespawn = guard('onRespawn', function (actorId) {
     } catch (eGone) { /* the body's loot record goes with the body either way */ }
     setTimeout(function () { removeSpawned(actorId); }, 0);
     log('respawn', actorId, 'refused: a temporary spawn, removed instead');
+    return false;
+  }
+  /*
+    A CLEARED LEGEND STAYS CLEARED (#8112, legends.ts). Nothing that fights
+    stands up again in a cleared tier 5 place: false keeps the body dead,
+    and the engine asks again after a restart, so it stays down then too.
+  */
+  const legendsHold = globalThis.__thornswoodLegends;
+  if (legendsHold && legendsHold.holdsDown && legendsHold.holdsDown(actorId)) {
+    log('respawn', actorId, 'refused: a cleared Legend stays cleared');
     return false;
   }
   const stuck = globalThis.__thornswoodStuck;
@@ -20451,6 +20620,22 @@ log('gamemode loaded:',
           }
         }
       }
+      // The factions each profile's account is in, by its member, Officer or
+      // Leader role (#8110): faction name -> profiles. For the tier 5
+      // dungeons only a faction may fight for, and the base its winner keeps.
+      var factionIds = {};
+      var fp = doc.factionProfiles;
+      if (fp && typeof fp === 'object' && !Array.isArray(fp)) {
+        for (var fn in fp) {
+          if (!Object.prototype.hasOwnProperty.call(fp, fn) || !/^[^\n]{1,96}$/.test(fn) || !Array.isArray(fp[fn])) continue;
+          for (var fq = 0; fq < fp[fn].length; fq++) {
+            var fid = Number(fp[fn][fq]);
+            if (!fid) continue;
+            if (!factionIds[fid]) factionIds[fid] = [];
+            if (factionIds[fid].indexOf(fn) === -1) factionIds[fid].push(fn);
+          }
+        }
+      }
       // The Discord role named Dev, not every staff seat. A Dev may found
       // one business and one faction. The other seats only open a book.
       var devRoleIds = {};
@@ -20535,7 +20720,7 @@ log('gamemode loaded:',
         }
       }
       var roleCatalog=Array.isArray(doc.staffRoleNames)?doc.staffRoleNames.filter(r=>r&&typeof r.name==='string'&&r.name.length>0&&r.name.length<=100&&!['__proto__','constructor','prototype'].includes(r.name)&&['admin','staff','member'].includes(r.tier)&&typeof r.council==='boolean'):[];
-      list = { roleCatalog:roleCatalog, enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, businessListed: businessListed, leadRoles: leadRoles, companyIds: companyIds, priorityIds: priorityIds, frontIds: frontIds, accounts: accounts, ownerFacts: ownerFacts, kin: kin, slots: slots, barred: barred, count: Object.keys(ids).length };
+      list = { roleCatalog:roleCatalog, enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, businessListed: businessListed, leadRoles: leadRoles, factionIds: factionIds, companyIds: companyIds, priorityIds: priorityIds, frontIds: frontIds, accounts: accounts, ownerFacts: ownerFacts, kin: kin, slots: slots, barred: barred, count: Object.keys(ids).length };
     } catch (e) {
       list = null;
     }
@@ -20661,6 +20846,20 @@ log('gamemode loaded:',
       if ((l.businessIds && l.businessIds[p]) || (l.devRoleIds && l.devRoleIds[p])) return true;
     }
     return false;
+  };
+
+  /*
+    THE FACTIONS A PROFILE IS IN (#8110): the names of the factions whose
+    member, Officer or Leader role its account holds in Discord, as the site
+    read them. Empty for a profile the pass has not proved, the same as the
+    Leader roles above. The legends block asks it at a faction's dungeon
+    door and at its clear; the property block asks it at the faction's base.
+  */
+  (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodFactionsOf = function (profileId) {
+    var l = load();
+    var n = Number(profileId);
+    if (!passProved(n) || !l || !l.factionIds || !l.factionIds[n]) return [];
+    return l.factionIds[n].slice();
   };
 
   /*
@@ -32143,6 +32342,8 @@ module.exports = {
       if (c.upkeep && typeof c.upkeep === 'object' && Number(c.upkeep.until) > 0) {
         row.upkeep = { until: Number(c.upkeep.until) };
       }
+      // A faction's base (#8110): the faction that holds it. See A FACTION'S BASE.
+      if (typeof c.faction === 'string' && /^[^\n]{1,96}$/.test(c.faction)) { row.faction = c.faction; }
       // Days staff added (Add days on the Claims page): it cannot lapse before then.
       if (Number.isSafeInteger(c.stays) && c.stays > 0) { row.stays = c.stays; }
 
@@ -33060,6 +33261,97 @@ module.exports = {
     not from the day they claimed it. Patrick: "if they don't enter the house for
     so long it gets taken". Somebody who lives somewhere keeps it.
   */
+  /*
+    A FACTION'S BASE (#8110). Patrick's design, 6 Dec 2026: some tier 5
+    dungeons, the Legends, are only for certain factions, and the faction
+    that clears one takes the place as its base (legends.ts). It is held the
+    way a claim is held: one claim on each of its rooms, in this register,
+    that lapses after lapseDays with nobody of the faction going in, and that
+    a steward and the court deal with like any other. What makes it the
+    faction's:
+      - faction on the claim names it, by the name of its member role in
+        Discord, and the claim's name is the faction's ("the Dawnguard");
+      - its holder (by) is the character of the account that holds the
+        faction's Leader role, as the faction's book is (staff-spells.ts);
+        when another account's character takes up the Leader role and opens
+        the door, the holding moves to it, as the book does;
+      - everybody whose account is in the faction turns its lock with the
+        lock key, both ways, as its holder does (mayPass and mayLock), and
+        each of them going in keeps it, as the holder going in keeps a house
+        (factionMember: the door's __thornswoodFactionsOf);
+      - it is nobody's one property of their own (ownClaimOf);
+      - no person claims a room of a faction's Legend for themselves. Until it
+        is cleared nobody does; once cleared and held by nobody (the clear was
+        a tie, or the faction's holding lapsed) a Leader of one of its
+        factions claims it at the door, for the faction.
+    No deed is handed for a faction's base: it moves with the Leader role,
+    not with a book in a pack. Its holder is handed the master key at the
+    door, as any holder without one is (A HOLDING FROM BEFORE MASTER KEYS).
+  */
+  function factionMember(profileId, faction) {
+    var f = g.__thornswoodFactionsOf;
+    if (!profileId || !faction || typeof f !== 'function') { return false; }
+    var mine = f(profileId);
+    return Array.isArray(mine) && mine.indexOf(faction) >= 0;
+  }
+  function leadsFaction(profileId, faction) {
+    var f = g.__thornswoodBookRoles;
+    var row = (profileId && typeof f === 'function') ? f(profileId) : null;
+    return !!(row && Array.isArray(row.leads) && row.leads.indexOf(faction + ' Leader') >= 0);
+  }
+  function factionName(faction) { return /^the /i.test(faction) ? faction : 'the ' + faction; }
+  /* The faction's Legend this building is a room of, or ''. */
+  function factionLegendOf(building) {
+    var L = g.__thornswoodLegends;
+    return (L && typeof L.factionPlace === 'function') ? L.factionPlace(building) : '';
+  }
+  var buildingByLower = null;
+  function buildingKey(room) {
+    if (!buildingByLower) {
+      buildingByLower = {};
+      for (var k in BUILDING_NAME) {
+        if (Object.prototype.hasOwnProperty.call(BUILDING_NAME, k)) { buildingByLower[k.toLowerCase()] = k; }
+      }
+    }
+    var low = String(room || '').toLowerCase();
+    return Object.prototype.hasOwnProperty.call(buildingByLower, low) ? buildingByLower[low] : '';
+  }
+  /*
+    Every room of the place that is a building becomes the faction's, held
+    by this character (legends.ts at the clear; claim() for a Leader at the
+    door). Answers how many, or 0 when the register could not be written,
+    and then nothing changed.
+  */
+  function grantFaction(rooms, faction, pid) {
+    if (!Array.isArray(rooms) || !faction || !(Number(pid) > 0)) { return 0; }
+    var now = Date.now();
+    var was = {}, done = [];
+    for (var i = 0; i < rooms.length; i++) {
+      var b = buildingKey(rooms[i]);
+      if (!b || done.indexOf(b) >= 0) { continue; }
+      if (Object.prototype.hasOwnProperty.call(claims, b)) { was[b] = claims[b]; }
+      claims[b] = { by: Number(pid), name: factionName(faction), faction: faction, at: now, touched: now,
+                    upkeep: { until: now + UPKEEP_WEEK_MS } };
+      done.push(b);
+    }
+    if (!done.length) { return 0; }
+    if (!save()) {
+      for (var j = 0; j < done.length; j++) {
+        if (was[done[j]]) { claims[done[j]] = was[done[j]]; } else { delete claims[done[j]]; }
+      }
+      plog('could not save', factionName(faction) + '\'s base:', done.map(nameOf).join(', '));
+      return 0;
+    }
+    for (var k2 in was) {
+      if (Object.prototype.hasOwnProperty.call(was, k2) && was[k2].faction !== faction) {
+        plog(nameOf(k2), 'was held by', was[k2].name, '(profile ' + was[k2].by + ') and is now', factionName(faction) + '\'s base');
+      }
+    }
+    pushAll();
+    plog(done.map(nameOf).join(', '), 'held for', factionName(faction), 'by profile', pid);
+    return done.length;
+  }
+
   function holderOf(building) {
     if (!Object.prototype.hasOwnProperty.call(claims, building) || isPublicDungeon(building)) { return null; }
     var c = claims[building];
@@ -33105,6 +33397,10 @@ module.exports = {
   function isPublicDungeon(building) {
     // Pinewatch's claim is the cabin. Its encounter uses the same tier table.
     if (building === '1522f:Skyrim.esm') { return false; }
+    // A faction's Legend is the faction's base once it is cleared (#8110,
+    // A FACTION'S BASE below), so it is not an ordinary dungeon open to all.
+    var legends = g.__thornswoodLegends;
+    if (legends && typeof legends.factionPlace === 'function' && legends.factionPlace(building)) { return false; }
     var loot = g.__thornswoodDungeonLoot;
     return !!(loot && typeof loot.tierOf === 'function' && loot.tierOf(building));
   }
@@ -33449,6 +33745,26 @@ module.exports = {
 
     if (!held) { return; }
     /*
+      A FACTION'S BASE (#8110): its Leader's character holds it, so when the
+      Leader role is on another account now, that account's character opening
+      the door takes it over, as the faction's book does; and anybody of the
+      faction going in keeps it. See A FACTION'S BASE.
+    */
+    if (mine && held.faction && held.by !== mine && leadsFaction(mine, held.faction)) {
+      var wasBy = held.by;
+      held.by = mine;
+      delete held.master;
+      save();
+      pushAll();
+      plog(nameOf(building), 'is held for', factionName(held.faction), 'by profile', mine,
+           'now, who holds its Leader role (it was profile ' + wasBy + ')');
+    }
+    if (mine && held.faction && held.by !== mine && factionMember(mine, held.faction) &&
+        (Date.now() - held.touched) > 3600000) {
+      held.touched = Date.now();
+      save();
+    }
+    /*
       A HOLDING FROM BEFORE MASTER KEYS (#2254). A claim made before they
       existed was never handed one, so its holder is handed it at their own
       door, once: after that the claim names a master key and a lost one is
@@ -33531,6 +33847,17 @@ module.exports = {
   */
   var doorLineStamp = 0;
 
+  /* Whether this person's Claim would take the faction's Legend: cleared, and they lead one of its factions (#8110). */
+  function factionClaimable(place, profileId) {
+    var L = g.__thornswoodLegends;
+    if (L.standing(place).state !== 'cleared') { return false; }
+    var factions = L.placeFactions(place);
+    for (var i = 0; i < factions.length; i++) {
+      if (leadsFaction(profileId, factions[i])) { return true; }
+    }
+    return false;
+  }
+
   function doorLine(actorId, profileId) {
     var v = null;
     try { v = mp.get(actorId, DOOR_PROPERTY); } catch (e) { v = null; }
@@ -33554,8 +33881,9 @@ module.exports = {
     } else if (building && !isPublicDungeon(building)) {
       var held = holderOf(building);
       if (!held) {
-        var mayClaim = isStewardsClaim(building)
-          ? canClaimStewardsClaim(profileId, building) : !ownClaimOf(profileId);
+        var legendPlace = factionLegendOf(building);
+        var mayClaim = legendPlace ? factionClaimable(legendPlace, profileId)
+          : (isStewardsClaim(building) ? canClaimStewardsClaim(profileId, building) : !ownClaimOf(profileId));
         if (mayClaim) line.x = 'claim';
       } else if (waysIn(building).length) {
         // A building whose every door is a way through has no lock to offer.
@@ -33685,6 +34013,11 @@ module.exports = {
                            '. Take it up with them, or with the court.');
       return true;
     }
+    // A room of a faction's Legend is the faction's to take (#8110). See A FACTION'S BASE.
+    if (factionLegendOf(building)) {
+      toProfile(profileId, claimForFaction(building, profileId));
+      return true;
+    }
     var stewards = isStewardsClaim(building);
     if (stewards && !canClaimStewardsClaim(profileId, building)) {
       toProfile(profileId, 'Only the steward of this hold can claim ' + stewardsClaimIs(building) + '.');
@@ -33753,6 +34086,32 @@ module.exports = {
   }
 
   /*
+    A claim at a room of a faction's Legend that nobody holds (#8110): only
+    once the place is cleared, and only by a Leader of one of its factions,
+    for the faction. Answers what the person is told.
+  */
+  function claimForFaction(building, profileId) {
+    var L = g.__thornswoodLegends;
+    var place = factionLegendOf(building);
+    var factions = L.placeFactions(place);
+    var either = L.eitherFaction(factions);
+    var stand = L.standing(place);
+    if (stand.state !== 'cleared') {
+      return nameOf(building) + ' is a Legend only ' + either + ' may fight for, and whichever clears it ' +
+             'takes it as its base. Nobody claims it before then.';
+    }
+    for (var i = 0; i < factions.length; i++) {
+      if (!leadsFaction(profileId, factions[i])) { continue; }
+      var n = grantFaction(L.roomsOf(place), factions[i], profileId);
+      if (!n) { return 'The register could not save the claim. Ask staff to check it.'; }
+      return 'You claim ' + place + ' for ' + factionName(factions[i]) + '. Its people pass its locked doors, ' +
+             'and somebody of ' + factionName(factions[i]) + ' must go in at least once every ' + lapseDays() +
+             ' days or it goes back.';
+    }
+    return 'Only a Leader of ' + either + ' claims ' + place + ', for their faction.';
+  }
+
+  /*
     ONE PROPERTY OF THEIR OWN (#6894, Patrick, 26 Nov). One character
     claimed two Whiterun farm plots and a tavern. A character claims one
     property at its door; a steward grants any more (grant, below). So a
@@ -33772,7 +34131,7 @@ module.exports = {
     for (var b in claims) {
       if (!Object.prototype.hasOwnProperty.call(claims, b)) { continue; }
       var c = claims[b];
-      if (c.by !== profileId || c.granted || isStewardsClaim(b) || !holderOf(b)) { continue; }
+      if (c.by !== profileId || c.granted || c.faction || isStewardsClaim(b) || !holderOf(b)) { continue; }
       return b;
     }
     return null;
@@ -34211,7 +34570,8 @@ module.exports = {
   }
   function holdsDeed(actorId, building) {
     var held = holderOf(building);
-    return !!held && holdsNamed(actorId, DEED, deedLabel(building, held.deed));
+    // A faction's base has no deed (#8110): it moves with the Leader role.
+    return !!held && !held.faction && holdsNamed(actorId, DEED, deedLabel(building, held.deed));
   }
 
   /** A named item into the pack, never stacked. See giveDeed for why. */
@@ -34369,6 +34729,8 @@ module.exports = {
     var held = holderOf(building);
     if (!held) { return false; }
     if (profileId && held.by === profileId) { return true; }
+    // A faction's base lets its people in (#8110). See A FACTION'S BASE.
+    if (held.faction && factionMember(profileId, held.faction)) { return true; }
     if (guardsPass(profileId, building)) { return true; }
     if (holdsKey(actorId, building)) { return true; }
     if (holdsDeed(actorId, building)) { return true; }
@@ -34382,12 +34744,15 @@ module.exports = {
     guards of the jail road (#5969). A guard passes through a held building
     on the road to the jail and so unlocks it, for everyone, the way any
     unlocking is (#9062); a guard never shuts somebody's house. The holder,
-    a key, the deed and a master key lock as they unlock.
+    a key, the deed, a master key and the people of a faction's base lock as
+    they unlock.
   */
   function mayLock(actorId, profileId, building) {
     var held = holderOf(building);
     if (!held) { return false; }
     if (profileId && held.by === profileId) { return true; }
+    // A faction's base is locked by its people as by its holder (#8110).
+    if (held.faction && factionMember(profileId, held.faction)) { return true; }
     if (holdsKey(actorId, building)) { return true; }
     if (holdsDeed(actorId, building)) { return true; }
     if (holdsMasterKey(actorId, building)) { return true; }
@@ -34419,7 +34784,8 @@ module.exports = {
     for (var h in claims) {
       if (!Object.prototype.hasOwnProperty.call(claims, h) || isPublicDungeon(h)) { continue; }
       var held = holderOf(h);
-      if (held && held.by === profileId && idOf(h)) { own.push(String(h)); }
+      // A faction's base is its people's too (#8110). See A FACTION'S BASE.
+      if (held && (held.by === profileId || (held.faction && factionMember(profileId, held.faction))) && idOf(h)) { own.push(String(h)); }
     }
     return own;
   }
@@ -37922,8 +38288,13 @@ module.exports = {
                   anchor: '101d9d:Skyrim.esm' },   // SDoorFrontGate, the enabled city gate, 639 away
     whiterun:   { cell: '1a26f:Skyrim.esm', pos: [23139.4, -7891.7, -3494.4], facing: 188.4, where: 'Whiterun',
                   anchor: 'cdd7a:Skyrim.esm' },    // WoodChoppingBlock, 550 away
-    riften:     { cell: '16bb4:Skyrim.esm', pos: [174559.5, -94337, 11130.2], facing: 38, where: 'Riften',
-                  anchor: '4227f:Skyrim.esm' },    // RiftenDoorLoad01, 550 away
+    // Riften's stood across the walkway (#6623): Djinn's spot, 174559.5,
+    // -94337, 11130.2, had the board's front over the street. Moved 72 units
+    // onto the verge beside it, facing the way Djinn set it, where the station
+    // measurement's board rule (Build-StationSites.py, board_check) finds it
+    // clear and its readers stand at the street's edge.
+    riften:     { cell: '16bb4:Skyrim.esm', pos: [174623.5, -94305, 11133.8], facing: 38, where: 'Riften',
+                  anchor: '4227f:Skyrim.esm' },    // RiftenDoorLoad01, 560 away
     windhelm:   { cell: '1691d:Skyrim.esm', pos: [134265.1, 35842.3, -12397.5], facing: 85.8, where: 'Windhelm',
                   anchor: '23592:Skyrim.esm' },    // WoodPile, 876 away (JKs Skyrim.esp moves it 25)
     markarth:   { cell: '16d71:Skyrim.esm', pos: [-173494.7, 5049.1, -3447.6], facing: 72, where: 'Markarth',
@@ -37975,9 +38346,10 @@ module.exports = {
     it. The next time these coordinates change, this number goes up and the
     boards follow, except the ones people have moved on purpose.
   */
+  // 6: Riften's off the walkway, 23 December (#6623).
   // 5: each board turned to face its readers, facing + 180, 15 October (#2516).
   // 4: the five walled cities in their own worldspaces, 15 October (#2516).
-  var BOARD_SEED = 5;   // 3: Solitude's X, 23 September. See BOARD_SITES above.
+  var BOARD_SEED = 6;   // 3: Solitude's X, 23 September. See BOARD_SITES above.
 
   var boards = seedBoards(loadPart('boards', null));
 
@@ -43066,6 +43438,8 @@ module.exports = {
     command: command, touched: touched, here: here, claim: claim, deeds: deeds,
     doorLine: doorLine, DOOR_LINE_PROPERTY: DOOR_LINE_PROPERTY,
     holderOf: holderOf, buildingOf: buildingOf, nameOf: nameOf, giveDeed: giveDeed,
+    // A faction's base (#8110). See A FACTION'S BASE.
+    grantFaction: grantFaction, factionMember: factionMember,
     setLock: setLock, mold: mold, cutKey: cutKey, mayPass: mayPass, mayLock: mayLock,
     holdsKey: holdsKey, holdsMold: holdsMold, holdsDeed: holdsDeed,
     // The live mold (#4837). See A MOLD CUTS KEYS ONLY FOR THE CLAIM IT WAS PRESSED FOR.
@@ -45201,18 +45575,18 @@ module.exports = {
   which is the same rest the population catalogue uses: 30, 45, 60 and 90
   minutes.
 
-  Spell tomes are in the pile on purpose. Anybody who is not a mage learns
-  from a tome, and only a novice spell, and only after a master has
+  Spell tomes are in the end chest's pile on purpose. Anybody who is not
+  a mage learns from a tome, and only a novice spell, and only after a master has
   apprenticed them. A tome they cannot read stays in the pack. The three
   gates are not changed here. Odin's tomes are in the pile with the base
   game's, each by its tome's level (Patrick's page, 20 December 2026,
   #9612), the same ones game/data/mod-tomes.json has written at the
   writing desk.
 
-  A short list is dungeon exclusive. It is not in the ordinary pile.
-  Ordinary weapons and armour are in that pile too. Camps are not on the
-  chest table. They have no tier. A camp enemy carries a little on the
-  body. Any other dead body can be searched, and anything good on it is
+  A short list is dungeon exclusive. Like the tomes, a chest pays it only
+  at the end of a place (#8613), where its one piece of ordinary gear is too
+  (PILES). Camps are not on the chest table. They have no tier. A camp
+  enemy carries a little on the body. Any other dead body can be searched, and anything good on it is
   rare.
 
   A mine is on the chest table only when the population catalogue gives
@@ -45260,11 +45634,12 @@ module.exports = {
     tier 4 stepped up from tier 3, the end chest's 100 to 250 gold is the
     tier 5 span it had before, and its gear is high quality (orcish to
     glass and ebony).
-    What the tables do not say keeps Patrick's earlier rules: a tome and a
-    burial piece keep their chances by tier, and the end chest holds one of
-    them for certain (#510), which already gives tier 4 more than the
-    designer's 1 in 5 rare piece, so that is not rolled again; a tier 5 end
-    chest rolls the burial piece a second time, as it did.
+    A tome and a burial piece come from the end chest alone (#8613): the
+    tables keep the equipment for the final chest and name spell tomes and
+    faction weapons as its rare piece. The end chest rolls both at its tier's
+    chances and holds one of them for certain (#510), which already gives
+    tier 4 more than the designer's 1 in 5 rare piece, so that is not rolled
+    again; a tier 5 end chest rolls the burial piece a second time, as it did.
   */
   var PILES = {
     1: { urn: { gold: [1, 2], items: [1, 2] }, chest: { gold: [2, 5], items: [1, 3] },
@@ -46135,10 +46510,9 @@ module.exports = {
   }
 
   /*
-    Boss chests use the higher reward tier, but the place has to be at least
-    tier 3 for a tome. A boss still gives a burial piece when its rolls
-    produce neither type of special loot. A tier 5 boss rolls the burial
-    piece a second time.
+    The end chest's special loot (rollPile): the place has to be at least
+    tier 3 for a tome, and a burial piece comes when its rolls give neither.
+    A tier 5 end chest rolls the burial piece a second time.
   */
   function addTome(items, tier, rng) {
     var rank = pickWeighted(RANK_WEIGHT[tier].map(function (row) {
@@ -46223,13 +46597,15 @@ module.exports = {
       var piece = gear[Math.floor(rng() * gear.length)];
       items.push({ desc: piece.desc, name: piece.name, plural: piece.plural, count: 1, exclusive: false });
     }
-    // The tome and the burial piece keep their chances, and an end chest
-    // holds one of them for certain (#510); the designer's tables leave
-    // both out, and the sure one is more than their tier 4 rare chance.
-    var tome = rng() < TOME_CHANCE[tier] ? addTome(items, tier, rng) : false;
-    var burial = rng() < EXCL_CHANCE[tier] ? addExclusive(items, tier, rng) : false;
-    if (kind === 'end' && tier === TOP_TIER && rng() < EXCL_CHANCE[tier]) burial = addExclusive(items, tier, rng) || burial;
-    if (kind === 'end' && !tome && !burial) addExclusive(items, tier, rng);
+    // The end chest alone rolls for a tome and a burial piece (#8613), and
+    // holds one of them for certain (#510). An urn and an ordinary chest hold
+    // only what their pile above gives.
+    if (kind === 'end') {
+      var tome = rng() < TOME_CHANCE[tier] ? addTome(items, tier, rng) : false;
+      var burial = rng() < EXCL_CHANCE[tier] ? addExclusive(items, tier, rng) : false;
+      if (tier === TOP_TIER && rng() < EXCL_CHANCE[tier]) burial = addExclusive(items, tier, rng) || burial;
+      if (!tome && !burial) addExclusive(items, tier, rng);
+    }
     return { tier: tier, gold: gold, items: mergeItems(items) };
   }
 
@@ -46695,6 +47071,9 @@ module.exports = {
     if(managed && managed.status==='cooldown')return null;
     var tier=managed&&managed.runId?managed.tier:tierOf(cell);
     if (!tier) return null;
+    // A resting dungeon is a plain cave: its chests pay nothing (#9570, dungeon-rest.ts).
+    var resting=g.__thornswoodDungeonRest;
+    if (!managed && resting && resting.isActive && !resting.isActive(cell)) return null;
     var baseDesc = '';
     try { baseDesc = String(mp.get(refrId, 'baseDesc') || ''); } catch (e2) { return null; }
     var baseId = 0;
@@ -46723,6 +47102,11 @@ module.exports = {
     }
     var now = Date.now();
     var prior = ledger.entries[reference], last = prior ? prior.at : 0;
+    // A cleared Legend's chests do not fill again (#8112, legends.ts): one
+    // that rolled after the clear rests for ever, with what is left of it.
+    var legends = g.__thornswoodLegends;
+    var clearedAt = legends && legends.clearedAt ? legends.clearedAt(cell) : 0;
+    var spentForGood = !!(clearedAt && last && last >= clearedAt);
     var wait = RETURN_MIN[tier] * 60000;
     var word = cabinReward ? 'cupboard' : 'chest';
     var boss = BOSS_WORD.test(baseName);
@@ -46738,8 +47122,12 @@ module.exports = {
       try { say(actorId, SPENT_LINE); } catch (eSpent) { /* nothing was shown either way */ }
       return null;
     }
-    if (last && (now - last) < wait) {
+    if (last && ((now - last) < wait || spentForGood)) {
       var left = leftOf(prior);
+      if (isEmpty(left) && spentForGood) {
+        try { say(actorId, 'This ' + word + ' is empty, and it will not fill again: this Legend was cleared.'); } catch (eGone) { /* nothing was shown either way */ }
+        return null;
+      }
       if (isEmpty(left)) {
         // A resting chest says so, so that it is never taken for one that
         // pays nothing (#8606): what it held was taken.
@@ -46788,13 +47176,15 @@ module.exports = {
       if (held && held.kind === 'unique' && !(held.actor > 0)) delete next.entries[uniqueKey(d)];
     });
     next.entries[reference]={at:now,actor:actorId,tier:rolled.tier,gold:rolled.gold,items:rolled.items,
-      left:{gold:rolled.gold,items:JSON.parse(JSON.stringify(rolled.items))},takers:[]};
+      left:{gold:rolled.gold,items:JSON.parse(JSON.stringify(rolled.items))},takers:[],cell:cell.toLowerCase()};
     // Made, and nobody holds it until somebody takes it (actor 0).
     if (unique) next.entries[uniqueKey(unique.desc)] = { kind: 'unique', actor: 0, at: now, place: String(cell).toLowerCase() };
     // Reserve durably before anybody can take from it. The ledger is the
     // only record of when a chest rolled, so a fault cannot roll it twice.
     try {storage.save(next);} catch(error) {console.log('[dungeon] reservation failed: '+error);return null;}
     ledger=next;
+    // The end chest rolled: a dungeon with no enemy standing now rests (#9570).
+    if (boss && !managed && resting && resting.notePaid) { try { resting.notePaid(cell, true); } catch (eRest) { console.log('[dungeon] rest threw: ' + eRest); } }
     look.at = now;
     showList(actorId, look, leftOf(next.entries[reference]));
     try {
@@ -47261,6 +47651,26 @@ module.exports = {
   }
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('dungeon', release); }
 
+  /*
+    A dungeon turning active again (#9570, dungeon-rest.ts): the chests paid
+    in its rooms are forgotten, so each pays again. A chest's record says
+    its room since #9570; one from before that waits out its rest as it did.
+  */
+  function forgetChests(rooms) {
+    if (!active || !ledger || !rooms) return false;
+    var next = JSON.parse(JSON.stringify(ledger)), gone = 0;
+    Object.keys(next.entries).forEach(function (key) {
+      var e = next.entries[key];
+      if (e && e.kind === undefined && typeof e.cell === 'string' && rooms[e.cell]) { delete next.entries[key]; gone++; }
+    });
+    if (!gone) return true;
+    try { storage.save(next); } catch (error) { console.log('[dungeon] chests not forgotten: ' + error); return false; }
+    ledger = next;
+    return true;
+  }
+  /* Every room with a tier, lower case: the cell table and the tier copies. */
+  function tieredCells() { return Object.keys(CELLS).concat(Object.keys(TIER_ROOMS)); }
+
   g.__thornswoodDungeonLoot = {
     release: release,
     shutdown:function(){active=false;},
@@ -47275,6 +47685,8 @@ module.exports = {
     onDeath: onDeath,
     onBody: onBody,
     onStand: onStand,
+    forgetChests: forgetChests,
+    tieredCells: tieredCells,
     onDestructionStage: onDestructionStage,
     trapRestSeconds: trapRestSeconds,
     tierOf: tierOf,
@@ -47709,6 +48121,71 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   }
 
   /*
+    Where the tier 5 of a table place stands: { state, factions, faction }
+    from the legends block, and member: whether this person may fight for it
+    (a faction's Legend, #8110).
+  */
+  function legendOf(name, actorId) {
+    var L = g.__thornswoodLegends;
+    var out = L && L.standing && name ? L.standing(name) : { state: '' };
+    var pid = 0;
+    try { pid = actorId ? Number(mp.get(actorId, 'profileId')) || 0 : 0; } catch (e) { pid = 0; }
+    out.member = !!(L && L.mayFight && name && pid && L.mayFight(name, pid));
+    return out;
+  }
+  function factionWords(name) {
+    var L = g.__thornswoodLegends;
+    return L && L.theFaction ? L.theFaction(name) : name;
+  }
+  function eitherWords(names) {
+    var L = g.__thornswoodLegends;
+    return L && L.eitherFaction ? L.eitherFaction(names) : names.join(' or ');
+  }
+  function factionOnly(names) {
+    return 'Only the people of ' + eitherWords(names) + ' go in: whichever clears it takes it as its base.';
+  }
+  var SEALED = 'Its way in is sealed. It opens as a Legend when one of the open Legends is cleared.';
+  /* The Legend a door asked at leads into: its table place, or its room's. */
+  function sealedName(ask) {
+    var way = wayInOf(ask.desc);
+    return way ? String(way.place.name) : legendName(lower(ask.building));
+  }
+  /* The table place a tiered room belongs to as a Legend, or ''. */
+  function legendName(cell) {
+    var L = g.__thornswoodLegends;
+    return L && L.placeOfRoom ? L.placeOfRoom(cell) : '';
+  }
+
+  /*
+    A LEGEND'S STANDING (#8112, legends.ts), for a tier 5 at this door: a
+    place that waits in the line is sealed and lets nobody in; a cleared one
+    is entered as before and says it was cleared; a faction's Legend lets in
+    only its factions' people (#8110). Changes the view in place.
+  */
+  function standingOn(out, legend) {
+    if (!legend) return;
+    if (legend.state === 'waiting') {
+      out.enemies = SEALED;
+      out.chests = '';
+      out.canEnter = false;
+      out.status = 'This place is sealed';
+    } else if (legend.state === 'cleared') {
+      out.enemies = 'It was cleared on the ' + legend.date + '. Nothing that fights is left in it.' +
+        (legend.faction ? ' It is the base of ' + factionWords(legend.faction) + '.' : '');
+      out.chests = 'Its chests do not fill again.';
+      out.status = 'This place is cleared';
+    } else if (legend.factions && legend.factions.length && !legend.member) {
+      out.enemies = factionOnly(legend.factions);
+      out.chests = '';
+      out.canEnter = false;
+      out.status = 'This place is for its factions';
+    } else if (legend.factions && legend.factions.length) {
+      out.chests = (out.chests ? out.chests + ' ' : '') + 'Whichever of ' + eitherWords(legend.factions) +
+        ' clears it takes it as its base.';
+    }
+  }
+
+  /*
     The tiers this door offers, the lowest first: a built dungeon's own
     (#9179, its run picks the tier), else a table place's, each a copy
     (#8101), else the one tier of its cell.
@@ -47754,7 +48231,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     var others = members.filter(function (id) { var r = partyRule(id, state.asked[id]); return !(r && r.leader); });
     var readyCount = leadAsk ? others.filter(function (id) { return isReady(id, leadAsk); }).length : 0;
     var limit = choices.indexOf(1)>=0 && l && typeof l.runsRemaining === 'function' ? l.runsRemaining(actorId, cell) : null;
-    return {
+    var out = {
       open: true, name: found ? String(found.place.name) : placeName(building), tier: tier, offered:(member?choices.filter(function(t){return t===tier;}):choices).map(function(t){return {tier:t,gold:l&&l.GOLD_SPAN&&l.GOLD_SPAN[t],locked:t===1&&l&&l.canEnterManaged&&engine&&!l.canEnterManaged(actorId,cell,engine.runId)||coolingDown(engine,t)};}), tierWord: TIER_WORD[tier], of: TOP_TIER,
       enemies: ENEMIES[tier], foes: found && !engine ? foesLine(found.place, tier) : '', chests: chestLine(tier), inside: insideLine(who),
       people: who.people, party: who.party, runs: runs || '', runsLeft: limit, note: note || runs || '',
@@ -47763,6 +48240,8 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       canPick: !member, canReady: member && !rule.follow,
       canEnter: !(tier===1&&engine&&l&&l.canEnterManaged&&!l.canEnterManaged(actorId,cell,engine.runId)) && !coolingDown(engine, tier) && (!member || !!rule.follow)
     };
+    if (tier === TOP_TIER && !engine) standingOn(out, legendOf(found ? String(found.place.name) : legendName(cell), actorId));
+    return out;
   }
 
   try {
@@ -47817,6 +48296,9 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     if (placeOf(cell)[cellOfActor(actorId)]) return '';
     var dungeonState = engineState(cell);
     if (dungeonState && !dungeonState.copies && dungeonState.status === 'cooldown') { return ''; }
+    // A resting dungeon is a plain cave: its door opens as any door does (#9570).
+    var resting = g.__thornswoodDungeonRest;
+    if (!dungeonState && resting && resting.isActive && !resting.isActive(cell)) { return ''; }
     var lowest = offeredAt(cell, wayInOf(doorDesc)).tiers[0];
     state.asked[actorId] = { door: refrId, desc: doorDesc, building: building, at: Date.now(), tier: dungeonState && dungeonState.tier || lowest };
     show(actorId, view(building, actorId, '', doorDesc));
@@ -47906,6 +48388,15 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
     var found = wayInOf(ask.desc);
     var at = offeredAt(lower(ask.building), found);
     var tier = at.tiers.indexOf(ask.tier) >= 0 ? ask.tier : at.tiers[0];
+    // A Legend that waits in the line is sealed (#8112), and only a faction's
+    // people go into its Legend until it is cleared (#8110).
+    if (tier === TOP_TIER && !at.engine) {
+      var legend = legendOf(sealedName(ask), actorId);
+      if (legend.state === 'waiting') return { line: SEALED, close: true };
+      if (legend.state === 'open' && legend.factions && legend.factions.length && !legend.member) {
+        return { line: factionOnly(legend.factions), close: true };
+      }
+    }
     if (found && (!at.engine || at.engine.copies) && tier !== Number(found.place.tiers[0])) return enterCopy(actorId, ask, tier);
     entering = { actor: actorId, door: ask.door };
     try {
@@ -48064,6 +48555,345 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   };
 })();
 // ==== end thornswood dungeon entry ====
+// ==== thornswood dungeon rest ====
+/*
+  A DUNGEON IS ACTIVE FOR A WHILE, THEN RESTS AS A PLAIN CAVE (#9570).
+
+  Patrick, 20 Dec 2026, answering #9518: a dungeon is active for a while,
+  then cools down. While active it has its enemies and loot, and the door
+  panel shows. Resting, it is a normal cave: its ore and ingredients, no
+  enemies, empty chests, and no panel.
+    - The clock to resting stands still while people are inside.
+    - It rests once people clear it of every enemy and its loot, or a few
+      minutes after the last one leaves with things left behind.
+    - Its enemies and loot come back when it turns active again.
+
+  A PLACE is every room a dungeon has: the rooms the door table joins
+  (dungeon-entry.ts, placeOf), and for a place with a pick of tiers all its
+  tiers' copies too (dungeon-tiers.json), so its copies rest with it. Its
+  name here is its first room. Every room the dungeon loot block gives a
+  tier is a place's room; the places are found a few rooms a tick, because
+  finding one reads its doors.
+
+  THE CLOCK. A place starts active with up to rest.activeMinutes left, each
+  place at its own point of the clock so they do not all rest at once. The
+  clock runs only while nobody is inside. At nothing left the place rests
+  for rest.restMinutes, and then turns active again as soon as nobody is
+  inside, with a full clock. The minutes are staff settings in
+  game/data/dungeon-tiers.json ("rest"), never code.
+
+  CLEARED. A place is cleared when every enemy in it is dead and its end
+  chest has paid this time round; it rests at once. A place whose end chest
+  has not paid, or that has none, rests rest.leftMinutes after the last
+  person leaves it. Nobody inside, nobody has been: the clock alone.
+
+  RESTING. Every enemy the population catalogue keeps in its rooms is
+  switched off, dead or alive, with a private mark saying whether it was off
+  already, and its chests pay nothing (dungeon-loot.ts asks here first).
+  Ore, plants and anything else of the world stand as they were. The door
+  opens as any door does (dungeon-entry.ts asks here first).
+
+  ACTIVE AGAIN. Each enemy that was switched off here comes back where the
+  catalogue puts it, alive, and as it was before (on or off); the chests the
+  loot block remembers for its rooms are forgotten, so they pay again.
+
+  A built dungeon an admin turned on (dungeons.ts) keeps its own cooldown,
+  so a room it runs is left out here.
+
+  Its state is private/dungeon-rest.json, written whole on every change and
+  every few minutes while a clock runs, so a restart carries on.
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+  if (g.__thornswoodDungeonRest && g.__thornswoodDungeonRest.shutdown) { g.__thornswoodDungeonRest.shutdown(); }
+
+  var FILE = 'dungeon-rest.json';
+  var MARK = 'private.thornswoodDungeonRested';
+  var TICK_MS = 15000;
+  var FIND_PER_TICK = 8;
+  var SAVE_EVERY_MS = 5 * 60000;
+
+  function lower(s) { return String(s || '').toLowerCase(); }
+  function dlog() { try { console.log.apply(console, ['[dungeon rest]'].concat([].slice.call(arguments))); } catch (e) { /* logging only */ } }
+
+  var DOC = (function () {
+    if (typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-tiers.json']) return STAFF_DATA['dungeon-tiers.json'];
+    var fs = require('fs'), path = require('path');
+    return JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-tiers.json'), 'utf8').replace(/^\uFEFF/, ''));
+  })();
+  function whole(v, lo, hi) { return Number.isInteger(v) && v >= lo && v <= hi; }
+  var SETTINGS = (function () {
+    var r = DOC && DOC.rest;
+    if (!r || !whole(r.activeMinutes, 1, 1440) || !whole(r.restMinutes, 1, 1440) || !whole(r.leftMinutes, 1, 120)) {
+      throw new Error('dungeon-tiers.json needs rest: activeMinutes and restMinutes 1 to 1440, leftMinutes 1 to 120');
+    }
+    return { activeMs: r.activeMinutes * 60000, restMs: r.restMinutes * 60000, leftMs: r.leftMinutes * 60000 };
+  })();
+
+  function entry() { return g.__thornswoodDungeonEntry || null; }
+  function loot() { return g.__thornswoodDungeonLoot || null; }
+
+  /* The enemies the catalogue keeps, by room: lower-case cell to [{ref, cell, pos}]. */
+  var enemiesByRoom = null;
+  function enemiesIn(room) {
+    if (!enemiesByRoom) {
+      enemiesByRoom = {};
+      var data = null;
+      try { data = typeof NPC_POPULATION_DATA !== 'undefined' ? NPC_POPULATION_DATA : g.NPC_POPULATION_DATA; } catch (e) { data = g.NPC_POPULATION_DATA; }
+      var keep = (data && data.keep) || [];
+      for (var i = 0; i < keep.length; i++) {
+        var row = keep[i];
+        if (!row || row[6] !== 'enemy' || typeof row[0] !== 'string' || typeof row[2] !== 'string' || !Array.isArray(row[3])) continue;
+        var c = lower(row[2]);
+        (enemiesByRoom[c] = enemiesByRoom[c] || []).push({ ref: row[0], cell: row[2], pos: row[3].slice() });
+      }
+    }
+    return enemiesByRoom[lower(room)] || [];
+  }
+
+  /* Every room with a tier: the loot block's table. */
+  function tieredRooms() {
+    var l = loot(), out = [];
+    if (l && typeof l.tieredCells === 'function') out = l.tieredCells();
+    return out.map(lower);
+  }
+
+  /* The place a room is in: { key, rooms: {cell: true} }, or null when it has no tier. */
+  var placeOfRoom = {};
+  var tierPlaceOf = null;
+  function tierPlaceRooms(room) {
+    if (!tierPlaceOf) {
+      tierPlaceOf = {};
+      var l = loot(), places = (l && l.TIER_PLACES) || [];
+      places.forEach(function (p) {
+        var rooms = {};
+        (p.cells || []).forEach(function (c) { rooms[lower(c)] = true; });
+        Object.keys(p.copies || {}).forEach(function (t) {
+          var cells = (p.copies[t] && p.copies[t].cells) || {};
+          Object.keys(cells).forEach(function (c) { rooms[lower(cells[c])] = true; });
+        });
+        Object.keys(rooms).forEach(function (c) { tierPlaceOf[c] = rooms; });
+      });
+    }
+    return tierPlaceOf[lower(room)] || null;
+  }
+  function placeFor(room) {
+    room = lower(room);
+    if (Object.prototype.hasOwnProperty.call(placeOfRoom, room)) return placeOfRoom[room];
+    var rooms = tierPlaceRooms(room), e = entry();
+    if (!rooms && e && typeof e.tierOfCell === 'function' && e.tierOfCell(room)) rooms = e.placeOf(room);
+    if (!rooms || !Object.keys(rooms).length) { placeOfRoom[room] = null; return null; }
+    var place = { key: Object.keys(rooms).sort()[0], rooms: rooms };
+    Object.keys(rooms).forEach(function (c) { placeOfRoom[c] = place; });
+    return place;
+  }
+
+  /* A room a built dungeon runs keeps the director's rule. */
+  function builtRuns(place) {
+    var d = g.__thornswoodDungeons;
+    if (!d || typeof d.entryState !== 'function') return false;
+    return Object.keys(place.rooms).some(function (c) {
+      try { var s = d.entryState(c); return !!(s && s.offered && s.offered.length); } catch (e) { return false; }
+    });
+  }
+
+  // ------------------------------------------------------------ the file --
+  function privFile() {
+    var priv = 'private';
+    try { var st = mp.getServerSettings(); if (st && typeof st.privDir === 'string' && st.privDir) priv = st.privDir; } catch (e) { /* the default folder */ }
+    return priv.replace(/[\\/]+$/, '') + '/' + FILE;
+  }
+  var ok = true, places = {}, lastSave = 0;
+  // The places whose end chest has paid while active: a death reads nothing unless one has.
+  var endPaid = {};
+  function validPlace(p) {
+    return p && typeof p.active === 'boolean' && Number.isSafeInteger(p.left) && p.left >= 0 &&
+      Number.isSafeInteger(p.until) && p.until >= 0 && typeof p.visited === 'boolean' &&
+      Number.isSafeInteger(p.lastOut) && p.lastOut >= 0 && typeof p.endPaid === 'boolean';
+  }
+  (function load() {
+    var fs = null;
+    try { fs = require('fs'); } catch (e) { fs = null; }
+    if (!fs) return;
+    var raw = null;
+    try { raw = fs.readFileSync(privFile(), 'utf8'); } catch (e) {
+      if (!(e && e.code === 'ENOENT')) { ok = false; dlog('could not read', privFile() + ', so dungeons do not rest until it is fixed:', String(e)); }
+      return;
+    }
+    try {
+      var doc = JSON.parse(String(raw).replace(/^\uFEFF/, ''));
+      if (!doc || doc.version !== 1 || !doc.places || typeof doc.places !== 'object' || Array.isArray(doc.places)) throw new Error('not version 1');
+      Object.keys(doc.places).forEach(function (k) {
+        if (!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/.test(k) || !validPlace(doc.places[k])) throw new Error('place ' + k + ' does not read');
+      });
+      places = doc.places;
+      Object.keys(places).forEach(function (k) { if (places[k].active && places[k].endPaid) endPaid[k] = true; });
+    } catch (e2) { ok = false; dlog(privFile(), 'is refused, so dungeons do not rest until it is fixed:', String(e2 && e2.message || e2)); }
+  })();
+  function save(now) {
+    if (!ok) return;
+    var file = privFile();
+    try {
+      var fs = require('fs'), dir = file.slice(0, file.lastIndexOf('/'));
+      if (dir) fs.mkdirSync(dir, { recursive: true });
+      mp.writeFileWhole(file, JSON.stringify({ version: 1, places: places }));
+      lastSave = now;
+    } catch (e) { dlog('could not save', file + ':', String(e)); }
+  }
+
+  /* A place seen for the first time: active, at its own point of the clock. */
+  function stateOf(place) {
+    var s = places[place.key];
+    if (!s) {
+      var h = 0;
+      for (var i = 0; i < place.key.length; i++) h = (h * 31 + place.key.charCodeAt(i)) >>> 0;
+      s = places[place.key] = { active: true, left: 1 + (h % SETTINGS.activeMs), until: 0, visited: false, lastOut: 0, endPaid: false };
+    }
+    return s;
+  }
+
+  // ------------------------------------------------------- rest and wake --
+  function eachEnemy(place, fn) {
+    Object.keys(place.rooms).forEach(function (c) {
+      enemiesIn(c).forEach(function (row) {
+        var id = 0;
+        try { id = mp.getIdFromDesc(row.ref); } catch (e) { id = 0; }
+        if (id) fn(id, row);
+      });
+    });
+  }
+  function rest(place, now, why) {
+    var s = stateOf(place);
+    eachEnemy(place, function (id) {
+      try {
+        if (mp.get(id, MARK)) return;
+        mp.set(id, MARK, { off: mp.get(id, 'isDisabled') === true });
+        mp.set(id, 'isDisabled', true);
+      } catch (e) { dlog('could not switch off', Number(id).toString(16) + ':', String(e)); }
+    });
+    s.active = false; s.until = now + SETTINGS.restMs; s.left = 0; s.visited = false; s.lastOut = 0; s.endPaid = false;
+    delete endPaid[place.key];
+    save(now);
+    dlog(place.key, 'rests:', why);
+  }
+  function wake(place, now) {
+    var s = stateOf(place);
+    eachEnemy(place, function (id, row) {
+      try {
+        var mark = mp.get(id, MARK);
+        if (!mark) return;
+        if (mp.get(id, 'isDead') === true) {
+          mp.set(id, 'isDead', false);
+          mp.set(id, 'locationalData', { cellOrWorldDesc: row.cell, pos: row.pos.slice(), rot: [0, 0, 0] });
+        }
+        mp.set(id, 'isDisabled', mark.off === true);
+        mp.set(id, MARK, null);
+      } catch (e) { dlog('could not bring back', Number(id).toString(16) + ':', String(e)); }
+    });
+    var l = loot();
+    if (l && typeof l.forgetChests === 'function') l.forgetChests(place.rooms);
+    s.active = true; s.left = SETTINGS.activeMs; s.until = 0; s.visited = false; s.lastOut = 0; s.endPaid = false;
+    delete endPaid[place.key];
+    save(now);
+    dlog(place.key, 'is active again');
+  }
+
+  // ------------------------------------------------------------ the tick --
+  var toFind = null, lastTick = 0;
+  function tick(now) {
+    if (!ok) return;
+    if (!toFind) toFind = tieredRooms();
+    for (var n = 0; n < FIND_PER_TICK && toFind.length; n++) {
+      var room = toFind.pop();
+      if (!Object.prototype.hasOwnProperty.call(placeOfRoom, room)) { var p = placeFor(room); if (p) stateOf(p); }
+    }
+    var dt = lastTick ? Math.max(0, now - lastTick) : 0;
+    lastTick = now;
+    var occupied = {}, online = [];
+    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { online = []; }
+    for (var i = 0; i < online.length; i++) {
+      var cell = '';
+      try { cell = lower(mp.get(online[i], 'worldOrCellDesc')); } catch (e2) { continue; }
+      var at = Object.prototype.hasOwnProperty.call(placeOfRoom, cell) ? placeOfRoom[cell] : placeFor(cell);
+      if (at) occupied[at.key] = at;
+    }
+    var changed = false, seen = {};
+    Object.keys(placeOfRoom).forEach(function (c) {
+      var place = placeOfRoom[c];
+      if (!place || seen[place.key]) return;
+      seen[place.key] = true;
+      var s = stateOf(place), here = !!occupied[place.key];
+      if (s.active) {
+        if (here) { if (!s.visited || s.lastOut) changed = true; s.visited = true; s.lastOut = 0; return; }
+        if (s.visited && !s.lastOut) { s.lastOut = now; changed = true; }
+        s.left = Math.max(0, s.left - dt);
+        if (builtRuns(place)) return;
+        if (s.visited && now - s.lastOut >= SETTINGS.leftMs) rest(place, now, 'the last one left ' + Math.round((now - s.lastOut) / 60000) + ' minutes ago');
+        else if (s.left <= 0) rest(place, now, 'its clock ran out');
+      } else if (!here && now >= s.until) {
+        wake(place, now);
+      }
+    });
+    if (changed || now - lastSave >= SAVE_EVERY_MS) save(now);
+  }
+
+  // ---------------------------------------------------- what others ask --
+  /* Whether a room's dungeon is active. A room with no tier, or one not found yet, is. */
+  function isActive(cell) {
+    if (!ok) return true;
+    var place = placeFor(cell);
+    if (!place) return true;
+    var s = places[place.key];
+    return !s || s.active;
+  }
+  /* A death in a room: when it leaves the place with no enemy standing and its end chest paid, it rests. */
+  function onDeath(actorId) {
+    if (!ok) return;
+    var any = false;
+    for (var k in endPaid) { if (Object.prototype.hasOwnProperty.call(endPaid, k)) { any = true; break; } }
+    if (!any) return;
+    var cell = '';
+    try { cell = mp.get(actorId, 'worldOrCellDesc'); } catch (e) { return; }
+    var place = placeFor(cell);
+    if (!place) return;
+    var s = stateOf(place);
+    if (s.active && s.endPaid) cleared(place);
+  }
+  /* The loot block paid a chest in a room; boss says it was the end chest. */
+  function notePaid(cell, boss) {
+    if (!ok || !boss) return;
+    var place = placeFor(cell);
+    if (!place) return;
+    var s = stateOf(place);
+    if (!s.active) return;
+    s.endPaid = true;
+    endPaid[place.key] = true;
+    save(Date.now());
+    cleared(place);
+  }
+  function cleared(place) {
+    if (builtRuns(place)) return;
+    var standing = 0;
+    eachEnemy(place, function (id) {
+      try { if (mp.get(id, 'isDead') !== true && mp.get(id, 'isDisabled') !== true) standing++; } catch (e) { /* not read: not standing */ }
+    });
+    if (!standing) rest(place, Date.now(), 'it was cleared');
+  }
+
+  if (g.__thornswoodDungeonRestTimer) { try { clearInterval(g.__thornswoodDungeonRestTimer); } catch (e) { dlog('the last load\'s clock did not stop:', String(e)); } }
+  g.__thornswoodDungeonRestTimer = setInterval(function () {
+    try { tick(Date.now()); } catch (e) { dlog('tick threw:', String(e)); }
+  }, TICK_MS);
+
+  g.__thornswoodDungeonRest = {
+    isActive: isActive, onDeath: onDeath, notePaid: notePaid, tick: tick, placeFor: placeFor,
+    state: function (cell) { var p = placeFor(cell); return p ? Object.assign({}, stateOf(p)) : null; },
+    SETTINGS: SETTINGS, MARK: MARK,
+    shutdown: function () { ok = false; try { clearInterval(g.__thornswoodDungeonRestTimer); } catch (e) { /* already stopped */ } }
+  };
+})();
+// ==== end thornswood dungeon rest ====
 // ==== thornswood dungeon puzzles ====
 /*
   THE PUZZLES THE SERVER RUNS (#8106).
@@ -50946,6 +51776,41 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   THE FILE NAMES NOBODY. private/legends.json keeps which places are cleared
   and when, like war.json (world-stage.ts), so a wipe can leave it. Who
   cleared a place is on the characters and in the log line.
+
+  A CLEARED LEGEND CHANGES THE WORLD (#8112). Patrick's design, 6 Dec 2026:
+  "There are only ever like 10 active tier 5 dungeons in the world",
+  "Permanently change the status of a location", "Whatever happens in these
+  dungeons is added to the lore timeline", and "Once a tier 5 dungeon is
+  completed by a group, the location is cleared. Another tier 5 dungeon
+  opens up."
+
+    OPEN, WAITING AND CLEARED. The tier 5 places stand in a line, the order
+    game/data/dungeon-tiers.json lists them. LEGEND_OPEN of them are open at
+    once. A place opens when a slot is free and it is the first in the line
+    that never opened, and it stays open until it is cleared: the record
+    keeps when each opened (opened), so a place added to the table later
+    never pushes out one that is open. At the clear the next in line opens,
+    in the same write. A place that waits has its tier 5 shut: its door
+    shows it sealed and Enter refuses it, and a death there clears nothing.
+
+    THE PLACE STAYS CLEARED. Nothing that fights stands up again in a
+    cleared place's tier 5 rooms: holdsDown answers the server's respawn
+    (event-handlers.ts mp.onRespawn), and false there keeps the body dead,
+    which the engine asks again after a restart (MpActor::RespawnWithDelay
+    reads the deadline it kept, then RespawnEvent), so a restart does not
+    fill it either. Its chests do not fill again: a chest that paid after
+    the clear stays empty (clearedAt, read by the dungeon loot block), so
+    the champions still find what the place held, once. Its door still lets
+    people in, and says the place was cleared and when.
+
+    THE LORE TIMELINE. Every opening and every clear is a line on the
+    timeline, kept in the same record, oldest first, never taken off. It
+    names the place, its hold and the date by the game's calendar (the
+    engine's TimeService: today's day and month, the year 4E 205 in 2026),
+    and how many cleared it, never who. The timeline is also written whole to
+    <dataDir>/lore-timeline.json, which the site shows on its world page
+    (site/lib/pages.js) and the resources server hands out like online.json.
+    When a place is cleared or opens, everybody in the world is told.
 */
 (function () {
   'use strict';
@@ -50955,6 +51820,11 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   var RENOWN_PER_LEGEND = 1;
   var LEGEND_PROPERTY = 'thornswoodLegend';
   var FIGHTS = { enemy: true, animal: true };
+  // Patrick, 6 Dec 2026: "There are only ever like 10 active tier 5
+  // dungeons in the world" (#8112).
+  var LEGEND_OPEN = 10;
+  var MONTHS = ['Morning Star', "Sun's Dawn", 'First Seed', "Rain's Hand", 'Second Seed', 'Midyear',
+    "Sun's Height", 'Last Seed', 'Hearthfire', 'Frostfall', "Sun's Dusk", 'Evening Star'];
 
   function llog() {
     var a = ['[thornswood legends]'];
@@ -50962,9 +51832,13 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     console.log(a.join(' '));
   }
 
-  /* place name -> { name, rooms: { room: true } }, and room -> place name. */
+  /*
+    place name -> { name, hold, rooms: { room: true }, factions }, room -> place name,
+    and LINE, the place names in the table's order: the line they open in.
+  */
   var PLACES = {};
   var ROOM_PLACE = {};
+  var LINE = [];
   (function () {
     var loot = g.__thornswoodDungeonLoot;
     var places = (loot && Array.isArray(loot.TIER_PLACES)) ? loot.TIER_PLACES : [];
@@ -50982,7 +51856,15 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
         }
       }
       if (!rooms.length) { continue; }
-      var row = PLACES[p.name] = { name: p.name, rooms: {} };
+      if (PLACES[p.name]) { continue; }
+      var row = PLACES[p.name] = { name: p.name, hold: typeof p.hold === 'string' ? p.hold : '', rooms: {}, factions: [] };
+      // A faction's Legend (#8110): the factions that may fight for it, by
+      // the name of their member role in Discord.
+      var fs0 = Array.isArray(p.factions) ? p.factions : [];
+      for (var f = 0; f < fs0.length; f++) {
+        if (typeof fs0[f] === 'string' && /^[^\n]{1,96}$/.test(fs0[f]) && row.factions.indexOf(fs0[f]) < 0) { row.factions.push(fs0[f]); }
+      }
+      LINE.push(p.name);
       for (var r = 0; r < rooms.length; r++) {
         var key = String(rooms[r]).toLowerCase();
         row.rooms[key] = true;
@@ -51006,45 +51888,74 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   }
 
   /*
-    The cleared places, { name: { at } }. A file that cannot be read is left
-    as it is and nothing is cleared while it stands, so a place is never
-    cleared twice because its record could not be read; the log says so.
+    The record: the cleared places and the opened ones, { name: { at } }
+    each, and the timeline, oldest first. A file that cannot be read is left
+    as it is and nothing is cleared or opened while it stands, so a place is
+    never cleared twice because its record could not be read; the log says
+    so. A record from before #8112 has no opened and no timeline: its
+    cleared places are kept, and the line fills the open slots from there.
   */
   var readable = true;
-  function readCleared() {
+  function emptyRecord() { return { cleared: {}, opened: {}, timeline: [] }; }
+  function stamps(raw) {
+    var out = {};
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) { return out; }
+    for (var name in raw) {
+      if (!Object.prototype.hasOwnProperty.call(raw, name)) { continue; }
+      var row = raw[name];
+      if (row && Number.isSafeInteger(row.at) && row.at > 0) {
+        out[name] = { at: row.at };
+        // The faction that took a faction's Legend as its base (#8110).
+        if (typeof row.faction === 'string' && /^[^\n]{1,96}$/.test(row.faction)) { out[name].faction = row.faction; }
+      }
+    }
+    return out;
+  }
+  function readRecord() {
     var fs = require('fs');
     var file = legendsPath();
     var text = null;
     try { text = fs.readFileSync(file, 'utf8'); }
     catch (e) {
-      if (e && e.code === 'ENOENT') { return {}; }
+      if (e && e.code === 'ENOENT') { return emptyRecord(); }
       readable = false;
       llog('could not read', file + ':', (e && e.message) || e, '; no place is cleared until it can be');
-      return {};
+      return emptyRecord();
     }
     var raw = null;
     try { raw = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e2) { raw = null; }
-    if (!raw || typeof raw !== 'object' || !raw.cleared || typeof raw.cleared !== 'object' || Array.isArray(raw.cleared)) {
+    if (!raw || typeof raw !== 'object' || !raw.cleared || typeof raw.cleared !== 'object' || Array.isArray(raw.cleared) ||
+        (raw.opened !== undefined && (!raw.opened || typeof raw.opened !== 'object' || Array.isArray(raw.opened))) ||
+        (raw.timeline !== undefined && !Array.isArray(raw.timeline))) {
       readable = false;
       llog(file, 'is not readable; no place is cleared until it is, and the file is left as it is');
-      return {};
+      return emptyRecord();
     }
-    var out = {};
-    for (var name in raw.cleared) {
-      if (!Object.prototype.hasOwnProperty.call(raw.cleared, name)) { continue; }
-      var row = raw.cleared[name];
-      if (row && Number.isSafeInteger(row.at) && row.at > 0) { out[name] = { at: row.at }; }
+    var out = { cleared: stamps(raw.cleared), opened: stamps(raw.opened), timeline: [] };
+    var tl = Array.isArray(raw.timeline) ? raw.timeline : [];
+    for (var i = 0; i < tl.length; i++) {
+      var t = tl[i];
+      if (t && Number.isSafeInteger(t.at) && t.at > 0 && typeof t.place === 'string' && t.place &&
+          (t.what === 'opened' || t.what === 'cleared')) {
+        var row = { at: t.at, what: t.what, place: t.place, hold: typeof t.hold === 'string' ? t.hold : '' };
+        if (t.what === 'cleared' && Number.isSafeInteger(t.people) && t.people > 0) { row.people = t.people; }
+        if (t.what === 'cleared' && typeof t.faction === 'string' && /^[^\n]{1,96}$/.test(t.faction)) { row.faction = t.faction; }
+        out.timeline.push(row);
+      }
     }
     return out;
   }
-  var cleared = readCleared();
+  var record = readRecord();
+  var cleared = record.cleared;
 
   /* Writes the record whole, then renames it in. True when it is on disk. */
-  function writeCleared(next) {
+  function writeRecord(next) {
     var fs = require('fs');
     var file = legendsPath();
     try {
-      fs.writeFileSync(file + '.tmp', JSON.stringify({ version: 1, cleared: next }));
+      fs.writeFileSync(file + '.tmp', JSON.stringify({
+        version: 1, cleared: next.cleared, opened: next.opened, timeline: next.timeline
+      }));
       var fd = fs.openSync(file + '.tmp', 'r+');
       try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
       fs.renameSync(file + '.tmp', file);
@@ -51052,8 +51963,116 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       llog('could not write', file + ':', (e && e.message) || e);
       return false;
     }
-    cleared = next;
+    record = next;
+    cleared = next.cleared;
+    writeTimeline(next.timeline);
     return true;
+  }
+
+  // ------------------------------------------------------ the lore timeline --
+  /* The date by the game's calendar: "7th of Evening Star, 4E 205". */
+  function gameDate(ms) {
+    var d = new Date(ms);
+    var day = d.getUTCDate();
+    var tens = day % 100;
+    var th = (tens >= 11 && tens <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[day % 10] || 'th');
+    return day + th + ' of ' + MONTHS[d.getUTCMonth()] + ', 4E ' + (d.getUTCFullYear() - 1821);
+  }
+
+  /* One timeline entry in words, without its date. */
+  function entryLine(t) {
+    var where = t.place + (t.hold ? ', in ' + t.hold + ',' : '');
+    if (t.what === 'opened') {
+      return where + ' opened as a Legend.';
+    }
+    var who = t.people ? (t.people === 1 ? 'one adventurer' : 'a party of ' + t.people) : 'adventurers';
+    if (t.faction) {
+      return where + ' was cleared by ' + who + ' of ' + theFaction(t.faction) + ', who took it as their base.';
+    }
+    return where + ' was cleared by ' + who + ', who became its champions.';
+  }
+
+  function dataPath() {
+    var fs = require('fs');
+    var path = require('path');
+    var dir = 'data';
+    var cfg = mp.getServerSettings();
+    if (cfg && cfg.dataDir) { dir = String(cfg.dataDir); }
+    // A folder that cannot be made says so here; the write after it then
+    // fails and says so, and the record keeps every entry for the next one.
+    try { if (!fs.existsSync(dir)) { fs.mkdirSync(dir, { recursive: true }); } }
+    catch (e2) { llog('could not make', dir + ':', e2); }
+    return path.join(dir, 'lore-timeline.json');
+  }
+
+  /*
+    The timeline as people read it, written whole into the data folder for
+    the site's world page: { at, entries: [{ at, date, line }] }, oldest
+    first. It names nobody. A write that fails is said in the log; the
+    record in private/legends.json still holds every entry, and the next
+    write carries them all.
+  */
+  function writeTimeline(timeline) {
+    var fs = require('fs');
+    var file = dataPath();
+    var entries = timeline.map(function (t) { return { at: t.at, date: gameDate(t.at), line: entryLine(t) }; });
+    try {
+      fs.writeFileSync(file + '.tmp', JSON.stringify({ at: Date.now(), entries: entries }));
+      fs.renameSync(file + '.tmp', file);
+    } catch (e) {
+      llog('could not write the timeline', file + ':', (e && e.message) || e);
+    }
+  }
+
+  // ------------------------------------------------------------- the line --
+  function isOpen(place) { return !!(record.opened[place] && !record.cleared[place]); }
+
+  /*
+    Opens the next places in the line into the free slots of next, at now.
+    Answers the names it opened.
+  */
+  function fillOpen(next, now) {
+    var open = 0, i;
+    for (i = 0; i < LINE.length; i++) {
+      if (next.opened[LINE[i]] && !next.cleared[LINE[i]]) { open++; }
+    }
+    var added = [];
+    for (i = 0; i < LINE.length && open < LEGEND_OPEN; i++) {
+      var name = LINE[i];
+      if (next.opened[name] || next.cleared[name]) { continue; }
+      next.opened[name] = { at: now };
+      next.timeline.push({ at: now, what: 'opened', place: name, hold: PLACES[name].hold });
+      added.push(name);
+      open++;
+    }
+    return added;
+  }
+
+  /* Everybody in the world is told one line. */
+  function tellEveryone(line) {
+    var all = [];
+    try { all = mp.get(0, 'onlinePlayers') || []; } catch (e) { all = []; }
+    for (var i = 0; i < all.length; i++) {
+      try { if (Number(mp.get(all[i], 'profileId')) > 0) { say(all[i], line); } }
+      catch (e2) { /* one who left as it was said */ }
+    }
+  }
+
+  function openedLine(names) {
+    return names.map(function (n) { return n + (PLACES[n].hold ? ' in ' + PLACES[n].hold : ''); })
+      .join(', ') + (names.length === 1 ? ' has' : ' have') + ' opened as ' + (names.length === 1 ? 'a Legend.' : 'Legends.');
+  }
+
+  // At load: the open slots the line can fill are filled, and the timeline
+  // file is written from the record, so the site has it from the first start.
+  if (readable) {
+    var first = JSON.parse(JSON.stringify(record));
+    var nowOpened = fillOpen(first, Date.now());
+    if (nowOpened.length) {
+      if (writeRecord(first)) { llog('opened', nowOpened.join(', ')); }
+    } else {
+      writeTimeline(record.timeline);
+    }
   }
 
   // ------------------------------------------------------ the character's --
@@ -51171,6 +52190,79 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     return out;
   }
 
+  // ------------------------------------------------ a faction's Legend (#8110) --
+  /*
+    A FACTION'S LEGEND. Patrick's design, 6 Dec 2026: some tier 5 dungeons
+    are only for certain factions, and the winner takes the place as its
+    base. The table row names the factions (dungeon-tiers.json factions, by
+    the name of each one's member role in Discord). Only their people go in
+    (the door asks mayFight); at the clear, the faction with the most of its
+    people among the champions takes every room of the place as a claim
+    (the property block's grantFaction), held by its Leader's character. A
+    tie, or champions of none of them, gives it to nobody; then a Leader of
+    one of its factions may claim it at its door, the way a claim lapsed by
+    its faction may be claimed again.
+  */
+  function theFaction(name) { return /^the /i.test(name) ? name : 'the ' + name; }
+  function eitherFaction(names) {
+    var out = names.map(theFaction);
+    return out.length > 1 ? out.slice(0, -1).join(', ') + ' or ' + out[out.length - 1] : (out[0] || '');
+  }
+  /* The factions this character's account is in, as the site read its roles (door.ts). */
+  function factionsOf(pid) {
+    var f = g.__thornswoodFactionsOf;
+    var out = typeof f === 'function' ? f(pid) : [];
+    return Array.isArray(out) ? out : [];
+  }
+  /* Whether this character may fight for the place: anybody, unless only factions may. */
+  function mayFight(place, pid) {
+    var row = PLACES[place];
+    if (!row || !row.factions.length) { return true; }
+    var mine = factionsOf(pid);
+    for (var i = 0; i < row.factions.length; i++) {
+      if (mine.indexOf(row.factions[i]) >= 0) { return true; }
+    }
+    return false;
+  }
+  function pidOf(actorId) {
+    try { return Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return 0; }
+  }
+  /* The faction with the most of its people among the champions, or '' for a tie or none. */
+  function winnerOf(place, champions) {
+    var row = PLACES[place];
+    var best = '', most = 0, tie = false;
+    for (var i = 0; i < row.factions.length; i++) {
+      var n = 0;
+      for (var j = 0; j < champions.length; j++) {
+        if (factionsOf(pidOf(champions[j])).indexOf(row.factions[i]) >= 0) { n++; }
+      }
+      if (n > most) { best = row.factions[i]; most = n; tie = false; }
+      else if (n && n === most) { tie = true; }
+    }
+    return tie ? '' : best;
+  }
+  /*
+    Whose character holds the base for the faction: the one that holds its
+    Leader role, as its faction book says (staff-spells.ts, the book follows
+    the role), or else the first of its champions. A Leader who opens the
+    base's door later takes the holding over (property.ts).
+  */
+  function holderFor(faction, champions) {
+    var B = g.__thornswoodBooks;
+    var books = B && typeof B.books === 'function' ? B.books() : [];
+    for (var i = 0; i < books.length; i++) {
+      var b = books[i];
+      if (b && b.kind === 'faction' && b.leader === faction + ' Leader' && Number(b.owner) > 0) {
+        return Number(b.owner);
+      }
+    }
+    for (var j = 0; j < champions.length; j++) {
+      var pid = pidOf(champions[j]);
+      if (pid && factionsOf(pid).indexOf(faction) >= 0) { return pid; }
+    }
+    return 0;
+  }
+
   /*
     Called at every death (event-handlers.ts). Answers the place it cleared,
     or ''.
@@ -51179,16 +52271,25 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     if (!actorId || !readable) { return ''; }
     // Only a catalogue fighter of a legend place clears it; a person never is one.
     var place = FIGHTER_PLACE[actorId];
-    if (!place || cleared[place]) { return ''; }
+    // A place that waits in the line, or one already cleared, is cleared by nobody (#8112).
+    if (!place || !isOpen(place)) { return ''; }
     if (anyStanding(place, actorId)) { return ''; }
     var champions = peopleIn(place);
     if (!champions.length) { return ''; }
     var now = Date.now();
-    var next = JSON.parse(JSON.stringify(cleared));
-    next[place] = { at: now };
+    var faction = PLACES[place].factions.length ? winnerOf(place, champions) : '';
+    var next = JSON.parse(JSON.stringify(record));
+    next.cleared[place] = { at: now };
+    next.timeline.push({ at: now, what: 'cleared', place: place, hold: PLACES[place].hold, people: champions.length });
+    if (faction) {
+      next.cleared[place].faction = faction;
+      next.timeline[next.timeline.length - 1].faction = faction;
+    }
+    // The next in the line opens in the same write (#8112).
+    var opened = fillOpen(next, now);
     // The world's record first: a place whose clear could not be kept makes
     // nobody a champion, so it is never given out twice.
-    if (!writeCleared(next)) { return ''; }
+    if (!writeRecord(next)) { return ''; }
     for (var i = 0; i < champions.length; i++) {
       var who = champions[i];
       var rec = readLegend(who);
@@ -51206,7 +52307,70 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     }
     llog(place, 'cleared by', champions.length, champions.length === 1 ? 'person:' : 'people:',
          champions.map(function (a) { return a.toString(16); }).join(' '));
+    // The winning faction takes it as its base (#8110).
+    if (faction) { takeBase(place, faction, holderFor(faction, champions)); }
+    else if (PLACES[place].factions.length) {
+      llog(place, 'went to no faction: the champions were not more of one of', PLACES[place].factions.join(', '));
+    }
+    // The world hears of it (#8112).
+    tellEveryone('Word spreads: ' + entryLine(next.timeline[next.timeline.length - (opened.length + 1)]) +
+      (opened.length ? ' ' + openedLine(opened) : ''));
+    if (opened.length) { llog('opened', opened.join(', '), 'in its place'); }
     return place;
+  }
+
+  /*
+    Hands the place's rooms to the faction as a claim (property.ts
+    grantFaction). A holding that could not be written is said in the log;
+    the place stays the faction's in the record, and its Leader may claim it
+    at the door (property.ts, A FACTION'S BASE).
+  */
+  function takeBase(place, faction, pid) {
+    var P = g.__thornswoodProperty;
+    var rooms = Object.keys(PLACES[place].rooms);
+    var done = (P && typeof P.grantFaction === 'function' && pid) ? P.grantFaction(rooms, faction, pid) : 0;
+    if (done) { llog(place, 'is now the base of', faction + ',', done, 'room(s) held by profile', pid); }
+    else { llog(place, 'could not be handed to', faction, '(profile ' + pid + '); its Leader may claim it at the door'); }
+    return done;
+  }
+
+  // ------------------------------------------- what the rest of the world asks --
+  function placeOfRoom(room) { return ROOM_PLACE[String(room || '').toLowerCase()] || ''; }
+
+  /*
+    Where a tier 5 place stands, for its door: 'open', 'waiting' or
+    'cleared', and when it was cleared (the date in words). '' for a name
+    that is not a tier 5 place.
+  */
+  function standing(place) {
+    if (!PLACES[place]) { return { state: '' }; }
+    var factions = PLACES[place].factions.slice();
+    if (record.cleared[place]) {
+      return { state: 'cleared', at: record.cleared[place].at, date: gameDate(record.cleared[place].at),
+               factions: factions, faction: record.cleared[place].faction || '' };
+    }
+    if (isOpen(place)) { return { state: 'open', factions: factions }; }
+    return { state: 'waiting', factions: factions };
+  }
+
+  /*
+    When the room's place was cleared, or 0: a room that is not in a cleared
+    tier 5 place. The dungeon loot block asks it, so a chest that paid after
+    the clear stays empty.
+  */
+  function clearedAt(room) {
+    var place = placeOfRoom(room);
+    return place && record.cleared[place] ? record.cleared[place].at : 0;
+  }
+
+  /*
+    True for something that is not a person in a cleared place's tier 5
+    rooms: it stays down (mp.onRespawn in event-handlers.ts).
+  */
+  function holdsDown(actorId) {
+    if (!actorId) { return false; }
+    try { if (Number(mp.get(actorId, 'profileId')) > 0) { return false; } } catch (e) { return false; }
+    return clearedAt(roomOf(actorId)) > 0;
   }
 
   try {
@@ -51225,6 +52389,18 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     onDeath: onDeath, fameOf: fameOf, titleOf: titleOf,
     places: function () { return Object.keys(PLACES); },
     cleared: function () { return JSON.parse(JSON.stringify(cleared)); },
+    opened: function () { return JSON.parse(JSON.stringify(record.opened)); },
+    timeline: function () { return JSON.parse(JSON.stringify(record.timeline)); },
+    standing: standing, clearedAt: clearedAt, holdsDown: holdsDown, placeOfRoom: placeOfRoom,
+    // A faction's Legend (#8110).
+    mayFight: mayFight, factionsOf: factionsOf, theFaction: theFaction, eitherFaction: eitherFaction,
+    factionPlace: function (room) {
+      var place = placeOfRoom(room);
+      return place && PLACES[place].factions.length ? place : '';
+    },
+    placeFactions: function (place) { return PLACES[place] ? PLACES[place].factions.slice() : []; },
+    roomsOf: function (place) { return PLACES[place] ? Object.keys(PLACES[place].rooms) : []; },
+    isOpen: isOpen, gameDate: gameDate, entryLine: entryLine, LEGEND_OPEN: LEGEND_OPEN,
     LEGEND_PROPERTY: LEGEND_PROPERTY, RENOWN_PER_LEGEND: RENOWN_PER_LEGEND
   };
 })();
@@ -51278,7 +52454,20 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
 
   function places() {
     var loot = g.__thornswoodDungeonLoot;
-    return (loot && Array.isArray(loot.TIER_PLACES)) ? loot.TIER_PLACES : [];
+    var all = (loot && Array.isArray(loot.TIER_PLACES)) ? loot.TIER_PLACES : [];
+    return all.filter(goesIn);
+  }
+  /*
+    Whether a place is one to go to: a Legend (a place that is tier 5 only)
+    that waits sealed in the line, or that was cleared, is told of by nobody
+    (#8112, legends.ts).
+  */
+  function goesIn(place) {
+    var t = (place.tiers || []).map(Number);
+    if (!(t.length && t[0] === 5)) return true;
+    var L = g.__thornswoodLegends;
+    var state = L && typeof L.standing === 'function' ? L.standing(place.name).state : '';
+    return state !== 'waiting' && state !== 'cleared';
   }
   function deepest(place) {
     var t = (place.tiers || []).map(Number);

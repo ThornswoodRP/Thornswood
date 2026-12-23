@@ -34,6 +34,12 @@ const STAFF_DATA = {
   "issue": 8100,
   "decided": "Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).",
   "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn and waysOut together are every door from outside a place with copies into its rooms. waysIn are the doors that offer the pick: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101). takenOut names things of Skyrim's standing outside a place's rooms that its tiers take out of the world, each with why (#8854). waysOut are the doors that only lead out of a higher tier: the door, the room it opens into, and why. From outside one opens the place as Skyrim has it, its lowest tier, with no pick. doorsFor names a door of a place's rooms that only the tiers listed may go through, with why; in every other tier it carries a lock no key opens. lockedOutside names a door of Skyrim's outside a place's rooms that gets that lock, with why (#9587).",
+  "rest": {
+    "about": "Patrick, 20 Dec 2026 (#9570): a dungeon is active for a while, then rests as a plain cave with no enemies and empty chests, and no door panel. activeMinutes: how long it stays active, counted only while nobody is inside. restMinutes: how long it rests. leftMinutes: how long after the last person leaves a dungeon they did not clear it rests. Patrick picked these three times on 21 Dec 2026 at 8:31 PM (#9570). Read by game/gamemode/dungeon-rest.ts.",
+    "activeMinutes": 60,
+    "restMinutes": 30,
+    "leftMinutes": 5
+  },
   "copyIds": {
     "first": "200000",
     "step": "4000"
@@ -868,6 +874,157 @@ const STAFF_DATA = {
       }
     },
     {
+      "name": "Labyrinthian",
+      "hold": "Hjaalmarch",
+      "location": "19262:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "design": "The designer's hold list, #9583",
+      "cells": [
+        "83559:Skyrim.esm",
+        "91872:Skyrim.esm",
+        "f2cab:Skyrim.esm"
+      ],
+      "waysIn": {
+        "1e440:Skyrim.esm": {
+          "room": "91872:Skyrim.esm",
+          "pos": [
+            2138.02880859375,
+            -5213.93896484375,
+            1468.4285888671875
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -1.2999974489212036
+          ]
+        },
+        "354cd:Skyrim.esm": {
+          "room": "83559:Skyrim.esm",
+          "pos": [
+            -8592.34375,
+            -4619.37939453125,
+            452.0861511230469
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -0.008403871208429337
+          ]
+        },
+        "354ce:Skyrim.esm": {
+          "room": "83559:Skyrim.esm",
+          "pos": [
+            2445.462646484375,
+            -717.1591796875,
+            -1153.299560546875
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "waysOut": {
+        "22794:Skyrim.esm": {
+          "room": "91872:Skyrim.esm",
+          "why": "The way back from the Tribune, Morokei's chamber, which is a worldspace that every tier shares and only tier 5 opens; a way out only, so leaving the Tribune comes back into the place as Skyrim has it, tier 1."
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "2ec000",
+          "cells": {
+            "83559:Skyrim.esm": "2ec000:Thornswood-Content.esp",
+            "91872:Skyrim.esm": "2ec001:Thornswood-Content.esp",
+            "f2cab:Skyrim.esm": "2ec002:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "2f0000",
+          "cells": {
+            "83559:Skyrim.esm": "2f0000:Thornswood-Content.esp",
+            "91872:Skyrim.esm": "2f0001:Thornswood-Content.esp",
+            "f2cab:Skyrim.esm": "2f0002:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "2f4000",
+          "cells": {
+            "83559:Skyrim.esm": "2f4000:Thornswood-Content.esp",
+            "91872:Skyrim.esm": "2f4001:Thornswood-Content.esp",
+            "f2cab:Skyrim.esm": "2f4002:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "2f8000",
+          "cells": {
+            "83559:Skyrim.esm": "2f8000:Thornswood-Content.esp",
+            "91872:Skyrim.esm": "2f8001:Thornswood-Content.esp",
+            "f2cab:Skyrim.esm": "2f8002:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton",
+          "draugr"
+        ],
+        "2": [
+          "draugr",
+          "skeleton",
+          "spider",
+          "ghost"
+        ],
+        "3": [
+          "draugr",
+          "skeleton",
+          "ghost",
+          "warlock",
+          "spider",
+          "troll"
+        ],
+        "4": [
+          "draugr",
+          "skeleton",
+          "ghost",
+          "warlock",
+          "spider",
+          "troll",
+          "wisp"
+        ],
+        "5": [
+          "draugr",
+          "skeleton",
+          "skeever",
+          "troll",
+          "warlock",
+          "wisp",
+          "dragon"
+        ]
+      },
+      "takenOut": {
+        "f496a:Skyrim.esm": "The ward before Morokei's chamber in the Tribune (MG07LabyrinthianMorokeiBarrier, with the six collision markers it is the enable parent of), which only a quest of Skyrim's drops; taken out so tier 5 can reach Morokei and the chest behind him (Patrick's answer A on 13 Dec 2026, #8854)."
+      },
+      "doorsFor": {
+        "93356:Skyrim.esm": {
+          "tiers": [
+            5
+          ],
+          "why": "The Thoroughfare's door into the Tribune, Morokei's chamber: a worldspace, which no copy takes, so every tier shares it, and only tier 5 may reach it (Patrick's answer C on q-9583-labyrinthian-tiers, 20 Dec 2026)."
+        }
+      },
+      "lockedOutside": {
+        "1e488:Skyrim.esm": "The trapdoor from Tamriel into the Tribune, the back way to Morokei's chamber, shut so no tier below 5 walks around its door (Patrick's answer C on q-9583-labyrinthian-tiers, 20 Dec 2026). Leaving the Tribune by it still works: a teleport does not check the lock of the door it lands at."
+      }
+    },
+    {
       "name": "Ysgramor's Tomb",
       "hold": "Winterhold",
       "location": "19265:Skyrim.esm",
@@ -886,6 +1043,428 @@ const STAFF_DATA = {
           "species": "draugr"
         }
       }
+    },
+    {
+      "name": "Snow Veil Sanctum",
+      "hold": "Winterhold",
+      "location": "192af:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "15208:Skyrim.esm",
+        "25e24:Skyrim.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Raldbthar",
+      "hold": "the Pale",
+      "location": "90576:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "15257:Skyrim.esm",
+        "78124:Skyrim.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Mzinchaleft",
+      "hold": "Hjaalmarch",
+      "location": "19280:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "1523d:Skyrim.esm",
+        "be46a:Skyrim.esm",
+        "58663:Skyrim.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Dead Men's Respite",
+      "hold": "Hjaalmarch",
+      "location": "19161:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "design": "The designer's hold list, #9583",
+      "cells": [
+        "1529d:Skyrim.esm"
+      ],
+      "waysIn": {
+        "62ed6:Skyrim.esm": {
+          "room": "1529d:Skyrim.esm",
+          "pos": [
+            -2671.998291015625,
+            10670.3876953125,
+            13.146208763122559
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -3.1207947731018066
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "280000",
+          "cells": {
+            "1529d:Skyrim.esm": "280000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "284000",
+          "cells": {
+            "1529d:Skyrim.esm": "284000:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "288000",
+          "cells": {
+            "1529d:Skyrim.esm": "288000:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "318000",
+          "cells": {
+            "1529d:Skyrim.esm": "318000:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeleton",
+          "draugr"
+        ],
+        "2": [
+          "skeleton",
+          "draugr",
+          "spider"
+        ],
+        "3": [
+          "skeleton",
+          "draugr",
+          "spider",
+          "ghost"
+        ],
+        "4": [
+          "skeleton",
+          "draugr",
+          "spider",
+          "warlock",
+          "ghost"
+        ],
+        "5": [
+          "draugr",
+          "spider",
+          "skeever"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "4": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        }
+      }
+    },
+    {
+      "name": "Dimhollow Crypt",
+      "hold": "the Pale",
+      "location": "4ee8:Dawnguard.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "design": "The designer's hold list, #9584",
+      "cells": [
+        "eb7:Dawnguard.esm",
+        "eb8:Dawnguard.esm"
+      ],
+      "waysIn": {
+        "2f6e:Dawnguard.esm": {
+          "room": "eb8:Dawnguard.esm",
+          "pos": [
+            -403.8045654296875,
+            27.83769989013672,
+            6.589704513549805
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            1.7331911325454712
+          ]
+        },
+        "2f72:Dawnguard.esm": {
+          "room": "eb7:Dawnguard.esm",
+          "pos": [
+            9941.1103515625,
+            10996.537109375,
+            1113.6925048828125
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            2.983187675476074
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "30c000",
+          "cells": {
+            "eb7:Dawnguard.esm": "30c000:Thornswood-Content.esp",
+            "eb8:Dawnguard.esm": "30c001:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "310000",
+          "cells": {
+            "eb7:Dawnguard.esm": "310000:Thornswood-Content.esp",
+            "eb8:Dawnguard.esm": "310001:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "314000",
+          "cells": {
+            "eb7:Dawnguard.esm": "314000:Thornswood-Content.esp",
+            "eb8:Dawnguard.esm": "314001:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "31c000",
+          "cells": {
+            "eb7:Dawnguard.esm": "31c000:Thornswood-Content.esp",
+            "eb8:Dawnguard.esm": "31c001:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "vampire",
+          "skeleton"
+        ],
+        "2": [
+          "vampire",
+          "skeleton",
+          "draugr"
+        ],
+        "3": [
+          "vampire",
+          "skeleton",
+          "draugr",
+          "spider"
+        ],
+        "4": [
+          "vampire",
+          "skeleton",
+          "draugr",
+          "spider",
+          "sabrecat"
+        ],
+        "5": [
+          "vampire",
+          "skeleton",
+          "draugr",
+          "spider",
+          "sabrecat"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a master vampire",
+          "base": "2f9e2:Skyrim.esm"
+        },
+        "3": {
+          "word": "a master vampire",
+          "base": "2f9e2:Skyrim.esm"
+        },
+        "4": {
+          "word": "a master vampire",
+          "base": "2f9e2:Skyrim.esm"
+        }
+      }
+    },
+    {
+      "name": "Nightcaller Temple",
+      "hold": "the Pale",
+      "location": "192b9:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "9aa4a:Skyrim.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Volkihar Ruins",
+      "hold": "Haafingar",
+      "location": "285a:Dawnguard.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "285a:Dawnguard.esm"
+      ],
+      "factions": [
+        "Volkihar Clan",
+        "Dawnguard"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Dustman's Cairn",
+      "hold": "Whiterun",
+      "location": "19173:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        5
+      ],
+      "design": "The designer's hold list, #9582",
+      "cells": [
+        "1528c:Skyrim.esm",
+        "2a03a:Skyrim.esm"
+      ],
+      "waysIn": {
+        "f5b80:Skyrim.esm": {
+          "room": "1528c:Skyrim.esm",
+          "pos": [
+            320.0,
+            -2816.0,
+            127.35501098632812
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "258000",
+          "cells": {
+            "1528c:Skyrim.esm": "258000:Thornswood-Content.esp",
+            "2a03a:Skyrim.esm": "258001:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "25c000",
+          "cells": {
+            "1528c:Skyrim.esm": "25c000:Thornswood-Content.esp",
+            "2a03a:Skyrim.esm": "25c001:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "320000",
+          "cells": {
+            "1528c:Skyrim.esm": "320000:Thornswood-Content.esp",
+            "2a03a:Skyrim.esm": "320001:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeever",
+          "skeleton"
+        ],
+        "2": [
+          "draugr",
+          "skeleton"
+        ],
+        "3": [
+          "draugr",
+          "spider"
+        ],
+        "5": [
+          "draugr",
+          "silverhand"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        }
+      },
+      "factions": [
+        "Companions",
+        "Silver Hand"
+      ]
+    },
+    {
+      "name": "Morvunskar",
+      "hold": "Eastmarch",
+      "location": "1927d:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "15239:Skyrim.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Hob's Fall Cave",
+      "hold": "Winterhold",
+      "location": "19198:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "1525f:Skyrim.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Korvanjund",
+      "hold": "the Pale",
+      "location": "19261:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "152a1:Skyrim.esm",
+        "2954c:Skyrim.esm",
+        "2954d:Skyrim.esm"
+      ],
+      "copies": {}
     },
     {
       "name": "Graywinter Watch",
@@ -1100,80 +1679,6 @@ const STAFF_DATA = {
         "4": {
           "word": "a necromancer",
           "base": "e1050:Skyrim.esm"
-        }
-      }
-    },
-    {
-      "name": "Dustman's Cairn",
-      "hold": "Whiterun",
-      "location": "19173:Skyrim.esm",
-      "tiers": [
-        1,
-        2,
-        3
-      ],
-      "design": "The designer's hold list, #9582",
-      "cells": [
-        "1528c:Skyrim.esm",
-        "2a03a:Skyrim.esm"
-      ],
-      "waysIn": {
-        "f5b80:Skyrim.esm": {
-          "room": "1528c:Skyrim.esm",
-          "pos": [
-            320.0,
-            -2816.0,
-            127.35501098632812
-          ],
-          "rot": [
-            0.0,
-            0.0,
-            0.0
-          ]
-        }
-      },
-      "copies": {
-        "2": {
-          "first": "258000",
-          "cells": {
-            "1528c:Skyrim.esm": "258000:Thornswood-Content.esp",
-            "2a03a:Skyrim.esm": "258001:Thornswood-Content.esp"
-          }
-        },
-        "3": {
-          "first": "25c000",
-          "cells": {
-            "1528c:Skyrim.esm": "25c000:Thornswood-Content.esp",
-            "2a03a:Skyrim.esm": "25c001:Thornswood-Content.esp"
-          }
-        }
-      },
-      "enemies": {
-        "1": [
-          "skeever",
-          "skeleton"
-        ],
-        "2": [
-          "draugr",
-          "skeleton"
-        ],
-        "3": [
-          "draugr",
-          "spider"
-        ]
-      },
-      "bosses": {
-        "2": {
-          "word": "a draugr lord",
-          "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm",
-          "species": "draugr"
-        },
-        "3": {
-          "word": "a draugr lord",
-          "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm",
-          "species": "draugr"
         }
       }
     },
@@ -1424,100 +1929,6 @@ const STAFF_DATA = {
         "4": {
           "word": "a master vampire",
           "base": "2f9e2:Skyrim.esm"
-        }
-      }
-    },
-    {
-      "name": "Dead Men's Respite",
-      "hold": "Hjaalmarch",
-      "location": "19161:Skyrim.esm",
-      "tiers": [
-        1,
-        2,
-        3,
-        4
-      ],
-      "design": "The designer's hold list, #9583",
-      "cells": [
-        "1529d:Skyrim.esm"
-      ],
-      "waysIn": {
-        "62ed6:Skyrim.esm": {
-          "room": "1529d:Skyrim.esm",
-          "pos": [
-            -2671.998291015625,
-            10670.3876953125,
-            13.146208763122559
-          ],
-          "rot": [
-            0.0,
-            -0.0,
-            -3.1207947731018066
-          ]
-        }
-      },
-      "copies": {
-        "2": {
-          "first": "280000",
-          "cells": {
-            "1529d:Skyrim.esm": "280000:Thornswood-Content.esp"
-          }
-        },
-        "3": {
-          "first": "284000",
-          "cells": {
-            "1529d:Skyrim.esm": "284000:Thornswood-Content.esp"
-          }
-        },
-        "4": {
-          "first": "288000",
-          "cells": {
-            "1529d:Skyrim.esm": "288000:Thornswood-Content.esp"
-          }
-        }
-      },
-      "enemies": {
-        "1": [
-          "skeleton",
-          "draugr"
-        ],
-        "2": [
-          "skeleton",
-          "draugr",
-          "spider"
-        ],
-        "3": [
-          "skeleton",
-          "draugr",
-          "spider",
-          "ghost"
-        ],
-        "4": [
-          "skeleton",
-          "draugr",
-          "spider",
-          "warlock",
-          "ghost"
-        ]
-      },
-      "bosses": {
-        "2": {
-          "word": "a draugr lord",
-          "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm",
-          "species": "draugr"
-        },
-        "3": {
-          "word": "a draugr lord",
-          "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm",
-          "species": "draugr"
-        },
-        "4": {
-          "word": "a draugr lord",
-          "base": "b7988:Skyrim.esm",
-          "ambush": "b7989:Skyrim.esm",
-          "species": "draugr"
         }
       }
     },
@@ -2385,157 +2796,6 @@ const STAFF_DATA = {
       }
     },
     {
-      "name": "Labyrinthian",
-      "hold": "Hjaalmarch",
-      "location": "19262:Skyrim.esm",
-      "tiers": [
-        1,
-        2,
-        3,
-        4,
-        5
-      ],
-      "design": "The designer's hold list, #9583",
-      "cells": [
-        "83559:Skyrim.esm",
-        "91872:Skyrim.esm",
-        "f2cab:Skyrim.esm"
-      ],
-      "waysIn": {
-        "1e440:Skyrim.esm": {
-          "room": "91872:Skyrim.esm",
-          "pos": [
-            2138.02880859375,
-            -5213.93896484375,
-            1468.4285888671875
-          ],
-          "rot": [
-            0.0,
-            -0.0,
-            -1.2999974489212036
-          ]
-        },
-        "354cd:Skyrim.esm": {
-          "room": "83559:Skyrim.esm",
-          "pos": [
-            -8592.34375,
-            -4619.37939453125,
-            452.0861511230469
-          ],
-          "rot": [
-            0.0,
-            -0.0,
-            -0.008403871208429337
-          ]
-        },
-        "354ce:Skyrim.esm": {
-          "room": "83559:Skyrim.esm",
-          "pos": [
-            2445.462646484375,
-            -717.1591796875,
-            -1153.299560546875
-          ],
-          "rot": [
-            0.0,
-            0.0,
-            0.0
-          ]
-        }
-      },
-      "waysOut": {
-        "22794:Skyrim.esm": {
-          "room": "91872:Skyrim.esm",
-          "why": "The way back from the Tribune, Morokei's chamber, which is a worldspace that every tier shares and only tier 5 opens; a way out only, so leaving the Tribune comes back into the place as Skyrim has it, tier 1."
-        }
-      },
-      "copies": {
-        "2": {
-          "first": "2ec000",
-          "cells": {
-            "83559:Skyrim.esm": "2ec000:Thornswood-Content.esp",
-            "91872:Skyrim.esm": "2ec001:Thornswood-Content.esp",
-            "f2cab:Skyrim.esm": "2ec002:Thornswood-Content.esp"
-          }
-        },
-        "3": {
-          "first": "2f0000",
-          "cells": {
-            "83559:Skyrim.esm": "2f0000:Thornswood-Content.esp",
-            "91872:Skyrim.esm": "2f0001:Thornswood-Content.esp",
-            "f2cab:Skyrim.esm": "2f0002:Thornswood-Content.esp"
-          }
-        },
-        "4": {
-          "first": "2f4000",
-          "cells": {
-            "83559:Skyrim.esm": "2f4000:Thornswood-Content.esp",
-            "91872:Skyrim.esm": "2f4001:Thornswood-Content.esp",
-            "f2cab:Skyrim.esm": "2f4002:Thornswood-Content.esp"
-          }
-        },
-        "5": {
-          "first": "2f8000",
-          "cells": {
-            "83559:Skyrim.esm": "2f8000:Thornswood-Content.esp",
-            "91872:Skyrim.esm": "2f8001:Thornswood-Content.esp",
-            "f2cab:Skyrim.esm": "2f8002:Thornswood-Content.esp"
-          }
-        }
-      },
-      "enemies": {
-        "1": [
-          "skeleton",
-          "draugr"
-        ],
-        "2": [
-          "draugr",
-          "skeleton",
-          "spider",
-          "ghost"
-        ],
-        "3": [
-          "draugr",
-          "skeleton",
-          "ghost",
-          "warlock",
-          "spider",
-          "troll"
-        ],
-        "4": [
-          "draugr",
-          "skeleton",
-          "ghost",
-          "warlock",
-          "spider",
-          "troll",
-          "wisp"
-        ],
-        "5": [
-          "draugr",
-          "skeleton",
-          "skeever",
-          "troll",
-          "warlock",
-          "wisp",
-          "dragon"
-        ]
-      },
-      "takenOut": {
-        "f496a:Skyrim.esm": "The ward before Morokei's chamber in the Tribune (MG07LabyrinthianMorokeiBarrier, with the six collision markers it is the enable parent of), which only a quest of Skyrim's drops; taken out so tier 5 can reach Morokei and the chest behind him (Patrick's answer A on 13 Dec 2026, #8854)."
-      },
-      "doorsFor": {
-        "93356:Skyrim.esm": {
-          "tiers": [
-            5
-          ],
-          "why": "The Thoroughfare's door into the Tribune, Morokei's chamber: a worldspace, which no copy takes, so every tier shares it, and only tier 5 may reach it (Patrick's answer C on q-9583-labyrinthian-tiers, 20 Dec 2026)."
-        }
-      },
-      "lockedOutside": {
-        "1e488:Skyrim.esm": "The trapdoor from Tamriel into the Tribune, the back way to Morokei's chamber, shut so no tier below 5 walks around its door (Patrick's answer C on q-9583-labyrinthian-tiers, 20 Dec 2026). Leaving the Tribune by it still works: a teleport does not check the lock of the door it lands at."
-      }
-    },
-    {
       "name": "Fort Dunstad",
       "hold": "the Pale",
       "location": "1917e:Skyrim.esm",
@@ -2752,111 +3012,6 @@ const STAFF_DATA = {
           "word": "a bandit chief",
           "base": "3df17:Skyrim.esm",
           "ambush": "f31e2:Skyrim.esm"
-        }
-      }
-    },
-    {
-      "name": "Dimhollow Crypt",
-      "hold": "the Pale",
-      "location": "4ee8:Dawnguard.esm",
-      "tiers": [
-        1,
-        2,
-        3,
-        4
-      ],
-      "design": "The designer's hold list, #9584",
-      "cells": [
-        "eb7:Dawnguard.esm",
-        "eb8:Dawnguard.esm"
-      ],
-      "waysIn": {
-        "2f6e:Dawnguard.esm": {
-          "room": "eb8:Dawnguard.esm",
-          "pos": [
-            -403.8045654296875,
-            27.83769989013672,
-            6.589704513549805
-          ],
-          "rot": [
-            0.0,
-            -0.0,
-            1.7331911325454712
-          ]
-        },
-        "2f72:Dawnguard.esm": {
-          "room": "eb7:Dawnguard.esm",
-          "pos": [
-            9941.1103515625,
-            10996.537109375,
-            1113.6925048828125
-          ],
-          "rot": [
-            0.0,
-            -0.0,
-            2.983187675476074
-          ]
-        }
-      },
-      "copies": {
-        "2": {
-          "first": "30c000",
-          "cells": {
-            "eb7:Dawnguard.esm": "30c000:Thornswood-Content.esp",
-            "eb8:Dawnguard.esm": "30c001:Thornswood-Content.esp"
-          }
-        },
-        "3": {
-          "first": "310000",
-          "cells": {
-            "eb7:Dawnguard.esm": "310000:Thornswood-Content.esp",
-            "eb8:Dawnguard.esm": "310001:Thornswood-Content.esp"
-          }
-        },
-        "4": {
-          "first": "314000",
-          "cells": {
-            "eb7:Dawnguard.esm": "314000:Thornswood-Content.esp",
-            "eb8:Dawnguard.esm": "314001:Thornswood-Content.esp"
-          }
-        }
-      },
-      "enemies": {
-        "1": [
-          "vampire",
-          "skeleton"
-        ],
-        "2": [
-          "vampire",
-          "skeleton",
-          "draugr"
-        ],
-        "3": [
-          "vampire",
-          "skeleton",
-          "draugr",
-          "spider"
-        ],
-        "4": [
-          "vampire",
-          "skeleton",
-          "draugr",
-          "spider",
-          "sabrecat"
-        ]
-      },
-      "bosses": {
-        "2": {
-          "word": "a master vampire",
-          "base": "2f9e2:Skyrim.esm"
-        },
-        "3": {
-          "word": "a master vampire",
-          "base": "2f9e2:Skyrim.esm"
-        },
-        "4": {
-          "word": "a master vampire",
-          "base": "2f9e2:Skyrim.esm"
         }
       }
     }

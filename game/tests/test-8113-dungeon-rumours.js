@@ -38,7 +38,25 @@ const OUTSIDE = {
   '60c5f:Skyrim.esm': [160123, -60755], '15e65:Skyrim.esm': [-9182, -76567], '15dc9:Skyrim.esm': [-48066, 92207],
   '15d7d:Skyrim.esm': [-102212, 59098], '15e01:Skyrim.esm': [-137261, 55311], '54b68:Skyrim.esm': [-99552, -8248],
   '52537:Skyrim.esm': [55231, -82412], '15de7:Skyrim.esm': [90230, -64493], '465a1:Skyrim.esm': [-87741, 101298],
-  '15da5:Skyrim.esm': [-3043, -43338], '354cd:Skyrim.esm': [-23574, 40679], '197f0:Skyrim.esm': [94966, 120769]
+  '15da5:Skyrim.esm': [-3043, -43338], '354cd:Skyrim.esm': [-23574, 40679], '197f0:Skyrim.esm': [94966, 120769],
+  // The Legends and the designer's places (#8112, #9587): every door of each in Tamriel.
+  '2ddd0:Skyrim.esm': [145499, 72032], '20a87:Skyrim.esm': [137308, 76514], 'b7aac:Skyrim.esm': [87391, 15391],
+  '90125:Skyrim.esm': [88304, 19262], 'bfef6:Skyrim.esm': [-612, 85617], '15e51:Skyrim.esm': [4929, 85919],
+  '62ed6:Skyrim.esm': [-67264, 54432], '2f72:Dawnguard.esm': [14452, 51690], '2f6e:Dawnguard.esm': [6186, 64722],
+  '17081:Skyrim.esm': [40522, 100547], 'd15b:Dawnguard.esm': [-169242, 149956], 'f5b80:Skyrim.esm': [-17091, 18297],
+  '15e4b:Skyrim.esm': [118907, 19791], '15e09:Skyrim.esm': [68268, 95516], '15d85:Skyrim.esm': [55705, 31670],
+  '15def:Skyrim.esm': [50430, -2979], '15e79:Skyrim.esm': [-14861, 7771], '15d6d:Skyrim.esm': [-51790, -15187],
+  '8220f:Skyrim.esm': [-19495, -49943], '821c0:Skyrim.esm': [-23054, -36143], '54d5d:Skyrim.esm': [-47612, 37134],
+  '54d1e:Skyrim.esm': [-47001, 32622], '15de9:Skyrim.esm': [-31079, 76818], '15d73:Skyrim.esm': [-54924, 42639],
+  '4ba93:Skyrim.esm': [-67520, 36512], '54610:Skyrim.esm': [83914, 43786], '15ea2:Skyrim.esm': [59179, 55056],
+  '15ebc:Skyrim.esm': [10240, 70208], '643e6:Skyrim.esm': [79359, 64743], '3ed72:Skyrim.esm': [72077, 58261],
+  'b6f29:Skyrim.esm': [16375, -54616], 'b6cce:Skyrim.esm': [8889, -58186], '6b227:Skyrim.esm': [-54250, -89095],
+  '59bc1:Skyrim.esm': [-56133, -87820], '59b94:Skyrim.esm': [-55206, -87904], 'c5f3e:Skyrim.esm': [-26072, -77597],
+  'a8128:Skyrim.esm': [-27648, -72373], 'a8123:Skyrim.esm': [-28212, -75608], '4fe71:Skyrim.esm': [-28762, -50050],
+  '15e11:Skyrim.esm': [-31200, -49163], '715a9:Skyrim.esm': [30848, 61832], '52625:Skyrim.esm': [29417, 59802],
+  '525f7:Skyrim.esm': [28027, 59563], '525e9:Skyrim.esm': [28654, 63445], '525e5:Skyrim.esm': [27013, 63004],
+  '52479:Skyrim.esm': [29370, 63938], '15dd3:Skyrim.esm': [27664, 60701], '44740:Skyrim.esm': [43545, 70943],
+  '15dd5:Skyrim.esm': [43985, 70770]
 };
 
 function world(hidden) {
@@ -57,7 +75,16 @@ function world(hidden) {
       return undefined;
     }
   };
-  const g = { __thornswoodDungeonLoot: { TIER_PLACES: TIERS.places } };
+  // The Legends as the legends block stands them on a new server (#8112):
+  // the first ten tier 5 places of the table open, the rest wait sealed.
+  // A place with a tier 5 is a Legend: the place itself, or its own tier 5
+  // copy when it offers lower tiers too (#9587).
+  const line = TIERS.places.filter(function (p) { return (p.tiers || [])[0] === 5 || !!(p.copies || {})['5']; }).map(function (p) { return p.name; });
+  const g = { __thornswoodDungeonLoot: { TIER_PLACES: TIERS.places },
+    __thornswoodLegends: { standing: function (name) {
+      const i = line.indexOf(name);
+      return { state: i < 0 ? '' : (i < 10 ? 'open' : 'waiting') };
+    } } };
   const run = new Function('globalThis', 'mp', 'idOf', 'table', 'BUILDING_BY_DOOR', 'console',
     block + '\nreturn globalThis.__thornswoodDungeonRumours;');
   return run(g, mp, idOf, function (name) { return JSON.parse(JSON.stringify(TABLES[name])); }, BUILDING_BY_DOOR, { log: function () { } });
@@ -83,16 +110,23 @@ if (block) {
   const DAY = 24 * 60 * 60 * 1000;
   const whiterun = R.rumour(refIn('Whiterun'), 10 * DAY);
   yes('R1 a guild trader tells a rumour that names a place in its own hold, and where it is',
-    /^Talk in the shop is of Serpent's Bluff Redoubt, .* of Whiterun\. Its door offers tiers 1 and 2\.$/.test(whiterun));
+    (function () {
+      const m = /^Talk in the shop is of (.+?), (?:a short way |far to the )?(?:north|south|east|west|north-east|north-west|south-east|south-west) of Whiterun\. (Its door offers tiers? .+\.)$/.exec(whiterun);
+      const told = m && place(m[1]);
+      return !!told && told.hold === 'Whiterun' && R.rumour(refIn('Whiterun'), 10 * DAY).endsWith(m[2]) &&
+        m[2] === (told.tiers.length === 1 ? 'Its door offers tier ' + told.tiers[0] + ' only.' :
+          'Its door offers tiers ' + told.tiers.slice(0, -1).join(', ') + ' and ' + told.tiers[told.tiers.length - 1] + '.');
+    })());
   const falkreath = {};
-  for (let d = 0; d < 6; d++) falkreath[R.rumour(refIn('Falkreath'), d * DAY).split(',')[0]] = true;
+  const falkreathPlaces = TIERS.places.filter(function (p) { return p.hold === 'Falkreath'; }).map(function (p) { return p.name; });
+  for (let d = 0; d < falkreathPlaces.length; d++) falkreath[R.rumour(refIn('Falkreath'), d * DAY).split(',')[0]] = true;
   yes('R2 a hold with more than one place tells of each in turn, day by day',
-    Object.keys(falkreath).length === 3 && falkreath['Talk in the shop is of Bleak Falls Barrow'] &&
-    falkreath['Talk in the shop is of Pinewatch'] && falkreath['Talk in the shop is of Haemar\'s Shame']);
+    falkreathPlaces.length > 1 && Object.keys(falkreath).length === falkreathPlaces.length &&
+    falkreathPlaces.every(function (n) { return falkreath['Talk in the shop is of ' + n]; }));
   const eastmarch = {};
   for (let d = 0; d < 6; d++) eastmarch[R.rumour(refIn('Eastmarch'), d * DAY).split(',')[0]] = true;
   yes('R3 a hold with none tells of the two nearest its town', Object.keys(eastmarch).length === 2 &&
-    eastmarch['Talk in the shop is of Ysgramor\'s Tomb'] && eastmarch['Talk in the shop is of Redbelly Mine']);
+    eastmarch['Talk in the shop is of Snow Veil Sanctum'] && eastmarch['Talk in the shop is of Raldbthar']);
   yes('R4 Solstheim, over the sea, still tells of two places', /^Talk in the shop is of /.test(R.rumour(refIn('Solstheim'), 0)));
   yes('R5 the traders of one hold do not all tell the same on the same day', (function () {
     const told = {};

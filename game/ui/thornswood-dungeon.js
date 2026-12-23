@@ -122,7 +122,8 @@
     if (!root) { return; }
     var d = data || {};
     var title = root.querySelector('h2');
-    title.innerHTML = esc(d.name || 'Dungeon') + ' <span class="sub">This place is active</span>';
+    // A Legend says it is sealed, for its factions, or cleared (#8112, #8110).
+    title.innerHTML = esc(d.name || 'Dungeon') + ' <span class="sub">' + esc(d.status || 'This place is active') + '</span>';
     var pips = '';
     for (var i = 1; i <= (Number(d.of) || 5); i++) {
       pips += '<span class="pip' + (i <= Number(d.tier) ? ' on' : '') + '"></span>';
