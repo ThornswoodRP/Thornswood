@@ -119,13 +119,18 @@ school, holding it (a mage's own schools, or one a Master mage taught).
 Points already in a skill stay if that changes.
 
 Where this is (#9823). Every skill is on the tree and in the view the menu
-draws, with its words. Thirteen take points now. Dual wield, Mounted,
-Alteration, Conjuration and Backstab take none yet and say why: what their
-point gives is a value the game does not set yet (attack speed with two
-weapons, a spell's length, sneak attack damage), and Mounted waits for
-fighting from the saddle. The eighteen perks are on the page and marked as
-not in the game yet; a filled skill does not count its perk held until it
-is. #9823 tracks both.
+draws, with its words. Fourteen take points now. Dual wield, Mounted,
+Alteration and Conjuration take none yet and say why: what their point
+gives is a value the game does not set yet (attack speed with two weapons,
+a spell's length), and Mounted waits for fighting from the saddle. A point
+in Backstab is a tenth more on every sneak attack, which the server counts
+in the hits it works out. Four of the eighteen perks are in the game:
+Riposte (the next hit within two seconds of a blocked one deals 30% more),
+Shield Wall, Juggernaut (a cuirass and only heavy pieces) and Assassin (a
+dagger sneak attack deals triple the game's own, so nine times a plain hit;
+Patrick, 22 December 2026). The other fourteen are on the page and marked
+as not in the game yet; a filled skill does not count its perk held until
+it is. #9823 tracks them.
 
 ## Where the points come from
 
