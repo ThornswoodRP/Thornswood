@@ -14,7 +14,11 @@
 //
 // Issue #479, Patrick, 28 September: "Yes base only". Thornswood needs only
 // Skyrim Special Edition. Nobody has to own the Anniversary upgrade, and
-// somebody who owns it still plays.
+// somebody who owns it still plays. Since 14 Dec 2026 (docs\DECIDED.md) that
+// is Special Edition plus its four free Creation Club plugins (FREE_CREATION
+// below), which every copy has: a free one is allowed in the load order, as a
+// master and in a gamemode form key. Every other Creation Club file is paid,
+// and is refused here exactly as before.
 //
 // WHAT Check-Editions.ps1 COULD NOT SEE, AND THIS DOES. Check-Editions reads
 // the masters a plugin declares, and said itself that it could not see "a
@@ -39,14 +43,15 @@
 //      tests\test-special-edition-only.js reads, so the gamemode's tables are
 //      held to it on a machine with no game at all.
 //   2. Every enabled plugin in the list: its declared masters (none may be a
-//      Creation Club file), and every record in it, compressed ones opened,
+//      paid Creation Club file), and every record in it, compressed ones opened,
 //      for a form id that resolves to one of those Update.esm records. A
 //      record that is itself one of them (an override) is left alone: it
 //      changes something nobody places. So is a reference Update.esm's own
 //      copy of the same record already makes: that is the base game's.
-//   3. The gamemode (game\gamemode.js, its tables in game\gamemode-tables,
+//   3. The gamemode (its parts in game\gamemode as the build has them, its
+//      tables in game\gamemode-tables,
 //      game\data\*.json, game\plugins\*.js):
-//      no form key names a Creation Club file, and none names one of those
+//      no form key names a paid Creation Club file, and none names one of those
 //      records outside the tables that only describe a record (DESCRIBE_ONLY
 //      below says which and why).
 //
@@ -68,6 +73,35 @@ const COMPRESSED = 0x40000;
 /** An official Creation Club plugin, by name: LoadOrder.IsCreation in the launcher. */
 function isCreation(name) {
   return /^cc[a-z]{3}sse\d{3}.*\.es[mlp]$/i.test(String(name == null ? '' : name).trim());
+}
+
+/*
+  The four free Creation Club plugins every Skyrim Special Edition 1.6.1170
+  copy has (records\skyrim-files.json), in Skyrim.ccc's own order. Patrick,
+  14 Dec 2026: Thornswood is Special Edition plus these four, and every other
+  Creation Club file is paid and stays refused. 15 Dec: Thornswood supplies
+  Fish.esm, the one that loads, from each person's own Steam copy; Survival
+  Mode's data is read when building and its plugin is not loaded; the other
+  two are allowed and not loaded (docs\DECIDED.md). This is the one list:
+  LoadOrder.FreeCreation in the launcher is held to it by
+  tests\test-special-edition-only.js.
+*/
+const FREE_CREATION = Object.freeze([
+  'ccBGSSSE001-Fish.esm',
+  'ccQDRSSE001-SurvivalMode.esl',
+  'ccBGSSSE037-Curios.esl',
+  'ccBGSSSE025-AdvDSGS.esm'
+]);
+
+/** One of the four free Creation Club plugins, by name: LoadOrder.IsFreeCreation in the launcher. */
+function isFreeCreation(name) {
+  const n = String(name == null ? '' : name).trim().toLowerCase();
+  return FREE_CREATION.some(function (f) { return f.toLowerCase() === n; });
+}
+
+/** A Creation Club plugin that is not one of the free four: the ones Thornswood refuses. */
+function isPaidCreation(name) {
+  return isCreation(name) && !isFreeCreation(name);
 }
 
 /** The TES4 header: flags, masters in order, and where the records start. */
@@ -196,8 +230,8 @@ function baseReferences(updateBuf, cc) {
 }
 
 /**
- * What one plugin needs of the Creation Club: the Creation Club masters it
- * declares, and every record that points at one of Update.esm's Creation Club
+ * What one plugin needs of the Creation Club: the paid Creation Club masters it
+ * declares (a free one, FREE_CREATION, is allowed), and every record that points at one of Update.esm's Creation Club
  * records where Update.esm's own copy of that record does not already. cc is
  * what creationRecords returns, base what baseReferences returns.
  */
@@ -205,7 +239,7 @@ function pluginUses(buf, cc, base, self) {
   const h = readHeader(buf);
   const found = { masters: [], refs: [] };
   if (!h) { return found; }
-  for (const m of h.masters) { if (isCreation(m)) { found.masters.push(m); } }
+  for (const m of h.masters) { if (isPaidCreation(m)) { found.masters.push(m); } }
   for (const p of pointsAt(buf, h.start, h.masters, self || '(this plugin)', cc)) {
     if (base && base.has(p.key)) { continue; }
     found.refs.push({ record: p.record.type, formId: hex(p.record.formId), edid: editorId(p.record.data),
@@ -221,7 +255,9 @@ function pluginUses(buf, cc, base, self) {
   (RACES), which building a door belongs to, what that building is called
   and which hold it answers to (BUILDING_BY_DOOR, BUILDING_NAME,
   BUILDING_HOLD, #2551), and the number its key and deed carry when name
-  and hold are another building's too (LABEL_NO, #3899). None of them
+  and hold are another building's too (LABEL_NO, #3899) or the site code
+  they carry when the building is newer than the frozen set (BUILDING_CODE,
+  #8931). None of them
   hands anything out, spawns anything or sends anybody anywhere, so a row
   for a record nobody meets is a row nobody reads. And the doors and rooms
   are Update.esm's own: it places them in every copy of Special Edition's
@@ -254,10 +290,10 @@ function pluginUses(buf, cc, base, self) {
   and doors.json so later runs keep their names. Like BUILDING_NAME and
   doors.json, it only describes Update.esm's own rooms and never hands anything
   out, spawns anything or sends anybody anywhere. Every other part of
-  last-plugin-policy.json (and any Creation Club file anywhere in it) is
+  last-plugin-policy.json (and any paid Creation Club file anywhere in it) is
   refused.
 */
-const DESCRIBE_ONLY = ['WARMTH', 'RACES', 'BUILDING_BY_DOOR', 'BUILDING_NAME', 'BUILDING_HOLD', 'LABEL_NO'];
+const DESCRIBE_ONLY = ['WARMTH', 'RACES', 'BUILDING_BY_DOOR', 'BUILDING_NAME', 'BUILDING_HOLD', 'LABEL_NO', 'BUILDING_CODE'];
 const DESCRIBE_ONLY_FILES = ['warmth.json', 'races.json', 'doors.json', 'building-holds.json', 'harvests.json#unranked',
                              'hunts.json#skipped'];
 const LEFT_OUT_ROWS = {
@@ -266,7 +302,7 @@ const LEFT_OUT_ROWS = {
   'last-plugin-policy.json': { list: 'authoredDoorDefaults.historicPropertySites', leftOut: function (row) { return typeof row === 'string'; } }
 };
 
-/** The table a line of gamemode.js sits in: the nearest declaration at or above it. */
+/** The table a line of the gamemode sits in: the nearest declaration at or above it. */
 function tableAt(lines, i) {
   for (let j = i; j >= 0; j--) {
     const m = /^\s*(?:const|var|let)\s+([A-Z][A-Z0-9_]*)\s*=/.exec(lines[j]);
@@ -290,14 +326,19 @@ function sectionAt(lines, i) {
 
 /**
  * Every form key in the gamemode that points at Creation Club content: a
- * "<hex>:<cc plugin>" key, anywhere, or "<hex>:Update.esm" for one of its
+ * "<hex>:<paid cc plugin>" key, anywhere (a free one, FREE_CREATION, is allowed), or "<hex>:Update.esm" for one of its
  * Creation Club records outside the describe-only tables. files defaults to
  * the gamemode, its data tables and the game plugins. With all, the hits the
  * describe-only tables are allowed come back too, marked allowed.
  */
 function gamemodeUses(cc, files, all) {
   if (!files) {
-    files = [path.join(REPO, 'game', 'gamemode.js')];
+    // Each part of the gamemode as the build has it, types stripped, so a
+    // hit names its part and the line in it (#5348: what reads the gamemode
+    // reads its source, not the built file).
+    const source = require(path.join(REPO, 'scripts', 'dev', 'gamemode-source.js'));
+    const parts = path.join(REPO, 'game', 'gamemode');
+    files = source.builtParts(parts).map(function (p) { return { name: path.join(parts, p.name), text: p.text }; });
     for (const dir of [path.join(REPO, 'game', 'gamemode-tables'), path.join(REPO, 'game', 'data'), path.join(REPO, 'game', 'plugins')]) {
       for (const f of fs.readdirSync(dir)) {
         if (/\.(json|js)$/i.test(f)) { files.push(path.join(dir, f)); }
@@ -325,8 +366,8 @@ function gamemodeUses(cc, files, all) {
         let why = '';
         let allowed = false;
         let table = '';
-        if (isCreation(plugin)) {
-          why = 'a Creation Club file';
+        if (isPaidCreation(plugin)) {
+          why = 'a paid Creation Club file';
         } else if (plugin.toLowerCase() === 'update.esm' && cc[low]) {
           why = cc[low];
           if (path.basename(path.dirname(f)) === 'gamemode-tables') {
@@ -370,10 +411,10 @@ function rowHits(cc, f, base, text, all, hits) {
         const plugin = m[2].trim();
         const low = m[1].toLowerCase().replace(/^0+(?=.)/, '');
         let why = '';
-        if (isCreation(plugin)) { why = 'a Creation Club file'; }
+        if (isPaidCreation(plugin)) { why = 'a paid Creation Club file'; }
         else if (plugin.toLowerCase() === 'update.esm' && cc[low]) { why = cc[low]; }
         else { continue; }
-        const allowed = leftOut && why !== 'a Creation Club file';
+        const allowed = leftOut && why !== 'a paid Creation Club file';
         if (allowed && !all) { continue; }
         hits.push({ file: path.relative(REPO, f), line: where, key: m[0], why: why, table: base, allowed: allowed });
       }
@@ -411,7 +452,7 @@ function enabledOf(text) {
 }
 
 module.exports = {
-  isCreation, readHeader, subrecords, records, creationRecords, baseReferences, pluginUses,
+  isCreation, isFreeCreation, isPaidCreation, FREE_CREATION, readHeader, subrecords, records, creationRecords, baseReferences, pluginUses,
   gamemodeUses, enabledOf, DESCRIBE_ONLY, DESCRIBE_ONLY_FILES, LEFT_OUT_ROWS
 };
 
@@ -478,7 +519,7 @@ function main() {
   let read = 0;
   const absent = [];
   for (const n of enabled) {
-    if (isCreation(n)) { bad++; console.log('  NEEDS  ' + n + ' is a Creation Club plugin the list switches on'); continue; }
+    if (isPaidCreation(n)) { bad++; console.log('  NEEDS  ' + n + ' is a paid Creation Club plugin the list switches on'); continue; }
     const p = path.join(data, n);
     if (!fs.existsSync(p)) { absent.push(n); continue; }
     read++;

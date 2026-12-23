@@ -13,6 +13,7 @@
 const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
 
@@ -33,7 +34,7 @@ function rig() {
   const props = {};
   const clock = { now: 1700000000000 };
   const timers = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     getDescFromId: function (id) { return 'ff' + id.toString(16) + ':Runtime'; },
     get: function (id, key) { if (id === 0 && key === 'onlinePlayers') { return []; }
@@ -46,7 +47,7 @@ function rig() {
     },
     set: function (id, key, v) { if (!props[id]) { props[id] = {}; } props[id][key] = JSON.parse(JSON.stringify(v)); },
     callPapyrusFunction: function () { }
-  };
+  });
   const D = { now: function () { return clock.now; } };
   const M = Object.create(Math);
   M.random = function () { return 0.999; };

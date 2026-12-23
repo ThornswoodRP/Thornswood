@@ -18,6 +18,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GAMEMODE ||
             path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
@@ -55,7 +56,7 @@ fs.writeFileSync(path.join(box, 'server-settings.json'),
 // Who is on, as the stand-in mp answers it. Each actor has an appearance with
 // a name, or not.
 let room = {};
-const mp = {
+const mp = standInEngine({
   // The engine's whole-file write (#2740), as far as the gamemode can tell.
   writeFileWhole: function (p, text) { fs.writeFileSync(p, text); },
   get: function (id, what) {
@@ -66,7 +67,7 @@ const mp = {
     if (what === 'profileId') return who.profileId;
     return undefined;
   }
-};
+});
 
 let tick = null;
 const sandbox = {

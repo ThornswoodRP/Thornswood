@@ -34,7 +34,7 @@ $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'Windows.ps1')
 $said = Join-Path (Join-Path (Join-Path $repo 'scripts') 'release') 'Invoke-Said.ps1'
-$wfPath = Join-Path (Join-Path (Join-Path $repo '.github') 'workflows') 'merge-release.yml'
+. (Join-Path $PSScriptRoot 'Merge-Release-Text.ps1')
 
 $script:pass = 0
 $script:fail = 0
@@ -97,7 +97,7 @@ if ($have) {
 }
 
 # ---- B. the Velopack step runs its commands through it ------------------------------------
-$wf = [IO.File]::ReadAllText($wfPath)
+$wf = Get-MergeReleaseText
 $m = [regex]::Match($wf, '(?s)\n      - name: Pack the launcher and the game files with Velopack\r?\n.*?(?=\n      - name: |\z)')
 $step = $m.Value
 Yes 'merge-release.yml has the Velopack step' ($m.Success)

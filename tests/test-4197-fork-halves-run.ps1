@@ -9,6 +9,9 @@
   THORNSWOOD_FORK_REQUIRED: a nightly step in .github/workflows/nightly.yml,
   or, for a harness that also needs the content build a release takes, a step
   in .github/workflows/merge-release.yml, which runs at every release (#8366).
+  A step runs a harness on a line that starts with node (a .js harness) or
+  with pwsh and -File (a .ps1 harness, as tests/test-source-offer.ps1 is
+  since #6065).
 #>
 [CmdletBinding()]
 param()
@@ -36,12 +39,24 @@ $steps = @(foreach ($workflow in @('nightly.yml', 'merge-release.yml')) {
 })
 $forkSteps = @($steps | Where-Object { $_ -match '\$env:THORNSWOOD_FORK_REQUIRED\s*=\s*[''"]1[''"]' })
 
+# Whether a step's text runs the harness named: a node line for a .js
+# harness, a pwsh line with -File for a .ps1 one.
+function Test-StepRuns([string]$step, [string]$name) {
+    $file = "(?:[\\/]|\s)$([regex]::Escape($name))(?:\s|$)"
+    return ($step -match "(?m)^\s*node\s+.*?$file") -or
+        ($step -match "(?m)^\s*pwsh\b.*?\s-File\s+.*?$file")
+}
+Yes 'a node line runs its harness' (Test-StepRuns "  node scripts\tests\test-a.js`n" 'test-a.js')
+Yes 'a pwsh -File line runs its harness' (Test-StepRuns "  pwsh -NoProfile -File tests\test-b.ps1`n" 'test-b.ps1')
+Yes 'a line that only names the harness does not' (-not (Test-StepRuns "  # see tests\test-b.ps1`n" 'test-b.ps1'))
+Yes 'nor does a harness whose name only starts the same' (-not (Test-StepRuns "  node tests\test-a.js.bak`n" 'test-a.js'))
+
 $unrun = New-Object System.Collections.Generic.List[string]
 foreach ($h in $forkHarnesses) {
     $name = [IO.Path]::GetFileName($h.Name)
     $inForkStep = $false
     foreach ($step in $forkSteps) {
-        if ($step -match "(?m)^\s*node\s+.*?(?:[\\/]|^)$([regex]::Escape($name))\b") {
+        if (Test-StepRuns $step $name) {
             $inForkStep = $true
             break
         }

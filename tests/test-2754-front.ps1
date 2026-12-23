@@ -77,6 +77,28 @@ try {
     $bf = [IO.File]::ReadAllText((Join-Path $repo 'scripts\release\Build-Front.ps1'))
     Yes 'Build-Front fetches the pin into an unfetched engine\skymp before reading the commit' ($bf.IndexOf('submodule update --init --depth 1 engine/skymp') -ge 0 -and $bf.IndexOf('submodule update --init --depth 1 engine/skymp') -lt $bf.IndexOf('rev-parse --verify --quiet ($Commit'))
 
+    # ---- the packages inside build.js are read from its module lines (#3751),
+    # in the old webpack's form with a colon and the 5.113 form without one
+    $lines = @(
+        '/******/ (() => { // webpackBootstrap',
+        '/***/ "./src/App.js"',
+        '/***/ "./node_modules/clsx/dist/clsx.m.js"',
+        '/***/ "./node_modules/css-loader/dist/cjs.js!./node_modules/@babel/runtime/helpers/esm/extends.js"',
+        '/***/ },'
+    )
+    $new = Join-Path $tmp 'bundle-new.js'
+    $old = Join-Path $tmp 'bundle-old.js'
+    Put $new ($lines -join "`n")
+    Put $old (($lines | ForEach-Object { if ($_ -match '^/\*\*\*/ "') { "$($_):" } else { $_ } }) -join "`n")
+    $want = 'node_modules/@babel/runtime|node_modules/clsx'
+    Yes 'a webpack 5.113 build.js, whose module lines end without a colon, names its packages' (((Get-ThornswoodBundlePackages $new) -join '|') -eq $want)
+    Yes 'an older build.js, whose module lines end with one, names the same packages' (((Get-ThornswoodBundlePackages $old) -join '|') -eq $want)
+    $none = Join-Path $tmp 'bundle-none.js'
+    Put $none '!function(){console.log(1)}();'
+    $threw = $false
+    try { Get-ThornswoodBundlePackages $none | Out-Null } catch { $threw = $_.Exception.Message -match 'names no module' }
+    Yes 'a build.js that names no module (a production build) stops the reading' $threw
+
     # ---- Go.ps1 unpacks only the recorded build
     $go = [IO.File]::ReadAllText((Join-Path $repo 'scripts\release\Go.ps1'))
     $front = $go.Substring($go.IndexOf("Head 'Front'"), $go.IndexOf('# The wheel is an overlay script now') - $go.IndexOf("Head 'Front'"))

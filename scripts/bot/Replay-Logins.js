@@ -193,8 +193,9 @@ async function main([stage, record, ...folders]) {
     console.error('Replay diagnostics retained in ' + root);
     throw error;
   } finally {
+    // '' once it ended with its saves written (ServerRun.stop, stop.json), else why not.
     const stopped = await server.stop(15000);
-    if (!stopped) throw new Error('The isolated server did not stop. Scratch retained in ' + root);
+    if (stopped) throw new Error('The isolated server did not stop cleanly: ' + stopped + '. Scratch retained in ' + root);
   }
   fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 });
 }

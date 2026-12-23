@@ -70,7 +70,7 @@ for(const defect of ['source','quantity','price','merchant','tier','duplicate','
 // copy offered as a new commission is refused, and a published one whose
 // text no longer hashes to its pin is refused.
 {
- const id='q-morthal-woodworker-expert-parcel',reference='8f0:MoreCraftableEquipment.esp';
+ const id='q-morthal-woodworker-expert-goods',reference='8f0:MoreCraftableEquipment.esp';
  const sources={...copy(source),gates};
  Object.assign(sources.recipes[reference],{bench:'154e1:Thornswood-Content.esp',benchName:'ThornswoodCraftingWoodworking',
   movedFrom:'88105:Skyrim.esm',movedFromName:'CraftingSmithingForge'});

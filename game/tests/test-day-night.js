@@ -5,8 +5,9 @@
 // Measured: SkyMP TimeService (engine/skymp/.../timeService.ts) sets GameHour
 // (form 0x38) from UTC every two seconds. That is what paints the sky.
 // thornswood-front used to derive night from Utility.getCurrentGameTime(),
-// which is GameDaysPassed. TimeService never writes GameDaysPassed, so the
-// /place night bit could disagree with daylight on screen and warmth/rest.
+// which is GameDaysPassed. The game writes that every frame as its own whole
+// days plus GameHour / 24 (measured in SkyrimSE.exe, 7 Dec 2026, #4661), so
+// GameHour is the value that paints the sky, read without the day count.
 //
 // Fix: night = GameHour < 6 or >= 20, same cut as before, against the sky.
 //

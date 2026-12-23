@@ -225,10 +225,10 @@
     if (globalThis.__thornswoodOnlineWriter) {
       try { clearInterval(globalThis.__thornswoodOnlineWriter); } catch (e) { }
     }
-    var lastRestarting = false;
     var lastMax = -1;
     var lastLine = -1;
     var lastFull = null;
+    var lastSeats = '';
 
     globalThis.__thornswoodOnlineWriter = setInterval(function () {
       var n = 0;
@@ -259,36 +259,12 @@
       }
 
       /*
-        Whether a countdown is running, for the client's own probe.
-
-        thornswood-front.js watches this folder to decide the server is still
-        there, and quits to the main menu after a run of misses. A restart
-        people were told to sit through looks identical to the server being
-        gone, so everybody who did as they were told got thrown out anyway.
-        The countdown state lives on globalThis so this writer can see it from
-        another block.
+        No "restarting" here any more (#8956). It was for thornswood-front.js,
+        which read this file to decide the server was gone and needed telling
+        a restart was not that. The game now takes that from its own
+        connection's events and reads nothing here for it, and nothing else
+        read the flag.
       */
-      var restarting = false;
-      try {
-        var r = globalThis.__thornswoodRestart;
-        var nowR = Date.now();
-        /*
-          Counting down, or stopped counting down within the last three
-          minutes. Three is longer than the stop, copy and start in
-          Deploy-Server, and being wrong this way only ever delays a quit.
-          After the restart this process is fresh, the record is empty again,
-          and the next pass writes false.
-
-          Both halves are needed and neither is enough on its own. restartTick
-          runs every 1500 ms and this every 2000 ms, so for up to a tick after
-          the deadline passes the countdown is over and nothing has recorded
-          that yet: at is in the past and went is not set. Asking how long ago
-          at was, rather than whether it is still ahead, covers that gap, and
-          went covers the rest once the tick has zeroed at.
-        */
-        restarting = !!(r && ((r.at && nowR - r.at < 180000) ||
-                             (r.went && nowR - r.went < 180000)));
-      } catch (e) { restarting = false; }
 
       // Only when something moves. This file sits in a folder the server
       // serves, and rewriting it twice a second for no reason is churn nobody
@@ -310,17 +286,22 @@
       // And how many wait at the menu, and whether somebody picking now would
       // wait too, from the seats block (#481): the menu reads full to decide
       // between joining and taking a place in line, the site to say so.
-      var line = 0, full = false;
+      var line = 0, full = false, publicCap = 0, staffNow = 0, staffCap = 0;
       try {
         var seatsNow = globalThis.__thornswoodSeats ? globalThis.__thornswoodSeats.status() : null;
         line = seatsNow ? Number(seatsNow.line) || 0 : 0;
         full = !!(seatsNow && seatsNow.full);
+        publicCap = seatsNow ? Number(seatsNow.publicCap) || 0 : 0;
+        staffNow = seatsNow ? Number(seatsNow.staffNow) || 0 : 0;
+        staffCap = seatsNow ? Number(seatsNow.staffCap) || 0 : 0;
       } catch (e) { line = 0; full = false; }
-      if (n === lastWritten && restarting === lastRestarting && max === lastMax &&
-          line === lastLine && full === lastFull) return;
+      var seatKey = publicCap + ':' + staffNow + ':' + staffCap;
+      if (n === lastWritten && max === lastMax &&
+          line === lastLine && full === lastFull && seatKey === lastSeats) return;
       try {
         mp.writeFileWhole(onlineFile, JSON.stringify({
-          now: n, at: Date.now(), restarting: restarting, max: max, line: line, full: full
+          now: n, at: Date.now(), max: max, line: line, full: full,
+          publicCap: publicCap, staffNow: staffNow, staffCap: staffCap
         }));
       } catch (e) {
         onlineFailed = sayWriteFailed(onlineFile, e, onlineFailed);
@@ -328,10 +309,10 @@
       }
       onlineFailed = '';
       lastWritten = n;
-      lastRestarting = restarting;
       lastMax = max;
       lastLine = line;
       lastFull = full;
+      lastSeats = seatKey;
     }, 2000);
 
     console.log('[thornswood] online count published at ' + onlineFile);

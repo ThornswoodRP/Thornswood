@@ -43,7 +43,7 @@ function Yes([string]$what, [bool]$cond) {
 
 $broker = Join-Path (Join-Path (Join-Path (Join-Path $repo 'scripts') 'vps') 'gate') 'GateBroker.ps1'
 $ast = $L::ParseFile($broker, [ref]$null, [ref]$null)
-$lane = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.IfStatementAst] -and $n.Clauses[0].Item1.Extent.Text -eq "`$Lane -eq 'accept'" }, $true))
+$lane = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.IfStatementAst] -and $n.Clauses[0].Item1.Extent.Text -eq "`$Lane -eq 'accept' -or `$Lane -eq 'readaccept'" }, $true))
 Yes 'GateBroker.ps1 has one block for the lane that takes callers' ($lane.Count -eq 1)
 if ($lane.Count -ne 1) { Write-Host "`n$($script:pass) passed, $($script:fail) failed"; exit 1 }
 $block = $lane[0].Clauses[0].Item2.Extent.Text
@@ -52,15 +52,15 @@ $block = $lane[0].Clauses[0].Item2.Extent.Text
 # what throws: 'pipe' (the instance made after the first caller came) or
 # 'owed' (Step-Owed taking a caller).
 $runner = @'
-param($Shared, $PipeName, $LogPath, $Fail)
+param($Shared, $PipeName, $LogPath, $Fail, $Lane = 'accept')
 $ErrorActionPreference = 'Stop'
 $Utf8 = New-Object Text.UTF8Encoding($false)
 $script:made = 0
 function Log([string]$m) { [IO.File]::AppendAllText($LogPath, $m + "`n") }
-function Step-Owed([int]$By) {
+function Step-Owed([int]$By, [string]$Key = 'Owed') {
     if ($Fail -eq 'owed' -and $By -gt 0) { throw 'stand-in: Step-Owed could not take its lock' }
     [Threading.Monitor]::Enter($Shared.TurnLock)
-    try { $was = [int]$Shared.Owed; $Shared.Owed = $was + $By; return $was }
+    try { $was = [int]$Shared[$Key]; $Shared[$Key] = $was + $By; return $was }
     finally { [Threading.Monitor]::Exit($Shared.TurnLock) }
 }
 function New-GatePipe([string]$Name, [uint32]$Instances = 1, [bool]$First = $true) {
@@ -75,15 +75,16 @@ New-Item -ItemType Directory -Force -Path $T | Out-Null
 
 # One caller against a lane started with -Fail $fail. The test's own reads
 # are bounded so a lane that never answers fails here instead of hanging.
-function Ask-Lane([string]$fail) {
+function Ask-Lane([string]$fail, [string]$lane = 'accept') {
     $name = 'ts-7922-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
     $log = Join-Path $T ($fail + '.log')
     $shared = [hashtable]::Synchronized(@{
         Stop = $false; Holds = 'Hold -Name a (run r1, since 12:00:00 UTC)'; Owed = 1
         TurnLock = (New-Object object); Line = (New-Object 'Collections.Concurrent.BlockingCollection[object]')
+        ReadHolds = 'Get-Logs -Days 1 (run r2, since 12:01:00 UTC)'; ReadOwed = 1; ReadLine = (New-Object 'Collections.Concurrent.BlockingCollection[object]')
     })
     $ps = [powershell]::Create()
-    [void]$ps.AddScript($runner).AddParameter('Shared', $shared).AddParameter('PipeName', $name).AddParameter('LogPath', $log).AddParameter('Fail', $fail)
+    [void]$ps.AddScript($runner).AddParameter('Shared', $shared).AddParameter('PipeName', $name).AddParameter('LogPath', $log).AddParameter('Fail', $fail).AddParameter('Lane', $lane)
     $run = $ps.BeginInvoke()
     $said = New-Object System.Collections.Generic.List[string]
     $client = New-Object IO.Pipes.NamedPipeClientStream('.', $name, [IO.Pipes.PipeDirection]::InOut)
@@ -99,15 +100,17 @@ function Ask-Lane([string]$fail) {
     }
     catch { $said.Add('CLIENT ' + $_.Exception.Message) }
     $inLine = $shared.Line.Count
+    $inReadLine = $shared.ReadLine.Count
     $shared.Stop = $true
     $ended = $run.AsyncWaitHandle.WaitOne(15000)
     $errors = (@($ps.Streams.Error | ForEach-Object { $_.ToString() }) + @($(if ($ps.InvocationStateInfo.Reason) { $ps.InvocationStateInfo.Reason.Message }))) -join ' '
     $client.Dispose()
     $left = $null
     while ($shared.Line.TryTake([ref]$left)) { $left.Pipe.Dispose() }
+    while ($shared.ReadLine.TryTake([ref]$left)) { $left.Pipe.Dispose() }
     $ps.Dispose()
     return [pscustomobject]@{
-        Said = @($said); InLine = $inLine; Ended = $ended; Errors = $errors
+        Said = @($said); InLine = $inLine; InReadLine = $inReadLine; Ended = $ended; Errors = $errors
         Log = $(if (Test-Path -LiteralPath $log) { [IO.File]::ReadAllText($log) } else { '' })
     }
 }
@@ -118,6 +121,12 @@ try {
     Yes 'A  a caller while a verb holds the lane is told it waits its turn, and for what' ($a.Said.Count -ge 1 -and $a.Said[0] -eq '| waits its turn: the gate runs Hold -Name a (run r1, since 12:00:00 UTC)')
     Yes '   and goes in line' ($a.InLine -eq 1)
     Yes '   and when the broker stops, the lane ends and says it takes no more callers' ($a.Ended -and $a.Log -match '(?m)^BROKER takes no more callers$')
+
+    # ---- D: the same block takes the read lane's callers ---------------------
+    $d = Ask-Lane 'none' 'readaccept'
+    Yes 'D  a caller while a read holds the read lane is told it waits its turn, and for what' ($d.Said.Count -ge 1 -and $d.Said[0] -eq '| waits its turn: the read lane runs Get-Logs -Days 1 (run r2, since 12:01:00 UTC)')
+    Yes '   and goes in the read lane''s line, not the other' ($d.InReadLine -eq 1 -and $d.InLine -eq 0)
+    Yes '   and when the broker stops, it says the read lane takes no more callers' ($d.Ended -and $d.Log -match '(?m)^BROKER read lane takes no more callers$')
 
     foreach ($case in @(@('B', 'pipe', 'the next instance of the pipe could not be made'), @('C', 'owed', 'Step-Owed could not take its lock'))) {
         $r = Ask-Lane $case[1]

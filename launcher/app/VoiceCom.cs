@@ -43,6 +43,9 @@ namespace Thornswood
         public const int AUDCLNT_S_BUFFER_EMPTY = 0x08890001;
         public const int AUDCLNT_E_DEVICE_INVALIDATED = unchecked((int)0x88890004);
         public const int AudioCategory_Communications = 3;
+        // The stream takes no effect Windows or the driver can leave out:
+        // no noise suppression, echo cancellation or automatic gain.
+        public const int AUDCLNT_STREAMOPTIONS_RAW = 0x1;
 
         public static readonly Guid CLSID_MMDeviceEnumerator = new Guid("BCDE0395-E52F-467C-8E3D-C4579291692E");
         public static readonly Guid IID_IMMDeviceEnumerator = new Guid("A95664D2-9614-4F35-A746-DE8DB63617E6");
@@ -137,6 +140,28 @@ namespace Thornswood
                     if (v.vt != 31 || v.pointerValue == 0) return "";
                     return Marshal.PtrToStringUni(v.pointerValue) ?? "";
                 }
+                finally { PropVariantClear(ref v); }
+            }
+            finally { Release(store); }
+        }
+
+        /// <summary>
+        /// Whether a stream on this device can be opened without the voice
+        /// processing. Windows refuses the option on a device that does not
+        /// say so.
+        /// </summary>
+        public static bool RawSupported(IMMDevice dev)
+        {
+            IPropertyStore store = null;
+            try
+            {
+                if (dev.OpenPropertyStore(0, out store) != 0 || store == null) return false;
+                // PKEY_Devices_AudioDevice_RawProcessingSupported
+                var key = new PROPERTYKEY { fmtid = new Guid("8943B373-388C-4395-B557-BC6DBAFFAFDB"), pid = 2 };
+                PROPVARIANT v;
+                if (store.GetValue(ref key, out v) != 0) return false;
+                // VT_BOOL, which is 16 bits wide.
+                try { return v.vt == 11 && (short)v.pointerValue != 0; }
                 finally { PropVariantClear(ref v); }
             }
             finally { Release(store); }

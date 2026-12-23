@@ -70,7 +70,9 @@ Yes 'the pack section does not name GitHub' ($pack -notmatch '(?i)github')
 Yes 'the release size note does not name GitHub' ($size -notmatch '(?i)github')
 Yes 'the old per-pack cap is gone' ($pack -notmatch 'ChunkCap' -and $size -notmatch 'ChunkCap' -and $src -notmatch 'ChunkCap')
 Yes 'the 2 GiB refusal is gone' ($pack -notmatch '2147483648')
-Yes 'a release is one group, not a running split' ($pack -match '\$groups = @\(,\$changed\)' -and $pack -notmatch 'splitting into')
+# One group of what changed, less the files the ship root builds, which go
+# only to the site's locked folder (#4571).
+Yes 'a release is one group, not a running split' ($pack -match '\$groups = @\(,@\(\$changed \| Where-Object \{ -not \(Test-ShipLocked \$_\) \}\)\)' -and $pack -notmatch 'splitting into')
 Yes 'the pack is still built and listed' ($pack -match 'Building the pack' -and $pack -match 'pack-\$partId\.zip')
 
 Done

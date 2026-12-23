@@ -235,12 +235,35 @@ else {
 # -PutBack builds and sends nothing.
 . (Join-Path $Here 'Artifact.ps1')
 $artifact = $null
+$stampedSite = @{}
+$stampDir = ''
+try {
 if (-not $PutBack) {
 $artifact = New-ThornswoodArtifact -Component site -RepoDir (Join-Path $Here '..\..') -Paths 'site/server.js', 'site/lib', 'site/public', 'site/data'
 Write-Host ('Artifact ' + (Format-ThornswoodArtifact $artifact))
 $App = Join-Path $artifact.Folder 'site'
 Assert-ThornswoodSourceIntegrity -Artifact $artifact -RepoDir (Join-Path $Here '..\..')
+# The privacy page in the commit says no day (#8195): the day its wording
+# reached main is put in from that commit's history, the way App-Part.ps1
+# does for each merge's Release, and the stamped page and
+# public\page-versions.json go up below in place of the artifact's copies.
+# Once the agent has the site, the Release carries them and this sends none.
+# An app with no privacy page has no day to put in, and sends its files as
+# they are.
+if (-not $agentSite -and (Test-Path -LiteralPath (Join-Path $App 'data/site/privacy.md') -PathType Leaf)) {
+  $stampDir = & (Join-Path $Here '../release/Get-ScratchDir.ps1') ('ts-privacy-' + [Guid]::NewGuid().ToString('N'))
+  $said = & node (Join-Path $Here '../dev/Check-PrivacyDay.js') --repo (Join-Path $Here '../..') --revision $artifact.Commit --out $stampDir 2>&1
+  if ($LASTEXITCODE -ne 0) { throw ("The privacy page's day could not be put in, so nothing was sent: " + (($said | ForEach-Object { "$_" }) -join ' ')) }
+  $stampedSite['public/page-versions.json'] = Join-Path $stampDir 'page-versions.json'
+  $stampedSite['data/site/privacy.md'] = Join-Path $stampDir 'privacy.md'
+}
 Send-ThornswoodArtifact -Artifact $artifact -Target "$User@$Vps" -SshArgs $ssh
+}
+# The file that goes up for a path in the app: the artifact's, or the
+# stamped copy of the privacy page and its rows.
+function Get-SentFile([string]$Rel, [string]$Path) {
+  if ($stampedSite.ContainsKey($Rel)) { return $stampedSite[$Rel] }
+  return $Path
 }
 
 # Runs a command up there and hands back what it said.
@@ -370,9 +393,10 @@ foreach ($l in @($hashed)) {
 $sentPublic = @()
 $samePublic = 0
 Get-ChildItem (Join-Path $App 'public') -File -EA SilentlyContinue | ForEach-Object {
-  if ($publicThere[$_.Name] -eq (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash) { $samePublic++; return }
-  Push $_.FullName "$stageFar/public/$($_.Name)"
-  $send['public/' + $_.Name] = $_.FullName
+  $file = Get-SentFile ('public/' + $_.Name) $_.FullName
+  if ($publicThere[$_.Name] -eq (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash) { $samePublic++; return }
+  Push $file "$stageFar/public/$($_.Name)"
+  $send['public/' + $_.Name] = $file
   $sentPublic += $_.Name
 }
 if ($sentPublic.Count) { Write-Host ('  ' + ($sentPublic -join ', ')) }
@@ -420,11 +444,12 @@ $siteThere = @((Remote "Get-ChildItem '$rootWin\data\site' -File -EA SilentlyCon
                Where-Object { $_ -is [string] } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 Get-ChildItem (Join-Path $App 'data/site') -Filter *.md -EA SilentlyContinue | ForEach-Object {
   if ($SeedDocs -or $Site -or ($siteThere -notcontains $_.Name)) {
-    Push $_.FullName "$Root/data/site/$($_.Name)"
+    Push (Get-SentFile ('data/site/' + $_.Name) $_.FullName) "$Root/data/site/$($_.Name)"
     Write-Host "  sent site/$($_.Name)"
   }
 }
 }
+
 
 # Documents are only sent on the first install, or when asked for outright.
 # A redeploy that quietly overwrote them would throw away whatever anybody had
@@ -961,7 +986,10 @@ function StopIt {
   $ids += @(Get-NetTCPConnection -LocalPort $Port -State Listen -EA SilentlyContinue | Select-Object -ExpandProperty OwningProcess)
   $held = @(Get-ThornswoodProcessHeld $ids)
   $ThornswoodNotHeld
-  Stop-ScheduledTask -TaskName $Task -EA SilentlyContinue
+  # A refusal is said with Windows' answer; what the task ran is stopped by
+  # id below whatever it said (#9712).
+  try { Stop-ScheduledTask -TaskName $Task -ErrorAction Stop }
+  catch { 'the task ' + $Task + ' would not stop (' + $_.Exception.Message + '); its processes are stopped by id instead' }
   foreach ($p in $held) { 'stopped pid ' + $p.Id }
   Stop-ThornswoodProcessHeld $held
 }
@@ -975,7 +1003,8 @@ function StartIt {
     try { Repair-ThornswoodServiceOwner -Root $Root -Sid $Owner }
     catch { 'COULD NOT GIVE THE SITE WHAT LOCAL SERVICE MADE IN ' + $Root + ': ' + $_.Exception.Message }
   }
-  Start-ScheduledTask -TaskName $Task
+  try { Start-ScheduledTask -TaskName $Task -ErrorAction Stop }
+  catch { 'COULD NOT START the task ' + $Task + ': ' + $_.Exception.Message }
 }
 function Healthy {
   $until = (Get-Date).AddSeconds($Wait)
@@ -1117,3 +1146,7 @@ Write-Host ''
 # The public address, through the web front (header): $Port answers on
 # loopback only, behind it, and its firewall rule is taken away above.
 Write-Host "  https://thornswood.net, through the web front; the site answers on loopback port $Port behind it" -ForegroundColor Green
+
+} finally {
+  if ($stampDir) { Remove-Item -LiteralPath $stampDir -Recurse -Force -ErrorAction SilentlyContinue }
+}

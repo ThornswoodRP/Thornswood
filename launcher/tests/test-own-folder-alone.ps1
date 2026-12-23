@@ -90,7 +90,7 @@ Yes ('the .NET SDK the launcher builds with is on this machine (' + $LauncherDot
 # OwnGameKinds and Verify name LastPlugin (#2791), which reads the game's archives through FromGameArchive.cs.
 # Config and OwnGame read their JSON through LooseString since the move to System.Text.Json, and
 # Downgrade opens the clipboard for Ask.Owner, the window its boxes belong to (#4823).
-$real = @('OwnGame.cs', 'OwnGameShare.cs', 'OwnGameKinds.cs', 'PathFence.cs', 'Downgrade.cs', 'Steam.cs', 'Paths.cs', 'Config.cs', 'Secrets.cs', 'LoadOrder.cs', 'Swallow.cs', 'Failure.cs', 'Progress.cs', 'LastPlugin.cs', 'FromGameArchive.cs', 'LooseString.cs', 'Ask.cs', 'WholeFile.cs', 'VortexProfileWhy.cs', 'VortexProfileState.cs') |
+$real = @('OwnGame.cs', 'OwnGameShare.cs', 'OwnGameKinds.cs', 'PathFence.cs', 'Downgrade.cs', 'Steam.cs', 'Paths.cs', 'Config.cs', 'Secrets.cs', 'LoadOrder.cs', 'Swallow.cs', 'Failure.cs', 'Progress.cs', 'LastPlugin.cs', 'FromGameArchive.cs', 'FromGameLoopList.cs', 'LooseString.cs', 'Ask.cs', 'WholeFile.cs', 'VortexProfileWhy.cs', 'VortexProfileState.cs') |
     ForEach-Object { Join-Path $AppPath $_ }
 foreach ($f in $real) {
     Yes "launcher\app\$([IO.Path]::GetFileName($f)) is there" (Test-Path -LiteralPath $f)
@@ -357,7 +357,6 @@ namespace Thornswood
             Paths.Replaced = Path.Combine(Paths.ProfileDir, "Replaced");
             Paths.StateFile = Path.Combine(Paths.ProfileDir, "swap.json");
             Paths.PlayedFile = Path.Combine(Paths.ProfileDir, "played.flag");
-            Paths.AppliedFile = Path.Combine(Paths.ProfileDir, "applied.txt");
             Paths.PacksDir = Path.Combine(Paths.ProfileDir, "Packs");
             Paths.LogFile = Path.Combine(Paths.ProfileDir, "launcher.log");
             Paths.CfgFile = Path.Combine(s.Ts, "config.json");
@@ -1140,7 +1139,7 @@ Yes 'Play checks the shared archives before anything else is read, and stops whe
 Yes 'after the Downgrade, the folder is made from the download, and Steam''s updates are not asked about' `
     (($shell -match 'if \(ok && Paths\.Collection && Downgrade\.Downloaded\(cfg\) != null\) StartOwnGame\(true, true\);') -and
      ($shell -notmatch 'if \(ok\) AskToHoldSteamUpdates\(\);'))
-Yes 'the Downgrade question says the Steam copy is not changed' ($shell -match 'Your Steam copy of Skyrim is not changed and can stay on any build')
+Yes 'the Downgrade question says the Steam copy is not changed' ($shell -match 'Your Steam copy is not changed')
 $kinds = & $read 'OwnGameKinds.cs'
 
 # ---- 6: only the three kinds, by a real list (#1232) ---------------------------

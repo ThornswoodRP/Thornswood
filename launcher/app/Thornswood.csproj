@@ -50,6 +50,11 @@
     <!-- Unused members fail the build (#4632): the rules are in
          Unused.globalconfig, and the IDE ones only run in a build with this. -->
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- The Nexus review build (#6244): -p:NexusReview=true, from
+         Build-Launcher.ps1 -NexusReview and nexus-review.yml only, takes a
+         personal Nexus API key (Nexus.ReviewBuild says why). Every other
+         build leaves it out. -->
+    <DefineConstants Condition="'$(NexusReview)' == 'true'">$(DefineConstants);NEXUS_REVIEW</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
@@ -80,16 +85,19 @@
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
     <!-- Installs and updates the launcher, and carries the game files on the
          same channel (#4825). The same version as the vpk that packs it in
-         .github/workflows/merge-release.yml (VPK_VERSION). -->
+         .github/actions/build-release/action.yml (VPK_VERSION), so a bump moves
+         both in one pull request: tests\test-5702-vpk-version.ps1 fails the
+         gate until they agree (#5702). -->
     <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
 
   <!-- Every resource under the name the code asks for. -->
   <ItemGroup>
     <EmbeddedResource Include="..\logo.png"><LogicalName>logo.png</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="..\logo-192.png"><LogicalName>logo-192.png</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="..\logo-dev.png"><LogicalName>logo-dev.png</LogicalName></EmbeddedResource>
-    <EmbeddedResource Include="..\launcher-header.jpg"><LogicalName>launcher-header.jpg</LogicalName></EmbeddedResource>
-    <EmbeddedResource Include="..\launcher-header.webp"><LogicalName>launcher-header.webp</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="..\launcher-banner.jpg"><LogicalName>launcher-banner.jpg</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="..\launcher-banner.webp"><LogicalName>launcher-banner.webp</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="..\app.ico"><LogicalName>app.ico</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="..\app-dev.ico"><LogicalName>app-dev.ico</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="..\Thornswood.ini"><LogicalName>Thornswood.ini</LogicalName></EmbeddedResource>
@@ -97,7 +105,6 @@
     <EmbeddedResource Include="..\..\records\client-build.json"><LogicalName>client-build.json</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="..\..\records\skyrim-files.json"><LogicalName>skyrim-files.json</LogicalName></EmbeddedResource>
     <EmbeddedResource Include="..\..\records\ui-gone.json"><LogicalName>ui-gone.json</LogicalName></EmbeddedResource>
-    <EmbeddedResource Include="..\..\records\generated.json"><LogicalName>generated.json</LogicalName></EmbeddedResource>
   </ItemGroup>
 
   <!-- The application manifest (#463) with this build's version, four parts,

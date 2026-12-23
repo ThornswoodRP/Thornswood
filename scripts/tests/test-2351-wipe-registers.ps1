@@ -61,7 +61,7 @@ Yes 'there is one list of what moves, $Moves' ($assign.Count -eq 1)
 $Moves = @()
 if ($assign.Count -eq 1) { $Moves = @(& ([scriptblock]::Create($assign[0].Right.Extent.Text))) }
 foreach ($n in 'world', 'private\characters.json', 'private\property.json', 'private\farm-claims.json',
-               'private\law.json', 'private\beds.json', 'private\embassy.json', 'private\books.json',
+               'private\law.json', 'private\beds.json', 'private\embassy.json', 'private\books.json', 'private\office.json', 'private\courts.json',
                'private\last-left.json', 'private\take-limit.json', 'private\trade-cargo.json', 'private\market-stalls.json', 'private\trade-carts.json',
                'private\dungeon-rewards-ledger.json', 'private\dungeon-rewards-ledger.initialized', 'private\deleted-characters.json',
                'private\deleted-characters.taken.json', 'private\deleted-characters.taking.json',
@@ -147,11 +147,11 @@ function RunBox([string]$body) {
 
 try {
     Put (Join-Path $Root 'server-settings.json') '{}'
-    Put (Join-Path $Root 'world\changeForms\ff000a01.json') '{"formDesc":"a01","profileId":5001}'
+    Put (Join-Path $Root 'world\changeForms\a01.json') '{"formDesc":"a01","profileId":5001}'
     # A character's change form is named by its slot number (0.json); the new release list names it (#2668).
     Put (Join-Path $Root 'world\changeForms\0.json') '{"formDesc":"a01","profileId":5001}'
     Put (Join-Path $Root 'private\characters.json') '{"who":{"5001":{"name":"A"},"6001":{"name":"B"},"7001":{"name":"C"}}}'
-    foreach ($f in 'property.json', 'farm-claims.json', 'law.json', 'beds.json', 'embassy.json', 'books.json', 'last-left.json',
+    foreach ($f in 'property.json', 'farm-claims.json', 'law.json', 'beds.json', 'embassy.json', 'books.json', 'office.json', 'courts.json', 'last-left.json',
                    'take-limit.json', 'trade-cargo.json', 'market-stalls.json', 'trade-carts.json', 'dungeon-rewards-ledger.json', 'deleted-characters.json', 'mod-settings.json',
                    'season.json', 'benches.json', 'door.json', 'war.json', 'company-terms.json') {
         Put (Join-Path $Root "private\$f") ('{"file":"' + $f + '"}')
@@ -187,7 +187,7 @@ const d={version:2,entries};d.sha256=c.createHash('sha256').update(JSON.stringif
     $chars = @($out | Where-Object { $_ -like 'CHARS|*' })
     Yes ('the survey counts the 3 characters in characters.json, and only there (' + ($chars -join ' ') + ')') ($chars.Count -eq 1 -and $chars[0] -eq 'CHARS|3')
     $items = @($out | Where-Object { $_ -like 'ITEM|*' })
-    Yes ('the survey lists the 16 things there that would go (' + $items.Count + ')') ($items.Count -eq 16 -and @($out | Where-Object { $_ -like '*|data\*' }).Count -eq 0)
+    Yes ('the survey lists the 18 things there that would go (' + $items.Count + ')') ($items.Count -eq 18 -and @($out | Where-Object { $_ -like '*|data\*' }).Count -eq 0)
 
     # ---- the stop, with a process running from the folder
     $node = (Get-Command node -ErrorAction SilentlyContinue)
@@ -215,11 +215,11 @@ const d={version:2,entries};d.sha256=c.createHash('sha256').update(JSON.stringif
     # ---- the move
     $stamp = '20261017-010000'
     $out = RunBox (Fill $move $stamp)
-    Yes 'the move says nothing failed, and moves the 16 there and the merchant ledger' (@($out | Where-Object { $_ -like 'FAILED*' }).Count -eq 0 -and @($out | Where-Object { $_ -like 'moved*' }).Count -eq 17)
+    Yes 'the move says nothing failed, and moves the 18 there and the merchant ledger' (@($out | Where-Object { $_ -like 'FAILED*' }).Count -eq 0 -and @($out | Where-Object { $_ -like 'moved*' }).Count -eq 19)
     $P = Join-Path $Root 'private'
-    Yes 'the world goes aside as world-before-<date>' ((Test-Path (Join-Path $Root "world-before-$stamp\changeForms\ff000a01.json")) -and -not (Test-Path (Join-Path $Root 'world')))
+    Yes 'the world goes aside as world-before-<date>' ((Test-Path (Join-Path $Root "world-before-$stamp\changeForms\a01.json")) -and -not (Test-Path (Join-Path $Root 'world')))
     $ok = $true
-    foreach ($f in 'characters', 'property', 'farm-claims', 'law', 'beds', 'embassy', 'books', 'last-left', 'take-limit', 'trade-cargo', 'market-stalls', 'trade-carts', 'dungeon-rewards-ledger') {
+    foreach ($f in 'characters', 'property', 'farm-claims', 'law', 'beds', 'embassy', 'books', 'office', 'courts', 'last-left', 'take-limit', 'trade-cargo', 'market-stalls', 'trade-carts', 'dungeon-rewards-ledger') {
         if (-not (Test-Path (Join-Path $P "$f-before-$stamp.json")) -or (Test-Path (Join-Path $P "$f.json"))) { $ok = $false; Write-Host "      not moved: $f.json" }
     }
     Yes 'every register naming a character goes aside under its own name with the date' $ok

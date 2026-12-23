@@ -11,7 +11,7 @@
 //     node scripts/dev/Build-TradingCompanyGamemode.js
 //
 // With --check it writes nothing and exits 1 when the block is not what the
-// two files make; tests/test-512-trading-company.js runs the same check.
+// two files make; game/tests/test-512-trading-company.js runs the same check.
 'use strict';
 const fs = require('fs');
 const path = require('path');

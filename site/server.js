@@ -56,6 +56,7 @@ const { siteLog } = require('./lib/log');
 clearLeftWrites(ROOT);
 const { cfg } = require('./lib/config');
 require('./lib/pages');
+require('./lib/written');
 require('./lib/feed');
 require('./lib/public');
 require('./lib/game');
@@ -74,17 +75,25 @@ require('./lib/roster');
 require('./lib/signins');
 require('./lib/ledger');
 require('./lib/takeback');
+require('./lib/live');
 require('./lib/pcs');
+require('./lib/logos');
 require('./lib/sessions');
 const { retentionSweep } = require('./lib/retention');
 const { rereadTrouble } = require('./lib/trouble');
 require('./lib/serverlogs');
 require('./lib/members');
+require('./lib/staff-policy');
+require('./lib/staff-announcements');
+require('./lib/staff-game-announcements');
+require('./lib/staff-policy-copy');
 require('./lib/passes');
 require('./lib/characters');
 require('./lib/your-settings');
 const { failed, handle } = require('./lib/serve');
+const { smallCopiesForGallery } = require('./lib/picture-copies');
 const { applyDeletionRequests } = require('./lib/deletion');
+const { takeWipeRequests } = require('./lib/wipes');
 
 /* A PORT IT CANNOT HAVE (#6036). A listen that fails, most often
    EADDRINUSE, is said on one line and the site stops with exit 1 by
@@ -99,6 +108,10 @@ function listenFailed(e) {
 
 // Uploads cut off when the site last stopped (#4956), before any can arrive.
 clearPartUploads();
+// A wipe's request (#7498): the lists of the world it set aside go before
+// anything is asked; the door and the launcher's menu take any that came
+// since, as they ask.
+takeWipeRequests();
 applyDeletionRequests();
 
 http.createServer((req, res) => {
@@ -148,6 +161,10 @@ http.createServer((req, res) => {
     : 'ready: bans, pk, linked, sessions and signins read'));
   console.log('[thornswood-docs] downloads in ' + FILES);
   console.log('[thornswood-docs] uploads in ' + UP);
+  // The smaller copies a picture on the gallery lacks (#5279), made one at a
+  // time while the site answers. After clearPartUploads, since they are
+  // written in uploads/.part. It never rejects.
+  smallCopiesForGallery();
   console.log('[thornswood-docs] watching the game on 127.0.0.1:' +
     (cfg.gameCheckPort || 3000) + ' (the game plays on UDP ' +
     (cfg.gamePort || 7777) + ', which cannot be probed), count from ' + cfg.onlineFile);

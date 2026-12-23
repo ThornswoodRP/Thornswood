@@ -130,34 +130,50 @@ namespace Thornswood
         }
 
         static string T;
-        static HttpListener listener;
+        static TcpListener listener;
         static readonly object servedLock = new object();
         static readonly Dictionary<string, byte[]> served = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
 
+        // The stand-in site holds its port from the moment the system gives it
+        // (#9106): a port taken, let go and taken again could be somebody
+        // else's in between.
         static int StartServer()
         {
-            var probe = new TcpListener(IPAddress.Loopback, 0);
-            probe.Start();
-            int port = ((IPEndPoint)probe.LocalEndpoint).Port;
-            probe.Stop();
-            listener = new HttpListener();
-            listener.Prefixes.Add("http://127.0.0.1:" + port + "/");
+            listener = new TcpListener(IPAddress.Loopback, 0);
             listener.Start();
+            int port = ((IPEndPoint)listener.LocalEndpoint).Port;
             var thread = new System.Threading.Thread(delegate()
             {
-                while (listener != null && listener.IsListening)
+                while (true)
                 {
-                    HttpListenerContext ctx;
-                    try { ctx = listener.GetContext(); }
+                    TcpClient c;
+                    try { c = listener.AcceptTcpClient(); }
                     catch { break; }
-                    byte[] body = null;
-                    lock (servedLock) served.TryGetValue(ctx.Request.RawUrl ?? "", out body);
-                    if (body == null) { ctx.Response.StatusCode = 404; ctx.Response.Close(); continue; }
-                    ctx.Response.StatusCode = 200;
-                    ctx.Response.ContentType = "application/json";
-                    ctx.Response.ContentLength64 = body.Length;
-                    ctx.Response.OutputStream.Write(body, 0, body.Length);
-                    ctx.Response.Close();
+                    using (c)
+                    {
+                        try
+                        {
+                            c.ReceiveTimeout = 15000;
+                            NetworkStream ns = c.GetStream();
+                            // The request line, then its headers up to the blank line.
+                            var r = new StreamReader(ns, Encoding.ASCII, false, 1024, true);
+                            string first = r.ReadLine() ?? "";
+                            string line;
+                            while (!string.IsNullOrEmpty(line = r.ReadLine())) { }
+                            string[] parts = first.Split(' ');
+                            string target = parts.Length > 1 ? parts[1] : "";
+                            byte[] body = null;
+                            lock (servedLock) served.TryGetValue(target, out body);
+                            string head = body == null
+                                ? "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                                : "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + body.Length + "\r\nConnection: close\r\n\r\n";
+                            byte[] h = Encoding.ASCII.GetBytes(head);
+                            ns.Write(h, 0, h.Length);
+                            if (body != null) ns.Write(body, 0, body.Length);
+                            ns.Flush();
+                        }
+                        catch (Exception e) { Console.WriteLine("      stand-in: " + e.Message); }
+                    }
                 }
             });
             thread.IsBackground = true;
@@ -263,7 +279,6 @@ namespace Thornswood
             Paths.Replaced = Path.Combine(Paths.ProfileDir, "Replaced");
             Paths.StateFile = Path.Combine(Paths.ProfileDir, "swap.json");
             Paths.PlayedFile = Path.Combine(Paths.ProfileDir, "played.flag");
-            Paths.AppliedFile = Path.Combine(Paths.ProfileDir, "applied.txt");
             Paths.PacksDir = Path.Combine(Paths.ProfileDir, "Packs");
             Paths.LogFile = Path.Combine(Paths.ProfileDir, "launcher.log");
             Paths.CfgFile = Path.Combine(ts, "config.json");
