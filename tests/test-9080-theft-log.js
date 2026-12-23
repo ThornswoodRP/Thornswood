@@ -27,6 +27,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 
 const ROOT = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
@@ -55,7 +56,7 @@ const ACTORS = {
 const ACCOUNTS = { 101: '111111111111111111' };
 const DESC = { 0x12eb7: '12eb7:Skyrim.esm', 0xf: 'f:Skyrim.esm', [HULDA]: '1a67e:Skyrim.esm' };
 function pretendMp() {
-  return {
+  return standInEngine({
     getServerSettings: () => ({ thornswoodServer: 'main' }),
     get: (id, prop) => {
       const a = ACTORS[id];
@@ -67,7 +68,7 @@ function pretendMp() {
       return null;
     },
     getDescFromId: (id) => DESC[id] || ''
-  };
+  });
 }
 
 // ---- the ledger's theft() ----------------------------------------------------
@@ -160,10 +161,10 @@ const octx = {
   holderOf: (cell) => (cell === 'breezehome:Skyrim.esm' ? { by: 101 } : null),
   cofferOf: (desc) => (desc === 'x64' ? { key: 'company:1', name: 'The Red Hand' } : null),
   containerDesc: (id) => (id === 63 ? '3c:Chest.esp' : 'x' + id),
-  mp: {
+  mp: standInEngine({
     get: (id, prop) => (prop === 'worldOrCellDesc' ? CELLS[id] || '' : null),
     getActorsByProfileId: (pid) => ({ 101: [0xff000300], 102: [0xff000301] })[pid] || []
-  }
+  })
 };
 vm.runInNewContext(OWNER, octx);
 yes('a chest in a held building is its holder\'s character', octx.ownerOfPlace(60) === 0xff000300);
