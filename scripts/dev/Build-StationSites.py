@@ -981,18 +981,43 @@ class Spot(object):
         return True
 
     def nearest(self, x, y, a, z, ob):
-        best = (1e9, None)
+        """The nearest solid thing to a station at x, y turned a on floor z,
+        and how far: (distance, thing), or (1e9, None) with none. Looked
+        for within MARGIN first, which is all a refused spot needs and far
+        cheaper among models' triangles; the same answer as looking
+        everywhere, which only a spot with nothing that near needs (#4673)."""
+        got = self._nearest(x, y, a, z, ob, MARGIN)
+        return got if got[1] is not None else self._nearest(x, y, a, z, ob, 1e9)
+
+    def _nearest(self, x, y, a, z, ob, bound):
+        best, best_i = (bound, None), None
         x0, y0, x1, y1 = ob[0], ob[1], ob[3], ob[4]
         c, s = math.cos(a), math.sin(a)
-        for t in self.things:
+        # Nothing is nearer the station than it is to the station's upright
+        # box in the world, so the things are looked at nearest that box
+        # first, and none further off than the nearest found so far: a
+        # model's triangles cost far more to measure than an outline's
+        # corners (#4673). Of two as near, the one listed first is named, as
+        # when every thing was looked at in turn.
+        wx = [x + lx * c + ly * s for lx, ly in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+        wy = [y - lx * s + ly * c for lx, ly in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+        bx0, by0, bx1, by1 = min(wx), min(wy), max(wx), max(wy)
+        order = []
+        for i, t in enumerate(self.things):
             if not t['solid'] or self.ignores(t, 0) or t['hi'] < z + CLEAR_BELOW or t['lo'] > z + CLEAR_ABOVE:
                 continue
+            b = t['box']
+            order.append((math.hypot(max(b[0] - bx1, 0, bx0 - b[2]), max(b[1] - by1, 0, by0 - b[3])), i, t))
+        order.sort(key=lambda o: (o[0], o[1]))
+        for low, i, t in order:
+            if low > best[0]:
+                break
             if t.get('shape'):
                 # The nearest of what its model draws at the heights the
                 # station is measured at (#4673).
-                d = t['shape'].distance(x, y, a, (x0, y0, x1, y1), z + CLEAR_BELOW, z + CLEAR_ABOVE, best[0])
-                if d is not None:
-                    best = (d, t)
+                d = t['shape'].distance(x, y, a, (x0, y0, x1, y1), z + CLEAR_BELOW, z + CLEAR_ABOVE, best[0] + 1e-9)
+                if d is not None and (d < best[0] or (d == best[0] and (best_i is None or i < best_i))):
+                    best, best_i = (d, t), i
                 continue
             for p in t['outline']:
                 dx, dy = p[0] - x, p[1] - y
@@ -1000,8 +1025,8 @@ class Spot(object):
                 ex = max(x0 - lx, 0, lx - x1)
                 ey = max(y0 - ly, 0, ly - y1)
                 d = math.hypot(ex, ey)
-                if d < best[0]:
-                    best = (d, t)
+                if d < best[0] or (d == best[0] and (best_i is None or i < best_i)):
+                    best, best_i = (d, t), i
         return best
 
 

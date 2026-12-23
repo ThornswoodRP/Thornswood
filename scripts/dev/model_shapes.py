@@ -305,7 +305,7 @@ class Shape(object):
     """A model's triangles in one frame, kept small (nine floats a triangle
     and six for its box) and indexed by where they lie seen from above, so a
     model is held once however many references place it."""
-    CELL = 64.0
+    CELL = 32.0
 
     def __init__(self, tris):
         self.v, self.b = array.array('d'), array.array('d')
@@ -328,6 +328,8 @@ class Shape(object):
             self.n += 1
         self.hull = _hull(pts)
         self.lo, self.hi = (lo or 0.0), (hi or 0.0)
+        xs, ys = [q[0] for q in pts] or [0.0], [q[1] for q in pts] or [0.0]
+        self.aabb = (min(xs), min(ys), self.lo, max(xs), max(ys), self.hi)
 
     def tri(self, i):
         v = self.v
@@ -364,30 +366,34 @@ def _tilted(R):
     return abs(R[2][2] - 1.0) > 1e-6 or abs(R[0][2]) > 1e-6 or abs(R[1][2]) > 1e-6
 
 
+def _box_of(pts):
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    return (min(xs), min(ys), max(xs), max(ys))
+
+
 class Placed(object):
     """One reference's model in the world: the model's Shape at the
-    reference's place, turn and scale (R the turn wb.rot3 gives). Turned
-    about the upright only, as nearly every reference is, a station is
-    looked at in the model's own frame; a reference tilted any other way
-    gets the model's triangles placed in the world, for as long as the
-    thing is kept."""
+    reference's place, turn and scale (R the turn wb.rot3 gives), with
+    nothing of the model copied. Turned about the upright only, as nearly
+    every reference is, a station is looked at in the model's own frame:
+    the heights stay heights there. A reference tilted any other way has the
+    triangles near a station placed in the world one at a time, and cut to
+    the heights there."""
 
     def __init__(self, shape, pos, R, scale):
-        self.pos, self.R, self.s = pos, R, scale
+        self.shape, self.pos, self.R, self.s = shape, pos, R, scale
         self.tilted = _tilted(R)
+        self.tris = shape.n
         if self.tilted:
-            # Each corner placed: pos + R (scale v).
-            tris = []
-            for i in range(shape.n):
-                tris.append(tuple(self._out(p) for p in shape.tri(i)))
-            self.shape = Shape(tris)
-            self.points = list(self.shape.hull)
-            self.lo, self.hi = self.shape.lo, self.shape.hi
+            # Its outline and heights from its model's box placed: what is
+            # looked at near a station is its triangles.
+            a = shape.aabb
+            cs = [self._out((x, y, z)) for x in (a[0], a[3]) for y in (a[1], a[4]) for z in (a[2], a[5])]
+            self.points = _hull([(c[0], c[1]) for c in cs])
+            self.lo, self.hi = min(c[2] for c in cs), max(c[2] for c in cs)
         else:
-            self.shape = shape
             self.points = [self._out2(p) for p in shape.hull]
             self.lo, self.hi = pos[2] + scale * shape.lo, pos[2] + scale * shape.hi
-        self.tris = shape.n
 
     def _out(self, p):
         R, s, q = self.R, self.s, self.pos
@@ -395,6 +401,11 @@ class Placed(object):
         return (q[0] + R[0][0] * x + R[0][1] * y + R[0][2] * z,
                 q[1] + R[1][0] * x + R[1][1] * y + R[1][2] * z,
                 q[2] + R[2][0] * x + R[2][1] * y + R[2][2] * z)
+
+    def _in(self, p):
+        R, s, q = self.R, self.s, self.pos
+        d = ((p[0] - q[0]) / s, (p[1] - q[1]) / s, (p[2] - q[2]) / s)
+        return tuple(R[0][k] * d[0] + R[1][k] * d[1] + R[2][k] * d[2] for k in range(3))
 
     def _out2(self, p):
         R, s, q = self.R, self.s, self.pos
@@ -405,50 +416,111 @@ class Placed(object):
         dx, dy = (p[0] - q[0]) / s, (p[1] - q[1]) / s
         return (R[0][0] * dx + R[1][0] * dy, R[0][1] * dx + R[1][1] * dy)
 
-    def _frame(self, poly, zlo, zhi):
-        """poly and the heights in the frame the shape is kept in."""
+    def _near(self, box, zlo, zhi):
+        """The triangles that may lie over the upright box (x0, y0, x1, y1)
+        of the world from zlo to zhi high, by the model's index: the box's
+        corners taken into the model's frame. None for all of them."""
+        if box is None:
+            return range(self.shape.n)
         if self.tilted:
-            return poly, zlo, zhi
-        q, s = self.pos, self.s
-        return [self._in2(p) for p in poly], (zlo - q[2]) / s, (zhi - q[2]) / s
+            cs = [self._in((x, y, z)) for x in (box[0], box[2]) for y in (box[1], box[3]) for z in (zlo, zhi)]
+            m = (min(c[0] for c in cs), min(c[1] for c in cs), min(c[2] for c in cs),
+                 max(c[0] for c in cs), max(c[1] for c in cs), max(c[2] for c in cs))
+        else:
+            cs = [self._in2((x, y)) for x in (box[0], box[2]) for y in (box[1], box[3])]
+            m = (min(c[0] for c in cs), min(c[1] for c in cs), (zlo - self.pos[2]) / self.s,
+                 max(c[0] for c in cs), max(c[1] for c in cs), (zhi - self.pos[2]) / self.s)
+        b = self.shape.b
+        out = []
+        for i in self.shape.near((m[0], m[1], m[3], m[4])):
+            o = 6 * i
+            if (b[o + 5] < m[2] or b[o + 2] > m[5] or b[o + 3] < m[0] or b[o] > m[3]
+                    or b[o + 4] < m[1] or b[o + 1] > m[4]):
+                continue
+            out.append(i)
+        out.sort()
+        return out
+
+    def _part(self, i, zlo, zhi):
+        """Triangle i cut to zlo to zhi high in the world, seen from above,
+        in the world."""
+        sh = self.shape
+        if self.tilted:
+            return clip(tuple(self._out(p) for p in sh.tri(i)), zlo, zhi)
+        k, q = self.s, self.pos[2]
+        part = clip(sh.tri(i), (zlo - q) / k, (zhi - q) / k)
+        return [self._out2(p) for p in part]
 
     def touches(self, poly, box, zlo, zhi):
         """Whether any of it from zlo to zhi high overlaps the outline poly
         (upright box box), all in the world."""
-        mp, mlo, mhi = self._frame(poly, zlo, zhi)
         if not self.tilted:
-            xs, ys = [p[0] for p in mp], [p[1] for p in mp]
-            box = (min(xs), min(ys), max(xs), max(ys))
-        return self.shape.touches(mp, box, mlo, mhi)
+            mp = [self._in2(p) for p in poly]
+            k, q = self.s, self.pos[2]
+            return self.shape.touches(mp, _box_of(mp), (zlo - q) / k, (zhi - q) / k)
+        for i in self._near(box, zlo, zhi):
+            part = self._part(i, zlo, zhi)
+            if part and overlap(poly, part):
+                return True
+        return False
 
     def distance(self, x, y, a, box, zlo, zhi, best):
         """How far the nearest of it from zlo to zhi high is from a box (x0,
         y0, x1, y1) in the frame of a thing at x, y turned a, or None when
-        none of it is at those heights or nearer than best."""
+        none of it is at those heights or nearer than best. The triangles
+        are looked at nearest first, by their index's squares and then their
+        own boxes, and none further than the nearest found so far."""
         c, s = math.cos(a), math.sin(a)
-        mx, my = (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0
-        reach = math.hypot(box[2] - box[0], box[3] - box[1]) / 2.0
-        # The box's middle in the world (the inverse of the frame below).
-        mid = (x + mx * c + my * s, y - mx * s + my * c)
-        k = 1.0
-        if not self.tilted:
-            mid, k = self._in2(mid), self.s
-            zlo, zhi = (zlo - self.pos[2]) / k, (zhi - self.pos[2]) / k
-        sh, b = self.shape, self.shape.b
+        corners = [(x + lx * c + ly * s, y - lx * s + ly * c)
+                   for lx, ly in ((box[0], box[1]), (box[2], box[1]), (box[2], box[3]), (box[0], box[3]))]
         got = None
-        for i in range(sh.n):
-            o = 6 * i
-            if b[o + 5] < zlo or b[o + 2] > zhi:
-                continue
-            if k * (_point_box(mid[0], mid[1], (b[o], b[o + 1], b[o + 3], b[o + 4]))) - reach >= best:
-                continue
-            part = clip(sh.tri(i), zlo, zhi)
+
+        def measure(i, best):
+            part = self._part(i, zlo, zhi)
             if not part:
-                continue
-            if not self.tilted:
-                part = [self._out2(p) for p in part]
+                return None
             local = [((px - x) * c - (py - y) * s, (px - x) * s + (py - y) * c) for px, py in part]
-            d = box_distance(local, box)
-            if d < best:
-                best, got = d, d
+            return box_distance(local, box)
+
+        if self.tilted:
+            wb_ = _box_of(corners)
+            region = None if best >= 1e8 else (wb_[0] - best, wb_[1] - best, wb_[2] + best, wb_[3] + best)
+            for i in self._near(region, zlo, zhi):
+                d = measure(i, best)
+                if d is not None and d < best:
+                    best, got = d, d
+            return got
+        # Upright: a distance in the model's frame is the world's over the
+        # scale, and the station's box there holds the station.
+        k = self.s
+        m = _box_of([self._in2(p) for p in corners])
+        mlo, mhi = (zlo - self.pos[2]) / k, (zhi - self.pos[2]) / k
+        sh, b, C = self.shape, self.shape.b, Shape.CELL
+
+        def apart(x0, y0, x1, y1):
+            return k * math.hypot(max(x0 - m[2], 0.0, m[0] - x1), max(y0 - m[3], 0.0, m[1] - y1))
+        cells = sorted((apart(gx * C, gy * C, gx * C + C, gy * C + C), g) for g in sh.grid
+                       for gx, gy in (g,))
+        seen = set()
+        for low, g in cells:
+            if low >= best:
+                break
+            near = []
+            for i in sh.grid[g]:
+                if i in seen:
+                    continue
+                seen.add(i)
+                o = 6 * i
+                if b[o + 5] < mlo or b[o + 2] > mhi:
+                    continue
+                far = apart(b[o], b[o + 1], b[o + 3], b[o + 4])
+                if far < best:
+                    near.append((far, i))
+            near.sort()
+            for far, i in near:
+                if far >= best:
+                    break
+                d = measure(i, best)
+                if d is not None and d < best:
+                    best, got = d, d
         return got

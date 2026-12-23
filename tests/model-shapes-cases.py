@@ -35,7 +35,8 @@ thing as that. This holds both to made-up models in a made-up Data folder:
       piece at the floor is not in the way 6 units above it
   S11 a reference turned a quarter and scaled, looked at in its model's
       frame, is in the way where its bounds' corners put it and not on the
-      other side, and its distance is in the world's units
+      other side, and its distance is in the world's units; so is one
+      tilted on two axes, whose triangles are placed in the world
   S12 bsa.read_one, by bsa.index, gives a file the bytes bsa.read gives it,
       compressed, with its name in its data, or stored the other way from
       its archive
@@ -208,7 +209,8 @@ corners = wb.corners(r, ob)
 flat_corners = wb.corners(upright, ob)
 yes('S5 a reference\'s model is placed by the same turn and scale as its bounds\' corners, tilted or upright',
     placed.tilted and not flat_placed.tilted
-    and all(any(near(c, p, 0.001) for i in range(placed.shape.n) for p in placed.shape.tri(i)) for c in corners)
+    and all(any(near(c, placed._out(p), 0.001) for i in range(placed.shape.n) for p in placed.shape.tri(i))
+            for c in corners)
     and abs(placed.lo - min(c[2] for c in corners)) < 0.001
     and all(any(near(c[:2], p, 0.001) for p in flat_placed.points) for c in flat_corners)
     and abs(flat_placed.hi - max(c[2] for c in flat_corners)) < 0.001, repr(corners[:2]))
@@ -328,13 +330,21 @@ cs = wb.corners(turned, bases['far'][2])
 cx, cy = sum(c[0] for c in cs) / 8.0, sum(c[1] for c in cs) / 8.0
 at, why_at, _ = check({'f1': turned}, cx, cy)
 off, why_off, _ = check({'f1': turned}, 600.0 - cx, -cy)
+# The same column leaning, tilted on two axes: in the way where its bounds'
+# corners stand at the bench's heights, clear on the other side.
+leaning = dict(placed_ref('far', 300.0, 0.0), rot=[0.15, -0.1, math.pi / 2], scale=2.0)
+cs = [c for c in wb.corners(leaning, bases['far'][2])]
+lx, ly = sum(c[0] for c in cs) / 8.0, sum(c[1] for c in cs) / 8.0
+lean_at, why_lean, _ = check({'f2': leaning}, lx, ly)
+lean_off, why_lean_off, _ = check({'f2': leaning}, 600.0 - lx, -ly)
 # The screen doubled: its edge still runs along y = 0, and 20 units off is 20.
 wide = dict(placed_ref('wall', 0.0, 0.0), scale=1.2)
 got8, why8, _ = check({'w2': wide}, 0.0, -45.0)
 yes('S11 a reference turned a quarter and scaled is looked at in its own frame: in the way where its bounds are, '
     'clear on the other side, and as far off in the world\'s units',
-    at is None and 'FarColumn' in why_at and off is not None and got8 is None and '(20.0)' in why8,
-    '%s / %s / %s' % (why_at, why_off, why8))
+    at is None and 'FarColumn' in why_at and off is not None and got8 is None and '(20.0)' in why8
+    and lean_at is None and 'FarColumn' in why_lean and lean_off is not None,
+    '%s / %s / %s / %s / %s' % (why_at, why_off, why8, why_lean, why_lean_off))
 
 # S12: one file read from the archive's index is the file a whole read gives.
 bsa = load('bsa_4673', os.path.join(DEV, 'bsa.py'))
