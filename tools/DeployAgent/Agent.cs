@@ -184,8 +184,11 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             // plugin out of its game files, and the Last plugin made here
             // from its recipe. Either one not the server's puts both in by
             // a stop, swap and start, with the server build kept when the
-            // Release records the one it runs.
+            // Release records the one it runs. They are staged below, once
+            // the load order has staged the plugins it adds, since the
+            // recipe reads those too (#10056).
             Dictionary<string, string>? plugins = null;
+            ServerPlugins.Want? own = null;
             if (m.Parts.TryGetValue(ServerPlugins.Part, out var gamePart) && f.Files.TryGetValue(ServerPlugins.GameFiles, out var listPath))
             {
                 try
@@ -202,7 +205,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                         else
                         {
                             logf($"plugins: {string.Join(" and ", differ)} on {env} {(differ.Count == 1 ? "is" : "are")} not this Release's, so the Release's go in with a restart");
-                            plugins = ServerPlugins.Stage(srv.Env.Root, Path.Combine(f.Dir, "plugins-stage"), want, srv.Env.GameData, logf);
+                            own = want;
                         }
                     }
                     else logf("plugins: the Release's game files carry no content plugin, so the server's are left alone");
@@ -271,6 +274,19 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                 catch (Exception e) when (e is InvalidDataException or IOException or JsonException or UnauthorizedAccessException)
                 {
                     return new Outcome("failure", "not applied: the load order: " + e.Message);
+                }
+            }
+            if (own != null)
+            {
+                try
+                {
+                    plugins ??= new Dictionary<string, string>(StringComparer.Ordinal);
+                    foreach (var (at, path) in ServerPlugins.Stage(srv.Env.Root, Path.Combine(f.Dir, "plugins-stage"), own, srv.Env.GameData, logf, order == null ? "" : Path.Combine(f.Dir, "order-stage", ServerPlugins.Dir)))
+                        plugins[at] = path;
+                }
+                catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
+                {
+                    return new Outcome("failure", "not applied: the Release's plugins: " + e.Message);
                 }
             }
             // The game's and the mods' scripts (#5035, #8189): the folder the
