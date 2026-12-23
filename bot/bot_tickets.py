@@ -853,7 +853,7 @@ class TicketModal(discord.ui.Modal):
         if only_site:
             kept = await push_async(
                 self.kind, '%s: %s' % (self.label_text, who.display_name),
-                detail, str(who), who.id, rules)
+                detail, str(who), who.id, rules, '')
             if kept is True:
                 try:
                     await who.send(
@@ -888,7 +888,7 @@ class TicketModal(discord.ui.Modal):
         if (posted or self.kind != 'faction') and not only_site:
             task = asyncio.create_task(push_async(
                 self.kind, '%s: %s' % (self.label_text, who.display_name),
-                detail, str(who), who.id, rules))
+                detail, str(who), who.id, rules, str(opened.id) if posted else ''))
             _pushes.add(task)
             task.add_done_callback(_pushes.discard)
 

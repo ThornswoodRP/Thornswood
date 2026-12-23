@@ -41,6 +41,14 @@ later metadata save fails. A successful retry that only removes the file's
 listing has its own action. A refused write or unchanged retry adds no
 success record.
 
+A row in the hub's Inbox is `new`, `taken` (somebody in the game has it) or
+`closed`, which the hub shows on its Done tab (#10140). Staff press Done, or
+the row is done by itself when what it follows closes: a ticket's Discord
+thread (`thread`) or a problem's issue on the board (`issue`). It moves only
+when that opens or closes, so a row staff put back stays new. Not doing
+deletes the row. A line about the Member role is a record and is closed from
+the start.
+
 | Route | Method | Asked by |
 | --- | --- | --- |
 | `/api/play/join` | POST | the launcher, before every launch (`launcher\app\Discord.cs`) |
@@ -65,6 +73,7 @@ success record.
 | `/api/play/owns` | POST | the voice service, on every `/token`: before it hands out a voice token for a character, whether the launcher's sign in holds that character (`voice\voice-server.js`) |
 | `/api/support/launcher` | POST | nothing in the repo asks it now. The launcher and installer will send an explicit, reviewed diagnostic with a signed Discord session or Authorization Ticket header; accepts `consent`, `subject` and `details`, returns the private saved ticket id |
 | `/api/ticket` | POST | the Discord bot, for a support ticket, with the bot's key in the `X-Thornswood-Key` header, checked before the body is read (#7921) (`bot\bot_core.py`) |
+| `/api/inbox/follow` | POST | the Discord bot, with its key in the same header, to say which inbox rows' tickets or issues opened or closed: `{changes:[{id,open,thread?,issue?}]}`, 500 at most (`bot\bot_inbox.py`, #10140) |
 | `/api/public` | GET | the front page and the launchers, for the news and the files; the Discord bot, for the open switch and the hints and lore lines it shows as its status, from `data\site\lines.md` (#3147, `bot\bot_ticket_panels.py`) |
 | `/api/report/game`, `/dev/api/report/game` | POST | each game server, with the bot's key in a header, when somebody types /helpme or /report; the row goes into the inbox and the bot says it in the staff channel (`game\gamemode.js`, the asking staff block) |
 | `/api/play/who` | POST | nothing in the repo asks it now. It says who a ticket belongs to and writes nothing, which makes it the one to try by hand |
