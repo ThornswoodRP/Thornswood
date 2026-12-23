@@ -27,8 +27,14 @@
        build a release waits for (#10053): an ask on GitHub that no caller
        has brought yet, or a build in line behind it. Others in line run
        meanwhile, a newer ask goes before it too, and it then runs. A queued
-       merge's ask does not hold it, and when GitHub does not answer it is
-       refused. GitHub here is a stand-in on this machine.
+       merge's ask does not hold it while the queue holds no group of that
+       merge, and when GitHub does not answer it is refused. GitHub here is
+       a stand-in on this machine;
+    7. a merge group waits for its build too (#9130): a trial steps behind
+       the ask of a merge the queue holds, and a trial that runs gives way,
+       ended and told why, to a release's build or such a merge's that comes
+       into line, then runs again from the beginning once that build ends.
+       A queued merge's build whose group has left the queue does not end it.
 
   Windows only: the broker's pipes carry an access list of Windows
   accounts. Elsewhere it says SKIP and passes. It uses the gate's real pipe
@@ -63,7 +69,7 @@ $work = Join-Path $scratch 'work'
 $broker = $null
 # GitHub's answers for the Deployments to Content: the asks, newest first,
 # and the ids of those that have a status.
-$hub = [hashtable]::Synchronized(@{ Asks = @(); Said = @(); Down = $false; Stop = $false; Ready = $false })
+$hub = [hashtable]::Synchronized(@{ Asks = @(); Said = @(); Heads = @(); Down = $false; Stop = $false; Ready = $false })
 $utf8 = New-Object Text.UTF8Encoding($false)
 
 # Until $test is true or $seconds pass; returns whether it came true.
@@ -138,13 +144,13 @@ try {
             Hold = [ordered]@{ script = 'scripts/t/Hold.ps1'; reads = @(); timeoutMinutes = 5; fixed = @(); params = [ordered]@{ Name = '^[a-z]{1,10}$' } }
             Note = [ordered]@{ script = 'scripts/t/Note.ps1'; reads = @(); timeoutMinutes = 5; fixed = @(); params = [ordered]@{ Name = '^[a-z]{1,10}$' } }
             Peek = [ordered]@{ script = 'scripts/t/Hold.ps1'; reads = @(); timeoutMinutes = 5; fixed = @(); onlyReads = $true; params = [ordered]@{ Name = '^[a-z]{1,10}$' } }
-            'Build-Content' = [ordered]@{ script = 'scripts/t/Hold.ps1'; reads = @(); timeoutMinutes = 5; fixed = @(); params = [ordered]@{ Name = '^[a-z]{1,10}$'; Stations = 'switch' } }
+            'Build-Content' = [ordered]@{ script = 'scripts/t/Hold.ps1'; reads = @(); timeoutMinutes = 5; fixed = @(); params = [ordered]@{ Name = '^[a-z]{1,10}$'; Stations = 'switch'; Queued = '^[0-9a-f]{40}$' } }
         }
     }
     New-Item -ItemType Directory -Path (Join-Path $work 'scripts\vps\gate'), (Join-Path $work 'scripts\t') -Force | Out-Null
     [IO.File]::WriteAllText((Join-Path $work 'scripts\vps\gate\verbs.json'), ($verbs | ConvertTo-Json -Depth 6), $utf8)
     $started = 'Add-Content -LiteralPath ''' + $seenFwd + '/order.txt'' -Value ($Name + '' started'')'
-    [IO.File]::WriteAllText((Join-Path $work 'scripts\t\Hold.ps1'), ("param([string]`$Name, [switch]`$Stations)`n" + $started + "`nwhile (-not (Test-Path -LiteralPath ('" + $seenFwd + "/' + `$Name + '.go'))) { Start-Sleep -Milliseconds 100 }`nWrite-Output ('ran ' + `$Name)`n"), $utf8)
+    [IO.File]::WriteAllText((Join-Path $work 'scripts\t\Hold.ps1'), ("param([string]`$Name, [switch]`$Stations, [string]`$Queued)`n" + $started + "`nwhile (-not (Test-Path -LiteralPath ('" + $seenFwd + "/' + `$Name + '.go'))) { Start-Sleep -Milliseconds 100 }`nWrite-Output ('ran ' + `$Name)`n"), $utf8)
     [IO.File]::WriteAllText((Join-Path $work 'scripts\t\Note.ps1'), ("param([string]`$Name)`n" + $started + "`nWrite-Output ('ran ' + `$Name)`n"), $utf8)
     $g = { param([string[]]$a) & $git -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false -c core.autocrlf=false @a 2>&1 | Out-Null; if ($LASTEXITCODE) { throw ('git ' + ($a -join ' ') + ' ended ' + $LASTEXITCODE) } }
     & $g @('init', '-q', '--bare', '-b', 'main', $bare)
@@ -168,6 +174,7 @@ try {
             $body = '[]'
             if ($hub.Down) { $c.Response.StatusCode = 503 }
             elseif ($at -eq '/deployments') { $body = ConvertTo-Json @($hub.Asks) -Depth 4 }
+            elseif ($at -eq '/git/matching-refs/heads/gh-readonly-queue/main/') { $body = ConvertTo-Json @($hub.Heads | ForEach-Object { @{ ref = 'refs/heads/gh-readonly-queue/main/pr-1-' + $_; object = @{ sha = $_ } } }) -Depth 4 }
             elseif ($at -match '^/deployments/(\d+)/statuses$' -and $hub.Said -contains [int]$Matches[1]) { $body = '[{"state":"in_progress"}]' }
             $b = [Text.Encoding]::UTF8.GetBytes($body)
             $c.Response.ContentType = 'application/json'
@@ -302,6 +309,57 @@ try {
     & $go 'hc'
     Yes 'a trial steps behind a build in line, and a queued merge''s ask does not hold it' ((Wait-Until { $null -ne (Code-Of 'tc') } 60) -and (Code-Of 'tc') -eq 0 -and (Code-Of 'mc') -eq 0 -and (& $since 'hc') -eq 'hc started,mc started,tc started' -and (Out-Of 'tc') -match 'steps behind the content build a release waits for, which is in line here')
 
+    # ---- 7. a merge group waits for its build too (#9130) --------------------
+    $qa = 'a' * 40; $qb = 'b' * 40
+    $count = { param([string]$n) @(Order | Where-Object { $_ -eq ($n + ' started') }).Count }
+    # A trial's turn comes while a merge the queue holds has asked for its build.
+    $hub.Heads = @($qa)
+    $hub.Asks = @((& $ask 21 @{ queued = $qa })) + $hub.Asks
+    [void](Start-Caller 'hq' 'Hold -Name hq')
+    Must 'a verb holds the lane for the queued merge''s turn' (Wait-Until { (Order) -contains 'hq started' } 60)
+    [void](Start-Caller 'tq' 'Build-Content -Stations -Name tq')
+    [void](Wait-Until { (Out-Of 'tq') -match 'waits its turn: the gate runs' } 40)
+    & $go 'tq'; & $go 'hq'
+    Yes 'a trial steps behind the ask of a merge the queue holds, and says so' (Wait-Until { (Out-Of 'tq') -match '(?m)^\| steps behind the content build of a merge the merge queue holds \(Deployment 21\), which the deploy agent has yet to bring here; it has the next turn once that build has ended$' } 60)
+    $hub.Said = @($hub.Said) + 21
+    & $go 'mq'
+    [void](Start-Caller 'mq' ('Build-Content -Queued ' + $qa + ' -Name mq'))
+    Yes '  and runs once that merge''s build has ended' ((Wait-Until { $null -ne (Code-Of 'tq') } 60) -and (Code-Of 'tq') -eq 0 -and (Code-Of 'mq') -eq 0 -and (& $since 'hq') -eq 'hq started,mq started,tq started')
+
+    # A running trial gives way to a release's build that comes into line.
+    [void](Start-Caller 'te' 'Build-Content -Stations -Name te')
+    Must 'a trial runs' (Wait-Until { (Order) -contains 'te started' } 60)
+    [void](Start-Caller 'me' 'Build-Content -Name me')
+    Yes 'a running trial is ended when a release''s build comes into line, and is told why' (Wait-Until { (Out-Of 'te') -match '(?m)^\| the gate ended it: the content build a release waits for, which is in line here goes first$' -and (Out-Of 'te') -match '(?m)^\| steps behind the content build a release waits for, which is in line here; it has the next turn once that build has ended, and starts again from the beginning$' } 60)
+    Yes '  and that build runs' (Wait-Until { (Order) -contains 'me started' } 60)
+    & $go 'me'
+    Yes '  then the trial runs again from the beginning' (Wait-Until { (& $count 'te') -eq 2 } 60)
+    & $go 'te'
+    Yes '  and ends as a trial that ran once would' ((Wait-Until { $null -ne (Code-Of 'te') } 60) -and (Code-Of 'te') -eq 0 -and (Code-Of 'me') -eq 0 -and (Out-Of 'te') -match '(?m)^\| ran te$' -and (& $since 'te') -eq 'te started,me started,te started')
+    Yes '  and gate.log says it was ended for that build' ((Read-Text $log) -match 'BEHIND \S+ ended for the content build a release waits for')
+
+    # The same for the build of a merge the queue holds.
+    [void](Start-Caller 'tf' 'Build-Content -Stations -Name tf')
+    Must 'another trial runs' (Wait-Until { (Order) -contains 'tf started' } 60)
+    [void](Start-Caller 'mf' ('Build-Content -Queued ' + $qa + ' -Name mf'))
+    Yes 'a running trial gives way to the build of a merge the queue holds' (Wait-Until { (Out-Of 'tf') -match '(?m)^\| the gate ended it: the content build of a merge the merge queue holds, which is in line here goes first$' } 60)
+    Yes '  which runs' (Wait-Until { (Order) -contains 'mf started' } 60)
+    & $go 'mf'
+    Yes '  and the trial runs again after it' (Wait-Until { (& $count 'tf') -eq 2 } 60)
+    & $go 'tf'
+    Yes '  and ends 0' ((Wait-Until { $null -ne (Code-Of 'tf') } 60) -and (Code-Of 'tf') -eq 0 -and (Code-Of 'mf') -eq 0)
+
+    # A queued merge whose group has left the queue holds nothing up.
+    $hub.Heads = @()
+    [void](Start-Caller 'tg' 'Build-Content -Stations -Name tg')
+    Must 'a third trial runs' (Wait-Until { (Order) -contains 'tg started' } 60)
+    [void](Start-Caller 'mg' ('Build-Content -Queued ' + $qb + ' -Name mg'))
+    [void](Wait-Until { (Out-Of 'mg') -match 'waits its turn: the gate runs' } 40)
+    Start-Sleep -Seconds 12
+    Yes 'a queued merge''s build whose group left the queue does not end a running trial' ((& $count 'tg') -eq 1 -and $null -eq (Code-Of 'tg') -and (Out-Of 'tg') -notmatch 'the gate ended it')
+    & $go 'tg'; & $go 'mg'
+    Yes '  and runs after it' ((Wait-Until { $null -ne (Code-Of 'mg') } 60) -and (Code-Of 'tg') -eq 0 -and (Code-Of 'mg') -eq 0 -and (& $since 'tg') -eq 'tg started,mg started')
+
     $hub.Down = $true
     [void](Start-Caller 'td' 'Build-Content -Stations -Name td')
     Yes 'when GitHub does not answer, a trial is refused with that reason and nothing runs' ((Wait-Until { $null -ne (Code-Of 'td') } 60) -and (Code-Of 'td') -eq 66 -and (Out-Of 'td') -match '(?m)^@REFUSED GitHub did not say whether a release waits.*Nothing was run\.' -and (Order) -notcontains 'td started')
@@ -321,7 +379,7 @@ finally {
     # Each caller's exit code with what it printed. One that printed no @END
     # and ended -1 was ended from outside, by Stop-Process or a kill (#7922):
     # Gate.ps1 always says how it ended unless its process is ended.
-    if ($script:fail) { foreach ($n in 'a', 'b', 'c', 'd', 'r', 'p', 'e', 'ha', 'ta', 'na', 'ma', 'nb', 'mb', 'hc', 'tc', 'mc', 'td', 'md') { $c = Code-Of $n; Write-Host ("--- $n, " + $(if ($null -ne $c) { 'exit ' + $c } else { 'not ended' })); Write-Host (Out-Of $n) } }
+    if ($script:fail) { foreach ($n in 'a', 'b', 'c', 'd', 'r', 'p', 'e', 'ha', 'ta', 'na', 'ma', 'nb', 'mb', 'hc', 'tc', 'mc', 'hq', 'tq', 'mq', 'te', 'me', 'tf', 'mf', 'tg', 'mg', 'td', 'md') { $c = Code-Of $n; Write-Host ("--- $n, " + $(if ($null -ne $c) { 'exit ' + $c } else { 'not ended' })); Write-Host (Out-Of $n) } }
     Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue
 }
 
