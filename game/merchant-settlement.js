@@ -269,6 +269,20 @@ function createSettlement(deps) {
       if(labels.length!==1 || owner[2]!==labels[0].toLowerCase()) throw new Error('Merchant supply owner cannot be verified.');
     }
   }
+  /*
+    THE HOLD'S TAX ON A SALE to a trader (Patrick, U14): the part of the
+    price that goes to the hold's court instead of the person. pending.tax is
+    { hold, gold }, and what the trader pays is always the credit and the tax
+    together. The court is given it as the trade completes, by the trade's
+    own id, before the trade is let go: a stop between the two gives it once.
+  */
+  function taxOf(pending) {
+    var tax=pending.tax;
+    if(tax===undefined) return 0;
+    if(!tax || Object.keys(tax).length!==2 || typeof tax.hold!=='string' || !tax.hold || !Number.isSafeInteger(tax.gold) || tax.gold<1 ||
+        tax.gold>MAX_COUNT || pending.kind!=='sell'&&pending.kind!=='supply') throw new Error('Merchant tax cannot be verified.');
+    return tax.gold;
+  }
   function conservation(pending) {
     bounded(pending,MAX_INTENT_BYTES);
     var credit=nativeRows({entries:pending.credit}), next=pendingSnapshot(pending,pending.next);
@@ -296,7 +310,7 @@ function createSettlement(deps) {
         throw new Error('Merchant sale terms cannot be verified.');
       var held=function(h) {
         return terms.credit===h.goods(credit) && terms.next===h.digest(next) && terms.previousSupply===h.digest(previous.supply) &&
-          (pending.kind==='buy'?terms.goods===h.goods(credit):pending.kind==='fund'?terms.gold>0&&credit.length===0&&terms.goods===h.goods([]):terms.gold===goldCount(credit));
+          (pending.kind==='buy'?terms.goods===h.goods(credit):pending.kind==='fund'?terms.gold>0&&credit.length===0&&terms.goods===h.goods([]):terms.gold===goldCount(credit)+taxOf(pending));
       };
       var by=held(keptHashes)?keptHashes:held(rawHashes)?rawHashes:null;
       if(!by) throw new Error('Merchant compact terms cannot be verified.');
@@ -321,7 +335,7 @@ function createSettlement(deps) {
       if(gold<=0||gold>MAX_COUNT||moved.length||credit.length||goldCount(removed)!==gold)throw new Error('Merchant funding does not conserve gold.');
     }else if((pending.kind==='restock'&&(gold!==0||credit.length!==0))||gold<0 || gold>MAX_COUNT || (pending.kind==='buy'?
       goldCount(removed)!==gold || goodsDigest(credit)!==goodsDigest(moved):
-      removed.some(function(row) {return row.entry.baseId===15;}) || goodsDigest(removed)!==goodsDigest(moved) || goldCount(credit)!==gold))
+      removed.some(function(row) {return row.entry.baseId===15;}) || goodsDigest(removed)!==goodsDigest(moved) || goldCount(credit)+taxOf(pending)!==gold))
       throw new Error('Merchant transfer does not conserve goods and gold.');
     supplyTransition(pending,previous,next,moved);
     if(hasCommissions(pending))commissionTransition(pending,previous,next,moved,gold);
@@ -487,7 +501,10 @@ function createSettlement(deps) {
       if(Array.isArray(next.commissions.cool[keys[0]]))next.commissions.cool[keys[0]][0]=completedAt;
       else next.commissions.cool[keys[0]]=completedAt;
     }
-    return !!save(id, state, next, pending.id) && finished(pending.id, 'done');
+    if(taxOf(pending) && deps.tax.land(pending.tax.hold,pending.tax.gold,pending.id)!==true) return false;
+    if(!save(id, state, next, pending.id)) return false;
+    if(pending.tax) deps.tax.done(pending.id);
+    return finished(pending.id, 'done');
   }
   function reconcile(id, checked) {
     if (!available()) return false;
@@ -601,6 +618,7 @@ function createSettlement(deps) {
         previous:copy(previous),next:copy(offer.next),
         expected:expected,expectedReceipt:receipt,debit:inventory(offer.debit),credit:inventory({entries:offer.credit}).entries,
         sequence:sequence,debitReceipt:receiptAt(human,sequence),finalReceipt:receiptAt(human,sequence+1)};
+      if(offer.tax) pending.tax=copy(offer.tax);
       // Use the same native validator as CAS, including its serialized-byte
       // representation. No separate JS estimate can substitute for that check.
       [expected,pending.debit,addEntries(pending.debit,pending.credit)].forEach(function (snapshot) {

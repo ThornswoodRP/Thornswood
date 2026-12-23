@@ -21,6 +21,7 @@
 */
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 
 let pass = 0, fail = 0;
 function yes(w, c) { if (c) { pass++; console.log('PASS  ' + w); } else { fail++; console.log('FAIL  ' + w); } }
@@ -57,7 +58,7 @@ function world() {
   bases[WATER] = SALMON; bases[FAR_WATER] = SALMON; bases[PEARL_WATER] = PEARL;
   bases[LONGFIN_WATER] = LONGFIN; bases[NOT_WATER] = '13bbf:Skyrim.esm';
   const st = { now: 1000000, work: [], gathered: [], fishers: [ME], step: 0 };
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function (name, opts) { made[name] = opts; },
     get: function (id, name) {
       if (name === 'baseDesc') { if (!bases[id]) { throw new Error('no ref'); } return bases[id]; }
@@ -70,7 +71,7 @@ function world() {
     },
     set: function (id, name, v) { props[id + ':' + name] = JSON.parse(JSON.stringify(v)); },
     getDescFromId: function (id) { return (Number(id) >>> 0).toString(16) + ':Skyrim.esm'; }
-  };
+  });
   function give(id, desc, n) { packs[id][desc] = (packs[id][desc] || 0) + n; return true; }
   const deps = {
     ITEMS: { fishTrap: TRAP }, mp: mp,

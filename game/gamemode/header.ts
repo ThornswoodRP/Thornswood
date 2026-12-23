@@ -2941,6 +2941,24 @@ const STAFF_DATA = {
           "ambush": "f31e2:Skyrim.esm"
         }
       }
+    },
+    {
+      "name": "Kolbjorn Barrow",
+      "hold": "Solstheim",
+      "location": "142bb:Dragonborn.esm",
+      "tiers": [
+        4
+      ],
+      "cells": [
+        "142ee:Dragonborn.esm"
+      ],
+      "copies": {},
+      "bosses": {
+        "4": {
+          "word": "a dragon priest",
+          "base": "2025c:Skyrim.esm"
+        }
+      }
     }
   ]
 },
@@ -3542,6 +3560,8 @@ const STAFF_DATA = {
     {"key": "oldarmourworkbench", "item": "b2051b", "recipe": "715390", "edid": "ThornswoodFurnitureOldArmourWorkbench", "name": "Old Armour Workbench", "base": "1bcc3:Skyrim.esm", "type": "STAT", "category": "Large odds and ends", "value": 188, "weight": 40, "mid": 34},
     {"key": "wovenfence", "item": "b14eef", "recipe": "b053fb", "edid": "ThornswoodFurnitureWovenFence", "name": "Woven Fence", "base": "8a6:Skyrim.esm", "type": "STAT", "category": "Large odds and ends", "value": 188, "weight": 40, "mid": 54},
     {"key": "shortwovenfence", "item": "c8a3f1", "recipe": "8ffe80", "edid": "ThornswoodFurnitureShortWovenFence", "name": "Short Woven Fence", "base": "8a7:Skyrim.esm", "type": "STAT", "category": "Large odds and ends", "value": 188, "weight": 40, "mid": 52},
+    {"key": "largefishtank", "item": "896cb5", "recipe": "90104a", "edid": "ThornswoodFurnitureLargeFishTank", "name": "Large Fish Tank", "base": "d6c:ccBGSSSE001-Fish.esm", "type": "STAT", "category": "Large odds and ends", "inputs": [["306c:HearthFires.esm", 25], ["3043:HearthFires.esm", 10], ["5ace4:Skyrim.esm", 4]], "value": 193, "weight": 40, "mid": 66},
+    {"key": "smallfishtank", "item": "66fc63", "recipe": "60163d", "edid": "ThornswoodFurnitureSmallFishTank", "name": "Small Fish Tank", "base": "d6d:ccBGSSSE001-Fish.esm", "type": "STAT", "category": "Large odds and ends", "inputs": [["306c:HearthFires.esm", 12], ["3043:HearthFires.esm", 5], ["5ace4:Skyrim.esm", 2]], "value": 94, "weight": 20, "mid": 61},
     {"key": "woodworkingbench", "item": "d2a00e", "recipe": "c22abe", "edid": "ThornswoodFurnitureWoodworkingBench", "name": "Woodworking Bench", "base": "154e2:Thornswood-Content.esp", "type": "FURN", "category": "Crafting stations", "maker": "Woodwright", "inputs": [["6f993:Skyrim.esm", 60], ["5ace4:Skyrim.esm", 30], ["5ace5:Skyrim.esm", 15], ["800e4:Skyrim.esm", 10]], "value": 840, "weight": 60},
     {"key": "dawnguardbench", "item": "6f603c", "recipe": "733094", "edid": "ThornswoodFurnitureDawnguardBench", "name": "Dawnguard Bench", "base": "f812:Dawnguard.esm", "type": "FURN", "category": "Crafting stations", "maker": "Woodwright", "inputs": [["6f993:Skyrim.esm", 50], ["5ace4:Skyrim.esm", 30], ["5ace5:Skyrim.esm", 15], ["db5d2:Skyrim.esm", 10]], "value": 860, "weight": 60},
     {"key": "writingdesk", "item": "b63590", "recipe": "6c8fbc", "edid": "ThornswoodFurnitureWritingDesk", "name": "Writing Desk", "base": "24001:Thornswood-Content.esp", "type": "FURN", "category": "Crafting stations", "maker": "Woodwright", "inputs": [["6f993:Skyrim.esm", 40], ["5ace4:Skyrim.esm", 15], ["db5d2:Skyrim.esm", 10], ["5ad9e:Skyrim.esm", 5]], "value": 905, "weight": 60, "mid": 28},

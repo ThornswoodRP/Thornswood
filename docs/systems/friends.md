@@ -6,25 +6,24 @@ friend does not grant the work bonus. That bonus is
 
 ## How it is made
 
-Look at them and press Y, or press Add friend beside them under Near
-you in the Esc menu. A prompt appears on their screen with Accept and
+Look at them and press Y, or press Add friend beside them under
+People, Online in the Esc menu, while they are near you. A prompt appears on their screen with Accept and
 Refuse. Nobody types a command to ask or to answer. The offer stands
 for 45 seconds. Both sides are written. A list with one name in it is
 not a friendship.
 
-P lists them by the name they are online under, and says who is
-away. While a friend is away, the list shows the name they had when
-you became friends. Remove beside a name asks for a second press within
-five seconds, naming that friend. Changed information, another action, or
-closing P cancels it. A held key does not confirm. Removing a friend also
-stops sharing your journal and pages with them.
+People, Friends lists them by the name they are online under, and says
+when the others were last on. While a friend is away, the list shows the
+name they had when you became friends. Who asks to be your friend is
+beside the list, with Accept and No. Remove asks for a second press.
+Removing a friend also stops sharing your journal and pages with them.
 
-Online in the Esc menu is everybody close enough to look at, the same people
-the look prompt names. Two people with the same name are not mixed
-up: the key while you are looking at them, and Add friend beside
-them, each send that person and not a name. A friend's row in the Esc menu is
-the same: Ask to party, Remove, and the three switches send that
-friend, so a friend whose character ended and who came back on a new
+People, Online is everybody who is on, with their number. A friend shows
+by name and everybody else as Stranger; Near me keeps those close enough
+to look at. Two people with the same name are not mixed up: the key while
+you are looking at them, and Add friend beside them, each send that
+person and not a name. A friend's row is the same: Invite and Remove send
+that friend, so a friend whose character ended and who came back on a new
 one is still the one they reach.
 
 ## How many
@@ -34,8 +33,7 @@ a social rule somebody asked for. The 121st accept is refused.
 
 ## What a friend is for
 
-You can share a journal page, or a whole journal, with a friend, and
-with nobody else. A whole journal covers the pages you add to it later
+You can share a journal page, or a whole journal, with a friend. A whole journal covers the pages you add to it later
 too. See [Journals](journal.md) for how to share and how to take it
 back.
 
@@ -49,7 +47,7 @@ see your name.
 
 ## Where this is
 
-Y, Add friend under Near you, the prompt, the 45 seconds, the list,
+Y, Add friend on the Online page, the prompt, the 45 seconds, the list,
 Remove, and the cap of 120 are in the server. Accept and Refuse on
 that prompt are what a person presses. The list survives a restart.
 The panel and the key send the server the line `/friend` once was,

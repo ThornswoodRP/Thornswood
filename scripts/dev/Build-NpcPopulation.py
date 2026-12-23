@@ -851,8 +851,12 @@ def cut_unreachable(context, rows):
 
 def place_rules(policy):
     """The policy's placeHolds: the places Thornswood-Last.esp gives a hold."""
+    return read_policy(policy).get('placeHolds') or {}
+
+
+def read_policy(policy):
     with open(policy, encoding='utf-8') as fh:
-        return json.load(fh).get('placeHolds') or {}
+        return json.load(fh)
 
 
 def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLICY, dungeon_tiers=DUNGEON_TIERS):
@@ -893,6 +897,9 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
     stop = C.place_holds(tables, place_rules(policy))
     if stop:
         raise SystemExit('STOP. ' + stop + '. Nothing was written.')
+    # What that plugin switches on and off in Kolbjorn Barrow (#9928): its dead
+    # stand under markers the game starts switched off.
+    C.kolbjorn_dig.switch(tables[b'REFR'], read_policy(policy))
     context = C.Cast(tables)
     context.habitat_annotations = read_habitat_annotations(habitat_policy, context)
     rooms, copies = dungeon_tier_rooms(dungeon_tiers)

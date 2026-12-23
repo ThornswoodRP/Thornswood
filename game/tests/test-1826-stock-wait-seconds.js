@@ -16,6 +16,7 @@ const path = require('path');
 const vm = require('vm');
 const source = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(process.argv[2] || path.join(__dirname, '..', '..', 'game', 'gamemode.js'), 'utf8'))
   .split(String.fromCharCode(13)).join('');
+const standInEngine = require('../../tests/stand-in-engine');
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -54,12 +55,12 @@ const code = [source.slice(begin, end),
 const copy = v => v == null ? null : JSON.parse(JSON.stringify(v));
 let time = 1000000000;
 const values = new Map();
-const mp = {
+const mp = standInEngine({
   makeProperty() {},
   get(id, name) { return copy(values.get(id + ':' + name)); },
   set(id, name, value) { values.set(id + ':' + name, copy(value)); },
   getIdFromDesc(desc) { return parseInt(desc.split(':')[0], 16); }
-};
+});
 for (const id of [1, 2]) {
   values.set(id + ':inventory', { entries: [] });
   values.set(id + ':locationalData', { pos: [0, 20, 0], rot: [0, 0, 0], cellOrWorldDesc: '3c:Skyrim.esm' });

@@ -27,6 +27,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const source = fs.readFileSync(path.join(__dirname, '..', '..', 'game', 'gamemode.js'), 'utf8').split(String.fromCharCode(13)).join('');
 const a = source.indexOf('// NPC MERCHANT PURSES BEGIN'), b = source.indexOf('// NPC MERCHANT PURSES END');
@@ -68,12 +69,12 @@ function entry(ref, commissions) {
 function open(entries) {
   const disk = { doc: { version: 2, entries: entries }, saves: 0 };
   const data = { keep: REFS.map((r) => [r, 'a:Skyrim.esm', null, null, null, null, 'trader']) };
-  const api = {
+  const api = standInEngine({
     makeProperty() { }, getIdFromDesc: (desc) => parseInt(desc, 16),
     getNpcAIState: () => ({ isHuman: false, profileId: 0 }),
     get: (id, what) => (what === 'baseDesc' ? 'a:Skyrim.esm' : undefined),
     set() { }
-  };
+  });
   const storage = { durable: true, namespace: {}, load: () => copy(disk.doc),
                     save(doc) { disk.saves++; disk.doc = copy(doc); return true; } };
   let service = null, error = null;

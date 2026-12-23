@@ -113,6 +113,9 @@ class FakePlugin(object):
     def gid(self, fid):
         return ((self.masters + [self.name])[fid >> 24].lower(), fid & 0xFFFFFF)
 
+    def owner(self, fid):
+        return (self.masters + [self.name])[fid >> 24]
+
     def walk(self, want):
         return [e for e in self.entries if e.tag in want]
 
@@ -515,6 +518,92 @@ class TheDoorsOfAnotherMaster(unittest.TestCase):
     def test_its_way_in_is_its_own_door_and_another_masters_is_not(self):
         self.assertEqual(sorted(DC.ways_in(self.w, {0x4000600, 0x4000700})), [0x4000603])
         self.assertEqual(DC.ways_in(self.w, {0x2000700}), {})
+
+
+class APlaceOfAnotherMasters(unittest.TestCase):
+    """Dragonborn.esm calls its own records 02, which is Dawnguard.esm's number
+    in this plugin (#9928, Kolbjorn Barrow, the first place of Dragonborn's).
+    Everything written of such a place names the same records as the master's
+    own does, in its lowest tier's rooms and in a copy's."""
+
+    ROOM = 0x2000600
+
+    class Plugin(TheDoorsOfAnotherMaster.Plugin):
+        FILES = dict((m, []) for m in MASTERS)
+
+    class Last(FakeLast):
+        Renumber = LAST.Renumber
+        copy_record = staticmethod(LAST.copy_record)
+        vmad_write = staticmethod(LAST.vmad_write)
+        vmad_objects = staticmethod(LAST.vmad_objects)
+
+    def setUp(self):
+        room = (None, self.ROOM, 9, None, None)
+        self.Last.Plugin = self.Plugin
+        self.Plugin.FILES = {
+            'Skyrim.esm': [npc(0x640, b'LvlDraugrBossMale')],
+            'Update.esm': [], 'HearthFires.esm': [],
+            # What the wrong number would name: Dawnguard's record of the same object id.
+            'Dawnguard.esm': [npc(0x2000650, b'DawnguardSkeletonBoss')],
+            'Dragonborn.esm': [
+                Entry(b'CELL', self.ROOM, cell(b'DragonbornRoom')),
+                npc(0x2000650, b'DLC2AcolyteDraugr'),
+                Entry(b'ACHR', 0x2000610, sub(b'NAME', struct.pack('<I', 0x2000650))
+                      + sub(b'XLKR', struct.pack('<II', 0, 0x2000612)) + sub(b'XLCN', struct.pack('<I', 0x2000660))
+                      + types(DC.BOSS_TYPE), room),
+                Entry(b'REFR', 0x2000611, sub(b'NAME', struct.pack('<I', 0x2000651)) + types(DC.BOSS_CHEST_TYPE), room),
+                Entry(b'REFR', 0x2000612, sub(b'NAME', struct.pack('<I', 0x31)) + sub(b'XRMR', struct.pack('<I', 1))
+                      + sub(b'XLRM', struct.pack('<I', 0x2000611)) + sub(b'XPOD', struct.pack('<II', 0x2000611, 0x31))
+                      + sub(b'XPRD', struct.pack('<f', 2)) + sub(b'XPPA', b'') + sub(b'PDTO', struct.pack('<II', 0, 0)), room),
+            ],
+        }
+
+    def table(self, tiers=(4,)):
+        t = cast_table()
+        t['places'] = [{'name': 'Test Dig', 'tiers': list(tiers), 'cells': ['600:Dragonborn.esm'],
+                        'copies': dict((str(n), {'first': '200000', 'cells': {'600:Dragonborn.esm': '200000:Thornswood-Content.esp'}})
+                                       for n in tiers[1:]),
+                        'bosses': {'4': {'word': 'a draugr lord', 'base': '640:Skyrim.esm'}}}]
+        return t
+
+    def build(self, tiers=(4,)):
+        return DC.build(self.Last, 'masters', MASTERS, 5, fid_of,
+                        lambda fids: dict(((b'CELL', f), (0, cell(b'DragonbornRoom'), 'Dragonborn.esm', None)) for f in fids),
+                        self.table(tiers), {})[0]
+
+    def test_its_named_boss_gets_the_tiers_and_every_id_is_dragonborns(self):
+        (room, kids), = self.build()
+        self.assertEqual(room[0], 0x4000600)
+        got = dict((fid, dict(fields(d))) for fid, _, _, d, _ in kids)
+        self.assertEqual(sorted(got), [0x4000610, 0x4000611])
+        boss, chest = got[0x4000610], got[0x4000611]
+        self.assertEqual(struct.unpack('<I', boss[b'NAME'])[0], 0x640)
+        self.assertEqual(struct.unpack('<II', boss[b'XLKR']), (0, 0x4000612))
+        self.assertEqual(struct.unpack('<I', boss[b'XLCN'])[0], 0x4000660)
+        self.assertEqual(struct.unpack('<I', chest[b'NAME'])[0], 0x4000651)
+        self.assertEqual(chest[b'XLOC'][0], 50)
+
+    def test_a_copy_of_its_room_names_the_copys_things_and_dragonborns(self):
+        got = dict((fid, dict(fields(d))) for room, kids in self.build((3, 4)) if room[0] == 0x5200000
+                   for fid, _, _, d, _ in kids)
+        self.assertEqual(sorted(got), [0x5200001, 0x5200002, 0x5200003])
+        self.assertEqual(struct.unpack('<II', got[0x5200001][b'XLKR']), (0, 0x5200003))
+        self.assertEqual(struct.unpack('<I', got[0x5200001][b'XLCN'])[0], 0x4000660)
+        self.assertEqual(struct.unpack('<I', got[0x5200002][b'NAME'])[0], 0x4000651)
+        self.assertEqual(struct.unpack('<I', got[0x5200003][b'XLRM'])[0], 0x5200002)
+        self.assertEqual(struct.unpack('<II', got[0x5200003][b'XPOD']), (0x5200002, 0x31))
+
+    def test_a_copy_of_its_navmesh_stops_it(self):
+        self.Plugin.FILES['Dragonborn.esm'].append(Entry(b'NAVM', 0x2000620, nvnm(self.ROOM, 0x2000611)))
+        with self.assertRaisesRegex(ValueError, "navmesh 4000620 is Dragonborn.esm's"):
+            self.build((3, 4))
+
+    def test_kolbjorn_barrow_is_one_tier_4_place_with_a_draugr_lord(self):
+        # #9928: its named dragon priest, whom Skyrim marks as the boss, is cut.
+        row = [p for p in DC.load()['places'] if p['name'] == 'Kolbjorn Barrow'][0]
+        self.assertEqual((row['tiers'], row['cells'], row['copies']), ([4], ['142ee:Dragonborn.esm'], {}))
+        # One creature, not a list to draw from: the door's words name it.
+        self.assertEqual(row['bosses']['4'], {'word': 'a dragon priest', 'base': '2025c:Skyrim.esm'})
 
 
 class TheCast(unittest.TestCase):

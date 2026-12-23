@@ -24,6 +24,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8')).split(CR).join('');
 const RECIPES_JSON = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'game', 'data', 'recipes.json'), 'utf8').replace(/^﻿/, ''));
@@ -206,7 +207,7 @@ function craftRig(state) {
   const said = [];
   const credited = [];
   let output = null;
-  const mp = {
+  const mp = standInEngine({
     getIdFromDesc: function (d) { return id(d); },
     getDescFromId: function (n) { return descs[n] || ''; },
     get: function (a, key) {
@@ -222,7 +223,7 @@ function craftRig(state) {
       }
     },
     onCraft: null
-  };
+  });
   const g = {
     __thornswoodProgression: P,
     __thornswoodCharacter: { stateOf: function () { return state; }, weaveOf: weaveOf },
@@ -454,7 +455,7 @@ function needsRig(states, spots) {
   const ids = {};
   let next = 0x10;
   function idOf(d) { if (!ids[d]) { ids[d] = next++; } return ids[d]; }
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     getDescFromId: function (id) { for (const d in ids) { if (ids[d] === id) { return d; } } return ''; },
     get: function (id, key) {
@@ -466,7 +467,7 @@ function needsRig(states, spots) {
       return store[id] ? store[id].v : undefined;
     },
     set: function (id, key, v) { if (key === 'thornswoodBurn') { return; } if (!store[id]) { store[id] = {}; } store[id].v = v; }
-  };
+  });
   const g = {
     __thornswoodProgression: P,
     __thornswoodCharacter: { stateOf: function (id) { return states[id] || null; } }

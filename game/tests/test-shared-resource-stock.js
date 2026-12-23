@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const source = fs.readFileSync(path.join(__dirname,'../../game/gamemode.js'),'utf8');
 const begin = source.indexOf('// SHARED RESOURCE STOCK BEGIN');
 const end = source.indexOf('// SHARED RESOURCE STOCK END');
@@ -15,7 +16,7 @@ const property = 'thornswoodResourceStock';
 const copy = value => value == null ? null : JSON.parse(JSON.stringify(value));
 
 class MemoryMp {
-  constructor() { this.values = new Map(); this.dead = new Map(); this.readFailure = false; this.writeFailure = false; }
+  constructor() { standInEngine(this, { without: ['getNpcAIState'] }); this.values = new Map(); this.dead = new Map(); this.readFailure = false; this.writeFailure = false; }
   makeProperty() {}
   get(ref,name) {
     if(this.readFailure) throw new Error('Reference stock read failed');

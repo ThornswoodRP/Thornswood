@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const vm = require('vm');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const source = fs.readFileSync(path.join(__dirname,'../gamemode/player-base-rules.ts'),'utf8');
 const descriptor = '13746:Skyrim.esm';
 function rig(files = {}, options = {}) {
@@ -12,12 +13,12 @@ function rig(files = {}, options = {}) {
     if (name !== 'fs') return require(name);
     return {readFileSync(file){if (!(file in files)) throw Object.assign(Error('absent'),{code:'ENOENT'});return files[file];}};
   }, __thornswoodStaffPermissions:{allows(pid,key,tier){return authorized && pid===1 && key==='rules' && tier==='admin';}},
-  __thornswoodStaff:{record(...args){audits.push(args);}},__thornswoodCharacter:{refreshPlayerBase(id){refreshes.push(id);}},mp:{
+  __thornswoodStaff:{record(...args){audits.push(args);}},__thornswoodCharacter:{refreshPlayerBase(id){refreshes.push(id);}},mp:standInEngine({
     getServerSettings(){return {privDir:'dev-private'};}, get(id,key){return id===0 && key==='onlinePlayers'?[11,12]:null;},
     getPlayerBaseCatalog(){const global=overrides.find(r=>r.desc==='*')?.value||{};const own=overrides.find(r=>r.desc===descriptor)?.value||{};return {global,races:[{desc:descriptor,editorId:'NordRace',original,value:{...original,...global,...own},overrides:own}]};},
     setPlayerBaseOverrides(rows){if(options.nativeFail)throw Error('native refused');overrides=JSON.parse(JSON.stringify(rows));},
     writeFileWhole(file,contents){if(options.diskFail)throw Error('disk full');files[file]=contents;writes++;}
-  }};
+  })};
   if(options.oldEngine) delete box.mp.setPlayerBaseOverrides;
   if(options.movementNative) box.mp.supportsPlayerBaseMovement=()=>true;
   if(options.movementClient) box.__thornswoodCharacter.supportsPlayerBaseMovement=true;

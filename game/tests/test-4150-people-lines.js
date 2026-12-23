@@ -135,8 +135,8 @@ yes('E3 and passes an escaped backslash', uselessEscape('data\\\\merchant-trader
 const british = SOURCES.filter(function (f) { return !/(^|\/)gamemode\.js$/.test(f) && /manoeuvre/i.test(read(f)); });
 yes('S1 "manoeuvre" is nowhere in the gamemode or the panels' + (british.length ? ' (' + british.join(', ') + ')' : ''),
   british.length === 0);
-yes('S2 the K panel and the maneuver panel say maneuver',
-  /maneuver/.test(read('game/ui/thornswood-skills.js')) && /maneuver/.test(read('game/ui/thornswood-maneuvers.js')));
+yes('S2 the Esc menu and the maneuver panel say maneuver',
+  /maneuver/i.test(require('../../tests/fixtures/esc-menu').source()) && /maneuver/.test(read('game/ui/thornswood-maneuvers.js')));
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');

@@ -423,6 +423,10 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       var questKill = globalThis.__thornswoodQuests;
       if (questKill && questKill.noteKill) questKill.noteKill(killerId, actorId);
     } catch (eQuestKill) { /* a quest kill must not block death */ }
+    try {
+      var written = globalThis.__thornswoodWrittenQuests;
+      if (written) written.killed(written.near(killerId, actorId), written.victim(actorId));
+    } catch (eWritten) { log('a staff quest kill could not be counted:', String(eWritten)); }
   }
 
   /*

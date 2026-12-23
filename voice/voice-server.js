@@ -62,7 +62,7 @@ const HERE = __dirname;
 // that string is the only way to tell which copy is running. It
 // stayed at owners-5 across the chat log going in on 22 September, so the
 // health check answered identically before and after and proved nothing.
-const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-2-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1-mode-rate-1-voice-forward-1-turn-expiry-1-caption-choices-1-nobody-heard-1-private-chat-channels-1';
+const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-2-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1-mode-rate-1-voice-forward-1-turn-expiry-1-caption-choices-1-nobody-heard-1-private-chat-channels-2-silence-clock-1';
 
 // ==== thornswood deploy record ====
 // Which commit this copy came from (#459): Install-Voice.ps1 leaves the deploy
@@ -439,6 +439,13 @@ function silencedLeft(profileId, now) {
   const until = silenced.get(pid);
   if (!until || now >= until) return 0;
   return until - now;
+}
+
+/* What a silenced person is told when a line of theirs is held back, with the
+   time left as the chat box counts it. */
+function silencedLine(ms) {
+  const left = Math.max(1, Math.ceil(ms / 1000));
+  return 'Silenced: ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') + ' left. Not sent.';
 }
 
 /* Staff silence is a moderation tool, so every connection is told, including
@@ -3355,7 +3362,7 @@ const server = http.createServer((req, res) => {
           profileId: 0,
           name: String(doc.name || 'Thornswood'),
           text: text,
-          ...(to && ['staff', 'faction', 'business', 'party', 'loot'].includes(doc.channel) ? { channel: doc.channel } : {}),
+          ...(to && ['staff', 'faction', 'business', 'party', 'loot', 'roll'].includes(doc.channel) ? { channel: doc.channel } : {}),
           at: Date.now()
         };
         for (const [, p] of peers) {
@@ -3808,10 +3815,8 @@ server.on('upgrade', (req, socket, head) => {
       if (hush) {
         if (me && (!me.hushTold || Date.now() - me.hushTold >= SILENCED_TOLD_EVERY_MS)) {
           me.hushTold = Date.now();
-          const mins = Math.max(1, Math.ceil(hush / 60000));
           ws.send({ t: 'chat', from: 0, profileId: 0, name: 'Thornswood', at: Date.now(),
-                    text: 'Staff have silenced you for another ' + mins +
-                          (mins === 1 ? ' minute' : ' minutes') + ', so that did not reach anybody.' });
+                    text: silencedLine(hush) });
         }
         return;
       }
@@ -3897,10 +3902,8 @@ server.on('upgrade', (req, socket, head) => {
           chatWrite('silenced', myId, me, text);
           if (!me.hushTold || Date.now() - me.hushTold >= SILENCED_TOLD_EVERY_MS) {
             me.hushTold = Date.now();
-            const mins = Math.max(1, Math.ceil(hush / 60000));
             ws.send({ t: 'chat', from: 0, profileId: 0, name: 'Thornswood', at: Date.now(),
-                      text: 'Staff have silenced you for another ' + mins +
-                            (mins === 1 ? ' minute' : ' minutes') + ', so that did not reach anybody.' });
+                      text: silencedLine(hush) });
           }
           return;
         }
@@ -4029,10 +4032,8 @@ server.on('upgrade', (req, socket, head) => {
         chatWrite('silenced', myId, me, text);
         if (!me.hushTold || Date.now() - me.hushTold >= SILENCED_TOLD_EVERY_MS) {
           me.hushTold = Date.now();
-          const mins = Math.max(1, Math.ceil(hush / 60000));
           ws.send({ t: 'chat', from: 0, profileId: 0, name: 'Thornswood', at: Date.now(),
-                    text: 'Staff have silenced you for another ' + mins +
-                          (mins === 1 ? ' minute' : ' minutes') + ', so that did not reach anybody.' });
+                    text: silencedLine(hush) });
         }
         return;
       }

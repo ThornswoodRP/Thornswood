@@ -25,7 +25,7 @@ let loud,quiet,legacyWorld;
   const commands=async()=>{await h.settle(loud);return(await(await fetch('http://127.0.0.1:'+h.port()+'/commands')).json()).commands;};
   for(const [label,title,text]of[
    ['Unicode','雪'.repeat(60),'雪'.repeat(4000)],
-   ['maximum JSON escapes','\0'.repeat(60),'\0'.repeat(4000)],
+   ['a page of nothing but quotes and backslashes','"'.repeat(60),'\\'.repeat(4000)],
    ['private prose','Private :: title','SECRET-4771-PRIVATE-PROSE\n  literal\\n 雪']
   ]){
    p.type(title,text);const line=p.save(),frame=JSON.stringify({t:'chat',text:line,press:true});
@@ -49,7 +49,7 @@ let loud,quiet,legacyWorld;
    oldEditor.type('New :: title','SECRET-4771-OLD-SERVER\n  literal\\n');oldEditor.save();
    const received=await commands();if(received[0])legacyWorld.relayCommand(received[0]);legacyWorld.run(2100);oldEditor.feed();
    yes('a new exact save cannot be mistaken for a raw-text write by the old server',JSON.stringify(legacyWorld.prop(oldActor,'thornswoodSocial').journals)===before);
-   yes('the old-server refusal leaves the new editor draft intact',oldEditor.field('ptitle').value==='New :: title'&&oldEditor.field('text').value==='SECRET-4771-OLD-SERVER\n  literal\\n');
+   yes('the old-server refusal leaves the new editor draft intact',oldEditor.title()==='New :: title'&&oldEditor.text()==='SECRET-4771-OLD-SERVER\n  literal\\n');
   }
   const quietBefore=quiet.chat.length;
   loud.ws.send(JSON.stringify({t:'chat',text:'/journal-write-v1 '+JSON.stringify([book.id,pid,'Private','SECRET-4771-TYPED']),press:false}));

@@ -34,6 +34,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const standInEngine = require('./stand-in-engine');
 
 const ROOT = path.join(__dirname, '..');
 const GM = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
@@ -81,7 +82,7 @@ function rig() {
   w.world = {};
   w.props = {};
   w.creating = {};
-  const mp = {
+  const mp = standInEngine({
     get(id, key) {
       if (id === 0 && key === 'onlinePlayers') return Object.keys(w.world).map(Number);
       const a = w.world[id];
@@ -107,7 +108,7 @@ function rig() {
     getServerSettings() { return { privDir: PRIV }; },
     getUserByActor(a) { return w.world[a] ? 70 + w.world[a].pid : -1; },
     kick(u) { w.kicked.push(u); }
-  };
+  });
   class Clock extends Date { static now() { return w.clock; } }
   w.g = {
     __thornswoodToProfile(pid, text) { w.said.push({ pid, text: String(text) }); },

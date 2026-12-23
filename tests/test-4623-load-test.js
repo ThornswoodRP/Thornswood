@@ -427,8 +427,8 @@ function questChecks() {
   yes('the panel view they read is the property the merchant block pushes', bundle.indexOf("var property = '" + MERCHANT_VIEW + "';") >= 0);
   yes('they open the panel within the merchant block\'s own reach', new RegExp('var REACH = ' + QUEST_REACH + ';').test(bundle));
   yes('the panel\'s buttons send the quest presses and Step back the way the bots do',
-    panel.indexOf("net('/merchant quest ' + el.getAttribute('data-action') + ' ' + questId +") >= 0 && panel.indexOf("net('/merchant close')") >= 0 &&
-    panel.indexOf("' @'+token") >= 0);
+    panel.indexOf("net('/merchant quest ' + get('data-action') + ' ' + quest +") >= 0 && panel.indexOf("net('/merchant close')") >= 0 &&
+    panel.indexOf("' @' + token") >= 0);
   yes('quest is one of the plays Load-Test.js takes', PLAYS.indexOf('quest') >= 0);
   const box = fs.readFileSync(path.join(BOT, 'Load-Box.ps1'), 'utf8');
   const boxPattern = new RegExp(/ValidatePattern\('([^']+)'\)\]\s*\[string\]\$Play/.exec(box)[1]);

@@ -3,6 +3,9 @@ const observedOfferVersion = require('./fixtures/trade-version');
 //
 // Authorized coin sources are explicit and bounded. A character gets forty
 // once; dungeon rewards use fixed tier ranges and durable return reservations.
+// An event of staff's own makes the gold it gives, up to 1,000 each without the
+// Council; a group's event is paid out of its host's pack
+// (game/tests/test-events-register.js counts every coin of both).
 // Merchant NPC starting purses are checked by test-npc-merchant-purses.js and
 // test-merchant-ledger-storage.js; receipt-based trading conservation is checked
 // by test-merchant-trading.js and test-merchant-settlement.js.
@@ -48,6 +51,7 @@ const observedOfferVersion = require('./fixtures/trade-version');
 const REPO_DIR = require('path').join(__dirname, '..'); // the tests are in tests\, the repository is one folder up
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('./stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const RECIPES = process.env.RECIPES || path.join(REPO_DIR, 'game', 'data', 'recipes.json');
 const CR = String.fromCharCode(13);
@@ -91,7 +95,7 @@ function goldIn(pack) {
   pack without ever writing it, and pass tests the server would fail.
 */
 function fakeMp(store, extra) {
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       const row = store[id];
@@ -112,7 +116,7 @@ function fakeMp(store, extra) {
       return true;
     },
     lookupEspmRecordById: function () { return null; }
-  };
+  });
   for (const k in (extra || {})) { mp[k] = extra[k]; }
   return mp;
 }
@@ -427,6 +431,8 @@ const WRITERS = {
   'property/giveDeed': [1, 'one deed, DEED'],
   'property/giveNamed': [1, 'one named key or mold, KEY or MOLD'],
   'property/takeBlankMold': [1, 'only takes a mold away'],
+  'property/courtPour': [1, 'a court\'s gold into its coffer\'s chest (#9846): the gold is what fares, board fees and taxes took out of packs or sales first, counted in courtBook, and how much of it a chest was given is written on that chest in the same turn (test-scenario-courts.js)'],
+  'outer/moveGold': [1, 'gold between a group\'s coffer and a pack (#9838): the same count off one pile and onto the other, refused when the first holds less, both set in one mp.setInventoriesTogether or neither, so none is made (test-scenario-office.js)'],
   'spoils/purse': [1, 'THE MINT: forty gold a character, no more characters paid than the account has slots'],
   'trade/moveById': [1, 'moves a pile from one pack to the other, both packs in one bothPacks (section 4)'],
   'trade/saleById': [1, 'a company sale (#1393): the things out of the seller\'s pack and out of the world with the seller\'s share in, and the price less the worker\'s cut out of the worker\'s pack, which is never less than the share; both packs in one bothPacks (section 4)'],
@@ -522,7 +528,8 @@ for (const at of Object.keys(WRITERS)) {
   yes('packFirst\'s cuts only take: goldCut lowers one stack of gold, cutOne one furniture item, and the drop box\'s stack refuses gold',
     /e\.count -= amount;/.test(goldCut) && !/\+=|\+ amount/.test(goldCut) &&
     /e\.count = Number\(e\.count\) - 1;/.test(cutOne) && !/\+=|\+ 1/.test(cutOne) &&
-    /Number\(it\.baseId\) === GOLD_ID[^\n]*\n\s*return 'Your pack changed\. Nothing was put in the box\.'/.test(code));
+    /\nfunction stackAt\(entries, mark, count\) \{(?:(?!\n\})[\s\S])*Number\(it\.baseId\) === 0xF \|\|[^\n]*\{ continue; \}/.test(code) &&
+    /var at = stackAt\(list, mark, n\);\s*\n\s*if \(at < 0\) \{ return 'Your pack changed\. Nothing was put in the box\.'; \}/.test(bodyOf('property/boxLeave') || ''));
   /*
     And three cuts give. The first (#4258): giveCut, which payOwed hands packFirst, adds
     to a pack exactly the rows the register owes that profile, and nothing
@@ -565,17 +572,18 @@ for (const at of Object.keys(WRITERS)) {
     /if \(!right \|\| n\.delivered\)/.test(handLand) && /n\.down = n\.delivered;/.test(handLand));
   yes('merchant credit comes from durable finite stock or its debited purse, checked by the settlement and trading regressions',
     /nextPurse = npcBuys \? state\.purse - gold : state\.purse \+ gold/.test(code) &&
-    /credit = gold > 0 \? \[\{baseId:GOLD_BASE,count:gold\}\] : \[\]/.test(code) &&
+    /credit = gold > tax \? \[\{baseId:GOLD_BASE,count:gold - tax\}\] : \[\]/.test(code) &&
     /saved !== pending\.debitReceipt/.test(code) && /pending\.phase !== 'credit'/.test(code));
 }
 
 {
-  // Of all the writers, only two name gold: the mint that hands it out
-  // and a company sale. The fees and the fare once had their own (takeGold);
+  // Of all the writers, only these name gold: the mint that hands it out,
+  // a court's coffer and a company sale. The fees and the fare once had their own (takeGold);
   // they take through packFirst now. The ledger paying a letter's held pay back out
   // (#1374), and a company sale (#1393), which puts the seller's share in
   // and takes more than that out of the worker's pack in the same step,
-  // driven in section 4. A fifth one naming gold is a second mint until
+  // driven in section 4. A group's coffer (#9838) moves it between a chest and
+  // a pack, driven just below. A sixth one naming gold is a second mint until
   // somebody has read it.
 
   const namesGold = /\b(GOLD|GOLD_ID|goldId)\b|\b0x0*[fF]\b/;
@@ -589,9 +597,10 @@ for (const at of Object.keys(WRITERS)) {
   // moveById checks the existing offer for gold solely to select which
   // successful atomic sale counts in the private record. Its inventory math is unchanged.
   // The fees and the fare take through packFirst's goldCut (#4901, #5908), which writes no pack itself.
-  yes('of the writers, only purse and the two trade paths name gold' +
+  // A court's coffer is given the gold its register says it has and has not been given yet.
+  yes('of the writers, only purse, the two trade paths, a group\'s coffer and a court\'s name gold' +
       (naming.length ? ' (' + naming.join(', ') + ')' : ''),
-      naming.join(',') === 'spoils/purse,trade/moveById,trade/saleById');
+      naming.join(',') === 'outer/moveGold,property/courtPour,spoils/purse,trade/moveById,trade/saleById');
 }
 
 {
@@ -668,8 +677,8 @@ for (const at of Object.keys(WRITERS)) {
   const leave = bodyOf('property/boxLeave') || '';
   const landLeft = bodyOf('property/landBoxLeft') || '';
   yes('goldCut\'s seven callers take only the posting and delivery fees, the drop box deposit and its 20 gold item fee, and a fare',
-      cuts.slice().sort().join(',') === '20,cost,cost,cost,cost,n,n' &&
-      /goldCut\(20,/.test(leave) && /fee:\s*20/.test(leave) &&
+      cuts.slice().sort().join(',') === 'BOX_LEAVE_FEE,cost,cost,cost,cost,n,n' && /\bvar BOX_LEAVE_FEE = 20;/.test(code) &&
+      /goldCut\(BOX_LEAVE_FEE,/.test(leave) && /fee: BOX_LEAVE_FEE/.test(leave) &&
       /if \(row\.data\.fee\) funds\[hold\] = \(Number\(funds\[hold\]\) \|\| 0\) \+ row\.data\.fee;/.test(landLeft) &&
       /var n = Math\.floor\(Number\(amount\)\);\s*\n\s*if \(!\(n > 0\)/.test(code) &&
       /\bvar fee = isJob \? boardFee\(hold, 'job', JOB_FEE\) : boardFee\(hold, 'notice', NOTICE_FEE\);\s*\n\s*var cost = fee \+ \(wanted \? 0 : reward\);/.test(code) &&
@@ -978,6 +987,11 @@ function goldDescriptors(text) {
       !/addItem\(actor, GOLD_DESC/.test(sceneQuest) &&
       /if \(!keep\(actor, b, changes,eligible\)\)/.test(sceneQuest) &&
       /var GOLD_DESC = deps\.goldDesc;/.test(sceneQuest));
+  const events = lift('// ==== thornswood events register ====','// ==== end thornswood events register ====') || '';
+  yes('an event names gold as the dungeon reward\'s row, takes a host\'s before it holds it, and pays only what its register owes',
+      goldDescriptors(events).gold.length === 0 && /var GOLD = g\.__thornswoodDungeonLoot\.GOLD_DESC,/.test(events) &&
+      (events.match(/\{ item: GOLD, count: [^}]+\}/g) || []).join('|') === '{ item: GOLD, count: p.gold }|{ item: GOLD, count: -stake }' &&
+      /var stake = own \? 0 : /.test(events));
   yes('the testers\' two tables were found and set aside', !!outside);
   const inside = goldDescriptors(src);
   yes('and they do name gold, so /give gold works for a tester', inside.gold.length > 0);

@@ -161,7 +161,79 @@ const HALVES = { warrior: ['bulwark', 'berserker'], alchemist: ['blightbrewer', 
   smith: ['platewright', 'edgewright'], enchanter: ['bladebinder', 'wardweaver'], tailor: ['liverywright', 'haberdasher'],
   woodworker: ['charburner', 'woodwright'] };
 
-function copy(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
+/*
+  What JSON.parse(JSON.stringify(v)) gives, which is what the engine's
+  properties go through, made without writing and reading the text: a
+  scenario's days copy positions and inventories millions of times. Plain
+  arrays and objects only; anything else (a Date or anything with toJSON, a
+  class instance, a cycle) takes the text round trip itself.
+*/
+/*
+  The stand-in's timers, soonest first: a binary heap on (at, seq), so a step
+  of the clock finds the next timer without walking every live one. moved()
+  is for the front timer after its time was put later (an interval's next run).
+*/
+function timerQueue() {
+  const heap = [];
+  function before(a, b) { return a.at < b.at || (a.at === b.at && a.seq < b.seq); }
+  function swap(i, j) { const t = heap[i]; heap[i] = heap[j]; heap[j] = t; }
+  function down(i) {
+    for (;;) {
+      const l = 2 * i + 1, r = l + 1;
+      let m = i;
+      if (l < heap.length && before(heap[l], heap[m])) { m = l; }
+      if (r < heap.length && before(heap[r], heap[m])) { m = r; }
+      if (m === i) { return; }
+      swap(i, m); i = m;
+    }
+  }
+  return {
+    size: function () { return heap.length; },
+    peek: function () { return heap[0]; },
+    push: function (t) {
+      heap.push(t);
+      let i = heap.length - 1;
+      while (i > 0) { const p = (i - 1) >> 1; if (!before(heap[i], heap[p])) { break; } swap(i, p); i = p; }
+    },
+    pop: function () {
+      const last = heap.pop();
+      if (heap.length) { heap[0] = last; down(0); }
+    },
+    moved: function () { down(0); }
+  };
+}
+function copy(v) { return v === undefined ? undefined : jsonValue(v, 0); }
+function jsonValue(v, depth) {
+  switch (typeof v) {
+    case 'string': case 'boolean': return v;
+    case 'number': return Number.isFinite(v) ? (v === 0 ? 0 : v) : null;
+    case 'object': {
+      if (v === null) { return null; }
+      if (depth > 64) { return JSON.parse(JSON.stringify(v)); }
+      const proto = Object.getPrototypeOf(v);
+      if (proto === Array.prototype) {
+        const out = new Array(v.length);
+        for (let i = 0; i < v.length; i++) {
+          const x = v[i];
+          out[i] = (x === undefined || typeof x === 'function' || typeof x === 'symbol') ? null : jsonValue(x, depth + 1);
+        }
+        return out;
+      }
+      if ((proto === Object.prototype || proto === null) && typeof v.toJSON !== 'function') {
+        const out = {};
+        for (const k of Object.keys(v)) {
+          const x = v[k];
+          if (x === undefined || typeof x === 'function' || typeof x === 'symbol') { continue; }
+          if (k === '__proto__') { return JSON.parse(JSON.stringify(v)); }
+          out[k] = jsonValue(x, depth + 1);
+        }
+        return out;
+      }
+      return JSON.parse(JSON.stringify(v));
+    }
+    default: return JSON.parse(JSON.stringify(v));
+  }
+}
 
 /*
   The load order the server runs, as FormDesc reads it and as the server's
@@ -230,7 +302,7 @@ function world(opts) {
     makePass in site/server.js does.
   */
   const PASS_KEY = crypto.randomBytes(32).toString('base64');
-  const files = Object.assign({ 'private/door.json': { passKey: PASS_KEY } },
+  const files = Object.assign({ 'private/door.json': Object.assign({ passKey: PASS_KEY }, opts.site ? { site: 'https://site.invalid', key: 'door-key' } : {}) },
     STARTS_NPCS ? alphaLedgerFiles() : {}, opts.files || {});
   for (const f in files) {
     const p = path.join(dir, f);
@@ -1006,7 +1078,8 @@ function world(opts) {
       const priv = path.resolve(dir, settings.privDir || 'private');
       fs.mkdirSync(priv, { recursive: true });
       const marker = path.join(priv, name + '-ledger.initialized');
-      if (!fs.existsSync(marker)) { fs.writeFileSync(marker, '1'); }
+      // Once: made only where there is none, in one step.
+      try { fs.writeFileSync(marker, '1', { flag: 'wx' }); } catch (e) { if (e.code !== 'EEXIST') { throw e; } }
       fs.writeFileSync(path.join(priv, name + '-ledger.json.tmp'), bytes);
       fs.renameSync(path.join(priv, name + '-ledger.json.tmp'), path.join(priv, name + '-ledger.json'));
       return true;
@@ -1133,6 +1206,10 @@ function world(opts) {
     getActorPos: function (a) { const r = store.get(a >>> 0); return r ? copy(r.pos) : [0, 0, 0]; },
     getActorCellOrWorld: function (a) { const r = store.get(a >>> 0); return r ? r.worldOrCellDesc : ''; },
     getActorName: function (a) { const r = store.get(a >>> 0); return r && r.appearance ? r.appearance.name : ''; },
+    // ScampServer::GetAllForms: the forms of one file (0xff: the ones the server made), as a Uint32Array.
+    getAllForms: function (modIndex) {
+      return Uint32Array.from(Array.from(store.keys()).filter(function (id) { return id >>> 24 === modIndex; }));
+    },
     getNeighborsByPosition: function (cell, pos) {
       /*
         What WorldState::GetNeighborsByPosition hands back: the forms around
@@ -1289,25 +1366,33 @@ function world(opts) {
     if (n) { noticesTold.set(key, n.seq); }
     return 'accepted';
   }
-  function answer(cb, result) {
-    if (typeof cb !== 'function') { return; }
+  function answer(cb, result) { if (typeof cb === 'function') { answerWith(cb, { result: result }); } }
+  function answerWith(cb, doc) {
     const h = {};
     const res = { statusCode: 200, headers: {}, on: function (ev, fn) { h[ev] = fn; return res; }, setEncoding: function () { }, resume: function () { } };
     cb(res);
-    if (h.data) { h.data(JSON.stringify({ result: result })); }
+    if (h.data) { h.data(JSON.stringify(doc)); }
     if (h.end) { h.end(); }
   }
   function fakeHttp() {
     function request(o, cb) {
       if (typeof o === 'string') { o = new URL(o); }
+      let failed = null;
       const r = {
-        on: function () { return r; }, setTimeout: function () { return r; }, destroy: function () { }, write: function () { },
+        on: function (ev, fn) { if (ev === 'error') { failed = fn; } return r; }, setTimeout: function () { return r; }, destroy: function () { }, write: function () { },
         end: function (body) {
           const where = String((o && o.path) || (o && o.pathname) || '');
           if (where === '/say' && body) { try { w.said.push(JSON.parse(body)); } catch (e) { } }
           else if (where === '/say-targeted' && body) { answer(cb, targeted(body)); }
           else if (body && String((o && o.method) || '').toUpperCase() === 'POST') {
             try { w.toVoice.push({ path: where, body: JSON.parse(body), at: clock }); } catch (e) { }
+          }
+          // The site, when the scenario has one (opts.site): its answer to this path, or null while it is down.
+          if (opts.site && typeof cb === 'function' && String((o && o.hostname) || '') === 'site.invalid') {
+            const doc = opts.site(where, body ? JSON.parse(body) : null);
+            if (doc) { answerWith(cb, doc); }
+            else if (failed) { failed(new Error('the site is down')); }
+            return;
           }
           if (where.indexOf('/commands') === 0 && typeof cb === 'function') {
             const list = waiting.splice(0);
@@ -1321,7 +1406,14 @@ function world(opts) {
       };
       return r;
     }
-    return { request: request, get: request, createServer: function () { return { listen: function () { }, on: function () { }, close: function () { } }; } };
+    // get(url, options, cb), the form the door reads its list with, sends itself.
+    function get(o, options, cb) {
+      if (typeof cb !== 'function') { return request(o, options); }
+      const r = request(o, cb);
+      r.end();
+      return r;
+    }
+    return { request: request, get: get, createServer: function () { return { listen: function () { }, on: function () { }, close: function () { } }; } };
   }
   const HTTP = fakeHttp();
   function fakeRequire(name) {
@@ -1361,11 +1453,19 @@ function world(opts) {
     }
     // Keep only live timers. Long scenarios run days of game time and a
     // completed HTTP deadline should cost nothing in each later clock step.
+    // The set says which are live; the queue says which is due first, by
+    // time and then by the order they were made, as Node runs two timers due
+    // at the same moment. A cleared timer leaves the queue when it reaches
+    // the front.
     const timers = new Set();
+    const queue = timerQueue();
+    let timersMade = 0;
     function register(t) {
       t.unref = function () { return t; };
       t.ref = t.unref;
+      t.seq = timersMade++;
       timers.add(t);
+      queue.push(t);
       return t;
     }
     function clear(t) { timers.delete(t); }
@@ -1396,7 +1496,7 @@ function world(opts) {
     */
     vm.runInContext('Math.__standInRandom = Math.random; Math.random = function () {' +
       ' var d = globalThis.__standInDice; return typeof d === "number" ? d : Math.__standInRandom(); };', box);
-    proc = { box: box, timers: timers, err: null };
+    proc = { box: box, timers: timers, queue: queue, err: null };
     made = new Set();
     madeNeighbors = new Set();
     propertyDefinitions = new Map();
@@ -1436,11 +1536,10 @@ function world(opts) {
   w.run = function (ms) {
     const end = clock + (ms || 0);
     for (;;) {
-      let next = null;
       const timers = proc.timers;
-      for (const timer of timers) {
-        if (!next || timer.at < next.at) { next = timer; }
-      }
+      const queue = proc.queue;
+      while (queue.size() && !timers.has(queue.peek())) { queue.pop(); }
+      const next = queue.size() ? queue.peek() : null;
       // The launchers renew their passes every minute and the front plugin sends them on.
       if (passAt <= end && (!next || passAt <= next.at)) {
         clock = Math.max(clock, passAt);
@@ -1467,7 +1566,7 @@ function world(opts) {
       }
       if (!next || next.at > end) { break; }
       clock = Math.max(clock, next.at);
-      if (next.every) { next.at += next.every; } else { timers.delete(next); }
+      if (next.every) { next.at += next.every; queue.moved(); } else { timers.delete(next); queue.pop(); }
       try { next.fn(); } catch (e) { w.threw.push(e && e.stack ? e.stack.split('\n').slice(0, 2).join(' ') : String(e)); }
     }
     clock = end;
@@ -1745,6 +1844,8 @@ function world(opts) {
     if (allowed) {
       moved = name === 'onPutItem' ? moveItems(actorId, ref, baseId, count, stackName) : moveItems(ref, actorId, baseId, count, stackName);
       if (!moved) { fault(name + ' allowed ' + count + ' of ' + baseId.toString(16) + ' that was not there'); }
+      // The engine says so once the take is done (TakeItemEvent.cpp, OnFireSuccess).
+      if (moved && name === 'onTakeItem') { fire('onLootTaken', [actorId, ref, baseId, count]); }
     }
     return { sent: true, allowed: allowed, moved: moved };
   }

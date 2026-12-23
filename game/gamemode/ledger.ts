@@ -182,6 +182,11 @@
   function trade(kind, a, b, aGave, bGave) {
     if (['trade', 'sale'].indexOf(kind) < 0) { return null; }
     var ga = Math.max(0, Number(aGave && aGave.gold) || 0), gb = Math.max(0, Number(bGave && bGave.gold) || 0);
+    var purse = g.__thornswoodPurse;
+    if (purse) {
+      purse.done(a, kind === 'sale' ? 'Sale' : 'Trade', nameOf(b));
+      purse.done(b, kind === 'sale' ? 'Sale' : 'Trade', nameOf(a));
+    }
     var row = add({ kind: kind, from: person(a), to: person(b),
                     gold: ga, things: thingsOf(aGave && aGave.items),
                     backGold: gb, backThings: thingsOf(bGave && bGave.items),
@@ -215,6 +220,12 @@
       : owner ? 'the body of ' + (owner.name || 'somebody')
       : '0x' + src.toString(16) + (base ? ' (' + base + ')' : '');
     var row;
+    // The engine asks before it moves gold, and tells of a pickup after.
+    var purse = g.__thornswoodPurse;
+    if (purse && me) {
+      if (how === 'pickup') { purse.done(actorId, 'Picked up', ''); }
+      else { purse.about(actorId, how === 'take' ? 'Taken' : how === 'put' ? 'Put away' : 'Dropped', owner ? owner.name : ''); }
+    }
     if (how === 'take') {
       var stashed = !owner && me && state.putBy[src] === me.pid;
       row = add({ kind: 'take', from: owner, to: me, gold: n, things: [], source: source,
@@ -258,6 +269,26 @@
     return add({ kind: 'takeback', from: person(actorId), to: null, gold: isGold ? n : 0,
                  things: isGold ? [] : [{ n: String(record || ''), desc: String(record || ''), c: n }],
                  source: 'staff' + (byName ? ': ' + byName : ''), where: cellOf(actorId), flagged: false });
+  }
+
+  /*
+    What staff put in a guild trader or took out of it (Patrick, round four,
+    U20: "Made new, in the trade log"). where says which trader. gold is how
+    much went in, or, under zero, came out; moved is [{ baseId, name, count }]
+    the same way. What went in and what came out are a row each.
+  */
+  function trader(actorId, where, gold, moved) {
+    [1, -1].forEach(function (way) {
+      var coins = Math.max(0, (Number(gold) || 0) * way);
+      var things = thingsOf((moved || []).map(function (m) { return { id: m.baseId, n: m.name, c: m.count * way }; }));
+      if (!coins && !things.length) { return; }
+      var row = add({ kind: 'staff', from: person(actorId), to: null, gold: coins, things: things,
+                      source: (way > 0 ? 'Put in the ' : 'Taken out of the ') + where, where: cellOf(actorId), flagged: coins >= flagFrom });
+      if (row.flagged) {
+        sayFlag(row, who(row.from) + (way > 0 ? ' put ' + goldWords(coins) + ' in the ' : ' took ' + goldWords(coins) + ' out of the ') + where +
+          '\'s purse. It is on the hub\'s Gold and trades page.');
+      }
+    });
   }
 
   /* To the site: door.json names it and the key, the dev server's with /dev. */
@@ -325,7 +356,7 @@
   g.__thornswoodLedgerPush = setInterval(push, EVERY_MS);
 
   readFlag();
-  g.__thornswoodLedger = { trade: trade, gold: gold, takeBack: takeBack, push: push, flagFrom: function () { return flagFrom; }, setFlagFrom: setFlagFrom, EVERY_MS: EVERY_MS,
+  g.__thornswoodLedger = { trade: trade, gold: gold, takeBack: takeBack, trader: trader, push: push, flagFrom: function () { return flagFrom; }, setFlagFrom: setFlagFrom, EVERY_MS: EVERY_MS,
                            pending: function () { return state.rows.length; } };
   llog('ready: trades and gold moves go to the site every', EVERY_MS / 1000, 's, and', flagFrom, 'gold or more is flagged');
 })();
