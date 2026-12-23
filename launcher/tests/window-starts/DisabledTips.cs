@@ -87,21 +87,37 @@ namespace Thornswood.Tests
             Check("every control in the install window shows its tooltip when greyed", () =>
             {
                 if (installType == null) throw new InvalidOperationException("there is no Thornswood.InstallWindow");
-                Window w;
-                try { w = (Window)Activator.CreateInstance(installType, true); }
-                catch (TargetInvocationException e) { ExceptionDispatchInfo.Capture(e.InnerException).Throw(); throw; }
+                // The window is given its inputs, as the setup handoff check
+                // gives them (SetupHandoff.cs), with no Steam copy of Skyrim,
+                // so Install is greyed for the same reason on every PC. Made
+                // with no inputs it reads this PC's Steam, and on a PC whose
+                // Steam has Skyrim its first page has Install on (#10024).
+                Type choiceType = typeof(App).Assembly.GetType("Thornswood.InstallChoice", false) ?? throw new InvalidOperationException("there is no Thornswood.InstallChoice");
+                Type lookType = typeof(App).Assembly.GetType("Thornswood.SystemLook", false) ?? throw new InvalidOperationException("there is no Thornswood.SystemLook");
+                var make = installType.GetConstructor(Any, null, new[] { lookType, choiceType, typeof(string), typeof(Func<string, long>) }, null)
+                    ?? throw new InvalidOperationException("InstallWindow takes no setup inputs");
+                string scratch = System.IO.Directory.CreateTempSubdirectory("ts-4708-").FullName;
+                Window w = null;
                 try
                 {
+                    object choice = Activator.CreateInstance(choiceType, true);
+                    choiceType.GetField("Root").SetValue(choice, System.IO.Path.Combine(scratch, "Thornswood"));
+                    try { w = (Window)make.Invoke(new[] { Activator.CreateInstance(lookType, true), choice, System.IO.Path.Combine(scratch, "install-root.txt"), (Func<string, long>)(_ => long.MaxValue) }); }
+                    catch (TargetInvocationException e) { ExceptionDispatchInfo.Capture(e.InnerException).Throw(); throw; }
                     w.Show();
                     Settle(w);
                     Every(w, "the install window");
-                    // Install is greyed until every box is ticked: with a
-                    // tooltip, hovering it shows it.
+                    // Install is greyed while Steam's copy of Skyrim is not
+                    // found: with a tooltip, hovering it shows it.
                     var go = installType.GetField("btnGo", Any)?.GetValue(w) as Button ?? throw new InvalidOperationException("InstallWindow has no btnGo");
-                    if (go.IsEnabled) throw new InvalidOperationException("Install is on before any box is ticked");
+                    if (go.IsEnabled) throw new InvalidOperationException("Install is on with no Steam copy of Skyrim");
                     Hover(w, go, "a reason it is greyed");
                 }
-                finally { w.Close(); }
+                finally
+                {
+                    w?.Close();
+                    System.IO.Directory.Delete(scratch, true);
+                }
             });
 
             Check("a window the launcher makes in code shows a greyed control's tooltip too", () =>

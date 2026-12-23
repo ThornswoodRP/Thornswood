@@ -93,8 +93,8 @@ const chars = require('./characters');
 const { takeWipeRequests } = require('./wipes');
 const yourSettings = require('./your-settings');
 const { SETTINGS } = yourSettings;
-const { errorPage, feedLaunchers, getWithToken, handCode, makePass, makeTicket, notAllowedPage,
-  notFoundPage, PASS_MS, passLoginKey, plainPage, readTicket, takeHandCode, versionCompare,
+const { errorPage, feedLaunchers, getWithToken, handCode, makePass, makeTicket, makeVideoCode, notAllowedPage,
+  notFoundPage, PASS_MS, passLoginKey, plainPage, readTicket, readVideoCode, takeHandCode, versionCompare,
   versionParts, wantsHtml } = require('./passes');
 
 // ------------------------------------------------------------------ serve --
@@ -1911,7 +1911,7 @@ async function handle(req, res) {
     all, so it could not show one either.
 
     A name on gallery-pending.json therefore goes through galleryStaff, the one
-    gate the six staff doors already share, rather than a second check written
+    gate the seven staff doors already share, rather than a second check written
     here that would drift from them: st.dev, so being allowed into the game
     (st.play) is not enough. Everything else in uploads is the member cookie
     exactly as before, and an approved shot leaves the queue and is public at
@@ -1919,7 +1919,29 @@ async function handle(req, res) {
   */
   const up = p.match(/^\/up\/([A-Za-z0-9._ -]+)$/);
   if (up && req.method === 'GET') {
-    if (!w.member) {
+    /* A waiting video is opened with its own code (#9903), never the
+       sign-in: a video element cannot send the Authorization header, so a
+       ticket here would be in the address. ?ticket= on a video is refused
+       outright, so no launcher can go back to putting it there. A picture
+       still reads ?ticket= until every launcher on Main sends the header
+       (#7023, #4701). */
+    const upVideo = String(KIND[path.extname(up[1]).toLowerCase()] || '').startsWith('video/');
+    if (upVideo && url.searchParams.has('ticket')) {
+      return errorAnswer(req, res, 400, 'a video is opened with its code, not the sign-in',
+        undefined, ['Open the video from the launcher again.']);
+    }
+    const upCode = url.searchParams.get('code');
+    if (!w.member && upCode !== null) {
+      // The code is the whole door: it was handed to staff for this file
+      // alone, and the file must still be waiting.
+      if (!readVideoCode(upCode, up[1])) {
+        return errorAnswer(req, res, 403, 'that video code is for another file or has run out',
+          undefined, ['Open the video from the launcher again.']);
+      }
+      if (!jsonFile(GPENDING, []).some((x) => String(x.name) === up[1])) {
+        return errorAnswer(req, res, 404, 'no such file');
+      }
+    } else if (!w.member) {
       // Nobody who has offered neither a staff cookie nor a ticket is told
       // anything new: they get the 'sign in first' every other name gets,
       // whether that name is in the queue or not.
@@ -2238,13 +2260,31 @@ async function handle(req, res) {
   // The queue, for staff (access.dev) to look through. Never public, so it is
   // its own door rather than a field on /api/public. galleryStaff takes the hub
   // cookie or a launcher ticket for a staff account; everything below it does
-  // the same, so the six staff doors have one gate between them.
+  // the same, so the seven staff doors have one gate between them.
   if (p === '/api/gallery/pending' && req.method === 'GET') {
     const gs = await galleryStaff(req, url, w);
     if (!gs.ok) return sendJson(res, gs.code, gs.body);
     // A submission past PENDING_DAYS is not offered while it waits for the
     // sweep to delete it (#2353).
     return sendJson(res, 200, { pending: stalePending(jsonFile(GPENDING, []), Date.now()).left });
+  }
+
+  /* The code that opens one waiting video at /up/<name>?code= (#9903). Staff
+     only, the same gate as the queue, and the sign-in in the Authorization
+     header only: this door exists to keep it out of an address. */
+  if (p === '/api/gallery/video-code' && req.method === 'POST') {
+    if (url.searchParams.has('ticket')) return sendJson(res, 400, { error: 'Send the ticket in the Authorization header.' });
+    const gs = await galleryStaff(req, url, w);
+    if (!gs.ok) return sendJson(res, gs.code, gs.body);
+    let o = {};
+    try { o = await bodyObject(req, 8192); } catch (e) { passBodyFailure(e); }
+    const name = String(o.name || '');
+    const video = /^[A-Za-z0-9._ -]+$/.test(name) &&
+      String(KIND[path.extname(name).toLowerCase()] || '').startsWith('video/');
+    if (!video || uploadRemoved(name) || !jsonFile(GPENDING, []).some((x) => String(x.name) === name)) {
+      return sendJson(res, 404, { error: 'That video is not waiting in the gallery queue. Refresh Gallery and try again.' });
+    }
+    return sendJson(res, 200, { code: makeVideoCode(name) });
   }
 
   // Approve: take it off the queue and put it on the public list. Idempotent,
@@ -3390,7 +3430,7 @@ async function handle(req, res) {
                   'September. The address form goes once no door says this.');
     }
     const linked = jsonFile(LINKED, {});
-    const out = { profiles: [], devProfiles: [], adminProfiles: [], offices: {}, jarlClash: [], staffRoleProfiles: [], businessOwnerProfiles: [], factionLeaderProfiles: {}, factionLeaderClash: [], devRoleProfiles: [], companyProfiles: [], priorityProfiles: [], frontProfiles: [], people: [], staffRoleNames: staffRoleCatalog(cfg.access), lookupFailed: false, lookupFailedWhy: '', failedProfiles: [], at: Date.now() };
+    const out = { profiles: [], devProfiles: [], adminProfiles: [], offices: {}, jarlClash: [], staffRoleProfiles: [], businessOwnerProfiles: [], factionLeaderProfiles: {}, factionLeaderClash: [], factionProfiles: {}, devRoleProfiles: [], companyProfiles: [], priorityProfiles: [], frontProfiles: [], people: [], staffRoleNames: staffRoleCatalog(cfg.access), lookupFailed: false, lookupFailedWhy: '', failedProfiles: [], at: Date.now() };
     const seen = new Set();
     const seenDev = new Set();
     const seenAdmin = new Set();
@@ -3460,6 +3500,12 @@ async function handle(req, res) {
         if (!leaderAccounts.has(role)) leaderAccounts.set(role, new Map());
         leaderAccounts.get(role).set(String(d), profiles);
       }
+      // The factions the account is in, by any of its roles (#8110): the
+      // tier 5 dungeons only a faction may fight for, and the base it keeps.
+      for (const f of (st.factions || [])) {
+        if (!out.factionProfiles[f]) out.factionProfiles[f] = [];
+        for (const n of profiles) if (out.factionProfiles[f].indexOf(n) < 0) out.factionProfiles[f].push(n);
+      }
       if (st.devRole) {
         for (const n of profiles) if (!seenDevRole.has(n)) { seenDevRole.add(n); out.devRoleProfiles.push(n); }
       }
@@ -3524,6 +3570,7 @@ async function handle(req, res) {
       if (Array.isArray(out.people)) out.people = [];
       out.offices = {};
       out.factionLeaderProfiles = {};
+      out.factionProfiles = {};
     }
     const dead = new Set(out.pk);
     if (dead.size) {
@@ -3535,6 +3582,10 @@ async function handle(req, res) {
       for (const role of Object.keys(out.factionLeaderProfiles)) {
         out.factionLeaderProfiles[role] = out.factionLeaderProfiles[role].filter((n) => !dead.has(Number(n)));
         if (!out.factionLeaderProfiles[role].length) delete out.factionLeaderProfiles[role];
+      }
+      for (const f of Object.keys(out.factionProfiles)) {
+        out.factionProfiles[f] = out.factionProfiles[f].filter((n) => !dead.has(Number(n)));
+        if (!out.factionProfiles[f].length) delete out.factionProfiles[f];
       }
     }
     const barred = new Set();
@@ -3553,6 +3604,10 @@ async function handle(req, res) {
       for (const role of Object.keys(out.factionLeaderProfiles)) {
         out.factionLeaderProfiles[role] = out.factionLeaderProfiles[role].filter((n) => !barred.has(Number(n)));
         if (!out.factionLeaderProfiles[role].length) delete out.factionLeaderProfiles[role];
+      }
+      for (const f of Object.keys(out.factionProfiles)) {
+        out.factionProfiles[f] = out.factionProfiles[f].filter((n) => !barred.has(Number(n)));
+        if (!out.factionProfiles[f].length) delete out.factionProfiles[f];
       }
       out.people = out.people.map((p) => Object.assign({}, p, { profiles: p.profiles.filter((n) => !barred.has(Number(n))) }))
         .filter((p) => p.profiles.length);

@@ -61,6 +61,8 @@ const ADMIN = 1, STAFF = 2, NOBODY = 3, UNPROVEN = 4;
 const ACTOR = { 1: 0xff000001, 2: 0xff000002, 3: 0xff000003 };
 
 /* The three blocks on one pretend server: a fake mp, a files map, the chat block's roles. */
+// The spots' own numbers, as fishing.ts holds them.
+const FISHING_TUNING = /^const FISHING_TUNING = (\{[\s\S]*?^\});$/m.exec(gm)[1];
 function rig(files, journalSettings, fishingSettings) {
   files = files || {};
   const props = {};
@@ -78,6 +80,7 @@ function rig(files, journalSettings, fishingSettings) {
   box.__thornswoodHurt = { HURT:{bleed:{open:2}}, EXPOSED:{food:{raw:.4}}, DISEASE:{food:{lasts:30}}, MEAL_GUARD:{cooked:{mult:.5,min:20}} };
   if(fishingSettings){
     box.__thornswoodFishingRules={cooldownMs:{novice:600000,advanced:1800000,expert:3600000,master:14400000},yieldByStep:[[1,1],[1,2],[1,3],[2,4]]};
+    box.__thornswoodFishingTuning=vm.runInNewContext('('+FISHING_TUNING+')');
     box.__thornswoodHangingGameRules=JSON.parse(JSON.stringify(box.__thornswoodFishingRules));
     box.__thornswoodMiningRules={depositSize:20,renew:{'iron ore':15}};
     box.__thornswoodWoodcuttingRules={perSplit:2};
@@ -131,13 +134,29 @@ function rig(files, journalSettings, fishingSettings) {
 }
 const fishingRig=rig({},false,true), fishMenu=fishingRig.M;
 yes('staff Fishing tab exposes the actual live resource tuning',fishMenu.tabsFor(STAFF).some(t=>t.key==='fishing'&&t.ready)&&
-  fishMenu.viewFor(STAFF).pages.fishing.fields.length===12&&!fishMenu.tabsFor(NOBODY).some(t=>t.key==='fishing'));
+  fishMenu.viewFor(STAFF).pages.fishing.fields.length===21&&!fishMenu.tabsFor(NOBODY).some(t=>t.key==='fishing'));
 fishMenu.command(['save','fishing',fishMenu.state.session,'0','renew.novice=90','yield.novice.max=3'],
   STAFF,ACTOR[STAFF],'Name2');
 yes('fishing rules change the actual world cooldown and ordinary catch',fishingRig.box.__thornswoodFishingRules.cooldownMs.novice===90000&&fishingRig.box.__thornswoodFishingRules.yieldByStep[0][1]===3);
 fishMenu.command(['save','fishing',fishMenu.state.session,'1','yield.novice.min=4'],STAFF,ACTOR[STAFF],'Name2');
 yes('minimum catch cannot exceed the currently saved maximum',fishMenu.state.revision===1&&fishingRig.box.__thornswoodFishingRules.yieldByStep[0][0]===1);
 const fishReload=rig(fishingRig.files,false,true);
+{
+  const spots = rig({}, false, true), own = JSON.stringify(spots.box.__thornswoodFishingTuning);
+  const say = (rev, ...pairs) => spots.M.command(['save', 'fishing', spots.M.state.session, String(rev)].concat(pairs), STAFF, ACTOR[STAFF], 'Name2');
+  const T = () => spots.box.__thornswoodFishingTuning;
+  yes('opening the page leaves the spots on their own numbers', own === JSON.stringify(vm.runInNewContext('(' + FISHING_TUNING + ')')));
+  say(0, 'spot.catches=8', 'spot.renew=30', 'rare.chance=12', 'rare.fine=6', 'double=40', 'bite.min=2', 'bite.max=5');
+  yes('a save sets what the next cast reads', T().catches === 8 && T().renewMs === 1800000 && T().rareChance === 12 &&
+    T().poleRare[2] === 6 && T().doubleChance === 40 && T().biteMinMs === 2000 && T().biteMaxMs === 5000);
+  say(1, 'bite.min=6');
+  yes('the shortest wait cannot be longer than the longest', spots.M.state.revision === 1 && T().biteMinMs === 2000);
+  yes('the gold fishing makes is not on the page', !spots.M.viewFor(STAFF).pages.fishing.fields.some((f) => /gold|chest/i.test(f.key + f.label)));
+  const again = rig(spots.files, false, true);
+  yes('the spots keep the saved numbers after a restart', again.box.__thornswoodFishingTuning.catches === 8);
+  again.M.command(['reset', 'fishing', again.M.state.session, '1'], STAFF, ACTOR[STAFF], 'Name2');
+  yes('and Reset gives them their own back', JSON.stringify(again.box.__thornswoodFishingTuning) === own);
+}
 yes('fishing rules persist across a server reload',fishReload.box.__thornswoodFishingRules.cooldownMs.novice===90000);
 fishReload.M.command(['reset','fishing',fishReload.M.state.session,'1'],STAFF,ACTOR[STAFF],'Name2');
 yes('Reset restores the original fishing rules',fishReload.box.__thornswoodFishingRules.cooldownMs.novice===600000);
@@ -412,8 +431,8 @@ function menuPage() {
   p.doc.querySelectorAll('button').find((n) => n.textContent === 'Save').click();
   yes('M12 a value out of range is said on the page and nothing is sent', p.sent.length === sentWas);
   p.tab('fishing');
-  yes('M13 the Fishing tab says it waits for the fishing part, with nothing to type',
-    /fishing part of the port/.test(p.doc.querySelector('.body').textContent) &&
+  yes('M13 the Fishing tab says when the server has no fishing rules, with nothing to type',
+    /no fishing rules to set/.test(p.doc.querySelector('.body').textContent) &&
     p.doc.querySelectorAll('input').filter((n) => n.getAttribute('type') === 'number').length === 0);
 }
 if (r0) {

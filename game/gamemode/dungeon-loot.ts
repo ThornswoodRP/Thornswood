@@ -9,18 +9,18 @@
   which is the same rest the population catalogue uses: 30, 45, 60 and 90
   minutes.
 
-  Spell tomes are in the pile on purpose. Anybody who is not a mage learns
-  from a tome, and only a novice spell, and only after a master has
+  Spell tomes are in the end chest's pile on purpose. Anybody who is not
+  a mage learns from a tome, and only a novice spell, and only after a master has
   apprenticed them. A tome they cannot read stays in the pack. The three
   gates are not changed here. Odin's tomes are in the pile with the base
   game's, each by its tome's level (Patrick's page, 20 December 2026,
   #9612), the same ones game/data/mod-tomes.json has written at the
   writing desk.
 
-  A short list is dungeon exclusive. It is not in the ordinary pile.
-  Ordinary weapons and armour are in that pile too. Camps are not on the
-  chest table. They have no tier. A camp enemy carries a little on the
-  body. Any other dead body can be searched, and anything good on it is
+  A short list is dungeon exclusive. Like the tomes, a chest pays it only
+  at the end of a place (#8613), where its one piece of ordinary gear is too
+  (PILES). Camps are not on the chest table. They have no tier. A camp
+  enemy carries a little on the body. Any other dead body can be searched, and anything good on it is
   rare.
 
   A mine is on the chest table only when the population catalogue gives
@@ -68,11 +68,12 @@
     tier 4 stepped up from tier 3, the end chest's 100 to 250 gold is the
     tier 5 span it had before, and its gear is high quality (orcish to
     glass and ebony).
-    What the tables do not say keeps Patrick's earlier rules: a tome and a
-    burial piece keep their chances by tier, and the end chest holds one of
-    them for certain (#510), which already gives tier 4 more than the
-    designer's 1 in 5 rare piece, so that is not rolled again; a tier 5 end
-    chest rolls the burial piece a second time, as it did.
+    A tome and a burial piece come from the end chest alone (#8613): the
+    tables keep the equipment for the final chest and name spell tomes and
+    faction weapons as its rare piece. The end chest rolls both at its tier's
+    chances and holds one of them for certain (#510), which already gives
+    tier 4 more than the designer's 1 in 5 rare piece, so that is not rolled
+    again; a tier 5 end chest rolls the burial piece a second time, as it did.
   */
   var PILES = {
     1: { urn: { gold: [1, 2], items: [1, 2] }, chest: { gold: [2, 5], items: [1, 3] },
@@ -943,10 +944,9 @@
   }
 
   /*
-    Boss chests use the higher reward tier, but the place has to be at least
-    tier 3 for a tome. A boss still gives a burial piece when its rolls
-    produce neither type of special loot. A tier 5 boss rolls the burial
-    piece a second time.
+    The end chest's special loot (rollPile): the place has to be at least
+    tier 3 for a tome, and a burial piece comes when its rolls give neither.
+    A tier 5 end chest rolls the burial piece a second time.
   */
   function addTome(items, tier, rng) {
     var rank = pickWeighted(RANK_WEIGHT[tier].map(function (row) {
@@ -1031,13 +1031,15 @@
       var piece = gear[Math.floor(rng() * gear.length)];
       items.push({ desc: piece.desc, name: piece.name, plural: piece.plural, count: 1, exclusive: false });
     }
-    // The tome and the burial piece keep their chances, and an end chest
-    // holds one of them for certain (#510); the designer's tables leave
-    // both out, and the sure one is more than their tier 4 rare chance.
-    var tome = rng() < TOME_CHANCE[tier] ? addTome(items, tier, rng) : false;
-    var burial = rng() < EXCL_CHANCE[tier] ? addExclusive(items, tier, rng) : false;
-    if (kind === 'end' && tier === TOP_TIER && rng() < EXCL_CHANCE[tier]) burial = addExclusive(items, tier, rng) || burial;
-    if (kind === 'end' && !tome && !burial) addExclusive(items, tier, rng);
+    // The end chest alone rolls for a tome and a burial piece (#8613), and
+    // holds one of them for certain (#510). An urn and an ordinary chest hold
+    // only what their pile above gives.
+    if (kind === 'end') {
+      var tome = rng() < TOME_CHANCE[tier] ? addTome(items, tier, rng) : false;
+      var burial = rng() < EXCL_CHANCE[tier] ? addExclusive(items, tier, rng) : false;
+      if (tier === TOP_TIER && rng() < EXCL_CHANCE[tier]) burial = addExclusive(items, tier, rng) || burial;
+      if (!tome && !burial) addExclusive(items, tier, rng);
+    }
     return { tier: tier, gold: gold, items: mergeItems(items) };
   }
 
@@ -1503,6 +1505,9 @@
     if(managed && managed.status==='cooldown')return null;
     var tier=managed&&managed.runId?managed.tier:tierOf(cell);
     if (!tier) return null;
+    // A resting dungeon is a plain cave: its chests pay nothing (#9570, dungeon-rest.ts).
+    var resting=g.__thornswoodDungeonRest;
+    if (!managed && resting && resting.isActive && !resting.isActive(cell)) return null;
     var baseDesc = '';
     try { baseDesc = String(mp.get(refrId, 'baseDesc') || ''); } catch (e2) { return null; }
     var baseId = 0;
@@ -1518,8 +1523,24 @@
       var bandit = mp.getNpcAIState(banditId);
       if (!bandit || bandit.isDead !== true) return null;
     } else if (!isLootContainer(baseName)) return null;
+    /*
+      Dungeon work from the guild (#8108, dungeon-quests.ts): an end chest
+      whose boss is down is what that work asks for, whether or not the chest
+      pays this press (its rest is the chest's, not the work's).
+    */
+    if (BOSS_WORD.test(baseName) && !(tier >= 2 && bossStanding(cell))) {
+      try {
+        var questsHere = g.__thornswoodDungeonQuests;
+        if (questsHere && questsHere.endChest) questsHere.endChest(actorId, cell);
+      } catch (eQuest) { console.log('[dungeon] the work at this end chest could not be marked: ' + eQuest); }
+    }
     var now = Date.now();
     var prior = ledger.entries[reference], last = prior ? prior.at : 0;
+    // A cleared Legend's chests do not fill again (#8112, legends.ts): one
+    // that rolled after the clear rests for ever, with what is left of it.
+    var legends = g.__thornswoodLegends;
+    var clearedAt = legends && legends.clearedAt ? legends.clearedAt(cell) : 0;
+    var spentForGood = !!(clearedAt && last && last >= clearedAt);
     var wait = RETURN_MIN[tier] * 60000;
     var word = cabinReward ? 'cupboard' : 'chest';
     var boss = BOSS_WORD.test(baseName);
@@ -1535,8 +1556,12 @@
       try { say(actorId, SPENT_LINE); } catch (eSpent) { /* nothing was shown either way */ }
       return null;
     }
-    if (last && (now - last) < wait) {
+    if (last && ((now - last) < wait || spentForGood)) {
       var left = leftOf(prior);
+      if (isEmpty(left) && spentForGood) {
+        try { say(actorId, 'This ' + word + ' is empty, and it will not fill again: this Legend was cleared.'); } catch (eGone) { /* nothing was shown either way */ }
+        return null;
+      }
       if (isEmpty(left)) {
         // A resting chest says so, so that it is never taken for one that
         // pays nothing (#8606): what it held was taken.
@@ -1585,13 +1610,15 @@
       if (held && held.kind === 'unique' && !(held.actor > 0)) delete next.entries[uniqueKey(d)];
     });
     next.entries[reference]={at:now,actor:actorId,tier:rolled.tier,gold:rolled.gold,items:rolled.items,
-      left:{gold:rolled.gold,items:JSON.parse(JSON.stringify(rolled.items))},takers:[]};
+      left:{gold:rolled.gold,items:JSON.parse(JSON.stringify(rolled.items))},takers:[],cell:cell.toLowerCase()};
     // Made, and nobody holds it until somebody takes it (actor 0).
     if (unique) next.entries[uniqueKey(unique.desc)] = { kind: 'unique', actor: 0, at: now, place: String(cell).toLowerCase() };
     // Reserve durably before anybody can take from it. The ledger is the
     // only record of when a chest rolled, so a fault cannot roll it twice.
     try {storage.save(next);} catch(error) {console.log('[dungeon] reservation failed: '+error);return null;}
     ledger=next;
+    // The end chest rolled: a dungeon with no enemy standing now rests (#9570).
+    if (boss && !managed && resting && resting.notePaid) { try { resting.notePaid(cell, true); } catch (eRest) { console.log('[dungeon] rest threw: ' + eRest); } }
     look.at = now;
     showList(actorId, look, leftOf(next.entries[reference]));
     try {
@@ -2058,6 +2085,26 @@
   }
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('dungeon', release); }
 
+  /*
+    A dungeon turning active again (#9570, dungeon-rest.ts): the chests paid
+    in its rooms are forgotten, so each pays again. A chest's record says
+    its room since #9570; one from before that waits out its rest as it did.
+  */
+  function forgetChests(rooms) {
+    if (!active || !ledger || !rooms) return false;
+    var next = JSON.parse(JSON.stringify(ledger)), gone = 0;
+    Object.keys(next.entries).forEach(function (key) {
+      var e = next.entries[key];
+      if (e && e.kind === undefined && typeof e.cell === 'string' && rooms[e.cell]) { delete next.entries[key]; gone++; }
+    });
+    if (!gone) return true;
+    try { storage.save(next); } catch (error) { console.log('[dungeon] chests not forgotten: ' + error); return false; }
+    ledger = next;
+    return true;
+  }
+  /* Every room with a tier, lower case: the cell table and the tier copies. */
+  function tieredCells() { return Object.keys(CELLS).concat(Object.keys(TIER_ROOMS)); }
+
   g.__thornswoodDungeonLoot = {
     release: release,
     shutdown:function(){active=false;},
@@ -2072,6 +2119,8 @@
     onDeath: onDeath,
     onBody: onBody,
     onStand: onStand,
+    forgetChests: forgetChests,
+    tieredCells: tieredCells,
     onDestructionStage: onDestructionStage,
     trapRestSeconds: trapRestSeconds,
     tierOf: tierOf,

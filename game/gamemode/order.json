@@ -39,9 +39,11 @@
     "spoils.ts",
     "dungeon-loot.ts",
     "dungeon-entry.ts",
+    "dungeon-rest.ts",
     "dungeon-puzzles.ts",
     "start-poses.ts",
     "dungeons.ts",
+    "legends.ts",
     "dungeon-rumours.ts",
     "trade-ships.ts",
     "trade-cargo-bundle.ts",
@@ -54,6 +56,7 @@
     "first-steps.ts",
     "skill-perks.ts",
     "warrior-maneuvers.ts",
+    "werewolf-wounds.ts",
     "spell-tomes.ts",
     "college.ts",
     "strength-weapons.ts",
@@ -113,6 +116,7 @@
     "npc-server-startup.ts",
     "summons.ts",
     "custom-quests.ts",
+    "dungeon-quests.ts",
     "thalmor-patrols.ts",
     "pets.ts"
   ]

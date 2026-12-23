@@ -198,6 +198,19 @@ try {
     $vtext = Get-Content -LiteralPath (Join-Path $RepoPath 'scripts\deploy\Install-Voice.ps1') -Raw
     $m = [regex]::Match($vtext, '`\$cmd = \(''(/c "set THORNSWOOD_SITE=[^\r\n]*?)'' -f ([^\r\n]+)\)')
     Yes 'the voice task line is in Install-Voice.ps1' $m.Success
+    # What the outer here-string fills in at install time, on every machine:
+    # $turnSet, $mostSet and $forwardSet (#9819, voice through the service,
+    # empty unless Dev voice was given -Forward on) are empty here; their own
+    # harnesses build the line with them. An outer value this list does not
+    # fill stays in the line as its name, and cmd.exe runs that name as a
+    # command, so node never starts and only the log checks below fail,
+    # which do not say why.
+    $fmt = $null
+    if ($m.Success) {
+        $fmt = $m.Groups[1].Value.Replace('$Site', 'https://site.invalid').Replace('$Port', '7999').Replace('$Bind', '127.0.0.1').Replace('$ChatRange', 'off').Replace('$mostSet', '').Replace('$turnSet', '').Replace('$forwardSet', '')
+        $left = @([regex]::Matches($fmt, '\$[A-Za-z_][A-Za-z0-9_]*') | ForEach-Object { $_.Value })
+        Yes ('the harness fills every outer value the installer puts in the voice line' + $(if ($left.Count) { ' (it leaves ' + ($left -join ', ') + ')' } else { '' })) ($left.Count -eq 0)
+    }
     if (-not $OnWindows) {
         Write-Host 'SKIP  the voice line: it runs through cmd.exe as Task Scheduler runs it, and only Windows has cmd.exe'
     } elseif ($node -and $m.Success) {
@@ -208,11 +221,10 @@ try {
         # voice.log is aged; tests\test-2349-server-log.js proves the days.
         Copy-Item -LiteralPath $writerSrc -Destination (Join-Path $vr 'server-log.js')
         $vlog = Join-Path $vr 'voice.log'
-        # What the outer here-string fills in at install time. $turnSet is the
-        # relay line, empty with no relay, which is every box today;
-        # tests\test-voice-turn-url.ps1 runs this line with one. $mostSet is
-        # the voice number (#481), read with one by tests\test-481-voice-most.ps1.
-        $fmt = $m.Groups[1].Value.Replace('$Site', 'https://site.invalid').Replace('$Port', '7999').Replace('$Bind', '127.0.0.1').Replace('$ChatRange', 'off').Replace('$mostSet', '').Replace('$turnSet', '')
+        # $fmt is the line filled above. $turnSet is the relay line, empty
+        # with no relay, which is every box today; tests\test-voice-turn-url.ps1
+        # runs this line with one. $mostSet is the voice number (#481), read
+        # with one by tests\test-481-voice-most.ps1.
         $line = FillLine $fmt $m.Groups[2].Value @{
             '$node.Source' = $node; '$log' = $vlog; '$writer' = (Join-Path $vr 'server-log.js')
         }

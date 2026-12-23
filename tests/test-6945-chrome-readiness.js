@@ -51,6 +51,8 @@ async function run(options = {}) {
         if (options.loadFirst) { answer(load); answer({ id: request.id, result: { frameId: 'F', loaderId: 'L1' } }); }
         else { answer({ id: request.id, result: { frameId: 'F', loaderId: 'L1' } }); answer({ method: 'Page.lifecycleEvent', params: { frameId: 'F', loaderId: 'L0', name: 'load' } }); answer(load); }
       }
+      else if (request.method === 'Runtime.evaluate' && options.silent && request.params.expression === 'audio-expression') return;
+      else if (request.method === 'Runtime.evaluate' && options.silent === 'page') return;
       else if (request.method === 'Runtime.evaluate') answer({ id: request.id, result: { result: { value: 'rendered' } } });
       else answer({ id: request.id, result: {} });
     }
@@ -79,7 +81,7 @@ const endpoint = 'ws://127.0.0.1:9222/devtools/browser/owned-123';
   }
   const busy = await run({ busy: true, windows: true, chunks: [['stderr', 'DevTools listening on ' + endpoint + '\n']] });
   yes('a busy profile readiness file is never consulted', busy.value === 'rendered' && busy.trace.reads === 0 && busy.trace.exists === 0);
-  yes('existing Chrome flags and owned-profile wait remain in use', busy.trace.args.join('|') === ['--headless=new','--no-sandbox','--disable-gpu','--no-first-run','--no-default-browser-check','--allow-file-access-from-files','--remote-debugging-port=0','--user-data-dir=' + busy.trace.dir,'about:blank'].join('|') && busy.trace.waits.length === 1 && busy.trace.waits[0].env.TS_CHROME_DIR === path.basename(busy.trace.dir));
+  yes('existing Chrome flags and owned-profile wait remain in use', busy.trace.args.join('|') === ['--headless=new','--no-sandbox','--disable-gpu','--no-first-run','--no-default-browser-check','--allow-file-access-from-files','--autoplay-policy=no-user-gesture-required','--remote-debugging-port=0','--user-data-dir=' + busy.trace.dir,'about:blank'].join('|') && busy.trace.waits.length === 1 && busy.trace.waits[0].env.TS_CHROME_DIR === path.basename(busy.trace.dir));
   // Alert 334: the page is a file in the owned folder, opened before the
   // expression runs, so a harness's page reads its own files and nothing
   // read from disk is sent over the socket.
@@ -91,6 +93,13 @@ const endpoint = 'ws://127.0.0.1:9222/devtools/browser/owned-123';
     busy.trace.calls[2].params.url === page && busy.trace.calls[3].params.expression === 'audio-expression');
   const early = await run({ loadFirst: true, chunks: [['stderr', 'DevTools listening on ' + endpoint + '\n']] });
   yes('a load that comes before the navigation\'s answer is not waited for again', early.value === 'rendered' && !early.error);
+  // #9986: a question Chrome leaves unanswered is named, with whether the page
+  // itself still runs script.
+  for (const [silent, says] of [['expression', /still runs script \(rendered\)/], ['page', /ran no script for 5 s/]]) {
+    const r = await run({ silent: silent, chunks: [['stderr', 'DevTools listening on ' + endpoint + '\n']] });
+    yes('no answer to the expression is said, and that the ' + (silent === 'page' ? 'page is stopped' : 'page still runs'),
+      !!r.error && /no answer to Runtime\.evaluate in 60 s/.test(r.error.message) && says.test(r.error.message) && r.trace.close === 1 && r.trace.removed.length === 1);
+  }
   const C = require('./chrome-audio.js');
   yes('fileUrl names a file by its file: address', C.fileUrl(__filename) === require('url').pathToFileURL(__filename).href);
   yes('readText is a page function that reads by address and takes CR out', /^function readText\(address\)/.test(C.readText) && /XMLHttpRequest/.test(C.readText) && /fromCharCode\(13\)/.test(C.readText));

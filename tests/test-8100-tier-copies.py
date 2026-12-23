@@ -814,6 +814,30 @@ class TheThingsOutside(unittest.TestCase):
         ref = cell_kids.kids[0].kids[0]
         self.assertEqual((ref.fid, ref.flags & DC.INITIALLY_DISABLED), (0x300, DC.INITIALLY_DISABLED))
 
+    def test_the_build_holds_it_beside_the_stations(self):
+        (w, c, persistent, kids), = self.taken(**{'300:Skyrim.esm': 'a ward a quest would drop'})
+        f, tag, flags, data = kids[0]
+        ward = CONTENT.Rec(tag, flags, f, CONTENT.FORM_TAIL, data)
+        station = CONTENT.Rec(b'REFR', 0, 0x5018000, CONTENT.FORM_TAIL, sub(b'NAME', struct.pack('<I', 0x44)))
+        tree = [CONTENT.Grup(t + b'\x00' * 8 + CONTENT.GROUP_STAMP, []) for t in (b'CELL', b'WRLD')]
+        CONTENT.put_world(tree, CONTENT.Rec(b'WRLD', 0, w, CONTENT.FORM_TAIL, sub(b'EDID', b'TestWorld\x00')),
+                          CONTENT.GROUP_STAMP)
+        CONTENT.put_cell(tree, CONTENT.Rec(b'CELL', 0x400, c, CONTENT.FORM_TAIL, sub(b'DATA', b'\x02\x00')),
+                         CONTENT.PERSISTENT_CELL, w, CONTENT.GROUP_STAMP)
+        CONTENT.put_placement(tree, ward, c, CONTENT.GROUP_STAMP, persistent)
+        CONTENT.put_placement(tree, station, c, CONTENT.GROUP_STAMP)
+        due = {ward.fid: (ward, c), station.fid: (station, c)}
+        self.assertEqual(CONTENT.misplaced(tree, set(), due), [])
+        # One nobody asked for, one that is missing, one in another cell and
+        # a ward still switched on are each a line of their own.
+        self.assertEqual(len(CONTENT.misplaced(tree, set(), {station.fid: (station, c)})), 1)
+        self.assertEqual(len(CONTENT.misplaced(tree, set(), {**due, 0x301: (ward, c)})), 1)
+        self.assertEqual(len(CONTENT.misplaced(tree, set(), {**due, station.fid: (station, 0x100)})), 1)
+        on = CONTENT.Rec(tag, 0, f, CONTENT.FORM_TAIL, data)
+        self.assertEqual(len(CONTENT.misplaced(tree, set(), {**due, ward.fid: (on, c)})), 1)
+        # A tier's own rooms are held record by record, not here.
+        self.assertEqual(CONTENT.misplaced(tree, {c}, {}), [])
+
     def test_labyrinthian_takes_out_morokeis_ward(self):
         out = [p.get('takenOut') for p in DC.load()['places'] if p['name'] == 'Labyrinthian'][0]
         self.assertEqual(list(out), ['f496a:Skyrim.esm'])

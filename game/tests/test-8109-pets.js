@@ -19,6 +19,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 const gm = fs.readFileSync(path.join(ROOT, 'game', 'gamemode.js'), 'utf8').split('\r\n').join('\n');
@@ -89,7 +90,7 @@ function world(options) {
   let online = humans.slice();
   const meshes = options.meshes || new Map([[60, hall()]]);
   const controlled = new Set(), moves = [], teleports = [], attacks = [], logs = [];
-  const api = {
+  const api = standInEngine({
     getLoadedNpcIds: () => ids.slice(),
     loadNpcBatch: (cursor, limit) => ({ nextCursor:Math.min(cursor + limit, ids.length), total:ids.length,
       actorIds:ids.slice(cursor, cursor + limit) }),
@@ -137,9 +138,9 @@ function world(options) {
       states.get(id).isWeapDrawn = true;
       return dist(states.get(id).pos, states.get(target).pos) <= 160;
     },
-    placeActor() { throw new Error('no cast changes'); },
+    place() { throw new Error('no cast changes'); },
     destroyActor() { throw new Error('no cast changes'); }
-  };
+  });
   const timers = {
     setTimeout(fn, delay) { const h = ++seq; pending.set(h, { fn, at:time + delay }); return h; },
     clearTimeout(h) { pending.delete(h); }
@@ -311,10 +312,10 @@ test('P1 the pet marker makes a commanded spawn docile, names its owner, and kee
   vm.createContext(ctx);
   vm.runInContext(POLICY, ctx);
   const props = new Map();
-  const api = { makeProperty() {}, setNpcPlacementExclusions() {}, setServerMadeNpcPlacements() {},
+  const api = standInEngine({ makeProperty() {}, setNpcPlacementExclusions() {}, setServerMadeNpcPlacements() {},
     getIdFromDesc: d => parseInt(String(d).split(':')[0], 16), getDescFromId: id => id.toString(16) + ':Skyrim.esm',
     get: (id, p) => p === 'baseDesc' ? 'a:Skyrim.esm' : props.has(id + ':' + p) ? props.get(id + ':' + p) : null,
-    set: (id, p, v) => props.set(id + ':' + p, v) };
+    set: (id, p, v) => props.set(id + ':' + p, v) });
   const data = { version:1, plugins:['Skyrim.esm'], cut:[], keep:[] };
   const pop = ctx.createNpcPopulation(api, data, ['Skyrim.esm'], null, { run:'run-now' });
   const state = { pos:[10,20,30], cellOrWorld:0x99, isHuman:false };
@@ -357,7 +358,7 @@ function engine(opts = {}) {
     inventory:{ entries:[{ baseId:BEEF, count:2 }, { baseId:VENISON, count:4 }, { baseId:BREAD, count:1 }] } });
   put(OTHER, { cell:'234001:Thornswood-Content.esp', pos:[1250,-10950,-2660], profileId:8, inventory:{ entries:[] } });
   let online = [SELF, OTHER];
-  const mp = {
+  const mp = standInEngine({
     makeProperty() {},
     getIdFromDesc: d => parseInt(String(d).split(':')[0], 16),
     getDescFromId: id => id.toString(16) + ':Skyrim.esm',
@@ -387,7 +388,7 @@ function engine(opts = {}) {
       if (p === 'inventory') { a.inventory = plain(v); return; }
       props.set(id + ':' + p, plain(v));
     }
-  };
+  });
   const population = {
     admit(id) { if (opts.admitFails) return false; admitted.add(id); return true; },
     release(id) { admitted.delete(id); }
@@ -632,7 +633,7 @@ test('W2 E reaches the pets first, the panel is a button page with no typed line
   const front = src('game/plugins/thornswood-front.js');
   assert.match(front, /'thornswood-pet\.js'/);
   assert.match(front, /pet: 'thornswoodPet'/);
-  assert.match(src('scripts/dev/Build-StaffData.js'), /'pets\.json'/);
+  assert.ok(require('../../scripts/dev/Build-StaffData.js').FILES.includes('pets.json'));
   const events = src('game/gamemode/event-handlers.ts');
   assert.match(events, /deadIsPet/);
   assert.match(src('game/gamemode/scripted-activators.ts'), /Nothing is taken from a pet/);

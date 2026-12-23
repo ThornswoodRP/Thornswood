@@ -27,6 +27,9 @@ link, and the old line goes.
 - **Guards are people, never NPCs.** The Jarl of each hold names that hold's
   guards. 12 Oct 2026,
   [#502](https://github.com/EvilPatrick06/Thornswood/issues/502#issuecomment-6132845221).
+- **NPCs don't speak.** No greeting, idle talk, talk with each other or
+  shouted line, on Dev and Main. Creatures keep their sounds.
+  22 Dec 2026, [#9995](https://github.com/ThornswoodRP/Thornswood/issues/9995).
 - **No bounty system.** Nothing gives a bounty: killing, attacking, theft,
   pickpocketing or trespass. 12 Oct 2026,
   [#502](https://github.com/EvilPatrick06/Thornswood/issues/502#issuecomment-6132845221).
@@ -141,6 +144,10 @@ link, and the old line goes.
 - **The lore names two or three Nord and Dunmer shipping houses** as story
   prep, open for people to take over. 22 Oct 2026,
   [#511](https://github.com/EvilPatrick06/Thornswood/issues/511#issuecomment-6335277730).
+- **The Dawnstar Sanctuary is open to everyone;** nobody has to be in the
+  Dark Brotherhood to go in by its black door. 20 Dec 2026, Patrick's answer
+  B on his report page,
+  [#9516](https://github.com/ThornswoodRP/Thornswood/issues/9516#issuecomment-7894080610).
 
 ## Items and coin
 
@@ -165,6 +172,10 @@ link, and the old line goes.
   traders' prices, and all of it works again once the role is back.**
   (dec_lSLk_WE82TPJfLmaZjbetg) 6 Dec 2026,
   [#8241](https://github.com/ThornswoodRP/Thornswood/issues/8241#issuecomment-7470413741).
+- **A guild trader's buy price and what one sale takes from its purse have
+  no ceiling, so one price list can empty a trader in a sale, and the
+  merchants page says so.** (dec_i6JpUzMtUupsU5xjIvXvIw) 6 Dec 2026,
+  [#4815](https://github.com/ThornswoodRP/Thornswood/issues/4815#issuecomment-7473599887).
 - **Forge recipes take no gold coins** as an input, only materials. 21 Oct
   2026, Patrick's answer on the report page (B), on
   [#3115](https://github.com/EvilPatrick06/Thornswood/issues/3115).
@@ -230,13 +241,19 @@ link, and the old line goes.
   named uniques and quest items stay hidden and no commission asks for them.**
   (dec_IJbh_4QRLfGQuQ4dhUUjqg) 6 Dec 2026,
   [#8227](https://github.com/ThornswoodRP/Thornswood/issues/8227#issuecomment-7469809650).
+- **Immersive Weapons' Captain's Cutlass and Colovian bow stay craftable but
+  can't be broken down into Gold Ore.** (dec__zeWnk98HHG578srLdoRQg)
+  22 Dec 2026,
+  [#4862](https://github.com/ThornswoodRP/Thornswood/issues/4862#issuecomment-7967274768).
 - **A ship's hold pays a freight fee per load that leaves the world**, as a
   coin sink that helps balance the economy. 22 Oct 2026,
   [#512](https://github.com/EvilPatrick06/Thornswood/issues/512#issuecomment-6335277509).
-- **Patrick chose to set the outbound freight fee as one debit per completed
-  load with no credit to a hold, but did not specify the amount, qualifying
-  action or payer.** (dec_VsfTGzIxgSvqBLwG27gcdg) 2 Dec 2026,
-  [#4627](https://github.com/ThornswoodRP/Thornswood/issues/4627#issuecomment-7394348722).
+- **The trading company's freight fee is charged at three points: on a sale
+  out of the world, from the seller's share; on each load put into a ship's
+  hold, from the loader; and when the ship sails, from its charterer, once
+  for each load aboard. The gold leaves the server, and the amount is the
+  staff setting.** (dec_fUqqvE_DRcuNrvpqZzrMVQ) 22 Dec 2026,
+  [#4627](https://github.com/ThornswoodRP/Thornswood/issues/4627#issuecomment-7967273609).
 
 ## Buttons, not commands
 
@@ -1171,6 +1188,11 @@ issue where the card did.
   [#5197](https://github.com/ThornswoodRP/Thornswood/issues/5197).
 - **A load test with many bot clients** (q-p17-load-test). 31 Oct 2026,
   [#5196](https://github.com/ThornswoodRP/Thornswood/issues/5196).
+- **A Dev run on One uses an install of its own, with the Dev build's
+  collection revision put in by the launcher's Mod Organizer 2 path, so
+  Vortex and Main's mods are not touched.** (dec_t8qe8ldeGgegQsna00ls5g)
+  22 Dec 2026,
+  [#9863](https://github.com/ThornswoodRP/Thornswood/issues/9863#issuecomment-7967314108).
 
 ### Ops and docs
 
@@ -1252,6 +1274,10 @@ issue where the card did.
   still waits for Patrick's approval on its Main Deployment.**
   (dec_uo8pYszN29ELpg9kkw1V7w) 8 Nov 2026,
   [#4825](https://github.com/ThornswoodRP/Thornswood/issues/4825#issuecomment-6730901662).
+- **The git broker lets Bramble start the read-only GitHub settings check,
+  github-admin.yml in Thornswood-Ops with ask = settings, and refuses that
+  workflow's every other ask.** (dec_xZoYLCCVNzpyKOk65b9iDQ) 22 Dec 2026,
+  [Ops #1412](https://github.com/ThornswoodRP/Thornswood-Ops/issues/1412#issuecomment-7967210971).
 - **The workers' App may read the engine fork's Dependabot alerts, and
   nothing more.** (dec_uWk5Bz9O8YsALZe30W_4UQ) 9 Nov 2026,
   [#5015](https://github.com/ThornswoodRP/Thornswood/issues/5015#issuecomment-6758872577).
@@ -1266,10 +1292,18 @@ issue where the card did.
 - **The copilot environment, which nothing here uses and no record names, is
   deleted from GitHub.** (dec_a2t6MxKp4_Am-hS0XCGn3A) 30 Nov 2026,
   [#7928](https://github.com/ThornswoodRP/Thornswood/issues/7928#issuecomment-7295721491).
+- **The account that posted a download-and-run lure on #8384 is blocked from
+  the ThornswoodRP organization; Patrick makes the block.**
+  (dec_dPbWLMaO8QThJFXzukXc0g) 13 Dec 2026,
+  [#9090](https://github.com/ThornswoodRP/Thornswood/issues/9090#issuecomment-7686719659).
 - **Patrick dismisses the stale Dependabot alerts on the removed
   tools/discord himself, and no App gets access to Dependabot alerts.**
   (dec_0TUWOa2xDRYU5TK7U97qsA) 20 Dec 2026,
   [#9644](https://github.com/ThornswoodRP/Thornswood/issues/9644#issuecomment-7896954937).
+- **Patrick allows pull_request_target in Thornswood's Actions policy for
+  .github/workflows/pr-events.yml only, and no other setting or workflow
+  changes.** (dec_ZCLAsvG7ZuRdi_zW_QULwQ) 21 Dec 2026,
+  [#9630](https://github.com/ThornswoodRP/Thornswood/issues/9630#issuecomment-7915186210).
 
 ### Turned down
 
