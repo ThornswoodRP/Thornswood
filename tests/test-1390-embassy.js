@@ -297,7 +297,10 @@ if (block && RECIPES && ADMIN_ITEMS) {
     const lineSrc = slice(gm, '  function doorLine(actorId, profileId) {', '\n  }\n');
     // A faction's Legend is asked about first at a claim and at the door (#8110).
     // A public dungeon's door acts on the base behind it (#9587): test-9587-copy-base.js holds that.
+    // What nobody may hold is asked first (#10188); the embassy is a building, not a gate or the creation room.
     const dungeonSrc = slice(gm, '  function isPublicDungeon(building) {', '\n  }\n') +
+                       slice(gm, '  function nobodysPlace(building) {', '\n  }\n') +
+                       '\nfunction isCreationRoom() { return false; }\nfunction isDungeonGate() { return false; }\n' +
                        slice(gm, '  function factionLegendOf(building) {', '\n  }\n') +
                        slice(gm, '  function keyBuilding(building) {', '\n  }\n') +
                        slice(gm, '  function isCopyBase(building) {', '\n  }\n');
