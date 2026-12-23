@@ -52,12 +52,13 @@
       add('events','Events','People','People','events','');
       if (window.thornswoodHelp) add('help','Help','Help','Help','help','');
       if (window.thornswoodSettings) add('settings','Settings','Help','Help','settings','');
-      if(S.character.staffWorld){[['time','Time and weather'],['economy','Economy'],['spawns','Spawns'],['announcements','Announcements'],['patrols','Patrols']].forEach(function(row){add('staff-'+row[0],row[1],'Staff','World','staff-world',row[0]);});}
+      if(S.character.staffWorld){[['time','Time and weather'],['spawns','Spawns'],['announcements','Announcements'],['patrols','Patrols']].forEach(function(row){add('staff-'+row[0],row[1],'Staff','World','staff-world',row[0]);});}
       if(S.character.staffWorldRules===undefined?S.character.staffWorld:S.character.staffWorldRules)add('staff-npcs','World NPCs','Staff','Rules','staff-world','npcs');
       var kept = function (word) { return G.rows(true).some(function (r) { return r.key.indexOf(word + ':') === 0; }); };
       if (kept('court')) add('staff-courts','Courts','Staff','People','court-staff','');
       if (kept('book')) add('staff-groups','Businesses and factions','Staff','People','group-staff','');
       if(S.character.staffWorldRules)add('staff-guild','Merchant\'s Guild','Staff','Economy','staff-guild','');
+      if(S.character.staffWorld)add('staff-economy','Activity','Staff','Economy','staff-world','economy');
       if(S.character.staffQuests)add('staff-quests','Quests','Staff','Content','staff-quests','');
     }
     if (o) {
