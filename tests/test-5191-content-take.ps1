@@ -592,7 +592,7 @@ exit 1
     Check '5 every job after it checks out that merge, and the release names it, never the run''s own commit' (
         ([regex]::Matches($after, 'ref: \$\{\{ needs\.content\.outputs\.merge \}\}')).Count -eq 4 -and
         $job -match 'RELEASE_SHA: \$\{\{ needs\.content\.outputs\.merge \}\}' -and $job -notmatch '\$env:GITHUB_SHA' -and
-        $job.Contains('-f "ref=refs/tags/$($env:TAG)" -f "sha=$($env:RELEASE_SHA)"') -and $job -match 'gh release create \$env:TAG --draft --prerelease --verify-tag ')
+        $job.Contains('-f "ref=refs/tags/$($env:TAG)" -f "sha=$($env:RELEASE_SHA)"') -and $job -match 'target_commitish = \$env:RELEASE_SHA' -and $job -notmatch 'gh release create')
     # CodeQL takes a checkout whose ref reads a step, job or output named for a
     # head, ref, branch, sha or commit as a pull request's head (#8380).
     $named = @([regex]::Matches($wf, 'ref: \$\{\{\s*([^}]+?)\s*\}\}') | ForEach-Object { $_.Groups[1].Value } |
