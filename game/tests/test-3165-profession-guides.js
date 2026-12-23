@@ -351,7 +351,7 @@ yes('C8 API close still cannot release an unfinished character', !/\bgone\b/.tes
 
 // ---------------------------------------------------------- D. the words --
 const help = read('game', 'ui', 'thornswood-help.js');
-yes('D2 the help\'s Work topic says where the guides are', /Its Profession guides have a page for every ' \+\s*'profession/.test(help));
+yes('D2 the guides are a page of Help', /\{ id: 'guides', title: 'Profession guides' \}/.test(help));
 const words = pages.join('\n');
 yes('D1 no em dash on any page', words.indexOf('—') < 0 && !/&mdash;/.test(words));
 yes('D1 no banned word on any page', !/\bplayers?\b/i.test(words));

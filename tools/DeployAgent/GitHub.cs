@@ -137,7 +137,8 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
 
     /// <summary>Puts a status on a Deployment. GitHub keeps 140 characters of
     /// the description, so the line is cut there and the whole story is in the
-    /// log the log URL names.</summary>
+    /// log the log URL names, or for a content build the one Get-Logs
+    /// -Deployment brings (ContentBuild.PointToLog).</summary>
     public Task SetStatus(long id, string state, string description, string logUrl, CancellationToken ct)
     {
         if (description.Length > 140) description = description[..137] + "...";

@@ -549,10 +549,10 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
       yes('Study at the altar takes the clan\'s semester once, named by the altar (' + (studied[0] || []).join(' | ') + ')',
         studied.length === 1 && studied[0][1] === 'volkihar' && studied[0][2] === 'at the Blood Chalice' &&
         prayerViews.get(actor).studied === true);
-      yes('the Blood Chalice in Volkihar Keep is the Volkihar Clan\'s altar, its press answered by offerAltar, and the client is told its bases',
+      // The client presses it once (#9022), so no list of bases tells it so.
+      yes('the Blood Chalice in Volkihar Keep is the Volkihar Clan\'s altar, its press answered by offerAltar',
         /'1419f:Dawnguard\.esm': \{ title: 'The Blood Chalice', tradition: 'volkihar' \}/.test(acts) &&
-        /altars\.offerAltar\(casterRefrId, refrId, altar\.title, baseDesc, altar\.tradition\)/.test(acts) &&
-        /for \(var altar in FACTION_ALTARS\) \{ add\(altar\); \}/.test(acts));
+        /altars\.offerAltar\(casterRefrId, refrId, altar\.title, baseDesc, altar\.tradition\)/.test(acts));
       yes('the panel draws an altar as its name and the Study row, with no blessing or prayer',
         /prayerView\.altar \? prayerView\.deity : 'Shrine of ' \+ prayerView\.deity/.test(helpUi) &&
         /if \(prayerView && prayerView\.altar\) \{[^}]*body\.innerHTML = '';[^}]*\} else \{\s*drawPrayerChoice\(body, foot\);/.test(helpUi));

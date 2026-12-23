@@ -85,23 +85,12 @@ const playerWords = (pA >= 0 && pB > pA) ? GM.slice(pA, pB) : '';
 yes('PLAYER_WORDS is in the gamemode', playerWords.length > 0);
 
 // ------------------------------------------------------- the help in the game
-// The launcher's Help page until #3146 cut it: help is the panel on F7 now,
+// The launcher's Help page until #3146 cut it: help is a tab of the Esc menu,
 // game/ui/thornswood-help.js, and its Living topic is what says the needs.
-// Each topic's text, run with the keys a fresh install has, the way a person
+// Each topic's text, with the keys a fresh install has, the way a person
 // reads it.
-function helpTopics() {
-  const page = read(['game', 'ui', 'thornswood-help.js']);
-  const a = page.indexOf('  var TOPICS = [');
-  const b = a < 0 ? -1 : page.indexOf('\n  ];\n', a);
-  const k = /var keys = (\{[\s\S]*?\});/.exec(page);
-  if (a < 0 || b < 0 || !k) { return []; }
-  try {
-    const keys = new Function('return ' + k[1])();
-    return new Function('return ' + page.slice(page.indexOf('[', a), b + 4))()
-      .map(function (t) { return { id: t.id, text: t.text(keys).join(' ') }; });
-  } catch (e) { return []; }
-}
-const topics = helpTopics();
+const helpTopic = require('./fixtures/help-topics.js');
+const topics = helpTopic.ids.map(function (id) { return { id: id, text: helpTopic(id) }; });
 yes('the help in the game has its topics, ' + topics.length + ' of them', topics.length >= 5);
 const helpGone = [];
 topics.forEach(function (t) {
@@ -124,8 +113,8 @@ yes('it sends nobody to an MCM, which went with SunHelm', !/\bMCM\b/.test(body))
 const SKILLS = read(['game', 'ui', 'thornswood-skills.js']);
 const bodyPage = /sections\.push\('body'\)/.test(SKILLS) && /function drawNeeds\(\)/.test(SKILLS) &&
     /view\.body = N\.view\(actorId\)/.test(GM);
-yes('it names the Body page on K', /Body page on K/.test(body));
-yes('and the K panel draws a Body page out of the needs block\'s view', bodyPage);
+yes('it says where the needs are, on Body', /Esc, You, Body, Needs/.test(body));
+yes('and the character panel draws a Body page out of the needs block\'s view', bodyPage);
 const slashes = [];
 body.replace(/(^|\s)(\/[a-z]+)\b/g, function (all, pre, w) {
   if (slashes.indexOf(w) < 0) { slashes.push(w); }
@@ -178,7 +167,7 @@ const lowNeeds = needs.toLowerCase();
       lowBody.indexOf(w) < 0 || lowNeeds.indexOf(w) >= 0);
 });
 yes('it says a fire warms you, and the needs block has a fire',
-    /fires? warms? you/i.test(body) && /\bfire:\s*\{\s*at:/.test(needs));
+    /stay by a fire/.test(body) && /\bfire:\s*\{\s*at:/.test(needs));
 if (/burns? you/i.test(body)) {
   yes('it says standing in one burns you, and the needs block has a burn',
       /\bburn:\s*\{\s*spread:/.test(needs));

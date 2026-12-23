@@ -164,6 +164,22 @@ const aldisBack = w.heard(ALDIS).length;
 const after = said(BRENNA, '/roll');
 yes('F6 and her /roll is heard again', w.heardSince(ALDIS, aldisBack).join(' ').indexOf('Brenna rolls') !== -1 && !/silenced/.test(after));
 
+// ------------------------------------------------------- G. observation --
+// Staff command relay must stay closed during the native restore barrier.
+const origin = { cell: w.row(SAM).worldOrCellDesc, pos: w.row(SAM).pos.slice() };
+w.moveTo(CORVIN, '1f31a:Skyrim.esm', at(10));
+w.say(SAM, '/spectate #1002');
+yes('G1 staff can begin detached observation of an exact online character', w.mp().isObservationActive(SAM));
+yes('G1 the observing owner remains in the same world and position', w.row(SAM).worldOrCellDesc === origin.cell &&
+  w.row(SAM).pos.every(function (value, i) { return value === origin.pos[i]; }));
+const observingHeard = w.heard(BRENNA).length;
+w.say(SAM, '/roll');
+yes('G2 an observing staff command does not enter the normal relay', !w.heardSince(BRENNA, observingHeard).join(' ').includes('Sam rolls'));
+w.box().__thornswoodObservation.end(SAM, 'test restoration');
+yes('G3 the native lease stays active until the restoration receipt', w.mp().isObservationActive(SAM));
+w.observationRestored(SAM);
+yes('G3 exact restoration clears the observation lease', !w.mp().isObservationActive(SAM));
+
 // ------------------------------------------------------------- Z. clean --
 yes('Z no handler threw and nothing the engine would refuse was done (' + w.faults.slice(0, 3).join(' | ') + ')', w.faults.length === 0);
 yes('Z no timer threw (' + w.threw.slice(0, 2).join(' | ') + ')', w.threw.length === 0);

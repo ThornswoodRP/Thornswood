@@ -2185,9 +2185,14 @@ function createQuestMammothSources(mp,population) {
   if(id!==parseInt(ref,16)||call('getDescFromId',id)!==ref)fail();
   byId.set(id,row);
  }
+ // Thornswood-Last.esp places every NPC and animal the catalogue keeps
+ // initially disabled (0x800), so no person's own game draws one, and the
+ // server makes them all the same (#8886). So the placement of a kept mammoth
+ // is refused only when it is deleted (0x20); whether its body is on is asked
+ // of the server's copy in read() (#9850).
  function placement(id,row) {
   const lookup=call('lookupEspmRecordById',id),record=lookup&&lookup.record;
-  if(!record||record.type!=='ACHR'||record.id!==id||!Number.isInteger(record.flags)||record.flags<0||record.flags>0xffffffff||record.flags&0x820||
+  if(!record||record.type!=='ACHR'||record.id!==id||!Number.isInteger(record.flags)||record.flags<0||record.flags>0xffffffff||record.flags&0x20||
     typeof lookup.toGlobalRecordId!=='function')return false;
   const fields=record.fields||[],names=fields.filter(f=>f.type==='NAME'),transforms=fields.filter(f=>f.type==='DATA');
   if(names.length!==1||transforms.length!==1||!(names[0].data instanceof Uint8Array)||names[0].data.byteLength!==4||
@@ -2883,6 +2888,11 @@ function createMerchantTrading(deps) {
     return JSON.stringify([human.desc,human.profileId,human.lifeGeneration,human.runtimeIdentity]);
   }
 
+  function rumourFor(reference) {
+    var rumours=typeof deps.rumours==='function' && deps.rumours();
+    try { return rumours && typeof rumours.rumour==='function' ? String(rumours.rumour(reference) || '') : ''; } catch (error) { return ''; }
+  }
+
   function questView(actorId,merchantId) {
     var quests=typeof deps.quests==='function' && deps.quests();
     return (quests ? quests.describe(actorId,merchantId) : []).concat(commissions.view(actorId,merchantId));
@@ -3028,6 +3038,8 @@ function createMerchantTrading(deps) {
       keptNote: kept.length ? 'Traders buy and sell only plain pieces. These stay in your pack: ' + listed(kept) + '.' : '',
       supply: supply,
       quests: questView(actorId,merchantId),
+      // What talk in the shop is of today (#8113, dungeon-rumours.ts).
+      rumour: rumourFor(state.reference),
       note: note || (settlement.available() ? '' : 'Buying and selling wait on the native transfer. Nothing has moved.')
     };
     var currentIdentity = viewIdentity ? sessionIdentity(world.actor(actorId)) : null;
@@ -3041,6 +3053,8 @@ function createMerchantTrading(deps) {
     var copy = Object.assign({}, view);
     delete copy.at;
     delete copy.note;
+    // The day's rumour turning over is not a change to the trade.
+    delete copy.rumour;
     return JSON.stringify(copy);
   }
 
@@ -3681,6 +3695,7 @@ function installMerchantTrading(env) {
     },
     suspended: env.suspended,
     quests: function () { return g.__thornswoodQuests; },
+    rumours: function () { return g.__thornswoodDungeonRumours; },
     resolve: function (name) {
       var fn = g.__thornswoodResolveItem;
       if (typeof fn !== 'function') return null;

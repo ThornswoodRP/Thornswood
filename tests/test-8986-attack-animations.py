@@ -1,31 +1,38 @@
 """
 test-8986-attack-animations.py
 
-#8986. A server NPC swings as often as the engine's anti-cheat floor allows,
-faster than its attack plays. Pacing it by the attack takes the game's own
-behaviour graphs and animation data, which only the box holds, so the deploy
-gate's List-GameData verb runs scripts/dev/List-AttackAnimations.py there.
-This runs it over a made-up data folder:
+#8986. A server NPC swings as often as the engine's weapon speed floor
+allows, faster than its attack plays, and its blow lands when the swing
+starts. Pacing it by the attack takes the game's own behaviour graphs and
+animation data, which only the box holds, so the deploy gate's List-GameData
+verb runs scripts/dev/List-AttackAnimations.py there. This runs it over a
+made-up data folder whose behaviours are written by tests/fixtures/8986/havok.py
+in the layouts read off the box's dumps on 22 Dec 2026:
 
-  A1  every archive is named, and of its files only the behaviour, project
-      and animation data files under meshes are listed, with the archive
-      that holds each;
-  A2  animationdatasinglefile.txt is printed whole, line by line, numbered;
-  A3  a behaviour of a creature it samples is read as a Havok packfile:
-      each object with its class, where it starts and its size (to the next
-      object; the last runs to the end of the data), the strings
-      and the objects it points at, and the bytes of the classes it dumps;
-  A4  a behaviour of a creature it does not sample is listed, not dumped;
-  A5  a file that is no packfile says it could not be read, and the run
-      goes on;
-  A6  a data folder with no such file says NONE.
+  A1  every archive is named with its file count;
+  A2  a project with animation data is found by its project file under
+      meshes\\actors, with its character file and the behaviour that
+      character starts in; one with no data is left out;
+  A3  an attack event fired by a wildcard transition to a nested state plays
+      that nested state's clip (the spider's attackStart_Bite1 plays
+      Attack_BiteHigh, not the attack machine's start state);
+  A4  a transition with no nested state plays the state's start state, a
+      disabled transition plays nothing, and an event that only opens a combo
+      window (AttackWinStart) is no attack;
+  A5  a reference to another behaviour file is followed into that file,
+      where the same event is looked for again; a selector a variable drives
+      names every clip it can play and the variable;
+  A6  each clip named has its length and hit and stop times in seconds of
+      play: the animation's length less its crops, over its speed;
+  A7  a behaviour file where an event found more than one clip is dumped
+      whole, and one where every event found one is not;
+  A8  a data folder with no animation data says NONE and exits 0.
 
 Read only, apart from its own temporary folder.
 """
 
 import importlib.util
 import os
-import struct
 import subprocess
 import sys
 import tempfile
@@ -45,51 +52,101 @@ def yes(what, cond):
         print('FAIL  ' + what)
 
 
-spec = importlib.util.spec_from_file_location('fx8986', os.path.join(ROOT, 'tests', 'fixtures', '2827', 'from-game-fixture.py'))
-FX = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(FX)
+def module(name, *path):
+    spec = importlib.util.spec_from_file_location(name, os.path.join(ROOT, *path))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
 
 
-def packfile():
-    """A packfile of hk_2010.2.0-r1's shape: three sections, a state info that
-    names itself and points at a clip generator, which names its clip."""
-    classes = b''
-    offsets = {}
-    for name in (b'hkbStateMachineStateInfo', b'hkbClipGenerator', b'hkRootLevelContainer'):
-        offsets[name] = len(classes) + 5
-        classes += struct.pack('<I', 0x12345678) + b'\x09' + name + b'\x00'
-    # data: object 0 (root, 16 bytes), object 1 (state info, 32 bytes: a
-    # string pointer at +0, a generator pointer at +8), object 2 (clip, 32
-    # bytes: a string pointer at +16), then the strings.
-    data = bytearray(16 + 32 + 32)
-    s1 = len(data); data += b'Bite1State\x00'
-    s2 = len(data); data += b'Animations\\Bite1.hkx\x00'
-    while len(data) % 16:
-        data += b'\x00'
-    local = struct.pack('<ii', 16, s1) + struct.pack('<ii', 48 + 16, s2) + struct.pack('<ii', -1, -1)
-    glob = struct.pack('<iii', 16 + 8, 2, 48)
-    virt = (struct.pack('<iii', 0, 0, offsets[b'hkRootLevelContainer']) +
-            struct.pack('<iii', 16, 0, offsets[b'hkbStateMachineStateInfo']) +
-            struct.pack('<iii', 48, 0, offsets[b'hkbClipGenerator']))
-    head = struct.pack('<IIii', 0x57E0E057, 0x10C0C010, 0, 8) + bytes([8, 1, 0, 1]) + struct.pack('<iiiii', 3, 2, 0, 0, 0)
-    head += b'hk_2010.2.0-r1\x00\x00' + struct.pack('<i', 0) + struct.pack('<hh', -1, 0)
-    assert len(head) == 64
-    secs_at = 64
-    names_start = secs_at + 3 * 48
-    types_start = names_start + len(classes)
-    data_start = types_start
-    body = bytes(data) + local + glob + virt
+FX = module('fx8986', 'tests', 'fixtures', '2827', 'from-game-fixture.py')
+H = module('havok8986', 'tests', 'fixtures', '8986', 'havok.py')
 
-    def section(tag, start, size, l=None, g=None, v=None):
-        l = size if l is None else l
-        g = size if g is None else g
-        v = size if v is None else v
-        return tag.ljust(20, b'\x00') + struct.pack('<7i', start, l, g, v, size, size, size)
-    secs = (section(b'__classnames__', names_start, len(classes)) +
-            section(b'__types__', types_start, 0) +
-            section(b'__data__', data_start, len(body), len(data), len(data) + len(local),
-                    len(data) + len(local) + len(glob)))
-    return head + secs + classes + body
+
+def spider():
+    p = H.Pack()
+    H.string_data(p, ['attackExit', 'attackStart_Bite1', 'attackStart_Bite2', 'AttackWinStart', 'attackStart_Old'])
+    root = H.machine(p, 'Root')
+    H.graph(p, root)
+    H.state(p, root, 0, 'Idle', 0, H.clip(p, 'Idle'))
+    inner = H.machine(p, 'AttackBehavior', start=6)
+    H.state(p, root, 1, 'AttackState', 1, inner)
+    H.state(p, inner, 0, 'Attack_BiteHigh', 6, H.clip(p, 'Attack_BiteHigh'))
+    H.state(p, inner, 1, 'Attack_BiteLow', 7, H.clip(p, 'Attack_BiteLow'))
+    wild = H.transitions(p, [(1, 1, 6, 0x1100), (2, 1, 7, 0x1100), (3, 1, None, 0), (4, 0, None, 0x20)])
+    p.pointer(root, 160, wild)
+    return p.build()
+
+
+def master():
+    p = H.Pack()
+    H.string_data(p, ['attackStart'])
+    root = H.machine(p, 'MasterBehavior')
+    H.graph(p, root)
+    ref = p.add('hkbBehaviorReferenceGenerator', 96)
+    p.string(ref, 56, 'Weapon')
+    p.string(ref, 72, 'Behaviors\\1HM_Behavior.hkx')
+    out = H.transitions(p, [(0, 1, None, 0)])
+    H.state(p, root, 0, 'Unarmed', 0, H.clip(p, 'Idle'), out)
+    H.state(p, root, 1, 'WeaponState', 1, ref)
+    return p.build()
+
+
+def one_handed():
+    """The people's attack, as the game's 1HM_Behavior lays it out: the
+    attack state plays a selector driven by iRightHandType (fists, then a
+    sword's machine), the sword's attack machine has its right swing (a
+    standing and a walking form of the same timing, at the weapon's speed,
+    over an arm layer with no blow) and, entered from it by attackStart, the
+    combo's left swing."""
+    p = H.Pack()
+    H.string_data(p, ['attackStop', 'attackStart'], ['iRightHandType', 'weaponSpeedMult', 'iIsPlayer'])
+    root = H.machine(p, '1HM_Behavior')
+    H.graph(p, root)
+    hand = p.add('hkbManualSelectorGenerator', 96)
+    p.string(hand, 56, 'AttackRightMSG')
+    p.pointer(hand, 16, H.bindings(p, [('selectedGeneratorIndex', 0)]))
+    p.pointer(hand, 64, H.clip(p, 'H2H_Hook'))
+    sword = H.machine(p, '1HM_AttackBehavior')
+    p.pointer(hand, 72, sword)
+    right = p.add('hkbBlenderGenerator', 96)
+    p.string(right, 56, 'AttackRight_Blend')
+    for k, name in enumerate(['1HM_AttackRight', '1HM_WalkAttackRight']):
+        c = H.clip(p, name)
+        p.pointer(c, 16, H.bindings(p, [('playbackSpeed', 1)]))
+        p.pointer(right, 64 + 8 * k, c)
+    p.pointer(right, 80, H.clip(p, 'ArmLayer'))
+    combo = H.transitions(p, [(1, 1, None, 0)])
+    H.state(p, sword, 0, 'AttackRight_State', 0, right, combo)
+    H.state(p, sword, 1, 'AttackLeft_State', 1, H.clip(p, '1HM_AttackLeft'))
+    out = H.transitions(p, [(1, 1, None, 0)])
+    H.state(p, root, 0, 'Idle1HM', 0, H.clip(p, 'Idle1HM'), out)
+    H.state(p, root, 1, 'AttackState', 1, hand)
+    return p.build()
+
+
+ADS = '\r\n'.join([
+    '3', 'FrostbiteSpiderProject.txt', 'DefaultMale.txt', 'BucketProject.txt',
+    # FrostbiteSpiderProject.txt: its files, then its clips
+    '23', '1', '2', 'Behaviors\\SpiderBehavior.hkx', 'Characters\\SpiderCharacter.hkx', '1',
+    'Attack_BiteHigh', '0', '1', '0', '0', '2', 'HitFrame:0.633333', 'ReturnToDefault:1.166667', '',
+    'Attack_BiteLow', '1', '2', '0.1', '0.2', '2', 'HitFrame:0.9', 'attackStop:1.3', '',
+    # its motion data: each animation's length
+    '10', '0', '1.166667', '0', '0', '', '1', '1.5', '0', '0', '',
+    # DefaultMale.txt
+    '65', '1', '3', 'Behaviors\\0_Master.hkx', 'Behaviors\\1HM_Behavior.hkx', 'Characters\\DefaultMale.hkx', '1',
+    '1HM_AttackA', '0', '1', '0', '0', '1', 'HitFrame:0.5', '',
+    '1HM_AttackB', '1', '1', '0', '0', '2', 'HitFrame:0.4', 'HitFrame:0.8', '',
+    'H2H_Hook', '2', '1', '0', '0', '2', 'HitFrame:0.533333', 'attackStop:1.033333', '',
+    '1HM_AttackRight', '3', '1', '0', '0', '2', 'HitFrame:0.366667', 'attackStop:1.286667', '',
+    '1HM_WalkAttackRight', '4', '1', '0', '0', '2', 'HitFrame:0.366667', 'attackStop:1.3', '',
+    'ArmLayer', '5', '1', '0', '0', '0', '',
+    '1HM_AttackLeft', '6', '1', '0', '0', '1', 'HitFrame:0.2', '',
+    '35', '0', '1.2', '0', '0', '', '1', '1.4', '0', '0', '', '2', '1.133333', '0', '0', '',
+    '3', '1.3', '0', '0', '', '4', '1.3', '0', '0', '', '5', '2', '0', '0', '', '6', '1', '0', '0', '',
+    # BucketProject.txt: no data
+    '4', '1', '1', 'Behaviors\\Bucket.hkx', '0',
+    ''])
 
 
 def run(data):
@@ -100,42 +157,93 @@ def run(data):
 with tempfile.TemporaryDirectory() as tmp:
     data = os.path.join(tmp, 'Data')
     os.makedirs(data)
-    ads = b'3\r\nFrostbiteSpiderProject.txt\r\nTrollProject.txt\r\nBite1\r\n'
     FX.archive(os.path.join(data, 'Skyrim - Animations.bsa'), [
-        ('meshes', 'animationdatasinglefile.txt', ads),
-        ('meshes\\actors\\frostbitespider\\behaviors', 'frostbitespiderbehavior.hkx', packfile()),
-        ('meshes\\actors\\frostbitespider\\animations', 'bite1.hkx', b'not listed'),
-        ('meshes\\actors\\troll\\behaviors', 'trollbehavior.hkx', b'not a packfile at all'),
-        ('meshes\\actors\\horker\\behaviors', 'horkerbehavior.hkx', packfile()),
+        ('meshes', 'animationdatasinglefile.txt', ADS.encode('latin-1')),
+        ('meshes\\actors\\frostbitespider', 'frostbitespiderproject.hkx', b'project'),
+        ('meshes\\actors\\frostbitespider\\behaviors', 'spiderbehavior.hkx', spider()),
+        ('meshes\\actors\\frostbitespider\\characters', 'spidercharacter.hkx',
+         H.character('Behaviors\\SpiderBehavior.hkx')),
+        ('meshes\\actors\\character', 'defaultmale.hkx', b'project'),
+        ('meshes\\actors\\character\\behaviors', '0_master.hkx', master()),
+        ('meshes\\actors\\character\\behaviors', '1hm_behavior.hkx', one_handed()),
+        ('meshes\\actors\\character\\characters', 'defaultmale.hkx', H.character('Behaviors\\0_Master.hkx')),
     ])
     FX.archive(os.path.join(data, 'Skyrim - Meshes0.bsa'), [('meshes\\clutter', 'bucket.nif', b'x')])
     code, out, err = run(data)
-    yes('the lister ran and exited 0 (%s)' % err.strip()[-200:], code == 0)
-    yes('A1 both archives are named', any(l.startswith('ARCHIVE Skyrim - Animations.bsa 5') for l in out) and
-        any(l.startswith('ARCHIVE Skyrim - Meshes0.bsa 1') for l in out))
-    names = [l for l in out if l.startswith('NAME ')]
-    yes('A1 the behaviours and the animation data are listed with their archive', len(names) == 4 and all(
-        l.startswith('NAME Skyrim - Animations.bsa meshes/') for l in names))
-    yes('A1 an animation clip and a model are not', not any('bite1.hkx' in l or 'bucket' in l for l in names))
-    yes('A2 the animation data is printed whole and numbered', 'SINGLEFILE meshes/animationdatasinglefile.txt 4' in out and
-        'ADS 0 3' in out and 'ADS 3 Bite1' in out)
-    hkx = [l for l in out if l.startswith('HKX meshes/actors/frostbitespider/')]
-    yes('A3 the spider\'s behaviour is read as a packfile with three objects', len(hkx) == 1 and hkx[0].endswith('version 8 objects 3'))
-    yes('A3 each object has its class, start and size', 'OBJ 1 hkbStateMachineStateInfo at 16 size 32' in out and
-        any(l.startswith('OBJ 2 hkbClipGenerator at 48 size ') for l in out))
-    yes('A3 the strings an object points at, at their place in it', 'STR 1 +0 Bite1State' in out and
-        'STR 2 +16 Animations\\Bite1.hkx' in out)
-    yes('A3 the object a pointer leads to', 'PTR 1 +8 -> 2' in out)
-    yes('A3 a dumped class has its bytes, an undumped one not', any(l.startswith('HEX 1 +0 ') for l in out) and
-        any(l.startswith('HEX 2 +0 ') for l in out) and not any(l.startswith('HEX 0 ') for l in out))
-    yes('A4 a creature it does not sample is not dumped', not any(l.startswith('HKX meshes/actors/horker/') for l in out))
-    yes('A5 a file that is no packfile says so', any(l.startswith('HKX meshes/actors/troll/behaviors/trollbehavior.hkx')
-                                                    and 'could not be read' in l for l in out))
+    yes('the lister ran and exited 0 (%s)' % err.strip()[-300:], code == 0)
+    yes('A1 both archives are named with their files', 'ARCHIVE Skyrim - Animations.bsa 8' in out and
+        'ARCHIVE Skyrim - Meshes0.bsa 1' in out)
+    yes('A2 the spider\'s project, character and root behaviour',
+        'PROJECT FrostbiteSpiderProject.txt meshes\\actors\\frostbitespider Characters\\SpiderCharacter.hkx '
+        'Behaviors\\SpiderBehavior.hkx' in out)
+    yes('A2 a project with no data is left out', not any('BucketProject' in l for l in out))
+    spider_file = 'meshes\\actors\\frostbitespider\\behaviors\\spiderbehavior.hkx'
+    yes('A3 Bite1 plays the nested state\'s clip', 'EVENT FrostbiteSpiderProject.txt %s attackStart_Bite1 '
+        'Attack_BiteHigh via Root/AttackState/6' % spider_file in out)
+    yes('A3 Bite2 plays the other nested clip', 'EVENT FrostbiteSpiderProject.txt %s attackStart_Bite2 '
+        'Attack_BiteLow via Root/AttackState/7' % spider_file in out)
+    yes('A4 a combo window is no attack', not any(' AttackWinStart ' in l for l in out))
+    yes('A4 a disabled transition plays nothing', not any(' attackStart_Old ' in l for l in out))
+    master_file = 'meshes\\actors\\character\\behaviors\\0_master.hkx'
+    hm_file = 'meshes\\actors\\character\\behaviors\\1hm_behavior.hkx'
+    yes('A5 the master\'s attackStart follows the reference into 1HM_Behavior and names every clip it can reach',
+        'EVENT DefaultMale.txt %s attackStart 1HM_AttackLeft|1HM_AttackRight|1HM_WalkAttackRight|ArmLayer|H2H_Hook '
+        'via MasterBehavior/WeaponState by iRightHandType' % master_file in out)
+    yes('A5 the 1HM file\'s own attackStart, with the variable that picks',
+        'EVENT DefaultMale.txt %s attackStart 1HM_AttackRight|1HM_WalkAttackRight|ArmLayer|H2H_Hook '
+        'via 1HM_Behavior/AttackState by iRightHandType' % hm_file in out)
+    clips = [l for l in out if l.startswith('CLIP ')]
+    yes('A6 a clip at speed 1 with no crop: its length and hit frame',
+        any(l.startswith('CLIP FrostbiteSpiderProject.txt Attack_BiteHigh length 1.1667 hits 0.6333 stop - ')
+            for l in clips))
+    yes('A6 crops and speed: (1.5 - 0.1 - 0.2) / 2 long, hit at (0.9 - 0.1) / 2, stop at (1.3 - 0.1) / 2',
+        any(l.startswith('CLIP FrostbiteSpiderProject.txt Attack_BiteLow length 0.6 hits 0.4 stop 0.6 ')
+            for l in clips))
+    yes('A6 a stop', any(l.startswith('CLIP DefaultMale.txt 1HM_AttackRight length 1.3 hits 0.3667 stop 1.2867 ')
+                         for l in clips))
+    yes('A6 a clip no event plays is not listed', not any(' Idle ' in l for l in clips))
+    yes('A7 a creature\'s swing is the same for every hand, at its clip\'s own speed',
+        'SWING FrostbiteSpiderProject.txt attackStart_Bite1 any length 1.1667 hits 0.6333 speed clip '
+        'clips Attack_BiteHigh' in out)
+    yes('A7 its stop ends a swing before its clip does',
+        'SWING FrostbiteSpiderProject.txt attackStart_Bite2 any length 0.6 hits 0.4 speed clip clips Attack_BiteLow' in out)
+    yes('A7 the people\'s attackStart with fists plays the hook the selector picks for iRightHandType 0',
+        'SWING DefaultMale.txt attackStart fists length 1.0333 hits 0.5333 speed clip clips H2H_Hook' in out)
+    yes('A7 with a sword: both forms of the right swing, over when the later is, at the weapon\'s speed; '
+        'not the arm layer, which strikes no blow, nor the combo\'s left swing',
+        'SWING DefaultMale.txt attackStart sword length 1.3 hits 0.3667 speed weapon '
+        'clips 1HM_AttackRight|1HM_WalkAttackRight' in out)
+    yes('A7 a hand the selector has no generator for plays nothing, and the hands alike are one line',
+        'UNTIMED DefaultMale.txt attackStart dagger,waraxe,mace,greatsword,battleaxe,bow,staff,crossbow '
+        'no clip with a blow among nothing' in out)
+    yes('A7 the whole dumps are gone', not any(l.startswith(('HKX ', 'HEX ')) for l in out))
     empty = os.path.join(tmp, 'Empty')
     os.makedirs(empty)
     FX.archive(os.path.join(empty, 'Skyrim - Meshes0.bsa'), [('meshes\\clutter', 'bucket.nif', b'x')])
     code, out, err = run(empty)
-    yes('A6 no such file says NONE and exits 0', code == 0 and any(l.startswith('NONE ') for l in out))
+    yes('A8 no animation data says NONE and exits 0', code == 0 and any(l.startswith('NONE ') for l in out))
+
+AT = module('attack_timings8986', 'scripts', 'dev', 'attack_timings.py')
+
+
+def made(hits, stop=None, length=1.0):
+    triggers = [('HitFrame', h) for h in hits] + ([('attackStop', stop)] if stop is not None else [])
+    return [{'index': 0, 'speed': 1.0, 'cropStart': 0.0, 'cropEnd': 0.0, 'triggers': triggers, 'duration': length}]
+
+
+CLIPS = {'A': made([0.5]), 'B': made([0.52], 0.9), 'C': made([0.6]), 'D': made([0.3, 0.6]), 'L': made([])}
+got = AT.swing([('A', None), ('B', None), ('L', None)], CLIPS)
+yes('A9 hit frames within a frame agree; the swing is over at the later end; a clip with no blow is a layer (%s)' % got,
+    got == {'length': 1.0, 'hits': [0.5], 'speed': 'clip', 'clips': ['A', 'B']})
+yes('A9 hit frames more than a frame apart disagree',
+    str(AT.swing([('A', None), ('C', None)], CLIPS)).startswith('blows disagree: '))
+yes('A9 a different number of blows disagrees',
+    str(AT.swing([('A', None), ('D', None)], CLIPS)).startswith('blows disagree: '))
+yes('A9 one form at the weapon\'s speed and one at its own is no timing',
+    AT.swing([('A', 'weaponSpeedMult'), ('B', None)], CLIPS) == 'played at its own speed and weaponSpeedMult')
+yes('A9 a speed bound to anything but the weapon\'s is no timing',
+    AT.swing([('A', 'fWerewolfAttackSpeed')], CLIPS) == 'played at fWerewolfAttackSpeed')
+yes('A9 no clip with a blow', AT.swing([('L', None)], CLIPS) == 'no clip with a blow among L')
 
 print('')
 print('%d passed, %d failed' % (passed, failed))

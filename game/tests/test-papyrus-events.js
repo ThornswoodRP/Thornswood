@@ -563,28 +563,31 @@ yes('the blocked event list counts HandleX against TestA', same(blockedBy('Handl
 yes('OnActivate is counted against every plugin that waits on it',
   ['TestA.esp', 'TestB.esp', 'TestDead.esp'].every(function (p) { return blockedBy('OnActivate').indexOf(p) >= 0; }));
 
-// The server half, by the repository's record: nothing a mod or the game
-// attaches is in the server's storage, so nothing fires there.
+// The server half, by the repository's record: the game's and the mods'
+// scripts are laid out for the server (the "scriptFolders" setting, #8189),
+// so a script fires there where the server attaches it and sends it an
+// event it handles.
 function server(pl) { return P[pl] ? P[pl].server : null; }
-yes('by the record, no plugin fires on the server: TestDead is not loaded, nor is the script of a quest only plugin',
-    R.plugins.every(function (p) { return p.server.status !== 'fires'; }) &&
-    server('TestDead.esp').status === 'not loaded' && same(server('TestDead.esp').notLoaded, ['TS_Dead']) &&
-    server('TestStuck.esp').status === 'not loaded' && same(server('TestStuck.esp').notLoaded, ['TS_Timer']) &&
-    server('TestRecords.esm').status === 'records only');
-yes('so a plugin dead on the machine fires nowhere, and a partial one is not called that',
-    of('TestDead.esp', 'firesNowhere') === true && of('TestStuck.esp', 'firesNowhere') === true &&
-    of('TestA.esp', 'firesNowhere') === false && of('TestRecords.esm', 'firesNowhere') === false);
+yes('by the record, a script fires on the server where it is loaded and sent: TS_Dead on OnActivate, TS_Timer on its quest; TS_NotThere is not loaded',
+    server('TestDead.esp').status === 'fires' && same(server('TestDead.esp').fires, { TS_Dead: ['OnActivate'] }) &&
+    server('TestStuck.esp').status === 'fires' && same(server('TestStuck.esp').fires, { TS_Timer: ['OnInit', 'OnUpdate'] }) &&
+    same(server('TestA.esp').notLoaded, ['TS_NotThere']) && server('TestRecords.esm').status === 'records only');
+yes('so a plugin dead on the machine but firing on the server does not fire nowhere; fragments only and no events do',
+    of('TestDead.esp', 'firesNowhere') === false && of('TestFrag.esp', 'firesNowhere') === true &&
+    of('TestQuiet.esp', 'firesNowhere') === true && of('TestRecords.esm', 'firesNowhere') === false);
 yes('the events reference scripts wait on that the server sends are counted, were they loaded: OnActivate in TestDead',
     !!R.serverSentEventsIfLoaded.OnActivate && R.serverSentEventsIfLoaded.OnActivate.plugins.indexOf('TestDead.esp') >= 0);
 yes('the report prints both halves and the plugins nothing fires in',
     /By plugin, on the server/.test(run.stdout) && /nothing fires on either half/.test(run.stdout));
 
 // Another list, written here, proves the audit judges by the record and not
-// by anything of its own. The server loads TS_Dead, TS_Muted, TS_AliasScript
-// and TS_Timer, drops TS_Shared by name, and the client lets OnActivate through.
+// by anything of its own. With no script folders the server loads only
+// TS_Dead, TS_Muted, TS_AliasScript and TS_Timer, drops TS_Shared by name,
+// and the client lets OnActivate through.
 const realRecord = JSON.parse(fs.readFileSync(path.join(REPO, 'records', 'papyrus-events.json'), 'utf8'));
 const other = JSON.parse(JSON.stringify(realRecord));
 other.server.loads.dataScripts = ['TS_Dead', 'TS_Muted', 'TS_AliasScript', 'TS_Timer', 'TS_Shared'];
+other.server.loads.scriptFolders = [];
 other.server.dropsByName = ['TS_Shared'];
 other.client.letsThrough = ['OnUpdate', 'OnActivate'];
 const OTHER = path.join(ROOT, 'other-record.json');

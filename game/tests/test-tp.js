@@ -61,8 +61,11 @@ yes('and the doors that lead into them', BYDOOR !== null);
 */
 function rig(opts) {
   opts = opts || {};
-  const a = src.indexOf('  function places() {');
-  const b = src.indexOf('\n  function round1(', a);
+  // The teleport block's lookup: its places() is the last one before its
+  // round1(). Other blocks have a places() of their own (the dungeon
+  // rumours, #8113), so the first one in the file is not always teleport's.
+  const b = src.indexOf('\n  function round1(v)');
+  const a = b >= 0 ? src.lastIndexOf('  function places() {', b) : -1;
   const block = (a >= 0 && b >= 0) ? src.slice(a, b) : null;
   if (!block) { return null; }
 
@@ -118,6 +121,15 @@ function rig(opts) {
         } else {
           throw new Error('no record');
         }
+        // A marker has no teleport, only the place its record stands it on (#9767).
+        if (desc && MARKERS[desc]) {
+          const m = new DataView(new ArrayBuffer(24));
+          MARKERS[desc].pos.forEach(function (n, i) { m.setFloat32(4 * i, n, true); });
+          m.setFloat32(20, MARKERS[desc].rot * Math.PI / 180, true);
+          return { record: { type: 'REFR', fields: [{ type: 'NAME', data: new Uint8Array(4) },
+                                                    { type: 'DATA', data: new Uint8Array(m.buffer) }] },
+                   toGlobalRecordId: function (x) { return x; } };
+        }
         const v = new DataView(new ArrayBuffer(32));
         v.setUint32(0, to, true);
         for (let i = 0; i < 3; i++) { v.setFloat32(4 + 4 * i, pos[i], true); }
@@ -151,12 +163,20 @@ const MEASURED = {
   'cd66d:Skyrim.esm': { to: '354cd:Skyrim.esm', pos: [-23556.646484375, 40878.578125, -6417.04052734375], rot: 5.2481 },
   '354cd:Skyrim.esm': { to: 'cd66d:Skyrim.esm', pos: [0, 0, 0], rot: 0 },
   '17525:Skyrim.esm': { to: '60c5f:Skyrim.esm', pos: [160720.890625, -60713.30859375, 7526.70458984375], rot: 85.72582 },
-  '60c5f:Skyrim.esm': { to: '17525:Skyrim.esm', pos: [0, 0, 0], rot: 0 }
+  '60c5f:Skyrim.esm': { to: '17525:Skyrim.esm', pos: [0, 0, 0], rot: 0 },
+  // The door in Morvunskar to the Misty Grove, and the Grove's own (#9767).
+  '3dc45:Skyrim.esm': { to: '3dc3f:Skyrim.esm', pos: [1405.970703125, 543.5809936523438, -578.9304809570312], rot: -71.436 },
+  '3dc3f:Skyrim.esm': { to: '3dc45:Skyrim.esm', pos: [666.6171264648438, -1323.0211181640625, 598.3553466796875], rot: -46.615 }
+};
+// The arrival marker in Pelagius' Mind (#9767), where it stands; the facing is this fixture's.
+const MARKERS = {
+  '85c53:Skyrim.esm': { pos: [1326.1, 1250.4, 1024.0], rot: 40 }
 };
 const CELL_OF = {
   '15da5:Skyrim.esm': '3c:Skyrim.esm', '37603:Skyrim.esm': '371de:Skyrim.esm',
   '354cd:Skyrim.esm': '3c:Skyrim.esm', 'cd66d:Skyrim.esm': '83559:Skyrim.esm',
-  '60c5f:Skyrim.esm': '3c:Skyrim.esm', '17525:Skyrim.esm': '1382e:Skyrim.esm'
+  '60c5f:Skyrim.esm': '3c:Skyrim.esm', '17525:Skyrim.esm': '1382e:Skyrim.esm',
+  '3dc45:Skyrim.esm': '15239:Skyrim.esm', '3dc3f:Skyrim.esm': '3d62b:Skyrim.esm'
 };
 
 const api = rig();
@@ -403,6 +423,29 @@ function near(a, b) { return Array.isArray(a) && a.every(function (v, i) { retur
     JSON.stringify(api.findPlace('redbelly').where) === JSON.stringify(redbelly.where));
   yes('the exterior door mesh is not where anybody lands',
     !!redbelly.where && !near(redbelly.where.pos, [10, 20, 30]));
+}
+
+// #9767: the two realms only a quest carries somebody into. Misty Grove was
+// known by its door in Morvunskar, which is switched off, so /tp stood people
+// in Morvunskar; Pelagius' Mind has no door at all, so no name found it.
+{
+  const grove = api.findPlace('misty grove');
+  yes('the Misty Grove is entered, not the room its switched off door stands in (' + JSON.stringify(grove.where || grove.why) + ')',
+    grove.where?.desc === '3d62b:Skyrim.esm' && near(grove.where.pos, MEASURED['3dc45:Skyrim.esm'].pos));
+  yes('facing as the game faces somebody who walks in', !!grove.where && Math.abs(grove.where.rot[2] + 71.436) < 0.01);
+  yes('part of its name is enough, and there is one Misty Grove to find',
+    JSON.stringify(api.findPlace('misty').where) === JSON.stringify(grove.where) && !api.index()['misty grove']);
+  const mind = api.findPlace('pelagius\u2019 mind');
+  yes('Pelagius\' Mind is a place, at its arrival marker (' + JSON.stringify(mind.where || mind.why) + ')',
+    mind.where?.desc === '34240:Skyrim.esm' && near(mind.where.pos, MARKERS['85c53:Skyrim.esm'].pos) &&
+    Math.abs(mind.where.rot[2] - MARKERS['85c53:Skyrim.esm'].rot) < 0.01);
+  const which = api.findPlace('pelagius').why || '';
+  yes('Pelagius alone asks between the Blue Palace\'s wing and the realm (' + which + ')',
+    /Which one/.test(which) && /Pelagius' Mind/.test(which) && /Pelagius Wing/.test(which));
+  yes('/tp with no place lists both', ['misty grove', "pelagius' mind"].every(function (k) { return !!api.places()[k]; }));
+  const none = rig({ noDoors: true });
+  yes('a load order without the records offers neither, and says so', !none.findPlace('misty grove').where &&
+    !!none.findPlace('misty grove').why && !none.findPlace("pelagius' mind").where);
 }
 
 console.log('');

@@ -545,11 +545,11 @@ yes('I6 cold storage is the season block\'s snowy climates and its high mountain
 
 const overlays = /const OVERLAYS = (\[[\s\S]*?\]);/.exec(front);
 yes('I7 the client loads the preserving page', !!overlays && overlays[1].indexOf('\'thornswood-preserve.js\'') >= 0);
-yes('I7 the key is the friend key, read again with it from the settings (#3126), and asked before the friend key\'s own work',
+yes('I7 the key is FriendKey, read again from the settings (#3126), and Add friend has its own',
     /\n  let PRESERVE_KEY = FRIEND_KEY;/.test(front) &&
     /function readKeys\(text\) \{[\s\S]*\n    PRESERVE_KEY = FRIEND_KEY;[\s\S]*\n    PRESERVE_NAME = keyName\(PRESERVE_KEY\);[\s\S]*?\n  \}/.test(front) &&
-    front.indexOf('e.code === PRESERVE_KEY && preservePress()') >= 0 &&
-    front.indexOf("if (lookMatches('Friend',e)) return lookVerb('friend');") >= 0 && /busyMenuOpenNow\(opened\)/.test(front));
+    front.indexOf('code === PRESERVE_KEY && preservePress()') >= 0 &&
+    front.indexOf("if (lookMatches('Friend',e)) return lookVerb('friend');") >= 0);
 yes('I7 the key only works in the inventory with something to preserve, and asks for the panel',
     /function preservePress\(\) \{[\s\S]{0,600}isMenuOpen\(INVENTORY_MENU\)[\s\S]{0,300}preserveCan\(\)[\s\S]{0,400}tellServer\('\/preserve'\)/.test(front));
 yes('I7 the inventory line reads "Salt or smoke your food" above the furniture line',

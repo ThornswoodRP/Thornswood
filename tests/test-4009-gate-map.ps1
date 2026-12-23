@@ -304,8 +304,8 @@ Yes 'the trace is a matrix of shares, as many as the job "prepare" says and nowh
     $traceJob.Contains('share: ${{ fromJSON(needs.prepare.outputs.shares) }}') -and $prepJob -match "(?m)^          SHARES: '\d+'$" -and
     $prepJob.Contains("('shares=' + (ConvertTo-Json -Compress -InputObject @(1..[int]`$env:SHARES)))") -and
     ([regex]::Matches($w, "SHARES: '")).Count -eq 1)
-Yes '  each share runs its part of the whole gate by place, as many shares as the matrix has' (
-    $traceJob -match '(?m)^          \.\\scripts\\dev\\Run-Gate\.ps1 -Shard \$env:SHARE -Of \$env:OF -Throttle \d+ -BudgetSeconds \d+ -StartLog ' -and
+Yes '  each share runs its part of the whole gate by place, as many shares as the matrix has, not judging what prepare names (#8873)' (
+    $traceJob -match '(?m)^          \.\\scripts\\dev\\Run-Gate\.ps1 -Shard \$env:SHARE -Of \$env:OF -Unjudged "\$env:UNJUDGED" -Throttle \d+ -BudgetSeconds \d+ -StartLog ' -and
     $traceJob.Contains('SHARE: ${{ matrix.share }}') -and $traceJob.Contains('OF: ${{ strategy.job-total }}') -and -not $traceJob.Contains('GATE_PLAN'))
 Yes '  and keeps its own traces and start log, read from its own trace, under its share''s name' (
     $traceJob.IndexOf('-Mode read') -gt $traceJob.IndexOf('-Mode stop') -and $traceJob.IndexOf('-Mode stop') -gt $traceJob.IndexOf('-Mode start') -and

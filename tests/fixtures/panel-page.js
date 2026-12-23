@@ -2,7 +2,9 @@
 // Browser-order stand-in shared by the real page regressions.
 const vm = require('vm');
 
-function makePage() {
+// extra, when given, is handed each element once its attributes are read, for
+// a page that asks more of an element than the panels do (hub-page.js).
+function makePage(extra) {
   const ids = {};
   const pg = { told: [], sent: [], loading: '', listeners: [] };
 
@@ -112,6 +114,7 @@ function makePage() {
       get() { return (this._text ? escText(this._text) : '') + this.childNodes.map(outer).join(''); },
       set(h) {
         this._html = String(h);
+        if (pg.onHtml) { pg.onHtml(this._html); }
         this._text = '';
         this.childNodes.forEach(function (c) { c.parentNode = null; });
         this.children = [];
@@ -133,8 +136,9 @@ function makePage() {
   }
   function matcher(sel) {
     const last = String(sel).trim().split(/\s+/).pop();
-    const m = /^([a-z0-9]*)(?:#([\w-]+))?((?:\.[\w-]+)*)(?:\[([\w-]+)(?:="([^"]*)")?\])?$/i.exec(last);
+    const m = /^([a-z0-9]*)(?:#([\w-]+))?((?:\.[\w-]+)*)((?:\[[\w-]+(?:="[^"]*")?\])*)$/i.exec(last);
     if (!m) { return function () { return false; }; }
+    const wants = Array.from(m[4].matchAll(/\[([\w-]+)(?:="([^"]*)")?\]/g));
     const classes = m[3] ? m[3].split('.').filter(Boolean) : [];
     return function (el) {
       if (el.nodeType !== 1) { return false; }
@@ -142,16 +146,16 @@ function makePage() {
       if (m[2] && el.id !== m[2]) { return false; }
       const have = String(el.className).split(/\s+/);
       if (classes.some(function (c) { return have.indexOf(c) < 0; })) { return false; }
-      if (m[4] && !el.hasAttribute(m[4])) { return false; }
-      if (m[4] && m[5] !== undefined && el.getAttribute(m[4]) !== m[5]) { return false; }
-      return true;
+      return wants.every(function (w) {
+        return el.hasAttribute(w[1]) && (w[2] === undefined || el.getAttribute(w[1]) === w[2]);
+      });
     };
   }
   const VOID = ['input', 'br', 'img', 'hr', 'meta', 'link', 'source', 'wbr', 'col'];
   function parse(html) {
     const out = [];
     const open = [];
-    const tag = /<(\/?)([a-z0-9]+)((?:\s+[a-z-]+(?:="[^"]*")?)*)\s*(\/?)>/gi;
+    const tag = /<!--|<(\/?)([a-z0-9]+)((?:\s+[a-z-]+(?:="[^"]*")?)*)\s*(\/?)>/gi;
     let m, end = 0;
     function words(text) {
       if (!text) return;
@@ -160,7 +164,13 @@ function makePage() {
       if (up) { n.parentNode = up; up.kids.push(n); } else out.push(n);
     }
     while ((m = tag.exec(html))) {
-      words(html.slice(end, m.index)); end = tag.lastIndex;
+      words(html.slice(end, m.index));
+      if (!m[2]) {   // a comment draws nothing, and one left open runs to the end, as a browser reads it
+        const shut = html.indexOf('-->', m.index);
+        end = tag.lastIndex = shut < 0 ? html.length : shut + 3;
+        continue;
+      }
+      end = tag.lastIndex;
       const name = m[2].toLowerCase();
       if (m[1]) {
         for (let i = open.length - 1; i >= 0; i--) {
@@ -176,6 +186,7 @@ function makePage() {
       el.className = el.attrs['class'] || '';
       const up = open[open.length - 1];
       if (up) { el.parentNode = up; up.kids.push(el); } else { out.push(el); }
+      if (extra) { extra(el); }
       if (!m[4] && VOID.indexOf(name) < 0) { open.push(el); }
     }
     words(html.slice(end));

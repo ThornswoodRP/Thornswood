@@ -1,0 +1,220 @@
+'use strict';
+/*
+  THE LOOK A PERSON PICKED: the colours, fonts, corners and sizes of the Esc
+  menu, and of each panel they left on under "Uses this look" (Settings, Look).
+
+  Every colour in the menu is one of the names below, set on the menu's root,
+  so a theme is a list of values and nothing else. The other panels read the
+  same names for their own colours (thornswood-kit.js), and sheet() writes the
+  picked values over them.
+
+    window.thornswoodTheme = {
+      set(look)        the look as thornswood-front.js reads it from Thornswood.ini
+      css(root)        the shared controls' rules under one root's selector
+      THEMES, FONTS, PANELS, values(look)
+    }
+
+  look  { theme, text, opacity, corners, width, font, head, off,
+          accent, background, ink, good, warning }
+    theme is 0 Hearth, 1 Steel, 2 Parchment or 3 the person's own colours, which
+    are whole numbers, 0xRRGGBB. off has a bit for each panel that keeps its
+    own look, in PANELS' order.
+*/
+(function () {
+  if (window.thornswoodTheme) { return; }
+
+  var THEMES = [
+    { name: 'Hearth', values: {
+      bg1: '#1b1712', bg2: '#100e0b', panel: 'rgba(255,236,200,.035)', panel2: 'rgba(255,236,200,.06)', field: '#0c0a08',
+      line: 'rgba(214,178,108,.20)', line2: 'rgba(214,178,108,.11)', edge: 'rgba(214,178,108,.42)',
+      text: '#e4d8bd', dim: '#a99c80', faint: '#a09480', bright: '#fbf0d4',
+      acc: '#d9b25f', acc2: '#a37a2c', 'acc-ink': '#1b1408', accsoft: 'rgba(217,178,95,.13)',
+      ok: '#94c98a', bad: '#e59a77', blue: '#8fb2de', violet: '#c9a6e0' } },
+    { name: 'Steel', values: {
+      bg1: '#1a1e23', bg2: '#0f1215', panel: 'rgba(200,220,255,.035)', panel2: 'rgba(200,220,255,.06)', field: '#0b0d10',
+      line: 'rgba(160,185,215,.20)', line2: 'rgba(160,185,215,.10)', edge: 'rgba(160,185,215,.40)',
+      text: '#d8e0ea', dim: '#93a1b2', faint: '#8f9cad', bright: '#f2f6fb',
+      acc: '#9cc3ea', acc2: '#5a87b5', 'acc-ink': '#0d1722', accsoft: 'rgba(156,195,234,.13)',
+      ok: '#94c98a', bad: '#e59a77', blue: '#8fb2de', violet: '#c9a6e0' } },
+    { name: 'Parchment', values: {
+      bg1: '#ece0c4', bg2: '#e4d6b6', panel: 'rgba(90,60,20,.05)', panel2: 'rgba(90,60,20,.09)', field: '#f6eedb',
+      line: 'rgba(110,80,35,.28)', line2: 'rgba(110,80,35,.15)', edge: 'rgba(110,80,35,.55)',
+      text: '#3b2d1a', dim: '#5a4a2e', faint: '#5e4f2a', bright: '#24190b',
+      acc: '#6f460b', acc2: '#643e09', 'acc-ink': '#fff6df', accsoft: 'rgba(138,90,18,.12)',
+      ok: '#2c5a25', bad: '#8a3516', blue: '#2f5a8c', violet: '#6d3f8a' } }
+  ];
+  var OWN = 3;
+  var FONTS = ['Segoe UI', 'Tahoma', 'Verdana', 'Calibri', 'Trebuchet MS', 'Georgia', 'Palatino Linotype', 'Cambria', 'Constantia'];
+
+  /* The panels a look can go on, in the order the bits of "off" have them, and what each is on the page. */
+  var PANELS = [
+    { name: 'The menu', roots: ['#ts-menu', '#ts-settings', '#ts-help', '#ts-repair', '#ts-preserve', '#ts-treat'] },
+    { name: 'Look prompt', roots: ['#ts-look'] },
+    { name: 'Trade', roots: ['#ts-trade'] },
+    { name: 'Notice board and drop box', roots: ['#ts-board', '#ts-box'] },
+    { name: 'Merchant', roots: ['#ts-merchant'] },
+    { name: 'Stall', roots: ['#ts-stall'] },
+    { name: 'Ship and ride', roots: ['#ts-ship', '#ts-ride'] },
+    { name: 'Chat', roots: ['#chat', '#tw-chat-tabs'] }
+  ];
+  var DEFAULTS = { theme: 0, text: 13, opacity: 95, corners: 8, width: 1180, font: 0, head: 5, off: 0,
+                   accent: 0xd9b25f, background: 0x1b1712, ink: 0xe4d8bd, good: 0x94c98a, warning: 0xe59a77 };
+
+  // -- colours, as [r, g, b]
+  function rgb(n) { n = Number(n) || 0; return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+  function ofHex(s) { return rgb(parseInt(String(s).slice(1), 16)); }
+  function hex(c) { return '#' + c.map(function (v) { return ('0' + Math.max(0, Math.min(255, Math.round(v))).toString(16)).slice(-2); }).join(''); }
+  function rgba(c, a) { return 'rgba(' + c.map(Math.round).join(',') + ',' + a + ')'; }
+  function mix(a, b, t) { return a.map(function (v, i) { return v + (b[i] - v) * t; }); }
+  function light(c) {
+    var v = c.map(function (x) { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
+    return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+  }
+  /* How far apart two colours read, 1 to 21: 4.5 is what small text needs. */
+  function contrast(a, b) { var x = light(a), y = light(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+
+  /* Words faded toward the background, by t or by as much of it as still reads on a card inside a card. */
+  function faded(text, bg, night, t) {
+    var away = night ? [255, 255, 255] : [0, 0, 0];
+    var card = mix(mix(night ? bg : mix(bg, away, 0.08), away, 0.035), away, 0.06);
+    while (t > 0 && contrast(mix(text, bg, t), card) < 4.6) t -= 0.02;
+    return hex(mix(text, bg, Math.max(0, t)));
+  }
+
+  /* A person's own five colours, and everything the menu needs worked out from them. */
+  function ownValues(look) {
+    var acc = rgb(look.accent), bg = rgb(look.background), text = rgb(look.ink);
+    var dark = [0, 0, 0], pale = [255, 255, 255];
+    var night = light(bg) < 0.2, away = night ? pale : dark;
+    var acc2 = mix(acc, dark, 0.28), mid = mix(acc, acc2, 0.5);
+    return {
+      bg1: hex(bg), bg2: hex(mix(bg, dark, night ? 0.4 : 0.08)), panel: rgba(away, 0.035), panel2: rgba(away, 0.06),
+      field: hex(night ? mix(bg, dark, 0.55) : mix(bg, pale, 0.45)),
+      line: rgba(acc, 0.2), line2: rgba(acc, 0.11), edge: rgba(acc, 0.42),
+      text: hex(text), dim: faded(text, bg, night, 0.28), faint: faded(text, bg, night, 0.42), bright: hex(mix(text, away, 0.5)),
+      acc: hex(acc), acc2: hex(acc2), 'acc-ink': contrast(mid, dark) >= contrast(mid, pale) ? '#120d06' : '#ffffff', accsoft: rgba(acc, 0.13),
+      ok: hex(rgb(look.good)), bad: hex(rgb(look.warning)),
+      blue: night ? '#8fb2de' : '#2f5a8c', violet: night ? '#c9a6e0' : '#6d3f8a'
+    };
+  }
+  function whole(v, low, high, def) { v = Math.round(Number(v)); return v >= low && v <= high ? v : def; }
+  function clean(v) {
+    v = v && typeof v === 'object' ? v : {};
+    var out = {}, top = { theme: OWN, font: FONTS.length - 1, head: FONTS.length - 1, off: (1 << PANELS.length) - 1,
+      text: 20, opacity: 100, corners: 16, width: 1600 }, low = { text: 12, opacity: 70, width: 900 };
+    Object.keys(DEFAULTS).forEach(function (k) { out[k] = whole(v[k], low[k] || 0, top[k] === undefined ? 0xffffff : top[k], DEFAULTS[k]); });
+    return out;
+  }
+  function family(i) { return '"' + FONTS[i] + '",' + (i >= 5 ? 'Georgia,serif' : 'Tahoma,Arial,sans-serif'); }
+
+  /* Every name and its value, for one look. */
+  function values(raw) {
+    var look = clean(raw), from = look.theme === OWN ? ownValues(look) : THEMES[look.theme].values, out = {};
+    Object.keys(from).forEach(function (k) { out['--' + k] = from[k]; });
+    var a = look.opacity / 100;
+    out['--win1'] = rgba(ofHex(from.bg1), a);
+    out['--win2'] = rgba(ofHex(from.bg2), a);
+    out['--size'] = look.text + 'px';
+    out['--round'] = look.corners + 'px';
+    out['--width'] = look.width + 'px';
+    out['--font'] = family(look.font);
+    out['--head'] = family(look.head);
+    // The names the panels in the world read (thornswood-kit.js).
+    out['--win'] = 'linear-gradient(180deg,' + out['--win1'] + ',' + out['--win2'] + ') ' + out['--win1'];
+    out['--ground'] = from.bg2;
+    out['--veil'] = 'rgba(0,0,0,.6)';
+    out['--sheet'] = out['--list'] = from.bg1;
+    out['--btn'] = from.panel2;
+    out['--btnover'] = from.accsoft;
+    out['--badline'] = rgba(ofHex(from.bad), 0.5);
+    out['--badsoft'] = rgba(ofHex(from.bad), 0.12);
+    out['--card'] = from.panel;
+    out['--muted'] = from.dim;
+    out['--accline'] = from.edge;
+    return out;
+  }
+  function rule(selector, vars) {
+    return selector + '{' + Object.keys(vars).map(function (k) { return k + ':' + vars[k]; }).join(';') + '}';
+  }
+
+  /*
+    The sheet with the values in it. "html" in front makes each rule beat the
+    panel's own default for the same names. The menu always has values: off, it
+    has Hearth's.
+  */
+  function sheet(raw) {
+    var look = clean(raw), picked = values(look), plain = values({}), out = [];
+    PANELS.forEach(function (p, i) {
+      var off = look.off & (1 << i);
+      if (off && i !== 0) return;
+      out.push(rule(p.roots.map(function (r) { return 'html ' + r; }).join(','), off ? plain : picked));
+    });
+    return out.join('\n');
+  }
+
+  var style = null, now = clean({});
+  function set(raw) {
+    now = clean(raw);
+    if (!style) {
+      style = document.createElement('style');
+      style.id = 'ts-theme';
+      document.head.appendChild(style);
+    }
+    style.textContent = sheet(now);
+  }
+
+  /*
+    THE SHARED CONTROLS, under one root: buttons, fields, tables, cards, tags,
+    the list at the side of a page. The words on a button that is on are the
+    theme's --acc-ink, on its accent. No size under 12 pixels, no :hover and no
+    transitions: the game's page is drawn every frame.
+  */
+  function size(more) { return 'max(12px,calc(var(--size) + ' + more + 'px))'; }
+  function css(root) {
+    return [
+      '{font:var(--size)/1.45 var(--font);color:var(--text)}',
+      ' .tsbtn, .stop{display:inline-flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;min-height:30px;margin:0;padding:0 13px;border:1px solid var(--line);border-radius:max(2px,calc(var(--round) - 2px));background:var(--panel2);color:var(--bright);font:' + size(-0.5) + ' var(--font);letter-spacing:normal;text-transform:none;white-space:nowrap;vertical-align:middle;cursor:pointer}',
+      ' .stop, .tsbtn.small{min-height:25px;padding:0 9px;font-size:' + size(-1) + '}',
+      ' .tsbtn.primary, .tsbtn.on, .stop.primary, .stop.on{background:linear-gradient(180deg,var(--acc),var(--acc2));border-color:var(--acc2);color:var(--acc-ink);font-weight:600}',
+      ' .tsbtn.bad, .stop.bad{border-color:var(--bad);background:transparent;color:var(--bad)}',
+      ' .tsbtn[hidden]{display:none}',
+      ' .tsbtn:disabled, .stop:disabled{opacity:.5;cursor:default}',
+      ' button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible{outline:2px solid var(--acc);outline-offset:1px}',
+      ' input, select, textarea{box-sizing:border-box;min-height:28px;padding:0 8px;border:1px solid var(--line);border-radius:max(2px,calc(var(--round) - 3px));background:var(--field);color:var(--bright);font:' + size(-0.5) + ' var(--font)}',
+      ' select option{background:var(--field);color:var(--bright)}',
+      ' textarea{width:100%;min-height:90px;padding:8px;resize:vertical}',
+      ' input[type=range], input[type=checkbox], input[type=color]{min-height:0;padding:0;border:0;background:none;accent-color:var(--acc)}',
+      ' ::placeholder{color:var(--faint)}',
+      ' h3, h4{margin:0;padding:2px 0 7px;border-bottom:1px solid var(--line2);color:var(--acc);font:400 ' + size(1) + ' var(--head);letter-spacing:.03em;text-transform:none}',
+      ' table{width:100%;margin:0;border-collapse:separate;border-spacing:0}',
+      ' th{padding:0 10px 7px;border-bottom:1px solid var(--line);color:var(--faint);font:600 ' + size(-1) + ' var(--font);letter-spacing:.08em;text-transform:uppercase;text-align:left}',
+      ' td{height:34px;padding:0 10px;border-bottom:1px solid var(--line2);font-size:' + size(-0.5) + ';vertical-align:middle}',
+      ' td.end{text-align:right}',
+      ' .card{display:flex;flex-direction:column;gap:8px;box-sizing:border-box;padding:12px 14px;border:1px solid var(--line2);border-radius:var(--round);background:var(--panel)}',
+      ' .dim{color:var(--dim)}', ' .faint{color:var(--faint)}', ' .ok{color:var(--ok)}', ' .bad{color:var(--bad)}',
+      ' .lbl{color:var(--faint);font:600 ' + size(-1) + ' var(--font);letter-spacing:.08em;text-transform:uppercase}',
+      ' .cols{display:flex;gap:20px;align-items:flex-start}',
+      ' .col{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}',
+      ' .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-height:32px}',
+      ' .spacer{flex:1}',
+      ' .side{flex:none;width:200px;display:flex;flex-direction:column;gap:2px}',
+      ' .side button{margin:0;padding:8px 12px;border:0;border-radius:max(2px,calc(var(--round) - 2px));background:none;color:var(--dim);font:' + size(-0.5) + ' var(--font);text-align:left;cursor:pointer}',
+      ' .side button.on{background:var(--accsoft);color:var(--bright);box-shadow:inset 2px 0 0 var(--acc)}',
+      ' .chips{display:flex;gap:6px;flex-wrap:wrap}',
+      ' .chip{box-sizing:border-box;height:26px;margin:0;padding:0 11px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--dim);font:' + size(-1) + ' var(--font);cursor:pointer}',
+      ' .chip.on{border-color:var(--edge);background:var(--accsoft);color:var(--bright)}',
+      ' .switch{position:relative;box-sizing:border-box;width:34px;height:19px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(127,127,127,.3);vertical-align:middle;cursor:pointer}',
+      ' .switch::after{content:"";position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:var(--bright)}',
+      ' .switch.on{background:var(--acc2)}', ' .switch.on::after{left:17px;background:#fff5e0}',
+      ' .pagebox{box-sizing:border-box;flex:1;padding:16px 18px;border:1px solid var(--line2);border-radius:var(--round);background:var(--panel);line-height:1.65}',
+      ' .pagebox b{color:var(--bright);font-weight:600}'
+    ].map(function (line) {
+      var at = line.indexOf('{');
+      return line.slice(0, at).split(',').map(function (s) { return root + s; }).join(',') + line.slice(at);
+    }).join('\n');
+  }
+
+  window.thornswoodTheme = { set: set, css: css, values: values, clean: clean, sheet: sheet, contrast: function (a, b) { return contrast(ofHex(a), ofHex(b)); },
+    look: function () { return now; }, THEMES: THEMES, OWN: OWN, FONTS: FONTS, PANELS: PANELS, DEFAULTS: DEFAULTS, hex: function (n) { return hex(rgb(n)); } };
+  set({});
+})();

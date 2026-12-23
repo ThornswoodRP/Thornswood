@@ -85,7 +85,9 @@ earns another. What counts is everything that reaches other people: a typed
 line, a /me, /do, /w, /s or /ooc, and an emote from the wheel, all from one
 limit (#4466). Other slash lines, the commands and the game's own reports,
 are never counted. An emote is only a name on the wheel's list (`EMOTE_NAMES`
-in `headlines.js`), and a command refused because the queue is full is not
+in `headlines.js`), and a command refused because the queue is full, or
+because its connection already has its share of the queue waiting (20 of
+its 200, #4528), is not
 written to the chat log), `THORNSWOOD_TOKEN_PER_MINUTE`
 and `THORNSWOOD_SOCKETS_PER_MINUTE` (20 and 60 when unset: how many token
 requests and sockets one address gets a minute before it is answered 429;

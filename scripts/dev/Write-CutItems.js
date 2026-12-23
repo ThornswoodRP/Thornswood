@@ -600,6 +600,7 @@ if (ALREADY_CUT) {
 //   Thalmor and Empire gear, which only their rolls make,
 //   a Riekling piece, which stays only if it is one of the kept set,
 //   a staff whose spell is not in the college book.
+// The furniture is not sorted by them: its catalog says what is made.
 // The first pass's other rules thin the book to one piece per material and
 // type. A plugin is added for what it adds (#2265, Cheddar's Mashups, "more
 // outfit and armor variety"), so those do not run on its rows: they stay in
@@ -633,6 +634,14 @@ if (ALREADY_CUT) {
   outCuts.forEach(function (item) { inFile[item.id] = true; });
   const ownedRows = recipes.recipes || {};
   const openRows = recipes.unowned || {};
+  // THE FURNITURE (#9255). Which pieces there are is decided in
+  // game/data/furniture.json, a row each (Patrick, 18 December 2026: every
+  // piece is offered), so its recipes stay in the book and no rule here reads
+  // their names: those rules are about arms, clothes and wares, and took the
+  // Imperial candles for legion gear and the staff enchanter for a staff.
+  Object.keys(ownedRows).forEach(function (id) {
+    if (!inFile[id] && /^ThornswoodRecipeFurniture/.test(ownedRows[id].editorId)) { keptIds.add(id); }
+  });
   const fresh = Object.keys(ownedRows).concat(Object.keys(openRows)).filter(function (id) {
     return !inFile[id] && !keptIds.has(id);
   }).sort();

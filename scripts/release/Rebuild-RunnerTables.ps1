@@ -90,45 +90,19 @@ if ([string]$laid['key'] -ceq $mine) {
 Write-Host "OTHER KEY: the laid build is of $($laid['commit']), and this checkout's inputs are $mine. Rebuilding the tables that need no game from this checkout."
 
 $chain = [IO.File]::ReadAllText((Join-Path $Repo 'scripts/mods/content-tables.json')) | ConvertFrom-Json -AsHashtable
-$steps = Get-ThornswoodRunnerSteps $chain
-$meets = { param([string]$A, [string]$B) $A -ceq $B -or $A.StartsWith($B + '/') -or $B.StartsWith($A + '/') }
 
-# What this checkout changed in the chain's inputs since the build's commit.
+# What this checkout changed in the chain's inputs since the build's commit,
+# and which steps can run over the build for it.
 $built = [string]$laid['commit']
 if ($built -notmatch '^[0-9a-f]{40}$') { Stop-Rebuild "temp/content-laid.json names no commit the build was made of" }
-$was = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-try { $diff = @(& git -C $Repo diff --name-only $built HEAD -- @paths 2>&1 | ForEach-Object { "$_" }); $code = $LASTEXITCODE } finally { $ErrorActionPreference = $was }
-if ($code -ne 0) { Stop-Rebuild ("git could not compare the build's commit $built with HEAD, so there is no telling which game tables are of an older source: " + ($diff -join ' ')) }
-$changedInputs = [string[]]@($diff | Where-Object { $_ })
-
-# The tables a game step builds from a source changed since then: they are
-# the box's, of the old source, and nothing here can build them again.
-$staleTables = [ordered]@{}
-foreach ($b in @(@($chain['steps']) | Where-Object { $_['data'] -or $_['plugins'] })) {
-    $sources = @([string]$b['tool']) + @(@($b['reads']) + @($b['readsBack']) + @($b['uses']) | Where-Object { $_ } | ForEach-Object { [string]$_ })
-    $hit = $null
-    foreach ($src in $sources) { foreach ($c in $changedInputs) { if (& $meets $src $c) { $hit = $c; break } }; if ($hit) { break } }
-    if (-not $hit) { continue }
-    foreach ($w in @(@($b['writes']) | Where-Object { $_ } | ForEach-Object { [string]$_ })) {
-        if (-not $staleTables.Contains($w)) { $staleTables[$w] = '{0}, which {1} builds on the box from {2}' -f $w, [string]$b['tool'], $hit }
-    }
-}
+try { $changedInputs = Get-ThornswoodChangedInputs $Repo $built $paths } catch { Stop-Rebuild $_.Exception.Message }
+$plan = Get-ThornswoodRunnerPlan $chain $changedInputs
+$left = $plan.Left
+foreach ($tool in $left.Keys) { Write-Host ('LEFT {0}: it reads {1}, changed here since the build, so its tables stay the build''s' -f $tool, $left[$tool]) }
 
 $rebuilt = [ordered]@{}
-$left = [ordered]@{}
-foreach ($s in $steps) {
+foreach ($s in $plan.Run) {
     $tool = [string]$s['tool']
-    $needs = @(@($s['reads']) + @($s['readsBack']) + @($s['uses']) | Where-Object { $_ } | ForEach-Object { [string]$_ })
-    $why = $null
-    foreach ($n in $needs) { foreach ($k in $staleTables.Keys) { if (& $meets $n $k) { $why = $staleTables[$k]; break } }; if ($why) { break } }
-    if ($why) {
-        $left[$tool] = $why
-        foreach ($w in @(@($s['writes']) | Where-Object { $_ } | ForEach-Object { [string]$_ })) {
-            if (-not $staleTables.Contains($w)) { $staleTables[$w] = '{0}, which {1} was left to build from' -f $w, $tool }
-        }
-        Write-Host ('LEFT {0}: it reads {1}, changed here since the build, so its tables stay the build''s' -f $tool, $why)
-        continue
-    }
     $full = Join-Path $Repo $tool
     if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { Stop-Rebuild "content-tables.json names $tool, which is not in this checkout" }
     $exe = switch ([IO.Path]::GetExtension($tool).ToLowerInvariant()) {

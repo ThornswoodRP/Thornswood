@@ -360,7 +360,7 @@ $draw = Body $shell 'static bool DrawStatus()'
 Yes 'Shell.cs: WireProgress is called' ($shell -match 'WireProgress\(\);')
 Yes 'DrawStatus: the button is off while work runs' ($draw -match 'btnPlay\.IsEnabled = [^;]*!working[ ;&]')
 $wAt = $draw.IndexOf('if (working && !playing)')
-Yes 'DrawStatus: the progress words come before every other reason' ($wAt -ge 0 -and $wAt -lt $draw.IndexOf('else if (ownGameBusy && !playing)') -and $wAt -lt $draw.IndexOf('else if (updatePending && !playing)'))
+Yes 'DrawStatus: the progress words come before every other reason' ($wAt -ge 0 -and $wAt -lt $draw.IndexOf('else if (ownGameBusy && !playing)') -and $wAt -lt $draw.IndexOf('else if (((updatePending && !updateAnswered) || termsChecking)') -and $wAt -lt $draw.IndexOf('else if (blocking.Count > 0 && !playing)'))
 Yes 'DrawStatus: with no work, the fill goes' ($draw -match 'if \(!working\) HidePlayFill\(\);')
 Yes 'DrawStatus: PLAY is still the last word' ($draw -match 'btnPlay\.Content = "PLAY";')
 $heal = Body $shell 'static void HealClientBackground()'

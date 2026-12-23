@@ -334,7 +334,7 @@ Yes '  a Ship deepens the gate''s checkout to main''s history and tags as origin
 Yes 'Wipe-Dev wipes the dev server alone and takes nothing' ((Words 'Wipe-Dev') -eq '-Server|dev|-Yes|-NoPause' -and (Words 'Wipe-Dev -Server main') -eq 'REFUSED' -and
     (Words 'Wipe-Dev -Vps 1.2.3.4') -eq 'REFUSED' -and -not $verbs.verbs.'Wipe-Dev'.build -and $verbs.verbs.'Wipe-Dev'.script -eq 'scripts/ops/Wipe-Saves.ps1')
 # The full wipe of Main and Dev (Patrick, 28 Nov 2026): Main's wipe is a live
-# verb, so only Bramble starts it on Patrick's Main card, and the counts-only
+# verb, so it runs only on Patrick's answer (Box-Run.ps1), and the counts-only
 # survey of either server moves nothing and asks nothing.
 Yes 'Wipe-Main wipes the main server alone, takes nothing, and is a live verb' ((Words "Wipe-Main -Build $sha") -eq '-Server|main|-Yes|-NoPause' -and (Words 'Wipe-Main') -eq 'REFUSED' -and (Words "Wipe-Main -Build $sha -Server dev") -eq 'REFUSED' -and
     $verbs.verbs.'Wipe-Main'.build -eq $true -and $verbs.verbs.'Wipe-Main'.script -eq 'scripts/ops/Wipe-Saves.ps1')
@@ -799,16 +799,18 @@ Yes 'box-run.yml is not in this repository, which has no VPS runner once public'
 $br = Text 'scripts/vps/Box-Run.ps1'
 Yes '  Box-Run.ps1 starts it in the private ops repository, where the runners are registered' ($br.Contains("[string]`$GitHubRepo = 'ThornswoodRP/Thornswood-Ops'") -and $br.Contains("`$Workflow = 'box-run.yml'"))
 
-# A live line is Bramble's, on Patrick's tap on its Main card in the Hermes
-# Agents app (#4989): box-run.yml refuses one anybody else started, so
-# Box-Run.ps1 refuses it before anything starts. Checked against a stand-in
+# A live line needs the id of the report page card Patrick answered (#4989,
+# 22 Dec 2026): box-run.yml refuses one without it, so Box-Run.ps1 refuses it
+# before anything starts, and hands the id over. Checked against a stand-in
 # gh that records what it is asked to start (global, since the stand-in
 # runs in Box-Run.ps1's own script scope).
 $global:twStarted = New-Object System.Collections.Generic.List[string]
+$global:twSent = ''
 function gh {
     $global:LASTEXITCODE = 0
     if ("$args" -match '^api -X POST repos/(\S+)/actions/workflows/(\S+)/dispatches') {
         $global:twStarted.Add($Matches[1] + ' ' + $Matches[2])
+        $global:twSent = $input | Out-String
         return '{"workflow_run_id":77,"html_url":"https://github.com/o/r/actions/runs/77"}'
     }
     $global:LASTEXITCODE = 1; return 'HTTP 404'
@@ -819,14 +821,23 @@ $liveVerbs = @((Read-ThornswoodGateVerbs (Join-Path $Repo 'scripts/vps/gate/verb
 Yes "  main's verbs.json has live verbs ($($liveVerbs -join ', '))" ($liveVerbs.Count -ge 1)
 foreach ($v in $liveVerbs) {
     $said = @(& (Join-Path $Repo 'scripts/vps/Box-Run.ps1') -Line ($v + ' -Build ' + ('a' * 40)) *>&1 | ForEach-Object { "$_" }); $code = $LASTEXITCODE
-    Yes "  a $v line is refused here, nothing starts, and it says to ask Bramble" ($code -eq 1 -and $global:twStarted.Count -eq 0 -and ($said -join ' ') -match 'ask Bramble for it')
+    Yes "  a $v line with no answer is refused here, nothing starts, and it says to ask on the report page" ($code -eq 1 -and $global:twStarted.Count -eq 0 -and ($said -join ' ') -match 'Ask him on the report page')
 }
+foreach ($bad in @('yes', 'q-', 'Q-7482-MAIN', "q-one`nq-two")) {
+    & (Join-Path $Repo 'scripts/vps/Box-Run.ps1') -Line ($liveVerbs[0] + ' -Build ' + ('a' * 40)) -Answer $bad *>&1 | Out-Null
+    Yes "  and one whose answer is no card's id starts nothing ($($bad -replace "`n", ' '))" ($LASTEXITCODE -eq 1 -and $global:twStarted.Count -eq 0)
+}
+& (Join-Path $Repo 'scripts/vps/Box-Run.ps1') -Line 'ping' -Answer 'q-7482-main-npcs' *>&1 | Out-Null
+Yes '  an answer on a line that needs none is refused, so a mistyped line is seen' ($LASTEXITCODE -eq 1 -and $global:twStarted.Count -eq 0)
+& (Join-Path $Repo 'scripts/vps/Box-Run.ps1') -Line ($liveVerbs[0] + ' -Build ' + ('a' * 40)) -Answer 'q-7482-main-npcs' *>&1 | Out-Null
+Yes '  a live line with a card''s id starts box-run.yml once and hands it the id' ($global:twStarted.Count -eq 1 -and $global:twSent -match 'q-7482-main-npcs')
+$global:twStarted.Clear(); $global:twSent = ''
 $said = @(& (Join-Path $Repo 'scripts/vps/Box-Run.ps1') -Line 'ping' *>&1 | ForEach-Object { "$_" })
 Yes '  and a line that names no build goes to box-run.yml in the ops repository' ($global:twStarted.Count -eq 1 -and $global:twStarted[0] -eq 'ThornswoodRP/Thornswood-Ops box-run.yml')
 Remove-Item -LiteralPath function:\gh
 Remove-Item -LiteralPath $env:THORNSWOOD_SCRATCH_ROOT -Recurse -Force -ErrorAction SilentlyContinue
 $env:THORNSWOOD_SCRATCH_ROOT = $oldScratch
-Remove-Variable -Name twStarted -Scope Global
+Remove-Variable -Name twStarted, twSent -Scope Global
 
 # ---- 9. the seal, and the ssh it uses -------------------------------------------
 . (Join-Path $Repo 'scripts/ops/Sealed.ps1')

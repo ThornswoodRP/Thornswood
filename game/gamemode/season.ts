@@ -208,7 +208,7 @@
       var id = 0;
       try { id = (typeof idOf === 'function') ? (Number(idOf(desc)) || 0) : 0; } catch (eId) { id = 0; }
       if (!kind || !desc || until <= 0) { continue; }
-      rolls[String(k)] = { kind: kind, desc: desc, id: id, hex: id ? id.toString(16) : '', until: until, forced: row.forced === true };
+      rolls[String(k)] = { kind: kind, desc: desc, id: id, until: until, forced: row.forced === true };
     }
     return { epoch: epoch, rolls: rolls, weatherRevision: Number.isSafeInteger(raw.weatherRevision)&&raw.weatherRevision>=0?raw.weatherRevision:0 };
   }
@@ -378,7 +378,7 @@
       var pool=pools()[kind].filter(function(rec){try{return Number(idOf(rec.desc))>0;}catch(error){return false;}});
       if(!pool.length)return false;
       var rec=pool[Math.floor(unit()*pool.length)],id=Number(idOf(rec.desc));
-      state.rolls[climate]={kind:kind,desc:rec.desc,id:id,hex:id.toString(16),until:Date.now()+minutes*60000,forced:true};
+      state.rolls[climate]={kind:kind,desc:rec.desc,id:id,until:Date.now()+minutes*60000,forced:true};
     }
     state.weatherRevision=previousRevision+1;
     if(!saveState()){
@@ -405,7 +405,6 @@
       kind: kind,
       desc: rec.desc,
       id: id || 0,
-      hex: id ? Number(id).toString(16) : '',
       until: now + minutes * 60000,
       minutes: minutes
     };
@@ -659,8 +658,9 @@
     var roll = pushClimate(actorId, climate);
     var place = n.place || '';
     var sky = n.sky || '';
-    if (roll && roll.hex) {
-      sky = String(roll.hex).toLowerCase();
+    if (roll && roll.id) {
+      // By plugin, as the needs record keeps it (#9874).
+      sky = roll.desc;
       // Ground snow stays the snow place. A clear sky is not that place,
       // and a snow roll does not turn bare ground into it. Falling snow
       // is still the weather record, read by exposure, not this place.

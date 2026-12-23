@@ -188,7 +188,7 @@ changes the files Thornswood hands out, not their code.
 Velopack also puts programs of its own in the install, which the launcher's
 build does not compile: `Update.exe` and the small `Thornswood.exe` that
 starts the launcher from `current\`, which `vpk` 1.2.161 packs
-(`.github\workflows\merge-release.yml`, `VPK_VERSION`), and `Setup.exe`, the
+(`.github\actions\build-release\action.yml`, `VPK_VERSION`), and `Setup.exe`, the
 download that installs it. They are Velopack's own, written in Rust, under
 the same MIT licence as the package, and built with Rust crates of others
 (221, counting the ones used only while building). Velopack's repository carries no notices file for those, so
@@ -1010,11 +1010,11 @@ collection and Vortex's staging folder on the shipping machine:
   (docs\COLLECTION-REVISION-2.md), so nothing in the collection reads this
   file now.
 - `SKSE\Plugins\OpenAnimationReplacer.ini`: the settings file Open Animation
-  Replacer (mod 92109, in the collection) writes, holding the values Thornswood
-  wants. It is not one of that mod's files: its archives (3.1.6, and 3.2.1,
+  Replacer (mod 92109) writes, holding the values Thornswood
+  wanted. Patrick took the mod out of the collection on 20 Dec 2026 (#9569). It is not one of that mod's files: its archives (3.1.6, and 3.2.1,
   Nexus file 798222, in revision 5) hold only `OpenAnimationReplacer.dll` and
-  its `.pdb`. The two values Thornswood needs the launcher writes into it on
-  every Play (`launcher\app\Enforce.cs`).
+  its `.pdb`. Until the mod left, the launcher wrote the two values Thornswood
+  needed into it on every Play.
 - The four face files: the face meshes and face tints the Creation Kit exports
   for two people Fishing In Skyrim Special Edition (mod 47618, in the
   collection) adds, Rybek Kupiecski (`FishingVendorPolish`, 00025905) and

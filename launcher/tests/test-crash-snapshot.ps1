@@ -188,7 +188,7 @@ try {
     Yes 'asking: Yes keeps it and only then tidies older ones, No deletes it' ($ask.Success -and $askBody -match '(?s)if \(r\)\s*\{.*?int gone = CrashDump\.Tidy\(keptIn, out looked\);.*?return;' -and $askBody.IndexOf('File.Delete(snapshot);') -gt $askBody.IndexOf('CrashDump.Tidy(keptIn'))
     Yes 'Wanted(cfg) is the person''s own setting and nothing else' ($src -match 'return cfg != null && cfg\.CrashSnapshots;' -and $src -notmatch 'Discord\.' -and $src -notmatch 'IsDev')
     $ui = Read 'launcher\app\MainWindow.axaml'
-    Yes 'Settings has the box, the size said beside it, and a folder button' ($ui -match 'x:Name="ChkCrashSnapshots"' -and $ui -match '9 GB or more'  -and $ui -match 'x:Name="BtnCrashFolder"' -and $ui -match 'x:Name="TxtCrashFolder"')
+    Yes 'Settings has the box and a folder button, and picking the folder says the size' ($ui -match 'x:Name="ChkCrashSnapshots"' -and $shell -match 'Choose the folder crash snapshots are saved in\. One can be 9 GB or more, so pick a drive with room\.' -and $ui -match 'x:Name="BtnCrashFolder"' -and $ui -match 'x:Name="CrashRows"')
     Yes 'the box and the folder are saved to the config when changed' ($shell -match 'cfg\.CrashSnapshots = chkCrashSnapshots\.IsChecked == true;' -and $shell -match 'cfg\.CrashSnapshotFolder = chosen;')
     $files = Read 'launcher\app\Files.cs'
     Yes 'Crash Logger''s folder is the crash log folder (the stand-in above says what Files.cs says)' ($files -match 'public static string SkseLogDir \{ get \{ return Path\.Combine\(Paths\.LiveMyGames, "SKSE"\); \} \}' -and $src -match 'return Files\.SkseLogDir;')
@@ -200,10 +200,10 @@ try {
     # 7. kept until looked at (#2319)
     Yes 'the check in sends the sessions held and takes the site''s lookedAt only from an answer that carried it' ($discord -match 'string held = CrashDump\.HeldSessions\(\);' -and $discord -match '",\\"snapshots\\":\\"" \+ Escape\(held\)' -and $discord -match 'if \(st\.Ok && reply\.Contains\("\\"lookedAt\\""\)\) CrashDump\.NoteLookedAt\(Field\(reply, "lookedAt"\)\);')
     Yes 'the captured session ID is used to remember its crash before the logs go up' ($discord -match 'CrashDump\.Remember\(want\[1\]\[1\], id\);' -and $discord.IndexOf('CrashDump.Remember(') -lt $discord.IndexOf('/api/play/logs", sb.ToString()'))
-    Yes 'the person is told at the prompt that a kept snapshot waits for staff, two at most' ($shell -match 'Keep snapshot saves it until staff mark this crash looked at' -and $shell -match 'two kept at most')
-    # The words people read are MainWindow.axaml's, the one copy (#4632 took
-    # out a second copy in CrashDump.cs that nothing showed).
-    Yes 'and the setting says so before it is ticked' ($ui -match '2 kept until staff have looked' )
+    Yes 'the person is told at the prompt that a kept snapshot waits for staff, two at most' ($shell -match 'Kept until staff mark this crash looked at, then deleted at the next Play\. Two are kept at most')
+    # The setting itself has no paragraph under it (#9224); the log says it
+    # the moment it is turned on, before any Play writes one.
+    Yes 'and turning it on says so' ($shell -match 'Crash snapshots on\. From the next Play, a crash saves one in .{0,40} \+ "\. One can be 9 GB or more; each is kept until staff have looked at that crash, two at most\."')
 
     # ------------------------------------------- driven, on Windows
     if (-not $OnWindows) {

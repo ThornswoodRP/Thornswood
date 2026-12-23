@@ -746,6 +746,22 @@ function Read-LauncherFailure {
     return $why.Trim()
 }
 
+# The launcher's hold on Play for the mods (#9863), from its log lines:
+# launcher.log says "<why> Play waits for <what>." when the collection card
+# holds Play (Shell.cs, SayCollectionHold) and "Play no longer waits on the
+# mods" when it lets go. It holds only once it has read both the revision
+# installed here and the server's, and nothing in an unattended run changes
+# either, so a hold the launcher has said is the run's answer. Given the
+# hold so far, it returns the hold after these lines: the launcher's own
+# words, or '' for none.
+function Get-LauncherHold([string[]]$lines, [string]$hold) {
+    foreach ($l in $lines) {
+        if ($l -match ($launcherStamp + '(The collection (?:here is on revision \d+|is not installed yet)\b.* Play waits for .+\.)$')) { $hold = $Matches[1] }
+        elseif ($l -match ($launcherStamp + 'Play no longer waits on the mods')) { $hold = '' }
+    }
+    return $hold
+}
+
 # Windows' two Skyrim folders, and whether either still points at this build.
 function Get-StillRedirected {
     $docs = [Environment]::GetFolderPath('MyDocuments')
@@ -792,6 +808,9 @@ try {
     $toldChannel = ''
     $launcherGoneSince = $null
     $sawPlay = ''
+    # The launcher's hold on Play for the mods, as its log last said it
+    # (Get-LauncherHold, #9863).
+    $hold = ''
     # What the loop saw, said each time it changes: the window it looks in and
     # Play in it (26 Nov: launcher 1.3.125 was Ready with a clean scan, and
     # for 15 minutes Play was never pressable, with nothing to say whether
@@ -882,16 +901,19 @@ try {
             $next = Get-Process -Name Thornswood -ErrorAction SilentlyContinue | Where-Object {
                 $_.Id -ne $launcher.Id -and $_.Path -and [string]::Equals($_.Path, $launcherExe, [StringComparison]::OrdinalIgnoreCase)
             } | Select-Object -First 1
-            if ($next) { Say "The launcher closed (exit code $($launcher.ExitCode)) and Velopack started it again, process $($next.Id): following that one."; $launcher = $next; $launcherGoneSince = $null; $toldWaiting = $false; continue }
+            if ($next) { Say "The launcher closed (exit code $($launcher.ExitCode)) and Velopack started it again, process $($next.Id): following that one."; $launcher = $next; $launcherGoneSince = $null; $toldWaiting = $false; $hold = ''; continue }
             if (((Get-Date) - $launcherGoneSince).TotalMinutes -ge 2) { throw "The launcher closed by itself, exit code $($launcher.ExitCode), and no launcher started after it in two minutes" }
             Start-Sleep -Milliseconds 500
             continue
         }
         $launcherGoneSince = $null
         $launcher.Refresh()
+        $hold = Get-LauncherHold @(Read-LauncherLines) $hold
         $h = $launcher.MainWindowHandle
         $ch = Get-InstalledChannel
         if ($ch -and $ch -ne 'dev') {
+            # Held against another channel's server, which is not the run's.
+            $hold = ''
             if ($toldChannel -ne $ch) { Say "The launcher in place is $ch's; waiting for it to take dev's package."; $toldChannel = $ch }
             Start-Sleep -Milliseconds 500
             continue
@@ -915,6 +937,15 @@ try {
                 $pressed = $true
                 Say ('Pressed Play (' + $btn.Current.Name + ')')
                 break
+            }
+            # The launcher has said why Play waits, and nothing in this run
+            # changes it, so the run ends now with the launcher's own words
+            # (#9863: on 22 Dec it waited 15 minutes and ended "Play was not
+            # there to press" while launcher.log said why).
+            if ($hold -and $btn -and -not $btn.Current.IsEnabled) {
+                $how = [ThornswoodRealClient.Win]::Shot($h, (Join-Path $Out 'launcher-hold.png'))
+                Say "shot launcher-hold ($how)"
+                throw "The launcher holds Play: $hold"
             }
             if (-not $toldWaiting) { Say 'The launcher is up; Play is not pressable yet.'; $toldWaiting = $true }
         }

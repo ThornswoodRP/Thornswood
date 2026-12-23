@@ -1480,6 +1480,59 @@ test('A fight that ends puts the weapon away, and wandering does not draw it aga
   f.stop();
 });
 
+// #9538: a summoned creature is a server actor that keeps to its caster and
+// fights what fights them, never its caster, never a person unprovoked.
+const summonPolicy = (summons, caster = 100) => (id, state) =>
+  Object.assign({home:state.pos.slice(), cell:60, leash:summons.has(id) ? 2048 : 4096, swims:false, ambush:false},
+    summons.has(id) ? {summon:{caster}, follow:caster} : {});
+const near = (f, a, b) => Math.hypot(...f.states.get(a).pos.map((v,i) => v-f.states.get(b).pos[i]));
+test('A summon walks after its caster and stops beside them', () => {
+  const f = fixture({ids:[1], humans:[100], population:summonPolicy(new Set([1])),
+    npc:{1:{pos:[20,20,0]}}, human:{100:{isConnected:true, pos:[560,560,0]}}});
+  f.advance(15000);
+  assert.ok(near(f,1,100) <= 200, 'ends beside its caster: ' + near(f,1,100));
+  assert.equal(f.attackAttempts.length, 0, 'and attacks nobody');
+  f.states.get(100).pos = [30,560,0];
+  f.advance(15000);
+  assert.ok(near(f,1,100) <= 200, 'and follows when its caster moves on: ' + near(f,1,100));
+  f.stop();
+});
+test('A summon never turns on its caster, even after a blow from them', () => {
+  const f = fixture({ids:[1], humans:[100], population:summonPolicy(new Set([1])),
+    npc:{1:{combatTarget:100, aggression:3, factions:[{id:7,rank:0}]}},
+    human:{100:{isConnected:true, pos:[60,60,0], factions:[{id:8,rank:0}]}},
+    reactions:[{source:7,target:8,reaction:1}]});
+  f.advance(15000);
+  assert.deepEqual(f.attackAttempts.filter(a => a.target === 100), []);
+  f.stop();
+});
+test('A summon fights the NPC that fights its caster', () => {
+  const f = fixture({ids:[1,2], humans:[100], population:summonPolicy(new Set([1])),
+    npc:{1:{pos:[20,20,0]}, 2:{pos:[330,330,0], combatTarget:100}},
+    human:{100:{isConnected:true, pos:[300,300,0]}}});
+  f.advance(15000);
+  assert.ok(f.attacks.some(a => a.id === 1 && a.target === 2), 'it strikes the attacker: ' + JSON.stringify(f.attackAttempts.slice(0,3)));
+  assert.ok(!f.attackAttempts.some(a => a.id === 1 && a.target === 100));
+  f.stop();
+});
+test('A summon leaves an NPC alone that has no quarrel with its caster', () => {
+  const f = fixture({ids:[1,2], humans:[100], population:summonPolicy(new Set([1])),
+    npc:{1:{pos:[20,20,0]}, 2:{pos:[330,330,0]}},
+    human:{100:{isConnected:true, pos:[300,300,0]}}});
+  f.advance(15000);
+  assert.equal(f.attackAttempts.filter(a => a.id === 1).length, 0);
+  f.stop();
+});
+test('An NPC hostile to the caster fights their summon as it would the caster', () => {
+  const f = fixture({ids:[1,2], humans:[100], population:summonPolicy(new Set([1])),
+    npc:{1:{pos:[300,300,0]}, 2:{pos:[330,330,0], aggression:1, factions:[{id:7,rank:0}]}},
+    human:{100:{isConnected:true, pos:[280,280,0], factions:[{id:8,rank:0}]}},
+    reactions:[{source:7,target:8,reaction:1}]});
+  f.advance(15000);
+  assert.ok(f.attackAttempts.some(a => a.id === 2 && a.target === 1), 'the hostile NPC goes for the summon too');
+  assert.ok(f.attacks.some(a => a.id === 1 && a.target === 2), 'and the summon fights it');
+  f.stop();
+});
 // #8546: a fight with a person that ends says why, once, in the server log.
 test('A fight that ends says why: the target left the cell', () => {
   const f = fixture({count:1,humans:[100],npc:{1:{aggression:2}},

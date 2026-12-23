@@ -10,7 +10,7 @@
 // needs this one back finds them (a function is there from the top of its
 // file).
 module.exports = { fillCreditsCommits, fillCreditsSupporters, fillLoreLine, fillPage,
-  noComments, pageHtml, pageMarkdown, readLines, roadmapBoard, supporterRoles };
+  listText, listTime, noComments, pageHtml, pageMarkdown, readLines, roadmapBoard, supporterRoles };
 
 const fs     = require('fs');
 const path   = require('path');
@@ -62,8 +62,8 @@ const DOCS = {
    every staff role's in the game, so they are on the site; its server log
    is sent to admins only, as on the Play sessions page. */
 const LEVEL = {
-  uploads: 'staff', linked: 'staff', sessions: 'admin', inbox: 'admin', economy: 'staff',
-  ledger: 'staff', live: 'staff'
+  uploads: 'staff', linked: 'admin', sessions: 'admin', inbox: 'admin', economy: 'admin',
+  ledger: 'admin', live: 'staff'
 };
 
 /* The public front lives at / and needs no password. The working area moved
@@ -233,8 +233,8 @@ function fillPage(html, body) {
   return html
     .replace(/<div id="landing">[\s\S]*?<\/div><!-- \/landing -->/,
              () => '<div id="landing" hidden></div><!-- /landing -->')
-    .replace('<div class="page" id="page" hidden><div class="wrap" id="pagebody"></div></div>',
-             () => '<div class="page" id="page"><div class="wrap" id="pagebody">' + body + '</div></div>')
+    .replace('<div id="page" hidden><div class="pgw" id="pagebody"></div></div>',
+             () => '<div id="page"><div class="pgw" id="pagebody">' + body + '</div></div>')
     .replace('<title>Thornswood</title>',
              () => '<title>' + (name ? name + ' · Thornswood' : 'Thornswood') + '</title>');
 }
@@ -290,8 +290,6 @@ function pageHtml(md) {
 const KNOWN_INTRO = 'What is broken right now that the team already knows about. Each one is\n' +
   'on the issue board to be fixed, and comes off this page as soon as work on\n' +
   'it is merged.';
-const ROADMAP_INTRO = 'What is being built and roughly in what order. Nothing here has a date on it, because a date would be a guess.\n\n' +
-  'Things move up this list when somebody starts on them, not when they are announced.';
 const LIST_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 // "26 Oct 2026, 8:05 AM UTC", or null for a time that will not read.
 function listTime(at) {
@@ -333,13 +331,13 @@ function knownMarkdown(lists) {
   return out.join('\n') + '\n';
 }
 // The roadmap as /api/roadmap hands it to the front page and /roadmap draws
-// it: its intro, a section per lane (columns What and Where it stands, so a
+// it: a section per lane (columns What and Where it stands, so a
 // lane reads like the board it replaced), when it was read, and unread when
 // the file held no roadmap.
 function roadmapBoard(lists) {
   const at = listTime(lists && lists.at);
   const rm = lists && lists.roadmap && Array.isArray(lists.roadmap.lanes) ? lists.roadmap : null;
-  const board = { intro: ROADMAP_INTRO, sections: [], at: at || '', unread: !rm || !at };
+  const board = { sections: [], at: at || '', unread: !rm || !at };
   if (board.unread) return board;
   rm.lanes.forEach((lane, i) => {
     if (!lane || !listText(lane.name)) return;

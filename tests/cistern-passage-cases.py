@@ -172,7 +172,7 @@ class StationGuardTests(unittest.TestCase):
         nodes=[]
         for node in main.body:
             if isinstance(node,ast.Assign) and any(isinstance(t,ast.Name) and t.id in
-                    ('door_fields','door_edits','passage','floor_off','ore_swaps') for t in node.targets): nodes.append(node)
+                    ('door_fields','door_edits','passage','floor_off','ore_swaps','sacks','wreckage') for t in node.targets): nodes.append(node)
             elif (isinstance(node,ast.Expr) and isinstance(node.value,ast.Call) and
                   isinstance(node.value.func,ast.Attribute) and isinstance(node.value.func.value,ast.Name) and
                   node.value.func.value.id=='door_edits'): nodes.append(node)
@@ -231,6 +231,16 @@ class StationGuardTests(unittest.TestCase):
         self.assertNotEqual(run(manifest,[row for row in rows if row[0]!=0x1003]),0)
         deleted=[(fid,flag|0x20) if fid==0x2d2dd else (fid,flag) for fid,flag in rows]
         self.assertNotEqual(run(manifest,deleted),0)
+        # A scenery sack keeps its placement with its container as its base
+        # (#9500); a Dwemer wreckage piece is the last plugin's own (#8415).
+        opened=dict(manifest,scenerySacks={'opened':[{'ref':'fe1:Skyrim.esm'}]},
+                    dwemerWreckage={'wreckage':[{'ref':'e00:Thornswood-Last.esp','cell':'1523d:Skyrim.esm'}]})
+        with_new=rows+[(0xfe1,0),(0x01000e00,0)]
+        self.assertEqual(run(opened,with_new),0)
+        self.assertNotEqual(run(manifest,with_new),0)
+        self.assertNotEqual(run(opened,rows+[(0xfe1,0)]),0)
+        self.assertNotEqual(run(opened,rows+[(0x01000e00,0)]),0)
+        self.assertNotEqual(run(opened,with_new+[(0x01000e01,0)]),0)
         old=copy.deepcopy(manifest);del old['cisternPassage']
         ids={int(x.split(':')[0],16) for refs in passage.values() for x in refs}
         self.assertEqual(run(old,[row for row in rows if row[0] not in ids]),0)

@@ -1,4 +1,6 @@
 using System;
+using Avalonia.VisualTree;
+using System.Linq;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Avalonia;
@@ -37,6 +39,8 @@ namespace Thornswood
             public string Info = "Gold", Warn = "Warn", Bad = "Bad";
             public string Display = "Constantia, Georgia, Times New Roman";
             public double Scale = 1;
+            /// <summary>The ring with ?, ! or i beside the heading. The install window's boxes have none.</summary>
+            public bool Ring = true;
         }
 
         static Window host;
@@ -172,7 +176,7 @@ namespace Thornswood
 
             var top = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
             string glyph = box.Kind == Ask.Icon.Question ? "?" : box.Kind == Ask.Icon.Warning ? "!" : box.Kind == Ask.Icon.Error ? "\u00d7" : box.Kind == Ask.Icon.Info ? "i" : null;
-            if (glyph != null)
+            if (glyph != null && look.Ring)
             {
                 string tone = box.Kind == Ask.Icon.Warning ? look.Warn : box.Kind == Ask.Icon.Error ? look.Bad : look.Info;
                 var ring = new Border
@@ -190,6 +194,8 @@ namespace Thornswood
 
             if (body.Length > 0)
                 stack.Children.Add(new TextBlock { Text = body, Foreground = B(look.Text), FontSize = S(13), LineHeight = S(19.5), TextWrapping = TextWrapping.Wrap });
+
+            if (box.Form != null) stack.Children.Add(box.Form.Fields);
 
             if (more.Length > 0)
             {
@@ -227,7 +233,22 @@ namespace Thornswood
                     BorderBrush = B(main ? look.Primary : look.ButtonEdge), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5),
                     FontWeight = main ? FontWeight.SemiBold : FontWeight.Normal, Cursor = new Cursor(StandardCursorType.Hand),
                 };
+                // Hovered or pressed, the main button keeps its own two
+                // colours: Fluent's are the plain button's, which its lettering
+                // cannot be read on.
+                if (main)
+                    foreach (string state in new[] { "PointerOver", "Pressed" })
+                    {
+                        b.Resources["ButtonBackground" + state] = b.Background;
+                        b.Resources["ButtonForeground" + state] = b.Foreground;
+                        b.Resources["ButtonBorderBrush" + state] = b.BorderBrush;
+                    }
                 b.Click += delegate { answer.TrySetResult(k); };
+                if (main && box.Form != null)
+                {
+                    b.IsEnabled = box.Form.Ready;
+                    box.Form.Changed += delegate { b.IsEnabled = box.Form.Ready; };
+                }
                 row.Children.Add(b);
                 made.Add(b);
             }
@@ -249,7 +270,10 @@ namespace Thornswood
             overlayClosed = finished;
             boxLayer.Children.Add(overlay);
             boxLayer.IsVisible = true;
-            Button first = made.Count > 0 ? made[made.Count - 1 - Math.Max(0, Math.Min(box.Default, made.Count - 1))] : null;
+            // With fields to fill in, the first of them has the keyboard.
+            if (box.Form != null)
+                Dispatcher.UIThread.Post(() => stack.GetVisualDescendants().OfType<InputElement>().FirstOrDefault(c => c.Focusable && c.IsEffectivelyEnabled && c.IsEffectivelyVisible)?.Focus(NavigationMethod.Tab), DispatcherPriority.Loaded);
+            Button first = box.Form != null ? null : made.Count > 0 ? made[made.Count - 1 - Math.Max(0, Math.Min(box.Default, made.Count - 1))] : null;
             // The button Enter presses has focus, as in Windows' own box.
             if (first != null) Dispatcher.UIThread.Post(() => first.Focus(NavigationMethod.Tab), DispatcherPriority.Loaded);
             try { return await answer.Task; }
@@ -263,6 +287,50 @@ namespace Thornswood
                 if (ReferenceEquals(overlayClosed, finished)) overlayClosed = null;
                 finished.TrySetResult(true);
             }
+        }
+    }
+
+    // The boxes with fields are the launcher's own only, so their half of Ask
+    // is here, beside the box that draws them, and Ask.cs names no control.
+    static partial class Ask
+    {
+        public sealed partial class Box
+        {
+            /// <summary>Fields to fill in under the words, or null.</summary>
+            public AskForm Form;
+        }
+
+        /// <summary>
+        /// A box with fields in it, over the window; true once the button
+        /// that does it is pressed, which stays off until the form is ready.
+        /// False too when no box can be drawn here: Windows' own has no fields.
+        /// </summary>
+        public static async Task<bool> FormAsync(string text, string title, AskForm form, string yes, string no, Icon icon = Icon.Question)
+        {
+            Func<Box, Task<int>> painted = Painted;
+            if (painted == null) return false;
+            var box = Make(text, title, icon, new string[] { yes, no }, 0, 1);
+            box.Form = form;
+            return await painted(box) == 0;
+        }
+    }
+
+    /// <summary>
+    /// What a box asks to be filled in (Ask.FormAsync): the fields, and
+    /// whether enough of them are, which is what the box's own button waits for.
+    /// </summary>
+    sealed class AskForm
+    {
+        public readonly Avalonia.Controls.Control Fields;
+        bool ready;
+        public event Action Changed;
+
+        public AskForm(Avalonia.Controls.Control fields, bool ready = false) { Fields = fields; this.ready = ready; }
+
+        public bool Ready
+        {
+            get { return ready; }
+            set { if (ready == value) return; ready = value; Changed?.Invoke(); }
         }
     }
 }

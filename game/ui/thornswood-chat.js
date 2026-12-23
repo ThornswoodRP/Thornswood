@@ -750,6 +750,8 @@
     every caller to one of the three.
   */
   function send(text, press, notice, since) {
+    // Nothing is said while a staff member watches somebody (#9307).
+    if (window.thornswoodMenu && window.thornswoodMenu.isObserving && window.thornswoodMenu.isObserving()) return false;
     text = String(text == null ? '' : text).trim();
     if (!text) return false;
 

@@ -20,14 +20,21 @@
 # prefix. Until then a build downloads the newer SDK itself, as it did
 # before. GitHub removes a cache nobody has read for seven days, so the old
 # one goes on its own. Nothing is saved when the key is already there.
-name: .NET SDK cache
+#
+# ESLINT TOO (#9855). Every gate share downloaded eslint from npm on every
+# run, and npm not answering one of them turned a pull request red. The job
+# "eslint" keeps it the same way, once for Windows and once for Linux, since
+# a cache's folder is part of what names it. Its key is the hash of
+# scripts\dev\Install-Eslint.ps1, which holds the version, so this runs when
+# that file changes on main, and downloads nothing when the key is there.
+name: .NET SDK and eslint cache
 on:
   schedule:
     - cron: '40 8 * * *'
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/dotnet-cache.yml']
+    paths: ['.github/workflows/dotnet-cache.yml', 'scripts/dev/Install-Eslint.ps1']
 permissions:
   contents: read
 concurrency:
@@ -73,3 +80,44 @@ jobs:
         with:
           path: ${{ runner.temp }}\dotnet
           key: ${{ steps.key.outputs.key }}
+  eslint:
+    name: Keep eslint in the cache (${{ matrix.os }})
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The path and the key harness-tools restores: both are part of what
+      # names a cache, so they are the same there, letter for letter.
+      - name: Look for it in the cache
+        id: have
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/herald-lint
+          key: eslint-${{ runner.os }}-${{ hashFiles('scripts/dev/Install-Eslint.ps1') }}
+          lookup-only: true
+      # The Node the shares run it with.
+      - name: Set up Node
+        if: steps.have.outputs.cache-hit != 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Install eslint
+        if: steps.have.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          ./scripts/dev/Install-Eslint.ps1 -Dir (Join-Path $env:RUNNER_TEMP 'herald-lint')
+          exit $LASTEXITCODE
+      - name: Save it
+        if: steps.have.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/herald-lint
+          key: eslint-${{ runner.os }}-${{ hashFiles('scripts/dev/Install-Eslint.ps1') }}

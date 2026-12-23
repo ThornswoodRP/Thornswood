@@ -91,7 +91,10 @@ const pieces = {
         'function toolIds(tool)', 'function toolUsesLeft(entry, limit)', 'function toolNamed(entry, left)',
         'function toolToWear(entries, tool, limit)', 'function foldedEntries(entries)',
         'function wearTool(actorId, key)', 'function benchToolKey(row)', 'function professionOfHalf(half)',
-        'function benchGate(actorId, baseDesc)'].map(cut),
+        // Whether a row is a crafting station, which needs a Smith there (#9255). STAFF_DATA is not here, so none is.
+        'function stationDoc()', 'function isStationRow(row)', 'function stationSmith(actorId, row)',
+        'function unownedRefusal(actorId, workbenchId)',
+        'function benchGate(actorId, baseDesc, withoutStations = false)'].map(cut),
   onCraft: slice(gm, "mp.onCraft = guard('onCraft', function (actorId, craftedItemBaseId, count, recipeId, workbenchId, effects) {", '\n});\n')
 };
 yes('TOOLS, the recipe table, the bench tables and every craft piece are in the gamemode',
@@ -197,7 +200,7 @@ function rig(state, missing) {
     // The name a tool's count of uses left is written on (#4906).
     __thornswoodDurability: { baseName: function () { return 'Hammer'; }, renameWorn: function () { return 0; } }
   };
-  const body = [toolsSrc, pieces.toolNumbers, pieces.key, pieces.noProf, pieces.quality]
+  const body = ['var stationItems = null;', toolsSrc, pieces.toolNumbers, pieces.key, pieces.noProf, pieces.quality]
     .concat(pieces.fns).join('\n') + '\n' + pieces.onCraft +
     '\nreturn { onCraft: mp.onCraft, benchGate: benchGate, giveTool: giveTool, benchToolKey: benchToolKey, toolGate: toolGate };';
   const api = new Function('mp', 'globalThis', 'ITEMS', 'RECIPES_BY_ID', 'KEPT_SMELT', 'BENCH_ACCESS', 'BENCH_BY_BASE',
@@ -407,8 +410,8 @@ attempt('the pick', function () {
         typeof TOOLS[k].use === 'string' && TOOLS[k].use.length > 20 &&
         line.indexOf('It works from your pack, so there is nothing to equip or use. ' + TOOLS[k].use) > 0);
   });
-  yes('P5 the crude fishing pole names the press and that plain water has nothing',
-      /Press E on a salmon or a clam in the water/.test(TOOLS.fisher.use) && /Plain water has nothing/.test(TOOLS.fisher.use));
+  yes('P5 the crude fishing pole names the press and where to cast',
+      /Press E on a set of fishing supplies by the water/.test(TOOLS.fisher.use));
 });
 
 done();

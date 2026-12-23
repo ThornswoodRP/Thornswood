@@ -564,7 +564,7 @@ Yes '2.   and where.js stops too' ((AskJs ClientDist) -match 'no build\\dist')
 # root whose game folder holds an old copy of one of them under a second name.
 $cA = 'Data\SKSE\Plugins\MpClientPlugin.dll'; $cB = 'Data\Platform\Plugins\skymp5-client.js'
 function Sha([string]$t) { return ([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($utf8.GetBytes($t))) -replace '-', '').ToLowerInvariant() }
-$record = [ordered]@{ recordedUtc = '2026-10-16T02:29:34Z'; fork = 'x'; forkBranch = 'thornswood/engine-changes'; forkCommit = '0714e444'; files = [ordered]@{
+$record = [ordered]@{ builtUtc = '2026-10-16T02:29:34Z'; fork = 'x'; forkBranch = 'thornswood/engine-changes'; forkCommit = '0714e444'; files = [ordered]@{
     $cA = [ordered]@{ sha256 = (Sha 'CLIENT-A-NEW'); bytes = 12 }; $cB = [ordered]@{ sha256 = (Sha 'CLIENT-B-NEW'); bytes = 12 } } }
 [IO.File]::WriteAllText((Join-Path $repo 'records\client-build.json'), (ConvertTo-Json -InputObject $record -Depth 5), $utf8)
 $shipRoot = Join-Path $work 'repo\local\release-devbuild'

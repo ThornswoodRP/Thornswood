@@ -70,9 +70,9 @@ A staff silence is a different tool, further down.
 
 | Switch | What you stop | How |
 | --- | --- | --- |
-| Voice | Hearing them, and seeing the speaking mark | Look at them and press L, or Mute beside them on P |
-| Text | Their lines in the box, and the words above their head | Text beside them on P |
-| Name | Their name above their head | Name beside them on P |
+| Voice | Hearing them, and seeing the speaking mark | Look at them and press L, or Mute beside them in the Esc menu |
+| Text | Their lines in the box, and the words above their head | Text beside them in the Esc menu |
+| Name | Their name above their head | Name beside them in the Esc menu |
 
 P has the three beside each friend, beside each person under Near
 you, who is everybody close enough to look at, and beside each
@@ -85,13 +85,13 @@ their name does not turn off either. The party map marker and the
 arrow on the strip stay when the name is hidden, so you can still
 find someone in your party. That is on [Party](party.md).
 
-The look-at prompt offers only the voice switch, on L. The party rows on P
+The look-at prompt offers only the voice switch, on L. The party rows in the Esc menu
 have no switches; a party member's three are beside them under Friends or
 Near you.
 
 ## Every name
 
-Hide every name, on P, hides every name above a head, for you. Show
+Hide every name, in the Esc menu, hides every name above a head, for you. Show
 names puts them back. A name you hid one person at a time
 stays hidden after you turn this off. The party map marker and the
 arrow on the strip stay, the same as hiding one name. It is saved on
@@ -138,7 +138,7 @@ The voice service can show what someone says as words above their
 head, the same line typed chat draws there, for as long as a typed
 line stays. It is on by default. Staff can disable captions through the service setting. The launcher uses Windows desktop speech recognition with the existing in-game push-to-talk microphone stream.
 
-P has two switches for it under Voice as words, kept on your
+Settings has two switches for it on the Voice page, kept on your
 character. Both switches start on for a new character and your saved choice is retained. If Windows has no desktop recognizer for your installed languages, captions cannot be produced. The game
 tells the voice service both each time it connects and whenever you
 press one. Words never go in the chat box.
@@ -191,9 +191,9 @@ clear. P lists Mute voice, Hide text, and Hide name for each friend, each person
 near you and each person switched off, and Hide every name for the
 whole list. The buttons and L send the server the lines `/mute` and
 `/hidename` once were, and nobody is told to type them. The look-at
-prompt offers only the voice switch, on L, and the party rows on P
+prompt offers only the voice switch, on L, and the party rows in the Esc menu
 have no switches yet; Hide text and Hide name for somebody who is not a friend
-are under Near you on P. Whether the prompt gets rows for them too is
+are under Online in the Esc menu. Whether the prompt gets rows for them too is
 asked on #1628.
 
 The mark above the head is drawn while the microphone is open. It

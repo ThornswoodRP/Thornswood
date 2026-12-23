@@ -114,11 +114,13 @@
   }
 
   /*
-    A press. It refuses nothing and always answers null. A container opens
-    as it always did, empty of anything the world put there (the block
-    comment), and a dungeon chest pays its pile. Anything else is left to the
-    engine: nothing a plugin placed lies on the floor any more (#3077, the
-    block comment), and a thing a person dropped is theirs to pick up.
+    A press. A container opens as it always did, empty of anything the
+    world put there (the block comment). A dungeon chest shows the list of
+    what it holds instead (#8989), and that press answers false so Skyrim's
+    own window does not open empty under the list. Every other press answers
+    null and is left to the engine: nothing a plugin placed lies on the floor
+    any more (#3077, the block comment), and a thing a person dropped is
+    theirs to pick up.
   */
   function activate(actorId, refrId, baseDesc) {
     var baseId = idOf(baseDesc);
@@ -129,7 +131,7 @@
         var built = g.__thornswoodDungeons;
         if (built && built.ownsChest && built.ownsChest(refrId)) { return null; }
         var dungeonLoot = g.__thornswoodDungeonLoot;
-        if (dungeonLoot && dungeonLoot.onChest) { dungeonLoot.onChest(actorId, refrId); }
+        if (dungeonLoot && dungeonLoot.onChest && dungeonLoot.onChest(actorId, refrId)) { return false; }
       } catch (eLoot) {
         slog('dungeon loot threw:', eLoot);
       }

@@ -112,10 +112,11 @@ function rig(files, world, extra) {
   records[CHEST2] = { type: 'REFR', flags: 0, fields: [] };
   records[OWNED] = { type: 'REFR', flags: 0, fields: [{ type: 'XOWN', data: [1, 2, 3, 4] }] };
   records[DOOR_BASE] = { type: 'DOOR', flags: 0, fields: [] };
-  records[VANILLA] = { type: 'ACHR', flags: 0, fields: [] };
+  // As Thornswood-Last.esp places every enemy the server makes: initially disabled, 0x800 (#8886).
+  records[VANILLA] = { type: 'ACHR', flags: 0x800, fields: [] };
   records[FIREWOOD] = { type: 'MISC', flags: 0, fields: [] };
   records[COPY_CHEST] = { type: 'REFR', flags: 0, fields: [] };
-  records[COPY_VANILLA] = { type: 'ACHR', flags: 0, fields: [] };
+  records[COPY_VANILLA] = { type: 'ACHR', flags: 0x800, fields: [] };
   props[COPY_CHEST + ':baseDesc'] = desc(CHEST_BASE);
   props[COPY_CHEST + ':worldOrCellDesc'] = COPY_CELL; props[COPY_CHEST + ':pos'] = [600, 0, 10];
   if (!(COPY_VANILLA + ':type' in props)) {

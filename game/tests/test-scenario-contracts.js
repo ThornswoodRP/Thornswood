@@ -18,7 +18,7 @@
     B  He refuses it: it is gone, and nothing is signed.
     C  She writes another. Cyra, who is not in it, cannot sign it and her K
        shows none of it.
-    D  Bjorn signs it: both read it on K, and the ledger keeps it with both
+    D  Bjorn signs it: both read it in the menu, and the ledger keeps it with both
        names and the words.
     E  Ana writes to Cyra from across the street: stand with them.
     F  The server restarts: the signed contract is still on both K pages.
@@ -80,7 +80,7 @@ yes('C2 and her K shows none of it', page(CYRA) === null);
 // ---------------------------------------------------------- D. signed --
 answer = say(BJORN, '/contract sign ' + n);
 yes('D1 Bjorn signs it (' + answer + ')', /^You signed the contract with Ana\./.test(answer));
-yes('D2 both read it on K', list(ANA, 'signed').length === 1 && list(BJORN, 'signed').length === 1 &&
+yes('D2 both read it in the menu', list(ANA, 'signed').length === 1 && list(BJORN, 'signed').length === 1 &&
     list(ANA, 'signed')[0].terms === 'A load of iron ore each week.');
 const kept = ledger().signed;
 yes('D3 the ledger keeps it with both names and the words', kept.length === 1 && ledger().offers.length === 0 &&

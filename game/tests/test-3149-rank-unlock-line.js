@@ -154,7 +154,7 @@ function count(half, rank, race) {
   const r = srv.P.creditWork(srv.C.stateOf(M), 'miner', null, srv.P.TUNING.workPerRank.advanced);
   const line = r.raised ? (srv.C.raiseLines(M, r) || '') : '';
   yes('D a class verb\'s rank up is the rank line alone (' + line + ')',
-      !!r.raised && line === 'You are now an Advanced Miner. 1 skill point to spend, on K.');
+      !!r.raised && line === 'You are now an Advanced Miner. 1 skill point to spend, on Skill tree in the Esc menu.');
 
   const G = 0xff000203;
   make(srv, G, 'mage', ['destruction', 'restoration']);

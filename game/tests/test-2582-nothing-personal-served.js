@@ -46,7 +46,6 @@ function yes(what, cond, more) {
 // Read on 16 Oct over HTTP from One, shapes only, on both ports.
 const PUBLIC = {
   'thornswood-log.json': 'whether the gamemode log works and when: { ok, at }',
-  'server-bases.json': 'the server handled base form ids for the client: { at, bases }',
   'online.json': 'how many are on and the queue: { now, at, restarting, max, line, full }, no names (the names go to private, #520)',
   'manifest.json': 'the load order the client checks against',
   'api': 'api/servers/thornswood: the published manifest and Thornswood\'s own plugins, nothing about anybody',

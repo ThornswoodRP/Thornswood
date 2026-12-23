@@ -98,6 +98,9 @@ namespace Thornswood
         // How many slots the menu draws: two, three for a Gamemaster, or what
         // a Patreon tier gives (the site's slotsFor). 0 until the site has answered.
         static int slotCount;
+        // The Patreon tier those slots come with, by its name, or empty: the
+        // menu tags the slots past the usual two and the waiting line with it.
+        static string slotTier = "";
         static readonly object heldGate = new object();
 
         /// <summary>A copy of the last answer's characters, safe to walk off the lock.</summary>
@@ -168,6 +171,7 @@ namespace Thornswood
                 held = rows;
                 spareId = Int(o["spare"]);
                 slotCount = Int(o["slots"]);
+                slotTier = o["tier"] is JsonValue t && t.TryGetValue(out string tier) ? tier : "";
             }
             var lines = o["said"] as JsonArray;
             if (lines != null && lines.Count > 0)
@@ -371,7 +375,8 @@ namespace Thornswood
         /// the server's roster when it has the character and are empty when
         /// it does not; the played text, the seconds and the date are the
         /// site's count for the account, and slots is how many the menu draws (the site's
-        /// answer: two, or three for a Patreon tier or a Gamemaster). Throws
+        /// answer: two, or three for a Patreon tier or a Gamemaster), with
+        /// that tier's name beside it as tier when there is one. Throws
         /// when the file cannot be written, because a menu drawn from a stale
         /// list offers last session's spare and misses whoever was made since.
         /// </summary>
@@ -452,8 +457,10 @@ namespace Thornswood
             var sb = new StringBuilder();
             sb.Append("{\"v\":1,\"last\":").Append(last)
               .Append(",\"spare\":").Append(spare)
-              .Append(",\"slots\":").Append(slots)
-              .Append(",\"characters\":[");
+              .Append(",\"slots\":").Append(slots);
+            string tier = Tier();
+            if (tier.Length > 0) sb.Append(",\"tier\":\"").Append(Json(tier)).Append('"');
+            sb.Append(",\"characters\":[");
             bool first = true;
             // The characters in slot order, then the dead, in no slot (#1010).
             var all = Characters(rows);
@@ -549,6 +556,12 @@ namespace Thornswood
         static int Slots()
         {
             lock (heldGate) { return slotCount > 0 ? slotCount : 2; }
+        }
+
+        /// <summary>The Patreon tier the slots come with, or empty when the site named none.</summary>
+        static string Tier()
+        {
+            lock (heldGate) { return slotTier; }
         }
 
         /// <summary>ISO 8601 in UTC, or empty for a date that was never set.</summary>

@@ -93,6 +93,10 @@ _MOD_DID = {
     'pk': 'killed %s for good (PK), quietly',
     # An admin undoing a PK made by mistake (#1010, 29 September).
     'unpk': 'undid the PK of %s, so the character can be played again',
+    # Held in a realm for a set time (#9812); the why names the realm, until
+    # when and the reason.
+    'banish': 'banished %s',
+    'unbanish': 'ended the banishment of %s',
     'note': 'wrote a note on %s',
     'docsave': 'saved page %s',
     'inboxdismiss': 'marked inbox report not doing this: %s',
@@ -129,6 +133,19 @@ _MOD_DID = {
     'craftrank': 'raised a rank of %s',
     'craftrecipes': 'handed the newer recipe list to the game of %s',
     'craftgive': 'gave back to %s',
+    # Staff on Staff, People in the Esc menu (#9837): the why names the claim,
+    # the board, the plot or the gift, with what it was and what it is now.
+    'rename claim': 'renamed a claim of %s',
+    'assign claim': 'gave a claim to %s',
+    'extend claim': 'gave more days to a claim of %s',
+    'change locks': 'changed the locks on a claim of %s',
+    'forgive rent': 'forgave rent owed by %s',
+    'ripen plot': 'ripened a farm plot of %s',
+    'clear plot': 'cleared a farm plot of %s',
+    'change progression': 'changed the progression of %s',
+    'refuse gift': 'said no to a gift for %s',
+    'board post': 'posted on the notice boards',
+    'board takedown': 'took a notice down from a board',
     'event': 'managed a roleplay event',
     'resetprogression': 'reset progression settings for %s',
     'shiproutes': 'confirmed changes to the ship routes',

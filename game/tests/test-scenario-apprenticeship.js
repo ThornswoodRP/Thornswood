@@ -130,7 +130,7 @@ heardAt = w.heard(SIGRID).length;
 const accepted = say(WYNN, '/yes');
 yes('C2 Wynn accepts (' + accepted + ' | ' + w.heardSince(SIGRID, heardAt).join(' | ') + ')',
   /^Sigrid has taken you on in Wardweaver\./.test(accepted) &&
-  w.heardSince(SIGRID, heardAt).some(function (l) { return l === 'Wynn is your apprentice in Wardweaver. K lists them, with End.'; }));
+  w.heardSince(SIGRID, heardAt).some(function (l) { return l === 'Wynn is your apprentice in Wardweaver. Masters in the Esc menu lists them, with End.'; }));
 yes('C2 both characters carry it', masterOf(WYNN, 'wardweaver') === SIGRID && tookOn(SIGRID, WYNN, 'wardweaver'));
 
 // ------------------------------------------------------- D. she climbs --

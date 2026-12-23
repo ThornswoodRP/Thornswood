@@ -31,7 +31,7 @@ function setup() {
  };
  const w=h.boot(into),gm=require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(__dirname,'../../game/gamemode.js'),'utf8'));
  const at=gm.indexOf('function fish(actorId'),end=gm.indexOf('\n}',at)+2;
- Object.assign(w.ctx,{isFish:()=>true,FISH_BY_BASE:{[doc.sources[0].base]:{produce:item,name:'Abecean Longfin',from:'Longfin Water',rank:'master'}},
+ Object.assign(w.ctx,{isFish:()=>true,LONGFIN_WATER:'154a5:Thornswood-Content.esp',FISH_BY_BASE:{[doc.sources[0].base]:{produce:item,name:'Abecean Longfin',from:'Longfin Water',rank:'master'}},
   withinResourceReach:()=>true,FISH_TUNING:{cooldownMs:{master:14400000},yieldByStep:{2:[3,3]}},
   RANK_LADDER:['novice','advanced','master','master'],rankStep:()=>standing==='master'?2:0,rankWord:v=>v,
   waitWord:v=>String(v),randInt:()=>3,addItemsAtomic:()=>{normalGrants++;return true;},

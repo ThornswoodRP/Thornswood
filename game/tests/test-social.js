@@ -27,6 +27,7 @@ const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
 const FRONT = fs.readFileSync(path.join(REPO_DIR, 'game', 'plugins', 'thornswood-front.js'), 'utf8');
+const MENU = require('../../tests/fixtures/esc-menu.js').source();
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -202,8 +203,7 @@ if (social && trade) {
     yes('the three verbs are sent as ordinary commands',
         /lookVerb\('friend'\)/.test(FRONT) && /lookVerb\('trade'\)/.test(FRONT) &&
         /lookVerb\('mute'\)/.test(FRONT));
-    yes('P and J open their panels', /thornswoodParty&&window\.thornswoodParty\.toggle/.test(FRONT) &&
-        /thornswoodJournal&&window\.thornswoodJournal\.toggle/.test(FRONT));
+    yes('the party and the journal are pages of the Esc menu', /thornswoodParty/.test(MENU) && /thornswoodJournal/.test(MENU));
     yes('and the three panels are actually loaded',
         /thornswood-party\.js/.test(FRONT) && /thornswood-journal\.js/.test(FRONT) &&
         /thornswood-trade\.js/.test(FRONT));
@@ -845,9 +845,9 @@ if (social && trade) {
   // send is what say and typed share since #2732; the methods are lifted with it.
   const fa = chat.indexOf('  function send(text, press, notice, since) {'), fb = chat.indexOf('  window.thornswoodNet = {', fa);
   const sa = chat.indexOf('    say: function (text, how)'), sb = chat.indexOf('    state: function', sa);
-  const offline = new Function('note',
+  const offline = new Function('note', 'window',
     'var ws=null, joined=false, queue=[]; const ROLL=/^\\/roll /, C_WARN="warn"; ' + chat.slice(fa,fb) +
-    'return {net:{' + chat.slice(sa,sb) + '},queue};')(text=>notices.push(text));
+    'return {net:{' + chat.slice(sa,sb) + '},queue};')(text=>notices.push(text), {});
   page.thornswoodNet = offline.net;
   verb('friend');
   yes('D3: an offline deliberate action is queued once, marked as a press, and visibly acknowledged',
@@ -869,17 +869,15 @@ if (social && trade) {
   const ready=FR.indexOf("    if (what === 'party:ready' || what === 'journal:ready' || what === 'trade:ready'", start);
   const end=FR.indexOf("\n    }\n", ready) + 7;
   yes('D5: the lifted handler holds the unavailable notice, the opened events and the ready block',
-    start>=0 && ready>start && end>ready && /party:opened/.test(FR.slice(start,ready)) && /setKey/.test(FR.slice(ready,end)));
+    start>=0 && ready>start && end>ready && /party:opened/.test(FR.slice(start,ready)) && /requestKeysToPage/.test(FR.slice(ready,end)));
   const lines=[],focus=[],notes=[],pageJs=[];
-  // PARTY_NAME: the P panel is told its key when it is ready (#1919), and
-  // the J panel its own, as Settings in the game has it (#3126).
-  const event=new Function('what','T','tellServer','log','note','PARTY_NAME','keyName','JOURNAL_KEY','requestKeysToPage',FR.slice(start,end));
-  const keyName=code=>(code===36?'J':'#'+code);
+  // The party overlay is told which keys answer a request when it is ready (#3126).
+  let told=0;
+  const event=new Function('what','T','tellServer','log','note','requestKeysToPage',FR.slice(start,end));
   for(const what of ['party:ready','journal:ready','party:opened','journal:opened']) {
-    event(what,{claimFocus(name,value){focus.push([name,value]);},js(code){pageJs.push(code);}},line=>lines.push(line),()=>{},text=>notes.push(text),'P',keyName,36,()=>{});
+    event(what,{claimFocus(name,value){focus.push([name,value]);},js(code){pageJs.push(code);}},line=>lines.push(line),()=>{},text=>notes.push(text),()=>{told++;});
   }
-  yes('D5: a ready P panel is told its key, a ready J panel its own, and no other panel is', pageJs.length===2&&
-    pageJs[0].indexOf('thornswoodParty.setKey("P")')>=0&&pageJs[1].indexOf('thornswoodJournal.setKey("J")')>=0);
+  yes('D5: a ready party overlay is told the keys that answer a request, and no other panel is', told===1&&pageJs.length===0);
   yes('D5: mounting and opening social panels request an owner refresh', lines.length===4&&lines.every(x=>x==='/party refresh'));
   event('trade:ready',{},line=>lines.push(line),()=>{},()=>{});
   yes('D5: a ready trade panel requests its own current session',lines[4]==='/trade refresh');

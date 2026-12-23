@@ -175,6 +175,23 @@ function createNpcMerchantPurses(api,data,storage,engine) {
   if(!ledger || ledger.version!==2 || !ledger.entries || typeof ledger.entries!=='object' || Array.isArray(ledger.entries))
     throw new Error('Saved merchant ledger cannot be verified');
   const references=new Map(Array.from(catalogue.values()).map(identity=>[identity.reference,identity]));
+  // A trader the history names that the saved ledger has no entry for joined
+  // the guild after the ledger was first written (the roster grows: #9606
+  // named eight townspeople, and Dev's ledger held the 249 before them). It
+  // starts as null, which is what a trader nobody has traded with is (the
+  // first trade gives it its starting purse, prepareState), the same entry a
+  // first start or a wipe writes for every trader. Only the alpha roster
+  // allows a null purse for an active trader, so only it lets one join. An
+  // entry the history does not name is still refused below: a ledger never
+  // loses a trader.
+  if(data.merchantRoster && data.merchantRoster.worldMode==='alpha') {
+    let joined=false;
+    const entries=Object.assign({},ledger.entries);
+    for(const reference of references.keys()) {
+      if(!Object.prototype.hasOwnProperty.call(entries,reference)) {entries[reference]=null;joined=true;}
+    }
+    if(joined) ledger=Object.assign({},ledger,{entries});
+  }
   if(Object.keys(ledger.entries).length!==references.size) throw new Error('Saved merchant ledger manifest cannot be verified');
   for(const reference of Object.keys(ledger.entries)) {
     const saved=ledger.entries[reference];
@@ -372,6 +389,22 @@ function createNpcMerchantPurses(api,data,storage,engine) {
   function isFormId(n) {
     return Number.isSafeInteger(n) && n > 0xff000000 && n <= 0xffffffff;
   }
+  // A trader's own copy, asked of the world. The guild's history names every
+  // trader it ever had, and one it no longer places is switched off in the
+  // plugins, so the engine never makes them and says so in its own words
+  // (WorldState::GetFormAt), as the release's formHeld reads it (#5036). They
+  // have no copy to let go: only prepareState and commitState write one, onto
+  // an active trader in the world, and a trader who comes back is given the
+  // ledger's by prepareState before anybody trades with them (#9884). Any
+  // other refusal is thrown on, and stops the part.
+  function worldCopy(id) {
+    const gone='Form with id 0x'+id.toString(16)+" doesn't exist";
+    try {return {inWorld:true,copy:api.get(id,property)};}
+    catch(error) {
+      if(String((error && error.message) || error)===gone) return {inWorld:false,copy:undefined};
+      throw error;
+    }
+  }
   function release(who) {
     return mutate(()=>{
       const counts={merchants:0,supply:0,commissions:0,trades:0,copies:0};
@@ -444,7 +477,8 @@ function createNpcMerchantPurses(api,data,storage,engine) {
       // for the next start and finds the copy again.
       for(const [id,identity] of catalogue) {
         assertOwner();
-        if(!names(api.get(id,property))) continue;
+        const held=worldCopy(id);
+        if(!held.inWorld || !names(held.copy)) continue;
         const state=ledger.entries[identity.reference];
         if(names(state)) throw new Error('Merchant state still names a released character');
         api.set(id,property,state===null ? null : copyOut(JSON.parse(JSON.stringify(state))));

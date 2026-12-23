@@ -35,7 +35,9 @@
        (C:\Thornswood-Server-Dev for dev) copied as it is, without its world,
        its private folder, its logs and its world-before-* folders. That is
        what a real restore puts the backup into, so its own settings and
-       gamemode stay and the backup's world goes on top.
+       gamemode stay and the backup's world goes on top. The copy holds the
+       server folders' turn (#3247), as the nightly backup and every deploy
+       do, so a Release never swaps the files while they are read.
     4. Restore-Server.ps1 -Rehearse -Expect <ProfileId>: the world and private
        folder back, the load order checked against the folder's plugins, the
        character there, then free ports from 7800 up, no door.json and no
@@ -122,6 +124,8 @@ $Repo = Split-Path -Parent (Split-Path -Parent $Here)
 # The one rule for the server's load order (#4688), which -Reorder's change
 # is made by (Set-RehearsalOrder, #6313).
 . (Join-Path $Repo 'scripts\deploy\ServerOrder.ps1')
+# The turn at the server folders (#3247), which step 3 holds while it copies.
+. (Join-Path $Repo 'scripts\deploy\ServerFolderTurn.ps1')
 # The box's store of the game's own files ($ThornswoodGameArchiveStore and
 # its $ThornswoodCreationFolder), where -KeepWorldMove takes a Skyrim.ccc
 # plugin the restored copy does not hold, and the checks it holds each to.
@@ -383,8 +387,15 @@ try {
   $need = (Get-ChildItem -LiteralPath $Source -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '\\(world|private|world-before-[^\\]*|world-mongo-[^\\]*|logs)\\' -and $_.Name -notmatch '\.log(\.\d+)?$' } | Measure-Object Length -Sum).Sum
   Say ('  ' + [math]::Round($need / 1MB) + ' MB to copy, ' + [math]::Round($free / 1MB) + ' MB free')
   if ($need * 1.2 + 2GB -gt $free) { Fail 'not enough free disk for the copy, the world and 2 GB to spare.' }
-  & robocopy $Source $Root /E /XD world private "world-before-*" "world-mongo-*" logs /XF *.log *.log.* /NFL /NDL /NJH /NJS /NP | Out-Null
-  $rc = $LASTEXITCODE
+  # The deploy agent swaps files here outside the gate, so the gate's lanes do
+  # not keep it off: the turn does, for the copy alone. Nothing later in the
+  # run reads a server folder.
+  try { $turn = Enter-ThornswoodServerFolderTurn $Backups ('a rehearsal copying ' + $Source) 1200 { param($m) Say ('  ' + $m) } }
+  catch { Fail ($_.Exception.Message + '. Nothing was copied.') }
+  try {
+    & robocopy $Source $Root /E /XD world private "world-before-*" "world-mongo-*" logs /XF *.log *.log.* /NFL /NDL /NJH /NJS /NP | Out-Null
+    $rc = $LASTEXITCODE
+  } finally { if ($turn) { $turn.Dispose() } }
   if ($rc -ge 8) { Fail ('robocopy ended ' + $rc + ' copying ' + $Source + '.') }
   Say ('  copied (robocopy ' + $rc + ')')
 

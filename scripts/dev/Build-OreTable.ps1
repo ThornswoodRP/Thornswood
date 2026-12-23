@@ -15,9 +15,8 @@
   may work at all and how much it gives.
 
   The gamemode can take a base over the same way the salt quarry is taken
-  over: publish the base in server-bases.json (publishServerBases) and answer
-  it in mp.onActivate (mineSalt). For that it needs the veins, and what each
-  one gives. That is this table.
+  over: answer it in mp.onActivate (mineSalt) and refuse it to the engine.
+  For that it needs the veins, and what each one gives. That is this table.
 
   WHERE THE ORE COMES FROM, MEASURED RATHER THAN GUESSED
 

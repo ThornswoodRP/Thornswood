@@ -26,9 +26,9 @@
      ended; the sweep ends anybody the door's list says is banned, and not
      somebody whose ban has run out. Someone who is not staff is refused.
 
-  3. The Linked accounts page: the Notes line under an account shows the ban
-     (why, who, until when or for good) and every note with its author and
-     time, all escaped. Real functions out of site\public\index.html.
+  3. The hub's Linked page, run as it ships: an account's details show the
+     ban (why, who, until when or for good) and every note with its author
+     and time, all escaped, and Ban asks for how long and why.
 
   4. The door in the gamemode keeps the bans when it writes allowed.json.
 
@@ -42,13 +42,11 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 const siteFiles = require('../../tests/site-files');
+const hubPage = require('../../tests/fixtures/hub-page');
 
 const ROOT = path.join(__dirname, '..', '..');
 const GM = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
 const SITE = path.join(ROOT, 'site', 'server.js');
-// The hub's script moved out of index.html into hub.js in #1479 (no inline
-// script under the content security policy), so its functions are read there.
-const PAGE = path.join(ROOT, 'site', 'public', 'hub.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(GM, 'utf8').split(CR).join('');
 
@@ -355,52 +353,50 @@ const modlog = () => { try { return fs.readFileSync(path.join(gameDir, 'for-bot'
 
     // ------------------------------------------------ 3. the hub page --
     console.log('\nthe Linked accounts page:');
-    const page = fs.readFileSync(PAGE, 'utf8');
-    function grab(name) {
-      const at = page.indexOf('function ' + name + '(');
-      if (at < 0) return null;
-      const b = page.indexOf('{', at);
-      let d = 0;
-      for (let i = b; i < page.length; i++) {
-        if (page[i] === '{') d++;
-        else if (page[i] === '}') { d--; if (d === 0) return page.slice(at, i + 1); }
-      }
-      return null;
-    }
-    const escM = /var esc = function \(s\) \{[\s\S]*?\n\};/.exec(page);
-    const fns = ['banUntil', 'byLine', 'charName', 'charLine', 'pcLine', 'linkedNotes', 'lengthPick',
-                 'linkedControls', 'looseBans'].map(grab);
-    yes('the page has a Notes line and its controls', !!escM && fns.every(Boolean));
-    if (escM && fns.every(Boolean)) {
-      const P = new Function(escM[0] + '\n' + fns.join('\n') +
-        '\nreturn { linkedNotes: linkedNotes, linkedControls: linkedControls, looseBans: looseBans };')();
-      const rec = {
-        bans: { [BJORN_D]: { active: true, until: 0, why: 'cheating <b>hard</b>', by: 'Aela', from: 'the live server', at: Date.now() },
-                [NOBODY_D]: { active: false, until: Date.now() - 1000, why: 'old', by: 'Aela' },
-                'p:7007': { active: true, until: 0, why: 'stranger', by: 'Aela', name: 'Stranger' } },
-        notes: { [BJORN_D]: [{ text: 'second note', by: 'Farkas', at: Date.now() }, { text: 'first <script>', by: 'Aela', at: Date.now() - 60000 }] }
-      };
-      const line = P.linkedNotes({ id: BJORN_D }, rec, Date.now());
-      yes('a banned account\'s Notes line says banned, for good, why and by whom',
-          /<b>Notes<\/b>/.test(line) &&
-          /Account banned for good, every character on it: cheating &lt;b&gt;hard&lt;\/b&gt; \(by Aela, from the live server/.test(line));
-      yes('and every note, newest first, with its author', line.indexOf('second note') < line.indexOf('first') &&
-          /second note <span class="said">\(Farkas, /.test(line) && /\(Aela, /.test(line));
-      yes('with nothing anybody typed let through as markup', line.indexOf('<script>') < 0 && line.indexOf('&lt;script&gt;') >= 0);
-      const timed = P.linkedNotes({ id: BJORN_D }, { bans: { [BJORN_D]: { active: true, until: Date.now() + 86400000, why: 'x', by: 'A' } }, notes: {} }, Date.now());
-      yes('a timed ban says until when', /Account banned until /.test(timed));
-      yes('a ban that has ended says it has ended', /has ended: old/.test(P.linkedNotes({ id: NOBODY_D }, rec, Date.now())));
-      yes('an account with neither says no notes yet', /no notes yet/.test(P.linkedNotes({ id: STAFF_D }, rec, Date.now())));
-      const ctl = P.linkedControls({ id: BJORN_D }, rec, Date.now());
-      yes('the controls add a note, ban for a chosen time, and lift a ban that holds',
-          /data-act="note"/.test(ctl) && /data-act="ban"/.test(ctl) && /data-act="unban"/.test(ctl) &&
-          /value="0">for good/.test(ctl) && /value="1440">1 day/.test(ctl));
-      yes('there is no Lift ban where nothing holds', !/data-act="unban"/.test(P.linkedControls({ id: STAFF_D }, rec, Date.now())));
-      yes('a ban against a profile no account holds is listed by profile', /Profile 7007 \(Stranger\): banned for good: stranger/.test(P.looseBans(rec, Date.now())));
-      yes('the page\'s words are plain', fair(line) && fair(ctl) && fair(page.slice(page.indexOf('function drawLinked'), page.indexOf('function wireLinked'))));
-      yes('the Linked accounts page draws the Notes line under every account',
-          /linkedNotes\(u, S\.records, Date\.now\(\)\)/.test(grab('drawLinked') || ''));
-    }
+    const rec = {
+      bans: { [BJORN_D]: { active: true, until: 0, why: 'cheating <b>hard</b>', by: 'Aela', from: 'the live server', at: Date.now() },
+              [NOBODY_D]: { active: false, until: Date.now() - 1000, why: 'old', by: 'Aela' },
+              'p:7007': { active: true, until: 0, why: 'stranger', by: 'Aela', name: 'Stranger' } },
+      notes: { [BJORN_D]: [{ text: 'second note', by: 'Farkas', at: Date.now() }, { text: 'first <script>', by: 'Aela', at: Date.now() - 60000 }] }
+    };
+    const people = [{ id: BJORN_D, name: 'Bjorn' }, { id: NOBODY_D, name: 'Nobody' }, { id: STAFF_D, name: 'Aela' }];
+    const linked = await hubPage({ path: '/linked', data: { linked: people, records: rec },
+      answer: (at, o) => at.startsWith('/api/staff/') ? { status: 200, body: { ok: true } } : undefined }).ready();
+    linked.press('[data-open="' + BJORN_D + '"]');
+    const line = linked.html('linkedlist');
+    yes('a banned account says banned, for good, why and by whom',
+        /Account banned for good<\/span> cheating &lt;b&gt;hard&lt;\/b&gt; <span class="dim">Aela, from the live server/.test(line));
+    const at = line.indexOf('class="notes"');
+    yes('and every note, newest first, with its author', line.indexOf('second note', at) > at &&
+        line.indexOf('second note', at) < line.indexOf('first', at) &&
+        /second note <span class="dim">Farkas, /.test(line) && /first &lt;script&gt; <span class="dim">Aela, /.test(line));
+    yes('the row says the newest note without being opened', /<div class="dim">second note<\/div>/.test(line));
+    yes('with nothing anybody typed let through as markup', line.indexOf('<script>') < 0 && line.indexOf('&lt;script&gt;') >= 0);
+    yes('Unban where a ban holds, and Ban where none does',
+        !!linked.one('[data-act="unban"][data-id="' + BJORN_D + '"]') && !linked.one('[data-act="ban"][data-id="' + BJORN_D + '"]') &&
+        !!linked.one('[data-act="ban"][data-id="' + STAFF_D + '"]') && !linked.one('[data-act="unban"][data-id="' + STAFF_D + '"]') &&
+        !!linked.one('[data-act="note"][data-id="' + STAFF_D + '"]'));
+    linked.press('[data-open="' + NOBODY_D + '"]');
+    yes('a ban that has ended says it has ended', /Account ban ended [^<]+: old/.test(linked.html('linkedlist')));
+    linked.press('[data-open="' + STAFF_D + '"]');
+    yes('an account with neither has no notes', (linked.html('linkedlist').match(/<span class="lbl">Note<\/span>/g) || []).length === 2);
+    yes('a ban against a profile no account holds is listed by profile',
+        /Stranger <span class="faint">profile 7007<\/span>[\s\S]*for good[\s\S]*stranger/.test(line));
+    linked.press('[data-act="ban"][data-id="' + STAFF_D + '"]');
+    const box = linked.popup();
+    yes('Ban asks for how long, for good included, and why',
+        /value="0">For good/.test(box.innerHTML) && /value="1440"[^>]*>1 day/.test(box.innerHTML) && !!linked.id('boxwhy'));
+    const words = linked.text('linkedlist') + ' ' + box.textContent;
+    linked.press('#boxgo'); await linked.settle();
+    yes('no reason, no ban', linked.text('boxsaid') === 'Say why.' && !linked.sent('/api/staff/ban').length);
+    linked.pick('#boxlen', '0'); linked.type('#boxwhy', 'griefing');
+    linked.press('#boxgo'); await linked.settle();
+    yes('and with one the ban is sent, on the account, for as long as was chosen',
+        JSON.stringify(linked.sent('/api/staff/ban').map((c) => c.body)) === JSON.stringify([{ id: STAFF_D, minutes: 0, why: 'griefing' }]));
+    const timed = await hubPage({ path: '/linked', data: { linked: people, records: { bans: { [BJORN_D]: { active: true, until: Date.now() + 86400000, why: 'x', by: 'A' } }, notes: {} } } }).ready();
+    timed.press('[data-open="' + BJORN_D + '"]');
+    yes('a timed ban says until when', /Account banned until /.test(timed.html('linkedlist')));
+    yes('the page\'s words are plain', fair(words));
 
     // ------------------------------------------------ 4. the door keeps them --
     const doorStart = src.indexOf('// ==== thornswood door ====');

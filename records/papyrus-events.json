@@ -221,7 +221,9 @@
       ],
       "foldersSetting": true,
       "archives": [],
-      "scriptFolders": []
+      "scriptFolders": [
+        "game-scripts"
+      ]
     },
     "storageFingerprint": "b3e4ce7a20f595f858c18cb121f9197d9d5339fe48f2749547ffc784a1cc7a55",
     "attachFingerprint": "40c64e28c1a4057e3fe2bc50538a8e37aff56bfdcacfca1b8b829bdc8e08f6c2"

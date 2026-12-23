@@ -1,6 +1,6 @@
 # Factions and businesses
 
-A book a group keeps together. It is a tab on J, beside the personal
+A book a group keeps together. It is a tab in the Esc menu, beside the personal
 journals on [Journals](journal.md). It is not a page in those
 journals, and it does not count toward the 12.
 
@@ -51,7 +51,7 @@ Daedric spell list reads, so their members learn that list
 Each faction has one book, and it is its Leader's (#3317, Patrick, 22
 Oct). Whoever holds the faction's Leader role in Discord owns the
 book. When the role goes to somebody else, the book goes with it: the
-first time one of the new Leader's characters opens J, they are put in
+first time one of the new Leader's characters opens the book, they are put in
 the book as its owner. The old Leader stays a member until the new one
 removes them. Staff do not hand a faction's book on; giving the role
 in Discord is how it moves. While two accounts hold the same Leader
@@ -126,7 +126,7 @@ Dev role, for a business a Dev founded), the business is frozen until the
 role is back (#4305). The book, its members and its chat stay. Nobody can
 set or submit its prices, and the lists it left in the holds' boxes stop
 counting in what the traders charge, though they stay in the boxes. The
-book in J says it is frozen. Once the account holds the role again, its
+book in the Esc menu says it is frozen. Once the account holds the role again, its
 lists count again and its prices can be set as before. The game reads this
 from the same role list the site sends the door, so it follows the role
 within about half a minute, and a list the site did not send freezes
@@ -166,11 +166,11 @@ has never left yet has no time on the row.
 Online is the same fact a friend list already uses: they are in the
 world right now. Last played is new. It is a time, not a place.
 
-You invite the character in front of you, or by name. Open J while
+You invite the character in front of you, or by name. Open the menu while
 looking at them, and the tab has Invite with their name on it. The
 name field beside it is for someone in the world who is not in front
-of you. The offer stands for 45 seconds. It comes up on their P
-prompt, which names the book, with Accept and Refuse. Until they
+of you. The offer stands for 45 seconds. It comes up on their screen as
+a prompt, which names the book, with Accept and Refuse. Until they
 accept, they do not see the tab.
 
 Leave on the tab drops this character from that book.
@@ -206,14 +206,14 @@ all, for everybody.
 ## Where this is
 
 The tab, the price list, the group role, and the group chat are in
-the server. Everything in the book is done on J: founding, the price
+the server. Everything in the book is done in the Esc menu: founding, the price
 lines, the chat, inviting the person in front of you or by name,
 setting a role's permissions, renaming a role, removing someone,
 leaving, renaming and disbanding. The invite reads as one on the P
 prompt (#1591). The panel sends the server a line for each button;
 nobody is told to type it, and no help names it (#1630). The book is
 kept for the group and survives a restart. The time a character last
-left is kept too. J draws the tab only for
+left is kept too. The Esc menu draws the tab only for
 a Discord account that holds Business Owner or a faction's Leader
 role, for a character who has accepted an invite, and for staff.
 

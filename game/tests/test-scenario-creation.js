@@ -22,7 +22,7 @@
        dressed in the riekling cut and footwraps instead.
     B  Home: confirming Whiterun sends her to its start spot, not its inn,
        and creation is over. She has 40 gold and nothing else, and one line
-       says her first steps are on the panel behind K. Elder is shown none.
+       says where her first steps are. Elder is shown none.
     C  Class and profession wait: before a class the seam turns her away.
        Picking Miner hands her a pickaxe; Smith and Platewright, a hammer.
     D  The first steps: the Cook gives the errand and names what is left;
@@ -219,14 +219,14 @@ yes('B1 and creation is over', stage(NELL) === 'done' && !panel(NELL).creating);
 yes('B2 she has 40 gold, clothes, two bread and two clean water (' + packList(NELL).join(', ') + ')',
     w.count(NELL, 0xf) === 40 && w.count(NELL,id(TUNIC)) === 1 && w.count(NELL,id(BOOTS)) === 1 &&
     w.count(NELL,id(BREAD)) === 2 && w.count(NELL,id(WATER)) === 2 && packList(NELL).length === 5);
-yes('B3 one line says her first steps are on the panel behind K (' + w.heardSince(NELL, heardAt).join(' | ') + ')',
-    w.heardSince(NELL, heardAt).filter(function (l) { return l === 'Your first steps in Whiterun are on the panel behind K.'; }).length === 1);
+yes('B3 one line says where her first steps are (' + w.heardSince(NELL, heardAt).join(' | ') + ')',
+    w.heardSince(NELL, heardAt).filter(function (l) { return l === 'Your first steps in Whiterun are on First steps in the Esc menu.'; }).length === 1);
 yes('B4 Elder, made before any of this, is shown none', !panel(ELDER).firstSteps && !w.prop(ELDER, 'thornswoodFirstSteps'));
 
 // ------------------------------------------------- C. class and profession --
 w.moveTo(NELL, TAMRIEL, [START[0] + 60, START[1], START[2]]);
 yes('C1 before a class the seam turns her away (' + (w.activate(SEAM, NELL), w.run(300), last(NELL)) + ')',
-    last(NELL) === 'You have not chosen a class yet. Press K and choose one.' && w.count(NELL, id(IRON_ORE)) === 0);
+    last(NELL) === 'You have not chosen a class yet. Press Escape and choose one under Class.' && w.count(NELL, id(IRON_ORE)) === 0);
 heardAt = w.heard(NELL).length;
 say(NELL, '/pick class miner');
 yes('C2 picking Miner hands her a pickaxe (' + w.heardSince(NELL, heardAt).join(' | ') + ')', ch(NELL).cls === 'miner' && w.count(NELL, id(PICKAXE)) === 1);

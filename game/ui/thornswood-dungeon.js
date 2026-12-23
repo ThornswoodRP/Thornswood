@@ -136,6 +136,7 @@
       }).join('')+'</div>';
     } else out += '<div class="tier"><b>' + esc(d.tierWord || ('Tier ' + d.tier)) + '</b>' +
       '<span class="pips" aria-label="' + esc((d.tierWord || ('Tier ' + d.tier)) + ' of ' + (d.of || 5)) + '">' + pips + '</span></div>';
+    if (d.foes) { out += '<p>' + esc(d.foes) + '</p>'; }
     if (d.enemies) { out += '<p>' + esc(d.enemies) + '</p>'; }
     if (d.chests) { out += '<p>' + esc(d.chests) + '</p>'; }
     if (d.group) { out += '<p>' + esc(d.group) + '</p>'; }

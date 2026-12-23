@@ -80,7 +80,7 @@ function rig() {
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite', 'WORLDSPACES',
     'var FOODS = { items: { "34c5e:Skyrim.esm": { k: "ale" } } }; function idOf(d) { return parseInt(d, 16); }\n' +
-    block + '\nreturn globalThis.__thornswoodNeeds;');
+    require('./fixtures/form-desc-helpers') + block + '\nreturn globalThis.__thornswoodNeeds;');
   const api = fn(
     g, Fake, FakeDate, { log: function () { } },
     function () { return 0; }, function () { },
@@ -209,14 +209,14 @@ if (block !== null && smoke) {
       const n = r.read(ME); n.temp = RAIN; r.put(ME, n);
       r.settle(ME);
     });
-    rolls.g.__thornswoodSeason.skyAdjust = function () { return { place: 'outdoors', sky: 'bb' }; };
+    rolls.g.__thornswoodSeason.skyAdjust = function () { return { place: 'outdoors', sky: 'bb:Sky.esm' }; };
     stays.clock.now += 20000; rolls.clock.now += 20000;
     stays.tick(); rolls.tick();
     const t1 = stays.read(ME).temp, t2 = rolls.read(ME).temp;
     yes('S1 the 20 seconds before the roll are charged at the rain they were spent in (' +
         t1.toFixed(3) + ' and ' + t2.toFixed(3) + ')', Math.abs(t1 - t2) < 1e-9 && Math.abs(t1 - RAIN) < 1e-9);
     const n = rolls.read(ME);
-    yes('S2 the roll moves them to the clear sky', n.place === 'outdoors' && n.sky === 'bb');
+    yes('S2 the roll moves them to the clear sky', n.place === 'outdoors' && n.sky === 'bb:Sky.esm');
     yes('S2 and starts the 3 minutes of wet from the rain\'s 34', n.wetFrom === rolls.clock.now && n.wetPlace === 34);
     rolls.clock.now += 90000;
     const mid = rolls.view(ME).tempTarget;

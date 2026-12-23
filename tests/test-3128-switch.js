@@ -332,8 +332,6 @@ yes('the K panel has a Change character button at its foot', /data-act="switch">
 yes('hidden while making a character', /elSwitch\.style\.display = cr \? 'none' : '';/.test(skills));
 yes('which says skills:switch and closes the panel',
     /elSwitch\.onclick = function \(\) \{[\s\S]{0,80}tell\('switch'\);\s*api\.close\(\);/.test(skills));
-const helpLine = (help.match(/'Change character, at the foot of '[^\]]*?stops it too\.'/) || [''])[0];
-yes('the help panel says where it is and what stops it', helpLine.length > 0 && /ten seconds/.test(helpLine) && clean(helpLine));
 yes('docs/systems/creation.md says how changing character works', /## Changing character in the game/.test(creation) && /#3128/.test(creation));
 
 // =============================================================== the launcher

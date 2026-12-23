@@ -190,6 +190,7 @@ function boot(dir, eng) {
     'var boxes = loadPart(\'boxes\', {});',
     'var dropbox = loadPart(\'dropbox\', {});',
     'var rideJourneys = loadPart(\'rideJourneys\', {});',
+    'var givenNames = {}, lockCuts = {};',
     'var funds = loadPart(\'funds\', {});',
     'var notices = loadPart(\'notices\', {});',
     'var boards = loadPart(\'boards\', { whiterun: { where: \'Whiterun\' }, riften: { where: \'Riften\' } });',

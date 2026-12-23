@@ -18,6 +18,7 @@ for(const [name,word,data]of cases){
  try{
   const p=makePage();p.doc.createElementNS=(_,tag)=>p.doc.createElement(tag);
   p.run('bridge',fs.readFileSync(path.join(root,'game/ui/thornswood-bridge.js'),'utf8'));
+  if(name==='help')p.run('theme',fs.readFileSync(path.join(ui,'thornswood-theme.js'),'utf8'));
   p.run(name,fs.readFileSync(path.join(ui,'thornswood-'+name+'.js'),'utf8'));
   const api=p.win['thornswood'+word],sentinel=p.doc.createElement('input');p.doc.body.appendChild(sentinel);sentinel.focus();
   const feed=()=>{

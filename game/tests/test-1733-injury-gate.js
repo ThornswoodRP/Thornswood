@@ -160,13 +160,13 @@ function menu(r, bench, recipeId) {
     get: function () { return null; }
   };
   const handler = new Function('globalThis', 'mp', 'guard', 'notify', 'say', 'log',
-    'recipelessCraft', 'craftRow', 'craftAnswer', 'unfitToMake',
+    'recipelessCraft', 'craftRow', 'craftAnswer', 'unfitToMake', 'unownedRefusal',
     'var onCraft;\n' + CRAFT_SRC.replace('mp.onCraft = guard(', 'onCraft = guard(') + '\nreturn onCraft;')(
     r.G, mp, function (n, f) { return f; },
     function (id, line) { said.push(line); }, function (id, line) { said.push(line); }, function () { },
     function () { reached.push('recipeless'); return undefined; },
     function () { reached.push('row'); return null; },
-    function () { reached.push('answer'); return {}; }, r.gate);
+    function () { reached.push('answer'); return {}; }, r.gate, function () { return null; });
   const out = handler(ME, 0x12, 1, recipeId === undefined ? 0x1234 : recipeId, bench, undefined);
   return { out: out, said: said, made: out !== false && reached.length > 0, took: writes.length };
 }

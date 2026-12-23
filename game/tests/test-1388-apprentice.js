@@ -24,24 +24,7 @@ const REPO = path.join(__dirname, '..', '..');
 const SRC = process.env.GM || path.join(REPO, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(SRC, 'utf8')).split(CR).join('');
-/*
-  One topic of the help panel (#1633), as a fresh install reads it: /help's
-  topics moved out of the gamemode into game/ui/thornswood-help.js, each a
-  list of paragraphs made from the key names.
-*/
-function helpTopic(id) {
-  const page = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-help.js'), 'utf8')
-    .split(String.fromCharCode(13)).join('');
-  const a = page.indexOf('  var TOPICS = [');
-  const b = a < 0 ? -1 : page.indexOf('\n  ];\n', a);
-  const k = /var keys = (\{[\s\S]*?\});/.exec(page);
-  if (a < 0 || b < 0 || !k) { return ''; }
-  try {
-    const topics = new Function('return ' + page.slice(page.indexOf('[', a), b + 4))();
-    const t = topics.filter(function (x) { return x.id === id; })[0];
-    return t ? t.text(new Function('return ' + k[1])()).join(' ') : '';
-  } catch (e) { return ''; }
-}
+const helpTopic = require('../../tests/fixtures/help-topics.js');
 const party = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-party.js'), 'utf8').split(CR).join('');
 const page = fs.readFileSync(path.join(REPO, 'docs', 'systems', 'apprenticeship.md'), 'utf8').split(CR).join('');
 
@@ -408,8 +391,8 @@ yes('C4: a third outside trade is refused, and says it is two in a life (' + lin
     /2 outside trades, and that is all there is in a life/.test(lines.join(' ')) && !srv.soc.standingOffer(112));
 
 lines = srv.type(CHEF, '/apprentice end Sven');
-yes('C5: a Master with the same person in two halves is asked which, on K and not by typing (' + lines.join(' ') + ')',
-    /Each has its own End on K/.test(lines.join(' ')) && !/\/apprentice/.test(lines.join(' ')) &&
+yes('C5: a Master with the same person in two halves is asked which, on Masters and not by typing (' + lines.join(' ') + ')',
+    /Each has its own End on Masters in the Esc menu/.test(lines.join(' ')) && !/\/apprentice/.test(lines.join(' ')) &&
     st(srv, SMITH).taught.length === 2);
 lines = srv.type(CHEF, '/apprentice end Sven hearthcook');
 yes('C5: ending it takes the novice list away (' + lines.join(' ') + ')',
@@ -474,13 +457,13 @@ yes('C8: an offer that no longer holds when it is answered writes nothing, and t
       W.indexOf('/apprentice') !== -1 && PW.indexOf('/helpme') !== -1 && PW.indexOf('/apprentice') === -1);
   // The help is a panel since #1633: its Work topic, as a fresh install reads it.
   const h = helpTopic('work');
-  yes('D1: the help panel\'s Work says a Master takes you on from the prompt and K lists it, and names no /apprentice (#1634)',
-      !!h && !/\/apprentice/.test(h) && /presses K when the prompt names it/.test(h) && /K lists who took you on/.test(h));
+  yes('D1: the help panel\'s Work names the key that takes an apprentice on, and no /apprentice (#1634)',
+      !!h && !/\/apprentice/.test(h) && /K takes on the apprentice you look at\./.test(h));
   yes('D2: the prompt on P says what an apprentice offer is',
       /kind === 'apprentice'\) \{ return 'offers to take you on as an apprentice\.'; \}/.test(party) &&
       /offerWords\(offer\.kind, offer\.about\)/.test(party));
-  yes('D3: the page names the prompt row and K, no command, and no longer says nothing calls teach (#1634)',
-      !/\/apprentice/.test(page) && /Take on as apprentice/.test(page) && /Masters and apprentices page/.test(page) &&
+  yes('D3: the page names the prompt row and Masters, no command, and no longer says nothing calls teach (#1634)',
+      !/\/apprentice/.test(page) && /Take on as apprentice/.test(page) && /opens Masters in the Esc menu/.test(page) &&
       !/nothing in the world calls it/.test(page));
   yes('D3: every rank still rises through rankUp: the character block writes no rank itself',
       !/\.ranks\[[^\]]+\]\s*=/.test(CHARACTER.slice(CHARACTER.indexOf('MASTERS AND APPRENTICES'), CHARACTER.indexOf('/** /apprentice, every form of it.'))));

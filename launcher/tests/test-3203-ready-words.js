@@ -17,16 +17,15 @@
 // THE FIX. Every row that can shut Play carries Check.Problem, its few words,
 // set in Checks.cs where the row is made and the specifics are known. The card
 // now lists every failing row's words and its own action, in the order
-// Diagnostics lists them. The heading counts problems, and the hover lists
-// each one.
+// Diagnostics lists them, and one line instead while nothing is wrong.
 //
 // What this checks:
 //   A. Checks.cs: class Check has Problem, and every row that can block sets it
 //      (a row that cannot fail, or an advisory one, is left alone).
 //   B. Shell.cs: DrawStatus hands the failing rows to UpdateReadySummary, the
-//      card says ReadyTitle's words, and "Check Diagnostics" is gone.
+//      card lists ProblemWords for each, and "Check Diagnostics" is gone.
 //   C. The Steam row says "not running" when it is not.
-//   D. Class Check and the three word functions, lifted out of the shipped
+//   D. Class Check and ProblemWords, lifted out of the shipped
 //      files and built the way the launcher project builds (the .NET 10 SDK,
 //      tests/launcher-csc.js), say the right words for none, one and several
 //      failures. That runs on Linux too.
@@ -138,13 +137,13 @@ yes('DrawStatus keeps the failing rows, not just a count', !!draw && /if \(c\.Bl
 yes('and hands them to UpdateReadySummary', !!draw && draw.includes('UpdateReadySummary(blocking);'));
 const summary = lift(shellCs, 'static void UpdateReadySummary(List<Check> blocking)');
 yes('UpdateReadySummary takes the failing rows', !!summary);
-yes('the card\'s words come from ReadyTitle', !!summary && summary.includes(': ReadyTitle(blocking);'));
-yes('hovering it lists every problem when there is more than one', !!summary && summary.includes('blocking.Count > 1 ? ReadyList(blocking) : null'));
+yes('the one line stands only while nothing is wrong, and says how many checks pass',
+    !!summary && /win\.ReadyLine\.IsVisible = all;/.test(summary) && summary.includes('"All " + readyCount + " checks pass"'));
 yes('every problem, including the first, has its own words and action', !!summary && summary.includes('for (int i = 0; i < blocking.Count; i++)') && summary.includes('ProblemWords(check), CheckAction(check)'));
 const shellCode = shellCs.split('\n').filter(function (l) { return !/^\s*\/\//.test(l); }).join('\n');
 yes('"Check Diagnostics" is not said anywhere in the launcher\'s code any more', !shellCode.includes('"Check Diagnostics"'));
-yes('the Diagnostics button beside the card still shows on a failure',
-    !!summary && summary.includes('btnCheckDiagnostics.IsVisible = !all;'));
+yes('and the list of them goes when nothing is wrong',
+    !!summary && summary.includes('readyList.IsVisible = blocking.Count > 0;'));
 
 // ============================================== C. the Steam row
 yes('the Steam row says "not running" when Steam is not running',
@@ -153,9 +152,8 @@ yes('and asks once, so the dot and the words cannot disagree',
     !!all && (all.match(/SteamRunning\(\)/g) || []).length === 1);
 
 // ============================================== D. the words, compiled and run
-const parts = ['static string ReadyTitle(List<Check> blocking)', 'static string ReadyList(List<Check> blocking)',
-               'static string ProblemWords(Check c)'].map(function (h) { return lift(shellCs, h); });
-yes('Shell.cs has ReadyTitle, ReadyList and ProblemWords', parts.every(Boolean));
+const parts = ['static string ProblemWords(Check c)'].map(function (h) { return lift(shellCs, h); });
+yes('Shell.cs has ProblemWords', parts.every(Boolean));
 const lc = require('../../tests/launcher-csc');
 yes('the .NET SDK the launcher builds with is on this machine', !!lc.dotnet);
 if (lc.dotnet && checkClass && parts.every(Boolean)) {
@@ -165,11 +163,7 @@ if (lc.dotnet && checkClass && parts.every(Boolean)) {
     'static class T {\n \n' + parts.join('\n') + '\n' +
     ' static Check Bad(string n, string p) { return new Check(n, false, "x") { Problem = p }; }\n' +
     ' static void Main() {\n' +
-    '  Console.WriteLine("none=" + ReadyTitle(new List<Check>()));\n' +
-    '  Console.WriteLine("one=" + ReadyTitle(new List<Check> { Bad("Steam", "Steam not running") }));\n' +
-    '  var three = new List<Check> { Bad("Game build", "Wrong Skyrim build"), Bad("Mods", "3 mods missing"), Bad("Steam", "Steam not running") };\n' +
-    '  Console.WriteLine("three=" + ReadyTitle(three));\n' +
-    '  Console.WriteLine("list=" + ReadyList(three).Replace("\\n", "|"));\n' +
+    '  Console.WriteLine("one=" + ProblemWords(Bad("Steam", "Steam not running")));\n' +
     '  Console.WriteLine("bare=" + ProblemWords(new Check("Later row", false, "found this")));\n' +
     ' }\n}\n';
   let out = '';
@@ -179,10 +173,7 @@ if (lc.dotnet && checkClass && parts.every(Boolean)) {
   } catch (e) { out = 'ERROR ' + e.message; }
   const has = function (line) { return out.split('\n').indexOf(line) >= 0; };
   yes('the lifted C# builds the way the launcher does, and runs', !/ERROR/.test(out));
-  yes('nothing failing: "Everything checks out"', has('none=Everything checks out'));
-  yes('one failing row: its heading counts the matching actionable row', has('one=1 problem'));
-  yes('three failing rows: the heading counts all three actionable rows', has('three=3 problems'));
-  yes('the hover lists all three, in order', has('list=Wrong Skyrim build|3 mods missing|Steam not running'));
+  yes('a failing row says its own words', has('one=Steam not running'));
   yes('a row without words still says which row and what it found', has('bare=Later row: found this'));
   if (/ERROR/.test(out)) console.log(out);
 }

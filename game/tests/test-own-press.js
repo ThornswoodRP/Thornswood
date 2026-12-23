@@ -59,18 +59,17 @@ yes('the activate handler is in the plugin', body !== null);
 /*
   One handler, with a pretend game under it.
 
-  sp.Game.getPlayer returns the reference the re-activation is made with, and
-  ran[] is every re-activation the handler asked for. said[] is every line it
-  put on the screen. Both are how a press is told from an echo here.
+  A thing's activate() records who pressed it again, which the handler no
+  longer does to anything (#8189, #9022: the server runs the thing's own
+  script on the one press). said[] is every line it put on the screen.
 */
 function rig() {
-  const ran = [], said = [], serverBases = {};
+  const ran = [], said = [];
   const clock = { now: 5000000 };
   const pc = { id: 0x14 };
   const fn = new Function(
-    'sp', 'guard', 'say', 'serverBases', 'lastForced', 'lastLogged',
+    'sp', 'guard', 'say', 'lastLogged',
     'Date', 'Math', 'ran',
-    'let reActivating = false;\n' +
     body +
     '\nreturn {};');
 
@@ -86,13 +85,13 @@ function rig() {
     sp,
     function (name, f) { return f; },
     function (line) { said.push(line); },
-    serverBases, {}, {},
+    {},
     { now: function () { return clock.now; } },
     Math, ran);
   // The handler is registered by the lifted line itself, so it is picked up
   // from the pretend sp rather than passed in.
   api.fire = handler;
-  api.ran = ran; api.said = said; api.bases = serverBases; api.clock = clock; api.storage = sp.storage;
+  api.ran = ran; api.said = said; api.clock = clock;
   return api;
 }
 
@@ -134,22 +133,27 @@ if (body !== null) {
         seam.activatedBy === undefined);
   }
 
-  // S3: and the person's own press still works exactly as it did.
+  // S3: the person's own press is written down and not pressed again: the
+  //     server runs the handle's own script on it, once (#8189, #9022).
   {
     const r = rig();
     const lever = ref(0x7001, 0x7002, 24, 'a handle');
     r.fire({ target: lever, caster: { getFormID: function () { return 0x14; } } });
-    yes('S3 the person\'s own press on a handle still runs its script',
-        lever.activatedBy !== undefined);
+    yes('S3 the person\'s own press on a handle is written down',
+        r.said.some(function (l) { return /^activate: a handle target 7001/.test(l); }));
+    yes('S3 and the handle is not pressed a second time here',
+        lever.activatedBy === undefined);
   }
 
-  // S4: a base the server answers for is still left alone, as before.
+  // S4: nor is a seam, which the server answers for, held down for a while.
   {
     const r = rig();
-    r.bases[VEIN_BASE] = true;
     const seam = ref(VEIN, VEIN_BASE, 24, 'Iron Ore Vein');
-    r.fire({ target: seam, caster: { getFormID: function () { return 0x14; } } });
-    yes('S4 a seam the server answers for is not pressed twice',
+    for (let i = 0; i < 3; i++) {
+      r.clock.now += 3000;
+      r.fire({ target: seam, caster: { getFormID: function () { return 0x14; } } });
+    }
+    yes('S4 three presses on a seam are three presses, none pressed again',
         seam.activatedBy === undefined);
   }
 
@@ -159,18 +163,6 @@ if (body !== null) {
     const deer = ref(0x8001, 0x8002, 43, 'Deer');
     r.fire({ target: deer, caster: { getFormID: function () { return 0x14; } } });
     yes('S5 a body is still left to the server', deer.activatedBy === undefined);
-  }
-
-  {
-    const r = rig();
-    const lever = ref(0xadba3, 0x21513, 24, 'Lever');
-    const other = ref(0xad884, 0x21513, 24, 'Lever');
-    const caster = { getFormID: () => 0x14 };
-    r.storage.thornswoodServerFirstReferences = new Set([0xadba3]);
-    r.fire({ target: lever, caster });
-    r.fire({ target: other, caster });
-    yes('only the listed individual lever skips the front’s extra press',
-        lever.activatedBy === undefined && other.activatedBy !== undefined);
   }
 
   // S6: a second NPC swing on the same seam is dropped too. The old handler
@@ -194,6 +186,13 @@ if (body !== null) {
   // lastActivateAt went with the stuck rescue, its only reader (#2620).
   yes('and keeps no last-activation time for a rescue that is gone',
       code.indexOf('lastActivateAt') < 0);
+  // The second press and its list of server answered bases went when the
+  // server began running the game's scripts (#8189, #9022).
+  yes('the handler presses nothing a second time',
+      body !== null && !/\.activate\(\s*pc\b/.test(body.replace(/\/\*[\s\S]*?\*\//g, ' ')) &&
+      !/reActivating|lastForced|DOOR_RESCUE/.test(code));
+  yes('and the client asks the server for no list of answered bases',
+      !/server-bases|serverBases/.test(code));
 }
 
 console.log('');

@@ -19,7 +19,7 @@
     1. the reader over planted workflow text: a job that runs
        Run-Gate.ps1 -Shard, Run-Gate.ps1 for the whole gate or
        Nightly-Harnesses.ps1 is a harness job, and one that only runs
-       Run-Gate.ps1 -Pick, or names either in a comment, is not; a harness
+       Run-Gate.ps1 -Pick or -Stale, or names either in a comment, is not; a harness
        job with no action, with the action after its harnesses, or with
        its own setup-node, setup-python, setup-dotnet, eslint install or
        Install-HarnessTools.ps1 is named;
@@ -81,13 +81,14 @@ function Get-Jobs([string]$text) {
 }
 
 # The index of the first line that runs harnesses, or -1. Run-Gate.ps1 -Pick
-# only chooses the shares; every other Run-Gate.ps1 and every
+# only chooses the shares, and -Stale only names the content checks the
+# shares do not judge (#8873); every other Run-Gate.ps1 and every
 # Nightly-Harnesses.ps1 runs harnesses.
 function Get-RunAt($job) {
     for ($i = 0; $i -lt $job.Lines.Count; $i++) {
         $l = $job.Lines[$i]
         if ($l -match 'Nightly-Harnesses\.ps1') { return $i }
-        if ($l -match 'Run-Gate\.ps1' -and $l -notmatch 'Run-Gate\.ps1\s+-Pick\b') { return $i }
+        if ($l -match 'Run-Gate\.ps1' -and $l -notmatch 'Run-Gate\.ps1\s+-(Pick|Stale)\b') { return $i }
     }
     return -1
 }
@@ -145,6 +146,8 @@ $r = Test-Workflow (Plant ($shard + $tools)) 'late.yml'
 Yes 'the action after the harnesses is named' ($r.Faults.Count -eq 1 -and $r.Faults[0] -match 'after it runs them')
 $r = Test-Workflow (Plant (@('      - name: Pick', '        run: ./scripts/dev/Run-Gate.ps1 -Pick 5 -LinuxShares 4'))) 'pick.yml'
 Yes 'a job that only picks the shares is no harness job' ($r.Jobs.Count -eq 0 -and $r.Faults.Count -eq 0)
+$r = Test-Workflow (Plant (@('      - name: Name', '        run: ./scripts/dev/Run-Gate.ps1 -Stale'))) 'stale.yml'
+Yes 'nor is one that only names the content checks not judged' ($r.Jobs.Count -eq 0 -and $r.Faults.Count -eq 0)
 $r = Test-Workflow (Plant (@('      # .\scripts\dev\Run-Gate.ps1 -Shard 1 runs them, so this says why', '      - name: Say', '        run: echo hi'))) 'said.yml'
 Yes 'a comment that names Run-Gate.ps1 makes no harness job' ($r.Jobs.Count -eq 0)
 foreach ($own in @(
@@ -195,8 +198,8 @@ foreach ($f in $files) {
 foreach ($k in @($found.Keys | Sort-Object)) { Write-Host ("      {0}: {1}" -f $k, $found[$k]) }
 # The ones that exist today, named rather than counted.
 foreach ($want in @(
-        @{ File = 'build-pr.yml'; Jobs = 'gate,gate-linux' },
-        @{ File = 'build.yml'; Jobs = 'gate,gate-linux' },
+        @{ File = 'build-pr.yml'; Jobs = 'gate,gate-linux,homes' },
+        @{ File = 'build.yml'; Jobs = 'gate,gate-linux,homes' },
         @{ File = 'gate-map.yml'; Jobs = 'trace,linux' },
         @{ File = 'harnesses.yml'; Jobs = 'harnesses' },
         @{ File = 'merge-release.yml'; Jobs = 'checks,checks-linux' },

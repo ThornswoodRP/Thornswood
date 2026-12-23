@@ -5,7 +5,7 @@
 
   Issue #5702. The launcher ships the Velopack library its project names
   (launcher\app\Thornswood.csproj), and every release is packed by the vpk
-  command line at VPK_VERSION in .github\workflows\merge-release.yml. The two
+  command line at VPK_VERSION in .github\actions\build-release\action.yml. The two
   must be the same version: the project says so, and a package made by one
   vpk is read by the library of another. Nothing held them together, and
   Dependabot moves the NuGet package alone, since it cannot change a
@@ -17,7 +17,7 @@
   with it, in the same pull request. It holds that:
 
     1. the launcher's project names one Velopack version;
-    2. merge-release.yml sets VPK_VERSION once, to a version;
+    2. .github/actions/build-release sets VPK_VERSION once, to a version;
     3. the two are the same;
     4. the comparison itself: the same version reads as the same, and a
        package one step ahead of the vpk, or the vpk one step ahead of the
@@ -56,15 +56,15 @@ function Compare-VelopackVersions([string]$package, [string]$vpk) {
 }
 
 $projectPath = [IO.Path]::Combine($Repo, 'launcher', 'app', 'Thornswood.csproj')
-$workflowPath = [IO.Path]::Combine($Repo, '.github', 'workflows', 'merge-release.yml')
+$actionPath = [IO.Path]::Combine($Repo, '.github', 'actions', 'build-release', 'action.yml')
 $package = @(Get-PackageVersions ([IO.File]::ReadAllText($projectPath)))
-$vpk = @(Get-VpkVersions ([IO.File]::ReadAllText($workflowPath)))
+$vpk = @(Get-VpkVersions ([IO.File]::ReadAllText($actionPath)))
 
 Yes "1. launcher\app\Thornswood.csproj names one Velopack version ($($package -join ', '))" ($package.Count -eq 1 -and $package[0] -match '^\d+\.\d+\.\d+$')
-Yes "2. merge-release.yml sets VPK_VERSION once, to a version ($($vpk -join ', '))" ($vpk.Count -eq 1 -and $vpk[0] -match '^\d+\.\d+\.\d+$')
+Yes "2. .github/actions/build-release sets VPK_VERSION once, to a version ($($vpk -join ', '))" ($vpk.Count -eq 1 -and $vpk[0] -match '^\d+\.\d+\.\d+$')
 if ($package.Count -eq 1 -and $vpk.Count -eq 1) {
     $differ = Compare-VelopackVersions $package[0] $vpk[0]
-    if ($differ) { Write-Host "      $differ. Move VPK_VERSION in .github\workflows\merge-release.yml in the same pull request." }
+    if ($differ) { Write-Host "      $differ. Move VPK_VERSION in .github\actions\build-release\action.yml in the same pull request." }
     Yes "3. the Velopack the launcher ships is the vpk that packs it ($($package[0]))" ($null -eq $differ)
 } else {
     Yes '3. the Velopack the launcher ships is the vpk that packs it' $false

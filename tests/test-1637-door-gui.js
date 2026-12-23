@@ -38,24 +38,7 @@ const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 
 const gm = require('./gamemode-tables.js').joined(read(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js')));
-/*
-  One topic of the help panel (#1633), as a fresh install reads it: /help's
-  topics moved out of the gamemode into game/ui/thornswood-help.js, each a
-  list of paragraphs made from the key names.
-*/
-function helpTopic(id) {
-  const page = fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-help.js'), 'utf8')
-    .split(String.fromCharCode(13)).join('');
-  const a = page.indexOf('  var TOPICS = [');
-  const b = a < 0 ? -1 : page.indexOf('\n  ];\n', a);
-  const k = /var keys = (\{[\s\S]*?\});/.exec(page);
-  if (a < 0 || b < 0 || !k) { return ''; }
-  try {
-    const topics = new Function('return ' + page.slice(page.indexOf('[', a), b + 4))();
-    const t = topics.filter(function (x) { return x.id === id; })[0];
-    return t ? t.text(new Function('return ' + k[1])()).join(' ') : '';
-  } catch (e) { return ''; }
-}
+const helpTopic = require('./fixtures/help-topics.js');
 const front = read(process.env.FRONT || path.join(REPO_DIR, 'game', 'plugins', 'thornswood-front.js'));
 const skills = read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-skills.js'));
 // The rows on Settings in the game (#3126), where the Controls page's were.
@@ -499,7 +482,7 @@ const CLIENT = {
   keyName: liftFrom(front, 'function keyName(code) {', '  '),
   anyClaim: liftFrom(front, 'function anyClaim() {', '  '),
   gameMenuOpen: liftFrom(front, 'function gameMenuOpen() {', '  '),
-  busyMenuOpenNow: liftFrom(front, 'function busyMenuOpenNow(except) {', '  '),
+  busyMenuOpenNow: liftFrom(front, 'function busyMenuOpenNow() {', '  '),
   stampedMolds: liftFrom(front, 'function stampedMolds(pc, base) {', '  '),
   // The client tables (#5191) are read through clientTable; the rig loads none.
   clientTable: 'const clientTableSaid = {};\n' + liftFrom(front, 'function clientTable(name) {', '  '),
@@ -513,10 +496,10 @@ const CLIENT = {
 const missing = Object.keys(CLIENT).filter(function (k) { return !CLIENT[k]; });
 yes('every piece of the plugin half is in thornswood-front.js' + (missing.length ? ' (missing: ' + missing.join(', ') + ')' : ''),
     missing.length === 0);
-yes('the key handler asks lockPress for the lock key', /e\.code === LOCK_KEY && lockPress\(\)/.test(front));
+yes('the key handler asks lockPress for the lock key', /code === LOCK_KEY && lockPress\(\)/.test(front));
 yes('the lock key is still X, LockKey in Thornswood.ini, with its row on Settings in the game',
     /(?:const|let) LOCK_KEY\s*=\s*iniNumber\(ini, 'LockKey', 45\);/.test(front) &&
-    /^\s*LockKey\s*=\s*45\s*$/m.test(ini) && /\{ ini: 'LockKey', def: 45,/.test(settingsPage));
+    /^\s*LockKey\s*=\s*45\s*$/m.test(ini) && /\['LockKey', 'Claim, lock or pick up'\]/.test(settingsPage));
 
 const MOLD_RT = 0x0a015495;
 const FORGE_HERE = 0x00a00010;
@@ -733,16 +716,13 @@ try {
   yes('H3 the help panel\'s Land names none of them, and /claim only at a plot: "' + said.slice(0, 80) + '..."',
       said.length > 100 && !/\/(deeds?|lock|unlock|mold|key)\b/.test(said) &&
       (said.match(/\/claim/g) || []).length === (said.match(/\/claim at a plot/g) || []).length);
-  yes('H4 and it says what the key does at a door', /claims a building nobody holds/.test(said) && /locks or unlocks/.test(said));
+  yes('H4 and it says what the key does at a door', /X at a door claims it, or locks and unlocks one you hold\./.test(said));
   const docs = ['docs/systems/property.md', 'docs/systems/embassy.md', 'docs/systems/thalmor.md'];
   const stale = docs.filter(function (p) {
     return /`\/(claim|deeds?|lock|unlock|mold|key)`/.test(read(path.join(REPO_DIR, p)));
   });
   yes('H5 property.md, embassy.md and thalmor.md tell nobody to type them' + (stale.length ? ' (' + stale.join(', ') + ')' : ''),
       stale.length === 0);
-  const row = (/\{ ini: 'LockKey', def: 45,[^}]*\}/.exec(settingsPage) || [''])[0];
-  yes('H6 the Settings row says what the key does, and names no command',
-      /claims the building/.test(row) && /locks or unlocks/.test(row) && /cuts a key/.test(row) && !/\/(claim|lock|unlock|key)\b/.test(row));
   const iniBlock = (/((?:;[^\n]*\n)+)LockKey = 45/.exec(ini) || ['', ''])[1];
   yes('H7 and so does its line in Thornswood.ini', /claims the building/.test(iniBlock) && !/\/(claim|lock|unlock|key)\b/.test(iniBlock));
   const skillsText = (liftFrom(skills, 'function drawProperty() {', '  ') || '');

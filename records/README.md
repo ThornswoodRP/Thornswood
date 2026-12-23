@@ -4,7 +4,7 @@ What a release, the build, the box and GitHub are checked against, kept apart
 from the scripts that write and read it (issue #440, phase 8). Every file and
 folder here is named below, under the heading it belongs to.
 
-- `turn/`: the reviewed native Windows TURN supplier pin and exact archive/runtime hashes; `scripts/turn/New-CoturnPackage.ps1` stages it without activation. No script writes this pin: it changes in a reviewed pull request.
+- `turn/`: the voice relay on the box. `pion-windows.json` pins the Pion TURN source, the Go toolchain and their hashes that `scripts/turn/New-PionPackage.ps1` builds from; `relay-policy.json` holds each channel's ports and limits. No script writes either: they change in a reviewed pull request.
 
 ## Builds, the game and the content tools
 
@@ -157,7 +157,7 @@ folder here is named below, under the heading it belongs to.
   that write it. `readAt` is the fork
   commit it was read at. `node scripts\dev\PapyrusEventList.js --write`
   writes it from the fork at the pin; `scripts\dev\Audit-PapyrusEvents.py`
-  judges the load order against it. `tests\test-papyrus-event-list.js`
+  judges the load order against it. `game\tests\test-papyrus-event-list.js`
   holds it to the rest of this repository on every pull request, and the
   nightly fetches the fork and reads it against the pin. The check is the
   list, not the commit: a pin moved over fork work that leaves the list
@@ -330,9 +330,10 @@ folder here is named below, under the heading it belongs to.
   revision.
 - `creation-plugins.json`: the free Creation Club plugins the servers and
   everyone who plays load, by name, size, sha256 and sha1, in Skyrim.ccc's
-  order. It names none yet. The game loads them straight after the five
-  masters, so each moves the plugins after it up one index on a world
-  already keyed; `docs\LOAD-ORDER-MOVE.md` says how that world is kept.
+  order: since 22 Dec 2026 `ccBGSSSE001-Fish.esm` only (Patrick, 14 Dec:
+  Fish loads, Survival Mode does not). The game loads them straight after the five masters, so
+  each moves the plugins after it up one index on a world already keyed;
+  `docs\LOAD-ORDER-MOVE.md` says how that world is kept.
   `scripts\mods\CreationPlugins.ps1` reads it, and
   `tests\test-load-order-move.ps1` holds it to `skyrim-files.json` and
   `collection-plugins.json`.
@@ -343,7 +344,9 @@ folder here is named below, under the heading it belongs to.
   build reads, at the revision `collection-plugins.json` names, the five
   masters first and `Thornswood-Last.esp` last (issue #5191). A plugin a
   revision adds goes on the end of its kind and none moves to another index
-  (`docs\LIGHT-ORDER-DRIFT.md`). Until 16 Nov 2026 the order was
+  (`docs\LIGHT-ORDER-DRIFT.md`), but for a Skyrim.ccc plugin
+  `creation-plugins.json` names, which goes in straight after the masters,
+  where the game loads it (`docs\LOAD-ORDER-MOVE.md`). Until 16 Nov 2026 the order was
   `game\data\npc-population.json`'s, a table the box's build writes, so a
   build read it back from the build before. `scripts\mods\Set-LoadOrder.ps1`
   writes it in the pull request that moves the records to a new revision,
@@ -467,6 +470,6 @@ named folders on the machine that built it. It is in the history at 9e4ba70.
 A record a script writes is changed only by running that script, in the same
 pull request as the build, the fork commit or the measurement it describes.
 One no script writes is changed by hand in a pull request, as its entry
-says. `tests\test-4377-records-readme.js` fails on a file or folder here
+says. `scripts\tests\test-4377-records-readme.js` fails on a file or folder here
 that this readme does not name, on a name here that is not a file, and on a
 control character in it.

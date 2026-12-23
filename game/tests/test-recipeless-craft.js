@@ -71,7 +71,7 @@ yes('madeFromNothing is in the gamemode', MADE_FROM_NOTHING.length > 0);
 // The one sentence somebody with no profession hears at any bench (#1037).
 const noProfM = /^const NO_PROFESSION_AT_A_BENCH = '([^']*)';$/m.exec(src);
 const NO_PROF = noProfM ? noProfM[1] : null;
-yes('the no-profession sentence is in the gamemode and says to press K', !!NO_PROF && /Press K/.test(NO_PROF));
+yes('the no-profession sentence is in the gamemode and says where to choose one', !!NO_PROF && /Press Escape and choose one under Profession\.$/.test(NO_PROF));
 
 /*
   THE REAL CRAFT GATE GOES BESIDE IT, NOT A STUB OF IT. The point of 347g is

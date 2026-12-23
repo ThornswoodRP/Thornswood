@@ -337,7 +337,7 @@ try {
     'raw = open(sys.argv[2], "rb").read()',
     'hs = struct.unpack_from("<I", raw, 4)[0]',
     'have = dict((x.fid, x.bytes()) for x in m.every_record(m.parse(raw, 24 + hs, len(raw))))',
-    'made = m.thornswood_records(m.clam01(), []) + m.seasonal_records()',
+    'made = m.thornswood_records(m.clam01(), []) + m.seasonal_records() + m.topic_records()',
     'off = [r for r in made if have.get(r.fid) != r.bytes()]',
     'print("%d made, %d not the committed record%s" % (len(made), len(off), "".join(" 0x%07X" % r.fid for r in off)))',
   ].join('\n'), TOOL, ESP]);

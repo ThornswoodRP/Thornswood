@@ -47,7 +47,7 @@ class LinenWrap(unittest.TestCase):
     def test_plugin_description_accounts_for_the_new_native_record(self):
         description, unnamed = CONTENT.description_of([r.tag.decode() + ' ' + r.editor_id() for r in self.records])
         self.assertEqual(unnamed, [])
-        self.assertIn(b'linen', description.lower())
+        self.assertIn(b'recipes', description)
 
     def test_waiting_exceptions_follow_the_authored_makers(self):
         waiting = json.loads((ROOT/'scripts/dev/Check-Makers.waiting.json').read_text())['items']

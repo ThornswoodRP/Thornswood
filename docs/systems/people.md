@@ -34,7 +34,7 @@ and an `/ooc` also sit above the head for whoever is close enough to
 read them. Out of character stays in brackets, including there, so a
 scene can see that it stepped out. You can stop hearing one person,
 stop reading them, or hide their name, and only for yourself, from
-P, for a friend or anybody near you. Hide every name, on P, hides
+P, for a friend or anybody near you. Hide every name, in the Esc menu, hides
 every name. A staff silence is everybody's,
 and the person cannot lift it.
 
@@ -67,7 +67,7 @@ instrument in your pack.
 
 The systems in the table are in the server, with the gaps named at
 the bottom of each page. A faction or a business is the group book
-on J. The bard, from the wheel's lute, flute, drum and Sing, is in the
+in the Esc menu. The bard, from the wheel's lute, flute, drum and Sing, is in the
 server.
 The party cap of 6 is in the server. A friend request, a party
 invite, and a trade offer are answered on the prompt. The wheel's

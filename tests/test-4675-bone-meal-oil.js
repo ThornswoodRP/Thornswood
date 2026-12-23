@@ -142,7 +142,7 @@ const P = pbox.__thornswoodProgression;
 const noProfM = /^const NO_PROFESSION_AT_A_BENCH = '([^']*)';$/m.exec(gm);
 const NO_PROFESSION = noProfM ? noProfM[1] : null;
 const fns = ['function rankWord(', 'function aWord(', 'function professionName(', 'function craftAnswer(',
-  'function craftRow(', 'function benchToolKey(', 'function professionOfHalf(', 'function benchGate('].map(cut);
+  'function craftRow(', 'function benchToolKey(', 'function professionOfHalf(', 'function stationDoc(', 'function isStationRow(', 'function stationSmith(', 'function benchGate('].map(cut);
 yes('G0 the progression rules and the gate pieces are in the gamemode',
   !!P && !!P.pickClass && !!NO_PROFESSION && fns.every((f) => !!f));
 
@@ -166,7 +166,7 @@ function pieces(state, recipes, access, byBase) {
   };
   const fn = new Function('globalThis', 'log', 'raceGate', 'NO_PROFESSION_AT_A_BENCH', 'RECIPES_BY_ID', 'KEPT_SMELT',
     'BENCH_ACCESS', 'BENCH_BY_BASE', 'toolFor', 'toolGate',
-    fns.join('\n') + '\nreturn { craftAnswer: craftAnswer, benchGate: benchGate };');
+    'var stationItems = null;\n' + fns.join('\n') + '\nreturn { craftAnswer: craftAnswer, benchGate: benchGate };');
   return fn(g, function () {}, function () { return null; }, NO_PROFESSION, recipes || {}, {},
     access || {}, byBase || {}, function () { return null; }, function () { return null; });
 }

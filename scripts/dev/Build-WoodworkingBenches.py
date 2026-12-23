@@ -25,8 +25,9 @@ forge's own angle. The point, the height and the angle are worked out of
 the forge's winning record over the whole load order, the way the notice
 boards' anchors were (#2516, #2555).
 
-WHAT HOLDS A SPOT CLEAR, measured rather than assumed, and the build stops
-on any site that fails it:
+WHAT HOLDS A SPOT CLEAR, measured rather than assumed. The build stops on a
+site whose forge fails the first rule, or with no clear spot (The spot,
+below):
 
   The forge. Its winning record over the load order in
   game\\data\\last-plugin.json, the repository's own Thornswood-Content.esp
@@ -39,9 +40,16 @@ on any site that fails it:
   every 16 units. Every sample has to lie on the winning navmesh of that
   worldspace (NAVM, NVNM), which the game's authors cut around walls,
   buildings, rocks and everything solid, within 16 units of every other
-  sample and within 60 of the forge's own height. The bench stands on the
-  lowest of them, so its far side sinks a few units into the ground rather
-  than any of it floating.
+  sample and within 60 of the forge's own height, and none on a triangle the
+  navmesh marks as a preferred path, the roads and streets Bethesda sets so
+  people walk them (#9501, the station builder's rule from #8980). The bench
+  stands on the lowest of them, so its far side sinks a few units into the
+  ground rather than any of it floating.
+
+  The spot. A site's offset and turn are where its bench is wanted. When
+  that spot breaks a rule here, the bench stands at the clear spot nearest
+  it, a turn costing as much as 60 units, within 640 units of the forge,
+  and the table records the offset it wanted and why it moved (#9501).
 
   Nothing in the way. No furniture, container, door, activator, plant, item
   or static smaller than 250 by 250 units may overlap the bench or its
@@ -70,7 +78,8 @@ WHAT IT WRITES
   WOODWORKING_BENCHES table, each site's forge, worldspace, point and angle.
 
 Read only apart from those three files. --check writes nothing and fails when
-either file is not what the plugins give now. --search <site> prints the
+either file is not what the plugins give now, and a site with no clear spot
+within 640 units of its forge stops the build. --search <site> prints the
 clear spots round that site's forge, nearest first, to choose an offset.
 
 Usage:
@@ -98,6 +107,12 @@ import own_plugins  # noqa: E402
 import gamemode_tables  # noqa: E402  (where a table the gamemode reads is written, #5191)
 COMPRESSED = 0x00040000
 DELETED, DISABLED = 0x20, 0x800
+# A navmesh triangle's flag for a preferred path: the Creation Kit's
+# "Preferred", which Bethesda sets on the roads and streets so that people
+# walk them. A bench never stands on one (#9501: Dawnstar's bench stood on the
+# boards people walk past Rustleif's forge). The same flag the station builder
+# reads (#8980).
+PREFERRED = 0x40
 
 BENCH = ('thornswood-content.esp', 0x154e2)
 BENCH_KEYWORD = ('thornswood-content.esp', 0x154e1)
@@ -122,6 +137,9 @@ STOREY = 60.0
 FLAT = 16.0
 # Room left round the table to the nearest solid thing, so a woodworker walks round it.
 MARGIN = 30.0
+# What a turn away from the angle SITES wants costs, in units of distance, when
+# the search looks for the nearest clear spot (the station builder's measure).
+TURN_COST = 60.0
 CLEAR_BELOW, CLEAR_ABOVE = 6.0, 140.0
 BIG_STATIC = 250.0 * 250.0
 VOLUME = 600.0
@@ -324,7 +342,9 @@ class World:
                             verts = struct.unpack_from('<%df' % (nv * 3), b, 20)
                             q = 20 + nv * 12
                             nt = struct.unpack_from('<I', b, q)[0]
-                            tris = [struct.unpack_from('<3H', b, q + 4 + i * 16) for i in range(nt)]
+                            # Each triangle: its three corners, its three
+                            # edges' links, then its flags (PREFERRED, #9501).
+                            tris = [struct.unpack_from('<3H6xH', b, q + 4 + i * 16) for i in range(nt)]
                             navms[k] = (ci[0], verts, tris)
                     return
                 if tag not in (b'REFR', b'ACHR'):
@@ -481,16 +501,18 @@ class Site:
                 continue
             _, vs, ts = v
             for t in ts:
-                P = [(vs[i * 3], vs[i * 3 + 1], vs[i * 3 + 2]) for i in t]
+                P = [(vs[i * 3], vs[i * 3 + 1], vs[i * 3 + 2]) for i in t[:3]]
                 cx = (P[0][0] + P[1][0] + P[2][0]) / 3
                 cy = (P[0][1] + P[1][1] + P[2][1]) / 3
                 if math.hypot(cx - fx, cy - fy) < 1500:
                     self.tris.append((P, min(p[0] for p in P), max(p[0] for p in P),
-                                      min(p[1] for p in P), max(p[1] for p in P)))
+                                      min(p[1] for p in P), max(p[1] for p in P), bool(t[3] & PREFERRED)))
 
     def ground(self, x, y, zref):
-        best = None
-        for P, x0, x1, y0, y1 in self.tris:
+        """(height, on a preferred path) of the navmesh under x, y nearest
+           zref's storey; (None, False) off the navmesh."""
+        best, path = None, False
+        for P, x0, x1, y0, y1, pref in self.tris:
             if x < x0 or x > x1 or y < y0 or y > y1:
                 continue
             a, b, c = P
@@ -504,8 +526,8 @@ class Site:
                 continue
             z = l1 * a[2] + l2 * b[2] + l3 * c[2]
             if abs(z - zref) < LAYER and (best is None or abs(z - zref) < abs(best - zref)):
-                best = z
-        return best
+                best, path = z, pref
+        return best, path
 
     def check(self, x, y, a):
         """(clear, height, low, high, why) for a bench at x, y turned a radians."""
@@ -517,9 +539,12 @@ class Site:
                 for j in range(ny):
                     lx, ly = x0 + (x1 - x0) * i / (nx - 1), y0 + (y1 - y0) * j / (ny - 1)
                     dx, dy = turn_xy(lx, ly, a)
-                    z = self.ground(x + dx, y + dy, self.f['pos'][2])
+                    z, path = self.ground(x + dx, y + dy, self.f['pos'][2])
                     if z is None:
                         return False, None, None, None, 'off the navmesh at %d, %d in the bench\'s frame' % (lx, ly)
+                    if path:
+                        return False, None, None, None, ('on a road or street (a preferred path of the navmesh) '
+                                                         'at %d, %d in the bench\'s frame' % (lx, ly))
                     zs.append(z)
         lo, hi = min(zs), max(zs)
         if hi - lo > FLAT:
@@ -552,6 +577,48 @@ class Site:
                 if d < best[0]:
                     best = (d, t)
         return best
+
+
+# How far from its forge a bench may stand, and the step the search takes.
+SEARCH, STEP = 640, 20
+
+
+def spot(here, r, fa, s):
+    """The bench's spot: the offset and turn SITES wants when it is clear,
+       else the clear spot nearest it, a turn costing as much as TURN_COST
+       units, within SEARCH of the forge (#9501: a rule a spot breaks moves
+       the bench to the nearest spot that keeps it, the way the station
+       builder places). (offset, turn, x, y, angle, z, low, high, nearest
+       distance, nearest thing, why the wanted spot was not clear or ''),
+       or (None, why the wanted spot was not clear)."""
+    def at(dx, dy, t):
+        ox, oy = turn_xy(dx, dy, fa)
+        x, y = r['pos'][0] + ox, r['pos'][1] + oy
+        a = fa + math.radians(t)
+        ok, z, lo, hi, w = here.check(x, y, a)
+        if not ok:
+            return None, w
+        dist, near = here.nearest(x, y, a, z)
+        if near and dist < MARGIN:
+            return None, '%s (%s) is %d units from the table, under %d' % (near['edid'], near['ref'], dist, MARGIN)
+        return (x, y, a, z, lo, hi, dist, near), ''
+    wx, wy = s['offset']
+    got, why = at(wx, wy, s['turn'])
+    if got:
+        return (list(s['offset']), s['turn']) + got + ('',)
+    tried = []
+    for t in sorted({s['turn'] % 360, (s['turn'] + 90) % 360, (s['turn'] + 180) % 360, (s['turn'] + 270) % 360}):
+        for dx in range(-SEARCH, SEARCH + 1, STEP):
+            for dy in range(-SEARCH, SEARCH + 1, STEP):
+                d = math.hypot(dx, dy)
+                if d < 120 or d > SEARCH:
+                    continue
+                tried.append((math.hypot(dx - wx, dy - wy) + (0 if t == s['turn'] % 360 else TURN_COST), dx, dy, t))
+    for _, dx, dy, t in sorted(tried):
+        g, _w = at(dx, dy, t)
+        if g:
+            return ([dx, dy], t) + g + (why,)
+    return None, why
 
 
 # ------------------------------------------------------------------- main ----
@@ -713,19 +780,15 @@ def main():
                 if shown >= 20:
                     break
             return 0
-        ox, oy = turn_xy(s['offset'][0], s['offset'][1], fa)
-        x, y = r['pos'][0] + ox, r['pos'][1] + oy
-        a = fa + math.radians(s['turn'])
-        ok, z, lo, hi, w = here.check(x, y, a)
-        if not ok:
-            fails.append('%s: the spot is not clear, %s' % (site, w))
-            print(say + 'STOP. the spot is not clear: %s' % w)
+        got = spot(here, r, fa, s)
+        if got[0] is None:
+            fails.append('%s: no clear spot within %d units of the forge, nearest the offset: %s' % (site, SEARCH, got[1]))
+            print(say + 'STOP. no clear spot within %d units of the forge; at the offset: %s' % (SEARCH, got[1]))
             continue
-        dist, near = here.nearest(x, y, a, z)
-        if near and dist < MARGIN:
-            fails.append('%s: %s is %d units from the table' % (site, near['edid'], dist))
-            print(say + 'STOP. %s (%s) is %d units from the table, under %d' % (near['edid'], near['ref'], dist, MARGIN))
-            continue
+        off, turn, x, y, a, z, lo, hi, dist, near, wanted_why = got
+        if off != list(s['offset']) or turn != s['turn']:
+            print(say + 'the offset %s turn %s is not clear (%s); the nearest clear spot is %s turn %s'
+                  % (list(s['offset']), s['turn'], wanted_why, off, turn))
         rows[site] = {
             'where': s['where'],
             'forge': s['forge'],
@@ -736,12 +799,13 @@ def main():
             'forgeAngle': norm_deg(math.degrees(fa)),
             'cell': s['cell'],
             'worldEdid': world.worlds.get(r['world'], ''),
-            'offset': list(s['offset']),
-            'turn': s['turn'],
+            'offset': off,
+            'turn': turn,
+            'wanted': {'offset': list(s['offset']), 'turn': s['turn'], 'why': wanted_why} if wanted_why else None,
             'pos': [round(x, 1), round(y, 1), round(z, 1)],
             'angle': norm_deg(math.degrees(a)),
             'groundUnder': [round(lo, 1), round(hi, 1)],
-            'fromForge': round(math.hypot(s['offset'][0], s['offset'][1])),
+            'fromForge': round(math.hypot(off[0], off[1])),
             'nearest': {'edid': near['edid'], 'ref': near['ref'], 'units': round(dist)} if near else None,
             'why': s['why'],
         }

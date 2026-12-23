@@ -16,6 +16,8 @@
       base, only while it is still an ancestor of HEAD; otherwise nothing;
     - the record: all six files by sha256 and size, the fork commit (8), the
       branch, the patch-block count, and the time of the newest file;
+    - the same build recorded again, later, is the same record byte for byte
+      (#4600);
     - it refuses a bundle with no THORNSWOOD PATCH block, a bundle with
       another server's marker, and a build missing one of the six, and in each
       case writes no record;
@@ -170,6 +172,9 @@ try {
         Yes 'the patch blocks are counted' ([int]$r.Doc.thornswoodPatchBlocks -eq 2)
         Yes 'the fork named is ThornswoodRP/skymp' ($r.Doc.fork -eq 'https://github.com/ThornswoodRP/skymp')
         Yes 'builtUtc is the newest of the six' ([IO.File]::ReadAllText($r.Path) -match '"builtUtc":\s*"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"')
+        Start-Sleep -Milliseconds 1100   # past the second a time would be written to
+        $again = Run $dist $clone
+        Yes 'the same build recorded again, later, is the same record byte for byte' ($again.Code -eq 0 -and [IO.File]::ReadAllText($again.Path) -ceq [IO.File]::ReadAllText($r.Path))
         Yes 'no stale or dirty warning for a clean, newer build' ($r.Out -notmatch 'newer than the build' -and $r.Out -notmatch 'uncommitted')
     }
 

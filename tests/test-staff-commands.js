@@ -192,6 +192,7 @@ function load(w) {
   box.__thornswoodIsDev = function (p) { return !!w.staff[p]; };
   box.__thornswoodIsAdmin = function () { return false; };
   box.__thornswoodIsAllowed = function () { return true; };
+  box.__thornswoodStaffGifts = { hold: function () { return ''; } };
   box.__thornswoodPassSeen = { passes: {}, online: {}, said: {} };
   box.__thornswoodSocial = {
     findPerson: function (want) {

@@ -87,6 +87,9 @@ const box = {
   unmatched: [],
   recipelessCraft: function (actorId, out, bench, effects, inputs) { box.unmatched.push([out, inputs]); return false; },
   unfitToMake: function () { return box.unfit; },
+  // No crafting station is made here (#9255), and every bench is the maker's own trade's.
+  stationSmith: function () { return null; },
+  unownedRefusal: function () { return null; },
   notify: function (id, text) { box.notes.push(text); },
   say: function (id, text) { box.says.push(text); },
   log: function () { box.logs.push(Array.prototype.join.call(arguments, ' ')); },

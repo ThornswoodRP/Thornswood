@@ -1029,6 +1029,12 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
     try { hurt.blow(targetId, aggressor, source, projectile, power, sneak, bash, blocked); }
     catch (e) { log('injury: the blow threw:', e); }
   }
+  // A blow on a werewolf (#9579): silver wounds stay, the rest mend. In the
+  // werewolf wounds block, measured on the next turn, on its own.
+  var wolf = globalThis.__thornswoodWerewolf;
+  if (wolf && wolf.hit) {
+    try { wolf.hit(targetId, aggressor, source); } catch (e) { log('werewolf: the hit threw:', e); }
+  }
 });
 // ==== end thornswood warrior maneuvers ====
 

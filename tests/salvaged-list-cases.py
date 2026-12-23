@@ -66,7 +66,7 @@ def copy_tree(dest):
             os.makedirs(into, exist_ok=True)
             for name in files:
                 shutil.copyfile(os.path.join(here, name), os.path.join(into, name))
-    for f in ('game/data/station-sites.json', 'game/data/village-drivers.json', 'game/content/Thornswood-Content.esp'):
+    for f in ('game/data/station-sites.json', 'game/data/village-drivers.json', 'game/data/furniture.json', 'game/content/Thornswood-Content.esp'):
         os.makedirs(os.path.dirname(os.path.join(dest, f)), exist_ok=True)
         shutil.copyfile(os.path.join(ROOT, f), os.path.join(dest, f))
 

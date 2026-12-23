@@ -117,7 +117,8 @@ Yes '7. the move runs with the folder to itself, says a failure, and restarts th
 Yes '7. the first start after a move, and the make after it, remove the old folder (TidyOld)' (
     ([regex]::Matches($shellOwn, 'InstallMove\.TidyOld\(\)')).Count -ge 2)
 Yes '7. the install window starts on the drive Vortex deploys into' (
-    $window -match 'InstallPlace\.SkyrimForInstall\(Steam\.SkyrimPath\(\), OwnGame\.VortexFolderAtInstall\(\), Steam\.IsSkyrimCopy, out skyrimDrive\)' -and
+    $window -match 'vortexFound = OwnGame\.VortexFolderAtInstall\(\);' -and
+    $window -match 'InstallPlace\.SkyrimForInstall\(Steam\.SkyrimPath\(\), vortexFound, Steam\.IsSkyrimCopy, out skyrimDrive\)' -and
     $window -match 'installRoot = InstallPlace\.StartRoot\(skyrimDrive\);')
 
 if ($move.Length -eq 0 -or $rights.Length -eq 0 -or $skyrimFor.Length -eq 0 -or $deleteTree.Length -eq 0) { Done }
