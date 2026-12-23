@@ -261,6 +261,41 @@ public sealed partial class AgentTests
         Assert.Equal(new[] { ServerOrder.Settings }, again.Files.Keys.ToArray());
     }
 
+    // The recipe reads Fish.esm's names too, and they are in no loose table
+    // and no archive the server has: only in the archive that comes with the
+    // plugin the same Release's order adds (#10056).
+    [Fact]
+    public async Task TheLastPluginReadsAStringTableOutOfAnArchiveTheSameReleaseAdds()
+    {
+        var (a, gh, s, bp, cfg) = MakeWithPassAndConfig(bp => WriteResult(bp, true));
+        var (files, rec) = Build(ForkA);
+        Install(s, files, rec);
+        const string table = "ccbgssse001-fish_english.strings";
+        var names = StringsTable(7, "Salmon");
+        var esm = OneRecord("TES4", "a salmon");
+        var bsa = Archive("strings", table, names);
+        var store = Path.Combine(cfg.Environments["dev"].GameData, ServerOrder.CreationFolder);
+        Directory.CreateDirectory(store);
+        File.WriteAllBytes(Path.Combine(store, Fish), esm);
+        File.WriteAllBytes(Path.Combine(store, FishBsa), bsa);
+        gh.Contents[ServerOrder.Record + "@" + Commit] = CollectionRecord(("Skyrim.esm", B("plugin Skyrim.esm")), ("Thornswood.esp", B("plugin Thornswood.esp")));
+        gh.Contents[ServerOrder.CreationRecord + "@" + Commit] = CreationDoc(esm);
+        gh.Contents[ServerOrder.SkyrimFiles + "@" + Commit] = SkyrimFilesDoc(esm, bsa);
+        PutPlugin(s, ServerPlugins.Content, OldContent);
+        PutPlugin(s, ServerPlugins.Last, B("the last release's"));
+        var want = new[] { "Skyrim.esm", Fish, "Thornswood.esp", ServerPlugins.Content, ServerPlugins.Last };
+        var (recipe, made) = RecipeWithText((table, names, 7, "Salmon"), (ServerPlugins.Content, NewContent), (Fish, esm));
+        BotRelease(gh, "build-8", "// new gamemode\n", tables: new() { [ServerOrder.Table] = Catalogue(want) }, game: GamePart(NewContent, recipe));
+        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-8\"}");
+        await a.Pass("dev", default);
+        HasStates(gh, s, id, "in_progress,success");
+        Assert.EndsWith("Salmon", System.Text.Encoding.UTF8.GetString(made));
+        Assert.Equal(made, File.ReadAllBytes(Path.Combine(bp.PluginDir, ServerPlugins.Last)));
+        Assert.Equal(made, PluginOf(s, ServerPlugins.Last));
+        Assert.Equal(bsa, PluginOf(s, FishBsa));
+        Assert.Equal(want, OrderOf(s).Select(ServerOrder.NameOf));
+    }
+
     // 22 Dec 2026: Fish.esm is a full plugin the order adds among the
     // masters, so every full plugin after it moves up one, and the settings
     // keep where a new character starts as a plain form id.
