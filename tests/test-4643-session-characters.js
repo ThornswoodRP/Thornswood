@@ -119,6 +119,7 @@ async function main() {
   yes('and a row from before names its one character', say(old, {}).join() === 'profile 3001');
   const sheet = await hubPage({ path: '/sessions', data: { sessions: [Object.assign({ who: '777', name: 'Aela', start: 1, end: 2 }, row)],
     records: { bans: {}, notes: {}, pk: {}, names: { 1002: 'Hulda' } } } }).ready();
+  sheet.press('[data-person="777"]');
   const shown = sheet.one('[data-label="Character"]').textContent;
   yes('the sheet names both, by name where it knows it (' + shown + ')', shown === 'profile 1001, Hulda');
   sheet.type('#sfind', 'hulda');

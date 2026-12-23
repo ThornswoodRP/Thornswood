@@ -150,7 +150,7 @@ async function hubDraws(p) {
     if (route === '/api/economy') return ok({ keepDays: 90, servers: { main: { at: now, today: '2026-12-22', names: { wheat: p }, days: { '2026-12-22': { whiterun: { gathered: { wheat: 4, [p]: 2 } } } } } } });
   };
   const open = { '/inbox': ['[data-reply="i1"]', '[data-forget="i1"]'], '/linked': ['[data-open="' + ID + '"]', '[data-act="note"]', '[data-act="unban"]'],
-    '/sessions': ['[data-logs="a1"]', '[data-logtab="chat"]'], '/uploads': ['[data-galpend]'], '/ledger': [], '/live': ['[data-liveact]', '[data-livelook]'], '/economy': ['[data-hold]'] };
+    '/sessions': ['[data-person="' + ID + '"]', '[data-logs="a1"]', '[data-logtab="chat"]'], '/uploads': ['[data-galpend]'], '/ledger': [], '/live': ['[data-liveact]', '[data-livelook]'], '/economy': ['[data-hold]'] };
   for (const at of Object.keys(open)) {
     const h = hubPage({ path: at, data, answer, drawn });
     await h.ready();
@@ -164,8 +164,8 @@ async function hubPart() {
     const drawn = await hubDraws(p);
     const why = [], raw = [];
     drawn.forEach((h) => {
-      // The hub's own folds: a log each, and the chat near a report.
-      bad(h.replace(/<\/?details( class="logf")?( open)?>/g, '')).forEach((w) => { if (why.indexOf(w) < 0) why.push(w + ' in ' + h.slice(0, 60)); });
+      // The hub's own folds: a log each, a person's sessions, and the chat near a report.
+      bad(h.replace(/<\/?details( class="(logf|person)")?( open)?>/g, '')).forEach((w) => { if (why.indexOf(w) < 0) why.push(w + ' in ' + h.slice(0, 60)); });
       // Text that carries markup of its own is nowhere as it was sent.
       if (/[<"]/.test(p) && h.indexOf(p) >= 0) raw.push(h.slice(Math.max(0, h.indexOf(p) - 60), h.indexOf(p) + 40));
     });

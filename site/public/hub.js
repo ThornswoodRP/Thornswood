@@ -223,7 +223,7 @@ function finder(id, words, value) {
 }
 var SERVERS = [['main', 'Main'], ['dev', 'Dev']];
 /* Date ordering shared by the hub lists. */
-var DATE_ORDER = { sessions: 'newest', linked: 'newest', inbox: 'newest', gallery: 'newest', ledger: 'newest' };
+var DATE_ORDER = { linked: 'newest', inbox: 'newest', gallery: 'newest', ledger: 'newest' };
 function orderControl(key) {
   return picker(key + 'Order', 'Sort', [['newest', 'Newest first'], ['oldest', 'Oldest first']], DATE_ORDER[key]);
 }
@@ -585,7 +585,7 @@ function countFor(k) {
     var open = S.inbox.filter(inboxOpen).length;
     return open ? open + ' waiting' : 'nothing waiting';
   }
-  if (k === 'sessions') return number(sessionTotals(S.sessions)) + ' in the last seven days';
+  if (k === 'sessions') return number(sessionTotals(S.sessions).n) + ' in the last seven days';
   return '';
 }
 function card(k) {
@@ -875,10 +875,19 @@ function sessionOpen(s) { return !s.end; }
 function sessionPlaying(s) {
   return sessionOpen(s) && s.newest !== false && !!s.start && Date.now() - s.start < 86400000;
 }
-/* How many sessions the last seven days hold, for Home's tile. */
+/* How long a session was, in minutes: so far, for one still going, and none
+   for one whose end was never sent. */
+function sessionMins(s) { return sessionPlaying(s) ? (Date.now() - s.start) / 60000 : Number(s.minutes) || 0; }
+/* What the last seven days hold: Home's tile, and the line on the page. */
 function sessionTotals(list) {
-  var week = Date.now() - 7 * 86400000;
-  return list.filter(function (s) { return sessionAt(s) >= week; }).length;
+  var week = Date.now() - 7 * 86400000, who = {}, out = { n: 0, mins: 0, people: 0 };
+  list.forEach(function (s) {
+    if (sessionAt(s) < week) return;
+    out.n++;
+    out.mins += sessionMins(s);
+    if (!who[s.who]) { who[s.who] = true; out.people++; }
+  });
+  return out;
 }
 /* A session's logs are not fetched with the page. Most are never opened and
    a log set is up to a megabyte, so the page would carry tens of megabytes
@@ -1113,22 +1122,30 @@ function sessionZipStem(sid, row) {
   return stem.replace(/[^A-Za-z0-9._-]/g, '-');
 }
 
-/* Download zip: ask for the session, zip what comes back, save it. */
-function downloadSessionZip(b) {
-  var sid = b.dataset.s, who = b.dataset.w;
+/* One log on its own, named so two sessions' files are told apart. */
+function downloadLog(name) {
+  var file = sessionFiles(LOGAT.d, sessionOf(LOGAT.sid)).filter(function (f) { return f.name === name; })[0];
+  if (!file) return logSay('Nothing to download for that log.', true);
+  downloadBlob(LOGAT.sid.slice(0, 8) + '-' + name, new Blob([file.text], { type: 'text/plain;charset=utf-8' }));
+  logSay('Downloaded ' + name + '.');
+}
+/* Every file of a session in one zip, from its row or from its popup, which
+   each give their own way to say how it went. */
+function downloadSessionZip(b, say) {
+  var sid = b.dataset.zip, who = b.dataset.w;
   var row = sessionOf(sid);
   busy(b, true);
   readJson('/api/session-logs?session=' + encodeURIComponent(sid) + '&who=' + encodeURIComponent(who)).then(function (d) {
     var files = sessionFiles(d, row);
-    if (!files.length) return logSay('Nothing to download for that session.', true);
+    if (!files.length) return say('Nothing to download for that session.', true);
     var prov = provenanceText(sid, d);
     if (prov) files.push({ name: 'provenance.txt', text: prov });
     var stem = sessionZipStem(sid, row);
     files.forEach(function (f) { f.name = stem + '/' + f.name; });
     var when = (d.sent && d.sent.at) || (row && (row.end || row.start)) || Date.now();
     downloadBlob(stem + '.zip', new Blob([zipStore(files, when)], { type: 'application/zip' }));
-    logSay('Downloaded ' + files.length + ' files in ' + stem + '.zip.');
-  }).catch(function (e) { logSay('Not downloaded: ' + ((e && e.message) || 'the logs could not be read') + '.', true); })
+    say('Downloaded ' + files.length + ' files in ' + stem + '.zip.');
+  }).catch(function (e) { say('Not downloaded: ' + ((e && e.message) || 'the logs could not be read') + '.', true); })
     .then(function () { busy(b, false); });
 }
 /*
@@ -1182,34 +1199,47 @@ function sessionPills(s) {
     (s.troubleFile === 'crash.log' && s.looked ? ' <span class="pill help">looked at</span>' : '') +
     (s.keep ? ' <span class="pill">held</span>' : '');
 }
-var SESSION_HEADS = [['Person'], ['Character'], ['Build'], ['Where'], ['Started'], ['Stopped'], ['For', 'n'], ['']];
+/* The same in words, on a line under the session: what went wrong, and who
+   holds its logs past the year. */
+function sessionTold(s) {
+  if (!s.trouble && !s.keep) return '';
+  return '<tr class="more told"><td colspan="' + SESSION_HEADS.length + '" data-label="">' +
+    (s.trouble ? sessionPills({ troubleAt: s.troubleAt, troubleFile: s.troubleFile, looked: s.looked }) + ' ' + esc(s.trouble) + ' ' : '') +
+    (s.keep ? sessionPills({ keep: true }) + (s.keptBy ? ' by ' + esc(s.keptBy) : '') : '') + '</td></tr>';
+}
+var SESSION_HEADS = [['Character'], ['Build'], ['Where'], ['Started'], ['Stopped'], ['For', 'n'], ['']];
 function sessionTable(rows) {
   return table(SESSION_HEADS, rows.map(function (s) {
     var who = s.name || s.who || '';
     var on = sessionPlaying(s);
-    return '<tr>' + cell('Person', esc(who)) + cell('Character', esc(s.chars || '')) +
-      cell('Build', esc(s.version || '')) + cell('Where', sessionWhere(s)) +
+    var told = sessionTold(s), name = esc(who + ', ' + whenUtc(sessionAt(s)));
+    return '<tr' + (told ? ' class="tells"' : '') + '>' + cell('Character', esc(s.chars || '')) + cell('Build', esc(s.version || '')) +
+      cell('Where', sessionWhere(s)) +
       cell('Started', esc(s.start ? whenUtc(s.start) : 'not sent')) +
       cell('Stopped', on ? '<span class="said">playing</span>' : sessionOpen(s) ? '<span class="dim">not sent</span>'
         : esc(whenUtc(s.end)) + (s.why === 'update' ? ' <span class="pill">update</span>' : '')) +
       cell('For', (on ? '<span class="said">' + esc(forMins((Date.now() - s.start) / 60000)) + '</span>'
-        : sessionOpen(s) ? '' : esc(forMins(s.minutes))) + sessionPills(s), 'n') +
-      cell('', '<button class="btn small" data-logs="' + esc(s.session) + '" data-w="' + esc(s.who) + '" aria-label="' +
-        esc('Logs: ' + who + ', ' + whenUtc(sessionAt(s))) + '">Logs</button>') + '</tr>';
+        : sessionOpen(s) ? '' : esc(forMins(s.minutes))), 'n') +
+      cell('', '<span class="acts"><button class="btn small" data-logs="' + esc(s.session) + '" data-w="' + esc(s.who) + '" aria-label="Logs: ' + name + '">Logs</button>' +
+        '<button class="btn small" data-zip="' + esc(s.session) + '" data-w="' + esc(s.who) + '" aria-label="Download all: ' + name + '">Download all</button></span>') + '</tr>' + told;
   }).join(''));
 }
-/* What the page is filtered to. Held outside the draw so it survives one.
-   most is how many rows are in the page; More adds as many again. */
+/* What the page is filtered to, held outside the draw so it survives one, and
+   for each person, by Discord id: whether staff opened or closed them, what
+   is searched for in their sessions, and how many rows are drawn. */
 var SESSIONS_SHOWN = 200;
-var SFIND = { q: '', show: 'all', chan: 'all', most: SESSIONS_SHOWN };
+var SFIND = { q: '', show: 'all', chan: 'all', sort: 'last', open: {}, mine: {}, most: {} };
+var SESSION_SORT = [['last','Last played'],['most','Most played'],['count','Most sessions'],
+  ['wrong','Most gone wrong'],['name','Name']];
 var SESSION_SHOW = [['all','All'],['now','Playing now'],['any','With issues'],['bad','Crashed'],
-  ['unlooked','Crashes not looked at'],['warn','Would not play'],['open','No end sent'],['kept','Held']];
+  ['unlooked','Crashes not looked at'],['warn','Would not play'],['clean','Nothing wrong'],['open','No end sent'],['kept','Held']];
 /* Does this session match what is being asked for? */
 function sessionMatches(s, q, show, chan) {
   if (show === 'now'   && !sessionPlaying(s))     return false;
   if (show === 'bad'   && s.troubleAt !== 'bad')  return false;
   if (show === 'warn'  && s.troubleAt !== 'warn') return false;
   if (show === 'any'   && !s.trouble)             return false;
+  if (show === 'clean' && s.trouble)              return false;
   if (show === 'open'  && (sessionPlaying(s) || !sessionOpen(s))) return false;
   if (show === 'kept'  && !s.keep)                return false;
   if (show === 'unlooked' && !(s.troubleFile === 'crash.log' && !s.looked)) return false;
@@ -1227,28 +1257,120 @@ function sessionMatches(s, q, show, chan) {
   }
   return true;
 }
+/* When a session was last heard from: now while they play, or its end, or its
+   start where no end was sent. */
+function sessionSeen(s) { return sessionPlaying(s) ? Infinity : s.end || s.start || 0; }
+/*
+  The sessions one entry a person, whoever was heard from last first. A person
+  is a Discord account, under the name its newest session gave, so a changed
+  name does not split them. rows is what the filters left, newest first, and
+  the hours, the counts and last are of those; all is how many they have.
+*/
+function sessionPeople(rows) {
+  var all = {}, by = {}, out = [];
+  S.sessions.forEach(function (s) {
+    var a = all[s.who] = all[s.who] || { n: 0, name: '' };
+    a.n++;
+    if (s.newest || !a.name) a.name = s.name || a.name;
+  });
+  rows.slice().sort(function (a, b) { return sessionAt(b) - sessionAt(a); }).forEach(function (s) {
+    var p = by[s.who];
+    if (!p) out.push(p = by[s.who] = { who: String(s.who || ''), name: all[s.who].name || s.who || 'no Discord account',
+      all: all[s.who].n, rows: [], mins: 0, wrong: 0, last: s });
+    p.rows.push(s);
+    p.mins += sessionMins(s);
+    if (s.trouble) p.wrong++;
+    if (sessionSeen(s) > sessionSeen(p.last)) p.last = s;
+  });
+  var last = function (a, b) {
+    var x = sessionSeen(a.last), y = sessionSeen(b.last);
+    return x === y ? sessionAt(b.last) - sessionAt(a.last) : y > x ? 1 : -1;
+  };
+  var sorts = { most: function (a, b) { return b.mins - a.mins; }, count: function (a, b) { return b.rows.length - a.rows.length; },
+    wrong: function (a, b) { return b.wrong - a.wrong; },
+    name: function (a, b) { return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }); } }[SFIND.sort];
+  return out.sort(function (a, b) { return (sorts && sorts(a, b)) || last(a, b); });
+}
+/* What went wrong over a person's sessions, counted by the words each one's
+   own mark says. */
+function sessionWrongs(rows) {
+  var n = function (is) { return rows.filter(is).length; };
+  var crash = n(function (s) { return s.troubleAt === 'bad' && s.troubleFile === 'crash.log'; });
+  var issue = n(function (s) { return s.troubleAt === 'bad' && s.troubleFile !== 'crash.log'; });
+  var warn = n(function (s) { return s.troubleAt === 'warn'; });
+  return [crash && crash + (crash === 1 ? ' crash' : ' crashes'), issue && issue + (issue === 1 ? ' issue' : ' issues'),
+    warn && warn + ' would not play'].filter(Boolean).join(', ');
+}
+/* One person: closed, when they last played, whether that session went wrong,
+   and what they have in all; open, their sessions too. */
+function sessionPerson(p, open) {
+  var n = p.rows.length, s = p.last, wrongs = sessionWrongs(p.rows), out = '';
+  var fact = function (name, html) { return '<span class="fact"><span class="lab">' + name + '</span> ' + html + '</span>'; };
+  if (open) {
+    var q = SFIND.mine[p.who] || '', most = SFIND.most[p.who] || SESSIONS_SHOWN;
+    var rows = q.trim() ? p.rows.filter(function (x) { return sessionMatches(x, q.trim(), 'all', 'all'); }) : p.rows;
+    // A search of their own once there is enough to search.
+    if (n > 3) out += '<div class="row"><input type="search" class="in find" data-mine="' + esc(p.who) + '" aria-label="' +
+      esc('Find in the sessions of ' + p.name) + '" placeholder="Find in these ' + number(n) + '" value="' + esc(q) + '">' +
+      (rows.length < n ? '<span class="dim">' + number(rows.length) + ' of ' + number(n) + '</span>' : '') + '</div>';
+    out += rows.length ? sessionTable(rows.slice(0, most)) : none('No sessions');
+    if (rows.length > most) out += '<button class="btn" data-more="' + esc(p.who) + '">Show ' + Math.min(SESSIONS_SHOWN, rows.length - most) + ' more</button>';
+    out = '<div class="pbody">' + out + '</div>';
+  }
+  return '<details class="person"' + (open ? ' open' : '') + '><summary data-person="' + esc(p.who) + '">' +
+    '<span class="fact"><b>' + esc(p.name) + '</b> <span class="dim">' + esc(p.who) + '</span></span>' +
+    fact('Last played', (sessionPlaying(s) ? '<span class="said">playing now</span>' : esc(whenUtc(s.end || s.start) || 'not sent')) + sessionPills(s)) +
+    fact('Sessions', number(n) + (n < p.all ? ' of ' + number(p.all) : '') + (wrongs ? ', <span class="wrongs">' + wrongs + '</span>' : '')) +
+    fact('Time played', esc(forMins(p.mins))) + '</summary>' + out + '</details>';
+}
 function drawSessions() {
   el('page').innerHTML = head() + '<div class="row">' +
     finder('sfind', 'Find sessions', SFIND.q) +
     picker('sshow', 'Show', SESSION_SHOW, SFIND.show) +
     picker('schan', 'Where', [['all','Main and Dev'],['main','Main'],['dev','Dev'],['stuck','Never in a world']], SFIND.chan) +
-    orderControl('sessions') + '<span class="dim" id="scount"></span></div><div id="sessionlist"></div>';
-  var set = function (k) { return function () { SFIND[k] = this.value; SFIND.most = SESSIONS_SHOWN; fillSessions(); }; };
-  el('sfind').oninput = set('q');
+    picker('ssort', 'Sort', SESSION_SORT, SFIND.sort) + '<button class="btn" type="button" id="sreset">Reset</button></div>' +
+    '<p class="dim"><span id="scount"></span> · <span id="sweek"></span></p><div id="sessionlist"></div>';
+  var set = function (k) { return function () { SFIND[k] = this.value; SFIND.most = {}; fillSessions(); }; };
+  el('sfind').oninput = function () {
+    // Another search opens the one person it leaves, closed before or not.
+    Object.keys(SFIND.open).forEach(function (who) { if (!SFIND.open[who]) delete SFIND.open[who]; });
+    set('q').call(this);
+  };
   el('sshow').onchange = set('show');
   el('schan').onchange = set('chan');
-  wireOrder('sessions', fillSessions);
+  el('ssort').onchange = set('sort');
+  el('sreset').onclick = function () {
+    SFIND.q = ''; SFIND.show = SFIND.chan = 'all'; SFIND.sort = 'last'; SFIND.most = {};
+    drawSessions();
+    el('sfind').focus();
+  };
   fillSessions();
 }
 function fillSessions() {
-  var list = dateOrder(S.sessions, 'sessions', sessionAt).filter(function (s) {
-    return sessionMatches(s, SFIND.q.trim(), SFIND.show, SFIND.chan);
+  var q = SFIND.q.trim();
+  var list = S.sessions.filter(function (s) { return sessionMatches(s, q, SFIND.show, SFIND.chan); });
+  var people = sessionPeople(list);
+  // Everybody starts closed, but a search that leaves one person opens them,
+  // which is how a problem on the board links its session (#3155).
+  var open = function (who) { return who in SFIND.open ? SFIND.open[who] : !!q && people.length === 1; };
+  if (el('scount')) el('scount').textContent = number(people.length) + (people.length === 1 ? ' person, ' : ' people, ') +
+    number(list.length) + ' of ' + number(S.sessions.length) + ' sessions';
+  if (el('sreset')) el('sreset').hidden = !SFIND.q && SFIND.show === 'all' && SFIND.chan === 'all' && SFIND.sort === 'last';
+  var week = sessionTotals(list);
+  if (el('sweek')) el('sweek').textContent = 'last seven days: ' + (!week.n ? 'no sessions' : number(week.n) + (week.n === 1 ? ' session, ' : ' sessions, ') +
+    forMins(week.mins) + ', ' + number(week.people) + (week.people === 1 ? ' person' : ' people'));
+  if (!paint('sessionlist', people.map(function (p) { return sessionPerson(p, open(p.who)); }).join('') || none('No sessions'))) return;
+  var box = el('sessionlist');
+  // The page keeps who is open, since the list is drawn anew as sessions come in.
+  each(box, '[data-person]', function (b) {
+    b.onclick = function (e) { e.preventDefault(); SFIND.open[b.dataset.person] = !open(b.dataset.person); fillSessions(); };
   });
-  if (el('scount')) el('scount').textContent = number(list.length) + ' of ' + number(S.sessions.length);
-  if (!paint('sessionlist', !list.length ? none('No sessions') : sessionTable(list.slice(0, SFIND.most)) +
-      (list.length > SFIND.most ? '<button class="btn" id="smore">Show ' + Math.min(SESSIONS_SHOWN, list.length - SFIND.most) + ' more</button>' : ''))) return;
-  each(el('sessionlist'), '[data-logs]', function (b) { b.onclick = function () { openLogs(b.dataset.logs, b.dataset.w); }; });
-  if (el('smore')) el('smore').onclick = function () { SFIND.most += SESSIONS_SHOWN; fillSessions(); };
+  each(box, '[data-mine]', function (b) { b.oninput = function () { SFIND.mine[b.dataset.mine] = b.value; fillSessions(); }; });
+  each(box, '[data-more]', function (b) {
+    b.onclick = function () { SFIND.most[b.dataset.more] = (SFIND.most[b.dataset.more] || SESSIONS_SHOWN) + SESSIONS_SHOWN; fillSessions(); };
+  });
+  each(box, '[data-logs]', function (b) { b.onclick = function () { openLogs(b.dataset.logs, b.dataset.w); }; });
+  each(box, '[data-zip]', function (b) { b.onclick = function () { downloadSessionZip(b, announce); }; });
 }
 
 /* One session's logs, in a popup: what went wrong, what that machine sent,
@@ -1267,7 +1389,7 @@ function openLogs(sid, who) {
     }).join('') + '</div>' +
     '<div id="logpane" role="tabpanel" tabindex="0"><p class="dim">Loading</p></div>' +
     '<p class="said bad" id="logsaid" role="alert"></p>' +
-    '<div class="row"><button class="btn" type="button" id="logzip" data-s="' + esc(sid) + '" data-w="' + esc(who) + '">Download zip</button>' +
+    '<div class="row"><button class="btn" type="button" id="logzip" data-zip="' + esc(sid) + '" data-w="' + esc(who) + '">Download zip</button>' +
     '<span class="row" id="logacts"></span><span class="grow"></span><button class="btn main" type="button" data-close>Close</button></div>', 'big');
   each(el('box'), '[data-logtab]', function (b) {
     b.onclick = function () { LOGAT.tab = b.dataset.logtab; logPane(); };
@@ -1279,7 +1401,7 @@ function openLogs(sid, who) {
       el('logtab-' + LOGAT.tab).focus();
     };
   });
-  el('logzip').onclick = function () { downloadSessionZip(el('logzip')); };
+  el('logzip').onclick = function () { downloadSessionZip(el('logzip'), logSay); };
   logTabs();
   readLogs();
 }
@@ -1334,7 +1456,7 @@ function logTop() {
   if (el('logkeep')) el('logkeep').onclick = function () {
     logMark(this, '/api/session-keep', { session: LOGAT.sid, who: LOGAT.who, keep: !d.keep }, function (j) {
       d.keep = !d.keep;
-      if (row) row.keep = d.keep;
+      if (row) { row.keep = d.keep; row.keptBy = j.keptBy || ''; }
     });
   };
   if (el('loglooked')) el('loglooked').onclick = function () {
@@ -1369,18 +1491,23 @@ function logPane() {
   if (!d) return;
   var row = sessionOf(LOGAT.sid), names = Object.keys(d.client || {});
   var out;
+  var get = function (name) {
+    return '<button class="btn small" type="button" data-file="' + esc(name) + '" aria-label="' + esc('Download ' + name) + '">Download</button>';
+  };
   if (LOGAT.tab === 'client') {
     out = names.length ? names.map(function (n, i) {
       var text = String(d.client[n]);
-      return '<details class="logf"' + (i ? '' : ' open') + '><summary>' + esc(n) + ' <span class="dim">' + esc(bytesFor(text.length)) + '</span></summary>' +
-        '<pre class="logs" tabindex="0">' + esc(text) + '</pre></details>';
+      // Beside the fold and not in it: its heading is a button already.
+      return '<div class="logf"><details' + (i ? '' : ' open') + '><summary>' + esc(n) + ' <span class="dim">' + esc(bytesFor(text.length)) + '</span></summary>' +
+        '<pre class="logs" tabindex="0">' + esc(text) + '</pre></details>' + get(n) + '</div>';
     }).join('') : none(row && sessionPlaying(row) ? 'Sent when the game closes' : 'No logs sent');
   } else {
     var text = LOGAT.tab === 'server' ? (d.server || []).join('\n') : chatText(d.chat || []);
     var why = LOGAT.tab === 'server' ? d.serverWhy : d.chatWhy;
-    out = text ? '<pre class="logs" tabindex="0">' + esc(text) + '</pre>' : none(sentence(why).replace(/\.$/, '') || (LOGAT.tab === 'server' ? 'No lines' : 'Nothing said'));
+    out = text ? '<div class="logf"><p>' + esc(LOGAT.tab === 'server' ? serverLogName(d) : chatFileName(row)) + ' <span class="dim">' + esc(bytesFor(text.length)) + '</span></p>' +
+      '<pre class="logs" tabindex="0">' + esc(text) + '</pre>' + get(LOGAT.tab === 'server' ? serverLogName(d) : chatFileName(row)) + '</div>' : none(sentence(why).replace(/\.$/, '') || (LOGAT.tab === 'server' ? 'No lines' : 'Nothing said'));
   }
-  paint('logpane', out);
+  if (paint('logpane', out)) each(el('logpane'), '[data-file]', function (b) { b.onclick = function () { downloadLog(b.dataset.file); }; });
 }
 
 /* -------------------------------------------------------- hold economy -- */

@@ -160,6 +160,7 @@ function request(port, method, where, headers, body) {
         return { status: 200, body: { ok: true, looked: on, lookedBy: on ? 'Aela' : '', lookedAt: on ? 5000 : 0 } };
       }
     } }).ready();
+    hub.press('[data-person="' + MINE_D + '"]');
     hub.press('[data-logs="' + CRASH_A + '"]');
     await hub.settle();
     const button = () => hub.one('#loglooked');
@@ -171,7 +172,7 @@ function request(port, method, where, headers, body) {
         JSON.stringify(put.body) === JSON.stringify({ session: CRASH_A, who: MINE_D, looked: true }));
     yes('  then says so, and pressed again takes the mark off', button().textContent === 'Crash looked at' &&
         button().getAttribute('aria-pressed') === 'true');
-    yes('a looked-at crash says so in the list', /looked at/.test(hub.text('sessionlist')));
+    yes('a looked-at crash says so in the list', hub.one('.pbody').querySelectorAll('.pill').some((p) => p.textContent === 'looked at'));
     hub.press(button());
     await hub.settle();
     yes('  and not once the mark is off', (hub.sent('/api/session-looked')[1] || {}).body.looked === false &&
