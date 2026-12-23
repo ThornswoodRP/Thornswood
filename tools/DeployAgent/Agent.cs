@@ -249,19 +249,22 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                             // The Skyrim.ccc plugins the commit names (docs/LOAD-ORDER-MOVE.md):
                             // files of Skyrim itself, from the box's game archive store, held to
                             // these records. No record is no such plugin.
-                            byte[]? creationDoc = null, skyrimDoc = null;
+                            // And where a new character first stands, by its plugin.
+                            byte[]? creationDoc = null, skyrimDoc = null, chargenDoc = null;
                             try
                             {
                                 try { creationDoc = await gh.FileAt(ServerOrder.CreationRecord, m.Commit, ct); }
                                 catch (GitHubException e) when (e.Status == 404) { }
                                 if (creationDoc != null) skyrimDoc = await gh.FileAt(ServerOrder.SkyrimFiles, m.Commit, ct);
+                                try { chargenDoc = await gh.FileAt(ServerOrder.Chargen, m.Commit, ct); }
+                                catch (GitHubException e) when (e.Status == 404) { logf($"load order: the Release commit has no {ServerOrder.Chargen}, so the server's start points are left as they are"); }
                             }
                             catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException)
                             {
-                                return new Outcome("error", $"the Release commit's {ServerOrder.CreationRecord} or {ServerOrder.SkyrimFiles} could not be read: " + e.Message);
+                                return new Outcome("error", $"the Release commit's {ServerOrder.CreationRecord}, {ServerOrder.SkyrimFiles} or {ServerOrder.Chargen} could not be read: " + e.Message);
                             }
                             var creation = ServerOrder.ReadCreation(creationDoc, skyrimDoc);
-                            order = ServerOrder.Stage(srv.Env.Root, want, record, cfg.CollectionStore, Path.Combine(f.Dir, "order-stage"), [ServerPlugins.Content, ServerPlugins.Last], logf, mayDrop, creation, srv.Env.GameData);
+                            order = ServerOrder.Stage(srv.Env.Root, want, record, cfg.CollectionStore, Path.Combine(f.Dir, "order-stage"), [ServerPlugins.Content, ServerPlugins.Last], logf, mayDrop, creation, srv.Env.GameData, ServerOrder.ReadStart(chargenDoc));
                             logf("load order: " + (order.Added.Count > 0 ? $"{string.Join(", ", order.Added)} added, " : "") + $"{order.Entries.Count} plugins, collection {record.Slug} revision {record.Revision}");
                             plugins ??= new Dictionary<string, string>(StringComparer.Ordinal);
                             foreach (var (at, path) in order.Files) plugins[at] = path;
