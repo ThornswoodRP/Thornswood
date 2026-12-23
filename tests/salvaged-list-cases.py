@@ -3,10 +3,12 @@ salvaged-list-cases.py, run by game\\tests\\test-4354-salvaged-list.js
 
 Issue #4354. scripts\\mods\\content-salvaged.json says what became of every
 record salvaged from another server's plugin (#2553). Since #2553 the only
-thing that changes it is game\\data\\station-sites.json: a salvaged cell or
-worldspace a station Thornswood places stands in stays as Bethesda's, and one
-no station stands in is dropped. The study desk in the Hall of the Elements
-(#1387) is the first station to stand in a cell the list had dropped.
+things that change it are three tables of game\\data: station-sites.json,
+village-drivers.json and dungeon-tiers.json. A salvaged cell or worldspace a
+station or coach driver Thornswood places stands in, or that is a room of a
+dungeon with tiers (#10078), stays as Bethesda's, and any other is dropped.
+The study desk in the Hall of the Elements (#1387) is the first station to
+stand in a cell the list had dropped.
 
 List-SalvagedRecords.py used to rebuild the whole list from the plugin's git
 history, so it could only run on a full clone, never on the box, which gets
@@ -25,7 +27,12 @@ files with no .git at all and proves:
      Bethesda's again with that copy's hash, and the list is main's but for
      the hash;
   F. --history, the full rebuild, says it needs a full clone when there is
-     none.
+     none;
+  G. the same for a village coach driver's cell;
+  H. the same for the rooms of a dungeon with tiers.
+
+It reads no built content, so a pull request that changes one of the three
+tables and not the list fails its own checks (#10078).
 
 Copies go to a temporary folder (TEST_TMP if set) and are removed.
 """
@@ -66,7 +73,7 @@ def copy_tree(dest):
             os.makedirs(into, exist_ok=True)
             for name in files:
                 shutil.copyfile(os.path.join(here, name), os.path.join(into, name))
-    for f in ('game/data/station-sites.json', 'game/data/village-drivers.json', 'game/data/furniture.json', 'game/content/Thornswood-Content.esp'):
+    for f in ('game/data/station-sites.json', 'game/data/village-drivers.json', 'game/data/dungeon-tiers.json', 'game/data/furniture.json'):
         os.makedirs(os.path.dirname(os.path.join(dest, f)), exist_ok=True)
         shutil.copyfile(os.path.join(ROOT, f), os.path.join(dest, f))
 
@@ -99,6 +106,12 @@ yes('the authored Darkwater driver uses the original master cell hash',
     main_rows[VILLAGE_CELL]['disposition'] == "Bethesda's" and
     len(main_rows[VILLAGE_CELL]['bethesdaSha256']) == 64 and
     'village-drivers.json' in main_rows[VILLAGE_CELL]['why'])
+
+DUNGEON_CELL = '15239:Skyrim.esm'
+yes('a dungeon with tiers keeps its room as Bethesda\'s, with the master\'s hash (#10078)',
+    main_rows[DUNGEON_CELL]['disposition'] == "Bethesda's" and
+    len(main_rows[DUNGEON_CELL].get('bethesdaSha256', '')) == 64 and
+    'dungeon-tiers.json' in main_rows[DUNGEON_CELL]['why'])
 
 tmp_root = os.environ.get('TEST_TMP') or tempfile.gettempdir()
 os.makedirs(tmp_root, exist_ok=True)
@@ -161,6 +174,8 @@ try:
     asked = []
 
     class Masters(object):
+        PLUGIN_MASTERS = tool.content_tool().PLUGIN_MASTERS
+
         @staticmethod
         def bethesdas_world_records(masters_dir, names, wanted):
             asked.append((masters_dir, list(wanted)))
@@ -213,6 +228,36 @@ try:
         len(asked) == 1 and [k[1] & 0xFFFFFF for k in asked[0][1]] == [0x96bc] and
         cell['bethesdaSha256'] == hashlib.sha256(rest).hexdigest() and
         cell['dataSha256'] == main_rows[VILLAGE_CELL]['dataSha256'])
+
+    # H. A dungeon that offers no tiers any more lets its room go, and one
+    # that comes in needs its room's master.
+    dungeons = os.path.join(dest, 'game', 'data', 'dungeon-tiers.json')
+    all_dungeons = read(dungeons)
+    with open(out, 'wb') as f:
+        f.write(main_list)
+    table = json.loads(all_dungeons)
+    table['places'] = [p for p in table['places'] if DUNGEON_CELL not in p['cells']]
+    with open(dungeons, 'w', encoding='utf-8') as f:
+        json.dump(table, f)
+    gone = run(dest, '--masters', no_game)
+    gone_rows = rows(read(out))
+    yes('H with no tiers at Morvunskar its room goes, and no other row moves',
+        gone.returncode == 0 and gone_rows[DUNGEON_CELL]['disposition'] == 'dropped' and
+        'bethesdaSha256' not in gone_rows[DUNGEON_CELL] and
+        all(gone_rows[k] == main_rows[k] for k in main_rows if k != DUNGEON_CELL))
+    with open(dungeons, 'wb') as f:
+        f.write(all_dungeons)
+    waiting = read(out)
+    missing = run(dest, '--masters', no_game)
+    yes('H with its tiers back and no masters the tool stops, names the room and writes nothing',
+        missing.returncode != 0 and DUNGEON_CELL in missing.stdout + missing.stderr and read(out) == waiting)
+    asked.clear()
+    restored = tool.update('the-masters')
+    cell = next(r for r in restored['records'] if r['formId'] == DUNGEON_CELL)
+    yes('H and with them its room stays, with the hash of the masters\' copy',
+        len(asked) == 1 and [k[1] & 0xFFFFFF for k in asked[0][1]] == [0x15239] and
+        cell['disposition'] == "Bethesda's" and 'dungeon-tiers.json' in cell['why'] and
+        cell['bethesdaSha256'] == hashlib.sha256(rest).hexdigest())
 
     # F. The full rebuild is still there, and needs a full clone.
     f_run = run(dest, '--history', '--masters', no_game)

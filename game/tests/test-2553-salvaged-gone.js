@@ -224,8 +224,15 @@ yes('2 the other server\'s 57 placements of the four stations are among what goe
 const remade = reg.records.filter(r => r.disposition === 'remade');
 yes('2 every record the register says is remade is there, the same type (' + remade.length + ')',
     remade.every(r => here.has(localFid(r.formId)) && here.get(localFid(r.formId)).tag === r.type));
-const bethesdas = reg.records.filter(r => r.disposition === "Bethesda's");
-yes('2 every cell and world the register keeps is there and holds a placement (' + bethesdas.length + ')',
+// A room of a dungeon with tiers (#10078) is there only where its lowest tier
+// writes over something that stands in it.
+const tierRooms = new Set(JSON.parse(fs.readFileSync(path.join(ROOT, 'game/data/dungeon-tiers.json'), 'utf8')).places
+  .flatMap(p => p.cells).map(localFid));
+const asIs = reg.records.filter(r => r.disposition === "Bethesda's" && !here.has(localFid(r.formId)) &&
+                                     tierRooms.has(localFid(r.formId)) && /dungeon-tiers\.json/.test(r.why));
+const bethesdas = reg.records.filter(r => r.disposition === "Bethesda's" && !asIs.includes(r));
+yes('2 every cell and world the register keeps is there and holds a placement (' + bethesdas.length + ', and ' +
+    asIs.length + ' dungeon room(s) whose lowest tier changes nothing)',
     bethesdas.every(r => here.has(localFid(r.formId)) && plugin.records.some(x => (x.tag === 'REFR' || x.tag === 'ACHR') &&
       x.groups.some(g => g[0] === localFid(r.formId) && (g[1] === 1 || g[1] === 6 || g[1] === 8 || g[1] === 9)))));
 yes('2 every kept cell and world is the recorded winning master record',
