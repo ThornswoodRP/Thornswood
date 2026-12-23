@@ -1002,39 +1002,61 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         return applied with { Summary = applied.Summary + "; load order moved" };
     }
 
+    /// <summary>The one issue the parity check keeps.</summary>
+    public const string ParityTitle = "The box is not as records/prod-parity.json says";
+
     /// <summary>The parity check (Check-ProdParity through the gate) once dev
-    /// has the Deployment, and one issue labelled parity for each row it
-    /// says to review that has no open issue by the same title. What it
-    /// finds is said in the log; it never changes how the Deployment went.</summary>
+    /// has the Deployment, and the one issue labelled parity that lists every
+    /// row it says to review: opened when there is none, put right when the
+    /// rows changed, and closed when no row is left. Until then each row had
+    /// an issue of its own, eighteen by 20 Dec 2026, which nothing closed when
+    /// the box was put right and which came back when a person closed one.
+    /// What it finds is said in the log; it never changes how the Deployment
+    /// went.</summary>
     async Task Parity(string tag, Action<string> logf, CancellationToken ct)
     {
         logf("parity: Check-ProdParity through the gate");
         var run = await Gate!.Run("Check-ProdParity", TimeSpan.FromMinutes(20), Redacted(logf), ct);
         if (run.Code != 0) { logf($"parity: Check-ProdParity ended with {run.Code}, so nothing was filed"); return; }
-        var rows = run.Lines.Select(l => ReviewRow.Match(l)).Where(m => m.Success).ToList();
-        if (rows.Count == 0) { logf("parity: every row is as records/prod-parity.json says"); return; }
-        if (IssuesGh == null) { logf($"parity: {rows.Count} row(s) to review, and no token here that may open issues, so none was filed"); return; }
+        var rows = run.Lines.Select(l => ReviewRow.Match(l)).Where(m => m.Success)
+            .Select(m => Server.Redact([m.Groups[1].Value, m.Groups[2].Value, m.Groups[3].Value, m.Groups[4].Value]).ToArray())
+            .Select(r => $"- {r[0]} {r[1]}: expected {r[2]}, found {r[3]}").ToList();
+        if (rows.Count == 0) logf("parity: every row is as records/prod-parity.json says");
+        else logf($"parity: {rows.Count} row(s) to review");
+        if (IssuesGh == null) { logf("parity: no token here that may open issues, so its issue was not touched"); return; }
         try
         {
-            await IssuesGh.EnsureLabel("parity", "c5def5", "Check-ProdParity found the box not as records/prod-parity.json says", ct);
-            var open = new HashSet<string>(await IssuesGh.OpenIssueTitles("parity", ct), StringComparer.Ordinal);
-            foreach (var m in rows)
+            var open = (await IssuesGh.OpenIssues("parity", ct)).FirstOrDefault(i => i.Title == ParityTitle);
+            if (rows.Count == 0)
             {
-                var r = Server.Redact([m.Groups[1].Value, m.Groups[2].Value, m.Groups[3].Value, m.Groups[4].Value]).ToArray();
-                var title = $"Parity: {r[0]} {r[1]} differs on the box";
-                if (title.Length > 200) title = title[..197] + "...";
-                if (!open.Add(title)) { logf("parity: already open: " + title); continue; }
-                var body = $"Check-ProdParity, run by the deploy agent after {tag} reached dev, found {r[0]} {r[1]} on the box not as records/prod-parity.json says.\n" +
-                           $"Expected: {r[2]}\nFound: {r[3]}\n" +
-                           "Either the record is out of date (fix records/prod-parity.json) or the box needs the script that owns this run, never a hand edit.\n" +
-                           "Done when Check-ProdParity no longer lists this row to review.";
-                await IssuesGh.OpenIssue(title, body, "parity", ct);
-                logf("parity: filed " + title);
+                if (open == null) return;
+                // Its Done when is a step on the box, so it closes on that
+                // step's output (scripts/ops/Box-Step.js).
+                await IssuesGh.Comment(open.Number, $"Box step output: Check-ProdParity, after {tag} reached dev, lists no row to review.", ct);
+                await IssuesGh.CloseIssue(open.Number, ct);
+                logf($"parity: closed #{open.Number}, no row is left");
+                return;
+            }
+            var body = "Check-ProdParity, run by the deploy agent after each dev release, finds these on the box not as records/prod-parity.json says. The agent keeps this list as its last run found it.\n\n" +
+                       string.Join("\n", rows) + "\n\n" +
+                       "For each one, either the record is out of date (fix records/prod-parity.json) or the box needs the script that owns it run, never a hand edit.\n\n" +
+                       "Done when: Check-ProdParity lists no row to review. The agent closes this then.";
+            if (open == null)
+            {
+                await IssuesGh.EnsureLabel("parity", "c5def5", "Check-ProdParity found the box not as records/prod-parity.json says", ct);
+                await IssuesGh.OpenIssue(ParityTitle, body, "parity", ct);
+                logf("parity: opened its issue");
+            }
+            else if ((open.Body ?? "").Replace("\r\n", "\n") == body) logf($"parity: #{open.Number} lists the same rows already");
+            else
+            {
+                await IssuesGh.EditIssue(open.Number, body, ct);
+                logf($"parity: #{open.Number} lists these rows now");
             }
         }
         catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException or InvalidOperationException or InvalidDataException or JsonException)
         {
-            logf("parity: THE ROWS WERE NOT ALL FILED: " + e.Message);
+            logf("parity: ITS ISSUE WAS NOT PUT RIGHT: " + e.Message);
         }
     }
 

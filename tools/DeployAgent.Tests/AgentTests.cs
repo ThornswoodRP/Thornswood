@@ -51,6 +51,7 @@ sealed class FakeGitHub : HttpMessageHandler
     /// <summary>The repository's issues, as opened.</summary>
     public readonly List<JsonObject> Issues = new();
     public readonly List<string> Labels = new();
+    public readonly List<string> IssueComments = new();
     /// <summary>What opening an issue answers, for a token that may not.</summary>
     public HttpStatusCode IssueAnswer { get; set; } = HttpStatusCode.Created;
     /// <summary>Draft Releases (#5191, the content builds), oldest first, and
@@ -249,8 +250,17 @@ sealed class FakeGitHub : HttpMessageHandler
                 if (IssueAnswer != HttpStatusCode.Created) return Json(IssueAnswer, "{\"message\":\"Resource not accessible by integration\"}");
                 var i = JsonNode.Parse(body)!.AsObject();
                 i["state"] = "open";
+                i["number"] = 900 + Issues.Count;
                 Issues.Add(i);
                 return Json(HttpStatusCode.Created, "{}");
+            }
+            if (p.StartsWith("/repos/O/R/issues/") && (r.Method == HttpMethod.Patch || r.Method == HttpMethod.Post))
+            {
+                var at = p["/repos/O/R/issues/".Length..].Split('/');
+                var i = Issues.Single(x => (int)x["number"]! == int.Parse(at[0]));
+                if (at.Length == 2 && at[1] == "comments") IssueComments.Add($"{at[0]} {(string)i["state"]!}: {(string)JsonNode.Parse(body)!["body"]!}");
+                else foreach (var kv in JsonNode.Parse(body)!.AsObject()) i[kv.Key] = kv.Value!.DeepClone();
+                return Json(HttpStatusCode.OK, "{}");
             }
             if (p == "/repos/O/R/releases" && r.Method == HttpMethod.Get)
             {
@@ -1869,12 +1879,11 @@ public sealed partial class AgentTests : IDisposable
         JsonNode.Parse(File.ReadAllText(Path.Combine(cfg.Home, "state", "load-order-dev.json")))!["Commit"]!.GetValue<string>();
 
     [Fact]
-    public async Task TheFirstDevDeploymentMovesTheLoadOrderAndFilesEachParityRowOnce()
+    public async Task TheFirstDevDeploymentMovesTheLoadOrderAndListsEveryParityRowOnOneIssue()
     {
         var (a, gh, s, cfg, gate) = MakeAfter(null);
         gate.Answers[Agent.LoadOrderLineAt(Commit)] = new GateRun(0, ["gate run x: Deploy-DevGamemode", "main at " + Commit, "the dev server runs the new order"]);
         gate.Answers["Check-ProdParity"] = new GateRun(0, ["main at " + Commit, Review1, Review2, "40 rows, 2 to review"]);
-        gh.Issues.Add(new JsonObject { ["title"] = "Parity: firewall Thornswood Dev UDP differs on the box", ["state"] = "open", ["labels"] = new JsonArray("parity") });
         var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
         await a.Pass("dev", default);
         HasStates(gh, s, id, "in_progress,success");
@@ -1882,15 +1891,50 @@ public sealed partial class AgentTests : IDisposable
         Assert.Equal([Agent.LoadOrderLineAt(Commit), "Check-ProdParity"], gate.Asked);
         Assert.Empty(gh.Compared);
         Assert.Equal(Commit, MovedTo(cfg));
-        var filed = Assert.Single(gh.Issues.Skip(1));
-        Assert.Equal("Parity: service Thornswood Voice differs on the box", (string)filed["title"]!);
-        Assert.Contains("Expected: running on <address>", (string)filed["body"]!);
-        Assert.Contains("Done when", (string)filed["body"]!);
+        var filed = Assert.Single(gh.Issues);
+        Assert.Equal(Agent.ParityTitle, (string)filed["title"]!);
+        var text = (string)filed["body"]!;
+        Assert.Contains("\n- firewall Thornswood Dev UDP: expected allow 7787, found missing\n- service Thornswood Voice: expected running on <address>, found stopped\n", text);
+        Assert.Contains("Done when", text);
         Assert.Equal(["parity"], gh.Labels);
         var log = File.ReadAllText(Path.Combine(s.Root, "data", $"deploy-{id}.log"));
-        Assert.Contains("parity: already open: Parity: firewall", log);
-        Assert.Contains("parity: filed Parity: service", log);
+        Assert.Contains("parity: opened its issue", log);
         Assert.DoesNotContain("10.1.2.3", log);
+    }
+
+    [Fact]
+    public async Task TheParityIssueFollowsTheRowsAndClosesWithItsOutputWhenNoneIsLeft()
+    {
+        var (a, gh, s, _, gate) = MakeAfter(Commit);
+        // Another parity issue is not this one's to touch.
+        gh.Issues.Add(new JsonObject { ["number"] = 7, ["title"] = "Parity: something a person filed", ["body"] = "x", ["state"] = "open", ["labels"] = new JsonArray("parity") });
+        async Task<string> Deploy(params string[] rows)
+        {
+            gate.Answers["Check-ProdParity"] = new GateRun(0, [.. rows, "40 rows"]);
+            var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
+            await a.Pass("dev", default);
+            HasStates(gh, s, id, "in_progress,success");
+            return File.ReadAllText(Path.Combine(s.Root, "data", $"deploy-{id}.log"));
+        }
+        await Deploy(Review1, Review2);
+        var one = Assert.Single(gh.Issues.Skip(1));
+        var first = (string)one["body"]!;
+        Assert.Contains("lists the same rows already", await Deploy(Review1, Review2));
+        Assert.Equal(first, (string)one["body"]!);
+        Assert.Contains("lists these rows now", await Deploy(Review2));
+        Assert.DoesNotContain("firewall", (string)one["body"]!);
+        Assert.Empty(gh.IssueComments);
+        Assert.Contains("no row is left", await Deploy());
+        Assert.Equal("closed", (string)one["state"]!);
+        Assert.Equal("completed", (string)one["state_reason"]!);
+        // box-step.yml opens again a box step closed with no such comment.
+        Assert.StartsWith($"{(int)one["number"]!} open: Box step output: Check-ProdParity", Assert.Single(gh.IssueComments));
+        // None left and none open: nothing is written; a new row opens a new one.
+        await Deploy();
+        Assert.Equal(2, gh.Issues.Count);
+        await Deploy(Review1);
+        Assert.Equal(3, gh.Issues.Count);
+        Assert.Equal("open", (string)gh.Issues[0]["state"]!);
     }
 
     [Fact]
@@ -1977,7 +2021,7 @@ public sealed partial class AgentTests : IDisposable
         HasStates(gh, s, id, "in_progress,success");
         Assert.Empty(gh.Compared);
         Assert.Equal(["Check-ProdParity"], gate.Asked);
-        Assert.Contains("parity: THE ROWS WERE NOT ALL FILED", File.ReadAllText(Path.Combine(s.Root, "data", $"deploy-{id}.log")));
+        Assert.Contains("parity: ITS ISSUE WAS NOT PUT RIGHT", File.ReadAllText(Path.Combine(s.Root, "data", $"deploy-{id}.log")));
     }
 
     [Fact]
