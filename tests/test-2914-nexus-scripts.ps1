@@ -195,8 +195,15 @@ function Test-CollectionPatchOutput {
     Put $ptJson ('[{"replicate":true,"modId":"47618","fileId":"191234","hashes":[{"path":"FishingInSkyrim.esp","md5":"' + ('1' * 32) + '"}]},' +
         '{"replicate":true,"modId":"192001","fileId":"811029","hashes":[{"path":"Second.esp","md5":"' + ('2' * 32) + '"},{"path":"Thornswood-Content.esp","md5":"' + ('3' * 32) + '"}]},' +
         '{"patch":true,"fileId":"191234","path":"FishingInSkyrim.esp","crc":"0A1B2C3D"},{"patch":true,"fileId":"811029","path":"Second.esp","crc":"DEADBEEF"}]')
-    $said = NodeSaid $js $cj $ptJson $patchCollection $patchPayload
+    $all = @(NodeSaid $js $cj $ptJson $patchCollection $patchPayload)
+    $said = @($all | Select-Object -First 4)
     Yes 'nexus-collection.js gives two entries their file lists, adds a patch to an entry with none and to one that has one, and says each' ($LASTEXITCODE -eq 0 -and (@($said) -join '|') -eq ('A Fishing Mod, ' + $E + "dition`treplicate`tits own installer`t1 file hash|Thornswood Content`treplicate`tits own installer`t2 file hashes|A Fishing Mod, " + $E + "dition`tpatch`t`tFishingInSkyrim.esp CRC-32 0A1B2C3D|Thornswood Content`tpatch`t`tSecond.esp CRC-32 DEADBEEF"))
+    # Their files change, so each gets a fresh reference tag, said after the
+    # swaps, in the revision's order (#10138).
+    $tags = @($all | Where-Object { $_ -match '\tsource\.tag\t' } | ForEach-Object { , ($_ -split "`t") })
+    Yes 'and gives each of the two a fresh reference tag, said last' ($all.Count -eq 6 -and $tags.Count -eq 2 -and
+        $tags[0][0] -ceq 'Thornswood Content' -and $tags[0][2] -ceq 'QXsOYonzPMT' -and $tags[1][0] -ceq ('A Fishing Mod, ' + $E + 'dition') -and $tags[1][2] -ceq 'abcDEF12345' -and
+        @($tags | Where-Object { $_[3] -cmatch '^[A-Za-z0-9_-]{10}$' }).Count -eq 2 -and $tags[0][3] -cne $tags[1][3])
 }
 
 # The code-page regression uses the same fixture and output assertion as the
@@ -668,8 +675,8 @@ foreach ($case in @(
 # archive's copy, after the entry's source.
 Test-CollectionPatchOutput
 $o1 = $patchCollection; $o2 = $patchPayload
-& $node.Source -e "(()=>{const fs=require('fs');const m=require(process.argv[4]);const a=JSON.parse(fs.readFileSync(process.argv[1],'utf8')),b=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));const f=b.mods[2],c=b.mods[0];if(Object.keys(f).join()!=='name,version,optional,domainName,source,hashes,patches,author,details,phase'||Object.keys(c).join()!=='name,version,optional,domainName,source,hashes,patches,author,details,phase'){process.exitCode=2;return};if(Object.keys(f.patches).join()!=='FishingInSkyrim.esp'||f.patches['FishingInSkyrim.esp']!=='0A1B2C3D'){process.exitCode=3;return};if(Object.keys(c.patches).join()!=='Thornswood-Content.esp,Second.esp'||c.patches['Second.esp']!=='DEADBEEF'){process.exitCode=4;return};const pay=fs.readFileSync(process.argv[3],'utf8');delete f.patches;delete f.hashes;delete c.hashes;delete c.patches['Second.esp'];process.exitCode=JSON.stringify(a)===JSON.stringify(b)&&pay===JSON.stringify(m.payloadOf(a))?0:1})()" $cj $o1 $o2 $js
-Yes 'hashes goes after the source and patches after hashes as Vortex writes them, the payload does not change, and nothing else does' ($LASTEXITCODE -eq 0)
+& $node.Source -e "(()=>{const fs=require('fs');const m=require(process.argv[4]);const a=JSON.parse(fs.readFileSync(process.argv[1],'utf8')),b=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));const f=b.mods[2],c=b.mods[0];if(Object.keys(f).join()!=='name,version,optional,domainName,source,hashes,patches,author,details,phase'||Object.keys(c).join()!=='name,version,optional,domainName,source,hashes,patches,author,details,phase'){process.exitCode=2;return};if(Object.keys(f.patches).join()!=='FishingInSkyrim.esp'||f.patches['FishingInSkyrim.esp']!=='0A1B2C3D'){process.exitCode=3;return};if(Object.keys(c.patches).join()!=='Thornswood-Content.esp,Second.esp'||c.patches['Second.esp']!=='DEADBEEF'){process.exitCode=4;return};const pay=fs.readFileSync(process.argv[3],'utf8');delete f.patches;delete f.hashes;delete c.hashes;delete c.patches['Second.esp'];if(f.source.tag===a.mods[2].source.tag||c.source.tag===a.mods[0].source.tag){process.exitCode=5;return};f.source.tag=a.mods[2].source.tag;c.source.tag=a.mods[0].source.tag;process.exitCode=JSON.stringify(a)===JSON.stringify(b)&&pay===JSON.stringify(m.payloadOf(a))?0:1})()" $cj $o1 $o2 $js
+Yes 'hashes goes after the source and patches after hashes as Vortex writes them, the payload does not change, and nothing else does but the two fresh tags' ($LASTEXITCODE -eq 0)
 foreach ($case in @(
         @('{"patch":true,"fileId":"811029","path":"thornswood-content.esp","crc":"0A1B2C3D"}', 'a file the entry already patches'),
         @('{"patch":true,"fileId":"5555","path":"x.esp","crc":"0A1B2C3D"}', 'a file no entry installs'),
@@ -1173,8 +1180,8 @@ $r = Run 'New-NexusRevision.ps1' @('-From', $ansBase, '-BaseRevision', '3', '-An
 YesR '-Answers gives a kept file its answers as Vortex records them, and writes nothing' ($r.Code -eq 0 -and $r.Out -match 'mod 9141 file 23215 \(Eyes SSE\): 3 plugin\(s\) by FOMOD' -and $r.Out -match 'Eyes SSE, answers: 3 step\(s\), 3 group\(s\) -> 4 step\(s\), 5 group\(s\)' -and $r.Out -match 'which makes revision 4 a draft' -and @(Writes @(Since $n0)).Count -eq 0) $r
 $x4a = Join-Path $T 'unpacked4a'
 & $sz x -y ('-o' + $x4a) $built4 | Out-Null
-& $node.Source -e "const fs=require('fs');const b=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));const i=b.mods.findIndex(m=>m.source.fileId===23215);const e=b.mods[i];const k=Object.keys(e);process.exitCode=JSON.stringify(e.choices)===process.argv[2]&&k.indexOf('choices')===k.indexOf('source')+1&&e.source.tag==='PehjAymmtD'&&i===b.mods.length-1?0:1" (Join-Path $x4a 'collection.json') $vortexForm
-Yes '  the entry keeps its place, its tag and its keys in order, and only its choices change' ($LASTEXITCODE -eq 0)
+& $node.Source -e "const fs=require('fs');const b=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));const i=b.mods.findIndex(m=>m.source.fileId===23215);const e=b.mods[i];const k=Object.keys(e);process.exitCode=JSON.stringify(e.choices)===process.argv[2]&&k.indexOf('choices')===k.indexOf('source')+1&&/^[A-Za-z0-9_-]{10}$/.test(e.source.tag)&&e.source.tag!=='PehjAymmtD'&&i===b.mods.length-1?0:1" (Join-Path $x4a 'collection.json') $vortexForm
+Yes '  the entry keeps its place and its keys in order, and only its choices and its reference tag change (#10138)' ($LASTEXITCODE -eq 0)
 AnswerEyes $eyes2Arc '["Eyes.esp","EyesFull.esp"]'
 $r = Run 'New-NexusRevision.ps1' @('-From', $ansBase, '-BaseRevision', '3', '-Answers', $ansJson, '-WhatIf')
 YesR '  answers that put other plugins in Data than the ones named are refused' ($r.Code -eq 1 -and $r.Out -match 'from the archive only: EyesDG\.esp') $r
