@@ -73,8 +73,11 @@ yes('dev has its own: 5 people, no staff seats over them, voice 5 (Patrick, 12 O
 // ------------------------------------------------------------ the launcher
 // "N of M awake": M is the server's own max, else this build's feed's
 // maxOnline, and never the other channel's (main 30 and dev 5 since 12 Oct).
-yes('the launcher shows N of M awake from the count and the max it has',
-    /if \(c\.Known\) return c\.Now \+ \(c\.Max > 0 \? " of " \+ c\.Max : ""\) \+ " awake";/.test(onlineCs));
+// Only a count the server said is shown: seats beside "no reply" read as an
+// answer (#8908).
+yes('the launcher shows N of M awake from the count and the max it has, and nothing until it reads',
+    /if \(c == null \|\| !c\.Known\) return "";\s*return c\.Now \+ \(c\.Max > 0 \? " of " \+ c\.Max : ""\) \+ " awake";/.test(onlineCs) &&
+    !/"room for "/.test(onlineCs));
 yes('its own server falls back to its own feed\'s number',
     /Count got = AskPort\(cfg, SkyMp\.ResourcePortFor\(cfg\), cfg != null && cfg\.MaxOnline > 0 \? cfg\.MaxOnline : 0\);/.test(onlineCs));
 yes('the other build\'s server has no fallback, only the number it announces',

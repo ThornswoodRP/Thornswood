@@ -377,7 +377,7 @@ function game() {
               net: { up: true, created: 0, destroyed: 0, answered: 0 } };
   const box = {
     Date: { now: function () { return g.now; } }, Math: Math, Number: Number, String: String, JSON: JSON,
-    PROFILE: 4242, chooseAtMenu: true, HOST: 'h', client: { 'server-port': 7777 },
+    PROFILE: 4242, chooseAtMenu: true, HOST: 'h', ADDRESS: 'h', client: { 'server-port': 7777 },
     menuPhase: 9, menuAt: 0, menuAsked: 0, menuLoaded: true, menuBeatAt: 0, menuReloads: 0, menuGaveUp: false,
     menuChosenId: 4242, menuAgain: null, relogAt: 5,
     maneuverRows: [], maneuversToPage: function () {},

@@ -193,8 +193,7 @@ namespace Thornswood
             // ---- server
             if (reach != null && reach.At(port) == Reach.Where.NoName)
                 l.Add(new Reading(2, "This PC could not look up the server's name",
-                    "Windows could not turn " + reach.Host + " into an address (" + reach.LookupWhy + "), so the server was never asked. " +
-                    Reach.NoNameAdvice));
+                    Reach.Line(reach, port)));
             else if (serverUp && serverServing)
                 l.Add(new Reading(0, "The server answers", pingText + " round trip"));
             else if (serverUp)

@@ -35,9 +35,13 @@
   // ours: this file does nothing at all. Unreadable: carry on, as before.
   //
   // Ours is the address in Thornswood.ini's ServerAddress line when there is
-  // one, and the game's own name below when there is not: the launcher writes
-  // that name into server-ip, never the box's address (#3690), so a server
-  // move is a DNS record and nothing here.
+  // one, and the game's own name below when there is not. Since #8908 the
+  // launcher writes the address it looked that name up to into server-ip, so
+  // the game needs no lookup of its own, with the name beside it as
+  // thornswood-name and the address it wrote as thornswood-address. A
+  // server-ip that is still that address is read as the name; one another
+  // launcher wrote over it is not. The launcher looks the name up at every
+  // Play, so a server move is still a DNS record and nothing here (#3690).
   //
   // This is the one copy (issue #485). The other plugins in game/plugins hold
   // no check of their own: this file publishes it below as
@@ -57,7 +61,11 @@
       } catch (e) { }
       let raw = fs.readFileSync('Data/Platform/Plugins/skymp5-client-settings.txt', 'utf8');
       if (raw.charCodeAt(0) === 0xFEFF) { raw = raw.slice(1); }
-      ip = String((JSON.parse(raw) || {})['server-ip'] || '').trim();
+      const doc = JSON.parse(raw) || {};
+      ip = String(doc['server-ip'] || '').trim();
+      const wrote = String(doc['thornswood-address'] || '').trim();
+      const named = String(doc['thornswood-name'] || '').trim();
+      if (ip && named && ip === wrote) { ip = named; }
     } catch (e) { return true; }
     if (ip && ours.indexOf(ip) < 0) {
       try { skyrimPlatform.printConsole('[thornswood] the client points at ' + ip + ', not this server. Every Thornswood plugin idle.'); } catch (e) { }
@@ -938,7 +946,14 @@
   const client = (function () {
     try { return JSON.parse(readText(CLIENT_SETTINGS)) || {}; } catch (e) { return {}; }
   })();
-  const HOST = String(client['server-ip'] || '');
+  // ADDRESS is where the game connects, server-ip, which the launcher writes
+  // as the address it looked the server's name up to (#8908), so nothing here
+  // asks this PC's own lookup (DNS). HOST is the server's name, which says
+  // which server this is: the chat's secure address and the favourites key go
+  // by it. A server-ip somebody else wrote is both.
+  const ADDRESS = String(client['server-ip'] || '');
+  const HOST = (ADDRESS && client['thornswood-name'] && ADDRESS === String(client['thornswood-address'] || ''))
+    ? String(client['thornswood-name']) : ADDRESS;
 
   /*
     THE SERVER'S OWN RESOURCE PORT, the HTTP beside the game port that serves
@@ -956,7 +971,7 @@
   */
   const SERVER_PORT = Number(client['server-port']) || 7777;
   const RESOURCE_PORT = SERVER_PORT === 7777 ? 3000 : SERVER_PORT + 1;
-  const RESOURCE_URL = HOST ? 'http://' + HOST + ':' + RESOURCE_PORT : '';
+  const RESOURCE_URL = ADDRESS ? 'http://' + ADDRESS + ':' + RESOURCE_PORT : '';
 
   /*
     The token that says which profile may join the voice room.
@@ -1639,7 +1654,7 @@
     try {
       sp.storage.authGameData = { local: { profileId: id } };
       const ip = sp.storage.targetIp;
-      const host = String((typeof ip === 'string' && ip) || HOST || '');
+      const host = String((typeof ip === 'string' && ip) || ADDRESS || '');
       const port = (typeof sp.storage.targetPort === 'number' && sp.storage.targetPort) ||
                    Number(client['server-port']) || 7777;
       sp.mpClientPlugin.createClient(host, port);

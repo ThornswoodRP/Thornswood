@@ -62,13 +62,15 @@ if (Test-Path -LiteralPath $LauncherDotnet) {
         [IO.File]::WriteAllText((Join-Path $work 'releases.json'), '[{}]')
         $env:THORNSWOOD_SMOKE_FEED_DIR = $work
         $httpPath = Join-Path $app 'Http.cs'
-        $ordinaryAsm = Add-LauncherType -Source $stub -File $httpPath
+        # Http.cs connects through Reach.cs (#8908).
+        $reachPath = Join-Path $app 'Reach.cs'
+        $ordinaryAsm = Add-LauncherType -Source $stub -File $httpPath, $reachPath
         $ordinaryHttp = $ordinaryAsm.GetType('Thornswood.Http', $true)
         # A string here binds to GetMethod(string, Type[]) in PowerShell.
         $flags = [Reflection.BindingFlags]::NonPublic -bor [Reflection.BindingFlags]::Static
         Check 'the ordinary transport has no fixture method even with the variable set' ($null -eq $ordinaryHttp.GetMethod('SmokeAnswer', $flags)) $true
         $source = "#define THORNSWOOD_SMOKE`n" + [IO.File]::ReadAllText($httpPath)
-        $asm = Add-LauncherType -Source @($stub, $source)
+        $asm = Add-LauncherType -Source @($stub, $source) -File $reachPath
         $answer = $asm.GetType('Thornswood.Http', $true).GetMethod('SmokeAnswer', $flags)
         foreach ($row in @(
             @{ Url = 'https://api.github.com/repos/ThornswoodRP/Thornswood/deployments?environment=main&per_page=20'; Status = 200; Body = '[]' },
