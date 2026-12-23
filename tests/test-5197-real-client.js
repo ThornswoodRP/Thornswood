@@ -1673,6 +1673,41 @@ foreach ($scan in @(1,23,36)) {
       watches.every(function (o) { const c = list[o.k - 1]; return /Hunting Bow/.test(o.x.label) ? c.hold >= 1500 : c.hold <= 300; }));
   yes('  and the run puts godmode off again before it ends', list.length > 2 && list[list.length - 1].do === 'end' && /\/godmode off/.test(list[list.length - 2].js || ''));
 }
+// The count of blows in the harder tiers (#8615): every blow is an iron
+// sword's with god mode off, on a draugr and on the boss, in the copy the
+// panel was asked for. The boss is named by its reference, so it has
+// to be one of that copy's own.
+{
+  let list = [];
+  try { list = JSON.parse(read(path.join('tests', 'real-client', 'tier-hits.json')) || '{}').steps || []; } catch (e) { list = []; }
+  const lair = JSON.parse(read(path.join('game', 'data', 'dungeon-tiers.json'))).places.find(function (p) { return p.name === 'Silverdrift Lair'; });
+  [2, 3].forEach(function (n) {
+    const steps = list.filter(function (x) { return x.task === (n === 2 ? 8615 : 10100); });
+    const first = list.indexOf(steps[0]);
+    yes('tier-hits.json, tier ' + n + ': one task whose steps follow each other', steps.length > 0 && steps.every(function (x, k) { return list[first + k] === x; }));
+    const pick = steps.findIndex(function (x) { return x.do === 'page' && x.js.indexOf('data-tier="' + n + '"') >= 0 && /aria-pressed/.test(x.js); });
+    const enter = steps.findIndex(function (x) { return x.do === 'page' && /data-do="enter"/.test(x.js); });
+    const inside = steps.findIndex(function (x) { return x.do === 'wait' && x.for === 'cell' && x.name === 'Silverdrift'; });
+    yes('  it goes to the lair in god mode, picks the tier and waits for it to show, then presses Enter',
+        /'\/godmode on'.*'\/tp silverdrift lair'/.test((steps[0] || {}).js || '') && pick > 0 && enter > pick && inside > enter);
+    const blows = steps.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.do === 'watch' && o.x.what === 'hit'; });
+    yes('  four blows on a draugr and four on the boss, each a tap straight after a face step or its picture',
+        blows.length === 8 && blows.every(function (o) {
+          const click = steps[o.k - 1], before = steps[o.k - 2].do === 'shot' ? steps[o.k - 3] : steps[o.k - 2];
+          return o.k > inside && click.do === 'click' && click.hold <= 300 && before.do === 'face' && before.what === 'actor' &&
+            (/boss/.test(o.x.label) ? /:Thornswood-Content\.esp$/.test(before.ref || '') : before.name === 'Draugr');
+        }));
+    const says = steps.map(function (x) { return x.do === 'page' && /\/godmode/.test(x.js) ? /\/godmode off/.test(x.js) : null; });
+    yes('  with god mode off and a heal before every one', blows.every(function (o) {
+      const said = says.slice(0, o.k).filter(function (v) { return v !== null; });
+      return said[said.length - 1] === true && steps.slice(Math.max(0, o.k - 5), o.k).some(function (x) { return x.do === 'page' && /\/heal/.test(x.js); });
+    }));
+    const copy = lair && lair.copies[n], boss = (steps.find(function (x) { return x.ref; }) || {}).ref || '';
+    const room = copy ? parseInt(copy.first, 16) : 0, id = parseInt(boss, 16);
+    yes('  and the boss is one of that tier\'s own copy', room > 0 && id > room && id < room + 0x4000);
+  });
+  yes('  and the run puts god mode off again before it ends', list.length > 2 && list[list.length - 1].do === 'end' && /\/godmode off/.test(list[list.length - 2].js || ''));
+}
 // The runner's click (#9552): the production Invoke-GameClick and
 // Test-ClickRequest against fake user32 calls, under PowerShell 7. Nothing is
 // sent unless the game window is in front, a button sent down is always let
