@@ -306,8 +306,8 @@ let sealedView = null;
   // A Legend is every place with a tier 5, in the table's order, as the
   // legends block reads them: the place as it stands when tier 5 is all it
   // offers, or its own tier 5 copy when it offers lower tiers too
-  // (Labyrinthian, Dead Men's Respite, Dimhollow Crypt, Dustman's Cairn: the
-  // designer's tiers, #9587).
+  // (Labyrinthian, Dead Men's Respite and Dimhollow Crypt: the designer's
+  // tiers, #9587).
   const legendRooms = function (p) {
     if ((p.tiers || [])[0] === 5) return p.cells;
     const copy = (p.copies || {})['5'];
