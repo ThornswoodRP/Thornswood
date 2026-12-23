@@ -38,8 +38,15 @@ function Yes([string]$what, [bool]$cond) {
 }
 
 $work = Join-Path ([IO.Path]::GetTempPath()) ('ts-4204-' + [Guid]::NewGuid().ToString('N'))
+$top = $work
 try {
-    $null = New-Item -ItemType Directory -Force -Path $work
+    # Beside each other as in the repository: Restart-Server.ps1 reads
+    # deploy\StopAndMove.ps1 for a game server's stop (#9056), here an empty
+    # stand-in, since the remote script never runs.
+    $deploy = Join-Path $work 'deploy'
+    $work = Join-Path $work 'vps'
+    $null = New-Item -ItemType Directory -Force -Path $work, $deploy
+    [IO.File]::WriteAllText((Join-Path $deploy 'StopAndMove.ps1'), '')
     Copy-Item -LiteralPath (Join-Path $src 'Restart-Server.ps1') -Destination $work
     $utf8 = New-Object Text.UTF8Encoding $false
     [IO.File]::WriteAllText((Join-Path $work 'Vps.ps1'), "function Get-ThornswoodVpsUser { 'x' }`nfunction Get-ThornswoodVpsAddress { '127.0.0.1' }`n", $utf8)
@@ -92,7 +99,7 @@ function Invoke-ThornswoodRemote {
     Yes '9. the start of a task is not told to be silent about failing' ($text -notmatch 'Start-ScheduledTask[^\r\n]*SilentlyContinue')
 }
 finally {
-    Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $top -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 Write-Host ''

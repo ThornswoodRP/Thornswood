@@ -6,8 +6,9 @@
 //
 // F7's buttons were hard to click and the Settings slider would not move.
 // A tester's main game on 28 Nov 2026 (session de13a838, read with the gate's
-// Read-SessionLogs) showed why, line for line: keepSayingChoice says the pick
-// again every two seconds until the client takes it, each one comes back to
+// Read-SessionLogs) showed why, line for line: keepSayingChoice said the pick
+// again every two seconds until the world loaded (gone since #8178; the page
+// still says it until it is heard), each one came back to
 // menuChose, and menuChose lowered the browser focus itself. With the K
 // panel holding the keyboard in the creation hall, "browser: focus let go"
 // came in the same millisecond as each "menu: chosen profile", the Cursor
@@ -67,6 +68,8 @@ const aa = front.indexOf(ARB_HEAD);
 const ab = front.indexOf(ARB_TAIL, aa);
 const held = ab > 0 ? lift(front.slice(ab), ARB_TAIL) : null;
 const claimFocus = lift(front, '  T.claimFocus = function (who, on) {');
+// Your own name over your head follows the claims (#9832).
+const ownName = lift(front, '  function ownNameToClient() {');
 const menuChose = lift(front, '  function menuChose(id) {');
 yes('the focus arbiter, claimFocus and menuChose are in thornswood-front.js where this expects them',
   aa >= 0 && ab > aa && !!held && !!claimFocus && !!menuChose);
@@ -109,12 +112,12 @@ function world() {
     setMenuPhase: () => { },
     pickedAgain: () => { },
     relogAs: () => { },
-    PROFILE: 0, CHOICE_FILE: 'choice', CAP_CLOSES: {},
-    menuChosenId: 0, menuChosenAt: 0, menuSaidAt: 0, menuSaidTimes: 0,
+    PROFILE: 0, CHOICE_FILE: 'choice',
+    menuChosenId: 0, menuChosenAt: 0, menuGiveUpTold: false,
     menuAgain: null, lineId: 0, lineSince: 0,
   };
   vm.createContext(ctx);
-  vm.runInContext(arbiter + '\nconst claimedAt = {};\n' + claimFocus + '\n' + menuChose +
+  vm.runInContext('let OWN_NAME = true;\n' + arbiter + '\n' + ownName + '\n' + claimFocus + '\n' + menuChose +
     '\nG.menuChose = menuChose; G.claims = claims;', ctx);
   G.run = (code) => vm.runInContext(code, ctx);
   return G;

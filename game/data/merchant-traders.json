@@ -2,20 +2,6 @@
   "version": 1,
   "count": 60,
   "byRef": {
-    "13c008:Arena - Markarth Side.esp": {
-      "name": "Tailor",
-      "role": "Tailor",
-      "hold": "Hjaalmarch",
-      "bookHold": "morthal",
-      "locationName": "Markarth Side",
-      "cell": "f9a47:Arena - Markarth Side.esp",
-      "world": null,
-      "pos": [
-        -56.0,
-        0.0,
-        0.0
-      ]
-    },
     "177da:Dragonborn.esm": {
       "name": "Enchanter",
       "role": "Enchanter",
@@ -100,18 +86,18 @@
         40.82240295410156
       ]
     },
-    "1939ba:aaaGraniteHill.esp": {
+    "19819:Skyrim.esm": {
       "name": "Tailor",
       "role": "Tailor",
       "hold": "Falkreath",
       "bookHold": "falkreath",
-      "locationName": "Granite Hill",
-      "cell": "626a:aaaGraniteHill.esp",
+      "locationName": "Falkreath",
+      "cell": "13a72:Skyrim.esm",
       "world": null,
       "pos": [
-        -1024.0,
-        0.0,
-        512.0
+        -956.6340942382812,
+        40.37268829345703,
+        0.0
       ]
     },
     "1981e:Skyrim.esm": {
@@ -126,6 +112,20 @@
         -1219.1793212890625,
         -180.9888458251953,
         -0.1077728271484375
+      ]
+    },
+    "19820:Skyrim.esm": {
+      "name": "Enchanter",
+      "role": "Enchanter",
+      "hold": "Falkreath",
+      "bookHold": "falkreath",
+      "locationName": "Falkreath",
+      "cell": "13a71:Skyrim.esm",
+      "world": null,
+      "pos": [
+        -1780.5196533203125,
+        -213.12753295898438,
+        0.0
       ]
     },
     "198a0:Skyrim.esm": {
@@ -464,6 +464,20 @@
         2.565845489501953
       ]
     },
+    "1a6bd:Skyrim.esm": {
+      "name": "Woodworker",
+      "role": "Woodworker",
+      "hold": "the Pale",
+      "bookHold": "dawnstar",
+      "locationName": "Dawnstar",
+      "cell": "13a84:Skyrim.esm",
+      "world": null,
+      "pos": [
+        1059.6475830078125,
+        -685.9676513671875,
+        272.0
+      ]
+    },
     "1a6be:Skyrim.esm": {
       "name": "Smith",
       "role": "Smith",
@@ -506,6 +520,20 @@
         0.0
       ]
     },
+    "1a6c8:Skyrim.esm": {
+      "name": "Cook",
+      "role": "Cook",
+      "hold": "the Pale",
+      "bookHold": "dawnstar",
+      "locationName": "Dawnstar",
+      "cell": "13a7f:Skyrim.esm",
+      "world": null,
+      "pos": [
+        776.2649536132812,
+        -141.60394287109375,
+        0.5329856872558594
+      ]
+    },
     "1aa5e:Skyrim.esm": {
       "name": "Enchanter",
       "role": "Enchanter",
@@ -518,6 +546,20 @@
         693.3634643554688,
         28.15774154663086,
         272.34967041015625
+      ]
+    },
+    "1aa60:Skyrim.esm": {
+      "name": "Woodworker",
+      "role": "Woodworker",
+      "hold": "Hjaalmarch",
+      "bookHold": "morthal",
+      "locationName": "Morthal",
+      "cell": "138cf:Skyrim.esm",
+      "world": null,
+      "pos": [
+        766.6536865234375,
+        -157.17758178710938,
+        272.0
       ]
     },
     "1aa61:Skyrim.esm": {
@@ -546,6 +588,34 @@
         794.4549560546875,
         -143.3380584716797,
         10.95335578918457
+      ]
+    },
+    "1aa65:Skyrim.esm": {
+      "name": "Smith",
+      "role": "Smith",
+      "hold": "Hjaalmarch",
+      "bookHold": "morthal",
+      "locationName": "Morthal",
+      "cell": "138cd:Skyrim.esm",
+      "world": null,
+      "pos": [
+        1011.3145751953125,
+        -188.5603485107422,
+        272.0
+      ]
+    },
+    "1aa6b:Skyrim.esm": {
+      "name": "Tailor",
+      "role": "Tailor",
+      "hold": "Hjaalmarch",
+      "bookHold": "morthal",
+      "locationName": "Morthal",
+      "cell": "138ca:Skyrim.esm",
+      "world": null,
+      "pos": [
+        561.6044921875,
+        -102.49917602539062,
+        272.0
       ]
     },
     "1b115:Skyrim.esm": {
@@ -674,6 +744,20 @@
         3.4332275390625e-05
       ]
     },
+    "1c190:Skyrim.esm": {
+      "name": "Woodworker",
+      "role": "Woodworker",
+      "hold": "Winterhold",
+      "bookHold": "winterhold",
+      "locationName": "Winterhold",
+      "cell": "13812:Skyrim.esm",
+      "world": null,
+      "pos": [
+        -1342.5081787109375,
+        -84.75286865234375,
+        -3.814697265625e-06
+      ]
+    },
     "1c1aa:Skyrim.esm": {
       "name": "Alchemist",
       "role": "Alchemist",
@@ -700,34 +784,6 @@
         1944.821533203125,
         696.4560546875,
         7.62939453125e-06
-      ]
-    },
-    "31efc3:Riften Expansion.esp": {
-      "name": "Tailor",
-      "role": "Tailor",
-      "hold": "the Rift",
-      "bookHold": "riften",
-      "locationName": "Riften",
-      "cell": "cc3f6:Riften Expansion.esp",
-      "world": null,
-      "pos": [
-        -273.2473449707031,
-        -81.94912719726562,
-        63.99998474121094
-      ]
-    },
-    "33a2:JKs Skyrim.esp": {
-      "name": "Woodworker",
-      "role": "Woodworker",
-      "hold": "the Pale",
-      "bookHold": "dawnstar",
-      "locationName": "Dawnstar",
-      "cell": "32b8:JKs Skyrim.esp",
-      "world": null,
-      "pos": [
-        1486.3250732421875,
-        1923.6727294921875,
-        228.70834350585938
       ]
     },
     "3a198:Skyrim.esm": {
@@ -772,74 +828,18 @@
         240.0
       ]
     },
-    "3a22:JKs Skyrim.esp": {
-      "name": "Cook",
-      "role": "Cook",
-      "hold": "the Pale",
-      "bookHold": "dawnstar",
-      "locationName": "Dawnstar",
-      "cell": "32b8:JKs Skyrim.esp",
+    "4e0b3:Skyrim.esm": {
+      "name": "Tailor",
+      "role": "Tailor",
+      "hold": "the Rift",
+      "bookHold": "riften",
+      "locationName": "Riften",
+      "cell": "16bd4:Skyrim.esm",
       "world": null,
       "pos": [
-        1204.6116943359375,
-        1890.033203125,
-        228.7083740234375
-      ]
-    },
-    "72c89:North Keep.esp": {
-      "name": "Enchanter",
-      "role": "Enchanter",
-      "hold": "Falkreath",
-      "bookHold": "falkreath",
-      "locationName": "The Estates' Edge",
-      "cell": "3a988:North Keep.esp",
-      "world": null,
-      "pos": [
-        224.81382751464844,
-        -550.4144287109375,
-        15.826522827148438
-      ]
-    },
-    "b4a3:Populated Cities Towns Villages Legendary.esp": {
-      "name": "Woodworker",
-      "role": "Woodworker",
-      "hold": "Winterhold",
-      "bookHold": "winterhold",
-      "locationName": "Winterhold",
-      "cell": "13814:Skyrim.esm",
-      "world": null,
-      "pos": [
-        2143.7470703125,
-        154.48138427734375,
-        9.1552734375e-05
-      ]
-    },
-    "b818d:Arena - Markarth Side.esp": {
-      "name": "Woodworker",
-      "role": "Woodworker",
-      "hold": "Hjaalmarch",
-      "bookHold": "morthal",
-      "locationName": "Markarth Side",
-      "cell": "5c591:Arena - Markarth Side.esp",
-      "world": null,
-      "pos": [
-        -237.17320251464844,
-        -167.08517456054688,
-        261.5469055175781
-      ]
-    },
-    "e24:JKs Skyrim.esp": {
-      "name": "Smith",
-      "role": "Smith",
-      "hold": "Hjaalmarch",
-      "bookHold": "morthal",
-      "locationName": "Morthal",
-      "cell": "93be:Skyrim.esm",
-      "world": "3c:Skyrim.esm",
-      "pos": [
-        -37173.703125,
-        64145.35546875,
-        -13940.6337890625
+        126.46509552001953,
+        396.2760009765625,
+        64.0
       ]
     }
   }

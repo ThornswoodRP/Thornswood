@@ -31,6 +31,9 @@ $script = Join-Path $repo 'scripts\deploy\Deploy-DevGamemode.ps1'
 # The counting function Deploy-DevGamemode sends up with the block (#2011).
 . (Join-Path $repo 'scripts\deploy\ServerOrder.ps1')
 $script:fullIndexDef = 'function Get-ThornswoodFullIndex {' + "`n" + (Get-Command Get-ThornswoodFullIndex).Definition + "`n}"
+# And where a new character starts, sent up with it: the creation cellar.
+$script:startDef = 'function Get-ThornswoodCreationStart {' + "`n" + (Get-Command Get-ThornswoodCreationStart).Definition + "`n}`n" +
+                   'function Test-ThornswoodCreationStart {' + "`n" + (Get-Command Test-ThornswoodCreationStart).Definition + "`n}"
 $live = Join-Path $repo 'scripts\deploy\Deploy-Gamemode.ps1'
 $liveServer = Join-Path $repo 'scripts\deploy\Deploy-Server.ps1'
 
@@ -75,6 +78,7 @@ function Run-Block([string]$value, $settings) {
     $orderWire = ''
     $remotePlugins = 'C:/nowhere'
     $fullIndexDef = $script:fullIndexDef
+    $startDef = $script:startDef
     $lightDef = ''
     $devRecordLight = $false
     $VoicePort = 7789
@@ -101,7 +105,9 @@ $base = [ordered]@{
     npcAllowCrimeFaction = $true; npcAllowEssential = $true
     # The two reloot settings a right box holds (#4152).
     forbiddenReloot = @('CONT', 'WEAP', 'ARMO', 'AMMO', 'MISC', 'ALCH', 'INGR', 'BOOK', 'SLGM', 'SCRL', 'LIGH', 'KEYM', 'NOTE'); forbiddenBaseContainer = @('CONT')
-    loadOrder = @('C:/p/Skyrim.esm'); maxPlayers = 10
+    loadOrder = @('C:/p/Skyrim.esm', 'C:/p/Thornswood-Content.esp'); maxPlayers = 10
+    # The creation cellar, where a new character starts (ServerOrder.ps1).
+    startPoints = @([ordered]@{ pos = @(1568, -224, 0); worldOrCell = '0x0102A000'; angleZ = 180 })
 }
 
 try {

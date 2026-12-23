@@ -322,7 +322,11 @@ function CertProblem($url, $days) {
 function BotPythons() {
   $svc = Get-CimInstance Win32_Service -Filter "Name = 'ThornswoodBot'" -EA SilentlyContinue
   if (-not $svc -or -not $svc.ProcessId) { return @() }
-  return @(Get-CimInstance Win32_Process -Filter ("Name = 'python.exe' AND ParentProcessId = " + [int]$svc.ProcessId) -EA SilentlyContinue)
+  # Started after the service's program: a parent id outlives its process (#8384).
+  $prog = Get-CimInstance Win32_Process -Filter ("ProcessId = " + [int]$svc.ProcessId) -EA SilentlyContinue
+  if (-not $prog) { return @() }
+  return @(Get-CimInstance Win32_Process -Filter ("Name = 'python.exe' AND ParentProcessId = " + [int]$svc.ProcessId) -EA SilentlyContinue |
+           Where-Object { $_.CreationDate -ge $prog.CreationDate })
 }
 
 function BotAlive() {
@@ -1505,7 +1509,9 @@ function SiteAnswers(`$url) {
 `$bot = `$false
 `$botSvc = Get-CimInstance Win32_Service -Filter "Name = 'ThornswoodBot'" -EA SilentlyContinue
 if (`$botSvc -and `$botSvc.ProcessId) {
-  `$bot = @(Get-CimInstance Win32_Process -Filter ("Name = 'python.exe' AND ParentProcessId = " + [int]`$botSvc.ProcessId) -EA SilentlyContinue).Count -gt 0
+  `$botProg = Get-CimInstance Win32_Process -Filter ("ProcessId = " + [int]`$botSvc.ProcessId) -EA SilentlyContinue
+  `$bot = `$botProg -and @(Get-CimInstance Win32_Process -Filter ("Name = 'python.exe' AND ParentProcessId = " + [int]`$botSvc.ProcessId) -EA SilentlyContinue |
+                         Where-Object { `$_.CreationDate -ge `$botProg.CreationDate }).Count -gt 0
 }
 'caddy     ' + `$(if (SiteAnswers 'https://thornswood.net/') { 'up' } else { 'DOWN' })
 'website   ' + `$(if (Answers 3001) { 'up' } else { 'DOWN' })

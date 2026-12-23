@@ -3,9 +3,10 @@
 // handler. Malformed lengths must never become permanent bans. No network
 // outside this private loopback site, and no real account or Discord action.
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
-const crypto = require('node:crypto'), vm = require('node:vm');
+const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const siteFiles = require('../../tests/site-files');
+const hubPage = require('../../tests/fixtures/hub-page');
 const parent = fs.realpathSync(os.tmpdir()), dir = fs.mkdtempSync(path.join(parent, 'tw5512-'));
 const secret = crypto.randomBytes(32).toString('hex'), key = crypto.randomBytes(24).toString('hex');
 const staff = '222222222222222222', target = '333333333333333333';
@@ -34,21 +35,17 @@ async function request(route, minutes, authorized = true) {
   });
   return { status: response.status, body: await response.json() };
 }
-function hubSubmit(value, missing) {
-  const source = fs.readFileSync(path.join(__dirname, '../public/hub.js'), 'utf8');
-  const from = source.indexOf('function wireLinked()'), to = source.indexOf('function linkedFocus(', from);
-  const attrs = { 'data-act': 'ban', 'data-id': target, 'data-pid': '2002' };
-  const button = { getAttribute: name => attrs[name] || '' };
-  const field = v => ({ value: v, getAttribute: name => name === 'data-id' ? target + ':2002' : null });
-  const calls = [], alerts = [];
-  const page = { querySelectorAll: selector => selector === 'button[data-act]' ? [button] :
-    selector === '.banlen' ? missing ? [] : [field(value)] : selector === '.banwhy' ? [field('fixture reason')] : [] };
-  const context = { el: () => page, S: { linked: [], records: {} }, charName: () => 'Bjorn', alert: text => alerts.push(text),
-    api: (url, options) => { calls.push({ url, body: JSON.parse(options.body) }); return Promise.resolve({ ok: false, json: async () => ({ error: 'fixture refusal' }) }); },
-    siteSaid: answer => answer.error, refresh: async () => {}, drawLinked() {}, linkedFocus() {}, announce() {} };
-  vm.runInNewContext(source.slice(from, to), context);
-  context.wireLinked(); button.onclick();
-  return { calls, alerts };
+async function hubSubmit(value, missing) {
+  const hub = await hubPage({ path: '/linked', data: { linked: [{ id: target, name: 'Bjorn', profiles: [2002] }] },
+    answer: url => url === '/api/staff/ban' ? { status: 400, body: { error: 'fixture refusal' } } : undefined }).ready();
+  hub.press('[data-open="' + target + '"]');
+  hub.press('[data-act="ban"][data-pid="2002"]');
+  hub.type('#boxwhy', 'fixture reason');
+  const length = hub.id('boxlen');
+  if (missing) length.parentNode.removeChild(length); else length.value = value;
+  hub.press('#boxgo');
+  await hub.settle();
+  return { calls: hub.sent('/api/staff/ban'), alerts: [hub.id('boxsaid').textContent] };
 }
 (async () => {
   try {
@@ -88,12 +85,12 @@ function hubSubmit(value, missing) {
       yes(route.name + ' still requires its authenticated caller', (unauthorized.status === 401 || unauthorized.status === 403) && bytes(bansFile) === seed && bytes(logFile) === log);
     }
     for (const value of ['', ' ', '2h', '-60', '0x0', '0.5']) {
-      const result = hubSubmit(value);
+      const result = await hubSubmit(value);
       yes('actual hub submit refuses malformed selection ' + JSON.stringify(value), result.calls.length === 0 && result.alerts.some(text => /length|minute|choose/i.test(text)));
     }
-    yes('actual hub submit refuses a missing length picker', hubSubmit('', true).calls.length === 0);
+    yes('actual hub submit refuses a missing length picker', (await hubSubmit('', true)).calls.length === 0);
     for (const value of ['60', '0']) {
-      const result = hubSubmit(value);
+      const result = await hubSubmit(value);
       yes('actual hub submit sends explicit numeric duration ' + value, result.calls.length === 1 && result.calls[0].body.minutes === Number(value));
     }
   } finally {

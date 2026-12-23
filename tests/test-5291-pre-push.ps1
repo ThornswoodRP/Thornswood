@@ -25,6 +25,14 @@
     5. deleting a branch on the remote checks nothing and goes;
     6. a commit from before Check-Parse.ps1 existed says its parse is not
        checked here, and is pushed when its words hold;
+    7. a commit whose message has a Claude-Session line or session link is
+       not pushed, and the line is named; nor is one with a co-author line
+       naming Claude, even below a clean commit on top of it; a co-author
+       who is a person is pushed;
+    8. a commit the remote already has is not read again: a clean commit on
+       top of one pushed before this check is pushed;
+    9. nor is a commit another remote branch has: a branch that merged main
+       is pushed with only its own commits read;
   and, read from this repository: build.yml parses through Check-Parse.ps1,
   so the hook and the build check read one list; the hook is stored LF and
   executable; and the guide says how a clone turns it on.
@@ -166,6 +174,48 @@ exit 0
     $null = GitOk -C $sr commit -q -m 'before Check-Parse'
     $r = Push @('main')
     Yes "6. a commit with no Check-Parse.ps1 says its parse is not checked here, and is pushed (exit $($r.Code))" ($r.Code -eq 0 -and $r.Text -match 'no scripts/dev/Check-Parse\.ps1, so its parse is not checked here' -and (Remote 'main') -eq (Head))
+    $null = GitOk -C $sr reset -q --hard $good
+    $null = GitOk -C $sr push -q -f origin main
+
+    # 7
+    Add-Content -LiteralPath (Join-Path $sr 'README.md') -Value 'One more line.'
+    $null = GitOk -C $sr add -A
+    $null = GitOk -C $sr commit -q -m "A change`n`nClaude-Session: https://claude.ai/code/session_x"
+    $r = Push @('main')
+    Yes "7. a commit whose message has a Claude-Session line is not pushed (exit $($r.Code))" ($r.Code -ne 0 -and (Remote 'main') -eq $good)
+    Yes '   and the line is named, and the push says the message failed' ($r.Text -match 'a Claude-Session line: Claude-Session: https://claude\.ai/code/session_x' -and $r.Text -match 'commit message FAILED')
+    $null = GitOk -C $sr commit -q --amend -m "A change`n`nCo-Authored-By: Claude Opus <noreply@anthropic.com>"
+    Add-Content -LiteralPath (Join-Path $sr 'README.md') -Value 'And another.'
+    $null = GitOk -C $sr add -A; $null = GitOk -C $sr commit -q -m 'clean on top'
+    $r = Push @('main')
+    Yes "   nor one with a Claude co-author line, under a clean commit on top of it (exit $($r.Code))" ($r.Code -ne 0 -and $r.Text -match 'a co-author line naming Claude' -and (Remote 'main') -eq $good)
+    $r = Push @('HEAD:refs/heads/side')
+    Yes "   nor on a new branch (exit $($r.Code))" ($r.Code -ne 0 -and -not (Remote 'refs/heads/side'))
+    $null = GitOk -C $sr reset -q --hard $good
+    Add-Content -LiteralPath (Join-Path $sr 'README.md') -Value 'With a friend.'
+    $null = GitOk -C $sr add -A
+    $null = GitOk -C $sr commit -q -m "A shared change`n`nCo-authored-by: Djinn <djinn@example.invalid>"
+    $r = Push @('main')
+    Yes "   a co-author who is a person is pushed (exit $($r.Code))" ($r.Code -eq 0 -and $r.Text -match 'commit message passed' -and (Remote 'main') -eq (Head))
+
+    # 8
+    $null = GitOk -C $sr commit -q --allow-empty -m "Old`n`nClaude-Session: https://claude.ai/code/session_old"
+    $null = GitOk -C $sr push -q --no-verify origin main
+    $null = GitOk -C $sr commit -q --allow-empty -m 'clean after it'
+    $r = Push @('main')
+    Yes "8. a commit the remote already has is not read again: the clean one on top is pushed (exit $($r.Code))" ($r.Code -eq 0 -and (Remote 'main') -eq (Head) -and $r.Text -notmatch 'session_old')
+
+    # 9
+    $null = GitOk -C $sr checkout -q -b topic
+    $null = GitOk -C $sr commit -q --allow-empty -m 'topic work'
+    $r = Push @('topic')
+    $null = GitOk -C $sr checkout -q main
+    $null = GitOk -C $sr commit -q --allow-empty -m "Main moved`n`nClaude-Session: https://claude.ai/code/session_main"
+    $null = GitOk -C $sr push -q --no-verify origin main
+    $null = GitOk -C $sr checkout -q topic
+    $null = GitOk -C $sr merge -q --no-edit main
+    $r = Push @('topic')
+    Yes "9. a branch that merged main is pushed, reading only its own commits (exit $($r.Code))" ($r.Code -eq 0 -and (Remote 'topic') -eq (Head) -and $r.Text -notmatch 'session_main')
 } finally {
     Set-Location -LiteralPath $here
     [Environment]::SetEnvironmentVariable('THORNSWOOD_SCRATCH_ROOT', $keep)

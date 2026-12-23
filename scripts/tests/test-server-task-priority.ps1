@@ -248,7 +248,9 @@ try {
             $child = @(Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" |
                        Where-Object { "$($_.CommandLine)" -like "*$mark*" -and "$($_.CommandLine)" -like '*server-log.js*' }) | Select-Object -First 1
             if ($child) {
-                $server = @(Get-CimInstance Win32_Process -Filter ("Name = 'node.exe' AND ParentProcessId = " + [int]$child.ProcessId)) | Select-Object -First 1
+                # A process is the writer's child only when it started after the writer (#8384, #9140).
+                $server = @(Get-CimInstance Win32_Process -Filter ("Name = 'node.exe' AND ParentProcessId = " + [int]$child.ProcessId) |
+                            Where-Object { $_.CreationDate -ge $child.CreationDate }) | Select-Object -First 1
             }
         }
         if (-not $server) {

@@ -86,7 +86,7 @@ yes('B5 nothing marks it !important against the reserved box', !hides.length && 
 
 // ------------------------------------------------------ C. its own size --
 const own = all.filter((r) => !r.media && r.selectors.indexOf('.hero-motion') >= 0).map((r) => r.body).join(';');
-yes('C1 .hero-motion gives it its height (min-height:44px), shown or not', /min-height\s*:\s*44px/.test(own));
+yes('C1 .hero-motion gives it its height (min-height:2.75rem, 44 pixels), shown or not', /min-height\s*:\s*2\.75rem/.test(own));
 const narrow = all.filter((r) => r.media && r.selectors.some((s) => /hero-motion|#bannerMotion/.test(s)));
 yes('C2 no narrow-screen rule changes its box after the fact', narrow.every((r) => !/display|height|visibility/.test(r.body)));
 

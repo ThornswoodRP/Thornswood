@@ -38,8 +38,8 @@
 //      satiate your thirst, any alcohol doesn't do this at all", with Thirst
 //      at 0% and "You have eaten enough" on the screen. This used to key
 //      every version of a record by the plugin it was read out of, so Ale
-//      was three lines: 34c5e:Skyrim.esm reading food (its name is a strings
-//      file number, so no word matched), 34c5e:Update.esm the same, and
+//      was three lines: 34c5e:Skyrim.esm reading food (its name was read as a
+//      strings file number then, so no word matched), 34c5e:Update.esm the same, and
 //      34c5e:Gourmet.esp reading ale. An override keeps the form id of the
 //      plugin that first made the record, so the game reports that ale as
 //      34c5e of Skyrim.esm, the server found the food line, and the drink
@@ -47,6 +47,14 @@
 //      So a record's high byte is read through the plugin's own MAST list,
 //      the way Build-FireTable.js does it, and the version kept is the last
 //      one in the load order, which is the one the game uses.
+//
+//   5. A LOCALISED PLUGIN'S NAMES ARE IN ITS STRINGS FILE. Skyrim's masters
+//      and the free fishing plugin keep a number in FULL, and the text is
+//      read from the plugin's strings file (StringTables.js). Until 22
+//      December the number itself was kept as the name, which nobody saw
+//      while Gourmet.esp named nearly every food over again; the fishing
+//      plugin's 49 foods have no such plugin after them (#9902), and
+//      test-3163 found that a spoiling fish had no name to carry.
 //
 // Read only. It opens the plugins of the build and writes game\data\food.json.
 //
@@ -57,6 +65,7 @@
 const fs = require('fs');
 const path = require('path');
 const { pluginPath, loadedOrder, loadOrderName } = require('./OwnPlugins.js');
+const { isLocalised, stringTable } = require('./StringTables.js');
 const TABLES = require('./GamemodeTables.js');
 const zlib = require('zlib');
 
@@ -146,7 +155,7 @@ function asLoaded(name, order) {
   return name;
 }
 
-function subrecords(rec) {
+function subrecords(rec, names) {
   const got = { EDID: '', FULL: '', value: 0, flags: 0 };
   let k = 0, over = 0;
   while (k + 6 <= rec.length) {
@@ -155,7 +164,9 @@ function subrecords(rec) {
     k += 6;
     if (over > 0) { sz = over; over = 0; }
     if (sub === 'XXXX') { over = rec.readUInt32LE(k); k += sz; continue; }
-    if ((sub === 'EDID' || sub === 'FULL') && sz > 1 && k + sz <= rec.length) {
+    if (sub === 'FULL' && names && sz === 4 && k + sz <= rec.length) {
+      got.FULL = names.get(rec.readUInt32LE(k)) || '';
+    } else if ((sub === 'EDID' || sub === 'FULL') && sz > 1 && k + sz <= rec.length) {
       got[sub] = rec.toString('latin1', k, k + sz - 1);
     }
     // ENIT on an ALCH: value, flags, addiction, chance, sound.
@@ -169,8 +180,9 @@ function subrecords(rec) {
 }
 
 const rows = [];
-// Which plugin the walk is inside, and what it declares as its masters.
-const here = { file: '', masters: [], order: [] };
+// Which plugin the walk is inside, what it declares as its masters, and its
+// strings when it is localised (rule 5).
+const here = { file: '', masters: [], order: [], names: null };
 let scanned = 0;
 let notFood = 0;
 
@@ -209,7 +221,7 @@ function walk(b, start, end) {
         }
       } catch (e) { rec = null; }
       if (rec) {
-        const s = subrecords(rec);
+        const s = subrecords(rec, here.names);
         if (!(s.flags & FOOD_FLAG)) {
           /*
             A POTION IS A LIQUID, which is Patrick on 23 September: "Potions
@@ -266,7 +278,10 @@ for (const file of order) {
   try {
     if (buf.length > 24 && buf.toString('ascii', 0, 4) === 'TES4') { here.masters = mastersOf(buf); }
   } catch (e) { here.masters = []; }
-  try { walk(buf, 0, buf.length); } catch (e) {
+  try {
+    here.names = isLocalised(buf) ? stringTable(DATA, file) : null;
+    walk(buf, 0, buf.length);
+  } catch (e) {
     console.error('FAIL  ' + file + ' would not parse: ' + e.message);
     process.exitCode = 1;
   }

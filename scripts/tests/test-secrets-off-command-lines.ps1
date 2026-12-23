@@ -1,6 +1,11 @@
 <#
   test-secrets-off-command-lines.ps1
 
+  NIGHTLY CLOCK: 450 seconds. The complete 412-script AST scan ran in 191.1
+  seconds on the earlier hosted content shard, and another occupied shard
+  reached the 300-second clock during the same scan (run 50598738956). Give
+  the existing security checks time to complete without skipping any cases.
+
   No script sends a secret to the VPS on a command line (issue #451).
 
       pwsh -NoProfile -File .\scripts\tests\test-secrets-off-command-lines.ps1
@@ -87,6 +92,20 @@ $ValueShapes = @(
 
 $PrimitiveSink = '^(?i)(ssh|scp|ssh\.exe|scp\.exe|plink|plink\.exe|pscp|pscp\.exe|Invoke-Command|Remote)$'
 
+# A test for one kind of node, as a compiled .NET predicate. FindAll asks it
+# of every node under the one searched, and a PowerShell script block there
+# is called once a node: over the repository's 400 scripts that was most of
+# this file's time, which timed out on a busy gate share.
+function NodeTest([type]$kind) {
+    $n = [Linq.Expressions.Expression]::Parameter([System.Management.Automation.Language.Ast], 'n')
+    $body = [Linq.Expressions.Expression]::TypeIs($n, $kind)
+    return [Linq.Expressions.Expression]::Lambda([Func[System.Management.Automation.Language.Ast, bool]], $body, $n).Compile()
+}
+$IsVariable = NodeTest ([System.Management.Automation.Language.VariableExpressionAst])
+$IsAssignment = NodeTest ([System.Management.Automation.Language.AssignmentStatementAst])
+$IsCommand = NodeTest ([System.Management.Automation.Language.CommandAst])
+$IsFunction = NodeTest ([System.Management.Automation.Language.FunctionDefinitionAst])
+
 function NameOf($v) {
     $p = $v.VariablePath
     $n = $p.UnqualifiedPath
@@ -97,34 +116,51 @@ function NameOf($v) {
 # The variables an assignment writes.
 function Targets($assign) {
     $out = @()
-    foreach ($v in @($assign.Left.FindAll({ param($n) $n -is [System.Management.Automation.Language.VariableExpressionAst] }, $true))) { $out += (NameOf $v) }
+    foreach ($v in @($assign.Left.FindAll($IsVariable, $true))) { $out += (NameOf $v) }
     return $out
 }
 
 function RefsIn($ast) {
-    return @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.VariableExpressionAst] }, $true) | ForEach-Object { NameOf $_ })
+    $out = @()
+    foreach ($v in $ast.FindAll($IsVariable, $true)) { $out += (NameOf $v) }
+    return , $out
+}
+
+# What a scope's assignments carry, read off its syntax tree once: each
+# assignment's targets, the names its right side refers to and its text, and
+# every name the scope mentions. Derived asks it again for each parameter of
+# each function and on every pass, and reading the tree each time made this
+# file's scan of the repository take about 145 of its 300 seconds and time
+# out on a busy gate share. Scan empties it for each file.
+$script:Flows = @{}
+function FlowOf($scope) {
+    if ($script:Flows.ContainsKey($scope)) { return $script:Flows[$scope] }
+    $assigns = @(foreach ($a in $scope.FindAll($IsAssignment, $true)) {
+        [pscustomobject]@{ Targets = @(Targets $a); Refs = (RefsIn $a.Right); Text = $a.Right.Extent.Text }
+    })
+    $names = New-Object 'System.Collections.Generic.HashSet[string]'
+    foreach ($v in $scope.FindAll($IsVariable, $true)) { [void]$names.Add((NameOf $v)) }
+    $flow = [pscustomobject]@{ Assigns = $assigns; Names = $names }
+    $script:Flows[$scope] = $flow
+    return $flow
 }
 
 # Names in $scope that hold what $isSeed says, and everything assigned from
 # them, to a fixed point.
 function Derived($scope, [scriptblock]$isSeed, [bool]$useSource) {
+    $flow = FlowOf $scope
     $set = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
-    $assigns = @($scope.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] }, $true))
-    foreach ($a in $assigns) { foreach ($t in (Targets $a)) { if (& $isSeed $t) { [void]$set.Add($t) } } }
-    foreach ($v in @($scope.FindAll({ param($n) $n -is [System.Management.Automation.Language.VariableExpressionAst] }, $true))) {
-        $nm = NameOf $v
-        if (& $isSeed $nm) { [void]$set.Add($nm) }
-    }
+    foreach ($a in $flow.Assigns) { foreach ($t in $a.Targets) { if (& $isSeed $t) { [void]$set.Add($t) } } }
+    foreach ($nm in $flow.Names) { if (& $isSeed $nm) { [void]$set.Add($nm) } }
     $grew = $true
     while ($grew) {
         $grew = $false
-        foreach ($a in $assigns) {
-            $rhs = $a.Right
-            if ($rhs.Extent.Text.Trim() -eq '$null') { continue }
+        foreach ($a in $flow.Assigns) {
+            if ($a.Text.Trim() -eq '$null') { continue }
             $hit = $false
-            if ($useSource -and $rhs.Extent.Text -match $SecretSource) { $hit = $true }
-            if (-not $hit) { foreach ($r in (RefsIn $rhs)) { if ($set.Contains($r)) { $hit = $true; break } } }
-            if ($hit) { foreach ($t in (Targets $a)) { if ($set.Add($t)) { $grew = $true } } }
+            if ($useSource -and $a.Text -match $SecretSource) { $hit = $true }
+            if (-not $hit) { foreach ($r in $a.Refs) { if ($set.Contains($r)) { $hit = $true; break } } }
+            if ($hit) { foreach ($t in $a.Targets) { if ($set.Add($t)) { $grew = $true } } }
         }
     }
     return , $set
@@ -172,9 +208,15 @@ function Arguments($cmd, [string]$name) {
 
 # Every function in the file that is itself a way onto a command line: which
 # of its parameters (by name and by position) get there.
+#
+# What a parameter flows into and the calls in a function's body do not
+# change from one pass to the next, only $known does, so each is worked out
+# once and a pass asks the kept calls again.
 function SinkFunctions($ast) {
-    $fns = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true))
+    $fns = @($ast.FindAll($IsFunction, $true))
     $known = @{}
+    $flows = @{}
+    $calls = @{}
     $grew = $true
     while ($grew) {
         $grew = $false
@@ -187,8 +229,10 @@ function SinkFunctions($ast) {
                 $p = $names[$k]
                 $key = $f.Name + '|' + $p
                 if ($known.ContainsKey($key)) { continue }
-                $set = Derived $f.Body ([scriptblock]::Create("param(`$n) `$n -eq '$p'")) $false
-                foreach ($c in @($f.Body.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true))) {
+                if (-not $flows.ContainsKey($key)) { $flows[$key] = Derived $f.Body ([scriptblock]::Create("param(`$n) `$n -eq '$p'")) $false }
+                if (-not $calls.ContainsKey($f)) { $calls[$f] = @($f.Body.FindAll($IsCommand, $true)) }
+                $set = $flows[$key]
+                foreach ($c in $calls[$f]) {
                     if (Leaks $c $set $known) { $known[$key] = $k; $grew = $true; break }
                 }
             }
@@ -202,7 +246,7 @@ function Leaks($cmd, $set, $known) {
     $name = CallName $cmd
     if (-not $name) { return $false }
     $isPrim = ($name -match $PrimitiveSink) -or ($name -match '^(?i)(Invoke-ThornswoodSecretRemote|Remote\.ps1)$')
-    $fnKeys = @($known.Keys | Where-Object { $_ -like ($name + '|*') })
+    $fnKeys = @(foreach ($key in $known.Keys) { if ($key -like ($name + '|*')) { $key } })
     if (-not $isPrim -and -not $fnKeys.Count) { return $false }
     foreach ($pair in (Arguments $cmd $name)) {
         $label = $pair[0]; $val = $pair[1]
@@ -223,6 +267,7 @@ function Leaks($cmd, $set, $known) {
 
 # Every finding in one file: "file:line  what".
 function Scan([string]$path, [string]$leaf) {
+    $script:Flows = @{}
     $tokens = $null; $errs = $null
     $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errs)
     $found = @()
@@ -231,13 +276,13 @@ function Scan([string]$path, [string]$leaf) {
     $seed = { param($n) ($n -match $SecretName) -or ($extra -contains $n) }.GetNewClosure()
     $set = Derived $ast $seed $true
     $known = SinkFunctions $ast
-    foreach ($c in @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true))) {
+    foreach ($c in @($ast.FindAll($IsCommand, $true))) {
         $name = CallName $c
         if (-not $name) { continue }
         if (Leaks $c $set $known) {
             $found += ('{0}:{1}  a secret reaches the command line of {2}' -f $leaf, $c.Extent.StartLineNumber, $name)
         }
-        $isSink = ($name -match $PrimitiveSink) -or ($name -match '^(?i)(Invoke-ThornswoodSecretRemote|Remote\.ps1)$') -or @($known.Keys | Where-Object { $_ -like ($name + '|*') }).Count
+        $isSink = ($name -match $PrimitiveSink) -or ($name -match '^(?i)(Invoke-ThornswoodSecretRemote|Remote\.ps1)$') -or @(foreach ($key in $known.Keys) { if ($key -like ($name + '|*')) { $key } }).Count
         if ($isSink) {
             foreach ($shape in $ValueShapes) {
                 if ($c.Extent.Text -match $shape) { $found += ('{0}:{1}  a literal that looks like a live secret is on the command line of {2}' -f $leaf, $c.Extent.StartLineNumber, $name) }

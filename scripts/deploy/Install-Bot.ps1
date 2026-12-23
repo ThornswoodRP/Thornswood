@@ -1059,7 +1059,7 @@ if (`$changed -or `$tokenChanged) {
 } else { 'key and token unchanged, the site does not need restarting' }
 "@)
 $payload = $null; $botKey = $null
-$settings | ForEach-Object { Say "  $_" }
+$settings | ForEach-Object { if ("$_" -like 'SITE CONFIG DOES NOT PARSE*') { Say "  $_" 'Red' } else { Say "  $_" } }
 # Before the swap: new code over settings that were not written is a bot whose
 # settings nobody chose (#2711).
 if (@($settings | Where-Object { "$_" -like 'SETTINGS NOT WRITTEN*' }).Count) {
@@ -1184,16 +1184,29 @@ $siteFailed = @()
 if (-not @($settings | Where-Object { "$_" -like 'key and token unchanged*' }).Count) {
   $siteFailed = @(Get-ThornswoodRestartFailed $settings @('site'))
 }
+# A site config that does not parse was left as it is (#6374), so the site
+# has neither the bot's key nor its token and turns the bot away: tickets and
+# role lookups fail. Starting the site again does not help; the file has to
+# parse, so the run ends 1 with a FAILED line naming it.
+$configBad = @($settings | Where-Object { "$_" -like 'SITE CONFIG DOES NOT PARSE*' } | ForEach-Object { 'FAILED    putting the key and the token into the site''s config did not happen. The box said: ' + "$_".Trim() })
 Write-Host ''
-if ($siteFailed.Count -or "$settings" -match 'SITE CONFIG DOES NOT PARSE') {
+if ($configBad.Count) {
+  foreach ($f in $configBad) { Say "  $f" 'Red' }
+  Say 'The site turns the bot away until its config.json parses and holds the' 'Yellow'
+  Say 'key and the token, so tickets and role lookups fail. Fix the file the' 'Yellow'
+  Say 'FAILED line names so it parses, then run this again.' 'Yellow'
+}
+if ($siteFailed.Count) {
   foreach ($f in $siteFailed) { Say "  $f" 'Red' }
   Say 'The site is not running with the new key or token, so tickets and role' 'Yellow'
   Say 'lookups fail until it is. Start it again with:' 'Yellow'
   Say '    .\scripts\deploy\Deploy-Docs.ps1' 'Green'
-} elseif ("$settings" -match 'site restarted') {
-  Say 'The site was restarted, so it has the key and the token the bot has.' 'DarkGray'
-} else {
-  Say 'The key and the token did not change, so the site needs nothing.' 'DarkGray'
+} elseif (-not $configBad.Count) {
+  if ("$settings" -match 'site restarted') {
+    Say 'The site was restarted, so it has the key and the token the bot has.' 'DarkGray'
+  } else {
+    Say 'The key and the token did not change, so the site needs nothing.' 'DarkGray'
+  }
 }
 if ("$settings" -match 'NEW key') {
   Say 'A NEW key: the doors need it too, or both are refused on their next fetch:' 'Yellow'
@@ -1204,5 +1217,6 @@ Write-Host ''
 Say 'Then check the panel channel above, and try joining with another account.' 'DarkGray'
 if ($verdict.Why) { Die $verdict.Why }
 if ($siteFailed.Count) { Die 'The bot is installed, but the site did not restart onto its key and token: the FAILED line above says why.' }
+if ($configBad.Count) { Die 'The bot is installed, but its key and token are not in the site''s config, which does not parse: the FAILED line above names it.' }
 Write-Host ''
 if (-not $NoPause) { [void](Read-Host 'Enter to close') }
