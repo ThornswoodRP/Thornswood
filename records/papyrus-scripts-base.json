@@ -1,0 +1,18 @@
+{
+ "_note": "The base part of the script pack (#4155): the scripts of the archives records/skyrim-files.json pins for this game build, made by scripts/mods/New-ScriptPack.py --base. Audit-PapyrusEvents.py reads it with papyrus-scripts-collection.zip.",
+ "archives": {
+  "Skyrim - Misc.bsa": 14026,
+  "_ResourcePack.bsa": 1,
+  "ccBGSSSE001-Fish.bsa": 182,
+  "ccBGSSSE025-AdvDSGS.bsa": 54,
+  "ccBGSSSE037-Curios.bsa": 1,
+  "ccQDRSSE001-SurvivalMode.bsa": 38
+ },
+ "build": "1.6.1170",
+ "bytes": 11922943,
+ "file": "papyrus-scripts-base.zip",
+ "loose": 0,
+ "part": "base",
+ "scripts": 14302,
+ "sha256": "39cf92b31788b9f82325b19a9bc3bf77bff55bd4a42cfffe10b0a54053b2d66f"
+}
