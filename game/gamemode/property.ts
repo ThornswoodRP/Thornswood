@@ -3998,10 +3998,9 @@
     always was.
 
     WHO IS AN OFFICER OF A HOLD (Patrick, 15 October, #2298 and #2551): that
-    hold's Court, its Guards, its Jarl and its Steward, each a Discord role of
-    that hold ("Whiterun Court", "Guard of Whiterun", "Jarl of Whiterun",
-    "Steward of Whiterun"), read through officeOf. An officer of one hold is
-    anybody at another hold's box (boxOfficer).
+    hold's Court, its Jarl and its Steward, read through officeOf. An officer
+    of one hold is anybody at another hold's box (boxOfficer), and a guard is
+    anybody at every box (Patrick, 21 December, #9817).
 
     Every line here comes from the box's own panel (game/ui/thornswood-box.js)
     and is never typed (Patrick, 4 Oct: no chat commands for what people do).
@@ -4140,15 +4139,15 @@
   }
 
   /*
-    May this person take anything out of this hold's box: its officers.
-    Patrick, 15 October (#2298, #2551): that hold's Court, Guards, Jarl and
-    Steward, each by their Discord role, and only at that hold's box. A
-    Steward is an officer only at their own hold's box.
+    May this person take anything out of this hold's box: its officers,
+    that hold's Court, Jarl and Steward (Patrick, 15 October, #2298, #2551),
+    and only at that hold's box. A guard sees what they put in and what is
+    left for them, like anybody (Patrick, 21 December, #9817).
   */
   function boxOfficer(hold, profileId) {
     var pid = Number(profileId) || 0;
     if (!pid || !hold) { return false; }
-    return isGuard(pid, hold) || isCourtOf(pid, hold) || isStewardOf(pid, hold);
+    return isCourtOf(pid, hold) || isStewardOf(pid, hold);
   }
 
   function boxLog(hold, row) {

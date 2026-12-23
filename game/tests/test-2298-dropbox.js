@@ -6,9 +6,9 @@
 
   #2298, the hold's drop box on the notice board. Patrick, 12 October:
     - Anybody may take back what they put in, rent included (then the rent is
-      owed again); that hold's officers (its Court, its Guards, its Jarl and
-      its Steward, 15 October, #2551) may take anything; anybody else is
-      refused, an officer of another hold included.
+      owed again); that hold's officers (its Court, its Jarl and its
+      Steward, 15 October, #2551) see more of it; anybody else is refused, an
+      officer of another hold included. A guard is anybody (21 December, #9817).
     - A person sees only what they put in, gold too, never the box's total;
       only officers see everything, and only they get Records.
     - Carriage and ferry fares go in as real gold, by themselves.
@@ -265,6 +265,8 @@ yes('  and Riften\'s Steward: a Steward is an officer only at their own hold\'s 
     /not yours to take/.test(r.view.said) && gold(STEWARD_R) === 100);
 r = box(GUARD_W, ['take', String(aliceRow.n), '5']);
 yes('  Whiterun\'s guard cannot take Alice\'s personal gold after rent was reversed', gold(GUARD_W) === 100 && /not yours to take/.test(r.view.said));
+yes('  and their panel is anybody\'s: no officer, no gold but their own, no records',
+    r.view.officer === false && r.view.rows.length === 0 && r.view.allGold === undefined && !r.view.records);
 yes('  and the rent stays as it is: an officer taking it is not Alice taking it back', rentOwed() === 15);
 r = box(STEWARD, ['take', String(aliceRow.n)]);
 yes('  and a steward may take the rest of Alice\'s', gold(STEWARD) === 115 &&
