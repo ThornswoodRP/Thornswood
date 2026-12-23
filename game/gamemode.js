@@ -44254,10 +44254,75 @@ module.exports = {
     5: { urn: { gold: [6, 15], items: [2, 3] }, chest: { gold: [20, 40], items: [5, 7] },
       end: { gold: [100, 250], items: [3, 4], gear: 'high' } }
   };
+  /*
+    WHAT STAFF SET (staff-loot.ts, Staff, World, Themes and loot). The
+    numbers and themes in this file are the ones a server starts with. What
+    an admin changed is kept in dungeon-loot-set.json beside the ledgers and
+    is put into the same tables, so everything that reads them, the door
+    panel too, reads what is set.
+      tiers    a tier's three piles and its two chances, whole
+      themes   a theme's name and the themed goods in it, by its key
+      places   a room's theme, where it is not the catalogue's
+      most     the most gold a chest and a body were ever set to hold. The
+               ledger checks what it kept against these, so a pile that was
+               reserved before a tier was cut is still a pile that was right.
+    A file that cannot be read stops the rewards, as a ledger that cannot be
+    read does: the ledger may hold piles only the file can vouch for.
+  */
+  var KINDS = ['urn', 'chest', 'end'], GOLD_LIMIT = 10000, THINGS_LIMIT = 20;
+  function copyOf(o) { return JSON.parse(JSON.stringify(o)); }
+  function tierNow(t) {
+    var out = { tome: TOME_CHANCE[t], rare: EXCL_CHANCE[t] };
+    KINDS.forEach(function (k) { out[k] = { gold: PILES[t][k].gold.slice(), items: PILES[t][k].items.slice() }; });
+    return out;
+  }
+  function topGold() {
+    var chest = 0, body = 6;   // a body anywhere holds up to 6 (rollBody), a bandit in a dungeon its tier's urn gold (rollDrop)
+    Object.keys(PILES).forEach(function (t) {
+      KINDS.forEach(function (k) { chest = Math.max(chest, PILES[t][k].gold[1]); });
+      body = Math.max(body, PILES[t].urn.gold[1]);
+    });
+    return { chest: chest, body: body };
+  }
+  function span(v, most) { return Array.isArray(v) && v.length === 2 && v.every(function (n) { return Number.isInteger(n) && n >= 0 && n <= most; }) && v[0] <= v[1]; }
+  function odds(n) { return typeof n === 'number' && n >= 0 && n <= 1; }
+  // Why a tier's numbers cannot stand, or ''.
+  function tierWrong(t, row) {
+    if (!row || !KINDS.every(function (k) { return row[k] && span(row[k].gold, GOLD_LIMIT); })) return 'Gold is a whole number from 0 to ' + GOLD_LIMIT + ', the low one first.';
+    if (!KINDS.every(function (k) { return span(row[k].items, THINGS_LIMIT); })) return 'Things are a whole number from 0 to ' + THINGS_LIMIT + ', the low one first.';
+    if (!odds(row.tome) || !odds(row.rare)) return 'A chance is from 0 to 100 percent.';
+    if (row.tome > 0 && !RANK_WEIGHT[t].length) return 'Tier ' + t + ' has no spell tomes to give.';
+    return '';
+  }
+  function useTier(t, row) {
+    KINDS.forEach(function (k) { PILES[t][k].gold = row[k].gold.slice(); PILES[t][k].items = row[k].items.slice(); });
+    TOME_CHANCE[t] = row.tome; EXCL_CHANCE[t] = row.rare;
+  }
+  var START_TIERS = {};
+  Object.keys(PILES).forEach(function (t) { START_TIERS[t] = tierNow(t); });
   // The most gold one pile can hold, which the ledger checks a saved pile against.
   var MOST_GOLD = PILES[TOP_TIER].end.gold[1];
-  // A body: up to 6 gold anywhere (rollBody), a bandit in a dungeon its tier's urn gold (rollDrop).
-  var BODY_MOST_GOLD = PILES[TOP_TIER].urn.gold[1] > 6 ? PILES[TOP_TIER].urn.gold[1] : 6;
+  var BODY_MOST_GOLD = topGold().body;
+  var tuned = { version: 1, tiers: {}, themes: {}, places: {}, most: topGold() }, tunedWrong = '', tunedFile = '';
+  try {
+    tunedFile = require('path').join(String((mp.getServerSettings() || {}).privDir || 'private'), 'dungeon-loot-set.json');
+    var keptSet = null;
+    try { keptSet = require('fs').readFileSync(tunedFile, 'utf8'); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    if (keptSet !== null) {
+      keptSet = JSON.parse(keptSet);
+      var plain = function (o) { return !!o && typeof o === 'object' && !Array.isArray(o); };
+      if (!plain(keptSet) || keptSet.version !== 1 || !plain(keptSet.tiers) || !plain(keptSet.themes) || !plain(keptSet.places) || !plain(keptSet.most) ||
+          !Number.isInteger(keptSet.most.chest) || !Number.isInteger(keptSet.most.body)) throw new Error('it has the wrong shape');
+      Object.keys(keptSet.tiers).forEach(function (t) {
+        var wrong = START_TIERS[t] ? tierWrong(t, keptSet.tiers[t]) : 'there is no tier ' + t;
+        if (wrong) throw new Error(wrong);
+      });
+      Object.keys(keptSet.tiers).forEach(function (t) { useTier(t, keptSet.tiers[t]); });
+      MOST_GOLD = Math.max(keptSet.most.chest, topGold().chest);
+      BODY_MOST_GOLD = Math.max(keptSet.most.body, topGold().body);
+      tuned = keptSet;
+    }
+  } catch (e) { tunedWrong = String(e && e.message || e); }
   /*
     TIER 1 IS FOR GETTING STARTED (#8103). Patrick settled on 6 Dec 2026
     that a character gets a few tier 1 runs and then moves on, and on 10 Dec
@@ -44298,6 +44363,7 @@ module.exports = {
   try {
     var cfgDungeon=mp.getServerSettings();
     if(/^(main|dev)$/i.test(String(cfgDungeon.thornswoodServer || 'main'))) {
+      if(tunedWrong) throw new Error('what staff set for the piles could not be read ('+tunedFile+'): '+tunedWrong);
       storage=createPrivateEconomyLedger(require('fs'),require('path'),cfgDungeon,'dungeon-rewards',[]);
       ledger=storage.load();
       if(!ledger || ledger.version!==1 || !ledger.entries || typeof ledger.entries!=='object' || Array.isArray(ledger.entries))
@@ -45066,9 +45132,86 @@ module.exports = {
   function themeOf(cell) {
     var data = populationData();
     var themes = (data && data.themes) || {};
-    var key = String(cell || '').toLowerCase();
-    var theme = themes[key] || themes[COPY_OF[key] || ''] || 'general';
+    var key = String(cell || '').toLowerCase(), first = COPY_OF[key] || key;
+    var theme = tuned.places[first] || themes[key] || themes[first] || 'general';
     return THEMES.indexOf(theme) >= 0 ? theme : 'general';
+  }
+
+  /*
+    The themes staff set. A good with no themes is in every pile, so only the
+    others can be put in a theme or taken out. An added theme starts with the
+    common goods, and the ten of the catalogue and 'general' always stay.
+  */
+  var START_THEMES = THEMES.slice(), START_GOODS = GOODS.map(function (row) { return row.themes ? row.themes.slice() : null; });
+  // Whether a good began in a theme. A body goes by this, not by what staff
+  // set: it carries what fits its kind, wherever it stands (#8604), and a
+  // theme emptied for its places leaves no body empty (#6715).
+  GOODS.forEach(function (row, i) { row.began = START_GOODS[i]; });
+  function startsIn(row, theme) { return !!row.began && row.began.indexOf(theme) >= 0; }
+  var THEME_NAMES = { general: 'Mixed', bandit: 'Bandit hold', mine: 'Mine', barrow: 'Draugr barrow', falmer: 'Falmer warren', dwemer: 'Dwemer ruin',
+    vampire: 'Vampire lair', warlock: 'Warlock lair', forsworn: 'Forsworn camp', den: 'Animal den', sewer: 'Sewer' };
+  function themesWrong(doc) {
+    var keys = Object.keys(doc.themes), rooms = Object.keys(doc.places);
+    var known = START_THEMES.concat(keys);
+    if (!keys.every(function (k) {
+      var t = doc.themes[k];
+      return /^[a-z0-9]{1,40}$/.test(k) && t && typeof t.name === 'string' && t.name && t.name.length <= 40 && Array.isArray(t.goods) &&
+        t.goods.every(function (d) { return GOODS.some(function (row, i) { return START_GOODS[i] && row.desc === d; }); });
+    })) return 'a theme is wrong';
+    return rooms.every(function (c) { return known.indexOf(doc.places[c]) >= 0; }) ? '' : 'a place has a theme there is not';
+  }
+  function useThemes(doc) {
+    THEMES.length = 0;
+    START_THEMES.concat(Object.keys(doc.themes).filter(function (k) { return START_THEMES.indexOf(k) < 0; })).forEach(function (k) { THEMES.push(k); });
+    GOODS.forEach(function (row, i) {
+      if (!START_GOODS[i]) return;
+      row.themes = THEMES.filter(function (k) { return doc.themes[k] ? doc.themes[k].goods.indexOf(row.desc) >= 0 : START_GOODS[i].indexOf(k) >= 0; });
+    });
+  }
+  if (!tunedWrong) {
+    tunedWrong = themesWrong(tuned);
+    if (tunedWrong) { active = false; console.log('[dungeon] rewards unavailable: what staff set for the themes could not be used (' + tunedFile + '): ' + tunedWrong); }
+    else useThemes(tuned);
+  }
+  /* Every room with a tier, once: a tier's copy goes with the room it copies. */
+  function lootRooms() {
+    var seen = {};
+    Object.keys(CELLS).concat(Object.keys(TIER_ROOMS)).forEach(function (c) { if (!COPY_OF[c] && tierOf(c)) seen[c] = true; });
+    return Object.keys(seen).map(function (c) { return { cell: c, tier: tierOf(c), theme: themeOf(c) }; });
+  }
+  /* What is set now, for the page. */
+  function tuning() {
+    var tiers = {};
+    Object.keys(PILES).forEach(function (t) {
+      tiers[t] = Object.assign(tierNow(t), { gear: PILES[t].end.gear, tomes: RANK_WEIGHT[t].length > 0, changed: !!tuned.tiers[t] });
+    });
+    return { tiers: tiers, wrong: tunedWrong, rooms: lootRooms(),
+      goods: GOODS.filter(function (row, i) { return !!START_GOODS[i]; }).map(function (row) { return { desc: row.desc, name: row.name, tier: row.tier, gear: row.kind === 'gear' }; }),
+      common: GOODS.filter(function (row, i) { return !START_GOODS[i]; }).map(function (row) { return row.name; }),
+      themes: THEMES.map(function (k) {
+        return { key: k, name: (tuned.themes[k] && tuned.themes[k].name) || THEME_NAMES[k], added: START_THEMES.indexOf(k) < 0, changed: !!tuned.themes[k],
+          goods: GOODS.filter(function (row, i) { return START_GOODS[i] && row.themes.indexOf(k) >= 0; }).map(function (row) { return row.desc; }) };
+      }) };
+  }
+  /* change(doc) alters a copy, or answers why not. It is written first and used after, so what is used is always what is kept. */
+  function tune(change) {
+    if (tunedWrong) return 'What was set before could not be read. The server log says why.';
+    var next = copyOf(tuned), why = change(next) || '';
+    Object.keys(next.tiers).forEach(function (t) { why = why || (START_TIERS[t] ? tierWrong(t, next.tiers[t]) : 'There is no such tier.'); });
+    why = why || themesWrong(next);
+    if (why) return why;
+    Object.keys(next.tiers).forEach(function (t) {
+      KINDS.forEach(function (k) { next.most.chest = Math.max(next.most.chest, next.tiers[t][k].gold[1]); });
+      next.most.body = Math.max(next.most.body, next.tiers[t].urn.gold[1]);
+    });
+    try { mp.writeFileWhole(tunedFile, JSON.stringify(next)); } catch (e) {
+      console.log('[dungeon] what staff set could not be written: ' + e);
+      return 'It could not be written, so nothing changed.';
+    }
+    tuned = next;
+    Object.keys(START_TIERS).forEach(function (t) { useTier(t, tuned.tiers[t] || START_TIERS[t]); });
+    useThemes(tuned);
+    return '';
   }
 
   function exclusiveFor(tier) {
@@ -45884,7 +46027,7 @@ module.exports = {
   }
   function fitsBody(row, fit) {
     return fit.also.indexOf(row.desc) >= 0 ||
-      !!fit.theme && Array.isArray(row.themes) && row.themes.indexOf(fit.theme) >= 0;
+      !!fit.theme && startsIn(row, fit.theme);
   }
 
   function supplyExact(tier, kind) {
@@ -46002,7 +46145,7 @@ module.exports = {
   function draugrPile(tier) {
     var rows = GOODS.filter(function (row) {
       return row.kind !== 'gear' && row.tier <= tier && row.desc !== BONE_MEAL &&
-        Array.isArray(row.themes) && row.themes.indexOf('barrow') >= 0;
+        startsIn(row, 'barrow');
     });
     var rest = 0;
     var out = rows.map(function (row) {
@@ -46264,6 +46407,8 @@ module.exports = {
     goodsFor: goodsFor,
     themeOf: themeOf,
     THEMES: THEMES,
+    tuning: tuning,
+    tune: tune,
     exclusiveFor: exclusiveFor,
     tomesFor: tomesFor,
     heldLine: heldLine,
@@ -104413,11 +104558,110 @@ function questItemBlocked(baseId) {
 })();
 // ==== end thornswood staff gifts ====
 
+// ==== thornswood staff loot page ====
+/*
+  THEMES AND LOOT, UNDER STAFF, WORLD: what a dungeon's urns, chests and end
+  chest hold at each tier, which goods a kind of place gives, and which kind
+  each place is. An admin sets them and the next chest that is opened pays by
+  them. dungeon-loot.ts keeps the numbers, checks them and writes them;
+  staff-people.ts carries this page like the others and puts each change in
+  the staff log.
+
+  What an end chest holds for certain (its piece of gear, and a tome or a
+  burial piece) is a rule and not a number, so the page says it and does not
+  change it. The themes and loot tiers of the dungeons staff build themselves
+  are on World, Dungeons.
+*/
+(function () {
+  'use strict';
+  var g = globalThis, ROWS_MOST = 250;
+  var PILES = [['urn', 'an urn'], ['chest', 'a chest'], ['end', 'the end chest']];
+  function own(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
+  function no(why) { return { ok: false, said: why }; }
+  function loot() { return g.__thornswoodDungeonLoot; }
+  function placeName(cell) {
+    var f = g.__thornswoodPlaceName;
+    return (typeof f === 'function' && String(f(cell) || '')) || 'a place with no name';
+  }
+
+  /* What the page shows. pick: {view, theme, find}. Places are sent for the theme that is open, or for what is searched. */
+  function data(pick) {
+    var l = loot(), now = l && l.tuning ? l.tuning() : null;
+    if (!now) { return { error: 'The dungeon loot is not running on this server.' }; }
+    var wrong = now.wrong ? { error: 'What was set before could not be read, so nothing here can be changed. The server log says why.' } : {};
+    if (pick.view !== 'themes') { return Object.assign({ tiers: now.tiers }, wrong); }
+    var count = {}, theme = String(pick.theme || ''), find = String(pick.find || '').toLowerCase().trim();
+    now.rooms.forEach(function (r) { count[r.theme] = (count[r.theme] || 0) + 1; });
+    var rooms = !theme && !find ? [] : now.rooms.filter(function (r) { return !theme || r.theme === theme; })
+      .map(function (r) { return { cell: r.cell, tier: r.tier, theme: r.theme, name: placeName(r.cell) }; })
+      .filter(function (r) { return !find || r.name.toLowerCase().indexOf(find) >= 0; })
+      .sort(function (a, b) { return a.name.localeCompare(b.name) || (a.cell < b.cell ? -1 : 1); });
+    return Object.assign({ themes: now.themes.map(function (t) { return Object.assign({ places: count[t.key] || 0 }, t); }),
+      goods: now.goods, common: now.common, rooms: rooms.slice(0, ROWS_MOST), more: Math.max(0, rooms.length - ROWS_MOST) }, wrong);
+  }
+
+  function themeIn(key) { return loot().tuning().themes.filter(function (t) { return t.key === key; })[0] || null; }
+  /* A theme as it is kept, begun from what it is now. */
+  function kept(doc, t) { return own(doc.themes, t.key) ? doc.themes[t.key] : (doc.themes[t.key] = { name: t.name, goods: t.goods.slice() }); }
+  function tune(change, said, note) {
+    var why = loot().tune(change);
+    return why ? no(why) : { ok: true, said: said, note: typeof note === 'function' ? note() : note };
+  }
+  function span(v) { return v[0] === v[1] ? String(v[0]) : v.join(' to '); }
+  function tierSaid(row) {
+    return PILES.map(function (p) { return p[1] + ' ' + span(row[p[0]].gold) + ' gold and ' + span(row[p[0]].items) + ' things'; }).join(', ') + ', tome ' + Math.round(row.tome * 1000) / 10 + '%, rare ' + Math.round(row.rare * 1000) / 10 + '%';
+  }
+
+  var ACTS = {
+    // {tier, urn: {gold: [low, high], items: [low, high]}, chest, end, tome, rare}, the chances in percent
+    tier: function (a) {
+      var t = String(a.tier), row = { tome: Number(a.tome) / 100, rare: Number(a.rare) / 100 };
+      if (!own(loot().tuning().tiers, t)) { return no('There is no such tier.'); }
+      PILES.forEach(function (p) { row[p[0]] = { gold: (a[p[0]] || {}).gold, items: (a[p[0]] || {}).items }; });
+      return tune(function (doc) { doc.tiers[t] = row; }, 'Tier ' + t + ' is saved. The next chest that is opened pays it.', function () { return 'dungeon loot tier ' + t + ': ' + tierSaid(row); });
+    },
+    tierstart: function (a) {
+      var t = String(a.tier);
+      if (!own(loot().tuning().tiers, t)) { return no('There is no such tier.'); }
+      return tune(function (doc) { delete doc.tiers[t]; }, 'Tier ' + t + ' is back to its first numbers.', 'dungeon loot tier ' + t + ' back to its first numbers');
+    },
+    good: function (a) {
+      var t = themeIn(String(a.theme)), row = loot().tuning().goods.filter(function (r) { return r.desc === a.desc; })[0];
+      if (!t || !row) { return no('There is no such theme or thing.'); }
+      return tune(function (doc) {
+        var k = kept(doc, t);
+        k.goods = k.goods.filter(function (d) { return d !== row.desc; }).concat(a.on ? [row.desc] : []);
+      }, t.name + (a.on ? ' gives ' : ' no longer gives ') + row.name + '.', 'loot theme ' + t.name + (a.on ? ' gives ' : ' no longer gives ') + row.name);
+    },
+    themenew: function (a) {
+      var name = String(a.name || '').replace(/\s+/g, ' ').trim(), key = name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 40), now = loot().tuning().themes;
+      if (!key || name.length > 40) { return no('A theme\'s name is 1 to 40 characters, with a letter or a number in it.'); }
+      if (now.some(function (t) { return t.key === key || t.name.toLowerCase() === name.toLowerCase(); })) { return no('There is a theme called that.'); }
+      return tune(function (doc) { doc.themes[key] = { name: name, goods: [] }; }, name + ' is added. Pick what it gives, then put places in it.', 'new loot theme ' + name);
+    },
+    themegone: function (a) {
+      var t = themeIn(String(a.theme));
+      if (!t) { return no('There is no such theme.'); }
+      if (!t.added && !t.changed) { return no(t.name + ' is as it began.'); }
+      if (t.added && loot().tuning().rooms.some(function (r) { return r.theme === t.key; })) { return no('Put its places in another theme first.'); }
+      return tune(function (doc) { delete doc.themes[t.key]; }, t.added ? t.name + ' is gone.' : t.name + ' gives what it gave at first.', 'loot theme ' + t.name + (t.added ? ' removed' : ' back to its first goods'));
+    },
+    place: function (a) {
+      var t = themeIn(String(a.theme)), cell = String(a.cell || '').toLowerCase();
+      if (!t || !loot().tuning().rooms.some(function (r) { return r.cell === cell; })) { return no('There is no such theme or place.'); }
+      return tune(function (doc) { doc.places[cell] = t.key; }, placeName(cell) + ' is ' + t.name + ' now.', placeName(cell) + ' (' + cell + ') has the loot theme ' + t.name);
+    }
+  };
+  function act(what, a) { return loot() && loot().tune && own(ACTS, what) ? ACTS[what](a) : no('The dungeon loot is not running on this server.'); }
+
+  g.__thornswoodStaffLoot = { data: data, act: act };
+})();
+// ==== end thornswood staff loot page ====
 // ==== thornswood staff people pages ====
 /*
   THE PEOPLE PAGES UNDER STAFF ON THE ESC MENU: Online, Who is down, Claims,
   Doors and rent, Progression, Give back, Contracts, Reports, Record and Trade
-  log, and Notice boards under World. This block sends a page what it shows
+  log, and Notice boards and Themes and loot under World. This block sends a page what it shows
   while somebody has it open, and makes the changes its buttons ask for.
 
   A page asks with /staffpage and one word of JSON, encoded (never typed):
@@ -104441,9 +104685,9 @@ function questItemBlocked(baseId) {
   'use strict';
   var g = globalThis, PROPERTY = 'thornswoodStaffPeople', EVERY_MS = 2000, REPORTS_MS = 10000, ROWS_MOST = 250, TEXT_MOST = 300;
   var PAGES = { online: 'online', down: 'progression', claims: 'claims', rents: 'claims', progression: 'progression', give: 'items',
-                contracts: 'record', reports: 'reports', record: 'record', trades: 'trade', boards: 'world' };
-  // The site hands the trade log to admins alone.
-  var TIER = { trades: 'admin' };
+                contracts: 'record', reports: 'reports', record: 'record', trades: 'trade', boards: 'world', loot: 'world' };
+  // The site hands the trade log to admins alone, and what dungeons pay is an admin's to set.
+  var TIER = { trades: 'admin', loot: 'admin' };
   // On globalThis, so a hot reload keeps the pages people have open.
   var state = g.__thornswoodStaffPeopleState || (g.__thornswoodStaffPeopleState = { open: {}, at: 0 });
 
@@ -104650,6 +104894,7 @@ function questItemBlocked(baseId) {
   }
   var READ = {
     online: onlineData, claims: claimsData, give: give, record: record, boards: boards,
+    loot: function (sub) { return g.__thornswoodStaffLoot.data(sub.pick); },
     down: function (sub) {
       var d = g.__thornswoodStaffDown && g.__thornswoodStaffDown.staffView(sub.pid);
       if (!d) { return { people: [], error: 'The down tools are not running on this server.' }; }
@@ -104800,6 +105045,7 @@ function questItemBlocked(baseId) {
     no: { needs: 'items', run: function (a, me) { return g.__thornswoodStaffGifts.answer(me.pid, me.name, Number(a.id), false); } },
     limit: { needs: 'items', run: function (a, me) { return g.__thornswoodStaffGifts.setLimit(me.pid, me.name, Number(a.n)); } },
     flag: { needs: 'trade', tier: 'admin', did: 'settings', run: function (a) { return g.__thornswoodLedger.setFlagFrom(Number(a.n)); } },
+    loot: { needs: 'world', tier: 'admin', did: 'settings', run: function (a) { return g.__thornswoodStaffLoot.act(String(a.what), a); } },
     post: { needs: 'world', did: 'board post', run: function (a) {
       var r = g.__thornswoodProperty.officePost(text(a.hold, 20), a.from, a.title, a.text, 0);
       return r.ok ? { ok: true, said: 'It is up.', note: r.title + ', ' + r.holds.join(', ') + ', from ' + r.office } : { ok: false, said: r.why };

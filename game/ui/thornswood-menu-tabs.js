@@ -70,7 +70,7 @@
       }
       if (S.character && !S.character.creating && o.staff) {
         var pages = o.pages || [];
-        ['online','down','claims','rents','progression','give','contracts','reports','record','trades','boards'].forEach(function (page) {
+        ['online','down','claims','rents','progression','give','contracts','reports','record','trades','boards','loot'].forEach(function (page) {
           var t = K.STAFF_TABS[page];
           if (pages.indexOf(page) >= 0) out.push({key:t[0],label:t[1],group:'Staff',section:t[2],source:'staff-people',page:page,ready:true});
         });
