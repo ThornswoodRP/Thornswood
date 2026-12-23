@@ -58,6 +58,11 @@ someone else is at it. A step with nothing on that animal says so and
 cannot be pressed: a rabbit has only meat, a spider only what is
 harvested.
 
+Some parts are not on every animal, the way Skyrim gives them: antlers
+on about half of the deer and elk, eggs on some chaurus, and the meat
+and tusks of a Solstheim boar on only a few. The panel marks those parts (sometimes). When a step comes
+up with none of them, it says so, and that step is done for that body.
+
 Three mammoths are not ordinary bodies. The three at Bleakwind Basin
 are dressed only through the
 [mammoth-ground work](../merchant-mammoth-work.md), which the Whiterun
@@ -78,6 +83,12 @@ and it is a different yield and a different wait from dressing a body.
 | Rabbit, gives Raw Rabbit Leg | 2 (`38b0e`, `38b0f`, both Skyrim.esm) | Novice |
 | Charred skeever, gives Cooked Skeever | 1 advanced (`775fe:Skyrim.esm`), 2 expert (`52185`, `52189`, both Skyrim.esm) | The record's own rank |
 | Dead horker in the Skaal village, gives what its record's list holds | 1 (`38a83:Dragonborn.esm`) | Advanced, the rank of a horker body |
+| Spider egg sac in a spider lair, gives Spider Egg | 1 (`3fa7d:Skyrim.esm`) | Novice |
+| Web sac with a meal in it, gives Spider Egg | 1 (`2066a:Skyrim.esm`) | Novice |
+
+The egg sacs and web sacs in spiders' lairs are where Skyrim keeps its
+spider eggs, and no spider carries any (Patrick, 22 December 2026). They
+work like a rack: press E on one.
 
 The wait is the rack's rank, not yours. It is kept on the rack, not
 on you: once a rack is picked, it is picked for every hunter until the

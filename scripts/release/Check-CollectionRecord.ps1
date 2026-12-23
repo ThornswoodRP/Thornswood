@@ -144,7 +144,7 @@ if (-not (Test-Path -LiteralPath $kept -PathType Leaf)) {
         else {
             try { $page = Read-CollectionRecord (Join-Path $Root 'records/collection-page.json') } catch { Fail2 $_.Exception.Message }
             $swaps = Get-CollectionPublishSwaps $r $k $pcs $page
-            $swapsFile = Join-Path ([IO.Path]::GetTempPath()) ('thornswood-swaps-' + [Guid]::NewGuid().ToString('N').Substring(0, 8) + '.json')
+            $swapsFile = & (Join-Path $Here 'Get-ScratchDir.ps1') ('thornswood-swaps-' + [Guid]::NewGuid().ToString('N').Substring(0, 8) + '.json')
             [IO.File]::WriteAllText($swapsFile, (ConvertTo-Json -InputObject @($swaps) -Depth 12), (New-Object Text.UTF8Encoding($false)))
             $node = Get-Command node -ErrorAction SilentlyContinue
             if (-not $node) { Fail2 'node is not on this machine, and published-swaps.js runs the change with the publisher''s nexus-collection.js.' }

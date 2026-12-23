@@ -67,7 +67,14 @@ const DOOR_MINE = 'd6:Skyrim.esm';    // on the road, into the mine
 const MINE_PLACE = {
   name: 'Redbelly Mine', tiers: [1, 2, 3], cells: [MINE],
   waysIn: { [DOOR_MINE]: { room: MINE, pos: [1521.5, -340.5, 217.75], rot: [0, 0, -Math.PI / 2] } },
-  copies: { 2: { first: '200000', cells: { [MINE]: MINE2 } }, 3: { first: '204000', cells: { [MINE]: MINE3 } } }
+  copies: { 2: { first: '200000', cells: { [MINE]: MINE2 } }, 3: { first: '204000', cells: { [MINE]: MINE3 } } },
+  // #8854: who stands in each tier and who guards its end chest.
+  enemies: { 1: ['skeever'], 2: ['spider', 'skeever'], 3: ['spider', 'skeever', 'bandit'] },
+  bosses: { 2: { word: 'a bandit chief' } }
+};
+const MINE_ENEMIES = {
+  bases: { skeever: { word: 'skeevers' }, spider: { word: 'frostbite spiders' }, bandit: { word: 'bandits' } },
+  endChestLock: { 2: 1, 3: 25, 4: 50, 5: 75 }
 };
 // #8107: a crypt whose one tier is 4, which needs 3 or more of a party going in together.
 const CRYPT = 'F1:Skyrim.esm';
@@ -133,6 +140,7 @@ function world(extra) {
         '204000:thornswood-content.esp': 3, 'f1:skyrim.esm': 4 }[desc] || 0;
     },
     TIER_PLACES: [MINE_PLACE],
+    TIER_ENEMIES: MINE_ENEMIES,
     PILES: {
       1: { chest: { gold: [2, 5] }, end: { gold: [5, 10], gear: 'low' } }, 2: { chest: { gold: [3, 6] }, end: { gold: [10, 20], gear: 'low' } },
       3: { chest: { gold: [5, 10] }, end: { gold: [20, 40], gear: 'low' } }, 4: { chest: { gold: [10, 20] }, end: { gold: [50, 100], gear: 'medium' } },
@@ -335,10 +343,15 @@ if (block) {
     const all = W.views(ME);
     return all.length ? all[all.length - 1].v : null;
   };
+  yes('F2b the lowest tier says who stands in it', v.foes === 'Skeevers stand here.');
   const t3 = picked(3);
   yes('F4 picking tier 3 shows its words and who is inside its copy',
       t3.tier === 3 && t3.enemies === api.ENEMIES[3] && /5 to 10 gold and supplies, the end chest 20 to 40 gold/.test(t3.chests) && t3.people === 1);
+  yes('F2c tier 3 says who stands in it, and no boss', t3.foes === 'Frostbite spiders, skeevers and bandits stand here.');
   const t2 = picked(2);
+  yes('F2d tier 2 says who stands in it, who guards its end chest and that chest\'s lock',
+      t2.foes === 'Frostbite spiders and skeevers stand here. A bandit chief guards the end chest. ' +
+        'The end chest has a Novice lock, so bring a lockpick.');
   yes('F4b and tier 2 counts its own copy', t2.tier === 2 && t2.people === 1);
   const said = [];
   W.sets.length = 0;
@@ -523,6 +536,15 @@ if (block) {
   const wrong = ways.filter(function (w) { return lowerDoors[w.door.toLowerCase()] !== w.way.room.toLowerCase() || out[w.door]; });
   yes('C4 every way in of the tier table is a door the door table sends into its room, and asks (' + ways.length +
       ' doors, ' + wrong.length + ' not)', ways.length >= 10 && wrong.length === 0);
+  yes('C4b every tier of a place with a pick says who stands in it, in words the table has, and every boss has a word',
+      tiers.places.filter(function (p) { return p.tiers.length > 1; }).every(function (p) {
+        return p.tiers.every(function (t) {
+          const kinds = (p.enemies || {})[t] || [];
+          const boss = (p.bosses || {})[t];
+          return kinds.length > 0 && kinds.every(function (k) { return !!(tiers.enemies.bases[k] || {}).word; }) &&
+            (!boss || /^(an? |[A-Z][a-z]+$)/.test(boss.word));
+        });
+      }));
   yes('C5 and every tier past a way in\'s lowest has a copy of the room it opens into',
       ways.every(function (w) {
         return w.place.tiers.slice(1).every(function (t) { return !!(w.place.copies[String(t)] || {}).cells[w.way.room]; });
@@ -533,6 +555,7 @@ if (block) {
 {
   const view = { open: true, name: 'Bleak Falls Temple', tier: 2, tierWord: 'Tier 2', of: 5,
     enemies: 'Its enemies have a quarter more health and hit a tenth harder.',
+    foes: 'Draugr and skeletons stand here. A draugr lord guards the end chest.',
     chests: 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.',
     inside: '2 other people are inside now, 1 of them from your party.', people: 2, party: 1, note: '', at: 1 };
   const p = makePage();
@@ -546,7 +569,8 @@ if (block) {
   yes('D2 the server\'s view opens it and says so', api.isOpen() && p.told.indexOf('thornswood-front dungeon:opened') >= 0);
   const all = root ? root.innerHTML : '';
   yes('D3 it says the place, that it is active, and its tier', /Bleak Falls Temple/.test(all) && /This place is active/.test(all) && /Tier 2/.test(all));
-  yes('D4 it says what the tier means and who is inside', /a quarter more health/.test(all) && /12 to 35 gold/.test(all) &&
+  yes('D4 it says who stands there, what the tier means and who is inside',
+      /Draugr and skeletons stand here\. A draugr lord guards the end chest\./.test(all) && /a quarter more health/.test(all) && /12 to 35 gold/.test(all) &&
       /2 other people are inside now, 1 of them from your party\./.test(all));
   yes('D5 two tier marks of five are lit', (all.match(/class="pip on"/g) || []).length === 2 && (all.match(/class="pip( on)?"/g) || []).length === 5);
   const enter = p.doc.querySelector('[data-do="enter"]');
