@@ -105,9 +105,14 @@ WHAT HOLDS A SPOT CLEAR, the same measure as the woodworking benches:
   walls run at any angle to its anchor.
 
   Nothing in the way. No furniture, container, door, activator, plant, item
-  or small static overlaps it (each one's bounds, turned and scaled as it is
-  placed) between 6 and 140 units above its floor, and the nearest is at
-  least 30 units away. Nor the place somebody stands at any other furniture,
+  or small static overlaps it between 6 and 140 units above its floor, and
+  the nearest is at least 30 units away. Each one is what its model draws:
+  every triangle of every shape it shows, placed as the reference is placed,
+  turned and scaled, and cut to those heights (scripts\\dev\\model_shapes.py,
+  #4673: a ceiling piece's bounds run from the floor to 400 units up, and
+  counted as that box it filled a room in the Blue Palace). A model that is
+  not read in --data counts as its bounds, which are never smaller; the run
+  says how many and why. Nor the place somebody stands at any other furniture,
   the way through a door, a woodworking bench the server stands (#516), a
   notice board and its drop box (#2516), or another of these stations. A
   cobweb is not in the way: nobody bumps into one. Larger
@@ -167,6 +172,7 @@ ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import gamemode_source  # noqa: E402
+import model_shapes  # noqa: E402
 import own_plugins  # noqa: E402
 
 sys.path.insert(1, os.path.join(HERE, '..', 'mods'))
@@ -741,18 +747,34 @@ def box_of(outline):
     return (min(xs), min(ys), max(xs), max(ys))
 
 
-def thing(ref, edid, outline, lo, hi, solid, plant=False, rock=False, into=False):
+def thing(ref, edid, outline, lo, hi, solid, plant=False, rock=False, into=False, shape=None):
     """Something near a site. plant: a small plant (a TREE or FLOR under
     PLANT units a side that is not a crop plot). rock: one of Skyrim's rocks
     or cliffs (a static whose mesh is under Landscape). into: a rock too large
-    to be an obstacle, kept only so a salt vein can be set into it."""
+    to be an obstacle, kept only so a salt vein can be set into it. shape:
+    what its model draws, placed (model_shapes.Placed), when it was read;
+    without it the thing is its outline from lo to hi."""
     return dict(ref=ref, edid=edid, outline=outline, box=box_of(outline), lo=lo, hi=hi, solid=solid,
-                plant=plant, rock=rock, into=into)
+                plant=plant, rock=rock, into=into, shape=shape)
 
 
 def turns_of(kind, indoors):
     """The turns a kind is tried in, from its anchor's own angle."""
     return WALL_TURNS if kind.get('wall') and indoors else TURNS
+
+
+def shape_of(world, k, r, model):
+    """Reference k's model placed where r stands (model_shapes.Placed), or
+    None when the world reads no models or this one is not read: it is then
+    counted by its bounds. world.shapes is the Data folder's models
+    (model_shapes.Models), each model read once; world.shaped says, by
+    reference, whether it was."""
+    shapes = getattr(world, 'shapes', None)
+    if shapes is None or not model:
+        return None
+    shape = shapes.get(model)
+    world.__dict__.setdefault('shaped', {})[k] = shape is not None
+    return None if shape is None else model_shapes.Placed(shape, r['pos'], wb.rot3(*r['rot']), r['scale'])
 
 
 def things_round(world, refs, space, cx, cy, radius, skip):
@@ -785,12 +807,20 @@ def things_round(world, refs, space, cx, cy, radius, skip):
                 out.append(thing(world.desc(k), b[1], wb.hull([(c[0], c[1]) for c in cs]), min(zs), max(zs),
                                  False, rock=True, into=True))
             continue
-        cs = wb.corners(r, ob)
-        zs = [c[2] for c in cs]
         name = world.desc(k)
         plant = b[0] in ('TREE', 'FLOR') and r['base'] not in CROPS and side <= PLANT
-        out.append(thing(name, b[1], wb.hull([(c[0], c[1]) for c in cs]), min(zs), max(zs), True,
-                         plant=plant, rock=rock))
+        placed = shape_of(world, k, r, b[5])
+        if placed is not None:
+            # What its model draws (#4673); a model that draws nothing is in
+            # nobody's way, though where its user stands still is.
+            if placed.tris:
+                out.append(thing(name, b[1], wb.hull(placed.points), placed.lo, placed.hi, True,
+                                 plant=plant, rock=rock, shape=placed))
+        else:
+            cs = wb.corners(r, ob)
+            zs = [c[2] for c in cs]
+            out.append(thing(name, b[1], wb.hull([(c[0], c[1]) for c in cs]), min(zs), max(zs), True,
+                             plant=plant, rock=rock))
         if b[0] == 'FURN':
             out.append(thing(name, b[1] + ', where its user stands',
                              wb.rect(r['pos'][0], r['pos'][1], r['rot'][2], wb.FURN_USER),
@@ -858,7 +888,9 @@ class Spot(object):
             if t['into'] or t['hi'] < zlo or t['lo'] > zhi:
                 continue
             for part, (m, mb) in enumerate(zip(mine, boxes)):
-                if not self.ignores(t, part) and overlaps(mb, t) and wb.overlap(m, t['outline']):
+                if self.ignores(t, part) or not overlaps(mb, t):
+                    continue
+                if (t['shape'].touches(m, mb, zlo, zhi) if t.get('shape') else wb.overlap(m, t['outline'])):
                     return 'touches %s (%s)' % (t['edid'], t['ref'])
         return None
 
@@ -949,11 +981,43 @@ class Spot(object):
         return True
 
     def nearest(self, x, y, a, z, ob):
-        best = (1e9, None)
+        """The nearest solid thing to a station at x, y turned a on floor z,
+        and how far: (distance, thing), or (1e9, None) with none. Looked
+        for within MARGIN first, which is all a refused spot needs and far
+        cheaper among models' triangles; the same answer as looking
+        everywhere, which only a spot with nothing that near needs (#4673)."""
+        got = self._nearest(x, y, a, z, ob, MARGIN)
+        return got if got[1] is not None else self._nearest(x, y, a, z, ob, 1e9)
+
+    def _nearest(self, x, y, a, z, ob, bound):
+        best, best_i = (bound, None), None
         x0, y0, x1, y1 = ob[0], ob[1], ob[3], ob[4]
         c, s = math.cos(a), math.sin(a)
-        for t in self.things:
+        # Nothing is nearer the station than it is to the station's upright
+        # box in the world, so the things are looked at nearest that box
+        # first, and none further off than the nearest found so far: a
+        # model's triangles cost far more to measure than an outline's
+        # corners (#4673). Of two as near, the one listed first is named, as
+        # when every thing was looked at in turn.
+        wx = [x + lx * c + ly * s for lx, ly in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+        wy = [y - lx * s + ly * c for lx, ly in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+        bx0, by0, bx1, by1 = min(wx), min(wy), max(wx), max(wy)
+        order = []
+        for i, t in enumerate(self.things):
             if not t['solid'] or self.ignores(t, 0) or t['hi'] < z + CLEAR_BELOW or t['lo'] > z + CLEAR_ABOVE:
+                continue
+            b = t['box']
+            order.append((math.hypot(max(b[0] - bx1, 0, bx0 - b[2]), max(b[1] - by1, 0, by0 - b[3])), i, t))
+        order.sort(key=lambda o: (o[0], o[1]))
+        for low, i, t in order:
+            if low > best[0]:
+                break
+            if t.get('shape'):
+                # The nearest of what its model draws at the heights the
+                # station is measured at (#4673).
+                d = t['shape'].distance(x, y, a, (x0, y0, x1, y1), z + CLEAR_BELOW, z + CLEAR_ABOVE, best[0] + 1e-9)
+                if d is not None and (d < best[0] or (d == best[0] and (best_i is None or i < best_i))):
+                    best, best_i = (d, t), i
                 continue
             for p in t['outline']:
                 dx, dy = p[0] - x, p[1] - y
@@ -961,8 +1025,8 @@ class Spot(object):
                 ex = max(x0 - lx, 0, lx - x1)
                 ey = max(y0 - ly, 0, ly - y1)
                 d = math.hypot(ex, ey)
-                if d < best[0]:
-                    best = (d, t)
+                if d < best[0] or (d == best[0] and (best_i is None or i < best_i)):
+                    best, best_i = (d, t), i
         return best
 
 
@@ -1320,6 +1384,9 @@ def main():
     print('The load order: %d plugins, game\\data\\last-plugin.json\'s; %s read from game\\content for its '
           'station records only' % (len(plugins), CONTENT))
     world = wb.World(plugins)
+    # Each thing near a station is what its model draws, read from the Data
+    # folder's archives and loose meshes (#4673, model_shapes.py).
+    world.shapes = model_shapes.Models(args.data, lo)
 
     bases = {}
     for kind, k in KINDS.items():
@@ -1564,6 +1631,16 @@ def main():
                  '' if row['clear'] else ('; nearest clear spot %s facing %s, %d away' % (nc['pos'], nc['facing'], nc['fromSpot'])
                                           if nc else '; no clear spot within %d' % BOARD['reach'])))
 
+    shaped = world.__dict__.get('shaped', {})
+    by_shape = sum(1 for v in shaped.values() if v)
+    print('')
+    print('%d thing(s) near the stations measured by what their models draw, %d by their bounds, from %d model(s) '
+          'not read here:' % (by_shape, len(shaped) - by_shape, len(world.shapes.unread)))
+    for model, why in sorted(world.shapes.unread.items())[:40]:
+        print('  by its bounds: %s: %s' % (model, why))
+    if len(world.shapes.unread) > 40:
+        print('  and %d more' % (len(world.shapes.unread) - 40))
+
     counts = {}
     for v in rows.values():
         counts[v['kind']] = counts.get(v['kind'], 0) + 1
@@ -1588,7 +1665,9 @@ def main():
                     'roads and streets), and touch no furniture, container, door, item, '
                     'plant or static under %d by %d, nor where anybody stands at other furniture, the way through a '
                     'door, a woodworking bench, a notice board, or another station, from %g to %g units above the '
-                    'floor, with %d units to the nearest solid thing. A kiln stands %d units or more from every '
+                    'floor, with %d units to the nearest solid thing. Each thing is what its model draws, its '
+                    'triangles as the reference places them, or its bounds where the model is not read in the Data '
+                    'folder (model_shapes.py). A kiln stands %d units or more from every '
                     'woodworking bench. A kiln may stand among small plants, and a salt vein is set into rock: '
                     'only its miner\'s place needs the ground (Patrick, B on #2553). The cell and worldspace '
                     'records the plugin carries are Bethesda\'s and '
