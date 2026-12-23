@@ -186,6 +186,7 @@ yes('a name is never anything but letters, digits, dot, dash and underscore',
   hub.win.TextEncoder = TextEncoder; hub.win.Uint8Array = Uint8Array; hub.win.DataView = DataView;
   hub.win.URL = { createObjectURL: (blob) => { kept.push(blob); return 'blob:1'; }, revokeObjectURL() {} };
   await hub.ready();
+  hub.press('[data-person="' + row.who + '"]');
   hub.press('[data-logs="' + row.session + '"]');
   await hub.settle();
   yes('a session\'s logs have a Download zip button', hub.id('logzip').textContent === 'Download zip');
@@ -196,6 +197,28 @@ yes('a name is never anything but letters, digits, dot, dash and underscore',
   yes('  holding every file and the provenance, in a folder named as the zip (' + names.join(', ') + ')',
       names.length === got.length + 1 && names.every((n) => n.indexOf(stem + '/') === 0) && names[names.length - 1] === stem + '/provenance.txt');
   yes('and the popup says so (' + hub.id('logsaid').textContent + ')', hub.id('logsaid').textContent === 'Downloaded 5 files in ' + stem + '.zip.');
+
+  // One log on its own, on each of the three tabs.
+  const one = async (file) => { kept.length = 0; hub.press('[data-file="' + file + '"]'); await hub.settle(); return kept.length === 1 ? String(kept[0].parts[0]) : ''; };
+  const firstLog = Object.keys(d.client)[0];
+  yes('every client log has a Download of its own', hub.all('[data-file]').length === Object.keys(d.client).length);
+  yes('  which saves that log alone, as it was sent', await one(firstLog) === d.client[firstLog] && hub.id('logsaid').textContent === 'Downloaded ' + firstLog + '.');
+  hub.press('[data-logtab="server"]');
+  const srvFile = hub.one('[data-file]').dataset.file;
+  yes('so does the server log (' + srvFile + ')', await one(srvFile) === d.server.join('\n'));
+  hub.press('[data-logtab="chat"]');
+  const chatFile = hub.one('[data-file]').dataset.file;
+  yes('and the chat (' + chatFile + ')', (await one(chatFile)).indexOf(d.chat[0].text) >= 0);
+  hub.press('[data-close]');
+
+  // The same zip from the row, with the popup shut.
+  kept.length = 0;
+  hub.press('[data-zip="' + row.session + '"]');
+  await hub.settle();
+  yes('Download all on the row saves the same zip and says so on the page (' + hub.spoken() + ')', kept.length === 1 && kept[0].type === 'application/zip' &&
+      readZip(Buffer.from(kept[0].parts[0])).map((x) => x.name).join() === names.join() && hub.spoken() === 'Downloaded 5 files in ' + stem + '.zip.');
+  hub.press('[data-logs="' + row.session + '"]');
+  await hub.settle();
   hub.answer = (p) => (p.indexOf('/api/session-logs') === 0 ? 'down' : undefined);
   hub.press('#logzip');
   await hub.settle();

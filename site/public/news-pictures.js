@@ -21,7 +21,12 @@
       '<a href="' + url + '"><img src="' + url + '" alt="' + caption + '" loading="lazy" decoding="async" ' +
       'class="news-picture-image"></a><figcaption>' + caption + '</figcaption></figure>';
   }
-  var api = { parse: parse, valid: valid, html: html };
+  /* Every picture of one note, side by side where there is room. */
+  function list(images) {
+    var shown = (Array.isArray(images) ? images : []).map(html).join('');
+    return shown ? '<div class="news-pictures">' + shown + '</div>' : '';
+  }
+  var api = { parse: parse, valid: valid, html: html, list: list };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.ThornswoodNewsPictures = api;
 }());

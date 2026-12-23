@@ -135,9 +135,18 @@ under `dropPatch` any patch of the old file that has to go with it. A mod the
 collection carries as more than one file can move one of them the same way:
 the files both keep are matched, so the publisher knows which file moves and
 names it (`New-NexusRevision.ps1 -Mod <mod>:<its file id now>`, #9569).
-The publisher gives the moved archive a fresh Vortex reference tag and moves
-its tagged ordering references with it. Keeping the old tag would let Vortex
-accept the old download before it checks the changed file id or hash.
+
+### A fresh tag for every mod that changes
+
+Vortex writes an entry's reference tag on the mod it installs from it, and
+looks for the entry's mod by that tag first. So the publisher gives a mod it
+keeps a new tag, and moves its tagged ordering references with it, whenever
+the revision changes what that mod installs: its file, its file list, its
+installer answers or its patches (#10138). Keeping the tag over a new file
+would let Vortex accept the old download (#6449). Keeping it over a new file
+list leaves two copies with one tag in Vortex, the old one switched off, and
+Vortex then calls the whole collection incomplete although every mod is
+installed and on.
 
 ### Repairing a published reference tag
 

@@ -256,8 +256,57 @@ function Invoke-GitHub([string]$Method, [string]$Path, $Body) {
     catch { throw ("GitHub answered $Method $Path with: " + $_.Exception.Message) }
 }
 
-# Every comment on an issue, oldest first, a page of 100 at a time.
+# The comments and labels of many issues at once, 25 to a question, kept in
+# $script:ReadIssue by issue number and read from there by Get-Comments and
+# Get-Labels. A workflow's token has 1,000 REST calls an hour for the whole
+# repository. Asked one issue at a time, an issue took four of them (comments,
+# labels, the test task, the close), so a Main release carrying the 286 fixes
+# that waited on 23 Dec 2026 needed over 1,100 and would have stopped before
+# the last were closed. GraphQL answers 25 issues in one call and counts apart
+# from those. Each comment is kept in the
+# shape the REST API gives it: a bot's login ends in [bot] there and not here.
+# An issue GitHub does not hand back is not kept, and Get-Comments says so.
+$script:ReadIssue = @{}
+function Read-Issues([int[]]$Numbers) {
+    $owner, $name = $GitHubRepo -split '/', 2
+    $want = @($Numbers | Where-Object { -not $script:ReadIssue.ContainsKey($_) } | Sort-Object -Unique)
+    for ($at = 0; $at -lt $want.Count; $at += 25) {
+        $some = @($want[$at..([Math]::Min($at + 24, $want.Count - 1))])
+        $parts = @($some | ForEach-Object {
+                "i${_}: issue(number: $_) { labels(first: 100) { nodes { name } } comments(first: 100) { pageInfo { hasNextPage } nodes { databaseId body authorAssociation author { login __typename } } } }"
+            })
+        $ask = 'query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ' + ($parts -join ' ') + ' } }'
+        $got = Invoke-GitHub 'POST' 'graphql' @{ query = $ask; variables = @{ owner = $owner; name = $name } }
+        $repo = if ($got.PSObject.Properties['data'] -and $got.data) { $got.data.repository } else { $null }
+        if (-not $repo) {
+            $why = if ($got.PSObject.Properties['errors']) { (@($got.errors) | ForEach-Object { [string]$_.message }) -join '; ' } else { 'no data' }
+            throw "GitHub did not answer for the comments of $($some.Count) issues: $why"
+        }
+        foreach ($n in $some) {
+            $one = if ($repo.PSObject.Properties["i$n"]) { $repo."i$n" } else { $null }
+            if (-not $one) { continue }
+            $cs = @($one.comments.nodes | ForEach-Object {
+                    $login = if (-not $_.author) { '' } elseif ($_.author.__typename -eq 'Bot') { [string]$_.author.login + '[bot]' } else { [string]$_.author.login }
+                    [pscustomobject]@{ id = $_.databaseId; body = [string]$_.body; author_association = [string]$_.authorAssociation; user = [pscustomobject]@{ login = $login } }
+                })
+            $script:ReadIssue[$n] = [pscustomobject]@{
+                Labels   = @($one.labels.nodes | ForEach-Object { [string]$_.name })
+                Comments = $cs
+                More     = [bool]$one.comments.pageInfo.hasNextPage
+            }
+        }
+    }
+}
+function Get-Labels([int]$Number) {
+    if (-not $script:ReadIssue.ContainsKey($Number)) { throw "GitHub handed back nothing for issue $Number" }
+    return $script:ReadIssue[$Number].Labels
+}
+
+# Every comment on an issue, oldest first: what Read-Issues holds, or, for the
+# few with more than 100, a page of 100 at a time.
 function Get-Comments([int]$Number) {
+    if (-not $script:ReadIssue.ContainsKey($Number)) { throw "GitHub handed back nothing for issue $Number" }
+    if (-not $script:ReadIssue[$Number].More) { return $script:ReadIssue[$Number].Comments }
     $all = New-Object System.Collections.Generic.List[object]
     for ($page = 1; ; $page++) {
         $got = @(Invoke-GitHub 'GET' ("repos/$GitHubRepo/issues/$Number/comments?per_page=100&page=$page") $null | ForEach-Object { $_ })
@@ -380,23 +429,26 @@ $offCard = New-Object System.Collections.Generic.List[string]
 $q = [uri]::EscapeDataString(('repo:{0} is:issue is:open in:comments "{1}"' -f $GitHubRepo, 'Done on merge'))
 $cardOf = @{}
 foreach ($it in @($board.items)) { if ($it.kind -eq 'Issue' -and [string]$it.repo -eq $GitHubRepo -and $null -ne $it.number) { $cardOf[[int]$it.number] = [string]$it.status } }
+$others = New-Object System.Collections.Generic.List[int]
 for ($page = 1; $page -le 10; $page++) {
     try { $found = Invoke-GitHub 'GET' ("search/issues?q=$q&per_page=100&page=$page") $null }
     catch { Stop-Here "GitHub's issue search for the merges' done comments did not answer, so nothing was closed: $($_.Exception.Message)" }
     $items = @(if ($found -and $found.PSObject.Properties['items']) { $found.items })
     foreach ($it in $items) {
         if ($it.PSObject.Properties['pull_request'] -and $it.pull_request) { continue }
-        $num = [int]$it.number
-        if ($seen.Contains($num)) { continue }
-        try { $cs = @(Get-Comments $num) }
-        catch { Stop-Here "the comments of #$num could not be read, so nothing was closed: $($_.Exception.Message)" }
-        # Not $robot: PowerShell names are not case sensitive, and $Robot is the bot's login.
-        $merged = @($cs | Where-Object { [string]$_.user.login -eq $Robot -and ([string]$_.body).Contains($Footer) -and ([string]$_.body) -match $MergedLine }) | Select-Object -Last 1
-        if (-not $merged) { continue }
-        [void]$seen.Add($num)
-        $offCard.Add(('#{0} ({1}, pull request #{2})' -f $num, $(if ($cardOf.ContainsKey($num)) { $cardOf[$num] } else { 'not on the board' }), [regex]::Match([string]$merged.body, $MergedLine).Groups[1].Value))
+        if ($seen.Add([int]$it.number)) { $others.Add([int]$it.number) }
     }
     if ($items.Count -lt 100) { break }
+}
+try { Read-Issues (@($done | ForEach-Object { [int]$_.number }) + @($others)) }
+catch { Stop-Here "the issues' comments could not be read, so nothing was closed: $($_.Exception.Message)" }
+foreach ($num in $others) {
+    try { $cs = @(Get-Comments $num) }
+    catch { Stop-Here "the comments of #$num could not be read, so nothing was closed: $($_.Exception.Message)" }
+    # Not $robot: PowerShell names are not case sensitive, and $Robot is the bot's login.
+    $merged = @($cs | Where-Object { [string]$_.user.login -eq $Robot -and ([string]$_.body).Contains($Footer) -and ([string]$_.body) -match $MergedLine }) | Select-Object -Last 1
+    if (-not $merged) { continue }
+    $offCard.Add(('#{0} ({1}, pull request #{2})' -f $num, $(if ($cardOf.ContainsKey($num)) { $cardOf[$num] } else { 'not on the board' }), [regex]::Match([string]$merged.body, $MergedLine).Groups[1].Value))
 }
 if ($offCard.Count) { Say ("  {0} open issue(s) with a merge's done comment whose card is not in Merged or Done" -f $offCard.Count) 'Yellow' }
 
@@ -563,13 +615,7 @@ foreach ($card in $done) {
     # A box step closes on the step's own output, never on the release that
     # carries its merge (#5611, scripts/ops/Box-Step.js): box-step.yml would
     # open it again, and the next Ship close it again.
-    $boxStep = $false
-    try {
-        $issue = Invoke-GitHub 'GET' "repos/$GitHubRepo/issues/$n" $null
-        $labels = if ($issue -and $issue.PSObject.Properties['labels']) { @($issue.labels) } else { @() }
-        $boxStep = @($labels | Where-Object { $_ -and $_.PSObject.Properties['name'] -and [string]$_.name -eq 'box step' }).Count -gt 0
-    }
-    catch { Say "  #${n}: $($_.Exception.Message)" 'Red'; $trouble.Add("#$n"); continue }
+    $boxStep = @(Get-Labels $n) -contains 'box step'
     if ($boxStep -and -not @($comments | Where-Object { ([string]$_.body).TrimStart().StartsWith('Box step output:') }).Count) {
         Say ("  #{0}: stays open, its box step has no output on it yet" -f $n) 'DarkGray'
         $waitBox.Add("#$n"); continue

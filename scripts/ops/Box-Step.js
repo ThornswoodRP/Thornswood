@@ -23,8 +23,9 @@
 //     and no comment
 //     whose first line starts "Box step output:", it opens the issue again
 //     and says why, once for each close.
-//   - each day, and when started by hand: the same for every issue closed in
-//     the last two days, so a close no event reached is caught as well.
+//   - with each close, each day, and when started by hand: the same for every
+//     such issue closed in the last two days, so one run stands for many
+//     closes (box-step.yml) and a close no event reached is caught as well.
 // A comment starting "Box step output:" holds what the step printed: the
 // gate's run, the Deployment's log, the ENDED line. The deploy agent's steps
 // after a deploy (deploy/after) write it by themselves when their step ends
@@ -177,12 +178,19 @@ async function act(o) {
     } else {
       said.push('#' + i.number + ': ' + (has ? 'already labelled' : 'its Done when names no step on the box'));
     }
-  } else if (o.event === 'issues' && p.action === 'closed') {
-    await one(p.issue || {});
-  } else if (o.event === 'schedule' || o.event === 'workflow_dispatch') {
+  } else if ((o.event === 'issues' && p.action === 'closed') || o.event === 'schedule' || o.event === 'workflow_dispatch') {
     const since = new Date(o.now - 2 * 24 * 3600 * 1000).toISOString();
-    for (const i of await o.gh.closedSince(since)) {
-      if (i.closed_at && Date.parse(i.closed_at) < Date.parse(since)) { continue; }
+    const done = new Set();
+    if (o.event === 'issues') { await one(p.issue || {}); done.add((p.issue || {}).number); }
+    const lately = await o.gh.closedSince(since);
+    // An issue a step file names may have no label until its close is read,
+    // so the list by label does not hold it.
+    for (const n of o.steps || []) {
+      if (!done.has(n) && !lately.some(i => i.number === n)) { lately.push(await o.gh.issue(n)); }
+    }
+    for (const i of lately) {
+      if (done.has(i.number) || i.state === 'open' || (i.closed_at && Date.parse(i.closed_at) < Date.parse(since))) { continue; }
+      done.add(i.number);
       await one(i);
     }
     if (!said.length) { said.push('no issue labelled "' + LABEL + '" closed since ' + since); }

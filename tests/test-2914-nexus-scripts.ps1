@@ -94,6 +94,16 @@
   The last two upload the runtime's 1.0.1 and 1.0.2 first, and light makes
   and publishes revision 3, with the scripts themselves.
 
+  THE LAUNCHER'S NUMBER is worked out once in each part (#9873). It comes from the whole
+  history of this checkout, two git calls for each run of a script, and the
+  runs all stand at one commit: 112 runs asked the same question, 224 of the
+  742 programs this harness started (counted 23 Dec 2026), and on a slow
+  Windows machine it was stopped at the gate's 300 s with only the last cases
+  left. The files part's first runs still work it out themselves, one in this
+  process and two in a pwsh of their own, and are held to what
+  LauncherVersion.ps1 says; every other run, and every run of the other two
+  parts, is given it through the stand-in's own setting (Nexus.ps1).
+
   Needs node. The collection part needs 7-Zip and says SKIP without it.
   Everything it writes
   is under its own temp folder, which it removes.
@@ -210,8 +220,15 @@ function Test-CollectionPatchOutput {
     Put $ptJson ('[{"replicate":true,"modId":"47618","fileId":"191234","hashes":[{"path":"FishingInSkyrim.esp","md5":"' + ('1' * 32) + '"}]},' +
         '{"replicate":true,"modId":"192001","fileId":"811029","hashes":[{"path":"Second.esp","md5":"' + ('2' * 32) + '"},{"path":"Thornswood-Content.esp","md5":"' + ('3' * 32) + '"}]},' +
         '{"patch":true,"fileId":"191234","path":"FishingInSkyrim.esp","crc":"0A1B2C3D"},{"patch":true,"fileId":"811029","path":"Second.esp","crc":"DEADBEEF"}]')
-    $said = NodeSaid $js $cj $ptJson $patchCollection $patchPayload
+    $all = @(NodeSaid $js $cj $ptJson $patchCollection $patchPayload)
+    $said = @($all | Select-Object -First 4)
     Yes 'nexus-collection.js gives two entries their file lists, adds a patch to an entry with none and to one that has one, and says each' ($LASTEXITCODE -eq 0 -and (@($said) -join '|') -eq ('A Fishing Mod, ' + $E + "dition`treplicate`tits own installer`t1 file hash|Thornswood Content`treplicate`tits own installer`t2 file hashes|A Fishing Mod, " + $E + "dition`tpatch`t`tFishingInSkyrim.esp CRC-32 0A1B2C3D|Thornswood Content`tpatch`t`tSecond.esp CRC-32 DEADBEEF"))
+    # Their files change, so each gets a fresh reference tag, said after the
+    # swaps, in the revision's order (#10138).
+    $tags = @($all | Where-Object { $_ -match '\tsource\.tag\t' } | ForEach-Object { , ($_ -split "`t") })
+    Yes 'and gives each of the two a fresh reference tag, said last' ($all.Count -eq 6 -and $tags.Count -eq 2 -and
+        $tags[0][0] -ceq 'Thornswood Content' -and $tags[0][2] -ceq 'QXsOYonzPMT' -and $tags[1][0] -ceq ('A Fishing Mod, ' + $E + 'dition') -and $tags[1][2] -ceq 'abcDEF12345' -and
+        @($tags | Where-Object { $_[3] -cmatch '^[A-Za-z0-9_-]{10}$' }).Count -eq 2 -and $tags[0][3] -cne $tags[1][3])
 }
 
 # The code-page regression uses the same fixture and output assertion as the
@@ -257,6 +274,7 @@ $env:THORNSWOOD_NEXUS_STANDIN = $base
 $env:THORNSWOOD_NEXUS_STANDIN_KEY = $KEY
 $env:THORNSWOOD_NEXUS_API_KEY = $null
 $env:THORNSWOOD_NEXUS_STANDIN_SINGLE_MAX = $null
+$env:THORNSWOOD_NEXUS_STANDIN_APP_VERSION = $null
 $env:THORNSWOOD_SCRATCH_ROOT = (Join-Path $T 'scratch')
 $realAppData = $env:LOCALAPPDATA
 $script:nexusCache = Join-Path $T 'nexus-cache'
@@ -426,7 +444,9 @@ $r = Run 'Send-NexusFile.ps1' @('-Mod', '192762', '-Archive', $archive, '-Versio
 $got = @(Since $n0)
 YesR '-WhatIf reads the mod and says the upload and the version it would make' ($r.Code -eq 0 -and $r.Out -match ('POST /v3/uploads\s+\{"size_bytes":300000,"filename":"Thornswood Client Runtime-1\.0\.1\.7z","md5":"' + $md5 + '"\}') -and $r.Out -match 'POST /v3/mod-files/file-runtime/versions' -and $r.Out -match '"archive_existing_file":true' -and $r.Out -match 'which archives 1\.0\.0 \(file id 809366\)') $r
 Yes '-WhatIf sends only reads' ($got.Count -ge 3 -and @(Writes $got).Count -eq 0)
-Yes 'every API request carries the key and both Application headers' (@($got | Where-Object { $_.key -ne 'right' -or -not $_.appName -or $_.appVersion -notmatch '^\d+\.\d+' }).Count -eq 0)
+. (Join-Path $rel 'LauncherVersion.ps1')
+$appVersion = Get-LauncherVersion -RepoDir $repo
+Yes 'every API request carries the key and both Application headers, the version being the launcher''s number' ($appVersion -match '^\d+\.\d+\.\d+$' -and @($got | Where-Object { $_.key -ne 'right' -or -not $_.appName -or $_.appVersion -cne $appVersion }).Count -eq 0)
 $p = RunProcess 'Send-NexusFile.ps1' @('-Mod', '192762', '-Archive', $archive, '-Version', '1.0.1', '-WhatIf')
 YesR 'the same -WhatIf as a pwsh of its own prints the same and ends 0 the same (#7654)' (SameRun $r $p) $p
 
@@ -435,6 +455,15 @@ $r = Run 'Send-NexusFile.ps1' @('-Mod', '192762', '-Archive', $archive, '-Versio
 YesR 'a version Nexus refuses stops before anything is asked' ($r.Code -eq 1 -and $r.Out -match 'not a version Nexus takes' -and (Count) -eq $n0) $r
 $p = RunProcess 'Send-NexusFile.ps1' @('-Mod', '192762', '-Archive', $archive, '-Version', 'one point one!')
 YesR '  and as a pwsh of its own it stops with the same lines and the same code (#7654)' (SameRun $r $p) $p
+
+# From here every run is given the number (THE LAUNCHER'S NUMBER), once it is
+# seen that nothing but a run against the stand-in takes it.
+$env:THORNSWOOD_NEXUS_STANDIN_APP_VERSION = '1.2.3'
+Yes 'against the stand-in a run takes the launcher''s number from the harness (#9873)' ((Get-NexusAppVersion) -ceq '1.2.3')
+$env:THORNSWOOD_NEXUS_STANDIN = $null
+Yes '  and without the stand-in it works the number out itself' ((Get-NexusAppVersion) -ceq $appVersion)
+$env:THORNSWOOD_NEXUS_STANDIN = $base
+$env:THORNSWOOD_NEXUS_STANDIN_APP_VERSION = $appVersion
 $r = Run 'Send-NexusFile.ps1' @('-Mod', '192762', '-Archive', $archive, '-Version', '1.0.0')
 YesR 'a version already on the file stops before any write' ($r.Code -eq 1 -and $r.Out -match 'already on that file, as file id 809366' -and @(Writes @(Since $n0)).Count -eq 0) $r
 $r = Run 'Send-NexusFile.ps1' @('-Mod', '192001', '-File', 'nothing of ours', '-Archive', $archive, '-Version', '1.3', '-WhatIf')
@@ -687,8 +716,8 @@ foreach ($case in @(
 # archive's copy, after the entry's source.
 Test-CollectionPatchOutput
 $o1 = $patchCollection; $o2 = $patchPayload
-& $node.Source -e "(()=>{const fs=require('fs');const m=require(process.argv[4]);const a=JSON.parse(fs.readFileSync(process.argv[1],'utf8')),b=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));const f=b.mods[2],c=b.mods[0];if(Object.keys(f).join()!=='name,version,optional,domainName,source,hashes,patches,author,details,phase'||Object.keys(c).join()!=='name,version,optional,domainName,source,hashes,patches,author,details,phase'){process.exitCode=2;return};if(Object.keys(f.patches).join()!=='FishingInSkyrim.esp'||f.patches['FishingInSkyrim.esp']!=='0A1B2C3D'){process.exitCode=3;return};if(Object.keys(c.patches).join()!=='Thornswood-Content.esp,Second.esp'||c.patches['Second.esp']!=='DEADBEEF'){process.exitCode=4;return};const pay=fs.readFileSync(process.argv[3],'utf8');delete f.patches;delete f.hashes;delete c.hashes;delete c.patches['Second.esp'];process.exitCode=JSON.stringify(a)===JSON.stringify(b)&&pay===JSON.stringify(m.payloadOf(a))?0:1})()" $cj $o1 $o2 $js
-Yes 'hashes goes after the source and patches after hashes as Vortex writes them, the payload does not change, and nothing else does' ($LASTEXITCODE -eq 0)
+& $node.Source -e "(()=>{const fs=require('fs');const m=require(process.argv[4]);const a=JSON.parse(fs.readFileSync(process.argv[1],'utf8')),b=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));const f=b.mods[2],c=b.mods[0];if(Object.keys(f).join()!=='name,version,optional,domainName,source,hashes,patches,author,details,phase'||Object.keys(c).join()!=='name,version,optional,domainName,source,hashes,patches,author,details,phase'){process.exitCode=2;return};if(Object.keys(f.patches).join()!=='FishingInSkyrim.esp'||f.patches['FishingInSkyrim.esp']!=='0A1B2C3D'){process.exitCode=3;return};if(Object.keys(c.patches).join()!=='Thornswood-Content.esp,Second.esp'||c.patches['Second.esp']!=='DEADBEEF'){process.exitCode=4;return};const pay=fs.readFileSync(process.argv[3],'utf8');delete f.patches;delete f.hashes;delete c.hashes;delete c.patches['Second.esp'];if(f.source.tag===a.mods[2].source.tag||c.source.tag===a.mods[0].source.tag){process.exitCode=5;return};f.source.tag=a.mods[2].source.tag;c.source.tag=a.mods[0].source.tag;process.exitCode=JSON.stringify(a)===JSON.stringify(b)&&pay===JSON.stringify(m.payloadOf(a))?0:1})()" $cj $o1 $o2 $js
+Yes 'hashes goes after the source and patches after hashes as Vortex writes them, the payload does not change, and nothing else does but the two fresh tags' ($LASTEXITCODE -eq 0)
 foreach ($case in @(
         @('{"patch":true,"fileId":"811029","path":"thornswood-content.esp","crc":"0A1B2C3D"}', 'a file the entry already patches'),
         @('{"patch":true,"fileId":"5555","path":"x.esp","crc":"0A1B2C3D"}', 'a file no entry installs'),
@@ -827,6 +856,9 @@ foreach ($case in @(
 } else {
 # ---- what the revisions and light parts both start from ------------------------------
 if ("$(& git -C $repo rev-parse --is-shallow-repository 2>$null)".Trim() -eq 'true') { Skip "the collection revision runs, which ask the stand-in Nexus: the launcher's number goes to Nexus as Application-Version on every request, and this is a shallow checkout, which cannot work that number out (LauncherVersion.ps1, #5297)"; Done }
+# The launcher's number, once for every run below (THE LAUNCHER'S NUMBER).
+. (Join-Path $rel 'LauncherVersion.ps1')
+$env:THORNSWOOD_NEXUS_STANDIN_APP_VERSION = Get-LauncherVersion -RepoDir $repo
 if (-not $sz) { Skip 'the collection revision runs: 7-Zip is not on this machine'; Done }
 $baseArchive = Join-Path $T 'vortex\collection_7essxf_2_2026-10-03T17-33-45Z.7z'
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $baseArchive) | Out-Null
@@ -1202,8 +1234,8 @@ $r = Run 'New-NexusRevision.ps1' @('-From', $ansBase, '-BaseRevision', '3', '-An
 YesR '-Answers gives a kept file its answers as Vortex records them, and writes nothing' ($r.Code -eq 0 -and $r.Out -match 'mod 9141 file 23215 \(Eyes SSE\): 3 plugin\(s\) by FOMOD' -and $r.Out -match 'Eyes SSE, answers: 3 step\(s\), 3 group\(s\) -> 4 step\(s\), 5 group\(s\)' -and $r.Out -match 'which makes revision 4 a draft' -and @(Writes @(Since $n0)).Count -eq 0) $r
 $x4a = Join-Path $T 'unpacked4a'
 & $sz x -y ('-o' + $x4a) $built4 | Out-Null
-& $node.Source -e "const fs=require('fs');const b=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));const i=b.mods.findIndex(m=>m.source.fileId===23215);const e=b.mods[i];const k=Object.keys(e);process.exitCode=JSON.stringify(e.choices)===process.argv[2]&&k.indexOf('choices')===k.indexOf('source')+1&&e.source.tag==='PehjAymmtD'&&i===b.mods.length-1?0:1" (Join-Path $x4a 'collection.json') $vortexForm
-Yes '  the entry keeps its place, its tag and its keys in order, and only its choices change' ($LASTEXITCODE -eq 0)
+& $node.Source -e "const fs=require('fs');const b=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));const i=b.mods.findIndex(m=>m.source.fileId===23215);const e=b.mods[i];const k=Object.keys(e);process.exitCode=JSON.stringify(e.choices)===process.argv[2]&&k.indexOf('choices')===k.indexOf('source')+1&&/^[A-Za-z0-9_-]{10}$/.test(e.source.tag)&&e.source.tag!=='PehjAymmtD'&&i===b.mods.length-1?0:1" (Join-Path $x4a 'collection.json') $vortexForm
+Yes '  the entry keeps its place and its keys in order, and only its choices and its reference tag change (#10138)' ($LASTEXITCODE -eq 0)
 AnswerEyes $eyes2Arc '["Eyes.esp","EyesFull.esp"]'
 $r = Run 'New-NexusRevision.ps1' @('-From', $ansBase, '-BaseRevision', '3', '-Answers', $ansJson, '-WhatIf')
 YesR '  answers that put other plugins in Data than the ones named are refused' ($r.Code -eq 1 -and $r.Out -match 'from the archive only: EyesDG\.esp') $r

@@ -1,0 +1,13 @@
+{
+  "path": "site/public/news-a-holds-court-under-office-with-made-up-c4694eda.webp",
+  "sha256": "c4694edac86a64321b1f7cb1f23abbf889c30f0da59f4cd03ba600bb7a8ed93f",
+  "what": "A hold's court under Office, with made-up names",
+  "published": "The website, Discord news and the launcher's News, as a captioned picture.",
+  "source": "Thornswood's own page, drawn in a browser from its files in this repository, with made-up names on it and no game behind it. Any art on the page is in this register under its own path.",
+  "creator": "Thornswood",
+  "licence": "Thornswood's own work, under the contributor terms in LICENSING.md (#1331).",
+  "attribution": "None needed.",
+  "approved": "Patrick, 23 December 2026: he expected pictures on releases when they help.",
+  "evidence": "docs/NEWS-PICTURES.md, and the pull request that added it.",
+  "status": "ours"
+}

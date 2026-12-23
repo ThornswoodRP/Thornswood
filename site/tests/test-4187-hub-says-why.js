@@ -112,7 +112,7 @@ const LINKED = [{ id: BJORN, name: 'Bjorn', profiles: [] }];
     for (const [reply, want] of [[refused(403, 'admins only'), 'Not saved: Admins only.'], ['down', 'Not saved: Could not reach the site.']]) {
       b = await refusal({ path: '/sessions', data: { sessions: [CRASH] }, route, reply,
         answer: (p) => (/^\/api\/session-logs/.test(p) ? { status: 200, body: { session: 'a1', sent: { who: BJORN, at: 2, bytes: 1 }, client: {}, server: [], chat: [] } } : undefined),
-        press: async (x) => { x.press('[data-logs="a1"]'); await x.settle(); x.press(button); } });
+        press: async (x) => { x.press('[data-person="' + BJORN + '"]'); x.press('[data-logs="a1"]'); await x.settle(); x.press(button); } });
       yes('C6 ' + what + ' names why (' + b.id('logsaid').textContent + ')', b.id('logsaid').textContent === want);
     }
   }

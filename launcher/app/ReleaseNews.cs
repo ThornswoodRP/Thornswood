@@ -192,7 +192,8 @@ namespace Thornswood
         /// <summary>
         /// One Release's body as a note, in the shape Collect-ReleaseNotes.ps1
         /// joins it: the first line is the title, each "- " line after it is
-        /// one line of what changed (later pull requests' headlines among
+        /// one line of what changed (later pull requests' headlines and
+        /// each one's captioned screenshots among
         /// them), and any other line is the note's text. A body with nothing in
         /// it, or the old nothing-to-tell line, is QuietNote. The date is when
         /// the Release was published, in this machine's time.
@@ -204,6 +205,7 @@ namespace Thornswood
             var n = new NewsItem();
             var details = new List<string>();
             var lines = new List<string>();
+            var pictures = new List<NewsPicture>();
             foreach (string raw in text.Replace("\r\n", "\n").Split('\n'))
             {
                 string line = raw.Trim();
@@ -211,14 +213,15 @@ namespace Thornswood
                 bool bullet = line.StartsWith("- ", StringComparison.Ordinal);
                 string said = bullet ? line.Substring(2).Trim() : line;
                 if (said.Length == 0) continue;
-                NewsPicture picture = bullet && n.title.Length > 0 && n.image == null ? NewsPictures.Parse(said) : null;
-                if (picture != null) { n.image = picture; continue; }
+                NewsPicture picture = bullet && n.title.Length > 0 ? NewsPictures.Parse(said) : null;
+                if (picture != null) { if (!pictures.Exists(p => p.Url == picture.Url)) pictures.Add(picture); continue; }
                 if (n.title.Length == 0) n.title = said;
                 else if (bullet) details.Add(said);
                 else lines.Add(said);
             }
             n.body = string.Join("\n", lines);
             n.details = details.Count > 0 ? details.ToArray() : null;
+            n.images = pictures.Count > 0 ? pictures.ToArray() : null;
             n.date = published.HasValue ? published.Value.ToLocalTime().ToString("M-d-yyyy h:mm tt", CultureInfo.InvariantCulture) : "";
             return n;
         }
