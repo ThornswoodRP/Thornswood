@@ -17,6 +17,9 @@
 // minute running out, and what leaving the world does (the connection closed,
 // the main menu, the choice back with the place in line, "/afk out").
 //
+// THE CLOCK IN THE CORNER. The same check with the real page behind it: nothing
+// until five minutes without input, gone at the next one (#10160).
+//
 // THE WINDOW. thornswood-afk.js in a vm with a small stand-in page: the
 // question, the countdown in seconds, the button, Enter.
 //
@@ -37,6 +40,7 @@ const path = require('path');
 const vm = require('vm');
 const MENU_PHASE = require('./fixtures/menu-phase.js');  // setMenuPhase, #4616
 const standInEngine = require('./stand-in-engine');
+const makePage = require('./fixtures/panel-page');
 const CR = String.fromCharCode(13);
 const ROOT = path.join(__dirname, '..');
 function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8').split(CR).join(''); }
@@ -143,10 +147,6 @@ G.update();
 G.pass(14 * MIN + 50000);
 yes('14 minutes and 50 seconds with nothing: no question yet', !G.windowUp() &&
     !G.js.some(function (s) { return /thornswoodAfk\.ask\(60\)/.test(s); }));
-yes('the live idle badge uses the front clock and its initial injection',
-    G.injected.indexOf('thornswood-afk.js') >= 0 && G.js.some(function (s) {
-      return /THORNSWOOD_AFK_IDLE=1000000/.test(s);
-    }));
 G.pass(15000);
 yes('at 15 minutes the window goes up', G.windowUp() && G.injected.indexOf('thornswood-afk.js') >= 0 &&
     G.js.some(function (s) { return /thornswoodAfk\.ask\(60\)/.test(s) && /THORNSWOOD_AFK_ASK=60/.test(s); }));
@@ -164,6 +164,52 @@ G.pass(14 * MIN);
 yes('and the 15 minutes start again from the press', !G.windowUp());
 G.pass(61000);
 yes('15 minutes after the press it asks again', G.windowUp());
+
+// The idle clock in the corner (#9218, #10160): the front's own check driving
+// the real page. Nothing shows before AFK_AWAY_MS without input.
+function corner() {
+  const h = game(), p = makePage(), paints = [];
+  p.win.Date = class extends Date { static now() { return h.now; } };
+  p.win.setInterval = function (fn) { paints.push(fn); return paints.length; };
+  p.win.clearInterval = function (id) { paints[id - 1] = null; };
+  p.run('away', afkPage);
+  let ran = 0;
+  h.sent = function () { return h.js.filter(function (s) { return /THORNSWOOD_AFK_IDLE=[1-9]/.test(s); }).length; };
+  h.shows = function () {
+    while (ran < h.js.length) { p.run('push', h.js[ran++]); }
+    paints.forEach(function (fn) { if (fn) { fn(); } });
+    const b = p.doc.getElementById('ts-afk-idle');
+    return b && b.className.indexOf('gone') < 0 ? b.textContent : '';
+  };
+  h.seen = {};
+  h.watch = function (ms, each) { h.pass(ms, function () { if (each) { each(); } h.seen[h.shows()] = true; }); h.seen[h.shows()] = true; };
+  h.sawOnly = function (what) { return Object.keys(h.seen).join('|') === what; };
+  return h;
+}
+let C = corner();
+C.box.globalThis.__thornswoodInWorld = false; C.watch(5000);
+C.box.globalThis.__thornswoodInWorld = true; C.watch(3000);
+yes('just loaded into the world, the corner shows nothing (#10160)', C.sawOnly(''));
+C.watch(10 * MIN, function () { C.fire('mouseMove'); });
+yes('and nothing in ten minutes of play, with no idle time sent to the page', C.sawOnly('') && C.sent() === 0);
+C.watch(5 * MIN - 1000);
+yes('nor before five minutes without input', C.sawOnly(''));
+C.watch(2000);
+yes('at five minutes the clock appears, counting from the last input (' + C.shows() + ')', /^Idle 5:0[01] \u00b7 AFK$/.test(C.shows()));
+C.now += 60000;
+yes('and runs by itself (' + C.shows() + ')', /^Idle 6:0[01] \u00b7 AFK$/.test(C.shows()));
+C.fire('buttonEvent'); C.pass(500);
+yes('the next key press takes it away', C.shows() === '');
+C.pass(15 * MIN + 1000);
+yes('it is still counting when the question opens', C.windowUp() && /^Idle 15:0/.test(C.shows()));
+C.api.afkStillHere();
+yes('"I am still here" takes it away too', C.shows() === '');
+C.pass(6 * MIN);
+yes('it comes back when they go quiet again', /^Idle 6:0/.test(C.shows()));
+C.box.globalThis.__thornswoodInWorld = false; C.pass(1000);
+yes('leaving the world takes it away', C.shows() === '');
+C.pass(20 * MIN); C.box.globalThis.__thornswoodInWorld = true; C.seen = {}; C.watch(3000);
+yes('and back in after a long time away the corner is empty and nothing is asked', C.sawOnly('') && !C.windowUp() && !C.api.gone);
 
 // Each kind of input keeps the window away.
 function keptAwayBy(what, each) {
@@ -333,7 +379,7 @@ fs.mkdirSync(PRIV, { recursive: true });
 function server(settings) {
   // asking: the profiles whose menus say "/line" every 10 seconds, as the front does while it waits.
   const r = { lines: [], told: [], logged: [], kicked: [], timers: [], online: [], staff: {}, now: 1000000,
-              where: {}, creating: {}, intervals: [], asking: {} };
+              where: {}, creating: {}, intervals: [], asking: {}, conns: 0 };
   const box = {
     console: { log: function () { r.logged.push(Array.prototype.join.call(arguments, ' ')); } },
     Date: Object.assign(function () { return new Date(r.now); }, { now: function () { return r.now; } }),
@@ -358,6 +404,11 @@ function server(settings) {
         if (what === 'angle') { return w.rot.slice(); }
         if (what === 'appearance') { return { name: 'Name' + o.profileId }; }
         return null;
+      },
+      // New for every connection, as the engine's is (#1320).
+      getUserGuid: function (userId) {
+        const o = r.online.filter(function (x) { return x.actorId === ACTOR + userId; })[0];
+        return o ? 'conn' + o.conn : '';
       },
       kick: function (userId) { r.kicked.push(userId); }
     }),
@@ -393,7 +444,7 @@ function server(settings) {
       if (r.now % 5000 === 0) { idleTick.fn(); }
     }
   };
-  r.join = function (pid) { r.online.push({ actorId: ACTOR + pid, profileId: pid }); };
+  r.join = function (pid) { r.online.push({ actorId: ACTOR + pid, profileId: pid, conn: ++r.conns }); };
   r.leave = function (pid) { r.online = r.online.filter(function (o) { return o.profileId !== pid; }); };
   // Long enough for both blocks to have seen everybody once.
   r.fill = function (from, n) { for (let p = 0; p < n; p++) { r.join(from + p); } r.pass(5000); };
@@ -507,6 +558,16 @@ yes('a game still in the world 10 seconds after being moved out has its session 
 S.pass(S.seats.outFor + 2000);
 yes('and if it stays after that, it is somebody past the line and is refused like anybody',
     S.saidTo(300).length === 1 && /door: full, refusing profile 300/.test(S.log()));
+
+// Moved out, and back through Join now before the ten seconds are up: the end
+// was for the connection that was moved out, not for the character (#10162).
+S = server(SEATS);
+S.fill(350, 5);
+S.afk(350, 'out'); S.afk(351, 'out'); S.pass(3000);
+S.leave(350); S.pass(1000); S.join(350); S.pass(4000);
+S.runTimers();
+yes('somebody back in the world within ten seconds of being moved out stays in (#10162)', S.kicked.indexOf(350) < 0);
+yes('while one whose game never left has its session ended', S.kicked.indexOf(351) >= 0);
 
 // Moved out when nobody else waits: straight to their turn, with the minute.
 S = server({ thornswoodMostOnline: 25, maxPlayers: 30, privDir: PRIV });

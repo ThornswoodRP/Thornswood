@@ -1894,6 +1894,9 @@
     AFK_ACTIVE_EVERY_MS at most, so the server's own watch (the idle block in
     gamemode.js) knows somebody is there while the character stands still.
 
+    AFTER AFK_AWAY_MS with none, a small clock in the top right corner counts
+    from the last input, and the next input takes it away.
+
     AFTER AFK_MS with none, thornswood-afk.js puts up "Are you still here?"
     with its countdown and the keyboard (the 'afk' claim, so the button can be
     clicked). "I am still here" says "/afk here" and starts the 15 minutes
@@ -1911,6 +1914,7 @@
     again (relogAs).
   */
   const AFK_MS = 15 * 60000;
+  const AFK_AWAY_MS = 5 * 60000;   // idle from here on: the clock in the corner shows
   const AFK_WINDOW_S = 60;
   const AFK_SAMPLE_MS = 500;
   const AFK_ACTIVE_EVERY_MS = 120000;
@@ -1987,8 +1991,10 @@
     T.claimFocus('afk', false);
   }
 
-  // The front owns the idle clock. The browser renders its timestamp locally,
-  // so a still character needs no per-frame bridge messages.
+  // The front owns the idle clock and says when somebody is idle: since is
+  // their last input once that is AFK_AWAY_MS ago, and 0 until then, which
+  // shows nothing (#10160). The browser renders its timestamp locally, so a
+  // still character needs no per-frame bridge messages.
   function afkBadge(since) {
     const now = Date.now();
     if (afkBadgeAt === since && (!since || now - afkBadgeSent < 5000)) { return; }
@@ -2010,7 +2016,7 @@
     log('idle: "I am still here" pressed after', Math.round((Date.now() - afkAskAt) / 1000) + 's');
     afkClose();
     afkLastInput = Date.now();
-    afkBadge(afkLastInput);
+    afkBadge(0);
     afkSince = false;
     afkSaidAt = Date.now();
     tellServer('/afk here');
@@ -2284,7 +2290,7 @@
       afkLastInput = now;
       afkSince = true;
     }
-    afkBadge(afkLastInput);
+    afkBadge(now - afkLastInput >= AFK_AWAY_MS ? afkLastInput : 0);
     if (afkSince && now - afkSaidAt >= AFK_ACTIVE_EVERY_MS) {
       afkSaidAt = now;
       afkSince = false;
