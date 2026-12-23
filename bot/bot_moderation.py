@@ -101,7 +101,7 @@ _MOD_DID = {
     'unbanish': 'ended the banishment of %s',
     'note': 'wrote a note on %s',
     'docsave': 'saved page %s',
-    'inboxdismiss': 'marked inbox report not doing this: %s',
+    'inboxdone': 'marked inbox report %s done',
     'inboxreopen': 'reopened inbox report %s',
     'inboxdelete': 'deleted inbox report %s',
     'uploaddelete': 'deleted upload %s',
