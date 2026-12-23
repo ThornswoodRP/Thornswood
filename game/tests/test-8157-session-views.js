@@ -31,6 +31,7 @@
 */
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const SRC = process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
 const gm = fs.readFileSync(SRC, 'utf8').replace(/\r/g, '');
@@ -61,7 +62,7 @@ const connection = {};  // form id -> { user, guid } while on
 const copy = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 const STANDARD = { profileId: true, appearance: true, pos: true, worldOrCellDesc: true, angle: true };
 
-const mp = {
+const mp = standInEngine({
   makeProperty(name, options) { made[name] = options; },
   get(id, key) {
     if (id === 0 && key === 'onlinePlayers') { return Object.keys(connection).map(Number); }
@@ -85,7 +86,7 @@ const mp = {
   },
   setNamesKnownOnly() { },
   setKnownNames() { }
-};
+});
 // The fork's PartOne: a disconnect forgets the actor's session properties.
 function connect(id, user, guid) { connection[id] = { user, guid }; }
 function disconnect(id) { delete connection[id]; delete session[id]; }
