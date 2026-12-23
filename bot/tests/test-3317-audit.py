@@ -281,7 +281,7 @@ yes('a faction leader on staff is a clash, a Citizen on staff is not',
     len(B.seat_clashes([Member(24, 'a', [named['Lead Support'], named['Thalmor Leader']])])) == 1 and
     B.seat_clashes([Member(25, 'b', [named['Dev'], named['Citizen of Whiterun']])]) == [])
 yes('every faction in factions.json has its leader role, every Jarl is a seat',
-    len(B.FACTION_LEADERS) == len(B.FACTIONS) and 'Jarl of Raven Rock' in B.SEATS
+    len(B.FACTION_LEADERS) == len(B.FACTIONS) and 'Councilor of Raven Rock' in B.SEATS
     and 'Free Skyrim Trading Company Leader' in B.SEATS)
 
 # ----------------------------------------------------------- role order --

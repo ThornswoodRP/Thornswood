@@ -44,7 +44,7 @@ const charBlock = slice(gm, '// ==== thornswood character ====', '// ==== end th
 const propCommand = slice(propBlock, HEAD, '\n  }\n');
 const charCommand = slice(charBlock, HEAD, '\n  }\n');
 const fn = function (name) { return slice(propBlock, '  function ' + name + '(', '\n  }\n'); };
-const officeSrc = ['officeCmd', 'officeHoldHere', 'holdHere', 'officeRole', 'officeDoes', 'rolesOfProfile', 'officeAccountOf',
+const officeSrc = ['officeCmd', 'officeHoldHere', 'holdHere', 'officeRole', 'seatTitle', 'officeDoes', 'rolesOfProfile', 'officeAccountOf',
                    'officeHeldBy', 'officesOfProfile', 'holdsOffice', 'isJarlOf', 'jarlClashOf', 'isStaffHere']
   .map(fn);
 yes('the property block\'s command is in the gamemode', propCommand !== null);

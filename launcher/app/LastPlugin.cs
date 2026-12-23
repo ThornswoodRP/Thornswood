@@ -55,7 +55,9 @@ namespace Thornswood
         public sealed class CannotMake : Exception
         {
             public readonly bool NotEnglish;
-            public CannotMake(string why, bool notEnglish) : base(why) { NotEnglish = notEnglish; }
+            /// <summary>The plugin or string table that is missing or is another copy, or null when the recipe itself is what stops it.</summary>
+            public readonly string StoppedBy;
+            public CannotMake(string why, bool notEnglish, string stoppedBy = null) : base(why) { NotEnglish = notEnglish; StoppedBy = stoppedBy; }
         }
 
         /// <summary>One plugin or string table a recipe reads, as it names it.</summary>
@@ -271,19 +273,21 @@ namespace Thornswood
             Source s = h.Sources[i];
             st = open(s);
             if (st == null && s.IsTable && s.Name.IndexOf("_english.", StringComparison.OrdinalIgnoreCase) >= 0)
-                throw new CannotMake(s.Name + " is not on this machine, which is how a Skyrim set to another language than English looks", true);
-            if (st == null) throw Bad(s.Name + " is not on this machine");
+                throw new CannotMake(s.Name + " is not on this machine, which is how a Skyrim set to another language than English looks", true, s.Name);
+            if (st == null) throw NotHeld(s, "is not on this machine");
             got[i] = st;
             long have = st.Length;
             if (have != s.Size)
-                throw Bad(s.Name + " is not the copy the recipe was written for (yours is " + have + " bytes, the recipe's " + s.Size + ")");
+                throw NotHeld(s, "is not the copy the recipe was written for (yours is " + have + " bytes, the recipe's " + s.Size + ")");
             st.Position = 0;
             string sha;
             using (var hash = SHA256.Create()) sha = Hex(hash.ComputeHash(st));
             if (sha != Hex(s.Sha256))
-                throw Bad(s.Name + " is not the copy the recipe was written for (same size, sha256 " + sha + ", not " + Hex(s.Sha256) + ")");
+                throw NotHeld(s, "is not the copy the recipe was written for (same size, sha256 " + sha + ", not " + Hex(s.Sha256) + ")");
             return st;
         }
+
+        static CannotMake NotHeld(Source s, string why) { return new CannotMake(s.Name + " " + why, false, s.Name); }
 
         /// <summary>The data of the record at off, inflated when it is compressed, as last_recipe.record_data reads it.</summary>
         static byte[] RecordData(Stream st, long off, string name)

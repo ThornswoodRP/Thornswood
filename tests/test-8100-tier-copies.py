@@ -662,6 +662,30 @@ class TheWorldspaceRoom(unittest.TestCase):
         rnam = dict(fields(wdata))[b'RNAM']
         self.assertEqual(struct.unpack_from('<I', rnam, 8)[0], 0x520000d)
 
+    def test_a_rune_trap_is_left_out_and_nothing_else_moves(self):
+        # #10157: a placed projectile (PGRE) in this plugin closes the game on
+        # everybody. It stands first of the Chasm's things, so its empty id
+        # shows that the others keep the ones they would have beside it.
+        here = (self.CHASM, self.OPEN_CELL, 9, None, None)
+        files = self.files()
+        files['Skyrim.esm'].append(Entry(b'PGRE', 0x5ff, sub(b'NAME', struct.pack('<I', 0x44)) + sub(b'DATA', b'\x00' * 24), here))
+        files['Skyrim.esm'].append(Entry(b'PHZD', 0x5fe, sub(b'NAME', struct.pack('<I', 0x44)) + sub(b'DATA', b'\x00' * 24), here))
+        with mock.patch.object(TheWorldspaceRoom, 'files', lambda _: files):
+            cells, _, _ = self.build()
+            placed = [(k[0], k[1]) for _, kids in cells for k in kids]
+            for x in self.worlds:
+                if x[0] == 'copy':
+                    placed += [(k[0], k[1]) for c in x[2] for k in c[2]]
+            self.assertEqual({t for _, t in placed} & set(DC.PROJECTILES), set())
+            got = dict(placed)
+            self.assertEqual(got[0x5200007], b'PHZD')     # 0x5fe
+            self.assertNotIn(0x5200008, got)              # 0x5ff, the rune's own id, empty
+            self.assertEqual(got[0x5200009], b'REFR')     # 0x600
+            files['Skyrim.esm'].append(Entry(b'REFR', 0x652, sub(b'NAME', struct.pack('<I', 0x44))
+                                             + sub(b'XESP', struct.pack('<II', 0x5ff, 0)), here))
+            with self.assertRaisesRegex(ValueError, 'names 5ff, a placed projectile'):
+                self.build()
+
     def test_its_doors_lead_within_the_tier(self):
         cells, _, _ = self.build()
         _, _, wcells = self.copy(0x5204002)

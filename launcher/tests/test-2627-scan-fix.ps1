@@ -590,11 +590,11 @@ namespace Thornswood
             var said = new List<string>();
             int moved = Verify.PutInServerOrder(cfg, Into(said));
             bool why = false;
-            foreach (string m in said) if (m.IndexOf("names Hair.esp", StringComparison.Ordinal) >= 0 && m.IndexOf("is not Thornswood's own", StringComparison.Ordinal) >= 0 && Clean(m)) why = true;
-            Yes("a plugin of another author the list lacks is not switched on, and the reason says only an update or Vortex can bring it",
+            foreach (string m in said) if (m.IndexOf("names Hair.esp", StringComparison.Ordinal) >= 0 && m.IndexOf("is not Thornswood's own", StringComparison.Ordinal) >= 0 && m.IndexOf("Neither Fix nor Vortex can add it", StringComparison.Ordinal) >= 0 && Clean(m)) why = true;
+            Yes("a plugin of another author the list lacks is not switched on, and the reason says only an update can bring it",
                 moved == 0 && why && Text(Path.Combine(Paths.LocalAD, "plugins.txt")) == list);
             Issue order = Find(Verify.Run(cfg), IssueKind.Plugins, "light position");
-            Yes("Scan's line for it says the same", order != null && order.WhatWill.IndexOf("only an update or Vortex can bring it", StringComparison.Ordinal) >= 0);
+            Yes("Scan's line for it says the same, and does not offer Fix", order != null && !order.Fixable && order.WhatWill.IndexOf("Neither Fix nor Vortex can add it", StringComparison.Ordinal) >= 0);
         }
 
         // ---- 3: no folder of its own (#2403) -------------------------------

@@ -630,7 +630,7 @@ two different servers stitched together.
 | Content Creator | Thornswood's own social media and content |
 | Support | Answers help tickets and playtest applications, and gives Playtester |
 | Clanker | Every bot in the server, shown in a group of its own under staff. A build gives it to each bot, those added later too |
-| Jarl of *hold* | Holds that hold. Ten of them, one each: the nine holds and Raven Rock |
+| Jarl of *hold*, Councilor of Raven Rock | Holds that hold. Ten of them, one each: the nine holds and Raven Rock, which a councilor leads |
 | *Faction* Leader | Leads that faction, one for each of the sixteen |
 | Server Booster | Boosted the server. Discord's own role, never made here |
 | Patreon | Patreon gives and takes it, never made here |
@@ -701,7 +701,11 @@ Jarl, the Court, the Steward and the Guards of each hold from them and
 nothing else. The builder never deletes any of them (KEEP). The running bot
 makes any Jarl or office role that is missing when it starts
 (`ensure_office_roles`), so they exist without a build, which would ask for
-the token at a prompt. In the game the office is held by one character of the
+the token at a prompt. It keeps each one's id in `data\office-roles.json`, so
+one that somebody renamed in Discord is not taken for missing: no second one
+is made, and the staff channel is told once which name the game reads. A new
+name goes in the plan, with the old one in `ROLE_WAS`: a build renames the
+role, and takes off an empty one left under the old name. In the game the office is held by one character of the
 account: the one named there, or the one its holder chooses on the Office page
 of the Esc menu.
 
@@ -719,7 +723,7 @@ Staff ending a claim or setting or taking off the rent at a building's door
 `test-2551-hold-offices.py` holds the roles and the staff channel's lines, and
 `test-role-panels-down.py` the old buttons coming down.
 
-Twenty hold roles, a Jarl and a Citizen role for each of the nine holds and
+Twenty hold roles, a seat and a Citizen role for each of the nine holds and
 Raven Rock, sounds like a lot for a small server. Discord only shows a
 hoisted group in the member list when somebody in it is online, so the empty
 ones stay invisible until they are not.

@@ -44,7 +44,9 @@ character on the account is ordinary.
   later is held again only when somebody chooses the character.
 
 - **The Jarl** of a hold holds its "Jarl of <Hold>" role, which staff
-  give. Nobody takes the office or picks a hold in the game. A hold has
+  give. Raven Rock is led by a councilor, so its role is "Councilor of
+  Raven Rock", and the game, the site and the Discord call it that. All
+  that is said here of a Jarl is true of the Councilor. Nobody takes the office or picks a hold in the game. A hold has
   one Jarl: if two accounts hold the same hold's Jarl role, neither acts
   as Jarl until staff take it from all but one, and staff are told which
   accounts, in the staff channel.
@@ -75,12 +77,18 @@ nothing is typed. See
 [Property](property.md) and [Notice boards](noticeboards.md).
 
 The roles are made for the nine holds of Skyrim and for Raven Rock
-(Patrick, 16 October): "Jarl of Raven Rock", "Raven Rock Court", "Steward
-of Raven Rock" and "Guard of Raven Rock". Raven Rock is a hold like the nine
+(Patrick, 16 October): "Councilor of Raven Rock" (The Infamous
+Storyteller, 23 December), "Raven Rock Court", "Steward of Raven Rock" and
+"Guard of Raven Rock". Raven Rock is a hold like the nine
 in Discord too (#3317): it has a "Citizen of Raven Rock" role and a category
 of its own, with its announcements, town, court and guard channels
 ([Discord](discord.md#raven-rock)). Its board, its drop box and its jail
 answer to them like any hold's.
+
+The roles are read by their exact names, so one renamed in Discord alone
+gives its office to nobody. The bot remembers each role by its id: it does
+not make a second one beside a renamed role, and it tells staff the name
+the game reads.
 
 The [Merchant's Guild](merchants-guild.md) is the merchant NPCs.
 It has no joinable roll or factor appointment for people.

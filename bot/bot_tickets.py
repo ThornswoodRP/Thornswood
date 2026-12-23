@@ -21,7 +21,7 @@ from bot_core import (FACTION_REFUSED, FACTION_THREAD_FAILED, STAFF_IDS,
     _int_env, _pushes, _role_hit, _who_hits, as_typed, client, desk_of, log,
     log_channel, push_async, thread_block, ticket_channel, ticket_pull_roles,
     ticket_pull_tokens, tree)
-from bot_holds import OFFICE_TOWNS
+from bot_holds import OFFICE_TOWNS, jarl_role, seat_title
 
 
 # 'Apply to play' is not here on purpose. Patrick, 28 Sep: "we are in alpha so
@@ -71,7 +71,7 @@ def ticket_priority(kind, who):
 ROLE_FOR = {
     'playtest':   'Playtester',
     'highking':   'High King',
-    'jarl':       'Jarl of the hold named below',
+    'jarl':       'The seat of the hold named below',
     'faction':    'Faction Lead of the faction named below',
     'gamemaster': 'Gamemaster',
     'loremaster': 'Loremaster',
@@ -333,10 +333,6 @@ HIGH_KING = 'High King'
 def faction_leader_role(faction):
     """The leader role of a named faction: "Thalmor Leader"."""
     return FACTION_SHORT.get(faction, faction) + ' Leader'
-
-
-def jarl_role(hold):
-    return 'Jarl of ' + hold
 
 
 def seat_roles():
@@ -636,8 +632,8 @@ class TicketModal(discord.ui.Modal):
                 out = ('**CHECK THIS ONE.** The hold they picked is not on '
                        'the list.\n\n') + out
             elif self.kind == 'jarl' and not seat_is_open(guild, jarl_role(hold)):
-                out = ('**CHECK THIS ONE.** The hold they picked has a Jarl '
-                       'now.\n\n') + out
+                out = ('**CHECK THIS ONE.** The hold they picked has a %s '
+                       'now.\n\n' % seat_title(hold)) + out
             return out
 
         # Two copies of the same ticket, because the two places that take it
