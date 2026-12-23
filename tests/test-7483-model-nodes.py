@@ -317,6 +317,26 @@ with tempfile.TemporaryDirectory(prefix='tw-7483-') as tmp:
         r.get('base') == ('a.esm', 0x50) and r.get('pos') and tuple(r['pos'][:3]) == (10.0, 20.0, 0.0))
     yes('C1 it says which plugin placed it (%s)' % r.get('placedBy'), r.get('placedBy') == 'A.esm')
 
+    # C5 (#9524): each plugin's own copy, in load order. A.esm places it,
+    # B.esp moves it and starts it off with a parent, C.esp deletes it.
+    moved = R.record(b'REFR', 0x100, [(b'NAME', struct.pack('<I', 0x50)),
+                                      (b'DATA', struct.pack('<6f', 11.0, 21.0, 5.0, 0.0, 0.0, 0.0)),
+                                      (b'XESP', struct.pack('<II', 0x70, 1))], 0x800)
+    cpaths = [paths[0]]
+    for name, body in (('Moves.esp', world_plugin([moved], ['A.esm'])), ('Drops.esp', world_plugin([bare], ['A.esm']))):
+        cpaths.append(os.path.join(tmp, name))
+        with open(cpaths[-1], 'wb') as f:
+            f.write(body)
+    cplugins = [WB.Plugin(p, os.path.basename(p)) for p in cpaths]
+    copies = CR.copies_of(cplugins, {('a.esm', 0x100), ('a.esm', 0x999)})
+    yes('C5 every copy of it, in load order (%s)' % copies.get(('a.esm', 0x100)),
+        copies.get(('a.esm', 0x100)) == [
+            {'by': 'A.esm', 'pos': [10.0, 20.0, 0.0]},
+            {'by': 'Moves.esp', 'pos': [11.0, 21.0, 5.0], 'disabled': True, 'parent': ('a.esm', 0x70), 'opposite': True},
+            {'by': 'Drops.esp', 'pos': None, 'deleted': True}])
+    yes('C5 a reference no plugin carries has no copies (%s)' % copies.get(('a.esm', 0x999)),
+        copies.get(('a.esm', 0x999)) == [])
+
     # C2 (#9508): a locked, owned chest says its lock and its owner.
     chest = R.record(b'REFR', 0x101, [(b'NAME', struct.pack('<I', 0x51)),
                                       (b'DATA', struct.pack('<6f', 12.0, 20.0, 0.0, 0.0, 0.0, 0.0)),
@@ -337,6 +357,23 @@ with tempfile.TemporaryDirectory(prefix='tw-7483-') as tmp:
     out = CR.describe(FakeWorld(), ('c.esm', 0x101), got)
     yes('C2 the printed line names the lock and the owner (%s, %s)' % (out.get('lock'), out.get('owner')),
         out.get('lock') == {'level': 50, 'key': '52:c.esm'} and out.get('owner') == '53:c.esm')
+
+    # C6 (#9523): a door says where it leads, and so does each copy of it.
+    door = R.record(b'REFR', 0x105, [(b'NAME', struct.pack('<I', 0x54)),
+                                     (b'DATA', struct.pack('<6f', 14.0, 20.0, 0.0, 0.0, 0.0, 0.0)),
+                                     (b'XTEL', struct.pack('<I6fI', 0x106, 100.5, -200.25, 30.0, 0.0, 0.0, math.pi / 2, 0))])
+    path = os.path.join(tmp, 'Door.esm')
+    with open(path, 'wb') as f:
+        f.write(world_plugin([door], []))
+    dp = [WB.Plugin(path, 'Door.esm')]
+    got = CR.walk_refs(dp, lambda k, w, r: True).get(('door.esm', 0x105), {})
+    out = CR.describe(FakeWorld(), ('door.esm', 0x105), got)
+    yes('C6 the door says the door it leads to, the spot and the way you face (%s)' % out.get('teleport'),
+        out.get('teleport') == {'door': '106:door.esm', 'to': [100.5, -200.2, 30.0], 'turn': 90.0})
+    dc = CR.copies_of(dp, {('door.esm', 0x105)})[('door.esm', 0x105)]
+    yes('C6 its copy names the same teleport (%s)' % [CR.named(FakeWorld(), c) for c in dc],
+        [CR.named(FakeWorld(), c) for c in dc] == [{'by': 'Door.esm', 'pos': [14.0, 20.0, 0.0],
+                                                    'teleport': {'door': '106:door.esm', 'to': [100.5, -200.2, 30.0]}}])
 
     # C4 (#9928): what works a reference: the two that activate it, its
     # links and the scripts on it, each value as the record has it.

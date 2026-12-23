@@ -105165,19 +105165,21 @@ function createKillContracts(deps) {
       throw new Error('Invalid expanded kill source');
     var first=spec.targets[0],row={id:spec.id,hold:spec.merchant.hold,place:first.locationName,count:spec.count,
       world:first.world||first.cell,refs:[]};
+    // A published job never changes, and it says who to beat and where. How
+    // strong they are, how far they walk and when they come back are the
+    // cast's, read from it here, and change when a place gets a tier (#10092).
     spec.targets.forEach(function(target){
       var matches=deps.population.keep.filter(function(kept){return kept[0]===target.ref;}),kept=matches[0];
       var liveBase=kept && sourceBase(kept,leveledBases,target.base);
       if(typeof target.ref!=='string' || typeof target.species!=='string' || !target.species ||
           own(sources,target.ref) || own(RETIRED_SOURCES,target.ref) || matches.length!==1 || !liveBase || kept[2]!==row.world ||
           (target.world||target.cell)!==row.world || !point(target.pos) ||
-          JSON.stringify(kept[3])!==JSON.stringify(target.pos) || kept[4]!==target.leash || !(target.leash>0) ||
-          kept[5]!==target.returnMinutes || kept[6]!==target.role || !['enemy','animal'].includes(target.role) ||
-          kept[7]!==target.habitat || kept[8]!==target.tier || kept[12]!==target.species ||
-          (target.cap!==undefined && kept[9]!==target.cap) || !!(kept[11]&2)!==!!target.ambush)
+          JSON.stringify(kept[3])!==JSON.stringify(target.pos) || !Number.isFinite(kept[4]) || kept[4]<=0 ||
+          kept[6]!==target.role || !['enemy','animal'].includes(target.role) ||
+          kept[12]!==target.species || !!(kept[11]&2)!==!!target.ambush)
         throw new Error('Expanded kill source disagrees with the kept cast: '+target.ref);
       sources[target.ref]={row:row,base:liveBase,species:target.species,role:target.role,
-        pos:target.pos.slice(),leash:target.leash};row.refs.push(target.ref);if(!row.position)row.position=target.pos.slice();
+        pos:kept[3].slice(),leash:kept[4]};row.refs.push(target.ref);if(!row.position)row.position=target.pos.slice();
     });
     byId[row.id]=row;rows.push(row);
   });
