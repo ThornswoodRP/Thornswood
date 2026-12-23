@@ -1,0 +1,425 @@
+# An urgent fix for Main: the build Main runs plus one fix, and nothing else
+# (#9810; Patrick's B on q-hotfix-path, 21 Dec 2026: "The live build plus the
+# one fix, with your approval, and nothing else goes along").
+#
+#   gh workflow run hotfix.yml --ref main -f fix=<the fix's pull request number>
+#
+# The fix is merged to main first, like any other change, so every later
+# build has it. This takes it to Main ahead of the rest. More than one goes
+# with spaces between. docs/guide/release-to-main.md, "A hotfix", is the guide.
+#
+# WHAT HAPPENS.
+#   make     New-Hotfix.ps1 reads which build Main runs, makes a commit of it
+#            plus the fix (HotfixCommit.ps1), and takes the next build number
+#   content  the box's content build of that commit, which the box makes when
+#            the fix changed what one is made of (THE CONTENT)
+#   checks   every harness of the gate over that commit (THE CHECKS)
+#   release  every part built, signed and attested as merge-release.yml does it
+#            (.github/actions/build-release), and the Release put out
+#   try      the box plays the bot pass on a copy of the live server with
+#            this Release in it (THE TRY)
+# When the box says it passed, promote-on-dev.yml starts promote-main.yml for
+# it, which waits for Patrick's approval on the Main environment like any other
+# build. Nothing here can reach Main without that.
+#
+# WHAT GOES OUT. A Release build-1.3.<n> titled "Hotfix <tag> on <the build
+# Main runs>", whose signed manifest names that build and the fix. The title
+# is what the site, the launcher, the bot and the next merge release tell it
+# by (MergeRelease.ps1, HOTFIXES), and the manifest is what the box and the
+# promotion hold it to. Its launcher package, when the fix changed the launcher
+# or the game files, is main's alone: Dev already runs the fix or a newer
+# build, and its launchers never see a hotfix. The site and the Discord bot
+# run main's newest merges, not Main's build, so a fix to one of those needs no
+# hotfix and gets no Deployment here.
+#
+# THE CONTENT. The commit is on no branch the box builds by itself, so the
+# Deployment to Content names it as a hotfix. The box works it out again from
+# main's own commits before it runs any of it (Build-ContentOnBox.ps1, A
+# HOTFIX), and the build it makes is kept like main's.
+#
+# THE CHECKS. The commit is of no pull request and no merge, so nothing has
+# checked it: all of the gate runs, not a pick. Its harnesses are the live
+# build's, and its workflow files are main's (HotfixCommit.ps1 says why), so
+# the live build's workflow files are laid in the checkout for the run.
+#
+# THE TRY. Dev runs main's builds, with everything merged since, so a Dev
+# Deployment of a hotfix would put Dev back and say nothing about Main. The box
+# makes a copy of the live server instead, puts this Release in it and plays
+# the bot pass there. The live server is not touched and keeps running
+# (docs/DEPLOY-AGENT.md, "A hotfix").
+#
+# ONE AT A TIME, never cancelled. A second one started while this runs waits,
+# and stands on what Main runs when its turn comes.
+name: Hotfix
+run-name: "Hotfix for Main: ${{ inputs.fix }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      fix:
+        description: 'The merged pull request with the fix, by its number (several with spaces between)'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hotfix
+  cancel-in-progress: false
+
+jobs:
+  make:
+    name: Put the fix on the build Main runs
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # The two tags, and drafts in the list of Releases.
+      contents: write
+      deployments: read
+      pull-requests: read
+    outputs:
+      # Not named commit: CodeQL takes a checkout whose ref reads such a name
+      # for a pull request's head (#8380).
+      made: ${{ steps.make.outputs.commit }}
+      tag: ${{ steps.make.outputs.tag }}
+      version: ${{ steps.make.outputs.version }}
+      of: ${{ steps.make.outputs.of }}
+      of_commit: ${{ steps.make.outputs.of_commit }}
+      fixes: ${{ steps.make.outputs.fixes }}
+    steps:
+      # The whole history: the live build's commit and every fix's are in it.
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Make the commit and take its number
+        id: make
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FIX: ${{ inputs.fix }}
+        run: |
+          ./scripts/release/New-Hotfix.ps1 -Fix $env:FIX
+          exit $LASTEXITCODE
+
+  content:
+    name: Find or ask for the box's content build
+    needs: make
+    runs-on: ubuntu-latest
+    # A build is 20 to 45 minutes, and the box may be at another one.
+    timeout-minutes: 150
+    permissions:
+      # A draft Release is listed only to a token that may write Contents.
+      contents: write
+      deployments: write
+    outputs:
+      key: ${{ steps.find.outputs.key }}
+    steps:
+      - name: Check out the hotfix
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.make.outputs.made }}
+          persist-credentials: false
+      - name: Find the build, or ask the box for it
+        id: find
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/release/Get-ContentBuild.ps1 -Server dev -Ask -Hotfix
+      - name: The box built it (the Deployment's status)
+        if: ${{ steps.find.outputs.asked != '' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ steps.find.outputs.asked }}
+        run: |
+          & ./scripts/release/Wait-Deployment.ps1 -Repo $env:GITHUB_REPOSITORY -Id ([long]$env:ID) -Minutes 140
+          exit $LASTEXITCODE
+      # Held to its key, for the checks and the release below.
+      - name: Take the build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/release/Get-ContentBuild.ps1 -Server dev -Take -Hotfix -Keep '${{ runner.temp }}/content-taken'
+      - name: Hand the build to the checks and the release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: content-taken
+          path: |
+            ${{ runner.temp }}/content-taken/content.zip
+            ${{ runner.temp }}/content-taken/content-build.json
+          if-no-files-found: error
+          retention-days: 1
+
+  checks:
+    name: The gate (${{ matrix.shard }} of ${{ strategy.job-total }})
+    needs: [make, content]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+    steps:
+      - name: Check out the hotfix
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.make.outputs.made }}
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: Fetch the content build taken
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: content-taken
+          path: ${{ runner.temp }}/content-taken
+      - name: Lay the build
+        shell: pwsh
+        env:
+          CONTENT_KEY: ${{ needs.content.outputs.key }}
+        run: |
+          ./scripts/release/Get-ContentBuild.ps1 -Server dev -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-taken') -BuildKey $env:CONTENT_KEY
+          exit $LASTEXITCODE
+      - name: Set up what the harnesses need
+        uses: ./.github/actions/harness-tools
+      - name: Run the gate
+        shell: pwsh
+        env:
+          SHARD: ${{ matrix.shard }}
+          OF: ${{ strategy.job-total }}
+          LIVE: ${{ needs.make.outputs.of_commit }}
+        run: |
+          # The harnesses are the live build's, and some of them read the
+          # workflow files, so they get the ones they were written with
+          # (header, THE CHECKS).
+          git checkout --quiet $env:LIVE -- .github/workflows
+          if ($LASTEXITCODE -ne 0) { Write-Host '::error::the live build''s workflow files could not be laid'; exit 1 }
+          .\scripts\dev\Run-Gate.ps1 -Shard $env:SHARD -Of $env:OF -Throttle 6 -BudgetSeconds 1200
+          exit $LASTEXITCODE
+
+  checks-linux:
+    name: The gate on Linux (${{ matrix.shard }} of ${{ strategy.job-total }})
+    needs: [make, content]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Check out the hotfix
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.make.outputs.made }}
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: Fetch the content build taken
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: content-taken
+          path: ${{ runner.temp }}/content-taken
+      - name: Lay the build
+        shell: pwsh
+        env:
+          CONTENT_KEY: ${{ needs.content.outputs.key }}
+        run: |
+          ./scripts/release/Get-ContentBuild.ps1 -Server dev -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-taken') -BuildKey $env:CONTENT_KEY
+          exit $LASTEXITCODE
+      - name: Set up what the harnesses need
+        uses: ./.github/actions/harness-tools
+      - name: Run the gate
+        shell: pwsh
+        env:
+          SHARD: ${{ matrix.shard }}
+          OF: ${{ strategy.job-total }}
+          LIVE: ${{ needs.make.outputs.of_commit }}
+        run: |
+          # The harnesses are the live build's, and some of them read the
+          # workflow files, so they get the ones they were written with
+          # (header, THE CHECKS).
+          git checkout --quiet $env:LIVE -- .github/workflows
+          if ($LASTEXITCODE -ne 0) { Write-Host '::error::the live build''s workflow files could not be laid'; exit 1 }
+          ./scripts/dev/Run-Gate.ps1 -Shard $env:SHARD -Of $env:OF -Platform Linux -Throttle 6 -BudgetSeconds 1200
+          exit $LASTEXITCODE
+
+  release:
+    name: Build, sign and release the hotfix
+    needs: [make, content, checks, checks-linux]
+    runs-on: windows-latest
+    environment: release
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      # Main's launcher package, kept on GitHub Packages.
+      packages: write
+    env:
+      # What the build action releases (its header).
+      RELEASE_SHA: ${{ needs.make.outputs.made }}
+      TAG: ${{ needs.make.outputs.tag }}
+      OF: ${{ needs.make.outputs.of }}
+    steps:
+      # The hotfix's own commit, whose scripts and build action are the live
+      # build's.
+      - name: Check out the hotfix
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.make.outputs.made }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # What this workflow itself runs is main's, beside the checkout: the
+      # live build's scripts may be from before a step below was written.
+      - name: Lay out main's own scripts
+        id: main
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'main-scripts'
+          git worktree add --quiet --detach $dir $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::main's scripts at $($env:GITHUB_SHA) could not be laid out"; exit 1 }
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("release=" + (Join-Path $dir 'scripts/release'))
+
+      - name: Fetch the content build taken
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: content-taken
+          path: ${{ runner.temp }}/content-taken
+      - name: Lay the build
+        shell: pwsh
+        env:
+          CONTENT_KEY: ${{ needs.content.outputs.key }}
+        run: |
+          ./scripts/release/Get-ContentBuild.ps1 -Server dev -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-taken') -BuildKey $env:CONTENT_KEY
+          exit $LASTEXITCODE
+
+      - name: Read the build it stands on
+        id: live
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCRIPTS: ${{ steps.main.outputs.release }}
+          OF_COMMIT: ${{ needs.make.outputs.of_commit }}
+        run: |
+          . (Join-Path $env:SCRIPTS 'MergeRelease.ps1')
+          try { $live = Get-MergeReleasePrevious -Tag $env:OF } catch { Write-Host ('::error::' + $_.Exception.Message); exit 1 }
+          if ($live.Commit -cne $env:OF_COMMIT) { Write-Host "::error::$($env:OF) was built from $($live.Commit), and its Deployment to Main names $($env:OF_COMMIT)"; exit 1 }
+          $file = Join-Path $env:RUNNER_TEMP 'previous-manifest.json'
+          [IO.File]::WriteAllText($file, ($live.Manifest | ConvertTo-Json -Depth 8 -Compress))
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("manifest=" + $file)
+
+      - name: Build, sign and attest every file of the Release
+        id: build
+        uses: ./.github/actions/build-release
+        with:
+          tag: ${{ needs.make.outputs.tag }}
+          version: ${{ needs.make.outputs.version }}
+          previous: ${{ needs.make.outputs.of }}
+          previous_manifest: ${{ steps.live.outputs.manifest }}
+          since: ${{ needs.make.outputs.of_commit }}
+          channels: main
+          hotfix_of: ${{ needs.make.outputs.of }}
+          hotfix_fixes: ${{ needs.make.outputs.fixes }}
+          azure_client_id: ${{ vars.AZURE_SIGNING_CLIENT_ID }}
+          azure_tenant_id: ${{ vars.AZURE_SIGNING_TENANT_ID }}
+
+      # A fix that changes nothing Main runs has nothing to send: one to the
+      # site or the bot is out already, and one to a check or a page never was
+      # in a build.
+      - name: The fix changes what Main runs
+        shell: pwsh
+        env:
+          DEV: ${{ steps.build.outputs.dev }}
+          PARTS: ${{ steps.build.outputs.parts }}
+        run: |
+          if ($env:DEV -ne 'yes') { Write-Host "::error title=Nothing for Main::the fix changes $(if ($env:PARTS) { "only $($env:PARTS)" } else { 'no part' }) of $($env:OF), and nothing of that runs on Main, so there is no hotfix to send"; exit 1 }
+          Write-Host "changed on $($env:OF): $($env:PARTS)"
+
+      # On the tag pushed by make: no ref is made here (New-Hotfix.ps1, WHY
+      # BOTH TAGS NOW). Main's package first, so a published hotfix always
+      # has the package its manifest lists.
+      - name: Keep main's package for the approval
+        if: ${{ steps.build.outputs.held != '' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCRIPTS: ${{ steps.main.outputs.release }}
+          HELD: ${{ steps.build.outputs.held }}
+        run: |
+          . (Join-Path $env:SCRIPTS 'MergeRelease.ps1')
+          try { $done = Push-MainPackage -Folder $env:HELD -Tag $env:TAG -Commit $env:RELEASE_SHA }
+          catch { Write-Host ('::error title=Main''s package::' + $_.Exception.Message); exit 1 }
+          Write-Host "$done ghcr.io/$(Get-MainPackageRef $env:GITHUB_REPOSITORY $env:TAG)"
+
+      - name: Publish the Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIR: ${{ steps.build.outputs.dir }}
+          NOTES: ${{ steps.build.outputs.notes }}
+        run: |
+          $assets = Get-ChildItem -LiteralPath (Join-Path $env:DIR 'assets') -File | ForEach-Object { $_.FullName }
+          gh release create $env:TAG --draft --prerelease --verify-tag --title "Hotfix $($env:TAG) on $($env:OF)" --notes-file $env:NOTES --latest=false
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::the draft $($env:TAG) could not be made"; exit 1 }
+          gh release upload $env:TAG @assets
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::the files could not go on the draft $($env:TAG)"; exit 1 }
+          gh release edit $env:TAG --draft=false --prerelease --latest=false
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::the draft $($env:TAG) could not be published"; exit 1 }
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "**$($env:TAG)** is out as a hotfix on **$($env:OF)**: https://github.com/$($env:GITHUB_REPOSITORY)/releases/tag/$($env:TAG)"
+
+  try:
+    name: Try it on a copy of the live server
+    needs: [make, release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      deployments: write
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Ask the box to try it (a Deployment to Hotfix)
+        id: ask
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.make.outputs.tag }}
+          OF: ${{ needs.make.outputs.of }}
+          COMMIT: ${{ needs.make.outputs.made }}
+        run: |
+          $body = [ordered]@{
+            ref = $env:COMMIT
+            task = 'deploy'
+            environment = 'Hotfix'
+            auto_merge = $false
+            required_contexts = @()
+            production_environment = $false
+            transient_environment = $false
+            payload = [ordered]@{ release = $env:TAG }
+            description = "Try $($env:TAG), a hotfix on $($env:OF), on a copy of the live server"
+          }
+          $file = Join-Path $env:RUNNER_TEMP 'deployment.json'
+          [IO.File]::WriteAllText($file, ($body | ConvertTo-Json -Depth 4 -Compress))
+          $id = gh api --method POST "repos/$($env:GITHUB_REPOSITORY)/deployments" --input $file --jq .id
+          if ($LASTEXITCODE -ne 0 -or -not $id) { Write-Host '::error::GitHub made no Deployment'; exit 1 }
+          Write-Host "Deployment $id asks the box to try $($env:TAG)"
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("id=" + $id)
+      - name: The box tried it (the Deployment's status)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ steps.ask.outputs.id }}
+        run: |
+          & ./scripts/release/Wait-Deployment.ps1 -Repo $env:GITHUB_REPOSITORY -Id ([long]$env:ID) -Minutes 35
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value 'The bot pass played it through on a copy of the live server. A promotion to Main starts by itself and waits for Patrick.'
+          exit 0

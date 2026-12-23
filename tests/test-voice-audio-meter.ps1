@@ -21,7 +21,14 @@ namespace Thornswood {
    string bounded=m.AudioSummary(4000);
    m.Meter.State(7,double.NaN,false,double.PositiveInfinity,double.NegativeInfinity,"nonfinite-test");
    string finite=m.Meter.Summary(5000);
-   return new[]{first,muted,empty,bounded,finite};
+   // #9627: a reader of its own is never cut short by the session's report.
+   var w=m.Meter.NewReader();
+   m.Push(7,pcm);
+   string ownCut=m.AudioSummary(6000);
+   m.Push(7,pcm);
+   string window=m.AudioSummary(w,0);
+   string ownAfter=m.AudioSummary(7000);
+   return new[]{first,muted,empty,bounded,finite,ownCut,window,ownAfter};
   }
  }
 }
@@ -47,3 +54,8 @@ Check 'the summary bounds source rows and counts omitted peers' (
     $rows[3].sources.Count -eq 8 -and $rows[3].peers -eq 21 -and $rows[3].omitted -eq 13)
 Check 'nonfinite state is null rather than invalid JSON numbers' (
     $null -eq $rows[4].sources[0].target -and $null -eq $rows[4].sources[0].gain -and $null -eq $rows[4].sources[0].metres)
+function Peer7($row) { ($row.sources | Where-Object { $_.peer -eq 7 }).decoded.samples }
+Check 'a reader of its own keeps its whole window when the session reports in the middle of it (#9627)' (
+    (Peer7 $rows[5]) -eq 3840 -and (Peer7 $rows[6]) -eq 7680 -and $rows[6].decoded.samples -eq 7680)
+Check 'and reading that reader leaves the session report its own counts' (
+    (Peer7 $rows[7]) -eq 3840 -and $rows[7].decoded.samples -eq 3840 -and $rows[7].intervalMs -eq 7000)

@@ -16,7 +16,7 @@ function yes(name, ok) {
   if (!ok) failed++;
 }
 yes('the setup title and saved log use Thornswood Setup',
-  title === 'InstallPlace.SetupName' && names.get('SetupName') === 'Thornswood Setup' && copy(window).includes('Log($"Thornswood Setup, "'));
+  title === 'InstallPlace.SetupName' && names.get('SetupName') === 'Thornswood Setup' && window.includes('Log(InstallLog.Header(InstallPlace.SetupName, '));
 yes('the visible progress heading uses Thornswood Setup, not the split banner',
   copy(steps).includes('Say($"  Thornswood Setup");') && !steps.includes('Say("  THORNSWOOD");') && !steps.includes('Say("  Setup");'));
 yes('the package and acceptance refusals call the installer Thornswood Setup',

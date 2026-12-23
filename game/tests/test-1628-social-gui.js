@@ -31,29 +31,13 @@ const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 function read(...bits) {
   return fs.readFileSync(path.join(REPO_DIR, ...bits), 'utf8').split(CR).join('');
 }
 const src = read('game', 'gamemode.js');
-/*
-  One topic of the help panel (#1633), as a fresh install reads it: /help's
-  topics moved out of the gamemode into game/ui/thornswood-help.js, each a
-  list of paragraphs made from the key names.
-*/
-function helpTopic(id) {
-  const page = fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-help.js'), 'utf8')
-    .split(String.fromCharCode(13)).join('');
-  const a = page.indexOf('  var TOPICS = [');
-  const b = a < 0 ? -1 : page.indexOf('\n  ];\n', a);
-  const k = /var keys = (\{[\s\S]*?\});/.exec(page);
-  if (a < 0 || b < 0 || !k) { return ''; }
-  try {
-    const topics = new Function('return ' + page.slice(page.indexOf('[', a), b + 4))();
-    const t = topics.filter(function (x) { return x.id === id; })[0];
-    return t ? t.text(new Function('return ' + k[1])()).join(' ') : '';
-  } catch (e) { return ''; }
-}
+const helpTopic = require('../../tests/fixtures/help-topics.js');
 const panelSrc = read('game', 'ui', 'thornswood-party.js');
 
 let pass = 0, fail = 0;
@@ -102,8 +86,8 @@ if (helpBlock) {
   yes('/help names none of the six' + (named.length ? ' (names: ' + named.join(', ') + ')' : ''), named.length === 0);
   // The help is a panel since #1633: its People topic, as a fresh install reads it.
   const people = helpTopic('people');
-  yes('the help panel\'s People names none of the six, and says a request is answered with Accept or Refuse on its prompt',
-      namesAny(people).length === 0 && /Answer a request with Accept or Refuse on its prompt\./.test(people));
+  yes('the help panel\'s People names none of the six, and the key for each',
+      namesAny(people).length === 0 && /H trade\nP invite to your party\nY add as a friend\nL mute/.test(people));
 }
 
 /*
@@ -135,7 +119,7 @@ function world() {
   const timers = [];
   const properties = {};
   const g = {};
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function (name, config) { properties[name] = config; },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') {
@@ -152,7 +136,7 @@ function world() {
       store[id][key] = v;
     },
     lookupEspmRecordById: function () { return null; }
-  };
+  });
   function run(block) {
     return new Function(
       'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',

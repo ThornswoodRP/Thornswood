@@ -1,161 +1,91 @@
 'use strict';
 /*
-  The settings in the game, as a panel (#3126).
+  SETTINGS, the Esc menu's tab (Patrick's round 7 drawings, approved 18 Dec
+  2026: no explanation text anywhere on it, two keys to an action, one key for
+  each thing on the look prompt, and any colours a person likes).
 
-  Patrick's ask on #3126: every setting in the launcher that is really an
-  in-game setting is in the game's own settings, every key binding included,
-  and his answer on #3146: the launcher keeps Play, news, update,
-  diagnostics, account and the display settings that need a restart, and
-  everything else moves into the game. Until this panel the field of view,
-  how long the chat stays up, the needs bars and every key were set on the
-  launcher's Settings and Controls pages, with Skyrim closed, and took effect
-  at the next start. Here they are set with the game running and take effect
-  at once.
+  Every setting that is really the game's is here and takes effect at once
+  (#3126). The launcher keeps the ones that need a restart (#3146).
 
-  Opened from Settings on the help panel (the help key, F7) and on the K, P
-  and J panels, beside their Help. It holds the keyboard like every other
-  panel, so it hears its own keys: Escape closes it, and Change listens for
-  the next key or thumb button and hands it to thornswood-front.js.
+  Seven pages: Keys, Panel keys, Look, Chat, Voice, Screen and Connection. A
+  character still being made has no Esc menu, so there it stands as a panel of
+  its own with a Close button.
 
   THE FRONT DECIDES AND WRITES. This page never touches a file. It says what
-  was asked, the front checks it (a key another Thornswood key already has,
-  one of the game's own controls, the game client's F1, F2 and F6), writes
-  Data\SKSE\Plugins\Thornswood.ini, applies it, and hands the whole state
-  back with a line saying what happened. So what is drawn here is always
-  what the file says.
+  was asked, thornswood-front.js checks it, writes
+  Data\SKSE\Plugins\Thornswood.ini, applies it and hands the whole state back
+  with a line saying what happened. So what is drawn here is always what the
+  file says. A key that is something else already comes back as taken, and the
+  box that opens then is where it is used anyway or another one is picked.
 
-  Every Thornswood key is in KEYS below, its row, its group and its
-  default: the defaults are the template's, launcher\Thornswood.ini, and
-  tests/test-thornswood-keys.js holds the three (this list, the template and
-  the plugins' own defaults) together. The keys of the other mods (SkyUI,
-  True Directional Movement, Better Third Person Selection) are shown as
-  they are set, read by the front from MCM Helper's files, and nobody
-  changes them: the server sets every mod's settings, and no mod settings
-  menu opens, for staff either (Patrick, 16 December 2026, #9209).
+  A ROW IS DRAWN ONLY WHEN SOMETHING ANSWERS TO IT: the Chat page asks the
+  chat which settings it takes (thornswoodChat.takes), and the microphone, the
+  volume and the noise filter wait for the launcher to say it follows them.
 
   THE CONTRACT with thornswood-front.js:
-    window.thornswoodSettings = {
- open(), close(), toggle(), isOpen(), setState(state) }
-    state  { fov: { value, min, max, def }, chatFade, chatChoices, needsBars, textSize, textChoices,
-             keys: { IniName: code }, mods: { id: code }, said }
-    page -> plugin  'settings:ready' | 'settings:opened' | 'settings:closed'
-                    'settings:set <Name> <value>'  Fov, ChatFade, NeedsBars, TextSize, or an IniName with a scan code
+    window.thornswoodSettings = { open(), close(), toggle(), isOpen(), setState(state), setPing(ping),
+                                  find(words), tabOfKey(event), captureThumbButton(code, chord) }
+    state   settingsState() in the front, which says what each part is
+    ping    { last, average, lowest, loss, at } or null: the server's reading of this connection,
+            handed over by the gamemode every 5 s (#9081)
+    page -> plugin  'settings:ready' | 'settings:opened' | 'settings:closed'   on its own
+                    'settings:up' | 'settings:down'                            in the menu
+                    'settings:set <Name> <value>'      one setting, or a key's place and its code
+                    'settings:use <Name> <code>'       the same key, though something has it
+                    'settings:many <Name>=<value> ...' numbers that change together
+                    'settings:reset keys|look|rows'
+                    'settings:microphone "<name>"'
 */
 (function () {
   if (window.thornswoodSettings) { return; }
 
   var ID = 'ts-settings';
-  var shown = false, escHost = null;
-  var root = null;
+  var theme = window.thornswoodTheme;
+  var shown = false, escHost = null, root = null;
   var tab = 'keys';
-  var listening = '';      // the IniName waiting for a key, or ''
+  var listening = '';      // the place in Thornswood.ini waiting for a key, or ''
+  var surely = false;      // Put every key back was pressed once
+  var colourOpen = '';     // the colour whose sliders are out, or ''
+
+  var TABS = [['keys', 'Keys'], ['panels', 'Panel keys'], ['look', 'Look'], ['chat', 'Chat'], ['voice', 'Voice'],
+              ['screen', 'Screen'], ['connection', 'Connection']];
 
   /*
-    THORNSWOOD'S OWN KEYS. ini is the name in Thornswood.ini, def the
-    template's scan code. The words are what the launcher's Controls page
-    said, without the launcher.
+    OUR OWN KEYS, by their name in Thornswood.ini. SETTINGS_KEYS in the front
+    has what a fresh install has each on, and the same words. A row with one
+    in third place has no second key.
   */
-  var LOOK_ACTIONS = [
-    ['Trade','Trade',35], ['Invite','Invite to party',25], ['Friend','Add or remove friend',21],
-    ['Mute','Mute or unmute',38], ['Treat','Tend their wounds',45], ['Letter','Hand over letter',18],
-    ['Rob','Rob',1042], ['Apprentice','Take on as apprentice',37], ['Hair','Dye their hair',1061],
-    ['Contract','Write or read a contract',2085], ['Mold','Press key mold into lock',22], ['Sleep','Let sleep here',1046]
-  ];
-  function actionCode(row) { return state.lookActions.keys.hasOwnProperty(row[0]) ? state.lookActions.keys[row[0]] : row[2]; }
-  function chordInput() { return /^(?:MenuTab_|LookAction)/.test(listening); }
   var KEYS = [
-    { ini: 'ChatKey', def: 28, group: 'Panels and chat', label: 'Talk in chat',
-      what: 'Hands the keyboard to the chat box and puts the cursor in it. Escape gives it back to the game.' },
-    { ini: 'CommandKey', def: 53, group: 'Panels and chat', label: 'Type a command',
-      what: 'Opens the chat with a slash already typed, for what is still typed there: /stuck, /helpme and /report, how a line is said (/me, /do, /w, /s, /y and /ooc), /roll, /needs for the needs bars as text, and staff and dev commands.' },
-    { ini: 'HelpKey', def: 65, group: 'Panels and chat', label: 'Help',
-      what: 'Opens the help panel: talking, people, living, work, land and getting help, with every key named as it is bound here. Help on the K, P and J panels opens it too, and its Settings opens this panel.' },
-    { ini: 'SkillsKey', def: 37, group: 'Panels and chat', label: 'Profession, class and skill tree',
-      what: 'Your profession, your class and the skill tree. Look actions have their own bindings below.' },
-    { ini: 'PartyKey', def: 25, group: 'Panels and chat', label: 'Friends and party',
-      what: 'Who your friends are, who is online, your party, and the bonus for working together.' },
-    { ini: 'JournalKey', def: 36, group: 'Panels and chat', label: 'Journals',
-      what: 'Your journals and their pages, and every town\'s notice board.' },
-    { ini: 'ManeuverKey', def: 10, group: 'Panels and chat', label: 'A warrior\'s maneuvers',
-      what: 'Opens a small panel with the maneuvers you hold. Press a number or click one to start it.' },
-
-    { ini: 'FriendKey', def: 21, group: 'People and places', label: 'Preserve food',
-      what: 'Preserve food while the inventory is open. The friend action has its own binding below.' },
-    { ini: 'TradeWithKey', def: 35, group: 'People and places', label: 'Tend your wounds',
-      what: 'In your inventory, opens treatment for your own wounds. The trade action has its own binding below.' },
-    { ini: 'AcceptRequestKey', def: 201, group: 'People and places', label: 'Accept a request',
-      what: 'Accepts the request shown on screen while you are in the world.' },
-    { ini: 'RefuseRequestKey', def: 209, group: 'People and places', label: 'Refuse a request',
-      what: 'Turns down the request shown on screen while you are in the world.' },
-    { ini: 'MuteThemKey', def: 38, group: 'People and places', label: 'Mute somebody (legacy binding)',
-      what: 'Existing profiles use this value until a separate Mute look-action key is saved.' },
-    { ini: 'MoldKey', def: 22, group: 'People and places', label: 'Furniture, master keys and repair',
-      what: 'Move furniture, cut a master key or open the repair panel in inventory. Key molding and sleep invitations have their own bindings below.' },
-    { ini: 'LockKey', def: 45, group: 'People and places', label: 'Claim, lock or unlock a door',
-      what: 'At a door of the building you just opened, claims the building when nobody holds it, and locks or unlocks it when it is yours. At a forge, carrying a key mold pressed into a door, it cuts a key from the mold. At a crop, it claims the farm around it. Treating another person uses the separate action binding below.' },
-
-    { ini: 'WheelKey', def: 34, group: 'Emote wheel', label: 'The emote wheel',
-      what: 'Eight quick slots in the middle, and every emote in a list you can search. While the wheel is open, 1 to 8 play a slot.' },
-    { ini: 'PageKey', def: 15, group: 'Emote wheel', label: 'Search the wheel',
-      what: 'With the wheel open, moves to the search so you can type a name.' },
-    { ini: 'CloseKey', def: 1, group: 'Emote wheel', label: 'Close the wheel',
-      what: 'Shuts the wheel without playing anything. Escape always does too.' },
-    { ini: 'StopKey', def: 49, group: 'Emote wheel', label: 'Stand up',
-      what: 'Breaks you out of an idle that has no natural end, whether or not the wheel is open.' },
-
-    { ini: 'PushToTalk', def: 47, group: 'Voice', label: 'Hold to talk',
-      what: 'Everyone near you hears you while it is held, quieter the further away they stand.' },
-    { ini: 'VoiceModeKey', def: 48, group: 'Voice', label: 'Whisper, talk or yell',
-      what: 'Steps your voice from a whisper to your normal voice to a yell and round again.' },
-    { ini: 'VoiceLockKey', def: 24, group: 'Voice', label: 'Keep talking',
-      what: 'Locks the microphone open until you press it again, for a song or a long speech.' },
-
-    { ini: 'CloseGameKey', def: 68, group: 'Making a character', label: 'Close Skyrim while making a character',
-      what: 'Pressed twice while you are making your character, closes Skyrim. Nowhere else, so it cannot end a session in the world.' }
+    ['ChatKey', 'Chat'], ['CommandKey', 'Type a command'], ['PushToTalk', 'Talk'], ['VoiceModeKey', 'Voice distance'],
+    ['VoiceLockKey', 'Open microphone'], ['WheelKey', 'Emote wheel'], ['ManeuverKey', 'Maneuvers'], ['StopKey', 'Stop an idle'],
+    ['AcceptRequestKey', 'Accept a request'], ['RefuseRequestKey', 'Refuse a request']
+  ];
+  var LOOK_KEYS = [
+    ['Trade', 'Trade'], ['Invite', 'Invite to party'], ['Friend', 'Add friend'], ['Mute', 'Mute'], ['Treat', 'Treat'],
+    ['Letter', 'Hand over a letter'], ['Rob', 'Rob'], ['Apprentice', 'Take on as apprentice'], ['Hair', 'Offer hair dye'],
+    ['Contract', 'Write a contract'], ['Mold', 'Cut a key from a mold'], ['Sleep', 'Let sleep here']
+  ];
+  var THING_KEYS = [
+    ['LockKey', 'Claim, lock or pick up'], ['MoldKey', 'Furniture, master keys and repair'],
+    ['FriendKey', 'Preserve food'], ['TradeWithKey', 'Tend your own wounds']
+  ];
+  var OTHER_KEYS = [
+    ['PageKey', 'Search the wheel', 1], ['CloseKey', 'Close the wheel', 1], ['CloseGameKey', 'Close Skyrim while making a character', 1]
   ];
 
   /*
-    THE OTHER MODS' KEYS, shown as the server set them. id is what the front
-    reads them under (MOD_KEYS in thornswood-front.js).
+    THE OTHER MODS' KEYS, shown as the server set them (Patrick, 16 December
+    2026, #9209: nobody changes a mod's settings, staff either). The name is
+    what the front reads each under, MOD_KEYS there.
   */
   var MODS = [
-    { id: 'search', group: 'Inventory (SkyUI)', label: 'Search', what: 'Types into the search box of any inventory, container or barter list.' },
-    { id: 'switchtab', group: 'Inventory (SkyUI)', label: 'Switch column', what: 'Jumps between the two halves of a container or a trade.' },
-    { id: 'equipmode', group: 'Inventory (SkyUI)', label: 'Equip mode', what: 'Held down, equips to the other hand.' },
-    { id: 'favadd', group: 'Favourites (SkyUI)', label: 'Add to a group', what: 'In the favourites menu, puts the highlighted item into a group.' },
-    { id: 'favuse', group: 'Favourites (SkyUI)', label: 'Equip a whole group', what: 'In the favourites menu, equips everything in the highlighted group.' },
-    { id: 'favicon', group: 'Favourites (SkyUI)', label: 'Set a group\'s icon', what: 'In the favourites menu, changes a group\'s icon.' },
-    { id: 'favstate', group: 'Favourites (SkyUI)', label: 'Change how a group equips', what: 'In the favourites menu, switches between equip, unequip and toggle.' },
-    { id: 'favfocus', group: 'Favourites (SkyUI)', label: 'Move between items and groups', what: 'In the favourites menu, moves between the item list and the group list.' },
-    { id: 'favhot1', group: 'Favourites (SkyUI)', label: 'Group 1 in the world', what: 'Equips favourites group one without opening anything.' },
-    { id: 'favhot2', group: 'Favourites (SkyUI)', label: 'Group 2 in the world', what: 'Equips favourites group two.' },
-    { id: 'favhot3', group: 'Favourites (SkyUI)', label: 'Group 3 in the world', what: 'Equips favourites group three.' },
-    { id: 'favhot4', group: 'Favourites (SkyUI)', label: 'Group 4 in the world', what: 'Equips favourites group four.' },
-    { id: 'lock', group: 'Combat (True Directional Movement)', label: 'Lock on', what: 'Holds the camera on whatever you are aiming at.' },
-    { id: 'lockleft', group: 'Combat (True Directional Movement)', label: 'Switch target left', what: 'Moves the lock to the next thing on your left.' },
-    { id: 'lockright', group: 'Combat (True Directional Movement)', label: 'Switch target right', what: 'Moves the lock to the next thing on your right.' },
-    { id: 'lockbehind', group: 'Combat (True Directional Movement)', label: 'Look past your target', what: 'Swings the camera behind whatever you are locked on to.' },
-    { id: 'cyclehold', group: 'Reaching things (Better Third Person Selection)', label: 'Cycle modifier', what: 'Held down, the two keys below step through everything you could reach.' },
-    { id: 'cycleup', group: 'Reaching things (Better Third Person Selection)', label: 'Next thing', what: 'With the modifier held, moves the activate prompt to the next thing in range.' },
-    { id: 'cycledown', group: 'Reaching things (Better Third Person Selection)', label: 'Previous thing', what: 'With the modifier held, moves the activate prompt back one.' }
-  ];
-
-  /*
-    BOUND INSIDE THE GAME, AND WORTH KNOWING: the rows the launcher's
-    Controls page ended on, which are not keys anybody sets here. QuickLoot
-    is one of them; tests/test-sunhelm-gone.js checks that no mod named here
-    has left the collection, and that no row sends anybody to a mod settings
-    menu.
-  */
-  var ALSO = [
-    { group: 'Bound inside the game', key: 'E  /  R at a container',
-      what: 'Loot without opening anything. Your Activate key takes the highlighted item, R takes the lot.' },
-    { group: 'Bound inside the game', key: 'Your Activate key',
-      what: 'Picks up, talks, opens. Skyrim\'s own, under Settings, Controls in the pause menu.' },
-    { group: 'Worth knowing', key: 'Esc',
-      what: 'The game does not pause. Menus stay live for everyone else, so do not sort your bags mid fight.' },
-    { group: 'Worth knowing', key: '~',
-      what: 'The console. Using it on a shared world is how saves get broken, so leave it alone.' }
+    ['lock', 'Lock on to a target'], ['lockleft', 'Next target on the left'], ['lockright', 'Next target on the right'],
+    ['lockbehind', 'Look past your target'], ['cyclehold', 'Hold to step through what is in reach'],
+    ['cycleup', 'Next thing in reach'], ['cycledown', 'Last thing in reach'],
+    ['favhot1', 'Favourites group 1'], ['favhot2', 'Favourites group 2'], ['favhot3', 'Favourites group 3'], ['favhot4', 'Favourites group 4'],
+    ['search', 'Search an inventory'], ['switchtab', 'Switch column'], ['equipmode', 'Equip to the other hand'],
+    ['favadd', 'Add to a favourites group'], ['favuse', 'Equip a favourites group'], ['favicon', 'Set a group\'s icon'],
+    ['favstate', 'Change how a group equips'], ['favfocus', 'Move between items and groups']
   ];
 
   /*
@@ -177,25 +107,22 @@
     156: 'Num Enter', 157: 'Right Ctrl', 181: 'Num /', 183: 'Print Screen', 184: 'Right Alt',
     197: 'Pause', 199: 'Home', 200: 'Up', 201: 'Page up', 203: 'Left', 205: 'Right', 207: 'End',
     208: 'Down', 209: 'Page down', 210: 'Insert', 211: 'Delete',
-    256: 'Left mouse', 257: 'Right mouse', 258: 'Middle mouse', 259: 'Mouse 4', 260: 'Mouse 5',
+    256: 'Left mouse', 257: 'Right mouse', 258: 'Mouse 3', 259: 'Mouse 4', 260: 'Mouse 5',
     264: 'Wheel up', 265: 'Wheel down'
   };
 
-  function bindingName(code) {
-    if (code < 1024) return nameOf(code);
-    return (code & 2048 ? 'Ctrl+' : '') + (code & 4096 ? 'Alt+' : '') + (code & 1024 ? 'Shift+' : '') + nameOf(code % 1024);
-  }
-  function withModifiers(code, ev) {
-    if (!chordInput()) return code;
-    return code + (ev.shiftKey ? 1024 : 0) + (ev.ctrlKey ? 2048 : 0) + (ev.altKey ? 4096 : 0);
-  }
+  /* A key with what is held with it: Shift+E. */
   function nameOf(code) {
     // SKSE Menu Framework names its key ("F4") rather than numbering it.
     if (typeof code === 'string') { return code; }
     var n = Number(code);
-    if (!(n > 0)) { return 'not bound'; }   // no key has code 0 or below (#8518)
-    return DIK[n] || ('code ' + n);
+    if (!(n > 0)) { return 'not set'; }   // no key has code 0 or below (#8518)
+    var base = n % 1024;
+    return (n & 2048 ? 'Ctrl+' : '') + (n & 4096 ? 'Alt+' : '') + (n & 1024 ? 'Shift+' : '') + (DIK[base] || ('code ' + base));
   }
+  /* The look prompt's keys and the panels' can have Shift, Ctrl or Alt held. */
+  function takesChords(place) { return /^(?:MenuTab_|LookAction)/.test(place); }
+  function chordOf(code, ev) { return code + (ev.shiftKey ? 1024 : 0) + (ev.ctrlKey ? 2048 : 0) + (ev.altKey ? 4096 : 0); }
 
   /*
     WHAT A KEY PRESS IS, as a scan code. The browser reports the Windows
@@ -233,59 +160,281 @@
     return BY_VK.hasOwnProperty(vk) ? BY_VK[vk] : -1;
   }
 
+  /* What there is to draw before the front has said anything. */
   var state = {
-    fov: { value: 65, min: 60, max: 140, def: 65 },
-    chatFade: 10, chatChoices: [5, 10, 15, 20, 0], needsBars: true,
-    keys: {}, lookActions:{keys:{},visible:{}}, menuTabs: {}, menuLook:{theme:0,text:13,opacity:100,corners:8,width:1180}, mods: {}, said: ''
+    fov: { value: 65, min: 60, max: 140, def: 65 }, needsBars: true, ownName: true, textSize: 100, textChoices: [],
+    keys: {}, look: { keys: {}, visible: {} }, menuTabs: {}, menuLook: theme.clean({}), opensAt: '',
+    chat: { show: true, fade: 10, times: false, lines: 200, ooc: true, groups: true, staff: true, colours: {} },
+    voice: { push: true, starts: 1, marks: true, volume: 80, noise: true, takes: [], microphone: '', microphones: [] },
+    mods: {}, said: '', bad: false, taken: null, ping: null
   };
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'settings:' + what); }
     catch (e) { }
   }
-
   function esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
+  function party() { var p = window.thornswoodParty; return p && p.choices ? p : null; }
 
-  /* The help panel's look, which is the P and K panels'. */
-  var CSS = [
-    '#' + ID + '{position:fixed;inset:0;z-index:2147483110;display:none;',
-    '  background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%);',
-    '  font-family:"Palatino Linotype",Palatino,Georgia,serif;color:#d9cfb4}',
-    '#' + ID + '.on{display:grid;place-items:center}',
-    '#' + ID + ' .panel{width:920px;max-width:calc(100vw - 48px);height:680px;',
-    '  max-height:calc(100vh - 48px);display:grid;grid-template-rows:auto auto 1fr auto;',
-    '  background:rgba(11,10,8,.94);border:1px solid rgba(198,170,109,.42);',
-    '  outline:1px solid rgba(198,170,109,.14);outline-offset:4px;',
-    '  box-shadow:0 24px 80px rgba(0,0,0,.7);overflow:hidden}',
-    '#' + ID + ' h2{margin:0;padding:18px 24px 14px;font-size:26px;font-weight:normal;line-height:1.1;',
-    '  color:#f6e9c8;border-bottom:1px solid rgba(198,170,109,.22)}',
-    '#' + ID + ' .nav{padding:12px 24px;display:flex;gap:8px;flex-wrap:wrap;',
-    '  border-bottom:1px solid rgba(198,170,109,.22)}',
-    '#' + ID + ' .body{overflow:auto;padding:16px 24px;font-size:16px;line-height:1.45}',
-    '#' + ID + ' .group{margin:14px 0 6px;font-size:13px;letter-spacing:.3em;text-transform:uppercase;color:#c6aa6d}',
-    '#' + ID + ' .row{display:grid;grid-template-columns:120px 1fr auto;gap:14px;align-items:center;',
-    '  padding:9px 0;border-top:1px solid rgba(198,170,109,.14)}',
-    '#' + ID + ' .key{font-family:Consolas,monospace;font-size:15px;color:#e9d19b}',
-    '#' + ID + ' .label{color:#f6e9c8}',
-    '#' + ID + ' .what{font-size:14px;color:rgba(217,207,180,.7)}',
-    '#' + ID + ' .note{font-size:14.5px;font-style:italic;color:rgba(217,207,180,.7);margin:0 0 10px}',
-    '#' + ID + ' .line{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0 16px}',
-    '#' + ID + ' input[type=range]{width:360px}',
-    '#' + ID + ' .foot{padding:12px 24px;border-top:1px solid rgba(198,170,109,.22);',
-    '  display:flex;gap:10px;align-items:center;font-size:14px;font-style:italic;color:rgba(217,207,180,.75)}',
-    '#' + ID + ' button{font-family:inherit;font-style:normal;font-weight:normal;cursor:pointer;',
-    '  border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);color:#e9d19b;',
-    '  padding:6px 12px;font-size:15px;line-height:20px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}',
-    '#' + ID + ' button.go{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}'
-  ].join('\n');
+  // -- the pieces a page is made of
+  function button(words, does, what, cls, more) {
+    return '<button type="button" class="tsbtn small' + (cls ? ' ' + cls : '') + '" data-do="' + does + '" data-what="' + esc(what) + '"' + (more || '') + '>' + esc(words) + '</button>';
+  }
+  function table(rows, head) {
+    return '<table>' + (head ? '<tr>' + head.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr>' : '') + rows.join('') + '</table>';
+  }
+  function row(label, html) { return '<tr><td>' + esc(label) + '</td><td class="end">' + html + '</td></tr>'; }
+  function flip(label, name, on) {
+    return row(label, '<button type="button" class="switch' + (on ? ' on' : '') + '" role="switch" aria-checked="' + !!on + '" aria-label="' + esc(label) +
+      '" data-do="set" data-what="' + esc(name) + ' ' + (on ? 0 : 1) + '"></button>');
+  }
+  /* Shown or Hidden, for what is on the screen. */
+  function show(label, does, what, on) {
+    return row(label, button(on ? 'Shown' : 'Hidden', does, what, on ? 'on' : '', ' aria-label="' + esc(label) + '" aria-pressed="' + !!on + '"'));
+  }
+  function number(label, name, value, low, high) {
+    return row(label, '<input type="number" class="num" data-set="' + name + '" aria-label="' + esc(label) + '" min="' + low + '" max="' + high + '" step="1" value="' + value + '">');
+  }
+  function slider(name, label, value, low, high, words) {
+    return '<input type="range" data-set="' + name + '" aria-label="' + esc(label) + '" min="' + low + '" max="' + high + '" step="1" value="' + value + '"><span class="much">' + esc(words) + '</span>';
+  }
+  function pick(name, label, options, value) {
+    return '<select data-set="' + name + '" aria-label="' + esc(label) + '">' + options.map(function (o) {
+      return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(value) ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+    }).join('') + '</select>';
+  }
+  function chips(name, options, value) {
+    return '<div class="chips">' + options.map(function (o) {
+      var on = String(o[0]) === String(value);
+      return '<button type="button" class="chip' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-do="set" data-what="' + esc(name + ' ' + o[0]) + '">' + esc(o[1]) + '</button>';
+    }).join('') + '</div>';
+  }
 
-  var TABS = [
-    { id: 'keys', title: 'Keys' },
-    { id: 'screen', title: 'Screen and chat' }
-  ];
+  // -- Keys and Panel keys
+  function place(name, code) {
+    var wait = listening === name;
+    return '<td class="place"><button type="button" class="tsbtn small key' + (wait ? ' on' : '') + (code > 0 || wait ? '' : ' none') + '" data-do="listen" data-what="' + name + '">' +
+      esc(wait ? 'Press a key' : nameOf(code)) + '</button>' +
+      (wait && code > 0 ? button('Clear', 'set', name + ' 0') : '') + '</td>';
+  }
+  function keyRow(label, first, codes, one) {
+    var second = /_1$/.test(first) ? first.replace(/_1$/, '_2') : first + '2';
+    return '<tr><td>' + esc(label) + '</td>' + place(first, codes[0]) + (one ? '<td></td>' : place(second, codes[1])) + '</tr>';
+  }
+  function heading(words) { return '<tr><td colspan="3" class="part"><h4>' + esc(words) + '</h4></td></tr>'; }
+  function codesOf(name) { return state.keys[name] || [0, 0]; }
+  function ourRow(r) { return keyRow(r[1], r[0], codesOf(r[0]), r[2]); }
+  var KEY_HEAD = ['Action', 'Key', 'Other key'];
+
+  function keysPage() {
+    var theirs = MODS.filter(function (m) { return Object.prototype.hasOwnProperty.call(state.mods, m[0]) && (typeof state.mods[m[0]] === 'string' || state.mods[m[0]] > 0); });
+    return '<div class="col">' +
+      table(['<tr><td>Open the menu</td><td class="place"><span class="fixed">Escape</span></td><td></td></tr>'].concat(
+        KEYS.map(ourRow), heading('Look prompt, one key each'),
+        LOOK_KEYS.map(function (r) { return keyRow(r[1], 'LookAction' + r[0], state.look.keys[r[0]] || [0, 0]); }),
+        heading('Doors, furniture and your inventory'), THING_KEYS.map(ourRow), heading('Now and then'), OTHER_KEYS.map(ourRow)), KEY_HEAD) +
+      '<div class="bar">' + (surely ? button('Yes, put every key back', 'reset', 'keys', 'bad') + button('Keep them', 'unsure', '') : button('Put every key back', 'sure', '')) + '</div>' +
+      (theirs.length ? '<h4>Set by the server</h4>' + table(theirs.map(function (m) { return row(m[1], esc(nameOf(state.mods[m[0]]))); }), ['Action', 'Key']) : '') +
+      '</div>';
+  }
+  function menuTabs() {
+    var menu = window.thornswoodMenu;
+    return menu && menu.availableTabs ? menu.availableTabs() : [];
+  }
+  function placeOfTab(key, n) { return 'MenuTab_' + key.replace(/-/g, '_') + '_' + n; }
+  function panelsPage() {
+    var rows = [], group = '';
+    menuTabs().forEach(function (t) {
+      if (t.group !== group) { group = t.group; rows.push(heading(group)); }
+      rows.push(keyRow(t.label, placeOfTab(t.key, 1), state.menuTabs[t.key] || [0, 0]));
+    });
+    return '<div class="col">' + table(rows, ['Panel', 'Key', 'Other key']) + '</div>';
+  }
+
+  // -- Look
+  var COLOURS = [['MenuAccent', 'Accent', 'accent', 'acc'], ['MenuBackground', 'Background', 'background', 'bg1'],
+                 ['MenuInk', 'Text', 'ink', 'text'], ['MenuGood', 'Good', 'good', 'ok'], ['MenuWarning', 'Warning', 'warning', 'bad']];
+  var SWATCHES = [['Gold', 0xd9b25f], ['Blue', 0x8fb2de], ['Violet', 0xc9a6e0], ['Green', 0x94c98a], ['Grey', 0xa99c80], ['Red', 0xe59a77], ['Pale', 0xe4d8bd], ['Dark', 0x1b1712]];
+  var SIZES = [[980, 'Small'], [1080, 'Medium'], [1180, 'Large'], [1400, 'Largest']];
+  function colourOf(c) { return state.menuLook.theme === theme.OWN ? theme.hex(state.menuLook[c[2]]) : theme.THEMES[state.menuLook.theme].values[c[3]]; }
+  /* One colour: its swatch, and under it while it is open the ready ones and a slider each for red, green and blue. */
+  function colourRow(name, label, hex) {
+    var out = row(label, '<button type="button" class="swatch" data-do="colour" data-what="' + name + '" aria-expanded="' + (colourOpen === name) +
+      '" aria-label="' + esc(label) + ', ' + hex + '" style="background:' + hex + '"></button> <input class="hex" data-hex="' + name + '" aria-label="' + esc(label) + ' as a number" maxlength="7" value="' + hex + '">');
+    if (colourOpen !== name) return out;
+    var n = parseInt(hex.slice(1), 16);
+    return out + '<tr><td colspan="2" class="mixer"><div class="chips">' + SWATCHES.map(function (s) {
+      return '<button type="button" class="swatch" data-do="paint" data-what="' + name + ' ' + s[1] + '" aria-label="' + s[0] + '" style="background:' + theme.hex(s[1]) + '"></button>';
+    }).join('') + '</div>' + [['Red', 16], ['Green', 8], ['Blue', 0]].map(function (c) {
+      return '<label>' + c[0] + ' <input type="range" data-mix="' + name + '" data-shift="' + c[1] + '" min="0" max="255" step="1" value="' + ((n >> c[1]) & 255) + '"></label>';
+    }).join('') + '</td></tr>';
+  }
+  function lookPage() {
+    var look = state.menuLook, known = menuTabs(), opens = [['last', 'Last seen']];
+    var cards = theme.THEMES.map(function (t) { return [t.name, t.values.bg1, t.values.acc, t.values.text]; });
+    cards.push(['Your own', theme.hex(look.background), theme.hex(look.accent), theme.hex(look.ink)]);
+    ['identity', 'online', 'journal', 'inbox'].forEach(function (k) {
+      known.forEach(function (t) { if (t.key === k) opens.push([k, t.label]); });
+    });
+    // The Office opens at the first tab this character has in it.
+    known.some(function (t) { if (t.group === 'Office') opens.push([t.key, 'Office']); return t.group === 'Office'; });
+    var at = state.opensAt || 'last', other = !opens.some(function (o) { return o[0] === at; });
+    var fonts = theme.FONTS.map(function (f, i) { return [i, f]; });
+    var sizes = SIZES.some(function (s) { return s[0] === look.width; }) ? SIZES : SIZES.concat([[look.width, look.width + ' wide']]);
+    return '<div class="col wide"><h4>Theme</h4><div class="themes">' + cards.map(function (c, i) {
+      return '<button type="button" class="card theme' + (look.theme === i ? ' on' : '') + '" aria-pressed="' + (look.theme === i) + '" data-do="set" data-what="MenuTheme ' + i + '">' +
+        '<span class="sample" style="background:' + c[1] + '"><i style="background:' + c[2] + '"></i><i style="background:' + c[3] + '"></i></span><span>' + c[0] + '</span></button>';
+    }).join('') + '</div>' +
+      '<h4>Text and shape</h4><table class="four">' +
+      '<tr><td>Font</td><td>' + pick('MenuFont', 'Font', fonts, look.font) + '</td><td>Headings</td><td>' + pick('MenuHead', 'Headings', fonts, look.head) + '</td></tr>' +
+      '<tr><td>Text size</td><td><input type="number" class="num" data-set="MenuTextSize" aria-label="Text size" min="12" max="20" step="1" value="' + look.text + '"> <span class="faint">default 13</span></td>' +
+      '<td>Corners</td><td>' + chips('MenuCorners', [[0, 'Square'], [8, 'Round']], look.corners) + '</td></tr>' +
+      '<tr><td>Transparency</td><td>' + slider('MenuOpacity', 'Transparency', 100 - look.opacity, 0, 30, (100 - look.opacity) + '%') + '</td>' +
+      '<td>Menu size</td><td>' + pick('MenuWidth', 'Menu size', sizes, look.width) + '</td></tr></table>' +
+      '<h4>Colours</h4>' + table(COLOURS.map(function (c) { return colourRow(c[0], c[1], colourOf(c)); })) + '</div>' +
+      '<div class="col"><h4>Opens at</h4>' + chips('MenuOpens', opens, at) +
+      '<div class="bar">' + pick('MenuOpens', 'Pick a tab', [['', 'Pick a tab']].concat(known.map(function (t) { return [t.key, t.group + ' \u203a ' + t.label]; })), other ? at : '') + '</div>' +
+      '<h4>Uses this look</h4>' + table(theme.PANELS.map(function (p, i) {
+        var on = !(look.off & (1 << i));
+        return flip(p.name, 'MenuLookOff', on).replace(/data-what="[^"]*"/, 'data-what="MenuLookOff ' + (look.off ^ (1 << i)) + '"');
+      })) + '<div class="bar">' + button('Back to default', 'reset', 'look') + '</div></div>';
+  }
+
+  // -- Chat
+  var CHAT_COLOURS = [['Local', 'Local', 'local'], ['Party', 'Party, /p', 'party'], ['Faction', 'Faction', 'faction'],
+                      ['Business', 'Business', 'business'], ['Ooc', 'Out of character', 'ooc'], ['Staff', 'Staff help and reports', 'staff']];
+  function chatPage() {
+    var api = window.thornswoodChat || {}, c = state.chat, takes = api.takes || ['fade'], own = api.colours || {}, rows = [];
+    function has(what, html) { if (takes.indexOf(what) >= 0) rows.push(html); }
+    has('show', flip('Show chat', 'ChatShow', c.show));
+    has('fade', number('Fade after, seconds', 'ChatFade', c.fade, 0, 120));
+    has('times', flip('Timestamps', 'ChatTimes', c.times));
+    has('lines', number('Lines kept', 'ChatLines', c.lines, 50, 500));
+    has('ooc', flip('Out-of-character lines', 'ChatOoc', c.ooc));
+    has('groups', flip('Faction and business lines in the box', 'ChatGroups', c.groups));
+    has('staff', flip('Staff help and report lines in the box', 'ChatStaff', c.staff));
+    return '<div class="col">' + table(rows) + (takes.indexOf('colours') < 0 ? '' : '<h4>Colours</h4>' + table(CHAT_COLOURS.map(function (r) {
+      return colourRow('ChatColour' + r[0], r[1], c.colours[r[2]] || own[r[2]] || '#e4d8bd');
+    }))) + '</div>';
+  }
+
+  // -- Voice
+  function voicePage() {
+    var v = state.voice, rows = [], p = party(), words = p ? p.choices() : null;
+    function follows(what) { return v.takes.indexOf(what) >= 0; }
+    if (follows('microphone')) {
+      var names = v.microphones.slice();
+      if (v.microphone && names.indexOf(v.microphone) < 0) names.push(v.microphone);
+      rows.push(row('Microphone', pick('microphone', 'Microphone', [['', 'Default']].concat(names.map(function (n) { return [n, n]; })), v.microphone)));
+    }
+    if (follows('volume')) rows.push(row('Volume of others', slider('VoiceVolume', 'Volume of others', v.volume, 0, 100, v.volume + '%')));
+    rows.push(flip('Push to talk', 'VoicePush', v.push));
+    if (follows('noise')) rows.push(flip('Noise filter', 'VoiceNoise', v.noise));
+    rows.push(row('Starts in', pick('VoiceStarts', 'Starts in', [[1, 'Local'], [0, 'Whisper'], [2, 'Yell']], v.starts)));
+    if (words) {
+      rows.push(choice('Your voice as words, speech to text', 'share', words.share));
+      rows.push(choice('Other people\'s words', 'see', words.see));
+    }
+    rows.push(flip('Marks over the head of who is talking', 'VoiceMarks', v.marks));
+    return '<div class="col">' + table(rows) + '</div>';
+  }
+  /* One the server keeps with the character: names over people, and voice as words. */
+  function choice(label, which, on) { return flip(label, '', on).replace(/data-do="set" data-what="[^"]*"/, 'data-do="choose" data-what="' + which + ' ' + (on ? 0 : 1) + '"'); }
+
+  // -- Screen
+  function screenPage() {
+    var f = state.fov, menu = window.thornswoodMenu, first = escHost && menu && menu.firstStepsState ? menu.firstStepsState() : '';
+    var p = party(), rows = [];
+    if (p) rows.push(show('Names over other people', 'choose', 'names ' + (p.choices().names ? 0 : 1), p.choices().names));
+    rows.push(show('Your own name', 'set', 'OwnName ' + (state.ownName ? 0 : 1), state.ownName));
+    rows.push(show('Needs bars', 'set', 'NeedsBars ' + (state.needsBars ? 0 : 1), state.needsBars));
+    if (typeof state.partyStrip === 'boolean') rows.push(show('Party strip', 'set', 'PartyStrip ' + (state.partyStrip ? 0 : 1), state.partyStrip));
+    if (first) rows.push(show('First steps', 'first', first === 'shown' ? 'hide' : 'show', first === 'shown'));
+    return '<div class="col"><h4>On the screen</h4>' + table(rows) +
+      '<h4>Size</h4>' + table([
+        row('Field of view', slider('Fov', 'Field of view', f.value, f.min, f.max, f.value)),
+        (state.textChoices.length ? row('Every panel', chips('TextSize', state.textChoices.map(function (s) { return [s, s + '%']; }), state.textSize)) : '')
+      ]) + '</div>' +
+      '<div class="col"><h4>Look prompt rows</h4>' + table(LOOK_KEYS.map(function (r) {
+        var on = state.look.visible[r[0]] !== false;
+        return show(r[1], 'set', 'LookShow' + r[0] + ' ' + (on ? 0 : 1), on);
+      })) + '<div class="bar">' + button('Show every row', 'reset', 'rows') + '</div></div>';
+  }
+
+  // -- Connection (#9081): the numbers the session log carries, so a lag report can say one
+  var PING_GOOD = 80, PING_SLOW = 150;
+  function pingWord(ms) { return ms <= PING_GOOD ? ['Good', 'ok'] : ms <= PING_SLOW ? ['Fair', 'dim'] : ['Slow', 'bad']; }
+  function connectionPage() {
+    var p = state.ping, s = window.thornswoodPageSpeed, rows = [], panels = [];
+    if (p && typeof p.last === 'number') {
+      var word = pingWord(p.last);
+      rows.push(row('Ping', '<b>' + esc(p.last) + ' ms</b> <span class="' + word[1] + '">' + word[0] + '</span>'));
+      rows.push(row('Average', esc(p.average) + ' ms'), row('Lowest since you joined', esc(p.lowest) + ' ms'));
+      if (typeof p.loss === 'number') rows.push(row('Packets lost', esc(p.loss.toFixed(1)) + '%'));
+    } else rows.push(row('Ping', '<span class="faint">Measuring</span>'));
+    if (s && s.at && s.longTasks !== null) {
+      panels.push(row('Pauses in the last ' + s.seconds + ' seconds', esc(s.longTasks) + (s.longTasks ? ', the longest ' + esc(s.longestMs) + ' ms' : '')));
+    } else if (!s || !s.at) panels.push(row('Pauses', '<span class="faint">Measuring</span>'));
+    if (s && typeof s.loadMs === 'number') panels.push(row('Loaded in', esc((s.loadMs / 1000).toFixed(1)) + ' s'));
+    if (s && typeof s.heapMb === 'number') panels.push(row('Memory', esc(s.heapMb) + ' MB'));
+    return '<div class="col"><h4>The game server</h4>' + table(rows) + '</div><div class="col"><h4>The panels</h4>' + table(panels) + '</div>';
+  }
+
+  var PAGES = { keys: keysPage, panels: panelsPage, look: lookPage, chat: chatPage, voice: voicePage, screen: screenPage, connection: connectionPage };
+
+  /* The box over the page while a key somebody pressed is something else already. */
+  function takenBox() {
+    var t = state.taken;
+    if (!t) return '';
+    var by = t.by;
+    if (t.tab) menuTabs().forEach(function (m) { if (m.key === t.tab) by = m.label; });
+    if (t.mod) MODS.forEach(function (m) { if (m[0] === t.mod) by = m[1]; });
+    var key = nameOf(t.code);
+    return '<div class="over"><div class="ask" role="dialog" aria-label="' + esc(key + ' is already ' + by) + '"><div class="name">' + esc(key + ' is already ' + by) + '</div>' +
+      '<div class="bar"><span class="spacer"></span>' + button('Pick another key', 'again', t.name) + (t.can ? button('Use ' + key + ' anyway', 'use', t.name + ' ' + t.code, 'primary') : '') + '</div></div></div>';
+  }
+
+  var R = '#' + ID;
+  var CSS = theme.css(R) + '\n' + [
+    '{display:none}',
+    '.on{display:grid;place-items:center;position:fixed;inset:0;z-index:2147483110;background:rgba(0,0,0,.6)}',
+    '.on.esc-embedded{display:block;position:relative;inset:auto;z-index:auto;height:100%;background:none}',
+    ' .panel{position:relative;box-sizing:border-box;display:flex;flex-direction:column;gap:14px;width:min(var(--width),calc(100vw - 48px));height:min(760px,calc(100vh - 48px));padding:18px 24px;border:1px solid var(--edge);border-radius:calc(var(--round) + 4px);background:var(--win);box-shadow:0 24px 70px rgba(0,0,0,.6)}',
+    '.esc-embedded .panel{width:100%;height:100%;padding:0;border:0;border-radius:0;background:none;box-shadow:none}',
+    ' .top{display:flex;align-items:center;justify-content:space-between}',
+    '.esc-embedded .top{display:none}',
+    ' .top h2{margin:0;color:var(--bright);font:400 22px var(--head)}',
+    ' .panel>.cols{flex:1;min-height:0;align-items:stretch}',
+    ' .page{flex:1;min-width:0;display:flex;gap:24px;align-items:flex-start;overflow:auto;padding:0 10px 40px 0}',
+    ' .col.wide{flex:1.3}',
+    ' td.part{height:auto;padding:14px 0 0;border:0}',
+    ' td.place{width:190px;white-space:nowrap}',
+    ' .key{min-width:104px}', ' .key.none{color:var(--dim)}', ' .fixed{display:inline-block;min-width:104px;text-align:center;color:var(--dim)}',
+    ' .num{width:74px}', ' .much{display:inline-block;min-width:42px;margin-left:8px;color:var(--dim)}',
+    ' input[type=range]{width:150px;vertical-align:middle}',
+    ' td:first-child{white-space:nowrap}', ' td.end .chips{justify-content:flex-end}',
+    ' .place .key + .tsbtn{margin-left:6px}',
+    ' .four td{white-space:nowrap}', ' .four td:nth-child(3){color:var(--dim)}', ' .four input[type=range]{width:80px}',
+    ' .themes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}',
+    ' .theme{margin:0;padding:10px;color:var(--text);font:max(12px,calc(var(--size) - .5px)) var(--font);text-align:left;cursor:pointer}',
+    ' .theme.on{border-color:var(--acc);background:var(--accsoft);color:var(--bright)}',
+    ' .sample{display:flex;align-items:flex-end;gap:4px;box-sizing:border-box;height:44px;padding:6px;border:1px solid rgba(127,127,127,.3);border-radius:6px}',
+    ' .sample i{width:30px;height:6px;border-radius:3px}', ' .sample i + i{width:18px;opacity:.6}',
+    ' .swatch{width:24px;height:24px;padding:0;border:1px solid rgba(127,127,127,.5);border-radius:6px;vertical-align:middle;cursor:pointer}',
+    ' .hex{width:88px}',
+    ' td.mixer{height:auto;white-space:normal;padding:8px 10px 12px}', ' .mixer label{display:inline-flex;align-items:center;gap:8px;margin:10px 12px 0 0;color:var(--dim)}', ' .mixer input[type=range]{width:74px}',
+    ' .said{position:absolute;left:50%;bottom:8px;z-index:3;transform:translateX(-50%);padding:8px 16px;border:1px solid var(--edge);border-radius:var(--round);background:var(--bg1);color:var(--bright)}',
+    ' .said:empty{display:none}', ' .said.no{border-color:var(--bad);color:var(--bad)}',
+    ' .over{position:absolute;inset:0;z-index:4;display:grid;place-items:center;background:rgba(0,0,0,.45)}',
+    ' .ask{box-sizing:border-box;display:flex;flex-direction:column;gap:14px;width:420px;max-width:100%;padding:18px 20px;border:1px solid var(--edge);border-radius:var(--round);background:var(--bg1);box-shadow:0 18px 50px rgba(0,0,0,.6)}',
+    ' .ask .name{color:var(--bright);font:max(12px,calc(var(--size) + 4px)) var(--head)}'
+  ].map(function (line) {
+    var at = line.indexOf('{');
+    return line.slice(0, at).split(/,(?![^(]*\))/).map(function (s) { return R + s; }).join(',') + line.slice(at);
+  }).join('\n');
 
   function build() {
     if (root) { return root; }
@@ -294,323 +443,224 @@
     document.head.appendChild(style);
     root = document.createElement('div');
     root.id = ID;
-    root.innerHTML =
-      '<div class="panel">' +
-      '<h2>Settings</h2>' +
-      '<div class="nav" id="' + ID + '-nav"></div>' +
-      '<div class="body" id="' + ID + '-body"></div>' +
-      '<div class="foot"><span id="' + ID + '-foot"></span><span style="flex:1"></span>' +
-      '<button id="' + ID + '-close">Close</button></div>' +
-      '</div>';
+    root.innerHTML = '<div class="panel"><div class="top"><h2>Settings</h2><button type="button" class="tsbtn" id="' + ID + '-close">Close</button></div>' +
+      '<div class="cols"><div class="side" id="' + ID + '-nav"></div><div class="page" id="' + ID + '-page"></div></div>' +
+      '<div class="said" id="' + ID + '-said" role="status"></div><div id="' + ID + '-taken"></div></div>';
     document.body.appendChild(root);
     root.querySelector('#' + ID + '-close').onclick = close;
-
-    /*
-      The page hears its own keys: while the browser holds the keyboard no
-      plugin sees one (see thornswood-bridge.js). Listening, the next key is
-      the answer and Escape gives up; otherwise Escape closes.
-    */
-    document.addEventListener('keydown', function (ev) {
-      if (!shown) { return; }
-      var k = String(ev.key || '');
-      if (listening) {
-        if (ev.preventDefault) { ev.preventDefault(); }
-        if (k === 'Escape') { if (ev.stopPropagation) ev.stopPropagation(); listening = ''; state.said = 'Left it as it was.'; draw(); return; }
-        if (chordInput() && ['Shift','Control','Alt'].indexOf(k) >= 0) return;
-        var code = codeOfKey(ev);
-        if (code < 0) {
-          state.said = 'That key cannot be used here. Try a function key, a letter, a number, or something like Insert.';
-          draw();
-          return;
-        }
-        answer(withModifiers(code, ev));
-        return;
-      }
-      if (k === 'Escape' && !escHost) {
-        if (ev.preventDefault) { ev.preventDefault(); }
-        close();
-      }
-    });
-    /*
-      The two thumb buttons, which are not key presses (the launcher's
-      Controls page learned that from Grim Reefer, 21 September: push to talk
-      on Mouse 4 or 5 is common because the game does not use them). Left,
-      right and middle are never taken.
-    */
-    document.addEventListener('mousedown', function (ev) {
-      if (ev.button === 1 && chordInput()) {
-        if (ev.preventDefault) ev.preventDefault();
-        answer(withModifiers(258,ev));
-      } else if ((ev.button === 3 || ev.button === 4) && chordInput()) {
-        if (ev.preventDefault) ev.preventDefault();
-        answer(withModifiers(ev.button === 3 ? 259 : 260,ev));
-      } else if (ev.button === 3 || ev.button === 4) {
-        if (captureThumbButton(ev.button === 3 ? 259 : 260) && ev.preventDefault) { ev.preventDefault(); }
-      }
-    });
+    root.addEventListener('click', pressed);
+    root.addEventListener('change', changed);
+    root.addEventListener('input', sliding);
+    // Before the menu's own handler, so Escape gives up listening and not the menu.
+    document.addEventListener('keydown', heard, true);
+    document.addEventListener('mousedown', clickedKey, true);
     return root;
   }
 
+  /*
+    The page hears its own keys: while the browser holds the keyboard no
+    plugin sees one (see thornswood-bridge.js). Listening, the next key is the
+    answer and Escape gives up.
+  */
+  function heard(ev) {
+    if (!shown) { return; }
+    var k = String(ev.key || '');
+    if (listening) {
+      ev.preventDefault(); ev.stopPropagation();
+      if (k === 'Escape') { listening = ''; draw(); return; }
+      if (takesChords(listening) && ['Shift', 'Control', 'Alt'].indexOf(k) >= 0) { return; }
+      var code = codeOfKey(ev);
+      if (code < 0) { state.said = 'That key cannot be used here.'; state.bad = true; draw(); return; }
+      answer(takesChords(listening) ? chordOf(code, ev) : code);
+      return;
+    }
+    if (k !== 'Escape') { return; }
+    if (state.taken) { ev.preventDefault(); ev.stopPropagation(); state.taken = null; draw(); return; }
+    if (!escHost) { ev.preventDefault(); close(); }
+  }
+  /*
+    The wheel's button and the two thumb buttons. The game's browser sends the
+    page left, right and middle; the front hands the thumb buttons over with
+    captureThumbButton. Left and right are never taken.
+  */
+  function clickedKey(ev) {
+    if (!shown || !listening || [1, 3, 4].indexOf(ev.button) < 0) { return; }
+    ev.preventDefault();
+    var code = ev.button === 1 ? 258 : ev.button === 3 ? 259 : 260;
+    answer(takesChords(listening) ? chordOf(code, ev) : code);
+  }
   function captureThumbButton(code, chord) {
     if (!shown || !listening || (code !== 259 && code !== 260)) { return false; }
-    answer(chordInput() && Number(chord) > 0 ? chord : code);
+    answer(takesChords(listening) && Number(chord) > 0 ? chord : code);
     return true;
   }
-
   function answer(code) {
-    var ini = listening;
+    var at = listening;
     listening = '';
-    state.said = 'Setting ' + labelOf(ini).toLowerCase() + ' to ' + bindingName(code) + '.';
     draw();
-    tell('set ' + ini + ' ' + code);
+    tell('set ' + at + ' ' + code);
   }
 
-  function labelOf(ini) {
-    for (var k = 0; k < KEYS.length; k++) { if (KEYS[k].ini === ini) { return KEYS[k].label; } }
-    var action = LOOK_ACTIONS.filter(function(row){return ini === 'LookAction'+row[0];})[0];
-    if (action) return action[1];
-    var match = /^MenuTab_(.+)_([12])$/.exec(ini);
-    if (match && window.thornswoodMenu && window.thornswoodMenu.availableTabs) {
-      var key = match[1].replace(/_/g,'-');
-      var tab = window.thornswoodMenu.availableTabs().filter(function (t) { return t.key === key; })[0];
-      if (tab) return tab.label;
+  // -- what a press does
+  function paint(name, colour) {
+    var own = COLOURS.filter(function (c) { return c[0] === name; })[0];
+    if (!own || state.menuLook.theme === theme.OWN) { tell('set ' + name + ' ' + colour); return; }
+    // Your own colours start from the theme that was on.
+    tell('many MenuTheme=' + theme.OWN + ' ' + COLOURS.map(function (c) {
+      return c[0] + '=' + (c[0] === name ? colour : parseInt(colourOf(c).slice(1), 16));
+    }).join(' '));
+  }
+  var DOES = {
+    tab: function (what) { goTo(what); },
+    set: function (what) { listening = ''; tell('set ' + what); },
+    listen: function (what) { listening = listening === what ? '' : what; surely = false; state.said = ''; draw(); },
+    use: function (what) { state.taken = null; tell('use ' + what); draw(); },
+    again: function (what) { state.taken = null; listening = what; draw(); },
+    sure: function () { surely = true; draw(); },
+    unsure: function () { surely = false; draw(); },
+    reset: function (what) { surely = false; tell('reset ' + what); draw(); },
+    colour: function (what) { colourOpen = colourOpen === what ? '' : what; draw(); },
+    paint: function (what) { var b = what.split(' '); paint(b[0], Number(b[1])); },
+    first: function (what) { window.thornswoodMenu.firstSteps(what === 'show'); },
+    choose: function (what) { var b = what.split(' '); party().choose(b[0], b[1] === '1'); }
+  };
+  function pressed(ev) {
+    var b = ev.target.closest ? ev.target.closest('[data-do]') : null;
+    if (b && root.contains(b)) { DOES[b.getAttribute('data-do')](b.getAttribute('data-what')); }
+  }
+  function changed(ev) {
+    var t = ev.target, name = t.getAttribute('data-set'), mix = t.getAttribute('data-mix'), hex = t.getAttribute('data-hex');
+    if (hex) {
+      var m = /^#?([0-9a-f]{6})$/i.exec(String(t.value).trim());
+      if (m) { paint(hex, parseInt(m[1], 16)); } else { state.said = 'Six letters or numbers, as #d9b25f.'; state.bad = true; draw(); }
+      return;
     }
-    return ini;
+    if (mix) { paint(mix, mixed(mix)); return; }
+    if (!name) { return; }
+    if (name === 'microphone') { tell('microphone ' + JSON.stringify(t.value)); return; }
+    if (name === 'MenuOpens' && !t.value) { return; }
+    tell('set ' + name + ' ' + (name === 'MenuOpacity' ? 100 - Number(t.value) : t.value));
+  }
+  function mixed(name) {
+    var n = 0, list = root.querySelectorAll('input[data-mix="' + name + '"]');
+    for (var i = 0; i < list.length; i++) { n |= Number(list[i].value) << Number(list[i].getAttribute('data-shift')); }
+    return n;
+  }
+  /* A slider being dragged says its number, and shows a look at once; it is kept when it is let go. */
+  function sliding(ev) {
+    var t = ev.target;
+    if (t.type !== 'range') { return; }
+    var name = t.getAttribute('data-set'), mix = t.getAttribute('data-mix');
+    var much = t.nextElementSibling;
+    if (name && much && much.className === 'much') { much.textContent = t.value + (name === 'Fov' ? '' : '%'); }
+    if (name === 'MenuOpacity') { theme.set(Object.assign({}, state.menuLook, { opacity: 100 - Number(t.value) })); }
+    if (mix) {
+      var c = mixed(mix), at = root.querySelector('button.swatch[data-what="' + mix + '"]'), box = root.querySelector('input[data-hex="' + mix + '"]');
+      if (at) { at.style.background = theme.hex(c); }
+      if (box) { box.value = theme.hex(c); }
+    }
   }
 
-  function keysHtml() {
-    var out = '<p class="note">Change, then the key you want, or a thumb button on your mouse. ' +
-      'It works at once. Escape leaves it as it was.</p>';
-    var group = '';
-    for (var k = 0; k < KEYS.length; k++) {
-      var r = KEYS[k];
-      if (r.group !== group) { group = r.group; out += '<div class="group">' + esc(group) + '</div>'; }
-      var code = state.keys.hasOwnProperty(r.ini) ? state.keys[r.ini] : r.def;
-      var wait = listening === r.ini;
-      out += '<div class="row"><div class="key">' + esc(wait ? 'press a key' : nameOf(code)) + '</div>' +
-        '<div><div class="label">' + esc(r.label) + '</div><div class="what">' + esc(r.what) + '</div></div>' +
-        '<button data-key="' + esc(r.ini) + '"' + (wait ? ' class="go"' : '') + '>' +
-        (wait ? 'Listening' : 'Change') + '</button></div>';
-    }
-    out += '<div class="group">Look actions</div><p class="note">These controls apply only while you have an appropriate target under your crosshair. Modifiers and mouse thumb buttons are supported.</p>';
-    LOOK_ACTIONS.forEach(function(row){
-      var name='LookAction'+row[0], code=actionCode(row), wait=listening===name;
-      var clash=LOOK_ACTIONS.some(function(other){return other!==row && actionCode(other)===code;});
-      out += '<div class="row"><div class="key">'+esc(wait?'press a key':bindingName(code))+'</div><div class="label">'+esc(row[1])+
-        (clash?' <span class="what">Shared</span>':'')+'</div><button data-key="'+name+'"'+(wait?' class="go"':'')+'>'+(wait?'Listening':'Change')+'</button></div>';
-    });
-    group = '';
-    for (var m = 0; m < MODS.length; m++) {
-      var o = MODS[m];
-      if (!state.mods.hasOwnProperty(o.id)) { continue; }
-      if (o.group !== group) { group = o.group; out += '<div class="group">' + esc(group) + '</div>'; }
-      out += '<div class="row"><div class="key">' + esc(nameOf(state.mods[o.id])) + '</div>' +
-        '<div><div class="label">' + esc(o.label) + '</div><div class="what">' + esc(o.what) + '</div></div>' +
-        '<span></span></div>';
-    }
-    group = '';
-    for (var a = 0; a < ALSO.length; a++) {
-      var w = ALSO[a];
-      if (w.group !== group) { group = w.group; out += '<div class="group">' + esc(group) + '</div>'; }
-      out += '<div class="row"><div class="key">' + esc(w.key) + '</div>' +
-        '<div><div class="what">' + esc(w.what) + '</div></div><span></span></div>';
-    }
-    out += '<p class="note" style="margin-top:14px">F1 and F2 are the game client\'s, the names over heads ' +
-      'and its overlay, and cannot be moved. Skyrim\'s own controls are under Settings, Controls in the pause menu.</p>';
-    return out;
-  }
+  function goTo(id) { listening = ''; surely = false; colourOpen = ''; state.said = ''; state.taken = null; tab = id; draw(true); }
 
-  function lookHtml() {
-    var out = '<div class="group">Theme</div><div class="line">';
-    ['Hearth','Steel','Parchment','Package'].forEach(function (name,i) {
-      out += '<button data-theme="' + i + '"' + (state.menuLook.theme === i ? ' class="go"' : '') + '>' + name + '</button>';
-    });
-    out += '</div><div class="group">Display</div>';
-    [['MenuTextSize','Text size','text',11,22],['MenuOpacity','Opacity','opacity',70,100],
-     ['MenuCorners','Corners','corners',0,16],['MenuWidth','Menu width','width',900,1600]].forEach(function (r) {
-      out += '<div class="line"><label>' + r[1] + ' <input type="number" aria-label="' + r[1] +
-        '" data-look="' + r[0] + '" min="' + r[3] + '" max="' + r[4] + '" step="1" value="' + state.menuLook[r[2]] + '"></label></div>';
-    });
-    return out;
-  }
-  function tabSettingsHtml() {
-    var menu = window.thornswoodMenu;
-    var available = menu && menu.availableTabs ? menu.availableTabs() : [];
-    var out = '', group = '';
-    available.forEach(function (tab) {
-      if (group !== tab.group) { group = tab.group; out += '<div class="group">' + esc(group) + '</div>'; }
-      var bindings = state.menuTabs[tab.key] || [0,0];
-      out += '<div class="row"><div class="label">' + esc(tab.label) + '</div><div class="key">';
-      for (var i=0;i<2;i++) {
-        var name = 'MenuTab_' + tab.key.replace(/-/g,'_') + '_' + (i+1);
-        out += '<button data-key="' + esc(name) + '">' + esc(listening === name ? 'Listening' : bindingName(bindings[i])) +
-          '</button>' + (bindings[i] ? '<button aria-label="Clear ' + esc(tab.label) + ' key ' + (i+1) +
-          '" data-clear-key="' + esc(name) + '">Clear</button>' : '') + ' ';
-      }
-      out += '</div></div>';
-    });
-    return out;
-  }
-  function screenHtml() {
-    var f = state.fov;
-    var first = escHost && window.thornswoodMenu && window.thornswoodMenu.firstStepsState();
-    var out = '<div class="group">Field of view</div>' +
-      '<div class="line"><input type="range" id="' + ID + '-fov" aria-label="Field of view" min="' + f.min + '" max="' + f.max +
-      '" step="1" value="' + f.value + '"><span class="key" id="' + ID + '-fovnum">' + f.value + '</span>' +
-      '<button id="' + ID + '-fovdef">Skyrim\'s own, ' + f.def + '</button></div>' +
-      '<p class="note">How much of the world fits on screen, from ' + f.min + ' to ' + f.max + '. It changes as you let go.</p>';
-    var sizes = state.textChoices || [];
-    if (sizes.length) {
-      out += '<div class="group">Text size</div><div class="line">';
-      for (var z = 0; z < sizes.length; z++) {
-        out += '<button data-text="' + sizes[z] + '"' + (sizes[z] === state.textSize ? ' class="go"' : '') + '>' +
-          sizes[z] + '%</button>';
-      }
-      out += '</div><p class="note">How big every panel is drawn, its words with it. Panels grow with the screen ' +
-        'too, and never past its edge, so on a small screen the biggest sizes stop where the screen does.</p>';
-    }
-    out += '<div class="group">Hide the chat after a new line</div><div class="line">';
-    for (var c = 0; c < state.chatChoices.length; c++) {
-      var s = state.chatChoices[c];
-      out += '<button data-fade="' + s + '"' + (s === state.chatFade ? ' class="go"' : '') + '>' +
-        (s === 0 ? 'Never' : s + ' s') + '</button>';
-    }
-    out += '</div><p class="note">' + (state.chatFade === 0
-      ? 'Never: the chat stays on screen all the time.'
-      : 'The chat hides ' + state.chatFade + ' seconds after its last line, whoever sent it. A new line brings it back, and so does opening the chat.') + '</p>';
-    out += '<div class="group">Needs bars</div><div class="line">' +
-      '<button data-bars="1"' + (state.needsBars ? ' class="go"' : '') + '>Shown</button>' +
-      '<button data-bars="0"' + (!state.needsBars ? ' class="go"' : '') + '>Hidden</button></div>' +
-      '<p class="note">Hunger, Thirst, Rest and Temp. Hidden, your needs carry on as before, the Body page on ' +
-      esc(nameOf(state.keys.hasOwnProperty('SkillsKey') ? state.keys.SkillsKey : 37)) +
-      ' shows all of them, and /needs in the chat says them as a line of text.</p>';
-    out += '<div class="group">Look prompt rows</div><p class="note">Choose which available actions appear near your crosshair. Hiding a row leaves its key working.</p>';
-    LOOK_ACTIONS.forEach(function(row){
-      var shown=state.lookActions.visible[row[0]]!==false;
-      out += '<div class="row"><span></span><div class="label">'+esc(row[1])+'</div><button aria-pressed="'+shown+'" data-look-show="'+row[0]+'" data-visible="'+(shown?'0':'1')+'">'+(shown?'Shown':'Hidden')+'</button></div>';
-    });
-    out += '<p class="note">Resolution, the display mode, the frame limit and VSync need the game to start ' +
-      'again, so they stay on the launcher\'s Settings.</p>';
-    if (first) out += '<div class="group">First steps</div><div class="line"><span class="key">' +
-      esc(first === 'shown' ? 'Shown' : 'Hidden') + '</span><button data-firststeps="' +
-      (first === 'shown' ? 'hide' : 'show') + '">' + (first === 'shown' ? 'Put away' : 'Show First steps') + '</button></div>';
-    return out;
-  }
-
-  function draw() {
+  function draw(fresh) {
     if (!root) { return; }
-    var nav = root.querySelector('#' + ID + '-nav');
-    var body = root.querySelector('#' + ID + '-body');
-    var foot = root.querySelector('#' + ID + '-foot');
-    var html = '';
-    for (var t = 0; t < TABS.length; t++) {
-      html += '<button data-tab="' + TABS[t].id + '"' + (TABS[t].id === tab ? ' class="go"' : '') + '>' +
-        esc(TABS[t].title) + '</button>';
-    }
-    if (escHost) html += '<button data-tab="look"' + (tab === 'look' ? ' class="go"' : '') + '>Look</button>';
-    if (escHost) html += '<button data-tab="panels"' + (tab === 'panels' ? ' class="go"' : '') + '>Panel keys</button>';
-    nav.innerHTML = html;
-    var tabs = nav.querySelectorAll('button[data-tab]');
-    for (var b = 0; b < tabs.length; b++) {
-      tabs[b].onclick = function () { listening = ''; tab = this.getAttribute('data-tab'); draw(); };
-    }
-    var top = body.scrollTop;
-    body.innerHTML = tab === 'keys' ? keysHtml() : (tab === 'panels' ? tabSettingsHtml() : (tab === 'look' ? lookHtml() : screenHtml()));
-    body.scrollTop = top;
-    wire(body);
-    foot.textContent = state.said || 'Escape closes this.';
+    var pages = TABS.filter(function (t) { return escHost || (t[0] !== 'panels' && t[0] !== 'look'); });
+    if (!pages.some(function (t) { return t[0] === tab; })) { tab = 'keys'; }
+    put('nav', pages.map(function (t) {
+      return '<button type="button"' + (t[0] === tab ? ' class="on" aria-current="page"' : '') + ' data-do="tab" data-what="' + t[0] + '">' + t[1] + '</button>';
+    }).join(''));
+    put('page', PAGES[tab](), tab);
+    if (fresh) { root.querySelector('#' + ID + '-page').scrollTop = 0; }
+    var said = root.querySelector('#' + ID + '-said');
+    said.className = 'said' + (state.bad ? ' no' : '');
+    said.textContent = state.said;
+    put('taken', takenBox());
   }
-
-  function wire(body) {
-    var each = function (sel, fn) {
-      var list = body.querySelectorAll(sel);
-      for (var n = 0; n < list.length; n++) { list[n].onclick = fn; }
-    };
-    each('button[data-key]', function () {
-      listening = this.getAttribute('data-key');
-      state.said = 'Press the key you want for ' + labelOf(listening).toLowerCase() + ', or Escape to leave it.';
-      draw();
-    });
-    each('button[data-look-show]', function () { tell('set LookShow' + this.getAttribute('data-look-show') + ' ' + this.getAttribute('data-visible')); });
-    each('button[data-theme]', function () { tell('set MenuTheme ' + this.getAttribute('data-theme')); });
-    var lookFields = body.querySelectorAll('input[data-look]');
-    for (var li=0;li<lookFields.length;li++) lookFields[li].onchange = function () {
-      tell('set ' + this.getAttribute('data-look') + ' ' + this.value);
-    };
-    each('button[data-firststeps]', function () { window.thornswoodMenu.firstSteps(this.getAttribute('data-firststeps') === 'show'); });
-    each('button[data-clear-key]', function () { tell('set ' + this.getAttribute('data-clear-key') + ' 0'); });
-    each('button[data-fade]', function () { tell('set ChatFade ' + this.getAttribute('data-fade')); });
-    each('button[data-bars]', function () { tell('set NeedsBars ' + this.getAttribute('data-bars')); });
-    each('button[data-text]', function () { tell('set TextSize ' + this.getAttribute('data-text')); });
-    var fov = body.querySelector('#' + ID + '-fov');
-    if (fov) {
-      var num = body.querySelector('#' + ID + '-fovnum');
-      fov.oninput = function () { if (num) { num.textContent = this.value; } };
-      fov.onchange = function () { tell('set Fov ' + this.value); };
-    }
-    var def = body.querySelector('#' + ID + '-fovdef');
-    if (def) { def.onclick = function () { tell('set Fov ' + state.fov.def); }; }
+  /* In place, so what has the keyboard keeps it (thornswoodDialog.patch). */
+  function put(part, html, subject) {
+    var host = root.querySelector('#' + ID + '-' + part);
+    if (window.thornswoodDialog && window.thornswoodDialog.patch) { window.thornswoodDialog.patch(host, html, subject); } else { host.innerHTML = html; }
   }
 
   /* Everything as the file has it, from the front, with what happened. */
   function setState(s) {
     if (!s || typeof s !== 'object') { return; }
-    if (s.fov && typeof s.fov === 'object') { state.fov = s.fov; }
-    if (typeof s.chatFade === 'number') { state.chatFade = s.chatFade; }
-    if (s.chatChoices && s.chatChoices.length) { state.chatChoices = s.chatChoices; }
-    if (typeof s.needsBars === 'boolean') { state.needsBars = s.needsBars; }
-    if (s.keys && typeof s.keys === 'object') { state.keys = s.keys; }
-    if (s.lookActions && typeof s.lookActions === 'object') state.lookActions = s.lookActions;
-    if (s.menuTabs && typeof s.menuTabs === 'object') state.menuTabs = s.menuTabs;
-    if (s.menuLook && typeof s.menuLook === 'object') {
-      state.menuLook = s.menuLook;
-      if (window.thornswoodMenu && window.thornswoodMenu.setLook) window.thornswoodMenu.setLook(state.menuLook);
-    }
-    if (s.mods && typeof s.mods === 'object') { state.mods = s.mods; }
-    state.said = typeof s.said === 'string' ? s.said : '';
+    for (var k in s) { state[k] = s[k]; }
+    state.menuLook = theme.clean(state.menuLook);
     if (shown) { draw(); }
+  }
+  /* A new ping from the front, while the panel is up (#9081). */
+  function setPing(p) {
+    state.ping = p && typeof p === 'object' ? p : null;
+    if (shown && tab === 'connection') { draw(); }
+  }
+
+  /* For the menu's search: every row by its words, and where it is. */
+  function find(words) {
+    var out = [];
+    function add(page, labels) {
+      labels.forEach(function (label) {
+        if (label.toLowerCase().indexOf(words) < 0) return;
+        out.push({ label: label, where: 'Settings \u203a ' + TABS.filter(function (t) { return t[0] === page; })[0][1], go: function () {
+          window.thornswoodMenu.openTab('settings'); goTo(page);
+        } });
+      });
+    }
+    function second(r) { return r[1]; }
+    TABS.forEach(function (t) { add(t[0], [t[1]]); });
+    add('keys', KEYS.concat(LOOK_KEYS, THING_KEYS, OTHER_KEYS).map(second));
+    add('look', ['Theme', 'Font', 'Headings', 'Text size', 'Corners', 'Transparency', 'Menu size', 'Colours', 'Opens at', 'Uses this look']);
+    add('chat', ['Fade after, seconds']);
+    add('voice', ['Push to talk', 'Starts in', 'Your voice as words, speech to text', 'Marks over the head of who is talking']);
+    add('screen', ['Names over other people', 'Your own name', 'Needs bars', 'First steps', 'Field of view', 'Look prompt rows']);
+    return out;
+  }
+  /* The tab a key press in the menu is for, or '' (Panel keys). */
+  function tabOfKey(ev) {
+    var code = codeOfKey(ev);
+    if (code < 0) { return ''; }
+    code = chordOf(code, ev);
+    for (var key in state.menuTabs) { if (state.menuTabs[key].indexOf(code) >= 0) { return key; } }
+    return '';
   }
 
   function open() {
     if (!escHost && window.thornswoodMenu && window.thornswoodMenu.openExisting) { if (window.thornswoodMenu.openExisting('settings')) return; }
     build();
-    listening = '';
-    state.said = '';
-    draw();
+    goTo(tab);
     if (shown) { return; }
     shown = true;
     root.className = 'on';
+    if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
     tell('opened');
   }
-
   function close() {
     if (escHost && window.thornswoodMenu) { window.thornswoodMenu.requestClose(); return; }
     if (!shown) { return; }
     shown = false;
     listening = '';
-    if (root) { root.className = ''; }
+    root.className = '';
     tell('closed');
   }
-
   function toggle() { if (shown) { close(); } else { open(); } }
 
   window.thornswoodSettings = {
-    attachEsc: function (host, key) {
-      build(); escHost = host; host.appendChild(root); shown = true; root.className = 'on esc-embedded';
-      draw(); return true;
+    attachEsc: function (host) {
+      build(); escHost = host; host.appendChild(root); shown = true; root.className = 'on esc-embedded themed';
+      goTo(tab); tell('up'); return true;
     },
     detachEsc: function () {
       if (!escHost) return;
-      escHost = null; shown = false; document.body.appendChild(root); root.className = '';
-      if (tab === 'panels' || tab === 'look') tab = 'keys';
-      listening = '';
+      escHost = null; shown = false; listening = ''; state.taken = null; document.body.appendChild(root); root.className = '';
+      tell('down');
     },
     refresh: function () { if (shown) draw(); },
-    open: open, close: close, toggle: toggle, setState: setState,
+    open: open, close: close, toggle: toggle, setState: setState, setPing: setPing, find: find, tabOfKey: tabOfKey,
     captureThumbButton: captureThumbButton,
     isOpen: function () { return shown; },
     // For the harness: the rows and the names, read rather than retyped.
-    KEYS: KEYS, MODS: MODS, nameOf: nameOf
+    KEYS: KEYS.concat(THING_KEYS, OTHER_KEYS), LOOK_KEYS: LOOK_KEYS, MODS: MODS, nameOf: nameOf
   };
   build();
   tell('ready');

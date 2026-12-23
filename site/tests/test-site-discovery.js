@@ -52,7 +52,9 @@ async function main() {
     assert(graph.some(n=>n['@type']==='WebPage' && n.url==='https://thornswood.net'+route), 'page schema '+route);
     if(route!=='/') {
       assert(graph.some(n=>n['@type']==='BreadcrumbList'), 'breadcrumb schema '+route);
-      assert(r.body.includes('aria-label="Breadcrumb"'), 'visible breadcrumbs '+route);
+      // The bar is the way about since #9206 (the page that is open is marked
+      // in it, #4127), so each page needs the bar and its way home.
+      assert(/<a class="mark" href="\/">/.test(r.body) && r.body.includes('<nav class="top" id="nav" aria-label="Main navigation">'), 'the bar and the way home '+route);
       assert(!r.body.includes('poster="/banner.jpg"'), 'no hidden home video '+route);
     }
     assert(!/\bVite\b|React App|lorem ipsum|DISCORD_URL/.test(r.body), 'no template defaults '+route);
@@ -64,6 +66,9 @@ async function main() {
   for(const route of routes) assert(sitemap.body.includes('<loc>https://thornswood.net'+route+'</loc>'),'sitemap '+route);
   assert(!/\/hub|\/api\/|\/thanks/.test(sitemap.body),'no private or confirmation pages in sitemap');
   const robots=await ask(port,'/robots.txt');
+  // Crawlers may keep robots.txt for an hour and no longer (#4881).
+  assert.equal(robots.status,200,'robots.txt answers');
+  assert.equal(robots.headers['cache-control'],'public, max-age=3600','robots.txt may be kept for one hour');
   assert(robots.body.includes('Sitemap: https://thornswood.net/sitemap.xml'),'robots sitemap');
   assert(robots.body.includes('Disallow: /hub'),'private page crawl exclusions');
   /*
@@ -101,6 +106,10 @@ async function main() {
   fs.writeFileSync(path.join(work,'data','gallery.json'),JSON.stringify(galleryRows));
   const publicData=JSON.parse((await ask(port,'/api/public?galleryLimit=24')).body);
   assert.equal(publicData.gallery.length,24);assert.equal(publicData.galleryNext,24);
+  assert.equal(publicData.gallery[0].name,'shot-74.png');
+  const ordered=JSON.parse((await ask(port,'/api/gallery?offset=24&order=newest')).body);
+  assert.equal(ordered.gallery[0].name,'shot-50.png');
+  assert.equal(ordered.gallery[23].name,'shot-27.png');
   const legacyData=JSON.parse((await ask(port,'/api/public')).body);
   assert.equal(legacyData.gallery.length,75,'existing launcher still sees every approved picture');
   assert.equal(legacyData.galleryNext,null);

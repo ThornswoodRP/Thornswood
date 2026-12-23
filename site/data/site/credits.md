@@ -60,10 +60,10 @@ with no account.
 <!-- engine-pin:credits -->
 The server's engine recorded for the next release, `scam_native.node`, is
 built from one commit,
-[`295a8003`](https://github.com/ThornswoodRP/skymp/tree/295a80032880e94e3dbbb88303067524a5187804).
+[`40a1a83c`](https://github.com/ThornswoodRP/skymp/tree/40a1a83ce66e35297b316d378ea8bfdd0ca0ff11).
 That commit starts from
 [SkyMP](https://github.com/skyrim-multiplayer/skymp) at `2849e676`, and
-[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...295a8003)
+[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...40a1a83c)
 is the difference between the two.
 <!-- /engine-pin:credits -->
 
@@ -206,8 +206,10 @@ Microsoft's property. The mod's README says what those terms ask of you.
 **The main menu's interface file**, `Data\Interface\startmenu.swf`, is
 Skyrim's own, edited so the menu shows no logo and no button list. The notice
 board and drop box meshes are put together from pieces of Skyrim's own meshes
-with the game's own textures. Thornswood ships none of the three: the launcher
-makes them on your computer from your own copy of the game.
+with the game's own textures. The one-handed weapons that hang from a belt
+loop are Skyrim's own models with that loop put in a second time, turned over
+for the left hip. Thornswood ships none of these: the launcher makes them on
+your computer from your own copy of the game.
 
 **The animation files** in `Data\meshes\actors\character` (its `behaviors`
 and `characters` folders) and `Data\meshes\animationdatasinglefile.txt` and

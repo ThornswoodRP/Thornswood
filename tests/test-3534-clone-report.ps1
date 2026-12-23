@@ -30,7 +30,15 @@
        is the same report; a changed line, a missing end line and an input
        that is not a clone report are each refused;
     5. -Read against a stand-in gh: the newest run that ended well, exit 3
-       with what breaks the rules, and exit 2 when there is no run yet.
+       with what breaks the rules, and exit 2 when there is no run yet;
+    6. finished work goes (#8915): a worktree whose pull request finished
+       and whose branch GitHub deleted goes with its branch once it has been
+       quiet three days, and a finished branch with no worktree goes; one
+       with changes nobody committed, one on a branch GitHub still has, a
+       branch with no pull request, a detached worktree and the clone stay;
+       an origin that cannot be read stops it; the morning send fetches
+       with --prune and removes before it reports, in the engine fork too,
+       and -OutFile removes nothing.
 
   Nothing connects anywhere. Everything it writes is in its own temp folder.
 #>
@@ -201,6 +209,46 @@ try {
     $o = @(& $script -Read 6>&1 2>&1 | ForEach-Object { "$_" })
     Yes 'no report yet: exit 2, saying how One sends one' ($LASTEXITCODE -eq 2 -and ($o -join ' ') -match '-Install')
     Remove-Item Function:\gh
+
+    # ---- 6. finished work goes (#8915) ----
+    Write-Host ''; Write-Host 'finished work goes'
+    # claude/dirty: its pull request merged and GitHub deleted it, but a file
+    # nobody committed is in its worktree. claude/spent: merged, no worktree.
+    # claude/local: never pushed, no pull request.
+    foreach ($b in 'claude/dirty', 'claude/spent') { G $clone branch $b origin/main | Out-Null; G $clone push -q -u origin $b | Out-Null; G $origin branch -D $b | Out-Null }
+    G $clone branch claude/local origin/main | Out-Null
+    G $clone fetch -q --prune origin | Out-Null
+    G $clone worktree add -q (Join-Path $clone 'worktrees/claude-dirty') claude/dirty | Out-Null
+    [IO.File]::WriteAllText((Join-Path $clone 'worktrees/claude-dirty/c.txt'), 'nobody committed this either')
+    $live = Get-LiveHeads $clone
+    Yes 'the live heads are what origin has' ($live.ContainsKey('main') -and $live.ContainsKey('claude/live') -and -not $live.ContainsKey('claude/merged') -and -not $live.ContainsKey('claude/dirty'))
+    # GitHub says these pull requests merged or were closed. claude/live's
+    # is among them, but its branch is still on GitHub, so it is not done.
+    $finished = @{ 'claude/merged' = $true; 'claude/dirty' = $true; 'claude/spent' = $true; 'claude/live' = $true }
+    $res = Remove-FinishedWork $clone $finished $live (Get-Date)
+    $wtNow = @(G $clone worktree list --porcelain | Where-Object { $_ -match '^worktree ' })
+    Yes 'a worktree changed in the last three days is kept: a lane may be in it' (@($wtNow | Where-Object { $_ -match 'claude-merged' }).Count -eq 1 -and @($res.Removed | Where-Object { $_ -match 'claude-merged' }).Count -eq 0)
+    Yes '  and its branch with it' (@(G $clone branch --list claude/merged).Count -eq 1)
+    Yes 'a finished branch with no worktree goes the same morning' (@(G $clone branch --list claude/spent).Count -eq 0 -and @($res.Removed) -contains 'branch claude/spent')
+    $res = Remove-FinishedWork $clone $finished $live (Get-Date).AddDays(4)
+    $wtNow = @(G $clone worktree list --porcelain | Where-Object { $_ -match '^worktree ' })
+    Yes 'three quiet days on, the finished worktree goes' (@($wtNow | Where-Object { $_ -match 'claude-merged' }).Count -eq 0 -and -not (Test-Path -LiteralPath (Join-Path $clone 'worktrees/claude-merged')))
+    Yes '  and so does its branch' (@(G $clone branch --list claude/merged).Count -eq 0 -and @($res.Removed | Where-Object { $_ -match 'worktree worktrees/claude-merged on claude/merged' }).Count -eq 1)
+    Yes 'a finished worktree with changes nobody committed is kept, and named' (@($wtNow | Where-Object { $_ -match 'claude-dirty' }).Count -eq 1 -and (Test-Path -LiteralPath (Join-Path $clone 'worktrees/claude-dirty/c.txt')) -and @($res.Refused | Where-Object { $_ -match 'claude-dirty: 1 changed' }).Count -eq 1 -and @(G $clone branch --list claude/dirty).Count -eq 1)
+    Yes 'a branch still on GitHub is kept, its pull request closed or not' (@($wtNow | Where-Object { $_ -match 'claude-live' }).Count -eq 1 -and @(G $clone branch --list claude/live).Count -eq 1)
+    Yes 'a branch with no pull request is kept' (@(G $clone branch --list claude/local).Count -eq 1)
+    Yes 'the detached worktree and the clone itself are kept' (@($wtNow | Where-Object { $_ -match 'scratch' }).Count -eq 1 -and (Test-Path -LiteralPath (Join-Path $clone 'a.txt')))
+    $refusedLive = $null
+    try { Get-LiveHeads (Join-Path $tmp 'not-a-clone') | Out-Null } catch { $refusedLive = $_.Exception.Message }
+    Yes 'origin that cannot be read stops it, never reads as every branch gone' ($null -ne $refusedLive)
+
+    $text = [IO.File]::ReadAllText($script) -replace "`r`n", "`n"
+    $send = $text.Substring($text.IndexOf('# =============================================================== send ==='))
+    $iRemove = $send.IndexOf('Remove-FinishedWork $s.Dir'); $iReport = $send.IndexOf('$report = New-CloneReport $dir')
+    Yes 'the morning send fetches with --prune, then removes, then reports' ($send.Contains("@('fetch', '--prune', '--quiet', 'origin')") -and $iRemove -gt 0 -and $iReport -gt $iRemove)
+    Yes '  in the engine fork too, against its own repository' ($send.Contains("Repo = 'ThornswoodRP/skymp'"))
+    Yes '  and -OutFile removes nothing' ($send -match '(?s)if \(-not \$OutFile\) \{.*Remove-FinishedWork')
+    Yes 'git worktree remove is never forced' ($text -notmatch "worktree', 'remove', '--force'" -and $text -notmatch 'worktree remove --force')
 } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }

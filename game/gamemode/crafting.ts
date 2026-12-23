@@ -143,7 +143,7 @@ function isRecipe(recipeDesc) {
   craftAnswer allows at least one of its rows, and what nobody owns there is
   made by whoever that is.
 */
-const NO_PROFESSION_AT_A_BENCH = 'You have not chosen a profession yet, so there is nothing you can make here. Press K and choose one.';
+const NO_PROFESSION_AT_A_BENCH = 'You have not chosen a profession yet, so there is nothing you can make here. Press Escape and choose one under Profession.';
 
 /**
  * What the rulebook calls a profession, or the word itself when the rules do

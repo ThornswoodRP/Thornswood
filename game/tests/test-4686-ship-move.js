@@ -30,6 +30,7 @@ const path = require('path');
 const vm = require('vm');
 const T = require('../../game/trade-cargo.js');
 const D = require('../../game/trade-ship-dock.js');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO = path.join(__dirname, '..', '..');
 let pass = 0, fail = 0;
@@ -136,7 +137,7 @@ try {
       __thornswoodIsStaff: function (pid) { return pid === 5005; },
       __thornswoodIsAdmin: function () { return false; },
       __thornswoodIsCompany: function () { return false; },
-      mp: {
+      mp: standInEngine({
         ...require('../../tests/fixtures/pack-ids-engine'),
         getServerSettings: function () { return { privDir: 'private', thornswoodTradeShips: true }; },
         get: function (id, k) {
@@ -148,7 +149,7 @@ try {
         getDescFromId: function (id) { return (id >>> 0).toString(16) + ':Skyrim.esm'; },
         getIdFromDesc: function (d) { return parseInt(String(d).split(':')[0], 16); },
         makeProperty: function () { }
-      }
+      })
     };
     box.mp = require('../../tests/fixtures/pack-first').receipts(box.mp);
     box.__thornswoodMerchantTrade = { withQuestInventoryMutation: box.mp.admitPackDebit };

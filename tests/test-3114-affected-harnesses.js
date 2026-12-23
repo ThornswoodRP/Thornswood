@@ -42,6 +42,14 @@
 //      harness's and that of each code file it requires (test-merchant-role-
 //      stage.js names the tables only through tests/gamemode-tables.js);
 //      a data file it requires is not read for names.
+//      A folder the build writes whole, docs/systems/lists, counts the same
+//      way, by its own path or its name in a path.join (#10028:
+//      test-4443-profession-counts.js ran over a build with no Wardweaver
+//      book and stopped the merge queue). In a file that is not JavaScript
+//      the name has to stand on the join's own line: Python ends no
+//      statement with a semicolon, so any join above the word counted. Nor
+//      does a ', '.join(...) there, which puts no path together.
+//      One held back is a content check too, which the release runs.
 //   9. a trace that holds no read of the harness's own file lost its run
 //      (#4722: main's map of 30 Nov held six harnesses with no reads at
 //      all): a map built from one always runs it, and an entry like that in
@@ -386,8 +394,45 @@ try {
         req.run.indexOf(through) >= 0 && new RegExp('names game/gamemode-tables through ' + rel + '/tables\\.js').test(req.why[through]));
     yes('  one that requires only a data file naming it is not', req.run.indexOf(data) < 0);
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  // A folder the chain writes whole names no file of its own (#10028).
+  const books = 'tests/test-4443-profession-counts.js';
+  cmap.harnesses[books] = { always: 'did not pass when traced (exit 1)' };
+  const whole = A.staleChecks(cmap, [books, other], base, head, ['docs/systems/lists'], ['scripts/dev']);
+  yes('a harness that joins a folder the build writes whole to a path is held back too (' + (whole.why[books] || 'not held') + ')',
+      whole.run.indexOf(books) >= 0 && /names lists in a path, which the build writes/.test(whole.why[books]));
+  yes('  and it is a content check, so the release runs it', A.contentChecks(cmap, [books, other], [...head.keys()], ['docs/systems/lists']).run.indexOf(books) >= 0);
+  yes('  one that names no such folder is not', whole.run.indexOf(other) < 0);
+  const held = A.staleChecks(cmap, [books], tree({ 'docs/systems/lists/a.md': '100644 5' }), tree({ 'scripts/dev/Build-X.py': '100644 4', 'docs/systems/lists/a.md': '100644 5' }), ['docs/systems/lists'], ['scripts/dev']);
+  yes('  nor is it when git holds files in that folder', held.run.indexOf(books) < 0);
+  const says = ['tests/test-9531-movie-actions.py', 'bot/tests/test-testing-channels.py'];
+  for (const n of says) { cmap.harnesses[n] = { always: 'did not pass when traced (exit 1)' }; }
+  yes('  nor is a Python one that has the word below a join, or joins it into a line of text', A.staleChecks(cmap, says, base, head, ['docs/systems/lists'], ['scripts/dev']).run.length === 0);
   const same = A.staleChecks(cmap, [tables], base, base, ['game/gamemode-tables/NEW_TABLE.json'], ['scripts/dev']);
   yes('  and with no input changed nothing is held', same.run.length === 0 && same.changed === 0);
+  // A traced harness that lists the tables' folder, as every scenario that
+  // boots the gamemode does, over a build whose chain wrote one table fewer
+  // (#8984: CLIMATE_CELLS.json was not there and the gamemode would not load).
+  const boots = 'game/tests/test-scenario-boots.js', plain = 'game/tests/test-scenario-plain.js';
+  const tmap = { format: 1, commit: BASE, harnesses: {} };
+  tmap.harnesses[boots] = { seconds: 1, reads: [boots, 'game/gamemode.js', 'game/gamemode-tables', 'game/gamemode-tables/DATA.json'], lists: ['game/gamemode-tables'] };
+  tmap.harnesses[plain] = { seconds: 1, reads: [plain, 'game/data/food.json'], lists: [] };
+  const built = ['game/gamemode-tables/DATA.json', 'game/data/food.json'];
+  const more = built.concat(['game/gamemode-tables/NEW_TABLE.json']);
+  const added = A.staleChecks(tmap, [boots, plain], base, head, more, ['scripts/dev'], built);
+  yes('a traced harness that lists the tables is held back when the change adds a table the build has not got (' + (added.why[boots] || 'not held') + ')',
+      added.run.indexOf(boots) >= 0 && /this change adds game\/gamemode-tables\/NEW_TABLE\.json beside it, which the build has not got/.test(added.why[boots]));
+  yes('  one that reads no table is not', added.run.indexOf(plain) < 0);
+  const kept = A.staleChecks(tmap, [boots, plain], base, head, built, ['scripts/dev'], built);
+  yes('  nor is it when both chains write the same tables', kept.run.indexOf(boots) < 0);
+  const fewer = A.staleChecks(tmap, [boots, plain], base, head, built, ['scripts/dev'], more);
+  yes('  and it is when the change stops writing one the build still has', fewer.run.indexOf(boots) >= 0);
+  const lister = 'game/tests/test-scenario-lister.js';
+  tmap.harnesses[lister] = { seconds: 1, reads: [lister, 'game/data', 'game/data/food.json'], lists: ['game/data'] };
+  const beside = A.staleChecks(tmap, [plain, lister], base, head, built.concat(['game/data/new-cells.json']), ['scripts/dev'], built);
+  yes('  in a folder git holds files in, a read of another file there is not held back by a new one', beside.run.indexOf(plain) < 0);
+  yes('  but a listing of that folder is (' + (beside.why[lister] || 'not held') + ')', beside.run.indexOf(lister) >= 0);
+  yes('  the chain writes each file a step names, once',
+      JSON.stringify(A.chainWrites('{"steps":[{"writes":["a/X.json","b"]},{"reads":["c"]},{"writes":["a/X.json","a/Y.json"]}]}')) === '["a/X.json","b","a/Y.json"]');
 }
 
 // 9. a trace that lost the harness's run (#4722)

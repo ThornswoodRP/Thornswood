@@ -116,8 +116,8 @@ How to use it:
   given without its old id is a new one, and every card's Status on it is
   cleared. Merged went in that way on 26 Nov 2026 with each old option's
   id, name, colour and description given back, and every card kept its
-  Status; `pwsh scripts/ops/Check-Board.ps1` says when the options differ. The `board:` labels did this by hand until #5185 and
-  are gone. To see the cards, `pwsh scripts/ops/Read-Board.ps1` starts
+  Status; `pwsh scripts/ops/Check-Board.ps1` says when the options differ. The `board:` labels did this by hand until #5185;
+  nothing reads one any more, so never put one on an issue. To see the cards, `pwsh scripts/ops/Read-Board.ps1` starts
   `.github\workflows\board-read.yml`, which reads every card's Status and
   Order and changes nothing, and writes them to board.json (#3192).
 - A pull request that finishes an issue says one of two things, and which
@@ -133,9 +133,10 @@ How to use it:
   task as `Test task for #N: <a title of at most 45 characters>`, then
   numbered steps in plain English and what should happen, with no issue
   numbers, links or code. At the merge its card goes to Merged by itself, and
-  `.github\workflows\done-on-merge.yml` writes the test task on the issue. The main Ship that
-  carries the merge closes it (#3279): after it tags the release,
-  `scripts\release\Close-ShippedIssues.ps1` reads the board and closes every
+  `.github\workflows\done-on-merge.yml` writes the test task on the issue. The main release that
+  carries the merge closes it (#3279; this page also calls it the main Ship):
+  once its Deployment to Main succeeds, `.github\workflows\close-shipped.yml` runs
+  `scripts\release\Close-ShippedIssues.ps1`, which reads the board and closes every
   open issue in Merged whose done-on-merge comment names a merge the release was
   built from, with a comment whose first line is `Test task: <title>` and the
   steps under it, and names the ones that stay open. Nobody closes these by

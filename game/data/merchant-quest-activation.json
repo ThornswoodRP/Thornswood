@@ -10,16 +10,16 @@
       "sha256": "518c9b2210f63ee6ec1b6b6f388c862c6f5ed9dca284dfb21b115f9350928146"
     },
     {
-      "id": "q-rift-tailor-northwind-work",
-      "sha256": "fcddb1a76415ade5c37bd149b28a0235a90d9a57ffb7c07176a6ccfd6a0ad239"
+      "id": "q-rift-tailor-northwind-job",
+      "sha256": "46cf2c99f63637230e6014fb9bb00086ae196d2f533a4dae157d9d53bac6f82b"
     },
     {
       "id": "q-whiterun-enchanter-shimmermist",
       "sha256": "402f870a3f8d330987e97d83c14a5ef54f1474fd3b3fbb644ec38e00928041f4"
     },
     {
-      "id": "q-novice-bulwark-field-work",
-      "sha256": "72655612e1bc6470c56652b0a585e86040e873053dfed7986e0b151c0a6d4566"
+      "id": "q-novice-bulwark-broken-fang",
+      "sha256": "06baa1bf8637703692144fd0e98c98e35b5dc0d52cf02ec7034b01c78b1a95ae"
     },
     {
       "id": "q-novice-berserker-field-work",
@@ -42,8 +42,8 @@
       "sha256": "76dd0782307b66eec5feaabc4d96b9e7dd876e405aa25411bed81db273025866"
     },
     {
-      "id": "q-novice-illusion-field-work",
-      "sha256": "a1197faa74bef351cd89a7ca496892e8a89703447c3185c1162b5c396362d895"
+      "id": "q-novice-illusion-pinemoon",
+      "sha256": "1d3a7d4a40c73f8fa4520ab03d933bbe5ac4d80073d906030d851a6dd94f7a19"
     }
   ],
   "commissions": [
@@ -56,8 +56,8 @@
       "sha256": "84b31663cd265c9b26068ff7343622f04b332ddce394e58b52a55b0b6cbb3a89"
     },
     {
-      "id": "q-falkreath-tailor-mourning-thread",
-      "sha256": "8dded80c9b0e56c8a18158136ca200481a444582a41cc98000fe8ad612ec0aef"
+      "id": "q-falkreath-tailor-mourning-threads",
+      "sha256": "82e482f5a894a0051905ae7ffea42aa91cc419e2559afe1dde95c070b91f78f3"
     },
     {
       "id": "q-haafingar-cook-dock-supper",
@@ -76,8 +76,8 @@
       "sha256": "5c443c243872afe4c5068bc66345def10fc3efdb3c4bb8291a4bc2222c1f2e74"
     },
     {
-      "id": "q-falkreath-tailor-trail-boots",
-      "sha256": "c80cf0cfa03d0d7bbd02dac97a3ba10a92d6b112c6f18a21df6c77404e22acb1"
+      "id": "q-falkreath-tailor-trail-boot-pair",
+      "sha256": "2e097c719e056c4c5861430d3a09f8d0189e548a49408c95bc8f4a824d34b3aa"
     },
     {
       "id": "q-haafingar-cook-field-soup",
@@ -89,11 +89,11 @@
     },
     {
       "id": "q-whiterun-smith-ebony-seam-account",
-      "sha256": "d09451fa3306f0743d0e68bd78ae43bde11dcd0fdc2761abe37c350d37a70faa"
+      "sha256": "bfc14b9525630059387b443a44312745c3cd42964920e1e00da8f76e395265a1"
     },
     {
       "id": "q-whiterun-woodworker-outfitter-reserve",
-      "sha256": "a94934368484eaf0bcfa65564909260c8b1da3e198a11495b31a8d1c070836e0"
+      "sha256": "194eefb930b53d316435bef423d346bc41b59067fb9a852d98e261ebb1cb0396"
     },
     {
       "id": "q-whiterun-tailor-winter-vestments",
@@ -125,7 +125,7 @@
     },
     {
       "id": "q-whiterun-smith-glass-defence",
-      "sha256": "014841f818c26e6d1cf81ce9343f7554256fe0f12fd649d27d0a21a3e8ff91d3"
+      "sha256": "73dfbb47e450f923db0f711e78948c1130462184d24e9e5a2cd5a995395ba9b9"
     },
     {
       "id": "q-whiterun-woodworker-first-water-kit",
@@ -292,16 +292,16 @@
       "sha256": "7a0247cca69d8c7ce35c194257039ca8cf70d92b844d24544e96dc318f891fcc"
     },
     {
-      "id": "q-riften-tailor-novice-pack",
-      "sha256": "9a6f05845f4e3505c35e8de8ee6b47e9f0c91e43feb855442488d8ba524a3d4a"
+      "id": "q-riften-tailor-novice-goods",
+      "sha256": "207c9a06f9c24bbe1c670677c3aa03d9e437c3faff954b0be569667d3e62b568"
     },
     {
-      "id": "q-riften-tailor-expert-pack",
-      "sha256": "d4005b5d7ab22790e3d022ffe54ac4e747f08fabad834d4d43d47dcc911f1b5c"
+      "id": "q-riften-tailor-expert-goods",
+      "sha256": "f93c21a1cf050def9aa50445a88a2a518c6bba30f18ba07a2d1f7d76c5659ff5"
     },
     {
-      "id": "q-riften-tailor-master-pack",
-      "sha256": "a81ebb7745dce40281a986fa5a69063481f3e1d04f789c335789fca2873e0acb"
+      "id": "q-riften-tailor-master-goods",
+      "sha256": "9122c615142e532e4ac92a786e561256685b818c6e1b569b0c20d30a7d1e4bdc"
     },
     {
       "id": "q-riften-enchanter-novice-pack",
@@ -544,52 +544,52 @@
       "sha256": "341b12572448730c14ddffeb55c80076c594736ba1c88ff46f4d2021fb9918cd"
     },
     {
-      "id": "q-morthal-smith-novice-pack",
-      "sha256": "9cadcd9b31c1315d8f74f0d88f439e568832a5c9989c3b9f6bb13ea9c2a01ce0"
+      "id": "q-morthal-smith-novice-goods",
+      "sha256": "bc63c44c71780afc642ed8e4b6b075e6bf5482678c0b9e0e0142a7c02c86200e"
     },
     {
-      "id": "q-morthal-smith-advanced-pack",
-      "sha256": "f962edfdd603eac06224d78061518d37130bbbc9e3f33cbc2dbe2257206493b5"
+      "id": "q-morthal-smith-advanced-goods",
+      "sha256": "1bc89603c66a9c0dc75ac345f27819f9167ecc17ef4acd15e356655b5eefe99f"
     },
     {
-      "id": "q-morthal-smith-expert-pack",
-      "sha256": "1c9198f80ab058a66c5fca7c3b4ccbebff160bde4e332d4342761214ba017c1e"
+      "id": "q-morthal-smith-expert-goods",
+      "sha256": "c0811094cccca327fc86cbc7d5138890bdb6be0fe36d49ddedfcf0eeb3d926f5"
     },
     {
-      "id": "q-morthal-smith-master-pack",
-      "sha256": "1c0856eb4ea19e3884909770c96549f842f8037dd6450eee7edc74003a6fd56a"
+      "id": "q-morthal-smith-master-goods",
+      "sha256": "5a8c4bcc4c213cbfbbe1fa0059bbde36064fb06242a95fd9747a25d91240f3de"
     },
     {
-      "id": "q-morthal-woodworker-novice-pack",
-      "sha256": "002475273ee2dd7fa2ddbd447bd5d4f129c7eeecb3ea3c687f0eba19d5d8b048"
+      "id": "q-morthal-woodworker-novice-goods",
+      "sha256": "9a85840ac4ad2231f01fdbbd306e617431458f445fda86b7a574928ff8693d9f"
     },
     {
-      "id": "q-morthal-woodworker-advanced-charcoal-pack",
-      "sha256": "f37055f7d2e451bfd0f5445875e4b4363a906a2e6c0757883104f95cef5ea075"
+      "id": "q-morthal-woodworker-advanced-charcoal-goods",
+      "sha256": "7b378ba3f703263621072b3ed01fb2618f0f30b17dab4f51bc3b82fc28070572"
     },
     {
-      "id": "q-morthal-woodworker-expert-pack",
-      "sha256": "bcedc8c3b5f9bf6834bcebd21754c5552c70bc7ce1e66e134662847ffc813a9f"
+      "id": "q-morthal-woodworker-expert-goods",
+      "sha256": "48859a90b751e0e7b4f910f1889d75a088034d9dd46e11a3360a602e6add65c3"
     },
     {
-      "id": "q-morthal-woodworker-master-pack",
-      "sha256": "1bed7eb80f8e4ab9115d0d4f6d8ce99f679a280a11971c671bfb44b40102c732"
+      "id": "q-morthal-woodworker-master-goods",
+      "sha256": "5ba2f9fb868426c577b73813047e054880cf3b27f982661c4061bc78265626d0"
     },
     {
-      "id": "q-morthal-tailor-novice-pack",
-      "sha256": "f2f1259866112ec496b66de578bff4358cb9fb64c77fac8d8c83f4bd62204dca"
+      "id": "q-morthal-tailor-novice-goods",
+      "sha256": "64151b4041d4a9b3b3a0c7d9a5448edf819353cd59cc8d9f428fd2771c515c61"
     },
     {
-      "id": "q-morthal-tailor-advanced-pack",
-      "sha256": "376772c77fc5bde3dab0de06dee537d78e474abb009ec7401028808c830024c6"
+      "id": "q-morthal-tailor-advanced-goods",
+      "sha256": "8a0dd65c4edabae19c79ec3078c6b8a87498d12840a32886e87037c441cddf24"
     },
     {
-      "id": "q-morthal-tailor-expert-pack",
-      "sha256": "12ce742d53bf80466e584b6e78b02a4758f7bba624e70fb62dc0464ba3174262"
+      "id": "q-morthal-tailor-expert-goods",
+      "sha256": "e33040cb25f4381f6eb5b4bded0cc4c490ef8d3db42ca4965775ce02c3e10880"
     },
     {
-      "id": "q-morthal-tailor-master-pack",
-      "sha256": "f05b503ac794d1217ad8ce8483f49857290fab6e28007a5cb4eb604118affc25"
+      "id": "q-morthal-tailor-master-goods",
+      "sha256": "a317d925bbb613b2fe6e3f592daadf5ae71f9fe3011dc722d34ef168343b4492"
     },
     {
       "id": "q-morthal-enchanter-novice-pack",
@@ -652,20 +652,20 @@
       "sha256": "89dc2ec880bfba115c009ebfb2ccb1d81975ef0fdcfe6b4d45c38306ee4af04c"
     },
     {
-      "id": "q-dawnstar-woodworker-novice-pack",
-      "sha256": "7cb0c86c83a78ca2b6235bd5c2e9407e9bc8a3b13833705822482c0cc7dae165"
+      "id": "q-dawnstar-woodworker-novice-goods",
+      "sha256": "cf01b460549b32746886b0fc69cad49cbe03f8969903f9e8082a3a6f85476d59"
     },
     {
-      "id": "q-dawnstar-woodworker-advanced-pack",
-      "sha256": "c8ff7d75c13bde14e106216e324b80a4c78443cd0c88db0809ce491877b61bf9"
+      "id": "q-dawnstar-woodworker-advanced-goods",
+      "sha256": "85aa55c785f7e0e5c7c7594158b2d320900ffb239f4af2c454ea9af0d0e26caa"
     },
     {
-      "id": "q-dawnstar-woodworker-expert-pack",
-      "sha256": "a38c012177e6400761276275bf657e86673c4c8636c4bf730ea603bba8d91585"
+      "id": "q-dawnstar-woodworker-expert-goods",
+      "sha256": "c92ed2e8783c43ce264cd3747ace7a9cf5d7097136cc40a8b738d6b3264de791"
     },
     {
-      "id": "q-dawnstar-woodworker-master-pack",
-      "sha256": "1ffe235287f7787bf4750ac5eba2d876ae5a2dd230dca67cb6904c8dcc29c1e2"
+      "id": "q-dawnstar-woodworker-master-goods",
+      "sha256": "f10e8bf857decaa570a0b6ce6ec45876f51e73354ffb3b9995f046bcb83fc7e7"
     },
     {
       "id": "q-dawnstar-tailor-novice-pack",
@@ -700,20 +700,20 @@
       "sha256": "3ae01d86ce51ed193e432e71956fa199b93eb6fc738ae66090c7d65513d8ab9c"
     },
     {
-      "id": "q-dawnstar-cook-novice-pack",
-      "sha256": "d661ab32ae25c5ff78ad566f6f01dd51ee32dc2df97d44e11d41e33c652850c5"
+      "id": "q-dawnstar-cook-novice-goods",
+      "sha256": "cf72020d27255b7741d10b11e6807d952cbb0615efb586aea2c52bbd93a5007e"
     },
     {
-      "id": "q-dawnstar-cook-advanced-pack",
-      "sha256": "cdd6328eade1807f36a0f934ccf459da579334816f566b5e67e23bd743f7b2ad"
+      "id": "q-dawnstar-cook-advanced-goods",
+      "sha256": "20e8d38c08a2cee476864700469bb5dcaf750cbb5cd08032a287a6aa35cf6855"
     },
     {
-      "id": "q-dawnstar-cook-expert-pack",
-      "sha256": "2c14ca250da759d216d323295bedd36c237134aab6c5938756f0ac43a310d7e7"
+      "id": "q-dawnstar-cook-expert-goods",
+      "sha256": "ced39016e2b1e7a51d58be990f81c13c584eba3fdf21f93dc8ae4acd0bd67a10"
     },
     {
-      "id": "q-dawnstar-cook-master-pack",
-      "sha256": "12fdac6f7a273f65b3cb2bd9a078798653c0f27c6402a5e0bcd1ff6f0566705a"
+      "id": "q-dawnstar-cook-master-goods",
+      "sha256": "3991d6f0f8077beba14cc23222fee295b81c00b11903d608354354d5ac757ab6"
     },
     {
       "id": "q-dawnstar-alchemist-novice-pack",
@@ -748,20 +748,20 @@
       "sha256": "30f6b3e7478c91f4ffeefc51ae15d1b49d664ac47fb16a85d52a3c18b7272b57"
     },
     {
-      "id": "q-winterhold-woodworker-novice-pack",
-      "sha256": "fd46d0f81ac6e3581c4f62b37b9008d0e116d521ba6a2e4302daff0b2b2019ef"
+      "id": "q-winterhold-woodworker-novice-goods",
+      "sha256": "9ad2a9994b0855e887765cac05055f13aed4bb4a272312bba5163bbb32b85665"
     },
     {
-      "id": "q-winterhold-woodworker-advanced-charcoal-pack",
-      "sha256": "5863fa0d898a44f45d3bf119dea9a379a4ed02970b081089532c5d40f04c6086"
+      "id": "q-winterhold-woodworker-advanced-charcoal-goods",
+      "sha256": "9de1eb26c4be65fbc84dd1fc2a38a6251653ca629492cf1444a1265ba728839f"
     },
     {
-      "id": "q-winterhold-woodworker-expert-pack",
-      "sha256": "c9a5cd330412f208e95caa3348c7442be764d49bf36ea719524dbded5ea2f3ca"
+      "id": "q-winterhold-woodworker-expert-goods",
+      "sha256": "529db0b11b9d082611c5669ac4ef03e324b426858a360b3bfa139295278a6ff4"
     },
     {
-      "id": "q-winterhold-woodworker-master-charcoal-pack",
-      "sha256": "aa830ac73eebc001ade2b77e1e0016039d9abd171a5a50274003a7f2bc73be43"
+      "id": "q-winterhold-woodworker-master-charcoal-goods",
+      "sha256": "8c06453cfc2aff8614f0cd0468d31d5de0759caa94ee74cba3ed8451dac88f4f"
     },
     {
       "id": "q-winterhold-tailor-novice-pack",
@@ -856,32 +856,32 @@
       "sha256": "f65dea751969a7a2b70e7a992a0dfe50aff23497bbce2a5f29f143e3237ba079"
     },
     {
-      "id": "q-falkreath-tailor-advanced-pack",
-      "sha256": "dd2cc788907e20b866eedb2ddb59d8f5ec8e4617d1082192b3e395f3e1f5ea3a"
+      "id": "q-falkreath-tailor-advanced-goods",
+      "sha256": "1fc7c35512af2e33f58946a6a6ea04312ee525b4027d9e610370887c078c698f"
     },
     {
-      "id": "q-falkreath-tailor-expert-pack",
-      "sha256": "02cd98c3597bc0b7ecb3f221c6801b564748a4a9390e74fad1b77a3a193032a6"
+      "id": "q-falkreath-tailor-expert-goods",
+      "sha256": "d1ec3917ebe987c57899813a54c4dfeb5caf3a9b48b92323b338bcc2d469ffdb"
     },
     {
-      "id": "q-falkreath-tailor-master-pack",
-      "sha256": "01375b4ecc60908644582fcbf17a2f2dd52cb63a8bfc79984168090ad67d3db2"
+      "id": "q-falkreath-tailor-master-goods",
+      "sha256": "ea989e8a8099db53ba652e59c78678cd10f33f2c09275a06c007787061c1964e"
     },
     {
-      "id": "q-falkreath-enchanter-novice-pack",
-      "sha256": "d5030771727492aeb4002559db2eb3611e8c6c0147407d7d5ae0ad13c3a83a01"
+      "id": "q-falkreath-enchanter-novice-goods",
+      "sha256": "856ccce95371b205af3c11274acbee62b71f00200cad9ac07fb2188cb4074888"
     },
     {
-      "id": "q-falkreath-enchanter-advanced-pack",
-      "sha256": "fc1b182f576086781e725786fb65d51fd5f2401fa67be4b8af821760efa180e2"
+      "id": "q-falkreath-enchanter-advanced-goods",
+      "sha256": "71447f5fd087cd420b29a50d776dcdc3f5f0c4d3247b46252ce90ec99dc3d05d"
     },
     {
-      "id": "q-falkreath-enchanter-expert-pack",
-      "sha256": "5db3850e949e33eaddb26c193e640cdfdd0fc67d15272cfcb886d18876a75bd0"
+      "id": "q-falkreath-enchanter-expert-goods",
+      "sha256": "1aca8ebbbabfa20f923637f1683fbf156bb35d6e02ae029e1103a31075fcb7bb"
     },
     {
-      "id": "q-falkreath-enchanter-master-pack",
-      "sha256": "b3489a0e5168b18c3313bb7aa7a9c26383d3cf363c604aa1ddb42b7263819428"
+      "id": "q-falkreath-enchanter-master-goods",
+      "sha256": "35288d64809ead85f8208dfc297f978bbe0eb39424dece3aa852320b76c3560f"
     },
     {
       "id": "q-falkreath-cook-novice-pack",

@@ -205,7 +205,8 @@ try {
     foreach ($t in 'build-1.3.9', 'build-1.3.13') { [IO.File]::WriteAllText((Join-Path $rd ($t + '.json')), (@{ tag = $t; commit = $commit; parts = @{} } | ConvertTo-Json)) }
     $p = Get-MergeReleasePrevious -ReleasesFile $rf -ManifestDir $rd
     Yes '  by the number in its tag, not GitHub''s list order: 1.3.13, never 1.3.9 listed first' ($null -ne $p -and $p.Tag -eq 'build-1.3.13' -and $p.Id -eq 24)
-    $wfText = Get-Content -Raw -LiteralPath (Join-Path $Repo '.github/workflows/merge-release.yml')
+    . (Join-Path $PSScriptRoot 'Merge-Release-Text.ps1')
+    $wfText = Get-MergeReleaseText
     Yes '  and the workflow reads every page of Releases, never one page alone' (
         $wfText -notmatch 'releases\?per_page' -and ([regex]::Matches($wfText, 'Get-MergeReleaseList')).Count -ge 2)
     [IO.File]::WriteAllText($rf, '[]')
@@ -220,7 +221,7 @@ try {
     $date = [pscustomobject]@{ tag_name = 'build-20261108.2'; assets = @([pscustomobject]@{ name = 'Thornswood-2026.1108.2-dev-full.nupkg' }) }
     Yes '  a date numbered one reads as its number, which is not below 1.3.0, so the first 1.3.x makes no delta' ([version](Get-VelopackFullOf -Release $date -Channel dev).Version -ge [version]'1.3.0')
     Yes '  and a Release with none has none' ($null -eq (Get-VelopackFullOf -Release ([pscustomobject]@{ tag_name = 'x'; assets = @() }) -Channel dev))
-    $wf = [IO.File]::ReadAllText((Join-Path $Repo '.github/workflows/merge-release.yml'))
+    $wf = Get-MergeReleaseText
     Yes 'merge-release.yml takes the delta''s base from dev''s newest Release by its time, only when numbered below this one, and never by vpk download' (
         $wf -notmatch 'vpk download github' -and $wf -match 'Get-VelopackFullOf -Release \$on -Channel dev' -and $wf.Contains('$on = Get-MergeReleaseDevPackage -Releases $rels') -and
         $wf -match '\[version\]\$was\.Version -lt \[version\]\$env:VERSION' -and
@@ -322,12 +323,23 @@ try {
     # package again (Test-MainPackageReachable, the launcher step).
     $rf5 = Write-Rels $base5181
     $tagAt = { param($want) { param($name) if ($name -eq 'main-build-1.3.21') { $want } else { '' } }.GetNewClosure() }
-    Yes 'main''s newest package with its main tag on the commit that built it can go out' (Test-MainPackageReachable -Tag 'build-1.3.27' -Manifest $promoted -ReleasesFile $rf5 -ManifestDir $md -TagCommit (& $tagAt ('commit ' + ('c' * 40))) -Kept { $true })
-    Yes '  one with no main tag cannot, so the merge packs again' (-not (Test-MainPackageReachable -Tag 'build-1.3.27' -Manifest $promoted -ReleasesFile $rf5 -ManifestDir $md -TagCommit (& $tagAt '') -Kept { $true }))
-    Yes '  nor one kept only as an artifact, as before 8 Nov, not as a GitHub Package' (-not (Test-MainPackageReachable -Tag 'build-1.3.27' -Manifest $promoted -ReleasesFile $rf5 -ManifestDir $md -TagCommit (& $tagAt ('commit ' + ('c' * 40))) -Kept { param($p) $p.From -ne 'build-1.3.21' }))
-    Yes '  nor one whose main tag names another commit' (-not (Test-MainPackageReachable -Tag 'build-1.3.27' -Manifest $promoted -ReleasesFile $rf5 -ManifestDir $md -TagCommit (& $tagAt ('commit ' + ('e' * 40))) -Kept { $true }))
-    Yes '  one out already can, tag or not' (Test-MainPackageReachable -Tag 'build-1.3.27' -Manifest $promoted -ReleasesFile (Write-Rels (& $out5 @((Asset 201 'Thornswood-1.3.21-full.nupkg' $pkgSha), (Asset 202 'releases.main.json' $feedSha)) $false)) -ManifestDir $md -TagCommit (& $tagAt ''))
-    Yes '  and with no package made at all there is nothing to pack for' (Test-MainPackageReachable -Tag 'build-1.3.27' -Manifest $promoted -ReleasesFile (Write-Rels $none) -ManifestDir $md -TagCommit (& $tagAt ''))
+    Yes 'main''s newest package with its main tag on the commit that built it can go out' (Test-MainPackageReachable -Tag 'build-1.3.27' -Manifest $promoted -ReleasesFile $rf5 -ManifestDir $md -MainTags { @() } -TagCommit (& $tagAt ('commit ' + ('c' * 40))) -Kept { $true })
+    Yes '  one with no main tag cannot, so the merge packs again' (-not (Test-MainPackageReachable -Tag 'build-1.3.27' -Manifest $promoted -ReleasesFile $rf5 -ManifestDir $md -MainTags { @() } -TagCommit (& $tagAt '') -Kept { $true }))
+    Yes '  nor one kept only as an artifact, as before 8 Nov, not as a GitHub Package' (-not (Test-MainPackageReachable -Tag 'build-1.3.27' -Manifest $promoted -ReleasesFile $rf5 -ManifestDir $md -MainTags { @() } -TagCommit (& $tagAt ('commit ' + ('c' * 40))) -Kept { param($p) $p.From -ne 'build-1.3.21' }))
+    Yes '  nor one whose main tag names another commit' (-not (Test-MainPackageReachable -Tag 'build-1.3.27' -Manifest $promoted -ReleasesFile $rf5 -ManifestDir $md -MainTags { @() } -TagCommit (& $tagAt ('commit ' + ('e' * 40))) -Kept { $true }))
+    Yes '  one out already can, tag or not' (Test-MainPackageReachable -Tag 'build-1.3.27' -Manifest $promoted -ReleasesFile (Write-Rels (& $out5 @((Asset 201 'Thornswood-1.3.21-full.nupkg' $pkgSha), (Asset 202 'releases.main.json' $feedSha)) $false)) -ManifestDir $md -MainTags { @() } -TagCommit (& $tagAt ''))
+    Yes '  and with no package made at all there is nothing to pack for' (Test-MainPackageReachable -Tag 'build-1.3.27' -Manifest $promoted -ReleasesFile (Write-Rels $none) -ManifestDir $md -MainTags { @() } -TagCommit (& $tagAt ''))
+    # A hotfix's package is numbered above main's builds, and a launcher takes
+    # no lower number, so the merge after it packs again (#9810).
+    $hot = Rel 12 'build-1.3.30' $false @(Asset 112 'manifest.json' ''); $hot['name'] = 'Hotfix build-1.3.30 on build-1.3.27'
+    Write-M (MM 'build-1.3.30' $lv 'g1' $true)
+    $rf6 = Write-Rels (@($base5181) + @($hot))
+    $can = { param($file, $tags) Test-MainPackageReachable -Tag 'build-1.3.27' -Manifest $promoted -ReleasesFile $file -ManifestDir $md -MainTags { $tags }.GetNewClosure() -TagCommit (& $tagAt ('commit ' + ('c' * 40))) -Kept { $true } }
+    Yes 'main''s newest package cannot go out once a hotfix''s is numbered above it' (-not (& $can $rf6 @('main-build-1.3.21', 'main-build-1.3.30')))
+    Yes '  nor while a tag above it has no Release yet: a hotfix still being made' (-not (& $can $rf5 @('main-build-1.3.21', 'main-build-1.3.30')))
+    Yes '  a tag below it changes nothing' (& $can $rf5 @('main-build-1.3.2', 'main-build-1.3.21'))
+    Write-M (MM 'build-1.3.30' $lv 'g1' $false)
+    Yes '  and nor does a hotfix that made no package' (& $can $rf6 @('main-build-1.3.21', 'main-build-1.3.30'))
     $rec = MM 'build-1.3.21' $lv 'g1' $true
     $exact = @{ 'Thornswood-1.3.21-full.nupkg' = $pkgSha.ToUpperInvariant(); 'releases.main.json' = $feedSha }
     Yes 'the files of main''s package are held to the record by name and sha256' ((Get-MainPackageProblem -Record $rec -Have $exact) -eq '')
@@ -613,7 +625,7 @@ try {
     Yes 'the merge release stages without the locked files (-Locked Skip)' ([IO.File]::ReadAllText($bg) -match 'New-FeedRoot\.ps1''\) -Channel dev -Root \$Root -Locked Skip')
 
     # ---- the workflow ----------------------------------------------------------------------
-    $wf = [IO.File]::ReadAllText((Join-Path $Repo '.github/workflows/merge-release.yml'))
+    $wf = Get-MergeReleaseText
     Yes 'merge-release.yml runs on main for the game, the launcher, the records and the bot pass' ($wf -match "(?m)^\s+branches: \[main\]\s*$" -and
         $wf -match "(?m)^\s+- 'game/\*\*'\s*$" -and $wf -match "(?m)^\s+- 'launcher/\*\*'\s*$" -and $wf -match "(?m)^\s+- 'records/\*\*'\s*$" -and $wf -match "(?m)^\s+- 'scripts/bot/Bot-Pass\.js'\s*$")
     . (Join-Path $Repo 'scripts/mods/ContentPaths.ps1')
@@ -642,27 +654,87 @@ try {
     # (22 runs cancelled in a row on 12 Nov). GitHub keeps the newest waiting.
     # On the release job (#5191), after the content job finds the box's build.
     Yes '  in the release environment, on main only, after the box''s content build is found, one run at a time, a newer merge waiting for the run in progress (#6008)' ($wf -match '(?m)^\s+environment: release\s*$' -and $wf.Contains("if: `${{ github.ref == 'refs/heads/main' && ") -and $wf -match '(?m)^\s+needs: content\s*$' -and $wf -match '(?m)^\s+group: merge-release\s*$' -and $wf -match '(?m)^\s+cancel-in-progress: false\s*$' -and $wf -notmatch '(?m)^\s+cancel-in-progress: true\s*$')
-    # GitHub refuses the run's token a tag on a commit whose workflow files
-    # differ from main's (probe runs 41375894899 and 41376016183, #5398), so
-    # a merge main has moved past is published only when its workflow files
-    # are still main's; otherwise the run of main's newest merge carries it.
-    $newestAt = $wf.IndexOf('- name: Is this a merge that can still be tagged'); $publishAt = $wf.IndexOf('- name: Publish the Release')
-    # Five steps wait on it: the Release, main's held package and its tag
-    # (kept and made only for a Release that is out), and the two
+    # GitHub refuses the run's token a tag on a commit with a workflow file
+    # that is on no branch (#5398, measured whole for #10042). So the first
+    # step holds the merge's files on the branch release-build, before
+    # anything is built, and the tag is made at the end whatever main did.
+    $holdAt = $wf.IndexOf('- name: Hold this merge''s workflow files on the branch release-build'); $buildAt = $wf.IndexOf('- name: Write the notes from the merged pull requests')
+    $tagStepAt = $wf.IndexOf('- name: Put the release''s tag on this merge'); $publishAt = $wf.IndexOf('- name: Publish the Release')
+    # The build is one step of the workflow itself, its action not yet written in.
+    $own = [IO.File]::ReadAllText((Join-Path $Repo '.github/workflows/merge-release.yml')).Replace("`r", '')
+    Yes 'the merge''s workflow files are held on a branch before anything is built, and nothing is built without that' ($holdAt -gt 0 -and $buildAt -gt $holdAt -and
+        $own.Contains("        id: build`n        if: `${{ steps.hold.outputs.held == 'yes' }}`n        uses: ./.github/actions/build-release`n"))
+    # Five steps wait on the tag: the Release, main's held package and its
+    # tag (kept and made only for a Release that is out), and the two
     # Deployments.
-    $newestStep = if ($newestAt -gt 0 -and $publishAt -gt $newestAt) { $wf.Substring($newestAt, $publishAt - $newestAt) } else { '' }
-    Yes 'main''s newest merge is published' ($newestAt -gt 0 -and $publishAt -gt $newestAt -and
-        $wf.Contains('gh api "repos/$($env:GITHUB_REPOSITORY)/commits/main" --jq .sha') -and $wf.Contains("if ([string]`$head -eq `$env:RELEASE_SHA) { Add-Content -LiteralPath `$env:GITHUB_OUTPUT -Value 'release=yes'; exit 0 }") -and
-        ([regex]::Matches($wf, [regex]::Escape("if: `${{ steps.newest.outputs.release == 'yes'"))).Count -eq 5)
-    Yes '  and so is a merge main moved past, only when no workflow file differs between it and main, and fewer than 300 files do' ($newestStep.Contains('compare/$($env:RELEASE_SHA)...$head') -and
-        $newestStep.Contains("Where-Object { `$_ -like '.github/workflows/*' }") -and $newestStep.Contains('if ($files.Count -lt 300 -and -not $flows.Count) {'))
-    # A merge outside the paths above starts no run, so it cancels nothing and
-    # releases nothing: the site fix #5451 was built and dropped that way on
-    # 2 Nov. The run main moved past starts one of main's newest merge, and
-    # fails when it cannot, rather than leave the change unreleased.
-    Yes '  and starts a run of main''s newest merge, which releases its changes, or fails' ($newestStep.Contains('gh workflow run merge-release.yml --repo $env:GITHUB_REPOSITORY --ref main') -and
-        $newestStep -match 'if \(\$LASTEXITCODE -ne 0\) \{ Write-Host "::error::[^"]*"; exit 1 \}' -and
-        $wf -match '(?m)^\s+actions: write\s*$' -and $wf -match '(?m)^  workflow_dispatch:\s*$')
+    Yes 'the tag is made after the build and before the Release goes out, and five steps wait on it' ($tagStepAt -gt $buildAt -and $publishAt -gt $tagStepAt -and
+        ([regex]::Matches($wf, [regex]::Escape("if: `${{ steps.tagged.outputs.release == 'yes'"))).Count -eq 5 -and $wf.Contains('gh release create $env:TAG --draft --prerelease --verify-tag'))
+    Yes 'nothing compares this merge''s workflow files with main''s any more' (-not $wf.Contains('.github/workflows/*'))
+    Yes 'the run may start another of main''s newest merge' ($wf -match '(?m)^\s+actions: write\s*$' -and $wf -match '(?m)^  workflow_dispatch:\s*$')
+    # Both steps run as GitHub runs them, over a stand-in gh that answers
+    # each call by what it asks for and writes down what it was asked.
+    function StepText([string]$Name) {
+        $ls = $wf -split "`r?`n"; $out = @(); $in = $null
+        $r = [array]::IndexOf($ls, ($ls | Where-Object { $_.Trim() -ceq "- name: $Name" } | Select-Object -First 1))
+        if ($r -lt 0) { return '' }
+        while ($r -lt $ls.Count -and $ls[$r] -notmatch '^\s+run: \|\s*$') { $r++ }
+        for ($i = $r + 1; $i -lt $ls.Count; $i++) {
+            if ($ls[$i] -match '^\s*$') { $out += ''; continue }
+            $lead = $ls[$i].Length - $ls[$i].TrimStart().Length
+            if ($null -eq $in) { $in = $lead }
+            if ($lead -lt $in) { break }
+            $out += $ls[$i].Substring($in)
+        }
+        return ($out -join "`n")
+    }
+    $mine = 'a' * 40; $newer = 'b' * 40
+    $refusal = 'gh: Resource not accessible by integration (HTTP 403)'
+    function RunStep([string]$Name, [hashtable]$Say) {
+        $w = Join-Path $tmp ('gh-step-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)); New-Item -ItemType Directory -Force -Path $w | Out-Null
+        $out = Join-Path $w 'output'; $sum = Join-Path $w 'summary'; $log = Join-Path $w 'asked'
+        foreach ($f in $out, $sum, $log) { Put $f '' }
+        $gh = @'
+function gh {
+  $line = $args -join ' '
+  Add-Content -LiteralPath $env:STEP_ASKED -Value $line
+  $say = $env:STEP_SAY | ConvertFrom-Json -AsHashtable
+  $key = if ($line -match 'matching-refs/heads/release-build') { 'there' } elseif ($line -match '--method (POST|PATCH)') { 'write' } elseif ($line -match 'commits/main') { 'main' } elseif ($line -match '^workflow run') { 'start' } else { throw "not a call the stand-in knows: $line" }
+  $a = $say[$key]
+  if ($null -eq $a) { throw "nobody expected this call: $line" }
+  $global:LASTEXITCODE = [int]$a[0]
+  if ($a[0] -ne 0) { Write-Error ([string]$a[1]) -ErrorAction Continue } else { $a[1] }
+}
+'@
+        $file = Join-Path $w 'step.ps1'
+        Put $file ("`$ErrorActionPreference = 'stop'`n" + $gh + "`n" + (StepText $Name) + "`nif ((Test-Path -LiteralPath variable:\LASTEXITCODE)) { exit `$LASTEXITCODE }`n")
+        $set = @{ GITHUB_OUTPUT = $out; GITHUB_STEP_SUMMARY = $sum; GITHUB_REPOSITORY = 'O/R'; RELEASE_SHA = $mine; TAG = 'build-1.3.9'; STEP_ASKED = $log; STEP_SAY = ($Say | ConvertTo-Json -Compress) }
+        $old = @{}; foreach ($k in $set.Keys) { $old[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $set[$k]) }
+        try { $said = & (Get-Process -Id $PID).Path -NoProfile -command ". '$file'" 2>&1 | Out-String; $code = $LASTEXITCODE }
+        finally { foreach ($k in $old.Keys) { [Environment]::SetEnvironmentVariable($k, $old[$k]) } }
+        return [pscustomobject]@{ Code = $code; Said = $said; Out = [IO.File]::ReadAllText($out).Trim(); Asked = [IO.File]::ReadAllText($log) }
+    }
+    $hold = 'Hold this merge''s workflow files on the branch release-build'
+    $r = RunStep $hold @{ there = @(0, 'refs/heads/release-build'); write = @(0, $mine) }
+    Yes ('  the branch is moved to this merge, whatever it was on, and main is not asked about' + $(if ($r.Code) { ': ' + $r.Said })) ($r.Code -eq 0 -and $r.Out -ceq 'held=yes' -and $r.Asked.Contains("--method PATCH repos/O/R/git/refs/heads/release-build -f sha=$mine -F force=true"))
+    $r = RunStep $hold @{ there = @(0, 'refs/heads/release-build-old'); write = @(0, $mine) }
+    Yes '  and made when it is not there, a longer name beside it not taken for it' ($r.Code -eq 0 -and $r.Out -ceq 'held=yes' -and $r.Asked.Contains("--method POST repos/O/R/git/refs -f ref=refs/heads/release-build -f sha=$mine"))
+    $r = RunStep $hold @{ there = @(0, 'refs/heads/release-build'); write = @(1, $refusal); main = @(0, $newer); start = @(0, '') }
+    Yes '  files on no branch any more: a run of main''s newest merge is started, and nothing is built' ($r.Code -eq 0 -and $r.Out -ceq 'held=no' -and $r.Asked.Contains('workflow run merge-release.yml --repo O/R --ref main'))
+    $r = RunStep $hold @{ there = @(0, 'refs/heads/release-build'); write = @(1, $refusal); main = @(0, $newer); start = @(1, 'no') }
+    Yes '  and it fails when that run cannot be started' ($r.Code -eq 1 -and -not $r.Out)
+    $r = RunStep $hold @{ there = @(0, 'refs/heads/release-build'); write = @(1, $refusal); main = @(0, $mine) }
+    Yes '  a refusal on main''s own tip is an error, never a run started again' ($r.Code -eq 1 -and -not $r.Out -and $r.Said -match 'could not be put on')
+    $r = RunStep $hold @{ there = @(0, 'refs/heads/release-build'); write = @(1, 'gh: Server Error (HTTP 502)'); main = @(0, $newer) }
+    Yes '  and so is any other answer' ($r.Code -eq 1 -and -not $r.Out)
+    # A hotfix counts numbers too (#9810): GitHub makes a tag once, and the
+    # run that finds its number gone releases nothing.
+    $put = 'Put the release''s tag on this merge'
+    $r = RunStep $put @{ write = @(0, $mine) }
+    Yes '  the tag is asked for on this merge, with no look at where main is' ($r.Code -eq 0 -and $r.Out -ceq 'release=yes' -and $r.Asked.Trim() -ceq "api --method POST repos/O/R/git/refs -f ref=refs/tags/build-1.3.9 -f sha=$mine --jq .object.sha")
+    $r = RunStep $put @{ write = @(1, 'gh: Reference already exists (HTTP 422)'); start = @(0, '') }
+    Yes '  a number a hotfix took starts a run of main''s newest merge and releases nothing' ($r.Code -eq 0 -and $r.Out -ceq 'release=no' -and $r.Asked.Contains('workflow run merge-release.yml'))
+    $r = RunStep $put @{ write = @(1, $refusal) }
+    Yes '  and any other refusal is an error' ($r.Code -eq 1 -and -not $r.Out -and $r.Said -match 'could not be made on')
     $notes = $wf.IndexOf('Collect-ReleaseNotes.ps1'); $build = $wf.IndexOf('Build-Launcher.ps1 -Root')
     Yes 'the notes are written before anything is built, and "none" from every pull request is the one line' ($notes -gt 0 -and $build -gt $notes -and $wf.Contains('if ($rc -eq 3)') -and $wf.Contains("QUIET_NOTE: 'Various bug fixes and improvements'"))
     # The notes step itself, run the way GitHub runs a pwsh step: its text
@@ -730,7 +802,7 @@ try {
         $setupAt -gt $gameAt -and $launcherAt -gt $setupAt -and -not $wf.Substring($setupAt, 900).Contains('if: ${{') -and
         $wf.Contains('SETUP_DEV_LIST: ${{ steps.setup.outputs.dev_list }}') -and
         $wf.Contains('$setupMoved = Test-MergeReleaseSetupChanged -SetupFiles $setupNow -Before $setupBefore') -and
-        $wf.Contains("-p 'manifest.json' -p 'setup-files.dev.json'") -and $wf.Contains('is not the one its manifest names') -and
+        $wf.Contains('$list = "setup-files.$ch.json"') -and $wf.Contains('gh release download $at -R $env:GITHUB_REPOSITORY -p $list -D $sdir --clobber') -and $wf.Contains('is not the one its manifest names') -and
         $wf.Contains('$on = Get-MergeReleaseDevPackage -Releases $rels') -and
         $wf -match "(?m)^\s+- 'scripts/release/Reference-List\.ps1'\s*$")
     Yes 'the setup files are built for dev and for main' ($wf.Contains("foreach (`$ch in 'dev', 'main')") -and
@@ -755,7 +827,7 @@ try {
     $tagAt = $wf.IndexOf('- name: Tag main''s package for the approval (main-<tag>)')
     Yes '  and its tag main-<tag> is made on this merge as the package is kept, the tag promote-main.yml publishes on' ($tagAt -gt $keepAt -and $keepAt -gt 0 -and
         $wf.Contains('-f "ref=refs/tags/main-$($env:TAG)" -f "sha=$($env:RELEASE_SHA)"') -and
-        $wf.Substring($tagAt, 200).Contains("if: `${{ steps.newest.outputs.release == 'yes' && steps.files.outputs.held != '' }}"))
+        $wf.Substring($tagAt, 200).Contains("if: `${{ steps.tagged.outputs.release == 'yes' && steps.files.outputs.held != '' }}"))
     Yes 'every file of the Release is attested, by a pinned action' ($wf -match 'uses: actions/attest-build-provenance@[0-9a-f]{40} # v' -and $wf.Contains('subject-path: ${{ steps.files.outputs.subjects }}') -and
         $wf -match '(?m)^\s+id-token: write\s*$' -and $wf -match '(?m)^\s+attestations: write\s*$')
     Yes 'a merge that changed nothing publishes nothing' ($wf.Contains("release=") -and ([regex]::Matches($wf, [regex]::Escape("if: `${{ steps.changed.outputs.release == 'yes' }}"))).Count -ge 4)
@@ -769,10 +841,10 @@ try {
     $appPaths = @(@('site/server.js', 'site/lib/**', 'site/public/**', 'site/data/site/**', 'bot/bot.py', 'bot/bot_*.py', 'bot/dev-channel.txt', 'bot/news-channel.txt', 'bot/staff-channel.txt', 'bot/requirements.txt', 'bot/assets/join-card.png',
         'voice/voice-server.js', 'voice/headlines.js', 'scripts/vps/Server-Log.js', 'scripts/release/App-Part.ps1') | Where-Object { $wf -notmatch ("(?m)^\s+- '" + [regex]::Escape($_) + "'\s*$") })
     Yes ('  and a merge that changes one of their files starts it' + $(if ($appPaths) { ': not ' + ($appPaths -join ', ') } else { '' })) ($appPaths.Count -eq 0)
-    Yes 'dev gets a Deployment only when a part dev runs changed' ($wf.Contains("if: `${{ steps.newest.outputs.release == 'yes' && steps.changed.outputs.dev == 'yes' }}") -and
+    Yes 'dev gets a Deployment only when a part dev runs changed' ($wf.Contains("if: `${{ steps.tagged.outputs.release == 'yes' && steps.changed.outputs.dev == 'yes' }}") -and
         $wf.Contains("`$dev = @(`$changed | Where-Object { `$_ -notin 'site', 'discord' })"))
     Yes 'the site and the bot each get a Deployment of their own with the part beside the tag' ($wf.Contains("`$where = @{ site = 'Site'; discord = 'Discord bot' }") -and
-        $wf.Contains('payload = [ordered]@{ release = $env:TAG; part = $part }') -and $wf.Contains("if: `${{ steps.newest.outputs.release == 'yes' && steps.changed.outputs.apps != '' }}"))
+        $wf.Contains('payload = [ordered]@{ release = $env:TAG; part = $part }') -and $wf.Contains("if: `${{ steps.tagged.outputs.release == 'yes' && steps.changed.outputs.apps != '' }}"))
     # The tables the gamemode reads (#5191) ride the gamemode part.
     Yes 'the gamemode part carries gamemode-tables.zip, zipped by App-Part.ps1, in the compare and the signed Release' ($wf.Contains('./scripts/release/App-Part.ps1 -Part tables -Out $tables') -and
         $wf.Contains('-Part gamemode -Files $gm, $stamp, $tables -BotFiles') -and $wf.Contains('-Part gamemode -Files $env:GAMEMODE, $env:STAMP, $env:TABLES -BotFiles') -and

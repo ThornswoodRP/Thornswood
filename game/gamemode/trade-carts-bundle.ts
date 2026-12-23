@@ -37,6 +37,14 @@ const module = { exports: {} };
   cannot raid their own cart. Nothing is ever lost any other way: no chance,
   no clock, no weather.
 
+  A DRIVER WHO LEAVES (#4677). Patrick, 26 Oct 2026: the cart stays where the
+  driver left it, and anybody there can raid it until the driver comes back.
+  The server keeps a character that leaves the world where it stood, so the
+  cart is where its driver's character is: anyone close to that spot finds it
+  under Carts left on the road on P, with Raid cart. The driver is told of a
+  take as it happens while in the world; one who was away is told on coming
+  back what was taken, and drives on from there.
+
   WHAT IT NEVER DECIDES. Prices, pay and contracts: a haul on the notice
   board (#1393) pays whoever carries goods, and a cart is how a lot of them
   go. Coin is not cargo, here as on a ship.
@@ -101,7 +109,7 @@ function hasLoaded(state, id, me) {
   { verb, ... } or { why } for anything it does not know.
 
     /cart close
-    /cart load <cart> <base hex> <nth> <count> <for actor hex>
+    /cart load <cart> <base hex> <mark> <count> <for actor hex>
     /cart drive <cart> <stop>
     /cart pullin <cart>
     /cart collect <cart> <line> <count>
@@ -122,8 +130,8 @@ function parse(parts) {
   var key = function (s) { return typeof s === 'string' && KEY_RE.test(s) ? s : ''; };
   if (verb === 'close' || verb === 'staff') { return { verb: verb }; }
   if (verb === 'load') {
-    var l = { verb: 'load', cart: key(p[2]), base: h(p[3]), nth: n(p[4]), count: n(p[5]), forActor: h(p[6]) };
-    if (!l.cart || !whole(l.base) || !Number.isInteger(l.nth) || !whole(l.count) || !whole(l.forActor)) { return { why: 'That load cannot be read.' }; }
+    var l = { verb: 'load', cart: key(p[2]), base: h(p[3]), mark: String(p[4]), count: n(p[5]), forActor: h(p[6]) };
+    if (!l.cart || !whole(l.base) || !/^[0-9a-f]{24}$/.test(l.mark) || !whole(l.count) || !whole(l.forActor)) { return { why: 'That load cannot be read.' }; }
     return l;
   }
   if (verb === 'drive') {
@@ -157,7 +165,7 @@ function parse(parts) {
     stop      the stop key of the crate pressed
     viewer    { actor, profile }, the character at the crate
     staff     true for staff, who see every line
-    pack      [{ baseId, nth, count, name }], what they carry, coin left out by the caller
+    pack      [{ baseId, mark, count, name }], what they carry, coin left out by the caller
     people    [{ actor, profile, name }], who a load can be for, the viewer first
     nameOf    function (party) -> the name to show, or '' when it cannot be read
     itemName  function (entry) -> the name of a piece
@@ -179,7 +187,7 @@ function stopView(input) {
       if (h.sailing.to === stop.key) {
         var mine = same(h.sailing.driver, me);
         var left = Math.max(0, Math.ceil((h.sailing.arriveAt - now) / MINUTE));
-        incoming.push({ id: id, from: nameOfStop(reg.routes, h.sailing.from), dueIn: left,
+        incoming.push({ id: id, from: nameOfStop(reg.routes, h.sailing.from), driver: h.sailing.driver ? (mine ? 'You' : nameOf(h.sailing.driver) || 'Somebody') : '', dueIn: left,
                         dueMs: Math.max(0,h.sailing.arriveAt-now), mine: mine, canPullIn: mine && left === 0 });
       }
       return;
@@ -215,7 +223,7 @@ function stopView(input) {
     carts: carts, incoming: incoming,
     driving: driving ? { id: driving, to: nameOfStop(reg.routes, reg.state.holds[driving].sailing.to), dueMs:Math.max(0,reg.state.holds[driving].sailing.arriveAt-now), voyageMs:reg.state.holds[driving].sailing.arriveAt-reg.state.holds[driving].sailing.at } : null,
     pack: (input.pack || []).filter(function (p) { return !isCoin(p.baseId); }).map(function (p) {
-      return { base: hex(p.baseId), nth: p.nth, count: p.count, name: p.name };
+      return { base: hex(p.baseId), mark: p.mark, count: p.count, name: p.name };
     }),
     people: (input.people || []).map(function (p) {
       return { actor: hex(p.actor), name: same(p, me) ? 'Yourself' : p.name };
@@ -242,22 +250,53 @@ function raidView(input) {
 }
 
 /* The carts on the road, for the staff panel: where from and to, how long left, and whether a driver is still named. */
-function onRoad(reg, now) {
+function onRoad(reg, now, nameOf) {
   var out = [];
   Object.keys(reg.state.holds).sort().forEach(function (id) {
     var s = reg.state.holds[id].sailing;
     if (!s) { return; }
     out.push({ id: id, from: nameOfStop(reg.routes, s.from), to: nameOfStop(reg.routes, s.to),
                dueIn: Math.max(0, Math.ceil((s.arriveAt - now) / MINUTE)), dueMs:Math.max(0,s.arriveAt-now), driver: !!s.driver,
+               driverName: s.driver && nameOf ? nameOf(s.driver) || 'Somebody' : '',
                raids: reg.state.holds[id].outs.filter(function(o){ return o.how==='taken' && o.receipt!==null && o.at>=s.at; }).length });
   });
   return out;
 }
 
+/*
+  Every journey with a driver named, as [{ cart, driver, to }], for the
+  block to find the ones whose driver is away and near whom (#4677).
+*/
+function journeys(reg) {
+  var out = [];
+  Object.keys(reg.state.holds).sort().forEach(function (id) {
+    var s = reg.state.holds[id].sailing;
+    if (!s || !s.driver) { return; }
+    out.push({ cart: id, driver: copy(s.driver), to: nameOfStop(reg.routes, s.to) });
+  });
+  return out;
+}
+
+/*
+  What a driver back in the world is told of the takes made while away
+  (#4677): what went, with no name of who took it (the raid's rule, #3158),
+  and where the cart is still bound. '' when nothing was taken.
+*/
+function awayLine(reg, cart, untold, itemName) {
+  if (!untold || !untold.length) { return ''; }
+  var name = itemName || function () { return 'Goods'; };
+  var s = reg.state.holds[cart] && reg.state.holds[cart].sailing;
+  var parts = untold.map(function (u) { return u.count + ' ' + name(u.entry); });
+  var list = parts.length === 1 ? parts[0] : parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1];
+  return 'While you were away, somebody took ' + list + ' from your cart. ' +
+    (s ? 'The rest is still aboard, and you can drive on to ' + nameOfStop(reg.routes, s.to) + '.' : '');
+}
+
 module.exports = {
   GOLD_BASE: GOLD_BASE, WORD: WORD, WORDS: copy(WORDS),
   isCoin: isCoin, road: road, cartOfDriver: cartOfDriver, hasLoaded: hasLoaded,
-  parse: parse, stopView: stopView, raidView: raidView, onRoad: onRoad
+  parse: parse, stopView: stopView, raidView: raidView, onRoad: onRoad,
+  journeys: journeys, awayLine: awayLine
 };
 return module.exports;
 })();
@@ -487,7 +526,7 @@ return module.exports;
     function pushRaid(actorId, said) {
       var s = sessions[actorId];
       var v = TRADE_CARTS.raidView({ reg: reg, cart: s.cart, driverName: H.nameOf(H.partyOf(s.driver)), itemName: H.itemName });
-      if (v.open) { v.note = said || ''; return push(actorId, v); }
+      if (v.open) { v.note = said || ''; v.taken = (s.taken || []).slice(); return push(actorId, v); }
       sessions[actorId] = null;
       if (said) { tell(actorId, said); }
       return push(actorId, { open: false, kind: 'cart', word: TRADE_CARTS.WORD });
@@ -497,14 +536,14 @@ return module.exports;
                                    { nameOf: H.nameOf, itemName: H.itemName });
       v.kind = 'cart';
       v.word = TRADE_CARTS.WORD;
-      v.onRoad = TRADE_CARTS.onRoad(reg, Date.now());
+      v.onRoad = TRADE_CARTS.onRoad(reg, Date.now(), H.nameOf);
       var counts = reg.ships.roadRaidCounts(reg.state);
       v.inForce.routes.forEach(function (r) { r.raids = counts[r.from + '>' + r.to] || 0; });
       v.note = said || '';
       return push(actorId, v);
     }
 
-    /* One piece of a line into one pack, through a receipt, the way a ship hands out. Answers the entry. */
+    /* One piece of a line into one pack, through a receipt, the way a ship hands out. Answers the entry and the out's seq. */
     function handOut(actorId, cart, line, count, how) {
       var out = act('begin')(cart, line, count, how, H.partyOf(actorId), Date.now());
       try { H.give(actorId, out.entry); } catch (eGive) {
@@ -516,7 +555,7 @@ return module.exports;
              'but could not mark it finished:', (eFinish && eFinish.message) || eFinish);
         throw new Error('It is in your pack, but the carts\' book could not be written. Tell staff with /helpme.');
       }
-      return out.entry;
+      return { entry: out.entry, seq: out.out };
     }
 
     function stopWord(w, actorId) {
@@ -558,30 +597,72 @@ return module.exports;
       H.people(actorId).forEach(function (p) { if (p.actor === w.forActor) { forWho = { actor: p.actor, profile: p.profile }; } });
       if (!forWho) { throw new Error('Who it is for has to be here, in the world.'); }
       if (H.loadsWaiting('cart-load', w.cart) + reg.ships.used(reg.state, w.cart) >= reg.ships.MAX_LINES) { throw new Error('The cart is full.'); }
-      var took = H.loadOut('cart-load', actorId, w.cart, w.base, w.nth, w.count, me, forWho);
+      var took = H.loadOut('cart-load', actorId, w.cart, w.base, w.mark, w.count, me, forWho);
       if (took.why) { throw new Error(took.why); }
       return took.line;
     }
 
     /*
       THE RAID. The cart is with its driver, so the raider stands near the
-      driver, both in the world, and the cart is still on the road with that
-      driver. Every take asks all of it again.
+      driver, and the cart is still on the road with that driver. A driver
+      who left the world left the cart where their character stands, and it
+      is raided there until they come back (#4677; Patrick, 26 Oct 2026), so
+      whether the driver is in the world is not asked. Every take asks all of
+      it again.
     */
     function raidable(actorId, driverId) {
       var cart = TRADE_CARTS.cartOfDriver(reg.state, H.partyOf(driverId));
       if (!cart) { throw new Error('They are not driving a cart.'); }
       if ((Number(driverId) >>> 0) === (Number(actorId) >>> 0)) { throw new Error('You cannot raid your own cart.'); }
-      if (!online(driverId) || !within(actorId, driverId, RAID_REACH)) { throw new Error('Get closer to the cart first.'); }
+      if (!within(actorId, driverId, RAID_REACH)) { throw new Error('Get closer to the cart first.'); }
       return cart;
     }
+
+    // The relay remembers accepted notices by stream and sequence (#8797).
+    // Send oldest first, one take per notice, so a new raid cannot change the
+    // key of a notice whose reply was lost. Never step over a pending take.
+    var noticesOut = Object.create(null);
+    async function tellDriver(driverId, cart, live) {
+      if (noticesOut[cart] || !online(driverId)) { return ''; }
+      noticesOut[cart] = true;
+      var last = '';
+      try {
+        while (online(driverId)) {
+          var driver = H.partyOf(driverId);
+          var take = reg.ships.raidNotice(reg.state, cart, driver);
+          if (!take) { break; }
+          var text = take.docked
+            ? 'Somebody took ' + take.count + ' ' + H.itemName(take.entry) + ' from your cart on the road.'
+            : live && live.seq === take.seq
+              ? 'Somebody takes ' + take.count + ' ' + H.itemName(take.entry) + ' from your cart.'
+              : TRADE_CARTS.awayLine(reg, cart, [take], H.itemName);
+          var result = await sayTargeted(driverId, text, { stream: 'cart-raid:' + cart, seq: take.seq });
+          if (result !== 'accepted') { break; }
+          // The same take and recipient still identify the notice if the
+          // cart docked while the relay was writing.
+          act('confirmRaidNotice')(cart, driver, take.seq);
+          last = text;
+        }
+      } catch (eTold) {
+        clog('could not confirm what a driver was told:', (eTold && eTold.message) || eTold);
+      } finally {
+        delete noticesOut[cart];
+      }
+      return last;
+    }
+
     function raidWord(w, actorId) {
       var s = sessions[actorId];
       var cart = raidable(actorId, s.driver);
       if (cart !== s.cart) { throw new Error('That is not the cart you were at.'); }
-      var entry = handOut(actorId, cart, w.line, w.count, 'taken');
-      tell(s.driver, 'Somebody takes ' + entry.count + ' ' + H.itemName(entry) + ' from your cart.');
-      clog('a cart on the road was raided');
+      var took = handOut(actorId, cart, w.line, w.count, 'taken');
+      (s.taken = s.taken || []).push(took.entry.count + ' ' + H.itemName(took.entry));
+      if (online(s.driver)) {
+        tellDriver(s.driver, cart, took);
+        clog('a cart on the road was raided');
+      } else {
+        clog('a cart was raided where its driver left it');
+      }
       return 'Taken.';
     }
 
@@ -695,6 +776,32 @@ return module.exports;
       // profile id the near list holds, so it reads nothing of the engine (#5431).
       driving: function (actorId, profileId) {
         return !!TRADE_CARTS.cartOfDriver(reg.state, { actor: Number(actorId) >>> 0, profile: Number(profileId) || 0 });
+      },
+      /*
+        The carts left on the road near this character, for Carts left on the
+        road on P (#4677): each journey whose driver is not in the world and
+        whose character stands within a raid's reach. [{ id, name, to }], id
+        the driver's actor in hex, the word Raid cart sends.
+      */
+      leftNear: function (actorId) {
+        var me = Number(actorId) >>> 0;
+        return TRADE_CARTS.journeys(reg).filter(function (j) {
+          return j.driver.actor !== me && !online(j.driver.actor) && within(me, j.driver.actor, RAID_REACH);
+        }).map(function (j) {
+          return { id: (j.driver.actor >>> 0).toString(16), name: H.nameOf(j.driver) || 'somebody', to: j.to };
+        });
+      },
+      /*
+        A driver in the world is told of the takes from their cart they have
+        not been told of: on the first pass that finds them back, what went
+        while they were away (#4677). Answers what was said, or ''.
+      */
+      back: function (actorId, profileId) {
+        var driver = { actor: Number(actorId) >>> 0, profile: Number(profileId) || 0 };
+        var cart = Object.keys(reg.state.holds).find(function (id) {
+          return !noticesOut[id] && reg.ships.raidNotice(reg.state, id, driver);
+        });
+        return cart ? tellDriver(driver.actor, cart, null) : '';
       },
       // Everybody driving a cart now, as "actor:profile" -> true, worked out
       // once a pass for every Near you list instead of once a pair (#5283).

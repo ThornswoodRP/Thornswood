@@ -3,6 +3,13 @@
 In 4E 205, Thalmor characters can belong to the Remnant. Justiciar
 gear and Dominion banners are hostile markers under the rules below.
 
+The Aldmeri Dominion never signed the White Harbour Accord. The Accord
+is between the Kingdom of Skyrim and the Empire alone, and names the
+Dominion only as the enemy of both. Skyrim has made no peace with it,
+so the Thalmor war is still there to have. Where it stands is the
+world's stage, which staff move (the end of this page), and what it
+becomes is what people make of it.
+
 The history is on the site, in the world page. This page is what that
 means when somebody is standing in it.
 
@@ -12,14 +19,14 @@ The Empire's house in Solitude is not theirs. See
 ## A person who is Thalmor
 
 It is a life, not a class and not a profession. You still pick those
-on K. The robes are not a race lock. An Altmer, a Bosmer, or anyone
+in the Esc menu. The robes are not a race lock. An Altmer, a Bosmer, or anyone
 else the race page allows can wear them. Wearing them does not change
 your race.
 
 Thalmor robes, Thalmor armour, and Justiciar weapons are not found in
 the world. They are not in a chest and not on a body. A person on the
 remnant roll may craft them. The roll is an application, the same
-kind as a Jarl, not a button on K. The references are on
+kind as a Jarl, not a button in the Esc menu. The references are on
 [Cut items](cut-items.md), marked thalmor, so they can come back for
 an event.
 
@@ -100,9 +107,10 @@ if staff set one, a different most for a world stage, read at each start
 from the world stage the staff confirmed), and
 for each road its points (one member each, 2 to 4), the record each
 member is made from, how long a dead one takes to come back, and how far
-one strays. It ships off, with three candidate roads from the cut
-Immersive Patrols II Justiciar placements in the Pale, Haafingar and
-Hjaalmarch. A road off Tamriel's ground, with fewer than 2 or more than
+one strays. It ships off, with three candidate roads in the Pale,
+Haafingar and Hjaalmarch, where Immersive Patrols II stood its Justiciars
+before that mod left the collection; their members are Skyrim's own
+Thalmor Soldier and Thalmor Wizard. A road off Tamriel's ground, with fewer than 2 or more than
 4 points, or with a point beside a walled town or village is refused.
 Staff can inspect the current roads and use Staff, World, Patrols to stage
 realm-specific changes for the next gamemode reload. An authorized admin can

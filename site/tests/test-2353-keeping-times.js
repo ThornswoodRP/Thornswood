@@ -40,6 +40,7 @@ const net = require('net');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const siteFiles = require('../../tests/site-files');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
@@ -335,14 +336,14 @@ function gameServer() {
     const said = [];
     let refuse = '';
     const writes = [];
-    const mp = {
+    const mp = standInEngine({
       getServerSettings: () => ({ privDir: priv }),
       writeFileWhole: (p, t) => {
         if (refuse) throw new Error(refuse);
         writes.push(p);
         fs.writeFileSync(p + '.tmp', t); fs.renameSync(p + '.tmp', p);
       }
-    };
+    });
     const timers = [];
     const g = {};
     new Function('mp', 'require', 'log', 'setInterval', 'clearInterval', 'globalThis', block)(

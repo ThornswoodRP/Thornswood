@@ -43,6 +43,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const GM = process.env.GAMEMODE || path.join(ROOT, 'game', 'gamemode.js');
@@ -242,10 +243,10 @@ if (typeof next === 'function') {
 // The press and the death are wired to it.
 const store = {};
 let sets = 0;
-const fakeMp = {
+const fakeMp = standInEngine({
   get: function (id, k) { if (k === 'worldOrCellDesc') { return '1691d:Skyrim.esm'; } if (k === 'pos') { return [134000, 39000, -12000]; } return store[k]; },
   set: function (id, k, v) { sets++; store[k] = JSON.parse(JSON.stringify(v)); }
-};
+});
 const wired = sliceParts(fakeMp);
 let wroteOnce = false;
 if (typeof wired.noteCameIn === 'function') {
@@ -256,10 +257,13 @@ if (typeof wired.noteCameIn === 'function') {
 }
 yes('noteCameIn writes the record on the character through the property, and only when it changes', wroteOnce);
 const onAct = sliceFn(gm, '\nmp.onActivate = guard(', '\n});') || '';
-const lockAt = onAct.indexOf('is locked and you have no key.');
+// A door shut to them never reaches onActivate: the engine refuses the press
+// first (#9062, MpObjectReference::LockLetsPress), so the door written is one
+// they went through, and onActivate refuses no lock of its own.
 const noteAt = onAct.indexOf('noteCameIn(casterRefrId, mp.getDescFromId(refrId))');
-yes('onActivate writes the door for a person, after the lock refuses a door they may not pass',
-  noteAt > 0 && lockAt > 0 && noteAt > lockAt && /'profileId'\)\) > 0\) \{\s*noteCameIn/.test(onAct));
+yes('onActivate writes the door for a person, and refuses no lock itself (the engine refuses a shut one before it)',
+  noteAt > 0 && onAct.indexOf('is locked and you have no key.') === -1 &&
+  /'profileId'\)\) > 0\) \{\s*noteCameIn/.test(onAct));
 yes('the property is made, and both death paths hand the record to resolveArrival',
   /mp\.makeProperty\(CAME_IN_PROPERTY,/.test(gm) && (gm.match(/cameIn: cameInOf\(actorId\),/g) || []).length === 2);
 

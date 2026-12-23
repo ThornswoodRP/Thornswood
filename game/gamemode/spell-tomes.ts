@@ -252,7 +252,7 @@
     var fresh = !!staffDesc && !!P.knowsStaff && !P.knowsStaff(s, staffDesc);
     var outsider = fresh && !!P.staffTaught && P.staffTaught(s);
     var enchNote = (fresh && P.isEnchanter && P.isEnchanter(s))
-      ? ' Staves need no tome for an Enchanter: press K and unlock ' + spell.name + ' under Staff spells.'
+      ? ' Staves need no tome for an Enchanter: unlock ' + spell.name + ' on Staff spells in the Esc menu.'
       : '';
 
     // Already in their book: nothing to spend, and the engine keeps a tome
@@ -273,7 +273,7 @@
       return enchNote ? { refused: false, line: 'You know ' + spell.name + ' already.' + enchNote } : null;
     }
 
-    var r = P.learnFromTome(s, spell);
+    var r = P.learnFromTome(s, spell, traditionsOf(actorId));
     if (!r.ok) {
       tlog(Number(actorId).toString(16), 'was refused', spell.name, spell.desc + ':', r.why);
       if (outsider) {
@@ -321,11 +321,50 @@
   }
 
   /*
+    MAGIC OUTSIDE THE COLLEGE (#8583). The spell a tradition's tome teaches,
+    for the rules' TRADITIONS list: { desc, school, rank } read out of the
+    tome's BOOK record and its SPEL record, the same reading tomeSpell gives
+    a tome somebody reads, or null. Kept apart from tomeSpell because that
+    one asks the rules for the spell by its desc, and the rules ask this.
+    A tome that cannot be read is said once in the log.
+  */
+  var traditionMissed = {};
+  function readTradition(tomeDesc) {
+    var id = 0;
+    try { id = Number(mp.getIdFromDesc(String(tomeDesc))) || 0; } catch (e) { id = 0; }
+    var book = lookup(id);
+    var data = field(book, 'DATA');
+    var out = null;
+    if (book && book.record && String(book.record.type) === 'BOOK' && data && (data[0] & TEACHES_SPELL)) {
+      var spellId = globalOf(book, u32(data, 4));
+      var desc = '';
+      try { desc = String(mp.getDescFromId(spellId) || ''); } catch (e) { desc = ''; }
+      var res = lookup(spellId);
+      var sr = res ? schoolAndRank(g.__thornswoodProgression, res) : null;
+      if (desc && sr && sr.school && sr.rank) { out = { desc: desc, school: sr.school, rank: sr.rank }; }
+    }
+    if (!out && !traditionMissed[tomeDesc]) {
+      traditionMissed[tomeDesc] = true;
+      tlog('could not read the spell of the tradition tome', tomeDesc + ', so it is not offered');
+    }
+    return out;
+  }
+  if (g.__thornswoodProgression && g.__thornswoodProgression.setTraditionReader) {
+    g.__thornswoodProgression.setTraditionReader(readTradition);
+  }
+
+  /** The traditions this reader belongs to (#8583), from the college block's reading of the faction books. */
+  function traditionsOf(actorId) {
+    var college = g.__thornswoodCollege;
+    try { return (college && college.traditionsOf) ? college.traditionsOf(actorId) : []; } catch (e) { return []; }
+  }
+
+  /*
     The record readers, for the college block (#1387): what kind of spell is
     on a character, and whether a spell raises the dead.
   */
   g.__thornswoodTomes = {
-    tomeSpell: tomeSpell, read: read, refusalLine: refusalLine, nameOf: nameOf,
+    tomeSpell: tomeSpell, read: read, refusalLine: refusalLine, nameOf: nameOf, readTradition: readTradition,
     schoolAndRank: function (spellRes) { return schoolAndRank(g.__thornswoodProgression, spellRes); },
     record: { lookup: lookup, field: field, fieldsOf: fieldsOf, u32: u32, globalOf: globalOf }
   };

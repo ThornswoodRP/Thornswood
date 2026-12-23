@@ -622,6 +622,36 @@
   }
 
   /*
+    YOU, HEALTH IN THE ESC MENU: every wound with what was done for it and the
+    fever chance it still rolls, and every illness that shows, with what it
+    costs and when it clears by itself (until; 0 waits for a cure).
+  */
+  var WOUND_WORDS = { cut: 'Cut', bite: 'Bite', burn: 'Burn', 'break': 'Break' };
+  function page(rec, actorId) {
+    var now = Date.now(), N = g.__thornswoodNeeds;
+    var wounds = rec.wounds.map(function (w) {
+      var done = [w.closed && 'closed', w.poultice && 'poultice', w.bandage && 'bandaged', w.cloth && w.bleed && 'cloth on it', w.set ? 'set' : w.splint && 'splinted'].filter(Boolean);
+      var fever = w.k === 'break' || w.rolled || w.closed ? 0 : w.poultice ? HURT.fever.poultice : w.bandage ? HURT.fever.bandage : HURT.fever.open;
+      return { where: w.k === 'burn' ? 'Body' : w.limb === 'leg' ? 'Leg' : 'Arm', what: WOUND_WORDS[w.k] + (w.bleed ? ', bleeding' : ''),
+               treated: done.join(', '), risk: Math.round(100 * chanceFor(actorId, fever, rec)) };
+    });
+    ['arm', 'leg'].forEach(function (limb) {
+      if (rec.crooked[limb]) { wounds.push({ where: limb === 'leg' ? 'Leg' : 'Arm', what: 'Healed crooked', treated: '', risk: 0 }); }
+    });
+    if (rec.agreed.hand) { wounds.push({ where: 'Hand', what: 'Missing', treated: 'healed', risk: 0 }); }
+    if (rec.agreed.eye) { wounds.push({ where: 'Eye', what: 'Missing', treated: 'healed', risk: 0 }); }
+    var ills = rec.ills.filter(function (ill) { return stageOf(ill, now) !== 'caught'; }).map(function (ill) {
+      var d = DISEASE[ill.k], bad = stageOf(ill, now) === 'bad', gives = {};
+      Object.keys(d.meters).forEach(function (meter) {
+        var costs = N && N.bandCosts ? N.bandCosts(meter, bad ? 'bad' : 'weary') : {};
+        Object.keys(costs).forEach(function (av) { gives[av] = (gives[av] || 0) + costs[av]; });
+      });
+      return { name: WORDS[ill.k], bad: bad, gives: gives, until: d.lasts ? ill.at + ((d.from === 'caught' ? 0 : CAUGHT_MIN) + d.lasts) * MIN : 0 };
+    });
+    return { wounds: wounds, ills: ills };
+  }
+
+  /*
     ONE LINE FOR ONE KIND (#6616). Every wound is a line, so three bites in a
     fight with skeevers were three "Open bite" lines down the edge of the
     screen, and a tester read them as the same line drawn again and again.
@@ -658,6 +688,7 @@
       var s = c.stateOf(actorId);
       if (s) { c.writeState(actorId, s, true); }
     } catch (e) { }
+    showTreatAgain(actorId);
   }
 
   // ---------------------------------------------------------- the tick --
@@ -1462,8 +1493,29 @@
     they are down. at moves on every change, so the script acts once a change.
   */
   function showDown(actorId, down) {
-    try { mp.set(actorId, DOWN_PROPERTY, { down: !!down, at: Date.now(), actorId: actorId }); return true; }
+    return sendDown(actorId, { down: !!down, at: Date.now(), actorId: actorId });
+  }
+  function sendDown(actorId, shown) {
+    if (shown.down) { shown.clock = clockOf(read(actorId)); }
+    try { mp.set(actorId, DOWN_PROPERTY, shown); return true; }
     catch (e) { hlog('could not send down to', actorId.toString(16) + ':', e); return false; }
+  }
+  /*
+    The clock on the down screen: the milliseconds left out of how many, and
+    who holds it when staff do. n names this reading, so their machine starts
+    counting from it once.
+  */
+  function clockOf(rec) {
+    var d = rec.down;
+    if (!d) { return null; }
+    var now = Date.now();
+    return { n: now, left: d.held ? d.left : Math.max(0, d.until - now), of: Math.round(DOWN.minutes * MIN), heldBy: d.held ? d.heldBy : '' };
+  }
+  /* The clock was held or let run: the same down, so at stays and nobody goes down twice. */
+  function showClock(actorId) {
+    var shown = null;
+    try { shown = mp.get(actorId, DOWN_PROPERTY); } catch (e) { shown = null; }
+    if (shown && shown.down) { sendDown(actorId, { down: true, at: shown.at, actorId: actorId }); }
   }
 
   // An owner with no value would leave the previous character's controls held.
@@ -1537,6 +1589,7 @@
     rec.down.left = Math.max(0, rec.down.until - Date.now());
     rec.down.heldBy = String(by || 'staff').replace(/[<>&"]/g, '').slice(0, 60);
     if (!write(actorId, rec)) { return { why: 'The wound record could not be written, so nothing changed.' }; }
+    showClock(actorId);
     showTreat(actorId, viewFor(actorId, actorId, ''));
     hlog(actorId.toString(16), 'down: the clock is held by', rec.down.heldBy, 'with', Math.round(rec.down.left / 1000), 's left');
     return { ok: true, left: rec.down.left };
@@ -1548,6 +1601,7 @@
     var left = rec.down.left;
     rec.down = { at: rec.down.at, until: Date.now() + left, by: rec.down.by, byName: rec.down.byName };
     if (!write(actorId, rec)) { return { why: 'The wound record could not be written, so nothing changed.' }; }
+    showClock(actorId);
     showTreat(actorId, viewFor(actorId, actorId, ''));
     hlog(actorId.toString(16), 'down: the clock runs again with', Math.round(left / 1000), 's left');
     return { ok: true, left: left };
@@ -1612,6 +1666,20 @@
     if (!write(actorId, rec)) { return false; }
     try {
       mp.set(actorId, 'percentages', { health: 0, magicka: num(p.magicka, 0), stamina: num(p.stamina, 0) });
+      // A write the engine takes but keeps them alive through (god mode
+      // keeps health, #9000) is no death either. Until 13 Dec 2026 this
+      // said the wake had happened: the record held neither a down nor a
+      // death while their own machine still held them down, and everybody
+      // else saw them standing (#8992).
+      // They are alive and the down is over, so they are stood up where
+      // they are, with the health the engine kept.
+      if (mp.get(actorId, 'isDead') !== true) {
+        rec.wake = false;
+        write(actorId, rec);
+        redraw(actorId);
+        rise(actorId, 'the engine kept them alive through the wake');
+        return false;
+      }
       return true;
     } catch (e) {
       hlog('could not let the death of', actorId.toString(16), 'through:', e);
@@ -1640,7 +1708,10 @@
     if (rec.wounds.length) { did.push('the wounds'); }
     if (rec.crooked.arm || rec.crooked.leg) { did.push('the crooked bone'); }
     if (rec.ills.length) { did.push('the sickness'); }
-    var wasDown = !!rec.down;
+    // A wake not yet through (rec.wake) is a body still held down on their
+    // own machine, so it is stood up too (#8992: staff healed somebody whose
+    // wake god mode had refused, and they stayed held down at full health).
+    var wasDown = !!rec.down || !!rec.wake;
     if (did.length) {
       rec.down = null; rec.wake = false;
       rec.wounds = []; rec.crooked = {}; rec.ills = [];
@@ -1758,15 +1829,9 @@
   };
   // The panel's rows, in order, and what each is called.
   var TREAT_ROWS = [
-    ['up', 'Help them up'], ['giveup', 'Give up'],
     ['cloth', 'Torn cloth'], ['bandage', 'Bandage'], ['splint', 'Splint'],
-    ['poultice', 'Poultice'], ['remedy', 'Physicker\'s remedy'], ['set', 'Set the bone']
+    ['poultice', 'Poultice'], ['remedy', 'Physicker\'s Remedy'], ['set', 'Set a bone']
   ];
-  /*
-    The two rows only somebody down has (#7705): Help them up on somebody
-    else, Give up on yourself. Anywhere else they are left off the panel
-    rather than shown refused.
-  */
   // About 4 metres. The look prompt offers only somebody under the
   // crosshair, and the server measures again when the line arrives.
   var TREAT_REACH = 300;
@@ -1820,7 +1885,26 @@
   */
   function lookOf(actorId) {
     var rec = read(actorId);
-    return { scar: rec.agreed.scar ? rec.agreed.scar.text : '', care: needsCare(rec) || hungOver(actorId) };
+    // down: the look prompt offers Open their pack to anybody (#9546).
+    return { scar: rec.agreed.scar ? rec.agreed.scar.text : '', care: needsCare(rec) || hungOver(actorId), down: !!rec.down,
+             why: whyOf(rec) };
+  }
+  /*
+    WHY THEY NEED TENDING, as somebody looking at them can see it: down,
+    bleeding, an open cut, a broken limb. A sickness is not something you see,
+    so it is on the treatment panel alone. Each said once, the worst first.
+  */
+  function whyOf(rec) {
+    var said = [];
+    function add(words) { if (said.indexOf(words) < 0) { said.push(words); } }
+    if (rec.down) { add('Down'); }
+    var w = rec.wounds;
+    if (w.some(function (x) { return x.bleed && !x.cloth; })) { add('Bleeding'); }
+    else if (w.some(function (x) { return x.bleed; })) { add('Bleeding, slowed'); }
+    w.forEach(function (x) { if (x.k === 'break') { add('Broken ' + x.limb + (x.set ? ', set' : '')); } });
+    if (w.some(function (x) { return cutOrBite(x) && !x.bleed && !x.closed && !x.bandage; })) { add('Open cut'); }
+    if (w.some(function (x) { return x.k === 'burn'; })) { add('Burned'); }
+    return said.join(' · ');
   }
   /*
     A hangover is something to tend (#1382): a physicker's remedy ends it
@@ -1873,6 +1957,8 @@
   function plan(doerId, targetId, rec, what, now) {
     var self = doerId === targetId;
     var your = self ? 'your' : (nameOf(targetId) + '\'s');
+    // short is the panel's word for a refusal; why is the sentence for the chat.
+    var NONE = 'You carry none';
     var by = self ? '' : nameOf(doerId);
     /*
       HELP THEM UP, with nothing in hand (#7705). injury.md: "Up, still
@@ -1903,9 +1989,9 @@
     }
     if (what === 'cloth') {
       var bleeding = rec.wounds.filter(function (w) { return cutOrBite(w) && w.bleed; });
-      if (!bleeding.length) { return { irrelevant: true, why: 'Nothing is bleeding.' }; }
+      if (!bleeding.length) { return { irrelevant: true, short: 'Nothing bleeding', why: 'Nothing is bleeding.' }; }
       var bare = bleeding.filter(function (w) { return !w.cloth; });
-      if (!bare.length) { return { irrelevant: true, why: 'The bleeding is already bound with cloth. A bandage stops it.' }; }
+      if (!bare.length) { return { irrelevant: true, short: 'Already bound', why: 'The bleeding is already bound with cloth. A bandage stops it.' }; }
       return { item: '', apply: function () {
         bare.forEach(function (w) { w.cloth = true; });
         return { line: 'You tear a strip of cloth and bind ' + your + ' bleeding. It slows. It has not stopped.',
@@ -1918,10 +2004,10 @@
       // else's: injury.md, "if someone stabilizes you".
       var downed = !!rec.down && !self;
       if (!wb && !downed) {
-        return { irrelevant: true, why: (rec.down && self) ? 'You cannot get yourself back up. Somebody near you has to.'
+        return { irrelevant: true, short: 'No open wound', why: (rec.down && self) ? 'You cannot get yourself back up. Somebody near you has to.'
                                          : 'There is no open wound a bandage would help.' };
       }
-      if (carried(doerId, 'bandage') < 1) { return { why: 'You carry no bandage. ' + TREAT.bandage.maker }; }
+      if (carried(doerId, 'bandage') < 1) { return { short: NONE, why: 'You carry no bandage. ' + TREAT.bandage.maker }; }
       return { item: 'bandage', rise: downed, apply: function () {
         if (!wb) {
           return { line: 'You bandage ' + nameOf(targetId) + ' and help them back up.',
@@ -1939,8 +2025,8 @@
     }
     if (what === 'splint') {
       var ws = firstWound(rec, function (w) { return w.k === 'break' && !w.splint && !w.set; });
-      if (!ws) { return { irrelevant: true, why: 'There is no broken bone a splint would hold.' }; }
-      if (carried(doerId, 'splint') < 1) { return { why: 'You carry no splint. ' + TREAT.splint.maker }; }
+      if (!ws) { return { irrelevant: true, short: 'No loose break', why: 'There is no broken bone a splint would hold.' }; }
+      if (carried(doerId, 'splint') < 1) { return { short: NONE, why: 'You carry no splint. ' + TREAT.splint.maker }; }
       return { item: 'splint', apply: function () {
         ws.splint = true;
         var still = ' It still has to be set: by a physicker, a temple shrine, or an expert healing spell.';
@@ -1950,8 +2036,8 @@
     }
     if (what === 'poultice') {
       var wp = firstWound(rec, poulticeHelps, cutOrBite);
-      if (!wp) { return { irrelevant: true, why: 'There is no open wound whose fever is still to come.' }; }
-      if (carried(doerId, 'poultice') < 1) { return { why: 'You carry no poultice. ' + TREAT.poultice.maker }; }
+      if (!wp) { return { irrelevant: true, short: 'No open wound', why: 'There is no open wound whose fever is still to come.' }; }
+      if (carried(doerId, 'poultice') < 1) { return { short: NONE, why: 'You carry no poultice. ' + TREAT.poultice.maker }; }
       return { item: 'poultice', apply: function () {
         wp.poultice = true;
         return { line: 'You press a poultice on ' + your + ' ' + wordFor(wp) + '. Wound fever is far less likely now.',
@@ -1964,8 +2050,8 @@
       // A hangover is the remedy's too (#1382, docs/systems/drink.md).
       var needsR = g.__thornswoodNeeds;
       var hung = hungOver(targetId);
-      if (!rec.ills.length && !wr && !hung) { return { irrelevant: true, why: 'There is no sickness, no open cut and no hangover for a remedy.' }; }
-      if (carried(doerId, 'remedy') < 1) { return { why: 'You carry no remedy. ' + TREAT.remedy.maker }; }
+      if (!rec.ills.length && !wr && !hung) { return { irrelevant: true, short: 'Nothing to cure', why: 'There is no sickness, no open cut and no hangover for a remedy.' }; }
+      if (carried(doerId, 'remedy') < 1) { return { short: NONE, why: 'You carry no remedy. ' + TREAT.remedy.maker }; }
       return { item: 'remedy', apply: function () {
         var did = [];
         if (wr) { wr.bleed = false; wr.bandage = true; did.push('closes the ' + wordFor(wr)); }
@@ -1986,15 +2072,15 @@
     if (what === 'set') {
       var breaks = rec.wounds.filter(function (w) { return w.k === 'break' && !w.set; });
       var crooked = ['arm', 'leg'].filter(function (l) { return !!rec.crooked[l]; });
-      if (!breaks.length && !crooked.length) { return { irrelevant: true, why: 'There is no broken or crooked bone to set.' }; }
+      if (!breaks.length && !crooked.length) { return { irrelevant: true, short: 'No break to set', why: 'There is no broken or crooked bone to set.' }; }
       var P = g.__thornswoodProgression;
       var s = stateOf(doerId);
       var rankOk = function (rank) {
         try { return !!(P && P.canWork && s && P.canWork(s, 'physicker', rank)); } catch (e) { return false; }
       };
-      if (!rankOk('novice')) { return { why: 'Only a physicker sets a bone, or a shrine in a temple.' }; }
+      if (!rankOk('novice')) { return { short: 'A Physicker or a temple sets it', why: 'Only a physicker sets a bone, or a shrine in a temple.' }; }
       var master = rankOk('master');
-      if (!breaks.length && !master) { return { why: 'A crooked heal takes a master physicker, or a shrine in a temple.' }; }
+      if (!breaks.length && !master) { return { short: 'A master Physicker or a temple clears it', why: 'A crooked heal takes a master physicker, or a shrine in a temple.' }; }
       return { item: '', apply: function () {
         var did = [];
         breaks.forEach(function (w) { w.set = now; did.push('the broken ' + w.limb); });
@@ -2050,23 +2136,76 @@
     hlog(doerId.toString(16), 'tended', targetId.toString(16) + ':', what);
     if (p.rise) { rise(targetId, (what === 'up' ? 'a hand up from ' : 'a bandage from ') + doerId.toString(16)); }
     if (said.giveUp && !wake(targetId, 'gave up')) {
-      return { ok: false, line: 'The server could not let that through. You are still down.' };
+      return { ok: false, line: read(targetId).down ? 'The server could not let that through. You are still down.' :
+        'The server kept you alive, so you are back on your feet.' };
     }
     return { ok: true, line: said.line, them: self ? '' : said.them, gaveUp: !!said.giveUp };
   }
 
-  /* What the panel shows: the wounds, and each treatment with whether it can be done and why not. */
+  /*
+    A WOUND AS THE PANEL'S ROW: what it is, which limb, how it stands, the
+    chance of wound fever while that is still to roll, and how pressing it is
+    (3 bleeding or open, 2 still wants tending, 1 on the mend). left is a time
+    the page counts down after the words of state.
+  */
+  function woundRow(actorId, rec, w, self, now) {
+    var row = { kind: { cut: 'Cut', bite: 'Bite', 'break': 'Break', burn: 'Burn' }[w.k] || w.k, where: '', state: '', urgency: 1 };
+    var roll = w.at + HURT.feverAfter * MIN - now;
+    if (cutOrBite(w)) {
+      if (w.bleed && rec.down) { row.state = 'Not bleeding while down'; row.urgency = 2; }
+      else if (w.bleed) {
+        row.state = 'Bleeding ' + (w.cloth ? HURT.bleed.cloth + ' a second, torn cloth' : HURT.bleed.open + ' a second');
+        row.urgency = 3; row.bleeds = true;
+      } else if (w.closed || w.bandage) { row.state = w.closed ? 'Closed' : 'Bandaged'; }
+      else { row.state = roll > 0 ? 'Open,' : 'Open'; row.urgency = 3; if (roll > 0) { row.left = roll; row.shape = 'ms'; } }
+    } else if (w.k === 'break') {
+      row.where = w.limb === 'leg' ? 'Leg' : 'Arm';
+      if (w.set) { row.state = 'Set, heals in'; row.left = Math.max(0, w.set + HURT.breakDays * DAY - now); row.shape = 'dhms'; }
+      else {
+        row.state = (w.splint ? 'Splinted, not set' : 'Not set') + (w.limb === 'leg'
+          ? ': ' + HURT.broken.leg.speedMult + ' speed, no sprint' : ': ' + HURT.broken.arm.attackDamageMult * 100 + '% damage');
+        row.urgency = 2;
+      }
+    } else if (w.k === 'burn') {
+      if (w.dealt >= HURT.burn.bad) { row.kind = 'Bad burn'; row.state = 'Clothing warms at half'; row.urgency = w.bandage ? 1 : 2; }
+      else { row.state = 'Heals in'; row.left = Math.max(0, w.at + HURT.burn.healDays * DAY - now); row.shape = 'dhms'; }
+    }
+    if (w.k !== 'break' && !w.rolled && !w.closed) {
+      row.fever = share(actorId, w.poultice ? HURT.fever.poultice : (w.bandage ? HURT.fever.bandage : HURT.fever.open), rec, self);
+    }
+    if (w.k === 'bite' && !w.rolled) { row.bite = share(actorId, (w.closed || w.bandage) ? HURT.bite.closed : HURT.bite.open, rec, self); }
+    return row;
+  }
+  /* A chance in whole per cent: your own with what your toughness and a cooked
+     meal take off it, somebody else's as the wound alone gives it. */
+  function share(actorId, chance, rec, self) { return Math.round((self ? chanceFor(actorId, chance, rec) : chance) * 100); }
+
+  /* An illness as the panel's row. One still in its caught window is only on your own. */
+  function illRow(ill, now) {
+    var d = DISEASE[ill.k], stage = stageOf(ill, now);
+    var row = { name: WORDS[ill.k] || ill.k, stage: { caught: 'Caught, shows in', ill: 'Ill', bad: 'Bad: no crafting' }[stage], kind: stage };
+    if (ill.k === 'chill') { row.name = 'Chill'; }
+    if (stage === 'caught') { row.left = Math.max(0, ill.at + CAUGHT_MIN * MIN - now); }
+    if (!d.lasts) { row.clears = 'Remedy, potion or temple'; }
+    else {
+      row.clears = ill.k === 'chill' ? 'Fire, bed, warmth or' : '';
+      row.clearsLeft = Math.max(0, (d.from === 'caught' ? ill.at : ill.at + CAUGHT_MIN * MIN) + d.lasts * MIN - now);
+    }
+    return row;
+  }
+
+  /* What the panel shows: the wounds, the illnesses, and each treatment with whether it can be done and why not. */
   function viewFor(doerId, targetId, note) {
     var self = doerId === targetId;
     var rec = read(targetId);
     var now = Date.now();
     var dead = deadNow(targetId);
     var rows = [];
-    for (var i = 0; !dead && i < TREAT_ROWS.length; i++) {
+    // Nothing is tended from the ground: somebody down on their own panel has Give up and no more.
+    for (var i = 0; !dead && !(self && rec.down) && i < TREAT_ROWS.length; i++) {
       var what = TREAT_ROWS[i][0];
       var p = plan(doerId, targetId, rec, what, now);
-      if (p.irrelevant) { continue; }
-      rows.push({ id: what, name: TREAT_ROWS[i][1], can: !p.why, why: p.why || '',
+      rows.push({ id: what, name: TREAT_ROWS[i][1], can: !p.why, why: p.short || p.why || '',
                   count: has(TREAT, what) ? carried(doerId, what) : -1 });
     }
     // How long until the wake, for the page to count down (#7705).
@@ -2075,18 +2214,54 @@
       ? (rec.down.held ? { left: rec.down.left, held: true, heldBy: rec.down.heldBy }
                        : { left: Math.max(0, rec.down.until - now) })
       : null;
-    var wounds = [], illnesses = [];
-    for (var w=0;w<rec.wounds.length;w++) {
-      var wound=rec.wounds[w], kind=wound.k, state='Healing', urgency=1;
-      if (kind==='cut'||kind==='bite') { state=wound.bleed?(wound.cloth?'Bleeding, slowed':'Bleeding'):wound.closed?'Closed':wound.bandage?'Bandaged':'Open'; urgency=wound.bleed?3:2; }
-      else if(kind==='break'){state=wound.set?'Set':wound.splint?'Splinted, not set':'Not set';urgency=wound.set?1:2;}
-      else if(kind==='burn'){state=wound.dealt>=HURT.burn.bad?'Bad burn':'Burn';urgency=wound.dealt>=HURT.burn.bad?2:1;}
-      wounds.push({kind:kind,where:wound.limb||'',state:state,urgency:urgency});
+    var wounds = rec.wounds.map(function (w) { return woundRow(targetId, rec, w, self, now); });
+    ['arm', 'leg'].forEach(function (limb) {
+      if (!rec.crooked[limb]) { return; }
+      wounds.push({ kind: 'Crooked heal', where: limb === 'leg' ? 'Leg' : 'Arm', urgency: 2,
+                    state: limb === 'leg' ? HURT.crooked.leg.speedMult + ' speed' : HURT.crooked.arm.attackDamageMult * 100 + '% damage' });
+    });
+    if (rec.agreed.hand) { wounds.push({ kind: 'Missing', where: 'Hand', state: 'No two-handed work', urgency: 1 }); }
+    if (rec.agreed.eye) { wounds.push({ kind: 'Missing', where: 'Eye', state: HURT.eye.MarksmanPowerMod + '% bow and Destruction', urgency: 1 }); }
+    wounds.sort(function (a, b) { return b.urgency - a.urgency; });
+    var illnesses = rec.ills.filter(function (ill) { return self || stageOf(ill, now) !== 'caught'; })
+      .map(function (ill) { return illRow(ill, now); });
+    if (hungOver(targetId)) { illnesses.push({ name: 'Hangover', stage: 'Ill', kind: 'ill', clears: 'Remedy or time' }); }
+    var view = { open: true, who: self ? '' : nameOf(targetId), target: self ? 'me' : targetId.toString(16),
+                 wounds: wounds, illnesses: illnesses, rows: rows, note: String(note || ''), down: down };
+    // Your own health, which the page counts down between two views while you bleed.
+    var rate = self && !rec.down && !dead ? bleedRate(rec) : 0;
+    if (rate) {
+      var P = g.__thornswoodPerks;
+      var most = P && P.mostHealth ? P.mostHealth(targetId) : NaN;
+      if (most > 0) { view.health = { now: Math.round(most * num((mp.get(targetId, 'percentages') || {}).health, 0)), rate: rate }; }
     }
-    for (var i=0;i<rec.ills.length;i++){var illness=rec.ills[i], stage=stageOf(illness,now);if(stage==='caught')continue;illnesses.push({name:WORDS[illness.k]||illness.k,stage:stage});}
-    wounds.sort(function(a,b){return b.urgency-a.urgency;});
-    return { open: true, who: self ? '' : nameOf(targetId), target: self ? 'me' : targetId.toString(16),
-             lines: lines(rec, now), wounds:wounds, illnesses:illnesses, rows: rows, note: String(note || ''), down: down };
+    return view;
+  }
+
+  /*
+    THE PANEL FOLLOWS THE WOUNDS. Whoever last opened it, on themselves or on
+    somebody else, is sent the view again when what is on that person changes:
+    a wound, a treatment from another hand, a disease that shows or passes.
+    refresh is on it, and the page passes it by when it has been shut or shows
+    somebody else.
+  */
+  if (!g.__thornswoodTreatOpen) { g.__thornswoodTreatOpen = {}; }
+  var treatOpen = g.__thornswoodTreatOpen;
+  function showTreatAgain(targetId) {
+    Object.keys(treatOpen).forEach(function (key) {
+      if (treatOpen[key] !== targetId) { return; }
+      var viewer = Number(key);
+      if (!online(viewer) || !online(targetId) || (viewer !== targetId && !within(viewer, targetId))) { delete treatOpen[key]; return; }
+      refreshTreat(viewer, targetId);
+    });
+  }
+  function online(actorId) {
+    try { return (mp.get(0, 'onlinePlayers') || []).indexOf(actorId) >= 0; } catch (e) { return false; }
+  }
+  function refreshTreat(viewer, targetId) {
+    var view = viewFor(viewer, targetId, '');
+    view.refresh = true;
+    showTreat(viewer, view);
   }
 
   var treatShownAt = 0;
@@ -2094,6 +2269,8 @@
     var payload = JSON.parse(JSON.stringify(view || { open: false }));
     treatShownAt = Math.max(Date.now(), treatShownAt + 1);
     payload.at = treatShownAt;
+    if (payload.open && !payload.refresh) { treatOpen[actorId] = payload.target === 'me' ? actorId : parseInt(payload.target, 16); }
+    if (payload.close) { delete treatOpen[actorId]; }
     try { mp.set(actorId, TREAT_VIEW_PROPERTY, payload); } catch (e) {
       hlog('could not send the treatment panel to', actorId.toString(16) + ':', e);
     }
@@ -2105,7 +2282,8 @@
     WHAT THE INVENTORY KEY, THE LOOK PROMPT AND THE PANEL SEND, as the words
     after /treat. Nothing: your own panel. A form id: theirs, the one the
     look prompt sends. Either, or me, then one of cloth, bandage, splint,
-    poultice, remedy or set: do it, then draw the panel again. Answers the
+    poultice, remedy or set: do it, then draw the panel again; or refresh,
+    which only draws it again. Answers the
     line to say in the chat, or '' for none.
   */
   function panel(actorId, words) {
@@ -2123,6 +2301,8 @@
     }
     var what = String(words[1] || '').toLowerCase();
     var note = '';
+    // The page asks what is so now: a time on it has run out, or its owner is bleeding.
+    if (what === 'refresh') { refreshTreat(actorId, target); return ''; }
     if (what) {
       var r = treat(actorId, target, what);
       note = r.line;
@@ -2310,8 +2490,10 @@
     and the front plugin refuses, while sp.storage.thornswoodDown is set,
     the animation events that take the body out of the pose: a jump, a
     sprint, a change of stance, a stagger and a forced return to the default
-    state (thornswood-front.js, "held down"). It logs each one it refuses
-    once, so the session logs say which one people were using.
+    state, and since #9717 every other event the human graph has leading
+    out of the bleedout state, swimming among them (thornswood-front.js,
+    "held down"). It logs each one it refuses once, so the session logs say
+    which one people were using.
 
     The pose is played again only after a load: a new interior cell or a
     new worldspace. Crossing from one outdoor cell to the next is no load,
@@ -2357,6 +2539,13 @@
       '  }',
       '  var at = v ? v.at : 0;',
       '  var actorId = v ? v.actorId : 0;',
+      // The down screen's clock (front plugin), counted from when it came here.
+      '  var clock = down && v.clock ? v.clock : null;',
+      '  var reading = clock ? clock.n : 0;',
+      '  if (st.thornswoodDownClock !== reading) {',
+      '    st.thornswoodDownClock = reading;',
+      '    sp.storage.thornswoodDownClock = clock ? { left: clock.left, of: clock.of, heldBy: clock.heldBy, since: Date.now() } : null;',
+      '  }',
       '  if (st.thornswoodDownAt !== at || st.thornswoodDown !== down || st.thornswoodDownActorId !== actorId) {',
       '    var was = !!st.thornswoodDown;',
       '    if (was && !down && (pc.isDead() || !(pc.getActorValue("Health") > 0))) { return; }',
@@ -2386,13 +2575,74 @@
     ].join('\n');
   }
 
+  /*
+    DOWN, ON EVERYBODY ELSE'S MACHINE (#8992). Somebody down lay on the
+    ground on their own screen and stood or walked on everybody else's. The
+    pose reached the others only as an animation event: the owner's game
+    sends BleedoutStart, and the engine keeps one animation per person, the
+    last event their body's graph took (AnimationSource in the client), and
+    hands that one to each game that draws the body later. A downed body
+    keeps being sent events while it crawls, and the next one the graph
+    takes replaces BleedoutStart. Measured on main on 13 Dec 2026: one
+    person went down at 1:44:55 PM, and their own front log says their body
+    was sent Collision_RecoilStop at 1:45:34, then Collision_WeightResetEnd
+    and TDM_Turn_180, none of them the pose and none in the engine's list of
+    events it does not relay. A game that drew that body after the graph
+    took one of them (coming near, a load, the body coming back into view)
+    was handed that event and not the pose, so it drew the body standing,
+    and its crawl, which goes out as walking, as a walk.
+
+    So the down is the record here, not the event: everybody else's game
+    plays the pose on the body once when the record says down, and once each
+    time that body is loaded near them, since a fresh body does not keep a
+    pose played on the last one (the cuffs' bound idle works the same way,
+    game/gamemode/cuffs.ts). When the record says up it ends the pose it
+    played, once.
+  */
+  function downNeighborScript() {
+    return [
+      '(function(){',
+      '  var sp = ctx.sp, st = ctx.state, v = ctx.value;',
+      '  if (!st) { return; }',
+      '  function step(what, f) {',
+      '    try { f(); } catch (e) {',
+      '      var seen = st.thornswoodDownLookReported || (st.thornswoodDownLookReported = {});',
+      '      if (seen[what]) { return; }',
+      '      seen[what] = true;',
+      '      sp.printConsole("[thornswood] down nearby: could not " + what + ": " + e);',
+      '    }',
+      '  }',
+      '  step("look at the downed record nearby", function () {',
+      '    var a = sp.Actor.from(ctx.refr);',
+      '    if (!a) { return; }',
+      '    var down = !!(v && v.down);',
+      '    var at = v ? v.at : 0;',
+      '    var changed = st.thornswoodDownLookAt !== at || st.thornswoodDownLook !== down;',
+      '    st.thornswoodDownLookAt = at;',
+      '    st.thornswoodDownLook = down;',
+      '    if (!down) {',
+      '      if (changed && st.thornswoodDownLookShown) {',
+      '        st.thornswoodDownLookShown = false;',
+      '        step("end the pose nearby", function () { sp.Debug.sendAnimationEvent(a, "BleedoutStop"); });',
+      '      }',
+      '      return;',
+      '    }',
+      '    if (!a.is3DLoaded()) { st.thornswoodDownLookShown = false; return; }',
+      '    if (!changed && st.thornswoodDownLookShown) { return; }',
+      '    st.thornswoodDownLookShown = true;',
+      '    step("play the pose nearby", function () { sp.Debug.sendAnimationEvent(a, "BleedoutStart"); });',
+      '  });',
+      '})();'
+    ].join('\n');
+  }
+
   try {
     mp.makeProperty(DOWN_PROPERTY, {
-      // The owner's machine holds them; a neighbour sees the record, for the look prompt.
+      // The owner's machine holds them; everybody else's draws the pose (#8992) and reads the record for the look prompt.
       isVisibleByOwner: true,
       isVisibleByNeighbors: true,
       updateOwner: downScript(),
-      updateNeighbor: ''
+      updateNeighbor: downNeighborScript()
     });
   } catch (e) {
     // Already made by a previous load. The script cannot change until a restart, which a deploy is.
@@ -2518,6 +2768,11 @@
     if (alchemy && alchemy.ate) {
       try { alchemy.ate(actorId, Number(baseId) || 0); } catch (e) { hlog('the taste threw:', e); }
     }
+    // A staff-written quest's "use an item" step.
+    var written = g.__thornswoodWrittenQuests;
+    if (written) {
+      try { written.used(actorId, mp.getDescFromId(Number(baseId) || 0)); } catch (e) { hlog('the quest step threw:', e); }
+    }
   });
 
   /*
@@ -2547,7 +2802,7 @@
     brewed: brewed, guarded: guarded, unguarded: unguarded, limbsOf: limbsOf,
     CHILL_AFTER_MIN: CHILL_AFTER_MIN,
     read: read, write: write, step: step, tick: tick, bleedTick: bleedTick, bleedRate: bleedRate,
-    stageOf: stageOf, lines: lines, chanceFor: chanceFor,
+    stageOf: stageOf, lines: lines, page: page, chanceFor: chanceFor,
     forNeeds: forNeeds, burntWear: burntWear, wound: wound, burning: burning, settleQuietFires: settleQuietFires,
     clearFireExposure: clearFireExposure,
     healed: healed, cast: cast, hit: hit, swallowed: swallowed, rite: rite,

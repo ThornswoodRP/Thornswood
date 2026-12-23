@@ -4,9 +4,10 @@
       pwsh -NoProfile -File .\tests\test-temp-short-path.ps1
 
   Issue #1156. A relative path cut from a file's FullName by the length of a
-  root that is still the short 8.3 form of TEMP comes out wrong. Restore-Server
-  was already fixed. This sets TEMP to a short path and runs
-  vps-nightly-backup.ps1, which keeps its stage there, and then runs that
+  root that is still the short 8.3 form of a folder comes out wrong.
+  Restore-Server was already fixed. This sets TEMP and -Out to a short path
+  and runs vps-nightly-backup.ps1, which keeps its stage in a temp folder of
+  its own under -Out (#4309), and then runs that
   script's Mend function on a world file that does not parse, so the copy
   back has to use the relative path.
 

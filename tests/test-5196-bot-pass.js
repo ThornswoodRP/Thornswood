@@ -22,14 +22,19 @@
 // gamemode collects the relay's commands from it as gamemode.js does
 // (GET /commands?ack=1, POST /commands/ack) and answers over it (POST /say):
 // it takes a join pass signed with the key in the copy's private/door.json
-// for this server, ends creation on "/pick town whiterun" (thornswoodChargen
-// at stage done over the game connection, the welcome over the relay), and
+// for this server; puts a new character in the creation cellar and, on E
+// at the Whiterun door there from beside it, marks Whiterun in its creation
+// record (doorTown, #9614); ends creation on "/pick town whiterun" only once
+// that door was opened (thornswoodChargen at stage done over the game
+// connection, the welcome over the relay), and
 // answers "/needs" with the needs line. Then the stables: E on their door
 // writes the line at the door (Claim while nobody holds them) and sends the
 // bot through it; /claim puts the claim in the copy's private/property.json
 // and the deed and master key in the pack (SetInventory); /lock locks it
-// there and the door offers Unlock; and after the restart the register is
-// still on disk, so the door offers Unlock again. Everything about the
+// in the engine, which tells the bot's game (isLocked, #9062), and the door
+// offers Unlock; and after the restart the claim is still on disk and the
+// engine still keeps the lock, so the door offers Unlock again and the
+// engine does not take the bot through it. Everything about the
 // stables, at the forge after them (shut to somebody with no trade, a
 // hammer for Smith, open to a smith), at Valga Vinicia in Dead Man's Drink
 // (her trade opens to somebody beside her, "Trading with Cook in Falkreath.
@@ -108,6 +113,13 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'thornswood-5196p-'));
 process.on('exit', () => { fs.rmSync(TMP, { recursive: true, force: true }); });
 
 const SPAWN = [133857, -61130, 14662];
+// The creation cellar and its Whiterun door, as game/data/chargen.json has
+// them and the copy's gamemode.js carries them (CHARGEN), with
+// Thornswood-Content.esp at full index 6 of the stand-in's load order.
+const CHARGEN_DATA = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'game', 'data', 'chargen.json'), 'utf8'));
+const CELLAR = 0x06000000 + parseInt(CHARGEN_DATA.hall.desc.split(':')[0], 16);
+const CELLAR_DOOR = 0x06000000 + parseInt(CHARGEN_DATA.hallDoors.whiterun.ref.split(':')[0], 16);
+const CELLAR_DOOR_AT = CHARGEN_DATA.hallDoors.whiterun.pos;
 const WHITERUN = [20000, -5000, -2000];
 
 // A server folder: settings, a gamemode, an empty world, a run folder of its
@@ -115,7 +127,8 @@ const WHITERUN = [20000, -5000, -2000];
 async function folder(name, settings) {
   const root = path.join(TMP, name, 'server');
   fs.mkdirSync(path.join(root, 'world', 'changeForms'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'gamemode.js'), '// the gamemode under test ' + name + '\n');
+  fs.writeFileSync(path.join(root, 'gamemode.js'), '// the gamemode under test ' + name + '\n' +
+    'const CHARGEN = ' + JSON.stringify({ hall: CHARGEN_DATA.hall, hallDoors: CHARGEN_DATA.hallDoors }) + ';\n');
   // The tables beside the gamemode (#5191) that name the stables' doors.
   fs.mkdirSync(path.join(root, 'gamemode-tables'));
   fs.writeFileSync(path.join(root, 'gamemode-tables', 'BUILDING_BY_DOOR.json'), JSON.stringify(
@@ -125,7 +138,6 @@ async function folder(name, settings) {
   fs.writeFileSync(path.join(root, 'gamemode-tables', 'BUILDING_NAME.json'), JSON.stringify({ '165a0:Skyrim.esm': 'Whiterun Stables' }));
   // And Falkreath Jail's (Build-JailTable.py): unlocked by default since #7102.
   fs.writeFileSync(path.join(root, 'gamemode-tables', 'JAIL_DOOR.json'), JSON.stringify({ 'ef434:Skyrim.esm': 'falkreath', 'ef3a1:Skyrim.esm': 'falkreath' }));
-  fs.writeFileSync(path.join(root, 'gamemode-tables', 'JAIL_SHUT.json'), JSON.stringify({}));
   // Dev's merchant ledger and its mark, which the agent copies in (BotPass.cs).
   fs.mkdirSync(path.join(root, 'private'), { recursive: true });
   fs.writeFileSync(path.join(root, 'private', 'merchant-ledger.json'), '{"version":1}');
@@ -167,9 +179,10 @@ function passOk(raw, key, profileId, server) {
   return '';
 }
 
-// The stand-in. break_ names the one thing it gets wrong.
-function standIn(root, break_) {
-  const state = { up: false, runs: 0, moved: false, commands: [], current: null, firstPress: -1, moves: [] };
+// The stand-in. break_ names the one thing it gets wrong; shipsLocked, a
+// cell door the plugins place locked (the engine reads it, #9062).
+function standIn(root, break_, shipsLocked) {
+  const state = { up: false, runs: 0, moved: false, commands: [], current: null, firstPress: -1, moves: [], jailAt: null };
   // The property block's register and its door memory (property.ts save, here()).
   const register = path.join(root, 'private', 'property.json');
   const STABLES = '165a0:Skyrim.esm';
@@ -187,9 +200,26 @@ function standIn(root, break_) {
     catch (e) { return false; }
   }
   function isGuard(pid) { const h = law().held['guard:falkreath']; return roleOf(pid) && !!(h && h['p:' + pid] && h['p:' + pid].pid === pid); }
-  const jailShut = JSON.parse(fs.readFileSync(path.join(root, 'gamemode-tables', 'JAIL_SHUT.json'), 'utf8'));
-  const defaultCellLocked = Object.prototype.hasOwnProperty.call(jailShut || {}, CELL);
-  function cellLocked() { const c = law().cells; return Object.prototype.hasOwnProperty.call(c, CELL) ? c[CELL] === true : defaultCellLocked; }
+  const defaultCellLocked = shipsLocked === true;
+  // The engine's own locks, kept in the world's change forms over a restart
+  // (#9062): the stables' pair of doors is one lock, and the cell its own,
+  // as the game ships it until a guard turns it.
+  // Like the engine, the running server holds what it turned and writes it
+  // only once it is asked to stop (stop.json, #9056, serverStop.ts): a
+  // server ended by its process being killed loses it, as the real one
+  // lost the cell's lock on 22 Dec.
+  const locksFile = path.join(root, 'world', 'locks.json');
+  let unwritten = {};
+  function written() { try { return JSON.parse(fs.readFileSync(locksFile, 'utf8')); } catch (e) { return {}; } }
+  function locks() { return Object.assign(written(), unwritten); }
+  function setLock(k, on) { unwritten[k] = on; }
+  function writeLocks() {
+    fs.mkdirSync(path.dirname(locksFile), { recursive: true });
+    fs.writeFileSync(locksFile, JSON.stringify(Object.assign(written(), unwritten)));
+    unwritten = {};
+  }
+  function stablesLocked() { return locks().stables === true; }
+  function cellLocked() { const l = locks(); return Object.prototype.hasOwnProperty.call(l, 'cell') ? l.cell === true : defaultCellLocked; }
   // The voice port, as the gamemode reads it: from server-settings.json once
   // the pass has written the port the voice service took (#6050).
   let vportRead = 0;
@@ -228,6 +258,11 @@ function standIn(root, break_) {
         await ask(vport(), 'POST', '/say', { profileId: pid, text: 'No: there is no town called ' + parts[2] + '.' });
         return;
       }
+      // character.ts: the town only for the cellar door opened (#9614).
+      if (cur.doorTown() !== 'whiterun') {
+        await ask(vport(), 'POST', '/say', { profileId: pid, text: 'No: open the door of the hold you want to start in first.' });
+        return;
+      }
       cur.arrive();
       await ask(vport(), 'POST', '/say', { profileId: pid, text: 'Welcome to Whiterun Hold, Safe Travels.' });
       return;
@@ -237,7 +272,7 @@ function standIn(root, break_) {
         await ask(vport(), 'POST', '/say', { profileId: pid, text: 'Open the door of the building you mean first. That is how the server knows which one it is.' });
         return;
       }
-      if (break_ !== 'no register') { hold({ by: pid, name: 'Bot', locked: false }); }
+      if (break_ !== 'no register') { hold({ by: pid, name: 'Bot' }); }
       const pack = [{ baseId: 0xf, count: 40 }];
       if (break_ !== 'no deed') { pack.push({ baseId: 0x2015493, count: 1, name: 'Deed to Whiterun Stables, Whiterun' }); }
       if (break_ !== 'no master') { pack.push({ baseId: 0x20154e0, count: 1, name: 'Master key to Whiterun Stables, no. 1' }); }
@@ -248,10 +283,25 @@ function standIn(root, break_) {
     if ((parts[0] === '/lock' || parts[0] === '/unlock') && parts[1] === 'ef434') {
       const on = parts[0] === '/lock';
       if (!cur || !cur.atCell() || !isGuard(pid)) { await ask(vport(), 'POST', '/say', { profileId: pid, text: 'A cell is a guard\'s to lock.' }); return; }
+      // property.ts lockCell: the server's lock first, then the law register.
+      if (break_ !== 'cell unturned') { setLock('cell', on); cur.lockNews(0xef434, on); }
       if (break_ !== 'cell unsaved') { const l = law(); l.cells[CELL] = on; setLaw(l); }
-      await ask(vport(), 'POST', '/say', { profileId: pid, text: on ? 'You lock the cell. Only a guard of this hold opens it now; anybody else has to pick the lock.'
+      await ask(vport(), 'POST', '/say', { profileId: pid, text: on ? 'You lock the cell, for everyone. A guard of this hold unlocks it with the lock key; anybody else has to pick the lock.'
         : 'You unlock the cell. It opens for anybody now.' });
       cur.cellLine();
+      return;
+    }
+    // The front's crosshair at a door (property.ts lookedAtDoor): within the
+    // lock key's reach (400) it notes the door and writes its line.
+    if (parts[0] === '/doorlook' && parts[1] === 'ef434') {
+      if (cur && cur.nearCell()) { cur.lookAt(0xef434); cur.cellLine(); }
+      return;
+    }
+    // property.ts deeds: what this profile holds, from the register.
+    if (parts[0] === '/deeds') {
+      const c = held();
+      await ask(vport(), 'POST', '/say', { profileId: pid, text: c && c.by === pid ? 'You hold Whiterun Stables, Whiterun. Go in at least once every 14 days.'
+        : 'You hold nothing. Open the door of a building nobody holds and press the key the line under the crosshair names: it costs nothing.' });
       return;
     }
     if (parts[0] === '/office' && parts[1] === 'hold') {
@@ -266,7 +316,11 @@ function standIn(root, break_) {
     if (parts[0] === '/lock') {
       const c = held();
       if (!c || !cur || !cur.atDoor()) { await ask(vport(), 'POST', '/say', { profileId: pid, text: 'Open the door of the building you mean first.' }); return; }
-      if (break_ !== 'lock unsaved') { c.locked = true; hold(c); }
+      // property.ts lockBuilding: the engine locks the pair and tells each
+      // half's listeners, the games that have that door's cell
+      // (MpObjectReference::SendLockProperty, SendMessageToActorListeners):
+      // a game outside hears of the outside door only.
+      if (break_ !== 'lock unsaved') { setLock('stables', true); cur.lockNews(cur.inStables() ? 0x16729 : 0x1a81e, true); }
       await ask(vport(), 'POST', '/say', { profileId: pid, text: 'You lock Whiterun Stables. Whiterun Stables is locked for everyone now.' });
       cur.line();
       return;
@@ -301,12 +355,41 @@ function standIn(root, break_) {
     child0 = child;
     if (state.runs === 2 && break_ === 'forgets') { fs.rmSync(register, { force: true }); }
     if (state.runs === 2 && break_ === 'jail forgets') { fs.rmSync(lawFile, { force: true }); }
-    if (state.runs === 2 && break_ === 'cell forgets') { const l = law(); l.cells = {}; setLaw(l); }
-    const poller = setInterval(() => { poll(); }, 50);
-    child.kill = () => { clearInterval(poller); setTimeout(() => { state.up = false; child.emit('exit', null, 'SIGTERM'); }, 5); };
+    if (state.runs === 2 && break_ === 'cell forgets') { const l = written(); delete l.cell; fs.writeFileSync(locksFile, JSON.stringify(l)); }
+    if (state.runs === 2 && break_ === 'lock forgets') { const l = written(); delete l.stables; fs.writeFileSync(locksFile, JSON.stringify(l)); }
+    child.pid = 50000 + state.runs;
+    const stopFile = path.join(root, 'data', 'stop.json');
+    let ended = false;
+    const end = (code, signal) => { if (ended) { return; } ended = true; clearInterval(poller); state.up = false; child.emit('exit', code, signal); };
+    // serverStop.ts: stop.json naming this process ends it between two ticks,
+    // 0 once every save is written, 1 when they could not all be.
+    const asked = () => {
+      let pid = null;
+      try { pid = JSON.parse(fs.readFileSync(stopFile, 'utf8')).pid; } catch (e) { return; }
+      if (pid !== child.pid || break_ === 'stop ignored') { return; }
+      state.stopsAsked = (state.stopsAsked || 0) + 1;
+      fs.rmSync(stopFile, { force: true });
+      child.stdout.emit('data', '[thornswood] stopping (stop.json asked): no more ticks, writing every save first\n');
+      if (break_ === 'saves unwritten') {
+        unwritten = {};
+        child.stderr.emit('data', '[thornswood] stop: the saves could not all be written after 3 ms: the disk is full; the process ends\n');
+        setTimeout(() => end(1, null), 5);
+        return;
+      }
+      writeLocks();
+      child.stdout.emit('data', '[thornswood] stop: every save written in 3 ms (WritesCompleted, durable true); the process ends\n');
+      setTimeout(() => end(0, null), 5);
+    };
+    const poller = setInterval(() => { asked(); if (!ended) { poll(); } }, 50);
+    // Ending the process: what was not written yet is gone.
+    child.kill = () => { unwritten = {}; setTimeout(() => end(null, 'SIGTERM'), 5); };
     setTimeout(() => {
       child.stdout.emit('data', 'Using data dir \'data\'\n');
       if (break_ === 'no load') { child.stdout.emit('data', '[thornswood] gamemode did not load; the error is above\n'); return; }
+      if (break_ === 'closed') {
+        child.stdout.emit('data', '[thornswood] the NPCs did not start, so the server is closed to everybody until a load starts them: ' +
+          'Saved merchant ledger manifest cannot be verified\n');
+      }
       const said = break_ === 'other gamemode' ? 'f'.repeat(40) : blob;
       child.stdout.emit('data', 'gamemode.js is git blob ' + said + ', 40 bytes\r\n[thornswood] gamemode client scripts ab');
       child.stdout.emit('data', 'cd (3), the first load in this process\n');
@@ -323,6 +406,10 @@ function standIn(root, break_) {
       // gamemode.js's chargen stage: 'appearance' from creation, 'choosing'
       // once a face lands in it.
       let stage = '';
+      // The cellar door this character opened (character-creation.ts
+      // activateInHall, doorTown), and where it stands in the cellar.
+      let doorTown = '';
+      let cellarAt = null;
       const settings = JSON.parse(fs.readFileSync(path.join(root, 'server-settings.json'), 'utf8'));
       if (!state.up) { out.push({ type: 'connectionFailed' }); }
       else if (password !== settings.password) { out.push({ type: 'connectionDenied', error: 'Invalid password' }); }
@@ -336,12 +423,16 @@ function standIn(root, break_) {
       let innAt = null;
       let seq = 0;
       const VALGA = [-348.8, -99.9, 0];
+      // Where it stands in the jail, once it is there, and the number of the
+      // teleport that took it in, which a move has to echo.
+      let jailAt = null;
+      let jailSeq = 0;
       // The trade, which the forge's gate reads (the-benches.ts benchGate).
       let smith = false;
       let me = 0;
       const line = () => {
         const c = held();
-        const x = !c ? (break_ === 'no line' ? '' : 'claim') : (c.locked ? 'unlock' : 'lock');
+        const x = !c ? (break_ === 'no line' ? '' : 'claim') : (stablesLocked() ? 'unlock' : 'lock');
         out.push({ type: 'message', message: { t: 7, idx: actor.idx, refrId: 0xff000801, propName: 'thornswoodDoorLine',
           dataDump: JSON.stringify({ at: Date.now(), x, n: x ? 'Whiterun Stables' : '', d: x ? ['16729', '1a81e', 'd58de'] : [], left: 60000 }) } });
       };
@@ -355,11 +446,21 @@ function standIn(root, break_) {
       state.current = {
         atDoor: () => door !== 0,
         atCell: () => door === 0xef434,
+        // Where it stands in the jail, as its moves land: the cell door is at
+        // 1568, 223, -1.
+        nearCell: () => !!jailAt && Math.hypot(jailAt[0] - 1568, jailAt[1] - 223, jailAt[2] + 1) <= 400,
+        lookAt: (refrId) => { door = refrId; },
+        // Whether the engine last sent it into the stables, through their
+        // outside door, rather than out of them.
+        inStables: () => door === 0x1a81e,
         cellLine,
+        // The engine's isLocked to the game (SendLockProperty).
+        lockNews: (refrId, on) => out.push({ type: 'message', message: { t: 7, idx: 77, refrId, propName: 'isLocked', dataDump: on ? 'true' : 'false' } }),
         trade: () => { smith = true; },
         push: (m) => out.push({ type: 'message', message: m }),
         line,
         stage: () => stage,
+        doorTown: () => doorTown,
         arrive() {
           stage = 'done';
           at = WHITERUN.slice();
@@ -409,6 +510,9 @@ function standIn(root, break_) {
               if (break_ === 'nameless') { ap = null; }
               actor = { t: 33, idx: 5, isMe: true, transform: { pos, rot: [0, 0, 90], worldOrCell: 0x3c },
                         appearance: ap, props: {} };
+              // Back where the world saved it: beside the cell door, when the
+              // first one stepped there (the stand-in keeps no other place).
+              jailAt = state.jailAt ? state.jailAt.slice() : null;
             } else {
               // spawn.ts: the gamemode's created() runs before the owner gets
               // anything, so the first packet carries creation and the clothes.
@@ -417,7 +521,11 @@ function standIn(root, break_) {
                 child0.stdout.emit('data', '[thornswood] chargen ff000801 profile 5 already has a character and is carrying nothing, not in the hall, no face, so creation is skipped for them\n');
               }
               const custom = stage ? [{ propName: 'thornswoodChargen', propValueJsonDump: JSON.stringify({ stage, at: 1 }) }] : [];
-              actor = { t: 33, idx: 4, isMe: true, transform: { pos: SPAWN.slice(), rot: [0, 0, 0], worldOrCell: 0x3c },
+              // A new character starts in the creation cellar (#9614),
+              // unless this run breaks that.
+              cellarAt = CHARGEN_DATA.hall.pos.slice();
+              const startCell = break_ === 'not in cellar' ? 0x3c : CELLAR;
+              actor = { t: 33, idx: 4, isMe: true, transform: { pos: break_ === 'not in cellar' ? SPAWN.slice() : cellarAt.slice(), rot: [0, 0, 0], worldOrCell: startCell },
                         props: Object.assign(break_ === 'not new' ? {} : { isRaceMenuOpen: true },
                           { inventory: { entries: [{ baseId: 0x12eb7, count: 1, worn: true }, { baseId: 0xf, count: 40 }] } }),
                         customPropsJsonDumps: custom };
@@ -428,9 +536,32 @@ function standIn(root, break_) {
           // The engine takes one face per race menu, stores it and closes
           // the menu itself; the gamemode moves creation on when the face
           // lands in it. No race menu message is sent either way.
+          // A step in the cellar, as the engine takes it.
+          if (m.t === 2 && actor && m.idx === actor.idx && m.data && m.data.worldOrCell === CELLAR && Array.isArray(m.data.pos)) {
+            cellarAt = m.data.pos.slice();
+            return;
+          }
+          // E on the Whiterun door in the cellar, from within 240 of it,
+          // while choosing: the creation record names Whiterun.
+          if (m.t === 6 && actor && m.data && m.data.caster === 0x14 && m.data.target === CELLAR_DOOR) {
+            if (break_ !== 'no door' && stage === 'choosing' && cellarAt &&
+                Math.hypot(cellarAt[0] - CELLAR_DOOR_AT[0], cellarAt[1] - CELLAR_DOOR_AT[1], cellarAt[2] - CELLAR_DOOR_AT[2]) <= 240) {
+              doorTown = 'whiterun';
+              out.push({ type: 'message', message: { t: 7, idx: actor.idx, refrId: 0xff000801, propName: 'thornswoodChargen',
+                                                    dataDump: JSON.stringify({ stage, at: 2, doorTown, doorChoice: 1 }) } });
+            }
+            return;
+          }
           // E on a stables door: the line at it, then through it.
           if (m.t === 6 && actor && m.data && m.data.caster === 0x14 && (m.data.target === 0x1a81e || m.data.target === 0x16729)) {
             if (state.firstPress < 0) { state.firstPress = sent.length; }
+            // The engine refuses a press on a locked door before onActivate,
+            // and tells the game it is locked; the inside half is latched,
+            // so it goes through (#9062, LockLetsPress).
+            if (stablesLocked() && m.data.target === 0x1a81e) {
+              if (break_ !== 'lock unsaid') { out.push({ type: 'message', message: { t: 7, idx: 77, refrId: 0x1a81e, propName: 'isLocked', dataDump: 'true' } }); }
+              return;
+            }
             door = m.data.target;
             line();
             if (break_ !== 'shut') {
@@ -474,11 +605,32 @@ function standIn(root, break_) {
           // door opens it where it stands, with the line at it.
           const JAIL_TO = { 0xef443: 0xef325, 0xef3a1: 0xef324, 0xef43a: 0xef325, 0xef3a2: 0x3c };
           if (m.t === 6 && actor && m.data && m.data.caster === 0x14 && (JAIL_TO[m.data.target] || m.data.target === 0xef434)) {
+            // The cell door, locked: refused before onActivate (#9062).
+            if (m.data.target === 0xef434 && cellLocked()) {
+              out.push({ type: 'message', message: { t: 7, idx: 77, refrId: 0xef434, propName: 'isLocked', dataDump: 'true' } });
+              return;
+            }
             door = m.data.target;
             if (door === 0xef434) { cellLine(); return; }
             if (!(break_ === 'barred' && door === 0xef3a1)) {
-              out.push({ type: 'message', message: { t: 20, idx: actor.idx, pos: [0, 0, 0], rot: [0, 0, 0], teleportSeq: 1, worldOrCell: JAIL_TO[door] } });
+              // Down into the jail it comes out at the door up, and the
+              // engine sends it the cell door with its lock, when it has one.
+              jailAt = door === 0xef3a1 ? [1566.4, -569.4, 0] : null;
+              jailSeq = door === 0xef3a1 ? ++seq : jailSeq;
+              out.push({ type: 'message', message: { t: 20, idx: actor.idx, pos: jailAt ? jailAt.slice() : [0, 0, 0], rot: [0, 0, 0],
+                teleportSeq: door === 0xef3a1 ? jailSeq : 1, worldOrCell: JAIL_TO[door] } });
+              if (door === 0xef3a1) {
+                const l = locks();
+                const has = Object.prototype.hasOwnProperty.call(l, 'cell') || defaultCellLocked;
+                out.push({ type: 'message', message: { t: 33, idx: 78, refrId: 0xef434, baseId: 0xec563, isMe: false,
+                  transform: { pos: [1568.1, 223.4, -1], rot: [0, 0, 0], worldOrCell: 0xef324 }, props: has ? { isLocked: cellLocked() } : {} } });
+              }
             }
+            return;
+          }
+          // A step in the jail, echoing the teleport that took it in.
+          if (m.t === 2 && actor && m.idx === actor.idx && jailAt && m.data && m.data.teleportSeq === jailSeq && m.data.worldOrCell === 0xef324) {
+            if (break_ !== 'no jail step') { jailAt = m.data.pos.slice(); state.jailAt = jailAt.slice(); }
             return;
           }
           // E on the forge: the bench gate, then the bench.
@@ -510,6 +662,11 @@ function standIn(root, break_) {
 
 // The voice files the bot part carries, as merge-release.yml puts them in.
 const VOICE = path.join(ROOT, 'voice');
+// The voice service's start is a process coming up, as slow as the runner
+// is busy: a gate share's 4 cores at 100% once took it past the 4 s step
+// clock these cases use for what they break (the queue run of 22 Dec,
+// 06:50 UTC). Its wait ends at its listening line; this only bounds a hang.
+const VOICE_MS = 60000;
 const NO_VOICE = path.join(TMP, 'a bot part with no voice');
 fs.mkdirSync(NO_VOICE);
 
@@ -517,7 +674,7 @@ async function run(name, break_, settings) {
   const root = await folder(name, settings);
   const s = standIn(root, break_);
   const said = [];
-  const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, log: (l) => said.push(l),
+  const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, voiceMs: VOICE_MS, log: (l) => said.push(l),
                                  voiceFrom: break_ === 'no voice' ? NO_VOICE : VOICE });
   const one = { name, r, s, said, root, voiceDir: path.join(path.dirname(root), 'voice') };
   ran.push(one);
@@ -539,21 +696,28 @@ function failedAt(r, step) {
   // ------------------------------------------------------------------ whole
   const good = await run('good');
   yes('a good server passes the whole pass', good.r.ok === true);
+  // Both runs asked to stop by stop.json naming their own process (#9056):
+  // the restart's, and the pass's end. A run whose process was killed would
+  // have lost the cell lock turned just before, and kept would fail.
+  yes('  and both of its server runs were asked to stop by stop.json, as the box asks, not ended (' + (good.s.state.stopsAsked || 0) + ')',
+    good.s.state.stopsAsked === 2);
   yes('every step is a line: loads, login, relay, new, face, home, needs, claim, keys, stations, merchants, jail, saved, restart, loads back, kept',
     good.r.lines.map((l) => l.step).join(',') === 'loads,login,relay,new,face,home,needs,claim,keys,stations,merchants,jail,saved,restart,loads back,kept');
   yes('  and the merchants line says what the trader said', /Trading with Cook in Falkreath\. Purse 250\./.test((good.r.lines.find((l) => l.step === 'merchants') || {}).detail || ''));
   if (!good.r.ok) { console.log(JSON.stringify(good.r.lines, null, 1)); }
-  yes('the relay carried the join pass, the home pick, /needs, /claim, /lock, the trade, the office and the cell\'s three turns, in that order',
-    good.s.state.commands.join(',') === '/joinpass,/pick,/needs,/claim,/lock,/pick,/office,/lock,/unlock,/lock');
+  yes('the relay carried the join pass, the home pick, /needs, /claim, /lock, the trade, the office, the look at the cell and its three turns, ' +
+      'then the second join pass, the look at the cell and /deeds, in that order',
+    good.s.state.commands.join(',') === '/joinpass,/pick,/needs,/claim,/lock,/pick,/office,/doorlook,/lock,/unlock,/lock,/joinpass,/doorlook,/deeds');
   yes('  and the copy\'s allowed.json gives the bot\'s profile alone the Guard of Falkreath role, the door watching only',
     (() => { const a = JSON.parse(fs.readFileSync(path.join(good.root, 'private', 'allowed.json'), 'utf8'));
       return a.enforce === false && JSON.stringify(a.profiles) === JSON.stringify([good.r.profileId]) &&
         JSON.stringify(a.offices) === JSON.stringify({ [good.r.profileId]: { guard: ['falkreath'] } }); })());
   yes('  and the law register holds the cell as the guard left it, locked', botPass.cellOn(good.root, {}) === true);
   yes('  and the kept line says the office and the cell came back with the claim',
-    /cell door still offers its guard Unlock.*the office, the cell as it was left, the claim and its lock came back/.test((good.r.lines.find((l) => l.step === 'kept') || {}).detail || ''));
-  yes('  and the claim and the lock are in the register the copy keeps on disk',
-    JSON.stringify(botPass.claimOn(good.root, {}, '165a0:Skyrim.esm')) === JSON.stringify({ by: good.r.profileId, name: 'Bot', locked: true }));
+    /cell door still offers its guard Unlock.*says it holds Whiterun Stables.*the office, the cell as it was left, the claim and its lock came back/.test((good.r.lines.find((l) => l.step === 'kept') || {}).detail || ''));
+  yes('  and the claim is in the register the copy keeps on disk, and the lock in the engine\'s world',
+    JSON.stringify(botPass.claimOn(good.root, {}, '165a0:Skyrim.esm')) === JSON.stringify({ by: good.r.profileId, name: 'Bot' }) &&
+    JSON.parse(fs.readFileSync(path.join(good.root, 'world', 'locks.json'), 'utf8')).stables === true);
   yes('  and the claim line says what the gamemode said, and the kept line that the lock came back',
     /You claim Whiterun Stables/.test((good.r.lines.find((l) => l.step === 'claim') || {}).detail || '') &&
     /claim and its lock came back/.test((good.r.lines.find((l) => l.step === 'kept') || {}).detail || ''));
@@ -586,11 +750,12 @@ function failedAt(r, step) {
     'the bot presses E on the door of Dead Man\'s Drink, 17762', 'the bot steps up beside the trader, at -249,-100,0',
     'the bot presses E on the trader, 3a198', 'the bot presses E on the inn\'s door out, 3a196', 'PASS  merchants',
     'the bot takes the office its role gives, Guard of Falkreath', 'the bot presses E on the barracks\' outside door, ef443',
-    'the bot presses E on the door down into the jail, ef3a1', 'the bot presses E on the cell door, ef434', 'the bot presses lock at the cell',
+    'the bot presses E on the door down into the jail, ef3a1', 'the bot steps up beside the cell door, at 1568,150,0',
+    'the bot looks at the cell door, ef434', 'the bot presses lock at the cell',
     'the bot presses unlock at the cell', 'PASS  jail', 'waiting for the world on disk', 'PASS  saved',
     'the server is stopped', 'the server started again', 'PASS  restart', 'a second bot connects', 'PASS  loads back',
-    'the bot presses E on the cell door, ef434', 'the bot presses E on the door up out of the jail, ef43a', 'the bot presses E on the barracks\' door out, ef3a2',
-    'PASS  kept', 'the pass ends'];
+    'the bot looks at the cell door, ef434', 'the bot presses E on the door up out of the jail, ef43a', 'the bot presses E on the barracks\' door out, ef3a2',
+    'the bot presses E on the stables\' outside door, 1a81e', 'the bot asks what it holds', 'PASS  kept', 'the pass ends'];
   // Each looked for after the one before it: a door pressed twice is two lines.
   let from = 0;
   const at = order.map((o) => { const i = good.said.findIndex((l, j) => j >= from && l.startsWith(o)); from = i + 1; return i; });
@@ -610,6 +775,10 @@ function failedAt(r, step) {
 
   // ------------------------------------------------------------- broken
   yes('the gamemode does not load: FAIL on loads', failedAt((await run('noload', 'no load')).r, 'loads'));
+  const closed = await run('closed', 'closed');
+  yes('the gamemode closes the server because its NPCs did not start: FAIL on loads, with the reason, before a bot joins',
+    failedAt(closed.r, 'loads') && /closed the server: the NPCs did not start.*merchant ledger manifest/.test(closed.r.lines[0].detail) &&
+    closed.r.lines.length === 1);
   const novoice = await run('novoice', 'no voice');
   yes('a bot part with no voice service: FAIL on loads, before the server is started, saying so',
     failedAt(novoice.r, 'loads') && novoice.s.state.runs === 0 && /carries no voice service/.test(novoice.r.lines[0].detail));
@@ -619,6 +788,12 @@ function failedAt(r, step) {
   const nohome = await run('nohome', 'no home');
   yes('the home pick does not end creation: FAIL on home, with what came back over the relay',
     failedAt(nohome.r, 'home') && /Over the relay it was told: No: there is no town/.test(nohome.r.lines.find((l) => !l.ok).detail));
+  const nodoor = await run('nodoor', 'no door');
+  yes('the cellar door does not mark the home: FAIL on home, saying what it waited for',
+    failedAt(nodoor.r, 'home') && /the whiterun door marking that hold in the creation record/.test(nodoor.r.lines.find((l) => !l.ok).detail));
+  const outside = await run('outside', 'not in cellar');
+  yes('a new character not started in the creation cellar: FAIL on home, naming where it stood',
+    failedAt(outside.r, 'home') && /not in the creation cellar/.test(outside.r.lines.find((l) => !l.ok).detail));
   const noneeds = await run('noneeds', 'no needs');
   yes('/needs is not answered with the needs: FAIL on needs, with what came back',
     failedAt(noneeds.r, 'needs') && /That is not running on this server/.test(noneeds.r.lines.find((l) => !l.ok).detail));
@@ -683,10 +858,22 @@ function failedAt(r, step) {
   yes('no master key with the deed: FAIL on keys, with what the pack holds',
     failedAt(nomaster.r, 'keys') && /no master key came with the deed: its pack holds \["Deed to Whiterun Stables, Whiterun"\]/.test(nomaster.r.lines.find((l) => !l.ok).detail));
   const unlocked = await run('unlocked', 'lock unsaved');
-  yes('the lock not in the register: FAIL on keys', failedAt(unlocked.r, 'keys') && /register saying the stables are locked/.test(unlocked.r.lines.find((l) => !l.ok).detail));
+  yes('the engine does not lock the door: FAIL on keys', failedAt(unlocked.r, 'keys') && /engine telling its game the stables' outside door is locked/.test(unlocked.r.lines.find((l) => !l.ok).detail));
+  const unwritten = await run('unwritten', 'saves unwritten');
+  yes('a server that cannot write its saves when asked to stop: FAIL on restart, with its exit code and what it said',
+    failedAt(unwritten.r, 'restart') && /ended with \{"code":1,"signal":null\}, not 0 with every save written: .*the saves could not all be written after 3 ms: the disk is full/.test(unwritten.r.lines.find((l) => !l.ok).detail));
+  const ignored = await run('ignored', 'stop ignored');
+  yes('a server that does not stop when asked: FAIL on restart, saying it was ended and what it held was lost',
+    failedAt(ignored.r, 'restart') && /did not end within 4 s of being asked to stop by .*stop\.json, so it was ended, and the saves it held were lost/.test(ignored.r.lines.find((l) => !l.ok).detail));
+  const lockforgets = await run('lockforgets', 'lock forgets');
+  yes('the lock gone after the restart: FAIL on kept, saying the door opened',
+    failedAt(lockforgets.r, 'kept') && /the stables' door opened, or the engine said it is unlocked, so its lock was lost/.test(lockforgets.r.lines.find((l) => !l.ok).detail));
+  const lockunsaid = await run('lockunsaid', 'lock unsaid');
+  yes('the engine refusing the locked door without saying so: FAIL on kept, naming the wait',
+    failedAt(lockunsaid.r, 'kept') && /the engine refusing the stables' outside door or opening it/.test(lockunsaid.r.lines.find((l) => !l.ok).detail));
   const forgets = await run('forgets', 'forgets');
-  yes('the claim gone after the restart: FAIL on kept, with what the door offers',
-    failedAt(forgets.r, 'kept') && /offers "claim", not unlock/.test(forgets.r.lines.find((l) => !l.ok).detail));
+  yes('the claim gone after the restart: FAIL on kept, with what the gamemode says it holds',
+    failedAt(forgets.r, 'kept') && /the gamemode says "You hold nothing.*not Whiterun Stables, so the claim was lost/.test(forgets.r.lines.find((l) => !l.ok).detail));
   {
     const root = await folder('movedtables');
     fs.writeFileSync(path.join(root, 'gamemode-tables', 'BUILDING_BY_DOOR.json'), JSON.stringify({ '1a81e:Skyrim.esm': '165a0:Skyrim.esm' }));
@@ -710,7 +897,7 @@ function failedAt(r, step) {
     const root = await folder('noledger');
     fs.rmSync(path.join(root, 'private', 'merchant-ledger.initialized'));
     const s = standIn(root, null);
-    const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, log: () => {}, voiceFrom: VOICE });
+    const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, voiceMs: VOICE_MS, log: () => {}, voiceFrom: VOICE });
     yes('a copy with no merchant ledger mark: FAIL on merchants, naming the file and who copies it, before any door is pressed',
       failedAt(r, 'merchants') && /no merchant-ledger\.initialized in its private folder, so the NPC runtime does not start; the deploy agent copies them/.test(r.lines.find((l) => !l.ok).detail) &&
       !s.sent.some((m) => m.t === 20 && m.worldOrCell === 0x3a184));
@@ -732,12 +919,18 @@ function failedAt(r, step) {
   const barred = await run('barred', 'barred');
   yes('the door down into the jail does not take the bot through: FAIL on jail, naming the door',
     failedAt(barred.r, 'jail') && /the door down into the jail opening and taking it through \(to ef324\)/.test(barred.r.lines.find((l) => !l.ok).detail));
+  const nojailstep = await run('nojailstep', 'no jail step');
+  yes('the bot not let up beside the cell door: FAIL on jail, naming the line it waited for',
+    failedAt(nojailstep.r, 'jail') && /the line at the cell door after looking at it/.test(nojailstep.r.lines.find((l) => !l.ok).detail));
   const nocell = await run('nocell', 'no cell line');
   yes('the cell door offers its guard nothing: FAIL on jail, with what it offered',
     failedAt(nocell.r, 'jail') && /offers "" at "", not lock at the cell/.test(nocell.r.lines.find((l) => !l.ok).detail));
   const cellunsaved = await run('cellunsaved', 'cell unsaved');
   yes('the cell\'s lock not in the law register: FAIL on jail, saying so',
     failedAt(cellunsaved.r, 'jail') && /law register saying the cell is locked/.test(cellunsaved.r.lines.find((l) => !l.ok).detail));
+  const cellunturned = await run('cellunturned', 'cell unturned');
+  yes('the engine does not turn the cell\'s lock: FAIL on jail, saying so',
+    failedAt(cellunturned.r, 'jail') && /engine telling its game the cell is locked/.test(cellunturned.r.lines.find((l) => !l.ok).detail));
   const jailforgets = await run('jailforgets', 'jail forgets');
   yes('the office gone after the restart: FAIL on kept, saying the office was lost',
     failedAt(jailforgets.r, 'kept') && /offers "", not unlock, so the guard's office was lost/.test(jailforgets.r.lines.find((l) => !l.ok).detail));
@@ -745,14 +938,14 @@ function failedAt(r, step) {
   yes('the cell back as the game ships it after the restart: FAIL on kept, saying the guard\'s turn was lost',
     failedAt(cellforgets.r, 'kept') && /as the game ships it and the guard's turn of it was lost/.test(cellforgets.r.lines.find((l) => !l.ok).detail));
   {
-    // A table set where JAIL_SHUT still ships the cell locked also works,
-    // turning unlock -> lock -> unlock and leaving it unlocked across restart.
+    // A cell door the plugins place locked also works: the engine says so as
+    // the bot comes in, and it turns unlock -> lock -> unlock, leaving it
+    // unlocked across the restart.
     const root = await folder('shippedlocked');
-    fs.writeFileSync(path.join(root, 'gamemode-tables', 'JAIL_SHUT.json'), JSON.stringify({ 'ef434:Skyrim.esm': 1 }));
-    const s = standIn(root, null);
-    const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, log: () => {}, voiceFrom: VOICE });
-    yes('a table set where JAIL_SHUT still ships the cell locked passes too, leaving it unlocked across restart',
-      r.ok === true && s.state.commands.join(',') === '/joinpass,/pick,/needs,/claim,/lock,/pick,/office,/unlock,/lock,/unlock' &&
+    const s = standIn(root, null, true);
+    const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, voiceMs: VOICE_MS, log: () => {}, voiceFrom: VOICE });
+    yes('a cell door the plugins place locked passes too, leaving it unlocked across restart',
+      r.ok === true && s.state.commands.join(',') === '/joinpass,/pick,/needs,/claim,/lock,/pick,/office,/doorlook,/unlock,/lock,/unlock,/joinpass,/doorlook,/deeds' &&
       botPass.cellOn(root, {}) === false &&
       /cell door still offers its guard Lock/.test((r.lines.find((l) => l.step === 'kept') || {}).detail || ''));
   }
@@ -766,7 +959,7 @@ function failedAt(r, step) {
     yes('  and tables where the way in no longer leads there are named too',
       /no longer give ef443:Skyrim\.esm to ef325:Skyrim\.esm.*way into Falkreath Jail/.test(botPass.jailIn(root2).why || ''));
     const jailOk = botPass.jailIn(await folder('jailok'));
-    yes('  and the jail is taken when the tables still say it (default unlocked)', !jailOk.why && jailOk.startsLocked === false);
+    yes('  and the jail is taken when the tables still say it', !jailOk.why);
   }
 
   yes('a failed pass still stops its server', [other, held, nocreate, returning, stays, unsaved, moved, nameless].every((x) => x.s.state.up === false));

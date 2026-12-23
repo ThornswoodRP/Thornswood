@@ -30,6 +30,7 @@ const REPO_DIR = require('path').join(__dirname, '..'); // the tests are in test
 const fs = require('fs');
 const path = require('path');
 const siteFiles = require('./site-files');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 
 const SITE = process.env.SITE || path.join(REPO_DIR, 'site', 'server.js');
@@ -93,7 +94,7 @@ async function ask(linked, standings, devDoor) {
   const run = new Function(
     'route', 'devDoor', 'req', 'res', 'cfg', 'url', 'sameSecret', 'sendJson',
     'jsonFile', 'LINKED', 'standingCached', 'keyInAddress', 'standingsForDoor', 'activeBans', 'pkProfiles',
-    'officesForDoor', 'chars', 'slotsFor', 'staffRoleCatalog',
+    'officesForDoor', 'chars', 'slotsFor', 'staffRoleCatalog', 'logosForDoor',
     'return (async function () {\n' + route + '\n})();');
   await run(
     devDoor ? '/dev/api/allowed' : '/api/allowed', !!devDoor,
@@ -111,7 +112,7 @@ async function ask(linked, standings, devDoor) {
     // Each door's characters from its own server's list (#6906).
     require('../site/lib/characters'),
     // Each account's slots (#8982); test-play-characters.js runs roster.js slotsFor.
-    function () { return 2; }, function () { return []; });
+    function () { return 2; }, function () { return []; }, function () { return []; });
   return sent;
 }
 
@@ -163,7 +164,7 @@ function refreshWith(before, answer, status) {
       function (m) { return m === 'https' ? fakeHttps : require(m); },
       { log: function (line) { said.push(line); } },
       // The engine's whole-file write (#2740), onto the fake disk.
-      { writeFileWhole: function (p, s) { fakeFs.writeFileSync(p, s); } });
+      standInEngine({ writeFileWhole: function (p, s) { fakeFs.writeFileSync(p, s); } }));
   const now = Object.prototype.hasOwnProperty.call(disk, FILE) ? disk[FILE] : null;
   const changed = now !== null && now !== (before === undefined ? null : JSON.stringify(before));
   return { file: changed ? JSON.parse(now) : null, said: said };

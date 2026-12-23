@@ -36,11 +36,18 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const MENU_PHASE = require('./fixtures/menu-phase.js');  // setMenuPhase, #4616
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const ROOT = path.join(__dirname, '..');
 function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8').split(CR).join(''); }
 const src = read('game/gamemode.js');
 const front = read('game/plugins/thornswood-front.js');
+// The windows the world draws, which leaving it closes (#8932), as the plugin lists them.
+function capCloses(text) {
+  const start = text.indexOf('const WORLD_WINDOWS = {');
+  const end = start < 0 ? -1 : text.indexOf('\n  };', start);
+  return end < 0 ? null : new Function('return ' + text.slice(text.indexOf('{', start), end) + '\n};')();
+}
 const afkPage = read('game/ui/thornswood-afk.js');
 const chatJs = read('game/ui/thornswood-chat.js');
 const page = read('game/ui/thornswood-select.js');
@@ -86,6 +93,8 @@ function game() {
     globalThis: { __thornswoodInWorld: true },
     log: function () { g.logs.push(Array.prototype.join.call(arguments, ' ')); },
     guard: function (name, fn) { return fn; },
+    WORLD_WINDOWS: capCloses(front),
+    nameTags: function () { return null; }, clearOverhead: function () { },
     T: { js: function (s) { g.js.push(s); return true; }, claimFocus: function (who, on) { g.claims[who] = !!on; } },
     inject: function (f) { g.injected.push(f); },
     tellServer: function (l) { g.told.push(l); },
@@ -109,7 +118,7 @@ function game() {
   };
   vm.createContext(box);
   vm.runInContext(MENU_PHASE + check + '\n;globalThis.__api = { afkStillHere: afkStillHere, get askAt() { return afkAskAt; },' +
-                  ' set outAsked(v) { afkOutAsked = v; }, get gone() { return afkGone; } };', box);
+                  ' set outAsked(v) { afkOutAsked = v; }, get gone() { return afkGone; }, afkShown: afkShown };', box);
   g.box = box;
   g.api = box.globalThis.__api;
   g.fire = function (ev) { (g.handlers[ev] || []).forEach(function (fn) { fn({}); }); };
@@ -141,7 +150,9 @@ yes('the live idle badge uses the front clock and its initial injection',
 G.pass(15000);
 yes('at 15 minutes the window goes up', G.windowUp() && G.injected.indexOf('thornswood-afk.js') >= 0 &&
     G.js.some(function (s) { return /thornswoodAfk\.ask\(60\)/.test(s) && /THORNSWOOD_AFK_ASK=60/.test(s); }));
-yes('and takes the keyboard so the button can be clicked', G.claims.afk === true);
+yes('and leaves the keyboard with the game until the window says it is drawn (#9529)', G.claims.afk !== true);
+G.api.afkShown();
+yes('then takes the keyboard so the button can be clicked', G.claims.afk === true);
 yes('and the log says why', /idle: nothing from the keyboard, mouse or character in 15 minutes, asking "Are you still here\?"/.test(G.log()));
 G.pass(30000, function () { G.fire('buttonEvent'); G.pos.x += 100; });
 yes('while it is up only its button counts: keys and moving do not close it', G.windowUp());
@@ -242,8 +253,9 @@ yes('another character takes the place with "/line hand" before the connection b
     /if \(lineId\) \{ lineHand\(id\); return; \}/.test(front) &&
     /say\(' \+ JSON\.stringify\('\/line hand ' \+ id\) \+ ',\{quiet:true\}\)/.test(front) &&
     /thornswoodNet\.rejoinAs\(' \+ lineId \+ ','/.test(front));
-yes('the window is one of the overlays, and one the two minute rescue can close by name',
-    (function () { const m = /const OVERLAYS = (\[[\s\S]*?\]);/.exec(front); const list = m ? new Function('return ' + m[1])() : []; return list.indexOf('thornswood-afk.js') >= 0; })() && /afk: 'thornswoodAfk'/.test(front));
+yes('the window is one of the overlays, and its shown hands it the keyboard',
+    (function () { const m = /const OVERLAYS = (\[[\s\S]*?\]);/.exec(front); const list = m ? new Function('return ' + m[1])() : []; return list.indexOf('thornswood-afk.js') >= 0; })() &&
+    /if \(what === 'afk:shown'\) \{ afkShown\(\); return; \}/.test(front));
 
 // =================================================================== the window
 function windowPage(preset) {
@@ -330,7 +342,7 @@ function server(settings) {
     setTimeout: function (fn) { r.timers.push(fn); return r.timers.length; },
     setInterval: function (fn, ms) { r.intervals.push({ fn: fn, ms: ms }); return r.intervals.length; },
     clearInterval: function () { },
-    mp: {
+    mp: standInEngine({
       getServerSettings: function () { return settings; },
       getUserByActor: function (actorId) {
         for (let i = 0; i < r.online.length; i++) { if (r.online[i].actorId === actorId) { return actorId - ACTOR; } }
@@ -348,7 +360,7 @@ function server(settings) {
         return null;
       },
       kick: function (userId) { r.kicked.push(userId); }
-    },
+    }),
     __thornswoodToProfile: function (p, text) { r.told.push({ p: p, text: text }); },
     __thornswoodSayLine: function (p, what) {
       r.lines.push({ p: p, what: JSON.parse(JSON.stringify(what)) });
@@ -573,9 +585,9 @@ yes('the choice page opens in the place kept for the character they were',
     /if \(away\) \{\s*picked = Number\(away\.id\);[\s\S]{0,300}lineSays\(\{ id: picked \}\);/.test(page));
 yes('it says they were away, and why, and that the place is kept',
     /elTitle\.textContent = away \? 'You were away' : 'The world is full';/.test(page) &&
-    /You were taken out of the world after 15 minutes with nothing from your keyboard, mouse or character\./.test(page));
+    /var AWAY_WORDS = 'Nothing from you for 15 minutes';/.test(page));
 yes('Choose another character shows the slots and keeps the place', />Choose another character<\/button>/.test(page) &&
-    /function chooseOther\(\) \{[\s\S]{0,400}root\.className = '';[\s\S]{0,300}Your place in line is kept while you choose/.test(page));
+    /function chooseOther\(\) \{[\s\S]{0,400}root\.className = '';[\s\S]{0,300}Place in line kept\./.test(page));
 yes('the page words are clean', clean((page.match(/var AWAY_WORDS = [\s\S]*?;\n/) || [''])[0]) &&
     clean((page.match(/function chooseOther[\s\S]*?\n  \}\n/) || [''])[0]));
 

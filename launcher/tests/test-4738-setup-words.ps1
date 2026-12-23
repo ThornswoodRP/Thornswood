@@ -21,7 +21,8 @@
          copy took, linked names replaced) goes through Note, the log only.
       3. The install window gives the steps its log as that note.
       4. A failed check stops the window with the steps' own sentence, which
-         names what is missing.
+         names what is missing, and the Installed page is drawn from the
+         steps' results, never out of the lines they say.
       5. The last lines say what the mod collection is, and that Vortex is a
          separate program and where to get it.
     Built and run (the .NET SDK the launcher builds with), the real
@@ -30,7 +31,8 @@
       6. Every check, in every state, is a plain sentence with no code.
       7. An install into the Steam copy: no line for the window holds a code
          or bookkeeping, and the log has the bookkeeping.
-      8. The online client missing: the last line names it and says what to do.
+      8. The online client missing: the last line is a STOP line that names it
+         and says what to do (#5274).
 #>
 [CmdletBinding()]
 param([string]$Repo, [string]$Scratch)
@@ -74,7 +76,8 @@ foreach ($line in @(
 Yes '2. Note goes to the constructor''s note, which is say only for a caller with one place for lines' (
     $steps.Contains('void Note(string s) { note(s); }') -and $steps.Contains('this.note = note ?? say;'))
 Yes '3. the install window gives the steps its log as the note' ($window.Contains('() => stopAsked, OnStep, Log);'))
-Yes '4. a failed check stops the window with the steps'' own sentence' ($window.Contains('why = steps.Failed;') -and $steps.Contains('Failed = FailedWords(missing);'))
+Yes '4. a failed check stops the window with the steps'' own sentence' ($window.Contains('why = steps.Failed;') -and $steps.Contains('Failed = FailedWords(Missed);'))
+Yes '4. the Installed page reads the steps'' results, not their lines' ($window.Contains('results = steps.Results;') -and $window -notmatch $code)
 Yes '5. the last lines say what the mod collection is' ($steps.Contains('Install the Thornswood mod collection, the set of mods the server runs, from the card the launcher shows.'))
 Yes '5. and that Vortex is a separate program, and where to get it' (
     $steps.Contains('It installs with Vortex, a free mod manager from Nexus Mods and a separate program: if you do not have it yet, download it from nexusmods.com/site/mods/1 first.'))
@@ -207,9 +210,9 @@ try {
     # 8. the online client missing
     $r = Install (Fixture 'no-client' $false)
     Yes '8. a missing online client fails the install' ($r.bad -eq 1) ('bad=' + $r.bad)
-    Yes '8. its last line names it and says what to do' (
+    Yes '8. its last line is a STOP line that names it and says what to do (#5274)' (
         $r.failed.StartsWith("Thornswood is installed but not ready to play: Thornswood's online client is missing. Send staff a screenshot of this window in ") -and
-        @($r.shown)[-1] -eq $r.failed) $r.failed
+        @($r.shown)[-1] -eq ('STOP. ' + $r.failed)) $r.failed
 }
 finally {
     if (Test-Path -LiteralPath $T) { Remove-Item -LiteralPath $T -Recurse -Force }

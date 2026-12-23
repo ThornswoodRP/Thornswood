@@ -22,8 +22,12 @@
 //   - a watch of bones (#8603) reads only creatures of the race it names,
 //     writes an event with their animation state when a node rises or jumps,
 //     asks no more pictures than it is allowed, and passes either way;
+//   - an actor face step stands before a named actor, a click asks the
+//     runner for a mouse button and is pressed only as the run's own step,
+//     and a hit watch writes the character's own blows and the faced
+//     actor's health before and after (#9552, blows.json);
 //   - every step in tests/real-client/*.json is one the plugin knows, every
-//     K panel tab, button and call a page step uses is one the panel has, and
+//     list's own creation steps make a new character on the real panel, and
 //     the runner names the same three files the plugin does;
 //   - the runner's Windows helper compiles under PowerShell 7, where pwsh is;
 //   - a game that sits -StallMinutes without taking the run is looked at
@@ -33,7 +37,8 @@
 //     card does, Play waits for dev's launcher, and the channel goes back
 //     after, byte for byte (on a config.json in the system's temp folder);
 //   - -Publish puts the run on a draft Release of its own, since a build's
-//     Release is immutable once published, and the Deployment links it;
+//     Release is immutable once published, and writes nothing on the Dev
+//     Deployment, whose statuses only the box writes (#9864);
 //   - the runner reads the results file sharing writing, so the plugin's
 //     append never fails under it, and takes only whole lines (on a file in
 //     the system's temp folder).
@@ -53,7 +58,8 @@ function read(p) {
 const PLUGIN = read(process.env.PLUGIN || path.join('game', 'plugins', 'thornswood-test.js'));
 const RUNNER = read(path.join('scripts', 'dev', 'Run-RealClient.ps1'));
 const WATCH_TEXT = read(path.join('scripts', 'dev', 'Watch-RealClient.ps1')) || '';
-const SKILLS = read(path.join('game', 'ui', 'thornswood-skills.js')) || '';
+const escPages = require('./fixtures/esc-pages');
+const escCharacter = require('./fixtures/esc-character');
 const OUR_ADDRESS = JSON.parse(read(path.join('scripts', 'vps', 'vps.json'))).address;
 
 let pass = 0, fail = 0;
@@ -148,6 +154,36 @@ function game(opts) {
   const g = game({ dev: false, steps: [{ do: 'end' }] });
   yes('no dev answer on disk: the plugin hooks nothing, even with a run file there', Object.keys(g.handlers).length === 0);
   yes('and leaves the file alone', !!g.files[RUN] && !g.files[OUT]);
+}
+
+// A weather step (#9497): forces the weather it names with the game's own
+// ForceActive and passes once the game says it is on; without a form it
+// reads the one on. Each writes a weather line; a form not in the load order
+// fails, naming it.
+{
+  function skyGame(steps, has) {
+    const g = game({ steps: steps });
+    const sky = { on: 0x81a, forced: [] };
+    const weather = function (id) { return { getFormID: function () { return id; }, forceActive: function (o) { sky.forced.push([id, o]); sky.on = id; } }; };
+    g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { return has[id.toString(16) + ':' + file] ? weather(id) : null; };
+    g.box.skyrimPlatform.Weather = { from: function (f) { return f; }, getCurrentWeather: function () { return weather(sky.on); } };
+    const cell = { getFormID: function () { return 0x3c; } };
+    g.world.cell = cell;
+    g.world.pc = {
+      getFormID: function () { return 0x14; }, getParentCell: function () { return cell; },
+      getPositionX: function () { return 0; }, getPositionY: function () { return 0; }, getPositionZ: function () { return 0; },
+      isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; }
+    };
+    for (let i = 0; i < 8; i++) { g.frame(16); }
+    return { g: g, sky: sky, st: g.lines().filter(function (l) { return l.t === 'step'; }), w: g.lines().filter(function (l) { return l.t === 'weather'; }) };
+  }
+  const rain = skyGame([{ do: 'weather', form: 'c8220:Skyrim.esm', label: 'rain' }, { do: 'weather', label: 'after' }, { do: 'end' }], { 'c8220:Skyrim.esm': true });
+  yes('a weather step forces the weather it names, once, with ForceActive(true)', rain.sky.forced.length === 1 && rain.sky.forced[0][0] === 0xc8220 && rain.sky.forced[0][1] === true);
+  yes('  passes once the game has it on, naming it', !!rain.st[0] && rain.st[0].ok && /rain: forced c8220:Skyrim\.esm, on after/.test(rain.st[0].note));
+  yes('  a weather step with no form reads the one on and passes', !!rain.st[1] && rain.st[1].ok && /after: the weather on is c8220/.test(rain.st[1].note));
+  yes('  each writes a weather line', rain.w.length === 2 && rain.w[0].forced === 'c8220:Skyrim.esm' && rain.w[0].on === 'c8220' && rain.w[1].on === 'c8220' && !('forced' in rain.w[1]));
+  const none = skyGame([{ do: 'weather', form: 'c8220:Nope.esp' }, { do: 'end' }], {});
+  yes('a weather not in the load order fails the step and names it', !!none.st[0] && none.st[0].ok === false && /not "c8220:Nope\.esp"/.test(none.st[0].note) && none.sky.forced.length === 0);
 }
 
 // Inventory input receipts contain only the scripted key and bounded state.
@@ -428,6 +464,37 @@ function game(opts) {
       !g.lines().some(function (l) { return l.t === 'step'; }));
 }
 
+/* A page step's own script, on the stand-in page. */
+function page(m, js) { return vm.runInNewContext(js, { window: m.win, document: m.doc }); }
+/* The two creation steps, asked over and over as the plugin asks them, with the server's part played here. */
+function runCreation(walk, begin) {
+  const m = escPages(), view = escCharacter.creating(Date.now());
+  Object.assign(view, { profession: '', 'class': '', picks: null, points: 5 });
+  view.hallDoors = Object.assign({}, view.hallDoors, { town: '', walking: false, choice: 0 });
+  function put() { m.feed(JSON.parse(JSON.stringify(view))); }
+  put(); m.win.thornswoodCreation.open();
+  let heard = 0;
+  function serve() {
+    m.told.slice(heard).forEach(function (l) {
+      const spend = /skills:pick spend (\S+)/.exec(l);
+      if (spend) {
+        view.treeBranches.forEach(function (b) { b.groups.forEach(function (g) { g.skills.forEach(function (s) { if (s.key === spend[1]) { s.points++; } }); }); });
+        view.points--; put();
+      }
+      if (/skills:pick halldoor walk/.test(l)) { view.hallDoors.walking = true; put(); }
+      if (/skills:pick town/.test(l)) { view.creating = false; put(); }
+    });
+    heard = m.told.length;
+  }
+  function ask(js) { for (let i = 0; i < 60; i++) { const v = page(m, js); serve(); if (v) { return v; } } return ''; }
+  const walked = ask(walk);
+  if (walked !== 'walking') { return 'never at the doors, at ' + (m.creation() ? m.creation().at() + ': ' + m.creation().foot.text() : 'no panel'); }
+  if (view.points || !view.hallDoors.walking) { return 'at the doors with ' + view.points + ' points to place'; }
+  Object.assign(view.hallDoors, { walking: false, town: view.towns[0].key, choice: 1 }); put();
+  if (!ask(begin)) { return 'nothing to confirm'; }
+  return view.creating ? 'not confirmed' : 'made';
+}
+const creation = {};
 {
   const known = [];
   const rx = /case '([a-z]+)':/g;
@@ -443,20 +510,6 @@ function game(opts) {
     yes(n + ' reads, and every step is one the plugin knows', !!bad && bad.length === 0);
     if (bad && bad.length) { console.log('      unknown: ' + bad.map(function (s) { return s.do; }).join(', ')); }
     yes(n + ' ends with an end step', !!doc && doc.steps.length > 0 && doc.steps[doc.steps.length - 1].do === 'end');
-    // A page step finds the K panel's tabs by the titles it shows and its
-    // buttons by data-act, so a renamed tab fails here and not two minutes
-    // into a run on One (26 Nov: #6454 renamed Home to Starting Location).
-    const pages = doc && Array.isArray(doc.steps) ? doc.steps.filter(function (s) { return s.do === 'page' && /ts-skills/.test(s.js || ''); }) : [];
-    const lost = [];
-    pages.forEach(function (s) {
-      let t;
-      const rowRx = /row\('([^']+)'\)/g;
-      while ((t = rowRx.exec(s.js))) { if (SKILLS.indexOf("title: '" + t[1] + "'") < 0) lost.push('tab ' + t[1]); }
-      const callRx = /\bk\.([A-Za-z]+)\b|thornswoodSkills\.([A-Za-z]+)\b/g;
-      while ((t = callRx.exec(s.js))) { const fn = t[1] || t[2]; if (SKILLS.indexOf('    ' + fn + ': function') < 0) lost.push('panel call ' + fn); }
-      const actRx = /data-act=\\?"([a-z]+)\\?"/g;
-      while ((t = actRx.exec(s.js))) { if (SKILLS.indexOf('data-act="' + t[1] + '"') < 0) lost.push('button ' + t[1]); }
-    });
     // The run plays its own character, by the name on its slot, and never
     // the slot the page picks by itself, which is the last played: at 2:08
     // PM on 26 Nov the run joined as somebody's own character.
@@ -486,9 +539,9 @@ function game(opts) {
             return byEmpty >= 0 && byDefault > byEmpty;
           }));
       yes(n + ': an empty slot is drawn with the class empty',
-          /\(e\.c \? '' : ' empty'\)/.test(sel));
+          /\(c \? '' : ' empty'\)/.test(sel));
     }
-    // After the face the K panel's view still says not creating until the
+    // After the face the page's view still says not creating until the
     // server's answer comes, so the run waits for creating before the step
     // that tells a new character from a placed one, inside the race menu's
     // skip (26 Nov, 1:44 PM: placed was read 21 ms after the menu closed).
@@ -502,9 +555,42 @@ function game(opts) {
             after.do === 'page' && /isCreating\(\)===true/.test(after.js || '') && open + Number(st[open].skip) === close + 1);
       }
     }
-    if (pages.length) {
-      yes(n + ': every K panel tab, button and call its page steps use is in game/ui/thornswood-skills.js', lost.length === 0);
-      if (lost.length) { console.log('      not there: ' + lost.join(', ')); }
+    // Where to start is a door of the creation cellar (20 Dec 2026): a new
+    // character goes to the doors from Review, stands inside the cellar before
+    // a hold door chargen.json places, presses E, and confirms on Review, and a
+    // placed one skips all of it and the trip to town.
+    if (doc && Array.isArray(doc.steps)) {
+      const st = doc.steps;
+      const walk = st.findIndex(function (s) { return s.do === 'page' && s.skipIf === 'placed' && /Go to the doors/.test(s.js || ''); });
+      if (walk >= 0) {
+        let doors = {};
+        try { doors = JSON.parse(read(path.join('game', 'data', 'chargen.json'))).hallDoors || {}; } catch (e) { doors = {}; }
+        const refs = Object.keys(doors).map(function (k) { return doors[k].ref; });
+        const face = st[walk + 1] || {}, key = st[walk + 2] || {}, begin = st[walk + 3] || {};
+        const landed = st[walk + Number(st[walk].skip) + 1] || {};
+        yes(n + ': a new character walks to a cellar door chargen.json places, stands inside before it, presses E and confirms',
+            face.do === 'face' && face.what === 'ref' && refs.indexOf(face.ref) >= 0 && Number(face.side) === -1 && Number(face.out) > 0 && Number(face.out) < 240 &&
+            key.do === 'key' && key.code === 18 && begin.do === 'page' && /=== 'Confirm'|==='Confirm'/.test(begin.js || '') &&
+            landed.do === 'wait' && landed.for === 'world');
+      }
+    }
+    // Creation itself, run on the real panel: a renamed button or a step that
+    // waits for something new fails here and not two minutes into a run on One
+    // (26 Nov: #6454 renamed Home to Starting Location).
+    if (doc && Array.isArray(doc.steps)) {
+      const walk = doc.steps.filter(function (s) { return s.do === 'page' && s.skipIf === 'placed'; })[0];
+      const begin = doc.steps.filter(function (s) { return s.do === 'page' && /__ts5197home/.test(s.js || ''); })[0];
+      const key = (walk ? walk.js : '') + (begin ? begin.js : '');
+      if (walk && !creation[key]) { creation[key] = runCreation(walk.js, begin ? begin.js : ''); }
+      if (walk) { yes(n + ': its creation steps make a new character on the real panel (' + creation[key] + ')', creation[key] === 'made'); }
+    }
+    if (n === 'switch.json') {
+      const presses = doc.steps.filter(function (s) { return s.do === 'page' && /Change character/.test(s.js || ''); });
+      const m = escPages();
+      m.feed(escCharacter(Date.now())); m.open('identity');
+      const ran = presses.map(function (s) { return page(m, s.js); });
+      yes(n + ': its press finds Change character on the Character page, and the plugin is told',
+          presses.length === 2 && ran[0] === 'pressed' && m.told.indexOf('thornswood-front menu:switch') >= 0);
     }
   });
   [['thornswood-test-run.json', RUN], ['thornswood-test-results.jsonl', OUT], ['thornswood-test-ack.txt', ACK]].forEach(function (p) {
@@ -735,11 +821,17 @@ foreach ($scan in @(1,23,36)) {
   }
 
   // -Publish: a draft Release of the run's own, since a build's Release is
-  // immutable once published (GitHub's 422 on 16 Nov), linked from the
-  // Deployment, and older runs past the newest ten taken down.
+  // immutable once published (GitHub's 422 on 16 Nov), and older runs past
+  // the newest ten taken down. Nothing on the Deployment (#9864): on 22 Dec
+  // the run's "Real game run: error" went on build-1.3.268's Dev Deployment
+  // as a success status after the box's, close-shipped.yml started on it,
+  // and Close-ShippedIssues.ps1 refused the build, because the newest status
+  // was no longer the box's. Every reader of a Dev Deployment takes its
+  // newest status as the box's.
   yes('-Publish puts the run on a draft Release of its own, never on the build\'s Release',
       /gh release create \$relTag @files --repo \$Repo --draft --target \$dep\.sha/.test(RUNNER) && !/gh release upload/.test(RUNNER));
-  yes('  and the Deployment\'s line links that draft', /log_url = \$relUrl;/.test(RUNNER));
+  yes('  and writes no status on the Dev Deployment, which only the box writes',
+      !/statuses"? --input/.test(RUNNER) && !/--method POST "repos\/\$Repo\/deployments/.test(RUNNER) && !/Real game run: \$result/.test(RUNNER));
   yes('  and only the runs\' own drafts past the newest ten are taken down',
       /Where-Object \{ \$_\.draft -and \(\[string\]\$_\.tag_name\)\.StartsWith\('real-client-'\) \}[\s\S]*Select-Object -Skip 10/.test(RUNNER));
 
@@ -869,7 +961,7 @@ foreach ($scan in @(1,23,36)) {
     const takeAt = WATCH_TEXT.indexOf('Remove-Item -LiteralPath $nowFile -Force');
     yes('the task takes the request off only once its run starts, so one that finds the game open waits',
         lockAt > 0 && takeAt > lockAt && /\} elseif \(Test-Path -LiteralPath \$nowFile\) \{/.test(WATCH_TEXT) &&
-        /\$verdict = Get-WatchVerdict [^\n]* \(\[bool\]\$asked\)/.test(WATCH_TEXT));
+        /\$verdict = Get-WatchVerdict \$seen \$gameOpen \$locked \$runGoing\n/.test(WATCH_TEXT));
     yes('the steps asked for are the Deployment worktree\'s own file',
         /if \(\$Steps\) \{ \$runArgs \+= @\('-Steps', \(Join-Path \$tree \$Steps\)\) \}/.test(WATCH_TEXT) && /\[string\]\$Steps = ''/.test(WATCH_TEXT));
     const helper = read(path.join('scripts', 'dev', 'Get-AppContainerStore.ps1')) || '';
@@ -1011,7 +1103,7 @@ foreach ($scan in @(1,23,36)) {
   yes('the bed steps go to an inn with one /tp, sent once though a page step is asked again every half second',
       tp.length === 1 && /if\(window\.__tsBedTp\)\{return 'sent';\}/.test(tp[0].js) && /window\.__tsBedTp=1/.test(tp[0].js) &&
       /    say: function \(text, how\)/.test(read(path.join('game', 'ui', 'thornswood-chat.js'))));
-  const face = list.findIndex(function (x) { return x.do === 'face'; });
+  const face = list.findIndex(function (x) { return x.do === 'face' && x.what === 'bed'; });
   yes('  then face a bed, wait for its prompt and use it with E', face > 0 && list[face + 1].for === 'crosshair' && list.slice(face, face + 4).some(function (x) { return x.do === 'key' && x.code === 18; }));
   yes('  and press T in the same room', list.slice(face).some(function (x) { return x.do === 'key' && x.code === 20; }));
 }
@@ -1118,10 +1210,57 @@ foreach ($scan in @(1,23,36)) {
   yes('  passes and names it, with how far it was', !!front.st[0] && front.st[0].ok && /before a9d96 "Gate", 250 units in front, it was 2236 units off/.test(front.st[0].note));
   yes('  stands 250 units out along its own facing, above its feet', Math.round(front.at.x) === 1250 && Math.round(front.at.y) === 2000 && front.at.z === 110);
   yes('  turned to it, heading west (-90), looking level', !!front.at.angle && Math.round(front.at.angle[2]) === -90 && front.at.angle[0] === 0);
+  yes('  and names where it stands once the move has landed', !!front.st[0] && /stands at 1250,2000,110, 0 units from the spot 1250,2000,110/.test(front.st[0].note));
+  {
+    // A move the game does not carry out (#7480, 6 Dec): no turn, and the
+    // step fails at its timeout with where the character stands.
+    const g = game({ steps: [{ do: 'face', what: 'ref', ref: 'a9d96:Skyrim.esm', timeout: 60 }, { do: 'end' }] });
+    g.box.skyrimPlatform.Game.getFormFromFile = function () { return north; };
+    g.box.skyrimPlatform.ObjectReference = { from: function (f) { return f; } };
+    let turned = null;
+    g.world.cell = cell;
+    g.world.pc = {
+      getFormID: function () { return 0x14; }, getParentCell: function () { return cell; }, getWorldSpace: function () { return WS; },
+      getPositionX: function () { return 0; }, getPositionY: function () { return 0; }, getPositionZ: function () { return 0; },
+      isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; },
+      setPosition: function () { }, setAngle: function (x, y, z) { turned = [x, y, z]; }
+    };
+    for (let i = 0; i < 12; i++) { g.frame(16); }
+    const st = g.lines().filter(function (l) { return l.t === 'step'; });
+    yes('a ref move that does not land is never turned, and fails at its timeout saying where the character stands',
+        turned === null && !!st[0] && st[0].ok === false &&
+        /did not land in 60 ms, before a9d96 "Gate", 250 units in front, it was 2236 units off: stands at 0,0,0, 2358 units from the spot 1250,2000,110/.test(st[0].note));
+  }
   const back = run([{ do: 'face', what: 'ref', ref: 'a9d96:Skyrim.esm', side: -1 }, { do: 'end' }], { 'a9d96:Skyrim.esm': north });
   yes('  side -1 stands behind it, 250 units when out is not given', Math.round(back.at.x) === 750 && Math.round(back.at.y) === 2000 && /behind/.test(back.st[0].note));
   const away = run([{ do: 'face', what: 'ref', ref: 'a9d96:Skyrim.esm' }, { do: 'end' }], { 'a9d96:Skyrim.esm': gate(0xa9d96, 0, 0, { ws: null }) });
-  yes('a reference in another world space fails the face and says so', !!away.st[0] && away.st[0].ok === false && /not in the world space the character is in/.test(away.st[0].note));
+  yes('a reference in another world space fails the face and says so', !!away.st[0] && away.st[0].ok === false && /not in the world space or the cell the character is in/.test(away.st[0].note));
+  // Indoors there is no world space, and the cell is the place: the creation
+  // cellar's doors are stood before from inside the cellar.
+  const cellarCell = { getFormID: function () { return 0x502a000; } };
+  function cellarFace(doorCell) {
+    const g = game({ steps: [{ do: 'face', what: 'ref', ref: '2a020:Thornswood-Content.esp', out: 120, side: -1 }, { do: 'end' }] });
+    const door = Object.assign(gate(0x502a020, 2080, -614, { ws: null, heading: 180 }), { getParentCell: function () { return doorCell; } });
+    g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { return id === 0x2a020 && file === 'Thornswood-Content.esp' ? door : null; };
+    g.box.skyrimPlatform.ObjectReference = { from: function (f) { return f; } };
+    const at = { x: 1568, y: -224, z: 0, angle: null };
+    g.world.cell = cellarCell;
+    g.world.pc = {
+      getFormID: function () { return 0x14; }, getParentCell: function () { return cellarCell; }, getWorldSpace: function () { return null; },
+      getPositionX: function () { return at.x; }, getPositionY: function () { return at.y; }, getPositionZ: function () { return at.z; },
+      isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; },
+      setPosition: function (x, y, z) { at.x = x; at.y = y; at.z = z; }, setAngle: function (x, y, z) { at.angle = [x, y, z]; }
+    };
+    for (let i = 0; i < 6; i++) { g.frame(16); }
+    return { at: at, st: g.lines().filter(function (l) { return l.t === 'step'; }) };
+  }
+  const inCellar = cellarFace(cellarCell);
+  yes('a door of the creation cellar, an interior with no world space, is stood before from inside the cellar',
+      !!inCellar.st[0] && inCellar.st[0].ok === true && Math.round(inCellar.at.x) === 2080 && Math.round(inCellar.at.y) === -494 &&
+      !!inCellar.at.angle && Math.round(Math.abs(inCellar.at.angle[2])) === 180);
+  const otherCell = cellarFace({ getFormID: function () { return 0x1234; } });
+  yes('  and a reference in another interior fails the face and says so',
+      !!otherCell.st[0] && otherCell.st[0].ok === false && /not in the world space or the cell/.test(otherCell.st[0].note));
   const turn = run([{ do: 'face', what: 'ref', ref: 'a9d96:Skyrim.esm', stay: true, up: 215 }, { do: 'end' }], { 'a9d96:Skyrim.esm': north });
   yes('face ref with stay turns to it where the character stands and does not move it',
       !!turn.st[0] && turn.st[0].ok && turn.at.x === 0 && turn.at.y === 0 && turn.at.z === 0 && /turned to a9d96 "Gate", 2236 units off/.test(turn.st[0].note));
@@ -1176,17 +1315,163 @@ foreach ($scan in @(1,23,36)) {
     yes('  and a reference with no 3D gets no node reads', !!nl && nl.rows[1].nodes === undefined && calls.length === 3);
   }
 
+  // A coach driver's seat (#8934): what the game says the actor nearest the
+  // spot the server seats him at is doing, and what an actor reference itself
+  // is doing.
+  {
+    const asked = [];
+    const actor = function (id, x, y, z, o) {
+      return {
+        getFormID: function () { return id; }, getBaseObject: function () { return { getFormID: function () { return 0x1234; }, getName: function () { return 'Bjorlam'; } }; },
+        getPositionX: function () { return x; }, getPositionY: function () { return y; }, getPositionZ: function () { return z; },
+        getAngleX: function () { return 0; }, getAngleY: function () { return 0; }, getAngleZ: function () { return 188; },
+        isDisabled: function () { return false; }, getOpenState: function () { return 0; }, is3DLoaded: function () { return true; },
+        isDeleted: function () { return false; }, isLocked: function () { return false; }, getScale: function () { return 1; },
+        getParentCell: function () { return cell; },
+        isActor: true,
+        getSitState: function () { return o.sit; },
+        getFurnitureReference: function () { return o.furniture ? { getFormID: function () { return o.furniture; } } : null; },
+        getCurrentPackage: function () { if (o.packageThrows) { throw new Error('no package'); } return { getFormID: function () { return 0x72a09; } }; },
+        getLinkedRef: function (k) { asked.push(k); return o.linked ? { getFormID: function () { return o.linked; } } : null; },
+        isAIEnabled: function () { return true; }
+      };
+    };
+    const seat = gate(0xbbf6a, 17740, -12438, { heading: 188 });
+    const standing = actor(0xff001234, 17741, -12437, 232, { sit: 0, furniture: 0, linked: 0, packageThrows: true });
+    const placed = actor(0xbbf6d, 17528, -12396, -4753, { sit: 3, furniture: 0xbbf6a, linked: 0xbbf6a });
+    const g = game({ steps: [{ do: 'refs', refs: ['bbf6a:CFTO.esp', 'bbf6d:CFTO.esp'], near: 96, up: 132, label: 'seat' }, { do: 'end' }] });
+    const refs = { 'bbf6a:CFTO.esp': seat, 'bbf6d:CFTO.esp': placed };
+    const closest = [];
+    g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { return refs[id.toString(16) + ':' + file] || null; };
+    g.box.skyrimPlatform.Game.findClosestActor = function (x, y, z, r) { closest.push([x, y, z, r]); return closest.length === 1 ? standing : null; };
+    g.box.skyrimPlatform.ObjectReference = { from: function (f) { return f; } };
+    g.box.skyrimPlatform.Actor = { from: function (f) { return f && f.isActor ? f : null; } };
+    g.world.cell = cell;
+    g.world.pc = { getFormID: function () { return 0x14; }, getParentCell: function () { return cell; }, getWorldSpace: function () { return WS; },
+      getPositionX: function () { return 17640; }, getPositionY: function () { return -12438; }, getPositionZ: function () { return 100; },
+      isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; } };
+    for (let i = 0; i < 6; i++) { g.frame(16); }
+    const sl = g.lines().filter(function (l) { return l.t === 'refs'; })[0];
+    const st = g.lines().filter(function (l) { return l.t === 'step'; })[0];
+    const s0 = sl && sl.rows[0], s1 = sl && sl.rows[1];
+    yes('refs with near looks for the closest actor at the reference\'s spot raised "up", within "near"',
+        closest.length === 2 && closest[0].join() === '17740,-12438,232,96');
+    yes('  and writes who it is, where, how far off the spot, and what the game says it is doing',
+        !!s0 && !!s0.nearest && s0.nearest.id === 'ff001234' && s0.nearest.base === '1234' && s0.nearest.name === 'Bjorlam' &&
+        s0.nearest.pos.join() === '17741,-12437,232' && s0.nearest.off === 1 && s0.nearest.sit === 0 && s0.nearest.furniture === '' &&
+        s0.nearest.linked === '' && s0.nearest.ai === true && /^threw: /.test(String(s0.nearest.package)));
+    yes('  a reference that is no actor gets no actor reads of its own', !!s0 && s0.sit === undefined && s0.package === undefined);
+    yes('  an actor reference gets its sit state, furniture, package, linked reference (no keyword) and AI',
+        !!s1 && s1.sit === 3 && s1.furniture === 'bbf6a' && s1.package === '72a09' && s1.linked === 'bbf6a' && s1.ai === true && asked.indexOf(null) >= 0);
+    yes('  no actor near a spot is a row that says so', !!s1 && s1.nearest === null);
+    yes('  and the step passes, naming the nearest actor and whether it sits',
+        !!st && st.ok && /nearest actor ff001234 1 off, sit 0, furniture /.test(st.note) && /no actor within 96/.test(st.note));
+  }
+
+  {
+    let dl = [];
+    try { dl = JSON.parse(read(path.join('tests', 'real-client', 'driver-seat.json')) || '{}').steps || []; } catch (e3) { dl = []; }
+    const dr = dl.filter(function (x) { return x.do === 'refs'; });
+    yes('driver-seat.json reads Bjorlam\'s seat and placed reference with the nearest actor 132 above, five times, and presses nothing after the trip',
+        dr.length === 5 && dr.every(function (r) { return r.refs.indexOf('bbf6a:CFTO.esp') >= 0 && r.refs.indexOf('bbf6d:CFTO.esp') >= 0 && r.near > 0 && r.up === 132; }) &&
+        !dl.slice(22, dl.map(function (x) { return x.do; }).lastIndexOf('refs')).some(function (x) { return x.do === 'key'; }));
+    // Stop NPCs from speaking (23 Dec): after every reading, E on him says
+    // whether Skyrim's own Dialogue Menu opens, which it should not, and
+    // whether the fare panel does.
+    const lastRead = dl.map(function (x) { return x.do; }).lastIndexOf('refs');
+    const tail = dl.slice(lastRead + 1);
+    const e = tail.findIndex(function (x) { return x.do === 'key' && x.code === 18; });
+    const dlg = e >= 0 ? tail[e + 1] : null;
+    yes('  and only after the last reading presses E on him, watching for the Dialogue Menu before the fare panel',
+        e > 0 && tail[e - 1].do === 'shot' && !!dlg && dlg.do === 'wait' && dlg.menu === 'Dialogue Menu' && dlg.open === true && Number(dlg.skip) === 1 &&
+        tail.slice(e).some(function (x) { return x.do === 'wait' && x.match && x.match[1] === 'ride:opened'; }) &&
+        tail.slice(tail.findIndex(function (x) { return x.do === 'face' && x.what === 'driver'; })).filter(function (x) { return x.do !== 'end'; }).every(function (x) { return x.task === 4581; }) &&
+        tail.some(function (x) { return x.do === 'face' && x.what === 'driver' && x.ref === 'bbf6d:CFTO.esp'; }));
+    // 22 Dec: the 1.3.270 run had him sitting in his seat on the air. A watch
+    // of bones reads only the character's own cell, and the cells split at
+    // y -12288, between the seat and the spot behind the carriage, so the
+    // body is read from in front of the seat, inside his cell.
+    const body = ['NPC Root [Root]', 'NPC Pelvis [Pelv]', 'NPC L Foot [Lft ]', 'NPC R Foot [Rft ]', 'NPC Head [Head]'];
+    const front = dl.findIndex(function (x) { return x.do === 'face' && x.ref === 'bbf6a:CFTO.esp' && x.side === 1 && x.stay !== true; });
+    const after = front >= 0 ? dl.slice(front + 1) : [];
+    const bodyReads = after.filter(function (x) { return x.do === 'refs' && Array.isArray(x.nodes) && x.refs.indexOf('bbf6d:CFTO.esp') >= 0 &&
+      body.every(function (n) { return x.nodes.indexOf(n) >= 0; }); });
+    const bones = after.filter(function (x) { return x.do === 'watch' && x.what === 'bones'; })[0];
+    const ahead = front >= 0 ? dl[front] : null;
+    const sy = ahead ? -12438.1 + Math.cos(188.1 * Math.PI / 180) * ahead.out : 0;
+    yes('  then stands in front of the seat, inside his exterior cell, and reads his skeleton\'s root, pelvis, feet and head twice, with a watch of bones against the root between',
+        !!ahead && Math.floor(sy / 4096) === Math.floor(-12438.1 / 4096) && bodyReads.length === 2 && !!bones &&
+        bones.from === 'NPC Root [Root]' && body.slice(1).every(function (n) { return bones.nodes.indexOf(n) >= 0; }) &&
+        after.indexOf(bones) > after.indexOf(bodyReads[0]) && after.indexOf(bones) < after.indexOf(bodyReads[1]));
+  }
+  {
+    // #9548 and #9514, two tester reports read in the game. The dance is the
+    // wheel's own Dance, clicked by the ids the wheel's page draws, in third
+    // person, and watched past the emote plugin's twenty seconds of graph
+    // lines; the bedroll is Iron-Breaker Mine's, pressed and left with E.
+    let db = [];
+    try { db = JSON.parse(read(path.join('tests', 'real-client', 'dance-bedroll.json')) || '{}').steps || []; } catch (e4) { db = []; }
+    const wheel = read(path.join('game', 'ui', 'thornswood-emotes.js'));
+    const emotes = read(path.join('game', 'plugins', 'thornswood-emotes.js'));
+    const dance = db.filter(function (x) { return x.task === 9548; });
+    const click = dance.filter(function (x) { return x.do === 'page'; })[0];
+    const waited = dance.slice(dance.indexOf(click) + 1).filter(function (x) { return x.do === 'wait' && x.for === 'time'; })
+      .reduce(function (a, x) { return a + x.ms; }, 0);
+    const watchMs = Number((/const WATCH_MS = (\d+);/.exec(emotes) || [])[1]);
+    yes('dance-bedroll.json opens the wheel with its key and clicks Dance by the ids and the button the wheel\'s page draws',
+        dance.some(function (x) { return x.do === 'key' && x.code === Number((/key\('WheelKey', (\d+)\)/.exec(emotes) || [])[1]); }) && !!click &&
+        /thornswood-emote-find/.test(click.js) && /#thornswood-emote-rows button\[data-play="Dance"\]/.test(click.js) && /thornswood-wheel/.test(click.js) &&
+        wheel.indexOf("id=\"thornswood-emote-find\"") >= 0 && wheel.indexOf("id=\"thornswood-emote-rows\"") >= 0 &&
+        wheel.indexOf('data-play="') >= 0 && /thornswood-wheel\.gone\{display:none\}/.test(wheel) && /\{ name: 'Dance', event: '/.test(emotes));
+    yes('  in third person and back, with its weapon put away first, and watches past the emote plugin\'s ' + watchMs + ' ms of graph lines',
+        dance[0] && dance[0].do === 'sheathe' && dance.filter(function (x) { return x.do === 'key' && x.code === 33; }).length === 2 &&
+        watchMs > 0 && waited > watchMs);
+    const bed = db.filter(function (x) { return x.task === 9514; });
+    const tp = bed.filter(function (x) { return x.do === 'page' && /\/tp iron-breaker mine/.test(x.js || ''); });
+    const presses = bed.filter(function (x) { return x.do === 'key' && x.code === 18; });
+    yes('  and lies down on Iron-Breaker Mine\'s bedroll with E and gets up with E, faced the way a bed is',
+        tp.length === 1 && bed.some(function (x) { return x.do === 'wait' && x.for === 'cell' && x.name === 'Iron-Breaker'; }) &&
+        bed.some(function (x) { return x.do === 'face' && x.what === 'bed'; }) && presses.length === 2 &&
+        db[db.length - 1].do === 'end');
+    // #9506: a punch at nothing. Empty hands, the fists raised with R, then
+    // punches at the air before any face step and at a door after one, each
+    // a click and a hit watch, so a blow the game reports on a miss shows.
+    let pa = [];
+    try { pa = JSON.parse(read(path.join('tests', 'real-client', 'punch-air.json')) || '{}').steps || []; } catch (e5) { pa = []; }
+    const raise = pa.findIndex(function (x) { return x.task === 9506 && x.do === 'key' && x.code === 19; });
+    const door = pa.findIndex(function (x) { return x.do === 'face' && x.what === 'door'; });
+    const pairs = function (from, to) {
+      let n = 0;
+      for (let i = from; i < to - 1; i++) { if (pa[i].do === 'click' && pa[i].button === 'left' && pa[i + 1].do === 'watch' && pa[i + 1].what === 'hit') { n++; } }
+      return n;
+    };
+    yes('punch-air.json empties the hands, raises the fists, punches the air three times and a door twice, each a click and a hit watch',
+        raise > 0 && pa.slice(0, raise).some(function (x) { return x.do === 'unequip' && x.form === '12eb7'; }) &&
+        pa.slice(0, raise).some(function (x) { return x.do === 'unequip' && x.form === '13985'; }) &&
+        !pa.slice(raise, door).some(function (x) { return x.do === 'face' || x.do === 'equip'; }) &&
+        door > raise && pairs(raise, door) === 3 && pairs(door, pa.length) === 2 && pa.every(function (x) { return x.do === 'end' || x.task === undefined || x.task === 9506; }));
+  }
   let list = [];
   try { list = JSON.parse(read(path.join('tests', 'real-client', 'helgen-gate.json')) || '{}').steps || []; } catch (e2) { list = []; }
   const reads = list.filter(function (x) { return x.do === 'refs'; });
-  yes('helgen-gate.json reads both gates and the leaves of both gate models, twice, and never moves or walks the character',
-      reads.length === 2 && reads.every(function (r) { return r.refs.indexOf('a9d96:Skyrim.esm') >= 0 && r.refs.indexOf('aa79f:Skyrim.esm') >= 0 &&
+  // The creation steps stand the character before a cellar door; the gate
+  // read is everything after the trip to town.
+  list = list.slice(list.findIndex(function (x) { return x.do === 'shot' && x.name === 'home-chosen'; }) + 1);
+  yes('helgen-gate.json reads both gates and the leaves of both gate models, from the keep twice, before each gate inside and outside, and never walks',
+      reads.length === 6 && reads.every(function (r) { return r.refs.indexOf('a9d96:Skyrim.esm') >= 0 && r.refs.indexOf('aa79f:Skyrim.esm') >= 0 &&
         ['DoorLeft', 'DoorRight', 'DoorLeft01', 'DoorRight01'].every(function (n) { return r.nodes.indexOf(n) >= 0; }); }) &&
-      !list.some(function (x) { return (x.do === 'face' && x.stay !== true) || (x.do === 'key' && Number(x.code) === 17); }));
-  const turns = list.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.do === 'face'; });
-  yes('  and turns to each gate where it stands, with a shot of each after the turn',
-      turns.length === 2 && turns[0].x.ref === 'a9d96:Skyrim.esm' && turns[1].x.ref === 'aa79f:Skyrim.esm' &&
-      turns.every(function (o) { return o.x.what === 'ref' && o.x.stay === true && list.slice(o.k + 1, o.k + 3).some(function (y) { return y.do === 'shot'; }); }));
+      !list.some(function (x) { return x.do === 'key' && Number(x.code) === 17; }));
+  const turns = list.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.do === 'face' && o.x.stay === true; });
+  yes('  turns to each gate where it stands, with a shot of each after the turn',
+      turns.length === 6 && turns[0].x.ref === 'a9d96:Skyrim.esm' && turns[1].x.ref === 'aa79f:Skyrim.esm' &&
+      turns.every(function (o) { return o.x.what === 'ref' && list.slice(o.k + 1, o.k + 5).some(function (y) { return y.do === 'shot'; }); }));
+  const moves = list.filter(function (x) { return x.do === 'face' && x.stay !== true; });
+  yes('  and stands 400 units before each gate on its town side (north in front, east behind), then on its outside, a turn after each',
+      moves.length === 4 && moves[0].ref === 'a9d96:Skyrim.esm' && moves[0].side === 1 && moves[1].ref === 'aa79f:Skyrim.esm' && moves[1].side === -1 &&
+      moves[2].ref === 'a9d96:Skyrim.esm' && moves[2].side === -1 && moves[3].ref === 'aa79f:Skyrim.esm' && moves[3].side === 1 &&
+      turns[4].x.ref === 'a9d96:Skyrim.esm' && turns[5].x.ref === 'aa79f:Skyrim.esm' && turns[4].k > list.indexOf(moves[2]) && turns[5].k > list.indexOf(moves[3]) &&
+      moves.every(function (x) { return x.what === 'ref' && x.out === 400 && Number(x.timeout) >= 30000; }) &&
+      turns[2].x.ref === 'a9d96:Skyrim.esm' && turns[3].x.ref === 'aa79f:Skyrim.esm' && turns[2].k > list.indexOf(moves[0]) && turns[3].k > list.indexOf(moves[1]));
 }
 
 // A watch of creatures' bones (#8603: Falmer skirts that go up during a
@@ -1210,7 +1495,7 @@ foreach ($scan in @(1,23,36)) {
       x: x, y: y,
       getFormID: function () { return id; }, is3DLoaded: function () { return true; },
       getRace: function () { return { getName: function () { return raceName; }, getFormID: function () { return 0x131f0; } }; },
-      getBaseObject: function () { return { getName: function () { return raceName; }, getFormID: function () { return 0x23aaa; } }; },
+      getBaseObject: function () { return { getName: function () { return raceName; }, getFormID: function () { return 0x23aaa; }, getType: function () { return 43; } }; },
       getAngleZ: function () { return 0; }, getScale: function () { return 1; }, getDistance: function () { return 300; },
       getAnimationVariableBool: function (n) { return n === 'IsAttacking'; }, getAnimationVariableInt: function () { return 0; },
       getAnimationVariableFloat: function () { return 120; }, isInCombat: function () { return true; },
@@ -1221,7 +1506,12 @@ foreach ($scan in @(1,23,36)) {
   const falmer = creature(0xff000a01, 'Falmer', 500, 500);
   const spider = creature(0xff000a02, 'Frostbite Spider', 0, 0);
   const pcRef = creature(0x14, 'Nord', 0, 0);
-  const cave = { getNumRefs: function (t) { return t === 62 ? 3 : 0; }, getNthRef: function (i) { return [pcRef, spider, falmer][i]; }, getName: function () { return 'Chillwind Depths'; } };
+  // As Cell.GetNumRefs does in the game: the filter is the form type of each
+  // reference's base object (an NPC record is 43), not of the reference, so
+  // a watch that asks for Characters (62) finds none (the 22 Dec run).
+  const inCave = [pcRef, spider, falmer, { getFormID: function () { return 0xff000a03; }, getBaseObject: function () { return { getType: function () { return 29; } }; } }];
+  const ofType = function (t) { return inCave.filter(function (r) { return !t || r.getBaseObject().getType() === t; }); };
+  const cave = { getNumRefs: function (t) { return ofType(t).length; }, getNthRef: function (i, t) { return ofType(t)[i] || null; }, getName: function () { return 'Chillwind Depths'; } };
   const g = game({ steps: [
     { do: 'watch', what: 'bones', race: 'Falmer', nodes: ['NPC LoinCloth_F_04', 'NPC LoinCloth_B_04', 'NPC Nope'], above: -10, jump: 15, every: 1000, shots: 1, ms: 5000, label: 'fight' },
     { do: 'shot', name: 'after' },
@@ -1290,6 +1580,284 @@ foreach ($scan in @(1,23,36)) {
       ws.length === 2 && ws.every(function (w) { return w.race === 'Falmer' && w.nodes.indexOf('NPC LoinCloth_F_04') >= 0 && w.nodes.indexOf('NPC LoinCloth_B_04') >= 0 && w.timeout > w.ms; }));
   const sp = list.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.do === 'page' && /\/spawn falmer/.test(o.x.js); });
   yes('  the fight watch comes after one Falmer is spawned beside the character', sp.length === 1 && list.indexOf(ws[1]) > sp[0].k && list.indexOf(ws[0]) < sp[0].k);
+  // 20 Dec: a wolf at the door downed the character 14 s after /tp and the
+  // run ended at the door, so no bone was read.
+  const tp = list.find(function (x) { return x.do === 'page' && /\/tp chillwind depths/.test(x.js); });
+  yes('  god mode is turned on before the trip, so a wolf at the door cannot put the character down',
+      !!tp && tp.js.indexOf("'/godmode on'") >= 0 && tp.js.indexOf("'/godmode on'") < tp.js.indexOf("'/tp chillwind depths'"));
+  const door = list.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.task === 8603; });
+  yes('  the door and the cave watch are one task that ends before the spawn, so a door that cannot be reached still leaves the fight to watch',
+      door.length > 0 && door[0].x.do === 'face' && door[door.length - 1].x === ws[0] &&
+      door.every(function (o, j) { return j === 0 || o.k === door[j - 1].k + 1; }) && sp.length === 1 && sp[0].x.task === undefined && ws[1].task === undefined);
+}
+
+// Blows that take no health (#9552, #8592). An actor face step stands before
+// the nearest living actor of a name (or a placed one by its reference), in
+// first person, turned to it once the move lands; a click asks the runner for
+// a mouse button bound to its own step; and a hit watch writes the
+// character's own blows as the game reported them, with the faced actor's
+// health before the click and after, and passes either way.
+{
+  let hp = 100;
+  const cell = { getFormID: function () { return 0x9001; }, getName: function () { return 'Morthal'; },
+    getNumRefs: function (t) { return t === 62 ? refs.length : 0; }, getNthRef: function (i) { return refs[i]; } };
+  function npc(id, name, x, y, z, opts) {
+    opts = opts || {};
+    return { x: x, y: y, z: z,
+      getFormID: function () { return id; }, isDead: function () { return !!opts.dead; },
+      getBaseObject: function () { return { getName: function () { return name; }, getFormID: function () { return 0x23abc; } }; },
+      getPositionX: function () { return this.x; }, getPositionY: function () { return this.y; }, getPositionZ: function () { return this.z; },
+      getActorValue: function () { return opts.hp ? opts.hp() : 50; },
+      getActorValuePercentage: function () { return opts.hp ? opts.hp() / 200 : 1; },
+      getParentCell: function () { return cell; } };
+  }
+  const wolf = npc(0xff000b01, 'Werewolf', 0, 1000, 0, { hp: function () { return hp; } });
+  const far = npc(0xff000b02, 'Werewolf', 0, 5000, 0);
+  const deadWolf = npc(0xff000b03, 'Werewolf', 0, 300, 0, { dead: true });
+  const guard = npc(0x1aa62, 'Morthal Guard', 0, 200, 0);
+  const pc = { x: 0, y: 0, z: 0, angle: null, first: 0,
+    getFormID: function () { return 0x14; }, getParentCell: function () { return cell; },
+    getPositionX: function () { return this.x; }, getPositionY: function () { return this.y; }, getPositionZ: function () { return this.z; },
+    setPosition: function (x, y, z) { this.x = x; this.y = y; this.z = z; },
+    setAngle: function (a, b, c) { this.angle = [a, b, c]; },
+    isSprinting: function () { return false; }, isWeaponDrawn: function () { return true; }, isDead: function () { return false; } };
+  const refs = [pc, far, deadWolf, guard, wolf];
+  const byId = {};
+  refs.forEach(function (r) { byId[r.getFormID()] = r; });
+  function arm(g) {
+    const box = g.box.skyrimPlatform;
+    box.Actor = { from: function (r) { return r || null; } };
+    box.ObjectReference = { from: function (r) { return r || null; } };
+    box.Game.getPlayer = function () { return pc; };
+    box.Game.getFormEx = function (id) { return byId[id >>> 0] || null; };
+    box.Game.getFormFromFile = function (id, file) { return file === 'Skyrim.esm' ? byId[id] || null : null; };
+    box.Game.forceFirstPerson = function () { pc.first++; };
+    g.world.cell = cell;
+    g.world.pc = pc;
+  }
+  const g = game({ steps: [
+    { do: 'face', what: 'actor', name: 'Werewolf', out: 90, up: 120 },
+    { do: 'click' },
+    { do: 'watch', what: 'hit', ms: 2000, label: 'wolf' },
+    { do: 'end' }
+  ] });
+  arm(g);
+  g.frame(); g.frame(); g.frame(); g.frame();
+  let st = g.lines().filter(function (l) { return l.t === 'step'; });
+  yes('an actor face step stands before the nearest living actor of that name, not a farther one or a dead one',
+      st.length === 1 && st[0].ok === true && /before ff000b01 "Werewolf", 90 units off, it was 1000 units off, health 100/.test(st[0].note));
+  yes('  out units from it on the side the character was on, in first person',
+      Math.round(pc.x) === 0 && Math.round(pc.y) === 910 && pc.z === 10 && pc.first === 1);
+  yes('  turned to it, looking at up units above its feet, once the move landed',
+      !!pc.angle && Math.round(pc.angle[2]) === 0 && Math.round(pc.angle[0]) === Math.round(Math.atan2(10 + 115 - 120, 90) * 180 / Math.PI));
+  g.frame();
+  const ask = g.lines().filter(function (l) { return l.t === 'ask'; });
+  yes('a click asks the runner for the left button, held 150 ms, by its own step',
+      ask.length === 1 && ask[0].do === 'click' && ask[0].arg.button === 'left' && ask[0].arg.hold === 150 && ask[0].i === 1);
+  g.ack({ ok: false, note: 'the game window is not in front; no mouse input sent' });
+  g.frame(300);
+  st = g.lines().filter(function (l) { return l.t === 'step'; });
+  yes('  a click the runner could not deliver fails the step with its reason',
+      st.length === 2 && st[1].ok === false && /not in front/.test(st[1].note));
+
+  const g2 = game({ steps: [
+    { do: 'face', what: 'actor', name: 'Werewolf' },
+    { do: 'click', hold: 1800 },
+    { do: 'watch', what: 'hit', ms: 2000, label: 'wolf' },
+    { do: 'end' }
+  ] });
+  pc.x = 0; pc.y = 0; pc.z = 0; hp = 100;
+  arm(g2);
+  for (let k = 0; k < 5; k++) { g2.frame(); }
+  g2.ack();
+  g2.frame(300);
+  g2.fire('hit', { aggressor: pc, target: wolf, source: { getFormID: function () { return 0x12eb7; } }, projectile: null,
+    isPowerAttack: false, isSneakAttack: false, isBashAttack: false, isHitBlocked: false });
+  g2.fire('hit', { aggressor: guard, target: wolf, source: { getFormID: function () { return 0x1359c; } }, projectile: null });
+  hp = 82.25;
+  for (let k = 0; k < 12; k++) { g2.frame(200); }
+  const w = g2.lines().filter(function (l) { return l.t === 'watch' && l.what === 'hit'; });
+  yes('a hit watch writes the character\'s own blows only, with what was struck and with what',
+      w.length === 1 && w[0].value === 1 && w[0].onTarget === 1 && w[0].did === true && w[0].target === 'ff000b01' &&
+      w[0].hits[0].target === 'ff000b01' && w[0].hits[0].source === '12eb7' && w[0].hits[0].blocked === false);
+  yes('  and the faced actor\'s health in this game before the click and at the end',
+      w.length === 1 && w[0].before.hp === 100 && w[0].after.hp === 82.3 && w[0].after.dead === false);
+  st = g2.lines().filter(function (l) { return l.t === 'step'; });
+  yes('  and passes, a measurement, saying both',
+      st.length >= 3 && st[2].ok === true && st[2].note === 'wolf: 1 blow(s) the game reported, 1 on ff000b01; its health 100 before, 82.3 after');
+  yes('  a held click asks for its hold', g2.lines().some(function (l) { return l.t === 'ask' && l.do === 'click' && l.arg.hold === 1800; }));
+
+  const g3 = game({ steps: [{ do: 'face', what: 'actor', ref: '1aa62:Skyrim.esm' }, { do: 'end' }] });
+  pc.x = 0; pc.y = 0; pc.z = 0;
+  arm(g3);
+  for (let k = 0; k < 4; k++) { g3.frame(); }
+  st = g3.lines().filter(function (l) { return l.t === 'step'; });
+  yes('an actor face step by reference stands before that actor whatever its name', st.length >= 1 && st[0].ok === true && /before 1aa62 "Morthal Guard"/.test(st[0].note));
+  const g4 = game({ steps: [{ do: 'face', what: 'actor', name: 'Troll' }, { do: 'end' }] });
+  arm(g4);
+  for (let k = 0; k < 3; k++) { g4.frame(); }
+  st = g4.lines().filter(function (l) { return l.t === 'step'; });
+  yes('  and none of that name in the cell fails it, saying where it looked', st.length >= 1 && st[0].ok === false && st[0].note === 'no living Troll in Morthal');
+  const g5 = game({ steps: [{ do: 'end' }] });
+  yes('a run without a hit watch hooks no hit event', !g5.handlers.hit && !!g2.handlers.hit);
+}
+{
+  let list = [];
+  try { list = JSON.parse(read(path.join('tests', 'real-client', 'blows.json')) || '{}').steps || []; } catch (e) { list = []; }
+  const at = list.map(function (x, k) { return { x: x, k: k }; });
+  const watches = at.filter(function (o) { return o.x.do === 'watch' && o.x.what === 'hit'; });
+  yes('blows.json watches every blow, each straight after its click, and each click after an actor face step',
+      watches.length >= 12 && watches.every(function (o) { return list[o.k - 1].do === 'click'; }) &&
+      watches.every(function (o) { return list.slice(Math.max(0, o.k - 6), o.k - 1).some(function (y) { return y.do === 'face' && y.what === 'actor'; }); }));
+  const target = function (o) { return /^(Jonna|Restless Draugr|Werewolf),/.exec(o.x.label || '') || []; };
+  const kinds = {};
+  watches.forEach(function (o) { const t = target(o)[1]; kinds[t] = kinds[t] || {}; kinds[t][/Hunting Bow/.test(o.x.label) ? 'bow' : 'sword'] = o.x.task; });
+  yes('  Jonna, a Restless Draugr and a werewolf, each with the sword and the bow',
+      ['Jonna', 'Restless Draugr', 'Werewolf'].every(function (t) { return kinds[t] && kinds[t].bow && kinds[t].sword; }));
+  yes('  Jonna by her own reference, in Moorside Inn, and the creatures by name after their /spawn',
+      list.some(function (x) { return x.do === 'face' && x.ref === '1aa62:Skyrim.esm'; }) &&
+      list.some(function (x) { return x.do === 'page' && /\/tp morthal inn/.test(x.js); }) &&
+      list.some(function (x) { return x.do === 'page' && /\/spawn restless draugr/.test(x.js); }) &&
+      list.some(function (x) { return x.do === 'page' && /\/spawn werewolf/.test(x.js); }));
+  yes('  one task a target: Jonna and the werewolf for #9552, the draugr for #8592',
+      kinds.Jonna && kinds.Jonna.sword === 9552 && kinds.Werewolf && kinds.Werewolf.sword === 9552 && kinds['Restless Draugr'] && kinds['Restless Draugr'].sword === 8592);
+  const godAt = function (k) {
+    let on = null;
+    for (let j = 0; j < k; j++) { const js = list[j].do === 'page' ? list[j].js || '' : ''; if (/\/godmode on/.test(js)) { on = true; } if (/\/godmode off/.test(js)) { on = false; } }
+    return on;
+  };
+  yes('  godmode is off for each blow whose label says off, and on for each that says on',
+      watches.every(function (o) { const on = godAt(o.k); return /godmode on/.test(o.x.label) ? on === true : on === false; }));
+  yes('  a bow is held long enough to draw, a swing is a tap',
+      watches.every(function (o) { const c = list[o.k - 1]; return /Hunting Bow/.test(o.x.label) ? c.hold >= 1500 : c.hold <= 300; }));
+  yes('  and the run puts godmode off again before it ends', list.length > 2 && list[list.length - 1].do === 'end' && /\/godmode off/.test(list[list.length - 2].js || ''));
+}
+// The count of blows in the harder tiers (#8615): every blow is an iron
+// sword's with god mode off, on a draugr and on the boss, in the copy the
+// panel was asked for. The boss is named by its reference, so it has
+// to be one of that copy's own.
+{
+  let list = [];
+  try { list = JSON.parse(read(path.join('tests', 'real-client', 'tier-hits.json')) || '{}').steps || []; } catch (e) { list = []; }
+  const lair = JSON.parse(read(path.join('game', 'data', 'dungeon-tiers.json'))).places.find(function (p) { return p.name === 'Silverdrift Lair'; });
+  [2, 3].forEach(function (n) {
+    const steps = list.filter(function (x) { return x.task === (n === 2 ? 8615 : 10100); });
+    const first = list.indexOf(steps[0]);
+    yes('tier-hits.json, tier ' + n + ': one task whose steps follow each other', steps.length > 0 && steps.every(function (x, k) { return list[first + k] === x; }));
+    const pick = steps.findIndex(function (x) { return x.do === 'page' && x.js.indexOf('data-tier="' + n + '"') >= 0 && /aria-pressed/.test(x.js); });
+    const enter = steps.findIndex(function (x) { return x.do === 'page' && /data-do="enter"/.test(x.js); });
+    const inside = steps.findIndex(function (x) { return x.do === 'wait' && x.for === 'cell' && x.name === 'Silverdrift'; });
+    yes('  it goes to the lair in god mode, picks the tier and waits for it to show, then presses Enter',
+        /'\/godmode on'.*'\/tp silverdrift lair'/.test((steps[0] || {}).js || '') && pick > 0 && enter > pick && inside > enter);
+    const blows = steps.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.do === 'watch' && o.x.what === 'hit'; });
+    yes('  four blows on a draugr and four on the boss, each a tap straight after a face step or its picture',
+        blows.length === 8 && blows.every(function (o) {
+          const click = steps[o.k - 1], before = steps[o.k - 2].do === 'shot' ? steps[o.k - 3] : steps[o.k - 2];
+          return o.k > inside && click.do === 'click' && click.hold <= 300 && before.do === 'face' && before.what === 'actor' &&
+            (/boss/.test(o.x.label) ? /:Thornswood-Content\.esp$/.test(before.ref || '') : before.name === 'Draugr');
+        }));
+    const says = steps.map(function (x) { return x.do === 'page' && /\/godmode/.test(x.js) ? /\/godmode off/.test(x.js) : null; });
+    yes('  with god mode off and a heal before every one', blows.every(function (o) {
+      const said = says.slice(0, o.k).filter(function (v) { return v !== null; });
+      return said[said.length - 1] === true && steps.slice(Math.max(0, o.k - 5), o.k).some(function (x) { return x.do === 'page' && /\/heal/.test(x.js); });
+    }));
+    const copy = lair && lair.copies[n], boss = (steps.find(function (x) { return x.ref; }) || {}).ref || '';
+    const room = copy ? parseInt(copy.first, 16) : 0, id = parseInt(boss, 16);
+    yes('  and the boss is one of that tier\'s own copy', room > 0 && id > room && id < room + 0x4000);
+  });
+  yes('  and the run puts god mode off again before it ends', list.length > 2 && list[list.length - 1].do === 'end' && /\/godmode off/.test(list[list.length - 2].js || ''));
+}
+// The runner's click (#9552): the production Invoke-GameClick and
+// Test-ClickRequest against fake user32 calls, under PowerShell 7. Nothing is
+// sent unless the game window is in front, a button sent down is always let
+// go, and only the run's own click step, once, is pressed.
+{
+  const cp = require('child_process');
+  const clickFunction = /function Invoke-GameClick\b[\s\S]*?\n}\n/.exec(RUNNER);
+  const matchFunction = /function Test-ClickRequest\b[\s\S]*?\n}\n/.exec(RUNNER);
+  yes('the runner has a testable click and a check that a click is the run\'s own', !!clickFunction && !!matchFunction);
+  yes('  its Windows helper sends the left and right buttons\' own down and up flags',
+      /public static uint SendMouseButton\(bool right, bool up\)/.test(RUNNER) && /right \? \(up \? 0x0010u : 0x0008u\) : \(up \? 0x0004u : 0x0002u\)/.test(RUNNER));
+  yes('  and the ack loop presses a click only through that check',
+      /elseif \(\$o\.do -ceq 'click'\) \{[\s\S]*?if \(Test-ClickRequest \$o \$runId \$stepsJson\.steps \$clickRequests\) \{\s*\$delivery = Invoke-GameClick/.test(RUNNER));
+  const ver = cp.spawnSync('pwsh', ['--version'], { encoding: 'utf8' });
+  if (ver.status === 0 && clickFunction && matchFunction) {
+    const script = `$ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition @'
+using System;
+namespace ThornswoodRealClient {
+  public static class Win {
+    public static IntPtr Foreground;
+    public static bool Activate, LoseOnHold;
+    public static uint DownSent;
+    public static int NativeCalls;
+    public static string Events = "";
+    public static bool SetForegroundWindow(IntPtr h) { NativeCalls++; if (Activate) Foreground = h; return Activate; }
+    public static IntPtr GetForegroundWindow() { NativeCalls++; return Foreground; }
+    public static string ForegroundWho() { return "notepad"; }
+    public static uint SendMouseButton(bool right, bool up) {
+      NativeCalls++; Events += (right ? "R" : "L") + (up ? "U" : "D") + ";";
+      return up ? 1u : DownSent;
+    }
+    public static void Hold(int ms) { Events += "H" + ms + ";"; if (LoseOnHold) Foreground = new IntPtr(99); }
+  }
+}
+'@
+${clickFunction[0]}
+${matchFunction[0]}
+function Start-Sleep([int]$Milliseconds) { [ThornswoodRealClient.Win]::Hold($Milliseconds) }
+function Case($name, $handle, $foreground, $activate, $down, $lose, $button='left', $hold=150) {
+  [ThornswoodRealClient.Win]::Foreground = [IntPtr]$foreground
+  [ThornswoodRealClient.Win]::Activate = $activate
+  [ThornswoodRealClient.Win]::DownSent = $down
+  [ThornswoodRealClient.Win]::LoseOnHold = $lose
+  [ThornswoodRealClient.Win]::NativeCalls = 0
+  [ThornswoodRealClient.Win]::Events = ''
+  $r = Invoke-GameClick ([IntPtr]$handle) $button $hold
+  @{name=$name; ok=$r.ok; note=$r.note; native=[ThornswoodRealClient.Win]::NativeCalls; events=[ThornswoodRealClient.Win]::Events} | ConvertTo-Json -Compress
+}
+Case 'button' 42 42 $true 1 $false 'middle'
+Case 'hold' 42 42 $true 1 $false 'left' 20000
+Case 'missing' 0 0 $true 1 $false
+Case 'denied' 42 99 $false 1 $false
+Case 'zero-down' 42 42 $true 0 $false
+Case 'lost' 42 42 $true 1 $true
+Case 'swing' 42 99 $true 1 $false
+Case 'draw' 42 42 $true 1 $false 'left' 1800
+$plans = @(
+  [pscustomobject]@{ do = 'face' },
+  [pscustomobject]@{ do = 'click' },
+  [pscustomobject]@{ do = 'click'; button = 'left'; hold = 1800 }
+)
+$used = [Collections.Generic.HashSet[int]]::new()
+function Req($i, $button, $hold, $run='r1', $do='click') { [pscustomobject]@{ do = $do; run = $run; i = $i; arg = [pscustomobject]@{ button = $button; hold = $hold } } }
+'MATCH ' + (@(
+  (Test-ClickRequest (Req 1 'left' 150) 'r1' $plans $used),
+  (Test-ClickRequest (Req 1 'left' 150) 'r1' $plans $used),
+  (Test-ClickRequest (Req 2 'left' 150) 'r1' $plans $used),
+  (Test-ClickRequest (Req 2 'left' 1800 'r2') 'r1' $plans $used),
+  (Test-ClickRequest (Req 0 'left' 150) 'r1' $plans $used),
+  (Test-ClickRequest (Req 9 'left' 150) 'r1' $plans $used),
+  (Test-ClickRequest (Req 2 'left' 1800) 'r1' $plans $used)
+) -join ',')
+`;
+    const r = cp.spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { encoding: 'utf8', timeout: 120000 });
+    const cases = (r.stdout || '').split('\n').filter(function (l) { return l.trim().startsWith('{'); }).map(JSON.parse);
+    const c = function (n) { return cases.find(function (x) { return x.name === n; }) || {}; };
+    yes('click delivery cases run without real Windows calls', r.status === 0 && cases.length === 8);
+    yes('  a button other than left or right, or a hold past 10 s, is refused before any Windows call',
+        c('button').ok === false && c('button').native === 0 && c('hold').ok === false && c('hold').native === 0);
+    yes('  no game window, or Windows refusing it focus, sends nothing',
+        c('missing').ok === false && c('missing').events === '' && c('denied').ok === false && c('denied').events === '' && /in front: notepad/.test(c('denied').note || ''));
+    yes('  a down Windows did not take, or focus lost while held, fails and still lets the button go',
+        c('zero-down').ok === false && c('zero-down').events === 'LD;LU;' && c('lost').ok === false && c('lost').events === 'LD;H150;LU;' && /lost focus/.test(c('lost').note || ''));
+    yes('  a swing is the left button down, held 150 ms, and up, after bringing the game in front',
+        c('swing').ok === true && c('swing').events === 'LD;H150;LU;');
+    yes('  and a bow is drawn by holding it', c('draw').ok === true && c('draw').events === 'LD;H1800;LU;');
+    yes('only the run\'s own click step is pressed, with its own button and hold, and once',
+        /MATCH True,False,False,False,False,False,True/.test(r.stdout || ''));
+    if (r.status !== 0) { console.log(r.stderr || r.stdout); }
+  }
 }
 {
   let list = [];
@@ -1409,7 +1977,7 @@ foreach ($scan in @(1,23,36)) {
   yes('  the trip to the inn is skipped when the character is in it already', bed > 0 && dev[bed - 1].for === 'cell' && dev[bed - 1].in === false && dev[bed - 1].skip === 3 &&
       dev[bed + 1].menu === 'Loading Menu' && dev[bed + 1].skip === 1 && dev[bed + 2].for === 'world' && dev[bed + 3].for === 'cell' && dev[bed + 3].in !== false);
   const jShut = dev.findIndex(function (x, i) { return i > cut && x.do === 'page' && /isOpen\(\)\?'shut'/.test(x.js || ''); });
-  yes('  and J shutting our journal is checked, not only the game\'s', jShut > cut && dev[jShut - 1].code === 36);
+  yes('  and Escape shutting our journal is checked, not only the game\'s', jShut > cut && dev[jShut - 1].code === 1);
 }
 // Mining (#4549): equip gives the pickaxe once when the pack has none, then
 // equips and draws it; a held key goes as { code, hold, with }; the watches
@@ -1798,24 +2366,52 @@ foreach ($scan in @(1,23,36)) {
   const tasksEnd = firstTidy > 0 ? firstTidy : tt.length - 1;
   yes('  and every step after that carries its test task, but the tidy steps and the end', tt.slice(cut + 1, tasksEnd).every(function (x) { return x.task !== undefined; }) &&
       tt.slice(tasksEnd, -1).every(function (x) { return x.tidy === true && x.task === undefined; }) && tt[tt.length - 1].do === 'end');
-  // The journal tasks (2135, 5429, 2563) press what the panel draws, so
-  // every id and button they name is one thornswood-journal.js makes, J is
-  // the front's journal key, and the limits they check are the panel's.
-  const jsOf = function (task) { return tt.filter(function (x) { return x.task === task && x.do === 'page'; }).map(function (x) { return x.js; }).join('\n'); };
-  const jr = read(path.join('game', 'ui', 'thornswood-journal.js'));
+  // The journal tasks (2135, 5429, 2563) and the tidying press what the real
+  // Journal page draws, with the server's part played here.
   const front = read(path.join('game', 'plugins', 'thornswood-front.js'));
-  const jAll = [2135, 5429, 2563].map(jsOf).join('\n') + tt.filter(function (x) { return x.tidy; }).map(function (x) { return x.js; }).join('\n');
-  const ids = (jAll.match(/#ts-journal-[a-z]+/g) || []).filter(function (v, i, a) { return a.indexOf(v) === i; });
-  yes('  its journal steps name only ids the journal panel makes', ids.length >= 4 && /var ID = 'ts-journal';/.test(jr) &&
-      ids.every(function (id) { return jr.indexOf("ID + '-" + id.slice(12)) >= 0; }));
-  const verbs = (jAll.match(/act\('[a-z]+'\)/g) || []).map(function (v) { return v.slice(5, -2); });
-  yes('  and only its buttons', verbs.length >= 3 && verbs.every(function (v) { return jr.indexOf('data-do="' + v + '"') >= 0; }) &&
-      /data-new="1"/.test(jr) && /data-book="/.test(jr) && /data-page="/.test(jr));
-  yes('  J is the journal key they press', tt.filter(function (x) { return [2135, 5429, 2563].indexOf(x.task) >= 0 && x.do === 'key' && !x.ifMenu; }).every(function (x) { return x.code === 36; }) &&
-      /iniNumber\(ini, 'JournalKey', 36\)/.test(front));
-  yes('  a page holds 4,000 characters, as the long-page task checks', /var PAGE_CHARS = 4000;/.test(jr) && /maxLength!==4000/.test(jsOf(2563)));
-  yes('  and the presses of New are judged after the panel\'s wait for an answer', /var NEW_WAIT_MS = 3000;/.test(jr) &&
-      tt.filter(function (x) { return x.task === 2135 && x.for === 'time'; }).every(function (x) { return x.ms > 3000; }));
+  {
+    const kept = { journals: [], shared: [], friends: [], limits: { journals: 12, pages: 60, chars: 4000 }, journalSave: null };
+    const p = require('./fixtures/journal-editor')({ view: function () { return JSON.parse(JSON.stringify(kept)); } });
+    let clock = Date.now(), heard = 0, made = 0, later = [];
+    p.doc.execCommand = function (what, ui, words) {
+      if (what === 'insertText') { p.type(p.title(), words); }
+      return true;
+    };
+    p.doc.createRange = function () { return { selectNodeContents: function () { } }; };
+    const env = { window: p.win, document: p.doc, getSelection: function () { return { removeAllRanges: function () { }, addRange: function () { } }; },
+      Event: function (type) { this.type = type; }, Date: { now: function () { return clock; } }, setTimeout: function (run) { later.push(run); } };
+    const serve = function () {
+      const said = p.sent.slice(heard); heard = p.sent.length;
+      said.forEach(function (l) {
+        let m;
+        if (l === '/journal new Journal') { kept.journals.push({ id: 'j' + (++made), title: 'Journal', pages: [{ id: 'q' + made, title: 'Page 1', text: '' }] }); }
+        else if ((m = /^\/journal drop (\S+)/.exec(l))) { kept.journals = kept.journals.filter(function (b) { return b.id !== m[1]; }); }
+        else if (l.indexOf('/journal-write-v1 ') === 0) {
+          const a = JSON.parse(l.slice(18)), b = kept.journals.filter(function (x) { return x.id === a[0]; })[0];
+          let g = b.pages.filter(function (x) { return x.id === a[1]; })[0];
+          if (!g) { g = { id: 'n' + (++made) }; b.pages.push(g); }
+          g.title = a[2]; g.text = a[3];
+          kept.journalSave = { journalId: a[0], pageId: a[1], title: a[2], text: a[3], status: 'saved' };
+        } else { return; }
+        p.feed();
+      });
+    };
+    let bad = '';
+    tt.forEach(function (x, i) {
+      if (bad || [2135, 5429, 2563].indexOf(x.task) < 0 && !x.tidy) { return; }
+      if (x.do === 'key' && x.code === 1 && !x.ifMenu) { p.menu.close(''); return; }
+      if (x.do !== 'page') { return; }
+      let v = '';
+      for (let n = 0; n < 40 && !v; n++) { v = vm.runInNewContext(x.js, env); clock += 500; p.at(clock); serve(); later.splice(0).forEach(function (run) { run(); }); serve(); }
+      if (!v || String(v)[0] === '!') { bad = 'step ' + i + ', ' + (x.why || 'no words') + ': ' + (v || 'never came'); }
+    });
+    yes('  its journal steps write, save, read back and tidy on the real Journal page' + (bad ? ' (' + bad + ')' : ''), !bad && kept.journals.length === 0);
+  }
+  const opens = function (x) { return x.do === 'page' && /thornswoodMenu;return M&&M\.openTab\('journal'\)/.test(x.js); };
+  yes('  they open the menu on the journal and shut it with Escape, for no key is the journal\'s until somebody picks one',
+      [2135, 5429, 2563].every(function (n) { return tt.some(function (x) { return x.task === n && opens(x); }); }) &&
+      tt.concat(dev).filter(function (x) { return [2135, 5429, 2563, 1016].indexOf(x.task) >= 0 && x.do === 'key'; }).every(function (x) { return x.code === 1; }) &&
+      !/JournalKey/.test(front) && /openTab: function \(key\)/.test(read(path.join('game', 'ui', 'thornswood-menu.js'))));
   yes('  every page step\'s script parses', tt.every(function (x) { if (x.do !== 'page') { return true; } try { new Function('return ' + x.js); return true; } catch (e) { return false; } }));
   const tp = read(path.join('game', 'gamemode', 'teleport.ts'));
   yes('  its dice check reads the lines the server writes', /rwho \+ ' rolls ' \+ rsides \+ ': ' \+ total/.test(tp) && /rwho \+ ' rolls ' \+ rcount \+ 'x' \+ rsides \+ ': ' \+ rolls\.join\(' \+ '\) \+ ' = ' \+ total/.test(tp) && /'The number is the sides: /.test(tp));
@@ -1858,24 +2454,31 @@ foreach ($scan in @(1,23,36)) {
   yes('  and kept before the summary is written, so they go up with the run', RUN.indexOf("Join-Path $Out 'game'") > 0 && RUN.indexOf("Join-Path $Out 'game'") < RUN.indexOf("Compress-Archive"));
 }
 
-// The watcher starts a run by itself after a dev release (#5197's Done when:
-// nobody at the PC), once per Deployment, and never over somebody's game,
-// on a locked PC, or while somebody is using it.
+// The watcher starts a run only when somebody asked for one (22 Dec): the
+// game starts on One only after Patrick's tick for that run (his answer A on
+// q-one-standing-rule, 21 Dec), and the look after each Dev release used to
+// start one by itself. Never over somebody's game, on a locked PC, or while
+// its own run is going.
 {
   const cp = require('child_process');
   const WATCH = read(path.join('scripts', 'dev', 'Watch-RealClient.ps1')) || '';
   yes('the watcher is there and names its rule', /function Get-WatchVerdict/.test(WATCH));
   yes('it makes the run from the Deployment\'s own commit, in a worktree that goes afterwards',
       /worktree add -q --detach \$tree \$dep\.sha/.test(WATCH) && /finally \{\s*git -C \$repoRoot worktree remove --force \$tree/.test(WATCH));
-  yes('it marks a Deployment started before the run, so a run that stops early is not started again',
-      WATCH.indexOf('Add-Content -LiteralPath $startedFile') > 0 && WATCH.indexOf('Add-Content -LiteralPath $startedFile') < WATCH.indexOf("Run-RealClient.ps1'), '-Publish'"));
+  const stopAt = WATCH.indexOf('if (-not $asked) { return }');
+  yes('a look nobody asked for stops before it reads GitHub, writes a line or starts anything',
+      stopAt > 0 && stopAt > WATCH.indexOf('} elseif (Test-Path -LiteralPath $nowFile) {') &&
+      stopAt < WATCH.indexOf('gh api "repos/$Repo/deployments') && stopAt < WATCH.indexOf('Note ("Deployment') &&
+      stopAt < WATCH.indexOf("Run-RealClient.ps1'), '-Publish'"));
+  yes('  and nothing is left of the run it used to start by itself after a dev release: no idle wait, no list of Deployments it ran',
+      !/IdleMinutes|LastInputInfo|watch-started|startedFile/.test(WATCH));
   yes('the task runs the watcher from its own worktree, moved to origin/main before every look',
       /\$watcher = Join-Path \$repoRoot 'worktrees\\real-client-watcher'/.test(WATCH) &&
       /\$look = "git -C '\$watcher' fetch -q origin main; git -C '\$watcher' checkout -q --detach origin\/main; & '" \+ \(Join-Path \$watcher 'scripts\\dev\\Watch-RealClient\.ps1'\)/.test(WATCH) &&
       /-Command "' \+ \$look/.test(WATCH));
   yes('its worktrees and temp hang off the clone, found through git\'s shared directory',
       /rev-parse --git-common-dir/.test(WATCH) && /\$repoRoot = Split-Path -Parent/.test(WATCH));
-  yes('-Now runs at once when asked, skipping only the idle wait', /\[switch\]\$Now/.test(WATCH) && /if \(\$Now\) \{ \$IdleMinutes = 0 \}/.test(WATCH));
+  yes('-Now is the request', /\[switch\]\$Now/.test(WATCH) && /\$asked = \[pscustomobject\]@\{ steps = \$Steps/.test(WATCH));
   yes('the run goes on the Deployment it was started for, not the newest when it ends',
       /'-Deployment', \[string\]\$dep\.id/.test(WATCH) && /\[string\]\$Deployment = ''/.test(RUNNER) && /deployments\/\$Deployment"/.test(RUNNER));
   yes('-Uninstall takes the watcher\'s worktree off too', /if \(\$Uninstall\) \{[\s\S]*?worktree remove --force \$watcher/.test(WATCH));
@@ -1883,39 +2486,25 @@ foreach ($scan in @(1,23,36)) {
   if (ver.status === 0) {
     const file = path.join(REPO_DIR, 'scripts', 'dev', 'Watch-RealClient.ps1').replace(/'/g, "''");
     const script = "$ErrorActionPreference = 'Stop'\n. '" + file + "'\n" +
-      "$d = [pscustomobject]@{ id = '7'; state = 'success'; lines = @('Deployed build-1.3.130') }\n" +
-      "function V($dep, $started, $open, $locked, $idle, $going) { Get-WatchVerdict $dep $started $open $locked $idle 10 $going }\n" +
-      "'A ' + (V $d @() $false $false 30 $false)\n" +
-      "'B ' + (V ([pscustomobject]@{ id = '7'; state = 'success'; lines = @('Real game run: failed. 22 of 38 steps passed.', 'Deployed') }) @() $false $false 30 $false)\n" +
-      "'C ' + (V $d @('7') $false $false 30 $false)\n" +
-      "'D ' + (V $d @() $true $false 30 $false)\n" +
-      "'E ' + (V $d @() $false $true 30 $false)\n" +
-      "'F ' + (V $d @() $false $false 3 $false)\n" +
-      "'G ' + (V $d @() $false $false 30 $true)\n" +
-      "'H ' + (V ([pscustomobject]@{ id = '8'; state = 'in_progress'; lines = @() }) @() $false $false 30 $false)\n" +
-      "'I ' + (V $null @() $false $false 30 $false)\n" +
-      "'J ' + (V ([pscustomobject]@{ id = '9'; state = $null; lines = @() }) @() $false $false 30 $false)\n" +
-      "function W($dep, $started, $open, $locked, $idle, $going) { Get-WatchVerdict $dep $started $open $locked $idle 0 $going $true }\n" +
-      "'K ' + (W ([pscustomobject]@{ id = '7'; state = 'success'; lines = @('Real game run: failed. 22 of 38 steps passed.', 'Deployed') }) @('7') $false $false 0 $false)\n" +
-      "'L ' + (W $d @() $true $false 0 $false)\n" +
-      "'M ' + (W $d @() $false $true 0 $false)\n" +
-      "'N ' + (W $d @() $false $false 0 $true)\n";
+      "$d = [pscustomobject]@{ id = '7'; state = 'success' }\n" +
+      "function V($dep, $open, $locked, $going) { Get-WatchVerdict $dep $open $locked $going }\n" +
+      "'A ' + (V $d $false $false $false)\n" +
+      "'D ' + (V $d $true $false $false)\n" +
+      "'E ' + (V $d $false $true $false)\n" +
+      "'G ' + (V $d $false $false $true)\n" +
+      "'H ' + (V ([pscustomobject]@{ id = '8'; state = 'in_progress' }) $false $false $false)\n" +
+      "'I ' + (V $null $false $false $false)\n" +
+      "'J ' + (V ([pscustomobject]@{ id = '9'; state = $null }) $false $false $false)\n";
     const r = cp.spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { encoding: 'utf8', timeout: 120000 });
     const out = (r.stdout || '') + (r.stderr || '');
     const said = function (k) { const m = new RegExp('^' + k + ' (.*)$', 'm').exec(out); return m ? m[1].trim() : ''; };
-    yes('a new successful Deployment, nothing open, unlocked, idle: it runs', said('A') === 'run');
-    yes('a Deployment that has had its run is not run again', /has had its run/.test(said('B')));
-    yes('nor one it started a run for already', /was started for the newest Dev Deployment already/.test(said('C')));
+    yes('asked for, a successful Deployment, nothing open, unlocked: it runs', said('A') === 'run');
     yes('not over an open launcher or game', /launcher or the game is open/.test(said('D')));
     yes('not on the lock screen', /lock screen/.test(said('E')));
-    yes('not while somebody is using the PC', /somebody used the PC 3 minute/.test(said('F')));
     yes('not while its own run is going', /still going/.test(said('G')));
     yes('not before the Deployment has succeeded', /in_progress, not success/.test(said('H')));
     yes('and not with no Deployment', said('I') === 'no Dev Deployment');
     yes('a Deployment with no status yet is said so, not with a blank', said('J') === 'the newest Dev Deployment has no status yet');
-    yes('a run somebody asked for is made on a Deployment that has had its run or was started for', said('K') === 'run');
-    yes('an asked-for run still waits for an open game, a locked PC and its own run going',
-        /launcher or the game is open/.test(said('L')) && /lock screen/.test(said('M')) && /still going/.test(said('N')));
     if (said('A') !== 'run') { console.log(out.split('\n').slice(0, 12).map(function (l) { return '      ' + l; }).join('\n')); }
   }
 }
@@ -2045,7 +2634,7 @@ foreach ($scan in @(1,23,36)) {
   const face = seatRun.findIndex(s => s.do === 'face' && s.what === 'seat');
   const hold = seatRun.findIndex(s => s.do === 'wait' && s.for === 'seated');
   const exit = seatRun.findIndex(s => s.do === 'key' && s.code === 17);
-  yes('the separate seat recipe uses exactly one normal E interaction', seatRun.filter(s => s.do === 'key' && s.code === 18).length === 1);
+  yes('the separate seat recipe uses exactly one normal E interaction after the shared preamble (whose E opens a creation cellar door)', seatRun.slice(prefix).filter(s => s.do === 'key' && s.code === 18).length === 1);
   yes('it waits for its own entry, holds a minute and exits intentionally in that order',
     face >= 0 && seatRun.slice(face, hold).some(s => s.for === 'furniture' && s.enter === true) &&
     seatRun[hold].ms === 60000 && exit > hold && seatRun.slice(exit).some(s => s.for === 'furniture' && s.enter === false));

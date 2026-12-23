@@ -6,7 +6,8 @@
 
   The collection revision a channel's servers run: the one in the signed
   manifest of the Release that channel is on (#5767). Dev is on the newest
-  published build-1.3.<n> Release; main on the build its newest published
+  published build-1.3.<n> Release that is no hotfix (hotfix.yml makes those for
+  Main alone, #9810); main on the build its newest published
   main-build-1.3.<n> Release was promoted from. New-SignedManifest.ps1 writes
   collectionRevision from the commit's records\collection-plugins.json, and
   the launcher (VeloUpdate.cs) and the site (feed.js serverRevision) read the
@@ -17,6 +18,8 @@
   Release or its manifest cannot be read, and for a manifest from before the
   field, which names no revision.
 #>
+
+. (Join-Path $PSScriptRoot 'MergeRelease.ps1')
 
 function Invoke-ReleaseRevisionApi([string]$Repo, [string]$Path, [string]$Accept = 'application/vnd.github+json') {
     $h = @{ 'User-Agent' = 'thornswood-release-revision'; Accept = $Accept; 'X-GitHub-Api-Version' = '2022-11-28' }
@@ -33,7 +36,7 @@ function Get-ChannelReleaseRevision([ValidateSet('main', 'dev')][string]$Channel
     for ($page = 1; $page -le 5 -and -not $on; $page++) {
         # Through the pipeline: PowerShell 7's Invoke-RestMethod hands a JSON array back whole.
         $list = @(Invoke-ReleaseRevisionApi $Repo ("releases?per_page=100&page=$page") | ForEach-Object { $_ })
-        $on = $list | Where-Object { -not $_.draft -and [string]$_.tag_name -match $rx } |
+        $on = $list | Where-Object { -not $_.draft -and [string]$_.tag_name -match $rx -and ($Channel -eq 'main' -or -not (Get-HotfixReleaseOf $_)) } |
             Sort-Object { [DateTimeOffset]::Parse([string]$_.published_at, [Globalization.CultureInfo]::InvariantCulture) } -Descending |
             Select-Object -First 1
         if ($list.Count -lt 100) { break }

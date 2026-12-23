@@ -986,7 +986,10 @@ function StopIt {
   $ids += @(Get-NetTCPConnection -LocalPort $Port -State Listen -EA SilentlyContinue | Select-Object -ExpandProperty OwningProcess)
   $held = @(Get-ThornswoodProcessHeld $ids)
   $ThornswoodNotHeld
-  Stop-ScheduledTask -TaskName $Task -EA SilentlyContinue
+  # A refusal is said with Windows' answer; what the task ran is stopped by
+  # id below whatever it said (#9712).
+  try { Stop-ScheduledTask -TaskName $Task -ErrorAction Stop }
+  catch { 'the task ' + $Task + ' would not stop (' + $_.Exception.Message + '); its processes are stopped by id instead' }
   foreach ($p in $held) { 'stopped pid ' + $p.Id }
   Stop-ThornswoodProcessHeld $held
 }
@@ -1000,7 +1003,8 @@ function StartIt {
     try { Repair-ThornswoodServiceOwner -Root $Root -Sid $Owner }
     catch { 'COULD NOT GIVE THE SITE WHAT LOCAL SERVICE MADE IN ' + $Root + ': ' + $_.Exception.Message }
   }
-  Start-ScheduledTask -TaskName $Task
+  try { Start-ScheduledTask -TaskName $Task -ErrorAction Stop }
+  catch { 'COULD NOT START the task ' + $Task + ': ' + $_.Exception.Message }
 }
 function Healthy {
   $until = (Get-Date).AddSeconds($Wait)

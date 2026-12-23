@@ -35,6 +35,13 @@ function done() {
   process.exitCode = fail ? 1 : 0;
 }
 
+// The windows the world draws, which leaving it closes (#8932), as the plugin lists them.
+function capCloses(text) {
+  const start = text.indexOf('const WORLD_WINDOWS = {');
+  const end = start < 0 ? -1 : text.indexOf('\n  };', start);
+  return end < 0 ? null : new Function('return ' + text.slice(text.indexOf('{', start), end) + '\n};')();
+}
+
 const HEAD = '  /* The character choice again, after the world (afkOut, sessionEnded). again is menuAgain. */';
 const TAIL = '    backToChoice({ id: me, name: \'\', ended: LOAD_REFUSED_WORDS });\n    return true;\n  }\n';
 const a = front.indexOf(HEAD);
@@ -52,7 +59,9 @@ function game(flag) {
     menuPhase: 9, menuAt: 0, menuAsked: 0, menuLoaded: true, menuBeatAt: 0, menuReloads: 0, menuGaveUp: false, relogAt: 5,
     globalThis: { __thornswoodLoadRefused: flag },
     log: function () { g.logs.push(Array.prototype.join.call(arguments, ' ')); },
-    T: { js: function (s) { g.js.push(s); return true; } },
+    T: { js: function (s) { g.js.push(s); return true; }, claimFocus: function () { } },
+    WORLD_WINDOWS: capCloses(front),
+    nameTags: function () { return null; }, clearOverhead: function () { },
     sp: { mpClientPlugin: {
       destroyClient: function () { g.net.up = false; g.net.destroyed++; },
       createClient: function () { g.net.up = true; g.net.created++; }
@@ -105,10 +114,10 @@ const WHY = 'Form 0xFE029827 names light plugin 41 and the game listed 30';
 }
 
 const tick = front.indexOf("sp.on('tick', guard('menu', () => {");
-const say = tick < 0 ? -1 : front.indexOf('if (menuChosenId) { keepSayingChoice(now); }', tick);
+const say = tick < 0 ? -1 : front.indexOf('if (menuChosenId) { watchChoice(now); }', tick);
 const asks = tick < 0 ? -1 : front.indexOf('if (loadRefused()) { return; }', tick);
 yes('the menu tick asks loadRefused, and stops there when it took one', tick >= 0 && asks > tick);
-yes('before the choice is said again, so a refused pick is not repeated to the client', asks > 0 && say > asks);
+yes('before the choice is watched, so a refused pick is not taken for a choice made', asks > 0 && say > asks);
 yes('and the page is given the sentence, and no place in line (the path #1157 uses)',
     /if \(menuAgain\.ended\) \{ list\.ended = String\(menuAgain\.ended\); \}\s*else if \(menuAgain\.switched\) \{[^]*?\}\);\s*\}\s*else \{ list\.away = menuAgain; \}/.test(front));
 

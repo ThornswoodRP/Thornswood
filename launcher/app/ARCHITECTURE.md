@@ -249,7 +249,9 @@ record, which is an install made before the lock, and writes that file only
 after all three are ticked. After that `Recheck()` asks again only when a
 page's text has changed since it was accepted, shows only the changed pages,
 and writes their new hash beside the others' stored ones (#2616, Patrick,
-16 Oct 2026). Nothing changed asks nothing.
+16 Oct 2026). Nothing changed asks nothing. The launcher has no age box, so
+`Write()` carries the setup's age statement over from the record already
+there (`AgeOf()`, #4417), and a record it writes from nothing has none.
 
 **Config** (Config.cs). `<Root>\config.json`, read by `Config.cs:356 Load()`
 and written by Save, which locks the file to this Windows account. The
@@ -570,6 +572,15 @@ them out of every pack. `scripts\release\Go.ps1` compiles the same files to
 make them for a hand-run install, and `scripts\mods\Check-FromGame.ps1`
 says whether a game makes all of them.
 
+Skyrim's one-handed weapons are made the same way (#9742): an axe held in
+the left hand left its empty belt loop floating by the hip, because a model
+only carries a loop for the right one. FromGameLoops.cs adds the loop's mirror
+image for the left, which Simple Dual Sheath shows there, to every model in
+FromGameLoopList.cs. A mod's models are its author's and stay as they are.
+`scripts\mods\Build-HandLoops.py` writes that list, and the one in
+Ship-Rules.ps1 that keeps the models out of every pack, from what
+`scripts\dev\List-HandLoops.py` reads on the box.
+
 The collection's menus are made the same way (#3113): an item on Thornswood
 has no gold price, and SkyUI's item lists and item card
 (`Data\Interface\skyui\config.txt`, `itemcard.swf`), SkyHUD's line under an
@@ -713,8 +724,12 @@ built once on the thread pool. Nothing is written beside
 the exe and there is no browser data folder. Voice.cs is the launcher's side,
 as it always was. It talks to the game through small files in both
 `Game\Data\Platform` and Profile (`voice-status.txt`, and `voice-muted.txt`
-written by the game, passed on to the session by `Voice.cs:720 PassMuted()`),
-and hears push to talk from the game plugin on a loopback port. The fifth
+written by the game, passed on to the session by `Voice.cs:707 PassMuted()`),
+and reads push to talk and the voice mode from `voice-ptt.txt`, which the
+game plugin writes. The Voice page of the game's Settings goes the same way
+(VoicePage.cs): the game writes the volume, the noise filter and a picked
+microphone to `voice-settings.txt`, and `voice-mics.txt` names the
+microphones, the chosen one and what can be set. It opens no port for the game (#4667). The fifth
 word of `voice-status.txt` says the microphone is silent: held for five
 seconds with nothing over -100 dBFS in it (`MicSilence` in VoiceMeter.cs,
 #6470), and the game's indicator then reads MIC SILENT.
@@ -859,7 +874,7 @@ copy now.
 Play is never held on it.
 
 **The settings Play writes every time.** Enforce.cs (
-`OpenAnimationReplacer.ini`, which that mod rewrites on exit; `SKSEMenuFramework.ini`'s
+`SKSEMenuFramework.ini`'s
 keyboard and gamepad toggles off, so no mod settings window opens (#9209); `SkyrimPlatform.ini`'s
 log level and text window; the actor draw distance in `SkyrimPrefs.ini`), ThornIni.cs
 (`Thornswood.ini` from the template when missing), Mics.cs (the microphone
@@ -897,6 +912,11 @@ first, because deleting Profile with the junctions live would follow them
 into the person's real Skyrim folders. What it removes, and what an install
 leaves on the PC that it does not, is one list: installer\README.md, What an install leaves on the PC (#4431).
 The last part runs from a script in the temp folder after the launcher exits.
+The whole uninstall, closing the game first, runs off the window's thread
+(Shell.RunUninstall through OffThread, Uninstall.Run), each step on the
+status line as it starts, and it ends with one message: the farewell once the
+script has run, or, when it stops or the script cannot be made, the launcher
+stays open and says what went and what is still there (#5271).
 Uninstall under Windows' Installed apps runs the exe with `-uninstall`, and
 the launcher opens on Settings without starting up to play (startup step 10,
 ShellUninstall.cs).
@@ -905,11 +925,14 @@ ShellUninstall.cs).
 InstallAgreements.cs, InstallSkyrim.cs, InstallShortcut.cs, #4824). Velopack's
 Setup.exe puts the launcher and Thornswood's own game files on the PC and
 starts the launcher; that first start finds no install recorded and shows the
-install window before anything else (startup row 2a). It asks what the old
-setup program asked, in its words: the drive, starting on Skyrim's, because
-Root\Game is made with hard links that cannot cross a drive (InstallPlace.cs);
-Thornswood's own folder; and the boxes that lock Install, with the record
-Acceptance reads (InstallAgreements.cs). InstallSteps runs the steps on a
+install window before anything else (startup row 2a). The window has four
+steps, each a wax seal down its spine (`InstallWindow.Stage`, #9224): Choices,
+the drive, which has to be Skyrim's, because Root\Game is made with hard links
+that cannot cross a drive (InstallPlace.cs), and Thornswood's own folder;
+Ready, what was chosen and the boxes that lock Install, with the record
+Acceptance reads (InstallAgreements.cs); Installing, with the log behind Show
+the log, and the reason, Try again and Send the log when it stops; and
+Installed, what was checked and what comes next. InstallSteps runs the steps on a
 thread of its own, every line in the window and in `Profile\setup-log.txt`:
 no Skyrim left running (InstallSkyrim.cs, which asks before it sends the game anything, #4705),
 then Thornswood's game files from the package into `Profile\Payload` or the
@@ -942,9 +965,13 @@ in `<Root>-DevBuild`, which read the dev update feed; `IsOldCopy` tells such
 a copy, which has no update source now, and `RemoveSelf`, from its own Settings, takes it
 away.
 
-**Smaller pieces.** Stats.cs (`Profile\stats.txt`), Leaks.cs (the shipped sign
-in file, and what the 28 and 29 Sep dev records handed out), Icons.cs (the shortcut icon), Stall.cs and Waiting.cs
-(section 1), Ask.cs (Windows' own message boxes, section 1), Http.cs (the one
+**Smaller pieces.** CapsText.cs (a label written in capitals with room between
+the letters, whose real words are what a screen reader reads), CardGrid.cs (cards of one
+width that fill the row, for the Gallery page, the setup window's drives and
+its last step), Stats.cs (`Profile\stats.txt`), Leaks.cs (the shipped sign
+in file, and what the 28 and 29 Sep dev records handed out), ModMenuFiles.cs
+(a person's saved mod menu values, out of the own folder before Play, #9210), Icons.cs (the shortcut icon), Stall.cs and Waiting.cs
+(section 1), Ask.cs (every question and notice, section 1), Http.cs (the one
 HttpClient the launcher's own requests go through, with the wait for an
 answer to start and the wait for each read that HttpWebRequest and WebClient
 had before .NET 10), LooseString.cs (a number or true where a document's
@@ -958,7 +985,9 @@ server's name looked up once, then that address pinged and its ports tried, so a
 failed lookup reads as one and not as a server that did not answer, #8908), Art.cs (the art inside the exe, and the
 full animated backdrop, `launcher-banner.webp`, an animated WebP that
 `HeaderFrames` decodes a frame at a time with SkiaSharp),
-Themes.cs (every colour; the install window is drawn in its Forge too, #2851,
+Themes.cs (every colour, the ones mixed from a theme's sixteen by
+`LookRecipes`, and the setup window's own leather, vellum and wax in
+`SetupColours`; the install window is drawn in its Forge too, #2851,
 or in Contrast, the person's own colours, when Windows has a contrast theme
 on, #4409), SystemLook.cs (what Windows asks of a window's look: its contrast
 theme, that theme's colours and its text size, read once for the install
@@ -1055,7 +1084,7 @@ cleared at once.
 | 13 | `ShellPlay.cs:347 Verify.DeployPersonal` | `<Root>\Your Mods` copied into `Game\Data`, never a plugin. | those files in `Game\Data` |
 | 14 | `ShellPlay.cs:361 Display.MatchScreen` | Skipped when Lock resolution is ticked. The game's window size and Display Tweaks' resolution follow the screen. | `Game\Data\SKSE\Plugins\SSEDisplayTweaks.ini`, `Profile\MyGames\SkyrimPrefs.ini`, each only when it changes |
 | 14a | `ShellPlay.cs:366 Display.PinMode` | Every Play, locked resolution or not. The mode the launcher shows (borderless unless the Display page says otherwise) written as Display Tweaks' own Fullscreen and Borderless lines. Commented out, as the collection ships them, Display Tweaks takes Skyrim's bFull Screen instead, and the game ran in exclusive full screen while the launcher said borderless (#5946). | `Game\Data\SKSE\Plugins\SSEDisplayTweaks.ini`, only when the lines do not already say the mode |
-| 15 | `ShellPlay.cs:369 Enforce.Apply` | Settings a mod rewrites on the way out, put back; no key opens the mod settings window (#9209); SkyrimPlatform at its normal log level with no text window; one actor draw distance for everybody (#963). Then `ShellPlay.cs:373 CrashDump.Apply`: the full crash snapshot on only when the person ticked it in Settings (#2626), and with it on, those whose crash staff marked looked at deleted, and any past the newest two (#2319). | `Game\Data\SKSE\Plugins\OpenAnimationReplacer.ini`, `SkyrimPlatform.ini`, `CrashLogger.ini`, `Profile\MyGames\SkyrimPrefs.ini`; old `crash-*.dmp` in `Profile\MyGames\SKSE` deleted |
+| 15 | `ShellPlay.cs:369 Enforce.Apply` | Settings a mod rewrites on the way out, put back; no key opens the mod settings window (#9209); SkyrimPlatform at its normal log level with no text window; one actor draw distance for everybody (#963). Then `ShellPlay.cs:373 CrashDump.Apply`: the full crash snapshot on only when the person ticked it in Settings (#2626), and with it on, those whose crash staff marked looked at deleted, and any past the newest two (#2319). Then `ModMenuFiles.TakeOut`, in Thornswood's own folder only: a person's saved mod menu values out, so every mod runs on Thornswood's (#9210). | `Game\Data\SKSE\Plugins\OpenAnimationReplacer.ini`, `SkyrimPlatform.ini`, `CrashLogger.ini`, `Profile\MyGames\SkyrimPrefs.ini`; old `crash-*.dmp` in `Profile\MyGames\SKSE` deleted; `Game\Data\MCM\Settings\*.ini` and `Game\Data\SKSE\Plugins\QuickLootIE\DefaultConfig.json` deleted |
 | 16 | `ShellPlay.cs:380 AutoJoin.Apply` | `AutoJoin.cs:124 Apply()`: the server address and port, and where the client fetches the server's load order, through Hold.Around. SkyMP has no join screen; this file is the whole of joining. | `skymp5-client-settings.txt` when it changes |
 | 17 | `ShellPlay.cs:410 ThornIni.Ensure` | The template, if the file is missing. | `Game\Data\SKSE\Plugins\Thornswood.ini` |
 | 18 | `ShellPlay.cs:413 Mics.Apply` | The voice port and the voice address, for the game's overlay; an old `MicrophoneName` line is taken out (#4667). | `Thornswood.ini` |
@@ -1100,7 +1129,7 @@ Written or rewritten, when anything needed changing:
   put back, `thornswood-session.txt`, `thornswood-characters.json`,
   `UI\thornswood-characters.js`.
 - `Game\Data\SKSE\Plugins`: `SkyrimPlatform.ini`,
-  `SSEDisplayTweaks.ini`, `OpenAnimationReplacer.ini`,
+  `SSEDisplayTweaks.ini`,
   `SKSEMenuFramework.ini`, `Thornswood.ini`.
 - The files made from the game and the collection's mods (MadeFromGame),
   the behavior files, bodies and outfits the release carries, built on the

@@ -268,14 +268,14 @@ async function join(pid) {
     const me = { pid: pid, ws: ws, table: null, bytes: 0, msgs: 0, moved: 0, firstAt: 0, at: 0, wire: [], pongs: [],
                  wholeRows: 0, fieldRows: 0, rowsHeld: 0, rowsOnlyMoved: 0 };
     sockets.push(ws);
-    const late = setTimeout(() => reject(new Error('no welcome for ' + pid)), 20000);
+    ws.addEventListener('close', (ev) => reject(new Error('the socket closed (code ' + ev.code + ') before its welcome')));
     ws.onopen = () => { ws.send(JSON.stringify({ t: 'join', profileId: pid, name: 'Person ' + pid })); };
     ws.onmessage = (ev) => {
       const text = String(ev.data);
       if (text.startsWith('{"t":"peers"')) { return; }
       let m = null;
       try { m = JSON.parse(text); } catch (e) { return; }
-      if (m.t === 'welcome') { clearTimeout(late); resolve(me); return; }
+      if (m.t === 'welcome') { resolve(me); return; }
       if (m.t === 'pong') { const p = me.pongs.shift(); if (p) { p(); } return; }
       if (m.t === 'pos') {
         me.table = m.who || {}; me.at = m.at; if (!me.firstAt) { me.firstAt = m.at; }
@@ -305,7 +305,7 @@ async function join(pid) {
       }
       heard();
     };
-    ws.onerror = () => { clearTimeout(late); reject(new Error('socket for ' + pid + ' failed')); };
+    ws.onerror = () => { reject(new Error('socket for ' + pid + ' failed')); };
   });
 }
 
