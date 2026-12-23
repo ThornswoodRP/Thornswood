@@ -1,25 +1,25 @@
 {
-  "builtUtc": "2026-12-23T20:40:13Z",
+  "builtUtc": "2026-12-23T22:35:08Z",
   "fork": "https://github.com/ThornswoodRP/skymp",
   "forkBranch": "thornswood/engine-changes",
-  "forkCommit": "7d1b479f",
+  "forkCommit": "5c06e7dd",
   "upstreamBase": "2849e676",
   "thornswoodPatchBlocks": 88,
   "files": {
     "Data\\SKSE\\Plugins\\MpClientPlugin.dll": {
-      "sha256": "fbfed7df300bd1da1a4b9bfd1124496719c3e972a75c8e43e34f3d566b6bdfff",
+      "sha256": "029ffc1f1c799cf58a50d4ed38945962037d148a44c5e17f46e0092ce11a64a5",
       "bytes": 1648128
     },
     "Data\\SKSE\\Plugins\\SkyrimPlatform.dll": {
-      "sha256": "55b10ed634492607451924ac2b12916c7eca8953fab1e308d5bfb59e13ea512f",
+      "sha256": "4c30885d4231049cfb19d4e3440d7bb49998a5248fca83e18685971fc14fb308",
       "bytes": 607232
     },
     "Data\\Platform\\Distribution\\RuntimeDependencies\\SkyrimPlatformImpl.dll": {
-      "sha256": "1d07bb24d1502aa6ac22b243a15cf36945865783adcc354fe5f8a5b7cc00746f",
+      "sha256": "d16b87540c54386a4820b3327e78cc166c47eae5e82497a22e1444db8a05be8b",
       "bytes": 14240256
     },
     "Data\\Platform\\Distribution\\RuntimeDependencies\\SkyrimPlatformCEF.exe.hidden": {
-      "sha256": "ff90bd45af66474e09df7c4d7c98838eaa6638facea74ed7c88bdaa3c08a3ee2",
+      "sha256": "bee97d8bcf2377b284b6d626e504683b7bbd2b90899aea10c8d292764bed70e8",
       "bytes": 430080
     },
     "Data\\Platform\\Plugins\\skymp5-client.js": {
