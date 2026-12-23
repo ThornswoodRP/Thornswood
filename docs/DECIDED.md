@@ -561,6 +561,9 @@ link, and the old line goes.
   published under new IDs, and the old IDs are retired, so a parcel held under
   one goes to staff recovery.** (dec_8FzYKRdn6WnvL9dqIZZdpw) 6 Dec 2026,
   [#8205](https://github.com/ThornswoodRP/Thornswood/issues/8205#issuecomment-7468936053).
+
+### Professions, classes and the skill tree
+
 - **Jobs stay specialised so people rely on each other.** Nobody gets a
   little of every trade to survive: only Gatherers pick plants and only
   Hunters loot animals. 20 Dec 2026, Patrick's answer on his report page,
