@@ -544,6 +544,11 @@ link, and the old line goes.
   fine bench, the large chest and the bed expert, and the double beds
   master.** 20 Dec 2026, Patrick's answer on his report page,
   [#9572](https://github.com/ThornswoodRP/Thornswood/issues/9572).
+- **Each trade makes the furniture of its own material: the Joiner the wood
+  pieces at the woodworking bench, the Tailor the cloth ones at the loom and
+  the Smith the metal and stone ones at the forge.** 22 Dec 2026, Patrick's
+  answer on his report page,
+  [#9572](https://github.com/ThornswoodRP/Thornswood/issues/9572).
 - **Horse riding, lockpicking and pickpocketing are skills bought with skill
   points.** 16 Dec 2026, Patrick, on the designer's profession list
   ([#9273](https://github.com/ThornswoodRP/Thornswood/issues/9273),
