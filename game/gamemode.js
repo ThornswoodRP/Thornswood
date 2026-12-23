@@ -34146,8 +34146,10 @@ module.exports = {
     THE STATIONS THE SERVER STANDS (#6893). game\data\station-sites.json
     measures where each station stands (scripts\dev\Build-StationSites.py),
     and Thornswood-Content.esp places them, except in a cell of a plugin that
-    is not one of its masters, where it cannot: North Keep's inn has no
-    cooking station, and North Keep.esp's room is such a cell. Those rows say
+    is not one of its masters, or one a mod before it changes, where it
+    cannot: North Keep's inn has no cooking station, and North Keep.esp's room
+    is such a cell, and Embers XD.esp changes the Windhelm court wizard's
+    quarters, where a soul gem bench stands (#4673). Those rows say
     standBy server, and the server stands them here, the way it stands the
     benches: once, at start, with no timer, next to the room's own furniture
     the row names (beside), which the server loads, since MoveTo takes a
