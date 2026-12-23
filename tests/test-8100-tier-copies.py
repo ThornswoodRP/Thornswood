@@ -16,6 +16,7 @@ import json
 import os
 from pathlib import Path
 import struct
+import subprocess
 import sys
 import unittest
 from unittest import mock
@@ -1121,6 +1122,22 @@ class TheThingsOutside(unittest.TestCase):
         # A tier's own rooms are held record by record, not here.
         self.assertEqual(CONTENT.misplaced(tree, {c}, {}), [])
 
+    def test_a_worldspace_the_stations_copied_in_is_not_written_again(self):
+        # Labyrinthian's trapdoor stands in Tamriel, where stations stand too
+        # (#10081).
+        self.assertEqual(CONTENT.outside_needs({0x900: WORLD}, {(b'WRLD', WORLD): None, (b'CELL', 0x901): None}),
+                         [(b'CELL', 0x900)])
+        self.assertEqual(CONTENT.outside_needs({0x900: WORLD}, {(b'CELL', 0x900): None}), [(b'WRLD', WORLD)])
+        for none in ({}, None):
+            self.assertEqual(CONTENT.outside_needs({0x900: WORLD}, none), [(b'CELL', 0x900), (b'WRLD', WORLD)])
+
+    def test_a_form_id_two_records_share_is_named(self):
+        def rec(tag, fid):
+            return CONTENT.Rec(tag, 0, fid, CONTENT.FORM_TAIL, b'')
+        self.assertEqual(CONTENT.shared_ids([rec(b'WRLD', WORLD), rec(b'CELL', 0x900)]), '')
+        self.assertEqual(CONTENT.shared_ids([rec(b'WRLD', WORLD), rec(b'CELL', 0x900), rec(b'WRLD', WORLD)]),
+                         '0x000003C (WRLD, WRLD)')
+
     def test_labyrinthian_takes_out_morokeis_ward(self):
         out = [p.get('takenOut') for p in DC.load()['places'] if p['name'] == 'Labyrinthian'][0]
         self.assertEqual(list(out), ['f496a:Skyrim.esm', 'f498c:Skyrim.esm'])
@@ -1193,6 +1210,39 @@ class TheDoorsOnlySomeTiersOpen(unittest.TestCase):
         t['places'][0]['lockedOutside'] = {'501:Skyrim.esm': 'no door'}
         with self.assertRaises(ValueError):
             DC.outside(FakeLast, 'masters', MASTERS, fid_of, t)
+
+    def test_the_plugins_harnesses_declare_every_kind_of_thing_outside(self):
+        # They hold each placement in the built plugin to a table that declares
+        # it, and no pull request has a built plugin to run them over (#10086).
+        said = subprocess.run(['node', '-p', 'const p = require("./tests/dungeon-tier-placements.js"); '
+                               'JSON.stringify([p.OUTSIDE, p.SHUT.toString("hex")])'],
+                              cwd=ROOT, capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(said), [dict(DC.OUTSIDE), DC.SHUT.hex()])
+
+    def test_the_plugins_harnesses_declare_labyrinthians_chasm_and_its_way_back(self):
+        # A thing in a tier's copy of the Chasm stands in the copy worldspace's
+        # children group (type 1), Skyrim's own Chasm is tier 1's room, the
+        # way back from the Tribune is written over where it stands, and the
+        # front door is opened: each is declared, and the door is held to
+        # being on with no lock (#9541).
+        lab = [p for p in DC.load()['places'] if p['name'] == 'Labyrinthian'][0]
+        chasm = int(lab['copies']['2']['cells']['1cdd9:Skyrim.esm'].split(':')[0], 16) + 0x05000000
+        script = (
+            'const p = require("./tests/dungeon-tier-placements.js");'
+            'const M = ["skyrim.esm","update.esm","dawnguard.esm","hearthfires.esm","dragonborn.esm","thornswood-content.esp"];'
+            'const t = p.placements(".", d => { const [i, o] = d.split(":"); return M.indexOf(o.toLowerCase()) * 0x1000000 + parseInt(i, 16); });'
+            'const r = (fid, flags, groups) => ({ fid, flags, groups });'
+            'const copied = r(%d, 0, [[%d, 1], [null, 4], [null, 5], [1, 9]]);'
+            'const own = r(0xf82b8, 0, [[0x1cdd9, 1], [0x1e3d7, 8]]);'
+            'const back = r(0x22794, 0, [[0x21edb, 1], [0x21edc, 8]]);'
+            'const elsewhere = r(0x22795, 0, [[0x21edb, 1], [0x21edc, 8]]);'
+            'const door = r(0x354cd, 0, [[0x3c, 1], [0xd74, 8]]), shut = r(0x354cd, 0x800, door.groups);'
+            'JSON.stringify([[copied, own, back, door, elsewhere].map(t.declares),'
+            ' t.wrongOutside([door], () => undefined).includes(0x354cd),'
+            ' t.wrongOutside([shut], () => undefined).includes(0x354cd),'
+            ' t.wrongOutside([door], () => p.SHUT).includes(0x354cd)])') % (chasm + 0x100, chasm)
+        said = subprocess.run(['node', '-p', script], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(said), [[True, True, True, True, False], False, True, True])
 
     def test_labyrinthian_opens_the_tribune_to_tier_5_only(self):
         lab = [p for p in DC.load()['places'] if p['name'] == 'Labyrinthian'][0]

@@ -13,6 +13,17 @@ const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
 
+// Every roll here, the harness's and the gamemode's, comes from one seeded
+// generator (mulberry32), so a count of many piles is the same count on every
+// run. With real dice an urn sample missed its share about once in 270 (#10086).
+let dice = 1;
+Math.random = function () {
+  dice = (dice + 0x6D2B79F5) | 0;
+  let t = Math.imul(dice ^ (dice >>> 15), 1 | dice);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
 let pass = 0, fail = 0;
 function yes(what, cond) {
   if (cond) { pass++; console.log('PASS  ' + what); }

@@ -612,6 +612,9 @@ class Cast(object):
 # A lock no key opens: level 255 is Skyrim's "requires a key", and the key is
 # none (DOORS ONLY SOME TIERS OPEN, at the top).
 SHUT = struct.pack('<B3xIB3x8x', 255, 0, 0)
+# The keys of a place that name things outside its rooms, and what is done to
+# each. tests/dungeon-tier-placements.js declares the same ones.
+OUTSIDE = (('takenOut', 'out'), ('lockedOutside', 'shut'), ('opened', 'open'))
 
 
 def shut(pairs):
@@ -998,7 +1001,7 @@ def outside(last, masters_dir, plugin_masters, fid_of, table=None):
     table = table or load()
     want = {}
     for place in table['places']:
-        for key, how in (('takenOut', 'out'), ('lockedOutside', 'shut'), ('opened', 'open')):
+        for key, how in OUTSIDE:
             for desc, why in sorted((place.get(key) or {}).items()):
                 f = fid_of(desc)
                 if f in want:
