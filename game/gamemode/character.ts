@@ -1285,32 +1285,20 @@
     };
   }
 
-  // Permanent purchases are available on Dev with the matching native engine.
-  // The realm setting can disable them without removing earned unlocks.
-  // The separate scoped test mode does not spend or grant permanent points.
+  // Ride a horse and Fight from the saddle are bought wherever the engine
+  // seats riders (its mount authority), on every server: features ship on,
+  // so no realm or setting turns them off (Patrick, 23 Dec 2026: he could
+  // not find Ride a horse; it was offered on Dev only). The Dev-only test
+  // list that let named characters ride without the skill went with it.
   function mountedPolicy(actorId, s) {
     s.mountPolicy = 0;
     s.mountPurchases = 0;
     delete s.mountTest;
     if (!('supportsMountAuthority' in mp) || typeof mp.supportsMountAuthority !== 'function') return;
     try {
-      var settings = mp.getServerSettings() || {};
-      if (settings.thornswoodServer !== 'dev' || mp.supportsMountAuthority() !== true) return;
-      if (settings.thornswoodMountedSkillsEnabled !== false) {
-        s.mountPolicy = 1;
-        s.mountPurchases = 1;
-      }
-      if (Array.isArray(settings.thornswoodMountedTestCharacters)) {
-        var desc = mp.getDescFromId(actorId);
-        var profile = Number(mp.get(actorId,'profileId'));
-        var test = settings.thornswoodMountedTestCharacters.find(function(row) {
-          return row && row.desc === desc && row.profileId === profile && profile > 0 && row.ride === true;
-        });
-        if (test) {
-          s.mountPolicy = 1;
-          s.mountTest = {ride:true,saddle:test.saddle===true};
-        }
-      }
+      if (mp.supportsMountAuthority() !== true) return;
+      s.mountPolicy = 1;
+      s.mountPurchases = 1;
     } catch (e) { clog('could not resolve mounted skill capability for', actorId, e); }
   }
 
@@ -1337,6 +1325,12 @@
       s = active.state;
     }
     s.v = 1;
+    // A class, a profession, a half or a school once placed points of its own
+    // and kept a record of them (placed). Nothing places points now (Patrick,
+    // 17 and 23 Dec 2026), so the record is cleared the first time a saved
+    // character is written. The points it named stay in the tree as ordinary
+    // points, so nobody loses any (test-7168, part E).
+    delete s.placed;
     // New records explicitly opt in to the matching native unlock policy.
     if (!s.unlocks || typeof s.unlocks !== 'object' || Array.isArray(s.unlocks)) s.unlocks = {};
     // A pre-upgrade merchant purchase may still be waiting for its credit.

@@ -23,16 +23,15 @@ Heavy pieces can be equipped again on shore. Wading and dry interiors do not
 require training. The trained character may keep heavy armour worn in deep
 water and the skill stays with their character.
 
-## Mounted travel testing
+## Riding
 
-The paid riding and saddle skills stay unavailable until mounted travel has
-been checked in the game. Dev servers can temporarily test the underlying
-native behavior with `thornswoodMountedTestCharacters` in their server
-settings. The default is empty. Each row requires an exact character
-`desc`, numeric `profileId`, `ride: true`, and optional `saddle: true`.
-Those permissions are specific to the named Dev character, are rechecked as
-character state is refreshed, and spend no points or grant a permanent skill.
-Main ignores this setting. Removing the row ends the test permission.
+Ride a horse (1 point) and Fight from the saddle (2 points, after Ride a
+horse) are on the Unlocks tab of the Skill tree, at character creation and
+in the Esc menu, on every server. The engine seats a rider only when they
+hold Ride a horse, and lets them swing or shoot from the saddle only with
+Fight from the saddle. No setting turns them off (Patrick, 23 Dec 2026:
+they were offered on Dev only, behind a setting and a test list of named
+characters, and both are gone).
 
 ## What one point is worth
 
@@ -40,7 +39,7 @@ Main ignores this setting. Removing the row ends the test permission.
 | --- | --- | --- |
 | Vitality | +10 health | Cheat Death. Once a day, the blow that would kill you leaves you at 1 health |
 | Fortitude | +10% health recovery | Troll's Blood. During a fight, health returns at 2 a second |
-| Might | +0.05 melee damage | Devastating Blow. A power attack deals 25% more |
+| Might | +5% melee damage | Devastating Blow. A power attack deals 25% more |
 | Resilience | +10 armour | Unshakeable. Nothing staggers you while you block |
 | Toughness | +10 poison resistance and +10 disease resistance | Purified Blood. Disease does not take. Poison deals 25% |
 | Capacity | +10 magicka | Archmage's Vessel. Drop below a tenth of magicka and it returns to half, once a day |

@@ -161,7 +161,7 @@
   var TREE_WORDS = {
     vitality:    ['+10 health', 'Cheat Death', 'Once a day, a killing blow leaves you at 1 health'],
     fortitude:   ['+10% health recovery', 'Troll\'s Blood', 'In a fight, health returns at 2 a second'],
-    might:       ['+0.05 melee damage', 'Devastating Blow', 'A power attack deals 25% more'],
+    might:       ['+5% melee damage', 'Devastating Blow', 'A power attack deals 25% more'],
     resilience:  ['+10 armour', 'Unshakeable', 'Nothing staggers you while you block'],
     toughness:   ['+10 poison and disease resistance', 'Purified Blood', 'Disease does not take; poison deals 25%'],
     capacity:    ['+10 magicka', 'Archmage\'s Vessel', 'Under a tenth, magicka returns to half, once a day'],
