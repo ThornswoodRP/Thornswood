@@ -1926,7 +1926,7 @@ const STAFF_DATA = {
           "warlock"
         ]
       },
-      "bossRef": "1f593:Skyrim.esm",
+      "bossRef": "d3beb:Skyrim.esm",
       "bosses": {
         "2": {
           "word": "a necromancer",
