@@ -572,7 +572,10 @@ one drops it from the queue.
   (`scripts/mods/OnBox.ps1`, THE LIMITED RUN).
 - The build is kept apart, in `C:\Thornswood-ContentBuilds\queue-<server>\<key>`,
   and goes on a draft of its own, `content-queue-<server>-<key>`, the
-  newest 8 kept. No release takes it: the merge release builds the merge
+  newest 8 kept. Two merges with the same inputs share one build: the box
+  answers the second ask with the build it keeps for that key, whose record
+  names the first merge, and the agent holds it to the key alone (#9629).
+  No release takes it: the merge release builds the merge
   again once it is on main, and it ignores the success of a queued ask.
 - Each queued ask is built, oldest first, and an ask for main never passes
   over one, since each merge group waits on its own commit. The newest ask

@@ -21,13 +21,13 @@ Every name, and how many names and veins the current build holds:
 | Malachite | Expert | 7 | 1, and a chance of one more |
 | Moonstone | Expert | 76 | 1, and a chance of one more |
 | Large Dwemer plate | Expert | 60 | 1, and a chance of one more |
-| Amethyst | Master | One place | 1, with no extra |
+| Amethyst | Master | One place | 1, with no extra; flawless one swing in five |
 | Diamond | Master | One place | 1, with no extra; flawless one swing in five |
 | Ebony | Master | One place | 1, with no extra |
-| Emerald | Master | One place | 1, with no extra |
+| Emerald | Master | One place | 1, with no extra; flawless one swing in five |
 | Garnet | Master | One place | 1, with no extra; flawless one swing in five |
-| Ruby | Master | One place | 1, with no extra |
-| Sapphire | Master | One place | 1, with no extra |
+| Ruby | Master | One place | 1, with no extra; flawless one swing in five |
+| Sapphire | Master | One place | 1, with no extra; flawless one swing in five |
 | Stalhrim | Master | One place | 1, with no extra |
 | Heart stone | Master | One place | 1, with no extra |
 
@@ -123,8 +123,10 @@ Garnet and diamond come from the gem geodes too (Patrick, 26 Oct,
 one of each in every shape the ruby geode has, and the ruby geodes
 Bethesda set in Fort Frostmoth and White Ridge Barrow, which stood
 shut because ruby is White Ridge Sanctum's, are now the garnet and
-the diamond geodes. A swing there gives the flawless gem one time in
-five and the plain gem the other four. The flawless one is still one
+the diamond geodes. A swing at any gem's place gives the flawless gem
+one time in five and the plain gem the other four (#9760: the
+jewellery recipes ask for flawless amethyst, emerald, ruby and
+sapphire, and nothing else makes them). The flawless one is still one
 of the place's draws. At the turn-in the trader takes the plain gems
 first, and a flawless one only when you drew fewer plain gems than it
 asks for.

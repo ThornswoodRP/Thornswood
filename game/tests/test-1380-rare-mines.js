@@ -618,13 +618,17 @@ if (ORES && qBlock2) {
   yes('a vein the server cannot place answers shut', svc.mineRare(s, 0x7fff, seamOf('Stalhrim')) === 'This place is shut.');
   svc.walkAway(s, 'stalhrim');
 
-  // ---------------------------------------------- the flawless roll (#4674) --
+  // ------------------------------------- the flawless roll (#4674, #9760) --
   // Done when: "a master Miner can mine garnets and diamonds from their own
   // geodes, with flawless as the rarer roll." One swing in five (a roll under
-  // 0.2) gives the flawless gem instead of the plain one.
-  const FLAWLESS = { Garnet: '68521:Skyrim.esm', Diamond: '6851f:Skyrim.esm' };
-  ['Garnet', 'Diamond'].forEach(function (gem) {
-    const cell = cellOfBuilding(gem === 'Garnet' ? 'Fort Frostmoth' : 'White Ridge Barrow');
+  // 0.2) gives the flawless gem instead of the plain one, at every gem's place
+  // (#9760: the jewellery recipes ask for the other four flawless gems).
+  const FLAWLESS = { Amethyst: '6851e:Skyrim.esm', Emerald: '68520:Skyrim.esm', Ruby: '68522:Skyrim.esm',
+    Sapphire: '68523:Skyrim.esm', Garnet: '68521:Skyrim.esm', Diamond: '6851f:Skyrim.esm' };
+  const GEM_PLACE = { Amethyst: 'Highpoint Tower', Emerald: 'Kolbjorn Barrow', Ruby: 'White Ridge Sanctum',
+    Sapphire: 'Highpoint Tower', Garnet: 'Fort Frostmoth', Diamond: 'White Ridge Barrow' };
+  Object.keys(FLAWLESS).forEach(function (gem) {
+    const cell = cellOfBuilding(GEM_PLACE[gem]);
     const opts = { gem: gem, traderRef: 9000 };
     const f = actor++;
     ranks[f + ':miner'] = 'master';
@@ -653,14 +657,15 @@ if (ORES && qBlock2) {
         inv[q + '|' + FLAWLESS[gem]] === 0 && inv[q + '|' + ore(gem)] === 0);
   });
   {
-    const r = actor++;
-    ranks[r + ':miner'] = 'master';
-    svc.offer(r, 'gem', { gem: 'Ruby', traderRef: 9000 });
+    // Ebony is no gem: no roll, the plain ore on every swing.
+    const e = actor++;
+    ranks[e + ':miner'] = 'master';
+    svc.offer(e, 'ebony', { traderRef: 9000 });
     rolls.push(0);
-    svc.mineRare(r, vein(cellOfBuilding('White Ridge Sanctum')), seamOf('Ruby'));
-    yes('a ruby never rolls flawless: only garnet and diamond have one', inv[r + '|' + ore('Ruby')] === 1 &&
-        Object.keys(inv).filter(function (k) { return k.indexOf(r + '|') === 0 && inv[k]; }).length === 1);
-    svc.walkAway(r, 'gem');
+    svc.mineRare(e, vein(cellOfBuilding('Raven Rock Mine')), seamOf('Ebony Ore'));
+    yes('an ebony swing never rolls flawless: only the six gems have one', inv[e + '|' + ore('Ebony Ore')] === 1 &&
+        Object.keys(inv).filter(function (k) { return k.indexOf(e + '|') === 0 && inv[k]; }).length === 1);
+    svc.walkAway(e, 'ebony');
   }
 }
 
