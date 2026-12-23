@@ -115,7 +115,8 @@ function Job([string]$wf, [string]$id) {
     return $body
 }
 function Code([string]$t) { return (($t -split "`n") | Where-Object { $_ -notmatch '^\s*#' }) -join "`n" }
-$wf = ([IO.File]::ReadAllText((Join-Path $Repo '.github/workflows/merge-release.yml')) -replace "`r`n", "`n")
+. (Join-Path $PSScriptRoot 'Merge-Release-Text.ps1')
+$wf = Get-MergeReleaseText
 $rel = Code (Job $wf 'release')
 $nam = Code (Job $wf 'name-content')
 Yes '5. the release job keeps the build with id kept' ($rel -match '(?s)- name: Keep what was taken\n        id: kept\n        uses: actions/upload-artifact@[0-9a-f]{40}.*?name: content-dev\n')

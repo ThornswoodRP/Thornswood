@@ -127,7 +127,7 @@ const TOOLS = {
     name: 'crude fishing pole',
     where: 'A woodwright makes them from firewood, leather strips and tundra cotton.',
     broken: 'A woodwright can make you another. The master pole does not take dragon bone.',
-    use: 'Press E on a salmon or a clam in the water to fish it. Plain water has nothing to catch.'
+    use: 'Press E on a set of fishing supplies by the water to cast.'
   },
   /*
     THE BENCH TRADES' TOOLS (#3162). Patrick's A on his report page, 22 October
@@ -1566,7 +1566,10 @@ const ORE_TIERS = [
   than falling through to the ordinary deposit, because a seam of twenty ebony
   at every vein in the province is the one thing the plan rules out.
 */
-const ORE_ONE_PLACE = ['Ebony Ore', 'Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Stalhrim', 'Heart Stone'];
+// Garnet and diamond (#4674) are the gem quest's too: their geodes are
+// Thornswood-Content.esp's, standing only in their one places.
+const ORE_ONE_PLACE = ['Ebony Ore', 'Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Garnet', 'Diamond', 'Stalhrim',
+  'Heart Stone'];
 let ORE_DESC_BY_NAME = null;
 
 /* The ore a name gives, read off the seam table once, so no form id is typed here. */

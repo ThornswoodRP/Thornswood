@@ -23,7 +23,7 @@ An item in this file is not found in the world and not made at a public bench. T
 | embassy | Not found in Skyrim. The embassy roll may craft it. |
 | thalmor | Not found. Someone on the Thalmor remnant roll may craft it. |
 
-Counts in this file: cut 2751, embassy 19, thalmor 10. Rows this pass left in the open book, or on a lock that is not a cut: 1201.
+Counts in this file: cut 2823, embassy 19, thalmor 10. Rows this pass left in the open book, or on a lock that is not a cut: 1147.
 
 The rules below sorted the recipe table once, before anything was cut. The recipe build (`scripts/dev/Build-RecipeTable.ps1`) reads [cut-items.json](../../game/data/cut-items.json), so the table it writes is already cut, and `scripts/dev/Write-CutItems.js` run on that table writes this page from the list it has instead of sorting the table again.
 
@@ -132,9 +132,9 @@ Not found. A person on the remnant roll may make them. Wearing them is still the
 
 Not found and not made. Held here so the reference can come back.
 
-2751 references.
+2823 references.
 
-### Aegisbane to Bado Gedhay Robes(Gray)
+### Aegisbane to Bado Gedhay Boots
 
 | Item | Id | Half | Why |
 | --- | --- | --- | --- |
@@ -175,6 +175,7 @@ Not found and not made. Held here so the reference can come back.
 | Alik'r Red Nomad Turban | `946:YokuWeapons.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Alik'r Red Nomad Turban | `94a:YokuWeapons.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Alik'r Warrior Garb | `54:cheddars_mashups.esl` | Haberdasher | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Alik'ri Fishing Rod | `e94:ccBGSSSE001-Fish.esm` | Woodwright | The fishing plugin's rod. Only Thornswood-Content.esp's three poles fish, and the plugin's rods stay out (Patrick, 21 December 2026, issue #9809). Not found and not made. |
 | Alinor Saber | `942332:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | An-Xileel War Bow | `d65:Immersive Weapons.esp` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Ancient Falmer Boots | `11cda:Dawnguard.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -187,14 +188,17 @@ Not found and not made. Held here so the reference can come back.
 | Ancient Nord Boots | `1731b:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Ancient Nord Boots | `f46cd:Skyrim.esm` | Platewright | The Ancient Nord burial set, found in the barrows and never made (Patrick, 26 October 2026, issue #4676). Not made. The reference stays here so it can come back for an event. |
 | Ancient Nord Bow | `108cff:Skyrim.esm` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Ancient Nord Dagger | `850dd:ccBGSSSE001-Fish.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Ancient Nord Gauntlets | `1731d:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Ancient Nord Gauntlets | `be:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Ancient Nord Gauntlets | `f46cf:Skyrim.esm` | Platewright | The Ancient Nord burial set, found in the barrows and never made (Patrick, 26 October 2026, issue #4676). Not made. The reference stays here so it can come back for an event. |
 | Ancient Nord Greatsword | `1082c7:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Ancient Nord Helmet | `1731e:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Ancient Nord Helmet | `f46d0:Skyrim.esm` | Platewright | The Ancient Nord burial set, found in the barrows and never made (Patrick, 26 October 2026, issue #4676). Not made. The reference stays here so it can come back for an event. |
+| Ancient Nord Mace | `850de:ccBGSSSE001-Fish.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Ancient Nord Sword | `1082c9:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Ancient Nord War Axe | `1082cb:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Ancient Nord Warhammer | `850df:ccBGSSSE001-Fish.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Ancient Shrouded Armor | `104db4:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Ancient Shrouded Boots | `104db3:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Ancient Shrouded Cowl | `104db6:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -218,6 +222,7 @@ Not found and not made. Held here so the reference can come back.
 | Apple Pie | `820:Gourmet.esp` | Confectioner | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
 | Apple Pie | `996:Gourmet.esp` | Confectioner | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
 | Apple Pie | `997:Gourmet.esp` | Confectioner | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
+| Argonian Fishing Rod | `e95:ccBGSSSE001-Fish.esm` | Woodwright | The fishing plugin's rod. Only Thornswood-Content.esp's three poles fish, and the plugin's rods stay out (Patrick, 21 December 2026, issue #9809). Not found and not made. |
 | Aries Ceremonial Greatsword | `9d65:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Arming Sword | `216d1:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Armor of the Old Gods | `109090:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -251,6 +256,11 @@ Not found and not made. Held here so the reference can come back.
 | Bado Gedhay Armlets | `90b:YokuWeapons.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Bado Gedhay Armlets | `90e:YokuWeapons.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Bado Gedhay Boots | `90a:YokuWeapons.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+
+### Bado Gedhay Boots to Chillrend
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Bado Gedhay Boots | `90f:YokuWeapons.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Bado Gedhay Helmet | `909:YokuWeapons.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Bado Gedhay Helmet | `90d:YokuWeapons.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
@@ -258,11 +268,6 @@ Not found and not made. Held here so the reference can come back.
 | Bado Gedhay Robes | `910:YokuWeapons.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Bado Gedhay Robes(Gray) | `919:YokuWeapons.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Bado Gedhay Robes(Gray) | `91d:YokuWeapons.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Bado Gedhay Robes(Green) to Chitin Heavy Armor
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Bado Gedhay Robes(Green) | `91a:YokuWeapons.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Bado Gedhay Robes(Green) | `91e:YokuWeapons.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Bado Gedhay Robes(Purple) | `91b:YokuWeapons.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
@@ -297,6 +302,7 @@ Not found and not made. Held here so the reference can come back.
 | Blade of Sacrifice | `1082fc:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Blade of Woe | `108c88:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Blade of Woe | `108c89:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Blade of Woe | `478d2:Immersive Weapons.esp` | Edgewright | Asks for a Human Heart, and no person's heart is taken here (Patrick, 22 December 2026, issue #9760). Not found and not made. The reference stays here so it can come back for an event. |
 | Blade of Woe | `478d3:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Blade of the Rourken | `63f44:SkyrimSewers.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Blades Armor | `10fb00:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -373,6 +379,11 @@ Not found and not made. Held here so the reference can come back.
 | Ceymallari | `14d65:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Chakram | `320d65:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Chillrend | `108ca9:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+
+### Chillrend to Daedric Lord Gauntlets
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Chillrend | `108caa:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Chillrend | `108cab:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Chillrend | `108cac:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -383,11 +394,6 @@ Not found and not made. Held here so the reference can come back.
 | Chitin Boots | `3a9d1:Dragonborn.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Chitin Bracers | `3a9d3:Dragonborn.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Chitin Heavy Armor | `3a9ce:Dragonborn.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Chitin Heavy Boots to Dawnguard Horned Helmet
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Chitin Heavy Boots | `3a9cd:Dragonborn.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Chitin Heavy Gauntlets | `3a9cf:Dragonborn.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Chitin Heavy Helmet | `3a9d0:Dragonborn.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -398,10 +404,40 @@ Not found and not made. Held here so the reference can come back.
 | College of Winterhold Cloak | `816:MoreCraftableEquipment_CloaksandCapes.esp` | Haberdasher | Duplicate row of College of Winterhold Cloak. One row stays. This reference is here if the second copy is wanted back. |
 | Colovian Composite Bow | `58d5:Immersive Weapons.esp` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Colovian Dark Composite Bow | `58d6:Immersive Weapons.esp` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Cooked Angelfish | `f91:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's campfire recipe of a fish its cooking pot recipe makes from the same things. Both are at the cooking pot here, so the dish is there once (issue #9902). |
+| Cooked Angler | `f94:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's campfire recipe of a fish its cooking pot recipe makes from the same things. Both are at the cooking pot here, so the dish is there once (issue #9902). |
+| Cooked Angler Larvae | `8bc:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's dish of Angler Larvae, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does. |
+| Cooked Angler Larvae | `f7c:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's dish of Angler Larvae, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does. |
+| Cooked Arctic Char | `f7d:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's campfire recipe of a fish its cooking pot recipe makes from the same things. Both are at the cooking pot here, so the dish is there once (issue #9902). |
+| Cooked Arctic Grayling | `8ad:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's dish of Arctic Grayling, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does. |
+| Cooked Arctic Grayling | `f7e:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's dish of Arctic Grayling, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does. |
 | Cooked Beef | `99b:Gourmet.esp` | Hearthcook | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
 | Cooked Boar Meat | `99d:Gourmet.esp` | Hearthcook | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
+| Cooked Brook Bass | `f82:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's campfire recipe of a fish its cooking pot recipe makes from the same things. Both are at the cooking pot here, so the dish is there once (issue #9902). |
+| Cooked Carp | `f84:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's campfire recipe of a fish its cooking pot recipe makes from the same things. Both are at the cooking pot here, so the dish is there once (issue #9902). |
+| Cooked Catfish | `f93:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's campfire recipe of a fish its cooking pot recipe makes from the same things. Both are at the cooking pot here, so the dish is there once (issue #9902). |
+| Cooked Cod | `f80:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's campfire recipe of a fish its cooking pot recipe makes from the same things. Both are at the cooking pot here, so the dish is there once (issue #9902). |
+| Cooked Direfish | `f92:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's campfire recipe of a fish its cooking pot recipe makes from the same things. Both are at the cooking pot here, so the dish is there once (issue #9902). |
 | Cooked Dog | `9a9:Gourmet.esp` | Hearthcook | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
+| Cooked Glass Catfish | `8b8:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's dish of Glass Catfish, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does. |
+| Cooked Glass Catfish | `f90:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's dish of Glass Catfish, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does. |
+| Cooked Glassfish | `f7f:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's campfire recipe of a fish its cooking pot recipe makes from the same things. Both are at the cooking pot here, so the dish is there once (issue #9902). |
+| Cooked Goldfish | `f8f:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's campfire recipe of a fish its cooking pot recipe makes from the same things. Both are at the cooking pot here, so the dish is there once (issue #9902). |
+| Cooked Juvenile Mudcrab | `f8e:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's campfire recipe of a fish its cooking pot recipe makes from the same things. Both are at the cooking pot here, so the dish is there once (issue #9902). |
+| Cooked Lyretail Anthias | `8ba:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's dish of Lyretail Anthias, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does. |
+| Cooked Lyretail Anthias | `f8d:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's dish of Lyretail Anthias, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does. |
+| Cooked Pearlfish | `f81:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's campfire recipe of a fish its cooking pot recipe makes from the same things. Both are at the cooking pot here, so the dish is there once (issue #9902). |
+| Cooked Pogfish | `8a8:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's dish of Pogfish, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does. |
+| Cooked Pogfish | `f87:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's dish of Pogfish, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does. |
+| Cooked Pygmy Sunfish | `8bb:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's dish of Pygmy Sunfish, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does. |
+| Cooked Pygmy Sunfish | `f8c:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's dish of Pygmy Sunfish, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does. |
+| Cooked Scorpion Fish | `8b3:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's dish of Scorpion Fish, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does. |
+| Cooked Scorpion Fish | `f83:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's dish of Scorpion Fish, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does. |
 | Cooked Skeever | `9ce:Gourmet.esp` | Hearthcook | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
+| Cooked Spadefish | `f8b:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's campfire recipe of a fish its cooking pot recipe makes from the same things. Both are at the cooking pot here, so the dish is there once (issue #9902). |
+| Cooked Tripod Spiderfish | `f88:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's campfire recipe of a fish its cooking pot recipe makes from the same things. Both are at the cooking pot here, so the dish is there once (issue #9902). |
+| Cooked Vampire Fish | `8a7:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's dish of Vampire Fish, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does. |
+| Cooked Vampire Fish | `f86:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's dish of Vampire Fish, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does. |
 | Corsair Armor | `814:YokuWeapons.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Corsair Armor | `84e:YokuWeapons.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Corsair Hood | `812:YokuWeapons.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -416,6 +452,9 @@ Not found and not made. Held here so the reference can come back.
 | Corundum Ingot | `2734a:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Corundum Ingot. One row stays. |
 | Corundum Ingot | `27358:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Corundum Ingot. One row stays. |
 | Corundum Ingot | `3ec84:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Corundum Ingot. One row stays. |
+| Crab Cakes | `f7b:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's dish of Crab Meat, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does. |
+| Crab Stew | `f79:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's dish of Crab Meat, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does. |
+| Creamy Crab Bisque | `f01:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's dish of Crab Meat, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does. |
 | Crimson Archer Boots | `230ff:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Crimson Archer Cuirass | `23100:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Crimson Archer Gloves | `23101:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -449,8 +488,8 @@ Not found and not made. Held here so the reference can come back.
 | Daedric Gauntlets | `eb0b6:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Daedric Greatsword | `db8c1:Skyrim.esm` | Edgewright | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
 | Daedric Greatsword | `eb860:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-| Daedric Halberd | `216b7:Immersive Weapons.esp` | Woodwright | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
-| Daedric Halberd | `5f528:Immersive Weapons.esp` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Daedric Halberd | `216b7:Immersive Weapons.esp` | Edgewright | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
+| Daedric Halberd | `5f528:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Daedric Helmet | `dd995:Skyrim.esm` | Platewright | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
 | Daedric Helmet | `eb0b7:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Daedric Katana | `b74704:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -463,6 +502,11 @@ Not found and not made. Held here so the reference can come back.
 | Daedric Lord Cuirass | `23941:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Daedric Lord Gauntlets | `2393f:Hothtrooper44_ArmorCompilation.esp` | Platewright | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
 | Daedric Lord Gauntlets | `23942:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+
+### Daedric Mace to Dragonbone Ebonsteel Claw Veiled Helm
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Daedric Mace | `db8c2:Skyrim.esm` | Edgewright | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
 | Daedric Mace | `eb861:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Daedric Nodachi | `b74700:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -508,11 +552,6 @@ Not found and not made. Held here so the reference can come back.
 | Dawnguard Hooded Helmet | `ba:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Dawnguard Hooded Helmet | `bb:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Dawnguard Horned Helmet | `1a6:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Dawnguard Hunter Armor to Dragonhide Light Robe
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Dawnguard Hunter Armor | `1a2:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Dawnguard Priest Hood | `162:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Dawnguard Priest Robe | `82:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -586,6 +625,11 @@ Not found and not made. Held here so the reference can come back.
 | Dragonbone Ebonsteel Claw Helm | `22014:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Dragonbone Ebonsteel Claw Veiled Helm | `22004:Hothtrooper44_ArmorCompilation.esp` | Platewright | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
 | Dragonbone Ebonsteel Claw Veiled Helm | `22015:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+
+### Dragonbone Ebonsteel Gauntlets to Dragonsteel Nodachi
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Dragonbone Ebonsteel Gauntlets | `21ff9:Hothtrooper44_ArmorCompilation.esp` | Platewright | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
 | Dragonbone Ebonsteel Gauntlets | `2200b:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Dragonbone Ebonsteel Grand Helm | `21ffd:Hothtrooper44_ArmorCompilation.esp` | Platewright | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
@@ -633,11 +677,6 @@ Not found and not made. Held here so the reference can come back.
 | Dragonhide Light Hood | `232a7:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Dragonhide Light Robe | `232a4:Hothtrooper44_ArmorCompilation.esp` | Platewright | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
 | Dragonhide Light Robe | `232a8:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Dragonhide Unarmored Boots to Dwarven Sword
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Dragonhide Unarmored Boots | `37311:Hothtrooper44_ArmorCompilation.esp` | Haberdasher | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
 | Dragonhide Unarmored Gauntlets | `37310:Hothtrooper44_ArmorCompilation.esp` | Haberdasher | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
 | Dragonhide Unarmored Hood | `3730f:Hothtrooper44_ArmorCompilation.esp` | Haberdasher | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
@@ -709,6 +748,11 @@ Not found and not made. Held here so the reference can come back.
 | Dragonsteel Mace | `998e:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Dragonsteel Nodachi | `7913:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Dragonsteel Nodachi | `7914:Immersive Weapons.esp` | Edgewright | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
+
+### Dragonsteel Saber to Ebony Ingot
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Dragonsteel Saber | `904:Immersive Weapons.esp` | Edgewright | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
 | Dragonsteel Saber | `912:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Dragonsteel Scythe | `b48f:Immersive Weapons.esp` | Edgewright | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
@@ -721,8 +765,8 @@ Not found and not made. Held here so the reference can come back.
 | Dragonsteel War Axe | `1909:Immersive Weapons.esp` | Edgewright | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
 | Dragonsteel Warhammer | `2901:Immersive Weapons.esp` | Edgewright | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
 | Dragonsteel Warhammer | `2903:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-| Dremora Halberd | `1219b:Immersive Weapons.esp` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-| Dremora Halberd | `216b6:Immersive Weapons.esp` | Woodwright | A name that does not fit here, left out when the rest of its plugin was put back (Patrick, 20 December 2026, issue #9569). Not found and not made. |
+| Dremora Halberd | `1219b:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Dremora Halberd | `216b6:Immersive Weapons.esp` | Edgewright | A name that does not fit here, left out when the rest of its plugin was put back (Patrick, 20 December 2026, issue #9569). Not found and not made. |
 | Dukaan | `250e5:Dragonborn.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Duke's Longsword | `7407:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Duke's Sword | `7410:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -734,6 +778,7 @@ Not found and not made. Held here so the reference can come back.
 | Dwarven Buckler | `21482:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Dwarven Crossbow | `17eaf:Dawnguard.esm` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Dwarven Dagger | `eb866:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Dwarven Fishing Rod | `ae5:ccBGSSSE001-Fish.esm` | Woodwright | The fishing plugin's rod. Only Thornswood-Content.esp's three poles fish, and the plugin's rods stay out (Patrick, 21 December 2026, issue #9809). Not found and not made. |
 | Dwarven Gauntlets | `eb1e3:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Dwarven Greatsword | `eb867:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Dwarven Helmet | `eb2be:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -758,11 +803,6 @@ Not found and not made. Held here so the reference can come back.
 | Dwarven Quarterstaff | `940d:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Dwarven Shield | `eb3c6:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Dwarven Sword | `eb869:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Dwarven War Axe to Einherjar Plate Light Boots
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Dwarven War Axe | `f46bb:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Dwarven Warhammer | `f46bf:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Eastern Dwemer Longsword | `b74710:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -831,6 +871,11 @@ Not found and not made. Held here so the reference can come back.
 | Ebony Ingot | `2735f:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Ebony Ingot. One row stays. |
 | Ebony Ingot | `2cef5:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Ebony Ingot. One row stays. |
 | Ebony Ingot | `2cef6:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Ebony Ingot. One row stays. |
+
+### Ebony Ingot to Fallen Companion Gauntlets
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Ebony Ingot | `3ec7e:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Ebony Ingot. One row stays. |
 | Ebony Ingot | `3ec81:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Ebony Ingot. One row stays. |
 | Ebony Ingot | `3ec87:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Ebony Ingot. One row stays. |
@@ -883,11 +928,6 @@ Not found and not made. Held here so the reference can come back.
 | Einherjar Plate Dark Gauntlets | `184f:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Einherjar Plate Dark Hood | `1852:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Einherjar Plate Light Boots | `184d:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Einherjar Plate Light Cuirass to Fur Shoes
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Einherjar Plate Light Cuirass | `1856:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Einherjar Plate Light Gauntlets | `1850:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Einherjar Plate Light Hood | `1853:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -954,6 +994,11 @@ Not found and not made. Held here so the reference can come back.
 | Fallen Companion Armor | `4d:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Fallen Companion Boots | `4c:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Fallen Companion Gauntlets | `4e:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+
+### Falmer Armor to Gold Ore
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Falmer Armor | `1730e:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Falmer Boots | `172e7:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Falmer Bow | `108d03:Skyrim.esm` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -971,11 +1016,13 @@ Not found and not made. Held here so the reference can come back.
 | Falmer Shield | `1731a:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Falmer Sword | `108ba2:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Falmer War Axe | `108ba3:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Fang of Haynekhtnamet | `8a1f9:ccBGSSSE001-Fish.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Felmod | `9f02c:ZIA_Complete Pack.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Firiniel's End | `108c8a:Skyrim.esm` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Fishing Pole - Crude | `1f24f:FishingInSkyrim.esp` | Woodwright | The fishing mod's pole. The fisher page plans Thornswood-Content.esp's three poles and says the fishing mod's rows are not the plan; only ours fish (TOOLS in the gamemode). Not found and not made (issue #1766). |
 | Fishing Pole - Fine | `2180d:FishingInSkyrim.esp` | Woodwright | The fishing mod's pole. The fisher page plans Thornswood-Content.esp's three poles and says the fishing mod's rows are not the plan; only ours fish (TOOLS in the gamemode). Not found and not made (issue #1766). |
 | Fishing Pole - Master | `1f252:FishingInSkyrim.esp` | Woodwright | The fishing mod's pole. The fisher page plans Thornswood-Content.esp's three poles and says the fishing mod's rows are not the plan; only ours fish (TOOLS in the gamemode). Not found and not made (issue #1766). It also asked for dragon bone, which is cut. |
+| Fishing Rod | `e96:ccBGSSSE001-Fish.esm` | Woodwright | The fishing plugin's rod. Only Thornswood-Content.esp's three poles fish, and the plugin's rods stay out (Patrick, 21 December 2026, issue #9809). Not found and not made. |
 | Fleur De Lys | `216de:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Forebears' Saber | `816:YokuWeapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Forebears' Saber | `84b:YokuWeapons.esp` | Edgewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
@@ -1008,11 +1055,6 @@ Not found and not made. Held here so the reference can come back.
 | Fur Gauntlets | `10e87b:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Fur Helmet | `10e86d:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Fur Shoes | `10e867:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Garlic Bread to Heavy Painted Kite Shield
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Garlic Bread | `a12:HearthFires.esm` | Hearthcook | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
 | Gauldur Blackblade | `1090de:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Gauldur Blackblade | `1090df:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1073,6 +1115,13 @@ Not found and not made. Held here so the reference can come back.
 | Goat Roast | `9b1:Gourmet.esp` | Hearthcook | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
 | Goat Stew | `9b2:Gourmet.esp` | Hearthcook | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
 | Gold Ingot | `2734f:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Gold Ingot. One row stays. |
+| Gold Ore | `2731b:Immersive Weapons.esp` |  | Breaks a weapon that stays craftable down into Gold Ore, which any Platewright could do at novice. Gold Ore comes from a gold seam (Patrick, 22 December 2026). Not made. |
+| Gold Ore | `42d58:Immersive Weapons.esp` |  | Breaks a weapon that stays craftable down into Gold Ore, which any Platewright could do at novice. Gold Ore comes from a gold seam (Patrick, 22 December 2026). Not made. |
+
+### Goldbrand to Heavy Spiked Round Shield
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Goldbrand | `6bf2:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Gourd Soup | `9b3:Gourmet.esp` | Hearthcook | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
 | Grand Staff of Vipers | `17768:Dragonborn.esm` | Bladebinder | Staff whose spell is not in the college book (ODN_Res_Poison4_Spell_ToxicCloud). Not found and not made. |
@@ -1133,11 +1182,6 @@ Not found and not made. Held here so the reference can come back.
 | Heavy Painted Kite Shield | `6301b:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Heavy Painted Kite Shield | `6301c:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Heavy Painted Kite Shield | `63027:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Heavy Painted Kite Shield to Heavy Target Shield
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Heavy Painted Kite Shield | `63028:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Heavy Painted Kite Shield | `63033:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Heavy Painted Kite Shield | `63034:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1196,6 +1240,11 @@ Not found and not made. Held here so the reference can come back.
 | Heavy Spiked Round Shield | `7edfb:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Heavy Spiked Round Shield | `7ee01:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Heavy Spiked Round Shield | `7ee07:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+
+### Heavy Spiked Round Shield to Hide Bracers
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Heavy Spiked Round Shield | `7ee0d:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Heavy Splinted Body Shield | `62ff6:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Heavy Splinted Body Shield | `7ed6a:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1258,11 +1307,6 @@ Not found and not made. Held here so the reference can come back.
 | Heavy Target Shield | `59167:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Heavy Target Shield | `59168:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Heavy Target Shield | `59169:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Heavy Target Shield to Imperial Heavy Shield
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Heavy Target Shield | `5916a:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Heavy Target Shield | `5916b:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Heavy Target Shield | `5916c:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1319,6 +1363,11 @@ Not found and not made. Held here so the reference can come back.
 | Hide Armor | `adbd5:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Hide Boots | `adbd4:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Hide Bracers | `adbd6:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+
+### Hide Buckler to Iron Greatsword
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Hide Buckler | `21485:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Hide Helmet | `adbd7:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Hide Shield | `10e94d:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1331,8 +1380,11 @@ Not found and not made. Held here so the reference can come back.
 | Hlardfen | `f21c:ZIA_Complete Pack.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Hollow Blade | `216e2:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Honed Ancient Nord Battleaxe | `1082c6:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Honed Ancient Nord Dagger | `8a1f0:ccBGSSSE001-Fish.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Honed Ancient Nord Greatsword | `1082c8:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Honed Ancient Nord Mace | `8a1f1:ccBGSSSE001-Fish.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Honed Ancient Nord Sword | `1082ca:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Honed Ancient Nord Warhammer | `8a1f2:ccBGSSSE001-Fish.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Honed Draugr War Axe | `1082cc:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Honed Falmer Double Axe | `3abd1:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Honed Nordic War Pick | `3a105:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1341,7 +1393,7 @@ Not found and not made. Held here so the reference can come back.
 | Honed Silver Longsword | `b74715:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Honed Silver Scimitar | `b7471b:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Honed Silver War Axe | `b74719:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-| Honed Steel Nordic Spear | `3abce:Immersive Weapons.esp` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Honed Steel Nordic Spear | `3abce:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Honey Nut Treat | `9b4:Gourmet.esp` | Confectioner | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
 | Honorblade of Whiterun | `40ea1:SkyrimSewers.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Hooded Steel Helmet | `12b:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1351,6 +1403,10 @@ Not found and not made. Held here so the reference can come back.
 | Horksbane | `3a9e3:Dragonborn.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Horse Haunch | `a09:Gourmet.esp` | Hearthcook | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
 | Hot Blood | `22c8c:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Hot Crab Stew | `f7a:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's dish of Crab Meat, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does. |
+| Hot Creamy Crab Bisque | `f0f:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's dish of Crab Meat, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does. |
+| Hot Potato Crab Chowder | `f0d:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's dish of Crab Meat, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does. |
+| Hot Roasted Tomato Crab Bisque | `f0e:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's dish of Crab Meat, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does. |
 | Housecarl's Greatsword | `216e9:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Hunter Armor | `388d:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Hunter Boots | `388a:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1383,11 +1439,6 @@ Not found and not made. Held here so the reference can come back.
 | Imperial General's Helmet | `187a:DIS_Heavy_Legion.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Imperial General's Shield | `1870:DIS_Heavy_Legion.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Imperial Heavy Shield | `eb7f3:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Imperial Helmet to Lifida Armor
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Imperial Helmet | `eb7f2:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Imperial Helmet Medium | `5940:DIS_Heavy_Legion.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Imperial Helmet Medium | `5941:DIS_Heavy_Legion.esp` | Platewright | Extra Imperial shape beyond one heavy set and one light set. Not found and not made. |
@@ -1421,6 +1472,9 @@ Not found and not made. Held here so the reference can come back.
 | Improved Bonemold Helmet | `3ab30:Dragonborn.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Improved Bonemold Shield | `3ab2c:Dragonborn.esm` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Improved Bonemold Shield | `3ab31:Dragonborn.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Irkngthand War Axe | `850d7:ccBGSSSE001-Fish.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Irkngthand War Axe of Fire | `b97:ccBGSSSE001-Fish.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Irkngthand War Axe of Freezing | `4d05f:ccBGSSSE001-Fish.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Iron Armor | `85dc5:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Iron Battleaxe | `adb79:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Iron Boots | `adb89:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1432,8 +1486,13 @@ Not found and not made. Held here so the reference can come back.
 | Iron Fur Gauntlets | `86:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Iron Gauntlets | `adb92:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Iron Greatsword | `adb7f:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+
+### Iron Helmet to Light Painted Round Shield
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Iron Helmet | `adb93:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-| Iron Hunter's Spear | `22f1:Immersive Weapons.esp` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Iron Hunter's Spear | `22f1:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Iron Ingot | `18cb0:Dragonborn.esm` |  | Duplicate smelt or tan row for Iron Ingot. One row stays. |
 | Iron Ingot | `272c4:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Iron Ingot. One row stays. |
 | Iron Ingot | `272c7:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Iron Ingot. One row stays. |
@@ -1508,11 +1567,6 @@ Not found and not made. Held here so the reference can come back.
 | Leather Helmet | `adbd3:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Lifida Armor | `88c:YokuWeapons.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Lifida Armor | `88d:YokuWeapons.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Light Jorrvaskr Shield to Light Splinted Round Shield
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Light Jorrvaskr Shield | `590db:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Light Jorrvaskr Shield | `5d7a8:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Light Jorrvaskr Shield | `5d7aa:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1555,6 +1609,11 @@ Not found and not made. Held here so the reference can come back.
 | Light Painted Round Shield | `7edde:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Light Painted Round Shield | `7ede4:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Light Painted Round Shield | `7edea:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+
+### Light Painted Round Shield to Light Target Shield
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Light Painted Round Shield | `7edf0:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Light Painted Round Shield | `7edf6:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Light Painted Round Shield | `7edfc:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1633,11 +1692,6 @@ Not found and not made. Held here so the reference can come back.
 | Light Splinted Round Shield | `7edd4:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Light Splinted Round Shield | `7edda:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Light Splinted Round Shield | `7ede0:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Light Splinted Round Shield to Masque of Clavicus Vile
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Light Splinted Round Shield | `7ede6:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Light Splinted Round Shield | `7edec:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Light Splinted Round Shield | `7edf2:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1678,6 +1732,11 @@ Not found and not made. Held here so the reference can come back.
 | Light Target Shield | `62a79:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Light Target Shield | `62a7a:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Light Target Shield | `62a7b:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+
+### Light Target Shield to Mournbringer
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Light Target Shield | `62a7c:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Light Target Shield | `62a7d:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Light Target Shield | `62a7e:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1758,11 +1817,6 @@ Not found and not made. Held here so the reference can come back.
 | Masque of Clavicus Vile | `37669:ZIA_Complete Pack.esp` | Platewright | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
 | Masque of Clavicus Vile | `3766a:ZIA_Complete Pack.esp` | Platewright | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
 | Masque of Clavicus Vile | `3766b:ZIA_Complete Pack.esp` | Platewright | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Masque of Clavicus Vile to Oiled Mail Hauberk
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Masque of Clavicus Vile | `3766c:ZIA_Complete Pack.esp` | Platewright | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
 | Masque of Clavicus Vile | `3766d:ZIA_Complete Pack.esp` | Platewright | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
 | Masque of Clavicus Vile | `3766e:ZIA_Complete Pack.esp` | Platewright | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1801,6 +1855,11 @@ Not found and not made. Held here so the reference can come back.
 | Morag Tong Hood | `3a32c:Dragonborn.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Morokei | `109107:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Mournbringer | `40ea0:SkyrimSewers.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+
+### Mushroom Stew to Orcish Helmet
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Mushroom Stew | `9c3:Gourmet.esp` | Hearthcook | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
 | Mzual | `9481:ZIA_Complete Pack.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | N'Toussain | `8a6:YokuWeapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1840,14 +1899,20 @@ Not found and not made. Held here so the reference can come back.
 | Nord Hero Battleaxe | `f46c8:Skyrim.esm` | Edgewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Nord Hero Bow | `108cfd:Skyrim.esm` | Woodwright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Nord Hero Bow | `e4a:Skyrim.esm` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Nord Hero Dagger | `8a1f3:ccBGSSSE001-Fish.esm` | Edgewright | Asks for Ancient Nord Dagger, which this file cuts, so nobody could make it. Not found and not made. The reference stays here so it can come back for an event. |
+| Nord Hero Dagger | `8a1f6:ccBGSSSE001-Fish.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Nord Hero Double Axe | `441027:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Nord Hero Greatsword | `e4b:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Nord Hero Greatsword | `f46c9:Skyrim.esm` | Edgewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Nord Hero Helmet | `192:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Nord Hero Mace | `8a1f4:ccBGSSSE001-Fish.esm` | Edgewright | Asks for Ancient Nord Mace, which this file cuts, so nobody could make it. Not found and not made. The reference stays here so it can come back for an event. |
+| Nord Hero Mace | `8a1f7:ccBGSSSE001-Fish.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Nord Hero Sword | `e4c:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Nord Hero Sword | `f46ca:Skyrim.esm` | Edgewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Nord Hero War Axe | `e4d:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Nord Hero War Axe | `f46cb:Skyrim.esm` | Edgewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
+| Nord Hero Warhammer | `8a1f5:ccBGSSSE001-Fish.esm` | Edgewright | Asks for Ancient Nord Warhammer, which this file cuts, so nobody could make it. Not found and not made. The reference stays here so it can come back for an event. |
+| Nord Hero Warhammer | `8a1f8:ccBGSSSE001-Fish.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Nord Light Spectacle Helmet | `3ee2:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Nord Mail Hauberk | `3edc:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Nord Mail Heavy Boots | `3edb:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1883,11 +1948,6 @@ Not found and not made. Held here so the reference can come back.
 | Notched Pickaxe | `10910c:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Officer's Sword | `12ff:DIS_Heavy_Legion.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Oiled Mail Hauberk | `33bd:CommonClothes.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Oiled Mail and Hide Armor to Penitus Oculatus Bracers
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Oiled Mail and Hide Armor | `1d5ba:CommonClothes.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Oiled Mail and Jacket | `33be:CommonClothes.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Okin | `10910b:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1909,7 +1969,7 @@ Not found and not made. Held here so the reference can come back.
 | Orcish Boots | `eb7f8:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Orcish Bow | `108d06:Skyrim.esm` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Orcish Buckler | `21488:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-| Orcish Crippler Spear | `2858:Immersive Weapons.esp` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Orcish Crippler Spear | `2858:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Orcish Dagger | `f46a4:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Orcish Executor Armor | `1ad:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Orcish Executor Boots | `1ae:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1918,6 +1978,11 @@ Not found and not made. Held here so the reference can come back.
 | Orcish Gauntlets | `eb7fb:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Orcish Greatsword | `f46a5:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Orcish Helmet | `eb800:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+
+### Orcish Longsword to Quicksilver Ingot
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Orcish Longsword | `b74713:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Orcish Mace | `f46a6:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Orcish Masked Helmet | `21f80:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2008,11 +2073,6 @@ Not found and not made. Held here so the reference can come back.
 | Penitus Oculatus Armor | `10fb05:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Penitus Oculatus Boots | `10fb04:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Penitus Oculatus Bracers | `10fb06:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Penitus Oculatus Helmet to Riekling Bandit Fur Armor Sleeves
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Penitus Oculatus Helmet | `10fb07:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Penitus Oculatus Shield | `1872:DIS_Heavy_Legion.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Penitus Oculatus Sword | `12fe:DIS_Heavy_Legion.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2023,6 +2083,7 @@ Not found and not made. Held here so the reference can come back.
 | Poacher's Axe | `109418:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Pokeblade | `216ef:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Potato Bread | `9c9:Gourmet.esp` | Hearthcook | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
+| Potato Crab Chowder | `f05:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's dish of Crab Meat, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does. |
 | Potato Soup | `9ca:Gourmet.esp` | Hearthcook | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
 | Predator's Grace | `1090f0:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Primitive Nord Heavy Boots | `5a4d:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2040,6 +2101,11 @@ Not found and not made. Held here so the reference can come back.
 | Quicksilver Ingot | `272d0:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Quicksilver Ingot. One row stays. |
 | Quicksilver Ingot | `272da:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Quicksilver Ingot. One row stays. |
 | Quicksilver Ingot | `272ed:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Quicksilver Ingot. One row stays. |
+
+### Quicksilver Ingot to Riekling Chief Fur Cloak
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Quicksilver Ingot | `2730d:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Quicksilver Ingot. One row stays. |
 | Quicksilver Ingot | `27310:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Quicksilver Ingot. One row stays. |
 | Quicksilver Ingot | `27349:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Quicksilver Ingot. One row stays. |
@@ -2133,11 +2199,6 @@ Not found and not made. Held here so the reference can come back.
 | Riekling Bandages Arms | `bfedb:Playable Rieklings.esp` | Haberdasher | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
 | Riekling Bandages Head | `bfeed:Playable Rieklings.esp` | Haberdasher | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
 | Riekling Bandit Fur Armor Sleeves | `bff32:Playable Rieklings.esp` | Platewright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
-
-### Riekling Bandit Fur Armor Sleeves to Riekling Imperial Light Armor
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Riekling Bandit Fur Armor Sleeves | `bff33:Playable Rieklings.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Riekling Bandit Fur Armour, Sleeveless | `6cc02:Playable Rieklings.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Riekling Bandit Fur Armour, Sleeveless | `bfe6d:Playable Rieklings.esp` | Platewright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
@@ -2163,6 +2224,11 @@ Not found and not made. Held here so the reference can come back.
 | Riekling Chief Fur Armour | `19fa4:Playable Rieklings.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Riekling Chief Fur Cloak | `23a0b:Playable Rieklings.esp` | Haberdasher | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Riekling Chief Fur Cloak | `659f:Playable Rieklings.esp` | Haberdasher | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
+
+### Riekling Chief Fur Iron Armour to Riekling LoinCloth 2a
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Riekling Chief Fur Iron Armour | `19fa5:Playable Rieklings.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Riekling Chief Grassless Helmet | `19f9e:Playable Rieklings.esp` | Platewright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
 | Riekling Chief Grassless Helmet | `19fb1:Playable Rieklings.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2258,11 +2324,6 @@ Not found and not made. Held here so the reference can come back.
 | Riekling Imperial Bracers | `bfe85:Playable Rieklings.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Riekling Imperial Light Armor | `bfe86:Playable Rieklings.esp` | Platewright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
 | Riekling Imperial Light Armor | `bfe87:Playable Rieklings.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Riekling Imperial Light Bracers to Ritual Helm of Boethiah
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Riekling Imperial Light Bracers | `bfe88:Playable Rieklings.esp` | Platewright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
 | Riekling Imperial Light Bracers | `bfe89:Playable Rieklings.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Riekling Imperial Steel Gauntlets | `bfea4:Playable Rieklings.esp` | Platewright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
@@ -2286,6 +2347,11 @@ Not found and not made. Held here so the reference can come back.
 | Riekling LoinCloth 2 | `19f94:Playable Rieklings.esp` | Platewright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
 | Riekling LoinCloth 2 | `19fa2:Playable Rieklings.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Riekling LoinCloth 2a | `babbd:Playable Rieklings.esp` | Platewright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
+
+### Riekling LoinCloth 2a to Robed Plate Armor
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Riekling LoinCloth 2a | `babbf:Playable Rieklings.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Riekling Long Spear | `40e0a:Playable Rieklings.esp` | Woodwright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
 | Riekling Long Spear | `40e0b:Playable Rieklings.esp` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2383,16 +2449,12 @@ Not found and not made. Held here so the reference can come back.
 | Ritual Gauntlets of Boethiah | `21f9a:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Ritual Helm of Boethiah | `21f95:Hothtrooper44_ArmorCompilation.esp` | Platewright | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
 | Ritual Helm of Boethiah | `21f9b:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Ritual Mask of Boethiah to Skaal Gloves
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Ritual Mask of Boethiah | `21f96:Hothtrooper44_ArmorCompilation.esp` | Haberdasher | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
 | Ritual Shroud of Boethiah | `21f97:Hothtrooper44_ArmorCompilation.esp` | Haberdasher | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
 | Roasted Carrots | `9a5:Gourmet.esp` | Hearthcook | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
 | Roasted Glowing Mushroom | `9c2:Gourmet.esp` | Hearthcook | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
 | Roasted Mushrooms | `9c0:Gourmet.esp` | Hearthcook | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
+| Roasted Tomato Crab Bisque | `f03:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's dish of Crab Meat, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does. |
 | Roasted Wild Mushrooms | `9c1:Gourmet.esp` | Hearthcook | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
 | Roasted Yams | `999:Gourmet.esp` | Hearthcook | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
 | Robed Iron Armor | `33b7:CommonClothes.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2408,6 +2470,11 @@ Not found and not made. Held here so the reference can come back.
 | Robed Iron Armor | `d8:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Robed Plate Armor | `187:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Robed Plate Armor | `188:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+
+### Robed Plate Armor to Snow Bear Bracers
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Robed Plate Armor | `189:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Robed Plate Armor | `18a:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Robed Plate Armor | `18b:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2428,6 +2495,7 @@ Not found and not made. Held here so the reference can come back.
 | Ruby Gemstone Bow | `2acf:Immersive Weapons.esp` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Rueful Axe | `478eb:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Salmon Steak | `9cd:Gourmet.esp` | Hearthcook | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
+| Salmon Steak | `f8a:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's campfire recipe of a fish its cooking pot recipe makes from the same things. Both are at the cooking pot here, so the dish is there once (issue #9902). |
 | Sapphire | `46dfa:Immersive Weapons.esp` |  | Breaks down a weapon this file cuts, so its input is never found or made, and it would hand any Platewright Gold Ore or a gem at novice. Not found and not made. |
 | Sapphire Gemstone Bow | `2acd:Immersive Weapons.esp` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Savior's Hide | `108ff6:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2465,6 +2533,7 @@ Not found and not made. Held here so the reference can come back.
 | Shardslayer | `40ea2:SkyrimSewers.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Shellbug Helmet | `12f58:Dawnguard.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Shellbug Helmet | `145c2:Dawnguard.esm` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
+| Shield of Sithis | `2147d:Hothtrooper44_ArmorCompilation.esp` | Platewright | Asks for a Human Heart, and no person's heart is taken here (Patrick, 22 December 2026, issue #9760). Not found and not made. The reference stays here so it can come back for an event. |
 | Shield of Sithis | `2148d:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Shield of Ysgramor | `2148f:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Shield of Ysgramor | `460ec:ZIA_Complete Pack.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2500,19 +2569,17 @@ Not found and not made. Held here so the reference can come back.
 | Silver Wakizashi | `b7471c:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Silver War Axe | `c74732:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Silverwind | `947b:ZIA_Complete Pack.esp` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Sithis Buckler | `21479:Hothtrooper44_ArmorCompilation.esp` | Platewright | Asks for a Human Heart, and no person's heart is taken here (Patrick, 22 December 2026, issue #9760). Not found and not made. The reference stays here so it can come back for an event. |
 | Sithis Buckler | `21489:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Sithis's Blade | `272fc:Immersive Weapons.esp` | Edgewright | Asks for a Human Heart, and no person's heart is taken here (Patrick, 22 December 2026, issue #9760). Not found and not made. The reference stays here so it can come back for an event. |
 | Sithis's Blade | `272fe:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Sithis's Razor | `272fd:Immersive Weapons.esp` | Edgewright | Asks for a Human Heart, and no person's heart is taken here (Patrick, 22 December 2026, issue #9760). Not found and not made. The reference stays here so it can come back for an event. |
 | Sithis's Razor | `272ff:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Sixth House Bell Hammer | `37364:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Sixth House Bell Hammer | `38b75:Immersive Weapons.esp` | Edgewright | Asks for Dragon Bone, which this file cuts, so nobody could make it. Not found and not made. The reference stays here so it can come back for an event. |
 | Skaal Boots | `904:MoreCraftableEquipment.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Skaal Coat | `905:MoreCraftableEquipment.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Skaal Gloves | `906:MoreCraftableEquipment.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Skaal Hat to Staff of the Seidkona
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Skaal Hat | `907:MoreCraftableEquipment.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Skull Double Axe | `44101d:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Skyforge Steel Battleaxe | `f5e:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2521,9 +2588,16 @@ Not found and not made. Held here so the reference can come back.
 | Skyforge Steel Sword | `f60:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Skyforge Steel War Axe | `f61:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Slaughterfish Steak | `9cf:Gourmet.esp` | Hearthcook | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
+| Slaughterfish Steak | `f26:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's dish of Slaughterfish, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does. |
+| Slaughterfish Steak | `f89:ccBGSSSE001-Fish.esm` | Hearthcook | The fishing plugin's dish of Slaughterfish, which nothing here gives: no fishing spot, no water and no animal (issue #9902). Not made until something does. |
 | Snow Bear Armor | `2333f:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Snow Bear Boots | `2333e:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Snow Bear Bracers | `23340:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+
+### Snow Bear Helmet to Stalhrim Dagger
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Snow Bear Helmet | `23341:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Snow Bear Shield | `23342:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Snowberry Crostata | `9d0:Gourmet.esp` | Confectioner | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
@@ -2633,11 +2707,6 @@ Not found and not made. Held here so the reference can come back.
 | Staff of the Minor Daedra | `2a8168:Odin - Skyrim Magic Overhaul.esp` | Bladebinder | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
 | Staff of the Oathbound | `d1e9c:Apocalypse - Magic of Skyrim.esp` | Bladebinder | Staff whose spell is not in the college book (WB_Con_Ghost4_Spell_OathboundGuardian). Not found and not made. |
 | Staff of the Seidkona | `10983d:Apocalypse - Magic of Skyrim.esp` | Bladebinder | Staff whose spell is not in the college book (WB_Ill_Simulacrum4_Spell_Seidstone). Not found and not made. |
-
-### Staff of the Silent to Studded Armor
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Staff of the Silent | `d1e80:Apocalypse - Magic of Skyrim.esp` | Bladebinder | Staff whose spell is not in the college book (WB_Ill_Antimage2_Spell_CurseOfTheSilent). Not found and not made. |
 | Staff of the Sun | `bae30:Odin - Skyrim Magic Overhaul.esp` | Bladebinder | Staff whose spell is not in the college book (ODN_Res_Sun3_Spell_VampiresBane). Not found and not made. |
 | Staff of the Xivilai Lord | `d1e73:Apocalypse - Magic of Skyrim.esp` | Bladebinder | Staff whose spell is not in the college book (WB_Con_Xivilai4_Spell_ConjureXivilaiLord_NPC). Not found and not made. |
@@ -2647,6 +2716,11 @@ Not found and not made. Held here so the reference can come back.
 | Stalhrim Boots | `38ea3:Dragonborn.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Stalhrim Bow | `3a9c6:Dragonborn.esm` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Stalhrim Dagger | `3a9c7:Dragonborn.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+
+### Stalhrim Gauntlets to Tapered Wooden Battle Staff
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Stalhrim Gauntlets | `38ea5:Dragonborn.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Stalhrim Greatsword | `3a9c8:Dragonborn.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Stalhrim Helmet | `38ea6:Dragonborn.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2722,7 +2796,7 @@ Not found and not made. Held here so the reference can come back.
 | Steel Nodachi | `b7471e:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Steel Nordic Gauntlets | `dd976:Skyrim.esm` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Steel Nordic Gauntlets | `eb854:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-| Steel Nordic Spear | `22f2:Immersive Weapons.esp` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Steel Nordic Spear | `22f2:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Steel Plate Armor | `eb857:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Steel Plate Boots | `eb856:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Steel Plate Gauntlets | `eb858:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2758,11 +2832,6 @@ Not found and not made. Held here so the reference can come back.
 | Stormlord Helmet | `6a9fa:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Stros M'Kai Scimitar | `94289d:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Studded Armor | `dc9f4:Skyrim.esm` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
-
-### Studded Armor to Valdr's Lucky Dagger
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Studded Armor | `eb85c:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Summerset Shadows Armor | `10e87e:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Summerset Shadows Boots | `10e87d:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2770,6 +2839,11 @@ Not found and not made. Held here so the reference can come back.
 | SummersetShadowsHood | `10e880:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Sweet Roll | `9d2:Gourmet.esp` | Confectioner | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
 | Tapered Wooden Battle Staff | `b74728:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+
+### Targe of the Blooded to Vampire Battlelord
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Targe of the Blooded | `109415:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Tawagiz Armor | `8d2:YokuWeapons.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Tawagiz Armor | `8d5:YokuWeapons.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2883,16 +2957,16 @@ Not found and not made. Held here so the reference can come back.
 | Vagabond Leather Boots | `de7:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Vagabond Leather Bracers | `dea:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Valdr's Lucky Dagger | `1090ee:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Valenwood War Bow to Zephyr
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Valenwood War Bow | `2ad3:Immersive Weapons.esp` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Vampire Armor | `e8f1:Dawnguard.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Vampire Armor | `e8f2:Dawnguard.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Vampire Armor | `e8f3:Dawnguard.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Vampire Battlelord | `15d:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+
+### Vampire Battlemaster to Zephyr
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Vampire Battlemaster | `c:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Vampire Battlemaster Boots | `26:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Vampire Boots | `11cf9:Dawnguard.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2921,8 +2995,8 @@ Not found and not made. Held here so the reference can come back.
 | Vvardenfell Glass Helmet | `23346:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Vvardenfell Glass Shield | `23347:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Wabba Jackhammer | `3951:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-| Wabba Jaxe | `3950:Immersive Weapons.esp` | Woodwright | A name that does not fit here, left out when the rest of its plugin was put back (Patrick, 20 December 2026, issue #9569). Not found and not made. |
-| Wabba Jaxe | `3952:Immersive Weapons.esp` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Wabba Jaxe | `3950:Immersive Weapons.esp` | Edgewright | A name that does not fit here, left out when the rest of its plugin was put back (Patrick, 20 December 2026, issue #9569). Not found and not made. |
+| Wabba Jaxe | `3952:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Wamsu Bone Armor | `8a:cheddars_mashups.esl` | Platewright | Asks for Dragon Bone, which this file cuts, so nobody could make it. Not found and not made. The reference stays here so it can come back for an event. |
 | Wamsu Bone Armor | `8b:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Warchief Heavy Battlecrown | `df4:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2935,7 +3009,7 @@ Not found and not made. Held here so the reference can come back.
 | Warchief Light Grips | `dfb:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Warchief Light Headdress | `dfd:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Warchief Light Stompers | `dff:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-| Warchief's Might | `3954:Immersive Weapons.esp` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Warchief's Might | `3954:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Werewolf's Bane | `36:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Werewolf's Bane Gloves | `34:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | White Mammoth Recurve Bow | `4e8c:Immersive Weapons.esp` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2954,10 +3028,13 @@ Not found and not made. Held here so the reference can come back.
 | Wild Hunt Heavy Gauntlets | `23930:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Wild Hunt Heavy Helm | `23911:Hothtrooper44_ArmorCompilation.esp` | Platewright | Asks for Dragon Bone, which this file cuts, so nobody could make it. Not found and not made. The reference stays here so it can come back for an event. |
 | Wild Hunt Heavy Helm | `2392e:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Wild Hunt Light Boots | `23914:Hothtrooper44_ArmorCompilation.esp` | Platewright | Asks for Dragon Scales, and no dragon is in the world to give them (Patrick, 22 December 2026, issue #9760). Not found and not made. The reference stays here so it can come back for an event. |
 | Wild Hunt Light Boots | `23931:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Wild Hunt Light Cuirass | `23915:Hothtrooper44_ArmorCompilation.esp` | Platewright | Asks for Dragon Bone, which this file cuts, so nobody could make it. Not found and not made. The reference stays here so it can come back for an event. |
 | Wild Hunt Light Cuirass | `23932:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Wild Hunt Light Gauntlets | `23916:Hothtrooper44_ArmorCompilation.esp` | Platewright | Asks for Dragon Scales, and no dragon is in the world to give them (Patrick, 22 December 2026, issue #9760). Not found and not made. The reference stays here so it can come back for an event. |
 | Wild Hunt Light Gauntlets | `23933:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Wild Hunt Light Hood | `23917:Hothtrooper44_ArmorCompilation.esp` | Platewright | Asks for Dragon Scales, and no dragon is in the world to give them (Patrick, 22 December 2026, issue #9760). Not found and not made. The reference stays here so it can come back for an event. |
 | Wild Hunt Light Hood | `23934:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Wild Mushroom Stew | `9c4:Gourmet.esp` | Hearthcook | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
 | Windhelm Guard's Shield | `10fb18:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |

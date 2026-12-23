@@ -34,7 +34,8 @@
        refuses a weaker one, run here against a stand-in ssh.
     3. The same for the other languages: no .py, .js, .sh, .cmd or workflow
        file turns it off.
-    4. vps.json pins the box's host keys as SHA256 fingerprints and carries
+    4. vps.json pins the box's host keys as SHA256 fingerprints, carries the
+       public key of each and of nothing else beside them (#9789), and
        nothing that looks like a private key.
     5. Setup-SshKey.ps1 writes StrictHostKeyChecking yes into the ssh config
        Host block and writes known_hosts only through Add-ThornswoodKnownHost.
@@ -42,7 +43,12 @@
        against throwaway keys made here and a stand-in ssh-keyscan: a pinned
        key is written, a key that is not pinned is refused with nothing
        written, and a known_hosts that already holds a wrong key is refused.
-       Never connects to anything.
+       And with the box's own pins it writes the box's keys from vps.json and
+       never asks the machine (#9789): asking opened six connections that
+       logged in on none, and three box runs asking at once made sshd turn
+       every login on the box away for a quarter of a minute. A pin whose key
+       vps.json does not carry, a new box's, is still asked for. Never
+       connects to anything.
 #>
 [CmdletBinding()]
 param()
@@ -235,7 +241,15 @@ $j = $raw | ConvertFrom-Json
 $pins = @(@($j.hostKeys) | Where-Object { $_ })
 Yes "vps.json pins the box's host keys ($($pins.Count))" ($pins.Count -ge 1)
 Yes '  each one a SHA256 fingerprint, nothing else' (@($pins | Where-Object { [string]$_ -notmatch '^SHA256:[A-Za-z0-9+/]{43}$' }).Count -eq 0)
-Yes '  and no key material beside them' ($raw -notmatch '(?i)PRIVATE KEY|BEGIN OPENSSH|ssh-ed25519 AAAA|ssh-rsa AAAA|ecdsa-sha2')
+Yes '  and nothing of a private key' ($raw -notmatch '(?i)PRIVATE KEY|BEGIN OPENSSH')
+$keyLines = @(@($j.hostKeyLines) | Where-Object { $_ })
+$linePins = @($keyLines | ForEach-Object {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    'SHA256:' + [Convert]::ToBase64String($sha.ComputeHash([Convert]::FromBase64String(([string]$_ -split ' ')[1]))).TrimEnd('=')
+})
+Yes "  and beside them the public key of each, and of nothing else ($($keyLines.Count))" (
+    @($keyLines | Where-Object { [string]$_ -cnotmatch '^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp256) AAAA[A-Za-z0-9+/]+={0,2}$' }).Count -eq 0 -and
+    (@($linePins | Sort-Object) -join ' ') -ceq (@($pins | Sort-Object) -join ' '))
 
 # ---- 5: the setup step --------------------------------------------------------------------
 $setup = [IO.File]::ReadAllText((Join-Path $repo 'scripts\vps\Setup-SshKey.ps1'))
@@ -273,7 +287,8 @@ if (-not $keygen) {
         Yes 'a key line gives its SHA256 fingerprint' ($boxFp -match '^SHA256:' -and $impFp -match '^SHA256:' -and $boxFp -ne $impFp)
 
         $global:ThornswoodScanAnswer = @()
-        function global:ssh-keyscan { $global:ThornswoodScanAnswer }
+        $global:ThornswoodScanAsked = 0
+        function global:ssh-keyscan { $global:ThornswoodScanAsked++; $global:ThornswoodScanAnswer }
         $kh = Join-Path $tmp 'known_hosts'
 
         Yes 'nothing held yet reads as none' ((Test-ThornswoodKnownHost -Address '203.0.113.9' -KnownHosts $kh -Pinned @($boxFp)).Status -eq 'none')
@@ -304,10 +319,35 @@ if (-not $keygen) {
 
         $real = @(Get-ThornswoodVpsHostKeys)
         Yes 'Vps.ps1 reads the pin out of vps.json' ($real.Count -eq $pins.Count -and $real[0] -eq [string]$pins[0])
+
+        # ---- the box's own keys, without asking the box (#9789) ----
+        $global:ThornswoodScanAnswer = @($keys['impostor'])
+        $global:ThornswoodScanAsked = 0
+        $kh = Join-Path $tmp 'box-run'
+        $n = Add-ThornswoodKnownHost -Address '127.0.0.1' -KnownHosts $kh -Pinned $pins
+        $want = @($keyLines | ForEach-Object { '127.0.0.1 ' + $_ })
+        Yes 'the box''s own keys are written from vps.json' ($n -eq $keyLines.Count -and ([IO.File]::ReadAllText($kh)).Trim() -ceq ($want -join "`n"))
+        Yes '  and the box is not asked for them (#9789)' ($global:ThornswoodScanAsked -eq 0)
+        Yes '  and they read as trusted' ((Test-ThornswoodKnownHost -Address '127.0.0.1' -KnownHosts $kh -Pinned $pins).Status -eq 'trusted')
+
+        # A move pins the new box beside the old one. The old one's keys
+        # alone would have ssh refuse the new box, so the machine is asked.
+        $global:ThornswoodScanAnswer = @($keys['box'])
+        $kh = Join-Path $tmp 'new-box'
+        $n = Add-ThornswoodKnownHost -Address '203.0.113.9' -KnownHosts $kh -Pinned (@($pins) + $boxFp)
+        Yes 'a pin whose key vps.json does not carry is asked for' ($global:ThornswoodScanAsked -eq 1 -and $n -eq 1 -and ([IO.File]::ReadAllText($kh)).Trim() -ceq $keys['box'])
+
+        # The two that run on the box, side by side with others, hand it the
+        # checkout's pins, and neither asks in some other way.
+        foreach ($s in 'Box-Run.ps1', 'Renew-BoxKey.ps1') {
+            $st = [IO.File]::ReadAllText((Join-Path $repo "scripts/vps/$s"))
+            Yes "$s takes the box's keys that way alone" ($st.Contains("Add-ThornswoodKnownHost -Address '127.0.0.1' -KnownHosts `$knownHosts -Pinned @(`$pinned.hostKeys)") -and
+                $st.Contains('$pinned = Get-ThornswoodVpsCommitted') -and $st -notmatch 'ssh-keyscan')
+        }
     }
     finally {
         Remove-Item -Path function:global:ssh-keyscan -ErrorAction SilentlyContinue
-        Remove-Variable -Name ThornswoodScanAnswer -Scope Global -ErrorAction SilentlyContinue
+        Remove-Variable -Name ThornswoodScanAnswer, ThornswoodScanAsked -Scope Global -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
     }
 }

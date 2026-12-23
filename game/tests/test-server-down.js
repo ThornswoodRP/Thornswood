@@ -168,11 +168,11 @@ function harness(opts) {
   const guard = function (name, fn) { return fn; };
   const clockDate = { now: function () { return clock.t; } };
   const fn = new Function('sp', 'log', 'guard', 'probe', 'globalThis', 'Date',
-    'askServerBases', 'chooseAtMenu', 'PROFILE', 'backToChoice', 'nameTags', 'clearOverhead', 'T',
+    'chooseAtMenu', 'PROFILE', 'backToChoice', 'nameTags', 'clearOverhead', 'T',
     sayFn + '\n' + noteFn + '\n' + server + '\n' + titleState + titleFn + '\n' + capCloses + offFn +
     '\nfunction frame(now) {\n' + tick + '\n}\n' +
     'return { frame: frame, nativeTitle: returnedToTitle, worldOffScreen: worldOffScreen };');
-  const api = fn(sp, log, guard, probe, world, clockDate, function () {}, true, 4242,
+  const api = fn(sp, log, guard, probe, world, clockDate, true, 4242,
     result => { api.worldOffScreen(); choices.push(result); }, () => sp.storage.idTextNickname, () => {},
     { js: () => {}, claimFocus: () => {} });
 

@@ -21,8 +21,10 @@ function rig(){
   let view={open:true,hold:'windhelm',where:'Windhelm',rows:[],pack:[],packGold:100,mineGold:0,at:1};
   const api=p.win.thornswoodBox;
   api.setData(view);
-  p.button=()=>p.doc.querySelector('[data-do="gold"]');
-  p.amount=value=>{p.doc.getElementById('ts-box-gold').value=value;};
+  // The gold in the pack, picked and put in: its sheet asks how much.
+  p.sheet=()=>{if(!p.doc.getElementById('ts-box-n')&&api.isOpen()){p.doc.querySelector('[data-row-key="gold"]').click();p.doc.querySelector('[data-do="act"]').click();}};
+  p.button=()=>{p.sheet();return p.doc.querySelector('[data-do="gold"]');};
+  p.amount=value=>{p.sheet();const n=p.doc.getElementById('ts-box-n');n.value=value;p.fire(n,'input');};
   p.amount('10');
   p.click=node=>(node||p.button()).onclick.call(node||p.button(),{target:node||p.button(),preventDefault(){}});
   p.reply=patch=>{view=Object.assign({},view,patch);api.setData(view);};
@@ -36,7 +38,7 @@ function rig(){
   const p=rig(),old=p.button();p.click(old);p.click(old);p.click();
   yes('rapid and retained-handler clicks send a single deposit',p.sent.length===1);
   yes('the pressed button immediately looks and acts busy',p.waiting()&&/Putting in/.test(p.local()));
-  yes('the amount is preserved while awaiting the answer',p.doc.getElementById('ts-box-gold').value==='10');
+  yes('the amount is preserved while awaiting the answer',p.doc.getElementById('ts-box-n').value==='10');
   const token=p.token();
   yes('gold requests carry a bounded correlation token',typeof token==='string'&&/^[a-zA-Z0-9-]{1,80}$/.test(token));
   p.reply({packGold:90,mineGold:10,at:2});p.click();
@@ -82,7 +84,7 @@ for(const key of ['Enter',' ']){
 }
 {
   const p=rig();p.amount('');p.click();
-  yes('an empty amount sends nothing and does not strand the control',p.sent.length===0&&!p.waiting());
+  yes('an empty amount sends nothing, says so and does not strand the control',p.sent.length===0&&!p.waiting()&&/how much/.test(p.local()));
   p.amount('10');delete p.win.thornswoodNet;p.click();
   yes('an absent transport restores the control with a failure explanation',!p.waiting()&&/could not|not sent/i.test(p.local()));
 }
@@ -95,7 +97,7 @@ for(const key of ['Enter',' ']){
   yes('a transport exception after accepting a line cannot permit another deposit',p.sent.length===1&&p.waiting());
 }
 {
-  const p=rig(),input=p.doc.getElementById('ts-box-gold');
+  const p=rig(),input=p.doc.getElementById('ts-box-n');
   p.fire(input,'keydown','Enter');p.fire(input,'keydown','Enter',{repeat:true});
   yes('Enter in the amount field shares the same single pending deposit',p.sent.length===1&&p.waiting());
   const token=p.token();p.reply({goldRequest:token,open:false});

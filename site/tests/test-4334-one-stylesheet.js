@@ -17,8 +17,10 @@
      keeps it from applying, plus any @import inside the sheets it links;
   B. home.css and hub.css each declare the six faces, Cinzel and five
      Spectral, with font-display: swap, and the two declare them the same;
-  C. home.html's two font preloads name files home.css declares, so the
-     preload is the file the face asks for;
+  C. any font home.html preloads is one home.css declares, and it preloads
+     none now: the headings are in Palatino, and Spectral only stands in where
+     a machine has none (#9206). The two sheets' shared block, the faces, the
+     colours, the bar and the footer, is the same word for word;
   D. fonts.css is not in public/, and nothing the site sends names it.
 
   Against main it fails A (home.html and index.html link two each), B and D.
@@ -149,7 +151,13 @@ yes('B and the two sheets declare them the same', got['home.css'] === got['hub.c
 // ------------------------------------------------------------- preloads --
 const home = read(path.join(PUB, 'home.html')) || '';
 const preloads = [...home.matchAll(/<link rel="preload" href="\/([^"]+)" as="font"[^>]*>/g)].map((m) => m[1]);
-yes('C home.html preloads two fonts (' + preloads.join(', ') + ')', preloads.length === 2);
+yes('C home.html preloads no font (' + preloads.join(', ') + ')', preloads.length === 0);
+const shared = ['home.css', 'hub.css'].map((f) => {
+  const text = read(path.join(PUB, f)) || '';
+  const from = text.indexOf('/* shared: this block is in home.css and in hub.css, word for word (#4334). */'), to = text.indexOf('/* end of shared */');
+  return from < 0 || to < from ? '' : text.slice(from, to);
+});
+yes('C home.css and hub.css have the shared block, the same in both', shared[0].length > 5000 && shared[0] === shared[1]);
 yes('C and each is a face home.css declares', preloads.every((n) => FACES.some((f) => f[3] === n)));
 
 // ------------------------------------------------------------ fonts.css --

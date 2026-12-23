@@ -39,8 +39,8 @@ function yes(what, cond) {
   else { fail++; console.log('FAIL  ' + what); }
 }
 
-// From the probe through the end of checkServer.
-const START = '  let probe = null;';
+// From the engine's connection events through the end of checkServer.
+const START = '  /*\n    The last connection event of the engine';
 const END = '\n  }\n';
 const a = src.indexOf(START);
 const s = a < 0 ? -1 : src.indexOf('  function checkServer(now) {', a);
@@ -74,7 +74,7 @@ function harness(before) {
   const guard = function (name, fn) { return fn; };
   const FakeDate = { now: function () { return clock.t; } };
   const fn = new Function('sp', 'RESOURCE_URL', 'guard', 'log', 'say', 'Date', 'globalThis',
-    'let serverBasesAsked = 0; const serverBases = {};\n' + block +
+    block +
     '\nreturn {' +
     '  check: checkServer,' +
     '  leaving: function () { return leaving; }' +

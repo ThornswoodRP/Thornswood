@@ -476,9 +476,16 @@ const readJson = (f) => { try { return JSON.parse(fs.readFileSync(path.join(dir,
       const range = { range: 'bytes=2-5' };
       const publicPath = '/shot/' + encodeURIComponent(video || '');
       const waitingPath = '/up/' + encodeURIComponent(video || '');
-      r = await ask('GET', waitingPath + playT, range);
-      yes(extension + ' pending video is unavailable to a play ticket', r.status === 403);
+      // A waiting video opens with a code for that one file, asked for with
+      // the ticket in the header, and never with the ticket itself (#9903).
+      const codeAs = (id, who) => ask('POST', '/api/gallery/video-code',
+        Object.assign({ authorization: 'Ticket ' + ticket(id, who) }, asJson), JSON.stringify({ name: video }));
+      r = await codeAs(MEMBER_ID, 'Ataxayk');
+      yes(extension + ' pending video is unavailable to a play ticket', r.status === 403 && !(r.json && r.json.code));
       r = await ask('GET', waitingPath + staffT, range);
+      yes(extension + ' pending video refuses the ticket in its address, staff or not', r.status === 400);
+      r = await codeAs(ADMIN_ID, 'Admin');
+      r = await ask('GET', waitingPath + '?code=' + encodeURIComponent((r.json && r.json.code) || ''), range);
       yes(extension + ' pending video lets staff seek',
         r.status === 206 && r.type === type && r.raw.equals(bytes.subarray(2, 6)));
       r = await ask('GET', publicPath, range);

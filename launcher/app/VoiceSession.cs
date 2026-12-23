@@ -355,8 +355,21 @@ namespace Thornswood
             audio = new VoiceAudio(mix, conf);
             audio.OnEvent = delegate (string kind, string text) { Post(delegate { Host(kind, text); }); };
             audio.OnFrame = Frame;
+            audio.Filter(noiseFilter);
             audio.Start();
         }
+
+        bool noiseFilter = true;
+
+        /// <summary>How loud everybody is and whether the microphone is filtered, from the game's Settings.</summary>
+        public void Choices(float gain, bool filter)
+        {
+            mix.SetVolume(gain);
+            Post(delegate { noiseFilter = filter; audio?.Filter(filter); });
+        }
+
+        /// <summary>The microphone in the launcher's settings is another one.</summary>
+        public void MicrophoneChosen() { Post(delegate { audio?.MicrophoneChosen(); }); }
 
         /// <summary>
         /// A 20 ms frame from the microphone, on its thread. Encoded once and

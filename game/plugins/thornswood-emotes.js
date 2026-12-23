@@ -244,7 +244,6 @@ const EMOTES = [
 ];
 
 const SLOT_COUNT = 16;
-const SLOT_FILE = 'Data/Platform/thornswood-emote-slots.json';
 const DEFAULT_SLOTS = ['Wave', 'Bow', 'Laugh', 'Point', 'Pray', 'Dance', 'Lute', 'Drink', 'Sit', 'Salute', 'Cheer', 'Kneel', 'Read', 'Eat', 'Sing', 'Applaud'];
 /* The creation room. While you are standing in it the wheel refuses to open:
  * you are picking a face and a trade, not waving. Resolved through
@@ -263,22 +262,26 @@ function emoteByName(name) {
   return null;
 }
 
-function readSlots() {
-  const out = DEFAULT_SLOTS.slice();
-  try {
-    const raw = fsm ? fsm.readFileSync(SLOT_FILE, 'utf8') : '';
-    const parsed = raw ? JSON.parse(raw) : null;
-    if (parsed && Array.isArray(parsed)) {
-      for (let i = 0; i < Math.min(SLOT_COUNT, parsed.length); i++) {
-        const item = emoteByName(parsed[i]);
-        out[i] = item ? item.name : '';
-      }
-    }
-  } catch (e) { }
-  return out;
+/*
+  THE SLOTS ARE THE CHARACTER'S, kept by the server (the emote slots block in
+  the gamemode) and read here off this character's own model, which the client
+  keeps as the server says it. A slot the server has no name for is the one
+  the wheel comes with. slotsAsked holds a name just put on a slot until the
+  server's copy says it too, so the wheel opened again at once still has it.
+*/
+const SLOT_PROPERTY = 'thornswoodEmoteSlots';
+let slotsAsked = {}, slotsOf = 0;
+function slotsNow() {
+  const model = (sp.storage && sp.storage.ownerModel) || {};
+  const kept = Array.isArray(model[SLOT_PROPERTY]) ? model[SLOT_PROPERTY] : [];
+  // Another character's asks are not this one's.
+  if (slotsOf !== model.refrId) { slotsOf = model.refrId; slotsAsked = {}; }
+  return DEFAULT_SLOTS.map((first, i) => {
+    if (slotsAsked[i] === kept[i]) { delete slotsAsked[i]; }
+    const item = emoteByName(slotsAsked[i] || kept[i]);
+    return item ? item.name : first;
+  });
 }
-
-let slots = DEFAULT_SLOTS.slice();
 
 // Not under Data/Platform/Plugins. SkyrimPlatform watches that folder and
 // reloads every plugin whenever anything in it changes, so a log written there
@@ -287,7 +290,6 @@ const LOG_FILE = 'Data/Platform/thornswood-emotes.log';
 
 let fsm = null;
 try { fsm = require('fs'); fsm.writeFileSync(LOG_FILE, ''); } catch (e) { fsm = null; }
-slots = readSlots();
 
 function log() {
   const line = '[emotes] ' + Array.prototype.slice.call(arguments).join(' ');
@@ -409,15 +411,16 @@ function js(src) {
 function pushWheel() {
   js('window.thornswoodSetWheel && window.thornswoodSetWheel(' +
      JSON.stringify(EMOTES) + ',' +
-     JSON.stringify(slots) + ',' +
+     JSON.stringify(slotsNow()) + ',' +
      JSON.stringify(LETTERS[OPEN_KEY] || '') + ',' +
      JSON.stringify(LETTERS[STOP_KEY] || 'n') + ',' +
      JSON.stringify(LETTERS[CLOSE_KEY] || '') + ')');
 }
 
-function saveSlots() {
-  if (!fsm) { return; }
-  try { fsm.writeFileSync(SLOT_FILE, JSON.stringify(slots)); } catch (e) { }
+function saveSlot(n, name) {
+  slotsNow();
+  slotsAsked[n - 1] = name;
+  js('try{window.thornswoodNet&&window.thornswoodNet.say(' + JSON.stringify('/emoteslot ' + n + ' ' + name) + ');}catch(e){}');
 }
 
 /* The name on the one line above the head. Not a chat line, and not
@@ -469,18 +472,23 @@ function refuseInstrument(name) {
   return true;
 }
 
+// The last emote chosen, for a right click on the middle of the wheel.
+let lastPlayed = '', nothingYet = false;
+
 function playNamed(name) {
   const item = emoteByName(name);
   if (!item) { return; }
   log('picked', item.name);
+  lastPlayed = item.name;
   setOpen(false);
   play(item.event, item.name);
 }
 
 function playSlot(n) {
-  const item = emoteByName(slots[n - 1]);
+  const item = emoteByName(slotsNow()[n - 1]);
   if (!item) { return; }
   log('slot', n, item.name);
+  lastPlayed = item.name;
   setOpen(false);
   play(item.event, item.name);
 }
@@ -1070,6 +1078,40 @@ sp.on('loadGame', guard('talking load', () => {
   talkMoving = false;
 }));
 
+/*
+  An emote as a lesser power (#4577), so it can sit on a favourites key and
+  be pressed without opening the wheel. The power is the content plugin's own
+  SPEL, WAVE_POWER in scripts/mods/Add-ContentRecords.py: a lesser power on
+  self whose one effect does nothing, so casting it is only the press. The
+  server gives it to every character. When this person casts it, Wave plays
+  through play(), the same path as the wheel, so the stance reset, the one at
+  a time rule and what other people see are the wheel's. Somebody else's
+  cast is theirs: their own machine plays it and the relay carries it.
+*/
+const CONTENT_FILE = 'Thornswood-Content.esp';
+const POWERS = [{ local: 0x027000, name: 'Wave' }];   // WAVE_POWER
+let powerIds = null;
+
+function powerEmote(spellId) {
+  if (powerIds === null) {
+    powerIds = {};
+    for (let i = 0; i < POWERS.length; i++) {
+      const form = sp.Game.getFormFromFile(POWERS[i].local, CONTENT_FILE);
+      if (form) { powerIds[form.getFormID() >>> 0] = POWERS[i].name; }
+    }
+  }
+  return emoteByName(powerIds[spellId >>> 0]);
+}
+
+sp.on('spellCast', guard('spellCast', (e) => {
+  if (!e || !e.caster || !e.spell) { return; }
+  if (e.caster.getFormID() !== 0x14) { return; }
+  const item = powerEmote(e.spell.getFormID());
+  if (!item) { return; }
+  log('power', item.name);
+  play(item.event, item.name);
+}));
+
 // The front closes the wheel for us in a menu, but only for focus. The overlay
 // itself has to be told, or it stays drawn over the inventory.
 sp.on('update', guard('hold', () => {
@@ -1096,6 +1138,7 @@ sp.on('update', guard('hold', () => {
     const pc = player();
     if (pc && pc.getAnimationVariableFloat('Speed') > 1) { walkedOff('Speed'); }
   }
+  if (nothingYet) { nothingYet = false; sp.Debug.notification('Nothing played yet.'); }
   drain();
   // Something took the body out of the bard's playing since it started.
   if (bardEvent && (sp.hooksStorage.get('tw.bardStops') || 0) > bardStopsAt) { showBard(''); }
@@ -1137,6 +1180,13 @@ sp.on('browserMessage', guard('browserMessage', (event) => {
     return;
   }
 
+  // A right click on the middle plays the last one again.
+  if (what === '__again') {
+    if (lastPlayed) { playNamed(lastPlayed); }
+    else { nothingYet = true; }   // said in the next update, where natives run
+    return;
+  }
+
   if (what.indexOf('__assign ') === 0) {
     const rest = what.slice(9);
     const sp2 = rest.indexOf(' ');
@@ -1144,8 +1194,7 @@ sp.on('browserMessage', guard('browserMessage', (event) => {
     const name = sp2 === -1 ? '' : rest.slice(sp2 + 1);
     const item = emoteByName(name);
     if (!item || !(n >= 1 && n <= SLOT_COUNT)) { return; }
-    slots[n - 1] = item.name;
-    saveSlots();
+    saveSlot(n, item.name);
     log('assigned', n, item.name);
     return;
   }
@@ -1171,15 +1220,17 @@ sp.on('browserMessage', guard('browserMessage', (event) => {
 }));
 
 sp.on('buttonEvent', guard('keys', (e) => {
-  if (e.device !== 0 || !e.isDown || e.isUp || e.isRepeating || e.isHeld) { return; }
+  // A key or a mouse button, and a key's second one (Settings, Keys) read as the first.
+  if ((e.device !== 0 && e.device !== 1) || !e.isDown || e.isUp || e.isRepeating || e.isHeld) { return; }
+  const code = T.mainKey ? T.mainKey(e.code) : e.code;
   if (!T.ready) { return; }
   // While somebody is typing, every key belongs to the chat box.
   if (T.isTyping && T.isTyping()) { return; }
   if (anotherPanelHasInput()) { return; }
-  if (e.code === CHAT_KEY && !open) { return; }
+  if (code === CHAT_KEY && !open) { return; }
   if (!open && gameIsBusy()) { return; }
 
-  if (e.code === OPEN_KEY) {
+  if (code === OPEN_KEY) {
     // Open here means drawn without the keyboard: see the note over LETTERS.
     if (open) { setOpen(false); return; }
     if (gameIsBusy()) { return; }
@@ -1196,7 +1247,7 @@ sp.on('buttonEvent', guard('keys', (e) => {
   // page holds the keyboard and hears 1 to 8 itself (it sends __slot), and
   // the game hears none of them.
   if (!open) { return; }
-  if (e.code === CLOSE_KEY) { setOpen(false); return; }
+  if (code === CLOSE_KEY) { setOpen(false); return; }
 }));
 
 // A way out of an idle that has no natural end. Works whether or not the wheel
@@ -1232,8 +1283,8 @@ sp.on('buttonEvent', guard('walk', (e) => {
 }));
 
 sp.on('buttonEvent', guard('stopKey', (e) => {
-  if (e.device === 0 && e.isDown && !e.isUp && !e.isRepeating && !e.isHeld &&
-      e.code === STOP_KEY && !open) { standUp(); }
+  if ((e.device === 0 || e.device === 1) && e.isDown && !e.isUp && !e.isRepeating && !e.isHeld &&
+      (T.mainKey ? T.mainKey(e.code) : e.code) === STOP_KEY && !open) { standUp(); }
 }));
 
 log('plugin loaded,', EMOTES.length, 'emotes,', SLOT_COUNT, 'quick slots -',

@@ -70,7 +70,7 @@ async function main() {
 
   const gallery = await ask(port, '/gallery');
   yes('/gallery is served (' + gallery.status + ')', gallery.status === 200);
-  const cards = gallery.body.match(/<figure class="shot-card">/g) || [];
+  const cards = gallery.body.match(/<figure class="shot">/g) || [];
   yes('A and B: the first 24 rows less the odd one show, 23 pictures (' + cards.length + ')', cards.length === 23);
   yes('A: the 24th /shot/ row is past the cap and does not show', gallery.body.indexOf('/shot/shot-22.png') >= 0 &&
       gallery.body.indexOf('/shot/shot-23.png') < 0 && gallery.body.indexOf('/shot/shot-24.png') < 0);

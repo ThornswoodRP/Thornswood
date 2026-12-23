@@ -35,6 +35,10 @@ and channel a stand-in that records what would have been asked of Discord:
      above #announcements in the plan as on the live sidebar: the old
      #updates becomes #announcements before #news takes its name, both
      keeping their ids (renames_first);
+  6f. a role the plan renamed that is there under both names, the new one
+     renamed by hand and the old one made again by the bot (Raven Rock, Dec
+     2026): the old one goes when nobody holds it, and stays, said, when
+     somebody does; there under the old name alone, it is renamed and kept;
   7. a post whose words changed is the only post written;
   8. Discord refusing a change leaves the record where it was;
   9. without a record a run stops before Discord is asked anything, and
@@ -105,6 +109,12 @@ class Role(object):
             self.hoist = kw['hoist']
         if 'permissions' in kw:
             self.permissions = kw['permissions']
+        if 'name' in kw:
+            self.name = kw['name']
+
+    async def delete(self, **kw):
+        self.guild.calls.append(('role.delete', self.name, kw))
+        self.guild.roles.remove(self)
 
 
 class Member(object):
@@ -465,6 +475,41 @@ try:
     yes('6b -Check says it would rename #news and renames nothing',
         'would move' in out and '#news in Information becomes #updates' in out
         and not any(c[0] == 'edit' for c in g.calls))
+
+    # ---- 6f ---------------------------------------------------------------
+    NEW_SEAT, OLD_SEAT = 'Councilor of Raven Rock', 'Jarl of Raven Rock'
+
+    def seat_renamed(both):
+        g, state = live_server()
+        before = json.loads(json.dumps(state).replace(NEW_SEAT, OLD_SEAT))
+        seat = next(r for r in g.roles if r.name == NEW_SEAT)
+        if both:
+            extra = Role(g, OLD_SEAT, 1, hoist=True)
+            g.roles.insert(-1, extra)
+        else:
+            extra = None
+            seat.name = OLD_SEAT
+        return g, before, seat, extra
+
+    def role_calls(g):
+        return [(c[0], c[1]) for c in g.calls if c[0].startswith('role.')]
+
+    g, before, seat, extra = seat_renamed(True)
+    out = run(g, before, check=True)
+    yes('6f -Check says it would remove the old one, and removes nothing',
+        'would remove' in out and OLD_SEAT in out and extra in g.roles and role_calls(g) == [])
+    run(g, before)
+    yes('6f the old one goes, and it is all that is asked of the roles',
+        role_calls(g) == [('role.delete', OLD_SEAT)] and seat in g.roles and os.path.exists(RECORD))
+    g, before, seat, extra = seat_renamed(True)
+    extra.members = ['somebody']
+    out = run(g, before)
+    yes('6f while somebody holds the old one it stays, the run says so and the record waits',
+        extra in g.roles and 'held by 1' in out and not os.path.exists(RECORD))
+    g, before, seat, extra = seat_renamed(False)
+    run(g, before)
+    yes('6f there under the old name alone, it is renamed and never removed',
+        seat in g.roles and seat.name == NEW_SEAT and not any(c[0] == 'role.delete' for c in g.calls))
 
     # ---- 6e ---------------------------------------------------------------
     g, state = live_server()

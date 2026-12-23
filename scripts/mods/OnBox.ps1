@@ -451,7 +451,7 @@ function Get-ThornswoodOnBoxScript {
         # Run the tool, and Make-LastPlugin.py before it, as the limited
         # account and not as the box's administrator (THE LIMITED RUN, at
         # Get-ThornswoodOnBoxLimitedScript): for a commit that is not on
-        # main yet, the merge queue's (#6879).
+        # main yet, the merge queue's (#6879) or a branch's (#7190).
         [switch]$Limited
     )
     foreach ($n in $Own) {

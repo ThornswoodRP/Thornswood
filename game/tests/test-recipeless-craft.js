@@ -41,6 +41,7 @@
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in game\tests\, the repository is two folders up
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(SRC, 'utf8')).split(CR).join('');
@@ -71,7 +72,7 @@ yes('madeFromNothing is in the gamemode', MADE_FROM_NOTHING.length > 0);
 // The one sentence somebody with no profession hears at any bench (#1037).
 const noProfM = /^const NO_PROFESSION_AT_A_BENCH = '([^']*)';$/m.exec(src);
 const NO_PROF = noProfM ? noProfM[1] : null;
-yes('the no-profession sentence is in the gamemode and says to press K', !!NO_PROF && /Press K/.test(NO_PROF));
+yes('the no-profession sentence is in the gamemode and says where to choose one', !!NO_PROF && /Press Escape and choose one under Profession\.$/.test(NO_PROF));
 
 /*
   THE REAL CRAFT GATE GOES BESIDE IT, NOT A STUB OF IT. The point of 347g is
@@ -206,7 +207,7 @@ function context(opts) {
     function () { logs.push(Array.prototype.join.call(arguments, ' ')); },
     function (id, m) { said.push(m); },
     function (id, m) { said.push(m); spoken.push(m); },
-    { get: function (id, prop) {
+    standInEngine({ get: function (id, prop) {
         if (prop === 'baseDesc') {
           if (opts.baseThrows) { throw new Error('no base'); }
           if (opts.benchBase !== undefined) { return opts.benchBase; }
@@ -221,7 +222,7 @@ function context(opts) {
         if (opts.benchThrows) { throw new Error('no bench record'); }
         return opts.bench === null ? null
           : { record: { editorId: opts.bench || 'AlchemyWorkbench' } };
-      } },
+      } }),
     function () { return 1; },
     Number,
     opts.table || {},

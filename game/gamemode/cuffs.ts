@@ -602,6 +602,12 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
     }
     return false;
   }
+  // A chest on its way into somebody's pack takes nothing in (#9255).
+  var furniturePut = globalThis.__thornswoodFurniture;
+  if (furniturePut && furniturePut.leaving(containerRefrId)) {
+    say(actorId, 'That chest is being picked up.');
+    return false;
+  }
   // The pair locked on a prisoner's wrists stays there (#2573).
   var cuffsPut = globalThis.__thornswoodCuffs;
   if (cuffsPut && !cuffsPut.mayLetGo(actorId, baseId, count)) { return false; }
@@ -611,6 +617,9 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
     try { ledgerPut.gold('put', actorId, baseId, count, containerRefrId); }
     catch (e) { console.log('[thornswood] the gold and trade log would not take a put: ' + String((e && e.message) || e)); }
   }
+  // Gold into a group's coffer, for its history (the office block).
+  var officePut = globalThis.__thornswoodOffice;
+  if (officePut) { officePut.moved('put', containerRefrId, actorId, baseId, count); }
   return;
 });
 
@@ -691,6 +700,15 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   reference, who, what, how many and who dropped it there.
                   It cannot refuse; mp.onPickUpItem hands gold to the gold
                   and trade log and answers true.
+    onEffectPlacedActor A magic effect's own script made an actor (fork
+                  EffectPlacedActorEvent, #9889), before anybody is told of
+                  it: which, who cast the effect and on whom, the effect
+                  and its seconds. It cannot refuse; mp.onEffectPlacedActor
+                  in the summons block makes the actor its caster's.
+    onEffectBanish A Banish landed on a creature somebody summoned (fork
+                  EffectBanishEvent, #9919): the creature, who cast it and
+                  the effect. It cannot refuse; mp.onEffectBanish in the
+                  summons block sends the creature away.
     onDying       Health about to reach nothing, asked before the engine
                   kills and before anything is sent (#1626). mp.onDying
                   refuses only for Cheat Death, and then writes dyingHealth,
@@ -971,6 +989,12 @@ mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, cou
     }
     return false;
   }
+  // A chest on its way into somebody's pack goes there with what it holds (#9255).
+  var furnitureTake = globalThis.__thornswoodFurniture;
+  if (furnitureTake && furnitureTake.leaving(sourceRefrId)) {
+    say(actorId, 'That chest is being picked up.');
+    return false;
+  }
   var limit = globalThis.__thornswoodTakeLimit;
   var no = null;
   try { no = (limit && limit.take) ? limit.take(sourceRefrId, actorId, baseId, count) : null; }
@@ -978,6 +1002,14 @@ mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, cou
   if (no) {
     log('take refused:', auditPerson(actorId), 'asked for', Number(count) || 0, auditItem(baseId),
         'from', auditSource(sourceRefrId), 'in', auditCell(actorId), '(' + no + ')');
+    return false;
+  }
+  // Gold out of a group's coffer, by a member whose role may not take it (the office block).
+  var officeTake = globalThis.__thornswoodOffice;
+  var officeNo = officeTake ? officeTake.refuseTake(sourceRefrId, actorId, baseId) : '';
+  if (officeNo) {
+    try { say(actorId, officeNo); }
+    catch (error) { console.error('[thornswood] Could not send the coffer take notice:', error); }
     return false;
   }
   log('take:', auditPerson(actorId), 'took', Number(count) || 0, auditItem(baseId),
@@ -1019,6 +1051,8 @@ mp.onDropItem = guard('onDropItem', function (actorId, baseId, count) {
 mp.onLootTaken = guard('onLootTaken', function (actorId, sourceId, baseId, count) {
   if (actorId === sourceId || !Number.isSafeInteger(count) || count < 1) return;
   if (typeof lootNotice === 'function') lootNotice(actorId, [{baseId: baseId, count: count}]);
+  const office = globalThis.__thornswoodOffice;
+  if (office) office.moved('take', sourceId, actorId, baseId, count);
   const dungeons = globalThis.__thornswoodDungeons;
   if (dungeons && typeof dungeons.noteLoot === 'function') dungeons.noteLoot(actorId, sourceId, baseId, count);
 });

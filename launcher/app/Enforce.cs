@@ -153,17 +153,6 @@ namespace Thornswood
             // until #4691; launcher\tests\test-4691-rules-follow-collection.ps1
             // holds every rule here to the record.
 
-            // Open Animation Replacer draws two things over the main menu and
-            // nothing else in this build does: a banner across the top saying
-            // which key opens its menu, and a progress bar while it loads
-            // animations. The menu is only the Thornswood backdrop now, so
-            // both go. The key itself still works. OAR writes this file back
-            // with its own values on the way out, which is exactly the case
-            // this class exists for, and on a machine that has never run it
-            // the file is not there yet, so the [UI] section is written in.
-            l.Add(new Rule(P("OpenAnimationReplacer.ini"), "UI", "bShowWelcomeBanner", "false", "the animation replacer banner over the main menu") { Mod = 92109 });
-            l.Add(new Rule(P("OpenAnimationReplacer.ini"), "UI", "bEnableAnimationQueueProgressBar", "false", "the animation loading bar over the main menu") { Mod = 92109 });
-
             // SKSE Menu Framework's window, where TrueHUD, Precision and the
             // other newer mods keep their settings, never opens. Patrick, 16
             // December 2026 (#9209): nobody, staff included, opens or changes

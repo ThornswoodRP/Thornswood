@@ -30,7 +30,8 @@
   picture that the loop then replaces. Over it, low down, one hint from
   window.THORNSWOOD_HINTS, which Go.ps1 writes into thornswood-hints.js from
   site/data/site/lines.md, the one copy of the hints (#3147). Never the same
-  hint twice running.
+  hint twice running. Over the hint, what staff last announced, when they did
+  within the hour.
 
   WHEN. Up when the load starts, down when it ends. Not while the character
   choice is up: that page already shows the painting, and it is how
@@ -48,8 +49,9 @@
   if (window.thornswoodLoadscreen) { return; }
 
   var ID = 'ts-load';
-  var root = null, elHint = null, vid = null;
+  var root = null, elHint = null, elStaff = null, vid = null;
   var up = false, waiting = false, upAt = 0, playedFrom = 0, lastHint = '', menuMusicStopped = false;
+  var staffLine = '', staffAt = 0;
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'load:' + what); } catch (e) { }
@@ -94,6 +96,16 @@
     var rest = document.createElement('span'); rest.textContent = line.slice(at); elHint.appendChild(rest);
   }
 
+  /*
+    What staff last announced, over the hint. The announcement's own box is
+    drawn over the world for ten seconds, and a load covers it, so somebody
+    who was loading never saw it. It stays on the loading screens for an hour.
+  */
+  var STAFF_FOR = 3600000;
+  function drawStaff() {
+    if (elStaff) { elStaff.textContent = staffLine && Date.now() - staffAt < STAFF_FOR ? staffLine : ''; }
+  }
+
   function choiceUp() {
     var s = document.getElementById('ts-select');
     return !!(s && s.className !== 'gone');
@@ -115,7 +127,11 @@
       'text-shadow:0 2px 6px rgba(0,0,0,.9),0 0 18px rgba(0,0,0,.7)}',
       '#' + ID + ' .hint:empty{display:none}'
       , '#' + ID + ' .lore{font-style:italic;color:#d8cba8}'
-      , '#' + ID + ' .kc{display:inline-block;min-width:1.4em;padding:0 .3em;margin:0 .06em;color:#f6e9c8;border:1px solid #c6aa6d;border-radius:4px;background:rgba(0,0,0,.45);font-style:normal;font-size:.85em}'
+      , '#' + ID + ' .kc{display:inline-block;min-width:1.5em;padding:0 .35em;margin:0 .1em;border:1px solid rgba(228,217,191,.55);border-bottom-width:3px;border-radius:5px;',
+      'background:rgba(20,16,10,.7);font:600 .82em "Segoe UI",sans-serif;line-height:1.45;vertical-align:.08em;text-shadow:none}'
+      , '#' + ID + ' .ann{position:absolute;left:50%;bottom:calc(7% + 3.4em);transform:translateX(-50%);max-width:84vw;overflow:hidden;text-overflow:ellipsis;',
+      'font:600 15px "Segoe UI",sans-serif;letter-spacing:.06em;color:#e9d19b;background:rgba(0,0,0,.5);border:1px solid rgba(198,170,109,.45);padding:5px 14px;border-radius:4px;white-space:nowrap}',
+      '#' + ID + ' .ann:empty{display:none}'
     ].join('');
     (document.head || document.documentElement).appendChild(css);
 
@@ -141,6 +157,10 @@
     shade.className = 'shade';
     root.appendChild(shade);
 
+    elStaff = document.createElement('div');
+    elStaff.className = 'ann';
+    root.appendChild(elStaff);
+
     elHint = document.createElement('div');
     elHint.className = 'hint';
     root.appendChild(elHint);
@@ -156,6 +176,7 @@
     up = true;
     upAt = Date.now();
     drawHint(pickHint());
+    drawStaff();
     // Last in the page, so it is over every overlay of the same z-index.
     try { root.parentNode.appendChild(root); } catch (e) { }
     root.className = 'up';
@@ -214,6 +235,12 @@
   }
 
   window.thornswoodLoadscreen = {
+    // Handed over by the announcement's owner script (staff-world.ts).
+    staff: function (text) {
+      staffLine = typeof text === 'string' ? text : '';
+      staffAt = Date.now();
+      drawStaff();
+    },
     isUp: function () { return up; },
     hint: function () { return elHint ? lastHint.replace(/^~/, '') : ''; }
   };

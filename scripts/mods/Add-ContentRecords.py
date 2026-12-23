@@ -62,11 +62,11 @@ scripts\\mods\\content-salvaged.json, with what became of each:
             stood its own; Skyrim's own objects put where it chose and notice
             boards placed switched off; its changes to Skyrim's own
             placements (80 switched off, 32 moved, turned or resized, 3
-            relinked, 4 that change nothing); the cells and worldspaces left
-            holding nothing of Thornswood's; and a chest of ore nothing names.
-  Bethesda's  the salvaged cells and worldspaces a station Thornswood places
-            stands in, each written from the winning master's own record by
-            Build-LastPlugin.py's copier, never the salvaged copy.
+            relinked, 4 that change nothing); and a chest of ore nothing names.
+  Bethesda's  the salvaged cells and worldspaces. The plugin carries one only
+            while Thornswood has something in it, written from the winning
+            master's own record by Build-LastPlugin.py's copier, never the
+            salvaged copy.
 
 WHERE THE STATIONS STAND (#2553)
 
@@ -209,10 +209,19 @@ holds. Until then it was one sentence typed into this script, and nothing held
 it to the plugin: on 21 October it still listed the skill manuals, which left
 on 21 September, and named neither the woodworking bench, the furniture, the
 teas, the well and water buckets nor the burnt and fine meals, all added since.
-Now each kind of record has a row in CONTENTS with the words that name it. A
-row whose records have all left drops out of the description by itself, and a
-record no row names stops the tool, so whoever adds a new kind of record says
-in the same change how the header names it.
+Until 22 December each kind of record had a row of words of its own, so every
+pull request that added one wrote in the same few lines and spent some of the
+same 512 bytes: two that each fitted alone did not fit together (#8455). Now
+the words belong to the record types, which are few and do not grow with what
+is added (KINDS). A new record is in the description by being in the plugin.
+
+A RECORD OF A NEW TOPIC GOES IN A FILE OF ITS OWN
+
+scripts\\mods\\content_records holds a file per topic, and this tool writes the
+records of every file it finds there, so two pull requests that add two topics
+touch no line in common. Its README says what a file has. A new record takes
+own_id('<its editor id>') for its form id (scripts\\mods\\content_ids.py), and
+this tool stops on an id that two things take or that somebody picked by hand.
 
 If something ever does point at the base record, the tool keeps the base,
 takes only its script off as before, says what points at it, and still takes
@@ -225,7 +234,8 @@ It reads the file it built back with the parser Remove-DeadRecords.ps1 and
 Remove-DeadConditions.py share, and checks that every record reads back as
 it was built; that no form id and no editor id is written twice; that the
 header's record count matches what is actually in the file; that the
-placements are the station table's, each in its cell; that no record is a
+placements are the station table's and what a dungeon takes out of the world,
+each in its cell; that no record is a
 salvaged one or a retired one; and that neither the other server's full name
 nor either of its short forms is in the header or in any record's editor id,
 attached script or text, and its full name and longer short form in no
@@ -425,6 +435,7 @@ not verify, or, with --check, if the file at --out is not what it builds.
 """
 
 import argparse
+import collections
 from pathlib import Path
 import hashlib
 import json
@@ -436,7 +447,9 @@ import sys
 import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from character_colors import HAIR_COLORS, SCALE_COLORS  # noqa: E402
+import content_ids  # noqa: E402
+
+own_id = content_ids.own_id  # the topics' and the tests' too
 
 COMPRESSED = 0x00040000
 
@@ -456,109 +469,91 @@ OTHER_SERVER_NAME = bytes([107, 101, 105, 122, 97, 97, 108])
 OTHER_SERVER_SHORT = bytes([107, 122, 108])
 OTHER_SERVER_LONGER = bytes([111, 108, 105, 118, 97, 114])
 
-# What the header says the plugin is (SNAM), written by this tool (#400), built
-# from the records the plugin holds (#2993, THE HEADER'S DESCRIPTION at the top).
-# Each row: a pattern on "TAG EditorId", whose records it names, whose they are
-# (Thornswood's own, or Bethesda's records this plugin changes), and the words
-# that name them. A record takes the first row it matches. A record that
-# matches none stops the tool; a row that matches nothing is left out.
+# What the plugin holds, a row for each type of record: the type, and the words
+# the header's description (SNAM, #400, #2993) has for it, or None where another
+# type's words say it already (a keyword, an effect) or it only stands in the
+# world. The rows are in the order the plugin's groups stand in (GROUP_ORDER).
+# Types that share words name them once. A record of a type with no row stops
+# the tool. The rows past CLFM are types no record has yet, here so that the
+# first one of them needs no change to this table. Every row's words together
+# fit the description (longest_description, tests/test-content-form-ids.py), so
+# no set of records can run it over.
 DESCRIPTION_LEAD = "Thornswood's content: "
 DESCRIPTION_BETHESDA = " Changes to Skyrim's: "
 # The file format gives the header's description 512 bytes at most, its closing
 # zero included (UESP, Skyrim Mod:Mod File Format/TES4, SNAM), which is what the
 # Creation Kit and the mod tools expect to read.
 DESCRIPTION_MOST = 512
-CONTENTS = (
-    (r'(KYWD|FURN) ThornswoodCraftingCharcoalKiln', 'own', 'charcoal kilns'),
-    (r'(KYWD|FURN) ThornswoodCraftingAlchemy', 'own', 'alchemy labs'),
-    (r'(KYWD|FURN) ThornswoodCraftingWoodworking', 'own', 'woodwork'),
-    # The salt quarry and the Dwemer wreckage (#8415) are both seams a Miner
-    # works, and one row, because the description has 512 bytes; for the
-    # same reason the tools row below says tools, which takes in the handles.
-    (r'FURN ThornswoodFurnitureSaltMine$|ACTI ThornswoodActivatorDwemerWreckage$', 'own', 'quarries and wreckage'),
-    (r'FLOR ThornswoodFloraBeehive$', 'own', 'beehives'),
-    # Both buckets give water. With every row's words the description must fit
-    # its 512 (test-8100): this row's lost word (#8100), "dungeons" and
-    # "screen looks" are what let the dungeon copies and the drivers fit.
-    (r'ACTI ThornswoodActivator(Well|Water)Bucket$', 'own', 'buckets'),
-    # The study desks, the writing desk and the tomes written at it (#4672) are
-    # one row, because the description has 512 bytes. The Forsworn's hagraven
-    # altar (#8583) is a place a semester is taken, as a study desk is, so it
-    # is this row too: the description is 510 bytes and has no room for a word.
-    (r'ACTI ThornswoodActivator(StudyDesk|HagravenAltar)$|(KYWD|FURN) ThornswoodCraftingWritingDesk|'
-     r'COBJ ThornswoodRecipeTome\w+$',
-     'own', 'desks and tomes'),
-    # The placements, and the cells and worlds they stand in, are the stations
-    # above and the quest sites below put in the world (the tool refuses any
-    # other placement), so those rows' words already say them.
-    # The ferry cabins and the creation cellar with its doors are one row,
-    # because the description has 512 bytes.
-    (r'CELL Thornswood(FerryCabin|CreationCellar)|DOOR ThornswoodCreationDoor[A-Z][a-z]+$', 'own', 'rooms'),
-    (r'(REFR|CELL|WRLD) ', 'own', None),
-    # The dungeon tier copies (#8100): the rooms the words name, and the
-    # things placed in them and their navmeshes, which those words say too.
-    (r'DUNGEON ', 'own', 'dungeons'),
-    (r'ACHR ThornswoodCoach\w+$', 'own', 'drivers'),
-    (r'(ACHR|NAVM|NAVI) ', 'own', None),
-    (r'ACTI ThornswoodMessageBoard$', 'own', 'notice boards'),
-    (r'ACTI ThornswoodDropBox$', 'own', 'drop boxes'),
-    (r'(MISC ThornswoodCharcoalTier|COBJ ThornswoodRecipeCharcoalTier)\d$|COBJ ThornswoodRecipeInkwell$', 'own', 'charcoal'),
-    # The handles are tools too, and "tools" alone is what lets bone meal and
-    # dwarven oil (#4675) fit the description's 512 bytes.
-    (r'(MISC ThornswoodMiscTool(Handle|Shears|Alembic|RuneKnife)|'
-     r'COBJ ThornswoodRecipe(Tool(Handle|Shovel|Hammer|Shears|Alembic|RuneKnife|Ladle)|WeaponPickaxe|WeaponAxe|Lockpick))$',
-     'own', 'tools'),
-    (r'COBJ ThornswoodRecipeInstrument(Flute|Lute|Drum|Horn)$', 'own', 'instruments'),
-    (r'BOOK ThornswoodBookDeed$', 'own', 'deeds'),
-    (r'(KEYM ThornswoodMisc(Master)?Key|MISC ThornswoodMiscKeyMold|COBJ ThornswoodRecipeKey(Mold)?)$', 'own', 'keys and molds'),
-    (r'(MISC ThornswoodMisc(Pole\w+|FishTrap)|FLOR ThornswoodFish\w+|COBJ ThornswoodRecipe(Pole\w+|FishTrap))$',
-     'own', 'fishing'),
-    (r'(MISC ThornswoodMisc|COBJ ThornswoodRecipe)(Weapon|Armor|Sewing)Kit$', 'own', 'repair kits'),
-    (r'COBJ ThornswoodRecipe(LinenWrap|RollOfPaper)$', 'own', 'linen'),
-    # Bone meal and dwarven oil (#4675) are materials other recipes ask for,
-    # under the materials group (#8465).
-    (r'COBJ ThornswoodRecipe(BoneMeal|DwarvenOil)$', 'own', 'materials'),
-    # The treatments and the Physicker's potion recipes (#3470) are one word,
-    # because the description has 512 bytes and a row of its own ran over.
-    (r'(MISC ThornswoodMisc|COBJ ThornswoodRecipe)(Bandage|Splint|Poultice|Remedy)$|COBJ ThornswoodRecipePotion\w+$',
-     'own', 'medicine'),
-    (r'(MISC ThornswoodFurniture|COBJ ThornswoodRecipeFurniture)\w+$', 'own', 'furniture'),
-    # The teas, the burnt, fine and spoiled food (#3163) and the festival
-    # feasts and brews (#3152) share one row, which keeps the description
-    # under its 512.
-    (r'(ALCH ThornswoodFood|COBJ ThornswoodRecipe)(Tea|Feast|Brew|Seasoned|Staple)\w+$'
-     r'|ALCH Thornswood(FoodBurntMeal|Food(Fine\w+|Cooked[0-9a-f]+)|FoodSpoiled|FoodRiverWater|DrinkCleanWater)$'
-     r'|COBJ ThornswoodRecipeEmptyBottleFromMilk|MGEF Thornswood(TeaSteep|Burnt|Fine|Cooked|Feast|Brew|Spoiled|RiverWater|CleanWater)Effect$'
-     r'|MGEF ThornswoodSeasoned(Guard|Stamina)$',
-     'own', 'food and drink'),
-    (r'(MISC ThornswoodQuest\w+|ACTI ThornswoodQuestLedgerSource)$', 'own', 'quest items'),
-    (r'IMAD Thornswood(Drunk|High|Hangover|Withdrawal)Imod$', 'own', 'screen looks'),
-    (r'CLFM Thornswood(Hair|Scales)\w+$', 'own', 'character colors'),
-    (r'BOOK ThornswoodPassage\w+$', 'own', 'passages'),
-    (r'BOOK ThornswoodWelcome$', 'own', 'welcome letter'),
-    (r'COBJ (DLC[12])?Recipe(Weapon\w+Bow|Arrow\w+|TechBolt\w+)$', 'bethesda',
-     'bows, arrows and bolts to the woodworking bench'),
-    (r'COBJ BYOHRecipe(Nails|Hinge|Lock|Fittings)$', 'bethesda', 'house parts off the forge'),
-    (r'COBJ RecipeIngotDwarvenScrap\w+$', 'bethesda', 'Dwarven scrap to one recipe'),
+KINDS = (
+    ('KYWD', None),
+    ('ACTI', 'things to use'),
+    ('BOOK', 'books'),
+    ('DOOR', 'doors'),
+    ('MISC', 'goods'),
+    ('KEYM', 'keys'),
+    ('FLOR', 'harvests'),
+    ('FURN', 'workbenches'),
+    ('COBJ', 'recipes'),
+    ('NAVI', None),
+    ('CELL', 'rooms'),
+    ('WRLD', None),
+    ('MGEF', None),
+    ('ALCH', 'food and drink'),
+    ('IMAD', 'screen looks'),
+    ('CLFM', 'character colors'),
+    ('SPEL', 'powers'),
+    ('INGR', 'ingredients'),
+    ('SLGM', 'soul gems'),
+    ('WEAP', 'weapons'),
+    ('AMMO', 'arrows'),
+    ('ARMO', 'armor'),
+    ('CONT', 'containers'),
+    ('STAT', 'scenery'),
+    ('LIGH', 'lights'),
 )
+# What stands in a cell, in no group of its own: the coach drivers are the only
+# people the plugin places by a name of Thornswood's. DUNGEON is the dungeon
+# tier copies (#8100), named once for all of them.
+# A dungeon's worldspace room (#9541) also carries its land, and a room its
+# placed hazards, which the dungeons' word says too.
+PLACED = (('ACHR', 'coach drivers'), ('REFR', None), ('NAVM', None), ('LAND', None), ('PHZD', None),
+          ('DUNGEON', 'dungeons'))
+# Bethesda's own cells and worlds are copied in only for what stands in them,
+# and a tier copy keeps its room's editor id, so neither is a change to name.
+STANDS = ('CELL', 'WRLD', 'NAVI', 'ACHR', 'REFR', 'NAVM')
+
+
+def description_text(own, theirs):
+    text = DESCRIPTION_LEAD + ', '.join(own[:-1]) + (', and ' if len(own) > 1 else '') + ''.join(own[-1:]) + '.'
+    if theirs:
+        text += DESCRIPTION_BETHESDA + ', '.join(theirs) + '.'
+    return text.encode('ascii')
+
+
+def longest_description():
+    """The description with every word in it, which no plugin's is longer than."""
+    return description_text([w for _, w in KINDS + PLACED if w],
+                            [w for t, w in KINDS if w and t not in STANDS])
 
 
 def description_of(keys):
     """The header's description for a plugin whose records are keys, each
-    "TAG EditorId", and the keys no row of CONTENTS names."""
-    used, unnamed = set(), []
+    "TAG EditorId", and the keys whose type no row names. A record of
+    Thornswood's has an editor id that starts with Thornswood (claimed_ids
+    holds them to it); any other is one of Bethesda's this plugin changes."""
+    words = dict(KINDS + PLACED)
+    own, theirs, unnamed = set(), set(), []
     for key in keys:
-        row = next((i for i, (pattern, _, _) in enumerate(CONTENTS) if re.match(pattern, key)), None)
-        if row is None:
+        tag, _, edid = key.partition(' ')
+        if tag not in words:
             unnamed.append(key)
-        else:
-            used.add(row)
-    own = [words for i, (_, whose, words) in enumerate(CONTENTS) if i in used and whose == 'own' and words]
-    theirs = [words for i, (_, whose, words) in enumerate(CONTENTS) if i in used and whose == 'bethesda']
-    text = DESCRIPTION_LEAD + ', '.join(own[:-1]) + (', and ' if len(own) > 1 else '') + own[-1] + '.'
-    if theirs:
-        text += DESCRIPTION_BETHESDA + '; '.join(theirs) + '.'
-    return text.encode('ascii'), unnamed
+        elif words[tag] and (edid.startswith('Thornswood') or tag == 'DUNGEON'):
+            own.add(words[tag])
+        elif words[tag] and tag not in STANDS:
+            theirs.add(words[tag])
+    order = [w for _, w in KINDS + PLACED if w]
+    return description_text([w for w in order if w in own], [w for w in order if w in theirs]), unnamed
+
 
 # Thornswood's own records that nothing shows or names any more, by object id
 # in this plugin's own numbering, type and editor id (THE CREATION MENUS, TAKEN
@@ -1306,28 +1301,29 @@ STUDY_DESK_BOUNDS = (-44, -49, 0, 44, 12, 63)
 # the like), and nothing in Druadach Redoubt Cave can be pressed but its
 # chests, its Shrine of Arkay and a map. Skyrim's hagraven dressing is all
 # statics. So the plugin stands an activator wearing Skyrim's
-# HagravenDeadSpriggan01 (STAT 0xACB01: a spriggan's carcass bound to a pole,
-# the hagravens' own fetish) and its bounds in the cave, where
+# HagravenBloodbowl01 (STAT 0xACAFC: the stone bowl on a stand of branches
+# the hagravens set out at Hag's End and 125 more places, read off Skyrim.esm
+# on 22 December) and its bounds in the cave, where
 # game\data\station-sites.json, kind altar, measures (Build-StationSites.py).
 # Pressing it is the Forsworn's study window (FACTION_ALTARS in
-# game\gamemode\scripted-activators.ts).
+# game\gamemode\scripted-activators.ts). It wears no body: every placed prop
+# with a body model goes (Patrick, 10 December, #8646), and the last plugin's
+# builder stops on one of ours. It wore a spriggan's carcass until #9902.
 HAGRAVEN_ALTAR = 0x5018033
-HAGRAVEN_ALTAR_MODEL = 'Clutter\\Hagraven\\HagravenDeadSpriggan01.nif'
-HAGRAVEN_ALTAR_BOUNDS = (-37, -15, -5, 17, 15, 115)
+HAGRAVEN_ALTAR_MODEL = 'Clutter\\Hagraven\\HagravenBloodbowl01.nif'
+HAGRAVEN_ALTAR_BOUNDS = (-24, -24, -6, 24, 24, 68)
 # THE WRITING DESK AND THE SPELL TOMES (#4672). Patrick, 26 October 2026, A on
 # #4672: a Mage writes tomes of their own school at a writing desk from paper,
 # ink and a soul gem, up to their rank in that school. No recipe in the load
 # order made any of the 76 college tomes the dungeon loot hands out
 # (game\gamemode\dungeon-loot.ts TOMES), and Skyrim's writing table
 # (WriteTableStanding, FURN 0xEA33B) is furniture that makes nothing: its
-# workbench type is none. So the desk is that table's mesh, bounds, keywords
-# and flags, made a bench that makes things from a recipe list under
-# Thornswood's own keyword, the way the woodworking bench is Hearthfire's
-# carpenter bench. Read off Skyrim.esm on 7 December 2026: bounds
-# (-26, -28, -11, 26, 90, 66), keywords FurnitureSpecial, isWritingTable and
-# RaceToScale, flags 0x0002, markers 0x40000001. The isWritingTable keyword
-# is kept for the writing animation; no recipe in the load order names it,
-# so the bench table finds the desk by Thornswood's keyword alone.
+# workbench type is none (read off Skyrim.esm on 7 December 2026). So the desk
+# is Skyrim's writing furniture made a bench that makes things from a recipe
+# list under Thornswood's own keyword, the way the woodworking bench is
+# Hearthfire's carpenter bench; which furniture, below. No recipe in the load
+# order names its writing keyword, so the bench table finds the desk by
+# Thornswood's keyword alone.
 #
 # Each tome is one Roll of Paper, one Inkwell and one soul gem, the gem a size
 # up with the spell's rank: Petty for novice, Lesser for advanced, Greater for
@@ -1339,12 +1335,27 @@ HAGRAVEN_ALTAR_BOUNDS = (-37, -15, -5, 17, 15, 115)
 # game\gamemode\spell-tomes.ts reads them: its half cost perk.
 # game\tests\test-4672-mage-tomes.js holds the three tables together.
 # Form ids 0x5024000 on, a range no version of this plugin used.
+#
+# The desk somebody writes at is Skyrim's writing chair (14 and 22 December
+# 2026). WriteTableStanding.nif turned out to be an editor marker with nothing
+# drawn, which Skyrim stands against a static table, so a bench wearing it
+# could be neither seen nor pressed. Skyrim's writer sits instead in
+# CommonWritingChair01LR (FURN 0xEAA4C) set at a desk, read on the box on 22
+# December 2026: the mesh Furniture\Common\CommonChair01.nif, bounds
+# (-62, -20, 0, 62, 64, 98), keywords isWritingChair (the writing animation),
+# FurnitureSpecial and RaceToScale, no flags, markers 0x40000001, one marker
+# of type sit entered from the front, left and right (FNPR 1, 0x0D) with its
+# front switched off (marker 0, NAM0 0x0001), as the desk stands there. The
+# desk is that chair made a bench, and scripts\dev\Build-StationSites.py
+# sets it at the study desk of each College hall where Skyrim sets this chair
+# at its NobleDesk01.
 WRITING_DESK_KEYWORD = 0x5024000
 WRITING_DESK = 0x5024001
-WRITING_DESK_MODEL = 'Furniture\\WriteTableStanding.nif'
-WRITING_DESK_BOUNDS = (-26, -28, -11, 26, 90, 66)
-WRITING_DESK_FLAGS = 0x0002
-IS_WRITING_TABLE = 0x000EA33C   # isWritingTable, Skyrim's writing table's
+WRITING_DESK_MODEL = 'Furniture\\Common\\CommonChair01.nif'
+WRITING_DESK_BOUNDS = (-62, -20, 0, 62, 64, 98)
+IS_WRITING_CHAIR = 0x000EAA4B   # isWritingChair, Skyrim's writing chair's
+WRITING_DESK_ENTRY = bytes([1, 0, 0x0D, 0])   # sit; front, right and left
+WRITING_DESK_FRONT_OFF = struct.pack('<HH', 0, 0x0001)   # NAM0: its front
 PAPER = 0x00033761              # Skyrim's Roll of Paper (PaperRoll)
 INKWELL = 0x0004C3C6            # Skyrim's Inkwell (Inkwell01)
 # PAPER AND INK (#8423). Patrick, 7 December 2026, A on #8423: a Haberdasher
@@ -1802,16 +1813,6 @@ def own_record(tag, fid, pairs):
     return Rec(tag, 0, fid, FORM_TAIL, pack_subrecords(pairs))
 
 
-def character_color_records():
-    own_index = len(PLUGIN_MASTERS) << 24
-    return [own_record(b'CLFM', own_index | fid, [
-        (b'EDID', zstr('Thornswood' + editor_id)),
-        (b'FULL', zstr(name)),
-        (b'CNAM', bytes((*rgb, 0))),
-        (b'FNAM', struct.pack('<I', 1)),
-    ]) for fid, editor_id, name, rgb in HAIR_COLORS + SCALE_COLORS]
-
-
 def bounds(b):
     return struct.pack('<6h', *b)
 
@@ -1857,13 +1858,17 @@ def acti(fid, edid, box, name, model):
                                      (b'FULL', zstr(name)), (b'MODL', zstr(model))])
 
 
-def bench(fid, edid, box, name, model, kws, flags=0, skill=0xFF):
-    """A bench that makes things from a recipe list, used by people."""
+def bench(fid, edid, box, name, model, kws, flags=0, skill=0xFF, entry=BENCH_ENTRY, off=None):
+    """A bench that makes things from a recipe list, used by people. entry:
+    its marker's type and the sides it is entered from (FNPR); off: the
+    sides of marker 0 switched off (ENAM and NAM0), as Skyrim's furniture
+    carries them."""
+    marker = [(b'ENAM', struct.pack('<i', 0)), (b'NAM0', off)] if off is not None else []
     return own_record(b'FURN', fid, [
         (b'EDID', zstr(edid)), (b'OBND', bounds(box)), (b'FULL', zstr(name)),
         (b'MODL', zstr(model))] + keywords(kws) + [
         (b'FNAM', struct.pack('<H', flags)), (b'KNAM', struct.pack('<I', ACTOR_TYPE_NPC)),
-        (b'MNAM', BENCH_MARKERS), (b'WBDT', bytes([1, skill])), (b'FNPR', BENCH_ENTRY)])
+        (b'MNAM', BENCH_MARKERS), (b'WBDT', bytes([1, skill]))] + marker + [(b'FNPR', entry)])
 
 
 def vein_script(ore):
@@ -1891,13 +1896,55 @@ def writing_desk_records():
     out = [
         kywd(WRITING_DESK_KEYWORD, 'ThornswoodCraftingWritingDesk'),
         bench(WRITING_DESK, 'ThornswoodCraftingWritingDeskWorkbench', WRITING_DESK_BOUNDS, 'Writing Desk',
-              WRITING_DESK_MODEL, (FURNITURE_SPECIAL, IS_WRITING_TABLE, RACE_TO_SCALE, WRITING_DESK_KEYWORD),
-              flags=WRITING_DESK_FLAGS),
+              WRITING_DESK_MODEL, (IS_WRITING_CHAIR, FURNITURE_SPECIAL, RACE_TO_SCALE, WRITING_DESK_KEYWORD),
+              entry=WRITING_DESK_ENTRY, off=WRITING_DESK_FRONT_OFF),
     ]
     for fid, edid, tome, rank in TOME_RECIPES:
         out.append(cobj(fid, edid, [(PAPER, 1), (INKWELL, 1), (TOME_SOUL_GEM[rank], 1)], tome,
                         WRITING_DESK_KEYWORD))
     return out
+
+
+# THE TOMES OF A MOD'S SPELLS (#9612). Patrick, 20 December 2026, on his page:
+# Odin's own spells are in the College book at their tome's level, and their
+# tomes are written at the writing desk and found in the dungeon pile like the
+# base game's. This plugin keeps its five masters, so it cannot name Odin's
+# tomes: each recipe here is a shell that makes nothing (no inputs, no bench,
+# the condition that is never true), and Thornswood-Last.esp, which can name
+# any plugin of the load order, gives it the tome, a Roll of Paper, an Inkwell
+# and the soul gem of its rank at the writing desk (Build-LastPlugin.py,
+# mod_tome_pairs). The seasoned dishes' shells are the same (#4610).
+# game\data\mod-tomes.json is the list; the form ids follow paper and ink.
+MOD_TOMES = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
+                                          'game', 'data', 'mod-tomes.json'))
+MOD_TOME_RANGE = (0x5024052, 0x50240FF)
+
+
+def mod_tome_rows(path=MOD_TOMES):
+    """The list's rows, each checked: its shell a form id of this plugin in
+    the range kept for them, named ThornswoodRecipeTome..., once each."""
+    rows, seen, edids = [], set(), set()
+    with open(path, encoding='utf-8') as f:
+        listed = json.load(f)['tomes']
+    for row in listed:
+        obj, _, owner = row['recipe'].partition(':')
+        fid = 0x5000000 | int(obj, 16)
+        edid = row['editorId']
+        if (owner != PLUGIN or not MOD_TOME_RANGE[0] <= fid <= MOD_TOME_RANGE[1] or fid in seen or
+                not re.fullmatch(r'ThornswoodRecipeTome\w+', edid) or edid in edids or
+                row['rank'] not in TOME_SOUL_GEM):
+            raise SystemExit('STOP. game\\data\\mod-tomes.json row %s: its recipe is not one of this plugin\'s '
+                             '0x%07X-0x%07X, is taken twice, or its editor id or rank is not a tome\'s. '
+                             'Nothing was written.' % (edid, MOD_TOME_RANGE[0], MOD_TOME_RANGE[1]))
+        seen.add(fid)
+        edids.add(edid)
+        rows.append((fid, edid))
+    return rows
+
+
+def mod_tome_shells():
+    """The shells Thornswood-Last.esp fills (THE TOMES OF A MOD'S SPELLS above)."""
+    return [cobj(fid, edid, [], 0, 0, conditions=(NEVER_TRUE,)) for fid, edid in mod_tome_rows()]
 
 
 def paper_and_ink_records():
@@ -2094,6 +2141,7 @@ def quality_wanted(plugin_masters, plugin_name, names):
         names.setdefault('%x:%s' % (item & 0xFFFFFF, plugin_name), name)
     out = [(local_fid(quality['burnt'], plugin_masters, plugin_name), BURNT_MEAL_EDID, BURNT_MEAL_NAME,
             BURNT_MEAL_LOOK, BURNT_EFFECT)]
+    edids = set()
     for plain, fine in sorted(quality.get('fine', {}).items(), key=lambda kv: kv[1]):
         if plain in seasoned:
             row = seasoned[plain]
@@ -2110,6 +2158,11 @@ def quality_wanted(plugin_masters, plugin_name, names):
         edid = 'ThornswoodFoodFine' + ''.join(w[:1].upper() + w[1:] for w in
                                                ''.join(c if c.isalnum() else ' '
                                                        for c in name.replace("'", '')).split())
+        # Two dishes of one name, a salmon steak of the salmon meat and one of
+        # the whole salmon, are two records: the later one carries its id too.
+        if edid in edids:
+            edid += plain.split(':')[0]
+        edids.add(edid)
         out.append((local_fid(fine, plugin_masters, plugin_name), edid, 'Fine ' + name, plain, FINE_EFFECT))
     cooked = cooked_dishes()
     if set(cooked) != set(quality['fine']):
@@ -2553,64 +2606,14 @@ def thornswood_records(clam, scrap):
     ]
     # Tea, its recipes and the screen looks (#1382, #3153).
     out += needs_records()
-    # Placeable furniture (#2679), one MISC and one woodworking recipe a row.
-    out += furniture_records()
     out += quest_records()
     # The writing desk and the spell tomes (#4672).
     out += writing_desk_records()
     out += paper_and_ink_records()
+    # And the shells of a mod's tomes, which Last fills (#9612).
+    out += mod_tome_shells()
     # The Dwemer wreckage a Miner breaks scrap off (#8415).
     out.append(dwemer_wreckage_record())
-    return out
-
-
-# THE FURNITURE (#2679). game\data\furniture.json is staff data: each row is
-# a piece a holder sets down in a building they may arrange, the MISC that
-# carries it in a pack and the woodworking recipe that makes it. A row is
-# written only while its type is on in limits.types, so a static (STAT, off
-# until a dev check shows the server keeps a placed one) is never a thing
-# somebody can make and not set down. The form ids are the row's own, so
-# turning a type on or off renumbers nothing. The item is the charcoal stick in
-# a pack, as every crafted MISC of this plugin is: the piece is what stands.
-FURNITURE_CATALOG = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
-                                                 'game', 'data', 'furniture.json'))
-FURNITURE_RANGE = (0x5016000, 0x5016FFF)
-
-
-def furniture_rows(path=FURNITURE_CATALOG):
-    """The catalog's rows whose type is on, each checked: its ids in the range
-    this plugin keeps for furniture, its inputs Skyrim.esm records."""
-    doc = json.load(open(path, encoding='utf-8'))
-    types = (doc.get('limits') or {}).get('types') or {}
-    rows, seen = [], set()
-    for row in doc.get('pieces') or []:
-        if not types.get(row.get('type')):
-            continue
-        item = 0x5000000 | int(row['item'], 16)
-        recipe = 0x5000000 | int(row['recipe'], 16)
-        for fid in (item, recipe):
-            if not FURNITURE_RANGE[0] <= fid <= FURNITURE_RANGE[1] or fid in seen:
-                raise SystemExit('STOP. furniture row %s: 0x%07X is outside 0x%07X-0x%07X or taken twice. '
-                                 'Nothing was written.' % (row.get('key'), fid, FURNITURE_RANGE[0],
-                                                           FURNITURE_RANGE[1]))
-            seen.add(fid)
-        inputs = []
-        for desc, count in row['inputs']:
-            local, _, master = desc.partition(':')
-            if master.lower() != 'skyrim.esm' or int(count) < 1:
-                raise SystemExit('STOP. furniture row %s takes %s x%s; an input is a Skyrim.esm record, '
-                                 'one or more. Nothing was written.' % (row.get('key'), desc, count))
-            inputs.append((int(local, 16), int(count)))
-        rows.append((item, recipe, row['edid'], row['name'], int(row['value']), float(row['weight']), inputs))
-    return rows
-
-
-def furniture_records():
-    out = []
-    for item, recipe, edid, name, value, weight, inputs in furniture_rows():
-        out.append(misc(item, edid, name, CHARCOAL_MODEL, CHARCOAL_BOUNDS, value, weight))
-        out.append(cobj(recipe, edid.replace('ThornswoodFurniture', 'ThornswoodRecipeFurniture'),
-                        inputs, item, WOODWORKING_KEYWORD))
     return out
 
 
@@ -2653,12 +2656,19 @@ def orphan_groups(kids, prev=None):
     return bad
 
 
-def bethesdas_world_records(masters_dir, plugin_masters, wanted):
+# A worldspace's persistent cell, where put_cell puts it: first among the
+# worldspace's children, before its blocks.
+PERSISTENT_CELL = 'persistent'
+
+
+def bethesdas_world_records(masters_dir, plugin_masters, wanted, persistent=False):
     """{(tag, fid): data} for the CELL and WRLD records in wanted, each the
     winning master's own record, every form id in this plugin's numbering and
     every localised name written in plain. Read with Build-LastPlugin.py's
     reader and copier, the ones Thornswood-Last.esp is made with. None when
-    the masters are not in masters_dir."""
+    the masters are not in masters_dir. persistent: a worldspace's persistent
+    cell may be among them, placed as PERSISTENT_CELL (a thing a dungeon tier
+    takes out of the world, #8854); the stations never stand in one."""
     paths = [os.path.join(masters_dir, m) for m in plugin_masters]
     if not all(os.path.isfile(p) for p in paths):
         return None
@@ -2696,11 +2706,14 @@ def bethesdas_world_records(masters_dir, plugin_masters, wanted):
         # file because they come from the cell's grid or its object id.
         ctx = None
         if t == b'CELL':
-            world, block, sub, persistent = e.ctx
-            if persistent or block is None or sub is None:
+            world, block, sub, is_persistent = e.ctx
+            if is_persistent and persistent and world is not None:
+                ctx = PERSISTENT_CELL
+            elif is_persistent or block is None or sub is None:
                 raise SystemExit('STOP. %s is a worldspace\'s persistent cell, which this does not place in. '
                                  'Nothing was written.' % what)
-            ctx = (block, sub, world is not None)
+            else:
+                ctx = (block, sub, world is not None)
         out[(t, f)] = (e.flags & ~COMPRESSED,
                        last.pack_subrecords(last.copy_record(src, e, rn, strings, what)), src.name, ctx)
     return out
@@ -2718,6 +2731,50 @@ STATION_NAMES = {KILN: 'charcoal kilns', SALT_QUARRY: 'salt quarries', BEEHIVE: 
                  ALCHEMY_LAB: 'alchemy labs', WELL_BUCKET: 'well buckets', RIVER_BUCKET: 'water buckets',
                  STUDY_DESK: 'study desks', INN_COOKPOT: 'inn cooking pots', WRITING_DESK: 'writing desks',
                  HAGRAVEN_ALTAR: 'hagraven altars'}
+
+
+# THE TOPICS: a file each in scripts\mods\content_records, whose README says
+# what one has. They are read in the order of their names, so the same files
+# make the same plugin.
+CONTENT_RECORDS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'content_records')
+_TOPICS = None
+
+
+def topics():
+    """{file name without .py: the file, loaded}, in the names' order."""
+    global _TOPICS
+    if _TOPICS is None:
+        import importlib.util
+        _TOPICS = {}
+        for name in sorted(os.listdir(CONTENT_RECORDS)):
+            if name.endswith('.py'):
+                spec = importlib.util.spec_from_file_location('content_records_' + name[:-3],
+                                                              os.path.join(CONTENT_RECORDS, name))
+                module = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(module)
+                _TOPICS[name[:-3]] = module
+    return _TOPICS
+
+
+def helpers():
+    """This file, as a topic's functions are given it: c.misc, c.cobj, ..."""
+    import types
+    return types.SimpleNamespace(**globals())
+
+
+def topic_records():
+    """The records of every topic, made from its own numbers."""
+    return [r for t in topics().values() if hasattr(t, 'records') for r in t.records(helpers())]
+
+
+def topic_master_records(masters_dir, plugin_masters):
+    """The records of every topic that copies them from the game's masters."""
+    return [r for t in topics().values() if hasattr(t, 'master_records')
+            for r in t.master_records(helpers(), masters_dir, plugin_masters)]
+
+
+for _topic in topics().values():
+    STATION_NAMES.update({own_id(edid): words for edid, words in getattr(_topic, 'STATIONS', {}).items()})
 STATION_BASES = set(STATION_NAMES)
 QUEST_CONTENT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
                                              'game', 'data', 'quest-content.json'))
@@ -3003,6 +3060,57 @@ def village_drivers():
     return rows
 
 
+def tier_copies_end():
+    """The first object id past the dungeon tier copies (dungeon_copies.plan)."""
+    import dungeon_copies
+    return dungeon_copies.end(dungeon_copies.load())
+
+
+def claimed_ids():
+    """[(form id, name)] for everything this plugin gives a form id of its own
+    but the dungeon tier copies, from the sources alone: no game is read, so a
+    pull request's build and the merge queue's can ask it. The name is the
+    editor id, or for what has none in the sources, its table and its key.
+    content_ids.problems() says what is wrong with them."""
+    def fid(desc):
+        return local_fid(desc, PLUGIN_MASTERS, PLUGIN)
+
+    out = []
+    for r in thornswood_records(clam01(), []) + seasonal_records() + topic_records():
+        if r.fid >> 24 == len(PLUGIN_MASTERS):
+            if not r.editor_id().startswith('Thornswood'):
+                raise SystemExit('STOP. %s 0x%07X is %r. An editor id of Thornswood\'s starts with Thornswood. '
+                                 'Nothing was written.' % (r.tag.decode(), r.fid, r.editor_id()))
+            out.append((r.fid, r.editor_id()))
+    for t in topics().values():
+        out += [(own_id(edid), edid) for edid in getattr(t, 'MASTER_RECORDS', ())]
+    out += [(RIVER_WATER, RIVER_WATER_EDID), (RIVER_WATER_EFFECT, 'ThornswoodRiverWaterEffect'),
+            (CLEAN_WATER, CLEAN_WATER_EDID), (CLEAN_WATER_EFFECT, 'ThornswoodCleanWaterEffect')]
+    quality = quality_table()
+    out.append((fid(quality['burnt']), BURNT_MEAL_EDID))
+    out += [(fid(ref), 'fine ' + dish) for dish, ref in quality['fine'].items()]
+    out += [(fid(ref), 'cooked ' + dish) for dish, ref in cooked_dishes().items()]
+    for item, row in food_groups()['season']['dishes'].items():
+        if 'recipe' in row:
+            out.append((fid(item), 'seasoned %s with %s' % (row['of'], row['extra'])))
+            out.append((fid(row['recipe']), 'recipe seasoned %s with %s' % (row['of'], row['extra'])))
+    with open(STATION_SITES, encoding='utf-8') as f:
+        sites = json.load(f)['sites']
+    out += [(fid(row['ref']), 'site ' + name) for name, row in sites.items() if row.get('standBy') != 'server']
+    out += [(fid(row['ref']), 'quest site ' + name) for name, row in quest_content()['sites'].items()]
+    out += [(fid(row['ref']), 'driver ' + row['key']) for row in village_drivers()]
+    cells, refs = ferry_cabins(PLUGIN_MASTERS)
+    out += [(r.fid, r.editor_id()) for r in cells]
+    out += [(ref.fid, ref.editor_id()) for ref, _ in refs.values()]
+    doc, doors, _ = creation_cellar_plan()
+    out.append((fid(doc['cell']), 'ThornswoodCreationCellar'))
+    out += [(n, 'creation cellar placements') for n in range(fid(doc['refs']), fid(doc['refsEnd']))]
+    for town, door in doors.items():
+        out.append((fid(door['base']), 'ThornswoodCreationDoor' + town.title()))
+        out.append((fid(door['ref']), 'creation cellar door ' + town))
+    return out
+
+
 def group_type(g):
     return struct.unpack_from('<i', g.label, 4)[0]
 
@@ -3020,6 +3128,40 @@ def placements_in(kids, cell=None):
         elif k.tag in (b'REFR', b'ACHR'):
             out.append((k, kids, cell))
     return out
+
+
+def outside_needs(outside_world, copies):
+    """The worldspace and cell records the things outside a dungeon's rooms
+    stand in ({cell: world}) that the stations have not copied in already
+    (copies), as (tag, form id). A worldspace in both is written once (#10081)."""
+    stand_in = {(b'WRLD', w) for w in outside_world.values()} | {(b'CELL', c) for c in outside_world}
+    return sorted(stand_in - set(copies or {}))
+
+
+def shared_ids(records):
+    """Each form id more than one of records has, with those records' types,
+    in words; empty when every id is one record's."""
+    by_id = {}
+    for r in records:
+        by_id.setdefault(r.fid, []).append(r.tag.decode())
+    return ', '.join('0x%07X (%s)' % (f, ', '.join(tags)) for f, tags in sorted(by_id.items()) if len(tags) > 1)
+
+
+def misplaced(tree, rooms, due):
+    """What the plugin's placements get wrong against due, each form id there
+    must be: (the record, its cell). The rooms are the dungeon tiers' own,
+    whose placements are held record by record. A line for each placement
+    that is missing, is one too many, or is not its record in its cell."""
+    there = {r.fid: (r, cell) for r, _, cell in placements_in(tree) if cell not in rooms}
+    lines = []
+    for f in sorted(set(there) | set(due)):
+        if f not in due:
+            lines.append('0x%07X stands in cell 0x%07X, and nothing asked for it' % (f, there[f][1]))
+        elif f not in there:
+            lines.append('0x%07X is not in cell 0x%07X' % (f, due[f][1]))
+        elif (there[f][0].flags, there[f][0].data, there[f][1]) != (due[f][0].flags, due[f][0].data, due[f][1]):
+            lines.append('0x%07X is not the placement asked for in cell 0x%07X' % (f, due[f][1]))
+    return lines
 
 
 def find_cell(kids, fid):
@@ -3093,6 +3235,12 @@ def put_world(tree, rec, stamp):
 
 
 def put_cell(tree, rec, ctx, world, stamp):
+    if ctx == PERSISTENT_CELL:
+        kids, i = find_world(tree, world)
+        parent = children_of(kids, i, 1, stamp).kids
+        parent.insert(0, rec)
+        children_of(parent, 0, 6, stamp)
+        return
     (bgt, blabel), (sgt, slabel), exterior = ctx
     if exterior:
         kids, i = find_world(tree, world)
@@ -3106,15 +3254,51 @@ def put_cell(tree, rec, ctx, world, stamp):
     children_of(sub.kids, at, 6, stamp)
 
 
-def put_placement(tree, rec, cell, stamp):
+def put_placement(tree, rec, cell, stamp, persistent=False):
     kids, i = find_cell(tree, cell)
     children = children_of(kids, i, 6, stamp)
-    temp = next((k for k in children.kids if isinstance(k, Grup) and group_type(k) == 9), None)
+    gtype = 8 if persistent else 9
+    temp = next((k for k in children.kids if isinstance(k, Grup) and group_type(k) == gtype), None)
     if temp is None:
-        temp = new_group(struct.pack('<I', cell), 9, stamp)
-        children.kids.append(temp)
+        temp = new_group(struct.pack('<I', cell), gtype, stamp)
+        if persistent:
+            children.kids.insert(0, temp)
+        else:
+            children.kids.append(temp)
     at = next((j for j, k in enumerate(temp.kids) if isinstance(k, Rec) and k.fid > rec.fid), len(temp.kids))
     temp.kids.insert(at, rec)
+
+
+def world_copy_records(tier_worlds):
+    """The copies of the dungeons' worldspace rooms (#9541, dungeon_copies.build's
+    worlds_out): [(the WRLD record, [(a cell's record, where it sits, [(a
+    record standing in it, whether it is persistent)])])], each cell sitting
+    where the original sits (its block and sub-block, or the persistent cell)."""
+    out = []
+    for kind, *rest in tier_worlds:
+        if kind != 'copy':
+            continue
+        (wfid, wflags, wdata), wcells = rest
+        cells = []
+        for (cfid, cflags, cdata), ctx, kids in wcells:
+            cells.append((Rec(b'CELL', cflags, cfid, FORM_TAIL, cdata), ctx,
+                          [(Rec(tag, flags, fid, FORM_TAIL, data), persistent)
+                           for fid, tag, flags, data, persistent in kids]))
+        out.append((Rec(b'WRLD', wflags, wfid, FORM_TAIL, wdata), cells))
+    return out
+
+
+def put_world_copies(tree, world_copies, stamp):
+    """Each worldspace copy (world_copy_records) in the WRLD group: its record,
+    its cells in their blocks and its persistent cell first, and what stands
+    in each cell in its persistent or temporary children, in form id order
+    (land, then navmeshes, then placed things, as the copier numbers them)."""
+    for world, cells in world_copies:
+        put_world(tree, world, stamp)
+        for cell, ctx, kids in cells:
+            put_cell(tree, cell, ctx, world.fid, stamp)
+            for rec, persistent in kids:
+                put_placement(tree, rec, cell.fid, stamp, persistent)
 
 
 def put_tier_copies(tree, cells, navi, stamp):
@@ -3427,8 +3611,7 @@ PLUGIN_MASTERS = ('Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm'
 PLUGIN_AUTHOR = 'Thornswood'
 HEDR_VERSION = 1.71
 NEXT_OBJECT_ID = 0x00E8005A
-GROUP_ORDER = (b'KYWD', b'ACTI', b'BOOK', b'DOOR', b'MISC', b'KEYM', b'FLOR', b'FURN', b'COBJ', b'NAVI', b'CELL', b'WRLD',
-               b'MGEF', b'ALCH', b'IMAD', b'CLFM')
+GROUP_ORDER = tuple(tag.encode('ascii') for tag, _ in KINDS)
 # A group header ends in eight bytes the game does not read: a date and
 # version control numbers in the Creation Kit's files. This writes them as
 # nothing; GROUP_STAMP is the last four, which new_group() takes.
@@ -3573,6 +3756,16 @@ def main():
         return 1
     plugin_masters = list(PLUGIN_MASTERS)
 
+    # THE FORM IDS, before anything is made: scripts\mods\content_ids.py.
+    claims = claimed_ids()
+    wrong = content_ids.problems(claims, tier_copies_end())
+    if wrong:
+        print('')
+        for line in wrong:
+            print('STOP. %s.' % line)
+        print('Nothing was written.')
+        return 1
+
     # THE SALVAGED REGISTER (#2553). See read_register().
     try:
         register = read_register(plugin_masters)
@@ -3600,7 +3793,7 @@ def main():
             return 1
         scrap.append(Rec(r.tag, r.flags, r.fid, r.extra, pack_subrecords([(t, b) for t, b in pairs if t != b'BNAM'])))
     own = thornswood_records(clam, scrap)
-    own += seasonal_records() + character_color_records()
+    own += seasonal_records() + topic_records()
     if len({r.fid for r in own}) != len(own):
         raise ValueError('Two authored records share a form ID')
     unmade = sorted(remade - set(r.fid for r in own))
@@ -3672,7 +3865,15 @@ def main():
         print('STOP. the creation cellar cannot be copied: %s. Nothing was written.' % e)
         return 1
 
-    records = own + house + wood + quality_made + seasoned_made + water_made + cellar_doors
+    # The topics' copies of the masters' records.
+    try:
+        topic_made = topic_master_records(args.masters, plugin_masters)
+    except (KeyError, ValueError) as e:
+        print('')
+        print('STOP. a record of scripts\\mods\\content_records cannot be copied: %s. Nothing was written.' % e)
+        return 1
+
+    records = own + house + wood + quality_made + seasoned_made + water_made + cellar_doors + topic_made
     by_edid = {}
     for r in records:
         other = by_edid.get(r.editor_id())
@@ -3682,9 +3883,10 @@ def main():
                   % (r.editor_id(), other.fid, r.fid))
             return 1
         by_edid[r.editor_id()] = r
-    if len({r.fid for r in records}) != len(records):
+    twice = shared_ids(records)
+    if twice:
         print('')
-        print('STOP. two records share a form id. Nothing was written.')
+        print('STOP. two records share a form id: %s. Nothing was written.' % twice)
         return 1
 
     # WHAT IS RETIRED STAYS OUT (#2962): the creation menus nothing shows.
@@ -3795,14 +3997,23 @@ def main():
             raise ValueError("Village driver's marker crosses its measured cell: " + row['key'])
 
     # THE DUNGEON TIER COPIES (#8100): every room of each tier a place offers
-    # past its lowest, with what stands in it. See scripts\mods\dungeon_copies.py.
+    # past its lowest, with what stands in it, and the rooms of the places as
+    # Skyrim has them that their lowest tier changes (#8854). See
+    # scripts\mods\dungeon_copies.py.
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import dungeon_copies
+    # A worldspace among a place's rooms (#9541, Labyrinthian's Chasm) is
+    # copied whole: tier_worlds holds each copy, and the records of Skyrim's
+    # in a worldspace the copies write over (dungeon_copies.build).
+    tier_worlds = []
     try:
         tier_cells, tier_navi, tier_plan = dungeon_copies.build(
             last_plugin_module(), args.masters, plugin_masters, own_index,
             lambda d: local_fid(d, plugin_masters, PLUGIN),
-            lambda fids: bethesdas_world_records(args.masters, plugin_masters, [(b'CELL', f) for f in fids]))
+            lambda fids: bethesdas_world_records(args.masters, plugin_masters, [(b'CELL', f) for f in fids]),
+            world_records=lambda pairs: bethesdas_world_records(args.masters, plugin_masters, pairs,
+                                                                persistent=True),
+            worlds_out=tier_worlds)
     except ValueError as e:
         print('')
         print('STOP. the dungeon tier copies (game\\data\\dungeon-tiers.json): %s. Nothing was written.' % e)
@@ -3811,13 +4022,65 @@ def main():
     for (cfid, cflags, cdata), kids in tier_cells:
         tier_records.append(Rec(b'CELL', cflags, cfid, FORM_TAIL, cdata))
         tier_records += [Rec(tag, flags, fid, FORM_TAIL, data) for fid, tag, flags, data, _ in kids]
+    world_copies = world_copy_records(tier_worlds)
+    for world, cells_here in world_copies:
+        tier_records.append(world)
+        for cell, _, kids in cells_here:
+            tier_records.append(cell)
+            tier_records += [r for r, _ in kids]
     if tier_navi:
         tier_records.append(Rec(b'NAVI', tier_navi[1], tier_navi[0], FORM_TAIL, tier_navi[2]))
+    # A room of a place as Skyrim has it that its lowest tier writes over
+    # (dungeon_copies.originals) is written whole by put_tier_copies, so no
+    # station may stand in one too.
+    shared = {c for (c, _, _), _ in tier_cells if (c >> 24) < own_index} & set(want_cell.values())
+    if shared:
+        print('')
+        print('STOP. a station stands in 0x%07X, a dungeon room its lowest tier writes over. Nothing was written.'
+              % min(shared))
+        return 1
     clash = {r.fid for r in tier_records} & ({r.fid for r in records} | ferry_cell_ids | set(want))
     if clash:
         print('')
         print('STOP. the dungeon tier copies take 0x%07X, which this plugin writes already. Nothing was written.'
               % min(clash))
+        return 1
+
+    # THINGS OUTSIDE A DUNGEON'S ROOMS ITS TIERS TAKE OUT (#8854): each the
+    # winning master's record flagged Initially Disabled, in the worldspace
+    # and cell it stands in, which are copied in when the stations have not
+    # copied them already. See scripts\mods\dungeon_copies.py.
+    try:
+        tier_outside = dungeon_copies.outside(last_plugin_module(), args.masters, plugin_masters,
+                                              lambda d: local_fid(d, plugin_masters, PLUGIN))
+    except ValueError as e:
+        print('')
+        print('STOP. the dungeon tier copies (game\\data\\dungeon-tiers.json): %s. Nothing was written.' % e)
+        return 1
+    # The records of Skyrim's in a worldspace the copies write over (a
+    # worldspace room's things its lowest tier changes, a way out that leads
+    # into a tier's copy) stand where they stand, as the things outside do.
+    tier_outside = tier_outside + [tuple(rest) for kind, *rest in tier_worlds if kind == 'over']
+    twice = collections.Counter(f for _, _, _, kids in tier_outside for f, _, _, _ in kids)
+    twice = sorted(f for f, n in twice.items() if n > 1)
+    if twice:
+        print('')
+        print('STOP. the dungeon tier table writes 0x%07X over twice. Nothing was written.' % twice[0])
+        return 1
+    outside_records = [Rec(tag, flags, f, FORM_TAIL, data)
+                       for _, _, _, kids in tier_outside for f, tag, flags, data in kids]
+    outside_world = {}
+    for w, c, _, _ in tier_outside:
+        outside_world[c] = w
+    outside_need = outside_needs(outside_world, copies)
+    outside_cells = (bethesdas_world_records(args.masters, plugin_masters, outside_need, persistent=True)
+                     if outside_need else {})
+    clash = {r.fid for r in outside_records} & ({r.fid for r in records} | ferry_cell_ids | set(want) |
+                                                {r.fid for r in tier_records})
+    if clash:
+        print('')
+        print('STOP. a dungeon takes 0x%07X out of the world, which this plugin writes already. Nothing was '
+              'written.' % min(clash))
         return 1
 
     # THE FILE. The top groups in their order, each record in the order this
@@ -3827,7 +4090,7 @@ def main():
     for r in records:
         if r.tag not in GROUP_ORDER:
             print('')
-            print('STOP. %s %s is a %s, and GROUP_ORDER gives that type no place in the plugin. Give it one. '
+            print('STOP. %s %s is a %s, and KINDS gives that type no place in the plugin. Give it a row. '
                   'Nothing was written.' % (r.tag.decode(), r.editor_id(), r.tag.decode()))
             return 1
         if r.tag not in tags:
@@ -3836,6 +4099,10 @@ def main():
         tags += [t for t in (b'CELL', b'WRLD') if t not in tags]
     if tier_cells:
         tags += [t for t in (b'CELL',) if t not in tags]
+    if world_copies:
+        tags += [t for t in (b'CELL', b'WRLD') if t not in tags]
+    if tier_outside:
+        tags += [t for t in (b'CELL', b'WRLD') if t not in tags]
     if tier_navi:
         tags.append(b'NAVI')
     tree = [Grup(t + b'\x00' * 8 + GROUP_STAMP, []) for t in GROUP_ORDER if t in tags]
@@ -3855,6 +4122,16 @@ def main():
     for f in sorted(want):
         put_placement(tree, want[f], want_cell[f], GROUP_STAMP)
     put_tier_copies(tree, tier_cells, tier_navi, GROUP_STAMP)
+    for (tag, fid), (flags, data, src, ctx) in sorted(outside_cells.items(), key=lambda x: (x[0][0] != b'WRLD', x[0][1])):
+        rec = Rec(tag, flags, fid, FORM_TAIL, data)
+        if tag == b'WRLD':
+            put_world(tree, rec, GROUP_STAMP)
+        else:
+            put_cell(tree, rec, ctx, outside_world[fid], GROUP_STAMP)
+    for w, c, persistent, kids in tier_outside:
+        for f, tag, flags, data in kids:
+            put_placement(tree, Rec(tag, flags, f, FORM_TAIL, data), c, GROUP_STAMP, persistent)
+    put_world_copies(tree, world_copies, GROUP_STAMP)
 
     # The description names what the plugin holds (#2993): its records, and
     # the cells and worlds copied in for the stations.
@@ -3870,21 +4147,33 @@ def main():
     keys += ['%s ' % tag.decode() for tag, _ in copies]
     keys += ['DUNGEON ' for _ in tier_cells[:1]]
     keys += ['%s %s' % (r.tag.decode(), r.editor_id()) for r in tier_records]
+    keys += ['%s ' % tag.decode() for tag, _ in outside_cells]
+    keys += ['%s %s' % (r.tag.decode(), r.editor_id()) for r in outside_records]
     description, unnamed = description_of(keys)
     if unnamed:
         print('')
-        print('STOP. %d record(s) the plugin would hold are named by no row of CONTENTS, so the header '
-              'could not say they are here (#2993). Add a row for them. Nothing was written.' % len(unnamed))
+        print('STOP. %d record(s) the plugin would hold are of a type with no row in KINDS, so the header '
+              'could not say they are here (#2993). Give the type a row. Nothing was written.' % len(unnamed))
         for key in unnamed:
             print('  %s' % key)
         return 1
     if len(description) + 1 > DESCRIPTION_MOST:
         print('')
         print('STOP. the header\'s description would be %d bytes with its end, and mod tools hold %d '
-              '(#2993). Shorten the words in CONTENTS. Nothing was written.'
+              '(#2993). Shorten the words in KINDS. Nothing was written.'
               % (len(description) + 1, DESCRIPTION_MOST))
         return 1
-    built = len(holds) + len(copies) + len(tier_records)
+    # Every record of Thornswood's was among the ids checked at the start: one
+    # that was not is one the pull requests' own check cannot see either.
+    said = {fid for fid, _ in claims}
+    unsaid = [r for r in holds if r.fid >> 24 == own_index and r.fid not in said]
+    if unsaid:
+        print('')
+        for r in unsaid:
+            print('STOP. %s %s 0x%07X is not among claimed_ids().' % (r.tag.decode(), r.editor_id(), r.fid))
+        print('Nothing was written.')
+        return 1
+    built = len(holds) + len(copies) + len(tier_records) + len(outside_cells) + len(outside_records)
     head = header(description, header_count(tree))
     out = head + b''.join(k.bytes() for k in tree)
 
@@ -3898,6 +4187,7 @@ def main():
     print('  %d cooking quality records (#2906)' % len(quality_made))
     print('  %d seasoned dish and recipe records (#4610)' % len(seasoned_made))
     print('  %d river water records (#4790)' % len(water_made))
+    print('  %d records copied by the topics of scripts\\mods\\content_records' % len(topic_made))
     kinds = {}
     for r in want.values():
         b = struct.unpack_from('<I', dict(subrecords(r.data))[b'NAME'])[0]
@@ -3908,16 +4198,22 @@ def main():
     print('  %d rooms of its own (the ferry cabins and the creation cellar), %d placements in them, '
           '%d creation cellar doors' % (len(ferry_cells), len(ferry_refs), len(cellar_doors)))
     print('  %d cell and worldspace records they stand in, each its winning master\'s' % len(copies))
-    print('  %d dungeon tier copies (#8100): %d rooms, %d records in all%s'
-          % (len(tier_plan), len(tier_cells), len(tier_records), ', and their navmesh info' if tier_navi else ''))
+    over = [c for (c, _, _), _ in tier_cells if (c >> 24) < own_index]
+    print('  %d dungeon tier copies (#8100): %d rooms, %d records in all%s, and %d of Skyrim\'s dungeon rooms '
+          'written over for who stands in their lowest tier (#8854)'
+          % (len(tier_plan), len(tier_cells) - len(over), len(tier_records),
+             ', and their navmesh info' if tier_navi else '', len(over)))
+    print('  %d things outside a dungeon\'s rooms its tiers take out of the world (#8854), and %d worldspace and '
+          'cell records they stand in' % (len(outside_records), len(outside_cells)))
     print('  the header\'s description: %s' % description.decode('ascii'))
 
     print('')
     print('Does it read back')
     after = list(every_record(parse(out, len(head), len(out))))
     problems = []
-    if len({r.fid for r in after}) != len(after):
-        problems.append('two records share a form id')
+    twice = shared_ids(after)
+    if twice:
+        problems.append('two records share a form id: ' + twice)
     if len(after) != built:
         problems.append('%d records read back, and %d were built' % (len(after), built))
     if struct.unpack_from('<I', out, 4)[0] != len(head) - 24:
@@ -3925,18 +4221,18 @@ def main():
     if other_server_in_header(head):
         problems.append('the header carries the other server\'s name or a short form of it')
     now = dict((r.fid, r) for r in after)
-    for r in records + ferry_cells + tier_records:
+    for r in records + ferry_cells + tier_records + outside_records:
         got = now.get(r.fid)
         if got is None or (got.tag, got.flags, got.extra, got.data) != (r.tag, r.flags, r.extra, r.data):
             problems.append('%s 0x%07X does not read back as it was built' % (r.tag.decode(), r.fid))
     if orphan_groups(tree):
         problems.append('a cell or world group is left without its record')
-    # THE PLACEMENTS ARE THE STATION TABLE'S, each in its cell, and no other.
-    tier_rooms = {c.fid for c in tier_records if c.tag == b'CELL'}
-    there = dict((r.fid, (r, cell)) for r, parent, cell in placements_in(tree) if cell not in tier_rooms)
-    if sorted(there) != sorted(want) or any(there[f][0].data != want[f].data or there[f][1] != want_cell[f]
-                                            for f in want):
-        problems.append("the placements are not the station table's, each in its cell")
+    # THE PLACEMENTS ARE THE STATION TABLE'S AND WHAT THE DUNGEONS TAKE OUT
+    # OF THE WORLD (#8854), each in its cell, and no other.
+    due = {f: (want[f], want_cell[f]) for f in want}
+    due.update({r.fid: (r, c) for r, c in zip(outside_records, [c for _, c, _, kids in tier_outside for _ in kids])})
+    problems += ['a placement is wrong: ' + line
+                 for line in misplaced(tree, {c.fid for c in tier_records if c.tag == b'CELL'}, due)]
     # NOTHING SALVAGED (#2553), but the four kiln recipes and the pickaxe and
     # the axe, every field of which the rulebook states (the register's
     # sameByDesign says which line), and nothing the register says left
@@ -3950,7 +4246,8 @@ def main():
     print('  ok    %d records, every form id once, the header says %d with its %d groups'
           % (len(after), header_count(tree), header_count(tree) - len(after)))
     print('  ok    every record reads back as it was built')
-    print("  ok    the %d placements are the station table's, each in its cell" % len(want))
+    print("  ok    the %d placements are the station table's and the %d things a dungeon takes out of the world, "
+          "each in its cell" % (len(want), len(outside_records)))
     print('  ok    no salvaged record, nothing retired, and no record or header carries the other server\'s name')
     sha = hashlib.sha256(out).hexdigest()
     print('  %s bytes, sha256 %s' % (format(len(out), ','), sha))

@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const src = fs.readFileSync(path.join(__dirname, '..', '..', 'game', 'gamemode.js'), 'utf8');
 const at = src.indexOf('A RELOAD THAT CHANGED WHAT THE GAMES RUN (#3196)');
 assert.ok(at > 0, 'the hook is in gamemode.js');
@@ -19,7 +20,7 @@ let failed = 0;
 function check(name, fn) { try { fn(); console.log('PASS ' + name); } catch (e) { failed++; console.log('FAIL ' + name + ': ' + e.message); } }
 function run(online) {
   const said = [], logged = [];
-  const box = { g: {}, mp: { get(id, key) { if (id === 0 && key === 'onlinePlayers') return online; throw new Error('no ' + key); } },
+  const box = { g: {}, mp: standInEngine({ get(id, key) { if (id === 0 && key === 'onlinePlayers') return online; throw new Error('no ' + key); } }),
     log: (...a) => logged.push(a.join(' ')), broadcast: t => said.push(t) };
   vm.createContext(box);
   vm.runInContext(hook, box);

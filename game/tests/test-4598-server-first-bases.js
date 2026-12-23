@@ -20,6 +20,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(__dirname, '..', 'gamemode.js');
 const src = fs.readFileSync(SRC, 'utf8').split(String.fromCharCode(13)).join('');
 
@@ -66,14 +67,15 @@ if (firstBlock && blocksLine) {
   let online = [0xff000a01];
   const sent = [];
   const timers = [];
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) { if (id === 0 && key === 'onlinePlayers') { return online.slice(); } throw new Error(key); },
     getUserByActor: function (a) { return Object.prototype.hasOwnProperty.call(users, a) && online.indexOf(a) >= 0 ? users[a] : -1; },
     getUserGuid: function (u) { return guid[u]; },
     sendCustomPacket: function (u, text) { sent.push({ u: u, packet: JSON.parse(text) }); }
-  };
+  });
   const G = {};
   const run = new Function('mp', 'idOf', 'CHOPPING_BLOCKS', 'SAWMILLS', 'ORES_BY_BASE', 'CHARGEN', 'guard', 'log', 'globalThis', 'setInterval', 'clearInterval',
+    cut('const FISHING_SPOT_BASES =', ';') + '\n' +
     cut('const FOLGUNTHUR_CATA_LEVERS =', ';') + '\n' +
     cut('const YSGRAMOR_EXIT_CHAINS =', ';') + '\n' +
     cut('const FOLGUNTHUR_SHAFT_CONTROLS =', ';') + '\n' +
@@ -87,8 +89,9 @@ if (firstBlock && blocksLine) {
     firstBlock + '\nreturn globalThis.__thornswoodServerFirst;');
   const api = run(mp, idOf, BLOCKS, SAWS, ORES, CHARGEN, function (n, f) { return f; }, function () { }, G,
     function (f, ms) { timers.push({ f: f, ms: ms }); return timers.length; }, function () { });
-  const want = BLOCKS.concat(SAWS).map(idOf).filter(Boolean).concat([0x1001, 0x1002, 0xff1]);
-  yes('S1 the list is every loaded chopping block, sawmill and vein, and no hold door (' + (api && api.bases.length) + ')',
+  const SUPPLIES = new Function(cut('const FISHING_SPOT_BASES =', ';') + '\nreturn FISHING_SPOT_BASES;')();
+  const want = BLOCKS.concat(SAWS, SUPPLIES).map(idOf).filter(Boolean).concat([0x1001, 0x1002, 0xff1]);
+  yes('S1 the list is every loaded chopping block, sawmill, vein and set of fishing supplies, and no hold door (' + (api && api.bases.length) + ')',
       !!api && api.bases.length === want.length && want.every(function (id) { return api.bases.indexOf(id) >= 0; }));
   yes('S1 and nothing from a plugin that is not loaded', !!api && api.bases.indexOf(0) < 0 && api.bases.indexOf(9) < 0);
   yes('S2 it is told on a timer, and nothing is sent at load', timers.length === 1 && sent.length === 0);
@@ -116,11 +119,14 @@ if (firstBlock && blocksLine) {
   yes('S7 back after leaving is a connection of its own, and is sent it', sent.length === 4 && sent[3].u === 7);
 }
 
-const publishedBases = cut('(function publishServerBases() {', '\n})();\n');
-// thornswood-front.js re-activates activators only (type 24), and a hold door
-// is a DOOR, so the front's list has no reason to name one either.
-yes('Neither list names a hold door: a DOOR already waits for the server and is never re-activated',
-    !!publishedBases && !/hallDoors/.test(publishedBases) && !!firstBlock && !/hallDoors/.test(firstBlock));
+// The front once pressed every activator a second time and read a list of
+// bases to skip. It presses nothing twice now that the server runs the
+// game's scripts (#9022), so no such list is published (test-resource-port B1
+// runs the front and sees it ask for none). A hold door is a DOOR, which
+// already waits for the server, so the list of bases that wait names none.
+yes('S8 no list of bases to skip is published, and the list that waits names no hold door',
+    src.indexOf('publishServerBases') < 0 && src.indexOf('server-bases.json') < 0 &&
+    !!firstBlock && !/hallDoors/.test(firstBlock));
 
 // ------------------------------------------------------------------ C
 if (chopWoodSrc) {
@@ -158,7 +164,7 @@ if (chopWoodSrc) {
 // ------------------------------------------------------------------ M
 if (mineOreSrc) {
   const calls = [];
-  const mp = new Proxy({}, { get: function (t, k) { return function () { calls.push(k); }; } });
+  const mp = standInEngine({}, { quiet: function (name) { calls.push(name); } });
   const SESSION = {};
   const fn = new Function('mp', 'isVein', 'ORES_BY_BASE', 'ORE_ONE_PLACE', 'globalThis', 'classGate', 'toolGate', 'MINE_SESSION',
     'function withinResourceReach() { return true; }\n' + mineOreSrc + '\nreturn mineOre;');

@@ -264,8 +264,15 @@ function Register-OneShot([string]$Task, [string]$PhaseName, [datetime]$At, [int
     Register-ScheduledTask -TaskName $Task -Action $a -Trigger $t -Principal $p -Settings $s -Force | Out-Null
 }
 function Test-Task([string]$Task) { return [bool](Get-ScheduledTask -TaskName $Task -ErrorAction SilentlyContinue) }
-function Start-Task([string]$Task) { Start-ScheduledTask -TaskName $Task }
-function Stop-Task([string]$Task) { Stop-ScheduledTask -TaskName $Task -ErrorAction SilentlyContinue }
+# Each says Windows' answer when it is refused (#9712).
+function Start-Task([string]$Task) {
+    try { Start-ScheduledTask -TaskName $Task -ErrorAction Stop }
+    catch { Say 'STOP' ('the task ' + $Task + ' would not start: ' + $_.Exception.Message) }
+}
+function Stop-Task([string]$Task) {
+    try { Stop-ScheduledTask -TaskName $Task -ErrorAction Stop }
+    catch { Say 'WARN' ('the task ' + $Task + ' would not stop: ' + $_.Exception.Message) }
+}
 function Remove-Task([string]$Task) { Unregister-ScheduledTask -TaskName $Task -Confirm:$false -ErrorAction SilentlyContinue }
 
 if ($Layer) { . $Layer }

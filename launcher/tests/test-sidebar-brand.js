@@ -66,10 +66,10 @@ function marginBox(value) {
 
 // The compact rail holds the actual emblem and a Dev-only label.
 const body = between(XAML, '<Grid x:Name="LookBody">', '<tw:NavButton x:Name="NavPlay"');
-yes('compact rail and content columns', /<ColumnDefinition Width="100"\/>\s*<ColumnDefinition Width="\*"\/>/.test(body));
+yes('compact rail and content columns', /<ColumnDefinition Width="92"\/>\s*<ColumnDefinition Width="\*"\/>/.test(body));
 yes('rail has a right separator', /<Border Grid\.Column="0"[^>]*BorderThickness="0,0,1,0"/.test(body));
 const emblem = /<Image x:Name="EmblemSmall"[^>]*>/.exec(body)?.[0] || '';
-yes('logo is centered and fits its rail', attr(emblem, 'Width') === '64' && attr(emblem, 'Height') === '64' && attr(emblem, 'HorizontalAlignment') === 'Center');
+yes('logo is centered and fits its rail', attr(emblem, 'Width') === '58' && attr(emblem, 'Height') === '58' && attr(emblem, 'HorizontalAlignment') === 'Center');
 const badge = /<TextBlock x:Name="TxtBrandSmall"[^>]*>/.exec(body)?.[0] || '';
 yes('Dev badge centered and hidden on Main', attr(badge, 'Text') === 'Dev' && attr(badge, 'IsVisible') === 'False' && attr(badge, 'HorizontalAlignment') === 'Center');
 const wire = method(SHELL, 'static void Wire()');

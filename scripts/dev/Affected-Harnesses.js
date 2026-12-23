@@ -667,14 +667,22 @@ function staleChecks(map, gate, base, head, writes, inputs, builtWrites) {
   // build though it names no one file in it. test-5191-gamemode-tables.js
   // lists that folder and holds it to the gamemode's table() calls, so a
   // pull request that adds a table failed it over the old build (#6893).
-  const folders = [...new Set(writes.filter(w => path.extname(w)).map(w => w.split('/').slice(0, -1).join('/')))]
+  // A folder the chain writes whole, docs/systems/lists, is one too, by its
+  // own path. Until #10028 only the folders round a named file counted, so
+  // test-4443-profession-counts.js, which joins 'lists' to a path and had
+  // not passed when main was traced, ran over a build with no Wardweaver
+  // book and stopped the merge queue.
+  const folders = [...new Set(writes.map(w => (path.extname(w) ? w.split('/').slice(0, -1).join('/') : w)))]
     .filter(d => d && !files.some(f => lower(f).startsWith(lower(d) + '/')));
   // And such a folder by its own name as a part of a path.join, as a harness
   // lays it beside the gamemode it boots: test-server-tick-cost.js copies
   // path.join(path.dirname(SRC), 'gamemode-tables'), the tables the gamemode
   // reads as it loads, and names no other path of the build (#7819).
+  // A statement ends at its line in anything but JavaScript, where nothing
+  // else marks the end of the join the name has to be in, and Python's
+  // ', '.join(...) puts words together, not a path.
   const segments = folders.map(d => d.split('/').pop());
-  const inJoin = (text) => segments.find(s => new RegExp('join\\([^;]*?[\'"]' + s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\'"]').test(text));
+  const inJoin = (text, file) => segments.find(s => new RegExp('(?<![\'"]\\.)join\\([^;' + (/\.(c|m)?js$/i.test(file) ? '' : '\\n') + ']*?[\'"]' + s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\'"]').test(text));
   const marks = writes.map(w => (path.extname(w) ? path.basename(w) : w)).concat(folders);
   for (const n of checks.run) {
     const h = entryOf(map, n);
@@ -688,7 +696,7 @@ function staleChecks(map, gate, base, head, writes, inputs, builtWrites) {
       let text = '';
       try { text = fs.readFileSync(f, 'utf8'); } catch (e) { text = ''; }
       m = marks.find(k => text.indexOf(k) >= 0 || text.indexOf(k.split('/').join('\\')) >= 0);
-      if (!m) { const s = inJoin(text); if (s) { m = s + ' in a path'; } }
+      if (!m) { const s = inJoin(text, f); if (s) { m = s + ' in a path'; } }
       if (m) { by = f === path.resolve(harnessFile(n)) ? '' : ' through ' + path.relative(REPO, f).split(path.sep).join('/'); break; }
     }
     if (m) { out.run.push(n); out.why[n] = (h ? 'the map cannot clear it (' + h.always + ')' : 'not in the read map') + ', and it names ' + m + by + ', which the build writes'; }

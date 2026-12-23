@@ -103,7 +103,7 @@ $code = ($checks -split "`n" | Where-Object { $_ -notmatch '^\s*#' }) -join "`n"
 Yes '  and none of its steps needs Windows: no Windows PowerShell, no MSBuild, no backslash path handed to node' ($code -notmatch 'shell: powershell|Find-MSBuild|\bmsbuild\b|node\s+\S*\\|Scripts\\python\.exe')
 Yes 'the pick runs Launcher-Reach.ps1 with the base, and hands on launcher=' ($pick -match '(?m)^      launcher: \$\{\{ steps\.reach\.outputs\.launcher \}\}$' -and $pick -match '(?m)^          ./scripts/dev/Launcher-Reach\.ps1 -Base \$env:BASE$' -and $pick -match '(?m)^          BASE: \$\{\{ github\.event\.pull_request\.base\.sha \}\}$')
 $prResult = Get-Job $pr 'result'
-Yes 'Build check result needs the pick, the tree checks, the launcher build and the gate on both platforms, and waits for the queue''s map (#5961)' ($prResult -match '(?m)^    needs: \[pick, checks, launcher, gate, gate-linux, bot, map\]$')
+Yes 'Build check result needs the pick, the tree checks, the launcher build, the gate on both platforms and the new harnesses'' folder check (#9702), and waits for the queue''s map (#5961)' ($prResult -match '(?m)^    needs: \[pick, checks, launcher, gate, gate-linux, homes, bot, map\]$')
 
 # ---- 2. Build check result's script, run --------------------------------------
 $script = ''
@@ -143,12 +143,23 @@ else {
             @('a Linux share failed', 'success', 'success', 'success', 'success', 'true', '[1]', 'failure', '[1]', 1),
             @('a Linux share was cancelled', 'success', 'success', 'success', 'success', 'true', '[1]', 'cancelled', '[1]', 1))
         foreach ($c in $cases) {
-            $env:BOT = 'success'
+            $env:BOT = 'success'; $env:HOMES = 'skipped'; $env:ADDED = ''
             $env:PICK = $c[1]; $env:CHECKS = $c[2]; $env:BUILD = $c[3]; $env:GATE = $c[4]; $env:REACHES_LAUNCHER = $c[5]; $env:SHARES = $c[6]; $env:GATE_LINUX = $c[7]; $env:LINUX_SHARES = $c[8]
             $null = & $bash $file 2>&1
             $rc = $LASTEXITCODE
             Yes ("Build check result: {0}: {1}" -f $c[0], $(if ($c[9] -eq 0) { 'passes' } else { 'fails' })) ($rc -eq $c[9])
         }
+        # The new harnesses' folder check (#9702): skipped only when the pick
+        # named none, and it must have passed when it named some.
+        $env:PICK = $env:CHECKS = $env:BUILD = $env:GATE = $env:GATE_LINUX = $env:BOT = 'success'
+        $env:SHARES = $env:LINUX_SHARES = '[1]'
+        foreach ($c in @(@('success', 'test-x.js', 0), @('skipped', '', 0), @('skipped', 'test-x.js', 1), @('failure', 'test-x.js', 1), @('cancelled', 'test-x.js', 1), @('', '', 1))) {
+            $env:HOMES = $c[0]; $env:ADDED = $c[1]
+            $null = & $bash $file 2>&1
+            $rc = $LASTEXITCODE
+            Yes ("Build check result: the folder check '{0}' with '{1}' added: {2}" -f $c[0], $c[1], $(if ($c[2] -eq 0) { 'passes' } else { 'fails' })) ($rc -eq $c[2])
+        }
+        $env:HOMES = 'skipped'; $env:ADDED = ''
         # Run the real generated aggregate, with every old job green. An old
         # successful result without the new bot job must not be enough.
         $env:PICK = $env:CHECKS = $env:BUILD = $env:GATE = $env:GATE_LINUX = 'success'
@@ -159,7 +170,7 @@ else {
             Yes ("Build check result rejects bot result '{0}'" -f $state) ($LASTEXITCODE -ne 0)
         }
     } finally {
-        foreach ($n in 'PICK', 'CHECKS', 'BUILD', 'GATE', 'REACHES_LAUNCHER', 'SHARES', 'GATE_LINUX', 'LINUX_SHARES', 'BOT') { Remove-Item -LiteralPath "Env:$n" -ErrorAction SilentlyContinue }
+        foreach ($n in 'PICK', 'CHECKS', 'BUILD', 'GATE', 'REACHES_LAUNCHER', 'SHARES', 'GATE_LINUX', 'LINUX_SHARES', 'BOT', 'HOMES', 'ADDED') { Remove-Item -LiteralPath "Env:$n" -ErrorAction SilentlyContinue }
         Remove-Item -LiteralPath $scratch0 -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
