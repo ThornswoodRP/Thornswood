@@ -344,7 +344,9 @@ def main():
                 'its length and its blows in seconds (at speed 1 when speed is weapon), the clips it plays, '
                 'the hands with no swing and why, and the attacks of each race with no timing, which the '
                 'engine passes over for its timed ones.',
-        'table': gamemode_tables.table_file(TABLE, args.tables),
+        # As a path in the repository, so the file is the same on every
+        # machine and every box run (the box builds in a folder of its own).
+        'table': os.path.relpath(gamemode_tables.table_file(TABLE, args.tables), ROOT).replace(os.sep, '/'),
         'projects': detail,
         'notRead': problems,
         'racesUntimed': gaps,

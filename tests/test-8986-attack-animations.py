@@ -314,6 +314,9 @@ with tempfile.TemporaryDirectory() as tmp:
         .get('sword') == ['1HM_AttackRight', '1HM_WalkAttackRight'] and
         built['projects']['actors\\character\\defaultmale.hkx']['untimed']['attackStart'].get('dagger')
         == 'no clip with a blow among nothing')
+    yes('A10 the data file names the table by its path in the repository, never the folder it was built in (%s)'
+        % built.get('table'), built.get('table') == os.path.relpath(os.path.join(tables, 'ATTACK_TIMINGS.json'), ROOT)
+        .replace(os.sep, '/'))
     gaps = built.get('racesUntimed', {})
     nord = gaps.get('NordRace', [])
     yes('A11 a race whose every swing is timed has no gaps (%s)' % sorted(gaps), 'FrostbiteSpiderRace' not in gaps)
