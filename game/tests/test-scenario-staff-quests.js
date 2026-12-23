@@ -94,6 +94,8 @@ yes('C3 the kills move it to its last step, and nothing is paid yet', ((w.box().
 atSmith();
 if (offered(ID) && offered(ID).canReturn) { answer = say('/merchant quest return ' + ID + ' @0'); }
 yes('C4 back at the Smith it is done and 45 gold is made (' + answer + ', ' + (w.count(BRENNA, GOLD) - gold) + ')', w.count(BRENNA, GOLD) === gold + 45);
+const purse = (w.prop(BRENNA, 'thornswoodPurseHistory') || { rows: [] }).rows[0] || {};
+yes('C4 and Purse calls it guild work (' + JSON.stringify(purse) + ')', purse.what === 'Guild work' && purse.gold === 45);
 atSmith();
 yes('C5 it rests for her', !!offered(ID) && offered(ID).state === 'cooldown' && offered(ID).canTake === false);
 

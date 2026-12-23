@@ -13,7 +13,6 @@
         pick     function ({ id, name })
         clear    keep the box empty after a pick, for "Add an item"
     K.found({ q, rows: [{ id, name }] })   what the server found for the box being typed in
-    K.toggle(label, on, run)               a switch
     K.top(part, ...)                       a page's first line: K.line with room under it
 
   While a list is open the page under it is not drawn again; it catches up when
@@ -108,13 +107,6 @@
     return line;
   }
 
-  function toggle(label, on, run) {
-    var b = el('button', 'switch' + (on ? ' on' : ''));
-    b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', on ? 'true' : 'false'); b.setAttribute('aria-label', label);
-    b.onclick = function () { run(!on); };
-    return b;
-  }
-
   document.addEventListener('mousedown', function (ev) { if (openList && !openList.box.contains(ev.target)) shut(); });
 
   K.css([
@@ -139,5 +131,5 @@
       ev.preventDefault(); shut(); return true;
     }
   });
-  K.share({pickList: pickList, finder: finder, found: found, toggle: toggle, top: top});
+  K.share({pickList: pickList, finder: finder, found: found, top: top});
 })();

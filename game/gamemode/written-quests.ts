@@ -256,6 +256,7 @@
       });
       recent(rec).slice(0, KEPT).forEach(function (id) { next.done[id] = rec.done[id]; });
       if (Buffer.byteLength(JSON.stringify(next), 'utf8') > RECORD_BYTES) { return { ok: false, why: 'open-limit' }; }
+      if (changes && changes.length && globalThis.__thornswoodPurse) { globalThis.__thornswoodPurse.about(actor, 'Guild work', ''); }
       var done = deps.commit(actor, rec.raw, next, changes || [], admission);
       delete kept[actor];
       if (done.ok) { deps.changed(actor, next.open); return { ok: true }; }
