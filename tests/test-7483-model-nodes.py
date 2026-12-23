@@ -317,6 +317,26 @@ with tempfile.TemporaryDirectory(prefix='tw-7483-') as tmp:
         r.get('base') == ('a.esm', 0x50) and r.get('pos') and tuple(r['pos'][:3]) == (10.0, 20.0, 0.0))
     yes('C1 it says which plugin placed it (%s)' % r.get('placedBy'), r.get('placedBy') == 'A.esm')
 
+    # C5 (#9524): each plugin's own copy, in load order. A.esm places it,
+    # B.esp moves it and starts it off with a parent, C.esp deletes it.
+    moved = R.record(b'REFR', 0x100, [(b'NAME', struct.pack('<I', 0x50)),
+                                      (b'DATA', struct.pack('<6f', 11.0, 21.0, 5.0, 0.0, 0.0, 0.0)),
+                                      (b'XESP', struct.pack('<II', 0x70, 1))], 0x800)
+    cpaths = [paths[0]]
+    for name, body in (('Moves.esp', world_plugin([moved], ['A.esm'])), ('Drops.esp', world_plugin([bare], ['A.esm']))):
+        cpaths.append(os.path.join(tmp, name))
+        with open(cpaths[-1], 'wb') as f:
+            f.write(body)
+    cplugins = [WB.Plugin(p, os.path.basename(p)) for p in cpaths]
+    copies = CR.copies_of(cplugins, {('a.esm', 0x100), ('a.esm', 0x999)})
+    yes('C5 every copy of it, in load order (%s)' % copies.get(('a.esm', 0x100)),
+        copies.get(('a.esm', 0x100)) == [
+            {'by': 'A.esm', 'pos': [10.0, 20.0, 0.0]},
+            {'by': 'Moves.esp', 'pos': [11.0, 21.0, 5.0], 'disabled': True, 'parent': ('a.esm', 0x70), 'opposite': True},
+            {'by': 'Drops.esp', 'pos': None, 'deleted': True}])
+    yes('C5 a reference no plugin carries has no copies (%s)' % copies.get(('a.esm', 0x999)),
+        copies.get(('a.esm', 0x999)) == [])
+
     # C2 (#9508): a locked, owned chest says its lock and its owner.
     chest = R.record(b'REFR', 0x101, [(b'NAME', struct.pack('<I', 0x51)),
                                       (b'DATA', struct.pack('<6f', 12.0, 20.0, 0.0, 0.0, 0.0, 0.0)),

@@ -40,7 +40,10 @@ every reference of that worldspace standing within <reach> units of x, y
 (measured flat, z is printed), with what turns it on or off: "disabled" when
 it starts disabled, and "parent" with the reference whose state it follows
 (its enable parent, XESP), "opposite" when it is on while that one is off,
-and the parent's own record. Each line also says "server": whether the game
+and the parent's own record. A reference more than one plugin carries
+prints "copies" (#9524): each plugin's own copy in load order, with where it
+puts it and whether it deletes it, starts it off or gives it a parent, so
+which plugin moved a thing or switched it is read from the plugins. Each line also says "server": whether the game
 server keeps that reference itself (a base type it takes, the list in the
 fork's WorldState::AttachEspmRecord) and so skips it when it starts
 disabled, or leaves it to the game on each machine. A fire that does not
@@ -320,6 +323,35 @@ def walk_refs(plugins, keep):
     return refs
 
 
+def copies_of(plugins, keys):
+    """Every plugin's own copy of each reference in keys, in load order: where
+    it puts it, and whether it deletes it, starts it off or ties it to a
+    parent (#9524). The winning record says only where the last plugin left
+    a reference; a fire that floats where a mod took its stand away is read
+    from the copies before it, which say which plugin moved or switched it."""
+    copies = {k: [] for k in keys}
+    for pl in plugins:
+        def visit(tag, p, size, flags, fid, w, cell, pl=pl):
+            if tag not in (b'REFR', b'ACHR'):
+                return
+            k = pl.key(fid)
+            if k not in copies:
+                return
+            r = ref_record(pl, p, size, flags)
+            c = {'by': pl.name, 'pos': [round(v, 1) for v in r['pos'][:3]] if r['pos'] else None}
+            if flags & DELETED:
+                c['deleted'] = True
+            if flags & DISABLED:
+                c['disabled'] = True
+            if r['parent']:
+                c['parent'] = r['parent']
+                if r['opposite']:
+                    c['opposite'] = True
+            copies[k].append(c)
+        pl.walk(visit, tops={b'WRLD', b'CELL'})
+    return copies
+
+
 def describe(world, k, r):
     b = world.bases.get(r['base']) if r['base'] else None
     out = {'ref': world.desc(k), 'base': world.desc(r['base']) if r['base'] else None,
@@ -372,10 +404,15 @@ def list_near(plugins, world, near):
     parents = {r['parent'] for r in refs.values() if r['parent']} - set(refs)
     found = walk_refs(plugins, lambda k, w, r: k in parents) if parents else {}
     order = sorted(refs, key=lambda k: (refs[k]['pos'][0] - x) ** 2 + (refs[k]['pos'][1] - y) ** 2)
+    copies = copies_of(plugins, set(refs))
     for k in order:
         r = refs[k]
         out = describe(world, k, r)
         out['away'] = round(((r['pos'][0] - x) ** 2 + (r['pos'][1] - y) ** 2) ** 0.5)
+        # More than one plugin carries it: each copy, so what moved it or
+        # switched it is read and not guessed.
+        if len(copies[k]) > 1:
+            out['copies'] = [dict(c, parent=world.desc(c['parent'])) if c.get('parent') else c for c in copies[k]]
         if r['parent']:
             out['parent'] = world.desc(r['parent'])
             if r['opposite']:
