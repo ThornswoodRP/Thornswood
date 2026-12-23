@@ -701,7 +701,13 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
     /// said anything on it yet. Older ones with no status are marked inactive:
     /// the newest is the desired state, and applying the ones before it first
     /// would only put in what is about to be replaced. A newest one a deploy
-    /// by tag made is never applied here: the gate's verb is applying it.</summary>
+    /// by tag made is never applied here: the gate's verb is applying it.
+    /// On Main, GitHub also makes a Deployment of its own for the job that
+    /// waits for Patrick, and puts "waiting" on it a moment later. Read in that
+    /// moment it looked like one to apply: on 23 Dec 2026 the agent wrote
+    /// in_progress and failure on build-1.3.276's, before he had answered (#10191).
+    /// So only a Deployment the approved job made (ByPromotion) counts there,
+    /// and nothing is written on any other.</summary>
     public async Task Pass(string env, CancellationToken ct)
     {
         // Only the service builds content, through the gate; a single look
@@ -709,6 +715,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         if (cfg.Environments[env].Kind == ContentBuild.Kind && Content == null) return;
         if (cfg.Environments[env].Kind == ContentBuild.Kind) { await PassContent(env, ct); return; }
         var deps = await gh.Deployments(cfg.Environments[env].GitHubEnvironment, 10, ct);
+        if (cfg.Environments[env].Approved) deps = deps.Where(d => ByPromotion(d.Payload)).ToList();
         if (deps.Count == 0) return;
         var newest = deps[0];
         // A deploy by tag (#8475) answers its own Deployment, and is what the
@@ -1065,7 +1072,8 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
     /// on the Main environment's required reviewer; nothing holds a
     /// Deployment made some other way, so each is held here to that run:
     ///  - made by GitHub Actions, naming the run in its payload;
-    ///  - the run is promote-main.yml on main, started by hand;
+    ///  - the run is promote-main.yml on main, started by hand, for this same
+    ///    Release: its title names the build he was asked about;
     ///  - the run's wait on Main was approved, and nobody rejected it;
     ///  - no other Deployment came from the same run (main-runs.txt);
     ///  - dev applied this same Release, by a Deployment to Dev that ended in
@@ -1093,6 +1101,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         }
         if (r.Path != PromoteWorkflow || r.HeadBranch != "main" || r.Event != "workflow_dispatch")
             return $"run {run} is {r.Path} on {r.HeadBranch} ({r.Event}), not {PromoteWorkflow} started by hand on main";
+        if (r.Title != $"Promote {tag} to main") return $"run {run} is \"{r.Title}\", not a promotion of {tag}";
         static bool OnMain(RunApproval a) => a.Environments.Any(x => x.Name == "Main");
         var no = approvals.FirstOrDefault(a => a.State == "rejected" && OnMain(a));
         if (no != null) return $"{no.User?.Name} rejected run {run}";
@@ -1119,6 +1128,15 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         File.AppendAllText(RunsUsedPath, run + "\r\n");
         logf($"approved by {yes.User?.Name} in run {run} of promote-main.yml; {(onDev ? $"dev ran {tag}" : $"{tag}, a hotfix, passed on a copy of the live server")}");
         return "";
+    }
+
+    /// <summary>Whether a Deployment names a Release and the run that made it,
+    /// as promote-main.yml's approved job writes it. GitHub's own for a job
+    /// that waits on an environment names neither.</summary>
+    public static bool ByPromotion(JsonElement payload)
+    {
+        try { return PayloadRelease(payload) != "" && PayloadRun(payload) > 0; }
+        catch (Exception e) when (e is InvalidDataException or JsonException) { return false; }
     }
 
     /// <summary>The promote-main.yml run a Main Deployment names in its payload.</summary>

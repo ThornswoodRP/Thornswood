@@ -631,11 +631,11 @@ public sealed partial class AgentTests : IDisposable
 
     /// <summary>What promote-main.yml leaves: a Release dev ran, the run that
     /// Patrick approved, and the Deployment to Main it made.</summary>
-    static long Promoted(FakeGitHub gh, string tag, long run, string approval = "approved", bool devRan = true, string path = Agent.PromoteWorkflow, string creator = "github-actions[bot]")
+    static long Promoted(FakeGitHub gh, string tag, long run, string approval = "approved", bool devRan = true, string path = Agent.PromoteWorkflow, string creator = "github-actions[bot]", string asked = "")
     {
         var dev = gh.AddDeployment("Dev", Commit, $"{{\"release\":\"{tag}\"}}");
         gh.StatusesById[dev] = new() { new JsonObject { ["state"] = devRan ? "success" : "failure", ["description"] = "x" } };
-        gh.Runs[run] = new JsonObject { ["id"] = run, ["path"] = path, ["head_branch"] = "main", ["event"] = "workflow_dispatch" };
+        gh.Runs[run] = new JsonObject { ["id"] = run, ["path"] = path, ["head_branch"] = "main", ["event"] = "workflow_dispatch", ["display_title"] = $"Promote {(asked == "" ? tag : asked)} to main" };
         gh.Approvals[run] = new JsonArray(new JsonObject
         {
             ["state"] = approval, ["user"] = new JsonObject { ["login"] = "EvilPatrick06" },
@@ -663,12 +663,13 @@ public sealed partial class AgentTests : IDisposable
     [InlineData("workflow", "not .github/workflows/promote-main.yml")]
     [InlineData("creator", "made by someone")]
     [InlineData("noread", "needs Actions: read")]
+    [InlineData("another", "not a promotion of build-1")]
     public async Task MainRefusesWhatIsNotAnApprovedPromotion(string how, string want)
     {
         var (a, gh, s, _) = MakeMain();
         GamemodeRelease(gh, "build-1", "// new gamemode\n");
         var id = Promoted(gh, "build-1", 55, approval: how == "rejected" ? "rejected" : "approved", devRan: how != "devfailed",
-            path: how == "workflow" ? ".github/workflows/merge-release.yml" : Agent.PromoteWorkflow, creator: how == "creator" ? "someone" : "github-actions[bot]");
+            path: how == "workflow" ? ".github/workflows/merge-release.yml" : Agent.PromoteWorkflow, creator: how == "creator" ? "someone" : "github-actions[bot]", asked: how == "another" ? "build-2" : "");
         if (how == "nobody") gh.Approvals[55] = new JsonArray();
         if (how == "noread") gh.RunsAnswer = System.Net.HttpStatusCode.Forbidden;
         await a.Pass("main", default);
@@ -676,6 +677,41 @@ public sealed partial class AgentTests : IDisposable
         Assert.Equal("failure", (string)last["state"]!);
         Assert.Contains(want, (string)last["description"]!);
         Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+    }
+
+    /// <summary>GitHub's own Deployment for the job that waits for Patrick,
+    /// read in the moment before GitHub puts "waiting" on it (23 Dec 2026,
+    /// build-1.3.276): nothing is written on it and Main is left as it is.
+    /// The same for one that names a build and no run.</summary>
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("\"\"")]
+    [InlineData("{\"release\":\"build-1\"}")]
+    [InlineData("{\"run\":55}")]
+    public async Task MainLeavesAWaitForApprovalAlone(string payload)
+    {
+        var (a, gh, s, _) = MakeMain();
+        GamemodeRelease(gh, "build-1", "// new gamemode\n");
+        var id = gh.AddDeployment("Main", Commit, payload);
+        await a.Pass("main", default);
+        Assert.Equal("", string.Join(",", gh.States(id)));
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+    }
+
+    /// <summary>A newer build's wait never stands in front of one Patrick
+    /// approved, whatever is on it.</summary>
+    [Fact]
+    public async Task AnApprovedPromotionGoesOnMainBehindANewerWait()
+    {
+        var (a, gh, s, _) = MakeMain();
+        GamemodeRelease(gh, "build-1", "// new gamemode\n");
+        var id = Promoted(gh, "build-1", 55);
+        var wait = gh.AddDeployment("Main", Commit, "{}");
+        gh.StatusesById[wait] = new() { new JsonObject { ["state"] = "waiting", ["description"] = "" } };
+        await a.Pass("main", default);
+        Assert.Equal("in_progress,success", string.Join(",", gh.States(id)));
+        Assert.Equal("waiting", string.Join(",", gh.States(wait)));
+        Assert.Equal("// new gamemode\n", s.Read("gamemode.js"));
     }
 
     [Fact]

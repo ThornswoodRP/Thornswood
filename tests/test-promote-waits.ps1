@@ -71,7 +71,7 @@ function Reset-Fake {
     for ($n = 1; $n -le 130; $n++) { [void]$script:Labels.Add([pscustomobject]@{ name = "label $n" }) }
 }
 function Add-FakeIssue([int]$Number, [string]$Title, [string[]]$Labels = @(), [switch]$Pr) {
-    $i = [pscustomobject]@{ number = $Number; title = $Title; state = 'open'; labels = @($Labels); comments = (New-Object System.Collections.ArrayList); pull_request = $null; state_reason = $null; draft = $false; head = $null }
+    $i = [pscustomobject]@{ number = $Number; title = $Title; state = 'open'; labels = @($Labels); comments = (New-Object System.Collections.ArrayList); body = ''; pull_request = $null; state_reason = $null; draft = $false; head = $null }
     if ($Pr) { $i.pull_request = [pscustomobject]@{ url = 'x' } }
     [void]$script:Issues.Add($i)
     return $i
@@ -143,7 +143,8 @@ function Invoke-RestMethod {
     if ($Method -eq 'PATCH' -and $path -match '^issues/(\d+)$') {
         $i = Find-FakeIssue ([int]$Matches[1])
         $i.state = [string]$b.state
-        $i.state_reason = [string]$b.state_reason
+        $i.state_reason = [string]$b.PSObject.Properties['state_reason']?.Value
+        if ($b.PSObject.Properties['body']) { $i.body = [string]$b.body }
         return [pscustomobject]@{ number = $i.number }
     }
     throw "unexpected call $Method $path"
@@ -236,6 +237,28 @@ $told = @(@(Standing)[0].comments)
 Yes 'a hotfix that waits says it is one, what it stands on and that Dev does not run it, and no other build does' ($told.Count -eq 2 -and
     $told[0] -match 'It is a hotfix: \*\*build-1\.3\.180\*\*, which Main runs now, plus the fix and nothing else' -and $told[1] -notmatch 'hotfix')
 
+# ---- what it changes, at one address (23 Dec 2026) ----------------------------------------
+function Rel([int]$n, [string]$body, [bool]$draft = $false, [string]$name = '') { [pscustomobject]@{ tag_name = "build-1.3.$n"; draft = $draft; name = $name; body = $body } }
+$rels = @((Rel 9 'Before'), (Rel 10 "What Main has"), (Rel 101 "A newer one`n- not asked for"), (Rel 12 "Raven Rock is led by a Councilor`r`n- The seat has a new name.`r`n"), (Rel 11 'One line only'),
+    (Rel 13 'Never out' $true), (Rel 14 "The last one`n- Last."), ([pscustomobject]@{ tag_name = 'main-build-1.3.12'; draft = $false; name = ''; body = 'a package' }))
+$c = Get-WaitsChanges -Releases $rels -Main 'build-1.3.10' -Tag 'build-1.3.14'
+Yes 'what it changes is each build since the one Main runs, newest first, in its own words' ($c -ceq "Main runs **build-1.3.10** now. What changes:`n`n<details><summary>The last one (build-1.3.14)</summary>`n`n- Last.`n`n</details>`n`n<details><summary>Raven Rock is led by a Councilor (build-1.3.12)</summary>`n`n- The seat has a new name.`n`n</details>`n`nOne line only (build-1.3.11)")
+$c = Get-WaitsChanges -Releases ($rels + (Rel 15 "The fix`n- Only this." $false 'Hotfix build-1.3.15 on build-1.3.10')) -Main 'build-1.3.10' -Tag 'build-1.3.15' -HotfixOf 'build-1.3.10'
+Yes '  for a hotfix, only its own' ($c -ceq "Main runs **build-1.3.10** now. What changes:`n`n<details><summary>The fix (build-1.3.15)</summary>`n`n- Only this.`n`n</details>")
+$c = Get-WaitsChanges -Releases $rels -Main 'build-1.3.14' -Tag 'build-1.3.11'
+Yes '  and for an older build, that Main goes back' ($c -ceq 'Main runs **build-1.3.14** now, so this puts Main back to an older build.')
+$c = Get-WaitsChanges -Releases @(1..80 | ForEach-Object { Rel (100 + $_) ('x' * 1000) }) -Main 'build-1.3.100' -Tag 'build-1.3.180'
+Yes '  within what GitHub takes in an issue, saying how many are left out and where they are' ($c.Length -lt 61000 -and $c -match 'And \d+ older builds, each on its own Release: https://github\.com/tester/thornswood/releases$')
+Reset-Fake
+[void](Update-WaitsIssue -State waiting -Run ($run + '20') -Tag 'build-1.3.11')
+[void](Update-WaitsIssue -State decided -Run ($run + '20') -Tag 'build-1.3.11' -Outcome cancelled)
+$i = @(Mine)[0]
+Yes 'once a wait is over the issue says nothing waits, and how it ended' ($i.body.StartsWith("Nothing waits for Patrick's approval now.") -and $i.body -match 'build-1\.3\.11\*\* no longer waits')
+[void](Update-WaitsIssue -State waiting -Run ($run + '21') -Tag 'build-1.3.12' -Changes 'What changes: X')
+Yes '  and the next wait puts its own build, link and changes there, never the last one''s' ($i.body.StartsWith('**build-1.3.12** waits') -and $i.body.Contains($run + '21') -and $i.body.Contains('What changes: X') -and -not $i.body.Contains('build-1.3.11'))
+[void](Update-WaitsIssue -State waiting -Run ($run + '22') -Tag 'build-1.3.14' -Changes 'What changes: Y')
+Yes '  also when the issue was still open' ($i.state -eq 'open' -and $i.body.StartsWith('**build-1.3.14** waits') -and $i.body.Contains($run + '22') -and -not $i.body.Contains('build-1.3.12'))
+
 # ---- 7. the workflow runs it --------------------------------------------------------------
 $y = [IO.File]::ReadAllText((Join-Path $repo '.github\workflows\promote-main.yml')) -replace "`r`n", "`n"
 function Get-JobBlock([string]$Id) {
@@ -255,7 +278,8 @@ Yes '  and runs Promote-Waits.ps1 -State waiting with the token, the repository,
 Yes '  the decided job comes after the wait and the waits job, even when the run was cancelled, once the check passed' ($decided -match '(?m)^    needs: \[check, promote, waits\]\s*$' -and $decided.Contains("if: `${{ always() && needs.check.result == 'success' }}"))
 Yes '  and hands on how the wait ended' ($decided.Contains('./scripts/release/Promote-Waits.ps1 -State decided') -and $decided.Contains('OUTCOME: ${{ needs.promote.result }}') -and $decided.Contains('TAG: ${{ inputs.tag }}'))
 $perm = '(?m)^    permissions:\s*\n      contents: read\s*\n      issues: write\s*\n      pull-requests: write\s*\n    steps:'
-Yes '  each with contents: read, issues: write and pull-requests: write, nothing else, outside any environment, and no secret' ($waits -match $perm -and $decided -match $perm -and
+$permWaits = $perm.Replace('      issues: write', '      deployments: read\s*\n      issues: write')
+Yes '  each with contents: read, issues: write and pull-requests: write, the first with deployments: read too, nothing else, outside any environment, and no secret' ($waits -match $permWaits -and $decided -match $perm -and
     $waits -notmatch '(?m)^\s+environment:' -and $decided -notmatch '(?m)^\s+environment:' -and $waits -notmatch 'secrets\.' -and $decided -notmatch 'secrets\.')
 Yes '  and the tag reaches the script through env, never pasted into a run line' (-not (($waits + $decided) -cmatch '(?m)^\s+run:.*\$\{\{'))
 
