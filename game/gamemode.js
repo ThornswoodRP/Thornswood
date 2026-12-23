@@ -10482,6 +10482,9 @@ globalThis.__thornswoodChargen = {
       log('chargen', actorId.toString(16), 'could not be dressed:', e);
     }
   },
+  // Whether a cell is the room new characters are made in, which nobody may
+  // hold (the property block, nobodysPlace).
+  isHall: function (cell) { return String(cell || '').toLowerCase() === HALL.desc.toLowerCase(); },
   towns: townsForPanel,
   startingBasics: startingBasics,
   hallDoorView: hallDoorView,
@@ -33657,7 +33660,7 @@ module.exports = {
   }
 
   function holderOf(building) {
-    if (!Object.prototype.hasOwnProperty.call(claims, building) || isPublicDungeon(building)) { return null; }
+    if (!Object.prototype.hasOwnProperty.call(claims, building) || nobodysPlace(building)) { return null; }
     var c = claims[building];
     var days = lapseDays();
     if (days > 0 && Date.now() > lapsesAt(c)) {
@@ -33712,6 +33715,50 @@ module.exports = {
   }
 
   var PUBLIC_DUNGEON_CLAIM = 'This dungeon is open to visitors and cannot be claimed.';
+  var CREATION_ROOM_CLAIM = 'This is where new characters are made, so nobody can claim it.';
+
+  /*
+    WHAT NOBODY MAY HOLD. Patrick, 23 Dec 2026: "Nobody should be able to
+    claim the creation hall." The door table lists every door the plugins
+    place, so the claim is where a place is refused, and this is the one
+    question every claim, grant, prompt and register read asks:
+
+      - the room new characters are made in. The creation block answers for
+        it out of chargen.json, the record that puts people there, so the
+        rule goes with the room when it moves. The rule used to be a cell
+        named in last-plugin-policy.json, and it stayed on the old hall when
+        creation moved to the cellar (#9614);
+      - a public dungeon, and a gate standing inside one. A room of a dungeon
+        is known by its own id. A gate in a dungeon that is a world of its
+        own (Labyrinthian and its tier copies) is a site named after the
+        door, so it is asked about the world it stands in.
+
+    Answers what a person who tries is told, or '' for a place like any other.
+  */
+  function nobodysPlace(building) {
+    if (isCreationRoom(building)) { return CREATION_ROOM_CLAIM; }
+    return isPublicDungeon(building) || isDungeonGate(building) ? PUBLIC_DUNGEON_CLAIM : '';
+  }
+
+  function isCreationRoom(cell) {
+    var chargen = g.__thornswoodChargen;
+    return !!(cell && chargen && typeof chargen.isHall === 'function' && chargen.isHall(cell));
+  }
+
+  // Where a gate stands never changes, so each is read once.
+  var gateInDungeon = {};
+  function isDungeonGate(building) {
+    // Only a site named after one of its own doors is a gate; the rest are rooms.
+    if (!building || buildingOf(building) !== building) { return false; }
+    if (Object.prototype.hasOwnProperty.call(gateInDungeon, building)) { return gateInDungeon[building]; }
+    var loot = g.__thornswoodDungeonLoot;
+    if (!loot || typeof loot.tierOf !== 'function') { return false; }
+    var world = '';
+    try { world = String(mp.get(idOf(building), 'worldOrCellDesc') || ''); } catch (e) { world = ''; }
+    if (!world) { return false; }
+    gateInDungeon[building] = loot.tierOf(world) > 0;
+    return gateInDungeon[building];
+  }
 
   /*
     WHOSE HOLD A BUILDING IS IN (#2551). Patrick, 16 October, answer C: a
@@ -34187,7 +34234,7 @@ module.exports = {
       line.left = DOOR_MEMORY_MS - since;
       // By plugin (#6245): the owner's script finds each in its own game.
       line.d.push(cellDoor);
-    } else if (building && !isPublicDungeon(keyBuilding(building))) {
+    } else if (building && !nobodysPlace(keyBuilding(building))) {
       // At a public dungeon's door, the base behind it (#9587); the doors under the line stay the ones here.
       var keyed = keyBuilding(building);
       var held = holderOf(keyed);
@@ -34310,8 +34357,9 @@ module.exports = {
                            'the server knows which one it is.');
       return true;
     }
-    if (isPublicDungeon(building)) {
-      toProfile(profileId, PUBLIC_DUNGEON_CLAIM);
+    var nobodys = nobodysPlace(building);
+    if (nobodys) {
+      toProfile(profileId, nobodys);
       return true;
     }
     var held = holderOf(building);
@@ -34474,8 +34522,9 @@ module.exports = {
       toProfile(profileId, how.why);
       return true;
     }
-    if (isPublicDungeon(building)) {
-      toProfile(profileId, PUBLIC_DUNGEON_CLAIM);
+    var nobodys = nobodysPlace(building);
+    if (nobodys) {
+      toProfile(profileId, nobodys);
       return true;
     }
     var pid = Number((parts && parts[2]) || 0) || 0;
@@ -35143,7 +35192,7 @@ module.exports = {
     var own = [];
     if (!profileId) { return own; }
     for (var h in claims) {
-      if (!Object.prototype.hasOwnProperty.call(claims, h) || isPublicDungeon(h)) { continue; }
+      if (!Object.prototype.hasOwnProperty.call(claims, h) || nobodysPlace(h)) { continue; }
       var held = holderOf(h);
       // A faction's base is its people's too (#8110). See A FACTION'S BASE.
       if (held && (held.by === profileId || (held.faction && factionMember(profileId, held.faction))) && idOf(h)) { own.push(String(h)); }
@@ -37559,7 +37608,7 @@ module.exports = {
   function rentDue() {
     var out = [];
     for (var b in claims) {
-      if (!Object.prototype.hasOwnProperty.call(claims, b) || isPublicDungeon(b)) { continue; }
+      if (!Object.prototype.hasOwnProperty.call(claims, b) || nobodysPlace(b)) { continue; }
       if (countRent(claims[b], Date.now())) { out.push(b); }
     }
     if (out.length) { save(); }
@@ -43134,6 +43183,7 @@ module.exports = {
         keep a claim on, and furniture is the building's;
       - outside a dungeon, a cave or a sewer, whose chests fill again from
         the place's tier for whoever comes next (the dungeon loot block);
+      - not in the room new characters are made in (isCreationRoom);
       - not a trade ship's or a cart stop's crate, which opens its panel;
       - not in a building somebody holds: what is inside a held building
         is its holder's already (#6883), and the holder's own chests need
@@ -43285,6 +43335,10 @@ module.exports = {
     var out = { desc: desc, cell: cell, why: '' };
     if (id >= 0xff000000 || desc.indexOf(':') < 0) {
       out.why = 'A chest set down in a building is the building\'s, so it is not claimed on its own.';
+      return out;
+    }
+    if (isCreationRoom(cell)) {
+      out.why = CREATION_ROOM_CLAIM;
       return out;
     }
     if (isPublicDungeonStorage(cell)) {
@@ -44187,7 +44241,7 @@ module.exports = {
       seen[id]=true;
       var hold=holdOfBuilding(id), c=holderOf(id);
       if (holds.indexOf(hold)<0) return;
-      if (isPublicDungeon(id) && !c) return;
+      if (nobodysPlace(id) && !c) return;
       rows.push({id:id,name:nameOf(id),hold:hold,where:HOLD_TOWN[hold]||hold||'',current:id===current,
         by:c?c.name:null,profile:c?Number(c.by)||0:0,rent:c&&c.rent?{amount:Number(c.rent.amount)||0,every:Number(c.rent.everyDays)||7,owed:Number(c.rent.owed)||0,
           due:(Number(c.rent.since)||Number(c.at)||0)+(Number(c.rent.everyDays)||7)*86400000}:null,
@@ -44308,7 +44362,7 @@ module.exports = {
                     owing: (ours || staff) ? rentOwing(building) : [] };
       // Who in the world a free building may be granted to (#6894), not the
       // steward themselves: a steward's own property is their own claim.
-      if (!held && !isStewardsClaim(building) && !isPublicDungeon(building) && (ours || staff)) {
+      if (!held && !isStewardsClaim(building) && !nobodysPlace(building) && (ours || staff)) {
         view.door.grant = order.filter(function (op) { return op !== pid; })
           .map(function (op) { return { pid: op, name: names[op] }; }).sort(byName).slice(0, OFFICE_PEOPLE_MAX);
       }
