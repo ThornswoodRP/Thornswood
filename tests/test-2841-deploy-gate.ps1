@@ -429,6 +429,15 @@ foreach (`$l in 'Deploy-DevGamemode -Restart -Why "a gamemode update"', 'Install
     if (($said -join ';') -ne 'OK -Restart|-Why|a gamemode update;OK -CodeOnly|-NoPause;NO;NO;OK ') { $said | Write-Host }
 } finally { Remove-Item -LiteralPath $probe -Force -ErrorAction SilentlyContinue }
 
+# What a content build's line is to a release (#10053).
+$parts = @('Build-Content -Stations', 'Build-Content -Stations -Branch x', 'Build-Content -Server dev -Queued x', 'Build-Content -Server dev', 'Build-Content -Server main -Hotfix x', 'Get-Logs -Dev', '', 'Build-Content "' | ForEach-Object { Get-ThornswoodGateContentPart $_ })
+Yes 'a -Stations line is a trial, a -Queued one a queued merge''s, any other Build-Content a release''s, and nothing else is one' (($parts -join ',') -eq 'trial,trial,queued,release,release,,,')
+$k = 'a' * 64
+$asksOf = { param([string]$json) (@(Get-ThornswoodGateReleaseAsks ($json | ConvertFrom-Json)) | ForEach-Object { $_.id }) -join ',' }
+Yes 'the asks a release may wait for: the newest for main and the newest hotfix''s, never a queued merge''s' (
+    (& $asksOf ('[{"id":9,"task":"deploy","payload":{"content":"' + $k + '","server":"dev","queued":"x"}},{"id":8,"task":"deploy","payload":{"content":"' + $k + '","server":"dev"}},{"id":7,"task":"deploy","payload":{"content":"' + $k + '","server":"dev"}},{"id":6,"task":"deploy","payload":{"content":"' + $k + '","server":"main","commit":"x","hotfix":true}}]')) -eq '8,6')
+Yes '  a payload GitHub hands back as text is read the same' ((& $asksOf ('[{"id":5,"task":"deploy","payload":"{\"content\":\"' + $k + '\",\"server\":\"dev\"}"}]')) -eq '5')
+Yes '  and an ask the agent would refuse unbuilt is none, nor is no ask at all' ((& $asksOf '[{"id":4,"task":"deploy","payload":{"content":"short","server":"dev"}}]') -eq '' -and (& $asksOf '[]') -eq '')
 # The lanes (#6231): ping and a verb marked onlyReads read; every other verb
 # changes, and only the boolean true marks one.
 $laneOf = { param($l) (Test-ThornswoodGateRequest -Line $l -Verbs $verbs).Lane }
