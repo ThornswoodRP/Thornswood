@@ -16,6 +16,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const source = fs.readFileSync(path.join(__dirname, '../../game/gamemode.js'), 'utf8');
 const begin = source.indexOf('// NPC SERVER RUNTIME BEGIN');
 const end = source.indexOf('// NPC SERVER RUNTIME END');
@@ -415,7 +416,7 @@ function generated() {
   return meshes;
 }
 function recordApi(meshes, cells) {
-  return () => ({
+  return () => (standInEngine({
     getNavmeshRecords(cell) { return (cells.get(cell) || []).slice(); },
     lookupEspmRecordById(meshId) {
       const record = meshes.get(meshId);
@@ -423,7 +424,7 @@ function recordApi(meshes, cells) {
       return {record:{fields:[{type:'NVNM',data:new Uint8Array(record.bytes)}]},
         toGlobalRecordId(local) { return record.mapping.get(local) || 0; }};
     }
-  });
+  }));
 }
 const meshes = generated();
 const cells = new Map([[60,[0x1000,0x1001,0x1002,0x1003,0x1004,0x3000,0x3001,0x3002,0x9999]],[70,[0x2000]],[71,[0x2000]],[72,[]]]);
@@ -462,8 +463,8 @@ if (process.argv[2] && process.argv[3]) {
     name:'npc-navigation-equivalence',dataDir:path.dirname(installed.loadOrder[0]),loadOrder:installed.loadOrder,
     npcEnabled:false,npcSettings:{},logLevel:'error'}));
   server._setSelf(server);
-  const api = () => ({getNavmeshRecords:server.getNavmeshRecords.bind(server),
-    lookupEspmRecordById:server.lookupEspmRecordById.bind(server)});
+  const api = () => (standInEngine({getNavmeshRecords:server.getNavmeshRecords.bind(server),
+    lookupEspmRecordById:server.lookupEspmRecordById.bind(server)}));
   // Tamriel around Whiterun, Riverwood, Solitude and Windhelm, and the
   // Bannered Mare interior.
   const tamriel = 0x3c, places = [[22000,-8000],[17000,-46000],[-58000,95000],[132000,35000]];

@@ -20,9 +20,7 @@
   screen allows and no bigger.
 
   WHAT IT SCALES. Each panel is a root of ours on <body>, its id ts-
-  something, holding its box, .panel. The two panels that fit themselves,
-  the skills panel and the journal (SELF_FIT), are left alone: their fit()
-  asks scaleFor here, and fitAll calls it. The box is scaled with a
+  something, holding its box, .panel. The box is scaled with a
   transform about its centre, so its layout and its own max sizes are what
   they were; the root's flex centring keeps it in the middle.
 
@@ -50,8 +48,6 @@
   var BASE_W = 1920, BASE_H = 1080, MAX_SCALE = 2.4, EDGE = 24;
   // The Settings panel's choices, in percent; anything else is 100.
   var TEXT_CHOICES = [100, 115, 130, 150];
-  // The roots whose own fit() scales them, by scaleFor below.
-  var SELF_FIT = ['ts-skills', 'ts-journal'];
 
   function screen(w, h) {
     var s = Math.min(w / BASE_W, h / BASE_H);
@@ -83,7 +79,7 @@
 
   function ours(el) {
     return !!(el && el.nodeType === 1 && el.parentNode === document.body &&
-              /^ts-/.test(el.id || '') && SELF_FIT.indexOf(el.id) < 0);
+              /^ts-/.test(el.id || ''));
   }
 
   function boxOf(root) {
@@ -104,10 +100,6 @@
     if (!document.body) { return; }
     var kids = document.body.children;
     for (var i = 0; i < kids.length; i++) { fitRoot(kids[i]); }
-    // The two panels that fit themselves ask scaleFor, so they hear it too.
-    // Each fit() keeps its own throws.
-    if (window.thornswoodSkills && window.thornswoodSkills.fit) { window.thornswoodSkills.fit(); }
-    if (window.thornswoodJournal && window.thornswoodJournal.fit) { window.thornswoodJournal.fit(); }
   }
 
   function watch() {
@@ -134,8 +126,7 @@
 
   window.thornswoodScale = {
     screen: screen, text: text, scaleFor: scaleFor, fit: fit, fitAll: fitAll,
-    settings: fitAll, BASE_W: BASE_W, BASE_H: BASE_H, MAX_SCALE: MAX_SCALE, TEXT_CHOICES: TEXT_CHOICES,
-    SELF_FIT: SELF_FIT
+    settings: fitAll, BASE_W: BASE_W, BASE_H: BASE_H, MAX_SCALE: MAX_SCALE, TEXT_CHOICES: TEXT_CHOICES
   };
   window.addEventListener('resize', fitAll);
   if (document.body) { watch(); }

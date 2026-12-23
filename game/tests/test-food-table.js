@@ -31,6 +31,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO = REPO_DIR;
 const SRC = process.env.GM || path.join(REPO, 'game', 'gamemode.js');
@@ -49,7 +50,8 @@ function yes(what, cond) {
   A plugin, written out byte by byte in the shape the builder reads: a TES4
   header with its MAST list, then one ALCH group. A number for a name is a
   localised plugin's strings file id, which is what Skyrim.esm really carries
-  and why its own lines never matched a drink word.
+  and why its own lines never matched a drink word until the builder read the
+  strings file (#9902).
 */
 function zs(s) { return Buffer.concat([Buffer.from(s, 'latin1'), Buffer.alloc(1)]); }
 function u32(n) { const b = Buffer.alloc(4); b.writeUInt32LE(n >>> 0, 0); return b; }
@@ -98,6 +100,31 @@ function plugin(headerFlags, masters, recs) {
   return Buffer.concat([record('TES4', 0, headerFlags, Buffer.concat(parts)), group('ALCH', recs)]);
 }
 
+/* A .STRINGS file, { id: text }. */
+function strings(table) {
+  const ids = Object.keys(table);
+  const texts = ids.map(function (i) { return zs(table[i]); });
+  let at = 0;
+  const rows = ids.map(function (i, n) { const r = Buffer.concat([u32(Number(i)), u32(at)]); at += texts[n].length; return r; });
+  return Buffer.concat([u32(ids.length), u32(at)].concat(rows, texts));
+}
+/* A version 105 archive of uncompressed files, [[folder, name, bytes]], a folder each. */
+function archive(files) {
+  const names = Buffer.concat(files.map(function (f) { return zs(f[1]); }));
+  const blocks = files.map(function (f) { return 2 + f[0].length + 16; });
+  let block = 36 + files.length * 24;
+  let data = block + blocks.reduce(function (a, b) { return a + b; }, 0) + names.length;
+  const recs = [], inner = [];
+  files.forEach(function (f, i) {
+    recs.push(Buffer.concat([Buffer.alloc(8), u32(1), u32(0), u32(block + names.length), u32(0)]));
+    inner.push(Buffer.concat([Buffer.from([f[0].length + 1]), zs(f[0]), Buffer.alloc(8), u32(f[2].length), u32(data)]));
+    block += blocks[i]; data += f[2].length;
+  });
+  const folderNames = files.reduce(function (a, f) { return a + f[0].length + 1; }, 0);
+  return Buffer.concat([zs('BSA'), u32(105), u32(36), u32(3), u32(files.length), u32(files.length), u32(folderNames), u32(names.length), u32(0)]
+    .concat(recs, inner, [names], files.map(function (f) { return f[2]; })));
+}
+
 const FIVE = ['Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm'];
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'thornswood-food-'));
 const DATA = path.join(TMP, 'Game', 'Data');
@@ -131,6 +158,17 @@ fs.writeFileSync(path.join(DATA, 'Update.esm'), plugin(0x81, ['Skyrim.esm'], [
   alch(0x00034c5e, 'Ale', 0x25a6, true),
   alch(0x00065c37, 'RiftenSpecial01', 0x46e4, true)
 ]));
+// Skyrim's names are loose in Data\Strings, and the other four masters' are in
+// Skyrim - Interface.bsa, the way the game ships them.
+fs.mkdirSync(path.join(DATA, 'Strings'), { recursive: true });
+fs.writeFileSync(path.join(DATA, 'Strings', 'skyrim_english.strings'), strings({
+  0x25a6: 'Ale', 0xe9a2: 'Nord Mead', 0x8844: 'Alto Wine', 0xca9c: 'Honningbrew Mead', 0xb83e: 'Black-Briar Mead',
+  0x9690: 'Sweet Roll', 0xfa5f: 'Potato', 0x46e4: 'Velvet LeChance', 0x1234: 'Potion of Minor Healing'
+}));
+fs.writeFileSync(path.join(DATA, 'Skyrim - Interface.bsa'), archive([['interface', 'a.txt', Buffer.from('not a table')]].concat(
+  ['update', 'dawnguard', 'hearthfires', 'dragonborn'].map(function (n) {
+    return ['strings', n + '_english.strings', strings(n === 'update' ? { 0x25a6: 'Ale', 0x46e4: 'Velvet LeChance' } : {})];
+  }))));
 // The other three masters carry no food here, but a game folder holds them and
 // the builder stops on a plugin of the load order that is not on disk (#2976).
 for (const m of ['Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm']) { fs.writeFileSync(path.join(DATA, m), plugin(0x81, ['Skyrim.esm'], [])); }
@@ -152,6 +190,7 @@ fs.writeFileSync(path.join(TMP, 'Profile', 'Default', 'plugins.txt'),
   ['*LowerCase.esp', '*Gourmet.esp', ''].join(String.fromCharCode(13, 10)));
 fs.copyFileSync(path.join(REPO, 'scripts', 'dev', 'Build-FoodTable.js'), path.join(TMP, 'scripts', 'dev', 'Build-FoodTable.js'));
 fs.copyFileSync(path.join(REPO, 'scripts', 'dev', 'OwnPlugins.js'), path.join(TMP, 'scripts', 'dev', 'OwnPlugins.js'));
+fs.copyFileSync(path.join(REPO, 'scripts', 'dev', 'StringTables.js'), path.join(TMP, 'scripts', 'dev', 'StringTables.js'));
 fs.copyFileSync(path.join(REPO, 'scripts', 'dev', 'GamemodeTables.js'), path.join(TMP, 'scripts', 'dev', 'GamemodeTables.js'));
 // The table the gamemode reads is its own file since #5191.
 const TABLE = path.join(TMP, 'game', 'gamemode-tables', 'FOODS.json');
@@ -223,7 +262,9 @@ yes('A8 twenty one versions of eleven records make eleven lines (' + Object.keys
 
 /*
   --plugins <file> (#1140). Same flag as the warmth / water / fire / weather
-  builders. Without Gourmet.esp the drink words never land, so Ale reads food.
+  builders. Without Gourmet.esp the winning names are the masters' own, which
+  are in their strings files (#9902), so Ale still reads ale by its name and
+  Velvet LeChance, whose drink is only in Gourmet's editor id, reads food.
 */
 {
   const alt = path.join(TMP, 'elsewhere', 'plugins.txt');
@@ -236,12 +277,26 @@ yes('A8 twenty one versions of eleven records make eleven lines (' + Object.keys
   if (runAlt.status !== 0) { console.log(runAlt.stdout + runAlt.stderr); }
   yes('A10 --plugins reads an alternate list and exits 0', runAlt.status === 0);
   const gotAlt = installed() || {};
-  yes('A10 without Gourmet.esp, Ale reads food (Skyrim.esm name is a strings id)',
-      !!gotAlt['34c5e:Skyrim.esm'] && gotAlt['34c5e:Skyrim.esm'].k === 'food');
+  yes('A10 without Gourmet.esp, Ale reads ale by the name in the strings files',
+      !!gotAlt['34c5e:Skyrim.esm'] && gotAlt['34c5e:Skyrim.esm'].k === 'ale');
+  yes('A10 and a drink with no drink word in its name or editor id is food (Velvet LeChance)',
+      !!gotAlt['65c37:Skyrim.esm'] && gotAlt['65c37:Skyrim.esm'].k === 'food');
+  const named = JSON.parse(fs.readFileSync(path.join(TMP, 'game', 'data', 'food.json'), 'utf8')).items;
+  yes('A11 food.json holds a localised name, loose (Nord Mead, a potion) or out of the archive (Ale, Update.esm\'s)',
+      named['34c5d:Skyrim.esm'].name === 'Nord Mead' && named['3eadd:Skyrim.esm'].name === 'Potion of Minor Healing' &&
+      named['34c5e:Skyrim.esm'].from === 'Update.esm' && named['34c5e:Skyrim.esm'].name === 'Ale');
   yes('A10 Gourmet-only drinks are absent (919 Honningbrew Limited)',
       !gotAlt['919:Gourmet.esp']);
   yes('A10 LowerCase.esp still lands the potato on Skyrim.esm',
       !!gotAlt['64b41:Skyrim.esm'] && gotAlt['64b41:Skyrim.esm'].k === 'food');
+}
+
+{
+  fs.rmSync(path.join(DATA, 'Strings'), { recursive: true });
+  const before = fs.readFileSync(TABLE, 'utf8');
+  const run = build();
+  yes('A12 a localised plugin with no strings to be found stops the builder, naming it, and the table stays',
+      run.status === 1 && /Skyrim\.esm.*skyrim_english\.strings/.test(run.stderr) && fs.readFileSync(TABLE, 'utf8') === before);
 }
 
 try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) { }
@@ -294,7 +349,7 @@ function rig() {
   const store = {};
   const clock = { now: 1000000000000 };
   const g = {};
-  const Fake = {
+  const Fake = standInEngine({
     makeProperty: function () { },
     get: function (id, key) { if (id === 0 && key === 'onlinePlayers') { return Object.keys(store).map(Number); }
       if (key === 'worldOrCellDesc') { return 'cell:X.esm'; }
@@ -305,7 +360,7 @@ function rig() {
       store[id].v = v;
     },
     getIdFromDesc: getIdFromDesc
-  };
+  });
   const fn = new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'FOODS',

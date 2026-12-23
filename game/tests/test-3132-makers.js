@@ -59,16 +59,17 @@ yes('every waiting entry names an issue',
 const SOURCES = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'game', 'data', 'item-sources.json'), 'utf8'));
 const FILES = SOURCES.readFrom.concat([
   'game/data/item-sources.json',
-  'game/data/races.json', 'game/gamemode-tables/SPELL_IDS.json',
+  'game/data/races.json', 'game/gamemode-tables/SPELL_IDS.json', 'game/ui/thornswood-skills.js',
   'scripts/dev/Write-SystemLists.js', 'scripts/dev/Check-Makers.js',
-  'scripts/dev/Check-Makers.waiting.json', 'scripts/dev/DocSections.js', 'docs/systems/who-makes-it.md'
+  'scripts/dev/makers-waiting', 'scripts/dev/DocSections.js', 'docs/systems/who-makes-it.md'
 ]);
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'test-3132-'));
 function copy() {
   const root = fs.mkdtempSync(path.join(tmp, 'r-'));
+  // game/gamemode, the gamemode's source folder, is copied whole (#5348).
   for (const f of FILES) {
     fs.mkdirSync(path.join(root, path.dirname(f)), { recursive: true });
-    fs.copyFileSync(path.join(REPO_DIR, f), path.join(root, f));
+    fs.cpSync(path.join(REPO_DIR, f), path.join(root, f), { recursive: true });
   }
   return root;
 }
@@ -77,13 +78,17 @@ function edit(root, f, fn) {
   fs.writeFileSync(p, fn(fs.readFileSync(p, 'utf8')), 'utf8');
 }
 function plantLoot(root, row) {
-  edit(root, 'game/gamemode.js', s => s.replace(/  var GOODS = \[\r?\n/, m => m + '    ' + row + '\n'));
+  edit(root, 'game/gamemode/dungeon-loot.ts', s => s.replace(/  var GOODS = \[\r?\n/, m => m + '    ' + row + '\n'));
   const built = spawnSync(process.execPath, [path.join(REPO_DIR, 'scripts', 'dev', 'Build-ItemSources.js'), '--root', root], { encoding: 'utf8' });
   if (built.status !== 0) console.log('      ' + built.stderr.trim());
 }
-function waiting(root, fn) {
-  edit(root, 'scripts/dev/Check-Makers.waiting.json', s => JSON.stringify(fn(JSON.parse(s)), null, 2) + '\n');
+// The files of the waiting folder (#9900), one for each item.
+const WAITING = 'scripts/dev/makers-waiting/';
+function put(root, file, entry) {
+  fs.writeFileSync(path.join(root, WAITING, file), JSON.stringify(entry, null, 2) + '\n', 'utf8');
 }
+const ONE = check.waitingList(REPO_DIR).exempt[0]; // an item that has a file, whatever it waits on
+const ONE_FILE = ONE.desc.replace(':', '.') + '.json';
 function refused(what, root, words) {
   const r = check.run(root, false);
   const hit = r.problems.some(p => p.indexOf(words) >= 0);
@@ -113,11 +118,8 @@ try {
   yes('the actual documentation builder replaces a stale maker page',
     built.status === 0 && check.run(generated, false).problems.length === 0);
   generated = copy();
-  waiting(generated, w => {
-    w.items.push({ desc: '7b:Skyrim.esm', name: 'Nothing', issue: '#1', why: 'planted' });
-    w.items.push({ desc: '7c:Skyrim.esm', name: 'Another missing item', issue: '#2', why: 'planted' });
-    return w;
-  });
+  put(generated, '7b.Skyrim.esm.json', { name: 'Nothing', issue: '#1', why: 'planted' });
+  put(generated, '7c.Skyrim.esm.json', { name: 'Another missing item', issue: '#2', why: 'planted' });
   built = writeLists(generated);
   const diagnostics = built.stdout + built.stderr;
   yes('the documentation builder fails with every original maker-policy diagnostic',
@@ -136,20 +138,28 @@ try {
   refused('a loot row naming a second record of a made item is refused, with the right record', root, '5ad99:Skyrim.esm');
 
   root = copy();
-  waiting(root, w => { w.items.push({ desc: '5ace4:Skyrim.esm', name: 'Iron Ingot', issue: '#1', why: 'planted' }); return w; });
+  put(root, '5ace4.Skyrim.esm.json', { name: 'Iron Ingot', issue: '#1', why: 'planted' });
   refused('a waiting entry for something that has a maker is refused', root, 'makes it now');
 
   root = copy();
-  waiting(root, w => { w.items.push({ desc: '7b:Skyrim.esm', name: 'Nothing', issue: '#1', why: 'planted' }); return w; });
+  put(root, '7b.Skyrim.esm.json', { name: 'Nothing', issue: '#1', why: 'planted' });
   refused('a waiting entry for something the world no longer has is refused', root, 'no longer hands it out');
 
   root = copy();
-  waiting(root, w => { w.items[0].issue = ''; return w; });
+  put(root, ONE_FILE, { name: ONE.name, why: 'planted' });
   refused('a waiting entry with no issue number is refused', root, 'with no issue number');
 
   root = copy();
-  waiting(root, w => { w.exempt.push({ desc: w.items[0].desc, name: w.items[0].name, why: '' }); w.items.shift(); return w; });
+  put(root, ONE_FILE, { name: ONE.name, exempt: true, why: '' });
   refused('an exemption with no reason is refused', root, 'exempt with no reason');
+
+  root = copy();
+  fs.unlinkSync(path.join(root, WAITING, ONE_FILE));
+  refused('an item nobody makes whose file is gone is refused, and told the file to write', root, WAITING + ONE_FILE);
+
+  root = copy();
+  put(root, 'garnet.json', { name: 'garnet', issue: '#1', why: 'planted' });
+  refused('a file that is not named for an item is refused', root, 'garnet.json is not named for an item');
 
   root = copy();
   edit(root, 'docs/systems/who-makes-it.md', s => s + '\nhand edit\n');

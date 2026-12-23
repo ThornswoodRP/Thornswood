@@ -14,7 +14,7 @@
   This builds the whole launcher, the real Door.cs and the real Standing in
   Discord.cs among it, with a driver of its own, the way the project builds
   (the .NET 10 SDK, tests\Launcher-Csc.ps1, on any machine that has it,
-  #4823), and asks Door.InviteQuestion about every answer the site gives.
+  #4823), and asks Door.InviteButton about every answer the site gives.
   Then it reads Explain and holds it to asking that question in a Yes and No
   box (Ask.YesNo) and opening the invite on Yes. site\server.js is read for
   the other half: 'role' is sent with the invite.
@@ -47,14 +47,14 @@ function Done {
 $doorSrc = [IO.File]::ReadAllText($DoorPath)
 
 # ---- Explain asks the question and opens the invite on Yes -------------------
-$at = $doorSrc.IndexOf('public static void Explain(')
+$at = $doorSrc.IndexOf('public static async void Explain(')
 Yes 'Door.cs has Explain' ($at -ge 0)
 if ($at -lt 0) { Done }
-$explain = $doorSrc.Substring($at, $doorSrc.IndexOf('public static string InviteQuestion(') - $at)
-Yes 'Explain asks InviteQuestion whether it can offer the Discord' ($explain -match 'string ask = InviteQuestion\(st\);\s*if \(ask != null\)')
-Yes 'the question goes on the end of the site''s message' ($explain.Contains('body += "\n\n" + ask;'))
-Yes 'as a Yes and No box' ($explain -match '(?s)if \(ask != null\).{0,200}if \(Ask\.YesNo\(body, ')
-Yes 'and Yes opens the invite the site sent' ($explain -match '(?s)if \(Ask\.YesNo\(body, [^\n]*\)\)\s*\{.{0,300}ProcessStartInfo\(st\.Invite\).{0,200}Process\.Start\(psi\)')
+$explain = $doorSrc.Substring($at, $doorSrc.IndexOf('public static string InviteButton(') - $at)
+Yes 'Explain asks InviteButton whether it can offer the Discord' ($explain -match 'string open = InviteButton\(st\);\s*if \(open != null\)')
+Yes 'the box opens with which of the two it is, and how to apply' ($explain.Contains('guild ? "Not in the Thornswood Discord" : "Not accepted into the alpha yet"') -and $explain.Contains('Apply in the Discord: #tickets, Apply to be an alpha playtester.'))
+Yes 'its first button is the invite''s and the other closes it' ($explain -match '(?s)if \(open != null\).{0,500}yes: open, no: "Close"\)\)')
+Yes 'and that button opens the invite the site sent' ($explain -match '(?s)yes: open, no: "Close"\)\)\s*\{.{0,300}ProcessStartInfo\(st\.Invite\).{0,200}Process\.Start\(psi\)')
 Yes 'Explain no longer offers the invite for guild alone' (-not $explain.Contains('st.Why == "guild" && st.Invite'))
 
 # ---- the site sends the invite with 'role' -----------------------------------
@@ -68,7 +68,7 @@ Yes 'site\server.js sends why role with the invite on /api/play/join' (
 Yes ('the .NET SDK the launcher builds with is on this machine (' + $LauncherDotnet + ')') (Test-Path -LiteralPath $LauncherDotnet)
 if (-not (Test-Path -LiteralPath $LauncherDotnet)) { Done }
 
-# The driver prints InviteQuestion's answer for a why and an invite, "null"
+# The driver prints InviteButton's answer for a why and an invite, "null"
 # when there is none. "-" for the invite is no invite at all, "empty" an empty one.
 $driver = @'
 using System;
@@ -85,10 +85,10 @@ namespace Thornswood
                 st.Ok = false;
                 st.Why = args[i];
                 st.Invite = args[i + 1] == "-" ? null : (args[i + 1] == "empty" ? "" : args[i + 1]);
-                string q = Door.InviteQuestion(st);
+                string q = Door.InviteButton(st);
                 Console.WriteLine(args[i] + "|" + args[i + 1] + "=" + (q == null ? "null" : q));
             }
-            Console.WriteLine("nullstanding=" + (Door.InviteQuestion(null) == null ? "null" : "asked"));
+            Console.WriteLine("nullstanding=" + (Door.InviteButton(null) == null ? "null" : "asked"));
             return 0;
         }
     }
@@ -108,8 +108,8 @@ $lines = Invoke-LauncherExe $exe 'role' $inv 'guild' $inv 'banned' $inv 'role' '
 $got = @{}
 foreach ($l in @($lines)) { $s = [string]$l; $cut = $s.IndexOf('='); if ($cut -gt 0) { $got[$s.Substring(0, $cut)] = $s.Substring($cut + 1) } }
 
-Yes 'not accepted yet, with an invite: the box offers to open the Discord' ($got["role|$inv"] -eq 'Open the Discord to apply?')
-Yes 'not in the Discord, with an invite: it still offers to join it' ($got["guild|$inv"] -eq 'Open the Discord and join it?')
+Yes 'not accepted yet, with an invite: the box offers to open the Discord' ($got["role|$inv"] -eq 'Open the Discord')
+Yes 'not in the Discord, with an invite: it still offers to join it' ($got["guild|$inv"] -eq 'Join the Discord')
 Yes 'banned never gets the invite' ($got["banned|$inv"] -eq 'null')
 Yes 'not accepted yet with no invite sent: no offer, the OK box as before' ($got['role|-'] -eq 'null')
 Yes 'not accepted yet with an empty invite: no offer' ($got['role|empty'] -eq 'null')
@@ -119,7 +119,7 @@ Yes 'Discord could not be asked: no invite' ($got["could not ask Discord|$inv"] 
 Yes 'the site did not answer: no invite' ($got["offline|$inv"] -eq 'null')
 Yes 'an invite that is not a web address is never opened' (
     $got['role|file:///C:/Windows/notepad.exe'] -eq 'null' -and $got['role|C:\Windows\notepad.exe'] -eq 'null')
-Yes 'a web address in capitals is still one' ($got['role|HTTPS://discord.gg/example'] -eq 'Open the Discord to apply?')
+Yes 'a web address in capitals is still one' ($got['role|HTTPS://discord.gg/example'] -eq 'Open the Discord')
 Yes 'no answer at all asks nothing' ($got['nullstanding'] -eq 'null')
 
 $said = @($got.Values | Where-Object { $_ -ne 'null' }) -join ' '

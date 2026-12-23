@@ -21,6 +21,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
@@ -99,7 +100,7 @@ function yes(what, cond) {
         3: { pid: 13, name: 'Far', cell: 'town:X.esm', pos: [90000, 0, 0] },
         4: { pid: 14, name: 'Elsewhere', cell: 'inn:X.esm', pos: [0, 0, 0] }
       };
-      const mp = {
+      const mp = standInEngine({
         get: function (id, key) {
           if (id === 0 && key === 'onlinePlayers') { return [1, 2, 3, 4]; }
           const r = store[id];
@@ -110,7 +111,7 @@ function yes(what, cond) {
           if (key === 'pos') { return r.pos; }
           return undefined;
         }
-      };
+      });
       const body = 'var word = "/roll";\n' +
                    'var parts = ["/roll"].concat(spec ? [spec] : []);\n' +
                    branch.replace(/\n\s*return;\s*\n\s*\}\s*$/, '\n    }\n');

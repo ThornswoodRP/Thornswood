@@ -45,7 +45,7 @@ let pass = 0, fail = 0;
 function yes(what, ok) { console.log((ok ? 'PASS ' : 'FAIL ') + what); ok ? pass++ : fail++; }
 
 function page() {
-  const drawn = [], sockets = [];
+  const drawn = [], sockets = [], categories = [];
   function Socket(url, protocols) {
     this.readyState = 0; this.sent = []; this.token = protocols && protocols[1]; sockets.push(this);
   }
@@ -58,7 +58,7 @@ function page() {
   const fronted = [];
   const win = {
     THORNSWOOD: { host: 'voice.test', port: 7778, profileId: 7, name: 'Traveller', token: 'tok-7', base: 'https://voice.test/voice' },
-    thornswoodChat: { add: function (parts) { drawn.push(parts); } },
+    thornswoodChat: { add: function (parts, channel) { drawn.push(parts); categories.push(channel); } },
     skyrimPlatform: { sendMessage: function () { fronted.push([].slice.call(arguments)); } }
   };
   win.window = win;
@@ -77,7 +77,8 @@ function page() {
       s.onmessage({ data: JSON.stringify(Object.assign({ t: 'chat', at: 1700000000000 }, msg)) });
       return drawn.length > before ? drawn[drawn.length - 1] : null;
     },
-    fronted: fronted
+    fronted: fronted,
+    category: () => categories[categories.length - 1]
   };
 }
 
@@ -96,6 +97,15 @@ yes('A2 and its name carries the server mark', marked(server));
 const notice = p.hear({ from: 0, profileId: 0, name: 'Thornswood', text: 'Nobody near enough to hear that.' });
 yes('A3 a notice from the server carries the mark too', marked(notice));
 
+const channelColours = [];
+for (const channel of ['faction', 'business', 'staff', 'party', 'roll']) {
+  const line = p.hear({from:0, profileId:0, name:'Thornswood', text:'Test', channel});
+  yes(channel + ' server line has separate category and colour', p.category() === channel && line[0].color !== server[1].color);
+  const forged = p.hear({from:4, profileId:9, name:'Stranger', text:'Test', channel});
+  channelColours.push(line[0].color);
+  yes(channel + ' channel cannot be forged by peer data', p.category() === 'plain' && !marked(forged));
+}
+
 /* ------------------------------------- B: a character named Thornswood --- */
 const KINDS = [undefined, 'say', 'me', 'do', 'whisper', 'shout', 'ooc', 'sing'];
 for (const kind of KINDS) {
@@ -106,6 +116,13 @@ for (const kind of KINDS) {
     yes('B ' + (kind || 'no kind') + ' from ' + JSON.stringify(name) + ' is drawn with no mark and not as the server\'s: ' + words(line),
       !!line && !marked(line) && look(line) !== look(server));
   }
+}
+// Those lines carry no frame, so their colour is what no person's line may
+// have, however it is said and whoever says it, themselves included.
+yes('B8 the five have a colour each', new Set(channelColours).size === 5);
+for (const kind of KINDS) {
+  const mine = [7, 9].map((pid) => p.hear(Object.assign({ from: 4, profileId: pid, name: 'Ada', text: '[Help] rolls 20: 20' }, kind ? { kind: kind } : {})));
+  yes('B8 ' + (kind || 'no kind') + ' uses none of them', mine.every((line) => line.every((r) => channelColours.indexOf(r.color) < 0)));
 }
 // Even a person whose name and words make up the server's line run for run.
 const copy = p.hear({ from: 4, profileId: 9, name: 'Thornswood', text: ' ' + ROLL, kind: 'say' });

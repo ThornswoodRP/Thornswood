@@ -874,6 +874,14 @@ $r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-Remove', '1111', '-C
 YesR '-Remove -WhatIf builds the revision without the mod, with the same files, and writes nothing' ($r.Code -eq 0 -and $r.Out -match 'A Hashed Mod, removed: file 2222' -and $r.Out -match 'the same 5 files and folders as revision 2' -and @(Writes @(Since $n0)).Count -eq 0) $r
 Yes '#4191 and it reads the file name on Nexus of the file it takes out, as a moved file''s is read' (@((Since $n0) | Where-Object { $_.method -eq 'GET' -and $_.path -eq '/v1/games/skyrimspecialedition/mods/1111/files/2222.json' }).Count -eq 1)
 YesR '#4191 and says the masters come from the record' ($r.Code -eq 0 -and $r.Out -match 'the plugins'' masters, by the record: 1 plugin') $r
+# #9569: a Dev collection's revision is the records' less dev.offset
+# (#7193), and the record that follows it gives the masters and the plugins
+# installed off the list as the main collection's does. (The run then stops
+# on the page, which this planted page gives no Dev name.)
+$devRecord = Join-Path $T 'collection-record-dev.json'
+Put $devRecord '{"version":1,"collection":"main00","game":"skyrimspecialedition","revision":14,"dev":{"collection":"7essxf","offset":12},"mods":[],"plugins":[{"name":"a.esp","master":false,"light":false,"masters":["Skyrim.esm"],"after":[]},{"name":"Off.esp","enabled":false,"master":false,"light":false,"masters":["Skyrim.esm"],"after":[]}]}'
+$r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-Remove', '1111', '-CollectionRecord', $devRecord, '-WhatIf')
+YesR '#9569 a record that follows the Dev collection by its offset gives the masters and the plugins off the list' ($r.Out -match 'the plugins'' masters, by the record: 2 plugins' -and $r.Out -match 'installed off the list, by the record: Off\.esp') $r
 $r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-Remove', '192001', '-WhatIf')
 YesR '-Remove of a mod with patches is refused, saying so' ($r.Code -eq 1 -and $r.Out -match 'Thornswood Content carries patches') $r
 $r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-Remove', 'x', '-WhatIf')
@@ -1188,6 +1196,54 @@ YesR '  and every plugin in the archive, where it sits' ($r.Out -match 'core[\\/
 Yes '  and keeps nothing of the archive' (-not @(Get-ChildItem -LiteralPath (Join-Path $T 'scratch') -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match 'nexus-file-1932' }).Count)
 $r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '12x')
 YesR '  a file id that is not a number is refused' ($r.Code -eq 1 -and $r.Out -match '-FileId 12x is not a file id') $r
+# Issue #6993: -Ini reads one INI the file puts in Data and prints its
+# sha256 and each section, key and value, and no other line of it.
+$im = Join-Path $T 'inimod'
+Put (Join-Path $im 'MCM\Config\TestHUD\settings.ini') "; author's note`r`n[General]`r`nbRecentLoot = 1`r`nfRecentLootScale=0.8`r`n"
+Plugin (Join-Path $im 'TestHUD.esp') 0
+$iniArc = Join-Path $T 'inimod.7z'
+Push-Location $im; & $sz a -t7z -y $iniArc '*' | Out-Null; Pop-Location
+Control @{ serve = @{ '8662' = @{ path = $iniArc; name = (Split-Path -Leaf $iniArc) } } }
+$iniSha = (Get-FileHash -LiteralPath (Join-Path $im 'MCM\Config\TestHUD\settings.ini') -Algorithm SHA256).Hash.ToLowerInvariant()
+$r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Ini', 'Data/MCM/Config/TestHUD/settings.ini')
+YesR '#6993 -Ini prints the INI''s sha256 and each section, key and value' ($r.Code -eq 0 -and $r.Out.Contains($iniSha) -and $r.Out -match '\[General\]' -and $r.Out -match 'bRecentLoot = 1' -and $r.Out -match 'fRecentLootScale = 0\.8') $r
+Yes '#6993   and none of its comment lines' (-not $r.Out.Contains('author''s note'))
+$r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Ini', 'MCM/Config/Other/settings.ini')
+YesR '#6993   an INI the file does not put in Data is refused, naming it' ($r.Code -eq 1 -and $r.Out -match 'puts no MCM\\Config\\Other\\settings\.ini in Data') $r
+$r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Ini', 'MCM/../x.ini')
+YesR '#6993   a path with .. is refused before anything is read' ($r.Code -eq 1 -and $r.Out -match 'is not a path in Data to an \.ini file') $r
+Control @{ serve = @{ '8662' = @{ path = $eyesArc; name = (Split-Path -Leaf $eyesArc) } } }
+$r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Ini', 'x.ini')
+YesR '#6993   and on a FOMOD file -Ini is refused, since its Data hangs on the answers' ($r.Code -eq 1 -and $r.Out -match 'has a FOMOD installer') $r
+# -Plugins and -Records (#9215): the records of plugins of the archive, read
+# with List-Records.js from a folder of their own, with no masters on the
+# runner, and the folder's path never printed.
+$r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Plugins', 'core/Eyes.esp', '-Records', 'Eyes*')
+YesR '  -Plugins and -Records read the records of a plugin of the archive with List-Records.js, saying the masters are not there' ($r.Code -eq 0 -and $r.Out -match 'Records, by editor id' -and $r.Out -match 'read 1 plugin\(s\), Eyes\.esp to Eyes\.esp' -and $r.Out -match 'not in <archive>: Skyrim\.esm' -and $r.Out -match '== Eyes\*: 0 record\(s\)' -and $r.Out -notmatch 'nexus-file-1932') $r
+Yes '  and keeps nothing of the archive or the copy it read' (-not @(Get-ChildItem -LiteralPath (Join-Path $T 'scratch') -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match 'nexus-file-1932' }).Count)
+$r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Plugins', 'core/Eyes.esp')
+YesR '  -Plugins with no -Records is refused' ($r.Code -eq 1 -and $r.Out -match '-Records names no editor id pattern') $r
+$r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Plugins', '../Eyes.esp', '-Records', 'Eyes*')
+YesR '  a plugin path that leaves the archive is refused' ($r.Code -eq 1 -and $r.Out -match 'is not a plugin of the archive') $r
+# -Movie, -Functions and -Made (#9531): what a menu movie's functions do, read
+# with List-MovieActions.py from the archive, and the movie never kept.
+$mm = Join-Path $T 'moviemod'
+New-Item -ItemType Directory -Force -Path (Join-Path $mm 'interface') | Out-Null
+$pyExe = @(Get-Command python3, python -ErrorAction SilentlyContinue | Select-Object -First 1)[0].Source
+& $pyExe (Join-Path $PSScriptRoot 'test-9531-movie-actions.py') --write (Join-Path $mm 'interface/colors.swf')
+Plugin (Join-Path $mm 'Colors.esp') 0
+$movieArc = Join-Path $T 'moviemod.7z'
+Push-Location $mm; & $sz a -t7z -y $movieArc '*' | Out-Null; Pop-Location
+Control @{ serve = @{ '8662' = @{ path = $movieArc; name = (Split-Path -Leaf $movieArc) } } }
+$r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Movie', 'interface/colors.swf', '-Functions', 'Colors.show')
+YesR '#9531 -Movie and -Functions list what a function of a movie does with List-MovieActions.py' ($r.Code -eq 0 -and $r.Out -match '"function": "Colors\.show"' -and $r.Out -match '"do": "Push"' -and $r.Out -match '"ok": true' -and $r.Out -notmatch 'nexus-file-1932') $r
+$r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Movie', 'interface/other.swf')
+YesR '#9531   a movie the archive does not have is refused' ($r.Code -eq 1 -and $r.Out -match 'interface/other\.swf is not a file of the archive') $r
+$r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Movie', '../colors.swf')
+YesR '#9531   a movie path that leaves the archive is refused' ($r.Code -eq 1 -and $r.Out -match 'is not a movie of the archive') $r
+$r = Run 'Read-NexusFile.ps1' @('-Mod', '1932', '-FileId', '8662', '-Functions', 'Colors.show')
+YesR '#9531   -Functions with no -Movie is refused' ($r.Code -eq 1 -and $r.Out -match '-Movie names none') $r
+Control @{ serve = @{ '8662' = @{ path = $eyesArc; name = (Split-Path -Leaf $eyesArc) } } }
 AddFile $hairArc $hair
 Perm @{ 1111 = 'allowed'; 47618 = 'not stated'; 192001 = 'ours'; 192762 = 'ours' }
 $r = Run 'New-NexusRevision.ps1' @('-Add', $addJson, '-WhatIf')

@@ -20,6 +20,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO = path.join(__dirname, '..', '..');
 const SRC = process.env.GM || path.join(REPO, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
@@ -51,7 +52,7 @@ if (!(RULES && CHARACTER && TABLE)) { done(); } else {
 
 function server(race) {
   const store = {};
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (key === 'profileId') { return 1000 + (id & 0xff); }
@@ -60,7 +61,7 @@ function server(race) {
     },
     set: function (id, key, value) { (store[id] = store[id] || {})[key] = JSON.stringify(value); },
     getDescFromId: function (n) { return 'unknown' + n + ':Nowhere.esp'; }
-  };
+  });
   const ctx = {
     mp: mp, JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, Math: Math, Date: Date,
     console: { log: function () { }, error: function () { } },
@@ -154,7 +155,7 @@ function count(half, rank, race) {
   const r = srv.P.creditWork(srv.C.stateOf(M), 'miner', null, srv.P.TUNING.workPerRank.advanced);
   const line = r.raised ? (srv.C.raiseLines(M, r) || '') : '';
   yes('D a class verb\'s rank up is the rank line alone (' + line + ')',
-      !!r.raised && line === 'You are now an Advanced Miner. 1 skill point to spend, on K.');
+      !!r.raised && line === 'You are now an Advanced Miner. 1 skill point to spend, on Skill tree in the Esc menu.');
 
   const G = 0xff000203;
   make(srv, G, 'mage', ['destruction', 'restoration']);

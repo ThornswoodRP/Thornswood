@@ -45,6 +45,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const standInEngine = require('./stand-in-engine');
 const ROOT = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
 const read = (p) => fs.readFileSync(p, 'utf8').split(CR).join('').replace(/^\uFEFF/, '');
@@ -199,7 +200,7 @@ yes('B3 and ours are the repository\'s, Thornswood-Last.esp the one its manifest
   decision 1, B) are the chat block's staff test as a table, and the staff
   block's proof and log as a stand-in that keeps every row it is handed.
 */
-const LIFT = ['holdOfBuilding', 'notStewardHere', 'nameOf', 'evict', 'rentCmd',
+const LIFT = ['holdOfBuilding', 'notStewardHere', 'nameOf', 'shippedName', 'evict', 'rentCmd',
               'isStaffHere', 'settleAs', 'settleWhere', 'staffRecord'];
 const lifted = LIFT.map((n) => fnSrc(prop, n));
 const holdTown = slice(gm, '  var HOLD_TOWN = {', '};');
@@ -234,14 +235,16 @@ function steward(keeps, staff) {
     'holderOf', 'save', 'pushAll', 'plog', 'redrawPanel', 'rentDue', 'globalThis', 'g', 'personName',
     // What an evicted holder owed stays theirs (#3950): tests/test-3893-rent-arrears.js; no rent here.
     'keepOwed',
-    holdTown + '\n' + officeAtDoor[0] + '\n' + lifted.join('\n') + '\nreturn { evict: evict, rentCmd: rentCmd };');
+    // The claim's lock goes with it (#9062): the shared lock is test-scenario-property.js's.
+    'claimEnded',
+    'var givenNames = {};\n' + holdTown + '\n' + officeAtDoor[0] + '\n' + lifted.join('\n') + '\nreturn { evict: evict, rentCmd: rentCmd };');
   const f = make(inBlock, NAME, claims, function () { return at; },
     function (pid) { return pid === STEW && keeps.length > 0; },
     function (pid, hold) { return pid === STEW && keeps.indexOf(hold) !== -1; },
     function (b) { return claims[b] || null; }, function () { }, function () { },
     function () { plogged.push(Array.prototype.join.call(arguments, ' ')); }, function () { },
     function () { }, {}, g, function (actorId) { return actorId === 1 ? 'Hadvar' : 'somebody'; },
-    function () { });
+    function () { }, function () { });
   return {
     at: function (b) { at = b; claims[b] = { by: OWNER, name: 'Alice', at: 1, touched: Date.now() }; said.length = 0; },
     evict: function (pid, cmd) {
@@ -395,7 +398,7 @@ if (lifted.every((s) => !!s) && holdTown && officeAtDoor && inBlock && NAME) {
   const keepRecord = null;
   const f2 = new Function('BUILDING_HOLD', 'BUILDING_NAME', 'claims', 'here', 'isSteward', 'isStewardOf',
     'holderOf', 'save', 'pushAll', 'plog', 'redrawPanel', 'rentDue', 'globalThis', 'g', 'personName',
-    holdTown + '\n' + officeAtDoor[0] + '\n' + lifted.join('\n') + '\nreturn { evict: evict };')(
+    'var givenNames = {};\n' + holdTown + '\n' + officeAtDoor[0] + '\n' + lifted.join('\n') + '\nreturn { evict: evict };')(
     inBlock, NAME, nolog.claims, function () { return breezehome; }, function () { return false; }, function () { return false; },
     function (b) { return nolog.claims[b] || null; }, function () { }, function () { }, function () { }, function () { },
     function () { }, {}, { __thornswoodIsStaff: function () { return true; }, __thornswoodStaff: { unproven: function () { return ''; }, record: keepRecord } },
@@ -426,7 +429,7 @@ if (recordSrc.every((s) => !!s)) {
   try {
     const lines = [];
     const rec = new Function('fs', 'path', 'mp', 'log', recordSrc.join('\n') + '\nreturn record;')(
-      fs, path, { getServerSettings: function () { return { forBotDir: dir, thornswoodServer: 'dev' }; } },
+      fs, path, standInEngine({ getServerSettings: function () { return { forBotDir: dir, thornswoodServer: 'dev' }; } }),
       function (l) { lines.push(l); });
     rec('evict', STAFF, 'Hadvar', OWNER, 'Alice', 'Breezehome, in Whiterun', 0,
         { building: '165a8:Skyrim.esm', buildingName: 'Breezehome', hold: 'whiterun', as: 'staff', did: 'kick' });
@@ -454,7 +457,7 @@ yes('L4 the staff test is the chat block\'s isStaff, the one the staff commands 
 yes('L5 the line a press arrives on reaches evict and rentCmd: handle, the character block, the property block',
     !!chatBlock && chatBlock.indexOf('charCmd.command(word, parts, actorId, profileId, toProfile, cmd)') !== -1 &&
     !!charBlock && charBlock.indexOf('prop.command(word, parts, actorId, profileId, toProfile, cmd)') !== -1 &&
-    !!prop && prop.indexOf("if (word === '/evict') { return evict(actorId, profileId, toProfile, cmd); }") !== -1 &&
+    !!prop && prop.indexOf("if (word === '/evict') { return evict(actorId, profileId, toProfile, cmd, parts); }") !== -1 &&
     prop.indexOf("if (word === '/rent') { return rentCmd(parts, actorId, profileId, toProfile, cmd); }") !== -1);
 const bot = require('./bot-files').source().split(CR).join('');
 yes('L6 the bot has a sentence for each, so the staff channel says it (bot/tests/test-moderation.py, M14)',

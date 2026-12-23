@@ -17,6 +17,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const crypto = require('crypto');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const src = fs.readFileSync(path.join(ROOT, 'game', 'gamemode.js'), 'utf8').split(String.fromCharCode(13)).join('');
 
@@ -53,7 +54,7 @@ function rig(fails) {
     Date: Date, Math: Math, Number: Number, String: String, Array: Array, Object: Object, JSON: JSON,
     setTimeout: function (fn) { r.timers.push(fn); return r.timers.length; },
     setInterval: function () { return 1; }, clearInterval: function () { },
-    mp: {
+    mp: standInEngine({
       getServerSettings: function () { return { privDir: PRIV, thornswoodServer: 'dev', thornswoodRequirePass: true }; },
       getUserByActor: function (actorId) {
         // Only the kick's own lookup, inside the timer: the sweep also asks
@@ -71,7 +72,7 @@ function rig(fails) {
         if (r.fails[0] === 'ok') { r.fails.shift(); }
         r.kicked.push(userId);
       }
-    }
+    })
   };
   vm.createContext(box);
   vm.runInContext(src.slice(a, b), box, { filename: 'gamemode.js (join pass)' });

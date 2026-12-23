@@ -15,7 +15,7 @@ const rows=activation.killScenes.map(pin=>{
 const published={
  'q-whiterun-tailor-cloth-road':'6f6cf4c63de266dff8edfee2ab72213ed9699756c274004d62f775ec3cbfb68f',
  'q-winterhold-enchanter-coast':'518c9b2210f63ee6ec1b6b6f388c862c6f5ed9dca284dfb21b115f9350928146',
- 'q-rift-tailor-northwind-work':'fcddb1a76415ade5c37bd149b28a0235a90d9a57ffb7c07176a6ccfd6a0ad239',
+ 'q-rift-tailor-northwind-job':'46cf2c99f63637230e6014fb9bb00086ae196d2f533a4dae157d9d53bac6f82b',
  'q-whiterun-enchanter-shimmermist':'402f870a3f8d330987e97d83c14a5ef54f1474fd3b3fbb644ec38e00928041f4'
 };
 for(const [id,hash] of Object.entries(published))assert.equal(activation.killScenes.find(row=>row.id===id)?.sha256,hash);
@@ -63,7 +63,8 @@ function mountOrchard(ctx) {
  ctx.mp.lookupEspmRecordById=mp.lookupEspmRecordById;
  ctx.mp.getServerSettings=()=>({});
  ctx.mp.writeFileWhole=()=>{throw new Error('Orchard tests must use the in-memory store');};
- ctx.require=require;
+ ctx.require=name=>name==='fs'?{readFileSync(){return JSON.stringify(ctx.questRulesFixture||{leaveSeconds:0,pay:{},revision:0});}}:require(name);
+ ctx.mp.writeFileWhole=(file,value)=>{if(!file.endsWith('guild-quest-rules.json'))throw Error('Unexpected persistent write');ctx.questRulesFixture=JSON.parse(value);};
  ctx.MERCHANT_TRADING.orchardSources=()=>orchard;
  ctx.MERCHANT_TRADING.createQuestOrchardSources=createQuestOrchardSources;
  ctx.MERCHANT_TRADING.orchardPlots={createOrchardPlots,createOrchardStorage:()=>({
@@ -260,4 +261,29 @@ for(const row of rows) {
  assert.equal(require('../../game/scene-reward-budget').inspect(copy(saved.sceneBudget),now).ok,true);
  console.log('PASS full scene property capacity:',size,'UTF-8 bytes, including1024 retained unknown bytes');
 }
-console.log('PASS shared allowance, recovery, receipt-safe competition, lifecycle and property-capacity boundaries');
+{
+ const w=world(),row=rows[0], original=row.rewardGold;
+ assert.equal(w.take(row).ok,true);
+ assert.equal(w.svc.changeSettings(['pay',row.id,String(original+5),'new']).ok,true);
+ assert.equal(w.svc.describe(1,w.merchant(row)).find(q=>q.id===row.id).gold,original);
+ assert.equal(w.svc.changeSettings(['pay',row.id,String(original+10),'live']).ok,true);
+ assert.equal(w.svc.describe(1,w.merchant(row)).find(q=>q.id===row.id).gold,original+10);
+ assert.equal(w.svc.changeSettings(['pay',row.id,String(original+15),'new']).ok,true);
+ assert.equal(w.svc.describe(1,w.merchant(row)).find(q=>q.id===row.id).gold,original+10);
+ w.defeat(row);
+ assert.equal(w.finish(row).gold,original+10);
+ assert.equal(w.record().sceneBudget.paid[0][1],original+10);
+ assert.equal(w.svc.staffSettings().rows.find(q=>q.id===row.id).gold,original+15);
+ assert.equal(w.svc.changeSettings(['pay',row.id,'151','live']).ok,false);
+}
+{
+ const w=world(),row=rows[0];assert.equal(w.take(row).ok,true);
+ assert.equal(w.svc.changeSettings(['leave','90']).ok,true);
+ assert.equal(w.action('abandon',row).ok,true);
+ const cooldown=w.svc.describe(1,w.merchant(row)).find(q=>q.id===row.id);
+ assert.equal(cooldown.state,'cooldown');assert.equal(cooldown.left,true);
+ assert.equal(cooldown.waitUntil,fixture.clock.now+90000);
+ assert.equal(w.take(row).why,'cooldown');fixture.clock.now+=90000;
+ assert.equal(w.take(row).ok,true);
+}
+console.log('PASS shared allowance, recovery, receipt-safe competition, lifecycle and property-capacity boundaries; staff reward revisions and leave timers');

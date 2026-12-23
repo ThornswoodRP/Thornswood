@@ -35,12 +35,19 @@ check('render stays stereo and receives the spatial mix', /FloatFormat\(VoiceMix
 check('capture stays one mono frame per Opus encode while talking', capture.includes('new float[VoiceMix.Frame]') &&
   /if \(!micLive\) return;[\s\S]*?encoder\.Encode\(pcm, VoiceMix\.Frame, packet, packet\.Length\)/.test(session));
 check('both workers use the Windows watcher and the existing selection policies',
-  /using var watcher = WatchDefaults\(enumerator, label\);[\s\S]*?VoiceEndpointWorker\.Run\(flow, stopping, watcher\?\.Changes/.test(audio) &&
+  /using var watcher = WatchDefaults\(enumerator, changes, label\);[\s\S]*?VoiceEndpointWorker\.Run\(flow, stopping, changes/.test(audio) &&
+  /new VoiceDefaultDevices\(enumerator, changes\)/.test(audio) &&
   audio.includes('Mics.OpenForVoice(enumerator, cfg') && audio.includes('AudioOutput.OpenForVoice(enumerator, cfg.AudioOutputId'));
+const mics = app('Mics');
+const picker = app('AudioDevicePicker');
+const lookup = mics.slice(mics.indexOf('public static VoiceCom.IMMDevice OpenForVoice'), mics.indexOf('public static string Apply'));
+check('voice finds the chosen microphone by the picker\'s own rule, the saved name as it is (#6587)',
+  lookup.includes('AudioDevicePicker.Same(want, n)') && !/MicrophoneName[^\n;]*\.Trim\(\)/.test(mics) &&
+  !/saved\(\)[^\n;]*\.Trim\(\)/.test(picker) && /public static bool Same\(/.test(picker));
 const startup = voice.slice(voice.indexOf('public static void Start('), voice.indexOf('static string FetchToken('));
 const open = startup.slice(0, startup.indexOf('public static void PlayCharacter('));
-check('opening the launcher starts its bridge without opening a voice session',
-  open.includes('StartPttListener()') && open.includes('StartFileChannel()') &&
+check('opening the launcher starts its bridge, the file channel and no port (#4667), without opening a voice session',
+  open.includes('StartFileChannel()') && !open.includes('StartPttListener(') &&
   !open.includes('new VoiceSession(') && !open.includes('Configure('));
 check('only a choice during play opens native voice, using the chosen character',
   /Chars\.ReadChoice\(out pickedAt\)[\s\S]*?if \(id <= 0\) return;[\s\S]*?chosenId = id;[\s\S]*?Voice\.PlayCharacter\(id, pickedAt\)/.test(choice) &&
@@ -58,5 +65,5 @@ check('only the verified Skyrim process owns voice, independently of the window 
   watched.includes('ended(this);'));
 check('a delayed token cannot be delivered into another session or after a character change',
   /if \(session == active && seq == configSeq && seq == tokenConfigSeq\) active\.Token\(token, why\);/.test(voice) &&
-  /public void Configure\([\s\S]*?asking = false;\s*cfg =/.test(session));
+  /public void Configure\([\s\S]*?asking = false;\s*captionAllowed = false;\s*ResetCaptions\(\);\s*cfg =/.test(session));
 process.exitCode = Number(failed !== 0);

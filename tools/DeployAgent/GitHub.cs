@@ -119,12 +119,26 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
     public Task<List<Deployment>> Deployments(string env, int n, CancellationToken ct) =>
         Call<List<Deployment>>(HttpMethod.Get, $"{RepoPath}/deployments?environment={Uri.EscapeDataString(env)}&per_page={n}", null, ct);
 
+    /// <summary>Makes a Deployment of a ref to one environment, shaped the
+    /// way merge-release.yml makes a Release's: task deploy, nothing merged,
+    /// no commit statuses waited on (the Release is built already), never
+    /// transient. A deploy by tag makes one so GitHub says what the box runs
+    /// (#8475).</summary>
+    public Task<Deployment> CreateDeployment(string gitRef, string env, IReadOnlyDictionary<string, string> payload, string description, bool production, CancellationToken ct) =>
+        Call<Deployment>(HttpMethod.Post, $"{RepoPath}/deployments", new Dictionary<string, object>
+        {
+            ["ref"] = gitRef, ["task"] = "deploy", ["environment"] = env, ["auto_merge"] = false,
+            ["required_contexts"] = Array.Empty<string>(), ["production_environment"] = production,
+            ["transient_environment"] = false, ["payload"] = payload, ["description"] = description,
+        }, ct);
+
     public Task<List<DeploymentStatus>> Statuses(long id, CancellationToken ct) =>
         Call<List<DeploymentStatus>>(HttpMethod.Get, $"{RepoPath}/deployments/{id}/statuses?per_page=10", null, ct);
 
     /// <summary>Puts a status on a Deployment. GitHub keeps 140 characters of
     /// the description, so the line is cut there and the whole story is in the
-    /// log the log URL names.</summary>
+    /// log the log URL names, or for a content build the one Get-Logs
+    /// -Deployment brings (ContentBuild.PointToLog).</summary>
     public Task SetStatus(long id, string state, string description, string logUrl, CancellationToken ct)
     {
         if (description.Length > 140) description = description[..137] + "...";
@@ -159,6 +173,16 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
         return c.Files.SelectMany(f => new[] { f.Name, f.Previous ?? "" }).Where(n => n != "").ToList();
     }
 
+    /// <summary>The newest commit two commits both stand on, or null when
+    /// GitHub knows no such commit or they share none.</summary>
+    public async Task<string?> MergeBase(string a, string b, CancellationToken ct)
+    {
+        Compare c;
+        try { c = await Call<Compare>(HttpMethod.Get, $"{RepoPath}/compare/{Uri.EscapeDataString(a)}...{Uri.EscapeDataString(b)}", null, ct); }
+        catch (GitHubException e) when (e.Status is 404 or 422) { return null; }
+        return c.Base?.Sha is { Length: > 0 } s ? s : null;
+    }
+
     /// <summary>One file of the repository as it is at a commit, its bytes
     /// (Contents: read). A commit id names its tree for good, so what this
     /// reads at a Release's commit is what that commit holds.</summary>
@@ -172,7 +196,12 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
         return b;
     }
 
-    sealed class Compare { [JsonPropertyName("files")] public List<CompareFile>? Files { get; set; } }
+    sealed class Compare
+    {
+        [JsonPropertyName("files")] public List<CompareFile>? Files { get; set; }
+        [JsonPropertyName("merge_base_commit")] public CompareCommit? Base { get; set; }
+    }
+    sealed class CompareCommit { [JsonPropertyName("sha")] public string Sha { get; set; } = ""; }
     sealed class CompareFile
     {
         [JsonPropertyName("filename")] public string Name { get; set; } = "";
@@ -287,21 +316,17 @@ public sealed class GitHub(string api, string repo, ITokenSource tokens, HttpCli
 public sealed class AppTokens(string api, string repo, string stateDir, HttpClient http, Func<DateTimeOffset>? now = null, IReadOnlyDictionary<string, string>? permissions = null) : ITokenSource
 {
     /// <summary>All the service asks of the App: Releases to read, and
-    /// Deployments to read and say how they went.</summary>
+    /// Deployments to read and say how they went. A deploy by tag (the gate's
+    /// Deploy-Release) asks the same: it makes its own Deployment and says
+    /// how it went on it (#8475).</summary>
     public static readonly IReadOnlyDictionary<string, string> Permissions =
         new SortedDictionary<string, string> { ["contents"] = "read", ["deployments"] = "write" };
 
-    /// <summary>All a deploy by tag (the gate's Deploy-Release) asks: Releases
-    /// to read. It reports on no Deployment, so it works before the App holds
-    /// Deployments.</summary>
     /// <summary>The service with main to look after (#5181): also Actions to
     /// read, for who approved the run behind each Main Deployment. Asked only
     /// then, so dev keeps working on an App that does not hold it.</summary>
     public static readonly IReadOnlyDictionary<string, string> WithApprovals =
         new SortedDictionary<string, string> { ["actions"] = "read", ["contents"] = "read", ["deployments"] = "write" };
-
-    public static readonly IReadOnlyDictionary<string, string> ReleasesOnly =
-        new SortedDictionary<string, string> { ["contents"] = "read" };
 
     /// <summary>What filing the parity check's rows asks (#5180): issues to
     /// read and open, and nothing else, minted apart from the service's own

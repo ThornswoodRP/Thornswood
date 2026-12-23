@@ -6,9 +6,8 @@ The hold offices are Discord roles (#2551). Patrick, 15 Oct:
   - Per hold the Discord builder makes "<Hold> Court", "Steward of <Hold>"
     and "Guard of <Hold>", keeps them in its never-delete list, and does not
     hoist them: only the Jarl and Citizen roles show separately.
-  - That hold's Jarl gives and takes them from a bot panel with Add and
-    Remove buttons that work only for their own hold, logged with who
-    changed what.
+  - They are given and taken in the game only, by that hold's Jarl or by staff
+    (Patrick, 21 Dec 2026); test-role-panels-down.py has the old panel going.
   - If two accounts hold the same hold's Jarl role, neither acts as Jarl
     until staff fix it.
   - A change made in the game comes to staff the same way, through the
@@ -27,17 +26,6 @@ Holds:
   R2 every one is in KEEP, with the Jarl and Citizen roles
   R3 the Jarl roles are still hoisted, and nothing else in world is (the
      Citizen roles lost their group in #3317)
-  P1 the office panel is a persistent view of six buttons, Add and Remove for
-     each office, and setup_hook registers it
-  P2 its message is found again by its own buttons, and the hold panel's
-     search passes over it
-  O1 a press by somebody with no Jarl role is refused, only to them
-  O2 the Jarl of Whiterun's Add asks who, and the pick gives the Steward of
-     Whiterun role with the reason, says it to the Jarl and to staff
-  O3 Remove offers the holders, and the pick takes the role back
-  O4 the Jarl of Whiterun cannot change Riften's roles by any button
-  O5 while two accounts hold the Jarl of Whiterun role, neither does anything
-  O6 a bot is given nothing, and somebody already holding it is told so
   M1 the staff channel's line for a change in the game, for a clash and for
      the end of one, names who and what, and escapes what people typed
 
@@ -53,7 +41,6 @@ sys.path.insert(0, HERE)
 import _pyguard  # noqa: F401  (first after the path: Python 3.11 or newer, #2276)
 import asyncio
 import importlib.util
-import inspect
 
 os.environ.setdefault('DISCORD_TOKEN', 'not-a-real-token')
 
@@ -120,210 +107,6 @@ yes('R5 Raven Rock has a Jarl role, hoisted, in KEEP, a Citizen role and a categ
 yes('R6 the bot makes the same roles the builder does, hoisted the same way',
     sorted((n, h) for n, _, h in bot.office_roles_wanted())
     == sorted((r[0], r[2]) for r in B.ROLES if r[0] in office_names or r[0].startswith('Jarl of ')))
-
-
-# --------------------------------------------------------------- the panel --
-async def panel_ids():
-    return [i.custom_id for i in bot.OfficePanel().children]
-
-ids = asyncio.run(panel_ids())
-yes('P1 the office panel is six buttons, Add and Remove for the Court, the Steward and the Guard',
-    sorted(ids) == sorted('thornswood:office:%s:%s' % (k, o) for k in ('add', 'remove')
-                          for o in ('court', 'steward', 'guard')))
-hook = inspect.getsource(bot.Thornswood.setup_hook)
-yes('P1 and setup_hook registers it, so the buttons outlive a restart', 'add_view(OfficePanel())' in hook)
-hold_src = inspect.getsource(bot.ensure_hold_panel)
-office_src = inspect.getsource(bot.ensure_office_panel)
-yes('P2 each panel finds its own message by its own buttons, so neither writes over the other',
-    "startswith('thornswood:hold:')" in hold_src and "startswith('thornswood:office:')" in office_src)
-
-
-# ------------------------------------------------------- a pretend server --
-class Role(object):
-    def __init__(self, guild, name, rid):
-        self.guild = guild
-        self.name = name
-        self.id = rid
-
-    @property
-    def members(self):
-        return [m for m in self.guild.members if self in m.roles]
-
-    def __lt__(self, other):
-        return True
-
-    def __repr__(self):
-        return '<role %s>' % self.name
-
-
-class Member(object):
-    def __init__(self, guild, mid, name, roles, is_bot=False):
-        self.guild = guild
-        self.id = mid
-        self.display_name = name
-        self.roles = roles
-        self.bot = is_bot
-        self.changes = []
-
-    async def add_roles(self, role, reason=None):
-        self.roles.append(role)
-        self.changes.append(('add', role.name, reason))
-
-    async def remove_roles(self, role, reason=None):
-        self.roles = [r for r in self.roles if r is not role]
-        self.changes.append(('remove', role.name, reason))
-
-    def __str__(self):
-        return self.display_name
-
-
-class Guild(object):
-    def __init__(self):
-        self.roles = []
-        self.members = []
-        perms = discord.Permissions(manage_roles=True)
-        self.me = type('Me', (), {'guild_permissions': perms, 'top_role': None})()
-
-    def role(self, name):
-        r = Role(self, name, 100 + len(self.roles))
-        self.roles.append(r)
-        return r
-
-    def member(self, name, roles, is_bot=False):
-        m = Member(self, 1000 + len(self.members), name, roles, is_bot)
-        self.members.append(m)
-        return m
-
-    def get_member(self, mid):
-        for m in self.members:
-            if m.id == mid:
-                return m
-        return None
-
-
-class Response(object):
-    def __init__(self):
-        self.said = []
-        self.views = []
-
-    async def send_message(self, text, view=None, ephemeral=False):
-        self.said.append((text, ephemeral))
-        if view is not None:
-            self.views.append(view)
-
-
-class Interaction(object):
-    def __init__(self, guild, user):
-        self.guild = guild
-        self.user = user
-        self.response = Response()
-
-
-STAFF_SAID = []
-
-
-async def staff_say(text):
-    STAFF_SAID.append(text)
-
-bot.report_say = staff_say
-
-
-def world():
-    g = Guild()
-    roles = {}
-    for n in ['Jarl of Whiterun', 'Jarl of Riften', 'Whiterun Court', 'Steward of Whiterun',
-              'Guard of Whiterun', 'Riften Court', 'Steward of Riften', 'Guard of Riften', 'Member']:
-        roles[n] = g.role(n)
-    g.me.top_role = Role(g, 'Thornswood Bot', 999)
-    people = {
-        'jarl': g.member('Balgruuf', [roles['Jarl of Whiterun'], roles['Member']]),
-        'rjarl': g.member('Laila', [roles['Jarl of Riften'], roles['Member']]),
-        'pro': g.member('Proventus', [roles['Member']]),
-        'nobody': g.member('Nobody', [roles['Member']]),
-        'botty': g.member('Some Bot', [], is_bot=True),
-    }
-    return g, roles, people
-
-
-async def press(guild, who, office, add):
-    i = Interaction(guild, who)
-    await bot.office_press(i, office, add)
-    return i
-
-
-async def main():
-    g, roles, p = world()
-
-    i = await press(g, p['nobody'], 'guard', True)
-    yes('O1 somebody with no Jarl role is refused, and only they see it',
-        len(i.response.said) == 1 and i.response.said[0][1] is True
-        and 'Only the Jarl of a hold' in i.response.said[0][0] and not i.response.views)
-
-    i = await press(g, p['jarl'], 'steward', True)
-    view = i.response.views[0] if i.response.views else None
-    yes('O2 the Jarl of Whiterun\'s Add asks who gets the Steward of Whiterun role, only to them',
-        view is not None and i.response.said[0][1] is True
-        and 'Steward of Whiterun' in i.response.said[0][0]
-        and isinstance(view.children[0], discord.ui.UserSelect))
-    pick = Interaction(g, p['jarl'])
-    STAFF_SAID[:] = []
-    await bot.office_change(pick, 'steward', 'Whiterun', p['pro'], True)
-    yes('O2 the pick gives Proventus the role, with the reason in Discord\'s audit log',
-        roles['Steward of Whiterun'] in p['pro'].roles
-        and p['pro'].changes[-1] == ('add', 'Steward of Whiterun',
-                                     'Given by Balgruuf, Jarl of Whiterun, on the office panel'))
-    yes('O2 says it to the Jarl, and to staff with who changed what',
-        'Proventus holds the Steward of Whiterun role now.' in pick.response.said[0][0]
-        and len(STAFF_SAID) == 1 and 'Balgruuf, Jarl of Whiterun, gave Proventus the Steward of Whiterun role' in STAFF_SAID[0]
-        and 'on the office panel' in STAFF_SAID[0])
-
-    again = Interaction(g, p['jarl'])
-    await bot.office_change(again, 'steward', 'Whiterun', p['pro'], True)
-    yes('O6 giving it again changes nothing, and says so',
-        'already holds' in again.response.said[0][0] and len(p['pro'].changes) == 1)
-    robot = Interaction(g, p['jarl'])
-    await bot.office_change(robot, 'guard', 'Whiterun', p['botty'], True)
-    yes('O6 and a bot is given nothing', 'A bot holds no office.' == robot.response.said[0][0]
-        and not p['botty'].changes)
-
-    i = await press(g, p['jarl'], 'steward', False)
-    view = i.response.views[0] if i.response.views else None
-    opts = [o.value for o in view.children[0].options] if view else []
-    yes('O3 Remove offers who holds the role', opts == [str(p['pro'].id)])
-    take = Interaction(g, p['jarl'])
-    await bot.office_change(take, 'steward', 'Whiterun', p['pro'], False)
-    yes('O3 and the pick takes it back, with the reason, and staff are told',
-        roles['Steward of Whiterun'] not in p['pro'].roles
-        and p['pro'].changes[-1] == ('remove', 'Steward of Whiterun',
-                                     'Taken by Balgruuf, Jarl of Whiterun, on the office panel')
-        and 'took the Steward of Whiterun role from Proventus' in STAFF_SAID[-1])
-    none = await press(g, p['jarl'], 'court', False)
-    yes('O3 and with nobody holding it, it says so', 'Nobody holds the Whiterun Court role.' == none.response.said[0][0])
-
-    other = Interaction(g, p['jarl'])
-    await bot.office_change(other, 'guard', 'Riften', p['pro'], True)
-    yes('O4 the Jarl of Whiterun changes nothing of Riften\'s',
-        other.response.said[0][0] == 'Only the Jarl of Riften gives its offices.'
-        and roles['Guard of Riften'] not in p['pro'].roles)
-
-    p['pro'].roles.append(roles['Jarl of Whiterun'])
-    twice = await press(g, p['jarl'], 'guard', True)
-    yes('O5 while two accounts hold the Jarl of Whiterun role, the panel does nothing and says why',
-        'Two accounts hold the Jarl of Whiterun role' in twice.response.said[0][0]
-        and not twice.response.views)
-    late = Interaction(g, p['jarl'])
-    await bot.office_change(late, 'guard', 'Whiterun', p['nobody'], True)
-    yes('O5 even for a pick made before the second one was given',
-        'neither acts as Jarl' in late.response.said[0][0] and roles['Guard of Whiterun'] not in p['nobody'].roles)
-
-    both = g.member('Two Holds', [roles['Jarl of Whiterun'], roles['Jarl of Riften']])
-    p['pro'].roles.remove(roles['Jarl of Whiterun'])
-    pick = await press(g, both, 'guard', True)
-    yes('O7 somebody holding two Jarl roles is asked which hold first',
-        'Which hold?' in pick.response.said[0][0] and pick.response.views
-        and [o.value for o in pick.response.views[0].children[0].options] == ['Whiterun', 'Riften'])
-
-asyncio.run(main())
 
 
 # ------------------------------------------------- the roles the bot makes --
@@ -393,6 +176,11 @@ yes('M1 a clash names the role and every account holding it, and what it means',
     clash.startswith('**Two Jarls of one hold:** 2 accounts hold the Jarl of Whiterun role: Ann (account 1), Bo (account 2).')
     and 'until staff take the role from all but one' in clash)
 clear = bot.moderation_text('site', {'did': 'jarlclear', 'role': 'Jarl of Whiterun'})
+by_staff = bot.moderation_text('site', {
+    'did': 'office', 'from': 'main', 'give': True, 'hold': 'riften', 'role': 'Guard of Riften', 'staff': True,
+    'byName': 'Sam', 'by': 9, 'whoName': 'Mjoll', 'who': 8})
+yes('M1 a change by staff says staff, and for which hold',
+    'Sam (profile 9), staff for Riften, gave Mjoll (profile 8) the Guard of Riften role, in the game.' in by_staff)
 yes('M1 and its end', clear.startswith('**One Jarl again:**') and 'Jarl of Whiterun' in clear)
 
 print('')

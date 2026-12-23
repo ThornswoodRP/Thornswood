@@ -79,13 +79,13 @@ Member and hold Manage Roles; the log says so when it does not.
 
 ### Tickets and Applications
 
-Each of these five channels has its own panel, with only its kinds of ticket
-(`TICKET_DESKS` in `bot_core.py`; page card q-3317-ticket-split, A):
+Choose any kind in the consolidated `#tickets` panel. The three remaining
+application channels provide links to it (the historical fallback desks are
+listed in `TICKET_DESKS` in `bot_core.py`).
 
 | Channel | Category | What it opens |
 |---|---|---|
-| `#get-help` | Tickets | Cannot install, start or connect. Support answers |
-| `#report-someone` | Tickets | A report about somebody. Moderation answers |
+| `#tickets` | Tickets | Private help, reporting and all applications |
 | `#apply-to-playtest` | Applications | The playtest application |
 | `#apply-for-a-seat` | Applications | Jarl and Faction Leader, listing only open seats |
 | `#apply-for-staff` | Applications | Gamemaster, Loremaster, Moderator, Dev, Content Creator |
@@ -141,8 +141,7 @@ so the two cannot disagree.
 
 `#choose-your-hold` in In Character has the bot's hold buttons, where a
 Member opens as many holds as they like and presses one again to close it
-(#7053), and, under them, the office panel, where a Jarl gives and takes their hold's Court,
-Steward and Guards (#2551). Each hold then has a category of its own:
+(#7053). Each hold then has a category of its own:
 `#<hold>-announcements`, the hold's hall, `#<hold>-court`, `#<hold>-guard`
 and a `<Hold> Court` voice room. A hold's Citizen role opens its category.
 
@@ -164,18 +163,24 @@ renamed News Pings and Updates Pings to match, so each kept its holders.
 Each of the sixteen factions in `factions.json` has a category of its own
 (#3317, Patrick, 22 Oct; page card q-3317-faction-category, C):
 `#<faction>-announcements` (its members read; the Leader and Officers post),
-the faction's chat, `#<faction>-leadership` (the Leader and Officers),
-`#<faction>-seats` and a voice room. The faction's member role opens its
-category.
+the faction's chat, `#<faction>-leadership` (the Leader and Officers) and a
+voice room. The faction's member role opens its category.
 
-`#<faction>-seats` is the Leader's panel, and only the Leader and the faction
-staff see it: Add and Remove for the faction's members and its Officers
-(`<short> Officer`, one role per faction; Patrick picked it over a Court and
-a Steward, and named the channel leadership "since it's not a court"). The
-panel's faction is the channel's. The Officer role goes only to a member,
-and taking somebody's membership takes it with it.
-The one shared seats channel and its panel, in the old Factions category, are
-retired; until `-Prune` deletes it, the old panel says where the panels went.
+People join and leave a faction in the game only (Patrick, 21 Dec 2026,
+docs/systems/factions.md). The game tells the site who is in the faction's
+book, and the site sets the member role, and `<short> Officer` for those whose
+role in the book holds Discord Officer, with the bot's token (`changeFaction`
+in `site/lib/members.js`). The seats channels the Leaders' buttons were in are
+retired: the bot takes the buttons down when it starts (`bot_panels_down.py`)
+and `-Prune` deletes the channels.
+
+`/logo` sends the logo picture of somebody's business, faction or hold
+(`bot_logos.py`, #9838), after they press Send a picture on its Overview page
+in the game. The bot cuts it to 128 pixels square and posts it in
+`#staff-updates` with Approve and Refuse, which only staff may press. The site
+holds whose turn it is and the approved picture until the game takes it
+(`site/lib/logos.js`). Anybody may run `/logo`; with no picture asked for, it
+says where to press.
 
 ### Testing
 
@@ -254,8 +259,8 @@ once in the log.
   Its tag says where it was found and stays Dev or Main as before.
 - `#test-tasks`: one post for each issue closed as fixed from the day this
   began, always tagged Main. Its title and body are the issue's last
-  `Test task:` comment that is not `Server: Dev`, written when a main Ship
-  carries the fix (a newer Dev one beside it does not hide it):
+  `Test task:` comment that is not `Server: Dev`, written when a main
+  release carries the fix (a newer Dev one beside it does not hide it):
 
       Test task: <what to try, at most 45 characters>
       <numbered steps in the game, then what should happen>
@@ -292,8 +297,8 @@ once in the log.
   testers cannot make (Patrick, 22 Oct). The post is made as soon as the
   comment is there, open issue or closed, and it stays when the issue
   closes, because a dev check can still be wanted while the fix is on main.
-  A newer Main `Test task:` comment beside it, such as the one the main Ship
-  writes when it closes the issue, leaves it up. It goes when the comment is
+  A newer Main `Test task:` comment beside it, such as the one written
+  when a main release closes the issue, leaves it up. It goes when the comment is
   taken back; staff close it once it is done. An issue can have both: its
   Dev post here and its Main one in `#test-tasks` once it closes. The post is deleted when it goes, so what was measured belongs
   on the issue.
@@ -404,6 +409,13 @@ board themselves, from two places, and each one becomes an issue in
   required-tag forum with no available tag gets a repair message in the log
   and no post. `bot\tests\test-5241-problem-panel-tag.py` checks creation,
   restart reuse, Discord refusals and the library's tag-ID serialization.
+- `#test-findings`' tags: the plan gives it the five area tags (Launcher,
+  Installer, Discord, Website, In-Game), open to everyone (#9530). A run of
+  Apply-Discord adds one that is missing and opens one marked for moderators
+  only, since a forum that requires a tag takes no post from a tester who
+  can pick none. Every other tag, its id and the forum's require setting
+  stay as set in Discord; `-Check` says what a run would change.
+  `bot\tests\test-9530-findings-tags.py` checks it.
 
 The logs are never copied into the issue. They reach the site from the
 launcher when the game closes, as they always have, and the issue links the
@@ -637,8 +649,8 @@ two different servers stitched together.
 | Playtester | Plays the main build. Opens the Discord past Information |
 | Thalmor Boot-Licker, Talos Worshiper, Milk Drinker | The three Patreon tiers |
 | Citizen of *hold* | Opens that hold's channels. Picked in `#choose-your-hold`, as many as somebody wants (#7053); not where a character lives in the game |
-| *Hold* Court, Steward of *hold*, Guard of *hold* | The offices that hold's Jarl gives (#2551): an officer at its drop box; its Steward; its Guards. Three for each of the nine holds and Raven Rock, never hoisted, so they never show as a group of their own. In the game one character of the account holds each |
-| *Faction*, *Faction* Officer | A faction's members and its Officers, which its Leader gives and takes |
+| *Hold* Court, Steward of *hold*, Guard of *hold* | The offices that hold's Jarl, or staff, give in the game (#2551): an officer at its drop box; its Steward; its Guards. Three for each of the nine holds and Raven Rock, never hoisted, so they never show as a group of their own. In the game one character of the account holds each |
+| *Faction*, *Faction* Officer | A faction's members and its Officers, as its book in the game has them |
 | Business Owner | Owns a business book in the game. Support gives it |
 | Member | Reacted to the rules in `#rules`, which the bot gives it for. Reads Start Here, Tickets, Information, the Roleplay Guide and Applications |
 | Banned | What the site keys a ban off. No permissions, not hoisted |
@@ -702,23 +714,22 @@ nothing else. The builder never deletes any of them (KEEP). The running bot
 makes any Jarl or office role that is missing when it starts
 (`ensure_office_roles`), so they exist without a build, which would ask for
 the token at a prompt. In the game the office is held by one character of the
-account: the one the Jarl named there, or the one its holder chooses on the
-Office page of K.
+account: the one named there, or the one its holder chooses on the Office page
+of the Esc menu.
 
-The office panel is a second message in `#choose-your-hold`, under the hold
-panel: Add and Remove beside the Court, the Steward and the Guard. They work
-only for whoever holds a hold's Jarl role, and only for that hold. Add asks
-who, Remove offers who holds it, and the bot gives or takes the role with the
-reason in Discord's audit log. If two accounts hold the same hold's Jarl
-role, neither can use it until staff take it from all but one. Each change is
-said in the staff channel with who changed what (`office_change`). A Jarl's
-change from the game's Office page is made by the site with the bot's token
-and comes to the same channel through the site's `moderation.log`, and so do
-two accounts holding one Jarl role and the end of that (`office_text`).
+The offices are given and taken in the game only (Patrick, 21 Dec 2026): a
+Jarl names their own hold's on the court's pages in the Esc menu, and staff any
+hold's on Courts. The site sets the role with the bot's token and the
+reason in Discord's audit log. If two accounts hold the same hold's Jarl role,
+neither names anybody until staff take it from all but one. Each change comes
+to the staff channel, with who changed what, through the site's
+`moderation.log`, and so do two accounts holding one Jarl role and the end of
+that (`office_text`).
 Staff ending a claim or setting or taking off the rent at a building's door
 (#2551) comes from the game's own `moderation.log` as `evict`, `rent` and
 `norent`, said like the other staff actions with the building and its hold.
-`test-2551-hold-offices.py` holds the roles and the panel.
+`test-2551-hold-offices.py` holds the roles and the staff channel's lines, and
+`test-role-panels-down.py` the old buttons coming down.
 
 Twenty hold roles, a Jarl and a Citizen role for each of the nine holds and
 Raven Rock, sounds like a lot for a small server. Discord only shows a
@@ -821,6 +832,11 @@ file: `bot\harness_bot.py`'s `whole()` reads a name from the module that has
 it, and a name a harness stands in for (`log`, `client`, a record's path) is
 put in every module that uses it. Harnesses that read the code itself read
 all of it, `harness_bot.source()`, `tests\bot-files.js` or `tests\BotFiles.ps1`.
+`whole()` also gives a harness that names no `THORNSWOOD_BOT_DATA` a data
+folder of its own under the temp folder before the bot loads, so no harness
+writes `roots.pem` into the checkout's `bot\` folder (#7924). Outside `bot\`,
+nothing imports the bot but through `whole()`
+(`bot\tests\test-7924-bot-data-own.py` holds that).
 
 ## Running the bot's tests
 
@@ -944,10 +960,10 @@ folder.
 Since #5187 a release's news is posted when the release is deployed. The box's
 deploy agent leaves each deployed Release's notes in
 `C:\Thornswood-Deploys\for-bot`, and the bot posts each release once: a
-merge's release in #staff-news (`dev-channel.txt`), a main release
+release the dev server runs in #staff-news (`dev-channel.txt`), a main release
 in #updates (`news-channel.txt`, by id; the channel was called news until 28
-Nov 2026). Notes that say nothing people would
-notice are not posted. What follows is how a Ship posts, which still holds
+Nov 2026). Each post covers every build since the one that server ran before,
+and notes too long for it go with it as a text file. What follows is how a Ship posts, which still holds
 for a release the agent does not deploy.
 
 The build makes a webhook in `#updates` and saves it to `news-webhook.txt` beside

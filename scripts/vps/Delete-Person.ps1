@@ -107,15 +107,18 @@
       encrypted backups, which expire on their schedule and are why the
       record exists.
 
-  WHAT THE GAME SERVER LETS GO AT ITS NEXT START (Patrick, 16 October, option
+  WHAT THE GAME SERVER LETS GO, WITHIN SECONDS (Patrick, 16 October, option
   A on #2351: "Delete-Person.ps1 writes a list, and the gamemode releases
-  those entries at its next start"). The game's registers in a server's
+  those entries"; and 20 Dec 2026, #9567: a delete changes everything at
+  once, not after a restart). The game's registers in a server's
   private folder name a character: a house and its master key in
   property.json, with the notice boards' posts and the drop box and its
   record; a farm in farm-claims.json; an office in law.json; a bed's guests
   and takings in beds.json; the embassy and remnant rolls in embassy.json; a
   dungeon chest's reservation in dungeon-rewards-ledger.json; a faction or
-  business book's members, chat and owner in books.json; a line or a hand
+  business book's members, chat and owner in books.json; their notes and
+  their name in a coffer's history in office.json; a seat, a rank and
+  a shift in a hold's court in courts.json; a line or a hand
   out on the trade ships' manifest in trade-cargo.json (#511); a market
   stall they keep, and what is laid out on it, in market-stalls.json
   (#3160); a line, a hand out or a journey on the trade carts' manifest in
@@ -128,8 +131,11 @@
   something of theirs, writes private\deleted-characters.json beside them:
   their profile ids and the runtime form ids (#2870) of the characters it
   found there. The
-  game server's release block reads it at its start, lets go of every entry
-  through the register's own code, logs counts only and deletes the list. A
+  game server's release block takes it on its next live turn, within
+  seconds while it runs (at its start when it is stopped), lets go of every
+  entry through the register's own code, then of the characters themselves,
+  logs counts only and deletes the list; a character of theirs somebody is
+  in the world as waits until they leave. A
   faction or business book they own is disbanded then, so the procedure says
   to have staff hand it on in the game first when the group wants to keep it.
 
@@ -144,11 +150,12 @@
   files as it next starts, before anything of theirs is open:
     site           data\deletion-requests.json, taken by site\server.js
                    before it listens
-    a game server  private\deleted-characters.json: server-log.js, which its
-                   task starts it under, deletes their change forms and takes
-                   them out of the card, mod menu, take count and last-left
-                   files before the engine starts (scripts\vps\Server-Log.js);
-                   then the gamemode lets go of the registers (above)
+    a game server  private\deleted-characters.json: the gamemode takes it
+                   on its next live turn, within seconds while the server
+                   runs, not at its next start (#9567): the registers (above),
+                   then their roster row and take counts, and last their
+                   characters, whose records the engine leaves holding only
+                   their form ids and the deletion mark
     voice          deletion-requests.json in its folder, with the windows of
                    the sessions staff kept: server-log.js, before voice starts
     the bot        deletion-requests.json in its data folder, taken by
@@ -491,7 +498,7 @@ function mergeList(lf, P, A) {
 /*
   Where each service finds the requests it takes at its next start (#2758):
     site           data\deletion-requests.json        site\server.js, before it listens
-    a game server  private\deleted-characters.json     server-log.js (their saves), then the gamemode (the registers)
+    a game server  private\deleted-characters.json     the gamemode, on its next live turn (the registers, then their characters, #9567)
     voice          deletion-requests.json, its folder  server-log.js, before voice starts
     the bot        deletion-requests.json, its data    bot\bot.py, before it connects
 */
@@ -507,7 +514,7 @@ function requestFiles() {
   const ws = ['site'].concat(a.servers.map((s) => 'server:' + s.tag), a.voices.map((v) => 'voice:' + v.tag), ['bot']);
   const out = ws.map((w) => [w, requestFile(w)]);
   // A game server's taken list as well: requests it has taken and not finished
-  // letting go of (#4920, thornswoodTakeReleaseList in Server-Log.js).
+  // letting go of (#4920, thornswoodTakeReleaseList in the gamemode).
   for (const s of a.servers) out.push(['server:' + s.tag, path.join(s.root, 'private', 'deleted-characters.taken.json')]);
   return out;
 }
@@ -765,6 +772,14 @@ for (const person of people) {
       }
       if (keep.length !== inbox.value.length) { inbox.value = keep; dirty(inbox); }
     }
+    const logos = json(path.join(D, 'logos.json'), s.writer);
+    if (want(logos, 'array')) {
+      const keep = logos.value.filter((x) => !(isObj(x) && String(x.account || '') === id));
+      if (keep.length !== logos.value.length) {
+        removed(T + ': logo pictures waiting', logos.value.length - keep.length);
+        logos.value = keep; dirty(logos);
+      }
+    }
     const pending = json(path.join(D, 'gallery-pending.json'), s.writer);
     if (want(pending, 'array')) {
       const keep = [];
@@ -843,16 +858,17 @@ for (const person of people) {
           const fl = names(dir);
           /*
             The engine's own folder, world\changeForms of a live server, is
-            the server's to change, at its next start (server-log.js, before
-            the engine loads it). Everything else here nothing runs from: a
+            the server's to change: the gamemode deletes their characters in
+            the running world, from the list written below, and the engine
+            writes each record holding only its form id and the deletion
+            mark (#9567). Everything else here nothing runs from: a
             world-before-* a wipe left, a _discarded-* a reset left (the
             engine reads only the files at the top of changeForms), and every
             folder set aside. Those change now.
           */
           const live = g.writer && w === 'world' && dir === forms;
-          // An unfinished save at a live server's start is server-log.js's to
-          // look at (it waits for the next start when the batch holds one of
-          // theirs). One in a copy nothing runs from would be replayed only
+          // An unfinished save in a live server's folder is the engine's own
+          // to replay. One in a copy nothing runs from would be replayed only
           // if that copy were put back, and could write a character back.
           if (P.size && fl.indexOf('.pending-batch') >= 0 && !live) {
             stop(path.join(dir, '.pending-batch') + ' is an unfinished save in a copy nothing runs from, which the server would replay if that copy were put back, ' +
@@ -883,10 +899,10 @@ for (const person of people) {
         A live server whose world is in MongoDB (#6237) keeps its characters
         in its database, not in world\changeForms. They are found by asking
         it, through server-log.js beside the server (--people, which reads
-        the database the way the server's own start does), and they go the
-        way a live server's files go: the server takes them out at its next
-        start, before the engine loads, from the list written below. One the
-        database cannot be asked about stops the run, since it may hold them.
+        the database the way the server does), and they go the way a live
+        server's files go: the gamemode deletes them in the running world,
+        from the list written below (#9567). One the database cannot be asked
+        about stops the run, since it may hold them.
       */
       if (g.writer && P.size) {
         const st = json(path.join(R, 'server-settings.json'), null);
@@ -910,13 +926,15 @@ for (const person of people) {
       }
       const priv = path.join(R, 'private'), data = path.join(R, 'data');
       const handled = new Set();
-      // The gamemode writes characters.json, mod-settings.json, take-limit.json
-      // and private\last-left.json while it runs; a characters-before-* a wipe
-      // left and the data\last-left.json from before #2582 (which the gamemode
-      // deletes at its start) nothing writes, so those change now.
+      // The gamemode writes characters.json, take-limit.json and
+      // private\last-left.json while it runs, and takes their rows out itself
+      // when it lets go of the list (#9567); a characters-before-* a wipe
+      // left, mod-settings.json (no longer read or written since #9209) and
+      // the data\last-left.json from before #2582 (which the gamemode deletes
+      // at its start) nothing writes, so those change now.
       for (const f of names(priv)) {
         if (!/^characters(-before-.+)?\.json$/i.test(f) && f.toLowerCase() !== 'mod-settings.json') continue;
-        const b = json(path.join(priv, f), /^characters-before-/i.test(f) ? null : g.writer);
+        const b = json(path.join(priv, f), /^characters-before-/i.test(f) || f.toLowerCase() === 'mod-settings.json' ? null : g.writer);
         handled.add(path.join(priv, f).toLowerCase());
         if (!want(b, 'object') || !isObj(b.value.who)) continue;
         const label = f.toLowerCase() === 'mod-settings.json' ? 'mod menu choices' : 'character cards' + (f.toLowerCase() === 'characters.json' ? '' : ' in ' + f);
@@ -938,24 +956,24 @@ for (const person of people) {
       }
       /*
         The game's registers (#2351, Patrick's A of 16 October): the ones the
-        gamemode keeps in private are let go by the game server itself, at
-        its next start, through each register's own rule, from the list this
+        gamemode keeps in private are let go by the game server itself,
+        within seconds while it runs (#9567), through each register's own
+        rule, from the list this
         writes beside them (private\deleted-characters.json, the release
         block in game\gamemode.js). So here they are counted, never edited.
         A server that holds something of theirs gets the list: their profile
         ids and the form ids of their characters found here, merged into a
         list still waiting there, with what was already done cleared so every
         part runs for the new ids too. Nothing is stopped for it (#2758): the
-        list is the request, and at the server's next start server-log.js
-        takes out their saves (the part "saves") and the gamemode lets go of
-        the registers, the merchant ledger among them, which the purse
-        service lets go of at NPC startup (#2652). A copy set aside gets one
+        list is the request, and on the server's next live turn the gamemode
+        lets go of the registers, the merchant ledger among them (#2652), and
+        then of their characters (the part "saves", #9567). A copy set aside gets one
         too when it holds a register of theirs, which nothing runs from until
         it is put back; its saves go now. Every other file is counted and
         left: the old copies in data.
       */
       const LIST = 'deleted-characters.json';
-      const RELEASED = /^(property|law|beds|farm-claims|embassy|books|dungeon-rewards-ledger|trade-cargo|market-stalls|trade-carts|merchant-ledger|staff-restraints)\.json$/i;
+      const RELEASED = /^(property|law|beds|farm-claims|embassy|books|office|courts|dungeon-rewards-ledger|trade-cargo|market-stalls|trade-carts|merchant-ledger|staff-restraints)\.json$/i;
       handled.add(path.join(priv, LIST).toLowerCase());
       // The server's own taken list and one half taken (#4920): requests, not registers.
       handled.add(path.join(priv, 'deleted-characters.taken.json').toLowerCase());
@@ -991,7 +1009,7 @@ for (const person of people) {
           if (!q.people.has(id)) q.people.set(id, new Set());
           for (const n of P) q.people.get(id).add(n);
           for (const n of A) q.actors.add(n);
-          releases(T + ': ' + path.relative(R, path.join(priv, LIST)) + ', the request it takes at its next start (their saves, then the registers)', 1);
+          releases(T + ': ' + path.relative(R, path.join(priv, LIST)) + ', the request it takes within seconds while it runs (the registers, then their characters)', 1);
         }
       } else if (P.size && (theirs || A.size) && isDir(priv)) {
         // The registers live in private; an old copy with none (set aside
@@ -1198,13 +1216,13 @@ function Show([string[]]$lines, [string]$verb) {
         foreach ($n in @($r.skipped)) { if ($n) { Say ('  left       profile ' + $n + ': another account holds it too, so it is not theirs to delete') } }
         $any = $false
         foreach ($p in $r.removed.PSObject.Properties) { $any = $true; Say ('  {0,-10} {1,6}  {2}' -f $verb, $p.Value, $p.Name) }
-        # The game's registers, let go by the game server at its next start (#2351).
+        # The game's registers, let go by the game server within seconds while it runs (#2351, #9567).
         foreach ($p in $r.release.PSObject.Properties) { $any = $true; Say ('  {0,-10} {1,6}  {2}' -f 'release', $p.Value, $p.Name) }
         foreach ($p in $r.held.PSObject.Properties) { $any = $true; Say ('  {0,-10} {1,6}  {2}' -f 'kept', $p.Value, $p.Name) }
         foreach ($p in $r.left.PSObject.Properties) { $any = $true; Say ('  {0,-10} {1,6}  {2}' -f 'left', $p.Value, $p.Name) }
         foreach ($c in @($r.chat)) { if ($c) { Say ('  chat       {0} {1}: {2} lines before, {3} after' -f $c.voice, $c.file, $c.before, $c.after) } }
         # Asked earlier and not taken yet: the service has not started since (#2758).
-        foreach ($w in @($r.waiting)) { if ($w) { $any = $true; Say ('  waiting    ' + $names[$w] + ' has a request for them it takes at its next start') } }
+        foreach ($w in @($r.waiting)) { if ($w) { $any = $true; Say ('  waiting    ' + $names[$w] + ' has a request for them it takes ' + $(if ($w -like 'server:*') { 'on its next turn while it runs, or at its next start' } else { 'at its next start' })) } }
         if (-not $any) { Say '  nothing of theirs on this box' }
     }
     Say ''
@@ -1217,9 +1235,9 @@ function Show([string[]]$lines, [string]$verb) {
 # Which services were asked, and where each says it took the request (#2758).
 function Say-Asked([string[]]$ws) {
     if (-not $ws.Count) { return }
-    Say ('Nothing was stopped. Each of these takes the rest out of its own files as it next starts: ' + (Named $ws) + '.')
-    Say '  Each says so in its own log, with counts: the site in site.log, each game server and voice in server.log and voice.log'
-    Say '  ("deletions:"), a game server''s registers in thornswood.log ("release:"), and the bot in bot.log ("deletion requests:").'
+    Say ('Nothing was stopped. Each of these takes the rest out of its own files, a game server within seconds while it runs and the others as each next starts: ' + (Named $ws) + '.')
+    Say '  Each says so in its own log, with counts: the site in site.log, voice in server.log and voice.log ("deletions:"),'
+    Say '  each game server in thornswood.log ("release:"), and the bot in bot.log ("deletion requests:").'
     Say '  Run this again without -Delete to see what still waits; tell them it is done when nothing does.'
 }
 function Stopped([string[]]$lines) {
@@ -1239,7 +1257,7 @@ try {
     if (-not $Delete) {
         Show $plan 'remove'
         Say ''
-        if ($asked.Count) { Say ('A real run stops nothing. These take the rest out of their own files as each next starts: ' + (Named $asked) + '.') }
+        if ($asked.Count) { Say ('A real run stops nothing. These take the rest out of their own files, a game server within seconds while it runs and the others as each next starts: ' + (Named $asked) + '.') }
         Say ('DRY RUN: nothing was changed. Add -Delete' + $(if (-not $Reapply) { ' -By <your name>' } else { '' }) + ' to do it.')
         exit 0
     }

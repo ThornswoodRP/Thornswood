@@ -26,6 +26,11 @@
    "size": 64663863
   },
   {
+   "name": "ccBGSSSE001-Fish.esm",
+   "sha256": "0036c3bb38754d1681529f6f828987506efbecc97fe6008753ac05e7c6738fff",
+   "size": 1425176
+  },
+  {
    "name": "_ResourcePack.esl",
    "sha256": "d231915a4bbfe6e89536dfb0a46c5adc8e4d2d23ce95d248dc24943776eb76fb",
    "size": 78418
@@ -525,6 +530,31 @@
  "decided": "Patrick, 16 October 2026, A on #2553: Thornswood measures its own spots for the kilns, salt quarries, beehives and alchemy labs, the way the woodworking benches were placed, and the content plugin places them.",
  "issue": 2553,
  "kinds": {
+  "altar": {
+   "amongPlants": false,
+   "base": "18033:Thornswood-Content.esp",
+   "bounds": [
+    -24,
+    -24,
+    -6,
+    24,
+    24,
+    68
+   ],
+   "count": 1,
+   "edid": "ThornswoodActivatorHagravenAltar",
+   "flat": 8.0,
+   "name": "hagraven altar",
+   "reach": 900,
+   "rule": "One in Druadach Redoubt Cave, the Reach's Forsworn and hagraven den, beside the hagravens' own dressing there that the site names: a faction's own place is its semester and teaches its list's master spells without their tomes, and the Forsworn's is a hagraven altar (Patrick, 13 December 2026, A on q-8583-teachers, #8583; magic.md). No record in the load order is one, so the content plugin stands it.",
+   "setIntoRock": false,
+   "user": [
+    -30.0,
+    -85.0,
+    30.0,
+    -25.0
+   ]
+  },
   "cook": {
    "amongPlants": false,
    "base": "1010b3:Skyrim.esm",
@@ -542,6 +572,31 @@
    "name": "cooking pot",
    "reach": 600,
    "rule": "One in each inn that has no cooking station of its own (#6893): a room the game counts as an inn (its location carries LocTypeInn) with no pot, spit or oven anybody can cook at. It stands beside the room's own cooking scenery, or its fireplace where it has none, so a keeper can hire a cook to work there (cook.md). Measured 26 Nov 2026 over the 33 inn rooms: only the New Gnisis Cornerclub in Windhelm and North Keep's inn have none. A room in a cell of a plugin that is not a master of the content plugin cannot take a placement there, so the server stands that pot at start, the way it stands the woodworking benches (#516).",
+   "setIntoRock": false,
+   "user": [
+    -35.0,
+    -55.0,
+    35.0,
+    8.0
+   ]
+  },
+  "gem": {
+   "amongPlants": false,
+   "base": "30001:Thornswood-Content.esp",
+   "bounds": [
+    -88,
+    -10,
+    -34,
+    88,
+    160,
+    166
+   ],
+   "count": 7,
+   "edid": "ThornswoodCraftingSoulGemWorkbench",
+   "flat": 8.0,
+   "name": "soul gem bench",
+   "reach": 900,
+   "rule": "One beside the court wizard's arcane enchanter in each of the nine hold capitals: the Jarl's own hall, Falion's house in Morthal, whose Jarl keeps no wizard at court, and the College's Hall of Countenance in Winterhold. Skyrim's arcane enchanter opens the enchanting menu, which lists no recipe, so the Wardweaver makes soul gems, a size up by rank, at this bench beside it (Patrick, 26 October 2026, A on #3132; #4673; wardweaver.md).",
    "setIntoRock": false,
    "user": [
     -35.0,
@@ -611,9 +666,9 @@
     123,
     112
    ],
-   "count": 8,
+   "count": 9,
    "edid": "ThornswoodCraftingAlchemyWorkbench",
-   "flat": 8.0,
+   "flat": 16.0,
    "name": "alchemy lab",
    "reach": 900,
    "rule": "One in the apothecary of each of the nine hold capitals, the shop Skyrim marks as a store that holds Skyrim's own alchemy lab, beside that lab; Winterhold has no apothecary in town, so the College's Hall of Countenance. The poultice and the remedy are made only at Thornswood's lab (physicker.md, injury.md).",
@@ -711,7 +766,7 @@
     18,
     46
    ],
-   "count": 18,
+   "count": 17,
    "edid": "ThornswoodActivatorWellBucket",
    "flat": 8.0,
    "name": "well bucket",
@@ -724,14 +779,90 @@
     30.0,
     -18.0
    ]
+  },
+  "write": {
+   "amongPlants": false,
+   "base": "24001:Thornswood-Content.esp",
+   "bounds": [
+    -62,
+    -20,
+    0,
+    62,
+    64,
+    98
+   ],
+   "count": 1,
+   "edid": "ThornswoodCraftingWritingDeskWorkbench",
+   "flat": 8.0,
+   "name": "writing desk",
+   "reach": 0,
+   "rule": "One in each of the four halls of the College of Winterhold, a writing chair at the study desk there, where Skyrim sets one at that desk, with its seat and both its sides clear: a Mage writes the spell tomes of their school at a writing desk (Patrick, 26 October 2026, A on #4672; mage.md).",
+   "setIntoRock": false,
+   "user": [
+    -62.0,
+    -20.0,
+    62.0,
+    40.0
+   ]
   }
  },
  "leftOut": {
   "FalkreathLodsHouseLocation": "Lod's house in Falkreath, which Skyrim marks as a farm, has 3 crop plots within 2,400 units of its door: a smith's yard, not a field."
  },
- "measure": "Each station stands at the nearest clear spot to its anchor, tried every step units out to its reach in eight turns of the anchor's angle, a turn costing 60 units. Its outline and its user's place lie on the navmesh, on ground flat to the kind's flat and within 60 units of the anchor's height, out of doors above the water, and touch no furniture, container, door, item, plant or static under 250 by 250, nor where anybody stands at other furniture, the way through a door, a woodworking bench, a notice board, or another station, from 6 to 140 units above the floor, with 30 units to the nearest solid thing. A kiln stands 1000 units or more from every woodworking bench. A kiln may stand among small plants, and a salt vein is set into rock: only its miner's place needs the ground (Patrick, B on #2553). The cell and worldspace records the plugin carries are Bethesda's and change nothing in the game.",
+ "measure": "Each station stands at the nearest clear spot to its anchor, tried every step units out to its reach in eight turns of the anchor's angle, or every 15 degrees indoors for a lab, whose back is against a wall, a turn costing 60 units. Its outline and its user's place lie on the navmesh, on ground flat to the kind's flat and within 60 units of the anchor's height, out of doors above the water and off the navmesh's preferred paths (the roads and streets), and touch no furniture, container, door, item, plant or static under 250 by 250, nor where anybody stands at other furniture, the way through a door, a woodworking bench, a notice board, or another station, from 6 to 140 units above the floor, with 30 units to the nearest solid thing. A kiln stands 1000 units or more from every woodworking bench. A kiln may stand among small plants, and a salt vein is set into rock: only its miner's place needs the ground (Patrick, B on #2553). The cell and worldspace records the plugin carries are Bethesda's and change nothing in the game.",
  "readFrom": "game/data/last-plugin.json loadOrder, the collection's bytes; from Thornswood-Content.esp only its four station records; Thornswood-Last.esp place nothing",
  "sites": {
+  "altar-forsworn": {
+   "anchor": "78700:Skyrim.esm",
+   "anchorAngle": 93.12,
+   "anchorAt": [
+    67.5,
+    3551.3,
+    7984.4
+   ],
+   "anchorEdid": "HagravenHouseBones01",
+   "anchorRecordFrom": "Skyrim.esm",
+   "anchorTouchedBy": [
+    "Skyrim.esm"
+   ],
+   "angle": 3.12,
+   "base": "18033:Thornswood-Content.esp",
+   "cell": "4401b:Skyrim.esm",
+   "cellCopy": "carried after the content plugin by Water for ENB (Shades of Skyrim).esp, so the copy never wins",
+   "cellEdid": "DruadachRedoubt01",
+   "fromAnchor": 63,
+   "groundUnder": [
+    8014.4,
+    8021.6
+   ],
+   "interior": true,
+   "kind": "altar",
+   "nearest": {
+    "edid": "PeltFloor01",
+    "ref": "f903f:Skyrim.esm",
+    "units": 66
+   },
+   "offset": [
+    -20,
+    60
+   ],
+   "passedOver": [
+    {
+     "anchor": "83b9b:Skyrim.esm",
+     "why": "no clear spot within 900 units (32924 off the navmesh; 28896 its ground is more than # from the anchor's height; 4984 touches CaveGBoulderL04; 3523 touches TreeFloraHangingMoss01)"
+    }
+   ],
+   "pos": [
+    128.5,
+    3568.0,
+    8014.4
+   ],
+   "ref": "18158:Thornswood-Content.esp",
+   "space": "4401b:Skyrim.esm",
+   "spaceEdid": "DruadachRedoubt01",
+   "turn": 270,
+   "where": "Druadach Redoubt Cave, the Reach"
+  },
   "cook-newgnisis": {
    "anchor": "10e3a7:Skyrim.esm",
    "anchorAngle": 269.47,
@@ -797,27 +928,27 @@
    "cell": "3a988:North Keep.esp",
    "cellCopy": "stood by the server at start: a record of north keep.esp, which is not a master of the content plugin",
    "cellEdid": "NorthkeepInn",
-   "fromAnchor": 344,
+   "fromAnchor": 328,
    "groundUnder": [
-    0.6,
-    1.2
+    0.5,
+    5.1
    ],
    "interior": true,
    "kind": "cook",
    "nearest": {
-    "edid": "Bucket02a",
-    "ref": "72c3c:North Keep.esp",
+    "edid": "CommonBench01",
+    "ref": "72c35:North Keep.esp",
     "units": 31
    },
    "offset": [
-    -8,
-    -344
+    8,
+    -328
    ],
    "passedOver": [],
    "pos": [
     87.8,
-    -102.6,
-    0.6
+    -125.2,
+    0.5
    ],
    "ref": null,
    "space": "3a988:North Keep.esp",
@@ -825,6 +956,330 @@
    "standBy": "server",
    "turn": 0,
    "where": "the inn at North Keep"
+  },
+  "gem-dawnstar": {
+   "anchor": "c76e4:Skyrim.esm",
+   "anchorAngle": 0.0,
+   "anchorAt": [
+    -636.5,
+    1382.8,
+    -0.2
+   ],
+   "anchorEdid": "CraftingEnchantingWorkbench",
+   "anchorRecordFrom": "Skyrim.esm",
+   "anchorTouchedBy": [
+    "Skyrim.esm"
+   ],
+   "angle": 90.0,
+   "base": "30001:Thornswood-Content.esp",
+   "cell": "13a80:Skyrim.esm",
+   "cellCopy": "carried after the content plugin by Populated Cities Towns Villages Legendary.esp, so the copy never wins",
+   "cellEdid": "DawnstarTheWhiteHall",
+   "fromAnchor": 235,
+   "groundUnder": [
+    -0.3,
+    0.4
+   ],
+   "interior": true,
+   "kind": "gem",
+   "nearest": {
+    "edid": "WallLeanMarker",
+    "ref": "f95a0:Skyrim.esm",
+    "units": 32
+   },
+   "offset": [
+    204,
+    -116
+   ],
+   "passedOver": [],
+   "pos": [
+    -432.5,
+    1266.8,
+    -0.3
+   ],
+   "ref": "18176:Thornswood-Content.esp",
+   "space": "13a80:Skyrim.esm",
+   "spaceEdid": "DawnstarTheWhiteHall",
+   "turn": 90,
+   "where": "Madena's corner, the White Hall, Dawnstar"
+  },
+  "gem-markarth": {
+   "anchor": "c76e6:Skyrim.esm",
+   "anchorAngle": 313.52,
+   "anchorAt": [
+    -5541.1,
+    -130.3,
+    6662.3
+   ],
+   "anchorEdid": "CraftingEnchantingWorkbench",
+   "anchorRecordFrom": "Skyrim.esm",
+   "anchorTouchedBy": [
+    "Skyrim.esm"
+   ],
+   "angle": 43.52,
+   "base": "30001:Thornswood-Content.esp",
+   "cell": "16df2:Skyrim.esm",
+   "cellCopy": "carried after the content plugin by Water for ENB (Shades of Skyrim).esp, so the copy never wins",
+   "cellEdid": "MarkarthUnderStoneKeep",
+   "fromAnchor": 301,
+   "groundUnder": [
+    6634.2,
+    6640.8
+   ],
+   "interior": true,
+   "kind": "gem",
+   "nearest": {
+    "edid": "DweFurnitureBench01",
+    "ref": "87ebf:Skyrim.esm",
+    "units": 67
+   },
+   "offset": [
+    144,
+    -264
+   ],
+   "passedOver": [],
+   "pos": [
+    -5250.5,
+    -207.7,
+    6634.2
+   ],
+   "ref": "18174:Thornswood-Content.esp",
+   "space": "16df2:Skyrim.esm",
+   "spaceEdid": "MarkarthUnderStoneKeep",
+   "turn": 90,
+   "where": "Calcelmo's quarters, Understone Keep, Markarth"
+  },
+  "gem-morthal": {
+   "anchor": "c6c3f:Skyrim.esm",
+   "anchorAngle": 315.0,
+   "anchorAt": [
+    608.6,
+    32.6,
+    272.0
+   ],
+   "anchorEdid": "CraftingEnchantingWorkbench",
+   "anchorRecordFrom": "Skyrim.esm",
+   "anchorTouchedBy": [
+    "Skyrim.esm"
+   ],
+   "angle": 90.0,
+   "base": "30001:Thornswood-Content.esp",
+   "cell": "138d0:Skyrim.esm",
+   "cellCopy": "won by Skyrim.esm, Bethesda's own",
+   "cellEdid": "MorthalFalionsHouse",
+   "fromAnchor": 577,
+   "groundUnder": [
+    272.0,
+    272.3
+   ],
+   "interior": true,
+   "kind": "gem",
+   "nearest": {
+    "edid": "CommonBed01R",
+    "ref": "dfd0d:Skyrim.esm",
+    "units": 33
+   },
+   "offset": [
+    320,
+    -480
+   ],
+   "passedOver": [],
+   "pos": [
+    1174.3,
+    -80.5,
+    272.0
+   ],
+   "ref": "18177:Thornswood-Content.esp",
+   "space": "138d0:Skyrim.esm",
+   "spaceEdid": "MorthalFalionsHouse",
+   "turn": 135,
+   "where": "Falion's house, Morthal"
+  },
+  "gem-riften": {
+   "anchor": "c6fbe:Skyrim.esm",
+   "anchorAngle": 225.0,
+   "anchorAt": [
+    -2157.7,
+    -239.5,
+    64.0
+   ],
+   "anchorEdid": "CraftingEnchantingWorkbench",
+   "anchorRecordFrom": "Skyrim.esm",
+   "anchorTouchedBy": [
+    "Skyrim.esm"
+   ],
+   "angle": 90.0,
+   "base": "30001:Thornswood-Content.esp",
+   "cell": "16bd2:Skyrim.esm",
+   "cellCopy": "carried after the content plugin by Populated Cities Towns Villages Legendary.esp, so the copy never wins",
+   "cellEdid": "RiftenMistveilKeep",
+   "fromAnchor": 679,
+   "groundUnder": [
+    64.0,
+    64.0
+   ],
+   "interior": true,
+   "kind": "gem",
+   "nearest": {
+    "edid": "RifRmBgKeepCorIn01",
+    "ref": "a33f7:Skyrim.esm",
+    "units": 39
+   },
+   "offset": [
+    -460,
+    -500
+   ],
+   "passedOver": [],
+   "pos": [
+    -1478.9,
+    -211.3,
+    64.0
+   ],
+   "ref": "18173:Thornswood-Content.esp",
+   "space": "16bd2:Skyrim.esm",
+   "spaceEdid": "RiftenMistveilKeep",
+   "turn": 225,
+   "where": "Wylandriah's quarters, Mistveil Keep, Riften"
+  },
+  "gem-whiterun": {
+   "anchor": "c6e44:Skyrim.esm",
+   "anchorAngle": 90.0,
+   "anchorAt": [
+    1283.5,
+    1818.6,
+    -80.0
+   ],
+   "anchorEdid": "CraftingEnchantingWorkbench",
+   "anchorRecordFrom": "Skyrim.esm",
+   "anchorTouchedBy": [
+    "Skyrim.esm"
+   ],
+   "angle": 180.0,
+   "base": "30001:Thornswood-Content.esp",
+   "cell": "165a3:Skyrim.esm",
+   "cellCopy": "carried after the content plugin by Populated Cities Towns Villages Legendary.esp, so the copy never wins",
+   "cellEdid": "WhiterunDragonsreach",
+   "fromAnchor": 145,
+   "groundUnder": [
+    -79.5,
+    -79.5
+   ],
+   "interior": true,
+   "kind": "gem",
+   "nearest": {
+    "edid": "NobleDivider01",
+    "ref": "dcb8f:Skyrim.esm",
+    "units": 36
+   },
+   "offset": [
+    144,
+    -20
+   ],
+   "passedOver": [],
+   "pos": [
+    1263.5,
+    1674.6,
+    -79.5
+   ],
+   "ref": "18170:Thornswood-Content.esp",
+   "space": "165a3:Skyrim.esm",
+   "spaceEdid": "WhiterunDragonsreach",
+   "turn": 90,
+   "where": "Farengar's study, Dragonsreach, Whiterun"
+  },
+  "gem-windhelm": {
+   "anchor": "d643b:Skyrim.esm",
+   "anchorAngle": 180.0,
+   "anchorAt": [
+    -2606.9,
+    -2782.9,
+    760.0
+   ],
+   "anchorEdid": "CraftingEnchantingWorkbench",
+   "anchorRecordFrom": "Skyrim.esm",
+   "anchorTouchedBy": [
+    "Skyrim.esm"
+   ],
+   "angle": 0.0,
+   "base": "30001:Thornswood-Content.esp",
+   "beside": "d643b:Skyrim.esm",
+   "cell": "97299:Skyrim.esm",
+   "cellCopy": "stood by the server at start: Embers XD.esp changes it before the content plugin",
+   "cellEdid": "WindhelmPalaceUpstairs01",
+   "fromAnchor": 116,
+   "groundUnder": [
+    762.1,
+    767.8
+   ],
+   "interior": true,
+   "kind": "gem",
+   "nearest": {
+    "edid": "UpperEndTable02",
+    "ref": "d641f:Skyrim.esm",
+    "units": 54
+   },
+   "offset": [
+    0,
+    -116
+   ],
+   "passedOver": [],
+   "pos": [
+    -2606.9,
+    -2666.9,
+    762.1
+   ],
+   "ref": null,
+   "space": "97299:Skyrim.esm",
+   "spaceEdid": "WindhelmPalaceUpstairs01",
+   "standBy": "server",
+   "turn": 180,
+   "where": "Wuunferth's quarters, the Palace of the Kings, Windhelm"
+  },
+  "gem-winterhold": {
+   "anchor": "86d3e:Skyrim.esm",
+   "anchorAngle": 135.0,
+   "anchorAt": [
+    465.5,
+    -466.4,
+    -0.1
+   ],
+   "anchorEdid": "CraftingEnchantingWorkbench",
+   "anchorRecordFrom": "Skyrim.esm",
+   "anchorTouchedBy": [
+    "Skyrim.esm"
+   ],
+   "angle": 315.0,
+   "base": "30001:Thornswood-Content.esp",
+   "cell": "1380f:Skyrim.esm",
+   "cellCopy": "won by Update.esm, Bethesda's own",
+   "cellEdid": "WinterholdCollegeHallofCountenance",
+   "fromAnchor": 268,
+   "groundUnder": [
+    -0.6,
+    0.0
+   ],
+   "interior": true,
+   "kind": "gem",
+   "nearest": {
+    "edid": "CandleHornFloor01",
+    "ref": "86ebe:Skyrim.esm",
+    "units": 34
+   },
+   "offset": [
+    0,
+    -268
+   ],
+   "passedOver": [],
+   "pos": [
+    276.0,
+    -276.9,
+    -0.6
+   ],
+   "ref": "18178:Thornswood-Content.esp",
+   "space": "1380f:Skyrim.esm",
+   "spaceEdid": "WinterholdCollegeHallofCountenance",
+   "turn": 180,
+   "where": "the College's Hall of Countenance, Winterhold"
   },
   "hive-brandymug": {
    "anchor": "28c4b:Skyrim.esm",
@@ -934,7 +1389,7 @@
     },
     {
      "anchor": "141089:JK's Whiterun's Outskirts.esp",
-     "why": "no clear spot within 1200 units (17710 its ground is more than # from the anchor's height; 3574 off the navmesh; 2408 touches TreeThicket01; 1628 touches TreeFloraCabbage01)"
+     "why": "no clear spot within 1200 units (17710 its ground is more than # from the anchor's height; 3575 off the navmesh; 2408 touches TreeThicket01; 1638 touches TreeFloraCabbage01)"
     },
     {
      "anchor": "c8e46:Skyrim.esm",
@@ -993,7 +1448,7 @@
    "passedOver": [
     {
      "anchor": "eea01:Skyrim.esm",
-     "why": "no clear spot within 1200 units (10998 touches TreeThicket01; 3861 off the navmesh; 3491 touches TreeFloraPotatoPlant01; 3246 its ground is more than # from the anchor's height)"
+     "why": "no clear spot within 1200 units (10998 touches TreeThicket01; 3741 off the navmesh; 3491 touches TreeFloraPotatoPlant01; 3246 its ground is more than # from the anchor's height)"
     }
    ],
    "plotsWithin2400": 44,
@@ -1011,52 +1466,69 @@
    "worldCopy": "carried after the content plugin by Water for ENB - Patch - Generic Landscape Patch.esp, so the copy never wins"
   },
   "hive-cowflop": {
-   "anchor": "24942:JKs Skyrim.esp",
-   "anchorAngle": 0.0,
+   "anchor": "24938:JKs Skyrim.esp",
+   "anchorAngle": 68.75,
    "anchorAt": [
-    -82137.7,
-    6368.7,
-    -4549.6
+    -84020.5,
+    5339.0,
+    -4288.0
    ],
-   "anchorEdid": "XJKappleGreentree",
+   "anchorEdid": "XJKcarrotplantflora",
    "anchorRecordFrom": "JKs Skyrim.esp",
    "anchorTouchedBy": [
     "JKs Skyrim.esp"
    ],
-   "angle": 135.0,
+   "angle": 68.75,
    "base": "dbf8b3:Thornswood-Content.esp",
    "cell": "9597:Skyrim.esm",
    "cellCopy": "carried after the content plugin by Populated Cities Towns Villages Legendary.esp, so the copy never wins",
    "cellEdid": "RoriksteadExterior03",
    "farm": "1f882:Skyrim.esm",
-   "fromAnchor": 1133,
+   "fromAnchor": 272,
    "groundUnder": [
-    -4607.8,
-    -4576.5
+    -4299.2,
+    -4259.8
    ],
    "interior": false,
    "kind": "hive",
    "nearest": {
-    "edid": "TreeThicket01",
-    "ref": "f6048:Skyrim.esm",
-    "units": 30
+    "edid": "XJKcarrotplantflora",
+    "ref": "24938:JKs Skyrim.esp",
+    "units": 37
    },
    "offset": [
-    -848,
-    -752
+    -176,
+    208
    ],
-   "passedOver": [],
+   "passedOver": [
+    {
+     "anchor": "24942:JKs Skyrim.esp",
+     "why": "no clear spot within 1200 units (10858 its ground is more than # from the anchor's height; 7443 off the navmesh; 2903 touches TreeTundraDriftWood02; 2487 touches WRScafStr02)"
+    },
+    {
+     "anchor": "24943:JKs Skyrim.esp",
+     "why": "no clear spot within 1200 units (16475 its ground is more than # from the anchor's height; 7890 off the navmesh; 2935 touches TreeTundraDriftWood02; 2759 touches WRScafStr02)"
+    },
+    {
+     "anchor": "6233d:Skyrim.esm",
+     "why": "no clear spot within 1200 units (7056 its ground is more than # from the anchor's height; 4712 touches TreeFloraWheat01; 4374 on a road or street#; 4177 off the navmesh)"
+    },
+    {
+     "anchor": "62341:Skyrim.esm",
+     "why": "no clear spot within 1200 units (9338 touches TreeFloraWheat01; 6755 its ground is more than # from the anchor's height; 4385 touches TreeFloraCabbage01; 3769 off the navmesh)"
+    }
+   ],
    "plotsWithin2400": 134,
    "point": "177cf:Skyrim.esm",
    "pos": [
-    -82985.7,
-    5616.7,
-    -4607.8
+    -83890.4,
+    5578.4,
+    -4299.2
    ],
    "ref": "1552b:Thornswood-Content.esp",
    "space": "3c:Skyrim.esm",
    "spaceEdid": "Tamriel",
-   "turn": 135,
+   "turn": 0,
    "where": "Cowflop Farm, Rorikstead",
    "worldCopy": "carried after the content plugin by Water for ENB - Patch - Generic Landscape Patch.esp, so the copy never wins"
   },
@@ -1179,29 +1651,29 @@
    "cellCopy": "carried after the content plugin by YokuWeapons.esp, so the copy never wins",
    "cellEdid": "KatlasFarmExterior",
    "farm": "18e38:Skyrim.esm",
-   "fromAnchor": 272,
+   "fromAnchor": 852,
    "groundUnder": [
-    -11481.3,
-    -11461.1
+    -11512.0,
+    -11488.2
    ],
    "interior": false,
    "kind": "hive",
    "nearest": {
-    "edid": "FenceWoven02",
-    "ref": "b76fe:Skyrim.esm",
-    "units": 36
+    "edid": "RockPileS03",
+    "ref": "105edd:Skyrim.esm",
+    "units": 31
    },
    "offset": [
-    -208,
-    176
+    -752,
+    400
    ],
    "passedOver": [],
    "plotsWithin2400": 72,
    "point": "1635e:Skyrim.esm",
    "pos": [
-    -74853.8,
-    96383.9,
-    -11481.3
+    -74414.9,
+    96775.7,
+    -11512.0
    ],
    "ref": "15527:Thornswood-Content.esp",
    "space": "3c:Skyrim.esm",
@@ -1223,40 +1695,40 @@
    "anchorTouchedBy": [
     "JKs Skyrim.esp"
    ],
-   "angle": 0.0,
+   "angle": 225.0,
    "base": "dbf8b3:Thornswood-Content.esp",
    "cell": "9597:Skyrim.esm",
    "cellCopy": "carried after the content plugin by Populated Cities Towns Villages Legendary.esp, so the copy never wins",
    "cellEdid": "RoriksteadExterior03",
    "farm": "1f884:Skyrim.esm",
-   "fromAnchor": 280,
+   "fromAnchor": 253,
    "groundUnder": [
-    -4272.1,
-    -4236.2
+    -4257.3,
+    -4225.3
    ],
    "interior": false,
    "kind": "hive",
    "nearest": {
-    "edid": "XJKcarrotplantflora",
-    "ref": "2493b:JKs Skyrim.esp",
-    "units": 31
+    "edid": "HayBale01",
+    "ref": "2499c:JKs Skyrim.esp",
+    "units": 33
    },
    "offset": [
-    240,
-    144
+    144,
+    208
    ],
    "passedOver": [],
    "plotsWithin2400": 54,
    "point": "177cd:Skyrim.esm",
    "pos": [
-    -84054.6,
-    5717.0,
-    -4272.1
+    -84150.6,
+    5781.0,
+    -4257.3
    ],
    "ref": "1552c:Thornswood-Content.esp",
    "space": "3c:Skyrim.esm",
    "spaceEdid": "Tamriel",
-   "turn": 0,
+   "turn": 225,
    "where": "Lemkil's Farm, Rorikstead",
    "worldCopy": "carried after the content plugin by Water for ENB - Patch - Generic Landscape Patch.esp, so the copy never wins"
   },
@@ -1279,29 +1751,29 @@
    "cellCopy": "won by Update.esm, Bethesda's own",
    "cellEdid": "LoreiusFarmExterior",
    "farm": "18e3b:Skyrim.esm",
-   "fromAnchor": 437,
+   "fromAnchor": 611,
    "groundUnder": [
-    -6715.2,
-    -6675.9
+    -6685.7,
+    -6669.2
    ],
    "interior": false,
    "kind": "hive",
    "nearest": {
-    "edid": "FenceWoven01",
-    "ref": "c075a:Skyrim.esm",
-    "units": 53
+    "edid": "HayMound02",
+    "ref": "10675b:Skyrim.esm",
+    "units": 42
    },
    "offset": [
-    400,
-    -176
+    -432,
+    432
    ],
    "passedOver": [],
    "plotsWithin2400": 45,
    "point": "284c7:Skyrim.esm",
    "pos": [
-    32269.8,
-    26064.1,
-    -6715.2
+    32399.5,
+    27086.4,
+    -6685.7
    ],
    "ref": "15528:Thornswood-Content.esp",
    "space": "3c:Skyrim.esm",
@@ -1361,12 +1833,12 @@
    "worldCopy": "carried after the content plugin by Water for ENB - Patch - Generic Landscape Patch.esp, so the copy never wins"
   },
   "hive-salvius": {
-   "anchor": "37e:JK's Markarth Outskirts.esp",
+   "anchor": "38b:JK's Markarth Outskirts.esp",
    "anchorAngle": 301.45,
    "anchorAt": [
-    -164143.7,
-    4759.2,
-    -4522.3
+    -164179.6,
+    5285.6,
+    -4517.3
    ],
    "anchorEdid": "TreeFloraPotatoPlant01",
    "anchorRecordFrom": "JK's Markarth Outskirts.esp",
@@ -1379,52 +1851,38 @@
    "cellCopy": "carried after the content plugin by Water for ENB (Shades of Skyrim).esp, so the copy never wins",
    "cellEdid": "LeftHandMineExterior02",
    "farm": "18e40:Skyrim.esm",
-   "fromAnchor": 780,
+   "fromAnchor": 2821,
    "groundUnder": [
-    -4553.9,
-    -4540.0
+    -4503.1,
+    -4476.8
    ],
    "interior": false,
    "kind": "hive",
    "nearest": {
-    "edid": "DweCivWarWallEndpost01",
-    "ref": "969d0:Skyrim.esm",
-    "units": 42
+    "edid": "DweRubbleColumn02",
+    "ref": "33e:JK's Markarth Outskirts.esp",
+    "units": 38
    },
    "offset": [
-    -752,
-    -208
+    -2560,
+    -1184
    ],
-   "passedOver": [
-    {
-     "anchor": "38b:JK's Markarth Outskirts.esp",
-     "why": "no clear spot within 1200 units (7260 touches TreeFloraPotatoPlant01; 3773 touches FenceWoven01; 2537 off the navmesh; 2500 touches ImpStableGate01, its way through)"
-    },
-    {
-     "anchor": "3c1:JK's Markarth Outskirts.esp",
-     "why": "no clear spot within 1200 units (6202 touches DweCivWarWall01; 4312 touches FenceWoven01; 3564 off the navmesh; 2986 touches TreeReachFern03)"
-    },
-    {
-     "anchor": "38f:JK's Markarth Outskirts.esp",
-     "why": "no clear spot within 1200 units (8197 off the navmesh; 7300 touches TreeFloraPotatoPlant01; 2851 touches FenceWoven01; 2065 touches RockPileS01Rocks01)"
-    },
-    {
-     "anchor": "3bd:JK's Markarth Outskirts.esp",
-     "why": "no clear spot within 1200 units (6440 off the navmesh; 5359 touches DweCivWarWall01; 4391 touches FenceWoven01; 2604 its ground is more than # from the anchor's height)"
-    }
-   ],
+   "passedOver": [],
    "plotsWithin2400": 98,
    "point": "20521:Skyrim.esm",
    "pos": [
-    -164358.7,
-    4009.2,
-    -4553.9
+    -164505.4,
+    2483.9,
+    -4503.1
    ],
    "ref": "1552d:Thornswood-Content.esp",
    "space": "3c:Skyrim.esm",
    "spaceEdid": "Tamriel",
    "turn": 0,
    "where": "Salvius Farm",
+   "widen": {
+    "reach": 3200
+   },
    "worldCopy": "carried after the content plugin by Water for ENB - Patch - Generic Landscape Patch.esp, so the copy never wins"
   },
   "hive-snowshod": {
@@ -1465,27 +1923,27 @@
    "passedOver": [
     {
      "anchor": "a99:JK's Riften Outskirts.esp",
-     "why": "no clear spot within 1200 units (10242 touches FenceWoven01; 1977 touches XJKRiftOouthouse02; 1681 touches TreeFloraWheat01; 1654 touches TreeSwordFernCluster02)"
+     "why": "no clear spot within 1200 units (10242 touches FenceWoven01; 2152 on a road or street#; 1977 touches XJKRiftOouthouse02; 1681 touches TreeFloraWheat01)"
     },
     {
      "anchor": "eea7b:Skyrim.esm",
-     "why": "no clear spot within 1200 units (10533 touches FenceWoven01; 3942 its ground is more than # from the anchor's height; 2624 the ground runs # to #; 2012 off the navmesh)"
+     "why": "no clear spot within 1200 units (10533 touches FenceWoven01; 3942 its ground is more than # from the anchor's height; 2622 the ground runs # to #; 2161 on a road or street#)"
     },
     {
      "anchor": "eea74:Skyrim.esm",
-     "why": "no clear spot within 1200 units (10484 touches FenceWoven01; 6190 its ground is more than # from the anchor's height; 2564 the ground runs # to #; 2298 off the navmesh)"
+     "why": "no clear spot within 1200 units (10484 touches FenceWoven01; 6190 its ground is more than # from the anchor's height; 2558 the ground runs # to #; 2249 off the navmesh)"
     },
     {
      "anchor": "af2:JK's Riften Outskirts.esp",
-     "why": "no clear spot within 1200 units (8321 touches FenceWoven01; 5971 its ground is more than # from the anchor's height; 4378 the ground runs # to #; 3587 off the navmesh)"
+     "why": "no clear spot within 1200 units (8321 touches FenceWoven01; 5971 its ground is more than # from the anchor's height; 4279 the ground runs # to #; 3553 off the navmesh)"
     },
     {
      "anchor": "eea80:Skyrim.esm",
-     "why": "no clear spot within 1200 units (10050 touches FenceWoven01; 8996 its ground is more than # from the anchor's height; 3760 the ground runs # to #; 3613 off the navmesh)"
+     "why": "no clear spot within 1200 units (10050 touches FenceWoven01; 8996 its ground is more than # from the anchor's height; 3756 the ground runs # to #; 3545 off the navmesh)"
     },
     {
      "anchor": "eea71:Skyrim.esm",
-     "why": "no clear spot within 1200 units (9067 touches FenceWoven01; 8399 its ground is more than # from the anchor's height; 6228 the ground runs # to #; 3274 off the navmesh)"
+     "why": "no clear spot within 1200 units (9067 touches FenceWoven01; 8399 its ground is more than # from the anchor's height; 6222 the ground runs # to #; 3238 off the navmesh)"
     }
    ],
    "plotsWithin2400": 52,
@@ -1503,148 +1961,171 @@
    "worldCopy": "carried after the content plugin by Water for ENB - Patch - Generic Landscape Patch.esp, so the copy never wins"
   },
   "kiln-dawnstar": {
-   "anchor": "1528:JKs Skyrim.esp",
-   "anchorAngle": 359.53,
+   "anchor": "d6810:Skyrim.esm",
+   "anchorAngle": 312.73,
    "anchorAt": [
-    28365.7,
-    102114.6,
-    -13287.9
+    34740.9,
+    105838.7,
+    -13327.5
    ],
-   "anchorEdid": "WoodChoppingBlockSnow",
-   "anchorRecordFrom": "JKs Skyrim.esp",
+   "anchorEdid": "FirewoodPileLarge01_LightSN",
+   "anchorRecordFrom": "Skyrim.esm",
    "anchorTouchedBy": [
-    "JKs Skyrim.esp"
+    "Skyrim.esm"
    ],
-   "angle": 269.53,
+   "angle": 42.73,
    "base": "1547e:Thornswood-Content.esp",
-   "cell": "8eb5:Skyrim.esm",
-   "cellCopy": "carried after the content plugin by CFTO-JK-Patch.esp, so the copy never wins",
-   "cellEdid": "Dawnstar03Exterior",
-   "fromAnchor": 592,
+   "cell": "8eb4:Skyrim.esm",
+   "cellCopy": "carried after the content plugin by Populated Cities Towns Villages Legendary.esp, so the copy never wins",
+   "cellEdid": "DawnstarExterior01",
+   "fromAnchor": 417,
    "groundUnder": [
-    -13328.3,
-    -13290.2
+    -13378.4,
+    -13331.4
    ],
    "interior": false,
    "kind": "kiln",
    "nearest": {
-    "edid": "WalkwayStairs4Snow",
-    "ref": "d681c:Skyrim.esm",
-    "units": 44
+    "edid": "FenceWoven02",
+    "ref": "d6807:Skyrim.esm",
+    "units": 33
    },
    "offset": [
-    368,
-    464
+    32,
+    416
    ],
    "passedOver": [],
    "point": "cadf6:Skyrim.esm",
    "pos": [
-    28729.9,
-    102581.6,
-    -13328.3
+    34457.1,
+    106144.5,
+    -13378.4
    ],
    "ref": "15506:Thornswood-Content.esp",
    "space": "3c:Skyrim.esm",
    "spaceEdid": "Tamriel",
-   "turn": 270,
+   "turn": 90,
    "where": "Dawnstar",
    "worldCopy": "carried after the content plugin by Water for ENB - Patch - Generic Landscape Patch.esp, so the copy never wins"
   },
   "kiln-morthal": {
-   "anchor": "b9c21:Skyrim.esm",
-   "anchorAngle": 148.97,
+   "anchor": "e7f40:Skyrim.esm",
+   "anchorAngle": 97.4,
    "anchorAt": [
-    -38680.3,
-    70696.3,
-    -13879.8
+    -38378.6,
+    71099.5,
+    -13927.0
    ],
    "anchorEdid": "WoodChoppingBlock",
    "anchorRecordFrom": "Skyrim.esm",
    "anchorTouchedBy": [
     "Skyrim.esm"
    ],
-   "angle": 283.97,
+   "angle": 7.4,
    "base": "1547e:Thornswood-Content.esp",
-   "cell": "937c:Skyrim.esm",
+   "cell": "937b:Skyrim.esm",
    "cellCopy": "carried after the content plugin by Water for ENB (Shades of Skyrim).esp, so the copy never wins",
-   "cellEdid": "MorthalExterior05",
-   "fromAnchor": 387,
+   "cellEdid": "",
+   "fromAnchor": 2251,
    "groundUnder": [
-    -13902.7,
-    -13855.6
+    -13979.8,
+    -13943.0
    ],
    "interior": false,
    "kind": "kiln",
    "nearest": {
-    "edid": "WoodPile",
-    "ref": "e7f41:Skyrim.esm",
-    "units": 34
+    "edid": "TreeDeadShrub",
+    "ref": "49aff:Skyrim.esm",
+    "units": 51
    },
    "offset": [
-    -160,
-    -352
+    840,
+    2088
    ],
-   "passedOver": [],
+   "passedOver": [
+    {
+     "anchor": "b9c21:Skyrim.esm",
+     "why": "no clear spot within 3000 units (31080 off the navmesh; 25304 in the water; 17112 its ground is more than # from the anchor's height; 5627 on a road or street#)"
+    }
+   ],
    "point": "24588:JKs Skyrim.esp",
    "pos": [
-    -38724.7,
-    71080.4,
-    -13902.7
+    -36416.2,
+    69997.4,
+    -13979.8
    ],
    "ref": "15507:Thornswood-Content.esp",
    "space": "3c:Skyrim.esm",
    "spaceEdid": "Tamriel",
-   "turn": 135,
+   "turn": 270,
    "where": "Morthal",
+   "widen": {
+    "reach": 3000
+   },
    "worldCopy": "carried after the content plugin by Water for ENB - Patch - Generic Landscape Patch.esp, so the copy never wins"
   },
   "kiln-riverwood": {
-   "anchor": "6c3c9:Skyrim.esm",
-   "anchorAngle": 314.17,
+   "anchor": "2f591:Skyrim.esm",
+   "anchorAngle": 120.32,
    "anchorAt": [
-    18338.8,
-    -45179.9,
-    -108.8
+    24776.0,
+    -46029.4,
+    -23.6
    ],
    "anchorEdid": "WoodChoppingBlock",
-   "anchorRecordFrom": "Populated Cities Towns Villages Legendary.esp",
+   "anchorRecordFrom": "Skyrim.esm",
    "anchorTouchedBy": [
-    "Skyrim.esm",
-    "Populated Cities Towns Villages Legendary.esp"
+    "Skyrim.esm"
    ],
-   "angle": 44.17,
+   "angle": 300.32,
    "base": "1547e:Thornswood-Content.esp",
-   "cell": "9732:Skyrim.esm",
-   "cellCopy": "carried after the content plugin by Water for ENB (Shades of Skyrim).esp, so the copy never wins",
-   "cellEdid": "Riverwood",
-   "fromAnchor": 382,
+   "cell": "9731:Skyrim.esm",
+   "cellCopy": "carried after the content plugin by Populated Cities Towns Villages Legendary.esp, so the copy never wins",
+   "cellEdid": "Riverwood04",
+   "fromAnchor": 1600,
    "groundUnder": [
-    -122.5,
-    -97.8
+    -21.9,
+    -11.8
    ],
    "interior": false,
    "kind": "kiln",
    "nearest": {
-    "edid": "TreePineForestCutLog01",
-    "ref": "1f206:Skyrim.esm",
-    "units": 39
+    "edid": "TreeClover01",
+    "ref": "5386b:Skyrim.esm",
+    "units": 32
    },
    "offset": [
-    320,
-    -208
+    1416,
+    -744
    ],
-   "passedOver": [],
+   "passedOver": [
+    {
+     "anchor": "6c3c9:Skyrim.esm",
+     "why": "no clear spot within 3000 units (15102 in the water; 12823 off the navmesh; 8400 within 1,000 units of a woodworking bench; 5196 touches RockM04)"
+    },
+    {
+     "anchor": "b555a:Skyrim.esm",
+     "why": "no clear spot within 3000 units (22153 off the navmesh; 16724 in the water; 7552 within 1,000 units of a woodworking bench; 5198 touches TreePineForestCutLog01)"
+    },
+    {
+     "anchor": "8d275:Skyrim.esm",
+     "why": "no clear spot within 3000 units (22783 off the navmesh; 15598 in the water; 7616 within 1,000 units of a woodworking bench; 7197 its ground is more than # from the anchor's height)"
+    }
+   ],
    "point": "d6987:Skyrim.esm",
    "pos": [
-    18711.0,
-    -45095.3,
-    -122.5
+    23418.9,
+    -46876.1,
+    -21.9
    ],
    "ref": "15508:Thornswood-Content.esp",
    "space": "3c:Skyrim.esm",
    "spaceEdid": "Tamriel",
-   "turn": 90,
+   "turn": 180,
    "where": "Riverwood",
+   "widen": {
+    "reach": 3000
+   },
    "worldCopy": "carried after the content plugin by Water for ENB - Patch - Generic Landscape Patch.esp, so the copy never wins"
   },
   "kiln-whiterun": {
@@ -1761,37 +2242,37 @@
    "anchorTouchedBy": [
     "Skyrim.esm"
    ],
-   "angle": 90.0,
+   "angle": 15.0,
    "base": "42e69:Thornswood-Content.esp",
    "cell": "13a86:Skyrim.esm",
    "cellCopy": "carried after the content plugin by Populated Cities Towns Villages Legendary.esp, so the copy never wins",
    "cellEdid": "DawnstarMortarandPestle",
-   "fromAnchor": 166,
+   "fromAnchor": 275,
    "groundUnder": [
     0.0,
-    1.5
+    1.9
    ],
    "interior": true,
    "kind": "lab",
    "nearest": {
-    "edid": "Bucket01",
-    "ref": "e0320:Skyrim.esm",
-    "units": 36
+    "edid": "FirewoodPileSmall01",
+    "ref": "e037d:Skyrim.esm",
+    "units": 30
    },
    "offset": [
-    -100,
-    -132
+    -148,
+    -232
    ],
    "passedOver": [],
    "pos": [
-    840.4,
-    -98.5,
+    940.4,
+    -146.5,
     0.0
    ],
    "ref": "15546:Thornswood-Content.esp",
    "space": "13a86:Skyrim.esm",
    "spaceEdid": "DawnstarMortarandPestle",
-   "turn": 180,
+   "turn": 105,
    "where": "The Mortar and Pestle, Dawnstar"
   },
   "lab-falkreath": {
@@ -1807,37 +2288,37 @@
    "anchorTouchedBy": [
     "Skyrim.esm"
    ],
-   "angle": 98.95,
+   "angle": 8.95,
    "base": "42e69:Thornswood-Content.esp",
    "cell": "3a183:Skyrim.esm",
    "cellCopy": "carried after the content plugin by Populated Cities Towns Villages Legendary.esp, so the copy never wins",
    "cellEdid": "FalkreathGraveConcoctions",
-   "fromAnchor": 256,
+   "fromAnchor": 279,
    "groundUnder": [
     -0.0,
-    0.1
+    0.0
    ],
    "interior": true,
    "kind": "lab",
    "nearest": {
-    "edid": "CounterStraight01",
-    "ref": "99bdd:Skyrim.esm",
-    "units": 48
+    "edid": "CounterLeft01",
+    "ref": "99bde:Skyrim.esm",
+    "units": 31
    },
    "offset": [
-    -116,
-    -228
+    -136,
+    -244
    ],
    "passedOver": [],
    "pos": [
-    -916.4,
-    -46.3,
+    -891.7,
+    -53.0,
     -0.0
    ],
    "ref": "15545:Thornswood-Content.esp",
    "space": "3a183:Skyrim.esm",
    "spaceEdid": "FalkreathGraveConcoctions",
-   "turn": 225,
+   "turn": 135,
    "where": "Grave Concoctions, Falkreath"
   },
   "lab-markarth": {
@@ -1853,12 +2334,12 @@
    "anchorTouchedBy": [
     "Skyrim.esm"
    ],
-   "angle": 45.0,
+   "angle": 300.0,
    "base": "42e69:Thornswood-Content.esp",
    "cell": "16df6:Skyrim.esm",
    "cellCopy": "carried after the content plugin by Populated Cities Towns Villages Legendary.esp, so the copy never wins",
    "cellEdid": "MarkarthHagsCure",
-   "fromAnchor": 196,
+   "fromAnchor": 182,
    "groundUnder": [
     -112.0,
     -111.8
@@ -1866,24 +2347,24 @@
    "interior": true,
    "kind": "lab",
    "nearest": {
-    "edid": "FXcobwebCorner01",
-    "ref": "ca8ea:Skyrim.esm",
-    "units": 34
+    "edid": "BoneDeerSkull",
+    "ref": "ca99d:Skyrim.esm",
+    "units": 31
    },
    "offset": [
-    -4,
-    -196
+    24,
+    -180
    ],
    "passedOver": [],
    "pos": [
-    243.0,
-    1079.3,
+    271.0,
+    1095.3,
     -112.0
    ],
    "ref": "15544:Thornswood-Content.esp",
    "space": "16df6:Skyrim.esm",
    "spaceEdid": "MarkarthHagsCure",
-   "turn": 45,
+   "turn": 300,
    "where": "The Hag's Cure, Markarth"
   },
   "lab-morthal": {
@@ -1899,14 +2380,14 @@
    "anchorTouchedBy": [
     "Skyrim.esm"
    ],
-   "angle": 151.11,
+   "angle": 16.11,
    "base": "42e69:Thornswood-Content.esp",
    "cell": "138cb:Skyrim.esm",
    "cellCopy": "carried after the content plugin by Populated Cities Towns Villages Legendary.esp, so the copy never wins",
    "cellEdid": "MorthalThaumaturgistsHut",
-   "fromAnchor": 124,
+   "fromAnchor": 242,
    "groundUnder": [
-    -0.0,
+    0.0,
     0.2
    ],
    "interior": true,
@@ -1917,19 +2398,19 @@
     "units": 32
    },
    "offset": [
-    44,
-    -116
+    80,
+    -228
    ],
    "passedOver": [],
    "pos": [
-    -1450.1,
-    -68.0,
-    -0.0
+    -1364.4,
+    -148.7,
+    0.0
    ],
    "ref": "15547:Thornswood-Content.esp",
    "space": "138cb:Skyrim.esm",
    "spaceEdid": "MorthalThaumaturgistsHut",
-   "turn": 180,
+   "turn": 45,
    "where": "Thaumaturgist's Hut, Morthal"
   },
   "lab-riften": {
@@ -1945,37 +2426,37 @@
    "anchorTouchedBy": [
     "Skyrim.esm"
    ],
-   "angle": 90.0,
+   "angle": 180.0,
    "base": "42e69:Thornswood-Content.esp",
    "cell": "16bce:Skyrim.esm",
    "cellCopy": "carried after the content plugin by Populated Cities Towns Villages Legendary.esp, so the copy never wins",
    "cellEdid": "RiftenElgrimsElixirs",
-   "fromAnchor": 131,
+   "fromAnchor": 206,
    "groundUnder": [
-    112.0,
-    117.4
+    114.2,
+    126.9
    ],
    "interior": true,
    "kind": "lab",
    "nearest": {
-    "edid": "CounterRight01",
-    "ref": "16d53:Skyrim.esm",
-    "units": 39
+    "edid": "CrateSmall02",
+    "ref": "18972:Skyrim.esm",
+    "units": 37
    },
    "offset": [
-    -84,
-    -100
+    -148,
+    -144
    ],
    "passedOver": [],
    "pos": [
-    -386.1,
-    649.4,
-    112.0
+    -400.3,
+    573.0,
+    114.2
    ],
    "ref": "15543:Thornswood-Content.esp",
    "space": "16bce:Skyrim.esm",
    "spaceEdid": "RiftenElgrimsElixirs",
-   "turn": 135,
+   "turn": 225,
    "where": "Elgrim's Elixirs, Riften"
   },
   "lab-solitude": {
@@ -1996,26 +2477,26 @@
    "cell": "16a11:Skyrim.esm",
    "cellCopy": "carried after the content plugin by Populated Cities Towns Villages Legendary.esp, so the copy never wins",
    "cellEdid": "SolitudeAngelinesAromatics",
-   "fromAnchor": 587,
+   "fromAnchor": 768,
    "groundUnder": [
     -0.0,
-    2.4
+    2.2
    ],
    "interior": true,
    "kind": "lab",
    "nearest": {
-    "edid": "NobleChair02L",
-    "ref": "64f70:Skyrim.esm",
-    "units": 42
+    "edid": "SMdETraCon01",
+    "ref": "6270c:Skyrim.esm",
+    "units": 38
    },
    "offset": [
-    -500,
-    -308
+    -580,
+    -504
    ],
    "passedOver": [],
    "pos": [
-    472.5,
-    -951.4,
+    540.9,
+    -751.0,
     -0.0
    ],
    "ref": "15541:Thornswood-Content.esp",
@@ -2037,14 +2518,14 @@
    "anchorTouchedBy": [
     "Skyrim.esm"
    ],
-   "angle": 270.0,
+   "angle": 180.0,
    "base": "42e69:Thornswood-Content.esp",
    "cell": "165b6:Skyrim.esm",
    "cellCopy": "carried after the content plugin by Populated Cities Towns Villages Legendary.esp, so the copy never wins",
    "cellEdid": "WhiterunArcadiasCauldron",
-   "fromAnchor": 131,
+   "fromAnchor": 151,
    "groundUnder": [
-    68.3,
+    68.4,
     68.4
    ],
    "interior": true,
@@ -2052,23 +2533,69 @@
    "nearest": {
     "edid": "CraftingAlchemyWorkbench",
     "ref": "c6e45:Skyrim.esm",
-    "units": 33
+    "units": 30
    },
    "offset": [
-    -100,
-    -84
+    -148,
+    -32
    ],
    "passedOver": [],
    "pos": [
-    -118.6,
-    -94.5,
-    68.3
+    -166.6,
+    -42.5,
+    68.4
    ],
    "ref": "15540:Thornswood-Content.esp",
    "space": "165b6:Skyrim.esm",
    "spaceEdid": "WhiterunArcadiasCauldron",
-   "turn": 270,
+   "turn": 180,
    "where": "Arcadia's Cauldron, Whiterun"
+  },
+  "lab-windhelm": {
+   "anchor": "c6dff:Skyrim.esm",
+   "anchorAngle": 145.62,
+   "anchorAt": [
+    2060.1,
+    -5050.6,
+    64.0
+   ],
+   "anchorEdid": "CraftingAlchemyWorkbench",
+   "anchorRecordFrom": "Skyrim.esm",
+   "anchorTouchedBy": [
+    "Skyrim.esm"
+   ],
+   "angle": 10.62,
+   "base": "42e69:Thornswood-Content.esp",
+   "cell": "1678c:Skyrim.esm",
+   "cellCopy": "carried after the content plugin by Populated Cities Towns Villages Legendary.esp, so the copy never wins",
+   "cellEdid": "WindhelmWhitePhial",
+   "fromAnchor": 781,
+   "groundUnder": [
+    63.7,
+    64.0
+   ],
+   "interior": true,
+   "kind": "lab",
+   "nearest": {
+    "edid": "HandCart01",
+    "ref": "c622b:Skyrim.esm",
+    "units": 31
+   },
+   "offset": [
+    548,
+    -556
+   ],
+   "passedOver": [],
+   "pos": [
+    1293.9,
+    -4901.1,
+    63.7
+   ],
+   "ref": "15542:Thornswood-Content.esp",
+   "space": "1678c:Skyrim.esm",
+   "spaceEdid": "WindhelmWhitePhial",
+   "turn": 225,
+   "where": "The White Phial, Windhelm"
   },
   "lab-winterhold": {
    "anchor": "86775:Skyrim.esm",
@@ -2083,37 +2610,37 @@
    "anchorTouchedBy": [
     "Skyrim.esm"
    ],
-   "angle": 359.24,
+   "angle": 44.24,
    "base": "42e69:Thornswood-Content.esp",
    "cell": "1380f:Skyrim.esm",
    "cellCopy": "won by Update.esm, Bethesda's own",
    "cellEdid": "WinterholdCollegeHallofCountenance",
-   "fromAnchor": 276,
+   "fromAnchor": 368,
    "groundUnder": [
-    -0.9,
+    0.0,
     0.0
    ],
    "interior": true,
    "kind": "lab",
    "nearest": {
     "edid": "CandleHornFloor01",
-    "ref": "871a4:Skyrim.esm",
-    "units": 37
+    "ref": "871a5:Skyrim.esm",
+    "units": 126
    },
    "offset": [
-    -4,
-    -276
+    0,
+    -368
    ],
    "passedOver": [],
    "pos": [
-    -278.6,
-    -282.8,
-    -0.9
+    -217.3,
+    -214.1,
+    0.0
    ],
    "ref": "15548:Thornswood-Content.esp",
    "space": "1380f:Skyrim.esm",
    "spaceEdid": "WinterholdCollegeHallofCountenance",
-   "turn": 135,
+   "turn": 180,
    "where": "The College's Hall of Countenance, Winterhold"
   },
   "river-riften": {
@@ -2225,38 +2752,38 @@
    "anchorTouchedBy": [
     "JKs Skyrim.esp"
    ],
-   "angle": 84.27,
+   "angle": 129.27,
    "base": "dde4ef:Thornswood-Content.esp",
    "cell": "8eb5:Skyrim.esm",
    "cellCopy": "carried after the content plugin by CFTO-JK-Patch.esp, so the copy never wins",
    "cellEdid": "Dawnstar03Exterior",
-   "fromAnchor": 1255,
+   "fromAnchor": 1286,
    "groundUnder": [
-    -13854.2,
-    -13852.0
+    -13865.0,
+    -13854.0
    ],
    "interior": false,
    "kind": "salt",
    "nearest": {
     "edid": "WalkwayStairs4Snow",
     "ref": "d67f7:Skyrim.esm",
-    "units": 45
+    "units": 74
    },
    "offset": [
-    1184,
-    416
+    1232,
+    368
    ],
    "passedOver": [],
    "point": "cadf6:Skyrim.esm",
    "pos": [
-    30907.8,
-    104628.9,
-    -13854.2
+    30864.8,
+    104576.4,
+    -13865.0
    ],
    "ref": "15512:Thornswood-Content.esp",
    "space": "3c:Skyrim.esm",
    "spaceEdid": "Tamriel",
-   "turn": 0,
+   "turn": 45,
    "where": "Dawnstar",
    "worldCopy": "carried after the content plugin by Water for ENB - Patch - Generic Landscape Patch.esp, so the copy never wins"
   },
@@ -2432,27 +2959,27 @@
    "cell": "13810:Skyrim.esm",
    "cellCopy": "won by Dawnguard.esm, Bethesda's own",
    "cellEdid": "WinterholdCollegeArcanaeum",
-   "fromAnchor": 156,
+   "fromAnchor": 135,
    "groundUnder": [
-    -0.0,
-    0.4
+    -0.8,
+    0.0
    ],
    "interior": true,
    "kind": "study",
    "nearest": {
-    "edid": "NobleChair01",
-    "ref": "77da4:Skyrim.esm",
-    "units": 41
+    "edid": "NobleTableSquare01",
+    "ref": "77da3:Skyrim.esm",
+    "units": 42
    },
    "offset": [
-    156,
-    -4
+    -132,
+    28
    ],
    "passedOver": [],
    "pos": [
-    567.9,
-    320.8,
-    -0.0
+    300.8,
+    208.5,
+    -0.8
    ],
    "ref": "18150:Thornswood-Content.esp",
    "space": "13810:Skyrim.esm",
@@ -2756,9 +3283,9 @@
    "cell": "21074:Dragonborn.esm",
    "cellCopy": "won by Dragonborn.esm, Bethesda's own",
    "cellEdid": "DLC2HrodulfsHouse",
-   "fromAnchor": 97,
+   "fromAnchor": 96,
    "groundUnder": [
-    541.8,
+    541.3,
     543.3
    ],
    "interior": true,
@@ -2766,17 +3293,17 @@
    "nearest": {
     "edid": "DLC2HrodulfsBookshelf",
     "ref": "38f48:Dragonborn.esm",
-    "units": 33
+    "units": 47
    },
    "offset": [
     96,
-    16
+    0
    ],
    "passedOver": [],
    "pos": [
     633.4,
-    -299.3,
-    541.8
+    -315.3,
+    541.3
    ],
    "ref": "18106:Thornswood-Content.esp",
    "space": "21074:Dragonborn.esm",
@@ -2829,6 +3356,9 @@
    "spaceEdid": "DLC2SolstheimWorld",
    "turn": 0,
    "where": "RedoranWell01 in DLC2RavenRock02",
+   "widen": {
+    "roads": true
+   },
    "worldCopy": "carried after the content plugin by Water for ENB (Shades of Skyrim).esp, so the copy never wins"
   },
   "well-09": {
@@ -2894,28 +3424,28 @@
    "angle": 0.0,
    "base": "18030:Thornswood-Content.esp",
    "cell": "ef324:Skyrim.esm",
-   "cellCopy": "won by Skyrim.esm, Bethesda's own",
+   "cellCopy": "won by ccBGSSSE001-Fish.esm, the same as Skyrim.esm field for field",
    "cellEdid": "FalkreathBarracksJail",
-   "fromAnchor": 32,
+   "fromAnchor": 0,
    "groundUnder": [
     0.0,
-    0.4
+    0.3
    ],
    "interior": true,
    "kind": "well",
    "nearest": {
-    "edid": "FXcobwebDangle02",
-    "ref": "ef3f4:Skyrim.esm",
-    "units": 82
+    "edid": "FarmBColumn01",
+    "ref": "ef41f:Skyrim.esm",
+    "units": 108
    },
    "offset": [
     0,
-    32
+    0
    ],
    "passedOver": [],
    "pos": [
     800.0,
-    -192.0,
+    -224.0,
     0.0
    ],
    "ref": "18109:Thornswood-Content.esp",
@@ -2971,53 +3501,6 @@
    "where": "FarmWell01 in FalkreathExterior02",
    "worldCopy": "carried after the content plugin by Water for ENB - Patch - Generic Landscape Patch.esp, so the copy never wins"
   },
-  "well-13": {
-   "anchor": "71a9a:Skyrim.esm",
-   "anchorAngle": 0.0,
-   "anchorAt": [
-    64816.2,
-    10258.1,
-    -654.1
-   ],
-   "anchorEdid": "ImpWell01",
-   "anchorRecordFrom": "Skyrim.esm",
-   "anchorTouchedBy": [
-    "Skyrim.esm"
-   ],
-   "angle": 0.0,
-   "base": "18030:Thornswood-Content.esp",
-   "cell": "9176:Skyrim.esm",
-   "cellCopy": "won by Update.esm, Bethesda's own",
-   "cellEdid": "FellglowKeepExterior02",
-   "fromAnchor": 145,
-   "groundUnder": [
-    -662.4,
-    -654.9
-   ],
-   "interior": false,
-   "kind": "well",
-   "nearest": {
-    "edid": "ChickenNest",
-    "ref": "1066b3:Skyrim.esm",
-    "units": 73
-   },
-   "offset": [
-    144,
-    16
-   ],
-   "passedOver": [],
-   "pos": [
-    64960.2,
-    10274.1,
-    -662.4
-   ],
-   "ref": "1810c:Thornswood-Content.esp",
-   "space": "3c:Skyrim.esm",
-   "spaceEdid": "Tamriel",
-   "turn": 0,
-   "where": "ImpWell01 in FellglowKeepExterior02",
-   "worldCopy": "carried after the content plugin by Water for ENB - Patch - Generic Landscape Patch.esp, so the copy never wins"
-  },
   "well-14": {
    "anchor": "2088b:Skyrim.esm",
    "anchorAngle": 34.38,
@@ -3044,9 +3527,9 @@
    "interior": false,
    "kind": "well",
    "nearest": {
-    "edid": "Bucket02b",
-    "ref": "c9187:Skyrim.esm",
-    "units": 53
+    "edid": "ImpExtIceBldgStraight03",
+    "ref": "523e8:Skyrim.esm",
+    "units": 171
    },
    "offset": [
     80,
@@ -3091,9 +3574,9 @@
    "interior": false,
    "kind": "well",
    "nearest": {
-    "edid": "Bucket01",
-    "ref": "33edb:Skyrim.esm",
-    "units": 208
+    "edid": "MrkMetalCage01",
+    "ref": "c3c6e:Skyrim.esm",
+    "units": 437
    },
    "offset": [
     144,
@@ -3138,9 +3621,9 @@
    "interior": false,
    "kind": "well",
    "nearest": {
-    "edid": "Bucket01",
-    "ref": "6f580:Skyrim.esm",
-    "units": 119
+    "edid": "TreePineShrub01Snow",
+    "ref": "6f4ba:Skyrim.esm",
+    "units": 175
    },
    "offset": [
     144,
@@ -3318,27 +3801,27 @@
    "cell": "9b3a:Skyrim.esm",
    "cellCopy": "carried after the content plugin by Water for ENB (Shades of Skyrim).esp, so the copy never wins",
    "cellEdid": "POITundra08",
-   "fromAnchor": 226,
+   "fromAnchor": 80,
    "groundUnder": [
-    1093.2,
-    1100.7
+    1101.6,
+    1109.3
    ],
    "interior": false,
    "kind": "well",
    "nearest": {
     "edid": "TreeFloraThistle01",
-    "ref": "31ca:OarsRest.esp",
-    "units": 30
+    "ref": "31c9:OarsRest.esp",
+    "units": 36
    },
    "offset": [
-    -160,
-    -160
+    -80,
+    0
    ],
    "passedOver": [],
    "pos": [
-    -47884.0,
-    -46384.5,
-    1093.2
+    -47813.8,
+    -46220.0,
+    1101.6
    ],
    "ref": "18116:Thornswood-Content.esp",
    "space": "3c:Skyrim.esm",
@@ -3366,33 +3849,36 @@
    "cell": "42247:Skyrim.esm",
    "cellCopy": "carried after the content plugin by Populated Cities Towns Villages Legendary.esp, so the copy never wins",
    "cellEdid": "RiftenOrigin",
-   "fromAnchor": 284,
+   "fromAnchor": 316,
    "groundUnder": [
-    11104.9,
-    11112.0
+    11104.4,
+    11108.9
    ],
    "interior": false,
    "kind": "well",
    "nearest": {
     "edid": "TreeReachFern02",
-    "ref": "1039:JKs Skyrim.esp",
-    "units": 67
+    "ref": "1036:JKs Skyrim.esp",
+    "units": 31
    },
    "offset": [
-    272,
-    80
+    -160,
+    -272
    ],
    "passedOver": [],
    "pos": [
-    173520.0,
-    -97296.0,
-    11104.9
+    173168.0,
+    -96864.0,
+    11104.4
    ],
    "ref": "18118:Thornswood-Content.esp",
    "space": "16bb4:Skyrim.esm",
    "spaceEdid": "RiftenWorld",
    "turn": 0,
    "where": "RTPlazaWell01 in RiftenOrigin",
+   "widen": {
+    "roads": true
+   },
    "worldCopy": "carried after the content plugin by Water for ENB (Shades of Skyrim).esp, so the copy never wins"
   },
   "well-28": {
@@ -3441,15 +3927,79 @@
    "turn": 0,
    "where": "ImpWell01 in TrevasWatchExterior01",
    "worldCopy": "carried after the content plugin by Water for ENB - Patch - Generic Landscape Patch.esp, so the copy never wins"
+  },
+  "write-countenance": {
+   "anchor": "18152:Thornswood-Content.esp",
+   "anchorAngle": 90.36,
+   "anchorAt": [
+    233.3,
+    -692.4,
+    -384.0
+   ],
+   "anchorEdid": "ThornswoodActivatorStudyDesk",
+   "anchorRecordFrom": "Thornswood-Content.esp",
+   "anchorTouchedBy": [],
+   "angle": 90.36,
+   "base": "24001:Thornswood-Content.esp",
+   "cell": "1380f:Skyrim.esm",
+   "cellCopy": "won by Update.esm, Bethesda's own",
+   "cellEdid": "WinterholdCollegeHallofCountenance",
+   "fromAnchor": 89,
+   "groundUnder": [
+    -384.0,
+    -384.0
+   ],
+   "interior": true,
+   "kind": "write",
+   "nearest": {
+    "edid": "NobleChair01",
+    "ref": "8661f:Skyrim.esm",
+    "units": 60
+   },
+   "offset": [
+    -9,
+    -89
+   ],
+   "passedOver": [],
+   "pos": [
+    144.4,
+    -682.8,
+    -384.0
+   ],
+   "ref": "a0f9cc:Thornswood-Content.esp",
+   "space": "1380f:Skyrim.esm",
+   "spaceEdid": "WinterholdCollegeHallofCountenance",
+   "turn": 0,
+   "where": "the Hall of Countenance, the College of Winterhold"
   }
  },
  "skipped": {
+  "gem-falkreath": {
+   "kind": "gem",
+   "triedAnchors": [
+    {
+     "anchor": "10cd69:Skyrim.esm",
+     "why": "no clear spot within 900 units (825683 off the navmesh; 98705 touches WallMountedElkMale; 79162 touches WallMountedElkFemale; 66748 touches UpperBedSingle01R)"
+    }
+   ],
+   "where": "the Jarl's Longhouse, Falkreath"
+  },
+  "gem-solitude": {
+   "kind": "gem",
+   "triedAnchors": [
+    {
+     "anchor": "c6c95:Skyrim.esm",
+     "why": "no clear spot within 900 units (625542 off the navmesh; 148609 touches SLGCCeiCap01; 126503 touches SLGCTraCon01; 112915 touches SLgCColSol04)"
+    }
+   ],
+   "where": "Sybille Stentor's rooms, the Blue Palace, Solitude"
+  },
   "hive-battleborn": {
    "kind": "hive",
    "triedAnchors": [
     {
      "anchor": "c394f:Skyrim.esm",
-     "why": "no clear spot within 1200 units (5034 touches TreeThicket01; 3704 off the navmesh; 3165 its cell 95f8:Skyrim.esm: JK's Whiterun's Outskirts.esp changes it before the content plugin; 3147 touches TreeFloraLeek01)"
+     "why": "no clear spot within 1200 units (5271 touches TreeThicket01; 3710 off the navmesh; 3165 its cell 95f8:Skyrim.esm: JK's Whiterun's Outskirts.esp changes it before the content plugin; 3147 touches TreeFloraLeek01)"
     },
     {
      "anchor": "a8ab3:Skyrim.esm",
@@ -3461,11 +4011,11 @@
     },
     {
      "anchor": "ee9fa:Skyrim.esm",
-     "why": "no clear spot within 1200 units (4071 its cell 95f8:Skyrim.esm: JK's Whiterun's Outskirts.esp changes it before the content plugin; 3550 touches TreeThicket01; 3143 touches TreeFloraLeek01; 2660 off the navmesh)"
+     "why": "no clear spot within 1200 units (4071 its cell 95f8:Skyrim.esm: JK's Whiterun's Outskirts.esp changes it before the content plugin; 3550 touches TreeThicket01; 3143 touches TreeFloraLeek01; 2674 off the navmesh)"
     },
     {
      "anchor": "15f798:JK's Whiterun's Outskirts.esp",
-     "why": "no clear spot within 1200 units (6510 its ground is more than # from the anchor's height; 4503 touches TreeThicket01; 3518 touches TreeGourdCluster01; 3119 off the navmesh)"
+     "why": "no clear spot within 1200 units (4684 on a road or street#; 4503 touches TreeThicket01; 3518 touches TreeGourdCluster01; 3116 off the navmesh)"
     },
     {
      "anchor": "178e54:JK's Whiterun's Outskirts.esp",
@@ -3473,11 +4023,11 @@
     },
     {
      "anchor": "15f795:JK's Whiterun's Outskirts.esp",
-     "why": "no clear spot within 1200 units (6190 its ground is more than # from the anchor's height; 4801 touches TreeThicket01; 3561 touches TreeGourdCluster01; 2004 off the navmesh)"
+     "why": "no clear spot within 1200 units (4801 touches TreeThicket01; 4409 on a road or street#; 3561 touches TreeGourdCluster01; 1996 off the navmesh)"
     },
     {
      "anchor": "15f791:JK's Whiterun's Outskirts.esp",
-     "why": "no clear spot within 1200 units (6452 its ground is more than # from the anchor's height; 3899 off the navmesh; 3442 touches TreeGourdCluster01; 1967 the ground runs # to #)"
+     "why": "no clear spot within 1200 units (4477 on a road or street#; 3899 off the navmesh; 3442 touches TreeGourdCluster01; 1975 its ground is more than # from the anchor's height)"
     }
    ],
    "where": "Battle-Born Farm"
@@ -3487,19 +4037,19 @@
    "triedAnchors": [
     {
      "anchor": "eea9a:Skyrim.esm",
-     "why": "no clear spot within 1200 units (7063 off the navmesh; 5102 its ground is more than # from the anchor's height; 3821 touches FenceWoven01; 3745 touches TreeThicket01)"
+     "why": "no clear spot within 1200 units (6858 off the navmesh; 3821 touches FenceWoven01; 3779 touches TreeThicket01; 3716 its ground is more than # from the anchor's height)"
     },
     {
      "anchor": "eea91:Skyrim.esm",
-     "why": "no clear spot within 1200 units (11207 off the navmesh; 5035 its ground is more than # from the anchor's height; 3749 touches FenceWoven01; 3336 touches TreeThicket01)"
+     "why": "no clear spot within 1200 units (11194 off the navmesh; 4738 its ground is more than # from the anchor's height; 3749 touches FenceWoven01; 3336 touches TreeThicket01)"
     },
     {
      "anchor": "5e49:JKs Skyrim.esp",
-     "why": "no clear spot within 1200 units (15204 off the navmesh; 3734 touches FenceWoven01; 3350 touches TreeThicket01; 2815 touches BYOHMineStone01)"
+     "why": "no clear spot within 1200 units (15178 off the navmesh; 3734 touches FenceWoven01; 3350 touches TreeThicket01; 2815 touches BYOHMineStone01)"
     },
     {
      "anchor": "f197c:Skyrim.esm",
-     "why": "no clear spot within 1200 units (23095 off the navmesh; 6097 its ground is more than # from the anchor's height; 3038 touches TreeThicket01; 1108 touches TreeGourdCluster01)"
+     "why": "no clear spot within 1200 units (23095 off the navmesh; 5557 its ground is more than # from the anchor's height; 3038 touches TreeThicket01; 1108 touches TreeGourdCluster01)"
     },
     {
      "anchor": "eea9e:Skyrim.esm",
@@ -3513,27 +4063,27 @@
    "triedAnchors": [
     {
      "anchor": "9ef:JK's Riften Outskirts.esp",
-     "why": "no clear spot within 1200 units (6688 its ground is more than # from the anchor's height; 4991 off the navmesh; 3875 touches FenceWoven01; 2303 touches TreeFloraMountainFlower02Red)"
+     "why": "no clear spot within 1200 units (6107 its ground is more than # from the anchor's height; 4917 off the navmesh; 3875 touches FenceWoven01; 2303 touches TreeFloraMountainFlower02Red)"
     },
     {
      "anchor": "c87ce:Skyrim.esm",
-     "why": "no clear spot within 1200 units (8674 its ground is more than # from the anchor's height; 8547 off the navmesh; 5773 the ground runs # to #; 2876 touches TreeFallForestShrub02)"
+     "why": "no clear spot within 1200 units (8674 its ground is more than # from the anchor's height; 8447 off the navmesh; 5755 the ground runs # to #; 2876 touches TreeFallForestShrub02)"
     },
     {
      "anchor": "9dc:JK's Riften Outskirts.esp",
-     "why": "no clear spot within 1200 units (7123 its ground is more than # from the anchor's height; 4214 touches FenceWoven01; 3348 off the navmesh; 2859 touches TreeFloraMountainFlower02Red)"
+     "why": "no clear spot within 1200 units (5947 its ground is more than # from the anchor's height; 4214 touches FenceWoven01; 3298 off the navmesh; 3003 on a road or street#)"
     },
     {
      "anchor": "eea40:Skyrim.esm",
-     "why": "no clear spot within 1200 units (5646 its ground is more than # from the anchor's height; 4923 touches FenceWoven01; 2953 off the navmesh; 2608 touches HayMound02)"
+     "why": "no clear spot within 1200 units (4923 touches FenceWoven01; 4566 its ground is more than # from the anchor's height; 2847 off the navmesh; 2820 on a road or street#)"
     },
     {
      "anchor": "eea35:Skyrim.esm",
-     "why": "no clear spot within 1200 units (8018 its ground is more than # from the anchor's height; 4579 touches FenceWoven01; 3226 off the navmesh; 2806 the ground runs # to #)"
+     "why": "no clear spot within 1200 units (7411 its ground is more than # from the anchor's height; 4579 touches FenceWoven01; 3179 off the navmesh; 2806 the ground runs # to #)"
     },
     {
      "anchor": "9e2:JK's Riften Outskirts.esp",
-     "why": "no clear spot within 1200 units (8362 its ground is more than # from the anchor's height; 4876 touches FenceWoven01; 3882 touches TreeFallForestShrub02; 3667 off the navmesh)"
+     "why": "no clear spot within 1200 units (6952 its ground is more than # from the anchor's height; 4876 touches FenceWoven01; 3882 touches TreeFallForestShrub02; 3555 off the navmesh)"
     }
    ],
    "where": "Merryfair Farm"
@@ -3543,15 +4093,15 @@
    "triedAnchors": [
     {
      "anchor": "5ce64:Skyrim.esm",
-     "why": "no clear spot within 1200 units (8419 off the navmesh; 5285 touches FenceWoven01; 4365 its ground is more than # from the anchor's height; 2726 its cell 97d5:Skyrim.esm: Water for ENB.esm changes it before the content plugin)"
+     "why": "no clear spot within 1200 units (7447 off the navmesh; 5285 touches FenceWoven01; 5052 on a road or street#; 4275 its ground is more than # from the anchor's height)"
     },
     {
      "anchor": "5ced4:Skyrim.esm",
-     "why": "no clear spot within 1200 units (6724 its ground is more than # from the anchor's height; 6036 touches FenceWoven01; 4580 off the navmesh; 2641 its cell 97d5:Skyrim.esm: Water for ENB.esm changes it before the content plugin)"
+     "why": "no clear spot within 1200 units (6690 its ground is more than # from the anchor's height; 6036 touches FenceWoven01; 5368 on a road or street#; 3403 off the navmesh)"
     },
     {
      "anchor": "5cecf:Skyrim.esm",
-     "why": "no clear spot within 1200 units (8733 off the navmesh; 7174 its ground is more than # from the anchor's height; 5175 touches FenceWoven01; 1907 touches TreeSwordFernCluster02)"
+     "why": "no clear spot within 1200 units (8307 off the navmesh; 6249 its ground is more than # from the anchor's height; 5175 touches FenceWoven01; 2947 on a road or street#)"
     },
     {
      "anchor": "8f869:Skyrim.esm",
@@ -3565,15 +4115,15 @@
    "triedAnchors": [
     {
      "anchor": "f1d9b:Skyrim.esm",
-     "why": "no clear spot within 1600 units (4784 within 1,000 units of a woodworking bench; 4687 off the navmesh; 2768 touches TreeThicket01; 2227 touches Ivy02)"
+     "why": "no clear spot within 1600 units (4699 off the navmesh; 2880 within 1,000 units of a woodworking bench; 2768 touches TreeThicket01; 2227 touches Ivy02)"
     },
     {
      "anchor": "d6c2b:Skyrim.esm",
-     "why": "no clear spot within 1600 units (4526 off the navmesh; 1811 touches RockM01; 1660 touches StonewallEndL01Ivy; 1374 touches TreeClover01)"
+     "why": "no clear spot within 1600 units (4423 off the navmesh; 1816 touches RockM01; 1660 touches StonewallEndL01Ivy; 1519 touches Barrel02Static)"
     },
     {
      "anchor": "99b49:Skyrim.esm",
-     "why": "no clear spot within 1600 units (7200 off the navmesh; 6127 touches TreePineForestCutLog01; 4964 touches FenceWoven02; 3116 its ground is more than # from the anchor's height)"
+     "why": "no clear spot within 1600 units (6993 off the navmesh; 6127 touches TreePineForestCutLog01; 4964 touches FenceWoven02; 2334 its ground is more than # from the anchor's height)"
     }
    ],
    "where": "Falkreath"
@@ -3589,11 +4139,11 @@
    "triedAnchors": [
     {
      "anchor": "876:JK's Riften Outskirts.esp",
-     "why": "no clear spot within 1600 units (8134 off the navmesh; 4813 its ground is more than # from the anchor's height; 1715 touches FarmTableBench01; 1366 touches FenceWoven01)"
+     "why": "no clear spot within 1600 units (8106 off the navmesh; 4338 its ground is more than # from the anchor's height; 1715 touches FarmTableBench01; 1366 touches FenceWoven01)"
     },
     {
      "anchor": "ae7:JK's Riften Outskirts.esp",
-     "why": "no clear spot within 1600 units (7064 off the navmesh; 5825 its ground is more than # from the anchor's height; 2793 touches FenceWoven01; 1991 the ground runs # to #)"
+     "why": "no clear spot within 1600 units (6861 off the navmesh; 5453 its ground is more than # from the anchor's height; 2793 touches FenceWoven01; 1942 the ground runs # to #)"
     }
    ],
    "where": "Riften"
@@ -3603,24 +4153,10 @@
    "triedAnchors": [
     {
      "anchor": "a9ee1:Skyrim.esm",
-     "why": "no clear spot within 1600 units (13436 off the navmesh; 1833 touches TreeFloraWheat01; 1666 touches WallLeanMarker; 1165 touches HandCartCanopy)"
+     "why": "no clear spot within 1600 units (13800 off the navmesh; 1833 touches TreeFloraWheat01; 1666 touches WallLeanMarker; 1165 touches HandCartCanopy)"
     }
    ],
    "where": "Solitude"
-  },
-  "lab-windhelm": {
-   "kind": "lab",
-   "triedAnchors": [
-    {
-     "anchor": "c6dff:Skyrim.esm",
-     "why": "no clear spot within 900 units (52073 off the navmesh; 5470 touches WHIntWoodWallStoneWindow03; 5152 touches WHIntWoodWallStone01; 2973 touches WHIntWoodLadder01)"
-    },
-    {
-     "anchor": "10e3b6:Skyrim.esm",
-     "why": "no clear spot within 900 units (53127 off the navmesh; 5460 touches WHIntCastleRoomWall01; 3564 touches WHIntmetalarchdoor, its way through; 2470 touches CraftingAlchemyWorkbench)"
-    }
-   ],
-   "where": "The White Phial, Windhelm"
   },
   "river-dawnstar": {
    "kind": "river",
@@ -3697,7 +4233,7 @@
    "triedAnchors": [
     {
      "anchor": "2b245:Dragonborn.esm",
-     "why": "no clear spot within 400 units (5446 the ground runs # to #; 3135 its cell eda3:Dragonborn.esm: Embers XD.esp changes it before the content plugin; 2944 off the navmesh; 1901 touches FishRack01)"
+     "why": "no clear spot within 400 units (3119 its cell eda3:Dragonborn.esm: Embers XD.esp changes it before the content plugin; 3112 on a road or street#; 2792 the ground runs # to #; 2576 off the navmesh)"
     }
    ],
    "where": "DLC2SkaalVilFarmWell01 in 142ec:Dragonborn.esm"
@@ -3717,7 +4253,7 @@
    "triedAnchors": [
     {
      "anchor": "2b2c:aaaGraniteHill.esp",
-     "why": "no clear spot within 400 units (6766 its cell 9ad9:Skyrim.esm: aaaGraniteHill.esp changes it before the content plugin; 2468 off the navmesh; 1326 touches CommonBench01; 906 touches TreeClover01)"
+     "why": "no clear spot within 400 units (10582 on a road or street#; 1326 touches CommonBench01; 1079 off the navmesh; 858 touches TreeSwordFernCluster01)"
     }
    ],
    "where": "FarmWell01 in 9ad9:Skyrim.esm"
@@ -3727,10 +4263,20 @@
    "triedAnchors": [
     {
      "anchor": "ef43d:Skyrim.esm",
-     "why": "no clear spot within 400 units (10361 off the navmesh; 3490 touches FXcobwebDangle01; 1580 touches FXcobwebDangle02; 257 touches PortGatePole01)"
+     "why": "no clear spot within 400 units (15431 off the navmesh; 257 touches PortGatePole01)"
     }
    ],
    "where": "FarmBWell01 in FalkreathBarracksJail"
+  },
+  "well-13": {
+   "kind": "well",
+   "triedAnchors": [
+    {
+     "anchor": "71a9a:Skyrim.esm",
+     "why": "no clear spot within 400 units (7701 off the navmesh; 3230 the ground runs # to #; 1905 touches ImpExtBldgStraight03; 1131 touches FarmBench01F)"
+    }
+   ],
+   "where": "ImpWell01 in FellglowKeepExterior02"
   },
   "well-15": {
    "kind": "well",
@@ -3747,7 +4293,7 @@
    "triedAnchors": [
     {
      "anchor": "51762:Skyrim.esm",
-     "why": "no clear spot within 400 units (10633 its cell 99e8:Skyrim.esm: Embers XD.esp changes it before the content plugin; 3868 off the navmesh; 767 touches ImpDoorDoubleLoad01, its way through; 237 touches Bucket01)"
+     "why": "no clear spot within 400 units (10989 its cell 99e8:Skyrim.esm: Embers XD.esp changes it before the content plugin; 3868 off the navmesh; 767 touches ImpDoorDoubleLoad01, its way through; 64 the ground runs # to #)"
     }
    ],
    "where": "ImpWell01 in FortGreymoorExterior03"
@@ -3762,7 +4308,7 @@
    "kind": "well",
    "triedAnchors": [],
    "where": "FarmWell01 in POITundra08",
-   "why": "it shares the bucket of well-23, 226 units away"
+   "why": "it shares the bucket of well-23, 80 units away"
   },
   "well-26": {
    "kind": "well",
@@ -3795,6 +4341,36 @@
     }
    ],
    "where": "RTPlazaWell01 in bcd0:Skyrim.esm"
+  },
+  "write-arcanaeum": {
+   "kind": "write",
+   "triedAnchors": [
+    {
+     "anchor": "18150:Thornswood-Content.esp",
+     "why": "no clear spot within 0 units (1 the ground runs # to #)"
+    }
+   ],
+   "where": "the Arcanaeum, the College of Winterhold"
+  },
+  "write-attainment": {
+   "kind": "write",
+   "triedAnchors": [
+    {
+     "anchor": "18151:Thornswood-Content.esp",
+     "why": "no clear spot within 0 units (1 under 30 units from CrateSmall03)"
+    }
+   ],
+   "where": "the Hall of Attainment, the College of Winterhold"
+  },
+  "write-elements": {
+   "kind": "write",
+   "triedAnchors": [
+    {
+     "anchor": "18153:Thornswood-Content.esp",
+     "why": "no clear spot within 0 units (1 touches NobleBench01)"
+    }
+   ],
+   "where": "the Hall of the Elements, the College of Winterhold"
   }
  }
 }

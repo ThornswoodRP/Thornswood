@@ -1,4 +1,5 @@
 'use strict';
+const standInEngine = require('./stand-in-engine');
 
 function orchardFixture(rows) {
   const ids = new Map(), descs = new Map(), records = new Map(), objects = new Map();
@@ -31,12 +32,12 @@ function orchardFixture(rows) {
   }
   return {
     id: desc => ids.get(desc), objects, records,
-    mp: {
+    mp: standInEngine({
       getIdFromDesc: desc => ids.get(desc),
       getDescFromId: id => descs.get(id),
       lookupEspmRecordById: id => records.get(id),
       get: (id, key) => objects.get(id)?.[key]
-    }
+    })
   };
 }
 

@@ -8,16 +8,17 @@
 const path = require('path');
 const fs = require('fs');
 const siteFiles = require('../../tests/site-files');
-// The privacy page's day is read from the history that landed, by the same
-// code main's build runs on the landed commit (#6537): the cross-midnight
-// test merge and squash are in tests/test-6537-landed-privacy.js.
-const { PRIVACY, wording, sha, longDate, forMode, gitIn, lastWordingDay, privacyErrors } =
+// The privacy page's day is put in from the history that landed when the
+// site is packed (#8195), by the same code main's build runs on the landed
+// commit (#6537): the cross-midnight test merge and squash are in
+// tests/test-6537-landed-privacy.js. The page here says PENDING.
+const { PRIVACY, PENDING, wording, sha, longDate, forMode, gitIn, treeErrors, check } =
   require('../../scripts/dev/Check-PrivacyDay.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGES = ['terms', 'privacy', 'rules'];
 const EXPECT = {
-  terms: '2026-10-26',
+  terms: '2026-12-23',
   rules: '2026-12-04'
 };
 
@@ -40,13 +41,13 @@ yes('and /api/page sends the hash and the day',
 for (const name of PAGES) {
   const raw = fs.readFileSync(path.join(ROOT, 'site', 'data', 'site', name + '.md'), 'utf8');
   if (name === 'privacy') {
-    const day = lastWordingDay(git);
+    yes('privacy says ' + PENDING + ' and no day of its own', !treeErrors(raw).length);
     yes('privacy wording matches the commit whose history is checked',
       wording(raw) === wording(git('show', 'HEAD:' + PRIVACY)));
-    const errors = privacyErrors(raw, list.pages.privacy, day);
-    yes('privacy date and all served hashes agree with the wording day ' + day, !errors.length);
-    for (const error of errors) console.log('      ' + error);
-    yes('privacy keeps earlier wordings too', list.pages.privacy.some(row => row.changed < day));
+    const r = check(ROOT, 'HEAD');
+    yes('privacy as packed says its wording day ' + r.day + ', and every served hash is listed with it', !r.errors.length);
+    for (const error of r.errors) console.log('      ' + error);
+    yes('privacy keeps earlier wordings too', r.stamped.rows.some(row => row.changed < r.day));
     continue;
   }
   const day = EXPECT[name];

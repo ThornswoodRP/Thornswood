@@ -24,7 +24,11 @@ const { BANS, bansNow, MODLOG, NOTES, PK } = require('./staff');
 const { sweepSignIns } = require('./signins');
 const { sweepLedger } = require('./ledger');
 const { sweepTakeBack } = require('./takeback');
+const { sweepPolicyCopies } = require('./staff-policy-copy');
+const { sweepAnnouncements } = require('./staff-announcements');
+const { sweepGameAnnouncements } = require('./staff-game-announcements');
 const { sweepPcs } = require('./pcs');
+const { sweepLogos } = require('./logos');
 const { sweepSignOuts } = require('./auth');
 const { pruneSessionLogs, retentionSay, sessionKey, sessionRows, slogFile,
   SLOGS, sweepSessions, writeSlogSet } = require('./sessions');
@@ -414,7 +418,7 @@ function retentionSweep() {
            signIns: sweepSignIns(now), signOuts: sweepSignOuts(now), inbox: sweepInbox(now), prayers: sweepInbox(now, PRAYERS),
            staff: sweepStaffRecords(now), moderationLog: sweepModLog(now),
            galleryReports: sweepGalleryReports(now), ledger: sweepLedger(now),
-           takeBack: sweepTakeBack(now), pcs: sweepPcs(now),
+           takeBack: sweepTakeBack(now), pcs: sweepPcs(now), logos: sweepLogos(now), policyCopies: sweepPolicyCopies(now), announcements: sweepAnnouncements(now), gameAnnouncements: sweepGameAnnouncements(now),
            restoreCopies: sweepRestoreCopies(now) };
 }
 setInterval(retentionSweep, RETENTION_EVERY_MS).unref?.();

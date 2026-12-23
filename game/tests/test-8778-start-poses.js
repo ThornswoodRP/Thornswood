@@ -26,6 +26,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..', '..');
 function read(p) { return fs.readFileSync(path.join(REPO_DIR, p), 'utf8').replace(/\r/g, ''); }
 
@@ -103,7 +104,7 @@ function box() {
   const calls = [], logs = [];
   const world = { players: [] };
   let timer = null;
-  const mp = {
+  const mp = standInEngine({
     lookupEspmRecordById(id) {
       const r = R[id >>> 0];
       if (!r) { return { record: null }; }
@@ -120,12 +121,12 @@ function box() {
     },
     set() {},
     getNeighborsByPosition() { world.asked = (world.asked || 0) + 1; return NEAR.slice(); }
-  };
+  });
   const g = {};
   new Function('globalThis', 'mp', 'say', 'console', 'withinResourceReach', 'FOLGUNTHUR_CATA_LEVERS',
     'YSGRAMOR_EXIT_CHAINS', 'FOLGUNTHUR_SHAFT_CONTROLS', 'FOLGUNTHUR_BRIDGE_KEYHOLE', 'FOLGUNTHUR_CLAW_GATES', 'FOLGUNTHUR_ENTRY_PULLS',
-    'FOLGUNTHUR_ROTATING_LEVERS', 'GEIRMUND_EXIT_LEVER', 'idOf', 'setTimeout', PUZZLES)(
-    g, mp, () => {}, { log: () => {} }, () => true, [], [], [], 0, [], [], [], 0, desc => parseInt(desc, 16), () => {});
+    'FOLGUNTHUR_ROTATING_LEVERS', 'GEIRMUND_EXIT_LEVER', 'HARMUGSTAHL_LEVERS', 'PILLAR_PUZZLE_PULLS', 'idOf', 'setTimeout', PUZZLES)(
+    g, mp, () => {}, { log: () => {} }, () => true, [], [], [], 0, [], [], [], 0, [], [], desc => parseInt(desc, 16), () => {});
   // Harmugstahl's last gate: Skyrim places it open, and its puzzle stands it
   // shut until solved. Here a pose the puzzles block played stands for that.
   g.__thornswoodPosed[OWNED] = true;
@@ -170,9 +171,9 @@ const posesOf = (calls, id) => calls.filter(c => c.fn === 'PlayAnimation' && c.s
 // ===================================================================== C
 {
   const order = JSON.parse(read('game/gamemode/order.json')).parts;
-  yes('C: the block loads right after the pressure plates block',
-    order.indexOf('start-poses.ts') === order.indexOf('pressure-plates.ts') + 1 &&
-    order.indexOf('pressure-plates.ts') > order.indexOf('dungeon-puzzles.ts'));
+  yes('C: the block loads after the dungeon puzzles block, whose record readers it uses',
+    order.indexOf('start-poses.ts') > order.indexOf('dungeon-puzzles.ts') &&
+    order.indexOf('dungeon-puzzles.ts') >= 0);
 }
 
 done();

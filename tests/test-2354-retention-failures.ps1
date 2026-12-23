@@ -59,7 +59,7 @@ foreach ($f in $Nightly, $Fetch, $Watch) {
 
 . (Join-Path $PSScriptRoot 'Windows.ps1')
 if (-not $OnWindows) {
-    Write-Host 'SKIP  the runs: a copy that will not go is one held open, which only Windows'' share modes keep, and the nightly backup stages under Windows'' TEMP with \ between folders'
+    Write-Host 'SKIP  the runs: a copy that will not go is one held open, which only Windows'' share modes keep, and the nightly backup stages under a folder Windows'' rules lock, with \ between folders'
     Done
 }
 $boxPs = Get-BoxPowerShell
@@ -118,7 +118,8 @@ try {
     Yes '  and names it in retention-failed.txt' (
         (Test-Path -LiteralPath $failedList) -and ([IO.File]::ReadAllText($failedList) -match [regex]::Escape($oldest)))
     Yes '  and the run says retention failed and that the backup itself was made' (Said 'Retention failed: 1 backup')
-    $made = @(Get-ChildItem -LiteralPath $out -File | Where-Object { $_.Name -match '^thornswood-\d{8}-\d{6}\.zip$' -and $seeded -notcontains $_.Name })
+    # A -Plain run's copy goes in plain\ under -Out, never among the kept ones (#4848).
+    $made = @(Get-ChildItem -LiteralPath (Join-Path $out 'plain') -File -EA SilentlyContinue | Where-Object { $_.Name -match '^thornswood-plain-\d{8}-\d{6}\.zip$' })
     Yes '  while tonight''s backup was still made' ($made.Count -eq 1)
     Yes '  and the other old copies still went' (-not (Test-Path -LiteralPath (Join-Path $out $second)) -and ($logText -match ('dropped\s+' + [regex]::Escape($second))))
     Yes '  and the held one is still there, which is what it said' (Test-Path -LiteralPath (Join-Path $out $oldest))

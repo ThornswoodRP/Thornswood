@@ -13,22 +13,31 @@
 
   The real property block runs over a pretend engine: Breezehome held by
   Alice, a chest in Riverwood's inn nobody holds, a chest inside
-  Breezehome, a chest in a dungeon and a chest the server set down. Bob
+  Breezehome, a chest in a dungeon and a chest the server set down. The
+  chest inside Breezehome opens for Alice and whoever has its key (#9507). Bob
   claims the inn's chest with the lock key's line, Alice is refused it,
   Bob gives it up on K, Alice gives up Breezehome and her farm, and staff
   list and end Bob's claims with /unclaim. It also checks that everything
   is read back after a restart, the property page's Give it up, the front
-  plugin's line at a container, and the press that refuses the chest.
+  plugin's line at a container, and the press at a chest.
+
+  Since #9062 a claimed chest is locked on the server, the same for
+  everybody, its holder too (Patrick, 14 Dec: "if it's locked it should be
+  locked for everyone"). The holder unlocks and locks it with the lock key;
+  anybody else has to pick the lock, and a pick opens it for everybody. The
+  pretend engine keeps isLocked on the reference, over a restart, and
+  refuses nothing itself: the engine's refusal of a locked press is
+  LockTest's and test-lock-sync.js's.
 */
 const REPO_DIR = require('path').join(__dirname, '..');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const gm = require('./gamemode-tables.js').joined(read(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js')));
-const skills = read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-skills.js'));
 const front = read(path.join(REPO_DIR, 'game', 'plugins', 'thornswood-front.js'));
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -93,7 +102,7 @@ fs.writeFileSync(path.join(dir, 'server-settings.json'), JSON.stringify({ dataDi
 fs.mkdirSync(path.join(dir, 'private'));
 fs.writeFileSync(path.join(dir, 'private', 'law.json'), JSON.stringify({ cells: {}, held: {} }));
 fs.writeFileSync(path.join(dir, 'private', 'property.json'), JSON.stringify({
-  claims: { [HOUSE]: { by: ALICE.pid, name: 'Alice', at: T0, touched: T0, locked: true,
+  claims: { [HOUSE]: { by: ALICE.pid, name: 'Alice', at: T0, touched: T0,
                        rent: { amount: 50, everyDays: 7, owed: 0, since: T0 } } },
   funds: {}, notices: {}, steps: { jailRule: T0 }
 }));
@@ -126,10 +135,13 @@ refs[CAVE_CHEST] = { baseDesc: CHEST_BASE, worldOrCellDesc: CAVE, pos: [100, 0, 
 refs[SET_DOWN] = { baseDesc: CHEST_BASE, worldOrCellDesc: INN, pos: [100, 0, 0] };
 refs[ROCK] = { baseDesc: ROCK_BASE, worldOrCellDesc: INN, pos: [100, 0, 0] };
 refs[EMPTY_ROOM_CHEST] = { baseDesc: CHEST_BASE, worldOrCellDesc: EMPTY_ROOM, pos: [100, 0, 0] };
+// Breezehome's front door, locked by Alice (the server's lock, #9062).
+refs[idOf(DOOR)] = { baseDesc: 'door:Skyrim.esm', worldOrCellDesc: STREET, pos: [0, 0, 0], isLocked: true };
+function locked(ref) { return !!refs[ref] && refs[ref].isLocked === true; }
 const told = [];
 const farm = { held: { [ALICE.pid]: true }, saves: true };
 function makeMp() {
-  return {
+  return standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return PEOPLE.map(function (p) { return p.a; }); }
@@ -144,14 +156,14 @@ function makeMp() {
     getDescFromId: function (id) { return id >= 0xff000000 ? (id - 0xff000000).toString(16) : id.toString(16) + ':Skyrim.esm'; },
     lookupEspmRecordById: function () { return null; },
     getNeighborsByPosition: function () { return []; }
-  };
+  });
 }
 let box = null;
 function makeBlock() {
   box = {
     console: { log: function () { } },
     require: require, mp: require('./fixtures/pack-first').receipts(makeMp()), Date: FakeDate,
-    BUILDING_BY_DOOR: { [DOOR]: HOUSE }, BUILDING_NAME: { [HOUSE]: 'Breezehome', [INN]: 'The Sleeping Giant' },
+    BUILDING_BY_DOOR: { [DOOR]: HOUSE }, BUILDING_CODE: {}, BUILDING_NAME: { [HOUSE]: 'Breezehome', [INN]: 'The Sleeping Giant' },
     WAY_OUT: {}, BENCH_BY_BASE: {},
     NPC_POPULATION_DATA: { keep: [], dungeonCells: [EMPTY_ROOM] },
     ITEM_NAMES: {}, idOf: idOf,
@@ -218,16 +230,20 @@ const oldCaveClaim = { by: ALICE.pid, name: ALICE.name, at: T0, touched: T0, cel
 beforePublicTier.storage = { [caveDesc]: oldCaveClaim };
 fs.writeFileSync(path.join(dir, 'private', 'property.json'), JSON.stringify(beforePublicTier));
 W = makeBlock();
-yes('A0 a visitor can open the Cavern chest even when an old private claim is on disk', opened(BOB, CAVE_CHEST) === '');
+opened(BOB, CAVE_CHEST);
+yes('A0 a visitor can open the Cavern chest even when an old private claim is on disk: nothing locks it', !locked(CAVE_CHEST));
+opened(ALICE, CAVE_CHEST);
 yes('A0 opening ignores the stale Cavern claim and leaves the saved row intact',
-    opened(ALICE, CAVE_CHEST) === '' && JSON.stringify(onDisk().storage[caveDesc]) === JSON.stringify(oldCaveClaim));
+    !locked(CAVE_CHEST) && JSON.stringify(onDisk().storage[caveDesc]) === JSON.stringify(oldCaveClaim));
 yes('A0 the stale Cavern claim no longer takes a storage slot or appears on the property panel', W.storageOf(ALICE.pid).length === 0);
 
 const legacyCellUnknown = onDisk();
 legacyCellUnknown.storage[caveDesc].cell = '';
 fs.writeFileSync(path.join(dir, 'private', 'property.json'), JSON.stringify(legacyCellUnknown));
 W = makeBlock();
-yes('A0 the live Cavern cell is authoritative even when the saved claim has no cell', opened(BOB, CAVE_CHEST) === '');
+opened(BOB, CAVE_CHEST);
+yes('A0 the live Cavern cell is authoritative even when the saved claim has no cell',
+    !locked(CAVE_CHEST));
 const restored = onDisk();
 delete restored.storage[caveDesc];
 fs.writeFileSync(path.join(dir, 'private', 'property.json'), JSON.stringify(restored));
@@ -274,10 +290,13 @@ yes('B1 the lock key claims it (' + said + ')', !!held && held.by === BOB.pid &&
 yes('B2 it goes by its place', held && held.label === 'Storage in The Sleeping Giant, Whiterun');
 yes('B3 and it is in the register on disk, by its plugin', onDisk().storage && onDisk().storage[INN_DESC] &&
     onDisk().storage[INN_DESC].by === BOB.pid);
+yes('B4 claiming it locks it on the server, for everybody, and says so', locked(INN_CHEST) &&
+    /It is locked for everyone now: you unlock it and lock it again with the lock key/.test(said));
 l = refs[BOB.a].thornswoodStorageLine;
-yes('B4 the line after the press says it is his', l && !l.x && /Your storage/.test(l.t));
+yes('B4 the line after the press says it is his, locked, and offers Unlock (' + JSON.stringify(l) + ')',
+    l && l.x === 'Unlock your storage' && l.v === 'unlock' && /Your storage, locked for everyone/.test(l.t));
 l = lineFor(ALICE, INN_CHEST);
-yes('B5 to anybody else it says it is claimed, and offers nothing', !l.x && /Claimed storage/.test(l.t));
+yes('B5 to anybody else it says it is claimed and locked, and offers nothing', !l.x && !l.v && l.t === 'Claimed storage, locked.');
 yes('B6 a second press is refused (' + heard(say(ALICE, '/storage claim ' + INN_CHEST.toString(16))) + ')',
     /claimed this already/.test(lines[lines.length - 1]) && W.storageHolder(INN_DESC).by === BOB.pid);
 l = lineFor(BOB, INN_BARREL);
@@ -287,20 +306,55 @@ said = heard(say(BOB, '/storage claim ' + INN_BARREL.toString(16)));
 yes('B8 and the key there is refused (' + said + ')', /one storage/.test(said) && !W.storageHolder(INN_BARREL.toString(16) + ':Skyrim.esm'));
 
 // ------------------------------------------------- C. opening it
-yes('C1 Bob opens his storage', opened(BOB, INN_CHEST) === '');
-said = opened(ALICE, INN_CHEST);
-yes('C2 Alice is refused, and is not told whose it is (' + said + ')', !!said && /only they open it/.test(said) && said.indexOf('Bob') < 0);
-lines.push(said);
-yes('C3 a chest nobody claimed opens for anybody', opened(ALICE, INN_BARREL) === '');
+said = heard(say(ALICE, '/storage unlock ' + INN_CHEST.toString(16)));
+yes('C1 Alice cannot unlock Bob\'s storage, and is not told whose it is (' + said + ')',
+    /Only whoever claimed this storage locks and unlocks it/.test(said) && said.indexOf('Bob') < 0 && locked(INN_CHEST));
+said = heard(say(BOB, '/storage unlock ' + INN_CHEST.toString(16)));
+yes('C2 Bob unlocks it with the lock key, for everybody (' + said + ')',
+    !locked(INN_CHEST) && /You unlock your storage\. Anybody can open it until you lock it again\./.test(said));
+l = lineFor(BOB, INN_CHEST);
+yes('C2 and his line offers Lock now', l.x === 'Lock your storage' && l.v === 'lock' && /unlocked for anybody/.test(l.t));
+l = lineFor(ALICE, INN_CHEST);
+yes('C2 to Alice it says claimed, not locked', !l.x && l.t === 'Claimed storage.');
+said = heard(say(BOB, '/storage unlock ' + INN_CHEST.toString(16)));
+yes('C2 a second Unlock changes nothing and says so', /already unlocked/.test(said) && !locked(INN_CHEST));
+refs[BOB.a].pos = [2000, 0, 0];
+said = heard(say(BOB, '/storage lock ' + INN_CHEST.toString(16)));
+yes('C3 from across the room his key locks nothing (' + said + ')', /Stand at your storage/.test(said) && !locked(INN_CHEST));
+refs[BOB.a].pos = [0, 0, 0];
+said = heard(say(BOB, '/storage lock ' + INN_CHEST.toString(16)));
+yes('C3 at it, he locks it again, for everybody (' + said + ')', locked(INN_CHEST) && /You lock your storage, for everyone/.test(said));
+yes('C3 a chest nobody claimed is not locked by any of it', !locked(INN_BARREL));
 clock.t = T0 + 10 * DAY;
 opened(BOB, INN_CHEST);
 yes('C4 opening it keeps it: its clock starts again', W.storageHolder(INN_DESC).touched === T0 + 10 * DAY);
+yes('C4 claimed storage refuses nobody on the server: its lock is the server\'s (#9062)', opened(ALICE, INN_CHEST) === '');
 W = makeBlock();
-yes('C5 after a restart it is still Bob\'s, with the clock it had', W.storageHolder(INN_DESC) &&
-    W.storageHolder(INN_DESC).by === BOB.pid && W.storageHolder(INN_DESC).touched === T0 + 10 * DAY);
+yes('C5 after a restart it is still Bob\'s, with the clock it had, and still locked', W.storageHolder(INN_DESC) &&
+    W.storageHolder(INN_DESC).by === BOB.pid && W.storageHolder(INN_DESC).touched === T0 + 10 * DAY && locked(INN_CHEST));
 let rows = W.storageOf(BOB.pid);
 yes('C6 the property page row says what it is and the days left', rows.length === 1 && rows[0].s === INN_DESC &&
     rows[0].name === 'Storage in The Sleeping Giant, Whiterun' && rows[0].days === 14);
+
+// ------------------------------------------------- C. what stands in a held building (#9507)
+// Playtest 13: another person opened the storage inside a claimed house.
+// Breezehome is Alice's; its chest needs no claim and opens for Alice and
+// whoever has its key, and for nobody else, locked or not.
+yes('C7 the holder opens a chest in her house', opened(ALICE, HOUSE_CHEST) === '');
+said = opened(BOB, HOUSE_CHEST);
+yes('C8 anybody else is refused it, and is not told whose it is (' + said + ')',
+    !!said && /Breezehome, which somebody holds/.test(said) && said.indexOf('Alice') < 0);
+lines.push(said);
+refs[BOB.a].inventory = { entries: [{ baseId: idOf('15494:Thornswood-Content.esp'), count: 1, name: W.keyLabel(HOUSE) }] };
+yes('C9 the key to the house opens it, the way it opens the door', opened(BOB, HOUSE_CHEST) === '');
+refs[BOB.a].inventory = { entries: [{ baseId: idOf('15494:Thornswood-Content.esp'), count: 1, name: W.keyLabel(INN) }] };
+yes('C10 a key to another building does not', !!opened(BOB, HOUSE_CHEST));
+refs[BOB.a].inventory = { entries: [] };
+const heldHouse = W.holderOf(HOUSE), wasLocked = heldHouse.locked;
+heldHouse.locked = false;
+yes('C11 a house left unlocked lets people in, not into its storage', !!opened(BOB, HOUSE_CHEST));
+heldHouse.locked = wasLocked;
+yes('C12 a chest in a building nobody holds still opens for anybody', opened(BOB, INN_BARREL) === '');
 
 // ------------------------------------------------- D. giving storage up
 said = heard(say(ALICE, '/giveup storage ' + INN_DESC));
@@ -308,12 +362,13 @@ yes('D1 Alice cannot give up Bob\'s storage (' + said + ')', /not your storage/.
 said = heard(say(BOB, '/giveup storage ' + INN_DESC));
 yes('D2 Bob gives it up, and is told it opens for anybody with what is in it left in it (' + said + ')',
     /You give up Storage in The Sleeping Giant/.test(said) && !W.storageHolder(INN_DESC) && !onDisk().storage[INN_DESC]);
-yes('D3 and it opens for Alice now', opened(ALICE, INN_CHEST) === '');
+yes('D3 and it is unlocked, so it opens for Alice now', !locked(INN_CHEST));
 said = heard(say(BOB, '/storage claim ' + INN_CHEST.toString(16)));
 yes('D4 claimed again (' + said + ')', W.storageHolder(INN_DESC) && W.storageHolder(INN_DESC).by === BOB.pid);
+yes('D4 and locked again by the claim', locked(INN_CHEST));
 clock.t = T0 + 25 * DAY;
-yes('D5 storage nobody opens for 14 days goes back',
-    !inDir(function () { return W.storageHolder(INN_DESC); }) && !onDisk().storage[INN_DESC]);
+yes('D5 storage nobody opens for 14 days goes back, and its lock with it',
+    !inDir(function () { return W.storageHolder(INN_DESC); }) && !onDisk().storage[INN_DESC] && !locked(INN_CHEST));
 
 // ------------------------------------------------- E. giving a building and a farm up
 clock.t = T0 + 8 * DAY;
@@ -327,7 +382,7 @@ yes('E2 Alice gives up Breezehome, and is told what that does (' + said + ')',
 const disk = onDisk();
 yes('E3 the claim is gone from the register, and the rent she owed is kept as hers', !disk.claims[HOUSE] &&
     Array.isArray(disk.arrears[HOUSE]) && disk.arrears[HOUSE][0].by === ALICE.pid && disk.arrears[HOUSE][0].owed === 50);
-yes('E4 her doors are open to anybody now', W.mayPass(BOB.a, BOB.pid, HOUSE));
+yes('E4 her doors are unlocked, for anybody, now', !locked(idOf(DOOR)) && !W.buildingLocked(HOUSE));
 farm.saves = false;
 said = heard(say(ALICE, '/giveup farm'));
 yes('E5 a farm that cannot be written is still hers, and she is told (' + said + ')', /still yours/.test(said) && farm.held[ALICE.pid]);
@@ -338,7 +393,7 @@ said = heard(say(ALICE, '/giveup farm'));
 yes('E7 and with none, there is nothing to give up (' + said + ')', /hold no farm/.test(said));
 
 // ------------------------------------------------- F. staff, with /unclaim
-W.claims()[HOUSE] = { by: BOB.pid, name: 'Bob', at: clock.t, touched: clock.t, locked: false };
+W.claims()[HOUSE] = { by: BOB.pid, name: 'Bob', at: clock.t, touched: clock.t };
 farm.held[BOB.pid] = true;
 heard(say(BOB, '/storage claim ' + INN_CHEST.toString(16)));
 let got = W.unclaimFor(BOB.pid, '');
@@ -347,7 +402,7 @@ yes('F1 staff see what Bob holds (' + got.held.join('; ') + ')', got.held.length
     got.ended.length === 0 && W.holderOf(HOUSE));
 told.length = 0;
 inDir(function () { got = W.unclaimFor(BOB.pid, 'storage'); });
-yes('F2 /unclaim storage ends his storage alone', got.ended.length === 1 && !W.storageHolder(INN_DESC) &&
+yes('F2 /unclaim storage ends his storage alone, and unlocks it', got.ended.length === 1 && !W.storageHolder(INN_DESC) && !locked(INN_CHEST) &&
     W.holderOf(HOUSE) && farm.held[BOB.pid]);
 yes('F3 and he is told staff ended it', told.some(function (t) { return t.pid === BOB.pid && /Staff ended your claim on Storage/.test(t.line); }));
 inDir(function () { got = W.unclaimFor(BOB.pid, 'all'); });
@@ -363,44 +418,40 @@ yes('F7 the chat knows the words, so none of them says "unknown command"',
     ['/storagelook', '/storage', '/giveup', '/unclaim'].every(function (w) { return gm.indexOf("'" + w + "'") >= 0; }));
 
 // ------------------------------------------------- G. the press, the bench, the release
-yes('G1 a press on a container asks the storage check, and a refusal opens nothing',
-    /prop\.storageOpened\(casterRefrId, refrId\)/.test(gm) && /if \(storageNo\) \{[\s\S]{0,140}return false;/.test(gm));
-yes('G2 a bench does not draw from storage somebody else claimed', /claimedBy && claimedBy\.by !== pid\) \{ continue; \}/.test(propBlock));
+yes('G1 a press on a container asks the storage block, and is refused only on its word: a held building\'s chest (#9507)',
+    /storageNo = prop\.storageOpened\(casterRefrId, refrId\) \|\| '';/.test(gm) && /if \(storageNo\) \{[\s\S]{0,160}return false;/.test(gm));
+yes('G2 a bench does not draw from storage somebody else claimed, nor from a group\'s coffer (#9838)',
+    /\(claimedBy && claimedBy\.by !== pid\) \|\| cofferOf\(containerDesc\(id\)\)\) \{ continue; \}/.test(propBlock));
 heard(say(BOB, '/storage claim ' + INN_CHEST.toString(16)));
 let rel = null;
 inDir(function () { rel = W.release({ profile: function (n) { return n === BOB.pid; } }); });
-yes('G3 a deleted character\'s storage opens for anybody', rel && rel.counts.storage === 1 && !W.storageHolder(INN_DESC));
+yes('G3 a deleted character\'s storage opens for anybody', rel && rel.counts.storage === 1 && !W.storageHolder(INN_DESC) &&
+    !locked(INN_CHEST));
 
 // ------------------------------------------------- H. the property page and the front plugin
-const pieces = ['function drawGiveUp(card, line, what) {'].map(function (f) { return liftFrom(skills, f, '  '); });
-yes('H1 the property page has Give it up on what you hold', pieces.every(Boolean) &&
-    /drawGiveUp\(card, '\/giveup farm', 'your farm'\)/.test(skills) &&
-    /drawGiveUp\(card, '\/giveup storage ' \+ String\(r\.s \|\| ''\)/.test(skills) &&
-    /if \(r\.mine\) drawGiveUp\(card, '\/giveup property ' \+ String\(r\.b \|\| ''\)/.test(skills));
-if (pieces.every(Boolean)) {
-  function node(tag, cls, text) {
-    return { tag: tag, className: cls || '', textContent: text || '', kids: [], title: '', onclick: null,
-             appendChild: function (k) { this.kids.push(k); return k; } };
-  }
-  const sent = [];
-  const draw = new Function('el', 'window',
-    'var GIVE_UP_ARM_MS = 5000, giveUpArmed = null;\n' + pieces.join('\n') + '\nreturn drawGiveUp;')(
-    node, { thornswoodNet: { say: function (s) { sent.push(s); } } });
-  const card = node('div', 'card');
-  draw(card, '/giveup property ' + HOUSE, 'Breezehome, Whiterun');
-  const b = card.kids[0].kids[0];
-  yes('H2 it says Give it up', b.textContent === 'Give it up');
-  b.onclick({ stopPropagation: function () { } });
-  yes('H3 the first press asks again and sends nothing', sent.length === 0 && /Press again to give up Breezehome/.test(b.textContent));
-  b.onclick({ stopPropagation: function () { } });
-  yes('H4 the second press sends the line for that building', sent.length === 1 && sent[0] === '/giveup property ' + HOUSE);
+{
+  const m = require('./fixtures/esc-pages')();
+  const giveUp = function (row) {
+    m.show('skill-property', { property: [Object.assign({ mine: true, sleep: [] }, row)] });
+    const had = m.lines.length;
+    const there = m.press('Give it up'), asked = m.box();
+    const early = m.lines.length > had;
+    if (asked) { m.answer(); }
+    return { there: there, asked: asked, early: early, sent: m.lines.slice(had) };
+  };
+  const house = giveUp({ name: 'Breezehome', b: HOUSE });
+  yes('H1 Claims has Give it up on what you hold', house.there);
+  yes('H3 which asks first and sends nothing', /Give up Breezehome\?/.test(house.asked) && !house.early);
+  yes('H4 the yes sends the line for that building', house.sent.join('|') === '/giveup property ' + HOUSE);
+  yes('H4 a storage and a farm send their own', giveUp({ name: 'Chest', storage: true, s: 'abc' }).sent.join('|') === '/giveup storage abc' &&
+      giveUp({ name: 'Your farm', farm: true }).sent.join('|') === '/giveup farm');
 }
 const charBlock = slice(gm, '// ==== thornswood character ====', '// ==== end thornswood character ====') || '';
 yes('H5 the property page is sent the storage rows', /W\.storageOf\(profileId\)/.test(charBlock) &&
-    /storage: true, s: stores\[si\]\.s/.test(charBlock));
+    /storage: true \}, stores\[si\]\)/.test(charBlock));
 yes('H6 the front plugin asks about a container under the crosshair and the lock key claims it',
     /const CONTAINER_TYPE = 28;/.test(front) && /tellServer\('\/storagelook ' \+ hex\)/.test(front) &&
-    /verb: st\.x \? 'storage claim' : ''/.test(front) && /globalThis\.thornswoodStorageLine/.test(front));
+    /verb: st\.x \? 'storage ' \+ \(st\.v \|\| 'claim'\) : ''/.test(front) && /globalThis\.thornswoodStorageLine/.test(front));
 
 // ------------------------------------------------- I. the writing
 lines.push.apply(lines, told.map(function (t) { return t.line; }));

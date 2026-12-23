@@ -17,11 +17,14 @@
   The same goes for the five files of the collection's mods made with no gold
   values since #3113 (SkyUI's config.txt and itemcard.swf, SkyHUD's
   hudmenu.swf, moreHUD's AHZHudInfo.swf twice), and SkyUI's quest_journal.swf
-  with no saving, loading, help or Creation Club since #3127, from the recipes
+  with no saving, loading, help or Creation Club since #3127 and no Mod Configuration since #9209, from the recipes
   in FromGameModMenus.cs that scripts\mods\Build-ModMenus.py writes. SkyUI's
   inventory recipe uses the same process to close with its mapped key (#7008),
   and RaceMenu's racesex_menu.swf has one page of sliders (#7087). They are
   their authors' files, made from the mods' own archives in -Data.
+
+  And Skyrim's one-handed weapons' models with a belt loop for the left hip
+  (#9742, FromGameLoops.cs), listed by scripts\mods\Build-HandLoops.py.
 
   Reads the archives and writes nothing, unless -Out names a folder to write
   them into, to look at. -Out may not be inside the repository: the files
@@ -94,7 +97,7 @@ if (-not ('Thornswood.FromGame' -as [type])) {
   Add-Type -Path @(Get-ChildItem -LiteralPath (Join-Path $repo 'launcher\app') -Filter 'FromGame*.cs' -File | ForEach-Object { $_.FullName })
 }
 $bad = 0
-foreach ($f in [Thornswood.FromGame]::Build($Data)) {
+foreach ($f in @([Thornswood.FromGame]::Build($Data)) + @([Thornswood.HandLoops]::Build($Data))) {
   if ($f.Problem) {
     $bad++
     Write-Host ('  NOT MADE  {0}: {1}' -f $f.Rel, $f.Problem) -ForegroundColor Red

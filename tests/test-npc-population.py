@@ -44,7 +44,8 @@ class SanctumPopulationTests(unittest.TestCase):
             enemy(0x1d219, 0x371de, "Draugr"),
             enemy(0x29600, 0x9b0e, "Bandit"), enemy(0x29602, 0x9b0e, "Bandit"),
             enemy(0x29613, 0x9b0d, "Bandit"),
-            *[enemy(ref, 0x371de, "Draugr Wight") for ref in [0x380b3, 0x380b5, 0x380b7, 0x380b8]],
+            # More wights than Skyrim puts there, so tier 1's cap of 14 cuts.
+            *[enemy(ref, 0x371de, "Draugr Wight") for ref in [0x380b3, 0x380b5, 0x380b7, 0x380b8] + list(range(0x380b9, 0x380c1))],
             enemy(0x38e5d, 0x371dd, "Draugr", keep=False),
             enemy(0x38e5f, 0x371dd, "Draugr"),
             enemy(0x9b0f9, 0x371dd, "Restless Draugr"),
@@ -54,12 +55,12 @@ class SanctumPopulationTests(unittest.TestCase):
         for fixtures in (rows, reordered):
             population.assign_caps(fixtures)
             kept = [row for row in fixtures if row["keep"]]
-            self.assertEqual(len(kept), 8)
+            self.assertEqual(len(kept), 14)
             # The reserved draugr stands in the Sanctum; the rooms share the
             # rest by size (#8628), so the Sanctum keeps one more beside it.
             self.assertIn(desc(0x38e5f), [row["ref"] for row in kept if row["cell"] == desc(0x371dd)])
             self.assertEqual({row["cell"] for row in kept}, {desc(n) for n in (0x9b0d, 0x9b0e, 0x371de, 0x371dd)})
-            self.assertEqual({row["cap"] for row in kept}, {8})
+            self.assertEqual({row["cap"] for row in kept}, {14})
 
 
 class KilkreathPopulationTests(unittest.TestCase):
@@ -86,16 +87,32 @@ class KilkreathPopulationTests(unittest.TestCase):
         rows += [wild(0x1071a4, 0x92c4, "fox")]
         return rows
 
-    def test_every_room_shares_the_tier_cap(self):
+    def test_tier_3_keeps_all_twenty_two(self):
+        # The designer's tables: at most 35 enemies at tier 3, so all of
+        # Kilkreath's 22 stand.
         for rows in (self.rows(), list(reversed(self.rows()))):
             self.population.assign_caps(rows)
+            kept = [row for row in rows if row["keep"] and row["role"] == "enemy"]
+            self.assertEqual(len(kept), 22)
+            self.assertEqual({row["cap"] for row in kept}, {35})
+
+    def test_every_room_shares_the_tier_cap(self):
+        # The same rooms at tier 1, whose cap of 14 cuts.
+        def tier_one():
+            rows = self.rows()
+            for row in rows:
+                row["tier"] = 1
+            return rows
+        for rows in (tier_one(), list(reversed(tier_one()))):
+            self.population.assign_caps(rows)
             kept = collections.Counter(row["cell"] for row in rows if row["keep"] and row["role"] == "enemy")
-            self.assertEqual(sum(kept.values()), 16)
-            # One each, then the other twelve by size: 6, 6, 4 and 2 more
-            # inhabitants share them as 4, 4, 3 and 1.
+            self.assertEqual(sum(kept.values()), 14)
+            # One each, then the other ten by size: 6, 6, 4 and 2 more
+            # inhabitants share them as 3.3, 3.3, 2.2 and 1.1, so 3, 3, 2 and
+            # 1, and the one left over to the first of the two largest parts.
             self.assertEqual(kept[desc(0x15255)], 5)
-            self.assertEqual(kept[desc(0x4624f)], 5)
-            self.assertEqual(kept[desc(0x27d1c)], 4)
+            self.assertEqual(kept[desc(0x4624f)], 4)
+            self.assertEqual(kept[desc(0x27d1c)], 3)
             self.assertEqual(kept[desc(0x356a3)], 2)
             refs = {row["ref"] for row in rows if row["keep"]}
             self.assertLessEqual({desc(ref) for ref in (0x9cbc0, 0x9cbc9, 0x29d87)}, refs)
@@ -133,22 +150,22 @@ class RedbellyPopulationTests(unittest.TestCase):
 class PublishedQuestPopulationTests(unittest.TestCase):
     def test_two_published_targets_in_one_room_share_the_dungeon_cap(self):
         population = load_module("quest_test_population", "Build-NpcPopulation.py")
-        location = "460a6:SkyrimSewers.esp"
-        target_room = "3678a:SkyrimSewers.esp"
-        targets = {"3e2b5:SkyrimSewers.esp", "3e2b6:SkyrimSewers.esp"}
+        location = "1914d:Skyrim.esm"
+        target_room = "152b1:Skyrim.esm"
+        targets = {"267b1:Skyrim.esm", "267b2:Skyrim.esm"}
         self.assertLessEqual(targets, population.published_target_kinds().keys())
         room_refs = [(target_room, ref) for ref in sorted(targets)]
-        room_refs += [(desc(i), desc(0x40000 + i)) for i in range(1, 8)]
+        room_refs += [(desc(i), desc(0x40000 + i)) for i in range(1, 20)]
         rows = [{"ref": ref, "cell": cell, "location": location, "keep": True,
-                 "habitat": "sewer", "role": "animal", "species": "mudcrab", "tier": 1}
+                 "habitat": "cave", "role": "enemy", "species": "skeleton", "tier": 1}
                 for cell, ref in room_refs]
         reordered = list(reversed(copy.deepcopy(rows)))
         for fixture in (rows, reordered):
             population.assign_caps(fixture, targets)
             kept = [row for row in fixture if row["keep"]]
             self.assertLessEqual(targets, {row["ref"] for row in kept})
-            self.assertEqual(len(kept), 8)
-            self.assertEqual(len({row["cell"] for row in kept}), 7)
+            self.assertEqual(len(kept), 14)
+            self.assertEqual(len({row["cell"] for row in kept}), 13)
         self.assertEqual({row["ref"] for row in rows if row["keep"]},
                          {row["ref"] for row in reordered if row["keep"]})
 
@@ -161,7 +178,8 @@ class Catalogue:
         for index, name in enumerate([
             "ActorTypeNPC", "LocTypeHold", "LocTypeCity", "LocTypeTown",
             "LocTypeFarm", "LocTypeBanditCamp", "LocTypeGiantCamp",
-            "LocTypeDungeon", "LocTypeCave", "LocTypeSewer", "LocTypeWilderness"
+            "LocTypeDungeon", "LocTypeCave", "LocTypeSewer", "LocTypeWilderness",
+            "LocTypeDraugrCrypt", "LocTypeMilitaryFort", "LocTypeWarlockLair"
         ], 1):
             key = desc(index)
             self.keywords[name] = key
@@ -736,6 +754,46 @@ class PopulationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Published quest target"):
             self.population.pick_draw(context, ref, actor, ("animal", "goat"))
 
+    def test_a_tier_boss_draws_only_the_species_its_row_names(self):
+        # #8854: LCharDraugrBoss ends in a list that draws dragon priests, so a
+        # boss the door calls a draugr lord could stand as a dragon priest.
+        self.race("DraugrRace", 0x2e4)
+        self.race("DragonPriestRace", 0x2e5)
+        self.catalogue.base("draugrlord", "EncDraugr05Boss1H", "DraugrRace")
+        self.catalogue.base("priest", "EncDragonPriest", "DragonPriestRace")
+        self.leveled("boss", "LvlDraugrBossMale", ["draugrlord", "priest", "priest"], 0x953)
+        context = CAST.Cast(self.catalogue.tables)
+        drew = set()
+        for index in range(40):
+            ref, actor = self.catalogue.placement("boss", "dungeon", 0x3400 + index)
+            policy, drawn = self.population.pick_draw(context, ref, actor, ("enemy", "draugr"), "The boss of a dungeon tier")
+            self.assertTrue(policy["keep"], policy)
+            drew.add(drawn["base"])
+        self.assertEqual(drew, {self.catalogue.bases["draugrlord"]})
+        free = set()
+        for index in range(40):
+            ref, actor = self.catalogue.placement("boss", "dungeon", 0x3400 + index)
+            free.add(self.population.pick_draw(context, ref, actor)[1]["base"])
+        self.assertIn(self.catalogue.bases["priest"], free, "without the row's species the list draws its priests")
+        ref, actor = self.catalogue.placement("boss", "dungeon", 0x3500)
+        with self.assertRaisesRegex(ValueError, "The boss of a dungeon tier"):
+            self.population.pick_draw(context, ref, actor, ("enemy", "falmer"), "The boss of a dungeon tier")
+
+    def test_the_tier_table_names_the_draugr_lords_species_in_every_room_they_lead(self):
+        table = json.loads((ROOT / "game" / "data" / "dungeon-tiers.json").read_text(encoding="utf-8"))
+        kinds = self.population.dungeon_boss_kinds()
+        led = 0
+        for place in table["places"]:
+            for tier, row in (place.get("bosses") or {}).items():
+                if row["base"] != "b7988:Skyrim.esm":
+                    continue
+                self.assertEqual(row.get("species"), "draugr", place["name"])
+                cells = place["cells"] if int(tier) == place["tiers"][0] else place["copies"][tier]["cells"].values()
+                for cell in cells:
+                    self.assertEqual(kinds.get(cell.lower()), "draugr", (place["name"], tier, cell))
+                    led += 1
+        self.assertGreater(led, 0)
+
     def test_each_spot_keeps_one_creature_and_spots_share_the_list_out(self):
         self.leveled("predator", "LvlAnimalForestPredator", ["wolf", "bear"], 0x951)
         picks = {}
@@ -803,6 +861,48 @@ class PopulationTests(unittest.TestCase):
         self.assertEqual({row["ref"] for row in rows if row["keep"]}, expected)
         self.assertEqual({row["ref"] for row in reversed_rows if row["keep"]}, expected)
         self.assertTrue(all(row["reason"] for row in rows if not row["keep"]))
+
+    def test_a_rooms_boss_is_kept_ahead_of_the_encounter_cap(self):
+        # #8105: the cap cut by form id and took the Bandit Chief at Pinewatch.
+        # More than the cap, with the boss last by form id, so a cut by form id would take it.
+        count = self.population.TIERS[1]["cap"] + 4
+        rows = [{"ref": desc(0x3000 + i), "keep": True, "reason": "", "habitat": "dungeon",
+                 "role": "enemy", "species": "bandit", "tier": 1, "location": desc(0x10),
+                 "cell": desc(0x11), "boss": i == count - 1} for i in range(count)]
+        self.population.assign_caps(rows)
+        kept = [row for row in rows if row["keep"]]
+        self.assertEqual(len(kept), self.population.TIERS[1]["cap"])
+        self.assertIn(desc(0x3000 + count - 1), {row["ref"] for row in kept})
+
+    def test_the_boss_mark_is_read_from_the_placed_actor(self):
+        # Skyrim's Boss location ref type, the one the masters put on a boss.
+        self.assertEqual(self.population.BOSS_TYPES, {"130f7:Skyrim.esm"})
+
+    def test_each_tiered_room_takes_its_loot_theme_from_its_place(self):
+        # #8104: the nearest location with a theme keyword wins; a room with
+        # none takes the species most of its enemies are; 'general' is left out.
+        cat = self.catalogue
+        cat.location("crypt", "BleakFallsBarrowLocation", "LocTypeDraugrCrypt", "hold")
+        cat.location("fort", "MorvunskarLocation", "LocTypeMilitaryFort", "hold")
+        cat.tables[b"LCTN"][cat.locations["fort"]]["keywords"].append(cat.keywords["LocTypeWarlockLair"])
+        cat.location("hideout", "PinewatchLocation", "LocTypeDungeon", "hold")
+        cat.location("empty", "JaphetsFollyLocation", "LocTypeDungeon", "hold")
+        cat.location("inner", "BleakFallsSanctumLocation", "LocTypeDungeon", "crypt")
+        context = CAST.Cast(cat.tables)
+        row = lambda cell, species, role="enemy", tier=1: {"keep": True, "role": role, "species": species,
+                                                           "tier": tier, "cell": cat.cells[cell], "world": None}
+        rows = [row("crypt", "nord"), row("fort", "breton"), row("hideout", "nord"), row("hideout", "nord"),
+                row("hideout", "wolf"), row("inner", "draugr"), row("cave", "spider"),
+                row("dungeon", "chicken", role="animal")]
+        themes = self.population.dungeon_themes(context, rows, {cat.cells["empty"].lower(): 1})
+        self.assertEqual(themes[cat.cells["crypt"].lower()], "barrow")
+        self.assertEqual(themes[cat.cells["fort"].lower()], "warlock")
+        self.assertEqual(themes[cat.cells["hideout"].lower()], "bandit")
+        self.assertEqual(themes[cat.cells["inner"].lower()], "barrow")
+        self.assertEqual(themes[cat.cells["cave"].lower()], "den")
+        self.assertNotIn(cat.cells["empty"].lower(), themes)
+        self.assertNotIn(cat.cells["dungeon"].lower(), themes)
+        self.assertEqual([t for t, _ in self.population.THEMES][:2], ["barrow", "falmer"])
 
 
 class AuthoredCorpsePolicyTests(unittest.TestCase):

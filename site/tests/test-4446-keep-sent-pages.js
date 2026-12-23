@@ -170,9 +170,9 @@ async function load(pathname, sent, how) {
   }
 
   console.log('\nthe empty roadmap:');
-  const server = fs.readFileSync(path.join(ROOT, 'site', 'lib', 'public.js'), 'utf8');
-  const m = /body \+= '(<p>No upcoming work[^']*<\/p>)'/.exec(server);
-  yes('E site/lib/public.js has its words for an empty roadmap', !!m);
+  const server = fs.readFileSync(path.join(ROOT, 'site', 'lib', 'written.js'), 'utf8');
+  const m = /out \+= '(<p>No upcoming work[^']*<\/p>)'/.exec(server);
+  yes('E site/lib/written.js has its words for an empty roadmap', !!m);
   const r = await load('/roadmap', true, { sections: [{ name: 'Next', columns: [], rows: [] }] });
   yes('E home.js says the same words, with the known issues link', !!m && r.html.indexOf(m[1].replace(/\\"/g, '"')) >= 0, r.html);
   yes('E and not its own different line', !/Nothing on it yet/.test(r.html));

@@ -149,7 +149,7 @@ const EMOTE_SET = new Set(EMOTE_NAMES);
    send (staff.ts, SILENCED_WORDS): a word added there is added here in the
    same change, and voice\tests\test-8203-roll-limit.js holds the two lists
    to each other. */
-const ROOM_COMMANDS = ['/roll', '/r'];
+const ROOM_COMMANDS = ['/roll', '/r', '/p', '/f', '/b'];
 
 function roomCommand(text) {
   const word = /^\S+/.exec(String(text == null ? '' : text).trim());

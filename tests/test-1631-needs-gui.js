@@ -12,7 +12,7 @@
 //   /needs  gone with #1631, and back as a line of text for somebody who
 //           hid the bars (Patrick, 11 Oct, #2267): one of the words people
 //           are told, and game/tests/test-2267-needs-text.js holds what it says.
-//           The four bars, and the Body page on K, still say it all.
+//           The four bars, and Needs in the Esc menu, still say it all.
 //   /eat, /drink  gone. They fed and watered with no item at all; eating and
 //           drinking is the item (/ate). Said on #1382 before it went.
 //   /bard   gone. Patrick's answer on #1631: playing the lute, flute or drum
@@ -21,8 +21,8 @@
 //           the pack itself.
 //
 // The needs block and the property block's beds are run as they stand, over
-// a stand-in mp and a clock turned by hand. The K panel's Body page is lifted
-// out of thornswood-skills.js and drawn into a stand-in page.
+// a stand-in mp and a clock turned by hand. The Esc menu's Needs page is drawn
+// into a stand-in page.
 //
 // Read only, apart from its own temp folder.
 'use strict';
@@ -30,31 +30,14 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 const ROOT = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
 const read = function () {
   return fs.readFileSync(path.join.apply(path, [ROOT].concat([].slice.call(arguments))), 'utf8').split(CR).join('');
 };
 const gm = require('./gamemode-tables.js').joined(read('game', 'gamemode.js'));
-/*
-  One topic of the help panel (#1633), as a fresh install reads it: /help's
-  topics moved out of the gamemode into game/ui/thornswood-help.js, each a
-  list of paragraphs made from the key names.
-*/
-function helpTopic(id) {
-  const page = fs.readFileSync(path.join(ROOT, 'game', 'ui', 'thornswood-help.js'), 'utf8')
-    .split(String.fromCharCode(13)).join('');
-  const a = page.indexOf('  var TOPICS = [');
-  const b = a < 0 ? -1 : page.indexOf('\n  ];\n', a);
-  const k = /var keys = (\{[\s\S]*?\});/.exec(page);
-  if (a < 0 || b < 0 || !k) { return ''; }
-  try {
-    const topics = new Function('return ' + page.slice(page.indexOf('[', a), b + 4))();
-    const t = topics.filter(function (x) { return x.id === id; })[0];
-    return t ? t.text(new Function('return ' + k[1])()).join(' ') : '';
-  } catch (e) { return ''; }
-}
-const skills = read('game', 'ui', 'thornswood-skills.js');
+const helpTopic = require('./fixtures/help-topics.js');
 const emotes = read('game', 'plugins', 'thornswood-emotes.js');
 
 let pass = 0, fail = 0;
@@ -132,9 +115,8 @@ const GONE = ['/eat', '/drink', '/bard'];
 
   // The help is a panel since #1633: its Living topic, as a fresh install reads it.
   const text = helpTopic('living');
-  yes('A5 the help panel\'s Living names the Body page on K, Sit on the emote wheel, the instruments and Sing',
-      /Body page on K/.test(text) && /Sit on the emote wheel/.test(text) &&
-      /lute, flute or drum/.test(text) && /Sing/.test(text));
+  yes('A5 the help panel\'s Living says where the needs are, and names the emote wheel and the key that stands you up',
+      /Hunger, thirst, rest, warmth: Esc, You, Body, Needs/.test(text) && /G opens the emote wheel/.test(text) && /N stands you up/.test(text));
   yes('A5 and names no word to type but /needs, for the bars as text (#2267)',
       text.length > 0 && (text.match(/\/[a-z]*/g) || []).every(function (w) { return w === '/needs'; }));
 
@@ -154,20 +136,15 @@ const GONE = ['/eat', '/drink', '/bard'];
   yes('A7 no page the issue names tells anybody to type them' + (stale.length ? ' (' + stale.join(', ') + ')' : ''),
       stale.length === 0);
 
-  // #1743: the launcher's Settings page. The line under "Show the needs bars
-  // on screen", and what Settings logs when the bars are turned off, both
-  // said to type /needs, which the server no longer answers. Since #3126
-  // they are on Settings in the game: the note under the Shown and Hidden
-  // buttons, and the line the front says back when the bars go off.
+  // #1743: the launcher's Settings page said to type /needs where the bars are
+  // turned off, which the server no longer answered. They are on Settings in
+  // the game since #3126, and neither that row nor what the front says when it
+  // is pressed names anything to type.
   const front = read('game', 'plugins', 'thornswood-front.js');
   const settingsPage = read('game', 'ui', 'thornswood-settings.js');
-  const offLine = (/said = shown \? 'The needs bars are shown\.' : ('[^;]*);/.exec(front) || [])[1] || '';
-  const boxLine = (/'<p class="note">Hunger, Thirst, Rest and Temp\.[\s\S]*?<\/p>';/.exec(settingsPage) || [])[0] || '';
-  yes('A8 the Settings needs bars line, and the line said when they go off, are there',
-      offLine.length > 0 && boxLine.length > 0);
-  yes('A8 and the line under the buttons names /needs, the bars as text (#2267)', /\/needs in the chat/.test(boxLine));
-  yes('A8 and both send people to the Body page on the skills key, K unless it is moved',
-      /Body page on ' \+ keyName\(SKILLS_KEY\)/.test(offLine) && /Body page on ' \+\s*esc\(nameOf\([^\n]*SkillsKey[^\n]*: 37\)\)/.test(boxLine));
+  yes('A8 Settings has a row for the needs bars', /show\('Needs bars', 'set', 'NeedsBars '/.test(settingsPage));
+  yes('A8 and neither it nor the front tells anybody to type for them',
+      !/\/needs/.test(settingsPage) && !/needs bars are (off|hidden)[^'\n]*\//.test(front));
 }
 
 // ================================================ B. the bard, as it plays
@@ -203,7 +180,7 @@ const FIRE_SPOTS = { reach: 300, inside: 90, items: {} };
 function needsRig() {
   const g = {};
   const timers = [];
-  const fake = {
+  const fake = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -216,7 +193,7 @@ function needsRig() {
       if (key === 'thornswoodNeeds') { refs[id].needs = JSON.parse(JSON.stringify(v)); return; }
       refs[id][key] = v;
     }
-  };
+  });
   const fn = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'idOf', 'FIRE_SPOTS', 'WORLDSPACES', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
   // The load order's worldspaces (#7805): the tundra and the road are out
@@ -254,6 +231,10 @@ function needsRig() {
   yes('B1 the flute emote with only a lute is not', plays('IdleFluteStart', [LUTE]) === false);
   yes('B1 the flute and the drum with their own instruments are',
       plays('IdleFluteStart', [FLUTE]) === true && plays('IdleDrumStart', [DRUM]) === true);
+  yes('B1 either carried horn counts and an empty pack does not',
+      plays('IdleBlowHornStormcloak', ['200b6:Skyrim.esm']) &&
+      plays('IdleBlowHornStormcloak', ['200ba:Skyrim.esm']) &&
+      !plays('IdleBlowHornStormcloak', []));
   yes('B1 Sing needs nothing in the pack', plays('IdleDialogueHappyStart', []) === true);
   yes('B1 Sit, standing up, another emote, and having moved are not',
       plays('IdleSitCrossLeggedEnter', [LUTE]) === false && plays('IdleForceDefaultState', [LUTE]) === false &&
@@ -321,7 +302,7 @@ function needsRig() {
   RECORDS[idOf(CHAIR)] = { record: { type: 'FURN', editorId: 'CommonChair01', fields: [] } };
   const INN_CHAIR = 0x00c00001;
   refs[INN_CHAIR] = { baseDesc: CHAIR, worldOrCellDesc: 'inn:X.esm', pos: [500, 0, 0] };
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -332,7 +313,7 @@ function needsRig() {
     set: function (id, key, v) { refs[id][key] = JSON.parse(JSON.stringify(v)); },
     getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
     lookupEspmRecordById: function (id) { return RECORDS[id] || null; }
-  };
+  });
   const box = {
     console: { log: function () { } }, require: require, mp: mp, Date: FakeDate,
     BUILDING_BY_DOOR: {}, BUILDING_NAME: {}, WAY_OUT: {}, idOf: idOf,
@@ -411,82 +392,37 @@ function needsRig() {
       resting(TOM) === 'sit' && !B.state.lying[TOM].ground && B.state.lying[TOM].ref === INN_CHAIR);
 }
 
-// ===================================================== D. the Body page on K
+// ===================================================== D. Needs in the Esc menu
 {
   const ws = slice(charBlock, '  function writeState(', '\n  }\n') || '';
   const sigAt = ws.indexOf('var sig = drawn(view);');
-  const bodyAt = ws.indexOf('view.body = N.view(actorId)');
+  const bodyAt = ws.indexOf('view.body = N.page(actorId)');
   const sendAt = ws.indexOf('if (sending) {');
   yes('D1 writeState puts the needs block\'s view on the panel as body, only on a panel that is going',
-      sigAt >= 0 && sendAt > sigAt && bodyAt > sendAt && /!view\.creating && N && N\.view/.test(ws));
+      sigAt >= 0 && sendAt > sigAt && bodyAt > sendAt && /!view\.creating && N && N\.page/.test(ws));
   yes('D1 and the signature is taken before it, so the body\'s numbers alone never send the panel',
       bodyAt > sigAt && !/body/.test(slice(charBlock, '  function drawn(view) {', '\n  }\n') || 'body'));
 
-  yes('D2 K has a Body section in the world, never while creating, with no Confirm',
-      /if \(!creating\(\) && bodyView\(\)\) sections\.push\('body'\);/.test(skills) &&
-      /section !== 'apprentice' && (?:section !== 'hairdye' && )?section !== 'body'(?: && section !== 'alchemy')?(?: && section !== 'college')?(?: && section !== 'contracts')?\);/.test(skills) &&
-      /if \(section === 'body'\) return 0;/.test(skills));
-
-  const parts = ['function bodyView() {', 'function bodyWorries(v) {', 'function tempWord(t) {', 'function drawNeeds() {']
-    .map(function (f) { return lift(skills, f, '  '); });
-  const words = slice(skills, '  var BAND_WORDS = {', '\n  };\n');
-  const rest = ['  var REST_WORDS = {', '  var PLACE_WORDS = {'].map(function (f) { return slice(skills, f, '\n  };\n'); });
-  yes('D3 the Body page\'s functions lift out of the panel', parts.every(Boolean) && !!words && rest.every(Boolean));
-  function node(tag, cls, text) {
-    return { tag: tag, className: cls || '', text: text || '', kids: [], onclick: null,
-             appendChild: function (k) { this.kids.push(k); return k; } };
-  }
-  function textOf(n) { return [n.text].concat(n.kids.map(textOf)).join(' '); }
-  function find(n, text) {
-    if (n.text === text) { return n; }
-    for (let i = 0; i < n.kids.length; i++) { const f = find(n.kids[i], text); if (f) { return f; } }
-    return null;
-  }
-  const told = [];
-  const elBody = node('div');
-  const draw = new Function('mine', 'el', 'elBody', 'tell',
-    [words].concat(rest, parts).join('\n') + '\nreturn { draw: drawNeeds, worries: bodyWorries, view: bodyView };');
-  const view = { food: 64, drink: 22, rest: 80, temp: 44, foodBand: 'fine', drinkBand: 'bad', restBand: 'fine',
-                 tempBand: 'fine', resting: 'campfire', place: 'snow', roof: false, night: true, fireAway: 120,
-                 fireWorth: 30, tempTarget: 58, exposure: -12, clothes: 25, everyday: 10,
-                 worn: [{ name: 'Fur Armor', worth: 31, known: true }, { name: 'Odd Hat', worth: 0, known: false }] };
-  const page = draw({ body: view }, node, elBody, function (w) { told.push(w); });
-  page.draw();
-  const t = textOf(elBody);
-  yes('D4 it shows the meters and their bands', /Hunger/.test(t) && /64 of 100/.test(t) && /Thirst/.test(t) &&
-      /22 of 100/.test(t) && /\bbad\b/.test(t) && /Rest/.test(t));
-  yes('D4 where you are resting', /Resting now, sitting by a fire\./.test(t));
-  yes('D4 the warmth with its target and what sets it',
-      /Warming toward 58/.test(t) && /out in the snow/.test(t) && /with no roof/.test(t) && /at night/.test(t) &&
-      /a fire 120 away, worth 30/.test(t) && /worth -12/.test(t) && /What you are wearing is worth 25; a shirt and boots are worth 10/.test(t));
-  yes('D4 and what is counted as worn, and what the warmth table does not know',
-      /Fur Armor/.test(t) && /worth 31/.test(t) && /Odd Hat/.test(t) && /not in the warmth table/.test(t));
-  const again = find(elBody, 'Read again');
-  if (again && again.onclick) { again.onclick({ stopPropagation: function () { } }); }
-  yes('D5 Read again asks the server for the panel again, the line K sends as it opens',
-      told.length === 1 && told[0] === 'refresh');
-  yes('D6 the section list names what is wrong, in words', page.worries(view).join(',') === 'thirsty');
-  const none = node('div');
-  draw({ body: Object.assign({}, view, { worn: [] }) }, node, none, function () { }).draw();
-  yes('D6 a body the server holds no clothes for says so', /no record of anything on you/.test(textOf(none)));
-  // Wet, moving, a warm drink and a town's walls (#6479).
-  const real = node('div');
-  draw({ body: Object.assign({}, view, { wet: 50, moving: 3, movingBand: 'run', drinkWarm: 4, sheltered: true }) },
-       node, real, function () { }).draw();
-  const rt = textOf(real);
-  yes('D7 it says how wet you are, what moving and a warm drink are worth, and the walls',
-      /worth 25 while you are wet \(50 per cent\)/.test(rt) && /Running is worth 3\./.test(rt) &&
-      /A warm drink is worth 4\./.test(rt) && /town's walls breaking the wind/.test(rt));
-  yes('D7 and none of it while there is nothing to say', !/wet \(|Running|warm drink|walls|tent/.test(t));
-  // A tent over you (#6479).
-  const tented = node('div');
-  draw({ body: Object.assign({}, view, { roof: false, tent: true }) }, node, tented, function () { }).draw();
-  const tt = textOf(tented);
-  yes('D8 in a tent it says so, and what the tent keeps off',
-      /, in a tent/.test(tt) && /tent keeping off the wind, rain and snow/.test(tt) && !/with no roof/.test(tt));
-  const creating = node('div');
-  draw({ creating: true }, node, creating, function () { }).draw();
-  yes('D6 and no body, nothing drawn', creating.kids.length === 0);
+  // The page itself, with the needs block's own view of somebody thirsty and cold.
+  refs = {}; online = [];
+  const N = needsRig(), WHO = 0xff000d01;
+  person(WHO, 'tundra:X.esm');
+  N.settle(WHO);
+  const held = Object.assign({}, refs[WHO].needs, { food: 64, drink: 22, rest: 80, temp: 20 });
+  refs[WHO].needs = held;
+  const m = require('./fixtures/esc-pages')();
+  const body = N.page(WHO);
+  const all = m.show('skill-body', { body: body });
+  yes('D4 it shows each need with its word and value (' + all + ')',
+      /HungerFed \u00b7 64/.test(all) && /ThirstParched \u00b7 22/.test(all) && /RestRested \u00b7 80/.test(all) && /Warmth(Cold|Chilly|Freezing) \u00b7 20/.test(all));
+  const costs = N.bandCosts('drink', 'bad');
+  yes('D4 and what each is doing to them, in the numbers the server takes off',
+      Object.keys(costs).length > 0 && Object.keys(costs).every(function (k) { return all.indexOf(String(costs[k])) >= 0; }));
+  m.button('What fills Thirst').click();
+  yes('D5 Fills it opens what fills that need, off the server\'s own table', body.needs.drink.fills.length > 3 &&
+      body.needs.drink.fills.every(function (f) { return m.text().indexOf(f[0] + f[1]) >= 0; }));
+  m.show('identity', { creating: true });
+  yes('D6 and nobody has the page while creating', m.tabs().indexOf('skill-body') < 0);
 }
 
 // ================================== E. the wheel and the server agree on names
@@ -513,12 +449,13 @@ function needsRig() {
     const f = I && I[k] && I[k].forms;
     return f && f.length === 1 ? f[0][0].toString(16) + ':' + f[0][1] : '';
   }
-  yes('E3 the server\'s bard is the wheel\'s Lute, Flute, Drum and Sing, by their events',
+  yes('E3 the server\'s bard is the wheel\'s Lute, Flute, Drum, Horn and Sing, by their events',
       !!P && Object.keys(P).sort().join(',') ===
-        [by.Lute, by.Flute, by.Drum, by.Sing].map(function (e) { return String(e).toLowerCase(); }).sort().join(','));
+        [by.Lute, by.Flute, by.Drum, by.Horn, by.Sing].map(function (e) { return String(e).toLowerCase(); }).sort().join(','));
   yes('E3 and each instrument is the one the wheel asks for',
       !!P && P[by.Lute.toLowerCase()] === descOf('lute') && P[by.Flute.toLowerCase()] === descOf('flute') &&
-      P[by.Drum.toLowerCase()] === descOf('drum') && P[by.Sing.toLowerCase()] === '');
+      P[by.Drum.toLowerCase()] === descOf('drum') && P[by.Sing.toLowerCase()] === '' &&
+      P[by.Horn.toLowerCase()].join() === I.horn.forms.map(function (f) { return f[0].toString(16) + ':' + f[1]; }).join());
   const sit = /var GROUND_SIT = '([^']+)';/.exec(propBlock);
   yes('E4 the server\'s ground seat is the wheel\'s Sit', !!sit && !!by.Sit && sit[1] === by.Sit.toLowerCase());
 }

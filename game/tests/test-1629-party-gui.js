@@ -2,8 +2,8 @@
 //
 // #1629. A party is asked, listed, left, disbanded, and its lead handed or a
 // member kicked without typing. P on somebody who is not in your party sends
-// the ask, the way Y sends a friend request; P with nobody there, or on a
-// party member, opens the P panel, whose buttons send the rest. /party is
+// the ask, the way Y sends a friend request; the party page of the Esc menu
+// has the buttons that send the rest. /party is
 // out of every help list and every line that told people to type it.
 //
 // Patrick, 4 Oct: "no more commands for things [people] do, only for dev and
@@ -20,28 +20,13 @@
 const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 function read(...bits) {
   return fs.readFileSync(path.join(REPO_DIR, ...bits), 'utf8').split(CR).join('');
 }
 const gm = process.env.GM ? fs.readFileSync(process.env.GM, 'utf8').split(CR).join('') : read('game', 'gamemode.js');
-/*
-  One topic of the help panel (#1633), as a fresh install reads it: /help's
-  topics moved out of the gamemode into game/ui/thornswood-help.js, each a
-  list of paragraphs made from the key names.
-*/
-function helpTopic(id) {
-  const page = read('game', 'ui', 'thornswood-help.js');
-  const a = page.indexOf('  var TOPICS = [');
-  const b = a < 0 ? -1 : page.indexOf('\n  ];\n', a);
-  const k = /var keys = (\{[\s\S]*?\});/.exec(page);
-  if (a < 0 || b < 0 || !k) { return ''; }
-  try {
-    const topics = new Function('return ' + page.slice(page.indexOf('[', a), b + 4))();
-    const t = topics.filter(function (x) { return x.id === id; })[0];
-    return t ? t.text(new Function('return ' + k[1])()).join(' ') : '';
-  } catch (e) { return ''; }
-}
+const helpTopic = require('../../tests/fixtures/help-topics.js');
 const front = process.env.FRONT ? fs.readFileSync(process.env.FRONT, 'utf8').split(CR).join('')
                                 : read('game', 'plugins', 'thornswood-front.js');
 const panel = read('game', 'ui', 'thornswood-party.js');
@@ -62,6 +47,8 @@ function code(s) {
 }
 
 // ----------------------------------------------------------- the P key
+const actionPieces = require('../../tests/fixtures/look-actions')(front);
+const names = require('../../tests/fixtures/front-keys.js')(front);
 const keys = slice(front, "  sp.on('buttonEvent', guard('keys', (e) => {", '\n  }));\n');
 const menus = slice(front, '  const KEYBOARD_MENUS = [', '\n  ];');
 const partyPress = slice(front, '  function partyPress() {', '\n  }\n');
@@ -78,23 +65,22 @@ yes('the key handler, partyPress and lookVerb are in the plugin',
   reads.
 */
 const KEY_DECLS = (front.match(/^  (?:const|let) (?:[A-Z]+_)*KEY\b[^;\n]*;|^  const ESC = \d+;/gm) || []).join('\n');
-const INI_AT = front.indexOf('  function iniNumber(text, key, fallback) {');
-const INI_NUMBER = INI_AT < 0 ? '' : front.slice(INI_AT, front.indexOf('\n  }\n', INI_AT) + 4);
 function keyPrelude(iniText) {
-  return 'const ini = ' + JSON.stringify(iniText || '') + ';\n' + INI_NUMBER + KEY_DECLS + '\n';
+  return 'let ini = ' + JSON.stringify(iniText || '') + ';\n' + names.table + names.read + names.name + names.second + KEY_DECLS + '\n';
 }
-yes('the plugin reads its keys through iniNumber', INI_NUMBER !== '' && KEY_DECLS !== '');
-const KEY = INI_NUMBER === '' ? {} : new Function(keyPrelude('') + 'return { ' +
-  (KEY_DECLS.match(/(?:const|let) \w+/g) || []).map(function (d) { d = d.replace(/^(?:const|let) /, ''); return d + ': ' + d; }).join(', ') + ' };')();
+yes('the plugin declares its keys', KEY_DECLS !== '');
+const KEY = new Function('T', keyPrelude('') + 'return { ' +
+  (KEY_DECLS.match(/(?:const|let) \w+/g) || []).map(function (d) { d = d.replace(/^(?:const|let) /, ''); return d + ': ' + d; }).join(', ') + ' };')({});
+const LOOK = new Function(actionPieces.bindings + 'return LOOK_ACTIONS;')();
 
-const Y = KEY.FRIEND_KEY, P = KEY.PARTY_KEY;
+const Y = LOOK.Friend, P = LOOK.Invite;
 yes('the plugin declares every key the handler reads', !!keys &&
     (keys.match(/\b(?:[A-Z]+_)*KEY\b|\bESC\b/g) || []).every(function (k) { return typeof KEY[k] === 'number'; }));
 const HEX = 'ff000004';
 
 function rig(opts) {
   opts = opts || {};
-  const w = { open: {}, lines: [], toggles: 0, shut: [], notes: [], logs: [], threw: [], handlers: {} };
+  const w = { open: {}, lines: [], opens: 0, notes: [], logs: [], threw: [], handlers: {} };
   (opts.menus || []).forEach(function (m) { w.open[m] = true; });
   const claims = Object.assign({}, opts.claims || {});
   const near = opts.near || {};
@@ -109,8 +95,7 @@ function rig(opts) {
   const T = {
     ready: true,
     js: function (s) {
-      if (s.indexOf('thornswoodParty.toggle') >= 0) { w.toggles++; return true; }
-      if (s.indexOf('thornswood') >= 0 && s.indexOf('.toggle') >= 0) { return true; }
+      if (/\.(?:toggle|open|openTab)\b/.test(s)) { w.opens++; return true; }
       new Function('window', s)(page);
       return true;
     },
@@ -122,30 +107,22 @@ function rig(opts) {
       catch (err) { w.threw.push(name + ': ' + err); return undefined; }
     };
   };
-  // The game's Quick Magic on P. openedBy names it when this same press put
-  // it up, which is what lets P through the menu check; shutFor is the shut.
-  const magic = {
-    openedBy: function () { return opts.magicByThisPress ? 'MagicMenu' : ''; },
-    shutFor: function (e) { w.shut.push(e.code); },
-    keyDown: function () { }
-  };
   const prelude =
+    actionPieces.bindings + actionPieces.press + '\n' +
     'let keysSeen = 0, sawAnyKey = true;\n' +
     menus + '\n' +
-    "const JOURNAL_MENU = 'Journal Menu';\n" +
     keyPrelude('') +
     'function rememberKey() { }\n' +
     'function wantTyping() { }\n' +
-    'function journalKeyDown() { }\n' +
-    'function journalKeyPressed() { }\n' +
-    'function moldPress() { return false; }\n' +
+    'function creationPress() { return false; }\n' +
+    'function moldPress() { return false; }\nfunction masterPress() { return false; }\n' +
     'function sleepPress() { return false; }\n' +
     'function repairPress() { return false; }\n' +
     'function furniturePress() { return false; }\n' +
     'function arrangePress() { return false; }\n' +
     'function deliverPress() { return false; }\n' +
     'function robPress() { return false; }\n' +
-    'function returnFromHallWalk() { return false; }\n' +
+    'function returnFromHallWalk() { return false; } function giveUpPress() { return false; }\n' +
     'function boxPress() { return false; }\n' +
     'function boardPress() { return false; }\n' +
     'function driverPress() { return false; }\n' +
@@ -159,16 +136,15 @@ function rig(opts) {
     // open here; test-3163-spoilage.js has what it does.
     'function preservePress() { return false; }\n' +
     'function maneuverKeyPressed() { }\n' +
-    'function helpKeyPressed() { }\n' +
     'function commandKeyPressed() { }\n' +
-    'const statsOnSlash = { openedBy: function () { return ""; }, shutFor: function () { }, keyDown: function () { } };\n' +
     'function busyMenuOpen() { for (const n of KEYBOARD_MENUS) { if (sp.Ui.isMenuOpen(n)) { return n; } } return ""; }\n' +
-    'let lookingAt = ' + JSON.stringify(opts.looking || '') + ';\n' +
     'function nearList() { return near; }\n' +
+    'function anyClaim(){return Object.keys(claims).some(k=>claims[k]);}\n' +
+    'function busyMenuOpenNow(except){return KEYBOARD_MENUS.find(n=>n!==except&&sp.Ui.isMenuOpen(n))||"";}\n' +
     'function note(t) { notes.push(t); }\n' +
     lookVerb + partyPress;
-  new Function('sp', 'T', 'claims', 'say', 'guard', 'magicOnP', 'near', 'notes', prelude + keys)(
-    sp, T, claims, function (t) { w.logs.push(String(t)); }, guard, magic, near, w.notes);
+  new Function('sp', 'T', 'claims', 'say', 'guard', 'near', 'notes', 'lookingAt', prelude + keys)(
+    sp, T, claims, function (t) { w.logs.push(String(t)); }, guard, near, w.notes, opts.looking || '');
   w.press = function (c) {
     (w.handlers.buttonEvent || []).forEach(function (f) { f({ code: c, isDown: true, isUp: false }); });
   };
@@ -183,62 +159,40 @@ if (keys && menus && partyPress && lookVerb) {
     w.press(P);
     yes('K1 P on somebody not in your party sends the ask with their form id',
         w.lines.length === 1 && w.lines[0] === '/party ' + HEX);
-    yes('K1 and does not open the panel', w.toggles === 0);
-    yes('K1 and the Quick Magic the press opened is still shut', w.shut.length === 1 && w.shut[0] === P);
-    yes('K1 nothing threw', w.threw.length === 0);
+    yes('K1 and opens nothing', w.opens === 0);
+    yes('K1 nothing threw' + (w.threw[0] ? ' (' + w.threw[0] + ')' : ''), w.threw.length === 0);
   }
-  {
-    const w = rig({ looking: HEX, near: member });
+  [['K2 P on somebody already in your party', { looking: HEX, near: member }],
+   ['K3 P with nobody in front of you', { near: stranger }],
+   ['K4 P on somebody the near list does not carry', { looking: HEX, near: {} }],
+   ['K5 P while a panel has the keyboard', { looking: HEX, near: stranger, claims: { menu: true } }]].forEach(function (one) {
+    const w = rig(one[1]);
     w.press(P);
-    yes('K2 P on a party member opens the panel and asks nothing',
-        w.toggles === 1 && w.lines.length === 0 && w.shut.length === 1);
-  }
-  {
-    const w = rig({ near: stranger });
-    w.press(P);
-    yes('K3 P with nobody in front of you opens the panel', w.toggles === 1 && w.lines.length === 0);
-  }
-  {
-    const w = rig({ looking: HEX, near: {} });
-    w.press(P);
-    yes('K4 P on somebody the near list does not carry opens the panel', w.toggles === 1 && w.lines.length === 0);
-  }
-  {
-    const w = rig({ looking: HEX, near: stranger, claims: { party: true } });
-    w.press(P);
-    yes('K5 with the panel up, P closes it, even over somebody not in the party',
-        w.toggles === 1 && w.lines.length === 0);
-  }
-  {
-    const w = rig({ looking: HEX, near: stranger, menus: ['MagicMenu'], magicByThisPress: true });
-    w.press(P);
-    yes('K6 the magic menu this same press opened does not stop the ask, and is shut',
-        w.lines.length === 1 && w.lines[0] === '/party ' + HEX && w.shut.length === 1 &&
-        !w.logs.some(function (l) { return /MagicMenu is open/.test(l); }));
-  }
+    yes(one[0] + ' asks nothing and opens nothing', w.lines.length === 0 && w.opens === 0 && w.threw.length === 0);
+  });
   {
     const w = rig({ looking: HEX, near: stranger, menus: ['MagicMenu'] });
     w.press(P);
     yes('K7 a magic menu that was up before the press is the game\'s: nothing is sent or opened',
-        w.lines.length === 0 && w.toggles === 0);
+        w.lines.length === 0 && w.opens === 0);
   }
   ['InventoryMenu', 'RaceSex Menu', 'Dialogue Menu'].forEach(function (m) {
     const w = rig({ looking: HEX, near: stranger, menus: [m] });
     w.press(P);
-    yes('K8 over ' + m + ' P asks nothing and opens nothing', w.lines.length === 0 && w.toggles === 0);
+    yes('K8 over ' + m + ' P asks nothing and opens nothing', w.lines.length === 0 && w.opens === 0);
   });
   {
     const w = rig({ looking: HEX, near: stranger, claims: { chat: true } });
     w.press(P);
-    yes('K9 while the chat has the keyboard P is a letter', w.lines.length === 0 && w.toggles === 0);
+    yes('K9 while the chat has the keyboard P is a letter', w.lines.length === 0 && w.opens === 0);
   }
   {
     const w = rig({ looking: HEX, near: stranger });
     w.press(Y);
     yes('K10 Y on the same person still asks to be friends', w.lines.length === 1 && w.lines[0] === '/friend ' + HEX);
   }
-  yes('K11 the look prompt says Ask to party for one and Party menu for the other',
-      /keyRow\(PARTY_NAME, row\.y \? 'Party menu' : 'Ask to party', !!row\.y\)/.test(front));
+  yes('K11 the look prompt says Invite to party for a stranger and has no such row for somebody already in it',
+      /\(row\.y \? '' : keyRow\('Invite', LOOK_LABELS\.Invite, false\)\)/.test(front) && /Invite: 'Invite to party'/.test(front));
 }
 
 // ------------------------------------------------ the server's answers
@@ -254,7 +208,7 @@ function world() {
   const store = {};
   const said = [];
   const g = {};
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') {
@@ -270,7 +224,7 @@ function world() {
       store[id][key] = v;
     },
     lookupEspmRecordById: function () { return null; }
-  };
+  });
   function run(block) {
     new Function('require', 'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
       'guard', 'say', 'notify', 'Math', 'Number', 'String', 'Object', 'Array',
@@ -408,8 +362,8 @@ if (social && trade && branch) {
 
   // The help is a panel since #1633: its People topic, as a fresh install reads it.
   const people = helpTopic('people');
-  yes('W4 the help panel\'s People says P on somebody asks them to party',
-      !!people && /P asks them to party/.test(people) && people.indexOf('/party') === -1);
+  yes('W4 the help panel\'s People says P on somebody invites them to your party',
+      !!people && /P invite to your party/.test(people) && people.indexOf('/party') === -1);
 }
 
 // --------------------------------------------------- the panel and the pages
@@ -425,7 +379,7 @@ if (social && trade && branch) {
   yes('P2 Kick, Lead and Disband are drawn for the leader only',
       /!m\.me && iLead/.test(p) && /iLead \? '<button data-do="disband">Disband<\/button>'/.test(p));
   yes('P3 the panel says how many of them are here with you',
-      /data\.together/.test(p) && /of them are here with you/.test(p));
+      /With you: ' \+ data\.together/.test(p));
   yes('P4 the panel\'s own words never say /party', !/<div class="none">[^<]*\/party/.test(panel));
 
   const partyMd = read('docs', 'systems', 'party.md');

@@ -49,8 +49,7 @@ const end = start < 0 ? -1 : tool.indexOf('\ndef ', start + 1);
 const body = start < 0 ? '' : tool.slice(start, end < 0 ? undefined : end);
 yes('B3 thornswood_records writes ThornswoodRecipeInstrumentHorn: a horker tusk and a leather strip make the horn at the woodworking bench',
     /cobj\(RECIPE_HORN, 'ThornswoodRecipeInstrumentHorn', \[\(HORKER_TUSK, 1\), \(LEATHER_STRIPS, 1\)\],\s*HORN, WOODWORKING_KEYWORD\)/.test(body));
-yes('B4 the plugin\'s description names it with the instruments',
-    tool.indexOf("(r'COBJ ThornswoodRecipeInstrument(Flute|Lute|Drum|Horn)$', 'own', 'instruments')") >= 0);
+yes('B4 the plugin\'s description names it with the recipes', /^    \('COBJ', 'recipes'\),$/m.test(tool));
 
 // ------------------------------------------------------------------ E
 const emotes = fs.readFileSync(path.join(ROOT, 'game', 'plugins', 'thornswood-emotes.js'), 'utf8');

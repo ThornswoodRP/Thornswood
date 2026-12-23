@@ -239,10 +239,26 @@ for (const s of uiSends.concat(pageSends)) {
   if (!byChannel.has(s.channel)) byChannel.set(s.channel, []);
   byChannel.get(s.channel).push(s);
 }
+// The engine's OwnerPanelService receives these browser messages directly.
+// Every named channel must also have an explicit server handler while the
+// engine pin moves, and be declared by the client once its source is here.
+const panelRequests = ['ownerPanelSpellDamageQuery', 'ownerPanelSpellDamageSave',
+  'ownerPanelEquipmentQuery', 'ownerPanelEquipmentSave', 'ownerPanelCraftingQuery', 'ownerPanelCraftingSave'];
+const panelServer = fs.readFileSync(path.join(ROOT, 'game/gamemode/server-menu-engine.ts'), 'utf8');
+const panelPath = path.join(ROOT, 'engine/skymp/skymp5-client/src/services/mechanics/ownerPanelService.ts');
+const panelClient = fs.existsSync(panelPath) ? fs.readFileSync(panelPath, 'utf8') : '';
 for (const ch of Array.from(byChannel.keys()).sort()) {
   const where = byChannel.get(ch);
   const first = where[0];
   const who = hearers.get(ch);
+  if (panelRequests.includes(ch)) {
+    yes('C. ' + ch + ' is registered on the gamemode', panelServer.includes("'" + ch + "'"));
+    if (panelClient) {
+      const requests = /const OWNER_PANEL_REQUESTS\s*=\s*\[([\s\S]*?)\]/.exec(panelClient);
+      yes('C. ' + ch + ' is received by the engine client', !!requests && new RegExp('[\'"]' + ch + '[\'"]').test(requests[1]));
+    }
+    continue;
+  }
   yes('C. ' + ch + ' (' + where.length + ' send' + (where.length === 1 ? '' : 's') + ', first ' +
       first.file + ':' + first.line + ') is heard by ' + (who ? who.join(', ') : 'no plugin'), !!who);
 }

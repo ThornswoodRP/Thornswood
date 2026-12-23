@@ -9,7 +9,7 @@
 // Its functions, given before it loads any other module, so a module that
 // needs this one back finds them (a function is there from the top of its
 // file).
-module.exports = { creditsFacts, findPageVersion, pageSha256,
+module.exports = { creditsFacts, findPageVersion, pageBodyHtml, pageSha256,
   publicAssetBody, publicAssetVersion, publicDiscovery, publicPageBody,
   singlePageHeading, versionAssets };
 
@@ -18,6 +18,7 @@ const path   = require('path');
 const crypto = require('crypto');
 const { PUBLIC } = require('./base');
 const { BLURB, escAttr, pageHtml, roadmapBoard } = require('./pages');
+const { knownBody, roadmapBody, writtenBody } = require('./written');
 const { DEPLOYED_BUILD, feedFile, readJsonQuiet } = require('./feed');
 const newsPictures = require('../public/news-pictures');
 function creditsFacts() {
@@ -37,8 +38,8 @@ const PUBLIC_ORIGIN = 'https://thornswood.net';
    h1 on, every heading goes down one level. The written pages use # for
    their title and for their top sections, and this used to turn each later
    h1 into an h2 and leave the h2 and h3 under it where they were, so a
-   section's own parts became its siblings. home.js's show() does the same
-   for a page drawn after load. A page with no h1 is given its title. */
+   section's own parts became its siblings. A page with no h1 is given its
+   title. */
 function singlePageHeading(body, title) {
   let h1s = 0;
   body = body.replace(/<(\/?)h([1-6])\b([^>]*)>/gi, (all, close, n, attrs) => {
@@ -48,62 +49,52 @@ function singlePageHeading(body, title) {
   });
   return h1s ? body : '<h1>' + escAttr(title) + '</h1>' + body;
 }
+/* A written page's body as it is shown, from its markdown: what its address
+   sends and what /api/page hands out are this one body. Known issues is laid
+   out from the bot's list itself, the same one its markdown is written from. */
+function pageBodyHtml(route, md) {
+  if (route === '/known') return knownBody(readLists());
+  return writtenBody(route, singlePageHeading(pageHtml(md), BLURB[route][0]));
+}
 function publicPageBody(route) {
   const b = BLURB[route];
-  let body = '<h1>' + escAttr(b[0]) + '</h1><p>' + escAttr(b[1]) + '</p>';
+  let body = '<h1>' + escAttr(b[0]) + '</h1>';
   if (route === '/news') {
     const feed = publicJson(NEWS, {news:[]});
     const news = (Array.isArray(feed.news) ? feed.news : []).slice(0, 60);
     if (feed.launcher) body += '<p>Launcher <b>' + escAttr(feed.launcher) + '</b> is current.</p>';
+    body += '<div id="newsAll">';
     for (const n of news) {
       const details = Array.isArray(n.details) ? n.details : (n.details ? [n.details] : []);
-      body += '<article class="rel"><div class="when">' + escAttr(n.date || '') + '</div><h2>' +
+      body += '<article class="rel"><div class="when">' + escAttr(n.date || '') + '</div><div><h2>' +
         escAttr(n.title || '') + '</h2>' + (n.body ? '<p>' + escAttr(n.body) + '</p>' : '') +
         (details.length ? '<ul>' + details.map(d => '<li>' + escAttr(d) + '</li>').join('') + '</ul>' : '') +
-        newsPictures.html(n.image) + '</article>';
+        newsPictures.html(n.image) + '</div></article>';
     }
     if (!news.length) body += '<p>No release notes are available yet.</p>';
+    body += '</div>';
   } else if (route === '/roadmap') {
     // Same roadmap as /api/roadmap, built from the issue board (#3140).
-    const rm = roadmapBoard(readLists());
-    if (rm.intro) body += pageHtml(rm.intro).replace(/<h1\b/g, '<h2').replace(/<\/h1>/g, '</h2>');
-    let count = 0;
-    for (const section of (rm.sections || [])) {
-      // Every lane the bot wrote is drawn, in its order, none filtered by
-      // name (#2560); the bot writes no Done lane since 26 Oct.
-      if (!(section.rows || []).length) continue;
-      body += '<section class="lane"><h2>' + escAttr(section.name || '') + '</h2><ul>';
-      for (const row of section.rows) {
-        const text = (section.columns || []).map(col => (row.cells || {})[col.id]).filter(Boolean).join(' · ');
-        body += '<li>' + escAttr(text) + '</li>'; count++;
-      }
-      body += '</ul></section>';
-    }
-    if (rm.unread) body += '<p>The roadmap could not be read from the issue board just now. Try again in a few minutes.</p>';
-    else if (!count) body += '<p>No upcoming work is listed here yet. See <a href="/known">known issues</a> for current limits.</p>';
-    if (rm.at) body += '<p><em>Read from the issue board ' + escAttr(rm.at) + '.</em></p>';
+    body = roadmapBody(roadmapBoard(readLists()));
   } else if (route === '/gallery') {
     const shots = publicJson(GALLERY, []);
     const approved = (Array.isArray(shots) ? shots : []).slice(0, 24);
-    body += '<p>Only pictures approved by staff appear here. <a href="/privacy">How submissions are used</a>.</p><div class="gallery">';
+    body += '<div class="shots">';
     for (const g of approved) {
       if (!/^\/shot\/[^?#]+$/.test(g.url || '')) continue;
       const alt = g.alt || 'Skyrim scene shared by ' + (g.by || 'the Thornswood community');
       const media = /\.(mp4|webm)$/i.test(g.name || '')
         ? '<video controls preload="metadata" aria-label="' + escAttr(alt) + '"><source src="' + escAttr(g.url) + '"></video>'
         : '<img src="' + escAttr(g.url) + '"' +
-          (g.srcset ? ' srcset="' + escAttr(g.srcset) + '" sizes="(max-width: 620px) calc(100vw - 48px), 34vw"' : '') +
+          (g.srcset ? ' srcset="' + escAttr(g.srcset) + '" sizes="(max-width: 560px) calc(100vw - 38px), 320px"' : '') +
           ' alt="' + escAttr(alt) + '" loading="lazy">';
-      body += '<figure class="shot-card"><div class="shot">' + media + '</div><figcaption>' + escAttr(g.by || 'Thornswood community') + '</figcaption></figure>';
+      body += '<figure class="shot"><div class="pic">' + media + '</div><figcaption class="cap"><span class="grow">' +
+        (g.alt ? '<b>' + escAttr(g.alt) + '</b>' : '') + 'By ' + escAttr(g.by || 'the Thornswood community') + '</span></figcaption></figure>';
     }
     body += '</div>';
-    if (!approved.length) body += '<p>No approved pictures are available yet.</p>';
+    if (!approved.length) body += '<p class="dim">No pictures yet.</p>';
   } else if (route === '/report') {
-    body += '<p>Reports are private. Your Discord name is optional for game faults and ideas. ' +
-      'A report about a person requires Discord sign-in.</p>' +
-      '<p>Do not include passwords, access tokens, payment details, or unrelated personal information. ' +
-      '<a href="/privacy">Read how reports are stored and used</a>.</p>' +
-      '<p>The report form needs JavaScript. You can also ask for help in the Discord linked above.</p>';
+    body += '<noscript><p>The report form needs JavaScript. You can also ask for help in the Discord linked below.</p></noscript>';
   }
   return body;
 }
@@ -185,8 +176,6 @@ function publicDiscovery(html, route) {
       {'@type':'ListItem', position:1, name:'Thornswood', item:PUBLIC_ORIGIN+'/'},
       {'@type':'ListItem', position:2, name:blurb[0], item:canonical}
     ]});
-    html = html.replace('<main id="main" tabindex="-1">', () => '<main id="main" tabindex="-1"><nav class="wrap breadcrumbs" aria-label="Breadcrumb">' +
-      '<ol><li><a href="/">Thornswood</a></li><li aria-current="page">' + escAttr(blurb[0]) + '</li></ol></nav>');
   }
   // Escape the HTML script terminator even if metadata becomes editable later.
   const ld = JSON.stringify({'@context':'https://schema.org', '@graph':graph}).replace(/</g, '\\u003c');
@@ -242,7 +231,8 @@ const PAGES = {
   '/sessions':    'sessions',
   '/inbox':       'inbox',
   '/economy':     'economy',
-  '/ledger':      'ledger'
+  '/ledger':      'ledger',
+  '/live':        'live'
 };
 
 Object.assign(module.exports, { PAGES, PUBLIC_ORIGIN });

@@ -1,7 +1,7 @@
 // ==== thornswood staff crafting ====
 /*
   STAFF CRAFTING TOOLS, ON THE OFFICE PAGE OF K (#3167). Patrick, 22 Oct
-  2026, on his report page: in game, on the K panel's Office page, and not
+  2026, on his report page: in game, on the Esc menu's Office tab, and not
   commands. Three tools, for one person in the world that the staff member
   picks on the card:
 
@@ -48,6 +48,7 @@
     raise <profile> <key>                one rank up in that class, half or school
     recipe <profile> <words>             what the gate says about owned recipes and kept smelts making that
     recipes <profile>                    hand their game the gate's list now
+    items <profile> <name or id>         search the item catalogue
     give <profile> <n> <item> | <why>    give back n of an item, with the reason
 */
 (function () {
@@ -56,7 +57,7 @@
   var PEOPLE_MAX = 40;          // people the card offers to pick from
   var CHECK_MAX = 8;            // recipe rows one check lists
   var ASK_MOST = 60;            // characters of a recipe check kept
-  var GIVE_MOST = 1000;         // the most of one thing given back in one press
+  var GIVE_MOST = 100000;       // the most of one thing given back in one press, the staff block's own cap
   var WHY_MOST = 200;           // characters of a reason kept in the log
 
   // On globalThis, so a hot reload keeps who each staff member picked and
@@ -180,7 +181,7 @@
   }
 
   // ------------------------------------------------------------- the card --
-  /** The Office page's crafting card for this staff member, or null when the tools are not running. */
+  /** The Office tab's crafting card for this staff member, or null when the tools are not running. */
   function staffView(staffPid) {
     var pid = Number(staffPid) || 0;
     var r = rules();
@@ -192,15 +193,18 @@
       if (op) { people.push({ pid: op, name: nameOfActor(all[i]) }); }
     }
     people.sort(function (a, b) { return a.name < b.name ? -1 : (a.name > b.name ? 1 : a.pid - b.pid); });
-    var view = { people: people.slice(0, PEOPLE_MAX), them: null };
+    var policy=g.__thornswoodStaffPermissions;
+    var canProgression=!policy||policy.allows(pid,'progression','staff'),canItems=!policy||policy.allows(pid,'items','staff');
+    if(!canProgression&&!canItems)return null;
+    var view = { people: people.slice(0, PEOPLE_MAX), them: null, canProgression:canProgression,canItems:canItems };
     var picked = Number(state.picked[pid]) || 0;
     var actorId = picked ? actorOf(picked) : 0;
     if (!actorId) { return view; }
     var check = state.checks[pid];
     view.them = {
       pid: picked, name: nameOfActor(actorId), self: picked === pid,
-      ranks: ranksOf(r, actorId, r.C.stateOf(actorId)),
-      check: (check && check.pid === picked) ? checkOf(actorId, check.want) : null
+      ranks: canProgression?ranksOf(r, actorId, r.C.stateOf(actorId)):[],
+      check: (canProgression && check && check.pid === picked) ? checkOf(actorId, check.want) : null
     };
     return view;
   }
@@ -307,12 +311,17 @@
       if (!why) { tell(pid, 'Say why: what they lost, and how. It goes in the staff log. Nothing changed.'); return true; }
       var hit = (look && look.findThing) ? look.findThing(thing) : { why: 'The server has no item list right now.' };
       if (!hit.desc && look && look.byFormId) { hit = look.byFormId(thing) || hit; }
+      if(hit.desc&&look&&look.searchThings){var match=look.searchThings(hit.desc).find(function(row){return row.desc===hit.desc;});if(match)hit=match;}
       if (!hit.desc) { tell(pid, String(hit.why || 'Nothing is called that.') + ' Nothing changed.'); return true; }
+      var gifts = g.__thornswoodStaffGifts;
+      if (!gifts) { tell(pid, 'Giving is not running on this server right now. Nothing changed.'); return true; }
+      var waits = gifts.hold({ by: pid, byName: me, account: '', pid: whoPid, name: name, item: hit.name, desc: hit.desc, count: count, why: why, back: true });
+      if (waits) { tell(pid, waits); redraw(actorId); return true; }
       if (!addItem(them, hit.desc, count)) {
         tell(pid, hit.name + '\'s plugin is not in this load order, so there is nothing to give back.');
         return true;
       }
-      tell(whoPid, 'Staff gave you back ' + count + ' ' + hit.name + '.');
+      tell(whoPid, 'Staff gave you back ' + count + ' ' + hit.name + '. Reason: ' + why);
       tell(pid, 'Gave ' + name + ' back ' + count + ' ' + hit.name + '. They carry ' + carried(them, hit.desc) +
                 ' now. It is in the staff log.');
       st.record('craftgive', pid, me, whoPid, name, count + ' ' + hit.name + ': ' + why, 0,
@@ -321,7 +330,7 @@
       return true;
     }
 
-    tell(pid, 'The crafting card on the Office page of K picks somebody, raises a rank, checks a recipe and gives back. Nothing changed.');
+    tell(pid, 'The crafting card on the Office tab of the Esc menu picks somebody, raises a rank, checks a recipe and gives back. Nothing changed.');
     return true;
   }
 

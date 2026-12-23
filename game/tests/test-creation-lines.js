@@ -33,6 +33,7 @@
 // Read only.
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
@@ -66,6 +67,7 @@ const FNS = {
   tellOnce: fnOf('function tellOnce(actorId, step, text) {'),
   sendToHall: fnOf('function sendToHall(actorId) {'),
   beginAppearance: fnOf('function beginAppearance(actorId) {'),
+  startingProvisions: fnOf('function startingProvisions() {'),
   giveShift: fnOf('function giveShift(actorId) {'),
   addItemsAtomic: fnOf('function addItemsAtomic(actorId,goods) {'),
   mintedEntry: fnOf('function mintedEntry(entry) {'),
@@ -79,7 +81,8 @@ const NUMS = ['CHARGEN_TICK_MS', 'SETTLE_MS', 'NUDGE_MS', 'MOVED_ENOUGH_MS', 'MO
 const K = {};
 for (const n of NUMS) { K[n] = num(n); }
 const PROP = (/\nconst CHARGEN_PROPERTY = '([^']+)';/.exec(src) || [])[1] || null;
-const HALL_SRC = (/\nconst HALL = (\{[\s\S]*?\n\});/.exec(src) || [])[1] || null;
+// The cellar is chargen.json's hall, read through the CHARGEN table.
+const HALL_SRC = /\nconst HALL = CHARGEN\.hall;\n/.test(src) ? 'CHARGEN.hall' : null;
 let CHARGEN = null;
 {
   const m = /\nconst CHARGEN = (\{.*\});\n/.exec(src);
@@ -95,7 +98,7 @@ yes('the chargen tick, every step it calls, tellOnce and the constants are all i
     (missing.length ? ' (missing: ' + missing.join(', ') + ')' : ''), missing.length === 0);
 if (missing.length) { done(); } else {
 
-const HALL = new Function('return ' + HALL_SRC)();
+const HALL = CHARGEN.hall;
 const PASSAGES = CHARGEN.towns;
 const SHIFT = CHARGEN.shift;
 const TOWN_BY_KEY = {};
@@ -119,7 +122,7 @@ function server(opts) {
     // A record write that does not stick: 'drop' loses it, 'throw' throws.
     chargenWrite: 'ok',
   };
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return S.online.slice(); }
       const p = S.props[id] || {};
@@ -133,7 +136,7 @@ function server(opts) {
     },
     setRaceMenuOpen: function () { S.raceOpens.push(S.clock.now); },
     getDescFromId: function (id) { return (id >>> 0).toString(16) + ':Skyrim.esm'; },
-  };
+  });
   const FakeDate = { now: function () { return S.clock.now; } };
   const g = {
     __thornswoodSpoils: { GOLD: 0x0000000F },
@@ -202,9 +205,9 @@ function server(opts) {
 
 // Settle plus a margin, in ticks.
 const SETTLE_TICKS = Math.ceil(K.SETTLE_MS / TICK) + 4;
-const HALL_LINE = /Welcome to Thornswood\. (This is|You are going to) the creation hall/;
+const HALL_LINE = /Welcome to Thornswood\. (This is|You are going to) the creation cellar/;
 const CLOTHES_LINE = /plain clothes/;
-const PANEL_LINE = /Press K/;
+const PANEL_LINE = /starting panel did not open/;
 // The arrival line, Djinn's words since 17 October (test-arrival-line.js holds every town's).
 const INN_LINE = /^Welcome to [A-Z][A-Za-z ]+, Safe Travels\.$/;
 const BACK_LINE = /Welcome back to Thornswood/;
@@ -230,7 +233,7 @@ function clean(line) {
   yes('appearance: 200 more ticks (' + (200 * TICK / 1000) + ' s) and the hall line was said exactly once',
       S.to(ME, HALL_LINE).length === 1 && S.to(ME).length === 1);
   const l1 = S.to(ME)[0];
-  yes('it welcomes them and names the creation hall', !!l1 && /This is the creation hall/.test(l1.text));
+  yes('it welcomes them and names the creation cellar', !!l1 && /This is the creation cellar/.test(l1.text));
   yes('and the log line is still written beside it',
       S.logs.some(function (l) { return /-> appearance \(already in the hall\)/.test(l); }));
 
@@ -242,8 +245,8 @@ function clean(line) {
       Math.floor(400 * TICK / K.CHOOSE_REMIND_MS) + ' reminders) and the clothes line was said exactly once',
       S.to(ME, CLOTHES_LINE).length === 1 && S.to(ME).length === 2);
   const l2 = S.to(ME, CLOTHES_LINE)[0];
-  yes('it says what the town pick does, and not Press K, since the panel is on the screen',
-      !!l2 && /home town/.test(l2.text) && /where you will start/.test(l2.text) && !/\binn\b/.test(l2.text) && !PANEL_LINE.test(l2.text));
+  yes('it says the doors are where to start, and not that the panel failed, since the panel is on the screen',
+      !!l2 && /open the door/.test(l2.text) && /hold you want to start in/.test(l2.text) && !/\binn\b/.test(l2.text) && !PANEL_LINE.test(l2.text));
   yes('the shift was really handed over (the log says so)',
       S.logs.some(function (l) { return /shift: 2 handed over/.test(l); }));
   yes('and the choosing log line is still written',
@@ -302,7 +305,7 @@ function clean(line) {
   yes('somebody not in the hall when the stage opens is moved there',
       st.moved === true && (S.mp.get(ME, 'locationalData') || {}).cellOrWorldDesc === HALL.desc);
   yes('and told where they are going, exactly once in 200 ticks',
-      S.to(ME).length === 1 && /going to the creation hall/.test(S.to(ME)[0].text));
+      S.to(ME).length === 1 && /going to the creation cellar/.test(S.to(ME)[0].text));
   yes('that line is plain too', clean(S.to(ME)[0]));
 }
 
@@ -315,7 +318,7 @@ function clean(line) {
   S.face(ME, 'made');
   S.run(600);
   yes('the panel not opening: 600 ticks (' + Math.floor(600 * TICK / K.CHOOSE_REMIND_MS) +
-      ' reminders, each finding the panel still shut) and the Press K line said exactly once',
+      ' reminders, each finding the panel still shut) and the did-not-open line said exactly once',
       S.to(ME, PANEL_LINE).length === 1);
   const l = S.to(ME, PANEL_LINE)[0];
   yes('it is the clothes line, with how to open the panel', !!l && CLOTHES_LINE.test(l.text));

@@ -417,7 +417,6 @@ namespace Thornswood
         /// </summary>
         static readonly string[] WrittenInGame = {
             "Data\\Platform\\Plugins\\skymp5-client-settings.txt",
-            "Data\\Platform\\voice-port.txt",
             "Data\\Platform\\voice-status.txt",
             "Data\\Platform\\voice-ptt.txt",
             "Data\\Platform\\voice-muted.txt",
@@ -450,7 +449,7 @@ namespace Thornswood
             LastPlugin.File,
         };
 
-        /// <summary>Thornswood's by its name alone: NamedOurs, WrittenInGame, MadeInGame, or the client runtime.</summary>
+        /// <summary>Thornswood's by its name alone: NamedOurs, WrittenInGame, MadeInGame, a weapon's model (HandLoopList, #9742), or the client runtime.</summary>
         static bool OursByName(string rel)
         {
             if (NamedOurs(rel) || ClientFile(rel)) return true;
@@ -458,7 +457,7 @@ namespace Thornswood
                 if (rel.Equals(w, StringComparison.OrdinalIgnoreCase)) return true;
             foreach (string m in MadeInGame)
                 if (rel.Equals(m, StringComparison.OrdinalIgnoreCase)) return true;
-            return false;
+            return HandLoopList.Has(rel);
         }
 
         /// <summary>
@@ -492,8 +491,9 @@ namespace Thornswood
         /// What GeneratedBuild made in this folder (#1247): the behavior files
         /// Pandora makes and the BodySlide bodies. Patrick, 29 Sep: they are
         /// made in Thornswood's own folder, and the Steam copy stays the
-        /// person's own; 27 Oct (#3715): on each computer, by the launcher
-        /// (GeneratedHere), and no release carries them. One "file
+        /// person's own. From 27 Oct (#3715) every launcher built them; since
+        /// 14 Dec 2026 they are built only on the machine that ships, whose
+        /// release carries them (the packs, which Owned reads too). One "file
         /// &lt;sha256&gt; &lt;path&gt;" line per file, among lines that say
         /// what they were built from (Generated.cs, GeneratedRecord).
         /// </summary>

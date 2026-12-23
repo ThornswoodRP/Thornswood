@@ -1,225 +1,272 @@
 # Factions and businesses
 
-A book a group keeps together. It is a tab on J, beside the personal
-journals on [Journals](journal.md). It is not a page in those
-journals, and it does not count toward the 12.
+A group's own pages, in the Esc menu under the group's name. A business or
+a faction has its people, their roles, its prices, a coffer, a board, its
+events and a chat for when nobody is standing together.
 
-It is not the [Free Skyrim Trading Company](trading-company.md) and
-it is not a hold's [Merchant's Guild](merchants-guild.md). Those have
-their own purposes. The Merchant's Guild is the NPC traders and cannot
-be joined. This book is the group's prices,
-its people, and a place to talk when they are not standing together.
+It is not the [Free Skyrim Trading Company](trading-company.md) and it is
+not a hold's [Merchant's Guild](merchants-guild.md), which is the NPC
+traders and cannot be joined.
 
-The book is kept by the server for the group. It is not stored on one
-character. It survives a restart, and it is still there when the
-owner is away.
+The server keeps a group, not any one character. It survives a restart, and
+it is still there when the owner is away.
 
-## Who can see the tab
+## Who can see it
 
-The tab is not drawn at all unless one of these is true.
+The pages are there for a character in the group, and for whoever may start
+one: an account that holds Business Owner, a faction's Leader role or Dev.
+Nobody else is shown that the group exists (Patrick, 21 Dec 2026). Staff
+have every group on one page, Groups, under Staff.
 
-- The Discord account holds Business Owner, or a faction's Leader role.
-- This character has been invited into a faction or a business, and
-  has accepted.
-- The Discord account is staff.
+A person sees only the pages their role opens: Overview, People, Roles,
+Prices, Coffer, Board, Events and Chat.
+The [Trading Company](trading-company.md#its-pages) also has Hauls and
+Ships.
 
-Staff are the roles the server already uses for a staff seat: Owner,
-Gamemaster, Dev, Loremaster, Moderator.
-
-Anyone else never sees the tab. There is no empty page and no locked
-row.
+One business and one faction is the most a character is in at once (Patrick,
+21 Dec 2026). A character who was in more before then keeps them.
 
 ## Named factions
 
 There are sixteen factions, each with a Leader role in Discord (the
-faction's short name and "Leader", such as Companions Leader) and a
-member role the Leader gives from the faction panel in that faction's
-own seats channel, such as #companions-seats. The
-names live in `bot/factions.json`, and each one's place in 4E 205 is
-in `lore/factions.md`. Applying is Apply: Faction Leader in Discord.
-Accepting one gives that faction's Leader role, which is already
-there: the application does not make a new Discord role. A faction has
-one leader.
+faction's short name and "Leader", such as Companions Leader). The names
+live in `bot/factions.json`, and each one's place in 4E 205 is in
+`lore/factions.md`. Applying is Apply: Faction Leader in Discord. Accepting
+one gives that faction's Leader role, which is already there: the
+application does not make a new Discord role. A faction has one leader.
 No GM or staff member (Loremaster, Discord Moderator, or any other staff role) may hold an in-game RP role with faction leadership, such as a Jarl or a faction lead.
 A new faction comes only through that application, as Other, and gets
 its Leader role the same way.
+The Daedric Cults are waited for that way (Patrick, 13 December, issue
+8583): their Leader role is Daedric Cults Leader, the name the game's
+Daedric spell list reads, so their members learn that list
+([Magic](magic.md)) once the role is held.
 
-Each faction has one book, and it is its Leader's (#3317, Patrick, 22
-Oct). Whoever holds the faction's Leader role in Discord owns the
-book. When the role goes to somebody else, the book goes with it: the
-first time one of the new Leader's characters opens J, they are put in
-the book as its owner. The old Leader stays a member until the new one
-removes them. Staff do not hand a faction's book on; giving the role
-in Discord is how it moves. While two accounts hold the same Leader
-role, neither owns the book, as with a Jarl role two accounts hold.
+Each faction has one group, and it is its Leader's (#3317, Patrick, 22
+Oct). Whoever holds the faction's Leader role in Discord owns it. When the
+role goes to somebody else, the group and its coffer go with it: the first
+time one of the new Leader's characters is in the world, they own it. The
+old Leader stays a member until the new one removes them. Staff do not hand
+a faction on; giving the role in Discord is how it moves. While two
+accounts hold the same Leader role, neither owns it, as with a Jarl role
+two accounts hold.
 
-## Founding one
+## The faction's roles in Discord
 
-Business Owner may found one business, and name it. A second is
-refused. Founding is on the account, so another character on the
-same account does not get a second book. Any character on that
-account can open the book as its owner.
+People join and leave a faction in the game, and nowhere else (Patrick, 21
+Dec 2026). The bot sets the Discord roles from it:
 
-A faction's Leader may found that faction's book, and name it, once.
-A second book for the same faction is refused. Somebody who leads two
-factions may found one for each.
+- everybody in the faction holds its member role, such as Companions, which
+  opens the faction's channels;
+- a member whose role in the group holds Discord Officer has its Officer
+  role too, such as Companions Officer.
 
-On the tab: type the name, then New business or New faction. A Dev
-may found one business without holding Business Owner. A faction's
-book needs its Leader role, whoever founds it, Dev or staff included.
-Any other staff seat can found a business only when they also hold
-Business Owner. They do not need a role to open a book that already
-exists.
+Leaving, being removed or the faction being disbanded takes them away
+again. The role is the account's, so two characters of one account in one
+faction hold it together, and it goes when the last of them leaves. A role
+somebody was given before, who is not in the group, is left alone: the
+Leader takes them in, or staff take the role. The dev server sets no role.
+A business has no role in Discord.
+
+## Starting one
+
+New group is a page under Office. Business Owner may start one business,
+and name it. A second is refused. It is the account's, so another character
+on the same account does not get a second, and any character on that account
+opens it as its owner. A Dev may start one business without holding
+Business Owner.
+
+A faction's Leader may start that faction's group, and name it, once. It
+needs the Leader role, whoever starts it, Dev or staff included.
+
+## Overview
+
+The group's name, a short name, its motto and its logo: a letter or a sigil
+in the colours picked there. The owner also picks its hall, one of the
+buildings the owner holds, and who is taken in: by invite, anybody may ask,
+or closed. A role with Look sets all of it. Rename and Disband are the
+owner's; Disband asks first.
+
+A picture can stand in for the letter or the sigil. Send a picture says to
+send it in the Thornswood Discord with `/logo`, from the account the
+character is on. The bot cuts it to a square and puts it in #staff-updates,
+where staff press Approve or Refuse, and the page says which it is at. An
+approved one shows within five minutes, to the group only. Remove takes it
+off, and the letter or the sigil is back.
 
 ## Roles
 
-The founder is the owner inside the book. The owner makes the roles
-and sets what each role may do. A member cannot take the owner's
-permissions away.
+The owner makes the roles and says what each may do, on a table: a row for
+each role and a tick for each thing.
 
-| Permission | What it allows |
+A member whose role holds Roles reaches only as far as what they hold
+themselves. They can tick only what they hold, and they cannot change,
+rename, or move anyone onto or off a role that holds something they lack.
+What they cannot reach is greyed out.
+
+| Tick | What it allows |
 | --- | --- |
-| Read | The price list, the people, and the chat |
-| Prices | Add, change, and remove a price line |
-| Invite | Invite someone, and remove someone who is not the owner |
-| Roles | Make a role, rename it, and set its permissions |
-| Speak | Write in the group's chat |
+| Read | The prices, the people, the board and the chat |
+| Speak | Write in the chat |
+| Prices | Add, change and remove a price, and submit the list |
+| Invite | Invite somebody, and remove somebody who is not the owner |
+| Roles | Make a role, rename it, set its ticks and who is on it |
+| See coffer | The coffer's gold, its history and whether it is locked, from anywhere |
+| Take gold | Take gold out at the coffer, and pay somebody |
+| Storage | Lock and unlock the coffer's chest |
+| Board | Pin notes, and take any down |
+| Events | Put on an event for the group |
+| Look | The name, motto, logo and hall |
+| Discord Officer | Holds the faction's Officer role in Discord. A faction only |
 
-A person who just accepted is on a role called Member. Member starts
-with Read and Speak. The owner changes that on the tab: each role is
-a row, and each permission on it is a button that is lit while the
-role holds it. New role and Rename role are beside them. Prices,
-invites, and roles are the tab, and nothing in the book is typed into
-the chat.
+A person who has just joined is on the role Member, which starts with Read
+and Speak.
 
-The owner can rename the book. The owner can disband it. A member
-can leave.
-
-Staff have every permission on every book, including a book they were
-not invited to. Staff can rename, remove someone, disband, and hand a
-business to a character who is already a member. The cap of one
-business on an account holds here too: a business is not handed to a
-character whose account already owns another one. A faction's book is
-not handed on: it moves with its Leader role. Removing someone from
-the book does not take a Discord role off the account.
+Staff have every tick on every group but two: Take gold and Storage never
+come from a staff role. Staff can rename, remove somebody, disband, and
+hand a business to a character who is already a member and has no other
+business. A faction is not handed on: it moves with its Leader role.
 
 When somebody's account is deleted at their request, the game lets go of
-their characters at its next start (#2351): they leave every book, the
-lines they wrote in a book's chat go, and a business one of them owns
-is disbanded. Staff who are told the group wants to keep it hand it to
-another member first. A faction's book stays, with no owner, until
-whoever holds its Leader role next opens it.
+their characters at its next start (#2351): they leave every group, their
+notes, their lines in the chat and their names in a coffer's history go,
+and a business one of them owns is disbanded. Staff who are told the group
+wants to keep it hand it to another member first. A faction stays, with no
+owner, until whoever holds its Leader role next comes in.
 
-When the owner's Discord account no longer holds Business Owner (or the
-Dev role, for a business a Dev founded), the business is frozen until the
-role is back (#4305). The book, its members and its chat stay. Nobody can
-set or submit its prices, and the lists it left in the holds' boxes stop
-counting in what the traders charge, though they stay in the boxes. The
-book in J says it is frozen. Once the account holds the role again, its
-lists count again and its prices can be set as before. The game reads this
-from the same role list the site sends the door, so it follows the role
-within about half a minute, and a list the site did not send freezes
-nothing. Staff can still hand a frozen business to a member whose account
-holds the role.
-
-## The price list
-
-Each line is a name they type, a buy price, and a sell price. A blank
-buy means the group does not buy it. A blank sell means they do not
-sell it. A price is a whole number of gold. 0 is free.
-
-100 lines. A 101st is refused.
-
-The list does not move gold and it does not move items. A sale is
-still a [trade](trade.md), or coin handed over. The list is what they
-posted, so a customer can read it when they have been invited, and so
-the group can agree a price before anyone meets.
-
-Someone with the Prices permission can submit the list at a hold's
-drop box. The box is on [Property](property.md). The submission is a
-copy. The book stays in the journal. A later submission from the
-same book replaces the earlier one in that hold. The
-[Merchant's Guild](merchants-guild.md) of that hold averages the
-copies it has, and its traders buy and sell at that average. A book
-can be submitted to more than one hold. Each hold keeps its own copy.
+When the owner's Discord account no longer holds Business Owner (or the Dev
+role, for a business a Dev started), the business is frozen until the role
+is back (#4305). The group, its members and its chat stay, and its gold
+stays in its chest. Nobody can set or submit its prices, and the lists it
+left in the holds' boxes stop counting in what the traders charge, though
+they stay in the boxes. The Prices page says it is frozen. Once the account
+holds the role again, its lists count again. The game reads this from the
+same role list the site sends the door, so it follows the role within about
+half a minute, and a list the site did not send freezes nothing. Staff can
+still hand a frozen business to a member whose account holds the role.
 
 ## The people
 
-40 members, counting the owner. A 41st accept is refused.
+40 members, counting the owner. A 41st is refused.
 
-Each row is the character, their role, whether they are in the world,
-and the last time that character left the world. In the world, the
-row says they are here. Away, it says when they left. A character who
-has never left yet has no time on the row.
+Each row is the character, their role, and whether they are in the world,
+or when they last left it. A character who has never left yet has no time
+on the row.
 
-Online is the same fact a friend list already uses: they are in the
-world right now. Last played is new. It is a time, not a place.
+Invite somebody near you lists the people standing by, and asks the one you
+pick. The offer stands for 45 seconds and can be taken back. It comes up on
+their screen as a prompt, which names the group, with Accept and Refuse. Until they
+accept, they are not told anything else about it. When anybody may ask,
+every member can bring somebody in.
 
-You invite the character in front of you, or by name. Open J while
-looking at them, and the tab has Invite with their name on it. The
-name field beside it is for someone in the world who is not in front
-of you. The offer stands for 45 seconds. It comes up on their P
-prompt, which names the book, with Accept and Refuse. Until they
-accept, they do not see the tab.
+Leave is on your own row. The owner does not leave; they disband.
 
-Leave on the tab drops this character from that book.
+## The coffer
 
-A character may belong to more than one book. Founding is what the
-Discord role caps, not membership.
+Every group's bank is called the coffer. It is the gold in one chest in the
+world (Patrick, 21 Dec 2026). The owner picks which: standing at a chest
+they have claimed, or at one of the house's own chests in a building they
+hold, they press Make this the coffer. It is locked from then on, and it is
+the group's and no longer their own storage.
+
+Gold is paid in and taken out only while standing at the chest: with the
+buttons on the Coffer page, or by hand with the chest open. Anybody in the
+group may pay in. Taking out and Pay out, which pays wages to a member
+standing there, need Take gold. Everywhere else the page shows the balance
+and the history to whoever may see the coffer.
+
+It is a chest like any other. Somebody who picks its lock can take what is
+in it, and what is taken is gone from the balance. The history says how
+much gold went missing and when, and never who took it.
+
+The coffer goes with a faction to its new Leader. When a group is
+disbanded, or picks another chest, what is in the old one stays in it.
+
+## The board
+
+Notes for the group, up to 30: a title and what it says. Pinning needs
+Board. A note can also be on the board in the hall, where anybody can read
+it; that tick is on to begin with. Whoever pinned a note takes it down, and
+so does anybody with Board.
+
+A member with Board puts the hall's board up from the same page: they stand
+in the hall, where it should be, and press Put the hall board here. Pressed
+again elsewhere in the hall it moves, and Take the hall board down is beside
+it. E on it opens the notes marked for the hall, for anybody. It does not
+say whose board it is; only the notes do. It comes down when the group picks
+another hall, loses the building or is disbanded.
+
+## Events
+
+A role with Events puts on an event for the group, for everybody or for the
+group only. It goes to staff like any other event, and shows on the Events
+page once a Gamemaster or a Loremaster approves it. An event for the group
+only is not shown to anybody else. Its gold is the one's who puts it on: see
+[Events](events.md).
+
+## The price list
+
+Each line is a name they type, a buy price, and a sell price. A blank buy
+means the group does not buy it. A blank sell means they do not sell it. A
+price is a whole number of gold. 0 is free. 100 lines. A 101st is refused.
+
+The list does not move gold and it does not move items. A sale is still a
+[trade](trade.md), or coin handed over. The list is what they agreed before
+anyone meets.
+
+Someone with Prices who stands at a hold's notice board, which is its drop
+box, can submit the list there, from the board's panel or the Prices page.
+The box is on [Property](property.md). The submission is a copy. A later
+one from the same group replaces the earlier one in that hold, and a list
+can be submitted to more than one hold. The
+[Merchant's Guild](merchants-guild.md) of that hold averages the copies it
+has. Each trader buys and sells from their own purse, at that average: see
+[The trader's purse](merchants-guild.md#the-traders-purse).
 
 ## The chat
 
-Each book has a text channel on the same tab. It is how the group
-asks a question when they are not in the same place. It is out of
-character. A line is drawn in brackets, the same way `/ooc` is, and
-it does not happen in the world.
+It is how the group asks a question when they are not in the same place. It
+is out of character. A line is drawn in the chat box in brackets with the
+group's name, the same way `/ooc` is, and on the group's Chat page. It does
+not float above a head and it does not use the local distances on
+[Text chat](chat.md): everybody in the group who is in the world can read
+it, wherever they are. It is not voice.
 
-It does not float above a head. It does not use the local distances
-on [Text chat](chat.md). Everyone in the group who is in the world
-can read it, wherever they are standing. It is not voice.
+A line longer than 300 characters is cut to 300. The last 50 lines are
+kept, and they survive a restart. Speak is for writing, Read for seeing.
 
-The box on the tab is the only way in. A line typed into the world
-chat never lands here.
-
-A line longer than 300 characters is cut to 300. The last 50 lines
-are kept, and they survive a restart, so a question is still there
-when someone comes back.
-
-Speak is the permission. Read is the permission for seeing them.
-Staff can read and speak in every book's chat.
-
-A personal text mute, on [Voice](voice.md), hides that person's lines
-here too, for you only. A staff silence stops them writing here at
-all, for everybody.
+A personal text mute, on [Voice](voice.md), hides that person's lines here
+too, for you only. A staff silence stops them writing here at all, for
+everybody.
 
 ## Where this is
 
-The tab, the price list, the group role, and the group chat are in
-the server. Everything in the book is done on J: founding, the price
-lines, the chat, inviting the person in front of you or by name,
-setting a role's permissions, renaming a role, removing someone,
-leaving, renaming and disbanding. The invite reads as one on the P
-prompt (#1591). The panel sends the server a line for each button;
-nobody is told to type it, and no help names it (#1630). The book is
-kept for the group and survives a restart. The time a character last
-left is kept too. J draws the tab only for
-a Discord account that holds Business Owner or a faction's Leader
-role, for a character who has accepted an invite, and for staff.
+All of it is in the server, and every step is a button on the pages. The
+group itself is the books block (`game/gamemode/groups.ts`), kept in
+`private\books.json` with what Discord was last told of each faction. The
+coffer, the board and the pages every kind of group shares are the office
+block (`game/gamemode/office.ts`), kept in `private\office.json`; a coffer's
+balance is read off the chest and kept nowhere. What E on a hall's board
+opens is `game/ui/thornswood-hallboard.js`. The pages are
+`game/ui/thornswood-menu-group.js` and `thornswood-menu-business.js`, and
+each button sends one `/group-v1` line, which nobody types and no help
+names (#1630).
 
-Someone with the Prices permission stands at that hold's notice
-board, which is the drop box, and submits a copy of the list. The book stays in the journal. A later
-submission from the same book replaces the earlier one in that hold.
-Each hold keeps its own copy. The average of those copies is what
-that hold's traders would charge. Each trader buys and sells from
-their own purse, so they buy only as much as their gold covers: see
-[The trader's purse](merchants-guild.md#the-traders-purse) on the
-Merchant's Guild page.
+The server asks the site to set a faction's member and Officer roles
+(`/api/faction`) after every change, and again with each new list for any
+the site could not set. The Leader role goes the other way, from Discord to
+the game.
 
 Staff seats read Owner, Gamemaster, Dev, Loremaster, and Moderator
 off the Discord account. Business Owner and the faction Leader roles
 are read the same way; the site sends each Leader role with the
 profiles of the account that holds it (`factionLeaderProfiles`), and
-leaves out a Leader role two accounts hold. A Dev may found one
+leaves out a Leader role two accounts hold. It also sends, for each
+faction, the profiles of every account that holds its member, Officer or
+Leader role (`factionProfiles`, #8110): a faction is a role that has a
+Leader role of the same name. The game reads it for the Legends only a
+faction may fight for and the base the winner keeps
+([A faction's Legend](dungeon-loot.md#a-factions-legend)). A Dev may found one
 business. Any other staff seat founds a business only when the
 account also holds Business Owner. One business is capped on the
 account, and one book on each faction.

@@ -88,8 +88,8 @@
  "counts": {
   "ACTI remade": 1,
   "BOOK gone before #2553": 15,
-  "CELL Bethesda's": 10,
-  "CELL dropped": 91,
+  "CELL Bethesda's": 17,
+  "CELL dropped": 84,
   "COBJ remade": 6,
   "CONT dropped": 1,
   "FLOR remade": 1,
@@ -1446,11 +1446,12 @@
    "formId": "1678c:Skyrim.esm",
    "type": "CELL",
    "editorId": "WindhelmWhitePhial",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "a station Thornswood places stands in it (game/data/station-sites.json), so it stays, written by the tool from the winning master's own record",
    "dataSha256": [
     "69375b69ab43b346f329060859fa4bdb8cedbe50aa356e9ff92d05ac01f8efad"
-   ]
+   ],
+   "bethesdaSha256": "ac2cc572012f4672afa4df112d6016f6cc82e1012cdcc424a523f1ff7c6a80d0"
   },
   {
    "formId": "c6dff:Skyrim.esm",
@@ -1998,11 +1999,12 @@
    "formId": "165a3:Skyrim.esm",
    "type": "CELL",
    "editorId": "WhiterunDragonsreach",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "a station Thornswood places stands in it (game/data/station-sites.json), so it stays, written by the tool from the winning master's own record",
    "dataSha256": [
     "fc25817672349cee0698f6478a405a8cc4f1878e41a08331df10014353557d1c"
-   ]
+   ],
+   "bethesdaSha256": "561acb1a90f9f64b7ddd2f2531f046c32883fde10a8902fb694ba36d2e374367"
   },
   {
    "formId": "10d982:Skyrim.esm",
@@ -2035,11 +2037,12 @@
    "formId": "4401b:Skyrim.esm",
    "type": "CELL",
    "editorId": "DruadachRedoubt01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "a station Thornswood places stands in it (game/data/station-sites.json), so it stays, written by the tool from the winning master's own record",
    "dataSha256": [
     "b1b8fcca54ee4937307dca33161e0fab7b7637df0fce09f1a0bc9811d46d509e"
-   ]
+   ],
+   "bethesdaSha256": "cbd816dc4f0b7f329eae31c106490414f64521f2185ce06bf101c654296de82c"
   },
   {
    "formId": "83f7e:Skyrim.esm",
@@ -2520,11 +2523,12 @@
    "formId": "16bd2:Skyrim.esm",
    "type": "CELL",
    "editorId": "RiftenMistveilKeep",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "a station Thornswood places stands in it (game/data/station-sites.json), so it stays, written by the tool from the winning master's own record",
    "dataSha256": [
     "27b603addd9909352c51080690bf68fc373359fbdaf1016bdc0c5b9c7f84b074"
-   ]
+   ],
+   "bethesdaSha256": "2a9fd2e323b49e049d738c02b6eec6722e29f2efc693fc1ea04d20634c9331ce"
   },
   {
    "formId": "10d84c:Skyrim.esm",
@@ -3414,11 +3418,12 @@
    "formId": "9781:Skyrim.esm",
    "type": "CELL",
    "editorId": "IvarsteadExterior04",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "an authored village coach driver stands in it (game/data/village-drivers.json), so it stays, written by the tool from the winning master's own record",
    "dataSha256": [
     "48cc10701bc8701e7f6e95f28f8be22f81fe23d57b36d8c201588627f691f2ae"
-   ]
+   ],
+   "bethesdaSha256": "9e4f93921e83049144bff4b58e9a371e0be2326112a73eb4912df661777dad78"
   },
   {
    "formId": "6bb5:Thornswood-Content.esp",
@@ -3436,11 +3441,12 @@
    "formId": "96bc:Skyrim.esm",
    "type": "CELL",
    "editorId": "DarkwaterCrossingExterior01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "an authored village coach driver stands in it (game/data/village-drivers.json), so it stays, written by the tool from the winning master's own record",
    "dataSha256": [
     "d0cd9fa5917cca42503baf791ff8a55d042480882875d97e6d2288255d5a98b0"
-   ]
+   ],
+   "bethesdaSha256": "a2b0bebaa4f230353145dcfeba892a653b64b70770ab89bfc8008125208d91f8"
   },
   {
    "formId": "10d3d3:Skyrim.esm",
@@ -3523,11 +3529,12 @@
    "formId": "95e6:Skyrim.esm",
    "type": "CELL",
    "editorId": "MixwaterMillExterior",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "an authored village coach driver stands in it (game/data/village-drivers.json), so it stays, written by the tool from the winning master's own record",
    "dataSha256": [
     "588c74d33443df61bce2b874e4866b59f40e9545b5476f3a82a8d62c4bbb23e3"
-   ]
+   ],
+   "bethesdaSha256": "038c95a02907f58426e52d06470ba77c1316a329eb6d16116956705c94ed42cf"
   },
   {
    "formId": "20823:Thornswood-Content.esp",

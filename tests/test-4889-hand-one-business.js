@@ -71,13 +71,14 @@ function make(dir, clock) {
   vm.createContext(box);
   const parseNumber = require('./fixtures/character-number-source')(src);
   vm.runInContext(parseNumber + '\n' + block + '\nthis.api = thornswoodBooks(env);', box, { filename: 'books.js' });
-  return box.api;
+  return require('./fixtures/books-driver')(box.api);
 }
 function parts(line) { return line.trim().split(/\s+/); }
 
 if (block) {
   const clock = { t: 1700000000000 };
-  const api = make(fs.mkdtempSync(path.join(os.tmpdir(), 'tw-4889-')), clock);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-4889-'));
+  let api = make(dir, clock);
   const say = function (pid, line) { return api.command({ actorId: 50 + pid, profileId: pid, parts: parts(line) }); };
   const bookNamed = function (name) { return api.books().filter(function (b) { return b.name === name; })[0]; };
 
@@ -85,7 +86,12 @@ if (block) {
   yes('Bjorn founds The Hive', say(4, '/book new business The Hive') === 'Founded The Hive.');
   const bee = bookNamed('The Bee');
   say(1, '/book invite ' + bee.id + ' 4');
-  yes('Bjorn joins The Bee', api.accept(4, 'Bjorn').ok === true);
+  yes('Bjorn, in a business of his own, does not join a second', /in a business already/.test(api.accept(4, 'Bjorn').text));
+  // Somebody in two from before that rule (21 Dec 2026) is still in both.
+  const saved = JSON.parse(fs.readFileSync(path.join(dir, 'books.json'), 'utf8'));
+  saved.books.filter(function (b) { return b.id === bee.id; })[0].members.push({ pid: 4, name: 'Bjorn', role: 'Member' });
+  fs.writeFileSync(path.join(dir, 'books.json'), JSON.stringify(saved));
+  api = make(dir, clock);
   say(1, '/book invite ' + bee.id + ' 5');
   yes('Asa, on Ada\'s account, joins The Bee', api.accept(5, 'Asa').ok === true);
 

@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict');
 const {createQuestFishingSources}=require('../../game/quest-fishing-sources');
 const rows=require('../../game/data/merchant-scarce-fishing.json').sources;
+const standInEngine = require('../../tests/stand-in-engine');
 const copy=v=>JSON.parse(JSON.stringify(v));
 function fixture() {
  const ids=new Map(),descs=new Map(),records=new Map(),objects=new Map();let next=1000;
@@ -14,14 +15,16 @@ function fixture() {
   objects.set(ref,{baseDesc:row.base,isDisabled:false,locationalData:{cellOrWorldDesc:row.world,pos:row.position.slice()}});
  }
  objects.set(10,{locationalData:{cellOrWorldDesc:rows[0].world,pos:rows[0].position.slice()}});
- const mp={getIdFromDesc:id,getDescFromId:n=>descs.get(n),lookupEspmRecordById:n=>records.get(n),
-  get:(n,key)=>objects.get(n)?.[key]};
+ const mp=standInEngine({getIdFromDesc:id,getDescFromId:n=>descs.get(n),lookupEspmRecordById:n=>records.get(n),
+  get:(n,key)=>objects.get(n)?.[key]});
  return {mp,id,records,objects};
 }
 {
  const w=fixture(),sources=createQuestFishingSources(w.mp,rows),ref=w.id(rows[0].reference);
  assert.equal(sources.contains(rows[0].reference),true);assert.equal(sources.contains('other:Skyrim.esm'),false);
  assert.equal(sources.verify(10,ref),true);
+ assert.deepEqual(sources.locations()[0],{reference:rows[0].reference,cell:rows[0].world,position:rows[0].position});
+ const shown=sources.locations();shown[0].position[0]+=100;assert.deepEqual(sources.locations()[0].position,rows[0].position);
  for(const defect of ['disabled','deleted','base','world','position','actor-world','reach','missing','mapping']) {
   const f=fixture(),checked=createQuestFishingSources(f.mp,rows),n=f.id(rows[0].reference),source=f.objects.get(n),actor=f.objects.get(10);
   if(defect==='disabled')source.isDisabled=true;
@@ -34,6 +37,7 @@ function fixture() {
   if(defect==='missing')f.objects.delete(n);
   if(defect==='mapping')f.records.get(n).toGlobalRecordId=()=>123;
   assert.equal(checked.verify(10,n),false,defect);
+  assert.equal(checked.locations().some(row=>row.reference===rows[0].reference),['actor-world','reach'].includes(defect),defect+' marker');
  }
 }
 for(const defect of ['header','disabled','item','world','duplicate','nan','missing-name']) {

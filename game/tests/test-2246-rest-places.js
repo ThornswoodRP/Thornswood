@@ -33,6 +33,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 function read() {
@@ -168,7 +169,7 @@ const FIRE_SPOTS = { reach: 300, inside: 90, items: {} };
 function needsRig() {
   const store = {};
   const g = {};
-  const fake = {
+  const fake = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -177,7 +178,7 @@ function needsRig() {
       return refs[id] ? refs[id][key] : undefined;
     },
     set: function (id, key, v) { if (key === 'thornswoodNeeds') { store[id] = JSON.parse(JSON.stringify(v)); } }
-  };
+  });
   const fn = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'idOf', 'FIRE_SPOTS', 'WORLDSPACES', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
   const timers = [];
@@ -192,7 +193,7 @@ function needsRig() {
 }
 
 function boot(needs) {
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -210,11 +211,11 @@ function boot(needs) {
       if (id === idOf(BROKEN)) { throw new Error('the engine could not read it'); }
       return RECORDS[id] || null;
     }
-  };
+  });
   const box = {
     console: { log: function () { logged.push([].slice.call(arguments).join(' ')); } },
     require: require, mp: mp, Date: FakeDate,
-    BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_NAME: BUILDING_NAME, WAY_OUT: {},
+    BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_CODE: {}, BUILDING_NAME: BUILDING_NAME, WAY_OUT: {},
     idOf: idOf, notify: function () { }, say: function () { },
     guard: function (n, f) { return f; },
     setInterval: function () { return 0; }, clearInterval: function () { },
@@ -497,17 +498,11 @@ function r1(v) { return Math.round(v * 10) / 10; }
 
 // ================================================ W. the words for them
 {
-  const skills = read('game', 'ui', 'thornswood-skills.js');
-  const page = /var REST_WORDS = (\{[\s\S]*?\});/.exec(skills);
-  let words = null;
-  try { words = new Function('return ' + page[1])(); } catch (e) { words = null; }
-  yes('W1 the Body page on K names both new kinds in words, not as a code',
-      !!words && /inn or temple/.test(words.common || '') && /inn or temple/.test(words.commonfire || '') &&
-      /fire/.test(words.commonfire || ''));
   const restSaid = /var REST_SAID = (\{[\s\S]*?\});/.exec(needsBlock);
   let said = null;
   try { said = new Function('return ' + restSaid[1])(); } catch (e) { said = null; }
-  yes('W1 and /needs says them the same way', !!said && said.common === words.common && said.commonfire === words.commonfire);
+  yes('W1 /needs names both new kinds in words, not as a code',
+      !!said && /inn or temple/.test(said.common || '') && /inn or temple/.test(said.commonfire || '') && /fire/.test(said.commonfire || ''));
   const ex = read('docs', 'systems', 'exhaustion.md');
   yes('W2 exhaustion.md says an inn or temple bed nobody holds is its own place, at 40 (35 on a bedroll, #8129), and why (#2246)',
       /inn or a temple nobody holds/.test(ex) && /#2246/.test(ex) && /\| An inn or temple nobody holds \| 40 \| 35 \|/.test(ex) &&
@@ -518,10 +513,7 @@ function r1(v) { return Math.round(v * 10) / 10; }
   yes('W2 property.md no longer says the inn or temple numbers wait on Patrick',
       !/until Patrick sets its own on #2246/.test(prop) && /inn\s+or\s+a\s+temple/.test(prop));
 
-  // The Body page says what logging out where you are would do, in the
-  // server's words, worked out from the same NEEDS.away row.
-  yes('W3 the Body page shows the server\'s words for a logout under Rest',
-      /v\.away \? ' ' \+ String\(v\.away\)/.test(skills));
+  // What logging out where you are would do, worked out from the same NEEDS.away row.
   yes('W3 an inn or temple bed: nothing runs down, and a night gives full rest and 15 back',
       needs.awayWords('common') === 'Log out now and nothing runs down while you are away. ' +
       'Away 24 minutes or more and rest is full and 15 goes back on hunger and thirst when you come back.');
@@ -535,9 +527,9 @@ function r1(v) { return Math.round(v * 10) / 10; }
   needs.settle(NEW);
   needs.resting(NEW, 'common');
   yes('W3 and the view the K panel reads carries them', needs.view(NEW).away === needs.awayWords('common'));
-  const help = read('game', 'ui', 'thornswood-help.js');
+  const help = require('../../tests/fixtures/help-topics.js')('living');
   yes('W4 the help panel\'s Living page says where to log out (#2246)',
-      /inn or temple bed/.test(help) && /log out/i.test(help) && /half/.test(help));
+      /Log out in a bed indoors and nothing runs down while you are away\./.test(help));
 }
 
 done();

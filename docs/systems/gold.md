@@ -1,8 +1,8 @@
 # Gold
 
 Coin enters the world as the 40, as a trader's 250, as the set
-reward on a scene quest, as the pay for [guild work](merchant-quest-catalogue.md#commission-pay), and as the coin in
-a dungeon chest or on a body. The 40 and the 250 happen once. The scene
+reward on a scene quest, as the pay for [guild work](merchant-quest-catalogue.md#commission-pay), as the coin in
+a dungeon chest or on a body, and as the little a Fisher's line brings up. The 40 and the 250 happen once. The scene
 reward is created each time that quest is finished, and the cooldown
 on the quest is what spaces it. Guild work's pay is created when the
 work is turned in, at the reward prices staff set, and a chest's or a
@@ -16,7 +16,10 @@ leaves.
 
 Every character is handed 40 gold, once, the first time they are in
 the world. That is enough for a meal and a bed on the first evening.
-It is not a wage, and it is not paid again on a later login.
+It is not a wage, and it is not paid again on a later login. An
+account is paid for as many characters as it has character slots, and
+a forgotten character still counts, so forgetting one and making the
+next does not pay again.
 
 The record is the base game's gold, form `0xF`.
 
@@ -58,18 +61,21 @@ Gold pays, when the system that asks for it exists:
 | The first purse | 40, once | The new character |
 | A guild trader's purse | 250, once | That trader, when they are first stood up |
 | A scene quest | The amount on that quest | The person who finished it. Created. Not the trader's purse |
-| A letter | 15, from the sender, plus a board fee of 20 | The 15 to the courier on delivery. The fee to the hold's ledger |
-| A notice | 20 | The hold's ledger |
-| A job, including a haul's posting fee | 30 | The hold's ledger |
-| A job's reward | Whatever was posted | The hold's ledger, then out to whoever took it on Pay the reward, or back to the poster when it comes down |
+| A letter | 15, from the sender, plus a board fee of 20 | The 15 to the courier on delivery. The fee is split between the court's coffer and gold removed from circulation |
+| A notice | 20 | The court's coffer and gold removed from circulation |
+| A job, including a haul's posting fee | 30 | The court's coffer and gold removed from circulation |
+| A job's reward | Whatever was posted | The hold's ledger, then out to whoever took it on Say it is done, or back to the poster when it comes down |
 | A haul's pay | Whatever was posted | The hold's ledger, then out to the hauler minus the company's tenth |
 | Rent | Whatever the steward set, every 7 real days | The steward, or the hold's drop box, as gold |
 | Guild work | Each good's count times its reward price | The person who turned it in. Created. Not the trader's purse |
 | A dungeon chest | What its place's tier pays | The person who opened it. Created |
 | A body | A little, and most give none | The person who looted it. Created |
-| A carriage | 10 to a stop in the same hold, 20 to another hold | The departure hold's drop box, as gold |
-| A ferry | 10, Solstheim's own ferry included | The departure hold's drop box, as gold |
-| The crossing to Solstheim, the Northern Maiden between Windhelm and Raven Rock | 40 | The departure hold's drop box, as gold |
+| A [Fisher's](classes/fisher.md) catch | 5 to 15 from a treasure chest on the line, 3 to 8 on one catch in five with Shimmering Pouch, 5 for a perfect catch with Secrets of the Deep. A spot gives five catches an hour | The Fisher. Created |
+| A carriage | 10 to a stop in the same hold, 20 to another hold | A third to each of the two courts' coffers. The rest leaves the world. A hold may set its own fares |
+| A ferry | 10, Solstheim's own ferry included | The same |
+| The crossing to Solstheim, the Northern Maiden between Windhelm and Raven Rock | 40 | The same |
+| A hold's sales tax | A share of a stall sale, or of what a guild trader pays, that the Jarl sets | The court's coffer. It comes out of what the seller is handed |
+| A hold's weekly tax | What the Jarl sets, for a claimed building or a farm plot | The hold's drop box takes it, and it goes on to the court's coffer |
 
 The rows that are not in the server yet are said at the bottom of the
 page they belong to. The amounts are the plan's amounts. The Merchant's
@@ -90,7 +96,9 @@ are first stood up, once. See [Merchant's Guild](merchants-guild.md).
 A trader who goes broke is not paid the 250 again. A scene quest
 creates the gold written on it, each time it is finished, and that
 gold does not come out of the 250. The quests and the amounts are
-on [Custom quests](quests.md). Fees destroy it from a pack
+on [Custom quests](quests.md). A quest staff write creates its gold the
+same way. An admin can put new gold in a trader's purse, or take some out
+of the world, on the Merchant's Guild page; each is in the trade log. Fees destroy it from a pack
 and count it on the hold's ledger. A payout, when one exists, creates
 it back into a pack and subtracts the same count from that ledger. The
 coin was already in the world. A payout is not a second mint.
@@ -126,7 +134,8 @@ the first time the server stands them up, and only then. A scene quest creates i
 gold is not taken from a trader's purse. Rank is not for sale. A weapon, armour or clothing in a chest or
 container in a claimed building loses 5% a day, written when the chest
 is next opened. See [Durability](durability.md). Notice fees, job fees, a job's reward, letter fees, and a haul's fee and pay are counted
-on the ledger. Carriage and ferry fares, and gold people put in the drop
+on the ledger. The courts' shares of fares and board fees, and their taxes, are
+real gold in the court's coffer (#9846). Gold people put in the drop
 box, rent among it, are real gold in the hold's drop box (#2298), which
 the hold's officers take out. The payouts are a
 letter's 15, to the courier on delivery or back to the sender when

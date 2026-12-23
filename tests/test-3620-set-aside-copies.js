@@ -22,6 +22,8 @@
     - a link is left as it is and said, and what it points at stays
     - each line names the copy and the day it was set aside, never what is
       in it
+    - that day is the one in the copy's own stamp at any hour in any time
+      zone: one set aside at 11:30 PM or 12:30 AM keeps its own day (#10020)
     - a folder with no server-settings.json (voice runs under it too) is
       never looked at
     - a real start under server-log.js deletes them before the program runs
@@ -67,22 +69,22 @@ try {
   const OLD = stamp(NOW - 31 * DAY), NEW = stamp(NOW - 29 * DAY);
   const R = path.join(scratch, 'server');
   const PV = path.join(R, 'private'), CF = path.join(R, 'world', 'changeForms');
-  const mine = JSON.stringify({ formDesc: 'ff000a01', profileId: 5001 });
+  const mine = JSON.stringify({ formDesc: 'a01', profileId: 5001 });
   function build() {
     fs.rmSync(R, { recursive: true, force: true });
     put(path.join(R, 'server-settings.json'), { privDir: 'private' });
-    put(path.join(CF, 'ff000a01.json'), mine);
+    put(path.join(CF, 'a01.json'), mine);
     put(path.join(PV, 'characters.json'), { who: { 5001: { name: 'Mine' } } });
     put(path.join(PV, 'books.json'), { books: [] });
     for (const s of [OLD, NEW]) {
-      put(path.join(R, 'world-before-' + s, 'changeForms', 'ff000a01.json'), mine);
-      put(path.join(R, 'world-before-restore-' + s, 'world', 'changeForms', 'ff000a01.json'), mine);
+      put(path.join(R, 'world-before-' + s, 'changeForms', 'a01.json'), mine);
+      put(path.join(R, 'world-before-restore-' + s, 'world', 'changeForms', 'a01.json'), mine);
       put(path.join(R, 'world-before-restore-' + s, 'private', 'characters.json'), { who: { 5001: {} } });
       put(path.join(PV, 'characters-before-' + s + '.json'), { who: { 5001: {} } });
       put(path.join(PV, 'books-before-' + s + '.json'), { books: [{ chat: [{ text: 'hello' }] }] });
       put(path.join(PV, 'dungeon-rewards-ledger.initialized-before-' + s), '');
-      put(path.join(CF, '_discarded-' + s, 'ff000a01.json'), mine);
-      put(path.join(CF, 'ff000a01.json.bak-' + s), mine);
+      put(path.join(CF, '_discarded-' + s, 'a01.json'), mine);
+      put(path.join(CF, 'a01.json.bak-' + s), mine);
     }
     // Names the rule does not fit.
     put(path.join(R, 'world-before-notastamp', 'x.json'), '{}');
@@ -93,17 +95,17 @@ try {
   const said = SL.ageAside(R, NOW);
   const gone = (p) => !there(p);
   yes('a wipe\'s world set aside 31 days ago goes, one 29 days ago stays',
-      gone(path.join(R, 'world-before-' + OLD)) && there(path.join(R, 'world-before-' + NEW, 'changeForms', 'ff000a01.json')));
+      gone(path.join(R, 'world-before-' + OLD)) && there(path.join(R, 'world-before-' + NEW, 'changeForms', 'a01.json')));
   yes('a restore\'s world and private the same', gone(path.join(R, 'world-before-restore-' + OLD)) && there(path.join(R, 'world-before-restore-' + NEW, 'private', 'characters.json')));
   yes('a wipe\'s registers and cards in private the same, book chat with them',
       gone(path.join(PV, 'characters-before-' + OLD + '.json')) && gone(path.join(PV, 'books-before-' + OLD + '.json')) &&
       there(path.join(PV, 'characters-before-' + NEW + '.json')) && there(path.join(PV, 'books-before-' + NEW + '.json')));
   yes('  and the mark the wipe set aside beside them',
       gone(path.join(PV, 'dungeon-rewards-ledger.initialized-before-' + OLD)) && there(path.join(PV, 'dungeon-rewards-ledger.initialized-before-' + NEW)));
-  yes('a character reset\'s _discarded folder the same', gone(path.join(CF, '_discarded-' + OLD)) && there(path.join(CF, '_discarded-' + NEW, 'ff000a01.json')));
-  yes('an appearance reset\'s copy the same', gone(path.join(CF, 'ff000a01.json.bak-' + OLD)) && there(path.join(CF, 'ff000a01.json.bak-' + NEW)));
+  yes('a character reset\'s _discarded folder the same', gone(path.join(CF, '_discarded-' + OLD)) && there(path.join(CF, '_discarded-' + NEW, 'a01.json')));
+  yes('an appearance reset\'s copy the same', gone(path.join(CF, 'a01.json.bak-' + OLD)) && there(path.join(CF, 'a01.json.bak-' + NEW)));
   yes('the live world and private are never touched',
-      there(path.join(CF, 'ff000a01.json')) && there(path.join(PV, 'characters.json')) && there(path.join(PV, 'books.json')) && there(path.join(PV, 'notes.json')));
+      there(path.join(CF, 'a01.json')) && there(path.join(PV, 'characters.json')) && there(path.join(PV, 'books.json')) && there(path.join(PV, 'notes.json')));
   yes('a name the rule does not fit stays, and a file where a folder belongs stays',
       there(path.join(R, 'world-before-notastamp', 'x.json')) && there(path.join(R, 'world-before-' + stamp(NOW - 35 * DAY))));
   const day = new Date(NOW - 31 * DAY);
@@ -115,6 +117,26 @@ try {
   // (3:00:10 PM is 150010), so the stamp comes out before the content is looked for.
   yes('  and never what is in it', !said.some((l) => /5001|Mine|hello/.test(l.split(OLD).join(''))));
   yes('a second pass finds nothing and says nothing', SL.ageAside(R, NOW).length === 0);
+  // The day comes from the stamp's own clock (#10020), so a copy set aside
+  // late in the evening or just after midnight keeps its own day wherever
+  // the server is and whatever the hour.
+  {
+    const TZ = process.env.TZ;
+    let same = true;
+    try {
+      for (const zone of ['America/Denver', 'Pacific/Pago_Pago', 'Asia/Tokyo', 'Pacific/Kiritimati', 'UTC']) {
+        process.env.TZ = zone;
+        for (const s of ['20261121-233000', '20261121-003000']) {
+          fs.rmSync(R, { recursive: true, force: true });
+          put(path.join(R, 'server-settings.json'), { privDir: 'private' });
+          put(path.join(R, 'world-before-' + s, 'changeForms', 'a01.json'), mine);
+          const l = SL.ageAside(R, new Date(2026, 11, 22, 20, 30, 0).getTime());
+          if (!(l.length === 1 && l[0].indexOf(', set aside 2026-11-21,') >= 0)) { same = false; console.log('  ' + zone + ' ' + s + ': ' + l.join(' | ')); }
+        }
+      }
+    } finally { if (TZ === undefined) delete process.env.TZ; else process.env.TZ = TZ; }
+    yes('the day said is the stamp\'s own day at 11:30 PM and 12:30 AM in five time zones', same);
+  }
   yes('a pass with a longer keep deletes nothing more', (build(), SL.ageAside(R, NOW, 60)).length === 0 && there(path.join(R, 'world-before-' + OLD)));
 
   // A link: left, said, and what it points at stays.

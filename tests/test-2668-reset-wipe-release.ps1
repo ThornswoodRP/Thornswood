@@ -19,8 +19,8 @@
 
     S  both scripts carry the one writer, and the wipe marks done exactly
        the release parts (game\gamemode.js PARTS) whose registers it moves,
-       which is every part but the merchants' and the saves (server-log.js's,
-       and mod-settings.json stays)
+       which is every part but the merchants' and the saves (the characters
+       themselves, which act only on a profile, #9567)
     R  a reset of one character (#4173): the list names the character it
        threw away by form id and no profile, and every other character stays, merges into a list waiting there with done cleared, goes
        in the server's privDir, and is not written when nobody was thrown
@@ -106,16 +106,19 @@ foreach ($a in $assign) { Set-Variable -Name ("$($a.Left)".TrimStart('$')) -Valu
 # The fresh merchant ledger's functions (29 Nov 2026), sent with the move.
 $fl = @($W.ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and "$($n.Left)" -eq '$FreshLedger' }, $true))
 $FreshLedgerText = if ($fl.Count -eq 1) { [string](& ([scriptblock]::Create($fl[0].Right.Extent.Text))) } else { '' }
-# Not 'merchants', the ledger a wipe keeps, nor 'saves' (server-log.js's),
-# since mod-settings.json stays too. Nor 'social' (#7835), whose records are
+# The request the site takes (#7498), sent with the move too.
+$wr = @($W.ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and "$($n.Left)" -eq '$WipeRequest' }, $true))
+$WipeRequestText = if ($wr.Count -eq 1) { [string](& ([scriptblock]::Create($wr[0].Right.Extent.Text))) } else { '' }
+# Not 'merchants', the ledger a wipe keeps, nor 'saves' (the characters
+# themselves, which act only on a profile, #9567). Nor 'social' (#7835), whose records are
 # on the characters in the world the wipe sets aside: it keeps no register
 # file, runs on the fresh world and finds nothing.
-$expect = @($parts | Where-Object { $_ -ne 'merchants' -and $_ -ne 'saves' -and $_ -ne 'restraints' -and $_ -ne 'social' })
+$expect = @($parts | Where-Object { $_ -ne 'merchants' -and $_ -ne 'saves' -and $_ -ne 'restraints' -and $_ -ne 'social' -and $_ -ne 'events' })
 Yes ('S5 the wipe marks done every part but the merchants'' and the saves (' + ($WipeDone -join ', ') + ')') (
     $WipeDone.Count -eq $expect.Count -and @($expect | Where-Object { $WipeDone -notcontains $_ }).Count -eq 0)
 $registers = @{ farms = @('farm-claims.json'); property = @('property.json', 'law.json', 'beds.json'); embassy = @('embassy.json')
                 dungeon = @('dungeon-rewards-ledger.json'); cargo = @('trade-cargo.json'); stalls = @('market-stalls.json'); carts = @('trade-carts.json')
-                books = @('books.json', 'last-left.json') }
+                books = @('books.json', 'last-left.json'); office = @('office.json'); courts = @('courts.json') }
 $all = $true
 foreach ($p in $WipeDone) {
     if (-not $registers.ContainsKey($p)) { $all = $false; Write-Host "      no register known for $p"; continue }
@@ -303,7 +306,7 @@ try {
         @(Get-ChildItem -LiteralPath (Join-Path $b8b 'world\changeForms') -Filter '*.json' -File).Count -eq 4)
 
     $r6 = Server 'reset-badform' '{}'
-    Put (Join-Path $r6 'world\changeForms\3.json') '{"formDesc":"ff000a0'
+    Put (Join-Path $r6 'world\changeForms\3.json') '{"formDesc":"a0'
     $x = RunBox $resetBody @('-Root', $r6, '-Character', 'a01')
     $l = ListOf (Join-Path $r6 'private\deleted-characters.json')
     Yes ('R12 a change form that will not parse is named and left where it is, and the others are still listed (' + ($x.out -join ' / ') + ')') (
@@ -336,6 +339,13 @@ try {
         $movesLit = Lit $Moves
         $wipeDoneLit = Lit $WipeDone
         $FreshLedger = $FreshLedgerText
+        # The site's request (#7498), into a data folder of the root's own,
+        # for a root whose settings say dev.
+        $WipeRequest = $WipeRequestText
+        $serverOfLit = (Lit @($root)) + ' = ' + (Lit @('dev'))
+        $data = Join-Path $root 'site-data'
+        [void][IO.Directory]::CreateDirectory($data)
+        $siteDataLit = Lit @($data)
         $stamp = $stamp
         return $ExecutionContext.InvokeCommand.ExpandString($move)
     }
@@ -367,6 +377,10 @@ try {
     Yes 'W6 the merchant ledger starts over in its place, and the mod menu choices stay where they were' (
         (Test-Path -LiteralPath (Join-Path $w1 'private\merchant-ledger.json')) -and (Test-Path -LiteralPath (Join-Path $w1 "private\merchant-ledger-before-$stamp.json")) -and
         (Test-Path -LiteralPath (Join-Path $w1 'private\mod-settings.json')))
+    $req = Join-Path $w1 "site-data\wipe-requests\dev-$stamp.json"
+    Yes ('W6a and leaves the site its request for the dev lists, after the list (' + (@($x.out | Where-Object { $_ -like 'WIPEREQ*' }) -join ' / ') + ')') (
+        @($x.out | Where-Object { $_ -eq ('WIPEREQ|' + $w1 + '|dev|' + $req) }).Count -eq 1 -and (Test-Path -LiteralPath $req) -and
+        ([array]::IndexOf(@($x.out | ForEach-Object { "$_" -replace '\|.*$', '' }), 'WIPEREQ') -gt [array]::IndexOf(@($x.out | ForEach-Object { "$_" -replace '\|.*$', '' }), 'RELEASE')))
     $lists.wipe = [IO.File]::ReadAllText($file)
 
     # A list the server took and had not finished (#4920) is set aside and
@@ -429,6 +443,8 @@ try {
             @($x.out | Where-Object { $_ -like 'FAILED*embassy.json*' }).Count -eq 1 -and
             @($x.out | Where-Object { $_ -like 'RELEASENOTE|*no release list, because the move did not finish' }).Count -eq 1 -and
             -not (Test-Path -LiteralPath (Join-Path $w4 'private\deleted-characters.json')))
+        Yes ('W9b and leaves the site no request, so the lists stay with the world that stays (' + (@($x.out | Where-Object { $_ -like 'WIPEREQ*' }) -join ' / ') + ')') (
+            @($x.out | Where-Object { $_ -like 'WIPEREQ*' }).Count -eq 0 -and -not (Test-Path -LiteralPath (Join-Path $w4 'site-data\wipe-requests')))
     } else { Write-Host 'SKIP  W9 a move that does not finish: it holds a file open with no sharing, and share modes are Windows''; off Windows an open file stops no move' }
 
     # ---- G: the gamemode reads what they wrote --------------------------------------
@@ -472,10 +488,10 @@ try {
             $G.resetFresh -and -not $G.resetFresh.unread -and (@($G.resetFresh.seen) -join ',') -eq 'True,False,False')
         Yes ('G2b a reset''s list with no profile has every part but the saves waiting on it, the saves being done already (' + (@($G.resetFresh.waiting) -join ', ') + ')') (
             $G.resetFresh -and (@($G.resetFresh.waiting) -join ',') -eq (@($others | Where-Object { $_ -ne 'saves' }) -join ','))
-        Yes ('G3 the release block reads the wipe''s list, carrying a deleted profile, and only the saves, social, restraints and merchants parts wait on it (' + (@($G.wipe.waiting) -join ', ') + ')') (
-            $G.wipe -and -not $G.wipe.unread -and (@($G.wipe.waiting) -join ',') -eq 'saves,social,restraints,merchants')
-        Yes ('G4 a wipe''s list with no profile has only the social, restraints and merchants parts waiting on it (' + (@($G.wipeNoProfile.waiting) -join ', ') + ')') (
-            $G.wipeNoProfile -and -not $G.wipeNoProfile.unread -and (@($G.wipeNoProfile.waiting) -join ',') -eq 'social,restraints,merchants')
+        Yes ('G3 the release block reads the wipe''s list, carrying a deleted profile, and only the saves, social, restraints, merchants and events parts wait on it (' + (@($G.wipe.waiting) -join ', ') + ')') (
+            $G.wipe -and -not $G.wipe.unread -and (@($G.wipe.waiting) -join ',') -eq 'saves,social,restraints,merchants,events')
+        Yes ('G4 a wipe''s list with no profile has only the social, restraints, merchants and events parts waiting on it (' + (@($G.wipeNoProfile.waiting) -join ', ') + ')') (
+            $G.wipeNoProfile -and -not $G.wipeNoProfile.unread -and (@($G.wipeNoProfile.waiting) -join ',') -eq 'social,restraints,merchants,events')
     }
 }
 catch {

@@ -22,6 +22,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const crypto = require('crypto');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const ROOT = path.join(__dirname, '..');
 const src = fs.readFileSync(path.join(ROOT, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
@@ -71,7 +72,7 @@ function rig(settings) {
     setTimeout: function (fn) { r.timers.push(fn); return r.timers.length; },
     setInterval: function (fn) { r.interval = fn; return 1; },
     clearInterval: function () { },
-    mp: {
+    mp: standInEngine({
       getServerSettings: function () { return Object.assign({ privDir: PRIV }, settings); },
       getUserByActor: function (actorId) { return actorId === 0xff000a01 ? 7 : (actorId === 0xff000a02 ? 8 : -1); },
       get: function (id, what) {
@@ -80,7 +81,7 @@ function rig(settings) {
         throw new Error('no such actor');
       },
       kick: function (userId) { r.kicked.push(userId); }
-    }
+    })
   };
   vm.createContext(box);
   vm.runInContext(src.slice(a, b), box, { filename: 'gamemode.js (join pass)' });
@@ -362,26 +363,24 @@ door(null);
   const pa = front.indexOf('  function passProfile(raw) {');
   const pb = front.indexOf('\n  }\n', pa);
   yes('passProfile is in the front plugin', pa > 0 && pb > pa);
-  // The files are read in the background (#4765): fs.readFile answers through
-  // the loop, which the game runs once before each update's handlers. One
-  // round here is the update that starts a read and the updates it takes to
-  // land; test-4765-reads-off-thread.js runs it frame by frame.
+  // The files are read in the background (#4765, #8344): the engine's
+  // sp.readFileInBackground answers on a later tick. One round here is the
+  // update that starts a read and the frames it takes to land;
+  // test-4765-reads-off-thread.js runs it frame by frame.
   const ra = front.indexOf('  function backgroundReader(paths) {');
   const rb = front.indexOf('\n  }\n', ra);
   yes('backgroundReader is in the front plugin', ra > 0 && rb > ra);
   const queued = [];
-  const fakeFs = {
-    readFile: function (p, enc, cb) {
-      const text = p === 'Data/Platform/thornswood-pass.txt' ? f.file
-        : p === 'Data/Platform/thornswood-pass-key.txt' ? (f.key || '') : '';
-      queued.push(function () { if (text) { cb(null, text); } else { cb(new Error('ENOENT')); } });
-    },
-    readFileSync: function () { throw new Error('a synchronous read in the join pass sender'); }
+  const readFileInBackground = function (p, cb) {
+    const text = p === 'Data/Platform/thornswood-pass.txt' ? f.file
+      : p === 'Data/Platform/thornswood-pass-key.txt' ? (f.key || '') : '';
+    queued.push(function () { if (text) { cb(text); } else { cb(undefined, 'could not open ' + p); } });
   };
+  const fakeFs = { readFileSync: function () { throw new Error('a synchronous read in the join pass sender'); } };
   const box = {
     PROFILE: 700, String: String, Number: Number, JSON: JSON, Error: Error,
     Date: { now: function () { return f.now; } },
-    sp: { on: function (ev, fn) { if (ev === 'update') f.handler = fn; }, storage: {} },
+    sp: { on: function (ev, fn) { if (ev === 'update') f.handler = fn; }, storage: {}, readFileInBackground: readFileInBackground },
     guard: function (name, fn) { return fn; },
     require: function () { return fakeFs; },
     tellServer: function (line) { f.sent.push(line); },

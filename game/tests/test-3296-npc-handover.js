@@ -80,6 +80,7 @@ function engine(count, options = {}) {
     '3c:Skyrim.esm', home(id), 2048, 45, 'animal', 'farm', null, 1000, 'farm', options.ambush && options.ambush.includes(id) ? 2 : 0])};
   const native = {
     makeProperty() {},
+    setServerMadeNpcPlacements() {},
     getIdFromDesc: desc => parseInt(desc.split(':')[0], 16),
     getDescFromId: id => id.toString(16) + ':Skyrim.esm',
     loadNpcBatch(cursor, limit) {
@@ -277,7 +278,8 @@ console.log('PASS held and searching NPCs carry on, and their searches start aga
   const ctx = {
     require, setTimeout, clearTimeout, Date, serverRunId: () => 'run', removeSpawned() {}, mintedEntry: () => false,
     __filename: GAMEMODE, log: line => logs.push(line),
-    mp: {getServerSettings: () => ({thornswoodServer:'dev', loadOrder:['Skyrim.esm']}), prepareNpcLoad() {}},
+    mp: {getServerSettings: () => ({thornswoodServer:'dev', loadOrder:['Skyrim.esm']}), prepareNpcLoad() {}, setAttackTimings() {}},
+    ATTACK_TIMINGS: {},
     NPC_POPULATION_DATA: {plugins:['Skyrim.esm'], keep:[['1:Skyrim.esm','a:Skyrim.esm',0,0,0,0,'trader']]},
     createPrivateMerchantLedger: () => ({}),
     createNpcMerchantPurses: () => ({shutdown() {}}),
