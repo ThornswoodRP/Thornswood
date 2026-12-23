@@ -38,7 +38,9 @@ WHAT IT CHECKS
   Projectiles   A placed projectile (PGRE and its kin: Skyrim's rune traps)
                 in a plugin that is no master file. The game runs one from
                 the start, wherever the person is, and it closed the game a
-                second after anybody came in (#10157).
+                second after anybody came in (#10157). Both writers run this
+                over the plugin they made, before they keep it (check_build),
+                so none can be built. --no-masters leaves it out.
 
   Identical     With the masters: every record that overrides one, held to
   to master     the version it overrides, the last of the plugin's own
@@ -572,10 +574,16 @@ def check_file(p):
         if r.flags & DELETED:
             kind = 'deleted reference' if r.tag in PLACED and idx < own else 'deleted record'
             deleted.append('%s %s' % (kind, what))
-        elif r.tag in PROJECTILES and not p.hflags & MASTER:
-            faults.append('%s is a placed projectile, which the game runs wherever the person is '
-                          'and closes on, in a plugin that is no master file' % what)
     return faults, deleted
+
+
+def check_projectiles(p):
+    """The placed projectiles of a plugin that is no master file (#10157)."""
+    if p.hflags & MASTER:
+        return []
+    return ['%s %08X is a placed projectile, which the game runs wherever the person is and closes on, '
+            'in a plugin that is no master file' % (r.tag.decode('latin1'), r.fid)
+            for r in p.records if r.tag in PROJECTILES]
 
 
 def load_masters(p, data_dir, read):
@@ -785,6 +793,7 @@ def check_one(name, args, strings, read, candidate=None, order=None):
     itm = None
     notes, untold = [], []
     if not args.no_masters:
+        faults += check_projectiles(p)
         masters, missing = load_masters(p, args.data, read)
         if missing:
             report('COULD NOT CHECK against the masters', missing)
