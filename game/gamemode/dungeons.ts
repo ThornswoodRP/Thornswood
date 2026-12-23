@@ -1246,7 +1246,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       emptyForStaff(run?run.definition:d);
       if(run&&!['active','suspended'].includes(run.status))throw Error('Wait for the reward or cooldown to finish');
       if(action==='fill'){
-        if(!run){if(entryTiers(d).length!==1)throw Error('Let a player choose this dungeon tier first');assertSources(d);run=engine.create(inRooms(d,entryTiers(d)[0]),Date.now());}
+        if(!run){if(entryTiers(d).length!==1)throw Error('Let somebody choose the tier of this dungeon first');assertSources(d);run=engine.create(inRooms(d,entryTiers(d)[0]),Date.now());}
         if(run.definition.slots.filter(s=>run.slots[s.id].status==='alive').length>=run.definition.maxAlive)throw Error('The dungeon is already at its live cap');
         var previous=run.staffFillUntil;run.staffFillUntil=Date.now()+30000;
         try{engine.save(run);}catch(e){run.staffFillUntil=previous;throw e;}

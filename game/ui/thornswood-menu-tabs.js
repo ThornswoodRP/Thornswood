@@ -64,7 +64,7 @@
       }
     }
     var vt = S.view && Array.isArray(S.view.tabs) ? S.view.tabs : [];
-    vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(Object.assign({},t,{ label:t.key==='exhaustion'&&S.character&&!S.character.creating?'Needs':t.label,group:'Staff',section:t.key==='fee-rules'?'Economy':(t.key==='server-health'||t.key==='roles')?'Server':t.key==='staff-restart'?'World':'Rules' })); });
+    vt.forEach(function (t) { if (t && typeof t.key === 'string') out.push(Object.assign({},t,{ label:t.key==='exhaustion'&&S.character&&!S.character.creating?'Needs':t.label,group:'Staff',section:t.key==='fee-rules'?'Economy':(t.key==='server-health'||t.key==='roles')?'Server':'Rules' })); });
     return out;
   }
 

@@ -46,7 +46,8 @@ overlays into that one page:
 `thornswood-menu-kit.js` goes in first: the state, the colours, the buttons, rows
 and boxes every page uses, and at its top what a page file has to say about
 itself. `thornswood-menu-parts.js` is next: the tiles, tables, tags, bars and
-clocks a page is put together from. `thornswood-menu.js`, the frame (title, search, tabs, opening and
+clocks a page is put together from, and `thornswood-menu-choices.js` after it: the lists
+and search boxes a page picks from. `thornswood-menu.js`, the frame (title, search, tabs, opening and
 closing), goes in last. `thornswood-menu-tabs.js` lists the tabs, with the group
 and section each stands in. Each page between them is a file of its own:
 
@@ -82,8 +83,11 @@ and section each stands in. Each page between them is a file of its own:
 | `thornswood-menu-combat.js` | Combat, Whole server |
 | `thornswood-menu-fees.js` | Fares and fees |
 | `thornswood-menu-engine.js` | Recipes, Weapon damage and Spell damage |
-| `thornswood-menu-world.js` | Time and weather, Economy, Spawns, Patrols, World NPCs, Announcements |
-| `thornswood-menu-server.js` | Server health and the restart |
+| `thornswood-menu-world.js` | Economy, Patrols and World NPCs, the banner, and what the three World pages below share |
+| `thornswood-menu-world-time.js` | World, Time and weather |
+| `thornswood-menu-world-spawns.js` | World, Spawns |
+| `thornswood-menu-world-announce.js` | World, Announcements, and the restart |
+| `thornswood-menu-server.js` | Server health |
 | `thornswood-menu-roles.js` | Roles |
 
 A new page is a new `thornswood-menu-<page>.js`, its tab in

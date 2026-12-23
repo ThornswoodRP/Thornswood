@@ -3,18 +3,60 @@
   The Esc menu (thornswood-menu.js has the frame, thornswood-menu-kit.js what
   every page shares).
 
-  Staff, World: time and weather, economy, spawns, patrols, announcements and the
-  world NPC rules; and the announcement people see on their screen.
+  WHAT STAFF, WORLD SHARES: how its pages ask the server for what they show, the
+  economy, patrols and world NPC rules, and the banner people see on their
+  screen. staff-world.ts is the other end. Three pages have a file each:
+  thornswood-menu-world-time.js, -spawns.js and -announce.js.
+
+    K.worldPage(kind, draw, came)   one of those pages. draw(data, me) puts it
+                         on the screen with K.show, again whenever the server
+                         says something of it changed. came(data, me) looks at
+                         an answer before it is drawn
+
+    me.typed()           what is typed on it and not saved yet: leaving asks
+    me.type(key, value)  keep one, or drop it with undefined
+    me.field(key, words, value, wide)  a field: what is typed, or what is now
+    me.draw()            draw it again
+    me.send(what, fields)  a line to the server, fields as JSON
+    me.no(words)         say what is wrong, in the foot
 */
 (function () {
   var K = window.thornswoodMenuKit, S = K.state;
   var net = K.net, el = K.el, cap = K.cap, drawFoot = K.drawFoot, confirmChoice = K.confirmChoice,
       draw = K.draw, tabOf = K.tabOf;
 
-  var staffWorldData=null, worldFilter='',worldGroup='',announcementText='',announcementWhen='',announcementBanner=true,discordText='',discordWhen='',discordIntent=null,relayIntent=null;
+  var staffWorldData=null, worldFilter='',worldGroup='',pages={};
   var announcementShown='',announcementLayer=null,announcementHide=0;
 
+  function told(words,kind){S.status=words||'';S.statusKind=kind||'';drawFoot();}
+  function worldPage(kind,draws,came){
+    var key='staff-'+kind,me={
+      typed:function(){return S.typed[key]||(S.typed[key]={});},
+      type:function(name,value){if(value===undefined)delete me.typed()[name];else me.typed()[name]=value;},
+      field:function(name,words,value,wide){
+        var b=el('input'),now=String(value===null||value===undefined?'':value),typed=me.typed()[name];
+        b.value=typed===undefined?now:typed;b.setAttribute('aria-label',words);if(wide)b.style.width=wide+'px';
+        b.oninput=function(){me.type(name,b.value===now?undefined:b.value);};
+        return b;
+      },
+      draw:function(){draw(true);},
+      send:function(what,fields){told('');
+        var line='/staffworld '+kind+' '+what+(fields===undefined?'':' '+encodeURIComponent(JSON.stringify(fields)));
+        // The chat takes a line this long and no longer.
+        if(line.length>8000){me.no('That is too much for one Save. Save some of it first.');return false;}
+        if(net(line))return true;
+        me.no('The server is not connected.');return false;
+      },
+      no:function(words){told(words,'no');}
+    };
+    pages[kind]={draw:draws,came:came,me:me};
+  }
+  function drawWorldPage(kind){
+    var d=staffWorldData&&staffWorldData.tab===kind?staffWorldData:null;
+    if(!d)K.show(K.none('Reading\u2026'));else pages[kind].draw(d,pages[kind].me);
+  }
   function staffWorldView(kind){
+    if(pages[kind]){drawWorldPage(kind);return;}
     var d=staffWorldData&&staffWorldData.tab===kind?staffWorldData:null,wrap=el('div','cards');
     var tools=el('div','row'),refresh=el('button','tsbtn','Refresh');refresh.onclick=function(){net('/staffworld '+kind+' view');};tools.appendChild(refresh);wrap.appendChild(tools);
     if(!d){wrap.appendChild(el('p','desc','Loading the server view.'));S.elBody.appendChild(wrap);return;}
@@ -23,95 +65,7 @@
     var card=el('div','card');card.appendChild(el('div','name',d.server==='dev'?'Dev server':'Main server'));wrap.appendChild(card);
     function field(label,value,parent){var row=el('div','row');row.appendChild(el('span','desc',label));row.appendChild(el('span','',value));(parent||card).appendChild(row);}
     function search(label,render){var input=el('input');input.setAttribute('aria-label',label);input.setAttribute('placeholder',label);input.value=worldFilter;input.oninput=function(){worldFilter=input.value;render();};tools.appendChild(input);}
-    if(kind==='announcements'){
-      var message=el('textarea');message.setAttribute('aria-label','Announcement text');message.maxLength=300;message.value=announcementText;message.oninput=function(){announcementText=message.value;};card.appendChild(message);
-      var send=el('button','tsbtn primary','Send now');send.onclick=function(){var value=announcementText.trim();if(!value)return;confirmChoice('Send to '+d.server,'Send this announcement to everyone currently online on this server?',function(){net('/staffworld announcements send '+value.replace(/[\r\n]/g,' '));});};card.appendChild(send);
-      card.appendChild(el('div','desc','Current game realm only.'));
-      if(d.scheduled&&d.scheduled.editable){
-        var schedule=el('input');schedule.type='datetime-local';schedule.setAttribute('aria-label','Send at local date and time');schedule.value=announcementWhen;schedule.oninput=function(){announcementWhen=schedule.value;};card.appendChild(schedule);
-        var banner=el('label','row');var check=el('input');check.type='checkbox';check.checked=announcementBanner;check.onchange=function(){announcementBanner=check.checked;};banner.appendChild(check);banner.appendChild(el('span','desc','In-game banner'));card.appendChild(banner);
-        var later=el('button','tsbtn','Schedule');later.onclick=function(){var message=announcementText.trim(),when=new Date(announcementWhen).getTime();if(!message||!Number.isSafeInteger(when)||when<Date.now())return;confirmChoice('Schedule announcement','Send to the current realm at '+new Date(when).toLocaleString()+'?',function(){net('/staffworld announcements schedule '+d.scheduled.revision+' '+when+' '+(announcementBanner?'banner':'notice')+' '+message.replace(/[\r\n]/g,' '));});};card.appendChild(later);
-        var showNow=el('button','tsbtn','Send in-game now');showNow.onclick=function(){var message=announcementText.trim();if(!message)return;confirmChoice('Send to '+d.server,'Show this announcement in the current realm now?',function(){net('/staffworld announcements schedule '+d.scheduled.revision+' now '+(announcementBanner?'banner':'notice')+' '+message.replace(/[\r\n]/g,' '));});};card.appendChild(showNow);
-        var queue=el('div','card');queue.appendChild(el('div','name','Scheduled announcements'));wrap.appendChild(queue);
-        (d.scheduled.rows||[]).forEach(function(r){var line=el('div','card');line.appendChild(el('div','name',r.text));line.appendChild(el('div','desc',new Date(r.when).toLocaleString()+' · '+r.name+' · '+cap(r.status)));if(r.status==='sent'||r.status==='partial')line.appendChild(el('div','desc',r.dispatched+' of '+r.targeted+' published'));if(r.canCancel){var cancel=el('button','tsbtn','Cancel');cancel.onclick=function(){confirmChoice('Cancel announcement','Remove the queued announcement?',function(){net('/staffworld announcements cancel '+d.scheduled.revision+' '+r.id);});};line.appendChild(cancel);}queue.appendChild(line);});
-      }
-
-      if(d.discord){
-        var destination=d.discord.target||d.server;
-        var discordCard=el('div','card');discordCard.appendChild(el('div','name',destination==='dev'?'Discord · staff updates':'Discord · announcements'));wrap.appendChild(discordCard);
-        if(!d.discord.available)discordCard.appendChild(el('div','desc',d.discord.error||'Discord scheduling is unavailable.'));
-        else{
-          if((d.discord.targets||[]).length>1){
-            var chooseRealm=el('select');chooseRealm.setAttribute('aria-label','Discord destination');
-            d.discord.targets.forEach(function(target){var option=el('option','',target==='main'?'Main announcements':'Dev staff updates');option.value=target;option.selected=target===destination;chooseRealm.appendChild(option);});
-            chooseRealm.disabled=!!discordIntent;chooseRealm.onchange=function(){net('/staffworld announcements discord-view '+chooseRealm.value);};discordCard.appendChild(chooseRealm);
-          }
-          var discordMessage=el('textarea');discordMessage.setAttribute('aria-label','Discord announcement text');discordMessage.maxLength=300;discordMessage.value=discordText;discordMessage.oninput=function(){discordText=discordMessage.value;};discordCard.appendChild(discordMessage);
-          var discordDate=el('input');discordDate.type='datetime-local';discordDate.setAttribute('aria-label','Discord announcement local date and time');discordDate.value=discordWhen;discordDate.oninput=function(){discordWhen=discordDate.value;};discordCard.appendChild(discordDate);
-          function sendDiscord(when){
-            var message=discordText.trim().replace(/[\r\n]/g,' ');if(!message||!Number.isSafeInteger(when))return;
-            if((!discordIntent||discordIntent.when!==when||discordIntent.text!==message||discordIntent.target!==destination)&&when!==0&&when<Date.now()+10000)return;
-            if(discordIntent&&(discordIntent.when!==when||discordIntent.text!==message||discordIntent.target!==destination)){S.status='Refresh or retry the pending Discord announcement before changing it.';S.statusKind='no';drawFoot();return;}
-            if(!discordIntent){var bytes=new Uint32Array(4);if(window.crypto&&window.crypto.getRandomValues)window.crypto.getRandomValues(bytes);else return;discordIntent={id:'d'+Array.from(bytes,n=>n.toString(16).padStart(8,'0')).join(''),when:when,text:message,target:destination};}
-            var intent=discordIntent;
-            confirmChoice(when?'Schedule Discord announcement':'Send Discord announcement','Send to '+(intent.target==='dev'?'Dev staff updates':'Main announcements')+(when?' at '+new Date(when).toLocaleString():' now')+'?',function(){net('/staffworld announcements discord-send '+intent.target+' '+intent.id+' '+intent.when+' '+intent.text);});
-          }
-          var sendDiscordNow=el('button','tsbtn','Send Discord now');sendDiscordNow.onclick=function(){sendDiscord(0);};discordCard.appendChild(sendDiscordNow);
-          var discordLater=el('button','tsbtn','Schedule Discord');discordLater.onclick=function(){sendDiscord(new Date(discordWhen).getTime());};discordCard.appendChild(discordLater);
-          if(discordIntent){discordCard.appendChild(el('div','desc','Request '+discordIntent.id+' can be refreshed or retried.'));var retry=el('button','tsbtn','Retry pending request');retry.onclick=function(){if(discordIntent.target!==destination){net('/staffworld announcements discord-view '+discordIntent.target);return;}discordText=discordIntent.text;discordMessage.value=discordText;sendDiscord(discordIntent.when);};discordCard.appendChild(retry);}
-          (d.discord.rows||[]).forEach(function(r){var line=el('div','card');line.appendChild(el('div','name',r.text));line.appendChild(el('div','desc',new Date(r.when).toLocaleString()+' · '+r.name+' · '+cap(r.state)));if(r.why)line.appendChild(el('div','desc',r.why));if(r.canCancel){var button=el('button','tsbtn','Cancel Discord');button.onclick=function(){confirmChoice('Cancel Discord announcement','Remove this scheduled Discord announcement for '+(destination==='dev'?'Dev staff updates':'Main announcements')+'?',function(){net('/staffworld announcements discord-cancel '+destination+' '+r.id);});};line.appendChild(button);}discordCard.appendChild(line);});
-        }
-      }
-      if(d.relay){
-        var relayCard=el('div','card');relayCard.appendChild(el('div','name','Game announcement destinations'));wrap.appendChild(relayCard);
-        if(!d.relay.available)relayCard.appendChild(el('p','desc','The game announcement relay is unavailable.'));
-        else{
-          var target=d.relay.target,choose=el('select');choose.setAttribute('aria-label','Game announcement destination');
-          (d.relay.targets||[]).forEach(function(value){var option=el('option','',value==='main'?'Main game':'Dev game');option.value=value;option.selected=target===value;choose.appendChild(option);});
-          choose.disabled=!!relayIntent;choose.onchange=function(){net('/staffworld announcements relay-view '+choose.value);};relayCard.appendChild(choose);
-          var text=el('textarea');text.setAttribute('aria-label','Relay announcement text');text.maxLength=300;text.value=relayIntent?relayIntent.text:'';relayCard.appendChild(text);
-          var date=el('input');date.type='datetime-local';date.setAttribute('aria-label','Relay announcement local date and time');relayCard.appendChild(date);
-          var bannerChoice=el('label','row'),bannerCheck=el('input');bannerCheck.type='checkbox';bannerCheck.checked=relayIntent?relayIntent.banner:true;bannerChoice.appendChild(bannerCheck);bannerChoice.appendChild(el('span','desc','In-game banner'));relayCard.appendChild(bannerChoice);
-          function sendRelay(when){
-            var message=text.value.trim().replace(/[\r\n]/g,' '),intent=relayIntent;
-            if(intent){if(intent.target!==target){net('/staffworld announcements relay-view '+intent.target);return;}}
-            else{if(!message||!Number.isSafeInteger(when)||when&&when<Date.now()+10000)return;var bytes=new Uint32Array(4);if(!window.crypto||!window.crypto.getRandomValues)return;window.crypto.getRandomValues(bytes);intent={id:Array.from(bytes,n=>n.toString(16).padStart(8,'0')).join(''),text:message,target:target,when:when,banner:bannerCheck.checked};}
-            confirmChoice('Game announcement','Send to '+(intent.target==='main'?'Main game':'Dev game')+(intent.when?' at '+new Date(intent.when).toLocaleString():' now')+'?',function(){relayIntent=intent;net('/staffworld announcements relay-send '+intent.target+' '+intent.id+' '+intent.when+' '+(intent.banner?'banner':'notice')+' '+intent.text);});
-          }
-          var nowButton=el('button','tsbtn','Send to selected game');nowButton.onclick=function(){sendRelay(0);};relayCard.appendChild(nowButton);
-          var laterButton=el('button','tsbtn','Schedule for selected game');laterButton.onclick=function(){sendRelay(new Date(date.value).getTime());};relayCard.appendChild(laterButton);
-          if(relayIntent)relayCard.appendChild(el('p','desc','Retried requests keep the same event and destination.'));
-          (d.relay.rows||[]).forEach(function(row){var item=el('div','card');item.appendChild(el('div','name',row.text));item.appendChild(el('div','desc',new Date(row.when).toLocaleString()+' / '+cap(row.state)+' / '+row.dispatched+' of '+row.targeted+' published'));if(row.canCancel){var cancel=el('button','tsbtn','Cancel game announcement');cancel.onclick=function(){confirmChoice('Cancel game announcement','Cancel the selected event?',function(){net('/staffworld announcements relay-cancel '+target+' '+row.id);});};item.appendChild(cancel);}relayCard.appendChild(item);});
-        }
-      }
-      var history=el('div','card');history.appendChild(el('div','name','Sent'));(d.history||[]).forEach(function(row){history.appendChild(el('div','desc',new Date(row.at).toLocaleString()+' · '+row.by));history.appendChild(el('p','',row.text));});if(!(d.history||[]).length)history.appendChild(el('p','desc','No recent announcements.'));wrap.appendChild(history);
-    }else if(kind==='time'){
-      var t=d.time||{};field('Server clock',new Date(t.real).toLocaleString());field('Season',cap(t.season));field('Season changes',t.next?new Date(t.next).toLocaleString():'Unavailable');field('Outdoor temperature shift',Number.isFinite(t.shift)?t.shift+'°':'Unavailable');
-      if(t.clock){
-        var c=t.clock,gameDate=new Date(c.gameMs),clockCard=el('div','card');wrap.appendChild(clockCard);clockCard.appendChild(el('div','name','Game clock'));
-        field('Current date and time',gameDate.toLocaleString(undefined,{timeZone:'UTC'}),clockCard);field('Game minutes per real minute',String(c.rate),clockCard);
-        if(d.admin&&c.editable){
-          var rate=el('input');rate.type='number';rate.min='1';rate.max='60';rate.step='1';rate.value=c.rate;rate.setAttribute('aria-label','Game minutes per real minute');clockCard.appendChild(rate);
-          var saveRate=el('button','tsbtn','Save rate');saveRate.onclick=function(){var n=Number(rate.value);if(!Number.isInteger(n)||n<1||n>60)return;confirmChoice('Set game clock rate','Advance the realm calendar at '+n+' times real time?',function(){net('/staffworld time clock '+c.revision+' rate '+n);});};clockCard.appendChild(saveRate);
-          var hour=el('input');hour.type='time';hour.value=gameDate.toISOString().slice(11,16);hour.setAttribute('aria-label','Set game hour');clockCard.appendChild(hour);
-          var saveHour=el('button','tsbtn','Set time');saveHour.onclick=function(){if(!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(hour.value))return;confirmChoice('Set game time','Change the realm clock to '+hour.value+'?',function(){net('/staffworld time clock '+c.revision+' hour '+hour.value);});};clockCard.appendChild(saveHour);
-          var reset=el('button','tsbtn','Reset to real calendar');reset.onclick=function(){confirmChoice('Reset game clock','Restore the default UTC hour and one-to-one calendar?',function(){net('/staffworld time clock '+c.revision+' reset');});};clockCard.appendChild(reset);
-        }
-      }
-      if(d.admin&&t.epoch){var select=el('select');select.setAttribute('aria-label','Set season');['spring','summer','autumn','winter'].forEach(function(season){var option=el('option','',cap(season));option.value=season;option.selected=t.season===season;select.appendChild(option);});card.appendChild(select);var save=el('button','tsbtn','Set season');save.onclick=function(){confirmChoice('Change the season','The seasonal calendar will start the selected season now.',function(){net('/staffworld time season '+t.epoch+' '+select.value);});};card.appendChild(save);}
-      if(t.weatherRules){
-        var overrides=el('div','card');overrides.appendChild(el('div','name','Hold weather'));wrap.appendChild(overrides);
-        (t.weatherRules.rows||[]).forEach(function(r){
-          var line=el('div','card');overrides.appendChild(line);line.appendChild(el('div','name',r.name));field('Current sky',r.kind?cap(r.kind)+' · '+(r.forced?'Override':'Seasonal'):'Next seasonal roll',line);if(r.until)field('Until',new Date(r.until).toLocaleString(),line);
-          if(!d.admin)return;
-          var choose=el('select');choose.setAttribute('aria-label','Weather for '+r.name);[['clear','Clear'],['cloudy','Cloudy'],['rain','Rain'],['snow','Snow']].forEach(function(pair){var option=el('option','',pair[1]);option.value=pair[0];choose.appendChild(option);});choose.value=r.kind||'clear';line.appendChild(choose);
-          var duration=el('input');duration.type='number';duration.min='1';duration.max='1440';duration.step='1';duration.value='30';duration.setAttribute('aria-label','Weather minutes for '+r.name);line.appendChild(duration);
-          var save=el('button','tsbtn','Set weather');save.onclick=function(){var minutes=Number(duration.value);if(!Number.isInteger(minutes)||minutes<1||minutes>1440)return;confirmChoice('Set weather in '+r.name,'Apply this sky for '+minutes+' minutes?',function(){net('/staffworld time weather '+t.weatherRules.revision+' '+r.climate+' '+choose.value+' '+minutes);});};line.appendChild(save);
-          if(r.forced){var reset=el('button','tsbtn','Resume seasonal weather');reset.onclick=function(){confirmChoice('Resume weather in '+r.name,'End the current weather override?',function(){net('/staffworld time weather '+t.weatherRules.revision+' '+r.climate+' normal 0');});};line.appendChild(reset);}
-        });
-      }
-      var weather=el('div','card');weather.appendChild(el('div','name','Current shared weather'));(t.weather||[]).forEach(function(row){field(row.climate,cap(row.kind)+' · until '+new Date(row.until).toLocaleTimeString(),weather);});if(!(t.weather||[]).length)weather.appendChild(el('div','desc','No current shared weather rolls.'));wrap.appendChild(weather);
-    }else if(kind==='economy'){
+    if(kind==='economy'){
       var rows=el('div','card');wrap.appendChild(rows);var chips=el('div','row');card.appendChild(chips);
       function renderEconomy(){rows.textContent='';var q=worldFilter.toLowerCase();if(worldGroup==='merchants'){
         rows.appendChild(el('div','name','Merchant ledgers'));(d.merchants||[]).filter(row=>!q||String(row.name+' '+row.reference+' '+row.hold).toLowerCase().includes(q)).forEach(function(row){
@@ -182,54 +136,6 @@
         });
       }
       [['all','All'],['enemy','Enemies'],['animal','Animals'],['protected','Protected']].forEach(function(group){var b=el('button','tsbtn',group[1]);b.onclick=function(){worldGroup=group[0];renderNpcs();};chips.appendChild(b);});search('Find NPC type or service',renderNpcs);renderNpcs();
-    }else if(kind==='spawns'){
-      var v=d.spawns,rows=el('div','card');wrap.appendChild(rows);if(v){field('Controlled NPCs',String(v.runtime.controlled));field('Loaded',String(v.runtime.loaded));field('Commanded spawns',String(v.commanded));}
-      var chips=el('div','row');card.appendChild(chips);
-      var habitatQuery=el('input');habitatQuery.value=v&&v.query||'';habitatQuery.maxLength=120;habitatQuery.setAttribute('aria-label','Find a habitat');habitatQuery.placeholder='Hold, habitat or species';tools.appendChild(habitatQuery);
-      function querySpawns(group,offset){net('/staffworld spawns query '+JSON.stringify([group,habitatQuery.value,offset]));}
-      var find=el('button','tsbtn','Find');find.onclick=function(){querySpawns(v&&v.group||'all',0);};tools.appendChild(find);habitatQuery.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();find.click();}};
-      var pages=el('div','row');rows.parentNode.appendChild(pages);
-      if(v&&typeof v.total==='number'){
-        var prev=el('button','tsbtn','Previous'),more=el('button','tsbtn','More');prev.disabled=v.offset<=0;more.disabled=v.offset+v.rows.length>=v.total;
-        prev.onclick=function(){querySpawns(v.group,Math.max(0,v.offset-v.size));};more.onclick=function(){querySpawns(v.group,v.offset+v.size);};
-        pages.appendChild(prev);pages.appendChild(el('span','desc',v.total?String(v.offset+1)+'–'+String(v.offset+v.rows.length)+' of '+v.total:'0 habitats'));pages.appendChild(more);
-      }
-      function renderSpawns(){
-        rows.textContent='';
-        if(!v){rows.appendChild(el('p','desc','Population service unavailable.'));return;}
-        (v.rows||[]).forEach(function(r){
-          var item=el('div','card'),setting=r.setting;rows.appendChild(item);
-          field(r.key+' · '+(r.hold?cap(r.hold)+' · ':'')+r.habitat+' · '+r.kind+((r.species||[]).length?' · '+r.species.join(', '):''),(setting?(setting.value.cap===null?'Authored cap '+setting.caps.join(', '):'Cap '+setting.value.cap):r.cap===null?'No shared cap':'Cap '+r.cap)+' · '+(r.loadedAlive===null?'Loaded alive unavailable':r.loadedAlive+' loaded alive')+' · '+r.placed+' placed · '+(setting&&setting.value.returnMinutes!==null?setting.value.returnMinutes:r.returnMinutes)+' min'+(r.protected?' · '+r.protected+' protected':''),item);
-          if(r.dungeon){
-            var dungeon=r.dungeon;
-            item.textContent='';field(dungeon.name+' / '+cap(dungeon.status),'Tier '+dungeon.tier+' / '+dungeon.alive+' of '+dungeon.cap+' alive / '+dungeon.defeated+' of '+dungeon.required+' hunt targets defeated',item);
-            if(dungeon.cooldownEndsAt)item.appendChild(el('div','desc','Returns '+new Date(dungeon.cooldownEndsAt).toLocaleString()));
-            if(d.canGo&&dungeon.canGo){var go=el('button','tsbtn','Go to it');go.onclick=function(){confirmChoice('Go to '+dungeon.name,'Move to the recorded dungeon point?',function(){net('/staffworld spawns goto '+JSON.stringify(r.key));});};item.appendChild(go);}
-            if(!d.admin)return;
-            function request(action,values){net('/staffworld spawns dungeon '+JSON.stringify([dungeon.id,dungeon.revision,dungeon.runId,dungeon.runRevision,action,values||null]));}
-            if(dungeon.canEdit){
-              function num(label,value,min,max){var line=el('label','row'),input=el('input');input.type='number';input.min=min;input.max=max;input.step=1;input.value=String(value);input.setAttribute('aria-label',label+' for '+dungeon.name);line.appendChild(el('span','desc',label));line.appendChild(input);item.appendChild(line);return input;}
-              var limit=num('Cap',dungeon.cap,1,24),min=num('Return minimum seconds',dungeon.backMin,0,86400),max=num('Return maximum seconds',dungeon.backMax,0,86400);
-              var save=el('button','tsbtn','Save dungeon limits');save.onclick=function(){var values=[Number(limit.value),Number(min.value),Number(max.value)];if(!values.every(Number.isInteger)||values[0]<1||values[0]>24||values[1]<0||values[2]>86400||values[2]<values[1])return;confirmChoice('Save dungeon limits','Apply these limits to the next run?',function(){request('save',values);});};item.appendChild(save);
-            }
-            if(dungeon.fill){var fill=el('button','tsbtn','Fill it now');fill.disabled=dungeon.filling;fill.onclick=function(){confirmChoice('Fill '+dungeon.name,'Queue the existing encounter within its cap. Everybody must be outside.',function(){request('fill');});};item.appendChild(fill);}
-            if(dungeon.clear){var clear=el('button','tsbtn','Clear it');clear.onclick=function(){confirmChoice('Clear '+dungeon.name,'Suspend its live enemies while empty, preserving hunt targets and reward state?',function(){request('clear');});};item.appendChild(clear);}
-            return;
-          }
-          if(!setting)return;
-          field('Admitted',String(setting.admitted)+' including authored placements',item);
-          if(d.canGo&&setting.canGo){var go=el('button','tsbtn','Go there');go.onclick=function(){confirmChoice('Go to '+r.key,'Move to the recorded outdoor location? Hostile creatures may be present.',function(){net('/staffworld spawns goto '+JSON.stringify(r.key));});};item.appendChild(go);}
-          if(!d.admin||!v.editable)return;
-          function input(label,settingValue,min,max,hint){var line=el('label','row'),box=el('input');line.appendChild(el('span','desc',label));box.type='number';box.min=min;box.max=max;box.step=1;box.value=settingValue===null?'':String(settingValue);box.placeholder=hint;box.setAttribute('aria-label',label+' for '+r.key);line.appendChild(box);item.appendChild(line);return box;}
-          var capBox=input('Total cap',setting.value.cap,setting.placed,1000,'Authored: '+setting.caps.join(', ')),backBox=input('Return minutes',setting.value.returnMinutes,1,1440,'NPC rules or authored: '+setting.returns.join(', '));
-          var actions=el('div','row'),save=el('button','tsbtn primary','Save'),reset=el('button','tsbtn','Reset');
-          save.onclick=function(){var next={cap:capBox.value===''?null:Number(capBox.value),returnMinutes:backBox.value===''?null:Number(backBox.value)};
-            if(next.cap!==null&&(!Number.isInteger(next.cap)||next.cap<setting.placed||next.cap>1000)||next.returnMinutes!==null&&(!Number.isInteger(next.returnMinutes)||next.returnMinutes<1||next.returnMinutes>1440))return;
-            confirmChoice('Save habitat settings','New admissions and returns will use these settings. Existing authored actors stay in place.',function(){net('/staffworld spawns save '+v.revision+' '+JSON.stringify([r.key,next]));});};
-          reset.onclick=function(){confirmChoice('Reset habitat settings','Restore the authored cap and NPC return rules?',function(){net('/staffworld spawns reset '+v.revision+' '+JSON.stringify([r.key]));});};actions.appendChild(save);actions.appendChild(reset);item.appendChild(actions);
-        });
-      }
-      ['all','dungeons','wildlife','towns'].forEach(function(key){var b=el('button','tsbtn',cap(key));b.setAttribute('aria-pressed',v&&v.group===key?'true':'false');b.onclick=function(){querySpawns(key,0);};chips.appendChild(b);});renderSpawns();
     }
     S.elBody.appendChild(wrap);
   }
@@ -237,16 +143,17 @@
     if(!v||typeof v.id!=='string'||v.id===announcementShown||typeof v.text!=='string'||v.text.length>300)return;
     announcementShown=v.id;if(announcementLayer)announcementLayer.remove();if(announcementHide)clearTimeout(announcementHide);
     var layer=el('div','');layer.setAttribute('role','status');layer.setAttribute('aria-label','Announcement from staff');
-    layer.style.cssText=v.banner?'position:fixed;top:12%;left:50%;transform:translateX(-50%);max-width:70%;padding:18px 30px;text-align:center;font:18px Georgia,serif;color:#f8edcf;background:#211a12;border:1px solid #b8955a;z-index:2147482500;pointer-events:none':'position:fixed;left:24px;bottom:155px;max-width:45%;padding:10px 14px;font:16px Georgia,serif;color:#f8edcf;background:#211a12;border:1px solid #b8955a;z-index:2147482500;pointer-events:none';
+    layer.style.cssText='position:fixed;top:12%;left:50%;transform:translateX(-50%);max-width:70%;padding:18px 30px;text-align:center;font:18px Georgia,serif;color:#f8edcf;background:#211a12;border:1px solid #b8955a;z-index:2147482500;pointer-events:none';
     layer.appendChild(el('div','','Announcement from staff'));layer.appendChild(el('div','',v.text));document.body.appendChild(layer);announcementLayer=layer;
     announcementHide=setTimeout(function(){if(announcementLayer===layer){layer.remove();announcementLayer=null;}},10000);
   }
 
-  function forgetDrafts() { announcementText='';announcementWhen='';discordText='';discordWhen='';discordIntent=null;relayIntent=null; }
+  function forgetDrafts() { Object.keys(pages).forEach(function(kind){S.typed['staff-'+kind]={};}); }
   function mayRules(c) { return c.staffWorldRules===undefined?c.staffWorld:c.staffWorldRules; }
   function isOurs(t) { return !!t && t.source === 'staff-world'; }
   K.page({
     name: 'world', views: {'from:staff-world': function (t) { staffWorldView(t.sub); }},
+    drawnFrom: function (t) { return isOurs(t) && pages[t.sub] ? {data: staffWorldData && staffWorldData.tab === t.sub ? staffWorldData.at : 0} : null; },
     left: function (t) { if (isOurs(t)) net('/staffworld '+t.sub+' close'); },
     closed: function (wasShown, t) { if (wasShown && isOurs(t)) net('/staffworld '+t.sub+' close'); },
     chosen: function (t) {
@@ -267,16 +174,16 @@
         var c=S.character;
         if(!v||!c||c.creating||!c.identity||Number(v.profile)!==Number(c.identity.profile))return;
         if(!v.allowed){if(v.tab==='npcs'){c.staffWorldRules=false;S.typed['staff-npcs']={};}else{c.staffWorld=false;forgetDrafts();}staffWorldData=null;K.refresh(true);return;}
-        if(v.said&&v.tab==='announcements'&&(v.said.indexOf('Sent to ')===0||v.said==='That announcement was already sent.'||v.said==='Announcement scheduled.')){announcementText='';announcementWhen='';}
-        if(v.tab==='announcements'&&discordIntent&&String(v.said||'').indexOf('Discord request refused. ')===0)discordIntent=null;
-        if(v.tab==='announcements'&&discordIntent&&(v.said==='Discord announcement accepted.'||v.discord&&Array.isArray(v.discord.rows)&&(v.discord.target||v.server)===discordIntent.target&&v.discord.rows.some(r=>r.id===discordIntent.id))){
-          discordText='';discordWhen='';discordIntent=null;
-        }
-        if(v.tab==='announcements'&&relayIntent&&v.relay&&v.relay.target===relayIntent.target&&Array.isArray(v.relay.rows)&&v.relay.rows.some(r=>r.id===relayIntent.id))relayIntent=null;
-        if(v.tab==='announcements'&&relayIntent&&String(v.said||'').indexOf('Game announcement refused. ')===0)relayIntent=null;
         if(v.tab==='npcs'&&(!v.admin||v.said==='World NPC rule saved.'))S.typed['staff-npcs']={};
-        staffWorldData=v;if(S.shown&&isOurs(tabOf(S.tab)))draw(true);
+        var page=pages[v.tab];
+        if(page){
+          v.cameAt=Date.now();
+          if(v.said)told(v.said,v.ok===false?'no':'ok');
+          if(page.came)page.came(v,page.me);
+        }
+        staffWorldData=v;if(S.shown&&isOurs(tabOf(S.tab)))draw(!page);
       }
     }
   });
+  K.share({worldPage: worldPage, told: told});
 })();
