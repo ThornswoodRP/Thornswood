@@ -3126,6 +3126,23 @@ def placements_in(kids, cell=None):
     return out
 
 
+def outside_needs(outside_world, copies):
+    """The worldspace and cell records the things outside a dungeon's rooms
+    stand in ({cell: world}) that the stations have not copied in already
+    (copies), as (tag, form id). A worldspace in both is written once (#10081)."""
+    stand_in = {(b'WRLD', w) for w in outside_world.values()} | {(b'CELL', c) for c in outside_world}
+    return sorted(stand_in - set(copies or {}))
+
+
+def shared_ids(records):
+    """Each form id more than one of records has, with those records' types,
+    in words; empty when every id is one record's."""
+    by_id = {}
+    for r in records:
+        by_id.setdefault(r.fid, []).append(r.tag.decode())
+    return ', '.join('0x%07X (%s)' % (f, ', '.join(tags)) for f, tags in sorted(by_id.items()) if len(tags) > 1)
+
+
 def misplaced(tree, rooms, due):
     """What the plugin's placements get wrong against due, each form id there
     must be: (the record, its cell). The rooms are the dungeon tiers' own,
@@ -3830,9 +3847,10 @@ def main():
                   % (r.editor_id(), other.fid, r.fid))
             return 1
         by_edid[r.editor_id()] = r
-    if len({r.fid for r in records}) != len(records):
+    twice = shared_ids(records)
+    if twice:
         print('')
-        print('STOP. two records share a form id. Nothing was written.')
+        print('STOP. two records share a form id: %s. Nothing was written.' % twice)
         return 1
 
     # WHAT IS RETIRED STAYS OUT (#2962): the creation menus nothing shows.
@@ -3995,8 +4013,7 @@ def main():
     outside_world = {}
     for w, c, _, _ in tier_outside:
         outside_world[c] = w
-    outside_need = sorted({(b'WRLD', w) for w in outside_world.values()} | {(b'CELL', c) for c in outside_world}
-                          - set(copies or {}))
+    outside_need = outside_needs(outside_world, copies)
     outside_cells = (bethesdas_world_records(args.masters, plugin_masters, outside_need, persistent=True)
                      if outside_need else {})
     clash = {r.fid for r in outside_records} & ({r.fid for r in records} | ferry_cell_ids | set(want) |
@@ -4132,8 +4149,9 @@ def main():
     print('Does it read back')
     after = list(every_record(parse(out, len(head), len(out))))
     problems = []
-    if len({r.fid for r in after}) != len(after):
-        problems.append('two records share a form id')
+    twice = shared_ids(after)
+    if twice:
+        problems.append('two records share a form id: ' + twice)
     if len(after) != built:
         problems.append('%d records read back, and %d were built' % (len(after), built))
     if struct.unpack_from('<I', out, 4)[0] != len(head) - 24:
