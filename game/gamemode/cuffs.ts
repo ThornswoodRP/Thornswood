@@ -700,6 +700,15 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   reference, who, what, how many and who dropped it there.
                   It cannot refuse; mp.onPickUpItem hands gold to the gold
                   and trade log and answers true.
+    onEffectPlacedActor A magic effect's own script made an actor (fork
+                  EffectPlacedActorEvent, #9889), before anybody is told of
+                  it: which, who cast the effect and on whom, the effect
+                  and its seconds. It cannot refuse; mp.onEffectPlacedActor
+                  in the summons block makes the actor its caster's.
+    onEffectBanish A Banish landed on a creature somebody summoned (fork
+                  EffectBanishEvent, #9919): the creature, who cast it and
+                  the effect. It cannot refuse; mp.onEffectBanish in the
+                  summons block sends the creature away.
     onDying       Health about to reach nothing, asked before the engine
                   kills and before anything is sent (#1626). mp.onDying
                   refuses only for Cheat Death, and then writes dyingHealth,

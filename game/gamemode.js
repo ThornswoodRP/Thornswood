@@ -11969,7 +11969,13 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
         it when that time is up, instead of letting it stand.
       */
       const minutes = !isTemporarySpawn(actorId) && population && population.returnMinutes(actorId);
-      if (Number.isInteger(minutes) && minutes > 0 && minutes <= 1440) {
+      // What an effect's script placed lies as long as the effect lasts: a
+      // body somebody exhumed is there to be raised (#9889).
+      const summons = globalThis.__thornswoodSummons;
+      const summoned = summons ? summons.bodySeconds(actorId) : 0;
+      if (summoned > 0) {
+        mp.set(actorId, 'spawnDelay', summoned);
+      } else if (Number.isInteger(minutes) && minutes > 0 && minutes <= 1440) {
         mp.set(actorId, 'spawnDelay', minutes * 60);
       } else if (isCarcass(dying)) {
         mp.set(actorId, 'spawnDelay', HUNT_TUNING.bodySeconds);
@@ -11985,7 +11991,9 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
   if (npcDeath) {
     try {
       var bodyLoot = globalThis.__thornswoodDungeonLoot;
-      if (bodyLoot && bodyLoot.onDeath) bodyLoot.onDeath(actorId);
+      // Nothing is found on a body a spell made (#9889): it can be cast again.
+      var spellMade = globalThis.__thornswoodSummons;
+      if (bodyLoot && bodyLoot.onDeath && !(spellMade && spellMade.isSummon(actorId))) bodyLoot.onDeath(actorId);
     } catch (eBody) { /* a body roll must not block the rest of death */ }
     try {
       var dungeonRest = globalThis.__thornswoodDungeonRest;
@@ -75063,6 +75071,15 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   reference, who, what, how many and who dropped it there.
                   It cannot refuse; mp.onPickUpItem hands gold to the gold
                   and trade log and answers true.
+    onEffectPlacedActor A magic effect's own script made an actor (fork
+                  EffectPlacedActorEvent, #9889), before anybody is told of
+                  it: which, who cast the effect and on whom, the effect
+                  and its seconds. It cannot refuse; mp.onEffectPlacedActor
+                  in the summons block makes the actor its caster's.
+    onEffectBanish A Banish landed on a creature somebody summoned (fork
+                  EffectBanishEvent, #9919): the creature, who cast it and
+                  the effect. It cannot refuse; mp.onEffectBanish in the
+                  summons block sends the creature away.
     onDying       Health about to reach nothing, asked before the engine
                   kills and before anything is sent (#1626). mp.onDying
                   refuses only for Cheat Death, and then writes dyingHealth,
@@ -109769,6 +109786,29 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
   leaves, and is moved beside its caster when its caster goes through a
   door or further than its leash, as the game's own summon follows. One a caster:
   the game's own limit without its Twin Souls perk, which nobody here holds.
+
+  CREATURES AN EFFECT'S SCRIPT PLACES (#9889). Some effects name no creature
+  because their script makes it: Odin's Simulacrum copies whoever it hits,
+  Exhume Wolf digs up a dead one, Dawnguard's werewolf howl calls two ice
+  wolves. Nobody's game runs those scripts, so the server does, and the
+  engine says what one placed (mp.onEffectPlacedActor, placedByEffect
+  below) before anybody sees it. It is made its caster's the way a conjured
+  one is, with three differences:
+
+  - as many as the script places: Shadow Legion copies everybody it reaches,
+    and none of them sends a conjured creature away;
+  - it stays where the script put it;
+  - one that is dead stays until the effect ends, since Exhume Wolf's is a
+    body to raise. event-handlers.ts gives the body that long (bodySeconds)
+    and no loot (isSummon).
+
+  Its script takes it away when the effect ends, whatever ended it. The
+  sweep then lets go of it, and sends it away itself when its caster fell or
+  left or its time is up.
+
+  BANISHED (#9919). A Banish effect that lands on a creature somebody summoned
+  sends it home, whoever's it is. The engine says which one it landed on, by
+  the spell's level and the creature's (mp.onEffectBanish, banish below).
 */
 (function () {
   'use strict';
@@ -109789,6 +109829,10 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
   // gamemode reload keeps the summons standing and still sends them away.
   var byCaster = g.__thornswoodSummonsByCaster || new Map();
   g.__thornswoodSummonsByCaster = byCaster;
+  // What effects' scripts placed (#9889): creature id -> { id, caster, owned
+  // (its caster was here to have it), until (ms) }. Kept through a reload the same way.
+  var placed = g.__thornswoodSummonsPlaced || new Map();
+  g.__thornswoodSummonsPlaced = placed;
   var creatureOfEffect = new Map();
 
   function slog() {
@@ -109882,6 +109926,19 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     };
   }
 
+  /**
+    Makes ref a temporary commanded actor of casterId's, or of nobody's when
+    casterId is 0, and hands it to the NPC runtime. Throws when it cannot.
+  */
+  function own(ref, casterId) {
+    var population = g.__thornswoodNpcPopulation;
+    if (!population) { throw new Error('the NPC population is not running'); }
+    mp.set(ref, 'thornswoodNpcCommanded', { run: serverRunId() });
+    if (casterId) { mp.set(ref, MARK, { caster: casterId }); }
+    if (!population.admit(ref, mp.getNpcAIState(ref))) { throw new Error('the NPC population refused it'); }
+    if (g.__thornswoodNpcRuntime) { g.__thornswoodNpcRuntime.enroll(ref); }
+  }
+
   /** Places creature beside casterId for ms; returns its id, or 0 and why. */
   function place(casterId, creature, ms) {
     var at = whereIs(casterId);
@@ -109890,12 +109947,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     try {
       ref = mp.place(creature);
       mp.set(ref, 'locationalData', besideOf(at));
-      var population = g.__thornswoodNpcPopulation;
-      if (!population) { throw new Error('the NPC population is not running'); }
-      mp.set(ref, 'thornswoodNpcCommanded', { run: serverRunId() });
-      mp.set(ref, MARK, { caster: casterId });
-      if (!population.admit(ref, mp.getNpcAIState(ref))) { throw new Error('the NPC population refused it'); }
-      if (g.__thornswoodNpcRuntime) { g.__thornswoodNpcRuntime.enroll(ref); }
+      own(ref, casterId);
     } catch (e) {
       if (ref) { try { removeSpawned(ref); } catch (e2) { /* removeSpawned logs its own failures */ } }
       return { id: 0, why: String(e && e.message ? e.message : e) };
@@ -109918,6 +109970,69 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     slog(hex(casterId), 'cast', hex(spellId), 'and summoned', hex(summon.creature), 'as', hex(made.id), 'for', summon.seconds, 's');
   }
 
+  /** An effect's script placed ref (#9889), from mp.onEffectPlacedActor. */
+  function placedByEffect(ref, casterId, targetId, effectId, seconds) {
+    var lasts = seconds > 0 ? seconds : USUAL_SECONDS;
+    var owned = isOnline(casterId);
+    try { own(ref, owned ? casterId : 0); }
+    catch (e) {
+      slog('what the script of', hex(effectId), 'cast by', hex(casterId), 'placed could not be kept:', e && e.message ? e.message : e);
+      removeSpawned(ref);
+      return;
+    }
+    placed.set(ref, { id: ref, caster: casterId, owned: owned, until: Date.now() + lasts * 1000 });
+    slog('the script of', hex(effectId), 'cast by', hex(casterId), 'on', hex(targetId), 'placed', hex(ref), 'for', lasts, 's');
+  }
+
+  function letGo(s, why) {
+    placed.delete(s.id);
+    if (!removeSpawned(s.id)) {
+      slog('the creature', hex(s.id), 'of', hex(s.caster), 'could not be sent away (' + why + '); the log above says why');
+      return;
+    }
+    slog('sent away', hex(s.id), 'of', hex(s.caster) + ':', why);
+  }
+
+  /** A Banish landed on this creature (#9919), from mp.onEffectBanish. */
+  function banish(id, casterId) {
+    var why = 'banished by ' + hex(casterId), s = placed.get(id);
+    if (s) { letGo(s, why); return; }
+    var owner = 0;
+    byCaster.forEach(function (held, summoner) { if (held.id === id) { owner = summoner; } });
+    if (owner) { dismiss(owner, why); return; }
+    slog(hex(id), 'was', why, 'and is no summon that stands here');
+  }
+
+  /** How long the body of what an effect's script placed still lies, or 0. */
+  function bodySeconds(actorId) {
+    var s = placed.get(actorId);
+    return s ? Math.max(1, Math.ceil((s.until - Date.now()) / 1000)) : 0;
+  }
+
+  /** Whether a spell made this actor: conjured, or placed by its script. */
+  function isSummon(actorId) {
+    if (placed.has(actorId)) { return true; }
+    var found = false;
+    byCaster.forEach(function (s) { if (s.id === actorId) { found = true; } });
+    return found;
+  }
+
+  function casterGone(casterId) {
+    if (!isOnline(casterId)) { return true; }
+    try { return mp.get(casterId, 'isDead') === true; } catch (e) { return true; }
+  }
+
+  function sweepPlaced() {
+    placed.forEach(function (s) {
+      var deleted = false;
+      try { deleted = mp.get(s.id, 'isDeleted') === true; }
+      catch (e) { placed.delete(s.id); slog(hex(s.id), 'of', hex(s.caster), 'is gone:', e); return; }
+      if (deleted) { letGo(s, 'its effect ended'); return; }
+      if (Date.now() >= s.until) { letGo(s, 'its time is up'); return; }
+      if (s.owned && casterGone(s.caster)) { letGo(s, 'its caster fell or left'); }
+    });
+  }
+
   /*
     Once a second: each summon whose time is up, that died, or whose caster
     fell or left is sent away; one whose caster went through a door or out
@@ -109931,9 +110046,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       try { dead = mp.get(s.id, 'isDead') === true; } catch (e) { byCaster.delete(casterId); slog(hex(s.id), 'of', hex(casterId), 'is gone:', e); return; }
       if (dead) { dismiss(casterId, 'it fell'); return; }
       if (now >= s.until) { dismiss(casterId, 'its time is up'); return; }
-      var casterDead = false;
-      try { casterDead = mp.get(casterId, 'isDead') === true; } catch (e) { casterDead = true; }
-      if (!isOnline(casterId) || casterDead) { dismiss(casterId, 'its caster fell or left'); return; }
+      if (casterGone(casterId)) { dismiss(casterId, 'its caster fell or left'); return; }
       var at = whereIs(casterId), mine = whereIs(s.id);
       if (!at || !mine) { return; }
       var far = at.cell !== mine.cell ||
@@ -109946,13 +110059,34 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       s.cell = at.cell;
       slog('moved', hex(s.id), 'to', hex(casterId), 'in', at.cell);
     });
+    sweepPlaced();
   }
 
   if (g.__thornswoodSummonsSweep) { try { clearInterval(g.__thornswoodSummonsSweep); } catch (e) { /* the old load's timer is gone */ } }
   g.__thornswoodSummonsSweep = setInterval(guard('summons sweep', sweep), 1000);
 
-  g.__thornswoodSummons = { cast: cast, summonOf: summonOf, dismiss: dismiss, sweep: sweep, byCaster: byCaster };
+  g.__thornswoodSummons = { cast: cast, summonOf: summonOf, dismiss: dismiss, sweep: sweep, byCaster: byCaster,
+    placedByEffect: placedByEffect, banish: banish, placed: placed, bodySeconds: bodySeconds, isSummon: isSummon };
 })();
+
+/*
+  The script of a magic effect placed an actor (EffectPlacedActorEvent.h in
+  the fork): which, who cast the effect and on whom, the effect, and how many
+  seconds it lasts. The actor is in the world and nobody has been told of it
+  yet, so what is set here is in the first message about it.
+*/
+mp.onEffectPlacedActor = guard('onEffectPlacedActor', function (actorId, casterId, targetId, effectId, seconds) {
+  globalThis.__thornswoodSummons.placedByEffect(actorId, casterId, targetId, effectId, seconds);
+});
+
+/*
+  A Banish effect landed on a creature somebody summoned (EffectBanishEvent.h
+  in the fork): the creature, who cast the Banish, and the effect. The effect's
+  own script has already shown it go.
+*/
+mp.onEffectBanish = guard('onEffectBanish', function (actorId, casterId) {
+  globalThis.__thornswoodSummons.banish(actorId, casterId);
+});
 // ==== thornswood custom quests ====
 /*
   Scarce quests and scene quests, from the two tables on

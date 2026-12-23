@@ -390,7 +390,13 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
         it when that time is up, instead of letting it stand.
       */
       const minutes = !isTemporarySpawn(actorId) && population && population.returnMinutes(actorId);
-      if (Number.isInteger(minutes) && minutes > 0 && minutes <= 1440) {
+      // What an effect's script placed lies as long as the effect lasts: a
+      // body somebody exhumed is there to be raised (#9889).
+      const summons = globalThis.__thornswoodSummons;
+      const summoned = summons ? summons.bodySeconds(actorId) : 0;
+      if (summoned > 0) {
+        mp.set(actorId, 'spawnDelay', summoned);
+      } else if (Number.isInteger(minutes) && minutes > 0 && minutes <= 1440) {
         mp.set(actorId, 'spawnDelay', minutes * 60);
       } else if (isCarcass(dying)) {
         mp.set(actorId, 'spawnDelay', HUNT_TUNING.bodySeconds);
@@ -406,7 +412,9 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
   if (npcDeath) {
     try {
       var bodyLoot = globalThis.__thornswoodDungeonLoot;
-      if (bodyLoot && bodyLoot.onDeath) bodyLoot.onDeath(actorId);
+      // Nothing is found on a body a spell made (#9889): it can be cast again.
+      var spellMade = globalThis.__thornswoodSummons;
+      if (bodyLoot && bodyLoot.onDeath && !(spellMade && spellMade.isSummon(actorId))) bodyLoot.onDeath(actorId);
     } catch (eBody) { /* a body roll must not block the rest of death */ }
     try {
       var dungeonRest = globalThis.__thornswoodDungeonRest;
