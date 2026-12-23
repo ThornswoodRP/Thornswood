@@ -1814,7 +1814,7 @@
           var roleNames=info&&info.roles||[], tags=[];
           ['Owner','Co-Owner','Dev','Gamemaster','Admin','Business Owner'].forEach(function(role){if(roleNames.some(function(r){return String(r).toLowerCase().indexOf(role.toLowerCase())>=0;}))tags.push(role);});
           if(roleNames.some(function(r){return / Leader$/.test(r);}))tags.push('Faction Leader');
-          if(roleNames.some(function(r){return /^Jarl of /.test(r);}))tags.push('Jarl');
+          ['Jarl','Councilor'].forEach(function(seat){if(roleNames.some(function(r){return String(r).indexOf(seat+' of ')===0;}))tags.push(seat);});
           if(roleNames.some(function(r){return /^Steward of /.test(r);}))tags.push('Steward');
           if(roleNames.some(function(r){return / Court$/.test(r);}))tags.push('Court');
           if(roleNames.some(function(r){return /^Guard of /.test(r);}))tags.push('Guard');

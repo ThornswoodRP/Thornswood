@@ -43,8 +43,8 @@
   function officeSummary() {
     var ov = officePage() || {};
     var first = function (list) { return (Array.isArray(list) && list.length) ? String(list[0].where || list[0].hold) : ''; };
-    if (first(ov.jarls)) return 'Jarl of ' + first(ov.jarls);
-    if (first(ov.clash)) return 'Jarl of ' + first(ov.clash) + ', held twice';
+    if (first(ov.jarls)) return ov.jarls[0].seat + ' of ' + first(ov.jarls);
+    if (first(ov.clash)) return ov.clash[0].seat + ' of ' + first(ov.clash) + ', held twice';
     if (first(ov.stewardOf)) return 'Steward of ' + first(ov.stewardOf);
     if (first(ov.courtOf)) return first(ov.courtOf) + ' Court';
     if (first(ov.guardOf)) return 'Guard of ' + first(ov.guardOf);
@@ -87,8 +87,8 @@
 
     // The Jarl of a hold (#2551): from their Jarl role.
     list(o.jarls).forEach(function (j) {
-      var where = town(j);
-      officeHeld(wrap, 'Jarl of ' + where, 'This character is Jarl of ' + where + ', by your Discord role. Its seats, ' +
+      var where = town(j), seat = j.seat + ' of ' + where;
+      officeHeld(wrap, seat, 'This character is ' + seat + ', by your Discord role. Its seats, ' +
         'guards and taxes are under ' + where + ' Court. The office is this character\'s; your other characters are ordinary.');
     });
 
@@ -109,22 +109,22 @@
     // A Jarl role another account holds too: neither acts (Patrick, 15 Oct).
     list(o.clash).forEach(function (c) {
       var card = el('div', 'card');
-      card.appendChild(el('div', 'name', 'Jarl of ' + town(c) + ', held twice'));
-      card.appendChild(el('div', 'desc', 'Another Discord account holds the Jarl of ' + town(c) + ' role too, so neither ' +
-        'of you acts as Jarl until staff take it from all but one. Staff have been told.'));
+      card.appendChild(el('div', 'name', c.seat + ' of ' + town(c) + ', held twice'));
+      card.appendChild(el('div', 'desc', 'Another Discord account holds the ' + c.seat + ' of ' + town(c) + ' role too, so neither ' +
+        'of you acts as ' + c.seat + ' until staff take it from all but one. Staff have been told.'));
       wrap.appendChild(card);
     });
 
     list(o.stewardOf).forEach(function (h) {
-      officeHeld(wrap, 'Steward of ' + town(h), 'The Jarl of ' + town(h) + ' made you its Steward. You end claims and ' +
+      officeHeld(wrap, 'Steward of ' + town(h), 'The ' + h.seat + ' of ' + town(h) + ' made you its Steward. You end claims and ' +
         'set rent at a door, move ' + town(h) + '\'s notice board, and take anything out of its drop box.');
     });
     list(o.courtOf).forEach(function (h) {
-      officeHeld(wrap, town(h) + ' Court', 'The Jarl of ' + town(h) + ' named you to its Court. You take anything ' +
+      officeHeld(wrap, town(h) + ' Court', 'The ' + h.seat + ' of ' + town(h) + ' named you to its Court. You take anything ' +
         'out of ' + town(h) + '\'s drop box and read its records.');
     });
     list(o.guardOf).forEach(function (h) {
-      officeHeld(wrap, 'Guard of ' + town(h), 'The Jarl of ' + town(h) + ' named you a guard. Every cell of ' +
+      officeHeld(wrap, 'Guard of ' + town(h), 'The ' + h.seat + ' of ' + town(h) + ' named you a guard. Every cell of ' +
         String(h.jail || 'the jail') + ' opens for you, and the lock key at a cell door locks or unlocks it for ' +
         'everybody else. At ' + town(h) + '\'s notice board you can take down any post, and you take anything out ' +
         'of its drop box.');

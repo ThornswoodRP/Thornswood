@@ -41,6 +41,20 @@ HOLDS = ['Whiterun', 'Solitude', 'Windhelm', 'Riften', 'Markarth',
          'Dawnstar', 'Morthal', 'Falkreath', 'Winterhold', 'Raven Rock']
 # The towns a hold role can name: every hold, Raven Rock included.
 OFFICE_TOWNS = list(HOLDS)
+# What a hold's seat is called where it is not Jarl. Raven Rock is Dunmer and
+# is led by a councilor (The Infamous Storyteller, 23 Dec 2026). The same in
+# Apply-Discord.py, site/lib/members.js and the gamemode's property.ts.
+SEAT_TITLES = {'Raven Rock': 'Councilor'}
+
+
+def seat_title(hold):
+    return SEAT_TITLES.get(hold, 'Jarl')
+
+
+def jarl_role(hold):
+    """The role of a hold's seat, as Apply-Discord.py makes it and the site
+       reads it: "Jarl of Whiterun", "Councilor of Raven Rock"."""
+    return seat_title(hold) + ' of ' + hold
 
 HOLD_PANEL = ('**Choose your holds**\n\n'
               'Press a hold to open its channels, and press it again to close '

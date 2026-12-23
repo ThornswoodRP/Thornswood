@@ -137,7 +137,7 @@ namespace Thornswood
             {
                 shownScanIssues.RemoveAll(issue => issue.FileMissing);
                 shownScanIssues.Insert(0, Issue.Of(IssueKind.Plugins, "The collection is not deployed.", null,
-                    "Open the collection in Vortex and deploy it, then Scan.", true));
+                    "Open the collection in Vortex and deploy it, then Scan.", true, true));
                 shownScanIssues[0].FileMissing = true;
             }
             if (all.Count == 0)

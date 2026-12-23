@@ -375,7 +375,7 @@ function signOut() {
   var burger = el('burger'), nav = el('nav');
   if (!burger || !nav || !window.matchMedia) return;
   function fold() {
-    var narrow = window.matchMedia('(max-width:1240px)').matches;
+    var narrow = window.matchMedia('(max-width:85em)').matches;
     nav.hidden = narrow;
     burger.setAttribute('aria-expanded', 'false');
     burger.setAttribute('aria-label', 'Open menu');
@@ -388,7 +388,7 @@ function signOut() {
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && burger.getAttribute('aria-expanded') === 'true') { fold(); burger.focus(); }
   });
-  window.matchMedia('(max-width:1240px)').addEventListener('change', fold);
+  window.matchMedia('(max-width:85em)').addEventListener('change', fold);
   fold();
 })();
 

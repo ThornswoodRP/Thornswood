@@ -57,7 +57,8 @@ const START = Date.UTC(2026, 11, 22, 18, 0, 0);
 const ROLE = { jarl: 'Jarl of Whiterun', court: 'Whiterun Court', steward: 'Steward of Whiterun', guard: 'Guard of Whiterun' };
 const PEOPLE = {
   1001: { name: 'Balgruuf', offices: { jarl: ['whiterun'] } }, 1002: { name: 'Proventus' }, 1003: { name: 'Irileth' },
-  1004: { name: 'Farengar' }, 1005: { name: 'Hrothmar' }, 1006: { name: 'Nazeem' }, 1009: { name: 'Sam' }
+  1004: { name: 'Farengar' }, 1005: { name: 'Hrothmar' }, 1006: { name: 'Nazeem' }, 1009: { name: 'Sam' },
+  1010: { name: 'Lleril', offices: { jarl: ['ravenrock'] } }
 };
 let asked = [], down = false;
 function site(where, body) {
@@ -148,6 +149,10 @@ let r = row(JARL);
 yes('A0 the Jarl has the court (' + r.name + ', ' + r.kind + ', ' + r.town + ', ' + r.role + ')',
     r.name === 'Whiterun Court' && r.kind === 'hold' && r.town === 'Dragonsreach' && r.role === 'Jarl' && seat(r, 'jarl') === 'Balgruuf' && r.names === true);
 yes('A0 and nobody else yet', !row(PRO).key && r.seats.map(function (s) { return s.seat; }).join() === 'jarl,steward,housecarl,wizard,thane');
+w.say(ids.Lleril, '/office hold jarl ravenrock');
+const rock = view(ids.Lleril).rows.find(function (x) { return x.key === 'court:ravenrock'; }) || {};
+yes('A0 Raven Rock\'s court has a Councilor and no Jarl (' + rock.role + ')', rock.role === 'Councilor' &&
+    (rock.seats || []).filter(function (s) { return s.seat === 'jarl'; }).map(function (s) { return s.label + ' ' + s.held.map(function (h) { return h.name; }).join(); }).join() === 'Councilor Lleril');
 send(JARL, 'seat', KEY, 'steward', 1002);
 yes('A1 Proventus is Steward, and the role follows (' + LAST + ')', seat(row(JARL), 'steward') === 'Proventus' && roles(1002) === 'steward' && P().isStewardOf(1002, 'whiterun'));
 send(JARL, 'seat', KEY, 'steward', 1004);

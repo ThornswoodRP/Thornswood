@@ -1,5 +1,5 @@
 {
-  "about": "#8934: a coach driver stands on his carriage instead of sitting. Since #6620 (7 Dec) the server holds each coach driver where his seat puts a sitting actor, 132 units above the seat, and never walks him; whether each game then has him in the seat was not measured. Joins the world as helgen-gate.json does, goes to Whiterun with /tp, and reads, three times over half a minute, which actor this game holds at Bjorlam's seat, whether it is the placed Bjorlam or a copy it spawned, and what the game says he is doing: sit state, furniture, AI package and linked reference. Two pictures from behind the carriage. Then, from in front of the seat, which is inside Bjorlam's own exterior cell (the cells split at y -12288, between the seat and the spot behind the carriage, and a watch of bones reads only the character's cell), where his body is drawn: the world spot of his skeleton's root, pelvis, feet and head against his own spot, read once and then on every update for twenty seconds, with the animation events the game sends him (22 Dec: the run of 1.3.270 had him sitting in his seat, sit 3, package CartDriverOnCart, his spot exactly the seat's marker 132 above it, and the pictures showed him sitting on the air above the cart). It never presses anything near the carriage.",
+  "about": "#8934: a coach driver stands on his carriage instead of sitting. Since #6620 (7 Dec) the server holds each coach driver where his seat puts a sitting actor, 132 units above the seat, and never walks him; whether each game then has him in the seat was not measured. Joins the world as helgen-gate.json does, goes to Whiterun with /tp, and reads, three times over half a minute, which actor this game holds at Bjorlam's seat, whether it is the placed Bjorlam or a copy it spawned, and what the game says he is doing: sit state, furniture, AI package and linked reference. Two pictures from behind the carriage. Then, from in front of the seat, which is inside Bjorlam's own exterior cell (the cells split at y -12288, between the seat and the spot behind the carriage, and a watch of bones reads only the character's cell), where his body is drawn: the world spot of his skeleton's root, pelvis, feet and head against his own spot, read once and then on every update for twenty seconds, with the animation events the game sends him (22 Dec: the run of 1.3.270 had him sitting in his seat, sit 3, package CartDriverOnCart, his spot exactly the seat's marker 132 above it, and the pictures showed him sitting on the air above the cart). It never presses anything near the carriage. Last, after every reading, E on him as test task #4581 does: whether Skyrim's own Dialogue Menu opens (it should not) and whether the fare panel does.",
   "steps": [
     {
       "do": "page",
@@ -337,6 +337,91 @@
     {
       "do": "shot",
       "name": "driver-front-later"
+    },
+    {
+      "do": "face",
+      "what": "driver",
+      "ref": "bbf6d:CFTO.esp",
+      "task": 4581,
+      "why": "after the readings, stand before Bjorlam as somebody walks up to him"
+    },
+    {
+      "do": "wait",
+      "for": "crosshair",
+      "what": "driver",
+      "timeout": 10000,
+      "task": 4581
+    },
+    {
+      "do": "shot",
+      "name": "driver-prompt",
+      "task": 4581,
+      "why": "what the game's prompt says over him"
+    },
+    {
+      "do": "key",
+      "code": 18,
+      "task": 4581,
+      "why": "E on the driver"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "Dialogue Menu",
+      "open": true,
+      "timeout": 4000,
+      "skip": 1,
+      "task": 4581,
+      "why": "whether Skyrim's own Dialogue Menu opens on E (Stop NPCs from speaking): it should not, and the step's note says whether it came"
+    },
+    {
+      "do": "shot",
+      "name": "driver-dialogue-menu",
+      "task": 4581,
+      "why": "taken only when the Dialogue Menu opened"
+    },
+    {
+      "do": "wait",
+      "for": "message",
+      "match": [
+        "thornswood-front",
+        "ride:wants"
+      ],
+      "timeout": 10000,
+      "task": 4581,
+      "why": "the server answered with his stops and fares"
+    },
+    {
+      "do": "wait",
+      "for": "message",
+      "match": [
+        "thornswood-front",
+        "ride:opened"
+      ],
+      "timeout": 15000,
+      "task": 4581,
+      "why": "the fare panel is up"
+    },
+    {
+      "do": "shot",
+      "name": "ride-panel",
+      "task": 4581
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "task": 4581,
+      "why": "Escape closes the panel; no ride is taken and no fare paid"
+    },
+    {
+      "do": "wait",
+      "for": "message",
+      "match": [
+        "thornswood-front",
+        "ride:closed"
+      ],
+      "timeout": 10000,
+      "task": 4581
     },
     {
       "do": "end"

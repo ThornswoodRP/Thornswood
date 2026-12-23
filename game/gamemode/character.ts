@@ -1417,7 +1417,7 @@
       if (desk) {
         view.officePage = desk;
         var offices=[];
-        ['jarls','courtOf','stewardOf','guardOf'].forEach(function(key,index){(desk[key]||[]).forEach(function(row){offices.push(['Jarl','Court','Steward','Guard'][index]+' of '+(row.where||row.hold));});});
+        ['jarls','courtOf','stewardOf','guardOf'].forEach(function(key,index){(desk[key]||[]).forEach(function(row){offices.push([row.seat,'Court','Steward','Guard'][index]+' of '+(row.where||row.hold));});});
         view.identity.offices=offices;
       }
       // The Hair dye page (#2675): the dyes carried, or nothing at all.

@@ -85,8 +85,8 @@ yes('slideshow pauses on hover and arrow use',
 yes('slideshow fills wrap width without max-height shrink',
     /\.gal-frames\{[^}]*aspect-ratio:16\/9;width:100%/.test(home) &&
     !/gal-show\{[^}]*max-height:480px/.test(home));
-yes('the page is one centred column, 1040 wide at most (#9206)',
-    /\.pgw\{width:min\(1040px,100%\);margin:0 auto/.test(home));
+yes('the page is one centred column, 80rem wide at most (#9206, #10139)',
+    /\.pgw\{width:min\(80rem,100%\);margin:0 auto/.test(home));
 
 yes('the send form is a card like the rest of the page',
     /class="card gal-box" id="galSubmit"/.test(home) && /\.card\{[^}]*background:var\(--card\)/.test(home));
