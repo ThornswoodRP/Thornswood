@@ -16,6 +16,7 @@ import json
 import os
 from pathlib import Path
 import struct
+import subprocess
 import sys
 import unittest
 from unittest import mock
@@ -942,6 +943,22 @@ class TheThingsOutside(unittest.TestCase):
         # A tier's own rooms are held record by record, not here.
         self.assertEqual(CONTENT.misplaced(tree, {c}, {}), [])
 
+    def test_a_worldspace_the_stations_copied_in_is_not_written_again(self):
+        # Labyrinthian's trapdoor stands in Tamriel, where stations stand too
+        # (#10081).
+        self.assertEqual(CONTENT.outside_needs({0x900: WORLD}, {(b'WRLD', WORLD): None, (b'CELL', 0x901): None}),
+                         [(b'CELL', 0x900)])
+        self.assertEqual(CONTENT.outside_needs({0x900: WORLD}, {(b'CELL', 0x900): None}), [(b'WRLD', WORLD)])
+        for none in ({}, None):
+            self.assertEqual(CONTENT.outside_needs({0x900: WORLD}, none), [(b'CELL', 0x900), (b'WRLD', WORLD)])
+
+    def test_a_form_id_two_records_share_is_named(self):
+        def rec(tag, fid):
+            return CONTENT.Rec(tag, 0, fid, CONTENT.FORM_TAIL, b'')
+        self.assertEqual(CONTENT.shared_ids([rec(b'WRLD', WORLD), rec(b'CELL', 0x900)]), '')
+        self.assertEqual(CONTENT.shared_ids([rec(b'WRLD', WORLD), rec(b'CELL', 0x900), rec(b'WRLD', WORLD)]),
+                         '0x000003C (WRLD, WRLD)')
+
     def test_labyrinthian_takes_out_morokeis_ward(self):
         out = [p.get('takenOut') for p in DC.load()['places'] if p['name'] == 'Labyrinthian'][0]
         self.assertEqual(list(out), ['f496a:Skyrim.esm'])
@@ -1013,6 +1030,14 @@ class TheDoorsOnlySomeTiersOpen(unittest.TestCase):
         t['places'][0]['lockedOutside'] = {'501:Skyrim.esm': 'no door'}
         with self.assertRaises(ValueError):
             DC.outside(FakeLast, 'masters', MASTERS, fid_of, t)
+
+    def test_the_plugins_harnesses_declare_every_kind_of_thing_outside(self):
+        # They hold each placement in the built plugin to a table that declares
+        # it, and no pull request has a built plugin to run them over (#10086).
+        said = subprocess.run(['node', '-p', 'const p = require("./tests/dungeon-tier-placements.js"); '
+                               'JSON.stringify([p.OUTSIDE, p.SHUT.toString("hex")])'],
+                              cwd=ROOT, capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(said), [dict(DC.OUTSIDE), DC.SHUT.hex()])
 
     def test_labyrinthian_opens_the_tribune_to_tier_5_only(self):
         lab = [p for p in DC.load()['places'] if p['name'] == 'Labyrinthian'][0]
