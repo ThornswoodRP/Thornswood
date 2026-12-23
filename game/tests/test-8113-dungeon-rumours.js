@@ -100,7 +100,8 @@ if (block) {
   for (let d = 0; d < 6; d++) eastmarch[R.rumour(refIn('Eastmarch'), d * DAY).split(',')[0]] = true;
   yes('R3 a hold with none tells of the two nearest its town', Object.keys(eastmarch).length === 2 &&
     eastmarch['Talk in the shop is of Ysgramor\'s Tomb'] && eastmarch['Talk in the shop is of Redbelly Mine']);
-  yes('R4 Solstheim, over the sea, still tells of two places', /^Talk in the shop is of /.test(R.rumour(refIn('Solstheim'), 0)));
+  yes('R4 Solstheim, over the sea and in no hold, tells of its own place (#9928)',
+    R.rumour(refIn('Solstheim'), 0) === 'Talk in the shop is of Kolbjorn Barrow, somewhere on Solstheim. Its door offers tier 4 only.');
   yes('R5 the traders of one hold do not all tell the same on the same day', (function () {
     const told = {};
     Object.keys(traders).filter(function (r) { return traders[r].hold === 'Falkreath'; })

@@ -289,10 +289,13 @@ WHAT IT PUTS IN THE PLUGIN
       or went since it was measured stops the build: the table is measured
       again.
 
-  10f. The ash is off Kolbjorn Barrow's entrance (#9740). The game keeps the
-      pit its door stands in full of ash until its dig quest clears it, and
-      step 2 stops that quest. kolbjorn_dig.py switches the quest's own
-      markers as the quest would; whatever stands under one follows it.
+  10f. Kolbjorn Barrow is dug out (#9740, #9928). The game keeps it full of
+      ash, inside and out, until its dig quest clears it, and step 2 stops
+      that quest. kolbjorn_dig.py switches the quest's own markers as the
+      finished quest leaves them, and whatever stands under one follows it;
+      and it opens for good the few gates the quest does. The stair out
+      stands raised behind the lever that opens its hatch. The draugr
+      stand under those markers, so the catalogue is told of them too.
 
   10g. The Dawnstar Sanctuary is open to everyone (#9516; Patrick, 20 Dec
       2026, page answer B). Its black door starts switched off behind a
@@ -492,7 +495,7 @@ import riftweald  # noqa: E402 (the exact retired TG07 door and bar contract)
 import claimable_doors  # noqa: E402 (four individually reviewed XLOC-only overrides)
 sys.path.insert(0, HERE)
 import cistern_passage  # noqa: E402 (retired TG01 physical surface-passage sequence)
-import kolbjorn_dig  # noqa: E402 (the ash over Kolbjorn Barrow, #9740)
+import kolbjorn_dig  # noqa: E402 (Kolbjorn Barrow as its dig leaves it, #9740)
 import dawnstar_sanctuary  # noqa: E402 (the Sanctuary's black door, #9516)
 import authored_doors  # noqa: E402 (default locks across the recorded load order)
 import character_colors  # noqa: E402 (the RaceMenu palettes and stock eyes, #8008)
@@ -1270,12 +1273,12 @@ FIELDS = {
     # form id first.
     b'REFR': {
         'fid': {b'NAME', b'XEZN', b'XLCN', b'XLRL', b'XOWN', b'XLIB', b'XEMI', b'XMBR', b'XLTW', b'XTNM',
-                b'XATR', b'INAM'},
+                b'XATR', b'INAM', b'XLRM'},
         'array': {b'XLRT'},
         'structs': {b'XLKR': (8, (0, 4)), b'XAPR': (8, (0,)), b'XESP': (8, (0,)), b'XPWR': (8, (0,)),
-                    b'XNDP': (8, (0,)), b'XTEL': (32, (0,))},
-        'plain': {b'EDID', b'DATA', b'XLCM', b'XAPD', b'XSCL', b'XRNK', b'XACT', b'XALP', b'XRDS', b'XHTW',
-                  b'XFVC', b'XCNT', b'XIS2', b'XLIG', b'XPRM', b'XMBO', b'XRGD', b'XRGB', b'XHLP', b'XCHG'},
+                    b'XNDP': (8, (0,)), b'XTEL': (32, (0,)), b'XPOD': (8, (0, 4)), b'XLOC': (20, (4,))},
+        'plain': {b'EDID', b'DATA', b'XLCM', b'XAPD', b'XSCL', b'XRNK', b'XACT', b'XALP', b'XRDS', b'XHTW', b'XRMR',
+                  b'XFVC', b'XCNT', b'XIS2', b'XLIG', b'XPRM', b'XTRI', b'XMBO', b'XRGD', b'XRGB', b'XHLP', b'XCHG'},
         'strings': set(),
         'drop': set(),
     },
@@ -1431,11 +1434,11 @@ def copy_record(src, entry, rn, strings, what, pairs=None):
                 o = 8 + 8 * i
                 struct.pack_into('<I', b, o, rn.one(src, struct.unpack_from('<I', b, o)[0], what))
             b = bytes(b)
-        elif entry.tag == b'ACHR' and t in (b'XPRD', b'XPPA'):
+        elif entry.tag in (b'ACHR', b'REFR') and t in (b'XPRD', b'XPPA'):
             if len(b) != (4 if t == b'XPRD' else 0):
                 raise SystemExit('STOP. %s carries malformed patrol data. Nothing was written.' % what)
-        elif t == b'PDTO' and entry.tag == b'ACHR':
-            # TES5Edit's placed-NPC definition: the union is either a
+        elif t == b'PDTO' and entry.tag in (b'ACHR', b'REFR'):
+            # TES5Edit's placed-NPC and placed-object definitions: the union is either a
             # dialogue FormID (0) or a four-character subtype (1).
             if len(b) != 8:
                 raise SystemExit('STOP. %s carries malformed patrol topic data. Nothing was written.' % what)
@@ -4168,7 +4171,7 @@ def build(data_dir, tables_dir=None):
             src = plugins[e.pi]
             what = 'Kolbjorn Barrow %x' % e.fid
             out['refr'].append((rn.one(src, e.fid, what), kolbjorn_dig.flags(e, mode),
-                                pack_subrecords(copy_record(src, e, rn, strings, what)), e))
+                                pack_subrecords(kolbjorn_dig.fields_of(copy_record(src, e, rn, strings, what), mode, rn.gid)), e))
         for e, mode in sanctuary_copies:
             src = plugins[e.pi]
             what = 'Dawnstar Sanctuary %x' % e.fid
@@ -5457,7 +5460,7 @@ def verify(data_dir, plugin_bytes, manifest):
     fails.extend(cistern_passage.verify(plugins, source_win, win, last, manifest, policy,
                                        subrecords, vmad_parse, rn))
     fails.extend(kolbjorn_dig.verify(plugins, source_win, win, last, manifest, policy, subrecords, vmad_parse,
-                                     lambda e: copy_record(plugins[e.pi], e, rn, None, 'Kolbjorn Barrow')))
+                                     lambda e: copy_record(plugins[e.pi], e, rn, None, 'Kolbjorn Barrow'), rn.gid))
     fails.extend(dawnstar_sanctuary.verify(plugins, source_win, win, last, manifest, policy, subrecords,
                                            lambda e: copy_record(plugins[e.pi], e, rn, None, 'Dawnstar Sanctuary')))
     fails.extend(riftweald.verify(plugins, source_win, win, last, manifest, policy,

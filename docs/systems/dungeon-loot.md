@@ -92,7 +92,8 @@ The places, the tiers each offers and its doors in are in
 `game/data/dungeon-tiers.json`. The first ten Patrick approved offer
 tiers 1 and 2; Geirmund's Hall, Kilkreath Ruins and Bleak Falls Barrow
 also offer tier 3, and Bleak Falls Barrow tier 4. Labyrinthian and
-Ysgramor's Tomb are tier 5 only.
+Ysgramor's Tomb are tier 5 only, and Kolbjorn Barrow on Solstheim is
+tier 4 only (#9928).
 
 At one of their doors the panel shows a button for each tier the place
 offers, the lowest first and picked. The picked tier's enemies and chests
@@ -149,10 +150,10 @@ a quest stay as they are.
 The boss of the end chest's room is the tier's own: a draugr lord at
 tier 2 in a barrow, and a bandit leader at tiers 3 and 4. Where Skyrim's
 named boss is not in the game (Sigdis in Geirmund's Hall, Mikrul in
-Folgunthur, the warlock of Harmugstahl), a boss of the same kind stands
-in its place, and Ysgramor's Tomb, whose boss only a quest switched on,
-has a draugr lord. Malkoran, whom Skyrim never marks as Kilkreath's boss,
-is its boss in tiers 2 and 3. The end chest of every tier with a boss has a
+Folgunthur, the warlock of Harmugstahl, the dragon priest of Kolbjorn
+Barrow), a boss of the same kind stands in its place, and Ysgramor's Tomb,
+whose boss only a quest switched on, has a draugr lord. Malkoran, whom
+Skyrim never marks as Kilkreath's boss, is its boss in tiers 2 and 3. The end chest of every tier with a boss has a
 lock that rises with the tier: Novice at tier 2, Apprentice at tier 3, Adept
 at tier 4 and Expert at tier 5, so bring a lockpick. At tier 1 the end chest
 opens with no lockpick, as the template has it. The door's panel says all

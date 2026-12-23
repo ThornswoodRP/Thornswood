@@ -974,6 +974,24 @@ const STAFF_DATA = {
         "2954d:Skyrim.esm"
       ],
       "copies": {}
+    },
+    {
+      "name": "Kolbjorn Barrow",
+      "hold": "Solstheim",
+      "location": "142bb:Dragonborn.esm",
+      "tiers": [
+        4
+      ],
+      "cells": [
+        "142ee:Dragonborn.esm"
+      ],
+      "copies": {},
+      "bosses": {
+        "4": {
+          "word": "a dragon priest",
+          "base": "2025c:Skyrim.esm"
+        }
+      }
     }
   ]
 },
@@ -51556,7 +51574,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   BUILDING_BY_DOOR; the one in Tamriel is read from the world, the way /tp
   finds a building, teleport.ts namedPlace) and the town's notice board
   (MERCHANT_GUILD_SITES). A place whose outside door the server cannot read
-  is said to be in its hold.
+  is said to be in its hold, or on Solstheim, which is in none.
 
   What a clue does at the door: nothing more. Patrick's answer on the
   report page (7 Dec 2026): a clue only points, and every tier stays
@@ -51642,12 +51660,14 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     return town && !town.cell ? { x: Number(town.x), y: Number(town.y) } : null;
   }
   function holdWords(hold) {
-    return /^the /.test(hold) ? hold : hold + ' hold';
+    // Solstheim is an island of its own, in no hold.
+    if (hold === 'Solstheim') return 'on Solstheim';
+    return 'in ' + (/^the /.test(hold) ? hold : hold + ' hold');
   }
   /* Where a place is, in words: the way from its hold's guild town and how far. */
   function whereIs(place) {
     var town = townOf(place.hold), at = pointOf(town), spot = spotOf(place);
-    if (!at || !spot) return 'somewhere in ' + holdWords(place.hold);
+    if (!at || !spot) return 'somewhere ' + holdWords(place.hold);
     var dx = spot.x - at.x, dy = spot.y - at.y;
     var far = Math.sqrt(dx * dx + dy * dy);
     var way = WAYS[((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) % 8) + 8) % 8];
@@ -51700,8 +51720,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
     if (!hold) return '';
     var all = places();
     var here = all.filter(function (p) { return p.hold === hold; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
-    // A hold with no such place hears of the two nearest its town; Solstheim,
-    // over the sea, of the first two by name.
+    // A hold with no such place hears of the two nearest its town.
     if (!here.length) here = byNearness(pointOf(townOf(hold)), all).slice(0, 2);
     if (!here.length) return '';
     var day = Math.floor((now === undefined ? Date.now() : now) / DAY_MS);

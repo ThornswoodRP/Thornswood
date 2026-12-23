@@ -974,6 +974,24 @@ const STAFF_DATA = {
         "2954d:Skyrim.esm"
       ],
       "copies": {}
+    },
+    {
+      "name": "Kolbjorn Barrow",
+      "hold": "Solstheim",
+      "location": "142bb:Dragonborn.esm",
+      "tiers": [
+        4
+      ],
+      "cells": [
+        "142ee:Dragonborn.esm"
+      ],
+      "copies": {},
+      "bosses": {
+        "4": {
+          "word": "a dragon priest",
+          "base": "2025c:Skyrim.esm"
+        }
+      }
     }
   ]
 },

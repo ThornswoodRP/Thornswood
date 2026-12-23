@@ -1221,7 +1221,7 @@ def main():
     passage = lo_doc.get('cisternPassage') or {}
     door_edits.update(passage.get('enabled') or [])
     door_edits.update(passage.get('disabled') or [])
-    # The markers that hold the ash over Kolbjorn Barrow's entrance (#9740).
+    # What Kolbjorn Barrow's dig leaves on and off (#9740, #9928).
     door_edits.update(ref for refs in (lo_doc.get('kolbjornDig') or {}).values() for ref in refs)
     # The Dawnstar Sanctuary's black door and the talking door in front of it (#9516).
     door_edits.update(ref for refs in (lo_doc.get('dawnstarSanctuary') or {}).values() for ref in refs)
