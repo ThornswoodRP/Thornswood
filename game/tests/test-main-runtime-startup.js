@@ -10,6 +10,7 @@ assert.ok(begin >= 0 && end > begin);
 const manifest = source.slice(source.indexOf('function npcMerchantManifest('), source.indexOf('function createNpcMerchantPurses('));
 for (const channel of ['main', 'dev', undefined]) {
   let prepared = 0, population = 0, runtime = 0, quotes = 0, shutdowns = 0, commits = 0, starts = 0;
+  const timings = [];
   const ledgerChannels = [], logs = [];
   const settings = { thornswoodServer: channel, loadOrder: ['Skyrim.esm'], privDir: `${channel || 'main'}-private` };
   const ctx = {
@@ -19,7 +20,10 @@ for (const channel of ['main', 'dev', undefined]) {
     // #2675: what the merchants are told is not the plain item (a hair dye).
     mintedEntry: () => false,
     log: text => logs.push(text),
-    mp: { getServerSettings: () => settings, prepareNpcLoad: () => prepared++ },
+    mp: { getServerSettings: () => settings, prepareNpcLoad: () => prepared++,
+      // #8986: the attack timing table, handed to the engine before the runtime starts.
+      setAttackTimings: text => { timings.push([text, runtime]); } },
+    ATTACK_TIMINGS: { 'actors\\frostbitespider\\frostbitespiderproject.hkx': { attackStart_Bite1: { any: { length: 1.1667, hits: [0.6333], speed: 'clip' } } } },
     NPC_POPULATION_DATA: { plugins: ['Skyrim.esm'], keep: [['1:Skyrim.esm','a:Skyrim.esm',0,0,0,0,'trader']] },
     createPrivateMerchantLedger: (fs, path, cfg) => { ledgerChannels.push(cfg.privDir); return {}; },
     createNpcMerchantPurses: () => ({ shutdown() {} }),
@@ -43,6 +47,7 @@ for (const channel of ['main', 'dev', undefined]) {
   assert.equal(prepared, 1, `${channel || 'legacy Main'} prepares the winning records`);
   assert.equal(population, 1, `${channel || 'legacy Main'} starts the curated population`);
   assert.equal(runtime, 1, `${channel || 'legacy Main'} starts shared NPC authority`);
+  assert.deepEqual(timings, [[JSON.stringify(ctx.ATTACK_TIMINGS), 0]], `${channel || 'legacy Main'} hands the engine the attack timings whole, before the NPC runtime starts`);
   assert.equal(quotes, 1, `${channel || 'legacy Main'} installs the quote panel`);
   assert.equal(commits,1,`${channel || 'legacy Main'} commits its staged population once`);
   assert.equal(starts,1,`${channel || 'legacy Main'} activates trading after construction`);

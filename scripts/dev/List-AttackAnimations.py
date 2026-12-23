@@ -61,95 +61,31 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
-import bsa  # noqa: E402
 import attack_timings as at  # noqa: E402
 
-class Archives:
-    """Every file under meshes in the archives of a Data folder, read a
-    folder at a time when asked for. An archive later in name order does not
-    replace an earlier one's file: the first holds it, and the line says
-    which."""
 
-    def __init__(self, data):
-        self.data = data
-        self.where = {}
-        self.folders = {}
-        for archive in sorted(n for n in os.listdir(data) if n.lower().endswith('.bsa')):
-            try:
-                entries = bsa.names(os.path.join(data, archive))
-            except Exception as e:  # said, not hidden
-                print('ARCHIVE %s could not be read: %s' % (archive, e))
-                continue
-            print('ARCHIVE %s %d' % (archive, len(entries)))
-            for name in entries:
-                key = at.norm(name)
-                if key.startswith('meshes\\'):
-                    self.where.setdefault(key, (archive, name))
-
-    def read(self, key):
-        key = at.norm(key)
-        if key not in self.where:
-            return None
-        archive, name = self.where[key]
-        folder = at.norm(name).rsplit('\\', 1)[0]
-        if (archive, folder) not in self.folders:
-            self.folders[(archive, folder)] = {
-                at.norm(k): v for k, v in bsa.read(os.path.join(self.data, archive), folder).items()}
-        return self.folders[(archive, folder)].get(key)
-
-
-def root_behaviour(raw):
-    """The behaviour file a character file starts in, as its string data
-    names it."""
-    _v, objects, body, local, _g = at.packfile(raw)
-    for start, size, cls in objects:
-        if cls != 'hkbCharacterStringData':
-            continue
-        for src, dst in sorted(local):
-            if start <= src < start + size:
-                text = at.cstring(body, dst)
-                if text and text.lower().endswith('.hkx') and 'behavior' in text.lower():
-                    return text
-    return None
+def say_archive(archive, got):
+    print('ARCHIVE %s %s' % (archive, got))
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     p.add_argument('--data', required=True, help='the Data folder, with the game archives in it')
     args = p.parse_args()
-    store = Archives(args.data)
+    store = at.Archives(args.data, say_archive)
     raw = store.read(at.SINGLEFILE)
     if raw is None:
         print('NONE %s in any archive in %s' % (at.SINGLEFILE, args.data))
         return 0
-    projects = at.single_file(raw.decode('latin-1'))
-    by_name = {}
-    for key in store.where:
-        if key.startswith('meshes\\actors\\') and key.endswith('.hkx'):
-            by_name.setdefault(key.rsplit('\\', 1)[1], []).append(key)
-    for name, info in projects.items():
-        if not info['clips']:
+    for name, info, where in at.find_projects(store, at.single_file(raw.decode('latin-1'))):
+        if isinstance(where, str):
+            print('NONE %s: %s' % (name, where))
             continue
-        base = name[:-4] if name.lower().endswith('.txt') else name
-        character = next((f for f in info['files'] if at.norm(f).split('\\')[0].startswith('character')
-                          and not at.norm(f).startswith('character assets')), None)
-        # The project file is the one beside which its character file is:
-        # DefaultMale.hkx is both the project, in actors\character, and the
-        # character, in actors\character\characters.
-        found = [k for k in by_name.get(base.lower() + '.hkx', [])
-                 if character and at.joined(k.rsplit('\\', 1)[0], character) in store.where]
-        if len(found) != 1:
-            print('NONE %s: %d project files named %s.hkx under meshes\\actors with its character file %s beside them'
-                  % (name, len(found), base, character or '(none listed)'))
-            continue
-        folder = found[0].rsplit('\\', 1)[0]
-        project = at.Project(name, folder, store.read)
-        craw = store.read(at.joined(folder, character))
-        root = root_behaviour(craw) if craw else None
-        print('PROJECT %s %s %s %s' % (name, folder, character or '-', root or '-'))
-        files = [f for f in info['files'] if at.norm(f).startswith('behaviors\\')]
+        project = at.Project(name, where['folder'], store.read)
+        root = where['root']
+        print('PROJECT %s %s %s %s' % (name, where['folder'], where['character'] or '-', root or '-'))
+        files = at.behaviour_files(info['files'])
         named = set()
-        events = {}
         for f in files:
             graph = project.behaviour(f)
             if graph is None:
@@ -165,7 +101,7 @@ def main():
                         name, graph.name, event, '|'.join(clips) or '-', graph.name_of(sm), graph.name_of(state),
                         '/%d' % nested if nested is not None else '', ' by ' + ','.join(why) if why else ''))
                     named.update(clips)
-                    events.setdefault(event.lower(), event)
+        events = at.attack_events(project, files)
         top = project.behaviour(root) if root else None
         for key in sorted(events) if top is not None else []:
             event = events[key]
