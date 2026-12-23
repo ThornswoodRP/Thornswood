@@ -134,13 +134,18 @@ does ([Masters and apprentices](apprenticeship.md)). Somebody they take
 on who is a member too learns the faction's Novice spells under the
 same rules as the College's.
 
-The Volkihar Clan: Welling Blood, Necroplague, Horrid Wilting, Black
-Hand, Shadowbond, Poisoned Chalice, Enervate, Conjure Boneman, Conjure
-Mistman and Conjure Wrathman.
+Apocalypse and Triumvirate left the collection on 20 December 2026, and
+22 of the lists' first 29 spells went with them. Patrick decided on 23
+December that 18 of Odin's spells move out of the College book into the
+three lists, picked by name and theme. Their tomes are not written at
+the writing desk and are not in the dungeon pile.
 
-The Forsworn: Leech Seed, Viperbolt, Creeping Cold, Dragon's Teeth,
-Wither, Nature's Balance, Entomb, Bramble Growth, Spirit of Thornbriar,
-Call Raven and Impenetrable Grove.
+The Volkihar Clan: Black Hand, Enervate, Conjure Boneman, Conjure
+Mistman, Conjure Wrathman, Energy Leech, Strength Leech, Soul Harvest,
+Shadow Weave, Conjure Dread Shade and Shadow Legion.
+
+The Forsworn: Viperbolt, Spider Touch, Web, Exhume Wolf, Conjure Ursine
+Familiar, Troll's Blood, Poison Strikes and Poison Nova.
 
 The Daedric Cults are not one of the sixteen factions yet. Patrick
 decided on 13 December that they come in the way any new faction does,
@@ -148,9 +153,9 @@ through the Faction Leader application as Other, with the Leader role
 Daedric Cults Leader. Until somebody holds that role nobody is a member,
 and their list is learned by nobody.
 
-The Daedric Cults: Conjure Dremora Churl, Conjure Dremora Pit Fighter,
-Conjure Clannfear, Conjure Daedroth, Conjure Xivilai Sorcerer, Conjure
-Dremora Champion, Conjure Dremora Honor Guard and Conjure Xivilai Lord.
+The Daedric Cults: Conjure Clannfear, Conjure Daedroth, Daedric Thrall,
+Conjure Gloom Wraith, Conjure Houndmaster, Destroy Living and Soul
+Shroud.
 
 ## What you cannot do
 
@@ -160,10 +165,8 @@ the book only when Patrick has put it there. Odin's own spells are, at
 the rank of their tome's level (his page, 20 December 2026), except Mark
 and Recall, Leaguestep, Buried Storage, Create Object, Command Rune and
 the five that take a mind (Command, Subjugate, Dominate, Captivate and
-Propaganda), and the four that are already on a faction list above
-(Enervate, Viperbolt, Conjure Clannfear and Conjure Daedroth). Any other
-spell a mod adds, Apocalypse among them, is not in
-the book. It is not granted.
+Propaganda), and the 22 on a faction list above. Any other spell a mod
+adds is not in the book. It is not granted.
 
 You cannot learn a third school before master.
 

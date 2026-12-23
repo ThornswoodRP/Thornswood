@@ -24861,28 +24861,28 @@ log('gamemode loaded:',
       master: ['Fire Storm', 'Blizzard', 'Lightning Storm', 'Black Winter', 'Flame Tempest', 'Lightning Fury']
     },
     restoration: {
-      novice: ['Healing', 'Lesser Ward', 'Spider Touch'],
-      advanced: ['Healing Hands', 'Fast Healing', 'Steadfast Ward', 'Turn Lesser Undead', 'Turn Undead', 'Close Wounds', 'Heal Other', 'Greater Ward', 'Repel Lesser Undead', 'Shield of Daybreak', 'Troll\'s Blood', 'Destroy Living', 'Hallowed Strikes', 'Poison Strikes', 'Rilm\'s Cure', 'Solar Rune', 'Sunhand', 'Viperblast'],
-      expert: ['Grand Healing', 'Circle of Protection', 'Repel Undead', 'Turn Greater Undead', 'Accelerated Decay', 'Circle of Ash', 'Energy Leech', 'Radiant Beam', 'Radiate Energies', 'Shield of Sanctuary', 'Strength Leech', 'Sun Storm'],
-      master: ['Guardian Circle', 'Bane of the Undead', 'Poison Nova', 'Purifying Dawn', 'Splendor']
+      novice: ['Healing', 'Lesser Ward'],
+      advanced: ['Healing Hands', 'Fast Healing', 'Steadfast Ward', 'Turn Lesser Undead', 'Turn Undead', 'Close Wounds', 'Heal Other', 'Greater Ward', 'Repel Lesser Undead', 'Shield of Daybreak', 'Hallowed Strikes', 'Rilm\'s Cure', 'Solar Rune', 'Sunhand', 'Viperblast'],
+      expert: ['Grand Healing', 'Circle of Protection', 'Repel Undead', 'Turn Greater Undead', 'Accelerated Decay', 'Circle of Ash', 'Radiant Beam', 'Radiate Energies', 'Shield of Sanctuary', 'Sun Storm'],
+      master: ['Guardian Circle', 'Bane of the Undead', 'Purifying Dawn', 'Splendor']
     },
     alteration: {
       novice: ['Candlelight', 'Oakflesh', 'Feet of Notorgo'],
-      advanced: ['Magelight', 'Stoneflesh', 'Detect Life', 'Ironflesh', 'Telekinesis', 'Waterbreathing', 'Alter Body', 'Ease Burden', 'Gonar\'s Greed', 'Haste Mount', 'Latch Crack', 'Ondusi\'s Opening', 'Slowfall', 'Barricade', 'Corrosion', 'Early Warning', 'Haste', 'Lighten Load', 'Ondusi\'s Unhinging', 'Orc Strength', 'Resist Elements', 'Vulnerability', 'Web', 'Enfeeble', 'Force Bolt'],
+      advanced: ['Magelight', 'Stoneflesh', 'Detect Life', 'Ironflesh', 'Telekinesis', 'Waterbreathing', 'Alter Body', 'Ease Burden', 'Gonar\'s Greed', 'Haste Mount', 'Latch Crack', 'Ondusi\'s Opening', 'Slowfall', 'Barricade', 'Corrosion', 'Early Warning', 'Haste', 'Lighten Load', 'Ondusi\'s Unhinging', 'Orc Strength', 'Resist Elements', 'Vulnerability', 'Enfeeble', 'Force Bolt'],
       expert: ['Ebonyflesh', 'Paralyze', 'Detect Dead', 'Daynar\'s Relief', 'Ekash\'s Locksplitter', 'Greater Haste', 'Ocato\'s Spell Trigger', 'Selyn\'s Mist Slippers', 'Dazzling Flash', 'Dire Corrosion', 'Dire Vulnerability'],
       master: ['Dragonhide', 'Mass Paralysis', 'Mass Haste']
     },
     conjuration: {
       novice: ['Conjure Familiar', 'Raise Zombie', 'Bound Sword', 'Bound Mace', 'Bound War Axe'],
-      advanced: ['Conjure Flame Atronach', 'Reanimate Corpse', 'Bound Battleaxe', 'Soul Trap', 'Conjure Frost Atronach', 'Banish Daedra', 'Revenant', 'Bound Bow', 'Bound Greatsword', 'Bound Warhammer', 'Entropic Life', 'Conjure Feline Familiar', 'Conjure Gloom Wraith', 'Entropic Armor', 'Soul Harvest', 'Exhume Wolf', 'Conjure Sanctified Wraith'],
-      expert: ['Conjure Storm Atronach', 'Dread Zombie', 'Conjure Dremora Lord', 'Expel Daedra', 'Command Daedra', 'Conjure Dread Shade', 'Conjure Houndmaster', 'Conjure Ursine Familiar', 'Entropic Power', 'Soul Shroud'],
-      master: ['Dead Thrall', 'Flame Thrall', 'Frost Thrall', 'Storm Thrall', 'Daedric Thrall']
+      advanced: ['Conjure Flame Atronach', 'Reanimate Corpse', 'Bound Battleaxe', 'Soul Trap', 'Conjure Frost Atronach', 'Banish Daedra', 'Revenant', 'Bound Bow', 'Bound Greatsword', 'Bound Warhammer', 'Entropic Life', 'Conjure Feline Familiar', 'Entropic Armor', 'Conjure Sanctified Wraith'],
+      expert: ['Conjure Storm Atronach', 'Dread Zombie', 'Conjure Dremora Lord', 'Expel Daedra', 'Command Daedra', 'Entropic Power'],
+      master: ['Dead Thrall', 'Flame Thrall', 'Frost Thrall', 'Storm Thrall']
     },
     illusion: {
       novice: ['Courage', 'Clairvoyance', 'Fury', 'Crying Eye'],
       advanced: ['Calm', 'Fear', 'Muffle', 'Frenzy', 'Rally', 'Invisibility', 'Hush', 'Simulacrum', 'Discordant Wail', 'Expose Weakness', 'Greater Simulacrum', 'Mute', 'Panic', 'Soothe', 'Tevral\'s Sensor', 'Calming Rune', 'Fear Rune'],
-      expert: ['Pacify', 'Rout', 'Call to Arms', 'Bravery', 'Cloak Other', 'Dirge', 'Expose Spirit', 'Purge Magic', 'Rage', 'Shadow Legion', 'Wizard Rend'],
-      master: ['Harmony', 'Hysteria', 'Mayhem', 'Death Howl', 'Elevram\'s Sty', 'Shadow Weave']
+      expert: ['Pacify', 'Rout', 'Call to Arms', 'Bravery', 'Cloak Other', 'Dirge', 'Expose Spirit', 'Purge Magic', 'Rage', 'Wizard Rend'],
+      master: ['Harmony', 'Hysteria', 'Mayhem', 'Death Howl', 'Elevram\'s Sty']
     }
   };
 
@@ -24932,49 +24932,54 @@ log('gamemode loaded:',
     and Apply-Discord's faction_roles): the faction book on J that role owns
     is the membership list.
   */
+  /*
+    Apocalypse and Triumvirate left the collection on 20 December 2026
+    (#9569), and 22 of the 29 spells above went with them. Patrick, 23
+    December 2026, on his page (q-9569-tradition-spells, A): 18 of Odin's
+    spells move out of the College book into the three lists, picked by name
+    and theme, and are taught only here: their tomes leave the writing desk
+    (game/data/mod-tomes.json) and the dungeon pile with them.
+  */
   var TRADITIONS = {
     volkihar: {
       name: 'the Volkihar Clan', leader: 'Volkihar Clan Leader',
       tomes: {
-        'Welling Blood': '3eb7d:Apocalypse - Magic of Skyrim.esp',
-        'Necroplague': '3eb81:Apocalypse - Magic of Skyrim.esp',
-        'Horrid Wilting': '3eb85:Apocalypse - Magic of Skyrim.esp',
         'Black Hand': 'a2725:Skyrim.esm',
-        'Shadowbond': '3e60a:Apocalypse - Magic of Skyrim.esp',
-        'Poisoned Chalice': '15e723:Apocalypse - Magic of Skyrim.esp',
         'Enervate': '3eb87:Odin - Skyrim Magic Overhaul.esp',
         'Conjure Boneman': '45b0:Dawnguard.esm',
         'Conjure Mistman': '45b1:Dawnguard.esm',
-        'Conjure Wrathman': '45b2:Dawnguard.esm'
+        'Conjure Wrathman': '45b2:Dawnguard.esm',
+        'Energy Leech': '261204:Odin - Skyrim Magic Overhaul.esp',
+        'Strength Leech': '261205:Odin - Skyrim Magic Overhaul.esp',
+        'Soul Harvest': '1afd1f:Odin - Skyrim Magic Overhaul.esp',
+        'Shadow Weave': '3e615:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Dread Shade': '1afd22:Odin - Skyrim Magic Overhaul.esp',
+        'Shadow Legion': '21a2f8:Odin - Skyrim Magic Overhaul.esp'
       }
     },
     forsworn: {
       name: 'the Forsworn', leader: 'Forsworn Leader',
       tomes: {
-        'Leech Seed': '3eb7f:Apocalypse - Magic of Skyrim.esp',
         'Viperbolt': '2611fa:Odin - Skyrim Magic Overhaul.esp',
-        'Creeping Cold': '3db22:Apocalypse - Magic of Skyrim.esp',
-        'Dragon\'s Teeth': '3db21:Apocalypse - Magic of Skyrim.esp',
-        'Wither': '3c51e:Apocalypse - Magic of Skyrim.esp',
-        'Nature\'s Balance': '3eb8c:Apocalypse - Magic of Skyrim.esp',
-        'Entomb': '3f65b:Apocalypse - Magic of Skyrim.esp',
-        'Bramble Growth': '41ec88:Triumvirate - Mage Archetypes.esp',
-        'Spirit of Thornbriar': '41ec87:Triumvirate - Mage Archetypes.esp',
-        'Call Raven': '41ec80:Triumvirate - Mage Archetypes.esp',
-        'Impenetrable Grove': '41ec7e:Triumvirate - Mage Archetypes.esp'
+        'Spider Touch': '2611ef:Odin - Skyrim Magic Overhaul.esp',
+        'Web': '27568f:Odin - Skyrim Magic Overhaul.esp',
+        'Exhume Wolf': '1bf053:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Ursine Familiar': '1afd1e:Odin - Skyrim Magic Overhaul.esp',
+        'Troll\'s Blood': '2611f9:Odin - Skyrim Magic Overhaul.esp',
+        'Poison Strikes': '261202:Odin - Skyrim Magic Overhaul.esp',
+        'Poison Nova': '261211:Odin - Skyrim Magic Overhaul.esp'
       }
     },
     daedric: {
       name: 'the Daedric Cults', leader: 'Daedric Cults Leader',
       tomes: {
-        'Conjure Dremora Churl': '3d045:Apocalypse - Magic of Skyrim.esp',
-        'Conjure Dremora Pit Fighter': '3d049:Apocalypse - Magic of Skyrim.esp',
         'Conjure Clannfear': '1afd19:Odin - Skyrim Magic Overhaul.esp',
         'Conjure Daedroth': '1afd1a:Odin - Skyrim Magic Overhaul.esp',
-        'Conjure Xivilai Sorcerer': '3d04b:Apocalypse - Magic of Skyrim.esp',
-        'Conjure Dremora Champion': '3d5b1:Apocalypse - Magic of Skyrim.esp',
-        'Conjure Dremora Honor Guard': '3d5b2:Apocalypse - Magic of Skyrim.esp',
-        'Conjure Xivilai Lord': '3d5b4:Apocalypse - Magic of Skyrim.esp'
+        'Daedric Thrall': '1afd1c:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Gloom Wraith': 'd4351:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Houndmaster': '1afd1b:Odin - Skyrim Magic Overhaul.esp',
+        'Destroy Living': '3eb82:Odin - Skyrim Magic Overhaul.esp',
+        'Soul Shroud': '1afd20:Odin - Skyrim Magic Overhaul.esp'
       }
     }
   };
@@ -44693,9 +44698,11 @@ module.exports = {
   THE BUILDING. The embassy roll names a warehouse in Solitude
   ("The Empire wanted the province and got a warehouse. This is that
   warehouse") and names none. EMBASSY_BUILDING is the answer suggested on
-  #1390, the Abandoned Warehouse: the one warehouse in Solitude that is
-  not a shop and not the East Empire Company's, which the trading company
-  replaces. If Patrick names another building, that one line changes. The
+  #1390, the Abandoned Warehouse, came from The Great City of Solitude,
+  which left the collection on 20 December 2026 (#9569), and Skyrim's own
+  Solitude has no free warehouse. Patrick, 23 December 2026, on his page
+  (q-9569-embassy-building, A): Proudspire Manor, the one house inside
+  Solitude's walls nobody lives in, claimed like any other house. The
   property block uses ordinary saved ownership there (#7071); the embassy
   identity does not manufacture a claim after a reset. It is not a hold:
   nothing here makes a box, a board, a ledger or a mint, and Solitude's box
@@ -44748,8 +44755,8 @@ module.exports = {
   var ROLL_MOST = 20;     // embassy.md: 20 persons in service, no more
   var ARMED_MOST = 6;     // embassy.md: of those, 6 may be marked armed
 
-  // The Abandoned Warehouse in Solitude, the answer suggested on #1390.
-  var EMBASSY_BUILDING = 'e48e:The Great City of Solitude.esp';
+  // Proudspire Manor in Solitude, Patrick's page answer of 23 December 2026.
+  var EMBASSY_BUILDING = '16a06:Skyrim.esm';
 
   var ROLL_NAME = { embassy: 'the embassy roll', remnant: 'the Thalmor remnant roll' };
 
@@ -47423,7 +47430,6 @@ module.exports = {
       { desc: '9e2ac:Skyrim.esm', name: 'Spell Tome: Fury' },
       { desc: '9e2a7:Skyrim.esm', name: 'Spell Tome: Candlelight' },
       { desc: 'ff7d1:Skyrim.esm', name: 'Spell Tome: Clairvoyance' },
-      { desc: '2611ef:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Spider Touch' },
       { desc: '3c518:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Feet of Notorgo' },
       { desc: '199c43:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Bound Mace' },
       { desc: '199c44:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Bound War Axe' },
@@ -47449,7 +47455,6 @@ module.exports = {
       { desc: '3db25:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Lightning Grasp' },
       { desc: '26b445:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Taldam\'s Scorcher' },
       { desc: '2611ff:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Shield of Daybreak' },
-      { desc: '2611f9:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Troll\'s Blood' },
       { desc: '27568b:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Alter Body' },
       { desc: '298e2b:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Ease Burden' },
       { desc: 'dd9e9:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Gonar\'s Greed' },
@@ -47460,7 +47465,6 @@ module.exports = {
       { desc: '199c45:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Bound Greatsword' },
       { desc: '199c46:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Bound Warhammer' },
       { desc: '1afd16:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Entropic Life' },
-      { desc: '1bf053:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Exhume Wolf' },
       { desc: '2c16a3:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Hush' },
       { desc: '21a2f7:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Simulacrum' },
       { desc: '2cb8c4:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Tevral\'s Sensor' }
@@ -47496,9 +47500,7 @@ module.exports = {
       { desc: '3e090:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Ice Shards' },
       { desc: '26b449:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Shocking Strikes' },
       { desc: '2a3055:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Stormhand' },
-      { desc: '3eb82:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Destroy Living' },
       { desc: '261203:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Hallowed Strikes' },
-      { desc: '261202:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Poison Strikes' },
       { desc: '261206:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Rilm\'s Cure' },
       { desc: '1cc707:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Solar Rune' },
       { desc: '1cc6ef:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Sunhand' },
@@ -47514,12 +47516,9 @@ module.exports = {
       { desc: '298e2c:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Orc Strength' },
       { desc: '27f8ce:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Resist Elements' },
       { desc: '275692:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Vulnerability' },
-      { desc: '27568f:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Web' },
       { desc: '1afd1d:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Conjure Feline Familiar' },
-      { desc: 'd4351:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Conjure Gloom Wraith' },
       { desc: '1afd21:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Conjure Sanctified Wraith' },
       { desc: '1afd17:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Entropic Armor' },
-      { desc: '1afd1f:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Soul Harvest' },
       { desc: '233856:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Calming Rune' },
       { desc: '23897e:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Discordant Wail' },
       { desc: '2c67b9:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Expose Weakness' },
@@ -47552,11 +47551,9 @@ module.exports = {
       { desc: '26b44f:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Wildfire' },
       { desc: '26120e:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Accelerated Decay' },
       { desc: '3eb90:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Circle of Ash' },
-      { desc: '261204:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Energy Leech' },
       { desc: '1cc6eb:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Radiant Beam' },
       { desc: '261215:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Radiate Energies' },
       { desc: '261207:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Shield of Sanctuary' },
-      { desc: '261205:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Strength Leech' },
       { desc: '261216:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Sun Storm' },
       { desc: '1b82c3:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Daynar\'s Relief' },
       { desc: '275696:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Dazzling Flash' },
@@ -47566,18 +47563,13 @@ module.exports = {
       { desc: '1b82bf:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Greater Haste' },
       { desc: '3c51c:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Ocato\'s Spell Trigger' },
       { desc: '3c51d:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Selyn\'s Mist Slippers' },
-      { desc: '1afd22:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Conjure Dread Shade' },
-      { desc: '1afd1b:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Conjure Houndmaster' },
-      { desc: '1afd1e:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Conjure Ursine Familiar' },
       { desc: '1afd18:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Entropic Power' },
-      { desc: '1afd20:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Soul Shroud' },
       { desc: '17b5d9:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Bravery' },
       { desc: '22452f:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Cloak Other' },
       { desc: '23897f:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Dirge' },
       { desc: '2cb8ca:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Expose Spirit' },
       { desc: '27569e:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Purge Magic' },
       { desc: '17b5d7:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Rage' },
-      { desc: '21a2f8:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Shadow Legion' },
       { desc: '21f416:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Wizard Rend' }
     ],
     master: [
@@ -47599,14 +47591,11 @@ module.exports = {
       { desc: '26b452:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Black Winter' },
       { desc: '26b451:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Flame Tempest' },
       { desc: '26b453:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Lightning Fury' },
-      { desc: '261211:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Poison Nova' },
       { desc: '261217:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Purifying Dawn' },
       { desc: '261214:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Splendor' },
       { desc: '89704:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Mass Haste' },
-      { desc: '1afd1c:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Daedric Thrall' },
       { desc: '238980:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Death Howl' },
-      { desc: '3e610:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Elevram\'s Sty' },
-      { desc: '3e615:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Shadow Weave' }
+      { desc: '3e610:Odin - Skyrim Magic Overhaul.esp', name: 'Spell Tome: Elevram\'s Sty' }
     ]
   };
 

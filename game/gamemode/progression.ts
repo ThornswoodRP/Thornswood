@@ -249,28 +249,28 @@
       master: ['Fire Storm', 'Blizzard', 'Lightning Storm', 'Black Winter', 'Flame Tempest', 'Lightning Fury']
     },
     restoration: {
-      novice: ['Healing', 'Lesser Ward', 'Spider Touch'],
-      advanced: ['Healing Hands', 'Fast Healing', 'Steadfast Ward', 'Turn Lesser Undead', 'Turn Undead', 'Close Wounds', 'Heal Other', 'Greater Ward', 'Repel Lesser Undead', 'Shield of Daybreak', 'Troll\'s Blood', 'Destroy Living', 'Hallowed Strikes', 'Poison Strikes', 'Rilm\'s Cure', 'Solar Rune', 'Sunhand', 'Viperblast'],
-      expert: ['Grand Healing', 'Circle of Protection', 'Repel Undead', 'Turn Greater Undead', 'Accelerated Decay', 'Circle of Ash', 'Energy Leech', 'Radiant Beam', 'Radiate Energies', 'Shield of Sanctuary', 'Strength Leech', 'Sun Storm'],
-      master: ['Guardian Circle', 'Bane of the Undead', 'Poison Nova', 'Purifying Dawn', 'Splendor']
+      novice: ['Healing', 'Lesser Ward'],
+      advanced: ['Healing Hands', 'Fast Healing', 'Steadfast Ward', 'Turn Lesser Undead', 'Turn Undead', 'Close Wounds', 'Heal Other', 'Greater Ward', 'Repel Lesser Undead', 'Shield of Daybreak', 'Hallowed Strikes', 'Rilm\'s Cure', 'Solar Rune', 'Sunhand', 'Viperblast'],
+      expert: ['Grand Healing', 'Circle of Protection', 'Repel Undead', 'Turn Greater Undead', 'Accelerated Decay', 'Circle of Ash', 'Radiant Beam', 'Radiate Energies', 'Shield of Sanctuary', 'Sun Storm'],
+      master: ['Guardian Circle', 'Bane of the Undead', 'Purifying Dawn', 'Splendor']
     },
     alteration: {
       novice: ['Candlelight', 'Oakflesh', 'Feet of Notorgo'],
-      advanced: ['Magelight', 'Stoneflesh', 'Detect Life', 'Ironflesh', 'Telekinesis', 'Waterbreathing', 'Alter Body', 'Ease Burden', 'Gonar\'s Greed', 'Haste Mount', 'Latch Crack', 'Ondusi\'s Opening', 'Slowfall', 'Barricade', 'Corrosion', 'Early Warning', 'Haste', 'Lighten Load', 'Ondusi\'s Unhinging', 'Orc Strength', 'Resist Elements', 'Vulnerability', 'Web', 'Enfeeble', 'Force Bolt'],
+      advanced: ['Magelight', 'Stoneflesh', 'Detect Life', 'Ironflesh', 'Telekinesis', 'Waterbreathing', 'Alter Body', 'Ease Burden', 'Gonar\'s Greed', 'Haste Mount', 'Latch Crack', 'Ondusi\'s Opening', 'Slowfall', 'Barricade', 'Corrosion', 'Early Warning', 'Haste', 'Lighten Load', 'Ondusi\'s Unhinging', 'Orc Strength', 'Resist Elements', 'Vulnerability', 'Enfeeble', 'Force Bolt'],
       expert: ['Ebonyflesh', 'Paralyze', 'Detect Dead', 'Daynar\'s Relief', 'Ekash\'s Locksplitter', 'Greater Haste', 'Ocato\'s Spell Trigger', 'Selyn\'s Mist Slippers', 'Dazzling Flash', 'Dire Corrosion', 'Dire Vulnerability'],
       master: ['Dragonhide', 'Mass Paralysis', 'Mass Haste']
     },
     conjuration: {
       novice: ['Conjure Familiar', 'Raise Zombie', 'Bound Sword', 'Bound Mace', 'Bound War Axe'],
-      advanced: ['Conjure Flame Atronach', 'Reanimate Corpse', 'Bound Battleaxe', 'Soul Trap', 'Conjure Frost Atronach', 'Banish Daedra', 'Revenant', 'Bound Bow', 'Bound Greatsword', 'Bound Warhammer', 'Entropic Life', 'Conjure Feline Familiar', 'Conjure Gloom Wraith', 'Entropic Armor', 'Soul Harvest', 'Exhume Wolf', 'Conjure Sanctified Wraith'],
-      expert: ['Conjure Storm Atronach', 'Dread Zombie', 'Conjure Dremora Lord', 'Expel Daedra', 'Command Daedra', 'Conjure Dread Shade', 'Conjure Houndmaster', 'Conjure Ursine Familiar', 'Entropic Power', 'Soul Shroud'],
-      master: ['Dead Thrall', 'Flame Thrall', 'Frost Thrall', 'Storm Thrall', 'Daedric Thrall']
+      advanced: ['Conjure Flame Atronach', 'Reanimate Corpse', 'Bound Battleaxe', 'Soul Trap', 'Conjure Frost Atronach', 'Banish Daedra', 'Revenant', 'Bound Bow', 'Bound Greatsword', 'Bound Warhammer', 'Entropic Life', 'Conjure Feline Familiar', 'Entropic Armor', 'Conjure Sanctified Wraith'],
+      expert: ['Conjure Storm Atronach', 'Dread Zombie', 'Conjure Dremora Lord', 'Expel Daedra', 'Command Daedra', 'Entropic Power'],
+      master: ['Dead Thrall', 'Flame Thrall', 'Frost Thrall', 'Storm Thrall']
     },
     illusion: {
       novice: ['Courage', 'Clairvoyance', 'Fury', 'Crying Eye'],
       advanced: ['Calm', 'Fear', 'Muffle', 'Frenzy', 'Rally', 'Invisibility', 'Hush', 'Simulacrum', 'Discordant Wail', 'Expose Weakness', 'Greater Simulacrum', 'Mute', 'Panic', 'Soothe', 'Tevral\'s Sensor', 'Calming Rune', 'Fear Rune'],
-      expert: ['Pacify', 'Rout', 'Call to Arms', 'Bravery', 'Cloak Other', 'Dirge', 'Expose Spirit', 'Purge Magic', 'Rage', 'Shadow Legion', 'Wizard Rend'],
-      master: ['Harmony', 'Hysteria', 'Mayhem', 'Death Howl', 'Elevram\'s Sty', 'Shadow Weave']
+      expert: ['Pacify', 'Rout', 'Call to Arms', 'Bravery', 'Cloak Other', 'Dirge', 'Expose Spirit', 'Purge Magic', 'Rage', 'Wizard Rend'],
+      master: ['Harmony', 'Hysteria', 'Mayhem', 'Death Howl', 'Elevram\'s Sty']
     }
   };
 
@@ -320,49 +320,54 @@
     and Apply-Discord's faction_roles): the faction book on J that role owns
     is the membership list.
   */
+  /*
+    Apocalypse and Triumvirate left the collection on 20 December 2026
+    (#9569), and 22 of the 29 spells above went with them. Patrick, 23
+    December 2026, on his page (q-9569-tradition-spells, A): 18 of Odin's
+    spells move out of the College book into the three lists, picked by name
+    and theme, and are taught only here: their tomes leave the writing desk
+    (game/data/mod-tomes.json) and the dungeon pile with them.
+  */
   var TRADITIONS = {
     volkihar: {
       name: 'the Volkihar Clan', leader: 'Volkihar Clan Leader',
       tomes: {
-        'Welling Blood': '3eb7d:Apocalypse - Magic of Skyrim.esp',
-        'Necroplague': '3eb81:Apocalypse - Magic of Skyrim.esp',
-        'Horrid Wilting': '3eb85:Apocalypse - Magic of Skyrim.esp',
         'Black Hand': 'a2725:Skyrim.esm',
-        'Shadowbond': '3e60a:Apocalypse - Magic of Skyrim.esp',
-        'Poisoned Chalice': '15e723:Apocalypse - Magic of Skyrim.esp',
         'Enervate': '3eb87:Odin - Skyrim Magic Overhaul.esp',
         'Conjure Boneman': '45b0:Dawnguard.esm',
         'Conjure Mistman': '45b1:Dawnguard.esm',
-        'Conjure Wrathman': '45b2:Dawnguard.esm'
+        'Conjure Wrathman': '45b2:Dawnguard.esm',
+        'Energy Leech': '261204:Odin - Skyrim Magic Overhaul.esp',
+        'Strength Leech': '261205:Odin - Skyrim Magic Overhaul.esp',
+        'Soul Harvest': '1afd1f:Odin - Skyrim Magic Overhaul.esp',
+        'Shadow Weave': '3e615:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Dread Shade': '1afd22:Odin - Skyrim Magic Overhaul.esp',
+        'Shadow Legion': '21a2f8:Odin - Skyrim Magic Overhaul.esp'
       }
     },
     forsworn: {
       name: 'the Forsworn', leader: 'Forsworn Leader',
       tomes: {
-        'Leech Seed': '3eb7f:Apocalypse - Magic of Skyrim.esp',
         'Viperbolt': '2611fa:Odin - Skyrim Magic Overhaul.esp',
-        'Creeping Cold': '3db22:Apocalypse - Magic of Skyrim.esp',
-        'Dragon\'s Teeth': '3db21:Apocalypse - Magic of Skyrim.esp',
-        'Wither': '3c51e:Apocalypse - Magic of Skyrim.esp',
-        'Nature\'s Balance': '3eb8c:Apocalypse - Magic of Skyrim.esp',
-        'Entomb': '3f65b:Apocalypse - Magic of Skyrim.esp',
-        'Bramble Growth': '41ec88:Triumvirate - Mage Archetypes.esp',
-        'Spirit of Thornbriar': '41ec87:Triumvirate - Mage Archetypes.esp',
-        'Call Raven': '41ec80:Triumvirate - Mage Archetypes.esp',
-        'Impenetrable Grove': '41ec7e:Triumvirate - Mage Archetypes.esp'
+        'Spider Touch': '2611ef:Odin - Skyrim Magic Overhaul.esp',
+        'Web': '27568f:Odin - Skyrim Magic Overhaul.esp',
+        'Exhume Wolf': '1bf053:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Ursine Familiar': '1afd1e:Odin - Skyrim Magic Overhaul.esp',
+        'Troll\'s Blood': '2611f9:Odin - Skyrim Magic Overhaul.esp',
+        'Poison Strikes': '261202:Odin - Skyrim Magic Overhaul.esp',
+        'Poison Nova': '261211:Odin - Skyrim Magic Overhaul.esp'
       }
     },
     daedric: {
       name: 'the Daedric Cults', leader: 'Daedric Cults Leader',
       tomes: {
-        'Conjure Dremora Churl': '3d045:Apocalypse - Magic of Skyrim.esp',
-        'Conjure Dremora Pit Fighter': '3d049:Apocalypse - Magic of Skyrim.esp',
         'Conjure Clannfear': '1afd19:Odin - Skyrim Magic Overhaul.esp',
         'Conjure Daedroth': '1afd1a:Odin - Skyrim Magic Overhaul.esp',
-        'Conjure Xivilai Sorcerer': '3d04b:Apocalypse - Magic of Skyrim.esp',
-        'Conjure Dremora Champion': '3d5b1:Apocalypse - Magic of Skyrim.esp',
-        'Conjure Dremora Honor Guard': '3d5b2:Apocalypse - Magic of Skyrim.esp',
-        'Conjure Xivilai Lord': '3d5b4:Apocalypse - Magic of Skyrim.esp'
+        'Daedric Thrall': '1afd1c:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Gloom Wraith': 'd4351:Odin - Skyrim Magic Overhaul.esp',
+        'Conjure Houndmaster': '1afd1b:Odin - Skyrim Magic Overhaul.esp',
+        'Destroy Living': '3eb82:Odin - Skyrim Magic Overhaul.esp',
+        'Soul Shroud': '1afd20:Odin - Skyrim Magic Overhaul.esp'
       }
     }
   };

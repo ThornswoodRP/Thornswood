@@ -80,8 +80,9 @@ captain variants are not made. Their references are in
 
 ## Where this is
 
-The server identifies the one suggested on #1390 until the embassy is named: the
-Abandoned Warehouse in Solitude. The identity grants no automatic title
+The embassy is Proudspire Manor in Solitude, Patrick's page answer of 23
+December 2026: the Abandoned Warehouse first suggested on #1390 came from
+The Great City of Solitude, which left the collection on 20 December. The identity grants no automatic title
 after a property reset (#7071). An existing claim remains its holder's
 until a valid deed transfer, lapse or authorized eviction.
 

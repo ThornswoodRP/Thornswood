@@ -50,7 +50,7 @@ yes('the /give table reads', !!ADMIN_ITEMS && !!ADMIN_ITEMS['thalmor robes']);
 // ------------------------------------------------------------- the world --
 
 const ADMIN = 1, STEWARD = 2, NOBODY = 3;
-const EMBASSY = 'e48e:The Great City of Solitude.esp';   // the Abandoned Warehouse, suggested on #1390
+const EMBASSY = '16a06:Skyrim.esm';   // Proudspire Manor, Patrick's page answer of 23 December 2026
 const HOUSE = '1b262:The Great City of Solitude.esp';
 
 // A stable number for a descriptor, the way mp.getIdFromDesc would give one.
@@ -117,7 +117,7 @@ function load(opts) {
   const claims = opts.claims || {};
   box.__thornswoodProperty = {
     here: function (actor) { return (opts.door && opts.door[actor]) || null; },
-    nameOf: function (b) { return b === EMBASSY ? 'Abandoned Warehouse' : b; },
+    nameOf: function (b) { return b === EMBASSY ? 'Proudspire Manor' : b; },
     holderOf: function (b) { return claims[b] || null; },
     pushAll: function () { }
   };
@@ -192,7 +192,7 @@ if (block && RECIPES && ADMIN_ITEMS) {
     yes('R3 and so is /remnant', ownRemnant === 'The remnant roll is an application. Only an admin writes it.');
     const list = run(env, ADMIN, 0x14, '/embassy');
     yes('R3 an admin sees the roll, the count and the building', /1 of 20 on the roll, 1 of 6 marked armed/.test(list) &&
-        /Person1 \(armed\)/.test(list) && /The embassy is Abandoned Warehouse/.test(list));
+        /Person1 \(armed\)/.test(list) && /The embassy is Proudspire Manor/.test(list));
   }
   {
     // Off the roll while not in the world.
@@ -277,8 +277,8 @@ if (block && RECIPES && ADMIN_ITEMS) {
     const NAMES = nameM ? JSON.parse(nameM[1]) : {};
     yes('B1 the embassy is a building of the door table', env.E.EMBASSY_BUILDING === EMBASSY &&
         Array.isArray(doors.buildings[EMBASSY]) && doors.buildings[EMBASSY].length > 0);
-    yes('B1 and it is the Abandoned Warehouse in Solitude, the answer suggested on #1390',
-        NAMES[EMBASSY] === 'Abandoned Warehouse' && /^Solitude/.test(doors.cells[EMBASSY].edid));
+    yes('B1 and it is Proudspire Manor in Solitude, Patrick\'s page answer of 23 December 2026 (q-9569-embassy-building)',
+        NAMES[EMBASSY] === 'Proudspire Manor' && /^Solitude/.test(doors.cells[EMBASSY].edid));
     yes('B1 the embassy identity is exact and separate from property ownership', env.E.holds(EMBASSY) && !env.E.holds(HOUSE) && !env.E.holds(''));
     yes('B1 there is no command that moves it', !/'here'/.test(block) && !/designate/.test(block));
   }

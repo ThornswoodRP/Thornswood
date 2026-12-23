@@ -5,6 +5,9 @@
 // spells already in the load order that the College's book does not list,
 // learned under the same three gates and only by members; q-8583-daedric B,
 // the Daedric list belongs to a Daedric Cults faction with a Leader role.
+// Patrick, 23 December 2026, on his page: q-9569-tradition-spells A, once
+// Apocalypse and Triumvirate left the collection, 18 of Odin's spells move
+// out of the College book into the three lists.
 //
 // This runs the real blocks out of game/gamemode.js in one sandbox over a fake
 // mp: the rules, the character store and its /pick, the spell tomes block, the
@@ -169,8 +172,8 @@ Object.keys(T).forEach(function (key) {
     if (bookNames.indexOf(name.toLowerCase()) !== -1) { inBook.push(name); }
   });
 });
-yes('A 29 spells, as the page card listed them', count === 29 &&
-    Object.keys(T.volkihar.tomes).length === 10 && Object.keys(T.forsworn.tomes).length === 11 && Object.keys(T.daedric.tomes).length === 8);
+yes('A 26 spells, as the page cards listed them (13 December, and 23 December once Apocalypse and Triumvirate left)', count === 26 &&
+    Object.keys(T.volkihar.tomes).length === 11 && Object.keys(T.forsworn.tomes).length === 8 && Object.keys(T.daedric.tomes).length === 7);
 yes('A every tome is the record ADMIN_ITEMS.json, read out of the load order, calls "Spell Tome: <name>"' +
     (wrongTome.length ? ' (wrong: ' + wrongTome.join(', ') + ')' : ''), wrongTome.length === 0);
 yes('A none of them is a College spell', inBook.length === 0);
@@ -183,23 +186,23 @@ yes('A the Volkihar Clan and the Forsworn are factions of bot/factions.json, the
     FACTIONS.indexOf('Volkihar Clan') !== -1 && FACTIONS.indexOf('Forsworn') !== -1);
 
 // -------------------------------------------------- B. read off the tome --
-const CHURL = '12359:Apocalypse - Magic of Skyrim.esp';
-const CHAMPION = '128df:Apocalypse - Magic of Skyrim.esp';
+const CHURL = 'gloomwraith:Odin - Skyrim Magic Overhaul.esp';
+const CHAMPION = 'houndmaster:Odin - Skyrim Magic Overhaul.esp';
 spell(CHURL, 'ConjurationAdept50');
 spell(CHAMPION, 'ConjurationExpert75');
-tome(T.daedric.tomes['Conjure Dremora Churl'], CHURL);
-tome(T.daedric.tomes['Conjure Dremora Champion'], CHAMPION);
+tome(T.daedric.tomes['Conjure Gloom Wraith'], CHURL);
+tome(T.daedric.tomes['Conjure Houndmaster'], CHAMPION);
 const WRATH = 'wrath:Dawnguard.esm';
 spell(WRATH, 'ConjurationMaster100');
 tome(T.volkihar.tomes['Conjure Wrathman'], WRATH);
-const churl = P.spellAt('conjure dremora churl');
-yes('B Conjure Dremora Churl is read off its tome: its spell, Conjuration, Advanced (the perk ConjurationAdept50)',
-    !!churl && churl.name === 'Conjure Dremora Churl' && churl.desc === CHURL && churl.school === 'conjuration' &&
+const churl = P.spellAt('conjure gloom wraith');
+yes('B Conjure Gloom Wraith is read off its tome: its spell, Conjuration, Advanced (the perk ConjurationAdept50)',
+    !!churl && churl.name === 'Conjure Gloom Wraith' && churl.desc === CHURL && churl.school === 'conjuration' &&
     churl.rank === 'advanced' && churl.tradition === 'daedric');
 yes('B the desc a character is handed is that spell, and spellByDesc finds it back',
-    P.spellDesc('Conjure Dremora Churl') === CHURL && P.spellByDesc(CHURL) && P.spellByDesc(CHURL).name === 'Conjure Dremora Churl');
+    P.spellDesc('Conjure Gloom Wraith') === CHURL && P.spellByDesc(CHURL) && P.spellByDesc(CHURL).name === 'Conjure Gloom Wraith');
 yes('B a tome with no record (Conjure Clannfear here) is not offered', P.spellAt('Conjure Clannfear') === null &&
-    P.traditionSpells('daedric').map(function (x) { return x.name; }).join(',') === 'Conjure Dremora Churl,Conjure Dremora Champion');
+    P.traditionSpells('daedric').map(function (x) { return x.name; }).join(',') === 'Conjure Gloom Wraith,Conjure Houndmaster');
 
 // ------------------------------------------------- C. members, and not --
 function person(id, pid, change) {
@@ -234,46 +237,46 @@ person(IN, 202, conjurer);
 factions[202] = ['Daedric Cults Leader'];
 yes('C the books say who is in: 202 is in the Daedric Cults, 201 in nothing',
     JSON.stringify(CO.traditionsOf(IN)) === '["daedric"]' && JSON.stringify(CO.traditionsOf(OUT)) === '[]');
-const no = pick(OUT, 'spell Conjure Dremora Churl');
+const no = pick(OUT, 'spell Conjure Gloom Wraith');
 yes('C a Mage who is not a member is refused on K, named whose spell it is (' + no + ')',
-    /^No: Conjure Dremora Churl is a spell of the Daedric Cults, and only its members learn it/.test(no) &&
-    book(OUT).indexOf('Conjure Dremora Churl') === -1 && points(OUT) === 3);
-const outRead = read(OUT, T.daedric.tomes['Conjure Dremora Churl']);
+    /^No: Conjure Gloom Wraith is a spell of the Daedric Cults, and only its members learn it/.test(no) &&
+    book(OUT).indexOf('Conjure Gloom Wraith') === -1 && points(OUT) === 3);
+const outRead = read(OUT, T.daedric.tomes['Conjure Gloom Wraith']);
 yes('C and by its tome: refused, so the tome is kept (' + readLine(OUT) + ')',
-    outRead === false && /only its members learn it/.test(readLine(OUT)) && book(OUT).indexOf('Conjure Dremora Churl') === -1);
-const got = pick(IN, 'spell Conjure Dremora Churl');
+    outRead === false && /only its members learn it/.test(readLine(OUT)) && book(OUT).indexOf('Conjure Gloom Wraith') === -1);
+const got = pick(IN, 'spell Conjure Gloom Wraith');
 yes('C a member learns it on K for a point (' + got + ')',
-    /You learn Conjure Dremora Churl\./.test(got) && book(IN).indexOf('Conjure Dremora Churl') !== -1 && points(IN) === 2);
+    /You learn Conjure Gloom Wraith\./.test(got) && book(IN).indexOf('Conjure Gloom Wraith') !== -1 && points(IN) === 2);
 yes('C and the engine is handed the spell the tome teaches', (learned[actorDesc(IN)] || []).indexOf(CHURL) !== -1);
 factions[201] = ['Daedric Cults Leader'];
-const inRead = read(OUT, T.daedric.tomes['Conjure Dremora Churl']);
+const inRead = read(OUT, T.daedric.tomes['Conjure Gloom Wraith']);
 yes('C once 201 is let into the book, the tome teaches them (' + readLine(OUT) + ')',
-    inRead === undefined && /The tome teaches you Conjure Dremora Churl, Advanced Conjuration/.test(readLine(OUT)) &&
-    book(OUT).indexOf('Conjure Dremora Churl') !== -1);
+    inRead === undefined && /The tome teaches you Conjure Gloom Wraith, Advanced Conjuration/.test(readLine(OUT)) &&
+    book(OUT).indexOf('Conjure Gloom Wraith') !== -1);
 
 // ------------------------------------------------------- D. the gates --
 {
   const base = C.stateOf(IN);
   const member = ['daedric'];
-  const r1 = P.pickSpell(base, 'Conjure Dremora Champion', false, member);
+  const r1 = P.pickSpell(base, 'Conjure Houndmaster', false, member);
   yes('D Expert is above an Advanced conjurer (' + r1.why + ')', r1.ok === false && /expert conjuration is above your rank/.test(r1.why));
   const up = P.clone(base); up.ranks.conjuration = 'expert';
-  const r2 = P.pickSpell(up, 'Conjure Dremora Champion', false, member);
-  yes('D at Expert, the Advanced tradition spell they hold opens it', r2.ok === true && r2.state.spells.known.indexOf('Conjure Dremora Champion') !== -1);
+  const r2 = P.pickSpell(up, 'Conjure Houndmaster', false, member);
+  yes('D at Expert, the Advanced tradition spell they hold opens it', r2.ok === true && r2.state.spells.known.indexOf('Conjure Houndmaster') !== -1);
   const none = P.clone(up); none.spells.known = ['Conjure Familiar'];
-  const r3 = P.pickSpell(none, 'Conjure Dremora Champion', false, member);
+  const r3 = P.pickSpell(none, 'Conjure Houndmaster', false, member);
   yes('D without an Advanced conjuration spell it is refused (' + r3.why + ')', r3.ok === false && /advanced spell of conjuration first/.test(r3.why));
   const other = P.clone(up); other.schools = ['destruction', 'restoration'];
-  const r4 = P.pickSpell(other, 'Conjure Dremora Champion', false, member);
+  const r4 = P.pickSpell(other, 'Conjure Houndmaster', false, member);
   yes('D a school that is not theirs is refused', r4.ok === false && /conjuration is not one of your schools/.test(r4.why));
-  const m = P.clone(base); m.ranks.conjuration = 'master'; m.spells.known.push('Conjure Dremora Champion');
+  const m = P.clone(base); m.ranks.conjuration = 'master'; m.spells.known.push('Conjure Houndmaster');
   yes('D a master tradition spell needs its tome, the one the table names',
       P.masterTomeDesc('Conjure Wrathman') === T.volkihar.tomes['Conjure Wrathman'] &&
       P.pickSpell(m, 'Conjure Wrathman', false, ['volkihar']).ok === false &&
       P.pickSpell(m, 'Conjure Wrathman', true, ['volkihar']).ok === true);
   const taught = P.study(P.teach(P.pickProfession(P.pickClass(P.fresh(), 'miner').state, 'smith', 'edgewright').state,
     { prof: 'mage', ranks: { conjuration: 'master' } }, 'conjuration').state, 1800000000000).state;
-  const r5 = P.learnFromTome(taught, P.spellAt('Conjure Dremora Churl'), member);
+  const r5 = P.learnFromTome(taught, P.spellAt('Conjure Gloom Wraith'), member);
   yes('D somebody a Master mage taught, a member, cannot take an Advanced one: a taught school stays Novice',
       r5.ok === false && (r5.missing || []).some(function (x) { return x.what === 'level'; }));
 }
@@ -284,7 +287,7 @@ yes('C once 201 is let into the book, the tome teaches them (' + readLine(OUT) +
   P.setTraditionReader(null);
   const kept = P.bookClean(s);
   yes('E with no record readable, a learned tradition spell stays in the book and no point comes back',
-      kept.removed.length === 0 && kept.state.spells.known.indexOf('Conjure Dremora Churl') !== -1);
+      kept.removed.length === 0 && kept.state.spells.known.indexOf('Conjure Gloom Wraith') !== -1);
   P.setTraditionReader(ctx.__thornswoodTomes.readTradition);
   const kind = { type: 0, school: 'conjuration' };
   const fresh = C.stateOf(person(0xff000203, 203, conjurer));
@@ -298,18 +301,18 @@ yes('C once 201 is let into the book, the tome teaches them (' + readLine(OUT) +
   const v = CO.traditionView(['daedric']);
   yes('F the server sends a member their tradition, with the spells it could read',
       Array.isArray(v) && v.length === 1 && v[0].key === 'daedric' && v[0].name === 'the Daedric Cults' &&
-      v[0].spells.some(function (x) { return x.name === 'Conjure Dremora Churl' && x.school === 'conjuration' && x.rank === 'advanced'; }));
+      v[0].spells.some(function (x) { return x.name === 'Conjure Gloom Wraith' && x.school === 'conjuration' && x.rank === 'advanced'; }));
   yes('F and nothing to somebody in no tradition', CO.traditionView([]) === null);
   const m = require('../../tests/fixtures/esc-pages')();
   m.show('skill-spells', { profession: 'mage', 'class': 'miner', half: null, schools: ['conjuration', 'destruction'],
     ranks: { conjuration: 'advanced', destruction: 'novice' }, spells: { 'Conjure Familiar': true }, spellPoints: 1, traditions: JSON.parse(JSON.stringify(v)) });
   m.press('Spell book');
-  const row = m.all('tr').filter(function (r) { return /^Conjure Dremora Churl/.test(r.textContent); })[0];
+  const row = m.all('tr').filter(function (r) { return /^Conjure Gloom Wraith/.test(r.textContent); })[0];
   yes('F the Spells page lists each of the tradition\'s spells under its school and rank, to learn for a point (' + (row && row.textContent) + ')',
-      !!row && /^Conjure Dremora ChurlConjurationAdvancedLearn, 1 point$/.test(row.textContent) && !row.querySelector('button').disabled);
+      !!row && /^Conjure Gloom WraithConjurationAdvancedLearn, 1 point$/.test(row.textContent) && !row.querySelector('button').disabled);
   const held = m.show('skill-spells', { profession: 'mage', 'class': 'miner', half: null, schools: ['conjuration', 'destruction'],
-    ranks: { conjuration: 'advanced', destruction: 'novice' }, spells: { 'Conjure Familiar': true, 'Conjure Dremora Churl': true }, traditions: JSON.parse(JSON.stringify(v)) });
-  yes('F and one they know says which tradition it came from', /Conjure Dremora ChurlConjurationAdvancedthe Daedric Cults/.test(held));
+    ranks: { conjuration: 'advanced', destruction: 'novice' }, spells: { 'Conjure Familiar': true, 'Conjure Gloom Wraith': true }, traditions: JSON.parse(JSON.stringify(v)) });
+  yes('F and one they know says which tradition it came from', /Conjure Gloom WraithConjurationAdvancedthe Daedric Cults/.test(held));
   const charSrc = fs.readFileSync(path.join(REPO, 'game', 'gamemode', 'character.ts'), 'utf8');
   yes('F the K view carries them as view.traditions', /view\.traditions = trad/.test(charSrc));
 }

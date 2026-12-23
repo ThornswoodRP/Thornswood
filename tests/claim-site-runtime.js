@@ -96,12 +96,12 @@ for (const [site] of candidates) {
 }
 // A genuinely empty embassy after the reset is not a synthetic office claim.
 // The real embassy module still runs, including its role/roll authority.
-const EMBASSY = 'e48e:The Great City of Solitude.esp';
-const EMBASSY_DOOR = '5cb0:The Great City of Solitude.esp';
+const EMBASSY = '16a06:Skyrim.esm';
+const EMBASSY_DOOR = '37f40:Skyrim.esm';
 const embassyTables = {
   ...tables,
   BUILDING_BY_DOOR: { ...tables.BUILDING_BY_DOOR, [EMBASSY_DOOR]: EMBASSY },
-  BUILDING_NAME: { ...tables.BUILDING_NAME, [EMBASSY]: 'Abandoned Warehouse' },
+  BUILDING_NAME: { ...tables.BUILDING_NAME, [EMBASSY]: 'Proudspire Manor' },
   WAY_OUT: { ...tables.WAY_OUT },
 };
 delete embassyTables.WAY_OUT[EMBASSY_DOOR];
