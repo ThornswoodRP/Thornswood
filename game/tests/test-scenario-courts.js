@@ -303,6 +303,13 @@ yes('H4 the Housecarl takes the first down (' + LAST + ')', row(JARL).posts.leng
 send(PRO, 'pin', KEY, 'Watch', 'Two at the gate tonight.', false);
 yes('H5 the court has its own notes too, which the guards do not read', row(JARL).notes.length === 1);
 w.moveTo(PRO, CITY, [9060, 0, 0]);
+const from = w.said.length;
+w.say(PRO, '/f The Jarl sits at noon.');
+const courtLines = w.said.slice(from).filter(function (l) { return l.channel === 'faction'; });
+yes('H5 /f is the court\'s chat too, for those who read it (' + courtLines.map(function (l) { return l.profileId; }).sort().join() + ')',
+    courtLines.some(function (l) { return l.profileId === 1001; }) && !courtLines.some(function (l) { return l.profileId === 1006; }) &&
+    courtLines.every(function (l) { return / The Jarl sits at noon\.$/.test(l.text) && l.text.indexOf('[Whiterun Court] ') === 0; }) &&
+    row(JARL).chat.pop().text === 'The Jarl sits at noon.');
 yes('H6 its board in the hall goes up only in the hall (' + send(PRO, 'hang', KEY) + ')', LAST === 'Stand in the hall, where the board should be.');
 w.moveTo(PRO, HALL, [60, 0, 0]);
 yes('H6 and stands there (' + send(PRO, 'hang', KEY) + ')', LAST === 'The board is here now.' && row(PRO).hallBoard.up);

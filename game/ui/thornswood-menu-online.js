@@ -100,7 +100,8 @@
     var count = (v.online || []).length, rows = everybody(v);
     K.show(requests(), K.line(el('span', 'dim', count + (count === 1 ? ' person is on' : ' people are on')), null,
       K.chips([['all', 'Everyone'], ['friends', 'Friends'], ['near', 'Near me'], ['muted', 'Muted']], show, function (k) { show = k; K.draw(true); }),
-      K.search('Find a name or number', query, function (q) { query = q; K.draw(true); })),
+      K.search('Find a name or number', query, function (q) { query = q; K.draw(true); }),
+      K.press(v.strangersOff ? 'Strangers muted' : 'Mute all strangers', function () { net('/mute strangers ' + (v.strangersOff ? 'off' : 'on')); }, v.strangersOff ? 'primary' : '')),
       rows.length ? K.table(['Who', 'Number', {end: true}], rows) : K.none('Nobody'), carts(v));
     talking();
   }
@@ -133,7 +134,7 @@
     drawnFrom: function (t) {
       if (t.source !== 'online') return null;
       var v = window.thornswoodParty.view();
-      return {data: v && [v.online, v.near, v.friends, v.party, v.hidden, v.leftCarts, v.dyes, window.thornswoodParty.requests().map(function (r) { return r.id; }), S.front]};
+      return {data: v && [v.online, v.near, v.friends, v.party, v.hidden, v.leftCarts, v.dyes, v.strangersOff, window.thornswoodParty.requests().map(function (r) { return r.id; }), S.front]};
     },
     chosen: function (t) { if (t.source === 'online') net('/party refresh'); return false; },
     closed: function () { query = ''; }

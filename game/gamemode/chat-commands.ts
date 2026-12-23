@@ -59,6 +59,9 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
                // 4 October, no chat commands for anything people do. See the
                // maneuvers block.
                '/maneuver',
+               // An emote put on one of the wheel's slots, sent by the wheel.
+               // Never typed. See the emote slots block.
+               '/emoteslot',
                // A Master taking somebody on, and either of them ending it
                // (#1388). Sent by the look prompt and the K panel (#1634),
                // never typed, and so deliberately NOT in PLAYER_WORDS. See
@@ -245,7 +248,7 @@ const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write
                // are the J panel's lines, never typed (#1630). /hidename too,
                // which the P panel's Name buttons send and which was missing
                // here, so it ran before the character was in the world (#1628).
-               '/friend', '/party', '/p', '/party-action-v1', '/mute', '/hidename', '/trade', '/journal', '/book', '/merchant',
+               '/friend', '/party', '/p', '/f', '/b', '/party-action-v1', '/mute', '/hidename', '/trade', '/journal', '/book', '/merchant',
                // P's Voice as words switches (#7845). Sent by the P panel,
                // never typed, so not in PLAYER_WORDS.
                '/captions',

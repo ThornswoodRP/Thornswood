@@ -115,7 +115,7 @@
   // What a silenced person cannot say through the game server. Plain lines,
   // /me, /do, /w, /s and /ooc are said by the voice service, which holds
   // them back itself, and never reach this server (#4238).
-  var SILENCED_WORDS = ['/roll', '/r', '/p'];
+  var SILENCED_WORDS = ['/roll', '/r', '/p', '/f', '/b'];
   var KICK_AFTER_MS = 4000;         // long enough to read the line first
   var FREEZE_EVERY_MS = 1000;
   var FREEZE_SLACK = 64;            // units, a little under a metre
@@ -620,9 +620,8 @@
     });
     if (why) { return { ok: false, said: why }; }
     pushSilenced();
-    tell(them.pid, 'Staff have silenced you for ' + silenceDuration(seconds) +
-                   (reason ? ': ' + reason + '.' : '.') +
-                   ' Your voice, what you type, the words above your head, and the speaking mark stop until then. Your name stays.');
+    tell(them.pid, 'Silenced by staff: ' + (seconds % 60 ? silenceDuration(seconds) : seconds / 60 + ' min') + '.' +
+                   (reason ? ' Reason: ' + reason + (/[.!?]$/.test(reason) ? '' : '.') : ''));
     record('silence', by, byName, them.pid, them.name, reason, mins, extra);
     return { ok: true, said: 'Silenced ' + them.name + ' for ' + silenceDuration(seconds) + ', on all their characters.' };
   }
@@ -632,7 +631,7 @@
     var why = restraintSaveWhy(function (doc) { hushed.forEach(function (k) { delete doc.silenced[k]; }); });
     if (why) { return { ok: false, said: why }; }
     pushSilenced();
-    tell(them.pid, 'Staff have let you speak again.');
+    tell(them.pid, 'You can speak again.');
     record('unsilence', by, byName, them.pid, them.name, '', 0, extra);
     return { ok: true, said: them.name + ' can speak again.' };
   }
@@ -904,6 +903,13 @@
     coveringOf(state.silenced, pid).forEach(function (k) { until = Math.max(until, state.silenced[k].until); });
     if (now >= until) { return 0; }
     return Math.max(1, Math.ceil((until - now) / 60000));
+  }
+  /* The same, as the chat box counts it: 4:07. '' when they are not silenced. */
+  function silencedClock(pid) {
+    var now = Date.now(), until = 0;
+    coveringOf(state.silenced, pid).forEach(function (k) { until = Math.max(until, state.silenced[k].until); });
+    var left = Math.ceil((until - now) / 1000);
+    return left > 0 ? Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : '';
   }
 
   /* The whole list to the voice service, which holds back their lines. */
@@ -1660,10 +1666,9 @@
     if (!currentRestraints()) { tell(pid, 'The staff module was reloaded. Use the current command again.'); return true; }
     if (word === '/to') { return toCommand(cmd, parts.slice(1), pid, actorId, look); }
     if (SILENCED_WORDS.indexOf(word) !== -1) {
-      var left = silencedFor(pid);
+      var left = silencedClock(pid);
       if (!left) { return false; }
-      tell(pid, 'Staff have silenced you for another ' + left +
-                (left === 1 ? ' minute' : ' minutes') + ', so that did not reach anybody.');
+      tell(pid, 'Silenced: ' + left + ' left. Not sent.');
       return true;
     }
     var isAimed = AIMED.indexOf(word) !== -1;

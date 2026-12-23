@@ -389,7 +389,7 @@ attempt('A', function () {
 
   // Screen.
   p.press('tab', 'screen');
-  s.setState({ fov: { value: 90, min: 60, max: 140, def: 65 }, needsBars: false, textSize: 130 });
+  s.setState({ fov: { value: 90, min: 60, max: 140, def: 65 }, needsBars: false, partyStrip: true, textSize: 130 });
   const screen = p.html();
   yes('A14 the screen page shows the field of view the front said, 90', /data-set="Fov"[^>]*min="60" max="140"[^>]*value="90"/.test(screen));
   yes('A14 the needs bars hidden, and the text at 130 percent',
@@ -398,13 +398,14 @@ attempt('A', function () {
       s.LOOK_KEYS.every(function (r) { return !!p.find('set', 'LookShow' + r[0] + ' 0'); }));
   p.change('data-set', 'Fov', 100);
   p.press('set', 'NeedsBars 1');
+  p.press('set', 'PartyStrip 0');
   p.press('set', 'TextSize 100');
   p.press('set', 'LookShowMute 0');
   p.press('reset', 'rows');
   p.press('choose', 'names 0');
   p.press('first', 'hide');
   yes('A14 each is asked for as pressed',
-      p.asks() === 'set Fov 100; set NeedsBars 1; set TextSize 100; set LookShowMute 0; reset rows');
+      p.asks() === 'set Fov 100; set NeedsBars 1; set PartyStrip 0; set TextSize 100; set LookShowMute 0; reset rows');
   yes('A14 names over people and First steps go where they are kept', p.chosen.slice(-1)[0] === 'names false' && p.steps.join() === 'false');
 
   yes('A15 the menu\'s search finds a row by its words', s.find('hand over')[0].label === 'Hand over a letter' && /Settings . Keys/.test(s.find('hand over')[0].where));
@@ -443,7 +444,7 @@ function writerRig(fileText, mapped, fovApplied = true) {
     'let ini = readText(INI);\n' +
     'const FOV_MIN = 60, FOV_MAX = 140, FOV_DEFAULT = 65, CHAT_FADE_MOST = 120;\n' +
     'const TEXT_SIZE_CHOICES = [100, 115, 130, 150];\n' +
-    'let wantedFov = 0, NEEDS_BARS = true, TEXT_SIZE = 100, CHAT_FADE = 10, pingNow = null;\n' +
+    'let wantedFov = 0, NEEDS_BARS = true, PARTY_STRIP = true, TEXT_SIZE = 100, CHAT_FADE = 10, pingNow = null;\n' +
     'let escMenuIn = true, escMenuHas = true, manualFocusSince = 0;\n' +
     'function anyClaim() { return false; } function busyMenuOpenNow() { return ""; }\n' +
     'function personInFront() { return null; }\n' + liftFrom(front, 'function openOn(who, tab) {', '  ') +
@@ -616,7 +617,8 @@ attempt('C', function () {
   const pieces = [liftFrom(front, 'function chatFadeOf(text) {', '  '),
                   liftFrom(front, 'function textSizeOf(text) {', '  '),
                   // A one line function, so not liftFrom, which reads to the next closing brace.
-                  (/function needsBarsOf\(text\) \{[^\n]*\}/.exec(front) || [''])[0], (/function partyMarkersOf\(text\) \{[^\n]*\}/.exec(front) || [''])[0]];
+                  (/function needsBarsOf\(text\) \{[^\n]*\}/.exec(front) || [''])[0], (/function partyMarkersOf\(text\) \{[^\n]*\}/.exec(front) || [''])[0],
+                  (/function partyStripOf\(text\) \{[^\n]*\}/.exec(front) || [''])[0]];
   yes('C1 readKeys is in the front', !!rk && pieces.every(Boolean));
   if (!rk) { return; }
   const vars = [];
@@ -639,6 +641,8 @@ attempt('C', function () {
   yes('C2 and the names the prompts show', moved.MOLD_NAME === 'F' && moved.LOCK_NAME === 'G' &&
       moved.TREAT_SELF_NAME === 'I' && moved.PRESERVE_NAME === 'C' && moved.CLOSE_GAME_NAME === 'F9');
   yes('C2 and the chat and the needs bars', moved.CHAT_FADE === 0 && moved.NEEDS_BARS === false);
+  yes('C2 and the party strip, shown unless it is 0', blank.PARTY_STRIP === true && run('PartyStrip = 0\n').PARTY_STRIP === false);
+  yes('C2 and the party strip, shown unless it is 0', blank.PARTY_STRIP === true && run('PartyStrip = 0\n').PARTY_STRIP === false);
   yes('C2 the chat stays any number of seconds up to 120, and ten past that', run('ChatFade = 47\n').CHAT_FADE === 47 && run('ChatFade = 500\n').CHAT_FADE === 10);
   yes('C2 and the text size, 100 when nothing or something not offered is there (#4474)',
       blank.TEXT_SIZE === 100 && run('TextSize = 130\n').TEXT_SIZE === 130 && run('TextSize = 120\n').TEXT_SIZE === 100);

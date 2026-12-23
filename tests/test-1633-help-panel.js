@@ -105,7 +105,7 @@ function helpRig(iniText) {
   pieces[0].replace(/^\s+([A-Z_]+) = /gm, function (all, v) { if (vars.indexOf(v) < 0) { vars.push(v); } return all; });
   const w = { js: [] };
   w.api = new Function('T', 'iniText', "'use strict';\nlet ini = iniText;\nlet " + vars.join(', ') + ';\n' +
-    'function partyMarkersOf() { return true; } function chatFadeOf() { return 10; } function needsBarsOf() { return true; } function textSizeOf() { return 100; }\n' +
+    'function partyMarkersOf() { return true; } function partyStripOf() { return true; } function chatFadeOf() { return 10; } function needsBarsOf() { return true; } function textSizeOf() { return 100; }\n' +
     'function deliverName() { return "E"; }\n' +
     names.read + names.name + names.table + names.second + require('./fixtures/look-actions')(front).bindings +
     pieces[0] + pieces[2] + pieces[3] + '\nreadKeys(iniText);\nreturn { keys: helpKeys, hand: helpToPage };')(

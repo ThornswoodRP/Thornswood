@@ -156,6 +156,33 @@ yes('E3 staff silence Vilkas, and the book takes no line from him (' + (LAST = s
     /silenced/.test(LAST) && !storedBook('The Bee').chat.some(function (c) { return c.text === 'one more'; }));
 w.run(5 * 60 * 1000 + 1000);
 
+// E4 onward: /f and /b, the same lines typed in the chat box (R68).
+let sentAt = w.said.length;
+/* Who was sent a group line since the last call, and what they read. */
+function group() { const out = w.said.slice(sentAt).filter(function (l) { return l.channel === 'faction' || l.channel === 'business'; }); sentAt = w.said.length; return out; }
+heardAt = w.heard(VILKAS).length;
+w.say(VILKAS, '/b Honey is short.');
+let lines = group();
+const readers = lines.map(function (l) { return l.profileId; }).sort().join(',');
+yes('E4 /b from Vilkas reaches The Bee and nobody outside it but staff, who read every book (' + readers + ')',
+    readers === '1000,1002,1009' && lines.every(function (l) { return l.channel === 'business' && l.text.indexOf('[The Bee] ') === 0 && / Honey is short\.$/.test(l.text); }));
+yes('E4 he is told nothing more than the line itself (' + w.heardSince(VILKAS, heardAt).join(' | ') + ')', w.heardSince(VILKAS, heardAt).length === 1);
+yes('E4 and it is kept in the book', storedBook('The Bee').chat.some(function (c) { return c.name === 'Vilkas' && c.text === 'Honey is short.'; }));
+yes('E5 the group may be named (' + say(VILKAS, '/b the bee And mead.') + ')',
+    group().length === 3 && storedBook('The Bee').chat.some(function (c) { return c.text === 'And mead.'; }));
+yes('E6 /b alone says what it needs (' + say(VILKAS, '/b') + ')', last(VILKAS) === '/b and what to say.' && !group().length);
+yes('E7 /f from somebody in no faction goes nowhere (' + say(VILKAS, '/f hello') + ')', last(VILKAS) === 'You are not in a faction.' && !group().length);
+yes('E7 nor does one from staff, who are in none (' + say(SAM, '/f ' + COMP + ' hello') + ')', last(SAM) === 'You are not in a faction.' && !group().length);
+w.say(KODLAK, '/f Jorrvaskr at dusk.');
+lines = group();
+yes('E8 /f from Kodlak is a faction line (' + JSON.stringify(lines[0] || {}) + ')',
+    lines.length === 2 && lines.every(function (l) { return l.channel === 'faction' && l.text.indexOf('[The Companions] ') === 0; }));
+w.relayCommand({ profileId: 1001, text: '/f Forged', proven: false });
+yes('E9 a line nobody proved is theirs goes nowhere', !group().length);
+say(SAM, '/silence Vilkas 5 spamming the book');
+yes('E10 a silenced person\'s /b reaches nobody (' + say(VILKAS, '/b still here') + ')', /^Silenced: \d:\d\d left\. Not sent\.$/.test(last(VILKAS)) && !group().length);
+w.run(5 * 60 * 1000 + 1000);
+
 // --------------------------------------------- F. the faction's Leader role --
 LAST = send(KODLAK, 'invite', COMP, near(VILKAS));
 say(VILKAS, '/yes');

@@ -24,6 +24,11 @@ const expression = C.readText + ';(' + (function (sources) {
   }
   var root = document.getElementById('ts-menu');
   yes('ordinary character cannot see staff dungeons',!menu.availableTabs().some(t=>t.key==='staff-dungeons'));
+  function strangers() { return Array.from(root.querySelectorAll('button')).find(b=>/strangers/i.test(b.textContent)); }
+  menu.openTab('online');strangers().click();
+  yes('Mute all strangers turns it on',strangers().textContent==='Mute all strangers'&&lines.pop()==='/mute strangers on');
+  window.thornswoodParty.setData(Object.assign({},window.thornswoodParty.view(),{strangersOff:true}));strangers().click();
+  yes('and it is drawn again as Strangers muted, which turns it off',strangers().textContent==='Strangers muted'&&lines.pop()==='/mute strangers off');
   menu.setCharacter({creating:false,identity:{name:'Ada',profile:41},dungeonStaff:true});
   yes('server-authorized dungeon staff sees grouped tab',menu.availableTabs().some(t=>t.key==='staff-dungeons'&&t.group==='Staff'));
   menu.openTab('staff-dungeons');

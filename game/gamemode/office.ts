@@ -539,6 +539,30 @@ function thornswoodOffice(env) {
     return said;
   }
 
+  /*
+    /f and /b, typed in the chat box (R68): the line goes to the faction (a
+    court is one) or the business the writer is in. Only somebody in several
+    has to start with its name. Answers why the line did not go, or ''.
+  */
+  function sayTo(actorId, pid, kind, words) {
+    if (error) { return error; }
+    var mine = [];
+    for (var k in providers) {
+      var p = providers[k];
+      p.keys(pid, actorId).forEach(function (key) { if (p.kind(key) === kind) { mine.push({ key: key, name: p.name(key), speaks: p.can(key, pid, 'Speak') }); } });
+    }
+    if (!mine.length) { return 'You are not in a ' + kind + '.'; }
+    var text = clip(words, 4000), low = text.toLowerCase();
+    var named = mine.filter(function (m) { var n = m.name.toLowerCase(); return low === n || low.indexOf(n + ' ') === 0; })
+      .sort(function (a, b) { return b.name.length - a.name.length; })[0];
+    if (named) { text = text.slice(named.name.length).trim(); }
+    var able = named ? [named] : mine.filter(function (m) { return m.speaks; });
+    if (!able.length || !able[0].speaks) { return 'Your role cannot speak there.'; }
+    if (!text) { return '/' + kind.charAt(0) + ' and what to say.'; }
+    if (able.length > 1) { return 'Which ' + kind + '? ' + able.map(function (m) { return m.name; }).join(', ') + '.'; }
+    return command(actorId, pid, '/group-v1 ' + JSON.stringify(['say', able[0].key, clip(text, MAX_LINE)]));
+  }
+
   /* A group that is over: its notes, its board and its picture go, and its chest is let go with what is in it. */
   function forget(key, owner) {
     if (!groups[key]) { return ''; }
@@ -581,7 +605,7 @@ function thornswoodOffice(env) {
   function nameOf(key) { var p = providerOf(key); return p ? p.name(key) : ''; }
 
   return {
-    provide: provide, nameOf: nameOf, command: command, view: view, refresh: refresh, forget: forget, release: release,
+    provide: provide, nameOf: nameOf, command: command, sayTo: sayTo, view: view, refresh: refresh, forget: forget, release: release,
     cofferAt: cofferAt, can: can, groupsWith: groupsWith, refuseTake: refuseTake, moved: moved, lockOpened: lockOpened, lockTurned: lockTurned,
     boardAt: boardAt, hallMoved: hallMoved, logosRead: logosRead, logosOf: logosOf, chestOf: chestOf
   };

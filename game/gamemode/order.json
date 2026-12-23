@@ -61,6 +61,7 @@
     "alchemy.ts",
     "map-markers.ts",
     "favourites.ts",
+    "emote-slots.ts",
     "staff-spells.ts",
     "groups.ts",
     "office.ts",

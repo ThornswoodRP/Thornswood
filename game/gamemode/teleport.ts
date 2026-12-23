@@ -70,7 +70,7 @@
 
   function toProfile(profileId, text, channel) {
     var msg = { profileId: profileId, text: text };
-    if (channel === 'staff' || channel === 'party' || channel === 'faction' || channel === 'business' || channel === 'loot') msg.channel = channel;
+    if (channel === 'staff' || channel === 'party' || channel === 'faction' || channel === 'business' || channel === 'loot' || channel === 'roll') msg.channel = channel;
     post('/say', msg);
   }
   // For the load order sweep, which says a line to somebody who sent nothing.
@@ -2040,6 +2040,12 @@
             'Could not change the block.');
           soc.push(actorId); return true;
         }
+        // Mute all strangers on Online in the Esc menu: the state its button names.
+        var strangers = /^strangers (on|off)$/.exec(rest);
+        if (strangers) {
+          toProfile(profileId, soc.setStrangersOff(actorId, strangers[1] === 'on') ? 'Strangers muted.' : 'Strangers unmuted.');
+          soc.push(actorId); return true;
+        }
         var muteWho = soc.resolveKnown(actorId, rest);
         if (!muteWho.pid) { toProfile(profileId, muteWho.why); return true; }
         var on = soc.toggleMute(actorId, muteWho.pid, muteWho.name);
@@ -2201,6 +2207,17 @@
       }
       if (!needCharacter()) { return true; }
       toProfile(profileId, mvs.use(actorId, parts[1], parts[2]));
+      return true;
+    }
+
+    // The wheel's slots are the character's (the emote slots block). Said
+    // back only when it was not kept: the wheel shows it otherwise.
+    if (word === '/emoteslot') {
+      var wheelSlots = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodEmoteSlots;
+      if (!needCharacter()) { return true; }
+      if (!wheelSlots || !wheelSlots.put(actorId, parts[1], parts.slice(2).join(' '))) {
+        toProfile(profileId, 'That slot was not kept.');
+      }
       return true;
     }
 
@@ -2369,7 +2386,7 @@
       var partyWords = String(cmd.text || '').replace(/^\s*\/p(?:\s+|$)/i, '')
         .replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060-\u2069\ufeff]/g, ' ')
         .replace(/\s+/g, ' ').trim().slice(0, 300);
-      if (!partyWords) { toProfile(profileId, 'Say /p and then your message for the party.'); return; }
+      if (!partyWords) { toProfile(profileId, '/p and what to say.'); return; }
       party.members.forEach(function (reader) {
         var readerActor = partyChat.actorForProfile(reader);
         if (!readerActor) return;
@@ -2377,6 +2394,25 @@
         if (reader !== profileId && (!record || (record.textOff && record.textOff[profileId]))) return;
         toProfile(reader, partyChat.nameSeenBy(readerActor, actorId) + ': ' + partyWords, 'party');
       });
+      return;
+    }
+
+    /*
+      A line to their own faction or business (Patrick, R68), as /p is to the
+      party. The office block picks the group, keeps the line and sends it to
+      everybody who may read it; what comes back is only why it did not go.
+    */
+    if (word === '/f' || word === '/b') {
+      if (!needCharacter()) { return; }
+      if (cmd.proven !== true) return;
+      var office = g.__thornswoodOffice;
+      if (!office || !staffCmd || staffCmd.silencedFor(profileId)) {
+        toProfile(profileId, 'Group chat is unavailable right now.'); return;
+      }
+      var groupWhy = office.sayTo(actorId, profileId, word === '/f' ? 'faction' : 'business',
+        String(cmd.text || '').replace(/^\s*\/[fb](?:\s+|$)/i, '')
+          .replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060-\u2069\ufeff]/g, ' '));
+      if (groupWhy) { toProfile(profileId, groupWhy); }
       return;
     }
 
@@ -2739,7 +2775,7 @@
           var rSaved = rSocial && rSocial.read ? rSocial.read(rid) : null;
           if (rSaved && rSaved.textOff && rSaved.textOff[profileId]) { continue; }
         }
-        toProfile(rpid, rline);
+        toProfile(rpid, rline, 'roll');
         rHeard++;
       }
       log('command: /roll', actorId.toString(16), spec, '=', total, 'heard by', rHeard);

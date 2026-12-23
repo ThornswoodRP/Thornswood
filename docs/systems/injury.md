@@ -195,7 +195,9 @@ somebody else's bandage from the same panel, a healing spell landing on
 them, or a healing potion they drink, bought or brewed at a lab (#6407),
 stands them up as well, at 25%, or what they have if that is more. Their
 own panel opens when they go down, with the time left and Give up, and
-shuts when they are up; H in the
+shuts when they are up; with it shut, the screen says DOWN with the time
+left, who holds the clock, and the treat key, X, which gives up on a
+second press inside four seconds; H in the
 inventory opens it again. A blow on somebody down does not kill them and
 opens no wound, and nobody bleeds while down. After 1 minute, or at Give
 up, the death goes through, and the wake is the temple's with the breaks

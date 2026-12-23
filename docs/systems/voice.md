@@ -78,7 +78,9 @@ People, Online in the Esc menu has the three beside everybody who is on,
 the last two under the three dots. Muted on that page is everybody you
 have switched off, friend or not, online or not, and pressing the switch
 again there turns it back on. Block is there too: neither of you hears or reads the
-other, and requests between you stop. Nobody types a command for any of it.
+other, and requests between you stop. Mute all strangers, on the same page,
+does the voice switch for everybody who is not your friend, and leaves your
+own switches as they were. Nobody types a command for any of it.
 
 Turning off their voice does not turn off their text. Turning off
 their name does not turn off either. The party map marker and the

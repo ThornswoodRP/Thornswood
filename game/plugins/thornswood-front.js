@@ -722,9 +722,12 @@
   function needsBarsOf(text) { return !/^\s*NeedsBars\s*=\s*0\s*$/im.test(text); }
   // Your party on the world map and the compass, from the menu's Party page; shown unless PartyMarkers = 0.
   function partyMarkersOf(text) { return !/^\s*PartyMarkers\s*=\s*0\s*$/im.test(text); }
+  // The arrows and distances of your party under the compass, shown unless PartyStrip = 0.
+  function partyStripOf(text) { return !/^\s*PartyStrip\s*=\s*0\s*$/im.test(text); }
   let CHAT_FADE = chatFadeOf(ini);
   let NEEDS_BARS = needsBarsOf(ini);
   let PARTY_MARKERS = partyMarkersOf(ini);
+  let PARTY_STRIP = partyStripOf(ini);
   /*
     How big every panel's words are, in percent (#4474), from the Settings
     panel in the game (TextSize in Thornswood.ini). It goes to the page as
@@ -881,6 +884,7 @@
     CHAT_FADE = chatFadeOf(ini);
     NEEDS_BARS = needsBarsOf(ini);
     PARTY_MARKERS = partyMarkersOf(ini);
+    PARTY_STRIP = partyStripOf(ini);
     TEXT_SIZE = textSizeOf(ini);
     FRIEND_KEY = iniNumber(ini, 'FriendKey', SETTINGS_KEYS.FriendKey);
     TRADE_KEY = iniNumber(ini, 'TradeWithKey', SETTINGS_KEYS.TradeWithKey);
@@ -1838,7 +1842,7 @@
     // Idempotent, so a page the silence watch reloaded gets all of it back.
     T.js('try{if(!window.thornswoodNet){window.THORNSWOOD=' + JSON.stringify({
       host: HOST, port: VOICE_PORT, profileId: lineId, name: '', token: tok, base: VOICE_URL, socket: VOICE_SOCKET_URL,
-      chatFade: CHAT_FADE, chat: chatSettings(), needsBars: NEEDS_BARS, partyMarkers: PARTY_MARKERS, textSize: TEXT_SIZE
+      chatFade: CHAT_FADE, chat: chatSettings(), needsBars: NEEDS_BARS, partyMarkers: PARTY_MARKERS, partyStrip: PARTY_STRIP, textSize: TEXT_SIZE
     }) + ';}}catch(e){}');
     inject('thornswood-chat.js');
     // rejoinAs only takes the token while the connection is already this
@@ -6304,7 +6308,7 @@
   function drawPrompt(row) {
     const sig = row ? (row.n + '|' + row.f + '|' + row.m + '|' + row.y + '|' + (row.s || 0) + '|' + (row.c || '') +
                        '|' + (row.d || 0) + '|' + (row.a ? JSON.stringify(row.a) : '') + '|' + (row.hd || 0) +
-                       '|' + (row.t || 0) + '|' + (row.rb || 0) + '|' + (row.dn || 0) + '|' + (row.ct || 0)) : '';
+                       '|' + (row.t || 0) + '|' + (row.rb || 0) + '|' + (row.dn || 0) + '|' + (row.ct || 0) + '|' + (row.w || '')) : '';
     if (sig === lookingSig) { return; }
     lookingSig = sig;
     if (!row) {
@@ -6319,23 +6323,26 @@
     const keyRow = function (id, what, on) {
       if (!lookActionShown(id)) return '';
       const key = escapeHtml(lookKey(id));
-      return '<div style="margin-top:7px;white-space:nowrap">' +
-             '<span style="display:inline-block;min-width:34px;text-align:center;' +
-             'border:2px solid rgba(217,171,82,.75);border-radius:6px;padding:2px 7px;' +
-             'margin-right:12px;color:#d9ab52;font-family:Georgia,serif">' + key + '</span>' +
+      return '<div style="margin-top:calc(7 * var(--u));white-space:nowrap">' +
+             '<span style="display:inline-block;min-width:calc(34 * var(--u));text-align:center;' +
+             'border:calc(2 * var(--u)) solid rgba(217,171,82,.75);border-radius:calc(6 * var(--u));padding:calc(2 * var(--u)) calc(7 * var(--u));' +
+             'margin-right:calc(12 * var(--u));color:#d9ab52;font-family:Georgia,serif">' + key + '</span>' +
              '<span style="color:' + (on ? '#8fb85e' : '#efe4cc') + '">' + what + '</span></div>';
     };
     const html =
-      '<div style="font-size:26px;color:#efe4cc;margin-bottom:4px">' + escapeHtml(row.n) +
-      (row.y ? '<span style="color:#8fb85e;font-size:18px"> &middot; your party</span>' : '') +
+      '<div style="font-size:max(12px,calc(26 * var(--u)));color:#efe4cc;margin-bottom:calc(4 * var(--u))">' + escapeHtml(row.n) +
+      (row.y ? '<span style="color:#8fb85e;font-size:max(12px,calc(18 * var(--u)))"> &middot; your party</span>' : '') +
       '</div>' +
+      // What anybody can see is wrong with them: down, bleeding, a broken limb.
+      (row.w ? '<div style="font-size:max(12px,calc(15 * var(--u)));color:#e0a98f;margin-bottom:calc(4 * var(--u))">' +
+               String(row.w).replace(/[<>&"]/g, '') + '</div>' : '') +
       /*
         A scar they agreed to (#1383): injury.md, "a line other people can be
         told when they look at you". The server writes it with no markup in
         it, and nothing that could be markup is let through here either.
       */
-      (row.c ? '<div style="font-size:16px;font-style:italic;color:#c9b99a;margin-bottom:4px;' +
-               'max-width:420px;white-space:normal">' + String(row.c).replace(/[<>&"]/g, '') + '</div>' : '') +
+      (row.c ? '<div style="font-size:max(12px,calc(16 * var(--u)));font-style:italic;color:#c9b99a;margin-bottom:calc(4 * var(--u));' +
+               'max-width:calc(420 * var(--u));white-space:normal">' + String(row.c).replace(/[<>&"]/g, '') + '</div>' : '') +
       keyRow('Friend', row.f ? 'Remove friend' : 'Add friend', !!row.f) +
       keyRow('Trade', LOOK_LABELS.Trade, false) +
       keyRow('Mute', row.m ? 'Unmute' : 'Mute', !!row.m) +
@@ -6370,10 +6377,10 @@
     is open (see lookCoveredBy).
   */
   const LOOK_CSS =
-    'position:fixed;left:54%;top:46%;z-index:2147482900;pointer-events:none;' +
-    'font-family:Georgia,serif;font-size:19px;letter-spacing:.03em;' +
-    'background:rgba(12,10,8,.62);border:2px solid rgba(0,0,0,.65);' +
-    'border-radius:9px;padding:11px 16px 14px;' +
+    '--u:min(calc(100vw / 1920),calc(100vh / 1080));position:fixed;left:54%;top:46%;z-index:2147482900;pointer-events:none;' +
+    'font-family:Georgia,serif;font-size:max(12px,calc(19 * var(--u)));letter-spacing:.03em;' +
+    'background:rgba(12,10,8,.62);border:calc(2 * var(--u)) solid rgba(0,0,0,.65);' +
+    'border-radius:calc(9 * var(--u));padding:calc(11 * var(--u)) calc(16 * var(--u)) calc(14 * var(--u));' +
     'text-shadow:0 2px 4px rgba(0,0,0,.95)';
 
   /*
@@ -7055,11 +7062,11 @@
     line is up covers it for the moment before the next look takes it down.
   */
   const MOLD_CSS =
-    'position:fixed;left:50%;top:62%;transform:translateX(-50%);z-index:2147482900;' +
+    '--u:min(calc(100vw / 1920),calc(100vh / 1080));position:fixed;left:50%;top:62%;transform:translateX(-50%);z-index:2147482900;' +
     'pointer-events:none;white-space:nowrap;' +
-    'font-family:"Palatino Linotype",Palatino,Georgia,serif;font-size:19px;letter-spacing:.03em;' +
-    'color:#d9cfb4;background:rgba(11,10,8,.72);border:1px solid rgba(198,170,109,.42);' +
-    'padding:8px 16px 9px;text-shadow:0 2px 4px rgba(0,0,0,.95)';
+    'font-family:"Palatino Linotype",Palatino,Georgia,serif;font-size:max(12px,calc(19 * var(--u)));letter-spacing:.03em;' +
+    'color:#d9cfb4;background:rgba(11,10,8,.72);border:calc(1 * var(--u)) solid rgba(198,170,109,.42);' +
+    'padding:calc(8 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u));text-shadow:0 2px 4px rgba(0,0,0,.95)';
 
   /** The line up or down. Only remembered once the page has taken it. */
   function drawMold(on) {
@@ -7072,9 +7079,9 @@
       return;
     }
     const html =
-      '<span style="display:inline-block;min-width:26px;text-align:center;margin-right:12px;' +
-      'padding:1px 7px;border:1px solid rgba(233,209,155,.55);border-bottom-width:2px;' +
-      'border-radius:3px;background:rgba(0,0,0,.35);color:#e9d19b">' + escapeHtml(lookKey('Mold')) + '</span>' +
+      '<span style="display:inline-block;min-width:calc(26 * var(--u));text-align:center;margin-right:calc(12 * var(--u));' +
+      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid rgba(233,209,155,.55);border-bottom-width:calc(2 * var(--u));' +
+      'border-radius:calc(3 * var(--u));background:rgba(0,0,0,.35);color:#e9d19b">' + escapeHtml(lookKey('Mold')) + '</span>' +
       'Press your key mold into this lock';
     if (T.js('(function(){try{' +
              'var d=document.getElementById("ts-mold");' +
@@ -7197,11 +7204,11 @@
   // The mold line's look, a line lower, so the two never sit on each other:
   // a holder carrying a blank who looks at their own door has both.
   const LOCK_CSS =
-    'position:fixed;left:50%;top:67%;transform:translateX(-50%);z-index:2147482900;' +
+    '--u:min(calc(100vw / 1920),calc(100vh / 1080));position:fixed;left:50%;top:67%;transform:translateX(-50%);z-index:2147482900;' +
     'pointer-events:none;white-space:nowrap;' +
-    'font-family:"Palatino Linotype",Palatino,Georgia,serif;font-size:19px;letter-spacing:.03em;' +
-    'color:#d9cfb4;background:rgba(11,10,8,.72);border:1px solid rgba(198,170,109,.42);' +
-    'padding:8px 16px 9px;text-shadow:0 2px 4px rgba(0,0,0,.95)';
+    'font-family:"Palatino Linotype",Palatino,Georgia,serif;font-size:max(12px,calc(19 * var(--u)));letter-spacing:.03em;' +
+    'color:#d9cfb4;background:rgba(11,10,8,.72);border:calc(1 * var(--u)) solid rgba(198,170,109,.42);' +
+    'padding:calc(8 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u));text-shadow:0 2px 4px rgba(0,0,0,.95)';
   const FORGE_BASES = [
     ['Skyrim.esm', 0x1a2ad], ['Skyrim.esm', 0xbf9e1], ['Skyrim.esm', 0xcae0b],
     ['Dragonborn.esm', 0x2b074], ['Dragonborn.esm', 0x3cf6e], ['North Keep.esp', 0x21152]
@@ -7452,9 +7459,9 @@
 
   function plainWords(text) { return String(text || '').replace(/[<>&"]/g, ''); }
   function lockRow(key, words) {
-    return '<div style="margin-top:2px"><span style="display:inline-block;min-width:26px;' +
-      'text-align:center;margin-right:12px;padding:1px 7px;border:1px solid rgba(233,209,155,.55);' +
-      'border-bottom-width:2px;border-radius:3px;background:rgba(0,0,0,.35);color:#e9d19b">' +
+    return '<div style="margin-top:calc(2 * var(--u))"><span style="display:inline-block;min-width:calc(26 * var(--u));' +
+      'text-align:center;margin-right:calc(12 * var(--u));padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid rgba(233,209,155,.55);' +
+      'border-bottom-width:calc(2 * var(--u));border-radius:calc(3 * var(--u));background:rgba(0,0,0,.35);color:#e9d19b">' +
       key + '</span>' + plainWords(words) + '</div>';
   }
 
@@ -7470,7 +7477,7 @@
     if (now && now.e) { rows.push(lockRow('E', now.e)); }
     if (now && now.words) { rows.push(lockRow(LOCK_NAME, now.words)); }
     if (now && now.master) { rows.push(lockRow(MOLD_NAME, now.master)); }
-    const html = (info ? '<div style="font-size:16px;color:#c9b99a;margin-bottom:3px">' + info + '</div>' : '') +
+    const html = (info ? '<div style="font-size:max(12px,calc(16 * var(--u)));color:#c9b99a;margin-bottom:calc(3 * var(--u))">' + info + '</div>' : '') +
                  rows.join('');
     if (html === lockShown) { return; }
     if (!html) {
@@ -7721,11 +7728,11 @@
 
   // At the bottom of the inventory, in the mold line's colours.
   const REPAIR_CSS =
-    'position:fixed;left:50%;bottom:12%;transform:translateX(-50%);z-index:2147482900;' +
+    '--u:min(calc(100vw / 1920),calc(100vh / 1080));position:fixed;left:50%;bottom:12%;transform:translateX(-50%);z-index:2147482900;' +
     'pointer-events:none;white-space:nowrap;' +
-    'font-family:"Palatino Linotype",Palatino,Georgia,serif;font-size:19px;letter-spacing:.03em;' +
-    'color:#d9cfb4;background:rgba(11,10,8,.72);border:1px solid rgba(198,170,109,.42);' +
-    'padding:8px 16px 9px;text-shadow:0 2px 4px rgba(0,0,0,.95)';
+    'font-family:"Palatino Linotype",Palatino,Georgia,serif;font-size:max(12px,calc(19 * var(--u)));letter-spacing:.03em;' +
+    'color:#d9cfb4;background:rgba(11,10,8,.72);border:calc(1 * var(--u)) solid rgba(198,170,109,.42);' +
+    'padding:calc(8 * var(--u)) calc(16 * var(--u)) calc(9 * var(--u));text-shadow:0 2px 4px rgba(0,0,0,.95)';
 
   /** The line up or down. Only remembered once the page has taken it. */
   function drawRepairLine(on) {
@@ -7737,9 +7744,9 @@
       return;
     }
     const html =
-      '<span style="display:inline-block;min-width:26px;text-align:center;margin-right:12px;' +
-      'padding:1px 7px;border:1px solid rgba(233,209,155,.55);border-bottom-width:2px;' +
-      'border-radius:3px;background:rgba(0,0,0,.35);color:#e9d19b">' + MOLD_NAME + '</span>' +
+      '<span style="display:inline-block;min-width:calc(26 * var(--u));text-align:center;margin-right:calc(12 * var(--u));' +
+      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid rgba(233,209,155,.55);border-bottom-width:calc(2 * var(--u));' +
+      'border-radius:calc(3 * var(--u));background:rgba(0,0,0,.35);color:#e9d19b">' + MOLD_NAME + '</span>' +
       'Mend a piece with your repair kit';
     if (T.js('(function(){try{' +
              'var d=document.getElementById("ts-repair-line");' +
@@ -7813,9 +7820,9 @@
       return;
     }
     const html =
-      '<span style="display:inline-block;min-width:26px;text-align:center;margin-right:12px;' +
-      'padding:1px 7px;border:1px solid rgba(233,209,155,.55);border-bottom-width:2px;' +
-      'border-radius:3px;background:rgba(0,0,0,.35);color:#e9d19b">' + TREAT_SELF_NAME + '</span>' +
+      '<span style="display:inline-block;min-width:calc(26 * var(--u));text-align:center;margin-right:calc(12 * var(--u));' +
+      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid rgba(233,209,155,.55);border-bottom-width:calc(2 * var(--u));' +
+      'border-radius:calc(3 * var(--u));background:rgba(0,0,0,.35);color:#e9d19b">' + TREAT_SELF_NAME + '</span>' +
       'Tend your wounds';
     if (T.js('(function(){try{' +
              'var d=document.getElementById("ts-treat-line");' +
@@ -7891,9 +7898,9 @@
       return;
     }
     const html =
-      '<span style="display:inline-block;min-width:26px;text-align:center;margin-right:12px;' +
-      'padding:1px 7px;border:1px solid rgba(233,209,155,.55);border-bottom-width:2px;' +
-      'border-radius:3px;background:rgba(0,0,0,.35);color:#e9d19b">' + PRESERVE_NAME + '</span>' +
+      '<span style="display:inline-block;min-width:calc(26 * var(--u));text-align:center;margin-right:calc(12 * var(--u));' +
+      'padding:calc(1 * var(--u)) calc(7 * var(--u));border:calc(1 * var(--u)) solid rgba(233,209,155,.55);border-bottom-width:calc(2 * var(--u));' +
+      'border-radius:calc(3 * var(--u));background:rgba(0,0,0,.35);color:#e9d19b">' + PRESERVE_NAME + '</span>' +
       'Salt or smoke your food';
     if (T.js('(function(){try{' +
              'var d=document.getElementById("ts-preserve-line");' +
@@ -8231,7 +8238,7 @@
   }
 
   function drawPiece(now) {
-    const html = now ? (now.info ? '<div style="font-size:16px;color:#c9b99a;margin-bottom:3px">' +
+    const html = now ? (now.info ? '<div style="font-size:max(12px,calc(16 * var(--u)));color:#c9b99a;margin-bottom:calc(3 * var(--u))">' +
                                    plainWords(now.info) + '</div>' : '') + now.rows.join('') : '';
     if (html === pieceShown) { return; }
     if (!html) {
@@ -8329,14 +8336,10 @@
     server last said they were. It is taken out of the world the moment they
     leave the party, because a marker nobody owns is worse than no marker.
 
-    THE COMPASS is NOT here and is not the game's compass. Skyrim's compass
-    draws quest targets and map markers and nothing a plugin can add to
-    directly; putting a party on it properly needs a quest with an alias per
-    member inside an esp, which is a Creation Kit change and a plugin rebuild.
-    What is drawn instead is a strip of our own, in thornswood-party.js, out of
-    positions the overlay already has five times a second. It says the same
-    thing the compass would say, in a place this server controls, and it
-    updates three times as often.
+    THE COMPASS is Skyrim's own (#9816). setCompassDots, in our engine, puts a
+    dot on it for each place it is given, every frame, turned by the camera.
+    "party dots" below says who has one and in what colour. The strip under
+    it, in thornswood-party.js, is ours, and says the name and how far.
   */
   const MAP_MARKER_BASE = 0x00000010;    // STAT MapMarker, Skyrim.esm
   const PARTY_EVERY = 1200;
@@ -8841,12 +8844,57 @@
       rather than fetched: the page has no way to read a plugin's variables,
       and this is already the one place that knows when the list changed.
     */
-    const sig = JSON.stringify(list);
+    const cell = list.length ? sp.Game.getPlayer().getParentCell() : null;
+    const indoors = !!(cell && cell.isInterior());
+    const sig = JSON.stringify(list) + indoors;
     if (sig !== partySaid) {
       partySaid = sig;
       T.js('try{window.thornswoodParty&&window.thornswoodParty.setWhere&&' +
-           'window.thornswoodParty.setWhere(' + JSON.stringify(list) + ');}catch(e){}');
+           'window.thornswoodParty.setWhere(' + JSON.stringify(list) + ',' + indoors + ');}catch(e){}');
     }
+  }));
+
+  /*
+    A DOT ON THE COMPASS FOR EVERYBODY IN YOUR PARTY (#9816), in the strip's
+    two colours: green for the same room indoors, gold under the open sky.
+    Somebody in another place has none, because their position is in that
+    place's own coordinates (#9542). PartyStrip = 0 hides them with the strip.
+
+    Somebody this game is drawing is where it draws them, each frame. Anybody
+    further off is where the server last said, which is as good as a compass
+    needs at that distance.
+  */
+  const DOT_INDOORS = 0x9fcf92;
+  const DOT_OUTDOORS = 0xe9d19b;
+  let dotsSaid = null;
+
+  function partyDots(list) {
+    if (!list.length) { return []; }
+    const pc = sp.Game.getPlayer();
+    const cell = pc ? pc.getParentCell() : null;
+    if (!cell) { return []; }
+    const color = cell.isInterior() ? DOT_INDOORS : DOT_OUTDOORS;
+    const here = String(questWorld()).toLowerCase();
+    const dots = [];
+    for (const row of list) {
+      if (!row || !row.a) { continue; }
+      const ref = localRef(parseInt(row.a, 16));
+      if (ref && ref.is3DLoaded()) {
+        dots.push({ x: Math.round(ref.getPositionX()), y: Math.round(ref.getPositionY()), color });
+      } else if (Array.isArray(row.p) && String(row.c).toLowerCase() === here) {
+        dots.push({ x: Math.round(Number(row.p[0]) || 0), y: Math.round(Number(row.p[1]) || 0), color });
+      }
+    }
+    return dots;
+  }
+
+  sp.on('update', guard('party dots', () => {
+    if (typeof sp.setCompassDots !== 'function') { return; }
+    const dots = PARTY_STRIP ? partyDots(partyList()) : [];
+    const said = JSON.stringify(dots);
+    if (said === dotsSaid) { return; }
+    dotsSaid = said;
+    sp.setCompassDots(dots);
   }));
 
   /*
@@ -9470,6 +9518,82 @@
     log('held down: could not hook animation events, so a stagger can still stand a downed body up:', e);
   }
   // <<< held down: end <<<
+
+  /*
+    THE DOWN SCREEN, the approved HUD drawing: red at the edges, DOWN, the
+    time until the wake and its bar, and the key that gives up, pressed twice
+    (R234). The clock is the server's reading, counted on from when it came
+    (sp.storage.thornswoodDownClock, the thornswoodDown property's script);
+    held by staff it stands still and says whose hand is on it. Your wounds
+    panel has the same clock and button, so this is off the screen while that
+    or any other panel or menu is up.
+  */
+  const GIVE_UP_MS = 4000;
+  let downShown = '';
+  let downDrawnAt = 0;
+  let giveUpUntil = 0;
+
+  function downClock() {
+    if (sp.storage.thornswoodDown !== true) { return null; }
+    const c = sp.storage.thornswoodDownClock;
+    if (!c || typeof c !== 'object' || !(c.of > 0)) { return null; }
+    const left = c.heldBy ? c.left : Math.max(0, c.left - (Date.now() - c.since));
+    return { left: left, of: c.of, heldBy: String(c.heldBy || '') };
+  }
+
+  function drawDown() {
+    const c = downClock();
+    if (!c) { giveUpUntil = 0; }
+    const over = c ? lookCoveredBy() : '';
+    let doc = null;
+    if (c && (!over || over === 'the chat panel')) {
+      const s = Math.ceil(c.left / 1000);
+      doc = { t: Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'), w: Math.min(100, Math.round(c.left / c.of * 1000) / 10),
+              k: lookKey('Treat'), g: Date.now() < giveUpUntil ? 'Press again to give up' : 'Give up', h: c.heldBy ? 'Held by ' + c.heldBy : '' };
+    }
+    const sig = doc ? [doc.t, doc.k, doc.g, doc.h].join('|') : '';
+    if (sig === downShown) { return; }
+    if (T.js('(function(doc){' +
+             'var d=document.getElementById("ts-down");' +
+             'if(!doc){if(d){d.style.display="none";}return;}' +
+             'if(!d){d=document.createElement("div");d.id="ts-down";d.style.cssText=' + JSON.stringify(DOWN_CSS) + ';' +
+             'd.innerHTML=' + JSON.stringify(DOWN_HTML) + ';document.body.appendChild(d);}' +
+             'var put=function(n,w){d.querySelector("[data-d="+n+"]").textContent=w;};' +
+             'put("t",doc.t);put("k",doc.k);put("g",doc.g);put("h",doc.h);' +
+             'd.querySelector("[data-d=w]").style.width=doc.w+"%";d.style.display="";' +
+             '})(' + JSON.stringify(doc) + ');')) { downShown = sig; }
+  }
+  const DOWN_CSS = '--p:min(calc(100vw / 1280),calc(100vh / 720));position:fixed;left:0;top:0;right:0;bottom:0;' +
+    'z-index:2147482800;pointer-events:none;text-align:center;font-family:Georgia,serif;color:#efe4cc;' +
+    'text-shadow:0 2px 4px rgba(0,0,0,.95);background:radial-gradient(ellipse at center,transparent 35%,rgba(110,10,10,.55))';
+  const DOWN_HTML =
+    '<div style="position:absolute;left:50%;top:calc(50vh - 110 * var(--p));transform:translateX(-50%);white-space:nowrap">' +
+    '<div style="font-size:calc(34 * var(--p));color:#e0645a;letter-spacing:.1em">DOWN</div>' +
+    '<div data-d="t" style="font-size:calc(26 * var(--p));font-variant-numeric:tabular-nums"></div>' +
+    '<div style="width:calc(260 * var(--p));height:calc(6 * var(--p));background:rgba(0,0,0,.6);margin:calc(6 * var(--p)) auto">' +
+    '<div data-d="w" style="height:100%;background:#e0645a;transition:width 1s linear"></div></div>' +
+    '<div data-d="h" style="font-size:max(12px,calc(13 * var(--p)));color:#e9d19b"></div>' +
+    '<div style="font-size:max(12px,calc(13 * var(--p)));color:rgba(239,228,204,.85)">' +
+    '<span data-d="k" style="display:inline-block;border:calc(1.5 * var(--p)) solid rgba(217,171,82,.75);border-radius:calc(4 * var(--p));' +
+    'padding:calc(1 * var(--p)) calc(5 * var(--p));margin-right:calc(6 * var(--p));color:#d9ab52;font-size:max(12px,calc(12 * var(--p)))"></span>' +
+    '<span data-d="g"></span></div></div>';
+
+  sp.on('update', guard('down screen', () => {
+    const now = Date.now();
+    if (now - downDrawnAt < 200) { return; }
+    downDrawnAt = now;
+    if (!T.ready) { downShown = ''; return; }
+    drawDown();
+  }));
+
+  /* The treat key while you are down: pressed twice, it gives up. */
+  function giveUpPress(e) {
+    if (!lookMatches('Treat', e) || !downClock() || anyClaim() || busyMenuOpenNow()) { return false; }
+    if (Date.now() < giveUpUntil) { giveUpUntil = 0; tellServer('/treat me giveup'); }
+    else { giveUpUntil = Date.now() + GIVE_UP_MS; }
+    drawDown();
+    return true;
+  }
 
   /**
    * A broken leg holds the sprint gate shut while the sprint key is down
@@ -10724,6 +10848,7 @@
 
     if (returnFromHallWalk(e)) return;
 
+    if (giveUpPress(e)) return;
     // Independent look actions take priority only when they apply to this target.
     if (lookActionPress(e)) return;
     if (driverPress(e)) return;
@@ -10972,7 +11097,7 @@
       T.js('window.THORNSWOOD=' + JSON.stringify({
         host: HOST, port: VOICE_PORT, profileId: PROFILE, name: sentName,
         token: '', base: VOICE_URL, socket: VOICE_SOCKET_URL,
-        chatFade: CHAT_FADE, chat: chatSettings(), needsBars: NEEDS_BARS, partyMarkers: PARTY_MARKERS, textSize: TEXT_SIZE
+        chatFade: CHAT_FADE, chat: chatSettings(), needsBars: NEEDS_BARS, partyMarkers: PARTY_MARKERS, partyStrip: PARTY_STRIP, textSize: TEXT_SIZE
       }) + ';');
       OVERLAYS.forEach(inject);
       // The token itself is never logged. It is what somebody would need to
@@ -11576,6 +11701,9 @@
     // silence watch above; the alive beats are not written down, the rest are.
     if (what.indexOf('select:') === 0) {
       menuBeatAt = Date.now();
+      // Their turn in line, and a minute to press Join now: the taskbar
+      // button flashes until the game is in front.
+      if (what === 'select:line: our turn' && sp.win32 && typeof sp.win32.flashWindow === 'function') { sp.win32.flashWindow(); }
       if (what.indexOf('select:alive') !== 0) { log('choice page:', what.slice(7)); }
       return;
     }
@@ -12105,7 +12233,7 @@
   const MAP_CAL_CSS = '--ts:min(0.078125vw,0.1388889vh);' +
     'position:fixed;top:calc(10 * var(--ts));right:calc(30 * var(--ts));max-width:calc(280 * var(--ts));' +
     'z-index:2147483500;pointer-events:none;text-align:center;' +
-    'font-family:Georgia,serif;font-size:calc(11 * var(--ts));line-height:1.35;color:#efe4cc;' +
+    'font-family:Georgia,serif;font-size:max(12px,calc(11 * var(--ts)));line-height:1.35;color:#efe4cc;' +
     'background:rgba(12,10,8,.62);border:calc(1 * var(--ts)) solid rgba(0,0,0,.65);' +
     'border-radius:calc(4 * var(--ts));padding:calc(4 * var(--ts)) calc(10 * var(--ts));' +
     'text-shadow:0 1px 3px rgba(0,0,0,.95)';
@@ -12826,6 +12954,7 @@
       const r = list[i];
       if (!r || typeof r.key !== 'string' || !/^[a-z]+$/.test(r.key)) { continue; }
       rows.push({ key: r.key, name: String(r.name || r.key), stamina: Number(r.stamina) || 0,
+                  half: typeof r.half === 'string' ? r.half : '',
                   cooldown: Number(r.cooldown) || 0, seconds: Number(r.seconds) || 0, ready: !!r.ready,
                   waitMs: Math.max(0, Number(r.waitMs) || 0), activeMs: Math.max(0, Number(r.activeMs) || 0),
                   choices: Array.isArray(r.choices) ? r.choices : [] });
@@ -12915,8 +13044,23 @@
     treeForwardInstall();
     tellServer('/pick refresh');
     maneuversToPage();
+    maneuverStamina = -1;
+    maneuverStaminaToPage();
     T.js('try{window.thornswoodManeuvers&&window.thornswoodManeuvers.open();}catch(e){}');
   }
+
+  /* While the panel is up it fades the rows this character has not the
+     stamina for, so it is told the stamina each time the whole number moves. */
+  let maneuverStamina = -1;
+  function maneuverStaminaToPage() {
+    const pc = sp.Game.getPlayer();
+    if (!pc) { return; }
+    const now = Math.floor(pc.getActorValue('Stamina'));
+    if (now === maneuverStamina) { return; }
+    maneuverStamina = now;
+    T.js('window.thornswoodManeuvers&&window.thornswoodManeuvers.setStamina(' + now + ');');
+  }
+  sp.on('update', guard('maneuver stamina', () => { if (claims.maneuvers) { maneuverStaminaToPage(); } }));
 
   // ------------------------------------------------------------ the help --
   /*
@@ -13127,7 +13271,7 @@
     VoicePush: [0, 1, 1], VoiceStarts: [0, 2, 1], VoiceMarks: [0, 1, 1], VoiceVolume: [0, 100, 80], VoiceNoise: [0, 1, 1],
     // Screen
     NeedsBars: [0, 1, 1],
-    PartyMarkers: [0, 1, 1]
+    PartyMarkers: [0, 1, 1], PartyStrip: [0, 1, 1]
   };
   function setNumber(name) {
     const r = NUMBER_SETTINGS[name], v = iniNumber(ini, name, r[2]);
@@ -13173,7 +13317,7 @@
     for (const id in LOOK_ACTIONS) { lookKeys[id] = [look.keys[id], look.others[id]]; }
     return {
       fov: { value: wantedFov || FOV_DEFAULT, min: FOV_MIN, max: FOV_MAX, def: FOV_DEFAULT },
-      needsBars: NEEDS_BARS, textSize: TEXT_SIZE, textChoices: TEXT_SIZE_CHOICES,
+      needsBars: NEEDS_BARS, partyStrip: PARTY_STRIP, textSize: TEXT_SIZE, textChoices: TEXT_SIZE_CHOICES,
       keys: keys, look: { keys: lookKeys, visible: look.visible }, menuTabs: menuTabBindings(),
       menuLook: menuLookSettings(), opensAt: menuOpensAt(), chat: chatSettings(), voice: voiceSettings(),
       mods: modKeys(), said: said || '', bad: !!bad, taken: taken || null, ping: pingNow
@@ -13194,7 +13338,8 @@
   function chatSettingsToPage() {
     T.js('try{var c=window.THORNSWOOD=window.THORNSWOOD||{};c.chatFade=' + CHAT_FADE +
          ';c.chat=' + JSON.stringify(chatSettings()) +
-         ';c.needsBars=' + NEEDS_BARS + ';c.partyMarkers=' + PARTY_MARKERS + ';c.textSize=' + TEXT_SIZE +
+         ';c.needsBars=' + NEEDS_BARS + ';c.partyMarkers=' + PARTY_MARKERS + ';c.partyStrip=' + PARTY_STRIP + ';c.textSize=' + TEXT_SIZE +
+         ';window.thornswoodParty&&window.thornswoodParty.settings&&window.thornswoodParty.settings()' +
          ';window.thornswoodChat&&window.thornswoodChat.settings&&' +
          'window.thornswoodChat.settings();window.thornswoodScale&&window.thornswoodScale.settings&&' +
          'window.thornswoodScale.settings();window.thornswoodMenu&&window.thornswoodMenu.refreshTabs();}catch(e){}');

@@ -125,7 +125,7 @@ if (S) {
 
   r = report('Ulfric was rude');
   yes('nobody in particular reported: every member of staff is told', r.staff.join(',') === '12,13,14,15');
-  yes('  and the line names who and what', r.said.some(function (s) { return s.pid === 15 && /Aela reported Ulfric: was rude \(at Whiterun\)/.test(s.text); }));
+  yes('  and the line names who and what', r.said.some(function (s) { return s.pid === 15 && /^\[Report\] Aela: Ulfric: was rude \(Whiterun\)$/.test(s.text); }));
 
   world([[11, 'Aela'], [12, 'Lydia Stormblade'], [13, 'Lydia Brown']]);
   r = report('lydia shoved me');
@@ -139,10 +139,10 @@ if (S) {
   r = report('#12 shoved me');
   yes('a number sends the exact ID and excludes only the matching staff character',
       r.told(12) === 0 && r.told(13) === 1 &&
-      r.said.some(s => s.pid === 14 && s.text.includes('reported #12: shoved me')));
+      r.said.some(s => s.pid === 14 && s.text.includes('[Report] Aela: #12: shoved me')));
   r = report('#19 shoved me');
   yes('an offline number is kept as the subject and its cooldown key',
-      r.said.some(s => s.pid === 14 && s.text.includes('reported #19: shoved me')) &&
+      r.said.some(s => s.pid === 14 && s.text.includes('[Report] Aela: #19: shoved me')) &&
       g.__thornswoodAskSeen.by[11][0]?.about === 'p19');
   r = report('#11 shoved me');
   yes('a character cannot report their own number',
@@ -163,7 +163,7 @@ if (S) {
   r = report('Lydia Stormblade shoved me', false);
   yes('the longer full name can be reported immediately to the correct staff',
       r.staff.join(',') === '14' &&
-      r.said.some(s => s.pid === 14 && /Aela reported Lydia Stormblade: shoved me/.test(s.text)));
+      r.said.some(s => s.pid === 14 && /^\[Report\] Aela: Lydia Stormblade: shoved me/.test(s.text)));
 }
 
 fs.rmSync(scratch, { recursive: true, force: true });

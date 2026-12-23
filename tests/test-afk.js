@@ -584,9 +584,9 @@ yes('the choice page opens in the place kept for the character they were',
     /if \(away\) \{\s*picked = Number\(away\.id\);[\s\S]{0,300}lineSays\(\{ id: picked \}\);/.test(page));
 yes('it says they were away, and why, and that the place is kept',
     /elTitle\.textContent = away \? 'You were away' : 'The world is full';/.test(page) &&
-    /You were taken out of the world after 15 minutes with nothing from your keyboard, mouse or character\./.test(page));
+    /var AWAY_WORDS = 'Nothing from you for 15 minutes';/.test(page));
 yes('Choose another character shows the slots and keeps the place', />Choose another character<\/button>/.test(page) &&
-    /function chooseOther\(\) \{[\s\S]{0,400}root\.className = '';[\s\S]{0,300}Your place in line is kept while you choose/.test(page));
+    /function chooseOther\(\) \{[\s\S]{0,400}root\.className = '';[\s\S]{0,300}Place in line kept\./.test(page));
 yes('the page words are clean', clean((page.match(/var AWAY_WORDS = [\s\S]*?;\n/) || [''])[0]) &&
     clean((page.match(/function chooseOther[\s\S]*?\n  \}\n/) || [''])[0]));
 

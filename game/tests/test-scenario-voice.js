@@ -142,23 +142,23 @@ const usage = said(SAM, '/silence');
 yes('F0 /silence with nothing after it says how it is used (' + usage + ')', /^\/silence who\? \/silence <name/.test(usage));
 const f0 = w.toVoice.length;
 const brennaHeard = said(SAM, '/silence Brenna 10 shouting over the scene');
-const silencedLine = w.heard(BRENNA).filter(function (x) { return /^Staff have silenced you/.test(x); }).pop() || '';
+const silencedLine = w.heard(BRENNA).filter(function (x) { return /^Silenced by staff/.test(x); }).pop() || '';
 yes('F1 Sam silences Brenna for 10 minutes (' + brennaHeard + ')', /^Silenced Brenna for 10 minutes, on all their characters\. \/unsilence Brenna ends it sooner\.$/.test(brennaHeard));
-yes('F1 she is told how long and what stops (' + silencedLine + ')',
-    /for 10 minutes: shouting over the scene\. Your voice, what you type, the words above your head, and the speaking mark stop until then\. Your name stays\./.test(silencedLine));
+yes('F1 she is told how long and why (' + silencedLine + ')',
+    /^Silenced by staff: 10 min\. Reason: shouting over the scene\.$/.test(silencedLine));
 const sil = w.toVoice.slice(f0).filter(function (x) { return x.path === '/silenced'; }).pop();
 yes('F1 the voice service is told, until 10 minutes from now (' + JSON.stringify(sil && sil.body) + ')',
     !!sil && Math.abs(sil.body.profiles[1000] - (w.now() + 600000)) < 5000);
 const aldisN = w.heard(ALDIS).length;
 const roll = said(BRENNA, '/roll');
-yes('F2 her /roll reaches nobody (' + roll + ')', /^Staff have silenced you for another 10 minutes, so that did not reach anybody\.$/.test(roll) &&
+yes('F2 her /roll reaches nobody (' + roll + ')', /^Silenced: (10:00|9:5\d) left\. Not sent\.$/.test(roll) &&
     w.heardSince(ALDIS, aldisN).join(' ').indexOf('Brenna rolls') === -1);
 const self = said(BRENNA, '/unsilence Brenna');
 yes('F3 she cannot lift it herself (' + self + ')', self === 'That one is not yours to run.' && told('/silenced').profiles[1000] > w.now());
 yes('F4 her own switches are untouched by it', hiddenRow(BRENNA, 1001).muted === true && hiddenRow(BRENNA, 1002).nameOff === true);
 const lifted = said(SAM, '/unsilence Brenna');
 yes('F5 /unsilence from Sam lifts it (' + lifted + ')', lifted === 'Brenna can speak again.' &&
-    w.heard(BRENNA).indexOf('Staff have let you speak again.') !== -1);
+    w.heard(BRENNA).indexOf('You can speak again.') !== -1);
 yes('F5 and the voice service is told nobody is silenced (' + JSON.stringify(told('/silenced')) + ')', told('/silenced').profiles[1000] === undefined);
 const aldisBack = w.heard(ALDIS).length;
 const after = said(BRENNA, '/roll');
