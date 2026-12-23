@@ -164,6 +164,10 @@ link, and the old line goes.
   Dark Brotherhood to go in by its black door. 20 Dec 2026, Patrick's answer
   B on his report page,
   [#9516](https://github.com/ThornswoodRP/Thornswood/issues/9516#issuecomment-7894080610).
+- **Wounds and diseases stay after death.** Waking at a temple stops the
+  bleeding and heals nothing else (docs/systems/death.md). 23 Dec 2026,
+  Patrick's answer on the report page,
+  [#6482](https://github.com/ThornswoodRP/Thornswood/issues/6482).
 
 ## Items and coin
 
@@ -302,11 +306,11 @@ link, and the old line goes.
   one stream to the box, and the box forwards each voice only to the people
   in range. Every launcher no longer connects to every other. 26 Oct 2026,
   [#3208](https://github.com/EvilPatrick06/Thornswood/issues/3208#issuecomment-6422741408).
-- **The in-game panels become Skyrim's own menus (Scaleform)**, chat
-  included, and the in-game browser goes once they have; the away window is
-  built first as the proof. Emotes as Q menu powers stay as #2026 decided.
-  26 Oct 2026,
-  [#3208](https://github.com/EvilPatrick06/Thornswood/issues/3208#issuecomment-6422741408).
+- **The in-game panels stay web pages in the in-game browser**, chat
+  included. They are not rebuilt as Skyrim's own menus (Scaleform), as was
+  picked on 26 Oct 2026. Emotes as Q menu powers stay as #2026 decided.
+  23 Dec 2026, Patrick's answer on the report page,
+  [#4669](https://github.com/ThornswoodRP/Thornswood/issues/4669).
 
 ## The box
 
@@ -501,7 +505,7 @@ link, and the old line goes.
   Office tab holds what the Office page held; Gamemasters get the XP, Rest
   and Fishing tabs, Admins also Recipes, Weapon damage and Spell damage. A
   recipe edit is laid over the generated recipe table every time it is
-  rebuilt. The menu is a web page until the Scaleform work. 14 Dec 2026,
+  rebuilt. The menu is a web page. 14 Dec 2026,
   Patrick's answer on the Server Mechanics package page.
 - **Every staff member gets the Esc menu's Gamemaster tabs** (XP, Rest and
   Fishing): the gamemode's one staff test decides it, and the site needs no
