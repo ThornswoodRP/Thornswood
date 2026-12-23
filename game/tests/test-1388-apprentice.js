@@ -20,6 +20,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO = path.join(__dirname, '..', '..');
 const SRC = process.env.GM || path.join(REPO, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
@@ -87,7 +88,7 @@ yes('the recipe rows this test crafts are in the table',
 /* One server process over a store; a second one over the same store is a restart. */
 function server(store, online, gone) {
   const said = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -99,7 +100,7 @@ function server(store, online, gone) {
       if (gone.indexOf(id) !== -1) { throw new Error('no form ' + id); }
       (store[id] = store[id] || {})[key] = JSON.stringify(value);
     }
-  };
+  });
   const ctx = {
     require, mp: mp, JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, Math: Math, Date: Date,
     isFinite: isFinite, parseInt: parseInt,

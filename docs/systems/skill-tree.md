@@ -75,11 +75,13 @@ Might is refused by the server before it is saved: the weapon stays in your
 pack and you are told "You are not strong enough to wield this." and
 "Needs Might N". The Esc menu's Might row shows both thresholds.
 
-Critical chance is promised by Precision. The point is recorded and put
-on your character, and the game ignores it. The server works out what
-every blow deals, and there is no critical hit in that sum. Spending a
-point in Precision says so, and so does the Esc menu. No hit is ever called
-a critical one.
+Critical chance is what Precision raises, and the server rolls it on every
+blow the way the game does (#9089). The game counts a fifth of it with a
+weapon and all of it with bare fists, so a full Precision is one blow in
+fifty with a bow and one in ten with your fists. A critical hit adds the
+weapon's own critical damage, about half its damage, and a critical punch
+counts twice. A few weapons, the iron sword among them, are never critical
+from it. Spending a point in Precision says so.
 
 ## Combat, Magic and Stealth
 

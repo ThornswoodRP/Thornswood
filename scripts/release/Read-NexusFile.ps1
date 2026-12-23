@@ -112,6 +112,8 @@
 
 .PARAMETER Made
   Reads -Movie as the launcher makes it, with Build-ModMenus.py's edit in it.
+  When the launcher's recipe does not make that file yet, it prints the one
+  that does, for Build-ModMenus.py --take.
 
 .PARAMETER HandLoops
   Reads every .nif of the archive for a belt loop or a sheath (a shape named

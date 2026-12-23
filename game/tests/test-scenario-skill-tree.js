@@ -23,7 +23,7 @@
        sixth is refused. The server is given the same map for its own hits
        (valueAdds, #8416): Might's attackDamageMult among it.
     C  A point taken out, and a sub-skill that does not exist, are refused.
-    D  A point in Precision says the game ignores critical chance.
+    D  A point in Precision says what critical chance is worth.
     E  A rank is a free point: Wynn's next piece makes her an Advanced
        Bladebinder and hands her one, said.
     F  Might is strength: Brenna is refused a weapon of weight 30 (Might 3)
@@ -124,8 +124,8 @@ yes('C2 a sub-skill that does not exist is refused (' + say(CORVIN, '/spend luck
   last(CORVIN) === 'No: no such sub-skill.' && ch(CORVIN).points === 4);
 
 // --------------------------------------------------------- D. Precision --
-yes('D1 a point in Precision says the game ignores critical chance (' + say(CORVIN, '/spend precision') + ')',
-  /^Critical chance is put on your character, and the game ignores it/.test(last(CORVIN)) && tree(CORVIN).precision === 1);
+yes('D1 a point in Precision says what critical chance is worth (' + say(CORVIN, '/spend precision') + ')',
+  /^Critical chance counts for a fifth with a weapon and in full with your bare fists/.test(last(CORVIN)) && tree(CORVIN).precision === 1);
 
 // ------------------------------------------------------- E. a rank's point --
 heardAt = w.heard(WYNN).length;

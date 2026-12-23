@@ -147,7 +147,7 @@ try {
   for (const rel of ['scripts/dev/Write-SystemLists.js', ...step.reads, ...(step.uses || []), 'scripts/dev/Check-Makers.js', 'scripts/dev/GamemodeTables.js']) {
     if (!fs.existsSync(path.join(ROOT, rel))) { continue; }
     fs.mkdirSync(path.dirname(path.join(scratch, rel)), { recursive: true });
-    fs.copyFileSync(path.join(ROOT, rel), path.join(scratch, rel));
+    fs.cpSync(path.join(ROOT, rel), path.join(scratch, rel), { recursive: true });
   }
   const DocSections = path.join(ROOT, 'scripts', 'dev', 'DocSections.js');
   if (fs.existsSync(DocSections)) { fs.copyFileSync(DocSections, path.join(scratch, 'scripts', 'dev', 'DocSections.js')); }

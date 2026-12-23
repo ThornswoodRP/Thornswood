@@ -94,24 +94,21 @@ for (const f of SCRIPTS) {
 /* How each panel is opened, as the front opens it, with rows to draw. */
 const OPEN = {
   'thornswood-party.js': "thornswoodParty.setData({ me: 1000, offer: { kind: 'party', name: 'Ingrid' }, party: [{ name: 'Aldric', me: true, on: true, leader: true }, { name: 'Sera', on: true }, { name: 'Bjorn', on: false }], together: 1, bonus: 10, friends: [{ p: 1001, name: 'Sera', on: true, party: true }, { p: 1002, name: 'Bjorn', on: true, textOff: true, nameOff: true }, { p: 1003, name: 'Hilde', on: false, muted: true }] }); thornswoodParty.open()",
-  'thornswood-party.js strip': "window.thornswoodVoice = { who: function () { return { 1000: { name: 'Aldric', pos: [0, 0, 0], angleZ: 0, cell: 7 }, 1001: { name: 'Sera', pos: [0, 700, 0], cell: 7 }, 1002: { name: 'Bjorn', pos: [70000, 0, 0], cell: 8 } }; } }; thornswoodParty.setData({ me: 1000, party: [{ name: 'Aldric', me: true, on: true }, { name: 'Sera', on: true }, { name: 'Bjorn', on: true }], friends: [] }); thornswoodParty.setWhere([{ n: 'Sera', id: 1001 }, { n: 'Bjorn', id: 1002 }])",
+  'thornswood-party.js strip': "window.thornswoodVoice = { who: function () { return { 1000: { name: 'Aldric', pos: [0, 0, 0], angleZ: 0, cell: 7 }, 1001: { name: 'Sera', pos: [0, 700, 0], cell: 7 }, 1002: { name: 'Bjorn', pos: [70000, 0, 0], cell: 8 } }; } }; thornswoodParty.setData({ me: 1000, party: [{ name: 'Aldric', me: true, on: true }, { name: 'Sera', on: true }, { name: 'Bjorn', on: true }], friends: [] }); thornswoodParty.setWhere([{ n: 'Sera', id: 1001 }, { n: 'Bjorn', id: 1002 }], true)",
   'thornswood-board.js': "thornswoodBoard.setData({ board: { hold: 'whiterun', x: 1, y: 2, z: 3, where: 'Whiterun', here: true, wall: [], jobs: [], dests: [{ hold: 'riften', where: 'Riften' }] } }); thornswoodBoard.open()",
   'thornswood-trade.js': "thornswoodTrade.setData({ open: true, offerVersion: 'a'.repeat(48), them: 'Ingrid', pack: [{ n: 'Iron Sword', c: 3 }], mine: [{ n: 'Iron Dagger', c: 1 }], myGold: 40, iAgreed: false, theirs: [{ n: 'Salt Pile', c: 5 }], theirGold: 25, theyAgreed: true })",
-  'thornswood-box.js': "thornswoodBox.setData({ open: true, hold: 'whiterun', where: 'Whiterun', rows: [], pack: [{ slot: 1, what: 'Leek', count: 2 }], packGold: 5 })",
+  'thornswood-box.js': "thornswoodBox.setData({ open: true, hold: 'whiterun', where: 'Whiterun', rows: [], pack: [{ mark: 'aa', what: 'Leek', count: 2 }], packGold: 5 })",
   'thornswood-help.js': 'thornswoodHelp.open()',
   'thornswood-settings.js': 'thornswoodSettings.open()',
   'thornswood-merchant.js': "thornswoodMerchant.setData({ open: true, trader: 'Belethor', offers: [] })",
   'thornswood-repair.js': 'thornswoodRepair.setData({ open: true, items: [] })',
   'thornswood-ride.js': "thornswoodRide.setData({ open: true, name: 'Horse', stable: 'Whiterun' }); thornswoodRide.open()",
-  'thornswood-journal.js': "thornswoodJournal.setData({ journals: [{ id: 'j1', title: 'Notes', pages: [{ id: 'p1', title: 'One', text: 'Words.' }] }], friends: [{ p: 1001, name: 'Sera' }] }); thornswoodJournal.open(); var b = document.querySelector('#ts-journal [data-book]'); if (b) { b.click(); }",
-  'thornswood-skills.js': 'thornswoodSkills.open()',
-  'thornswood-skills.js chosen': "thornswoodSkills.setData(null, { class: 'hunter', profession: 'mage', schools: ['destruction', 'restoration'], ranks: { destruction: 'novice', restoration: 'novice' }, tree: {}, points: 3, creating: false }); thornswoodSkills.open()",
   'thornswood-maneuvers.js': "thornswoodManeuvers.setRows([{ key: 'cover', name: 'Cover', stamina: 20, ready: true }, { key: 'rally', name: 'Rally', stamina: 40, ready: false }], '9'); thornswoodManeuvers.open()",
   'thornswood-treat.js': 'thornswoodTreat.setData({ open: true, needs: [] })',
   'thornswood-preserve.js': 'thornswoodPreserve.setData({ open: true, may: true, salt: 2, wood: 1, fire: true, perWood: 5, rows: [] })',
   'thornswood-furniture.js': 'thornswoodFurniture.setData({ open: true, rows: [] })',
   'thornswood-ship.js': "thornswoodShip.setData({ open: true, mode: 'dock', port: { key: 'solitude', name: 'Solitude docks' }, holds: [], incoming: [], charter: { may: true, why: '' }, pack: [], people: [] })",
-  'thornswood-stall.js': "thornswoodStall.setData({ open: true, id: 'whiterun-6b0b6', place: 'Whiterun', free: false, mine: true, keeperHere: true, officer: false, lines: [], max: 24, said: '', pack: [{ base: '13982', nth: 0, count: 2, what: 'Iron Sword' }], found: [{ base: '13983', name: 'Leek' }], lapseDays: 14 })",
+  'thornswood-stall.js': "thornswoodStall.setData({ open: true, id: 'whiterun-6b0b6', place: 'Whiterun', free: false, mine: true, keeperHere: true, officer: false, lines: [], max: 24, said: '', pack: [{ base: '13982', mark: 'aa', count: 2, what: 'Iron Sword' }], found: [{ base: '13983', name: 'Leek' }], lapseDays: 14 })",
   // The door into a dungeon (#8088): the server's view, with open, opens it.
   'thornswood-dungeon.js': "thornswoodDungeon.setData({ open: true, name: 'Bleak Falls Barrow', tier: 2, tierWord: 'Tier 2', of: 4, enemies: 'Its enemies have a quarter more health and hit a tenth harder.', chests: 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.', inside: '2 other people are inside now, 1 of them from your party.', people: 2, party: 1, note: '' })",
   // The fishing panel: a catch, with its two buttons.
@@ -119,19 +116,40 @@ const OPEN = {
   // The carcass panel (#9215): a step under way, its bar half full.
   'thornswood-carcass.js': "thornswoodCarcass.setData({ open: true, name: 'Sabre Cat', note: 'You field dress the Sabre Cat.', steps: [{ step: 'dress', label: 'Field dress', parts: [], done: true, empty: false, can: false }, { step: 'skin', label: 'Skin', parts: ['Sabre Cat Pelt'], done: false, empty: false, can: false, busy: true, ms: 2000, of: 4000 }, { step: 'harvest', label: 'Harvest', parts: ['Sabre Cat Tooth', 'Eye of Sabre Cat'], done: false, empty: false, can: false }, { step: 'butcher', label: 'Butcher', parts: [], done: false, empty: true, can: false }] })",
   // A stray in its den (#8109).
+  // The board in a group's hall (#9838).
+  'thornswood-hallboard.js': "thornswoodHallBoard.setData({ notes: [{ title: 'Hives', text: 'The north hives are full.', name: 'Aela', at: 1793016151000 }] })",
   'thornswood-pet.js': "thornswoodPet.setData({ open: true, title: 'A stray dog', lines: ['A stray dog has made its den here. It watches you, wary but not hostile.'], meets: [{ ok: true, text: 'You found it in tier 4 of Bleak Falls Barrow.' }, { ok: false, text: 'You carry 1 of the 3 pieces it wants.' }], note: '', buttons: [{ do: 'close', label: 'Leave' }, { do: 'tame', label: 'Tame', go: true, off: true }] })",
   // What a dungeon container or body holds (#8989).
   'thornswood-loot.js': "thornswoodLoot.setData({ open: true, title: 'Chest', rows: [{ id: 'g', desc: 'f:Skyrim.esm', name: 'Gold', count: 4 }, { id: 'i0', desc: '34cdd:Skyrim.esm', name: 'Bone meal', count: 2 }], note: '' })",
   'thornswood-afk.js': 'thornswoodAfk.ask(60)'
 };
+// Making a character, a step at a time, and every page of the Esc menu a person without staff rights has,
+// each over the files it stands on.
+const WHO = require('../../tests/fixtures/esc-character');
+const MENU = require('../../tests/fixtures/esc-menu').files;
+const show = (view) => 'thornswoodSkills.setData(null, { panel: ' + JSON.stringify(view) + ' });';
+const step = (n) => ";document.querySelectorAll('#ts-creation .side button')[" + n + "].click()";
+[0, 1, 2, 3, 4].forEach((n) => { OPEN['thornswood-creation.js step ' + n] = show(WHO.creating(Date.now())) + 'thornswoodCreation.open()' + step(n); });
+{
+  const view = WHO(Date.now()), m = require('../../tests/fixtures/esc-pages')();
+  m.show('identity', {});
+  const halves = 'var v=' + JSON.stringify({ party: view.party, members: view.members, journal: view.journal, events: view.events }) +
+    ';thornswoodParty.setData(v.party);thornswoodParty.setMembers(v.members);thornswoodJournal.setData({friends:v.party.friends});thornswoodJournal.setJournals(v.journal);thornswoodMenu.setEvents(v.events);';
+  m.tabs().forEach((t) => { OPEN['thornswood-menu.js ' + t] = show(view) + halves + "thornswoodMenu.open();thornswoodMenu.openTab('" + t + "')"; });
+}
+const UNDER = {
+  'thornswood-creation.js': ['thornswood-skills.js'].concat(MENU),
+  'thornswood-menu.js': ['thornswood-skills.js', 'thornswood-party.js', 'thornswood-journal.js', 'thornswood-help.js', 'thornswood-settings.js'].concat(MENU.filter((f) => f !== 'thornswood-menu.js'))
+};
 // Where each script is, for the page to read itself (tests/chrome-audio.js:
 // nothing read from disk goes over the DevTools socket, CodeQL alert 334).
-const sources = { bridge: C.fileUrl(path.join(UI, 'thornswood-bridge.js')), theme: C.fileUrl(path.join(UI, 'thornswood-theme.js')), panels: {} };
+const sources = { bridge: C.fileUrl(path.join(UI, 'thornswood-bridge.js')), theme: C.fileUrl(path.join(UI, 'thornswood-theme.js')), kit: C.fileUrl(path.join(UI, 'thornswood-kit.js')), panels: {}, under: {} };
+for (const f of Object.keys(UNDER)) { sources.under[f] = UNDER[f].map((u) => C.fileUrl(path.join(UI, u))); }
 for (const k of Object.keys(OPEN)) { const f = k.split(' ')[0]; sources.panels[f] = C.fileUrl(path.join(UI, f)); }
 
 function expression() {
   return C.readText + ';\n(' + (async function (AT, OPEN) {
-    var S = { bridge: readText(AT.bridge), theme: readText(AT.theme), panels: {} };
+    var S = { bridge: readText(AT.bridge), theme: readText(AT.theme), kit: readText(AT.kit), panels: {} };
     Object.keys(AT.panels).forEach(function (f) { S.panels[f] = readText(AT.panels[f]); });
     function frame() {
       return new Promise(function (ok) {
@@ -164,6 +182,8 @@ function expression() {
         win.THORNSWOOD = {};
         win.eval(S.bridge);
         win.eval(S.theme);
+        win.eval(S.kit);
+        (AT.under[keys[k].split(' ')[0]] || []).forEach(function (u) { win.eval(readText(u)); });
         win.eval(S.panels[keys[k].split(' ')[0]]);
         win.eval(OPEN[keys[k]]);
         await tick(win);
@@ -192,6 +212,10 @@ function expression() {
             op *= Number(s.opacity);
             var bg = rgba(s.backgroundColor);
             if (bg && bg[3] > 0) { chain.push(bg); }
+            // A window drawn as a gradient: its lightest end, where light words read worst.
+            var ends = (s.backgroundImage.match(/rgba?\([^)]*\)/g) || []).map(rgba).sort(function (x, y) { return lum(y) - lum(x); });
+            if (ends.some(function (c) { return c[3] < 0.8; })) { ends = []; }
+            if (ends.length && s.backgroundSize === 'auto') { chain.push(ends[0]); }
           }
           if (!shown) { continue; }
           var worst = 99;

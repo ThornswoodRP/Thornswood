@@ -280,9 +280,10 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// The main menu, the notice board's meshes and the mods' menus with no
-        /// gold values, which Thornswood makes from the person's own game
-        /// (MadeFromGame, #2827, #3113): missing or not the bytes it makes.
+        /// The main menu, the notice board's meshes, the mods' menus with no
+        /// gold values and the weapons' models with a left-hand belt loop,
+        /// which Thornswood makes from the person's own game
+        /// (MadeFromGame, #2827, #3113, #9742): missing or not the bytes it makes.
         /// Made here without writing, so the line says whether Fix can make
         /// them or which of the game's or the mods' files stops it.
         /// </summary>

@@ -16,11 +16,16 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 ## Contents
 
 - [The door asks first](#the-door-asks-first)
+- [Active and resting](#active-and-resting)
 - [A pick of tiers](#a-pick-of-tiers)
 - [Three tier 1 runs](#three-tier-1-runs)
 - [How many go in](#how-many-go-in)
 - [How a place is found](#how-a-place-is-found)
 - [What opens](#what-opens)
+- [Champions of a tier 5 place](#champions-of-a-tier-5-place)
+- [Ten Legends at a time](#ten-legends-at-a-time)
+- [A faction's Legend](#a-factions-legend)
+- [The lore timeline](#the-lore-timeline)
 - [Spell tomes](#spell-tomes)
 - [Dungeon exclusive](#dungeon-exclusive)
 - [One of a kind](#one-of-a-kind)
@@ -53,6 +58,31 @@ the same thing. The enemies there have that tier too:
 | 4 | twice | about a third more |
 | 5 | two and a half times | half again |
 
+## Active and resting
+
+A dungeon is active for a while, then rests as a plain cave (Patrick,
+20 December 2026, #9570). While it is active it has its enemies and its
+chests pay, and the door asks first. While it rests there is nobody in
+it to fight and its chests are empty. Its ore and plants are there as
+always, and its door opens like any other door, with no panel.
+
+- A dungeon stays active for an hour. The hour only counts down while
+  nobody is inside, so it never runs out on the people in it. Each
+  dungeon starts at its own point of the hour, so they do not all rest
+  at once.
+- It rests at once when it is cleared: every enemy in it is dead and its
+  end chest has paid.
+- When people leave without clearing it, it rests five minutes after the
+  last one leaves.
+- It rests for half an hour. Then, once nobody is inside, it is active
+  again: its enemies are back where they stood, and its chests are full,
+  ready to pay again.
+
+All of a place's rooms rest together, its tier copies too. A dungeon an
+admin built and turned on keeps its own cooldown. The hour, the half
+hour and the five minutes are staff settings, "rest" in
+game/data/dungeon-tiers.json.
+
 ## A pick of tiers
 
 Some places offer more than one tier (#8100, #8101). Patrick settled on
@@ -62,7 +92,8 @@ The places, the tiers each offers and its doors in are in
 `game/data/dungeon-tiers.json`. The first ten Patrick approved offer
 tiers 1 and 2; Geirmund's Hall, Kilkreath Ruins and Bleak Falls Barrow
 also offer tier 3, and Bleak Falls Barrow tier 4. Labyrinthian and
-Ysgramor's Tomb are tier 5 only.
+Ysgramor's Tomb are tier 5 only, and Kolbjorn Barrow on Solstheim is
+tier 4 only (#9928).
 
 At one of their doors the panel shows a button for each tier the place
 offers, the lowest first and picked. The picked tier's enemies and chests
@@ -119,10 +150,10 @@ a quest stay as they are.
 The boss of the end chest's room is the tier's own: a draugr lord at
 tier 2 in a barrow, and a bandit leader at tiers 3 and 4. Where Skyrim's
 named boss is not in the game (Sigdis in Geirmund's Hall, Mikrul in
-Folgunthur, the warlock of Harmugstahl), a boss of the same kind stands
-in its place, and Ysgramor's Tomb, whose boss only a quest switched on,
-has a draugr lord. Malkoran, whom Skyrim never marks as Kilkreath's boss,
-is its boss in tiers 2 and 3. The end chest of every tier with a boss has a
+Folgunthur, the warlock of Harmugstahl, the dragon priest of Kolbjorn
+Barrow), a boss of the same kind stands in its place, and Ysgramor's Tomb,
+whose boss only a quest switched on, has a draugr lord. Malkoran, whom
+Skyrim never marks as Kilkreath's boss, is its boss in tiers 2 and 3. The end chest of every tier with a boss has a
 lock that rises with the tier: Novice at tier 2, Apprentice at tier 3, Adept
 at tier 4 and Expert at tier 5, so bring a lockpick. At tier 1 the end chest
 opens with no lockpick, as the template has it. The door's panel says all
@@ -247,7 +278,9 @@ chest keeps the 100 to 250 gold tier 5 had before.
   5, is steel, orcish, dwarven, elven, glass or ebony weapons and armour.
   The gear is the same in every theme, so a barrow's end chest holds an
   iron weapon, as the designer's table says.
-- A tier 5 end chest rolls the burial piece a second time.
+- Spell tomes and burial pieces come from the end chest, never from an
+  urn or an ordinary chest (#8613). The tables keep the equipment for the
+  final chest. A tier 5 end chest rolls the burial piece a second time.
 
 | Tier | Rest | Tome | Exclusive | Tomes |
 | --- | --- | --- | --- | --- |
@@ -257,9 +290,9 @@ chest keeps the 100 to 250 gold tier 5 had before.
 | 4 | 90 minutes | 13 in 100 | 22 in 100 | novice or master |
 | 5 | 120 minutes | 20 in 100 | 30 in 100 | novice or master, half each |
 
-Every container rolls for a tome and a dungeon exclusive at its tier's
-chances, and every end chest awards a dungeon exclusive if its rolls
-produce neither, which already gives tier 4 more than the designer's 1
+Only the end chest rolls for a tome and a dungeon exclusive, at its
+tier's chances, and it awards a dungeon exclusive if its rolls produce
+neither, which already gives tier 4 more than the designer's 1
 in 5 chance of a rare piece. An end chest uses the dungeon's own rest
 timer, just like every other chest there.
 
@@ -280,6 +313,18 @@ common supplies. Higher tiers keep those and add silver, better gems,
 more of the healing ingredients, and, at the top, ebony and a grand
 soul gem. The richer goods are the rarer ones. No chest below the end
 chest holds weapons or armour.
+
+These are the numbers a server starts with. An admin changes them on
+Staff, World, Themes and loot: each tier's three piles (gold and how many
+things) and its end chest's chances of a spell tome and a rare piece, what each theme
+below gives, and which theme a place has. A new theme starts with the
+common goods. The next chest that is opened pays by it, and the door
+panel says it. The end chest's gear, the tome or rare piece it always
+holds, and what each kind of body carries are rules and are not on the
+page. What is set is kept in
+`private/dungeon-loot-set.json`, with the most gold a chest was ever set
+to, so a pile reserved before a tier was cut is still good. If the file
+cannot be read, the rewards stop and the page says so.
 
 The pile is themed by the place. Every chest keeps the common supplies,
 the soul gems, and the food and ingredients, so tier 1 still pays plenty
@@ -318,9 +363,110 @@ magicka, purple mountain flower for stamina, snowberries for fire and
 glowing mushroom for shock. Decided by Patrick on 26 October 2026
 (#3470).
 
+## Champions of a tier 5 place
+
+A tier 5 place is cleared once (Patrick, 6 December 2026: "Once a tier 5
+dungeon is completed by a group, the location is cleared", and its
+rewards "make adventurers into legends with champion's titles,
+reputation"). It is cleared when nothing that fights is left standing in
+its tier 5 rooms: every enemy and every animal kept there, its boss among
+them. The death of the last of those is the clear; a death of anything
+else there is not. Everybody standing in those rooms at that moment, on their feet or
+down, becomes its champion:
+
+- the title Champion of the place, for example Champion of Labyrinthian;
+- 1 renown, the reputation, for each tier 5 place they cleared.
+
+Both are the character's. The look prompt and Near you on P show the
+titles and the renown under the name, to a stranger too: the name stays
+Stranger until you are friends, but the fame is known. Each champion is
+told at the clear. The place stays cleared after that, and a later run
+there makes nobody a champion. The server keeps which places are cleared
+and when, and names nobody in that record.
+
+## Ten Legends at a time
+
+The tier 5 places are the Legends. Patrick, 6 December 2026: "There are
+only ever like 10 active tier 5 dungeons in the world", and once one is
+cleared, "Another tier 5 dungeon opens up." The Legends stand in a line,
+the order `game/data/dungeon-tiers.json` lists them. Ten are open at once.
+When one is cleared, the first in the line that never opened opens in its
+place. A Legend that opened stays open until it is cleared, so a place
+added to the table later waits its turn.
+
+- **Open.** Its door offers tier 5 as any other tier.
+- **Waiting.** Its door says its way in is sealed, and has no Enter. A
+  death there clears nothing.
+- **Cleared.** It stays cleared, a restart too. Nothing that fights
+  stands up again in its tier 5 rooms, and a chest there that paid after
+  the clear does not fill again, so its champions still find what it
+  held, once. Its door still lets people in, and says when it was
+  cleared.
+
+When a Legend is cleared or opens, everybody in the world is told.
+
+The line today (page card q-8112-legend-line): Labyrinthian, Ysgramor's
+Tomb, Snow Veil Sanctum, Raldbthar, Mzinchaleft, Dead Men's Respite,
+Dimhollow Crypt, Nightcaller Temple, and the two Legends of the factions
+below are the ten open; Morvunskar, Hob's Fall Cave and Korvanjund wait.
+Most places in the line are a Legend only: the door offers tier 5 and no
+lower tier. Where the dungeon designer also gave a place lower tiers
+(Labyrinthian, Dead Men's Respite, Dimhollow Crypt and Dustman's Cairn),
+both stay (Patrick, 23 Dec 2026, on the page). The designer's tiers are
+open to everybody, and the Legend is a tier 5 copy of the place. Clearing
+it clears that copy for good, and the lower tiers go on as before. The
+rumours at the guild traders tell of no Legend that waits or was cleared.
+
+## A faction's Legend
+
+Patrick's design: some Legends are only for certain factions, and "the
+winner takes it as base". A row in `game/data/dungeon-tiers.json` names
+them under factions, by each one's member role in Discord: Volkihar Ruins
+for the Volkihar Clan or the Dawnguard, and Dustman's Cairn for the
+Companions or the Silver Hand (page card q-8110-faction-legends).
+
+- **Who goes in.** Only somebody whose account holds the member, Officer
+  or Leader role of one of its factions. Anybody else finds the door shut
+  and is told who may go in. The site reads the roles and sends them with
+  the list of who may play.
+- **Who wins.** At the clear, the faction with the most of its people
+  among the champions takes the place. A tie gives it to nobody. The
+  timeline says which faction took it.
+- **The base.** Each room of the place becomes the faction's claim, held
+  the way any claim is held (see [Property](property.md)): held by the
+  character of the account with the faction's Leader role, and when the
+  role moves to another account, that account's character takes the
+  holding over when they open its door. Everybody in the faction passes
+  its locked doors, and anybody of the faction going in keeps it. There
+  is no deed, since the base goes with the Leader role. It is not the
+  Leader's own one property. It lapses like any claim when nobody of the
+  faction goes in for two weeks.
+- **Nobody else claims it.** No person claims a room of a faction's
+  Legend. Once it is cleared and nobody holds it, after a tie or a lapse,
+  a Leader of one of its factions claims it at the door, for the faction.
+- **A base in a tier copy.** Dustman's Cairn's Legend is its tier 5 copy,
+  so its base is that copy, and the cairn's one door stays open to
+  everybody for tiers 1 to 3. The lock key at that door acts on the base:
+  a Leader claims it there, and its people lock and unlock it there. The
+  copy has no door of its own, so the server keeps the base's lock with
+  its claim, and the door asks it before tier 5 lets anybody in. While it
+  is locked, only the faction's people and somebody with its key go in.
+  There is no door lock to pick. Opening the cairn's door keeps the base
+  for the faction, as going in at a base's door does.
+
+## The lore timeline
+
+Patrick: "Whatever happens in these dungeons is added to the lore
+timeline." Every Legend that opens and every one that is cleared is a line
+on the timeline, dated by the game's calendar (the 7th of Evening Star,
+4E 205), with how many cleared it and never who. The world page on the
+site shows it under Legends of the age, newest first. The game server
+keeps it in `private/legends.json` with the cleared and opened places, and
+writes it for the site into its data folder as `lore-timeline.json`.
+
 ## Spell tomes
 
-Dungeon chests and enemies can drop spell tomes from Tier 3 onward.
+End chests and enemies can drop spell tomes from Tier 3 onward.
 The drop pool includes novice and master tomes, Odin's as well as the
 base game's (issue 9612). Apprentice, adept and expert tomes come from
 other sources.
@@ -350,7 +496,8 @@ company keeps its own goods the same way, from its own source. See
 - Ancient Nord Bow, Ancient Nord Helmet, Ancient Nord Armor, Ancient Nord Boots, Ancient Nord Gauntlets, from tier 3
 - Ancient Nord Greatsword, Ancient Nord Battleaxe, Black Soul Gem, from tier 4
 
-One of them, when the exclusive roll hits. The world puts nothing
+An end chest gives one of them when its exclusive roll hits, or when it
+gave no tome. The world puts nothing
 in a container of its own. Ordinary iron, steel, and the
 rest of the gear list above are created by the chest, and the burial
 set is created only from this list.

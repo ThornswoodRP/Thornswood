@@ -1,6 +1,6 @@
 /*
   What staff-people.ts sends each page under Staff, People and World, Notice
-  boards, made up: test-staff-people-browser.js draws the pages from it. A
+  boards and Themes and loot, made up: test-staff-people-browser.js draws the pages from it. A
   function, so it runs inside the browser too.
 */
 module.exports = function (now) {
@@ -62,6 +62,21 @@ module.exports = function (now) {
     boards: function (pick) { return {stand: 'Whiterun, Wind District', hold: pick.hold || '', rows: [
       {hold: 'whiterun', where: 'Whiterun', near: 'Plains District', moved: now - 7 * DAY, posts: 2}, {hold: 'riften', where: 'Riften', near: 'Riften', moved: 0, posts: 0}],
       wall: pick.hold === 'whiterun' ? [{n: 2, at: now - H, name: 'Imani Saadia', pid: 2077, kind: 'Job', title: 'Firewood wanted', text: 'Twenty logs to Belethor.', taken: ''},
-        {n: 1, at: now - DAY, name: 'The Court of Whiterun', pid: 0, kind: 'Notice', title: 'The gate shuts at dusk', text: 'By order.', taken: ''}] : []}; }
+        {n: 1, at: now - DAY, name: 'The Court of Whiterun', pid: 0, kind: 'Notice', title: 'The gate shuts at dusk', text: 'By order.', taken: ''}] : []}; },
+    loot: function (pick) {
+      function pile(a, b, c, d) { return {gold: [a, b], items: [c, d]}; }
+      function tier(urn, chest, end, tome, rare, gear, changed) { return {urn: urn, chest: chest, end: end, tome: tome, rare: rare, gear: gear, tomes: tome > 0, changed: !!changed}; }
+      if (pick.view !== 'themes') return {tiers: {
+        1: tier(pile(1, 2, 1, 2), pile(2, 5, 1, 3), pile(5, 10, 1, 2), 0, 0.05, 'low'), 2: tier(pile(2, 3, 1, 2), pile(3, 6, 2, 3), pile(10, 20, 1, 2), 0, 0.09, 'low'),
+        3: tier(pile(4, 6, 1, 2), pile(5, 10, 3, 5), pile(20, 40, 2, 3), 0.08, 0.14, 'low'), 4: tier(pile(4, 10, 1, 3), pile(10, 20, 4, 6), pile(60, 120, 2, 3), 0.13, 0.22, 'medium', true),
+        5: tier(pile(6, 15, 2, 3), pile(20, 40, 5, 7), pile(100, 250, 3, 4), 0.2, 0.3, 'high')}};
+      var goods = [['ore', 'iron ore', 1], ['ing', 'iron ingot', 1], ['ring', 'silver ring', 1], ['gar', 'garnet', 2], ['salt', 'void salts', 3], ['eb', 'ebony sword', 4]].map(function (g) { return {desc: g[0], name: g[1], tier: g[2], gear: false}; });
+      var rooms = [{cell: 'a', name: 'Ansilvund', tier: 2, theme: 'barrow'}, {cell: 'b', name: 'Bleak Falls Barrow', tier: 1, theme: 'barrow'}, {cell: 'c', name: 'Redoran\u2019s Retreat', tier: 1, theme: 'bandit'}];
+      var find = String(pick.find || '').toLowerCase();
+      return {goods: goods, common: ['bone meal', 'torch', 'lockpick'], more: 0,
+        themes: [{key: 'general', name: 'Mixed', added: false, changed: false, places: 0, goods: ['ore', 'ing', 'gar']}, {key: 'barrow', name: 'Draugr barrow', added: false, changed: true, places: 2, goods: ['ring', 'gar', 'salt']},
+          {key: 'bandit', name: 'Bandit hold', added: false, changed: false, places: 1, goods: ['ore', 'ing', 'gar', 'eb']}, {key: 'giantcamp', name: 'Giant camp', added: true, changed: true, places: 0, goods: []}],
+        rooms: rooms.filter(function (r) { return pick.theme ? r.theme === pick.theme : find && r.name.toLowerCase().indexOf(find) >= 0; })};
+    }
   };
 };

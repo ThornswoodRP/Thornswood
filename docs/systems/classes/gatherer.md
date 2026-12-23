@@ -77,6 +77,15 @@ The beehive this server placed (`dbf8b3:Thornswood-Content.esp`) is
 the farmer's, the same as a world beehive on the harvest list. See
 [Farmer](farmer.md). A press from a gatherer does not take the comb.
 
+## The Sleeping Tree's sap
+
+The spigot the giants tapped into the Sleeping Tree, at Sleeping Tree
+Camp, gives Sleeping Tree Sap to an expert gatherer (Patrick, 22
+December 2026, issue 9760). Press E on it. A lower gatherer is told the
+rank. Like a hunter's rack, it waits by its rank once it is tapped, an
+hour at expert, for every gatherer, and a higher rank takes more at a
+time. Five Apotheus pieces ask for the sap.
+
 ## Torchbugs
 
 Only a Gatherer can catch a torchbug. Other classes leave the insect intact

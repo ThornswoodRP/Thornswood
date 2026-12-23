@@ -24,21 +24,42 @@ in the layouts read off the box's dumps on 22 Dec 2026:
       names every clip it can play and the variable;
   A6  each clip named has its length and hit and stop times in seconds of
       play: the animation's length less its crops, over its speed;
-  A7  a behaviour file where an event found more than one clip is dumped
-      whole, and one where every event found one is not;
-  A8  a data folder with no animation data says NONE and exits 0.
+  A7  each attack event's first swing, for each weapon a server NPC can
+      hold: a creature's alike for every hand, the people's picked by
+      iRightHandType, both forms of a swing, at the weapon's speed, and not
+      an arm layer nor the combo's follow-up; no whole dumps;
+  A8  a data folder with no animation data says NONE and exits 0;
+  A9  attack_timings.swing: hit frames within a frame agree, others do not,
+      nor a mix of speeds or a speed bound to anything but the weapon's;
+  A10 scripts/dev/Build-AttackTimings.py writes the table the engine reads,
+      a project keyed by its file under meshes, a row per hand or one for
+      any, and the clips and the untimed hands in game/data;
+  A11 and says, for each race, the attacks the engine would swing (a bash
+      with a bow) that have no row, and a graph with no project;
+  A12 with no animation data it stops and writes nothing.
+  A13 it stops, naming the race, when an NPC the server keeps is of a race
+      the engine would never swing for (a graph not in the animation data,
+      or none of its attacks timed) with the graph for a kept NPC's sex, and
+      when the population is missing or names no race or sex;
+  A14 a project's behaviour files are every file it lists but its character
+      files, whatever their folder is called;
+  A15 the attacks the engine swings: left ones unarmed and not with a weapon
+      in the right hand, rotating ones always, never a power attack.
 
 Read only, apart from its own temporary folder.
 """
 
 import importlib.util
+import json
 import os
+import struct
 import subprocess
 import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LISTER = os.path.join(ROOT, 'scripts', 'dev', 'List-AttackAnimations.py')
+BUILDER = os.path.join(ROOT, 'scripts', 'dev', 'Build-AttackTimings.py')
 passed = failed = 0
 
 
@@ -223,6 +244,123 @@ with tempfile.TemporaryDirectory() as tmp:
     code, out, err = run(empty)
     yes('A8 no animation data says NONE and exits 0', code == 0 and any(l.startswith('NONE ') for l in out))
 
+    # The table builder, over the same archives and a load order whose
+    # Skyrim.esm has two races.
+    def sub(tag, body):
+        return tag + struct.pack('<H', len(body)) + body
+
+    def z(text):
+        return text.encode('latin-1') + bytes(1)
+
+    def record(tag, fid, subs):
+        body = b''.join(subs)
+        return tag + struct.pack('<IIIII', len(body), 0, fid, 0, 0) + body
+
+    def plugin(groups=b''):
+        return record(b'TES4', 0, [sub(b'HEDR', struct.pack('<fII', 1.7, 0, 0x800))]) + groups
+
+    def attack(event, flags):
+        return [sub(b'ATKD', struct.pack('<fIfI', 1.0, 0, 0.0, flags) + bytes(28)), sub(b'ATKE', z(event))]
+
+    races = [
+        record(b'RACE', 0x13746, [sub(b'EDID', z('NordRace')), sub(b'MNAM', b''), sub(b'MODL', z('Actors\\Character\\Character Assets\\skeleton.nif')),
+                                   sub(b'NAM3', b''), sub(b'MNAM', b''), sub(b'MODL', z('Actors\\Character\\DefaultMale.hkx')),
+                                   sub(b'FNAM', b''), sub(b'MODL', z('Actors\\Character\\DefaultFemale.hkx')), sub(b'NAM4', b'')]
+               + attack('attackStart', 0) + attack('bashStart', 0x02) + attack('attackPowerStartForward', 0x04)),
+        record(b'RACE', 0x131f8, [sub(b'EDID', z('FrostbiteSpiderRace')), sub(b'NAM3', b''), sub(b'MNAM', b''),
+                                   sub(b'MODL', z('Actors\\FrostbiteSpider\\FrostbiteSpiderProject.hkx')), sub(b'NAM4', b'')]
+               + attack('attackStart_Bite1', 0) + attack('attackStart_Bite2', 0)),
+    ]
+    body = b''.join(races)
+    group = b'GRUP' + struct.pack('<I', len(body) + 24) + b'RACE' + struct.pack('<iII', 0, 0, 0) + body
+    for master in ['Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm']:
+        with open(os.path.join(data, master), 'wb') as fh:
+            fh.write(plugin(group if master == 'Skyrim.esm' else b''))
+    plugins_txt = os.path.join(tmp, 'plugins.txt')
+    with open(plugins_txt, 'w') as fh:
+        fh.write('')
+    tables = os.path.join(tmp, 'tables')
+    os.makedirs(tables)
+    out_json = os.path.join(tmp, 'attack-timings.json')
+
+    def population(name, npcs):
+        path = os.path.join(tmp, name)
+        with open(path, 'w') as fh:
+            json.dump({'npcs': npcs}, fh)
+        return path
+
+    # The spiders are kept; the Nord is not, and its female graph has no project.
+    kept = population('kept.json', [{'race': '131f8:Skyrim.esm', 'female': False, 'keep': True},
+                                    {'race': '13746:Skyrim.esm', 'female': True, 'keep': False}])
+    r = subprocess.run([sys.executable, BUILDER, '--data', data, '--plugins', plugins_txt, '--out', out_json,
+                        '--tables', tables, '--population', kept], capture_output=True, text=True)
+    yes('A10 the builder ran and exited 0 (%s)' % (r.stdout + r.stderr).strip()[-400:], r.returncode == 0)
+    table, built = {}, {}
+    if r.returncode == 0:
+        with open(os.path.join(tables, 'ATTACK_TIMINGS.json')) as fh:
+            table = json.load(fh)
+        with open(out_json) as fh:
+            built = json.load(fh)
+    spider_rows = table.get('actors\\frostbitespider\\frostbitespiderproject.hkx', {})
+    yes('A10 a project is keyed by its file under meshes, as a race names it, and a creature\'s event has one row for any hand (%s)'
+        % sorted(table), spider_rows.get('attackStart_Bite1') ==
+        {'any': {'length': 1.1667, 'hits': [0.6333], 'speed': 'clip'}})
+    people = table.get('actors\\character\\defaultmale.hkx', {}).get('attackStart', {})
+    yes('A10 the people\'s attackStart has a row for each hand that swings, at the weapon\'s speed where it plays so (%s)'
+        % people, people == {'fists': {'length': 1.0333, 'hits': [0.5333], 'speed': 'clip'},
+                             'sword': {'length': 1.3, 'hits': [0.3667], 'speed': 'weapon'}})
+    yes('A10 the clips of each row and the hands with no swing are in the data file',
+        built.get('projects', {}).get('actors\\character\\defaultmale.hkx', {}).get('clips', {}).get('attackStart', {})
+        .get('sword') == ['1HM_AttackRight', '1HM_WalkAttackRight'] and
+        built['projects']['actors\\character\\defaultmale.hkx']['untimed']['attackStart'].get('dagger')
+        == 'no clip with a blow among nothing')
+    yes('A10 the data file names the table by its path in the repository, never the folder it was built in (%s)'
+        % built.get('table'), built.get('table') == os.path.relpath(os.path.join(tables, 'ATTACK_TIMINGS.json'), ROOT)
+        .replace(os.sep, '/'))
+    gaps = built.get('racesUntimed', {})
+    nord = gaps.get('NordRace', [])
+    yes('A11 a race whose every swing is timed has no gaps (%s)' % sorted(gaps), 'FrostbiteSpiderRace' not in gaps)
+    yes('A11 the people swing attackStart, and with a dagger it has no row',
+        {'graph': 'actors\\character\\defaultmale.hkx', 'hand': 'dagger', 'event': 'attackStart',
+         'why': 'no swing of attackStart with dagger'} in nord and
+        not any(g['hand'] in ('fists', 'sword') and g['graph'].endswith('defaultmale.hkx') for g in nord))
+    yes('A11 with a bow the engine swings the race\'s bash, not a power bash nor attackStart',
+        any(g['hand'] == 'bow' and g['event'] == 'bashStart' for g in nord) and
+        not any(g['hand'] == 'bow' and g['event'] != 'bashStart' for g in nord))
+    yes('A11 a graph the animation data has no project for is said so; the skeleton before NAM3 is no graph',
+        any(g['graph'] == 'actors\\character\\defaultfemale.hkx' and g['why'].startswith('no project') for g in nord)
+        and not any('skeleton' in g['graph'] for g in nord))
+    r = subprocess.run([sys.executable, BUILDER, '--data', empty, '--plugins', plugins_txt, '--out', out_json,
+                        '--tables', tables, '--population', kept], capture_output=True, text=True)
+    yes('A12 with no animation data the builder stops and writes nothing',
+        r.returncode == 1 and 'STOP. no attack is timed' in r.stdout)
+
+    def stops(population_file):
+        os.remove(os.path.join(tables, 'ATTACK_TIMINGS.json')) if os.path.isfile(os.path.join(tables, 'ATTACK_TIMINGS.json')) else None
+        r = subprocess.run([sys.executable, BUILDER, '--data', data, '--plugins', plugins_txt, '--out', out_json,
+                            '--tables', tables, '--population', population_file], capture_output=True, text=True)
+        return r.returncode == 1 and not os.path.isfile(os.path.join(tables, 'ATTACK_TIMINGS.json')), r.stdout
+
+    stopped, said = stops(population('nord-men.json', [{'race': '131f8:Skyrim.esm', 'female': False, 'keep': True},
+                                                        {'race': '13746:Skyrim.esm', 'female': False, 'keep': True}]))
+    yes('A13 kept men of a race whose female graph has no project do not stop it: they swing with the male graph (%s)'
+        % said.strip().splitlines()[-1:], not stopped and 'would never swing' not in said)
+    stopped, said = stops(population('nord.json', [{'race': '131f8:Skyrim.esm', 'female': True, 'keep': True},
+                                                    {'race': '13746:Skyrim.esm', 'female': True, 'keep': True}]))
+    yes('A13 a kept woman of a race whose female graph is not in the animation data stops the build, naming it (%s)'
+        % said.strip().splitlines()[-1:], stopped and 'STOP. 1 race(s) of kept NPCs would never swing: NordRace (female) '
+        '(its graph actors\\character\\defaultfemale.hkx is not in the animation data)' in said)
+    yes('A13 a female creature of a race that names no female graph swings with the male one',
+        'FrostbiteSpiderRace' not in said)
+    stopped, said = stops(population('unknown.json', [{'race': '999:Skyrim.esm', 'female': False, 'keep': True}]))
+    yes('A13 a kept NPC of a race the load order does not have stops it too', stopped and 'no race 999:Skyrim.esm' in said)
+    stopped, said = stops(population('old.json', [{'keep': True}]))
+    yes('A13 a population written before it named races stops it', stopped and 'names no race or sex' in said)
+    stopped, said = stops(population('no-sex.json', [{'race': '131f8:Skyrim.esm', 'keep': True}]))
+    yes('A13 a population written before it named the sex stops it', stopped and 'names no race or sex' in said)
+    stopped, said = stops(os.path.join(tmp, 'none.json'))
+    yes('A13 with no population it stops', stopped and 'STOP. no NPC population' in said)
+
 AT = module('attack_timings8986', 'scripts', 'dev', 'attack_timings.py')
 
 
@@ -244,6 +382,40 @@ yes('A9 one form at the weapon\'s speed and one at its own is no timing',
 yes('A9 a speed bound to anything but the weapon\'s is no timing',
     AT.swing([('A', 'fWerewolfAttackSpeed')], CLIPS) == 'played at fWerewolfAttackSpeed')
 yes('A9 no clip with a blow', AT.swing([('L', None)], CLIPS) == 'no clip with a blow among L')
+
+
+class Graph:
+    events = ['attackStart_Bite', 'MoveStart']
+
+    def transitions(self, event):
+        return [1] if event == 'attackStart_Bite' else []
+
+
+class Wolf:
+    asked = []
+
+    def behaviour(self, f):
+        self.asked.append(f)
+        return Graph()
+
+
+wolf = Wolf()
+got = AT.attack_events(wolf, ['Characters\\WolfCharacter.hkx', 'Character Assets\\skeleton.hkx',
+                              'Behaviors Wolf\\WolfBehavior.hkx'])
+yes('A14 a project whose behaviours sit in a folder of another name (the wolf\'s "Behaviors Wolf") has its attacks read (%s)'
+    % got, got == {'attackstart_bite': 'attackStart_Bite'} and wolf.asked == ['Behaviors Wolf\\WolfBehavior.hkx'])
+
+BUILD = module('build_attack_timings8986', 'scripts', 'dev', 'Build-AttackTimings.py')
+flame = [('attackStart_R1', 0x08), ('attackStart_L1', 0x08), ('attackStart_PowerAttackForward1', 0x08 | 0x04)]
+yes('A15 an unarmed creature whose every attack is flagged left (the flame atronach) swings them (%s)'
+    % BUILD.picks(flame, 'fists'), BUILD.picks(flame, 'fists') == ['attackStart_R1', 'attackStart_L1'])
+spider = [('AttackStart_RightState', 0x10), ('AttackStart_LeftStab', 0x10), ('AttackStart_Spin', 0x14)]
+yes('A15 rotating attacks are standard (the dwarven spider); a rotating power attack is not',
+    BUILD.picks(spider, 'fists') == ['AttackStart_RightState', 'AttackStart_LeftStab'])
+nord = [('attackStartLeftHand', 0x08), ('attackStartDualWield', 0), ('attackStart_MC_1HMRight', 0)]
+yes('A15 with a weapon in the right hand a left attack is not swung, a dual wield one is (%s)'
+    % BUILD.picks(nord, 'sword'), BUILD.picks(nord, 'sword') == ['attackStart_MC_1HMRight'] and
+    BUILD.picks(nord, 'staff') == ['attackStartDualWield', 'attackStart_MC_1HMRight'])
 
 print('')
 print('%d passed, %d failed' % (passed, failed))

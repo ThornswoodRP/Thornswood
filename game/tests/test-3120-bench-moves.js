@@ -27,6 +27,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const read = (p) => fs.readFileSync(path.join(REPO, p), 'utf8').split(CR).join('').replace(/^﻿/, '');
@@ -165,10 +166,10 @@ const MOVED = {
     from: '88105:Skyrim.esm', to: '1234:Update.esm', inputs: [['f:Skyrim.esm', 1], ['800e4:Skyrim.esm', 1]] }
 };
 const ctx = {
-  mp: {
+  mp: standInEngine({
     getDescFromId: descOf,
     get: function (id, key) { return key === 'baseDesc' ? (id === FORGE ? 'forgebase:Skyrim.esm' : id === LOOM ? 'loombase:Update.esm' : null) : undefined; }
-  },
+  }),
   JSON: JSON, Object: Object, Array: Array, String: String, Number: Number,
   BENCH_BY_BASE: { 'forgebase:Skyrim.esm': '88105:Skyrim.esm', 'loombase:Update.esm': '1234:Update.esm' },
   RECIPES_MOVED_IN_GAME: MOVED,

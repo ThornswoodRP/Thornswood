@@ -625,9 +625,9 @@
   function feeRulesView(pid){
     var policy=g.__thornswoodStaffPermissions;
     if(!(policy?policy.allows(pid,'rules','admin'):roleLevel(pid)<=ROLE_HIERARCHY.admin))return null;
-    var rides=g.__thornswoodCarriages, property=g.__thornswoodProperty;
+    var rides=g.__thornswoodCarriages, property=g.__thornswoodProperty, courts=g.__thornswoodCourts;
     if(!rides||!rides.fareRuleRows||!property||!property.boardRuleRows)return null;
-    return {fares:rides.fareRuleRows(pid),boards:property.boardRuleRows(pid)};
+    return {fares:rides.fareRuleRows(pid),boards:property.boardRuleRows(pid),taxes:courts?courts.limits():null};
   }
   function viewFor(pid, said, ok) {
     var tabs = tabsFor(pid);
@@ -640,8 +640,6 @@
     if(combatRules)tabs=tabs.concat([{key:'combat-rules',label:'Combat rules',ready:true,via:'combatRules'}]);
     var feeRules=feeRulesView(pid);
     if(feeRules)tabs=tabs.concat([{key:'fee-rules',label:'Fares and fees',ready:true,via:'fees'}]);
-    var restart=g.__thornswoodStaffRestart&&g.__thornswoodStaffRestart.view(pid);
-    if(restart)tabs=tabs.concat([{key:'staff-restart',label:'Restart',ready:true,via:'restart'}]);
     if(rolesPage&&policy.realm()==='dev'){rolesPage.canCopy=true;rolesPage.copy=copyRequests[pid]||null;}
     if(rolesPage)tabs=tabs.concat([{key:'roles',label:'Roles',ready:true,via:'roles'}]);
     if(health)tabs=tabs.concat([{key:'server-health',label:'Server health',ready:true,via:'health'}]);
@@ -651,7 +649,7 @@
     return {
       at: shownAt, session: state.session, revision: state.revision, error: state.error, changed: state.changed,
       tabs: tabs.map(function (t) { return { key: t.key, label: t.label, ready: !!t.ready, needs: t.needs || '', via: t.via || '' }; }),
-      pages: pages, roles:rolesPage, playerBase:playerBase, combatRules:combatRules, feeRules:feeRules, restart:restart, health:health, said: said || '', ok: ok !== false
+      pages: pages, roles:rolesPage, playerBase:playerBase, combatRules:combatRules, feeRules:feeRules, health:health, said: said || '', ok: ok !== false
     };
   }
   function show(actorId, pid, said, ok) {
@@ -732,6 +730,7 @@
       try{change=JSON.parse(decodeURIComponent(words[1]||''));}catch(e){change=null;}
       if(words.length===2&&Array.isArray(change)){
         if(change[0]==='fare'&&change.length===5)result=g.__thornswoodCarriages.setFareRule(pid,change[1],change[2],change[3],change[4]);
+        if(change[0]==='taxes'&&change.length===3&&allowed.taxes)result=g.__thornswoodCourts.setLimits(change[1],change[2]);
         if(change[0]==='board'&&change.length===7)result=g.__thornswoodProperty.setBoardRule(pid,...change.slice(1));
       }
       if(result){
@@ -739,13 +738,6 @@
         try{if(staff&&staff.record)staff.record('settings',pid,me,0,'','Fare and fee rule: '+JSON.stringify(change),0,{tab:'fee-rules'});}catch(e){mlog('could not audit fee rule:',e);}
         show(actorId,pid,'Saved.',true);showStaff(actorId);
       }else show(actorId,pid,'Fee or shares invalid, or settings changed. Review and try again.',false);
-      return true;
-    }
-    if(verb==='restartdev') {
-      var api=g.__thornswoodStaffRestart,result;
-      try {result=api?api.queue(pid,actorId,cmd,Number(words[1]),decodeURIComponent(String(words[2]||''))):{ok:false,why:'Restart access unavailable.'};}
-      catch(e){mlog('restart request failed',e);result={ok:false,why:'Invalid restart request.'};}
-      show(actorId,pid,result.ok?'Request queued. Awaiting box receipt.':result.why,result.ok);
       return true;
     }
     if(verb==='rolecopy') {

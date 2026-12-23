@@ -39,9 +39,8 @@ longer comes only from loot (#4646).
 
 ## What you are handed
 
-The half places 1 in Precision (+2 critical chance). The game may
-ignore that number. The smith profession's Might and Burden still
-land. See [Skill tree](../../skill-tree.md).
+The half places 1 in Precision (+2 critical chance). The smith
+profession's Might and Burden still land. See [Skill tree](../../skill-tree.md).
 
 A Platewright can make novice Edgewright work as their sister half.
 

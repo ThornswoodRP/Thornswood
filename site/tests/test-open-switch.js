@@ -172,7 +172,8 @@ function standingWith(open, roleIds) {
   yes('home: no mode marker left in either', !/<!-- \/?(?:alpha|open) -->/.test(home.off + home.on));
   yes('the site serves home.html through the switch',
       /let html = forMode\(fs\.readFileSync\(path\.join\(PUBLIC, 'home\.html'\), 'utf8'\), cfg\.open\);/.test(src));
-  yes('and every written page', /return forMode\(fs\.readFileSync\(file, 'utf8'\), cfg\.open\);/.test(src));
+  // The world page carries the lore timeline (#8112), so the file is read into md first.
+  yes('and every written page', /md = fs\.readFileSync\(file, 'utf8'\);[\s\S]{0,200}return forMode\(md, cfg\.open\);/.test(src));
   // The Downloads page (site/lib/downloads.js, #4330) is drawn from the one
   // switch, and nothing in the page's own script says alpha or open by itself.
   const dlSrc = read('site/lib/downloads.js');

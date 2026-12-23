@@ -23,6 +23,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..', '..');
 const makePage = require('../../tests/fixtures/panel-page');
 const CR = String.fromCharCode(13);
@@ -79,6 +80,11 @@ const MINE_ENEMIES = {
 // #8107: a crypt whose one tier is 4, which needs 3 or more of a party going in together.
 const CRYPT = 'F1:Skyrim.esm';
 const DOOR_CRYPT = 'd7:Skyrim.esm';   // on the road, into the crypt
+// #9541: a chamber every tier of the mine shares, which only tier 3 reaches,
+// and its door back into the mine, which leads into tier 3's copy.
+const CHAMBER = 'C9:Skyrim.esm';
+const DOOR_CHAMBER_BACK = 'd8:Skyrim.esm';
+MINE_PLACE.waysOut = { [DOOR_CHAMBER_BACK]: { room: MINE, tier: 3, why: 'the way back from a chamber only tier 3 reaches' } };
 const REFS = {
   [DOOR_IN]: { id: 0xd1, cell: WORLD, pos: [100, 0, 0] },
   [DOOR_OUT]: { id: 0xd2, cell: TEMPLE, pos: [0, 0, 0] },
@@ -86,7 +92,8 @@ const REFS = {
   [DOOR_BACK]: { id: 0xd4, cell: BARROW, pos: [0, 0, 0] },
   [DOOR_HOUSE]: { id: 0xd5, cell: WORLD, pos: [3000, 0, 0] },
   [DOOR_MINE]: { id: 0xd6, cell: WORLD, pos: [-3000, 0, 0] },
-  [DOOR_CRYPT]: { id: 0xd7, cell: WORLD, pos: [6000, 0, 0] }
+  [DOOR_CRYPT]: { id: 0xd7, cell: WORLD, pos: [6000, 0, 0] },
+  [DOOR_CHAMBER_BACK]: { id: 0xd8, cell: CHAMBER, pos: [0, 0, 0] }
 };
 const ME = 0x14, FRIEND = 0x15, STRANGER = 0x16, OTHER = 0x17, PAL = 0x18;
 function world(extra) {
@@ -101,7 +108,7 @@ function world(extra) {
   for (const d of Object.keys(REFS)) { byId[REFS[d].id] = d; }
   const sets = [], calls = [], logs = [], props = {};
   const W = { actors: actors, sets: sets, calls: calls, logs: logs, props: props, onActivate: null, reads: 0, party: [100, 101] };
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function (name, o) { props[name] = o; },
     set: function (id, name, v) {
       sets.push({ id: id, name: name, v: v });
@@ -133,7 +140,7 @@ function world(extra) {
       calls[calls.length - 1].letThrough = answer === '';
       if (answer === '') { actors[actor].cell = door === REFS[DOOR_IN] ? TEMPLE : actors[actor].cell; }
     }
-  };
+  });
   const loot = {
     tierOf: function (desc) {
       return { 'a1:skyrim.esm': 2, 'b1:skyrim.esm': 2, 'e1:skyrim.esm': 1, '200000:thornswood-content.esp': 2,
@@ -156,7 +163,7 @@ function world(extra) {
     mp: mp, console: console, JSON: JSON, Object: Object, Number: Number, String: String, Math: Math, Date: Date,
     log: function () { logs.push(Array.prototype.slice.call(arguments).join(' ')); },
     BUILDING_BY_DOOR: { [DOOR_IN]: TEMPLE, [DOOR_OUT]: TEMPLE, [DOOR_DEEPER]: BARROW, [DOOR_BACK]: TEMPLE, [DOOR_HOUSE]: HOUSE,
-      [DOOR_MINE]: MINE, [DOOR_CRYPT]: CRYPT },
+      [DOOR_MINE]: MINE, [DOOR_CRYPT]: CRYPT, [DOOR_CHAMBER_BACK]: MINE },
     BUILDING_NAME: { [TEMPLE]: 'Bleak Falls Temple', [BARROW]: 'Bleak Falls Barrow', [HOUSE]: 'Riverwood Trader' }
   };
   box.globalThis = box;
@@ -214,6 +221,11 @@ if (block) {
   W.actors[0xff000001] = { profileId: -1, cell: WORLD, pos: [130, 0, 0] };
   yes('A15 nor an NPC going through', api.pressed(0xff000001, 0xd1, DOOR_IN) === '');
   delete W.actors[0xff000001];
+  W.actors[ME].cell = CHAMBER;
+  yes('A15a nor the way back from a chamber only one tier reaches, which leads into that tier\'s copy (#9541)',
+      api.pressed(ME, 0xd8, DOOR_CHAMBER_BACK) === '' && api.wayBackOf(DOOR_CHAMBER_BACK) === 3 &&
+      api.wayBackOf(DOOR_MINE) === 0);
+  W.actors[ME].cell = WORLD;
 
   // Enter.
   W.sets.length = 0;

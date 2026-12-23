@@ -24,6 +24,7 @@
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in game\tests\, the repository is two folders up
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const tables = require('../../tests/gamemode-tables.js');
@@ -98,7 +99,7 @@ function rig(opts) {
     { desc: 'hall:Y.esp', pos: [0, 0, 0], rot: [0, 0, 0] },
     BYDOOR, NAME, CODE, DATA, Object.assign({}, LOOT, opts.globals || {}),
     function (desc) { return opts.noDoors ? 0 : idFor(desc); },
-    {
+    standInEngine({
       get: function (id, key) {
         if (key === 'pos') { return [10, 20, 30]; }
         // The door's own cell: the building itself for an inside door, a
@@ -137,7 +138,7 @@ function rig(opts) {
         return { record: { type: 'REFR', fields: [{ type: 'XTEL', data: new Uint8Array(v.buffer) }] },
                  toGlobalRecordId: function (x) { return x; } };
       }
-    },
+    }),
     function () { }, Object, String);
 }
 
@@ -341,7 +342,7 @@ if (api && NAME && BYDOOR) {
   const vm = require('vm');
   const a = src.indexOf('// ==== thornswood carriages ====');
   const b = src.indexOf('// ==== end thornswood carriages ====');
-  const box = { mp: { get() { return undefined; } }, console: { log() { } }, Date: Date };
+  const box = { mp: standInEngine({ get() { return undefined; } }), console: { log() { } }, Date: Date };
   box.globalThis = box;
   let C = null;
   try { if (a >= 0 && b > a) { vm.runInNewContext(src.slice(a, b), box); C = box.__thornswoodCarriages; } } catch (e) { C = null; }

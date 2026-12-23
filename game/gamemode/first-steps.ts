@@ -214,7 +214,17 @@
     if (cook) {
       steps.push({ key: 'back', name: 'Back to the Cook', done: false, text: 'Go back to the Cook at ' + at + ' and tell them.' });
     }
-    return { town: townName, steps: steps };
+    return { town: townName, steps: steps, cook: cook ? cookSpot(cook) : null };
+  }
+
+  /* Where the Cook is standing, for the mark on the map, or null when the server cannot say. */
+  function cookSpot(cook) {
+    try {
+      var at = mp.get(Number(mp.getIdFromDesc(cook.ref)) >>> 0, 'locationalData');
+      if (!at || !Array.isArray(at.pos)) { return null; }
+      return { cell: String(at.cellOrWorldDesc), position: at.pos,
+               map: g.__thornswoodMapLocation ? g.__thornswoodMapLocation(String(at.cellOrWorldDesc), at.pos) : null };
+    } catch (e) { return null; }
   }
 
   /* The arrival, once: the record begins here and nowhere else. */

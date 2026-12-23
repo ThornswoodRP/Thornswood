@@ -71,6 +71,11 @@
        Deployment to Main a success (closing) or to Dev (-Dev, its Release as
        -Build), from a checkout with main's whole history, with issues and
        actions write for the closes and the board read, and on nothing else.
+   16. the box's deploy agent (tools\DeployAgent) is the only code here that
+       posts a status on a Deployment (#9864): close-shipped.yml starts on the
+       newest success and the script reads the newest status as the box's
+       receipt, so a second writer (a real game run did, on 22 Dec) starts a
+       close the box never confirmed and makes the script refuse the build.
 
   It never reaches GitHub. Files under its own temp folder only.
 #>
@@ -518,5 +523,25 @@ Yes '12 Main closes what the Deployment''s commit carries' ($wf -match "-eq 'Mai
 Yes '12 Dev writes its Dev test tasks, the Release''s tag as -Build' ($wf -match '& \$close -Commit \$env:COMMIT -GitHubRepo \$env:GITHUB_REPOSITORY -Dev -Build \$tag -NoPause')
 Yes '12 the commit is the Deployment''s own sha, and its exit is the job''s' ($wf -match 'COMMIT: \$\{\{ github\.event\.deployment\.sha \}\}' -and $wf -match 'exit \$LASTEXITCODE')
 Yes '12 docs\WORKFLOWS.md lists it' (([IO.File]::ReadAllText((Join-Path $Repo 'docs\WORKFLOWS.md'))) -match '\[close-shipped\.yml\]')
+
+# ---- 16: the box is the only writer of a Deployment's status (#9864) -------
+$writers = New-Object System.Collections.Generic.List[string]
+$tracked = @(& git -C $Repo ls-files -- '*.ps1' '*.psm1' '*.py' '*.yml' '*.yaml' '*.js' '*.ts' '*.cs' '*.sh')
+Yes ('16 git lists the repository''s code ({0} files)' -f $tracked.Count) ($LASTEXITCODE -eq 0 -and $tracked.Count -gt 100)
+foreach ($rel in $tracked) {
+    # Harnesses stand in for GitHub and name the route on purpose.
+    if ($rel -match '(^|/)tests?/|\.Tests/|(^|/)test-[^/]*$') { continue }
+    $full = Join-Path $Repo $rel
+    if (-not (Test-Path -LiteralPath $full)) { continue }
+    $n = 0
+    foreach ($line in [IO.File]::ReadAllLines($full)) {
+        $n++
+        if ($line -match 'deployments/[^\s]*/statuses' -and $line -match 'POST|--input|-f state|-F state') { $writers.Add(('{0}:{1}' -f $rel, $n)) }
+    }
+}
+$box = @($writers | Where-Object { $_ -like 'tools/DeployAgent/*' })
+$others = @($writers | Where-Object { $_ -notlike 'tools/DeployAgent/*' })
+Yes '16 the box''s deploy agent posts a Deployment''s status' ($box.Count -ge 1)
+Yes ('16 nothing else here posts one{0}' -f $(if ($others.Count) { ': ' + ($others -join ', ') } else { '' })) ($others.Count -eq 0)
 
 Done

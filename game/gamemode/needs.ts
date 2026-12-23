@@ -644,7 +644,7 @@
       scripts\dev\Build-WellTable.py, has where they go). Since #1382 that is
       the well bucket, ThornswoodActivatorWellBucket, which the content
       plugin stands beside each well scripts\dev\Build-StationSites.py finds
-      a clear spot at (game\data\station-sites.json, kind well: 18 of the
+      a clear spot at (game\data\station-sites.json, kind well: 17 of the
       30, and why each other one is left out).
       Once somebody fills at a well, that well is done for THEM for one
       in-game day. The game clock runs twenty times real time, so a day is
@@ -3113,6 +3113,58 @@
   }
 
   /*
+    YOU, BODY IN THE ESC MENU: each need with its word, what it costs right now
+    and what fills it, and what else is on them. The costs and the fills are
+    read off the tables the meters use, so the page cannot say another number.
+  */
+  var BAND_WORDS = {
+    food: { fine: 'Fed', weary: 'Hungry', bad: 'Starving', spent: 'Famished' },
+    drink: { fine: 'Quenched', weary: 'Thirsty', bad: 'Parched', spent: 'Dry' },
+    rest: { fine: 'Rested', weary: 'Tired', bad: 'Exhausted', spent: 'Spent' }
+  };
+  var COLD_WORDS = { fine: 'Comfortable', weary: 'Chilly', bad: 'Cold', spent: 'Freezing' };
+  var HOT_WORDS = { fine: 'Comfortable', weary: 'Warm', bad: 'Hot', spent: 'Burning' };
+  function fills() {
+    var F = NEEDS.foodGroup, W = NEEDS.waterSource, R = NEEDS.recover, M = NEEDS.mealHelp, D = NEEDS.drinkWarm, H = g.__thornswoodHurt;
+    var sick = (H && H.EXPOSED) || {};
+    function chance(kind, why, words) { return why && sick[kind] && sick[kind][why] ? ', ' + Math.round(sick[kind][why] * 100) + '% ' + words : ''; }
+    function water(row) { return '+' + row.thirst + chance('fouled', row.fouled, 'fouled'); }
+    function hour(n) { return '+' + n + ' an hour'; }
+    return {
+      food: [['Cooked meal', '+' + F.cooked.food], ['Soup', '+' + F.soup.food + ', thirst +' + F.soup.drink], ['Feast', '+' + F.feast.food],
+        ['Bread, cheese, ingredients', '+' + F.prepared.food], ['Raw', '+' + F.raw.food + chance('food', F.raw.sick, 'food sickness')]],
+      drink: [['A well, melted ice, boiled water', water(W.well)], ['A river', water(W.river)], ['Standing water', water(W.standing)], ['The sea', water(W.sea)],
+        ['Ale', '+' + NEEDS.ale.drink + ', rest ' + NEEDS.ale.rest], ['A potion', '+' + NEEDS.potion.def]],
+      rest: [['Your own bed', hour(R.bed)], ['A bed you are allowed in', hour(R.inn)], ['An inn or temple bed', hour(R.common)],
+        ['A seat by a fire', hour(R.campfire)], ['A bard playing nearby', hour(NEEDS.bard)]],
+      temp: [['A fire at your feet', '+' + NEEDS.fire.at], ['A hot meal', '+' + M.warm + ' for ' + M.minutes + ' min'], ['Tea', '+' + D.tea + ' for ' + D.teaMinutes + ' min'],
+        ['Ale', '+' + D.ale + ' for ' + D.aleMinutes + ' min'], ['Running or working', '+' + NEEDS.activity.run]]
+    };
+  }
+  function page(actorId) {
+    var n = settle(actorId), now = Date.now(), t = tempBand(n.temp), full = fills(), on = [], needs = {};
+    ['food', 'drink', 'rest'].forEach(function (k) {
+      var band = bandOf(n[k]);
+      needs[k] = { value: n[k], word: BAND_WORDS[k][band], band: band, costs: SURVIVAL_PAUSED ? {} : COST[k][band], fills: full[k] };
+    });
+    needs.temp = { value: n.temp, word: (t.cold ? COLD_WORDS : HOT_WORDS)[t.name], band: t.name, costs: TEMP_COST[t.cold ? 'cold' : 'hot'][t.name], fills: full.temp };
+    function lasts(name, until, gives, does) { if (Number(until) > now) { on.push({ name: name, until: Number(until), gives: gives, does: does || '' }); } }
+    lasts('Ale', n.aleHelpUntil, { attackDamageMult: NEEDS.ale.help });
+    lasts(n.mealHelp === 'warm' ? 'Warm meal' : 'Good meal', n.mealHelp === 'guard' ? 0 : n.mealHelpUntil,
+      n.mealHelp === 'stamina' ? { staminaRateMult: NEEDS.mealHelp.stamina * helpStrength(n) } : {},
+      n.mealHelp === 'warm' ? 'Warmer by ' + NEEDS.mealHelp.warm * helpStrength(n) : '');
+    lasts('Burnt meal', n.burntUntil, { staminaRateMult: NEEDS.cookQuality.burnt.stamina });
+    lasts('Hangover', n.hangoverUntil, NEEDS.ale.hangover);
+    lasts('Withdrawal', n.withdrawalUntil, NEEDS.drug.withdrawal.cost);
+    lasts('Stimulant', n.drugUntil, {}, 'Rest does not drain');
+    lasts('Tea', n.teaUntil, {}, 'Rest drains at half');
+    var wet = wetness(n);
+    if (wet) { on.push({ name: 'Wet', does: 'Clothes keep less heat', until: wetNow(n) ? 0 : n.wetFrom + NEEDS.wetMinutes * 60000 }); }
+    if (stormy(n)) { on.push({ name: 'Storm', gives: { speedMult: -NEEDS.weather.storm } }); }
+    return { survivalPaused: SURVIVAL_PAUSED, needs: needs, on: on };
+  }
+
+  /*
     THE FOUR BARS AS ONE LINE OF TEXT (#2267), the answer to /needs and
     /need.
 
@@ -4542,22 +4594,24 @@
         left. Those are what show if TrueHUD's widget is ever off.
 
       So the bars are one strip of four in the band below all of that: the
-      stage's y 698 to 718, from x 10 to 550, which is clear of every bar
+      stage's y 698 to 719, from x 10 to 570, which is clear of every bar
       either mod draws and of the charge meter. And every size is in the
       HUD's own pixels, --ts, which is the screen's height over 720 or its
       width over 1280, whichever is smaller (that is what kShowAll does), so
       the strip keeps the same place against the bars at 1280x720, 1080p,
       1440p, 4K, 16:10 and ultrawide. The row's words stay (Hunger, Thirst,
-      Rest, Temp), smaller: 10 of the HUD's pixels, 15px at 1080p and 20px at
-      1440p. tests\test-hud.js works the strip out at each of those screens
+      Rest, Temp) at 12 of the HUD's pixels, the approved drawing's size and
+      never under 12 on a screen, 18px at 1080p and 24px at 1440p. The drawing
+      is 640 wide, which would run under the charge meter, so the gaps and the
+      room for each reading are what those words take and no more. tests\test-hud.js works the strip out at each of those screens
       against the measured bars.
     */
     var HUD_PX = 'min(0.078125vw,0.1388889vh)';
     var CSS = '--ts:' + HUD_PX + ';' +
-              'position:fixed;left:calc(50vw - 630 * var(--ts));bottom:calc(50vh - 358 * var(--ts));' +
-              'width:calc(540 * var(--ts));height:calc(20 * var(--ts));box-sizing:border-box;' +
+              'position:fixed;left:calc(50vw - 630 * var(--ts));bottom:calc(50vh - 359 * var(--ts));' +
+              'width:calc(560 * var(--ts));height:calc(21 * var(--ts));box-sizing:border-box;' +
               'display:flex;align-items:center;white-space:nowrap;z-index:2147483500;' +
-              'pointer-events:none;font-family:Georgia,serif;font-size:calc(10 * var(--ts));' +
+              'pointer-events:none;font-family:Georgia,serif;font-size:calc(12 * var(--ts));' +
               'line-height:1;color:#efe4cc;' +
               'background:rgba(12,10,8,.62);border:calc(1 * var(--ts)) solid rgba(0,0,0,.65);' +
               'border-radius:calc(4 * var(--ts));padding:0 calc(2 * var(--ts));' +
@@ -4658,7 +4712,7 @@
       '    var hangover = Number(v.hangoverUntil) > Date.now();',
       '    var withdrawal = Number(v.withdrawalUntil) > Date.now();',
       '    var paused = !!v.survivalPaused;',
-      '    var sig = (paused ? "paused" : food + "|" + drink + "|" + rest) + "|" + temp + "|" + (drunk ? "d" : "") + (high ? "h" : "") + (hangover ? "a" : "") + (withdrawal ? "w" : "");',
+      '    var sig = (paused ? "paused|" : "") + food + "|" + drink + "|" + rest + "|" + (paused ? "" : temp) + "|" + (drunk ? "d" : "") + (high ? "h" : "") + (hangover ? "a" : "") + (withdrawal ? "w" : "");',
       '    if (st.thornswoodHud === sig) { return; }',
       '    st.thornswoodHud = sig;',
       '',
@@ -4696,8 +4750,8 @@
       */
       // A size in the HUD's own pixels; see the note over CSS.
       '    function u(n) { return "calc(" + n + " * var(--ts))"; }',
-      // Each word's own width, so the strip is 540 of the HUD's pixels every time.
-      '    var LABEL_W = { food: 34, drink: 30, rest: 22, temp: 26 };',
+      // Each word's own width, so the strip is 560 of the HUD's pixels every time.
+      '    var LABEL_W = { food: 42, drink: 34, rest: 25, temp: 32 };',
       '    function row(kind, label, fill, col, readout) {',
       '      var pct = Math.max(0, Math.min(100, Math.round(fill)));',
       '      var svg = \'<svg viewBox="0 0 20 20" fill="none" \' +',
@@ -4712,9 +4766,9 @@
       '        \'background:\' + col + \'"></span></span>\';',
       // Wide enough for the longest readout there is, "Freezing 100", so the
       // strip does not change width every time the weather does.
-      '      var num = \'<span style="display:inline-block;flex:none;width:\' + u(kind === "temp" ? 70 : 28) + \';margin-left:\' + u(4) + \';\' +',
-      '        \'color:\' + col + \';font-variant-numeric:tabular-nums">\' + readout + \'</span>\';',
-      '      return \'<div style="display:flex;align-items:center;flex:none;margin:0 \' + u(4.5) + \'">\' +',
+      '      var num = \'<span style="display:inline-block;flex:none;width:\' + u(kind === "temp" ? 72 : 32) + \';margin-left:\' + u(4) + \';\' +',
+      '        \'color:\' + col + \';font-variant-numeric:tabular-nums">\' + (paused ? "\u2014" : readout) + \'</span>\';',
+      '      return \'<div style="display:flex;align-items:center;flex:none;margin:0 \' + u(2.5) + \'">\' +',
       '             svg + name + track + num + \'</div>\';',
       '    }',
       '',
@@ -4761,11 +4815,17 @@
       '      return "Burning";',
       '    }',
       '',
-      '    var html = paused ? \'<span style="margin:0 12px;color:#d9cfb4">Survival paused</span>\' : row("food", "Hunger", food, tone(food, "#d8b43a"), food + "%") +',
+      '    var html = row("food", "Hunger", food, tone(food, "#d8b43a"), food + "%") +',
       '               row("drink", "Thirst", drink, tone(drink, "#4fa8e0"), drink + "%") +',
       '               row("rest", "Rest", rest, tone(rest, "#8fb85e"), rest + "%");',
-      '    html += row("temp", "Temp", temp, tempTone(temp),',
-      '                   tempWord(temp) + " " + temp);',
+      /*
+        PAUSED, the approved drawing's: the three rows stay where they were,
+        gray and with no reading, and the word stands where Temp does.
+      */
+      '    html = paused',
+      '      ? \'<div style="display:flex;align-items:center;filter:grayscale(1);opacity:.8">\' + html + \'</div>\' +',
+      '        \'<div style="margin:0 \' + u(6) + \';color:#e9d19b;letter-spacing:.08em">Paused</div>\'',
+      '      : html + row("temp", "Temp", temp, tempTone(temp), tempWord(temp) + " " + temp);',
       '',
       /*
         DRUNK AND HIGH, AN ICON EACH, ONLY WHILE IT APPLIES (#3143).
@@ -4779,7 +4839,7 @@
 
         A tankard for drunk and a four point star for high, in their own
         small panel sitting on the strip's left end. It has to sit there:
-        the strip's 540 pixels are all used by the four rows (S3d), and the
+        the strip's 560 pixels are all used by the four rows (S3d), and the
         corner above the strip's left end, x 10 to 49 and y 679 to 697 of
         the HUD's pixels with both icons up, is left of TrueHUD's magicka
         bar (from x 64.5) and below SkyHUD's (to y 640), so it covers none
@@ -4790,14 +4850,14 @@
       '    var MARK = {',
       '      drunk: "M5 7h8v8.6a1.6 1.6 0 0 1-1.6 1.6H6.6A1.6 1.6 0 0 1 5 15.6z M13 9h1.8a1.8 1.8 0 0 1 1.8 1.8v1.6a1.8 1.8 0 0 1-1.8 1.8H13 M4.8 7c-.3-1.7 1.1-3 2.6-2.6.7-1.3 2.8-1.5 3.6-.3 1.4-.4 2.7.7 2.4 2.9",',
       '      high: "M10 2.6l1.8 5.6 5.6 1.8-5.6 1.8L10 17.4l-1.8-5.6L2.6 10l5.6-1.8z",',
-      '      hangover: "M4 8c0-3 3-5 6-5s6 2 6 5-2 4-4 6l-1 3 M8 17h2 M5 11h2 M13 11h2",',
-      '      withdrawal: "M2 11h4l2-6 3 10 2-5h5",',
+      '      hangover: "M10 3.2a6.8 6.8 0 1 0 0 13.6 M10 3.2a6.8 6.8 0 0 1 0 13.6 M6.6 8.4h.01 M13.4 8.4h.01 M6.8 13.6q3.2-2.4 6.4 0 M3 2.6l2.4 2.4",',
+      '      withdrawal: "M4 10h3l1.6-4 2.8 8 1.6-4H16 M3 16.4h14",',
       '    };',
       '    var marks = [];',
       '    if (drunk) { marks.push(["drunk", "#e3b04b"]); }',
       '    if (high) { marks.push(["high", "#c58cf0"]); }',
-      '    if (hangover) { marks.push(["hangover", "#e0645a"]); }',
-      '    if (withdrawal) { marks.push(["withdrawal", "#7fc7e8"]); }',
+      '    if (hangover) { marks.push(["hangover", "#c9b27a"]); }',
+      '    if (withdrawal) { marks.push(["withdrawal", "#d07a8a"]); }',
       '    if (marks.length) {',
       '      var icons = "";',
       '      for (var m = 0; m < marks.length; m++) {',
@@ -5206,7 +5266,7 @@
     hungOver: hungOver, soberUp: soberUp, clearIntoxication: clearIntoxication,
     ignoresNeeds: ignoresNeeds, godmodeChanged: godmodeChanged, refreshEffects: pushEffects,
     // What logging out now would do, in the Body page's words (#2246).
-    awayWords: awayWords
+    awayWords: awayWords, page: page, bandCosts: function (meter, band) { return (meter === 'cold' ? TEMP_COST.cold : COST[meter])[band]; }
   };
 
   if (SURVIVAL_PAUSED) {

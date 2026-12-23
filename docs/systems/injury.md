@@ -143,7 +143,11 @@ the H line and Treat are offered for it too.
 
 Your own wounds are tended from the inventory: while you have one
 somebody could tend, a line at the bottom names H, and H opens a panel
-of your wounds with a button for each treatment you can give.
+of your wounds and illnesses with each treatment beside them. A row says
+how the wound stands, the chance of wound fever while that is still to
+come, and the time left to heal, counting down. A treatment that would do
+nothing says why in a few words. The panel follows the wounds while it is
+open, somebody else's too.
 Somebody else's are tended from the look prompt: Treat, on
 X, opens the same panel for them, within about 4 metres. Torn cloth and
 setting a bone take no item. A bandage, a splint, a poultice or a
@@ -191,7 +195,9 @@ somebody else's bandage from the same panel, a healing spell landing on
 them, or a healing potion they drink, bought or brewed at a lab (#6407),
 stands them up as well, at 25%, or what they have if that is more. Their
 own panel opens when they go down, with the time left and Give up, and
-shuts when they are up; H in the
+shuts when they are up; with it shut, the screen says DOWN with the time
+left, who holds the clock, and the treat key, X, which gives up on a
+second press inside four seconds; H in the
 inventory opens it again. A blow on somebody down does not kill them and
 opens no wound, and nobody bleeds while down. After 1 minute, or at Give
 up, the death goes through, and the wake is the temple's with the breaks

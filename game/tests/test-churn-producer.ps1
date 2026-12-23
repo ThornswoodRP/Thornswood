@@ -125,8 +125,13 @@ Yes 'a chicken nest gives the farmer Chicken''s Egg at novice' (
 $hive = @($res.Rows | Where-Object { $_.Fn -eq 'hive' })
 Yes 'a placed hive gives the farmer Honeycomb at novice' (
     $hive.Count -eq 1 -and $hive[0].Key -eq 'honeycomb' -and $hive[0].Who -eq 'farmer' -and $hive[0].At -eq 0)
-Yes 'and nothing but those six verbs is read' (
-    @($res.Rows | Where-Object { @('mineSalt', 'chopWood', 'churn', 'milk', 'collectEgg', 'hive') -notcontains $_.Fn }).Count -eq 0)
+# FISHING_CATCHES since #9902: a Fisher of any rank lands the catch game's fish.
+$fish = @($res.Rows | Where-Object { $_.Fn -eq 'FISHING_CATCHES' })
+Yes 'the catch game gives a Fisher its fourteen fish at novice' (
+    $fish.Count -eq 14 -and @($fish | Where-Object { $_.Who -ne 'fisher' -or $_.At -ne 0 }).Count -eq 0 -and
+    @($fish | Where-Object { $_.Desc -eq '8a2:ccBGSSSE001-Fish.esm' }).Count -eq 1)
+Yes 'and nothing but those six verbs and the catch game is read' (
+    @($res.Rows | Where-Object { @('mineSalt', 'chopWood', 'churn', 'milk', 'collectEgg', 'hive', 'FISHING_CATCHES') -notcontains $_.Fn }).Count -eq 0)
 
 # The parts it reads are the ones the content chain says it does, so a change
 # to any other part leaves the box's tables current, and it reads off them

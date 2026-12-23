@@ -224,6 +224,8 @@ function rig(opts) {
   const prelude =
     'const chooseAtMenu = true;\n' +
     'let menuPhase = 0;\n' +
+    // Your own name over your head (#9832) follows the claims.
+    'let OWN_NAME = true;\n' +
     // Every move of the phase, and what it tells the client (#4616).
     require('../../tests/fixtures/menu-phase.js') +
     'let menuAt = 0;\n' +

@@ -67,6 +67,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const crypto = require('crypto');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO = path.join(__dirname, '..', '..');
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(REPO, 'game', 'gamemode.js'), 'utf8')).split(String.fromCharCode(13)).join('');
@@ -387,7 +388,7 @@ function start(dir, opt) {
   opt = opt || {};
   const logged = [];
   const W = worlds[dir];
-  const mp = {
+  const mp = standInEngine({
     // The engine's pack entry converter (#6245): this fake keeps no load order.
     ...require('../../tests/fixtures/pack-ids-engine'),
     makeProperty: function () { },
@@ -416,11 +417,12 @@ function start(dir, opt) {
     writeFileWhole: function (file, text) { fs.writeFileSync(file + '.whole', text); fs.renameSync(file + '.whole', file); },
     getUserByActor: function () { return -1; }, kick: function () { }, place: function () { return 0; },
     destroyActor: function () { }
-  };
+  });
   const tstart = gm.indexOf('    farming: {');
   const tend = gm.indexOf('\n    }', tstart);
   const farmingTuning = eval('({' + gm.slice(tstart, tend + 6) + '})').farming;
   const box = {
+    standInEngine: standInEngine,
     console: { log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); } },
     require: require, mp: mp, Buffer: Buffer, MERCHANT_TRADING: require('../quest-transactions'),
     setInterval: function () { return 1; }, clearInterval: function () { },
@@ -488,13 +490,13 @@ const MERCHANT_START = '(function () {' +
   // of them never reaches the copy of the trader after it (#9884).
   "  var refs = ['7:Skyrim.esm', '6:Skyrim.esm', '9:Skyrim.esm', '8:Skyrim.esm'];" +
   "  var copies = globalThis.__thornswoodTestCopies = globalThis.__thornswoodTestCopies || {};" +
-  "  var api = { makeProperty: function () { }, getIdFromDesc: function (d) { return parseInt(d, 16); }," +
+  "  var api = standInEngine({ getIdFromDesc: function (d) { return parseInt(d, 16); }," +
   "    getNpcAIState: function () { return { isHuman: false }; }," +
   "    get: function (id, k) {" +
   "      if (globalThis.__thornswoodTestRefuse) { throw new Error(globalThis.__thornswoodTestRefuse); }" +
   "      if (id === 7 || id === 6) { throw new Error('Form with id 0x' + id.toString(16) + \" doesn't exist\"); }" +
   "      return k === 'baseDesc' ? 'a:Skyrim.esm' : copies[id]; }," +
-  "    set: function (id, k, v) { if (id === 7 || id === 6) { throw new Error('written to a trader who is not in the world'); } copies[id] = v; } };" +
+  "    set: function (id, k, v) { if (id === 7 || id === 6) { throw new Error('written to a trader who is not in the world'); } copies[id] = v; } });" +
   "  var merchants = createNpcMerchantPurses(api, { merchantHistory: refs.map(function (r) { return [r, 'a:Skyrim.esm']; })," +
   "    keep: refs.slice(2).map(function (r) { return [r, 'a:Skyrim.esm', null, null, null, null, 'trader']; }) }," +
   "    createPrivateMerchantLedger(require('fs'), require('path'), cfg, refs, null));" +
@@ -533,11 +535,11 @@ try {
   const L = run.logged.filter(function (l) { return /^release: /.test(l); });
 
   yes('R5 the list is read once and every part is let go at this start (' + L.length + ' lines)',
-      L.length === 14 && /a list of 2 profile\(s\) and 2 character\(s\) to let go$/.test(L[0]));
-  yes('R6 in the order the blocks load', ['farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'social', 'restraints', 'events', 'merchants'].every(function (p, i) {
+      L.length === 16 && /a list of 2 profile\(s\) and 2 character\(s\) to let go$/.test(L[0]));
+  yes('R6 in the order the blocks load', ['farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'office', 'courts', 'social', 'restraints', 'events', 'merchants'].every(function (p, i) {
     return new RegExp('^release: ' + p + ': ').test(L[i + 1]);
   }));
-  yes('R7 and then the list is gone, taken and all (#4920)', /every part is done, and the list is gone/.test(L[13]) &&
+  yes('R7 and then the list is gone, taken and all (#4920)', /every part is done, and the list is gone/.test(L[15]) &&
       !fs.existsSync(path.join(dir, 'private', 'deleted-characters.json')) &&
       !fs.existsSync(path.join(dir, 'private', 'deleted-characters.taken.json')));
 
@@ -545,7 +547,7 @@ try {
   const book = j(dir, 'staff-restraints.json');
   yes('Q1 their freeze and silence are let go, somebody else\'s stay',
       !book.frozen[P1] && !book.silenced[P2] && !!book.frozen[PY] && !!book.silenced[PY] && book.revision === 4);
-  yes('Q2 the log says counts: ' + (L[10] || '').replace('release: restraints: ', ''), L[10] === 'release: restraints: freezes 1, silences 1');
+  yes('Q2 the log says counts: ' + (L[12] || '').replace('release: restraints: ', ''), L[12] === 'release: restraints: freezes 1, silences 1');
 
   // ---- F
   const farm = j(dir, 'farm-claims.json');
@@ -668,7 +670,7 @@ try {
       JSON.stringify(copies[9]) === JSON.stringify(m9) && JSON.stringify(copies[8]) === JSON.stringify({ supply: { [MKEY_Y]: NOW } }) &&
       copies[7] === undefined && copies[6] === undefined);
   yes('M4 the ledger still verifies', ml.sha256 === checksum(ml));
-  yes('M5 the log says counts: ' + (L[12] || '').replace('release: merchants: ', ''), L[12] === 'release: merchants: merchants 2, supply 3, trades 1, copies 1');
+  yes('M5 the log says counts: ' + (L[14] || '').replace('release: merchants: ', ''), L[14] === 'release: merchants: merchants 2, supply 3, trades 1, copies 1');
 
   // Only the engine's own words for a form it does not hold pass a trader by.
   const dirR = path.join(scratch, 'refused');
@@ -677,7 +679,7 @@ try {
   const doneR = Object.keys(j(dirR, 'deleted-characters.taken.json').done);
   yes('M6 any other refusal still stops the traders\' part, which waits on the list with every other part done',
       refused.logged.some(function (l) { return /^release: merchants/.test(l) && /is not an Actor/.test(l); }) &&
-      doneR.length === 12 && doneR.indexOf('merchants') < 0);
+      doneR.length === 14 && doneR.indexOf('merchants') < 0);
 
   // ---- V (#3160)
   const st = j(dir, 'market-stalls.json').state;
@@ -720,8 +722,8 @@ try {
   yes('O3 the character who had them is written once, and one holding nothing of theirs, or a thing with no profile, not at all',
       worlds[dir].writes[AY + ' thornswoodSocial'] === 1 && !worlds[dir].writes[AZ + ' thornswoodSocial'] &&
       Object.keys(worlds[dir].writes).length === 1);
-  yes('O4 the log says counts: ' + (L[9] || '').replace('release: social: ', ''),
-      L[9] === 'release: social: characters 1, friends 1, muted 1, textOff 1, namesOff 1, shares 2');
+  yes('O4 the log says counts: ' + (L[11] || '').replace('release: social: ', ''),
+      L[11] === 'release: social: characters 1, friends 1, muted 1, textOff 1, namesOff 1, shares 2');
 
   // ---- L
   const all = run.logged.join('\n');
@@ -751,7 +753,7 @@ try {
       w1.logged.some(function (l) { return l === 'release: embassy could not write what it let go, so its part runs again on the next turn'; }) &&
       w1.logged.some(function (l) { return l === 'release: embassy did not let go at this start, so the list runs again on the next turn'; }));
   yes('W2 the list stays with every other part marked done',
-      JSON.stringify(Object.keys(list1.done).sort()) === JSON.stringify(['books', 'cargo', 'carts', 'dungeon', 'events', 'farms', 'merchants', 'property', 'restraints', 'saves', 'social', 'stalls']) &&
+      JSON.stringify(Object.keys(list1.done).sort()) === JSON.stringify(['books', 'cargo', 'carts', 'courts', 'dungeon', 'events', 'farms', 'merchants', 'office', 'property', 'restraints', 'saves', 'social', 'stalls']) &&
       JSON.stringify(list1.profiles) === JSON.stringify([P1, P2]));
   // A claim made by a listed profile after the first start is not a released one.
   const p2 = j(dir2, 'property.json');
@@ -936,7 +938,7 @@ try {
 
   // ============================================================ X: a wipe's list (#2668)
   const x = charactersOnly('wipe-list', { profiles: [], actors: [A1],
-    done: { saves: NOW, farms: NOW, property: NOW, embassy: NOW, dungeon: NOW, cargo: NOW, stalls: NOW, carts: NOW, books: NOW } });
+    done: { saves: NOW, farms: NOW, property: NOW, embassy: NOW, dungeon: NOW, cargo: NOW, stalls: NOW, carts: NOW, books: NOW, office: NOW, courts: NOW } });
   // Wipe-Saves.ps1 leaves restraints undone (#6845): its part runs and, with
   // no freeze or silence of the character's, writes nothing.
   // The social block's records are on the characters, in the world the wipe

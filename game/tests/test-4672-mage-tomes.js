@@ -32,6 +32,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { spawnSync } = require('child_process');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
@@ -214,7 +215,7 @@ yes('3 the rules and the craft gate are in the gamemode', !!RULES && GATE.every(
 if (!RULES || GATE.some(function (p) { return p === null; })) { done(); return; }
 const ctx = { JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, Math: Math, Date: Date,
               isFinite: isFinite, parseInt: parseInt, console: { log: function () { }, error: function () { } },
-              mp: { get: function () { }, set: function () { }, makeProperty: function () { } },
+              mp: standInEngine({ get: function () { }, set: function () { }, makeProperty: function () { } }),
               table: function (n) { return n === 'SPELL_IDS' ? JSON.parse(read('game/gamemode-tables/SPELL_IDS.json')) : {}; } };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
@@ -277,7 +278,7 @@ a = craftAnswer(4, row('ThornswoodRecipeTomeFlames'));
 yes('3 nobody with no profession writes one', a.refusal === 'no profession');
 
 // ----------------------------------------------------- 4. the makers list
-const waiting = JSON.parse(read('scripts/dev/Check-Makers.waiting.json'));
+const waiting = require('../../scripts/dev/Check-Makers.js').waitingList(path.join(__dirname, '..', '..'));
 yes('4 nothing on the makers waiting list waits on #4672 any more',
     waiting.items.every(function (e) { return e.issue !== '#4672'; }));
 function waits(desc) { return waiting.items.filter(function (e) { return e.desc === desc; })[0]; }

@@ -89,6 +89,7 @@ const SITES = {
                                        '/storage claim ff001234', '/storage lock ff001234', '/storage unlock ff001234'] },
   "'/repair'": { n: 1, kind: 'kept', lines: ['/repair'] },
   "'/treat'": { n: 1, kind: 'kept', lines: ['/treat'] },
+  "'/treat me giveup'": { n: 1, kind: 'kept', lines: ['/treat me giveup'] },
   // the preserving panel, from the friend key in the inventory (#3163)
   "'/preserve'": { n: 1, kind: 'kept', lines: ['/preserve'] },
   // furniture in a held building (#2679): the line asked for, the panel, a piece's keys

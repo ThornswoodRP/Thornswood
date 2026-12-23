@@ -22,6 +22,9 @@ What it prints, one JSON object a line:
   {"made": ..., "sha256": ..., "recipe": true|false}   with --made: the movie
       as the launcher makes it, and whether that is the file the launcher's
       recipe names. What follows is then read from it, not from the mod's.
+  {"wants": [...]}   with --made, when it is not: the recipe that makes it,
+      as lines of launcher/app/FromGameModMenus.cs. It holds what Thornswood
+      changes and nothing of the mod's; Build-ModMenus.py --take puts it there.
   {"names": [...]}                  without --names: every function there is
   {"function": "RaceMenu.SetSliders", "params": [...], "registers": {...},
    "from": n, "to": n}              then its actions, in order:
@@ -228,18 +231,20 @@ def every_function(menus, plain, what):
     return found
 
 
-def made_by_launcher(menus, archive, inner, plain):
+def made_by_launcher(menus, archive, inner, packed):
     """The movie as the launcher makes it, by the row of MENUS that names it."""
     rows = [m for m in menus.MENUS if m[2].lower() == os.path.basename(archive).lower() and
             m[3].lower() == inner.lower()]
     if not rows:
         raise MovieError('the launcher makes no menu from %s in %s' % (inner, os.path.basename(archive)))
-    edits, _ = rows[0][5](plain)
-    edits.sort()
-    edited = menus.apply(plain, edits)
-    sha = hashlib.sha256(menus.pack(edited)).hexdigest()
+    m = menus.make_from(packed, rows[0])
+    sha = hashlib.sha256(m['made']).hexdigest()
     with open(menus.RECIPE, encoding='utf-8') as f:
-        return edited, {'made': rows[0][4], 'sha256': sha, 'recipe': 'Sha256 = "%s"' % sha in f.read()}
+        known = 'Sha256 = "%s"' % sha in f.read()
+    lines = [{'made': m['path'], 'sha256': sha, 'recipe': known}]
+    if not known:
+        lines.append({'wants': menus.block(m)})
+    return menus.unpack(m['made'], m['path']), lines
 
 
 def say(o):
@@ -268,8 +273,9 @@ def main(argv=None):
         plain = menus.unpack(packed, what)
         say({'movie': what, 'bytes': len(plain), 'sha256': hashlib.sha256(packed).hexdigest()})
         if args.made:
-            plain, line = made_by_launcher(menus, args.file, inner, plain)
-            say(line)
+            plain, lines = made_by_launcher(menus, args.file, inner, packed)
+            for line in lines:
+                say(line)
         found = every_function(menus, plain, what)
         patterns = [p.strip() for p in args.names.split(',') if p.strip()]
         if not patterns:

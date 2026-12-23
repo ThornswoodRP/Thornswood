@@ -41,26 +41,34 @@ public sealed partial class AgentTests
     /// <summary>A version 1 recipe (last_recipe.py's format) whose plugin is
     /// "LAST" then the data of each plugin's one record, in order; and the
     /// plugin it makes.</summary>
-    static (byte[] recipe, byte[] made) Recipe(params (string name, byte[] bytes)[] plugins)
+    static (byte[] recipe, byte[] made) Recipe(params (string name, byte[] bytes)[] plugins) => RecipeWithText(null, plugins);
+
+    /// <summary>Recipe, with one string of a .strings table after the plugins'
+    /// data when text names one: the table's file name, its bytes, the
+    /// string's id and what it says.</summary>
+    static (byte[] recipe, byte[] made) RecipeWithText((string table, byte[] bytes, uint id, string says)? text, params (string name, byte[] bytes)[] plugins)
     {
         var made = new MemoryStream();
         made.Write(B("LAST"));
         foreach (var (_, b) in plugins) made.Write(b, 24, b.Length - 24);
+        if (text is { } said) made.Write(B(said.says));
         var m = made.ToArray();
         var w = new MemoryStream();
         w.Write(B("TSLR"));
         w.WriteByte(1);
         w.Write(BitConverter.GetBytes((uint)m.Length));
         w.Write(SHA256.HashData(m));
-        Varint(w, plugins.Length);
-        foreach (var (name, b) in plugins)
+        void Source(byte kind, string name, byte[] b)
         {
-            w.WriteByte(0);
+            w.WriteByte(kind);
             Varint(w, Encoding.UTF8.GetByteCount(name));
             w.Write(B(name));
             Varint(w, b.Length);
             w.Write(SHA256.HashData(b));
         }
+        Varint(w, plugins.Length + (text == null ? 0 : 1));
+        foreach (var (name, b) in plugins) Source(0, name, b);
+        if (text is { } t) Source(1, t.table, t.bytes);
         w.WriteByte(0); Varint(w, 4); w.Write(B("LAST"));
         for (int i = 0; i < plugins.Length; i++)
         {
@@ -68,7 +76,37 @@ public sealed partial class AgentTests
             w.WriteByte(1); Varint(w, i); Varint(w, 0);
             w.WriteByte(2); Varint(w, 0); Varint(w, n);
         }
+        if (text is { } s) { w.WriteByte(3); Varint(w, plugins.Length); Varint(w, s.id); }
         return (w.ToArray(), m);
+    }
+
+    /// <summary>A .strings table of one string.</summary>
+    static byte[] StringsTable(uint id, string says)
+    {
+        var text = B(says + "\0");
+        var w = new MemoryStream();
+        foreach (var n in new[] { 1u, (uint)text.Length, id, 0u }) w.Write(BitConverter.GetBytes(n));
+        w.Write(text);
+        return w.ToArray();
+    }
+
+    /// <summary>A version 105 archive (GameArchive reads it) of one file, not
+    /// compressed: a header of 36 bytes, a folder record of 24, the folder's
+    /// name and its file record, the file's name, then its bytes.</summary>
+    static byte[] Archive(string folder, string file, byte[] bytes)
+    {
+        byte[] dir = B(folder + "\0"), leaf = B(file + "\0");
+        var w = new MemoryStream();
+        void U(params uint[] ns) { foreach (var n in ns) w.Write(BitConverter.GetBytes(n)); }
+        w.Write(B("BSA\0"));
+        U(105, 36, 3, 1, 1, (uint)dir.Length, (uint)leaf.Length, 0);
+        U(0, 0, 1, 0, (uint)(60 + leaf.Length), 0);
+        w.WriteByte((byte)dir.Length);
+        w.Write(dir);
+        U(0, 0, (uint)bytes.Length, (uint)(60 + 1 + dir.Length + 16 + leaf.Length));
+        w.Write(leaf);
+        w.Write(bytes);
+        return w.ToArray();
     }
 
     /// <summary>The game part as merge-release.yml makes it: game.zip at the

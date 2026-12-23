@@ -35,6 +35,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const siteFiles = require('./site-files');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const ROOT = path.join(__dirname, '..');
 function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8').split(CR).join(''); }
@@ -130,7 +131,7 @@ function rig(settings, keep) {
   box.setTimeout = function (fn) { r.timers.push(fn); return r.timers.length; };
   box.setInterval = function (fn) { r.interval = fn; return 1; };
   box.clearInterval = function () { };
-  box.mp = {
+  box.mp = standInEngine({
     getServerSettings: function () { return settings; },
     getUserByActor: function (actorId) {
       for (let i = 0; i < r.online.length; i++) { if (r.online[i].actorId === actorId) { return actorId - ACTOR; } }
@@ -142,7 +143,7 @@ function rig(settings, keep) {
       throw new Error('no such actor');
     },
     kick: function (userId) { r.kicked.push(userId); }
-  };
+  });
   box.__thornswoodToProfile = function (p, text) { r.told.push({ p: p, text: text }); };
   box.__thornswoodSayLine = function (p, what) { r.lines.push({ p: p, what: JSON.parse(JSON.stringify(what)) }); };
   box.__thornswoodHoldsStaffRole = function (p) { return !!r.staff[p]; };
@@ -499,11 +500,11 @@ yes('the page shows "You are 3rd of 7 in line" from the server place and count',
     /return n \+ \(t === 1 \? 'st' : t === 2 \? 'nd' : t === 3 \? 'rd' : 'th'\);/.test(page));
 yes('on their turn the page shows Join now with the seconds the server holds the seat',
     /if \(msg\.go\) \{ if \(!turnUntil\) tell\('line: our turn'\); turn\(msg\.secs\); return; \}/.test(page) &&
-    /<button class="btn2 turn" type="button">Join now<\/button>/.test(page) && /go: go,\s*capacity: capacity,\s*line: lineSays/.test(page));
+    /<button class="btn2 main turn" type="button">Join now<\/button>/.test(page) && /go: go,\s*capacity: capacity,\s*line: lineSays/.test(page));
 yes('pressing Join now joins; the turn passing puts them back to waiting',
     /tell\('line: joined on our turn'\);\s*go\(\);/.test(page) && /elPlace\.textContent = 'Your turn passed';/.test(page));
-yes('the waiting words say there is nothing to do until their turn',
-    /You do not need to do anything while you wait/.test(page));
+yes('closing the game while in line says the place goes',
+    /waiting \? 'Your place in line goes\.' : ''/.test(page));
 yes('the page keeps its beat while it waits, so the front does not reload it',
     /if \(acked \|\| root\.className === 'gone'\) \{ clearInterval\(beat\); return; \}/.test(page));
 yes('the front answers select:want by asking online.json, and waits in line only when it says full',

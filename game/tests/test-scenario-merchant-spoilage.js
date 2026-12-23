@@ -56,11 +56,12 @@ try {
       return o;
     };
     const stock = () => asRead(w.readPrivate('merchant-ledger.json').entries[merchant.reference].stock || []);
-    say('/book new business Maker Kitchen');
-    say('/book price Maker Kitchen Venison | 2 | 3');
-    say('/book price Maker Kitchen Iron Ingot | 2 | 3');
+    say('/group-v1 ' + JSON.stringify(['found', 'business', 'Maker Kitchen']));
+    const kitchen = w.readPrivate('books.json').books[0].id;
+    say('/group-v1 ' + JSON.stringify(['price', 'book:' + kitchen, 'Venison', '2', '3']));
+    say('/group-v1 ' + JSON.stringify(['price', 'book:' + kitchen, 'Iron Ingot', '2', '3']));
     w.moveTo(actor, '1691d:Skyrim.esm', [134265.1, 35842.3, -12397.5]); w.run(2000);
-    const submitted = say('/book submit Maker Kitchen');
+    const submitted = say('/book submit ' + kitchen);
     yes('the price list is submitted through the real hold board', /^Submitted/.test(submitted));
     w.moveTo(actor, placed[2], pos); w.run(2000);
     w.activate(trader, actor); w.run(300);

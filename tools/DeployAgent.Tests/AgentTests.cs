@@ -46,6 +46,8 @@ sealed class FakeGitHub : HttpMessageHandler
     /// <summary>What a compare of two commits names; null answers 404.</summary>
     public List<string>? Changed { get; set; } = new();
     public readonly List<string> Compared = new();
+    /// <summary>The commit a compare says the two stand on.</summary>
+    public string? MergeBase { get; set; }
     /// <summary>The repository's issues, as opened.</summary>
     public readonly List<JsonObject> Issues = new();
     public readonly List<string> Labels = new();
@@ -179,7 +181,7 @@ sealed class FakeGitHub : HttpMessageHandler
             if (r.Method == HttpMethod.Get && p == "/repos/O/R/deployments")
             {
                 var env = q["environment"];
-                return Json(HttpStatusCode.OK, new JsonArray(Deps.Where(d => (string)d["environment"]! == env).Select(d => d.DeepClone()).ToArray()).ToJsonString());
+                return Json(HttpStatusCode.OK, new JsonArray(Deps.Where(d => (string)d["environment"]! == env).Take(int.Parse(q["per_page"] ?? "30")).Select(d => d.DeepClone()).ToArray()).ToJsonString());
             }
             if (p.StartsWith(dp) && p.EndsWith("/statuses"))
             {
@@ -227,7 +229,7 @@ sealed class FakeGitHub : HttpMessageHandler
             {
                 Compared.Add(Uri.UnescapeDataString(p[cp.Length..]));
                 return Changed == null ? Json(HttpStatusCode.NotFound, "{\"message\":\"No common ancestor\"}")
-                    : Json(HttpStatusCode.OK, new JsonObject { ["files"] = new JsonArray(Changed.Select(f => (JsonNode)new JsonObject { ["filename"] = f }).ToArray()) }.ToJsonString());
+                    : Json(HttpStatusCode.OK, new JsonObject { ["files"] = new JsonArray(Changed.Select(f => (JsonNode)new JsonObject { ["filename"] = f }).ToArray()), ["merge_base_commit"] = MergeBase == null ? null : new JsonObject { ["sha"] = MergeBase } }.ToJsonString());
             }
             if (p == "/repos/O/R/labels" && r.Method == HttpMethod.Post)
             {
@@ -2254,13 +2256,14 @@ public sealed partial class AgentTests : IDisposable
         ["Bot-Pass.js"] = B("// the pass"), ["bot.js"] = B("// the bot"), ["character.js"] = B("// the character"),
     };
 
-    static void BotRelease(FakeGitHub gh, string tag, string body, bool withBot = true, Dictionary<string, string>? tables = null, Dictionary<string, byte[]>? bot = null, HotfixOn? hotfix = null)
+    static void BotRelease(FakeGitHub gh, string tag, string body, bool withBot = true, Dictionary<string, string>? tables = null, Dictionary<string, byte[]>? bot = null, HotfixOn? hotfix = null, Dictionary<string, byte[]>? game = null)
     {
         var parts = new Dictionary<string, Dictionary<string, byte[]>>
         {
             ["gamemode"] = new() { ["gamemode.js"] = B(body), ["thornswood-build.json"] = B("{\"commit\":\"new\"}") },
         };
         if (tables != null) parts["gamemode"][Tables.Zip] = TablesZip(tables);
+        if (game != null) parts[ServerPlugins.Part] = game;
         if (withBot) parts["bot"] = bot ?? BotPart;
         gh.AddRelease(tag, ReleaseFiles(tag, Commit, "", parts, hotfix));
     }

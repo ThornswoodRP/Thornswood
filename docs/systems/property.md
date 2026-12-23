@@ -13,6 +13,7 @@ court's, and the server does not pick a side.
 - [A claim](#a-claim)
 - [City entrances](#city-entrances)
 - [A jail's guards](#a-jails-guards)
+- [A faction's base](#a-factions-base)
 - [Giving a claim up](#giving-a-claim-up)
 - [Storage](#storage)
 - [The deed](#the-deed)
@@ -113,6 +114,21 @@ that stays the holder's, a key's and the deed's.
 Nobody else does. Falkreath, Dawnstar and Morthal's jails are reached
 through their barracks or guardhouse, and Windhelm's through the Palace of
 the Kings or the Palace Underworks.
+
+## A faction's base
+
+The rooms of a Legend that only certain factions fight for are claimed by
+the faction that clears it, not by a person (see
+[A faction's Legend](dungeon-loot.md#a-factions-legend)). Every other
+dungeon on the tier table stays open to visitors and is never claimed; a
+faction's Legend is the one kind that becomes somebody's. Its claim is
+held by the character of the account with the faction's Leader role, and
+moves to the next Leader's character when they open its door. Everybody
+in the faction locks and unlocks it with the lock key, as its holder does,
+and each of them going in keeps it. There is no deed. It does not count against anyone's ordinary
+property claim. Nobody claims a room of such a Legend for themselves;
+once it is cleared and held by nobody, a Leader of one of its factions
+claims it at the door, for the faction.
 
 ## Giving a claim up
 
@@ -344,6 +360,12 @@ pays rent changes what the coming weeks cost: what is owed stays owed,
 and the clock goes on. The page shows the steward who owes what there:
 the holder, and anybody who held it before and still owes from then.
 
+A hold may also tax a claimed building by the week. It is counted and paid
+like rent, after the rent, and goes to the court's coffer
+([Offices](offices.md#a-court-on-the-office-pages)).
+Claims in the Esc menu shows the tax on each place and what is owed to each
+hold.
+
 The server counts the debt. It does not take the gold out of a pack.
 Rent is handed to a steward, or put in the hold's drop box. Gold put in
 the drop box pays rent owed by that person first, what they owe on a
@@ -379,7 +401,7 @@ decided on 15 Oct to retire it (#2298): a chest that was marked is an ordinary
 container again, and Skyrim decides what goes in it.
 
 A price list is not dropped in as an item. Someone with the Prices
-permission on a faction or business book stands at the board and
+permission in a faction or a business stands at the board and
 submits the list. The guild of that hold keeps the copy. The rules
 are on [Factions and businesses](factions.md) and
 [Merchant's Guild](merchants-guild.md).
@@ -488,9 +510,10 @@ is still in disrepair for whoever presents the deed.
 A holder can furnish the place (#2679, the full list #9255). Every piece is
 an item first: somebody makes it, anybody can sell or buy one in an ordinary
 [Trade](trade.md), and setting it down uses it up. The catalog is
-`game/data/furniture.json`: the pieces in it are the game's own furniture,
-sorted into categories, and the category says who makes a piece, where, and
-what it takes.
+`game/data/furniture.json`: the pieces in it are the game's own furniture and
+the two [fish tanks](classes/fisher.md) of the game's fishing plugin, sorted into
+categories, and the category says who makes a piece, where, and what it takes.
+The tanks are large odds and ends that take quarried stone, clay and iron.
 
 | Made by | Where | Categories |
 |---|---|---|
@@ -740,7 +763,7 @@ what a haul holds for somebody away. The four house parts are
 already refused. The drop box stands on the notice board's post, and
 E on it opens its own panel (#2298). Standing at the board and clicking
 it opens the board's panel. A price list is left from that
-panel. The book stays in the journal. The guild average of those
+panel or from the group's Prices page. The guild average of those
 copies is kept.
 
 Word to the holder (#2680) is the property block's word section. The

@@ -142,26 +142,19 @@ check('7. two variants of one good are told apart in words', () => {
 
 check('8. the panel shows retired work with Leave work and no payment or Turn in', () => {
   const fs = require('node:fs'), vm = require('node:vm');
-  const nodes = new Map();
-  const node = () => ({ style: {}, querySelector(selector) {
-    if (!nodes.has(selector)) nodes.set(selector, node()); return nodes.get(selector);
-  }, querySelectorAll: () => [], appendChild() {} });
-  const ui = { document: { head: node(), body: node(), createElement: node, addEventListener() {} },
-    window: { skyrimPlatform: { sendMessage() {} } } };
-  vm.runInNewContext(fs.readFileSync(path.join(root, 'game/ui/thornswood-merchant.js'), 'utf8'), ui);
-  ui.window.thornswoodMerchant.setData({ trader: 'Brenna', place: 'Eastmarch', purse: 250, quests: [{
+  const page = require('../../tests/fixtures/panel-page.js')();
+  page.run('thornswood-merchant.js', fs.readFileSync(path.join(root, 'game/ui/thornswood-merchant.js'), 'utf8'));
+  page.win.thornswoodMerchant.setData({ trader: 'Brenna', place: 'Eastmarch', purse: 250, quests: [{
     id: 'q-windhelm-smith-novice-parcel', name: 'Retired work', kind: 'commission', who: '', state: 'open', retired: true,
     check: 'That work is no longer offered. You can leave it without payment.', locations: 'Leave it with this trader.',
     exactMerchant: true, hours: 6, count: 1, item: 'Fur Boots', gold: null, token: 3, waiting: false, waitMinutes: 0,
     goods: [{ count: 1, name: 'Fur Boots' }, { count: 1, name: 'Stormcloak Officer Bracers' }],
     canTake: false, canReturn: false, canAbandon: true }] });
-  const html = nodes.get('#ts-merchant-body').innerHTML;
-  assert.match(html, /<strong>Retired work<\/strong>/);
-  assert.match(html, /That work is no longer offered\. You can leave it without payment\./);
-  assert.match(html, /It is not turned in or paid\./);
-  assert.match(html, /Accepted before this work was retired\./);
-  assert.doesNotMatch(html, /Payment [0-9]|gold|payment reserved|Deliver/i);
-  assert.match(html, /data-action="return" data-token="3" disabled>Turn in work/);
+  const html = page.doc.getElementById('ts-merchant-body').innerHTML;
+  assert.match(html, /<span>Retired work<\/span>/);
+  assert.match(html, /No longer offered, and not paid/);
+  assert.doesNotMatch(html, /<b>Pays<\/b>|gold/i);
+  assert.match(html, /data-action="return" data-token="3" disabled="">Turn in work/);
   assert.match(html, /data-action="abandon" data-token="3">Leave work/);
 });
 

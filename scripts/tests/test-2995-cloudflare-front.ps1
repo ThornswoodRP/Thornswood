@@ -254,7 +254,9 @@ function Resolve-Name([string]$Name, [string]$Server) {
             dns = @{ 'thornswood.net' = @('104.21.5.10', '172.67.130.5'); 'www.thornswood.net' = @('104.21.5.10', '172.67.130.5', '2606:4700:3031::6815:50a') }
             dnsFails = $false
             tunnel = [pscustomobject]@{ Ready = 200; Carried = 2 }
-            cert = [pscustomobject]@{ Issuer = 'CN=E7, O=Let''s Encrypt, C=US'; NotBefore = [datetime]'2026-11-10T04:00:00Z'; NotAfter = [datetime]'2027-02-08T04:00:00Z' }
+            # In UTC, as Get-OriginCert gives them: a [datetime] read from text is
+            # this PC's own time, hours off west of UTC (#10024).
+            cert = [pscustomobject]@{ Issuer = 'CN=E7, O=Let''s Encrypt, C=US'; NotBefore = ([datetime]'2026-11-10T04:00:00Z').ToUniversalTime(); NotAfter = ([datetime]'2027-02-08T04:00:00Z').ToUniversalTime() }
             sticks = $true
             asked = New-Object System.Collections.Generic.List[string]
             log = New-Object System.Collections.Generic.List[string]

@@ -64,9 +64,12 @@ original four scenes.
 
 ## Targets and their existing returns
 
-The target data copies the retained placements in `npc-population.json`.
+The target data copies the retained placements in `npc-population.json` as they
+were when the job was published. Who the target is and where it stands must stay
+so. Its tier, its leash and its return are whatever the cast says today: when a
+place gets a dungeon tier they move, and the job follows them.
 No new actor, extra harvest, equipment grant or changed return rate is added.
-Source positions and normal leashes are recorded in the JSON.
+Source positions and the leashes of that day are recorded in the JSON.
 
 | Target | Exact reference and base | Runtime place | Source position | Normal leash | Existing return |
 | --- | --- | --- | --- | ---: | --- |
@@ -89,7 +92,7 @@ of combat balance for the quest rank. No connected balance test ran.
 Population location identifiers such as `19295:Skyrim.esm` identify a named
 place; they are not the runtime cell or worldspace. The future adapter must
 use the actual cell/world, exact reference and base, current life and body
-identity, species, authored leash, kill attribution and original conversation
+identity, species, the leash the cast has, kill attribution and original conversation
 and transaction fences. A similarly named bandit or skeever elsewhere does
 not count. Existing camp difficulty and animal habitat remain unchanged.
 

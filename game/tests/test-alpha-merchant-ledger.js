@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict'),crypto=require('node:crypto'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const {createAlphaMerchantLedger}=require('../../scripts/ops/New-AlphaMerchantLedger');
 const roster=require('../../game/data/merchant-roster.json'),population=require('../../game/data/npc-population.json');
+const standInEngine = require('../../tests/stand-in-engine');
 const copy=value=>JSON.parse(JSON.stringify(value));
 const before=JSON.stringify([roster,population]),doc=createAlphaMerchantLedger(roster,population);
 assert.equal(JSON.stringify([roster,population]),before);
@@ -17,9 +18,9 @@ const data={keep:roster.merchants.map(row=>[row.reference,row.base,null,null,nul
 const mirrors=new Map();let writes=0;
 for(const row of roster.merchants)mirrors.set(ids.get(row.reference),{version:1,reference:row.reference,base:row.base,
   revision:999,purse:0,stock:[{baseId:100,count:10}],supply:{old:1},pending:{old:true}});
-const native={makeProperty(){},getIdFromDesc:desc=>ids.get(desc),getNpcAIState:()=>({isHuman:false,profileId:0}),
+const native=standInEngine({makeProperty(){},getIdFromDesc:desc=>ids.get(desc),getNpcAIState:()=>({isHuman:false,profileId:0}),
   get:(id,key)=>key==='baseDesc'?roster.merchants.find(row=>ids.get(row.reference)===id).base:mirrors.get(id),
-  set:(id,key,value)=>{writes++;mirrors.set(id,copy(value));}};
+  set:(id,key,value)=>{writes++;mirrors.set(id,copy(value));}});
 const disk={load:()=>copy(doc),durable:true,namespace:{},save(){throw Error('reset admission must not grant again');}};
 const service=context.createNpcMerchantPurses(native,data,disk);
 for(const row of roster.merchants) {

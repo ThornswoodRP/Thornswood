@@ -45,6 +45,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const standInEngine = require('./stand-in-engine');
 const ROOT = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
 const read = (p) => fs.readFileSync(p, 'utf8').split(CR).join('').replace(/^\uFEFF/, '');
@@ -428,7 +429,7 @@ if (recordSrc.every((s) => !!s)) {
   try {
     const lines = [];
     const rec = new Function('fs', 'path', 'mp', 'log', recordSrc.join('\n') + '\nreturn record;')(
-      fs, path, { getServerSettings: function () { return { forBotDir: dir, thornswoodServer: 'dev' }; } },
+      fs, path, standInEngine({ getServerSettings: function () { return { forBotDir: dir, thornswoodServer: 'dev' }; } }),
       function (l) { lines.push(l); });
     rec('evict', STAFF, 'Hadvar', OWNER, 'Alice', 'Breezehome, in Whiterun', 0,
         { building: '165a8:Skyrim.esm', buildingName: 'Breezehome', hold: 'whiterun', as: 'staff', did: 'kick' });

@@ -14,9 +14,10 @@ overlays into that one page:
 - the emote wheel (`thornswood-emotes.js`),
 - voice (`thornswood-voice.js`),
 - profession guides (generated as `thornswood-profession-guides.js`),
-- the character panel and character creation behind K (`thornswood-skills.js`),
-- the party menu behind P (`thornswood-party.js`),
-- journals behind J (`thornswood-journal.js`),
+- what a character is, for the pages that show it (`thornswood-skills.js`),
+- character creation, full screen, from the first time in until Confirm (`thornswood-creation.js`),
+- who is on, the party, friends and requests, for the Esc menu's People pages (`thornswood-party.js`),
+- journals and group books, for the Esc menu's Journal and Office pages (`thornswood-journal.js`),
 - the notice board (`thornswood-board.js`),
 - the trade panel (`thornswood-trade.js`),
 - the guild trader and merchant panel (`thornswood-merchant.js`),
@@ -30,6 +31,7 @@ overlays into that one page:
 - the carcass panel a Hunter's E on an animal body opens, Field dress, Skin, Harvest and Butcher (`thornswood-carcass.js`, #9215),
 - fishing: E on a set of fishing supplies casts a line, then the catch game and what came of it (`thornswood-fishing.js`, the Server Mechanics package),
 - the panel E on a stray in a dungeon den, or on your own pet, opens: Tame, Stay here, Follow me, Let it go (`thornswood-pet.js`, #8109),
+- the board in a group's hall, which E opens for anybody (`thornswood-hallboard.js`, #9838),
 - the hold's drop box on a notice board (`thornswood-box.js`),
 - trade ships and trade carts (`thornswood-ship.js`, #2700, #3158),
 - food preservation for cooks (`thornswood-preserve.js`, #3163),
@@ -46,19 +48,39 @@ overlays into that one page:
 `thornswood-menu-kit.js` goes in first: the state, the colours, the buttons, rows
 and boxes every page uses, and at its top what a page file has to say about
 itself. `thornswood-menu-parts.js` is next: the tiles, tables, tags, bars and
-clocks a page is put together from. `thornswood-menu.js`, the frame (title, search, tabs, opening and
+clocks a page is put together from, and `thornswood-menu-choices.js` after it: the lists
+and search boxes a page picks from. `thornswood-menu.js`, the frame (title, search, tabs, opening and
 closing), goes in last. `thornswood-menu-tabs.js` lists the tabs, with the group
 and section each stands in. Each page between them is a file of its own:
 
 | File | Page |
 | --- | --- |
+| `thornswood-menu-start.js` | You, First steps |
 | `thornswood-menu-character.js` | You, Character, with the live portrait |
 | `thornswood-menu-purse.js` | You, Purse |
 | `thornswood-menu-records.js` | You, Records |
-| `thornswood-menu-health.js` | Health |
-| `thornswood-menu-quests.js` | People, Quests, the destination map, the compass mark, and staff's quest settings |
+| `thornswood-menu-class.js` | You, Class and profession |
+| `thornswood-menu-tree.js` | You, Skill tree |
+| `thornswood-menu-spells.js` | You, Spells and recipes |
+| `thornswood-menu-alchemy.js` | You, Alchemy journal |
+| `thornswood-menu-masters.js` | You, Masters and apprentices |
+| `thornswood-menu-contracts.js` | You, Contracts |
+| `thornswood-menu-health.js` | You, Needs and Health |
+| `thornswood-menu-dye.js` | You, Hair dye |
+| `thornswood-menu-claims.js` | You, Claims |
+| `thornswood-menu-online.js` | People, Online |
+| `thornswood-menu-party.js` | People, Party |
+| `thornswood-menu-friends.js` | People, Friends |
+| `thornswood-menu-journal.js` | People, Journal: the pages, their tools, sharing and the map pin |
+| `thornswood-menu-quests.js` | People, Quests, the destination map and the compass mark |
+| `thornswood-menu-quest-editor.js` | Staff's Quests: every guild job, and the editor for the ones staff write |
+| `thornswood-menu-guild.js` | Staff's Merchant's Guild: the traders, their purses, wares and prices, and what guild work pays |
 | `thornswood-menu-events.js` | Events, and staff's page for them |
+| `thornswood-menu-letters.js` | The inbox's letters, to read again or delete |
 | `thornswood-menu-office.js` | Office: the offices this character holds |
+| `thornswood-menu-group.js` | Office, a group: Coffer, Board, Events and Chat, and what a business, a faction and a court share |
+| `thornswood-menu-business.js` | Office, a business or faction: Overview, People, Roles, Prices, New group, and staff's Businesses and factions, and Courts |
+| `thornswood-menu-court.js` | Office, a hold's court: Seats, Guards, Taxes, and its proclamations on Board |
 | `thornswood-menu-doors.js` | A steward's claims: the door just opened, and the hold's buildings |
 | `thornswood-menu-boards.js` | A steward's notice boards, and turning a board into place |
 | `thornswood-menu-jail.js` | The jail ledger |
@@ -77,13 +99,17 @@ and section each stands in. Each page between them is a file of its own:
 | `thornswood-menu-staff-record.js` | Record: the staff log, and any character's own record |
 | `thornswood-menu-staff-trades.js` | Trade log |
 | `thornswood-menu-staff-boards.js` | Staff, World, Notice boards |
+| `thornswood-menu-staff-loot.js` | Staff, World, Themes and loot |
 | `thornswood-menu-rules.js` | The number settings, and the Crafting and Combat rows |
 | `thornswood-menu-race-base.js` | What each race starts with |
 | `thornswood-menu-combat.js` | Combat, Whole server |
 | `thornswood-menu-fees.js` | Fares and fees |
 | `thornswood-menu-engine.js` | Recipes, Weapon damage and Spell damage |
-| `thornswood-menu-world.js` | Time and weather, Economy, Spawns, Patrols, World NPCs, Announcements |
-| `thornswood-menu-server.js` | Server health and the restart |
+| `thornswood-menu-world.js` | Activity (under Economy), Patrols and World NPCs, the banner, and what the three World pages below share |
+| `thornswood-menu-world-time.js` | World, Time and weather |
+| `thornswood-menu-world-spawns.js` | World, Spawns |
+| `thornswood-menu-world-announce.js` | World, Announcements, and the restart |
+| `thornswood-menu-server.js` | Server health |
 | `thornswood-menu-roles.js` | Roles |
 
 A new page is a new `thornswood-menu-<page>.js`, its tab in
@@ -114,6 +140,17 @@ attributes.
 
 Call it only when a panel changes from closed to open.
 
+### One look for the panels in the world (#9817)
+
+`thornswood-kit.js` is in the page before every panel. The board, the box, the
+stall, the trade, the trader, rides, ships and carts, repair, preserving and
+the wounds panel take their frame, colours, buttons and tables from its
+`css(id, width)` and `frame(...)`, and `esc` for every word that came from
+somebody. The colours are CSS variables on the panel's root, so a page theme
+sets them there. `until(ms)` writes a time left and `live(root, due)` counts
+every one of them down, turns off the `data-lapses` buttons of a row that has
+run out, and asks the server once what is so now.
+
 ### Updates change what changed (#4475)
 
 A panel puts each update from the server in with
@@ -129,13 +166,11 @@ the focused control is gone, focus goes to the dialog. `subject` names what
 the controls are for (a trade, a trader's session, a journal page, a hold's
 box); when it changes the markup goes in whole, so nothing typed for the last
 one shows for this one. A panel that decides what a field holds (the trade's
-gold after a send) sets that field's value itself after the patch. The K
-panel builds its pages itself and rebuilds the open one only when what that
-page is drawn from moves: the Contracts page, which has fields to type in,
-is keyed on its own part of the view (`PAGE_READS` in
-`thornswood-skills.js`). The Esc menu does the same for its tabs: the
-Office tab is drawn again only when the office part of the view moves, and
-a settings tab keeps what was typed in it until it is saved. The character section rows and
+gold after a send) sets that field's value itself after the patch. The Esc menu
+draws the open page again only when what that page is drawn from moves,
+which each page file says itself (`drawnFrom`): the Office tab only when the
+office part of the view moves, and a settings tab keeps what was typed in it
+until it is saved. The character section rows and
 maneuvers use native buttons so Enter and Space activate the same actions as
 clicking. Repeated keydown does not trigger another action. The away prompt
 keeps its separate alert-dialog and focus-restoration behavior.

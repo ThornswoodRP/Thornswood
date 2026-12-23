@@ -20,12 +20,10 @@
 //      3440 by 1440 the share of the height.
 //   C. The text size: at 1920 by 1080, 130 makes each box 1.3 times as big,
 //      or as big as fits with 24 pixels to spare, never past the edge.
-//   D. The skills panel and the journal ask the same rule, so they take the
-//      text size too, and are left to their own fit.
-//   E. The Settings panel offers the four sizes, and the front reads, writes
+//   D. The Settings panel offers the four sizes, and the front reads, writes
 //      and hands over TextSize.
 //
-// Without a Chrome, A to D print SKIP. Run it against main's game/ui with
+// Without a Chrome, A to C print SKIP. Run it against main's game/ui with
 // UI=<that folder>: there is no thornswood-scale.js, and B and C fail.
 //
 // Read only.
@@ -67,8 +65,8 @@ const PANELS = {
   'thornswood-merchant.js': "thornswoodMerchant.setData({ open: true, trader: 'Belethor', offers: [] })",
   'thornswood-repair.js': 'thornswoodRepair.setData({ open: true, items: [] })',
   'thornswood-ride.js': "thornswoodRide.setData({ open: true, name: 'Horse', stable: 'Whiterun' }); thornswoodRide.open()",
-  'thornswood-journal.js': 'thornswoodJournal.open()',
-  'thornswood-skills.js': 'thornswoodSkills.open()',
+  // Making a character, over the files it stands on.
+  'thornswood-creation.js': 'thornswoodSkills.setData(null, { panel: ' + JSON.stringify(require('../../tests/fixtures/esc-character').creating(Date.now())) + ' }); thornswoodCreation.open()',
   // The door into a dungeon (#8088).
   'thornswood-dungeon.js': "thornswoodDungeon.setData({ open: true, name: 'Bleak Falls Barrow', tier: 2, tierWord: 'Tier 2', of: 4, enemies: 'Its enemies have a quarter more health and hit a tenth harder.', chests: 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.', inside: '2 other people are inside now, 1 of them from your party.', people: 2, party: 1, note: '' })",
   // The fishing panel: a catch, with its two buttons.
@@ -78,7 +76,9 @@ const PANELS = {
   // A stray in its den (#8109).
   'thornswood-pet.js': "thornswoodPet.setData({ open: true, title: 'A stray dog', lines: ['A stray dog has made its den here. It watches you, wary but not hostile.'], meets: [{ ok: true, text: 'You found it in tier 4 of Bleak Falls Barrow.' }, { ok: false, text: 'You carry 1 of the 3 pieces it wants.' }], note: '', buttons: [{ do: 'close', label: 'Leave' }, { do: 'tame', label: 'Tame', go: true, off: true }] })",
   // What a dungeon container or body holds (#8989).
-  'thornswood-loot.js': "thornswoodLoot.setData({ open: true, title: 'Chest', rows: [{ id: 'g', desc: 'f:Skyrim.esm', name: 'Gold', count: 4 }, { id: 'i0', desc: '34cdd:Skyrim.esm', name: 'Bone meal', count: 2 }], note: '' })"
+  'thornswood-loot.js': "thornswoodLoot.setData({ open: true, title: 'Chest', rows: [{ id: 'g', desc: 'f:Skyrim.esm', name: 'Gold', count: 4 }, { id: 'i0', desc: '34cdd:Skyrim.esm', name: 'Bone meal', count: 2 }], note: '' })",
+  // The board in a group's hall (#9838).
+  'thornswood-hallboard.js': "thornswoodHallBoard.setData({ notes: [{ title: 'Hives', text: 'The north hives are full.', name: 'Aela', at: 1793016151000 }] })"
 };
 const SIZES = [[1920, 1080], [2560, 1440], [3440, 1440], [3840, 2160]];
 
@@ -89,15 +89,18 @@ const sources = {
   bridge: C.fileUrl(path.join(UI, 'thornswood-bridge.js')),
   theme: C.fileUrl(path.join(UI, 'thornswood-theme.js')),
   scale: fs.existsSync(scalePath) ? C.fileUrl(scalePath) : '',
+  kit: C.fileUrl(path.join(UI, 'thornswood-kit.js')),
   panels: {}
 };
 for (const f of Object.keys(PANELS)) { sources.panels[f] = C.fileUrl(path.join(UI, f)); }
+// What a panel needs in the page before it.
+sources.under = { 'thornswood-creation.js': ['thornswood-skills.js'].concat(require('../../tests/fixtures/esc-menu').files).map((f) => C.fileUrl(path.join(UI, f))) };
 
 /* The expression Chrome runs: every panel at every size and text size, each in a
    frame of its own, measured once drawn. */
 function expression() {
   return C.readText + ';\n(' + (async function (AT, PANELS, SIZES) {
-    var S = { bridge: readText(AT.bridge), theme: readText(AT.theme), scale: AT.scale ? readText(AT.scale) : '', panels: {} };
+    var S = { bridge: readText(AT.bridge), scale: AT.scale ? readText(AT.scale) : '', theme: readText(AT.theme), kit: readText(AT.kit), panels: {} };
     Object.keys(AT.panels).forEach(function (f) { S.panels[f] = readText(AT.panels[f]); });
     function frame(w, h) {
       return new Promise(function (ok) {
@@ -125,6 +128,8 @@ function expression() {
             win.eval(S.bridge);
             win.eval(S.theme);
             if (S.scale) { win.eval(S.scale); }
+            win.eval(S.kit);
+            (AT.under[files[i]] || []).forEach(function (u) { win.eval(readText(u)); });
             win.eval(S.panels[files[i]]);
             win.eval(PANELS[files[i]]);
             await tick(win);
@@ -138,7 +143,6 @@ function expression() {
               var r = box.getBoundingClientRect();
               row.x = r.left; row.y = r.top; row.bw = r.width; row.bh = r.height;
               row.ow = box.offsetWidth; row.oh = box.offsetHeight;
-              row.fits = !!(win.thornswoodScale && win.thornswoodScale.SELF_FIT.indexOf(root.id) >= 0);
             }
           } catch (e) { row.err = String(e && e.stack || e); }
           out.push(row);
@@ -157,7 +161,7 @@ async function main() {
       /thornswood-bridge\.js"><\/script><script src="thornswood-scale\.js">/.test(read(path.join(UI, 'index.html'))));
   const exe = C.find() || (fs.existsSync('/opt/pw-browsers/chromium/chrome-linux/chrome') ? '/opt/pw-browsers/chromium/chrome-linux/chrome' : null);
   if (!exe) {
-    ['A', 'B', 'C', 'D'].forEach((s) => skipped(s + ': no Chrome on this machine (CHROME names one)'));
+    ['A', 'B', 'C'].forEach((s) => skipped(s + ': no Chrome on this machine (CHROME names one)'));
   } else {
     const rows = await C.evaluate(exe, expression(), 180000);
     const at = (f, w, h, text) => rows.find((r) => r.file === f && r.w === w && r.h === h && r.text === text);
@@ -181,26 +185,23 @@ async function main() {
           near(big.bw, one.ow * want, 3) && near(big.bh, one.oh * want, 3) && big.x >= 23 && big.y >= 23 &&
           big.x + big.bw <= 1920 - 23 && big.y + big.bh <= 1080 - 23,
           Math.round(big.bw) + 'x' + Math.round(big.bh) + ' at ' + Math.round(big.x) + ',' + Math.round(big.y));
-      if (f === 'thornswood-journal.js' || f === 'thornswood-skills.js') {
-        yes('D ' + f + ' fits itself, so the shared scale leaves its root alone', one.fits === true);
-      }
     }
   }
 
   const settings = read(path.join(UI, 'thornswood-settings.js'));
   const front = read(path.join(ROOT, 'game', 'plugins', 'thornswood-front.js'));
-  yes('E the Settings panel offers the text sizes and asks the front to set TextSize',
+  yes('D the Settings panel offers the text sizes and asks the front to set TextSize',
       /chips\('TextSize', state\.textChoices\.map\(/.test(settings) && /tell\('set ' \+ what\)/.test(settings));
-  yes('E the front offers 100, 115, 130 and 150, reads TextSize, and anything else is 100',
+  yes('D the front offers 100, 115, 130 and 150, reads TextSize, and anything else is 100',
       /const TEXT_SIZE_CHOICES = \[100, 115, 130, 150\];/.test(front) && /iniNumber\(text, 'TextSize', 100\)/.test(front) &&
       /TEXT_SIZE_CHOICES\.indexOf\(v\) >= 0 \? v : 100/.test(front));
-  yes('E the front writes TextSize from the panel, 100 taking its line out',
+  yes('D the front writes TextSize from the panel, 100 taking its line out',
       /name === 'TextSize'/.test(front) && /changes = \[\[name, v === 100 \? null : String\(v\)\]\];/.test(front));
-  yes('E the front hands the page textSize and has every panel fitted again',
+  yes('D the front hands the page textSize and has every panel fitted again',
       /c\.textSize=' \+ TEXT_SIZE/.test(front) && /window\.thornswoodScale\.settings\(\)/.test(front) &&
       (front.match(/textSize: TEXT_SIZE/g) || []).length === 3);
   const scale = fs.existsSync(scalePath) ? read(scalePath) : '';
-  yes('E the page\'s choices are the front\'s', /var TEXT_CHOICES = \[100, 115, 130, 150\];/.test(scale));
+  yes('D the page\'s choices are the front\'s', /var TEXT_CHOICES = \[100, 115, 130, 150\];/.test(scale));
   done();
 }
 

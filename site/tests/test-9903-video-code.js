@@ -181,7 +181,13 @@ const codeFor = (t, name) => ask('POST', '/api/gallery/video-code', t ? header(t
         r.status === 200 && /^vc1\.[A-Za-z0-9_-]+\.[0-9a-f]+$/.test(code));
     yes('and the code is not the sign-in, and holds no part of it',
         code.indexOf(staff) < 0 && code.indexOf(staff.split('.')[1]) < 0 && code.indexOf(staff.split('.')[2]) < 0);
-    yes('and names no account', Buffer.from(code.split('.')[1] || '', 'base64url').toString().indexOf('444') < 0);
+    // The body is the file's name and when it runs out, and nothing else. A
+    // look for the account's digits in the decoded text failed whenever the
+    // time it runs out (a 13-digit millisecond count) held them by chance.
+    let body = null;
+    try { body = JSON.parse(Buffer.from(code.split('.')[1] || '', 'base64url').toString()); } catch (e) { body = null; }
+    yes('and names no account: its body is the file and when it runs out, nothing else',
+        !!body && JSON.stringify(Object.keys(body).sort()) === '["n","x"]' && body.n === 'road.mp4' && typeof body.x === 'number');
     r = await ask('POST', '/api/gallery/video-code?ticket=' + encodeURIComponent(staff), {}, { name: 'road.mp4' });
     yes('the sign-in in the query is refused at that door', r.status === 400 && !json(r).code);
     r = await codeFor(player, 'road.mp4');

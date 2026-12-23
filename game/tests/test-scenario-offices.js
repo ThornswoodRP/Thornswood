@@ -76,7 +76,7 @@ const hex = CELL.toString(16);
 // ------------------------------------------------------------ A. offices --
 yes('A0 the barracks are Windhelm\'s jail', P().jailOfBuilding(BARRACKS) === 'windhelm' && P().jailHoldOf(CELL_DESC) === 'windhelm');
 w.say(CORVIN, '/office guard windhelm 1002');
-yes('A1 Corvin cannot name anybody to anything (' + last(CORVIN) + ')', /Only the Jarl of Windhelm gives its offices/.test(last(CORVIN)) &&
+yes('A1 Corvin cannot name anybody to anything (' + last(CORVIN) + ')', /Only the Jarl of Windhelm or staff give its offices/.test(last(CORVIN)) &&
     !P().isGuard(1002, 'windhelm'));
 w.say(SVANA, '/office hold jarl windhelm');
 yes('A2 Svana chooses this character for Jarl of Windhelm (' + last(SVANA) + ')', P().isJarlOf(3000, 'windhelm'));

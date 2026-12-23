@@ -2,7 +2,8 @@
 /*
   test-staff-people-browser.js
 
-  The pages under Staff, People, and World, Notice boards, in a real browser:
+  The pages under Staff, People, and World, Notice boards and Themes and
+  loot, in a real browser:
   each draws what staff-people.ts sends it (tests/fixtures/staff-people.js has
   the made-up rows), and each button sends the line the server knows. The
   server's side is test-staff-people-pages.js.
@@ -176,6 +177,25 @@ const expression = C.readText + ';(' + (async function (sources, rowsOf) {
   type('Title', 'The gate'); type('What the notice says', 'It is shut.'); choose('Where it goes up', 'all'); press('Put it up');
   yes('and one goes up on every board', same(lastAsk(), {do: 'post', hold: 'all', from: 'The Court of Whiterun', title: 'The gate', text: 'It is shut.'}));
   press('Move here', 1); press('C +5\u00b0'); press('Enter \u00b7 Set'); because('it blocked the door'); yes('a board is turned and moved', sent('/board move riften 5 it blocked the door'));
+
+  // -- Themes and loot
+  go('staff-loot'); answer();
+  yes('the five tiers', body.querySelectorAll('table')[0].querySelectorAll('tr').length === 6 && row('60 to 120').textContent.indexOf('10 to 20') >= 0);
+  yes('a tier with no tomes has no field for them', !field('Chance of a spell tome, percent') && text().indexOf('No spell tomes at this tier') >= 0);
+  row('60 to 120').click(); yes('the picked tier is changed by staff', text().indexOf('Changed by staff') >= 0 && field('End chest, most gold').value === '120' && field('Chance of a spell tome, percent').value === '13');
+  type('End chest, most gold', '20'); press('Save'); yes('the low number over the high one is not sent', !lastAsk().what && root.textContent.indexOf('End chest gold: whole numbers') >= 0);
+  type('End chest, most gold', '150'); type('Chance of a rare piece, percent', '22.5'); press('Save');
+  yes('a tier is saved whole', same(lastAsk(), {do: 'loot', what: 'tier', tier: '4', urn: {gold: [4, 10], items: [1, 3]}, chest: {gold: [10, 20], items: [4, 6]}, end: {gold: [60, 150], items: [2, 3]}, tome: 13, rare: 22.5}));
+  answer(); press('Back to the first numbers'); sure(); yes('and goes back', same(lastAsk(), {what: 'tierstart', tier: '4'}));
+  press('Themes'); answer(); answer(); yes('the themes, with the first one open', lastAsk('open').pick.theme === 'general' && row('Bandit hold').textContent.indexOf('1') >= 0);
+  row('Draugr barrow').click(); answer(); yes('a theme\u2019s goods and places', button('Garnet').getAttribute('aria-pressed') === 'true' && button('Iron ore').getAttribute('aria-pressed') === 'false' && !!row('Ansilvund') && !row('Redoran'));
+  press('Iron ore'); yes('a good goes in', same(lastAsk(), {what: 'good', theme: 'barrow', desc: 'ore', on: true}));
+  press('Garnet'); yes('and out', same(lastAsk(), {what: 'good', theme: 'barrow', desc: 'gar', on: false}));
+  choose('Theme of Ansilvund', 'giantcamp'); yes('a place is moved', same(lastAsk(), {what: 'place', cell: 'a', theme: 'giantcamp'}));
+  type('A new theme\u2019s name'.replace('\u2019', "'"), 'Spider nest'); press('Add a theme'); yes('a theme is added', same(lastAsk(), {what: 'themenew', name: 'Spider nest'}));
+  var look = field('Find a place'); look.value = 'redoran'; look.dispatchEvent(new Event('input', {bubbles: true})); look.dispatchEvent(new Event('change', {bubbles: true}));
+  yes('a place is looked for in every theme', lastAsk('open').pick.find === 'redoran' && !lastAsk('open').pick.theme); answer(); yes('and found', !!row('Redoran'));
+  row('Giant camp').click(); answer(); press('Remove the theme'); sure(); yes('an added theme goes', same(lastAsk(), {what: 'themegone', theme: 'giantcamp'}));
 
   menu.close(); yes('closing lets the page go', asked().pop().do === 'close');
   yes('nothing threw' + (errors.length ? ': ' + errors.join(' | ') : ''), errors.length === 0);

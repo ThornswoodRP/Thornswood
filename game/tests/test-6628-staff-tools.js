@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const source = fs.readFileSync(path.join(__dirname, '../gamemode/staff-tools.ts'), 'utf8');
 const parseNumber = require('../../tests/fixtures/character-number-source')(fs.readFileSync(path.join(__dirname, '../gamemode/small-helpers.ts'), 'utf8'));
 const staffSource = parseNumber + '\n' + fs.readFileSync(path.join(__dirname, '../gamemode/staff.ts'), 'utf8');
@@ -43,7 +44,7 @@ function setup() {
       record: (...args) => records.push(args)
     },
     __thornswoodToProfile: (_, text) => said.push(text),
-    mp: {
+    mp: standInEngine({
       get: (id, name) => { if (id === 0 && name === 'onlinePlayers') return online;
         // A saved private value nobody wrote reads null, as in the engine.
         if (rows.has(id) && name.startsWith('private.') && !(name in rows.get(id))) return null;
@@ -64,7 +65,7 @@ function setup() {
         return Array.from(rows.keys()); },
       getNpcAIState: id => rows.get(id).npc,
       getActorRuntimeIdentity:id=>rows.get(id).npc.runtimeLifeIdentity
-    }
+    })
   };
   vm.createContext(context); vm.runInContext(catalogSource,context); vm.runInContext(source, context); vm.runInContext(staffSource,context);
   context.__thornswoodStaff.record = (...args) => records.push(args);

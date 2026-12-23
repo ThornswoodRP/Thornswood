@@ -1,5 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const source=fs.readFileSync(path.join(__dirname,'../../game/gamemode.js'),'utf8');
 const block=source.slice(source.indexOf('// ==== thornswood dungeon loot ===='),source.indexOf('// ==== end thornswood dungeon loot ===='));
 for (const channel of ['main', 'dev', undefined]) {
@@ -13,11 +14,11 @@ const ctx={require,Map,Set,Math,Date:{now:()=>clock},console:{log(){}},
   createPrivateEconomyLedger:()=>storage,idOf:()=>100,
   addItem(){payments++;return true;},addItemsAtomic(){if(brokenPay)throw new Error('inventory unavailable');payments++;return true;},
   withinResourceReach:()=>distance<=400,
-  mp:{getServerSettings:()=>({thornswoodServer:channel}),makeProperty(){},getDescFromId:id=>id.toString(16)+':Skyrim.esm',
+  mp:standInEngine({getServerSettings:()=>({thornswoodServer:channel}),makeProperty(){},getDescFromId:id=>id.toString(16)+':Skyrim.esm',
     getNpcAIState:()=>({isHuman:human,profileId:human?1:0,isDead:dead,isDisabled:false}),
     get:(id,key)=>key==='worldOrCellDesc'?cell:key==='baseDesc'?'100:Skyrim.esm':undefined,
     set(){throw new Error('the chest return is the ledger alone');},
-    lookupEspmRecordById:()=>({record:{fields:[{type:'EDID',data:Array.from(Buffer.from('TreasureChestLarge\0'))}]}})},say(){}};
+    lookupEspmRecordById:()=>({record:{fields:[{type:'EDID',data:Array.from(Buffer.from('TreasureChestLarge\0'))}]}})}),say(){}};
 function reload(){vm.createContext(ctx);vm.runInContext(block,ctx);return ctx.__thornswoodDungeonLoot;}
 // A press shows the list (#8989) and Take all pays; a look alone writes nothing.
 function pay(svc,actor,ref){const shown=svc.onChest(actor,ref);if(shown)svc.take(actor,'all','');return shown;}

@@ -572,6 +572,15 @@ them out of every pack. `scripts\release\Go.ps1` compiles the same files to
 make them for a hand-run install, and `scripts\mods\Check-FromGame.ps1`
 says whether a game makes all of them.
 
+Skyrim's one-handed weapons are made the same way (#9742): an axe held in
+the left hand left its empty belt loop floating by the hip, because a model
+only carries a loop for the right one. FromGameLoops.cs adds the loop's mirror
+image for the left, which Simple Dual Sheath shows there, to every model in
+FromGameLoopList.cs. A mod's models are its author's and stay as they are.
+`scripts\mods\Build-HandLoops.py` writes that list, and the one in
+Ship-Rules.ps1 that keeps the models out of every pack, from what
+`scripts\dev\List-HandLoops.py` reads on the box.
+
 The collection's menus are made the same way (#3113): an item on Thornswood
 has no gold price, and SkyUI's item lists and item card
 (`Data\Interface\skyui\config.txt`, `itemcard.swf`), SkyHUD's line under an

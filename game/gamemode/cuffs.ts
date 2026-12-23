@@ -617,6 +617,9 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
     try { ledgerPut.gold('put', actorId, baseId, count, containerRefrId); }
     catch (e) { console.log('[thornswood] the gold and trade log would not take a put: ' + String((e && e.message) || e)); }
   }
+  // Gold into a group's coffer, for its history (the office block).
+  var officePut = globalThis.__thornswoodOffice;
+  if (officePut) { officePut.moved('put', containerRefrId, actorId, baseId, count); }
   return;
 });
 
@@ -992,6 +995,14 @@ mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, cou
         'from', auditSource(sourceRefrId), 'in', auditCell(actorId), '(' + no + ')');
     return false;
   }
+  // Gold out of a group's coffer, by a member whose role may not take it (the office block).
+  var officeTake = globalThis.__thornswoodOffice;
+  var officeNo = officeTake ? officeTake.refuseTake(sourceRefrId, actorId, baseId) : '';
+  if (officeNo) {
+    try { say(actorId, officeNo); }
+    catch (error) { console.error('[thornswood] Could not send the coffer take notice:', error); }
+    return false;
+  }
   log('take:', auditPerson(actorId), 'took', Number(count) || 0, auditItem(baseId),
       'from', auditSource(sourceRefrId), 'in', auditCell(actorId));
   // Gold into the gold and trade log (#6270), which keeps it by account.
@@ -1031,6 +1042,8 @@ mp.onDropItem = guard('onDropItem', function (actorId, baseId, count) {
 mp.onLootTaken = guard('onLootTaken', function (actorId, sourceId, baseId, count) {
   if (actorId === sourceId || !Number.isSafeInteger(count) || count < 1) return;
   if (typeof lootNotice === 'function') lootNotice(actorId, [{baseId: baseId, count: count}]);
+  const office = globalThis.__thornswoodOffice;
+  if (office) office.moved('take', sourceId, actorId, baseId, count);
   const dungeons = globalThis.__thornswoodDungeons;
   if (dungeons && typeof dungeons.noteLoot === 'function') dungeons.noteLoot(actorId, sourceId, baseId, count);
 });

@@ -146,10 +146,21 @@ try {
         Get-ChildItem -LiteralPath $d -Recurse -File | ForEach-Object { $_.LastWriteTimeUtc = [DateTime]::UtcNow.AddMinutes(5) }
         $d
     }
+    # The recorder runs in its own PowerShell, and a stop is read from the
+    # message it threw. PowerShell draws a thrown error word-wrapped to the
+    # console's width, so on a PC's console a phrase looked for could be split
+    # across two lines (#10024). This runner writes the message as it is, on
+    # one line, and ends 1 as the recorder's own stop does.
+    $runner = Join-Path $root 'run-recorder.ps1'
+    [IO.File]::WriteAllText($runner, @'
+param([string]$Recorder, [string]$Dist, [string]$Clone, [string]$Out)
+try { & $Recorder -Dist $Dist -Clone $Clone -Out $Out; exit 0 }
+catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }
+'@)
     function Run([string]$dist, [string]$cl, [string]$recorder = $script) {
         $out = Join-Path $root ('rec-' + [guid]::NewGuid().ToString('N').Substring(0, 6) + '.json')
         $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-        $o = (& $boxPs -NoProfile -ExecutionPolicy Bypass -File $recorder -Dist $dist -Clone $cl -Out $out 2>&1 | Out-String)
+        $o = (& $boxPs -NoProfile -ExecutionPolicy Bypass -File $runner -Recorder $recorder -Dist $dist -Clone $cl -Out $out 2>&1 | Out-String)
         $code = $LASTEXITCODE; $ErrorActionPreference = $eap
         [pscustomobject]@{ Code = $code; Out = $o; Path = $out; Doc = $(if (Test-Path -LiteralPath $out) { Get-Content -LiteralPath $out -Raw | ConvertFrom-Json } else { $null }) }
     }

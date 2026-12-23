@@ -144,6 +144,37 @@ with tempfile.TemporaryDirectory(prefix='movie-actions-') as T:
         yes('M4 --made reads the movie with the launcher\'s edit in it and says whether the recipe names it (%s)' % known,
             code == 0 and rows[1]['made'] == 'made.swf' and rows[1]['recipe'] is known and
             [a['with'] for a in rows if a.get('do') == 'Push'][-1] == ['FLAG', 16384])
+        yes('M4   and prints the recipe that makes it only when it does not (%s)' % known,
+            [('wants' in r) for r in rows].count(True) == (not known))
+    out = json.dumps(next(r for r in rows if 'wants' in r))
+    launcher = os.path.join(T, 'FromGameModMenus.cs')
+    source = '    SourceSha256 = "%s",' % hashlib.sha256(movie).hexdigest()
+
+    def launchers_file(source, end='\n'):
+        with open(launcher, 'w', encoding='utf-8', newline='') as f:
+            f.write(end.join(['before', '        public static readonly MenuRecipe RaceMenuMenu = new MenuRecipe', '        {',
+                              '        ' + source, '            old', '        };', 'after', '']))
+
+    def take(text):
+        said = os.path.join(T, 'said.txt')
+        with open(said, 'w', encoding='utf-8') as f:
+            f.write(text)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                return real().main(['--take', said, '--recipe', launcher]), ''
+        except SystemExit as e:
+            return 1, str(e)
+
+    for end in ('\n', '\r\n'):
+        launchers_file(source, end)
+        code, _ = take('Reading\n' + out + '\nDone\n')
+        with open(launcher, encoding='utf-8', newline='') as f:
+            have = f.read()
+        yes('M4 Build-ModMenus.py --take puts it in the launcher\'s file in place of the old one, line ends kept (%r)' % end,
+            code == 0 and have == end.join(['before'] + json.loads(out)['wants'] + ['after', '']) and ', 1, "40")' in have)
+    launchers_file('    SourceSha256 = "another",')
+    yes('M4   and refuses one made from another version of the mod\'s file, or none at all',
+        'another version' in take(out)[1] and 'holds 0 recipes' in take('Done')[1])
     L.tool = real
 
     for what, args, why in (

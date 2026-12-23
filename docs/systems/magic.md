@@ -99,8 +99,8 @@ in the game that the College's book does not hold, and each spell
 still sits in one of the five schools at a rank, so it counts for that
 school like any other.
 
-Only a member learns them. A member is somebody in that faction's book
-in the Esc menu, which its Leader keeps. Somebody else who picks one in the Esc menu, or
+Only a member learns them. A member is somebody in that
+[faction](factions.md) in the game, which its Leader keeps. Somebody else who picks one in the Esc menu, or
 reads its tome, is told it is that faction's spell and keeps the tome.
 
 A member learns a list spell the way they learn any spell: a spell
@@ -185,7 +185,7 @@ yes as a death.
 ## Where this is
 
 The book, the points, the tomes, and the three gates are in the
-server. A dungeon chest can put a novice or a master tome in the pack.
+server. A dungeon's end chest can put a novice or a master tome in the pack.
 Reading it still has to pass the three gates. Picking a master spell
 in the Esc menu spends the tome. See [Dungeon loot](dungeon-loot.md).
 

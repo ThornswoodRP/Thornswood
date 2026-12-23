@@ -25,6 +25,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
@@ -311,7 +312,7 @@ function book(dir, online) {
     1: { pid: 42, name: 'Ada', raceId: 0x013746, female: true, prof: 'miner' },
     2: { pid: 43, name: 'Bram', raceId: 0x013741, female: false, prof: 'hunter' }
   };
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) {
       if (key === 'onlinePlayers') return online.slice();
       const p = people[id];
@@ -337,7 +338,7 @@ function book(dir, online) {
       }
       fs.writeFileSync(p, text);
     }
-  };
+  });
   let tick = null;
   const fn = new Function('require', 'mp', 'chargenOf', 'setInterval', 'setTimeout',
                           'clearInterval', 'globalThis', 'console', roster);

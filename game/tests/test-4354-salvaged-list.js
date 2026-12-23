@@ -1,10 +1,9 @@
 // test-4354-salvaged-list.js
 //
-// Issue #4354: scripts\mods\List-SalvagedRecords.py writes
-// scripts\mods\content-salvaged.json with no git history, so it runs on the
-// box, and keeps a salvaged cell a station stands in (the Hall of the
-// Elements' study desk, #1387) as Bethesda's. The cases are Python, beside
-// this: tests\salvaged-list-cases.py says each one.
+// Issue #4354: scripts\mods\content-salvaged.json holds for every salvaged
+// cell and worldspace the winning master's own hash, so it never has to be
+// written again when Thornswood puts something in another one. The cases are
+// Python, beside this: tests\salvaged-list-cases.py says each one.
 //
 //     node game/tests/test-4354-salvaged-list.js
 

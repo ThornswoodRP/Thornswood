@@ -20,6 +20,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(__dirname, '..', 'gamemode.js');
 const src = fs.readFileSync(SRC, 'utf8').split(String.fromCharCode(13)).join('');
 
@@ -66,12 +67,12 @@ if (firstBlock && blocksLine) {
   let online = [0xff000a01];
   const sent = [];
   const timers = [];
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) { if (id === 0 && key === 'onlinePlayers') { return online.slice(); } throw new Error(key); },
     getUserByActor: function (a) { return Object.prototype.hasOwnProperty.call(users, a) && online.indexOf(a) >= 0 ? users[a] : -1; },
     getUserGuid: function (u) { return guid[u]; },
     sendCustomPacket: function (u, text) { sent.push({ u: u, packet: JSON.parse(text) }); }
-  };
+  });
   const G = {};
   const run = new Function('mp', 'idOf', 'CHOPPING_BLOCKS', 'SAWMILLS', 'ORES_BY_BASE', 'CHARGEN', 'guard', 'log', 'globalThis', 'setInterval', 'clearInterval',
     cut('const FISHING_SPOT_BASES =', ';') + '\n' +
@@ -163,7 +164,7 @@ if (chopWoodSrc) {
 // ------------------------------------------------------------------ M
 if (mineOreSrc) {
   const calls = [];
-  const mp = new Proxy({}, { get: function (t, k) { return function () { calls.push(k); }; } });
+  const mp = standInEngine({}, { quiet: function (name) { calls.push(name); } });
   const SESSION = {};
   const fn = new Function('mp', 'isVein', 'ORES_BY_BASE', 'ORE_ONE_PLACE', 'globalThis', 'classGate', 'toolGate', 'MINE_SESSION',
     'function withinResourceReach() { return true; }\n' + mineOreSrc + '\nreturn mineOre;');

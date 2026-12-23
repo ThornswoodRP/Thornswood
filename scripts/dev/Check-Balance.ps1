@@ -412,6 +412,10 @@ Head 'The chain: what a recipe asks for against what it is ranked at'
 #                table, the same map Build-RecipeTable.ps1 ranks it by. The
 #                Garlic and Salted Boar Stews sit at expert because Boar Stew
 #                does, held dear over Boar Meat, which nobody gathers.
+#   station      a crafting station for a home (#9255) is a master's work of the
+#                trade that works at it, whatever its boards and ingots cost:
+#                Patrick, 18 December 2026. furniture.json gives the category
+#                its rank, and the row says so.
 #   way in       the cheapest row of a half a new character can reach, moved to
 #                novice so the half has a way in (NOVICE_MUST_BE_REACHABLE),
 #                in a half whose table names that rung in
@@ -446,6 +450,8 @@ function FarReason($row, [int]$gap, [string]$id = '') {
         return 'nobody'
     }
     if ($rf.StartsWith('named outright in RECIPE_RANK')) { return 'kept' }
+    if ($rf -eq 'its category in game\data\furniture.json' -and [string]$row.family -eq 'Crafting stations' -and
+        [string]$row.rank -eq 'master') { return 'station' }
     if ($gap -gt 0 -and [int]$row.inputsWithNoProducer -gt 0 -and $rf.Contains('held above what its placed inputs cost') -and
         $rf.Contains('Kept on purpose')) { return 'unproduced' }
     if ($gap -lt 0 -and [string]$row.rank -eq 'novice' -and
@@ -460,7 +466,7 @@ function FarReason($row, [int]$gap, [string]$id = '') {
 }
 if ($recipes) {
     $inStep = 0; $outStep = 0; $noChain = 0; $far = @()
-    $farWhy = [ordered]@{ kept = 0; unproduced = 0; seasoned = 0; 'way in' = 0; nobody = 0 }
+    $farWhy = [ordered]@{ kept = 0; unproduced = 0; seasoned = 0; station = 0; 'way in' = 0; nobody = 0 }
     $farNobody = @()
     $perHalf = @{}
     foreach ($k in $recipes.recipes.PSObject.Properties.Name) {
@@ -545,6 +551,7 @@ if ($recipes) {
         Say ('    {0,4}  kept on purpose: a rank named in RECIPE_RANK with its reason, the charcoal grades, the kept smelt rows and the college book staves' -f $farWhy.kept)
         Say ('    {0,4}  kept on purpose: held above its inputs because something on its list nobody gathers, Patrick 28 September' -f $farWhy.unproduced)
         Say ('    {0,4}  kept on purpose: a garlic or salt dish at the rank of the dish it seasons, which is kept for one of those reasons (#6902)' -f $farWhy.seasoned)
+        Say ('    {0,4}  kept on purpose: a crafting station for a home, a master''s work of its trade, Patrick 18 December (#9255)' -f $farWhy.station)
         Say ('    {0,4}  kept on purpose: the way into a half whose novice rung its table names as decided, rungsNobodyCanGatherFor' -f $farWhy['way in'])
         if ($farWhy.nobody -gt 0) {
             Bad ("{0} recipe(s) are more than one rung out for none of those reasons, so nobody has looked at them:" -f $farWhy.nobody)

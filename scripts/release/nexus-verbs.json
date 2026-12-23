@@ -218,6 +218,7 @@
         "scripts/mods/character_colors.py",
         "scripts/mods/cistern_passage.py",
         "scripts/mods/content_ids.py",
+        "scripts/mods/dawnstar_sanctuary.py",
         "scripts/mods/dungeon_copies.py",
         "scripts/mods/kolbjorn_dig.py",
         "scripts/mods/last_recipe.py",

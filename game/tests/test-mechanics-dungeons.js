@@ -47,6 +47,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8').split(String.fromCharCode(13)).join('');
 const makePage = require('../../tests/fixtures/panel-page');
@@ -140,7 +141,7 @@ function rig(files, world, extra) {
     if (!(ACTOR[p] + ':worldOrCellDesc' in props)) { props[ACTOR[p] + ':worldOrCellDesc'] = OUTSIDE; props[ACTOR[p] + ':pos'] = [0, 0, 0]; }
     props[ACTOR[p] + ':appearance'] = { name: ['', 'Ada', 'Sten', 'Bryn', 'Orla'][p] };
   }
-  box.mp = {
+  box.mp = standInEngine({
     makeProperty: function () {},
     getServerSettings: () => ({ privDir: 'private' }),
     get: (id, key) => {
@@ -165,7 +166,7 @@ function rig(files, world, extra) {
     destroyActor: (id) => { destroyed.push(id); delete props[id + ':type']; },
     setNpcDifficultyTier: (id, t) => tiers.push({ id, t }),
     getNpcAIState: () => ({})
-  };
+  }, { without: ['getPersistenceCapabilities'].concat(extra.reward ? [] : ['configureDungeonReward'], extra.combat ? [] : ['setNpcCombatStats']) });
   if (extra.reward) { box.mp.configureDungeonReward = (id, cmd) => rewards.push({ id, cmd: JSON.parse(cmd) }); }
   if (extra.combat) { box.mp.setNpcCombatStats = (id, s) => combat.push({ id, s: JSON.parse(s) }); }
   box.removeSpawned = (id) => { destroyed.push(id); delete props[id + ':type']; };

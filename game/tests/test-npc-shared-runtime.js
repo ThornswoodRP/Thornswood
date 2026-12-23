@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const source = fs.readFileSync(path.join(__dirname, '../../game/gamemode.js'), 'utf8');
 const begin = source.indexOf('// NPC SERVER RUNTIME BEGIN');
 const end = source.indexOf('// NPC SERVER RUNTIME END');
@@ -100,7 +101,7 @@ function fixture(options = {}) {
     },
     clearTimeout(handle) { pending.delete(handle); }
   };
-  const api = {
+  const api = standInEngine({
     getLoadedNpcIds() { loadedLookups++; return ids.slice().sort((a,b) => a-b); },
     loadNpcBatch(cursor, limit) {
       assert.ok(Number.isInteger(limit) && limit > 0 && limit <= 8);
@@ -236,11 +237,11 @@ function fixture(options = {}) {
       attacks.push(attack);
       return true;
     },
-    placeActor() { assert.fail('No new cast members'); },
+    place() { assert.fail('No new cast members'); },
     // The engine's Obstacle placements by place (#9536).
     ...(options.gates ? {getNavmeshObstacles(cell) { return plain(options.gates.filter(g => g.cell === cell)); }} : {}),
     destroyActor() { assert.fail('No cast removals'); }
-  };
+  });
   let population = options.population ? {
     configure(id,state) {
       policyEvents.push({kind:"configure",id,at:time});
@@ -873,12 +874,12 @@ test('A triangle\'s links are read again only when a mesh they lead to arrives',
   vm.createContext(context);
   vm.runInContext(source.slice(begin,end),context);
   let ids = [1000060];
-  const nav = context.createNpcNavigation({
+  const nav = context.createNpcNavigation(standInEngine({
     getNavmeshRecords: () => ids.slice(),
     lookupEspmRecordById(id) {
       const record = records.get(id);
       return {record:{fields:[{type:'NVNM',data:record.mesh.data}]},toGlobalRecordId:local => record.mapping.get(local) || 0};
-    }},() => 0,() => {},() => {});
+    }}),() => 0,() => {},() => {});
   const load = (list,pos) => { ids = list; nav.ensureBank(60,pos); while(nav.pending()) nav.work(); };
   load([1000060],[100,100,0]);
   const node = context.npcTriangleAt(nav.meshes.get(1000060),0);

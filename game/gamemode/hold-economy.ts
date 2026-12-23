@@ -193,21 +193,26 @@
     return { key: name.toLowerCase(), name: name };
   }
 
+  /** The hold a cell or a spot in a worldspace is in, as one of HOLDS, or ''. */
+  function holdOfPlace(desc, pos) {
+    if (String(desc).toLowerCase() === SOLSTHEIM) { return 'ravenrock'; }
+    var at = null;
+    try { at = holdAt({ desc: desc, pos: pos }); } catch (e) { at = null; }
+    return (at && own(OF_LOCATION, at)) ? OF_LOCATION[at] : '';
+  }
+
   /** The hold a person is working in, as one of HOLDS, or 'elsewhere'. */
   function holdOf(actorId) {
     var desc = '', pos = null;
     try { desc = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { desc = ''; }
     try { pos = mp.get(actorId, 'pos'); } catch (e) { pos = null; }
-    if (desc.toLowerCase() === SOLSTHEIM) { return 'ravenrock'; }
-    var at = null;
-    try { at = holdAt({ desc: desc, pos: pos }); } catch (e) { at = null; }
-    if (!at) {
-      var rec = null;
-      try { rec = cameInOf(actorId); } catch (e) { rec = null; }
-      if (rec) {
-        var inWorld = rec.world && String(rec.world).toLowerCase() === desc.toLowerCase();
-        at = (inWorld && rec.hold) || rec.lastHold || null;
-      }
+    var place = holdOfPlace(desc, pos), at = null;
+    if (place) { return place; }
+    var rec = null;
+    try { rec = cameInOf(actorId); } catch (e) { rec = null; }
+    if (rec) {
+      var inWorld = rec.world && String(rec.world).toLowerCase() === desc.toLowerCase();
+      at = (inWorld && rec.hold) || rec.lastHold || null;
     }
     return (at && own(OF_LOCATION, at)) ? OF_LOCATION[at] : ELSEWHERE;
   }
@@ -264,6 +269,7 @@
                                         or supply, as merchant-trading.js has it;
       hauled(from, to)                  one haul confirmed;
       holdOf(actorId)                   the hold a person is counted in;
+      holdOfPlace(desc, pos)            the hold a place is in, or '';
       snapshot()                        a copy of what is held, for the push
                                         and the harness.
   */
@@ -283,7 +289,7 @@
       if (HOLDS.indexOf(dest) < 0) { return false; }
       return add(String(from || '').toLowerCase(), 'hauled', { key: dest, name: dest }, 1);
     },
-    holdOf: holdOf,
+    holdOf: holdOf, holdOfPlace: holdOfPlace,
     snapshot: function () {
       return JSON.parse(JSON.stringify({ keepDays: KEEP_DAYS, days: state.days, names: state.names }));
     }
