@@ -41998,7 +41998,7 @@ module.exports = {
              boards: staffBoards, wall: staffWall, takedown: staffTakedown },
     command: command, touched: touched, here: here, claim: claim, deeds: deeds,
     doorLine: doorLine, DOOR_LINE_PROPERTY: DOOR_LINE_PROPERTY,
-    holderOf: holderOf, buildingOf: buildingOf, holdOfBuilding: holdOfBuilding, nameOf: nameOf, giveDeed: giveDeed,
+    holderOf: holderOf, buildingOf: buildingOf, nameOf: nameOf, giveDeed: giveDeed,
     setLock: setLock, mold: mold, cutKey: cutKey, mayPass: mayPass, mayLock: mayLock,
     holdsKey: holdsKey, holdsMold: holdsMold, holdsDeed: holdsDeed, pageRow: pageRow, spotOf: spotOf,
     // The live mold (#4837). See A MOLD CUTS KEYS ONLY FOR THE CLAIM IT WAS PRESSED FOR.
@@ -42007,7 +42007,7 @@ module.exports = {
     holdsMasterKey: holdsMasterKey, masterLabel: masterLabel, liveMaster: liveMaster,
     masterKeysOf: masterKeysOf, MASTER_KEY: MASTER_KEY,
     giveNamed: giveNamed, doorsOf: doorsOf, push: push, ownedBy: ownedBy,
-    wayOut: wayOut,
+    wayOut: wayOut, holdOfBuilding: holdOfBuilding,
     // The one lock the server keeps for everybody (#9062). See HOW A LOCK WORKS HERE.
     lockedNow: lockedNow, turnLock: turnLock, waysIn: waysIn, buildingLocked: buildingLocked,
     lockBuilding: lockBuilding, latchWaysOut: latchWaysOut, claimEnded: claimEnded, OWN_PROPERTY: OWN_PROPERTY,

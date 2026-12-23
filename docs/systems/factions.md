@@ -252,8 +252,16 @@ opens is `game/ui/thornswood-hallboard.js`. The pages are
 each button sends one `/group-v1` line, which nobody types and no help
 names (#1630).
 
-Who holds Business Owner, a staff seat or a faction's Leader role comes
-from the site with the door's list (`factionLeaderProfiles` for the Leader
-roles, leaving out one two accounts hold). The other way, the server asks
-the site to set a faction's member and Officer roles (`/api/faction`) after
-every change, and again with each new list for any the site could not set.
+The server asks the site to set a faction's member and Officer roles
+(`/api/faction`) after every change, and again with each new list for any
+the site could not set. The Leader role goes the other way, from Discord to
+the game.
+
+Staff seats read Owner, Gamemaster, Dev, Loremaster, and Moderator
+off the Discord account. Business Owner and the faction Leader roles
+are read the same way; the site sends each Leader role with the
+profiles of the account that holds it (`factionLeaderProfiles`), and
+leaves out a Leader role two accounts hold. A Dev may found one
+business. Any other staff seat founds a business only when the
+account also holds Business Owner. One business is capped on the
+account, and one book on each faction.
