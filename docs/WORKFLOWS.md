@@ -49,6 +49,7 @@ whose only result is its own status and log.
 | [dependency-snapshot.yml](../.github/workflows/dependency-snapshot.yml) | `push` (main), `workflow_dispatch` | Dependency snapshot: restores every .NET project on Linux and sends main's NuGet packages to the dependency graph Dependabot reads (#6380), in place of GitHub's automatic submission, which ran on every branch. | A dependency snapshot on the repository's dependency graph. |
 | [engine-pin-forward.yml](../.github/workflows/engine-pin-forward.yml) | `pull_request` (moving `engine/skymp`), `merge_group` | Engine pin moves forward: fails a pull request whose pin is not ahead of the last one on the fork's engine-changes. | Nothing. |
 | [engine-pin.yml](../.github/workflows/engine-pin.yml) | `workflow_dispatch`, `push` (main, `engine/skymp`) | Engine pin: moves `engine/skymp` to the fork's newest green head with every record, on the rolling pull request `engine-pin/next`. | Pushes `engine-pin/next`, opens or updates its pull request, starts engine.yml, test-tasks.yml and pr-body.yml. |
+| [engine-pin-cured.yml](../.github/workflows/engine-pin-cured.yml) | `push` (main), `workflow_run` (Build check (pull requests) of `engine-pin/next`) | Wakes engine-pin.yml when a merge to main can have cured the rolling pin's red build check. | Starts engine-pin.yml. |
 
 ## On issues and the board
 
