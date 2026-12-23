@@ -17,7 +17,9 @@ const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..', '..');
 const gm = fs.readFileSync(path.join(ROOT, 'game', 'gamemode.js'), 'utf8').split('\r\n').join('\n');
-const menu = fs.readFileSync(path.join(ROOT, 'game', 'ui', 'thornswood-menu.js'), 'utf8');
+// The Esc menu's files: the tabs are listed in -tabs.js and Staff World's pages drawn in -world.js.
+const menu = ['thornswood-menu.js', 'thornswood-menu-tabs.js', 'thornswood-menu-world.js']
+  .map((f) => fs.readFileSync(path.join(ROOT, 'game', 'ui', f), 'utf8')).join('\n');
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
