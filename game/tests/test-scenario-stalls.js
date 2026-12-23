@@ -55,6 +55,7 @@
 
       node game\tests\test-scenario-stalls.js
 */
+const stackMark = require('../../tests/fixtures/stack-mark');
 const path = require('path');
 const standIn = require('../../tests/stand-in-server.js');
 const BOOK = require(path.join(__dirname, '..', '..', 'game', 'market-stalls.js'));
@@ -152,22 +153,31 @@ yes('B4 Bob cannot claim it while she keeps it (' + v.said + ')', /Steward/.test
 yes('B4 and is never told who keeps it', JSON.stringify(v).indexOf('Alice') < 0);
 
 // ----------------------------------------------------- C. laying out --
+// The mark of the stack of that base they carry and do not wear (#9826).
+function markOf(who, base) { return stackMark(w.mp().get(who, 'inventory').entries.find(function (e) { return e.baseId === base && !e.worn; }) || { baseId: base }); }
 v = stall(ALICE, 'open ' + HERS);
 const swords = (v.pack || []).filter(function (x) { return x.what === 'Iron Sword'; });
 yes('C1 her panel lists what she carries to lay out: not gold, not the sword she wears (' + JSON.stringify(swords) + ')',
     swords.length === 1 && swords[0].count === 3 && v.pack.every(function (x) { return x.what !== 'Gold'; }));
-v = stall(ALICE, 'lay ' + encodeURIComponent(w.descOf(SWORD)) + ' 0 2 gold 30');
+v = stall(ALICE, 'lay ' + encodeURIComponent(w.descOf(SWORD)) + ' ' + markOf(ALICE, SWORD) + ' 2 gold 30');
 yes('C2 she lays out 2 swords at 30 gold: they leave her pack and are on the stall (' + v.said + ')',
     count(ALICE, SWORD) === 1 && v.lines.length === 1 && v.lines[0].count === 2 && v.lines[0].words === '30 gold');
-v = stall(ALICE, 'lay ' + encodeURIComponent(w.descOf(GOLD)) + ' 0 10 gold 1');
+v = stall(ALICE, 'lay ' + encodeURIComponent(w.descOf(GOLD)) + ' ' + markOf(ALICE, GOLD) + ' 10 gold 1');
 yes('C3 gold is refused as goods, and nothing moves (' + v.said + ')', /price, not goods/.test(v.said) && count(ALICE, GOLD) === 100);
 v = stall(ALICE, 'find iron ingot');
 yes('C4 Find turns up Iron Ingot for a goods price', (v.found || []).some(function (f) { return f.name === 'Iron Ingot' && f.base === encodeURIComponent(w.descOf(INGOT)); }));
-v = stall(ALICE, 'lay ' + encodeURIComponent(w.descOf(SALT)) + ' 0 3 goods ' + encodeURIComponent(w.descOf(INGOT)) + ' 2');
+v = stall(ALICE, 'lay ' + encodeURIComponent(w.descOf(SALT)) + ' ' + markOf(ALICE, SALT) + ' 3 goods ' + encodeURIComponent(w.descOf(INGOT)) + ' 2');
 const salt = lineOf(v, 'Salt Pile');
 yes('C5 she lays out 3 salt at 2 Iron Ingot a piece (' + JSON.stringify(salt) + ')',
     !!salt && salt.count === 3 && salt.words === '2 Iron Ingot' && count(ALICE, SALT) === 2);
 const sword = lineOf(v, 'Iron Sword');
+{
+  const courts = w.box().__thornswoodCourts, rate = courts.rate;
+  courts.rate = function (hold, kind) { return kind === 'stalls' ? 8 : 0; };
+  const hers = stall(ALICE, 'open ' + HERS), his = stall(BOB, 'open ' + HERS);
+  courts.rate = rate;
+  yes('C6 she is shown what the hold takes of each sale, and a customer is not (' + hers.tax + ')', hers.tax === 8 && !('tax' in his));
+}
 
 // --------------------------------------------------------- D. buying --
 v = stall(BOB, 'open ' + HERS);
@@ -222,6 +232,9 @@ const savedLine = saved.stalls[HERS].lines[0];
 yes('G1 a pack transaction saves the item and its price by plugin before restart',
     savedLine.entry.baseId === w.descOf(SALT) && savedLine.price.goods.base === w.descOf(INGOT));
 const kept = JSON.stringify(saved);
+// The Jarl of Whiterun has set a tax of 20% on stall sales (test-scenario-courts.js sets one on the page).
+w.writePrivate('courts.json', { version: 1, limits: { stalls: [0, 20], guild: [0, 10], building: [0, 50] },
+  holds: { whiterun: { titles: {}, thanes: [], ranks: {}, taxes: { stalls: 20 } } }, shifts: {} });
 const r = w.restart();
 yes('G1 the server restarts', r.loaded);
 // A restarted gamemode asks the inventory reservation again (#5908).
@@ -236,8 +249,23 @@ v = stall(BOB, 'buy ' + lineOf(v, 'Salt Pile').n + ' 1');
 yes('G2 and it sells (' + v.said + ')', v.said === 'Bought Salt Pile.' && count(BOB, SALT) === 3 && count(BOB, INGOT) === 0 && count(ALICE, INGOT) === 6);
 
 stall(ALICE, 'open ' + HERS);
-v = stall(ALICE, 'lay ' + encodeURIComponent(w.descOf(SALT)) + ' 0 1 gold 5');
+v = stall(ALICE, 'lay ' + encodeURIComponent(w.descOf(SALT)) + ' ' + markOf(ALICE, SALT) + ' 1 gold 5');
 yes('G3 she lays out one more salt, at 5 gold (' + v.said + ')', lineOf(v, 'Salt Pile').words === '5 gold' && count(ALICE, SALT) === 1);
+
+stall(BOB, 'open ' + HERS);
+const court = function () { return P().courtMoney('whiterun'); };
+const hers0 = count(ALICE, GOLD), his0 = count(BOB, GOLD);
+yes('G4 goods given for goods paid no tax', court().week.tax === 0);
+heardAt = w.heard(ALICE).length;
+v = stall(BOB, 'buy ' + lineOf(v, 'Salt Pile').n + ' 1');
+w.run(2000);
+yes('G4 Bob pays the 5, she has 4 and the hold 1 (' + w.heardSince(ALICE, heardAt).join(' | ') + ')',
+    count(BOB, GOLD) === his0 - 5 && count(ALICE, GOLD) === hers0 + 4 && court().week.tax === 1 &&
+    w.heardSince(ALICE, heardAt).indexOf('Salt Pile sold for 5 gold. The hold takes 1 gold of tax.') >= 0);
+yes('G4 once, with nothing left to send (' + JSON.stringify(court().rows) + ')', court().waiting === 1 && /^Stall tax, /.test(court().rows[0].what) &&
+    book().taxOut.length === 0 && JSON.stringify(w.readPrivate('property.json').courtBook.receipts) === '{}');
+stall(ALICE, 'open ' + HERS);
+stall(ALICE, 'lay ' + encodeURIComponent(w.descOf(SALT)) + ' ' + markOf(ALICE, SALT) + ' 1 gold 5');
 
 // --------------------------------------- H. a steward, staff, letting go --
 v = stall(BOB, 'end');

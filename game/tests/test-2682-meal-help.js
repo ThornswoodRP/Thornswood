@@ -14,6 +14,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const gm = fs.readFileSync(path.join(ROOT, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
@@ -62,11 +63,11 @@ if (strip && GROUPS) {
     }
   }
 }
-yes('116 records lose their own magic, the list in the design comment', stripCount === 116);
+yes('139 records lose their own magic, the 116 of the design comment and the fishing plugin\'s 23 (#9902)', stripCount === 139);
 // The four fine feasts (#3152) are in the feast group, which keeps its own
 // magic: a feast carries only the effect that says what the server does.
-yes('and so do the 63 original fine dishes (#2906)', [...FINE].filter(function (d) { return !SEASONED[d]; }).length === 67 &&
-  fineStripped === 63);
+yes('and so do the 78 fine dishes (#2906)', [...FINE].filter(function (d) { return !SEASONED[d]; }).length === 82 &&
+  fineStripped === 78);
 yes('every seasoned dish loses its own magic before the server applies the extra', seasonedStripped === Object.keys(SEASONED).length);
 yes('a soup warms by default, and nothing else does', !!season && JSON.stringify(season.plain) === JSON.stringify({ soup: 'warm' }));
 yes('garlic gives the guard and salt gives stamina',
@@ -114,12 +115,12 @@ function idOf(d) { return ids[d] || 0; }
 function rig(groups, hurtHas) {
   const store = {}, calls = [];
   let online = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online; } if (key === 'worldOrCellDesc' || key === 'pos') { return null; } return store[id]; },
     set: function (id, key, v) { store[id] = JSON.parse(JSON.stringify(v)); }
-  };
+  });
   const hurt = { exposed: function () { return false; } };
   if (hurtHas.guarded) { hurt.guarded = function (id, feast) { calls.push(['guarded', id, feast]); return true; }; }
   if (hurtHas.unguarded) { hurt.unguarded = function (id) { calls.push(['unguarded', id]); return true; }; }

@@ -30,6 +30,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..', '..');
 function read(p) { return fs.readFileSync(path.join(REPO_DIR, p), 'utf8').replace(/\r/g, ''); }
 
@@ -175,7 +176,7 @@ function box(reachable = true, waitForLever, saved = {}, existingGlobal = {}, pu
   const calls = [], said = [], logs = [], sets = [];
   const packs = {};
   const timers = [];
-  const mp = {
+  const mp = standInEngine({
     lookupEspmRecordById(id) {
       const r = records[id >>> 0];
       if (!r) { return { record: null }; }
@@ -212,7 +213,7 @@ function box(reachable = true, waitForLever, saved = {}, existingGlobal = {}, pu
       if (cell === '5f536:Skyrim.esm') { return HARM_NEAR; }
       return [LEVER, P1, P2, P3, GATE, DART, BAD, PLAIN, 0xff000123];
     }
-  };
+  });
   const g = existingGlobal;
   new Function('globalThis', 'mp', 'say', 'console', 'withinResourceReach', 'FOLGUNTHUR_CATA_LEVERS',
     'YSGRAMOR_EXIT_CHAINS', 'FOLGUNTHUR_SHAFT_CONTROLS', 'FOLGUNTHUR_BRIDGE_KEYHOLE', 'FOLGUNTHUR_CLAW_GATES', 'FOLGUNTHUR_ENTRY_PULLS', 'FOLGUNTHUR_ROTATING_LEVERS', 'GEIRMUND_EXIT_LEVER',

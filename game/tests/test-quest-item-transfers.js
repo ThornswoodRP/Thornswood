@@ -1,15 +1,16 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const source=fs.readFileSync(require('node:path').join(__dirname,'../../game/gamemode.js'),'utf8').replace(/\r\n/g,'\n');
 const {createQuestItemPolicy}=require('../../game/quest-items');
 const ids=Array.from({length:7},(_,i)=>0x05017000+i);
 let failed=false,writes=0,reads=0,noticeFails=false;
 const notices=[];
 const noticeErrors=[];
-const mp={getDescFromId:id=>{if(failed)throw Error('native identity unavailable');return ids.includes(id)?(id&0xffffff).toString(16)+':Thornswood-Content.esp':id.toString(16)+':Skyrim.esm';},
- get:()=>{reads++;return {entries:[{baseId:ids[0],count:1},{baseId:15,count:7},{baseId:12,count:2}]};},set:()=>{writes++;}};
+const mp=standInEngine({getDescFromId:id=>{if(failed)throw Error('native identity unavailable');return ids.includes(id)?(id&0xffffff).toString(16)+':Thornswood-Content.esp':id.toString(16)+':Skyrim.esm';},
+ get:()=>{reads++;return {entries:[{baseId:ids[0],count:1},{baseId:15,count:7},{baseId:12,count:2}]};},set:()=>{writes++;}});
 const policy=createQuestItemPolicy(mp);
-const ctx={mp,Buffer,questItemBlocked:id=>policy.blocked(id),guard:(name,fn)=>fn,
+const ctx={mp,Buffer,stackMark:require('../../tests/fixtures/stack-mark'),questItemBlocked:id=>policy.blocked(id),guard:(name,fn)=>fn,
  say:(actor,message)=>{if(noticeFails)throw Error('chat is unavailable');notices.push([actor,message]);},
  console:{error:(message)=>noticeErrors.push(message)},
  log:()=>{throw Error('diagnostic is unavailable');},auditPerson:()=>'',auditItem:()=>'',auditSource:()=>'',auditCell:()=>'',

@@ -22,6 +22,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const ROOT = path.join(__dirname, '..');
 const bot = require(path.join(ROOT, 'scripts', 'bot', 'bot.js'));
@@ -58,10 +59,10 @@ const box = {
   require: require, Buffer: Buffer,
   Date: Date, Math: Math, Number: Number, String: String, Array: Array, Object: Object, JSON: JSON,
   setTimeout: function () { return 1; }, setInterval: function () { return 1; }, clearInterval: function () { },
-  mp: {
+  mp: standInEngine({
     getServerSettings: function () { return { privDir: PRIV, thornswoodServer: 'bot', thornswoodRequirePass: true }; },
     get: function () { return []; }, getUserByActor: function () { return -1; }, kick: function () { }
-  }
+  })
 };
 vm.createContext(box);
 vm.runInContext(src.slice(a, b), box, { filename: 'gamemode.js (join pass)' });

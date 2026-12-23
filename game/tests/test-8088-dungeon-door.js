@@ -23,6 +23,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..', '..');
 const makePage = require('../../tests/fixtures/panel-page');
 const CR = String.fromCharCode(13);
@@ -67,11 +68,23 @@ const DOOR_MINE = 'd6:Skyrim.esm';    // on the road, into the mine
 const MINE_PLACE = {
   name: 'Redbelly Mine', tiers: [1, 2, 3], cells: [MINE],
   waysIn: { [DOOR_MINE]: { room: MINE, pos: [1521.5, -340.5, 217.75], rot: [0, 0, -Math.PI / 2] } },
-  copies: { 2: { first: '200000', cells: { [MINE]: MINE2 } }, 3: { first: '204000', cells: { [MINE]: MINE3 } } }
+  copies: { 2: { first: '200000', cells: { [MINE]: MINE2 } }, 3: { first: '204000', cells: { [MINE]: MINE3 } } },
+  // #8854: who stands in each tier and who guards its end chest.
+  enemies: { 1: ['skeever'], 2: ['spider', 'skeever'], 3: ['spider', 'skeever', 'bandit'] },
+  bosses: { 2: { word: 'a bandit chief' } }
+};
+const MINE_ENEMIES = {
+  bases: { skeever: { word: 'skeevers' }, spider: { word: 'frostbite spiders' }, bandit: { word: 'bandits' } },
+  endChestLock: { 2: 1, 3: 25, 4: 50, 5: 75 }
 };
 // #8107: a crypt whose one tier is 4, which needs 3 or more of a party going in together.
 const CRYPT = 'F1:Skyrim.esm';
 const DOOR_CRYPT = 'd7:Skyrim.esm';   // on the road, into the crypt
+// #9541: a chamber every tier of the mine shares, which only tier 3 reaches,
+// and its door back into the mine, which leads into tier 3's copy.
+const CHAMBER = 'C9:Skyrim.esm';
+const DOOR_CHAMBER_BACK = 'd8:Skyrim.esm';
+MINE_PLACE.waysOut = { [DOOR_CHAMBER_BACK]: { room: MINE, tier: 3, why: 'the way back from a chamber only tier 3 reaches' } };
 const REFS = {
   [DOOR_IN]: { id: 0xd1, cell: WORLD, pos: [100, 0, 0] },
   [DOOR_OUT]: { id: 0xd2, cell: TEMPLE, pos: [0, 0, 0] },
@@ -79,7 +92,8 @@ const REFS = {
   [DOOR_BACK]: { id: 0xd4, cell: BARROW, pos: [0, 0, 0] },
   [DOOR_HOUSE]: { id: 0xd5, cell: WORLD, pos: [3000, 0, 0] },
   [DOOR_MINE]: { id: 0xd6, cell: WORLD, pos: [-3000, 0, 0] },
-  [DOOR_CRYPT]: { id: 0xd7, cell: WORLD, pos: [6000, 0, 0] }
+  [DOOR_CRYPT]: { id: 0xd7, cell: WORLD, pos: [6000, 0, 0] },
+  [DOOR_CHAMBER_BACK]: { id: 0xd8, cell: CHAMBER, pos: [0, 0, 0] }
 };
 const ME = 0x14, FRIEND = 0x15, STRANGER = 0x16, OTHER = 0x17, PAL = 0x18;
 function world(extra) {
@@ -94,7 +108,7 @@ function world(extra) {
   for (const d of Object.keys(REFS)) { byId[REFS[d].id] = d; }
   const sets = [], calls = [], logs = [], props = {};
   const W = { actors: actors, sets: sets, calls: calls, logs: logs, props: props, onActivate: null, reads: 0, party: [100, 101] };
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function (name, o) { props[name] = o; },
     set: function (id, name, v) {
       sets.push({ id: id, name: name, v: v });
@@ -126,13 +140,14 @@ function world(extra) {
       calls[calls.length - 1].letThrough = answer === '';
       if (answer === '') { actors[actor].cell = door === REFS[DOOR_IN] ? TEMPLE : actors[actor].cell; }
     }
-  };
+  });
   const loot = {
     tierOf: function (desc) {
       return { 'a1:skyrim.esm': 2, 'b1:skyrim.esm': 2, 'e1:skyrim.esm': 1, '200000:thornswood-content.esp': 2,
         '204000:thornswood-content.esp': 3, 'f1:skyrim.esm': 4 }[desc] || 0;
     },
     TIER_PLACES: [MINE_PLACE],
+    TIER_ENEMIES: MINE_ENEMIES,
     PILES: {
       1: { chest: { gold: [2, 5] }, end: { gold: [5, 10], gear: 'low' } }, 2: { chest: { gold: [3, 6] }, end: { gold: [10, 20], gear: 'low' } },
       3: { chest: { gold: [5, 10] }, end: { gold: [20, 40], gear: 'low' } }, 4: { chest: { gold: [10, 20] }, end: { gold: [50, 100], gear: 'medium' } },
@@ -148,7 +163,7 @@ function world(extra) {
     mp: mp, console: console, JSON: JSON, Object: Object, Number: Number, String: String, Math: Math, Date: Date,
     log: function () { logs.push(Array.prototype.slice.call(arguments).join(' ')); },
     BUILDING_BY_DOOR: { [DOOR_IN]: TEMPLE, [DOOR_OUT]: TEMPLE, [DOOR_DEEPER]: BARROW, [DOOR_BACK]: TEMPLE, [DOOR_HOUSE]: HOUSE,
-      [DOOR_MINE]: MINE, [DOOR_CRYPT]: CRYPT },
+      [DOOR_MINE]: MINE, [DOOR_CRYPT]: CRYPT, [DOOR_CHAMBER_BACK]: MINE },
     BUILDING_NAME: { [TEMPLE]: 'Bleak Falls Temple', [BARROW]: 'Bleak Falls Barrow', [HOUSE]: 'Riverwood Trader' }
   };
   box.globalThis = box;
@@ -206,6 +221,11 @@ if (block) {
   W.actors[0xff000001] = { profileId: -1, cell: WORLD, pos: [130, 0, 0] };
   yes('A15 nor an NPC going through', api.pressed(0xff000001, 0xd1, DOOR_IN) === '');
   delete W.actors[0xff000001];
+  W.actors[ME].cell = CHAMBER;
+  yes('A15a nor the way back from a chamber only one tier reaches, which leads into that tier\'s copy (#9541)',
+      api.pressed(ME, 0xd8, DOOR_CHAMBER_BACK) === '' && api.wayBackOf(DOOR_CHAMBER_BACK) === 3 &&
+      api.wayBackOf(DOOR_MINE) === 0);
+  W.actors[ME].cell = WORLD;
 
   // Enter.
   W.sets.length = 0;
@@ -335,10 +355,15 @@ if (block) {
     const all = W.views(ME);
     return all.length ? all[all.length - 1].v : null;
   };
+  yes('F2b the lowest tier says who stands in it', v.foes === 'Skeevers stand here.');
   const t3 = picked(3);
   yes('F4 picking tier 3 shows its words and who is inside its copy',
       t3.tier === 3 && t3.enemies === api.ENEMIES[3] && /5 to 10 gold and supplies, the end chest 20 to 40 gold/.test(t3.chests) && t3.people === 1);
+  yes('F2c tier 3 says who stands in it, and no boss', t3.foes === 'Frostbite spiders, skeevers and bandits stand here.');
   const t2 = picked(2);
+  yes('F2d tier 2 says who stands in it, who guards its end chest and that chest\'s lock',
+      t2.foes === 'Frostbite spiders and skeevers stand here. A bandit chief guards the end chest. ' +
+        'The end chest has a Novice lock, so bring a lockpick.');
   yes('F4b and tier 2 counts its own copy', t2.tier === 2 && t2.people === 1);
   const said = [];
   W.sets.length = 0;
@@ -523,6 +548,15 @@ if (block) {
   const wrong = ways.filter(function (w) { return lowerDoors[w.door.toLowerCase()] !== w.way.room.toLowerCase() || out[w.door]; });
   yes('C4 every way in of the tier table is a door the door table sends into its room, and asks (' + ways.length +
       ' doors, ' + wrong.length + ' not)', ways.length >= 10 && wrong.length === 0);
+  yes('C4b every tier of a place with a pick says who stands in it, in words the table has, and every boss has a word',
+      tiers.places.filter(function (p) { return p.tiers.length > 1; }).every(function (p) {
+        return p.tiers.every(function (t) {
+          const kinds = (p.enemies || {})[t] || [];
+          const boss = (p.bosses || {})[t];
+          return kinds.length > 0 && kinds.every(function (k) { return !!(tiers.enemies.bases[k] || {}).word; }) &&
+            (!boss || /^(an? |[A-Z][a-z]+$)/.test(boss.word));
+        });
+      }));
   yes('C5 and every tier past a way in\'s lowest has a copy of the room it opens into',
       ways.every(function (w) {
         return w.place.tiers.slice(1).every(function (t) { return !!(w.place.copies[String(t)] || {}).cells[w.way.room]; });
@@ -533,6 +567,7 @@ if (block) {
 {
   const view = { open: true, name: 'Bleak Falls Temple', tier: 2, tierWord: 'Tier 2', of: 5,
     enemies: 'Its enemies have a quarter more health and hit a tenth harder.',
+    foes: 'Draugr and skeletons stand here. A draugr lord guards the end chest.',
     chests: 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.',
     inside: '2 other people are inside now, 1 of them from your party.', people: 2, party: 1, note: '', at: 1 };
   const p = makePage();
@@ -546,7 +581,8 @@ if (block) {
   yes('D2 the server\'s view opens it and says so', api.isOpen() && p.told.indexOf('thornswood-front dungeon:opened') >= 0);
   const all = root ? root.innerHTML : '';
   yes('D3 it says the place, that it is active, and its tier', /Bleak Falls Temple/.test(all) && /This place is active/.test(all) && /Tier 2/.test(all));
-  yes('D4 it says what the tier means and who is inside', /a quarter more health/.test(all) && /12 to 35 gold/.test(all) &&
+  yes('D4 it says who stands there, what the tier means and who is inside',
+      /Draugr and skeletons stand here\. A draugr lord guards the end chest\./.test(all) && /a quarter more health/.test(all) && /12 to 35 gold/.test(all) &&
       /2 other people are inside now, 1 of them from your party\./.test(all));
   yes('D5 two tier marks of five are lit', (all.match(/class="pip on"/g) || []).length === 2 && (all.match(/class="pip( on)?"/g) || []).length === 5);
   const enter = p.doc.querySelector('[data-do="enter"]');

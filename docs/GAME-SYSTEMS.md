@@ -53,7 +53,7 @@ of these:
   just opened, cuts a key at a forge and claims a farm at a crop;
 - the prompt that answers an offer with Accept and Refuse;
 - a panel: the Esc menu for the profession, the class, the skill tree, the
-  body, friends and the party, journals, group books and every town's
+  body, friends and the party, journals, a group's own pages and every town's
   notice board, the notice board itself, the trade window, a trader's wares, and the help,
   on Help in the Esc menu (#1633);
 - activating the thing itself in the world: E on a board, its drop box, a driver or
@@ -249,6 +249,7 @@ its own system.
 | Party | [Party](systems/party.md) |
 | Trade | [Trade](systems/trade.md) |
 | Journals | [Journals](systems/journal.md) |
+| Events | [Events](systems/events.md) |
 | Factions and businesses | [Factions and businesses](systems/factions.md) |
 | Voice | [Voice](systems/voice.md) |
 | Emotes | [Emotes](systems/emotes.md) |
@@ -290,12 +291,14 @@ on that quest's cooldown. A company sale can take some coin out of
 the world. It does not buy a rank.
 
 [Dungeon loot](systems/dungeon-loot.md). An urn or a chest in a dungeon,
-a cave, or a sewer pays gold, ordinary goods, and sometimes a novice or
-master spell tome, from the tier of that place. The chest at the end
-holds that tier's largest pile and one piece of gear. A few burial goods
-are found only this way. A dead body can be searched too: an enemy in a
-dungeon carries one thing that fits it, and anything good on any other
-body is rare.
+a cave, or a sewer pays gold and ordinary goods, from the tier of that
+place. The chest at the end holds that tier's largest pile, one piece of
+gear, and a burial piece or, from tier 3, a novice or master spell tome.
+A few burial goods are found only this way. A dead body can be searched
+too: an enemy in a dungeon carries one thing that fits it, and anything
+good on any other body is rare. Opening one shows what it holds as a list
+to take from, and what one person leaves stays for the next until the
+place rests.
 
 [Pets](systems/pets.md). No NPC followers. A few tier 4 and tier 5
 dungeons have a stray in a den, tamed with the food it eats. A character

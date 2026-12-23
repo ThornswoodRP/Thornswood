@@ -1,8 +1,12 @@
 'use strict';
 // Browser-order stand-in shared by the real page regressions.
+const fs = require('fs');
+const path = require('path');
 const vm = require('vm');
 
-function makePage() {
+// extra, when given, is handed each element once its attributes are read, for
+// a page that asks more of an element than the panels do (hub-page.js).
+function makePage(extra) {
   const ids = {};
   const pg = { told: [], sent: [], loading: '', listeners: [] };
 
@@ -12,9 +16,10 @@ function makePage() {
   function Node(tag) {
     const n = {
       nodeType: 1, tagName: String(tag || 'div').toUpperCase(), attrs: {}, children: [], kids: [],
-      parentNode: null, style: {}, textContent: '', value: '', disabled: false, onclick: null,
+      parentNode: null, style: { setProperty(k, v) { this[k] = String(v); } }, textContent: '', value: '', disabled: false, onclick: null,
       isContentEditable: false, _id: '', _class: '', _html: '', _ls: [],
       appendChild(c) {
+        if (c.nodeType === 11) { c.childNodes.forEach(function (k) { n.appendChild(k); }); return c; }
         if (c.parentNode) { c.parentNode.removeChild(c); }
         c.parentNode = this; this.children.push(c); return c;
       },
@@ -24,6 +29,10 @@ function makePage() {
         if (i >= 0) { list.splice(i, 1); c.parentNode = null; }
         return c;
       },
+      remove() { if (this.parentNode) { this.parentNode.removeChild(this); } },
+      dispatchEvent(ev) { pg.fire(this, ev.type, ''); return true; },
+      after(c) { this.parentNode.insertBefore(c, this.nextSibling); },
+      replaceWith(c) { this.parentNode.insertBefore(c, this); this.remove(); },
       insertBefore(c, ref) {
         if (!ref) { return this.appendChild(c); }
         if (c === ref) { return c; }
@@ -106,12 +115,19 @@ function makePage() {
       get() { return this.nodeType === 1 ? null : String(this._text || ''); },
       set(v) { if (this.nodeType !== 1) { this._text = String(v); } }
     });
+    // A text node's words, and what makes an element one to write in.
+    Object.defineProperty(n, 'data', { get() { return this.nodeValue; }, set(v) { this.nodeValue = v; } });
+    Object.defineProperty(n, 'contentEditable', {
+      get() { return this.attrs.contenteditable || 'inherit'; },
+      set(v) { this.attrs.contenteditable = String(v); this.isContentEditable = String(v) === 'true'; }
+    });
     Object.defineProperty(n, 'innerHTML', {
       // What is in the node now, as a browser reads it back, so a node
       // changed in place (thornswoodDialog.patch) reads as it now is.
       get() { return (this._text ? escText(this._text) : '') + this.childNodes.map(outer).join(''); },
       set(h) {
         this._html = String(h);
+        if (pg.onHtml) { pg.onHtml(this._html); }
         this._text = '';
         this.childNodes.forEach(function (c) { c.parentNode = null; });
         this.children = [];
@@ -132,9 +148,11 @@ function makePage() {
     return '<' + tag + attrs + '>' + (VOID.indexOf(tag) >= 0 ? '' : k.innerHTML + '</' + tag + '>');
   }
   function matcher(sel) {
-    const last = String(sel).trim().split(/\s+/).pop();
-    const m = /^([a-z0-9]*)(?:#([\w-]+))?((?:\.[\w-]+)*)(?:\[([\w-]+)(?:="([^"]*)")?\])?$/i.exec(last);
+    const parts = String(sel).trim().split(/\s+/), last = parts.pop();
+    const inside = parts.length ? matcher(parts.join(' ')) : null;
+    const m = /^([a-z0-9]*)(?:#([\w-]+))?((?:\.[\w-]+)*)((?:\[[\w-]+(?:="[^"]*")?\])*)$/i.exec(last);
     if (!m) { return function () { return false; }; }
+    const wants = Array.from(m[4].matchAll(/\[([\w-]+)(?:="([^"]*)")?\]/g));
     const classes = m[3] ? m[3].split('.').filter(Boolean) : [];
     return function (el) {
       if (el.nodeType !== 1) { return false; }
@@ -142,16 +160,17 @@ function makePage() {
       if (m[2] && el.id !== m[2]) { return false; }
       const have = String(el.className).split(/\s+/);
       if (classes.some(function (c) { return have.indexOf(c) < 0; })) { return false; }
-      if (m[4] && !el.hasAttribute(m[4])) { return false; }
-      if (m[4] && m[5] !== undefined && el.getAttribute(m[4]) !== m[5]) { return false; }
-      return true;
+      for (let up = el.parentNode; inside && !inside(up); up = up.parentNode) { if (!up.parentNode) { return false; } }
+      return wants.every(function (w) {
+        return el.hasAttribute(w[1]) && (w[2] === undefined || el.getAttribute(w[1]) === w[2]);
+      });
     };
   }
   const VOID = ['input', 'br', 'img', 'hr', 'meta', 'link', 'source', 'wbr', 'col'];
   function parse(html) {
     const out = [];
     const open = [];
-    const tag = /<(\/?)([a-z0-9]+)((?:\s+[a-z-]+(?:="[^"]*")?)*)\s*(\/?)>/gi;
+    const tag = /<!--|<(\/?)([a-z0-9]+)((?:\s+[a-z-]+(?:="[^"]*")?)*)\s*(\/?)>/gi;
     let m, end = 0;
     function words(text) {
       if (!text) return;
@@ -160,7 +179,13 @@ function makePage() {
       if (up) { n.parentNode = up; up.kids.push(n); } else out.push(n);
     }
     while ((m = tag.exec(html))) {
-      words(html.slice(end, m.index)); end = tag.lastIndex;
+      words(html.slice(end, m.index));
+      if (!m[2]) {   // a comment draws nothing, and one left open runs to the end, as a browser reads it
+        const shut = html.indexOf('-->', m.index);
+        end = tag.lastIndex = shut < 0 ? html.length : shut + 3;
+        continue;
+      }
+      end = tag.lastIndex;
       const name = m[2].toLowerCase();
       if (m[1]) {
         for (let i = open.length - 1; i >= 0; i--) {
@@ -176,10 +201,26 @@ function makePage() {
       el.className = el.attrs['class'] || '';
       const up = open[open.length - 1];
       if (up) { el.parentNode = up; up.kids.push(el); } else { out.push(el); }
+      if (extra) { extra(el); }
       if (!m[4] && VOID.indexOf(name) < 0) { open.push(el); }
     }
     words(html.slice(end));
+    out.forEach(fillIn);
     return out;
+  }
+
+  // A box drawn with something in it holds that, as in a browser.
+  function fillIn(el) {
+    if (el.nodeType !== 1) { return; }
+    if (el.tagName === 'INPUT') { el.value = el.attrs.value || ''; return; }
+    if (el.tagName === 'TEXTAREA') { el.value = el.textContent; return; }
+    if (el.tagName === 'SELECT') {
+      const options = el.querySelectorAll('option');
+      const picked = options.filter(function (o) { return o.hasAttribute('selected'); })[0] || options[0];
+      el.value = !picked ? '' : picked.hasAttribute('value') ? picked.getAttribute('value') : picked.textContent;
+      return;
+    }
+    el.kids.forEach(fillIn);
   }
 
   const win = {
@@ -214,6 +255,8 @@ function makePage() {
   doc.readyState = 'complete';
   doc.activeElement = doc.body;
   doc.createElement = function (t) { return Node(t); };
+  doc.createElementNS = function (ns, t) { return Node(t); };
+  doc.createDocumentFragment = function () { const n = Node('#fragment'); n.nodeType = 11; return n; };
   doc.createTextNode = function (t) { const n = Node('#text'); n.nodeType = 3; n.textContent = String(t); return n; };
   // The node with that id that is in the document, as a browser has it: a
   // detached copy made with the same id (a parsed model, a removed row) is not.
@@ -272,6 +315,9 @@ function makePage() {
         l.heard++;
         l.fn.call(node, ev);
       }
+      // The handler a page set as a property, when the event bubbles or is on its own node. A click's is
+      // left to click(), which the harnesses that fire one call or stand in for.
+      if (type !== 'click' && !capture && !ev.now && node.nodeType === 1 && typeof node['on' + type] === 'function') { ev.currentTarget = node; node['on' + type](ev); }
     }
     for (let i = pathUp.length - 1; i >= 1 && !ev.stopped; i--) { run(pathUp[i], true, false); }
     if (!ev.stopped) { run(pathUp[0], false, true); }
@@ -284,6 +330,8 @@ function makePage() {
     const press = k.length === 1 || k === 'Enter' ? pg.fire(t, 'keypress', k) : null;
     return { down: down, press: press };
   };
+  // What index.html loads before any panel, and every world panel draws with.
+  pg.run('thornswood-kit.js', fs.readFileSync(path.join(__dirname, '../../game/ui/thornswood-kit.js'), 'utf8'));
   return pg;
 }
 

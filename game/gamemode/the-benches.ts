@@ -2221,6 +2221,8 @@ const CRAFT_SIZE_BY_FAMILY = {
   // Build-RecipeTable.ps1's family for a record type it names no family for.
   // Its one row today is the forge's Key (KEYM, #7546): 5 seconds, as before.
   'Everything else': 'medium',
+  // The soul gem bench's own family (#4673): 5 seconds, as before it had a size.
+  'Soul gems': 'medium',
   // The furniture (#9255): its families are the categories of furniture.json.
   'Small odds and ends': 'small', 'Seating': 'medium', 'Rugs': 'medium', 'Curtains and banners': 'medium',
   'Bedrolls': 'medium', 'Lights': 'medium', 'Metal pieces': 'medium', 'Tables and desks': 'large',

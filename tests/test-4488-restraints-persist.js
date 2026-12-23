@@ -6,6 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
+const standInEngine = require('./stand-in-engine');
 const ROOT = path.resolve(__dirname, '..');
 const SOURCE = process.env.RESTRAINT_SOURCES || path.join(ROOT, 'game/gamemode');
 const STAFF = fs.readFileSync(path.join(SOURCE, 'staff.ts'), 'utf8');
@@ -73,7 +74,7 @@ function boot(w, prior) {
       r.sessionEvents.push(['line', pid, message.end]);
       if (w.afterEnd) w.afterEnd();
     },
-    mp: {
+    mp: standInEngine({
       getServerSettings: () => {
         if (w.settingsFault) throw new Error('injected unavailable server settings');
         return { privDir: w.dir, forBotDir: path.join(w.dir, 'for-bot') };
@@ -115,7 +116,7 @@ function boot(w, prior) {
       getActorRuntimeIdentity: id => { assert.equal(id, B); return w.runtime; },
       getNpcAIState: id => { assert.equal(id, B); return { profileId: w.targetProfile, lifeGeneration: w.life, isHuman: true, isConnected: true }; },
       kick: id => { r.kicked.push(id); r.sessionEvents.push(['kick', id]); }
-    }
+    })
   };
   if (!prior) vm.createContext(box);
   box.__testRig = r;

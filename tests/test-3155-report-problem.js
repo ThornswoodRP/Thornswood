@@ -36,6 +36,7 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 const siteFiles = require('./site-files');
+const standInEngine = require('./stand-in-engine');
 
 const GM = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const SITE = path.join(REPO_DIR, 'site', 'server.js');
@@ -185,7 +186,7 @@ const WORLD = {
   0xff000013: { profileId: 13, name: 'Farkas', cell: 'Whiterun', pos: [0, 0, 0] }
 };
 const STAFF = { 13: true };
-const fakeMp = {
+const fakeMp = standInEngine({
   get(id, prop) {
     if (id === 0 && prop === 'onlinePlayers') return Object.keys(WORLD).map(Number);
     const a = WORLD[id];
@@ -196,7 +197,7 @@ const fakeMp = {
     if (prop === 'worldOrCellDesc') return a.cell;
     return undefined;
   }
-};
+});
 const g = {};
 const characterNumber = /^function characterNumberFromToken\(word\) \{[\s\S]*?^\}/m.exec(src)?.[0] || '';
 const ask = block ? new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer', 'setInterval',
@@ -473,10 +474,11 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
     yes('6 /sessions?find= starts the page search with it, and a session id is searched',
         /var f = new URLSearchParams\(location\.search\)\.get\('find'\);\s*if \(f\) SFIND\.q = String\(f\)\.slice\(0, 80\);/.test(hub) &&
         /var hay = \[\s*s\.session, /.test(hub));
-    yes('6 and opens the one person it leaves', /\(mq \|\| \(SFIND\.q && people\.length === 1\) \? ' open' : ''\)/.test(hub));
+    yes('6 and its Logs button opens that session by its id', /data-logs="' \+ esc\(s\.session\) \+ '"/.test(hub) &&
+        /openLogs\(b\.dataset\.logs, b\.dataset\.w\)/.test(hub));
     yes('6 the inbox calls it a problem', /n\.kind === 'ticket' \|\| n\.kind === 'problem'\) \? n\.kind : 'bug'/.test(hub));
     yes('6 and shows the problem\'s id, which its issue names (#5505)',
-        /\(n\.kind === 'problem' \? '  &middot;  report ' \+ esc\(n\.id\) : ''\)/.test(hub));
+        /\(n\.kind === 'problem' \? ' · report ' \+ esc\(n\.id\) : ''\)/.test(hub));
     yes('6 "Buttons, not commands" carries the exception, with its date', /Report a problem/.test(rules) && /21 Oct/.test(rules) && /#3155/.test(rules));
   } catch (e) {
     yes('the harness ran to the end: ' + (e && e.stack ? e.stack : e), false);

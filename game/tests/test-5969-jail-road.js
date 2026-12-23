@@ -35,6 +35,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const T = require('../../tests/gamemode-tables.js');
@@ -163,7 +164,7 @@ const locks = {};
 const latches = {};
 const online = PEOPLE.map(function (p) { return p.a; });
 const logged = [];
-const mp = {
+const mp = standInEngine({
   makeProperty: function () { },
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -182,7 +183,7 @@ const mp = {
   getDescFromId: function (id) { return descOf(id); },
   lookupEspmRecordById: function () { return null; },
   getNeighborsByPosition: function () { return []; }
-};
+});
 const box = {
   console: { log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); } },
   require: require, mp: mp, Date: FakeDate,

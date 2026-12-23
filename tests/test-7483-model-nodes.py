@@ -14,6 +14,10 @@ to List-CellRefs.py that came with it:
       texture is listed; a hidden node says it is hidden;
   M6  a drawn shape's bounding sphere is placed in the model with its
       parents' turn, scale and move, its radius scaled ("sphere");
+  R1  a part turned a quarter to the left goes to the left in both readers,
+      this one and List-ToolRecords.py's box of a carried item (#9933: both
+      turned every part the other way, so a trap's trigger on a turned part
+      lay where nothing was);
   M3  of two archives holding a model, the later plugin's is read, and a
       loose file under meshes wins over both; every holder is named;
   M4  a model in no archive says NOT FOUND and the run exits 1;
@@ -24,9 +28,13 @@ to List-CellRefs.py that came with it:
       node and body, the body's layer by name (TRIGGER for a trigger
       volume) and shape, and a box shape's half sizes in Skyrim's units;
       every Havok block carries its first bytes in hex;
+  M9  each animation a model carries is listed (#9928): its name, its length,
+      the events it sends, and where each node it moves starts and ends;
   C1  a reference a later plugin deletes bare (no NAME, no DATA) keeps the
       base and place the plugin before gave it, says which plugin placed
       it, and so is still listed as deleted when in reach.
+  C4  a reference prints what works it: what activates it, its links and
+      the scripts on it with their values (#9928);
   B1  --beside (#4672) lists every placed reference of the bases the
       pattern names, indoors, with what stands within reach of it in the
       same cell and nothing from another cell or out of reach; each
@@ -103,6 +111,20 @@ def forge_nif(mark):
     return nif.bytes()
 
 
+def tool_nif():
+    """A part turned a quarter to the left, with a flat shape under it from
+    the middle to (10, 1, 0) and a node at its end, (10, 0, 0)."""
+    nif = FX.Nif()
+    root, part, end, shape = nif.add('BSFadeNode'), nif.add('NiNode'), nif.add('NiNode'), nif.add('BSTriShape')
+    nif.node(root, 'BSFadeNode', 'Tool', 0, (0.0, 0.0, 0.0), IDENT, 1.0, [part])
+    nif.node(part, 'NiNode', 'Part', 0, (0.0, 0.0, 0.0), FX.turn(0, 0, 90), 1.0, [end, shape])
+    nif.node(end, 'NiNode', 'End', 0, (10.0, 0.0, 0.0), IDENT, 1.0, [])
+    corners = b''.join(struct.pack('<4f', x, y, 0.0, 0.0) for x, y in ((0.0, 0.0), (10.0, 0.0), (10.0, 1.0)))
+    nif.blocks[shape] = ['BSTriShape', nif.av('Handle', 0, (0.0, 0.0, 0.0), IDENT, 1.0) + bytes(16) + struct.pack('<3i', -1, -1, -1) +
+                         struct.pack('<QHHI', 4 | 0x401 << 44, 1, 3, 54) + corners + struct.pack('<3H', 0, 1, 2) + bytes(4)]
+    return nif.bytes()
+
+
 def plate_nif():
     """A plate: a node holding a collision object whose body is on the
     TRIGGER layer, its shape a box 0.4 by 0.3 by 0.1 Havok units across."""
@@ -117,6 +139,30 @@ def plate_nif():
     nif.blocks[coll] = ['bhkCollisionObject', struct.pack('<iHi', plate, 129, body)]
     nif.blocks[body] = ['bhkRigidBody', struct.pack('<iBBH', box, 12, 0, 0) + bytes(200)]
     nif.blocks[box] = ['bhkBoxShape', struct.pack('<If', 0, 0.01) + bytes(8) + struct.pack('<4f', 0.2, 0.15, 0.05, 0)]
+    return nif.bytes()
+
+
+def stair_nif():
+    """A stair whose "Down05" lowers its steps 640 units in a second and a
+    half, sending "TransDown05" at the end."""
+    nif = FX.Nif()
+    root = nif.add('BSFadeNode')
+    steps = nif.add('NiNode')
+    down = nif.add('NiControllerSequence')
+    interp = nif.add('NiTransformInterpolator')
+    move = nif.add('NiTransformData')
+    text = nif.add('NiTextKeyExtraData')
+    nif.node(root, 'BSFadeNode', 'Stairs01', 0, (0.0, 0.0, 0.0), IDENT, 1.0, [steps])
+    nif.node(steps, 'NiNode', 'Steps', 0, (0.0, 0.0, 0.0), IDENT, 1.0, [])
+    nif.blocks[down] = ['NiControllerSequence', struct.pack('<iII', nif.string('Down05'), 1, 1) +
+                        struct.pack('<iiB5i', interp, -1, 0, nif.string('Steps'), -1, -1, -1, -1) +
+                        struct.pack('<fiIfffii', 1.0, text, 2, 1.0, 0.0, 1.5, -1, -1) + bytes(2)]
+    nif.blocks[interp] = ['NiTransformInterpolator', struct.pack('<8fi', 0, 0, 0, 1, 0, 0, 0, 1, move)]
+    # Two turns first, so the moves are found behind them.
+    nif.blocks[move] = ['NiTransformData', struct.pack('<II', 2, 1) + struct.pack('<10f', 0, 1, 0, 0, 0, 1.5, 1, 0, 0, 0) +
+                        struct.pack('<II', 2, 1) + struct.pack('<8f', 0, 0, 0, 0, 1.5, 0, 0, -640) + struct.pack('<I', 0)]
+    nif.blocks[text] = ['NiTextKeyExtraData', struct.pack('<iI', -1, 2) +
+                        struct.pack('<fifi', 0.0, nif.string('start'), 1.5, nif.string('TransDown05'))]
     return nif.bytes()
 
 
@@ -150,17 +196,15 @@ with tempfile.TemporaryDirectory(prefix='tw-7483-') as tmp:
     yes('the run exits 0 when the model is read (%d)' % code, code == 0)
 
     fire, embers = byname.get('ForgeFire', {}), byname.get('Embers', {})
-    # The nine floats of a nif's rotation are the turn's columns (nif.xml
-    # Matrix33, the reading scripts/mods/Build-NoticeBoard.py takes, M = the
-    # floats' rows turned over), so FX.turn(0, 0, 90) written as rows turns
-    # x to -y. Root at (100, 0, 0): ForgeFire at (10, 0, 5) lands at
-    # (100, -10, 5). Embers at (0, 3, 1) inside ForgeFire, scale 2, is
-    # (10, 6, 7) in the root, turned (6, -10, 7), so (106, -10, 7).
+    # The nine floats of a nif's rotation are the turn's rows (#9933), so
+    # FX.turn(0, 0, 90) turns x to y. Root at (100, 0, 0): ForgeFire at
+    # (10, 0, 5) lands at (100, 10, 5). Embers at (0, 3, 1) inside ForgeFire,
+    # scale 2, is (10, 6, 7) in the root, turned (-6, 10, 7), so (94, 10, 7).
     yes('M1 ForgeFire\'s own translation is "at" (%s)' % fire.get('at'), fire.get('at') == [10.0, 0.0, 5.0])
     yes('M1 ForgeFire is placed with the root\'s turn and move (%s)' % fire.get('inModel'),
-        fire.get('inModel') == [100.0, -10.0, 5.0])
+        fire.get('inModel') == [100.0, 10.0, 5.0])
     yes('M1 Embers is placed through two parents, turned and scaled (%s)' % embers.get('inModel'),
-        embers.get('inModel') == [106.0, -10.0, 7.0])
+        embers.get('inModel') == [94.0, 10.0, 7.0])
     yes('M1 each names its parent block', fire.get('parent') == 0 and embers.get('parent') == 1)
     shader = next((r for r in rows if r.get('type') == 'BSEffectShaderProperty'), {})
     yes('M2 the particle system says so and names its shader (%s)' % embers.get('shader'),
@@ -171,11 +215,21 @@ with tempfile.TemporaryDirectory(prefix='tw-7483-') as tmp:
         byname.get('Unlit', {}).get('hidden') is True and fire.get('hidden') is False)
 
     flames = byname.get('Flames', {})
-    # Flames sits at ForgeFire's own place, (100, -10, 5) in the model, its
-    # sphere 10 up and 30 round inside a node of scale 2: (100, -10, 25), 60.
+    # Flames sits at ForgeFire's own place, (100, 10, 5) in the model, its
+    # sphere 10 up and 30 round inside a node of scale 2: (100, 10, 25), 60.
     yes('M6 a shape\'s bounding sphere is placed and scaled in the model (%s)' % flames.get('sphere'),
-        flames.get('sphere') == [100.0, -10.0, 25.0, 60.0])
+        flames.get('sphere') == [100.0, 10.0, 25.0, 60.0])
     yes('M6 a node and a particle system carry no sphere', 'sphere' not in fire and 'sphere' not in embers)
+
+    # A handle 10 along x with nothing round it, on a part turned a quarter to
+    # the left: it has to end 10 along y.
+    nodes, tools = module('list_model_nodes_7483', LISTER), module('list_tool_records_7483', os.path.join('scripts', 'dev', 'List-ToolRecords.py'))
+    turned = nodes.nodes(tool_nif())
+    end = next((r for r in turned if r.get('name') == 'End'), {})
+    yes('R1 List-ModelNodes.py puts the end of a part turned left on the left (%s)' % end.get('inModel'),
+        end.get('inModel') == [0.0, 10.0, 0.0])
+    facts = tools.mesh_facts(tool_nif())
+    yes('R1 so does List-ToolRecords.py\'s box (%s)' % facts, 'box (-1, 0, 0, 0, 10, 0)' in facts)
 
     seat = next((r for r in rows if r.get('type') == 'BSFurnitureMarkerNode'), {})
     yes('M7 a furniture marker lists each position, heading in degrees, animation and entry (%s)' % seat.get('markers'),
@@ -213,6 +267,17 @@ with tempfile.TemporaryDirectory(prefix='tw-7483-') as tmp:
         body.get('layer') == 12 and body.get('layerName') == 'TRIGGER' and body.get('shape') == box.get('block'))
     yes('M8 the box\'s half sizes are in Skyrim\'s units (%s)' % box.get('halfExtents'),
         box.get('halfExtents') == [14.0, 10.5, 3.5])
+
+    with open(os.path.join(traps, 'Stairs01.nif'), 'wb') as f:
+        f.write(stair_nif())
+    code, rows, out = run(data, 'Traps\\Stairs01.nif')
+    down = next((r for r in rows if r.get('type') == 'NiControllerSequence'), {})
+    yes('M9 an animation gives its name, length and events (%s %s %s)' % (down.get('name'), down.get('to'), down.get('keys')),
+        code == 0 and down.get('name') == 'Down05' and down.get('to') == 1.5 and
+        down.get('keys') == [[0.0, 'start'], [1.5, 'TransDown05']])
+    yes('M9 and where the node it moves starts and ends (%s)' % down.get('moves'),
+        down.get('moves') == {'Steps': {'still': [0.0, 0.0, 0.0], 'first': [0.0, 0.0, 0.0],
+                                        'last': [0.0, 0.0, -640.0], 'keys': 2}})
     yes('M8 every Havok block carries its first bytes in hex',
         all(r.get('hex') for r in (coll, body, box)) and coll.get('hex', '').startswith(struct.pack('<i', 1).hex()))
     yes('M8 the run exits 0 (%d)' % code, code == 0)
@@ -252,6 +317,26 @@ with tempfile.TemporaryDirectory(prefix='tw-7483-') as tmp:
         r.get('base') == ('a.esm', 0x50) and r.get('pos') and tuple(r['pos'][:3]) == (10.0, 20.0, 0.0))
     yes('C1 it says which plugin placed it (%s)' % r.get('placedBy'), r.get('placedBy') == 'A.esm')
 
+    # C5 (#9524): each plugin's own copy, in load order. A.esm places it,
+    # B.esp moves it and starts it off with a parent, C.esp deletes it.
+    moved = R.record(b'REFR', 0x100, [(b'NAME', struct.pack('<I', 0x50)),
+                                      (b'DATA', struct.pack('<6f', 11.0, 21.0, 5.0, 0.0, 0.0, 0.0)),
+                                      (b'XESP', struct.pack('<II', 0x70, 1))], 0x800)
+    cpaths = [paths[0]]
+    for name, body in (('Moves.esp', world_plugin([moved], ['A.esm'])), ('Drops.esp', world_plugin([bare], ['A.esm']))):
+        cpaths.append(os.path.join(tmp, name))
+        with open(cpaths[-1], 'wb') as f:
+            f.write(body)
+    cplugins = [WB.Plugin(p, os.path.basename(p)) for p in cpaths]
+    copies = CR.copies_of(cplugins, {('a.esm', 0x100), ('a.esm', 0x999)})
+    yes('C5 every copy of it, in load order (%s)' % copies.get(('a.esm', 0x100)),
+        copies.get(('a.esm', 0x100)) == [
+            {'by': 'A.esm', 'pos': [10.0, 20.0, 0.0]},
+            {'by': 'Moves.esp', 'pos': [11.0, 21.0, 5.0], 'disabled': True, 'parent': ('a.esm', 0x70), 'opposite': True},
+            {'by': 'Drops.esp', 'pos': None, 'deleted': True}])
+    yes('C5 a reference no plugin carries has no copies (%s)' % copies.get(('a.esm', 0x999)),
+        copies.get(('a.esm', 0x999)) == [])
+
     # C2 (#9508): a locked, owned chest says its lock and its owner.
     chest = R.record(b'REFR', 0x101, [(b'NAME', struct.pack('<I', 0x51)),
                                       (b'DATA', struct.pack('<6f', 12.0, 20.0, 0.0, 0.0, 0.0, 0.0)),
@@ -272,6 +357,58 @@ with tempfile.TemporaryDirectory(prefix='tw-7483-') as tmp:
     out = CR.describe(FakeWorld(), ('c.esm', 0x101), got)
     yes('C2 the printed line names the lock and the owner (%s, %s)' % (out.get('lock'), out.get('owner')),
         out.get('lock') == {'level': 50, 'key': '52:c.esm'} and out.get('owner') == '53:c.esm')
+
+    # C6 (#9523): a door says where it leads, and so does each copy of it.
+    door = R.record(b'REFR', 0x105, [(b'NAME', struct.pack('<I', 0x54)),
+                                     (b'DATA', struct.pack('<6f', 14.0, 20.0, 0.0, 0.0, 0.0, 0.0)),
+                                     (b'XTEL', struct.pack('<I6fI', 0x106, 100.5, -200.25, 30.0, 0.0, 0.0, math.pi / 2, 0))])
+    path = os.path.join(tmp, 'Door.esm')
+    with open(path, 'wb') as f:
+        f.write(world_plugin([door], []))
+    dp = [WB.Plugin(path, 'Door.esm')]
+    got = CR.walk_refs(dp, lambda k, w, r: True).get(('door.esm', 0x105), {})
+    out = CR.describe(FakeWorld(), ('door.esm', 0x105), got)
+    yes('C6 the door says the door it leads to, the spot and the way you face (%s)' % out.get('teleport'),
+        out.get('teleport') == {'door': '106:door.esm', 'to': [100.5, -200.2, 30.0], 'turn': 90.0})
+    dc = CR.copies_of(dp, {('door.esm', 0x105)})[('door.esm', 0x105)]
+    yes('C6 its copy names the same teleport (%s)' % [CR.named(FakeWorld(), c) for c in dc],
+        [CR.named(FakeWorld(), c) for c in dc] == [{'by': 'Door.esm', 'pos': [14.0, 20.0, 0.0],
+                                                    'teleport': {'door': '106:door.esm', 'to': [100.5, -200.2, 30.0]}}])
+
+    # C4 (#9928): what works a reference: the two that activate it, its
+    # links and the scripts on it, each value as the record has it.
+    def word(s):
+        return struct.pack('<H', len(s)) + s
+
+    def prop(name, kind, body):
+        return word(name) + bytes([kind, 1]) + body
+    vmad = (struct.pack('<hhH', 5, 2, 2) + word(b'GateScript') + b'\0' + struct.pack('<H', 5) +
+            prop(b'Gate', 1, struct.pack('<HhI', 0, -1, 0x60)) + prop(b'Tiles', 11, struct.pack('<IHhIHhI', 2, 0, -1, 0x61, 0, -1, 0)) +
+            prop(b'Count', 3, struct.pack('<i', -2)) + prop(b'Open', 5, b'\1') + prop(b'Wait', 4, struct.pack('<f', 1.5)) +
+            word(b'Plain') + b'\0' + struct.pack('<H', 0))
+    fields = [(b'VMAD', vmad), (b'NAME', struct.pack('<I', 0x51)), (b'XAPR', struct.pack('<If', 0x62, 0.5)),
+              (b'XAPR', struct.pack('<If', 0x63, 0.0)), (b'XLKR', struct.pack('<II', 0x64, 0x65)),
+              (b'XLKR', struct.pack('<II', 0, 0x66)), (b'DATA', struct.pack('<6f', 12.0, 20.0, 0.0, 0.0, 0.0, 0.0))]
+
+    def gate(pairs, name):
+        path = os.path.join(tmp, name)
+        with open(path, 'wb') as f:
+            f.write(world_plugin([R.record(b'REFR', 0x102, pairs)], []))
+        return CR.walk_refs([WB.Plugin(path, name)], lambda k, w, r: True).get((name.lower(), 0x102), {})
+    out = CR.describe(FakeWorld(), ('d.esm', 0x102), gate(fields, 'D.esm'))
+    yes('C4 what activates it, with each delay (%s)' % out.get('activatedBy'),
+        out.get('activatedBy') == [{'ref': '62:d.esm', 'after': 0.5}, {'ref': '63:d.esm', 'after': 0.0}])
+    yes('C4 what it is linked to, with each keyword (%s)' % out.get('links'),
+        out.get('links') == [{'keyword': '64:d.esm', 'ref': '65:d.esm'}, {'keyword': None, 'ref': '66:d.esm'}])
+    yes('C4 the scripts on it, with their values (%s)' % out.get('scripts'),
+        out.get('scripts') == {'GateScript': {'Gate': '60:d.esm', 'Tiles': ['61:d.esm', None], 'Count': -2, 'Open': True, 'Wait': 1.5},
+                               'Plain': {}})
+    try:
+        CR.describe(FakeWorld(), ('e.esm', 0x102), gate([(b'VMAD', vmad + b'\0')] + fields[1:], 'E.esm'))
+        said = ''
+    except ValueError as e:
+        said = str(e)
+    yes('C4 scripts that do not read to their end stop it (%s)' % said, 'bytes' in said)
 
     # C3 (#9547): the deploy gate's line splits on spaces, so a plugin with
     # spaces in its name is written with _ for each, and the lister reads it

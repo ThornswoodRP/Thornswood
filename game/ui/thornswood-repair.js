@@ -28,6 +28,7 @@
   var category = 'all';
   var search = '';
   var confirmAll = false;
+  var stop = null;
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'repair:' + what); }
@@ -43,164 +44,147 @@
     return false;
   }
 
-  function esc(s) {
-    return String(s == null ? '' : s)
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
+  var K = window.thornswoodKit, esc = K.esc;
 
-  /*
-    THE LOOK IS THE NOTICE BOARD'S, which is the party panel's. Every colour
-    below is one that panel already uses. No :hover and no transitions.
-  */
-  var CSS = [
-    '#' + ID + '{position:fixed;inset:0;z-index:2147483000;display:none;',
-    '  background:radial-gradient(ellipse at center,rgba(0,0,0,.50) 0%,rgba(0,0,0,.72) 100%);',
-    '  font-family:"Palatino Linotype",Palatino,Georgia,serif;color:#d9cfb4}',
-    '#' + ID + '.on{display:grid;place-items:center}',
-    '#' + ID + ' .panel{width:900px;max-width:calc(100vw - 48px);max-height:calc(100vh - 48px);',
-    '  display:grid;grid-template-rows:auto 1fr auto;',
-    '  background:rgba(18,15,12,.98);border-radius:10px;border:1px solid rgba(198,170,109,.42);',
-    '  outline:1px solid rgba(198,170,109,.14);outline-offset:4px;',
-    '  box-shadow:0 24px 80px rgba(0,0,0,.7);overflow:hidden}',
-    '#' + ID + ' h2{margin:0;padding:18px 24px 14px;font-size:26px;font-weight:normal;line-height:1.1;',
-    '  color:#f6e9c8;border-bottom:1px solid rgba(198,170,109,.22);display:flex;align-items:baseline;gap:14px}',
-    '#' + ID + ' h2 .sub{font-size:14px;color:rgba(217,207,180,.7);font-style:italic}',
-    '#' + ID + ' .body{overflow:auto;padding:16px 24px;display:block;font-size:16px}',
-    '#' + ID + ' .foot{padding:12px 24px;border-top:1px solid rgba(198,170,109,.22);',
-    '  display:flex;gap:10px;align-items:center;justify-content:flex-end}',
-    '#' + ID + ' .row{display:flex;align-items:center;gap:10px;padding:10px 12px;flex-wrap:wrap;',
-    '  border:1px solid rgba(198,170,109,.30);background:rgba(0,0,0,.20);margin-bottom:8px}',
-    '#' + ID + ' .row .nm{flex:1;min-width:160px;font-size:16px;line-height:1.35}',
-    '#' + ID + ' .row .why{color:rgba(217,207,180,.7);font-style:italic;font-size:14px}',
-    '#' + ID + ' button{font-family:inherit;font-style:normal;font-weight:normal;cursor:pointer;',
-    '  border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);color:#e9d19b;',
-    '  padding:6px 12px;font-size:15px;line-height:20px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}',
-    '#' + ID + ' button.go{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
-    '#' + ID + ' .toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}',
-    '#' + ID + ' .toolbar input{flex:1;min-width:110px;padding:8px;background:#201b16;color:#eee0c3;border:1px solid #63533a;font:inherit}',
-    '#' + ID + ' button.selected{background:#473622;color:#f5d795;border-color:#d1a85e}',
-    '#' + ID + ' table{width:100%;border-collapse:collapse;line-height:1.35}',
-    '#' + ID + ' th{text-align:left;color:#baa47f;font-weight:normal;font-size:13px;white-space:nowrap}',
-    '#' + ID + ' td,' + '#' + ID + ' th{padding:10px 7px;border-bottom:1px solid rgba(198,170,109,.20);vertical-align:middle}',
-    '#' + ID + ' .meter{display:inline-block;width:68px;height:7px;border-radius:6px;background:#40362b;margin-right:6px;vertical-align:middle;overflow:hidden}',
-    '#' + ID + ' .meter i{display:block;height:100%;background:#d7ad6b;border-radius:6px}',
-    '#' + ID + ' .meter i.low{background:#c67f62}',
-    '#' + ID + ' .meter i.high{background:#98b582}',
-    '#' + ID + ' .tag{display:inline-block;background:#443524;color:#e1c69b;border-radius:4px;padding:1px 5px;font-size:12px}',
-    '#' + ID + ' .danger{color:#e9a27a;background:#512f25}',
-    '#' + ID + ' .utility{margin-top:16px;padding:13px;border:1px solid #55462f;border-radius:7px}',
-    '#' + ID + ' .utility input{padding:8px;background:#201b16;color:#eee0c3;border:1px solid #63533a;font:inherit;margin:0 6px}',
-    '#' + ID + ' .none{color:rgba(217,207,180,.7);font-style:italic;padding:6px 2px}',
-    '#' + ID + ' .note{color:rgba(217,207,180,.7);font-size:12.5px;line-height:1.5;margin-top:8px}',
-    '#' + ID + ' ::-webkit-scrollbar{width:10px;height:10px}',
-    '#' + ID + ' ::-webkit-scrollbar-track{background:rgba(0,0,0,.25)}',
-    '#' + ID + ' ::-webkit-scrollbar-thumb{background:rgba(198,170,109,.35);border:2px solid transparent;',
-    '  background-clip:padding-box;border-radius:6px}',
-    '#' + ID + ' ::-webkit-scrollbar-corner{background:transparent}'
+  // The look is thornswood-kit.js's; these are the few things only this panel has.
+  var CSS = K.css(ID, 860) + '\n' + [
+    '#' + ID + ' td .meter{width:70px}',
+    '#' + ID + ' .why{color:var(--bad);font-size:12px}'
   ].join('\n');
 
   function build() {
-    if (root) { return; }
-    var style = document.createElement('style');
-    style.textContent = CSS;
-    document.head.appendChild(style);
-    root = document.createElement('div');
-    root.id = ID;
-    root.innerHTML =
-      '<div class="panel"><h2>Repair</h2><div class="body"></div>' +
-      '<div class="foot"><button data-do="close">Close</button></div></div>';
-    document.body.appendChild(root);
-    root.addEventListener('click', function (e) {
-      if (e.target === root) { close(); }
-    });
-    var foot = root.querySelector('.foot button');
-    if (foot) { foot.onclick = function () { close(); }; }
+    if (!root) { root = K.mount(ID, 'Repair', CSS, close); }
   }
 
-  function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
-
-  /** Why a row has no button, in the words a person reads. */
+  /** Why a row has no button, in the few words the row has room for. */
   function why(row, kitsByKind) {
     var kit = kitsByKind[row.kind] || {};
-    if (row.cond >= row.to) { return 'A repair by you would not raise it.'; }
+    if (row.cond >= row.to) { return 'Already at ' + row.cond + '%'; }
     // Not your trade, or not its bench (#4578): the server says where it is mended.
     if (row.where) { return row.where; }
-    if (!kit.made) { return 'No ' + row.kit + ' has been made in the world yet.'; }
-    return 'You carry no ' + row.kit + '. ' + (/^[aeiou]/i.test(row.maker) ? 'An ' : 'A ') +
-      row.maker + ' makes them.';
+    return kit.made ? 'You carry no ' + row.kit : 'No ' + row.kit + ' in the world yet';
+  }
+
+  /** What a piece does at its condition: 100% when sound, 75% at 0%, 105% at 120%. */
+  function does(row) {
+    if (row.kind === 'clothing') { return ''; }
+    var cond = Number(row.cond);
+    var effect = cond >= 120 ? 105 : cond >= 100 ? 100 : 75 + cond / 4;
+    if (/\(Masterwork\)/.test(row.name)) { effect *= 1.1; }
+    if (/\(Crude\)/.test(row.name)) { effect *= 0.9; }
+    return (row.kind === 'weapon' ? 'Damage ' : 'Armour ') + Math.round(effect * 100) / 100 + '%';
+  }
+
+  function when(at) {
+    var d = new Date(at), h = d.getHours();
+    return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()] + ' ' + d.getDate() + ', ' +
+      (h % 12 || 12) + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes() + (h < 12 ? ' AM' : ' PM');
+  }
+
+  /** The staff side: whose gear, the button, and who was repaired lately. */
+  function drawStaff() {
+    var out = '<div class="row" data-row-key="staff">' + (data.staffOther ? '<input class="in wide" data-person placeholder="Person by name or #ID" aria-label="Person by name or ID">' : '') +
+      '<button type="button" class="btn main" data-staff>' + (data.staffOther ? 'Repair their gear' : 'Repair my gear') + '</button></div>' +
+      '<table data-row-key="staff-log"><thead><tr><th>When</th><th>Who</th><th>By</th><th class="r">Pieces</th></tr></thead><tbody>';
+    (data.staffLog || []).forEach(function (r) {
+      out += '<tr><td class="dim nw">' + esc(when(r.at)) + '</td><td>' + esc(r.who) + '</td><td>' + esc(r.by) + '</td><td class="r">' + esc(r.items || '') + '</td></tr>';
+    });
+    if (!(data.staffLog || []).length) { out += '<tr><td colspan="4" class="dim">None in 30 days.</td></tr>'; }
+    return out + '</tbody></table>';
+  }
+
+  function drawChests() {
+    return (data && data.chests || []).map(function (c, i) {
+      return '<div class="card" data-row-key="chest' + i + '"><div class="row"><b class="bright">' + esc(c.place) + ', chest</b><span class="tag">&minus;' + esc(c.lose) + '% a day</span>' +
+        '<span class="sp"></span><span class="dim">Next drop in ' + K.until(c.nextMs, 'hms') + '</span></div><div class="dim">' +
+        c.rows.map(function (r) { return esc(r.name) + (r.count > 1 ? ' \u00d7' + esc(r.count) : '') + ' ' + esc(r.cond) + '%'; }).join(' \u00b7 ') + '</div></div>';
+    }).join('');
   }
 
   function draw() {
     if (!root) { return; }
-    var title = root.querySelector('h2');
-    var body = root.querySelector('.body');
+    var body = root.querySelector('#' + ID + '-body');
     var kits = (data && data.kits) || [];
     var rows = (data && data.rows) || [];
+    var benches = (data && data.benches) || [];
+    var staff = !!(data && (data.staffSelf || data.staffOther));
+    if (category === 'staff' && !staff) { category = 'all'; }
     var kitsByKind = {};
-    var carried = [];
-    for (var k = 0; k < kits.length; k++) {
-      kitsByKind[kits[k].kind] = kits[k];
-      if (kits[k].count > 0) { carried.push(plural(kits[k].count, kits[k].name)); }
+    kits.forEach(function (kit) { kitsByKind[kit.kind] = kit; });
+    root.querySelector('#' + ID + '-sub').textContent = category === 'staff' ? 'equipment for testing' : benches.length ? 'at ' + benches.join(', ') : 'at no bench';
+    root.querySelector('#' + ID + '-extra').innerHTML = category === 'staff' ? '' :
+      kits.map(function (kit) { return '<span class="tag">' + esc(kit.name) + ' ' + esc(kit.count) + '</span>'; }).join('');
+    var choices = [['all', 'All'], ['weapon', 'Weapons'], ['armour', 'Armour'], ['clothing', 'Clothing']];
+    if (staff) { choices.push(['staff', 'Staff']); }
+    var out = '<div class="row" data-row-key="tools"><div class="tabs">' + choices.map(function (choice) {
+      var on = category === choice[0];
+      return '<button type="button" data-category="' + choice[0] + '" aria-pressed="' + on + '"' + (on ? ' class="on"' : '') + '>' + choice[1] + '</button>';
+    }).join('') + '</div><span class="sp"></span>';
+    if (category !== 'staff') {
+      out += '<input class="in wide" type="search" aria-label="Find a piece" placeholder="Find a piece" value="' + esc(search) + '">' +
+        '<button type="button" class="btn main" data-all' + (rows.some(function (r) { return r.can; }) ? '' : ' disabled') + '>' + (confirmAll ? mendAllWords(rows, kitsByKind) : 'Mend all I can') + '</button>';
     }
-    title.innerHTML = 'Repair <span class="sub">' +
-      esc(carried.length ? carried.join(', ') : 'no repair kit carried') + '</span>';
-    var out = '<div class="toolbar">';
-    var choices = [['all','All'], ['weapon','Weapons'], ['armour','Armour'], ['clothing','Clothing']];
-    choices.forEach(function (choice) {
-      out += '<button data-category="' + choice[0] + '" class="' + (category === choice[0] ? 'selected' : '') + '">' + choice[1] + '</button>';
-    });
-    out += '<input type="search" aria-label="Find a piece" placeholder="Find a piece" value="' + esc(search) + '">' +
-      '<button class="go" data-all ' + (rows.some(function (r) { return r.can; }) ? '' : 'disabled') + '>' +
-      (confirmAll ? 'Confirm mend all' : 'Mend all I can') + '</button></div>';
-    if (data && data.note) { out += '<div class="none">' + esc(data.note) + '</div>'; }
-    out += '<table><thead><tr><th>Piece</th><th>Condition</th><th>Does</th><th>Kit</th><th>After</th><th>Mended by</th></tr></thead><tbody>';
+    out += '</div>';
+    if (data && data.note) { out += '<div class="err" role="status">' + esc(data.note) + '</div>'; }
     var visible = 0;
-    for (var i = 0; i < rows.length; i++) {
-      var row = rows[i];
-      if (category !== 'all' && row.kind !== category) { continue; }
-      if (search && String(row.name).toLowerCase().indexOf(search.toLowerCase()) < 0) { continue; }
-      visible++;
-      var condition = Number(row.cond);
-      var label = esc(row.name) + (row.count > 1 ? ' × ' + esc(row.count) : '') + (row.worn ? ' <span class="tag">Worn</span>' : '');
-      if (condition === 0) { label += ' <span class="tag danger">' + Math.round(((data && data.breakChance) || .10) * 100) + '% to break a hit</span>'; }
-      var effect = condition >= 120 ? 105 : condition >= 100 ? 100 : 75 + condition / 4;
-      if (/\(Masterwork\)/.test(row.name)) { effect *= 1.1; }
-      if (/\(Crude\)/.test(row.name)) { effect *= .9; }
-      effect = Math.round(effect * 100) / 100;
-      out += '<tr><td>' + label + '</td><td><span class="meter"><i class="' + (condition < 50 ? 'low' : condition > 100 ? 'high' : '') + '" style="width:' + Math.min(100, Math.max(0, condition / 1.2)) + '%"></i></span>' + esc(row.cond) + '%</td>' +
-        '<td>' + (row.kind === 'clothing' ? '—' : (row.kind === 'weapon' ? 'Damage ' : 'Armour ') + effect + '%') + '</td><td>' + esc(row.kit) + '</td><td>' + (row.can ? esc(row.to) + '%' : '—') + '</td><td>' +
-        (row.can ? '<button class="go" data-n="' + i + '">Mend</button>' : '<span class="why">' + esc(why(row, kitsByKind)) + '</span>') + '</td></tr>';
+    if (category === 'staff') { out += drawStaff(); }
+    else {
+      out += '<table data-row-key="pieces"><thead><tr><th>Piece</th><th>Condition</th><th class="r">Does</th><th>Kit</th><th class="r">After</th><th class="r">Mended by</th></tr></thead><tbody>';
+      rows.forEach(function (row, i) {
+        if (category !== 'all' && row.kind !== category) { return; }
+        if (search && String(row.name).toLowerCase().indexOf(search.toLowerCase()) < 0) { return; }
+        visible += Number(row.count) || 1;
+        var cond = Number(row.cond);
+        out += '<tr><td>' + esc(row.name) + (row.count > 1 ? ' \u00d7' + esc(row.count) : '') + (row.worn ? ' <span class="tag">Worn</span>' : '') +
+          (cond === 0 ? ' <span class="tag bad">' + Math.round(((data && data.breakChance) || 0.1) * 100) + '% to break a hit</span>' : '') + '</td>' +
+          '<td class="nw">' + K.meter(cond / 120, cond < 50 ? 'lo' : cond > 100 ? 'hi' : '') + esc(row.cond) + '%</td>' +
+          '<td class="r dim nw">' + does(row) + '</td><td class="nw">' + esc(row.kit) + '</td><td class="r">' + (row.can ? esc(row.to) + '%' : '') + '</td><td class="r">' +
+          (row.can ? '<button type="button" class="btn small main" data-n="' + i + '">Mend</button>' : '<span class="why">' + esc(why(row, kitsByKind)) + '</span>') + '</td></tr>';
+      });
+      if (!visible) { out += '<tr><td colspan="6" class="dim">' + (search || category !== 'all' ? 'No pieces to show.' : 'Everything you carry is at 100%.') + '</td></tr>'; }
+      out += '</tbody></table>' + drawChests();
     }
-    if (!visible) { out += '<tr><td colspan="6" class="none">No pieces to show.</td></tr>'; }
-    out += '</tbody></table><div class="note">One kit mends one piece. ' + esc((data && data.benches || []).join(', ')) + '</div>';
-    if (data && (data.staffSelf || data.staffOther)) {
-      out += '<div class="utility"><b>Staff repair</b> ' + (data.staffOther ? '<input data-person placeholder="Person by name or #ID" aria-label="Person by name or ID">' : '') +
-        '<button data-staff>Repair gear for testing</button></div>';
-    }
-    if (window.thornswoodDialog) window.thornswoodDialog.patch(body, out, 'repair:'+category);
-    else body.innerHTML = out;
+    if (window.thornswoodDialog) { window.thornswoodDialog.patch(body, out, 'repair:' + category); }
+    else { body.innerHTML = out; }
+    root.querySelector('#' + ID + '-count').textContent = category === 'staff' ? '' : visible + (visible === 1 ? ' piece' : ' pieces');
+    wire(body);
+  }
+
+  /** What Mend all is about to use, on the button that asks for the second press. */
+  function mendAllWords(rows, kitsByKind) {
+    var need = {}, n = 0, used = [];
+    rows.forEach(function (row) { if (row.can) { need[row.kind] = (need[row.kind] || 0) + (Number(row.count) || 1); } });
+    Object.keys(need).forEach(function (kind) {
+      var kit = kitsByKind[kind] || {}, uses = Math.min(need[kind], Number(kit.count) || 0);
+      n += uses; used.push(uses + ' ' + esc(kit.name));
+    });
+    return 'Press again: ' + n + (n === 1 ? ' piece, ' : ' pieces, ') + used.join(', ');
+  }
+
+  function wire(body) {
     var buttons = body.querySelectorAll('button[data-n]');
     for (var b = 0; b < buttons.length; b++) { buttons[b].onclick = onMend; }
     Array.prototype.forEach.call(body.querySelectorAll('[data-category]'), function (button) {
       button.onclick = function () { category = button.getAttribute('data-category'); confirmAll = false; draw(); };
     });
     var input = body.querySelector('input[type="search"]');
-    if (input) input.oninput = function () { search = this.value; draw(); var next = body.querySelector('input[type="search"]'); if (next) next.focus(); };
+    if (input) { input.oninput = function () { search = this.value; confirmAll = false; draw(); }; }
     var all = body.querySelector('[data-all]');
-    if (all) all.onclick = function () {
-      if (!confirmAll) { confirmAll = true; draw(); return; }
-      confirmAll = false;
-      this.disabled = true;
-      if (!net('/repair mend-all')) { draw(); }
-    };
+    if (all) {
+      all.onclick = function () {
+        if (!confirmAll) { confirmAll = true; draw(); return; }
+        confirmAll = false;
+        this.disabled = true;
+        if (!net('/repair mend-all')) { draw(); }
+      };
+    }
     var staff = body.querySelector('[data-staff]');
     if (staff) {
       staff.onclick = function () {
         var person = body.querySelector('[data-person]');
         var target = person && person.value.trim();
         if (target && /[\r\n]/.test(target)) { return; }
-        if (!this.hasAttribute('data-confirm')) { this.setAttribute('data-confirm', 'yes'); this.textContent = 'Confirm repair'; if (person) person.readOnly = true; return; }
+        if (!this.hasAttribute('data-confirm')) { this.setAttribute('data-confirm', 'yes'); this.textContent = 'Press again to repair'; if (person) { person.readOnly = true; } return; }
         if (!net('/repairgear' + (target ? ' for ' + target : ''))) { return; }
         net('/repair');
       };
@@ -227,6 +211,8 @@
     if (shown) { return; }
     shown = true;
     root.className = 'on';
+    // A chest's day turned while the panel is up: ask what is in it now.
+    stop = K.live(root, function () { net('/repair'); });
     if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
     tell('opened');
   }
@@ -234,6 +220,7 @@
   function close() {
     if (!shown) { return; }
     shown = false;
+    if (stop) { stop(); stop = null; }
     confirmAll = false;
     if (root) { root.className = ''; }
     tell('closed');

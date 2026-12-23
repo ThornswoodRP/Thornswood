@@ -83,8 +83,14 @@ The short form of the rules. The same decisions, with the dates they were made, 
   ssh itself, as `records/remote-commands.json` maps it, #7443) is left off
   unless it is Patrick's,
   and a Claude session's branch (`claude/...`) is not his for this, though
-  GitHub names him as its author: it merges on his Main card in the Hermes
-  app, which Bramble opens (Patrick, 15 Nov 2026). When Bramble cannot post,
+  GitHub names him as its author: Bramble puts it in the queue once it is
+  green and not a draft, with no card and no tap, and says on it that his
+  standing rule covers it (Patrick, 22 Dec 2026: "for now on no Hermes taps
+  for the work you and your threads do"). The rule covers a branch only when
+  every push to it was made with his sign-in and it carries nobody else's
+  work. Any other one, a Codex session's (`codex/...`) included, merges on
+  his Main card in the Hermes app, which Bramble opens (15 Nov 2026). When
+  Bramble cannot post,
   a session writes down Patrick's own words from his account instead: the
   head, and what he said on a `Patrick: "..."` line (10 Dec 2026,
   scripts/dev/Queue-Hold.js). Nobody turns auto-merge
@@ -286,6 +292,7 @@ The short form of the rules. The same decisions, with the dates they were made, 
   - Check the model node reader
   - Check the script call reader
   - Check the model trigger reader
+  - Check the belt loop reader
   - Run the voice service's /health harness
   - Check NPC population policy
   - Check the dungeon tier copies

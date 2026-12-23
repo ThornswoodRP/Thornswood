@@ -17,14 +17,14 @@
     '/give':'items','/spawn':'world','/spawnat':'world','/despawn':'world','/killall':'world',
     '/tp':'movement','/goto':'movement','/to':'movement','/tpto':'movement','/bring':'movement','/where':'movement',
     '/freeze':'movement','/unfreeze':'movement','/fly':'movement','/phase':'movement','/godmode':'movement',
-    '/invisible':'visibility','/spectate':'visibility','/kick':'kick',
+    '/invisible':'visibility','/spectate':'visibility','/kick':'kick','/watchtrade':'trade',
     '/ban':'ban','/unban':'ban','/banaccount':'ban','/unbanaccount':'ban','/pk':'ban','/unpk':'ban',
     '/banish':'ban','/unbanish':'ban',
     '/warn':'reports','/silence':'reports','/unsilence':'reports','/note':'record',
     '/unclaim':'claims','/heal':'progression','/hurt':'progression','/repairgear':'progression',
     '/setneeds':'progression','/cleareffects':'progression','/rankup':'progression','/setclass':'progression',
     '/setprofession':'progression','/resetprogression':'progression','/rename':'progression','/inspect':'online',
-    '/questsettings':'quests'
+    '/questsettings':'quests','/staffquests':'quests','/staffguild':'rules'
   };
   function own(o,k) { return !!o && Object.prototype.hasOwnProperty.call(o,k); }
   function object(o) { return !!o && typeof o==='object' && !Array.isArray(o); }
@@ -194,7 +194,7 @@
     var rank=g.__thornswoodAccountRank&&g.__thornswoodAccountRank(account);
     return tiers[rank]>=tiers[tier||known[key][2]];
   }
-  g.__thornswoodStaffPermissions={allows,canStaff,council,view,snapshot,siteActive,save,forCommand,siteAllows,defaults,realm,copyFromDev,requestCopy,lastCopy:function(){return doc.lastCopy?clone(doc.lastCopy):null;}};
+  g.__thornswoodStaffPermissions={allows,canStaff,council,accountCouncil,view,snapshot,siteActive,save,forCommand,siteAllows,defaults,realm,copyFromDev,requestCopy,lastCopy:function(){return doc.lastCopy?clone(doc.lastCopy):null;}};
 })();
 // ==== end thornswood staff permissions ====
 

@@ -130,6 +130,13 @@ yes('Q2 every dungeon exclusive (' + exclusive.length + ') is found',
 yes('Q3 the pickaxe a new miner is handed is start, and crafted by a smith as well',
     table.items['e3c16:Skyrim.esm'] && table.items['e3c16:Skyrim.esm'].sources.indexOf('start') >= 0 &&
     table.items['e3c16:Skyrim.esm'].sources.indexOf('crafted') >= 0);
+const catchPlugin = /const FISHING_PLUGIN = '([^']+)'/.exec(gm)[1];
+const catchAt = gm.indexOf('const FISHING_CATCHES = [');
+const catches = (gm.slice(catchAt, gm.indexOf('\n];', catchAt)).match(/\{ id: 0x[0-9a-f]+/g) || []).map(function (s) { return s.slice(8) + ':' + catchPlugin; });
+yes('Q3b every fish of the catch game (' + catches.length + ') is gathered by a Fisher at any rank (#9902)',
+    catches.length === 14 && catches.every(function (d) {
+      return table.items[d] && table.items[d].via.some(function (v) { return v.kind === 'gathered' && v.by === 'fisher' && v.rank === '' && /FISHING_CATCHES/.test(v.table); });
+    }));
 yes('Q4 the guild satchel a retrieval asks for is quest only',
     JSON.stringify((table.items['17000:Thornswood-Content.esp'] || {}).sources) === '["quest"]');
 const dyes = json('game/data/hair-dyes.json');
