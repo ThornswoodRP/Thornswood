@@ -171,12 +171,20 @@
         "changed": "2026-12-15"
       },
       {
-        "sha256": "b6b5049dac7a049da9af23699ee303afba77060f7ccf61323a29229dec78ec50",
-        "changed": "2026-12-22"
+        "sha256": "913b2079b48e7d0f9e4b80c7c06d4fff52e5a1b675c2e62d9a11cb56e6ef6c96",
+        "changed": "2026-12-23"
       },
       {
-        "sha256": "ca419174b3ecde0e99b836584a76242f288352b84f9da773029ce8651ba5f409",
-        "changed": "2026-12-22"
+        "sha256": "d0c7ca873be28dd68fd73373ee8ff2c3cdcb39615125a1d635217219433315e9",
+        "changed": "2026-12-23"
+      },
+      {
+        "sha256": "88bfa6c59a58b38f9b3787b4d5cc7c6f5dd82fffeb7017ccb1580d99e3c7838a",
+        "changed": "2026-12-23"
+      },
+      {
+        "sha256": "8496f3a3be105847a355cb57272e48b7c2fc61cd1ffc02563e6dfa3778cb44c0",
+        "changed": "2026-12-23"
       }
     ],
     "privacy": [
