@@ -25,7 +25,8 @@
        Install-HarnessTools.ps1 is named;
     2. the action: it sets up Node 24, Python 3.12 and .NET 10.0.x and runs
        Install-HarnessTools.ps1, and nothing else in .github runs that
-       script; on Windows it first marks every VCTIP.EXE unstable, so no
+       script (a push trigger's paths list that names it, as
+       dotnet-cache.yml's does, runs nothing); on Windows it first marks every VCTIP.EXE unstable, so no
        harness that builds native code leaves it running (#6056);
     3. the real workflows: every harness job there passes, and the ones that
        exist today are named, so a reader that stopped matching cannot pass
@@ -183,7 +184,7 @@ Yes 'on Windows it marks every VCTIP.EXE of every Visual Studio install unstable
 Yes '  before any harness tool is installed' ($act.IndexOf("Keep MSVC's telemetry uploader") -ge 0 -and $act.IndexOf("Keep MSVC's telemetry uploader") -lt $act.IndexOf('Install-HarnessTools.ps1'''))
 
 $elsewhere = @(Get-ChildItem -LiteralPath $GithubDir -Recurse -File | Where-Object { $_.Extension -in '.yml', '.yaml' -and $_.FullName -ne (Resolve-Path -LiteralPath $ActionFile).Path } |
-        Where-Object { @(([IO.File]::ReadAllText($_.FullName) -split "`r?`n") | Where-Object { $_.TrimStart() -notmatch '^#' -and $_ -match 'Install-HarnessTools\.ps1' }).Count })
+        Where-Object { @(([IO.File]::ReadAllText($_.FullName) -split "`r?`n") | Where-Object { $_.TrimStart() -notmatch '^(#|paths:)' -and $_ -match 'Install-HarnessTools\.ps1' }).Count })
 Yes ('nothing else in .github runs Install-HarnessTools.ps1 (' + (($elsewhere | ForEach-Object { $_.Name }) -join ', ') + ')') ($elsewhere.Count -eq 0)
 
 # ---- 3. the real workflows --------------------------------------------------
