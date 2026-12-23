@@ -1374,7 +1374,19 @@ foreach ($scan in @(1,23,36)) {
     const dr = dl.filter(function (x) { return x.do === 'refs'; });
     yes('driver-seat.json reads Bjorlam\'s seat and placed reference with the nearest actor 132 above, five times, and presses nothing after the trip',
         dr.length === 5 && dr.every(function (r) { return r.refs.indexOf('bbf6a:CFTO.esp') >= 0 && r.refs.indexOf('bbf6d:CFTO.esp') >= 0 && r.near > 0 && r.up === 132; }) &&
-        !dl.slice(22).some(function (x) { return x.do === 'key'; }));
+        !dl.slice(22, dl.map(function (x) { return x.do; }).lastIndexOf('refs')).some(function (x) { return x.do === 'key'; }));
+    // Stop NPCs from speaking (23 Dec): after every reading, E on him says
+    // whether Skyrim's own Dialogue Menu opens, which it should not, and
+    // whether the fare panel does.
+    const lastRead = dl.map(function (x) { return x.do; }).lastIndexOf('refs');
+    const tail = dl.slice(lastRead + 1);
+    const e = tail.findIndex(function (x) { return x.do === 'key' && x.code === 18; });
+    const dlg = e >= 0 ? tail[e + 1] : null;
+    yes('  and only after the last reading presses E on him, watching for the Dialogue Menu before the fare panel',
+        e > 0 && tail[e - 1].do === 'shot' && !!dlg && dlg.do === 'wait' && dlg.menu === 'Dialogue Menu' && dlg.open === true && Number(dlg.skip) === 1 &&
+        tail.slice(e).some(function (x) { return x.do === 'wait' && x.match && x.match[1] === 'ride:opened'; }) &&
+        tail.slice(tail.findIndex(function (x) { return x.do === 'face' && x.what === 'driver'; })).filter(function (x) { return x.do !== 'end'; }).every(function (x) { return x.task === 4581; }) &&
+        tail.some(function (x) { return x.do === 'face' && x.what === 'driver' && x.ref === 'bbf6d:CFTO.esp'; }));
     // 22 Dec: the 1.3.270 run had him sitting in his seat on the air. A watch
     // of bones reads only the character's own cell, and the cells split at
     // y -12288, between the seat and the spot behind the carriage, so the
