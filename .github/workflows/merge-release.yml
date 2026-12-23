@@ -455,15 +455,18 @@ jobs:
     # from 22:00 UTC on 12 Nov to 00:42 UTC on 13 Nov were cancelled and dev got
     # no build for two and a half hours.
     #
-    # WHICH MERGE IS TAGGED. GitHub refuses the run's own token any tag on a
-    # commit whose workflow files differ from main's (it asks for workflows:
-    # write, which that token can never hold; probe runs on #5398). So a merge
-    # main has moved past is released when its workflow files are still main's,
-    # and its Release carries every part and the notes of every pull request
-    # since the Release before; the run waiting for main's newest merge releases
-    # the rest after it. When they differ, nothing is released here and a run of
-    # main's newest merge is started, which carries this one's changes (Is this
-    # a merge that can still be tagged).
+    # WHICH MERGE IS TAGGED. This one, also once main has moved past it: its
+    # Release carries every part and the notes of every pull request since the
+    # Release before, and the run waiting for main's newest merge releases the
+    # rest after it. GitHub lets the run's own token put a tag on a commit only
+    # when each of its workflow files is, at the same path with the same bytes,
+    # on some branch (GitHub's own words for the workflow scope; measured on
+    # 13 commits, #10042). Main's tip has them until a merge changes one. So the
+    # first step puts the branch release-build on this merge, which holds its
+    # files until the tags are made, whatever main does meanwhile. Until #10042
+    # this took any workflow file that differed from main's for a refusal, and
+    # a merge that changed one threw a finished release away: on 22 Dec
+    # codeql.yml changed while build-1.3.272 was being signed.
     #
     # On this job, not the workflow (#5191): the content job of a run started
     # by a Deployment's status waits behind nothing and holds no merge back.
@@ -482,9 +485,9 @@ jobs:
       attestations: write
       # Main's launcher package, kept on GitHub Packages (MAIN'S PACKAGE).
       packages: write
-      # To start a run of main's newest merge when main moved on during
-      # this one with other workflow files (Is this a merge that can still
-      # be tagged).
+      # To start a run of main's newest merge when this one cannot be
+      # released: its workflow files are on no branch any more when its turn
+      # comes, or a hotfix took its number.
       actions: write
     # The merge released: the content job's, which is the run's own commit
     # or the one a finished box build was made from (WHICH MERGE, #7050).
@@ -508,6 +511,39 @@ jobs:
           ref: ${{ needs.content.outputs.merge }}
           fetch-depth: 0
           persist-credentials: false
+
+      # WHICH MERGE IS TAGGED, above. One release runs at a time, so one branch
+      # serves them all: it stays on the merge released last until the next
+      # release moves it, and the nightly's stray check knows it. The files are
+      # refused only when main changed one before this step and no branch has
+      # the old one. Nothing is built then: a run of main's newest merge
+      # carries this one's changes. Main's own tip is never refused for its
+      # files, so a refusal there is a fault to read, not a run to start again.
+      - name: Hold this merge's workflow files on the branch release-build
+        id: hold
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $refs = "repos/$($env:GITHUB_REPOSITORY)/git"
+          $there = @(gh api "$refs/matching-refs/heads/release-build" --jq '.[].ref')
+          if ($LASTEXITCODE -ne 0) { Write-Host '::error::GitHub did not say whether the branch release-build is there'; exit 1 }
+          if ($there -ccontains 'refs/heads/release-build') { $said = gh api --method PATCH "$refs/refs/heads/release-build" -f "sha=$($env:RELEASE_SHA)" -F force=true --jq .object.sha 2>&1 }
+          else { $said = gh api --method POST "$refs/refs" -f 'ref=refs/heads/release-build' -f "sha=$($env:RELEASE_SHA)" --jq .object.sha 2>&1 }
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "release-build is on $($env:RELEASE_SHA), so its tags can be made whatever main does while this is built"
+            Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value 'held=yes'
+            exit 0
+          }
+          $said = $said -join ' '
+          $head = gh api "repos/$($env:GITHUB_REPOSITORY)/commits/main" --jq .sha
+          if ($LASTEXITCODE -ne 0 -or -not $head) { Write-Host '::error::GitHub did not say what main is'; exit 1 }
+          if ($said -notmatch 'Resource not accessible by integration' -or [string]$head -eq $env:RELEASE_SHA) { Write-Host "::error::the branch release-build could not be put on $($env:RELEASE_SHA): $said"; exit 1 }
+          gh workflow run merge-release.yml --repo $env:GITHUB_REPOSITORY --ref main
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::this merge's workflow files are on no branch any more, and the run that releases main's newest merge ($head) could not be started"; exit 1 }
+          Write-Host "main is $head now, and a workflow file of this merge is on no branch any more, so nothing is built here; a run of main's newest merge was started, and it releases this one's changes"
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "Main moved on to $head before this release began, and a workflow file of this merge is on no branch any more, so a run of main's newest merge was started to release these changes; nothing was built here."
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value 'held=no'
 
       # The box's build of this commit's inputs, written over the checkout
       # before any part is built, each file held to the sha256 its record
@@ -578,6 +614,7 @@ jobs:
       # before anything is built (header, THE NOTES).
       - name: Build, sign and attest every file of the Release
         id: build
+        if: ${{ steps.hold.outputs.held == 'yes' }}
         uses: ./.github/actions/build-release
         with:
           tag: ${{ steps.names.outputs.tag }}
@@ -589,59 +626,29 @@ jobs:
           azure_client_id: ${{ vars.AZURE_SIGNING_CLIENT_ID }}
           azure_tenant_id: ${{ vars.AZURE_SIGNING_TENANT_ID }}
 
-      # Main may have moved on while this was built. A merge whose workflow
-      # files are still main's is tagged and released as it is (the header,
-      # WHICH MERGE IS TAGGED): the merges after it that this workflow runs
-      # for are waiting for this run and are released next, and those it
-      # does not run for change nothing it ships. A merge whose workflow files
-      # main has changed cannot be tagged, so it asks for a run of main's
-      # newest merge, which carries this one's changes. Until 2 Nov nothing
-      # asked, and the site fix #5451 (ed6dfc99) was built and then dropped
-      # because a voice harness and a docs page merged during its build
-      # (#5398).
-      - name: Is this a merge that can still be tagged
-        id: newest
+      # The number is this Release's once its tag is made: GitHub makes a tag
+      # once, so of this run and a hotfix that both counted up to the same
+      # number (hotfix.yml, THE NUMBER) one has it. The other must not publish:
+      # its Release would go on that tag, another commit's.
+      - name: Put the release's tag on this merge
+        id: tagged
         if: ${{ steps.build.outputs.release == 'yes' }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.names.outputs.tag }}
         run: |
-          # The number is this Release's once its tag is made: GitHub makes a
-          # tag once, so of this run and a hotfix that both counted up to the
-          # same number (hotfix.yml, THE NUMBER) one has it. The other must not
-          # publish: its Release would go on that tag, another commit's.
-          function Take-Number {
-            $said = gh api --method POST "repos/$($env:GITHUB_REPOSITORY)/git/refs" -f "ref=refs/tags/$($env:TAG)" -f "sha=$($env:RELEASE_SHA)" --jq .object.sha 2>&1
-            if ($LASTEXITCODE -eq 0) { Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value 'release=yes'; exit 0 }
-            if (($said -join ' ') -notmatch 'Reference already exists') { Write-Host "::error::the tag $($env:TAG) could not be made on $($env:RELEASE_SHA): $($said -join ' ')"; exit 1 }
-            gh workflow run merge-release.yml --repo $env:GITHUB_REPOSITORY --ref main
-            if ($LASTEXITCODE -ne 0) { Write-Host "::error::a hotfix took the number $($env:TAG) while this was built, and the run that releases this merge under the next one could not be started"; exit 1 }
-            Write-Host "a hotfix took the number $($env:TAG) while this was built, so nothing is released here; a run of main's newest merge was started, and it takes the next number"
-            Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "A hotfix took the number $($env:TAG) while this was built, so a run of main's newest merge was started to release these changes under the next one; nothing was released here."
-            Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value 'release=no'
-            exit 0
-          }
-          $head = gh api "repos/$($env:GITHUB_REPOSITORY)/commits/main" --jq .sha
-          if ($LASTEXITCODE -ne 0 -or -not $head) { Write-Host '::error::GitHub did not say what main is'; exit 1 }
-          if ([string]$head -eq $env:RELEASE_SHA) { Take-Number }
-          # The files that differ between this merge and main. GitHub lists at
-          # most 300, so a list that long is taken as "workflows may differ".
-          $files = @(gh api "repos/$($env:GITHUB_REPOSITORY)/compare/$($env:RELEASE_SHA)...$head" --jq '.files[].filename')
-          if ($LASTEXITCODE -ne 0) { Write-Host "::error::GitHub did not say what changed between this merge and main ($head)"; exit 1 }
-          $flows = @($files | Where-Object { $_ -like '.github/workflows/*' })
-          if ($files.Count -lt 300 -and -not $flows.Count) {
-            Write-Host "main is $head now, past this merge, with the same workflow files, so this merge is released and main's newest merge comes after it"
-            Take-Number
-          }
+          $said = gh api --method POST "repos/$($env:GITHUB_REPOSITORY)/git/refs" -f "ref=refs/tags/$($env:TAG)" -f "sha=$($env:RELEASE_SHA)" --jq .object.sha 2>&1
+          if ($LASTEXITCODE -eq 0) { Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value 'release=yes'; exit 0 }
+          if (($said -join ' ') -notmatch 'Reference already exists') { Write-Host "::error::the tag $($env:TAG) could not be made on $($env:RELEASE_SHA): $($said -join ' ')"; exit 1 }
           gh workflow run merge-release.yml --repo $env:GITHUB_REPOSITORY --ref main
-          if ($LASTEXITCODE -ne 0) { Write-Host "::error::main is $head now, past this merge with other workflow files, and the run that releases it could not be started"; exit 1 }
-          Write-Host ("main is $head now, past this merge, and its workflow files differ (" + ($(if ($flows.Count) { $flows -join ', ' } else { 'over 300 files differ' })) + "), so this merge cannot be tagged; a run of main's newest merge was started, and it releases this one's changes")
-          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "Main moved on to $head with other workflow files while this was built, so a run of main's newest merge was started to release these changes; nothing was released here."
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::a hotfix took the number $($env:TAG) while this was built, and the run that releases this merge under the next one could not be started"; exit 1 }
+          Write-Host "a hotfix took the number $($env:TAG) while this was built, so nothing is released here; a run of main's newest merge was started, and it takes the next number"
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "A hotfix took the number $($env:TAG) while this was built, so a run of main's newest merge was started to release these changes under the next one; nothing was released here."
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value 'release=no'
 
       - name: Publish the Release
-        if: ${{ steps.newest.outputs.release == 'yes' }}
+        if: ${{ steps.tagged.outputs.release == 'yes' }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -663,7 +670,7 @@ jobs:
       # Patrick approves a promotion that runs with it. Kept once the
       # Release is out, so it is never there for a Release that is not.
       - name: Keep main's package for the approval
-        if: ${{ steps.newest.outputs.release == 'yes' && steps.build.outputs.held != '' }}
+        if: ${{ steps.tagged.outputs.release == 'yes' && steps.build.outputs.held != '' }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -678,15 +685,14 @@ jobs:
           Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "Main's launcher package is kept as **$ref** until a promotion to main puts it out."
 
       # The tag main-<tag> that the Release of main's package goes on is
-      # made here, at this merge, while main's workflow files are this
-      # merge's own. GitHub refuses the run's own token a new tag on a
-      # commit whose workflow files differ from main's (header, THE NEWEST
-      # MERGE), so a promotion made after any workflow changed could never
-      # make it: promote-main.yml's first run, for build-20261103.2 on
-      # 3 Nov, stopped there with HTTP 403. The promotion publishes its
-      # Release on this tag and makes no ref of its own.
+      # made here, at this merge, while the branch release-build holds its
+      # workflow files (WHICH MERGE IS TAGGED). A promotion comes hours or days
+      # later, when an old one may be on no branch, and could not make it:
+      # promote-main.yml's first run, for build-20261103.2 on 3 Nov, stopped
+      # there with HTTP 403. The promotion publishes its Release on this tag
+      # and makes no ref of its own.
       - name: Tag main's package for the approval (main-<tag>)
-        if: ${{ steps.newest.outputs.release == 'yes' && steps.build.outputs.held != '' }}
+        if: ${{ steps.tagged.outputs.release == 'yes' && steps.build.outputs.held != '' }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -697,7 +703,7 @@ jobs:
 
       - name: Ask the dev server for it (a Deployment to Dev)
         id: devdeploy
-        if: ${{ steps.newest.outputs.release == 'yes' && steps.build.outputs.dev == 'yes' }}
+        if: ${{ steps.tagged.outputs.release == 'yes' && steps.build.outputs.dev == 'yes' }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -731,7 +737,7 @@ jobs:
       # however many places it reached.
       - name: Ask the site and the Discord bot for it (Deployments to Site and Discord bot)
         id: appdeploy
-        if: ${{ steps.newest.outputs.release == 'yes' && steps.build.outputs.apps != '' }}
+        if: ${{ steps.tagged.outputs.release == 'yes' && steps.build.outputs.apps != '' }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
