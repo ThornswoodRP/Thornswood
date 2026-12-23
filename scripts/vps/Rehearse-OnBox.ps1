@@ -256,8 +256,9 @@ function Invoke-Check([string]$json) {
 # the plugin Check-Character.js --pick named is taken out of the order the
 # rehearsal server runs, and Get-ThornswoodServerOrder puts it back as a new
 # plugin, on the end of the full plugins, so every full plugin after it
-# loads a slot earlier and the light order is kept. The settings from
-# before stay as server-settings.json.before-reorder, and a second change is
+# loads a slot earlier and the light order is kept. Thornswood-Last.esp is
+# held out and put last again, as every deploy does (#10186). The settings
+# from before stay as server-settings.json.before-reorder, and a second change is
 # refused, so they are never lost. Returns the REORDERED line.
 function Set-RehearsalOrder([string]$Folder, [string]$Name) {
   $file = Join-Path $Folder 'server-settings.json'
@@ -274,12 +275,14 @@ function Set-RehearsalOrder([string]$Folder, [string]$Name) {
     $kinds[$n] = Get-ThornswoodPluginKind $p
   }
   if (-not $byName.ContainsKey($Name.ToLowerInvariant())) { Fail ($Name + ' is not in ' + $file + '''s loadOrder.') }
+  $held = @($names | Where-Object { $_ -eq 'Thornswood-Last.esp' })
+  $names = @($names | Where-Object { $_ -ne 'Thornswood-Last.esp' })
   $o = Get-ThornswoodServerOrder $names @() $kinds @($names | Where-Object { $_ -ne $Name })
   if ((@($o.AddedFull) -join '|') -ne $Name -or $o.Removed.Count -or $o.NewFullMasters.Count -or $o.LightOutOfPlace.Count) {
     Fail ('the rule did not put ' + $Name + ' back on the end alone (added ' + (@($o.AddedFull) -join ', ') + '; removed ' + (@($o.Removed) -join ', ') + '; new masters ' + (@($o.NewFullMasters) -join ', ') + ').')
   }
   [IO.File]::Copy($file, ($file + '.before-reorder'), $false)
-  $s.loadOrder = [string[]]@($o.Order | ForEach-Object { $byName[$_.ToLowerInvariant()] })
+  $s.loadOrder = [string[]]@((@($o.Order) + $held) | ForEach-Object { $byName[$_.ToLowerInvariant()] })
   [IO.File]::WriteAllText($file, ($s | ConvertTo-Json -Depth 20), (New-Object Text.UTF8Encoding($false)))
   $isLight = { param($x) [bool]$kinds[$x].Light }.GetNewClosure()
   return ('REORDERED {0} from slot 0x{1:x2} to 0x{2:x2}' -f $Name, (Get-ThornswoodFullIndex $names $isLight $Name), (Get-ThornswoodFullIndex $o.Order $isLight $Name))

@@ -142,6 +142,15 @@ try {
   yes('pick gives the plugin a rehearsal moves and no order: the order is the rule\'s (ServerOrder.ps1, #6313)', typeof c.reorder === 'undefined' && typeof c.pick === 'function');
   const r = c.pick(paths);
   yes('the earliest full plugin that is nobody\'s master and no master itself is picked, from its slot to the last', r.moved === 'Moves.esp' && r.from === 3 && r.to === 5);
+  // Thornswood-Last.esp, a full plugin since #10186, stays last: it is never
+  // the one moved, what it copies from never moves, and the plugin that moves takes the slot before it.
+  plugin(path.join(dataDir, 'Thornswood-Last.esp'), ['Skyrim.esm']);
+  const rLast = c.pick(paths.concat(path.join(dataDir, 'Thornswood-Last.esp')));
+  yes('with Thornswood-Last.esp at the end the same plugin moves to the same slot, before it (#10186)', rLast.moved === 'Moves.esp' && rLast.from === 3 && rLast.to === 5);
+  plugin(path.join(dataDir, 'Thornswood-Last.esp'), ['Skyrim.esm', 'Moves.esp']);
+  let held = '';
+  try { held = c.pick(paths.concat(path.join(dataDir, 'Thornswood-Last.esp'))).moved; } catch (e) { held = e.message; }
+  yes('  and a plugin it copies from is not the one moved', held === 'Sword.esp' || /none can move/.test(held));
   let none = '';
   try { c.pick(paths.slice(0, 3)); } catch (e) { none = e.message; }
   yes('an order with no such plugin but the last is refused', /none can move/.test(none));

@@ -28,7 +28,7 @@ scripts that build and ship it:
   checkout lays that build with `scripts\release\Get-ContentBuild.ps1 -Newest`
   (or `-Take` for its own commit's). People get the plugin through the Nexus
   collection.
-- `data\last-plugin.recipe`: the recipe for Thornswood-Last.esp, the light
+- `data\last-plugin.recipe`: the recipe for Thornswood-Last.esp, the
   plugin that loads last (#2468), built with the rest of the content build
   by `scripts\mods\Build-LastPlugin.py` and never committed. The plugin
   switches off every placed actor the NPC catalogue cuts and stops every

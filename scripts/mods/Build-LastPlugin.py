@@ -283,7 +283,7 @@ WHAT IT PUTS IN THE PLUGIN
       where a piece of Dwemer scrap lay on the floor of a Dwarven ruin's
       room (the scrap step 4 switches off), and its heading. Each is placed
       here as this plugin's own record, in its cell's temporary children,
-      with its own id from the table (0xE00 to 0xEFF), the base being
+      with its own id from the table (0xE00 up), the base being
       Thornswood-Content.esp's wreckage vein, which carries MineOreScript
       with its Ore set to Skyrim's Large Dwemer Plate Metal. Scrap that moved
       or went since it was measured stops the build: the table is measured
@@ -387,13 +387,28 @@ WHY NOT IN Thornswood-Content.esp
   masters at all; and a new master renumbers every record the content plugin
   adds. Here the copy is the winner, and any plugin can be a master.
 
-WHY IT IS LIGHT (ESL FLAGGED)
+WHY IT IS A FULL PLUGIN, NOT LIGHT (#10186)
 
-  It takes no full load order slot: every full plugin keeps its index, and no
-  world reset follows from adding it. Nearly everything in it overrides a
-  record; the only records of its own are the new seams (10c) and the
-  Dwemer wreckage (10e), in a light plugin's own ids (0x800 to 0xFFF), which
-  their tables keep from build to build. The server's load order already carries light plugins (#1715).
+  It was light (ESL flagged) until #10186. The game gives a light plugin 2,048
+  ids of its own (0x800 to 0xFFF) and a full one about 16.7 million. The
+  copies of the leveled spots' creatures (1b) had taken all but 30 of the
+  2,048 by 23 Dec 2026, and past the last one no content build could be made.
+  It loads last, so the full index it takes moves no other plugin's, and it
+  was the last light one, so the light index it gives up moves none either.
+
+  WHICH IDS ITS OWN RECORDS TAKE
+
+    0x800 to 0xDFF        the new seams (10c), kept in their table
+    0xE00 to 0xEFF        the Dwemer wreckage (10e), kept in its table
+    0xFF0 to 0xFF3        the fixed records
+    0xFFF down to 0x800   the creature copies, in the ids the rows above
+                          leave free
+    0x1000 to 0xFFFFF     the creature copies past those
+    0x100000 to 0x1FFFFF  the new seams past 0xDFF
+    0x200000 to 0x2FFFFF  the Dwemer wreckage past 0xEFF
+
+  The ids it had while light are the ones it still gives first, so what a
+  saved world names (an id and this plugin's name) stays what it was.
 
 WHAT IT READS
 
@@ -1344,7 +1359,7 @@ class Renumber(object):
 
     def own(self, obj):
         """A record of this plugin's own (#7477): its index is the one after
-        its masters, and a light plugin's own object ids are 0x800 to 0xFFF."""
+        its masters, and its own object ids start at 0x800."""
         if self.masters is None:
             return obj
         return (len(self.masters) << 24) | obj
@@ -1543,11 +1558,11 @@ def kept_off(pairs):
 # first NPC down the chain that owns it.
 USE_TRAITS = 0x0001
 TEMPLATE_GROUPS = 0x1FFF
-# The copies take this plugin's own ids from the top down, so they never
-# meet the new seams, which take theirs from 0x800 up, nor the ids a table
-# names (the Dwemer wreckage, the Creation Hall doors, the satchel, the
-# Harmugstahl light).
+# The copies take the ids they took while this plugin was light first, from
+# 0xFFF down past every id a table or a fixed record has, so the ids a saved
+# world names stay theirs, then go on from 0x1000 up (#10186).
 SPOT_HEAD_TOP = 0xFFF
+SPOT_HEAD_MORE = range(0x1000, 0x100000)
 
 
 def npc_template(src, e, what):
@@ -1620,14 +1635,25 @@ def spot_kept(plugins, layers):
 
 
 def spot_head_ids(keys, taken):
-    """{key: this plugin's own object id} for the copies, in the keys' sorted
-    order from the top of a light plugin's ids down, past every id taken."""
+    """({key: this plugin's own object id}, how many ids are left) for the
+    copies, in the keys' sorted order: from 0xFFF down past every id taken,
+    then from 0x1000 up."""
     free = [i for i in range(SPOT_HEAD_TOP, 0x7FF, -1) if i not in taken]
+    free += [i for i in SPOT_HEAD_MORE if i not in taken]
     keys = sorted(keys)
     if len(keys) > len(free):
-        raise SystemExit('STOP. the leveled spots need %d NPC copies and a light plugin has %d ids left. '
+        raise SystemExit('STOP. the leveled spots need %d NPC copies and there are %d ids left for them. '
                          'Nothing was written.' % (len(keys), len(free)))
-    return dict(zip(keys, free))
+    return dict(zip(keys, free)), len(free) - len(keys)
+
+
+def id_in(obj, blocks):
+    """Whether a table's id is in one of its blocks of ids, (first, last) each."""
+    return isinstance(obj, int) and any(lo <= obj <= hi for lo, hi in blocks)
+
+
+def blocks_said(blocks):
+    return ' or '.join('0x%X to 0x%X' % b for b in blocks)
 
 
 def spot_head(src, e, template, rn, strings, what):
@@ -2505,10 +2531,10 @@ def seam_target(row, choices, ranks, standing, hold, closed):
 # scripts/dev/Measure-NewSeams.js measures each one's place out of the load
 # order's own plugins: a Bethesda seam's place on a kit piece, put on another
 # placement of the same piece, held to the cell's navmesh. This plugin places
-# them as its own records, in a light plugin's own ids, so a seam keeps its
+# them as its own records, in the seams' own ids, so a seam keeps its
 # id (and the deposit the server keeps under it) from build to build.
 NEW_SEAMS = os.path.join(ROOT, 'game', 'data', 'new-seams.json')
-NEW_SEAM_IDS = (0x800, 0xFFF)
+NEW_SEAM_IDS = ((0x800, 0xDFF), (0x100000, 0x1FFFFF))
 
 
 def shape_bases(ores, detail):
@@ -2569,15 +2595,14 @@ def js_fixed(v, n):
 def new_seam_places(table, plugins, win, canon, blocked):
     """The new seams' rows, each held to the load order as it was measured:
     [(row, cell gid, host entry, template entry)]. A host that moved, a cell
-    that went, or an id outside a light plugin's own stops the build, so the
+    that went, or an id outside the seams' own stops the build, so the
     table is measured again rather than a seam set where no rock stands."""
     out, ids = [], set()
-    lo, hi = NEW_SEAM_IDS
     for row in table.get('seams', []):
         what = 'new seam %s in %s' % (row.get('id'), row.get('cell'))
-        if not isinstance(row.get('id'), int) or not lo <= row['id'] <= hi or row['id'] in ids:
-            raise SystemExit('STOP. %s has an id outside 0x%X to 0x%X, or one used twice. Nothing was written.'
-                             % (what, lo, hi))
+        if not id_in(row.get('id'), NEW_SEAM_IDS) or row['id'] in ids:
+            raise SystemExit('STOP. %s has an id outside %s, or one used twice. Nothing was written.'
+                             % (what, blocks_said(NEW_SEAM_IDS)))
         ids.add(row['id'])
         cg, hg, tg = ref_key(row['cell']), ref_key(row['host']), ref_key(row['from'])
         cell = win.get((b'CELL', cg))
@@ -2619,7 +2644,7 @@ def new_seam_places(table, plugins, win, canon, blocked):
 # record, in its own ids, the base being Thornswood-Content.esp's wreckage
 # vein (scripts/mods/Add-ContentRecords.py, THE DWEMER WRECKAGE).
 DWEMER_WRECKAGE = os.path.join(ROOT, 'game', 'data', 'dwemer-wreckage.json')
-DWEMER_WRECKAGE_IDS = (0xE00, 0xEFF)
+DWEMER_WRECKAGE_IDS = ((0xE00, 0xEFF), (0x200000, 0x2FFFFF))
 DWEMER_WRECKAGE_BASE = ('thornswood-content.esp', 0x018034)
 
 
@@ -2629,12 +2654,11 @@ def wreckage_places(table, plugins, win, blocked):
     that went, or an id outside the wreckage's own range stops the build, so
     the table is measured again rather than wreckage set where no scrap lay."""
     out, ids = [], set()
-    lo, hi = DWEMER_WRECKAGE_IDS
     for row in table.get('wreckage', []):
         what = 'Dwemer wreckage %s in %s' % (row.get('id'), row.get('cell'))
-        if not isinstance(row.get('id'), int) or not lo <= row['id'] <= hi or row['id'] in ids:
-            raise SystemExit('STOP. %s has an id outside 0x%X to 0x%X, or one used twice. Nothing was written.'
-                             % (what, lo, hi))
+        if not id_in(row.get('id'), DWEMER_WRECKAGE_IDS) or row['id'] in ids:
+            raise SystemExit('STOP. %s has an id outside %s, or one used twice. Nothing was written.'
+                             % (what, blocks_said(DWEMER_WRECKAGE_IDS)))
         ids.add(row['id'])
         cg, sg = ref_key(row['cell']), ref_key(row['from'])
         cell = win.get((b'CELL', cg))
@@ -3915,7 +3939,7 @@ def build(data_dir, tables_dir=None):
     taken |= {row['id'] for row in wreck_table.get('wreckage', [])}
     taken |= {HARMUGSTAHL_CHEST_LIGHT_ID, IVORY_CLAW_SOURCE_BASE, IVORY_CLAW_SOURCE_REF, TEDRIL_SATCHEL}
     head_keys = {(chain[i:], pick) for _, pick, chain in picks for i in range(len(chain))}
-    head_ids = spot_head_ids(head_keys, taken)
+    head_ids, head_ids_left = spot_head_ids(head_keys, taken)
     own_key = PLUGIN.lower()
     spot_heads = []
     for (chain, pick), obj in sorted(head_ids.items(), key=lambda x: x[1]):
@@ -4589,6 +4613,7 @@ def build(data_dir, tables_dir=None):
         'cellsAdded': len(new_seam_cells),
     }
     manifest['counts']['newSeams'] = len(new_seams)
+    manifest['counts']['spotHeadIdsLeft'] = head_ids_left
     # The Dwemer wreckage (#8415): each by its id here, its cell and the scrap
     # it stands in place of.
     manifest['dwemerWreckage'] = {
@@ -5167,7 +5192,7 @@ def write_plugin(made, masters, plugins, rn):
     own = [fid & 0xFFFFFF for fid, _, _, _, _ in made.get('new', [])]
     own += [fid & 0xFFFFFF for tag in ('acti', 'cont', 'npc_') for fid, _, _, _ in made.get(tag, [])]
     if len(own) != len(set(own)):
-        raise SystemExit('STOP. The build reused one of its own ESL object IDs. Nothing was written.')
+        raise SystemExit('STOP. The build reused one of its own object ids. Nothing was written.')
 
     def cell_and_children(cg):
         cfid, cflags, cdata, ce = made['cell'][cg]
@@ -5248,7 +5273,7 @@ def write_plugin(made, masters, plugins, rn):
     for m in masters:
         head += [(b'MAST', m.encode('latin1') + b'\x00'), (b'DATA', struct.pack('<Q', 0))]
     hdata = pack_subrecords(head)
-    header = b'TES4' + struct.pack('<IIIIHH', len(hdata), LIGHT, 0, 0, FORM_VERSION, 0) + hdata
+    header = b'TES4' + struct.pack('<IIIIHH', len(hdata), 0, 0, 0, FORM_VERSION, 0) + hdata
     return header + b''.join(out[t] for t in GROUP_ORDER if t in out)
 
 
@@ -5276,8 +5301,8 @@ def verify(data_dir, plugin_bytes, manifest):
     last = read_plugin(plugin_bytes, PLUGIN, len(plugins))
     canon[PLUGIN.lower()] = PLUGIN
     last.masters = [canon.get(m.lower(), m) for m in last.masters]
-    if not last.hflags & LIGHT:
-        return ['the plugin is not flagged light']
+    if last.hflags & LIGHT:
+        return ['the plugin is flagged light, which leaves it 2,048 ids of its own (#10186)']
     source_plugins = plugins
     source_win = winners(source_plugins, {b'COBJ', b'REFR', b'DOOR', b'ACTI', b'ACHR', b'QUST',
                                           b'CELL', b'FURN', b'LIGH', b'MISC', b'MESG', b'BOOK', b'ARMO'})
@@ -5871,6 +5896,7 @@ def main():
         print('    left: %s, which only a plugin nothing is copied from has' % d)
     print('  %d of their head NPCs copied so each keeps its own factions, aggression and scripts (#9465)'
           % len(manifest['leveledSpots']['heads']))
+    print('  %d ids left for more of them (#10186)' % c['spotHeadIdsLeft'])
     print('  %d kept actors switched off for the server to make (#8886); %d cells copied only for them'
           % (len(manifest['keptOff']['refs']), manifest['keptOff']['cellsAdded']))
     print('  left as they are: %d deleted by a plugin, %d already off, %d authored corpses kept'

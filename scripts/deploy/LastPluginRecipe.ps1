@@ -5,8 +5,8 @@
   makes (#2791): the size and sha256 game\data\last-plugin.json names, and
   the plugin's file header, which the recipe writes out. No repository holds
   the plugin (LastPluginOnBox.ps1 says why and how the box makes it), so a
-  deploy or a release that has to know which plugin it is, or whether it is
-  light and which masters it names, reads it here.
+  deploy or a release that has to know which plugin it is, or its flags and
+  which masters it names, reads it here.
 
   Defines a variable and functions and nothing else, and loads only
   ..\release\Read-JsonFile.ps1. tests\test-2791-last-on-box.ps1 holds it.
