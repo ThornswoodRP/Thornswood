@@ -269,8 +269,8 @@ WHAT IT PUTS IN THE PLUGIN
   10d. The scenery sacks open (#9500; Patrick, 20 Dec 2026, page answer A
       on q-9500-scenery-sacks). JK's Skyrim places two static sacks,
       XJKsacklargeMorthal and XJKlargesackflat, that look like the
-      container sacks beside them and could not be opened, and Dawnstar's
-      dock counterweights are two more (#9650; Patrick, 22 Dec 2026, page
+      container sacks beside them and could not be opened, and JK's
+      Dawnstar counterweights are two more (#9650; Patrick, 22 Dec 2026, page
       answer A on q-9650-counterweight-sacks). Every placed one, wherever it
       stands, is carried here as its winning placement exactly, with the
       container that draws its sack (SCENERY_SACKS) as its base, so it is an
@@ -531,11 +531,13 @@ THRONES = [
 # nothing. Each placed one is carried here as the same placement with the
 # container as its base. Every container outside a dungeon holds nothing
 # the world put there (the spoils block, #3078), so each is an empty sack.
-# Dawnstar's dock counterweights (Patrick, 22 Dec 2026, page answer A on
+# JK's Dawnstar counterweights (Patrick, 22 Dec 2026, page answer A on
 # q-9650-counterweight-sacks, #9650: "Yes, they open as empty sacks") are two
 # more JK's static sacks, measured on the box that day: XJKcounterweightSackSnow
-# (18 placed) draws the Morthal sack's own XJKMiscSackLargeFlat01.nif, and
-# XJKcounterweightSack2Snow (4 placed) draws XJKMiscSackLargeFlat02.nif, the
+# (32 placed: 18 on Dawnstar's docks, 14 in Dawnstar's ship,
+# XJKDawnstarShipInterior) draws the Morthal sack's own
+# XJKMiscSackLargeFlat01.nif, and XJKcounterweightSack2Snow (5 placed: 4 on the
+# docks, 1 in the ship) draws XJKMiscSackLargeFlat02.nif, the
 # mesh JK's own ship sack draws with the bounds of Skyrim's MiscSackLargeFlat02,
 # within a unit. JK's typed the two counterweights
 # much wider bounds than their meshes, so a sack is matched to its container

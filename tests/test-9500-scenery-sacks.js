@@ -4,7 +4,7 @@
 
   #9500 (Patrick, 20 Dec 2026, page answer A on q-9500-scenery-sacks): every
   scenery sack of JK's Skyrim's two kinds becomes an ordinary empty sack
-  that opens, wherever it stands, and so do Dawnstar's dock counterweight
+  that opens, wherever it stands, and so do JK's Dawnstar counterweight
   sacks (#9650; Patrick, 22 Dec 2026, page answer A on
   q-9650-counterweight-sacks). scripts/mods/Build-LastPlugin.py carries
   every placed one as the same placement with the container that draws its

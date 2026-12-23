@@ -5,7 +5,7 @@ scenery-sacks-cases.py (run by tests/test-9500-scenery-sacks.js)
 scenery sack of JK's Skyrim's two kinds becomes an ordinary empty sack that
 opens, wherever it stands; barrels and crates stay scenery. JK's places two
 static sacks, XJKsacklargeMorthal and XJKlargesackflat, each the size of a
-container sack, and Dawnstar's dock counterweights are two more (#9650;
+container sack, and JK's Dawnstar counterweights are two more (#9650;
 Patrick, 22 Dec 2026, page answer A on q-9650-counterweight-sacks).
 scripts/mods/Build-LastPlugin.py carries every placed one as
 the same placement with that container as its base. This runs those steps
@@ -103,7 +103,7 @@ def load_order(sky_extra=None, jk_extra=None, later_extra=None, edits=None):
                                    (b'MODL', z('Clutter\\Containers\\XJKMiscSackLargeFlat01.nif'))],
         (b'CONT', JK | 0x0244C9): [(b'EDID', z('XJKMiscSackLargeFlat01')), (b'OBND', MORTHAL_BOUNDS),
                                    (b'MODL', z('Clutter\\Containers\\MiscSackLargeFlat01.nif'))],
-        # Dawnstar's dock counterweights (#9650): JK's meshes, much wider bounds.
+        # JK's Dawnstar counterweights (#9650): JK's meshes, much wider bounds.
         (b'STAT', JK | 0x001BAF): [(b'EDID', z('XJKcounterweightSackSnow')), (b'OBND', WEIGHT_BOUNDS),
                                    (b'MODL', z('Clutter\\Containers\\XJKMiscSackLargeFlat01.nif'))],
         (b'STAT', JK | 0x001BDB): [(b'EDID', z('XJKcounterweightSack2Snow')), (b'OBND', WEIGHT_BOUNDS),
