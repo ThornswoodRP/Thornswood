@@ -2855,8 +2855,8 @@
 
     /*
       A point spent says what it did when that is more than the panel shows
-      (#1385): the perk, the moment a sub-skill fills, and for Precision, that
-      the game ignores critical chance. The skill perks block words both.
+      (#1385): the perk, the moment a sub-skill fills, and for Precision,
+      what critical chance is worth. The skill perks block words both.
     */
     if (about === 'spend') {
       var PK = g.__thornswoodPerks;

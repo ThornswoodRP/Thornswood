@@ -812,11 +812,11 @@ yes('the log says it once a cast', logged('Leyline Attunement') === 1);
 // --------------------------------------------------- the words and Precision --
 {
   const crit = K.CRIT_LINE;
-  yes('the critical chance line says the game ignores it', /the game ignores it/.test(crit) && /no critical hit/.test(crit));
+  yes('the critical chance line says what it is worth with a weapon and with fists', /a fifth with a weapon/.test(crit) && /in full with your bare fists/.test(crit) && !/ignores/.test(crit));
   const one = P.fresh(); one.tree = { precision: 1 };
   yes('a point in Precision is answered with that line', K.spendLine(one, 'precision') === crit);
   const full = filled(['precision']);
-  yes('the point that fills Precision names Lethal Aim, and still says the game ignores critical chance',
+  yes('the point that fills Precision names Lethal Aim, and still says what critical chance is worth',
     K.spendLine(full, 'precision').indexOf('Precision is full. Lethal Aim: An arrow ignores half the armour it hits.') === 0 &&
     K.spendLine(full, 'precision').indexOf(crit) > 0);
   yes('the point that fills Vitality names Cheat Death as the page says it, and no longer says it is not in the game',
@@ -844,9 +844,9 @@ yes('the log says it once a cast', logged('Leyline Attunement') === 1);
   yes('holds() answers any block, fresh', K.holds(VIT, 'cheatdeath') === true && K.holds(NONE, 'cheatdeath') === false &&
     K.holds(WOLF, 'cheatdeath') === false);
   const critStrings = (perks.match(/'(?:[^'\\\n]|\\.)*'/g) || []).filter(function (q) { return /critical/i.test(q); });
-  yes('nothing in the block calls a hit critical: the only words about it are the line that says the game ignores it',
-    critStrings.length === 2 && (critStrings[0] + critStrings[1]).indexOf('the game ignores it') > 0 &&
-    (critStrings[0] + critStrings[1]).indexOf('there is no critical hit') > 0);
+  yes('nothing else in the block speaks of critical hits: the engine rolls them, this only says what they are worth',
+    critStrings.length === 2 && (critStrings[0] + critStrings[1]).indexOf('a fifth with a weapon') > 0 &&
+    (critStrings[0] + critStrings[1]).indexOf('a critical punch counts twice') > 0);
 
   const words = /^const WORDS = (\[[\s\S]*?\]);$/m.exec(gm);
   const W = words ? new Function('return ' + words[1])() : [];
