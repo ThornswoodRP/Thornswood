@@ -5,14 +5,18 @@ scenery-sacks-cases.py (run by tests/test-9500-scenery-sacks.js)
 scenery sack of JK's Skyrim's two kinds becomes an ordinary empty sack that
 opens, wherever it stands; barrels and crates stay scenery. JK's places two
 static sacks, XJKsacklargeMorthal and XJKlargesackflat, each the size of a
-container sack. scripts/mods/Build-LastPlugin.py carries every placed one as
+container sack, and Dawnstar's dock counterweights are two more (#9650;
+Patrick, 22 Dec 2026, page answer A on q-9650-counterweight-sacks).
+scripts/mods/Build-LastPlugin.py carries every placed one as
 the same placement with that container as its base. This runs those steps
 over small records made here, without the game:
 
   S1  each static is paired with its container, read from the winning
       records;
   S2  a static or container no plugin carries, one whose EDID is not the
-      one measured, and a pair of different sizes stop the build;
+      one measured, and one that draws another mesh than the one measured
+      stop the build; bounds are not compared, since JK's typed Dawnstar's
+      counterweight sacks much wider bounds than their meshes (#9650);
   S3  the build's scan finds every placed sack, whichever plugin wins it,
       and nothing else placed;
   S4  a sack's override is its own placement, every field and form id its
@@ -81,6 +85,8 @@ def z(text):
 
 MORTHAL_BOUNDS = struct.pack('<6h', -20, -24, -28, 20, 31, 33)
 FLAT_BOUNDS = struct.pack('<6h', -22, -20, -7, 22, 20, 7)
+FLAT02_BOUNDS = struct.pack('<6h', -24, -42, -19, 24, 42, 18)
+WEIGHT_BOUNDS = struct.pack('<6h', -117, -28, -117, 117, 28, 117)
 JK = 0x01000000
 
 
@@ -88,13 +94,24 @@ def load_order(sky_extra=None, jk_extra=None, later_extra=None, edits=None):
     sky = {
         (b'CONT', 0x097F68): [(b'EDID', z('MiscSack02LargeFlat')), (b'OBND', FLAT_BOUNDS),
                               (b'MODL', z('Clutter\\Containers\\MiscSack02LargeFlat.nif'))],
+        (b'CONT', 0x097F6E): [(b'EDID', z('MiscSackLargeFlat02')), (b'OBND', FLAT02_BOUNDS),
+                              (b'MODL', z('Clutter\\Containers\\MiscSackLargeFlat02.nif'))],
         (b'STAT', 0x0F0001): [(b'EDID', z('Barrel02Static')), (b'OBND', FLAT_BOUNDS)],
     }
     jk = {
         (b'STAT', JK | 0x024582): [(b'EDID', z('XJKsacklargeMorthal')), (b'OBND', MORTHAL_BOUNDS),
                                    (b'MODL', z('Clutter\\Containers\\XJKMiscSackLargeFlat01.nif'))],
         (b'CONT', JK | 0x0244C9): [(b'EDID', z('XJKMiscSackLargeFlat01')), (b'OBND', MORTHAL_BOUNDS),
-                                   (b'MODL', z('MiscSackLargeFlat01.nif'))],
+                                   (b'MODL', z('Clutter\\Containers\\MiscSackLargeFlat01.nif'))],
+        # Dawnstar's dock counterweights (#9650): JK's meshes, much wider bounds.
+        (b'STAT', JK | 0x001BAF): [(b'EDID', z('XJKcounterweightSackSnow')), (b'OBND', WEIGHT_BOUNDS),
+                                   (b'MODL', z('Clutter\\Containers\\XJKMiscSackLargeFlat01.nif'))],
+        (b'STAT', JK | 0x001BDB): [(b'EDID', z('XJKcounterweightSack2Snow')), (b'OBND', WEIGHT_BOUNDS),
+                                   (b'MODL', z('Clutter\\Containers\\XJKMiscSackLargeFlat02.nif'))],
+        (b'REFR', JK | 0x030001): [(b'NAME', fid4(JK | 0x001BAF)),
+                                   (b'DATA', struct.pack('<6f', 27000, 108300, 0, 0, 0, 0))],
+        (b'REFR', JK | 0x030002): [(b'NAME', fid4(JK | 0x001BDB)),
+                                   (b'DATA', struct.pack('<6f', 27010, 108310, 0, 0, 0, 0))],
         (b'STAT', JK | 0x024AE8): [(b'EDID', z('XJKlargesackflat')), (b'OBND', FLAT_BOUNDS),
                                    (b'MODL', z('Clutter\\Containers\\MiscSack02LargeFlat.nif'))],
         # The sack by the Moorside Inn: an EDID-less placement with a scale,
@@ -137,11 +154,16 @@ def load_order(sky_extra=None, jk_extra=None, later_extra=None, edits=None):
 plugins, win = load_order()
 MORTHAL = ('jks skyrim.esp', 0x024582)
 FLAT = ('jks skyrim.esp', 0x024AE8)
+WEIGHT = ('jks skyrim.esp', 0x001BAF)
+WEIGHT2 = ('jks skyrim.esp', 0x001BDB)
 
 # ---- S1
 bases = blp.scenery_sack_bases(plugins, win)
 yes('S1 each static sack is paired with its container',
-    bases == {MORTHAL: ('jks skyrim.esp', 0x0244C9), FLAT: ('skyrim.esm', 0x097F68)})
+    bases == {MORTHAL: ('jks skyrim.esp', 0x0244C9), FLAT: ('skyrim.esm', 0x097F68),
+              WEIGHT: ('jks skyrim.esp', 0x0244C9), WEIGHT2: ('skyrim.esm', 0x097F6E)})
+yes('S1 a counterweight sack is paired by the mesh it draws, though its bounds are much wider',
+    bases[WEIGHT] == bases[MORTHAL])
 
 # ---- S2
 p, w = load_order()
@@ -154,9 +176,14 @@ p, w = load_order(edits={('jk', (b'STAT', JK | 0x024AE8)): [(b'EDID', z('Somethi
 yes('S2 a static whose EDID is not the one measured stops the build',
     'is not the sack XJKlargesackflat' in stops(lambda: blp.scenery_sack_bases(p, w)))
 p, w = load_order(later_extra={(b'CONT', 0x097F68): [(b'EDID', z('MiscSack02LargeFlat')),
-                                                    (b'OBND', MORTHAL_BOUNDS)]})
-yes('S2 a container of another size than its static stops the build',
-    'are not the same size' in stops(lambda: blp.scenery_sack_bases(p, w)))
+                                                    (b'OBND', FLAT_BOUNDS),
+                                                    (b'MODL', z('Clutter\\Containers\\Barrel01.nif'))]})
+yes('S2 a container that draws another mesh than the one measured stops the build',
+    'The sack MiscSack02LargeFlat draws Clutter\\Containers\\Barrel01.nif' in stops(lambda: blp.scenery_sack_bases(p, w)))
+p, w = load_order(edits={('jk', (b'STAT', JK | 0x001BDB)): [(b'EDID', z('XJKcounterweightSack2Snow')),
+                                                             (b'OBND', WEIGHT_BOUNDS)]})
+yes('S2 a static that draws no mesh stops the build',
+    'The sack XJKcounterweightSack2Snow draws nothing' in stops(lambda: blp.scenery_sack_bases(p, w)))
 
 # ---- S3
 scan = {g: blp.SACK for g in bases}
@@ -164,7 +191,8 @@ found, parents = blp.floor_scan(plugins, win, scan)
 yes('S3 every placed sack is found, the winning placement of each, and nothing else',
     sorted((g, plugins[e.pi].name) for g, (e, _) in found.items()) ==
     [(('jks skyrim.esp', 0x024425), 'Later.esp'), (('jks skyrim.esp', 0x024455), 'JKs Skyrim.esp'),
-     (('jks skyrim.esp', 0x024500), 'JKs Skyrim.esp'), (('later.esp', 0x000800), 'Later.esp')])
+     (('jks skyrim.esp', 0x024500), 'JKs Skyrim.esp'), (('jks skyrim.esp', 0x030001), 'JKs Skyrim.esp'),
+     (('jks skyrim.esp', 0x030002), 'JKs Skyrim.esp'), (('later.esp', 0x000800), 'Later.esp')])
 
 # ---- S4: built as the plugin builds it, names first, then numbers.
 def override(entry, cont):
@@ -196,6 +224,12 @@ d = dict(blp.subrecords(data))
 yes('S4 a flat sack is Skyrim\'s container, and its enable parent is renumbered',
     d[b'NAME'] == fid4((rn.masters.index('skyrim.esm') << 24) | 0x097F68) and
     d[b'XESP'][:4] == fid4((rn.masters.index('jks skyrim.esp') << 24) | 0x024455))
+weight2 = win[(b'REFR', ('jks skyrim.esp', 0x030002))]
+rn, (fid, flags, data, entry) = override(weight2, bases[WEIGHT2])
+d = dict(blp.subrecords(data))
+yes('S4 a second counterweight sack is Skyrim\'s MiscSackLargeFlat02 where it hung',
+    entry is weight2 and d[b'NAME'] == fid4((rn.masters.index('skyrim.esm') << 24) | 0x097F6E) and
+    struct.unpack('<6f', d[b'DATA'])[:2] == (27010.0, 108310.0))
 p, w = load_order(edits={('jk', (b'REFR', JK | 0x024500)): [(b'NAME', fid4(JK | 0x024AE8)), (b'XZZZ', b'1234'),
                                                              (b'DATA', struct.pack('<6f', 0, 0, 0, 0, 0, 0))]})
 yes('S4 a placement carrying a field the builder does not know stops the build',
