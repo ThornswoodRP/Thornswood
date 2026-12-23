@@ -1,5 +1,5 @@
 """
-test-9494-cell-water.py
+cell-water-cases.py (run by tests/test-9494-cell-water.js)
 
 #9494. A tester's picture from Solitude on Main showed a flat grey sheet
 like water over the streets, with only the higher paving showing through.
