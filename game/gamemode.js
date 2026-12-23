@@ -7233,6 +7233,10 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       var questKill = globalThis.__thornswoodQuests;
       if (questKill && questKill.noteKill) questKill.noteKill(killerId, actorId);
     } catch (eQuestKill) { /* a quest kill must not block death */ }
+    try {
+      var written = globalThis.__thornswoodWrittenQuests;
+      if (written) written.killed(written.near(killerId, actorId), written.victim(actorId));
+    } catch (eWritten) { log('a staff quest kill could not be counted:', String(eWritten)); }
   }
 
   /*
@@ -10390,6 +10394,10 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
       E on a driver or guild trader opens its authoritative panel.
       A press on anything else falls through, the same as before.
     */
+    // Somebody a staff-written quest sends people to, or the NPC staff are
+    // picking for one (written-quests.ts). The press goes on, unless it picked.
+    const written = globalThis.__thornswoodStaffQuests;
+    if (written && written.press(casterRefrId, refrId)) return false;
     const rides = globalThis.__thornswoodCarriages;
     if (rides && rides.activate && rides.activate(casterRefrId, refrId, baseDesc, function(line) {
       notify(casterRefrId, line);
@@ -16966,7 +16974,7 @@ log('gamemode loaded:',
     '/unclaim':'claims','/heal':'progression','/hurt':'progression','/repairgear':'progression',
     '/setneeds':'progression','/cleareffects':'progression','/rankup':'progression','/setclass':'progression',
     '/setprofession':'progression','/resetprogression':'progression','/rename':'progression','/inspect':'online',
-    '/questsettings':'quests'
+    '/questsettings':'quests','/staffquests':'quests','/staffguild':'rules'
   };
   function own(o,k) { return !!o && Object.prototype.hasOwnProperty.call(o,k); }
   function object(o) { return !!o && typeof o==='object' && !Array.isArray(o); }
@@ -17413,6 +17421,26 @@ log('gamemode loaded:',
                  source: 'staff' + (byName ? ': ' + byName : ''), where: cellOf(actorId), flagged: false });
   }
 
+  /*
+    What staff put in a guild trader or took out of it (Patrick, round four,
+    U20: "Made new, in the trade log"). where says which trader. gold is how
+    much went in, or, under zero, came out; moved is [{ baseId, name, count }]
+    the same way. What went in and what came out are a row each.
+  */
+  function trader(actorId, where, gold, moved) {
+    [1, -1].forEach(function (way) {
+      var coins = Math.max(0, (Number(gold) || 0) * way);
+      var things = thingsOf((moved || []).map(function (m) { return { id: m.baseId, n: m.name, c: m.count * way }; }));
+      if (!coins && !things.length) { return; }
+      var row = add({ kind: 'staff', from: person(actorId), to: null, gold: coins, things: things,
+                      source: (way > 0 ? 'Put in the ' : 'Taken out of the ') + where, where: cellOf(actorId), flagged: coins >= flagFrom });
+      if (row.flagged) {
+        sayFlag(row, who(row.from) + (way > 0 ? ' put ' + goldWords(coins) + ' in the ' : ' took ' + goldWords(coins) + ' out of the ') + where +
+          '\'s purse. It is on the hub\'s Gold and trades page.');
+      }
+    });
+  }
+
   /* To the site: door.json names it and the key, the dev server's with /dev. */
   /*
     A server with no site to send to: the load test's copy of dev (#4623,
@@ -17478,7 +17506,7 @@ log('gamemode loaded:',
   g.__thornswoodLedgerPush = setInterval(push, EVERY_MS);
 
   readFlag();
-  g.__thornswoodLedger = { trade: trade, gold: gold, takeBack: takeBack, push: push, flagFrom: function () { return flagFrom; }, setFlagFrom: setFlagFrom, EVERY_MS: EVERY_MS,
+  g.__thornswoodLedger = { trade: trade, gold: gold, takeBack: takeBack, trader: trader, push: push, flagFrom: function () { return flagFrom; }, setFlagFrom: setFlagFrom, EVERY_MS: EVERY_MS,
                            pending: function () { return state.rows.length; } };
   llog('ready: trades and gold moves go to the site every', EVERY_MS / 1000, 's, and', flagFrom, 'gold or more is flagged');
 })();
@@ -53653,15 +53681,10 @@ return module.exports;
       var staffWorld=g.__thornswoodStaffWorld;
       view.staffWorld=!!(staffWorld&&staffWorld.permitted(pid,'staff','time'));
       view.staffWorldRules=!!(staffWorld&&staffWorld.permitted(pid,'staff','npcs'));
+      view.staffQuests=!!(g.__thornswoodStaffPermissions&&g.__thornswoodStaffPermissions.allows(pid,'quests','staff'));
       var W = g.__thornswoodProperty;
       var desk = (W && W.officeView) ? W.officeView(actorId, pid) : null;
       if (desk) {
-        var questRules = g.__thornswoodQuests, role = g.__thornswoodCommandRoles;
-        try {
-          if (desk.staff && (g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'quests','admin'):role&&role.admin&&role.admin(pid)) && questRules && questRules.staffSettings) {
-            desk.quests=questRules.staffSettings();
-          }
-        } catch(eQuestRules) { /* the individual tool may be unavailable; other office views are still valid */ }
         view.officePage = desk;
         var offices=[];
         ['jarls','courtOf','stewardOf','guardOf'].forEach(function(key,index){(desk[key]||[]).forEach(function(row){offices.push(['Jarl','Court','Steward','Guard'][index]+' of '+(row.where||row.hold));});});
@@ -60312,6 +60335,12 @@ mp.onUpdateEquipmentAttempt = guard('onUpdateEquipmentAttempt', function (actorI
 */
 mp.onReadBook = guard('onReadBook', function (actorId, bookBaseId) {
   const tomes = globalThis.__thornswoodTomes;
+  // A staff-written quest's "use an item" step.
+  const written = globalThis.__thornswoodWrittenQuests;
+  if (written) {
+    try { written.used(actorId, mp.getDescFromId(Number(bookBaseId) || 0)); }
+    catch (e) { log('a quest step could not read ' + Number(bookBaseId).toString(16) + ': ' + String(e)); }
+  }
   let r;
   try { r = tomes ? tomes.read(actorId, bookBaseId) : null; }
   catch (e) {
@@ -60384,6 +60413,8 @@ function thornswoodBooks(env) {
   var store = [];
   var ledgers = {};
   var told = {};
+  // What staff set one trader to charge: { its reference: { hold, prices } }.
+  var staffPrices = {};
   var leftAt = {};
   var seen = {};
   var seeded = false;
@@ -60617,12 +60648,19 @@ function thornswoodBooks(env) {
     }
     told = (doc && doc.told) || {};
     if (!validTold(told)) { throw new Error('Saved book Discord roles cannot be verified'); }
+    staffPrices = (doc && doc.staffPrices !== undefined) ? doc.staffPrices : {};
+    if (!staffPrices || typeof staffPrices !== 'object' || Array.isArray(staffPrices) ||
+        Object.keys(staffPrices).some(function (ref) {
+          var row = staffPrices[ref];
+          return !isTraderRef(ref) || !row || !validHold(row.hold) || !validPrices(row.prices) ||
+            !row.prices.length || !row.prices.every(pricesBoth);
+        })) { throw new Error('Saved staff prices cannot be verified'); }
     var left = readJson(leftFile(), null);
     leftAt = (left && typeof left === 'object' && !Array.isArray(left)) ? left : {};
   }
 
   function save() {
-    try { writeJson(booksFile(), { books: store, ledgers: ledgers, told: told }); }
+    try { writeJson(booksFile(), { books: store, ledgers: ledgers, told: told, staffPrices: staffPrices }); }
     catch (e) {
       var failure = new Error('The server could not save the book. Nothing changed.');
       failure.bookSaveFailed = true;
@@ -60795,6 +60833,19 @@ function thornswoodBooks(env) {
     return hit;
   }
 
+  // A good's reward price, or null for its starting one. Answers '' or why not.
+  function setReward(desc, gold) {
+    var key = String(desc || '').toLowerCase();
+    if (!active || !Object.prototype.hasOwnProperty.call(rewardStart, key)) { return 'Guild work does not ask for that.'; }
+    if (!validGold(gold)) { return 'That is not a price in gold.'; }
+    var next = JSON.parse(JSON.stringify(rewardSet));
+    if (gold === null || gold === rewardStart[key].gold) { delete next[key]; } else { next[key] = gold; }
+    try { writeJson(rewardsFile(), { version: 1, items: next }); }
+    catch (e) { return 'The server could not save the reward price. Nothing changed.'; }
+    rewardSet = next;
+    return '';
+  }
+
   function reward(pid, words) {
     var r = rolesOf(pid);
     if (!r.staff && !r.dev) { return 'Only staff set what guild work pays.'; }
@@ -60811,13 +60862,8 @@ function thornswoodBooks(env) {
       var now = rewardPrice(key);
       return good.name + ' pays ' + now.gold + ' gold each in guild work (it started at ' + now.start + ').';
     }
-    var gold = last === 'start' ? null : Number(last);
-    if (gold !== null && !validGold(gold)) { return 'That is not a price in gold.'; }
-    var next = JSON.parse(JSON.stringify(rewardSet));
-    if (gold === null || gold === good.gold) { delete next[key]; } else { next[key] = gold; }
-    try { writeJson(rewardsFile(), { version: 1, items: next }); }
-    catch (e) { return 'The server could not save the reward price. Nothing changed.'; }
-    rewardSet = next;
+    var why = setReward(key, last === 'start' ? null : Number(last));
+    if (why) { return why; }
     return good.name + ' now pays ' + rewardPrice(key).gold + ' gold each in guild work. ' +
            'Work already taken keeps the pay it was taken at.';
   }
@@ -61406,7 +61452,74 @@ function thornswoodBooks(env) {
     return { buy: meanGold(buys), sell: meanGold(sells) };
   }
 
-  function catalog(hold) {
+  /*
+    A PRICE STAFF SET ON ONE TRADER (Patrick, round four, U19: it "holds until
+    the next price list"). It is kept beside the lists, by the trader's
+    reference, and stands in front of the lists for that trader alone. The next
+    list put in its hold's box clears it, in the same save (submit). It has both
+    sides, the buy not above the sell, as every price a trader uses does.
+  */
+  function isTraderRef(ref) {
+    return typeof ref === 'string' && /^[0-9a-f]{1,8}:[^:]{1,100}$/i.test(ref);
+  }
+
+  function staffPair(hold, key, trader) {
+    var set = isTraderRef(trader) && Object.prototype.hasOwnProperty.call(staffPrices, trader) ? staffPrices[trader] : null;
+    if (!set || set.hold !== hold) { return null; }
+    for (var i = 0; i < set.prices.length; i++) {
+      if (itemKey(set.prices[i].name) === key) { return { buy: set.prices[i].buy, sell: set.prices[i].sell }; }
+    }
+    return null;
+  }
+
+  // changes: [{ name, buy, sell }]; both null puts the item back on the lists.
+  // Every change is saved, or none is. Answers '' or why not.
+  function setTraderPrices(trader, hold, changes) {
+    var name = String(hold || '').toLowerCase();
+    if (!active) { return 'The books are unavailable while their saved state is checked.'; }
+    if (!isTraderRef(trader) || !validHold(name) || !Array.isArray(changes)) { return 'That trader cannot be priced.'; }
+    var had = Object.prototype.hasOwnProperty.call(staffPrices, trader) && staffPrices[trader].hold === name ? staffPrices[trader].prices : [];
+    var rows = had.map(function (row) { return { name: row.name, buy: row.buy, sell: row.sell }; });
+    for (var i = 0; i < changes.length; i++) {
+      var c = changes[i] || {}, label = String(c.name || '').trim(), key = itemKey(label);
+      if (!label || label.length > MAX_NAME) { return 'That item cannot be priced.'; }
+      rows = rows.filter(function (row) { return itemKey(row.name) !== key; });
+      if (c.buy === null && c.sell === null) { continue; }
+      if (c.buy === null || c.sell === null || !validGold(c.buy) || !validGold(c.sell)) {
+        return label + ' needs both prices, each a whole number of gold.';
+      }
+      if (c.buy > c.sell) { return label + ': it cannot buy for more than it sells for.'; }
+      rows.push({ name: label, buy: c.buy, sell: c.sell });
+    }
+    if (rows.length > MAX_PRICES) { return 'A trader holds at most ' + MAX_PRICES + ' staff prices.'; }
+    var before = staffPrices, next = JSON.parse(JSON.stringify(staffPrices));
+    if (rows.length) { next[trader] = { hold: name, prices: rows }; } else { delete next[trader]; }
+    staffPrices = next;
+    try { save(); }
+    catch (e) { staffPrices = before; return 'The server could not save the prices. Nothing changed.'; }
+    return '';
+  }
+
+  // The price of an item at one trader, and where it comes from: 'staff',
+  // 'hold' (its own hold's lists), 'others' (the other holds'), or ''.
+  function priceAt(hold, item, trader) {
+    var name = String(hold || '').toLowerCase(), key = itemKey(item);
+    if (!active || !validHold(name)) { return { buy: null, sell: null, from: '' }; }
+    var set = staffPair(name, key, trader);
+    if (set) { return { buy: set.buy, sell: set.sell, from: 'staff' }; }
+    var price = itemPrice(name, key);
+    return { buy: price.buy, sell: price.sell, from: price.buy === null ? '' : holdPair(name, key) ? 'hold' : 'others' };
+  }
+
+  function listsIn(hold) {
+    var name = String(hold || '').toLowerCase(), n = 0;
+    for (var id in (active && ledgers[name]) || {}) {
+      if (Object.prototype.hasOwnProperty.call(ledgers[name], id) && counts(id)) { n++; }
+    }
+    return n;
+  }
+
+  function catalog(hold, trader) {
     var name = String(hold || '').toLowerCase();
     if (!active || !validHold(name)) { return []; }
     var seen = Object.create(null);
@@ -61420,6 +61533,9 @@ function thornswoodBooks(env) {
         seen[key] = label;
         order.push(key);
       }
+    }
+    if (isTraderRef(trader) && Object.prototype.hasOwnProperty.call(staffPrices, trader) && staffPrices[trader].hold === name) {
+      take(staffPrices[trader].prices);
     }
     var bag = ledgers[name];
     if (bag) {
@@ -61436,22 +61552,16 @@ function thornswoodBooks(env) {
     }
     var out = [];
     for (var k = 0; k < order.length; k++) {
-      var price = itemPrice(name, order[k]);
+      var price = staffPair(name, order[k], trader) || itemPrice(name, order[k]);
       if (price.buy === null) { continue; }
       out.push({ name: seen[order[k]], buy: price.buy, sell: price.sell });
     }
     return out;
   }
 
-  function guildPrice(hold, item) {
-    var name = String(hold || '').toLowerCase();
-    if (!active || !validHold(name)) { return { buy: null, sell: null }; }
-    return itemPrice(name, itemKey(item));
-  }
-  // 'hold' when this hold's own lists price it, 'others' when it is the mean of the other holds'.
-  function priceFrom(hold, item) {
-    var name = String(hold || '').toLowerCase();
-    return active && validHold(name) && holdPair(name, itemKey(item)) ? 'hold' : 'others';
+  function guildPrice(hold, item, trader) {
+    var price = priceAt(hold, item, trader);
+    return { buy: price.buy, sell: price.sell };
   }
 
   function submit(actorId, pid, book) {
@@ -61471,9 +61581,14 @@ function thornswoodBooks(env) {
       prices: copyPrices(book)
     };
     ledgers = next;
+    // A new list ends every price staff set on this hold's traders (U19).
+    var previousStaff = staffPrices;
+    staffPrices = JSON.parse(JSON.stringify(staffPrices));
+    Object.keys(staffPrices).forEach(function (ref) { if (staffPrices[ref].hold === hold) { delete staffPrices[ref]; } });
     try { save(); }
     catch (e) {
       ledgers = previous;
+      staffPrices = previousStaff;
       return 'The server could not save the list. Nothing was submitted.';
     }
     refresh();
@@ -61805,12 +61920,13 @@ function thornswoodBooks(env) {
   function mutate(action, structured) {
     var unavailable = 'The books are unavailable while their saved state is checked.';
     if (!active) { return structured ? { ok: false, text: unavailable } : unavailable; }
-    var before = JSON.parse(JSON.stringify({ store: store, ledgers: ledgers, pending: pending, seq: seq }));
+    var before = JSON.parse(JSON.stringify({ store: store, ledgers: ledgers, staffPrices: staffPrices, pending: pending, seq: seq }));
     try { return action(); }
     catch (e) {
       if (!e || !e.bookSaveFailed) { throw e; }
       store = before.store;
       ledgers = before.ledgers;
+      staffPrices = before.staffPrices;
       pending = before.pending;
       seq = before.seq;
       return structured ? { ok: false, text: e.message } : e.message;
@@ -61913,9 +62029,19 @@ function thornswoodBooks(env) {
       return out;
     },
     guildPrice: guildPrice,
-    priceFrom: priceFrom,
+    priceAt: priceAt,
+    setTraderPrices: setTraderPrices,
+    // The prices staff set on one trader, for the Merchant's Guild page.
+    staffPrices: function (trader) {
+      var set = active && isTraderRef(trader) && Object.prototype.hasOwnProperty.call(staffPrices, trader) ? staffPrices[trader] : null;
+      return set ? JSON.parse(JSON.stringify(set.prices)) : [];
+    },
+    setReward: setReward,
+    listsIn: listsIn,
     catalog: catalog,
     rewardPrice: rewardPrice,
+    // Every good guild work asks for, with its reward price and the one it started at.
+    rewards: function () { return active ? rewardOrder.map(rewardPrice) : []; },
     ledgers: function () { return active ? JSON.parse(JSON.stringify(ledgers)) : {}; }
   };
 }
@@ -64648,6 +64774,17 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
                   (hits.length > 10 ? ', and more' : '') + '.' };
   }
 
+  /* Every place whose name has the words in it, by name, for the quest editor. */
+  function searchPlaces(want) {
+    var q = String(want || '').trim().toLowerCase().slice(0, 80), names = {};
+    if (!q) { return []; }
+    var table = places(), named = buildNamedDoors(), key;
+    for (key in table) { if (table[key].stop || key.indexOf(' inn') < 0) { names[key] = table[key].town; } }
+    for (key in named) { if (!names[key]) { names[key] = named[key].name; } }
+    return Object.keys(names).filter(function (k) { return k.indexOf(q) !== -1; }).sort().slice(0, 40)
+      .map(function (k) { return { key: k, name: names[k] }; });
+  }
+
   function round1(v) { return Math.round(Number(v) * 10) / 10; }
 
   /*
@@ -66658,7 +66795,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     the same "Which one" and "No place called that".
   */
   g.__thornswoodLookups = { findThing: findThing, searchThings:searchThings, findBeast: findBeast, byFormId: byFormId,
-                            findPlace: findPlace, beastName: beastName, doorAt: doorAt };
+                            findPlace: findPlace, searchPlaces: searchPlaces, beastName: beastName, doorAt: doorAt };
 
   /*
     WHO MAY ADD keep TO /spawn (#2623). Djinn, 17 October: "testers and
@@ -81705,6 +81842,11 @@ module.exports = {
     if (alchemy && alchemy.ate) {
       try { alchemy.ate(actorId, Number(baseId) || 0); } catch (e) { hlog('the taste threw:', e); }
     }
+    // A staff-written quest's "use an item" step.
+    var written = g.__thornswoodWrittenQuests;
+    if (written) {
+      try { written.used(actorId, mp.getDescFromId(Number(baseId) || 0)); } catch (e) { hlog('the quest step threw:', e); }
+    }
   });
 
   /*
@@ -88478,9 +88620,7 @@ module.exports = {
     var dungeons=g.__thornswoodDungeons;
     if(!dest&&key.startsWith('dungeon:')&&dungeons&&dungeons.staffPopulationDestination)dest=dungeons.staffPopulationDestination(key.slice(8));
     if(!dest){tell(pid,'This habitat has no recorded outdoor destination.');return false;}
-    if(!canMoveSelf(pid,actorId))return false;
-    var me=nameOf(actorId);
-    return sendStaffPerson({actorId:actorId,pid:pid,name:me},dest,key,pid,me,'to');
+    return goToSpot(cmd,pid,actorId,dest,key);
   }
 
   /* A spot a staff page names, like where an event is. The same rules as /to. */
@@ -93755,6 +93895,17 @@ function createNpcMerchantPurses(api,data,storage,engine) {
     });
     return {reference,purse:state.purse,revision:state.revision||0,pending:!!state.pending,stock};
   }
+  // Every active trader's purse and how many kinds of goods it has, for the
+  // staff list, which looks once a second: nothing is copied.
+  function staffRoster() {
+    assertOwner();
+    const out=[];
+    for(const identity of catalogue.values()) {
+      const state=identity.active ? ledger.entries[identity.reference] : null;
+      if(state) out.push({reference:identity.reference,purse:state.purse,wares:state.stock.length});
+    }
+    return out;
+  }
   function ledgerStates() {
     assertOwner();
     // Include inactive historical identities and null entries: a later roster
@@ -93912,7 +94063,7 @@ function createNpcMerchantPurses(api,data,storage,engine) {
     });
   }
   const activeCount=Array.from(catalogue.values()).filter(identity=>identity.active).length;
-  return {prepare,read,commit,compareAndCommit,pendingRecords,ledgerStates,staffLedgerView,release,callerGuard:true,durable:storage.durable===true,namespace:storage.namespace,shutdown:()=>{active=false;},stats:()=>({catalogue:activeCount,retired:catalogue.size-activeCount,verified:verified.size,initialized})};
+  return {prepare,read,commit,compareAndCommit,pendingRecords,ledgerStates,staffLedgerView,staffRoster,release,callerGuard:true,durable:storage.durable===true,namespace:storage.namespace,shutdown:()=>{active=false;},stats:()=>({catalogue:activeCount,retired:catalogue.size-activeCount,verified:verified.size,initialized})};
   } finally {lease.busy=false;}
 }
 // NPC MERCHANT PURSES END
@@ -97500,6 +97651,7 @@ function createCommissions(deps) {
   if(entry.baseId===baseId)return true;
   return typeof deps.baseDish==='function'&&deps.baseDish(entry.baseId)===baseId;
  }
+ function isOff(id) {return typeof deps.off==='function'&&deps.off(id)===true;}
  function view(actor,merchant) {
   const result=[];
   for(const row of rows.values()) {
@@ -97509,6 +97661,8 @@ function createCommissions(deps) {
      STATE.owner(state.pending.human)===STATE.owner(human)&&state.pending.previous.commissions&&
      state.pending.previous.commissions.held[key];
    const original=held||pending;
+   // Turned off by staff: offered to nobody new (Esc, Staff, Quests).
+   if(!original&&isOff(row.id))continue;
    const quote=original?{goods:original.goods||[{item:original.item,count:original.count,unit:original.unit}],gold:original.gold}:quoted(row);
    const requirement=original?{ok:true}:eligibility(actor,row),gate=requirement.ok===true,waiting=!!state.pending;
    const cooldown=last&&at-STATE.cooldownAt(last)<STATE.cooldownWait(last);
@@ -97569,6 +97723,7 @@ function createCommissions(deps) {
    return (!fresh||count<3)&&guards.current()&&guards.alive();
   }
   if(verb==='take') {
+   if(isOff(id))return {ok:false,why:'retired'};
    const requirement=eligibility(actor,row);
    if(requirement.ok!==true)return requirement;
    const quote=quoted(row);if(!quote||'@'+quote.argument!==argument)return {ok:false,why:'price'};
@@ -99013,6 +99168,7 @@ function createMerchantTrading(deps) {
   var active = deps.suspended !== true, closed = false;
   var commissions=COMMISSIONS.createCommissions({rows:deps.commissions||[],purses:purses,transfer:transfer,rewards:deps.rewards,
     eligible:deps.commissionEligible,settlement:settlement,addStock:addStock,offShelf:offShelf,baseDish:deps.baseDish,now:now,
+    off:function(id){var quests=typeof deps.quests==='function'&&deps.quests();return !!(quests&&quests.isOff&&quests.isOff(id));},
     leaveSeconds:function(){var quests=typeof deps.quests==='function'&&deps.quests();return quests&&quests.leaveSeconds?quests.leaveSeconds():0;}});
 
   /*
@@ -99195,7 +99351,7 @@ function createMerchantTrading(deps) {
   function viewFor(merchantId, state, place, actorId, profileId, note, owner) {
     var viewSession = owner ? owner.session : sessions.get(profileId);
     var viewIdentity = owner ? owner.identity : (viewSession && viewSession.identity);
-    var catalog = prices.catalog ? prices.catalog(place.bookHold) : [];
+    var catalog = prices.catalog ? prices.catalog(place.bookHold, state.reference) : [];
     var offers = [], supplyIds = [], availablePurse=COMMISSION_STATE.spendable(state);
     var counts = Object.create(null), packDays = Object.create(null), packReady = true, pack = [], kept = [], keptSeen = Object.create(null);
     if (settlement.available()) {
@@ -99224,7 +99380,7 @@ function createMerchantTrading(deps) {
       seen[priceKey] = true;
       // Price books key their submitted labels. The resolved canonical name
       // identifies inventory and shelf goods, not a different price row.
-      var price = prices.quote(place.bookHold, name) || {buy:null,sell:null};
+      var price = prices.quote(place.bookHold, name, state.reference) || {buy:null,sell:null};
       var buy = accepts && Number.isInteger(price.buy) && price.buy >= 0 && price.buy <= MAX_GOLD ? price.buy : null;
       var sell = sells && Number.isInteger(price.sell) && price.sell >= 0 && price.sell <= MAX_GOLD ? price.sell : null;
       var carried = counts[resolved.baseId] || 0;
@@ -99253,7 +99409,7 @@ function createMerchantTrading(deps) {
         stock: count
       }, packDays[resolved.baseId] === undefined ? {} : {packDays: packDays[resolved.baseId]},
         shelfDays === undefined ? {} : {shelfDays: shelfDays},
-        prices.from ? {from: prices.from(place.bookHold, name)} : {}));
+        prices.from ? {from: prices.from(place.bookHold, name, state.reference)} : {}));
       supplyIds.push(resolved.baseId);
     }
     var supply = [];
@@ -99562,6 +99718,7 @@ function createMerchantTrading(deps) {
         eligibility:'You do not meet this work\'s class or profession requirements.',
         cooldown:'This work is still resting.',open:'You already hold this work.',gem:'Choose a gem first.',
         short:'You have not drawn enough to turn this work in.',
+        'short-goods':'You do not carry everything this work asks for.',
         'goods-short':'Bring two practice portions to turn in this order.',
         'lesson-progress':'Finish the lesson, then return to your instructor.',
         'lesson-complete':'You have already completed this lesson.',none:'You do not hold this work.',
@@ -99641,7 +99798,7 @@ function createMerchantTrading(deps) {
     var direction = verb==='buy' ? 'sell' : verb==='sell' ? 'buy' : 'supply';
     if (!permits(state.reference,direction,resolved.baseId))
       return fail('This trader does not '+(verb==='buy'?'sell':verb==='sell'?'buy':'request')+' that item.');
-    var price = prices.quote(place.bookHold, asked.name) || { buy: null, sell: null };
+    var price = prices.quote(place.bookHold, asked.name, state.reference) || { buy: null, sell: null };
     var unit = verb === 'buy' ? price.sell : price.buy;
     if (unit == null) {
       return fail(verb === 'buy' ? 'No trader sells that.' : 'No trader buys that.');
@@ -99739,35 +99896,52 @@ function createMerchantTrading(deps) {
     return response(tradeSaid(row, gold, current.purse),current);
   }
 
-  // Staff contributions are funded from one current character inventory. The
-  // existing durable settlement receipts enforce the same recovery fence as trade.
-  function contribute(actorId,profileId,merchantId,reference,revision,kind,count,item,caller) {
-    if(!active||!settlement.available()||!['fund','restock'].includes(kind)||!Number.isInteger(count)||count<1||count>100000||typeof caller!=='function'||caller()!==true)
-      return {accepted:false,reason:'Contribution authority is unavailable.'};
+  /*
+    WHAT STAFF PUT IN A TRADER OR TAKE OUT OF IT (Patrick, round four, U20:
+    "Made new, in the trade log"). The gold and goods staff add are made new,
+    and what they take is gone; nobody's pack is touched. Everything lands in
+    one save of the trader's ledger, on the revision the page showed, or none
+    of it does.
+      gold    how much goes in the purse, or, under zero, comes out of it
+      counts  [[shelf row, how many it holds now]]; 0 takes the row off
+      add     [{name, count}], goods this trader sells
+    Answers {ok, why, gold, moved}, moved being the goods that changed.
+  */
+  function staffChange(merchantId, reference, revision, change, caller) {
+    function no(why) { return {ok:false,why:why}; }
+    if (!active || typeof caller !== 'function' || caller() !== true) return no('Trading is unavailable.');
     try {
-      var reach=inReach(actorId,merchantId),identity=sessionIdentity(world.actor(actorId));
-      var guard=function(){var human=world.actor(actorId);return active&&caller()===true&&sessionIdentity(human)===identity&&human.isDead===false&&human.isDisabled===false&&inReach(actorId,merchantId).ok;};
-      if(!reach.ok||!identity||reach.human.isDead!==false||reach.human.isDisabled!==false||reach.human.profileId!==profileId||!guard())return {accepted:false,reason:'Stand near the selected trader with your current character.'};
-      var state=purses.read(merchantId);
-      if(!state||state.reference!==reference||state.pending||(state.revision||0)!==revision||!placeOf(reference)||!placeOf(reference).bookHold||typeof deps.isTrader==='function'&&!deps.isTrader(merchantId))
-        return {accepted:false,reason:'The trader ledger changed or is unavailable. Refresh first.'};
-      var expected=SETTLEMENT.inventory(transfer.inventory(actorId)),next={purse:state.purse,stock:stockCopy(state.stock),supply:JSON.parse(JSON.stringify(state.supply||{}))};
-      if(state.commissions!==undefined)next.commissions=JSON.parse(JSON.stringify(state.commissions));
-      var baseId=GOLD_BASE,label='Gold';
-      if(kind==='restock'){
-        var resolved=deps.resolve&&deps.resolve(item);
-        if(!resolved||resolved.error||!resolved.baseId||resolved.baseId===GOLD_BASE||!permits(reference,'sell',resolved.baseId))
-          return {accepted:false,reason:'This trader cannot stock that item.'};
-        baseId=resolved.baseId;label=resolved.name||item;
-        var price=prices.quote(placeOf(reference).bookHold,label);
-        if(!price||!Number.isInteger(price.sell)||price.sell<0||price.sell>MAX_GOLD)return {accepted:false,reason:'That item has no current shelf price.'};
-      }
-      var outgoing=SETTLEMENT.takeEntries(expected,baseId,count,kind==='fund'?minted:offShelf,kind==='restock'?deps.baseDish:undefined);
-      if(kind==='fund'){next.purse+=count;if(next.purse>MAX_GOLD)return {accepted:false,reason:'The trader purse is full.'};}
-      else next.stock=addStock(next.stock,outgoing.entries,label);
-      var moved=settlement.begin({merchantId:merchantId,humanId:actorId,profileId:profileId,caller:guard,previous:state,expected:expected,debit:outgoing.inventory,credit:[],kind:kind,next:next});
-      return Object.assign({label:label,count:count},moved);
-    }catch(error){return {accepted:false,reason:settlement.available()?said(error,'The contribution could not be completed. Refresh the ledger.','staff contribution'): 'The contribution is awaiting saved recovery.'};}
+      var state = purses.prepare(merchantId);
+      if (!state || state.reference !== reference || !placeOf(reference)) return no('That is not a guild trader.');
+      if (state.pending) return no('A trade is finishing at this trader. Try again in a moment.');
+      if ((state.revision || 0) !== revision) return no('This trader changed since you looked. Check it and save again.');
+      var next = JSON.parse(JSON.stringify(state)), gold = change.gold || 0, moved = [], seen = Object.create(null);
+      if (!Number.isSafeInteger(gold)) return no('That is not a whole number of gold.');
+      if (COMMISSION_STATE.spendable(state) + gold < 0) return no('The purse holds only ' + COMMISSION_STATE.spendable(state) + ' gold.');
+      if (state.purse + gold > MAX_GOLD) return no('The purse cannot hold that much.');
+      next.purse = state.purse + gold;
+      (change.counts || []).forEach(function (pair) {
+        var row = next.stock[pair[0]], count = pair[1];
+        if (!row || seen[pair[0]] || !Number.isInteger(count) || count < 0 || count > MAX_COUNT) throw SETTLEMENT.refusal('That count cannot be saved. Nothing changed.');
+        seen[pair[0]] = true;
+        if (count === row.count) return;
+        moved.push({baseId:row.baseId,name:String(row.name || ''),count:count - row.count});
+        row.count = count;
+        if (row.entry) row.entry.count = count;
+      });
+      next.stock = next.stock.filter(function (row) { return row.count > 0; });
+      (change.add || []).forEach(function (ask) {
+        var resolved = deps.resolve ? deps.resolve(ask.name) : null;
+        if (!resolved || resolved.error || !resolved.baseId || resolved.baseId === GOLD_BASE) throw SETTLEMENT.refusal((resolved && resolved.error) || 'That item is not known. Nothing changed.');
+        if (!permits(reference,'sell',resolved.baseId)) throw SETTLEMENT.refusal('This trader does not sell ' + (resolved.name || ask.name) + '. Nothing changed.');
+        if (!Number.isInteger(ask.count) || ask.count < 1 || ask.count > MAX_COUNT) throw SETTLEMENT.refusal('That count cannot be saved. Nothing changed.');
+        next.stock = addStock(next.stock, [{baseId:resolved.baseId,count:ask.count}], resolved.name || ask.name);
+        moved.push({baseId:resolved.baseId,name:resolved.name || ask.name,count:ask.count});
+      });
+      if (!gold && !moved.length) return {ok:true,gold:0,moved:[]};
+      if (!purses.compareAndCommit(merchantId, revision, next, caller)) return no('This trader changed since you looked. Check it and save again.');
+      return {ok:true,gold:gold,moved:moved};
+    } catch (error) { return no(said(error,'The trader could not be saved. Nothing changed.','staff change')); }
   }
 
   function activate(actorId, merchantId) {
@@ -99794,7 +99968,9 @@ function createMerchantTrading(deps) {
       });
     },
     command: command,
-    contribute:contribute,
+    staffChange:staffChange,
+    // Whether this trader's trade lets it 'buy' or 'sell' that item.
+    allows: function (reference,direction,baseId) { return permits(reference,direction,marketBase(baseId)); },
     activate: activate,
     recover: recover,
     start: function () {
@@ -99911,20 +100087,20 @@ function installMerchantTrading(env) {
       done: function (id) { g.__thornswoodProperty.courtTaxDone('trade:'+id); }
     },
     prices: {
-      quote: function (hold, item) {
+      quote: function (hold, item, trader) {
         var books = g.__thornswoodBooks;
         if (!books || typeof books.guildPrice !== 'function') return { buy: null, sell: null };
-        return books.guildPrice(hold, item);
+        return books.guildPrice(hold, item, trader);
       },
-      // Whose list the price is off: this hold's own, or the mean of the others'.
-      from: function (hold, item) {
+      // Whose price it is: staff's on this trader, this hold's lists, or the mean of the others'.
+      from: function (hold, item, trader) {
         var books = g.__thornswoodBooks;
-        return books && typeof books.priceFrom === 'function' ? books.priceFrom(hold, item) : '';
+        return books && typeof books.priceAt === 'function' ? books.priceAt(hold, item, trader).from : '';
       },
-      catalog: function (hold) {
+      catalog: function (hold, trader) {
         var books = g.__thornswoodBooks;
         if (!books || typeof books.catalog !== 'function') return [];
-        return books.catalog(hold);
+        return books.catalog(hold, trader);
       }
     },
     transfer: createNativeMerchantTransfer(mp),
@@ -100970,7 +101146,7 @@ function questItemBlocked(baseId) {
 
   // --------------------------------------------------------- the trade log --
   // The site keeps it, and answers one search a second.
-  var TRADE_KINDS = ['', 'trade', 'sale', 'take', 'drop', 'put', 'takeback'], TRADE_DAYS = [1, 7, 30, 90], TRADES_MS = 5000, SITE_EACH_MS = 1000;
+  var TRADE_KINDS = ['', 'trade', 'sale', 'take', 'drop', 'put', 'takeback', 'staff'], TRADE_DAYS = [1, 7, 30, 90], TRADES_MS = 5000, SITE_EACH_MS = 1000;
   function askTrades(sub) {
     var st = g.__thornswoodStaff, p = sub.pick, key = JSON.stringify(p);
     if (sub.asking || Date.now() - (sub.asked || 0) < (sub.askedFor === key ? TRADES_MS : SITE_EACH_MS)) { return; }
@@ -101432,13 +101608,6 @@ function questItemBlocked(baseId) {
     var staff=g.__thornswoodStaff,record=staff&&staff.recentRecord&&staff.recentRecord(7);
     return record&&record.rows?record.rows.filter(function(r){return r.did==='announce';}).slice(0,50).map(function(r){return {at:r.at,by:r.by,text:r.why};}):[];
   }
-  function merchantRows(){
-    var merchants=g.__thornswoodNpcMerchants;
-    if(!merchants||!merchants.ledgerStates||typeof NPC_POPULATION_DATA==='undefined')return null;
-    var authored=new Map(NPC_POPULATION_DATA.keep.filter(r=>r[6]==='trader').map(r=>[r[0],r]));
-    var stateByRef=new Map(merchants.ledgerStates().map(x=>[x.reference,x.state]));
-    return Array.from(authored,([ref,r])=>{var state=stateByRef.get(ref),hold='';try{if(typeof holdAt==='function')hold=holdAt({desc:r[2],pos:r[3]})||'';}catch(error){hold='';}return {reference:ref,name:r[13]||r[12]||ref,cell:r[2],hold:hold,purse:state&&Number.isInteger(state.purse)?state.purse:null,stock:state&&Array.isArray(state.stock)?state.stock.length:null};});
-  }
   function spawnRows(query){
     var npc=g.__thornswoodNpcPopulation,runtime=g.__thornswoodNpcRuntime;
     if(!npc||!runtime||typeof NPC_POPULATION_DATA==='undefined')return null;
@@ -101475,13 +101644,6 @@ function questItemBlocked(baseId) {
       var economy=g.__thornswoodEconomy;
       var raw=economy&&economy.snapshot?economy.snapshot():null;
       if(raw){var recent=Object.keys(raw.days||{}).sort().slice(-7),totals={};recent.forEach(day=>{var holds=raw.days[day];Object.keys(holds).forEach(hold=>{var group=totals[hold]||(totals[hold]={});Object.keys(holds[hold]).forEach(kind=>{var items=group[kind]||(group[kind]={});Object.keys(holds[hold][kind]).forEach(id=>{items[id]=(items[id]||0)+holds[hold][kind][id];});});});});r.economy=Object.keys(totals).map(hold=>({hold,activity:Object.keys(totals[hold]).map(kind=>({kind,items:Object.keys(totals[hold][kind]).sort((a,b)=>totals[hold][kind][b]-totals[hold][kind][a]).slice(0,40).map(id=>({name:raw.names[id]||id,count:totals[hold][kind][id]}))}))}));}
-      r.merchants=merchantRows();
-      var ledger=g.__thornswoodNpcMerchants;
-      if(select&&ledger&&ledger.staffLedgerView){
-        var details=ledger.staffLedgerView(select);if(details){var from=Math.max(0,Math.min(Number.isSafeInteger(offset)?offset:0,Math.max(0,details.stock.length-1)));
-          r.merchant={reference:details.reference,purse:details.purse,revision:details.revision,pending:details.pending,canContribute:!!(r.admin&&g.__thornswoodMerchantTrade&&g.__thornswoodMerchantTrade.contribute&&details.revision!==null&&!details.pending),total:details.stock.length,offset:from,stock:details.stock.slice(from,from+100)};}
-      }
-
     }
     if(tab==='spawns'){r.spawns=spawnRows(select);var policy=g.__thornswoodStaffPermissions;r.canGo=policy?policy.allows(pid,'movement','staff'):true;}
     if(tab==='patrols'){var patrol=g.__thornswoodPatrolSettings;r.patrols=patrol&&patrol.view?patrol.view(pid):null;}
@@ -101580,21 +101742,6 @@ function questItemBlocked(baseId) {
         if(!Array.isArray(query)||query.length!==3||!['all','dungeons','wildlife','towns'].includes(query[0])||typeof query[1]!=='string'||query[1].length>120||!Number.isSafeInteger(query[2])||query[2]<0||query[2]%30!==0)return;
         viewers[actor].query=query;show(actor,pid,tab,'',query);return;
       }
-      if(tab==='economy'&&action==='contribute'){
-        var arg=JSON.parse(parts.slice(3).join(' '));
-        if(!Array.isArray(arg)||arg.length!==5||typeof arg[0]!=='string'||arg[0].length>160||!Number.isSafeInteger(arg[1])||arg[1]<0||!['fund','restock'].includes(arg[2])||!Number.isInteger(arg[3])||arg[3]<1||arg[3]>100000||typeof arg[4]!=='string'||arg[4].length>120)return;
-        var trading=g.__thornswoodMerchantTrade,request=viewers[actor];
-        var guardContribution=function(){return viewers[actor]===request&&request.pid===pid&&(!request.life||mp.getActorRuntimeIdentity(actor)===request.life)&&!staff.authorizeTool(cmd,pid,actor,'staff')&&permit(pid,'admin','economy');};
-        if(!guardContribution()||!trading||!trading.contribute){show(actor,pid,tab,'Only authorized admins may contribute from their pack.',arg[0],0);return;}
-        var merchantId=mp.getIdFromDesc(arg[0]);
-        var result=trading.contribute(actor,pid,merchantId,arg[0],arg[1],arg[2],arg[3],arg[4],guardContribution);
-        if(result.accepted){
-          staff.record('merchantcontribution',pid,name(actor),0,'',arg[2]+' '+result.count+' '+result.label+' to '+arg[0],0,{from:'game',realm:realm(),receipt:result.id,confirmed:result.done===true});
-          said=result.done?'Contribution completed.':'Contribution accepted; waiting for its saved receipt.';
-        }else said=String(result.reason||'Contribution was refused.');
-        show(actor,pid,tab,said,arg[0],0);return;
-      }
-      if(tab==='economy'&&action==='merchant'){var selected=JSON.parse(parts.slice(3).join(' '));if(!Array.isArray(selected)||selected.length!==2||typeof selected[0]!=='string'||selected[0].length>160)return;show(actor,pid,tab,'',selected[0],selected[1]);return;}
       if(tab==='announcements'&&action==='send'){
         var text=parts.slice(3).join(' ').trim();
         if(!text||text.length>300||/[\u0000-\u001f\u007f]/.test(text)){said='Enter an announcement up to 300 characters.';}
@@ -102733,26 +102880,52 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       return saved===undefined ? row.gold : saved;
     }
     function staffSettings() {
-      return {leaveSeconds:rules.leaveSeconds,rows:SCENE.filter(row=>row.kind==='kill').map(function(row){
+      return {leaveSeconds:rules.leaveSeconds,mode:rules.mode||'new',on:rules.closed!==true,rows:SCENE.filter(row=>row.kind==='kill').map(function(row){
         var rule=rules.pay[row.id], bounds=payBounds(row);
         return {id:row.id,name:row.name,gold:payFor(row,null),mode:rule&&rule.mode||'new',min:bounds[0],max:bounds[1]};
       })};
     }
-    function changeSettings(words) {
+    /*
+      WHAT STAFF TURNED OFF: one job, or every guild job there is (id ''). It
+      is offered to nobody new; whoever holds it finishes it as they took it.
+      Commissions and the staff's own quests ask here too.
+    */
+    function isOff(id) { return rules.closed===true || !!id && !!rules.off && rules.off[id]===true; }
+    function isJobOff(id) { return !!rules.off && rules.off[id]===true; }
+    /* Every job written in the game's files, for the staff page. */
+    function catalogue() {
+      return SCARCE.concat(SCENE).map(function(row){
+        var retrieval=retrievalByQuest[row.id];
+        var ref=row.merchantRef || retrieval && retrieval.merchant || LEGACY_OFFER_REF[row.id] || '';
+        return {id:row.id,name:row.name,kind:row.kind==='kill'?'kill':row.kind==='lesson'?'lesson':'bring',giver:ref,who:row.who||'Anybody',gate:row.gate,
+          text:row.check||(row.scarce?'Draw up to '+row.holds+', return '+row.ask+' and keep the rest.':''),count:row.count||row.ask||1,
+          gold:row.kind==='kill'?payFor(row,null):row.scarce?0:row.gold,hours:row.hours||0,off:isJobOff(row.id),
+          pay:row.kind==='kill'?{min:payBounds(row)[0],max:payBounds(row)[1]}:null};
+      });
+    }
+    function changeSettings(words,council) {
       if(!deps.writeQuestRules || rules.error)return {ok:false,why:'Quest settings storage is unavailable.'};
       var next=JSON.parse(JSON.stringify(rules));
       if(words[0]==='leave' && words.length===2 && /^\d+$/.test(words[1])) {
         var seconds=Number(words[1]);
         if(!Number.isSafeInteger(seconds)||seconds<0||seconds>604800)return {ok:false,why:'Choose a wait from 0 to 604800 seconds.'};
         next.leaveSeconds=seconds;
+      } else if(words[0]==='mode' && words.length===2 && ['new','live'].includes(words[1])) {
+        next.mode=words[1];
+      } else if(words[0]==='all' && words.length===2 && ['on','off'].includes(words[1])) {
+        if(words[1]==='off')next.closed=true; else delete next.closed;
+      } else if(words[0]==='job' && words.length===3 && /^[a-z0-9][a-z0-9-]{0,60}$/.test(words[1]) && ['on','off'].includes(words[2])) {
+        next.off=next.off||{};
+        if(words[2]==='off')next.off[words[1]]=true; else delete next.off[words[1]];
       } else if(words[0]==='pay' && words.length===4 && /^\d+$/.test(words[2]) && ['new','live'].includes(words[3])) {
         var row=byId[words[1]], gold=Number(words[2]);
         if(!row||row.kind!=='kill'||!validPay(row,gold))return {ok:false,why:'Choose a valid kill job and reward within its limits.'};
+        if(gold>1000 && council!==true)return {ok:false,why:'Only the Council sets a reward over 1,000 gold.'};
         if(next.revision===Number.MAX_SAFE_INTEGER)return {ok:false,why:'The quest settings revision is exhausted.'};
         var previous=next.pay[row.id]||{}, revision=++next.revision;
         next.pay[row.id]={gold:gold,mode:words[3],liveRevision:words[3]==='live'?revision:previous.liveRevision||0,
           liveGold:words[3]==='live'?gold:previous.liveGold===undefined?row.gold:previous.liveGold};
-      } else return {ok:false,why:'Use /questsettings leave <seconds> or /questsettings pay <quest-id> <gold> <new|live>.'};
+      } else return {ok:false,why:'Use /questsettings leave <seconds>, mode <new|live>, all <on|off>, job <quest-id> <on|off> or pay <quest-id> <gold> <new|live>.'};
       if(!deps.writeQuestRules(next))return {ok:false,why:'Quest settings could not be saved.'};
       rules=next;
       return {ok:true};
@@ -102778,7 +102951,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       var held=questsOf(actor), log=held&&held.log||{}, since=deps.now()-KEPT_MS;
       return Object.keys(log).filter(function(id){return own(byId,id) && log[id].at>since;}).map(function(id){
         return {source:'Guild',kind:'Guild work',title:byId[id].name,from:log[id].from,paid:log[id].gold,at:log[id].at,keptTo:log[id].at+KEPT_MS};
-      });
+      }).concat(deps.written?deps.written().finishedView(actor):[]);
     }
     function leaveWait(b,id) {
       var until=deps.now()+rules.leaveSeconds*1000;
@@ -103017,7 +103190,9 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
         if(eligible)admission=function(){return admitted(original) && eligible() && admitted(finalSession);};
         if(!admitted(admission))return false;
         if (changes && changes.length && globalThis.__thornswoodPurse) globalThis.__thornswoodPurse.about(actor, 'Guild work', '');
-        return deps.commit(actor, b.expected, next, changes || [],admission,abandoned).ok === true;
+        var kept=deps.commit(actor, b.expected, next, changes || [],admission,abandoned).ok === true;
+        if(kept&&deps.held)deps.held(actor,next.open);
+        return kept;
       } catch (e) {
         note('could not write the quests of', actor + ', so nothing changed:', e);
         return false;
@@ -103086,6 +103261,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       var row = byId[id];
       if (!row) return { ok: false, why: 'unknown' };
       if(typeof deps.traderRole==='function' && !boundOffer(row))return {ok:false,why:'unbound'};
+      if (isOff(id)) return {ok:false,why:'retired'};
       if (!traderFor(row,opts && opts.traderRef)) return {ok:false,why:'role'};
       var b = held || questsOf(actor);
       if (!b) return { ok: false, why: 'unread' };
@@ -103537,7 +103713,14 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       if (!keep(actor, b, changes,eligible)) return { ok: false, why: 'unwritten' };
       return { ok: true, gold: row.scarce ? 0 : reward };
     }
+    // A party's kill counts for everybody in it who took the work and is near
+    // (Patrick, 21 Dec 2026): deps.nearKill names them, the killer first.
     function noteKill(killer, victim) {
+      var near=typeof deps.nearKill==='function' ? deps.nearKill(killer,victim) : [killer];
+      var credited=near.map(function(actor){return creditKill(actor,victim);});
+      return credited[0];
+    }
+    function creditKill(killer, victim) {
       var b = questsOf(killer);
       if (!b) return { ok: false, why: 'unread' };
       if(!kills)return {ok:false,why:'unbound'};
@@ -103621,6 +103804,9 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
         var target=deps.locationOf(row.kind==='bakery'?row.oven:row.merchantRef);
         if(target)targets=[target];
       }
+      return nearestMark(actor,targets);
+    }
+    function nearestMark(actor,targets) {
       var here=deps.locationOfActor&&deps.locationOfActor(actor);
       if(here&&deps.entrancesOf) {
         var entrances=Object.create(null);
@@ -103642,8 +103828,9 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       return nearest;
     }
     function activeView(actor){
+      var written=deps.written?deps.written().activeView(actor):[];
       var held=questsOf(actor),others=othersOf(actor);
-      if(!held||!others)return [];
+      if(!held||!others)return written;
       var ids=Object.keys(held.open).concat(Object.keys(held.leftUntil||{}));
       if(held.sceneBudget&&held.sceneBudget.held)ids=ids.concat(Object.keys(held.sceneBudget.held));
       var seen={};
@@ -103661,15 +103848,20 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
           waitUntil:isOpen?0:waitOf(held,others,id),token:token===null?'':'@'+token,
           position:marker&&marker.position,cell:marker&&marker.cell,map:marker&&marker.map,
           canLeave:isOpen&&(!(row.expanded||row.kind==='bakery')||token!==null)};
-      });
+      }).concat(written);
     }
     function abandonFromJournal(actor,id,token){
+      if(deps.written&&deps.written().has(id))return deps.written().abandon(actor,id);
       var held=questsOf(actor),row=byId[id];
       if(!held||!own(byId,id)||!row||deps.ready&&!deps.ready(actor))return {ok:false,why:'unavailable'};
       if(!current(actor,held.owner))return {ok:false,why:'identity'};
       return walkAway(actor,id,held,token);
     }
     function describe(actor,traderRef) {
+      var rows=ownWork(actor,traderRef).filter(function(offer){return offer.state==='open' || !isOff(offer.id);});
+      return deps.written ? rows.concat(deps.written().describe(actor,traderRef)) : rows;
+    }
+    function ownWork(actor,traderRef) {
       var held = questsOf(actor);
       if (!held) return [];
       // What the account's other characters hold or wait on (#4843).
@@ -103749,6 +103941,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       return current(actor,held.owner) ? offers : [];
     }
     function act(actor, verb, id, gem, traderRef, held, admission) {
+      if(deps.written&&deps.written().has(id))return deps.written().act(actor,verb,id,traderRef,admission);
       var row = byId[id];
       if (!row || !boundOffer(row)) return {ok:false,why:'unbound'};
       var origin=admission,current=captureAdmission(actor,traderRef);
@@ -103806,7 +103999,8 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       return noteContainer(actor, refrId, cell, held);
     }
     return {
-      staffSettings:staffSettings,changeSettings:changeSettings,activeView:activeView,finishedView:finishedView,abandonFromJournal:abandonFromJournal,leaveSeconds:function(){return rules.leaveSeconds;},
+      staffSettings:staffSettings,changeSettings:changeSettings,catalogue:catalogue,isOff:isOff,isJobOff:isJobOff,
+      markAt:function(actor,at){return nearestMark(actor,[at]);},activeView:activeView,finishedView:finishedView,abandonFromJournal:abandonFromJournal,leaveSeconds:function(){return rules.leaveSeconds;},
       lineup: lineup, offer: offer, bindPlace: bindPlace, walkAway: walkAway,
       turnIn: turnIn, noteKill: noteKill, noteContainer: noteContainer,
       mineRare: mineRare, dressMammoth:dressMammoth, isRareSeam: function (seam) { return !!RARE[seam && seam.name]; },
@@ -103821,6 +104015,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     reads as nothing open and nothing waiting.
   */
   var QUEST_PROPERTY = 'thornswoodQuests';
+  var NONE_WRITTEN = {has:function(){return false;},activeView:function(){return [];},finishedView:function(){return [];},describe:function(){return [];}};
   if (typeof mp !== 'undefined' && mp && typeof addItem === 'function') {
     try {
       try {
@@ -103933,7 +104128,10 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
         var savedRules=JSON.parse(require('fs').readFileSync(questRulesFile,'utf8'));
         if(!savedRules || !Number.isSafeInteger(savedRules.revision)||savedRules.revision<0 ||
             !Number.isSafeInteger(savedRules.leaveSeconds)||savedRules.leaveSeconds<0||savedRules.leaveSeconds>604800 ||
-            !savedRules.pay||typeof savedRules.pay!=='object'||Array.isArray(savedRules.pay))throw Error('Invalid guild quest rules.');
+            !savedRules.pay||typeof savedRules.pay!=='object'||Array.isArray(savedRules.pay) ||
+            savedRules.mode!==undefined&&!['new','live'].includes(savedRules.mode) || savedRules.closed!==undefined&&savedRules.closed!==true ||
+            savedRules.off!==undefined&&(!savedRules.off||typeof savedRules.off!=='object'||Array.isArray(savedRules.off)||
+              !Object.keys(savedRules.off).every(function(id){return savedRules.off[id]===true;})))throw Error('Invalid guild quest rules.');
         Object.keys(savedRules.pay).forEach(function(id){
           var row=byId[id],rule=savedRules.pay[id],min=row&&row.expanded?10:0,max=row&&row.expanded?150:100000;
           if(!row||row.kind!=='kill'||!rule||!['new','live'].includes(rule.mode)||
@@ -103977,6 +104175,10 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
         return candidates;
       }
       globalThis.__thornswoodQuests = createCustomQuests({
+        // The quests staff write (written-quests.ts): offered, held and marked beside these.
+        written:function(){return globalThis.__thornswoodWrittenQuests || NONE_WRITTEN;},
+        nearKill:function(killer,victim){var written=globalThis.__thornswoodWrittenQuests;return written?written.near(killer,victim):[killer];},
+        held:function(actor,open){var written=globalThis.__thornswoodWrittenQuests;if(written)written.noteHeld(actor,open,'guild');},
         questRules:questRules,locationOf:locationOf,locationOfActor:questLocation,entrancesOf:entrancesOf,mapLocation:(cell,pos)=>typeof globalThis.__thornswoodMapLocation==='function'?globalThis.__thornswoodMapLocation(cell,pos):null,
         writeQuestRules:function(next){try{if(!questRulesFile)return false;mp.writeFileWhole(questRulesFile,JSON.stringify(next));return true;}catch(error){log('Guild quest settings failed to save: '+error);return false;}},
         bakeryReady:!!bakeryRecipe && bakeryRecipe.out===bakeryOrder.product && bakeryRecipe.makes===1 &&
@@ -104111,9 +104313,9 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       if(globalThis.__thornswoodCommandTools)globalThis.__thornswoodCommandTools.register('quest-settings',{
         command:function(cmd,word,parts,pid,actor){
           if(word!=='/questsettings')return false;
-          var staff=globalThis.__thornswoodStaff,refused=staff.authorizeTool(cmd,pid,actor,'admin');
+          var staff=globalThis.__thornswoodStaff,refused=staff.authorizeTool(cmd,pid,actor,'staff'),policy=globalThis.__thornswoodStaffPermissions;
           if(refused){staff.tell(pid,refused);return true;}
-          var result=globalThis.__thornswoodQuests.changeSettings(parts.slice(1));
+          var result=globalThis.__thornswoodQuests.changeSettings(parts.slice(1),!!policy&&policy.council(pid));
           if(result.ok) {
             staff.record('settings',pid,staff.nameOf(actor),0,'',parts.slice(1).join(' '),0,{});
             var c=globalThis.__thornswoodCharacter;
@@ -104121,7 +104323,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
           }
           staff.tell(pid,result.ok?'Guild quest settings saved.':result.why);
           return true;
-        },help:[{word:'/questsettings',role:'admin',syntax:'/questsettings leave <seconds> | pay <quest-id> <gold> <new|live>',
+        },help:[{word:'/questsettings',role:'staff',syntax:'/questsettings leave <seconds> | pay <quest-id> <gold> <new|live>',
           text:'Set the guild work abandon wait, or the reward for a kill job.'}]
       });
       if(longfinSources)globalThis.__thornswoodQuests.bindPlace('longfin',{cell:'3c:Skyrim.esm'});
@@ -104138,6 +104340,1291 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
 })();
 // ==== end thornswood custom quests ====
 
+// ==== thornswood written quests ====
+/*
+  QUESTS STAFF WRITE IN THE GAME (Esc, Staff, Content, Quests).
+
+  A quest is given by one guild trader and is a list of steps, done in order:
+
+    talk   press E on an NPC
+    bring  hand goods to whoever the quest is with: the trader who gave it, or
+           the NPC the last "send" step sent the person to
+    go     reach a place
+    kill   creatures, anywhere or at the place the last "go" step named
+    send   press E on another NPC, who has the quest from then on
+    use    eat, drink or read an item
+    wait   a time
+
+  The last step pays the reward: gold made new, and items. The pack and the
+  quest record change in one save, the way every other quest's do
+  (game/quest-transactions.js), so a reward is never paid twice or lost.
+
+  WHERE IT IS KEPT. The quests are in private/staff-quests.json. What somebody
+  holds is on their character (thornswoodWrittenQuests), with the quest as it
+  was when they took it: staff changing a quest changes it for who takes it
+  next. The one exception is a kill quest's reward while Kill rewards says
+  "Everyone, live" (custom-quests.ts, rules.mode).
+
+  A REWARD WORTH OVER 1,000 GOLD, in gold and items, waits for a Council yes
+  (Patrick, 21 Dec 2026). Until then nobody is offered the quest. An item is
+  worth what its record in the game's files says; that number is only for this
+  check and nobody is shown it as a price.
+
+  custom-quests.ts is the one way in for the rest of the server: its describe,
+  act, activeView, abandonFromJournal and noteKill ask here too. The staff page
+  is staff-quests.ts.
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+  var PROPERTY = 'thornswoodWrittenQuests', RECORD_BYTES = 16384;
+  var COUNCIL_OVER = 1000;
+  var NAME = 60, TEXT = 600, STEPS = 12, REWARDS = 8, KEPT = 20, KEPT_MS = 30 * 86400000;
+  // How close counts: to a place outdoors, and to a body for a party's kill.
+  var REACH = 2048, PARTY_NEAR = 4096, KILL_NEAR = 8192;
+
+  function own(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
+  function copy(o) { return JSON.parse(JSON.stringify(o)); }
+  function plain(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+  function whole(n, min, max) { return Number.isSafeInteger(n) && n >= min && n <= max; }
+  function words(s, max) { return typeof s === 'string' && s.trim().length > 0 && s.length <= max; }
+  function desc(s) { return typeof s === 'string' && /^[0-9a-f]{1,8}:[^:\r\n]{1,80}\.es[mpl]$/i.test(s); }
+  // An NPC staff placed is a form the server made, so its desc names no file.
+  function person(s) { return desc(s) || typeof s === 'string' && /^[0-9a-f]{1,8}$/i.test(s); }
+  function point(p) { return Array.isArray(p) && p.length === 3 && p.every(Number.isFinite); }
+  function apart(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); }
+
+  /* A creature's kind from its race: every sort of person is one kind. */
+  var PEOPLE = /^(argonian|breton|darkelf|highelf|imperial|khajiit|nord|orc|redguard|woodelf|elder)(racevampire)?$/;
+  function family(species) {
+    var s = String(species || '').toLowerCase().replace(/race$/, '');
+    if (s.indexOf('sabre') >= 0) { return 'sabre-cat'; }
+    return PEOPLE.test(s) ? 'person' : s;
+  }
+  /*
+    Whether a creature is the one a kill step names. { name } is that name and
+    no other. { any, family } is every creature of that kind: the name itself,
+    or the name with a word before or after it (Bandit, Bandit Outlaw; Wolf,
+    Ice Wolf), of the same family, so a Giant is never a Giant Frostbite Spider.
+  */
+  function isCreature(match, name, kind) {
+    var n = String(name || '').toLowerCase();
+    if (match.name) { return n === match.name.toLowerCase(); }
+    var any = match.any.toLowerCase();
+    return kind === match.family && (n === any || n.indexOf(any + ' ') === 0 || n.slice(-any.length - 1) === ' ' + any);
+  }
+
+  var KINDS = { talk: 'talk', bring: 'bring', go: 'go to', kill: 'kill', send: 'errand', use: 'use', wait: 'wait' };
+  function kindOf(quest) {
+    var does = quest.steps.map(function (s) { return s.do; });
+    return ['kill', 'bring', 'use', 'send', 'go', 'talk', 'wait'].filter(function (k) { return does.indexOf(k) >= 0; })
+      .map(function (k) { return KINDS[k]; })[0];
+  }
+  /* Who a "bring" step's goods go to: the last NPC the steps before it sent the person to, or the giver. */
+  function keeperOf(quest, at) {
+    for (var i = Math.min(at, quest.steps.length) - 1; i >= 0; i--) {
+      if (quest.steps[i].do === 'send') { return { who: quest.steps[i].who, name: quest.steps[i].name }; }
+    }
+    return { who: quest.giver, name: 'the ' + quest.giverName };
+  }
+  function placeOf(quest, at) {
+    for (var i = at - 1; i >= 0; i--) { if (quest.steps[i].do === 'go') { return quest.steps[i]; } }
+    return null;
+  }
+  function stepWords(quest, at) {
+    var s = quest.steps[at];
+    if (!s) { return ''; }
+    if (s.do === 'talk') { return 'Talk to ' + s.name; }
+    if (s.do === 'send') { return 'Go and see ' + s.name; }
+    if (s.do === 'bring') { return 'Bring ' + s.count + ' ' + s.name + ' to ' + keeperOf(quest, at).name; }
+    if (s.do === 'go') { return 'Go to ' + s.name; }
+    if (s.do === 'kill') {
+      var there = s.here && placeOf(quest, at);
+      return 'Kill ' + s.count + ' ' + s.name + (there ? ' at ' + there.name : '');
+    }
+    if (s.do === 'use') { return 'Use ' + s.name; }
+    return 'Wait';
+  }
+
+  /* Why this is not a quest, or ''. The shape only: who, what and where are looked up when it is saved. */
+  function wrongShape(q) {
+    if (!plain(q) || !words(q.name, NAME)) { return 'Give the quest a name of up to ' + NAME + ' letters.'; }
+    if (typeof q.text !== 'string' || q.text.length > TEXT) { return 'The text can be up to ' + TEXT + ' letters.'; }
+    if (!desc(q.giver) || !words(q.giverName, 80)) { return 'Choose the trader who gives it.'; }
+    if (!plain(q.gate)) { return 'Choose who it is for.'; }
+    if (!Array.isArray(q.steps) || !q.steps.length || q.steps.length > STEPS) { return 'A quest has 1 to ' + STEPS + ' steps.'; }
+    for (var i = 0; i < q.steps.length; i++) {
+      var s = q.steps[i], n = 'Step ' + (i + 1) + ': ';
+      if (!plain(s) || !own(KINDS, s.do)) { return n + 'choose what is done.'; }
+      if (s.do !== 'wait' && !words(s.name, 80)) { return n + 'choose ' + (s.do === 'talk' || s.do === 'send' ? 'who.' : s.do === 'go' ? 'where.' : 'what.'); }
+      if ((s.do === 'talk' || s.do === 'send') && !person(s.who)) { return n + 'choose who.'; }
+      if ((s.do === 'bring' || s.do === 'use') && !desc(s.item)) { return n + 'choose the item from the list.'; }
+      if (s.do === 'bring' && !whole(s.count, 1, 1000)) { return n + 'bring 1 to 1,000.'; }
+      if (s.do === 'kill' && (!whole(s.count, 1, 100) || !plain(s.match) || !words(s.match.name || s.match.any, 80))) { return n + 'choose the creature from the list, and 1 to 100 of them.'; }
+      if (s.do === 'kill' && s.here && !placeOf(q, i)) { return n + 'put a "Go to" step before it, or let the kill count anywhere.'; }
+      if (s.do === 'go' && (typeof s.cell !== 'string' || !s.cell || !point(s.pos))) { return n + 'choose the place from the list.'; }
+      if (s.do === 'wait' && !whole(s.minutes, 1, 10080)) { return n + 'wait from 1 minute to 7 days.'; }
+    }
+    if (!whole(q.gold, 0, 1000000)) { return 'Pay from 0 to 1,000,000 gold.'; }
+    if (!Array.isArray(q.items) || q.items.length > REWARDS || !q.items.every(function (r) {
+      return plain(r) && desc(r.item) && words(r.name, 80) && whole(r.count, 1, 1000); })) {
+      return 'Choose up to ' + REWARDS + ' reward items from the list, 1 to 1,000 of each.';
+    }
+    if (!whole(q.hours, 0, 8760)) { return 'Again after 0 to 8,760 hours.'; }
+    return '';
+  }
+  function rewardKey(q) { return JSON.stringify([q.gold, q.items.map(function (r) { return [r.item, r.count]; })]); }
+
+  /*
+    THE QUESTS THEMSELVES. store = { v: 1, next, quests: { id: quest } }; a
+    quest is what wrongShape reads plus
+      rev    goes up by one with every save
+      on     false: nobody new is offered it
+      yes    the reward the Council said yes to (rewardKey), or ''
+      liveRev  the save whose reward everybody who holds it is paid
+  */
+  function createBook(deps) {
+    var store = { v: 1, next: 1, quests: {} }, broken = '';
+    try {
+      var raw = deps.read();
+      if (raw !== null) {
+        var saved = JSON.parse(raw);
+        if (!plain(saved) || saved.v !== 1 || !whole(saved.next, 1, 1e9) || !plain(saved.quests)) { throw Error('it is not a quest book'); }
+        Object.keys(saved.quests).forEach(function (id) {
+          var q = saved.quests[id], why = /^w-[1-9][0-9]{0,8}$/.test(id) ? wrongShape(q) : 'its number';
+          if (why || q.id !== id || !whole(q.rev, 1, 1e9) || !whole(q.liveRev, 0, 1e9)) { throw Error(id + ': ' + why); }
+        });
+        store = saved;
+      }
+    } catch (error) {
+      broken = 'The staff quests could not be read, so none are offered.';
+      deps.log('staff quests could not be read:', String(error));
+    }
+    function write(next) {
+      if (broken) { return broken; }
+      try { deps.write(JSON.stringify(next)); } catch (error) {
+        deps.log('staff quests could not be saved:', String(error));
+        return 'The quests could not be saved. Nothing changed.';
+      }
+      store = next;
+      return '';
+    }
+    function worth(q) {
+      return q.items.reduce(function (sum, r) { return sum + deps.value(r.item) * r.count; }, q.gold);
+    }
+    function waits(q) { return worth(q) > COUNCIL_OVER && q.yes !== rewardKey(q); }
+    function live(q) { return !broken && q.on !== false && !waits(q); }
+    /* Saves a quest: a new one when it has no id. rev is the save it was opened at. */
+    function save(draft, council, everyoneLive) {
+      var why = wrongShape(draft);
+      if (why) { return { ok: false, why: why }; }
+      var next = copy(store), was = draft.id ? next.quests[draft.id] : null, q = {};
+      if (draft.id && !was) { return { ok: false, why: 'Somebody took that quest away.' }; }
+      if (was && was.rev !== draft.rev) { return { ok: false, why: 'Somebody else changed this quest. Open it again.' }; }
+      ['name', 'text', 'giver', 'giverName', 'gate', 'who', 'gold', 'hours'].forEach(function (k) { q[k] = draft[k]; });
+      q.steps = draft.steps; q.items = draft.items;
+      q.map = draft.map !== false; q.compass = draft.compass !== false; q.on = draft.on !== false;
+      q = copy(q);
+      q.name = q.name.trim(); q.text = q.text.trim();
+      q.id = was ? was.id : 'w-' + next.next++;
+      q.rev = was ? was.rev + 1 : 1;
+      q.yes = council ? rewardKey(q) : was ? was.yes : '';
+      q.liveRev = was ? was.liveRev : 0;
+      if (was && everyoneLive && kindOf(q) === 'kill' && rewardKey(was) !== rewardKey(q)) { q.liveRev = q.rev; }
+      next.quests[q.id] = q;
+      why = write(next);
+      return why ? { ok: false, why: why } : { ok: true, quest: q, was: was, waits: waits(q) };
+    }
+    function change(id, rev, run) {
+      var next = copy(store), q = next.quests[id];
+      if (!q) { return { ok: false, why: 'Somebody took that quest away.' }; }
+      if (q.rev !== rev) { return { ok: false, why: 'Somebody else changed this quest. Open it again.' }; }
+      if (run(q, next) !== false) { q.rev++; }
+      var why = write(next);
+      return why ? { ok: false, why: why } : { ok: true, quest: q };
+    }
+    return {
+      all: function () { return Object.keys(store.quests).map(function (id) { return store.quests[id]; }); },
+      get: function (id) { return own(store.quests, id) ? store.quests[id] : null; },
+      error: function () { return broken; },
+      save: save, worth: worth, waits: waits, live: live,
+      turn: function (id, rev, on) { return change(id, rev, function (q) { q.on = on; }); },
+      yes: function (id, rev) { return change(id, rev, function (q) { q.yes = rewardKey(q); }); },
+      remove: function (id, rev) { return change(id, rev, function (q, next) { delete next.quests[id]; return false; }); }
+    };
+  }
+
+  /*
+    WHO HOLDS WHAT, AND WHAT HAPPENS TO IT.
+
+    record = { v: 1, open: { id: { q, step, have, until } }, cool: { id: ms }, left: { id: ms },
+               done: { id: { name, from, gold, at } } }
+    q is the quest as it was taken; have counts a kill step's kills; until is
+    when a wait step ends. done is what the Quests page lists as finished: the
+    newest twenty, for thirty days.
+  */
+  function createWrittenQuests(deps) {
+    var book = deps.book, active = true, tests = {}, kept = {};
+
+    function read(actor) {
+      var raw = deps.load(actor);
+      if (raw === undefined || raw === null) { return { v: 1, open: {}, cool: {}, left: {}, done: {}, raw: null }; }
+      if (!plain(raw) || raw.v !== 1 || !plain(raw.open) || !plain(raw.cool) || !plain(raw.left) || !plain(raw.done)) {
+        deps.log('the written quests on', actor, 'are not a quest record, so nothing is written over them');
+        return null;
+      }
+      var rec = copy(raw);
+      rec.raw = raw;
+      return rec;
+    }
+    /* What this person holds, read once a session and after every change. */
+    function held(actor) {
+      var who = deps.identity(actor);
+      if (!who) { return null; }
+      if (!kept[actor] || kept[actor].who !== who) { kept[actor] = { who: who, rec: read(actor) }; }
+      return kept[actor].rec;
+    }
+    // What was finished in the last thirty days, the newest first.
+    function recent(rec) {
+      return Object.keys(rec.done).filter(function (id) { return rec.done[id].at > deps.now() - KEPT_MS; })
+        .sort(function (a, b) { return rec.done[b].at - rec.done[a].at; });
+    }
+    function write(actor, rec, changes, admission) {
+      var next = { v: 1, open: rec.open, cool: {}, left: {}, done: {} }, now = deps.now();
+      Object.keys(rec.cool).forEach(function (id) {
+        if (rec.cool[id] <= now) { return; }
+        next.cool[id] = rec.cool[id];
+        if (rec.left[id] === rec.cool[id]) { next.left[id] = rec.left[id]; }
+      });
+      recent(rec).slice(0, KEPT).forEach(function (id) { next.done[id] = rec.done[id]; });
+      if (Buffer.byteLength(JSON.stringify(next), 'utf8') > RECORD_BYTES) { return { ok: false, why: 'open-limit' }; }
+      var done = deps.commit(actor, rec.raw, next, changes || [], admission);
+      delete kept[actor];
+      if (done.ok) { deps.changed(actor, next.open); return { ok: true }; }
+      return { ok: false, why: 'unwritten' };
+    }
+
+    /* Everything somebody has under way, the test they are running included. */
+    function jobs(actor) {
+      var rec = held(actor), list = [];
+      if (rec) { Object.keys(rec.open).forEach(function (id) { list.push({ id: id, open: rec.open[id] }); }); }
+      var test = tests[actor];
+      if (test && test.who === deps.identity(actor)) { list.push({ id: 'test', open: test.open, test: true }); }
+      else if (test) { delete tests[actor]; }
+      return list;
+    }
+    function reward(id, open) {
+      var now = book.get(id);
+      return now && now.liveRev > open.q.rev && !book.waits(now) ? now : open.q;
+    }
+    function rewardWords(q) {
+      var out = q.gold ? [q.gold + ' gold'] : [];
+      q.items.forEach(function (r) { out.push(r.count + ' ' + r.name); });
+      return out.join(', ');
+    }
+    function begin(open) {
+      var step = open.q.steps[open.step];
+      open.have = 0; open.until = 0;
+      if (step && step.do === 'wait') { open.until = deps.now() + step.minutes * 60000; }
+    }
+
+    /*
+      One thing done on one job. did(open) changes it and answers 'more' (the
+      step is not finished), 'next' (it is) or '' (nothing happened). goods is
+      what a "bring" step takes. Answers { ok, line, paid }, or null.
+    */
+    function act(actor, job, did, goods, admission) {
+      var rec = job.test ? null : read(actor);
+      if (!job.test && (!rec || !own(rec.open, job.id))) { return null; }
+      var open = copy(job.test ? job.open : rec.open[job.id]), said = did(open);
+      if (!said) { return null; }
+      if (said === 'next') { open.step++; begin(open); }
+      var over = open.step >= open.q.steps.length, changes = goods ? goods.slice() : [], pays = null, line;
+      if (job.test) {
+        if (over) { delete tests[actor]; } else { tests[actor].open = open; }
+        line = over ? 'Test finished: ' + open.q.name + '. It pays ' + (rewardWords(open.q) || 'nothing') + '.' : 'Test: ' + open.q.name + '. ' + now(open);
+        deps.say(actor, line);
+        return { ok: true, line: line };
+      }
+      if (over) {
+        pays = reward(job.id, open);
+        if (pays.gold) { changes.push({ item: deps.goldDesc, count: pays.gold }); }
+        pays.items.forEach(function (r) { changes.push({ item: r.item, count: r.count }); });
+        delete rec.open[job.id];
+        if (open.q.hours) { rec.cool[job.id] = deps.now() + open.q.hours * 3600000; }
+        delete rec.left[job.id];
+        rec.done[job.id] = { name: open.q.name, from: open.q.giverName, gold: pays.gold, at: deps.now() };
+      } else { rec.open[job.id] = open; }
+      var wrote = write(actor, rec, changes, admission);
+      if (!wrote.ok) { return wrote; }
+      line = over ? open.q.name + ' is done.' + (rewardWords(pays) ? ' You are given ' + rewardWords(pays) + '.' : '') : open.q.name + ': ' + now(open);
+      deps.say(actor, line);
+      return { ok: true, line: line, paid: over };
+    }
+    function now(open) {
+      var s = open.q.steps[open.step];
+      return stepWords(open.q, open.step) + (s.do === 'kill' && s.count > 1 ? ' (' + open.have + ' of ' + s.count + ')' : '') + '.';
+    }
+    function stepOf(job) { return job.open.q.steps[job.open.step]; }
+
+    /* The goods a "bring" step takes, out of what the person carries, or null when they are short. */
+    function delivery(actor, job) {
+      var s = stepOf(job);
+      if (job.test) { return []; }
+      return deps.goods(actor, s.item) >= s.count ? [{ item: s.item, count: -s.count }] : null;
+    }
+
+    /* E on an NPC: a talk or a send step ends there, and an NPC who is no trader takes what they were brought. */
+    function press(actor, ref) {
+      if (!active) { return; }
+      var who = deps.descOf(ref);
+      jobs(actor).forEach(function (job) {
+        var s = stepOf(job);
+        if ((s.do === 'talk' || s.do === 'send') && s.who === who) { act(actor, job, function () { return 'next'; }); return; }
+        if (s.do !== 'bring' || deps.isTrader(who) || keeperOf(job.open.q, job.open.step).who !== who) { return; }
+        var goods = delivery(actor, job);
+        if (goods) { act(actor, job, function () { return 'next'; }, goods); }
+        else { deps.say(actor, job.open.q.name + ': ' + now(job.open)); }
+      });
+    }
+    function used(actor, itemDesc) {
+      if (!active) { return; }
+      jobs(actor).forEach(function (job) {
+        var s = stepOf(job);
+        if (s.do === 'use' && deps.same(s.item, itemDesc)) { act(actor, job, function () { return 'next'; }); }
+      });
+    }
+    /* killers is who struck the blow and whoever of their party stands near. */
+    function killed(killers, victim) {
+      if (!active || !victim) { return; }
+      killers.forEach(function (actor) {
+        jobs(actor).forEach(function (job) {
+          var s = stepOf(job);
+          if (s.do !== 'kill' || !isCreature(s.match, victim.name, victim.family)) { return; }
+          if (s.here && !atPlace(placeOf(job.open.q, job.open.step), victim.at, KILL_NEAR)) { return; }
+          act(actor, job, function (open) { open.have++; return open.have >= s.count ? 'next' : 'more'; });
+        });
+      });
+    }
+    function atPlace(place, at, reach) {
+      if (!place || !at) { return false; }
+      return at.cell === place.cell ? !deps.outdoors(at.cell) || apart(at.pos, place.pos) <= reach : deps.nameOfCell(at.cell) === place.name;
+    }
+    /* The steps nobody presses anything for: being somewhere, and time. */
+    function tick(actor) {
+      if (!active) { return; }
+      jobs(actor).forEach(function (job) {
+        var s = stepOf(job);
+        if (s.do === 'wait' && (job.test || deps.now() >= job.open.until) || s.do === 'go' && atPlace(s, deps.at(actor), REACH)) {
+          act(actor, job, function () { return 'next'; });
+        }
+      });
+    }
+
+    // What the account's other characters hold or wait on: a quest is one
+    // person's, not one character's (#4843).
+    function others(actor) {
+      var out = { open: {}, cool: {}, left: {} }, kin = deps.kin(actor);
+      for (var i = 0; i < kin.length; i++) {
+        var rec = read(kin[i]);
+        if (!rec) { return null; }
+        Object.keys(rec.open).forEach(function (id) { out.open[id] = true; });
+        Object.keys(rec.cool).forEach(function (id) {
+          if (rec.cool[id] > (out.cool[id] || 0)) { out.cool[id] = rec.cool[id]; out.left[id] = rec.left[id] || 0; }
+        });
+      }
+      return out;
+    }
+    function waitOf(rec, rest, id) {
+      var mine = rec.cool[id] || 0, theirs = rest.cool[id] || 0, until = Math.max(mine, theirs);
+      return { until: until > deps.now() ? until : 0, left: until > 0 && (mine >= theirs ? rec.left[id] : rest.left[id]) === until };
+    }
+    function offered(q) { return !deps.closed() && book.live(q); }
+
+    /* The rows for one trader's panel (game/ui/thornswood-merchant.js). */
+    function describe(actor, ref) {
+      var who = deps.descOf(ref), rec = held(actor), rest = rec && others(actor), rows = [];
+      if (!active || !rest) { return []; }
+      var ready = deps.ready(actor);
+      jobs(actor).forEach(function (job) {
+        var q = job.open.q, s = stepOf(job), here = s.do === 'bring' && keeperOf(q, job.open.step).who === who;
+        if (q.giver !== who && !here) { return; }
+        var pays = job.test ? q : reward(job.id, job.open);
+        rows.push(Object.assign(face(job.id, q, pays), { state: 'open', step: job.open.step + 1, steps: q.steps.length, now: now(job.open),
+          waitUntil: s.do === 'wait' ? job.open.until : 0, left: false, waitMinutes: 0,
+          canTake: false, canReturn: ready && here && !!delivery(actor, job), canAbandon: ready }));
+      });
+      book.all().forEach(function (q) {
+        if (q.giver !== who || own(rec.open, q.id) || !offered(q)) { return; }
+        var wait = waitOf(rec, rest, q.id), gate = deps.eligible(actor, q.gate), elsewhere = own(rest.open, q.id);
+        var state = elsewhere ? 'unavailable' : wait.until ? 'cooldown' : gate.ok ? 'available' : 'locked';
+        rows.push(Object.assign(face(q.id, q, q), { state: state, step: 0, steps: q.steps.length, now: stepWords(q, 0) + '.',
+          waitUntil: wait.until, left: wait.left, waitMinutes: wait.until ? Math.ceil((wait.until - deps.now()) / 60000) : 0,
+          canTake: ready && state === 'available', canReturn: false, canAbandon: false }));
+      });
+      return rows;
+    }
+    function face(id, q, pays) {
+      return { id: id, name: (id === 'test' ? 'Test: ' : '') + q.name, kind: 'written', does: kindOf(q), who: q.who || 'Anybody', check: q.text, text: q.text,
+        locations: 'The ' + q.giverName, gold: pays.gold, items: pays.items.map(function (r) { return { name: r.name, count: r.count }; }), hours: q.hours, token: null };
+    }
+
+    function has(id) { return id === 'test' || /^w-\d+$/.test(String(id)); }
+    function jobOf(actor, id) { return jobs(actor).filter(function (j) { return j.id === id; })[0] || null; }
+    function perform(actor, verb, id, ref, admission) {
+      if (!active || !deps.ready(actor)) { return { ok: false, why: 'unavailable' }; }
+      var who = deps.descOf(ref), job = jobOf(actor, id);
+      if (verb === 'take') {
+        var q = book.get(id), rec = read(actor), rest = rec && others(actor);
+        if (!rest) { return { ok: false, why: 'unread' }; }
+        if (own(rec.open, id) || own(rest.open, id)) { return { ok: false, why: 'open' }; }
+        if (!q || !offered(q)) { return { ok: false, why: 'retired' }; }
+        if (q.giver !== who) { return { ok: false, why: 'role' }; }
+        var wait = waitOf(rec, rest, id);
+        if (wait.until) { return { ok: false, why: 'cooldown', waitMinutes: Math.ceil((wait.until - deps.now()) / 60000) }; }
+        var gate = deps.eligible(actor, q.gate);
+        if (!gate.ok) { return gate; }
+        var taken = {};
+        ['rev', 'name', 'text', 'giver', 'giverName', 'who', 'steps', 'gold', 'items', 'hours', 'map', 'compass'].forEach(function (k) { taken[k] = q[k]; });
+        rec.open[id] = { q: copy(taken), step: 0, have: 0, until: 0 };
+        begin(rec.open[id]);
+        return write(actor, rec, [], admission);
+      }
+      if (!job) { return { ok: false, why: 'none' }; }
+      if (verb === 'abandon') { return leave(actor, id, admission); }
+      if (verb !== 'return') { return { ok: false, why: 'unknown' }; }
+      if (stepOf(job).do !== 'bring' || keeperOf(job.open.q, job.open.step).who !== who) { return { ok: false, why: 'role' }; }
+      var goods = delivery(actor, job);
+      if (!goods) { return { ok: false, why: 'short-goods' }; }
+      return act(actor, job, function () { return 'next'; }, goods, admission) || { ok: false, why: 'none' };
+    }
+    function leave(actor, id, admission) {
+      if (id === 'test') { delete tests[actor]; return { ok: true, left: true }; }
+      var rec = read(actor);
+      if (!active || !rec || !own(rec.open, id)) { return { ok: false, why: 'none' }; }
+      delete rec.open[id];
+      var seconds = deps.leaveSeconds();
+      if (seconds > 0) { rec.cool[id] = Math.max(rec.cool[id] || 0, deps.now() + seconds * 1000); rec.left[id] = rec.cool[id]; }
+      var wrote = write(actor, rec, [], admission);
+      return wrote.ok ? { ok: true, left: true } : wrote;
+    }
+
+    /* Where the step under way is, for its map and compass mark. */
+    function target(actor, job) {
+      var q = job.open.q, s = stepOf(job);
+      if (s.mark === false) { return null; }
+      if (s.do === 'go') { return deps.mark(actor, { cell: s.cell, position: s.pos }); }
+      if (s.do === 'kill') { var p = placeOf(q, job.open.step); return p ? deps.mark(actor, { cell: p.cell, position: p.pos }) : null; }
+      var ref = s.do === 'talk' || s.do === 'send' ? s.who : s.do === 'bring' ? keeperOf(q, job.open.step).who : '';
+      var at = ref ? deps.locationOf(ref) : null;
+      return at ? deps.mark(actor, at) : null;
+    }
+    /* The rows for the Quests tab (thornswood-menu-quests.js). */
+    function activeView(actor) {
+      var rec = held(actor);
+      if (!active || !rec) { return []; }
+      var rows = jobs(actor).map(function (job) {
+        var q = job.open.q, s = stepOf(job), at = q.map || q.compass ? target(actor, job) : null, pays = job.test ? q : reward(job.id, job.open);
+        return { id: job.id, title: (job.test ? 'Test: ' : '') + q.name, kind: kindOf(q), source: 'Guild', from: q.giverName, active: true, step: job.open.step + 1, check: q.text,
+          progress: 'Step ' + (job.open.step + 1) + ' of ' + q.steps.length + ': ' + now(job.open), gold: pays.gold,
+          items: pays.items.map(function (r) { return { name: r.name, count: r.count }; }), location: q.giverName,
+          waitUntil: s.do === 'wait' ? job.open.until : 0, token: '', position: at && at.position, cell: at && at.cell, map: at && at.map,
+          noMap: !q.map, noCompass: !q.compass, canLeave: true };
+      });
+      Object.keys(rec.cool).forEach(function (id) {
+        var q = book.get(id);
+        if (!q || rec.cool[id] <= deps.now() || own(rec.open, id)) { return; }
+        rows.push({ id: id, title: q.name, kind: kindOf(q), source: 'Guild', from: q.giverName, active: false, check: q.text, progress: '', gold: q.gold,
+          items: q.items.map(function (r) { return { name: r.name, count: r.count }; }), location: q.giverName, waitUntil: rec.cool[id], token: '', canLeave: false });
+      });
+      return rows;
+    }
+    function finishedView(actor) {
+      var rec = held(actor);
+      return active && rec ? recent(rec).map(function (id) {
+        var d = rec.done[id];
+        return { source: 'Guild', kind: 'Guild work', title: d.name, from: d.from, paid: d.gold, at: d.at, keptTo: d.at + KEPT_MS };
+      }) : [];
+    }
+    /* Runs a quest on the staff member who is writing it, saved or not: nothing is taken and nothing is paid. */
+    function test(actor, quest) {
+      var why = wrongShape(quest), who = deps.identity(actor);
+      if (why || !who) { return why || 'You cannot test a quest right now.'; }
+      tests[actor] = { who: who, open: { q: copy(quest), step: 0, have: 0, until: 0 } };
+      deps.say(actor, 'Test: ' + quest.name + '. ' + now(tests[actor].open));
+      return '';
+    }
+
+    return { book: book, has: has, describe: describe, act: perform, abandon: leave, activeView: activeView, finishedView: finishedView, press: press, used: used, killed: killed,
+      tick: tick, test: test, testing: function (actor) { return jobOf(actor, 'test'); }, shutdown: function () { active = false; } };
+  }
+
+  g.__thornswoodWrittenQuestsCreate = { quests: createWrittenQuests, book: createBook };
+  g.__thornswoodWrittenQuestsParts = { wrongShape: wrongShape, kindOf: kindOf, stepWords: stepWords, family: family, isCreature: isCreature, COUNCIL_OVER: COUNCIL_OVER };
+
+  if (typeof mp === 'undefined' || !mp || typeof MERCHANT_TRADING === 'undefined') { return; }
+
+  var NPC_NAMES = table('NPC_NAMES');
+
+  /*
+    What an item is worth in the game's own files: the gold in its record. The
+    number stands in a different place in each kind of record (UESP, the plugin
+    file format): byte 8 of a book's DATA, byte 12 of an arrow's, byte 40 of a
+    torch's, in ENIT for food and potions, and first in DATA for the rest.
+  */
+  var VALUE_AT = { ALCH: ['ENIT', 0], BOOK: ['DATA', 8], AMMO: ['DATA', 12], LIGH: ['DATA', 40] }, valued = {};
+  function recordOf(d) {
+    var found = mp.lookupEspmRecordById(mp.getIdFromDesc(d));
+    return found && found.record || null;
+  }
+  function value(d) {
+    if (own(valued, d)) { return valued[d]; }
+    var record = recordOf(d), at = record && (VALUE_AT[String(record.type)] || ['DATA', 0]);
+    var field = at && (record.fields || []).filter(function (f) { return String(f.type) === at[0]; })[0], n = NaN;
+    if (field && field.data && field.data.length >= at[1] + 4) { n = Buffer.from(field.data).readInt32LE(at[1]); }
+    // An item nobody can read the worth of is one the Council looks at.
+    valued[d] = Number.isFinite(n) && n >= 0 ? n : COUNCIL_OVER + 1;
+    return valued[d];
+  }
+
+  function placed(id) {
+    try {
+      var at = mp.get(id, 'locationalData');
+      return at && typeof at.cellOrWorldDesc === 'string' && point(at.pos) ? { cell: at.cellOrWorldDesc, pos: at.pos.slice() } : null;
+    } catch (error) { return null; }
+  }
+  /*
+    An NPC's name, by its record. The game's own files hold a number there and
+    not a name, so the names come from the world's catalogue (Build-NpcNames.js)
+    and, for one staff placed, from the list /spawn reads.
+  */
+  var spawnable = null;
+  function fullName(baseDesc) {
+    if (own(NPC_NAMES, baseDesc)) { return NPC_NAMES[baseDesc]; }
+    if (!spawnable) {
+      spawnable = {};
+      var actors = table('ADMIN_ACTORS');
+      Object.keys(actors).forEach(function (k) { spawnable[actors[k][1]] = actors[k][0]; });
+    }
+    return own(spawnable, baseDesc) ? spawnable[baseDesc] : '';
+  }
+  /* The name over somebody's head: a ferry driver is a Ferry Operator there. */
+  var shown = null;
+  function personName(ref, baseDesc) {
+    if (!shown) {
+      shown = {};
+      NPC_POPULATION_DATA.keep.forEach(function (row) { if (row[13]) { shown[row[0]] = row[13]; } });
+    }
+    return own(shown, ref) ? shown[ref] : fullName(baseDesc);
+  }
+
+  /*
+    THE CREATURES A KILL STEP CAN NAME: the ones the world keeps, so a quest
+    never asks for something nobody can find. Each name is one choice, and a
+    name others are built on (Bandit, Wolf, Draugr) is also "any" of them.
+  */
+  var creatures = null;
+  function creatureList() {
+    if (creatures) { return creatures; }
+    var names = {};
+    (NPC_POPULATION_DATA.keep || []).forEach(function (row) {
+      if (row[6] !== 'enemy' && row[6] !== 'animal') { return; }
+      var name = fullName(row[1]);
+      if (!name) { return; }
+      (names[name] = names[name] || { name: name, n: 0, families: {} }).n++;
+      names[name].families[family(row[12])] = true;
+    });
+    creatures = [];
+    Object.keys(names).sort().forEach(function (name) {
+      var kin = Object.keys(names[name].families), others = [];
+      if (kin.length === 1) {
+        others = Object.keys(names).filter(function (n) { return n !== name && names[n].families[kin[0]] && isCreature({ any: name, family: kin[0] }, n, kin[0]); });
+      }
+      if (others.length) { creatures.push({ name: 'Any ' + name, match: { any: name, family: kin[0] } }); }
+      creatures.push({ name: name, match: { name: name } });
+    });
+    return creatures;
+  }
+
+  try {
+    if (g.__thornswoodWrittenQuests) { g.__thornswoodWrittenQuests.shutdown(); }
+    if (g.__thornswoodWrittenTransactions) { g.__thornswoodWrittenTransactions.shutdown(); }
+    mp.makeProperty(PROPERTY, { isVisibleByOwner: false, isVisibleByNeighbors: false, updateOwner: '', updateNeighbor: '' });
+    var transactions = g.__thornswoodWrittenTransactions = MERCHANT_TRADING.createQuestTransactions({ mp: mp, log: log, property: PROPERTY,
+      withInventoryMutation: function (actor, change) {
+        var merchants = g.__thornswoodMerchantTrade;
+        return merchants ? merchants.withQuestInventoryMutation(actor, change) : { ok: false, why: 'unavailable' };
+      } });
+    var progression = g.__thornswoodProgression, character = g.__thornswoodCharacter;
+    var eligibility = MERCHANT_TRADING.createQuestEligibility({ table: progression.TABLE, spellIds: progression.SPELL_IDS });
+    var file = require('path').join((mp.getServerSettings() || {}).privDir || 'private', 'staff-quests.json');
+    var book = createBook({ log: log, value: value,
+      read: function () {
+        try { return require('fs').readFileSync(file, 'utf8'); } catch (error) { if (error.code === 'ENOENT') { return null; } throw error; }
+      },
+      write: function (text) { mp.writeFileWhole(file, text); } });
+    var guild = function () { return g.__thornswoodQuests; };
+    var TRADERS = table('MERCHANT_TRADERS').byRef;
+
+    var holders = null;
+    /*
+      WHO HOLDS EACH QUEST: { quest id: { character: step } }. Every character
+      is read once, the first time staff open the page, and after that each
+      change says so itself, here and from custom-quests.ts.
+    */
+    var noteHeld = function (actor, open, from) {
+      if (!holders) { return; }
+      Object.keys(holders).forEach(function (id) { if (holders[id][actor] && holders[id][actor].from === from) { delete holders[id][actor]; } });
+      Object.keys(open || {}).forEach(function (id) {
+        var job = open[id];
+        (holders[id] = holders[id] || {})[actor] = { from: from, step: from === 'written' ? (job.step + 1) + ' of ' + job.q.steps.length : '' };
+      });
+    };
+    var holdersOf = function (id) {
+      if (!holders) {
+        holders = {};
+        Array.from(mp.getAllForms(0xff)).forEach(function (actor) {
+          var pid = 0;
+          try { pid = Number(mp.get(actor, 'profileId')) || 0; } catch (error) { return; /* a form that is no character */ }
+          if (pid <= 0) { return; }
+          [['written', PROPERTY], ['guild', 'thornswoodQuests']].forEach(function (kept) {
+            var rec = mp.get(actor, kept[1]);
+            if (plain(rec) && plain(rec.open)) { noteHeld(actor, rec.open, kept[0]); }
+          });
+        });
+      }
+      return Object.keys(holders[id] || {}).filter(function (actor) {
+        try { return Number(mp.get(Number(actor), 'profileId')) > 0; } catch (error) { return false; /* the character is gone */ }
+      }).map(function (actor) { return { name: g.__thornswoodStaff.nameOf(Number(actor)), step: holders[id][actor].step }; });
+    };
+
+    var quests = createWrittenQuests({
+      book: book, log: log, goldDesc: g.__thornswoodDungeonLoot.GOLD_DESC,
+      now: function () { return Date.now(); },
+      load: function (actor) { return mp.get(actor, PROPERTY); },
+      commit: transactions.commit, identity: transactions.identity,
+      ready: function (actor) {
+        var merchants = g.__thornswoodMerchantTrade;
+        return transactions.available() && !!merchants && merchants.questReady(actor);
+      },
+      kin: function (actor) {
+        var pid = Number(mp.get(actor, 'profileId')) || 0, all = pid > 0 && g.__thornswoodAccountProfiles ? g.__thornswoodAccountProfiles(pid) : null, out = [];
+        (all || []).forEach(function (p) {
+          (mp.getActorsByProfileId(Number(p) || 0) || []).forEach(function (a) { if (a !== actor && out.indexOf(a) < 0) { out.push(a); } });
+        });
+        return out;
+      },
+      eligible: function (actor, gate) {
+        if (gate.open === true) { return { ok: true }; }
+        return eligibility.check(gate, mp.get(actor, character.PROPERTY));
+      },
+      closed: function () { return !guild() || guild().isOff(''); },
+      leaveSeconds: function () { return guild() ? guild().leaveSeconds() : 0; },
+      descOf: function (id) { try { return mp.getDescFromId(id); } catch (error) { return ''; } },
+      isTrader: function (d) { return own(TRADERS, d); },
+      same: function (a, b) { return a === b || Number(mp.getIdFromDesc(a)) === Number(mp.getIdFromDesc(b)); },
+      goods: function (actor, item) { return packCount(actor, item); },
+      at: placed, outdoors: function (cell) { return WORLDSPACES.has(cell); },
+      nameOfCell: function (cell) { return BUILDING_NAME[cell] || ''; },
+      locationOf: function (d) {
+        var id = Number(mp.getIdFromDesc(d)) || 0, at = id ? placed(id) : null;
+        return at ? { cell: at.cell, position: at.pos } : null;
+      },
+      mark: function (actor, at) { return guild() ? guild().markAt(actor, at) : null; },
+      say: function (actor, line) { notify(actor, line); say(actor, line); },
+      changed: function (actor, open) {
+        noteHeld(actor, open, 'written');
+        if (character && character.writeState && character.stateOf) { character.writeState(actor, character.stateOf(actor), true); }
+      }
+    });
+    quests.value = value;
+    quests.creatures = creatureList;
+    quests.recordOf = recordOf;
+    quests.personName = personName;
+    quests.holdersOf = holdersOf;
+    quests.noteHeld = noteHeld;
+    quests.placed = placed;
+    quests.gate = function (gate) { return eligibility.validate(gate); };
+    /* A creature that died, as a kill step reads it. */
+    quests.victim = function (id) {
+      try { return { name: fullName(mp.get(id, 'baseDesc')), family: family(raceEdidOf(id)), at: placed(id) }; } catch (error) { return null; }
+    };
+    /*
+      A PARTY'S KILL IS EVERYBODY'S who is near (Patrick, 21 Dec 2026): who
+      struck the blow, and the rest of their party within PARTY_NEAR of the body.
+    */
+    quests.near = function (killer, victim) {
+      var out = [killer], social = g.__thornswoodSocial, body = placed(victim);
+      var party = social && body ? social.partyOf(social.profileOf(killer)) : null;
+      (party ? party.members : []).forEach(function (pid) {
+        var actor = social.actorForProfile(pid), at = actor && actor !== killer ? placed(actor) : null;
+        if (at && at.cell === body.cell && apart(at.pos, body.pos) <= PARTY_NEAR) { out.push(actor); }
+      });
+      return out;
+    };
+    g.__thornswoodWrittenQuests = quests;
+    if (g.__thornswoodWrittenTimer) { clearInterval(g.__thornswoodWrittenTimer); }
+    g.__thornswoodWrittenTimer = setInterval(guard('written quests', function () {
+      (mp.get(0, 'onlinePlayers') || []).forEach(function (actor) { quests.tick(actor); });
+    }), 2000);
+  } catch (error) { log('the staff quests failed to start:', String(error && error.stack || error)); }
+})();
+// ==== end thornswood written quests ====
+// ==== thornswood staff guild page ====
+/*
+  THE MERCHANT'S GUILD PAGE (Esc, Staff, Economy) and what every staff page
+  that is drawn from its own view shares.
+
+  The page shows the 60 guild traders: each one's purse, its shelf, what it
+  buys and sells at, and the quests it gives. Staff change a trader's prices,
+  which hold until the next price list in its hold's box (thornswoodBooks,
+  setTraderPrices), and what guild work pays for each good (/book reward).
+  Admins put gold and goods in a trader or take them out (staffChange in
+  game/merchant-trading.js): made new, and in the trade log.
+
+    /staffguild view                       the page, no trader picked
+    /staffguild pick <"reference">         one trader
+    /staffguild find <"words">             the goods the picked trader deals in
+    /staffguild save [reference, revision, [[row, count]], [[good, count]], [[good, buys at, sells at]]]
+    /staffguild gold [reference, revision, gold]
+    /staffguild pay [[good's record, gold, or null for its starting price], ...]
+    /staffguild goto <"reference">
+    /staffguild close
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+
+  /*
+    A STAFF PAGE'S VIEW. Whoever opened it gets it, and gets it again within a
+    second when anything on it changed, until they close it, leave, or lose the
+    permission. spec:
+      property   the owner's property the view goes out on
+      api        the menu's function that takes it
+      describe   function (row): the view for { pid, actor, ask }
+      allowed    function (pid)
+  */
+  function staffPage(spec) {
+    var viewers = {}, stamp = Date.now();
+    function send(actor, view) { view.at = ++stamp; mp.set(actor, spec.property, view); }
+    function show(actor, said, ok, extra) {
+      var row = viewers[actor];
+      if (!row) { return; }
+      var view = spec.describe(row);
+      row.shown = JSON.stringify(view);
+      if (said) { view.said = String(said); view.ok = ok !== false; }
+      Object.assign(view, extra || {});
+      view.allowed = true; view.profile = row.pid;
+      send(actor, view);
+    }
+    /* An answer to one question the page asked. The page keeps the view it has. */
+    function answer(actor, what) {
+      if (viewers[actor]) { send(actor, Object.assign({ part: true, allowed: true, profile: viewers[actor].pid }, what)); }
+    }
+    function open(actor, pid, ask) {
+      var life = typeof mp.getActorRuntimeIdentity === 'function' ? mp.getActorRuntimeIdentity(actor) : '';
+      viewers[actor] = { pid: pid, actor: actor, life: life, ask: ask || {}, shown: viewers[actor] ? viewers[actor].shown : '' };
+      return viewers[actor];
+    }
+    function watch() {
+      var online = mp.get(0, 'onlinePlayers') || [];
+      Object.keys(viewers).forEach(function (key) {
+        var actor = Number(key), row = viewers[key];
+        try {
+          if (online.indexOf(actor) < 0 || Number(mp.get(actor, 'profileId')) !== row.pid ||
+              row.life && mp.getActorRuntimeIdentity(actor) !== row.life) { delete viewers[key]; return; }
+          if (!spec.allowed(row.pid)) { delete viewers[key]; send(actor, { allowed: false, profile: row.pid }); return; }
+          if (JSON.stringify(spec.describe(row)) !== row.shown) { show(actor); }
+        } catch (error) { delete viewers[key]; log(spec.property + ' could not be shown again and is closed: ' + error); }
+      });
+    }
+    mp.makeProperty(spec.property, { isVisibleByOwner: true, isVisibleByNeighbors: false, updateNeighbor: '',
+      updateOwner: '(function(){try{var d=ctx.value,st=ctx.state;if(!d||!st||st.' + spec.property + '===d.at)return;st.' + spec.property +
+        '=d.at;ctx.sp.browser.executeJavaScript("if(window.thornswoodMenu)window.thornswoodMenu.' + spec.api +
+        '("+JSON.stringify(d)+")");}catch(e){ctx.sp.printConsole("' + spec.property + ' delivery failed: "+e);}})();' });
+    var timers = g.__thornswoodStaffPageTimers || (g.__thornswoodStaffPageTimers = {});
+    if (timers[spec.property]) { clearInterval(timers[spec.property]); }
+    timers[spec.property] = setInterval(guard(spec.property + ' viewers', watch), 1000);
+    return { open: open, show: show, answer: answer, viewer: function (actor) { return viewers[actor] || null; },
+      close: function (actor) { delete viewers[actor]; }, watch: watch };
+  }
+  g.__thornswoodStaffPage = staffPage;
+
+  /* The JSON after '/word verb ', as the menu wrote it, or undefined. */
+  function payload(cmd, word, verb) {
+    var text = String(cmd && cmd.text || ''), lead = word + ' ' + verb + ' ';
+    if (text.length > 25000 || text.indexOf(lead) !== 0) { return undefined; }
+    try { return JSON.parse(text.slice(lead.length)); } catch (e) { return undefined; }
+  }
+  g.__thornswoodStaffPayload = payload;
+
+  var TRADERS = table('MERCHANT_TRADERS').byRef;
+  var ORDER = Object.keys(TRADERS).sort(function (a, b) {
+    return String(TRADERS[a].hold).localeCompare(TRADERS[b].hold) || TRADERS[a].role.localeCompare(TRADERS[b].role);
+  });
+  var HOLD = { 'the Rift': 'The Rift', 'the Reach': 'The Reach', 'the Pale': 'The Pale' };
+
+  function permit(pid, tier) {
+    var policy = g.__thornswoodStaffPermissions;
+    return !!policy && policy.allows(pid, 'rules', tier || 'staff');
+  }
+  function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+  function trader(ref) { return typeof ref === 'string' && own(TRADERS, ref) ? TRADERS[ref] : null; }
+  function holdOf(row) { return HOLD[row.hold] || row.hold; }
+  function label(ref) { var row = TRADERS[ref]; return row ? row.role + ', ' + row.locationName : ''; }
+  function idOfTrader(ref) { return Number(mp.getIdFromDesc(ref)) || 0; }
+  g.__thornswoodGuildTraders = { order: ORDER, row: trader, label: label, hold: holdOf, id: idOfTrader };
+
+  /* Where a trader's prices come from, in words. */
+  function pricesFrom(row) {
+    var books = g.__thornswoodBooks, n = books ? books.listsIn(row.bookHold) : 0;
+    return n ? n + (n === 1 ? ' price list, ' : ' price lists, ') + holdOf(row) : 'No price list in ' + holdOf(row) + '; the other holds\' lists';
+  }
+
+  function wares(ref, row, ledger) {
+    var books = g.__thornswoodBooks, seen = {}, out = [];
+    function price(name) { return books ? books.priceAt(row.bookHold, name, ref) : { buy: null, sell: null, from: '' }; }
+    ledger.stock.forEach(function (held, i) {
+      var p = price(held.name);
+      seen[held.name.toLowerCase()] = true;
+      out.push({ i: i, name: held.name, has: held.count, buy: p.buy, sell: p.sell, from: p.from });
+    });
+    (books ? books.staffPrices(ref) : []).forEach(function (p) {
+      if (!seen[p.name.toLowerCase()]) { out.push({ i: -1, name: p.name, has: 0, buy: p.buy, sell: p.sell, from: 'staff' }); }
+    });
+    return out;
+  }
+
+  function describe(viewer) {
+    var merchants = g.__thornswoodNpcMerchants, quests = g.__thornswoodStaffQuests, books = g.__thornswoodBooks;
+    var kept = {}, view = { edit: permit(viewer.pid, 'admin'), canGo: !!g.__thornswoodStaffPermissions.allows(viewer.pid, 'movement', 'staff') };
+    (merchants ? merchants.staffRoster() : []).forEach(function (r) { kept[r.reference] = r; });
+    view.traders = ORDER.map(function (ref) {
+      var row = TRADERS[ref], state = kept[ref];
+      return { ref: ref, name: row.name, trade: row.role, town: row.locationName, hold: holdOf(row),
+        purse: state ? state.purse : null, wares: state ? state.wares : null };
+    });
+    view.quests = quests ? quests.count() : 0;
+    view.pay = books ? books.rewards() : [];
+    var row = trader(viewer.ask.ref), ledger = row && merchants && merchants.staffLedgerView(viewer.ask.ref);
+    if (ledger) {
+      view.trader = { ref: viewer.ask.ref, name: row.name, trade: row.role, town: row.locationName, hold: holdOf(row),
+        purse: ledger.purse, revision: ledger.revision || 0, pending: ledger.pending, from: pricesFrom(row),
+        wares: wares(viewer.ask.ref, row, ledger), quests: quests ? quests.of(viewer.ask.ref) : [] };
+    }
+    return view;
+  }
+
+  var page = staffPage({ property: 'thornswoodStaffGuild', api: 'setStaffGuild', describe: describe, allowed: function (pid) { return permit(pid); } });
+
+  /* The goods one trader deals in whose names have the words in them. */
+  function find(ref, words) {
+    var look = g.__thornswoodLookups, trading = g.__thornswoodMerchantTrade, q = String(words || '').trim().slice(0, 60);
+    if (!q || !look || !trading) { return { q: q, rows: [] }; }
+    return { q: q, rows: look.searchThings(q).filter(function (hit) {
+      var id = Number(mp.getIdFromDesc(hit.desc)) || 0;
+      return id && (trading.allows(ref, 'sell', id) || trading.allows(ref, 'buy', id));
+    }).slice(0, 12).map(function (hit) { return { id: hit.desc, name: hit.name }; }) };
+  }
+
+  function whole(n) { return n === null || Number.isSafeInteger(n) && n >= 0 && n <= 2147483647; }
+  function moves(moved) {
+    return moved.map(function (m) { return (m.count > 0 ? '+' : '') + m.count + ' ' + m.name; }).join(', ');
+  }
+
+  function save(ask, pid, actor, me, mayStock, caller) {
+    var ref = ask[0], row = trader(ref), counts = ask[2], add = ask[3], prices = ask[4];
+    if (!row || !Number.isSafeInteger(ask[1]) || ![counts, add, prices].every(Array.isArray) ||
+        !counts.every(function (c) { return Array.isArray(c) && Number.isInteger(c[0]) && Number.isInteger(c[1]); }) ||
+        !add.every(function (a) { return Array.isArray(a) && typeof a[0] === 'string' && Number.isInteger(a[1]) && a[1] >= 0; }) ||
+        !prices.every(function (p) { return Array.isArray(p) && typeof p[0] === 'string' && whole(p[1]) && whole(p[2]); })) {
+      return { ok: false, why: 'That could not be read. Nothing changed.' };
+    }
+    var books = g.__thornswoodBooks, trading = g.__thornswoodMerchantTrade, said = [];
+    if (!books || !trading) { return { ok: false, why: 'The traders are not running.' }; }
+    for (var i = 0; i < prices.length; i++) {
+      var hit = g.__thornswoodResolveItem(prices[i][0]);
+      if (!hit.baseId || !trading.allows(ref, 'buy', hit.baseId) && !trading.allows(ref, 'sell', hit.baseId)) {
+        return { ok: false, why: 'This trader does not deal in ' + prices[i][0] + '. Nothing changed.' };
+      }
+    }
+    var goods = add.filter(function (a) { return a[1] > 0; });
+    if (counts.length || goods.length) {
+      if (!mayStock) { return { ok: false, why: 'Only an admin changes what a trader has. Nothing changed.' }; }
+      var done = trading.staffChange(idOfTrader(ref), ref, ask[1],
+        { counts: counts, add: goods.map(function (a) { return { name: a[0], count: a[1] }; }) }, caller);
+      if (!done.ok) { return done; }
+      if (done.moved.length) {
+        said.push(moves(done.moved));
+        g.__thornswoodLedger.trader(actor, label(ref), 0, done.moved);
+      }
+    }
+    if (prices.length) {
+      var why = books.setTraderPrices(ref, row.bookHold, prices.map(function (p) { return { name: p[0], buy: p[1], sell: p[2] }; }));
+      if (why) {
+        if (said.length) { g.__thornswoodStaff.record('trader', pid, me, 0, '', label(ref) + ': ' + said.join('; '), 0, { from: 'game', trader: ref }); }
+        return { ok: false, why: why + (said.length ? ' The wares were saved.' : '') };
+      }
+      said.push(prices.map(function (p) {
+        return p[0] + (p[1] === null && p[2] === null ? ' back on the price lists' : ' buys at ' + p[1] + ', sells at ' + p[2]);
+      }).join(', '));
+    }
+    if (said.length) { g.__thornswoodStaff.record('trader', pid, me, 0, '', label(ref) + ': ' + said.join('; '), 0, { from: 'game', trader: ref }); }
+    return { ok: true };
+  }
+
+  function command(cmd, word, parts, pid, actor) {
+    if (word !== '/staffguild') { return false; }
+    var staff = g.__thornswoodStaff, verb = String(parts[1] || 'view');
+    if (verb === 'close') { page.close(actor); return true; }
+    var refused = staff.authorizeTool(cmd, pid, actor, 'staff');
+    if (refused) { staff.tell(pid, refused); return true; }
+    var held = page.viewer(actor), ask = payload(cmd, word, verb), me = staff.nameOf(actor);
+    var viewer = page.open(actor, pid, held && held.pid === pid ? held.ask : {}), admin = permit(pid, 'admin');
+    var caller = function () { return page.viewer(actor) === viewer && !staff.authorizeTool(cmd, pid, actor, 'admin'); };
+    if (verb === 'pick') { viewer.ask = { ref: trader(ask) ? ask : '' }; page.show(actor); return true; }
+    if (verb === 'find') { page.answer(actor, { found: find(viewer.ask.ref, ask) }); return true; }
+    if (verb === 'save' && Array.isArray(ask) && ask.length === 5) {
+      var saved = save(ask, pid, actor, me, admin, caller);
+      page.show(actor, saved.ok ? 'Saved.' : saved.why, saved.ok, { saved: saved.ok ? ask[0] : '' });
+      return true;
+    }
+    if (verb === 'gold' && Array.isArray(ask) && ask.length === 3) {
+      var row = trader(ask[0]), trading = g.__thornswoodMerchantTrade, done;
+      if (!admin) { done = { ok: false, why: 'Only an admin changes what a trader has.' }; }
+      else if (!row || !trading || !Number.isSafeInteger(ask[2]) || !ask[2]) { done = { ok: false, why: 'Enter a whole number of gold.' }; }
+      else { done = trading.staffChange(idOfTrader(ask[0]), ask[0], ask[1], { gold: ask[2] }, caller); }
+      if (done.ok) {
+        g.__thornswoodLedger.trader(actor, label(ask[0]), ask[2], []);
+        staff.record('trader', pid, me, 0, '', label(ask[0]) + ': ' + (ask[2] > 0 ? ask[2] + ' gold added' : -ask[2] + ' gold taken'), 0, { from: 'game', trader: ask[0] });
+      }
+      page.show(actor, done.ok ? (ask[2] > 0 ? ask[2] + ' gold added to' : -ask[2] + ' gold taken from') + ' the ' + label(ask[0]) + '.' : done.why, done.ok);
+      return true;
+    }
+    if (verb === 'pay' && Array.isArray(ask) && ask.length && ask.length <= 400) {
+      var books = g.__thornswoodBooks, why = books ? '' : 'The books are not running.', set = [];
+      ask.forEach(function (row) {
+        if (why) { return; }
+        why = Array.isArray(row) && row.length === 2 ? books.setReward(row[0], row[1]) : 'That could not be read.';
+        if (!why) { set.push(books.rewardPrice(row[0])); }
+      });
+      if (set.length) {
+        staff.record('settings', pid, me, 0, '', 'Guild work pays ' + set.map(function (p) { return p.gold + ' gold for ' + p.name; }).join(', '), 0, { from: 'game' });
+      }
+      page.show(actor, why || 'Saved.', !why, { saved: why ? '' : 'pay' });
+      return true;
+    }
+    if (verb === 'goto') {
+      var to = trader(ask), id = to ? idOfTrader(ask) : 0;
+      if (id) { staff.goToSpot(cmd, pid, actor, { desc: mp.get(id, 'worldOrCellDesc'), pos: mp.get(id, 'pos'), rot: [0, 0, 0] }, 'the ' + label(ask)); }
+      return true;
+    }
+    page.show(actor);
+    return true;
+  }
+  g.__thornswoodCommandTools.register('staff-guild', { command: command,
+    help: [{ word: '/staffguild', role: 'staff', syntax: '/staffguild view', text: 'The Merchant\'s Guild page in Esc: traders, their purses, wares and prices.' }] });
+  g.__thornswoodStaffGuild = { command: command, describe: describe, page: page };
+})();
+// ==== end thornswood staff guild page ====
+// ==== thornswood staff quests page ====
+/*
+  THE QUESTS PAGE AND ITS EDITOR (Esc, Staff, Content, Quests), for whoever
+  has the Quests permission: Gamemasters and Loremasters among them (U23).
+
+  The page lists every guild job: the ones in the game's files
+  (custom-quests.ts), the deliveries traders ask for (MERCHANT_COMMISSION_ROWS)
+  and the ones staff wrote (written-quests.ts). A job from the game's files can
+  be turned off, and a kill job's pay changed; everything about a staff quest
+  can be. A reward worth over 1,000 gold waits for a Council yes.
+
+    /staffquests view                      the list
+    /staffquests edit <"id">               one quest
+    /staffquests find ["item" | "creature" | "place", "words"]
+    /staffquests here                      the place the staff member stands
+    /staffquests look                      the next NPC they press E on
+    /staffquests test {quest}              run it on themselves: nothing taken, nothing paid
+    /staffquests save {quest}
+    /staffquests on [id, rev, true | false]
+    /staffquests yes [id, rev]             the Council's yes
+    /staffquests remove [id, rev]
+    /staffquests pay [id, gold]            a kill job from the game's files
+    /staffquests set ["leave", seconds] | ["mode", "new" | "live"] | ["all", "on" | "off"]
+    /staffquests close
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+  var parts = g.__thornswoodWrittenQuestsParts, guild = g.__thornswoodGuildTraders;
+  var REWARDS = ['ALCH', 'AMMO', 'ARMO', 'BOOK', 'INGR', 'KEYM', 'LIGH', 'MISC', 'SCRL', 'SLGM', 'WEAP'];
+  var USED = ['ALCH', 'INGR', 'BOOK'];
+
+  function written() { return g.__thornswoodWrittenQuests; }
+  function jobs() { return g.__thornswoodQuests; }
+  function permit(pid) { var p = g.__thornswoodStaffPermissions; return !!p && p.allows(pid, 'quests', 'staff'); }
+  function council(pid) { var p = g.__thornswoodStaffPermissions; return !!p && p.council(pid); }
+  function capital(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+  // ------------------------------------------------------- who it is for --
+  /* The choices for "For". The key says how the gate is written (quest-eligibility.js). */
+  var TABLE = g.__thornswoodProgression.TABLE, GATES = [{ key: 'open', label: 'Anybody', ranks: [] }], RANKS = TABLE.ranks.slice();
+  Object.keys(TABLE.classes).forEach(function (k) { GATES.push({ key: 'class:' + k, label: TABLE.classes[k].name, ranks: RANKS }); });
+  Object.keys(TABLE.professions).forEach(function (k) {
+    var row = TABLE.professions[k];
+    // Master standing is a half's or a school's, never the profession's.
+    GATES.push({ key: 'prof:' + k, label: row.name, ranks: RANKS.slice(0, 3) });
+    Object.keys(row.halves || {}).forEach(function (h) { GATES.push({ key: 'half:' + k + ':' + h, label: row.halves[h], ranks: RANKS }); });
+    if (k === 'mage') { TABLE.schools.forEach(function (s) { GATES.push({ key: 'school:' + s, label: 'Mage, ' + capital(s), ranks: RANKS }); }); }
+  });
+  function gateOf(key, rank) {
+    var row = GATES.filter(function (x) { return x.key === key; })[0], p = String(key).split(':');
+    if (!row || row.ranks.length && row.ranks.indexOf(rank) < 0) { return null; }
+    var gate = p[0] === 'open' ? { open: true } : p[0] === 'class' ? { classKey: p[1], rank: rank } : p[0] === 'prof' ? { profession: p[1], rank: rank }
+      : p[0] === 'half' ? { profession: p[1], half: p[2], rank: rank } : { profession: 'mage', school: p[1], rank: rank };
+    return { gate: gate, who: p[0] === 'open' ? 'Anybody' : capital(rank) + ' ' + row.label };
+  }
+  function keyOf(gate) {
+    return gate.open ? 'open' : gate.classKey ? 'class:' + gate.classKey : gate.school ? 'school:' + gate.school : gate.half ? 'half:' + gate.profession + ':' + gate.half : 'prof:' + gate.profession;
+  }
+  function whoOf(gate) { var made = gateOf(keyOf(gate), gate.rank); return made ? made.who : 'Anybody'; }
+
+  // ------------------------------------------------------------ the list --
+  /* The deliveries, as the traders' table has them. What each pays is the staff's price for the goods. */
+  var DELIVERIES = table('MERCHANT_COMMISSION_ROWS').map(function (row) {
+    return { id: row.id, name: row.name, text: row.text, giver: row.merchant.reference, who: whoOf(row.gate), gate: row.gate, hours: row.cooldownHours, goods: row.goods };
+  });
+  function deliveryPay(row) {
+    var books = g.__thornswoodBooks, sum = 0;
+    for (var i = 0; i < row.goods.length; i++) {
+      var price = books && books.rewardPrice(row.goods[i].item);
+      if (!price) { return null; }
+      sum += price.gold * row.goods[i].count;
+    }
+    return sum;
+  }
+  function rows() {
+    var out = [], w = written(), q = jobs();
+    (w ? w.book.all() : []).forEach(function (row) {
+      out.push({ id: row.id, name: row.name, giver: row.giver, by: row.giverName, kind: parts.kindOf(row), who: row.who, gold: row.gold, items: row.items.length,
+        hours: row.hours, state: row.on === false ? 'off' : w.book.waits(row) ? 'waits' : 'on', own: true, rev: row.rev });
+    });
+    (q ? q.catalogue() : []).forEach(function (row) {
+      out.push({ id: row.id, name: row.name, giver: row.giver, by: guild.label(row.giver), kind: row.kind, who: row.who, gold: row.gold, items: 0, hours: row.hours, state: row.off ? 'off' : 'on' });
+    });
+    DELIVERIES.forEach(function (row) {
+      out.push({ id: row.id, name: row.name, giver: row.giver, by: guild.label(row.giver), kind: 'bring', who: row.who, gold: deliveryPay(row), items: 0, hours: row.hours,
+        state: q && q.isJobOff(row.id) ? 'off' : 'on' });
+    });
+    return out;
+  }
+
+  /* One quest, whole, for the editor. */
+  function open(id) {
+    var w = written(), own = w && w.book.get(id);
+    if (own) {
+      var full = JSON.parse(JSON.stringify(own));
+      full.own = true; full.gateKey = keyOf(own.gate); full.rank = own.gate.rank || ''; full.waits = w.book.waits(own);
+      full.holders = w.holdersOf(id);
+      delete full.yes; delete full.liveRev;
+      return full;
+    }
+    var q = jobs(), row = (q ? q.catalogue() : []).filter(function (r) { return r.id === id; })[0], delivery = row ? null : DELIVERIES.filter(function (r) { return r.id === id; })[0];
+    if (!row && !delivery) { return null; }
+    var from = row || delivery;
+    return { id: id, own: false, name: from.name, text: from.text, giver: from.giver, giverName: guild.label(from.giver), gateKey: keyOf(from.gate), rank: from.gate.rank || '',
+      gold: row ? row.gold : deliveryPay(delivery), pay: row ? row.pay : null, hours: from.hours, on: !(q && q.isJobOff(id)), kind: row ? row.kind : 'bring',
+      steps: delivery ? delivery.goods.map(function (part) {
+        var price = g.__thornswoodBooks && g.__thornswoodBooks.rewardPrice(part.item);
+        return { do: 'bring', item: part.item, name: price ? price.name : part.item, count: part.count };
+      }) : [], items: [], map: true, compass: true, holders: row && w ? w.holdersOf(id) : [] };
+  }
+
+  function describe(viewer) {
+    var q = jobs(), set = q ? q.staffSettings() : { leaveSeconds: 0, mode: 'new', on: true }, w = written();
+    var view = { council: council(viewer.pid), leave: set.leaveSeconds, mode: set.mode, on: set.on, rows: rows(), broken: w ? w.book.error() : 'The staff quests are not running.',
+      traders: guild.order.map(function (ref) { return { ref: ref, label: guild.label(ref) }; }), gates: GATES, testing: !!(w && w.testing(viewer.actor)) };
+    if (viewer.ask.id) { view.quest = open(viewer.ask.id); }
+    return view;
+  }
+  var page = g.__thornswoodStaffPage({ property: 'thornswoodStaffQuests', api: 'setStaffQuests', describe: describe, allowed: permit });
+
+  // ------------------------------------------------ what the editor picks --
+  function find(what, text) {
+    var look = g.__thornswoodLookups, q = String(text || '').trim().slice(0, 60), out = [];
+    if (!q || !look) { return { what: what, q: q, rows: [] }; }
+    if (what === 'item') { out = look.searchThings(q).map(function (hit) { return { id: hit.desc, name: hit.name }; }); }
+    if (what === 'place') { out = look.searchPlaces(q).map(function (hit) { return { id: hit.key, name: hit.name }; }); }
+    if (what === 'creature') {
+      out = written().creatures().filter(function (c) { return c.name.toLowerCase().indexOf(q.toLowerCase()) >= 0; }).map(function (c) { return { id: c.name, name: c.name }; });
+    }
+    return { what: what, q: q, rows: out.slice(0, 12) };
+  }
+  function itemOf(d, types) {
+    var hit = typeof d === 'string' && d ? g.__thornswoodLookups.searchThings(d).filter(function (h) { return h.desc === d; })[0] : null;
+    var record = hit && written().recordOf(hit.desc);
+    return record && types.indexOf(String(record.type)) >= 0 ? hit : null;
+  }
+  function personOf(ref) {
+    if (guild.row(ref)) { return { who: ref, name: 'the ' + guild.label(ref) }; }
+    var id = typeof ref === 'string' && ref ? Number(mp.getIdFromDesc(ref)) || 0 : 0;
+    try {
+      if (!id || Number(mp.get(id, 'profileId')) > 0) { return null; }
+      var name = written().personName(ref, mp.get(id, 'baseDesc'));
+      return name ? { who: ref, name: name } : null;
+    } catch (error) { return null; /* it is not in the world any more */ }
+  }
+  /* The marked spot where a staff member stands, named after the building or the town by it. */
+  function here(actor) {
+    var at = written().placed(actor);
+    if (!at) { return null; }
+    var name = BUILDING_NAME[at.cell] || '', map = !name && g.__thornswoodMapLocation(at.cell, at.pos);
+    if (!name) {
+      var near = (map && map.landmarks || []).slice().sort(function (a, b) {
+        return Math.hypot(a.pos[0] - at.pos[0], a.pos[1] - at.pos[1]) - Math.hypot(b.pos[0] - at.pos[0], b.pos[1] - at.pos[1]);
+      })[0];
+      name = near ? 'the marked place near ' + near.name : 'the marked place';
+    }
+    return { name: name, cell: at.cell, pos: at.pos.map(function (v) { return Math.round(v); }) };
+  }
+
+  /* The quest the page sent, with every name read again from what it points at. { quest } or { why }. */
+  function made(ask) {
+    if (!ask || typeof ask !== 'object' || Array.isArray(ask) || !Array.isArray(ask.steps) || !Array.isArray(ask.items) || ask.steps.length > 40 || ask.items.length > 40) {
+      return { why: 'That could not be read. Nothing changed.' };
+    }
+    var gate = gateOf(ask.gateKey, ask.rank);
+    if (!gate) { return { why: 'Choose who it is for.' }; }
+    var q = { id: ask.id || '', rev: ask.rev, name: String(ask.name || ''), text: String(ask.text || ''), giver: guild.row(ask.giver) ? ask.giver : '', giverName: guild.label(ask.giver),
+      gate: gate.gate, who: gate.who, gold: ask.gold, hours: ask.hours, map: ask.map !== false, compass: ask.compass !== false, on: ask.on !== false, steps: [], items: [] };
+    for (var i = 0; i < ask.steps.length; i++) {
+      var s = ask.steps[i] || {}, step = { do: s.do, mark: s.mark !== false }, n = 'Step ' + (i + 1) + ': ', hit;
+      if (s.do === 'talk' || s.do === 'send') { hit = personOf(s.who); if (hit) { step.who = hit.who; step.name = hit.name; } }
+      if (s.do === 'bring' || s.do === 'use') {
+        hit = itemOf(s.item, s.do === 'use' ? USED : REWARDS);
+        if (!hit) { return { why: n + (s.do === 'use' ? 'choose food, a potion, an ingredient or a book from the list.' : 'choose the item from the list.') }; }
+        step.item = hit.desc; step.name = hit.name;
+        if (s.do === 'bring') { step.count = s.count; }
+      }
+      if (s.do === 'kill') {
+        hit = written().creatures().filter(function (c) { return c.name === s.name; })[0];
+        if (!hit) { return { why: n + 'choose the creature from the list.' }; }
+        step.name = hit.name; step.match = hit.match; step.count = s.count; step.here = s.here === true;
+      }
+      if (s.do === 'go') {
+        var at = s.key ? g.__thornswoodLookups.findPlace(s.key).where : s;
+        if (!at || s.key && !at.pos) { return { why: n + 'choose the place from the list.' }; }
+        step.name = String(s.name || ''); step.cell = s.key ? at.desc : at.cell; step.pos = (at.pos || []).slice();
+        if (!step.cell || !Number(mp.getIdFromDesc(String(step.cell)))) { return { why: n + 'that place is not in the world.' }; }
+      }
+      if (s.do === 'wait') { step.minutes = s.minutes; }
+      q.steps.push(step);
+    }
+    for (var r = 0; r < ask.items.length; r++) {
+      var item = itemOf(ask.items[r] && ask.items[r].item, REWARDS);
+      if (!item || Number(mp.getIdFromDesc(item.desc)) === 15) { return { why: 'Choose each reward item from the list.' }; }
+      q.items.push({ item: item.desc, name: item.name, count: ask.items[r].count });
+    }
+    var why = parts.wrongShape(q);
+    return why ? { why: why } : { quest: q };
+  }
+
+  // -------------------------------------------------------- pick by looking --
+  var looking = {};
+  /* E on something. True when it was a staff member picking an NPC, and the press ends there. */
+  function press(actor, ref) {
+    var pick = looking[actor], w = written();
+    if (!pick) { if (w) { w.press(actor, ref); } return false; }
+    var who = '';
+    try { who = mp.getDescFromId(ref); } catch (error) { who = ''; }
+    var hit = w && personOf(who);
+    if (!hit) { return false; }
+    delete looking[actor];
+    if (!permit(pick.pid) || Number(mp.get(actor, 'profileId')) !== pick.pid) { return false; }
+    page.open(actor, pick.pid, pick.ask);
+    page.show(actor, '', true, { picked: { ref: hit.who, name: hit.name, trader: !!guild.row(hit.who) } });
+    return true;
+  }
+
+  function note(pid, actor, text, id) { g.__thornswoodStaff.record('quest', pid, g.__thornswoodStaff.nameOf(actor), 0, '', text, 0, { from: 'game', quest: id || '' }); }
+
+  function command(cmd, word, list, pid, actor) {
+    if (word !== '/staffquests') { return false; }
+    var staff = g.__thornswoodStaff, verb = String(list[1] || 'view');
+    if (verb === 'close') { page.close(actor); return true; }
+    var refused = staff.authorizeTool(cmd, pid, actor, 'staff');
+    if (refused) { staff.tell(pid, refused); return true; }
+    var w = written(), q = jobs(), held = page.viewer(actor), ask = g.__thornswoodStaffPayload(cmd, word, verb), done = null, said = '', extra = {};
+    if (!w || !q) { staff.tell(pid, 'The quests are not running.'); return true; }
+    var viewer = page.open(actor, pid, held && held.pid === pid ? held.ask : {}), yes = council(pid);
+    delete looking[actor];
+
+    if (verb === 'edit') { viewer.ask = { id: typeof ask === 'string' ? ask : '' }; }
+    if (verb === 'find' && Array.isArray(ask)) { page.answer(actor, { found: find(ask[0], ask[1]) }); return true; }
+    if (verb === 'here') { page.answer(actor, { here: here(actor) }); return true; }
+    if (verb === 'look') {
+      looking[actor] = { pid: pid, ask: viewer.ask };
+      staff.tell(pid, 'Press E on the NPC.');
+      page.close(actor);
+      return true;
+    }
+    if (verb === 'test' || verb === 'save') {
+      done = made(ask);
+      if (done.why) { done = { ok: false, why: done.why }; }
+      else if (verb === 'test') { var not = w.test(actor, done.quest); done = { ok: !not, why: not }; said = 'The test has started.'; extra.tested = !not; }
+      else {
+        done = w.book.save(done.quest, yes, q.staffSettings().mode === 'live');
+        if (done.ok) {
+          said = done.waits ? 'Saved. It is worth over 1,000 gold, so it waits for a Council yes.' : 'Saved.';
+          viewer.ask = { id: done.quest.id }; extra.saved = done.quest.id;
+          note(pid, actor, (done.was ? 'Changed ' : 'Wrote ') + done.quest.name + ' (' + done.quest.id + '), ' + done.quest.giverName + ', ' + done.quest.gold + ' gold' +
+            done.quest.items.map(function (r) { return ', ' + r.count + ' ' + r.name; }).join('') + (done.waits ? '; waits for the Council' : ''), done.quest.id);
+        }
+      }
+    }
+    if ((verb === 'on' || verb === 'yes' || verb === 'remove') && Array.isArray(ask)) {
+      var row = w.book.get(ask[0]);
+      if (verb === 'on' && !row) {
+        done = open(ask[0]) ? q.changeSettings(['job', String(ask[0]), ask[2] ? 'on' : 'off'], yes) : { ok: false, why: 'That quest is not on the list.' };
+        if (done.ok) { note(pid, actor, open(ask[0]).name + (ask[2] ? ' turned on' : ' turned off'), ask[0]); }
+      } else if (verb === 'on') {
+        done = w.book.turn(ask[0], ask[1], !!ask[2]);
+        if (done.ok) { note(pid, actor, row.name + (ask[2] ? ' turned on' : ' turned off'), ask[0]); }
+      } else if (verb === 'yes') {
+        done = yes ? w.book.yes(ask[0], ask[1]) : { ok: false, why: 'Only the Council says yes to that.' };
+        if (done.ok) { said = row.name + ' may go live.'; note(pid, actor, 'Council yes to ' + row.name + ', worth ' + w.book.worth(row) + ' gold', ask[0]); }
+      } else {
+        done = w.book.remove(ask[0], ask[1]);
+        if (done.ok) { said = row.name + ' is deleted. Whoever took it can finish it.'; viewer.ask = {}; extra.removed = true; note(pid, actor, 'Deleted ' + row.name, ask[0]); }
+      }
+    }
+    if (verb === 'pay' && Array.isArray(ask)) {
+      done = q.changeSettings(['pay', String(ask[0]), String(ask[1]), q.staffSettings().mode], yes);
+      if (done.ok) { said = 'Saved.'; note(pid, actor, open(ask[0]).name + ' pays ' + ask[1] + ' gold', ask[0]); }
+    }
+    if (verb === 'set' && Array.isArray(ask) && ['leave', 'mode', 'all'].indexOf(ask[0]) >= 0) {
+      done = q.changeSettings([ask[0], String(ask[1])], yes);
+      if (done.ok) {
+        said = ask[0] === 'leave' ? 'Saved.' : '';
+        note(pid, actor, ask[0] === 'leave' ? 'Wait after leaving work ' + Math.floor(ask[1] / 3600) + ' h ' + Math.floor(ask[1] / 60) % 60 + ' min'
+          : ask[0] === 'mode' ? 'Kill rewards: ' + (ask[1] === 'live' ? 'everyone, live' : 'new takers only') : 'Guild quests ' + ask[1], '');
+      }
+    }
+    page.show(actor, done && !done.ok ? done.why : said, !done || done.ok, extra);
+    return true;
+  }
+
+  g.__thornswoodStaffQuests = {
+    press: press, command: command, describe: describe, page: page,
+    count: function () { return rows().length; },
+    /* One trader's quests, for its card on the Merchant's Guild page. */
+    of: function (ref) {
+      return rows().filter(function (r) { return r.giver === ref; }).map(function (r) { return { id: r.id, name: r.name, kind: r.kind, gold: r.gold, items: r.items, state: r.state }; });
+    }
+  };
+  g.__thornswoodCommandTools.register('staff-quests', { command: command,
+    help: [{ word: '/staffquests', role: 'staff', syntax: '/staffquests view', text: 'The Quests page in Esc: every guild quest, and the editor for the ones staff write.' }] });
+})();
+// ==== end thornswood staff quests page ====
 // ==== thornswood thalmor patrols ====
 /*
   THE THALMOR PATROLS ARE STOOD UP HERE (#1390). docs/systems/thalmor.md,

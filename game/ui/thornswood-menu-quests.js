@@ -3,13 +3,12 @@
   The Esc menu (thornswood-menu.js has the frame, thornswood-menu-kit.js what
   every page shares).
 
-  People, Quests: the work taken on, its map and its compass mark; and staff's
-  quest wait and rewards.
+  People, Quests: the work taken on, its map and its compass mark.
 */
 (function () {
   var K = window.thornswoodMenuKit, S = K.state;
-  var tell = K.tell, net = K.net, el = K.el, drawFoot = K.drawFoot, officeButton = K.officeButton,
-      officeRow = K.officeRow, draw = K.draw, whenLeave = K.whenLeave, close = K.close;
+  var tell = K.tell, net = K.net, el = K.el, officeButton = K.officeButton,
+      draw = K.draw, whenLeave = K.whenLeave, close = K.close;
 
   var questFilter='All', questQuery='';
   var questRefreshTimer=0;
@@ -95,13 +94,18 @@
       return {source:'Board',kind:r.wanted?'Bounty':r.haul?'Haul':r.parcel?'Parcel':r.letter?'Letter':'Job',title:r.title||r.text,from:r.name,gold:r.reward,active:r.active!==false,
         waitUntil:r.waitUntil,cell:r.cell,pos:r.position,map:r.map,quest:'Board '+r.hold+' '+r.at,back:'/myquests board-leave '+r.hold+' '+r.n+' '+r.at,canLeave:true};
     }).concat((data.guild||[]).map(function(r){
-      return {source:'Guild',kind:'Guild work',title:r.title,from:r.from,gold:r.gold,progress:r.progress,active:r.active,waitUntil:r.waitUntil,cell:r.cell,pos:r.position,map:r.map,
-        quest:'Guild '+r.id,back:'/myquests leave '+r.id+(r.token?' '+r.token:''),canLeave:r.canLeave};
+      return {source:'Guild',kind:'Guild work',title:r.title,from:r.from,gold:r.gold,progress:r.progress,active:r.active,items:r.items,noMap:r.noMap,noCompass:r.noCompass,waitUntil:r.waitUntil,cell:r.cell,pos:r.position,map:r.map,
+        quest:'Guild '+r.id+(r.step?' step '+r.step:''),work:r.step?'Guild '+r.id+' step ':'',back:'/myquests leave '+r.id+(r.token?' '+r.token:''),canLeave:r.canLeave};
     }));
   }
-  function progress(words){
-    var parts=/^(\d+) \/ (\d+)$/.exec(words||'');
-    return parts?[K.meter(100*parts[1]/parts[2]),parts[1]+' of '+parts[2]]:K.none('\u2014');
+  /* How far along: a count, the step a quest of staff's is on (and the time left of a step that waits), or nothing to say. */
+  function progress(r){
+    var parts=/^(\d+) \/ (\d+)$/.exec(r.progress||'');
+    if(parts)return [K.meter(100*parts[1]/parts[2]),parts[1]+' of '+parts[2]];
+    return r.progress?[r.progress,r.waitUntil?[' ',K.left(r.waitUntil,'')]:null]:K.none('\u2014');
+  }
+  function pays(r){
+    return (r.gold?[K.number(r.gold)]:[]).concat((r.items||[]).map(function(i){return i.count+' '+i.name;})).join(', ');
   }
   function kindOf(r){return K.dot(r.source==='Guild'?'violet':'gold',r.source);}
   function questsView(){
@@ -112,11 +116,11 @@
     K.show(K.line(K.chips([['All','All, '+open.length],['Board','Board, '+count('Board')],['Guild','Guild, '+count('Guild')]],questFilter,function(k){questFilter=k;draw(true);}),null,
       K.search('Find a quest',questQuery,function(q){questQuery=q;draw(true);})),
     rows.length?K.table(['','Kind','What','Progress','From','Pays',{end:true}],rows.map(function(r){
-      var buttons=[markButton('Map',r,'map'),markButton('Compass',r,'compass')];
+      var buttons=[r.noMap?null:markButton('Map',r,'map'),r.noCompass?null:markButton('Compass',r,'compass')];
       if(r.canLeave)buttons.push(K.press('Hand it back',function(){
         K.ask('Hand back: '+r.title+'?','You can take it again after the wait.','Hand it back',function(){mark(r,'map',false);mark(r,'compass',false);net(r.back);});
       },'bad'));
-      return [kindOf(r),r.kind,r.title,progress(r.progress),el('span','dim',r.from||''),r.gold?K.number(r.gold):'',buttons];
+      return [kindOf(r),r.kind,r.title,progress(r),el('span','dim',r.from||''),pays(r),buttons];
     })):K.none('Nothing taken on'),
     back.length?[K.heading('Handed back'),K.table(['','What','From','Take again in'],back.map(function(r){
       return [kindOf(r),r.title,r.from||'',K.left(r.waitUntil,'now')];
@@ -126,45 +130,6 @@
     }))]:null);
     if(!questRefreshTimer)questRefreshTimer=setInterval(function(){net('/myquests');},10000);
   }
-  function questSettings(wrap,model) {
-    if (!model) return;
-    var card=el('div','card'); card.appendChild(el('div','name','Quest withdrawal'));
-    var mins=document.createElement('input'),hours=document.createElement('input');
-    var duration=Number(model.leaveSeconds)||0;
-    [hours,mins].forEach(function(box){box.type='number';box.min='0';box.step='1';});
-    hours.value=String(Math.floor(duration/3600));mins.value=String(Math.floor(duration/60)%60);mins.max='59';
-    hours.setAttribute('aria-label','Quest wait hours');mins.setAttribute('aria-label','Quest wait minutes');
-    var save=officeButton('Save',function(){
-      var h=Number(hours.value),m=Number(mins.value);
-      if(!Number.isSafeInteger(h)||h<0||!Number.isSafeInteger(m)||m<0||m>59||hours.value===''||mins.value===''){
-        S.status='Use whole hours and minutes from 0 to 59.';S.statusKind='no';drawFoot();return '';
-      }
-      return '/questsettings leave '+(h*3600+m*60);
-    });
-    officeRow(card,'Wait after leaving work','',[hours,mins,save]);wrap.appendChild(card);
-    var rewards=el('div','card'); rewards.appendChild(el('div','name','Guild quest rewards'));
-    (Array.isArray(model.rows)?model.rows:[]).forEach(function(q){
-      var id=String(q.id||'');if(!/^[a-z0-9_.-]+$/i.test(id))return;
-      var gold=document.createElement('input'); gold.type='number';gold.min=String(q.min||0);
-      if(Number.isFinite(q.max))gold.max=String(q.max);
-      gold.step='1';gold.value=String(q.gold);
-      gold.setAttribute('aria-label',String(q.name)+' gold');
-      var mode=document.createElement('select');mode.setAttribute('aria-label',String(q.name)+' reward scope');
-      [['new','New takers only'],['live','Everyone, live']].forEach(function(entry){
-        var option=el('option','',entry[1]);option.value=entry[0];mode.appendChild(option);
-      });
-      mode.value=q.mode==='live'?'live':'new';
-      var commit=officeButton('Save',function(){
-        var n=Number(gold.value);
-        if(gold.value===''||!Number.isSafeInteger(n)||n<Number(q.min||0)||(Number.isFinite(q.max)&&n>q.max)){
-          S.status='Enter a whole reward within the allowed range.';S.statusKind='no';drawFoot();return '';
-        }
-        return '/questsettings pay '+id+' '+n+' '+mode.value;
-      });
-      officeRow(rewards,String(q.name||id),'',[gold,mode,commit]);
-    });
-    wrap.appendChild(rewards);
-  }
 
   function stopClocks() {
     if(questRefreshTimer)clearInterval(questRefreshTimer);questRefreshTimer=0;
@@ -172,17 +137,21 @@
   K.share({mark: mark, showOnMap: showOnMap, marked: marked, markButton: markButton});
   K.page({
     name: 'quests', views: {'from:quests': questsView},
-    tools: {quests: function (wrap, o) { questSettings(wrap,o.quests); }},
     drawnFrom: function (t) { return t.source === 'quests' ? {data: [S.character && S.character.activeQuests, marks]} : null; },
     left: stopClocks,
     chosen: function (t) { if (t.source === 'quests') net('/myquests'); return false; },
-    // A mark goes with the work it was for.
+    // A mark goes with the work it was for, or on to the next step of a quest that has steps.
     character: function (now) {
       if (!now || !now.activeQuests) return;
-      var held = work().filter(function (r) { return r.active; }).map(function (r) { return r.quest; });
+      var held = work().filter(function (r) { return r.active; });
       marks.forEach(function (m) {
-        if (!m.quest || held.indexOf(m.quest) >= 0) return;
-        ['map', 'compass'].forEach(function (how) { if (m[how]) mark(m, how, false); });
+        if (!m.quest || held.some(function (r) { return r.quest === m.quest; })) return;
+        var next = held.filter(function (r) { return r.work && m.quest.indexOf(r.work) === 0 && r.cell && r.pos; })[0];
+        ['map', 'compass'].forEach(function (how) {
+          if (!m[how]) return;
+          mark(m, how, false);
+          if (next) mark(next, how, true);
+        });
       });
     },
     closed: function (wasShown) { stopClocks(); questQuery = ''; if (!wasShown) closeDestinationMap(); },

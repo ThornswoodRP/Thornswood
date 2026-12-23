@@ -129,6 +129,15 @@ w.activate(SMITH, BRENNA);
 w.run(500);
 yes('B1 the panel shows the line at 7 to the trader and 10 from it (' + JSON.stringify(iron()) + ')', iron().buy === 7 && iron().sell === 10);
 yes('B2 and that she carries 20 and can sell all 20, with nothing on the shelf', iron().carried === 20 && iron().maxSell === 20 && iron().stock === 0);
+{
+  const books = function () { return w.box().__thornswoodBooks; }, look = function () { w.activate(SMITH, BRENNA); w.run(500); return iron(); };
+  yes('B3 and that the price is off this hold\'s list', iron().from === 'hold');
+  books().setTraderPrices(SMITH_ROW.reference, 'windhelm', [{ name: 'Iron Ingot', buy: 3, sell: 30 }]);
+  const set = look();
+  yes('B4 a price staff put on this trader shows as theirs (' + JSON.stringify([set.buy, set.sell, set.from]) + ')', set.buy === 3 && set.sell === 30 && set.from === 'staff');
+  books().setTraderPrices(SMITH_ROW.reference, 'windhelm', [{ name: 'Iron Ingot', buy: null, sell: null }]);
+  yes('B5 and taking it off puts the list\'s back', look().buy === 7 && iron().from === 'hold');
+}
 
 // --------------------------------------------------------------- C. sell --
 let before = pack();

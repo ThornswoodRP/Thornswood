@@ -117,6 +117,9 @@
     "npc-server-startup.ts",
     "summons.ts",
     "custom-quests.ts",
+    "written-quests.ts",
+    "staff-guild.ts",
+    "staff-quests.ts",
     "thalmor-patrols.ts",
     "pets.ts"
   ]

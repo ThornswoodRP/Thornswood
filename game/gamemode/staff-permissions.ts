@@ -24,7 +24,7 @@
     '/unclaim':'claims','/heal':'progression','/hurt':'progression','/repairgear':'progression',
     '/setneeds':'progression','/cleareffects':'progression','/rankup':'progression','/setclass':'progression',
     '/setprofession':'progression','/resetprogression':'progression','/rename':'progression','/inspect':'online',
-    '/questsettings':'quests'
+    '/questsettings':'quests','/staffquests':'quests','/staffguild':'rules'
   };
   function own(o,k) { return !!o && Object.prototype.hasOwnProperty.call(o,k); }
   function object(o) { return !!o && typeof o==='object' && !Array.isArray(o); }

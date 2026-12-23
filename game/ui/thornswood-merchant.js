@@ -192,7 +192,7 @@
     var most = Number.isInteger(purse) && unit > 0 ? Math.min(maximum, Math.floor(purse / unit)) : maximum;
     return '<tr data-row-key="' + verb + ':' + esc(row.name) + '" data-find="' + esc(row.name.toLowerCase()) + '"' + (matches(row.name) ? '' : ' hidden') + '>' +
       '<td>' + esc(row.name) + left(selling ? row.packDays : row.shelfDays) +
-        (row.from ? '<div class="src">' + (row.from === 'hold' ? esc(holdName()) + ' list' : "other holds' average") + '</div>' : '') + '</td>' +
+        (row.from ? '<div class="src">' + (row.from === 'staff' ? 'set by staff' : row.from === 'hold' ? esc(holdName()) + ' list' : "other holds' average") + '</div>' : '') + '</td>' +
       '<td class="r nw">' + esc(gold(unit)) + '</td><td class="r">' + esc(selling ? row.carried : row.stock) + '</td>' +
       '<td><div class="row"><input class="in num cnt" id="' + id + '" type="number" min="1" max="' + maximum + '" step="1" value="1" aria-label="' +
         (selling ? 'Sell count for ' : 'Buy count for ') + esc(row.name) + '">' +

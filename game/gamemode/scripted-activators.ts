@@ -2967,6 +2967,10 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
       E on a driver or guild trader opens its authoritative panel.
       A press on anything else falls through, the same as before.
     */
+    // Somebody a staff-written quest sends people to, or the NPC staff are
+    // picking for one (written-quests.ts). The press goes on, unless it picked.
+    const written = globalThis.__thornswoodStaffQuests;
+    if (written && written.press(casterRefrId, refrId)) return false;
     const rides = globalThis.__thornswoodCarriages;
     if (rides && rides.activate && rides.activate(casterRefrId, refrId, baseDesc, function(line) {
       notify(casterRefrId, line);

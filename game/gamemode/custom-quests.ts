@@ -196,26 +196,52 @@
       return saved===undefined ? row.gold : saved;
     }
     function staffSettings() {
-      return {leaveSeconds:rules.leaveSeconds,rows:SCENE.filter(row=>row.kind==='kill').map(function(row){
+      return {leaveSeconds:rules.leaveSeconds,mode:rules.mode||'new',on:rules.closed!==true,rows:SCENE.filter(row=>row.kind==='kill').map(function(row){
         var rule=rules.pay[row.id], bounds=payBounds(row);
         return {id:row.id,name:row.name,gold:payFor(row,null),mode:rule&&rule.mode||'new',min:bounds[0],max:bounds[1]};
       })};
     }
-    function changeSettings(words) {
+    /*
+      WHAT STAFF TURNED OFF: one job, or every guild job there is (id ''). It
+      is offered to nobody new; whoever holds it finishes it as they took it.
+      Commissions and the staff's own quests ask here too.
+    */
+    function isOff(id) { return rules.closed===true || !!id && !!rules.off && rules.off[id]===true; }
+    function isJobOff(id) { return !!rules.off && rules.off[id]===true; }
+    /* Every job written in the game's files, for the staff page. */
+    function catalogue() {
+      return SCARCE.concat(SCENE).map(function(row){
+        var retrieval=retrievalByQuest[row.id];
+        var ref=row.merchantRef || retrieval && retrieval.merchant || LEGACY_OFFER_REF[row.id] || '';
+        return {id:row.id,name:row.name,kind:row.kind==='kill'?'kill':row.kind==='lesson'?'lesson':'bring',giver:ref,who:row.who||'Anybody',gate:row.gate,
+          text:row.check||(row.scarce?'Draw up to '+row.holds+', return '+row.ask+' and keep the rest.':''),count:row.count||row.ask||1,
+          gold:row.kind==='kill'?payFor(row,null):row.scarce?0:row.gold,hours:row.hours||0,off:isJobOff(row.id),
+          pay:row.kind==='kill'?{min:payBounds(row)[0],max:payBounds(row)[1]}:null};
+      });
+    }
+    function changeSettings(words,council) {
       if(!deps.writeQuestRules || rules.error)return {ok:false,why:'Quest settings storage is unavailable.'};
       var next=JSON.parse(JSON.stringify(rules));
       if(words[0]==='leave' && words.length===2 && /^\d+$/.test(words[1])) {
         var seconds=Number(words[1]);
         if(!Number.isSafeInteger(seconds)||seconds<0||seconds>604800)return {ok:false,why:'Choose a wait from 0 to 604800 seconds.'};
         next.leaveSeconds=seconds;
+      } else if(words[0]==='mode' && words.length===2 && ['new','live'].includes(words[1])) {
+        next.mode=words[1];
+      } else if(words[0]==='all' && words.length===2 && ['on','off'].includes(words[1])) {
+        if(words[1]==='off')next.closed=true; else delete next.closed;
+      } else if(words[0]==='job' && words.length===3 && /^[a-z0-9][a-z0-9-]{0,60}$/.test(words[1]) && ['on','off'].includes(words[2])) {
+        next.off=next.off||{};
+        if(words[2]==='off')next.off[words[1]]=true; else delete next.off[words[1]];
       } else if(words[0]==='pay' && words.length===4 && /^\d+$/.test(words[2]) && ['new','live'].includes(words[3])) {
         var row=byId[words[1]], gold=Number(words[2]);
         if(!row||row.kind!=='kill'||!validPay(row,gold))return {ok:false,why:'Choose a valid kill job and reward within its limits.'};
+        if(gold>1000 && council!==true)return {ok:false,why:'Only the Council sets a reward over 1,000 gold.'};
         if(next.revision===Number.MAX_SAFE_INTEGER)return {ok:false,why:'The quest settings revision is exhausted.'};
         var previous=next.pay[row.id]||{}, revision=++next.revision;
         next.pay[row.id]={gold:gold,mode:words[3],liveRevision:words[3]==='live'?revision:previous.liveRevision||0,
           liveGold:words[3]==='live'?gold:previous.liveGold===undefined?row.gold:previous.liveGold};
-      } else return {ok:false,why:'Use /questsettings leave <seconds> or /questsettings pay <quest-id> <gold> <new|live>.'};
+      } else return {ok:false,why:'Use /questsettings leave <seconds>, mode <new|live>, all <on|off>, job <quest-id> <on|off> or pay <quest-id> <gold> <new|live>.'};
       if(!deps.writeQuestRules(next))return {ok:false,why:'Quest settings could not be saved.'};
       rules=next;
       return {ok:true};
@@ -241,7 +267,7 @@
       var held=questsOf(actor), log=held&&held.log||{}, since=deps.now()-KEPT_MS;
       return Object.keys(log).filter(function(id){return own(byId,id) && log[id].at>since;}).map(function(id){
         return {source:'Guild',kind:'Guild work',title:byId[id].name,from:log[id].from,paid:log[id].gold,at:log[id].at,keptTo:log[id].at+KEPT_MS};
-      });
+      }).concat(deps.written?deps.written().finishedView(actor):[]);
     }
     function leaveWait(b,id) {
       var until=deps.now()+rules.leaveSeconds*1000;
@@ -480,7 +506,9 @@
         if(eligible)admission=function(){return admitted(original) && eligible() && admitted(finalSession);};
         if(!admitted(admission))return false;
         if (changes && changes.length && globalThis.__thornswoodPurse) globalThis.__thornswoodPurse.about(actor, 'Guild work', '');
-        return deps.commit(actor, b.expected, next, changes || [],admission,abandoned).ok === true;
+        var kept=deps.commit(actor, b.expected, next, changes || [],admission,abandoned).ok === true;
+        if(kept&&deps.held)deps.held(actor,next.open);
+        return kept;
       } catch (e) {
         note('could not write the quests of', actor + ', so nothing changed:', e);
         return false;
@@ -549,6 +577,7 @@
       var row = byId[id];
       if (!row) return { ok: false, why: 'unknown' };
       if(typeof deps.traderRole==='function' && !boundOffer(row))return {ok:false,why:'unbound'};
+      if (isOff(id)) return {ok:false,why:'retired'};
       if (!traderFor(row,opts && opts.traderRef)) return {ok:false,why:'role'};
       var b = held || questsOf(actor);
       if (!b) return { ok: false, why: 'unread' };
@@ -1000,7 +1029,14 @@
       if (!keep(actor, b, changes,eligible)) return { ok: false, why: 'unwritten' };
       return { ok: true, gold: row.scarce ? 0 : reward };
     }
+    // A party's kill counts for everybody in it who took the work and is near
+    // (Patrick, 21 Dec 2026): deps.nearKill names them, the killer first.
     function noteKill(killer, victim) {
+      var near=typeof deps.nearKill==='function' ? deps.nearKill(killer,victim) : [killer];
+      var credited=near.map(function(actor){return creditKill(actor,victim);});
+      return credited[0];
+    }
+    function creditKill(killer, victim) {
       var b = questsOf(killer);
       if (!b) return { ok: false, why: 'unread' };
       if(!kills)return {ok:false,why:'unbound'};
@@ -1084,6 +1120,9 @@
         var target=deps.locationOf(row.kind==='bakery'?row.oven:row.merchantRef);
         if(target)targets=[target];
       }
+      return nearestMark(actor,targets);
+    }
+    function nearestMark(actor,targets) {
       var here=deps.locationOfActor&&deps.locationOfActor(actor);
       if(here&&deps.entrancesOf) {
         var entrances=Object.create(null);
@@ -1105,8 +1144,9 @@
       return nearest;
     }
     function activeView(actor){
+      var written=deps.written?deps.written().activeView(actor):[];
       var held=questsOf(actor),others=othersOf(actor);
-      if(!held||!others)return [];
+      if(!held||!others)return written;
       var ids=Object.keys(held.open).concat(Object.keys(held.leftUntil||{}));
       if(held.sceneBudget&&held.sceneBudget.held)ids=ids.concat(Object.keys(held.sceneBudget.held));
       var seen={};
@@ -1124,15 +1164,20 @@
           waitUntil:isOpen?0:waitOf(held,others,id),token:token===null?'':'@'+token,
           position:marker&&marker.position,cell:marker&&marker.cell,map:marker&&marker.map,
           canLeave:isOpen&&(!(row.expanded||row.kind==='bakery')||token!==null)};
-      });
+      }).concat(written);
     }
     function abandonFromJournal(actor,id,token){
+      if(deps.written&&deps.written().has(id))return deps.written().abandon(actor,id);
       var held=questsOf(actor),row=byId[id];
       if(!held||!own(byId,id)||!row||deps.ready&&!deps.ready(actor))return {ok:false,why:'unavailable'};
       if(!current(actor,held.owner))return {ok:false,why:'identity'};
       return walkAway(actor,id,held,token);
     }
     function describe(actor,traderRef) {
+      var rows=ownWork(actor,traderRef).filter(function(offer){return offer.state==='open' || !isOff(offer.id);});
+      return deps.written ? rows.concat(deps.written().describe(actor,traderRef)) : rows;
+    }
+    function ownWork(actor,traderRef) {
       var held = questsOf(actor);
       if (!held) return [];
       // What the account's other characters hold or wait on (#4843).
@@ -1212,6 +1257,7 @@
       return current(actor,held.owner) ? offers : [];
     }
     function act(actor, verb, id, gem, traderRef, held, admission) {
+      if(deps.written&&deps.written().has(id))return deps.written().act(actor,verb,id,traderRef,admission);
       var row = byId[id];
       if (!row || !boundOffer(row)) return {ok:false,why:'unbound'};
       var origin=admission,current=captureAdmission(actor,traderRef);
@@ -1269,7 +1315,8 @@
       return noteContainer(actor, refrId, cell, held);
     }
     return {
-      staffSettings:staffSettings,changeSettings:changeSettings,activeView:activeView,finishedView:finishedView,abandonFromJournal:abandonFromJournal,leaveSeconds:function(){return rules.leaveSeconds;},
+      staffSettings:staffSettings,changeSettings:changeSettings,catalogue:catalogue,isOff:isOff,isJobOff:isJobOff,
+      markAt:function(actor,at){return nearestMark(actor,[at]);},activeView:activeView,finishedView:finishedView,abandonFromJournal:abandonFromJournal,leaveSeconds:function(){return rules.leaveSeconds;},
       lineup: lineup, offer: offer, bindPlace: bindPlace, walkAway: walkAway,
       turnIn: turnIn, noteKill: noteKill, noteContainer: noteContainer,
       mineRare: mineRare, dressMammoth:dressMammoth, isRareSeam: function (seam) { return !!RARE[seam && seam.name]; },
@@ -1284,6 +1331,7 @@
     reads as nothing open and nothing waiting.
   */
   var QUEST_PROPERTY = 'thornswoodQuests';
+  var NONE_WRITTEN = {has:function(){return false;},activeView:function(){return [];},finishedView:function(){return [];},describe:function(){return [];}};
   if (typeof mp !== 'undefined' && mp && typeof addItem === 'function') {
     try {
       try {
@@ -1396,7 +1444,10 @@
         var savedRules=JSON.parse(require('fs').readFileSync(questRulesFile,'utf8'));
         if(!savedRules || !Number.isSafeInteger(savedRules.revision)||savedRules.revision<0 ||
             !Number.isSafeInteger(savedRules.leaveSeconds)||savedRules.leaveSeconds<0||savedRules.leaveSeconds>604800 ||
-            !savedRules.pay||typeof savedRules.pay!=='object'||Array.isArray(savedRules.pay))throw Error('Invalid guild quest rules.');
+            !savedRules.pay||typeof savedRules.pay!=='object'||Array.isArray(savedRules.pay) ||
+            savedRules.mode!==undefined&&!['new','live'].includes(savedRules.mode) || savedRules.closed!==undefined&&savedRules.closed!==true ||
+            savedRules.off!==undefined&&(!savedRules.off||typeof savedRules.off!=='object'||Array.isArray(savedRules.off)||
+              !Object.keys(savedRules.off).every(function(id){return savedRules.off[id]===true;})))throw Error('Invalid guild quest rules.');
         Object.keys(savedRules.pay).forEach(function(id){
           var row=byId[id],rule=savedRules.pay[id],min=row&&row.expanded?10:0,max=row&&row.expanded?150:100000;
           if(!row||row.kind!=='kill'||!rule||!['new','live'].includes(rule.mode)||
@@ -1440,6 +1491,10 @@
         return candidates;
       }
       globalThis.__thornswoodQuests = createCustomQuests({
+        // The quests staff write (written-quests.ts): offered, held and marked beside these.
+        written:function(){return globalThis.__thornswoodWrittenQuests || NONE_WRITTEN;},
+        nearKill:function(killer,victim){var written=globalThis.__thornswoodWrittenQuests;return written?written.near(killer,victim):[killer];},
+        held:function(actor,open){var written=globalThis.__thornswoodWrittenQuests;if(written)written.noteHeld(actor,open,'guild');},
         questRules:questRules,locationOf:locationOf,locationOfActor:questLocation,entrancesOf:entrancesOf,mapLocation:(cell,pos)=>typeof globalThis.__thornswoodMapLocation==='function'?globalThis.__thornswoodMapLocation(cell,pos):null,
         writeQuestRules:function(next){try{if(!questRulesFile)return false;mp.writeFileWhole(questRulesFile,JSON.stringify(next));return true;}catch(error){log('Guild quest settings failed to save: '+error);return false;}},
         bakeryReady:!!bakeryRecipe && bakeryRecipe.out===bakeryOrder.product && bakeryRecipe.makes===1 &&
@@ -1574,9 +1629,9 @@
       if(globalThis.__thornswoodCommandTools)globalThis.__thornswoodCommandTools.register('quest-settings',{
         command:function(cmd,word,parts,pid,actor){
           if(word!=='/questsettings')return false;
-          var staff=globalThis.__thornswoodStaff,refused=staff.authorizeTool(cmd,pid,actor,'admin');
+          var staff=globalThis.__thornswoodStaff,refused=staff.authorizeTool(cmd,pid,actor,'staff'),policy=globalThis.__thornswoodStaffPermissions;
           if(refused){staff.tell(pid,refused);return true;}
-          var result=globalThis.__thornswoodQuests.changeSettings(parts.slice(1));
+          var result=globalThis.__thornswoodQuests.changeSettings(parts.slice(1),!!policy&&policy.council(pid));
           if(result.ok) {
             staff.record('settings',pid,staff.nameOf(actor),0,'',parts.slice(1).join(' '),0,{});
             var c=globalThis.__thornswoodCharacter;
@@ -1584,7 +1639,7 @@
           }
           staff.tell(pid,result.ok?'Guild quest settings saved.':result.why);
           return true;
-        },help:[{word:'/questsettings',role:'admin',syntax:'/questsettings leave <seconds> | pay <quest-id> <gold> <new|live>',
+        },help:[{word:'/questsettings',role:'staff',syntax:'/questsettings leave <seconds> | pay <quest-id> <gold> <new|live>',
           text:'Set the guild work abandon wait, or the reward for a kill job.'}]
       });
       if(longfinSources)globalThis.__thornswoodQuests.bindPlace('longfin',{cell:'3c:Skyrim.esm'});

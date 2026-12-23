@@ -221,6 +221,12 @@
 */
 mp.onReadBook = guard('onReadBook', function (actorId, bookBaseId) {
   const tomes = globalThis.__thornswoodTomes;
+  // A staff-written quest's "use an item" step.
+  const written = globalThis.__thornswoodWrittenQuests;
+  if (written) {
+    try { written.used(actorId, mp.getDescFromId(Number(bookBaseId) || 0)); }
+    catch (e) { log('a quest step could not read ' + Number(bookBaseId).toString(16) + ': ' + String(e)); }
+  }
   let r;
   try { r = tomes ? tomes.read(actorId, bookBaseId) : null; }
   catch (e) {

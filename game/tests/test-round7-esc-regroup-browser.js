@@ -70,14 +70,8 @@ const expression = C.readText + ';(' + (function (sources) {
   root.querySelector('select[aria-label="Weather for The Rift"]').value='snow';root.querySelector('input[aria-label="Weather minutes for The Rift"]').value='25';Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Set weather').click();root.querySelector('.menu-leave .primary').click();
   yes('hold weather save uses revision and real duration',lines.includes('/staffworld time weather 8 RiftHoldLocation snow 25'));
   Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Resume seasonal weather').click();root.querySelector('.menu-leave .primary').click();yes('weather reset uses current hold and revision',lines.includes('/staffworld time weather 8 RiftHoldLocation normal 0'));
-  menu.openTab('staff-economy');menu.setStaffWorld({profile:41,tab:'economy',allowed:true,server:'dev',merchants:[{name:'Merchant',reference:'abc',purse:124}],economy:[{hold:'rift',activity:[{kind:'sold',items:[{name:'Bread',count:42}]}]}]});
-  yes('economy renders actual measured activity',root.textContent.includes('Bread')&&root.textContent.includes('42'));Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Merchants').click();yes('merchant ledger displays actual purse',root.textContent.includes('124 gold'));
-  Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Inspect stock').click();yes('merchant inspection uses the actual authenticated ledger reference',lines.includes('/staffworld economy merchant ["abc",0]'));
-  menu.setStaffWorld({profile:41,tab:'economy',allowed:true,server:'dev',merchants:[{name:'Merchant',reference:'abc',purse:124}],merchant:{reference:'abc',purse:124,revision:5,pending:true,total:101,offset:0,stock:[{name:'Bread',desc:'10:Skyrim.esm',count:12}]}});
-  yes('merchant details show real stock and pending state',root.textContent.includes('Bread')&&root.textContent.includes('Pending'));Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='More').click();yes('merchant stock pagination is server bounded',lines.includes('/staffworld economy merchant ["abc",100]'));
-  menu.setStaffWorld({profile:41,tab:'economy',allowed:true,admin:true,server:'dev',merchants:[{name:'Merchant',reference:'abc',purse:124}],merchant:{reference:'abc',purse:124,revision:6,pending:false,canContribute:true,total:0,offset:0,stock:[]}});
-  root.querySelector('[aria-label="Contribution count"]').value='7';Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Contribute gold').click();root.querySelector('.menu-leave .primary').click();yes('contribution sends actual ledger revision, own funding amount and reference',lines.includes('/staffworld economy contribute ["abc",6,"fund",7,""]'));
-  root.querySelector('[aria-label="Contribution item"]').value='Iron Ingot';Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Contribute stock').click();root.querySelector('.menu-leave .primary').click();yes('restock sends exact item name and quantity',lines.includes('/staffworld economy contribute ["abc",6,"restock",7,"Iron Ingot"]'));
+  menu.openTab('staff-economy');menu.setStaffWorld({profile:41,tab:'economy',allowed:true,server:'dev',economy:[{hold:'rift',activity:[{kind:'sold',items:[{name:'Bread',count:42}]}]}]});
+  yes('economy renders actual measured activity',root.textContent.includes('Bread')&&root.textContent.includes('42'));
   menu.openTab('staff-patrols');menu.setStaffWorld({profile:41,tab:'patrols',allowed:true,admin:true,server:'dev',patrols:{editable:true,revision:2,activeRevision:1,activeCap:3,on:true,most:3,returnMinutes:45,leash:1536,tier:null,stage:'peace',stageMost:{},stages:[{id:'peace',name:'Peace'}],roads:[{id:'pale',name:'Pale road',on:true,active:true,points:3,members:2,returnMinutes:45,leash:1536}]}});
   yes('patrol view renders existing active counts and pending settings',root.textContent.includes('Saved for next gamemode reload')&&root.textContent.includes('Pale road'));
   root.querySelector('[aria-label="Roads at once, at most"]').value='2';Array.from(root.querySelectorAll('button')).find(b=>b.textContent==='Save patrol limits').click();root.querySelector('.menu-leave .primary').click();yes('patrol limits send staged configuration and revision',lines.some(line=>line.startsWith('/staffworld patrols save 2 ')&&line.includes('"most":2')));
@@ -228,17 +222,6 @@ const expression = C.readText + ';(' + (function (sources) {
   }
   click('[data-group=Staff]');
   if (root.querySelector('[data-section=Rules]')) click('[data-section=Rules]');
-  menu.setOffice({staff:true,quests:{leaveSeconds:7200,rows:[{id:'cook-01',name:'Tavern order',gold:20,mode:'new',min:0,max:1000}]}});
-  menu.openTab('staff-quests');
-  yes('quest settings appear in role-gated Staff Rules',!!root.querySelector('input[aria-label="Quest wait hours"]'));
-  var hour=root.querySelector('input[aria-label="Quest wait hours"]'),minute=root.querySelector('input[aria-label="Quest wait minutes"]');
-  hour.value='3';minute.value='25';
-  var saves=Array.from(root.querySelectorAll('.stop')).filter(function(x){return x.textContent==='Save';});
-  saves[0].click();
-  yes('quest leave duration sends exact seconds',lines.includes('/questsettings leave 12300'));
-  var reward=root.querySelector('input[aria-label="Tavern order gold"]'),mode=root.querySelector('select[aria-label="Tavern order reward scope"]');
-  reward.value='25';mode.value='live';saves[1].click();
-  yes('quest reward sends precise id, amount and scope',lines.includes('/questsettings pay cook-01 25 live'));
   menu.setData({at:10,tabs:[{key:'server-health',label:'Server health',ready:true,via:'health'}],health:{server:'dev',uptime:7200,rssMB:400,online:2,sample:{at:Date.now(),cpu:5,loop:{p50:4,p99:9,worst:40}},connections:[{name:'Bjorn',profile:43,ping:42,loss:3}]}});
   menu.openTab('server-health');
   yes('Council server health shows actual snapshot and transport values',root.textContent.includes('400 MB')&&root.textContent.includes('42 ms')&&root.textContent.includes('3% packet loss'));

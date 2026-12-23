@@ -96,7 +96,9 @@ are first stood up, once. See [Merchant's Guild](merchants-guild.md).
 A trader who goes broke is not paid the 250 again. A scene quest
 creates the gold written on it, each time it is finished, and that
 gold does not come out of the 250. The quests and the amounts are
-on [Custom quests](quests.md). Fees destroy it from a pack
+on [Custom quests](quests.md). A quest staff write creates its gold the
+same way. An admin can put new gold in a trader's purse, or take some out
+of the world, on the Merchant's Guild page; each is in the trade log. Fees destroy it from a pack
 and count it on the hold's ledger. A payout, when one exists, creates
 it back into a pack and subtracts the same count from that ledger. The
 coin was already in the world. A payout is not a second mint.

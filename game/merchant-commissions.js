@@ -367,6 +367,7 @@ function createCommissions(deps) {
   if(entry.baseId===baseId)return true;
   return typeof deps.baseDish==='function'&&deps.baseDish(entry.baseId)===baseId;
  }
+ function isOff(id) {return typeof deps.off==='function'&&deps.off(id)===true;}
  function view(actor,merchant) {
   const result=[];
   for(const row of rows.values()) {
@@ -376,6 +377,8 @@ function createCommissions(deps) {
      STATE.owner(state.pending.human)===STATE.owner(human)&&state.pending.previous.commissions&&
      state.pending.previous.commissions.held[key];
    const original=held||pending;
+   // Turned off by staff: offered to nobody new (Esc, Staff, Quests).
+   if(!original&&isOff(row.id))continue;
    const quote=original?{goods:original.goods||[{item:original.item,count:original.count,unit:original.unit}],gold:original.gold}:quoted(row);
    const requirement=original?{ok:true}:eligibility(actor,row),gate=requirement.ok===true,waiting=!!state.pending;
    const cooldown=last&&at-STATE.cooldownAt(last)<STATE.cooldownWait(last);
@@ -436,6 +439,7 @@ function createCommissions(deps) {
    return (!fresh||count<3)&&guards.current()&&guards.alive();
   }
   if(verb==='take') {
+   if(isOff(id))return {ok:false,why:'retired'};
    const requirement=eligibility(actor,row);
    if(requirement.ok!==true)return requirement;
    const quote=quoted(row);if(!quote||'@'+quote.argument!==argument)return {ok:false,why:'price'};

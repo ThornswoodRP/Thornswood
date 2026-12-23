@@ -81,6 +81,8 @@
     "reads": ["game/data/merchant-quests.json", "game/data/merchant-quest-activation.json"], "writes": ["game/data/npc-population.json", "game/gamemode-tables/NPC_POPULATION_DATA.json"],
     "writesOffChain": ["game/data/merchant-traders.json", "game/data/HUNTING-SPOTS.csv", "game/data/NPC-SPAWNS.csv",
                        "docs/NPC-POPULATION.md", "docs/systems/merchant-traders.md"] },
+  { "tool": "scripts/dev/Build-NpcNames.js", "data": null, "plugins": null,
+    "reads": ["game/data/npc-population.json"], "writes": ["game/gamemode-tables/NPC_NAMES.json"] },
   { "tool": "scripts/dev/Build-ResourceLocations.py", "data": "--data", "plugins": null,
     "reads": ["game/data/npc-population.json", "game/data/hunts.json", "game/data/waters.json", "game/gamemode-tables/FISH_BY_BASE.json", "game/gamemode-tables/GAME_BY_BASE.json"],
     "writes": ["game/data/resource-locations.json", "game/data/FISHING-SPOTS.csv", "game/data/HANGING-GAME-SPOTS.csv", "game/data/HUNTING-SPOTS.csv"] },

@@ -2718,6 +2718,11 @@
     if (alchemy && alchemy.ate) {
       try { alchemy.ate(actorId, Number(baseId) || 0); } catch (e) { hlog('the taste threw:', e); }
     }
+    // A staff-written quest's "use an item" step.
+    var written = g.__thornswoodWrittenQuests;
+    if (written) {
+      try { written.used(actorId, mp.getDescFromId(Number(baseId) || 0)); } catch (e) { hlog('the quest step threw:', e); }
+    }
   });
 
   /*

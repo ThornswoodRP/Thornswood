@@ -48,7 +48,8 @@ overlays into that one page:
 `thornswood-menu-kit.js` goes in first: the state, the colours, the buttons, rows
 and boxes every page uses, and at its top what a page file has to say about
 itself. `thornswood-menu-parts.js` is next: the tiles, tables, tags, bars and
-clocks a page is put together from. `thornswood-menu.js`, the frame (title, search, tabs, opening and
+clocks a page is put together from, and `thornswood-menu-choices.js` after it: the lists
+and search boxes a page picks from. `thornswood-menu.js`, the frame (title, search, tabs, opening and
 closing), goes in last. `thornswood-menu-tabs.js` lists the tabs, with the group
 and section each stands in. Each page between them is a file of its own:
 
@@ -71,7 +72,9 @@ and section each stands in. Each page between them is a file of its own:
 | `thornswood-menu-party.js` | People, Party |
 | `thornswood-menu-friends.js` | People, Friends |
 | `thornswood-menu-journal.js` | People, Journal: the pages, their tools, sharing and the map pin |
-| `thornswood-menu-quests.js` | People, Quests, the destination map, the compass mark, and staff's quest settings |
+| `thornswood-menu-quests.js` | People, Quests, the destination map and the compass mark |
+| `thornswood-menu-quest-editor.js` | Staff's Quests: every guild job, and the editor for the ones staff write |
+| `thornswood-menu-guild.js` | Staff's Merchant's Guild: the traders, their purses, wares and prices, and what guild work pays |
 | `thornswood-menu-events.js` | Events, and staff's page for them |
 | `thornswood-menu-letters.js` | The inbox's letters, to read again or delete |
 | `thornswood-menu-office.js` | Office: the offices this character holds |

@@ -175,6 +175,10 @@ link, and the old line goes.
   "no dont make it come out of the purse", "othwerwise the economy would
   have like 0 gold people only start with 40".
   [#6180](https://github.com/ThornswoodRP/Thornswood/issues/6180).
+- **A price staff set on a guild trader holds until the next price list. The
+  gold and goods staff add to a trader are made new and go in the trade log,
+  and a purse never refills by itself.** 21 Dec 2026,
+  [#9840](https://github.com/ThornswoodRP/Thornswood/issues/9840#issuecomment-7937887704).
 - **A business whose owner's account loses Business Owner is frozen until the
   role returns: the book, its members and its chat stay, but nobody sets or
   submits its prices and its lists in the holds' boxes stop counting in
@@ -581,6 +585,17 @@ link, and the old line goes.
   lore, and the undead it left in the open stay dead once killed.** 20 Dec
   2026, Patrick's answer on his report page,
   [#9575](https://github.com/ThornswoodRP/Thornswood/issues/9575#issuecomment-7892961256).
+- **Gamemasters and Loremasters write quests in the game, in our own Quests
+  tab, never the vanilla journal.** The steps are talk to, bring, go to, kill,
+  send to another NPC, use an item and wait a time, and a kill quest's gold is
+  made new. 21 Dec 2026,
+  [#9840](https://github.com/ThornswoodRP/Thornswood/issues/9840#issuecomment-7937887704).
+- **A quest whose rewards are worth over 1,000 gold, in gold or items, needs a
+  Council yes before it goes live.** 21 Dec 2026,
+  [#9840](https://github.com/ThornswoodRP/Thornswood/issues/9840#issuecomment-7937887704).
+- **A party's kill counts for everybody in the party who took the quest and is
+  near.** 21 Dec 2026,
+  [#9840](https://github.com/ThornswoodRP/Thornswood/issues/9840#issuecomment-7937887704).
 
 ## The site
 
