@@ -122,7 +122,10 @@ items.forEach(function (it) {
   else { wrong.push(""); }
 });
 wrong.forEach(function (w) { if (w) { console.log("      " + w); } });
-yes("every cut owned row in recipes.json carries book cut, as the build writes it (" + cutOwned + ")", cutOwned > 3000);
+// The cut file's own count, not a floor: what it cuts moves with every pick
+// (#9603 put recipes back, #9569 took mods out).
+yes("every cut owned row in recipes.json carries book cut, as the build writes it (" + cutOwned + ")",
+  cutOwned > 0 && cutOwned + cutRefused === (cutDoc.counts || {}).cut);
 yes("every cut row nobody owned is refused, as the build writes it (" + cutRefused + ")", cutRefused > 200);
 const rollRows = items.filter(function (it) { return ROLL[it.disposition]; }).length;
 yes("every embassy and thalmor row carries its roll (" + rolled + ")",
@@ -140,7 +143,7 @@ try { BLOCK = recSrc ? new Function("return " + recSrc.slice("var RECIPES_BY_ID 
 yes("the RECIPES_BY_ID block reads", !!BLOCK && Object.keys(BLOCK).length > 1500);
 const cutFiring = Object.keys(recipes.recipes).filter(function (k) { return recipes.recipes[k].book === "cut" && recipes.recipes[k].fires; });
 yes("every cut row the server is asked about is a row nobody makes in the block, with the build's sentence (" + cutFiring.length + ")",
-  !!BLOCK && cutFiring.length > 1000 && cutFiring.every(function (k) { return BLOCK[k] && BLOCK[k].nobody === CUT_SENTENCE && !BLOCK[k].half; }));
+  !!BLOCK && cutFiring.length > 0 && cutFiring.every(function (k) { return BLOCK[k] && BLOCK[k].nobody === CUT_SENTENCE && !BLOCK[k].half; }));
 yes("every rolled row carries its roll in the block",
   !!BLOCK && Object.keys(recipes.recipes).filter(function (k) { return recipes.recipes[k].roll; })
     .every(function (k) { return BLOCK[k] && BLOCK[k].roll === recipes.recipes[k].roll; }));
@@ -155,11 +158,13 @@ const NAMED = JSON.parse(read("records/recipe-owners.json"));
 const OWNER = NAMED.owner || {};
 const RANK = NAMED.rank || {};
 // Every smelt row a half owns, and the tanning rows that make leather, that
-// the cut file did not cut.
+// the cut file did not cut. Not the dwarven oil the Smith draws at the smelter
+// (#4675): it is stock off scrap and not an ingot, and test-4675-bone-meal-oil.js
+// holds it.
 const keptHere = Object.keys(recipes.recipes).filter(function (k) {
   const r = recipes.recipes[k];
   if (r.book === "cut") { return false; }
-  if (r.benchName === "CraftingSmelter") { return true; }
+  if (r.benchName === "CraftingSmelter") { return r.editorId !== "ThornswoodRecipeDwarvenOil"; }
   return r.benchName === "CraftingTanningRack" && (r.name === "Leather" || r.name === "Leather Strips");
 });
 yes("recipes.json keeps 13 of them: one smelt row per ingot and two leather rows (" + keptHere.length + ")", keptHere.length === 13);
@@ -192,7 +197,7 @@ yes("and refused in one place only", ps.split("$COLLAPSED_SMELT_EDITOR_IDS.Conta
 // ---- the poles and the trap (#1379), at the fisher page's ranks ----------
 const POLES = { "Crude pole": "ThornswoodRecipePoleCrude", "Fine pole": "ThornswoodRecipePoleFine",
                 "Master pole": "ThornswoodRecipePoleMaster", "Fish trap": "ThornswoodRecipeFishTrap" };
-const table = slice(fisher, "## The poles and the trap", "## How much");
+const table = slice(fisher, "## The poles and the trap", "## The trap waters");
 const pageRank = {};
 if (table) {
   table.split("\n").forEach(function (line) {
@@ -282,7 +287,8 @@ let STAFF = null;
 try { STAFF = spellSrc ? new Function("return " + spellSrc.slice("var STAFF_SPELLS = ".length).replace(/;$/, ""))() : null; } catch (e) { STAFF = null; }
 const staves = Object.keys(recipes.recipes).filter(function (k) {
   const r = recipes.recipes[k];
-  return r.owner === "Enchanter" && r.half === "Bladebinder";
+  // Not the staff enchanter, a crafting station the Bladebinder makes for a home (#9255).
+  return r.owner === "Enchanter" && r.half === "Bladebinder" && !/^ThornswoodRecipeFurniture/.test(r.editorId);
 });
 const kept = staves.filter(function (k) { return recipes.recipes[k].book !== "cut"; });
 yes("the Bladebinder keeps eighty staves out of 161 (" + kept.length + " of " + staves.length + ")", kept.length === 80 && staves.length === 161);

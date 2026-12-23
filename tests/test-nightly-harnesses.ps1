@@ -20,7 +20,10 @@
        left running is red. Each also says when it
        starts, with its clock, before the line it ends with (#8485). A
        lasting change at the checkout's root fails the share and keeps the
-       evidence;
+       evidence. A failure of one named in -Unjudged (#8873) is a warning,
+       not a failed harness: it still runs and the start log keeps its exit,
+       the run is green if nothing else failed, and a name that is no
+       harness is refused;
     3. a harness whose clock would not fit in what is left of the budget is
        not started, is named "not run, out of time", turns the share red,
        and the summary is still printed;
@@ -36,8 +39,8 @@
     6. harnesses.yml starts only by dispatch, reads the repository and
        nothing more, runs on GitHub's runner, and hands the names to -Only
        through the environment, never pasted into a script it runs;
-    7. -Throttle (#3114) runs that many side by side and no more, in less
-       time than one at a time, prints each as it ends; with -Share, past
+    7. -Throttle (#3114) runs that many side by side and no more, prints
+       each as it ends; with -Share, past
        the share only into free cores, so a full machine runs its share and
        still every one; a harness whose
        header says RUNS ALONE runs after the rest with nothing beside it;
@@ -45,7 +48,9 @@
        harness used, which its job object counted, children included; a
        harness tests\gate-excluded.txt names runs alone after the rest too,
        as only the gate's have run side by side, and nightly.yml runs its
-       shares side by side this way (#6088);
+       shares side by side this way (#6088). None of it is judged by how
+       fast the machine starts a stand-in (#9880): they wait for each other,
+       and how many ran at once is read off the order of the run's lines;
     8. -StartLog (#3114) adds a line of JSON as each harness starts, with
        its process id and start time, and as it ends, with its exit code and
        whether it said SKIP, for scripts\dev\Trace-Gate-Here.ps1 to read.
@@ -100,6 +105,31 @@ function Run([string]$root, [string[]]$more) {
     $out = Join-Path $work ('out-' + [Guid]::NewGuid().ToString('N'))
     $said = @(& pwsh -NoProfile -NonInteractive -File $script -Root $root -OutDir $out @more 2>&1 | ForEach-Object { "$_" })
     return @{ Code = $LASTEXITCODE; Said = ($said -join "`n") }
+}
+# How many ran at once, at most, by the run's own lines: "started" is printed
+# once a harness has started and "---" once it has ended, in the order they
+# happened, so no more were ever up than these lines have open. A pattern
+# names the harnesses counted; the rest are left out.
+function Most-AtOnce([string]$said, [string]$like = '.') {
+    $up = 0; $most = 0
+    foreach ($m in [regex]::Matches($said, '(?m)^(started|---) (\S+?),?  ?(?:on a|\()')) {
+        if ($m.Groups[2].Value -notmatch $like) { continue }
+        if ($m.Groups[1].Value -eq 'started') { $up++; $most = [Math]::Max($most, $up) } else { $up-- }
+    }
+    return $most
+}
+# True when nothing else was running as the named one started or before it
+# ended, by the same lines.
+function Ran-Alone([string]$said, [string]$name) {
+    $up = @{}; $ok = $false
+    foreach ($m in [regex]::Matches($said, '(?m)^(started|---) (\S+?),?  ?(?:on a|\()')) {
+        $n = $m.Groups[2].Value
+        if ($m.Groups[1].Value -eq '---') { $up.Remove($n); continue }
+        if ($up.ContainsKey($name)) { return $false }
+        if ($n -eq $name) { if ($up.Count) { return $false }; $ok = $true }
+        $up[$n] = $true
+    }
+    return $ok
 }
 function Ran([string]$said) {
     return @([regex]::Matches($said, '(?m)^--- (\S+)  \(') | ForEach-Object { $_.Groups[1].Value })
@@ -189,22 +219,26 @@ try {
     Yes "a share whose one harness passed but left a process running is red (exit $($r.Code))" ($r.Code -eq 1 -and $r.Said -match 'PASS  all it checks' -and $r.Said -match '(?m)^1 harness\(es\) failed: test-1-leaves\.js \(left node running\)\s*$')
 
     # ---- 3. the budget ----------------------------------------------------------
+    # The two that may not start ask for the whole budget, so any time at all
+    # spent on the first leaves too little; the first has 50 s to spare. It
+    # was a 10 s clock in 12 s, so a machine two seconds slow to start the
+    # first found no room for that one either (#9880).
     $c = Join-Path $work 'budget'
-    Put (Join-Path $c 'tests\test-1-first.js') "// NIGHTLY CLOCK: 10 seconds`nsetTimeout(() => { process.exitCode = 0; }, 3000);`n"
-    Put (Join-Path $c 'tests\test-2-second.js') "// NIGHTLY CLOCK: 10 seconds`nprocess.exitCode = 0;`n"
-    Put (Join-Path $c 'tests\test-3-third.js') "// NIGHTLY CLOCK: 10 seconds`nprocess.exitCode = 0;`n"
-    $r = Run $c @('-BudgetSeconds', '12')
-    Yes "with 12 s to run them in, the first (clock 10) runs and passes" ((@(Ran $r.Said) -join ',') -eq 'test-1-first.js')
-    Yes '  the next two, whose 10 s would not fit after it, are not started' ($r.Said -match '::error file=.*?test-2-second\.js::not run, out of time' -and $r.Said -match '::error file=.*?test-3-third\.js::not run, out of time')
-    Yes '  and are named in the summary, which is still printed' ($r.Said -match "(?m)^2 harness\(es\) not run, out of this share's 12 s; nightly\.yml needs another share: test-2-second\.js, test-3-third\.js\s*$" -and $r.Said -match '(?m)^slowest: test-1-first\.js ')
-    Yes "  so the share is red though nothing that ran failed (exit $($r.Code))" ($r.Code -eq 1 -and $r.Said -notmatch 'every harness passed')
+    Put (Join-Path $c 'tests\test-1-first.js') "// NIGHTLY CLOCK: 10 seconds`nprocess.exitCode = 0;`n"
+    Put (Join-Path $c 'tests\test-2-second.js') "// NIGHTLY CLOCK: 60 seconds`nprocess.exitCode = 0;`n"
+    Put (Join-Path $c 'tests\test-3-third.js') "// NIGHTLY CLOCK: 60 seconds`nprocess.exitCode = 0;`n"
     $r = Run $c @('-BudgetSeconds', '60')
-    Yes "with 60 s all three run and the share is green (exit $($r.Code))" ($r.Code -eq 0 -and (@(Ran $r.Said)).Count -eq 3)
+    Yes "with 60 s to run them in, the first (clock 10) runs and passes" ((@(Ran $r.Said) -join ',') -eq 'test-1-first.js')
+    Yes '  the next two, whose 60 s would not fit after it, are not started' ($r.Said -match '::error file=.*?test-2-second\.js::not run, out of time' -and $r.Said -match '::error file=.*?test-3-third\.js::not run, out of time')
+    Yes '  and are named in the summary, which is still printed' ($r.Said -match "(?m)^2 harness\(es\) not run, out of this share's 60 s; nightly\.yml needs another share: test-2-second\.js, test-3-third\.js\s*$" -and $r.Said -match '(?m)^slowest: test-1-first\.js ')
+    Yes "  so the share is red though nothing that ran failed (exit $($r.Code))" ($r.Code -eq 1 -and $r.Said -notmatch 'every harness passed')
+    $r = Run $c @('-BudgetSeconds', '600')
+    Yes "with 600 s all three run and the share is green (exit $($r.Code))" ($r.Code -eq 0 -and (@(Ran $r.Said)).Count -eq 3)
 
 
     # ---- 4. the workflow ------------------------------------------------------
     $y = [IO.File]::ReadAllText((Join-Path $repo '.github\workflows\nightly.yml'))
-    $calls = @([regex]::Matches($y, 'Nightly-Harnesses\.ps1 -Shard \$\{\{ matrix\.shard \}\} -Of \$\{\{ strategy\.job-total \}\} -BudgetSeconds (\d+)'))
+    $calls = @([regex]::Matches($y, 'Nightly-Harnesses\.ps1 -Shard \$\{\{ matrix\.shard \}\} -Of \$\{\{ strategy\.job-total \}\}(?: -Unjudged "\$env:UNJUDGED")? -BudgetSeconds (\d+)'))
     Yes 'nightly.yml runs Nightly-Harnesses.ps1 for the share its matrix names, once, -Of its matrix''s length (#4298)' ($calls.Count -eq 1)
     $job = [regex]::Match($y, '(?s)(?m)^  harnesses:\s*$(.*?)(?=^  [A-Za-z0-9_-]+:\s*$|\z)').Groups[1].Value
     Yes '  in a job of its own named for its share of the matrix''s length' ($job -match ('(?m)^    name: Test harnesses \(' + [regex]::Escape('${{ matrix.shard }} of ${{ strategy.job-total }}') + '\)\s*$'))
@@ -253,6 +287,19 @@ try {
     Yes "  a file that is not test-* cannot be named into a run (exit $($r.Code))" ($r.Code -eq 2 -and -not (Ran $r.Said).Count)
     $r = Run $b @('-Only', 'test-2-fail.ps1')
     Yes "  a named harness that fails turns the run red (exit $($r.Code))" ($r.Code -eq 1 -and $r.Said -match '(?m)^1 harness\(es\) failed: test-2-fail\.ps1\s*$')
+    # -Unjudged (#8873): a content check over a content build that is not
+    # of this checkout's inputs runs, and is traced, but its failure is not
+    # this run's; any other failure still is.
+    $sl = Join-Path $work 'unjudged-starts.jsonl'
+    $r = Run $b @('-Only', 'test-1-pass.js test-2-fail.ps1', '-Unjudged', 'test-2-fail.ps1', '-StartLog', $sl)
+    $ends = @(Get-Content -LiteralPath $sl | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.PSObject.Properties['end'] })
+    Yes "-Unjudged: a failure of one named is a warning, the run is green, and it says so (exit $($r.Code))" ($r.Code -eq 0 -and $r.Said -match "::warning file=[^\r\n]*?test-2-fail\.ps1::harness failed \(exit 1\) over a content build that is not of this checkout's inputs" -and
+        $r.Said -match "(?m)^1 content check\(s\) failed over a content build that is not of this checkout's inputs, not judged here: test-2-fail\.ps1\s*$" -and $r.Said -notmatch 'harness\(es\) failed' -and $r.Said -match 'every harness judged here passed')
+    Yes '  it still ran, and the start log keeps its exit for the trace' (@(Ran $r.Said) -contains 'test-2-fail.ps1' -and @($ends | Where-Object { $_.name -eq 'test-2-fail.ps1' -and $_.code -eq 1 }).Count -eq 1)
+    $r = Run $b @('-Only', 'test-1-pass.js test-2-fail.ps1', '-Unjudged', 'test-1-pass.js')
+    Yes "  a failure of one not named still turns the run red (exit $($r.Code))" ($r.Code -eq 1 -and $r.Said -match '(?m)^1 harness\(es\) failed: test-2-fail\.ps1\s*$' -and $r.Said -notmatch 'not judged here')
+    $r = Run $b @('-Only', 'test-1-pass.js', '-Unjudged', 'test-nope.js')
+    Yes "  a name that is no harness is refused and nothing runs (exit $($r.Code))" ($r.Code -eq 2 -and -not (Ran $r.Said).Count -and $r.Said -match '-Unjudged names no such harness here, so nothing was run: test-nope\.js')
 
 
     # ---- 6. the workflow that runs them on demand -----------------------------
@@ -278,14 +325,29 @@ try {
         ([IO.File]::ReadAllText($rootReport) -match 'harness share root audit'))
 
     # ---- 7. side by side (-Throttle, #3114) -------------------------------
-    # Each stand-in leaves a mark in marks\ while it runs and counts the
-    # others' marks at its end; the one that runs alone fails if it sees one.
+    # Each stand-in leaves a mark in marks\ while it runs. In a run that has
+    # to be side by side they wait for each other: none ends before as many
+    # marks as tests\meet.txt says are up at once, and whoever sees that
+    # says MET and leaves tests\met, so the ones that start later end at
+    # once. They used to live 1.5 s and count the marks at the end, which
+    # passed only on a machine that started three of them inside that
+    # (#9880). If the run never puts that many side by side, the first
+    # stand-in is ended by its own clock and the run is red.
     $d = Join-Path $work 'side'
     $mk = "const fs=require('fs'),path=require('path');const dir=path.join(__dirname,'..','marks');fs.mkdirSync(dir,{recursive:true});"
-    foreach ($n in 'a', 'b', 'c', 'd', 'e', 'f') {
-        Put (Join-Path $d "tests\test-$n.js") ($mk + "const me=path.join(dir,'$n');fs.writeFileSync(me,'');" +
-            "setTimeout(()=>{console.log('SAW '+(fs.readdirSync(dir).length-1));fs.unlinkSync(me);process.exitCode = 0;},1500);`n")
+    function Meets([string]$n) {
+        return "// NIGHTLY CLOCK: 100 seconds`n" + $mk + "const up=__dirname,me=path.join(dir,'$n'),met=path.join(up,'met');fs.writeFileSync(me,'');" +
+            "const want=Number(fs.readFileSync(path.join(up,'meet.txt'),'utf8'));" +
+            "const t=setInterval(()=>{const n=fs.readdirSync(dir).length;const over=fs.existsSync(met);if(!over&&n<want)return;" +
+            "if(!over){fs.writeFileSync(met,'');console.log('MET '+n);}clearInterval(t);fs.unlinkSync(me);process.exitCode=0;},20);`n"
     }
+    # How many are to meet in the next run: 1 is none but itself.
+    function Meet([string]$root, [int]$many) {
+        Put (Join-Path $root 'tests\meet.txt') "$many"
+        Remove-Item -LiteralPath (Join-Path $root 'tests/met') -Force -ErrorAction SilentlyContinue
+    }
+    function Met([string]$said) { return [int][regex]::Match($said, '(?m)^MET (\d+)').Groups[1].Value }
+    foreach ($n in 'a', 'b', 'c', 'd', 'e', 'f') { Put (Join-Path $d "tests\test-$n.js") (Meets $n) }
     Put (Join-Path $d 'tests\test-0-alone.js') ("// RUNS ALONE: a stand-in that fails when another runs beside it.`n" + $mk +
         "const n=fs.readdirSync(dir).length;setTimeout(()=>{const m=fs.readdirSync(dir).length;console.log('ALONE SAW '+(n+m));process.exitCode = n+m?1:0;},700);`n")
     Put (Join-Path $d 'tests\test-g-children.js') ("const {execFileSync}=require('child_process');" +
@@ -293,30 +355,31 @@ try {
     # The machine the throttle sees is a file here (-BusyFrom): idle first.
     $busy = Join-Path $work 'busy.txt'
     [IO.File]::WriteAllText($busy, '0')
+    Meet $d 3
     $r = Run $d @('-Throttle', '3', '-BusyFrom', $busy)
     $side = $r
     $ran = @(Ran $r.Said)
-    $saw = @([regex]::Matches($r.Said, '(?m)^SAW (\d+)') | ForEach-Object { [int]$_.Groups[1].Value })
-    $wall = [regex]::Match($r.Said, '(?m)^all of them, added up: (\d+)s, in (\d+)s')
+    $met = Met $r.Said; $most = Most-AtOnce $r.Said
     Yes ("-Throttle 3 runs every one and is green (exit $($r.Code), " + $ran.Count + ' ran)') ($r.Code -eq 0 -and $ran.Count -eq 8 -and $r.Said -match 'every harness passed')
-    Yes ('  side by side: some saw another running (' + ($saw -join ' ') + ')') (@($saw | Where-Object { $_ -gt 0 }).Count -ge 2)
-    Yes '  and never more than three at once' ($saw.Count -eq 6 -and -not @($saw | Where-Object { $_ -gt 2 }).Count)
-    Yes ('  in less time than one at a time (' + $wall.Groups[2].Value + ' s for ' + $wall.Groups[1].Value + ' s of harnesses)') ($wall.Success -and [int]$wall.Groups[2].Value -lt [int]$wall.Groups[1].Value)
-    Yes '  the one whose header says RUNS ALONE ran last, with nothing beside it' ($ran.Count -and $ran[-1] -eq 'test-0-alone.js' -and $r.Said -match '(?m)^ALONE SAW 0')
+    Yes "  side by side: three were up together, each waiting for the others (met $met)" ($met -eq 3)
+    Yes "  and never more than three at once ($most)" ($most -eq 3)
+    Yes '  the one whose header says RUNS ALONE ran last, with nothing beside it' ($ran.Count -and $ran[-1] -eq 'test-0-alone.js' -and (Ran-Alone $r.Said 'test-0-alone.js') -and $r.Said -match '(?m)^ALONE SAW 0')
     Yes '  and the summary says how many at a time and what the cores did' ($r.Said -match '(?m)^3 at a time; 1 run alone, after the rest' -and $r.Said -match "(?m)^the machine's \d+ cores while they ran: [0-9.]+% busy on average" -and
         $r.Said -match '(?m)^at once: [0-9.]+ on average, 3 at most; 3 always, up to 3 into free cores')
     # -Share 1 (#3114, after #3106's build on 22 Oct): on a machine with no
     # core free, one at a time, every one still run, and green; on an idle
     # one, more than one, up to -Throttle.
     [IO.File]::WriteAllText($busy, '100')
+    Meet $d 1
     $r = Run $d @('-Throttle', '3', '-Share', '1', '-BusyFrom', $busy)
-    $saw = @([regex]::Matches($r.Said, '(?m)^SAW (\d+)') | ForEach-Object { [int]$_.Groups[1].Value })
-    Yes ("  -Share 1 on a machine with no core free: one at a time, every one, and green (exit $($r.Code), saw " + ($saw -join ' ') + ')') ($r.Code -eq 0 -and (Ran $r.Said).Count -eq 8 -and $saw.Count -eq 6 -and -not @($saw | Where-Object { $_ -gt 0 }).Count -and
+    $most = Most-AtOnce $r.Said
+    Yes ("  -Share 1 on a machine with no core free: one at a time, every one, and green (exit $($r.Code), at most $most at once)") ($r.Code -eq 0 -and (Ran $r.Said).Count -eq 8 -and $most -eq 1 -and
         $r.Said -match '(?m)^at once: [0-9.]+ on average, 1 at most; 1 always, up to 3 into free cores')
     [IO.File]::WriteAllText($busy, '0')
+    Meet $d 3
     $r = Run $d @('-Throttle', '3', '-Share', '1', '-BusyFrom', $busy)
-    $saw = @([regex]::Matches($r.Said, '(?m)^SAW (\d+)') | ForEach-Object { [int]$_.Groups[1].Value })
-    Yes ("  and on an idle one, past its share into the free cores, never past -Throttle (saw " + ($saw -join ' ') + ')') ($r.Code -eq 0 -and $saw.Count -eq 6 -and @($saw | Where-Object { $_ -gt 0 }).Count -ge 2 -and -not @($saw | Where-Object { $_ -gt 2 }).Count)
+    $met = Met $r.Said; $most = Most-AtOnce $r.Said
+    Yes "  and on an idle one, past its share into the free cores, never past -Throttle (met $met, at most $most at once)" ($r.Code -eq 0 -and $met -eq 3 -and $most -eq 3)
     $r = Run $d @('-Throttle', '3', '-Share', '4')
     Yes "  a share past -Throttle is refused before anything runs (exit $($r.Code))" ($r.Code -eq 2 -and -not (Ran $r.Said).Count)
     if ($OnWindows) {
@@ -331,10 +394,8 @@ try {
     # another, so it runs as RUNS ALONE does, whether in tests\ or beside
     # its product.
     $x = Join-Path $work 'offgate'
-    foreach ($n in 'a', 'b', 'c') {
-        Put (Join-Path $x "tests\test-$n.js") ($mk + "const me=path.join(dir,'$n');fs.writeFileSync(me,'');" +
-            "setTimeout(()=>{console.log('SAW '+(fs.readdirSync(dir).length-1));fs.unlinkSync(me);process.exitCode = 0;},1500);`n")
-    }
+    foreach ($n in 'a', 'b', 'c') { Put (Join-Path $x "tests\test-$n.js") (Meets $n) }
+    Meet $x 3
     # Each off the gate leaves a mark too, and sorts first, so one at a
     # time from the start it would run beside the gate's.
     foreach ($p in 'tests\test-0-off.js', 'voice\tests\test-0-off.js') {
@@ -345,11 +406,12 @@ try {
     Put (Join-Path $x 'tests\gate-excluded.txt') "# name  reason`ntest-0-off.js  a stand-in off the gate`nvoice/tests/test-0-off.js  another, beside its product`n"
     $r = Run $x @('-Throttle', '3', '-BusyFrom', $busy)
     $ran = @(Ran $r.Said)
-    $saw = @([regex]::Matches($r.Said, '(?m)^SAW (\d+)') | ForEach-Object { [int]$_.Groups[1].Value })
+    $met = Met $r.Said
     $offSaw = @([regex]::Matches($r.Said, '(?m)^OFF SAW (\d+)') | ForEach-Object { [int]$_.Groups[1].Value })
     Yes ("  harnesses the gate leaves out run alone, after the rest, and green (exit $($r.Code), ran " + ($ran -join ', ') + ')') ($r.Code -eq 0 -and $ran.Count -eq 5 -and
-        ((@($ran | Select-Object -Last 2) | Sort-Object) -join ',') -eq 'test-0-off.js,voice/tests/test-0-off.js' -and $offSaw.Count -eq 2 -and -not @($offSaw | Where-Object { $_ -gt 0 }).Count)
-    Yes ('  while the gate''s still run side by side (saw ' + ($saw -join ' ') + ')') ($saw.Count -eq 3 -and @($saw | Where-Object { $_ -gt 0 }).Count -ge 2)
+        ((@($ran | Select-Object -Last 2) | Sort-Object) -join ',') -eq 'test-0-off.js,voice/tests/test-0-off.js' -and $offSaw.Count -eq 2 -and -not @($offSaw | Where-Object { $_ -gt 0 }).Count -and
+        (Ran-Alone $r.Said 'test-0-off.js') -and (Ran-Alone $r.Said 'voice/tests/test-0-off.js'))
+    Yes "  while the gate's still run side by side (met $met)" ($met -eq 3)
     Yes '  and the summary counts them with the ones that run alone' ($r.Said -match '(?m)^3 at a time; 2 run alone, after the rest')
     $yRun = [regex]::Match($y, "(?m)^\s+\.\\scripts\\dev\\Nightly-Harnesses\.ps1 -Shard .*$").Value
     Yes '  nightly.yml runs its shares side by side, a core each and up to six (#6088)' ($yRun -match ' -Throttle 6 ' -and $yRun -match ([regex]::Escape('-Share ([Math]::Min(6, [Environment]::ProcessorCount))')))

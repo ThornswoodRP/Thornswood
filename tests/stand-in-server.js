@@ -118,12 +118,17 @@ const ENGINE_METHODS = [
   'setNpcDifficultyTier', 'updateNpcMovement', 'stopNpcMovement', 'getNavmeshRecords', 'getNpcAIState',
   'getActorRuntimeIdentity', 'getActorLearnedSpells', 'getFactionReactions', 'serverNpcAttack', 'getLoadedFormCount',
   'setNpcPlacementExclusions', 'getLoadedNpcIds', 'getDescFromId', 'getIdFromDesc',
+  // ThornswoodRP/skymp#341 (Thornswood #8886): kept placements the server makes
+  // although Thornswood-Last.esp switches their record off.
+  'setServerMadeNpcPlacements',
   // ThornswoodRP/skymp#241 (Thornswood #7476): whose names each game is told.
   'setNamesKnownOnly', 'setKnownNames',
   // ThornswoodRP/skymp#242 (Thornswood #7312): a server NPC's weapon put away.
   'sheatheNpcWeapon',
   // ThornswoodRP/skymp#258 (Thornswood #5814): two packs set together or neither.
   'setInventoriesTogether',
+  // ThornswoodRP/skymp, the realm's game clock (Thornswood #9083, #9741).
+  'getRealmClock', 'setRealmClock',
   'encodeInventory', 'decodeInventory', 'callPapyrusFunction', 'registerPapyrusFunction', 'sendCustomPacket', 'setPacketHistoryRecording',
   'getPacketHistory', 'clearPacketHistory', 'requestPacketHistoryPlayback', 'findFormsByPropertyValue',
   'getPrometheusMetrics',
@@ -131,8 +136,38 @@ const ENGINE_METHODS = [
   // CraftingEditorApi.cpp): the Esc menu's damage and recipe tabs, and the dungeons.
   'getSpellDamageCatalog', 'setSpellDamageOverrides', 'getEquipmentBaseCatalog', 'setEquipmentBaseOverrides',
   'getCraftingEditorCatalog', 'setCraftingEditorOverrides', 'configureDungeonReward', 'setNpcCombatStats',
-  'getPersistenceCapabilities', 'beginPersistenceFence', 'pollPersistenceFence', 'cancelPersistenceFence'
+  'getPersistenceCapabilities', 'beginPersistenceFence', 'pollPersistenceFence', 'cancelPersistenceFence',
+  'beginObservation', 'renewObservation', 'endObservation', 'supportsDetachedObservation', 'isObservationActive'
 ];
+/*
+  The realm's game clock, as the engine keeps and answers it (GameClock.h
+  RealmClock, ScampServer.cpp GetRealmClock and SetRealmClock): the anchor set
+  last, all zeros at rate 1 until one is. get() answers with the time now and
+  the game's time at that moment, never the anchor, so realMs is not 0 on a
+  clock nobody set (#9741). now is the world's clock, ms since 1970.
+*/
+const MAX_ANCHOR_MS = 100000000000000;
+function realmClock(now) {
+  let anchor = { realMs: 0, gameMs: 0, rate: 1 };
+  return {
+    get: function () {
+      const real = now();
+      const game = anchor.realMs === 0 ? real : anchor.gameMs + Math.max(0, real - anchor.realMs) * anchor.rate;
+      return { realMs: real, gameMs: game, rate: anchor.rate };
+    },
+    set: function (realMs, gameMs, rate) {
+      if (arguments.length !== 3 || typeof realMs !== 'number' || typeof gameMs !== 'number' || typeof rate !== 'number') {
+        throw new Error('Realm clock requires real/game milliseconds and a rate');
+      }
+      const whole = Number.isInteger(realMs) && Number.isInteger(gameMs) && Number.isInteger(rate);
+      if (!whole || realMs < 0 || realMs > MAX_ANCHOR_MS || gameMs < 0 || gameMs > MAX_ANCHOR_MS || rate < 1 || rate > 60) {
+        throw new Error('Invalid realm clock numbers');
+      }
+      if (realMs === 0 && (gameMs !== 0 || rate !== 1)) { throw new Error('Invalid realm clock settings'); }
+      anchor = { realMs: realMs, gameMs: gameMs, rate: rate };
+    }
+  };
+}
 /* The built-in keys (PropertyBindingFactory.cpp). Everything else is custom.
    #6628 paired native API: ThornswoodRP/skymp#175, 17ca822f8747b75c384f26266aa3ebb3f9f92d9a:
    cpp/addon/property_bindings/IsGodModeBinding.cpp (strict boolean),
@@ -253,6 +288,7 @@ function world(opts) {
     constructor(...a) { if (a.length) { super(...a); } else { super(clock); } }
     static now() { return clock; }
   }
+  const gameClock = realmClock(function () { return clock; });
 
   const w = {
     dir: dir, SRC: SRC,
@@ -372,6 +408,7 @@ function world(opts) {
 
   /* The placed cast and the runtime identities, as WorldState keeps them. */
   let npcExcluded = new Set();
+  let npcServerMade = new Set();
   let runtimeIds = new Map(), nextRuntime = 1;
   function runtimeIdentity(id) { if (!runtimeIds.has(id)) { runtimeIds.set(id, nextRuntime++); } return runtimeIds.get(id); }
   let placedActorIds = null;
@@ -552,6 +589,7 @@ function world(opts) {
   let madeNeighbors = new Set();
   let online = [];               // actor ids, by user id order
   let users = new Map();         // actor -> user id
+  let observations = new Map(); // the native observation lease, per observing actor
   let nextUser = 0;
   let nextPlaced = 0xff100000;
   let waiting = [];              // lines on the voice service for /commands
@@ -678,7 +716,43 @@ function world(opts) {
       throw new Error('formId must be a uint32 integer');
     }
   }
+  // The native observation lease models authority and restoration in the
+  // stand-in. The camera rendering itself is exercised by the fork tests.
+  function canObserve(owner, target, detached) {
+    const a = store.get(owner), b = store.get(target);
+    const visible = b && b.thornswoodStaffVisible;
+    return owner !== target && target >= 0xff000000 && a && b &&
+      a.type === 'NPC_' && b.type === 'NPC_' && a.profileId > 0 && b.profileId > 0 &&
+      online.includes(owner) && online.includes(target) && !a.isDead && !b.isDead &&
+      !a.isDisabled && !b.isDisabled && !(visible && visible.invisible) &&
+      (detached || near(owner, target, 8192));
+  }
   const impl = {
+    supportsDetachedObservation: function () { return true; },
+    isObservationActive: function (owner) { return observations.has(owner); },
+    beginObservation: function (owner, target, detached = false) {
+      if (observations.has(owner) || observations.size >= 8 || !canObserve(owner, target, detached)) return false;
+      const actor = store.get(owner);
+      observations.set(owner, { target, detached, ownerLife: runtimeIdentity(owner), targetLife: runtimeIdentity(target),
+        cell: actor.worldOrCellDesc, pos: actor.pos.slice(), expires: clock + 3000, closing: false });
+      return true;
+    },
+    renewObservation: function (owner, target) {
+      const lease = observations.get(owner), actor = store.get(owner);
+      if (!lease || lease.closing || lease.expires <= clock || lease.target !== target ||
+          !canObserve(owner, target, lease.detached) || lease.ownerLife !== runtimeIdentity(owner) ||
+          lease.targetLife !== runtimeIdentity(target) || lease.cell !== actor.worldOrCellDesc ||
+          lease.pos.some(function (value, i) { return value !== actor.pos[i]; })) return false;
+      lease.expires = clock + 3000;
+      return true;
+    },
+    endObservation: function (owner) {
+      const lease = observations.get(owner);
+      if (!lease || lease.closing) return false;
+      if (lease.detached && online.includes(owner)) lease.closing = true;
+      else observations.delete(owner);
+      return true;
+    },
     get: function (id, k) {
       godModeFormId(id, k);
       id = id >>> 0;
@@ -836,6 +910,8 @@ function world(opts) {
     lookupEspmRecordById: function (id) { return lookupRecord(id >>> 0); },
     getServerSettings: function () { return JSON.parse(fs.readFileSync(path.join(dir, 'server-settings.json'), 'utf8')); },
     writeFileWhole: function (f, text) { fs.writeFileSync(f, text); },
+    getRealmClock: gameClock.get,
+    setRealmClock: gameClock.set,
     /*
       The placed cast (WorldState PrepareNpcLoad, LoadNpcBatch, GetLoadedNpcIds):
       every ACHR record a harness declared, by id, made into an actor the first
@@ -877,9 +953,27 @@ function world(opts) {
       ids.forEach(function (id) {
         const r = records.get(id >>> 0);
         if (!r || r.type !== 'ACHR') { throw new Error('An NPC exclusion must name an ACHR record'); }
+        if (npcServerMade.has(id >>> 0)) { throw new Error('A server-made NPC placement cannot be excluded'); }
       });
       npcExcluded = new Set(ids.map(function (id) { return id >>> 0; }));
       npcExcluded.forEach(function (id) { const row = store.get(id); if (row) { row.serverControlled = true; row.isDisabled = true; } });
+    },
+    // WorldState::SetServerMadeNpcPlacements (#8886): the whole list is checked
+    // before it replaces the last one; each id names a placed NPC from the
+    // plugins, not the human's own reference and not excluded. A stand-in holds
+    // only the records its harness declared, while the real server holds every
+    // plugin's, so an id it was never given is a placement outside this world
+    // and is taken; a declared record that is not a placed NPC is refused.
+    setServerMadeNpcPlacements: function (ids) {
+      if (!Array.isArray(ids)) { throw new Error('Server-made NPC placements must be an array'); }
+      if (ids.length > 20000) { throw new Error('Too many server-made NPC placements'); }
+      ids.forEach(function (id) {
+        if (!Number.isInteger(id) || id <= 0 || id >= 0xff000000 || id === 0x14) { throw new Error('A server-made NPC placement must name a placed NPC'); }
+        const r = records.get(id >>> 0);
+        if (r && r.type !== 'ACHR') { throw new Error('A server-made NPC placement must name a placed NPC'); }
+        if (npcExcluded.has(id >>> 0)) { throw new Error('An excluded NPC placement cannot be server-made'); }
+      });
+      npcServerMade = new Set(ids.map(function (id) { return id >>> 0; }));
     },
     setNpcServerControlled: function (id, on) {
       if (typeof on !== 'boolean') { throw new Error('controlled must be boolean'); }
@@ -1267,7 +1361,23 @@ function world(opts) {
   // --------------------------------------------------------- a process --
   let proc = null;
   let reloads = 0;
+  /*
+    The emote powers (#4577): lesser powers of Thornswood-Content.esp that
+    the gamemode puts on every character (EMOTE_POWERS in its character
+    block), so the engine's spell checks find them the way the server finds
+    them in the content plugin: SPEL records whose SPIT names a lesser power
+    (type 3 at offset 8, WAVE_POWER in scripts/mods/Add-ContentRecords.py).
+  */
+  function declareEmotePowers() {
+    const m = /\bvar EMOTE_POWERS = (\[[^\]]*\]);/.exec(fs.readFileSync(SRC, 'utf8'));
+    const list = m ? JSON.parse(m[1].replace(/'/g, '"')) : [];
+    const spit = [0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0].concat(new Array(24).fill(0));
+    list.forEach(function (desc) {
+      if (!records.has(w.idOf(desc) >>> 0)) { w.record(desc, 'SPEL', { fields: [{ type: 'SPIT', data: { bytes: spit } }] }); }
+    });
+  }
   function boot() {
+    declareEmotePowers();
     if (STARTS_NPCS && !castDeclared) {
       castDeclared = true;
       const own = opts.tables && opts.tables.NPC_POPULATION_DATA;
@@ -1410,6 +1520,7 @@ function world(opts) {
     for (const row of store.values()) { row.isOpen = false; delete row.valueAdds; }
     const was = online.slice();
     online = [];
+    observations.clear();
     boot();
     return { loaded: w.loaded(), wasOnline: was };
   };
@@ -1458,9 +1569,14 @@ function world(opts) {
     return true;
   };
   /* A person disconnects: what they held open closes, they leave onlinePlayers. */
+  w.observationRestored = function (owner) {
+    const lease = observations.get(owner);
+    if (lease && lease.closing) observations.delete(owner);
+  };
   w.leave = function (actorId) {
     actorId = actorId >>> 0;
     online = online.filter(function (a) { return a !== actorId; });
+    observations.delete(actorId);
     for (const [ref, who] of occupant) {
       if (who === actorId) { occupant.delete(ref); const r = store.get(ref); if (r) { r.isOpen = false; } }
     }
@@ -1962,6 +2078,12 @@ function checks() {
         // world whose start failed has checked a closed server. Says why (#8124).
         const npcs = w.logged(/NPC server runtime failed to start/);
         c.yes('Y the NPCs started' + (npcs.length ? ': ' + npcs[0] : ''), npcs.length === 0);
+        // Guild work, kill jobs and their staff commands are custom-quests.ts,
+        // which says so and goes without when its start throws: two help
+        // entries for one command and role stopped it on every server from
+        // #9328 on, and no check here saw it.
+        const quests = w.logged(/custom quests failed to start/);
+        c.yes('Y guild work started' + (quests.length ? ': ' + quests[0] : ''), quests.length === 0);
         // Every scenario's last check (#4522): nothing asked the server for a method it does not have.
         const names = Object.keys(w.missing);
         c.yes('Z the gamemode asked the server for no method the engine does not have (' +
@@ -1976,4 +2098,4 @@ function checks() {
   return c;
 }
 
-module.exports = { world: world, checks: checks, npcCatalogue: npcCatalogue, ENGINE_METHODS: ENGINE_METHODS, BUILT_IN: BUILT_IN, REPO_DIR: REPO_DIR };
+module.exports = { world: world, checks: checks, npcCatalogue: npcCatalogue, realmClock: realmClock, ENGINE_METHODS: ENGINE_METHODS, BUILT_IN: BUILT_IN, REPO_DIR: REPO_DIR };

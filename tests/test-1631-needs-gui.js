@@ -36,24 +36,7 @@ const read = function () {
   return fs.readFileSync(path.join.apply(path, [ROOT].concat([].slice.call(arguments))), 'utf8').split(CR).join('');
 };
 const gm = require('./gamemode-tables.js').joined(read('game', 'gamemode.js'));
-/*
-  One topic of the help panel (#1633), as a fresh install reads it: /help's
-  topics moved out of the gamemode into game/ui/thornswood-help.js, each a
-  list of paragraphs made from the key names.
-*/
-function helpTopic(id) {
-  const page = fs.readFileSync(path.join(ROOT, 'game', 'ui', 'thornswood-help.js'), 'utf8')
-    .split(String.fromCharCode(13)).join('');
-  const a = page.indexOf('  var TOPICS = [');
-  const b = a < 0 ? -1 : page.indexOf('\n  ];\n', a);
-  const k = /var keys = (\{[\s\S]*?\});/.exec(page);
-  if (a < 0 || b < 0 || !k) { return ''; }
-  try {
-    const topics = new Function('return ' + page.slice(page.indexOf('[', a), b + 4))();
-    const t = topics.filter(function (x) { return x.id === id; })[0];
-    return t ? t.text(new Function('return ' + k[1])()).join(' ') : '';
-  } catch (e) { return ''; }
-}
+const helpTopic = require('./fixtures/help-topics.js');
 const skills = read('game', 'ui', 'thornswood-skills.js');
 const emotes = read('game', 'plugins', 'thornswood-emotes.js');
 
@@ -132,9 +115,8 @@ const GONE = ['/eat', '/drink', '/bard'];
 
   // The help is a panel since #1633: its Living topic, as a fresh install reads it.
   const text = helpTopic('living');
-  yes('A5 the help panel\'s Living names the Body page on K, Sit on the emote wheel, the instruments and Sing',
-      /Body page on K/.test(text) && /Sit on the emote wheel/.test(text) &&
-      /lute, flute or drum/.test(text) && /Sing/.test(text));
+  yes('A5 the help panel\'s Living says where the needs are, and names the emote wheel and the key that stands you up',
+      /Hunger, thirst, rest, warmth: Esc, You, Body, Needs/.test(text) && /G opens the emote wheel/.test(text) && /N stands you up/.test(text));
   yes('A5 and names no word to type but /needs, for the bars as text (#2267)',
       text.length > 0 && (text.match(/\/[a-z]*/g) || []).every(function (w) { return w === '/needs'; }));
 
@@ -154,20 +136,15 @@ const GONE = ['/eat', '/drink', '/bard'];
   yes('A7 no page the issue names tells anybody to type them' + (stale.length ? ' (' + stale.join(', ') + ')' : ''),
       stale.length === 0);
 
-  // #1743: the launcher's Settings page. The line under "Show the needs bars
-  // on screen", and what Settings logs when the bars are turned off, both
-  // said to type /needs, which the server no longer answers. Since #3126
-  // they are on Settings in the game: the note under the Shown and Hidden
-  // buttons, and the line the front says back when the bars go off.
+  // #1743: the launcher's Settings page said to type /needs where the bars are
+  // turned off, which the server no longer answered. They are on Settings in
+  // the game since #3126, and neither that row nor what the front says when it
+  // is pressed names anything to type.
   const front = read('game', 'plugins', 'thornswood-front.js');
   const settingsPage = read('game', 'ui', 'thornswood-settings.js');
-  const offLine = (/said = shown \? 'The needs bars are shown\.' : ('[^;]*);/.exec(front) || [])[1] || '';
-  const boxLine = (/'<p class="note">Hunger, Thirst, Rest and Temp\.[\s\S]*?<\/p>';/.exec(settingsPage) || [])[0] || '';
-  yes('A8 the Settings needs bars line, and the line said when they go off, are there',
-      offLine.length > 0 && boxLine.length > 0);
-  yes('A8 and the line under the buttons names /needs, the bars as text (#2267)', /\/needs in the chat/.test(boxLine));
-  yes('A8 and both send people to the Body page on the skills key, K unless it is moved',
-      /Body page on ' \+ keyName\(SKILLS_KEY\)/.test(offLine) && /Body page on ' \+\s*esc\(nameOf\([^\n]*SkillsKey[^\n]*: 37\)\)/.test(boxLine));
+  yes('A8 Settings has a row for the needs bars', /show\('Needs bars', 'set', 'NeedsBars '/.test(settingsPage));
+  yes('A8 and neither it nor the front tells anybody to type for them',
+      !/\/needs/.test(settingsPage) && !/needs bars are (off|hidden)[^'\n]*\//.test(front));
 }
 
 // ================================================ B. the bard, as it plays

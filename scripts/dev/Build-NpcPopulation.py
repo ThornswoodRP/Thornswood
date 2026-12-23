@@ -68,9 +68,21 @@ HABITATS = [('sewer', 'LocTypeSewer'), ('bandit-camp', 'LocTypeBanditCamp'),
             ('giant-camp', 'LocTypeGiantCamp'), ('farm', 'LocTypeFarm'),
             ('cave', 'LocTypeCave'), ('dungeon', 'LocTypeDungeon'),
             ('city', 'LocTypeCity'), ('city', 'LocTypeTown')]
-TIERS = {1: {'cap': 8, 'returnMinutes': 30}, 2: {'cap': 12, 'returnMinutes': 45},
-         3: {'cap': 16, 'returnMinutes': 60}, 4: {'cap': 20, 'returnMinutes': 90},
-         5: {'cap': 24, 'returnMinutes': 120}}
+# How long a trader's identity takes to return, whether the catalogue made
+# it a trader or the guild roster made a townsperson one (#9569).
+TRADER_RETURN_MINUTES = 360
+# A dungeon's encounter cap is the designer's Bleak Falls Barrow tables (10
+# Dec 2026), the template for every dungeon (Patrick, 13 Dec: "It's meant to be
+# a template for all the dungeons", and his answer A on capping enemies as the
+# tables say): at most 14 enemies at tier 1 (1 to 2 a chamber), 28 at tier 2 (2
+# to 4), 35 at tier 3 (3 to 5) and 42 at tier 4 (4 to 6). Tier 5 has no table and
+# takes the same step again ("Use a similar scaling"): 49, 5 to 7 a chamber. A
+# Skyrim room holds several chambers, so the cap is the place's (each copy's
+# its own) and assign_caps shares it over the rooms by how many enemies Skyrim
+# put in each. The cap only cuts: a place keeps no more than Skyrim placed.
+TIERS = {1: {'cap': 14, 'returnMinutes': 30}, 2: {'cap': 28, 'returnMinutes': 45},
+         3: {'cap': 35, 'returnMinutes': 60}, 4: {'cap': 42, 'returnMinutes': 90},
+         5: {'cap': 49, 'returnMinutes': 120}}
 # The dungeon tiers (#8100, Patrick's design of 6 Dec 2026): a place the table
 # names is the tier it is offered at, not the tier its inhabitants' levels
 # make it. Its own rooms are its lowest tier and each copy's rooms the copy's,
@@ -899,7 +911,7 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
         if not r['world'] and (r['cell'] or '').lower() in rooms:
             r['tier'] = r['dungeonTier'] = rooms[r['cell'].lower()]
         if r['role'] == 'trader':
-            minutes = 360
+            minutes = TRADER_RETURN_MINUTES
         elif r['habitat'] == 'giant-camp' or r['species'] == 'mammoth':
             minutes = 240
         elif r['habitat'] == 'bandit-camp':
@@ -943,6 +955,11 @@ def activate_guild(payload):
     result = copy.deepcopy(payload)
     policy = json.loads((HERE.parent.parent / 'game/data/merchant-roster.json').read_text(encoding='utf-8'))
     result['merchantHistory'] = apply_roster(result['npcs'], policy)
+    # A townsperson the roster names for a trade was catalogued as a cut
+    # person, so it returns as a trader does once it is one.
+    for row in result['npcs']:
+        if row['role'] == 'trader':
+            row['returnMinutes'] = TRADER_RETURN_MINUTES
     result['merchantRoster'] = {'version': 1, 'worldMode': 'alpha'}
     kept = [row for row in result['npcs'] if row['keep']]
     counts = collections.Counter(row['role'] for row in kept)

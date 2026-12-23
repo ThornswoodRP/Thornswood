@@ -24,8 +24,8 @@
 //   2. the station builder has the kind and the one site, in Druadach
 //      Redoubt Cave, anchored on the hagravens' own dressing there, under a
 //      placement id no other site uses
-//   3. the server answers a press of that base as the Forsworn's altar,
-//      and tells the client the base is the server's
+//   3. the server answers a press of that base as the Forsworn's altar
+//      (the client presses it once, #9022, so no list tells it so)
 //   4. once the stations are measured, the table places it or says why not
 //
 // Read only.
@@ -67,11 +67,8 @@ const dump = python(['-I', '-c', [
   '    f = {}',
   '    for t, b in c.subrecords(r.bytes()[24:]): f.setdefault(t.decode(), []).append(b.hex())',
   '    out.append({"fid": r.fid, "edid": r.editor_id(), "f": f})',
-  'own = [w for _, who, w in c.CONTENTS if who == "own" and w]',
-  'theirs = [w for _, who, w in c.CONTENTS if who == "bethesda"]',
-  'widest = c.DESCRIPTION_LEAD + ", ".join(own[:-1]) + ", and " + own[-1] + "." + c.DESCRIPTION_BETHESDA + "; ".join(theirs) + "."',
   'print(json.dumps({"acti": out, "unnamed": c.description_of(["ACTI ThornswoodActivatorHagravenAltar"])[1],',
-  '                  "widest": len(widest.encode("ascii")), "most": c.DESCRIPTION_MOST,',
+  '                  "widest": len(c.longest_description()), "most": c.DESCRIPTION_MOST,',
   '                  "altar": c.HAGRAVEN_ALTAR, "station": c.HAGRAVEN_ALTAR in c.STATION_BASES}))'
 ].join('\n'), path.join(REPO, 'scripts', 'mods', 'Add-ContentRecords.py')]);
 let C = null;
@@ -91,7 +88,7 @@ const ob = altar && altar.f.OBND ? Buffer.from(altar.f.OBND[0], 'hex') : null;
 const obnd = ob ? [0, 2, 4, 6, 8, 10].map(function (i) { return ob.readInt16LE(i); }) : [];
 yes('1 with the bounds Skyrim\'s own static of that mesh carries (STAT acb01, read on the box): ' + obnd.join(' '),
     obnd.join(',') === '-37,-15,-5,17,15,115');
-yes('1 a row of the plugin\'s description names it, and the widest description still fits (' + C.widest + ' of ' + C.most + ')',
+yes('1 the plugin\'s description has words for it, and the widest description still fits (' + C.widest + ' of ' + C.most + ')',
     C.unnamed.length === 0 && C.widest + 1 <= C.most);
 yes('1 the placements writer counts it a station, so a row of the table places it', C.station === true);
 
@@ -112,9 +109,9 @@ yes('2 an anchor must be placed, in the room, and the hagravens\' own dressing',
 
 // ------------------------------------------------- 3. the server's press
 const acts = read('game/gamemode/scripted-activators.ts');
-yes('3 the server answers the altar as the Forsworn\'s, and the client is told the base',
+yes('3 the server answers the altar as the Forsworn\'s',
     /'18033:Thornswood-Content\.esp': \{ title: 'The Hagraven Altar', tradition: 'forsworn' \}/.test(acts) &&
-    /for \(var altar in FACTION_ALTARS\) \{ add\(altar\); \}/.test(acts));
+    /else if \(FACTION_ALTARS\[baseDesc\]\)/.test(acts));
 const prog = read('game/gamemode/progression.ts');
 yes('3 the Forsworn are a tradition with their own list', /forsworn: \{\s*name: 'the Forsworn', leader: 'Forsworn Leader'/.test(prog));
 

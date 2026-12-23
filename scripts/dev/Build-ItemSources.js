@@ -19,7 +19,8 @@
 //
 // THE KINDS
 //
-//   crafted   made at a bench by a profession, or by anybody where no
+//   crafted   made at a bench by a profession, by a class where the recipe
+//             is a class's work (recipes.json classWork, #4675), or by anybody where no
 //             profession owns the recipe (smelting, tanning, jewellery
 //             today), and the cook's fine and burnt dishes and the tailor's
 //             hair dye, which the server makes in place of a recipe's output
@@ -156,8 +157,12 @@ function main() {
   const dungeonGoods = literalAfter('var GOODS = ', DUNGEON);
   const dungeonTomes = literalAfter('var TOMES = ', DUNGEON);
   const dungeonExclusive = literalAfter('var EXCLUSIVE = ', DUNGEON);
+  const dungeonUniques = literalAfter('var UNIQUES = ', DUNGEON);
   const tools = literalAfter('const TOOLS = ');
   const rareSeams = literalAfter('var RARE = ', QUESTS);
+  // A rare seam's flawless gem (#4674): the swing that rolls it gives it in
+  // place of the plain one, so the same work makes it.
+  const flawlessGems = literalAfter('var FLAWLESS = ', QUESTS);
   // Who works each scarce draw: its gate, as the trader offers it.
   const scarceWork = {};
   literalAfter('var SCARCE = ', QUESTS, { GEMS: literalAfter('var GEMS = ', QUESTS) }).forEach(function (row) {
@@ -255,7 +260,7 @@ function main() {
   const cutRecipes = {};
   const cutItems = {};
   cuts.items.forEach(function (c) {
-    if (recipes.recipes[c.id] || (recipes.unowned || {})[c.id] || (recipes.refused || {})[c.id]) {
+    if (recipes.recipes[c.id] || (recipes.unowned || {})[c.id] || (recipes.refused || {})[c.id] || (recipes.classWork || {})[c.id]) {
       // An embassy or thalmor recipe reference is the faction row itself.
       if (c.disposition === 'cut') { cutRecipes[c.id] = true; }
     } else {
@@ -297,6 +302,18 @@ function main() {
     if (!live(id, r)) { return; }
     note(r.out, r.name, r.type);
     add(r.out, { kind: 'crafted', by: 'anybody', rank: '', recipe: id });
+    (r.inputItems || []).forEach(function (it) { asked(it.item, it.name, it.type, id); });
+  });
+
+  // Recipes one class makes (recipes.json "classWork", #4675): the bone meal a
+  // Hunter grinds at the grain mill. Made at a bench, so crafted, by the class
+  // the row names at its rank, and what it asks for is asked like any input.
+  Object.keys(recipes.classWork || {}).sort().forEach(function (id) {
+    const r = recipes.classWork[id];
+    if (!live(id, r)) { return; }
+    note(r.out, r.name, r.type);
+    const cls = String(r.cls || '');
+    add(r.out, { kind: 'crafted', by: cls.charAt(0).toUpperCase() + cls.slice(1), rank: r.rank, recipe: id });
     (r.inputItems || []).forEach(function (it) { asked(it.item, it.name, it.type, id); });
   });
 
@@ -358,11 +375,31 @@ function main() {
       add(part.item, { kind: 'gathered', by: 'hunter', rank: h.rank || '', table: 'hunts.json', records: 1 });
     });
   });
+  // A Warrior's spoils: the scrap a Dwemer machine gives the Warrior who
+  // brings it down (WARRIOR_SPOILS in game/gamemode.js, #8415), at any rank.
+  const spoils = literalAfter('const WARRIOR_SPOILS = ');
+  if (!spoils.item || !Object.keys(spoils.byRace || {}).length) { die('game/gamemode.js WARRIOR_SPOILS names no item or no race'); }
+  note(spoils.item, spoils.name);
+  add(spoils.item, { kind: 'gathered', by: 'warrior', rank: '', table: 'game/gamemode.js WARRIOR_SPOILS, off a Dwemer machine a Warrior destroys' });
+  // A rack worked by hand (RACKS_BY_HAND in game/gamemode.js, #3141) that
+  // names its one item: the spider egg sacs, a Hunter's (#4649). A row that
+  // hands one item of a leveled list names no item here, and is left to the
+  // list.
+  const racks = literalAfter('var RACKS_BY_HAND = ');
+  Object.keys(racks).sort().forEach(function (ref) {
+    const r = racks[ref];
+    if (!r.produce) { return; }
+    note(r.produce, r.name);
+    add(r.produce, { kind: 'gathered', by: r.owner, rank: r.rank || '', table: 'game/gamemode.js RACKS_BY_HAND, the ' + r.from, records: 1 });
+  });
   Object.keys(ores.ores || {}).sort().forEach(function (ref) {
     const o = ores.ores[ref];
     note(o.ore, o.name);
     if (Object.prototype.hasOwnProperty.call(rareSeams, o.name)) {
       add(o.ore, { kind: 'quest', quest: rareSeams[o.name], by: 'miner', rank: o.rank || '', table: 'ores.json, the rare seams of the gamemode\'s custom quests', records: 1 });
+      if (Object.prototype.hasOwnProperty.call(flawlessGems, o.name)) {
+        add(flawlessGems[o.name], { kind: 'quest', quest: rareSeams[o.name], by: 'miner', rank: o.rank || '', table: 'ores.json, the flawless roll of the gamemode\'s custom quests', records: 1 });
+      }
     } else {
       add(o.ore, { kind: 'gathered', by: 'miner', rank: o.rank || '', table: 'ores.json', records: 1 });
     }
@@ -428,6 +465,11 @@ function main() {
   dungeonExclusive.forEach(function (x) {
     low(x.desc, x.name);
     add(x.desc, { kind: 'found', table: 'dungeon exclusive', tier: x.tier });
+  });
+  // One of a kind (#8114): made once, by its place's end chest at its tier.
+  dungeonUniques.forEach(function (x) {
+    low(x.desc, x.name);
+    add(x.desc, { kind: 'found', table: 'dungeon one of a kind', tier: x.tier });
   });
 
   // A new character: the first clothes (chargen.json), a starting class's tool
@@ -498,7 +540,7 @@ function main() {
     issue: 3145,
     about: 'Every item somebody can come to hold and every way it comes into the world. sources is the kinds, in this order; via is each source with where it was read; askedBy is every live recipe (by id), hair dye (hair-dye:<id>) or the water bottle (NEEDS.waterItems) that asks for it. An item with no sources is one something asks for and nothing hands out. Balance is what a thing takes to make or get plus its stats, never gold (Patrick, 22 Oct 2026, #3135).',
     kinds: {
-      crafted: 'made at a bench by a profession, by anybody where no profession owns the recipe, or made by the server in place of a recipe\'s output (fine and burnt dishes, hair dye)',
+      crafted: 'made at a bench by a profession, by a class where the recipe is a class\'s work (bone meal, the Hunter), by anybody where no profession owns the recipe, or made by the server in place of a recipe\'s output (fine and burnt dishes, hair dye)',
       race: 'a recipe only the named race may make',
       company: 'a Free Skyrim Trading Company ware (cut-items.json rieklingKept)',
       faction: 'a recipe only the embassy roll or the remnant roll may make',

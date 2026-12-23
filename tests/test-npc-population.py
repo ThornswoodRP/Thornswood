@@ -44,7 +44,8 @@ class SanctumPopulationTests(unittest.TestCase):
             enemy(0x1d219, 0x371de, "Draugr"),
             enemy(0x29600, 0x9b0e, "Bandit"), enemy(0x29602, 0x9b0e, "Bandit"),
             enemy(0x29613, 0x9b0d, "Bandit"),
-            *[enemy(ref, 0x371de, "Draugr Wight") for ref in [0x380b3, 0x380b5, 0x380b7, 0x380b8]],
+            # More wights than Skyrim puts there, so tier 1's cap of 14 cuts.
+            *[enemy(ref, 0x371de, "Draugr Wight") for ref in [0x380b3, 0x380b5, 0x380b7, 0x380b8] + list(range(0x380b9, 0x380c1))],
             enemy(0x38e5d, 0x371dd, "Draugr", keep=False),
             enemy(0x38e5f, 0x371dd, "Draugr"),
             enemy(0x9b0f9, 0x371dd, "Restless Draugr"),
@@ -54,12 +55,12 @@ class SanctumPopulationTests(unittest.TestCase):
         for fixtures in (rows, reordered):
             population.assign_caps(fixtures)
             kept = [row for row in fixtures if row["keep"]]
-            self.assertEqual(len(kept), 8)
+            self.assertEqual(len(kept), 14)
             # The reserved draugr stands in the Sanctum; the rooms share the
             # rest by size (#8628), so the Sanctum keeps one more beside it.
             self.assertIn(desc(0x38e5f), [row["ref"] for row in kept if row["cell"] == desc(0x371dd)])
             self.assertEqual({row["cell"] for row in kept}, {desc(n) for n in (0x9b0d, 0x9b0e, 0x371de, 0x371dd)})
-            self.assertEqual({row["cap"] for row in kept}, {8})
+            self.assertEqual({row["cap"] for row in kept}, {14})
 
 
 class KilkreathPopulationTests(unittest.TestCase):
@@ -86,16 +87,32 @@ class KilkreathPopulationTests(unittest.TestCase):
         rows += [wild(0x1071a4, 0x92c4, "fox")]
         return rows
 
-    def test_every_room_shares_the_tier_cap(self):
+    def test_tier_3_keeps_all_twenty_two(self):
+        # The designer's tables: at most 35 enemies at tier 3, so all of
+        # Kilkreath's 22 stand.
         for rows in (self.rows(), list(reversed(self.rows()))):
             self.population.assign_caps(rows)
+            kept = [row for row in rows if row["keep"] and row["role"] == "enemy"]
+            self.assertEqual(len(kept), 22)
+            self.assertEqual({row["cap"] for row in kept}, {35})
+
+    def test_every_room_shares_the_tier_cap(self):
+        # The same rooms at tier 1, whose cap of 14 cuts.
+        def tier_one():
+            rows = self.rows()
+            for row in rows:
+                row["tier"] = 1
+            return rows
+        for rows in (tier_one(), list(reversed(tier_one()))):
+            self.population.assign_caps(rows)
             kept = collections.Counter(row["cell"] for row in rows if row["keep"] and row["role"] == "enemy")
-            self.assertEqual(sum(kept.values()), 16)
-            # One each, then the other twelve by size: 6, 6, 4 and 2 more
-            # inhabitants share them as 4, 4, 3 and 1.
+            self.assertEqual(sum(kept.values()), 14)
+            # One each, then the other ten by size: 6, 6, 4 and 2 more
+            # inhabitants share them as 3.3, 3.3, 2.2 and 1.1, so 3, 3, 2 and
+            # 1, and the one left over to the first of the two largest parts.
             self.assertEqual(kept[desc(0x15255)], 5)
-            self.assertEqual(kept[desc(0x4624f)], 5)
-            self.assertEqual(kept[desc(0x27d1c)], 4)
+            self.assertEqual(kept[desc(0x4624f)], 4)
+            self.assertEqual(kept[desc(0x27d1c)], 3)
             self.assertEqual(kept[desc(0x356a3)], 2)
             refs = {row["ref"] for row in rows if row["keep"]}
             self.assertLessEqual({desc(ref) for ref in (0x9cbc0, 0x9cbc9, 0x29d87)}, refs)
@@ -133,22 +150,22 @@ class RedbellyPopulationTests(unittest.TestCase):
 class PublishedQuestPopulationTests(unittest.TestCase):
     def test_two_published_targets_in_one_room_share_the_dungeon_cap(self):
         population = load_module("quest_test_population", "Build-NpcPopulation.py")
-        location = "460a6:SkyrimSewers.esp"
-        target_room = "3678a:SkyrimSewers.esp"
-        targets = {"3e2b5:SkyrimSewers.esp", "3e2b6:SkyrimSewers.esp"}
+        location = "1914d:Skyrim.esm"
+        target_room = "152b1:Skyrim.esm"
+        targets = {"267b1:Skyrim.esm", "267b2:Skyrim.esm"}
         self.assertLessEqual(targets, population.published_target_kinds().keys())
         room_refs = [(target_room, ref) for ref in sorted(targets)]
-        room_refs += [(desc(i), desc(0x40000 + i)) for i in range(1, 8)]
+        room_refs += [(desc(i), desc(0x40000 + i)) for i in range(1, 20)]
         rows = [{"ref": ref, "cell": cell, "location": location, "keep": True,
-                 "habitat": "sewer", "role": "animal", "species": "mudcrab", "tier": 1}
+                 "habitat": "cave", "role": "enemy", "species": "skeleton", "tier": 1}
                 for cell, ref in room_refs]
         reordered = list(reversed(copy.deepcopy(rows)))
         for fixture in (rows, reordered):
             population.assign_caps(fixture, targets)
             kept = [row for row in fixture if row["keep"]]
             self.assertLessEqual(targets, {row["ref"] for row in kept})
-            self.assertEqual(len(kept), 8)
-            self.assertEqual(len({row["cell"] for row in kept}), 7)
+            self.assertEqual(len(kept), 14)
+            self.assertEqual(len({row["cell"] for row in kept}), 13)
         self.assertEqual({row["ref"] for row in rows if row["keep"]},
                          {row["ref"] for row in reordered if row["keep"]})
 
@@ -807,13 +824,15 @@ class PopulationTests(unittest.TestCase):
 
     def test_a_rooms_boss_is_kept_ahead_of_the_encounter_cap(self):
         # #8105: the cap cut by form id and took the Bandit Chief at Pinewatch.
+        # More than the cap, with the boss last by form id, so a cut by form id would take it.
+        count = self.population.TIERS[1]["cap"] + 4
         rows = [{"ref": desc(0x3000 + i), "keep": True, "reason": "", "habitat": "dungeon",
                  "role": "enemy", "species": "bandit", "tier": 1, "location": desc(0x10),
-                 "cell": desc(0x11), "boss": i == 11} for i in range(12)]
+                 "cell": desc(0x11), "boss": i == count - 1} for i in range(count)]
         self.population.assign_caps(rows)
         kept = [row for row in rows if row["keep"]]
         self.assertEqual(len(kept), self.population.TIERS[1]["cap"])
-        self.assertIn(desc(0x300b), {row["ref"] for row in kept})
+        self.assertIn(desc(0x3000 + count - 1), {row["ref"] for row in kept})
 
     def test_the_boss_mark_is_read_from_the_placed_actor(self):
         # Skyrim's Boss location ref type, the one the masters put on a boss.

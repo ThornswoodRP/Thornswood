@@ -85,7 +85,9 @@ earns another. What counts is everything that reaches other people: a typed
 line, a /me, /do, /w, /s or /ooc, and an emote from the wheel, all from one
 limit (#4466). Other slash lines, the commands and the game's own reports,
 are never counted. An emote is only a name on the wheel's list (`EMOTE_NAMES`
-in `headlines.js`), and a command refused because the queue is full is not
+in `headlines.js`), and a command refused because the queue is full, or
+because its connection already has its share of the queue waiting (20 of
+its 200, #4528), is not
 written to the chat log), `THORNSWOOD_TOKEN_PER_MINUTE`
 and `THORNSWOOD_SOCKETS_PER_MINUTE` (20 and 60 when unset: how many token
 requests and sockets one address gets a minute before it is answered 429;
@@ -176,9 +178,15 @@ listener who muted the speaker's voice. Nothing goes from a speaker staff
 silenced, or to or from a game page whose launcher holds the audio. Ten at
 once and one each 18 ms per profile; one to a socket that is behind is
 skipped. `/health` gives `voiceForward`: whether it is on and where the
-packets went. With it off a binary frame is read past, as before. Nothing
-sends one until the launcher does, so every service is left without it
-until then. `voice\tests\test-4665-voice-forward.js` covers it.
+packets went. With it off a binary frame is read past, as before. The
+launcher sends and plays them when the roster says so (#7887,
+`tests\test-7887-voice-forward.js`), and opens no connection of its own to
+anybody then. On a socket that writes slower than the microphone makes
+packets, the launcher keeps at most 200 ms of them waiting, and every
+message goes ahead of them (VoiceOutbox, `tests\test-7887-voice-outbox.js`).
+Turning it on for a server is its own step, so every service
+is left without it until then. `voice\tests\test-4665-voice-forward.js`
+covers the service.
 `THORNSWOOD_VOICE_AUTH`, which once let unproven joins in, is not read any
 more. `/health`
 reports

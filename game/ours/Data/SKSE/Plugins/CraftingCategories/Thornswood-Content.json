@@ -33,6 +33,14 @@
         "source": "skyui/icons_item_psychosteve.swf",
         "label": "weapon_arrow"
       }
+    },
+    "$TW_FURNITURE": {
+      "priority": 10,
+      "keywords": [ "ThornswoodCategoryFurniture" ],
+      "icon": {
+        "source": "skyui/icons_item_psychosteve.swf",
+        "label": "misc_ingot"
+      }
     }
   },
   "categories": {
@@ -117,15 +125,15 @@
         "ArmorMaterialMS02Forsworn"
       ]
     },
-    "$TW_Armour_Leather": {
+    "$TW_ArmourBase_Leather": {
       "section": "$TW_ARMOUR",
       "keywords": [ "ArmorMaterialLeather", "IAKMaterialLeather" ]
     },
-    "$TW_Armour_Iron": {
+    "$TW_ArmourBase_Iron": {
       "section": "$TW_ARMOUR",
       "keywords": [ "ArmorMaterialIron", "ArmorMaterialIronBanded", "IAKMaterialIron" ]
     },
-    "$TW_Armour_Steel": {
+    "$TW_ArmourBase_Steel": {
       "section": "$TW_ARMOUR",
       "keywords": [
         "ArmorMaterialSteel",
@@ -204,15 +212,15 @@
       "section": "$TW_ARMOUR",
       "keywords": [ "DLC2ArmorMaterialNordicHeavy", "DLC2ArmorMaterialNordicLight" ]
     },
-    "$TW_Armour_Dwarven": {
+    "$TW_ArmourBase_Dwarven": {
       "section": "$TW_ARMOUR",
       "keywords": [ "ArmorMaterialDwarven", "IAKMaterialDwarven" ]
     },
-    "$TW_Armour_Elven": {
+    "$TW_ArmourBase_Elven": {
       "section": "$TW_ARMOUR",
       "keywords": [ "ArmorMaterialElven", "ArmorMaterialElvenGilded", "IAKMaterialElven" ]
     },
-    "$TW_Armour_Orcish": {
+    "$TW_ArmourBase_Orcish": {
       "section": "$TW_ARMOUR",
       "keywords": [ "ArmorMaterialOrcish", "IAKMaterialOrcish" ]
     },
@@ -225,11 +233,11 @@
         "DLC1ArmorMaterialFalmerHardened"
       ]
     },
-    "$TW_Armour_Glass": {
+    "$TW_ArmourBase_Glass": {
       "section": "$TW_ARMOUR",
       "keywords": [ "ArmorMaterialGlass", "IAKMaterialGlass" ]
     },
-    "$TW_Armour_Ebony": {
+    "$TW_ArmourBase_Ebony": {
       "section": "$TW_ARMOUR",
       "keywords": [ "ArmorMaterialEbony", "IAKMaterialEbony" ]
     },
@@ -246,13 +254,73 @@
         "IAKMaterialDragonScale"
       ]
     },
-    "$TW_Armour_Daedric": {
+    "$TW_ArmourBase_Daedric": {
       "section": "$TW_ARMOUR",
       "keywords": [ "ArmorMaterialDaedric", "IAKMaterialDaedric" ]
     },
     "$TW_Armour_Aetherium": {
       "section": "$TW_ARMOUR",
       "keywords": [ "DLC1LD_CraftingMaterialAetherium" ]
+    },
+    "$TW_Furniture_Seating": {
+      "section": "$TW_FURNITURE",
+      "keywords": [ "ThornswoodCategorySeating" ]
+    },
+    "$TW_Furniture_TablesAndDesks": {
+      "section": "$TW_FURNITURE",
+      "keywords": [ "ThornswoodCategoryTablesAndDesks" ]
+    },
+    "$TW_Furniture_ShelvesAndCupboards": {
+      "section": "$TW_FURNITURE",
+      "keywords": [ "ThornswoodCategoryShelvesAndCupboards" ]
+    },
+    "$TW_Furniture_Beds": {
+      "section": "$TW_FURNITURE",
+      "keywords": [ "ThornswoodCategoryBeds" ]
+    },
+    "$TW_Furniture_ChestsAndContainers": {
+      "section": "$TW_FURNITURE",
+      "keywords": [ "ThornswoodCategoryChestsAndContainers" ]
+    },
+    "$TW_Furniture_SmallOddsAndEnds": {
+      "section": "$TW_FURNITURE",
+      "keywords": [ "ThornswoodCategorySmallOddsAndEnds" ]
+    },
+    "$TW_Furniture_Rugs": {
+      "section": "$TW_FURNITURE",
+      "keywords": [ "ThornswoodCategoryRugs" ]
+    },
+    "$TW_Furniture_CurtainsAndBanners": {
+      "section": "$TW_FURNITURE",
+      "keywords": [ "ThornswoodCategoryCurtainsAndBanners" ]
+    },
+    "$TW_Furniture_Bedrolls": {
+      "section": "$TW_FURNITURE",
+      "keywords": [ "ThornswoodCategoryBedrolls" ]
+    },
+    "$TW_Furniture_Lights": {
+      "section": "$TW_FURNITURE",
+      "keywords": [ "ThornswoodCategoryLights" ]
+    },
+    "$TW_Furniture_MetalPieces": {
+      "section": "$TW_FURNITURE",
+      "keywords": [ "ThornswoodCategoryMetalPieces" ]
+    },
+    "$TW_Furniture_StoneAndPillars": {
+      "section": "$TW_FURNITURE",
+      "keywords": [ "ThornswoodCategoryStoneAndPillars" ]
+    },
+    "$TW_Furniture_StatuesAndShrines": {
+      "section": "$TW_FURNITURE",
+      "keywords": [ "ThornswoodCategoryStatuesAndShrines" ]
+    },
+    "$TW_Furniture_LargeOddsAndEnds": {
+      "section": "$TW_FURNITURE",
+      "keywords": [ "ThornswoodCategoryLargeOddsAndEnds" ]
+    },
+    "$TW_Furniture_CraftingStations": {
+      "section": "$TW_FURNITURE",
+      "keywords": [ "ThornswoodCategoryCraftingStations" ]
     }
   }
 }
