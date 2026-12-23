@@ -189,7 +189,7 @@ function boot(reg, w, opts) {
     fees,
     block,
     'function isStaffHere(){return false;}function isCourtOf(){return false;}function isTradingCompany(){return true;}function save() { reg.funds = JSON.parse(JSON.stringify(funds)); ' +
-    'reg.notices = JSON.parse(JSON.stringify(notices)); reg.boards = JSON.parse(JSON.stringify(boards)); reg.boardFees = JSON.parse(JSON.stringify(boardFees)); reg.dropbox=JSON.parse(JSON.stringify(dropbox)); return true; }',
+    'reg.notices = JSON.parse(JSON.stringify(notices)); reg.boards = JSON.parse(JSON.stringify(boards)); reg.boardFees = JSON.parse(JSON.stringify(boardFees)); reg.dropbox=JSON.parse(JSON.stringify(dropbox)); reg.courtBook=JSON.parse(JSON.stringify(courtBook)); return true; }',
     'function refreshPanel() { }',
     // The line a changed owner hears (#6869), beside the letter's own pieces.
     (/  var BOARD_OWNER_CHANGED = [^\n]*\n/.exec(prop) || [''])[0],
@@ -211,7 +211,7 @@ function boot(reg, w, opts) {
   NAMES.forEach(function (n) { body.push(lifted[n]); });
   // A post takes out of the pack through packFirst (#4901): tests/fixtures/pack-first.js.
   body.push(PACK_FIRST.pieces(prop));
-  body.push('return { packTick: packTick, boards: boards, funds: function () { return funds; }, dropbox: function () { return dropbox; }, ' +
+  body.push('return { packTick: packTick, courts: function () { return courtBook; }, boards: boards, funds: function () { return funds; }, dropbox: function () { return dropbox; }, ' +
             'notices: function () { return notices; }, command: command, boardPanel: boardPanel, ' +
             'boardsView: boardsView, ' +
             'submitBoard: submitBoard, letterAddressees: letterAddressees, seed: BOARD_SEED };');
@@ -272,7 +272,8 @@ function total(w, s) {
   [ALICE, BOB, LYDIA, CYRUS, TWIN].forEach(function (p) { if (w.people[p.actor]) { n += w.gold(p); } });
   const f = s.funds();
   for (const k in f) { n += Number(f[k]) || 0; }
-  for(const box of Object.values(s.dropbox()))for(const row of box.items||[])if(row.baseId===GOLD)n+=row.count;
+  // A fee's share is the court's (#9846).
+  for (const court of Object.values(s.courts().holds)) { n += court.total; }
   return n;
 }
 

@@ -118,6 +118,7 @@ const JOB_FEE = num(/var JOB_FEE = (\d+);/);
 // by the company terms block, which every sandbox here is handed.
 const COMPANY = require('./fixtures/company-block').companyApi(gm);
 const PACK_FIRST = require('./fixtures/pack-first');
+const COURT_GOLD = require('./fixtures/court-gold');
 const HAUL_FROM = COMPANY.terms().haulCutFrom;
 const SALE_FROM = COMPANY.terms().saleCutFrom;
 yes('the job fee is 30, and the company\'s tenth and the sale\'s cuts both start at 10 gold',
@@ -236,7 +237,7 @@ function boot(reg, w, opts) {
     ledger,
     seeding,
     'function save() { reg.funds = JSON.parse(JSON.stringify(funds)); ' +
-    'reg.notices = JSON.parse(JSON.stringify(notices)); reg.dropbox = JSON.parse(JSON.stringify(dropbox)); reg.boards = JSON.parse(JSON.stringify(boards)); reg.saves = (reg.saves || 0) + 1; }',
+    'reg.notices = JSON.parse(JSON.stringify(notices)); reg.dropbox = JSON.parse(JSON.stringify(dropbox)); reg.courtBook = JSON.parse(JSON.stringify(courtBook)); reg.boards = JSON.parse(JSON.stringify(boards)); reg.saves = (reg.saves || 0) + 1; }',
     'function refreshPanel() { }',
     // The line a changed owner hears (#6869), beside the letter's own pieces.
     (/  var BOARD_OWNER_CHANGED = [^\n]*\n/.exec(prop) || [''])[0],
@@ -257,18 +258,18 @@ function boot(reg, w, opts) {
   NAMES.forEach(function (n) { body.push(lifted[n]); });
   // A post takes out of the pack through packFirst (#4901): tests/fixtures/pack-first.js.
   body.push(PACK_FIRST.pieces(prop));
-  body.push('return { packTick: packTick, boards: boards, dropbox: function () { return dropbox; }, funds: function () { return funds; }, notices: function () { return notices; }, ' +
+  body.push('return { packTick: packTick, boards: boards, courts: function () { return COURT_GOLD_HELD(courtBook); }, funds: function () { return funds; }, notices: function () { return notices; }, ' +
             'command: command, boardPanel: boardPanel, boardsView: boardsView, submitBoard: submitBoard, ' +
             'deposit: deposit, withdraw: withdraw, mayWithdraw: mayWithdraw, ' +
             'heldOn: heldOn, haulTenth: haulTenth, haulTick: function () { haulTick(); packTick(); }, saleCuts: saleCuts, inCompany: inCompany };');
-  const make = new Function('reg', 'mp', 'plog', 'loadPart', 'PASSAGES', 'g', 'isSteward', 'say', 'notify', body.join('\n'));
+  const make = new Function('reg', 'mp', 'plog', 'loadPart', 'PASSAGES', 'g', 'isSteward', 'say', 'notify', 'COURT_GOLD_HELD', body.join('\n'));
   const api = make(reg, w.mp, function () { },
                    function (key, fallback) {
                      return Object.prototype.hasOwnProperty.call(reg, key)
                        ? JSON.parse(JSON.stringify(reg[key])) : fallback;
                    },
                    PASSAGES, ctx, function (pid) { return (opts.stewards || []).indexOf(pid) !== -1; },
-                   ctx.say, ctx.notify);
+                   ctx.say, ctx.notify, COURT_GOLD.held);
   ctx.__thornswoodProperty = { saleCuts: api.saleCuts, inCompany: api.inCompany };
   api.ctx = ctx;
   api.told = {};
@@ -335,7 +336,7 @@ function total(w, s, who) {
   who.forEach(function (p) { if (w.people[p.actor]) { n += w.gold(p); } });
   const f = s.funds();
   for (const k in f) { n += Number(f[k]) || 0; }
-  for (const box of Object.values(s.dropbox())) for (const item of box.items || []) if (item.kind === 'board-fee') n += item.count;
+  for (const gold of Object.values(s.courts())) n += gold;
   return n;
 }
 
@@ -418,7 +419,7 @@ attempt('a haul, start to finish', function () {
   said = s.say(ALICE, '/haul 80 riften ' + CRATE);
   yes('H6 a haul goes up for 110, the 30 fee and the 80 pay in full',
       /That cost 110 gold: 30 for the board, and the 80 pay/.test(said) && w.gold(ALICE) === 90);
-  yes('H6 and the pay is on the ledger and the court receives 15', s.funds().whiterun === 80 && !s.funds().riften && s.dropbox().whiterun.items[0].count === 15);
+  yes('H6 and the pay is on the ledger and the court receives 15', s.funds().whiterun === 80 && !s.funds().riften && s.courts().whiterun === 15);
   const n = s.notices().whiterun[0];
   yes('H6 it is a job, a haul, with the pay and the destination', n.job === true && n.haul === true &&
       n.pay === 80 && n.dest === 'riften' && n.text === CRATE && !n.taken);
@@ -574,7 +575,7 @@ attempt('the tenth', function () {
     w.at(P, 'morthal', s);
     const said = s.say(P, '/haul done solitude 1');
     yes('K2 a pay of ' + r[0] + ': the hauler receives ' + r[2] + ' and the ledger keeps the tenth ' + r[1],
-        w.gold(H) === r[2] && s.funds().solitude === r[1] && s.dropbox().solitude.items[0].count === 15 &&
+        w.gold(H) === r[2] && s.funds().solitude === r[1] && s.courts().solitude === 15 &&
         (r[1] ? /company keeps/.test(said) : /Under 10 gold, the company keeps nothing/.test(said)));
   });
 });

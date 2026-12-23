@@ -222,6 +222,9 @@ const savedLine = saved.stalls[HERS].lines[0];
 yes('G1 a pack transaction saves the item and its price by plugin before restart',
     savedLine.entry.baseId === w.descOf(SALT) && savedLine.price.goods.base === w.descOf(INGOT));
 const kept = JSON.stringify(saved);
+// The Jarl of Whiterun has set a tax of 20% on stall sales (test-scenario-courts.js sets one on the page).
+w.writePrivate('courts.json', { version: 1, limits: { stalls: [0, 20], guild: [0, 10], building: [0, 50] },
+  holds: { whiterun: { titles: {}, thanes: [], ranks: {}, taxes: { stalls: 20 } } }, shifts: {} });
 const r = w.restart();
 yes('G1 the server restarts', r.loaded);
 // A restarted gamemode asks the inventory reservation again (#5908).
@@ -238,6 +241,21 @@ yes('G2 and it sells (' + v.said + ')', v.said === 'Bought Salt Pile.' && count(
 stall(ALICE, 'open ' + HERS);
 v = stall(ALICE, 'lay ' + encodeURIComponent(w.descOf(SALT)) + ' 0 1 gold 5');
 yes('G3 she lays out one more salt, at 5 gold (' + v.said + ')', lineOf(v, 'Salt Pile').words === '5 gold' && count(ALICE, SALT) === 1);
+
+stall(BOB, 'open ' + HERS);
+const court = function () { return P().courtMoney('whiterun'); };
+const hers0 = count(ALICE, GOLD), his0 = count(BOB, GOLD);
+yes('G4 goods given for goods paid no tax', court().week.tax === 0);
+heardAt = w.heard(ALICE).length;
+v = stall(BOB, 'buy ' + lineOf(v, 'Salt Pile').n + ' 1');
+w.run(2000);
+yes('G4 Bob pays the 5, she has 4 and the hold 1 (' + w.heardSince(ALICE, heardAt).join(' | ') + ')',
+    count(BOB, GOLD) === his0 - 5 && count(ALICE, GOLD) === hers0 + 4 && court().week.tax === 1 &&
+    w.heardSince(ALICE, heardAt).indexOf('Salt Pile sold for 5 gold. The hold takes 1 gold of tax.') >= 0);
+yes('G4 once, with nothing left to send (' + JSON.stringify(court().rows) + ')', court().waiting === 1 && /^Stall tax, /.test(court().rows[0].what) &&
+    book().taxOut.length === 0 && JSON.stringify(w.readPrivate('property.json').courtBook.receipts) === '{}');
+stall(ALICE, 'open ' + HERS);
+stall(ALICE, 'lay ' + encodeURIComponent(w.descOf(SALT)) + ' 0 1 gold 5');
 
 // --------------------------------------- H. a steward, staff, letting go --
 v = stall(BOB, 'end');

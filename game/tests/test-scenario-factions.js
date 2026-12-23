@@ -74,72 +74,86 @@ if (!w.loaded()) { t.done(w); }
 ALL.forEach(w.arrive);
 w.run(30000);
 
+let LAST = '';
 function last(a) { const h = w.heard(a); return h.length ? h[h.length - 1] : ''; }
 function say(a, line) { w.say(a, line); return last(a); }
-/* The J tab, as the server last wrote it into the social view. */
-function tab(a) { w.run(1000); return ((w.prop(a, 'thornswoodSocialView') || {}).group) || {}; }
-function bookIn(a, name) { return (tab(a).books || []).find(function (b) { return b.name === name; }) || null; }
+/* A button on the Office pages: what the server says to it, or '' when it says nothing. */
+function send(a, verb, id) {
+  const before = w.heard(a).length;
+  w.say(a, '/group-v1 ' + JSON.stringify([verb, id === null ? '' : 'book:' + id].concat(Array.prototype.slice.call(arguments, 3))));
+  return w.heardSince(a, before).join(' ');
+}
+function found(a, kind, name) {
+  const before = w.heard(a).length;
+  w.say(a, '/group-v1 ' + JSON.stringify(['found', kind, name]));
+  return w.heardSince(a, before).join(' ');
+}
+function near(a) { return a.toString(16); }
+/* The Office pages, as the server last wrote them. */
+function tab(a) { w.run(6000); return w.prop(a, 'thornswoodOfficeView') || {}; }
+function bookIn(a, name) { return (tab(a).rows || []).find(function (b) { return b.name === name; }) || null; }
 function stored() { return w.readPrivate('books.json'); }
 function storedBook(name) { const s = stored(); const list = Array.isArray(s) ? s : (s && s.books) || []; return list.find(function (b) { return b.name === name; }) || null; }
 
 // ---------------------------------------------------------- A. the tab --
-yes('A1 the tab is drawn for Ysolda, who holds Business Owner', tab(YSOLDA).show === true);
-yes('A1 and for Sam, who is staff', tab(SAM).show === true);
-yes('A2 and not at all for Vilkas (' + JSON.stringify(tab(VILKAS)) + ')', tab(VILKAS).show === false && !tab(VILKAS).books);
+yes('A1 Ysolda, who holds Business Owner, may start one', tab(YSOLDA).can.business === true && !tab(YSOLDA).can.faction);
+yes('A1 and Kodlak, who holds a Leader role, a faction', tab(KODLAK).can.faction === true && !tab(KODLAK).can.business);
+yes('A2 Vilkas may start nothing and has no group (' + JSON.stringify(tab(VILKAS)) + ')',
+    !tab(VILKAS).can.business && !tab(VILKAS).can.faction && tab(VILKAS).rows.length === 0);
 
 // ------------------------------------------------------------ B. founding --
-yes('B1 Vilkas cannot found a business (' + say(VILKAS, '/book new business Vilkas Arms') + ')',
-    last(VILKAS) === 'Your Discord account does not hold Business Owner.');
-yes('B2 Ysolda founds The Bee (' + say(YSOLDA, '/book new business The Bee') + ')', last(YSOLDA) === 'Founded The Bee.' && !!storedBook('The Bee'));
-yes('B2 and is refused a second (' + say(YSOLDA, '/book new business The Hive') + ')', last(YSOLDA) === 'This account already has a business.');
-yes('B3 Kodlak founds the Companions\' book (' + say(KODLAK, '/book new faction The Companions') + ')',
-    last(KODLAK) === 'Founded The Companions.' && (storedBook('The Companions') || {}).leader === 'Companions Leader');
-yes('B3 once (' + say(KODLAK, '/book new faction Jorrvaskr') + ')', last(KODLAK) === 'Your faction already has its book.');
-yes('B4 Ysolda holds no Leader role and cannot found a faction (' + say(YSOLDA, '/book new faction The Guild') + ')',
-    /your Discord account holds none\.$/.test(last(YSOLDA)));
+yes('B1 Vilkas cannot found a business (' + (LAST = found(VILKAS, 'business', 'Vilkas Arms')) + ')',
+    LAST === 'Your Discord account does not hold Business Owner.');
+yes('B2 Ysolda founds The Bee (' + (LAST = found(YSOLDA, 'business', 'The Bee')) + ')', LAST === 'Founded The Bee.' && !!storedBook('The Bee'));
+yes('B2 and is refused a second (' + (LAST = found(YSOLDA, 'business', 'The Hive')) + ')', LAST === 'This account already has a business.');
+yes('B3 Kodlak founds the Companions\' book (' + (LAST = found(KODLAK, 'faction', 'The Companions')) + ')',
+    LAST === 'Founded The Companions.' && (storedBook('The Companions') || {}).leader === 'Companions Leader');
+yes('B3 once (' + (LAST = found(KODLAK, 'faction', 'Jorrvaskr')) + ')', LAST === 'Your faction already has its book.');
+yes('B4 Ysolda holds no Leader role and cannot found a faction (' + (LAST = found(YSOLDA, 'faction', 'The Guild')) + ')',
+    /your Discord account holds none\.$/.test(LAST));
 
 // The tab's buttons send the book's id, not its name (game/ui/thornswood-journal.js).
 const BEE = storedBook('The Bee').id, COMP = storedBook('The Companions').id;
 
 // ------------------------------------------------------------ C. an invite --
-say(YSOLDA, '/book invite ' + BEE + ' Vilkas');
-yes('C1 Ysolda invites Vilkas (' + last(YSOLDA) + ')', last(YSOLDA) === 'You asked Vilkas. They have 45 seconds.');
+LAST = send(YSOLDA, 'invite', BEE, near(VILKAS));
+yes('C1 Ysolda invites Vilkas (' + LAST + ')', LAST === 'You asked Vilkas. They have 45 seconds.');
 const offer = JSON.stringify((w.prop(VILKAS, 'thornswoodSocialView') || {}).offer || (w.prop(VILKAS, 'thornswoodSocialView') || {}).prompt || {});
 yes('C1 it comes up on his P prompt, naming the book (' + offer.slice(0, 160) + ')', /the business The Bee/.test(offer));
 let heardAt = w.heard(YSOLDA).length;
 yes('C2 he accepts (' + say(VILKAS, '/yes') + ')', last(VILKAS) === 'You joined The Bee.' && w.heardSince(YSOLDA, heardAt).indexOf('Vilkas joined your book.') >= 0);
 const vb = bookIn(VILKAS, 'The Bee');
 yes('C2 now he sees the tab, with The Bee, as a Member (' + JSON.stringify(vb && vb.people) + ')',
-    tab(VILKAS).show === true && !!vb && (vb.people || []).some(function (p) { return p.name === 'Vilkas' && p.role === 'Member'; }));
-say(YSOLDA, '/book invite ' + BEE + ' Aela');
+    !!vb && (vb.people || []).some(function (p) { return p.name === 'Vilkas' && p.role === 'Member'; }));
+LAST = send(YSOLDA, 'invite', BEE, near(AELA));
 w.run(46000);
 const late = say(AELA, '/yes');
-yes('C3 an offer left past its 45 seconds has gone (' + late + ')', /has gone|Nobody has asked you anything/.test(late) && tab(AELA).show === false);
+yes('C3 an offer left past its 45 seconds has gone (' + late + ')', /has gone|Nobody has asked you anything/.test(late) && tab(AELA).rows.length === 0);
 
 // --------------------------------------------------------------- D. roles --
-yes('D1 as a Member, Vilkas cannot set a price (' + say(VILKAS, '/book price ' + BEE + ' | Honey | 5 | 8') + ')', last(VILKAS) === 'You cannot set prices in that book.');
-yes('D2 the owner lets Member set prices (' + say(YSOLDA, '/book role ' + BEE + ' perm | Member | Read Speak Prices') + ')', last(YSOLDA) === 'Set Member.');
-yes('D2 and he sets one (' + say(VILKAS, '/book price ' + BEE + ' | Honey | 5 | 8') + ')',
-    /^Set Honey in The Bee\./.test(last(VILKAS)) && JSON.stringify((storedBook('The Bee') || {}).prices) === JSON.stringify([{ name: 'Honey', buy: 5, sell: 8 }]));
-say(YSOLDA, '/book role ' + BEE + ' new | Keeper');
-say(YSOLDA, '/book role ' + BEE + ' rename | Keeper | Beekeeper');
-yes('D3 a new role, a rename, and Vilkas on it (' + say(YSOLDA, '/book member ' + BEE + ' role | Vilkas | Beekeeper') + ')',
-    last(YSOLDA) === 'Vilkas is Beekeeper.' && (storedBook('The Bee').members.find(function (m) { return m.name === 'Vilkas'; }) || {}).role === 'Beekeeper');
-yes('D4 the Beekeeper role holds nothing yet, so he cannot write in the chat (' + say(VILKAS, '/book say ' + BEE + ' hello') + ')',
-    last(VILKAS) === 'You cannot write in that book.');
-say(YSOLDA, '/book role ' + BEE + ' perm | Beekeeper | Read Speak Prices');
+yes('D1 as a Member, Vilkas cannot set a price (' + (LAST = send(VILKAS, 'price', BEE, 'Honey', '5', '8')) + ')', LAST === 'You cannot set prices in that book.');
+yes('D2 the owner lets Member set prices (' + (LAST = send(YSOLDA, 'perms', BEE, 'Member', ['Read', 'Speak', 'Prices'])) + ')', LAST === 'Set Member.');
+yes('D2 and he sets one (' + (LAST = send(VILKAS, 'price', BEE, 'Honey', '5', '8')) + ')',
+    /^Set Honey in The Bee\./.test(LAST) && JSON.stringify((storedBook('The Bee') || {}).prices) === JSON.stringify([{ name: 'Honey', buy: 5, sell: 8 }]));
+LAST = send(YSOLDA, 'newrole', BEE, 'Keeper');
+LAST = send(YSOLDA, 'renamerole', BEE, 'Keeper', 'Beekeeper');
+yes('D3 a new role, a rename, and Vilkas on it (' + (LAST = send(YSOLDA, 'role', BEE, 1002, 'Beekeeper')) + ')',
+    LAST === 'Vilkas is Beekeeper.' && (storedBook('The Bee').members.find(function (m) { return m.name === 'Vilkas'; }) || {}).role === 'Beekeeper');
+yes('D4 the Beekeeper role holds nothing yet, so he cannot write in the chat (' + (LAST = send(VILKAS, 'say', BEE, 'hello')) + ')',
+    LAST === 'You cannot write in that book.');
+LAST = send(YSOLDA, 'perms', BEE, 'Beekeeper', ['Read', 'Speak', 'Prices']);
 
 // ---------------------------------------------------------------- E. chat --
-yes('E1 a line in the book\'s chat (' + say(VILKAS, '/book say ' + BEE + ' Hives are full.') + ')', last(VILKAS) === 'Said in The Bee.');
+yes('E1 a line in the book\'s chat (' + (LAST = send(VILKAS, 'say', BEE, 'Hives are full.')) + ')', LAST === '[The Bee] Vilkas: Hives are full.');
 const chatY = (bookIn(YSOLDA, 'The Bee') || {}).chat || [];
 yes('E1 is drawn for everybody in the book (' + JSON.stringify(chatY).slice(0, 120) + ')',
     chatY.some(function (c) { return c.name === 'Vilkas' && c.text === 'Hives are full.'; }));
-say(VILKAS, '/book say ' + BEE + ' ' + 'b'.repeat(400));
+LAST = send(VILKAS, 'say', BEE, 'b'.repeat(400));
 yes('E2 a line over 300 characters is cut to 300',
     storedBook('The Bee').chat.some(function (c) { return c.text === 'b'.repeat(300); }));
 say(SAM, '/silence Vilkas 5 spamming the book');
-yes('E3 staff silence Vilkas, and the book takes no line from him (' + say(VILKAS, '/book say ' + BEE + ' one more') + ')',
-    /silenced/.test(last(VILKAS)) && !storedBook('The Bee').chat.some(function (c) { return c.text === 'one more'; }));
+yes('E3 staff silence Vilkas, and the book takes no line from him (' + (LAST = send(VILKAS, 'say', BEE, 'one more')) + ')',
+    /silenced/.test(LAST) && !storedBook('The Bee').chat.some(function (c) { return c.text === 'one more'; }));
 w.run(5 * 60 * 1000 + 1000);
 
 // E4 onward: /f and /b, the same lines typed in the chat box (R68).
@@ -170,7 +184,7 @@ yes('E10 a silenced person\'s /b reaches nobody (' + say(VILKAS, '/b still here'
 w.run(5 * 60 * 1000 + 1000);
 
 // --------------------------------------------- F. the faction's Leader role --
-say(KODLAK, '/book invite ' + COMP + ' Vilkas');
+LAST = send(KODLAK, 'invite', COMP, near(VILKAS));
 say(VILKAS, '/yes');
 w.writePrivate('allowed.json', allowed(1003));
 w.run(31000);
@@ -179,8 +193,8 @@ yes('F1 the role goes to Aela, and the first time she opens J she owns the book 
     !!aelaBook && (storedBook('The Companions') || {}).owner === 1003 &&
     aelaBook.people.some(function (p) { return p.name === 'Aela' && p.role === 'Owner'; }));
 yes('F1 and Kodlak stays a member', storedBook('The Companions').members.some(function (m) { return m.pid === 1001; }));
-yes('F2 staff cannot hand a faction\'s book on by hand (' + say(SAM, '/book give ' + COMP + ' Vilkas') + ')',
-    last(SAM) === 'This book moves with the Companions Leader role in Discord, not by hand.');
+yes('F2 staff cannot hand a faction\'s book on by hand (' + (LAST = send(SAM, 'hand', COMP, 1002)) + ')',
+    LAST === 'This book moves with the Companions Leader role in Discord, not by hand.');
 
 // ------------------------------------------------------------- G. restart --
 const kept = JSON.stringify(stored());
@@ -192,10 +206,10 @@ yes('G1 the books, the prices and the chat are as they were', JSON.stringify(sto
     ((bookIn(YSOLDA, 'The Bee') || {}).chat || []).some(function (c) { return c.text === 'Hives are full.'; }));
 
 // --------------------------------------------------- H. leaving, disbanding --
-yes('H1 Vilkas leaves The Bee (' + say(VILKAS, '/book leave ' + BEE) + ')', last(VILKAS) === 'You left The Bee.' && !bookIn(VILKAS, 'The Bee'));
-yes('H2 the owner cannot leave (' + say(YSOLDA, '/book leave ' + BEE) + ')', last(YSOLDA) === 'The owner disbands a book. A member can leave.');
-say(YSOLDA, '/book disband ' + BEE);
-yes('H3 Ysolda disbands The Bee (' + last(YSOLDA) + ')', !storedBook('The Bee') && !bookIn(YSOLDA, 'The Bee'));
+yes('H1 Vilkas leaves The Bee (' + (LAST = send(VILKAS, 'leave', BEE)) + ')', LAST === 'You left The Bee.' && !bookIn(VILKAS, 'The Bee'));
+yes('H2 the owner cannot leave (' + (LAST = send(YSOLDA, 'leave', BEE)) + ')', LAST === 'The owner disbands a book. A member can leave.');
+LAST = send(YSOLDA, 'disband', BEE);
+yes('H3 Ysolda disbands The Bee (' + LAST + ')', !storedBook('The Bee') && !bookIn(YSOLDA, 'The Bee'));
 
 // ------------------------------------------------------------- Z. clean --
 yes('Z no handler threw and nothing the engine would refuse was done (' + w.faults.slice(0, 3).join(' | ') + ')', w.faults.length === 0);

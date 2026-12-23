@@ -1700,11 +1700,16 @@
       var dx = myWhere.pos[0] - other.pos[0], dy = myWhere.pos[1] - other.pos[1], dz = myWhere.pos[2] - other.pos[2];
       return dx * dx + dy * dy + dz * dz;
     }
+    /* The town somebody is on guard shift for now, which everybody may see, or ''. */
+    function shiftOf(pid) {
+      var courts = g.__thornswoodCourts, hold = courts ? courts.onShift(pid) : '';
+      return hold ? g.__thornswoodProperty.HOLD_TOWN[hold] : '';
+    }
     var distanceOrder = visible.slice().sort(function (a, b) { return distance(a) - distance(b) || a - b; });
     var world = visible.concat(visible.indexOf(actorId) < 0 ? [actorId] : []).map(function (id) {
       var pid = profileOf(id);
       return { p: pid, name: pid === mine || s.friends[pid] ? (here[pid] || nameOfPerson(id)) : STRANGER,
-        me: pid === mine, nearest: distanceOrder.indexOf(id), muted: !!s.muted[pid], textOff: !!s.textOff[pid], nameOff: !!s.namesOff[pid], blocked: !!s.blocked[pid] };
+        me: pid === mine, shift: shiftOf(pid), nearest: distanceOrder.indexOf(id), muted: !!s.muted[pid], textOff: !!s.textOff[pid], nameOff: !!s.namesOff[pid], blocked: !!s.blocked[pid] };
     }).filter(function (entry) { return entry.p > 0; });
     var roles = g.__thornswoodCommandRoles;
     var staffOnline = null, staffAdmin = false, staffPermissions=null;
@@ -1874,13 +1879,6 @@
         } catch (eDyes) { return []; }
       })(),
       muted: effectiveMute(actorId,s,'muted'),
-      group: (function () {
-        try {
-          var booksView = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodBooks;
-          if (!booksView || !booksView.view) { return { show: false }; }
-          return booksView.view(mine, (s && s.textOff) || {});
-        } catch (e) { return { show: false }; }
-      })(),
       board: (function () {
         try {
           var prop = g.__thornswoodProperty;

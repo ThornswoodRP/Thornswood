@@ -124,6 +124,8 @@ function world(opts) {
     // Storage somebody claimed (#7471): none here; tests/test-7471-storage-claims.js holds the skip.
     'function containerDesc(id) { return String(id); }',
     'function storageHolder(desc) { return null; }',
+    // Nor a group's coffer (#9838); test-scenario-office.js holds that skip.
+    'function cofferOf(desc) { return null; }',
     naming.touched, naming.stockFor, naming.name, naming.benchStock,
     'return { touchedBench: touchedBench, benchStock: benchStock };'
   ].join('\n');

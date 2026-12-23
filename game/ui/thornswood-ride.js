@@ -125,7 +125,7 @@
     var title = root.querySelector('h2');
     var body = root.querySelector('.body');
     var d = data || {};
-    if (d.mode === 'staff' || d.mode === 'steward') { drawControl(title,body,d); return; }
+    if (d.mode === 'staff') { drawControl(title,body,d); return; }
     title.innerHTML = esc(d.driver || 'Driver') +
       ' <span class="sub">' + esc((d.what || '') + (d.from ? ' from ' + d.from : '')) + '</span>';
     var out = '';
@@ -168,35 +168,29 @@
     var values=d.rules;
     function num(v,name) { return '<input type="number" min="0" max="1000000" step="1" value="'+Number(v)+'" aria-label="'+esc(name)+'">'; }
     if (!values) { put(body,out,d.mode); return; }
-    if (d.mode==='steward') {
-      var rates=values.holds[d.hold] || [values.fares.within,values.fares.between];
-      out+='<h3>Your hold</h3><div class="row">'+num(rates[0],'Same hold fare')+num(rates[1],'Another hold fare')+
-        '<button data-control="fares">Save fares</button><button data-control="default">Use default</button></div>';
-    } else {
-      out+='<h3>Default fares and shares</h3><p class="note">Fare, removed %, leaving court %, receiving court %.</p>';
-      var names={within:'Within hold',between:'Between holds',ferry:'Ferry',crossing:'Northern Maiden'};
-      Object.keys(names).forEach(function(k){
-        var share=values.shares[k] || [33,33,34];
-        out+='<div class="row"><span class="nm">'+names[k]+'</span>'+num(values.fares[k],'Fare')+num(share[0],'Removed percent')+
-          num(share[1],'Leaving court percent')+num(share[2],'Receiving court percent')+
-          '<button data-control="fares" data-key="'+k+'">Save</button></div>';
-      });
-      out+='<h3>Hold fare overrides</h3>';
-      var holds=d.holdNames || {};
-      Object.keys(holds).forEach(function(k){
-        var override=values.holds[k], rate=override || [values.fares.within,values.fares.between];
-        out+='<div class="row"><span class="nm">'+esc(holds[k])+(override?'':' · Default')+'</span>'+
-          num(rate[0],'Same hold fare')+num(rate[1],'Another hold fare')+
-          '<button data-control="hold-fares" data-key="'+esc(k)+'">Save</button>'+
-          (override?'<button data-control="hold-default" data-key="'+esc(k)+'">Use default</button>':'')+'</div>';
-      });
-      out+='<h3>Drivers</h3>';
-      (d.drivers || []).forEach(function(driver){
-        out+='<div class="row"><span class="nm">'+esc(driver.driver)+' · '+esc(driver.name)+'</span>'+
-          '<span>'+ (driver.stopped?'Stopped by staff':'Running') +'</span><button data-control="'+(driver.stopped?'start':'stop')+
-          '" data-key="'+esc(driver.key)+'">'+(driver.stopped?'Start':'Stop')+'</button></div>';
-      });
-    }
+    out+='<h3>Default fares and shares</h3><p class="note">Fare, removed %, leaving court %, receiving court %.</p>';
+    var names={within:'Within hold',between:'Between holds',ferry:'Ferry',crossing:'Northern Maiden'};
+    Object.keys(names).forEach(function(k){
+      var share=values.shares[k] || [33,33,34];
+      out+='<div class="row"><span class="nm">'+names[k]+'</span>'+num(values.fares[k],'Fare')+num(share[0],'Removed percent')+
+        num(share[1],'Leaving court percent')+num(share[2],'Receiving court percent')+
+        '<button data-control="fares" data-key="'+k+'">Save</button></div>';
+    });
+    out+='<h3>Hold fare overrides</h3>';
+    var holds=d.holdNames || {};
+    Object.keys(holds).forEach(function(k){
+      var override=values.holds[k], rate=override || [values.fares.within,values.fares.between,values.fares.ferry];
+      out+='<div class="row"><span class="nm">'+esc(holds[k])+(override?'':' · Default')+'</span>'+
+        num(rate[0],'Same hold fare')+num(rate[1],'Another hold fare')+num(rate[2],'Ferry fare')+
+        '<button data-control="hold-fares" data-key="'+esc(k)+'">Save</button>'+
+        (override?'<button data-control="hold-default" data-key="'+esc(k)+'">Use default</button>':'')+'</div>';
+    });
+    out+='<h3>Drivers</h3>';
+    (d.drivers || []).forEach(function(driver){
+      out+='<div class="row"><span class="nm">'+esc(driver.driver)+' · '+esc(driver.name)+'</span>'+
+        '<span>'+ (driver.stopped?'Stopped by staff':'Running') +'</span><button data-control="'+(driver.stopped?'start':'stop')+
+        '" data-key="'+esc(driver.key)+'">'+(driver.stopped?'Start':'Stop')+'</button></div>';
+    });
     put(body,out,d.mode);
     Array.prototype.forEach.call(body.querySelectorAll('button[data-control]'),function(b){
       b.onclick=function(){
@@ -269,7 +263,7 @@
       data = d || null;
       if (data && (data.voyage || data.voyageEnded)) voyage(data.voyage);
       if (!data || !data.open) { close(); return; }
-      var showingControl = data.mode === 'staff' || data.mode === 'steward';
+      var showingControl = data.mode === 'staff';
       if (shown) { draw(); return; }
       if(showingControl && window.thornswoodMenu && window.thornswoodMenu.isOpen()) window.thornswoodMenu.close();
       var driverId = Number(data.driverId);

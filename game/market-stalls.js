@@ -116,7 +116,7 @@ function entryOk(e) {
 }
 function shape(e) { return JSON.stringify(e); }
 
-function emptyState() { return { stalls: {}, out: [], next: 1, debits: [], owed: [], rents: {}, rentOut: [], sales: {} }; }
+function emptyState() { return { stalls: {}, out: [], next: 1, debits: [], owed: [], rents: {}, rentOut: [], taxOut: [], sales: {} }; }
 
 function saleKey(who) { return party(who) ? String(who.actor)+':'+String(who.profile) : ''; }
 function saleValue(n) { return Number.isSafeInteger(n) && n>=0; }
@@ -166,6 +166,10 @@ function openRegister(text) {
   if (has(s, 'rentOut')) {
     if (!Array.isArray(s.rentOut) || s.rentOut.some(function (r) { return !isObj(r) || HOLDS.indexOf(r.hold) < 0 || !whole(r.amount) || !UUID_RE.test(r.receipt); })) { throw new Error('Stall rent payments do not read.'); }
     out.rentOut = copy(s.rentOut);
+  }
+  if (has(s, 'taxOut')) {
+    if (!Array.isArray(s.taxOut) || s.taxOut.some(function (r) { return !isObj(r) || HOLDS.indexOf(r.hold) < 0 || !whole(r.amount) || !UUID_RE.test(r.receipt) || typeof r.what !== 'string'; })) { throw new Error('Stall taxes do not read.'); }
+    out.taxOut = copy(s.taxOut);
   }
   if(has(s,'sales')) {
     if(!isObj(s.sales))throw new Error('Stall sales do not read.');

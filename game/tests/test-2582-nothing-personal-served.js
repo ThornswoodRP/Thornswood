@@ -109,8 +109,8 @@ for (const f of files) {
 }
 yes('every file the game server names under data is one read and found to hold nobody', allBad.length === 0, allBad.join('; '));
 // The registers that moved to private (#541 on 25 Sep, the books with #2582) are kept there.
-for (const name of ['farm-claims.json', 'property.json', 'books.json', 'last-left.json']) {
-  yes(name + ' is kept in private', new RegExp("join\\(\\s*privDir\\s*,\\s*'" + name.replace(/\./g, '\\.') + "'").test(gm));
+for (const name of ['farm-claims.json', 'property.json', 'books.json', 'office.json', 'courts.json', 'last-left.json']) {
+  yes(name + ' is kept in private', new RegExp("join\\(\\s*(?:env\\.)?privDir\\s*,\\s*'" + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "'").test(gm));
 }
 
 // The scan sees a file somebody adds under data.
@@ -176,7 +176,7 @@ try {
   let doc = null; try { doc = JSON.parse(fs.readFileSync(left, 'utf8')); } catch (e) { }
   yes('  with the profile that left', !!doc && Number(doc[2]) > 0 && doc[1] === undefined);
 
-  const reply = api.command({ actorId: 1, profileId: 1, parts: ['/book', 'new', 'business', 'Ore'] });
+  const reply = api.provider.found({ actorId: 1, pid: 1 }, 'business', 'Ore');
   yes('a new book is saved in private', fs.existsSync(path.join(privDir, 'books.json')), String(reply));
   yes('nothing about anybody is written under data', fs.readdirSync(dataDir).sort().join(',') === 'books.json,last-left.json,online.json' &&
       read(path.join(dataDir, 'last-left.json')) === '{"101":1790000000000}', fs.readdirSync(dataDir).join(','));

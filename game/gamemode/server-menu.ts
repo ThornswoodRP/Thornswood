@@ -50,9 +50,11 @@
     exhaustion   Rest: rest lost each hour, the rest a piece of work costs
                  by rank and by class or profession, and what each place
                  gives back. Laid over NEEDS in the needs block.
-    fishing      the package's fishing settings (catch rates, the catch
-                 limit, renewal), which come with the fishing part of the
-                 port. Shown, not yet usable.
+    fishing      the package's fishing settings: what a spot holds and when
+                 it is full again, the rare fish, the double catch and the
+                 wait for a bite (fishing.ts, FISHING_TUNING), and the waters
+                 of the traps and the fishing quests. The gold a chest or a
+                 skill gives is not on it, because it is new gold.
     crafting, equipment, spellDamage
                  the recipe editor, weapon and ammunition damage, and spell
                  damage (with the package's damage over time fix). Admin
@@ -87,7 +89,7 @@
     { key: 'gameplay', label: 'XP', permission: 'panel.gameplay', ready: true },
     { key: 'exhaustion', label: 'Rest', permission: 'panel.exhaustion', ready: true },
     { key: 'fishing', label: 'Fishing', permission: 'panel.fishing', ready: false,
-      needs: 'Comes with the fishing part of the port (rods, fishing spots and the catch). Nothing here changes the game yet.' },
+      needs: 'The server has no fishing rules to set.' },
     { key: 'crafting', label: 'Recipes', permission: 'panel.crafting', ready: false,
       needs: ENGINE + ' Recipe edits will be laid over the generated recipe table every time it is rebuilt.', via: 'panel' },
     { key: 'equipment', label: 'Weapon damage', permission: 'panel.equipment', ready: false,
@@ -98,6 +100,8 @@
   var LEADS = {
     gameplay: 'How fast each class and profession climbs. A multiplier divides the work a rank needs: 2 is half the work, ' +
               '0.5 twice it. A save counts from the next piece of work; nobody\'s count is changed.',
+    fishing: 'Fishing spots, and the waters traps and fishing quests use. A save counts from the next cast; what a spot ' +
+             'has left this hour stays as it is.',
     exhaustion: 'How tiring the world is. A save counts from the next swing and the next minute of rest. Set a class or ' +
                 'profession to 0 to make its work free.'
   };
@@ -327,14 +331,29 @@
     });
   }
   function fishingFields() {
+    var rows=[], spot=g.__thornswoodFishingTuning;
+    function value(key,label,group,unit,object,field,min,max,per) {
+      rows.push({key:key,label:label,group:group,unit:unit,min:min,max:max,step:1,integer:true,
+        def:object[field]/per,set:function(v){object[field]=v*per;}});
+    }
+    if(spot){
+      value('spot.catches','Catches a spot holds','Fishing spots','catches',spot,'catches',1,100,1);
+      value('spot.renew','A spot is full again after','Fishing spots','minutes',spot,'renewMs',1,1440,60000);
+      value('bite.min','Shortest wait for a bite','Fishing spots','seconds',spot,'biteMinMs',1,120,1000);
+      value('bite.max','Longest wait for a bite','Fishing spots','seconds',spot,'biteMaxMs',1,120,1000);
+      value('rare.chance','A rare fish','Chances','in 100',spot,'rareChance',0,100,1);
+      value('rare.perk','A rare fish, with Secrets of the Deep','Chances','in 100',spot,'rarePerkChance',0,100,1);
+      value('rare.fine','More for a Fine pole','Chances','in 100',spot.poleRare,2,0,100,1);
+      value('rare.master','More for a Master pole','Chances','in 100',spot.poleRare,3,0,100,1);
+      value('double','A second fish, with Bountiful Catch','Chances','in 100',spot,'doubleChance',0,100,1);
+    }
     var tuning=g.__thornswoodFishingRules;
-    if(!tuning)return [];
-    var rows=[];
+    if(!tuning)return rows;
     ['novice','advanced','expert','master'].forEach(function(rank,index){
-      rows.push({key:'renew.'+rank,label:RANK_WORDS[rank]+' water renews',group:'Water renewal',unit:'seconds',min:1,max:86400,step:1,integer:true,
+      rows.push({key:'renew.'+rank,label:RANK_WORDS[rank]+' water renews',group:'Trap and quest water renewal',unit:'seconds',min:1,max:86400,step:1,integer:true,
         def:tuning.cooldownMs[rank]/1000,set:function(v){tuning.cooldownMs[rank]=v*1000;}});
       ['min','max'].forEach(function(bound,side){
-        rows.push({key:'yield.'+rank+'.'+bound,label:RANK_WORDS[rank]+' catch '+bound,group:'Catch per cast',unit:'items',min:0,max:100,step:1,integer:true,
+        rows.push({key:'yield.'+rank+'.'+bound,label:RANK_WORDS[rank]+' catch '+bound,group:'Trap and quest water catch',unit:'items',min:0,max:100,step:1,integer:true,
           def:tuning.yieldByStep[index][side],set:function(v){tuning.yieldByStep[index][side]=v;}});
       });
     });
@@ -456,6 +475,7 @@
     }
     if(scope==='fishing'){
       var valueOf=function(key){var f=fieldOf(scope,key);return own(value,key)?value[key]:f.def;};
+      if(fieldOf(scope,'bite.min')&&valueOf('bite.min')>valueOf('bite.max'))return 'The shortest wait for a bite cannot be longer than the longest.';
       for(var rank of ['novice','advanced','expert','master']){
         if(!fieldOf(scope,'yield.'+rank+'.min'))continue;
         if(valueOf('yield.'+rank+'.min')>valueOf('yield.'+rank+'.max'))return RANK_WORDS[rank]+' minimum catch cannot exceed maximum.';
@@ -605,9 +625,9 @@
   function feeRulesView(pid){
     var policy=g.__thornswoodStaffPermissions;
     if(!(policy?policy.allows(pid,'rules','admin'):roleLevel(pid)<=ROLE_HIERARCHY.admin))return null;
-    var rides=g.__thornswoodCarriages, property=g.__thornswoodProperty;
+    var rides=g.__thornswoodCarriages, property=g.__thornswoodProperty, courts=g.__thornswoodCourts;
     if(!rides||!rides.fareRuleRows||!property||!property.boardRuleRows)return null;
-    return {fares:rides.fareRuleRows(pid),boards:property.boardRuleRows(pid)};
+    return {fares:rides.fareRuleRows(pid),boards:property.boardRuleRows(pid),taxes:courts?courts.limits():null};
   }
   function viewFor(pid, said, ok) {
     var tabs = tabsFor(pid);
@@ -712,6 +732,7 @@
       try{change=JSON.parse(decodeURIComponent(words[1]||''));}catch(e){change=null;}
       if(words.length===2&&Array.isArray(change)){
         if(change[0]==='fare'&&change.length===5)result=g.__thornswoodCarriages.setFareRule(pid,change[1],change[2],change[3],change[4]);
+        if(change[0]==='taxes'&&change.length===3&&allowed.taxes)result=g.__thornswoodCourts.setLimits(change[1],change[2]);
         if(change[0]==='board'&&change.length===7)result=g.__thornswoodProperty.setBoardRule(pid,...change.slice(1));
       }
       if(result){

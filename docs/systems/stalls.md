@@ -51,6 +51,10 @@ A price is for one piece, and it is either:
 To ask for goods, type part of its name in Find, and what it finds
 joins the list beside every price. Gold is never on that list.
 
+A hold may tax stall sales. Its share comes out of the gold price, and the
+keeper is handed the rest ([Offices](offices.md#a-court-on-the-office-pages)).
+A sale for goods is not taxed.
+
 An item has no gold price of its own ([Gold](gold.md)). The panel never
 suggests one: every price on a stall is its keeper's.
 

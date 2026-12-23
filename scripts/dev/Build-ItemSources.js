@@ -160,6 +160,9 @@ function main() {
   const dungeonUniques = literalAfter('var UNIQUES = ', DUNGEON);
   const tools = literalAfter('const TOOLS = ');
   const rareSeams = literalAfter('var RARE = ', QUESTS);
+  // A rare seam's flawless gem (#4674): the swing that rolls it gives it in
+  // place of the plain one, so the same work makes it.
+  const flawlessGems = literalAfter('var FLAWLESS = ', QUESTS);
   // Who works each scarce draw: its gate, as the trader offers it.
   const scarceWork = {};
   literalAfter('var SCARCE = ', QUESTS, { GEMS: literalAfter('var GEMS = ', QUESTS) }).forEach(function (row) {
@@ -378,11 +381,25 @@ function main() {
   if (!spoils.item || !Object.keys(spoils.byRace || {}).length) { die('game/gamemode.js WARRIOR_SPOILS names no item or no race'); }
   note(spoils.item, spoils.name);
   add(spoils.item, { kind: 'gathered', by: 'warrior', rank: '', table: 'game/gamemode.js WARRIOR_SPOILS, off a Dwemer machine a Warrior destroys' });
+  // A rack worked by hand (RACKS_BY_HAND in game/gamemode.js, #3141) that
+  // names its one item: the spider egg sacs, a Hunter's (#4649). A row that
+  // hands one item of a leveled list names no item here, and is left to the
+  // list.
+  const racks = literalAfter('var RACKS_BY_HAND = ');
+  Object.keys(racks).sort().forEach(function (ref) {
+    const r = racks[ref];
+    if (!r.produce) { return; }
+    note(r.produce, r.name);
+    add(r.produce, { kind: 'gathered', by: r.owner, rank: r.rank || '', table: 'game/gamemode.js RACKS_BY_HAND, the ' + r.from, records: 1 });
+  });
   Object.keys(ores.ores || {}).sort().forEach(function (ref) {
     const o = ores.ores[ref];
     note(o.ore, o.name);
     if (Object.prototype.hasOwnProperty.call(rareSeams, o.name)) {
       add(o.ore, { kind: 'quest', quest: rareSeams[o.name], by: 'miner', rank: o.rank || '', table: 'ores.json, the rare seams of the gamemode\'s custom quests', records: 1 });
+      if (Object.prototype.hasOwnProperty.call(flawlessGems, o.name)) {
+        add(flawlessGems[o.name], { kind: 'quest', quest: rareSeams[o.name], by: 'miner', rank: o.rank || '', table: 'ores.json, the flawless roll of the gamemode\'s custom quests', records: 1 });
+      }
     } else {
       add(o.ore, { kind: 'gathered', by: 'miner', rank: o.rank || '', table: 'ores.json', records: 1 });
     }

@@ -30,8 +30,9 @@ typing will go, in that way's colour, and a click on it lists the ways to
 pick from (Patrick, 18 Dec: keep it clickable). There are no other
 buttons for them on the chat box (#1639).
 
-`/p` goes to your party, `/f` to your faction and `/b` to your business,
-wherever they are.
+`/p` goes to your party, `/f` to your faction or your court and `/b` to
+your business, wherever they are. Somebody in several starts the line with
+the name, and the list beside the box writes it.
 
 A line the server writes, such as a notice or an answer to a command,
 starts with Thornswood in a gold frame. A roll and a private channel's

@@ -27,6 +27,13 @@
 // (Build-Content -Hotfix; Build-ContentOnBox.ps1 says how). Its draft is its
 // own too, content-hotfix-<server>-<key>: the build's record names a commit no
 // checkout of main holds, and what lays main's builds reads that commit.
+//
+// THE LOG (#9705). Everything a build printed is kept as deploy-<Deployment
+// id>.log in the agent's own logs folder, which only SYSTEM and
+// Administrators read, and a status that is not a success ends with the line
+// that brings it: Get-Logs -Deployment <id>. It is never served: a queued
+// merge's tools print what an unmerged commit has them print, so nobody can
+// say ahead of a build that its lines are fit for anybody to read.
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -51,6 +58,11 @@ public sealed class ContentBuild(EnvConfig env, GitHub writer, IGate gate, strin
     /// <summary>How many drafts of hotfixes are kept: each is read by its own
     /// run within the hour.</summary>
     public const int HotfixKeep = 4;
+    /// <summary>How many builds' logs are kept. The queue asks for several an
+    /// hour, so ten, what a server keeps, would be gone the same day.</summary>
+    public const int KeepLogs = 100;
+    /// <summary>What a Deployment's status holds of its description.</summary>
+    public const int StatusLength = 140;
     /// <summary>How long the gate's turn is waited for: it runs one verb at a time.</summary>
     public static readonly TimeSpan GateWait = TimeSpan.FromMinutes(30);
 
@@ -62,6 +74,15 @@ public sealed class ContentBuild(EnvConfig env, GitHub writer, IGate gate, strin
     public static string Tag(string server, string key) => $"content-{server}-{key}";
     public static string QueueTag(string server, string key) => $"content-queue-{server}-{key}";
     public static string HotfixTag(string server, string key) => $"content-hotfix-{server}-{key}";
+
+    /// <summary>A status's description that ends with the Get-Logs line that
+    /// brings the build's whole log, the reason cut to make room for it.</summary>
+    public static string PointToLog(string summary, long id)
+    {
+        var at = $" (Get-Logs -Deployment {id})";
+        var room = StatusLength - at.Length;
+        return (summary.Length > room ? summary[..(room - 3)] + "..." : summary) + at;
+    }
 
     /// <summary>Whether a Deployment to Content asks for one commit's build, a
     /// queued merge's or a hotfix's, and not for main's as it is; false for any
@@ -112,7 +133,13 @@ public sealed class ContentBuild(EnvConfig env, GitHub writer, IGate gate, strin
         var line = $"Build-Content -Server {server}" + (queued != "" ? $" -Queued {queued}" : hotfix != "" ? $" -Hotfix {hotfix}" : "");
         var run = await gate.Run(line, GateWait, logf, ct);
         if (!run.Taken) return new Outcome("error", "not built: " + run.Lines.LastOrDefault());
-        if (run.Code != 0) return new Outcome("failure", $"not built: Build-Content ended with exit {run.Code}: " + run.Lines.LastOrDefault(l => l.StartsWith("STOP.", StringComparison.Ordinal)));
+        if (run.Code != 0)
+        {
+            // The reason alone: the status has room for little more, and the
+            // line that names the exit is in the log.
+            var stop = run.Lines.LastOrDefault(l => l.StartsWith("STOP. ", StringComparison.Ordinal));
+            return new Outcome("failure", "not built: " + (stop == null ? $"Build-Content ended with exit {run.Code} and gave no reason" : Server.Redact([stop[6..]]).First()));
+        }
         var key = run.Lines.Select(l => Made.Match(l)).Where(m => m.Success).Select(m => m.Groups[2].Value).LastOrDefault() ?? "";
         var commit = run.Lines.Select(l => From.Match(l)).Where(m => m.Success).Select(m => m.Groups[1].Value).LastOrDefault() ?? "";
         if (key == "" || commit == "") return new Outcome("failure", "not built: Build-Content did not say BUILT or REUSED with its key, and FROM with its commit");

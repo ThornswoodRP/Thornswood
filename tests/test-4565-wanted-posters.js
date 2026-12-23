@@ -246,7 +246,7 @@ try {
     W = boot(dir, e); settle(dir, W); settle(dir, W);
     let doc = register(dir);
     yes('saved posting survives restart once, with a written bounty and no escrow', posters(doc).length === 1 &&
-      posters(doc)[0].bounty === 100 && posters(doc)[0].pay === 0 && ledger(doc) === 0 && doc.dropbox[HOLD].items.find(x=>x.kind==='board-fee').count===15 && heldOn(doc) === 0);
+      posters(doc)[0].bounty === 100 && posters(doc)[0].pay === 0 && ledger(doc) === 0 && doc.courtBook.holds[HOLD].total===15 && heldOn(doc) === 0);
     command(dir, W, BOB, '/take 1');
     let view; inDir(dir, () => { view = W.boardPanel(BOB.a, BOB.pid); });
     yes('regular viewers see Taken and the written bounty', view.wall[0].taken === 'Taken' && view.wall[0].reward === 100);
@@ -257,7 +257,7 @@ try {
     const ok = command(dir, W, GUARD, '/job done 1');
     doc = register(dir);
     yes('guard settles the paper without moving gold', /settled in play/.test(ok) && !!posters(doc)[0].down &&
-      e.gold(ALICE) === 470 && e.gold(BOB) === 10 && ledger(doc) === 0 && doc.dropbox[HOLD].items.find(x=>x.kind==='board-fee').count===15 && heldOn(doc) === 0);
+      e.gold(ALICE) === 470 && e.gold(BOB) === 10 && ledger(doc) === 0 && doc.courtBook.holds[HOLD].total===15 && heldOn(doc) === 0);
     command(dir, W, GUARD, '/job done 1');
     yes('repeat settlement does nothing', e.gold(BOB) === 10);
   }
@@ -279,7 +279,7 @@ try {
     postWanted(dir,W,ALICE,100); e.savePack(ALICE.a); settle(dir,W);
     command(dir,W,BOB,'/take 1'); command(dir,W,GUARD,'/unpin 1');
     yes('taking down a new bounty does not refund the written reward',e.gold(ALICE)===470 &&
-      ledger(register(dir))===0 && register(dir).dropbox[HOLD].items.find(x=>x.kind==='board-fee').count===15 && !!posters(register(dir))[0].down);
+      ledger(register(dir))===0 && register(dir).courtBook.holds[HOLD].total===15 && !!posters(register(dir))[0].down);
   }
 } catch (err) {
   // A check that throws is a failed check, and the count below still prints.

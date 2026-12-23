@@ -55,11 +55,14 @@ const expression = C.readText + ';(' + (async function (files) {
   win.WebSocket.prototype.send = function (raw) { this.sent.push(JSON.parse(raw)); };
   win.WebSocket.prototype.close = function () { this.readyState = 3; if (this.onclose) this.onclose({}); };
   win.THORNSWOOD = { host: 'h', port: 7778, profileId: 7, name: 'Sigrun', token: 't', base: 'https://h.test/voice' };
-  const view = { party: null, group: { books: [
-    { name: 'Companions', kind: 'faction', read: true, leave: true },
-    { name: 'Coal-Hand Smithy', kind: 'business', read: true, owner: true },
-    { name: 'Not theirs', kind: 'business', read: true }] } };
+  const view = { party: null };
+  const rows = [
+    { name: 'Companions', kind: 'faction', read: true },
+    { name: 'Coal-Hand Smithy', kind: 'business', read: true },
+    { name: 'Not theirs', kind: 'business', read: true, staff: true },
+    { name: 'Not read', kind: 'faction', read: false }];
   win.thornswoodSocialView = view;
+  win.thornswoodMenuKit = { state: { groups: { rows } } };
   files.forEach((u) => win.eval(readText(u)));
   const ws = () => sockets[sockets.length - 1];
   const hear = (msg) => ws().onmessage({ data: JSON.stringify(msg) });
@@ -87,11 +90,11 @@ const expression = C.readText + ';(' + (async function (files) {
   const pick = (name) => { $('tw-chat-channel').click(); [...$('tw-chat-ways').children].find((b) => b.firstChild.textContent === name).click(); return box.innerText; };
   yes('A4 and Say takes the start off', pick('Say') === 'meet me there', box.innerText);
   view.party = { members: [] };
-  view.group.books.push({ name: 'The Bee', kind: 'business', read: true, leave: true });
+  rows.push({ name: 'The Bee', kind: 'business', read: true });
   yes('A5 with two businesses each is started by its name', pick('The Bee').trim() === '/b The Bee meet me there' && label() === 'The Bee|business', box.innerText);
   yes('A6 and moving to the other takes the first name off', pick('Coal-Hand Smithy') === '/b Coal-Hand Smithy meet me there', box.innerText);
   yes('A7 the party is offered while in one', pick('Party') === '/p meet me there', box.innerText);
-  view.group.books.pop();
+  rows.pop();
 
   /* B */
   server('Thornswood says so.');

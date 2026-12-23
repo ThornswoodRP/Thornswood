@@ -1307,6 +1307,14 @@
       return;
     }
 
+    // The Office pages of a business, a faction or a court: the office block.
+    if (word === '/group-v1') {
+      if (!needCharacter()) return;
+      var officeSaid = g.__thornswoodOffice.command(actorId, profileId, String(cmd.text || ''));
+      if (officeSaid) toProfile(profileId, officeSaid);
+      return;
+    }
+
     if (word === '/party-action-v1') {
       if (!needCharacter()) return;
       var partyApi = g.__thornswoodSocial;
@@ -1523,6 +1531,21 @@
       if (!rides) { toProfile(profileId, 'That is not running on this server.'); return true; }
       try { rides.command(parts, actorId, profileId, toProfile); } catch (eRide) {
         log('/ride threw:', eRide);
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
+      }
+      return true;
+    }
+
+    /*
+      What a dungeon container or body holds (#8989). Sent by the list's
+      Take, Take all and Close as /loot take, /loot all and /loot close;
+      nobody types it. The dungeon loot block answers it.
+    */
+    if (word === '/loot') {
+      var dungeonLoot = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodDungeonLoot;
+      if (!dungeonLoot || !dungeonLoot.command) { toProfile(profileId, 'That is not running on this server.'); return true; }
+      try { dungeonLoot.command(parts, actorId, profileId, toProfile); } catch (eLoot) {
+        log('/loot threw:', eLoot);
         toProfile(profileId, 'That did not work. Tell staff with /helpme.');
       }
       return true;
@@ -2359,20 +2382,19 @@
 
     /*
       A line to their own faction or business (Patrick, R68), as /p is to the
-      party. The books block picks the group, keeps the line and sends it to
+      party. The office block picks the group, keeps the line and sends it to
       everybody who may read it; what comes back is only why it did not go.
     */
     if (word === '/f' || word === '/b') {
       if (!needCharacter()) { return; }
       if (cmd.proven !== true) return;
-      var groupBooks = g.__thornswoodBooks;
-      if (!groupBooks || !groupBooks.say || !staffCmd || staffCmd.silencedFor(profileId)) {
+      var office = g.__thornswoodOffice;
+      if (!office || !staffCmd || staffCmd.silencedFor(profileId)) {
         toProfile(profileId, 'Group chat is unavailable right now.'); return;
       }
-      var groupWhy = groupBooks.say(profileId, actorId, word === '/f' ? 'faction' : 'business',
+      var groupWhy = office.sayTo(actorId, profileId, word === '/f' ? 'faction' : 'business',
         String(cmd.text || '').replace(/^\s*\/[fb](?:\s+|$)/i, '')
-          .replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060-\u2069\ufeff]/g, ' ')
-          .split(/\s+/).filter(Boolean));
+          .replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060-\u2069\ufeff]/g, ' '));
       if (groupWhy) { toProfile(profileId, groupWhy); }
       return;
     }

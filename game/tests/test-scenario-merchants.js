@@ -110,15 +110,16 @@ w.activate(SMITH, BRENNA);
 w.run(500);
 yes('A1 the Smith\'s panel opens on its 250 gold purse (' + last(BRENNA) + ')', /^Trading with Smith in Windhelm\. Purse 250\./.test(last(BRENNA)) && view().open === true);
 yes('A2 before any list is submitted the trader has no buy prices (' + view().sellReason + ')', view().sellReason === 'This trader has no submitted buy prices.');
-w.say(CORVIN, '/book new business Corvin\'s Cloth');
+w.say(CORVIN, '/group-v1 ' + JSON.stringify(['found', 'business', 'Corvin\'s Cloth']));
 yes('A3 Corvin, without Business Owner, cannot found a business (' + last(CORVIN) + ')', last(CORVIN) === 'Your Discord account does not hold Business Owner.');
-yes('A4 Brenna founds one', say('/book new business Brenna\'s Forge') === 'Founded Brenna\'s Forge.');
-yes('A5 and prices Iron Ingot', say('/book price Brenna\'s Forge Iron Ingot | 7 | 10') === 'Set Iron Ingot in Brenna\'s Forge.');
-answer = say('/book submit Brenna\'s Forge');
+yes('A4 Brenna founds one', say('/group-v1 ' + JSON.stringify(['found', 'business', 'Brenna\'s Forge'])) === 'Founded Brenna\'s Forge.');
+const FORGE = w.readPrivate('books.json').books[0].id;
+yes('A5 and prices Iron Ingot', say('/group-v1 ' + JSON.stringify(['price', 'book:' + FORGE, 'Iron Ingot', '7', '10'])) === 'Set Iron Ingot in Brenna\'s Forge.');
+answer = say('/book submit ' + FORGE);
 yes('A6 submitting away from the hold\'s board is refused (' + answer + ')', answer === 'Stand at the hold\'s notice board, then submit the list.');
 w.moveTo(BRENNA, BOARD.cell, BOARD.pos);
 w.run(2000);
-answer = say('/book submit Brenna\'s Forge');
+answer = say('/book submit ' + FORGE);
 yes('A7 at Windhelm\'s board it is accepted (' + answer + ')', /^Submitted Brenna's Forge to windhelm's box\./.test(answer));
 w.moveTo(BRENNA, SHOP, AT_SMITH);
 w.run(2000);
@@ -201,6 +202,9 @@ yes('G3 the same supply is not due again (' + answer + ')', answer === 'That sup
 
 // ------------------------------------------------------------- H. restart --
 const kept = { purse: view().purse, stock: iron().stock, gold: pack().gold };
+// The Jarl of Windhelm has set a tax of 10% on what its traders pay people (test-scenario-courts.js sets one on the page).
+w.writePrivate('courts.json', { version: 1, limits: { stalls: [0, 20], guild: [0, 10], building: [0, 50] },
+  holds: { windhelm: { titles: {}, thanes: [], ranks: {}, taxes: { guild: 10 } } }, shifts: {} });
 const r = w.restart();
 yes('H1 the server comes back up', r.loaded);
 w.arrive(BRENNA);
@@ -212,15 +216,26 @@ yes('H2 the purse, the shelf and the price list are what they were (' + JSON.str
 yes('H3 and she can trade on: buying 1 settles', say('/merchant buy 1 Iron Ingot') === 'The transfer is waiting on the save.' &&
   (w.run(2000), pack().gold === kept.gold - 10 && view().note === 'Bought 1 Iron Ingot for 10. Purse ' + (kept.purse + 10) + '.'));
 
+before = pack();
+say('/merchant sell 5 Iron Ingot');
+w.run(2000);
+const windhelm = function () { return w.box().__thornswoodProperty.courtMoney('windhelm'); };
+yes('H4 the hold takes 3 of the 35 for 5 more, so she has 32 and the trader has paid the 35 (' + view().note + ')',
+  pack().gold === before.gold + 32 && pack().iron === before.iron - 5 && view().purse === kept.purse + 10 - 35 &&
+  /^Sold 5 Iron Ingot for 35\. The hold takes 3 of it as tax\. Purse \d+\.$/.test(view().note) && view().tax === 10);
+yes('H4 and the court has the 3, once (' + JSON.stringify(windhelm().rows) + ')',
+  windhelm().week.tax === 3 && windhelm().waiting === 3 && windhelm().rows[0].what === 'Tax on sales to guild traders' &&
+  JSON.stringify(w.readPrivate('property.json').courtBook.receipts) === '{}');
+
 // ---------------------------------------------------------- I. commission --
 const BOOTS = 0xa6d7f, BRACERS = 0x86983;        // Fur Boots, Stormcloak Officer Bracers: the novice parcel's goods
 const PARCEL = 'q-windhelm-smith-novice-pack';
 function parcel() { return (view().quests || []).find(function (q) { return q.id === PARCEL; }) || {}; }
-say('/book price Brenna\'s Forge Fur Boots | 12 | 15');   // both sides: a one-sided line prices no trader (#4530)
-say('/book price Brenna\'s Forge Stormcloak Officer Bracers | 9 | 12');
+say('/group-v1 ' + JSON.stringify(['price', 'book:' + FORGE, 'Fur Boots', '12', '15']));   // both sides: a one-sided line prices no trader (#4530)
+say('/group-v1 ' + JSON.stringify(['price', 'book:' + FORGE, 'Stormcloak Officer Bracers', '9', '12']));
 w.moveTo(BRENNA, BOARD.cell, BOARD.pos);
 w.run(2000);
-say('/book submit Brenna\'s Forge');
+say('/book submit ' + FORGE);
 w.moveTo(BRENNA, SHOP, AT_SMITH);
 w.give(BRENNA, BOOTS, 1);
 w.give(BRENNA, BRACERS, 1);

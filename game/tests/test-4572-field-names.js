@@ -41,10 +41,8 @@ function audit(p,label,minimum){
 }
 {
   const p=page('journal'),api=p.win.thornswoodJournal;
-  const groupBook={id:'g1',name:'Market book',kind:'business',read:true,canPrices:true,speak:true,invite:true,canRoles:true,owner:true,staff:true,people:[],roles:[]};
-  api.setData({journals:[{id:'j1',title:'Notes',pages:[{id:'p1',title:'A day',text:'Words'}]}],group:{show:true,canBusiness:true,canFaction:true,books:[groupBook]}});api.open();
-  p.doc.querySelector('[data-book="j1"]').click();p.doc.querySelector('[data-page="p1"]').click();audit(p,'journal editor and founding',4);
-  p.doc.querySelector('[data-group="g1"]').click();audit(p,'group book tools',13);
+  api.setData({journals:[{id:'j1',title:'Notes',pages:[{id:'p1',title:'A day',text:'Words'}]}]});api.open();
+  p.doc.querySelector('[data-book="j1"]').click();p.doc.querySelector('[data-page="p1"]').click();audit(p,'journal editor',2);
 }
 {
   const p=page('board'),api=p.win.thornswoodBoard;

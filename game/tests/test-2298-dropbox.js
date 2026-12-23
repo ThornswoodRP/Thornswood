@@ -220,25 +220,22 @@ yes('  and more than she carries is refused', /do not have 500 gold/.test(r.view
 // --------------------------------------------------------------- court fee share
 // A post has a title and a body (#2554): the title, ::, then the body.
 inDir(function () { W.command('/notice', ['/notice', 'Lost', 'cat', '::', 'Grey,', 'answers', 'to', 'Tib.'], ALICE.a, ALICE.pid, function () { }); });
-const boardFeeRow = W.dropbox().whiterun.items.find(x => x.kind === 'board-fee');
-yes('D2 a notice fee takes 20 and credits only the 10 gold court share', gold(ALICE) === 40 &&
-    !W.funds().whiterun && W.dropbox().whiterun.items.length === 2 && boardFeeRow && boardFeeRow.count === 10);
+const court = function () { return W.courtMoney('whiterun'); };
+yes('D2 a notice fee takes 20 and gives the court its 10, with nothing of it in the box', gold(ALICE) === 40 &&
+    !W.funds().whiterun && W.dropbox().whiterun.items.length === 1 && court().week.fee === 10 && court().waiting === 10);
 
 // ---------------------------------------------------------------- the fare
 // The fare comes out of the rider's pack through packFirst and lands once the pack is saved (#5908).
 const fared = inDir(function () { const f = W.payFare(RIDER.a, 'whiterun', 20, 'Whiterun to Riverwood', undefined, undefined, undefined,
   { key: 'carriage:whiterun', driver: 'Bjorlam', route: 'Whiterun to Riverwood' }); W.settlePacks(); return f; });
-yes('D3 a carriage fare goes into the hold\'s box by itself, as gold, out of the rider\'s pack',
-    !!fared && !fared.why && gold(RIDER) === 80);
+yes('D3 a carriage fare goes to the hold\'s court, out of the rider\'s pack',
+    !!fared && !fared.why && gold(RIDER) === 80 && court().week.fare === 20 && court().waiting === 30);
 r = box(STEWARD, ['open']);
-const fareRow = rowOf(r.view, function (x) { return x.kind === 'fare'; });
-yes('  Whiterun\'s Steward sees the fare and whole gold in the box (40, 10 and 20)', !!fareRow && fareRow.count === 20 &&
-    r.view.allGold === 70 && r.view.officer === true);
+yes('  Whiterun\'s Steward sees only what people put in the box (40)', r.view.rows.length === 1 &&
+    r.view.allGold === 40 && r.view.officer === true);
 r = box(ALICE, ['open']);
-yes('  Alice does not: she sees only her 40', r.view.rows.length === 1 && r.view.mineGold === 40 &&
-    !rowOf(r.view, function (x) { return x.kind === 'fare'; }));
-yes('  and the fare leaves the court fee share and reserved reward ledger intact', !W.funds().whiterun &&
-    W.dropbox().whiterun.items.find(x => x.kind === 'board-fee').count === 10);
+yes('  Alice sees her 40', r.view.rows.length === 1 && r.view.mineGold === 40);
+yes('  and the fare leaves the reserved reward ledger as it was', !W.funds().whiterun);
 yes('  a fare of nothing is refused, and more than the rider carries is refused, with nothing taken',
     !!inDir(function () { return W.payFare(RIDER.a, 'whiterun', 0, 'x').why; }) &&
     !!inDir(function () { return W.payFare(RIDER.a, 'whiterun', 500, 'x').why; }) && gold(RIDER) === 80);
@@ -269,10 +266,6 @@ yes('  and Riften\'s Steward: a Steward is an officer only at their own hold\'s 
 r = box(GUARD_W, ['take', String(aliceRow.n), '5']);
 yes('  Whiterun\'s guard cannot take Alice\'s personal gold after rent was reversed', gold(GUARD_W) === 100 && /not yours to take/.test(r.view.said));
 yes('  and the rent stays as it is: an officer taking it is not Alice taking it back', rentOwed() === 15);
-r = box(JARL_W, ['take', String(fareRow.n), '10']);
-yes('  Whiterun\'s Jarl may take from the fares', gold(JARL_W) === 110);
-r = box(COURT_W, ['take', String(fareRow.n), '5']);
-yes('  Whiterun\'s Court cannot take fare gold', gold(COURT_W) === 100 && /not yours to take/.test(r.view.said));
 r = box(STEWARD, ['take', String(aliceRow.n)]);
 yes('  and a steward may take the rest of Alice\'s', gold(STEWARD) === 115 &&
     !W.dropbox().whiterun.items.some(function (x) { return x.n === aliceRow.n; }));
@@ -306,8 +299,7 @@ function rec(re) { return recs.some(function (x) { return re.test(x.who + ' ' + 
 yes('D8 Records lists every deposit by name: Alice\'s 40, the fare, Carol\'s sword for Dagny',
     rec(/^Alice in 40 Gold/) && rec(/^A fare in 20 Gold/) && rec(/^Carol in 1 Iron Sword Dagny/));
 yes('  and every take by name, with whose it was',
-    rec(/^Alice out 25 Gold .* Alice 15 of it rent, owed again/) &&
-    rec(/^Balgruuf out 10 Gold .*fares/) && rec(/^Proventus out 1 Iron Sword Dagny Carol/));
+    rec(/^Alice out 25 Gold .* Alice 15 of it rent, owed again/) && rec(/^Proventus out 1 Iron Sword Dagny Carol/));
 yes('  each with its time', recs.every(function (x) { return x.at === clock.t; }));
 yes('  newest first', recs.length >= 6 && recs[0].act === 'out' && recs[recs.length - 1].who === 'Alice');
 

@@ -19,20 +19,14 @@
 
   THE CONTRACT with thornswood-front.js:
     window.thornswoodJournal = {
- open, close, toggle, isOpen, setData, setFacing }
+ open, close, toggle, isOpen, setData }
     page -> plugin  'journal:ready' | 'journal:opened' | 'journal:closed'
-    plugin -> page  setFacing({ id, name }) or setFacing(null) as it opens:
-                    who the look prompt was drawn for when J opened
 
   Most actions use /journal; exact page saves use /journal-write-v1 with a
   JSON [journalId,pageId,title,text] payload. See the journalCommand note
   in gamemode.js. Those lines are the panel's: J is the only way in, nobody is
   told to type them, and no help names them (Patrick, 4 Oct: buttons, not
   commands; #1630).
-
-  A faction or a business is a separate tab on this same panel, drawn only
-  when the server says this character may see it. Those lines go out as /book,
-  the same way.
 */
 (function () {
   if (window.thornswoodJournal) { return; }
@@ -56,15 +50,10 @@
   var pageDraft = null; // only the currently selected owned page
   var pendingLeave = null, leaveChoice = null, lastEdit = 'text', leaveNotice = '';
   var destructiveArm = null, destructiveTimer = 0, destructiveHeld = '';
-  var groupFieldError = null;
   var DESTRUCTIVE_ARM_MS = 5000; // The same second-press window as Office.
   var readingShared = -1, sharedDraft=null;
-  var openGroup = '';
   var escSection = 'journal';
   var onBoards = false;  // the Boards tab is what the right side shows (issue 1627)
-  // Who was in front of you when J opened, { id, name }, or null. The plugin
-  // hands it over from the look prompt (#1630); see setFacing.
-  var facing = null;
   // ONE CLICK, ONE JOURNAL (#2037). When New was pressed, and how many journals
   // there were then. Further presses are ignored until the server's view shows
   // the new one (setData) or NEW_WAIT_MS passes with no answer.
@@ -257,7 +246,6 @@
       '<div class="side" id="' + ID + '-side"></div>' +
       '<div class="main" id="' + ID + '-main"></div>' +
       '</div>' +
-      '<p id="' + ID + '-field-reason" role="status" aria-live="polite" style="display:none;margin:0;padding:0 18px"></p>' +
       '<div class="foot"><span id="' + ID + '-foot"></span><span style="flex:1"></span>' +
       '<button id="' + ID + '-help">Help</button>' +
       '<button id="' + ID + '-settings">Settings</button>' +
@@ -268,9 +256,6 @@
     root.addEventListener('focusin', rememberEditor);
     root.addEventListener('focusout', rememberEditor);
     root.addEventListener('input', resetDestructive);
-    root.addEventListener('input', function (ev) {
-      if (groupFieldError && ev.target === groupFieldError.field) clearGroupFieldError();
-    });
     root.addEventListener('click', function (ev) {
       if (destructiveArm && ev.target !== destructiveArm.button) resetDestructive();
     }, true);
@@ -280,9 +265,7 @@
       }
       var button = ev.target;
       if (!shown || !button || button.tagName !== 'BUTTON' ||
-          (button.getAttribute('data-do') !== 'dropbook' && button.getAttribute('data-g') !== 'disband' &&
-           button.getAttribute('data-g') !== 'remove' &&
-           button.id !== ID + '-discard') || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+          (button.getAttribute('data-do') !== 'dropbook' && button.id !== ID + '-discard') || (ev.key !== 'Enter' && ev.key !== ' ')) return;
       ev.preventDefault(); ev.stopPropagation();
       if (ev.repeat || destructiveHeld) return;
       destructiveHeld = ev.key;
@@ -294,7 +277,7 @@
     window.addEventListener('blur', function () { destructiveHeld = ''; resetDestructive(); });
     root.querySelector('#' + ID + '-close').onclick = close;
     // Help, beside Close (#1633): the help panel on its People topic, which
-    // has journals and group books, and this one put down; the help opens
+    // has journals, and this one put down; the help opens
     // first, so the keyboard is never let go between the two.
     root.querySelector('#' + ID + '-help').onclick = function () {
       try { if (window.thornswoodHelp) { window.thornswoodHelp.open('people'); } } catch (e) { }
@@ -359,7 +342,6 @@
   }
 
   function newJournal() {
-    openGroup = '';
     var now = Date.now();
     if (newQueued) {
       if (queued() > 0) { return false; }
@@ -470,7 +452,6 @@
   function escSections() {
     var result = ['journal'];
     if (data && data.boards && (data.boards.list || []).length) result.push('boards');
-    if (data && data.group && data.group.show) result.push('books');
     return result;
   }
   function drawSide() {
@@ -501,26 +482,6 @@
       }
     }
     if (escHost && escSection !== 'journal') html = '';
-    var group = data && data.group;
-    if (group && group.show && (!escHost || escSection === 'books')) {
-      html += '<h3>Group</h3>';
-      var gb = group.books || [];
-      if (!gb.length) { html += '<div class="none">No book yet.</div>'; }
-      for (var gi = 0; gi < gb.length; gi++) {
-        html += '<button class="item' + (gb[gi].id === openGroup ? ' sel' : '') +
-                '" data-group="' + esc(gb[gi].id) + '">' + esc(gb[gi].name) +
-                '<span class="c">' + esc(gb[gi].kind) + '</span></button>';
-      }
-      if (group.canBusiness || group.canFaction) {
-        html += '<input id="' + ID + '-gname" aria-label="Group name" placeholder="A name">';
-        if (group.canBusiness) {
-          html += '<button class="item go" data-found="business">New business</button>';
-        }
-        if (group.canFaction) {
-          html += '<button class="item go" data-found="faction">New faction</button>';
-        }
-      }
-    }
     if (!escHost || escSection === 'boards') html += boardsSide();
     put(side, html, 'side');
 
@@ -542,34 +503,15 @@
           var index = Number(this.getAttribute('data-shared'));
           var sharedSnapshot = JSON.stringify(((jd() && jd().shared) || [])[index]);
           leavePage(function () {
-            readingShared = index; openBook = ''; openPage = ''; editing = false; openGroup = ''; draw();
+            readingShared = index; openBook = ''; openPage = ''; editing = false; draw();
           }, function () { return sharedSnapshot !== undefined && JSON.stringify(((jd() && jd().shared) || [])[index]) === sharedSnapshot; });
           return;
         }
         var bookId = this.getAttribute('data-book');
         if (bookId === openBook && pageOf(bookOf(openBook), openPage)) return;
         leavePage(function () {
-          openBook = bookId; readingShared = -1; openPage = ''; editing = false; openGroup = ''; draw();
+          openBook = bookId; readingShared = -1; openPage = ''; editing = false; draw();
         }, function () { return !!bookOf(bookId); });
-      };
-    }
-    var groupBtns = side.querySelectorAll('button[data-group],button[data-found]');
-    for (var gbi = 0; gbi < groupBtns.length; gbi++) {
-      groupBtns[gbi].onclick = function () {
-        if (!shown || !root.contains(this)) return;
-        var found = this.getAttribute('data-found');
-        if (found) {
-          var nameEl = root.querySelector('#' + ID + '-gname');
-          var gname = nameEl ? String(nameEl.value || '').trim() : '';
-          clearGroupFieldError();
-          if (!needGroupField('gname', 'Give the group a name first.')) return;
-          net('/book new ' + found + ' ' + gname);
-          return;
-        }
-        var groupId = this.getAttribute('data-group');
-        leavePage(function () {
-          openGroup = groupId; openBook = ''; readingShared = -1; openPage = ''; editing = false; draw();
-        }, function () { return !!(data && data.group && data.group.show && (data.group.books || []).some(function (book) { return book.id === groupId; })); });
       };
     }
     var boardBtns = side.querySelectorAll('button[data-board]');
@@ -577,7 +519,7 @@
       boardBtns[bb].onclick = function () {
         var hold = this.getAttribute('data-board');
         leavePage(function () {
-          onBoards = true; openBook = ''; readingShared = -1; openPage = ''; editing = false; openGroup = '';
+          onBoards = true; openBook = ''; readingShared = -1; openPage = ''; editing = false;
           net('/board ' + hold); draw();
         }, function () { return !!(data && data.boards && (data.boards.list || []).some(function (board) { return board.hold === hold; })); });
       };
@@ -594,7 +536,7 @@
     Posting, taking and handing back stay at the board itself, on its panel.
   */
   function boardsShown() {
-    return onBoards && !openBook && !openGroup && readingShared < 0;
+    return onBoards && !openBook && readingShared < 0;
   }
 
   function boardsSide() {
@@ -679,308 +621,6 @@
     put(main, out);
   }
 
-  function groupBook() {
-    var g = data && data.group;
-    var rows = (g && g.books) || [];
-    for (var i = 0; i < rows.length; i++) {
-      if (rows[i].id === openGroup) { return rows[i]; }
-    }
-    return null;
-  }
-
-  function leftWords(row) {
-    if (row.on) { return 'here'; }
-    if (!row.left) { return ''; }
-    try {
-      var d = new Date(row.left);
-      if (isNaN(d.getTime())) { return ''; }
-      return 'left ' + d.toLocaleString();
-    } catch (e) { return ''; }
-  }
-
-  function gold(n) { return n == null || n === '' ? '' : String(n); }
-
-  function drawGroup(main) {
-    var book = groupBook();
-    if (!book) { put(main, '<div class="none">Gone.</div>'); return; }
-    var out = '<div class="from">' + esc(book.name) + ', ' + esc(book.kind) + '</div>';
-    if (book.read) {
-      out += '<b>People</b>';
-      var people = book.people || [];
-      if (!people.length) { out += '<div class="none">Nobody in it.</div>'; }
-      for (var i = 0; i < people.length; i++) {
-        var when = leftWords(people[i]);
-        out += '<div class="read">' + esc(people[i].name) + ', ' + esc(people[i].role) +
-               (when ? ', ' + esc(when) : '') + '</div>';
-      }
-      out += '<b>Prices</b>';
-      if (book.frozen) {
-        out += '<div class="none">Frozen: the owner\'s Discord account no longer holds Business Owner. ' +
-               'Its prices cannot be set or submitted, and its lists in the holds\' boxes do not count ' +
-               'until the role is back.</div>';
-      }
-      if (book.submitted && book.submitted.length) {
-        out += '<div class="none">Submitted to ' + esc(book.submitted.join(', ')) + '.</div>';
-      }
-      if (book.canPrices) {
-        out += '<div class="none">Leave the list on the notice board while you are standing at it. The list stays in the book.</div>';
-      }
-      var list = book.priceList || [];
-      if (!list.length) { out += '<div class="none">No prices yet.</div>'; }
-      for (var p = 0; p < list.length; p++) {
-        out += '<div class="read">' + esc(list[p].name) +
-               ' buy ' + esc(gold(list[p].buy)) + ' sell ' + esc(gold(list[p].sell));
-        if (book.canPrices) {
-          out += ' <button data-g="drop" data-name="' + esc(list[p].name) + '">Remove</button>';
-        }
-        out += '</div>';
-      }
-      if (book.canPrices) {
-        out += '<div class="bar"><input id="' + ID + '-price-name" aria-label="Item name" placeholder="what">' +
-               '<input id="' + ID + '-price-buy" aria-label="Buying price" placeholder="buy, blank if not">' +
-               '<input id="' + ID + '-price-sell" aria-label="Selling price" placeholder="sell, blank if not">' +
-               '<button data-g="price">Set price</button></div>';
-      }
-      out += '<b>Talk</b>';
-      var chat = book.chat || [];
-      if (!chat.length) { out += '<div class="none">Nothing said yet.</div>'; }
-      for (var c = 0; c < chat.length; c++) {
-        out += '<div class="read">(( ' + esc(chat[c].name) + ': ' + esc(chat[c].text) + ' ))</div>';
-      }
-    } else {
-      out += '<div class="none">You cannot read this book.</div>';
-    }
-    if (book.speak) {
-      out += '<div class="bar"><input id="' + ID + '-gline" aria-label="Out of character message" placeholder="out of character">' +
-             '<button class="go" data-g="say">Say</button></div>';
-    }
-    if (book.invite) {
-      /*
-        factions.md: "You invite the character in front of you, or by name".
-        The person in front is whoever the look prompt named when J opened,
-        sent as the same form id Y, H and L send. Nobody in front, no button.
-      */
-      out += '<div class="bar">' +
-             (facing ? '<button data-g="invitefacing">Invite ' + esc(facing.name) + '</button>' : '') +
-             '<input id="' + ID + '-ginvite" aria-label="Person to invite" placeholder="who is here">' +
-             '<button data-g="invite">Invite</button></div>';
-    }
-    if (book.canRoles) {
-      /*
-        Each role and what it may do, a permission lit while the role holds
-        it. A press switches that one and sends the role's whole list
-        (factions.md, Roles: "The owner makes the roles and sets what each
-        role may do").
-      */
-      out += '<b>Roles</b>';
-      var roleRows = book.roles || [];
-      var permNames = (data && data.group && data.group.permNames) || [];
-      /*
-        Roles reaches only as far as the permissions you hold (#4304): a
-        permission you lack cannot be switched, and a role that holds one
-        is the owner's to change. The server refuses both; the buttons say
-        so before anybody presses.
-      */
-      var grant = book.grant || [];
-      for (var ri = 0; ri < roleRows.length; ri++) {
-        out += '<div class="bar"><span class="grow">' + esc(roleRows[ri].name) + '</span>';
-        for (var pn = 0; pn < permNames.length; pn++) {
-          var held = (roleRows[ri].perms || []).indexOf(permNames[pn]) !== -1;
-          var shut = !!roleRows[ri].locked || grant.indexOf(permNames[pn]) === -1;
-          out += '<button data-g="perm" data-role="' + esc(roleRows[ri].name) + '" data-perm="' +
-                 esc(permNames[pn]) + '"' + (held ? ' class="go"' : '') + (shut ? ' disabled' : '') + '>' +
-                 esc(permNames[pn]) + '</button>';
-        }
-        out += '</div>';
-      }
-      out += '<div class="bar"><input id="' + ID + '-grole" aria-label="New role name" placeholder="a role">' +
-             '<button data-g="rolenew">New role</button></div>';
-      out += '<div class="bar"><input id="' + ID + '-grold" aria-label="Current role name" placeholder="a role">' +
-             '<input id="' + ID + '-grnew" aria-label="Replacement role name" placeholder="its new name">' +
-             '<button data-g="rolerename">Rename role</button></div>';
-    }
-    // Invite also removes someone who is not the owner (factions.md, Roles).
-    if (book.canRoles || book.invite) {
-      out += '<div class="bar"><input id="' + ID + '-gwho" aria-label="Person in the book" placeholder="who is in the book">' +
-             (book.canRoles ? '<input id="' + ID + '-gset" aria-label="Role to assign" placeholder="their role">' +
-                              '<button data-g="setrole">Set role</button>' : '') +
-             (book.invite ? '<button data-g="remove">Remove</button>' : '') + '</div>';
-    }
-    if (book.owner) {
-      out += '<div class="bar"><input id="' + ID + '-grename" aria-label="New group name" placeholder="a new name">' +
-             '<button data-g="rename">Rename</button>' +
-             '<button data-g="disband">Disband</button></div>';
-    }
-    if (book.staff) {
-      out += '<div class="bar"><input id="' + ID + '-ghand" aria-label="New owner" placeholder="who already belongs">' +
-             '<button data-g="give">Hand it on</button></div>';
-    }
-    if (book.leave) {
-      out += '<div class="bar"><button data-g="leave">Leave</button></div>';
-    }
-    put(main, out);
-    var actions = main.querySelectorAll('button[data-g]');
-    for (var a = 0; a < actions.length; a++) {
-      actions[a].onclick = onGroup;
-    }
-  }
-
-  // Own only the validity and description token installed for this refusal.
-  // Existing hints/errors, and newer changes by another owner, survive cleanup.
-  function clearGroupFieldError() {
-    var error = groupFieldError;
-    if (!error) return;
-    groupFieldError = null;
-    var field = error.field;
-    var ownsValidity = field.validity.customError && field.validationMessage === error.reason;
-    var newerError = field.validity.customError && !ownsValidity;
-    if (ownsValidity) field.setCustomValidity(error.custom);
-    // A surviving replacement error also owns its ordinary true ARIA marker.
-    if (field.getAttribute('aria-invalid') === 'true' && !newerError) {
-      if (error.invalid == null) field.removeAttribute('aria-invalid');
-      else field.setAttribute('aria-invalid', error.invalid);
-    }
-    if (error.added) {
-      var now = field.getAttribute('aria-describedby');
-      var remaining = now === error.installed ? error.described :
-        String(now || '').split(/\s+/).filter(function (id) { return id && id !== ID + '-field-reason'; }).join(' ');
-      if (remaining == null || remaining === '') field.removeAttribute('aria-describedby');
-      else field.setAttribute('aria-describedby', remaining);
-    }
-    var note = root.querySelector('#' + ID + '-field-reason');
-    note.textContent = ''; note.style.display = 'none';
-  }
-
-  function needGroupField(id, reason) {
-    var field = root.querySelector('#' + ID + '-' + id);
-    if (!field || !root.contains(field)) return false;
-    if (String(field.value || '').trim()) return true;
-    var described = field.getAttribute('aria-describedby');
-    var added = String(described || '').split(/\s+/).indexOf(ID + '-field-reason') < 0;
-    var installed = added ? (described ? described + ' ' : '') + ID + '-field-reason' : described;
-    groupFieldError = {field:field,reason:reason,custom:field.validity.customError ? field.validationMessage : '',
-      invalid:field.getAttribute('aria-invalid'),described:described,added:added,installed:installed};
-    var note = root.querySelector('#' + ID + '-field-reason');
-    note.textContent = reason; note.style.display = 'block';
-    field.setAttribute('aria-invalid', 'true');
-    field.setAttribute('aria-describedby', installed);
-    field.setCustomValidity(reason); field.focus(); field.reportValidity();
-    return false;
-  }
-
-  function gval(id) {
-    var el = root.querySelector('#' + ID + '-' + id);
-    return el ? String(el.value || '').trim() : '';
-  }
-
-  function blankGold(id) {
-    var v = gval(id);
-    return v ? v : '-';
-  }
-
-  function onGroup() {
-    if (!shown || !root.contains(this)) return;
-    clearGroupFieldError();
-    var book = groupBook();
-    if (!book) { return; }
-    var verb = this.getAttribute('data-g');
-    if (verb === 'say') {
-      var line = gval('gline');
-      if (!needGroupField('gline', 'Write a message first.')) return;
-      net('/book say ' + book.id + ' ' + line);
-      return;
-    }
-    if (verb === 'invite') {
-      var who = gval('ginvite');
-      if (!needGroupField('ginvite', 'Name the person to invite.')) return;
-      net('/book invite ' + book.id + ' ' + who);
-      return;
-    }
-    if (verb === 'invitefacing') {
-      if (!facing) { return; }
-      net('/book invite ' + book.id + ' ' + facing.id);
-      return;
-    }
-    if (verb === 'leave') { net('/book leave ' + book.id); openGroup = ''; return; }
-    if (verb === 'rename') {
-      var next = gval('grename');
-      if (!needGroupField('grename', 'Give the group a new name.')) return;
-      net('/book rename ' + book.id + ' ' + next);
-      return;
-    }
-    if (verb === 'disband') {
-      confirmDestructive(this, function () {
-        var current = groupBook(); return current && current.id === book.id && current.owner ? current : null;
-      }, 'disband "' + book.name + '"', function () {
-        if (net('/book disband ' + book.id)) { openGroup = ''; draw(); }
-      });
-      return;
-    }
-    if (verb === 'price') {
-      var item = gval('price-name');
-      if (!needGroupField('price-name', 'Name the item to price.')) return;
-      net('/book price ' + book.id + ' | ' + item + ' | ' + blankGold('price-buy') + ' | ' + blankGold('price-sell'));
-      return;
-    }
-    if (verb === 'drop') {
-      net('/book price ' + book.id + ' drop | ' + (this.getAttribute('data-name') || ''));
-      return;
-    }
-    if (verb === 'rolenew') {
-      var role = gval('grole');
-      if (!needGroupField('grole', 'Give the new role a name.')) return;
-      net('/book role ' + book.id + ' new | ' + role);
-      return;
-    }
-    if (verb === 'rolerename') {
-      var was = gval('grold');
-      var renamed = gval('grnew');
-      if (!needGroupField('grold', 'Name the current role.') ||
-          !needGroupField('grnew', 'Give the role a new name.')) return;
-      net('/book role ' + book.id + ' rename | ' + was + ' | ' + renamed);
-      return;
-    }
-    if (verb === 'perm') {
-      var rname = this.getAttribute('data-role') || '';
-      var flip = this.getAttribute('data-perm') || '';
-      var rows = book.roles || [];
-      var perms = [];
-      for (var ri = 0; ri < rows.length; ri++) {
-        if (rows[ri].name === rname) { perms = (rows[ri].perms || []).slice(); }
-      }
-      var at = perms.indexOf(flip);
-      if (at === -1) { perms.push(flip); } else { perms.splice(at, 1); }
-      // An empty list is a role that may do nothing, which the server keeps.
-      net('/book role ' + book.id + ' perm | ' + rname + ' | ' + perms.join(' '));
-      return;
-    }
-    if (verb === 'setrole') {
-      var person = gval('gwho');
-      var set = gval('gset');
-      if (!needGroupField('gwho', 'Name the person whose role changes.') ||
-          !needGroupField('gset', 'Name the role to assign.')) return;
-      net('/book member ' + book.id + ' role | ' + person + ' | ' + set);
-      return;
-    }
-    if (verb === 'remove') {
-      var gone = gval('gwho');
-      if (!needGroupField('gwho', 'Name the person to remove.')) { resetDestructive(); return; }
-      confirmDestructive(this, function () {
-        var current = groupBook();
-        return current && current.id === book.id && current.invite && gval('gwho') === gone
-          ? { book: current, who: gone } : null;
-      }, 'remove "' + gone + '" from "' + book.name + '"', function () {
-        net('/book member ' + book.id + ' remove | ' + gone);
-      });
-      return;
-    }
-    if (verb === 'give') {
-      var heir = gval('ghand');
-      if (!needGroupField('ghand', 'Name the new owner.')) return;
-      net('/book give ' + book.id + ' | ' + heir);
-    }
-  }
-
   function drawMain() {
     var main = root.querySelector('#' + ID + '-main');
     // Losing the source view is not permission to erase its private local draft.
@@ -991,8 +631,6 @@
       return;
     }
 
-
-    if (openGroup) { drawGroup(main); return; }
 
     if (readingShared >= 0) {
       var sh = ((jd() && jd().shared) || [])[readingShared];
@@ -1057,8 +695,7 @@
     var book = bookOf(openBook);
     if (!book) {
       if (boardsShown()) { drawBoards(main); return; }
-      put(main, '<div class="none">' + (escHost && escSection === 'books' ? 'Choose a book or start a group.' :
-        'Pick a journal on the left, or start one.') + '</div>');
+      put(main, '<div class="none">Pick a journal on the left, or start one.</div>');
       return;
     }
 
@@ -1275,14 +912,13 @@
   function put(host, html, subject) {
     if (subject === undefined) {
       var bv = data && data.boards;
-      subject = JSON.stringify([openGroup, readingShared, openBook, openPage, bv && bv.read && bv.read.hold]);
+      subject = JSON.stringify([readingShared, openBook, openPage, bv && bv.read && bv.read.hold]);
     }
     if (window.thornswoodDialog) { window.thornswoodDialog.patch(host, html, subject); } else { host.innerHTML = html; }
   }
 
   function draw() {
     if (!root || !shown) { return; }
-    clearGroupFieldError();
     resetDestructive();
     drawSide();
     drawMain();
@@ -1305,7 +941,6 @@
     if (escHost && window.thornswoodMenu) { window.thornswoodMenu.requestClose(); return; }
     if (!shown) { return; }
     resetDestructive(); destructiveHeld = '';
-    clearGroupFieldError();
     shown = false; cancelLeave(false);
     if (root) { root.className = ''; }
     tell('closed');
@@ -1320,11 +955,8 @@
       var previous = escSection;
       escSection = key || 'journal';
       if (escSection !== previous || (!escHost && escSection !== 'journal')) {
-        openBook = ''; openGroup = ''; openPage = ''; readingShared = -1; editing = false;
+        openBook = ''; openPage = ''; readingShared = -1; editing = false;
         onBoards = escSection === 'boards';
-        if (escSection === 'books' && data && data.group && data.group.books && data.group.books[0]) {
-          openGroup = data.group.books[0].id;
-        }
       }
       escHost = host; host.appendChild(root); shown = true; root.className = 'on esc-embedded';
       draw(); return true;
@@ -1341,19 +973,6 @@
     isOpen: function () { return shown; },
     scaleFor: scaleFor,
     fit: fit,
-    /*
-      Who was in front of you as J opened, from the look prompt
-      (thornswood-front.js, the journal facing handler), or null for nobody.
-      The group tab offers Invite with their name only while there is
-      somebody. Not redrawn under somebody typing, the same as setData.
-    */
-    setFacing: function (f) {
-      facing = (f && f.id) ? { id: String(f.id), name: String(f.name || 'them') } : null;
-      if (!shown) { return; }
-      var el = document.activeElement;
-      if (el && root && root.contains && root.contains(el) && typing(el)) { return; }
-      draw();
-    },
     setData: function (d) {
       took(function () { data = d || null; });
       if (window.thornswoodMenu && window.thornswoodMenu.refreshTabs) window.thornswoodMenu.refreshTabs();

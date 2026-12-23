@@ -113,6 +113,23 @@ Nobody is handed a company ware before the first haul has moved.
 The Riekling pieces that stay in the open book are company wares as
 well as race locked. They are named on [Cut items](cut-items.md).
 
+## Its pages
+
+The company's group has two pages no other faction has, in the Esc menu
+under the company's name, for a member whose role may read (Patrick, 16
+Dec 2026).
+
+- **Hauls**: every haul on every hold's board, with its cargo, where it
+  goes, what its hauler is paid, and whether it is open, yours or taken. A
+  hauler is named only when they are in the group. A haul is still taken
+  at its board.
+- **Ships**: each trade ship, the dock it is at or the one it is sailing
+  to and when it arrives, how much is aboard, and the routes. Loading and
+  sailing stay at the dock.
+
+The rest of the group's pages are on [Factions and
+businesses](factions.md).
+
 ## Sales that leave the world
 
 Sometimes there is an event where someone sells a thing out of
@@ -168,8 +185,9 @@ The lead of the company is a Faction Leader ticket in Discord, Apply:
 Faction Leader, picking Free Skyrim Trading Company. The role that
 lets a character handle a company sale is the company's member role,
 Free Skyrim Trading Company (it was called Trading Company until #3317),
-given and taken by the company's Leader on the faction panel in
-#free-skyrim-trading-company-seats, in the company's own category.
+which everybody the company's Leader takes in holds: the bot gives and
+takes it as they join and leave in the game
+([Factions](factions.md#the-factions-roles-in-discord)).
 `bot/Apply-Discord.py` makes that role, and `access.company` in the
 site's config names it. A sale out of Skyrim is the trade panel's Buy
 for the company, as above. The things the seller put up leave the

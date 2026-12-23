@@ -331,12 +331,13 @@
             { text: ' ' + text, color: C_TEXT }];
   }
 
-  /* The factions and businesses this character is in and may read, from the P
-     view: the chat's tabs and the channel label's menu. */
+  /* The factions, courts and businesses this character is in and may read,
+     from the Office pages' view: the chat's tabs and the channel label's
+     menu. A row marked staff is one they are not in. */
   function groups() {
-    var v = window.thornswoodSocialView, list = v && v.group && v.group.books;
-    if (!Array.isArray(list)) return [];
-    return list.filter(function (b) { return b && b.read && (b.owner || b.leave) && b.name; })
+    var kit = window.thornswoodMenuKit, v = kit && kit.state.groups;
+    if (!v) return [];
+    return v.rows.filter(function (b) { return b.read && !b.staff && b.name; })
       .map(function (b) { return { kind: b.kind === 'business' ? 'business' : 'faction', name: String(b.name) }; });
   }
 

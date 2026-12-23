@@ -427,6 +427,8 @@ const WRITERS = {
   'property/giveDeed': [1, 'one deed, DEED'],
   'property/giveNamed': [1, 'one named key or mold, KEY or MOLD'],
   'property/takeBlankMold': [1, 'only takes a mold away'],
+  'property/courtPour': [1, 'a court\'s gold into its coffer\'s chest (#9846): the gold is what fares, board fees and taxes took out of packs or sales first, counted in courtBook, and how much of it a chest was given is written on that chest in the same turn (test-scenario-courts.js)'],
+  'outer/moveGold': [1, 'gold between a group\'s coffer and a pack (#9838): the same count off one pile and onto the other, refused when the first holds less, both set in one mp.setInventoriesTogether or neither, so none is made (test-scenario-office.js)'],
   'spoils/purse': [1, 'THE MINT: forty gold a character, no more characters paid than the account has slots'],
   'trade/moveById': [1, 'moves a pile from one pack to the other, both packs in one bothPacks (section 4)'],
   'trade/saleById': [1, 'a company sale (#1393): the things out of the seller\'s pack and out of the world with the seller\'s share in, and the price less the worker\'s cut out of the worker\'s pack, which is never less than the share; both packs in one bothPacks (section 4)'],
@@ -565,17 +567,18 @@ for (const at of Object.keys(WRITERS)) {
     /if \(!right \|\| n\.delivered\)/.test(handLand) && /n\.down = n\.delivered;/.test(handLand));
   yes('merchant credit comes from durable finite stock or its debited purse, checked by the settlement and trading regressions',
     /nextPurse = npcBuys \? state\.purse - gold : state\.purse \+ gold/.test(code) &&
-    /credit = gold > 0 \? \[\{baseId:GOLD_BASE,count:gold\}\] : \[\]/.test(code) &&
+    /credit = gold > tax \? \[\{baseId:GOLD_BASE,count:gold - tax\}\] : \[\]/.test(code) &&
     /saved !== pending\.debitReceipt/.test(code) && /pending\.phase !== 'credit'/.test(code));
 }
 
 {
-  // Of all the writers, only two name gold: the mint that hands it out
-  // and a company sale. The fees and the fare once had their own (takeGold);
+  // Of all the writers, only these name gold: the mint that hands it out,
+  // a court's coffer and a company sale. The fees and the fare once had their own (takeGold);
   // they take through packFirst now. The ledger paying a letter's held pay back out
   // (#1374), and a company sale (#1393), which puts the seller's share in
   // and takes more than that out of the worker's pack in the same step,
-  // driven in section 4. A fifth one naming gold is a second mint until
+  // driven in section 4. A group's coffer (#9838) moves it between a chest and
+  // a pack, driven just below. A sixth one naming gold is a second mint until
   // somebody has read it.
 
   const namesGold = /\b(GOLD|GOLD_ID|goldId)\b|\b0x0*[fF]\b/;
@@ -589,9 +592,10 @@ for (const at of Object.keys(WRITERS)) {
   // moveById checks the existing offer for gold solely to select which
   // successful atomic sale counts in the private record. Its inventory math is unchanged.
   // The fees and the fare take through packFirst's goldCut (#4901, #5908), which writes no pack itself.
-  yes('of the writers, only purse and the two trade paths name gold' +
+  // A court's coffer is given the gold its register says it has and has not been given yet.
+  yes('of the writers, only purse, the two trade paths, a group\'s coffer and a court\'s name gold' +
       (naming.length ? ' (' + naming.join(', ') + ')' : ''),
-      naming.join(',') === 'spoils/purse,trade/moveById,trade/saleById');
+      naming.join(',') === 'outer/moveGold,property/courtPour,spoils/purse,trade/moveById,trade/saleById');
 }
 
 {

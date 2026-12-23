@@ -15,7 +15,7 @@ function make() {
     roles: () => ({ business: true, account: 'a' }), nameOf: () => 'Ada', refresh: () => {} } };
   vm.createContext(ctx);
   vm.runInContext(block + '\nthis.api = thornswoodBooks(env);', ctx);
-  return ctx.api;
+  return require('../../tests/fixtures/books-driver')(ctx.api);
 }
 try {
   const api = make();

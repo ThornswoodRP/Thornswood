@@ -203,7 +203,8 @@ promoted or older than main. A deploy by tag asks the App for
    the Deployment says **success**. A success marks the Deployment before it
    inactive.
 
-Every Deployment's log is left in the dev server's data folder as
+Every Deployment's log but a content build's
+([The content build](#the-content-build)) is left in the dev server's data folder as
 `deploy-<id>.log` (`deploy-<tag>-<stamp>.log` for a deploy by tag), the
 newest ten. The status's log link points there:
 `http://play.thornswood.net:7788/deploy-<id>.log`. That folder is served to
@@ -519,6 +520,14 @@ release runs on GitHub, which has no game data, so it takes them from a
   `build.json` says) or error (the gate never took the line, or GitHub
   refused the upload). A single look (`once`) leaves these Deployments to
   the service, which is the one with the gate.
+- Everything a build printed is kept as `deploy-<id>.log`, by its
+  Deployment's id, in `C:\Thornswood-Agent\logs`, the newest 100 (#9705). A
+  status holds 140 characters, so a failure's gives the start of the reason
+  and ends with the read that brings the rest:
+  `pwsh scripts/vps/Box-Run.ps1 -Line 'Get-Logs -Deployment <id>'`. Only
+  SYSTEM and Administrators read that folder and nothing serves it, so the
+  status has no log link: a queued merge's tools print what an unmerged
+  commit has them print.
 
 The draft is written with a token of its own that asks only for **Contents:
 write**, minted only where `agent.json` names `content`. The installer names

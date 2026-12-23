@@ -154,8 +154,9 @@ const expression = C.readText + ';(' + (function (sources) {
   click('.tab-search-results button');
 
   yes('actual journal mounts',root.querySelector('#ts-journal.esc-embedded') !== null);
-  window.thornswoodJournal.setData({group:{show:true,books:[],canBusiness:true},boards:{list:[{hold:'rift',where:'Riften'}]}});
-  yes('books expose Office only when the authenticated social view grants it',!!root.querySelector('[data-group=Office]'));
+  window.thornswoodJournal.setData({boards:{list:[{hold:'rift',where:'Riften'}]}});
+  menu.setGroups({profile:41,rows:[],can:{business:true},at:1});
+  yes('groups expose Office only when the server grants it',!!root.querySelector('[data-group=Office]'));
   menu.setCharacter({creating:false,identity:{name:'Ada',profile:41},activeQuests:{board:[],guild:[]}});
   yes('owned quests never hide the distinct Notice Boards tab',!!root.querySelector('[data-tab=quests]')&&!!root.querySelector('[data-tab=boards]'));
   var destination={title:'Hidden supply',cell:'800:Dragonborn.esm',position:[-70,40,8],map:{world:'800:Dragonborn.esm',name:'Solstheim',pos:[-70,40,8],landmarks:[{name:'Harbour',pos:[30,0]}]}};
@@ -173,9 +174,9 @@ const expression = C.readText + ';(' + (function (sources) {
   menu.openTab('boards');
   yes('boards have their own existing navigation surface',!!root.querySelector('#ts-journal [data-board=rift]') && !root.querySelector('#ts-journal [data-new]'));
   click('[data-group=Office]');
-  yes('books and ledgers move out of personal journals',!!root.querySelector('#ts-journal [data-found=business]') && !root.querySelector('#ts-journal [data-board]'));
-  window.thornswoodJournal.setData(null);
-  yes('Office is removed when its book grant is removed',!root.querySelector('[data-group=Office]'));
+  yes('groups are out of personal journals',root.textContent.includes('New group') && !root.querySelector('#ts-journal'));
+  window.thornswoodJournal.setData(null);menu.setGroups({profile:41,rows:[],can:{},at:2});
+  yes('Office is removed when its grant is removed',!root.querySelector('[data-group=Office]'));
 
   click('[data-group=Help]');
   click('[data-tab=settings]');

@@ -97,6 +97,7 @@
     root.querySelector('#' + ID + '-gold').textContent = Number.isInteger(data.gold) ? String(data.gold) : 'Unknown';
     var body = '<div class="mode"><button data-mode="work" aria-pressed="'+(mode==='work')+'">Guild work</button><button data-mode="trade" aria-pressed="'+(mode==='trade')+'">Trade</button></div>';
     body += '<div data-section="work"'+(mode==='work'?'':' hidden')+'>';
+    var tax = data.tax ? '<p class="note">This hold takes ' + esc(data.tax) + '% of what a trader pays you, as tax.</p>' : '';
     if (data.note) body += '<p class="note" role="status">' + esc(data.note) + '</p>';
     // What talk in the shop is of today: a place to find (#8113).
     if (data.rumour) body += '<p class="rumour">' + esc(data.rumour) + '</p>';
@@ -155,7 +156,7 @@
     }
     body += '</div><div data-section="trade"'+(mode==='trade'?'':' hidden')+'><div class="tabs"><button data-page="buy" aria-pressed="'+(page==='buy')+'">Buy</button><button data-page="sell" aria-pressed="'+(page==='sell')+'">Sell</button><button data-page="supply" aria-pressed="'+(page==='supply')+'">Supply</button></div><div data-section="sell"'+(page==='sell'?'':' hidden')+'>';
     if (Number.isInteger(data.purse) && data.purse - (data.reservedPurse || 0) <= 0) body += '<div class="empty">The trader&#39;s purse is empty.</div>';
-    body += '<h3>Sell from your pack</h3>';
+    body += '<h3>Sell from your pack</h3>' + tax;
     var rows = data.offers || [];
     var saleCount = 0;
     for (var i = 0; i < rows.length; i++) {
@@ -176,7 +177,7 @@
       body += tradeLine(shelf, 'buy', Math.min(shelf.stock, 100000));
     }
     if (!shelfCount) body += '<p class="note">This trader has no goods for sale.</p>';
-    body += '</div><div data-section="supply"'+(page==='supply'?'':' hidden')+'><h3>Supply</h3>';
+    body += '</div><div data-section="supply"'+(page==='supply'?'':' hidden')+'><h3>Supply</h3>' + tax;
     var supply = data.supply || [];
     for (var s = 0; s < supply.length; s++) {
       if (!supply[s].ready && !supply[s].waitUntil) continue;

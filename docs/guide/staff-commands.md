@@ -22,6 +22,7 @@ Press Enter to open the game's chat box. Type `/help` or `/commands` to see the 
 - [The world and the company](#the-world-and-the-company)
 - [Fishing spots](#fishing-spots)
 - [Test progression](#test-progression)
+- [Groups and hold offices](#groups-and-hold-offices)
 - [Guild work](#guild-work)
 - [Watching, and the staff pages](#watching-and-the-staff-pages)
 - [Crafting](#crafting)
@@ -217,6 +218,15 @@ Staff. Typed in chat.
 ## Test progression
 
 `/rankup`, `/setclass` and `/setprofession` change ranks, a class or a profession through the same rules play uses. Playtesters use them on themselves on Dev and Main; admins add `for <person>`. Examples are on [Testing progression](../systems/testing-progression.md).
+
+## Groups and hold offices
+
+Nothing is typed. Both are in the Esc menu, under Staff.
+
+| Sent by | What it does |
+| --- | --- |
+| `/group-v1` | Groups: every business and faction, with their own pages. [Factions](../systems/factions.md) says what each page does. |
+| `/office` | Courts, under Staff in the Esc menu: names or removes a hold's Court, Steward and Guards. [Offices](../systems/offices.md) says who holds each. |
 
 ## Guild work
 
