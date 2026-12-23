@@ -36,3 +36,31 @@ machine that sees the body puts it back down. The person's character
 is not touched. A body the world placed is the spell working as
 written. The yes on [Death](../../death.md) has no record in the
 server, so the server cannot see one, and refuses every time.
+
+A summoned creature is the server's, so everybody near sees it and
+its blows count. A spell, scroll or staff that summons (the Sanguine
+Rose's dremora, the atronachs, a familiar) has the server set the
+creature down in front of its caster for the spell's time. One
+stands for each caster: a second summon sends the first away. It
+walks after its caster, goes through a door with them, and fights
+whoever fights them, never its caster and never a person who has not
+struck it. It goes when its time is up, when it falls, and when its
+caster falls or leaves. No game makes a creature of its own for the
+spell.
+
+A few spells make their creature by a script of their own: the illusory
+copies of Simulacrum, Greater Simulacrum and Shadow Legion, and the dead
+wolf of Exhume Wolf. Those are the server's too. The spell decides where
+each one is and how many there are, none of them sends a summoned
+creature away, and a body lies for the spell's time with nothing to find
+on it.
+
+Cast at a person, those illusory copies look like them: their face, and
+what they are wearing and holding, which nobody can take off the copy.
+The copy fights the person it was made of and nothing hurts it. Over its
+head is what each onlooker sees over the person's own: their name for
+their friends, Stranger for everybody else.
+
+Banish sends a summoned creature away, whoever summoned it, when the
+creature's level is no higher than the spell's. A staff of it does the
+same. It does nothing to a creature nobody summoned.

@@ -553,11 +553,13 @@
     /*
       WHY THIS PERSON CANNOT MEND THIS PIECE WHERE THEY STAND, or '' when
       they can. here is the bench keys they stand at (api.benchesHere). The
-      wrong trade is said first, because no bench changes that.
+      wrong trade is said first, because no bench changes that. brief is the
+      same answer in the few words the panel's row has room for.
     */
-    function whereToMend(state, here, p) {
+    function whereToMend(state, here, p, brief) {
       var list = makersOf(p.entry.baseId, p.kind);
       if (!list.length) {
+        if (brief) { return 'Nobody makes it yet'; }
         return 'Nobody makes your ' + p.name + ' or its kit, so nobody can mend it yet.';
       }
       var prof = (state && state.prof) ? String(state.prof).toLowerCase() : '';
@@ -573,12 +575,16 @@
           var theirs = list.filter(function (m) { return m.prof === trades[t]; });
           by.push(aWord(trades[t]) + ' at ' + placesOf(theirs));
         }
+        if (brief) {
+          return trades.map(function (x) { return x.charAt(0).toUpperCase() + x.slice(1); }).join(' or ') + ', at ' + placesOf(list);
+        }
         return 'Your ' + p.name + ' is ' + trades.map(function (x) { return aWord(x) + '\'s'; }).join(' or ') +
                ' work. It is mended by ' + by.join(' or ') + '.';
       }
       for (var k = 0; k < mine.length; k++) {
         if (here.indexOf(mine[k].bench) !== -1) { return ''; }
       }
+      if (brief) { return 'Only at ' + placesOf(mine); }
       return 'Your ' + p.name + ' is mended at ' + placesOf(mine) + '. Stand at one and mend it there.';
     }
 
@@ -671,7 +677,7 @@
     function view(actorId) {
       var entries = api.inventory(actorId);
       if (!entries) {
-        return { open: true, rows: [], kits: [],
+        return { open: true, rows: [], kits: [], chests: [],
                  note: 'The server cannot read your pack right now. Try again in a moment.' };
       }
       var state = null;
@@ -702,7 +708,7 @@
           continue;
         }
         // Where it is mended, and by whom, when it is not here (#4578).
-        var where = whereToMend(state, here, p);
+        var where = whereToMend(state, here, p, true);
         // The item by its plugin, never the raw id, in what the view keeps (#6245).
         var row = { base: descWord(p.entry.baseId), cond: p.cond, name: p.name, count: n, worn: worn,
                     kind: p.kind, kit: kits[p.kind].name, maker: kits[p.kind].maker, to: to,
@@ -712,7 +718,33 @@
         rows.push(row);
       }
       rows.sort(function (a, b) { return a.cond - b.cond; });
-      return { open: true, rows: rows, kits: kitRows, benches: here.map(benchWords), breakChance: BREAK_CHANCE };
+      return { open: true, rows: rows, kits: kitRows, benches: here.map(benchWords), breakChance: BREAK_CHANCE,
+               chests: chestsNear(actorId) };
+    }
+
+    /*
+      YOUR OWN CHESTS ROUND YOU, what is in them that wears, and how long
+      until they next lose DULL_PER_DAY. Each is brought up to date first, as
+      an opening does, so the numbers are what is in it now; a chest nobody
+      has opened since it was claimed has its clock started by the same call.
+    */
+    function chestsNear(actorId) {
+      var ids = [];
+      try { ids = api.chestsNear ? api.chestsNear(actorId) || [] : []; } catch (e) { ids = []; }
+      var out = [];
+      for (var i = 0; i < ids.length; i++) {
+        opened(ids[i]);
+        var clock = null;
+        try { clock = api.clockOf(ids[i]); } catch (e) { clock = null; }
+        if (!clock || !(Number(clock.at) > 0)) { continue; }
+        var pieces = piecesIn(api.inventory(ids[i]) || []).map(function (p) {
+          return { name: p.name, cond: p.cond, count: Number(p.entry.count) || 0 };
+        });
+        if (!pieces.length) { continue; }
+        out.push({ place: api.placeOf(ids[i]), lose: DULL_PER_DAY, rows: pieces,
+                   nextMs: Number(clock.at) + ((Number(clock.days) || 0) + 1) * DAY_MS - api.now() });
+      }
+      return out;
     }
 
     /*
@@ -1252,6 +1284,15 @@
       var by = cell ? prop.holderOf(cell) : null;
       return !!(by && Number(by.by) > 0);
     },
+    // The chests of this person's own in the room they stand in, nearest first.
+    chestsNear: function (actorId) {
+      var prop = g.__thornswoodProperty;
+      return prop && prop.stockFor ? prop.stockFor(actorId, actorId) : [];
+    },
+    placeOf: function (id) {
+      var prop = g.__thornswoodProperty;
+      return prop && prop.placeOf ? prop.placeOf(String(mp.get(id, 'worldOrCellDesc') || '')) : '';
+    },
     isContainer: kindIsContainer,
     cellOf: function (id) {
       try { return String(mp.get(id, 'worldOrCellDesc') || ''); } catch (e) { return ''; }
@@ -1273,6 +1314,12 @@
         payload.staffSelf = g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'progression','playtester'):!!(pid && roles && roles.playtester(pid));
         payload.staffOther = g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'progression','admin'):!!(pid && roles && roles.admin(pid));
       } catch (e) { payload.staffSelf = false; payload.staffOther = false; }
+      // Staff see who was repaired for testing, by whom and how much; nobody else is sent it.
+      var staff = g.__thornswoodStaff;
+      if ((payload.staffSelf || payload.staffOther) && staff && staff.recentRecord) {
+        payload.staffLog = (staff.recentRecord(30).rows || []).filter(function (r) { return r.did === 'repair'; }).slice(0, 20)
+          .map(function (r) { return { at: r.at, who: r.who, by: r.by, items: r.items || 0 }; });
+      }
       try { mp.set(id, PANEL_PROPERTY, payload); } catch (e) {
         log('durability: could not send the repair panel to', Number(id).toString(16) + ':', e);
       }

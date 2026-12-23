@@ -171,12 +171,16 @@
     try {
       var css = document.createElement('style');
       css.textContent = [
-        '#thornswood-mic{position:fixed;left:50%;bottom:74px;transform:translateX(-50%);',
-        'z-index:2147483646;pointer-events:none;display:flex;flex-direction:column;',
-        'align-items:center;gap:3px;font:600 12px/1 "Segoe UI",system-ui,sans-serif;',
+        // The approved HUD drawing's place and sizes, drawn at 1280 by 720.
+        // Beneath our panels (2147483000 and up), with the look prompt (#1739):
+        // it was over them, so it was drawn on top of an open menu.
+        '#thornswood-mic{--p:min(calc(100vw / 1280),calc(100vh / 720));',
+        'position:fixed;left:50%;top:calc(100vh - 80 * var(--p));transform:translateX(-50%);',
+        'z-index:2147482900;pointer-events:none;display:flex;flex-direction:column;',
+        'align-items:center;gap:calc(2 * var(--p));font:600 max(12px,calc(12 * var(--p)))/1 "Segoe UI",system-ui,sans-serif;',
         'letter-spacing:.14em;text-transform:uppercase;transition:opacity .18s ease}',
         '#thornswood-mic .tw-word{text-shadow:0 1px 3px rgba(0,0,0,.95)}',
-        '#thornswood-mic svg{display:block;filter:drop-shadow(0 1px 3px rgba(0,0,0,.95))}',
+        '#thornswood-mic svg{display:block;width:calc(13 * var(--p));height:calc(17 * var(--p));filter:drop-shadow(0 1px 3px rgba(0,0,0,.95))}',
         // Only while a voice is actually going out. A resting indicator that
         // pulses is an indicator you stop seeing.
         '#thornswood-mic.tw-live svg{animation:twPulse 1.15s ease-in-out infinite}',
@@ -324,10 +328,10 @@
           if (!m.on) hushUntil = 0;
           else if (Number.isFinite(m.remainingMs)) hushUntil = Date.now() + Math.max(0, m.remainingMs);
         }
-        publishMarks(); drawMic(); return;
+        publishSpeaking(); publishMarks(); drawMic(); return;
       }
-      if (m.t === 'pos') { lastWho = m.who || {}; noteRows(lastWho); publishMarks(); drawMic(); return; }
-      if (m.t === 'moved') { applyMoved(lastWho, m); noteRows(m.who || {}, lastWho); publishMarks(); drawMic(); return; }
+      if (m.t === 'pos') { lastWho = m.who || {}; noteRows(lastWho); publishSpeaking(); publishMarks(); drawMic(); return; }
+      if (m.t === 'moved') { applyMoved(lastWho, m); noteRows(m.who || {}, lastWho); publishSpeaking(); publishMarks(); drawMic(); return; }
     };
     n.board(onNet);
   }
@@ -363,6 +367,26 @@
     not, and neither does turning their text off, so neither is read
     here. Staff silence arrives as the microphone being closed.
   */
+  /*
+    Speaking, for this person's own character (#9078). While the voice
+    server has them talking (the row the marks above are drawn from, on
+    every other screen) and their own key or lock is still down, their
+    character plays a talking idle. thornswood-emotes.js plays it on this
+    person's own character, so the engine carries it to everybody who can
+    see them, the way it carries a wave, and it is that plugin that leaves
+    it off while anything that matters more is playing. A staff silence
+    is not talking, and neither is a key held with no voice connected,
+    since then the server's row never says talk.
+  */
+  var speakingSaid = null;
+  function publishSpeaking() {
+    var me = lastWho[cfg.profileId];
+    var on = !!(talking && me && me.talk && !selfHushed());
+    if (on === speakingSaid) return;
+    speakingSaid = on;
+    try { window.skyrimPlatform.sendMessage('thornswood-talking', on ? '1' : '0'); } catch (e) { /* no game around the page (a browser test): nobody to tell */ }
+  }
+
   var markSig = '';
   function publishMarks() {
     var me = lastWho[cfg.profileId];
@@ -406,6 +430,7 @@
         cfg.profileId = nextProfile;
       }
       report('config', 'profile ' + cfg.profileId);
+      publishSpeaking();
       publishMarks();
       drawMic();
       connect();
@@ -420,6 +445,7 @@
       v = !!v;
       if (v === talking) return;
       talking = v;
+      publishSpeaking();
       drawMic();
     },
 

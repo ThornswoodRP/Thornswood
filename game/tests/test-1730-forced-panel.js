@@ -28,6 +28,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const SRC = process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(SRC, 'utf8')).replace(/\r/g, '');
@@ -72,7 +73,10 @@ const FNS = {
   hallDoorForms: fnOf('function hallDoorForms() {'),
   hallDoorView: fnOf('function hallDoorView(actorId) {'),
   setHallDoorWalk: fnOf('function setHallDoorWalk(actorId, walking) {'),
-  activateHallDoor: fnOf('function activateHallDoor(refrId, actorId, baseDesc) {'),
+  savePicks: fnOf('function savePicks(actorId, picks) {'),
+  picksOf: fnOf('function picksOf(actorId) {'),
+  doorTownOf: fnOf('function doorTownOf(actorId) {'),
+  activateInHall: fnOf('function activateInHall(refrId, actorId, baseDesc) {'),
   sendToHall: fnOf('function sendToHall(actorId) {'),
   beginAppearance: fnOf('function beginAppearance(actorId) {'),
   startingProvisions: fnOf('function startingProvisions() {'),
@@ -88,7 +92,8 @@ const NUMS = ['CHARGEN_TICK_MS', 'SETTLE_MS', 'NUDGE_MS', 'MOVED_ENOUGH_MS', 'MO
 const K = {};
 for (const n of NUMS) { K[n] = num(n); }
 const PROP = (/\nconst CHARGEN_PROPERTY = '([^']+)';/.exec(gm) || [])[1] || null;
-const HALL_SRC = (/\nconst HALL = (\{[\s\S]*?\n\});/.exec(gm) || [])[1] || null;
+// The cellar is chargen.json's hall, read through the CHARGEN table.
+const HALL_SRC = /\nconst HALL = CHARGEN\.hall;\n/.test(gm) ? 'CHARGEN.hall' : null;
 let CHARGEN = null;
 {
   const m = /\nconst CHARGEN = (\{.*\});\n/.exec(gm);
@@ -104,7 +109,7 @@ yes('the chargen tick, its steps, its handle, the rules and the character block 
     (missing.length ? ' (missing: ' + missing.join(', ') + ')' : ''), missing.length === 0);
 if (missing.length) { done(); } else {
 
-const HALL = new Function('return ' + HALL_SRC)();
+const HALL = CHARGEN.hall;
 const PASSAGES = CHARGEN.towns;
 const SHIFT = CHARGEN.shift;
 const TOWN_BY_KEY = {};
@@ -131,7 +136,7 @@ function server(t0) {
     if (!ids[desc]) { ids[desc] = 0x1000 + Object.keys(ids).length; }
     return ids[desc];
   }
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return S.online.slice(); }
@@ -149,7 +154,7 @@ function server(t0) {
     getDescFromId: function (id) { return (id >>> 0).toString(16); },
     lookupEspmRecordById: function () { return null; },
     callPapyrusFunction: function () { return undefined; }
-  };
+  });
   const FakeDate = function () { return new Date(S.clock); };
   FakeDate.now = function () { return S.clock; };
   const ctx = {
@@ -166,8 +171,7 @@ function server(t0) {
     say: function (id, text) { S.said.push({ id: id, text: String(text) }); },
     notify: function () { },
     log: function () { },
-    giveTool: function () { return null; },
-    INSTRUMENT_SPELL: '9456:PlayFluteLuteDrum.esp'
+    giveTool: function () { return null; }
   };
   for (const n of NUMS) { ctx[n] = K[n]; }
   ctx.globalThis = ctx;

@@ -564,7 +564,18 @@ const s = JSON.parse(fs.readFileSync(path.join(root, 'server-settings.json'), 'u
 const udp = dgram.createSocket('udp4');
 udp.bind(s.port, '127.0.0.1');
 const tcp = net.createServer(function (c) { c.end(); }).listen(s.port === 7777 ? 3000 : s.port + 1, '127.0.0.1');
-setTimeout(function () { udp.close(); tcp.close(); }, 1800000);
+// Asked to stop the way skymp5-server is (#9056): stop.json in its data
+// folder names this pid; it takes the file away and ends with 0, every save
+// written, before the task is ended.
+function askedToStop() {
+  const f = path.join(root, s.dataDir || 'data', 'stop.json');
+  try { if (JSON.parse(fs.readFileSync(f, 'utf8')).pid !== process.pid) { return false; } } catch (e) { return false; }
+  fs.rmSync(f, { force: true });
+  return true;
+}
+function end() { clearInterval(watch); clearTimeout(life); udp.close(); tcp.close(); }
+const watch = setInterval(function () { if (askedToStop()) { end(); } }, 250);
+const life = setTimeout(end, 1800000);
 '@
 $gameStub = Join-Path $work 'game-stub.js'
 Put $gameStub $gameJs
@@ -589,7 +600,17 @@ Put (Join-Path $repo 'bot\staff-channel.txt') '0'
 Put (Join-Path $repo 'bot\dev-channel.txt') '0'
 Put (Join-Path $repo 'bot\news-channel.txt') '0'
 Put (Join-Path $repo 'bot\assets\join-card.png') 'not really a picture'
-Put (Join-Path $repo 'game\gamemode.js') '// the committed gamemode'
+# The gamemode and the one part it is built from (#5348): the artifact builds
+# game/gamemode.js from the commit's game/gamemode parts, never from the
+# committed copy, so each case's gamemode text is written as that part too. A
+# part ends with a line break (Build-Gamemode.js refuses one that does not),
+# so every text here does.
+function Gamemode([string]$text) {
+    Put (Join-Path $repo 'game\gamemode.js') $text
+    Put (Join-Path $repo 'game\gamemode\main.ts') $text
+}
+Put (Join-Path $repo 'game\gamemode\order.json') '{ "parts": ["main.ts"] }'
+Gamemode "// the committed gamemode`n"
 # And its tables (#5191), which the gamemode artifact carries with it.
 Put (Join-Path $repo 'game\gamemode-tables\WAY_OUT.json') '{}'
 Put (Join-Path $repo 'game\content\Thornswood-Content.esp') 'the generated content fixture'
@@ -1189,12 +1210,18 @@ if ($Part -eq 'SiteVoice') {
     # beside the server files: the build this commit records (#2076, #2113).
     Copy-Item -LiteralPath $serverRecord -Destination (Join-Path $devRoot 'server-build.json')
     Task ($TaskPrefix + ' Dev Server') $node.Source ('"' + $gameStub + '" "' + $devRoot + '"') $devRoot
-    $gm = Join-Path $repo 'game\gamemode.js'
     $launcher = Join-Path $work 'launcher'
     $null = [IO.Directory]::CreateDirectory($launcher)
     $devNote = "The dev gamemode deploy test`n- This line is long enough for the shape check to pass."
+    # The countdown before a stop is as long as the caller says (-Minutes,
+    # a minute by default), and an empty room still waits all of it out
+    # (#5784), plus the twenty seconds the scripts add so its last line lands.
+    # Nobody listens to the stand-in, so a minute here was a minute of nothing
+    # in every swap. Three seconds runs the same countdown, and the checks
+    # below read that it was said and waited out.
+    $countdown = 0.05
     $dev = @{ Vps = '127.0.0.1'; User = 'nobody'; Root = $devRoot; Task = ($TaskPrefix + ' Dev Server')
-              Dist = (Join-Path $work 'dist'); Wait = 10; Note = $devNote }
+              Dist = (Join-Path $work 'dist'); Wait = 10; Note = $devNote; Minutes = $countdown }
     function DevUp { return ((UdpOwner $devPort) -gt 0) -and ((Listener ($devPort + 1)) -gt 0) }
     Yes 'Deploy-DevGamemode: the stand-in dev server is up' (WaitFor { DevUp })
 
@@ -1203,7 +1230,7 @@ if ($Part -eq 'SiteVoice') {
     $recText = [IO.File]::ReadAllText($serverRecord)
     $recCommit = [string]($recText | ConvertFrom-Json).source.commit
     Put (Join-Path $devRoot 'server-build.json') $recText.Replace($recCommit, ('f' * 40))
-    Put $gm '// dev v2'
+    Gamemode "// dev v2`n"
     $live = Live $devRoot
     $pidBefore = UdpOwner $devPort
     $scpBefore = $global:TsScpCount
@@ -1220,8 +1247,13 @@ if ($Part -eq 'SiteVoice') {
     $failed = $script:fail
     Yes 'Deploy-DevGamemode: a good gamemode is SWAP OK and the dev server answers as a new process' (
         $r.Ok -and $r.Said -match 'runs the build this commit records' -and $r.Said -match 'SWAP OK' -and
-        (Get (Join-Path $devRoot 'gamemode.js')) -eq '// dev v2' -and
+        (Get (Join-Path $devRoot 'gamemode.js')) -eq "// dev v2`n" -and
         (WaitFor { DevUp }) -and ((UdpOwner $devPort) -ne $pidBefore))
+    Yes '  and with nobody on, the stop was said in Discord and its countdown waited out (#5784)' (
+        $r.Said -match ('nobody is on the dev server; saying it in Discord, then ' + $countdown + ' minutes before the stop') -and
+        $r.Said -match 'the countdown has run out in the game, going now')
+    Yes '  and the old server was asked to write its saves and stopped by itself before its task was ended (#9056)' (
+        $r.Said -match "pid $pidBefore wrote every save and stopped")
     Yes '  and its stamp went in beside it, and the settings were edited in the stage, not in place' (
         (Test-Path -LiteralPath (Join-Path $devRoot 'thornswood-build.json')) -and
         (Get (Join-Path $devRoot 'server-settings.json')) -match 'thornswoodVoicePort')
@@ -1238,7 +1270,7 @@ if ($Part -eq 'SiteVoice') {
 
     $live = Live $devRoot
     $pidBefore = UdpOwner $devPort
-    Put $gm '// dev v3'
+    Gamemode "// dev v3`n"
     $a = $dev.Clone(); $a['Corrupt'] = 'gamemode\.js$'
     $r = Deploy 'Deploy-DevGamemode.ps1' $a
     $failed = $script:fail
@@ -1254,7 +1286,7 @@ if ($Part -eq 'SiteVoice') {
         (-not $r.Ok) -and ((Live $devRoot) -eq $live) -and ((UdpOwner $devPort) -eq $pidBefore))
     if ($script:fail -gt $failed) { Show }
 
-    Put $gm '// dev v4, will-not-start'
+    Gamemode "// dev v4, will-not-start`n"
     $r = Deploy 'Deploy-DevGamemode.ps1' $dev.Clone()
     $failed = $script:fail
     Yes 'Deploy-DevGamemode: a gamemode that does not start is SWAP ROLLED BACK, and the deploy fails' ((-not $r.Ok) -and $r.Said -match 'SWAP ROLLED BACK')
@@ -1287,11 +1319,13 @@ if ($Part -eq 'SiteVoice') {
     $null = WaitFor { LiveUp }
     $pidBefore = UdpOwner $livePort
     $r = Deploy 'Deploy-Server.ps1' @{ Vps = '127.0.0.1'; User = 'nobody'; Root = $liveRoot; Task = ($TaskPrefix + ' Live Server')
-                                       Dist = (Join-Path $work 'dist'); Wait = 10; PutBack = $true }
+                                       Dist = (Join-Path $work 'dist'); Wait = 10; PutBack = $true; Minutes = $countdown }
     $failed = $script:fail
     Yes 'Deploy-Server -PutBack puts the newest .prev back, and the server answers as a new process' (
         $r.Ok -and (Get (Join-Path $liveRoot 'gamemode.js')) -eq '// live before' -and (WaitFor { LiveUp }) -and ((UdpOwner $livePort) -ne $pidBefore))
     Yes '  and keeps what it took out in .undone' ((@(Kept $liveRoot '.undone-*')).Count -eq 1)
+    Yes '  and with nobody on, the stop was said in Discord before the countdown (#5784)' (
+        $r.Said -match ('nobody is online; saying it in Discord, then ' + $countdown + ' minutes before the stop'))
     if ($script:fail -gt $failed) { Show }
 }
 }

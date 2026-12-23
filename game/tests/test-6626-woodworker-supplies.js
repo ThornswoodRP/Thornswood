@@ -41,11 +41,12 @@ yes('whole gamemode loads with freshly derived role permissions', w.boot());
 if (w.loaded()) {
   w.arrive(actor); w.run(30000);
   function say(text) { w.say(actor, text); w.run(2500); return w.heard(actor).slice(-1)[0] || ''; }
-  say('/book new business Brenna Timber');
-  say('/book price Brenna Timber Iron Ingot | 7 | 10');
-  say('/book price Brenna Timber Firewood | 3 | 5');
+  say('/group-v1 ' + JSON.stringify(['found', 'business', 'Brenna Timber']));
+  const timber = w.readPrivate('books.json').books[0].id;
+  say('/group-v1 ' + JSON.stringify(['price', 'book:' + timber, 'Iron Ingot', '7', '10']));
+  say('/group-v1 ' + JSON.stringify(['price', 'book:' + timber, 'Firewood', '3', '5']));
   w.moveTo(actor, '1691d:Skyrim.esm', [134265.1, 35842.3, -12397.5]); w.run(2000);
-  const submission = say('/book submit Brenna Timber');
+  const submission = say('/book submit ' + timber);
   yes('actual hold price submission succeeds', /^Submitted /.test(submission));
   function visit(row) {
     w.moveTo(actor, row[2], [row[3][0] + 100, row[3][1], row[3][2]]); w.run(2000);

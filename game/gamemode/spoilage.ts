@@ -543,7 +543,7 @@
         var left = leftOf(e);
         // The item by its plugin, never the raw id, in what the view keeps (#6245).
         return { base: descWord(e.baseId), left: left < 0 ? lifeOf(e.baseId) : left,
-                 name: bareName(e), count: Number(e.count) || 0, leftMs: Math.max(0,(left < 0 ? lifeOf(e.baseId) : left)*DAY_MS-dayRemainder) };
+                 name: bareName(e), count: Number(e.count) || 0, keeps: lifeOf(e.baseId), leftMs: Math.max(0,(left < 0 ? lifeOf(e.baseId) : left)*DAY_MS-dayRemainder) };
       });
       rows.sort(function (a, b) { return a.left - b.left; });
       var now = Date.now();

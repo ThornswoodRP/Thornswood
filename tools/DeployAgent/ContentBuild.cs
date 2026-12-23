@@ -20,6 +20,20 @@
 // main's, and the agent puts it on a draft of its own, content-queue-<server>-
 // <key>, which no release ever takes: the merge group's content checks run
 // over it, and a red one drops the pull request from the queue.
+//
+// A HOTFIX (#9810). hotfix.yml asks for the build of a commit of its own, the
+// live build plus a fix main has, its payload saying so ("hotfix": true). The
+// gate works that commit out again from main's commits before it builds it
+// (Build-Content -Hotfix; Build-ContentOnBox.ps1 says how). Its draft is its
+// own too, content-hotfix-<server>-<key>: the build's record names a commit no
+// checkout of main holds, and what lays main's builds reads that commit.
+//
+// THE LOG (#9705). Everything a build printed is kept as deploy-<Deployment
+// id>.log in the agent's own logs folder, which only SYSTEM and
+// Administrators read, and a status that is not a success ends with the line
+// that brings it: Get-Logs -Deployment <id>. It is never served: a queued
+// merge's tools print what an unmerged commit has them print, so nobody can
+// say ahead of a build that its lines are fit for anybody to read.
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -41,6 +55,14 @@ public sealed class ContentBuild(EnvConfig env, GitHub writer, IGate gate, strin
     /// <summary>How many drafts of queued merges are kept: each is read by
     /// its merge group's checks within the hour and by nothing after.</summary>
     public const int QueueKeep = 8;
+    /// <summary>How many drafts of hotfixes are kept: each is read by its own
+    /// run within the hour.</summary>
+    public const int HotfixKeep = 4;
+    /// <summary>How many builds' logs are kept. The queue asks for several an
+    /// hour, so ten, what a server keeps, would be gone the same day.</summary>
+    public const int KeepLogs = 100;
+    /// <summary>What a Deployment's status holds of its description.</summary>
+    public const int StatusLength = 140;
     /// <summary>How long the gate's turn is waited for: it runs one verb at a time.</summary>
     public static readonly TimeSpan GateWait = TimeSpan.FromMinutes(30);
 
@@ -51,18 +73,30 @@ public sealed class ContentBuild(EnvConfig env, GitHub writer, IGate gate, strin
 
     public static string Tag(string server, string key) => $"content-{server}-{key}";
     public static string QueueTag(string server, string key) => $"content-queue-{server}-{key}";
+    public static string HotfixTag(string server, string key) => $"content-hotfix-{server}-{key}";
 
-    /// <summary>Whether a Deployment to Content asks for a queued merge's
-    /// build; false for any payload that does not read, which Apply refuses.</summary>
-    public static bool IsQueued(JsonElement payload)
+    /// <summary>A status's description that ends with the Get-Logs line that
+    /// brings the build's whole log, the reason cut to make room for it.</summary>
+    public static string PointToLog(string summary, long id)
     {
-        try { return Payload(payload).Queued != ""; }
+        var at = $" (Get-Logs -Deployment {id})";
+        var room = StatusLength - at.Length;
+        return (summary.Length > room ? summary[..(room - 3)] + "..." : summary) + at;
+    }
+
+    /// <summary>Whether a Deployment to Content asks for one commit's build, a
+    /// queued merge's or a hotfix's, and not for main's as it is; false for any
+    /// payload that does not read, which Apply refuses.</summary>
+    public static bool IsOwnCommit(JsonElement payload)
+    {
+        try { var a = Payload(payload); return a.Queued != "" || a.Hotfix != ""; }
         catch (Exception e) when (e is InvalidDataException or JsonException) { return false; }
     }
 
     /// <summary>The key and the server a Deployment to Content asks for, and
-    /// the queued merge's commit when it asks for one ("" for main's).</summary>
-    public static (string Key, string Server, string Queued) Payload(JsonElement payload)
+    /// the queued merge's or the hotfix's commit when it asks for one (both ""
+    /// for main's).</summary>
+    public static (string Key, string Server, string Queued, string Hotfix) Payload(JsonElement payload)
     {
         var p = payload;
         if (p.ValueKind == JsonValueKind.String)
@@ -77,7 +111,14 @@ public sealed class ContentBuild(EnvConfig env, GitHub writer, IGate gate, strin
         if (server is not ("dev" or "main")) throw new InvalidDataException($"the Deployment's server is \"{server}\", not dev or main");
         var queued = S("queued");
         if (queued != "" && !CommitShape.IsMatch(queued)) throw new InvalidDataException($"the Deployment's queued merge \"{queued}\" is not a commit (40 hex)");
-        return (key, server, queued);
+        var hotfix = "";
+        if (p.TryGetProperty("hotfix", out var h) && h.ValueKind == JsonValueKind.True)
+        {
+            hotfix = S("commit");
+            if (!CommitShape.IsMatch(hotfix)) throw new InvalidDataException($"the Deployment's hotfix \"{hotfix}\" is not a commit (40 hex)");
+            if (queued != "") throw new InvalidDataException("the Deployment asks for a queued merge and a hotfix at once");
+        }
+        return (key, server, queued, hotfix);
     }
 
     /// <summary>Builds what the Deployment asks for and puts it on its draft.
@@ -86,26 +127,38 @@ public sealed class ContentBuild(EnvConfig env, GitHub writer, IGate gate, strin
     /// the merge release of the newest commit looks for its own key.</summary>
     public async Task<Outcome> Apply(Deployment d, Action<string> logf, CancellationToken ct)
     {
-        var (asked, server, queued) = Payload(d.Payload);
-        logf(queued == "" ? $"content build for {server}, inputs {asked[..12]}, asked by commit {Short(d.Sha)}"
+        var (asked, server, queued, hotfix) = Payload(d.Payload);
+        logf(hotfix != "" ? $"content build of the hotfix {Short(hotfix)} for {server}, inputs {asked[..12]}" : queued == "" ? $"content build for {server}, inputs {asked[..12]}, asked by commit {Short(d.Sha)}"
             : $"content build of the queued merge {Short(queued)} for {server}, inputs {asked[..12]}, as the box's limited account");
-        var run = await gate.Run(queued == "" ? $"Build-Content -Server {server}" : $"Build-Content -Server {server} -Queued {queued}", GateWait, logf, ct);
+        var line = $"Build-Content -Server {server}" + (queued != "" ? $" -Queued {queued}" : hotfix != "" ? $" -Hotfix {hotfix}" : "");
+        var run = await gate.Run(line, GateWait, logf, ct);
         if (!run.Taken) return new Outcome("error", "not built: " + run.Lines.LastOrDefault());
-        if (run.Code != 0) return new Outcome("failure", $"not built: Build-Content ended with exit {run.Code}: " + run.Lines.LastOrDefault(l => l.StartsWith("STOP.", StringComparison.Ordinal)));
+        if (run.Code != 0)
+        {
+            // The reason alone: the status has room for little more, and the
+            // line that names the exit is in the log.
+            var stop = run.Lines.LastOrDefault(l => l.StartsWith("STOP. ", StringComparison.Ordinal));
+            return new Outcome("failure", "not built: " + (stop == null ? $"Build-Content ended with exit {run.Code} and gave no reason" : Server.Redact([stop[6..]]).First()));
+        }
         var key = run.Lines.Select(l => Made.Match(l)).Where(m => m.Success).Select(m => m.Groups[2].Value).LastOrDefault() ?? "";
         var commit = run.Lines.Select(l => From.Match(l)).Where(m => m.Success).Select(m => m.Groups[1].Value).LastOrDefault() ?? "";
         if (key == "" || commit == "") return new Outcome("failure", "not built: Build-Content did not say BUILT or REUSED with its key, and FROM with its commit");
-        // A queued merge is built as it is, so what was built is what was
-        // asked for, or the merge group would wait on a draft never made.
-        if (queued != "" && (commit != queued || key != asked))
+        // What is put up is held to the asked key, or the merge group or the
+        // hotfix would wait on a draft never made. Its commit may be another
+        // with the same inputs: the box answers with the build it keeps for a
+        // key (REUSED), and the same inputs make the same build.
+        if (queued != "" && key != asked)
             return new Outcome("failure", $"not put up: Build-Content built {key[..12]} from {Short(commit)}, not the queued merge {Short(queued)}'s {asked[..12]}");
+        if (hotfix != "" && key != asked)
+            return new Outcome("failure", $"not put up: Build-Content built {key[..12]} from {Short(commit)}, not the hotfix {Short(hotfix)}'s {asked[..12]}");
 
-        var dir = Path.Combine(env.Root, queued == "" ? server : "queue-" + server, key);
+        var own = queued != "" ? "queue-" : hotfix != "" ? "hotfix-" : "";
+        var dir = Path.Join(env.Root, own + server, key);
         var (files, why) = Read(dir, key, server);
         if (files == null) return new Outcome("failure", $"not put up: the build kept as {key[..12]} {why}");
         logf($"build {key[..12]} of {Short(commit)}: {files.Count} files, held to its build.json");
 
-        var tag = queued == "" ? Tag(server, key) : QueueTag(server, key);
+        var tag = queued != "" ? QueueTag(server, key) : hotfix != "" ? HotfixTag(server, key) : Tag(server, key);
         var work = Path.Combine(workRoot, "content-" + d.Id);
         if (Directory.Exists(work)) Directory.Delete(work, true);
         Directory.CreateDirectory(work);
@@ -114,7 +167,7 @@ public sealed class ContentBuild(EnvConfig env, GitHub writer, IGate gate, strin
             var zip = Path.Combine(work, ZipName);
             Zip(dir, files, zip);
             var record = Path.Combine(dir, "build.json");
-            var drafts = await writer.Drafts(queued == "" ? $"content-{server}-" : $"content-queue-{server}-", ct);
+            var drafts = await writer.Drafts($"content-{own}{server}-", ct);
             var there = drafts.FirstOrDefault(r => r.TagName == tag);
             if (there != null && there.Asset(ZipName) != null && there.Asset(RecordName) != null)
                 logf($"the draft {tag} is up already");
@@ -122,8 +175,10 @@ public sealed class ContentBuild(EnvConfig env, GitHub writer, IGate gate, strin
             {
                 // One cut short (an upload that failed) is made again whole.
                 if (there != null) { await writer.DeleteRelease(there.Id, ct); drafts.Remove(there); logf($"the draft {tag} was not whole and was taken down"); }
-                var rel = queued == ""
-                    ? await writer.CreateDraft(tag, commit, $"Content build {key[..12]} ({server})",
+                var rel = hotfix != ""
+                    ? await writer.CreateDraft(tag, commit, $"Hotfix content build {key[..12]} ({server})",
+                        $"The content build of {commit}, a hotfix on the build Main runs, built on the box against the {server} server's plugins (#9810). Never published: hotfix.yml takes it.", ct)
+                    : queued == "" ? await writer.CreateDraft(tag, commit, $"Content build {key[..12]} ({server})",
                         $"The content plugin and every table read out of the load order, built on the box from {commit} against the {server} server's plugins, kept by their inputs (#5191). Never published: the merge release takes it.", ct)
                     : await writer.CreateDraft(tag, commit, $"Queued content build {key[..12]} ({server})",
                         $"The content build of {commit}, a merge the queue held, built on the box as its limited account against the {server} server's plugins (#6879). Never published and never released: the merge group's content checks read it.", ct);
@@ -133,7 +188,7 @@ public sealed class ContentBuild(EnvConfig env, GitHub writer, IGate gate, strin
                 drafts.Add(rel);
                 logf($"put up as the draft {tag}");
             }
-            foreach (var old in drafts.Where(r => r.TagName != tag).OrderByDescending(r => r.CreatedAt).Skip((queued == "" ? Keep : QueueKeep) - 1))
+            foreach (var old in drafts.Where(r => r.TagName != tag).OrderByDescending(r => r.CreatedAt).Skip((queued != "" ? QueueKeep : hotfix != "" ? HotfixKeep : Keep) - 1))
             {
                 await writer.DeleteRelease(old.Id, ct);
                 logf($"took down the older draft {old.TagName}");
@@ -148,6 +203,7 @@ public sealed class ContentBuild(EnvConfig env, GitHub writer, IGate gate, strin
         // folder left behind is said in the log.
         finally { try { Directory.Delete(work, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { logf($"the work folder {work} was not removed: {e.Message}"); } }
         if (queued != "") return new Outcome("success", $"built the queued merge {Short(commit)}'s {key[..12]} as the limited account");
+        if (hotfix != "") return new Outcome("success", $"built the hotfix {Short(commit)}'s {key[..12]}");
         var moved = key == asked ? "" : $"; main had moved on, so its inputs are not the {asked[..12]} asked for";
         return new Outcome("success", $"built {key[..12]} from {Short(commit)}" + moved);
     }

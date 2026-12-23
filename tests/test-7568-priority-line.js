@@ -27,6 +27,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const ROOT = path.join(__dirname, '..');
 function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8').split(CR).join(''); }
@@ -61,7 +62,7 @@ function rig() {
   box.setTimeout = function () { return 1; };
   box.setInterval = function (fn) { r.interval = fn; return 1; };
   box.clearInterval = function () { };
-  box.mp = {
+  box.mp = standInEngine({
     getServerSettings: function () { return { thornswoodMostOnline: 3, maxPlayers: 3 }; },
     getUserByActor: function (actorId) { return actorId - ACTOR; },
     get: function (id, what) {
@@ -70,7 +71,7 @@ function rig() {
       throw new Error('no such actor');
     },
     kick: function () { }
-  };
+  });
   box.__thornswoodToProfile = function () { };
   box.__thornswoodSayLine = function (p, what) { r.lines.push({ p: p, what: JSON.parse(JSON.stringify(what)) }); };
   box.__thornswoodHoldsStaffRole = function () { return false; };

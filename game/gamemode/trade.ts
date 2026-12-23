@@ -74,6 +74,7 @@
   */
   var open = {};      // actorId -> trade
   var trades = [];    // the same objects, for the tick
+  var watching = {};  // a staff member's actorId -> { t, identity }, the trade they are watching
 
   function nameOf(actorId) {
     var soc = g.__thornswoodSocial;
@@ -150,6 +151,8 @@
     // only offerVersion, while this identity lasts exactly this conversation.
     t.sessionId = t.offerVersion;
     open[aActor] = t; open[bActor] = t;
+    // One window: a staff member who starts a trade of their own stops watching another.
+    delete watching[aActor]; delete watching[bActor];
     trades.push(t);
     push(t);
     try {
@@ -245,6 +248,7 @@
     delete open[t.a]; delete open[t.b];
     var at = trades.indexOf(t);
     if (at !== -1) { trades.splice(at, 1); }
+    watchersOf(t).forEach(function (who) { unwatch(who); });
     var view = completed ? { open: false, completedSessionId: t.sessionId } : { open: false };
     if (identityOf(t.a) === t.identityA) sendView(t.a, Object.assign({}, view));
     if (identityOf(t.b) === t.identityB) sendView(t.b, view);
@@ -1095,7 +1099,8 @@
     var t = tradeOf(actorId);
     var why = t && unavailable(t);
     if (why) { close(t, why); return; }
-    sendView(actorId, t ? view(t, actorId) : { open: false });
+    var seen = watching[actorId];
+    sendView(actorId, t ? view(t, actorId) : seen ? watchView(seen.t) : { open: false });
   }
 
   function push(t) {
@@ -1103,6 +1108,49 @@
     if (why) { close(t, why); return; }
     sendView(t.a, view(t, t.a));
     sendView(t.b, view(t, t.b));
+    watchersOf(t).forEach(function (who) { sendView(who, watchView(t)); });
+  }
+
+  /*
+    STAFF WATCHING A TRADE (Patrick, 21 Dec, on the page: the two are not
+    told, and each watch is written down). The staff block asks who may and
+    writes the record; here a watcher is sent what the first of the two sees,
+    by both real names, each time it changes, and it closes with the trade.
+    Nothing a watcher sends touches the trade: every verb goes by tradeOf,
+    and a watcher is in none.
+  */
+  function watchView(t) {
+    var v = view(t, t.a);
+    v.watching = true;
+    v.you = nameOf(t.a);
+    v.them = nameOf(t.b);
+    v.history = [];
+    v.canBuy = false;
+    if (v.sale) { v.sale.worker = nameOf(t.sale); }
+    return v;
+  }
+
+  function watchersOf(t) {
+    return Object.keys(watching).map(Number).filter(function (who) {
+      if (watching[who].identity !== identityOf(who)) { delete watching[who]; return false; }
+      return watching[who].t === t;
+    });
+  }
+
+  /* Watches the trade somebody is in: { a, b } the two in it, or { why }. */
+  function watch(staffActor, ofActor) {
+    var t = tradeOf(ofActor);
+    if (!t) { return { why: nameOf(ofActor) + ' is not trading.' }; }
+    if (tradeOf(staffActor)) { return { why: 'You are in a trade yourself.' }; }
+    watching[staffActor] = { t: t, identity: identityOf(staffActor) };
+    sendView(staffActor, watchView(t));
+    return { a: t.a, b: t.b };
+  }
+
+  function unwatch(staffActor) {
+    var was = watching[staffActor];
+    delete watching[staffActor];
+    if (was && was.identity === identityOf(staffActor)) { sendView(staffActor, { open: false }); }
   }
 
   function panelScript() {
@@ -1164,7 +1212,7 @@
   g.__thornswoodTrade = {
     TRADE: TRADE,
     begin: begin, add: add, remove: remove, gold: gold, sale: sale, saleById: saleById,
-    confirm: confirm, cancel: cancel, tradeOf: tradeOf,
+    confirm: confirm, cancel: cancel, tradeOf: tradeOf, watch: watch, unwatch: unwatch,
     interrupted: function (actorId) {
       var t = tradeOf(actorId);
       if (t) { close(t, 'Someone went down, so the trade is off.'); }

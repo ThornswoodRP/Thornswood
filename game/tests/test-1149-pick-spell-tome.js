@@ -3,7 +3,7 @@
 // #1149. The rulebook (#391) says somebody who is not a Mage "needs the
 // spellbook AND a Master Mage willing to apprentice them", and magic.md and
 // apprenticeship.md say they learn "from the tome". Reading a tome asks the
-// Mage rules (#1026). But /pick spell, the line the K panel's spell book
+// Mage rules (#1026). But /pick spell, the line the menu's spell book
 // sends, took the same spell for somebody a Master mage taught with no tome
 // at all: pickSpell checked their school, a place and the rank, and never
 // asked for the book. The panel draws the spell book for a mage only, but
@@ -25,6 +25,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO = path.join(__dirname, '..', '..');
 const SRC = process.env.GM || path.join(REPO, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
@@ -78,7 +79,7 @@ const store = {};
 const said = [];
 const learned = {};   // actor desc -> [spell desc] the engine holds
 function actorDesc(id) { return 'actor' + Number(id).toString(16) + ':Runtime'; }
-const mp = {
+const mp = standInEngine({
   makeProperty: function () { },
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return []; }
@@ -101,7 +102,7 @@ const mp = {
     if (fn === 'AddSpell') { if (list.indexOf(args[0].desc) === -1) { list.push(args[0].desc); } learned[who] = list; return true; }
     return undefined;
   }
-};
+});
 const ctx = {
   mp: mp, JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, Math: Math, Date: Date,
   isFinite: isFinite, parseInt: parseInt, Infinity: Infinity,
@@ -112,8 +113,7 @@ const ctx = {
   notify: function () { },
   say: function (id, m) { said.push({ id: id, text: m }); },
   log: function () { },
-  giveTool: function () { return null; },
-  INSTRUMENT_SPELL: '9456:PlayFluteLuteDrum.esp'
+  giveTool: function () { return null; }
 };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
@@ -127,7 +127,7 @@ const C = ctx.__thornswoodCharacter;
 const P = ctx.__thornswoodProgression;
 yes('the rules and the character store registered', !!C && !!C.command && !!P && !!P.pickSpell);
 
-/* The K panel's line, as the front plugin sends it: '/pick spell Flames'. */
+/* The menu's line, as the front plugin sends it: '/pick spell Flames'. */
 function pick(id, words) {
   const parts = ('/pick ' + words).split(/\s+/);
   const lines = [];
@@ -163,7 +163,7 @@ yes('A a Smith a Master mage taught Destruction, after a semester, has a point a
     points(SMITH) === 1 && P.spellPoints(C.stateOf(SMITH)) === 1 && P.placesLeft(C.stateOf(SMITH)) === 2);
 const no = pick(SMITH, 'spell Flames');
 yes('A ISSUE: /pick spell Flames is refused, and the line says to read the tome of Flames (' + no + ')',
-    /^No: read the tome of Flames to learn it/.test(no) && /only a Mage picks them on K\.$/.test(no));
+    /^No: read the tome of Flames to learn it/.test(no) && /only a Mage picks them in the Esc menu\.$/.test(no));
 yes('A  nothing is learned, the point is not spent, both places are still there',
     book(SMITH).length === 0 && points(SMITH) === 1 && P.placesLeft(C.stateOf(SMITH)) === 2);
 yes('A  and the engine was handed no spell', (learned[actorDesc(SMITH)] || []).length === 0);

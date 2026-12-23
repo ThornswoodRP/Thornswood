@@ -59,10 +59,9 @@
   var sent = false;
   var asking = 0;        // the profile id a delete is being confirmed for, or 0
   var forgetText = '';
-  var forgetInput = null;
-  var forgetPrompt = 0;
   var previewProfile = 0;
-  var askedAt = 0;       // when the confirm strip went up
+  var askedAt = 0;       // when the confirm box went up
+  var quitting = false;  // Close the game is being asked about
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'select:' + what); } catch (e) { }
@@ -84,12 +83,11 @@
   */
   var css = [
     '#ts-select{position:fixed;inset:0;z-index:2147483001;display:flex;align-items:center;justify-content:center;',
-    'background:#0b0907;',
-    'font-family:"Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;color:#e4d9bf;user-select:none;pointer-events:auto}',
+    'background:#0b0907;font:13px/1.5 "Segoe UI",Tahoma,sans-serif;color:#d9cfb4;user-select:none;pointer-events:auto}',
     '#ts-select.gone{display:none}',
     '#ts-select.preview-live{background:transparent;justify-content:flex-end;padding-right:3vw}',
     '#ts-select.preview-live .bg,#ts-select.preview-live .shade{display:none}',
-    '#ts-select.preview-live .panel{width:min(860px,49vw);background:rgba(9,8,6,.94)}',
+    '#ts-select.preview-live .panel{width:min(860px,calc(49vw / var(--s,1)));transform-origin:right center}',
     '#ts-select *{box-sizing:border-box}',
     // the painting behind everything: the loop when it plays, the still under it.
     // Djinn, 1 October: shown at its own size and centred, no zoom or drift,
@@ -99,14 +97,16 @@
     '#ts-select .bg video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}',
     '#ts-select .shade{position:absolute;inset:0;z-index:0;',
     'background:radial-gradient(ellipse at center,rgba(0,0,0,.40) 0%,rgba(0,0,0,.76) 100%)}',
-    '#ts-select .panel{position:relative;z-index:1;width:960px;max-height:92vh;display:flex;flex-direction:column;transform-origin:center center;',
-    'background:rgba(9,8,6,.96);border:2px solid rgba(198,170,109,.55);outline:1px solid rgba(198,170,109,.22);outline-offset:6px;',
-    'box-shadow:0 30px 90px rgba(0,0,0,.8),inset 0 0 0 1px rgba(0,0,0,.6)}',
-    '#ts-select .head{padding:32px 44px 20px;border-bottom:1px solid rgba(198,170,109,.3);display:flex;align-items:flex-end;justify-content:space-between}',
-    '#ts-select .eyebrow{font-size:13px;letter-spacing:.42em;text-transform:uppercase;color:#c6aa6d;margin-bottom:10px}',
-    '#ts-select .title{font-size:42px;color:#f6e9c8;line-height:1.05}',
-    '#ts-select .count{font-size:14px;letter-spacing:.2em;text-transform:uppercase;color:rgba(198,170,109,.85);padding-bottom:8px}',
-    '#ts-select .list{padding:22px 44px 8px;overflow:auto;display:grid;gap:14px}',
+    // As it is drawn (18 Dec): one box, 860 wide, its parts 16 apart. --s is
+    // what fit() scales it by, so its height is always the window's.
+    '#ts-select .panel{position:relative;z-index:1;width:860px;max-height:calc(92vh / var(--s,1));display:flex;flex-direction:column;gap:16px;',
+    'transform-origin:center center;padding:26px 30px;',
+    'background:rgba(9,8,6,.96);border:2px solid rgba(198,170,109,.55);outline:1px solid rgba(198,170,109,.22);outline-offset:6px}',
+    '#ts-select .head{display:flex;align-items:flex-end;gap:12px}',
+    '#ts-select .eyebrow{font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:#e9d19b}',
+    '#ts-select .title{font-family:Georgia,"Palatino Linotype",serif;font-size:38px;color:#f6e9c8;line-height:1.05}',
+    '#ts-select .count{margin-left:auto;font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:rgba(198,170,109,.85)}',
+    '#ts-select .list{overflow:auto;display:flex;flex-direction:column;gap:10px}',
     /*
       Scrollbars, for this page and for the window it sits in. The browser's
       own is a white strip against a dark page, which reads as a fault rather
@@ -121,75 +121,77 @@
     '::-webkit-scrollbar-thumb:active{background:rgba(233,209,155,.55);background-clip:padding-box}',
     '::-webkit-scrollbar-corner{background:transparent}',
     // a slot
-    '#ts-select .slot{position:relative;border:1px solid rgba(198,170,109,.34);background:rgba(255,255,255,.025);padding:20px 26px 20px 30px;',
-    'min-height:132px}',
-    '#ts-select .slot::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:transparent}',
-    '#ts-select .slot.at{border-color:#e9d19b;background:rgba(120,94,44,.30)}',
-    '#ts-select .slot.at::before{background:#e9d19b}',
-    '#ts-select .slot.empty{border-style:dashed;background:rgba(0,0,0,.18)}',
-    '#ts-select .slot.empty.at{background:rgba(120,94,44,.22)}',
-    '#ts-select .slotno{font-size:12px;letter-spacing:.3em;text-transform:uppercase;color:rgba(198,170,109,.85);margin-bottom:8px;display:flex;gap:14px}',
-    '#ts-select .slotno .tag{color:#e9d19b}',
-    '#ts-select .slotno .tag.gone{color:#f6c9b0}',
-    '#ts-select .slot.gone{border-style:dashed}',
-    '#ts-select .slotno .tag.dead,#ts-select .slotno .tag.barred{color:#f0a89a}',
-    '#ts-select .slot.dead,#ts-select .slot.barred{border-style:dotted;opacity:.72}',
-    '#ts-select .name{font-size:32px;color:#f6e9c8;line-height:1.1;padding-right:56px}',
-    '#ts-select .name.faint{color:rgba(246,233,200,.62);font-style:italic}',
-    '#ts-select .stats{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:18px;margin-top:14px}',
-    '#ts-select .stat .k{font-size:12px;letter-spacing:.26em;text-transform:uppercase;color:rgba(198,170,109,.85);margin-bottom:4px}',
-    '#ts-select .stat .v{font-size:17px;color:#e4d9bf}',
-    '#ts-select .stat .v.dim{color:rgba(228,217,191,.7)}',
-    '#ts-select .make{font-size:26px;color:#e9d19b;margin-top:2px}',
-    '#ts-select .sub{font-size:15px;line-height:1.5;color:rgba(228,217,191,.7);margin-top:8px;max-width:720px}',
-    // the delete icon and the confirm strip
-    '#ts-select .bin{position:absolute;right:16px;top:16px;width:48px;height:48px;display:grid;place-items:center;border:1px solid rgba(198,170,109,.25);',
-    'color:rgba(228,217,191,.7)}',
-    '#ts-select .bin svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}',
-    '#ts-select .confirm{position:absolute;inset:0;background:rgba(40,12,10,.96);display:flex;align-items:center;justify-content:space-between;gap:20px;padding:0 30px}',
-    '#ts-select .confirm .q{font-size:18px;color:#f6e9c8;line-height:1.4}',
-    '#ts-select .confirm .q small{display:block;font-size:13.5px;color:rgba(228,217,191,.7);margin-top:4px}',
-    '#ts-select .forgetname{display:block;width:min(100%,320px);margin-top:8px;padding:6px 10px;background:#171210;color:#f6e9c8;border:1px solid rgba(198,170,109,.55);font:inherit}',
-    '#ts-select .btn2[aria-disabled="true"]{opacity:.4}',
-    '#ts-select .confirm .b{display:flex;gap:10px}',
-    '#ts-select .btn2{border:1px solid rgba(198,170,109,.6);padding:10px 22px;font-size:13px;letter-spacing:.2em;text-transform:uppercase;',
-    'color:#e9d19b;background:rgba(0,0,0,.3);white-space:nowrap}',
-    '#ts-select .btn2.danger{border-color:#e9a27a;color:#f6c9b0;background:rgba(120,40,30,.45)}',
+    '#ts-select .slot{position:relative;flex:none;border:1px solid rgba(198,170,109,.25);background:rgba(0,0,0,.35);padding:16px 18px;',
+    'display:flex;flex-direction:column;gap:8px}',
+    '#ts-select .slot.at{border-color:#e9d19b;background:rgba(201,162,75,.1)}',
+    '#ts-select .slot.empty{border-style:dashed;align-items:center;justify-content:center;min-height:90px}',
+    '#ts-select .slotno{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:rgba(217,207,180,.6)}',
+    '#ts-select .tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;background:rgba(198,170,109,.1);color:#d9cfb4;margin-left:6px;letter-spacing:normal;text-transform:none}',
+    '#ts-select .tag.blue{background:rgba(143,178,222,.14);color:#8fb2de}',
+    '#ts-select .tag.bad{background:rgba(233,162,122,.14);color:#e9a27a}',
+    '#ts-select .tag.ok{background:rgba(159,207,146,.14);color:#9fcf92}',
+    '#ts-select .name{font-family:Georgia,"Palatino Linotype",serif;font-size:28px;color:#f6e9c8;line-height:1.1;padding-right:230px}',
+    '#ts-select .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}',
+    '#ts-select .stat .k{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:rgba(217,207,180,.6)}',
+    '#ts-select .stat .v{color:#d9cfb4}',
+    '#ts-select .stat .v.dim{color:rgba(217,207,180,.6)}',
+    '#ts-select .make{font-family:Georgia,"Palatino Linotype",serif;font-size:20px;color:#e9d19b}',
+    // the buttons on a slot, and the box that asks for the name
+    '#ts-select .acts{position:absolute;right:14px;top:14px;display:flex;gap:6px}',
+    '#ts-select .bin{width:34px;height:30px;display:grid;place-items:center;border:1px solid rgba(198,170,109,.25);border-radius:5px;color:rgba(217,207,180,.75)}',
+    '#ts-select .bin svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}',
+    '#ts-select .modal{display:none;position:fixed;inset:0;z-index:4;align-items:center;justify-content:center;background:rgba(0,0,0,.6)}',
+    '#ts-select .modal.on{display:flex}',
+    '#ts-select .sheet{width:min(520px,94vw);background:#15120d;border:1px solid rgba(198,170,109,.55);border-radius:10px;padding:18px 20px;display:flex;flex-direction:column;gap:10px}',
+    '#ts-select .q{font-family:Georgia,"Palatino Linotype",serif;font-size:19px;color:#f6e9c8}',
+    '#ts-select .kv{display:grid;grid-template-columns:120px 1fr;gap:6px 12px}',
+    '#ts-select .kv span:nth-child(odd){color:rgba(217,207,180,.6)}',
+    '#ts-select .lbl{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:rgba(217,207,180,.6)}',
+    '#ts-select .forgetname{height:30px;border:1px solid rgba(198,170,109,.22);border-radius:5px;background:rgba(0,0,0,.35);color:#f6e9c8;padding:0 9px;font:inherit}',
+    '#ts-select .forgetname:focus,#ts-select .btn2:focus{outline:2px solid #e9d19b;outline-offset:1px}',
+    '#ts-select .err{min-height:18px;color:#e9a27a}',
+    '#ts-select .row{display:flex;gap:8px;justify-content:flex-end}',
+    '#ts-select .btn2{display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:0 13px;border-radius:5px;border:1px solid rgba(198,170,109,.55);',
+    'background:rgba(198,170,109,.08);color:#f6e9c8;font:inherit;white-space:nowrap}',
+    '#ts-select .btn2.main{background:linear-gradient(180deg,#e9d19b,#b8944f);color:#1b1408;border-color:#b8944f;font-weight:600}',
+    '#ts-select .btn2.danger{color:#e9a27a;border-color:rgba(233,162,122,.5);background:transparent}',
+    '#ts-select .btn2[aria-disabled="true"]{opacity:.45}',
     // the foot
-    '#ts-select .foot{padding:16px 44px 30px}',
-    '#ts-select .status{font-size:15px;color:rgba(228,217,191,.7);min-height:1.5em;margin-bottom:12px;text-align:center}',
-    '#ts-select .hint{font-size:13px;color:rgba(228,217,191,.7);margin-top:4px;text-align:center;letter-spacing:.06em}',
+    '#ts-select .foot{display:flex;align-items:center;gap:10px;border-top:1px solid rgba(198,170,109,.22);padding-top:12px}',
+    '#ts-select .status{flex:1;color:rgba(217,207,180,.6);min-height:1.5em}',
+    '#ts-select .status.good{color:#9fcf92}',
+    '#ts-select .status.bad{color:#e9a27a}',
+    // The world is full, over the slots, before anybody picks.
+    '#ts-select .capacity{display:none;align-items:center;gap:10px;border:1px solid rgba(233,162,122,.45);background:rgba(233,162,122,.08);padding:8px 12px;color:#e9a27a}',
+    '#ts-select .capacity .full{font-family:Georgia,"Palatino Linotype",serif;font-size:17px}',
+    '#ts-select .capacity .staffed{margin-left:auto;color:rgba(217,207,180,.6)}',
     // The line at the menu while the world is full (#481): the place, big, in
     // place of the slots, which cannot be played until it is their turn.
-    '#ts-select .line{display:none;text-align:center;padding:34px 44px 10px}',
-    '#ts-select .line .place{font-size:40px;color:#f6e9c8;line-height:1.15}',
-    '#ts-select .line .why{font-size:16px;line-height:1.55;color:rgba(228,217,191,.72);margin:14px auto 0;max-width:680px}',
-    '#ts-select .capacity,#ts-select .eta{font-size:16px;color:#e9d19b;text-align:center;padding:8px 12px}',
-    '#ts-select .capacity.full{border-top:1px solid rgba(198,170,109,.55);border-bottom:1px solid rgba(198,170,109,.55);background:rgba(120,40,30,.35)}',
-    '#ts-select.waiting .line{display:block}',
+    '#ts-select .line{display:none;text-align:center;padding:20px 10px;flex-direction:column;gap:12px;align-items:center}',
+    '#ts-select.waiting .line{display:flex}',
+    '#ts-select .line>:empty{display:none}',
+    '#ts-select.waiting .list,#ts-select.waiting .capacity{display:none!important}',
+    '#ts-select .line .place{font-family:Georgia,"Palatino Linotype",serif;font-size:38px;color:#f6e9c8;line-height:1.15}',
+    '#ts-select .line .eta{font-size:17px;color:#e9d19b}',
+    '#ts-select .line .why,#ts-select .line .online{font-size:15px;color:rgba(217,207,180,.75)}',
+    '#ts-select .line .away{font-size:15px;color:#e9d19b}',
+    '#ts-select .line .bar{width:min(420px,100%);height:8px;background:rgba(127,127,127,.2);border-radius:9px;overflow:hidden}',
+    '#ts-select .line .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#b8944f,#e9d19b)}',
     // Join now shows only when it is their turn (Patrick, 29 Sep: nothing to do while waiting,
     // only at their turn, and a minute to do it).
-    '#ts-select .line .turnrow{display:none;justify-content:center;margin-top:20px}',
-    '#ts-select.turn .line .turnrow{display:flex}',
-    '#ts-select .line .turn{font-size:20px;padding:10px 30px}',
-    // Back from being idle (#1142): why they are here, and a way to the slots.
-    '#ts-select .line .away{font-size:16px;line-height:1.55;color:#c6aa6d;margin:0 auto 16px;max-width:680px}',
-    '#ts-select .line .otherrow{justify-content:center;margin-top:18px}',
+    '#ts-select .line .btns{display:flex;gap:8px;justify-content:center}',
+    '#ts-select .line .turn{display:none;min-height:40px;font-size:16px;padding:0 28px}',
+    '#ts-select.turn .line .turn{display:inline-flex}',
+    '#ts-select.turn .panel{animation:tsTurn 1s ease-in-out 3}',
+    '@keyframes tsTurn{50%{box-shadow:0 0 0 3px #e9d19b}}',
     // The server ended the last session (#1157): its sentence, over the slots, until a pick.
-    '#ts-select .ended{display:none;font-size:16px;line-height:1.55;color:#c6aa6d;text-align:center;margin:0 auto;padding:22px 44px 0;max-width:760px}',
-    '#ts-select.waiting .list,#ts-select.waiting .hint{display:none}',
-    // Well below the hint and centred, so it is nowhere near the characters.
-    '#ts-select .quitrow{display:flex;justify-content:center;margin-top:18px}',
-    '#ts-select .quit{opacity:.72}',
+    '#ts-select .ended{display:none;font-size:15px;color:#e9d19b}',
     // Show the sealed scroll next time: an inked tick box, quieter than Close the game.
-    '#ts-select .backrow{display:flex;justify-content:center;margin-top:16px;margin-bottom:4px}',
-    '#ts-select .backbox{display:inline-flex;align-items:center;gap:9px;padding:5px 13px 5px 10px;background:rgba(0,0,0,.88);',
-    'border:1px solid rgba(150,82,64,.32);font-style:italic;font-size:14px;letter-spacing:.02em;color:#cc7864;',
-    'text-shadow:0 1px 0 rgba(0,0,0,.8)}',
+    '#ts-select .backrow{display:flex}',
+    '#ts-select .backbox{display:inline-flex;align-items:center;gap:9px;color:rgba(217,207,180,.75)}',
     '#ts-select .backbox input{-webkit-appearance:none;appearance:none;flex:none;width:15px;height:15px;margin:0;',
-    'border:1.5px solid rgba(162,88,74,.7);border-radius:1px 3px 1px 3px;background:rgba(0,0,0,.45)}',
-    '#ts-select .backbox input:checked{background:rgba(0,0,0,.45) url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 20 20\'><path d=\'M3.5 10.5 C5.5 11.5 7 13.5 8.2 16 C10.5 10.5 13.5 6 17.5 2.5\' fill=\'none\' stroke=\'%23b0604f\' stroke-width=\'2.6\' stroke-linecap=\'round\' stroke-linejoin=\'round\'/></svg>") center/140% no-repeat}',
-    '#ts-select .quit:hover{opacity:1}',
+    'border:1.5px solid rgba(198,170,109,.55);border-radius:1px 3px 1px 3px;background:rgba(0,0,0,.45)}',
+    '#ts-select .backbox input:checked{background:rgba(0,0,0,.45) url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 20 20\'><path d=\'M3.5 10.5 C5.5 11.5 7 13.5 8.2 16 C10.5 10.5 13.5 6 17.5 2.5\' fill=\'none\' stroke=\'%23e9d19b\' stroke-width=\'2.6\' stroke-linecap=\'round\' stroke-linejoin=\'round\'/></svg>") center/140% no-repeat}',
     /*
       The scroll in front of the choice, Djinn, 24 September. The painting
       plays with the sealed "To Start" scroll resting on the ledge by the
@@ -227,6 +229,7 @@
     '#ts-select .intro .open img{display:block;width:100%;height:auto}',
     '#ts-select .intro .words{position:absolute;left:17%;right:17%;top:20%;bottom:18%;display:flex;flex-direction:column;',
     'align-items:center;justify-content:center;text-align:center;opacity:0}',
+    '#ts-select .intro .words{font-family:"Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif}',
     '#ts-select .intro .said{font-style:italic;font-size:1.28vw;line-height:1.45;color:#2c1e10}',
     /*
       What is written on the open scroll, Djinn, 25 September: it has to read
@@ -241,7 +244,7 @@
     'border:.13vw solid rgba(44,30,16,.78);border-radius:.12vw .22vw .1vw .25vw;background:rgba(255,238,196,.18);',
     'box-shadow:inset 0 0 .25vw rgba(90,60,25,.35),0 1px 0 rgba(255,236,190,.35)}',
     '#ts-select .intro .skip input:checked{background:rgba(255,238,196,.18) url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 20 20\'><path d=\'M3.5 10.5 C5.5 11.5 7 13.5 8.2 16 C10.5 10.5 13.5 6 17.5 2.5\' fill=\'none\' stroke=\'%232c1e10\' stroke-width=\'2.4\' stroke-linecap=\'round\' stroke-linejoin=\'round\'/></svg>") center/135% no-repeat}',
-    '#ts-select .intro .go{margin-top:1.05vw;padding:.3vw 0;border:0;background:none;display:flex;align-items:center;gap:.9vw;',
+    '#ts-select .intro .go{margin-top:1.05vw;padding:.3vw 0;border:0;border-radius:0;min-height:0;background:none;display:flex;align-items:center;gap:.9vw;',
     'font-size:1vw;letter-spacing:.32em;text-transform:uppercase;color:#2c1e10;text-shadow:0 1px 0 rgba(255,236,190,.4)}',
     '#ts-select .intro .go::before,#ts-select .intro .go::after{content:"";width:2.6vw;height:.12vw;',
     'background:linear-gradient(90deg,transparent,rgba(44,30,16,.8))}',
@@ -277,29 +280,31 @@
     '<div class="panel">' +
       '<div class="head"><div><div class="eyebrow">Thornswood</div><div class="title">Who are you today?</div></div>' +
       '<div class="count"></div></div>' +
-      '<div class="ended"></div><div class="capacity" style="display:none"></div>' +
+      '<div class="ended"></div>' +
+      '<div class="capacity"><span class="full">World full</span><span class="seats"></span><span class="staffed"></span></div>' +
       '<div class="list"></div>' +
-      '<div class="line"><div class="away" style="display:none"></div><div class="place"></div><div class="eta"></div><div class="why"></div>' +
-        '<div class="turnrow"><button class="btn2 turn" type="button">Join now</button></div>' +
-        '<div class="otherrow" style="display:none"><button class="btn2 other" type="button">Choose another character</button></div></div>' +
-      '<div class="foot"><div class="status"></div>' +
-      '<div class="hint">Use the arrow keys or 1-9 to choose a slot, then Enter to play. Click an empty slot for a new character. Delete forgets the one that is lit.</div>' +
+      '<div class="line"><div class="ltag"></div><div class="away" style="display:none"></div><div class="place"></div><div class="eta"></div>' +
+        '<div class="why"></div><div class="online"></div><div class="bar"><i></i></div>' +
+        '<div class="btns"><button class="btn2 main turn" type="button">Join now</button>' +
+        '<button class="btn2 other" type="button">Choose another character</button></div></div>' +
       /*
         A way out of this page that is not Task Manager.
 
         Patrick, 22 September: "add a close game button in the main menu with
-        the chacrther selector". Until now the only way to leave was alt
-        tabbing and killing Skyrim, which is also what people do when the page
-        itself stops answering: Djinn's "Timed out" report ends "have to task
-        out exit". A quit that the page offers is one they can reach while it
-        is still drawing.
-
-        It asks a second time before it goes, the way Forget does, because
-        this is one click from Play and quitting by accident is a loading
-        screen and a walk back to where you were.
+        the chacrther selector". It asks a second time before it goes, the way
+        Forget does, because this is one click from Play and quitting by
+        accident is a loading screen and a walk back to where you were.
       */
-      '<div class="quitrow"><div class="btn2 quit">Close the game</div></div></div>' +
-    '</div>';
+      '<div class="foot"><div class="status"></div>' +
+      '<div class="quitrow"><button class="btn2 danger quit" type="button">Close the game</button></div></div>' +
+    '</div>' +
+    '<div class="modal forgetbox"><div class="sheet"><div class="q"></div>' +
+      '<div class="kv"><span>This list</span><span>Removed</span><span>The server</span><span>Deleted</span></div>' +
+      '<div class="lbl">Type the name</div><input class="forgetname" type="text" autocomplete="off" aria-label="Type the name">' +
+      '<div class="err"></div>' +
+      '<div class="row"><button class="btn2 keep" type="button">Keep</button><button class="btn2 danger forgetyes" type="button">Forget</button></div></div></div>' +
+    '<div class="modal quitbox"><div class="sheet"><div class="q">Close the game?</div><div class="err"></div>' +
+      '<div class="row"><button class="btn2 stay" type="button">Back</button><button class="btn2 danger quityes" type="button">Close the game</button></div></div></div>';
   document.body.appendChild(root);
   var elPanel = root.querySelector('.panel');
   var elBg = root.querySelector('.bg');
@@ -332,6 +337,10 @@
   }
   var elCount = root.querySelector('.count');
   var elStatus = root.querySelector('.status');
+  function status(words, how) {
+    elStatus.textContent = words || '';
+    elStatus.className = 'status' + (how ? ' ' + how : '');
+  }
 
   /*
     STILL LOADING UNTIL THE FRONT IS IN (#5140). The engine shows this page
@@ -345,13 +354,13 @@
     comes with the front. LIST.front is set when the front itself wrote the
     list (a page it reloads or brings back), which it only does once it is in.
   */
-  var LOADING_WORDS = 'The game is still loading. Your characters can be picked in a moment.';
+  var LOADING_WORDS = 'The game is still loading.';
   var frontIn = LIST.front === true;
   function frontHere() {
     if (frontIn) return;
     frontIn = true;
     previewSelection();
-    if (!sent && elStatus.textContent === LOADING_WORDS) elStatus.textContent = '';
+    if (!sent && elStatus.textContent === LOADING_WORDS) status('');
     tell('the front is in, so the slots can be picked');
   }
 
@@ -484,61 +493,42 @@
   }
 
   /*
-    Close the game. Asked twice, then sent to the front, which calls the
+    Close the game. Asked first, then sent to the front, which calls the
     engine's own quit: nothing in a browser can shut Skyrim.
 
-    The second click is the confirm, on the same button, which is the lightest
-    thing that cannot be done by accident. It gives up after five seconds so a
-    stray first click does not leave a loaded gun sitting on the page.
+    Patrick: "close game button in main menu doesnt wokr just says closing
+    game forever". The quit was throwing on the other side and the page had
+    committed to the word, so a game still here six seconds later says so.
   */
   var elQuit = root.querySelector('.quit');
-  var quitArmed = 0;
-  if (elQuit) {
-    elQuit.onclick = function () {
-      var now = Date.now();
-      if (quitArmed && now - quitArmed < 5000) {
-        quitArmed = 0;
-        elQuit.textContent = 'Closing...';
-        elQuit.className = 'btn2 quit';
-        tell('quit');
-        /*
-          AND IT PUTS ITSELF BACK IF NOTHING HAPPENS.
-
-          Patrick: "close game button in main menu doesnt wokr just says
-          closing game forever". It said Closing for ever because the quit was
-          throwing on the other side and the page had committed to the word
-          with nothing to take it back.
-
-          A button that says Closing for ever is indistinguishable from a slow
-          quit, which is exactly how this was reported and why it took a
-          measurement rather than a glance to find. Six seconds is far longer
-          than a working exit needs and short enough that somebody has not yet
-          decided the launcher is broken.
-        */
-        setTimeout(function () {
-          try {
-            if (root.className === 'gone') { return; }
-            elQuit.textContent = 'Close the game';
-            elQuit.className = 'btn2 quit';
-            tell('quit did not take, the game is still here');
-          } catch (e) { }
-        }, 6000);
-        return;
-      }
-      quitArmed = now;
-      elQuit.textContent = 'Click again to close';
-      elQuit.className = 'btn2 quit danger';
-      setTimeout(function () {
-        if (!quitArmed) { return; }
-        quitArmed = 0;
-        elQuit.textContent = 'Close the game';
-        elQuit.className = 'btn2 quit';
-      }, 5000);
-    };
+  var elQuitBox = root.querySelector('.quitbox');
+  function askQuit(on) {
+    quitting = !!on;
+    elQuitBox.className = 'modal quitbox' + (on ? ' on' : '');
+    if (!on) { elQuit.blur(); return; }
+    elQuitBox.querySelector('.err').textContent = waiting ? 'Your place in line goes.' : '';
+    elQuitBox.querySelector('.stay').focus();
   }
+  elQuit.onclick = function () { askQuit(true); };
+  elQuitBox.querySelector('.stay').onclick = function () { askQuit(false); };
+  elQuitBox.querySelector('.quityes').onclick = function () {
+    askQuit(false);
+    status('Closing...', 'bad');
+    tell('quit');
+    setTimeout(function () {
+      if (root.className === 'gone') return;
+      status('The game did not close.', 'bad');
+      tell('quit did not take, the game is still here');
+    }, 6000);
+  };
 
   function fit() {
-    try { elPanel.style.transform = 'scale(' + scale().toFixed(3) + ')'; } catch (e) { }
+    try {
+      var s = scale().toFixed(3);
+      root.style.setProperty('--s', s);
+      elPanel.style.transform = 'scale(' + s + ')';
+      elForget.querySelector('.sheet').style.transform = elQuitBox.querySelector('.sheet').style.transform = 'scale(' + s + ')';
+    } catch (e) { tell('the page could not be sized: ' + e); }
   }
 
   function el(tag, cls, text) {
@@ -553,7 +543,7 @@
   function when(iso) {
     var d = new Date(String(iso || ''));
     if (isNaN(d.getTime())) return '';
-    return d.getDate() + ' ' + SHORT[d.getMonth()] + ', ' + two(d.getHours()) + ':' + two(d.getMinutes());
+    return d.getDate() + ' ' + SHORT[d.getMonth()] + ', ' + (d.getHours() % 12 || 12) + ':' + two(d.getMinutes()) + (d.getHours() < 12 ? ' AM' : ' PM');
   }
   function hours(c) {
     var s = Number(c.seconds);
@@ -563,7 +553,7 @@
     }
     if (s < 60) return 'Under a minute';
     var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
-    if (h > 0) return h + 'h ' + m + 'm';
+    if (h > 0) return h + ' h ' + m + ' min';
     return m + ' min';
   }
 
@@ -617,6 +607,34 @@
     return out;
   }
 
+  /*
+    Forget asks for the name (R9), in a box over the page. The character goes
+    from this list at once and the server deletes it.
+  */
+  var elForget = root.querySelector('.forgetbox');
+  var forgetInput = elForget.querySelector('.forgetname');
+  var forgetUp = 0;      // the character the box is up for
+  function drawForget() {
+    var ok = !!asking && forgetMatches(asking);
+    elForget.className = 'modal forgetbox' + (asking ? ' on' : '');
+    elForget.querySelector('.q').textContent = asking ? 'Forget ' + nameOf(asking) + '?' : '';
+    elForget.querySelector('.err').textContent = !ok && forgetText ? 'Name does not match' : '';
+    elForget.querySelector('.forgetyes').setAttribute('aria-disabled', ok ? 'false' : 'true');
+    if (forgetInput.value !== forgetText) forgetInput.value = forgetText;
+    if (asking === forgetUp) return;
+    forgetUp = asking;
+    if (asking) forgetInput.focus(); else forgetInput.blur();
+  }
+  function nameOf(id) {
+    var c = chars.find(function (one) { return Number(one.profileId) === id; });
+    return c ? String(c.name || 'Unnamed character') : '';
+  }
+  forgetInput.oninput = function () { forgetText = String(forgetInput.value || ''); drawForget(); };
+  elForget.querySelector('.forgetyes').onclick = function () {
+    if (forgetMatches(asking)) { answered('confirmed by the Forget button'); forget(asking); }
+  };
+  elForget.querySelector('.keep').onclick = function () { answered('kept, by the Keep button'); asking = 0; draw(); };
+
   var BIN = '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
 
   /*
@@ -638,8 +656,10 @@
     asks that question before it plays. Nothing here restyles on a mouse move,
     which is the rule this page keeps: it listens, it does not paint.
   */
-  var downOn = '';       // 'bin', 'confirm' or ''
+  var downOn = '';       // 'bin' or ''
   var downSlot = -1;     // which slot the press started in
+  // Every press starts clean: what the last one began on says nothing about it.
+  window.addEventListener('mousedown', function () { downOn = ''; downSlot = -1; }, true);
 
   function partOf(node, cls) {
     while (node && node !== root) {
@@ -669,116 +689,64 @@
 
   function draw() {
     var into = document.createElement('div');
-    forgetInput = null;
     var list = slots();
     if (at >= list.length) at = Math.max(0, list.length - 1);
     var taken = list.filter(function (e) { return !!e.c && !e.c.pk; }).length;
     elCount.textContent = taken + ' of ' + SLOTS + ' slots';
     list.forEach(function (e, i) {
-      var card = el('div', 'slot' + (i === at ? ' at' : '') + (e.c ? '' : ' empty') + (e.c && e.c.gone ? ' gone' : '') +
-                    (e.c && e.c.pk ? ' dead' : '') + (e.c && e.c.banned ? ' barred' : ''));
-      var no = el('div', 'slotno', e.c && e.c.pk ? 'No slot' : 'Slot ' + e.n);
-      if (e.c && e.id === last && !e.c.pk) no.appendChild(el('span', 'tag', 'last played'));
-      if (e.c && e.c.pk) no.appendChild(el('span', 'tag dead', 'dead for good'));
-      else if (e.c && e.c.banned) no.appendChild(el('span', 'tag barred', 'banned'));
-      else if (e.c && e.c.gone) no.appendChild(el('span', 'tag gone', 'not on this server'));
-      if (!e.c) no.appendChild(el('span', '', 'empty'));
+      var c = e.c;
+      var card = el('div', 'slot' + (i === at ? ' at' : '') + (c ? '' : ' empty') +
+                    (c && c.gone ? ' gone' : '') + (c && c.pk ? ' dead' : '') + (c && c.banned ? ' barred' : ''));
+      // Dead for good holds no slot (#1010).
+      var no = el('div', 'slotno', c && c.pk ? 'No slot' : 'Slot ' + e.n);
+      // Slots past the two everybody has come with a Patreon tier.
+      if (LIST.tier && e.n > 2) no.appendChild(el('span', 'tag', 'Patreon'));
+      if (c && c.pk) { no.appendChild(el('span', 'tag blue', 'Died for good')); no.appendChild(el('span', 'tag', 'Soul Cairn')); }
+      else if (c && c.banned) no.appendChild(el('span', 'tag bad', 'Banned by staff'));
+      else if (c && c.gone) no.appendChild(el('span', 'tag bad', 'Not on the server'));
       card.appendChild(no);
-      if (e.c) {
-        var c = e.c;
-        card.appendChild(el('div', 'name' + (c.name && !c.gone ? '' : ' faint'), c.name || 'Unnamed character'));
+      if (c) {
+        card.appendChild(el('div', 'name', c.name || 'Unnamed character'));
         /*
-          THE SERVER SAID IT HAS NO CHARACTER UNDER THIS ID (#955). Its world
-          started over since this character was played, or it could not load
-          it. Picking the slot makes a new character on it, so the card says
-          that in place of the stats of a character that will not come back.
-          The bin stays, so the slot can be cleared.
+          A character the server has no longer (#955) has no stats: its world
+          started over, or it could not be loaded, and the slot makes a new
+          one. One staff killed for good (#1010) is played on in the Soul
+          Cairn and nowhere else (#7475). A banned one cannot be played.
         */
-        /*
-          STAFF KILLED IT FOR GOOD, OR BANNED IT BY ITSELF (#1010). A dead
-          one holds no slot, so an empty slot above offers a new character,
-          and it is played on in the Soul Cairn and nowhere else (#7475,
-          Patrick: "We will use Soul Cairn as the place for PKs"); the server
-          puts it there. A banned one cannot be played: the join pass would
-          refuse it and the server would end the session. The bin stays, so
-          either can be forgotten.
-        */
-        if (c.pk) {
-          card.appendChild(el('div', 'sub',
-            'This character has died for good. Its soul is bound to the Soul Cairn: play it there, and nowhere else. ' +
-            'A new character can be made in an empty slot.'));
-        } else if (c.banned) {
-          card.appendChild(el('div', 'sub',
-            'Staff have banned this character for now. Play another character, or ask staff in the Discord.'));
-        } else if (c.gone) {
-          card.appendChild(el('div', 'sub',
-            'The server no longer has this character. Playing this slot makes a new character in the creation hall.'));
+        if (!c.gone) {
+          var stats = el('div', 'stats');
+          [['Last location', c.where, 'Not seen yet'], ['Hours played', hours(c), 'None yet'],
+           ['Last played', when(c.lastPlayed), 'Never'], ['Profession \u00b7 Class', c.trade, 'None yet']].forEach(function (one) {
+            var s = el('div', 'stat');
+            s.appendChild(el('div', 'k', one[0]));
+            s.appendChild(el('div', 'v' + (one[1] ? '' : ' dim'), one[1] || one[2]));
+            stats.appendChild(s);
+          });
+          card.appendChild(stats);
         }
-        var stats = el('div', 'stats');
-        if (c.gone || c.pk) stats.style.display = 'none';
-        var s1 = el('div', 'stat'); s1.appendChild(el('div', 'k', 'Last location'));
-        s1.appendChild(el('div', 'v' + (c.where ? '' : ' dim'), c.where || 'Not seen in the world yet'));
-        var s2 = el('div', 'stat'); s2.appendChild(el('div', 'k', 'Hours played'));
-        var hp = hours(c); s2.appendChild(el('div', 'v' + (hp ? '' : ' dim'), hp || 'None yet'));
-        var s3 = el('div', 'stat'); s3.appendChild(el('div', 'k', 'Last played'));
-        var w = when(c.lastPlayed); s3.appendChild(el('div', 'v' + (w ? '' : ' dim'), w || 'Never'));
-        stats.appendChild(s1); stats.appendChild(s2); stats.appendChild(s3);
-        card.appendChild(stats);
+        // The first button is the slot's own click, said in words.
+        var acts = el('div', 'acts');
+        acts.appendChild(el('div', 'btn2' + (c.banned ? '' : ' main'),
+          c.pk ? 'Play in the Soul Cairn' : c.banned ? 'Why?' : c.gone ? 'Make new in this slot' : 'Play'));
         var bin = el('div', 'bin');
-        bin.title = 'Delete this character';
+        bin.title = 'Forget this character';
         bin.innerHTML = BIN;
         bin.onmousedown = function (ev) { downOn = 'bin'; downSlot = i; if (ev.stopPropagation) ev.stopPropagation(); };
         bin.onclick = function (ev) { if (ev.stopPropagation) ev.stopPropagation(); ask(i, e.id, 'the bin'); };
-        card.appendChild(bin);
-        if (asking === e.id) {
-          var strip = el('div', 'confirm');
-          strip.setAttribute('data-row-key', 'forget-' + forgetPrompt);
-          var q = el('div', 'q', 'Delete ' + (c.name || 'this character') + '?');
-          q.appendChild(el('small', '', 'Permanent deletion takes the character off your list now and clears its saves and claims when this server restarts.'));
-          var entry = el('input', 'forgetname');
-          entry.type = 'text';
-          entry.placeholder = 'Type ' + (c.name || 'Unnamed character');
-          entry.setAttribute('aria-label', 'Type the character name to confirm');
-          entry.value = forgetText;
-          forgetInput = entry;
-          q.appendChild(entry);
-          strip.appendChild(q);
-          var b = el('div', 'b');
-          var yes = el('div', 'btn2 danger', 'Delete permanently');
-          yes.onmousedown = function (ev) { downOn = 'confirm'; downSlot = i; if (ev.stopPropagation) ev.stopPropagation(); };
-          yes.onclick = function (ev) { if (ev.stopPropagation) ev.stopPropagation(); if (forgetMatches(e.id)) { answered('confirmed by the Forget button'); forget(e.id); } };
-          yes.setAttribute('aria-disabled', forgetMatches(e.id) ? 'false' : 'true');
-          entry.oninput = function () {
-            forgetText = this.value;
-            var button = this.parentNode.parentNode.querySelector('.danger');
-            if (button) button.setAttribute('aria-disabled', forgetMatches(e.id) ? 'false' : 'true');
-          };
-          entry.onmousedown = function (ev) { downOn = 'confirm'; downSlot = i; if (ev.stopPropagation) ev.stopPropagation(); };
-          var no2 = el('div', 'btn2', 'Keep');
-          no2.onmousedown = function (ev) { downOn = 'confirm'; downSlot = i; if (ev.stopPropagation) ev.stopPropagation(); };
-          no2.onclick = function (ev) { if (ev.stopPropagation) ev.stopPropagation(); answered('kept, by the Keep button'); asking = 0; draw(); };
-          b.appendChild(yes); b.appendChild(no2);
-          strip.appendChild(b);
-          strip.onmousedown = function (ev) { downOn = 'confirm'; downSlot = i; if (ev.stopPropagation) ev.stopPropagation(); };
-          strip.onclick = function (ev) { if (ev.stopPropagation) ev.stopPropagation(); };
-          card.appendChild(strip);
-        }
+        acts.appendChild(bin);
+        card.appendChild(acts);
       } else {
         card.appendChild(el('div', 'make', 'Make a new character'));
-        card.appendChild(el('div', 'sub', e.id
-          ? 'A fresh face. You will wake in the creation hall and choose your class, your profession and your home there.'
-          : 'The launcher minted no id for a new character. Press Play in the launcher again.'));
+        if (!e.id) card.appendChild(el('div', 'v', 'Press Play in the launcher again.'));
       }
       /*
-        The click is the choice, unless the press started on the bin or in
-        the confirm strip. It can land here even then: see the note on
-        downOn at the top of the file.
+        The click is the choice, unless the press started on the bin. It can
+        land here even then: see the note on downOn at the top of the file.
       */
       card.onmousedown = function () { if (downOn === '') downSlot = i; };
       card.onclick = function () {
         var was = downOn, wasSlot = downSlot;
         downOn = ''; downSlot = -1;
-        if (was === 'confirm') { return; }
         if (was === 'bin') { ask(wasSlot < 0 ? i : wasSlot, null, 'the bin, the click landing on the card'); return; }
         at = i; asking = 0; draw(); play();
       };
@@ -786,17 +754,17 @@
       into.appendChild(card);
     });
     if (window.thornswoodDialog && window.thornswoodDialog.patch) {
-      var findLive = window.thornswoodDialog.patch(elList, into, 'slots');
-      if (forgetInput) forgetInput = findLive(forgetInput);
+      window.thornswoodDialog.patch(elList, into, 'slots');
     } else {
       elList.textContent = '';
       while (into.firstChild) elList.appendChild(into.firstChild);
     }
-    if (!sent) elStatus.textContent = frontIn ? '' : LOADING_WORDS;
+    if (!sent) status(frontIn ? '' : LOADING_WORDS);
+    drawForget();
     previewSelection();
   }
 
-  /* Put the confirm strip up on a slot, by index, and by id when it is known. */
+  /* Ask for the name before forgetting a slot's character, by index, and by id when it is known. */
   function ask(i, id, how) {
     var list = slots();
     if (i < 0 || i >= list.length) return;
@@ -805,7 +773,6 @@
     at = i;
     asking = id === null || id === undefined ? Number(e.c.profileId) || 0 : id;
     forgetText = '';
-    forgetPrompt++;
     askedHow(how);
     draw();
   }
@@ -813,7 +780,7 @@
   /*
     HOW A FORGET WAS ASKED AND ANSWERED (#7099). A main session's front log
     had "forgetting character" and, two seconds later, a pick of a new one,
-    and nothing said which key or click put the confirm strip up or which
+    and nothing said which key or click put the confirm box up or which
     answered it. Enter plays the lit slot and also answers the strip, so a
     Delete or a bin press nobody meant, and an Enter meant for playing, is
     one way it could go; a deliberate forget is another. These two lines go
@@ -832,10 +799,9 @@
 
   function forget(id) {
     if (!forgetMatches(id)) return;
-    var confirmation = forgetText;
+    var confirmation = nameOf(id);
     asking = 0;
     forgetText = '';
-    forgetInput = null;
     chars = chars.filter(function (c) { return Number(c.profileId) !== id; });
     if (last === id) last = 0;
     tell('forget ' + JSON.stringify({ id: id, name: confirmation, at: Date.now() }));
@@ -843,8 +809,8 @@
   }
 
   function forgetMatches(id) {
-    var character = chars.find(function (c) { return Number(c.profileId) === id; });
-    return !!character && forgetText === (character.name || 'Unnamed character');
+    var name = nameOf(id);
+    return !!name && forgetText.trim() === name.trim();
   }
 
   /*
@@ -884,6 +850,9 @@
   }
   var elPlace = root.querySelector('.line .place');
   var elCapacity = root.querySelector('.capacity');
+  var elOnline = root.querySelector('.line .online');
+  var elBar = root.querySelector('.line .bar i');
+  var elTag = root.querySelector('.line .ltag');
   var elEta = root.querySelector('.line .eta');
   var etaUntil = 0, etaClock = 0;
   function capacity(info) {
@@ -891,10 +860,13 @@
     var publicCap = Number(info.cap || info.publicCap || info.max);
     var staff = Number(info.staffNow) || 0, staffMax = Number(info.staffCap) || 0;
     var publicNow = Math.max(0, (Number(info.now) || 0) - staff);
-    elCapacity.textContent = (info.full === true || publicNow >= publicCap ? 'World full · ' : '') +
-      publicNow + ' of ' + publicCap + ' online' + (staffMax ? ' · Staff ' + staff + ' of ' + staffMax : '');
-    elCapacity.className = 'capacity' + (info.full === true || publicNow >= publicCap ? ' full' : '');
-    elCapacity.style.display = '';
+    var full = info.full === true || publicNow >= publicCap;
+    var online = publicNow + ' of ' + publicCap + ' online';
+    var staffed = staffMax ? 'Staff seats ' + staff + ' of ' + staffMax : '';
+    elCapacity.querySelector('.seats').textContent = online;
+    elCapacity.querySelector('.staffed').textContent = staffed;
+    elCapacity.style.display = full ? 'flex' : 'none';
+    elOnline.textContent = online + (staffed ? ' \u00b7 ' + staffed : '');
   }
   function setEta(seconds) {
     if (!elEta) return;
@@ -902,7 +874,7 @@
     etaUntil = Number(seconds) > 0 ? Date.now() + Number(seconds) * 1000 : 0;
     function tick() {
       var left = Math.ceil((etaUntil - Date.now()) / 1000);
-      elEta.textContent = left > 0 ? 'About ' + Math.floor(left / 60) + ' min ' + (left % 60) + ' s until your turn' : 'Wait estimate unavailable';
+      elEta.textContent = left > 0 ? 'About ' + Math.floor(left / 60) + ' min ' + two(left % 60) + ' s until your turn' : '';
     }
     tick();
     if (etaUntil) etaClock = setInterval(tick, 1000);
@@ -913,14 +885,37 @@
   }
   var elWhy = root.querySelector('.line .why');
   var elTitle = root.querySelector('.title');
-  var KEEP_OPEN = 'You do not need to do anything while you wait: just keep the game open. ' +
-                  'When it is your turn, press Join now within a minute. Closing the game gives up your place.';
   var elTurn = root.querySelector('.line .turn');
   var turnUntil = 0, turnTimer = 0;
+  var turnPassed = false;  // the minute ran out, and the new place is not in yet
   function turnOff() {
     turnUntil = 0;
     if (turnTimer) { clearInterval(turnTimer); turnTimer = 0; }
     if (waiting) root.className = 'waiting';
+  }
+  /*
+    The chime at their turn. The page's own short sound, as the away question
+    makes one (thornswood-afk.js), so nothing keeps playing.
+  */
+  function chime() {
+    var Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return;
+    function failed(e) { tell('the chime did not sound: ' + (e && e.message || e)); }
+    try {
+      var sound = new Audio(), note = sound.createOscillator(), loud = sound.createGain(), t = sound.currentTime;
+      note.type = 'sine';
+      note.frequency.setValueAtTime(784, t);
+      note.frequency.setValueAtTime(1046.5, t + 0.15);
+      loud.gain.setValueAtTime(0.0001, t);
+      loud.gain.exponentialRampToValueAtTime(0.13, t + 0.025);
+      loud.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+      note.connect(loud);
+      loud.connect(sound.destination);
+      note.onended = function () { sound.close().catch(failed); };
+      note.start(t);
+      note.stop(t + 0.46);
+      if (sound.state === 'suspended') sound.resume().catch(failed);
+    } catch (e) { failed(e); }
   }
   /* Their turn: Join now, with the seconds the server holds the seat. */
   function turn(secs) {
@@ -930,19 +925,20 @@
     if (!turnUntil || until < turnUntil) turnUntil = until;   // the server's clock wins
     root.className = 'waiting turn';
     // The one thing to do now has the keyboard, so Enter joins (#4475).
-    if (first && elTurn) elTurn.focus();
+    if (first && elTurn) { elTurn.focus(); chime(); }
     elPlace.textContent = 'It is your turn';
+    elBar.style.width = '100%';
     function tick() {
       var left = Math.ceil((turnUntil - Date.now()) / 1000);
       if (left <= 0) {
         turnOff();
         elPlace.textContent = 'Your turn passed';
-        elWhy.textContent = 'The seat went to the next in line, and you are back at the end of the line. ' + KEEP_OPEN;
+        elWhy.textContent = 'Back at the end';
+        turnPassed = true;
         tell('line: turn passed');
         return;
       }
-      elWhy.textContent = 'A seat is yours for ' + left + (left === 1 ? ' second' : ' seconds') +
-                          '. Press Join now, or it goes to the next in line.';
+      elWhy.textContent = 'Seat held ' + left + ' s';
     }
     tick();
     if (!turnTimer) turnTimer = setInterval(tick, 1000);
@@ -963,29 +959,40 @@
       sent = true;
       root.className = 'waiting';
       if (elTitle) elTitle.textContent = away ? 'You were away' : 'The world is full';
-      elStatus.textContent = '';
+      status(picked || Number(what.id) > 0 ? 'Waiting as ' + (nameOf(picked || Number(what.id)) || 'a new character') : '');
       tell('line shown');
     }
     if (Number(what.id) > 0 && !picked) picked = Number(what.id);
     if (Number(what.place) > 0) {
-      setEta(what.eta);
+      // The seat's minute ran out on the server: this place is the one at the end.
+      var passed = turnPassed || !!turnUntil;
+      turnPassed = false;
       if (turnUntil) turnOff();   // back in line: the turn is over
       // Place against how many are waiting, both from the server, redrawn
       // each time either moves (Patrick, 29 Sep: the place against the
       // number in line, updated live).
       var of = Math.max(Number(what.of) || 0, Number(what.place));
+      var tag = what.pri ? 'Priority line' + (LIST.tier ? ' \u00b7 ' + LIST.tier : '') : '';
+      elTag.className = 'ltag' + (tag ? ' tag ok' : '');
+      elTag.textContent = tag;
+      elBar.style.width = Math.round((of - Number(what.place) + 1) / of * 100) + '%';
+      if (passed) {
+        clearEta();
+        elPlace.textContent = 'Your turn passed';
+        elWhy.textContent = 'Back at the end \u00b7 ' + ordinal(Number(what.place)) + ' of ' + of;
+        return;
+      }
       elPlace.textContent = 'You are ' + ordinal(Number(what.place)) + ' of ' + of + ' in line';
-      elWhy.textContent = (of === 1 ? 'Nobody is ahead of you. ' :
-                           (Number(what.place) - 1) + ' ahead of you, ' + (of - Number(what.place)) + ' behind. ') + KEEP_OPEN;
+      if (Number(what.place) === 1) { clearEta(); elEta.textContent = 'Next'; } else setEta(what.eta);
+      elWhy.textContent = (Number(what.place) - 1) + ' ahead \u00b7 ' + (of - Number(what.place)) + ' behind';
     } else if (what.pass) {
       elPlace.textContent = 'Waiting for your place in line';
-      elWhy.textContent = 'The launcher is still vouching for this character. Keep the launcher and the game open.';
+      elWhy.textContent = 'Waiting for the launcher';
     } else if (what.phase === 'launcher') {
       elPlace.textContent = 'Waiting for your place in line';
-      elWhy.textContent = 'Waiting for the launcher to get this character ready. Keep the launcher and the game open.';
+      elWhy.textContent = 'Waiting for the launcher';
     } else if (!elPlace.textContent) {
       elPlace.textContent = 'Finding your place in line';
-      elWhy.textContent = KEEP_OPEN;
     }
   }
   /* The server's word, over the relay: a place, or that it is their turn. */
@@ -1014,10 +1021,8 @@
   */
   var ended = (typeof LIST.ended === 'string' && LIST.ended) ? LIST.ended : '';
   var elEnded = root.querySelector('.ended');
-  var AWAY_WORDS = 'You were taken out of the world after 15 minutes with nothing from your keyboard, mouse or character. ' +
-                   'You have a place in line to come back in, as this character or any of your others.';
+  var AWAY_WORDS = 'Nothing from you for 15 minutes';
   var elAway = root.querySelector('.line .away');
-  var elOtherRow = root.querySelector('.line .otherrow');
   var elOther = root.querySelector('.line .other');
   function chooseOther() {
     if (!waiting || cleared) return;
@@ -1027,8 +1032,8 @@
     picked = 0;
     root.className = '';
     if (elTitle) elTitle.textContent = 'Who are you today?';
-    elStatus.textContent = 'Your place in line is kept while you choose. Click the character to wait with.';
     draw();
+    status('Place in line kept. Pick the character to wait with.');
     tell('line: choosing another character');
   }
   if (elOther) elOther.addEventListener('click', chooseOther);
@@ -1052,7 +1057,7 @@
       if (elTitle) elTitle.textContent = 'Who are you today?';
       joinWords = 'A seat is free. ' + (joinWords || 'Joining. The world is loading.');
     }
-    elStatus.textContent = joinWords || 'Joining. The world is loading.';
+    status(joinWords || 'Joining. The world is loading.', 'good');
     draw();
     sendPick();
     // Said again until the front hears it, as play() does; a page the front
@@ -1072,16 +1077,16 @@
     // Never a character staff banned by itself (#1010). One killed for good
     // goes to the Soul Cairn (#7475).
     if (e.c && e.c.banned) {
-      elStatus.textContent = 'Staff have banned that character for now. Pick another.';
+      status('Banned by staff. Ask staff in the Discord.', 'bad');
       return;
     }
     sent = true;
     previewClose();
     picked = e.id;
     if (elEnded) elEnded.style.display = 'none';
-    joinWords = e.c && e.c.pk ? 'Going to the Soul Cairn as ' + (e.c.name || 'your character') + '. The world is loading.'
-      : e.c && !e.c.gone ? 'Joining as ' + (e.c.name || 'your character') + '. The world is loading.' : 'Off to the creation hall. The world is loading.';
-    elStatus.textContent = 'Checking for a seat.';
+    joinWords = e.c && e.c.pk ? 'Joining the Soul Cairn.'
+      : e.c && !e.c.gone ? 'Joining as ' + (e.c.name || 'your character') + '. The world is loading.' : 'Making a new character. The world is loading.';
+    status('Checking for a seat.');
     draw();
     sendPick();
     tell('picked');
@@ -1200,7 +1205,7 @@
       strayKey('the keys are going to another window, not the game');
       return;
     }
-    if (forgetInput && document.activeElement === forgetInput && asking && ev.key !== 'Enter' && ev.key !== 'Escape') return;
+    if (asking && document.activeElement === forgetInput && ev.key !== 'Enter' && ev.key !== 'Escape') return;
     if (keysSaidAt && (heldKeys.length || !keysFresh())) {
       if (keyActs(ev.key)) ev.preventDefault();
       holdKey(ev.key);
@@ -1218,11 +1223,13 @@
   */
   function lineButton() {
     var b = document.activeElement;
-    return waiting && b && b.tagName === 'BUTTON' && root.contains(b) ? b : null;
+    return b && b.tagName === 'BUTTON' && root.contains(b) && (waiting || quitting || b === elQuit) ? b : null;
   }
   /* Whether this page has anything bound to the key at all. */
   function keyActs(key) {
-    if (waiting) return (key === 'Enter' || key === ' ') && !!lineButton();
+    if (quitting && key === 'Escape') return true;
+    if ((key === 'Enter' || key === ' ') && lineButton()) return true;
+    if (waiting || quitting) return false;
     if (asking) return key === 'Escape' || key === 'Enter';
     return key === 'ArrowDown' || key === 'ArrowUp' || key === 'Enter' ||
            key === 'Delete' || /^[1-9]$/.test(key);
@@ -1235,11 +1242,10 @@
       key = key.key;
     }
     if (introPhase) return introAct(key);
-    if (waiting) {
-      var press = (key === 'Enter' || key === ' ') && lineButton();
-      if (press) press.click();
-      return !!press;
-    }
+    if (quitting && key === 'Escape') { askQuit(false); return true; }
+    var press = (key === 'Enter' || key === ' ') && !asking && lineButton();
+    if (press) { press.click(); return true; }
+    if (waiting || quitting) return false;
     var list = slots();
     var n = list.length;
     if (asking) {
@@ -1322,6 +1328,18 @@
   }, 2000);
 
   window.thornswoodSelect = {
+    /*
+      UP UNTIL IT IS GONE, FOR THE BRIDGE (#9558). thornswood-bridge.js
+      refuses every keypress in the page (preventDefault on the document's
+      capture) unless somebody is typing in the chat or a thornswood global
+      on window says its isOpen. This page said nothing, so the box that asks
+      for the character's name before a delete (#9348) took the click and
+      the focus and never a letter: Chromium drops the character of a
+      keypress whose default is prevented. The page's own keys never needed
+      this, because they are taken on the window's capture, before the
+      bridge's stop on the document.
+    */
+    isOpen: function () { return root.className !== 'gone'; },
     play: play,
     previewState: previewResult,
     acked: onAcked,
@@ -1352,7 +1370,6 @@
   if (away) {
     picked = Number(away.id);
     if (elAway) { elAway.textContent = AWAY_WORDS; elAway.style.display = 'block'; }
-    if (elOtherRow) elOtherRow.style.display = 'flex';
     lineSays({ id: picked });
     tell('away: back at the choice in the place kept for profile ' + picked);
   }

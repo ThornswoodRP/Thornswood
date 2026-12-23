@@ -22,6 +22,7 @@
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in game\tests\, the repository is two folders up
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
@@ -62,7 +63,7 @@ function run(townKey, stage) {
   const out = { answer: null, said: [], logs: [], sets: [], state: null, threw: null };
   if (fnSrc === null) { return out; }
   const state = stage === null ? null : { stage: stage };
-  const mp = { set: function (id, prop, v) { out.sets.push([id, prop, v]); } };
+  const mp = standInEngine({ set: function (id, prop, v) { out.sets.push([id, prop, v]); } });
   const fn = new Function(
     'mp', 'chargenOf', 'setChargen', 'closeRaceMenu', 'log', 'say', 'notify',
     'TOWN_BY_KEY', 'PASSAGES',

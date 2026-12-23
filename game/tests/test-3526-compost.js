@@ -6,6 +6,7 @@
 // quarter less time and gives one more (A+B).
 var fs = require('fs');
 var path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 var REPO = path.join(__dirname, '..', '..');
 var text = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(REPO, 'game', 'gamemode.js'), 'utf8'));
 
@@ -43,7 +44,7 @@ function idOf(desc) {
 }
 function log() { }
 var failInventory = false, failPlot = false;
-var mp = {
+var mp = standInEngine({
   makeProperty: function () { },
   getDescFromId: function (id) {
     for (var d in ids) { if (ids[d] === id) { return d; } }
@@ -88,7 +89,7 @@ var mp = {
     }
     return out;
   }
-};
+});
 function classGate(actorId) {
   return actors[actorId].cls === 'farmer' ? null : 'Only a farmer can bring a crop in. Ask one.';
 }

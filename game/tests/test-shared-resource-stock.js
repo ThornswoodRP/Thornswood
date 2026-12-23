@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const source = fs.readFileSync(path.join(__dirname,'../../game/gamemode.js'),'utf8');
 const begin = source.indexOf('// SHARED RESOURCE STOCK BEGIN');
 const end = source.indexOf('// SHARED RESOURCE STOCK END');
@@ -15,7 +16,7 @@ const property = 'thornswoodResourceStock';
 const copy = value => value == null ? null : JSON.parse(JSON.stringify(value));
 
 class MemoryMp {
-  constructor() { this.values = new Map(); this.dead = new Map(); this.readFailure = false; this.writeFailure = false; }
+  constructor() { standInEngine(this, { without: ['getNpcAIState'] }); this.values = new Map(); this.dead = new Map(); this.readFailure = false; this.writeFailure = false; }
   makeProperty() {}
   get(ref,name) {
     if(this.readFailure) throw new Error('Reference stock read failed');
@@ -283,6 +284,46 @@ for(const phase of ['death','reservation'])test('A reentrant '+phase+' fence can
   });
   assert.equal(result.ok,false);assert.equal(grants,1);
   assert.equal(f.stock.dress(81,()=>{grants++;return true;}).ok,false);assert.equal(grants,1);
+});
+
+// The carcass panel's parts (#9215): after Field dress, each part once a life.
+test('No part comes off a body before it is field dressed',() => {
+  const f = fixture(); let grants = 0;
+  f.api.dead.set(81,true); f.stock.recordDeath(81);
+  refuses(() => f.stock.part(81,'skin',() => { grants++; return true; }));
+  assert.equal(grants,0); assert.deepEqual(copy(f.stock.steps(81)),{dressed:false,steps:[]});
+});
+test('Each part of a dressed body is taken once a life, by anybody, through a reload',() => {
+  const f = fixture(); let grants = 0;
+  f.api.dead.set(81,true); f.stock.recordDeath(81); f.stock.dress(81,() => true);
+  assert.ok(accepted(f.stock.part(81,'skin',() => { grants++; return true; })));
+  refuses(() => f.stock.part(81,'skin',() => { grants++; return true; }));
+  refuses(() => f.reload().part(81,'skin',() => { grants++; return true; }));
+  assert.ok(accepted(f.stock.part(81,'butcher',() => { grants++; return true; })));
+  assert.equal(grants,2); assert.deepEqual(copy(f.stock.steps(81)),{dressed:true,steps:['skin','butcher']});
+});
+test('A failed part grant leaves the part on the body',() => {
+  const f = fixture(); let grants = 0;
+  f.api.dead.set(81,true); f.stock.recordDeath(81); f.stock.dress(81,() => true);
+  refuses(() => f.stock.part(81,'harvest',() => false));
+  assert.ok(accepted(f.stock.part(81,'harvest',() => { grants++; return true; })));
+  assert.equal(grants,1);
+});
+test('The next life of a body has all of its parts again',() => {
+  const f = fixture(true); let grants = 0;
+  f.api.dead.set(81,true); f.stock.recordDeath(81); f.stock.dress(81,() => true); f.stock.part(81,'skin',() => true);
+  f.api.dead.set(81,false); f.api.life.set(81,1); f.stock.recordRespawn(81);
+  refuses(() => f.stock.part(81,'skin',() => { grants++; return true; }));
+  f.api.dead.set(81,true); f.stock.recordDeath(81);
+  assert.deepEqual(copy(f.stock.steps(81)),{dressed:false,steps:[]});
+  f.stock.dress(81,() => true);
+  assert.ok(accepted(f.stock.part(81,'skin',() => { grants++; return true; }))); assert.equal(grants,1);
+});
+test('A part that is not one of the panel\'s is refused, and so is a stored one',() => {
+  const f = fixture(); f.api.dead.set(81,true); f.stock.recordDeath(81); f.stock.dress(81,() => true);
+  refuses(() => f.stock.part(81,'dress',() => true));
+  f.api.values.set('81:'+property,{version:1,readyAt:0,life:1,dead:true,dressed:true,steps:['antlers']});
+  refuses(() => f.stock.part(81,'skin',() => true));
 });
 
 console.log(JSON.stringify({passed,failed}));

@@ -44,6 +44,7 @@ const path = require('path');
 const vm = require('vm');
 const zlib = require('zlib');
 const { spawnSync } = require('child_process');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const read = (p) => fs.readFileSync(p, 'utf8').split(CR).join('');
@@ -92,8 +93,10 @@ yes('T3 and what was measured there: the ground under it within a few units, and
       return Array.isArray(r.groundUnder) && r.groundUnder[1] - r.groundUnder[0] <= 16 && (!r.nearest || r.nearest.units >= 30) &&
         r.pos[2] >= r.groundUnder[0] && r.pos[2] <= r.groundUnder[1] && typeof r.why === 'string' && r.why.length > 20;
     }));
-yes('T4 each bench stands beside its forge, not across the town (within 800 units)',
-    names.every((s) => Math.hypot(sites[s].pos[0] - sites[s].forgeAt[0], sites[s].pos[1] - sites[s].forgeAt[1]) < 800));
+// Whiterun's is the furthest, 906 units (13 metres) from Warmaiden's forge,
+// across the street: nothing nearer is off the street and clear (#9902).
+yes('T4 each bench stands by its forge, not across the town (within 920 units)',
+    names.every((s) => Math.hypot(sites[s].pos[0] - sites[s].forgeAt[0], sites[s].pos[1] - sites[s].forgeAt[1]) < 920));
 const BRIEF = ['whiterun', 'solitude', 'windhelm', 'markarth', 'riften', 'falkreath', 'dawnstar', 'morthal',
   'winterhold', 'riverwood', 'rorikstead', 'ivarstead', 'dragonbridge'];
 const skipped = table.skipped || {};
@@ -237,10 +240,13 @@ for (const [id, rank, materials] of [
     recipe.makes === 24 && recipe.book !== 'cut' && recipe.inputItems.every(row => row.count === 1) &&
     JSON.stringify(recipe.inputItems.map(row => row.item).sort()) === JSON.stringify(materials));
 }
-// And the furniture (#2679): one recipe for each row of game/data/furniture.json
-// whose type is on, written by Add-ContentRecords.py at the same bench.
+// And the furniture (#2679, #9255): one recipe for each row of
+// game/data/furniture.json whose type is on and whose category is made here.
+// The crafting stations are made at the forge, whoever's work they are.
 const furnitureDoc = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'furniture.json'), 'utf8').replace(/^\uFEFF/, ''));
-const furnitureOuts = furnitureDoc.pieces.filter((p) => furnitureDoc.limits.types[p.type])
+const furnitureOn = furnitureDoc.pieces.filter((p) => furnitureDoc.limits.types[p.type]);
+const furnitureStations = furnitureOn.filter((p) => furnitureDoc.categories[p.category].smith).map((p) => p.item + ':Thornswood-Content.esp');
+const furnitureOuts = furnitureOn.filter((p) => furnitureDoc.categories[p.category].bench === 'woodworking')
   .map((p) => p.item + ':Thornswood-Content.esp');
 // And the Woodwright's forge rows #3120 moved to its home bench (movedFrom
 // keeps the forge their mod put them at), and the cook's wooden ladle
@@ -248,15 +254,18 @@ const furnitureOuts = furnitureDoc.pieces.filter((p) => furnitureDoc.limits.type
 // #3120 moves every Woodworker row its mod put at a smithing forge (the forge
 // or the Skyforge), and #5885 (#5037) the cut ones with the rest, so neither
 // keeps one. The three weapon conversions the Last plugin hides are refused
-// before assignment to a trade (#4509), leaving six active recipes moved
-// from a forge. A temper at the sharpening wheel is never seen by the
-// server and is not moved (Build-RecipeTable.ps1).
+// before assignment to a trade (#4509). Patrick's picks of 20 December
+// (#9603) put Immersive Weapons and More Craftable Equipment pieces back in
+// the book, so 29 recipes moved from a forge are made: 23 of Immersive
+// Weapons, 3 of More Craftable Equipment and the 3 Riekling spears (the
+// content build of 21 Dec 2026 counted them). A temper at the sharpening
+// wheel is never seen by the server and is not moved (Build-RecipeTable.ps1).
 const FORGES = ['CraftingSmithingForge', 'CraftingSmithingSkyforge'];
 const benchMoved = atBench.filter((r) => r.movedFrom).length;
 const madeMoved = atBench.filter((r) => r.movedFrom && r.book !== 'cut').length;
 const leftAtForge = Object.keys(recipes.recipes || {}).concat(Object.keys(recipes.unowned || {}), Object.keys(recipes.refused || {}))
   .map((k) => (recipes.recipes[k] || (recipes.unowned || {})[k] || (recipes.refused || {})[k]))
-  .filter((r) => r && FORGES.indexOf(r.benchName) >= 0 && r.owner === 'Woodworker');
+  .filter((r) => r && FORGES.indexOf(r.benchName) >= 0 && r.owner === 'Woodworker' && furnitureStations.indexOf(r.out) < 0);
 const ladles = atBench.filter((r) => r.editorId === 'ThornswoodRecipeToolLadle');
 // #5731 adds exactly three native MISC instruments and #7167 the war horn;
 // all four are authored at the woodworking bench. The horn's horker tusk is an advanced hunter's,
@@ -281,10 +290,18 @@ for (const expected of INSTRUMENTS) {
     row.half === 'Woodwright' && row.rank === (expected.rank || 'novice') && row.book !== 'cut' && !row.movedFrom &&
     JSON.stringify(row.inputItems.map(x => [x.item, x.count]).sort()) === JSON.stringify(expected.inputs.slice().sort()));
 }
-const movedAt = atBench.length - furnitureOuts.length - benchMoved - ladles.length - instruments.length;
-yes('R1 game/data/recipes.json has the 26 rows #2529 moved at the woodworking bench, every Woodworker row #3120 moved off the forges (6 people can make, the rest cut), one for each piece of furniture, the ladle and four instruments (' +
+// #4644 adds Skyrim's hunting bow, long bow and unenchanted staves (#9760
+// the Illusion and Alteration ones), which nothing made, at the same bench. They are not among the rows #2529
+// and #3120 moved, so R1 does not count them; tests/test-4644-bows-and-staff-blanks.js
+// holds each row to its writer.
+const BOWS_AND_BLANKS = ['ThornswoodRecipeBowHunting', 'ThornswoodRecipeBowLong', 'ThornswoodRecipeStaffConjuration',
+  'ThornswoodRecipeStaffDestruction', 'ThornswoodRecipeStaffRestoration', 'ThornswoodRecipeStaffIllusion',
+  'ThornswoodRecipeStaffAlteration'];
+const bowsAndBlanks = atBench.filter(r => BOWS_AND_BLANKS.indexOf(r.editorId) >= 0);
+const movedAt = atBench.length - furnitureOuts.length - benchMoved - ladles.length - instruments.length - bowsAndBlanks.length;
+yes('R1 game/data/recipes.json has the 26 rows #2529 moved at the woodworking bench, every Woodworker row #3120 moved off the forges (29 people can make, the rest cut), one for each piece of furniture, the ladle and four instruments, not counting the bows and staff blanks of #4644 (' +
     atBench.length + ', ' + benchMoved + ' moved off the forges, ' + madeMoved + ' not cut, ' + leftAtForge.length + ' Woodworker rows left at them, ' + furnitureOuts.length + ' of them furniture, ' + ladles.length + ' ladle)',
-    movedAt === 26 && madeMoved === 6 && leftAtForge.length === 0 && ladles.length === 1 && instruments.length === INSTRUMENTS.length &&
+    movedAt === 26 && madeMoved === 29 && leftAtForge.length === 0 && ladles.length === 1 && instruments.length === INSTRUMENTS.length &&
     atBench.filter((r) => r.movedFrom).every((r) => FORGES.indexOf(r.movedFromName) >= 0 && r.owner === 'Woodworker') &&
     furnitureOuts.every((o) => atBench.some((r) => r.out === o)) &&
     atBench.every((r) => r.benchName === 'ThornswoodCraftingWoodworking'));
@@ -339,7 +356,7 @@ if (INN) {
   world[INN_FURNITURE] = { baseDesc: 'furniture', worldOrCellDesc: INN.cell, angle: [0, 0, 0],
     pos: [INN.pos[0] + 2, INN.pos[1] - 2, INN.pos[2]] };
 }
-const mp = {
+const mp = standInEngine({
   makeProperty: function () { },
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return []; }
@@ -388,7 +405,7 @@ const mp = {
     if (fn === 'SetAngle') { me.angle = [args[0], args[1], args[2]]; return null; }
     throw new Error('unexpected Papyrus ' + fn);
   }
-};
+});
 const logged = [];
 function makeBlock() {
   const box = {

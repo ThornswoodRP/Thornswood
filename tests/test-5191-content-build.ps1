@@ -55,6 +55,20 @@
       -Queued with -Stations, stop before any tool runs. -Limited builds
       main as the limited account, kept apart, and says whether it MATCHES
       the administrator's build of the key.
+  15. -Hotfix (#9810) builds the live build plus a fix main has: its commit
+      is worked out again from main's own commits, fetched back to the live
+      build's and no further, then built as main is in a checkout of its own
+      and kept apart from main's builds. A commit with one more change in it,
+      one that says it is no hotfix, and -Hotfix with -Queued stop before any
+      tool runs.
+  16. -Stations -Branch (#7190) measures with the station builder of a branch
+      not on main yet: only the head of a branch on GitHub, laid out in a
+      checkout of its own, every tool as the limited account, over the newest
+      build of main kept here, with the branch's own plugin, the catalogue in
+      its load order and the chain through the Last plugin made first. The table alone comes back and nothing is kept. A source
+      the chain also writes stays the branch's. A commit that heads no
+      branch, and -Branch without -Stations or with -Queued, stop before any
+      tool runs.
   13. Every file of the build is the bytes git holds at the build's commit,
       not the checkout's copy: a file committed LF that the checkout holds
       CRLF (core.autocrlf, an eol rule added later) is kept and handed back
@@ -110,6 +124,7 @@ $sites = if (Test-Path -LiteralPath $sitesAt) { ' with ' + [IO.File]::ReadAllTex
 if ($Script -eq 'scripts/mods/Add-ContentRecords.py') { W 'game/content/Thornswood-Content.esp' ("plugin for $Server from $src$sites") }
 elseif ($Script -eq 'scripts/dev/Build-StationSites.py') { W 'game/data/station-sites.json' ('sites over ' + [IO.File]::ReadAllText((Join-Path $co 'game/data/x.json'))) }
 elseif ($Script -eq 'scripts/dev/Build-NpcPopulation.py') { W 'game/data/npc-population.json' $env:TS5191_MOVED }
+elseif ($Script -eq 'scripts/mods/Rebuild-ContentTables.ps1' -and $Arguments -contains '-Through') { W 'game/content/Thornswood-Last.esp' ('Last over ' + [IO.File]::ReadAllText((Join-Path $co 'game/data/npc-population.json'))) }
 elseif ($Script -eq 'scripts/mods/Rebuild-ContentTables.ps1') {
     $plugin = [IO.File]::ReadAllText((Join-Path $co 'game/content/Thornswood-Content.esp'))
     W 'game/data/x.json' ("table of $plugin")
@@ -125,7 +140,8 @@ try {
     # reads the build's files out of git), a chain of one step,
     # its source and the outputs as committed.
     foreach ($f in @('scripts/mods/Build-ContentOnBox.ps1', 'scripts/mods/ContentPaths.ps1', 'scripts/deploy/Artifact.ps1',
-            'scripts/release/RecordShape.ps1', 'scripts/release/Read-JsonFile.ps1',
+            'scripts/release/RecordShape.ps1', 'scripts/release/Read-JsonFile.ps1', 'scripts/release/HotfixCommit.ps1',
+            'scripts/release/Get-ScratchDir.ps1',
             'scripts/vps/Vps.ps1', 'scripts/vps/Send-Script.ps1', 'scripts/vps/Lock-Folder.ps1')) {
         Put $f ([IO.File]::ReadAllText((Join-Path $Repo $f)))
     }
@@ -158,11 +174,12 @@ try {
     $env:TS5191_MOVED = 'the catalogue'
     $build = Join-Path $co 'scripts/mods/Build-ContentOnBox.ps1'
 
-    function Run([string]$Server = 'dev', [int]$Keep = 8, [switch]$Stations, [switch]$WithoutLast, [string]$Queued = '', [switch]$Limited) {
+    function Run([string]$Server = 'dev', [int]$Keep = 8, [switch]$Stations, [switch]$WithoutLast, [string]$Queued = '', [switch]$Limited, [string]$Hotfix = '', [string]$Branch = '') {
         foreach ($f in @($calls, ($calls + '.store'), ($calls + '.from'))) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f } }
         if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Recurse -Force }
         $more = @(); if ($Stations) { $more += '-Stations' }; if ($WithoutLast) { $more += '-WithoutLast' }
-        if ($Queued) { $more += @('-Queued', $Queued) }; if ($Limited) { $more += '-Limited' }
+        if ($Queued) { $more += @('-Queued', $Queued) }; if ($Limited) { $more += '-Limited' }; if ($Hotfix) { $more += @('-Hotfix', $Hotfix) }
+        if ($Branch) { $more += @('-Branch', $Branch) }
         $o = @(& pwsh -NoProfile -File $build -Server $Server -Out $out -Cache $cache -Keep $Keep -Runner $runner -Store $store @more 2>&1 | ForEach-Object { "$_" })
         $code = $LASTEXITCODE
         $asked = $(if (Test-Path -LiteralPath $calls) { @(Get-Content -LiteralPath $calls) } else { @() })
@@ -288,7 +305,7 @@ try {
     # ---- 8. a revision that adds plugins ------------------------------------
     Fresh $v2
     Put 'records/collection.json' '{"collection":"abc","revision":4,"plugins":[{"name":"A.esm","master":true},{"name":"New.esp","master":false,"after":["B.esp"]},{"name":"B.esp","master":false},{"name":"M.esp","master":true},{"name":"Off.esp","master":false,"enabled":false}]}'
-    Put 'records/collection-plugins.json' ('{"version":1,"collection":"abc","revision":4,"plugins":[{"name":"A.esm","size":12,"sha256":"' + ('0' * 64) + '"}]}')
+    Put 'records/collection-plugins.json' ('{"version":1,"collection":"abc","revision":4,"plugins":[' + ((@('A.esm', 'New.esp', 'B.esp', 'M.esp', 'Off.esp') | ForEach-Object { '{"name":"' + $_ + '","size":12,"sha256":"' + ('0' * 64) + '"}' }) -join ',') + ']}')
     $env:TS5191_MOVED = 'the moved catalogue'
     TGit @('-c', 'user.name=t', '-c', 'user.email=t@t.invalid', 'commit', '-q', '-am', 'revision 4') | Out-Null
     $rev4 = (TGit @('rev-parse', 'HEAD')) -join ''
@@ -311,6 +328,9 @@ try {
     Yes ('8 a new master goes on the end of the masters and a new plugin on the end, Thornswood-Last.esp last: ' + ($o8.Names -join ', ')) (
         ($o8.Names -join ',') -eq 'Skyrim.esm,Update.esm,Dawnguard.esm,HearthFires.esm,Dragonborn.esm,A.esm,M.esp,B.esp,Thornswood-Content.esp,New.esp,Thornswood-Last.esp')
     Yes '8 a plugin the record switches off is not added' ($o8.Names -notcontains 'Off.esp')
+    Put 'records/collection-plugins.json' ('{"version":1,"collection":"abc","revision":4,"plugins":[' + ((@('A.esm', 'B.esp', 'M.esp') | ForEach-Object { '{"name":"' + $_ + '","size":12,"sha256":"' + ('0' * 64) + '"}' }) -join ',') + ']}')
+    Yes '8 a plugin the record names before its revision is published is not added' ((Get-ThornswoodContentOrder -Repo $co).Names -notcontains 'New.esp')
+    Fresh $rev4
     Put 'records/collection-dropped.json' '{"collection":"abc","revision":3,"dropped":[{"name":"B.esp"}]}'
     Yes '8 collection-dropped.json for another revision takes nothing out' ((Get-ThornswoodContentOrder -Repo $co).Names -contains 'B.esp')
     Put 'records/collection-dropped.json' '{"collection":"abc","revision":4,"dropped":[{"name":"B.esp"}]}'
@@ -422,6 +442,119 @@ try {
     Fresh $main14
     $r14f = Run -Limited
     Yes '14   with the administrator''s build kept, the same files MATCH it' ($r14e.Code -eq 0 -and $r14f.Code -eq 0 -and $r14f.Key -eq $r14e.Key -and $r14f.Text -match 'MATCHES the administrator''s build')
+    Fresh $rev4
+
+    # ---- 16. a branch's station builder (#7190) ------------------------------
+    # The branch changes a source, and holds X.json as a source the chain also
+    # writes. main's newest whole build is laid under it.
+    Fresh $main14
+    $builds16 = { @(Get-ChildItem -LiteralPath $cache -Recurse -Directory -Depth 1 | ForEach-Object { $_.FullName } | Sort-Object) -join ',' }
+    $newest16 = @(Get-ChildItem -LiteralPath (Join-Path $cache 'dev') -Directory | Sort-Object LastWriteTimeUtc -Descending)[0]
+    $x16 = [IO.File]::ReadAllText((Join-Path $newest16.FullName 'files/game/data/x.json'))
+    Put 'game/data/source.json' '{"v":"branch"}'
+    Put 'game/gamemode-tables/X.json' 'the branch''s own'
+    $tables16 = [IO.File]::ReadAllText((Join-Path $co 'scripts/mods/content-tables.json'))
+    Put 'scripts/mods/content-tables.json' ($tables16.TrimEnd().TrimEnd('}') + ',"committed":{"game/gamemode-tables/X.json":"a source"}}')
+    TGit @('-c', 'user.name=t', '-c', 'user.email=t@t.invalid', 'commit', '-q', '-am', 'a branch''s station builder') | Out-Null
+    $branch = (TGit @('rev-parse', 'HEAD')) -join ''
+    TGit @('push', '-q', 'origin', 'HEAD:refs/heads/claude/new-station+kind') | Out-Null
+    TGit @('push', '-q', 'origin', ($unqueued + ':refs/pull/9/head')) | Out-Null
+    Fresh $main14
+    $before16 = & $builds16
+    $r16 = Run -Stations -Branch $branch
+    if ($r16.Code -ne 0) { Write-Host $r16.Text }
+    Yes '16 a branch''s station builder measures before it merges: its plugin, the catalogue in its order, the chain through the Last plugin, then its sites' (
+        $r16.Code -eq 0 -and ($r16.Calls -join '|') -eq (@('limited dev scripts/mods/Add-ContentRecords.py --masters {data} --plugins {plugins}',
+                'limited dev scripts/dev/Build-NpcPopulation.py --settings {settings}',
+                'limited dev scripts/mods/Rebuild-ContentTables.ps1 -Data {data} -PluginsTxt {plugins} -Through scripts/mods/Build-LastPlugin.py', 'limited dev scripts/dev/Build-StationSites.py --data {data}') -join '|'))
+    $tree16 = Join-Path $co ('worktrees/branch-' + $branch.Substring(0, 12))
+    Yes '16   every tool runs from the branch''s own checkout, as the limited account' (
+        $script:froms.Count -eq 4 -and -not @($script:froms | Where-Object { $_.Replace('\', '/') -ne $tree16.Replace('\', '/') }).Count)
+    Yes '16   over the tables of main''s newest build, and it says which build and which commit' (
+        [IO.File]::ReadAllText((Join-Path $out 'game/data/station-sites.json')) -eq ('sites over ' + $x16) -and
+        ($r16.Lines -contains "MEASURED $($newest16.Name)") -and ($r16.Lines -contains "FROM $branch"))
+    Yes '16   with the branch''s own plugin, not the build''s' ([IO.File]::ReadAllText((Join-Path $tree16 'game/content/Thornswood-Content.esp')) -like '*{"v":"branch"}*')
+    Yes '16   a source the chain also writes stays the branch''s' ([IO.File]::ReadAllText((Join-Path $tree16 'game/gamemode-tables/X.json')) -eq 'the branch''s own')
+    Yes '16   the table alone comes back, and no build is kept or changed' (
+        @(Get-ChildItem -LiteralPath $out -Recurse -File).Count -eq 1 -and (& $builds16) -eq $before16 -and
+        -not @($r16.Lines | Where-Object { $_ -match '^(BUILT|REUSED) ' }).Count)
+    Yes '16   the gate''s checkout is left at main' (((TGit @('rev-parse', 'HEAD')) -join '') -eq $main14 -and -not (TGit @('status', '--porcelain', '--untracked-files=no')))
+    $env:TS5191_FAIL = 'Build-StationSites'; $env:TS5191_SAYS = 'no bench has a clear spot.'
+    Fresh $main14
+    $r16b = Run -Stations -Branch $branch
+    $env:TS5191_FAIL = ''; $env:TS5191_SAYS = ''
+    Yes '16 a branch''s builder that stops says why, and hands nothing back' ($r16b.Code -eq 1 -and $r16b.Text -match 'STOP\. Build-StationSites\.py ended with exit 3: no bench has a clear spot\.' -and
+        -not (Test-Path -LiteralPath (Join-Path $out 'game/data/station-sites.json')))
+    Fresh $main14
+    $r16c = Run -Stations -Branch $unqueued
+    Yes '16 a commit that heads no branch, a pull request''s from a fork included, is refused before any tool runs' (
+        $r16c.Code -ne 0 -and $r16c.Text -match 'head of no branch of this repository' -and $r16c.Calls.Count -eq 0)
+    Fresh $main14
+    $r16d = Run -Branch $branch
+    $r16e = Run -Stations -Branch $branch -Queued $queued
+    Yes '16 -Branch without -Stations, or with -Queued, is refused before any tool runs' (
+        $r16d.Code -ne 0 -and $r16d.Text -match 'goes with -Stations' -and $r16d.Calls.Count -eq 0 -and $r16e.Code -ne 0 -and $r16e.Calls.Count -eq 0)
+    Fresh $rev4
+
+    # ---- 15. a hotfix (#9810) -------------------------------------------------
+    # main moves on twice after the live build: a change to the source, and a
+    # fix beside it. The hotfix is the live build plus the fix alone.
+    . (Join-Path $Repo 'scripts/release/HotfixCommit.ps1')
+    TGit @('config', 'uploadpack.allowAnySHA1InWant', 'true') | Out-Null
+    $null = & git -C $origin config uploadpack.allowAnySHA1InWant true 2>&1
+    function Commit15([string]$Title) { TGit @('add', '--all') | Out-Null; TGit @('-c', 'user.name=t', '-c', 'user.email=t@t.invalid', 'commit', '-q', '-m', $Title) | Out-Null; return (TGit @('rev-parse', 'HEAD')) -join '' }
+    Put '.github/workflows/x.yml' 'live'
+    Put 'game/data/other.json' '{"o":1}'
+    $live15 = Commit15 'the live build'
+    Put '.github/workflows/x.yml' 'newer'
+    Put 'game/data/source.json' '{"v":15}'
+    $null = Commit15 'not for Main yet (#1)'
+    Put 'game/data/other.json' '{"o":2}'
+    $fix15 = Commit15 'the fix (#2)'
+    TGit @('push', '-q', '-f', 'origin', 'HEAD:refs/heads/main') | Out-Null
+    $hot = New-HotfixCommit -Live $live15 -Main $fix15 -Fix $fix15 -RepoDir $co
+    TGit @('push', '-q', 'origin', ($hot + ':refs/tags/build-1.3.9')) | Out-Null
+    # The same words over one file more.
+    $index = Join-Path $root 'index15'
+    $env:GIT_INDEX_FILE = $index
+    TGit @('read-tree', $hot) | Out-Null
+    $blob = (TGit @('hash-object', '-w', 'layout.json')) -join ''
+    TGit @('update-index', '--add', '--cacheinfo', "100644,$blob,scripts/dev/Extra.js") | Out-Null
+    $tree15 = (TGit @('write-tree')) -join ''
+    $env:GIT_INDEX_FILE = $null
+    $words = Join-Path $root 'words15'
+    [IO.File]::WriteAllText($words, ((TGit @('log', '-1', '--format=%B', $hot)) -join "`n"))
+    $more15 = (TGit @('-c', 'user.name=t', '-c', 'user.email=t@t.invalid', 'commit-tree', $tree15, '-p', ($hot + '^'), '-F', $words)) -join ''
+    TGit @('push', '-q', 'origin', ($more15 + ':refs/tags/build-1.3.10')) | Out-Null
+    # The gate's own checkout: main alone, one commit deep.
+    $was15 = $co
+    $co = Join-Path $root 'gate15'
+    $null = & git clone --quiet --depth 1 --no-tags --branch main ('file://' + $origin.Replace('\', '/')) $co 2>&1
+    $build = Join-Path $co 'scripts/mods/Build-ContentOnBox.ps1'
+    $r15 = Run -Hotfix $hot
+    if ($r15.Code -ne 0) { Write-Host $r15.Text }
+    Yes '15 a hotfix is built from its own commit and says so' ($r15.Code -eq 0 -and $r15.Key -and ($r15.Lines -contains "FROM $hot"))
+    Yes '15   every tool runs as main''s do, from the hotfix''s own checkout' (
+        $r15.Calls.Count -eq 3 -and -not @($r15.Calls | Where-Object { $_ -notlike 'dev *' }).Count -and
+        $script:froms.Count -eq 3 -and -not @($script:froms | Where-Object { $_ -notlike (Join-Path $co 'worktrees') + '*' }).Count)
+    $k15 = Join-Path (Join-Path $cache 'hotfix-dev') $r15.Key
+    Yes '15   it has the live build''s source with the fix, not main''s, and is kept apart from main''s builds' (
+        (Test-Path -LiteralPath (Join-Path $k15 'build.json')) -and -not (Test-Path -LiteralPath (Join-Path (Join-Path $cache 'dev') $r15.Key)) -and
+        [IO.File]::ReadAllText((Join-Path $out 'game/content/Thornswood-Content.esp')) -notmatch '"v":15' -and
+        (([IO.File]::ReadAllText((Join-Path $k15 'build.json')) | ConvertFrom-Json).hotfix -eq $true))
+    Yes "15   the gate's checkout stays at main" (((TGit @('rev-parse', 'HEAD')) -join '') -eq $fix15)
+    # The gate's next run: main one commit deep again, the build kept.
+    TGit @('fetch', '-q', '--depth', '1', '--no-tags', 'origin', '+refs/heads/main:refs/remotes/origin/main') | Out-Null
+    $r15e = Run -Hotfix $hot
+    Yes '15   and asked for again, over the same clone, it is held again and REUSED' ($r15e.Code -eq 0 -and $r15e.Key -eq $r15.Key -and $r15e.Text -match 'held to main''s own commits' -and $r15e.Calls.Count -eq 0)
+    $r15b = Run -Hotfix $more15
+    Yes '15 a hotfix with one more file in it is refused before any tool runs' ($r15b.Code -ne 0 -and $r15b.Text -match 'holds other files than' -and $r15b.Calls.Count -eq 0)
+    $r15c = Run -Hotfix $live15
+    Yes '15 a commit that says it is no hotfix is refused before any tool runs' ($r15c.Code -ne 0 -and $r15c.Text -match 'it does not say it is a hotfix' -and $r15c.Calls.Count -eq 0)
+    $r15d = Run -Hotfix $hot -Queued $queued
+    Yes '15 -Hotfix with -Queued is refused before any tool runs' ($r15d.Code -ne 0 -and $r15d.Text -match 'goes with none of' -and $r15d.Calls.Count -eq 0)
+    $co = $was15
+    $build = Join-Path $co 'scripts/mods/Build-ContentOnBox.ps1'
     Fresh $rev4
 
     # ---- 9. records of two revisions ---------------------------------------

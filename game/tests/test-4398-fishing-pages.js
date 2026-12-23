@@ -28,11 +28,11 @@ yes('the harvest data contains placed fishing water', waterCount > 0);
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-4398-'));
 let list;
 try {
-  const { reads } = steps.find(step => step.tool === generator);
-  for (const rel of [generator, ...reads, 'scripts/dev/Check-Makers.js', 'scripts/dev/DocSections.js', 'scripts/dev/GamemodeTables.js', 'game/gamemode-tables/SPELL_IDS.json']) {
+  const { reads, uses } = steps.find(step => step.tool === generator);
+  for (const rel of [generator, ...reads, ...(uses || []), 'scripts/dev/Check-Makers.js', 'scripts/dev/DocSections.js', 'scripts/dev/GamemodeTables.js', 'game/gamemode-tables/SPELL_IDS.json']) {
     const destination = path.join(scratch, rel);
     fs.mkdirSync(path.dirname(destination), { recursive: true });
-    fs.copyFileSync(path.join(root, rel), destination);
+    fs.cpSync(path.join(root, rel), destination, { recursive: true });
   }
   execFileSync(process.execPath, [path.join(scratch, generator)], { timeout: 120_000 });
   list = read('docs/systems/lists/fisher.md', scratch);
@@ -48,7 +48,7 @@ for (const rel of pages) {
   const waterText = rel === fisherPage ? text.replace(handCatch, '') : text;
   yes(rel + ' does not say fishing needs no pole', !noPole.test(waterText));
 }
-yes('the generated fisher list asks for a fishing pole', /with a fishing pole in your pack/i.test(list) && !noPole.test(list));
+yes('the generated fisher list says its waters are a fish trap\'s', /What a fish trap takes out of the water; a pole fishes at a set of fishing supplies instead/.test(list) && !noPole.test(list));
 
 const gamemode = read('game/gamemode.js');
 const fish = /^function fish\([^\n]*\n([\s\S]*?)^}/m.exec(gamemode);
@@ -62,13 +62,9 @@ const authored = [
 for (const [rel, text, link] of authored) {
   const counts = Array.from(text.matchAll(/\b(\d+) water records\b/g), m => Number(m[1]));
   yes(rel + ' points to the fisher list', text.includes('](' + link + ')'));
-  if (rel === classesPage) {
-    // classes.md's class table links each list and gives no count (#4546, #7521).
-    yes(rel + ' gives no count of placed waters in its Fisher row, the list does', counts.length === 0);
-  } else {
-    yes(rel + ' gives the number of placed waters (' + waterCount + ')',
-      counts.length > 0 && counts.every(count => count === waterCount));
-  }
+  // Each links the list and gives no count of its own, which would go stale
+  // when a plugin brings water (#4546, #7521, #9902).
+  yes(rel + ' gives no count of placed waters, the list does', counts.length === 0);
 }
 
 const listCount = /^Generated from[^\n]*, (\d+) placed records\./m.exec(list);

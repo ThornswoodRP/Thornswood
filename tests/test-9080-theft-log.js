@@ -98,6 +98,9 @@ yes('gold out of an NPC\'s chest is a theft row from the NPC by its record, nami
 r = L.theft('pickup', 2, 0x12eb7, 1, 70, 1);
 yes('a person\'s drop picked up by another is a theft from the ground', r && r.source === 'the ground' &&
     r.from.pid === 101 && r.to.pid === 102);
+r = L.theft('take', 1, 0x12eb7, 1, 50, 0, 'The Red Hand');
+yes('a thing out of a group\'s coffer is a theft row from the group by name', r && r.from.pid === 0 &&
+    r.from.name === 'The Red Hand' && r.to.pid === 101 && r.things[0].c === 1);
 yes('no owner is no theft and no row', L.theft('take', 1, 0x12eb7, 1, 50, 0) === null);
 yes('nor a count of none, nor another kind of move', L.theft('take', 1, 0x12eb7, 0, 50, HULDA) === null &&
     L.theft('drop', 1, 0x12eb7, 1, 0, HULDA) === null);
@@ -115,6 +118,8 @@ const lines = [], rows = [];
 const nctx = {
   mp: pretendMp(), console: { log: () => { } }, String, Number,
   log: function () { lines.push(Array.prototype.slice.call(arguments).join(' ')); },
+  // The coffer 80 is a group's, and Aela (1) may use its storage.
+  __thornswoodOffice: { robbed: (id, who) => (id === 80 && who !== 1 ? 'The Red Hand' : '') },
   __thornswoodLedger: { theft: function () { rows.push(Array.prototype.slice.call(arguments)); } }
 };
 nctx.globalThis = nctx;
@@ -123,12 +128,17 @@ nctx.noteTheft('take', 1, 0x12eb7, 2, 50, HULDA);
 yes('a theft is a line in thornswood.log saying who stole what from whom, out of what, where',
     lines.length === 1 && /^theft: profile 101 \(Aela, 0x1\) stole 2 12eb7:Skyrim\.esm from 1a67e:Skyrim\.esm out of 0x32 \(10d:Skyrim\.esm\) in whiterun:Skyrim\.esm$/.test(lines[0]));
 yes('and a ledger row with the same', rows.length === 1 &&
-    JSON.stringify(rows[0]) === JSON.stringify(['take', 1, 0x12eb7, 2, 50, HULDA]));
+    JSON.stringify(rows[0]) === JSON.stringify(['take', 1, 0x12eb7, 2, 50, HULDA, '']));
 nctx.noteTheft('pickup', 2, 0x12eb7, 1, 70, 1);
 yes('a pickup from a person names them and the ground', lines.length === 2 && /stole 1 12eb7:Skyrim\.esm from profile 101 \(Aela, 0x1\) off the ground/.test(lines[1]));
 nctx.noteTheft('take', 1, 0x12eb7, 1, 50, 0);
 nctx.noteTheft('take', 1, 0x12eb7, 1, 50, undefined);
 yes('a take that is no theft says nothing', lines.length === 2 && rows.length === 2);
+nctx.noteTheft('take', 1, 0x12eb7, 1, 80, 0);
+yes('nor does one of a group taking out of its own coffer', lines.length === 2 && rows.length === 2);
+nctx.noteTheft('take', 2, 0x12eb7, 1, 80, 0);
+yes('anybody else taking out of it robs the group', lines.length === 3 && rows.length === 3 &&
+    / from The Red Hand out of /.test(lines[2]) && rows[2][6] === 'The Red Hand');
 const TAKE = slice(GM, "mp.onTakeItem = guard('onTakeItem', function", '\n});');
 const PICK = slice(GM, "mp.onPickUpItem = guard('onPickUpItem', function", '\n});');
 yes('onTakeItem takes the owner as its 5th argument and hands it to noteTheft',
@@ -142,12 +152,13 @@ yes('onPickUpItem takes it as its 6th',
 const OWNER = slice(GM, '  function characterOf(profileId) {', '\n  }\n') + '\n' +
   slice(GM, '  function ownerOfPlace(refrId) {', '\n  }\n');
 yes('the property block has ownerOfPlace', OWNER.indexOf('null') !== 0);
-const CELLS = { 60: 'breezehome:Skyrim.esm', 61: 'breezehome:Skyrim.esm', 62: 'banneredmare:Skyrim.esm', 63: 'farm:Skyrim.esm' };
+const CELLS = { 60: 'breezehome:Skyrim.esm', 61: 'breezehome:Skyrim.esm', 62: 'banneredmare:Skyrim.esm', 63: 'farm:Skyrim.esm', 64: 'breezehome:Skyrim.esm' };
 const octx = {
   Number, String, Object,
   storage: { '3c:Chest.esp': { by: 102 } },
   storageHolder: (desc) => (desc === '3c:Chest.esp' ? { by: 102 } : null),
   holderOf: (cell) => (cell === 'breezehome:Skyrim.esm' ? { by: 101 } : null),
+  cofferOf: (desc) => (desc === 'x64' ? { key: 'company:1', name: 'The Red Hand' } : null),
   containerDesc: (id) => (id === 63 ? '3c:Chest.esp' : 'x' + id),
   mp: {
     get: (id, prop) => (prop === 'worldOrCellDesc' ? CELLS[id] || '' : null),
@@ -158,6 +169,7 @@ vm.runInNewContext(OWNER, octx);
 yes('a chest in a held building is its holder\'s character', octx.ownerOfPlace(60) === 0xff000300);
 yes('and so is an item lying there', octx.ownerOfPlace(61) === 0xff000300);
 yes('storage claimed at the chest is its holder\'s', octx.ownerOfPlace(63) === 0xff000301);
+yes('a group\'s coffer in it is nobody\'s own, so its members rob nobody', octx.ownerOfPlace(64) === 0);
 yes('no claim is null, and the plugins\' owner stands', octx.ownerOfPlace(62) === null);
 
 const HOOK = slice(GM, '  if (prop && prop.ownerOfPlace && ownedKind(baseDesc)) {', '\n  }\n');

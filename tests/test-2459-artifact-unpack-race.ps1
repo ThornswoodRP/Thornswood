@@ -149,6 +149,9 @@ foreach ($n in 'pwsh', 'powershell') {
 try {
     New-Item -ItemType Directory -Force -Path $src | Out-Null
     Put (Join-Path $src 'game\gamemode.js') ("'use strict';`nconsole.log('gamemode-2459');`n")
+    # The parts the artifact builds game\gamemode.js from (#5348).
+    Put (Join-Path $src 'game\gamemode\order.json') "{ `"parts`": [`"main.ts`"] }`n"
+    Put (Join-Path $src 'game\gamemode\main.ts') ("'use strict';`nconsole.log('gamemode-2459');`n")
     Put (Join-Path $src 'game\extra.js') ("'use strict';`nconsole.log('extra');`n")
     Put (Join-Path $src 'game\data\more.json') ('{"more": "' + ('x' * 4096) + '"}')
     Run-Git -C $src init -q

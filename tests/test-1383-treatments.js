@@ -20,6 +20,7 @@
 const REPO_DIR = require('path').join(__dirname, '..');
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 function read(...bits) { return fs.readFileSync(path.join(REPO_DIR, ...bits), 'utf8').split(CR).join(''); }
 const src = require('./gamemode-tables.js').joined(read('game', 'gamemode.js'));
@@ -193,7 +194,7 @@ function rig() {
   M.random = function () { return dice.next.length ? dice.next.shift() : 0.999; };
   const made = {};
   function ex(id) { return (extra[id] = extra[id] || { pack: [], health: 1, pos: [0, 0, 0], cell: '3c:Skyrim.esm' }); }
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function (name, opts) { made[name] = opts; },
     getDescFromId: function (id) { return 'ff' + id.toString(16) + ':Runtime'; },
     getIdFromDesc: function (desc) { return parseInt(String(desc), 16) || 0; },
@@ -215,7 +216,7 @@ function rig() {
       props[id][key] = JSON.parse(JSON.stringify(v));
     },
     callPapyrusFunction: function () { }
-  };
+  });
   function packCount(actorId, desc) {
     const id = idOf(desc);
     return ex(actorId).pack.reduce(function (n, x) { return n + (x.baseId === id ? x.count : 0); }, 0);
@@ -547,7 +548,7 @@ if (HURT_SRC && P && WARRIOR_KILL) {
       hungOver: function (id) { return !!hung[id]; },
       soberUp: function (id) { if (!hung[id]) { return false; } hung[id] = false; sobered++; return true; }
     };
-    yes('a hangover alone is something to tend: the H line and Tend their wounds',
+    yes('a hangover alone is something to tend: the H line and Treat',
         r.H.careOf(me) === true && (r.H.careChanged(me), r.props[me].thornswoodHurt.care === 1));
     r.give(me, 'remedy', 2);
     let t = r.H.treat(me, me, 'remedy');
@@ -620,15 +621,15 @@ if (HURT_SRC && P && WARRIOR_KILL) {
     r.give(me, 'bandage', 3);
     let line = r.H.panel(me, []);
     let v = r.view(me);
-    yes('a bleeding cut opens the self panel with only its applicable treatment rows',
+    yes('a bleeding cut opens the self panel with the wound and all six treatments',
         line === '' && v && v.open && v.target === 'me' && v.who === '' &&
-        v.rows.map(function (x) { return x.id; }).join() === 'cloth,bandage,poultice,remedy' &&
-        v.lines.indexOf('Bleeding') !== -1);
+        v.rows.map(function (x) { return x.id; }).join() === 'cloth,bandage,splint,poultice,remedy,set' &&
+        v.wounds.length === 1 && v.wounds[0].kind === 'Cut' && v.wounds[0].state === 'Bleeding 2 a second');
     const byId = {};
     v.rows.forEach(function (x) { byId[x.id] = x; });
     yes('each row says whether it can be done and why not, and how many you carry',
         byId.cloth.can && byId.bandage.can && byId.bandage.count === 3 && !byId.poultice.can &&
-        /no poultice/.test(byId.poultice.why) && byId.cloth.count === -1);
+        byId.poultice.why === 'You carry none' && !byId.splint.can && byId.splint.why === 'No loose break' && byId.cloth.count === -1);
     const at = v.at;
     line = r.H.panel(me, ['me', 'bandage']);
     v = r.view(me);
@@ -652,11 +653,13 @@ if (HURT_SRC && P && WARRIOR_KILL) {
     const me = r.person(0x20, 'Ysolda');
     const you = r.person(0x21, 'Hulda');
     r.H.panel(me, [you.toString(16)]);
-    yes('a healthy character has no wound actions for another character', r.view(me).rows.length === 0 && !r.H.careOf(you));
+    yes('a healthy character has no treatment that can be done to them', r.view(me).rows.length === 6 && r.view(me).rows.every((row) => !row.can && row.why) && !r.H.careOf(you));
     r.H.wound(you, 'break', 'arm', r.clock.now);
     r.H.panel(me, [you.toString(16)]);
-    yes('a broken arm shows only splint and set for somebody else',
-        r.view(me).rows.map((row) => row.id).join() === 'splint,set' && r.H.careOf(you));
+    const rowsNow = Object.fromEntries(r.view(me).rows.map((row) => [row.id, row.why]));
+    yes('a broken arm asks for a splint you do not carry and somebody who may set it, and nothing else fits',
+        rowsNow.splint === 'You carry none' && /Physicker/.test(rowsNow.set) && rowsNow.cloth === 'Nothing bleeding' &&
+        r.view(me).wounds[0].kind === 'Break' && r.view(me).wounds[0].where === 'Arm' && r.H.careOf(you));
   }
   {
     const r = rig();
@@ -699,68 +702,41 @@ if (HURT_SRC && P && WARRIOR_KILL) {
 
 // ------------------------------------------------------------- the page
 {
-  const sentLines = [], told = [];
-  function el(tag) {
-    const e = { tag: tag, innerHTML: '', className: '', style: {}, children: [], listeners: {},
-      appendChild: function (c) { this.children.push(c); return c; },
-      addEventListener: function (n, f) { this.listeners[n] = f; },
-      querySelector: function (q) {
-        if (!this.kids) { this.kids = {}; }
-        if (!this.kids[q]) { this.kids[q] = el(q); }
-        return this.kids[q];
-      },
-      querySelectorAll: function (q) {
-        if (q !== 'button[data-n]') { return []; }
-        const out = [];
-        const rx = /data-n="(\d+)"/g;
-        let m;
-        while ((m = rx.exec(this.innerHTML)) !== null) {
-          const n = m[1];
-          out.push({ getAttribute: function () { return n; }, disabled: false });
-        }
-        this.buttons = out;
-        return out;
-      } };
-    return e;
-  }
-  const doc = { head: el('head'), body: el('body'), listeners: {},
-    createElement: el, addEventListener: function (n, f) { this.listeners[n] = f; } };
-  const win = { skyrimPlatform: { sendMessage: function (a, b) { told.push(b); } },
-    thornswoodNet: { say: function (l) { sentLines.push(l); } } };
-  new Function('window', 'document', page)(win, doc);
+  const P = require('./fixtures/panel-page.js')();
+  P.run('thornswood-treat.js', page);
+  const win = P.win;
+  const said = function (what) { return P.told.indexOf('thornswood-front ' + what) !== -1; };
+  const at = function (sel) { return P.doc.querySelector(sel); };
   const T = win.thornswoodTreat;
   yes('the page says it is in, and draws nothing until the server sends a view',
-      !!T && told.indexOf('treat:ready') !== -1 && !T.isOpen());
+      !!T && said('treat:ready') && !T.isOpen());
   T.setData({ open: true, who: 'Hulda', target: '21', note: '', lines: ['Bleeding'],
     rows: [{ id: 'cloth', name: 'Torn cloth', can: true, why: '', count: -1 },
            { id: 'bandage', name: 'Bandage', can: false, why: 'You carry no bandage.', count: 0 }] });
-  const root = doc.body.children[0];
-  const body = root.querySelector('.body');
-  // The buttons the page made and gave a handler to, as its draw found them.
-  const buttons = body.buttons || [];
+  const buttons = P.doc.querySelectorAll('#ts-treat-body button[data-do]');
   yes('a view opens it, claims the keyboard, names whose wounds, and gives a button only where it can be done',
-      T.isOpen() && told.indexOf('treat:opened') !== -1 && /Hulda\'s wounds/.test(root.querySelector('h2').innerHTML) &&
-      buttons.length === 1 && /You carry no bandage\./.test(body.innerHTML));
+      T.isOpen() && said('treat:opened') && at('#ts-treat-title').textContent === 'Hulda' &&
+      buttons.length === 1 && /You carry no bandage\./.test(at('#ts-treat-body').innerHTML));
   // The handler the page gave the button, pressed the way a click would.
-  const btn = body.buttons && body.buttons[0];
-  if (btn && btn.onclick) { btn.onclick.call(btn); }
+  const btn = buttons[0];
+  if (btn) { btn.click(); }
   yes('the button sends /treat with whose and what, the one line the server answers, and waits',
-      sentLines.length === 1 && sentLines[0] === '/treat 21 cloth' && btn.disabled === true);
+      P.sent.length === 1 && P.sent[0] === '/treat 21 cloth' && at('[data-do="cloth"]').disabled === true);
   T.setData({ open: true, who: '', target: 'me', lines: [], rows: [{ id: 'cloth', name: 'Torn cloth', can: true, why: '', count: -1 }] });
-  body.buttons[0].onclick.call(body.buttons[0]);
-  yes('and on your own panel it says me', sentLines[1] === '/treat me cloth' &&
-      /Your wounds/.test(root.querySelector('h2').innerHTML));
+  at('[data-do="cloth"]').click();
+  yes('and on your own panel it says me', P.sent[1] === '/treat me cloth' &&
+      /You/.test(at('#ts-treat-title').textContent));
   T.close();
-  yes('closing gives the keyboard back', told.indexOf('treat:closed') !== -1 && !T.isOpen());
+  yes('closing gives the keyboard back', said('treat:closed') && !T.isOpen());
 }
 
 // ------------------------------------------------------------- the client
-yes('the panel is loaded and the two minute cap can close it, and it claims the keyboard while up',
-    /'thornswood-treat\.js'/.test(front) && /treat: 'thornswoodTreat'/.test(front) &&
+yes('the panel is loaded, and it claims the keyboard while up',
+    /'thornswood-treat\.js'/.test(front) &&
     /'treat:opened'\) \{ T\.claimFocus\('treat', true\)/.test(front) &&
     /'treat:closed'\) \{ T\.claimFocus\('treat', false\)/.test(front));
-yes('Tend their wounds is the lock key, X, and Tend your wounds the trade key, H, and neither is a new key',
-    /(?:const|let) TREAT_KEY = LOCK_KEY;/.test(front) && /(?:const|let) TREAT_SELF_KEY = TRADE_KEY;/.test(front) &&
+yes('Treat is a look action of its own on X, and Tend your wounds is the H of the inventory, not a new key',
+    /const LOOK_ACTIONS = \{[^}]*\bTreat:45\b/.test(front) && /let TREAT_SELF_KEY = TRADE_KEY;/.test(front) &&
     !/iniNumber\(ini, 'Treat/.test(front));
 {
   const prompt = { style: {}, innerHTML: '' };
@@ -783,6 +759,7 @@ yes('Tend their wounds is the lock key, X, and Tend your wounds the trade key, H
       const FRIEND_NAME = 'Y', TRADE_NAME = 'H', MUTE_NAME = 'B', PARTY_NAME = 'P';
       const CONTRACT_NAME = 'K', TREAT_NAME = 'X';
       const escapeHtml = (value) => value;
+      ${require('./fixtures/look-actions.js')(front).labels}
       const lookActionShown = ()=>true, lookKey = id=>id==='Treat'?'X':id;
       const deliverName = () => 'E';
       const busyMenuOpenNow = () => false;
@@ -792,29 +769,30 @@ yes('Tend their wounds is the lock key, X, and Tend your wounds the trade key, H
     `);
     const actions = make(bridge, target, () => near);
     actions.draw(row);
+    const offered = () => /X<\/span><span[^>]*>Treat</.test(prompt.innerHTML);
     yes('a healthy target offers no treatment and pressing X sends nothing',
-        !prompt.innerHTML.includes('Tend their wounds') && actions.press() === false && sent.length === 0);
+        !offered() && actions.press() === false && sent.length === 0);
     row.t = 1;
     actions.draw(row);
     yes('the same target gains the treatment row when wounded and X sends that target’s form ID',
-        prompt.innerHTML.includes('Tend their wounds') && actions.press() === true &&
+        offered() && actions.press() === true &&
         sent.length === 1 && sent[0] === '/treat ' + target);
     delete row.t;
     actions.draw(row);
     yes('the treatment row disappears and X falls through after the wound is treated',
-        !prompt.innerHTML.includes('Tend their wounds') && actions.press() === false && sent.length === 1);
+        !offered() && actions.press() === false && sent.length === 1);
   }
 }
 yes('the inventory line is up only while there is something to tend, and its key shuts the inventory and asks for /treat',
     /drawTreatSelfLine\(!!T\.ready && hurtCare\(\)\)/.test(front) &&
     /function treatSelfPress\(\) \{[\s\S]*?isMenuOpen\(INVENTORY_MENU\)[\s\S]*?if \(!hurtCare\(\)\)[\s\S]*?closeMenu\(INVENTORY_MENU\)[\s\S]*?tellServer\('\/treat'\)/.test(front));
 {
-  const keys = front.indexOf('if (e.code === LOCK_KEY && lockPress()) { return; }');
+  const keys = front.indexOf('if (code === LOCK_KEY && lockPress()) { return; }');
   const treat = front.indexOf("if (lookMatches('Treat',e) && treatPress()) return true;");
-  const self = front.indexOf('if (e.code === TREAT_SELF_KEY && treatSelfPress()) { return; }');
-  const social = front.indexOf('if (e.code === FRIEND_KEY || e.code === TRADE_KEY || e.code === MUTE_KEY ||');
-  yes('the lock key asks its door first; both treat keys are asked before the social keys refuse a key over the inventory',
-      treat > 0 && keys > treat && self > keys && social > self);
+  const self = front.indexOf('if (code === TREAT_SELF_KEY && treatSelfPress()) { return; }');
+  const looks = front.indexOf('if (lookActionPress(e)) return;');
+  yes('somebody in front of you is asked about first, then the door, then your own wounds in the inventory',
+      treat > 0 && looks > treat && keys > looks && self > keys);
 }
 yes('the server tells the look prompt t for somebody with a wound to tend',
     /if \(them\.care\) \{ w\[them\.id\.toString\(16\)\]\.t = 1; \}/.test(src) &&
@@ -837,13 +815,12 @@ yes('the server tells the look prompt t for somebody with a wound to tend',
   const settingsPage = read('game', 'ui', 'thornswood-settings.js');
   const ini = read('launcher', 'Thornswood.ini');
   yes('Settings in the game and the shipped ini say what X and H do for wounds',
-      /\['Treat','Tend their wounds',45\]/.test(settingsPage) &&
-      /\{ ini: 'TradeWithKey', def: 35,[^}]*In your inventory, opens treatment for your own wounds\./.test(settingsPage) &&
+      /\['Treat', 'Treat'\]/.test(settingsPage) && /\['TradeWithKey', 'Tend your own wounds'\]/.test(settingsPage) &&
       /wound to tend[\s\S]{0,120}\nTradeWithKey = 35/.test(ini) && /wound to tend[\s\S]{0,140}\nLockKey = 45/.test(ini));
 }
 yes('the injury page no longer lists the treatments or the blows as not in',
     !/None of them is an item yet/.test(injury) && !/This page does not\s+say which blow does it/.test(injury) &&
-    /Tend their wounds, on\s+X/.test(injury));
+    /Treat, on\s+X/.test(injury));
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
