@@ -83,10 +83,10 @@ function holds(media, width) {
   const parts = media.match(/\([^)]*\)/g) || [];
   let any = false;
   for (const p of parts) {
-    const m = /^\(\s*(min|max)-width\s*:\s*([\d.]+)px\s*\)$/.exec(p);
+    const m = /^\(\s*(min|max)-width\s*:\s*([\d.]+)(px|em)\s*\)$/.exec(p);
     if (!m) return false;
     any = true;
-    const n = parseFloat(m[2]);
+    const n = parseFloat(m[2]) * (m[3] === 'em' ? 16 : 1);
     if (m[1] === 'min' && width < n) return false;
     if (m[1] === 'max' && width > n) return false;
   }
@@ -108,8 +108,13 @@ function declsFor(selector, width) {
   return got;
 }
 
+// A size named on :root (--t-small and the rest, #10139) is the size it names.
+const NAMED = {};
+for (const m of HUB_CSS.matchAll(/(--t-[\w-]+)\s*:\s*([^;}]+)/g)) NAMED[m[1]] = m[2].trim();
 function px(v, fontSize) {
   if (v === undefined || v === null || v === '') return null;
+  const name = /^var\((--t-[\w-]+)\)$/.exec(String(v).trim());
+  if (name) v = NAMED[name[1]] || '';
   const m = /^(-?[\d.]+)(px|em|rem)?$/.exec(String(v).trim());
   if (!m) return null;
   const n = parseFloat(m[1]);
