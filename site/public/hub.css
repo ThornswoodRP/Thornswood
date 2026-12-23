@@ -351,6 +351,13 @@ tbody tr:hover td{background:rgba(255,255,255,.02)}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 td .acts{flex-wrap:nowrap;justify-content:flex-end}
 td .btn{white-space:nowrap}
+/* Beside the menu a screen this wide has no room for a table's full margins,
+   so its cells sit closer and its buttons take a second line. */
+@media(max-width:95em) and (min-width:52.01em){
+  th,td{padding-left:.5rem;padding-right:.5rem}
+  th{letter-spacing:.04em}
+  td .acts{flex-wrap:wrap;gap:.5rem}
+}
 tbody tr.flag td{background:rgba(233,162,122,.08)}
 tr.more td{background:rgba(0,0,0,.2);padding:1.125rem 1.375rem}
 @keyframes fresh{from{background:rgba(201,162,75,.25)}}

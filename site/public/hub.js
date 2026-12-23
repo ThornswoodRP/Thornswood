@@ -172,11 +172,11 @@ function dayOf(ms) {
   return t.getDate() + ' ' + MONTHS[t.getMonth()] +
     (t.getFullYear() === new Date().getFullYear() ? '' : ' ' + t.getFullYear());
 }
-/* 16 Dec, 9:20 PM, on this machine's own clock. */
+/* 16 Dec, 9:20 PM, on this machine's own clock, the time never broken in two. */
 function when(ms) {
   var t = new Date(Number(ms));
   var h = t.getHours();
-  return dayOf(ms) && dayOf(ms) + ', ' + (h % 12 || 12) + ':' + two(t.getMinutes()) + (h < 12 ? ' AM' : ' PM');
+  return dayOf(ms) && dayOf(ms) + ', ' + (h % 12 || 12) + ':' + two(t.getMinutes()) + (h < 12 ? '\u00a0AM' : '\u00a0PM');
 }
 /* 16 Dec 21:20 UTC, for what is read beside a log, whose stamps are UTC. */
 function whenUtc(ms) {
@@ -686,7 +686,7 @@ function linkedRow(u, rec) {
   var notes = (rec.notes || {})[id] || [];
   var open = !!LKFIND.open[id];
   return '<tr>' +
-    cell('Name', '<b>' + esc(name) + '</b>' + (id && id !== name ? ' <span class="faint">' + esc(id) + '</span>' : '') + linkedPills(u, rec) +
+    cell('Name', '<b>' + esc(name) + '</b>' + (id && id !== name ? '<div class="faint">' + esc(id) + '</div>' : '') + linkedPills(u, rec) +
       (notes.length ? '<div class="dim">' + esc(notes[0].text || '') + '</div>' : '')) +
     cell('Roles', esc((u.roles || []).join(', '))) +
     cell('Characters', (u.profiles || []).map(function (p) { return esc(charName(p, rec) || 'profile ' + p); }).join(', ')) +
@@ -1786,7 +1786,7 @@ function liveParts() {
       return '<tr>' + cell('Character', profileOf(p) +
           (p.silenced ? ' <span class="pill report">silenced ' + esc(p.silenced) + ' min</span>' : '') +
           (p.frozen ? ' <span class="pill idea">frozen</span>' : '')) +
-        cell('Account', esc(p.accountName || '') + (p.account ? ' <span class="faint">' + esc(p.account) + '</span>' : '')) +
+        cell('Account', esc(p.accountName || '') + (p.account ? '<div class="faint">' + esc(p.account) + '</div>' : '')) +
         cell('Where', esc(p.place || p.cell || '')) +
         cell('Health', p.health === null || p.health === undefined ? '' : esc(p.health) + '%', 'n') +
         cell('On for', p.sessionMinutes == null ? '' : esc(forMins(p.sessionMinutes)), 'n') +
