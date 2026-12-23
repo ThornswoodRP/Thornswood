@@ -245,6 +245,25 @@ class TheTable(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'not to 204001'):
             DC.plan(t, fid_of, 5)
 
+    def test_serpents_bluff_keeps_its_tier_2_copy_and_its_new_tiers_come_last(self):
+        # #9587: the redoubt's tiers 3 and 4 came after every other copy was
+        # made, so they take the next free slots, past every copy, and its
+        # tier 2 copy keeps its id.
+        real = DC.load()
+        sb = [p for p in real['places'] if p['name'] == "Serpent's Bluff Redoubt"][0]
+        self.assertEqual(sb['tiers'], [1, 2, 3, 4])
+        self.assertEqual([sb['copies'][k]['first'] for k in ('2', '3', '4')], ['214000', '320000', '324000'])
+        others = [int(c['first'], 16) for p in real['places'] if p is not sb for c in p['copies'].values()]
+        self.assertLess(max(others), 0x320000)
+        # The room holds three Forsworn and its hagraven. A kind the tier lists
+        # keeps its people, so the Forsworn give way to the designer's ghosts
+        # and necromancers above tier 2; the hagraven stands as the boss.
+        self.assertEqual(sb['enemies']['3'], ['ghost', 'warlock'])
+        self.assertEqual(sb['enemies']['4'], ['warlock', 'ghost'])
+        self.assertEqual({k: v['base'] for k, v in sb['bosses'].items()},
+                         {'2': '23ab0:Skyrim.esm', '3': '23ab0:Skyrim.esm', '4': '23ab0:Skyrim.esm'})
+        self.assertEqual(DC.end(real), 0x328000)
+
     def test_a_tier_added_later_takes_the_next_free_slot_and_nothing_moves(self):
         # #9587: a tier added to a place after copies of later places were
         # made takes a slot past every copy, out of the table's order, and
