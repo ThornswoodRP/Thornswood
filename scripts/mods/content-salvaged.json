@@ -88,8 +88,8 @@
  "counts": {
   "ACTI remade": 1,
   "BOOK gone before #2553": 15,
-  "CELL Bethesda's": 17,
-  "CELL dropped": 84,
+  "CELL Bethesda's": 19,
+  "CELL dropped": 82,
   "COBJ remade": 6,
   "CONT dropped": 1,
   "FLOR remade": 1,
@@ -647,11 +647,12 @@
    "formId": "285a:Dawnguard.esm",
    "type": "CELL",
    "editorId": "DLC1VampireCastleDungeon02",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "a dungeon with tiers has it as a room (game/data/dungeon-tiers.json), so where the lowest tier writes over what stands in it, the tool writes it from the winning master's own record",
    "dataSha256": [
     "af9b494ddfb2fff645a2f67fb6ff925a4ca63d688b389e871b045a776e1748ca"
-   ]
+   ],
+   "bethesdaSha256": "571360b0546d54d388b4760446b2fe89fc62edabcc9ed19f4b9c7ebc28865f68"
   },
   {
    "formId": "18841:Dawnguard.esm",
@@ -2103,11 +2104,12 @@
    "formId": "15239:Skyrim.esm",
    "type": "CELL",
    "editorId": "Morvunskar01",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "a dungeon with tiers has it as a room (game/data/dungeon-tiers.json), so where the lowest tier writes over what stands in it, the tool writes it from the winning master's own record",
    "dataSha256": [
     "5ca679f32dfd4f7e4aa14211dae3a7894afc6289c88ab2c244badcb37b9626e3"
-   ]
+   ],
+   "bethesdaSha256": "f5669b5a134d6187b71a3b79a71393570f3cff2dea875b01b7fb903c714b560e"
   },
   {
    "formId": "54185:Skyrim.esm",
