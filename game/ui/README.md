@@ -77,16 +77,16 @@ and section each stands in. Each page between them is a file of its own:
 | `thornswood-menu-guild.js` | Staff's Merchant's Guild: the traders, their purses, wares and prices, and what guild work pays |
 | `thornswood-menu-events.js` | Events, and staff's page for them |
 | `thornswood-menu-letters.js` | The inbox's letters, to read again or delete |
-| `thornswood-menu-office.js` | Office: the offices this character holds |
+| `thornswood-menu-office.js` | Office: Your office and Drop box, and which office has which page |
 | `thornswood-menu-group.js` | Office, a group: Coffer, Board, Events and Chat, and what a business, a faction and a court share |
 | `thornswood-menu-business.js` | Office, a business or faction: Overview, People, Roles, Prices, New group, and staff's Businesses and factions, and Courts |
 | `thornswood-menu-court.js` | Office, a hold's court: Seats, Guards, Taxes, and its proclamations on Board |
-| `thornswood-menu-doors.js` | A steward's claims: the door just opened, and the hold's buildings |
-| `thornswood-menu-boards.js` | A steward's notice boards, and turning a board into place |
-| `thornswood-menu-jail.js` | The jail ledger |
-| `thornswood-menu-company.js` | The company's terms |
-| `thornswood-menu-transport.js` | Trade ships, trade carts, carriages and ferries |
-| `thornswood-menu-war.js` | The war's stage |
+| `thornswood-menu-doors.js` | Office, Door: a hold's buildings and stalls, their rent and who holds them |
+| `thornswood-menu-boards.js` | Office, Notice board: where it stands, turning it into place, and its fees |
+| `thornswood-menu-jail.js` | Office, Jail cells |
+| `thornswood-menu-company.js` | Staff, Trading company: its terms |
+| `thornswood-menu-transport.js` | Staff, Carriages and Routes and roads: the ships' ports, the carts' stops |
+| `thornswood-menu-war.js` | Staff, War stage |
 | `thornswood-menu-staff-pages.js` | No page: what the staff pages below share, and how one asks the server (`staff-people.ts`) |
 | `thornswood-menu-staff-online.js` | Staff, People, Online, and the strip while staff watch somebody |
 | `thornswood-menu-down.js` | Who is down, and the down clock's length on Rules, Death |
@@ -101,11 +101,16 @@ and section each stands in. Each page between them is a file of its own:
 | `thornswood-menu-staff-boards.js` | Staff, World, Notice boards |
 | `thornswood-menu-staff-loot.js` | Staff, World, Themes and loot |
 | `thornswood-menu-rules.js` | The number settings, and the Crafting and Combat rows |
+| `thornswood-menu-rule-tables.js` | No page: which heading and row each of those numbers stands on |
 | `thornswood-menu-race-base.js` | What each race starts with |
 | `thornswood-menu-combat.js` | Combat, Whole server |
 | `thornswood-menu-fees.js` | Fares and fees |
 | `thornswood-menu-engine.js` | Recipes, Weapon damage and Spell damage |
-| `thornswood-menu-world.js` | Activity (under Economy), Patrols and World NPCs, the banner, and what the three World pages below share |
+| `thornswood-menu-world.js` | No page: the banner, and what the World pages below share |
+| `thornswood-menu-world-activity.js` | Economy, Activity: what each hold sold, bought and was taxed |
+| `thornswood-menu-world-patrols.js` | World, Patrols |
+| `thornswood-menu-world-npcs.js` | Rules, World NPCs |
+| `thornswood-menu-world-dungeons.js` | Content, Dungeons: the ones people walk into, their cooldowns and chests |
 | `thornswood-menu-world-time.js` | World, Time and weather |
 | `thornswood-menu-world-spawns.js` | World, Spawns |
 | `thornswood-menu-world-announce.js` | World, Announcements, and the restart |

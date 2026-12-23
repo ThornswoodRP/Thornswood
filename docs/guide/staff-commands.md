@@ -142,8 +142,8 @@ Staff, on a proven connection with a join pass (#7471).
 | `/unclaim <person>` | Says what that character holds: their buildings, their farm and their storage |
 | `/unclaim <person> property`, `farm`, `storage` or `all` | Ends that part of it, from anywhere, the way they would give it up in the Esc menu. A building's doors unlock and what is inside stays, and rent they owed stays owed; a farm's ground is anybody's to claim; storage opens for anybody, with what is in it left in it. They are told when they are in the world, and each claim ended is a line in the staff log |
 
-A profile number reaches somebody who is not in the world. At a door, Evict
-on the Office tab of the Esc menu still ends the claim on that building, as before.
+A profile number reaches somebody who is not in the world. Evict on
+Doors and rent, under Staff in the Esc menu, ends the claim on a building too.
 
 ## Spawned creatures
 
@@ -181,12 +181,12 @@ A steward runs `/evict`, `/rent` and `/stall end` in their own hold only; staff 
 
 | Command | What it does |
 | --- | --- |
-| `/evict`, `/rent <gold>`, `/rent -`, `/rent paid <profile> <gold>` | Ends the claim on the door opened in the last minute, sets its rent, takes the rent off, or marks rent paid, at any building. Logged for staff (#2551). Evict, Set rent, No rent and Rent paid on the Office tab of the Esc menu send them |
+| `/evict`, `/rent <gold>`, `/rent -`, `/rent paid <profile> <gold>` | Ends the claim on the door opened in the last minute, sets its rent, takes the rent off, or marks rent paid, at any building. Logged for staff (#2551). Evict, Set rent, No rent and Rent paid on Doors and rent, under Staff in the Esc menu, send them with the building picked |
 | `/board reopen <hold> <n> <at>` | Puts a bounty somebody has taken back up on a notice board, at the board. A Guard or Steward of the hold can too. Put it back up, under Taken bounties on the board, sends it (#9817) |
 | `/furniture` and its presses | Arranges the furniture in a held building somebody else holds, from inside it, and picks up anybody's bedroll left out of doors. X in the inventory opens the panel, and its buttons send the rest. Each change is proved and logged (#2679) |
 | `/stall end` | Ends somebody's keeping of a market stall, logged. End this claim on the stall's panel sends it (#3160) |
-| `/cart staff`, `/cart draft`, `/cart confirm <base>`, `/cart add <stop>`, `/cart bring <cart>` | The cart stops and roads: opens them, drafts and confirms a change, puts a new cart at a stop, and brings in a cart on the road. Cart stops and roads on the Office tab of the Esc menu opens them (#3158) |
-| `/ship staff`, `/ship draft`, `/ship confirm <base>`, `/ship add <port>`, `/ship move <ship> <port>`, `/ship settle <ship> <piece> have\|back` | The ports and routes of the trade ships: opens them, drafts and confirms a change, puts a new hold at a port, and moves a ship to another port (one at sea is sent there instead, its cargo and time to arrive kept), so a port with a ship at it can be removed. A piece a server stop or a failed write left being handed out keeps its ship from sailing; it is listed under Being handed out, and staff look in the person's pack, then press They have it or Put it back aboard. Ports and routes on the Office tab of the Esc menu opens them (#2700, #4686, #4885) |
+| `/cart staff`, `/cart draft`, `/cart confirm <base>`, `/cart add <stop>`, `/cart bring <cart>` | The cart stops and roads: opens them, drafts and confirms a change, puts a new cart at a stop, and brings in a cart on the road. Cart stops and roads, on Routes and roads under Staff in the Esc menu, sends them (#3158) |
+| `/ship staff`, `/ship draft`, `/ship confirm <base>`, `/ship add <port>`, `/ship move <ship> <port>`, `/ship settle <ship> <piece> have\|back` | The ports and routes of the trade ships: opens them, drafts and confirms a change, puts a new hold at a port, and moves a ship to another port (one at sea is sent there instead, its cargo and time to arrive kept), so a port with a ship at it can be removed. A piece a server stop or a failed write left being handed out keeps its ship from sailing; it is listed under Being handed out, and staff look in the person's pack, then press They have it or Put it back aboard. Ports and routes, on Routes and roads under Staff in the Esc menu, sends them (#2700, #4686, #4885) |
 
 ## Built dungeons
 
@@ -201,7 +201,7 @@ Anybody builds their own dungeons on the dungeon panel, which typed `/dungeons` 
 
 ## The world and the company
 
-Two cards on the Office tab of the Esc menu are staff's: the world's stage in the Thalmor war (#513), and the Trading Company's terms (#512, #2695). On each, one press proposes and another confirms or drops what is waiting, and nothing moves by itself. Every press is in the staff log, and a confirm made against something that changed since the proposal is refused. The cards send these lines rather than anybody typing them.
+Two pages under Staff in the Esc menu, War stage and Trading company, are for the world's stage in the Thalmor war (#513), and the Trading Company's terms (#512, #2695). On each, one press proposes and another confirms or drops what is waiting, and nothing moves by itself. Every press is in the staff log, and a confirm made against something that changed since the proposal is refused. The pages send these lines rather than anybody typing them.
 
 | Command | What it does |
 | --- | --- |
@@ -262,11 +262,11 @@ Staff.
 
 | Command | What it does |
 | --- | --- |
-| `/downstaff up`, `wake`, `hold`, `run`, `minutes` | Who is down, on the Office tab of the Esc menu (#6409): everybody down in the world, where, the time left and who put them down. Stand up, Wake now (asked twice), Hold the clock while the question is asked and Let the clock run, never on your own down; and the downed minutes, 1 to 30, for the next person to go down, kept by the server with no release. Staff in the world are told when a person puts somebody down. Sent by the card's buttons, never typed |
+| `/downstaff up`, `wake`, `hold`, `run`, `minutes` | Who is down, under Staff in the Esc menu (#6409): everybody down in the world, where, the time left and who put them down. Stand up, Wake now (asked twice), Hold the clock while the question is asked and Let the clock run, never on your own down; and on Death, under Rules, the downed clock, up to 30 minutes, for the next person to go down, kept by the server with no release. Staff in the world are told when a person puts somebody down. Sent by the card's buttons, never typed |
 | `/menustaff view`, `save`, `reset` | The XP and Needs tabs of the Esc menu and Council-only Server health: how fast each class and profession ranks, the work each rank needs, study, how fast rest runs down, what work costs in rest and how much each place gives back. Save asks the server to keep what was typed; a page drawn before somebody else's save is refused, and Draw again shows the newer numbers. Each save is in the staff log. Sent by the tab's buttons, never typed |
 | `/staffguild <action>` | What the Merchant's Guild page of the Esc menu (Staff, Economy) sends: the guild traders' purses, wares and prices, and what guild work pays. Use the page. |
 | `/staffquests <action>` | What the Quests page of the Esc menu (Staff, Content) sends: the guild quests, and the editor for the ones staff write. Use the page. |
-| `/staffworld <tab> <action>` | What the pages under Staff, World in the Esc menu send. Time and weather sets how fast the day goes, the time, the season, how cold winter is and the sky over each hold. Spawns sets how many stand in each place and when they are back. Announcements says one thing on Main, on Dev, in Discord and on a banner, now or at a time. |
+| `/staffworld <tab> <action>` | What the pages under Staff, World in the Esc menu send. Time and weather sets how fast the day goes, the time, the season, how cold winter is and the sky over each hold. Spawns sets how many stand in each place and when they are back. Announcements says one thing on Main, on Dev, in Discord and on a banner, now or at a time. Dungeons lists the dungeons people walk into, with how each stands and who is inside; an admin starts a cooldown or opens one now. |
 
 ## Keeping order
 

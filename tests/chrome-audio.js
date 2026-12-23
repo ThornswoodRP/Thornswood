@@ -65,8 +65,12 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
    ms is the whole run's time, Chrome's start with it: on a runner with every
    core busy, Chrome took more than the 20 s its start once had of its own
-   (gate run 41503513653), and a start that is only slow is no failure. */
-async function evaluate(exe, expression, ms) {
+   (gate run 41503513653), and a start that is only slow is no failure.
+
+   size is the page's own, { width, height }, for a harness that measures how
+   a page lies on the game's screen. Without it the page is Chrome's 780 by
+   380, less than any screen the game runs on. */
+async function evaluate(exe, expression, ms, size) {
   const limit = ms || 60000;
   const by = Date.now() + limit;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-chrome-'));
@@ -146,6 +150,7 @@ async function evaluate(exe, expression, ms) {
       if (!loads.has(went.loaderId)) {
         await new Promise((ok, bad) => { waiting = { loader: went.loaderId, what: 'the load of its page', ok: ok, bad: bad }; });
       }
+      if (size) { await call('Emulation.setDeviceMetricsOverride', { width: size.width, height: size.height, deviceScaleFactor: 1, mobile: false }); }
       const r = await call('Runtime.evaluate', { expression: expression, awaitPromise: true, returnByValue: true });
       if (r.exceptionDetails) { throw new Error('the page threw: ' + JSON.stringify(r.exceptionDetails)); }
       value = r.result.value;

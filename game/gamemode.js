@@ -29011,7 +29011,7 @@ log('gamemode loaded:',
       return true;
     }
 
-    toProfile(profileId, 'The world\'s card on the Office tab of the Esc menu proposes, confirms and drops. Nothing changed.');
+    toProfile(profileId, 'War stage, under Staff in the Esc menu, proposes, confirms and drops. Nothing changed.');
     return true;
   }
 
@@ -32287,7 +32287,7 @@ module.exports = {
       return true;
     }
 
-    toProfile(profileId, 'The company\'s card on the Office tab of the Esc menu proposes, confirms and drops. Nothing changed.');
+    toProfile(profileId, 'Trading company, under Staff in the Esc menu, proposes, confirms and drops. Nothing changed.');
     return true;
   }
 
@@ -34578,7 +34578,7 @@ module.exports = {
     var pid = Number((parts && parts[2]) || 0) || 0;
     var them = (pid > 0 && Math.floor(pid) === pid && pid !== profileId) ? onlineActorOf(pid) : 0;
     if (!them) {
-      toProfile(profileId, 'Pick somebody in the world on the Office tab of the Esc menu.');
+      toProfile(profileId, 'Pick somebody in the world on Door, under Office in the Esc menu.');
       return true;
     }
     if (isStewardsClaim(building)) {
@@ -37806,7 +37806,7 @@ module.exports = {
     waives it (#2551, notStewardHere), or staff at any building, logged for
     staff (settleAs); anybody at the door reads it.
   */
-  var OFFICE_AT_DOOR = 'Open the door of the building, then press the button on the Office tab of the Esc menu within a minute.';
+  var OFFICE_AT_DOOR = 'Open the door of the building, then press the button on Door, under Office in the Esc menu, within a minute.';
 
   function rentCmd(parts, actorId, profileId, toProfile, cmd) {
     var building = here(actorId), reason='', remoteStaff=false;
@@ -40950,7 +40950,7 @@ module.exports = {
       var which = (parts && parts.length > 2)
         ? String(parts[2]).trim().toLowerCase() : standing;
       if (!which) {
-        toProfile(profileId, 'Pick the board to move on the Office tab of the Esc menu, standing where you want it.');
+        toProfile(profileId, 'Move a board on Notice board, under Office in the Esc menu, standing where you want it.');
         return true;
       }
       return moveBoard(which, actorId, profileId, toProfile, Number(parts[3]) || 0, parts.slice(4).join(' '), cmd);
@@ -43066,7 +43066,7 @@ module.exports = {
     var office = String((parts && parts[2]) || '').toLowerCase();
     var hold = String((parts && parts[3]) || '').toLowerCase();
     if (OFFICE_KINDS.indexOf(office) === -1 || !Object.prototype.hasOwnProperty.call(HOLD_TOWN, hold)) {
-      toProfile(profileId, 'Choose the office on the Office tab of the Esc menu.');
+      toProfile(profileId, 'Choose the office on Your office, under Office in the Esc menu.');
       return true;
     }
     var role = officeRole(office, hold);
@@ -98414,7 +98414,7 @@ module.exports = {
       return true;
     }
 
-    tell(pid, 'The crafting card on the Office tab of the Esc menu picks somebody, raises a rank, checks a recipe and gives back. Nothing changed.');
+    tell(pid, 'Progression and Give back, under Staff in the Esc menu, raise a rank, check a recipe and give back. Nothing changed.');
     return true;
   }
 
@@ -98574,7 +98574,7 @@ module.exports = {
     var by = nameOfActor(killerId);
     var mins = H ? H.minutesWord(H.DOWN.minutes) : 'a minute';
     var line = name + ' is down at ' + whereOf(actorId) + ', put down by ' + by + '. This is when the question is asked: ' +
-               'Who is down, on the Office tab of the Esc menu, holds the clock, stands them up or lets the wake happen. ' +
+               'Who is down, under Staff in the Esc menu, holds the clock, stands them up or lets the wake happen. ' +
                'Silence is the temple in ' + mins + '.';
     var downed = profileOf(actorId), killer = profileOf(killerId);
     var all = online();
@@ -98617,7 +98617,7 @@ module.exports = {
     if (!them) { tell(pid, 'That person is not in the world now, so nothing changed.'); redrawStaff(); return true; }
     var name = nameOfActor(them);
     if (verb !== 'up' && verb !== 'wake' && verb !== 'hold' && verb !== 'run') {
-      tell(pid, 'Who is down, on the Office tab of the Esc menu, stands somebody up, lets the wake happen, and holds or runs their ' +
+      tell(pid, 'Who is down, under Staff in the Esc menu, stands somebody up, lets the wake happen, and holds or runs their ' +
                 'clock. Nothing changed.');
       return true;
     }

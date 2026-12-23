@@ -389,13 +389,17 @@ function menuPage() {
   p.api.setOffice({ stewardOf: [{ hold: 'whiterun', where: 'Whiterun' }], steward: true, staff: false, door: null, boards: [{ hold: 'whiterun', where: 'Whiterun' }] });
   yes('M3 an office gives it a tab, and the plugin is told', p.api.has() && p.told.indexOf('thornswood-front menu:has 1') >= 0);
   p.api.open();
-  yes('M4 it opens on the Office tab, asks for the view again, and says it is open',
-    p.api.isOpen() && p.tabs().join(',') === 'office' && p.sent.indexOf('/pick refresh') >= 0 &&
+  yes('M4 it opens on the Steward\'s Door page, asks for the view again, and says it is open',
+    p.api.isOpen() && p.tabs().join(',') === 'office-door,office-board' && p.sent.indexOf('/pick refresh') >= 0 &&
     p.told.indexOf('thornswood-front menu:opened') >= 0 && p.sent.indexOf('/menustaff view') < 0);
+  p.tab('office-board');
   const board = p.doc.querySelectorAll('button').find((n) => n.textContent === 'Move it here');
-  yes('M5 the Office tab is the Office page\'s cards: the steward\'s board button is there', !!board);
-  if(board)board.click();const set=p.doc.querySelectorAll('button').find(n=>n.textContent==='Enter · Set');if(set)set.click();
-  yes('M6 its buttons still ask twice and send the server\'s own line', p.sent.indexOf('/board move whiterun 0') >= 0);
+  yes('M5 the steward\'s board button is on Notice board', !!board);
+  if (board) board.click();
+  yes('M6 its first press sends nothing', !p.sent.some((l) => l.indexOf('/board move') === 0));
+  const set = p.doc.querySelectorAll('button').find((n) => /^Set it here/.test(n.textContent));
+  if (set) set.click();
+  yes('M6 and Set it here sends the server\'s own line', p.sent.indexOf('/board move whiterun 0') >= 0);
   p.key('Escape');
   yes('M7 Escape closes it and asks for Skyrim\'s menu on the next Escape',
     !p.api.isOpen() && p.told.indexOf('thornswood-front menu:closed') >= 0 && p.told.indexOf('thornswood-front menu:escape') >= 0);
@@ -407,20 +411,19 @@ function menuPage() {
   p.api.setOffice({ staff: true, door: null });
   p.api.setData(view);
   p.api.open();
-  yes('M8 staff get Office, XP, Rest and Fishing, in that order, and the view is asked for',
-    p.tabs().join(',') === 'office,gameplay,exhaustion,fishing' && p.sent.indexOf('/menustaff view') >= 0);
+  yes('M8 staff get XP, Needs and Fishing, in that order, and the view is asked for',
+    p.tabs().join(',') === 'gameplay,exhaustion,fishing' && p.sent.indexOf('/menustaff view') >= 0);
   p.tab('gameplay');
-  const boxes = p.doc.querySelectorAll('input').filter((n) => n.getAttribute('type') === 'number');
+  const boxes = p.doc.querySelectorAll('input').filter((n) => n.type === 'number');
   yes('M9 the XP tab draws a named number field for every setting',
     !!view && boxes.length === view.pages.gameplay.fields.length && boxes.every((n) => !!n.getAttribute('aria-label')));
-  const miner = boxes.find((n) => /^Miner XP/.test(n.getAttribute('aria-label')));
+  const miner = boxes.find((n) => /^Miner\b/.test(n.getAttribute('aria-label')));
   miner.value = '1.5';
   if (miner.oninput) miner.oninput();
   p.doc.querySelectorAll('button').find((n) => n.textContent === 'Save').click();
   const line = p.sent.filter((l) => /^\/menustaff save /.test(l)).pop() || '';
-  yes('M10 Save sends one line with the tab, the session, the revision and every value',
-    line.indexOf('/menustaff save gameplay ' + view.session + ' ' + view.revision + ' ') === 0 && / xp\.miner=1\.5( |$)/.test(line) &&
-    line.split(' ').length === 5 + view.pages.gameplay.fields.length);
+  yes('M10 Save sends one line with the tab, the session, the revision and what changed',
+    line.indexOf('/menustaff save gameplay ' + view.session + ' ' + view.revision + ' ') === 0 && / xp\.miner=1\.5$/.test(line) && line.split(' ').length === 6);
   if (r) {
     const words = line.split(' ').slice(1);
     r.M.command(words, STAFF, ACTOR[STAFF], 'Name2');
@@ -434,7 +437,7 @@ function menuPage() {
   p.tab('fishing');
   yes('M13 the Fishing tab says when the server has no fishing rules, with nothing to type',
     /no fishing rules to set/.test(p.doc.querySelector('.body').textContent) &&
-    p.doc.querySelectorAll('input').filter((n) => n.getAttribute('type') === 'number').length === 0);
+    p.doc.querySelectorAll('input').filter((n) => n.type === 'number').length === 0);
 }
 if (r0) {
   const p = menuPage();
@@ -454,8 +457,8 @@ if (r0) {
   yes('K2 it hands the view\'s officePage to the menu as it comes', /menu\.setOffice\(mine\.officePage \|\| null\)/.test(skills));
   const menu = require('../../tests/fixtures/esc-menu').source();
   yes('K3 every staff card of the old Office page has its page in the menu',
-    ['officeWorld', 'officeShips', 'officeCarts', 'officeCompany', 'downClock', 'officeDoor', 'officeBoards']
-      .every((n) => new RegExp('function ' + n + '\\(').test(menu)) &&
+    ['tools: {world: view}', 'tools: {ships: routesView, carts: ridesView}', 'tools: {company: view}', 'tools: {down: clockView}', "views: {'office-door': page}", "views: {'office-board': page}"]
+      .every((n) => menu.includes(n)) &&
     ['down', 'claims', 'rents', 'progression', 'give', 'boards'].every((n) => menu.includes("K.staffPage('" + n + "',")));
 }
 

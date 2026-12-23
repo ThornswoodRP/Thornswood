@@ -26,7 +26,22 @@ module.exports = function (now) {
     return {kind: id, role: role, species: species, placed: placed, extra: 0, tiers: role === 'enemy' ? [1, 2] : [], returns: [back],
       value: {tier: null, healthMultiplier: null, damageMultiplier: null, aggression: null, returnMinutes: null, extraCap: null}};
   }
+  function building(id, name, kind, by, rent, due, owed, current) {
+    return {id: id, name: name, hold: 'whiterun', where: 'Whiterun', current: !!current, by: by, profile: 1, rent: rent ? {amount: rent, every: 7, owed: owed || 0, due: now + due} : null,
+      owing: owed ? [{pid: 5, name: by, owed: owed, holds: true}] : [], free: !by, kind: kind};
+  }
   return {
+    // What the Jarl of Whiterun's Office pages have: officeView's, with the hold's buildings, board, jail and drop box.
+    steward: {jarls: [{hold: 'whiterun', where: 'Whiterun', seat: 'Jarl'}],clash:[],courtOf:[],stewardOf:[],guardOf:[],toHold:[],pages:[],steward:true,staff:false,
+      door:{id:'a:S',openedAt:now - 21000,openedAge:21000,name:'Breezehome',by:'Lydia Stone-Hand',where:'Whiterun',hold:'whiterun',seat:'Jarl',ours:true,staff:false,owing:[]},
+      buildings:[building('a:S','Breezehome','building','Lydia Stone-Hand',50,2*DAY+5*3600000,50,true),building('b:S','The Drunken Huntsman','building','Imani Saadia',120,5*DAY,0),building('c:S',"Arcadia's Cauldron",'building','Selene Varo',90,3*DAY+7200000,0),building('d:S',"Severio Pelagia's house",'building',null,0,0,0),building('st1','Stall 1, Plains District','stall',"Kesh Ri'Dar",15,DAY+3600000,15),building('st2','Stall 2, Plains District','stall',null,15,0,0),building('st3','Stall 3, Plains District','stall',null,15,0,0)],
+      grant:[{pid:7,name:'Imani Saadia'},{pid:8,name:"Kesh Ri'Dar"},{pid:9,name:'Corvus Aldaine'}],stand:{near:'Wind District, under the Gildergreen',facing:90},
+      boards:[{hold:'whiterun',where:'whiterun',near:'Plains District',facing:0,moved:now - 9*DAY,movedBy:'Proventus',fees:[['notice',20],['job',30],['letter',20],['parcel',25],['haul',30]].map(x=> ({kind:x[0],amount:x[1]}))}],
+      jails:[{hold:'whiterun',where:'Whiterun jail',canLock:true,people:[],cells:[['Dragonsreach, east cell',1,'Vex Morrow','Hrothmar Coal-Hand',2400,6],['Dragonsreach, west cell',1,"Kesh Ri'Dar",'Alva Frost',89400,9],['Dragonsreach, deep cell',0,'','',0,22],['Whiterun barracks, cell',0,'','',0,240]].map((c,i)=> ({id:'c'+i,name:c[0],locked:!!c[1],lockedAt:now - c[4]*1000,by:c[3],in:c[2]?[c[2]]:[],metres:c[5],canLock:c[5]<=15}))}],
+      courtBoxes:[{hold:'whiterun',where:'Whiterun',rent:65,gold:1395,fares:[{key:'a',driver:'Bjorlam',total:50,rows:[{at:now - 3600000,count:20,route:'Whiterun to Riften'},{at:now - 7200000,count:20,route:'Whiterun to Solitude'},{at:now - 9200000,count:10,route:'Whiterun to Riverwood'}]},{key:'b',driver:'Ferryman Gjalund',total:40,rows:[{at:now - 8200000,count:40,route:'Raven Rock crossing'}]}],
+       rows:[{n:1,who:'Lydia Stone-Hand',what:'Gold',count:50,at:now - 3600000,forName:'',kind:'',gold:true,rent:true,rentFor:'Breezehome'},{n:2,who:"Kesh Ri'Dar",what:'Gold',count:15,at:now - 2*DAY,kind:'stall-rent',forName:'',gold:true,rent:true,rentFor:'Stall 1'},{n:9,who:'Board fees',what:'Gold',count:1240,at:now - 2*DAY,kind:'',forName:'',gold:true,rent:false},
+        {n:3,who:'Vex Morrow',what:'Iron Ingot',count:4,at:now - 8*DAY,forName:'Imani Saadia'},{n:4,who:"Kesh Ri'Dar",what:'Wolf Pelt',count:6,at:now - 9*DAY,forName:''},{n:5,who:'Selene Varo',what:'Letter',count:1,at:now - 7*DAY,forName:'Corvus Aldaine'}],
+       records:[{at:now - 3600000,act:'in',who:'Lydia Stone-Hand',what:'Gold',count:50,note:'rent'},{at:now - 8*DAY,act:'in',who:'Vex Morrow',what:'Iron Ingot',count:4,forName:'Imani Saadia',note:''},{at:now - 10*DAY,act:'out',who:'Torvald Grey-Mane',what:'Gold',count:120,note:''}]}]},
     character: {creating: false, identity: {name: 'Ulfgar the Lean', profile: 2155}, staffWorld: true, dungeonStaff: true, staffWorldRules: true},
     office: {
       staff: true, ships: true, carts: true, pages: [],

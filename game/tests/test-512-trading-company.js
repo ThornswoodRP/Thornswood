@@ -371,7 +371,7 @@ ok('the card is drawn for staff only, with every term but the version', () => {
   deq(s.c.staffView(7).pending.changes, [{ term: 'charter', label: 'Who charters a ship hold', from: 'company', to: 'anyone' }]);
 });
 
-ok('the wiring: the Esc menu\'s Office tab carries the card for staff, and its word is never a player\'s', () => {
+ok('the wiring: staff\'s view carries the card, and its word is never a player\'s', () => {
   function arrayOf(name) {
     const m = new RegExp('^const ' + name + ' = (\\[[\\s\\S]*?\\]);$', 'm').exec(modeLf);
     return m ? new Function('return ' + m[1])() : null;
@@ -381,10 +381,7 @@ ok('the wiring: the Esc menu\'s Office tab carries the card for staff, and its w
   assert.ok(/word === '\/companyterms' \|\|/.test(modeLf), 'the character block hands it to the property block');
   assert.ok(/if \(word === '\/companyterms'\) \{\s*\n\s*var companyTerms = g\['__thornswoodCompany'\];/.test(prop));
   assert.ok(/view\.company = \(permitted\('rules'\) && companyApi && companyApi\.staffView\) \? companyApi\.staffView\(pid\) : null;/.test(prop));
-  const ui = require('../../tests/fixtures/esc-menu').source();
-  assert.ok(/tools: \{company: function \(wrap, o\) \{ wrap\.appendChild\(officeCompany\(o\.company\)\); \}/.test(ui));
-  assert.ok(/officeButton\('Confirm', '\/companyterms confirm ' \+ String\(Number\(p\.at\) \|\| 0\), 'Press again/.test(ui), 'confirm asks twice');
-  assert.ok(/return '\/companyterms propose ' \+ pairs\.join\(' '\);/.test(ui));
+  // The page itself, and what Propose, Confirm and Drop send: test-esc-staff-look-browser.js.
 });
 
 ok('nothing in the block proposes by itself or names a person, a hold or a time', () => {

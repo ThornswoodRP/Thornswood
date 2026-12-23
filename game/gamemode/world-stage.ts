@@ -621,7 +621,7 @@
       return true;
     }
 
-    toProfile(profileId, 'The world\'s card on the Office tab of the Esc menu proposes, confirms and drops. Nothing changed.');
+    toProfile(profileId, 'War stage, under Staff in the Esc menu, proposes, confirms and drops. Nothing changed.');
     return true;
   }
 

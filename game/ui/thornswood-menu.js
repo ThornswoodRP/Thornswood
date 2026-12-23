@@ -39,7 +39,7 @@
   if (window.thornswoodMenu) { return; }
   var K = window.thornswoodMenuKit, S = K.state;
   var tell = K.tell, net = K.net, el = K.el, officePage = K.officePage, drawFoot = K.drawFoot,
-      resetOfficeArm = K.resetOfficeArm, cancelLeave = K.cancelLeave, navButton = K.navButton,
+      cancelLeave = K.cancelLeave, navButton = K.navButton,
       tabs = K.tabs, ruleFamily = K.ruleFamily;
 
   var elNav = null, groupsNav, sectionsNav;
@@ -218,8 +218,8 @@
   function choose(key) {
     if (key === S.tab || !tabOf(key)) return;
     whenLeave(function () {
-      K.each('left', tabOf(S.tab));
-      S.tab = key; S.status = ''; S.statusKind = ''; resetOfficeArm(); draw(true); keepLive();
+      cancelLeave(); K.each('left', tabOf(S.tab));
+      S.tab = key; S.status = ''; S.statusKind = ''; draw(true); keepLive();
       var chosen = tabOf(S.tab);
       if (chosen) K.each('chosen', chosen);
     });
@@ -330,7 +330,7 @@
     drawnKey = key;
     var api = t && embeddedApi(t.source);
     if (api && api.attachEsc) {
-      K.each('unmount'); resetOfficeArm();
+      K.each('unmount');
       if (currentEmbedded && currentEmbedded.api === api && currentEmbedded.key === t.key) {
         if (t.source === 'settings' && api.refresh) api.refresh();
         drawFoot(); return;
@@ -348,7 +348,7 @@
     detachEmbedded();
     if (t && t.ready && K.keeps[t.via]) { K.keeps[t.via](t); drawFoot(); return; }
     K.each('unmount');
-    resetOfficeArm();
+   
     S.elBody.textContent = '';
     if (!t) S.elBody.appendChild(el('p', 'lead', 'There is nothing on this menu for you.'));
     else if (t.officeTool) drawTool(t.officeTool);
@@ -397,7 +397,7 @@
     K.each('closed', true, last);
     if(liveTimer&&typeof clearInterval==='function')clearInterval(liveTimer);liveTimer=0;
     cancelLeave(); showInbox(false); detachEmbedded(); K.each('unmount');
-    resetOfficeArm();
+   
     if (S.root) S.root.className = '';
     searchBox.value = ''; drawSearch();
     if (window.thornswoodParty && window.thornswoodParty.drawPrompt) window.thornswoodParty.drawPrompt();

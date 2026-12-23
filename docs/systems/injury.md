@@ -22,7 +22,7 @@ everything short of that, and the step just before it.
 
 The clock is 1 real minute. It was 3 until Patrick said on 30 November
 that the wait was far too long (#7705). It is a staff setting now, from 1
-to 30 minutes, set on the Office tab of the Esc menu with no release; a change is
+to 30 minutes, set on Death, under Staff, Rules in the Esc menu, with no release; a change is
 for the next person to go down (#6409).
 
 While you are down, anybody beside you can open your pack and take from
@@ -207,7 +207,7 @@ Staff /heal stands somebody down back up, and clears every cut, bite,
 burn and break, a crooked heal, every disease and a hangover, along with
 the health, magicka and stamina bars (#7705). An agreed loss stays.
 
-Staff see who is down on the Office tab of the Esc menu, under Who is down
+Staff see who is down on Who is down, under Staff in the Esc menu
 (#6409): each person down in the world, where they are, the time left
 or who holds their clock, and whether the world or a person put them
 down, by name. Stand up stands them up as a hand up does, Wake now lets

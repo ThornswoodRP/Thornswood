@@ -302,7 +302,7 @@
     '.find{width:220px;min-height:30px;padding:0 11px;border-radius:max(2px,calc(var(--round) - 2px))}',
     '.chip.stat{display:inline-flex;align-items:center;gap:6px;cursor:default}',
     '.chip.unsaved{border-color:var(--badline);color:var(--bad)}',
-    'td .num{width:70px}', 'kbd{margin-left:4px;padding:0 4px;border:1px solid currentColor;border-radius:3px;font:inherit;font-size:12px;opacity:.75}', 'td .num.short{width:56px}', 'td .num::-webkit-inner-spin-button{display:none}', '.counted,.whole{white-space:nowrap}', '.card>.bar{min-height:0}', '.sheet-name.head{font-family:var(--head);font-size:calc(var(--size) + 3px)}', '.mk{display:inline-block;padding:1px 7px;border:1px solid var(--line);border-radius:999px;font-size:12px;white-space:nowrap}', '.mk.live{border-color:var(--ok);color:var(--ok)}',
+    'td .num{width:70px}', 'kbd{margin-left:4px;padding:0 4px;border:1px solid currentColor;border-radius:3px;font:inherit;font-size:12px;opacity:.75}', 'td .num.short{width:56px}', 'td .num::-webkit-inner-spin-button{display:none}', '.counted,.whole{white-space:nowrap}', '.card>.bar{min-height:0}', '.sheet-name.head{font-family:var(--head);font-size:max(12px,calc(var(--size) + 3px))}', '.mk{display:inline-block;padding:1px 7px;border:1px solid var(--line);border-radius:999px;font-size:12px;white-space:nowrap}', '.mk.live{border-color:var(--ok);color:var(--ok)}',
     '.swatch{display:inline-block;box-sizing:border-box;width:16px;height:16px;margin-right:6px;border:1px solid rgba(0,0,0,.4);border-radius:5px;vertical-align:middle}',
     '.chip.stat .swatch{margin-right:0}',
     '.sheet-name{color:var(--bright);font-size:max(12px,calc(var(--size) + 2px))}',

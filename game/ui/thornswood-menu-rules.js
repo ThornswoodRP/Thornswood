@@ -164,7 +164,7 @@
     });
     var box = el('input', 'num');
     box.type = 'number'; box.min = shown(f, f.min); box.max = shown(f, f.max); box.step = shown(f, f.step);
-    box.setAttribute('aria-label', f.label + (f.unit ? ', ' + f.unit : '')); box.setAttribute('data-rule', f.key);
+    box.setAttribute('aria-label', f.label + (f.unit && f.label.toLowerCase().slice(-f.unit.length) !== f.unit.toLowerCase() ? ', ' + f.unit : '')); box.setAttribute('data-rule', f.key);
     box.title = 'Default ' + shown(f, f.def);
     box.value = String(now).trim() && isFinite(Number(now)) ? shown(f, now) : now;
     box.oninput = function () {

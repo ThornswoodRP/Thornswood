@@ -2262,7 +2262,7 @@
     var pid = Number((parts && parts[2]) || 0) || 0;
     var them = (pid > 0 && Math.floor(pid) === pid && pid !== profileId) ? onlineActorOf(pid) : 0;
     if (!them) {
-      toProfile(profileId, 'Pick somebody in the world on the Office tab of the Esc menu.');
+      toProfile(profileId, 'Pick somebody in the world on Door, under Office in the Esc menu.');
       return true;
     }
     if (isStewardsClaim(building)) {
@@ -5490,7 +5490,7 @@
     waives it (#2551, notStewardHere), or staff at any building, logged for
     staff (settleAs); anybody at the door reads it.
   */
-  var OFFICE_AT_DOOR = 'Open the door of the building, then press the button on the Office tab of the Esc menu within a minute.';
+  var OFFICE_AT_DOOR = 'Open the door of the building, then press the button on Door, under Office in the Esc menu, within a minute.';
 
   function rentCmd(parts, actorId, profileId, toProfile, cmd) {
     var building = here(actorId), reason='', remoteStaff=false;
@@ -8634,7 +8634,7 @@
       var which = (parts && parts.length > 2)
         ? String(parts[2]).trim().toLowerCase() : standing;
       if (!which) {
-        toProfile(profileId, 'Pick the board to move on the Office tab of the Esc menu, standing where you want it.');
+        toProfile(profileId, 'Move a board on Notice board, under Office in the Esc menu, standing where you want it.');
         return true;
       }
       return moveBoard(which, actorId, profileId, toProfile, Number(parts[3]) || 0, parts.slice(4).join(' '), cmd);
@@ -10750,7 +10750,7 @@
     var office = String((parts && parts[2]) || '').toLowerCase();
     var hold = String((parts && parts[3]) || '').toLowerCase();
     if (OFFICE_KINDS.indexOf(office) === -1 || !Object.prototype.hasOwnProperty.call(HOLD_TOWN, hold)) {
-      toProfile(profileId, 'Choose the office on the Office tab of the Esc menu.');
+      toProfile(profileId, 'Choose the office on Your office, under Office in the Esc menu.');
       return true;
     }
     var role = officeRole(office, hold);

@@ -598,7 +598,7 @@ module.exports = {
       return true;
     }
 
-    toProfile(profileId, 'The company\'s card on the Office tab of the Esc menu proposes, confirms and drops. Nothing changed.');
+    toProfile(profileId, 'Trading company, under Staff in the Esc menu, proposes, confirms and drops. Nothing changed.');
     return true;
   }
 

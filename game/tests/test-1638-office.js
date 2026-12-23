@@ -2,10 +2,10 @@
 //
 // #1638. A Jarl and a steward are people in the world, not staff, so their
 // powers are buttons (Patrick, 4 Oct: no commands for things people do).
-// They live on the Office tab of the Esc menu (the K panel's Office page
-// until Patrick's 14 Dec 2026 answer retired it): for a steward, evict and set or
-// clear the rent at the door just opened, and move their hold's board to
-// where they stand. Each button
+// They live on the Esc menu's Office pages (the K panel's until Patrick's
+// 14 Dec 2026 answer retired it): for a steward, evict and set or clear the
+// rent of their hold's buildings, and move their hold's board to where they
+// stand. Each button
 // sends the line the command was, which the server still answers; none is
 // named to anybody. The container a steward used to mark as a hold's box
 // is retired (#2298, Patrick, 15 Oct): the board's drop box is the only box,
@@ -24,23 +24,18 @@
 //
 // The server half is lifted out of the property block and run together over
 // a small world, with the roles as a table the door would hand over and the
-// site as a stand-in that sets them. The page half is the real
-// game/ui/thornswood-skills.js in a stand-in document, the way
-// game/tests/test-1387-college.js runs it, handing the K view's officePage
-// to the real game/ui/thornswood-menu.js, whose Office tab's buttons are
-// pressed.
+// site as a stand-in that sets them. The page half is the real Esc menu in a
+// real browser, which gets each view the server half made; what its buttons
+// send is test-esc-staff-look-browser.js's.
 //
 // Read only.
 const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
-const vm = require('vm');
 const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8')).split(CR).join('');
 const helpTopic = require('../../tests/fixtures/help-topics.js');
-const ui = fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-skills.js'), 'utf8').split(CR).join('');
-const menuUi = require('../../tests/fixtures/esc-menu').source();
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -82,7 +77,7 @@ function line(re) {
   return m ? m[0] : null;
 }
 
-const NAMES = ['officeView', 'officeBuildings', 'officeHolders', 'officeRedraw', 'officeCmd', 'officeRole', 'seatTitle', 'officeDoes',
+const NAMES = ['officeView', 'boxOfficer', 'officeBuildings', 'officeHolders', 'officeRedraw', 'officeCmd', 'officeRole', 'seatTitle', 'officeDoes',
                'rolesOfProfile', 'officeAccountOf', 'officeHeldBy', 'officesToHold', 'holdHere', 'officeHoldHere',
                'rolesRead', 'officesOfProfile', 'holdsOffice', 'isJarlOf', 'jarlHoldsOf', 'isJarl', 'isCourtOf',
                'isStewardOf', 'stewardHoldsOf', 'isSteward', 'isGuard', 'guardHoldsOf', 'jarlClashOf', 'officeOf',
@@ -96,7 +91,9 @@ const NAMES = ['officeView', 'officeBuildings', 'officeHolders', 'officeRedraw',
                // Who owes rent at the door, and Rent paid (#3893, #3895).
                'rentOwing', 'rentPaid', 'arrearsRow', 'arrearsAdd', 'arrearsPay', 'boxLog', 'dropboxOf',
                // A claim ending keeps what was owed (#3950).
-               'countRent', 'keepOwed'];
+               'countRent', 'keepOwed',
+               // Where each board and the one looking stands, and what a post costs, on the Notice boards page.
+               'storagePlace', 'boardFacing', 'standsNow', 'boardFeeNow', 'boardFee', 'settledByName'];
 const lifted = {};
 const missing = [];
 NAMES.forEach(function (n) { lifted[n] = fn(n); if (!lifted[n]) { missing.push(n); } });
@@ -114,7 +111,9 @@ const VARS = [
   line(/  var BOARD_REACH = \d+;/),
   line(/  var HOLD_TOWN = \{[^}]*\};/),
   line(/  var JAIL_NAME = \{[^\n]*\};/),
-  line(/  var BOX_LOG_KEEP = \d+;/)
+  line(/  var BOX_LOG_KEEP = \d+;/),
+  line(/  var BOARD_SITES = \{[\s\S]*?\n  \};/),
+  line(/  var BOARD_FEE_KINDS=[^\n]*/)
 ];
 yes('and the numbers and names they read', VARS.every(function (v) { return !!v; }));
 
@@ -220,7 +219,7 @@ function server() {
   });
   const body = [
     'var claims = {}; var funds = {}; var notices = {}; var arrears = {}; var dropbox = {};',
-    'var JAIL_DOOR={};function jailOfBuilding(){return null;}function boxOfficer(){return false;}function boxView(){return {rows:[]};}',
+    'var JAIL_DOOR={};function jailOfBuilding(){return null;}function boxView(id,pid,h){return {rows:[],where:HOLD_TOWN[h]};}',
     // Which character of an account holds each office (#2551, Patrick, 16 Oct).
     'var law = { cells: {}, held: {} };',
     'function saveLaw() { reg.lawSaves = (reg.lawSaves || 0) + 1; }',
@@ -231,6 +230,7 @@ function server() {
     'var BUILDING_HOLD = { breezehome: "whiterun" };',
     // The palaces (#5969), the way scripts/dev/Build-PalaceTable.py writes them: none here.
     'var PALACE_BUILDING = {};',
+    'var boardFees = {}, NOTICE_FEE = 5, JOB_FEE = 5, LETTER_FEE = 2;',
     'function lapseDays() { return 14; }',
     'function save() { reg.saves++; return true; }',
     'function pushAll() { reg.pushes++; }',
@@ -631,6 +631,24 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
     yes('Staff by-ID eviction ends the real claim',!srv.claims[HOUSE]);
   }
 
+  // The Steward's Door page names the building, from anywhere in the world.
+  {
+    const srv=world();
+    const alices=function(){return {by:P_ALICE,name:'Alice',at:Date.now(),touched:Date.now(),locked:false};};
+    srv.give(P_NOBODY,'steward','riften');
+    srv.claims[HOUSE]=alices();
+    const rent=srv.say(NOBODY,'/rent building '+HOUSE+' 25'), out=srv.say(NOBODY,'/evict '+HOUSE);
+    yes('N1 the Steward of Riften cannot set rent on a Whiterun building by naming it, nor end its claim ('+rent.told+' '+out.told+')',
+        rent.told==='Only its hold\'s Steward or staff may settle that building.'&&!srv.claims[HOUSE].rent&&!!srv.claims[HOUSE]&&!!out.told);
+    srv.give(P_STEW,'steward','whiterun');
+    const set=srv.say(STEW,'/rent building '+HOUSE+' 25');
+    yes('N2 the Steward of Whiterun sets it with no door opened and no reason asked, and it is not a staff press ('+set.told+')',
+        !!srv.claims[HOUSE].rent&&srv.claims[HOUSE].rent.amount===25&&srv.staffLog.length===0);
+    srv.say(STEW,'/evict '+HOUSE);
+    yes('N3 and ends the claim the same way',!srv.claims[HOUSE]&&srv.staffLog.length===0);
+    yes('N4 a building that is not one is refused',srv.say(STEW,'/rent building nowhere 25').told==='Only its hold\'s Steward or staff may settle that building.');
+  }
+
   // ------------------------------------------- F. no box but the board's
   // The steward-marked chest is retired (#2298, Patrick, 15 Oct, decision
   // 3 A). The page has no box card to draw, and /box is a line the property
@@ -722,233 +740,100 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
   });
   const atDoor = (/  var OFFICE_AT_DOOR = '([^\n]*)';/.exec(gm) || [])[1] || '';
   yes('N4 no answer in them names a line to type' + (said.length ? ' (' + said.join(' | ') + ')' : ''),
-      said.length === 0 && /Office tab of the Esc menu/.test(atDoor));
+      said.length === 0 && /Door, under Office in the Esc menu/.test(atDoor));
 }
 
-// ------------------------------------------------- H. the Esc menu's Office tab, from the K view
-{
-  const sent = [];      // what the page said to the plugin
-  const lines = [];     // what the page sent the server through the chat line
-  function node(tag) {
-    const n = { nodeType: 1, tag: tag, children: [], style: {}, className: '', _text: '', id: '', onclick: null, title: '' };
-    const attrs = {};
-    n.setAttribute = function (name, value) { attrs[name] = String(value); };
-    n.getAttribute = function (name) { return Object.prototype.hasOwnProperty.call(attrs, name) ? attrs[name] : null; };
-    Object.defineProperty(n, 'textContent', {
-      get: function () { return n._text + n.children.map(function (c) { return c.textContent; }).join(''); },
-      set: function (v) { n._text = String(v); n.children = []; }
+// ------------------------------------------------- H. the Esc menu's Office pages, from the K view
+/* The view each of them gets goes to the real menu in a real browser, and what its pages say comes back.
+   What their buttons send is test-esc-staff-look-browser.js's. */
+const steps = [];
+function step(name, view, tab) { steps.push({ name: name, view: view === undefined ? null : JSON.parse(JSON.stringify(view)), tab: tab || '' }); }
+if (missing.length === 0) {
+  const srv = world();
+  step('none', srv.view(NOBODY));
+  srv.give(P_STEW, 'steward', 'whiterun');
+  srv.claims[HOUSE] = { by: P_ALICE, name: 'Alice', at: Date.now(), touched: Date.now(), locked: false,
+                        rent: { amount: 30, everyDays: 7, owed: 30, since: Date.now() } };
+  srv.arrears[HOUSE] = [{ by: P_ALICE2, name: 'Alice', owed: 15, at: Date.now() }];
+  srv.atDoor(STEW);
+  step('steward', srv.view(STEW), 'office-door');
+  step('board', srv.view(STEW), 'office-board');
+  // A steward settles their own hold's buildings only (#2551): Riften's Steward at a Whiterun door.
+  srv.roles[P_STEW].steward = [];
+  srv.give(P_STEW, 'steward', 'riften');
+  step('riften', srv.view(STEW), 'office-door');
+  srv.roles[P_STEW].steward = [];
+  step('taken', srv.view(STEW));
+  srv.give(P_ALICE, 'guard', 'whiterun');
+  step('guard', srv.view(ALICE), 'office-jail');
+  srv.roles[P_ALICE].guard = [];
+  srv.give(P_ALICE, 'court', 'whiterun');
+  step('court', srv.view(ALICE), 'office-box');
+  // A role this character's account holds, held by none of its characters yet (16 Oct).
+  srv.give(P_NOBODY, 'steward', 'whiterun', true);
+  step('hold', srv.view(NOBODY), 'office');
+  step('jarl', srv.view(JARL), 'office-door');
+  srv.roles[P_JARL].jarl = [];
+  srv.clash[P_JARL] = ['whiterun'];
+  step('clash', srv.view(JARL), 'office');
+  srv.clash[P_JARL] = ['ravenrock'];
+  step('councilor', srv.view(JARL), 'office');
+  srv.atDoor(ADMIN);
+  step('staff', srv.view(ADMIN));
+}
+const C = require('../../tests/chrome-audio');
+const uiFile = function (n) { return path.join(REPO_DIR, 'game', 'ui', 'thornswood-' + n + '.js'); };
+const pages = ['bridge', 'scale', 'kit'].map(uiFile).concat(require('../../tests/fixtures/esc-menu').paths, uiFile('skills')).map(C.fileUrl);
+async function draw(browser) {
+  return C.evaluate(browser, C.readText + ';(' + (function (sources, steps) {
+    window.skyrimPlatform = { sendMessage: function () {} };
+    sources.forEach(function (url) { (0, eval)(readText(url)); });
+    window.thornswoodNet = { say: function () { return true; } };
+    var menu = window.thornswoodMenu, out = {};
+    menu.setCharacter({ creating: false, identity: { name: 'Ada', profile: 1 } });
+    steps.forEach(function (s) {
+      menu.setOffice(s.view || {});
+      if (!menu.isOpen()) menu.open();
+      if (s.tab) menu.openTab(s.tab);
+      var body = document.querySelector('#ts-menu .body');
+      out[s.name] = { tabs: menu.availableTabs().filter(function (t) { return t.group === 'Office'; }).map(function (t) { return t.key; }), said: body.textContent,
+        buttons: Array.from(body.querySelectorAll('button')).map(function (b) { return b.textContent; }) };
     });
-    n.appendChild = function (c) { n.children.push(c); return c; };
-    n.querySelector = function (sel) { return (n._q && n._q[sel]) || node('div'); };
-    n.addEventListener = function () { };
-    n.focus = function () { };
-    return n;
-  }
-  const docu = {
-    head: node('head'), body: node('body'),
-    createElement: function (tag) {
-      const n = node(tag);
-      Object.defineProperty(n, 'innerHTML', { set: function () {
-        const close = node('div'); close._q = { span: node('span'), '.key': node('span') };
-        n._q = { '.title': node('div'), '.who': node('div'), '.nav': node('div'), '.body': node('div'),
-                 '.status': node('div'), '[data-act="confirm"]': node('div'), '[data-act="close"]': close, '.panel': node('div') };
-      } });
-      return n;
-    },
-    createTextNode: function (t) { const n = node('#text'); n._text = String(t); return n; },
-    addEventListener: function () { }
-  };
-  const win = { innerWidth: 1920, innerHeight: 1080, addEventListener: function () { },
-                skyrimPlatform: { sendMessage: function (to, m) { sent.push(m); } },
-                thornswoodNet: { say: function (l) { lines.push(l); } } };
-  const box = { window: win, document: docu, setTimeout: function () { }, clearTimeout: function () { }, setInterval: function () { return 1; }, clearInterval: function () { }, Date: Date, JSON: JSON, console: console };
-  vm.createContext(box);
-  let ran = true;
-  try { vm.runInContext(ui, box, { filename: 'thornswood-skills.js' }); } catch (e) { ran = false; console.log(e); }
-  try { vm.runInContext(menuUi, box, { filename: 'thornswood-menu.js' }); } catch (e) { ran = false; console.log(e); }
-  const api = win.thornswoodSkills;
-  const menu = win.thornswoodMenu;
-  yes('H0 the K panel and the Esc menu run in a stand-in document', ran && !!api && !!menu);
-  if (api && menu && missing.length === 0) {
-    // The menu is built the first time it opens; it shuts itself when it has no tab left (a role taken away), and
-    // goOffice opens it again as Escape would. Its tabs follow what the K view hands it.
-    menu.setOffice({ staff: true });
-    menu.open();
-    const root = docu.body.children.filter(function (n) { return n.id === 'ts-menu'; })[0];
-    const panel = root.children[0];
-    const nav = panel.children[3], body = panel.children[4], status = panel.children[5];
-    const navRows = function () { return nav.children; };
-    const navNames = function () { return menu.isOpen() ? panel.children[1].children.map(function (r) { return r._text; }) : []; };
-    const goOffice = function () {
-      if (!menu.isOpen()) { menu.open(); }
-      const group = panel.children[1].children.find(function(x){return x._text==='Office';});
-      if (group) group.onclick();
-      const r = navRows().find(function (x) { return x._text === 'Office'; });
-      if (r) r.onclick();
-      // A group with one tab in it draws no row of tabs under it: the group is the way in.
-      return r || group;
-    };
-    const all = function (n, out) {
-      out = out || [];
-      out.push(n);
-      (n.children || []).forEach(function (c) { all(c, out); });
-      return out;
-    };
-    const buttons = function (text) {
-      return all(body).filter(function (n) { return n.className === 'stop' && n.textContent === text; });
-    };
-    const rowWith = function (re, button) {
-      const r = all(body).filter(function (n) { return /guest/.test(n.className) && re.test(n.textContent) && button.test(n.textContent); });
-      return r;
-    };
-    const base = { 'class': 'hunter', profession: 'smith', half: 'edgewright', ranks: {}, tree: {}, points: 0 };
-    const show = function (view) {
-      api.setData(null, { panel: Object.assign({}, base, view ? { officePage: view } : {}) });
-    };
-    api.open();
-    show(null);
-    yes('H1 with no office there is no Office tab (' + navNames().join(', ') + ')', navNames().indexOf('Office') === -1);
-
-    const srv = world();
-    srv.give(P_STEW, 'steward', 'whiterun');
-    show(srv.view(JARL));
-    const row = goOffice();
-    yes('H2 the Jarl of Whiterun has an Office tab (' + navNames().join(', ') + ')', !!row);
-    yes('H2 and no Confirm on it', buttons('Confirm').length === 0);
-    yes('H3 the page has the Jarl\'s card, which says where the court is, and names nobody: that is on the court\'s own pages',
-        /Jarl of Whiterun/.test(body.textContent) && /under Whiterun Court/.test(body.textContent) &&
-        ['Falkreath', 'Take the office', 'Give up the office', 'Name', 'Remove'].every(function (b) { return buttons(b).length === 0; }));
-
-    srv.claims[HOUSE] = { by: P_ALICE, name: 'Alice', at: Date.now(), touched: Date.now(), locked: false,
-                          rent: { amount: 30, everyDays: 7, owed: 0, since: Date.now() } };
-    srv.atDoor(STEW);
-    show(srv.view(STEW));
-    const srow = goOffice();
-    yes('H6 the Steward of Whiterun\'s page names their office',
-        !!srow && /Steward of Whiterun/.test(body.textContent));
-    yes('H7 and reads the door just opened: who holds it and the rent (' + body.textContent.slice(0, 300) + ')',
-        /Breezehome/.test(body.textContent) && /Held by Alice\. Rent 30 gold every 7 days, 0 owed\./.test(body.textContent));
-    lines.length = 0;
-    const evict = buttons('Evict');
-    if (evict.length) { evict[0].onclick({}); }
-    yes('H8 the first press of Evict sends nothing and says what the second does',
-        lines.length === 0 && evict.length === 1 && evict[0].textContent === 'Press again to end Alice\'s claim');
-    if (evict.length) { evict[0].onclick({}); }
-    yes('H8 and the second sends /evict', lines.join() === '/evict');
-    const input = all(body).filter(function (n) { return n.tag === 'input'; })[0];
-    const setRent = buttons('Set rent')[0];
-    lines.length = 0;
-    if (input && setRent) { input.value = 'lots'; setRent.onclick({}); }
-    yes('H9 a rent that is not a whole number of gold is not sent, and the page says why (' + status.textContent + ')',
-        lines.length === 0 && /whole number of gold/.test(status.textContent));
-    if (input && setRent) { input.value = '45'; input.onkeydown({ key: 'Enter' }); }
-    yes('H9 Enter in the box, or Set rent, sends /rent 45 (' + lines.join(' | ') + ')', lines.join() === '/rent 45');
-    lines.length = 0;
-    const noRent = buttons('No rent');
-    if (noRent.length) { noRent[0].onclick({}); }
-    yes('H10 No rent sends /rent -', lines.join() === '/rent -');
-    // Rent paid (#3895) beside each who owes, the holder and anybody before them (#3893).
-    srv.claims[HOUSE].rent.owed = 30;
-    srv.arrears[HOUSE] = [{ by: P_ALICE2, name: 'Alice', owed: 15, at: Date.now() }];
-    show(srv.view(STEW));
-    goOffice();
-    const paidRows = rowWith(/gold owed/, /Rent paid/);
-    yes('H10b each who owes has a row with what they owe and Rent paid: the holder, and who held it before (' +
-        paidRows.map(function (n) { return n.textContent; }).join(' | ') + ')',
-        paidRows.length === 2 && /^Alice 30 gold owed/.test(paidRows[0].textContent) &&
-        /^Alice 15 gold owed, from when they held it/.test(paidRows[1].textContent));
-    const paidButtons = buttons('Rent paid');
-    const paidInputs = paidRows.map(function (n) { return n.children.filter(function (c) { return c.tag === 'input'; })[0]; });
-    lines.length = 0;
-    if (paidButtons.length === 2) { paidButtons[0].onclick({}); }
-    yes('H10c Rent paid with nothing typed sends all the holder owes, with their profile (' + lines.join(' | ') + ')',
-        lines.join() === '/rent paid ' + P_ALICE + ' 30');
-    lines.length = 0;
-    if (paidButtons.length === 2 && paidInputs[1]) { paidInputs[1].value = '10'; paidInputs[1].onkeydown({ key: 'Enter' }); }
-    yes('H10d Enter in the box beside who held it before sends what was typed (' + lines.join(' | ') + ')',
-        lines.join() === '/rent paid ' + P_ALICE2 + ' 10');
-    lines.length = 0;
-    if (paidButtons.length === 2 && paidInputs[1]) { paidInputs[1].value = 'some'; paidButtons[1].onclick({}); }
-    yes('H10e gold that is not a whole number is not sent, and the page says why (' + status.textContent + ')',
-        lines.length === 0 && /whole number above 0/.test(status.textContent));
-    delete srv.arrears[HOUSE];
-    srv.claims[HOUSE].rent.owed = 0;
-    show(srv.view(STEW));
-    goOffice();
-    lines.length = 0;
-    const placement = function(text){return all(body).find(n=>n.tag==='button'&&n.textContent===text);};
-    yes("H11 only the Steward's own Whiterun board is available", placement('Move it here') &&
-        !/Riften/.test(body.textContent) && !/A hold's box/.test(body.textContent) && /The notice boards/.test(body.textContent));
-    if(placement('Move it here'))placement('Move it here').onclick({});
-    yes('H12 placement opens rotation controls without sending prematurely',lines.length===0&&placement('Z −5°')&&placement('Enter · Set'));
-    if(placement('Z −5°'))placement('Z −5°').onclick({});
-    if(placement('Enter · Set'))placement('Enter · Set').onclick({});
-    yes('H12 setting placement sends the selected rotation',lines.join()==='/board move whiterun 355');
-    // A steward settles their own hold's buildings only (#2551): Riften's Steward at a Whiterun door.
-    srv.roles[P_STEW].steward = [];
-    srv.give(P_STEW, 'steward', 'riften');
-    show(srv.view(STEW));
-    goOffice();
-    yes('H13 the Steward of Riften at a Whiterun door is told whose it is, with no Evict and no rent to set',
-        /It answers to Whiterun\. Only the Steward of Whiterun or its Jarl ends a claim or sets rent here\./.test(body.textContent) &&
-        buttons('Evict').length === 0 && buttons('Set rent').length === 0 && buttons('No rent').length === 0);
-    srv.roles[P_STEW].steward = [];
-    show(srv.view(STEW));
-    yes('H13 a steward whose role is taken loses the tab', navNames().indexOf('Office') === -1);
-
-    // A guard and the Court (#502, #2551).
-    srv.give(P_ALICE, 'guard', 'whiterun');
-    show(srv.view(ALICE));
-    const grow = goOffice();
-    yes('H14 a guard has an Office tab naming their hold and their jail, with nothing to press',
-        !!grow && /Guard of Whiterun/.test(body.textContent) &&
-        /Dragonsreach Dungeon/.test(body.textContent) && /drop box/.test(body.textContent) &&
-        all(body).every(function (n) { return n.className !== 'stop'; }));
-    srv.roles[P_ALICE].guard = [];
-    srv.give(P_ALICE, 'court', 'whiterun');
-    show(srv.view(ALICE));
-    const crow = goOffice();
-    yes('H15 somebody on the Court has a tab naming it and the drop box, with nothing to press',
-        !!crow && /Whiterun Court/.test(body.textContent) &&
-        /drop box/.test(body.textContent) && all(body).every(function (n) { return n.className !== 'stop'; }));
-
-    // Hold it here (#2551, 16 Oct): a role this character's account holds, held by none of its characters yet.
-    srv.give(P_NOBODY, 'steward', 'whiterun', true);
-    show(srv.view(NOBODY));
-    const hrow = goOffice();
-    lines.length = 0;
-    const hold = buttons('Hold it here');
-    yes('H17 an office the account holds and no character does is offered with Hold it here (' +
-        (hrow ? hrow.textContent : '') + ')', !!hrow && /Steward of Whiterun/.test(body.textContent) &&
-        /none of your characters holds the office yet/.test(body.textContent) && hold.length === 1);
-    if (hold.length) { hold[0].onclick({}); }
-    yes('H17 it asks first', lines.length === 0 && hold.length === 1 &&
-        hold[0].textContent === 'Press again to hold Steward of Whiterun with this character');
-    if (hold.length) { hold[0].onclick({}); }
-    yes('H17 and the second press sends /office hold steward whiterun (' + lines.join(' | ') + ')',
-        lines.join() === '/office hold steward whiterun');
-
-    // A Jarl role held twice (#2551).
-    srv.roles[P_JARL].jarl = [];
-    srv.clash[P_JARL] = ['whiterun'];
-    show(srv.view(JARL));
-    const jrow = goOffice();
-    yes('H16 a Jarl whose role another account holds sees why they do not act, and nothing to press',
-        !!jrow && /neither\s+of you acts as Jarl until staff/.test(body.textContent) &&
-        all(body).every(function (n) { return n.className !== 'stop'; }));
-
-    srv.clash[P_JARL] = ['ravenrock'];
-    show(srv.view(JARL));
-    goOffice();
-    yes('H17 for Raven Rock it says Councilor', /neither\s+of you acts as Councilor until staff/.test(body.textContent));
-
-    // Staff hold no office: any claim is theirs on Staff, People, Claims and Doors and rent (test-staff-people-browser.js).
-    srv.atDoor(ADMIN);
-    show(srv.view(ADMIN));
-    yes('H18 staff with no office have no Office tab', navNames().indexOf('Office') === -1);
-  }
+    return out;
+  }).toString() + ')(' + JSON.stringify(pages) + ',' + JSON.stringify(steps) + ')', 45000);
 }
-
-console.log('');
-console.log(pass + ' passed, ' + fail + ' failed');
-process.exitCode = fail ? 1 : 0;
+function told(d) {
+  function has(name, re) { return re.test(d[name].said); }
+  function tabs(name) { return d[name].tabs.join(); }
+  function buttons(name, words) { return d[name].buttons.filter(function (b) { return b === words; }).length; }
+  yes('H1 with no office there is no Office page (' + tabs('none') + ')', tabs('none') === '');
+  yes('H2 the Steward of Whiterun has Door and Notice board, and so has the Jarl, who has the jail and the drop box too (' + tabs('steward') + '; ' + tabs('jarl') + ')',
+      tabs('steward').indexOf('office-door,office-board') === 0 && ['office-door', 'office-board', 'office-jail', 'office-box'].every(function (t) { return d.jarl.tabs.indexOf(t) >= 0; }));
+  yes('H7 the Door page reads the door just opened: who holds it, the rent and what is owed (' + d.steward.said.slice(0, 300) + ')',
+      has('steward', /Steward of Whiterun/) && has('steward', /Breezehome/) && has('steward', /you opened its door/) && has('steward', /Held byAlice/) && has('steward', /30 gold every 7 days/));
+  yes('H8 with Evict, Set rent and No rent', buttons('steward', 'Evict') === 1 && buttons('steward', 'Set rent') === 1 && buttons('steward', 'No rent') === 1);
+  yes('H10 Rent paid is for the holder, and for who held it before (#3893, #3895)',
+      buttons('steward', 'Rent paid') === 2 && has('steward', /Alice owes 15 gold/) && has('steward', /from when they held it/) && has('steward', /45 gold/));
+  yes('H11 the Notice board page has the Steward\'s own hold only', buttons('board', 'Move it here') === 1 && has('board', /Whiterun/) && !has('board', /Riften/));
+  yes('H13 the Steward of Riften at a Whiterun door is told whose it is, and Breezehome is not in their list (' + d.riften.said.slice(0, 200) + ')',
+      has('riften', /Breezehome, which you opened last, answers to Whiterun/) && !has('riften', /Held byAlice/) && buttons('riften', 'Evict') === 0);
+  yes('H13 a steward whose role is taken loses the pages (' + tabs('taken') + ')', tabs('taken') === '');
+  yes('H14 a guard has their hold\'s jail (' + tabs('guard') + ')', d.guard.tabs.indexOf('office-jail') >= 0 && d.guard.tabs.indexOf('office-door') < 0 && has('guard', /Dragonsreach Dungeon/));
+  yes('H15 somebody on the Court has its drop box and takes nothing here (' + tabs('court') + ')',
+      d.court.tabs.indexOf('office-box') >= 0 && d.court.tabs.indexOf('office-door') < 0 && has('court', /Whiterun drop box/) && buttons('court', 'Take') === 0);
+  yes('H17 an office the account holds and no character does is offered with Hold it here', has('hold', /Steward of Whiterun/) &&
+      has('hold', /held by none of your characters yet/) && buttons('hold', 'Hold it here') === 1);
+  yes('H16 a Jarl whose role another account holds sees why they do not act, and nothing to press',
+      has('clash', /neither of you acts as Jarl until staff/) && d.clash.buttons.length === 0);
+  yes('H17 for Raven Rock it says Councilor', has('councilor', /neither of you acts as Councilor until staff/));
+  yes('H18 staff with no office have no Office page (' + tabs('staff') + ')', tabs('staff') === '');
+}
+(async function () {
+  const browser = C.find();
+  if (!browser) { console.log('SKIP  H the Office pages: no Chrome'); } else if (steps.length) {
+    try { told(await draw(browser)); } catch (e) { yes('H0 the Esc menu runs in a browser', false); console.log(e); }
+  }
+  console.log('');
+  console.log(pass + ' passed, ' + fail + ' failed');
+  process.exitCode = fail ? 1 : 0;
+})();

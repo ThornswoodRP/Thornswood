@@ -58,8 +58,7 @@
     events: null,            // the events view, or null
     status: '', statusKind: '',
     typed: {},               // what was typed into a field and not yet saved, by tab and key
-    leaveChoice: null,       // the box asking for a yes or a reason, while it is up
-    officeArmed: null        // the button waiting for its second press
+    leaveChoice: null        // the box asking for a yes or a reason, while it is up
   };
 
   function tell(what) {
@@ -188,10 +187,6 @@
     '& .cards{display:grid;gap:12px}',
     '& .card.mine{border-color:var(--ok)}',
     '& .card>.name{display:flex;align-items:baseline;gap:12px;color:var(--bright);font:max(12px,calc(var(--size) + 1px)) var(--head)}',
-    '& .guest{display:flex;align-items:center;gap:12px;min-height:30px}',
-    '& .guest.wrap{flex-wrap:wrap;gap:8px}',
-    '& .guest .who{flex:1;min-width:160px}',
-    '& .guest input,& .guest select{width:80px}',
     '& td input{width:90px}',
     '& .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}',
     '& .tag{display:inline-flex;align-items:center;height:21px;margin-left:6px;padding:0 8px;border-radius:999px;background:var(--panel2);color:var(--text);font-size:12px;white-space:nowrap}',
@@ -225,39 +220,6 @@
     if (window.thornswoodNet && window.thornswoodNet.say) window.thornswoodNet.say(line);
     S.status = 'Sent. The server answers in the chat.'; S.statusKind = '';
     drawFoot();
-  }
-  var OFFICE_ARM_MS = 5000;
-  function resetOfficeArm() {
-    if (S.officeArmed) { S.officeArmed.button.textContent = S.officeArmed.text; }
-    S.officeArmed = null;
-  }
-  /* Only one Office action may await its second press, for five seconds. */
-  function officeButton(text, line, twice) {
-    var b = el('button', 'stop', text);
-    b.onclick = function (ev) {
-      if (ev && ev.stopPropagation) ev.stopPropagation();
-      var again = S.officeArmed && S.officeArmed.button === b && Date.now() < S.officeArmed.until;
-      resetOfficeArm();
-      if (twice && !again) {
-        var armed = { button: b, text: text, until: Date.now() + OFFICE_ARM_MS };
-        S.officeArmed = armed;
-        b.textContent = twice;
-        setTimeout(function () { if (S.officeArmed === armed) resetOfficeArm(); }, OFFICE_ARM_MS);
-        return;
-      }
-      var said = typeof line === 'function' ? line() : line;
-      if (said) officeSay(said);
-    };
-    return b;
-  }
-  function officeRow(card, who, extra, buttons) {
-    var row = el('div', 'guest wrap');
-    var name = el('span', 'who', who);
-    if (extra) name.appendChild(el('span', 'dim', ' ' + extra));
-    row.appendChild(name);
-    (buttons || []).forEach(function (b) { row.appendChild(b); });
-    card.appendChild(row);
-    return row;
   }
   function confirmChoice(title, warning, run) {
     cancelLeave();
@@ -342,7 +304,7 @@
     frame: null,             // thornswood-menu.js, once it is in
     tell: tell, net: net, el: el, cap: cap, fmt: fmt,
     whenOpens: whenOpens, officePage: officePage, drawFoot: drawFoot, own: own, officeSay: officeSay,
-    resetOfficeArm: resetOfficeArm, officeButton: officeButton, officeRow: officeRow, confirmChoice: confirmChoice,
+    confirmChoice: confirmChoice,
     reasonAction: reasonAction, durationReason: durationReason, cancelLeave: cancelLeave, navButton: navButton
   };
   // The frame is the last file in, so a page asks it through here.

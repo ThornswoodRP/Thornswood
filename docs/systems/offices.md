@@ -36,7 +36,7 @@ character on the account is ordinary.
 - The Jarl, or staff, name a character in the Esc menu, and the role is
   set on that character's account; that character holds the office.
 - A role given in Discord (staff, for a Jarl) names only an account. Each of its characters sees the office on
-  the Office tab of the Esc menu, and the one that presses Hold it here holds it.
+  Your office, under Office in the Esc menu, and the one that presses Hold it here holds it.
   Pressing it on another character moves the office there.
 - Without the role there is no office: a role taken away in Discord ends
   the office at once, and the record of which character held it is
@@ -70,8 +70,8 @@ Discord.
 Every change is said in the staff channel with who changed what, and
 Discord's audit log keeps it with the reason. Staff hold no office by
 being staff. They do end claims and set rent at any building, in any
-hold or none, with the same buttons on the Office tab of the Esc menu, which says
-they act as staff there, and every press is in the staff log (Patrick,
+hold or none, with the same buttons on Doors and rent, under Staff in the Esc menu,
+and every press is in the staff log (Patrick,
 17 October, #2551; [Property](property.md)). All of it is buttons, and
 nothing is typed. See
 [Property](property.md) and [Notice boards](noticeboards.md).
@@ -260,14 +260,14 @@ people in the world to name. Titles, ranks, shifts and taxes are kept in
 property register. Naming another character of an
 account that already holds the role moves the office there, and Discord
 is not asked. Anybody whose account holds a role that this character does
-not hold sees it with Hold it here, which asks twice, on the Office tab of
+not hold sees it with Hold it here, which asks first, on Your office, under Office in
 the Esc menu. A row shows the profile beside the name, so two
 characters with one name are told apart. Naming and Remove send the change
 to the site (`/api/office`), which checks the Jarl's role, or the staff
 role, again and sets the role in Discord with the bot's token; the game
-reads the roles back at once and writes the page again. On the Office tab a
-steward sees the door they
-opened in the last minute, who holds it and the rent owed there, with
+reads the roles back at once and writes the page again. On the Door page a
+steward sees their hold's buildings and stalls, the door they
+opened last on top, who holds each and the rent owed there, with
 Evict, Set rent and No rent, and Rent paid beside each person who owes
 there, the holder or somebody who held it before (#3893, #3895); and their own hold's board, moved to where
 the steward stands. A steward no longer marks a container as a hold's
