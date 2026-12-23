@@ -13,6 +13,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO = path.join(__dirname, '..', '..');
 let pass = 0, fail = 0;
@@ -48,7 +49,7 @@ function world(hidden) {
     if (!ids[desc]) { ids[desc] = next++; byId[ids[desc]] = desc; }
     return ids[desc];
   }
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) {
       const desc = byId[id];
       const out = Object.keys(OUTSIDE).find(function (d) { return d.toLowerCase() === String(desc).toLowerCase(); });
@@ -56,7 +57,7 @@ function world(hidden) {
       if (key === 'pos') return out ? [OUTSIDE[out][0], OUTSIDE[out][1], 0] : [0, 0, 0];
       return undefined;
     }
-  };
+  });
   // The Legends as the legends block stands them on a new server (#8112):
   // the first ten tier 5 places of the table open, the rest wait sealed.
   const line = TIERS.places.filter(function (p) { return (p.tiers || [])[0] === 5; }).map(function (p) { return p.name; });

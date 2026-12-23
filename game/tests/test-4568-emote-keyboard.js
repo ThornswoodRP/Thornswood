@@ -4,6 +4,7 @@
 const fs=require('fs'),path=require('path'),vm=require('vm');
 const makePage=require('../../tests/fixtures/panel-page');
 const pluginPass=require('../../tests/fixtures/plugin-pass');
+const standInEngine = require('../../tests/stand-in-engine');
 const root=path.join(__dirname,'../..');
 const source=fs.readFileSync(process.env.PAGE||path.join(root,'game/ui/thornswood-emotes.js'),'utf8');
 const plugin=fs.readFileSync(path.join(root,'game/plugins/thornswood-emotes.js'),'utf8');
@@ -13,7 +14,7 @@ function yes(name,ok){console.log((ok?'PASS ':'FAIL ')+name);ok?pass++:fail++;}
 // The gamemode's own slots block over one character's properties.
 function slotsServer(){
   const kept={},made={};
-  const box={console:{log(){}},mp:{get:(id,name)=>(kept[id]||{})[name],set:(id,name,value)=>{(kept[id]||=({}))[name]=value;},makeProperty:(name,how)=>{made[name]=how;}}};
+  const box={console:{log(){}},mp:standInEngine({get:(id,name)=>(kept[id]||{})[name],set:(id,name,value)=>{(kept[id]||=({}))[name]=value;},makeProperty:(name,how)=>{made[name]=how;}})};
   vm.createContext(box);vm.runInContext(server,box);
   return {kept,made,say(id,line){const m=/^\/emoteslot (\S+) (.*)$/.exec(line);return !!m&&box.__thornswoodEmoteSlots.put(id,m[1],m[2]);}};
 }

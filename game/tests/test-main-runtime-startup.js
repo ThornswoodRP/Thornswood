@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const source = fs.readFileSync(path.join(__dirname, '../../game/gamemode.js'), 'utf8');
 const begin = source.lastIndexOf('// NPC SERVER STARTUP BEGIN');
 const end = source.indexOf('// NPC SERVER STARTUP END', begin);
@@ -20,9 +21,9 @@ for (const channel of ['main', 'dev', undefined]) {
     // #2675: what the merchants are told is not the plain item (a hair dye).
     mintedEntry: () => false,
     log: text => logs.push(text),
-    mp: { getServerSettings: () => settings, prepareNpcLoad: () => prepared++,
+    mp: standInEngine({ getServerSettings: () => settings, prepareNpcLoad: () => prepared++,
       // #8986: the attack timing table, handed to the engine before the runtime starts.
-      setAttackTimings: text => { timings.push([text, runtime]); } },
+      setAttackTimings: text => { timings.push([text, runtime]); } }),
     ATTACK_TIMINGS: { 'actors\\frostbitespider\\frostbitespiderproject.hkx': { attackStart_Bite1: { any: { length: 1.1667, hits: [0.6333], speed: 'clip' } } } },
     NPC_POPULATION_DATA: { plugins: ['Skyrim.esm'], keep: [['1:Skyrim.esm','a:Skyrim.esm',0,0,0,0,'trader']] },
     createPrivateMerchantLedger: (fs, path, cfg) => { ledgerChannels.push(cfg.privDir); return {}; },

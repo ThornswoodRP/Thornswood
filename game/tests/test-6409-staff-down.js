@@ -33,6 +33,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
@@ -89,7 +90,7 @@ yes('W3 and the staff block hands it on only after the staff and proof checks',
   const office = vm.runInNewContext(OFFICE_VIEW + '\nofficeView;', {
     officesOfProfile: () => ({ jarl: [], court: [], steward: [], guard: [] }),
     jarlClashOf: () => [], stewardHoldsOf: () => [], officesToHold: () => [],
-    officeBuildings: () => [], isStaffHere: () => officeStaff, mp: { get: () => [] }, here: () => '',
+    officeBuildings: () => [], isStaffHere: () => officeStaff, mp: standInEngine({ get: () => [] }), here: () => '',
     LEDGER_HOLDS: [], OFFICE_PEOPLE_MAX: 40, HOLD_TOWN: {}, g: { __thornswoodStaffDown: { staffView: (pid) => { calls.push(pid); return { people: [] }; } } }
   });
   yes('W4 the Office page calls Who is down with the staff profile', !!office(100, 23).down && calls.join(',') === '23');
@@ -115,7 +116,7 @@ function world() {
 }
 
 function load(w, again) {
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return w.online.slice(); }
       if (key === 'profileId') { return w.pid[id]; }
@@ -143,7 +144,7 @@ function load(w, again) {
     callPapyrusFunction: function () { },
     getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
     writeFileWhole: function (p, text) { if (w.refuseWrites) { throw new Error('refused'); } w.files[p] = String(text); }
-  };
+  });
   const http = {
     request: function (opts, cb) {
       const req = {

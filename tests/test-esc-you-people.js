@@ -18,6 +18,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 const ROOT = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8').replace(/\r\n/g, '\n');
 let pass = 0, fail = 0;
@@ -29,11 +30,11 @@ function yes(what, ok, saw) {
 {
   const kept = {}, said = [];
   let gold = 100, writes = true;
-  const mp = {
+  const mp = standInEngine({
     makeProperty: () => { },
     get: (id, key) => key === 'profileId' ? 7 : key === 'inventory' ? { entries: [{ baseId: 0xf, count: gold }, { baseId: 0x12eb7, count: 1 }] } : kept[key],
     set: (id, key, value) => { if (!writes) { throw new Error('full'); } kept[key] = JSON.parse(JSON.stringify(value)); }
-  };
+  });
   const box = { mp: mp, console: { log: (l) => said.push(l) } };
   box.globalThis = box;
   vm.runInNewContext(read('game/gamemode/purse.ts'), box);
@@ -62,7 +63,7 @@ function yes(what, ok, saw) {
 {
   const src = read('game/gamemode/character.ts');
   const from = src.indexOf('  var UNITS_A_METRE='), to = src.indexOf('  /* When a character was last on', from);
-  const at = { worldOrCellDesc: 'a', pos: [0, 0, 0] }, box = { mp: { get: (id, key) => at[key] } };
+  const at = { worldOrCellDesc: 'a', pos: [0, 0, 0] }, box = { mp: standInEngine({ get: (id, key) => at[key] }) };
   yes('B  the step count is found', from > 0 && to > from);
   vm.runInNewContext(src.slice(from, to) + '\nthis.walk = walk;', box);
   const session = {}, step = (cell, x, ms) => { at.worldOrCellDesc = cell; at.pos = [x, 0, 0]; box.walk(1, session, ms); return Math.round(session.walked || 0); };

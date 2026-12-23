@@ -28,6 +28,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..', '..');
 function read(p) { return fs.readFileSync(path.join(REPO_DIR, p), 'utf8').replace(/\r/g, ''); }
 
@@ -70,11 +71,11 @@ const A = 0xff000001, B = 0xff000002;
 function box(jobs) {
   const props = {}, said = [], logs = [];
   const open = {}, finished = {};
-  const mp = {
+  const mp = standInEngine({
     makeProperty() { },
     get(id, key) { const v = (props[id] || {})[key]; return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); },
     set(id, key, v) { (props[id] = props[id] || {})[key] = JSON.parse(JSON.stringify(v)); }
-  };
+  });
   const g = {
     __thornswoodDungeonLoot: { TIER_PLACES: TIERS.places },
     __thornswoodQuests: {

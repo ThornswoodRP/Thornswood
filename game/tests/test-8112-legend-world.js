@@ -37,6 +37,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..', '..');
 const makePage = require('../../tests/fixtures/panel-page');
 function read(p) { return fs.readFileSync(path.join(REPO_DIR, p), 'utf8').replace(/\r/g, ''); }
@@ -89,7 +90,7 @@ function box(priv, opts) {
   const actors = { [A]: { cell: room(0), profileId: 1 }, [B]: { cell: HALL2, profileId: 2 }, [C]: { cell: ROAD, profileId: 3 } };
   KEEP.forEach(row => { actors[parseInt(row[0], 16)] = { cell: row[2], dead: false }; });
   const props = {}, said = [], logs = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty() { },
     getServerSettings() { return { privDir: priv, dataDir: path.join(priv, 'data') }; },
     getIdFromDesc(desc) { return parseInt(String(desc).split(':')[0], 16); },
@@ -104,7 +105,7 @@ function box(priv, opts) {
       return v === undefined ? undefined : JSON.parse(JSON.stringify(v));
     },
     set(id, key, v) { (props[id] = props[id] || {})[key] = JSON.parse(JSON.stringify(v)); }
-  };
+  });
   const g = { __thornswoodDungeonLoot: { TIER_PLACES: places(opts.extraFront) } };
   function load() {
     new Function('globalThis', 'mp', 'NPC_POPULATION_DATA', 'say', 'console', 'require', LEGENDS)(
@@ -227,7 +228,7 @@ function doorWorld() {
   const actors = { [ME]: { profileId: 100, cell: WORLD, pos: [0, 0, 0] } };
   const sets = [], calls = [];
   const byId = { 0xd1: 'd1:Skyrim.esm', 0xd2: 'd2:Skyrim.esm', 0xd3: 'd3:Skyrim.esm' };
-  const mp = {
+  const mp = standInEngine({
     makeProperty() { },
     set(id, name, v) { sets.push({ id, name, v }); },
     getIdFromDesc(d) { return parseInt(String(d).split(':')[0], 16); },
@@ -239,7 +240,7 @@ function doorWorld() {
       throw new Error('no ' + what);
     },
     callPapyrusFunction(kind, cls, fn, self, args) { calls.push({ fn, self }); }
-  };
+  });
   const stand = { [OPEN_ROOM]: ['Forelhost', { state: 'open' }], [WAIT_ROOM]: ['Volskygge', { state: 'waiting' }],
     [DONE_ROOM]: ['Labyrinthian', { state: 'cleared', at: 1, date: '7th of Evening Star, 4E 205' }] };
   const box = {

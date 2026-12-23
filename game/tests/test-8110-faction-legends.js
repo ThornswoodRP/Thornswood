@@ -39,6 +39,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..', '..');
 function read(p) { return fs.readFileSync(path.join(REPO_DIR, p), 'utf8').replace(/\r/g, ''); }
 
@@ -71,7 +72,7 @@ function box(priv, opts) {
   const actors = { [A]: { cell: RUINS, profileId: 11 }, [B]: { cell: RUINS, profileId: 12 }, [C]: { cell: RUINS, profileId: 13 },
     0x101: { cell: RUINS }, 0x102: { cell: LAB } };
   const said = [], logs = [], grants = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty() { },
     getServerSettings() { return { privDir: priv, dataDir: path.join(priv, 'data') }; },
     getIdFromDesc(desc) { return parseInt(String(desc).split(':')[0], 16); },
@@ -85,7 +86,7 @@ function box(priv, opts) {
       return undefined;
     },
     set() { }
-  };
+  });
   const g = {
     __thornswoodDungeonLoot: { TIER_PLACES: [
       { name: 'Labyrinthian', hold: 'Hjaalmarch', tiers: [5], cells: ['83559:Skyrim.esm'], copies: {} },
@@ -153,7 +154,7 @@ function doorWorld(pid) {
   const actors = { [ME]: { profileId: pid, cell: WORLD } };
   const sets = [], calls = [];
   const byId = { 0xd1: 'd1:Skyrim.esm', 0xd3: 'd3:Skyrim.esm' };
-  const mp = {
+  const mp = standInEngine({
     makeProperty() { },
     set(id, name, v) { sets.push({ id, name, v }); },
     getIdFromDesc(d) { return parseInt(String(d).split(':')[0], 16); },
@@ -165,7 +166,7 @@ function doorWorld(pid) {
       throw new Error('no ' + what);
     },
     callPapyrusFunction(kind, cls, fn, self) { calls.push({ fn, self }); }
-  };
+  });
   const F = ['Volkihar Clan', 'Dawnguard'];
   const stand = { [OPEN_ROOM]: ['Volkihar Ruins', { state: 'open', factions: F }],
     [DONE_ROOM]: ["Dustman's Cairn", { state: 'cleared', at: 1, date: '7th of Evening Star, 4E 205', factions: ['Companions', 'Silver Hand'], faction: 'Silver Hand' }] };
