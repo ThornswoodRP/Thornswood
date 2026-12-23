@@ -17,8 +17,11 @@
   pressed. Enter or Space press it too.
 
   THE CONTRACT with thornswood-front.js:
-    window.thornswoodAfk = { ask(secs), close(), isOpen(), left() }
+    window.thornswoodAfk = { ask(secs), close(), isOpen(), left(), idle(since) }
     window.THORNSWOOD_AFK_ASK = secs  asks as soon as this file is in
+    idle(since)  the clock in the corner, counting from since; 0 hides it.
+                 The front sends a time only once somebody is idle (#10160).
+    window.THORNSWOOD_AFK_IDLE = since  the same, for before this file is in
     page -> plugin  'afk:shown' | 'afk:here'
 */
 (function () {
@@ -54,9 +57,8 @@
     '#ts-afk .bell.ringing{animation:ts-afk-bell .5s ease-in-out 4}',
     '@keyframes ts-afk-bell{25%{transform:rotate(18deg)}75%{transform:rotate(-18deg)}}',
     '#ts-afk-idle{position:fixed;right:20px;top:18px;z-index:2147482900;padding:4px 9px;border-radius:4px;',
-    'font:16px Georgia,serif;color:#efe4cc;background:rgba(12,10,8,.76);text-shadow:0 1px 3px #000;pointer-events:none}',
+    'font:16px Georgia,serif;color:#f4b38e;background:rgba(12,10,8,.76);text-shadow:0 1px 3px #000;pointer-events:none}',
     '#ts-afk-idle.gone{display:none}',
-    '#ts-afk-idle.away{color:#f4b38e}',
     '#ts-afk .spoken{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;',
     'clip:rect(0,0,0,0);white-space:nowrap;border:0}',
     '#ts-afk .here{margin-top:22px;border:1px solid rgba(198,170,109,.6);padding:12px 30px;font-size:18px;',
@@ -102,10 +104,9 @@
   function drawIdle() {
     if (idleAt === null) { badge.className = 'gone'; return; }
     var seconds = Math.max(0, Math.floor((Date.now() - idleAt) / 1000));
-    var label = 'Idle ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') + (seconds >= 300 ? ' · AFK' : '');
-    var kind = seconds >= 300 ? 'away' : '';
+    var label = 'Idle ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') + ' · AFK';
     if (badge.textContent !== label) { badge.textContent = label; }
-    if (badge.className !== kind) { badge.className = kind; }
+    if (badge.className) { badge.className = ''; }
   }
 
   function idle(since) {
