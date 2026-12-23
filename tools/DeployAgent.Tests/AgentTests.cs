@@ -179,7 +179,7 @@ sealed class FakeGitHub : HttpMessageHandler
             if (r.Method == HttpMethod.Get && p == "/repos/O/R/deployments")
             {
                 var env = q["environment"];
-                return Json(HttpStatusCode.OK, new JsonArray(Deps.Where(d => (string)d["environment"]! == env).Select(d => d.DeepClone()).ToArray()).ToJsonString());
+                return Json(HttpStatusCode.OK, new JsonArray(Deps.Where(d => (string)d["environment"]! == env).Take(int.Parse(q["per_page"] ?? "30")).Select(d => d.DeepClone()).ToArray()).ToJsonString());
             }
             if (p.StartsWith(dp) && p.EndsWith("/statuses"))
             {
