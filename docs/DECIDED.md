@@ -1285,6 +1285,10 @@ issue where the card did.
 - **The copilot environment, which nothing here uses and no record names, is
   deleted from GitHub.** (dec_a2t6MxKp4_Am-hS0XCGn3A) 30 Nov 2026,
   [#7928](https://github.com/ThornswoodRP/Thornswood/issues/7928#issuecomment-7295721491).
+- **The account that posted a download-and-run lure on #8384 is blocked from
+  the ThornswoodRP organization; Patrick makes the block.**
+  (dec_dPbWLMaO8QThJFXzukXc0g) 13 Dec 2026,
+  [#9090](https://github.com/ThornswoodRP/Thornswood/issues/9090#issuecomment-7686719659).
 - **Patrick dismisses the stale Dependabot alerts on the removed
   tools/discord himself, and no App gets access to Dependabot alerts.**
   (dec_0TUWOa2xDRYU5TK7U97qsA) 20 Dec 2026,
