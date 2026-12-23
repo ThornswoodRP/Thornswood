@@ -438,6 +438,12 @@ details.q > summary::marker{color:var(--gold)}
 .lane .r{border-left:2px solid var(--gold);background:var(--card);padding:10px 14px}
 .lane .r b{display:block;color:var(--bright);font-weight:600}
 .lane .r span{display:block;color:var(--dim);font-size:12.5px;line-height:1.5}
+/* The roadmap's rows are one list in order, so the numbers run on from one
+   section to the next (roadmapBody in site/lib/written.js). */
+#pagebody{counter-reset:lane}
+.lane ol.rows{list-style:none;margin:0;padding:0}
+.lane ol.rows .r{counter-increment:lane}
+.lane ol.rows b::before{content:counter(lane) ". ";color:var(--gold)}
 
 /* the steps on Download */
 .step{display:grid;grid-template-columns:50px minmax(0,1fr);gap:4px 14px;padding:14px 0;

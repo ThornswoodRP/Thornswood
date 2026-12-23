@@ -217,16 +217,20 @@ got = bot.task_list(issue, [{'body': 'Test task: Lore line\nServer: Main\n' + MA
 yes('a long Main test task is kept whole, for the rules to refuse', got and len(got[0][1]) > 3000)
 
 # Comment once
+def refuse(*a, **k):
+    return asyncio.run(bot.refuse_off_loop(*a, **k))[0]
+
+
 said = []
 st = {}
-r1 = bot.refuse(st, 'dev', 5, ['Format: x'], say=lambda n, t: said.append((n, t)))
-r2 = bot.refuse(st, 'dev', 5, ['Format: x'], say=lambda n, t: said.append((n, t)))
+r1 = refuse(st, 'dev', 5, ['Format: x'], say=lambda n, t: said.append((n, t)))
+r2 = refuse(st, 'dev', 5, ['Format: x'], say=lambda n, t: said.append((n, t)))
 yes('a refusal comments on the issue once, naming the rule', r1 and r2 and len(said) == 1
     and said[0][0] == 5 and 'Format: x' in said[0][1] and '#dev-test-tasks' in said[0][1])
-bot.refuse(st, 'dev', 5, ['Format: y'], say=lambda n, t: said.append((n, t)))
+refuse(st, 'dev', 5, ['Format: y'], say=lambda n, t: said.append((n, t)))
 yes('a different rule broken comments again', len(said) == 2)
 yes('once fixed the refusal is forgotten and the post may go',
-    bot.refuse(st, 'dev', 5, [], say=lambda n, t: said.append((n, t))) is False and 'dev:5' not in st['refused'])
+    refuse(st, 'dev', 5, [], say=lambda n, t: said.append((n, t))) is False and 'dev:5' not in st['refused'])
 yes('the comment does not start "Test task:" or "Known issue:"',
     not bot.TASK_MARK.match(said[0][1]) and not bot.KNOWN_MARK.match(said[0][1]))
 

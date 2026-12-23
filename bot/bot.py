@@ -30,8 +30,8 @@ What it does:
            and any posted by hand tagged Dev. A playtester's or staff
            member's check mark or cross on a post is written on its issue
            as Checked: passed or Checked: failed (#8126). The same read writes the
-           site's Known Issues page (the #known-issues list) and its
-           roadmap (the "roadmap:" labels) for the site to show (#3140).
+           site's Known Issues page (the #known-issues list) for the
+           site to show (#3140).
            The channels get there once, by hand, with
            python bot.py --setup-channels [--apply] (the testing channels
            section below)
@@ -132,7 +132,7 @@ Everything it needs is in env:
   KNOWN_ISSUES_REPO   default ThornswoodRP/Thornswood
   KNOWN_ISSUES_LABELS default Dev Findings,Main Findings
   KNOWN_ISSUES_EVERY  seconds between GitHub reads, default 300, never under 60
-  PUBLIC_LISTS_FILE   where the site's known issues and roadmap are written,
+  PUBLIC_LISTS_FILE   where the site's known issues are written,
                       default the site's data/from-bot/lists.json on the VPS
   HEARTBEAT_FILE   where the heartbeat goes, default heartbeat.json in the
                    bot's data folder (bot_base.py), which is where the
@@ -200,7 +200,7 @@ import bot_github  # noqa: E402,F401
 import bot_task_text  # noqa: E402,F401
 import bot_post_rules  # noqa: E402,F401
 import bot_forums  # noqa: E402,F401
-import bot_roadmap  # noqa: E402,F401
+import bot_known  # noqa: E402,F401
 import bot_notices  # noqa: E402,F401
 import bot_main_news  # noqa: E402,F401
 import bot_news  # noqa: E402,F401

@@ -16,8 +16,8 @@ they write to disk:
     wrote it, and a Done when line;
   - the bot's own post (the Report a problem panel) is not filed, and a post
     the team filed by hand (ON_THE_BOARD) is not filed again;
-  - each post is answered with its issue, and again when the issue goes on
-    the roadmap, closes, or opens again, each once;
+  - each post is answered with its issue, and again when the issue
+    closes or opens again, each once;
   - a bot restart between filing and answering, and one between GitHub
     making the issue and the record holding its number, files nothing twice
     and still answers;
@@ -289,23 +289,18 @@ yes('and nothing archived is archived again', tavern.archives == 1 and kaltec.ar
 yes('the board is read as one list of changes, not an issue at a time',
     [g for g in gets if '/issues' in g and 'since=' in g] and not [g for g in gets if re.search(r'/issues/\d+$', g)])
 
-print('The suggestion goes on the roadmap, then is turned down')
-board[9001]['labels'].append({'name': 'roadmap: next'})
+print('The suggestion is turned down')
 changed_now.add(9001)
-run_pass(guild, read(), '2026-12-06T23:10:00Z')
-yes('the post hears it is planned, with the roadmap', len(rods.sent) == 2 and
-    ': planned. It is on the roadmap under Next: <https://thornswood.net/roadmap>' in rods.sent[1])
 run_pass(guild, read(), '2026-12-06T23:15:00Z')
-yes('and hears it once', len(rods.sent) == 2)
+yes('a change that is no outcome is not told', len(rods.sent) == 1)
 board[9001]['state'], board[9001]['state_reason'] = 'closed', 'not_planned'
 run_pass(guild, read(), '2026-12-06T23:20:00Z')
-yes('then hears it was closed without the change, and where why is',
-    len(rods.sent) == 3 and 'closed without this change. Why is on the issue: <https://github.com/' in rods.sent[2])
+yes('the post hears it was closed without the change, and where why is',
+    len(rods.sent) == 2 and 'closed without this change. Why is on the issue: <https://github.com/' in rods.sent[1])
 yes('and, done, it is archived', rods.archived and rods.archives == 1)
 board[9001]['state'], board[9001]['state_reason'] = 'open', None
-board[9001]['labels'] = [l for l in board[9001]['labels'] if not l['name'].startswith('roadmap')]
 run_pass(guild, read(), '2026-12-06T23:25:00Z')
-yes('and that it is open again when it is reopened', len(rods.sent) == 4 and 'back to open work' in rods.sent[3])
+yes('and that it is open again when it is reopened', len(rods.sent) == 3 and 'back to open work' in rods.sent[2])
 yes('which brings it out of the archive, and the record says so',
     not rods.archived and not read()['posts']['102'].get('archived'))
 changed_now.clear()

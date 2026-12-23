@@ -58,7 +58,7 @@ from bot_testing import (DEV_TASKS_NAME, TASKS_NAME, _channel_named,
                          dev_tasks_forum)
 from bot_github import _labels, github_issue
 from bot_post_rules import github_say
-from bot_roadmap import _known_read
+from bot_known import _known_read
 from bot_rules_gate import (EVERY_STAFF_IDS, EVERY_STAFF_NAMES, TESTER_IDS,
                             TESTER_NAMES)
 from bot_problems import _issue_text, _issue_title, _issue_words, _when_text, github_file

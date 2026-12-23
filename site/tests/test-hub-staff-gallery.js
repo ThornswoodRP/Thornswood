@@ -94,7 +94,7 @@ yes('and has one answer for who the hub opens for at all',
     /function inHub\(\) \{ return !!\(S\.me\.admin \|\| S\.me\.dev \|\| S\.me\.sharedLive\); \}/.test(HUB));
 async function hubAsStaff() {
   const hub = await hubPage({ path: '/hub', me: { member: false, dev: true, admin: false, name: 'Lydia' },
-    level: { uploads: 'staff', live: 'staff', linked: 'admin', sessions: 'admin', inbox: 'admin', economy: 'admin', ledger: 'admin' } }).ready();
+    level: { uploads: 'staff', live: 'staff', linked: 'admin', sessions: 'admin', inbox: 'admin', economy: 'admin', ledger: 'admin', roadmap: 'admin' } }).ready();
   const tabs = hub.all('a.tab').map((t) => t.textContent.trim()), tiles = hub.all('a.tile').map((t) => t.querySelector('b').textContent.trim());
   yes('staff who are not an admin get Home\'s tiles, for the staff pages and no admin one (' + tiles.join(', ') + ')',
       tiles.length === 2 && tiles.every((t) => /^(Gallery|Live) *staff$/.test(t)));
@@ -104,7 +104,7 @@ async function hubAsStaff() {
       /Signed in as Lydia *staff/.test(hub.text('whoami')) && !!hub.id('out'));
   const admin = await hubPage({ path: '/hub' }).ready();
   yes('an admin\'s pages say which level they are too', ['staff', 'admin'].every((l) =>
-      admin.all('a.tab').some((t) => new RegExp(l + '$').test(t.textContent.trim()))) && admin.all('a.tile').length === 7);
+      admin.all('a.tab').some((t) => new RegExp(l + '$').test(t.textContent.trim()))) && admin.all('a.tile').length === 8);
 }
 yes('nothing in the hub page says admin where the server said staff',
     !/S\.level\[k\] === 'admin' \? '<span/.test(HUB) &&

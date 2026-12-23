@@ -16,7 +16,7 @@ import urllib.parse
 import discord
 
 from bot_base import DATA_DIR
-from bot_core import SITE, _state_read, _state_write, as_typed, client, log
+from bot_core import _state_read, _state_write, as_typed, client, log
 from bot_reports import report_say
 from bot_testing import FINDINGS_NAME, _channel_named, _kind, _utc_stamp
 from bot_github import (GITHUB_API, KNOWN_EVERY, _github_get, _github_rows,
@@ -42,7 +42,7 @@ from bot_post_rules import github_say
 #     problem panel) are not filed.
 #   - The post is answered with the issue it became, and again each time the
 #     issue's outcome changes: closed as done, closed without the change,
-#     closed as a duplicate, put on the roadmap, or opened again.
+#     closed as a duplicate, or opened again.
 #   - Once every issue a post is on is closed and the post has been told,
 #     the post goes to the forum's archive, so what stays up is what is still
 #     being worked on (Patrick, 6 Dec 2026: "all of the ... suggestions,
@@ -108,7 +108,6 @@ KEPT_UP = {('test-findings', 'kaltecs findings')}
 
 _ID = re.compile(r'(?<![\d.])\d{17,20}(?![\d.])')
 _EMAIL = re.compile(r'[\w.+-]+@[\w-]+(\.[\w-]+)+')
-_ROADMAP = re.compile(r'^roadmap:\s*(now|next|later)$', re.I)
 
 
 def _fold(text):
@@ -156,7 +155,7 @@ def post_issue(forum, title, tags, text, files, mark):
     finding = forum != SUGGESTIONS_NAME
     tagged = (', tagged %s' % ', '.join(_issue_words(kept_private(t), 40) for t in tags)) if tags else ''
     head = ('Posted in Discord #%s as %s%s. The bot answers on that post when this issue '
-            'closes or goes on the roadmap.' % (forum, _issue_words(kept_private(title), 100), tagged))
+            'closes.' % (forum, _issue_words(kept_private(title), 100), tagged))
     if finding:
         head += ' Read it, then give it its area and Main or Dev Findings, or close it.'
     said = _issue_text(kept_private(text), 3000) if str(text or '').strip() else 'nothing but what came with it'
@@ -170,15 +169,11 @@ def post_issue(forum, title, tags, text, files, mark):
 
 
 def outcome_of(issue):
-    """What became of an issue, as the post is told it: closed:<reason>,
-       roadmap:<when>, or open."""
+    """What became of an issue, as the post is told it: closed:<reason>
+       or open."""
     if str(issue.get('state')) == 'closed':
         reason = str(issue.get('state_reason') or 'completed')
         return 'closed:%s' % (reason if reason in ('completed', 'not_planned', 'duplicate') else 'completed')
-    for l in issue.get('labels') or []:
-        m = _ROADMAP.match(str((l or {}).get('name') if isinstance(l, dict) else l).strip())
-        if m:
-            return 'roadmap:%s' % m.group(1).lower()
     return 'open'
 
 
@@ -197,10 +192,6 @@ def outcome_line(number, title, outcome, before):
         return '%s: closed without this change. Why is on the issue: %s' % (name, link)
     if outcome == 'closed:duplicate':
         return '%s: closed, because another issue already covers it; the issue says which. %s' % (name, link)
-    if outcome.startswith('roadmap:'):
-        when = outcome.split(':', 1)[1].capitalize()
-        return ('%s: planned. It is on the roadmap under %s: <%s/roadmap> %s'
-                % (name, when, SITE, link))
     if before and before != 'open':
         return '%s: back to open work on the board. %s' % (name, link)
     return ''
@@ -592,7 +583,7 @@ def carry_issue(forum, title, tags, parts, mark):
     finding = forum != SUGGESTIONS_NAME
     tagged = (', tagged %s' % ', '.join(_issue_words(kept_private(t), 40) for t in tags)) if tags else ''
     head = ('More on the Discord post %s in #%s%s, after every issue it was on had closed. The bot '
-            'answers on that post when this issue closes or goes on the roadmap.'
+            'answers on that post when this issue closes.'
             % (_issue_words(kept_private(title), 100), forum, tagged))
     if finding:
         head += ' Read it, then give it its area and Main or Dev Findings, or close it.'

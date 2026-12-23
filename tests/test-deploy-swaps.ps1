@@ -968,7 +968,7 @@ if ($Part -eq 'SiteVoice') {
     function BotSays([string]$v) { return ((Get $botLog) -match [regex]::Escape($v + ' watching')) }
     # The site's data\for-bot and data\from-bot, which Install-Bot waits for
     # before it sends the bot (#1102, and #3140 for from-bot, where the bot
-    # writes the site's known issues and roadmap): a site that has not made
+    # writes the site's known issues): a site that has not made
     # one yet is refused below.
     $siteForBot = Join-Path $box 'Thornswood-Docs'
     $null = [IO.Directory]::CreateDirectory((Join-Path $siteForBot 'data\for-bot'))

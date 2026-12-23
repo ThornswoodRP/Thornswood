@@ -633,6 +633,13 @@ link, and the old line goes.
 - **Every site page and the roadmap get a full rewrite**, not only fixes. 22
   Oct 2026,
   [#3138](https://github.com/EvilPatrick06/Thornswood/issues/3138#issuecomment-6335269668).
+- **The Roadmap page is the team's own list, never made from GitHub**, in two
+  parts, Working on now and Later, in the order the work is planned, with
+  Mages right after Combat. There is no Done part, and the UI and the website
+  stay on it until their full reworks are done. Admins change it on the hub's
+  Roadmap page, or tell the team, who change it. (q-roadmap-now,
+  q-roadmap-finished, q-roadmap-editor) 23 Dec 2026,
+  [#10150](https://github.com/ThornswoodRP/Thornswood/issues/10150).
 - **Signing out of the site ends that sign-in everywhere, and the privacy
   page says the site keeps the sign-out time for 30 days, as #5800 at
   de5d8a7 put it.** (dec_XuhmDTtASmgVepVFfF_6ow, dec_tHNyH0-Ed1tGiDcdeADQBg)

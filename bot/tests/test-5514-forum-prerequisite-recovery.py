@@ -53,7 +53,6 @@ class Rig:
             save(state)
             return [], [], []
         bot.known_issues_once = bot.test_tasks_once = bot.dev_tasks_once = work
-        bot.roadmap_once = lambda state: [{'title': 'Fixture roadmap', 'text': 'Local only'}]
         async def warn(text):
             self.warnings.append(text)
             if self.warning_raises:
@@ -106,7 +105,7 @@ class Recovery(unittest.TestCase):
         r.run(still_blocked, r.put_token)
         self.assertEqual(r.ready_calls, 1)
         self.assertEqual(set(r.calls), {r.known.name, r.tasks.name, r.dev.name})
-        self.assertEqual(json.loads(r.lists.read_text())['roadmap'][0]['title'], 'Fixture roadmap')
+        self.assertEqual(json.loads(r.lists.read_text())['known'], [])
         self.assertEqual(len(r.warnings), 1)
         self.assertTrue(all(seconds == bot.KNOWN_EVERY for seconds in r.sleeps))
         self.assertNotIn(TOKEN, '\n'.join(r.warnings + r.logs))

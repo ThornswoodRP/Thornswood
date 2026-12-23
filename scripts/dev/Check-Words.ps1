@@ -79,10 +79,9 @@ $Root = (Resolve-Path -LiteralPath $Root).Path
 
 # Files that must be there. A missing one is said out loud, not dropped.
 # site/data/board.json was here while the hub's boards in it were shown on
-# the site; they went in #4359. The Known Issues page and the roadmap came
-# out of it in #3140: they are
-# written from the issue board, and the bot checks their words (bot.py
-# post_problems).
+# the site; they went in #4359. The Known Issues page came out of it in #3140:
+# it is written from the issue board, and the bot checks its words
+# (post_problems in bot_post_rules.py).
 $Named = @(
     'README.md', 'SECURITY.md', 'Developer-Guide.md', 'launcher/app/MainWindow.axaml',
     'bot/content.py', 'site/public/home.html'

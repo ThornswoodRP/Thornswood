@@ -272,6 +272,25 @@ def github_open_findings(get=None):
     return out
 
 
+def github_labelled(label, state, get=None):
+    """Every issue (not pull request) with the label, open or closed (state),
+       by number."""
+    get = get or _github_get
+    out = {}
+    page = 1
+    while True:
+        url = ('%s/repos/%s/issues?state=%s&per_page=100&page=%d&labels=%s'
+               % (GITHUB_API, KNOWN_REPO, state, page, urllib.parse.quote(label)))
+        rows = get(url) or []
+        for row in rows:
+            if isinstance(row, dict) and 'pull_request' not in row:
+                out.setdefault(int(row['number']), row)
+        if len(rows) < 100:
+            break
+        page += 1
+    return out
+
+
 def github_closed_since(since, get=None):
     """Every issue (not pull request) that is closed and was updated at or
        after since, an ISO stamp, by number. A close and a new comment both

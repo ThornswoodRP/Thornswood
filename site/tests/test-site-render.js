@@ -271,11 +271,7 @@ pages.push(path.join(APP, 'data', 'help.md'));
 // way the bot writes it, with HTML typed into a comment on the board.
 const LISTS = {
   at: '2026-10-26T08:05:00Z',
-  known: [{ title: 'Doors stick', text: 'A door sticks shut. <img src=x onerror=alert(1)> Push it **twice**.', where: ['Main', 'Dev'] }],
-  roadmap: { lanes: [
-    { name: 'Being built now', rows: [{ title: 'Property you own', text: 'Claim it at the door. <script>alert(1)</script>' }] },
-    { name: 'Next', rows: [] }, { name: 'Later', rows: [] },
-    { name: 'Done', rows: [{ title: 'The emote wheel', text: 'On G.' }] }] }
+  known: [{ title: 'Doors stick', text: 'A door sticks shut. <img src=x onerror=alert(1)> Push it **twice**.', where: ['Main', 'Dev'] }]
 };
 const KNOWN_PAGE = require('../../tests/fixtures/known-page').knownPage(null, LISTS);
 // The browser's drawing passes HTML through and ours does not, so the page
@@ -450,12 +446,6 @@ const siteLog = function () { return read(path.join(work, 'site.log')) || ''; };
   await tick();
   yes('from a server too old to draw it, the words come as escaped text',
       oldRun.body.innerHTML === '<pre class="pre-wrap"># Rules &lt;b&gt;</pre>');
-  const roadRun = runRouter('/roadmap', false,
-    { '/api/roadmap': { sections: [{ name: 'Next', columns: [{ id: 'what', name: 'What' }], rows: [{ cells: { what: 'Doors <b>' } }] }], at: '26 Oct 2026, 8:05 AM UTC' } });
-  await tick();
-  yes('the roadmap draws its lanes under its one heading, and a row\'s words as text',
-      roadRun.body.innerHTML.indexOf('<h1>Roadmap</h1><section class="lane"><h2>Next</h2>') === 0 &&
-      roadRun.body.innerHTML.indexOf('Doors &lt;b&gt;') > 0);
 
   console.log('');
   console.log('THE SERVER');
@@ -510,15 +500,12 @@ const siteLog = function () { return read(path.join(work, 'site.log')) || ''; };
       front.text.indexOf('<div id="landing">') >= 0 &&
       front.text.indexOf('<div id="page" hidden><div class="pgw" id="pagebody"></div></div>') >= 0);
   const roadmap = await get(port, '/roadmap');
-  yes('the roadmap has useful initial HTML before the API responds',
-      roadmap.text.indexOf('<div class="pgw" id="pagebody"><h1>Roadmap</h1>') >= 0);
-  yes('and that HTML is the bot\'s roadmap, lanes in order, Done last, with when it was read',
-      /Being built now[\s\S]*Property you own[\s\S]*<h2>Done<\/h2>[\s\S]*The emote wheel/.test(roadmap.text) &&
-      roadmap.text.indexOf('<h2>Next</h2>') < 0 && roadmap.text.indexOf('26 Oct 2026, 8:05 AM UTC') >= 0);
-  yes('and what was typed into a comment on the board is text there',
-      roadmap.text.indexOf('<script>alert(1)</script>') < 0 && roadmap.text.indexOf('&lt;script&gt;alert(1)&lt;/script&gt;') >= 0);
-  yes('an async public page does not flash the home landing while it loads',
+  yes('the roadmap goes out with its words in it, and the home landing hidden',
+      roadmap.text.indexOf('<div class="pgw" id="pagebody"><h1>Roadmap</h1><section class="lane">') >= 0 &&
       roadmap.text.indexOf('<div id="landing" hidden>') >= 0);
+  const news = await get(port, '/news');
+  yes('an async public page does not flash the home landing while it loads',
+      news.text.indexOf('<div id="landing" hidden>') >= 0);
 
   let api = {};
   try { api = JSON.parse((await get(port, '/api/page/rules')).text); } catch (e) { }
@@ -530,20 +517,10 @@ const siteLog = function () { return read(path.join(work, 'site.log')) || ''; };
   yes('/api/page does not hand out lines.md, which is no page and holds the team\'s notes (#3656)',
       notes.status === 404 && notes.text.indexOf('Hints and lore lines') < 0);
 
-  let rm = {};
-  try { rm = JSON.parse((await get(port, '/api/roadmap')).text); } catch (e) { }
-  yes('/api/roadmap hands out the lanes as sections, with when they were read',
-      (rm.sections || []).map(function (x) { return x.name; }).join('|') === 'Being built now|Next|Later|Done' &&
-      rm.unread === false && rm.at === '26 Oct 2026, 8:05 AM UTC');
-  // A site the bot has not written for yet says so, rather than an empty roadmap.
+  // A site the bot has not written for yet says so.
   fs.unlinkSync(path.join(work, 'data', 'from-bot', 'lists.json'));
-  rm = {};
-  try { rm = JSON.parse((await get(port, '/api/roadmap')).text); } catch (e) { }
-  yes('with no lists.json, /api/roadmap says it was not read', rm.unread === true && (rm.sections || []).length === 0);
-  const unreadPage = await get(port, '/roadmap');
-  yes('and /roadmap says so in words', unreadPage.text.indexOf('could not be read from the issue board') >= 0);
   const unreadKnown = await get(port, '/known');
-  yes('and so does /known, with no list drawn', unreadKnown.text.indexOf('could not be read from the issue board') >= 0 &&
+  yes('with no lists.json, /known says it was not read, with no list drawn', unreadKnown.text.indexOf('could not be read from the issue board') >= 0 &&
       unreadKnown.text.indexOf('Broken right now') < 0);
 
   const js = await get(port, '/' + MARKED);

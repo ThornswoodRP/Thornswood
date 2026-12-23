@@ -15,10 +15,9 @@ import discord
 
 from bot_base import CONTEXT, DATA_DIR
 from bot_core import _int_env, _state_read, _state_write, client, log
-from bot_github import github_token, pass_failure
+from bot_github import github_labelled, github_token, pass_failure
 from bot_task_text import strip_footer
 from bot_post_rules import github_say
-from bot_roadmap import github_labelled
 from bot_notices import (NOTICE_KEEP, NOTICE_MAX_AGE, NOTICE_PER_HOUR,
                          STAFF_TAKE_BACK_LABEL, _github_get_cached, _github_time,
                          github_close, notice_sender, notices_this_hour)

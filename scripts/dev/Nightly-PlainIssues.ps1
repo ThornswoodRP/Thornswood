@@ -33,8 +33,7 @@
     - a Discord id (17 to 20 digits);
     - from the team (owner, member or collaborator), a body longer than the
       plain shape: more than 8 lines that are not blank. A comment whose
-      first line is "Test task:" or "Roadmap:" keeps its own shape and is
-      not measured. A stranger's report and a bot's text are not measured,
+      first line is "Test task:" keeps its own shape and is not measured. A stranger's report and a bot's text are not measured,
       and neither is a staff notice (an issue labelled "notice: staff",
       #5187): its body is the notice, up to 1800 characters. The body of a
       notice for everybody (labelled "notice: updates", "notice:
@@ -106,7 +105,7 @@ function Test-Plain {
         $t -match '(?i)\bclaude (thread|session)s?\b|\b(cloud|local) desk\b') { $broken += 'byline' }
     if ($t -match '(?i)\b[a-z]:\\+users\\+(?!(public|default)\b)(?!<)[a-z0-9._-]+') { $broken += 'personal path' }
     if ($t -match '(?<![\d.])\d{17,20}(?![\d.])') { $broken += 'Discord id' }
-    if ($Team -and $t -notmatch '^\s*(Test task:|Roadmap:)') {
+    if ($Team -and $t -notmatch '^\s*Test task:') {
         $lines = @($t -split "`r?`n" | Where-Object { $_.Trim() }).Count
         if ($lines -gt $MaxLines) { $broken += ('longer than the plain shape (' + $lines + ' lines)') }
     }

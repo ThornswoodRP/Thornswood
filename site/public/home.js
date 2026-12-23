@@ -64,7 +64,7 @@ Array.prototype.forEach.call(nav.querySelectorAll('a'), function(a){ a.onclick =
   to a file rather than a deploy.
 */
 var PAGES = { '/world':1, '/rules':1, '/join':1, '/credits':1,
-              '/classes':1, '/known':1, '/help':1,
+              '/classes':1, '/known':1, '/help':1, '/roadmap':1,
               '/privacy':1, '/terms':1, '/cookies':1 };
 var here = location.pathname.replace(/\/+$/, '').toLowerCase() || '/';
 // The pages the site gates itself, sending the age gate or the page by the
@@ -258,7 +258,7 @@ function keepUp(url, first, draw) {
 }
 
 /* A page the server sent with its content keeps it (#4446). The server
-   writes /news, /roadmap and /gallery into #pagebody (publicPageBody in
+   writes /news and /gallery into #pagebody (publicPageBody in
    site/lib/public.js), and this script still asks the API on those pages to
    draw them again. That ask used to end, on a dropped connection, a timeout
    or the request limit, in show() putting "Could not load it." over the
@@ -396,11 +396,6 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
       jumpToHash();
     })
     .catch(function () { show('<h1>Not here</h1><p>That page does not exist yet.</p>'); });
-} else if (here === '/roadmap') {
-  request('/api/roadmap').then(function (r) { return r.json(); }).then(function (b) {
-    drawRoadmap(b);
-    keepUp('/api/roadmap', b, drawRoadmap);
-  }).catch(function () { pageFailed('Roadmap'); });
 } else if (here === '/news') {
   request('/api/releases').then(function (r) { return r.json(); }).then(function (d) {
     drawNews(d);
@@ -1040,35 +1035,6 @@ function statusUnknown() {
     var chip = document.getElementById(id);
     if (chip) chip.hidden = true;
   });
-}
-function drawRoadmap(b) {
-  var out = '<h1>Roadmap</h1>', any = false;
-  // Every section is drawn, in its order, none filtered by name (#2560: a
-  // Done filter here once kept finished work off the page). Which lanes
-  // there are is the bot's to say, and since 26 Oct it writes no Done.
-  // roadmapBody in site/lib/written.js writes the same page.
-  (b.sections || []).forEach(function (sec) {
-    var cols = sec.columns || [], rows = sec.rows || [];
-    if (!rows.length) return;
-    any = true;
-    out += '<section class="lane"><h2>' + esc(sec.name) + '</h2><div class="rows">';
-    rows.forEach(function (r) {
-      var c = r.cells || {};
-      var title = cols[0] ? (c[cols[0].id] || '') : '';
-      var rest = cols.slice(1).map(function (col) { return c[col.id]; })
-                     .filter(Boolean).join(' \u00b7 ');
-      out += '<div class="r"><b>' + esc(title) + '</b>' +
-             (rest ? '<span>' + esc(rest) + '</span>' : '') + '</div>';
-    });
-    out += '</div></section>';
-  });
-  // Built from the issue board by the bot (#3140): a roadmap it could not
-  // read is said, never drawn as an empty one, and an empty one is said in
-  // the server's words, so the page says the same however it was drawn (#4446).
-  if (b.unread) out += '<p>The roadmap could not be read from the issue board just now. Try again in a few minutes.</p>';
-  else if (!any) out += '<p>No upcoming work is listed here yet. See <a href="/known">known issues</a> for current limits.</p>';
-  if (b.at) out += '<p class="faint">Read from the issue board ' + esc(b.at) + '.</p>';
-  show(out);
 }
 /* A release's day as people say it, "16 Dec 2026", or "16 Dec" on the front
    page. The date comes as "12-16-2026 1:05 PM" (news.js); anything else is

@@ -224,10 +224,16 @@ site only when one of them changed, and `-Site` also sends the public pages. A
 plain deploy never overwrites a
 document somebody has typed into on the site; `-Docs` and
 `-SeedDocs` do, after a `.bak` of each. The
-public Known Issues page (`/known`) and the roadmap (`/roadmap`) are not
-boards: the bot writes both from the issue board into `data\from-bot\lists.json`,
-which the site makes and reads (#3140; bot/README.md, "The site's known
-issues and roadmap"). `-Password` asks for the new member
+public Known Issues page (`/known`) is not a board: the bot writes it from
+the issue board into `data\from-bot\lists.json`, which the site makes and
+reads (#3140; bot/README.md, "The site's known issues"). The roadmap
+(`/roadmap`) is the team's own list (#10150): what is worked on now and what
+comes later, in the order it is planned. It is written in
+`data\site\roadmap.md`, a numbered list under each heading with the name in
+bold and any words about it after it, and an admin changes it at once on the
+hub's Roadmap page, which keeps its list in `data\roadmap.json`. The page
+shows whichever was changed last (`lib\roadmap.js`), so a change to the file
+starts from the list on the page, `md` in `/api/page/roadmap`. `-Password` asks for the new member
 password without showing it, never typed on the command line, where the
 shell's history would keep it. `-Password` reads the `config.json`
 on the VPS, changes the member password in it and keeps every other setting.

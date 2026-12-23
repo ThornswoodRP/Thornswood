@@ -331,7 +331,7 @@ tr.more td{background:rgba(0,0,0,.2);padding:14px 16px}
 .char{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .char > .past{flex-basis:100%}
 .queue{display:flex;flex-direction:column;gap:8px}
-#galgrid,#linkedlist,#sessionlist{display:flex;flex-direction:column;gap:16px}
+#galgrid,#linkedlist,#sessionlist,#rmlist{display:flex;flex-direction:column;gap:16px}
 .q{display:grid;grid-template-columns:170px minmax(0,1fr) auto;gap:14px;align-items:center;
   border:1px solid var(--line2);padding:10px;background:var(--card)}
 .q .mid{display:flex;flex-direction:column;gap:5px;overflow-wrap:anywhere}

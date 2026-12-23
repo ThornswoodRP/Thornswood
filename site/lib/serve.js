@@ -17,14 +17,15 @@ const { FILES, PUBLIC, ROOT, UP } = require('./base');
 const { andList, cfg, forMode, notAcceptedYet } = require('./config');
 const { AGE_PAGES, BLURB, DOCS, escAttr, fillCreditsCommits, fillCreditsSupporters, fillLoreLine,
   fillPage, LEVEL, MD_PAGES, pageMarkdown, PUBLIC_EDGE_SECONDS,
-  PUBLIC_PAGES, readLines, roadmapBoard, supporterRoles } = require('./pages');
+  PUBLIC_PAGES, readLines, supporterRoles } = require('./pages');
 const { assetLocation, feedFile, feedSettings, feedView, nativePublished, nativeTag, newestSetup, releaseAsset, releaseCopy,
   releaseList, setupChannel } = require('./feed');
 const { creditsFacts, findPageVersion, pageBodyHtml, PAGES, pageSha256, PUBLIC_ORIGIN,
   publicAssetBody, publicAssetVersion, publicDiscovery, publicPageBody } = require('./public');
 const { gameStatus, mostOnlineFallback, seatsFull, worldFull } = require('./game');
 const { docVersion, INBOX, PRAYERS, jsonFile, noteRules, putJson, readDoc,
-  readLists, RESULTS, RULES_OK, writeDoc } = require('./store');
+  RESULTS, RULES_OK, writeDoc } = require('./store');
+const { checkRoadmap, roadmapNow, roadmapVersion, saveRoadmap } = require('./roadmap');
 const { NEWS } = require('./news');
 const newsPictures = require('../public/news-pictures');
 const { galleryPage, loginBackoff, loginBackoffBump, loginKey, loginNote,
@@ -371,7 +372,7 @@ async function handle(req, res) {
       'text/plain; charset=utf-8');
   }
 
-  if (req.method === 'GET' && (/^\/api\/(?:public(?:\/status)?|downloads|gallery|releases|roadmap|launcher\/releases)$/.test(route) ||
+  if (req.method === 'GET' && (/^\/api\/(?:public(?:\/status)?|downloads|gallery|releases|launcher\/releases)$/.test(route) ||
       /^\/api\/page\/[a-z-]+$/.test(route) || /^\/release\//.test(route))) {
     const retry = publicApiWait(req, Date.now());
     if (retry) return send(res, 429, JSON.stringify({error:'Too many requests. Try again shortly.'}),
@@ -1511,11 +1512,6 @@ async function handle(req, res) {
                     String(o.discordId || '').replace(/[^0-9]/g, '').slice(0, 20));
     }
     return sendJson(res, 200, { ok: true });
-  }
-
-  if (route === '/api/roadmap' && req.method === 'GET') {
-    // Built from the issue board by the bot (#3140).
-    return sendJson(res, 200, roadmapBoard(readLists()));
   }
 
   if (route === '/api/releases' && req.method === 'GET') {
@@ -4321,10 +4317,32 @@ async function handle(req, res) {
       return sendJson(res, 200, { ok: true, was: docVersion(text) });
     }
 
+    /* The hub's Roadmap page (#10150): the list /roadmap shows, and a save of
+       the whole of it, which is on the page at once. Admins, as Patrick
+       answered. Only over the list the page was opened on, as a document is
+       saved (#4418). */
+    if (p === '/api/roadmap' && (req.method === 'GET' || req.method === 'PUT')) {
+      const have = roadmapNow();
+      if (!have) return sendJson(res, 500, { error: 'the roadmap could not be read' });
+      const was = roadmapVersion(have);
+      if (req.method === 'GET') return sendJson(res, 200, { was, list: have });
+      let o;
+      try { o = await bodyObject(req, 65536); }
+      catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
+      if (String(o.was || '') !== was) {
+        return sendJson(res, 409, { ok: false, error: 'changed', was, list: have,
+          message: 'Somebody changed the roadmap after you opened it, so yours was not saved.' });
+      }
+      const next = checkRoadmap(o.list);
+      if (next.why) return sendJson(res, 400, { ok: false, message: next.why });
+      if (!saveRoadmap(next.list, Date.now())) return sendJson(res, 500, { ok: false, message: 'The site could not save the roadmap.' });
+      modLog({ did: 'docsave', byId: w.id, byName: w.name || w.id, whoName: 'roadmap' });
+      return sendJson(res, 200, { ok: true, was: roadmapVersion(next.list), list: next.list });
+    }
+
     /* The hub's board save (a PUT per board, #2188) was here. It went
        with the board editor in #4359: nothing on the hub edits a board, and
-       the known issues and the roadmap are written from the issue board
-       (#3140). */
+       the known issues are written from the issue board (#3140). */
 
     /* Everything from one session, for the View more button on /sessions.
        Admins only, like everything below the line above.
