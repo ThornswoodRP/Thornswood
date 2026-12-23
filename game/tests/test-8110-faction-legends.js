@@ -123,8 +123,9 @@ if (LEGENDS) {
   const lore = JSON.parse(fs.readFileSync(path.join(priv, 'data', 'lore-timeline.json'), 'utf8'));
   yes('A: and so does the lore timeline', lore.entries[lore.entries.length - 1].line === 'Volkihar Ruins, in Haafingar, was cleared by a party of 3 of the Dawnguard, who took it as their base.');
   yes('A: everybody hears it', w.said.filter(s => /^Word spreads: Volkihar Ruins, in Haafingar, was cleared by a party of 3 of the Dawnguard, who took it as their base\./.test(s.line)).length === 3);
+  // The rooms as the table writes them, so a room no door's table names keeps its own form (#9587).
   yes('A: its rooms go to the faction, held by its Leader\'s character as its book says',
-    w.grants.length === 1 && w.grants[0].faction === 'Dawnguard' && w.grants[0].pid === 77 && JSON.stringify(w.grants[0].rooms) === JSON.stringify([RUINS]));
+    w.grants.length === 1 && w.grants[0].faction === 'Dawnguard' && w.grants[0].pid === 77 && JSON.stringify(w.grants[0].rooms) === JSON.stringify(['285a:Dawnguard.esm']));
   yes('A: its standing says whose it is', L.standing('Volkihar Ruins').state === 'cleared' && L.standing('Volkihar Ruins').faction === 'Dawnguard');
   const w2 = box(priv, { factions: {}, books: [] });
   const L2 = w2.load();

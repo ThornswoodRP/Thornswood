@@ -1371,20 +1371,93 @@ const STAFF_DATA = {
     },
     {
       "name": "Dustman's Cairn",
-      "hold": "the Reach",
+      "hold": "Whiterun",
       "location": "19173:Skyrim.esm",
       "tiers": [
+        1,
+        2,
+        3,
         5
       ],
+      "design": "The designer's hold list, #9582",
       "cells": [
         "1528c:Skyrim.esm",
         "2a03a:Skyrim.esm"
       ],
+      "waysIn": {
+        "f5b80:Skyrim.esm": {
+          "room": "1528c:Skyrim.esm",
+          "pos": [
+            320.0,
+            -2816.0,
+            127.35501098632812
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "258000",
+          "cells": {
+            "1528c:Skyrim.esm": "258000:Thornswood-Content.esp",
+            "2a03a:Skyrim.esm": "258001:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "25c000",
+          "cells": {
+            "1528c:Skyrim.esm": "25c000:Thornswood-Content.esp",
+            "2a03a:Skyrim.esm": "25c001:Thornswood-Content.esp"
+          }
+        },
+        "5": {
+          "first": "328000",
+          "cells": {
+            "1528c:Skyrim.esm": "328000:Thornswood-Content.esp",
+            "2a03a:Skyrim.esm": "328001:Thornswood-Content.esp"
+          }
+        }
+      },
+      "enemies": {
+        "1": [
+          "skeever",
+          "skeleton"
+        ],
+        "2": [
+          "draugr",
+          "skeleton"
+        ],
+        "3": [
+          "draugr",
+          "spider"
+        ],
+        "5": [
+          "draugr",
+          "silverhand"
+        ]
+      },
+      "bosses": {
+        "2": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        },
+        "3": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm",
+          "species": "draugr"
+        }
+      },
       "factions": [
         "Companions",
         "Silver Hand"
-      ],
-      "copies": {}
+      ]
     },
     {
       "name": "Morvunskar",
@@ -32615,7 +32688,12 @@ module.exports = {
         row.upkeep = { until: Number(c.upkeep.until) };
       }
       // A faction's base (#8110): the faction that holds it. See A FACTION'S BASE.
-      if (typeof c.faction === 'string' && /^[^\n]{1,96}$/.test(c.faction)) { row.faction = c.faction; }
+      if (typeof c.faction === 'string' && /^[^\n]{1,96}$/.test(c.faction)) {
+        row.faction = c.faction;
+        // A base in a tier copy has no door to keep its lock on, so the
+        // register keeps it (A FACTION'S BASE IN A TIER COPY, #9587).
+        if (c.locked === true) { row.locked = true; }
+      }
       // Days staff added (Add days on the Claims page): it cannot lapse before then.
       if (Number.isSafeInteger(c.stays) && c.stays > 0) { row.stays = c.stays; }
 
@@ -33589,7 +33667,56 @@ module.exports = {
       }
     }
     var low = String(room || '').toLowerCase();
-    return Object.prototype.hasOwnProperty.call(buildingByLower, low) ? buildingByLower[low] : '';
+    if (Object.prototype.hasOwnProperty.call(buildingByLower, low)) { return buildingByLower[low]; }
+    // A room of a base in a tier copy, which no door leads into, so no
+    // building's name is read out of it: the Legend's own table names it (#9587).
+    var place = factionLegendOf(low);
+    if (!place) { return ''; }
+    var rooms = g.__thornswoodLegends.roomsOf(place);
+    for (var i = 0; i < rooms.length; i++) {
+      if (String(rooms[i]).toLowerCase() === low) { return String(rooms[i]); }
+    }
+    return '';
+  }
+
+  /*
+    A FACTION'S BASE IN A TIER COPY (#9587). Patrick, 23 Dec 2026, "Both" on
+    the page: a dungeon the designer gives tiers that is also a faction's
+    Legend keeps the designer's tiers, open to everybody, and the Legend is
+    its tier 5 copy (Dustman's Cairn). Whichever faction clears it takes that
+    copy as its base. Everybody goes in at the place's one door and picks a
+    tier there, so the door is the public dungeon's and stays unlocked for
+    the lower tiers, and the copy has no door of its own.
+      - The lock key at the place's door acts on the base behind it
+        (keyBuilding): a Leader claims it there once nobody holds it, and its
+        people lock and unlock it there.
+      - Its lock is the register's, on each of its rooms' claims, since there
+        is no door for the server to keep it on (buildingLocked,
+        lockBuilding). The door panel asks it before tier 5 lets anybody in
+        (dungeon-entry.ts): while it is locked, only who may pass a locked
+        base's door goes in (mayPass). There is no door lock to pick.
+  */
+  function isCopyBase(building) {
+    return !!building && !!factionLegendOf(building) && !doorsOf(building).length;
+  }
+  /* The building the lock key acts on at a door of this one: the base behind a public dungeon's door (#9587), or itself. */
+  function keyBuilding(building) {
+    if (!building || !isPublicDungeon(building)) { return building; }
+    var L = g.__thornswoodLegends;
+    var place = (L && typeof L.baseBehind === 'function') ? L.baseBehind(building) : '';
+    var rooms = place ? L.roomsOf(place) : [];
+    var b = rooms.length ? buildingKey(rooms[0]) : '';
+    return b || building;
+  }
+  /* The rooms of the base this room is part of, as the register keys them. */
+  function copyBaseRooms(building) {
+    var L = g.__thornswoodLegends;
+    var rooms = L.roomsOf(factionLegendOf(building)), out = [];
+    for (var i = 0; i < rooms.length; i++) {
+      var b = buildingKey(rooms[i]);
+      if (b && out.indexOf(b) < 0) { out.push(b); }
+    }
+    return out;
   }
   /*
     Every room of the place that is a building becomes the faction's, held
@@ -33659,8 +33786,10 @@ module.exports = {
 
   /** The name it shipped with, which its keys, mold and deed carry: they are matched by it, so a rename leaves them working. */
   function shippedName(building) {
-    return Object.prototype.hasOwnProperty.call(BUILDING_NAME, building)
-      ? BUILDING_NAME[building] : building;
+    if (Object.prototype.hasOwnProperty.call(BUILDING_NAME, building)) { return BUILDING_NAME[building]; }
+    // A room of a base in a tier copy is called by its Legend (#9587).
+    var legend = factionLegendOf(building);
+    return legend || building;
   }
 
   /** The building a door belongs to, or null when it is not a door we know. */
@@ -33926,6 +34055,8 @@ module.exports = {
     try { mine = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { mine = 0; }
     push(actorId, mine);
 
+    // At a public dungeon's door, the base behind it (#9587): its people opening the door keep it.
+    building = keyBuilding(building);
     var held = holderOf(building);
     try { mine = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { mine = 0; }
 
@@ -34154,20 +34285,22 @@ module.exports = {
       line.left = DOOR_MEMORY_MS - since;
       // By plugin (#6245): the owner's script finds each in its own game.
       line.d.push(cellDoor);
-    } else if (building && !isPublicDungeon(building)) {
-      var held = holderOf(building);
+    } else if (building && !isPublicDungeon(keyBuilding(building))) {
+      // At a public dungeon's door, the base behind it (#9587); the doors under the line stay the ones here.
+      var keyed = keyBuilding(building);
+      var held = holderOf(keyed);
       if (!held) {
-        var legendPlace = factionLegendOf(building);
+        var legendPlace = factionLegendOf(keyed);
         var mayClaim = legendPlace ? factionClaimable(legendPlace, profileId)
-          : (isStewardsClaim(building) ? canClaimStewardsClaim(profileId, building) : !ownClaimOf(profileId));
+          : (isStewardsClaim(keyed) ? canClaimStewardsClaim(profileId, keyed) : !ownClaimOf(profileId));
         if (mayClaim) line.x = 'claim';
-      } else if (waysIn(building).length) {
+      } else if (waysIn(keyed).length || isCopyBase(keyed)) {
         // A building whose every door is a way through has no lock to offer.
-        var shut = buildingLocked(building);
-        if (mayTurn(actorId, profileId, building, !shut)) { line.x = shut ? 'unlock' : 'lock'; }
+        var shut = buildingLocked(keyed);
+        if (mayTurn(actorId, profileId, keyed, !shut)) { line.x = shut ? 'unlock' : 'lock'; }
       }
       if (line.x) {
-        line.n = nameOf(building);
+        line.n = nameOf(keyed);
         line.left = DOOR_MEMORY_MS - since;
         var doors = doorsOf(building);
         for (var i = 0; i < doors.length; i++) {
@@ -34269,7 +34402,7 @@ module.exports = {
   }
 
   function claim(actorId, profileId, toProfile) {
-    var building = here(actorId);
+    var building = keyBuilding(here(actorId));
     if (!building) {
       toProfile(profileId, 'Open the door of the building you mean first. That is how ' +
                            'the server knows which one it is.');
@@ -34629,6 +34762,13 @@ module.exports = {
 
   /* Whether a building is locked: any of its ways in the server keeps locked. */
   function buildingLocked(building) {
+    if (isCopyBase(building)) {
+      var rooms = copyBaseRooms(building);
+      for (var r = 0; r < rooms.length; r++) {
+        if (Object.prototype.hasOwnProperty.call(claims, rooms[r]) && claims[rooms[r]].locked === true) { return true; }
+      }
+      return false;
+    }
     var doors = waysIn(building);
     for (var i = 0; i < doors.length; i++) {
       if (lockedNow(doors[i])) { return true; }
@@ -34642,12 +34782,34 @@ module.exports = {
     nobody inside is shut in.
   */
   function lockBuilding(building, on) {
+    if (isCopyBase(building)) { return lockCopyBase(building, on); }
     var doors = waysIn(building), ok = true;
     if (on && !latchWaysOut(building)) { return false; }
     for (var i = 0; i < doors.length; i++) {
       if (!turnLock(doors[i], on)) { ok = false; }
     }
     return ok;
+  }
+
+  /*
+    The register's lock on every held room of a base in a tier copy (#9587).
+    Answers whether it was saved; a save that failed leaves each as it was.
+  */
+  function lockCopyBase(building, on) {
+    var rooms = copyBaseRooms(building), was = {}, changed = false;
+    for (var i = 0; i < rooms.length; i++) {
+      if (!Object.prototype.hasOwnProperty.call(claims, rooms[i])) { continue; }
+      was[rooms[i]] = claims[rooms[i]].locked === true;
+      if (was[rooms[i]] === !!on) { continue; }
+      if (on) { claims[rooms[i]].locked = true; } else { delete claims[rooms[i]].locked; }
+      changed = true;
+    }
+    if (!changed || save()) { return true; }
+    for (var k in was) {
+      if (!Object.prototype.hasOwnProperty.call(was, k)) { continue; }
+      if (was[k]) { claims[k].locked = true; } else { delete claims[k].locked; }
+    }
+    return false;
   }
 
   /*
@@ -35135,7 +35297,7 @@ module.exports = {
     goes out through its latch and leaves it locked (HOW A LOCK WORKS HERE).
   */
   function setLock(actorId, profileId, toProfile, on) {
-    var building = here(actorId);
+    var building = keyBuilding(here(actorId));
     if (!building) {
       toProfile(profileId, 'Open the door of the building you mean first.');
       return true;
@@ -35152,7 +35314,7 @@ module.exports = {
       return true;
     }
     // Every door of it a way through (WAY_OUT): it has no lock to turn.
-    if (!waysIn(building).length) {
+    if (!waysIn(building).length && !isCopyBase(building)) {
       toProfile(profileId, nameOf(building) + ' has no door of its own to lock: every door of it is a way through.');
       return true;
     }
@@ -44441,7 +44603,7 @@ module.exports = {
     doorLine: doorLine, DOOR_LINE_PROPERTY: DOOR_LINE_PROPERTY,
     holderOf: holderOf, buildingOf: buildingOf, nameOf: nameOf, giveDeed: giveDeed,
     // A faction's base (#8110). See A FACTION'S BASE.
-    grantFaction: grantFaction, factionMember: factionMember,
+    grantFaction: grantFaction, factionMember: factionMember, isCopyBase: isCopyBase,
     setLock: setLock, mold: mold, cutKey: cutKey, mayPass: mayPass, mayLock: mayLock,
     holdsKey: holdsKey, holdsMold: holdsMold, holdsDeed: holdsDeed, pageRow: pageRow, spotOf: spotOf,
     // The live mold (#4837). See A MOLD CUTS KEYS ONLY FOR THE CLAIM IT WAS PRESSED FOR.
@@ -49371,6 +49533,27 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
   }
 
   /*
+    A FACTION'S BASE IN A TIER COPY (#9587, property.ts): the base has no
+    door of its own, so its lock is asked here, before tier 5 lets anybody
+    in. True when the base is locked and this person may not pass it.
+  */
+  function baseShut(name, actorId) {
+    var L = g.__thornswoodLegends, P = g.__thornswoodProperty;
+    if (!name || !L || !L.roomsOf || !P || !P.isCopyBase || !P.mayPass) return false;
+    var room = L.roomsOf(name)[0];
+    if (!room || !P.isCopyBase(room) || !P.buildingLocked(room)) return false;
+    var pid = 0;
+    try { pid = actorId ? Number(mp.get(actorId, 'profileId')) || 0 : 0; } catch (e) { pid = 0; }
+    return !P.mayPass(actorId, pid, room);
+  }
+  function baseShutLine(name) {
+    var L = g.__thornswoodLegends;
+    var faction = L && L.standing ? L.standing(name).faction : '';
+    return 'Its tier 5 is locked: it is the base of ' + (faction ? factionWords(faction) : 'a faction') +
+      ', and only its people, or somebody with its key or deed, go in.';
+  }
+
+  /*
     The tiers this door offers, the lowest first: a built dungeon's own
     (#9179, its run picks the tier), else a table place's, each a copy
     (#8101), else the one tier of its cell.
@@ -49425,7 +49608,16 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       canPick: !member, canReady: member && !rule.follow,
       canEnter: !(tier===1&&engine&&l&&l.canEnterManaged&&!l.canEnterManaged(actorId,cell,engine.runId)) && !coolingDown(engine, tier) && (!member || !!rule.follow)
     };
-    if (tier === TOP_TIER && !engine) standingOn(out, legendOf(found ? String(found.place.name) : legendName(cell), actorId));
+    if (tier === TOP_TIER && !engine) {
+      var legendHere = found ? String(found.place.name) : legendName(cell);
+      standingOn(out, legendOf(legendHere, actorId));
+      if (baseShut(legendHere, actorId)) {
+        out.enemies = baseShutLine(legendHere);
+        out.chests = '';
+        out.canEnter = false;
+        out.status = 'This base is locked';
+      }
+    }
     return out;
   }
 
@@ -49581,6 +49773,7 @@ mp['onPapyrusEvent:OnDestructionStageChanged'] = guard('onPapyrusEvent:OnDestruc
       if (legend.state === 'open' && legend.factions && legend.factions.length && !legend.member) {
         return { line: factionOnly(legend.factions), close: true };
       }
+      if (baseShut(sealedName(ask), actorId)) return { line: baseShutLine(sealedName(ask)), close: true };
     }
     if (found && (!at.engine || at.engine.copies) && tier !== Number(found.place.tiers[0])) return enterCopy(actorId, ask, tier);
     entering = { actor: actorId, door: ask.door };
@@ -53024,6 +53217,13 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   var PLACES = {};
   var ROOM_PLACE = {};
   var LINE = [];
+  /*
+    A faction's Legend that is a tier copy (#9587): its lower tiers are the
+    place's own rooms, open to everybody, and the base is its tier 5 copy,
+    which no door of its own leads into. Room of the lower tiers -> the place,
+    so the property block finds the base behind the one door (baseBehind).
+  */
+  var BEHIND = {};
   (function () {
     var loot = g.__thornswoodDungeonLoot;
     var places = (loot && Array.isArray(loot.TIER_PLACES)) ? loot.TIER_PLACES : [];
@@ -53050,10 +53250,14 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
         if (typeof fs0[f] === 'string' && /^[^\n]{1,96}$/.test(fs0[f]) && row.factions.indexOf(fs0[f]) < 0) { row.factions.push(fs0[f]); }
       }
       LINE.push(p.name);
+      // Each room by its lower-cased form, to the form the table writes it in.
       for (var r = 0; r < rooms.length; r++) {
         var key = String(rooms[r]).toLowerCase();
-        row.rooms[key] = true;
+        row.rooms[key] = String(rooms[r]);
         ROOM_PLACE[key] = p.name;
+      }
+      if (row.factions.length && copy && Array.isArray(p.cells)) {
+        for (var b = 0; b < p.cells.length; b++) { BEHIND[String(p.cells[b]).toLowerCase()] = p.name; }
       }
     }
   })();
@@ -53512,7 +53716,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
   */
   function takeBase(place, faction, pid) {
     var P = g.__thornswoodProperty;
-    var rooms = Object.keys(PLACES[place].rooms);
+    var rooms = roomsOf(place);
     var done = (P && typeof P.grantFaction === 'function' && pid) ? P.grantFaction(rooms, faction, pid) : 0;
     if (done) { llog(place, 'is now the base of', faction + ',', done, 'room(s) held by profile', pid); }
     else { llog(place, 'could not be handed to', faction, '(profile ' + pid + '); its Leader may claim it at the door'); }
@@ -53521,6 +53725,17 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
 
   // ------------------------------------------- what the rest of the world asks --
   function placeOfRoom(room) { return ROOM_PLACE[String(room || '').toLowerCase()] || ''; }
+  /* The place's tier 5 rooms, as the table writes them. */
+  function roomsOf(place) {
+    if (!PLACES[place]) { return []; }
+    var out = [];
+    for (var k in PLACES[place].rooms) {
+      if (Object.prototype.hasOwnProperty.call(PLACES[place].rooms, k)) { out.push(PLACES[place].rooms[k]); }
+    }
+    return out;
+  }
+  /* The faction's Legend whose lower tiers this room is (a tier copy, #9587), or ''. */
+  function baseBehind(room) { return BEHIND[String(room || '').toLowerCase()] || ''; }
 
   /*
     Where a tier 5 place stands, for its door: 'open', 'waiting' or
@@ -53584,7 +53799,7 @@ const DUNGEON_COPY_REFS = table('DUNGEON_COPY_REFS');
       return place && PLACES[place].factions.length ? place : '';
     },
     placeFactions: function (place) { return PLACES[place] ? PLACES[place].factions.slice() : []; },
-    roomsOf: function (place) { return PLACES[place] ? Object.keys(PLACES[place].rooms) : []; },
+    roomsOf: roomsOf, baseBehind: baseBehind,
     isOpen: isOpen, gameDate: gameDate, entryLine: entryLine, LEGEND_OPEN: LEGEND_OPEN,
     LEGEND_PROPERTY: LEGEND_PROPERTY, RENOWN_PER_LEGEND: RENOWN_PER_LEGEND
   };
