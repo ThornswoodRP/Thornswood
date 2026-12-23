@@ -29,7 +29,10 @@
        tanning rack and the skyforge.
 
   A race's own rows and a roll's rows open a bench only for that race or
-  roll, so they are left out of B. Read only.
+  roll, so they are left out of B. So are the crafting stations for a home
+  (#9255), which a master of any trade makes at the forge with a Smith there:
+  the pages say that in words beside the table, and C holds them to it.
+  Read only.
 */
 const fs = require('fs');
 const path = require('path');
@@ -68,6 +71,10 @@ const kept = /const KEPT_SMELT = (\{[\s\S]*?\n\});/.exec(read('game/gamemode/cra
 const KEPT = kept ? JSON.parse(kept[1].replace(/,\s*\}$/, '}')) : {};
 yes('B  BENCH_ACCESS and RECIPES_BY_ID load', !!ACCESS && !!RBI);
 
+// The furniture category made at the forge by a master of the station's trade.
+const STATIONS = 'Crafting stations';
+yes('B  the crafting stations are the furniture a Smith has to be there for',
+  JSON.parse(read('game/data/furniture.json')).categories[STATIONS].smith === true);
 function openers(bench) {
   const out = {};
   function give(half, rank) {
@@ -80,7 +87,7 @@ function openers(bench) {
   if (Array.isArray(bench.rows) && bench.rows.length) {
     bench.rows.forEach(function (d) {
       const row = Object.prototype.hasOwnProperty.call(RBI, d) ? RBI[d] : (Object.prototype.hasOwnProperty.call(KEPT, d) ? KEPT[d] : null);
-      if (!row || row.nobody || row.race || row.roll) { return; }
+      if (!row || row.nobody || row.race || row.roll || row.family === STATIONS) { return; }
       give(row.half, row.rank);
     });
   } else {
@@ -165,19 +172,21 @@ yes('C  the smith page says the skyforge opens for a Platewright at advanced',
   !/for Edgewright, Platewright, or Woodwright, at advanced/.test(smith));
 
 const haber = P('tailor/haberdasher.md');
-yes('C  the smith page says the forge opens for a Smith and nobody else',
-  /The forge opens for a Smith from novice, either half, and for nobody else: no Tailor or Woodwright row is made there\./.test(smith) &&
+yes('C  the smith page says the forge opens for a Smith, and for a master making a station of their trade',
+  /The forge opens for a Smith from novice, either half, and for nobody else but a master making a crafting station of their own trade, with you there/.test(smith) &&
   !/for the Tailors and the Woodwright who have rows there/.test(smith));
-yes('C  the tailor page says the forge does not open for a Tailor',
-  /forge does not open for a Tailor: no tailor row is made there\./.test(tailor) && !/forge opens for a Tailor too/.test(tailor) &&
+yes('C  and the professions page says so under its table',
+  /The forge also opens for a master of any trade, to make the crafting stations of that trade for a home, with a Smith there\./.test(flat(page)));
+yes('C  the tailor page says the forge opens for a master Liverywright alone, for a loom or a rack',
+  /forge opens for a master Liverywright alone, to make a loom or a tanning rack for a home with a Smith there/.test(tailor) && /no other tailor row is made there/.test(tailor) && !/forge opens for a Tailor too/.test(tailor) &&
   /a master line in the loom's table does not keep a novice out of the loom/.test(tailor));
 yes('C  the Haberdasher page says the riekling clothes are made at the loom',
   /riekling Haberdasher makes them, at the loom like the Riekling Fur Cloak\./.test(haber) && !/at the forge like the Riekling/.test(haber));
 if (ACCESS && RBI) {
   const forge = byName('CraftingSmithingForge'), loom = byName('MCE_CraftingLoom');
-  const halvesAt = (bench) => new Set((bench && bench.rows || []).map((d) => RBI[d]).filter((r) => r && !r.nobody).map((r) => String(r.half).toLowerCase()));
+  const halvesAt = (bench) => new Set((bench && bench.rows || []).map((d) => RBI[d]).filter((r) => r && !r.nobody && r.family !== STATIONS).map((r) => String(r.half).toLowerCase()));
   const atForge = halvesAt(forge);
-  yes('C  every row the forge makes is a Platewright or Edgewright row (' + Array.from(atForge).sort().join(', ') + ')',
+  yes('C  every row the forge makes but a station is a Platewright or Edgewright row (' + Array.from(atForge).sort().join(', ') + ')',
     atForge.size > 0 && Array.from(atForge).every((h) => h === 'platewright' || h === 'edgewright'));
   const loomNames = new Set((loom && loom.rows || []).map((d) => RBI[d]).filter((r) => r && !r.nobody).map((r) => r.name));
   yes('C  the Riekling Fur Cloak, Belted Tunic and Footwraps are loom rows',

@@ -118,7 +118,7 @@ case, not a letter a person wrote.
 | A sabre cat | You kill a sabre cat in the place they name. | 40 | 6 hours | Eastmarch Tailor |
 | The camp | You kill three different bandits in the camp they name. | 45 | 6 hours | Whiterun Smith |
 | A bear | You kill a bear in the place they name. | 50 | 8 hours | Rift Tailor |
-| The barrow | You kill a draugr in the barrow they name. | 60 | 10 hours | Falkreath Smith |
+| The barrow | You kill a skeleton in the barrow they name. | 60 | 10 hours | Falkreath Smith |
 | A giant | You kill a giant in this hold. | 100 | 18 hours | Whiterun Smith |
 
 A retrieval is one item. It is not a craft, not food, not ore, and

@@ -43,14 +43,16 @@ const SEASONED = (GROUPS && GROUPS.season && GROUPS.season.dishes) || {};
 const count = {};
 if (GROUPS) { for (const d in GROUPS.items) { if (!FINE_IDS.has(d) && !SEASONED[d]) { count[GROUPS.items[d]] = (count[GROUPS.items[d]] || 0) + 1; } } }
 yes('every fine dish is in its plain dish\'s group (#2906), the four festival feasts\' too (#3152)',
-  FINE_IDS.size === Object.keys(FINE).length && Object.keys(FINE).filter(function (d) { return !SEASONED[d]; }).length === 67 &&
+  FINE_IDS.size === Object.keys(FINE).length && Object.keys(FINE).filter(function (d) { return !SEASONED[d]; }).length === 82 &&
   Object.keys(FINE).every(function (plain) { return !!GROUPS.items[plain] && GROUPS.items[FINE[plain]] === GROUPS.items[plain]; }));
 yes('and the burnt meal is in no group: burnt is a quality, not a group', !!GROUPS.quality && !!GROUPS.quality.burnt &&
   !GROUPS.items[GROUPS.quality.burnt]);
 // Capital Windhelm Expansion's frost foods, chocolate and ales and
 // Triumvirate's Goodberry left with those mods on 20 Dec 2026 (#9569).
-yes('the approved counts: raw 19, cooked 43, soup 30, ingredient 13, prepared 10, drugs 6',
-  count.raw === 19 && count.cooked === 43 && count.soup === 30 && count.ingredient === 13 && count.prepared === 10 && count.drugs === 6);
+// The fishing plugin's nine raw fish and fourteen cooked ones came with its
+// load order on 22 Dec 2026 (#9902).
+yes('the approved counts: raw 28, cooked 57, soup 30, ingredient 13, prepared 10, drugs 6',
+  count.raw === 28 && count.cooked === 57 && count.soup === 30 && count.ingredient === 13 && count.prepared === 10 && count.drugs === 6);
 // The content plugin's four festival brews are ale and its four festival
 // dishes are feasts (#3152).
 yes('eight drinks are ale, one is drink, none is a potion', count.ale === 8 && count.drink === 1 && !count.potion);

@@ -203,7 +203,8 @@ promoted or older than main. A deploy by tag asks the App for
    the Deployment says **success**. A success marks the Deployment before it
    inactive.
 
-Every Deployment's log is left in the dev server's data folder as
+Every Deployment's log but a content build's
+([The content build](#the-content-build)) is left in the dev server's data folder as
 `deploy-<id>.log` (`deploy-<tag>-<stamp>.log` for a deploy by tag), the
 newest ten. The status's log link points there:
 `http://play.thornswood.net:7788/deploy-<id>.log`. That folder is served to
@@ -519,6 +520,14 @@ release runs on GitHub, which has no game data, so it takes them from a
   `build.json` says) or error (the gate never took the line, or GitHub
   refused the upload). A single look (`once`) leaves these Deployments to
   the service, which is the one with the gate.
+- Everything a build printed is kept as `deploy-<id>.log`, by its
+  Deployment's id, in `C:\Thornswood-Agent\logs`, the newest 100 (#9705). A
+  status holds 140 characters, so a failure's gives the start of the reason
+  and ends with the read that brings the rest:
+  `pwsh scripts/vps/Box-Run.ps1 -Line 'Get-Logs -Deployment <id>'`. Only
+  SYSTEM and Administrators read that folder and nothing serves it, so the
+  status has no log link: a queued merge's tools print what an unmerged
+  commit has them print.
 
 The draft is written with a token of its own that asks only for **Contents:
 write**, minted only where `agent.json` names `content`. The installer names
@@ -563,7 +572,10 @@ one drops it from the queue.
   (`scripts/mods/OnBox.ps1`, THE LIMITED RUN).
 - The build is kept apart, in `C:\Thornswood-ContentBuilds\queue-<server>\<key>`,
   and goes on a draft of its own, `content-queue-<server>-<key>`, the
-  newest 8 kept. No release takes it: the merge release builds the merge
+  newest 8 kept. Two merges with the same inputs share one build: the box
+  answers the second ask with the build it keeps for that key, whose record
+  names the first merge, and the agent holds it to the key alone (#9629).
+  No release takes it: the merge release builds the merge
   again once it is on main, and it ignores the success of a queued ask.
 - Each queued ask is built, oldest first, and an ask for main never passes
   over one, since each merge group waits on its own commit. The newest ask

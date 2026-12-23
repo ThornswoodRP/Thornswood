@@ -84,16 +84,19 @@ for (const name of ['GATHER_UNRANKED', 'CROP_RULES', 'CHURNS', 'CHICKEN_NESTS', 
 }
 if (harvests && harvests.unranked) {
   const missing = [], twice = [];
+  // The roots are Update.esm's. The fishing plugin's records are in the world
+  // (#9886), so each of them has its owner like any other.
+  const ccRoot = b => /:Update\.esm$/.test(b) && /^cc/.test(String(harvests.unranked[b].editorId || ''));
   for (const base of Object.keys(harvests.unranked)) {
     const row = harvests.unranked[base];
-    if (/^cc/.test(String(row.editorId || ''))) { continue; }
+    if (ccRoot(base)) { continue; }
     if (!owners[base]) { missing.push(base + ' ' + row.editorId); }
     else if (owners[base].length > 1) { twice.push(base + ' ' + owners[base].join('+')); }
   }
   yes('every record the pass left unranked has an owner by name, Creation Club aside' +
       (missing.length ? ': ' + missing.join(', ') : ''), missing.length === 0);
   yes('and only one' + (twice.length ? ': ' + twice.join(', ') : ''), twice.length === 0);
-  const cc = Object.keys(harvests.unranked).filter(b => /^cc/.test(String(harvests.unranked[b].editorId || '')));
+  const cc = Object.keys(harvests.unranked).filter(ccRoot);
   yes('the Creation Club roots are on no list (' + cc.length + ')',
       cc.length === 3 && cc.every(b => !owners[b] && src.indexOf("'" + b + "'") === -1));
 }

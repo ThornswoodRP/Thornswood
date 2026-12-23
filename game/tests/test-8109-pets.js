@@ -632,7 +632,7 @@ test('W2 E reaches the pets first, the panel is a button page with no typed line
   const front = src('game/plugins/thornswood-front.js');
   assert.match(front, /'thornswood-pet\.js'/);
   assert.match(front, /pet: 'thornswoodPet'/);
-  assert.match(src('scripts/dev/Build-StaffData.js'), /'pets\.json'/);
+  assert.ok(require('../../scripts/dev/Build-StaffData.js').FILES.includes('pets.json'));
   const events = src('game/gamemode/event-handlers.ts');
   assert.match(events, /deadIsPet/);
   assert.match(src('game/gamemode/scripted-activators.ts'), /Nothing is taken from a pet/);
