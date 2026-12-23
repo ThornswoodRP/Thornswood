@@ -1144,6 +1144,7 @@
  "cisternPassage": {"enabled": true},
  "kolbjornDig": {"enabled": true},
  "dawnstarSanctuary": {"enabled": true},
+ "keptSwitchOffs": {"enabled": true},
  "riftwealdUnlocked": {
   "why": "The obsolete vanilla TG07 key lock and its three secured bolts no longer restrict Riftweald Manor. Only the exact reviewed placed records are changed; the unlocked way out, teleport, Thornswood claims and staff or quest locks elsewhere stay intact. A changed winning record stops the build for review.",
   "door": "27eed:Skyrim.esm",
