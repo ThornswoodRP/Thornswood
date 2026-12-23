@@ -1041,14 +1041,24 @@ def boards_from(gm_text):
 # property.ts's BOARD_SITES (#2516), the points Djinn read off in the game on
 # 22 September; nobody checked them against the ground (property.ts: "The
 # verification is somebody standing on each one, and it is not done"). A
-# tester found Riften's across the walkway. Each board is judged here by the
-# stations' own measure, and the table records what it finds and the nearest
-# spot that is clear. The board is ThornswoodMessageBoard, turned facing + 180
-# so that it faces its reader (boardAngle), which puts its reader on its own
-# +y side; its drop box sits on its shelf, inside its outline. Nothing here
-# moves a board: property.ts does, from this measure.
+# tester found Riften's across the walkway. The board is ThornswoodMessageBoard,
+# turned facing + 180 so that it faces its reader (boardAngle), which puts its
+# reader on its own +y side; its drop box sits on its shelf, inside its outline.
+#
+# A board is not a station, so it has its own measure (board_check). A
+# station's user works at it and must not stand in the road; a board's reader
+# stops to read it, and a town's readers stand in its street, as they do at
+# every board in Skyrim. So the board itself stands on no street, which is what
+# the tester saw wrong, and its reader stands on walkable ground, the street
+# allowed. Its back may overhang the navmesh's edge, as a board set against a
+# wall or a verge does, but its front, where it meets its reader, is on
+# walkable ground; it stands among small plants, the way the kiln may. Judged
+# by the stations' own measure, every one of the nine failed, Riften's nearest
+# clear spot was 1,296 units off in a backyard, and five had none within
+# 1,600. Nothing here moves a board: property.ts does, from this measure.
 BOARD_BASE = 0x593B
-BOARD = {'user': (-35.0, 80.0, 35.0, 140.0), 'flat': 16.0, 'reach': 1600, 'step': 32}
+BOARD = {'user': (-35.0, 80.0, 35.0, 140.0), 'flat': 16.0, 'lean': 24.0, 'reach': 1600, 'step': 32,
+         'plants': True}
 
 
 def board_sites_from(gm_text):
@@ -1077,10 +1087,47 @@ def street_share(ground, x, y, a, z, box):
     return on, off, n
 
 
+def board_check(spot, x, y, a, ob):
+    """Whether a board turned a at x, y stands clear by the boards' measure:
+    ((z,), 'clear', the nearest solid thing) or (None, why, None)."""
+    ground, zref = spot.ground, spot.zref
+    zs = []
+    for lx, ly in grid(ob[0], ob[1], ob[3], ob[4], SAMPLE):
+        dx, dy = wb.turn_xy(lx, ly, a)
+        g, path = ground.under(x + dx, y + dy, zref)
+        if path:
+            return None, 'on a road or street (a preferred path of the navmesh)', None
+        if g is not None:
+            zs.append(g)
+    front = []
+    for lx, ly in grid(ob[0], ob[4], ob[3], ob[4], SAMPLE):
+        dx, dy = wb.turn_xy(lx, ly, a)
+        g, path = ground.under(x + dx, y + dy, zref)
+        if g is None:
+            return None, 'its front is off the navmesh', None
+        front.append(g)
+    if max(front) - min(front) > BOARD['flat'] or max(zs) - min(zs) > BOARD['lean']:
+        return None, 'the ground runs %.0f to %.0f' % (min(zs), max(zs)), None
+    z = min(front)
+    if abs(z - zref) > STOREY:
+        return None, 'its ground is more than %d from the board\'s height' % STOREY, None
+    if spot.water is not None and z < spot.water + DRY:
+        return None, 'in the water', None
+    for lx, ly in grid(*BOARD['user'], SAMPLE):
+        dx, dy = wb.turn_xy(lx, ly, a)
+        g, path = ground.under(x + dx, y + dy, z)
+        if g is None or abs(g - z) > BOARD['flat']:
+            return None, 'its reader would stand off walkable ground', None
+    dist, near = spot.nearest(x, y, a, z, ob)
+    if near and dist < MARGIN:
+        return None, 'under %d units from %s (%s)' % (MARGIN, near['edid'], near['ref']), None
+    return (z,), 'clear', ({'edid': near['edid'], 'ref': near['ref'], 'units': round(dist)} if near else None)
+
+
 def judge_board(town, sp, pos, facing, ob, ground, stuff, water, cell_water=None):
-    """One board: what its spot is now, and the nearest clear one, by the
-    stations' measure with BOARD's reader. cell_water(x, y) gives the water
-    at a spot, or None for the world's."""
+    """One board: what its spot is now, and the nearest clear one, by
+    board_check. cell_water(x, y) gives the water at a spot, or None for the
+    world's."""
     x, y, z = pos
     spot = Spot(BOARD, ground, stuff, z, water, True)
     box = (ob[0], ob[1], ob[3], ob[4])
@@ -1089,13 +1136,7 @@ def judge_board(town, sp, pos, facing, ob, ground, stuff, water, cell_water=None
         if cell_water:
             w = cell_water(px, py)
             spot.water = w if w is not None else water
-        got, why = spot.check(px, py, a, ob)
-        if not got:
-            return None, why, None
-        dist, near = spot.nearest(px, py, a, got[0], ob)
-        if near and dist < MARGIN:
-            return None, 'under %d units from %s (%s)' % (MARGIN, near['edid'], near['ref']), None
-        return got, 'clear', ({'edid': near['edid'], 'ref': near['ref'], 'units': round(dist)} if near else None)
+        return board_check(spot, px, py, a, ob)
 
     a0 = math.radians(facing + 180.0)
     got, why, near = one(x, y, a0)
@@ -1533,11 +1574,16 @@ def main():
         'skipped': skipped,
         'sites': rows,
         'boards': board_rows,
-        'boardMeasure': ('Each notice board of property.ts\'s BOARD_SITES (#2516), judged where it stands by the '
-                         'measure above, its reader standing %g to %g units in front of it, on ground flat to %g; '
-                         'when it is not clear, the nearest clear spot within %d units, tried every %d units in eight '
-                         'turns of its facing. The server stands the boards; this only measures them (#6623).'
-                         % (BOARD['user'][1], BOARD['user'][3], BOARD['flat'], BOARD['reach'], BOARD['step'])),
+        'boardMeasure': ('Each notice board of property.ts\'s BOARD_SITES (#2516), judged where it stands: the board '
+                         'itself on no road or street (a preferred path of the navmesh), its front on walkable ground '
+                         'flat to %g and the rest of it flat to %g where it is on the navmesh (its back may overhang '
+                         'the navmesh\'s edge), within %d of its own height and above the water, nothing solid within '
+                         '%d (small plants allowed), and its reader, %g to %g units in front of it, on walkable ground '
+                         'flat to %g, the street allowed. When it is not clear, the nearest clear spot within %d units, '
+                         'tried every %d units in eight turns of its facing. The server stands the boards; this only '
+                         'measures them (#6623).'
+                         % (BOARD['flat'], BOARD['lean'], STOREY, MARGIN, BOARD['user'][1], BOARD['user'][3],
+                            BOARD['flat'], BOARD['reach'], BOARD['step'])),
         'builtAgainst': [{'name': pl.name, 'size': pl.size, 'sha256': pl.sha256}
                          for pl in plugins if pl.name != CONTENT],
     }
