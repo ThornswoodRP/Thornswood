@@ -89,6 +89,8 @@ const NAMES = ['officeView', 'officeBuildings', 'officeHolders', 'officeRedraw',
                'evict', 'rentCmd', 'moveBoard', 'board', 'command', 'holderOf', 'here', 'buildingOf',
                'rentDue', 'nameOf', 'shippedName', 'lapsesAt', 'profileOf', 'onlineActorOf', 'redrawPanel', 'personName',
                'boardHere', 'holdOfBuilding', 'notStewardHere', 'isCityEntrance', 'isPublicDungeon',
+               // What nobody may hold (#10188).
+               'nobodysPlace', 'isCreationRoom', 'isDungeonGate',
                // A palace is the Steward's to claim, as a city entrance is (#5969).
                'isPalace', 'isStewardsClaim',
                // Staff at any door (#2551, Patrick, 17 Oct).
@@ -114,7 +116,10 @@ const VARS = [
   line(/  var BOARD_REACH = \d+;/),
   line(/  var HOLD_TOWN = \{[^}]*\};/),
   line(/  var JAIL_NAME = \{[^\n]*\};/),
-  line(/  var BOX_LOG_KEEP = \d+;/)
+  line(/  var BOX_LOG_KEEP = \d+;/),
+  line(/  var gateInDungeon = \{\};/),
+  line(/  var PUBLIC_DUNGEON_CLAIM = '[^\n]*';/),
+  line(/  var CREATION_ROOM_CLAIM = '[^\n]*';/)
 ];
 yes('and the numbers and names they read', VARS.every(function (v) { return !!v; }));
 
