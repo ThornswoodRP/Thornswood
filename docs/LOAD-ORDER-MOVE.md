@@ -98,7 +98,8 @@ them:
 - the rehearsal, into the restored copy;
 - the deploy agent, when a Release's order adds the plugin
   (`tools\DeployAgent\ServerOrder.cs`), into that server's `plugins` folder
-  in the same stop, swap and start as the order;
+  in the same stop, swap and start as the order. It writes `startPoints`,
+  the settings' one plain form id, again for the new order (#10064);
 - `Deploy-DevGamemode -LoadOrder -FromRecord` and
   `Deploy-Server -FromStore -FromRecord`, the gate's order moves, the same
   way;
