@@ -157,6 +157,14 @@ function ticket(id, name) {
 const header = (t) => ({ Authorization: 'Ticket ' + t });
 
 const codeFor = (t, name) => ask('POST', '/api/gallery/video-code', t ? header(t) : {}, { name });
+/* Whether a code's body holds the file's name and the time it runs out, and
+   nothing else. The fields are read, not searched for the account's number:
+   the time is in milliseconds, and its digits can hold any number (#10043). */
+function onlyFileAndTime(body, name) {
+  const o = json({ body: Buffer.from(body, 'base64url').toString() });
+  return !!o && Object.keys(o).sort().join() === 'n,x' && o.n === name && typeof o.x === 'number';
+}
+const bodyOf = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 
 (async () => {
   const srv = spawn(process.execPath, ['-r', path.join(dir, 'stub.js'), 'server.js'], {
@@ -181,7 +189,11 @@ const codeFor = (t, name) => ask('POST', '/api/gallery/video-code', t ? header(t
         r.status === 200 && /^vc1\.[A-Za-z0-9_-]+\.[0-9a-f]+$/.test(code));
     yes('and the code is not the sign-in, and holds no part of it',
         code.indexOf(staff) < 0 && code.indexOf(staff.split('.')[1]) < 0 && code.indexOf(staff.split('.')[2]) < 0);
-    yes('and names no account', Buffer.from(code.split('.')[1] || '', 'base64url').toString().indexOf('444') < 0);
+    yes('and names no account', onlyFileAndTime(code.split('.')[1] || '', 'road.mp4'));
+    yes('whatever digits the time holds', onlyFileAndTime(bodyOf({ n: 'road.mp4', x: 1798444444444 }), 'road.mp4'));
+    yes('and a body with the account in it would be caught',
+        !onlyFileAndTime(bodyOf({ n: 'road.mp4', x: 1798000000000, d: '444' }), 'road.mp4') &&
+        !onlyFileAndTime(bodyOf({ n: '444', x: 1798000000000 }), 'road.mp4'));
     r = await ask('POST', '/api/gallery/video-code?ticket=' + encodeURIComponent(staff), {}, { name: 'road.mp4' });
     yes('the sign-in in the query is refused at that door', r.status === 400 && !json(r).code);
     r = await codeFor(player, 'road.mp4');
