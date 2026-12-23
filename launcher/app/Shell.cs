@@ -3461,13 +3461,37 @@ namespace Thornswood
             if (check.Name == ServerRow) return "Try again";
             if (check.Name == Checks.SteamRow) return "Open Steam";
             if (check.Name == "Game build") return "Downgrade";
+            Issue behind = IssueBehind(check);
+            if (behind != null) return IssueAction(behind);
             if (check.Name == "Mods" || check.Name == "Address Library") return "Open collection";
             return "Fix";
+        }
+
+        /// <summary>
+        /// The issue of the last scan that a Mods or Mod list row's button
+        /// goes to, so the row on Play offers what Scan and Fix offers for the
+        /// same problem, or null when the row is about something else (a
+        /// collection revision, no scan yet). Mods goes to Vortex first when
+        /// any missing mod needs it, because Fix has no copy of that one;
+        /// Mod list goes to Fix while Fix has anything left to do.
+        /// </summary>
+        static Issue IssueBehind(Check check)
+        {
+            bool mods = check.Name == "Mods";
+            if ((!mods && check.Name != "Mod list") || Verify.LastIssues == null) return null;
+            var order = mods ? new[] { "Open Vortex", "Open collection", "Fix" } : new[] { "Fix", "Open Vortex", "Open collection" };
+            var about = new List<Issue>();
+            foreach (Issue i in Verify.LastIssues) if (mods ? i.FileMissing : i.Blocking) about.Add(i);
+            foreach (string action in order)
+                foreach (Issue i in about) if (IssueAction(i) == action) return i;
+            return about.Count > 0 ? about[0] : null;
         }
 
         static void ActOnCheck(Check check)
         {
             if (check == null || check.Ok || fixing || scanning) return;
+            Issue behind = IssueBehind(check);
+            if (behind != null) { ActOnIssue(behind); return; }
             switch (CheckAction(check))
             {
                 case "Connect": ConnectDiscord(); break;

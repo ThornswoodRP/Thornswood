@@ -397,8 +397,8 @@ namespace Thornswood
         /// compile FromGame*.cs on their own (#4633).
         /// </summary>
         public Exception Error;
-        /// <summary>Not made because the game is set to another language than English (#4007, LastPlugin).</summary>
-        public bool NotEnglish;
+        /// <summary>What stopped Thornswood-Last.esp being made, which says who puts it right (Verify.LastNeeds), or null for every other file.</summary>
+        public Exception Stopped;
     }
 
     /// <summary>One edit to the menu: at At in the game's file, uncompressed, Remove bytes go and Insert (hex) comes in.</summary>
