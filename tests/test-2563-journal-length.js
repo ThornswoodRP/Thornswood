@@ -67,7 +67,7 @@ if (wp) {
     tickMemo:null,
     write: function (actor, next) { writes++; state.journals=JSON.parse(JSON.stringify(next.journals));return true; }
   };
-  const count = /function lettersOf\([\s\S]*?\n  function pageTooLong\([^\n]*\n/.exec(gm);
+  const count = /function lettersOf\(text\)[\s\S]*?\n  function pageTooLong\([^\n]*\n/.exec(gm);
   vm.runInNewContext((count ? count[0] : '') + wp[1] + '\nthis.writePage = writePage;', box);
   const full = 'a\n'.repeat(pageChars / 2);
   yes('a page of exactly pageChars is saved whole', box.writePage(1, 'j1', '', 'Full', full) === '' &&

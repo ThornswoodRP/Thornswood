@@ -2894,19 +2894,21 @@ async function handle(req, res) {
         claimed = true;
       }
     }
-    linked[t.d] = Object.assign(was, {
+    // A new list with this account's entry in it, made from pairs: an id is
+    // then only ever a name in the list, whatever it says.
+    const next = Object.fromEntries(Object.entries(linked).concat([[String(t.d), Object.assign(was, {
       id: String(t.d), name: st.name || t.n,
       first: was.first || Date.now(), seen: Date.now(),
       played: Date.now(), roles: st.roles,
       // Its characters and spare stay on whatever else comes and goes
       // (#5938); the rest is cut to the eight checked in most recently.
       profiles: chars.keepProfiles(profiles, was)
-    });
+    })]]));
     /* Not recorded is not let in: the door lists only what linked.json holds.
        It used to answer yes whatever the write did, and a linked.json that
        will not read is never written over (#2180), so the launcher went on
        to a door that would turn the character away with no reason given. */
-    if (!putJson(LINKED, linked)) {
+    if (!putJson(LINKED, next)) {
       console.error('[thornswood-docs] check in for Discord ' + t.d + ' not recorded: linked.json was not written');
       return sendJson(res, 503, { ok: false, why: 'not recorded', message:
         'The site could not record this character against your account, so the game would not let it in. ' +

@@ -615,7 +615,7 @@ function join(pid, name, tok) {
     let welcomed = false;
     const heard = [];
     const hush = [];
-    const who = {};
+    const who = new Map();
     sockets.push(ws);
     ws.onopen = () => ws.send(JSON.stringify({ t: 'join', profileId: pid, name: name }));
     ws.onmessage = (ev) => {
@@ -627,12 +627,12 @@ function join(pid, name, tok) {
       if (m.t === 'chat') { heard.push(m); }
       if (m.t === 'hush') { hush.push(m); }
       if (m.t === 'pos') {
-        for (const k of Object.keys(who)) delete who[k];
-        Object.assign(who, m.who || {});
+        who.clear();
+        for (const [id, row] of Object.entries(m.who || {})) { who.set(id, row); }
       }
       if (m.t === 'moved') {
-        Object.assign(who, m.who || {});
-        for (const id of (m.gone || [])) delete who[id];
+        for (const [id, row] of Object.entries(m.who || {})) { who.set(id, row); }
+        for (const id of (m.gone || [])) { who.delete(String(id)); }
       }
     };
     // Refused at the handshake (#1303, #1337): no socket, so nothing to say on.
@@ -693,8 +693,8 @@ function python(args) {
       { profileId: SERA, pos: [100, 0, 0], angleZ: 0, cell: 'Whiterun', name: 'Sera', actor: 2 }
     ] }) });
   yes('a silenced row carries hush and the speaking mark is closed',
-      await until(() => sera.who[BJORN] && sera.who[BJORN].hush === 1 && sera.who[BJORN].talk === 0, 3000));
-  yes('and somebody who is not silenced has no hush on their row', !sera.who[SERA] || sera.who[SERA].hush !== 1);
+      await until(() => { const row = sera.who.get(String(BJORN)); return row && row.hush === 1 && row.talk === 0; }, 3000));
+  yes('and somebody who is not silenced has no hush on their row', !sera.who.has(String(SERA)) || sera.who.get(String(SERA)).hush !== 1);
   const seraBefore = sera.heard.length;
   bjorn.say('hello everybody');
   yes('a line from somebody silenced is answered to them alone',
@@ -718,7 +718,7 @@ function python(args) {
       bjorn.hush.some((m) => m.profileId === BJORN && m.on === false) &&
       sera.hush.some((m) => m.profileId === BJORN && m.on === false));
   yes('and the next row drops hush',
-      await until(() => sera.who[BJORN] && sera.who[BJORN].hush !== 1, 3000));
+      await until(() => sera.who.has(String(BJORN)) && sera.who.get(String(BJORN)).hush !== 1, 3000));
 
   // ---------------------------------------------------------------- C --
   console.log('\nthe bot:');

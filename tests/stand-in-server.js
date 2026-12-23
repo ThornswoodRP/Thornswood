@@ -1031,7 +1031,8 @@ function world(opts) {
       const priv = path.resolve(dir, settings.privDir || 'private');
       fs.mkdirSync(priv, { recursive: true });
       const marker = path.join(priv, name + '-ledger.initialized');
-      if (!fs.existsSync(marker)) { fs.writeFileSync(marker, '1'); }
+      // Once: made only where there is none, in one step.
+      try { fs.writeFileSync(marker, '1', { flag: 'wx' }); } catch (e) { if (e.code !== 'EEXIST') { throw e; } }
       fs.writeFileSync(path.join(priv, name + '-ledger.json.tmp'), bytes);
       fs.renameSync(path.join(priv, name + '-ledger.json.tmp'), path.join(priv, name + '-ledger.json'));
       return true;
