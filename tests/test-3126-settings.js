@@ -642,7 +642,7 @@ attempt('C', function () {
       moved.TREAT_SELF_NAME === 'I' && moved.PRESERVE_NAME === 'C' && moved.CLOSE_GAME_NAME === 'F9');
   yes('C2 and the chat and the needs bars', moved.CHAT_FADE === 0 && moved.NEEDS_BARS === false);
   yes('C2 and the party strip, shown unless it is 0', blank.PARTY_STRIP === true && run('PartyStrip = 0\n').PARTY_STRIP === false);
-  yes('C2 and the party strip, shown unless it is 0', blank.PARTY_STRIP === true && run('PartyStrip = 0\n').PARTY_STRIP === false);
+  yes('C2 and the map markers, shown unless it is 0', blank.PARTY_MARKERS === true && run('PartyMarkers = 0\n').PARTY_MARKERS === false);
   yes('C2 the chat stays any number of seconds up to 120, and ten past that', run('ChatFade = 47\n').CHAT_FADE === 47 && run('ChatFade = 500\n').CHAT_FADE === 10);
   yes('C2 and the text size, 100 when nothing or something not offered is there (#4474)',
       blank.TEXT_SIZE === 100 && run('TextSize = 130\n').TEXT_SIZE === 130 && run('TextSize = 120\n').TEXT_SIZE === 100);

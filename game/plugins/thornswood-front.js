@@ -720,7 +720,7 @@
     return v >= 0 && v <= CHAT_FADE_MOST ? v : 10;
   }
   function needsBarsOf(text) { return !/^\s*NeedsBars\s*=\s*0\s*$/im.test(text); }
-  // Your party on the world map and the compass, from the menu's Party page; shown unless PartyMarkers = 0.
+  // Your party on the world map, from the menu's Party page; shown unless PartyMarkers = 0.
   function partyMarkersOf(text) { return !/^\s*PartyMarkers\s*=\s*0\s*$/im.test(text); }
   // The arrows and distances of your party under the compass, shown unless PartyStrip = 0.
   function partyStripOf(text) { return !/^\s*PartyStrip\s*=\s*0\s*$/im.test(text); }
