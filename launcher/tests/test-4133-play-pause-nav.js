@@ -157,8 +157,8 @@ yes('2. the banner reads the same pause state as the gallery',
   /bool seen = win\.IsVisible && page\.IsVisible && win\.WindowState != WindowState\.Minimized && !playing && !galleryPaused && shotUp == null;/.test(method(SHELL, 'static void StartHeaderVideo()')));
 yes('2. the hold follows the pointer and the keyboard focus on the card',
   /e\.Property == InputElement\.IsPointerOverProperty \|\| e\.Property == InputElement\.IsKeyboardFocusWithinProperty\)\s*GalleryDecide\(\);/.test(wire));
-yes('2. paused, the button reads Play and its name says so',
-  /b\.Content = paused \? "Play" : "Pause";/.test(PAUSE) && /AutomationProperties\.SetName\(b, \(paused \? "Play the " : "Pause the "\) \+ what\);/.test(PAUSE));
+yes('2. paused, the button shows the play sign and its name says so',
+  /win\.IconPause\.IsVisible = !paused;\s*win\.IconPlay\.IsVisible = paused;/.test(PAUSE) && /AutomationProperties\.SetName\(b, \(paused \? "Play the " : "Pause the "\) \+ what\);/.test(PAUSE));
 yes('2. the shared strip is available for the moving banner or gallery, with arrows only when there are pictures',
   /galleryCard\.IsVisible = onPlay && \(hasPictures \|\| win\.HeaderArtVideo\.IsVisible\);/.test(SHELL) && /win\.BtnGalleryPrev\.IsVisible = win\.BtnGalleryNext\.IsVisible = hasPictures;/.test(SHELL) && /if \(e\.Property == Visual\.IsVisibleProperty\) BackdropDecide\(\);/.test(wire));
 

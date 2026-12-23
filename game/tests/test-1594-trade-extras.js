@@ -15,6 +15,7 @@ const observedOfferVersion = require('../../tests/fixtures/trade-version');
 const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const gm = fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
 
@@ -83,7 +84,7 @@ function tradeWorld() {
   const writes = [];
   const saleKinds = [];
   const g = {};
-  const mp = {
+  const mp = standInEngine({
     get: function (id, prop) {
       if (prop === 'onlinePlayers') { return Object.keys(store).map(Number); }
       const p = store[id];
@@ -113,7 +114,7 @@ function tradeWorld() {
       if (!r) { return { record: null }; }
       return { record: { type: r.type, editorId: r.name.replace(/ /g, ''), fields: [{ type: 'FULL', data: r.name }] } };
     }
-  };
+  });
   const said = [];
   new Function(
     'require', 'globalThis', 'mp', 'console', 'setInterval', 'clearInterval', 'guard', 'say', 'notify',

@@ -1370,7 +1370,9 @@ if ($FromStore) {
     $ourLight = ($rec.PSObject.Properties.Name -contains 'lightPlugins' -and $rec.lightPlugins -eq $true)
     $orderLines = ('$OrderWire = ''' + $orderWire + '''' + "`r`n") + ('$LoadsLight = $' + $ourLight + "`r`n") +
                   'function Get-ThornswoodFullIndex {' + "`n" + (Get-Command Get-ThornswoodFullIndex).Definition + "`n}`r`n" +
-                  'function Test-ThornswoodPluginLight {' + "`n" + (Get-Command Test-ThornswoodPluginLight).Definition + "`n}`r`n"
+                  'function Test-ThornswoodPluginLight {' + "`n" + (Get-Command Test-ThornswoodPluginLight).Definition + "`n}`r`n" +
+                  'function Get-ThornswoodCreationStart {' + "`n" + (Get-Command Get-ThornswoodCreationStart).Definition + "`n}`r`n" +
+                  'function Test-ThornswoodCreationStart {' + "`n" + (Get-Command Test-ThornswoodCreationStart).Definition + "`n}`r`n"
   }
   $carryScript = [IO.File]::ReadAllText((Join-Path $Here 'ServerSettings.ps1')) + "`r`n" + $ThornswoodRecordSumText + "`r`n" +
                  (SwapVars $Root $Task $stageName $prevName $Wait $hashes $liveKeys) + ('$WasRecord = ''' + $boxRecord + '''' + "`r`n") + $orderLines + $settingsStoreBlock

@@ -17,6 +17,9 @@ public sealed partial class AgentTests
 
     static string ContentPayload(string key, string server = "dev") => $"{{\"content\":\"{key}\",\"server\":\"{server}\"}}";
 
+    readonly Dictionary<Agent, string> contentHomes = new();
+    string HomeOf(Agent a) => contentHomes[a];
+
     /// <summary>An agent looking after the content build alone, its gate a
     /// stand-in, and Build-Content's kept builds in a folder of the test's.</summary>
     (Agent agent, FakeGitHub gh, FakeGate gate, EnvConfig env) MakeContent(bool service = true)
@@ -32,6 +35,7 @@ public sealed partial class AgentTests
         var gh2 = new GitHub(FakeGitHub.Api, "O/R", new StaticToken("t"), http);
         var a = new Agent(cfg, gh2, new FakeVerifier(), new(), "1.0.0", "", l => { lock (said) said.Add(l); }) { Host = "box", Gate = service ? gate : null };
         if (service) a.Content = new ContentBuild(env, gh2, gate, Path.Combine(home, "work"));
+        contentHomes[a] = home;
         return (a, gh, gate, env);
     }
 
@@ -172,8 +176,81 @@ public sealed partial class AgentTests
         var id = gh.AddDeployment("Content", BuiltFrom, ContentPayload(KeyA));
         await a.Pass(ContentBuild.Kind, CancellationToken.None);
         HasContentStates(gh, id, "in_progress,failure");
-        Assert.Contains("exit 1: STOP. Add-ContentRecords.py", (string)gh.Last(id)!["description"]!);
+        Assert.StartsWith("not built: Add-ContentRecords.py ended with exit 1.", (string)gh.Last(id)!["description"]!);
         Assert.Empty(gh.DraftList);
+    }
+
+    // #9705: a status holds 140 characters, so the reason was cut in the
+    // middle and nothing else held it.
+    [Fact]
+    public async Task AFailedBuildsWholeLogIsKeptInTheAgentsFolderAndItsStatusSaysHowToReadIt()
+    {
+        var (a, gh, gate, env) = MakeContent();
+        const string why = "Add-ContentRecords.py ended with exit 1: FileNotFoundError: No such file or directory: 'C:\\Windows\\Temp\\a-run-folder\\repo\\game\\data\\waters.json'. The chain did not run and nothing was kept.";
+        gate.Answers["Build-Content -Server dev"] = new GateRun(1, ["Traceback (most recent call last):", "from 203.0.113.9:7777", "STOP. " + why]);
+        var id = gh.AddDeployment("Content", BuiltFrom, ContentPayload(KeyA));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+
+        var said = (string)gh.Last(id)!["description"]!;
+        Assert.StartsWith("not built: Add-ContentRecords.py ended with exit 1: FileNotFoundError", said);
+        Assert.EndsWith($"... (Get-Logs -Deployment {id})", said);
+        Assert.Equal(ContentBuild.StatusLength, said.Length);
+        // Named, never served: no address to it goes on the Deployment.
+        Assert.False(gh.Last(id)!.ContainsKey("log_url"));
+        var log = File.ReadAllText(Path.Combine(HomeOf(a), "logs", $"deploy-{id}.log"));
+        Assert.Contains("Traceback (most recent call last):", log);
+        Assert.Contains("FAILURE: not built: " + why, log);
+        Assert.Contains("from <address>", log);
+        Assert.DoesNotContain("203.0.113.9", log);
+        Assert.Empty(Directory.EnumerateFiles(env.Root, "*.log", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public async Task ABuildThatGaveNoReasonSaysSo()
+    {
+        var (a, gh, gate, _) = MakeContent();
+        gate.Answers["Build-Content -Server dev"] = new GateRun(3, ["inputs: 40 files"]);
+        var id = gh.AddDeployment("Content", BuiltFrom, ContentPayload(KeyA));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+        Assert.Equal($"not built: Build-Content ended with exit 3 and gave no reason (Get-Logs -Deployment {id})", (string)gh.Last(id)!["description"]!);
+    }
+
+    [Fact]
+    public async Task ABuildThatWorkedKeepsItsLogAndOnlyTheNewestAreKept()
+    {
+        var (a, gh, gate, env) = MakeContent();
+        KeepBuild(env, KeyA);
+        Builds(gate, KeyA);
+        var logs = Path.Combine(HomeOf(a), "logs");
+        Directory.CreateDirectory(logs);
+        File.WriteAllText(Path.Combine(logs, "agent.log"), "the agent's own");
+        for (var i = 0; i < ContentBuild.KeepLogs; i++)
+        {
+            var p = Path.Combine(logs, $"deploy-{i}.log");
+            File.WriteAllText(p, "older");
+            File.SetLastWriteTimeUtc(p, DateTime.UtcNow.AddHours(i - 200));
+        }
+        var id = gh.AddDeployment("Content", BuiltFrom, ContentPayload(KeyA));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+        HasContentStates(gh, id, "in_progress,success");
+        Assert.DoesNotContain("Get-Logs", (string)gh.Last(id)!["description"]!);
+        Assert.Contains("SUCCESS: built", File.ReadAllText(Path.Combine(logs, $"deploy-{id}.log")));
+        Assert.Equal(ContentBuild.KeepLogs, Directory.GetFiles(logs, "deploy-*.log").Length);
+        Assert.False(File.Exists(Path.Combine(logs, "deploy-0.log")));
+        Assert.True(File.Exists(Path.Combine(logs, "agent.log")));
+    }
+
+    [Fact]
+    public async Task ALogThatCouldNotBeKeptIsNotPointedAt()
+    {
+        var (a, gh, gate, _) = MakeContent();
+        // A file where the folder goes.
+        File.WriteAllText(Path.Combine(HomeOf(a), "logs"), "");
+        gate.Answers["Build-Content -Server dev"] = new GateRun(1, ["STOP. The box has no store."]);
+        var id = gh.AddDeployment("Content", BuiltFrom, ContentPayload(KeyA));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+        Assert.Equal("not built: The box has no store.", (string)gh.Last(id)!["description"]!);
+        Assert.Contains(said, l => l.Contains("THE BUILD'S LOG WAS NOT KEPT"));
     }
 
     [Fact]
@@ -262,8 +339,8 @@ public sealed partial class AgentTests
 
     static string QueuedPayload(string key, string queued = Queued) => $"{{\"content\":\"{key}\",\"server\":\"dev\",\"commit\":\"{queued}\",\"queued\":\"{queued}\"}}";
 
-    static void BuildsQueued(FakeGate gate, string key, string commit = Queued) =>
-        gate.Answers[$"Build-Content -Server dev -Queued {Queued}"] = new GateRun(0, [$"inputs: 40 files at {commit}", $"BUILT {key}", $"FROM {commit}", "3 files"]);
+    static void BuildsQueued(FakeGate gate, string key, string commit = Queued, string how = "BUILT") =>
+        gate.Answers[$"Build-Content -Server dev -Queued {Queued}"] = new GateRun(0, [$"inputs: 40 files at {Queued}", $"{how} {key}", $"FROM {commit}", "3 files"]);
 
     [Fact]
     public async Task AQueuedMergeIsBuiltAsTheLimitedAccountAndPutOnADraftOfItsOwn()
@@ -284,8 +361,23 @@ public sealed partial class AgentTests
         Assert.Equal(files.Keys.Order(StringComparer.Ordinal), z.Entries.Select(e => e.FullName));
     }
 
+    // The merge before it had the same inputs, so the box answers with the
+    // build it made for that one, which names that one's commit.
     [Fact]
-    public async Task AQueuedBuildOfAnotherCommitOrKeyIsNeverPutUp()
+    public async Task AQueuedMergeWithAnEarlierOnesInputsIsAnsweredWithTheBuildKeptForThem()
+    {
+        const string earlier = "5555555555555555555555555555555555555555";
+        var (a, gh, gate, env) = MakeContent();
+        KeepBuild(env, KeyA, commit: earlier, root: "queue-dev");
+        BuildsQueued(gate, KeyA, earlier, "REUSED");
+        var id = gh.AddDeployment("Content", BuiltFrom, QueuedPayload(KeyA));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+        HasContentStates(gh, id, "in_progress,success");
+        Assert.Equal(ContentBuild.QueueTag("dev", KeyA), (string)Assert.Single(gh.DraftList)["tag_name"]!);
+    }
+
+    [Fact]
+    public async Task AQueuedBuildOfOtherInputsIsNeverPutUp()
     {
         var (a, gh, gate, env) = MakeContent();
         KeepBuild(env, KeyB, commit: Queued, root: "queue-dev");
@@ -310,8 +402,68 @@ public sealed partial class AgentTests
         Assert.Empty(gh.DraftList);
     }
 
+    // A HOTFIX (#9810): the gate builds that commit, on a draft of its own.
+    const string HotfixCommit = "4444444444444444444444444444444444444444";
+    static string HotfixPayload(string key) => $"{{\"content\":\"{key}\",\"server\":\"dev\",\"commit\":\"{HotfixCommit}\",\"hotfix\":true}}";
+    static void BuildsHotfix(FakeGate gate, string key, string how = "BUILT", string commit = HotfixCommit) =>
+        gate.Answers[$"Build-Content -Server dev -Hotfix {HotfixCommit}"] = new GateRun(0, [$"{how} {key}", $"FROM {commit}", "3 files"]);
+
+    [Theory]
+    [InlineData("BUILT", HotfixCommit)]
+    [InlineData("REUSED", Queued)]
+    public async Task AHotfixIsBuiltByItsCommitAndPutOnADraftOfItsOwn(string how, string from)
+    {
+        var (a, gh, gate, env) = MakeContent();
+        KeepBuild(env, KeyA, commit: from, root: "hotfix-dev");
+        BuildsHotfix(gate, KeyA, how, from);
+        var id = gh.AddDeployment("Content", BuiltFrom, HotfixPayload(KeyA));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+        HasContentStates(gh, id, "in_progress,success");
+        Assert.Equal([$"Build-Content -Server dev -Hotfix {HotfixCommit}"], gate.Asked);
+        Assert.Equal(ContentBuild.HotfixTag("dev", KeyA), (string)Assert.Single(gh.DraftList)["tag_name"]!);
+    }
+
     [Fact]
-    public async Task AnAskForMainNeverPassesOverAnOlderQueuedAsk()
+    public async Task AHotfixsBuildOfOtherInputsIsNeverPutUp()
+    {
+        var (a, gh, gate, env) = MakeContent();
+        KeepBuild(env, KeyB, commit: HotfixCommit, root: "hotfix-dev");
+        BuildsHotfix(gate, KeyB);
+        var id = gh.AddDeployment("Content", BuiltFrom, HotfixPayload(KeyA));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+        HasContentStates(gh, id, "in_progress,failure");
+        Assert.Contains("not the hotfix", (string)gh.Last(id)!["description"]!);
+        Assert.Empty(gh.DraftList);
+    }
+
+    [Fact]
+    public async Task ANewerAskForMainLeavesAHotfixsAskStanding()
+    {
+        var (a, gh, gate, env) = MakeContent();
+        KeepBuild(env, KeyA, commit: HotfixCommit, root: "hotfix-dev");
+        KeepBuild(env, KeyB);
+        BuildsHotfix(gate, KeyA);
+        Builds(gate, KeyB);
+        var hotfix = gh.AddDeployment("Content", BuiltFrom, HotfixPayload(KeyA));
+        var main = gh.AddDeployment("Content", BuiltFrom, ContentPayload(KeyB));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+        HasContentStates(gh, hotfix, "in_progress,success");
+        Assert.Empty(gh.States(main));
+    }
+
+    [Fact]
+    public async Task AHotfixPayloadThatNamesNoCommitRunsNothing()
+    {
+        var (a, gh, gate, _) = MakeContent();
+        var id = gh.AddDeployment("Content", BuiltFrom, $"{{\"content\":\"{KeyA}\",\"server\":\"dev\",\"hotfix\":true}}");
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+        HasContentStates(gh, id, "in_progress,failure");
+        Assert.Contains("is not a commit", (string)gh.Last(id)!["description"]!);
+        Assert.Empty(gate.Asked);
+    }
+
+    [Fact]
+    public async Task TheNewestAskForMainTakesThePlaceOfTheOldestItStandsFor()
     {
         var (a, gh, gate, env) = MakeContent();
         KeepBuild(env, KeyA, commit: Queued, root: "queue-dev");
@@ -323,11 +475,69 @@ public sealed partial class AgentTests
         var main = gh.AddDeployment("Content", BuiltFrom, ContentPayload(KeyB));
         await a.Pass(ContentBuild.Kind, CancellationToken.None);
         HasContentStates(gh, oldMain, "inactive");
+        HasContentStates(gh, main, "in_progress,success");
+        Assert.Empty(gh.States(queued));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+        HasContentStates(gh, queued, "in_progress,success");
+        Assert.Equal(["Build-Content -Server dev", $"Build-Content -Server dev -Queued {Queued}"], gate.Asked);
+    }
+
+    // The place is kept from one pass to the next: a queued merge's build
+    // took the pass on which the older ask was marked, and two more merges
+    // asked since.
+    [Fact]
+    public async Task AnAskForMainKeepsThatPlaceWhileMoreMergesAsk()
+    {
+        var (a, gh, gate, env) = MakeContent();
+        KeepBuild(env, KeyA, commit: Queued, root: "queue-dev");
+        KeepBuild(env, KeyB);
+        BuildsQueued(gate, KeyA);
+        Builds(gate, KeyB);
+        var before = gh.AddDeployment("Content", BuiltFrom, QueuedPayload(KeyA));
+        var first = gh.AddDeployment("Content", BuiltFrom, ContentPayload(KeyB));
+        var queued = gh.AddDeployment("Content", BuiltFrom, QueuedPayload(KeyA));
+        var second = gh.AddDeployment("Content", BuiltFrom, ContentPayload(KeyB));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+        HasContentStates(gh, before, "in_progress,success");
+        HasContentStates(gh, first, "inactive");
+        var third = gh.AddDeployment("Content", BuiltFrom, ContentPayload(KeyB));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+        HasContentStates(gh, second, "inactive");
+        HasContentStates(gh, third, "in_progress,success");
+        Assert.Empty(gh.States(queued));
+    }
+
+    // Twenty newer asks do not hide an old one that has no answer.
+    [Fact]
+    public async Task AnUnansweredAskIsStillAnsweredHoweverManyCameAfterIt()
+    {
+        var (a, gh, gate, env) = MakeContent();
+        KeepBuild(env, KeyA, commit: Queued, root: "queue-dev");
+        BuildsQueued(gate, KeyA);
+        var first = gh.AddDeployment("Content", BuiltFrom, QueuedPayload(KeyA));
+        for (var i = 0; i < 20; i++) gh.AddDeployment("Content", BuiltFrom, QueuedPayload(KeyA));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+        HasContentStates(gh, first, "in_progress,success");
+    }
+
+    // Once main is built, the next ask for it starts at the end of the line,
+    // so main's builds and the queue's take turns.
+    [Fact]
+    public async Task AnAskForMainAfterABuiltOneWaitsBehindTheQueuedAsks()
+    {
+        var (a, gh, gate, env) = MakeContent();
+        KeepBuild(env, KeyA, commit: Queued, root: "queue-dev");
+        KeepBuild(env, KeyB);
+        BuildsQueued(gate, KeyA);
+        Builds(gate, KeyB);
+        var built = gh.AddDeployment("Content", BuiltFrom, ContentPayload(KeyB));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
+        HasContentStates(gh, built, "in_progress,success");
+        var queued = gh.AddDeployment("Content", BuiltFrom, QueuedPayload(KeyA));
+        var main = gh.AddDeployment("Content", BuiltFrom, ContentPayload(KeyB));
+        await a.Pass(ContentBuild.Kind, CancellationToken.None);
         HasContentStates(gh, queued, "in_progress,success");
         Assert.Empty(gh.States(main));
-        await a.Pass(ContentBuild.Kind, CancellationToken.None);
-        HasContentStates(gh, main, "in_progress,success");
-        Assert.Equal([$"Build-Content -Server dev -Queued {Queued}", "Build-Content -Server dev"], gate.Asked);
     }
 
     [Fact]

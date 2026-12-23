@@ -1,8 +1,9 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {createQuestItemPolicy}=require('../../game/quest-items');
+const standInEngine = require('../../tests/stand-in-engine');
 let desc='17000:Thornswood-Content.esp',broken=false;
-const mp={getDescFromId(id){assert.equal(this,mp);if(broken)throw new Error('native identity unavailable');return desc;}};
+const mp=standInEngine({getDescFromId(id){assert.equal(this,mp);if(broken)throw new Error('native identity unavailable');return desc;}});
 const policy=createQuestItemPolicy(mp);assert(Object.isFrozen(policy));
 for(let n=0;n<7;n++){desc=(0x17000+n).toString(16)+':Thornswood-Content.esp';assert.equal(policy.blocked(1000),true,desc);}
 desc='0017000:THORNSWOOD-CONTENT.ESP';assert.equal(policy.blocked(1000),true,'canonical equivalent identity');

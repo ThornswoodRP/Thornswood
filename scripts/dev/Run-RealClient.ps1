@@ -8,7 +8,13 @@
   plugin, game\plugins\thornswood-test.js (#5197). Writes what happened and a
   screenshot after each step that asks for one into temp\real-client\<run>,
   and with -Publish puts them on a draft Release of their own, which only
-  the team sees, with a line on the newest Dev Deployment that links it.
+  the team sees, named for the Dev build it ran. It writes nothing on the
+  Deployment: the box's deploy agent is the only writer of a Dev
+  Deployment's statuses, and every reader of one (close-shipped.yml and
+  Close-ShippedIssues.ps1, the launcher's update check, the site's feed,
+  Wait-Deployment.ps1, EnginePin.ps1) takes the newest status as the box's.
+  Until 22 Dec a run posted its result there as a success status, and the
+  close of build-1.3.268 refused its own build (#9864).
 
   WHY. Some failures only show in the real game: the frozen choice page, the
   journal that crashed it, the launcher's Play, the collection's load order.
@@ -54,9 +60,10 @@ param(
     # 42 s after the game came up (13 Dec).
     [int]$StallMinutes = 3,
     [switch]$Publish,
-    # The Dev Deployment the run is for, which the watcher names: the run
-    # goes on that one, not on whichever is newest when it ends, as a dev
-    # release can land while a run is going. Left out, the newest.
+    # The Dev Deployment the run is for, which the watcher names: the run's
+    # draft Release is made at that one's commit and named for its build,
+    # not whichever is newest when it ends, as a dev release can land while
+    # a run is going. Left out, the newest.
     [string]$Deployment = '',
     [string]$Repo = 'ThornswoodRP/Thornswood'
 )
@@ -151,7 +158,7 @@ foreach ($p in @($game, $platform, $launcherExe, $Steps)) {
     if (-not (Test-Path -LiteralPath $p)) { throw "Not there: $p" }
 }
 # The run joins whichever server the install is on, and its steps are for a
-# dev release (-Publish puts it on the newest Dev Deployment). The channel is
+# dev release (-Publish names the run for the newest Dev build). The channel is
 # five fields of config.json, which the launcher's Server card switch sets
 # together (launcher\app\DevBuild.cs Set): Channel, UpdateBranch, and the
 # server's game and voice ports and voice address. An install on main is put
@@ -313,6 +320,15 @@ namespace ThornswoodRealClient {
         i[0].u.mi.mouseData = unchecked((uint)delta);
         i[0].u.mi.dwFlags = 0x0800; // MOUSEEVENTF_WHEEL
       }
+      return SendInput(1, i, Marshal.SizeOf(typeof(INPUT)));
+    }
+
+    // One mouse button transition (#9552): the left button swings a weapon
+    // and, held, draws a bow. Invoke-GameClick holds it between the two.
+    public static uint SendMouseButton(bool right, bool up) {
+      INPUT[] i = new INPUT[1];
+      i[0].type = 0;
+      i[0].u.mi.dwFlags = right ? (up ? 0x0010u : 0x0008u) : (up ? 0x0004u : 0x0002u); // MOUSEEVENTF_RIGHT/LEFT UP/DOWN
       return SendInput(1, i, Marshal.SizeOf(typeof(INPUT)));
     }
 
@@ -674,6 +690,57 @@ function Invoke-GameCameraInput([IntPtr]$handle, [string]$kind, $delta) {
     return @{ ok = $true; note = 'one mouse event accepted by Windows; game handling is unconfirmed' }
 }
 
+# A mouse button held $holdMs ms and let go (#9552): a swing, or a bow drawn
+# and loosed. The same focus rules as a key: nothing is sent unless the game
+# window is in front, and a button sent down is always let go.
+function Invoke-GameClick([IntPtr]$handle, [string]$button, [int]$holdMs) {
+    if ($button -cnotin @('left', 'right')) { return @{ ok = $false; note = "unsupported mouse button $button" } }
+    if ($holdMs -lt 50 -or $holdMs -gt 10000) { return @{ ok = $false; note = "a hold of $holdMs ms is outside 50 to 10000" } }
+    if ($handle -eq [IntPtr]::Zero) { return @{ ok = $false; note = 'no game window' } }
+    if ([ThornswoodRealClient.Win]::GetForegroundWindow() -ne $handle -and
+        -not [ThornswoodRealClient.Win]::SetForegroundWindow($handle)) {
+        return @{ ok = $false; note = 'Windows refused game focus; no mouse input sent; in front: ' + [ThornswoodRealClient.Win]::ForegroundWho() }
+    }
+    if ([ThornswoodRealClient.Win]::GetForegroundWindow() -ne $handle) {
+        return @{ ok = $false; note = 'the game window is not in front; no mouse input sent; in front: ' + [ThornswoodRealClient.Win]::ForegroundWho() }
+    }
+    $right = $button -ceq 'right'
+    $why = ''
+    $down = 0
+    try {
+        $down = [ThornswoodRealClient.Win]::SendMouseButton($right, $false)
+        if ($down -ne 1) { $why = "SendInput sent $down of 1 button-down events" }
+        else {
+            Start-Sleep -Milliseconds $holdMs
+            if ([ThornswoodRealClient.Win]::GetForegroundWindow() -ne $handle) {
+                $why = 'the game window lost focus during the click; in front: ' + [ThornswoodRealClient.Win]::ForegroundWho()
+            }
+        }
+    } catch { $why = 'the click failed: ' + $_.Exception.Message }
+    finally {
+        # Let go even when the down or the hold failed: a down may have
+        # reached Windows all the same. No second down is tried.
+        try {
+            $up = [ThornswoodRealClient.Win]::SendMouseButton($right, $true)
+            if ($up -ne 1) { $why += "; SendInput sent $up of 1 button-up events" }
+        } catch { $why += '; the button release failed: ' + $_.Exception.Message }
+    }
+    if ($why) { return @{ ok = $false; note = $why.TrimStart(';', ' ') } }
+    return @{ ok = $true; note = "$button button down, held $holdMs ms, up; game window focused" }
+}
+
+# A click must be the run's own: the plan's step at the ask's index is a click
+# with the same button and hold, and each step is clicked once.
+function Test-ClickRequest($request, [string]$runId, [array]$plans, [Collections.Generic.HashSet[int]]$used) {
+    $i = 0
+    if ($request.do -cne 'click' -or $request.run -cne $runId -or
+        -not [int]::TryParse([string]$request.i, [ref]$i) -or $i -lt 0 -or $i -ge $plans.Count) { return $false }
+    $plan = $plans[$i]
+    $button = if ($plan.button) { [string]$plan.button } else { 'left' }
+    $hold = if ($plan.hold) { [int]$plan.hold } else { 150 }
+    return ($plan.do -ceq 'click' -and $request.arg.button -ceq $button -and [int]$request.arg.hold -eq $hold -and $used.Add($i))
+}
+
 function Test-CameraInputRequest($request, [string]$runId, [array]$plans, [Collections.Generic.HashSet[int]]$used) {
     $i = 0
     if ($request.do -cnotin @('turn','wheel') -or $request.run -cne $runId -or
@@ -692,6 +759,7 @@ if ($Publish -and @($stepsJson.steps | Where-Object { $_.cameraTrace -eq $true }
 }
 $run = [ordered]@{ id = $runId; steps = $stepsJson.steps }
 $cameraInputRequests = [Collections.Generic.HashSet[int]]::new()
+$clickRequests = [Collections.Generic.HashSet[int]]::new()
 foreach ($f in @($resultsFile, $ackFile)) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force } }
 [IO.File]::WriteAllText($runFile, ($run | ConvertTo-Json -Depth 8))
 [IO.File]::WriteAllText($ackFile, '0')
@@ -746,6 +814,22 @@ function Read-LauncherFailure {
     return $why.Trim()
 }
 
+# The launcher's hold on Play for the mods (#9863), from its log lines:
+# launcher.log says "<why> Play waits for <what>." when the collection card
+# holds Play (Shell.cs, SayCollectionHold) and "Play no longer waits on the
+# mods" when it lets go. It holds only once it has read both the revision
+# installed here and the server's, and nothing in an unattended run changes
+# either, so a hold the launcher has said is the run's answer. Given the
+# hold so far, it returns the hold after these lines: the launcher's own
+# words, or '' for none.
+function Get-LauncherHold([string[]]$lines, [string]$hold) {
+    foreach ($l in $lines) {
+        if ($l -match ($launcherStamp + '(The collection (?:here is on revision \d+|is not installed yet)\b.* Play waits for .+\.)$')) { $hold = $Matches[1] }
+        elseif ($l -match ($launcherStamp + 'Play no longer waits on the mods')) { $hold = '' }
+    }
+    return $hold
+}
+
 # Windows' two Skyrim folders, and whether either still points at this build.
 function Get-StillRedirected {
     $docs = [Environment]::GetFolderPath('MyDocuments')
@@ -770,7 +854,7 @@ try {
     # run on 26 Nov failed its first key with LockApp in front, and a key
     # tapped inside the game at 2:09 PM was dropped as the game saw itself
     # minimised. LogonUI runs in a session only while it is locked or at the
-    # sign-in screen. So a locked PC is said at once, on the Deployment, and
+    # sign-in screen. So a locked PC is said at once, in the run's result, and
     # the launcher is not started for a run that cannot press a key.
     $mySession = (Get-Process -Id $PID).SessionId
     if (@(Get-Process -Name LogonUI -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $mySession }).Count) {
@@ -792,6 +876,9 @@ try {
     $toldChannel = ''
     $launcherGoneSince = $null
     $sawPlay = ''
+    # The launcher's hold on Play for the mods, as its log last said it
+    # (Get-LauncherHold, #9863).
+    $hold = ''
     # What the loop saw, said each time it changes: the window it looks in and
     # Play in it (26 Nov: launcher 1.3.125 was Ready with a clean scan, and
     # for 15 minutes Play was never pressable, with nothing to say whether
@@ -882,16 +969,19 @@ try {
             $next = Get-Process -Name Thornswood -ErrorAction SilentlyContinue | Where-Object {
                 $_.Id -ne $launcher.Id -and $_.Path -and [string]::Equals($_.Path, $launcherExe, [StringComparison]::OrdinalIgnoreCase)
             } | Select-Object -First 1
-            if ($next) { Say "The launcher closed (exit code $($launcher.ExitCode)) and Velopack started it again, process $($next.Id): following that one."; $launcher = $next; $launcherGoneSince = $null; $toldWaiting = $false; continue }
+            if ($next) { Say "The launcher closed (exit code $($launcher.ExitCode)) and Velopack started it again, process $($next.Id): following that one."; $launcher = $next; $launcherGoneSince = $null; $toldWaiting = $false; $hold = ''; continue }
             if (((Get-Date) - $launcherGoneSince).TotalMinutes -ge 2) { throw "The launcher closed by itself, exit code $($launcher.ExitCode), and no launcher started after it in two minutes" }
             Start-Sleep -Milliseconds 500
             continue
         }
         $launcherGoneSince = $null
         $launcher.Refresh()
+        $hold = Get-LauncherHold @(Read-LauncherLines) $hold
         $h = $launcher.MainWindowHandle
         $ch = Get-InstalledChannel
         if ($ch -and $ch -ne 'dev') {
+            # Held against another channel's server, which is not the run's.
+            $hold = ''
             if ($toldChannel -ne $ch) { Say "The launcher in place is $ch's; waiting for it to take dev's package."; $toldChannel = $ch }
             Start-Sleep -Milliseconds 500
             continue
@@ -915,6 +1005,15 @@ try {
                 $pressed = $true
                 Say ('Pressed Play (' + $btn.Current.Name + ')')
                 break
+            }
+            # The launcher has said why Play waits, and nothing in this run
+            # changes it, so the run ends now with the launcher's own words
+            # (#9863: on 22 Dec it waited 15 minutes and ended "Play was not
+            # there to press" while launcher.log said why).
+            if ($hold -and $btn -and -not $btn.Current.IsEnabled) {
+                $how = [ThornswoodRealClient.Win]::Shot($h, (Join-Path $Out 'launcher-hold.png'))
+                Say "shot launcher-hold ($how)"
+                throw "The launcher holds Play: $hold"
             }
             if (-not $toldWaiting) { Say 'The launcher is up; Play is not pressable yet.'; $toldWaiting = $true }
         }
@@ -981,6 +1080,14 @@ try {
                         $reply.ok = $delivery.ok
                         $reply.note = $delivery.note
                         Say "camera $($o.do) $($o.arg): $($delivery.note) (ok=$($delivery.ok))"
+                    } elseif ($o.do -ceq 'click') {
+                        $handle = if ($proc) { $proc.MainWindowHandle } else { [IntPtr]::Zero }
+                        if (Test-ClickRequest $o $runId $stepsJson.steps $clickRequests) {
+                            $delivery = Invoke-GameClick $handle ([string]$o.arg.button) ([int]$o.arg.hold)
+                        } else { $delivery = @{ ok = $false; note = 'click request does not match an unused click step of the run' } }
+                        $reply.ok = $delivery.ok
+                        $reply.note = $delivery.note
+                        Say "click $(($o.arg | ConvertTo-Json -Compress)): $($delivery.note) (ok=$($delivery.ok))"
                     } elseif ($o.do -eq 'end') { $ended = $true }
                     [IO.File]::WriteAllText($ackFile, ($reply | ConvertTo-Json -Compress))
                 }
@@ -1139,14 +1246,6 @@ if ($Publish) {
         if ($LASTEXITCODE -ne 0) { throw "Could not take down the older run $($r.tag_name)" }
         Say "Took down the older run $($r.tag_name)."
     }
-    $state = (gh api "repos/$Repo/deployments/$($dep.id)/statuses?per_page=1" | ConvertFrom-Json | Select-Object -First 1).state
-    if (-not $state) { $state = 'success' }
-    $desc = ("Real game run: $result. $note")
-    if ($desc.Length -gt 140) { $desc = $desc.Substring(0, 137) + '...' }
-    $body = @{ state = $state; description = $desc; log_url = $relUrl; auto_inactive = $false } | ConvertTo-Json -Compress
-    $body | gh api --method POST "repos/$Repo/deployments/$($dep.id)/statuses" --input - | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "Could not say the run on Deployment $($dep.id)" }
-    Say "On Deployment $($dep.id) ($tag), its state left $state."
 }
 
 if ($result -ne 'passed') { exit 1 }

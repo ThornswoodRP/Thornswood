@@ -40,7 +40,7 @@ $seams = @($ast.FindAll({ param($node)
     $node.Extent.Text -ceq '$timedOut = -not $process.WaitForExit($TimeoutSeconds * 1000)'
 }, $true))
 if ($errors.Count -or $seams.Count -ne 1) { throw 'expected exactly one unchanged timeout seam' }
-$global:fixtureReady = @{ Path = $Ready; ExitedParent = [bool]$ExitedParent; Observed = $false; Stamp = 0L; Wait = 0.0; ChildId = 0; Child = $null }
+$global:fixtureReady = @{ Path = $Ready; ExitedParent = [bool]$ExitedParent; Observed = $false; Stamp = 0L; Wait = 0.0; ChildId = 0; Child = $null; Text = $null; Why = '' }
 $global:fixtureBreakpoint = Set-PSBreakpoint -Script $Runner -Line $seams[0].Extent.StartLineNumber -Action {
     $setup = [Diagnostics.Stopwatch]::StartNew()
     while ((-not [IO.File]::Exists($global:fixtureReady.Path) -or ($global:fixtureReady.ExitedParent -and -not $process.HasExited)) -and $setup.Elapsed.TotalSeconds -lt 20) {
@@ -53,11 +53,20 @@ $global:fixtureBreakpoint = Set-PSBreakpoint -Script $Runner -Line $seams[0].Ext
         # The handle keeps its id from going to another process, and its
         # HasExited reads this process, not whatever has the id later.
         # This runs in the runner's own scope, so it sets nothing there.
-        $global:fixtureReady.ChildId = [int][IO.File]::ReadAllText($global:fixtureReady.Path)
         try {
+            # For a moment after the rename the file is still held with the
+            # right to delete it, and Windows refuses a reader that does not
+            # share that right. ReadAllText does not: 151 of 3000 reads right
+            # after a rename were refused, and none of 3000 opened this way
+            # (measured on Windows 11, 22 Dec 2026).
+            $global:fixtureReady.Text = [IO.StreamReader]::new([IO.FileStream]::new($global:fixtureReady.Path, 'Open', 'Read', ([IO.FileShare]'ReadWrite, Delete')))
+            $global:fixtureReady.ChildId = [int]$global:fixtureReady.Text.ReadToEnd()
             $global:fixtureReady.Child = [Diagnostics.Process]::GetProcessById($global:fixtureReady.ChildId)
             $null = $global:fixtureReady.Child.SafeHandle
-        } catch { $global:fixtureReady.Observed = $false }
+        } catch {
+            $global:fixtureReady.Observed = $false
+            $global:fixtureReady.Why = "$_"
+        } finally { if ($global:fixtureReady.Text) { $global:fixtureReady.Text.Dispose() } }
     }
     $global:fixtureReady.Stamp = [Diagnostics.Stopwatch]::GetTimestamp()
     Remove-PSBreakpoint -Breakpoint $global:fixtureBreakpoint
@@ -79,7 +88,7 @@ try {
         if (-not $child.HasExited) { $child.Kill($true); $null = $child.WaitForExit(5000) }
         $child.Dispose()
     }
-    [IO.File]::WriteAllText($Result, (@{ ready = $global:fixtureReady.Observed; wait = $global:fixtureReady.Wait; elapsed = $elapsed; childId = $global:fixtureReady.ChildId; childGone = [bool]$childGone } | ConvertTo-Json))
+    [IO.File]::WriteAllText($Result, (@{ ready = $global:fixtureReady.Observed; wait = $global:fixtureReady.Wait; elapsed = $elapsed; childId = $global:fixtureReady.ChildId; childGone = [bool]$childGone; why = $global:fixtureReady.Why } | ConvertTo-Json))
 }
 exit $code
 '@)
@@ -90,7 +99,7 @@ function RunReady([string]$Ready, [string]$Executable = $Python, [switch]$Exited
     $result = if ([IO.File]::Exists($resultPath)) { [IO.File]::ReadAllText($resultPath) | ConvertFrom-Json } else { $null }
     $readyOkay = $result -and $result.ready -and $result.wait -lt 20 -and $result.elapsed -ge 0
     Yes "fixture $Ready publishes readiness within its separate 20-second setup bound" $readyOkay
-    if (-not $readyOkay) { throw "fixture readiness failed: $output" }
+    if (-not $readyOkay) { throw "fixture readiness failed (what the ready runner kept: $($result | ConvertTo-Json -Compress)): $output" }
     $script:activeSeconds = $result.elapsed
     $script:childGone = [bool]$result.childGone
     if (-not $script:childGone) { Write-Host ("the fixture's child, id {0}, was still running when the runner returned:" -f $result.childId); Write-Host $output }

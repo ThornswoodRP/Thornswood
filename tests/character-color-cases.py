@@ -112,7 +112,8 @@ class PaletteTest(unittest.TestCase):
                          (b'\x03', fid(0x02000201), fid(0x100)))
 
     def test_authored_color_records_have_unique_stable_ids_and_playable_rgba(self):
-        records = C.character_color_records()
+        records = C.topic_records()
+        records = [r for r in records if r.tag == b'CLFM']
         actual = {r.fid & 0xffffff: dict(C.subrecords(r.data)) for r in records}
         self.assertEqual(set(actual), set(range(0xe80054, 0xe8005a)))
         self.assertEqual(len(records), len(actual))

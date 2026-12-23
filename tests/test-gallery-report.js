@@ -182,10 +182,7 @@ yes('Play still has GalleryCard spotlight',
 yes('NavGallery exists', /x:Name="NavGallery"/.test(XAML));
 yes('PageGallery exists', /x:Name="PageGallery"/.test(XAML));
 for (const name of ['BtnGalleryChoose', 'BtnGallerySend', 'BtnGalleryRefresh',
-                    'BoxGalleryBy', 'BoxGalleryNote', 'BoxGalleryWhy',
-                    'BtnGalleryReportSend', 'BtnGalleryReportCancel',
-                    'GalleryApprovedList',
-                    'GalleryPageReportRow', 'TxtGalleryPageSaid',
+                    'BoxGalleryBy', 'BoxGalleryNote', 'GalleryApprovedList', 'TxtGalleryPageSaid',
                     'GalleryDrop', 'GalleryChosenList']) {
   yes('MainWindow.axaml has ' + name, XAML.indexOf('x:Name="' + name + '"') > 0);
   yes('Shell.cs takes ' + name + ' from the window', SHELL.indexOf('win.' + name + ';') > 0);
@@ -198,7 +195,7 @@ yes('own waiting and staff waiting have separate sections in XAML',
     XAML.includes('x:Name="GalleryWaitingSection"'));
 yes('credit and report reasons are selection fields',
     /ComboBox x:Name="BoxGalleryBy"/.test(XAML) &&
-    /ComboBox x:Name="BoxGalleryReason"/.test(XAML) &&
+    /new ComboBox \{ Theme = Look\("SelectField"\), ItemsSource = ReportReasons,/.test(SHELL) &&
     /boxGalleryBy\.SelectedItem is string by/.test(SHELL));
 yes('Play gallery uses the full backdrop without a separate gallery slab',
     !/Text="From the world"/.test(XAML) && /x:Name="GalleryImageNext"/.test(XAML));
@@ -209,12 +206,12 @@ yes('Play byline has no from the world suffix',
 yes('Gallery.FetchPending loads waiting thumbs with ticket',
     /public static Bitmap FetchPending\(Pending item\)/.test(GALLERY));
 yes('Shell wires the drop zone', /WireGalleryDrop\(\)/.test(SHELL));
-yes('approved list is a WrapPanel of image cards',
-    /WrapPanel x:Name="GalleryApprovedList"/.test(XAML));
+yes('approved list is a grid of image cards',
+    /tw:CardGrid x:Name="GalleryApprovedList"/.test(XAML));
 yes('pending cards have a separate staff waiting list with Accept in Shell',
-    /WrapPanel x:Name="GalleryWaitingList"/.test(XAML) &&
+    /tw:CardGrid x:Name="GalleryWaitingList"/.test(XAML) &&
     /FillGalleryGrid\(/.test(SHELL) &&
-    /accept\.Content = "Accept"/.test(SHELL) &&
+    /var accept = new Button \{[^}]*Content = "Accept"/.test(SHELL) &&
     /GalleryDeletePending\(/.test(SHELL));
 yes('Reject button is gone from Shell UI',
     SHELL.indexOf('Content = "Reject"') < 0 &&
@@ -224,15 +221,14 @@ yes('staff queue and Accept require the authenticated site reply',
     /bool staff = doors && galleryWho\.Staff;/.test(SHELL));
 
 {
-  // Last in all three arrays, whatever its number: the Controls page left
+  // Last in both arrays, whatever its number: the Controls page left
   // them in #3126 and the pages after it moved down one.
   const at = Number((/PageGallery = (\d+);/.exec(SHELL) || [])[1]);
   const nav = (/navButtons = new Button\[\] \{([\s\S]*?)\};/.exec(SHELL) || ['', ''])[1].match(/win\.(\w+)/g) || [];
   const grids = (/pages = new Control\[\] \{([\s\S]*?)\};/.exec(SHELL) || ['', ''])[1].match(/win\.(\w+)/g) || [];
-  const titles = ((/PageTitles = \{([\s\S]*?)\};/.exec(SHELL) || ['', ''])[1].match(/"[^"]*"/g) || []);
-  yes('PageGallery (' + at + ') is the last index of the three arrays (' + nav.length + ', ' + grids.length + ', ' + titles.length + ')',
-      at === nav.length - 1 && at === grids.length - 1 && at === titles.length - 1 &&
-      nav[at] === 'win.NavGallery' && grids[at] === 'win.PageGallery' && titles[at] === '"Gallery"');
+  yes('PageGallery (' + at + ') is the last index of both arrays (' + nav.length + ', ' + grids.length + ')',
+      at === nav.length - 1 && at === grids.length - 1 &&
+      nav[at] === 'win.NavGallery' && grids[at] === 'win.PageGallery');
 }
 yes('ShowPage rebuilds the Gallery page',
     /else if \(i == PageGallery\) BuildGalleryPage\(\);/.test(SHELL));

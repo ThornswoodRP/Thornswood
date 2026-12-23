@@ -23,16 +23,16 @@
        not move, and the panel stays up with the reason.
     C  Brenna rides to Solitude: 20 gold leave her pack, she is at
        Solitude's carriage in one move, the panel closes, and Whiterun's
-       drop box holds its six-gold share of the fare.
+       court has its six-gold share of the fare.
     D  At Solitude, Thaer's carriage goes to Rorikstead, a village of
        Whiterun's hold, for 20, a stop in another hold, and she rides it.
        Nobody drives from Rorikstead, so a ride from there is refused.
     E  A stop the carriage does not go to is refused and nothing is taken.
        A ride with no driver near is refused and the panel closes.
     F  Corvin takes the Northern Maiden from Windhelm to Raven Rock: the
-       crossing is 40, into Windhelm's drop box. Raven Rock's ferry to Tel
+       crossing is 40, a share to Windhelm's court. Raven Rock's ferry to Tel
        Mithryn is 10.
-    G  A restart: the fares in the drop boxes are as they were.
+    G  A restart: the fares of the courts are as they were.
     Z  No handler threw, no engine call the engine does not have was made,
        and no timer threw.
 
@@ -87,8 +87,8 @@ function last(a) { const h = w.heard(a); return h.length ? h[h.length - 1] : '';
 function view(a) { return w.prop(a, 'thornswoodRideView') || {}; }
 function gold(a) { return w.count(a, GOLD); }
 function fares(hold) {
-  const items = ((P().dropbox()[hold] || {}).items) || [];
-  return items.filter(function (it) { return it.kind === 'fare'; }).reduce(function (s, it) { return s + it.count; }, 0);
+  // What the hold's court was given of the fares (test-scenario-courts.js has the coffer it goes into).
+  return P().courtMoney(hold).week.fare;
 }
 function press(a, driver) { w.say(a, '/ride e ' + (driver >>> 0).toString(16)); return view(a); }
 function ride(a, name) { w.say(a, '/ride ' + name); return view(a); }
@@ -171,7 +171,7 @@ finishJourney(BRENNA);
 yes('C1 she is at Solitude\'s carriage, in one move', atStop(BRENNA, SOLITUDE) &&
     w.did.slice(did0).filter(function (d) { return d[1] === BRENNA && d[2] === 'set' && d[3] === 'locationalData'; }).length === 1);
 yes('C1 the panel closes', v.open === false);
-yes('C1 and Whiterun\'s drop box holds its six-gold share of the fare (' + box0 + ' to ' + fares('whiterun') + ')', fares('whiterun') === box0 + 6 && fares('solitude') === 8);
+yes('C1 and Whiterun\'s court has its six-gold share of the fare (' + box0 + ' to ' + fares('whiterun') + ')', fares('whiterun') === box0 + 6 && fares('solitude') === 8);
 
 // ------------------------------------------- D. another hold's village --
 w.moveTo(BRENNA, SOLITUDE.world, by(SOLITUDE, 60));
@@ -180,7 +180,7 @@ yes('D1 Thaer\'s panel at Solitude has Rorikstead, Whiterun\'s village, at 20 ('
     v.driver === 'Thaer' && fareOf(v, 'Rorikstead') === 20);
 ride(BRENNA, 'Rorikstead');
 finishJourney(BRENNA);
-yes('D1 she rides there: 20 more, into Solitude\'s box (' + last(BRENNA) + ')',
+yes('D1 she rides there: 20 more, a share of it to Solitude\'s court (' + last(BRENNA) + ')',
     gold(BRENNA) === 60 && atStop(BRENNA, stop('carriage:rorikstead')) && fares('solitude') === 14);
 const ERIK = driverOf(stop('carriage:rorikstead'), w.idOf(stop('carriage:rorikstead').ref));
 v = press(BRENNA, ERIK);
@@ -204,7 +204,7 @@ const wh0 = fares('windhelm');
 ride(CORVIN, 'Raven Rock');
 yes('F1 a paid Northern Maiden passage waits for its crossing', !atStop(CORVIN, RAVEN));
 finishJourney(CORVIN);
-yes('F1 Corvin crosses for 40, into Windhelm\'s drop box (' + last(CORVIN) + ')',
+yes('F1 Corvin crosses for 40, a share of it to Windhelm\'s court (' + last(CORVIN) + ')',
     gold(CORVIN) === 20 && atStop(CORVIN, RAVEN) && fares('windhelm') === wh0 + 13);
 w.moveTo(CORVIN, FERRY.world, by(FERRY, 60));
 v = press(CORVIN, MASLYN);
@@ -212,12 +212,12 @@ yes('F2 Raven Rock\'s own ferry goes to Tel Mithryn for 10 (' + fareOf(v, 'Tel M
 ride(CORVIN, 'Tel Mithryn');
 const ravenFare = fares('ravenrock');
 finishJourney(CORVIN);
-yes('F2 and he rides it (' + last(CORVIN) + ')', gold(CORVIN) === 10 && atStop(CORVIN, stop('solstheim:telmithryn')) && fares('ravenrock') === ravenFare && ravenFare === 21);
+yes('F2 and he rides it (' + last(CORVIN) + ')', gold(CORVIN) === 10 && atStop(CORVIN, stop('solstheim:telmithryn')) && fares('ravenrock') === ravenFare && ravenFare === 17);
 
 // H. A previously opened Ride button cannot bypass current movement restrictions.
 function journeyState() {
   const row = w.row(BRENNA);
-  return JSON.stringify([row.worldOrCellDesc, row.pos, row.inventory, P().dropbox()]);
+  return JSON.stringify([row.worldOrCellDesc, row.pos, row.inventory, P().courtMoney('whiterun')]);
 }
 function rideMoves(since) {
   return w.did.slice(since).filter(row => row[1] === BRENNA && row[2] === 'set' && row[3] === 'locationalData');
@@ -290,7 +290,7 @@ w.say(BRENNA,'/ride staff all fares between 22 10 45 45');
 yes('I ordinary character cannot change staff fare settings', C.fare(WHITERUN,SOLITUDE)===20);
 w.say(ALDIS,'/ride staff all fares between 22 10 45 45');
 yes('I staff can set default fare and shares', C.fare(WHITERUN,SOLITUDE)===22 && view(ALDIS).rules.shares.between.join(',')==='10,45,45');
-w.say(ALDIS,'/ride staff all hold-fares whiterun 12 18');
+w.say(ALDIS,'/ride staff all hold-fares whiterun 12 18 9');
 yes('I staff can set an explicit hold override', C.fare(WHITERUN,SOLITUDE)===18);
 w.say(ALDIS,'/ride staff all stop carriage:whiterun');
 yes('I stopping the driver removes their routes', C.destinations(WHITERUN).length===0);
@@ -306,7 +306,7 @@ yes('G1 the server restarts', r.loaded);
 ALL.forEach(w.arrive);
 w.run(30000);
 const after = JSON.stringify(['whiterun', 'solitude', 'windhelm', 'ravenrock'].map(fares));
-yes('G1 and the fares in the drop boxes are as they were (' + after + ')', after === kept);
+yes('G1 and the fares of the courts are as they were (' + after + ')', after === kept);
 
 // ------------------------------------------------------------- Z. clean --
 yes('Z no handler threw and nothing the engine would refuse was done (' + w.faults.slice(0, 3).join(' | ') + ')', w.faults.length === 0);

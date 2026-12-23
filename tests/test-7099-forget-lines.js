@@ -45,7 +45,7 @@ yes('the bin asks, and says the bin, also when the click lands on the card',
 yes('Enter on the strip says Enter before it forgets',
   page.includes("if (key === 'Enter') { if (forgetMatches(asking)) { answered('confirmed by Enter'); forget(asking); } return true; }"));
 yes('the Forget button says so before it forgets',
-  page.includes("if (forgetMatches(e.id)) { answered('confirmed by the Forget button'); forget(e.id); }"));
+  page.includes("if (forgetMatches(asking)) { answered('confirmed by the Forget button'); forget(asking); }"));
 yes('Escape and the Keep button say the character was kept',
   page.includes("answered('kept, by Escape'); asking = 0;") && page.includes("answered('kept, by the Keep button'); asking = 0;"));
 const forgets = (page.match(/forget\((asking|e\.id)\)/g) || []).length;

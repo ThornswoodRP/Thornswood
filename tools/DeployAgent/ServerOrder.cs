@@ -56,6 +56,47 @@ public static class ServerOrder
     /// <summary>The folder of the box's game archive store (OnBox.ps1,
     /// $ThornswoodCreationFolder) Send-GameArchives.ps1 puts them in.</summary>
     public const string CreationFolder = "Creation";
+    /// <summary>The creation settings of a commit, whose "hall" is where a
+    /// new character first stands.</summary>
+    public const string Chargen = "game/data/chargen.json";
+
+    /// <summary>Where a new character first stands: a cell by its own id and
+    /// its plugin, the spot in it and the way they face.</summary>
+    public sealed record Start(uint Cell, string Plugin, double[] Pos, double AngleZ);
+
+    /// <summary>The Release commit's hall, or null when it has no
+    /// game/data/chargen.json (null). Throws InvalidDataException when the
+    /// file names no hall.</summary>
+    public static Start? ReadStart(byte[]? chargen)
+    {
+        if (chargen == null) return null;
+        using var d = JsonDocument.Parse(chargen);
+        if (d.RootElement.ValueKind == JsonValueKind.Object && d.RootElement.TryGetProperty("hall", out var h) && h.ValueKind == JsonValueKind.Object &&
+            h.TryGetProperty("desc", out var dv) && dv.ValueKind == JsonValueKind.String &&
+            h.TryGetProperty("pos", out var pv) && Three(pv) is { } pos && h.TryGetProperty("rot", out var rv) && Three(rv) is { } rot)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(dv.GetString() ?? "", @"^([0-9a-fA-F]{1,6}):([^/\\:]+)$");
+            if (m.Success) return new Start(Convert.ToUInt32(m.Groups[1].Value, 16), m.Groups[2].Value, pos, rot[2]);
+        }
+        throw new InvalidDataException($"{Chargen} names no hall, so where a new character first stands is not known");
+
+        static double[]? Three(JsonElement e) =>
+            e.ValueKind == JsonValueKind.Array && e.GetArrayLength() == 3 && e.EnumerateArray().All(x => x.ValueKind == JsonValueKind.Number)
+                ? e.EnumerateArray().Select(x => x.GetDouble()).ToArray() : null;
+    }
+
+    /// <summary>Whether the plugin file is light, by the rule the engine and
+    /// the game use: an .esl name, or 0x200 in the TES4 record's flags.</summary>
+    static bool IsLight(string path)
+    {
+        if (path.EndsWith(".esl", StringComparison.OrdinalIgnoreCase)) return true;
+        var b = new byte[12];
+        if (!File.Exists(path)) throw new InvalidDataException($"{path} is not there, so whether it is a light plugin cannot be read");
+        using (var f = Files.OpenShared(path))
+            if (f.ReadAtLeast(b, 12, false) < 12 || !b.AsSpan(0, 4).SequenceEqual("TES4"u8))
+                throw new InvalidDataException($"{path} is not a plugin (no TES4 header), so whether it is light cannot be read");
+        return (BitConverter.ToUInt32(b, 8) & 0x200) != 0;
+    }
 
     /// <summary>One file of Skyrim's own: its name, size and hash, a sha256
     /// when Sha256 and a sha1 otherwise.</summary>
@@ -193,6 +234,23 @@ public static class ServerOrder
         return o;
     }
 
+    /// <summary>The order a commit records for the servers, which its content
+    /// build moves to that commit's collection record.</summary>
+    public const string OrderRecord = "records/load-order.json";
+
+    /// <summary>The plugins a commit's records name for the servers' order:
+    /// its records/load-order.json's and its collection record's.</summary>
+    public static HashSet<string> Named(byte[] orderRecord, byte[] collection)
+    {
+        using var d = JsonDocument.Parse(orderRecord);
+        if (d.RootElement.ValueKind != JsonValueKind.Object || !d.RootElement.TryGetProperty("loadOrder", out var lo) || lo.ValueKind != JsonValueKind.Array || lo.GetArrayLength() == 0)
+            throw new InvalidDataException($"{OrderRecord} has no load order");
+        var o = new HashSet<string>(ReadRecord(collection).Rows.Keys, StringComparer.OrdinalIgnoreCase);
+        foreach (var x in lo.EnumerateArray())
+            o.Add(x.ValueKind == JsonValueKind.String ? x.GetString() ?? "" : throw new InvalidDataException($"{OrderRecord} names a plugin that is not a string"));
+        return o;
+    }
+
     /// <summary>What a move puts in: Files, by their path under the server's
     /// root (server-settings.json with the new loadOrder, and plugins/X for
     /// each plugin copied from the store), to the staged file; Entries, the
@@ -217,14 +275,20 @@ public static class ServerOrder
     /// plugins the Release itself puts in (ServerPlugins), which the record
     /// does not hold. Throws InvalidDataException with the reason when the
     /// order cannot be the server's, having touched nothing of the server.
-    /// mayDrop are the plugins the order may leave out (MayDrop). creation are
+    /// mayDrop are the plugins the order may leave out (MayDrop), and since
+    /// those the Release the server runs added after this one was made, which
+    /// it leaves out on the way back (#10059). creation are
     /// the Release commit's Skyrim.ccc plugins (ReadCreation): one the order
     /// adds is a file of Skyrim itself, so it and its archive come from the
     /// Creation folder of gameData, the box's game archive store, which
     /// Send-GameArchives.ps1 fills, each held to its record there and again
-    /// once staged, and never from the collection's store.</summary>
+    /// once staged, and never from the collection's store. start is where a
+    /// new character first stands (ReadStart): the settings keep it as a plain
+    /// form id, whose top byte is the plugin's place among the full plugins,
+    /// so it is written again for each order. Every server build the agent
+    /// puts in loads light plugins, which take no such place.</summary>
     public static Move Stage(string root, IReadOnlyList<string> want, Collection record, string storeRoot, string stage, IReadOnlyCollection<string> ours, Action<string> log, IReadOnlyCollection<string>? mayDrop = null,
-        IReadOnlyDictionary<string, Creation>? creation = null, string gameData = "")
+        IReadOnlyDictionary<string, Creation>? creation = null, string gameData = "", Start? start = null, IReadOnlyCollection<string>? since = null)
     {
         // Every name is joined to a folder below, so each has to be a plain
         // file name: Of holds a Release's to that, and so does any caller.
@@ -237,10 +301,13 @@ public static class ServerOrder
         var entries = Entries(settings);
         var dropped = Dropped(entries, want);
         var let = mayDrop ?? Array.Empty<string>();
-        var refused = dropped.Where(x => !let.Contains(x, StringComparer.OrdinalIgnoreCase)).ToList();
+        var back = dropped.Where(x => !let.Contains(x, StringComparer.OrdinalIgnoreCase) && since != null && since.Contains(x, StringComparer.OrdinalIgnoreCase)).ToList();
+        var refused = dropped.Where(x => !let.Contains(x, StringComparer.OrdinalIgnoreCase)).Except(back).ToList();
         if (refused.Count > 0)
             throw new InvalidDataException($"the Release's order leaves out {string.Join(", ", refused)}, which the server loads; a plugin a collection revision takes out is named, with why its forms can go, in {DroppedRecord} for {record.Slug} revision {record.Revision}");
-        foreach (var x in dropped.Except(refused, StringComparer.OrdinalIgnoreCase))
+        foreach (var x in back)
+            log($"load order: {x} leaves the server's order: the build it runs added it after this Release was made, and this Release never had it");
+        foreach (var x in dropped.Except(refused).Except(back))
             log($"load order: {x} leaves the server's order: {DroppedRecord} takes it out with {record.Slug} revision {record.Revision}");
         var have = entries.ToDictionary(NameOf, e => e, StringComparer.OrdinalIgnoreCase);
         var plugins = Path.Combine(root, ServerPlugins.Dir);
@@ -301,7 +368,8 @@ public static class ServerOrder
             log($"load order: {n} from the box's store of {record.Slug} revision {record.Revision}, {row.Size:N0} bytes, sha256 {row.Sha256[..12]}");
         }
         settings["loadOrder"] = new JsonArray(newEntries.Select(x => (JsonNode)JsonValue.Create(x)!).ToArray());
-        // A plugin the record lets go is one whose forms can go, and the
+        // A plugin the record lets go is one whose forms can go, and so is
+        // one a build before it goes back past (it has no such form), and the
         // engine is told so by forgetPlugins: a save that still names one of
         // its forms (an item, a head part) then loads without it, where it
         // otherwise stops the server, "X is 827:McmRecorder.esp, but
@@ -325,6 +393,27 @@ public static class ServerOrder
         }
         if (forget.Count > 0) settings["forgetPlugins"] = new JsonArray(forget.Select(x => (JsonNode)JsonValue.Create(x)!).ToArray());
         else settings.Remove("forgetPlugins");
+        if (start != null)
+        {
+            var data = settings["dataDir"]?.GetValue<string>() ?? "data";
+            string At(string entry)
+            {
+                if (files.TryGetValue(ServerPlugins.Dir + "/" + NameOf(entry), out var put)) return put;
+                return Path.IsPathRooted(entry) || entry.Contains(":\\") ? entry : Path.Combine(root, data, entry);
+            }
+            var at = newEntries.FindIndex(e => string.Equals(NameOf(e), start.Plugin, StringComparison.OrdinalIgnoreCase));
+            if (at < 0 || IsLight(At(newEntries[at])))
+                throw new InvalidDataException($"{start.Plugin} is not a full plugin of the Release's order, so a new character has no {start.Cell:x}:{start.Plugin} to start in");
+            var place = newEntries.Take(at).Count(e => !IsLight(At(e)));
+            var cell = $"0x{((uint)place << 24) | start.Cell:X8}";
+            settings["startPoints"] = new JsonArray(new JsonObject
+            {
+                ["pos"] = new JsonArray(start.Pos.Select(x => (JsonNode)JsonValue.Create(x)).ToArray()),
+                ["worldOrCell"] = cell,
+                ["angleZ"] = start.AngleZ,
+            });
+            log($"load order: a new character starts in {start.Cell:x}:{start.Plugin}, {cell} in this order");
+        }
         var staged = Path.Combine(stage, Settings);
         Directory.CreateDirectory(stage);
         Files.WriteWhole(staged, JsonSerializer.SerializeToUtf8Bytes(settings, new JsonSerializerOptions { WriteIndented = true }));

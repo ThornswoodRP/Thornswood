@@ -1,22 +1,18 @@
 """
-The See Every Faction and Hold button, in #staff-updates.
+Takes down the See every faction and hold panel.
 
-Part of the bot: bot.py loads it (#7535).
+Part of the bot: bot_ready.py calls it once a server is ready.
 
-Patrick, 29 Nov 2026, A on the Discord organization cards: a role that staff
-opt into to see every faction and hold. The Discord plan opens every hold and
-faction category to the role (Apply-Discord.py, SEE_ALL in HOLD_STAFF and
-FACTION_STAFF); this button gives it and takes it back. Pressing it again
-turns it off.
+#9479 (20 Dec 2026) put a panel with a "See every faction and hold" button in
+the staff channel the bot speaks in, to hand staff an opt-in role (#7535).
+Patrick, 21 Dec 2026, on seeing it: "what the fuck is the point of it I don't
+understand it seems like useless clutter". The role and its button are gone
+from the plan and the bot; this takes the one post down.
 
-The panel goes in #staff-updates, found by the id in staff-channel.txt, the
-one the bot speaks in for staff: never by a channel's name, which can be two
-channels (#2940). Its message id is written down in the bot's data, so the
-alerts that go in after it never hide it and a restart never posts a second.
-
-Only a staff member gets it: #staff-updates is shut to everybody else, and the
-button checks the rank again, so a button reached some other way does nothing
-for somebody not on staff.
+The post is found by the message id the bot wrote down when it posted it
+(see-all-panel.json, in its data), never by its words, so nothing else of the
+bot's is touched. Once the post is down the record goes with it, so a restart
+does nothing more.
 """
 import json
 import os
@@ -28,103 +24,23 @@ from bot_base import DATA_DIR
 from bot_core import WATCH_ID, client, log
 
 
-SEE_ALL = 'See Every Faction and Hold'
-# Which message in #staff-updates is the panel, by server: the bot's own,
-# beside joins.json.
+# Which message in the staff channel was the panel, by server, as the bot
+# that posted it wrote it down.
 SEE_ALL_POST = os.path.join(DATA_DIR, 'see-all-panel.json')
-# Every staff rank, by name: Apply-Discord.py's STAFF
-# (test-7535-see-all-and-law-index.py holds the two together).
-STAFF_RANKS = ('Owner', 'Co-Owner',
-               'Lead Dev', 'Dev',
-               'Lead Gamemaster', 'Gamemaster', 'Trial Gamemaster',
-               'Lead Loremaster', 'Loremaster',
-               'Lead Moderator', 'Moderator',
-               'Lead Content Creator', 'Content Creator',
-               'Lead Support', 'Support')
-
 SEE_ALL_ID = 'thornswood:see-all'
-SEE_ALL_FIRST_LINE = '**See every faction and hold**'
-SEE_ALL_PANEL = (SEE_ALL_FIRST_LINE + '\n\n'
-                 'Your rank opens the holds and factions you work in. Press the '
-                 'button to see every one of them, and press it again to go back.')
-
-
-def on_staff(who):
-    names = set(r.name.lower() for r in (getattr(who, 'roles', None) or []))
-    return any(n.lower() in names for n in STAFF_RANKS)
-
-
-def _role(guild, name):
-    for r in getattr(guild, 'roles', None) or []:
-        if r.name.lower() == name.lower():
-            return r
-    return None
-
-
-async def _say(interaction, text):
-    await interaction.response.send_message(text, ephemeral=True)
-
-
-async def toggle_see_all(interaction):
-    guild, who = interaction.guild, interaction.user
-    if guild is None or not on_staff(who):
-        await _say(interaction, 'This button is for staff.')
-        return
-    role = _role(guild, SEE_ALL)
-    me = guild.me
-    if role is None or not me.guild_permissions.manage_roles or not role < me.top_role:
-        log('cannot give %s: the role is missing, or the bot has no Manage '
-            'Roles, or its own role is not above it. The Discord plan makes '
-            'the role.' % SEE_ALL)
-        await _say(interaction, 'That cannot be changed right now. Tell a lead.')
-        return
-    try:
-        if role in who.roles:
-            await who.remove_roles(role, reason='Turned off with the staff button')
-            await _say(interaction, 'Off. You see the holds and factions your rank opens.')
-        else:
-            await who.add_roles(role, reason='Turned on with the staff button')
-            await _say(interaction, 'On. You see every hold and faction.')
-    except Exception:
-        log('see-all toggle failed:\n' + traceback.format_exc())
-        await _say(interaction, 'That did not go through. Try again, or tell a lead.')
-
-
-class SeeAllButton(discord.ui.Button):
-    def __init__(self):
-        super().__init__(label='See every faction and hold',
-                         style=discord.ButtonStyle.secondary,
-                         custom_id=SEE_ALL_ID, row=0)
-
-    async def callback(self, interaction):
-        await toggle_see_all(interaction)
-
-
-class SeeAllPanel(discord.ui.View):
-    """Persistent, like the ping buttons, so it outlives a restart."""
-    def __init__(self):
-        super().__init__(timeout=None)
-        self.add_item(SeeAllButton())
 
 
 def _ids(msg):
     ids = []
-    try:
-        for row in getattr(msg, 'components', None) or []:
-            for item in getattr(row, 'children', None) or []:
-                ids.append(getattr(item, 'custom_id', ''))
-    except Exception:
-        return []
+    for row in getattr(msg, 'components', None) or []:
+        for item in getattr(row, 'children', None) or []:
+            ids.append(getattr(item, 'custom_id', ''))
     return ids
 
 
-def see_all_panel_is_current(msg):
-    return getattr(msg, 'content', None) == SEE_ALL_PANEL and _ids(msg) == [SEE_ALL_ID]
-
-
 def _posts():
-    """{server id: panel message id}. None when the record will not read, so
-       nothing is posted that a lost record would make twice."""
+    """{server id: panel message id}, {} when nothing was ever posted, and
+       None when the record will not read."""
     try:
         with open(SEE_ALL_POST, encoding='utf-8') as f:
             got = json.load(f)
@@ -135,50 +51,46 @@ def _posts():
     return got if isinstance(got, dict) else None
 
 
-def _keep(guild_id, message_id):
+def _forget(guild_id):
     rec = _posts() or {}
-    rec[str(guild_id)] = message_id
+    rec.pop(str(guild_id), None)
+    if not rec:
+        os.remove(SEE_ALL_POST)
+        return
     tmp = SEE_ALL_POST + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(rec, f)
     os.replace(tmp, SEE_ALL_POST)
 
 
-async def ensure_see_all_panel(guild):
-    """The panel in #staff-updates: posted when its recorded message is gone,
-       rewritten when its words or button changed, left alone when current.
-       The role itself is the plan's, so nothing is made here."""
-    ch = guild.get_channel(WATCH_ID) if WATCH_ID else None
-    if ch is None:
-        log('no See every faction and hold button: #staff-updates is not a '
-            'channel this bot can see in "%s" (id %s, from staff-channel.txt)'
-            % (guild.name, WATCH_ID or 'missing'))
-        return
+async def take_down_see_all_panel(guild):
     rec = _posts()
     if rec is None:
-        log('%s cannot be read, so the see-all panel is left as it is. Mend '
-            'the file rather than delete it, or a second panel is posted.'
-            % SEE_ALL_POST)
+        log('%s cannot be read, so the see-all panel was not taken down. '
+            'Mend the file; the post is the message it names.' % SEE_ALL_POST)
+        return
+    mid = rec.get(str(guild.id))
+    if not mid:
+        return
+    ch = guild.get_channel(WATCH_ID) if WATCH_ID else None
+    if ch is None:
+        log('the see-all panel (message %s) was not taken down: the staff '
+            'channel is not one this bot can see in "%s" (id %s, from '
+            'staff-channel.txt)' % (mid, guild.name, WATCH_ID or 'missing'))
         return
     try:
-        mid = rec.get(str(guild.id))
-        m = None
-        if mid:
-            try:
-                m = await ch.fetch_message(int(mid))
-            except discord.NotFound:
-                m = None
-        if m is not None and m.author.id == client.user.id and SEE_ALL_ID in _ids(m):
-            if see_all_panel_is_current(m):
-                log('see-all panel is already current in #%s' % ch.name)
-                return
-            await m.edit(content=SEE_ALL_PANEL, view=SeeAllPanel())
-            log('see-all panel updated in #%s' % ch.name)
-            return
-        m = await ch.send(SEE_ALL_PANEL, view=SeeAllPanel(),
-                          allowed_mentions=discord.AllowedMentions.none())
-        _keep(guild.id, m.id)
-        log('see-all panel posted in #%s' % ch.name)
+        try:
+            m = await ch.fetch_message(int(mid))
+        except discord.NotFound:
+            m = None
+        if m is not None:
+            if m.author.id != client.user.id or SEE_ALL_ID not in _ids(m):
+                log('message %s in #%s is not the see-all panel, so it was '
+                    'left alone and the record dropped' % (mid, ch.name))
+            else:
+                await m.delete()
+                log('see-all panel taken down in #%s' % ch.name)
+        _forget(guild.id)
     except Exception:
-        log('could not post the see-all panel in #%s:\n' % ch.name
+        log('could not take the see-all panel down in #%s:\n' % ch.name
             + traceback.format_exc())

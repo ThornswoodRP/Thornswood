@@ -1,5 +1,5 @@
 {
-  "about": "#8934: a coach driver stands on his carriage instead of sitting. Since #6620 (7 Dec) the server holds each coach driver where his seat puts a sitting actor, 132 units above the seat, and never walks him; whether each game then has him in the seat was not measured. Joins the world as helgen-gate.json does, goes to Whiterun with /tp, and reads, three times over half a minute, which actor this game holds at Bjorlam's seat, whether it is the placed Bjorlam or a copy it spawned, and what the game says he is doing: sit state, furniture, AI package and linked reference. Two pictures from behind the carriage. It never presses anything near the carriage.",
+  "about": "#8934: a coach driver stands on his carriage instead of sitting. Since #6620 (7 Dec) the server holds each coach driver where his seat puts a sitting actor, 132 units above the seat, and never walks him; whether each game then has him in the seat was not measured. Joins the world as helgen-gate.json does, goes to Whiterun with /tp, and reads, three times over half a minute, which actor this game holds at Bjorlam's seat, whether it is the placed Bjorlam or a copy it spawned, and what the game says he is doing: sit state, furniture, AI package and linked reference. Two pictures from behind the carriage. Then, from in front of the seat, which is inside Bjorlam's own exterior cell (the cells split at y -12288, between the seat and the spot behind the carriage, and a watch of bones reads only the character's cell), where his body is drawn: the world spot of his skeleton's root, pelvis, feet and head against his own spot, read once and then on every update for twenty seconds, with the animation events the game sends him (22 Dec: the run of 1.3.270 had him sitting in his seat, sit 3, package CartDriverOnCart, his spot exactly the seat's marker 132 above it, and the pictures showed him sitting on the air above the cart). It never presses anything near the carriage. Last, after every reading, E on him as test task #4581 does: whether Skyrim's own Dialogue Menu opens (it should not) and whether the fare panel does.",
   "steps": [
     {
       "do": "page",
@@ -100,17 +100,37 @@
     },
     {
       "do": "page",
-      "why": "after the face the server moves the character on to choosing and opens the K panel; until its answer comes the panel still holds the face step's view, which says not creating, so the step after this one cannot yet tell a new character from a placed one (26 Nov, 1:44 PM: it read placed 21 ms after the race menu closed and the K panel opened after)",
+      "why": "after the face the server moves the character on to choosing and opens the creation panel; until its answer comes the page still holds the face step's view, which says not creating, so the step after this one cannot yet tell a new character from a placed one (26 Nov, 1:44 PM: it read placed 21 ms after the race menu closed and the panel opened after)",
       "timeout": 30000,
       "js": "(function(){var k=window.thornswoodSkills;return !!(k&&k.isCreating&&k.isCreating()===true);})()"
     },
     {
       "do": "page",
-      "why": "a character still in the hall, new or made in an earlier run, takes Starting Location, Whiterun, Review, Confirm on the K panel as a person does; one the server has placed already skips the shot and the trip to town",
-      "skip": 2,
+      "why": "a character still in the creation cellar, new or made in an earlier run, goes through creation as a person does: profession and class left for later, every skill point placed, then Go to the doors on Review; one the server has placed already skips the doors, the shot and the trip to town",
+      "skip": 5,
       "skipIf": "placed",
       "timeout": 120000,
-      "js": "(function(){if(window.__ts5197home)return window.__ts5197home;var k=window.thornswoodSkills;if(!k||!k.isCreating)return '';var made=k.isCreating();if(made===null)return '';if(!made)return 'placed';var r=document.getElementById('ts-skills');if(!r||r.className==='gone')return '';var nav=[].slice.call(r.querySelectorAll('.nav .navrow'));function row(k){for(var i=0;i<nav.length;i++){var e=nav[i].querySelector('.k');if(e&&e.textContent===k)return nav[i];}return null;}var home=row('Starting Location'),review=row('Review');if(!home||!review)return '';var hv=home.querySelector('.v');if(hv&&/\\bneed\\b/.test(hv.className)){if(!/\\bon\\b/.test(home.className)){home.click();return '';}var cards=[].slice.call(r.querySelectorAll('.body .card'));var pick=null;for(var j=0;j<cards.length;j++){var n=cards[j].querySelector('.name');if(n&&/^Whiterun/.test(n.textContent)){pick=cards[j];break;}}if(!pick)pick=cards[0];if(pick)pick.click();return '';}if(!/\\bon\\b/.test(review.className)){review.click();return '';}var c=r.querySelector('[data-act=\"confirm\"]');if(c&&!/\\boff\\b/.test(c.className)){c.click();window.__ts5197home='confirmed '+(hv?hv.textContent:'');return window.__ts5197home;}return '';})()"
+      "js": "(function(){if(window.__ts5197walk)return window.__ts5197walk;var k=window.thornswoodSkills;if(!k||!k.isCreating)return '';var made=k.isCreating();if(made===null)return '';if(!made)return 'placed';var r=document.getElementById('ts-creation');if(!r||r.className!=='on')return '';function all(q){return [].slice.call(r.querySelectorAll(q));}function named(q,t){return all(q).filter(function(e){return !e.disabled&&t.test(e.getAttribute('aria-label')||e.textContent);})[0];}var at=all('.side .on')[0],step=at?at.textContent:'',next=named('.foot button',/^Next$/);if(next){next.click();return '';}if(/^Review/.test(step)){var d=named('.content button',/^(Go to the doors|Another door)$/);if(d){d.click();window.__ts5197walk='walking';return window.__ts5197walk;}return '';}if(/^Skill tree/.test(step)){var plus=named('.content button',/^Put a point in /);if(plus){plus.click();return '';}var chips=all('.content .chip');for(var i=0;i<chips.length;i++){if(/\\bon\\b/.test(chips[i].className)){chips[(i+1)%chips.length].click();return '';}}return '';}var later=named('.content button',/^Choose later/);if(later)later.click();return '';})()"
+    },
+    {
+      "do": "face",
+      "what": "ref",
+      "ref": "2a020:Thornswood-Content.esp",
+      "out": 120,
+      "side": -1,
+      "why": "stand in the cellar 120 units before the Whiterun door, looking at it (the doors face out of the room)",
+      "timeout": 30000
+    },
+    {
+      "do": "key",
+      "code": 18,
+      "why": "E opens the door the character is looking at, which brings creation back on Review with Whiterun and asks whether they are ready"
+    },
+    {
+      "do": "page",
+      "why": "the question whether they are ready to leave the hall; the run presses Confirm, as a person does",
+      "timeout": 60000,
+      "js": "(function(){if(window.__ts5197home)return window.__ts5197home;var r=document.getElementById('ts-creation');if(!r||r.className!=='on')return '';var c=[].slice.call(r.querySelectorAll('.over button')).filter(function(b){return b.textContent==='Confirm';})[0];if(!c)return '';c.click();window.__ts5197home='confirmed';return window.__ts5197home;})()"
     },
     {
       "do": "shot",
@@ -229,6 +249,179 @@
     {
       "do": "shot",
       "name": "driver-seat-later"
+    },
+    {
+      "do": "face",
+      "what": "ref",
+      "ref": "bbf6a:CFTO.esp",
+      "out": 700,
+      "side": 1,
+      "why": "700 units in front of the seat, along its own facing: inside Bjorlam's exterior cell, past the horse"
+    },
+    {
+      "do": "face",
+      "what": "ref",
+      "ref": "bbf6a:CFTO.esp",
+      "stay": true,
+      "up": 132,
+      "why": "turned where the character stands to the driver, at the height the server puts him"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "why": "the camera settles behind the character"
+    },
+    {
+      "do": "shot",
+      "name": "driver-front"
+    },
+    {
+      "do": "refs",
+      "refs": [
+        "bbf6a:CFTO.esp",
+        "bbf6d:CFTO.esp",
+        "bbf6c:CFTO.esp"
+      ],
+      "near": 96,
+      "up": 132,
+      "nodes": [
+        "NPC Root [Root]",
+        "NPC COM [COM ]",
+        "NPC Pelvis [Pelv]",
+        "NPC L Foot [Lft ]",
+        "NPC R Foot [Rft ]",
+        "NPC Head [Head]"
+      ],
+      "label": "his body",
+      "why": "where the game draws Bjorlam: his skeleton's root, centre of mass, pelvis, feet and head in the world, against his own spot and his seat's; the seat's bench is about 117 above the seat's spot (CartFurnDriver01.nif)"
+    },
+    {
+      "do": "watch",
+      "what": "bones",
+      "race": "",
+      "from": "NPC Root [Root]",
+      "nodes": [
+        "NPC COM [COM ]",
+        "NPC Pelvis [Pelv]",
+        "NPC L Foot [Lft ]",
+        "NPC R Foot [Rft ]",
+        "NPC Head [Head]"
+      ],
+      "above": 1000,
+      "jump": 15,
+      "every": 500,
+      "ms": 20000,
+      "label": "his body against his root",
+      "why": "every actor in Bjorlam's cell, on every update for twenty seconds: how far above its skeleton's root each node is drawn, a line whenever one jumps more than 15 units in an update (the game moves a seated server NPC to the server's spot every two seconds), and the animation events the game sends him"
+    },
+    {
+      "do": "refs",
+      "refs": [
+        "bbf6a:CFTO.esp",
+        "bbf6d:CFTO.esp",
+        "bbf6c:CFTO.esp"
+      ],
+      "near": 96,
+      "up": 132,
+      "nodes": [
+        "NPC Root [Root]",
+        "NPC COM [COM ]",
+        "NPC Pelvis [Pelv]",
+        "NPC L Foot [Lft ]",
+        "NPC R Foot [Rft ]",
+        "NPC Head [Head]"
+      ],
+      "label": "his body, later"
+    },
+    {
+      "do": "shot",
+      "name": "driver-front-later"
+    },
+    {
+      "do": "face",
+      "what": "driver",
+      "ref": "bbf6d:CFTO.esp",
+      "task": 4581,
+      "why": "after the readings, stand before Bjorlam as somebody walks up to him"
+    },
+    {
+      "do": "wait",
+      "for": "crosshair",
+      "what": "driver",
+      "timeout": 10000,
+      "task": 4581
+    },
+    {
+      "do": "shot",
+      "name": "driver-prompt",
+      "task": 4581,
+      "why": "what the game's prompt says over him"
+    },
+    {
+      "do": "key",
+      "code": 18,
+      "task": 4581,
+      "why": "E on the driver"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "Dialogue Menu",
+      "open": true,
+      "timeout": 4000,
+      "skip": 1,
+      "task": 4581,
+      "why": "whether Skyrim's own Dialogue Menu opens on E (Stop NPCs from speaking): it should not, and the step's note says whether it came"
+    },
+    {
+      "do": "shot",
+      "name": "driver-dialogue-menu",
+      "task": 4581,
+      "why": "taken only when the Dialogue Menu opened"
+    },
+    {
+      "do": "wait",
+      "for": "message",
+      "match": [
+        "thornswood-front",
+        "ride:wants"
+      ],
+      "timeout": 10000,
+      "task": 4581,
+      "why": "the server answered with his stops and fares"
+    },
+    {
+      "do": "wait",
+      "for": "message",
+      "match": [
+        "thornswood-front",
+        "ride:opened"
+      ],
+      "timeout": 15000,
+      "task": 4581,
+      "why": "the fare panel is up"
+    },
+    {
+      "do": "shot",
+      "name": "ride-panel",
+      "task": 4581
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "task": 4581,
+      "why": "Escape closes the panel; no ride is taken and no fare paid"
+    },
+    {
+      "do": "wait",
+      "for": "message",
+      "match": [
+        "thornswood-front",
+        "ride:closed"
+      ],
+      "timeout": 10000,
+      "task": 4581
     },
     {
       "do": "end"

@@ -24,6 +24,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8')).split(CR).join('');
 const RECIPES_JSON = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'game', 'data', 'recipes.json'), 'utf8').replace(/^﻿/, ''));
@@ -206,7 +207,7 @@ function craftRig(state) {
   const said = [];
   const credited = [];
   let output = null;
-  const mp = {
+  const mp = standInEngine({
     getIdFromDesc: function (d) { return id(d); },
     getDescFromId: function (n) { return descs[n] || ''; },
     get: function (a, key) {
@@ -222,7 +223,7 @@ function craftRig(state) {
       }
     },
     onCraft: null
-  };
+  });
   const g = {
     __thornswoodProgression: P,
     __thornswoodCharacter: { stateOf: function () { return state; }, weaveOf: weaveOf },
@@ -234,10 +235,10 @@ function craftRig(state) {
   const body = [pieces.tools, pieces.toolNumbers, pieces.key, pieces.quality]
     .concat(pieces.fns).join('\n') + '\n' + pieces.onCraft + '\nreturn mp.onCraft;';
   const onCraft = new Function('mp', 'globalThis', 'ITEMS', 'RECIPES_BY_ID', 'KEPT_SMELT', 'guard', 'notify', 'say', 'log',
-    'setTimeout', 'recipelessCraft', 'craftAnswer', 'creditWork', body)(
+    'setTimeout', 'recipelessCraft', 'stationSmith', 'unownedRefusal', 'craftAnswer', 'creditWork', body)(
     mp, g, ITEMS, RECIPES, KEPT, function (n, f) { return f; }, function () {},
     function (a, t) { said.push(t); }, function () {},
-    function (f, ms) { timers.push(f); return 0; }, function () { return undefined; },
+    function (f, ms) { timers.push(f); return 0; }, function () { return undefined; }, function () { return null; }, function () { return null; },
     function () { return { refusal: null, note: null, credit: 'the half' }; },
     function (a, half) { credited.push(half); return ''; });
   const A = 0xff000001;
@@ -454,7 +455,7 @@ function needsRig(states, spots) {
   const ids = {};
   let next = 0x10;
   function idOf(d) { if (!ids[d]) { ids[d] = next++; } return ids[d]; }
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     getDescFromId: function (id) { for (const d in ids) { if (ids[d] === id) { return d; } } return ''; },
     get: function (id, key) {
@@ -466,7 +467,7 @@ function needsRig(states, spots) {
       return store[id] ? store[id].v : undefined;
     },
     set: function (id, key, v) { if (key === 'thornswoodBurn') { return; } if (!store[id]) { store[id] = {}; } store[id].v = v; }
-  };
+  });
   const g = {
     __thornswoodProgression: P,
     __thornswoodCharacter: { stateOf: function (id) { return states[id] || null; } }
@@ -475,7 +476,7 @@ function needsRig(states, spots) {
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite',
     'idOf', 'WARMTH', 'WEATHER', 'WATERS', 'FIRE_SPOTS', 'WORLDSPACES',
-    needsSrc + '\nreturn globalThis.__thornswoodNeeds;')(
+    require('../../tests/fixtures/form-desc-helpers') + needsSrc + '\nreturn globalThis.__thornswoodNeeds;')(
     g, mp, { now: function () { return 1700000000000; } }, { log: function () { } },
     function () { return 0; }, function () { }, function (n, f) { return f; }, function () { }, function () { },
     Math, Number, String, Object, isFinite, idOf, WARMTH, WEATHER, WATERS, FIRE_SPOTS,

@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const source = fs.readFileSync(path.join(__dirname, '../gamemode/needs.ts'), 'utf8');
 const START = 1800000000000, MINUTE = 60000, ACTOR = 10;
 let passed = 0, failed = 0;
@@ -24,13 +25,13 @@ function rig(paused = false, server = {}) {
   const ctx = {
     console: { log() {} }, Date: { now: () => now },
     setInterval: () => 0, clearInterval() {}, guard: (_, fn) => fn, notify() {}, say() {},
-    mp: { makeProperty() {}, getServerSettings: () => ({ ...server, thornswoodPauseSurvival: paused }), get(id, key) {
+    mp: standInEngine({ makeProperty() {}, getServerSettings: () => ({ ...server, thornswoodPauseSurvival: paused }), get(id, key) {
       if (id === 0 && key === 'onlinePlayers') return [ACTOR];
       if (key === 'isGodMode') return god;
       if (key === 'worldOrCellDesc') return '3c:Skyrim.esm';
       if (key === 'thornswoodNeeds') return clone(saved);
       return undefined;
-    }, set(id, key, value) { if (key === 'thornswoodNeeds') saved = clone(value); } }
+    }, set(id, key, value) { if (key === 'thornswoodNeeds') saved = clone(value); } })
   };
   vm.createContext(ctx); vm.runInContext(source, ctx);
   const api = ctx.__thornswoodNeeds;

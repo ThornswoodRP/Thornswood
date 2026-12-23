@@ -1,13 +1,9 @@
 'use strict';
 // Queued place reports -> the whole gamemode's actual registered owner script.
 // The registration recorder observes makeProperty without replacing its behavior.
-const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const standIn = require('../../tests/stand-in-server');
 const t = standIn.checks(), yes = t.yes;
-// The stand-in reads gamemode-tables beside this file, just as the server does.
-const gm = path.join(__dirname, '../.test-6790-' + crypto.randomBytes(8).toString('hex') + '.js');
-const source = fs.readFileSync(process.env.GM || path.join(__dirname, '../gamemode.js'), 'utf8');
-fs.writeFileSync(gm, "'use strict';\n" + 'globalThis.__test6790Properties = {};\n' +
+const before = "'use strict';\n" + 'globalThis.__test6790Properties = {};\n' +
   'var __test6790MakeProperty = mp.makeProperty;\n' +
   'mp.makeProperty = function(name, options) {\n' +
   '  globalThis.__test6790Properties[name] = options;\n' +
@@ -17,10 +13,10 @@ fs.writeFileSync(gm, "'use strict';\n" + 'globalThis.__test6790Properties = {};\
   'mp.set = function(actor, name, value) {\n' +
   '  if (name === "thornswoodSky" && globalThis.__testSkyWrite) { globalThis.__testSkyWrite(actor, value); }\n' +
   '  return __test6790Set.apply(this, arguments);\n' +
-  '};\n' + source);
+  '};\n';
 let w, finished = false;
 try {
-  w = standIn.world({ name: '6790-sky-applied', gm, settings: { thornswoodServer: 'main' } });
+  w = standIn.world({ name: '6790-sky-applied', before, settings: { thornswoodServer: 'main' } });
   const a = w.person(0xff006790, { profileId: 1000, name: 'Brenna', cell: '3c:Skyrim.esm', pos: [0, 0, 0] });
   const b = w.person(0xff006791, { profileId: 1001, name: 'Corvin', cell: '3c:Skyrim.esm', pos: [20, 0, 0] });
   yes('the whole gamemode loads', w.boot());
@@ -230,5 +226,4 @@ try {
   finished = true;
 } finally {
   if (w && !finished) w.done();
-  fs.unlinkSync(gm);
 }

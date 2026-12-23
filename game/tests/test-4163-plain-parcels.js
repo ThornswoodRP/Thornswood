@@ -6,6 +6,10 @@
 // definition, so Patrick's answer (dec_8FzYKRdn6WnvL9dqIZZdpw, 6 Dec 2026)
 // was to rewrite them in plain English under new IDs and retire the old IDs.
 // The rewritten parcels end in -pack where the old ones ended in -parcel.
+// The 34 whose specialist was a person of a world addition the collection
+// lost on 20 Dec 2026 (#9569) moved to Skyrim's own people of the same town
+// and trade, a new definition, so they are offered again under -goods IDs
+// and their -pack IDs are retired the same way.
 //
 // Checks:
 //   1. There are 210 generated parcels, every one under a -pack ID, and no
@@ -43,7 +47,7 @@ function check(name, fn) {
 }
 
 const LINE = /^The (Smith|Woodworker|Tailor|Enchanter|Cook|Alchemist) in ((?:the )?[A-Z][a-z]+) needs (.+) for ([a-z -]+) supplies\. Bring the complete parcel back to this specialist\. Existing or traded goods qualify\.$/;
-const packs = ranked.filter((row) => /-pack$/.test(row.id));
+const packs = ranked.filter((row) => /-(?:pack|goods)$/.test(row.id));
 const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
   'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
 const tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
@@ -60,14 +64,16 @@ function goodsOf(row) {
   return line[3].split(new RegExp('(?:, | and )(?=(?:' + counts + ')(?:-[a-z]+)? )'));
 }
 
-check('1. 210 generated parcels, all under -pack IDs, and no -parcel ID names one any more', () => {
+check('1. 210 generated parcels, all under -pack or -goods IDs, and no retired ID names one any more', () => {
   assert.equal(packs.length, 210);
   assert.equal(ranked.filter((row) => LINE.test(row.text)).length, 210, 'every generated line is a -pack parcel');
   for (const row of packs) {
-    const old = row.id.replace(/-pack$/, '-parcel');
-    assert.ok(!ranked.some((other) => other.id === old), old + ' is retired from the definitions');
-    assert.ok(!activation.some((pin) => pin.id === old), old + ' is off the activation manifest');
-    assert.ok(!Object.prototype.hasOwnProperty.call(publication, old), old + ' is off the published list');
+    const base = row.id.replace(/-(?:pack|goods)$/, '');
+    for (const old of [base + '-parcel'].concat(row.id.endsWith('-goods') ? [base + '-pack'] : [])) {
+      assert.ok(!ranked.some((other) => other.id === old), old + ' is retired from the definitions');
+      assert.ok(!activation.some((pin) => pin.id === old), old + ' is off the activation manifest');
+      assert.ok(!Object.prototype.hasOwnProperty.call(publication, old), old + ' is off the published list');
+    }
   }
 });
 
@@ -136,26 +142,19 @@ check('7. two variants of one good are told apart in words', () => {
 
 check('8. the panel shows retired work with Leave work and no payment or Turn in', () => {
   const fs = require('node:fs'), vm = require('node:vm');
-  const nodes = new Map();
-  const node = () => ({ style: {}, querySelector(selector) {
-    if (!nodes.has(selector)) nodes.set(selector, node()); return nodes.get(selector);
-  }, querySelectorAll: () => [], appendChild() {} });
-  const ui = { document: { head: node(), body: node(), createElement: node, addEventListener() {} },
-    window: { skyrimPlatform: { sendMessage() {} } } };
-  vm.runInNewContext(fs.readFileSync(path.join(root, 'game/ui/thornswood-merchant.js'), 'utf8'), ui);
-  ui.window.thornswoodMerchant.setData({ trader: 'Brenna', place: 'Eastmarch', purse: 250, quests: [{
+  const page = require('../../tests/fixtures/panel-page.js')();
+  page.run('thornswood-merchant.js', fs.readFileSync(path.join(root, 'game/ui/thornswood-merchant.js'), 'utf8'));
+  page.win.thornswoodMerchant.setData({ trader: 'Brenna', place: 'Eastmarch', purse: 250, quests: [{
     id: 'q-windhelm-smith-novice-parcel', name: 'Retired work', kind: 'commission', who: '', state: 'open', retired: true,
     check: 'That work is no longer offered. You can leave it without payment.', locations: 'Leave it with this trader.',
     exactMerchant: true, hours: 6, count: 1, item: 'Fur Boots', gold: null, token: 3, waiting: false, waitMinutes: 0,
     goods: [{ count: 1, name: 'Fur Boots' }, { count: 1, name: 'Stormcloak Officer Bracers' }],
     canTake: false, canReturn: false, canAbandon: true }] });
-  const html = nodes.get('#ts-merchant-body').innerHTML;
-  assert.match(html, /<strong>Retired work<\/strong>/);
-  assert.match(html, /That work is no longer offered\. You can leave it without payment\./);
-  assert.match(html, /It is not turned in or paid\./);
-  assert.match(html, /Accepted before this work was retired\./);
-  assert.doesNotMatch(html, /Payment [0-9]|gold|payment reserved|Deliver/i);
-  assert.match(html, /data-action="return" data-token="3" disabled>Turn in work/);
+  const html = page.doc.getElementById('ts-merchant-body').innerHTML;
+  assert.match(html, /<span>Retired work<\/span>/);
+  assert.match(html, /No longer offered, and not paid/);
+  assert.doesNotMatch(html, /<b>Pays<\/b>|gold/i);
+  assert.match(html, /data-action="return" data-token="3" disabled="">Turn in work/);
   assert.match(html, /data-action="abandon" data-token="3">Leave work/);
 });
 
