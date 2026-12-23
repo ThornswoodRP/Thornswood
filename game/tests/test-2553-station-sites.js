@@ -24,7 +24,10 @@
        the College's four halls (#1387); one of Skyrim's own cooking pots
        in each of the two inns that had no cooking station, indoors in that
        room, stood by the server where the room is a cell of a plugin that
-       is not a master of the content plugin (#6893)
+       is not a master of the content plugin (#6893); a soul gem bench for
+       each of the nine hold capitals, indoors (#4673); and the Forsworn's
+       hagraven altar in Druadach Redoubt Cave (#8583); and an alchemy lab's
+       back against a wall (#9501)
     C  no two stations stand on top of each other
     B  the table was built against the collection's own bytes, and leaves
        out the content plugin it is written into; Thornswood's two plugins
@@ -51,7 +54,11 @@ const BASES = {
   hive: 'dbf8b3:Thornswood-Content.esp', lab: '42e69:Thornswood-Content.esp',
   well: '18030:Thornswood-Content.esp', river: '18031:Thornswood-Content.esp',
   study: '18032:Thornswood-Content.esp', cook: '1010b3:Skyrim.esm',
+  gem: '30001:Thornswood-Content.esp', altar: '18033:Thornswood-Content.esp',
 };
+// #4673: the soul gem benches' rooms, a court wizard's in seven holds, Falion's
+// house in Morthal and the College's hall in Winterhold.
+const GEM_ROOMS = ['Whiterun', 'Solitude', 'Windhelm', 'Riften', 'Markarth', 'Falkreath', 'Dawnstar', 'Morthal', 'Winterhold'];
 // #6893: the two inn rooms with no cookpot, spit or oven a cook could work at.
 const INNS = { 'the New Gnisis Cornerclub, Windhelm': '1677f:Skyrim.esm', 'the inn at North Keep': '3a988:North Keep.esp' };
 const MASTERS = ['skyrim.esm', 'update.esm', 'dawnguard.esm', 'hearthfires.esm', 'dragonborn.esm'];
@@ -74,7 +81,7 @@ const desc = /^[0-9a-f]+:.+\.(esm|esp|esl)$/;
 // ---------------------------------------------------------------- T
 yes('T1 the table is the builder\'s, for #2553, with ' + names.length + ' sites',
     table.builtBy === 'scripts/dev/Build-StationSites.py' && table.issue === 2553 && names.length > 0);
-yes('T2 each of the four kinds has its base, its rule and its count',
+yes('T2 each kind has its base, its rule and its count',
     Object.keys(BASES).every((k) => table.kinds[k] && table.kinds[k].base === BASES[k] &&
       typeof table.kinds[k].rule === 'string' && table.kinds[k].rule.length > 80 && table.kinds[k].count === of(k).length));
 yes('T3 every site names its kind, where, anchor, point, angle, cell and space', names.every((n) => {
@@ -159,9 +166,15 @@ yes('K10 a cooking pot for each of the two inns with no cooking station, indoors
     of('cook').every((n) => sites[n].interior && sites[n].space === sites[n].cell && INNS[sites[n].where] === sites[n].cell) &&
     of('cook').every((n) => bySrv(n) === (MASTERS.indexOf(sites[n].cell.split(':')[1].toLowerCase()) < 0)));
 
+yes('K11 a soul gem bench for each of the nine hold capitals, indoors, placed or left out (' + of('gem').length + ' placed, #4673)',
+    placesOf('gem').length === 9 && of('gem').every((n) => sites[n].interior && sites[n].space === sites[n].cell) &&
+    GEM_ROOMS.every((t) => placesOf('gem').filter((w) => w.endsWith(t)).length === 1));
+yes('K12 one hagraven altar, in Druadach Redoubt Cave (#8583)',
+    placesOf('altar').length === 1 && of('altar').every((n) => sites[n].interior && sites[n].cell === '4401b:Skyrim.esm'));
+
 yes("K7 Patrick's B: a kiln may stand among small plants and a salt vein is set into rock, and no other kind loosens",
     table.kinds.kiln.amongPlants === true && table.kinds.salt.setIntoRock === true &&
-    ['hive', 'lab', 'study', 'cook'].every((k) => table.kinds[k].amongPlants === false && table.kinds[k].setIntoRock === false) &&
+    ['hive', 'lab', 'study', 'cook', 'gem', 'altar'].every((k) => table.kinds[k].amongPlants === false && table.kinds[k].setIntoRock === false) &&
     table.kinds.kiln.setIntoRock === false && table.kinds.salt.amongPlants === false);
 yes("K8 only Solitude's and Markarth's kilns look 20,000 units out for a chopping block",
     kilns.every((n) => (sites[n].townReach || 0) === 0 || ['Solitude', 'Markarth'].indexOf(sites[n].where) >= 0));
@@ -218,7 +231,9 @@ if (lastMade.buf) {
   const newSeams = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'new-seams.json'), 'utf8')).seams;
   const extra = (last.questSatchels || []).length +
     Number(!!last.harmugstahlChestLight) + Number(!!last.folgunthurIvoryClaw) + Number(!!last.ysgramorGateOff) +
-    Number(!!last.harmugstahlCollision) + (last.dwemerWreckage?.wreckage || []).length;
+    Number(!!last.harmugstahlCollision) + (last.dwemerWreckage?.wreckage || []).length +
+    // The scenery sacks given their container (#9500).
+    (last.scenerySacks?.opened || []).length;
   yes('B3 Last changes only the recorded placements',
       last.counts.gatesUnlocked === 3 &&
       placements(lastMade.buf) === doorEdits.size + floorOff + holdOff + elysiumOff + oreSwaps.size + newSeams.length + extra);

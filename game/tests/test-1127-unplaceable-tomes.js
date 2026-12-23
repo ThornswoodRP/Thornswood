@@ -27,6 +27,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO = path.join(__dirname, '..', '..');
 const SRC = process.env.GM || path.join(REPO, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
@@ -121,7 +122,7 @@ tome('t-flames:Skyrim.esm', 'SpellTomeFlames', '12fcd:Skyrim.esm');   // Flames,
 const store = {};
 const said = [];
 const logs = [];
-const mp = {
+const mp = standInEngine({
   makeProperty: function () { },
   get: function (id, key) {
     if (key === 'profileId') { return 1000 + (id & 0xff); }
@@ -135,7 +136,7 @@ const mp = {
     if (!r) { return {}; }
     return { record: r, fileIndex: 0, toGlobalRecordId: function (local) { return local; } };
   }
-};
+});
 const ctx = {
   mp: mp, JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, Math: Math,
   console: { log: function () { logs.push(Array.prototype.join.call(arguments, ' ')); }, error: function () { } },

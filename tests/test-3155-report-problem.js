@@ -36,6 +36,7 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 const siteFiles = require('./site-files');
+const standInEngine = require('./stand-in-engine');
 
 const GM = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const SITE = path.join(REPO_DIR, 'site', 'server.js');
@@ -185,7 +186,7 @@ const WORLD = {
   0xff000013: { profileId: 13, name: 'Farkas', cell: 'Whiterun', pos: [0, 0, 0] }
 };
 const STAFF = { 13: true };
-const fakeMp = {
+const fakeMp = standInEngine({
   get(id, prop) {
     if (id === 0 && prop === 'onlinePlayers') return Object.keys(WORLD).map(Number);
     const a = WORLD[id];
@@ -196,7 +197,7 @@ const fakeMp = {
     if (prop === 'worldOrCellDesc') return a.cell;
     return undefined;
   }
-};
+});
 const g = {};
 const characterNumber = /^function characterNumberFromToken\(word\) \{[\s\S]*?^\}/m.exec(src)?.[0] || '';
 const ask = block ? new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer', 'setInterval',

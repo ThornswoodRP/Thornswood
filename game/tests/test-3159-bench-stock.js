@@ -28,6 +28,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const CR = String.fromCharCode(13);
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8')).split(CR).join('');
 
@@ -84,7 +85,7 @@ function world(opts) {
   E.cell[ME] = HOUSE; E.pos[ME] = [100, 90, 0];
   E.cell[YOU] = HOUSE; E.pos[YOU] = [100, 80, 0];
   E.profile[ME] = 7; E.profile[YOU] = 8;
-  E.mp = {
+  E.mp = standInEngine({
     getDescFromId: function (id) { return (id >>> 0).toString(16) + ':Skyrim.esm'; },
     get: function (id, key) {
       if (key === 'worldOrCellDesc') { return E.cell[id]; }
@@ -111,7 +112,7 @@ function world(opts) {
       });
       return found;
     }
-  };
+  });
   const body = [
     require('../../tests/fixtures/form-desc-helpers'),
     'var BENCH_BY_BASE = {}; BENCH_BY_BASE[' + JSON.stringify(FORGE_BASE) + '] = ' + JSON.stringify(FORGE_BASE) + ';',
@@ -124,6 +125,8 @@ function world(opts) {
     // Storage somebody claimed (#7471): none here; tests/test-7471-storage-claims.js holds the skip.
     'function containerDesc(id) { return String(id); }',
     'function storageHolder(desc) { return null; }',
+    // Nor a group's coffer (#9838); test-scenario-office.js holds that skip.
+    'function cofferOf(desc) { return null; }',
     naming.touched, naming.stockFor, naming.name, naming.benchStock,
     'return { touchedBench: touchedBench, benchStock: benchStock };'
   ].join('\n');
@@ -267,7 +270,7 @@ function craftRig(state, stockAnswer) {
   const said = [];
   const asked = [];
   let output = null;
-  const mp = {
+  const mp = standInEngine({
     getIdFromDesc: function (d) { return id(d); },
     getDescFromId: function (n) { return descs[n] || ''; },
     get: function (a, key) {
@@ -280,7 +283,7 @@ function craftRig(state, stockAnswer) {
       if (key === 'craftOutput' && output) { output = Object.assign({}, output, v); }
     },
     onCraft: null
-  };
+  });
   const g = {
     __thornswoodProgression: P,
     __thornswoodCharacter: { stateOf: function () { return state; }, weaveOf: function () { return ''; } },

@@ -503,6 +503,7 @@
     // name (#1603). See guestsOf in the beds, in the property block.
     var B = g.__thornswoodBeds;
     var rows = [], seen = {};
+    var lapse = W.lapseDays ? W.lapseDays() * 86400000 : 0;
     try {
       /*
         AND THE RENT OWED ON EACH (#1637): what you hold is on this page and
@@ -532,7 +533,7 @@
         var rent = held.rent ? { amount: Number(held.rent.amount) || 0,
                                  every: Number(held.rent.everyDays) || 7,
                                  owed: Number(held.rent.owed) || 0,due:(Number(held.rent.since)||Number(held.at)||0)+(Number(held.rent.everyDays)||7)*86400000 } : null;
-        rows.push({ name: W.placeOf(b), mine: true, locked: W.buildingLocked(b), rent: rent,
+        rows.push({ ...W.pageRow(b), mine: true, since: held.at, lapses: lapse ? held.touched + lapse : 0, locked: W.buildingLocked(b), rent: rent, tax: W.taxOn ? W.taxOn(b, null) : 0,
                     before: Object.prototype.hasOwnProperty.call(before, b) ? before[b] : 0,
                     master: !!(W.holdsMasterKey && W.holdsMasterKey(actorId, b)),
                     // Its weekly upkeep (#4564): when it falls due, missed, and a mending under way.
@@ -545,14 +546,21 @@
       var F = g.__thornswoodFarming;
       var farm = (F && F.farmOf) ? F.farmOf(profileId) : null;
       if (farm) {
-        rows.push({ name: 'Your farm', mine: true, farm: true,
-                    days: farm.days, reach: farm.reach });
+        var S = g.__thornswoodSocial;
+        rows.push({ name: 'Your farm', mine: true, farm: true, lapses: farm.lapses, tax: W.taxOn ? W.taxOn(null, farm.hold) : 0,
+                    where: S && S.placeWords ? S.placeWords(farm.cell, farm.pos) : '',
+                    crops: farm.sown ? farm.sown + (farm.sown === 1 ? ' plot sown' : ' plots sown') : 'nothing sown',
+                    at: W.spotOf(farm.cell, farm.pos, 'Your farm') });
       }
+      // And the weekly tax owed to each hold, for what stands in it (countTaxes, the property block).
+      (W.taxesOf ? W.taxesOf(profileId) : []).forEach(function (t) {
+        rows.push({ name: 'Tax owed to ' + t.where, mine: false, taxOwed: t.owed, where: t.where });
+      });
       // And the storage you claimed (#7471): a chest of your own somewhere, with the
       // days it has left and its form for Give it up. See STORAGE in the property block.
       var stores = W.storageOf ? W.storageOf(profileId) : [];
       for (var si = 0; si < stores.length; si++) {
-        rows.push({ name: stores[si].name, mine: true, storage: true, s: stores[si].s, days: stores[si].days });
+        rows.push(Object.assign({ mine: true, storage: true }, stores[si]));
       }
       // A master key somebody handed you, while it still works (#2254): it
       // opens the door and turns the lock, so its row says both.
@@ -562,7 +570,7 @@
         if (seen[mb]) { continue; }
         seen[mb] = true;
         var mh = W.holderOf(mb);
-        rows.push({ name: W.placeOf(mb), mine: false, locked: !!mh && W.buildingLocked(mb),
+        rows.push({ ...W.pageRow(mb), mine: false, locked: !!mh && W.buildingLocked(mb),
                     keyed: true, master: true, by: mh ? mh.name : null, b: mb });
       }
       // Then the places somebody let you into. A key to a building you already
@@ -581,7 +589,7 @@
           if (label !== W.keyLabel(b2) || seen[b2]) { continue; }
           seen[b2] = true;
           var h2 = W.holderOf(b2);
-          rows.push({ name: W.placeOf(b2), mine: false, locked: !!h2 && W.buildingLocked(b2),
+          rows.push({ ...W.pageRow(b2), mine: false, locked: !!h2 && W.buildingLocked(b2),
                       keyed: true, by: h2 ? h2.name : null, b: b2 });
           break;
         }
@@ -594,7 +602,7 @@
         if (seen[ob] || rows.length >= PROPERTY_PAGE_MAX) { continue; }
         seen[ob] = true;
         var oh = W.holderOf(ob);
-        rows.push({ name: W.placeOf(ob), mine: false, owes: before[ob], by: oh ? oh.name : null, b: ob });
+        rows.push({ ...W.pageRow(ob), mine: false, owes: before[ob], by: oh ? oh.name : null, b: ob });
       }
     } catch (e) {
       clog('the property page threw, so it is left off:', e);
@@ -893,8 +901,8 @@
       */
       treeBranches: P.treeBranches ? P.treeBranches(s) : undefined,
       changeChoices: !creating && P.changeCost ? {
-        class: {used:P.changeCount(s,'class'),cost:P.changeCost(s,'class')},
-        profession: {used:P.changeCount(s,'profession'),cost:P.changeCost(s,'profession')}
+        class: {used:P.changeCount(s,'class'),cost:P.changeCost(s,'class'),then:P.changeCost(s,'class',1)},
+        profession: {used:P.changeCount(s,'profession'),cost:P.changeCost(s,'profession'),then:P.changeCost(s,'profession',1)}
       } : undefined,
       perks: P.perks(s),
       /*
@@ -933,6 +941,7 @@
       // name and spellPoints as a number; both names are the client's.
       spells: spellMap(s),
       spellPoints: P.spellPoints(s),
+      spellFrom: s.spellFrom || {},
       // The College page: absent for somebody magic is not open to.
       college: collegeView(s),
       // Rank and progress per key. See workView.
@@ -946,7 +955,8 @@
       // home is chosen this flips and the panel closes.
       creating: !!creating,
       towns: (creating && chargen) ? chargen.towns() : [],
-      hallDoors: creating ? chargen?.hallDoorView?.(actorId) : undefined
+      hallDoors: creating ? chargen?.hallDoorView?.(actorId) : undefined,
+      picks: creating ? chargen?.picksOf?.(actorId) : undefined
     };
     // And a running skill perk on top of all of that (#1385): see withPerks.
     view.effects = withPerks(actorId, view.effects);
@@ -1155,6 +1165,8 @@
   function recordValue(actorId) {
     var raw=mp.get(actorId,RECORD_PROPERTY)||{},out={};
     RECORD_KEYS.forEach(function(k){var n=Number(raw[k]);out[k]=Number.isSafeInteger(n)&&n>=0?n:0;});
+    // Metres on foot, and when they were last on.
+    ['walked','seen'].forEach(function(k){var n=Number(raw[k]);out[k]=Number.isSafeInteger(n)&&n>0?n:0;});
     out.lastDeath=typeof raw.lastDeath==='string'?raw.lastDeath.slice(0,100):'';
     out.holds={};
     RECORD_HOLDS.forEach(function(k){var n=Number(raw.holds&&raw.holds[k]);if(Number.isSafeInteger(n)&&n>0)out.holds[k]=n;});
@@ -1185,15 +1197,33 @@
     try {var economy=g.__thornswoodEconomy;var key=economy&&economy.holdOf&&economy.holdOf(actorId);return RECORD_HOLDS.indexOf(key)>=0?key:'elsewhere';}
     catch(e){return 'elsewhere';}
   }
+  /*
+    WALKED: how far somebody went on foot, from where they stand at each look.
+    A step counts inside one cell and up to what the fastest runner covers, so
+    a door, a carriage and a gallop are none of it; a horse at a walk is.
+  */
+  var UNITS_A_METRE=70, RUN_MOST=0.65;   // units a millisecond
+  function walk(actorId,session,step){
+    var cell=String(mp.get(actorId,'worldOrCellDesc')||''),pos=mp.get(actorId,'pos'),was=session.stood;
+    session.stood={cell:cell,pos:pos};
+    if(!was||was.cell!==cell||!Array.isArray(pos)||!Array.isArray(was.pos)||!(step>0))return;
+    var far=Math.hypot(pos[0]-was.pos[0],pos[1]-was.pos[1]);
+    if(far/step<=RUN_MOST)session.walked=(session.walked||0)+far/UNITS_A_METRE;
+  }
+  /* When a character was last on, or 0 when that was before it was kept. */
+  function lastOn(actorId){return recordValue(actorId).seen;}
   function flushHolds(actorId,session){
     if(playedIdentity(actorId)!==session.identity||!session.holds||!Object.keys(session.holds).length)return;
-    var doc=recordValue(actorId);
+    var doc=recordValue(actorId),metres=Math.floor(session.walked||0);
+    doc.walked+=metres;session.walked=(session.walked||0)-metres;
+    doc.seen=session.at;
     Object.keys(session.holds).forEach(function(k){doc.holds[k]=Math.min(Number.MAX_SAFE_INTEGER,(doc.holds[k]||0)+session.holds[k]);});
     mp.set(actorId,RECORD_PROPERTY,doc);session.holds={};
   }
   function recordsFor(actorId){
     var doc=recordValue(actorId),session=playedSessions.get(actorId);
     if(session&&session.identity===playedIdentity(actorId)&&session.holds)Object.keys(session.holds).forEach(function(k){doc.holds[k]=(doc.holds[k]||0)+session.holds[k];});
+    if(session&&session.identity===playedIdentity(actorId))doc.walked+=Math.floor(session.walked||0);
     var committed=mp.get(actorId,COMMITTED_ACTIVITY_PROPERTY)||{};
     ACTIVITY_KEYS.forEach(function(k){var n=committed[k];if(Number.isSafeInteger(n)&&n>=0)doc[k]=n;});
     var stalls=g.__thornswoodStalls;
@@ -1245,10 +1275,14 @@
         var hold=holdHere(actorId);
         if (step > 0 && step <= 5000) {
           previous.carry += step;
+          walk(actorId, previous, step);
           if(previous.hold===hold){previous.holds=previous.holds||{};previous.holds[hold]=(previous.holds[hold]||0)+step;}
         }
         previous.hold=hold;
-        if (previous.carry >= 30000) flushPlayed(actorId, previous);
+        if (previous.carry >= 30000) {
+          flushPlayed(actorId, previous);
+          if (g.__thornswoodPurse) g.__thornswoodPurse.check(actorId);
+        }
       } catch (e) { clog('could not checkpoint character play time', actorId, e); }
     }
   }
@@ -1360,7 +1394,8 @@
       try { var facts=g.__thornswoodOwnRoleFacts; if(facts)view.identity.discord=facts(pid); }catch(eRoles){clog('could not read role facts',eRoles);}
       var quests=g.__thornswoodQuests,property=g.__thornswoodProperty;
       try {
-        if(pid>0)view.activeQuests={board:property&&property.jobsOf?property.jobsOf(pid,true):[],guild:quests&&quests.activeView?quests.activeView(actorId):[]};
+        if(pid>0)view.activeQuests={board:property&&property.jobsOf?property.jobsOf(pid,true):[],guild:quests&&quests.activeView?quests.activeView(actorId):[],
+          finished:(property&&property.finishedOf?property.finishedOf(pid):[]).concat(quests&&quests.finishedView?quests.finishedView(actorId):[]).sort(function(a,b){return b.at-a.at;})};
       } catch(eQuests) { clog('could not read the quests for the panel:',eQuests); }
       var held = propertyView(actorId, pid);
       if (held) { view.property = held; }
@@ -1376,15 +1411,10 @@
       var staffWorld=g.__thornswoodStaffWorld;
       view.staffWorld=!!(staffWorld&&staffWorld.permitted(pid,'staff','time'));
       view.staffWorldRules=!!(staffWorld&&staffWorld.permitted(pid,'staff','npcs'));
+      view.staffQuests=!!(g.__thornswoodStaffPermissions&&g.__thornswoodStaffPermissions.allows(pid,'quests','staff'));
       var W = g.__thornswoodProperty;
       var desk = (W && W.officeView) ? W.officeView(actorId, pid) : null;
       if (desk) {
-        var questRules = g.__thornswoodQuests, role = g.__thornswoodCommandRoles;
-        try {
-          if (desk.staff && (g.__thornswoodStaffPermissions?g.__thornswoodStaffPermissions.allows(pid,'quests','admin'):role&&role.admin&&role.admin(pid)) && questRules && questRules.staffSettings) {
-            desk.quests=questRules.staffSettings();
-          }
-        } catch(eQuestRules) { /* the individual tool may be unavailable; other office views are still valid */ }
         view.officePage = desk;
         var offices=[];
         ['jarls','courtOf','stewardOf','guardOf'].forEach(function(key,index){(desk[key]||[]).forEach(function(row){offices.push(['Jarl','Court','Steward','Guard'][index]+' of '+(row.where||row.hold));});});
@@ -1437,15 +1467,20 @@
         view.identity.gold = gold;
         try { var time=identityTime(actorId);view.identity.created=time.created;view.identity.trackedMs=time.trackedMs;view.records=recordsFor(actorId); }catch(eTime){clog('could not read character time',eTime);}
         var tradeApi=g.__thornswoodTrade;
-        view.purse={gold:gold,trades:tradeApi&&tradeApi.history?tradeApi.history(actorId):[]};
+        var purse=g.__thornswoodPurse,events=g.__thornswoodEvents,houses=g.__thornswoodProperty,whose=view.identity.profile;
+        view.purse={gold:gold,trades:tradeApi&&tradeApi.history?tradeApi.history(actorId):[],moves:purse?purse.view(actorId):[],
+          owed:(events&&events.owed?events.owed(whose):[]).concat(houses&&houses.owedGold?houses.owedGold(whose):[])};
       }
       var N = g.__thornswoodNeeds;
-      if (view && !view.creating && N && N.view) { view.body = N.view(actorId); }
+      if (view && !view.creating && N && N.page) { view.body = N.page(actorId); }
       var H = g.__thornswoodHurt;
       if (view && !view.creating && H && H.read && H.lines) {
         var health = H.read(actorId);
         if (health) view.health = H.lines(health, Date.now());
+        if (health && view.body && H.page) view.body.hurt = H.page(health, actorId);
       }
+      // The clock every date on the panel is read against. Creation has no dates.
+      if (view && !view.creating) { view.now = Date.now(); }
       s.panel = view;
       s.sent = sentNow();
     } else {
@@ -1993,7 +2028,7 @@
     halves it could be. masterRecord is asked once per person per pass, and
     somebody who is a Master of nothing costs that one read and no more.
     takeOnMark is asked for each person near a Master and answers
-    [{ h: half, k: 'sister' | 'outside' }], or null when there is none. The
+    [{ h: half, k: 'sister' | 'outside' | 'class' }], or null when there is none. The
     list decides only what is drawn: offerIt asks all of it again when the
     line arrives.
   */
@@ -2003,7 +2038,7 @@
   }
   function takeOnMark(ms, learnerId) {
     var ls = readState(learnerId);
-    if (!ms || !ls || !ls.prof) { return null; }
+    if (!ms || !ls || !(ls.prof || ls.cls)) { return null; }
     var mine = mastered(ms);
     var out = [];
     for (var i = 0; i < mine.length; i++) {
@@ -2021,15 +2056,17 @@
       mastered: [ '<half>' ]                                    what they could take somebody on in
       sister:   { half, rank } or null                          their sister half, while it waits on a Master
       used:     <number>, of: <number>                          outside trades used in this life, of the two
+      classUsed, classOf                                        the same for a second class
 
     Each row of took and by carries End on the page: took sends
     /apprentice end <id> <half>, and by sends /apprentice leave <half>.
     stands is false for a sister half whose Master no longer lists them or
     is no longer a Master of it; End then clears their own side. Absent for
-    somebody with no profession, who can neither teach nor be taught.
+    somebody with neither a class nor a profession, who can neither teach
+    nor be taught.
   */
   function apprenticeView(actorId, s) {
-    if (!s || !s.prof) { return null; }
+    if (!s || !(s.prof || s.cls)) { return null; }
     var took = [];
     var rows = s.apprentices || [];
     for (var i = 0; i < rows.length; i++) {
@@ -2047,7 +2084,7 @@
       var taughtCls = P.taughtClass(s, half);
       stands[half] = outside || taughtCls || !!masterFor(actorId, s, half);
       by.push({ id: rec.id ? Number(rec.id).toString(16) : '', name: String(rec.name || 'somebody'), half: half,
-                kind: taughtCls ? 'class' : (outside ? 'outside' : 'sister'), stands: stands[half] });
+                 kind: taughtCls ? 'class' : (outside ? 'outside' : 'sister'), stands: stands[half], since: Number(rec.at) || 0 });
     }
     var sister = s.half ? P.sisterOf(s.prof, s.half) : null;
     var ceiling = P.TABLE.limits.sisterCeiling;
@@ -2448,6 +2485,23 @@
     return { basics: basics, gold: gold, classes: classes, professions: professions };
   }
 
+  /* The marks as the panel sends them, down to the ones the rulebook knows, or null. */
+  function marksOf(text) {
+    var got = null;
+    if (text.length > 600) { return null; }
+    try { got = JSON.parse(text); } catch (e) { return null; }
+    if (!got || typeof got !== 'object') { return null; }
+    var prof = Object.prototype.hasOwnProperty.call(P.TABLE.professions, got.profession) ? got.profession : '';
+    var may = prof ? (prof === 'mage' ? P.TABLE.schools : P.halvesOf(prof)) : [];
+    var subs = (Array.isArray(got.subs) ? got.subs : []).filter(function (k, i, all) { return may.indexOf(k) >= 0 && all.indexOf(k) === i; });
+    return {
+      profession: prof, subs: subs.slice(0, prof === 'mage' ? 2 : 1),
+      'class': Object.prototype.hasOwnProperty.call(P.TABLE.classes, got['class']) ? got['class'] : '',
+      spells: (prof === 'mage' && Array.isArray(got.spells) ? got.spells : []).filter(function (n) { return typeof n === 'string' && !!P.spellAt(n); }).slice(0, 2),
+      later: (Array.isArray(got.later) ? got.later : []).filter(function (k, i, all) { return ['profession', 'class', 'spells'].indexOf(k) >= 0 && all.indexOf(k) === i; })
+    };
+  }
+
   function command(word, parts, actorId, profileId, toProfile, cmd) {
     /*
       THE FARMING WORDS, handed straight on.
@@ -2551,6 +2605,12 @@
         if (creating && (action === 'walk' || action === 'return') && chargen.setHallDoorWalk(actorId, action === 'walk')) {
           writeState(actorId, s, true);
         }
+        return true;
+      }
+      if (what === 'marks') {
+        // The panel's marks while creating, kept for next time. The panel has them already, so nothing is sent.
+        var marks = creating ? marksOf(parts.slice(2).join(' ')) : null;
+        if (marks) { chargen.savePicks(actorId, marks); }
         return true;
       }
       if (what === 'refresh') {
@@ -3067,7 +3127,7 @@
       return writeState(actorId, next, false, true);
     },
     writeSucceeded: function (actorId) { return writeResults[actorId] === true; },
-    forPanel: forPanel, mapHalf: mapHalf, command: command, skirmishTick: skirmishTick, playedTick: playedTick, recordsFor:recordsFor, recordActivity:recordActivity, recordBigFish:recordBigFish,
+    forPanel: forPanel, mapHalf: mapHalf, command: command, skirmishTick: skirmishTick, playedTick: playedTick, recordsFor:recordsFor, recordActivity:recordActivity, recordBigFish:recordBigFish, lastOn:lastOn,
     beginCreation: beginCreation, arrival: arrival, refreshPlayerBase: refreshPlayerBase, supportsPlayerBaseMovement: true, updateOwnerScript: updateOwnerScript,
     gate: gate, gateHalf: gateHalf, credit: credit,
     grantSpell: grantSpell, grantKnown: grantKnown, nameOf: nameOf, raiseLines: raiseLines,

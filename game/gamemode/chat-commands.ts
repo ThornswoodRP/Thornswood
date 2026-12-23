@@ -21,7 +21,7 @@
   server answers' would make that list wrong in the one place somebody would go
   to check.
 */
-const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
+const WORDS = ['/event-v1','/group-v1','/jailoffice','/myquests','/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // A dev's and a tester's tool: the cell, the position and the
                // angle you stand at. Answered for them alone, the way /tp is,
                // and not in PLAYER_WORDS (#1633).
@@ -59,6 +59,9 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
                // 4 October, no chat commands for anything people do. See the
                // maneuvers block.
                '/maneuver',
+               // An emote put on one of the wheel's slots, sent by the wheel.
+               // Never typed. See the emote slots block.
+               '/emoteslot',
                // A Master taking somebody on, and either of them ending it
                // (#1388). Sent by the look prompt and the K panel (#1634),
                // never typed, and so deliberately NOT in PLAYER_WORDS. See
@@ -76,8 +79,8 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
                // anything people do, and a Jarl and a steward are people.
                '/evict', '/rent',
                // A Jarl gives or takes their hold's Court, Steward and Guard
-               // (#2551): Name and Remove on the Office tab send it, never
-               // typed. It replaced /jarl, /steward and /guard.
+               // (#2551); the court's pages reach the same code (#9846). Hold it
+               // here on the Office tab sends it, never typed. It replaced /jarl, /steward and /guard.
                '/office',
                // The hold's drop box on the board (#2298). E on the box sends
                // /dropbox open, and its panel's buttons send the rest; never
@@ -98,7 +101,7 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
                // (#512, #2695): propose, confirm and drop. Sent by the page,
                // never typed, and so NOT in PLAYER_WORDS.
                '/companyterms',
-               // A haul (#1393). Sent by the board panel's Send a haul and
+               // A haul (#1393). Sent by the board panel's Ask for a haul and
                // Confirm buttons, never typed, and so deliberately NOT in
                // PLAYER_WORDS. See the property block.
                '/haul',
@@ -114,7 +117,7 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
                // Staff's, gated on the staff roles and left out of
                // PLAYER_WORDS for the same reason. See the staff block.
                '/kick', '/freeze', '/unfreeze', '/bring', '/to', '/silence',
-               '/unsilence', '/warn', '/spawnat', '/ban', '/unban', '/note',
+               '/unsilence', '/warn', '/spawnat', '/ban', '/unban', '/note', '/watchtrade',
                // One character or the whole account, and a character killed
                // for good (#1010).
                '/banaccount', '/unbanaccount', '/pk',
@@ -245,7 +248,7 @@ const WORDS = ['/event-v1','/jailoffice','/myquests','/journal-write-v1', '/boar
                // are the J panel's lines, never typed (#1630). /hidename too,
                // which the P panel's Name buttons send and which was missing
                // here, so it ran before the character was in the world (#1628).
-               '/friend', '/party', '/p', '/party-action-v1', '/mute', '/hidename', '/trade', '/journal', '/book', '/merchant',
+               '/friend', '/party', '/p', '/f', '/b', '/party-action-v1', '/mute', '/hidename', '/trade', '/journal', '/book', '/merchant',
                // P's Voice as words switches (#7845). Sent by the P panel,
                // never typed, so not in PLAYER_WORDS.
                '/captions',

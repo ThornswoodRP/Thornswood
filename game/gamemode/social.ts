@@ -97,7 +97,7 @@
   function fresh() {
     // captionShare and captionSee are P's two Voice as words switches
     // (#7845): voice as words starts on, and an explicit player choice is retained.
-    return { friends: {}, muted: {}, textOff: {}, blocked: {}, namesOff: {}, namesAll: false,
+    return { friends: {}, muted: {}, textOff: {}, blocked: {}, namesOff: {}, namesAll: false, strangersOff: false,
              captionShare: true, captionSee: true, journals: [], at: 0 };
   }
 
@@ -163,6 +163,7 @@
     if (v.textOff && typeof v.textOff === 'object') { out.textOff = v.textOff; }
     if (v.namesOff && typeof v.namesOff === 'object') { out.namesOff = v.namesOff; }
     out.namesAll = !!v.namesAll;
+    out.strangersOff = !!v.strangersOff;
     out.captionShare = v.captionShare !== false;
     out.captionSee = v.captionSee !== false;
     if (Array.isArray(v.journals)) { out.journals = v.journals; }
@@ -399,14 +400,20 @@
       // And whether they have a wound somebody could tend (#1383): the look
       // prompt's Tend their wounds. Both off one read of their injury record
       // (lookOf), not one each (#5283).
-      var scar = '', care = false, down = false;
+      var scar = '', care = false, down = false, why = '';
       try {
         var look = (g.__thornswoodHurt && g.__thornswoodHurt.lookOf) ? g.__thornswoodHurt.lookOf(id) : null;
-        if (look) { scar = look.scar; care = !!look.care; down = !!look.down; }
-      } catch (eLook) { scar = ''; care = false; down = false; }
+        if (look) { scar = look.scar; care = !!look.care; down = !!look.down; why = look.why; }
+      } catch (eLook) { scar = ''; care = false; down = false; why = ''; }
       var tools = g.__thornswoodStaffTools;
       var invisible = !!(tools && tools.isInvisible && tools.isInvisible(id));
-      at.push({ id: id, pos: pos, cell: cell, pid: profileOf(id), name: nameOfPerson(id), scar: scar, care: care, down: down, invisible: invisible });
+      /*
+        And their fame (#8111): the titles and renown a tier 5 clear gave
+        them, shown to anybody who looks at them, a stranger too.
+      */
+      var fame = '';
+      try { fame = (g.__thornswoodLegends && g.__thornswoodLegends.fameOf) ? g.__thornswoodLegends.fameOf(id) : ''; } catch (eFame) { fame = ''; }
+      at.push({ id: id, pos: pos, cell: cell, pid: profileOf(id), name: nameOfPerson(id), scar: scar, care: care, down: down, why: why, invisible: invisible, fame: fame });
     }
 
     var reach = SOCIAL.nearReach * SOCIAL.nearReach;
@@ -456,6 +463,10 @@
         };
         // c, not s: s is the holder's sleep key (#1603).
         if (them.scar) { w[them.id.toString(16)].c = them.scar; }
+        // w: what anybody can see is wrong with them, under the name on the prompt.
+        if (them.why) { w[them.id.toString(16)].w = them.why; }
+        // fm: their titles and renown (#8111), for the look prompt and Near you.
+        if (them.fame) { w[them.id.toString(16)].fm = them.fame; }
         // d: you carry a letter for them, and the prompt offers to hand it over (#1595).
         // The character the letter is for, by profile, not by name (#4834).
         if (letters && letters.carries(me.pid, them.pid)) { w[them.id.toString(16)].d = 1; }
@@ -532,9 +543,18 @@
       // The plugin reads this. updateOwner bodies are compiled with new
       // Function in the client's own global; see the note over nearScript.
       '    try { globalThis.thornswoodPartyAt = v.m || []; } catch (e) { }',
+      // And the Party page and the party on the screen: each one's place and health.
+      '    ctx.sp.browser.executeJavaScript("window.thornswoodParty&&window.thornswoodParty.setMembers(" + JSON.stringify(v.w || {}) + ")");',
       '  } catch (e) { }',
       '})();'
     ].join('\n');
+  }
+
+  /* Where a party member is, in words, and their health in percent, for the Party page. */
+  function placeOfMember(row) {
+    var p = null;
+    try { p = mp.get(parseInt(row.a, 16), 'percentages'); } catch (e) { p = null; }
+    return { w: placeWords(row.c, row.p), h: p && isFinite(p.health) ? Math.round(100 * Math.max(0, Math.min(1, p.health))) : null };
   }
 
   function partyTick() {
@@ -564,15 +584,17 @@
       var who = all[j];
       var mine = profileOf(who);
       var p = partyOf(mine);
-      var list = [];
+      var list = [], about = {};
       var viewer = read(who) || fresh();
       if (p && p.members.length > 1) {
         for (var k = 0; k < p.members.length; k++) {
           var pid = p.members[k];
-          if (pid === mine) { continue; }     // your own arrow is not a marker
           var row = at[pid];
           if (!row) { continue; }             // in the party and not online
-          if (row.invisible) { continue; }    // staff on /invisible: no marker that gives them away
+          if (row.invisible && pid !== mine) { continue; }    // staff on /invisible: no marker that gives them away
+          if (!row.w) { row.w = placeOfMember(row); }
+          about[pid] = row.w;
+          if (pid === mine) { continue; }     // your own arrow is not a marker
           list.push({ a: row.a, id: pid, n: viewer.friends[pid] ? row.n : STRANGER, p: row.p, c: row.c,
                       l: pid === p.leader ? 1 : 0,
                       h: (viewer.namesAll || (viewer.namesOff && viewer.namesOff[pid])) ? 1 : 0 });
@@ -585,10 +607,10 @@
                Math.round(r.p[0] / 100) + ',' +
                Math.round(r.p[1] / 100) + ',' +
                Math.round(r.p[2] / 100);
-      }).join('|');
+      }).join('|') + JSON.stringify(about);
       if (partyWas[who] === sig) { continue; }
       partyWas[who] = sig;
-      try { mp.set(who, PARTY_PROPERTY, { m: list, at: Date.now() }); } catch (e) { }
+      try { mp.set(who, PARTY_PROPERTY, { m: list, w: about, at: Date.now() }); } catch (e) { }
     }
 
     var here = {};
@@ -795,6 +817,18 @@
       return result;
     });
     (reverse[mine] || []).forEach(function (other) { out[other] = true; });
+    /*
+      MUTE ALL STRANGERS. A stranger is anybody who is not a friend, the same
+      people whose name reads Stranger. Worked out over who is on, so somebody
+      who logs in or stops being a friend is covered, and a new friend is
+      heard; each person's own switch is left as it was.
+    */
+    if (field === 'muted' && s.strangersOff) {
+      online().forEach(function (other) {
+        var pid = profileOf(other);
+        if (pid && pid !== mine && !s.friends[pid]) { out[pid] = true; }
+      });
+    }
     return out;
   }
   function toggleMute(actorId, pid, name) {
@@ -804,6 +838,14 @@
     write(actorId, s);
     pushMutes();
     return on;
+  }
+
+  function setStrangersOff(actorId, on) {
+    var s = stateOf(actorId);
+    s.strangersOff = !!on;
+    write(actorId, s);
+    pushMutes();
+    return s.strangersOff;
   }
 
   function toggleText(actorId, pid, name) {
@@ -1220,6 +1262,21 @@
       } catch (e) { return { cell: '', pos: null, failed: true }; }
     });
   }
+  /*
+    A place in words, for the party's list and a journal's pin: the building
+    indoors, the town within its walls and fields, the hold beyond them.
+  */
+  var HOLDS_AT_LARGE = { WhiterunHoldLocation: 'Whiterun Hold', HaafingarHoldLocation: 'Haafingar', RiftHoldLocation: 'The Rift', ReachHoldLocation: 'The Reach',
+    EastmarchHoldLocation: 'Eastmarch', FalkreathHoldLocation: 'Falkreath Hold', HjaalmarchHoldLocation: 'Hjaalmarch', PaleHoldLocation: 'The Pale', WinterholdHoldLocation: 'Winterhold' };
+  var TOWN_REACH = 14000;
+  function placeWords(cell, pos) {
+    if (!cell) { return ''; }
+    if (!WORLDSPACES.has(cell)) { return g.__thornswoodPlaceName ? g.__thornswoodPlaceName(cell) : ''; }
+    if (ownWorldOf(cell)) { return cell.toLowerCase() === '800:dragonborn.esm' ? 'Solstheim' : g.__thornswoodPlaceName ? g.__thornswoodPlaceName(cell) : ''; }
+    if (!Array.isArray(pos)) { return ''; }
+    var hold = nearestCapital({ x: Number(pos[0]) || 0, y: Number(pos[1]) || 0 }), town = DATA.capitals[hold];
+    return dist2(town.pos[0], town.pos[1], pos[0], pos[1]) < TOWN_REACH * TOWN_REACH ? town.town : HOLDS_AT_LARGE[hold];
+  }
   function together(a, b) {
     var x = whereIs(a), y = whereIs(b);
     if (!x.cell || x.cell !== y.cell) { return false; }
@@ -1295,8 +1352,18 @@
     if (!state && create) state = journalSaves[actorId] = {profile:profile,runtime:runtime,uncertain:false,result:null};
     return state;
   }
+  /*
+    HOW A PAGE KEEPS ITS LOOK. Bold, a heading, an ink and the rest are marks
+    in the text itself, single characters from Unicode's private range that
+    nobody can type (thornswood-menu-journal.js has the list). A page without
+    one is the plain text it always was. The limit is on what is read, so the
+    marks do not count against it; there can be as many of them as letters.
+  */
+  function lettersOf(text) { return text.replace(/[\uE000-\uF8FF]/g, '').length; }
+  function pageTooLong(text) { return lettersOf(text) > SOCIAL.pageChars || text.length > 2 * SOCIAL.pageChars; }
+
   function writePageExact(actorId, journalId, pageId, title, text) {
-    if (typeof title !== 'string' || typeof text !== 'string' || title.length > 60 || text.length > SOCIAL.pageChars) {
+    if (typeof title !== 'string' || typeof text !== 'string' || title.length > 60 || pageTooLong(text)) {
       return 'That page is too long or invalid. Nothing was saved.';
     }
     var shared=/^shared_([0-9]+)_(.+)$/.exec(journalId);
@@ -1322,8 +1389,8 @@
       from a hand typed line, and it is told how long it is.
     */
     var body = String(text || '');
-    if (body.length > SOCIAL.pageChars) {
-      return 'That page is too long: ' + body.length + ' characters, and a page holds ' +
+    if (pageTooLong(body)) {
+      return 'That page is too long: ' + lettersOf(body) + ' characters, and a page holds ' +
              SOCIAL.pageChars + '. Nothing was saved.';
     }
     var page = null;
@@ -1441,9 +1508,22 @@
     if(a==='edit'||b==='edit'||(a==='read'&&b==='write')||(a==='write'&&b==='read'))return 'edit';
     return a||b;
   }
+  // What a journal can be shared with as a whole: the businesses, factions and
+  // courts somebody is in. Who is in one is asked each time, so a member who
+  // leaves reads nothing more (R153).
   function journalOffices(pid) {
-    var api=g.__thornswoodBooks;
-    try {return api&&api.journalOffices?api.journalOffices(pid):[];}catch(e){return [];}
+    var api=g.__thornswoodBooks,property=g.__thornswoodProperty,out=[];
+    try {if(api&&api.journalOffices)out=api.journalOffices(pid);}catch(e){slog('could not read the books for journals',e);}
+    try {
+      var sits=property&&property.officeOf?property.officeOf(pid):null;
+      if(sits)(sits.courtOf||[]).forEach(function(hold){out=out.concat([{id:'court-'+hold,name:((property.HOLD_TOWN||{})[hold]||hold)+' Court',kind:'court'}]);});
+    } catch(e){slog('could not read the courts for journals',e);}
+    return out;
+  }
+  function officesNow(pid) {
+    var here={};
+    online().forEach(function(id){journalOffices(profileOf(id)).forEach(function(o){here[o.id]=(here[o.id]||0)+1;});});
+    return journalOffices(pid).map(function(o){return Object.assign({},o,{now:here[o.id]||0});});
   }
   function accessFrom(flags,pid,offices) {
     var mode=journalAccess(flags&&flags[pid]);
@@ -1465,23 +1545,19 @@
     var page=book.pages.filter(function(p){return p.id===pageId;})[0]||null;
     if(pageId&&!page)return 'No such shared page.';
     var mode=journalSharedAccess(book,page,mine);
+    // Write only: your own entries stay yours to correct, and the others are not for you.
+    if(mode==='write'&&page&&page.by!==mine)return 'You can only write entries of your own there.';
     if(['write','edit','share'].indexOf(mode)<0)return 'You have no permission to write there.';
     var same=receipt.result;
     if(same&&same.status==='uncertain'&&same.journalId==='shared_'+ownerPid+'_'+journalId&&same.pageId===pageId&&same.title===title&&same.text===text)return 'The earlier shared save is uncertain. Check with its owner before repeating it.';
     if(same&&same.status==='saved'&&same.journalId==='shared_'+ownerPid+'_'+journalId&&same.pageId===pageId&&same.title===title&&same.text===text)return '';
-    if(typeof text!=='string'||typeof title!=='string'||title.length>60||text.length>SOCIAL.pageChars)return 'That entry is invalid or too long.';
-    if(page&&mode==='write'){
-      var joined=String(page.text||'')+(page.text?'\n':'')+text;
-      if(joined.length>SOCIAL.pageChars)return 'The entry would exceed the page limit.';
-      page.text=joined;
-    } else {
-      if(!page){
-        if(book.pages.length>=SOCIAL.mostPages)return 'The shared journal is full.';
-        page={id:'p'+Date.now().toString(36)+book.pages.length,shared:{}};
-        book.pages.push(page);
-      }
-      page.title=title||'Entry';page.text=text;
+    if(typeof text!=='string'||typeof title!=='string'||title.length>60||pageTooLong(text))return 'That entry is invalid or too long.';
+    if(!page){
+      if(book.pages.length>=SOCIAL.mostPages)return 'The shared journal is full.';
+      page={id:'p'+Date.now().toString(36)+book.pages.length,shared:{},by:mine};
+      book.pages.push(page);
     }
+    page.title=title||'Entry';page.text=text;
     page.at=Date.now();
     if(!write(owner,s)) { receipt.result={journalId:'shared_'+ownerPid+'_'+journalId,pageId:pageId,title:title,text:text,status:'uncertain'};receipt.seq=saveSeqNow();return 'The shared journal save could not be confirmed. Keep your entry and check the owner before retrying.'; }
     if(receipt){receipt.result={journalId:'shared_'+ownerPid+'_'+journalId,pageId:pageId,title:title,text:text,status:'saved'};receipt.seq=saveSeqNow();}
@@ -1507,6 +1583,27 @@
     if(!flags){flags={};if(page)page.shared=flags;else book.shared=flags;}
     flags[target]=access;
     if(!write(owner,s))return 'The share could not be saved.';
+    push(owner);
+    return '';
+  }
+
+  /* One person's or one office's share taken away, of the journal or of one page. */
+  function takeShare(actorId,journalId,pageId,who) {
+    var s=stateOf(actorId),book=findJournal(s,journalId);
+    var held=book&&(pageId?book.pages.find(function(p){return p.id===pageId;}):book);
+    if(!held)return 'No such journal.';
+    if(held.shared)delete held.shared[who];
+    return write(actorId,s)?'':'The share could not be taken away.';
+  }
+  /* Somebody it is shared with puts it down: their own shares end, never an office's. */
+  function leaveJournal(actorId,ownerPid,journalId) {
+    var owner=actorForProfile(ownerPid),mine=profileOf(actorId);
+    if(!owner||owner===actorId)return 'The journal owner is not here.';
+    var s=stateOf(owner),book=findJournal(s,journalId);
+    if(!book)return 'No such journal.';
+    if(book.shared)delete book.shared[mine];
+    book.pages.forEach(function(p){if(p.shared)delete p.shared[mine];});
+    if(!write(owner,s))return 'The journal could not be left.';
     push(owner);
     return '';
   }
@@ -1548,6 +1645,7 @@
     if(!pin||typeof pin.cell!=='string'||!Array.isArray(pin.pos)||pin.pos.length!==3||!pin.pos.every(Number.isFinite))return null;
     var value={cell:pin.cell,pos:pin.pos.slice()};
     if(g.__thornswoodMapLocation)value.map=g.__thornswoodMapLocation(pin.cell,pin.pos);
+    value.name=placeWords(pin.cell,pin.pos);
     return value;
   }
   function sharedWithMe(actorId) {
@@ -1561,21 +1659,17 @@
       var who = nameOfPerson(all[i]);
       for (var j = 0; j < theirs.journals.length; j++) {
         var book = theirs.journals[j];
-        var pages = [];
+        var pages = [], others = 0;
         var whole = accessFrom(book.shared,mine,offices);
         for (var p = 0; p < book.pages.length; p++) {
           var page = book.pages[p];
           var access=journalSharedAccess(book,page,mine,offices);
-          if(access) {
-            var row={id:page.id,title:access==='write'?'Write an entry':page.title};
-            if(access!=='write')row.at=page.at;
-            if(access!=='write'){row.text=page.text;if(page.pin)row.pin=shownJournalPin(page.pin);}
-            if(access!=='read')row.access=access;
-            pages.push(row);
-          }
+          if(access==='write'&&page.by!==mine) others++;
+          else if(access) pages.push({id:page.id,title:page.title,at:page.at,text:page.text,pin:page.pin?shownJournalPin(page.pin):null,access:access});
         }
         if (pages.length || whole) {
-          out.push({ from: who, title: book.title, whole:!!whole, access:whole||'read',
+          out.push({ from: who, title: book.title, whole:!!whole, access:whole||'read', others:others,
+            mayLeave:!!(accessFrom(book.shared,mine,[])||book.pages.some(function(p){return accessFrom(p.shared,mine,[]);})),
             owner:profileOf(all[i]),id:book.id,pages:pages });
         }
       }
@@ -1649,7 +1743,7 @@
     return {
       journals: s.journals.map(function(book){return Object.assign({},book,{pages:book.pages.map(function(page){return page.pin?Object.assign({},page,{pin:shownJournalPin(page.pin)}):page;})});}),
       myLocation:whereIs(actorId),
-      offices: journalOffices(profileOf(actorId)),
+      offices: officesNow(profileOf(actorId)),
       limits: { journals:SOCIAL.mostJournals,pages:SOCIAL.mostPages,chars:SOCIAL.pageChars },
       shared: sharedWithMe(actorId),
       journalSave: save ? save.result : null
@@ -1657,6 +1751,17 @@
   }
 
   // -------------------------------------------------------- the panel view --
+
+  /* When somebody who is away was last in the world, read once each time they leave. */
+  var seenLast = {};
+  function lastSeen(pid) {
+    if (Object.prototype.hasOwnProperty.call(seenLast, pid)) { return seenLast[pid]; }
+    var api = g.__thornswoodCharacter, at = 0;
+    try {
+      (api && api.lastOn && mp.getActorsByProfileId(pid) || []).forEach(function (id) { at = Math.max(at, Number(api.lastOn(id)) || 0); });
+    } catch (e) { slog('when profile', pid, 'was last on could not be read:', e); }
+    return (seenLast[pid] = at);
+  }
 
   function view(actorId) {
     var s = stateOf(actorId);
@@ -1666,6 +1771,7 @@
     var all = online();
     for (var i = 0; i < all.length; i++) { here[profileOf(all[i])] = nameOfPerson(all[i]); }
 
+    Object.keys(here).forEach(function (n) { delete seenLast[n]; });
     var visible = memo('visibleOnline', function () {
       var tools = g.__thornswoodStaffTools;
       return all.filter(function (id) { return !(tools && tools.isInvisible && tools.isInvisible(id)); });
@@ -1677,11 +1783,16 @@
       var dx = myWhere.pos[0] - other.pos[0], dy = myWhere.pos[1] - other.pos[1], dz = myWhere.pos[2] - other.pos[2];
       return dx * dx + dy * dy + dz * dz;
     }
+    /* The town somebody is on guard shift for now, which everybody may see, or ''. */
+    function shiftOf(pid) {
+      var courts = g.__thornswoodCourts, hold = courts ? courts.onShift(pid) : '';
+      return hold ? g.__thornswoodProperty.HOLD_TOWN[hold] : '';
+    }
     var distanceOrder = visible.slice().sort(function (a, b) { return distance(a) - distance(b) || a - b; });
     var world = visible.concat(visible.indexOf(actorId) < 0 ? [actorId] : []).map(function (id) {
       var pid = profileOf(id);
       return { p: pid, name: pid === mine || s.friends[pid] ? (here[pid] || nameOfPerson(id)) : STRANGER,
-        me: pid === mine, nearest: distanceOrder.indexOf(id), muted: !!s.muted[pid], textOff: !!s.textOff[pid], nameOff: !!s.namesOff[pid], blocked: !!s.blocked[pid] };
+        me: pid === mine, shift: shiftOf(pid), nearest: distanceOrder.indexOf(id), muted: !!s.muted[pid], textOff: !!s.textOff[pid], nameOff: !!s.namesOff[pid], blocked: !!s.blocked[pid] };
     }).filter(function (entry) { return entry.p > 0; });
     var roles = g.__thornswoodCommandRoles;
     var staffOnline = null, staffAdmin = false, staffPermissions=null;
@@ -1732,6 +1843,7 @@
         // The name they are online under, then the one kept (#1695).
         name: here[n] || (s.friends[pid] && s.friends[pid].name) || 'somebody',
         on: !!here[n],
+        seen: here[n] ? 0 : lastSeen(n),
         muted: !!s.muted[pid],
         textOff: !!(s.textOff && s.textOff[n]),
         nameOff: !!(s.namesAll || (s.namesOff && s.namesOff[n])),
@@ -1785,6 +1897,7 @@
         muted: !!s.muted[np],
         textOff: !!(s.textOff && s.textOff[np]),
         nameOff: !!(s.namesOff && s.namesOff[np]),
+        fame: String(nr.fm || ''),
         cart: drivers[(parseInt(hex, 16) >>> 0) + ':' + np] === true
       });
     }
@@ -1836,8 +1949,9 @@
       staffAdmin: staffAdmin, staffPermissions:staffPermissions,
       hidden: hidden,
       together: partyNear(actorId),
-      bonus: Math.round(SOCIAL.partyBonus * 100),
+      bonus: Math.round(SOCIAL.partyBonus * 100), partyMost: SOCIAL.mostParty,
       namesAll: !!s.namesAll,
+      strangersOff: !!s.strangersOff,
       // P's Voice as words switches (#7845); the chat connection reads them.
       captions: { share: !!s.captionShare, see: s.captionSee !== false },
       offer: incomingOffers[0] || null, // Older clients display the newest request.
@@ -1850,13 +1964,6 @@
         } catch (eDyes) { return []; }
       })(),
       muted: effectiveMute(actorId,s,'muted'),
-      group: (function () {
-        try {
-          var booksView = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodBooks;
-          if (!booksView || !booksView.view) { return { show: false }; }
-          return booksView.view(mine, (s && s.textOff) || {});
-        } catch (e) { return { show: false }; }
-      })(),
       board: (function () {
         try {
           var prop = g.__thornswoodProperty;
@@ -1868,6 +1975,11 @@
       boardSubmissions: (function () {
         var prop = g.__thornswoodProperty;
         return prop && prop.boardSubmissions ? prop.boardSubmissions(actorId, mine) : null;
+      })(),
+      // The letters they were handed, for the inbox: lettersView in the property block.
+      letters: (function () {
+        var prop = g.__thornswoodProperty;
+        return prop && prop.lettersView ? prop.lettersView(mine) : null;
       })(),
       // J's Boards tab: the ten towns, the board picked there, read only,
       // and your jobs under it (#1627).
@@ -2124,7 +2236,7 @@
 
   g.__thornswoodSocial = {
     SOCIAL: SOCIAL,
-    stateOf: stateOf, read: read, write: write, fresh: fresh,
+    stateOf: stateOf, read: read, write: write, fresh: fresh, placeWords: placeWords,
     findPerson: findPerson, nameOfPerson: nameOfPerson, profileOf: profileOf,
     STRANGER: STRANGER, knowsName: knowsName, nameSeenBy: nameSeenBy, nameInLine: nameInLine,
     knownPass: knownPass, knownOf: knownOf,
@@ -2133,14 +2245,14 @@
     addFriend: addFriend, befriend: befriend, dropFriend: dropFriend, isFriend: isFriend,
     blockedBetween: blockedBetween, setBlocked: setBlocked,
     toggleMute: toggleMute, toggleText: toggleText, toggleName: toggleName, setCaptions: setCaptions,
-    toggleNamesAll: toggleNamesAll, resolveKnown: resolveKnown, friendNow: friendNow,
+    toggleNamesAll: toggleNamesAll, setStrangersOff: setStrangersOff, resolveKnown: resolveKnown, friendNow: friendNow,
     partyOf: partyOf, joinParty: joinParty, leaveParty: leaveParty,
     partyMember: partyMember, kickParty: kickParty, leadParty: leadParty,
     disbandParty: disbandParty,
     confirmPartyAction: confirmPartyAction,
     partyNear: partyNear, together: together, workBonus: workBonus, parties: parties, inParty: inParty,
     newJournal: newJournal, writePage: writePage, writePageExact: writePageExact, pinJournal:pinJournal, pushJournalSave: pushJournalSave, dropJournal: dropJournal,
-    share: share, delegateJournalShare:delegateJournalShare, resolveShare: resolveShare, sharedWithMe: sharedWithMe, findJournal: findJournal,
+    share: share, takeShare: takeShare, leaveJournal: leaveJournal, delegateJournalShare:delegateJournalShare, resolveShare: resolveShare, sharedWithMe: sharedWithMe, findJournal: findJournal,
     view: view, journalView: journalView, journalMark: journalMark, JOURNAL_PROPERTY: JOURNAL_PROPERTY, push: push, tick: tick, nearTick: nearTick,
     partyTick: partyTick, PARTY_PROPERTY: PARTY_PROPERTY
   };

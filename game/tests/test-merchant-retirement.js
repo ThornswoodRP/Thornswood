@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {createRequire}=require('node:module');
 const {createSettlement}=require('../../game/merchant-settlement');
+const standInEngine = require('../../tests/stand-in-engine');
 const copy=value=>JSON.parse(JSON.stringify(value));
 const source=fs.readFileSync(path.join(__dirname,'../../game/gamemode.js'),'utf8');
 const ctx={Map,Set,Number,JSON,require};
@@ -13,10 +14,10 @@ vm.createContext(fixtureContext);vm.runInContext(fixtureSource.slice(0,fixtureSo
 const human=fixtureContext.fixture();
 let ledger={version:2,entries:{'1:Skyrim.esm':{version:1,reference:'1:Skyrim.esm',base:'a:Skyrim.esm',revision:0,purse:250,stock:[],supply:{}},'2:Skyrim.esm':null}};
 const projections=new Map(),present=new Set([1,2]);let retiredReads=0;
-const api={makeProperty(){},getIdFromDesc:ref=>({'1:Skyrim.esm':1,'2:Skyrim.esm':2}[ref]),
+const api=standInEngine({makeProperty(){},getIdFromDesc:ref=>({'1:Skyrim.esm':1,'2:Skyrim.esm':2}[ref]),
   getNpcAIState(id){if(!present.has(id)){retiredReads++;throw Error('retired actor absent');}return {isHuman:false,profileId:0};},
   get(id,key){if(!present.has(id)){retiredReads++;throw Error('retired actor absent');}return key==='baseDesc'?'a:Skyrim.esm':projections.get(id);},
-  set(id,key,value){assert.ok(present.has(id),'retired actor cannot receive a projection');projections.set(id,copy(value));}};
+  set(id,key,value){assert.ok(present.has(id),'retired actor cannot receive a projection');projections.set(id,copy(value));}});
 const history=[['1:Skyrim.esm','a:Skyrim.esm'],['2:Skyrim.esm','a:Skyrim.esm']];
 const row=id=>[id+':Skyrim.esm','a:Skyrim.esm',null,null,null,null,'trader'];
 const storage={durable:true,namespace:'dev:retirement',load:()=>copy(ledger),save(next){ledger=copy(next);return true;}};

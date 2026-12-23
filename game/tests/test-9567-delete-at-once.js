@@ -27,6 +27,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const REPO = path.join(__dirname, '..', '..');
 const gm = fs.readFileSync(path.join(REPO, 'game', 'gamemode.js'), 'utf8').split(String.fromCharCode(13)).join('');
@@ -60,12 +61,12 @@ function context(extra) {
     setInterval: function () { return 1; }, clearInterval: function () { },
     setTimeout: function () { return 1; }, clearTimeout: function () { },
     log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); },
-    mp: {
+    mp: standInEngine({
       makeProperty: function () { }, get: function () { return undefined; }, set: function () { },
       writeFileWhole: function (file, text) { fs.writeFileSync(file + '.whole', text); fs.renameSync(file + '.whole', file); },
       getActorsByProfileId: function () { return []; }, lookupEspmRecordById: function () { return null; },
       getDescFromId: function (id) { return Number(id).toString(16) + ':Skyrim.esm'; }, getIdFromDesc: function () { return 0; }
-    }
+    })
   }, extra || {});
   box.globalThis = box;
   vm.createContext(box);

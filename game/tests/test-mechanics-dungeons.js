@@ -47,6 +47,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const ROOT = path.join(__dirname, '..', '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8').split(String.fromCharCode(13)).join('');
 const makePage = require('../../tests/fixtures/panel-page');
@@ -112,10 +113,11 @@ function rig(files, world, extra) {
   records[CHEST2] = { type: 'REFR', flags: 0, fields: [] };
   records[OWNED] = { type: 'REFR', flags: 0, fields: [{ type: 'XOWN', data: [1, 2, 3, 4] }] };
   records[DOOR_BASE] = { type: 'DOOR', flags: 0, fields: [] };
-  records[VANILLA] = { type: 'ACHR', flags: 0, fields: [] };
+  // As Thornswood-Last.esp places every enemy the server makes: initially disabled, 0x800 (#8886).
+  records[VANILLA] = { type: 'ACHR', flags: 0x800, fields: [] };
   records[FIREWOOD] = { type: 'MISC', flags: 0, fields: [] };
   records[COPY_CHEST] = { type: 'REFR', flags: 0, fields: [] };
-  records[COPY_VANILLA] = { type: 'ACHR', flags: 0, fields: [] };
+  records[COPY_VANILLA] = { type: 'ACHR', flags: 0x800, fields: [] };
   props[COPY_CHEST + ':baseDesc'] = desc(CHEST_BASE);
   props[COPY_CHEST + ':worldOrCellDesc'] = COPY_CELL; props[COPY_CHEST + ':pos'] = [600, 0, 10];
   if (!(COPY_VANILLA + ':type' in props)) {
@@ -139,7 +141,7 @@ function rig(files, world, extra) {
     if (!(ACTOR[p] + ':worldOrCellDesc' in props)) { props[ACTOR[p] + ':worldOrCellDesc'] = OUTSIDE; props[ACTOR[p] + ':pos'] = [0, 0, 0]; }
     props[ACTOR[p] + ':appearance'] = { name: ['', 'Ada', 'Sten', 'Bryn', 'Orla'][p] };
   }
-  box.mp = {
+  box.mp = standInEngine({
     makeProperty: function () {},
     getServerSettings: () => ({ privDir: 'private' }),
     get: (id, key) => {
@@ -164,7 +166,7 @@ function rig(files, world, extra) {
     destroyActor: (id) => { destroyed.push(id); delete props[id + ':type']; },
     setNpcDifficultyTier: (id, t) => tiers.push({ id, t }),
     getNpcAIState: () => ({})
-  };
+  }, { without: ['getPersistenceCapabilities'].concat(extra.reward ? [] : ['configureDungeonReward'], extra.combat ? [] : ['setNpcCombatStats']) });
   if (extra.reward) { box.mp.configureDungeonReward = (id, cmd) => rewards.push({ id, cmd: JSON.parse(cmd) }); }
   if (extra.combat) { box.mp.setNpcCombatStats = (id, s) => combat.push({ id, s: JSON.parse(s) }); }
   box.removeSpawned = (id) => { destroyed.push(id); delete props[id + ':type']; };

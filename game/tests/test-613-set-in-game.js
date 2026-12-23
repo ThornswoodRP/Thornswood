@@ -33,6 +33,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { spawnSync } = require('child_process');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO = path.join(__dirname, '..', '..');
 const SRC = path.join(REPO, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
@@ -150,7 +151,7 @@ const SKYFORGE = 0x78;
 function server() {
   const store = {};
   const sets = [];
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function () { },
     getDescFromId: function (id) { return descOf(id); },
     get: function (id, key) {
@@ -159,7 +160,7 @@ function server() {
       return Object.prototype.hasOwnProperty.call(p, key) ? JSON.parse(p[key]) : undefined;
     },
     set: function (id, key, value) { sets.push([id, key]); (store[id] = store[id] || {})[key] = JSON.stringify(value); }
-  };
+  });
   const ctx = {
     mp: mp, JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, Date: Date, parseInt: parseInt,
     log: function () { },

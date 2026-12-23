@@ -75,7 +75,7 @@ yes('they are back on the near list, name shown, when the mode ends',w.row(ADMIN
 assert.equal(typeof w.box().__thornswoodStaff.authorizeTool,'function');
 // Use the real queued command path, catalogue destination and safe movement.
 const population=w.box().__thornswoodNpcPopulation,worldView=()=>w.row(ADMIN).thornswoodStaffWorld;
-ask(ADMIN,'/staffworld spawns view');
+ask(ADMIN,'/staffworld spawns query ["wildlife","",0]');
 const habitat=worldView()&&worldView().spawns&&worldView().spawns.rows.find(r=>r.setting&&r.setting.canGo);
 yes('world admin can inspect a real habitat with a recorded land destination',!!habitat);
 if(habitat){
@@ -83,9 +83,9 @@ if(habitat){
   const before=w.row(TESTER).pos.slice();ask(TESTER,line);
   yes('ordinary requested habitat move changes no position',w.row(TESTER).pos.every((v,i)=>v===before[i]));
   w.box().__thornswoodCuffs.cuffedBy=()=>1;const restrained=w.row(ADMIN).pos.slice();ask(ADMIN,line);
-  yes('cuffed staff cannot move to a habitat',w.row(ADMIN).pos.every((v,i)=>v===restrained[i])&&worldView().said.includes('refused'));
+  yes('cuffed staff cannot move to a habitat',w.row(ADMIN).pos.every((v,i)=>v===restrained[i])&&!worldView().ok);
   w.box().__thornswoodCuffs.cuffedBy=()=>0;ask(ADMIN,line);
-  yes('authorized move uses exact recorded native position',destinationMatches()&&worldView().said.includes('Moved to'));
+  yes('authorized move uses exact recorded native position',destinationMatches()&&worldView().ok);
   function destinationMatches(){return w.row(ADMIN).pos.every((v,i)=>v===dest.pos[i]);}
 }
 // The registered command router and character view use independent delegated permissions.

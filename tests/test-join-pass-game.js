@@ -22,6 +22,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const crypto = require('crypto');
+const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const ROOT = path.join(__dirname, '..');
 const src = fs.readFileSync(path.join(ROOT, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
@@ -71,7 +72,7 @@ function rig(settings) {
     setTimeout: function (fn) { r.timers.push(fn); return r.timers.length; },
     setInterval: function (fn) { r.interval = fn; return 1; },
     clearInterval: function () { },
-    mp: {
+    mp: standInEngine({
       getServerSettings: function () { return Object.assign({ privDir: PRIV }, settings); },
       getUserByActor: function (actorId) { return actorId === 0xff000a01 ? 7 : (actorId === 0xff000a02 ? 8 : -1); },
       get: function (id, what) {
@@ -80,7 +81,7 @@ function rig(settings) {
         throw new Error('no such actor');
       },
       kick: function (userId) { r.kicked.push(userId); }
-    }
+    })
   };
   vm.createContext(box);
   vm.runInContext(src.slice(a, b), box, { filename: 'gamemode.js (join pass)' });

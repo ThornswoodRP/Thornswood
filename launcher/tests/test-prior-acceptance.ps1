@@ -171,9 +171,13 @@ try {
     [IO.File]::WriteAllText($file, $fromSetup)
     $script:asks = 0
     $re = $T::Settle($prof, $changed, [Func[bool]]{ $script:asks = $script:asks + 1; return $true })
-    $kept = [IO.File]::ReadAllText($file) | ConvertFrom-Json
+    # The age is read back as the launcher reads it (AgeOf), as text.
+    # ConvertFrom-Json turns the time into a date in this PC's own time zone,
+    # and compared with the UTC text it is hours off anywhere west of UTC (#10024).
+    $keptText = [IO.File]::ReadAllText($file)
+    $kept = $keptText | ConvertFrom-Json
     Yes 'a page change asked again keeps setup''s age statement and its time' (
-        $re -and $script:asks -eq 1 -and $kept.age.statement -eq $ageWords -and $kept.age.ticked -eq '2026-09-01T00:00:00Z' -and
+        $re -and $script:asks -eq 1 -and (@($T::AgeOf($keptText)) -join '|') -eq ($ageWords + '|2026-09-01T00:00:00Z') -and
         $kept.pages.terms.sha256 -eq $hNew)
     [IO.File]::WriteAllText($file, $after)
 

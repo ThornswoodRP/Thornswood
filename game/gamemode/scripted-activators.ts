@@ -348,12 +348,26 @@ function isGame(baseDesc) {
   handed over a press, as many as the owner's yield for their rank. Nothing
   about what is in the list is written down here, so a plugin update that
   changes the fish changes what is caught.
+
+  THE SPIDER EGG SACS ARE THE HUNTER'S (#4649, Patrick's answer A on the
+  page, 22 December 2026). Recipes ask for Spider Egg, and no animal's death
+  item holds one: read on the box that day, a frostbite spider gives only its
+  venom and a treasure list. The eggs are in two containers spiders' lairs are
+  full of, TreasSpiderEggSac01 (3fa7d) and TreasSpiderWebSac (2066a, the web
+  sac with a meal in it), one Spider Egg each. A container in the world holds
+  nothing the world put there (dungeon-loot.md), so the sacs gave nothing.
+  Now a sac is the hunter's like a rack: one item, produce rather than a list,
+  at novice (the egg is 5 gold, a novice's price in the hunt table), on the
+  hanging game's wait. press is the word the press says when somebody stands
+  too far off.
 */
 var RACKS_BY_HAND = {
   '38a83:Dragonborn.esm':   { owner: 'hunter', rank: 'advanced', from: 'Horker', list: '3c6a8:Dragonborn.esm' },
   '17b9e1:WindhelmSSE.esp': { owner: 'fisher', rank: 'novice', from: 'catch', list: '19647b:WindhelmSSE.esp' },
   '17ba31:WindhelmSSE.esp': { owner: 'fisher', rank: 'novice', from: 'hanging catch', list: '19647b:WindhelmSSE.esp' },
-  '19648b:WindhelmSSE.esp': { owner: 'fisher', rank: 'novice', from: 'hanging catch', list: '19647b:WindhelmSSE.esp' }
+  '19648b:WindhelmSSE.esp': { owner: 'fisher', rank: 'novice', from: 'hanging catch', list: '19647b:WindhelmSSE.esp' },
+  '3fa7d:Skyrim.esm':       { owner: 'hunter', rank: 'novice', from: 'spider egg sac', press: 'egg sac', produce: '9151b:Skyrim.esm', name: 'Spider Egg' },
+  '2066a:Skyrim.esm':       { owner: 'hunter', rank: 'novice', from: 'web sac', press: 'web sac', produce: '9151b:Skyrim.esm', name: 'Spider Egg' }
 };
 
 /*
@@ -636,7 +650,9 @@ var WORLD_PRODUCE_NOBODY = {
   'd8e80:Skyrim.esm': NOT_A_HARVEST,
   'd8e8a:Skyrim.esm': NOT_A_HARVEST,
   'd8e8b:Skyrim.esm': NOT_A_HARVEST,
-  'd8e8c:Skyrim.esm': NOT_A_HARVEST
+  'd8e8c:Skyrim.esm': NOT_A_HARVEST,
+  // The fishing plugin's one purse (#9902), in Solitude.
+  'e62:ccBGSSSE001-Fish.esm': NOT_A_HARVEST
 };
 
 var unownedProduceSeen = {};
@@ -1695,7 +1711,7 @@ function game(actorId, refrId, baseDesc) {
   const hung = rack.row;
   const who = rack.owner;
   const tuning = who.tuning();
-  if(!withinResourceReach(actorId,refrId)) return 'Come closer to this rack.';
+  if(!withinResourceReach(actorId,refrId)) return 'Come closer to this ' + (hung.press || 'rack') + '.';
   const stock=globalThis.__thornswoodResourceStock;
   if(!stock) return 'This rack is unavailable for now.';
 
@@ -2107,14 +2123,15 @@ function milk(actorId, refrId, baseDesc) {
            without a second set of thresholds standing beside it to disagree,
            and is the same convention ORES_BY_BASE uses. rank above is what the
            refusal says out loud and the pair is what decides it.
-    gives  what the death item list holds for certain, each with the item
-           record, its name, and the count the list carries. The seed follows
-           no sublist at all: DeathItemDeerNew points at LItemAntlersLarge50
-           and DeathItemGoat at BYOHLItemHornGoat50, and a list with a chance
-           of giving nothing in it is a chance and not a yield. The built table
-           follows a sublist only while that sublist's LVLD is zero, which is
-           the same rule read properly, and it is what keeps the coin purse
-           list every one of these bodies also carries out of the table.
+    gives  what the death item list gives, each with the item record, its
+           name, and the count the list carries. A sublist that may give
+           nothing is followed only when everything in it is part of a body
+           (BODY_PART_KEYWORDS in Build-HuntTable.ps1), which keeps the coin
+           purse list every one of these bodies also carries out of the table
+           and keeps the antlers in LItemAntlersLarge50 and the goat's horn in
+           BYOHLItemHornGoat50 (#4649). A thing not every body has carries
+           chance, in hundredths, and carcass.ts rolls it when its step is
+           worked.
 */
 var HUNTS_BY_BASE = table('HUNTS_BY_BASE');
 
@@ -2526,6 +2543,9 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
       }
       return false;
     }
+    // The board in a group's hall (office.ts), which anybody may read.
+    const hallOffice = globalThis.__thornswoodOffice;
+    if (hallOffice && hallOffice.readBoard(refrId, casterRefrId)) return false;
   } catch (eBoard) {
     log('the board or box at', Number(refrId).toString(16), 'threw:', eBoard);
   }
@@ -2736,18 +2756,21 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     NOTHING IS SPAWNED IN THE WORLD. See the spoils block.
 
     Before every branch below it, because a container is emptied on the press
-    that opens it, before anything else gets a chance to answer for it. It
-    refuses nothing: nothing a plugin placed lies on the floor any more
-    (#3077). It does nothing at all for the other million presses in the
-    world, which is why it is one lookup and a memo.
+    that opens it, before anything else gets a chance to answer for it.
+    Nothing a plugin placed lies on the floor any more (#3077). It refuses
+    only the press on a dungeon chest whose list it showed (#8989), and does
+    nothing at all for the other million presses in the world, which is why
+    it is one lookup and a memo.
   */
   const spoils = globalThis.__thornswoodSpoils;
   if (spoils && spoils.activate) {
+    let listed = null;
     try {
-      spoils.activate(casterRefrId, refrId, baseDesc);
+      listed = spoils.activate(casterRefrId, refrId, baseDesc);
     } catch (e) {
       log('the spoils rule threw, so the press goes on:', e);
     }
+    if (listed === false) { return false; }
   }
 
   /*
@@ -2946,6 +2969,10 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
       E on a driver or guild trader opens its authoritative panel.
       A press on anything else falls through, the same as before.
     */
+    // Somebody a staff-written quest sends people to, or the NPC staff are
+    // picking for one (written-quests.ts). The press goes on, unless it picked.
+    const written = globalThis.__thornswoodStaffQuests;
+    if (written && written.press(casterRefrId, refrId)) return false;
     const rides = globalThis.__thornswoodCarriages;
     if (rides && rides.activate && rides.activate(casterRefrId, refrId, baseDesc, function(line) {
       notify(casterRefrId, line);

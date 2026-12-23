@@ -13,9 +13,9 @@ const base={open:true,sessionId:'fixture-1',transfer:true,canTrade:true,sellReas
     {id:'heartstone',name:'The heart stone',who:'Miner, master',ask:3,holds:8,hours:24,state:'cooldown',drawn:0,waitMinutes:80,
       gems:[],locations:'Coldcinder Cave',canTake:false,canReturn:false,canAbandon:false}
   ]};
-const panel=path.join(__dirname,'../../game/ui/thornswood-merchant.js');
+const panel=['kit','merchant'].map(name=>path.join(__dirname,'../../game/ui/thornswood-'+name+'.js'));
 http.createServer((req,res)=>{
-  if(req.url==='/merchant.js'){res.setHeader('Content-Type','text/javascript');res.end(fs.readFileSync(panel));return;}
+  if(req.url==='/merchant.js'){res.setHeader('Content-Type','text/javascript');res.end(panel.map(file=>fs.readFileSync(file,'utf8')).join('\n'));return;}
   const data=JSON.parse(JSON.stringify(base));
   if(new URL(req.url,'http://localhost').searchParams.get('scenario')==='retrieval') {
     data.trader='Cook';data.place='Eastmarch';data.quests=[{id:'dispatch',name:'The dispatch',kind:'retrieval',who:'Open to anyone',

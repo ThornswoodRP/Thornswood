@@ -63,7 +63,7 @@ const sources = JSON.parse(fs.readFileSync(SOURCES, 'utf8'));
 const roles = JSON.parse(fs.readFileSync(ROLES, 'utf8'));
 
 fs.mkdirSync(OUT, { recursive: true });
-// The audit also reads Check-Makers.waiting.json, this step's unchanged gap policy.
+// The audit also reads scripts/dev/makers-waiting, which no step writes.
 const makers = require('./Check-Makers.js').run(ROOT, true);
 if (makers.problems.length) { throw new Error(makers.problems.join('\n')); }
 
@@ -529,7 +529,7 @@ function bookSchools() {
   if (at < 0) { throw new Error('no DATA.spells in ' + file); }
   const from = js.indexOf('schools: {', at);
   if (from < 0) { throw new Error('could not read the schools out of DATA.spells in ' + file); }
-  const to = js.indexOf('\n    },', from);
+  const to = js.indexOf('\n    }', from);
   if (to < 0) { throw new Error('could not read the end of the schools block in ' + file); }
   return new Function('return ' + js.slice(from + 'schools: '.length, to))();
 }

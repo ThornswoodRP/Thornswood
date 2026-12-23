@@ -88,7 +88,32 @@
   chain over it, as a build does, so every table is checked against them.
   Nothing is kept: every file comes back in -Out, station-sites.json among
   them, for that pull request, and the line MEASURED <key> says which build
-  it measured over.
+  it measured over. A file the chain writes that git also holds as a source
+  (content-tables.json, "committed") stays the commit's.
+
+  A BRANCH'S STATION BUILDER, BEFORE IT MERGES (-Stations -Branch <commit>,
+  #7190). Build-StationSites.py reads tables only a build holds, and every
+  other line here runs main's builder, so a change to it could be tried on
+  the box only by merging it: a bench search that stopped the build reached
+  main that way. This measures with the branch's own builder, over the
+  newest build of main kept here:
+
+      pwsh scripts/vps/Box-Run.ps1 -Line 'Build-Content -Stations -Branch <commit>'
+
+  The commit is the head of a branch of this repository on GitHub, as git
+  ls-remote reads them with the gate's deploy key, so a fork's commit is
+  never taken. It is laid out and run as a queued merge is (below): in a
+  worktree, by main's own scripts, every tool of it as the box's limited
+  account. The branch's plugin and the Last plugin over it are made first, so
+  a kind of station the branch adds has its record to be measured by, and
+  then its sites are measured. The Last plugin is made as a build makes it:
+  the catalogue in the branch's load order, then the chain up to
+  Build-LastPlugin.py, since it reads the recipes, ores and actors of the
+  plugins it goes over, and main's newest build can be of an older order (the
+  first try, 22 Dec 2026, stopped on a fishing quest the kept build's
+  catalogue had no plugin for). The rest of the chain does not run, so the
+  woodworking benches are that build's. Nothing is kept, and
+  game\data\station-sites.json alone comes back in -Out.
 
   A MERGE THE QUEUE HOLDS (-Queued <commit>, #6879). Patrick's A on #6879
   (26 Nov 2026): a pull request that changes a content input is built and
@@ -168,6 +193,12 @@ param(
     # them and keep nothing (THE STATIONS, above).
     [switch]$Stations,
 
+    # With -Stations: measure with the station builder of a branch not on
+    # main yet, by its commit, the head of a branch on GitHub. Its tools run
+    # as the box's limited account (A BRANCH'S STATION BUILDER, above).
+    [ValidatePattern('^([0-9a-f]{40})?$')]
+    [string]$Branch = '',
+
     # A merge the queue holds, by its commit: the head of a
     # gh-readonly-queue/main/ branch on GitHub. Built as the box's limited
     # account and kept apart from main's builds (A MERGE THE QUEUE HOLDS,
@@ -230,6 +261,22 @@ function New-BuildTree([string]$Sha, [string]$Kind) {
     return (Resolve-Path -LiteralPath $tree).ProviderPath
 }
 
+# Fetches $Sha, which has to be the head of a branch on GitHub now, its ref
+# matching $Heads (git's pattern) and $Named (a regex), and lays it out in a
+# worktree. Returns the ref; $repo is the worktree then. $NoHead says why a
+# commit that is no such head is not taken.
+function Receive-BranchHead([string]$Sha, [string]$Heads, [string]$Named, [string]$Kind, [string]$NoHead) {
+    $list = Invoke-BuildGit @('ls-remote', 'origin', $Heads)
+    if ($list.Code -ne 0) { throw ("git could not list $Heads on GitHub: " + (@($list.Out | Select-Object -Last 2) -join ' ')) }
+    $ref = @($list.Out | ForEach-Object { if ($_ -cmatch ('^' + $Sha + '\t(' + $Named + ')$')) { $Matches[1] } }) | Select-Object -First 1
+    if (-not $ref) { throw $NoHead }
+    $f = Invoke-BuildGit @('fetch', '--quiet', '--depth', '1', '--no-tags', 'origin', ('+' + $ref + ":refs/remotes/origin/$Kind"))
+    $got = (Invoke-BuildGit @('rev-parse', '--verify', "refs/remotes/origin/$Kind^{commit}")).Out -join ''
+    if ($f.Code -ne 0 -or $got -cne $Sha) { throw ("git could not fetch $ref as $Sha (it fetched '$got'): " + (@($f.Out | Select-Object -Last 2) -join ' ')) }
+    $script:repo = New-BuildTree $Sha $Kind
+    return $ref
+}
+
 if ($Hotfix -and ($Stations -or $Queued -or $Limited)) { Stop-Build '-Hotfix builds the live build plus a fix, as main is built, so it goes with none of -Stations, -Queued and -Limited. Nothing was built.' }
 if ($Hotfix) {
     $why = Receive-HotfixCommit -Commit $Hotfix -RepoDir $repo
@@ -242,19 +289,19 @@ if ($Queued -and $Stations) { Stop-Build '-Queued builds a merge the queue holds
 if ($Queued) {
     # Only the head of one of the merge queue's branches, as GitHub has it
     # now: a commit nobody may push there but the queue.
-    $heads = Invoke-BuildGit @('ls-remote', 'origin', 'refs/heads/gh-readonly-queue/main/*')
-    if ($heads.Code -ne 0) { Stop-Build ('git could not list the merge queue''s branches on GitHub: ' + (@($heads.Out | Select-Object -Last 2) -join ' ') + ' Nothing was built.') }
-    $queueRef = @($heads.Out | ForEach-Object { if ($_ -cmatch ('^' + $Queued + '\t(refs/heads/gh-readonly-queue/main/[A-Za-z0-9._/-]+)$')) { $Matches[1] } } | Select-Object -First 1)
-    if (-not $queueRef.Count) { Stop-Build "$Queued is the head of no branch of the merge queue, so it is not built: the queue has moved on or never held it. Nothing was built." }
-    $f = Invoke-BuildGit @('fetch', '--quiet', '--depth', '1', '--no-tags', 'origin', ('+' + $queueRef[0] + ':refs/remotes/origin/queued'))
-    $got = (Invoke-BuildGit @('rev-parse', '--verify', 'refs/remotes/origin/queued^{commit}')).Out -join ''
-    if ($f.Code -ne 0 -or $got -cne $Queued) { Stop-Build ("git could not fetch $($queueRef[0]) as $Queued (it fetched '$got'): " + (@($f.Out | Select-Object -Last 2) -join ' ') + ' Nothing was built.') }
-    $repo = New-BuildTree $Queued 'queue'
+    $queueRef = Receive-BranchHead $Queued 'refs/heads/gh-readonly-queue/main/*' 'refs/heads/gh-readonly-queue/main/[A-Za-z0-9._/-]+' 'queued' "$Queued is the head of no branch of the merge queue, so it is not built: the queue has moved on or never held it."
     $Limited = $true
-    Write-Host ("the merge queue's $($queueRef[0]), at $Queued, laid out in $repo; its tools run as the box's limited account")
+    Write-Host ("the merge queue's $queueRef, at $Queued, laid out in $repo; its tools run as the box's limited account")
+}
+if ($Branch -and (-not $Stations -or $Queued -or $Limited -or $Hotfix)) { Stop-Build '-Branch measures the stations with a branch''s builder, so it goes with -Stations and with none of -Queued, -Limited and -Hotfix. Nothing was measured.' }
+if ($Branch) {
+    $branchRef = Receive-BranchHead $Branch 'refs/heads/*' 'refs/heads/\S+' 'branch' "$Branch is the head of no branch of this repository on GitHub: push it, or name the branch's newest commit."
+    $Limited = $true
+    Write-Host ("the branch's $branchRef, at $Branch, laid out in $repo; its tools run as the box's limited account")
 }
 $commit = (Invoke-BuildGit @('rev-parse', '--verify', 'HEAD^{commit}')).Out -join ''
 if ($Queued -and $commit -cne $Queued) { Stop-Build "the queued merge's checkout is at $commit, not $Queued. Nothing was built." }
+if ($Branch -and $commit -cne $Branch) { Stop-Build "the branch's checkout is at $commit, not $Branch. Nothing was measured." }
 if ($Hotfix -and $commit -cne $Hotfix) { Stop-Build "the hotfix's checkout is at $commit, not $Hotfix. Nothing was built." }
 if ($commit -cnotmatch '^[0-9a-f]{40}$') { Stop-Build 'this checkout has no commit to build. Nothing was built.' }
 $dirty = Invoke-BuildGit @('status', '--porcelain', '--untracked-files=no')
@@ -268,8 +315,9 @@ $key = $k.Key
 Write-Host ("inputs: $($k.Files) files at $commit, against the $Server server's plugins; key $key")
 
 # A queued merge's builds, the limited measurement's and a hotfix's are kept
-# apart from main's: none is ever taken for a merge's release.
-$home_ = Join-Path $Cache $(if ($Queued) { 'queue-' + $Server } elseif ($Hotfix) { 'hotfix-' + $Server } elseif ($Limited) { 'limited-' + $Server } else { $Server })
+# apart from main's: none is ever taken for a merge's release. A branch's
+# stations are measured over main's builds, and keep none.
+$home_ = Join-Path $Cache $(if ($Queued) { 'queue-' + $Server } elseif ($Hotfix) { 'hotfix-' + $Server } elseif ($Limited -and -not $Branch) { 'limited-' + $Server } else { $Server })
 if ($Queued -or $Limited -or $Hotfix) { $Keep = [Math]::Min($Keep, 4) }
 New-Item -ItemType Directory -Force -Path $home_ | Out-Null
 $done = Join-Path $home_ $key
@@ -370,14 +418,33 @@ if ($built) {
                 Sort-Object LastWriteTimeUtc -Descending | ForEach-Object { $b = Test-Build $_.FullName $_.Name; if ($b) { [pscustomobject]@{ Dir = $_.FullName; Build = $b } } } |
                 Select-Object -First 1)
         if (-not $from.Count) { Stop-Build "no whole build of the $Server server is kept here, so there are no tables of its order to measure the stations over. Run Build-Content first. Nothing was measured." }
+        # A source the chain also writes stays the commit's own: the build
+        # holds it as it was at the commit it was built from.
+        $sources = @(([IO.File]::ReadAllText((Join-Path $repo 'scripts/mods/content-tables.json')) | ConvertFrom-Json -AsHashtable)['committed'].Keys)
         foreach ($f in $from[0].Build.files.PSObject.Properties) {
+            if ($sources -ccontains $f.Name) { continue }
             $to = Join-Path $repo $f.Name
             New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to) | Out-Null
             Copy-Item -LiteralPath (Join-Path (Join-Path $from[0].Dir 'files') $f.Name) -Destination $to -Force
         }
         Save-Step ('the build ' + $from[0].Build.key)
         Write-Host ("the stations are measured over the build $($from[0].Build.key) of $($from[0].Build.commit), $(@($from[0].Build.files.PSObject.Properties).Count) files")
+        if ($Branch) {
+            # The build laid is main's, of the order main had then: the
+            # branch's own station records, and the Last plugin over them with
+            # every table it is made from, as a build makes them.
+            Invoke-Step 'scripts/mods/Add-ContentRecords.py' @('--masters', '{data}', '--plugins', '{plugins}') 'Nothing was measured.'
+            Invoke-Step 'scripts/dev/Build-NpcPopulation.py' @('--settings', '{settings}') 'Nothing was measured.'
+            Invoke-Step 'scripts/mods/Rebuild-ContentTables.ps1' @('-Data', '{data}', '-PluginsTxt', '{plugins}', '-Through', 'scripts/mods/Build-LastPlugin.py') 'Nothing was measured.'
+        }
         Invoke-Step 'scripts/dev/Build-StationSites.py' @('--data', '{data}') 'The plugin was not built and nothing was measured.'
+        if ($Branch) {
+            if ($Out) { $null = Save-CommittedFiles @('game/data/station-sites.json') $Out }
+            Write-Host ("MEASURED $($from[0].Build.key)")
+            Write-Host ("FROM $commit")
+            Write-Host 'game/data/station-sites.json is the branch''s; nothing was kept'
+            exit 0
+        }
     }
     # The plugin names its fine dishes from the load order (#6351), so it is
     # given the order's plugin list as well as its data folder.

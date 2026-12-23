@@ -24,6 +24,7 @@
 */
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 
 let pass = 0, fail = 0;
 function yes(what, ok) { if (ok) { pass++; console.log('PASS  ' + what); } else { fail++; console.log('FAIL  ' + what); } }
@@ -99,7 +100,7 @@ function rig() {
   // No site in this fixture has a code (#8931), so none goes after a name.
   return fn({}, { desc: 'hall:Y.esp', pos: [0, 0, 0], rot: [0, 0, 0] }, BYDOOR, NAME, {}, { cellToHold: {}, capitals: {} },
     {}, function (d) { return IDS[d] || 0; },
-    {
+    standInEngine({
       lookupEspmRecordById: function (id) {
         const rec = RECORDS[id];
         if (!rec) { throw new Error('no record'); }
@@ -112,7 +113,7 @@ function rig() {
         if (key === 'worldOrCellDesc') { return CELL[d]; }
         return undefined;
       }
-    },
+    }),
     function () { }, Object, String);
 }
 

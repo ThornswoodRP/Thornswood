@@ -361,8 +361,13 @@ def classify(context, ref, actor):
     # Bethesda names the actors that wait in a sarcophagus, an alcove or a pipe
     # until somebody comes near ...Ambush... (LvlDraugrAmbushMelee1HMale).
     base_edid = (context.npc.get(base) or context.lvln.get(base) or {}).get('edid', '')
+    # The race itself, as <hex>:<plugin>, and the sex (ACBS flag 0x1, which
+    # the traits template carries with the race), for Build-AttackTimings.py:
+    # the engine swings with the race's graph for that sex (RACE NAM3), and
+    # the content build stops when a kept NPC's graph has no swing (#8986).
     result = {'role': 'cut', 'reason': 'Ambient filler', 'habitat': habitat,
-              'location': location, 'species': species, 'keep': False,
+              'location': location, 'species': species, 'race': trait.get('race') or '',
+              'female': bool(trait.get('acbs', 0) & 1), 'keep': False,
               'swims': swims, 'ambush': 'ambush' in base_edid.lower()}
     def decide(role, keep, reason):
         result.update(role=role, keep=keep, reason=reason)
@@ -444,6 +449,40 @@ def dungeon_tier_rooms(path=DUNGEON_TIERS):
     return rooms, copies
 
 
+def dungeon_boss_kinds(path=DUNGEON_TIERS):
+    """{room, lower case: species} for every room of a tier whose boss row in
+    the dungeon tier table names a species (#8854).
+
+    WHY. A boss row names its stand-in by a base the door panel names in words
+    ("a draugr lord"), and that base can be a leveled list that draws other
+    creatures too: LvlDraugrBossMale (b7988) takes its traits from
+    LCharDraugrBoss, whose last entry is LCharDraugr05BossWithDragonPriest,
+    four of whose eight entries are dragon priests. pick_draw keeps any of the
+    list's creatures that belongs in the room, so a tier copy's draugr lord
+    could stand as a dragon priest while its door said draugr lord (measured
+    22 Dec 2026: Bleak Falls Barrow's own boss 9bcd6 drew EncDragonPriest
+    23a93). A row's species is the one creature its boss may draw, so the
+    words on the door hold."""
+    with open(path, encoding='utf-8') as fh:
+        table = json.load(fh)
+    kinds = {}
+    for place in table['places']:
+        for tier, row in (place.get('bosses') or {}).items():
+            species = row.get('species')
+            if not species:
+                continue
+            if int(tier) == place['tiers'][0]:
+                cells = place['cells']
+            else:
+                copy_ = (place.get('copies') or {}).get(tier)
+                if not copy_:
+                    raise ValueError('%s gives tier %s a boss but has no copy at that tier' % (place['name'], tier))
+                cells = list(copy_['cells'].values())
+            for cell in cells:
+                kinds[cell.lower()] = species
+    return kinds
+
+
 def copy_habitat_annotations(context, copies):
     """An authored habitat on an original room holds for the same room of each
     copy (#8100), whose group is the copy's room where it was the room's own:
@@ -521,7 +560,7 @@ def published_target_kinds():
                 for target in row['targets']}
 
 
-def pick_draw(context, ref, actor, target_kind=None):
+def pick_draw(context, ref, actor, target_kind=None, what='Published quest target'):
     """(policy, actor) for one placed actor: classify's own answer, or for a
     spot drawn from a leveled list (list_draws) the creature it draws, picked
     once (#7482, Patrick's B on q-7482-leveled-spots, 6 Dec 2026).
@@ -561,7 +600,7 @@ def pick_draw(context, ref, actor, target_kind=None):
         reasons.add(policy['reason'])
     if not fitting:
         if target_kind is not None:
-            raise ValueError(f'Published quest target {ref} has no allowed {target_kind[1]} draw')
+            raise ValueError(f'{what} {ref} has no allowed {target_kind[1]} draw')
         # One reason for every creature (the place, or cave creatures out in
         # the open) is said as it is; creatures cut for different reasons are
         # said together.
@@ -857,6 +896,7 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
     context = C.Cast(tables)
     context.habitat_annotations = read_habitat_annotations(habitat_policy, context)
     rooms, copies = dungeon_tier_rooms(dungeon_tiers)
+    boss_kinds = dungeon_boss_kinds(dungeon_tiers)
     copy_habitat_annotations(context, copies)
     rows = []
     targets = published_target_kinds()
@@ -877,6 +917,10 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
                 raise ValueError('Village road marker changed: ' + v['marker'])
             policy = dict(classify(context, ref, actor), role='transport', keep=True, habitat='city',
                           displayName='Village Coach Driver', reason='Authored standing village coach driver')
+        elif ref not in targets and actor.get('boss') and str(actor.get('cell') or '').lower() in boss_kinds:
+            # The boss of a tier the table names draws only its own kind.
+            policy, actor = pick_draw(context, ref, actor, ('enemy', boss_kinds[str(actor['cell']).lower()]),
+                                      'The boss of a dungeon tier')
         else:
             policy, actor = pick_draw(context, ref, actor, targets.get(ref))
         # Cast's hold resolver expects the XY pair; retain full source XYZ here.

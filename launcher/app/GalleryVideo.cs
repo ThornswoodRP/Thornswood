@@ -1,11 +1,15 @@
 using System;
 using System.IO;
 using System.Net;
+using System.Net.Http;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform;
+using Avalonia.Threading;
 
 namespace Thornswood
 {
@@ -25,14 +29,64 @@ namespace Thornswood
         }
 
         // Build from the site's existing file-name contract, never a URL from
-        // the public feed. The ticket is used only for the selected staff item.
-        public static Uri Address(string name, bool pending, string ticket)
+        // the public feed. A waiting video is opened with the code the site
+        // hands staff for that one file (#9903), never the sign-in: a video
+        // element cannot send a header, so whatever opens it sits in the
+        // address. Anything that is not such a code builds no address.
+        public static Uri Address(string name, bool pending, string code)
         {
             if (!IsVideo(name) || !Regex.IsMatch(name, @"\A[A-Za-z0-9._ -]+\z") ||
-                (pending && string.IsNullOrEmpty(ticket))) return null;
+                (pending && !IsCode(code))) return null;
 
             return new Uri(Discord.Site + (pending ? "/up/" : "/shot/") + Uri.EscapeDataString(name) +
-                (pending ? "?ticket=" + Uri.EscapeDataString(ticket) : ""));
+                (pending ? "?code=" + Uri.EscapeDataString(code) : ""));
+        }
+
+        /// <summary>The shape the site's video code has: vc1.&lt;body&gt;.&lt;signature&gt;.</summary>
+        internal static bool IsCode(string code)
+        {
+            return code != null && Regex.IsMatch(code, @"\Avc1\.[A-Za-z0-9_-]+\.[0-9a-f]+\z");
+        }
+
+        /// <summary>
+        /// Blocking. Call it off the UI thread. Asks the site for the code that
+        /// opens one waiting video, with the sign-in in the Authorization
+        /// header, where no address holds it. The code, or null and a sentence
+        /// to show.
+        /// </summary>
+        internal static string FetchCode(string name, string ticket, out string error)
+        {
+            error = "";
+            if (string.IsNullOrEmpty(ticket))
+            {
+                error = "Connect Discord first, so the site knows who is asking.";
+                return null;
+            }
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Post, Discord.Site + "/api/gallery/video-code");
+                request.Headers.TryAddWithoutValidation("Authorization", "Ticket " + ticket);
+                request.Content = new StringContent("{\"name\":\"" + Discord.Escape(name) + "\"}", Encoding.UTF8, "application/json");
+                using var response = Http.Send(request, 15000);
+                using var doc = JsonDocument.Parse(Http.Body(response, 15000));
+                if (response.IsSuccessStatusCode && doc.RootElement.TryGetProperty("code", out var code) &&
+                    code.ValueKind == JsonValueKind.String && IsCode(code.GetString()))
+                    return code.GetString();
+                error = doc.RootElement.TryGetProperty("error", out var why) && why.ValueKind == JsonValueKind.String
+                    ? why.GetString()
+                    : "The site would not open that video. Refresh Gallery and try again.";
+            }
+            catch (JsonException ex)
+            {
+                Swallow.Note("GalleryVideo, reading the video code", ex);
+                error = "The site's answer could not be read. Refresh Gallery and try again.";
+            }
+            catch (Exception ex)
+            {
+                Swallow.Note("GalleryVideo, asking for the video code", ex);
+                error = "Could not reach thornswood.net to open that video.";
+            }
+            return null;
         }
 
         public static string Page(Uri source, string name)
@@ -72,8 +126,11 @@ namespace Thornswood
 
         public static bool TryShow(Window owner, string name, bool pending, out string error)
         {
-            Uri source = Address(name, pending, pending ? Discord.Ticket : null);
-            if (source == null)
+            // The approved address checks the name for both: a waiting video
+            // has the same name rules, and its own address needs its code first.
+            Uri source = Address(name, false, null);
+            string ticket = pending ? Discord.Ticket : null;
+            if (source == null || (pending && string.IsNullOrEmpty(ticket)))
             {
                 error = pending
                     ? "This pending video is unavailable. Check your Discord link and refresh Gallery."
@@ -87,8 +144,9 @@ namespace Thornswood
                 return false;
             }
 
-            string page = Page(source, name);
-            Uri pageAddress = PageAddress(page);
+            // The one page this player may show, once it is made.
+            Uri pageAddress = null;
+            bool closed = false;
             var view = new NativeWebView { AdapterPreference = new[] { WebViewAdapterType.WebView2 } };
             view.EnvironmentRequested += (_, e) =>
             {
@@ -100,7 +158,8 @@ namespace Thornswood
                 }
             };
             view.NavigationStarted += (_, e) =>
-                e.Cancel = e.Request != null && e.Request.AbsoluteUri != "about:blank" && e.Request.AbsoluteUri != pageAddress.AbsoluteUri;
+                e.Cancel = e.Request != null && e.Request.AbsoluteUri != "about:blank" &&
+                           (pageAddress == null || e.Request.AbsoluteUri != pageAddress.AbsoluteUri);
             view.NewWindowRequested += (_, e) => e.Handled = true;
             var status = new TextBlock { Text = "Opening video…", Margin = new Thickness(12, 6) };
             view.NavigationCompleted += (_, e) =>
@@ -138,6 +197,7 @@ namespace Thornswood
             };
             window.Closing += (_, _) =>
             {
+                closed = true;
                 try
                 {
                     view.Stop();
@@ -146,8 +206,30 @@ namespace Thornswood
                 catch (Exception ex) { Swallow.Note("GalleryVideo, closing the video player", ex); }
                 finally { panel.Children.Remove(view); }
             };
-            view.NavigateToString(page);
+            void Play(Uri video)
+            {
+                string page = Page(video, name);
+                pageAddress = PageAddress(page);
+                view.NavigateToString(page);
+            }
+            if (!pending) Play(source);
             window.Show(owner);
+            if (pending)
+            {
+                // Off the UI thread: the ask waits on the site.
+                Task.Run(() =>
+                {
+                    string code = FetchCode(name, ticket, out string why);
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        if (closed) return;
+                        Uri video = Address(name, true, code);
+                        if (video != null) { Play(video); return; }
+                        status.Text = why.Length > 0 ? why : "This pending video is unavailable. Refresh Gallery and try again.";
+                        status.IsVisible = true;
+                    });
+                });
+            }
             error = "";
             return true;
         }

@@ -71,10 +71,11 @@
     login     ts/systems/thornswoodLogin.ts: mp.onThornswoodLogin({ userId,
               profileId, nonce, proof: null }) at the login; > 0 hands that
               profile over, 0 refuses, anything else waits for the proof.
-    mp        cpp/addon/ScampServer.cpp: the methods the server object has.
-              A method it does not have is not there here either, so calling
-              one throws as it would live. One it has that this does not
-              model answers undefined and is counted in unmodeled.
+    mp        cpp/addon/ScampServer.cpp: the methods the server object has,
+              from the one list in stand-in-engine.js (#9753). A method it
+              does not have is not there here either, so calling one throws
+              as it would live. One it has that this does not model gives
+              that list's quiet answer and is counted in unmodeled.
     props     cpp/addon/property_bindings: the built-in keys (inventory,
               locationalData, pos, isOpen, craftWork and the rest) and the
               custom ones. A custom key that was never made with
@@ -100,45 +101,11 @@ const os = require('os');
 const crypto = require('crypto');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('./stand-in-engine');
 
 const REPO_DIR = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
 
-/* The server object's methods (ScampServer.cpp InstanceMethod list, at the pin). */
-const ENGINE_METHODS = [
-  '_setSelf', 'attachSaveStorage', 'completeSavesForShutdown', 'validateInventoryTransaction',
-  'writePrivateEconomyLedger', 'writeFileWhole', 'tick', 'on', 'createActor', 'setUserActor',
-  'getUserActor', 'getUserGuid', 'isConnected', 'getActorPos', 'getActorCellOrWorld', 'getActorName',
-  'destroyActor', 'setRaceMenuOpen', 'getActorsByProfileId', 'getUnreadableChangeForms', 'setEnabled',
-  'createBot', 'getUserByActor', 'getUserIp', 'getConnectionStats', 'kick', 'getLocalizedString', 'getServerSettings', 'clear',
-  'makeProperty', 'makeEventSource', 'get', 'set', 'compareAndSetInventory',
-  'compareAndSetInventoryAndProperty', 'compareAndSetActorProperty', 'compareAndSetActorPropertyAndSpells', 'getInventoryReceipt',
-  'getSavedInventoryReceipt', 'place', 'lookupEspmRecordById', 'getEspmLoadOrder',
-  'getNeighborsByPosition', 'getAllForms', 'loadNpcBatch', 'prepareNpcLoad', 'setNpcServerControlled',
-  'setNpcDifficultyTier', 'updateNpcMovement', 'stopNpcMovement', 'getNavmeshRecords', 'getNpcAIState',
-  'getActorRuntimeIdentity', 'getActorLearnedSpells', 'getFactionReactions', 'serverNpcAttack', 'getLoadedFormCount',
-  'setNpcPlacementExclusions', 'getLoadedNpcIds', 'getDescFromId', 'getIdFromDesc',
-  // ThornswoodRP/skymp#341 (Thornswood #8886): kept placements the server makes
-  // although Thornswood-Last.esp switches their record off.
-  'setServerMadeNpcPlacements',
-  // ThornswoodRP/skymp#241 (Thornswood #7476): whose names each game is told.
-  'setNamesKnownOnly', 'setKnownNames',
-  // ThornswoodRP/skymp#242 (Thornswood #7312): a server NPC's weapon put away.
-  'sheatheNpcWeapon',
-  // ThornswoodRP/skymp#258 (Thornswood #5814): two packs set together or neither.
-  'setInventoriesTogether',
-  // ThornswoodRP/skymp, the realm's game clock (Thornswood #9083, #9741).
-  'getRealmClock', 'setRealmClock',
-  'encodeInventory', 'decodeInventory', 'callPapyrusFunction', 'registerPapyrusFunction', 'sendCustomPacket', 'setPacketHistoryRecording',
-  'getPacketHistory', 'clearPacketHistory', 'requestPacketHistoryPlayback', 'findFormsByPropertyValue',
-  'getPrometheusMetrics',
-  // ThornswoodRP/skymp, the Server Mechanics package's natives (cpp/addon/MechanicsApi.cpp,
-  // CraftingEditorApi.cpp): the Esc menu's damage and recipe tabs, and the dungeons.
-  'getSpellDamageCatalog', 'setSpellDamageOverrides', 'getEquipmentBaseCatalog', 'setEquipmentBaseOverrides',
-  'getCraftingEditorCatalog', 'setCraftingEditorOverrides', 'configureDungeonReward', 'setNpcCombatStats',
-  'getPersistenceCapabilities', 'beginPersistenceFence', 'pollPersistenceFence', 'cancelPersistenceFence',
-  'beginObservation', 'renewObservation', 'endObservation', 'supportsDetachedObservation', 'isObservationActive'
-];
 /*
   The realm's game clock, as the engine keeps and answers it (GameClock.h
   RealmClock, ScampServer.cpp GetRealmClock and SetRealmClock): the anchor set
@@ -263,7 +230,7 @@ function world(opts) {
     makePass in site/server.js does.
   */
   const PASS_KEY = crypto.randomBytes(32).toString('base64');
-  const files = Object.assign({ 'private/door.json': { passKey: PASS_KEY } },
+  const files = Object.assign({ 'private/door.json': Object.assign({ passKey: PASS_KEY }, opts.site ? { site: 'https://site.invalid', key: 'door-key' } : {}) },
     STARTS_NPCS ? alphaLedgerFiles() : {}, opts.files || {});
   for (const f in files) {
     const p = path.join(dir, f);
@@ -408,6 +375,7 @@ function world(opts) {
 
   /* The placed cast and the runtime identities, as WorldState keeps them. */
   let npcExcluded = new Set();
+  let attackTimings = null;
   let npcServerMade = new Set();
   let runtimeIds = new Map(), nextRuntime = 1;
   function runtimeIdentity(id) { if (!runtimeIds.has(id)) { runtimeIds.set(id, nextRuntime++); } return runtimeIds.get(id); }
@@ -1000,6 +968,13 @@ function world(opts) {
     stopNpcMovement: function (id) { actorRow(id); },
     getNavmeshRecords: function () { return []; },
     getFactionReactions: function (list) { if (!Array.isArray(list)) { throw new Error('factionIds must be an array'); } return []; },
+    // The engine reads the table whole (AttackTimings::Replace) and throws on
+    // anything but an object of projects.
+    setAttackTimings: function (text) {
+      const parsed = JSON.parse(text);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) { throw new Error('Attack timings must be an object of projects'); }
+      attackTimings = parsed;
+    },
     getLoadedFormCount: function () { return store.size; },
     getActorRuntimeIdentity: function (id) { actorRow(id); return String(runtimeIdentity(id >>> 0)); },
     // Full change-form list, including explicitly stored inherited entries.
@@ -1031,7 +1006,8 @@ function world(opts) {
       const priv = path.resolve(dir, settings.privDir || 'private');
       fs.mkdirSync(priv, { recursive: true });
       const marker = path.join(priv, name + '-ledger.initialized');
-      if (!fs.existsSync(marker)) { fs.writeFileSync(marker, '1'); }
+      // Once: made only where there is none, in one step.
+      try { fs.writeFileSync(marker, '1', { flag: 'wx' }); } catch (e) { if (e.code !== 'EEXIST') { throw e; } }
       fs.writeFileSync(path.join(priv, name + '-ledger.json.tmp'), bytes);
       fs.renameSync(path.join(priv, name + '-ledger.json.tmp'), path.join(priv, name + '-ledger.json'));
       return true;
@@ -1158,6 +1134,10 @@ function world(opts) {
     getActorPos: function (a) { const r = store.get(a >>> 0); return r ? copy(r.pos) : [0, 0, 0]; },
     getActorCellOrWorld: function (a) { const r = store.get(a >>> 0); return r ? r.worldOrCellDesc : ''; },
     getActorName: function (a) { const r = store.get(a >>> 0); return r && r.appearance ? r.appearance.name : ''; },
+    // ScampServer::GetAllForms: the forms of one file (0xff: the ones the server made), as a Uint32Array.
+    getAllForms: function (modIndex) {
+      return Uint32Array.from(Array.from(store.keys()).filter(function (id) { return id >>> 24 === modIndex; }));
+    },
     getNeighborsByPosition: function (cell, pos) {
       /*
         What WorldState::GetNeighborsByPosition hands back: the forms around
@@ -1279,10 +1259,7 @@ function world(opts) {
     w.missing, apart from the event handlers the gamemode sets on it.
   */
   function makeMp() {
-    const mp = {};
-    ENGINE_METHODS.forEach(function (m) {
-      mp[m] = impl[m] ? impl[m] : function () { unmodeled('mp.' + m); return undefined; };
-    });
+    const mp = standInEngine(Object.assign({}, impl), { quiet: function (name) { unmodeled('mp.' + name); } });
     // ScampServer returns the same parsed settings object until the process restarts.
     let settings;
     mp.getServerSettings = function () { return settings || (settings = impl.getServerSettings()); };
@@ -1317,25 +1294,33 @@ function world(opts) {
     if (n) { noticesTold.set(key, n.seq); }
     return 'accepted';
   }
-  function answer(cb, result) {
-    if (typeof cb !== 'function') { return; }
+  function answer(cb, result) { if (typeof cb === 'function') { answerWith(cb, { result: result }); } }
+  function answerWith(cb, doc) {
     const h = {};
     const res = { statusCode: 200, headers: {}, on: function (ev, fn) { h[ev] = fn; return res; }, setEncoding: function () { }, resume: function () { } };
     cb(res);
-    if (h.data) { h.data(JSON.stringify({ result: result })); }
+    if (h.data) { h.data(JSON.stringify(doc)); }
     if (h.end) { h.end(); }
   }
   function fakeHttp() {
     function request(o, cb) {
       if (typeof o === 'string') { o = new URL(o); }
+      let failed = null;
       const r = {
-        on: function () { return r; }, setTimeout: function () { return r; }, destroy: function () { }, write: function () { },
+        on: function (ev, fn) { if (ev === 'error') { failed = fn; } return r; }, setTimeout: function () { return r; }, destroy: function () { }, write: function () { },
         end: function (body) {
           const where = String((o && o.path) || (o && o.pathname) || '');
           if (where === '/say' && body) { try { w.said.push(JSON.parse(body)); } catch (e) { } }
           else if (where === '/say-targeted' && body) { answer(cb, targeted(body)); }
           else if (body && String((o && o.method) || '').toUpperCase() === 'POST') {
             try { w.toVoice.push({ path: where, body: JSON.parse(body), at: clock }); } catch (e) { }
+          }
+          // The site, when the scenario has one (opts.site): its answer to this path, or null while it is down.
+          if (opts.site && typeof cb === 'function' && String((o && o.hostname) || '') === 'site.invalid') {
+            const doc = opts.site(where, body ? JSON.parse(body) : null);
+            if (doc) { answerWith(cb, doc); }
+            else if (failed) { failed(new Error('the site is down')); }
+            return;
           }
           if (where.indexOf('/commands') === 0 && typeof cb === 'function') {
             const list = waiting.splice(0);
@@ -1349,7 +1334,14 @@ function world(opts) {
       };
       return r;
     }
-    return { request: request, get: request, createServer: function () { return { listen: function () { }, on: function () { }, close: function () { } }; } };
+    // get(url, options, cb), the form the door reads its list with, sends itself.
+    function get(o, options, cb) {
+      if (typeof cb !== 'function') { return request(o, options); }
+      const r = request(o, cb);
+      r.end();
+      return r;
+    }
+    return { request: request, get: get, createServer: function () { return { listen: function () { }, on: function () { }, close: function () { } }; } };
   }
   const HTTP = fakeHttp();
   function fakeRequire(name) {
@@ -1773,6 +1765,8 @@ function world(opts) {
     if (allowed) {
       moved = name === 'onPutItem' ? moveItems(actorId, ref, baseId, count, stackName) : moveItems(ref, actorId, baseId, count, stackName);
       if (!moved) { fault(name + ' allowed ' + count + ' of ' + baseId.toString(16) + ' that was not there'); }
+      // The engine says so once the take is done (TakeItemEvent.cpp, OnFireSuccess).
+      if (moved && name === 'onTakeItem') { fire('onLootTaken', [actorId, ref, baseId, count]); }
     }
     return { sent: true, allowed: allowed, moved: moved };
   }
@@ -2098,4 +2092,4 @@ function checks() {
   return c;
 }
 
-module.exports = { world: world, checks: checks, npcCatalogue: npcCatalogue, realmClock: realmClock, ENGINE_METHODS: ENGINE_METHODS, BUILT_IN: BUILT_IN, REPO_DIR: REPO_DIR };
+module.exports = { world: world, checks: checks, npcCatalogue: npcCatalogue, realmClock: realmClock, BUILT_IN: BUILT_IN, REPO_DIR: REPO_DIR };
