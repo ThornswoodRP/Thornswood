@@ -143,13 +143,12 @@ public sealed class ContentBuild(EnvConfig env, GitHub writer, IGate gate, strin
         var key = run.Lines.Select(l => Made.Match(l)).Where(m => m.Success).Select(m => m.Groups[2].Value).LastOrDefault() ?? "";
         var commit = run.Lines.Select(l => From.Match(l)).Where(m => m.Success).Select(m => m.Groups[1].Value).LastOrDefault() ?? "";
         if (key == "" || commit == "") return new Outcome("failure", "not built: Build-Content did not say BUILT or REUSED with its key, and FROM with its commit");
-        // A queued merge is built as it is, so what was built is what was
-        // asked for, or the merge group would wait on a draft never made.
-        if (queued != "" && (commit != queued || key != asked))
+        // What is put up is held to the asked key, or the merge group or the
+        // hotfix would wait on a draft never made. Its commit may be another
+        // with the same inputs: the box answers with the build it keeps for a
+        // key (REUSED), and the same inputs make the same build.
+        if (queued != "" && key != asked)
             return new Outcome("failure", $"not put up: Build-Content built {key[..12]} from {Short(commit)}, not the queued merge {Short(queued)}'s {asked[..12]}");
-
-        // A hotfix's may be the build of another with the same inputs, which
-        // is the same build.
         if (hotfix != "" && key != asked)
             return new Outcome("failure", $"not put up: Build-Content built {key[..12]} from {Short(commit)}, not the hotfix {Short(hotfix)}'s {asked[..12]}");
 
