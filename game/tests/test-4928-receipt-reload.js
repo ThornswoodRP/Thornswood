@@ -1,4 +1,5 @@
 'use strict';
+const stackMark = require('../../tests/fixtures/stack-mark');
 const PACK_IDS = require('../../tests/fixtures/pack-ids-engine');
 /*
   test-4928-receipt-reload.js
@@ -153,7 +154,7 @@ function used() { return Object.keys(disk().cargo.receipts || {}); }
 try {
   let ts = load();
   press(ts, 'solitude');
-  say(ts, '/ship load ship-1 5ace4%3ASkyrim.esm 0 5 ' + A.toString(16));
+  say(ts, '/ship load ship-1 5ace4%3ASkyrim.esm ' + stackMark({ baseId: 0x5ace4 }) + ' 5 ' + A.toString(16));
   yes('1 before the reload, a load of five goes aboard at Solitude (' + note() + ')', iron() === 35 && !!lines()['1'] && lines()['1'].aboard === 5);
   say(ts, '/ship sail ship-1 windhelm');
   voyage(91);
@@ -168,7 +169,7 @@ try {
   ts = load();
   yes('2 the reload runs the block again over the same register', !!ts && typeof ts.command === 'function');
   press(ts, 'windhelm');
-  say(ts, '/ship load ship-1 5ace4%3ASkyrim.esm 0 2 ' + A.toString(16));
+  say(ts, '/ship load ship-1 5ace4%3ASkyrim.esm ' + stackMark({ baseId: 0x5ace4 }) + ' 2 ' + A.toString(16));
   yes('2 after the reload, a load goes through (' + note() + ')', /^Loaded/.test(note()));
   yes('2 and its two go aboard as a line of their own', iron() === 34 &&
       Object.keys(lines()).some(function (k) { return k !== '1' && lines()[k].aboard === 2; }));
@@ -257,11 +258,11 @@ try {
   const cdisk = function () { return JSON.parse(fs.readFileSync(path.join(cdir, 'private', 'trade-carts.json'), 'utf8')); };
   let tc = cload();
   cIn(function () { tc.activated(CRATE.solitude, A, 'crate'); });
-  cIn(function () { tc.command(['/cart', 'load', 'cart-1', '5ace4', '0', '3', A.toString(16)], A, PID_A); });
+  cIn(function () { tc.command(['/cart', 'load', 'cart-1', '5ace4', stackMark({ baseId: 0x5ace4 }), '3', A.toString(16)], A, PID_A); });
   yes('C1 before the reload, a load goes onto the cart (' + cnote() + ')', /^Loaded/.test(cnote()));
   tc = cload();
   cIn(function () { tc.activated(CRATE.solitude, A, 'crate'); });
-  cIn(function () { tc.command(['/cart', 'load', 'cart-1', '5ace4', '0', '2', A.toString(16)], A, PID_A); });
+  cIn(function () { tc.command(['/cart', 'load', 'cart-1', '5ace4', stackMark({ baseId: 0x5ace4 }), '2', A.toString(16)], A, PID_A); });
   yes('C2 after the reload, a load goes onto the cart too (' + cnote() + ')', /^Loaded/.test(cnote()));
   const cused = Object.keys(cdisk().cargo.receipts || {});
   yes('C2 and the register holds two different receipts (' + cused.join(', ') + ')', cused.length === 2);

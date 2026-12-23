@@ -304,7 +304,7 @@ yes('a confirmed haul is counted, after the haul is taken down',
 yes('a guild trade tells the block once the transfer is done, and a failing count never stops the trade',
     /function countTrade\(row\) \{[^\n]*\n[^\n]*\n\s*if \(typeof deps\.traded !== 'function'\) return;\s*\n\s*try \{ deps\.traded\(row\); \}\s*\n\s*catch \(error\)/.test(MERCHANT) &&
     /if \(how === 'done' && done\.counted\) countTrade\(done\.counted\);/.test(MERCHANT) &&
-    /countTrade\(row\.counted\);\s*\n\s*return response\(tradeSaid\(/.test(MERCHANT));
+    /countTrade\(row\.counted\);[^\n]*\n\s*return response\(tradeSaid\(/.test(MERCHANT));
 yes('the installed trader hands it to the hold economy block',
     /traded: function \(row\) \{\s*\n\s*var economy = g\.__thornswoodEconomy;/.test(MERCHANT));
 const bundleAt = GM.indexOf('const MERCHANT_TRADING = (function () {');

@@ -15,21 +15,22 @@ function boot(capability=true){
 }
 let api=boot(),count=0;
 function command(...args){api.command({proven:true},'/staffworld',['/staffworld','time',...args],101,11);return views.at(-1)[2];}
+function rate(revision,n){return command('save',encodeURIComponent(JSON.stringify({clock:revision,rate:n})));}
 function yes(label,ok){assert.ok(ok,label);count++;console.log('PASS '+label);}
 try{
   let d=command('view').time.clock;yes('default native UTC clock is exposed and ready',d.editable&&d.rate===1&&d.realMs===d.gameMs&&d.revision===0);
-  admin=false;command('clock','0','rate','20');yes('staff without admin cannot change game time',anchor.rate===1);admin=true;
-  proof=false;const before=views.length;command('clock','0','rate','20');yes('unproved owner cannot obtain or change the clock',views.length===before&&anchor.rate===1);proof=true;
-  yes('stale revision and malformed rate are refused',command('clock','1','rate','20').time.clock.revision===0&&command('clock','0','rate','61').time.clock.revision===0);
-  failWrite=true;command('clock','0','rate','20');yes('failed durable save leaves native state unchanged',anchor.rate===1&&records.length===0);failWrite=false;
-  const beforeGame=command('view').time.clock.gameMs;d=command('clock','0','rate','20').time.clock;yes('rate save keeps the current game time and updates the real native anchor',d.rate===20&&d.gameMs===beforeGame&&records[0][0]==='gameclock');
+  admin=false;rate(0,20);yes('staff without admin cannot change game time',anchor.rate===1);admin=true;
+  proof=false;const before=views.length;rate(0,20);yes('unproved owner cannot obtain or change the clock',views.length===before&&anchor.rate===1);proof=true;
+  yes('stale revision and malformed rate are refused',rate(1,20).time.clock.revision===0&&rate(0,61).time.clock.revision===0);
+  failWrite=true;rate(0,20);yes('failed durable save leaves native state unchanged',anchor.rate===1&&records.length===0);failWrite=false;
+  const beforeGame=command('view').time.clock.gameMs;d=rate(0,20).time.clock;yes('rate save keeps the current game time and updates the real native anchor',d.rate===20&&d.gameMs===beforeGame&&records[0][0]==='gameclock');
   yes('the exact durable anchor is kept in the current realm private directory',JSON.parse(fs.readFileSync(file,'utf8')).rate===20);
   at+=60000;yes('game time advances at the saved rate while real time advances normally',command('view').time.clock.gameMs===beforeGame+1200000);
   d=command('clock','1','hour','08:30').time.clock;yes('a time change keeps the current game date and selected rate',new Date(d.gameMs).toISOString().slice(11,16)==='08:30'&&d.rate===20);
-  const saved=fs.readFileSync(file,'utf8'),old=d.gameMs;failNative=true;d=command('clock','2','rate','30').time.clock;yes('publication failure restores native and durable prior anchor',d.rate===20&&d.revision===2&&d.gameMs===old&&saved===fs.readFileSync(file,'utf8')&&records.length===2);
+  const saved=fs.readFileSync(file,'utf8'),old=d.gameMs;failNative=true;d=rate(2,30).time.clock;yes('publication failure restores native and durable prior anchor',d.rate===20&&d.revision===2&&d.gameMs===old&&saved===fs.readFileSync(file,'utf8')&&records.length===2);
   anchor={realMs:0,gameMs:0,rate:1};api=boot();d=command('view').time.clock;yes('restart restores the same game anchor and revision from private settings',d.revision===2&&d.rate===20&&d.gameMs===old);
   d=command('clock','2','reset').time.clock;yes('reset restores default UTC calendar and rate durably',d.rate===1&&d.gameMs===at&&JSON.parse(fs.readFileSync(file,'utf8')).realMs===0);
   api=boot(false);yes('old native engine has no cosmetic clock controls',command('view').time.clock===null);
-  fs.writeFileSync(file,'broken');api=boot();yes('invalid private settings are preserved and edit controls are refused',!command('view').time.clock.editable&&command('clock','0','rate','20').time.clock.rate===1&&fs.readFileSync(file,'utf8')==='broken');
+  fs.writeFileSync(file,'broken');api=boot();yes('invalid private settings are preserved and edit controls are refused',!command('view').time.clock.editable&&rate(0,20).time.clock.rate===1&&fs.readFileSync(file,'utf8')==='broken');
 }finally{fs.rmSync(dir,{recursive:true,force:true});}
 console.log(count+' passed');

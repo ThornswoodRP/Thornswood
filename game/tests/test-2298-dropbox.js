@@ -6,9 +6,9 @@
 
   #2298, the hold's drop box on the notice board. Patrick, 12 October:
     - Anybody may take back what they put in, rent included (then the rent is
-      owed again); that hold's officers (its Court, its Guards, its Jarl and
-      its Steward, 15 October, #2551) may take anything; anybody else is
-      refused, an officer of another hold included.
+      owed again); that hold's officers (its Court, its Jarl and its
+      Steward, 15 October, #2551) see more of it; anybody else is refused, an
+      officer of another hold included. A guard is anybody (21 December, #9817).
     - A person sees only what they put in, gold too, never the box's total;
       only officers see everything, and only they get Records.
     - Carriage and ferry fares go in as real gold, by themselves.
@@ -160,7 +160,7 @@ function makeBlock() {
   box.mp.writeFileWhole=function(file,body){if(failBoxSave&&file.endsWith('property.json'))throw Error('planted box save failure');return write(file,body);};
   box.__thornswoodMerchantTrade = { withQuestInventoryMutation: box.mp.admitPackDebit };
   box.globalThis = box;
-  inDir(function () { vm.runInNewContext(propBlock, box, { filename: 'gamemode.js property' }); });
+  inDir(function () { vm.runInNewContext(require('../../tests/fixtures/form-desc-helpers') + propBlock, box, { filename: 'gamemode.js property' }); });
   return box.__thornswoodProperty;
 }
 let W = makeBlock();
@@ -221,25 +221,22 @@ yes('  and more than she carries is refused', /do not have 500 gold/.test(r.view
 // --------------------------------------------------------------- court fee share
 // A post has a title and a body (#2554): the title, ::, then the body.
 inDir(function () { W.command('/notice', ['/notice', 'Lost', 'cat', '::', 'Grey,', 'answers', 'to', 'Tib.'], ALICE.a, ALICE.pid, function () { }); });
-const boardFeeRow = W.dropbox().whiterun.items.find(x => x.kind === 'board-fee');
-yes('D2 a notice fee takes 20 and credits only the 10 gold court share', gold(ALICE) === 40 &&
-    !W.funds().whiterun && W.dropbox().whiterun.items.length === 2 && boardFeeRow && boardFeeRow.count === 10);
+const court = function () { return W.courtMoney('whiterun'); };
+yes('D2 a notice fee takes 20 and gives the court its 10, with nothing of it in the box', gold(ALICE) === 40 &&
+    !W.funds().whiterun && W.dropbox().whiterun.items.length === 1 && court().week.fee === 10 && court().waiting === 10);
 
 // ---------------------------------------------------------------- the fare
 // The fare comes out of the rider's pack through packFirst and lands once the pack is saved (#5908).
 const fared = inDir(function () { const f = W.payFare(RIDER.a, 'whiterun', 20, 'Whiterun to Riverwood', undefined, undefined, undefined,
   { key: 'carriage:whiterun', driver: 'Bjorlam', route: 'Whiterun to Riverwood' }); W.settlePacks(); return f; });
-yes('D3 a carriage fare goes into the hold\'s box by itself, as gold, out of the rider\'s pack',
-    !!fared && !fared.why && gold(RIDER) === 80);
+yes('D3 a carriage fare goes to the hold\'s court, out of the rider\'s pack',
+    !!fared && !fared.why && gold(RIDER) === 80 && court().week.fare === 20 && court().waiting === 30);
 r = box(STEWARD, ['open']);
-const fareRow = rowOf(r.view, function (x) { return x.kind === 'fare'; });
-yes('  Whiterun\'s Steward sees the fare and whole gold in the box (40, 10 and 20)', !!fareRow && fareRow.count === 20 &&
-    r.view.allGold === 70 && r.view.officer === true);
+yes('  Whiterun\'s Steward sees only what people put in the box (40)', r.view.rows.length === 1 &&
+    r.view.allGold === 40 && r.view.officer === true);
 r = box(ALICE, ['open']);
-yes('  Alice does not: she sees only her 40', r.view.rows.length === 1 && r.view.mineGold === 40 &&
-    !rowOf(r.view, function (x) { return x.kind === 'fare'; }));
-yes('  and the fare leaves the court fee share and reserved reward ledger intact', !W.funds().whiterun &&
-    W.dropbox().whiterun.items.find(x => x.kind === 'board-fee').count === 10);
+yes('  Alice sees her 40', r.view.rows.length === 1 && r.view.mineGold === 40);
+yes('  and the fare leaves the reserved reward ledger as it was', !W.funds().whiterun);
 yes('  a fare of nothing is refused, and more than the rider carries is refused, with nothing taken',
     !!inDir(function () { return W.payFare(RIDER.a, 'whiterun', 0, 'x').why; }) &&
     !!inDir(function () { return W.payFare(RIDER.a, 'whiterun', 500, 'x').why; }) && gold(RIDER) === 80);
@@ -269,11 +266,9 @@ yes('  and Riften\'s Steward: a Steward is an officer only at their own hold\'s 
     /not yours to take/.test(r.view.said) && gold(STEWARD_R) === 100);
 r = box(GUARD_W, ['take', String(aliceRow.n), '5']);
 yes('  Whiterun\'s guard cannot take Alice\'s personal gold after rent was reversed', gold(GUARD_W) === 100 && /not yours to take/.test(r.view.said));
+yes('  and their panel is anybody\'s: no officer, no gold but their own, no records',
+    r.view.officer === false && r.view.rows.length === 0 && r.view.allGold === undefined && !r.view.records);
 yes('  and the rent stays as it is: an officer taking it is not Alice taking it back', rentOwed() === 15);
-r = box(JARL_W, ['take', String(fareRow.n), '10']);
-yes('  Whiterun\'s Jarl may take from the fares', gold(JARL_W) === 110);
-r = box(COURT_W, ['take', String(fareRow.n), '5']);
-yes('  Whiterun\'s Court cannot take fare gold', gold(COURT_W) === 100 && /not yours to take/.test(r.view.said));
 r = box(STEWARD, ['take', String(aliceRow.n)]);
 yes('  and a steward may take the rest of Alice\'s', gold(STEWARD) === 115 &&
     !W.dropbox().whiterun.items.some(function (x) { return x.n === aliceRow.n; }));
@@ -282,13 +277,13 @@ yes('  after which Alice sees nothing of hers left', r.view.rows.length === 0 &&
 
 // ------------------------------------------- a drop off for somebody who was away
 r = box(CAROL, ['open']);
-const swordSlot = (r.view.pack || []).filter(function (x) { return x.what === 'Iron Sword'; })[0];
-yes('D7 Carol\'s pack offers her two swords by name', !!swordSlot && swordSlot.count === 2);
-r = box(CAROL, ['leave', String(swordSlot.slot), '1', 'Dagny']);
+const swordRow = (r.view.pack || []).filter(function (x) { return x.what === 'Iron Sword'; })[0];
+yes('D7 Carol\'s pack offers her two swords by name', !!swordRow && swordRow.count === 2);
+r = box(CAROL, ['leave', String(swordRow.mark), '1', 'Dagny']);
 yes('  she leaves one for Dagny, who is not here', swords(CAROL) === 1 && gold(CAROL) === 80 && /You left Iron Sword in the box for Dagny/.test(r.view.said));
 const left = rowOf(r.view, function (x) { return x.forName === 'Dagny'; });
 yes('  and her view shows it, for Dagny', !!left && left.what === 'Iron Sword' && left.count === 1);
-r = box(CAROL, ['leave', String(swordSlot.slot), '1', '']);
+r = box(CAROL, ['leave', String(swordRow.mark), '1', '']);
 yes('  without a name it is refused', /Say who it is for/.test(r.view.said) && swords(CAROL) === 1);
 r = box(BOB, ['take', String(left.n)]);
 yes('  Bob may not take it', /not yours to take/.test(r.view.said) && swords(BOB) === 0);
@@ -307,8 +302,7 @@ function rec(re) { return recs.some(function (x) { return re.test(x.who + ' ' + 
 yes('D8 Records lists every deposit by name: Alice\'s 40, the fare, Carol\'s sword for Dagny',
     rec(/^Alice in 40 Gold/) && rec(/^A fare in 20 Gold/) && rec(/^Carol in 1 Iron Sword Dagny/));
 yes('  and every take by name, with whose it was',
-    rec(/^Alice out 25 Gold .* Alice 15 of it rent, owed again/) &&
-    rec(/^Balgruuf out 10 Gold .*fares/) && rec(/^Proventus out 1 Iron Sword Dagny Carol/));
+    rec(/^Alice out 25 Gold .* Alice 15 of it rent, owed again/) && rec(/^Proventus out 1 Iron Sword Dagny Carol/));
 yes('  each with its time', recs.every(function (x) { return x.at === clock.t; }));
 yes('  newest first', recs.length >= 6 && recs[0].act === 'out' && recs[recs.length - 1].who === 'Alice');
 
@@ -320,35 +314,19 @@ yes('D9 after a restart the box holds what it held, and its records',
 
 // --------------------------------------------------- the panel draws what was sent
 function drawn(view) {
-  function el() {
-    return { innerHTML: '', className: '', style: {}, children: [], value: '',
-             appendChild: function (c) { this.children.push(c); return c; },
-             addEventListener: function () { },
-             querySelector: function (q) {
-               if (!this._q) { this._q = {}; }
-               if (!this._q[q]) { this._q[q] = el(); }
-               return this._q[q];
-             },
-             querySelectorAll: function () { return []; },
-             getAttribute: function () { return null; } };
-  }
-  const doc = { head: el(), body: el(), createElement: function () { return el(); },
-                getElementById: function () { return null; }, addEventListener: function () { } };
-  const sent = [];
-  const win = { skyrimPlatform: { sendMessage: function () { } }, thornswoodNet: { say: function (l) { sent.push(l); } } };
-  vm.runInNewContext(page, { window: win, document: doc, console: console, isFinite: isFinite, JSON: JSON, Date: Date });
-  win.thornswoodBox.setData(view);
-  return { html: doc.body.children[0] ? doc.body.children[0].querySelector('.body').innerHTML : '',
-           title: doc.body.children[0] ? doc.body.children[0].querySelector('h2').innerHTML : '', win: win };
+  const p = require('../../tests/fixtures/panel-page.js')();
+  p.run('thornswood-box.js', page);
+  p.win.thornswoodBox.setData(view);
+  return { html: p.doc.getElementById('ts-box').innerHTML, win: p.win, page: p };
 }
 box(ALICE, ['gold', '7']);
 const pa = drawn(box(ALICE, ['open']).view);
-yes('D10 the panel shows Alice her own gold and a Take back, and no Records',
-    /Take back/.test(pa.html) && /Your gold in the box: 7/.test(pa.html) && !/data-do="records"/.test(pa.html) &&
-    !/gold in it/.test(pa.title));
+yes('D10 the panel shows Alice her own gold, what she put in as hers, and no Records',
+    /Your gold in it <b>7<\/b>/.test(pa.html) && /class="who">You /.test(pa.html) && !/data-do="records"/.test(pa.html) &&
+    !/Gold you can see/.test(pa.html));
 const pg = drawn(box(STEWARD, ['open']).view);
-yes('  and Whiterun\'s guard everything, with the total and a Records button',
-    /put in by Alice/.test(pg.html) && /data-do="records"/.test(pg.html) && /gold in it/.test(pg.title));
+yes('  and Whiterun\'s Steward everything, with the total and a Records button',
+    /class="who">Alice /.test(pg.html) && /data-do="records"/.test(pg.html) && /Gold you can see <b>7<\/b>/.test(pg.html));
 const pb = drawn(box(BOB, ['open']).view);
 yes('  and Bob nothing of anybody else\'s', /Nothing of yours/.test(pb.html) && !/Alice/.test(pb.html));
 yes('  the panel closes on open false', (function () { pa.win.thornswoodBox.setData({ open: false }); return !pa.win.thornswoodBox.isOpen(); })());

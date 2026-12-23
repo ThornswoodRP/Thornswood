@@ -28,6 +28,7 @@
 
   Read only, apart from its own temp folders, which it removes.
 */
+const stackMark = require('./fixtures/stack-mark');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -219,7 +220,7 @@ function claimed(dir, e) {
   return W;
 }
 // The item a page sends back is its word by plugin (#6245).
-const LAY = ['lay', encodeURIComponent(SWORD.toString(16) + ':Skyrim.esm'), '0', '2', 'gold', '30'];
+const LAY = ['lay', encodeURIComponent(SWORD.toString(16) + ':Skyrim.esm'), stackMark({ baseId: SWORD }), '2', 'gold', '30'];
 
 // ------------------------------------------------------------- a lay-out
 {

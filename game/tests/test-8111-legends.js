@@ -228,6 +228,7 @@ yes('B: the legends block loads after the dungeon loot block it reads',
     /\(row\.fm \? '<div[^\n]*\n[^\n]*String\(row\.fm\)\.replace\(\/\[<>&"\]\/g, ''\)/.test(FRONT));
   yes('D: and redraws when it changes', /'\|' \+ \(row\.fm \|\| ''\)\) : '';/.test(FRONT));
   const PARTY = read('game/ui/thornswood-party.js');
+  yes('D: the Online page shows it on somebody near', /if \(p\.near && p\.near\.fame\) name\.push\(K\.dot\('gold', p\.near\.fame\)\);/.test(read('game/ui/thornswood-menu-online.js')));
   yes('D: Near you draws it escaped', /\(nr\.fame \? '<span class="tag">' \+ esc\(nr\.fame\) \+ '<\/span>' : ''\)/.test(PARTY));
 }
 

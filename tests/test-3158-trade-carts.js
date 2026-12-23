@@ -1,4 +1,6 @@
 'use strict';
+const stackMark = require('./fixtures/stack-mark');
+const MARK = '0123456789abcdef01234567';
 const PACK_IDS = require('./fixtures/pack-ids-engine');
 /*
   test-3158-trade-carts.js
@@ -124,8 +126,8 @@ try {
   // ================================================================== P
   const code = fs.readFileSync(path.join(REPO, 'game', 'trade-carts.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
   yes('P0 the module touches nothing: no require, no world, no timer', !/require\(|\bmp\.|setTimeout|Date\.now|Math\.random/.test(code));
-  yes('P1 a load reads whole', JSON.stringify(K.parse(['/cart', 'load', 'cart-1', '5ace4', '0', '3', 'ff000a02'])) ===
-      JSON.stringify({ verb: 'load', cart: 'cart-1', base: IRON, nth: 0, count: 3, forActor: 0xff000a02 }));
+  yes('P1 a load reads whole', JSON.stringify(K.parse(['/cart', 'load', 'cart-1', '5ace4', MARK, '3', 'ff000a02'])) ===
+      JSON.stringify({ verb: 'load', cart: 'cart-1', base: IRON, mark: MARK, count: 3, forActor: 0xff000a02 }));
   yes('P2 a raid names its driver, a take its line and count', K.parse(['/cart', 'raid', 'ff000a01']).driver === A.actor &&
       JSON.stringify(K.parse(['/cart', 'take', 'cart-1', '1', '2'])) === JSON.stringify({ verb: 'take', cart: 'cart-1', line: 1, count: 2 }));
   yes('P3 a word it does not know is said, not guessed', !!K.parse(['/cart', 'steal']).why && !!K.parse(['/cart', 'raid', 'x']).why);
@@ -137,7 +139,7 @@ try {
   carts.open(reg.state, 'cart-2', 'whiterun');
   carts.load(reg.state, 'cart-1', { by: A, for: B, receipt: 'p1', entry: { baseId: IRON, count: 3 } });
   carts.load(reg.state, 'cart-1', { by: B, for: B, receipt: 'p2', entry: { baseId: SALT, count: 2 } });
-  const pack = [{ baseId: IRON, nth: 0, count: 9, name: 'Iron Ingot' }, { baseId: GOLD, nth: 0, count: 50, name: 'Gold' }];
+  const pack = [{ baseId: IRON, mark: MARK, count: 9, name: 'Iron Ingot' }, { baseId: GOLD, mark: MARK, count: 50, name: 'Gold' }];
   const vA = K.stopView({ reg: reg, stop: 'whiterun', viewer: A, pack: pack, people: [A, Object.assign({ name: 'Onund' }, B)],
                           nameOf: function () { return 'Onund'; }, now: 0 });
   const c1 = vA.carts[0];
@@ -334,9 +336,9 @@ try {
       w.view(ACT.a).open === true && w.view(ACT.a).mode === 'stop' && w.view(ACT.a).stop.key === 'whiterun' && w.view(ACT.a).word === '/cart');
   yes('W2 any other container goes on as a container', w.press(ACT.a, CRATE.other, 'container') === false);
   const before = JSON.stringify(w.pack(ACT.a));
-  w.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent('f:Skyrim.esm') + ' 0 10 ' + ACT.b.toString(16));
+  w.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent('f:Skyrim.esm') + ' ' + stackMark({ baseId: 0xf }) + ' 10 ' + ACT.b.toString(16));
   yes('W3 coin is refused before the pack is touched (' + w.view(ACT.a).note + ')', /Coin is not cargo/.test(w.view(ACT.a).note) && JSON.stringify(w.pack(ACT.a)) === before);
-  w.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent('5ace4:Skyrim.esm') + ' 0 10 ' + ACT.b.toString(16));
+  w.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent('5ace4:Skyrim.esm') + ' ' + stackMark({ baseId: 0x5ace4 }) + ' 10 ' + ACT.b.toString(16));
   const line1 = w.disk().cargo.holds['cart-1'].lines['1'];
   const loadBook = JSON.parse(fs.readFileSync(path.join(d1, 'private', 'cargo-pack-debits.json'), 'utf8'));
   // The load lands once the pack is saved (#5908): the debit's marker is its receipt, and the debit is crossed off.
@@ -421,7 +423,7 @@ try {
   // A cart whose driver is gone, brought in by staff.
   w.at(ACT.a, [50010, 0, 0]);
   w.press(ACT.a, CRATE.riften);
-  w.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent('34cdf:Skyrim.esm') + ' 0 2 ' + ACT.a.toString(16));
+  w.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent('34cdf:Skyrim.esm') + ' ' + stackMark({ baseId: 0x34cdf, health: 1.2 }) + ' 2 ' + ACT.a.toString(16));
   w.say(ACT.a, '/cart drive cart-1 whiterun');
   const salt = Object.values(w.disk().cargo.holds['cart-1'].lines).filter(function (l) { return l.entry.baseId === SALT; })[0];
   yes('W26 every field of a stack goes on the cart with it', !!salt && salt.entry.health === 1.2 &&
@@ -464,7 +466,7 @@ try {
     const dir = server(name, text), held = {};
     const c = start(dir, { held: held });
     c.press(ACT.a, CRATE.whiterun);
-    c.say(ACT.a, '/cart load cart-1 5ace4%3ASkyrim.esm 0 10 ' + ACT.b.toString(16));
+    c.say(ACT.a, '/cart load cart-1 5ace4%3ASkyrim.esm ' + stackMark({ baseId: 0x5ace4 }) + ' 10 ' + ACT.b.toString(16));
     return { dir: dir, held: held, c: c };
   }
   {
@@ -503,7 +505,7 @@ try {
     const dir = server('crash-and-reorder', text), held = {};
     const first = start(dir, { held: held, cargoId: CARGO_BEFORE, cargoForms: cargoForms(CARGO_BEFORE) });
     first.press(ACT.a, CRATE.whiterun);
-    first.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent(CARGO_DESC) + ' 0 1 ' + ACT.b.toString(16));
+    first.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent(CARGO_DESC) + ' ' + stackMark({ baseId: CARGO_BEFORE, name: 'Preserved cargo', health: 1.25 }) + ' 1 ' + ACT.b.toString(16));
     first.savePack(ACT.a);
     yes('C7 a paid debit waiting for a manifest write keeps the item by plugin',
         first.loads()[0]?.taken[0]?.baseId === CARGO_DESC);
@@ -530,7 +532,7 @@ try {
     const forms = cargoForms(CARGO_BEFORE);
     const first = start(dir, { held: held, cargoId: CARGO_BEFORE, cargoForms: forms });
     first.press(ACT.a, CRATE.whiterun);
-    first.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent(CARGO_DESC) + ' 0 1 ' + ACT.b.toString(16));
+    first.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent(CARGO_DESC) + ' ' + stackMark({ baseId: CARGO_BEFORE, name: 'Preserved cargo', health: 1.25 }) + ' 1 ' + ACT.b.toString(16));
     first.savePack(ACT.a);
     const legacy = first.loads();
     legacy[0].taken[0].baseId = CARGO_BEFORE;
@@ -545,7 +547,7 @@ try {
     const dir = server('forgotten-cargo-poison', text), held = {};
     const first = start(dir, { held: held, poisonId: CARGO_BEFORE + 1, cargoForms: cargoForms(CARGO_BEFORE) });
     first.press(ACT.a, CRATE.whiterun);
-    first.say(ACT.a, '/cart load cart-1 5ace4%3ASkyrim.esm 0 1 ' + ACT.b.toString(16));
+    first.say(ACT.a, '/cart load cart-1 5ace4%3ASkyrim.esm ' + stackMark(first.pack(ACT.a).find(function (x) { return x.baseId === IRON; })) + ' 1 ' + ACT.b.toString(16));
     first.savePack(ACT.a);
     const without = start(dir, { held: held, cargoForms: cargoForms(0, true) });
     without.settle();

@@ -307,6 +307,22 @@ if (S) {
   yes('expiry resumes the normal seasonal roll',!later.forced&&later.kind!=='snow');
   yes('a completed override cannot be reset as if active',!restored.staffWeather(rev+1,climate,'normal',0));
   yes('staff can end a future override immediately',restored.staffWeather(rev+1,climate,'rain',20)&&restored.staffWeather(rev+2,climate,'normal',0)&&!restored.ensureRoll(climate,Date.now()).forced);
+  // A storm is the rain or the snow whose record has it (#9361); plain rain and snow leave it out.
+  global.__thornswoodSeasonUnit = function () { return 0.99; };
+  const storms = desc => weatherFile.items[desc].s === 1, sky = c => restored.staffWeatherView().rows.find(r => r.climate === c);
+  const nth = () => restored.staffWeatherView().revision;
+  yes('a storm over a hold of rain is its rain storm', restored.staffWeather(nth(), climate, 'storm', 20) && restored.ensureRoll(climate, Date.now()).kind === 'rain' && storms(restored.ensureRoll(climate, Date.now()).desc) && sky(climate).kind === 'storm');
+  yes('a storm over a hold of snow is a blizzard', restored.staffWeather(nth(), other, 'storm', 20) && restored.ensureRoll(other, Date.now()).kind === 'snow' && storms(restored.ensureRoll(other, Date.now()).desc));
+  yes('rain and snow staff ask for are never a storm', restored.staffWeather(nth(), climate, 'rain', 20) && !storms(restored.ensureRoll(climate, Date.now()).desc) && restored.staffWeather(nth(), other, 'snow', 20) && !storms(restored.ensureRoll(other, Date.now()).desc));
+  yes('every hold offers the five skies', sky(climate).choices.join() === 'clear,cloudy,rain,snow,storm');
+  restored.staffWeather(nth(), climate, 'normal', 0); restored.staffWeather(nth(), other, 'normal', 0);
+  // How cold winter is (#9361).
+  const inWinter = restored.epoch() + 3 * restored.WEEK + 1000;
+  yes('winter is six degrees colder until staff change it', restored.winterCold() === 6 && restored.outdoorShift(inWinter) === -6);
+  yes('a colder winter is what the cold is reckoned from', restored.setWinterCold(9) && restored.outdoorShift(inWinter) === -9 && restored.outdoorShift(restored.epoch() + 1000) === restored.SHIFT.spring);
+  yes('only 0 to 30 whole degrees', !restored.setWinterCold(31) && !restored.setWinterCold(-1) && !restored.setWinterCold(1.5) && restored.winterCold() === 9);
+  yes('it survives a restart', boot().winterCold() === 9 && boot().setWinterCold(6));
+  global.__thornswoodSeasonUnit = function () { return 0; };
   // Failure after choosing a valid record must retain both the original and revision.
   const retryRevision=restored.staffWeatherView().revision,original=restored.ensureRoll(climate,Date.now());
   const rename=fs.renameSync;fs.renameSync=function(){throw Error('simulated write failure');};

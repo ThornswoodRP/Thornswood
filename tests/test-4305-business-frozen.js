@@ -21,7 +21,7 @@
        price and the catalogue but still stored, the book, members and chat
        kept; and it all comes back with the role. Unknown (null) freezes
        nothing. Staff can hand it to a member whose account holds the role.
-    J  the J panel says the book is frozen and why.
+    J  the business's own pages say it is frozen and why.
 
   Runs the door and book blocks out of the built game/gamemode.js.
 */
@@ -127,7 +127,7 @@ function makeBooks(dir, useGlobal) {
   vm.createContext(box);
   const parseNumber = require('./fixtures/character-number-source')(gm);
   vm.runInContext(parseNumber + '\n' + block + '\nthis.api = thornswoodBooks(env);', box, { filename: 'books.js' });
-  return box.api;
+  return require('./fixtures/books-driver')(box.api);
 }
 function parts(line) { return line.trim().split(/\s+/); }
 
@@ -198,9 +198,9 @@ if (block) {
 
 // ------------------------------------------------------------------- J
 {
-  const ui = fs.readFileSync(path.join(ROOT, 'game', 'ui', 'thornswood-journal.js'), 'utf8');
-  yes('J the J panel shows a line for a frozen book that names Business Owner',
-      /book\.frozen/.test(ui) && /Business Owner/.test(ui));
+  const ui = fs.readFileSync(path.join(ROOT, 'game', 'ui', 'thornswood-menu-group.js'), 'utf8');
+  yes('J the business\'s own pages show a line while it is frozen that names Business Owner',
+      /row\.frozen/.test(ui) && /Business Owner/.test(ui));
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

@@ -500,11 +500,11 @@ yes('the page shows "You are 3rd of 7 in line" from the server place and count',
     /return n \+ \(t === 1 \? 'st' : t === 2 \? 'nd' : t === 3 \? 'rd' : 'th'\);/.test(page));
 yes('on their turn the page shows Join now with the seconds the server holds the seat',
     /if \(msg\.go\) \{ if \(!turnUntil\) tell\('line: our turn'\); turn\(msg\.secs\); return; \}/.test(page) &&
-    /<button class="btn2 turn" type="button">Join now<\/button>/.test(page) && /go: go,\s*capacity: capacity,\s*line: lineSays/.test(page));
+    /<button class="btn2 main turn" type="button">Join now<\/button>/.test(page) && /go: go,\s*capacity: capacity,\s*line: lineSays/.test(page));
 yes('pressing Join now joins; the turn passing puts them back to waiting',
     /tell\('line: joined on our turn'\);\s*go\(\);/.test(page) && /elPlace\.textContent = 'Your turn passed';/.test(page));
-yes('the waiting words say there is nothing to do until their turn',
-    /You do not need to do anything while you wait/.test(page));
+yes('closing the game while in line says the place goes',
+    /waiting \? 'Your place in line goes\.' : ''/.test(page));
 yes('the page keeps its beat while it waits, so the front does not reload it',
     /if \(acked \|\| root\.className === 'gone'\) \{ clearInterval\(beat\); return; \}/.test(page));
 yes('the front answers select:want by asking online.json, and waits in line only when it says full',

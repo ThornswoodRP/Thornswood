@@ -37,8 +37,9 @@ more in summer, less in winter, never nothing.
 
 ## The fishing skills
 
-They are a Fisher's alone, on the Unlocks tab of the K panel. You
-hold the first for nothing. Each of the others costs 1 skill point.
+They are a Fisher's alone, on the Unlocks tab of the Skill tree
+page in the Esc menu. You hold the first for nothing. Each of the
+others costs 1 skill point.
 
 | Skill | After | Fishing level | What it does |
 | --- | --- | --- | --- |

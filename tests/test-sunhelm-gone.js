@@ -106,15 +106,15 @@ yes('it sends nobody to an MCM, which went with SunHelm', !/\bMCM\b/.test(body))
 
 // Where the needs are shown, checked against the thing that draws them.
 // /needs went with #1631 (nothing people do is typed, Patrick, 4 Oct): the
-// numbers behind the bars are the Body page on K, which the K panel draws
-// from the needs block's own view, put on the panel by writeState. It came
+// numbers behind the bars are the Needs page of the Esc menu, drawn from the
+// needs block's own page, put on the character's view by writeState. It came
 // back on 11 Oct as the bars in a line of text for somebody who hid them
 // (#2267), one of the words everybody is told, so the item may name it.
-const SKILLS = read(['game', 'ui', 'thornswood-skills.js']);
-const bodyPage = /sections\.push\('body'\)/.test(SKILLS) && /function drawNeeds\(\)/.test(SKILLS) &&
-    /view\.body = N\.view\(actorId\)/.test(GM);
+const m = require('./fixtures/esc-pages')();
+m.show('skill-body');
+const bodyPage = /Hunger/.test(m.text()) && /Warmth/.test(m.text()) && /view\.body = N\.page\(actorId\)/.test(GM);
 yes('it says where the needs are, on Body', /Esc, You, Body, Needs/.test(body));
-yes('and the character panel draws a Body page out of the needs block\'s view', bodyPage);
+yes('and the menu draws that page out of the needs block\'s view', bodyPage);
 const slashes = [];
 body.replace(/(^|\s)(\/[a-z]+)\b/g, function (all, pre, w) {
   if (slashes.indexOf(w) < 0) { slashes.push(w); }

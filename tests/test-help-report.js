@@ -225,7 +225,7 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
       await settle(r.toProfile, 3);
       yes('/helpme tells both members of staff in the world at once',
           r.toProfile.to(12).length === 1 && r.toProfile.to(13).length === 1 &&
-          /Aela asks for help at Whiterun: stuck in a rock/.test(r.toProfile.to(13)[0]));
+          /^\[Help\] Aela: stuck in a rock by the gate \(Whiterun\)$/.test(r.toProfile.to(13)[0]));
       yes('nobody else in the world hears it', r.toProfile.to(14).length === 0);
       const helpReply = r.toProfile.to(11);
       yes('/helpme answers the person through toProfile, once, after the site took it',
@@ -253,7 +253,7 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
       await settle(r.toProfile, 3);
       yes('/report tells staff who and what, with a two word name read whole',
           r.toProfile.to(13).length === 1 &&
-          /Aela reported Lydia Stormblade: shoved me off the bridge/.test(r.toProfile.to(13)[0]));
+          /^\[Report\] Aela: Lydia Stormblade: shoved me off the bridge/.test(r.toProfile.to(13)[0]));
       yes('and the person reported hears nothing', r.toProfile.to(14).length === 0);
       const repReply = r.toProfile.to(11);
       yes('/report answers the person through toProfile once the site took it',
@@ -325,7 +325,7 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
       r = handleLine('/report #123456789 pushed me by the bridge', 11, 0xff000011);
       await settle(r.toProfile, 3);
       yes('an offline number reaches staff by its displayed number',
-          r.toProfile.to(13).some(line => line.includes('reported #123456789: pushed me by the bridge')));
+          r.toProfile.to(13).some(line => line.includes('[Report] Aela: #123456789: pushed me by the bridge')));
     }
 
     // ------------------------------------------------------- 2. the site --

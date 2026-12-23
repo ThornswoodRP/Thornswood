@@ -201,6 +201,7 @@ function boot(dir, eng) {
     'var POST_TITLE_CHARS = ' + TITLE_CHARS + ';',
     'var POST_BODY_CHARS = ' + BODY_CHARS + ';',
     'var boardReads = {};',
+    /  var WALL_ROWS = \d+;/.exec(prop)[0],
     // The register's one-shot marks (#502), which save() writes with the rest.
     'var steps = loadPart(\'steps\', {});',
     'var g = { __thornswoodSocial: { push: function (actorId, now) { pushed.push(actorId); } } };'
@@ -372,21 +373,21 @@ try {
     }
 
     /*
-      U9: THE OLDER COUNT COUNTS WHAT IS STILL UP. Twelve notices, the newest
-      taken down: ten shown, one older, not two.
+      U9: THE OLDER COUNT COUNTS WHAT IS STILL UP. 42 notices, the newest
+      taken down: 40 shown, one older, not two.
     */
     {
       const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-unpin-'));
       try {
         const e2 = engine(1000);
         const b = boot(dir2, e2);
-        for (let i = 1; i <= 12; i++) { b.say(ALICE, '/notice', 'Notice ' + i + ' :: Number ' + i + '.'); }
-        b.say(ALICE, '/unpin', '12');
+        for (let i = 1; i <= 42; i++) { b.say(ALICE, '/notice', 'Notice ' + i + ' :: Number ' + i + '.'); }
+        b.say(ALICE, '/unpin', '42');
         const read = wall(b, BOB);
-        yes('U9 the newest one taken down is not shown', !row(read, 12));
-        yes('U9 the ten shown are the ten newest still up',
-            read.rows.length === 10 && !!row(read, 11) && !!row(read, 2) && !row(read, 1) &&
-            read.rows[0].n === 11);
+        yes('U9 the newest one taken down is not shown', !row(read, 42));
+        yes('U9 the 40 shown are the 40 newest still up',
+            read.rows.length === 40 && !!row(read, 41) && !!row(read, 2) && !row(read, 1) &&
+            read.rows[0].n === 41);
         yes('U9 and it says one older, not two', read.older === 1);
       } finally {
         fs.rmSync(dir2, { recursive: true, force: true });

@@ -252,7 +252,7 @@ function client(opt) {
     'const MOLD_NAME = keyName(MOLD_KEY);',
     'const FRIEND_KEY = 21, CHAT_KEY = 28, ESC = 1;',
     'const mainKey = function (code) { return code; }, creationPress = function () { return false; };',
-    'function returnFromHallWalk() { return false; }',
+    'function returnFromHallWalk() { return false; } function giveUpPress() { return false; }',
     'const COMMAND_KEY = 53; function commandKeyPressed() { }',
     'let keysSeen = 0, sawAnyKey = true;',
     'function busyMenuOpen() { return busyMenuOpenNow(); }',

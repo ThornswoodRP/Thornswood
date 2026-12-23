@@ -313,6 +313,18 @@ more of the healing ingredients, and, at the top, ebony and a grand
 soul gem. The richer goods are the rarer ones. No chest below the end
 chest holds weapons or armour.
 
+These are the numbers a server starts with. An admin changes them on
+Staff, World, Themes and loot: each tier's three piles (gold and how many
+things) and its end chest's chances of a spell tome and a rare piece, what each theme
+below gives, and which theme a place has. A new theme starts with the
+common goods. The next chest that is opened pays by it, and the door
+panel says it. The end chest's gear, the tome or rare piece it always
+holds, and what each kind of body carries are rules and are not on the
+page. What is set is kept in
+`private/dungeon-loot-set.json`, with the most gold a chest was ever set
+to, so a pile reserved before a tier was cut is still good. If the file
+cannot be read, the rewards stop and the page says so.
+
 The pile is themed by the place. Every chest keeps the common supplies,
 the soul gems, and the food and ingredients, so tier 1 still pays plenty
 of both. What else it holds is the place's own (the weapons, armour,

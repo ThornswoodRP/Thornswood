@@ -369,6 +369,8 @@ if (block && RECIPES && ADMIN_ITEMS) {
       const fn = new Function('globalThis', 'buildingOf', 'g', 'mp', 'DOOR_PROPERTY', 'plog', 'push', 'holderOf', 'holdsDeed',
         'groundHere', 'claims', 'save', 'pushAll', 'nameOf', 'notify', 'say', 'refrIdOfDoor',
         'issueMaster', 'masterHandedLine', 'recordWord', 'WORD_SAID', 'upkeepUntil', 'upkeepAtDoor',
+        // A group's hall board (#9838) is game/tests/test-scenario-office.js's.
+        'hallMoved',
         touchedSrc + '\nreturn openedDoor;');
       const touched = fn({ __thornswoodEmbassy: E }, function () { return building; }, {},
         { get: function (id, p) { return p === 'profileId' ? 50 : { name: 'Thief' }; }, set: function () { } },
@@ -378,7 +380,7 @@ if (block && RECIPES && ADMIN_ITEMS) {
         // Master keys and the runner's notice are covered by their own harnesses.
         function () { return 0; }, function () { return ''; }, function () { return 'queued'; }, {},
         // The upkeep a deed carries over (#4564) is tests/test-4564-upkeep.js's.
-        function () { return 0; }, function () { });
+        function () { return 0; }, function () { }, function () { });
       touched(0x14, 'door');
       return claims;
     }

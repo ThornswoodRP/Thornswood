@@ -97,10 +97,12 @@ yes('A2 and its name carries the server mark', marked(server));
 const notice = p.hear({ from: 0, profileId: 0, name: 'Thornswood', text: 'Nobody near enough to hear that.' });
 yes('A3 a notice from the server carries the mark too', marked(notice));
 
-for (const channel of ['faction', 'business', 'staff', 'party']) {
+const channelColours = [];
+for (const channel of ['faction', 'business', 'staff', 'party', 'roll']) {
   const line = p.hear({from:0, profileId:0, name:'Thornswood', text:'Test', channel});
-  yes(channel + ' server line has separate category and colour', p.category() === channel && marked(line) && line[1].color !== server[1].color);
+  yes(channel + ' server line has separate category and colour', p.category() === channel && line[0].color !== server[1].color);
   const forged = p.hear({from:4, profileId:9, name:'Stranger', text:'Test', channel});
+  channelColours.push(line[0].color);
   yes(channel + ' channel cannot be forged by peer data', p.category() === 'plain' && !marked(forged));
 }
 
@@ -114,6 +116,13 @@ for (const kind of KINDS) {
     yes('B ' + (kind || 'no kind') + ' from ' + JSON.stringify(name) + ' is drawn with no mark and not as the server\'s: ' + words(line),
       !!line && !marked(line) && look(line) !== look(server));
   }
+}
+// Those lines carry no frame, so their colour is what no person's line may
+// have, however it is said and whoever says it, themselves included.
+yes('B8 the five have a colour each', new Set(channelColours).size === 5);
+for (const kind of KINDS) {
+  const mine = [7, 9].map((pid) => p.hear(Object.assign({ from: 4, profileId: pid, name: 'Ada', text: '[Help] rolls 20: 20' }, kind ? { kind: kind } : {})));
+  yes('B8 ' + (kind || 'no kind') + ' uses none of them', mine.every((line) => line.every((r) => channelColours.indexOf(r.color) < 0)));
 }
 // Even a person whose name and words make up the server's line run for run.
 const copy = p.hear({ from: 4, profileId: 9, name: 'Thornswood', text: ' ' + ROLL, kind: 'say' });

@@ -30,7 +30,7 @@
 //      stays unlocked
 //   G. somebody a Master Enchanter taught: the tome, a place under the cap of
 //      two, Novice only, one teaching
-//   H. the K panel draws the page for an Enchanter only and sends
+//   H. the Esc menu draws the page for an Enchanter only and sends
 //      '/pick staffspell <desc>'
 //
 // Read only.
@@ -40,10 +40,8 @@ const vm = require('vm');
 const standInEngine = require('../../tests/stand-in-engine');
 const REPO = path.join(__dirname, '..', '..');
 const SRC = process.env.GM || path.join(REPO, 'game', 'gamemode.js');
-const SKILLS = process.env.SKILLS || path.join(REPO, 'game', 'ui', 'thornswood-skills.js');
 const CR = String.fromCharCode(13);
 const src = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(SRC, 'utf8')).split(CR).join('');
-const page = fs.readFileSync(SKILLS, 'utf8').split(CR).join('');
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -456,73 +454,21 @@ const E1 = 0xff000111;
   yes('  and nobody else gets one', !srv.C.forPanel(sm, false, null).staff);
 
   // The page itself, in a stand-in document.
-  const sent = [];
-  function node(tag) {
-    const n = { tag: tag, children: [], style: {}, className: '', _text: '', id: '', onclick: null, title: '' };
-    Object.defineProperty(n, 'textContent', {
-      get: function () { return n._text + n.children.map(function (c) { return c.textContent; }).join(''); },
-      set: function (v) { n._text = String(v); n.children = []; }
-    });
-    n.appendChild = function (c) { n.children.push(c); return c; };
-    n.querySelector = function (sel) { return (n._q && n._q[sel]) || node('div'); };
-    // Confirm says aria-disabled while it is off (#4474).
-    n.attrs = {};
-    n.setAttribute = function (k, v) { n.attrs[k] = String(v); };
-    n.removeAttribute = function (k) { delete n.attrs[k]; };
-    n.getAttribute = function (k) { return Object.prototype.hasOwnProperty.call(n.attrs, k) ? n.attrs[k] : null; };
-    return n;
-  }
-  const doc = {
-    head: node('head'), body: node('body'),
-    createElement: function (tag) {
-      const n = node(tag);
-      Object.defineProperty(n, 'innerHTML', { set: function () {
-        const close = node('div'); close._q = { span: node('span'), '.key': node('span') };
-        n._q = { '.title': node('div'), '.who': node('div'), '.nav': node('div'), '.body': node('div'),
-                 '.status': node('div'), '[data-act="confirm"]': node('div'), '[data-act="close"]': close, '.panel': node('div') };
-      } });
-      return n;
-    },
-    createTextNode: function (t) { const n = node('#text'); n._text = String(t); return n; }
-  };
-  const win = { innerWidth: 1920, innerHeight: 1080, addEventListener: function () { },
-                skyrimPlatform: { sendMessage: function (to, m) { sent.push(m); } } };
-  const box = { window: win, document: doc, setTimeout: function () { }, Date: Date, JSON: JSON, console: console };
-  vm.createContext(box);
-  let ran = true;
-  try { vm.runInContext(page, box, { filename: 'thornswood-skills.js' }); } catch (e) { ran = false; console.log(e); }
-  const api = win.thornswoodSkills;
-  yes('the K panel runs in a stand-in document', ran && !!api);
-  if (api) {
-    const root = doc.body.children[0];
-    const nav = root._q['.nav'], body = root._q['.body'], confirmBtn = root._q['[data-act="confirm"]'];
-    const status = root._q['.status'];
-    function all(n, out) { out = out || []; out.push(n); n.children.forEach(function (c) { all(c, out); }); return out; }
-    api.open();
-    api.setData(null, { panel: view });
-    const navRows = nav.children.filter(function (r) { return /navrow/.test(r.className); });
-    const staffNav = navRows.filter(function (r) { return /Staff spells/.test(r.textContent); })[0];
-    yes('an Enchanter\'s K panel has a Staff spells section (' + navRows.map(function (r) { return r.children[0].textContent; }).join(', ') + ')', !!staffNav);
-    if (staffNav) {
-      staffNav.onclick();
-      const rowsOf = function () { return all(body).filter(function (n) { return /(^| )spell( |$)/.test(n.className); }); };
-      const byName = function (nm) { return rowsOf().filter(function (n) { return n.children[0] && n.children[0].textContent === nm; })[0]; };
-      yes('  drawing every staff spell (' + rowsOf().length + ')', rowsOf().length === ranked.length);
-      const fire = byName('Firebolt');
-      yes('  with an Advanced one shut for a Novice Bladebinder', !!fire && /shut/.test(fire.className) && /needs Advanced Bladebinder/.test(fire.textContent));
-      byName('Flames').onclick();
-      yes('  a click marks Flames', /marked/.test(byName('Flames').textContent));
-      yes('  and the button reads Unlock', confirmBtn.textContent === 'Unlock' && !/off/.test(confirmBtn.className));
-      sent.length = 0;
-      confirmBtn.onclick();
-      yes('  Unlock sends skills:pick staffspell with the desc (' + sent.join(' | ') + ')', sent.indexOf('skills:pick staffspell ' + FLAMES) !== -1);
-      srv.pick(E4, 'staffspell ' + FLAMES);
-      api.setData(null, { panel: srv.C.forPanel(srv.C.stateOf(E4), false, null) });
-      yes('  and the server\'s answer reads as unlocked (' + status.textContent + ')',
-          /unlocked/.test(byName('Flames').textContent) && /Flames is unlocked for staves/.test(status.textContent));
-    }
-  }
-  yes('a refusal about staffspell is taken for the staff page', /'staffspell': 'staff'/.test(page));
+  const m = require('../../tests/fixtures/esc-pages')();
+  const plain = function (v) { return JSON.parse(JSON.stringify(v)); };
+  const feed = function () { m.feed(Object.assign(require('../../tests/fixtures/esc-character')(Date.now()), plain(srv.C.forPanel(srv.C.stateOf(E4), false, null)))); };
+  feed();
+  m.open('skill-spells');
+  yes('an Enchanter\'s Spells and recipes page has Staff spells', m.press('Staff spells'));
+  const row = function (name) { return m.all('tr').filter(function (r) { const c = r.querySelector('td'); return c && c.textContent === name; })[0]; };
+  yes('  with the points and the rank (' + m.text().slice(0, 80) + ')', /Staff spell points: 2/.test(m.text()) && /Bladebinder, Novice/.test(m.text()));
+  yes('  Novice ones first, each with its button', /Unlock, 1 point$/.test(row('Flames').textContent) && !row('Flames').querySelector('button').disabled);
+  yes('  an Advanced one shut for a Novice Bladebinder', /needs Advanced$/.test(row('Firebolt').textContent) && !row('Firebolt').querySelector('button'));
+  row('Flames').querySelector('button').click();
+  yes('  Unlock sends /pick staffspell with the desc (' + m.lines[m.lines.length - 1] + ')', m.lines[m.lines.length - 1] === '/pick staffspell ' + FLAMES);
+  srv.pick(E4, 'staffspell ' + FLAMES);
+  feed();
+  yes('  and the server\'s answer reads as unlocked', /Staff spell points: 1/.test(m.text()) && !row('Flames').querySelector('button'));
 }
 
 done();

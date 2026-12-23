@@ -247,7 +247,7 @@ function server() {
   body.push('return { command: command, officeView: officeView, officeOf: officeOf, isSteward: isSteward, ' +
             'isStewardOf: isStewardOf, isJarlOf: isJarlOf, claims: claims, boards: boards, ' +
             'law: law, rolesRead: rolesRead, officesToHold: officesToHold, ' +
-            'OFFICE_AT_DOOR: OFFICE_AT_DOOR, arrears: arrears };');
+            'officeHolders: officeHolders, OFFICE_AT_DOOR: OFFICE_AT_DOOR, arrears: arrears };');
   const make = new Function('mp', 'g', 'boards', 'reg', body.join('\n'));
   const api = make(mp, g, boards, reg);
   api.people = people; api.writes = writes; api.roles = roles; api.account = account; api.clash = clash;
@@ -270,6 +270,12 @@ function server() {
   api.add = function (actor, pid, name) {
     people[actor] = { pid: pid, name: name, cell: TAMRIEL, pos: [500, 500, 0] };
     online.push(actor);
+  };
+  /* Who holds one office of Whiterun, with everybody in the world by name. */
+  api.holders = function (office) {
+    const names = {};
+    online.forEach(function (a) { names[people[a].pid] = people[a].name; });
+    return api.officeHolders(office, 'whiterun', names);
   };
   api.view = function (actor) { return api.officeView(actor, people[actor].pid); };
   // cmd is the queued line handle() hands on (#2551): proven, unless a test says otherwise.
@@ -319,16 +325,12 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
         sv.courtOf.length === 0 && sv.guardOf.length === 0 && sv.door === null && !Object.prototype.hasOwnProperty.call(sv, 'box') && sv.boards.length === 0);
     yes('A2 and nobody else is staff here', srv.view(JARL).staff === false);
     const v = srv.view(JARL);
-    yes('A3 the Jarl of Whiterun, by the role, gets the page with Whiterun and its three offices, and nothing to take or pick',
+    yes('A3 the Jarl of Whiterun, by the role, gets the page with Whiterun, and nothing to take or pick',
         !!v && v.jarls.length === 1 && v.jarls[0].hold === 'whiterun' && v.jarls[0].where === 'Whiterun' &&
-        Object.keys(v.jarls[0].offices).join() === 'court,steward,guard' &&
-        !('may' in v) && !('holds' in v) && !('giveUp' in v));
-    yes('A4 each office names its role, nobody holds it yet, and everybody in the world may be named, the Jarl too',
-        v.jarls[0].offices.court.role === 'Whiterun Court' && v.jarls[0].offices.steward.role === 'Steward of Whiterun' &&
-        v.jarls[0].offices.guard.role === 'Guard of Whiterun' &&
-        ['court', 'steward', 'guard'].every(function (k) {
-          return v.jarls[0].offices[k].holders.length === 0 && v.jarls[0].offices[k].people.length === 7;
-        }));
+        !('offices' in v) && !('offices' in v.jarls[0]) && !('may' in v) && !('holds' in v) && !('giveUp' in v));
+    // Who is named is on the court's own pages (test-scenario-courts.js); who holds each office is read here.
+    yes('A4 nobody holds the Court, the Steward or the Guards yet',
+        ['court', 'steward', 'guard'].every(function (k) { return srv.holders(k).length === 0; }));
     yes('A5 the Jarl keeps their hold as its steward: the door, the box and their own board',
         v.steward === true && v.boards.map(function (b) { return b.hold; }).join() === 'whiterun');
   }
@@ -362,11 +364,6 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
   // ------------------------------------------- C. the Jarl names and removes
   {
     const srv = world();
-    const v = srv.view(JARL);
-    const names = v.jarls[0].offices.steward.people.map(function (p) { return p.name + ':' + p.pid; });
-    yes('C1 the Jarl picks from the people in the world, by name with the id (' + names.join(', ') + ')',
-        names.join(',') === ['Alice:' + P_ALICE, 'Alice:' + P_ALICE2, 'Balgruuf:' + P_JARL, 'Laila:' + P_RJARL,
-                             'Nobody:' + P_NOBODY, 'Proventus:' + P_STEW, 'Staff:' + P_ADMIN].join(','));
     srv.writes.length = 0;
     const r = srv.say(JARL, '/office steward whiterun ' + P_ALICE2);
     yes('C2 Name beside the second Alice asks the site to give that Alice, and not the first, the Steward of Whiterun role',
@@ -378,21 +375,18 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
         srv.site.reads === 1 && srv.reg.pushes === 1 && srv.writesFor(JARL) === 1 && srv.writesFor(ALICE2) === 1);
     yes('C2 and she is told what the office lets her do',
         r.all.some(function (t) { return t[0] === P_ALICE2 && /names this character Steward of Whiterun. You end claims/.test(t[1]); }));
-    const v2 = srv.view(JARL);
-    yes('C3 she is listed as its Steward by name, and is no longer offered',
-        v2.jarls[0].offices.steward.holders.length === 1 && v2.jarls[0].offices.steward.holders[0].pid === P_ALICE2 &&
-        v2.jarls[0].offices.steward.holders[0].name === 'Alice' &&
-        v2.jarls[0].offices.steward.people.every(function (p) { return p.pid !== P_ALICE2; }));
+    const held = srv.holders('steward');
+    yes('C3 she is listed as its Steward by name', held.length === 1 && held[0].pid === P_ALICE2 && held[0].name === 'Alice');
     const hers = srv.view(ALICE2);
     yes('C4 her own page appears, as the Steward of Whiterun, who names nobody',
         !!hers && hers.stewardOf.length === 1 && hers.stewardOf[0].hold === 'whiterun' && hers.jarls.length === 0 &&
         hers.steward === true && hers.boards.map(function (b) { return b.hold; }).join() === 'whiterun');
     const no = srv.say(ALICE2, '/office guard whiterun ' + P_NOBODY);
     yes('C5 a steward who is not the Jarl names nobody, and the site is not asked (' + no.told + ')',
-        no.told === 'Only the Jarl of Whiterun gives its offices.' && srv.site.asked.length === 1);
+        no.told === 'Only the Jarl of Whiterun or staff give its offices.' && srv.site.asked.length === 1);
     const riften = srv.say(JARL, '/office guard riften ' + P_NOBODY);
     yes('C6 the Jarl of Whiterun names nobody in Riften: their own hold only', srv.site.asked.length === 1 &&
-        riften.told === 'Only the Jarl of Riften gives its offices.');
+        riften.told === 'Only the Jarl of Riften or staff give its offices.');
     srv.writes.length = 0;
     srv.say(JARL, '/office steward whiterun -' + P_ALICE2);
     yes('C7 Remove asks the site to take it back, and both pages are written again',
@@ -400,16 +394,14 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
         srv.writesFor(ALICE2) === 1 && srv.view(ALICE2) === null);
     srv.account[99] = 'acct-99';
     srv.give(99, 'guard', 'whiterun');
-    const off = srv.view(JARL).jarls[0].offices.guard.holders.filter(function (w) { return w.pid === 99; })[0];
+    const off = srv.holders('guard').filter(function (w) { return w.pid === 99; })[0];
     yes('C8 a guard who is not in the world is listed by profile, with the name it had, and no name to show now',
         !!off && off.name === '' && off.was === 'x' && off.chosen === true);
     srv.account[P_ALICE] = 'acct-alice'; srv.account[P_ALICE2] = 'acct-alice';
     srv.give(P_ALICE, 'court', 'whiterun');
-    const court = srv.view(JARL).jarls[0].offices.court;
-    yes('C9 one account is one row, by the character that holds it; the other character of it may be named, to move it',
-        court.holders.length === 1 && court.holders[0].pid === P_ALICE && court.holders[0].chosen === true &&
-        court.people.every(function (p) { return p.pid !== P_ALICE; }) &&
-        court.people.some(function (p) { return p.pid === P_ALICE2; }));
+    const court = srv.holders('court');
+    yes('C9 one account is one row, by the character that holds it',
+        court.length === 1 && court[0].pid === P_ALICE && court[0].chosen === true);
     srv.site.answer = { why: '', doc: { ok: false, said: 'Discord could not be asked just now. Try again in a minute.' } };
     srv.writes.length = 0;
     const refused = srv.say(JARL, '/office guard whiterun ' + P_NOBODY);
@@ -442,7 +434,7 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
         !!v && v.jarls.length === 0 && v.toHold.length === 1 && v.toHold[0].office === 'jarl' &&
         v.toHold[0].role === 'Jarl of Whiterun' && v.toHold[0].by === 'Balgruuf' && v.steward === false);
     const no = srv.say(JARL2, '/office guard whiterun ' + P_NOBODY);
-    yes('K3 and it names nobody', no.told === 'Only the Jarl of Whiterun gives its offices.' && srv.site.asked.length === 0);
+    yes('K3 and it names nobody', no.told === 'Only the Jarl of Whiterun or staff give its offices.' && srv.site.asked.length === 0);
     srv.writes.length = 0;
     const moved = srv.say(JARL2, '/office hold jarl whiterun');
     yes('K4 Hold it here moves the office to this character, saved, and both pages are written again (' + moved.told + ')',
@@ -760,7 +752,7 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
   const win = { innerWidth: 1920, innerHeight: 1080, addEventListener: function () { },
                 skyrimPlatform: { sendMessage: function (to, m) { sent.push(m); } },
                 thornswoodNet: { say: function (l) { lines.push(l); } } };
-  const box = { window: win, document: docu, setTimeout: function () { }, setInterval: function () { return 1; }, clearInterval: function () { }, Date: Date, JSON: JSON, console: console };
+  const box = { window: win, document: docu, setTimeout: function () { }, clearTimeout: function () { }, setInterval: function () { return 1; }, clearInterval: function () { }, Date: Date, JSON: JSON, console: console };
   vm.createContext(box);
   let ran = true;
   try { vm.runInContext(ui, box, { filename: 'thornswood-skills.js' }); } catch (e) { ran = false; console.log(e); }
@@ -814,27 +806,9 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
     const row = goOffice();
     yes('H2 the Jarl of Whiterun has an Office tab (' + navNames().join(', ') + ')', !!row);
     yes('H2 and no Confirm on it', buttons('Confirm').length === 0);
-    yes('H3 the page has the Jarl\'s card, the three offices and nothing to take or pick a hold with',
-        /Jarl of Whiterun/.test(body.textContent) && /Whiterun Court/.test(body.textContent) &&
-        /Steward of Whiterun/.test(body.textContent) && /Guard of Whiterun/.test(body.textContent) &&
-        buttons('Falkreath').length === 0 && buttons('Take the office').length === 0 &&
-        buttons('Give up the office').length === 0);
-    lines.length = 0;
-    const second = rowWith(/profile 14/, /Name/).filter(function (n) { return /Name/.test(n.textContent); })[1];
-    const pick = second ? second.children.filter(function (c) { return c.className === 'stop'; })[0] : null;
-    if (pick) { pick.onclick({}); }
-    yes('H4 Name beside the second Alice, under the Steward, sends her profile id for that office (' + lines.join(' | ') + ')',
-        lines.join() === '/office steward whiterun 14');
-    yes('H4 and the page says the answer is in the chat', /chat/.test(status.textContent));
-    lines.length = 0;
-    const holder = rowWith(/Proventus/, /Remove/)[0];
-    const rm = holder ? holder.children.filter(function (c) { return c.className === 'stop'; })[0] : null;
-    if (rm) { rm.onclick({}); }
-    yes('H5 Remove beside the Steward asks first, because it takes the role in Discord',
-        lines.length === 0 && !!rm && rm.textContent === 'Press again to take Steward of Whiterun back');
-    if (rm) { rm.onclick({}); }
-    yes('H5 and the second press sends /office steward whiterun -<id> (' + lines.join(' | ') + ')',
-        lines.join() === '/office steward whiterun -' + P_STEW);
+    yes('H3 the page has the Jarl\'s card, which says where the court is, and names nobody: that is on the court\'s own pages',
+        /Jarl of Whiterun/.test(body.textContent) && /under Whiterun Court/.test(body.textContent) &&
+        ['Falkreath', 'Take the office', 'Give up the office', 'Name', 'Remove'].every(function (b) { return buttons(b).length === 0; }));
 
     srv.claims[HOUSE] = { by: P_ALICE, name: 'Alice', at: Date.now(), touched: Date.now(), locked: false,
                           rent: { amount: 30, everyDays: 7, owed: 0, since: Date.now() } };

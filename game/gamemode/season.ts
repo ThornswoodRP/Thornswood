@@ -185,8 +185,11 @@
   var seasonRead = storeRead(seasonPath(), 'season');
 
   function freshState(now) {
-    return { epoch: now, rolls: {}, weatherRevision: 0 };
+    return { epoch: now, rolls: {}, weatherRevision: 0, winterCold: -SHIFT.winter };
   }
+
+  /* How many degrees winter takes off outdoors. Staff set it on Time and weather. */
+  function validCold(n) { return Number.isInteger(n) && n >= 0 && n <= 30; }
 
   function loadState() {
     var now = Date.now();
@@ -210,7 +213,8 @@
       if (!kind || !desc || until <= 0) { continue; }
       rolls[String(k)] = { kind: kind, desc: desc, id: id, until: until, forced: row.forced === true };
     }
-    return { epoch: epoch, rolls: rolls, weatherRevision: Number.isSafeInteger(raw.weatherRevision)&&raw.weatherRevision>=0?raw.weatherRevision:0 };
+    return { epoch: epoch, rolls: rolls, weatherRevision: Number.isSafeInteger(raw.weatherRevision)&&raw.weatherRevision>=0?raw.weatherRevision:0,
+      winterCold: validCold(raw.winterCold) ? raw.winterCold : -SHIFT.winter };
   }
 
   function saveState() {
@@ -222,13 +226,15 @@
         var row = state.rolls[k];
         rolls[k] = { kind: row.kind, desc: row.desc, until: row.until, forced: row.forced === true };
       }
-      storeWrite(seasonPath(), JSON.stringify({ epoch: state.epoch, rolls: rolls, weatherRevision: state.weatherRevision||0 }), seasonRead);
+      storeWrite(seasonPath(), JSON.stringify({ epoch: state.epoch, rolls: rolls, weatherRevision: state.weatherRevision||0, winterCold: state.winterCold }), seasonRead);
       return true;
     } catch (e) { slog('could not write the season file:', e);return false; }
   }
 
   if (!g.__thornswoodSeasonState) { g.__thornswoodSeasonState = loadState(); }
   var state = g.__thornswoodSeasonState;
+  // A state carried over a reload from before staff could set it.
+  if (!validCold(state.winterCold)) { state.winterCold = -SHIFT.winter; }
   // A new server writes its year at once. One whose file did not read keeps
   // it as it is until something rolls (#4529): storeWrite sets it aside then.
   if (!require('fs').existsSync(seasonPath())) { saveState(); }
@@ -360,10 +366,23 @@
     return skyPools;
   }
 
+  /*
+    WHAT STAFF CALL A SKY. A storm is a rain or a snow whose record has it (s in
+    the table). Fog has no word of its own: Cathedral's one cloudy record and its
+    one clear record are both fogs, so those are what cloudy and clear bring.
+  */
+  var SKIES = ['clear', 'cloudy', 'rain', 'snow', 'storm'];
+  function stormy(desc) { return !!(WEATHER.items[desc] && WEATHER.items[desc].s); }
+  function skyChoices(word, climate) {
+    var kind = word !== 'storm' ? word : SNOWY[climate] ? 'snow' : 'rain';
+    return (pools()[kind] || []).filter(function (r) { return stormy(r.desc) === (word === 'storm'); })
+      .map(function (r) { return { desc: r.desc, kind: kind }; });
+  }
+
   function weatherView(now) {
     return {revision:state.weatherRevision||0,rows:Object.keys(WEATHER_HOLDS).map(function(climate){
       var row=state.rolls[climate];if(!row||row.until<=now)row=null;
-      return {climate:climate,name:WEATHER_HOLDS[climate],kind:row?row.kind:'',until:row?row.until:0,forced:!!(row&&row.forced)};
+      return {climate:climate,name:WEATHER_HOLDS[climate],kind:row?stormy(row.desc)?'storm':row.kind:'',choices:SKIES.filter(function(word){return skyChoices(word,climate).length>0;}),until:row?row.until:0,forced:!!(row&&row.forced)};
     })};
   }
   function staffWeather(revision,climate,kind,minutes) {
@@ -374,11 +393,11 @@
       if(!prior||prior.forced!==true)return false;
       delete state.rolls[climate];
     }else{
-      if(!['clear','cloudy','rain','snow'].includes(kind)||!Number.isInteger(minutes)||minutes<1||minutes>1440)return false;
-      var pool=pools()[kind].filter(function(rec){try{return Number(idOf(rec.desc))>0;}catch(error){return false;}});
+      if(!SKIES.includes(kind)||!Number.isInteger(minutes)||minutes<1||minutes>1440)return false;
+      var pool=skyChoices(kind,climate).filter(function(rec){try{return Number(idOf(rec.desc))>0;}catch(error){return false;}});
       if(!pool.length)return false;
       var rec=pool[Math.floor(unit()*pool.length)],id=Number(idOf(rec.desc));
-      state.rolls[climate]={kind:kind,desc:rec.desc,id:id,until:Date.now()+minutes*60000,forced:true};
+      state.rolls[climate]={kind:rec.kind,desc:rec.desc,id:id,until:Date.now()+minutes*60000,forced:true};
     }
     state.weatherRevision=previousRevision+1;
     if(!saveState()){
@@ -701,7 +720,17 @@
     WEEK: WEEK,
     SHIFT: SHIFT,
     seasonAt: seasonName,
-    outdoorShift: function (now) { return SHIFT[seasonName(now || Date.now())]; },
+    outdoorShift: function (now) {
+      var name = seasonName(now || Date.now());
+      return name === 'winter' ? -state.winterCold : SHIFT[name];
+    },
+    winterCold: function () { return state.winterCold; },
+    setWinterCold: function (n) {
+      if (!validCold(n)) { return false; }
+      var before = state.winterCold; state.winterCold = n;
+      if (!saveState()) { state.winterCold = before; return false; }
+      return true;
+    },
     YIELD: YIELD,
     COOLING: COOLING,
     seasonYield: seasonYield,

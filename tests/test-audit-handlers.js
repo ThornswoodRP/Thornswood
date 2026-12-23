@@ -182,12 +182,14 @@ if (handlersSrc !== null) {
   yes('the drop watcher only refuses bound or unverifiable quest-item identities, and the cuffs on a prisoner',
       (dropSrc.split(CUFFS_DROP).join('').match(/\breturn\b/g)||[]).length===1 &&
       /if \(questItemBlocked\(baseId\)\) \{[\s\S]*?return false;/.test(dropSrc));
-  // And a chest on its way into somebody's pack (#9255), which nothing leaves meanwhile.
-  yes('the take watcher refuses quest items, a chest being picked up and the original take limit',
-      (takeSrc.match(/\breturn\b/g) || []).length === 3 &&
+  // And gold out of a group's coffer by a member whose role may not take it (#9838),
+  // and a chest on its way into somebody's pack (#9255), which nothing leaves meanwhile.
+  yes('the take watcher refuses quest items, a chest being picked up, the original take limit and a coffer\'s gold',
+      (takeSrc.match(/\breturn\b/g) || []).length === 4 &&
       /if \(furnitureTake && furnitureTake\.leaving\(sourceRefrId\)\) \{[\s\S]*?return false;/.test(takeSrc) &&
       /if \(questItemBlocked\(baseId\)\) \{[\s\S]*?return false;/.test(takeSrc) &&
       /if \(no\) \{[\s\S]*?return false;\s*\}/.test(takeSrc) &&
+      /if \(officeNo\) \{\s*try \{ say\([^\n]*\n\s*catch \(error\) [^\n]*\n\s*return false;\s*\}/.test(takeSrc) &&
       takeSrc.indexOf('__thornswoodTakeLimit') !== -1);
 }
 

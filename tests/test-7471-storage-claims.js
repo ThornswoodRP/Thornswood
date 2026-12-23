@@ -38,7 +38,6 @@ const standInEngine = require('./stand-in-engine');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const gm = require('./gamemode-tables.js').joined(read(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js')));
-const skills = read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-skills.js'));
 const front = read(path.join(REPO_DIR, 'game', 'plugins', 'thornswood-front.js'));
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -421,7 +420,8 @@ yes('F7 the chat knows the words, so none of them says "unknown command"',
 // ------------------------------------------------- G. the press, the bench, the release
 yes('G1 a press on a container asks the storage block, and is refused only on its word: a held building\'s chest (#9507)',
     /storageNo = prop\.storageOpened\(casterRefrId, refrId\) \|\| '';/.test(gm) && /if \(storageNo\) \{[\s\S]{0,160}return false;/.test(gm));
-yes('G2 a bench does not draw from storage somebody else claimed', /claimedBy && claimedBy\.by !== pid\) \{ continue; \}/.test(propBlock));
+yes('G2 a bench does not draw from storage somebody else claimed, nor from a group\'s coffer (#9838)',
+    /\(claimedBy && claimedBy\.by !== pid\) \|\| cofferOf\(containerDesc\(id\)\)\) \{ continue; \}/.test(propBlock));
 heard(say(BOB, '/storage claim ' + INN_CHEST.toString(16)));
 let rel = null;
 inDir(function () { rel = W.release({ profile: function (n) { return n === BOB.pid; } }); });
@@ -429,32 +429,26 @@ yes('G3 a deleted character\'s storage opens for anybody', rel && rel.counts.sto
     !locked(INN_CHEST));
 
 // ------------------------------------------------- H. the property page and the front plugin
-const pieces = ['function drawGiveUp(card, line, what) {'].map(function (f) { return liftFrom(skills, f, '  '); });
-yes('H1 the property page has Give it up on what you hold', pieces.every(Boolean) &&
-    /drawGiveUp\(card, '\/giveup farm', 'your farm'\)/.test(skills) &&
-    /drawGiveUp\(card, '\/giveup storage ' \+ String\(r\.s \|\| ''\)/.test(skills) &&
-    /if \(r\.mine\) drawGiveUp\(card, '\/giveup property ' \+ String\(r\.b \|\| ''\)/.test(skills));
-if (pieces.every(Boolean)) {
-  function node(tag, cls, text) {
-    return { tag: tag, className: cls || '', textContent: text || '', kids: [], title: '', onclick: null,
-             appendChild: function (k) { this.kids.push(k); return k; } };
-  }
-  const sent = [];
-  const draw = new Function('el', 'window',
-    'var GIVE_UP_ARM_MS = 5000, giveUpArmed = null;\n' + pieces.join('\n') + '\nreturn drawGiveUp;')(
-    node, { thornswoodNet: { say: function (s) { sent.push(s); } } });
-  const card = node('div', 'card');
-  draw(card, '/giveup property ' + HOUSE, 'Breezehome, Whiterun');
-  const b = card.kids[0].kids[0];
-  yes('H2 it says Give it up', b.textContent === 'Give it up');
-  b.onclick({ stopPropagation: function () { } });
-  yes('H3 the first press asks again and sends nothing', sent.length === 0 && /Press again to give up Breezehome/.test(b.textContent));
-  b.onclick({ stopPropagation: function () { } });
-  yes('H4 the second press sends the line for that building', sent.length === 1 && sent[0] === '/giveup property ' + HOUSE);
+{
+  const m = require('./fixtures/esc-pages')();
+  const giveUp = function (row) {
+    m.show('skill-property', { property: [Object.assign({ mine: true, sleep: [] }, row)] });
+    const had = m.lines.length;
+    const there = m.press('Give it up'), asked = m.box();
+    const early = m.lines.length > had;
+    if (asked) { m.answer(); }
+    return { there: there, asked: asked, early: early, sent: m.lines.slice(had) };
+  };
+  const house = giveUp({ name: 'Breezehome', b: HOUSE });
+  yes('H1 Claims has Give it up on what you hold', house.there);
+  yes('H3 which asks first and sends nothing', /Give up Breezehome\?/.test(house.asked) && !house.early);
+  yes('H4 the yes sends the line for that building', house.sent.join('|') === '/giveup property ' + HOUSE);
+  yes('H4 a storage and a farm send their own', giveUp({ name: 'Chest', storage: true, s: 'abc' }).sent.join('|') === '/giveup storage abc' &&
+      giveUp({ name: 'Your farm', farm: true }).sent.join('|') === '/giveup farm');
 }
 const charBlock = slice(gm, '// ==== thornswood character ====', '// ==== end thornswood character ====') || '';
 yes('H5 the property page is sent the storage rows', /W\.storageOf\(profileId\)/.test(charBlock) &&
-    /storage: true, s: stores\[si\]\.s/.test(charBlock));
+    /storage: true \}, stores\[si\]\)/.test(charBlock));
 yes('H6 the front plugin asks about a container under the crosshair and the lock key claims it',
     /const CONTAINER_TYPE = 28;/.test(front) && /tellServer\('\/storagelook ' \+ hex\)/.test(front) &&
     /verb: st\.x \? 'storage ' \+ \(st\.v \|\| 'claim'\) : ''/.test(front) && /globalThis\.thornswoodStorageLine/.test(front));

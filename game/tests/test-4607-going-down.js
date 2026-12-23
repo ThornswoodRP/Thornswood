@@ -293,6 +293,27 @@ if (HURT_SRC && DYING_SRC) {
     yes('L3 and back on their feet, it is not', r.H.lookOf(ME).down === false);
   }
   {
+    // The down screen's clock, and the words under a name on the look prompt.
+    const r = rig();
+    r.actor(ME, { pid: 7, health: 0.3 });
+    r.actor(HELPER, { pid: 9 });
+    yes('L4 nothing is wrong with somebody unhurt', r.H.lookOf(ME).why === '');
+    r.hitToNothing(ME, 0);
+    const first = r.downProp(ME);
+    yes('L4 somebody down reads Down first', /^Down\b/.test(r.H.lookOf(ME).why));
+    yes('L5 their machine is sent the whole minute', first.clock.left === 60000 && first.clock.of === 60000 && first.clock.heldBy === '');
+    r.clock.now += 20000;
+    r.H.holdDown(ME, 'Sigrun');
+    const held = r.downProp(ME);
+    yes('L5 held by staff it stands at what was left and says who, and it is the same down',
+      held.down === true && held.at === first.at && held.clock.left === 40000 && held.clock.heldBy === 'Sigrun' && held.clock.n !== first.clock.n);
+    r.clock.now += 90000;
+    r.H.runDown(ME);
+    yes('L5 let run, it goes on from there', r.downProp(ME).clock.left === 40000 && r.downProp(ME).clock.heldBy === '' && r.downProp(ME).at === first.at);
+    r.H.hit(ME, HELPER, { desc: 'heal-other' });
+    yes('L5 and up, there is none', !r.downProp(ME).clock);
+  }
+  {
     const r = rig();
     r.actor(ME, { pid: 7, health: 0.3 });
     r.actor(HELPER, { pid: 9 });

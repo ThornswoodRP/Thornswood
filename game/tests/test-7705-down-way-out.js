@@ -58,6 +58,16 @@ function slice(a, b) {
   return (i >= 0 && j >= 0) ? src.slice(i, j + b.length) : null;
 }
 
+/* Whether the wounds panel, drawn from what the server sent, has that button to press. */
+function offers(view, verb) {
+  if (!view || !view.open) { return false; }
+  const p = require('../../tests/fixtures/panel-page.js')();
+  ['kit', 'bridge', 'treat'].forEach(function (name) { p.run(name, fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-' + name + '.js'), 'utf8')); });
+  p.win.thornswoodTreat.setData(JSON.parse(JSON.stringify(view)));
+  const button = p.doc.querySelector('[data-do="' + verb + '"]');
+  return !!button && !button.disabled;
+}
+
 const HURT_SRC = slice('// ==== thornswood injury and disease ====', '// ==== end thornswood injury and disease ====');
 const DYING_SRC = slice("mp.onDying = guard('onDying',", '\n});');
 yes('the injury block and mp.onDying are in the gamemode', !!HURT_SRC && !!DYING_SRC);
@@ -194,13 +204,12 @@ if (HURT_SRC && DYING_SRC) {
     r.hitToNothing(ME, WOLF);
     const own = r.treatView(ME);
     yes('P1 going down opens their own panel', !!own && own.open === true && own.target === 'me');
-    yes('P1 ...with Give up on it', !!own && own.rows.some(function (x) { return x.id === 'giveup' && x.can; }));
+    yes('P1 ...with Give up on it', offers(own, 'giveup'));
     yes('P1 ...and the time until the wake, a minute', !!own && !!own.down && own.down.left === 60000);
-    yes('P1 ...and no Help them up on yourself', !!own && !own.rows.some(function (x) { return x.id === 'up'; }));
+    yes('P1 ...and no Help up on yourself', !offers(own, 'up'));
     const theirs = r.H.viewFor(HELPER, ME, '');
-    yes('P2 on somebody down, Help them up is offered with nothing in hand',
-      theirs.rows.some(function (x) { return x.id === 'up' && x.can; }));
-    yes('P2 ...and Give up is not theirs to press', !theirs.rows.some(function (x) { return x.id === 'giveup'; }));
+    yes('P2 on somebody down, Help up is offered with nothing in hand', offers(theirs, 'up'));
+    yes('P2 ...and Give up is not theirs to press', !offers(theirs, 'giveup'));
     const t = r.H.treat(HELPER, ME, 'up');
     yes('H1 a hand up stands them up', t.ok === true && !r.rec(ME).down && /help .* back to their feet/.test(t.line));
     yes('H1 ...at a quarter of their health', r.actors[ME].health === 0.25 && !r.actors[ME].dead);

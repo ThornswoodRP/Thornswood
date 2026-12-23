@@ -160,12 +160,10 @@ function panel(p) { let v = null; inDir(function () { v = W.boardPanel(p.a, p.pi
 /* The actual page's encoder. The full dispatcher/schema crossing is additionally
    exercised by test-4771-exact-board-text.js over the whole gamemode. */
 function encodedPost(kind,reward,title,text) {
-  const p=standIn();p.board.setData({board:panel(ALICE)});p.board.open();p.root().querySelector('.make').click();
-  if(kind==='job')p.find('[data-kind="job"]')[0].click();
-  for(const [id,value]of[['title',title],['text',text],['reward',String(reward)]]){
-    const field=p.byId('ts-board-'+id);field.value=value;field.fire('input');
-  }
-  p.find('[data-do="send"]')[0].click();return p.sent[p.sent.length-1];
+  const p=standIn();p.board.setData({board:panel(ALICE)});p.board.open();p.click('[data-do="compose"]');
+  if(kind==='job')p.click('[data-kind="job"]');
+  for(const [id,value]of[['title',title],['text',text]].concat(kind==='job'?[['reward',String(reward)]]:[]))p.type(id,value);
+  p.click('[data-do="send"]');return p.sent[p.sent.length-1];
 }
 
 // -------------------------------------------------------------- the lengths
@@ -354,94 +352,21 @@ attempt('take downs', function () {
       }));
 });
 
-/* ------------------------------------------------- the page, in a stand-in */
-/*
-  Enough of a document for the board page: elements made by createElement,
-  innerHTML parsed into elements with their attributes, querySelector and
-  querySelectorAll by tag, .class and [attribute], getElementById over what
-  is in the page, and input listeners.
-*/
+/* -------------------------------------- the page, in the shared stand-in */
 function standIn() {
-  const sent = [];
-  const all = [];
-  function el(tag) {
-    const n = {
-      tagName: String(tag).toUpperCase(), attrs: {}, children: [], kids: [], style: {}, value: '', textContent: '',
-      className: '', id: '', onclick: null, listeners: {}, _html: '', parent: null,
-      appendChild: function (c) { c.parent = this; this.children.push(c); return c; },
-      getAttribute: function (k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
-      addEventListener: function (t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); },
-      fire: function (t) { (this.listeners[t] || []).forEach(function (f) { f.call(n, { target: n }); }); },
-      click: function () { if (this.onclick) { this.onclick.call(this, { target: this }); } },
-      querySelectorAll: function (sel) {
-        const out = [];
-        const test = matcher(sel);
-        (function walk(list) {
-          list.forEach(function (k) { if (test(k)) { out.push(k); } walk(k.children.concat(k.kids)); });
-        })(this.children.concat(this.kids));
-        return out;
-      },
-      querySelector: function (sel) { return this.querySelectorAll(sel)[0] || null; }
-    };
-    Object.defineProperty(n, 'innerHTML', {
-      get: function () { return this._html; },
-      set: function (h) {
-        this._html = String(h);
-        this.kids = [];
-        const re = /<([a-z0-9]+)((?:\s+[a-z-]+(?:="[^"]*")?)*)\s*>/gi;
-        let m;
-        while ((m = re.exec(this._html))) {
-          const k = el(m[1]);
-          const ar = /([a-z-]+)(?:="([^"]*)")?/gi;
-          let a;
-          while ((a = ar.exec(m[2]))) {
-            k.attrs[a[1]] = a[2] == null ? '' : a[2].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-          }
-          k.id = k.attrs.id || '';
-          k.className = k.attrs['class'] || '';
-          k.parent = this;
-          this.kids.push(k);
-        }
-      }
-    });
-    all.push(n);
-    return n;
-  }
-  function matcher(sel) {
-    const s = String(sel).trim().split(/\s+/).pop();
-    const m = /^([a-z0-9]*)(?:\.([\w-]+))?(?:\[([\w-]+)(?:="([^"]*)")?\])?$/i.exec(s);
-    return function (k) {
-      if (!m) { return false; }
-      if (m[1] && k.tagName !== m[1].toUpperCase()) { return false; }
-      if (m[2] && String(k.className).split(/\s+/).indexOf(m[2]) < 0) { return false; }
-      if (m[3] && k.getAttribute(m[3]) === null) { return false; }
-      if (m[3] && m[4] !== undefined && k.getAttribute(m[3]) !== m[4]) { return false; }
-      return true;
-    };
-  }
-  const doc = {
-    head: el('head'), body: el('body'),
-    createElement: function (t) { return el(t); },
-    addEventListener: function () { },
-    getElementById: function (id) {
-      // Only what is in the page now: the newest element with that id under the body.
-      let hit = null;
-      (function walk(list) {
-        list.forEach(function (k) { if (k.id === id) { hit = k; } walk(k.children.concat(k.kids)); });
-      })(doc.body.children);
-      return hit;
-    }
-  };
-  const windowEvents = {};
-  const win = { skyrimPlatform: { sendMessage: function () { } },
-                addEventListener: function (name, fn) { (windowEvents[name] || (windowEvents[name] = [])).push(fn); },
-                thornswoodNet: { say: function (line) { sent.push(line); return true; } } };
-  vm.runInNewContext(page, { window: win, document: doc, console: console, isFinite: isFinite, JSON: JSON, Date: FakeDate });
-  return { win: win, doc: doc, sent: sent, board: win.thornswoodBoard,
-           root: function () { return doc.body.children[0]; },
-           body: function () { return doc.body.children[0].querySelector('.body'); },
-           find: function (sel) { return doc.body.children[0].querySelectorAll(sel); },
-           byId: function (id) { return doc.getElementById(id); } };
+  const p = require('./fixtures/panel-page')();
+  p.win.Date = FakeDate;
+  p.run('bridge', read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-bridge.js')));
+  p.win.thornswoodNet.say = function (line) { p.sent.push(line); return true; };
+  p.run('board', page);
+  const root = function () { return p.doc.getElementById('ts-board'); };
+  return { sent: p.sent, board: p.win.thornswoodBoard, root: root,
+           wall: function () { return p.doc.getElementById('ts-board-wall').innerHTML; },
+           sheet: function () { const s = root().querySelector('.sheet'); return s ? s.innerHTML : ''; },
+           find: function (sel) { return root().querySelectorAll(sel); },
+           click: function (sel) { root().querySelector(sel).click(); },
+           type: function (id, value) { const f = p.doc.getElementById('ts-board-' + id); f.value = value; p.fire(f, 'input'); return f; },
+           byId: function (id) { return p.doc.getElementById(id); } };
 }
 
 attempt('the page', function () {
@@ -450,68 +375,55 @@ attempt('the page', function () {
   yes('P0 the board page and the journal parse', parses);
 
   const p = standIn();
-  const view = panel(BOB);
-  p.board.setData({ board: view });
+  p.board.setData({ board: panel(BOB) });
   p.board.open();
-  const html = p.body().innerHTML;
-  // When is this machine's clock, so the hour is whatever 7 PM UTC is here.
-  yes('P1 the list shows a post\'s title, Notice, who and when, on a 12-hour clock',
-      html.indexOf('Selling a horse') > 0 && /paper notice/.test(html) && /Alice, \d{1,2}:00 (AM|PM), 1[56] Oct/.test(html));
-  yes('P1 the new paper shows a preview of its body', /class="copy preview"/.test(html)&&html.indexOf('A good one.')>=0);
+  const html = p.wall();
+  yes('P1 the wall shows a paper\'s title, what it says, who put it up and the day',
+      html.indexOf('Selling a horse') > 0 && /paper notice/.test(html) && html.indexOf('A good one.') >= 0 && /Alice, 1[56] Oct/.test(html));
 
   // An open job on the wall, not Bob's.
   say(ALICE, '/job 35 Find my ring :: Silver, lost by the well.');
   const jn = list().length;
   p.board.setData({ board: panel(BOB) });
-  let h = p.body().innerHTML;
-  yes('P2 a job shows Job and its reward in the list', h.indexOf('Find my ring') > 0 && h.indexOf('35 gold') > 0 && /paper job/.test(h));
-  yes('P2 Take is on the available paper', h.indexOf('data-do="take" data-n="' + jn + '"') >= 0);
-  const readBtn = p.find('[data-key="w' + jn + '"]').filter(function (k) { return k.tagName === 'BUTTON'; })[0];
-  yes('P3 the row has Read', !!readBtn && /Read/.test(h));
-  readBtn.click();
-  h = p.body().innerHTML;
-  yes('P3 Read opens it: its body, and Take', h.indexOf('Silver, lost by the well.') > 0 &&
-      h.indexOf('data-do="take" data-n="' + jn + '"') > 0 && h.indexOf('>Hide<') > 0);
-  p.find('[data-do="take"]')[0].click();
-  yes('P3 and Take sends the line that takes it', p.sent[p.sent.length - 1] === '/take ' + jn);
+  let h = p.wall();
+  yes('P2 a job shows its reward on the wall, and the wall has no buttons on its papers',
+      h.indexOf('Find my ring') > 0 && h.indexOf('35 gold') > 0 && /paper job/.test(h) && h.indexOf('<button') < 0);
+  p.click('[data-read="w' + jn + '"]');
+  h = p.sheet();
+  // When is this machine's clock, so the hour is whatever 7 PM UTC is here.
+  yes('P3 a paper opens to its words, with when on a 12-hour clock, and Take the job', h.indexOf('Silver, lost by the well.') > 0 &&
+      /\d{1,2}:00 (AM|PM)/.test(h) && h.indexOf('data-do="take" data-n="' + jn + '"') > 0 && h.indexOf('>Take the job<') > 0);
+  p.click('[data-do="take"]');
+  yes('P3 and it sends the line that takes it', p.sent[p.sent.length - 1] === '/take ' + jn);
 
-  // Make a post sits in the foot, apart from the list.
-  const make = p.root().querySelector('.make');
-  const foot = /<div class="foot">([\s\S]*?)<\/div>/.exec(p.root()._html);
-  yes('P4 Make a post is in the foot, not in the list',
-      !!make && make.parent === p.root() && !!foot &&
-      foot[1].indexOf('<button class="go make" data-do="compose">Pin a note</button>') >= 0 &&
-      p.body().innerHTML.indexOf('Pin a note') < 0);
-  yes('P4 and the two one line boxes are gone', page.indexOf('placeholder="the notice"') < 0 && page.indexOf('placeholder="the job"') < 0);
-  make.click();
+  yes('P4 Pin a note is beside the wall, not on it', p.find('[data-do="compose"]').length === 1 && p.wall().indexOf('Pin a note') < 0);
+  p.click('[data-do="compose"]');
   const title = p.byId('ts-board-title');
   const text = p.byId('ts-board-text');
-  const reward = p.byId('ts-board-reward');
   yes('P5 pressing it asks for a title, held to 60, and the body, held to 600, and Job or Notice',
       !!title && title.getAttribute('maxlength') === '60' && !!text && text.tagName === 'TEXTAREA' &&
       text.getAttribute('maxlength') === '600' && p.find('[data-kind="job"]').length === 1 &&
       p.find('[data-kind="notice"]').length === 1);
-  yes('P5 a notice does not ask for a reward', !!reward && p.byId('ts-board-rewardline').style.display === 'none');
-  p.find('[data-do="send"]')[0].click();
+  yes('P5 a notice does not ask for a reward', !p.byId('ts-board-reward'));
+  p.click('[data-do="send"]');
   yes('P6 an empty title is said on the page and nothing is sent',
       p.byId('ts-board-said').textContent === 'Give it a title.' && p.sent.length === 1);
-  p.find('[data-kind="job"]')[0].click();
-  yes('P7 a job asks for its reward', p.byId('ts-board-rewardline').style.display === '' &&
-      /30 gold for the board, and the reward/.test(p.byId('ts-board-cost').textContent));
-  title.value = 'Wanted: a smith :: now'; title.fire('input');
-  text.value = 'Iron, and lots.\nAsk at C:\\forge.'; text.fire('input');
+  p.click('[data-kind="job"]');
+  yes('P7 a job asks for its reward and says what it costs', !!p.byId('ts-board-reward') &&
+      /30 gold, and the reward is held/.test(p.byId('ts-board-cost').textContent));
+  const t2 = p.type('title', 'Wanted: a smith :: now'), b2 = p.type('text', 'Iron, and lots.\nAsk at C:\\forge.');
   // A push from the server while the form is up does not rebuild it.
   p.board.setData({ board: panel(BOB) });
   yes('P8 a push while the form is up leaves what was typed where it is',
-      p.byId('ts-board-title') === title && p.byId('ts-board-text') === text);
-  reward.value = 'ten'; reward.fire('input');
-  p.find('[data-do="send"]')[0].click();
+      p.byId('ts-board-title') === t2 && p.byId('ts-board-text') === b2 && t2.value === 'Wanted: a smith :: now');
+  p.type('reward', 'ten');
+  p.click('[data-do="send"]');
   yes('P9 a reward that is not a whole number is said on the page', /whole number of gold/.test(p.byId('ts-board-said').textContent) &&
       p.sent.length === 1);
-  reward.value = '60'; reward.fire('input');
-  p.find('[data-do="send"]')[0].click();
+  p.type('reward', '60');
+  p.click('[data-do="send"]');
   const line = p.sent[p.sent.length - 1];
-  yes('P10 Post it sends the job with its reward, title and body on one line',
+  yes('P10 Pin it sends the job with its reward, title and body on one line',
       p.sent.length === 2 && line.indexOf('/board-post-v1 ') === 0 &&
       JSON.parse(line.slice('/board-post-v1 '.length))[0]==='job'&&JSON.parse(line.slice('/board-post-v1 '.length))[1]===60&&line.indexOf('\n')<0);
   const g0 = gold(BOB);
@@ -522,14 +434,15 @@ attempt('the page', function () {
       gold(BOB) === g0 - 90);
   yes('P12 until it is up the form stays', !!p.byId('ts-board-title'));
   p.board.setData({ board: panel(BOB) });
-  yes('P12 once it is on the wall, the form closes and the list is back',
-      !p.byId('ts-board-title') && p.body().innerHTML.indexOf('Wanted: a smith :: now') > 0);
+  yes('P12 once it is on the wall, the form closes and the wall has it',
+      !p.byId('ts-board-title') && p.wall().indexOf('Wanted: a smith :: now') > 0);
 
-  // The poster's own taken job offers Pay the reward, which sends /job done.
+  // The poster's own taken job offers Say it is done, which sends /job done.
   say(ALICE, '/take ' + list().length);
   p.board.setData({ board: panel(BOB) });
+  p.click('[data-read="w' + list().length + '"]');
   const paid = p.find('[data-do="paid"]')[0];
-  yes('P13 Bob\'s taken job offers Pay the reward', !!paid && paid.getAttribute('data-n') === String(list().length));
+  yes('P13 Bob\'s taken job offers Say it is done', !!paid && paid.getAttribute('data-n') === String(list().length) && paid.textContent === 'Say it is done');
   paid.click();
   yes('P13 and it sends the line that pays it', p.sent[p.sent.length - 1] === '/job done ' + list().length);
 });

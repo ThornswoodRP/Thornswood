@@ -44,23 +44,20 @@ yes('payFare and deposit are in the property block', takeSrc.every(Boolean) && !
 
 const boxSrc = ['  function dropboxOf(hold) {', '  function boxLog(hold, row) {', '  function fareGroupKey(row) {',
                 '  function fareGroups(box) {', '  function recordFare(box, driver, amount) {'].map(function (f) { return slice(gm, f, '\n  }\n'); });
-// What each hold's drop box holds of fares (#2298: a fare goes into the box as real gold, not onto the ledger).
-function fareBox(dropbox) {
-  function row(k) {
-    const d = dropbox[k];
-    const r = d && d.items && d.items.filter(function (i) { return i.kind === 'fare'; })[0];
-    return r ? r.count : undefined;
-  }
+// What each hold's court was given of the fares. A hold given nothing has no line.
+const COURT_GOLD = require('../../tests/fixtures/court-gold');
+function fareGold(book) {
   return new Proxy({}, {
-    get: function (t, k) { return typeof k === 'string' ? row(k) : undefined; },
-    ownKeys: function () { return Object.keys(dropbox).filter(function (k) { return row(k) !== undefined; }); },
+    get: function (t, k) { return COURT_GOLD.held(book)[k]; },
+    ownKeys: function () { return Object.keys(COURT_GOLD.held(book)); },
     getOwnPropertyDescriptor: function (t, k) {
-      return row(k) === undefined ? undefined : { enumerable: true, configurable: true, value: row(k) };
+      const n = COURT_GOLD.held(book)[k];
+      return n === undefined ? undefined : { enumerable: true, configurable: true, value: n };
     }
   });
 }
-/* The real payFare, deposit and landFare, over a ledger and drop boxes the test can read.
-   funds here is the fares in each hold's box; ledger is the fee ledger, which a fare never touches. */
+/* The real payFare, deposit and landFare, over a ledger and courts the test can read.
+   funds here is what each court was given; ledger is the fee ledger, which a fare never touches. */
 function ledger(mp) {
   const funds = {};
   const dropbox = {};
@@ -75,11 +72,11 @@ function ledger(mp) {
     '  return { line: line };\n' +
     '} };';
   const fn = new Function('mp', 'funds', 'save', 'plog', 'GOLD_ID', 'dropbox', 'BOX_LOG_KEEP',
-    takeSrc.join('\n') + '\n' + depositSrc + '\n' + boxSrc.join('\n') + '\n' + packs +
-    '\nreturn { payFare: payFare, deposit: deposit, LEDGER_HOLDS: LEDGER_HOLDS };');
-  const api = fn(mp, funds, function () { saved.push(JSON.stringify(dropbox)); }, function () { }, GOLD, dropbox, 500);
+    takeSrc.join('\n') + '\n' + depositSrc + '\n' + boxSrc.join('\n') + '\n' + COURT_GOLD.pieces(gm) + '\n' + packs +
+    '\nreturn { courtBook: courtBook, payFare: payFare, deposit: deposit, LEDGER_HOLDS: LEDGER_HOLDS };');
+  const api = fn(mp, funds, function () { saved.push(JSON.stringify(COURT_GOLD.held(api.courtBook))); }, function () { }, GOLD, dropbox, 500);
   api.ledger = funds;
-  api.funds = fareBox(dropbox);
+  api.funds = fareGold(api.courtBook);
   api.saved = saved;
   return api;
 }
@@ -321,9 +318,8 @@ if (C0) {
     const line = say(r, '/ride solitude');
     yes('a ride says what it cost and where it went', line === 'You pay the 20 gold fare and ride to Solitude.');
     yes('the fare left the pack', gold(me) === 30);
-    // Since #2298 a fare goes into the departure hold's drop box, as real gold.
     yes('the departure share is saved to that hold', r.L.funds.whiterun === 6 && r.L.saved.length === 1 &&
-      JSON.parse(r.L.saved[0]).whiterun.items[0].count === 6);
+      JSON.parse(r.L.saved[0]).whiterun === 6);
     yes('the receiving share is in the destination hold and never the fee ledger', r.L.funds.solitude === 8 && Object.keys(r.L.funds).length === 2 &&
       !r.L.ledger.whiterun);
     yes('the removed share is six and the remaining gold is conserved', gold(me) + r.L.funds.whiterun + r.L.funds.solitude === 44);
@@ -395,8 +391,8 @@ if (C0) {
     const me = person(r, by('carriage:whiterun'), 15, 10);
     const line = say(r, '/ride riverwood');
     const t = by('carriage:riverwood');
-    yes('Whiterun\'s carriage to Riverwood is 10 onto Whiterun\'s ledger', line === 'You pay the 10 gold fare and ride to Riverwood.' &&
-      r.L.funds.whiterun === 7 && gold(me) === 5);
+    yes('Whiterun\'s carriage to Riverwood is 10, and a ride inside one hold gives its court one share', line === 'You pay the 10 gold fare and ride to Riverwood.' &&
+      r.L.funds.whiterun === 3 && gold(me) === 5);
     yes('and puts you down on the mod\'s Riverwood marker', moves(r).length === 1 && me.cell === t.world && me.pos.join() === t.pos.join());
     yes('Riverwood has a driver who offers a ride back; the five-gold purse is short', /you do not have it/.test(say(r, '/ride whiterun')) &&
       gold(me) === 5);
@@ -565,8 +561,8 @@ if (C0) {
   // Real durable fare settlement joins a bounded sailing and assigns slots.
   {
     const journeys={};
-    const settle=new Function('rideJourneys','plog','dropboxOf','boxLog','recordFare','Date','LEDGER_HOLDS',
-      takeSrc[2]+'\nreturn landFare;')(journeys,()=>{},()=>({items:[]}),()=>{},()=>{}, {now:()=>clock}, ['riften']);
+    const settle=new Function('rideJourneys','plog','dropboxOf','boxLog','recordFare','Date','LEDGER_HOLDS','courtCredit',
+      takeSrc[2]+'\nreturn landFare;')(journeys,()=>{},()=>({items:[]}),()=>{},()=>{}, {now:()=>clock}, ['riften'],()=>{});
     const route={from:'honrich:riften',to:'honrich:heartwoodmill',durationMs:120000,deckCapacity:2};
     const paid=(pid,marker)=>settle({data:{hold:'riften',n:10,reason:'fare',split:[100,0,0],trip:{...route,deckMarker:marker}},human:{profileId:pid,life:0,desc:'rider'+pid}},true);
     paid(7,'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa00');paid(8,'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbb00');paid(9,'cccccccc-cccc-cccc-cccc-cccccccccc00');
@@ -705,18 +701,18 @@ if (C0) {
       L.deposit('whiterun', 2.5, 'x') === false && L.deposit('whiterun', 'ten', 'x') === false && L.ledger.whiterun === 20);
     yes('deposit refuses a hold that is not one of the ten', L.deposit('__proto__', 5, 'x') === false &&
       L.deposit('', 5, 'x') === false && L.deposit('skyrim', 5, 'x') === false && L.saved.length === 1);
-    // A fare into the box (#2298), out of a pack through packFirst (#5908).
+    // A fare to a court, out of a pack through packFirst (#5908).
     const w0 = world();
     w0.forms[0xff000555] = { pid: 555, inv: [{ baseId: GOLD, count: 50 }] };
     const L2 = ledger(w0.mp);
     const paid = L2.payFare(0xff000555, 'Whiterun', 20, 'test');
-    yes('payFare takes a whole number out of the pack and into a known hold\'s box, and saves', !!paid && !paid.why &&
+    yes('payFare takes a whole number out of the pack and to a known hold\'s court, and saves', !!paid && !paid.why &&
       gold(w0.forms[0xff000555]) === 30 && L2.funds.whiterun === 20 && L2.saved.length === 1);
     yes('payFare refuses nothing, less than nothing, part of a coin and more than the pack holds, with nothing taken',
       !!L2.payFare(0xff000555, 'whiterun', 0, 'x').why && !!L2.payFare(0xff000555, 'whiterun', -5, 'x').why &&
       !!L2.payFare(0xff000555, 'whiterun', 2.5, 'x').why && !!L2.payFare(0xff000555, 'whiterun', 500, 'x').why &&
       gold(w0.forms[0xff000555]) === 30 && L2.funds.whiterun === 20);
-    yes('a paid fare for a hold that is not one of the ten goes into no box', !L2.payFare(0xff000555, 'skyrim', 5, 'x').why &&
+    yes('a paid fare for a hold that is not one of the ten goes to no court', !L2.payFare(0xff000555, 'skyrim', 5, 'x').why &&
       L2.funds.skyrim === undefined && gold(w0.forms[0xff000555]) === 25);
     yes('and a fare never touches the fee ledger', L.ledger.whiterun === 20);
   }

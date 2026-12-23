@@ -233,10 +233,16 @@ function Get-ThornswoodRunnerSteps($Chain) {
   reads is among them; a runner's step that reads such a table is left as the
   build's, and so is each after it that reads what a left one writes. Run is
   the steps to run, in chain order; Left is each other step's tool and why.
+  -Held is the files the laid build holds. A step that writes a table the
+  build does not hold has no table of the build's to be left with, so it is
+  in Run, over the tables the build does hold, and in New with the reason it
+  would have been left: PR 10013 added Build-NpcNames.js, whose source the
+  box builds, and with the step left the gamemode did not start for want of
+  NPC_NAMES.json. What it writes still counts as of an older source.
   Rebuild-RunnerTables.ps1 runs Run, and Get-ThornswoodStaleInputs counts on
   it, so the two cannot disagree.
 #>
-function Get-ThornswoodRunnerPlan($Chain, [string[]]$Changed) {
+function Get-ThornswoodRunnerPlan($Chain, [string[]]$Changed, [string[]]$Held = $null) {
     $meets = { param([string]$A, [string]$B) $A -ceq $B -or $A.StartsWith($B + '/') -or $B.StartsWith($A + '/') }
     $names = { param($Step, [string[]]$Keys) @($Keys | ForEach-Object { @($Step[$_]) } | Where-Object { $_ } | ForEach-Object { [string]$_ }) }
     $stale = [ordered]@{}
@@ -251,7 +257,7 @@ function Get-ThornswoodRunnerPlan($Chain, [string[]]$Changed) {
             if (-not $stale.Contains($w)) { $stale[$w] = '{0}, which {1} builds on the box from {2}' -f $w, [string]$b['tool'], $hit }
         }
     }
-    $run = @(); $left = [ordered]@{}
+    $run = @(); $left = [ordered]@{}; $new = [ordered]@{}
     foreach ($s in (Get-ThornswoodRunnerSteps $Chain)) {
         $why = $null
         foreach ($n in (& $names $s @('reads', 'readsBack', 'uses'))) {
@@ -259,12 +265,15 @@ function Get-ThornswoodRunnerPlan($Chain, [string[]]$Changed) {
             if ($why) { break }
         }
         if (-not $why) { $run += , $s; continue }
-        $left[[string]$s['tool']] = $why
-        foreach ($w in (& $names $s @('writes'))) {
+        $writes = @(& $names $s @('writes'))
+        $missing = @(if ($Held) { $writes | Where-Object { $w = $_; -not @($Held | Where-Object { & $meets $w $_ }).Count } })
+        if ($missing.Count) { $run += , $s; $new[[string]$s['tool']] = '{0} is not in the build, and it reads {1}' -f ($missing -join ', '), $why }
+        else { $left[[string]$s['tool']] = $why }
+        foreach ($w in $writes) {
             if (-not $stale.Contains($w)) { $stale[$w] = '{0}, which {1} was left to build from' -f $w, [string]$s['tool'] }
         }
     }
-    return [pscustomobject]@{ Run = $run; Left = $left }
+    return [pscustomobject]@{ Run = $run; Left = $left; New = $new }
 }
 
 # The chain's inputs (-Paths) that differ between commit -Built and HEAD.

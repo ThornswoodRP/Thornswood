@@ -416,3 +416,28 @@ console.log('PASS staff contributions conserve actual inventory, gold and stock 
   const real=f.transfer.cas;f.transfer.cas=()=>false;assert.equal(f.make().begin(offer).accepted,false);assert.equal(f.states.get(1).purse,250);assert.equal(f.inv.entries[0].count,40);
   f.transfer.cas=real;offer.previous=f.purses.read(1);assert.equal(f.make().begin(offer).accepted,true);assert.equal(f.inv.entries[0].count,30);
 }
+
+// The hold's tax on a sale: out of the price, to the court once, whatever the server stopped between (docs/systems/offices.md).
+for(const gold of [2,0,-1,1.5]){
+  const f=fixture(),offer=f.offer();offer.credit=[{baseId:15,count:2}];offer.tax={hold:'whiterun',gold};
+  assert.throws(()=>f.make().begin(offer),/conserv|tax/,'a tax that is not the rest of the price is refused');
+  assert.equal(f.inv.entries[0].count,40);assert.equal(f.states.get(1).pending,undefined);
+}
+{
+  const court=new Map();let paid=0,down=false,forgot=0;
+  const tax={land:(hold,gold,id)=>{if(down)return false;if(!court.has(id)){court.set(id,hold);paid+=gold;}return true;},done:id=>{court.delete(id);forgot++;}};
+  const f=fixture(),service=()=>createSettlement({purses:f.purses,transfer:f.transfer,world:'dev:test-ledger',tax});
+  const offer=f.offer();offer.credit=[{baseId:15,count:2}];offer.tax={hold:'whiterun',gold:1};
+  let s=service();
+  assert.equal(s.begin(offer).accepted,true);assert.equal(paid,0,'nothing reaches the court before the sale is saved');
+  f.save();s.tick();assert.equal(f.inv.entries[0].count,42,'the person is paid the price without the tax');
+  f.save();down=true;s.tick();
+  assert.notEqual(f.states.get(1).pending,null,'the trade is kept while the court cannot be given its gold');assert.equal(paid,0);
+  down=false;
+  const commit=f.purses.compareAndCommit;f.purses.compareAndCommit=()=>null;s.tick();
+  assert.equal(paid,1);assert.notEqual(f.states.get(1).pending,null);
+  s.shutdown();f.purses.compareAndCommit=commit;s=service();s.tick();
+  assert.equal(paid,1,'a stop between the two gives it once');assert.equal(f.states.get(1).pending,null);assert.equal(forgot,1);
+  assert.equal(f.states.get(1).purse,247,'the trader pays the whole price');
+}
+console.log('PASS a hold\'s tax comes out of the price and reaches its court once');

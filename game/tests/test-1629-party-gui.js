@@ -122,7 +122,7 @@ function rig(opts) {
     'function arrangePress() { return false; }\n' +
     'function deliverPress() { return false; }\n' +
     'function robPress() { return false; }\n' +
-    'function returnFromHallWalk() { return false; }\n' +
+    'function returnFromHallWalk() { return false; } function giveUpPress() { return false; }\n' +
     'function boxPress() { return false; }\n' +
     'function boardPress() { return false; }\n' +
     'function driverPress() { return false; }\n' +
@@ -379,7 +379,7 @@ if (social && trade && branch) {
   yes('P2 Kick, Lead and Disband are drawn for the leader only',
       /!m\.me && iLead/.test(p) && /iLead \? '<button data-do="disband">Disband<\/button>'/.test(p));
   yes('P3 the panel says how many of them are here with you',
-      /data\.together/.test(p) && /of them are here with you/.test(p));
+      /With you: ' \+ data\.together/.test(p));
   yes('P4 the panel\'s own words never say /party', !/<div class="none">[^<]*\/party/.test(panel));
 
   const partyMd = read('docs', 'systems', 'party.md');

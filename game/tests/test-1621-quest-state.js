@@ -1200,6 +1200,29 @@ for(const [index,school] of schools.entries()) {
   const found=repaired.svc.activeView(actor).find(row=>row.id==='gem');
   yes('a saved rare quest maps to its verified exterior entrance',found&&found.cell===outside&&JSON.stringify(found.position)==='[11,22,33]');
 }
+// What staff set on the Quests page (#9840), and a party's kill.
+{
+  const saved=[],near=[],w2=boot(undefined,undefined,undefined,ctx=>{
+    ctx.mp.writeFileWhole=(file,text)=>saved.push([file,JSON.parse(text)]);
+    ctx.__thornswoodWrittenQuests={has:id=>id==='w-1',near:killer=>[killer].concat(near),noteHeld(){},activeView:()=>[],abandon:()=>({ok:true,left:true}),
+      describe:()=>[{id:'w-1',kind:'written'}],act:(actor,verb,id)=>({ok:true,verb,id})};
+  });
+  const svc=w2.svc,offered=(actor,id)=>svc.describe(actor,9000).some(row=>row.id===id);
+  yes('a quest staff wrote is in the trader\'s list and its own service answers for it',offered(401,'w-1') && svc.act(401,'take','w-1',null,9000).id==='w-1');
+  for(const actor of [401,402,403])if(!svc.act(actor,'take','wolf',null,9000).ok)yes('character '+actor+' takes the wolf',false);
+  near.push(402,404);
+  npcStates[41].isDead=false;npcStates[41].lifeGeneration++;npcStates[41].isDead=true;
+  const credited=svc.noteKill(401,41);
+  yes('a kill counts for the killer and for whoever of their party is near and took it',credited.ok===true &&
+    forms[401].props[PROP].open.wolf.kills===1 && forms[402].props[PROP].open.wolf.kills===1);
+  yes('and for nobody else',!forms[403].props[PROP].open.wolf.kills && !forms[404]);
+  yes('a job staff turn off is offered to nobody new',svc.changeSettings(['job','wolf','off']).ok && svc.isOff('wolf') && !offered(405,'wolf') && svc.act(405,'take','wolf',null,9000).why==='retired');
+  yes('and whoever holds it still has it',offered(401,'wolf') && svc.catalogue().find(row=>row.id==='wolf').off===true);
+  yes('it is turned on again',svc.changeSettings(['job','wolf','on']).ok && offered(405,'wolf'));
+  yes('the one switch turns every job off',svc.changeSettings(['all','off']).ok && !offered(405,'wolf') && svc.staffSettings().on===false && svc.changeSettings(['all','on']).ok);
+  yes('Kill rewards is kept as staff set it',svc.changeSettings(['mode','live']).ok && svc.staffSettings().mode==='live' && saved[saved.length-1][1].mode==='live' && !svc.changeSettings(['mode','later']).ok);
+  yes('a kill reward over 1,000 gold is the Council\'s to set',!svc.changeSettings(['pay','wolf','1001','new'],false).ok && svc.changeSettings(['pay','wolf','1001','new'],true).ok && svc.changeSettings(['pay','wolf','1000','new'],false).ok);
+}
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;

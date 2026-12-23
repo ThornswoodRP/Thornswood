@@ -371,8 +371,9 @@ attempt('moveById and saleById with a piece', function () {
 {
   yes('the panel sends a line by its number, not its name',
       /function ref\(line\)/.test(panel) && /'#' \+ line\.p/.test(panel) &&
-      /data-add="' \+ itRef \+ '"/.test(panel) && /data-rem="' \+ mineRef \+ '"/.test(panel) &&
-      /data-for="' \+ itRef \+ '"/.test(panel));
+      /at = esc\(ref\(it\)\)/.test(panel) && /at = esc\(ref\(row\)\)/.test(panel) &&
+      /data-add="' \+ at \+ '"/.test(panel) && /data-rem="' \+ at \+ '"/.test(panel) &&
+      /data-for="' \+ at \+ '"/.test(panel));
   yes('trade.md says each piece is its own line under its own name',
       /Each piece you are holding is its own line/.test(page) && /under its own name/.test(page));
   yes('and the page says where it is', /one line a piece/i.test(page.slice(page.indexOf('## Where this is'))));

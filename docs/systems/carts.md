@@ -42,7 +42,7 @@ steer. At the far stop, press its crate: the cart is on its way there, and
 Pull in brings it in. Each road has a least time a loaded cart takes on it,
 which staff set. A carriage ride or anything else that moves you faster does
 not bring the cart in sooner; until that time has passed, the stop says how
-many minutes are left.
+long is left. The stop names the driver of each cart on its way there.
 
 Once it is in, whoever the goods are for collects them at that stop with
 Collect. Goods for somebody who is not there wait on the cart.

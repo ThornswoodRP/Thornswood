@@ -20,10 +20,9 @@
 // W: THE WIRING. /contract reaches the block, is in WORDS and not in
 //    PLAYER_WORDS, K's view carries pageFor, the near list carries ct, and
 //    order.json lists the part.
-// K: THE K PANEL AND THE LOOK PROMPT. A Contracts section whose buttons send
-//    the /contract lines, a terms box K does not read as its own key, the
-//    look prompt's K opening it on a person, and nothing a person reads
-//    telling them to type a command.
+// K: THE PAGE AND THE LOOK PROMPT. A Contracts page whose buttons send the
+//    /contract lines, the look prompt's key opening it on a person, and
+//    nothing a person reads telling them to type a command.
 //
 // Nothing outside the temporary folder is written.
 'use strict';
@@ -244,27 +243,34 @@ try {
   yes('W5 order.json lists contracts.ts', order.indexOf('contracts.ts') >= 0);
 }
 
-// ---------------------------------------------- the K panel and the prompt --
+// ---------------------------------------------- the page and the prompt ----
 {
-  const K = read('game/ui/thornswood-skills.js');
   const F = read('game/plugins/thornswood-front.js');
-  yes('K1 K has a Contracts section, drawn from mine.contracts or a person from the prompt',
-      /sections\.push\('contracts'\)/.test(K) && /else if \(section === 'contracts'\) drawContracts\(\);/.test(K) &&
-      /var got = mine && mine\.contracts;/.test(K));
+  const m = require('./fixtures/esc-pages')(), TAB = 'skill-contracts';
+  const sent = function () { return m.lines.splice(0).join(' | '); };
+  m.show(TAB); sent();
+  yes('K1 You has a Contracts page, with nothing to write on while nobody is in front of you', /^All, 3To sign, 1Sent, 1Signed, 1/.test(m.text()) && m.all('textarea').length === 0);
+  m.press('Sign');
+  yes('K3 Sign asks first', m.box().indexOf('Sign no. 4 with Torvald Grey-Mane?') === 0 && sent() === '');
+  m.answer();
+  yes('K3 and sends its line', sent() === '/contract sign 9');
+  m.press('Refuse'); m.answer();
+  yes('K3 so does Refuse', sent() === '/contract refuse 9');
+  m.press(/^Sent/); m.press('Take it back'); m.answer();
+  yes('K3 and Take it back', sent() === '/contract withdraw 8');
+  m.menu.inFront({ id: 'ff000050', name: 'Imani' }, TAB);
+  const terms = m.all('textarea')[0];
+  yes('K2 with somebody in front there are terms to write, and no empty ones go', !!terms && m.button('Sign and give to Imani').disabled);
+  terms.value = 'Two Snowberries a day.\nTen gold a week.'; terms.oninput(); sent();
+  m.press('Sign and give to Imani');
   yes('K2 Sign and give sends /contract offer to that person, the terms on one line',
-      /dyePress\('\/contract offer ' \+ who\.id \+ ' :: ' \+ raw\.split\('\\n'\)\.join\('\\\\n'\)/.test(K));
-  yes('K3 Sign, Refuse and Take it back send their lines',
-      /'\/contract sign ' \+ Number\(c\.n\)/.test(K) && /'\/contract refuse ' \+ Number\(c\.n\)/.test(K) &&
-      /'\/contract withdraw ' \+ Number\(c\.n\)/.test(K));
-  yes('K4 the staff list is drawn only when the server sent it', /Array\.isArray\(contractsView\(\)\.all\)/.test(K));
-  yes('K5 a K typed into the terms is the box\'s, not the panel\'s',
-      /e\.target\.tagName === 'INPUT' \|\| e\.target\.tagName === 'TEXTAREA' \|\|\s*e\.target\.tagName === 'SELECT'\) && e\.key !== 'Escape'\) return;/.test(K));
+      sent() === '/contract offer ff000050 :: Two Snowberries a day.\\nTen gold a week.');
   yes('K6 the look prompt offers Write a contract on a key of its own, or Read their contract with ct',
       /keyRow\('Contract', row\.ct \? 'Read their contract' : LOOK_LABELS\.Contract, !!row\.ct\)/.test(F) &&
       /const LOOK_ACTIONS = \{[^}]*\bContract:2085\b/.test(F) && /Contract: 'Write a contract'/.test(F));
   yes('K7 the contract key on a person opens Contracts on them',
       /lookMatches\('Contract',e\) && contractPress\(\)/.test(F) &&
-      /window\.thornswoodSkills\.contractWith\(/.test(F) && /contractWith: function \(who\)/.test(K));
+      /function contractPress\(\) \{[\s\S]*?openOn\(who, 'skill-contracts'\);/.test(F));
   const page = read('docs/systems/contracts.md');
   const said = (BLOCK.match(/'[^'\n]*'/g) || []).filter(function (s) { return s !== "'/contract'"; }).join(' ');
   // The command word itself, not a path such as game/gamemode/contracts.ts.

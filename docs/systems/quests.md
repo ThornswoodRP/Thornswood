@@ -7,7 +7,7 @@ magic school. [Six trades in each hold](merchant-expansion.md) records that
 contract and the implementation order. The tables below describe the older
 authored work; they are no longer a restriction against adding quests.
 
-Guild work offered by each trader has Offered and Taken tabs. Completed work shows its live return wait. Leaving work starts a configurable wait (one hour by default); any longer supply interval or outstanding-goods obligation is still enforced. Admins can set each kill reward for new takers or current takers through Staff Rules, Quests. New payments are minted when work is verified, within the existing shared account allowance for expanded work.
+Guild work offered by each trader has Offered and Taken tabs. Completed work shows its live return wait. Leaving work starts a configurable wait (one hour by default); any longer supply interval or outstanding-goods obligation is still enforced. Staff set each kill reward, the wait, and which quests are offered on [the Quests page](#quests-staff-write). New payments are minted when work is verified, within the existing shared account allowance for expanded work.
 The expanded roster and quest catalogue are not released yet.
 
 Quests this server runs. The vanilla quests are stopped, so a vanilla
@@ -32,7 +32,7 @@ is `records/papyrus-events.json`, and the crime table
 quest it belongs to (#8866).
 
 A trader of that hold's [Merchant's Guild](merchants-guild.md) gives
-them. Staff do not. A supply quest comes from any trader who buys the
+them, the ones [staff write](#quests-staff-write) included. A supply quest comes from any trader who buys the
 goods. Each scarce and scene quest in the tables below has one trader,
 named in its Trader column, and no other trader offers it, not one of
 the same trade and not another in the same hold.
@@ -46,6 +46,15 @@ not run.
 A new character's first errand, from the Cook of the town they start in, is
 not one of these. It pays nothing and moves no goods, and it is on
 [Creation](creation.md), under The first steps (#3166).
+
+## Contents
+
+- [What they are for](#what-they-are-for)
+- [Quests staff write](#quests-staff-write)
+- [Dungeon work](#dungeon-work)
+- [Who may take one](#who-may-take-one)
+- [The cooldown](#the-cooldown)
+- [Where this is](#where-this-is)
 
 ## What they are for
 
@@ -147,6 +156,62 @@ from anywhere else is not the item. A dragon is not on this list.
 A richer deed waits longer. Another scene can be added the same
 way: a retrieval, or a kill the server can check, a set amount of
 gold, and its own cooldown. It still does not buy goods.
+
+## Quests staff write
+
+Gamemasters and Loremasters write quests in the game, on Esc, Staff,
+Content, Quests (Patrick, 21 Dec 2026). The page lists every guild quest.
+A quest has a name, a text, the guild trader who gives it, who it is for,
+up to 12 steps done in order, a reward and the hours before the same
+person may take it again. The steps are:
+
+| Step | It is done when |
+| --- | --- |
+| Talk to | they press E on that NPC |
+| Bring | they hand over the goods: to the trader who gave it, in the trader's window, or to the NPC an earlier "Send to another NPC" step named, with E |
+| Go to | they are inside the place, or within about 30 m of it outdoors |
+| Kill | that many of the creature died, anywhere or at the place the last "Go to" step named |
+| Send to another NPC | they press E on that NPC, who has the quest from then on |
+| Use an item | they eat, drink or read it |
+| Wait a time | the time has passed, up to 7 days |
+
+An NPC is chosen from the traders or picked by looking: the menu shuts,
+and the next NPC staff press E on is the one. A kill step offers only
+creatures the world keeps, each by name, and "Any" of a kind such as
+bandits or wolves. "Where I stand" marks the spot under the staff
+member's feet.
+
+The last step pays. The gold is made new and never comes out of a purse,
+and up to 8 kinds of item can go with it, 1 to 1,000 of each. A quest whose rewards
+are worth over 1,000 gold, in gold or items, is saved but offered to
+nobody until a Council member says yes on the page, and a changed reward
+over that waits again. An item counts for the gold in its own Skyrim
+record. That number is only this check's yardstick and is never shown.
+
+Whoever takes a quest keeps it as it was that day: staff changing it, or
+deleting it, changes it for who takes it next. The one exception is the
+reward of a kill quest while Kill rewards says "Everyone, live". The
+switch at the top stops every guild quest being offered, and each quest
+has its own; whoever holds one finishes it.
+
+A party's kill counts for everybody in the party who took the quest and
+is near: in the same place, within 4,096 units (about 60 m) of the body.
+That holds for the kill quests in the game's files too.
+
+"Test it on me" runs the quest on the staff member, saved or not. Nothing
+is taken, a wait passes at once, and nothing is paid.
+
+What somebody holds is on their Quests page, with the step they are on,
+and can be marked on the map and the compass when the quest and the step
+say so. A mark goes on to the next step's place. A finished one is listed
+there for thirty days, the newest twenty.
+
+The quests are in `staff-quests.json` in the server's private folder. A
+file that cannot be read offers none of them and is never written over.
+What each person holds is on their character, with their pack in one
+save. The engine is `game/gamemode/written-quests.ts`, the page's half on
+the server `game/gamemode/staff-quests.ts`, and the page
+`game/ui/thornswood-menu-quest-editor.js`.
 
 ## Dungeon work
 

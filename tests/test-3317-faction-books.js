@@ -75,7 +75,7 @@ const same = function (a, b) { return JSON.stringify(a) === JSON.stringify(b); }
   const run = async function (linked, standings, extra) {
     let sent = null;
     const f = new Function('route', 'devDoor', 'req', 'res', 'cfg', 'url', 'sameSecret', 'sendJson', 'jsonFile', 'LINKED',
-      'standingCached', 'keyInAddress', 'standingsForDoor', 'activeBans', 'pkProfiles', 'officesForDoor', 'chars', 'slotsFor', 'staffRoleCatalog',
+      'standingCached', 'keyInAddress', 'standingsForDoor', 'activeBans', 'pkProfiles', 'officesForDoor', 'chars', 'slotsFor', 'staffRoleCatalog', 'logosForDoor',
       'return (async function () {\n' + allowed + '\n})();');
     await f('/api/allowed', false, { method: 'GET', headers: { 'x-thornswood-key': 'k' } }, {}, { botKey: 'k' }, null,
       function (a, b) { return a === b; }, function (r, c, b) { sent = JSON.parse(JSON.stringify(b)); },
@@ -83,7 +83,7 @@ const same = function (a, b) { return JSON.stringify(a) === JSON.stringify(b); }
       async function (ids) { return new Map(ids.map(function (id) { return [id, standings[id]]; })); },
       function () { const b = (extra && extra.bans) || []; if (extra && extra.broken) { b.broken = true; } return b; },
       function () { return (extra && extra.pk) || []; }, async function () { return []; },
-      require('../site/lib/characters'), function () { return 2; }, function () { return []; });
+      require('../site/lib/characters'), function () { return 2; }, function () { return []; }, function () { return []; });
     return sent;
   };
   if (allowed) {

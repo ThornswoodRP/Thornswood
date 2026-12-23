@@ -39,6 +39,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const stackMark = require('./fixtures/stack-mark');
 const REPO_DIR = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
 const gm = fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
@@ -229,7 +230,7 @@ function boot(dir, e) {
   };
   box.__thornswoodMerchantTrade = merchantReservation(e, box.mp);
   box.globalThis = box;
-  inDir(dir, function () { vm.runInNewContext(P, box, { filename: 'gamemode.js property' }); });
+  inDir(dir, function () { vm.runInNewContext(require('./fixtures/form-desc-helpers') + P, box, { filename: 'gamemode.js property' }); });
   return box.__thornswoodProperty;
 }
 function command(dir, W, line) {
@@ -245,11 +246,12 @@ function register(dir) { return JSON.parse(fs.readFileSync(path.join(dir, 'priva
   Each move: what it is, the line that makes it, what it takes out of the
   pack (base and count), and how much of it the register holds.
 */
-function boardHeld(r) { return (Number((r.funds || {})[HOLD]) || 0) + ((r.dropbox && r.dropbox[HOLD] && r.dropbox[HOLD].items) || []).reduce((sum,x)=>sum+(x.kind==='board-fee'?x.count:0),0); }
+function boardHeld(r) { return (Number((r.funds || {})[HOLD]) || 0) + courtHeld(r); }
+function courtHeld(r) { return ((r.courtBook && r.courtBook.holds[HOLD]) || { total: 0 }).total; }
 const MOVES = [
   { name: 'gold in the drop box', line: '/dropbox gold 60', base: GOLD, n: 60,
     held: function (r) { return ((r.dropbox && r.dropbox[HOLD] && r.dropbox[HOLD].items) || []).reduce(function (s, x) { return s + (x.baseId === GOLD ? x.count : 0); }, 0); } },
-  { name: 'a dagger left in the drop box', line: '/dropbox leave 1 1 Lydia', base: DAGGER, n: 1,
+  { name: 'a dagger left in the drop box', line: '/dropbox leave ' + stackMark({ baseId: DAGGER }) + ' 1 Lydia', base: DAGGER, n: 1,
     held: function (r) { return ((r.dropbox && r.dropbox[HOLD] && r.dropbox[HOLD].items) || []).reduce(function (s, x) { return s + (x.baseId === DAGGER ? x.count : 0); }, 0); } },
   { name: 'a notice', line: '/notice Lost cat :: grey, answers to Biscuit', base: GOLD, n: 20, retained: 10,
     held: boardHeld },
@@ -268,7 +270,7 @@ const MOVES = [
   // A carriage fare (#5908): the ride block's call into the property block, into the hold's box.
   { name: 'a carriage fare', run: function (W) { return (W.payFare(ALICE.a, HOLD, 20, 'Whiterun to Riverwood by carriage').why || ''); },
     base: GOLD, n: 20,
-    held: function (r) { return ((r.dropbox && r.dropbox[HOLD] && r.dropbox[HOLD].items) || []).reduce(function (s, x) { return s + (x.kind === 'fare' ? x.count : 0); }, 0); } }
+    held: courtHeld }
 ];
 function make(dir, W, m) { return m.run ? inDir(dir, function () { return m.run(W); }) : command(dir, W, m.line); }
 

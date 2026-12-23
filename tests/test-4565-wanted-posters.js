@@ -66,7 +66,7 @@ const P = property.replace(/\btable\('JAIL_NAME'\)/g, JSON.stringify({ whiterun:
 const GOLD = 0xF;
 const HOLD = 'whiterun';
 const CELL = '3c:Skyrim.esm';
-const ALICE = { a: 0xff000303, pid: 303, name: 'Alice Brightwater', gold: 500 };   // puts the poster up
+const ALICE = { a: 0xff000303, pid: 303, name: 'Alice Brightwater', gold: 500 };   // no guard; an old poster of hers
 const BOB = { a: 0xff000404, pid: 404, name: 'Bob Carter', gold: 10 };            // takes the bounty
 const GUARD = { a: 0xff000101, pid: 101, name: 'Hrongar', gold: 0 };             // a guard of Whiterun
 const GUARD2 = { a: 0xff000102, pid: 102, name: 'Irileth', gold: 0 };             // another guard of Whiterun
@@ -240,14 +240,16 @@ try {
   {
     const dir = folder(), e = engine();
     let W = boot(dir, e);
-    postWanted(dir, W, ALICE, 100);
-    yes('posting costs the board fee only', e.gold(ALICE) === 470 && posters(register(dir)).length === 0);
-    e.savePack(ALICE.a);
+    yes('somebody who is not a guard cannot put a poster up, and pays nothing',
+      /Only a Guard/.test(postWanted(dir, W, ALICE, 100)) && e.gold(ALICE) === 500 && !(register(dir).debits || []).length);
+    postWanted(dir, W, GUARD3, 100);
+    yes('posting costs the board fee only', e.gold(GUARD3) === 470 && posters(register(dir)).length === 0);
+    e.savePack(GUARD3.a);
     e.restart();
     W = boot(dir, e); settle(dir, W); settle(dir, W);
     let doc = register(dir);
     yes('saved posting survives restart once, with a written bounty and no escrow', posters(doc).length === 1 &&
-      posters(doc)[0].bounty === 100 && posters(doc)[0].pay === 0 && ledger(doc) === 0 && doc.dropbox[HOLD].items.find(x=>x.kind==='board-fee').count===15 && heldOn(doc) === 0);
+      posters(doc)[0].bounty === 100 && posters(doc)[0].pay === 0 && ledger(doc) === 0 && doc.courtBook.holds[HOLD].total===15 && heldOn(doc) === 0);
     command(dir, W, BOB, '/take 1');
     let view; inDir(dir, () => { view = W.boardPanel(BOB.a, BOB.pid); });
     yes('regular viewers see Taken and the written bounty', view.wall[0].taken === 'Taken' && view.wall[0].reward === 100);
@@ -258,7 +260,7 @@ try {
     const ok = command(dir, W, GUARD, '/job done 1');
     doc = register(dir);
     yes('guard settles the paper without moving gold', /settled in play/.test(ok) && !!posters(doc)[0].down &&
-      e.gold(ALICE) === 470 && e.gold(BOB) === 10 && ledger(doc) === 0 && doc.dropbox[HOLD].items.find(x=>x.kind==='board-fee').count===15 && heldOn(doc) === 0);
+      e.gold(GUARD3) === 470 && e.gold(BOB) === 10 && ledger(doc) === 0 && doc.courtBook.holds[HOLD].total===15 && heldOn(doc) === 0);
     command(dir, W, GUARD, '/job done 1');
     yes('repeat settlement does nothing', e.gold(BOB) === 10);
   }
@@ -277,10 +279,10 @@ try {
   }
   {
     const dir = folder(), e = engine(), W=boot(dir,e);
-    postWanted(dir,W,ALICE,100); e.savePack(ALICE.a); settle(dir,W);
+    postWanted(dir,W,GUARD3,100); e.savePack(GUARD3.a); settle(dir,W);
     command(dir,W,BOB,'/take 1'); command(dir,W,GUARD,'/unpin 1');
-    yes('taking down a new bounty does not refund the written reward',e.gold(ALICE)===470 &&
-      ledger(register(dir))===0 && register(dir).dropbox[HOLD].items.find(x=>x.kind==='board-fee').count===15 && !!posters(register(dir))[0].down);
+    yes('taking down a new bounty does not refund the written reward',e.gold(GUARD3)===470 &&
+      ledger(register(dir))===0 && register(dir).courtBook.holds[HOLD].total===15 && !!posters(register(dir))[0].down);
   }
 } catch (err) {
   // A check that throws is a failed check, and the count below still prints.

@@ -73,6 +73,8 @@ const FNS = {
   hallDoorForms: fnOf('function hallDoorForms() {'),
   hallDoorView: fnOf('function hallDoorView(actorId) {'),
   setHallDoorWalk: fnOf('function setHallDoorWalk(actorId, walking) {'),
+  savePicks: fnOf('function savePicks(actorId, picks) {'),
+  picksOf: fnOf('function picksOf(actorId) {'),
   doorTownOf: fnOf('function doorTownOf(actorId) {'),
   activateInHall: fnOf('function activateInHall(refrId, actorId, baseDesc) {'),
   sendToHall: fnOf('function sendToHall(actorId) {'),

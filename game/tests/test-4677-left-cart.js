@@ -1,4 +1,5 @@
 'use strict';
+const stackMark = require('../../tests/fixtures/stack-mark');
 const PACK_IDS = require('../../tests/fixtures/pack-ids-engine');
 /*
   test-4677-left-cart.js
@@ -198,7 +199,7 @@ try {
   r0.ships.open(r0.state, 'cart-1', 'whiterun');
   const w = start(server('world', T.saveRegister(r0)));
   w.press(ACT.a, CRATE.whiterun);
-  w.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent('5ace4:Skyrim.esm') + ' 0 10 ' + ACT.b.toString(16));
+  w.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent('5ace4:Skyrim.esm') + ' ' + stackMark({ baseId: 0x5ace4, name: 'Iron Ingot' }) + ' 10 ' + ACT.b.toString(16));
   w.settle();
   w.say(ACT.a, '/cart drive cart-1 riften');
   yes('W0 Brynja drives the cart off with ten on it', !!w.disk().cargo.holds['cart-1'].sailing && w.disk().cargo.holds['cart-1'].lines['1'].aboard === 10);

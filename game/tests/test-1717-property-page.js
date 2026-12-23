@@ -1,11 +1,9 @@
 // test-1717-property-page.js
 //
-// #1717. The property page of the K panel never appeared, for anybody. The
-// server put the rows on the panel view (view.property in the character
-// block's writeState), and the page read them from DATA.property, its own
-// section table, which the server never sends. So the list was always empty
-// and the Property section was never in K's list: what you hold, the rent on
-// it, your farm (#1637) and tonight's guests with their Stop (#1603).
+// #1717. The property page (Claims on the Esc menu) once never appeared, for
+// anybody: the page read its rows from a place the server never put them. So
+// this holds what you hold, the rent on it, your farm (#1637) and tonight's
+// guests with their Stop (#1603) to what the server really sends.
 //
 // This runs the whole road a row travels, with the real pieces at each end:
 //
@@ -15,8 +13,7 @@
 //   the wire    the real updateOwner script the character block registers,
 //               run on that value the way the client runs it each frame;
 //               what it hands executeJavaScript is what the browser gets
-//   the page    the real game/ui/thornswood-skills.js in a stand-in
-//               document, fed exactly that
+//   the page    the real Esc menu in a stand-in document, fed exactly that
 //
 // and then the one thing the page sends, Stop, goes back to the property
 // block's own command, which redraws through writeState again.
@@ -31,7 +28,6 @@ const standInEngine = require('../../tests/stand-in-engine');
 const REPO = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const gm = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(process.env.GM || path.join(REPO, 'game', 'gamemode.js'), 'utf8')).split(CR).join('');
-const ui = fs.readFileSync(path.join(REPO, 'game', 'ui', 'thornswood-skills.js'), 'utf8').split(CR).join('');
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -131,7 +127,7 @@ const ctx = {
   notify: function () { }, say: function () { }, log: function () { },
   spellOn: function () { return true; }, giveTool: function () { return null; }, raceOf: function () { return ''; },
   // The farm is the farming block's own claim; its answer is all propertyView asks of it.
-  __thornswoodFarming: { farmOf: function (pid) { return pid === CAROL.pid ? { days: 9, reach: 1200 } : null; } }
+  __thornswoodFarming: { farmOf: function (pid) { return pid === CAROL.pid ? { days: 9, reach: 1200, lapses: clock.t + 9 * DAY, cell: null, pos: [0, 0, 0], sown: 2 } : null; } }
 };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
@@ -150,64 +146,13 @@ if (!(booted && W && C && made[C.PROPERTY])) { done(); } else {
 refs[CAROL.a].inventory.entries.push({ baseId: idOf(KEY_DESC), count: 1, name: W.keyLabel(SHOP) });
 
 // --------------------------------------------------------------- the page --
-/* One K panel, the real page in a stand-in document: one per person, as in the game. */
-function makePage() {
-  const lines = [];       // what the page sent the server through the chat line
-  function node(tag) {
-    const n = { tag: tag, children: [], style: {}, className: '', _text: '', id: '', onclick: null, title: '' };
-    Object.defineProperty(n, 'textContent', {
-      get: function () { return n._text + n.children.map(function (c) { return c.textContent; }).join(''); },
-      set: function (v) { n._text = String(v); n.children = []; }
-    });
-    n.appendChild = function (c) { n.children.push(c); return c; };
-    n.attrs = {};
-    n.setAttribute = function (k, v) { n.attrs[k] = String(v); };
-    n.removeAttribute = function (k) { delete n.attrs[k]; };
-    n.querySelector = function (sel) { return (n._q && n._q[sel]) || node('div'); };
-    return n;
-  }
-  const docu = {
-    head: node('head'), body: node('body'),
-    createElement: function (tag) {
-      const n = node(tag);
-      Object.defineProperty(n, 'innerHTML', { set: function () {
-        const close = node('div'); close._q = { span: node('span'), '.key': node('span') };
-        n._q = { '.title': node('div'), '.who': node('div'), '.nav': node('div'), '.body': node('div'),
-                 '.status': node('div'), '[data-act="confirm"]': node('div'), '[data-act="close"]': close, '.panel': node('div') };
-      } });
-      return n;
-    },
-    createTextNode: function (t) { const n = node('#text'); n._text = String(t); return n; }
-  };
-  const win = { innerWidth: 1920, innerHeight: 1080, addEventListener: function () { },
-                skyrimPlatform: { sendMessage: function () { } },
-                thornswoodNet: { say: function (l) { lines.push(l); } } };
-  const box = { window: win, document: docu, setTimeout: function () { }, Date: Date, JSON: JSON, console: console };
-  vm.createContext(box);
-  try { vm.runInContext(ui, box, { filename: 'thornswood-skills.js' }); } catch (e) { console.log(e); return null; }
-  const api = win.thornswoodSkills;
-  if (!api) { return null; }
-  api.open();
-  const root = docu.body.children[0];
-  const nav = root._q['.nav'];
-  const pg = { box: box, api: api, lines: lines, nav: nav, body: root._q['.body'], title: root._q['.title'] };
-  pg.navRows = function () { return nav.children.filter(function (r) { return /navrow/.test(r.className); }); };
-  pg.navNames = function () { return pg.navRows().map(function (r) { return r.children[0].textContent; }); };
-  pg.navRow = function (name) { return pg.navRows().filter(function (r) { return r.children[0].textContent === name; })[0]; };
-  pg.stops = function () { return all(pg.body).filter(function (n) { return n.className === 'stop'; }); };
-  return pg;
-}
-function all(n, out) {
-  out = out || [];
-  out.push(n);
-  (n.children || []).forEach(function (c) { all(c, out); });
-  return out;
-}
+/* One Esc menu, the real page in a stand-in document: one per person, as in the game. */
+const escPages = require('../../tests/fixtures/esc-pages');
 const pages = {};
-pages[CAROL.a] = makePage();
-pages[ALICE.a] = makePage();
-yes('the K panel runs in a stand-in document', !!pages[CAROL.a] && !!pages[ALICE.a]);
-if (!pages[CAROL.a] || !pages[ALICE.a]) { done(); } else {
+pages[CAROL.a] = escPages();
+pages[ALICE.a] = escPages();
+pages[CAROL.a].at(clock.t); pages[ALICE.a].at(clock.t);
+{
 const carol = pages[CAROL.a], alice = pages[ALICE.a];
 
 /*
@@ -223,7 +168,7 @@ function frame(p) {
                  state: clientState[p.a] || (clientState[p.a] = {}),
                  sp: { browser: { executeJavaScript: function (src) { handed.push(src); } } } };
   new Function('ctx', made[C.PROPERTY].updateOwner)(cctx);
-  handed.forEach(function (src) { vm.runInContext(src, pages[p.a].box, { filename: 'executeJavaScript' }); });
+  handed.forEach(function (src) { vm.runInContext(src, pages[p.a].win, { filename: 'executeJavaScript' }); });
   return handed.length;
 }
 /* The server writes the character the way any answer does, and the client draws. */
@@ -250,27 +195,22 @@ function send(p, text) {
       Array.isArray(rows) && rows.length === 3);
   yes('A1 and not at the top of the stored value, nor anywhere the page calls DATA',
       stored && stored.property === undefined && stored.DATA === undefined);
-  const home = (rows || []).filter(function (r) { return r.name === W.placeOf(HOME); })[0];
+  const home = (rows || []).filter(function (r) { return r.name === W.nameOf(HOME); })[0];
   yes('A2 Honeyside is Carol\'s, with the building id and the rent owed up to now',
       !!home && home.mine === true && home.b === HOME && !!home.rent && home.rent.owed === 50);
 }
 
 // ---------------------------------------------------- B. the page draws it --
 {
-  yes('B1 what the client handed the browser reaches setData, and Property is in K\'s list (' +
-      carol.navNames().join(', ') + ')', carol.navNames().indexOf('Property') !== -1);
-  const row = carol.navRow('Property');
-  yes('B2 the list says what is held and what is keyed: "' + (row ? row.children[1].textContent : '') + '"',
-      !!row && row.children[1].textContent === '2 held, 1 keyed');
-  if (row) { row.onclick(); }
-  yes('B3 the page has its heading: "' + carol.title.textContent + '"', carol.title.textContent === 'Property');
-  const text = carol.body.textContent;
-  yes('B4 it lists Honeyside with the rent owed on it',
-      /Honeyside/.test(text) && /Rent is 50 gold every 7 days, 50 gold owed now\./.test(text));
-  yes('B5 and the farm with its days', /Your farm/.test(text) && /goes back in 9 days/.test(text));
-  yes('B6 and the shop Carol carries a key to, as Bob\'s', /The Shop/.test(text) && /Held by Bob\./.test(text));
-  yes('B7 with nobody let in tonight it says how, and offers no Stop',
-      /Nobody else may sleep here tonight/.test(text) && carol.stops().length === 0);
+  yes('B1 what the client handed the browser reaches the menu, and Claims is one of its tabs',
+      carol.tabs().indexOf('skill-property') !== -1);
+  carol.open('skill-property');
+  const text = carol.text();
+  yes('B4 it lists Honeyside, with the rent owed on it', /YoursPlaceWhatWhereLapsesHoneysidehome/.test(text) &&
+      /Rent50 gold every 7 days/.test(text) && /Owed now50 gold/.test(text));
+  yes('B5 and the farm with its days (' + text + ')', /Your farmfarm.*?9 days/.test(text));
+  yes('B6 and the key Carol carries to the shop, from Bob', /The Shop keyThe ShopBob/.test(text));
+  yes('B7 with nobody let in tonight it says so, and offers no Stop', /May sleep herenobody else/.test(text) && !carol.button('Stop'));
 }
 
 // ------------------------------------------- C. tonight's guests, and Stop --
@@ -279,17 +219,16 @@ function send(p, text) {
   refs[BOB.a].worldOrCellDesc = HOME; refs[BOB.a].pos = [200, 100, 0];
   const said = send(CAROL, '/sleephere ' + BOB.a.toString(16));
   yes('C1 the look prompt\'s key lets Bob sleep at Honeyside: "' + said + '"', /Bob may sleep at Honeyside/.test(said));
-  const stops = carol.stops().filter(function (n) { return n.textContent === 'Stop'; });
   yes('C2 the property block\'s own redraw reaches the open page: Bob is under Honeyside with a Stop',
-      /May sleep here tonight/.test(carol.body.textContent) && /Bob/.test(carol.body.textContent) && stops.length === 1);
+      /May sleep hereBobStop/.test(carol.text()));
   carol.lines.length = 0;
-  if (stops.length) { stops[0].onclick({ stopPropagation: function () { } }); }
+  carol.press('Stop');
   yes('C3 Stop sends /sleephere stop with Bob\'s profile and the building (' + carol.lines.join(' | ') + ')',
       carol.lines.join('|') === '/sleephere stop ' + BOB.pid + ' ' + HOME);
   const answer = carol.lines.length ? send(CAROL, carol.lines[0]) : '';
   yes('C4 the server ends the night: "' + answer + '"', /Bob/.test(answer) && /Honeyside/.test(answer));
   yes('C5 and the page is drawn again without him',
-      /Nobody else may sleep here tonight/.test(carol.body.textContent) && carol.stops().length === 0);
+      /May sleep herenobody else/.test(carol.text()) && !carol.button('Stop'));
 }
 
 // ------------------------------------------------ D. nobody, and nothing --
@@ -298,8 +237,7 @@ function send(p, text) {
   const stored = refs[ALICE.a][C.PROPERTY];
   yes('D1 somebody who holds nothing and carries no key gets no rows from the server',
       !!stored && !!stored.panel && stored.panel.property === undefined);
-  yes('D2 and no Property in their K list (' + alice.navNames().join(', ') + ')',
-      alice.navNames().length > 0 && alice.navNames().indexOf('Property') === -1);
+  yes('D2 and no Claims tab', alice.tabs().length > 0 && alice.tabs().indexOf('skill-property') === -1);
   const handed = write(CAROL, false);
   yes('D3 a write that changes nothing on the page hands the browser nothing', handed === 0);
 }
@@ -311,27 +249,16 @@ function send(p, text) {
   write(ALICE, true);
   const rows = (refs[ALICE.a][C.PROPERTY].panel || {}).property || [];
   yes('F1 somebody who holds nothing but owes on a place they held gets a row for it (' + JSON.stringify(rows) + ')',
-      rows.length === 1 && rows[0].name === W.placeOf(HOME) && rows[0].mine === false && rows[0].owes === 40 &&
+      rows.length === 1 && rows[0].name === W.nameOf(HOME) && rows[0].mine === false && rows[0].owes === 40 &&
       rows[0].by === 'Carol' && !rows[0].keyed);
-  const row = alice.navRow('Property');
-  yes('F2 Property is in their K list, saying rent is owed (' + (row ? row.children[1].textContent : '') + ')',
-      !!row && row.children[1].textContent === 'rent owed');
-  if (row) { row.onclick(); }
-  yes('F3 and the page says what they owe, from when, and how it is paid (' + alice.body.textContent.slice(0, 400) + ')',
-      /Honeyside/.test(alice.body.textContent) && /rent owed/.test(alice.body.textContent) &&
-      /Held by Carol now\. You still owe 40 gold of rent on it from when you held it\./.test(alice.body.textContent) &&
-      /drop box pays it, or hand it to the steward of its hold\./.test(alice.body.textContent));
+  yes('F2 Claims is one of their tabs', alice.tabs().indexOf('skill-property') !== -1);
+  alice.open('skill-property');
+  yes('F3 and the page says what they owe and who holds it now (' + alice.text() + ')', /Rent you still owePlaceOwedHeld byHoneyside40 goldCarol/.test(alice.text()));
   delete W.arrears()[HOME];
 }
 
 // --------------------------------------------------------- E. the source --
 {
-  const strip = function (t) { return String(t || '').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' '); };
-  const reader = between(ui, '  function propertyRows() {', '\n  }\n') || '';
-  yes('E1 the page reads the rows from mine.property, where the server sends them',
-      /mine && mine\.property/.test(reader) && !/DATA/.test(reader));
-  yes('E2 and nothing in the page reads them out of its own table',
-      !/DATA\s*(?:&&\s*DATA)?\.property\b/.test(strip(ui)));
   const writer = between(gm, '  function writeState(', '\n  }\n') || '';
   yes('E3 writeState is where the server puts them, on the view', /view\.property = held;/.test(writer));
 }
