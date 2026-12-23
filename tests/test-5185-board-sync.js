@@ -62,6 +62,11 @@ yes('  named in the title only, too', st({}, [pr(1, { title: 'Faster (Refs #10)'
 yes('an open pull request that names another issue does not', st({}, [pr(1, { body: 'Refs #11' })]) === 'Todo');
 yes('a merged pull request with its test task makes it Merged, never Done while it is open (#6878)',
     st({}, [pr(1, { state: 'closed', merged: true, body: 'Refs #10\n\nTest task for #10: Forge works\nServer: Main\n\n1. Open it' })]) === 'Merged');
+const none = body => pr(1, { state: 'closed', merged: true, body: 'Refs #10\n\n' + body });
+yes('  one that says it needs no test task too, so finished work with its claim off is not Todo again',
+    st({}, [none('No test task for #10: nobody would notice this fix.')]) === 'Merged');
+yes('  but not when that line is in an HTML comment or a fenced block, or about another issue',
+    ['<!--\nNo test task for #10: x\n-->', '```\nNo test task for #10: x\n```', 'No test task for #11: x', 'More to come on #10: x'].every(b => st({}, [none(b)]) === 'Todo'));
 yes('  and once the main release closes it, Done', st({ state: 'closed' }, [pr(1, { state: 'closed', merged: true, body: 'Test task for #10: Forge works' })]) === 'Done');
 yes('  but not while another pull request naming it is open',
     st({}, [pr(1, { state: 'closed', merged: true, body: 'Test task for #10: Forge works' }), pr(2)]) === 'In Progress');

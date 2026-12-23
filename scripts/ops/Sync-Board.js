@@ -18,7 +18,8 @@
 // WHAT DECIDES THE STATUS, in this order:
 //   Done         the issue is closed, and only then
 //   Merged       a merged pull request of this repository carries its test
-//                task ("Test task for #N:"), so its fix is on main and the
+//                task ("Test task for #N:"), or says it needs none ("No test
+//                task for #N:"), so its fix is on main and the
 //                issue stays open until a main release closes it with that
 //                test task (docs/guide/the-board.md), unless another pull
 //                request naming it is open. Not Done: while the board's
@@ -107,7 +108,7 @@ function namedIn(text, repo, from) {
       if (where ? (repo && where.toLowerCase() === String(repo).toLowerCase()) : self) { out.add(Number(one.slice(at + 1))); }
     }
   }
-  if (self) { for (const n of tasksIn(t)) { out.add(n); } }
+  if (self) { for (const n of tasksIn(t)) { out.add(n); } for (const n of noTasksIn(t)) { out.add(n); } }
   return out;
 }
 
@@ -118,6 +119,20 @@ function tasksIn(text) {
   const re = /^\s*Test task for #(\d+)\s*:\s*\S/gim;
   let m;
   while ((m = re.exec(String(text || ''))) !== null) { out.add(Number(m[1])); }
+  return out;
+}
+
+// The issues a body says it finishes with no test task ("No test task for
+// #N: <why>"), outside HTML comments and fenced blocks, as done-on-merge.yml
+// reads it.
+function noTasksIn(text) {
+  const out = new Set();
+  let fenced = false;
+  for (const l of String(text || '').replace(/\r\n/g, '\n').replace(/<!--[\s\S]*?(-->|$)/g, '').split('\n')) {
+    if (/^\s*(```|~~~)/.test(l)) { fenced = !fenced; continue; }
+    const m = fenced ? null : /^\s*No test task for #(\d+)\s*:/i.exec(l);
+    if (m) { out.add(Number(m[1])); }
+  }
   return out;
 }
 
@@ -134,8 +149,8 @@ function statusFor(issue, pulls) {
   const name = p => (p.repo && issue.repo && p.repo.toLowerCase() !== issue.repo.toLowerCase() ? p.repo : '') + '#' + p.number;
   const open = naming.filter(p => p.state === 'open');
   if (open.length) { return { status: 'In Progress', why: 'pull request ' + open.map(name).join(', ') + ' names it and is open' }; }
-  const shipped = naming.filter(p => p.merged && (!p.repo || !issue.repo || p.repo.toLowerCase() === issue.repo.toLowerCase()) && tasksIn(p.body).has(n));
-  if (shipped.length) { return { status: 'Merged', why: 'pull request ' + name(shipped[0]) + ' merged with its test task, so it waits on a main Ship' }; }
+  const shipped = naming.filter(p => p.merged && (!p.repo || !issue.repo || p.repo.toLowerCase() === issue.repo.toLowerCase()) && (tasksIn(p.body).has(n) || noTasksIn(p.body).has(n)));
+  if (shipped.length) { return { status: 'Merged', why: 'pull request ' + name(shipped[0]) + ' merged and finishes it, so it waits on a main release' }; }
   const claim = (issue.labels || []).find(l => /^claimed:/i.test(l));
   if (claim) { return { status: 'In Progress', why: 'it carries ' + claim }; }
   return { status: 'Todo', why: 'no open pull request names it and nobody has claimed it' };
@@ -514,4 +529,4 @@ async function run(argv, env, fetchImpl, say) {
 if (require.main === module) {
   run(process.argv.slice(2), process.env).then((code) => { process.exitCode = code; }, e => { console.log('stopped: ' + (e && e.message || e)); process.exitCode = 1; });
 }
-module.exports = { namedIn, tasksIn, statusFor, orderFor, numberOf, typeFor, pullsOnTimeline, readBoard, syncIssue, copyOrder, run, client, STATUSES, FILED_ORDER };
+module.exports = { namedIn, tasksIn, noTasksIn, statusFor, orderFor, numberOf, typeFor, pullsOnTimeline, readBoard, syncIssue, copyOrder, run, client, STATUSES, FILED_ORDER };
