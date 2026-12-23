@@ -1050,6 +1050,8 @@ def main():
     door_edits.update(passage.get('disabled') or [])
     # The markers that hold the ash over Kolbjorn Barrow's entrance (#9740).
     door_edits.update(ref for refs in (lo_doc.get('kolbjornDig') or {}).values() for ref in refs)
+    # The Dawnstar Sanctuary's black door and the talking door in front of it (#9516).
+    door_edits.update(ref for refs in (lo_doc.get('dawnstarSanctuary') or {}).values() for ref in refs)
     # Elysium Estate's displays are switched off too since #8759.
     floor_off = (int((lo_doc.get('floorItems') or {}).get('off') or 0) + len((lo_doc.get('holdOnly') or {}).get('off') or [])
                  + len((lo_doc.get('elysiumEstate') or {}).get('displaysOff') or []))
