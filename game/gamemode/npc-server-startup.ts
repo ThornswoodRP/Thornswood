@@ -31,7 +31,9 @@ function carryKey(populationData) {
   let patrolSettings='';
   try{patrolSettings=fs.readFileSync(path.join((mp.getServerSettings()||{}).privDir||'private','thalmor-patrol-settings.json'),'utf8');}catch(error){if(error.code!=='ENOENT')throw error;}
   return require('crypto').createHash('sha256').update(text.slice(from,to)).update(text.slice(at,until))
-    .update(JSON.stringify(populationData)).update(patrolSettings).digest('hex');
+    .update(JSON.stringify(populationData)).update(patrolSettings)
+    // A changed health table reaches the enemies already standing (#8615).
+    .update(JSON.stringify(globalThis.__thornswoodDungeonLoot.TIER_ENEMIES)).digest('hex');
 }
 // Whether this load's NPC start failed, and why (#4777): '' until it does.
 globalThis.__thornswoodNpcStartFailed='';
@@ -129,6 +131,8 @@ try {
       seats:()=>globalThis.__thornswoodCarriages && globalThis.__thornswoodCarriages.DRIVER_SEATS,
       // #3296: what the previous load decided, and the key the next one checks.
       key,carry:carried ? populationCarry : null,log,
+      // #8615: the health that makes a dungeon's enemies take the tables' hits.
+      health:dungeonEnemyHealth(globalThis.__thornswoodDungeonLoot.TIER_ENEMIES),
       staffSettings:cfgNpc});
     current();
     // #8986, #9000, #9553. The engine swings a server NPC only by the attack

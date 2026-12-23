@@ -280,6 +280,8 @@ console.log('PASS held and searching NPCs carry on, and their searches start aga
     __filename: GAMEMODE, log: line => logs.push(line),
     mp: {getServerSettings: () => ({thornswoodServer:'dev', loadOrder:['Skyrim.esm']}), prepareNpcLoad() {}, setAttackTimings() {}},
     ATTACK_TIMINGS: {},
+    // #8615: the tier health table the dungeon loot block holds, loaded before this start.
+    __thornswoodDungeonLoot: {TIER_ENEMIES: {health: {}}}, dungeonEnemyHealth: table => ({made: table}),
     NPC_POPULATION_DATA: {plugins:['Skyrim.esm'], keep:[['1:Skyrim.esm','a:Skyrim.esm',0,0,0,0,'trader']]},
     createPrivateMerchantLedger: () => ({}),
     createNpcMerchantPurses: () => ({shutdown() {}}),

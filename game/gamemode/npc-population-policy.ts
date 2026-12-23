@@ -107,6 +107,46 @@ function createWorldNpcRulesStore(api,settings,fs,path,log) {
       catch(error){log('World NPC rules could not be saved: '+error);return false;}}
   };
 }
+/*
+  HOW MANY HITS AN ENEMY TAKES (#8615). Skyrim's leveled lists hold draugr of
+  50 to 710 health for one spot, so on the tier's multiplier alone the same
+  room was 4 swings or 57. Patrick took the designer's tables on 13 Dec 2026,
+  and on 22 Dec 2026 their steps for every other kind and for the bosses: an
+  enemy of a tier takes a set number of hits from an iron weapon. The table
+  health of enemies in game/data/dungeon-tiers.json holds the whole health
+  that makes it so, by kind and tier, and the engine gives it in place of the
+  record's and the tier's (mp.setNpcCombatStats). The kind is read from the
+  base's editor id by the same patterns the content build casts the tiers
+  with, and a kind with no row of its own takes the row other. A boss (row 11,
+  flag 4) takes the row boss, as does a kind lords matches. Only the dead and
+  the people of a quest keep the health they had.
+
+  dungeonEnemyHealth(enemies) checks the table and answers
+  of(row, editorId): the health, or null.
+*/
+function dungeonEnemyHealth(enemies) {
+  const table=enemies && enemies.health;
+  const kinds=Object.keys(enemies && enemies.kinds || {}).map(kind=>[kind,new RegExp(enemies.kinds[kind],'i')]);
+  if(!table || !kinds.length || typeof enemies.people!=='string' || !table.other || !table.boss || typeof table.lords!=='string')
+    throw new Error('dungeon-tiers.json needs people, kinds and health with lords, other and boss in enemies');
+  const people=new RegExp(enemies.people,'i'),lords=new RegExp(table.lords,'i');
+  const rows=Object.keys(table).filter(name=>name!=='about' && name!=='lords');
+  for(const kind of rows) {
+    if(kind!=='other' && kind!=='boss' && !kinds.some(([name])=>name===kind))
+      throw new Error('dungeon-tiers.json gives health to '+kind+', which is not one of its kinds');
+    if(Object.keys(table[kind]).sort().join()!=='1,2,3,4,5')
+      throw new Error('dungeon-tiers.json must give '+kind+' a health for tiers 1 to 5 and no other');
+    for(const tier of Object.keys(table[kind]))
+      if(!Number.isFinite(table[kind][tier]) || table[kind][tier]<1 || table[kind][tier]>100000)
+        throw new Error('dungeon-tiers.json gives '+kind+' a health for tier '+tier+' that is not 1 to 100000');
+  }
+  return {of(row,editorId) {
+    if(row[6]!=='enemy' || !row[8] || !editorId || people.test(editorId)) return null;
+    const found=kinds.find(([,pattern])=>pattern.test(editorId));
+    const kind=(row[11] & 4) || !found && lords.test(editorId) ? 'boss' : found && rows.includes(found[0]) ? found[0] : 'other';
+    return table[kind][row[8]];
+  }};
+}
 // How far a stray waiting to be tamed wanders from its den (#8109).
 const PET_LEASH=384;
 function createNpcPopulation(api,data,plugins,merchants,options) {
@@ -450,12 +490,24 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     if(rule.patrol) patrolSlots.set(rule.patrol,id);
     return policy;
   }
+  const editorIds=new Map();
+  function editorIdOf(base,call) {
+    if(!editorIds.has(base)) {
+      const found=call('lookupEspmRecordById',base);
+      editorIds.set(base,found && found.record && found.record.editorId || '');
+    }
+    return editorIds.get(base);
+  }
   function afterOwnership(id,owner) {
     return whileCurrent(owner,undefined,(call,current)=>{
       if(!committed || closed) return;
       const entry=configured.get(id);
       if(entry && !kindOf(entry.rule) && api.setNpcDifficultyTier &&
           !(entry.rule.commanded&&call('get',id,'private.thornswoodDungeonActor')))call('setNpcDifficultyTier',id,entry.rule.row[8]||0);
+      if(entry && !kindOf(entry.rule) && options && options.health && !entry.rule.commanded && !entry.rule.patrol) {
+        const own=entry.rule.row[8] ? options.health.of(entry.rule.row,editorIdOf(entry.rule.base,call)) : null;
+        call('setNpcCombatStats',id,own===null ? null : JSON.stringify({health:own}));
+      }
       if(entry && kindOf(entry.rule))applyWorldRules(id,entry.rule,call);
       if(closed) return;
       if(entry && merchants) merchants.prepare(id,current);

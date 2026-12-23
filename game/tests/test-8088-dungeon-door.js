@@ -75,7 +75,9 @@ const MINE_PLACE = {
 };
 const MINE_ENEMIES = {
   bases: { skeever: { word: 'skeevers' }, spider: { word: 'frostbite spiders' }, bandit: { word: 'bandits' } },
-  endChestLock: { 2: 1, 3: 25, 4: 50, 5: 75 }
+  endChestLock: { 2: 1, 3: 25, 4: 50, 5: 75 },
+  // #8615: the health that sets how many hits each kind takes, as the server ships it.
+  health: JSON.parse(read('game/data/dungeon-tiers.json')).enemies.health
 };
 // #8107: a crypt whose one tier is 4, which needs 3 or more of a party going in together.
 const CRYPT = 'F1:Skyrim.esm';
@@ -190,8 +192,8 @@ if (block) {
   yes('A4 E on the door into a tiered place from outside is held back and asks', asked === 'asked' && v.open === true);
   yes('A5 the panel names the place and its tier, out of five',
       v.name === 'Bleak Falls Temple' && v.tier === 2 && v.tierWord === 'Tier 2' && v.of === 5);
-  yes('A6 it says what tier 2 means for its enemies, as the engine has it (health 1.25, damage 1.1)',
-      v.enemies === 'Its enemies have a quarter more health and hit a tenth harder.');
+  yes('A6 it says how many hits tier 2\'s enemies and a boss take, from the health table, and how hard they hit',
+      v.enemies === 'Its enemies take 1 to 4 hits from an iron sword, a boss about 20, and hit a tenth harder.', v.enemies);
   yes('A7 and for its chests, from the dungeon loot table\'s gold and rest',
       v.chests === 'Its chests hold 3 to 6 gold and supplies, the end chest 10 to 20 gold and a piece of low quality gear, and each fills again 45 minutes after it is opened.');
   yes('A8 it counts everybody inside the whole place, the room past the first too, without names',
@@ -337,7 +339,8 @@ if (block) {
   yes('F1 E on a way in of the tier table asks, and names the place as the table does',
       asked === 'asked' && v.open === true && v.name === 'Redbelly Mine');
   yes('F2 it offers every tier the place has, the lowest first, and the lowest is picked',
-      offered.join() === '1,2,3' && v.tier === 1 && v.enemies === api.ENEMIES[1]);
+      offered.join() === '1,2,3' && v.tier === 1 &&
+      v.enemies === 'Its enemies take 1 hit from an iron sword, and hit as hard as Skyrim has them.');
   yes('F3 the lowest tier counts who is inside its own rooms, the original', v.people === 0);
   const picked = function (t) {
     api.command(['/dungeon', 'tier', String(t)], ME, 100, function () { });
@@ -347,7 +350,7 @@ if (block) {
   yes('F2b the lowest tier says who stands in it', v.foes === 'Skeevers stand here.');
   const t3 = picked(3);
   yes('F4 picking tier 3 shows its words and who is inside its copy',
-      t3.tier === 3 && t3.enemies === api.ENEMIES[3] && /5 to 10 gold and supplies, the end chest 20 to 40 gold/.test(t3.chests) && t3.people === 1);
+      t3.tier === 3 && t3.enemies === 'Its enemies take 1 to 5 hits from an iron sword, and hit a fifth harder.' && /5 to 10 gold and supplies, the end chest 20 to 40 gold/.test(t3.chests) && t3.people === 1);
   yes('F2c tier 3 says who stands in it, and no boss', t3.foes === 'Frostbite spiders, skeevers and bandits stand here.');
   const t2 = picked(2);
   yes('F2d tier 2 says who stands in it, who guards its end chest and that chest\'s lock',
@@ -555,7 +558,7 @@ if (block) {
 // ===================================================================== D. the panel
 {
   const view = { open: true, name: 'Bleak Falls Temple', tier: 2, tierWord: 'Tier 2', of: 5,
-    enemies: 'Its enemies have a quarter more health and hit a tenth harder.',
+    enemies: 'Its enemies take 1 to 4 hits from an iron sword, a boss about 20, and hit a tenth harder.',
     foes: 'Draugr and skeletons stand here. A draugr lord guards the end chest.',
     chests: 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.',
     inside: '2 other people are inside now, 1 of them from your party.', people: 2, party: 1, note: '', at: 1 };
@@ -571,7 +574,7 @@ if (block) {
   const all = root ? root.innerHTML : '';
   yes('D3 it says the place, that it is active, and its tier', /Bleak Falls Temple/.test(all) && /This place is active/.test(all) && /Tier 2/.test(all));
   yes('D4 it says who stands there, what the tier means and who is inside',
-      /Draugr and skeletons stand here\. A draugr lord guards the end chest\./.test(all) && /a quarter more health/.test(all) && /12 to 35 gold/.test(all) &&
+      /Draugr and skeletons stand here\. A draugr lord guards the end chest\./.test(all) && /take 1 to 4 hits from an iron sword/.test(all) && /12 to 35 gold/.test(all) &&
       /2 other people are inside now, 1 of them from your party\./.test(all));
   yes('D5 two tier marks of five are lit', (all.match(/class="pip on"/g) || []).length === 2 && (all.match(/class="pip( on)?"/g) || []).length === 5);
   const enter = p.doc.querySelector('[data-do="enter"]');

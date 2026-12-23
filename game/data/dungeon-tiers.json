@@ -132,6 +132,15 @@
         "magic": "1e7c9:Skyrim.esm"
       }
     },
+    "health": {
+      "about": "The whole health of an enemy, by kind and tier (#8615), so it takes a set number of hits. It takes the place of the record's health and the tier's multiplier. One landed blow on an enemy with no armour takes about 4 from a woodcutting axe or a pickaxe, 5.6 from an iron sword, 6.5 from an iron war axe, 7.3 from an iron mace and 3 from fists, by somebody with no weapon perk at the server's difficulty. The designer's tables (Patrick's answer A on q-dungeon-03-hits-to-kill, 13 Dec 2026): skeletons 1 hit from anything; draugr 2 to 4 hits at tier 2, 3 to 5 at tier 3, 4 to 6 at tier 4; bandits 4 to 6 at tier 3, 5 to 8 at tier 4. Patrick, 22 Dec 2026, A on q-8615-other-enemies: every kind the tables do not name goes by the same steps, so skeevers fall in 1 hit, every other kind (other) goes by the draugr's numbers with 1 to 3 hits at tier 1, and bandits stand one step above at every tier. Tier 5 takes the same step again: 5 to 8, bandits 6 to 10. The same day, B on q-8615-boss-hits: a boss (boss) takes 20 iron sword hits at tier 2, 30 at tier 3, 40 at tier 4 and 50 at tier 5; tier 1 goes by the same step, 10. lords matches the kinds that stand as a boss where Skyrim does not mark one.",
+      "lords": "giant|centurion|dragonpriest",
+      "skeleton": { "1": 2, "2": 2, "3": 2, "4": 2, "5": 2 },
+      "skeever": { "1": 2, "2": 2, "3": 2, "4": 2, "5": 2 },
+      "other": { "1": 10, "2": 15, "3": 18, "4": 23, "5": 30 },
+      "bandit": { "1": 15, "2": 18, "3": 23, "4": 30, "5": 38 },
+      "boss": { "1": 56, "2": 112, "3": 169, "4": 225, "5": 282 }
+    },
     "endChestLock": {
       "about": "The lock on the end chest of each tier (Patrick's answer A on q-dungeon-04-lock, 13 Dec 2026: \"a lockpick for the final chest\" from tier 2): Skyrim's lock levels, Novice 1, Apprentice 25, Adept 50, Expert 75. Tier 1 is 0, no lock: the template's tier 1 wins by opening the final chest, so a lock Skyrim puts on it comes off.",
       "1": 0,

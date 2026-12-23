@@ -173,7 +173,7 @@ function doorWorld(pid) {
     BUILDING_NAME: { [OPEN_ROOM]: 'Volkihar Ruins', [DONE_ROOM]: "Dustman's Cairn" } };
   box.globalThis = box;
   box.__thornswoodDungeonLoot = { tierOf: d => ({ [OPEN_ROOM.toLowerCase()]: 5, [DONE_ROOM.toLowerCase()]: 5 })[d] || 0,
-    TIER_PLACES: [], GOLD_SPAN: { 5: [100, 250] }, RETURN_MIN: { 5: 120 } };
+    TIER_ENEMIES: JSON.parse(read('game/data/dungeon-tiers.json')).enemies, TIER_PLACES: [], GOLD_SPAN: { 5: [100, 250] }, RETURN_MIN: { 5: 120 } };
   const find = r => Object.keys(stand).find(k => k.toLowerCase() === String(r).toLowerCase());
   box.__thornswoodLegends = {
     placeOfRoom: r => (find(r) ? stand[find(r)][0] : ''),

@@ -93,7 +93,8 @@
     What a tier does to the enemies there, from the fork's
     MpActor::GetNpcHealthMultiplier and GetNpcDamageMultiplier (health
     1, 1.25, 1.5, 2, 2.5; damage 1, 1.1, 1.2, 1.35, 1.5 for tiers 1 to 5),
-    in words. Tier 5 is the Legend tier (#8102).
+    in words. Tier 5 is the Legend tier (#8102). Said of a built dungeon; the
+    enemies Skyrim placed go by hits instead (hitsLine).
   */
   var ENEMIES = {
     1: 'Its enemies have the health and hits Skyrim gives them.',
@@ -311,6 +312,26 @@
     return out.join(' ');
   }
 
+  /*
+    HOW MANY HITS THEY TAKE (#8615): from the table health of enemies in
+    game/data/dungeon-tiers.json, which sets each enemy's whole health
+    (dungeonEnemyHealth in npc-population-policy.ts), counted in blows of an
+    iron sword: 7 damage at One-Handed 15 on the server's difficulty. A table
+    place says it of the kinds its tier holds, any other of every kind.
+  */
+  var SWORD_BLOW = 7 * (1 + 15 * 0.5 / 100) * 0.75;
+  var HARDER = { 1: 'as hard as Skyrim has them', 2: 'a tenth harder', 3: 'a fifth harder', 4: 'about a third harder', 5: 'half again as hard' };
+  function hitsLine(place, tier) {
+    var l = loot();
+    var health = l.TIER_ENEMIES.health;
+    var kinds = place && (place.enemies || {})[tier] || ['other', 'bandit', 'skeleton', 'skeever'];
+    var hits = kinds.map(function (kind) { return Math.ceil((health[kind] || health.other)[tier] / SWORD_BLOW); });
+    var least = Math.min.apply(null, hits), most = Math.max.apply(null, hits);
+    var boss = !place || (place.bosses || {})[tier] ? ', a boss about ' + Math.ceil(health.boss[tier] / SWORD_BLOW) : '';
+    return 'Its enemies take ' + (least === most ? '' : least + ' to ') + most + (most === 1 ? ' hit' : ' hits') +
+      ' from an iron sword' + boss + ', and hit ' + HARDER[tier] + '.';
+  }
+
   function insideLine(who) {
     if (!who.people) return 'Nobody else is inside now.';
     return who.people === 1 ? '1 other person is inside now.' : who.people + ' other people are inside now.';
@@ -504,7 +525,7 @@
     var limit = choices.indexOf(1)>=0 && l && typeof l.runsRemaining === 'function' ? l.runsRemaining(actorId, cell) : null;
     var out = {
       open: true, name: found ? String(found.place.name) : placeName(building), tier: tier, offered:(member?choices.filter(function(t){return t===tier;}):choices).map(function(t){return {tier:t,gold:l&&l.GOLD_SPAN&&l.GOLD_SPAN[t],locked:t===1&&l&&l.canEnterManaged&&engine&&!l.canEnterManaged(actorId,cell,engine.runId)||coolingDown(engine,t)};}), tierWord: TIER_WORD[tier], of: TOP_TIER,
-      enemies: ENEMIES[tier], foes: found && !engine ? foesLine(found.place, tier) : '', chests: chestLine(tier), inside: insideLine(who),
+      enemies: engine ? ENEMIES[tier] : hitsLine(found && found.place, tier), foes: found && !engine ? foesLine(found.place, tier) : '', chests: chestLine(tier), inside: insideLine(who),
       people: who.people, party: who.party, runs: runs || '', runsLeft: limit, note: note || runs || '',
       group: groupLine(tier, ask ? partyHere(actorId, ask.door) : 1),
       partyCount: rule ? others.length : 0, readyCount: readyCount, ready: !!(ask && ask.ready),

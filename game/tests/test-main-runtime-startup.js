@@ -24,6 +24,8 @@ for (const channel of ['main', 'dev', undefined]) {
       // #8986: the attack timing table, handed to the engine before the runtime starts.
       setAttackTimings: text => { timings.push([text, runtime]); } },
     ATTACK_TIMINGS: { 'actors\\frostbitespider\\frostbitespiderproject.hkx': { attackStart_Bite1: { any: { length: 1.1667, hits: [0.6333], speed: 'clip' } } } },
+    // #8615: the tier health table the dungeon loot block holds, loaded before this start.
+    __thornswoodDungeonLoot: {TIER_ENEMIES: {health: {}}}, dungeonEnemyHealth: table => ({made: table}),
     NPC_POPULATION_DATA: { plugins: ['Skyrim.esm'], keep: [['1:Skyrim.esm','a:Skyrim.esm',0,0,0,0,'trader']] },
     createPrivateMerchantLedger: (fs, path, cfg) => { ledgerChannels.push(cfg.privDir); return {}; },
     createNpcMerchantPurses: () => ({ shutdown() {} }),
@@ -31,6 +33,8 @@ for (const channel of ['main', 'dev', undefined]) {
       population++;assert.equal(options.suspended,true);
       // #2623: the run a temporary spawn belongs to, and how a leftover one is removed.
       assert.equal(options.run,'test-run');assert.equal(typeof options.discard,'function');
+      // #8615: the enemies' health is made from the dungeon loot block's own table.
+      assert.deepEqual(JSON.parse(JSON.stringify(options.health)),{made:{health:{}}});
       return {commit(){commits++;},stop(){}};
     },
     startSharedNpcServerRuntime: (api,timers,now,report,population,options) => {

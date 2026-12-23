@@ -250,7 +250,7 @@ function doorWorld() {
   box.globalThis = box;
   box.__thornswoodDungeonLoot = {
     tierOf: d => ({ [OPEN_ROOM.toLowerCase()]: 5, [WAIT_ROOM.toLowerCase()]: 5, [DONE_ROOM.toLowerCase()]: 5 })[d] || 0,
-    TIER_PLACES: [], GOLD_SPAN: { 5: [100, 250] }, RETURN_MIN: { 5: 120 }
+    TIER_ENEMIES: JSON.parse(read('game/data/dungeon-tiers.json')).enemies, TIER_PLACES: [], GOLD_SPAN: { 5: [100, 250] }, RETURN_MIN: { 5: 120 }
   };
   box.__thornswoodLegends = {
     placeOfRoom: r => (Object.keys(stand).find(k => k.toLowerCase() === String(r).toLowerCase()) ? stand[Object.keys(stand).find(k => k.toLowerCase() === String(r).toLowerCase())][0] : ''),
@@ -284,7 +284,7 @@ let sealedView = null;
   W.api.pressed(ME, 0xd1, 'd1:Skyrim.esm');
   const o = W.view();
   yes('B: an open Legend is as before', !o.status && o.canEnter !== false &&
-    o.enemies === 'Its enemies have two and a half times the health and hit half again as hard.');
+    o.enemies === 'Its enemies take 1 to 7 hits from an iron sword, a boss about 50, and hit half again as hard.');
   W.api.command(['/dungeon', 'enter'], ME, 100, () => { });
   yes('B: and its Enter goes in', W.calls.length === 2 && W.calls[1].self.desc === 'd1:Skyrim.esm');
 }
