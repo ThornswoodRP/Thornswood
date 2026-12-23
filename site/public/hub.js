@@ -172,10 +172,11 @@ function dayOf(ms) {
   return t.getDate() + ' ' + MONTHS[t.getMonth()] +
     (t.getFullYear() === new Date().getFullYear() ? '' : ' ' + t.getFullYear());
 }
-/* 16 Dec 21:20, on this machine's own clock. */
+/* 16 Dec, 9:20 PM, on this machine's own clock. */
 function when(ms) {
   var t = new Date(Number(ms));
-  return dayOf(ms) && dayOf(ms) + ' ' + two(t.getHours()) + ':' + two(t.getMinutes());
+  var h = t.getHours();
+  return dayOf(ms) && dayOf(ms) + ', ' + (h % 12 || 12) + ':' + two(t.getMinutes()) + (h < 12 ? ' AM' : ' PM');
 }
 /* 16 Dec 21:20 UTC, for what is read beside a log, whose stamps are UTC. */
 function whenUtc(ms) {
@@ -685,12 +686,12 @@ function linkedRow(u, rec) {
   var notes = (rec.notes || {})[id] || [];
   var open = !!LKFIND.open[id];
   return '<tr>' +
-    cell('Name', '<b>' + esc(name) + '</b>' + linkedPills(u, rec) +
+    cell('Name', '<b>' + esc(name) + '</b>' + (id && id !== name ? ' <span class="faint">' + esc(id) + '</span>' : '') + linkedPills(u, rec) +
       (notes.length ? '<div class="dim">' + esc(notes[0].text || '') + '</div>' : '')) +
     cell('Roles', esc((u.roles || []).join(', '))) +
     cell('Characters', (u.profiles || []).map(function (p) { return esc(charName(p, rec) || 'profile ' + p); }).join(', ')) +
     cell('First linked', esc(dayOf(u.first))) +
-    cell('Last played', esc(lately(u.played))) +
+    cell('Last played', esc(when(u.played) || 'never')) +
     cell('', '<div class="acts">' + actButton('note', 'Note', id, '', name) +
       (b && b.active ? actButton('unban', 'Unban', id, '', name) : actButton('ban', 'Ban', id, '', name, true)) +
       '<button class="btn small" data-open="' + esc(id) + '" aria-expanded="' + open + '" aria-label="Details: ' + esc(name) + '">Details</button></div>') +
@@ -1499,7 +1500,7 @@ function econShown(kind, key, names) {
 function drawEconomy() {
   el('page').innerHTML = head() + '<div class="row">' +
     picker('esrv', 'Server', SERVERS, EFIND.srv) +
-    picker('espan', 'Days', [['7', '7 days'], ['30', '30 days'], ['90', '90 days']], EFIND.span) +
+    picker('espan', 'Days', [['1', 'Today'], ['7', '7 days'], ['30', '30 days'], ['90', '90 days']], EFIND.span) +
     finder('efind', 'Find a hold or a good', EFIND.q) +
     '<span class="dim" id="ecount"></span><span class="grow"></span>' +
     '<button class="btn" type="button" id="eexport">Export CSV</button></div><div id="econlist"></div>';
@@ -1513,7 +1514,8 @@ function drawEconomy() {
 function fillEconomy() {
   var v = econView();
   el('eexport').disabled = !v;
-  el('ecount').textContent = v && v.srv.at ? 'Updated ' + ago(v.srv.at) : '';
+  el('ecount').textContent = (v ? v.days.length + (v.days.length === 1 ? ' day' : ' days') + ' with counts' : '') +
+    (v && v.srv.at ? ' · Updated ' + ago(v.srv.at) : '');
   if (!ECON) { paint('econlist', none('Loading')); return; }
   if (ECON.failed) { paint('econlist', '<p class="bad">The counts could not be read: ' + esc(ECON.failed) + '.</p>'); return; }
   if (!v || !Object.keys(v.srv.days || {}).length) { paint('econlist', none('Nothing counted on ' + (EFIND.srv === 'dev' ? 'Dev' : 'Main'))); return; }
@@ -1543,7 +1545,7 @@ function fillEconomy() {
 function econHold(h) {
   var v = econView();
   if (!v) return;
-  popup(econHoldName(h) + ' · ' + (EFIND.srv === 'dev' ? 'Dev' : 'Main') + ', ' + EFIND.span + ' days', '<div class="goods">' + ECON_KINDS.map(function (k) {
+  popup(econHoldName(h) + ' · ' + (EFIND.srv === 'dev' ? 'Dev' : 'Main') + ', ' + (EFIND.span === '1' ? 'today' : EFIND.span + ' days'), '<div class="goods">' + ECON_KINDS.map(function (k) {
     var items = v.sum[h][k[0]] || {};
     var keys = Object.keys(items).sort(function (a, b) { return items[b] - items[a] || String(a).localeCompare(String(b)); });
     var what = k[0] === 'hauled' ? 'To' : k[0] === 'hauledIn' ? 'From' : 'Item';
@@ -1784,7 +1786,7 @@ function liveParts() {
       return '<tr>' + cell('Character', profileOf(p) +
           (p.silenced ? ' <span class="pill report">silenced ' + esc(p.silenced) + ' min</span>' : '') +
           (p.frozen ? ' <span class="pill idea">frozen</span>' : '')) +
-        cell('Account', esc(p.accountName || p.account || '')) +
+        cell('Account', esc(p.accountName || '') + (p.account ? ' <span class="faint">' + esc(p.account) + '</span>' : '')) +
         cell('Where', esc(p.place || p.cell || '')) +
         cell('Health', p.health === null || p.health === undefined ? '' : esc(p.health) + '%', 'n') +
         cell('On for', p.sessionMinutes == null ? '' : esc(forMins(p.sessionMinutes)), 'n') +

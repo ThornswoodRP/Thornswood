@@ -562,6 +562,13 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
       previewUrls = [];
     }
 
+    // A file's size, to one place under ten.
+    function fmtSize(n) {
+      if (n < 1024) return n + ' B';
+      var big = n >= 1024 * 1024, v = n / (big ? 1024 * 1024 : 1024);
+      return (v < 10 ? v.toFixed(1) : Math.round(v)) + (big ? ' MB' : ' KB');
+    }
+
     function showPicked() {
       if (!nameEl) return;
       if (!picked.length) nameEl.textContent = 'No file chosen';
@@ -593,6 +600,9 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
         var nm = document.createElement('span');
         nm.textContent = file.name || 'picture';
         thumb.appendChild(nm);
+        var size = document.createElement('small');
+        size.textContent = fmtSize(file.size);
+        thumb.appendChild(size);
 
         /* What the picture shows (#4575): required, one box for each
            picture, since it is that picture's alt text once staff put it
@@ -1011,22 +1021,37 @@ function pickLoreLine(lore, pick) {
 }
 // ==== end thornswood lore pick ====
 
-/* The chips under the painting: whether Main is up, how many are in it, and
-   when it is full how many wait for a seat (#481), from /api/public. */
+/* The chips under the painting, from /api/public: whether Main is up, and how
+   many are in it out of every seat, the staff seats too (Patrick, 12 Oct: "of
+   30"). Full comes before every seat is taken, since the last ones are kept
+   for the staff roles, so it says how many those are and how many wait
+   (#481). With nobody in, Patrick's own line says how to get in (#884). */
 function paintStatus(d) {
   var dot = document.getElementById('dot'), t = document.getElementById('livetext');
   var n = document.getElementById('figOnline'), full = document.getElementById('figFull');
+  var empty = document.getElementById('figEmpty');
   if (!dot || !t) return;
-  var s = d.status || {};
+  var s = d.status || {}, on = s.online || 0, max = s.max > 0 ? s.max : 0;
   dot.className = s.up ? 'dot on' : 'dot';
   t.textContent = s.up ? 'Main online' : 'Main offline';
   if (n) {
-    n.textContent = String(s.online || 0);
-    document.getElementById('figOnlineWrap').hidden = !s.up;
+    n.textContent = max >= on && max ? on + ' of ' + max : String(on);
+    document.getElementById('figOnlineWrap').hidden = !s.up || !on;
   }
   if (full) {
-    full.hidden = !(s.up && (s.full === true || (s.max > 0 && s.online >= s.max)));
-    full.textContent = 'Full' + (s.line > 0 ? ', ' + s.line + ' waiting' : '');
+    full.hidden = !(s.up && (s.full === true || (max && on >= max)));
+    full.textContent = 'Full' + (max > on ? ', ' + (max - on) + (max - on === 1 ? ' seat' : ' seats') + ' kept for staff' : '') +
+      (s.line > 0 ? ', ' + s.line + ' waiting' : '');
+  }
+  if (empty) {
+    empty.hidden = !s.up || on > 0;
+    // The one switch (#428), the same wording /join has under it. Built from
+    // nodes, not markup.
+    empty.textContent = 'The world is open, ';
+    var apply = document.createElement('a');
+    apply.href = '/join';
+    apply.textContent = d.open === true ? 'come into the Discord and play!' : 'apply to be an alpha playtester in the Discord!';
+    empty.appendChild(apply);
   }
 }
 
@@ -1036,7 +1061,7 @@ function statusUnknown() {
   var t = document.getElementById('livetext'), dot = document.getElementById('dot');
   if (t) t.textContent = 'Main: no answer';
   if (dot) dot.className = 'dot';
-  ['figOnlineWrap', 'figFull'].forEach(function (id) {
+  ['figOnlineWrap', 'figFull', 'figEmpty'].forEach(function (id) {
     var chip = document.getElementById(id);
     if (chip) chip.hidden = true;
   });
