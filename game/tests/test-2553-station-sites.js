@@ -27,7 +27,8 @@
        is not a master of the content plugin (#6893), or one a mod before
        it changes (#4673); a soul gem bench for
        each of the nine hold capitals, indoors (#4673); and the Forsworn's
-       hagraven altar in Druadach Redoubt Cave (#8583); and an alchemy lab's
+       hagraven altar in Druadach Redoubt Cave (#8583); a writing desk at a
+       College hall's study desk, where Skyrim sets its chair (#4672); and an alchemy lab's
        back against a wall (#9501)
     C  no two stations stand on top of each other
     B  the table was built against the collection's own bytes, and leaves
@@ -56,7 +57,12 @@ const BASES = {
   well: '18030:Thornswood-Content.esp', river: '18031:Thornswood-Content.esp',
   study: '18032:Thornswood-Content.esp', cook: '1010b3:Skyrim.esm',
   gem: '30001:Thornswood-Content.esp', altar: '18033:Thornswood-Content.esp',
+  write: '24001:Thornswood-Content.esp',
 };
+// #4672: a writing desk stands where Skyrim sets its chair at a study desk, 9
+// units left of the desk's origin and 89 in front of it (Build-StationSites.py,
+// KINDS write 'at'), and nowhere else: it has no search reach.
+const WRITE_AT = Math.hypot(9, 89);
 // #4673: the soul gem benches' rooms, a court wizard's in seven holds, Falion's
 // house in Morthal and the College's hall in Winterhold.
 const GEM_ROOMS = ['Whiterun', 'Solitude', 'Windhelm', 'Riften', 'Markarth', 'Falkreath', 'Dawnstar', 'Morthal', 'Winterhold'];
@@ -114,7 +120,7 @@ yes('T5 and what was measured there: the ground within the kind\'s flat, the sta
       const k = table.kinds[s.kind];
       return Array.isArray(s.groundUnder) && s.groundUnder[1] - s.groundUnder[0] <= k.flat + 0.2 &&
         Math.abs(s.pos[2] - s.groundUnder[0]) < 0.2 && (!s.nearest || s.nearest.units >= 30) &&
-        s.fromAnchor <= ((s.widen && s.widen.reach) || k.reach) + 1;
+        s.fromAnchor <= (s.kind === 'write' ? WRITE_AT : ((s.widen && s.widen.reach) || k.reach)) + 1;
     }));
 yes('T6 and why the copy of its cell, and of an exterior\'s worldspace, changes nothing in the game',
     names.every((n) => {
@@ -191,6 +197,9 @@ const close = [];
 for (let i = 0; i < names.length; i++) {
   for (let j = i + 1; j < names.length; j++) {
     const a = sites[names[i]], b = sites[names[j]];
+    // A writing desk stands at its hall's study desk on purpose (#4672).
+    const atItsDesk = (w, d) => w.kind === 'write' && d.kind === 'study' && w.anchor === d.ref;
+    if (atItsDesk(a, b) || atItsDesk(b, a)) { continue; }
     if (a.space === b.space && Math.hypot(a.pos[0] - b.pos[0], a.pos[1] - b.pos[1]) < 300) { close.push(names[i] + ' and ' + names[j]); }
   }
 }

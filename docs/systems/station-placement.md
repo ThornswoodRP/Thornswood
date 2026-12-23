@@ -16,7 +16,7 @@ The rulebook says what each station is for and who works it, and names no town. 
 - **Salt quarry** ([miner.md](classes/miner.md)): salt comes from the sea. One on the shore of each hold capital on the Sea of Ghosts (Solitude, Windhelm, Dawnstar, Winterhold), beside the boat drawn up nearest the town, within 12,000 units. The quarry is an ore vein, so it is set into rock the way Skyrim's veins are (Patrick, 17 Oct, B on #2553): only the place the miner stands needs clear, dry, flat navmesh, no more than 240 units above the sea. The vein may run into rocks, cliffs and plants, but nothing else, and every part of it lies on ground no more than 16 units under it and above the water, or inside a rock or cliff, so it never hangs over a drop or the sea.
 - **Beehive** ([farmer.md](classes/farmer.md)): a placed hive is a farmer verb. One at each of Skyrim's own named farms (a location Skyrim marks as a farm) with at least 5 crop plots of the farmer's table within 2,400 units, the farm claim's circle, of the farm's point: its map marker, or the farmhouse's outside door where that marker is inside the house. It stands beside the crop plot nearest that point.
 - **Alchemy lab** ([physicker.md](professions/alchemist/physicker.md), [injury.md](injury.md)): the poultice and the remedy are made only at Thornswood's lab. One in the apothecary of each of the nine hold capitals, beside Skyrim's own lab there; Winterhold has no apothecary in town, so the College's Hall of Countenance; Windhelm's Palace of the Kings is tried after the White Phial.
-- **Soul gem bench** ([wardweaver.md](professions/enchanter/wardweaver.md)): the Wardweaver makes soul gems, a size up by rank, at the arcane enchanter (Patrick, 26 Oct, A on #3132; #4673), and Skyrim's arcane enchanter opens the enchanting menu, which lists no recipe. So the plugin stands a create-object bench wearing the arcane enchanter beside the court wizard's own arcane enchanter in each of the nine hold capitals: the Jarl's hall in seven, Falion's house in Morthal, whose Jarl keeps no wizard at court, and the College's Hall of Countenance in Winterhold, the nearest clear spot within 900 units, in the same room. The nine enchanters were read out of Skyrim.esm on 7 Dec 2026, and the five that have room beside them were measured on 22 Dec 2026.
+- **Soul gem bench** ([wardweaver.md](professions/enchanter/wardweaver.md)): the Wardweaver makes soul gems, a size up by rank, at the arcane enchanter (Patrick, 26 Oct, A on #3132; #4673), and Skyrim's arcane enchanter opens the enchanting menu, which lists no recipe. So the plugin stands a create-object bench wearing the arcane enchanter beside the court wizard's own arcane enchanter in each of the nine hold capitals: the Jarl's hall in seven, Falion's house in Morthal, whose Jarl keeps no wizard at court, and the College's Hall of Countenance in Winterhold, the nearest clear spot within 900 units, in the same room. The nine enchanters were read out of Skyrim.esm on 7 Dec 2026; the five that have room beside them were measured on 22 Dec 2026, and Morthal's and Windhelm's on 23 Dec. Embers XD.esp changes Wuunferth's quarters in Windhelm before the content plugin, so the plugin cannot place there without undoing that edit, and the server stands that bench once at startup instead, the way it stands North Keep's cooking pot.
 - **Well bucket** ([drink.md](drink.md)): water is drawn at a well by activating it (Patrick, 12 Oct, #1382), and every placed well in the load order is a static, which the game never lets anybody activate. So one bucket beside each of the 30 placed wells in `game/data/wells.json`, the nearest clear spot within 400 units of the well. Activating it fills an empty bottle with well water. A well in a cell that no master of the content plugin carries (the two in the sewers) is left out, since the plugin can only place into its masters' cells.
 - **Water bucket** ([drink.md](drink.md)): drawing spots at rivers and lakes (Patrick, 12 Oct, #1382). One for each of the nine towns with a forge, on the river nearest it, or for Riften on Lake Honrich: the nearest clear spot to the forge within 3,000 units whose cell's water `game/data/waters.json` classes as a river (for Riften, the deep water of the lake), at its edge: ground no lower than the water and no more than 120 units above it, with navmesh under the water within 160 units, so the water is there to reach. Lake water is worth what river water is (Patrick, 20 Oct), so one bucket serves both, and the water drawn there must be boiled.
 - **Cooking pot** ([cook.md](professions/cook.md)): a keeper hires a cook to work at the inn's own cooking station (#6893). Of the 33 rooms the game counts as inns (a location carrying LocTypeInn), measured 26 Nov 2026, every inn has a pot, spit or oven somebody can cook at except two: the New Gnisis Cornerclub in Windhelm and North Keep's inn. The placement plan uses Skyrim's own CraftingCookingPotSm, the pot every other inn's cook already uses, the nearest clear spot within 600 units of the room's own cooking scenery (New Gnisis's spit stone) or its fireplace (North Keep's). Its mesh has one furniture marker at its origin facing +y, read out of Skyrim - Meshes0.bsa, so the cook stands where a lab's user does. North Keep's room is a cell of North Keep.esp, which is not a master of the content plugin, so the plugin cannot place into it: that row says `standBy: server`, `scripts/dev/Build-WoodworkingBenches.py` writes it into the gamemode's STATIONS_THE_SERVER_STANDS table and holds the room's furniture it names to the load order, so the server can place the pot beside it once at startup. The builder refuses a server row in a cell the plugin could place into.
@@ -34,6 +34,10 @@ The same measure as the benches, but where the rule above lets a kiln stand amon
 
 The load order gained the game's own fishing plugin, `ccBGSSSE001-Fish.esm` (#9886), and the table was measured again over all 105 plugins (#9902), with the wall rule for labs (#9501), the first soul gem benches (#4673), the hagraven altar (#8583) and Dawnstar's kiln at the woodyard (#8980) in it for the first time. All nine labs have a spot with their backs to a wall, the White Phial's among them, which had none before. Fellglow Keep's well lost its bucket, since its courtyard has no clear flat spot within 400 units.
 
+## What the last plugin switches off is in nobody's way, 23 Dec 2026
+
+The measure counted every floor item Thornswood-Last.esp switches off as solid: the things lying about that nobody can pick up since #3077, the hold-only plants and ores outside their hold and Elysium Estate's displays. The game never has any of them, so none is in a station's way any more (#4673). A pair of shoes on Falion's floor in Morthal had kept the only clear floor in his house, beside his bed, from his soul gem bench. Measured again over the dev build of 23 Dec, the soul gem benches at Morthal and Windhelm stand, and eight other stations moved nearer their anchors or to a better spot: five labs, Madena's soul gem bench in Dawnstar, North Keep's cooking pot and the Arcanaeum's study desk. Two wells' buckets moved too. The writing desk at the Hall of Countenance's study desk (#4672) is placed by this measurement for the first time.
+
 ## Off the roads, 16 Dec 2026
 
 The table was measured again with the road rule (#8980, #9007) on 16 December. Six stations had no spot off the roads within their kind's reach, and Patrick chose to keep them in the game (16 Dec). A site may widen its own search with `widen` in `scripts/dev/Build-StationSites.py`, and the table records it:
@@ -46,9 +50,9 @@ The table was measured again with the road rule (#8980, #9007) on 16 December. S
 
 Dawnstar's kiln searches out from the town's woodyard instead, the five firewood piles on its east edge, about 4,400 units from Rustleif's forge (#8980). Measured over Skyrim's navmesh with the collection's references read on the box, the nearest clear spot is 417 units from the largest pile, and it stands there since 22 December. Its two chopping blocks are both in the yards JK's Skyrim builds in the town, and round each of them every spot at the block's height out to 4,000 units is a street, a fence, a shed, a thicket or off the navmesh, and the forge stands on the shore below the town. The search from Rustleif's forge on 16 December was the wrong anchor, not the wrong reach.
 
-## Where they stand, 22 Dec 2026
+## Where they stand, 23 Dec 2026
 
-61 sites. `game/data/station-sites.json` has every number, and every row below is read from it.
+64 sites. `game/data/station-sites.json` has every number, and every row below is read from it.
 
 ### Charcoal kilns (5)
 
@@ -93,24 +97,26 @@ Each stands with its back to a wall.
 | Where | From Skyrim's own lab | Nearest solid thing |
 | --- | --- | --- |
 | Angeline's Aromatics, Solitude | 768 units | a piece of the wall, 38 units |
-| Arcadia's Cauldron, Whiterun | 472 units | a bench, 43 units |
-| Elgrim's Elixirs, Riften | 394 units | a barrel, 31 units |
+| Arcadia's Cauldron, Whiterun | 151 units | Skyrim's own lab, 30 units |
+| Elgrim's Elixirs, Riften | 206 units | a small crate, 37 units |
 | Grave Concoctions, Falkreath | 279 units | the shop counter, 31 units |
 | Thaumaturgist's Hut, Morthal | 242 units | a pile of firewood, 32 units |
-| The College's Hall of Countenance, Winterhold | 377 units | a floor candle, 30 units |
+| The College's Hall of Countenance, Winterhold | 368 units | a floor candle, 126 units |
 | The Hag's Cure, Markarth | 182 units | a deer skull, 31 units |
-| The Mortar and Pestle, Dawnstar | 347 units | a bucket, 33 units |
-| The White Phial, Windhelm | 798 units | a basket, 33 units |
+| The Mortar and Pestle, Dawnstar | 275 units | a pile of firewood, 30 units |
+| The White Phial, Windhelm | 781 units | a hand cart, 31 units |
 
-### Soul gem benches (5) (#4673)
+### Soul gem benches (7) (#4673)
 
-| Where | From the wizard's own enchanter | Nearest solid thing |
-| --- | --- | --- |
-| Calcelmo's quarters, Understone Keep, Markarth | 301 units | a Dwemer bench, 67 units |
-| Farengar's study, Dragonsreach, Whiterun | 145 units | a folding screen, 36 units |
-| Madena's corner, the White Hall, Dawnstar | 239 units | a food barrel, 31 units |
-| Wylandriah's quarters, Mistveil Keep, Riften | 679 units | the keep's corner post, 39 units |
-| the College's Hall of Countenance, Winterhold | 268 units | a floor candle, 34 units |
+| Where | From the wizard's own enchanter | Nearest solid thing | Placed by |
+| --- | --- | --- | --- |
+| Calcelmo's quarters, Understone Keep, Markarth | 301 units | a Dwemer bench, 66 units | the content plugin |
+| Falion's house, Morthal | 577 units, beside his bed | the bed, 33 units | the content plugin |
+| Farengar's study, Dragonsreach, Whiterun | 145 units | a folding screen, 35 units | the content plugin |
+| Madena's corner, the White Hall, Dawnstar | 235 units | a spot for leaning on the wall, 32 units | the content plugin |
+| Wuunferth's quarters, the Palace of the Kings, Windhelm | 116 units | an end table, 54 units | the server at startup |
+| Wylandriah's quarters, Mistveil Keep, Riften | 679 units | the keep's corner post, 38 units | the content plugin |
+| the College's Hall of Countenance, Winterhold | 268 units | a floor candle, 33 units | the content plugin |
 
 ### Hagraven altar (1) (#8583)
 
@@ -126,11 +132,11 @@ Each row is the well the bucket stands beside, by its base and cell, as the tabl
 
 | Well | From the well |
 | --- | --- |
-| FarmBWellEnt01 in DLC2HrodulfsHouse | 97 units |
+| FarmBWellEnt01 in DLC2HrodulfsHouse | 96 units |
 | FarmBWellEnt01 in FalkreathBarracksJail | 0 units |
 | FarmWell01 in DLC1RedwaterDen01 | 176 units |
 | FarmWell01 in FalkreathExterior02 | 181 units |
-| FarmWell01 in POITundra08 | 226 units |
+| FarmWell01 in POITundra08 | 80 units |
 | GenericWell01 in DushnikhYalExterior02 | 115 units |
 | ImpExtIceWell01 in FortDunstadExterior02 | 113 units |
 | ImpExtIceWell01 in FortNeugradExterior04 | 145 units |
@@ -155,7 +161,7 @@ Each row is the well the bucket stands beside, by its base and cell, as the tabl
 
 | Where | Beside | From its anchor | Nearest solid thing |
 | --- | --- | --- | --- |
-| the Arcanaeum, the College of Winterhold | a square reading table | 156 units | a chair, 41 units |
+| the Arcanaeum, the College of Winterhold | a square reading table | 135 units | that table, 42 units |
 | the Hall of Attainment, the College of Winterhold | the round table | 118 units | a barrel, 33 units |
 | the Hall of Countenance, the College of Winterhold | the square table on the lower floor | 138 units | a wall shelf, 39 units |
 | the Hall of the Elements, the College of Winterhold | a bench | 234 units | that bench, 31 units |
@@ -165,7 +171,7 @@ Each row is the well the bucket stands beside, by its base and cell, as the tabl
 | Where | Beside | From its anchor | Nearest solid thing | Placed by |
 | --- | --- | --- | --- | --- |
 | the New Gnisis Cornerclub, Windhelm | the room's cooking stone and spit | 132 units | the spit, 37 units | the content plugin |
-| the inn at North Keep | the fireplace | 344 units | a bucket, 31 units | the server at startup |
+| the inn at North Keep | the fireplace | 328 units | a bench, 31 units | the server at startup |
 
 Skyrim's own small cooking pot (CraftingCookingPotSm, 1010b3), the one the other inns' cooks work at. Measured on the box on 27 Nov over main once the cook kind merged (#7191).
 
@@ -177,16 +183,15 @@ As first measured on 17 October 2026, Elgrim's Elixirs' lab stood 114 units from
 
 ## Left out, and why
 
-Nothing is placed where the measure refuses every spot. Measured on 22 Dec 2026; `game/data/station-sites.json` lists every anchor tried and the counts of what refused it.
+Nothing is placed where the measure refuses every spot. Measured on 23 Dec 2026; `game/data/station-sites.json` lists every anchor tried and the counts of what refused it.
 
 - Charcoal kiln, Markarth: no usable chopping block stands in the open world within 20,000 units of the forge. Salvius Farm's (15,707 units) has an enable parent, so it is not always there.
 - Charcoal kiln, Solitude: Katla's Farm's chopping block, the only one within 20,000 units, has no clear, flat navmesh of the kiln's 441 by 535 units beside it, even among plants: refused mostly for off the navmesh, the wheat field, and the farm's own furniture.
 - Charcoal kiln, Falkreath and Riften: none of the chopping blocks nearest the town has that ground beside it; refused mostly for off the navmesh, slopes, rocks and fences, and at Falkreath the bench's 1,000 units.
 - Beehive, Battle-Born Farm, Dragon Bridge Farm, Merryfair Farm and Sarethi Farm: none of the crop plots nearest the farm has clear, flat ground beside it; refused for thickets, fences, slopes and, at Battle-Born and Sarethi, cells that JK's Whiterun's Outskirts and Water for ENB change before the content plugin.
-- Soul gem bench, the Jarl's Longhouse, Falkreath: beside the enchanter the only flat floor is in a doorway.
-- Soul gem bench, Falion's house, Morthal: his table, bed and cooking pot fill the room; the closest spot misses by 5 units.
-- Soul gem bench, Sybille Stentor's rooms, the Blue Palace, Solitude: four pieces of the building are in the way; the closest spot misses by 8 units.
-- Soul gem bench, Wuunferth's quarters, the Palace of the Kings, Windhelm: there is room, but a mod (Embers XD.esp) changes that cell before the content plugin, so the plugin cannot place into it.
+- Soul gem bench, the Jarl's Longhouse, Falkreath: on the enchanter's floor there is no clear spot within 900 units. Its bed and the elk heads mounted on the posts, which hang from 20 to 165 units above that floor, fill what floor is flat, and the rest of it is a doorway.
+- Soul gem bench, Sybille Stentor's rooms, the Blue Palace, Solitude: four of the ceiling caps the room is built of, SLGCCeiCap01, count as solid from the floor to 400 units up, because their bounds do. Read out of Skyrim - Meshes0.bsa on the box (23 Dec), that model is two pieces at the ceiling, about 300 units up, and one 23 units across at the floor. The measure does not read a model's shape yet, so the bench waits for that.
+- Writing desk, the Arcanaeum, the Hall of Attainment and the Hall of the Elements: at each hall's study desk the one spot the chair stands in is refused, for uneven floor, a small crate within 30 units and a bench in the way (#4672 chooses each study desk's spot with room for its chair).
 - Well buckets, 13 of the 30 wells left without one of their own. A spot in a cell a mod changes before the content plugin is refused, so the copy of the cell never undoes the mod's edit; two wells side by side share one bucket:
   - DLC2SkaalVilFarmWell01 in 142ec:Dragonborn.esm: no clear spot within 400 units beside it (3112 on a road or street#; 3050 its cell eda3:Dragonborn.esm: Embers XD.esp changes it before the content plugin; 2792 the ground runs # to #; 2576 off the navmesh).
   - FarmWell01 in 965b:Skyrim.esm: no clear spot within 400 units beside it (4380 its cell 965b:Skyrim.esm: ElysiumEstate.esp changes it before the content plugin; 2137 off the navmesh; 2066 touches DLC1TreeFloraMountainFlower01Yellow; 1219 touches TreeFloraHangingMoss02).
@@ -196,7 +201,7 @@ Nothing is placed where the measure refuses every spot. Measured on 22 Dec 2026;
   - ImpWell01 in FortGreenwall04: no clear spot within 400 units beside it (12503 off the navmesh; 3185 touches RiftenRWHallLadderDoor01, its way through).
   - ImpWell01 in FortGreymoorExterior03: no clear spot within 400 units beside it (10633 its cell 99e8:Skyrim.esm: Embers XD.esp changes it before the content plugin; 3868 off the navmesh; 767 touches ImpDoorDoubleLoad01, its way through; 237 touches Bucket01).
   - ImpWell01 in FortSungardCourtyard: the well 352a9:Skyrim.esm is not placed, or is switched off or has an enable parent.
-  - FarmWell01 in POITundra08: it shares the bucket of well-23, 226 units away.
+  - FarmWell01 in POITundra08: it shares the bucket of well-23, 80 units away.
   - GenericWell01 in SSewersSolitude02: the well 27172:SkyrimSewers.esp stands in a cell of skyrimsewers.esp, which is not a master of Thornswood-Content.esp.
   - FarmBWell01 in SSewersWRBurrow: the well 3907d:SkyrimSewers.esp stands in a cell of skyrimsewers.esp, which is not a master of Thornswood-Content.esp.
   - FarmBWell01 in WindhelmMarketplaceExterior: no clear spot within 400 units beside it (7841 off the navmesh; 3061 touches ImpExtBlocks01SnowLight; 1861 touches TreeFloraHangingMoss01; 1151 touches FishRack01Light_SNWH).
