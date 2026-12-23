@@ -123,15 +123,15 @@
       the game yet. perks() leaves those out, so nothing counts them held.
     */
     weapons: { name: 'Weapons', branch: 'Combat', skills: {
-      onehanded:   { name: 'One-handed',   perk: 'riposte',   perkIn: false },
+      onehanded:   { name: 'One-handed',   perk: 'riposte' },
       twohanded:   { name: 'Two-handed',   perk: 'cleave',    perkIn: false },
       archery:     { name: 'Archery',      perk: 'deadeye',   perkIn: false },
       dualwield:   { name: 'Dual wield',   perk: 'flurry',    perkIn: false, unlock: 'dual',
                      waits: 'A point in Dual wield is attack speed with two weapons, and the game does not set that yet' } } },
     defence: { name: 'Defence', branch: 'Combat', skills: {
-      block:       { name: 'Block',        perk: 'shieldwall', perkIn: false },
+      block:       { name: 'Block',        perk: 'shieldwall' },
       lightarmour: { name: 'Light armour', perk: 'fleetfoot',  perkIn: false },
-      heavyarmour: { name: 'Heavy armour', perk: 'juggernaut', perkIn: false } } },
+      heavyarmour: { name: 'Heavy armour', perk: 'juggernaut' } } },
     brawling: { name: 'Brawling', branch: 'Combat', skills: {
       unarmed:     { name: 'Unarmed',      perk: 'ironfist',  perkIn: false },
       mounted:     { name: 'Mounted',      perk: 'charge',    perkIn: false, unlock: 'saddle',
@@ -148,8 +148,7 @@
       sneak:       { name: 'Sneak',        perk: 'lightstep', perkIn: false },
       lockpicking: { name: 'Lockpicking',  perk: 'locksmith', perkIn: false, unlock: 'locks' },
       pickpocket:  { name: 'Pickpocket',   perk: 'lightfingers', perkIn: false, unlock: 'rob' },
-      backstab:    { name: 'Backstab',     perk: 'assassin',  perkIn: false, unlock: 'sneak',
-                     waits: 'A point in Backstab is sneak attack damage, and the server does not count that yet' } } }
+      backstab:    { name: 'Backstab',     perk: 'assassin',  unlock: 'sneak' } } }
   };
 
   /*
@@ -841,6 +840,29 @@
     perkApplies: {
       windwalker:    { add: { speedMult: 4 } },
       purifiedblood: { upTo: { diseaseResist: 100, poisonResist: 75 } }
+    },
+
+    /*
+      WHAT THE TREE DOES TO A HIT THE SERVER WORKS OUT (#9823). The engine
+      fork's hitMods property (HitMods.h, skymp #445) takes these names and
+      decides when each applies; hitModsOf below says what this character's
+      tree comes to. The drawing's words, with Patrick's readings on his page
+      (22 Dec, q-tree-perk-readings, A):
+        backstabPerPoint   a point in Backstab is a tenth more on every sneak
+                           attack: sneakAttackMult 1 + 0.1 a point
+        assassin           a sneak attack with a dagger deals triple, on top
+                           of the game's own sneak attack: three times three
+        juggernaut         all heavy pieces: 10% less damage taken
+        shieldwall         blocking stops arrows and bolts entirely
+        riposte            a hit straight after a block deals 30% more, within
+                           two seconds of the blocked hit
+    */
+    hitMods: {
+      backstabPerPoint: 0.1,
+      assassin:   { daggerSneakAttackMult: 3 },
+      juggernaut: { heavySetIncomingMult: 0.9 },
+      shieldwall: { blockStopsShots: 1 },
+      riposte:    { afterBlockMult: 1.3, afterBlockSeconds: 2 }
     },
 
     /*
@@ -2730,6 +2752,25 @@
     return addStaff(s, spell);
   }
 
+  /**
+    The engine's hitMods for this character (#9823): Backstab's points and
+    the hit perks it holds, by TUNING.hitMods. {} for none, which the engine
+    reads as nothing changed.
+  */
+  function hitModsOf(state) {
+    var s = state || fresh();
+    var out = {};
+    var stab = (s.tree && own(s.tree, 'backstab') && Number(s.tree.backstab)) || 0;
+    if (stab > 0) { out.sneakAttackMult = 1 + TUNING.hitMods.backstabPerPoint * stab; }
+    var held = perks(s);
+    for (var i = 0; i < held.length; i++) {
+      var m = own(TUNING.hitMods, held[i]) ? TUNING.hitMods[held[i]] : null;
+      if (!m || typeof m !== 'object') { continue; }
+      for (var k in m) { if (own(m, k)) { out[k] = m[k]; } }
+    }
+    return out;
+  }
+
   /** Every perk this character holds right now, from state alone. */
   function perks(state) {
     var out = [];
@@ -2779,7 +2820,7 @@
     rankUp: rankUp, pickThirdSchool: pickThirdSchool, spendPoint: spendPoint,
     creationPoints: creationPoints, holdsUnlock: holdsUnlock, refundCreationPoints: refundCreationPoints,
     pointOrigins:pointOrigins, unlockChoices:unlockChoices, buyUnlock:buyUnlock, UNLOCKS:UNLOCKS,
-    perks: perks, canWork: canWork, canDo: canDo,
+    perks: perks, hitModsOf: hitModsOf, canWork: canWork, canDo: canDo,
     treeBranches: treeBranches, skillShut: skillShut, TREE_BRANCHES: TREE_BRANCHES,
     halvesOf: halvesOf, sisterOf: sisterOf, classFor: classFor,
     creditWork: creditWork, workDone: workDone, workNeeded: workNeeded,
