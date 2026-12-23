@@ -679,16 +679,16 @@ def script_index(data_dir, order, stats):
         if archive.lower().endswith('.bsa'):
             ranked.append((rank_of(archive), archive.lower(), archive, None))
     packed, packed_loose = {}, {}
-    for name in script_packs(data_dir):
+    for pack in script_packs(data_dir):
         try:
-            archives, loose_in = read_script_pack(os.path.join(data_dir, name))
+            archives, loose_in = read_script_pack(os.path.join(data_dir, pack))
         except (zipfile.BadZipFile, OSError) as exc:
-            stats['unreadable archives'].append('%s: %s' % (name, exc))
+            stats['unreadable archives'].append('%s: %s' % (pack, exc))
             continue
         both = sorted(set(a.lower() for a in archives) & set(a.lower() for a in packed)) + \
             sorted(set(f.lower() for f in loose_in) & set(f.lower() for f in packed_loose))
         if both:
-            raise NoScripts('%s and another part of the script pack both hold %s' % (name, ', '.join(both[:8])))
+            raise NoScripts('%s and another part of the script pack both hold %s' % (pack, ', '.join(both[:8])))
         packed.update(archives)
         packed_loose.update(loose_in)
     for archive in packed:
