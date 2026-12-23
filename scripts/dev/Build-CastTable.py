@@ -96,7 +96,8 @@ Never Thornswood-Last.esp, in the order or not: this is built before it
 actor as off at the start. The places it gives a hold (#2551) come from the
 list it is made from, placeHolds in game\\data\\last-plugin-policy.json: each
 location there gets its parent and each room its location, as the plugin
-gives them, so the table is the same with the plugin in the order or not.
+gives them, so the table is the same with the plugin in the order or not. The
+markers it switches in Kolbjorn Barrow (#9928) are switched here the same way.
 
 WHAT IT WRITES. game\\data\\cast.json, and nothing else.
 
@@ -117,6 +118,8 @@ import bsa
 import own_plugins
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', 'mods'))
+import kolbjorn_dig  # noqa: E402 (what the last plugin switches in Kolbjorn Barrow, #9928)
 
 # The plugin reader lives in Build-DoorTable.py. It is loaded rather than copied
 # so there is one reader of placed references in this repo, not two drifting
@@ -574,7 +577,9 @@ def build(data, plugins_txt, say, policy=POLICY):
         read(pl, t)
 
     with io.open(policy, encoding='utf-8') as fh:
-        rules = json.load(fh).get('placeHolds') or {}
+        policy_doc = json.load(fh)
+    kolbjorn_dig.switch(t[b'REFR'], policy_doc)
+    rules = policy_doc.get('placeHolds') or {}
     stop = place_holds(t, rules)
     if stop:
         say('STOP. %s, in %s. Nothing was written.' % (stop, policy))

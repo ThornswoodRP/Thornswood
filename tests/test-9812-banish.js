@@ -17,6 +17,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const standInEngine = require('./stand-in-engine');
 
 const ROOT = path.join(__dirname, '..');
 const GM = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
@@ -52,7 +53,7 @@ function rig() {
     constructor(...a) { if (a.length) super(...a); else super(w.clock); }
     static now() { return w.clock; }
   }
-  const mp = {
+  const mp = standInEngine({
     get(id, key) {
       if (id === 0 && key === 'onlinePlayers') return Object.keys(w.world).map(Number);
       const a = w.world[id];
@@ -74,7 +75,7 @@ function rig() {
     getUserByActor() { return 1; },
     kick() { },
     writeFileWhole(file, text) { if (w.refuseWrite) throw new Error('refused'); fs.writeFileSync(file, text); }
-  };
+  });
   const http = {
     request(url, opts, cb) {
       const req = { on() { return req; }, setTimeout() { }, destroy() { }, end(body) {

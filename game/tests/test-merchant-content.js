@@ -83,17 +83,20 @@ for(let i=0;i<5;i++) {
  }
 }
 // The dungeon tier copies (#8100) and the creation cellar (#9614) are copied
-// rooms, held by their own harnesses: each placement in a copied tier room,
+// rooms, held by their own harnesses: each placement in a copied tier room, a thing
+// written over in a place's own rooms, taken out of the world or locked (#8854),
 // and the cellar's own range and its nine hall doors in the cellar.
 {
- const inCell=(r,cells)=>r.groups.some(g=>(g[1]===8||g[1]===9)&&cells.has(g[0]));
- const tierCells=new Set();
- for(const place of JSON.parse(fs.readFileSync(path.join(root,'game/data/dungeon-tiers.json'),'utf8')).places)
-  for(const copy of Object.values(place.copies||{}))for(const c of Object.values(copy.cells||{}))tierCells.add(fid(c));
+ // A record of the masters keeps their number: the plugin's own is 05.
+ const MASTERS=['skyrim.esm','update.esm','dawnguard.esm','hearthfires.esm','dragonborn.esm'];
+ const overId=desc=>{const [id,owner]=desc.split(':'),i=MASTERS.indexOf(owner.toLowerCase());assert(i>=0,desc+' is no master\'s');return i*0x1000000+parseInt(id,16);};
+ const tier=require('../../tests/dungeon-tier-placements').placements(root,desc=>desc.endsWith(':Thornswood-Content.esp')?fid(desc):overId(desc));
  const cellar=JSON.parse(fs.readFileSync(path.join(root,'game/data/creation-cellar.json'),'utf8'));
  const doors=new Set(Object.values(JSON.parse(fs.readFileSync(path.join(root,'game/data/chargen.json'),'utf8')).hallDoors||{}).map(d=>fid(d.ref)));
  const cellarCell=new Set([fid(cellar.cell)]),from=fid(cellar.refs),to=fid(cellar.refsEnd);
- for(const [id,r] of records) if(r.tag==='REFR'&&(inCell(r,tierCells)||(((id>=from&&id<=to)||doors.has(id))&&inCell(r,cellarCell))))expected.add(id);
+ const placed=[...records].filter(([,r])=>r.tag==='REFR').map(([id,r])=>({...r,fid:id}));
+ assert.deepEqual(tier.wrongOutside(placed,r=>fields(r.body).get('XLOC')),[],'what a dungeon names outside its rooms is switched off or locked');
+ for(const r of placed) if(tier.declares(r)||(((r.fid>=from&&r.fid<=to)||doors.has(r.fid))&&tier.inCell(r,cellarCell)))expected.add(r.fid);
 }
 assert.deepEqual(new Set([...records].filter(([,r])=>r.tag==='REFR').map(([id])=>id)),expected);
 // Content can precede its runtime release. The newly placed FLOR markers

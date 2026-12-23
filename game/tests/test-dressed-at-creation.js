@@ -24,6 +24,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
@@ -86,7 +87,7 @@ function world(ownedIds) {
   const lines = [];
   const owned = new Set(ownedIds || []);
   const copy = v => v === undefined ? v : JSON.parse(JSON.stringify(v));
-  const mp = {
+  const mp = standInEngine({
     get(id, key) {
       const v = (props[id] || {})[key];
       if (v !== undefined) { return copy(v); }
@@ -110,7 +111,7 @@ function world(ownedIds) {
       (props[id] = props[id] || {})[key] = copy(value);
       writes.push(key);
     },
-  };
+  });
   const log = (...a) => lines.push(a.join(' '));
   // One account of two slots, with this one character on it, nobody yet
   // paid (#4670, #8982).

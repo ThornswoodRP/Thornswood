@@ -195,6 +195,28 @@ def stale_sources(roles, manifest, commit):
         if changed:
             stale.append((rel, changed))
     return stale
+# What Build-RecipeTable.ps1 ("the cut file") writes on an owned row the cut
+# file names: book cut, or the roll its disposition is (#9760).
+CUT_ROLLS = {'embassy': 'embassy', 'thalmor': 'remnant'}
+
+
+def mark_cuts(recipes, cuts):
+    """The retained recipe table as the content build writes it from this
+    commit's cut list: every owned row the list names is marked as the recipe
+    build marks it. The retained table was built from the old list, so a row
+    this change cuts still reads as an open recipe there, and the derivation
+    then refuses the change for cutting an open recipe (#9760). A row this
+    change puts back keeps its retained marks: only a content build can say
+    who owns it again."""
+    rows = recipes['recipes']
+    for item in cuts['items']:
+        row = rows.get(item['id'])
+        if row is None:
+            continue
+        if item['disposition'] == 'cut':
+            row['book'] = 'cut'
+        elif item['disposition'] in CUT_ROLLS:
+            row['roll'] = CUT_ROLLS[item['disposition']]
 
 
 def pr_sources(roles, manifest, commit):
@@ -221,6 +243,9 @@ def pr_sources(roles, manifest, commit):
         else:
             raw = (ROOT / rel).read_bytes()
         data.append(json.loads(raw.decode('utf-8')))
+    cut_rel, recipes_rel = 'game/data/cut-items.json', 'game/data/recipes.json'
+    if cut_rel in changed and recipes_rel not in changed:
+        mark_cuts(data[roles.INPUTS.index(recipes_rel)], data[roles.INPUTS.index(cut_rel)])
     try:
         roles.derive(*data, copy.deepcopy(catalogue['records']))
     except ValueError as error:

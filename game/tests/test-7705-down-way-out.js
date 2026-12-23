@@ -26,6 +26,11 @@
 //     more each time that body is loaded near them, and ends it when they
 //     are up (#8992: the pose reached others only as the last animation
 //     event, which the next event the body took replaced)
+//   - every event the human graph has leading out of the bleedout state is
+//     refused while down, swimming, falling and landing among them, and the
+//     death's own events still pass (#9717: on Main on 16 Dec SwimStart
+//     took a downed person into the water's state and swimStop stood them
+//     up, and they walked about until the clock ran out)
 //
 // Run it on main and the hand up, Give up, the crawl, the blow and staffHeal
 // fail there.
@@ -37,6 +42,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const REPO_DIR = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
@@ -50,6 +56,16 @@ function slice(a, b) {
   const i = src.indexOf(a);
   const j = i < 0 ? -1 : src.indexOf(b, i);
   return (i >= 0 && j >= 0) ? src.slice(i, j + b.length) : null;
+}
+
+/* Whether the wounds panel, drawn from what the server sent, has that button to press. */
+function offers(view, verb) {
+  if (!view || !view.open) { return false; }
+  const p = require('../../tests/fixtures/panel-page.js')();
+  ['kit', 'bridge', 'treat'].forEach(function (name) { p.run(name, fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-' + name + '.js'), 'utf8')); });
+  p.win.thornswoodTreat.setData(JSON.parse(JSON.stringify(view)));
+  const button = p.doc.querySelector('[data-do="' + verb + '"]');
+  return !!button && !button.disabled;
 }
 
 const HURT_SRC = slice('// ==== thornswood injury and disease ====', '// ==== end thornswood injury and disease ====');
@@ -90,7 +106,7 @@ function rig(opts) {
   records[RESTORE] = { type: 'MGEF', editorId: 'AlchRestoreHealth', fields: [] };
   // A bow: DNAM's first byte is the animation type, 7 a bow (weaponKind).
   records[BOW] = { type: 'WEAP', fields: [{ type: 'DNAM', data: [7, 0, 0, 0] }] };
-  const mp = {
+  const mp = standInEngine({
     makeProperty: function (name, o) { made[name] = o; },
     getDescFromId: function (id) { return 'ff' + id.toString(16) + ':Runtime'; },
     lookupEspmRecordById: function (id) {
@@ -121,7 +137,7 @@ function rig(opts) {
       props[id][key] = JSON.parse(JSON.stringify(v));
     },
     callPapyrusFunction: function (kind, cls, fn, self, args) { papyrus.push({ fn: fn, self: self, args: args }); }
-  };
+  });
   // MpActor::AskBeforeDeath, then the death and onDeath.
   function death(id, killer) {
     dyingHealth = null;
@@ -188,13 +204,12 @@ if (HURT_SRC && DYING_SRC) {
     r.hitToNothing(ME, WOLF);
     const own = r.treatView(ME);
     yes('P1 going down opens their own panel', !!own && own.open === true && own.target === 'me');
-    yes('P1 ...with Give up on it', !!own && own.rows.some(function (x) { return x.id === 'giveup' && x.can; }));
+    yes('P1 ...with Give up on it', offers(own, 'giveup'));
     yes('P1 ...and the time until the wake, a minute', !!own && !!own.down && own.down.left === 60000);
-    yes('P1 ...and no Help them up on yourself', !!own && !own.rows.some(function (x) { return x.id === 'up'; }));
+    yes('P1 ...and no Help up on yourself', !offers(own, 'up'));
     const theirs = r.H.viewFor(HELPER, ME, '');
-    yes('P2 on somebody down, Help them up is offered with nothing in hand',
-      theirs.rows.some(function (x) { return x.id === 'up' && x.can; }));
-    yes('P2 ...and Give up is not theirs to press', !theirs.rows.some(function (x) { return x.id === 'giveup'; }));
+    yes('P2 on somebody down, Help up is offered with nothing in hand', offers(theirs, 'up'));
+    yes('P2 ...and Give up is not theirs to press', !offers(theirs, 'giveup'));
     const t = r.H.treat(HELPER, ME, 'up');
     yes('H1 a hand up stands them up', t.ok === true && !r.rec(ME).down && /help .* back to their feet/.test(t.line));
     yes('H1 ...at a quarter of their health', r.actors[ME].health === 0.25 && !r.actors[ME].dead);
@@ -466,6 +481,20 @@ if (HURT_SRC && DYING_SRC) {
       UP.every(function (n) { return send(n) === ''; }));
     yes('F3 ...the pose itself and walking in it pass', send('BleedoutStart') === 'BleedoutStart' &&
       send('BleedoutStop') === 'BleedoutStop' && send('FootLeft') === 'FootLeft');
+    // Every event BleedOut_State's way out names in the human graph (0_master.hkx,
+    // read on the box on 22 Dec 2026), besides the death's and the script's own.
+    const OUT = ['SwimStart', 'SwimStartFromRagdoll', 'swimStop', 'WardBreak', 'HorseEnterInstant', 'HorseEnterSwim',
+                 'DragonMountEnter', 'DragonMountEnterInstant', 'JumpFall', 'JumpFallDirectional', 'JumpLand',
+                 'JumpLandDirectional', 'JumpLandEnd', 'IdleHandCut', 'IdlePresentSkeletonKey', 'IdleReadElderScroll',
+                 'IdleReadElderScrollLonger', 'IdleMesmerize', 'IdleWerewolfTransformation', 'IdleVampireLordTransformation',
+                 'IdleWalkingCameraStart', 'IdleDLC2TentacleWarpBook', 'pa_VampireFeedStanding_Front',
+                 'pa_KillMoveDLC02RipHeartOut', 'KillMoveVampireLordFeedFront', 'VampireFeedStanding_Back',
+                 'VampireLordChangePlayer', 'DLC01WalkForward'];
+    yes('F3 ...swimming, a fall, a landing and every other way out of the pose are refused (#9717)',
+      OUT.every(function (n) { return send(n) === ''; }));
+    yes('F3 ...the death goes through, and so does the end of the script\'s own stand up',
+      ['Ragdoll', 'RagdollInstant', 'DeathAnim', 'Dismount_ATR', 'bleedOut_TransOutEnd', 'moveStart', 'TurnLeft']
+        .every(function (n) { return send(n) === n; }));
     send('staggerStart');
     frame();
     frame();
@@ -473,7 +502,8 @@ if (HURT_SRC && DYING_SRC) {
       said.some(function (l) { return l === 'held down: let FootLeft through'; }));
     sp.storage.thornswoodDown = false;
     frame();
-    yes('F5 up again: everything plays', UP.every(function (n) { return send(n) === n; }));
+    yes('F5 up again: everything plays', UP.every(function (n) { return send(n) === n; }) &&
+      send('SwimStart') === 'SwimStart' && send('JumpFall') === 'JumpFall');
     sp.storage.thornswoodDown = true;
     frame();
     send('staggerStart');

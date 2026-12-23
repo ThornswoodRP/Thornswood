@@ -23,6 +23,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { realmClock } = require('../../tests/stand-in-server.js');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 const GM = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
@@ -66,12 +67,12 @@ let online = [];
 // as the engine does: with the time now, never the anchor staff set.
 let realmNow = 0;
 let realm = realmClock(function () { return realmNow; });
-global.mp = {
+global.mp = standInEngine({
   getRealmClock: function () { return realm.get(); },
   makeProperty: function (name, opts) { made[name] = opts; },
   get: function (id, key) { return (id === 0 && key === 'onlinePlayers') ? online.slice() : ''; },
   set: function (id, key, value) { sets.push({ id: id, key: key, value: value }); }
-};
+});
 global.idOf = function () { return 0; };
 global.WEATHER = { items: {} };
 global.holdOfCell = function () { return null; };

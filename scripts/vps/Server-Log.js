@@ -526,6 +526,10 @@ function asideAt(stamp) {
   const t = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime();
   return Number.isFinite(t) ? t : null;
 }
+// The day a copy was set aside, read from its own stamp, which is the
+// server's local time (#10020): converting it to UTC named the next day
+// for a copy set aside in the evening west of UTC.
+function asideDay(stamp) { return stamp.slice(0, 4) + '-' + stamp.slice(4, 6) + '-' + stamp.slice(6, 8); }
 function ageAside(dir, now, days) {
   const out = [];
   let settings;
@@ -558,10 +562,10 @@ function ageAside(dir, now, days) {
       if (st.isDirectory() !== folder) continue;
       try {
         fs.rmSync(p, { recursive: folder, force: false });
-        out.push('set-aside copies: deleted ' + rel + ', set aside ' + stampOf(new Date(at)).slice(0, 10) +
+        out.push('set-aside copies: deleted ' + rel + ', set aside ' + asideDay(m[1]) +
           ', more than ' + (days || ASIDE_DAYS) + ' days ago');
       } catch (e) {
-        out.push('set-aside copies: COULD NOT DELETE ' + rel + ', set aside ' + stampOf(new Date(at)).slice(0, 10) +
+        out.push('set-aside copies: COULD NOT DELETE ' + rel + ', set aside ' + asideDay(m[1]) +
           ': ' + (e.code || e.message) + '. It is tried again in an hour.');
       }
     }

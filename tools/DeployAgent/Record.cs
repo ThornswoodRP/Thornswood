@@ -42,6 +42,18 @@ public static class Records
         return leaf.ToLowerInvariant();
     }
 
+    /// <summary>The commit of the Release the server runs, from the record
+    /// beside it, or "" when there is none to read.</summary>
+    public static string Running(Server s)
+    {
+        try
+        {
+            var c = JsonSerializer.Deserialize<DeployRecord>(File.ReadAllBytes(Path.Combine(s.DataDir(), "thornswood-deploy.json")))?.Commit ?? "";
+            return Regex.IsMatch(c, "^[0-9a-f]{40}$") ? c : "";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or JsonException) { return ""; }
+    }
+
     /// <summary>Leaves the record beside what the server runs, in the store's
     /// current\&lt;part&gt;.json and a line in history.log. The server already runs
     /// the new gamemode by then, so a record that cannot be written is said in
@@ -97,17 +109,23 @@ public static class Records
     /// folder on the box served to the outside), named by the Deployment.</summary>
     public static string PublishLog(string dir, string logBase, string id, IEnumerable<string> lines)
     {
-        if (dir == "") return "";
-        var name = $"deploy-{id}.log";
+        if (dir == "" || KeepLog(dir, id, lines, 10) != "") return "";
+        return logBase == "" ? "" : logBase.TrimEnd('/') + "/" + $"deploy-{id}.log";
+    }
+
+    /// <summary>Writes a Deployment's log into a folder as deploy-&lt;id&gt;.log
+    /// and keeps the newest there. "" when it was written, else why not.</summary>
+    public static string KeepLog(string dir, string id, IEnumerable<string> lines, int keep)
+    {
         try
         {
-            Files.WriteWhole(Path.Combine(dir, name), Encoding.UTF8.GetBytes(string.Join("\r\n", lines) + "\r\n"));
+            Files.WriteWhole(Path.Combine(dir, $"deploy-{id}.log"), Encoding.UTF8.GetBytes(string.Join("\r\n", lines) + "\r\n"));
             var old = new DirectoryInfo(dir).EnumerateFiles("deploy-*.log").Where(f => LogName.IsMatch(f.Name))
-                .OrderByDescending(f => f.LastWriteTimeUtc).Skip(10);
+                .OrderByDescending(f => f.LastWriteTimeUtc).Skip(keep);
             foreach (var f in old) f.Delete();
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return ""; }
-        return logBase == "" ? "" : logBase.TrimEnd('/') + "/" + name;
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return e.Message; }
+        return "";
     }
 
     /// <summary>The folder beside the server, under its root, that nothing

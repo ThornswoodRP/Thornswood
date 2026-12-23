@@ -26,7 +26,7 @@
 //   C. LIVE: readKeys takes every key out of the new text with the template's
 //      defaults, a second key is read as its first, the panels are handed the
 //      new names, and the emote and voice plugins read their keys again.
-//   D. WHERE IT OPENS: a tab of the Esc menu, and Settings on the panels.
+//   D. WHERE IT OPENS: a tab of the Esc menu, and Settings on the P panel.
 //   E. THE LAUNCHER: no Controls page, no field of view, chat or needs bars,
 //      and nothing in it writes a key.
 //
@@ -44,8 +44,6 @@ const front = read('game', 'plugins', 'thornswood-front.js');
 const emotes = read('game', 'plugins', 'thornswood-emotes.js');
 const voice = read('game', 'plugins', 'thornswood-voice.js');
 const party = read('game', 'ui', 'thornswood-party.js');
-const journal = read('game', 'ui', 'thornswood-journal.js');
-const skills = read('game', 'ui', 'thornswood-skills.js');
 const template = read('launcher', 'Thornswood.ini');
 const xaml = read('launcher', 'app', 'MainWindow.axaml');
 const shellCs = read('launcher', 'app', 'Shell.cs');
@@ -391,22 +389,26 @@ attempt('A', function () {
 
   // Screen.
   p.press('tab', 'screen');
-  s.setState({ fov: { value: 90, min: 60, max: 140, def: 65 }, needsBars: false, textSize: 130 });
+  s.setState({ fov: { value: 90, min: 60, max: 140, def: 65 }, needsBars: false, ownName: false, partyStrip: true, textSize: 130 });
   const screen = p.html();
   yes('A14 the screen page shows the field of view the front said, 90', /data-set="Fov"[^>]*min="60" max="140"[^>]*value="90"/.test(screen));
   yes('A14 the needs bars hidden, and the text at 130 percent',
       /aria-label="Needs bars" aria-pressed="false">Hidden</.test(screen) && /aria-pressed="true" data-do="set" data-what="TextSize 130"/.test(screen));
+  yes('A14 your own name hidden, in the row under other people\'s names (#9832)',
+      /aria-label="Names over other people"[\s\S]*aria-label="Your own name" aria-pressed="false">Hidden<[\s\S]*aria-label="Needs bars"/.test(screen));
   yes('A14 every row of the look prompt can be hidden, and all are shown to begin with',
       s.LOOK_KEYS.every(function (r) { return !!p.find('set', 'LookShow' + r[0] + ' 0'); }));
   p.change('data-set', 'Fov', 100);
+  p.press('set', 'OwnName 1');
   p.press('set', 'NeedsBars 1');
+  p.press('set', 'PartyStrip 0');
   p.press('set', 'TextSize 100');
   p.press('set', 'LookShowMute 0');
   p.press('reset', 'rows');
   p.press('choose', 'names 0');
   p.press('first', 'hide');
   yes('A14 each is asked for as pressed',
-      p.asks() === 'set Fov 100; set NeedsBars 1; set TextSize 100; set LookShowMute 0; reset rows');
+      p.asks() === 'set Fov 100; set OwnName 1; set NeedsBars 1; set PartyStrip 0; set TextSize 100; set LookShowMute 0; reset rows');
   yes('A14 names over people and First steps go where they are kept', p.chosen.slice(-1)[0] === 'names false' && p.steps.join() === 'false');
 
   yes('A15 the menu\'s search finds a row by its words', s.find('hand over')[0].label === 'Hand over a letter' && /Settings . Keys/.test(s.find('hand over')[0].where));
@@ -445,9 +447,10 @@ function writerRig(fileText, mapped, fovApplied = true) {
     'let ini = readText(INI);\n' +
     'const FOV_MIN = 60, FOV_MAX = 140, FOV_DEFAULT = 65, CHAT_FADE_MOST = 120;\n' +
     'const TEXT_SIZE_CHOICES = [100, 115, 130, 150];\n' +
-    'let wantedFov = 0, NEEDS_BARS = true, TEXT_SIZE = 100, CHAT_FADE = 10, pingNow = null;\n' +
+    'let wantedFov = 0, NEEDS_BARS = true, OWN_NAME = true, PARTY_STRIP = true, TEXT_SIZE = 100, CHAT_FADE = 10, pingNow = null;\n' +
     'let escMenuIn = true, escMenuHas = true, manualFocusSince = 0;\n' +
     'function anyClaim() { return false; } function busyMenuOpenNow() { return ""; }\n' +
+    'function personInFront() { return null; }\n' + liftFrom(front, 'function openOn(who, tab) {', '  ') +
     names.read + names.name + names.table + looks.bindings + block + '\n' +
     'function applySettings(text) { ini = text; record(text); return fovApplied; }\n' +
     'return { set: setSetting, many: setNumbers, reset: resetSettings, state: settingsState,' +
@@ -586,7 +589,7 @@ attempt('B', function () {
   yes('B11 another tab\'s key names the tab', panels.set('MenuTab_identity_2', 3109).taken.tab === 'office-members');
   panels.js.length = 0;
   const pressed = panels.api.tabPress({ code: 258 });
-  yes('B11 and the key opens that tab', pressed === true && /openTab\("identity"\)/.test(panels.js.join()));
+  yes('B11 and the key opens that tab', pressed === true && /thornswoodMenu\.inFront\(null,"identity"\)/.test(panels.js.join()));
   yes('B11 held down it does not, nor does a key that is nobody\'s', !panels.api.tabPress({ code: 258, isHeld: true }) && !panels.api.tabPress({ code: 37 }));
   panels.set('MenuTab_identity_1', 0);
   yes('B11 cleared, only that one goes', !/MenuTab_identity/.test(panels.file) && /MenuTab_office_members_1/.test(panels.file));
@@ -617,7 +620,9 @@ attempt('C', function () {
   const pieces = [liftFrom(front, 'function chatFadeOf(text) {', '  '),
                   liftFrom(front, 'function textSizeOf(text) {', '  '),
                   // A one line function, so not liftFrom, which reads to the next closing brace.
-                  (/function needsBarsOf\(text\) \{[^\n]*\}/.exec(front) || [''])[0]];
+                  (/function needsBarsOf\(text\) \{[^\n]*\}/.exec(front) || [''])[0], (/function partyMarkersOf\(text\) \{[^\n]*\}/.exec(front) || [''])[0],
+                  (/function partyStripOf\(text\) \{[^\n]*\}/.exec(front) || [''])[0],
+                   (/function ownNameOf\(text\) \{[^\n]*\}/.exec(front) || [''])[0]];
   yes('C1 readKeys is in the front', !!rk && pieces.every(Boolean));
   if (!rk) { return; }
   const vars = [];
@@ -640,6 +645,29 @@ attempt('C', function () {
   yes('C2 and the names the prompts show', moved.MOLD_NAME === 'F' && moved.LOCK_NAME === 'G' &&
       moved.TREAT_SELF_NAME === 'I' && moved.PRESERVE_NAME === 'C' && moved.CLOSE_GAME_NAME === 'F9');
   yes('C2 and the chat and the needs bars', moved.CHAT_FADE === 0 && moved.NEEDS_BARS === false);
+  yes('C2 and the party strip, shown unless it is 0', blank.PARTY_STRIP === true && run('PartyStrip = 0\n').PARTY_STRIP === false);
+  yes('C2 and the map markers, shown unless it is 0', blank.PARTY_MARKERS === true && run('PartyMarkers = 0\n').PARTY_MARKERS === false);
+  yes('C2 and your own name over your head, shown unless OwnName is 0 (#9832)',
+      blank.OWN_NAME === true && run('OwnName = 0\n').OWN_NAME === false && run('OwnName=1\n').OWN_NAME === true);
+  // What the game client is told, from the real claims and the real rule.
+  const own = liftFrom(front, 'function ownNameToClient() {', '  '), claim = liftFrom(front, 'T.claimFocus = function (who, on) {', '  ');
+  const world = {};
+  const names9832 = new Function('globalThis', "'use strict';\nconst T = {}, claims = {}; let OWN_NAME = true;\n" +
+    'function say() { } function applyFocus() { }\n' + own + '\n' + claim + ';\nownNameToClient();\n' +
+    'return { claim: T.claimFocus, set: function (on) { OWN_NAME = on; ownNameToClient(); } };')(world);
+  const told = function () { return world.__thornswoodOwnName; };
+  const seen = [told()];
+  names9832.claim('chat', true); seen.push(told());
+  names9832.claim('menu', true); seen.push(told());
+  names9832.claim('chat', false); seen.push(told());
+  names9832.claim('menu', false); seen.push(told());
+  yes('C2 the name shows, also while you type in the chat, goes while a window is open over it, and comes back',
+      seen.join() === 'true,true,false,false,true');
+  names9832.set(false); seen.push(told());
+  names9832.claim('menu', true); names9832.claim('menu', false); seen.push(told());
+  yes('C2 and hidden in Settings it stays hidden', seen.slice(5).join() === 'false,false');
+  yes('C2 the game is told as the plugin loads and after every change', /\n  ownNameToClient\(\);\n/.test(front) &&
+      /const fovApplied = fovChanged\(text\);\n    ownNameToClient\(\);/.test(front.replace(/\r/g, '')));
   yes('C2 the chat stays any number of seconds up to 120, and ten past that', run('ChatFade = 47\n').CHAT_FADE === 47 && run('ChatFade = 500\n').CHAT_FADE === 10);
   yes('C2 and the text size, 100 when nothing or something not offered is there (#4474)',
       blank.TEXT_SIZE === 100 && run('TextSize = 130\n').TEXT_SIZE === 130 && run('TextSize = 120\n').TEXT_SIZE === 100);
@@ -718,24 +746,10 @@ attempt('C', function () {
 attempt('D', function () {
   const menuTabs = read('game', 'ui', 'thornswood-menu-tabs.js');
   yes('D1 Settings and Help are tabs of the Esc menu', /'settings'/.test(menuTabs) && /'help'/.test(menuTabs));
-  const opened = [];
-  const fakeSettings = { open() { opened.push('open'); } };
-  const j = load(journal, { thornswoodSettings: fakeSettings });
-  j.win.thornswoodJournal.open();
-  const jb = j.root.querySelector('#ts-journal-settings');
-  yes('D2 the journal has Settings beside Help', !!jb && jb.textContent === 'Settings');
-  if (jb) { jb.onclick.call(jb); }
-  yes('D2 and it opens Settings and puts the journal down', opened.length === 1 && !j.win.thornswoodJournal.isOpen());
-
   yes('D3 the party panel has Settings beside Help, and it opens Settings and puts the panel down',
       /'<button id="' \+ ID \+ '-help">Help<\/button>' \+\n\s*'<button id="' \+ ID \+ '-settings">Settings<\/button>'/.test(party) &&
       /root\.querySelector\('#' \+ ID \+ '-settings'\)\.onclick = settings;/.test(party) &&
       /function settings\(\) \{\n\s*try \{ if \(window\.thornswoodSettings\) \{ window\.thornswoodSettings\.open\(\); \} \} catch \(e\) \{ \}\n\s*close\(\);/.test(party));
-  yes('D4 the character panel has Settings beside Help, hidden while creating like Help',
-      /data-act="help">Help<\/button>' \+\n\s*'<button type="button" class="tsbtn ghost" data-act="settings">Settings<\/button>'/.test(skills) &&
-      /elSettings\.style\.display = cr \? 'none' : '';/.test(skills));
-  yes('D4 and it opens Settings and puts the panel down',
-      /window\.thornswoodSettings\.open\(\);[\s\S]{0,120}api\.close\(\);/.test(between(skills, 'elSettings.onclick = function () {', '};') || ''));
 });
 
 // ============================================================ E. the launcher

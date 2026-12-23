@@ -20,7 +20,7 @@
                     officePage, which thornswood-skills.js hands here.
     XP, Rest        staff's settings (Gamemaster and up), from the server
                     menu block's view (game/gamemode/server-menu.ts).
-    Fishing         Gamemaster and up; comes with the fishing part of the port.
+    Fishing         Gamemaster and up; the spots, and the traps' waters.
     Recipes, Weapon damage, Spell damage
                     admins; each says it needs the engine update first.
 
@@ -118,7 +118,8 @@
 
   /*
     THE INBOX, under its button: the requests waiting for an answer, each with
-    the time it has left. The count on the button is how many there are.
+    the time it has left. The count on the button is how many there are. Under
+    them are the letters they were handed (thornswood-menu-letters.js).
   */
   function requests() {
     var party = window.thornswoodParty;
@@ -139,7 +140,7 @@
     inboxBadge.textContent = list.length || '';
     inboxButton.style.display = grouped() ? '' : 'none';
     if (!inboxBox) return;
-    var drawn = list.map(function (r) { return r.id; }).join(' ');
+    var drawn = list.map(function (r) { return r.id; }).join(' ') + K.lettersDrawnFrom();
     if (inboxBox.getAttribute('data-drawn') !== drawn) {
       inboxBox.setAttribute('data-drawn', drawn);
       inboxBox.textContent = '';
@@ -161,6 +162,8 @@
         box.appendChild(row);
       });
       inboxBox.appendChild(box);
+      var letters = K.drawLetters();
+      if (letters) inboxBox.appendChild(letters);
     }
     var rows = inboxBox.querySelectorAll('.req');
     list.forEach(function (r, i) {
@@ -185,7 +188,7 @@
     if (!has && S.shown) close('');
   }
   function embeddedApi(source) {
-    var names = {skills:'thornswoodSkills',party:'thornswoodParty',journal:'thornswoodJournal',
+    var names = {party:'thornswoodParty',ledgers:'thornswoodJournal',
                  help:'thornswoodHelp',settings:'thornswoodSettings',dungeons:'thornswoodDungeons'};
     return window[names[source]];
   }
@@ -341,7 +344,7 @@
       }
       if (api.attachEsc(S.elBody, t.sub)) {
         currentEmbedded = {api:api,key:t.key};
-        if (t.source === 'party' || t.source === 'journal') net('/party refresh');
+        if (t.source === 'party' || t.source === 'ledgers') net('/party refresh');
         if (t.source === 'settings') tell('settings');
         drawFoot(); return;
       }
@@ -411,6 +414,8 @@
 
   document.addEventListener('keydown', function (ev) {
     if (K.each('keydownAlways', ev)) return;
+    // Enter held down on a button is one press of it.
+    if (S.shown && ev.repeat && ev.key === 'Enter' && ev.target && ev.target.tagName === 'BUTTON' && ev.preventDefault) ev.preventDefault();
     if (!S.shown || ev.defaultPrevented || ev.repeat) return;
     if (K.each('keydown', ev)) return;
     if (ev.key === 'Escape') { if (ev.preventDefault) ev.preventDefault(); if (S.leaveChoice) cancelLeave(); else if (inboxBox) showInbox(false); else requestClose('escape'); return; }

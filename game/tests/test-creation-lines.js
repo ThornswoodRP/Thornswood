@@ -33,6 +33,7 @@
 // Read only.
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
@@ -121,7 +122,7 @@ function server(opts) {
     // A record write that does not stick: 'drop' loses it, 'throw' throws.
     chargenWrite: 'ok',
   };
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return S.online.slice(); }
       const p = S.props[id] || {};
@@ -135,7 +136,7 @@ function server(opts) {
     },
     setRaceMenuOpen: function () { S.raceOpens.push(S.clock.now); },
     getDescFromId: function (id) { return (id >>> 0).toString(16) + ':Skyrim.esm'; },
-  };
+  });
   const FakeDate = { now: function () { return S.clock.now; } };
   const g = {
     __thornswoodSpoils: { GOLD: 0x0000000F },

@@ -26,6 +26,7 @@
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in game\tests\, the repository is two folders up
 const fs = require('fs');
 const path = require('path');
+const standInEngine = require('../../tests/stand-in-engine');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
@@ -64,7 +65,7 @@ function rig() {
     if (!ids[desc]) { ids[desc] = nextId++; }
     return ids[desc];
   }
-  const Fake = {
+  const Fake = standInEngine({
     makeProperty: function () { },
     get: function (id, key) {
       const row = store[id] || {};
@@ -80,7 +81,7 @@ function rig() {
       const t = kinds[baseId];
       return t ? { record: { type: t } } : null;
     }
-  };
+  });
 
   const putBacks = [];
   const fn = new Function(

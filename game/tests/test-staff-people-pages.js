@@ -135,7 +135,8 @@ yes('D6 ended', v.said.ok && v.data.rows.length === 0);
 // The staff log is read off the disk, so a page that shows it comes a moment later.
 const wait = async ready => { for (let n = 0; n < 200 && !ready(); n++) { await new Promise(r => setTimeout(r, 10)); } return ready(); };
 /* Sends a change and waits for its answer. */
-const ask = async (a, what) => { const was = (view(a) || {}).at; send(a, what); await wait(() => (view(a) || {}).at !== was); return view(a); };
+// The page is also redrawn by itself when something on it changes, with nothing said, so a change waits for the view that answers it.
+const ask = async (a, what) => { const was = (view(a) || {}).at; send(a, what); await wait(() => { const now = view(a) || {}; return now.at !== was && (what.do === 'open' || !!now.said); }); return view(a); };
 
 (async function () {
 // ------------------------------------------------------------- E. the gifts --

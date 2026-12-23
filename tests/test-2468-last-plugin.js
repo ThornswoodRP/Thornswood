@@ -362,19 +362,24 @@ const kbad = keptOff.filter((ref) => {
 yesR('A8 the ' + keptOff.length + ' kept placements are in the plugin, switched off with no enable parent' +
     (kbad.length ? ' (not: ' + kbad.slice(0, 5).join(', ') + ')' : ''), () => keptOff.length > 0 && kbad.length === 0);
 const achr = Object.keys(recs).filter((k) => k.startsWith('ACHR:')).length;
-const placedRefs = new Set(lists.disabled.concat(picked.map((p) => p.ref), keptOff));
+// A leveled spot is a kept actor too, so it is in keptOff with the rest (#8886).
+const placedRefs = new Set(lists.disabled.concat(keptOff));
+const keptRefs = new Set(keptOff);
 yesR('A4 the plugin switches off nothing else and places no other actor: ' + achr + ' placed actors, ' +
-    lists.disabled.length + ' cut, ' + picked.length + ' leveled spots and ' + keptOff.length + ' kept',
-    () => achr === placedRefs.size && placedRefs.size === lists.disabled.length + picked.length + keptOff.length);
+    lists.disabled.length + ' cut and ' + keptOff.length + ' kept, ' + picked.length + ' of them leveled spots',
+    () => achr === placedRefs.size && placedRefs.size === lists.disabled.length + keptOff.length && picked.every((p) => keptRefs.has(p.ref)));
 const guard = catalogue.npcs.find((r) => r.name === 'Whiterun Guard' && !r.keep && listed[r.ref] === 'disabled');
 yes('A5 a cut Whiterun guard is among them' + (guard ? ' (' + guard.ref + ')' : ''), !!guard);
 
 // ---------------------------------------------------------------- Q
 const qrecs = Object.keys(recs).filter((k) => k.startsWith('QUST:')).map((k) => recs[k]);
 const stopped = manifest.quests.stopped, kept = manifest.quests.kept, modStopped = manifest.quests.modStopped;
+// The mods' quests stopped because somebody in them speaks (#9995). A build
+// made before that step lists none.
+const talkStopped = manifest.quests.talkStopped || [];
 const propped = manifest.questScriptProperties || [];
 const werewolfQuest = 'e46:Skyrim.esm';
-const stoppedQuests = stopped.concat(modStopped);
+const stoppedQuests = stopped.concat(modStopped, talkStopped);
 const contentQuests = stoppedQuests.concat(propped).map((q) => q.quest).concat(werewolfQuest);
 yesR('Q1 the plugin overrides only stopped quests, quest script properties, and the werewolf voice quest',
     () => qrecs.length === contentQuests.length &&
@@ -395,6 +400,9 @@ const modPolicy = (policy.modQuestsStopped || []).map((q) => q.quest + ' ' + q.e
 yes('Q3b the mod quests stopped are exactly the policy\'s ' + modPolicy.length + ', none of them vanilla',
     JSON.stringify(modStopped.map((q) => q.quest + ' ' + q.edid)) === JSON.stringify(modPolicy) &&
     modStopped.every((q) => VANILLA.indexOf(q.quest.split(':')[1].toLowerCase()) < 0));
+yes('Q3f the ' + talkStopped.length + ' quests stopped for their spoken lines are mods\' and in no other list (#9995)',
+    talkStopped.every((q) => VANILLA.indexOf(q.quest.split(':')[1].toLowerCase()) < 0 &&
+      !modStopped.some((m) => m.quest === q.quest)));
 const decided = ['13eb3:Skyrim.esm', '17f01:Skyrim.esm', '68d73:Skyrim.esm', '750ba:Skyrim.esm', '5a6dc:Skyrim.esm',
   'bcc94:Skyrim.esm', '1aa70:Dawnguard.esm', '38566:Dragonborn.esm', '39f82:Skyrim.esm', 'fc1a2:Skyrim.esm',
   '13e06:Skyrim.esm', 'eafd5:Skyrim.esm', '2ba16:Skyrim.esm', '2c09:Dawnguard.esm', '16e02:Dragonborn.esm'];
@@ -420,7 +428,7 @@ yes('Q6 the Whiterun gate guard\'s quest, DialogueWhiterunGuardGateStop, is stop
 
 // ---------------------------------------------------------------- G
 const arrive = manifest.arrivalTalk;
-const stoppedSet = new Set(stopped.concat(modStopped).map((q) => q.quest)), keptSet = new Set(kept.map((q) => q.quest));
+const stoppedSet = new Set(stoppedQuests.map((q) => q.quest));
 yes('G1 every quest with gate, door or arrival talk (' + arrive.length + ', vanilla and the mods\') is stopped',
     arrive.length > 0 && arrive.every((r) => stoppedSet.has(r.quest)));
 const wr = manifest.arrivalTalk.find((r) => r.quest === 'd1984:Skyrim.esm');

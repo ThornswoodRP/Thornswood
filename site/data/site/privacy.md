@@ -20,7 +20,8 @@ support tickets.
 - Playing sends the server your character, where it is and what it does, and
   what you type in chat.
 - Voice goes straight from one launcher to another and is not recorded, so the
-  people in a voice room see each other's internet address (below).
+  people in a voice room see each other's internet address, and Google's
+  address server sees yours when voice connects (below).
 - Ask for deletion in the Discord and it is done.
 - There is no advertising tag on this site. Cloudflare counts how often each
   page is opened and how fast it loads, with no cookie (below).
@@ -202,6 +203,13 @@ information about other people. Ask in the Discord to have a submission
 removed. Removing one deletes its file from the site. See [Terms](/terms)
 for publication permissions.
 
+**A group's logo picture.** A picture you send with /logo in the Discord, for
+your business, faction or hold, is cut to a small square and posted in the
+staff channel with your name, where staff approve or refuse it. The site
+keeps your Discord id and the group beside it until the game has staff's
+answer. An approved one is kept with the group, without your name. The post
+stays in the channel.
+
 ## What is not stored
 
 - No email address, no password, no payment details. Patreon holds the
@@ -223,6 +231,12 @@ Honesty about the things a page does by existing:
   one on your own network, so everybody with voice on in that room can read
   yours from their own launcher. The voice service only introduces them, and
   keeps no copy of what is said.
+  To learn its own public address, your launcher asks Google's address server
+  (a STUN server, stun.l.google.com) each time voice connects you to someone.
+  Google sees your address and that a connection was being made, and keeps
+  its own records under
+  [Google's privacy policy](https://policies.google.com/privacy). It is sent
+  no voice, no name and nothing else.
 
 - **Discord** is where sign-in happens, so signing in tells Discord that you
   signed in here.
@@ -329,6 +343,9 @@ until 24 September 2026, and both are served from here now.
 - **A gallery submission waiting for staff** waits for 90 days at most. One
   staff have neither accepted nor deleted by then is taken off the queue and
   its file deleted. An accepted one stays up until it is removed.
+- **A logo picture on its way to the game** goes from the site when the game
+  has staff's answer, and after 90 days at most. One still waiting goes with
+  your account when you ask for that to be deleted.
 
 - **Your application** on the site is kept for 365 days, like a report, then
   dropped. The ticket itself is a private thread in the Discord. Staff close

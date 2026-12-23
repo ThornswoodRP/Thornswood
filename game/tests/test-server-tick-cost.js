@@ -53,6 +53,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const SRC = path.resolve(process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js'));
 const PEOPLE = Math.max(3, Number(process.env.PEOPLE || 20));
@@ -155,7 +156,8 @@ let counting = false;
 function count(k) { if (counting) { reads[k] = (reads[k] || 0) + 1; } }
 
 let away = -1;              // an id left off the online list (#8152)
-const mpBase = {
+const unanswered = new Set();   // the calls answered only quietly, named at the end
+const mp = standInEngine({
   get: function (id, k) {
     count(k);
     if (id === 0 && k === 'onlinePlayers') { return ids.filter(function (a) { return a !== away; }); }
@@ -182,25 +184,18 @@ const mpBase = {
   callPapyrusFunction: function () { return undefined; },
   getDescFromId: function (id) { return (id >>> 0).toString(16) + ':Skyrim.esm'; },
   getIdFromDesc: function () { return 0; },
+  getNpcAIState: function (id) {
+    const row = store.get(id);
+    if (!row) { throw new Error('Form with id ' + id + " doesn't exist"); }
+    return { isHuman: row.profileId > 0, profileId: row.profileId || -1, lifeGeneration: 0, isDead: !!row.isDead, isDisabled: false };
+  },
   sendCustomPacket: function () { },
   findFormsByPropertyValue: function () { return []; },
   place: function () { return 0; },
   lookupEspmRecordById: function () { return { record: null }; },
   getEspmLoadOrder: function () { return ['Skyrim.esm', 'Update.esm']; },
   clear: function () { }
-};
-const unknown = {};
-const mp = new Proxy(mpBase, {
-  get: function (t, k) {
-    if (k in t) { return t[k]; }
-    if (typeof k === 'string' && !/^on/.test(k)) {
-      unknown[k] = (unknown[k] || 0) + 1;
-      return function () { return undefined; };
-    }
-    return undefined;
-  },
-  set: function (t, k, v) { t[k] = v; return true; }
-});
+}, { quiet: function (name) { unanswered.add(name); } });
 
 // -------------------------------------------------------- timers and requires
 const intervals = [];
@@ -376,7 +371,7 @@ console.log('  most engine reads: ' + heaviest.name + ', ' + Math.round(heaviest
             }).map(function (k) {
               return k + ' ' + Math.round(heaviest.reads[k] / heaviest.runs * 1000 / heaviest.every) + '/s';
             }).join(', '));
-if (Object.keys(unknown).length) { console.log('  (stand-in answered nothing for: ' + Object.keys(unknown).join(', ') + ')'); }
+if (unanswered.size) { console.log('  (stand-in answered quietly for: ' + Array.from(unanswered).join(', ') + ')'); }
 console.log('');
 
 // --------------------------------------------------------------- the NPCs
@@ -447,12 +442,15 @@ if (NPCS) {
   const pressMs = perCall('onActivate', function (f, i) { f(npcIds[i % npcIds.length], ids[i % ids.length]); }, 2000);
   console.log('  an NPC dying costs ' + deathMs.toFixed(3) + ' ms, a press on one ' + pressMs.toFixed(3) + ' ms');
   // Issue #1983: the milliseconds above are wall time, shown only. Checked is
-  // the work per call: engine reads and sets. Measured on One, 10 Oct 2026,
-  // origin/main 2d9a64e: 4 a death, 1 a press. The bound is that plus one.
+  // the work per call: engine reads and sets. Measured 22 Dec 2026, main
+  // bf78c26f1: 10 a death, 2 a press, and a death's bound is that plus one. A
+  // death read as 4 before #9753 because the stand-in answered nothing for
+  // getServerSettings and getNpcAIState, so the dungeon body roll never
+  // started and the record of the death stopped halfway.
   const deathWork = perCallWork.onDeath, pressWork = perCallWork.onActivate;
   console.log('  engine reads and sets: ' + deathWork + ' a death, ' + pressWork + ' a press');
-  yes('an NPC\'s death makes at most 5 engine reads and sets (' + deathWork + ')',
-      deathMs >= 0 && deathWork <= 5);
+  yes('an NPC\'s death makes at most 11 engine reads and sets (' + deathWork + ')',
+      deathMs >= 0 && deathWork <= 11);
   yes('a press on an NPC makes at most 2 engine reads and sets (' + pressWork + ')',
       pressMs >= 0 && pressWork <= 2);
 }
@@ -514,7 +512,7 @@ if (social) {
     carts.drivers = function () { driversAsked++; return drivers0.apply(this, arguments); };
     carts.driving = function () { drivingAsked++; return driving0.apply(this, arguments); };
     try { passOf(social); } finally { carts.drivers = drivers0; carts.driving = driving0; }
-    ids.forEach(function (a) { const n = mpBase.get(a, 'thornswoodNear'); nearRows += Object.keys((n && n.w) || {}).length; });
+    ids.forEach(function (a) { const n = mp.get(a, 'thornswoodNear'); nearRows += Object.keys((n && n.w) || {}).length; });
   }
   yes('who drives a cart is worked out once a pass, not once for each of the ' + nearRows +
       ' rows on the Near you lists (' + driversAsked + ' lists, ' + drivingAsked + ' single asks)',
@@ -529,11 +527,11 @@ if (social) {
   // reading it back.
   const S0 = sandbox.__thornswoodSocial;
   const sets = {};
-  const setBefore = mpBase.set;
+  const setBefore = mp.set;
   function passSeeing() {
     for (const k in sets) { delete sets[k]; }
-    mpBase.set = function (id, k, v) { if (k === 'thornswoodSocialJournals') { sets[id] = JSON.stringify(v); } return setBefore(id, k, v); };
-    try { return passOf(social); } finally { mpBase.set = setBefore; }
+    mp.set = function (id, k, v) { if (k === 'thornswoodSocialJournals') { sets[id] = JSON.stringify(v); } return setBefore(id, k, v); };
+    try { return passOf(social); } finally { mp.set = setBefore; }
   }
   const saved = S0 && S0.writePage ? S0.writePage(ids[1], 'j1_0', 'p0_0', 'Saved', 'a page saved between passes') : 'no writePage';
   const r2 = passSeeing();
@@ -548,8 +546,8 @@ if (social) {
   const r3 = passOf(social);
   yes('somebody who comes back on is read once, fresh (' + (r3.thornswoodSocial || 0) + ')', (r3.thornswoodSocial || 0) === 1);
 
-  mpBase.set = function (id, k, v) { if (id === ids[1] && k === 'thornswoodSocial') { setBefore(id, k, v); throw new Error('refused'); } return setBefore(id, k, v); };
-  try { S0.toggleNamesAll(ids[1]); } finally { mpBase.set = setBefore; }
+  mp.set = function (id, k, v) { if (id === ids[1] && k === 'thornswoodSocial') { setBefore(id, k, v); throw new Error('refused'); } return setBefore(id, k, v); };
+  try { S0.toggleNamesAll(ids[1]); } finally { mp.set = setBefore; }
   const r4 = passOf(social);
   yes('a write that failed is read back fresh on the next pass, once (' + (r4.thornswoodSocial || 0) + ')',
       (r4.thornswoodSocial || 0) === 1);
@@ -576,9 +574,9 @@ if (social) {
   const d = JSON.parse(target.appearanceDump); d.name = 'Newname';
   target.appearanceDump = JSON.stringify(d);
   const was = {};
-  const origSet = mpBase.set;
-  mpBase.set = function (id, k, v) { if (k === 'thornswoodSocialView') { was[id] = v; } return origSet(id, k, v); };
-  try { social.fn(); } finally { mpBase.set = origSet; }
+  const origSet = mp.set;
+  mp.set = function (id, k, v) { if (k === 'thornswoodSocialView') { was[id] = v; } return origSet(id, k, v); };
+  try { social.fn(); } finally { mp.set = origSet; }
   const panel = was[ids[0]];
   const named = panel && panel.friends && panel.friends.filter(function (f) { return f.name === 'Newname'; })[0];
   yes('a renamed friend shows by the new name on the next pass', !!named && named.on === true);
@@ -720,10 +718,12 @@ if (beat) {
                  bytesResent: 1000, bytesReceived: 200000, messagesWaiting: 0, messagesToResend: 2,
                  packetLoss: 0, limitedByCongestion: false, createsSent: 40, placedAsPluginsNotSent: 300 };
   });
-  mpBase.getUserByActor = function (id) { return ids.indexOf(id); };
+  const before = { getUserByActor: mp.getUserByActor, getActorRuntimeIdentity: mp.getActorRuntimeIdentity,
+                   getConnectionStats: mp.getConnectionStats };
+  mp.getUserByActor = function (id) { return ids.indexOf(id); };
   const runtime = ids.map(function (id, i) { return String(100 + i); });
-  mpBase.getActorRuntimeIdentity = function (id) { return runtime[ids.indexOf(id)]; };
-  mpBase.getConnectionStats = function (user) {
+  mp.getActorRuntimeIdentity = function (id) { return runtime[ids.indexOf(id)]; };
+  mp.getConnectionStats = function (user) {
     if (!stats[user]) { throw new Error('User with id ' + user + " doesn't exist"); }
     return JSON.parse(JSON.stringify(stats[user]));
   };
@@ -768,19 +768,19 @@ if (beat) {
   yes('the runtime identity only selects the sample and never appears in the log',
       rejoined.length === PEOPLE && !rejoined.some(function (line) { return line.includes("9001"); }));
 
-  const get = mpBase.get;
-  mpBase.get = function (id, key) {
+  const get = mp.get;
+  mp.get = function (id, key) {
     if (id === 0 && key === 'onlinePlayers') return [];
     return get.apply(this, arguments);
   };
   const empty = netLinesOf();
-  mpBase.get = get;
+  mp.get = get;
   const afterEmpty = netLinesOf();
   yes('an idle tick clears cached connection samples without logging a connection',
       empty.length === 0 && afterEmpty.length === PEOPLE &&
       afterEmpty.every(function (line) { return line.includes('its first minute'); }));
 
-  delete mpBase.getActorRuntimeIdentity;
+  mp.getActorRuntimeIdentity = before.getActorRuntimeIdentity;
   const unknown = netLinesOf();
   yes('without a runtime identity the server still reports ping but cannot compare counters',
       unknown.length === PEOPLE && unknown.every(function (line) {
@@ -793,12 +793,11 @@ if (beat) {
   yes('a person the engine no longer knows is left out', third.length === PEOPLE - 1 &&
       !third.some(function (l) { return / net: ff000801 /.test(l); }));
   // An engine without the call says so once, instead of a line per person.
-  mpBase.getConnectionStats = undefined;
+  mp.getConnectionStats = undefined;
   const fourth = netLinesOf();
   yes('an engine without getConnectionStats is named once', fourth.length === 1 &&
       / net: not measured; this engine has no getConnectionStats$/.test(fourth[0]));
-  delete mpBase.getConnectionStats;
-  delete mpBase.getUserByActor;
+  Object.assign(mp, before);
 }
 
 function finish() {

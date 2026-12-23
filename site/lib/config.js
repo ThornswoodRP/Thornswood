@@ -33,6 +33,9 @@ const DEFAULTS = {
   // are. This is the port the service watcher has always used, for this reason.
   gameCheckPort: 3000,
   onlineFile: 'C:/Thornswood-Server/data/online.json',
+  /* The lore timeline the game server writes beside online.json (#8112),
+     shown on the world page. */
+  loreFile: 'C:/Thornswood-Server/data/lore-timeline.json',
   /* Discord roles decide everything. A role name here, not an id, because the
      names are what he maintains and the ids are what Discord hands back. */
   /*

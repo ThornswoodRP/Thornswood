@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const standInEngine = require('../../tests/stand-in-engine');
 const source = fs.readFileSync(process.env.GM || path.join(__dirname,'../../game/gamemode.js'),'utf8');
 function handler(name) {
   const start = source.indexOf("mp."+name+" = guard('"+name+"'");
@@ -26,7 +27,7 @@ function fixture(options = {}) {
   ]);
   const writes = [], credits = [], arrivals = [], deaths = [], respawns = [], policyReads = [], pending = [];
   const logs = [], notices = [], removed = [];
-  const context = {Number,Math,Date,JSON,mp:{
+  const context = {Number,Math,Date,JSON,mp:standInEngine({
     get(id,property) {
       assert.ok(states.has(id),'Read an existing actor');
       return states.get(id)[property];
@@ -35,7 +36,7 @@ function fixture(options = {}) {
       writes.push({id,property,value:plain(value)});
       states.get(id)[property] = plain(value);
     }
-  },
+  }),
   guard(name,fn) { return fn; },
   // #2623: a spawn nobody kept, read off the actor's own marker in the real file.
   isTemporarySpawn(id) { return !!options.temporary && id === NPC; },

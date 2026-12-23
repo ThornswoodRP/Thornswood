@@ -33,6 +33,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const standInEngine = require('../../tests/stand-in-engine');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
@@ -89,8 +90,8 @@ yes('W3 and the staff block hands it on only after the staff and proof checks',
   const office = vm.runInNewContext(OFFICE_VIEW + '\nofficeView;', {
     officesOfProfile: () => ({ jarl: [], court: [], steward: [], guard: [] }),
     jarlClashOf: () => [], stewardHoldsOf: () => [], officesToHold: () => [],
-    officeBuildings: () => [], isStaffHere: () => officeStaff, mp: { get: () => [] }, here: () => '',
-    LEDGER_HOLDS: [], g: { __thornswoodStaffDown: { staffView: (pid) => { calls.push(pid); return { people: [] }; } } }
+    officeBuildings: () => [], isStaffHere: () => officeStaff, mp: standInEngine({ get: () => [] }), here: () => '',
+    LEDGER_HOLDS: [], OFFICE_PEOPLE_MAX: 40, HOLD_TOWN: {}, g: { __thornswoodStaffDown: { staffView: (pid) => { calls.push(pid); return { people: [] }; } } }
   });
   yes('W4 the Office page calls Who is down with the staff profile', !!office(100, 23).down && calls.join(',') === '23');
   officeStaff = false;
@@ -115,7 +116,7 @@ function world() {
 }
 
 function load(w, again) {
-  const mp = {
+  const mp = standInEngine({
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return w.online.slice(); }
       if (key === 'profileId') { return w.pid[id]; }
@@ -143,7 +144,7 @@ function load(w, again) {
     callPapyrusFunction: function () { },
     getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
     writeFileWhole: function (p, text) { if (w.refuseWrites) { throw new Error('refused'); } w.files[p] = String(text); }
-  };
+  });
   const http = {
     request: function (opts, cb) {
       const req = {
@@ -469,17 +470,13 @@ w.refuseWrites = false;
 
 /* -------------------------------------------------------- the own panel */
 {
-  const docu = { head: { appendChild: function () { } }, body: { appendChild: function () { } },
-                 addEventListener: function () { },
-                 createElement: function () { return { style: {}, setAttribute: function () { }, appendChild: function () { } }; } };
-  const win = { skyrimPlatform: { sendMessage: function () { } } };
-  const box = { window: win, document: docu, setTimeout: function () { }, setInterval: function () { return 1; },
-                clearInterval: function () { }, Date: Date, console: console };
-  vm.createContext(box);
-  let ran = true;
-  try { vm.runInContext(treatUi, box, { filename: 'thornswood-treat.js' }); } catch (e) { ran = false; }
-  yes('T0 the treatment panel reads a held clock', ran && /downHeld/.test(treatUi) &&
-      /Staff' \+ by \+ ' are holding the clock at '/.test(treatUi));
+  const p = require('../../tests/fixtures/panel-page')();
+  p.run('thornswood-treat.js', treatUi);
+  p.win.thornswoodTreat.setData({ open: true, who: '', target: 'me', wounds: [], illnesses: [], rows: [],
+    down: { left: 125000, held: true, heldBy: 'Hulda' } });
+  const clock = p.doc.querySelector('.down');
+  yes('T0 the treatment panel shows a held clock standing still, and who holds it', !!clock &&
+      /2:05/.test(clock.textContent) && /held by staff \(Hulda\)/.test(clock.textContent) && clock.innerHTML.indexOf('data-until') < 0);
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
