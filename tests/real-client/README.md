@@ -151,7 +151,7 @@ first step that fails, after a screenshot named `fail-<step>`.
 | `{"do":"face","what":"ref","ref":"a9d96:Skyrim.esm","out":250,"side":1}` | the character stands `out` units (250 when not given) from that placed reference along its own facing, in front (`side` 1) or behind (-1), turned to it and looking level. The reference may be anywhere in the character's world space, not only loaded: a persistent one such as a town's gate is in memory before its cell loads, and the move loads it (#7480). The turn waits until the character stands within 64 units of the spot, and the note says where it stands: on 6 Dec a move that needed a loading screen, with the turn asked in the same update, left the character where it was. A move that does not land by the step's `timeout` fails the step with where the character stands. One in another world space fails the step. |
 | `{"do":"face","what":"ref","ref":"a9d96:Skyrim.esm","stay":true,"up":256}` | with `stay` the character does not move: it turns where it stands to look at that reference, `up` units above its spot (0 when not given), and the note says how far off it is and the heading and pitch it turned to. For a picture of something the character cannot be moved to (#7480). One in another world space fails the step. |
 | `{"do":"refs","refs":["a9d96:Skyrim.esm"],"label":"..."}` | what the game holds for each reference, what the console's `getdisabled` and `getopenstate` would say, since the console is switched off on Thornswood: disabled, open state (0 none, 1 open, 2 opening, 3 closed, 4 closing), 3D loaded, deleted, locked, base, spot, angle, scale, cell and distance, with what is under the crosshair and where the character stands, written as a `{"t":"refs",...}` line. Read on the first update in the world; it passes either way, and a reference not in the load order is a row that says so. With `"nodes":["DoorLeft"]` each reference whose 3D is loaded also gets those nodes of its model, read with the game's NetImmerse: whether the node is there, its scale, and its spot in the world and in its parent. `helgen-gate.json` is the Helgen gates (#7480): it reads from where `/tp helgen keep` puts the character, since the gates' 3D is loaded there. |
-| `{"do":"refs","refs":["bbf6a:CFTO.esp"],"near":96,"up":132}` | as a refs step, and each row also gets the actor nearest the reference's spot raised `up` units, within `near` units: its id (one from ff000000 up is a copy this game spawned, not a placed reference), base, spot, how far off that spot, and what the game says it is doing: sit state (0 not sitting, 2 wants to sit, 3 sitting, 4 wants to stand), the furniture it uses, its AI package, its linked reference and whether its AI is on. A reference that is an actor gets those of its own as well. `driver-seat.json` reads Bjorlam's seat this way (#8934). |
+| `{"do":"refs","refs":["bbf6a:CFTO.esp"],"near":96,"up":132}` | as a refs step, and each row also gets the actor nearest the reference's spot raised `up` units, within `near` units: its id (one from ff000000 up is a copy this game spawned, not a placed reference), base, spot, how far off that spot, and what the game says it is doing: sit state (0 not sitting, 2 wants to sit, 3 sitting, 4 wants to stand), the furniture it uses, its AI package, its linked reference and whether its AI is on. A reference that is an actor gets those of its own as well. `driver-seat.json` reads Bjorlam's seat this way (#8934). After its last reading it presses E on him, as test task #4581 does, and says whether Skyrim's own Dialogue Menu opened, which it should not, before the fare panel. |
 | `{"do":"weather","form":"c8220:Skyrim.esm","label":"rain"}` | the game has that weather on: the step forces it on this machine with the game's own ForceActive, as the server's sky does, and it holds until the server sends the next sky. Without `form` it reads the weather on and passes. Either way it writes a `{"t":"weather",...}` line naming the weather on. `map-weather.json` opens the world map under a clear sky and under a rainstorm from one spot this way (#9497). `madena-facing.json` reads where Madena faces in the White Hall over a minute and a half (#9511). |
 | `{"do":"face","what":"crop","forms":["bcf48:Skyrim.esm"]}` | as a face step, before the nearest placed reference within 4000 units of any of those bases, a crop plot (#7472). With `"other": true` it passes over a plot an earlier face step stood before. |
 | `{"do":"watch","what":"activate","ms":2500,"form":"64b3f:Skyrim.esm","label":"..."}` | a measurement of the press since the step before (its key) on the plot the last crop face step stood before: whether this game sent the activation for it, whether the game holds it picked, what is under the crosshair, and how many of `form` are in the pack, written as a `{"t":"watch","what":"activate",...}` line. It passes either way, and fails only with no crop faced. |
@@ -294,6 +294,34 @@ are unsupported and fail before any input is sent.
 
 PowerShell 7 must be available to run the harness regression test, including
 its fake Windows focus and input cases; missing PowerShell fails the test.
+
+## A dance and a bedroll
+
+`dance-bedroll.json` reads two tester reports in the game on Dev. Each is a
+task of its own, so one failing does not stop the other. The dance (#9548)
+puts the weapon away, turns to third person with F, opens the wheel with G and
+clicks Dance in its list as a person does. It takes pictures from one to
+twenty-one seconds. For twenty seconds after a wheel emote starts,
+`thornswood-emotes.js` logs every change of the graph variables it watches, so
+its log says which one marks the end of the dance. The bedroll (#9514) goes to
+Iron-Breaker Mine in Dawnstar with `/tp`, faces its bedroll, and lies down and
+gets up with E. Pictures are taken in third person.
+`thornswood-front.js` logs every event the character's graph is sent for four
+seconds after getting in and out, and the sit and sleep state on getting out
+and two seconds later. Both logs come back with the run under `game\`. Nobody
+else is needed.
+
+## A punch at nothing
+
+`punch-air.json` is the reading for #9506, where a punch at the air played
+the sound of a punch landing. A run cannot record sound, so it reads what the
+game does with each punch. It stands outside Whiterun's gate (`/tp whiterun`)
+with nothing in the hands, raises the fists with R, and throws three punches
+at the air and then two at the gate. Each punch is a click followed by a hit
+watch, so `results.jsonl` says whether the game reported a blow for a fist
+that met nothing, and against what. A reported blow on a miss would explain
+the impact sound. If there is none, the sound comes from the swing itself,
+which on the server's plugins is Immersive Sounds - Compendium's.
 
 ## A minute in an ordinary seat
 

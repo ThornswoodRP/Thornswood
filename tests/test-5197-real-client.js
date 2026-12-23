@@ -1374,7 +1374,19 @@ foreach ($scan in @(1,23,36)) {
     const dr = dl.filter(function (x) { return x.do === 'refs'; });
     yes('driver-seat.json reads Bjorlam\'s seat and placed reference with the nearest actor 132 above, five times, and presses nothing after the trip',
         dr.length === 5 && dr.every(function (r) { return r.refs.indexOf('bbf6a:CFTO.esp') >= 0 && r.refs.indexOf('bbf6d:CFTO.esp') >= 0 && r.near > 0 && r.up === 132; }) &&
-        !dl.slice(22).some(function (x) { return x.do === 'key'; }));
+        !dl.slice(22, dl.map(function (x) { return x.do; }).lastIndexOf('refs')).some(function (x) { return x.do === 'key'; }));
+    // Stop NPCs from speaking (23 Dec): after every reading, E on him says
+    // whether Skyrim's own Dialogue Menu opens, which it should not, and
+    // whether the fare panel does.
+    const lastRead = dl.map(function (x) { return x.do; }).lastIndexOf('refs');
+    const tail = dl.slice(lastRead + 1);
+    const e = tail.findIndex(function (x) { return x.do === 'key' && x.code === 18; });
+    const dlg = e >= 0 ? tail[e + 1] : null;
+    yes('  and only after the last reading presses E on him, watching for the Dialogue Menu before the fare panel',
+        e > 0 && tail[e - 1].do === 'shot' && !!dlg && dlg.do === 'wait' && dlg.menu === 'Dialogue Menu' && dlg.open === true && Number(dlg.skip) === 1 &&
+        tail.slice(e).some(function (x) { return x.do === 'wait' && x.match && x.match[1] === 'ride:opened'; }) &&
+        tail.slice(tail.findIndex(function (x) { return x.do === 'face' && x.what === 'driver'; })).filter(function (x) { return x.do !== 'end'; }).every(function (x) { return x.task === 4581; }) &&
+        tail.some(function (x) { return x.do === 'face' && x.what === 'driver' && x.ref === 'bbf6d:CFTO.esp'; }));
     // 22 Dec: the 1.3.270 run had him sitting in his seat on the air. A watch
     // of bones reads only the character's own cell, and the cells split at
     // y -12288, between the seat and the spot behind the carriage, so the
@@ -1391,6 +1403,53 @@ foreach ($scan in @(1,23,36)) {
         !!ahead && Math.floor(sy / 4096) === Math.floor(-12438.1 / 4096) && bodyReads.length === 2 && !!bones &&
         bones.from === 'NPC Root [Root]' && body.slice(1).every(function (n) { return bones.nodes.indexOf(n) >= 0; }) &&
         after.indexOf(bones) > after.indexOf(bodyReads[0]) && after.indexOf(bones) < after.indexOf(bodyReads[1]));
+  }
+  {
+    // #9548 and #9514, two tester reports read in the game. The dance is the
+    // wheel's own Dance, clicked by the ids the wheel's page draws, in third
+    // person, and watched past the emote plugin's twenty seconds of graph
+    // lines; the bedroll is Iron-Breaker Mine's, pressed and left with E.
+    let db = [];
+    try { db = JSON.parse(read(path.join('tests', 'real-client', 'dance-bedroll.json')) || '{}').steps || []; } catch (e4) { db = []; }
+    const wheel = read(path.join('game', 'ui', 'thornswood-emotes.js'));
+    const emotes = read(path.join('game', 'plugins', 'thornswood-emotes.js'));
+    const dance = db.filter(function (x) { return x.task === 9548; });
+    const click = dance.filter(function (x) { return x.do === 'page'; })[0];
+    const waited = dance.slice(dance.indexOf(click) + 1).filter(function (x) { return x.do === 'wait' && x.for === 'time'; })
+      .reduce(function (a, x) { return a + x.ms; }, 0);
+    const watchMs = Number((/const WATCH_MS = (\d+);/.exec(emotes) || [])[1]);
+    yes('dance-bedroll.json opens the wheel with its key and clicks Dance by the ids and the button the wheel\'s page draws',
+        dance.some(function (x) { return x.do === 'key' && x.code === Number((/key\('WheelKey', (\d+)\)/.exec(emotes) || [])[1]); }) && !!click &&
+        /thornswood-emote-find/.test(click.js) && /#thornswood-emote-rows button\[data-play="Dance"\]/.test(click.js) && /thornswood-wheel/.test(click.js) &&
+        wheel.indexOf("id=\"thornswood-emote-find\"") >= 0 && wheel.indexOf("id=\"thornswood-emote-rows\"") >= 0 &&
+        wheel.indexOf('data-play="') >= 0 && /thornswood-wheel\.gone\{display:none\}/.test(wheel) && /\{ name: 'Dance', event: '/.test(emotes));
+    yes('  in third person and back, with its weapon put away first, and watches past the emote plugin\'s ' + watchMs + ' ms of graph lines',
+        dance[0] && dance[0].do === 'sheathe' && dance.filter(function (x) { return x.do === 'key' && x.code === 33; }).length === 2 &&
+        watchMs > 0 && waited > watchMs);
+    const bed = db.filter(function (x) { return x.task === 9514; });
+    const tp = bed.filter(function (x) { return x.do === 'page' && /\/tp iron-breaker mine/.test(x.js || ''); });
+    const presses = bed.filter(function (x) { return x.do === 'key' && x.code === 18; });
+    yes('  and lies down on Iron-Breaker Mine\'s bedroll with E and gets up with E, faced the way a bed is',
+        tp.length === 1 && bed.some(function (x) { return x.do === 'wait' && x.for === 'cell' && x.name === 'Iron-Breaker'; }) &&
+        bed.some(function (x) { return x.do === 'face' && x.what === 'bed'; }) && presses.length === 2 &&
+        db[db.length - 1].do === 'end');
+    // #9506: a punch at nothing. Empty hands, the fists raised with R, then
+    // punches at the air before any face step and at a door after one, each
+    // a click and a hit watch, so a blow the game reports on a miss shows.
+    let pa = [];
+    try { pa = JSON.parse(read(path.join('tests', 'real-client', 'punch-air.json')) || '{}').steps || []; } catch (e5) { pa = []; }
+    const raise = pa.findIndex(function (x) { return x.task === 9506 && x.do === 'key' && x.code === 19; });
+    const door = pa.findIndex(function (x) { return x.do === 'face' && x.what === 'door'; });
+    const pairs = function (from, to) {
+      let n = 0;
+      for (let i = from; i < to - 1; i++) { if (pa[i].do === 'click' && pa[i].button === 'left' && pa[i + 1].do === 'watch' && pa[i + 1].what === 'hit') { n++; } }
+      return n;
+    };
+    yes('punch-air.json empties the hands, raises the fists, punches the air three times and a door twice, each a click and a hit watch',
+        raise > 0 && pa.slice(0, raise).some(function (x) { return x.do === 'unequip' && x.form === '12eb7'; }) &&
+        pa.slice(0, raise).some(function (x) { return x.do === 'unequip' && x.form === '13985'; }) &&
+        !pa.slice(raise, door).some(function (x) { return x.do === 'face' || x.do === 'equip'; }) &&
+        door > raise && pairs(raise, door) === 3 && pairs(door, pa.length) === 2 && pa.every(function (x) { return x.do === 'end' || x.task === undefined || x.task === 9506; }));
   }
   let list = [];
   try { list = JSON.parse(read(path.join('tests', 'real-client', 'helgen-gate.json')) || '{}').steps || []; } catch (e2) { list = []; }
