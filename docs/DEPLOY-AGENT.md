@@ -586,7 +586,9 @@ one drops it from the queue.
   there, or the ask is answered with the build the box keeps for that key.
 - The merge group's pick lays that artifact over the merge, held to the
   merge's own content key (`.github/actions/lay-content` with `queued`), and
-  the gate's content checks run over it. A `refused.txt`, or no artifact
+  every content check runs over it: the pick adds each one the change does
+  not reach, since git holds nothing the build writes and so shows no change
+  in it (#9629). A `refused.txt`, or no artifact
   within 50 minutes, fails the pick, so a merge the box built nothing for
   drops from the queue like one with a red check.
 - `Build-Content -Limited` builds main the same way and says whether every

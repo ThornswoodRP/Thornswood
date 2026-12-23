@@ -44,7 +44,9 @@
        the map cannot clear and names what the build writes, and says why;
        with no commit to measure from it stops. -Stale (#8873) names those
        same checks of the whole gate on any event, none over a build of its
-       own inputs, and runs nothing; a share hands -Unjudged on.
+       own inputs, and runs nothing; a share hands -Unjudged on. The merge
+       queue's pick over the merge's own build adds every content check its
+       change does not reach (#9629).
 
   Writes only its scratch folder, in the system's temp folder, and deletes it.
 #>
@@ -413,6 +415,23 @@ exit 0
     $p = $null; if ($r.Plan) { $p = $r.Plan | ConvertFrom-Json }
     $all = @(); if ($p) { foreach ($q in @($p.shares)) { $all += @($q) } }
     Yes ('-Content picks the harnesses a new build can affect, by the map, and those it cannot clear (' + ($all -join ' ') + ')') ($r.Code -eq 0 -and (($all | Sort-Object) -join ' ') -eq 'test-b.js test-c.js' -and -not $p.whole -and $r.Text -match 'The content checks: 2 of the gate''s 3')
+    # The merge queue, over the merge's own build (#9629): its change is
+    # a.txt, which test-b does not read, but test-b reads the built b.txt,
+    # and no change between two trees names that. It runs all the same, under
+    # the trace. A pull request's own run stays with what its change reaches.
+    Set-Content -LiteralPath (Join-Path $sr 'a.txt') -Value 'a, in the queue'
+    $null = GitOk -C $sr commit -q -am 'change a in the queue'
+    $env:CONTENT_SAME = 'yes'; $env:CONTENT_COMMIT = $base
+    $r = Invoke-Gate 'merge_group' 'github-hosted' -extra @('-Pick', '5', '-LinuxShares', '3')
+    $p = $null; if ($r.Plan) { $p = $r.Plan | ConvertFrom-Json }
+    Yes ('the queue''s pick adds every content check its change does not reach, on Windows under the trace (' + $r.Plan + ')') ($r.Code -eq 0 -and $p -and
+        ((& $winOf $p) -join ' ') -eq 'test-a.js test-b.js test-c.js' -and [int]$p.linux.of -eq 0 -and $r.Outputs -match '(?m)^left=map\s*$' -and $r.Outputs -match '(?m)^trace=true\s*$' -and
+        $r.Text -match '1 content checks more run here' -and $r.Text -match '3 harnesses run under the trace')
+    $r = Invoke-Gate 'pull_request' 'github-hosted' -extra @('-Pick', '5')
+    $p = $null; if ($r.Plan) { $p = $r.Plan | ConvertFrom-Json }
+    Yes '  and a pull request''s own pick does not' ($r.Code -eq 0 -and $p -and ((& $winOf $p) -join ' ') -eq 'test-a.js test-c.js' -and $r.Text -notmatch 'content checks more run here')
+    $env:CONTENT_SAME = ''; $env:CONTENT_COMMIT = ''
+    $null = GitOk -C $sr reset -q --hard $base
     # A pull request that changes the input d.txt and a.txt, over a build
     # of $base: test-b holds the old b.txt to the new d.txt and test-c names
     # b.txt, so neither says anything of the change; test-a runs.
